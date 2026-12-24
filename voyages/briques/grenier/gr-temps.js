@@ -1,6 +1,6 @@
 /* La Compagnie du Grenier · gr-temps.js : le jour, la nuit, les saisons. Une seule heure dans tout le grenier.
  *  Une journée dure 6 min ; les saisons se suivent toutes les deux journées. Rangé avec le réseau : M.reglages.{heure, saison, pluie, temps:{fige, jours}}.
- *  Le décor n'est redessiné que par petits pas (quatre par seconde au plus, et seulement quand la lumière change vraiment).
+ *  Le décor n'est redessiné que par petits pas (deux par seconde au plus à l'aube et au soir, un toutes les trois secondes sinon).
  *  Se branche seul quand la page est ouverte. GR.temps.ouvrir() · .fermer() · .aller(heure) · .saison(nom) · .figer(oui) */
 (function (G) {
 'use strict';
@@ -45,7 +45,7 @@ function changerSaison(nom, dire) {
   uniformes();
   const pal0 = uPal && uPal.map((v) => v.clone()), h0 = uHiver ? uHiver.value : 0;
   reg().saison = nom;
-  fondu = { de: fondu ? fondu.vers : av, vers: nom, t: 0, dur: 7, pal0, h0, pal1: null, h1: 0 };
+  fondu = { de: fondu ? fondu.vers : av, vers: nom, t: 0, depuis: performance.now(), dur: 7, pal0, h0, pal1: null, h1: 0 };
   brut({ saison: nom });
   if (dire && GR.textes.saisons[nom]) P.toast(GR.textes.saisons[nom], null, 4500);
   marquer();
@@ -67,9 +67,9 @@ function avancer(dt) {
   tPas += dt;
   const vif = (H > 5 && H < 9.5) || (H > 17.5 && H < 22), ecart = Math.min(h24(H - affiche), h24(affiche - H));
   let faire = false;
-  if (fondu) { fondu.t += dt; if (!fondu.pal1 && uPal) { fondu.pal1 = uPal.map((v) => v.clone()); fondu.h1 = uHiver ? uHiver.value : 0; } faire = tPas >= .25 || fondu.t >= fondu.dur; }
+  if (fondu) { fondu.t = (performance.now() - fondu.depuis) / 1000; /* à l'horloge du mur : 7 s même sur un appareil lent */ if (!fondu.pal1 && uPal) { fondu.pal1 = uPal.map((v) => v.clone()); fondu.h1 = uHiver ? uHiver.value : 0; } faire = tPas >= .25 || fondu.t >= fondu.dur; }
   else if (tenu || glisse) faire = tPas >= .09 && ecart > .02;
-  else faire = tPas >= .3 && ecart >= (vif ? .025 : .2);
+  else faire = tPas >= .5 && ecart >= (vif ? .03 : .2); /* deux repeints par seconde à l'aube et au soir, un toutes les trois secondes sinon */
   if (faire) { peindre(); V.perdreDecor(); if (fondu && fondu.t >= fondu.dur) fondu = null; if (cible === null) glisse = false; }
   const w = reg().saison === 'hiver' ? 1 : 0; hiver += borne(w - hiver, -dt / 6, dt / 6);
 }
@@ -152,8 +152,8 @@ function panneau() {
   A.ouvrirFeuille = (titre, remplir) => feuille(titre, (f) => { remplir(f); if (titre === 'Mes réseaux') { const q = el('button', 'gros', svg(nuitA(h24(H)) ? lune : soleil) + 'Le ciel : ' + texteHeure(h24(H)) + ', ' + NOMS[reg().saison].toLowerCase(), null); q.style.width = '100%'; q.style.marginBottom = '8px'; q.onclick = () => { A.fermerFeuille(); X.ouvrir(); }; f.insertBefore(q, f.firstChild); } });
   /* toucher la lucarne ouvre la même chose */
   let dep = null; const toile = $('gr-toile');
-  toile.addEventListener('pointerdown', (e) => { dep = e.isPrimary ? { x: e.clientX, y: e.clientY, t: performance.now() } : null; });
-  toile.addEventListener('pointerup', (e) => { if (!dep || A.outil !== 'main' || performance.now() - dep.t > 450 || Math.hypot(e.clientX - dep.x, e.clientY - dep.y) > 10) return; dep = null; if (surLucarne(e.clientX, e.clientY)) X.ouvrir(); });
+  toile.addEventListener('pointerdown', (e) => { dep = e.isPrimary ? { x: e.clientX, y: e.clientY, t: e.timeStamp } : null; });
+  toile.addEventListener('pointerup', (e) => { if (!dep || A.outil !== 'main' || e.timeStamp - dep.t > 450 || Math.hypot(e.clientX - dep.x, e.clientY - dep.y) > 10) return; dep = null; if (surLucarne(e.clientX, e.clientY)) X.ouvrir(); });
 }
 function surLucarne(px, py) {
   const Pc = GR.PIECE, W = Pc.lucarne, B = Pc.bornes, c = toile_(), r = V.rayon(px - c.left, py - c.top), o = r.o, v = r.d, den = v.x - v.y / B.pente; if (Math.abs(den) < 1e-6) return false;

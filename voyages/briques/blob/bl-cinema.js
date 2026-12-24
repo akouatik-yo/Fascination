@@ -215,7 +215,7 @@ function seance(m, j, b, hote, bilan, rendre) {
 
   let t = 0, is = -1, sq = null, dernier = performance.now(), vivantA = dernier, photo = null, affiche = null, finie = false, camFn = null, joue = false, montre = 0, rythme = 1, cadrage = 0;
 
-  const faireAffiche = () => BL.affiche ? BL.affiche(photo, { accroche, degats, mentions: bilan.mentions, noms: noms.slice(0, 3) }) : null;
+  const faireAffiche = () => BL.affiche ? BL.affiche(photo, { accroche, degats, mentions: bilan.mentions, noms: noms.slice(0, 3), graine: (bilan.volume || 0) * 31 + (bilan.avales || 0) * 7 + Math.round(bilan.duree || 0), objet: a('cuillere1') && (bilan.avales || 0) % 2 ? 'cuillere' : j.evenements.some((e) => e.type === 'enseigne_entiere') ? 'enseigne' : 'horloge' }) : null;
   const toileNormale = () => { toile.style.width = toile.style.height = ''; };
   /* entrer dans une séquence */
   const entrer = (i) => {

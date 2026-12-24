@@ -11,7 +11,7 @@ const hyp = (a, b) => Math.sqrt(a * a + b * b);
 const outils = DF.outils = {
   voie(M, pts, o) { o = o || {}; const t = GR.voies.tracer(M, pts.map(p => ({ x: p[0], z: p[1], y: GR.hauteurSol(M, 'table', p[0], p[1]), support: 'table' })), o.ferme ? { ferme: true } : o.libre ? { debut: false, fin: false } : {}); if (!t.ok) return { ok: false, raison: t.raison }; return M.faire({ op: 'voie+', trace: t }); },
   piece(M, genre, o) { return M.faire({ op: 'voie+', voie: Object.assign({ genre, support: 'table' }, o) }); },
-  objet(M, modele, x, z, ry) { return M.faire({ op: 'objet+', objet: { modele, support: 'table', x, y: GR.hauteurSol(M, 'table', x, z), z, ry: ry || 0, ech: 1 } }); },
+  objet(M, modele, x, z, ry, ech) { return M.faire({ op: 'objet+', sansTrace: true, objet: { modele, support: 'table', x, y: GR.hauteurSol(M, 'table', x, z), z, ry: ry || 0, ech: ech || 1 } }); },
   train(M, D, cle, o) {
     const t = Object.assign({}, D.trains[cle], o), loco = [t.loco].concat(t.locos2 || []), veh = loco.concat(t.wagons || []).map(m => typeof m === 'string' ? { modele: m } : m);
     if (D.trains[cle] && D.trains[cle].id && M.trains[D.trains[cle].id]) M.faire({ op: 'train-', id: D.trains[cle].id, sansTrace: true });
@@ -22,6 +22,18 @@ const outils = DF.outils = {
 /* droite de (x0,z0) à (x1,z1), échantillonnée comme un trait de doigt */
 const trait = DF.trait = function (pts, pas) { const R = []; for (let i = 0; i + 1 < pts.length; i++) { const a = pts[i], b = pts[i + 1], n = Math.max(2, Math.round(hyp(b[0] - a[0], b[1] - a[1]) / (pas || 5))); for (let k = 0; k < n; k++) R.push([a[0] + (b[0] - a[0]) * k / n, a[1] + (b[1] - a[1]) * k / n]); } R.push(pts[pts.length - 1]); return R; };
 DF.rond = function (x, z, a, b, n) { const R = []; for (let i = 0; i <= (n || 60); i++) { const t = i / (n || 60) * 6.2832; R.push([x + a * Math.cos(t), z + b * Math.sin(t)]); } return R; };
+
+/* ───────── quelques objets à nous : ce qu'aucune boîte du grenier ne contenait ───────── */
+if (GR.modele) {
+  const rond = (f, contenu, bord) => { f.cylindre(7.6, 10, 3.2, { cotes: 22, couleur: bord }); f.tore(9.6, .7, { y: 3.2, cotes: 22, couleur: bord }); f.cylindre(9.1, 9.1, .5, { y: 3, cotes: 22, couleur: contenu, brille: .6 }); };
+  GR.modele('df-bol', { nom: 'Bol de lait', fabrique(f) { rond(f, '#fffdf4', '#4f8fd0'); f.boite(5, .7, 1.6, { x: 12, y: 3.4, rz: .25, couleur: '#c9ced8', brille: .8 }); f.sphere(1.8, { x: 15.5, y: 4.4, ey: .4, couleur: '#c9ced8', brille: .8 }); } });
+  GR.modele('df-saladier', { nom: 'Saladier', fabrique(f) { rond(f, '#6fbf4a', '#e2a33b'); for (let i = 0; i < 9; i++) f.sphere(2.2, { x: Math.cos(i * 2.4) * (2 + i % 3 * 2), y: 3.8, z: Math.sin(i * 2.4) * (2 + i % 3 * 2), ey: .6, couleur: i % 4 === 1 ? '#e2463b' : i % 4 === 3 ? '#f2a23c' : '#8fd05a', bosses: .5 }); } });
+  GR.modele('df-fanion', { nom: 'Fanion', fabrique(f) { f.cylindre(2.2, 1.8, .8, { couleur: '#7a4b33' }); f.cylindre(.45, .45, 15, { y: .5, couleur: '#fff4da' }); f.prisme([[0, 15.5], [9, 12.8], [0, 10]], .5, { couleur: '#e2463b' }); f.sphere(.9, { y: 15.8, couleur: '#ffd23c', brille: .8 }); } });
+  GR.modele('df-halo', { nom: 'Halo', fabrique(f) { f.tore(10, .55, { y: .1, cotes: 30, tube: 5, couleur: '#ffd23c', lueur: 1, trait: false }); } });
+  GR.modele('df-paillasson', { nom: 'Paillasson', fabrique(f) { f.boite(20, .5, 14, { couleur: '#8a5a32' }); f.boite(17, .15, 11, { y: .5, couleur: '#c99a5b', trait: false }); f.texte('SALUT', { h: 3.4, couleur: '#5a3620', y: 1, rx: -1.5708 }); } });
+  /* deux piles de livres et une règle : la porte trop basse (on passe selon x, entre z = -8 et 8, sous y = 10) */
+  GR.modele('df-porte', { nom: 'La porte trop basse', fabrique(f) { for (const z of [-10, 10]) ['#3f8fd8', '#e2463b', '#77c857', '#f2c14e'].forEach((c, i) => f.boite(8 - i * .5, 2.5, 6, { y: i * 2.5, z, ry: (i % 2 ? .12 : -.1), couleur: c })); f.boite(3.4, .9, 30, { y: 10, couleur: '#f4d35e' }); for (let i = -12; i <= 12; i += 3) f.boite(1.6, .15, .5, { y: 10.9, z: i, couleur: '#2a1c2e', trait: false }); } });
+}
 
 /* ───────── les défis ─────────
    gare(cle, voie) ; balise : un endroit à atteindre ; interdit : un endroit à éviter (sauf au-dessus de ymax).
@@ -34,12 +46,12 @@ const arrive = (J, b, cle) => J.passages.some(p => p.b === b && (!cle || p.cle =
 const quand = (J, b, cle) => { const p = J.passages.find(p => p.b === b && (!cle || p.cle === cle)); return p ? p.t : 1e9; };
 
 def({ id: 'd01', nom: 'Le petit-déjeuner', dit: 'Porte le pain à la gare sans tremper le train dans le bol de lait.',
-  monter(M, D) { depart(M, D, 'a', 0, { wagons: ['bonbons', 'bonbons'] }); D.balise('gare', 90, 0, 13, 'gare'); D.objet('boulangerie', -95, -22); D.interdit(20, 0, 22, 'Plouf, des tartines au lait.', 90); },
+  monter(M, D) { depart(M, D, 'a', 0, { wagons: ['bonbons', 'bonbons'] }); D.balise('gare', 90, 0, 13, 'gare'); D.objet('df-bol', 20, 0, 0, 1.9); D.interdit(20, 0, 22, 'Plouf, des tartines au lait.', 90); },
   but: J => arrive(J, 'gare'), rates: ['Le pain est tout mou.', 'La boulangère tambourine sur le comptoir.'],
   etoiles: [['livré', () => true], ['en moins de 14 s', J => J.t < 14], ['avec 260 cm de rails au plus', J => J.longueur() <= 260]] });
 
 def({ id: 'd02', nom: 'La rivière boudeuse', dit: 'Passe de l’autre côté sans mouiller une roue.',
-  monter(M, D) { depart(M, D, 'a', 0); D.balise('rive', 95, 0, 13, 'gare'); D.interdit(-6, 0, 9, 'Un train amphibie ? Pas celui-là.', 82); D.interdit(-6, 18, 10, 'Glou.', 82); D.interdit(-6, -18, 10, 'Les poissons sont ravis.', 82); D.interdit(-6, 34, 9, 'Ça fait des bulles.', 82); D.decor('riviere', -6, -12, 16, 100); },
+  monter(M, D) { depart(M, D, 'a', 0); D.balise('rive', 95, 0, 13, 'gare'); D.interdit(-6, 0, 9, 'Un train amphibie ? Pas celui-là.', 82); D.interdit(-6, 18, 10, 'Glou.', 82); D.interdit(-6, -18, 10, 'Les poissons sont ravis.', 82); D.interdit(-6, 34, 9, 'Ça fait des bulles.', 82); D.riviere([[-6, -36], [-7, -12], [-4, 12], [-7, 34], [-6, 64]], 8); },
   but: J => arrive(J, 'rive'), rates: ['La rivière garde le train. Elle le rendra.', 'Ça fait des bulles.'],
   etoiles: [['de l’autre côté', () => true], ['en moins de 16 s', J => J.t < 16], ['sans quitter la table des yeux : 300 cm de rails au plus', J => J.longueur() <= 300]] });
 
@@ -100,7 +112,7 @@ def({ id: 'd13', nom: 'La photo de famille', dit: 'Un train à chaque quai, à l
   etoiles: [['clic !', () => true], ['en moins de 20 s', J => J.t < 20], ['avec un seul train', J => Object.keys(J.D.trains).length === 1]] });
 
 def({ id: 'd14', nom: 'La porte trop basse', dit: 'Passe sous l’arche de la cuisine sans décoiffer la loco. Ou passe ailleurs.',
-  monter(M, D) { depart(M, D, 'a', 0, { loco: 'vieille-dame' }); D.balise('gare', 95, 0, 13, 'gare'); D.porte = { x: 20, z: 0, r: 16, h: 9.5 }; D.objet('arche', 20, 0, 0); },
+  monter(M, D) { depart(M, D, 'a', 0, { loco: 'vieille-dame' }); D.balise('gare', 95, 0, 13, 'gare'); D.porte = { x: 20, z: 0, r: 16, h: 9.5 }; D.objet('df-porte', 20, 0, 0); },
   but: J => arrive(J, 'gare'), rate: (J, M, D) => J.vehicules.some(v => hyp(v.x - D.porte.x, v.z - D.porte.z) < D.porte.r && v.y < 90 && v.haut > D.porte.h) ? 'CLONG. La cheminée reste dans l’arche.' : null, rates: ['La gare attend.'],
   etoiles: [['passé sans bosse', () => true], ['en moins de 16 s', J => J.t < 16], ['en gardant la Vieille Dame', J => J.D.trains.a.loco === 'vieille-dame']] });
 
@@ -110,12 +122,12 @@ def({ id: 'd15', nom: 'Aller et retour', dit: 'Va chercher la lettre et rapporte
   etoiles: [['rapportée', () => true], ['en moins de 30 s', J => J.t < 30], ['en marche avant tout du long', J => !J.demiTours]] });
 
 def({ id: 'd16', nom: 'Pile sur le paillasson', dit: 'Arrête la locomotive sur le paillasson et n’en bouge plus.',
-  monter(M, D) { depart(M, D, 'a', 0, { consigne: .6, bout: 105 }); D.balise('paillasson', 40, 0, 9); D.decor('tapis', 40, 0, 18, 14); D.limite = 30; },
+  monter(M, D) { depart(M, D, 'a', 0, { consigne: .6, bout: 105 }); D.balise('paillasson', 40, 0, 9); D.objet('df-paillasson', 40, 0, 0); D.limite = 30; },
   but: J => J.immobile('paillasson', true) > 2, rates: ['Raté le paillasson. Les bottes sont pleines de boue.', 'Il a glissé à côté, avec un air innocent.'],
   etoiles: [['essuie tes roues', () => true], ['en moins de 12 s', J => J.t < 12], ['au centimètre : 3 cm du centre', J => J.ecartCentre('paillasson') < 3]] });
 
 def({ id: 'd17', nom: 'La soupe', dit: 'Porte la soupe à table avant qu’elle refroidisse, sans la renverser dans les virages.',
-  monter(M, D) { depart(M, D, 'a', 0, { loco: 'soupiere', consigne: .8 }); D.balise('table', 95, 0, 13, 'gare'); D.interdit(20, 0, 24, 'Le saladier ! La soupe dans la salade.', 92); D.limite = 24; },
+  monter(M, D) { depart(M, D, 'a', 0, { loco: 'soupiere', consigne: .8 }); D.balise('table', 95, 0, 13, 'gare'); D.objet('df-saladier', 20, 0, 0, 2.1); D.interdit(20, 0, 24, 'Le saladier ! La soupe dans la salade.', 92); D.limite = 24; },
   but: J => arrive(J, 'table') && J.penche < .2, rate: J => J.penche >= .2 ? 'Le potage est sur la nappe.' : J.t >= 23.9 ? 'La soupe est froide. Mamie aussi.' : null, rates: ['La soupe est froide.'],
   etoiles: [['servie chaude', () => true], ['à peine un clapotis', J => J.penche < .12], ['en moins de 15 s', J => J.t < 15]] });
 
@@ -137,18 +149,24 @@ def({ id: 'd20', nom: 'La Compagnie', dit: 'Trois trains roulent une minute : ch
 GR.voiePres = function (M, x, z) { let m = null, id = null; const r = {}; for (const k in M.voies) { GR.voies.courbe(M, k).proche(x, Y + 1, z, r); if (m === null || r.d < m) { m = r.d; id = k; } } return id; };
 
 /* ───────── monter un plateau dans un monde vide ───────── */
+/* quelques plateaux à une autre heure ou une autre saison */
+DF.CIELS = { d02: [9, 'printemps'], d07: [10, 'printemps'], d08: [22.5, 'ete'], d11: [18.5, 'ete'], d13: [16.5, 'automne'], d16: [11, 'hiver'], d19: [13, 'printemps'], d20: [19, 'automne'] };
 DF.def = (id) => L.find(q => q.id === id);
 DF.monter = function (M, id, seulement) {
   const df = DF.def(id), D = { id, trains: {}, balises: {}, interdits: [], decors: [], objets: [], limite: 60, protege: df.protege !== false };
-  D.balise = (b, x, z, r, modele, y) => { D.balises[b] = { x, z, r, y: y || Y, modele: modele || null }; if (modele && !seulement) outils.objet(M, modele, x, z - (modele === 'tasse-tour' ? 0 : 9), 0); };
+  D.balise = (b, x, z, r, modele, y) => { D.balises[b] = { x, z, r, y: y || Y, modele: modele || null }; if (seulement) return; if (modele) outils.objet(M, modele, x, z - (modele === 'tasse-tour' ? 0 : 9), 0); outils.objet(M, 'df-halo', x, z, 0, Math.min(1.5, r / 10)); if (modele !== 'tasse-tour') outils.objet(M, 'df-fanion', x + Math.min(r, 12) * .75, z - Math.min(r, 12) * .75, 0); };
   D.interdit = (x, z, r, phrase, ymax) => D.interdits.push({ x, z, r, phrase, ymax: ymax || 200 });
   D.decor = (genre, x, z, l, p) => D.decors.push({ genre, x, z, l, p });
   D.butte = (pts, rayon, haut) => { if (seulement) return; const T = M._relief || (M._relief = GR.relief(M)), m = pts[pts.length >> 1]; for (let i = 0; i < 60 && GR.hauteurSol(M, 'table', m[0], m[1]) < Y + haut; i++) T.coup({ support: 'table', genre: 'monter', trait: pts, rayon, force: 1, sansTrace: true }); };
-  D.objet = (modele, x, z, ry) => { if (!seulement) outils.objet(M, modele, x, z, ry); };
+  D.objet = (modele, x, z, ry, ech) => { if (!seulement) outils.objet(M, modele, x, z, ry, ech); };
+  D.riviere = (pts, rayon) => { if (seulement) return; const T = M._relief || (M._relief = GR.relief(M)); for (let i = 0; i < 2; i++) T.coup({ support: 'table', genre: 'riviere', trait: pts, rayon, force: 1, sansTrace: true }); };
+  D.ciel = (heure, saison) => { if (!seulement) M.faire({ op: 'reglage', champs: { heure, saison, temps: { fige: true, jours: 0 } }, sansTrace: true }); };
   if (!seulement) M.faire({ op: 'reglage', champs: { protege: D.protege }, sansTrace: true });
   if (seulement) { /* le plateau est déjà bâti : on ne relit que les balises et les interdits */
     const faux = GR.monde(); const F = DF.monter(faux, id); for (const k in F.trains) F.trains[k].id = null; return F; }
   df.monter(M, D);
+  for (const o of (DF.DECOR && DF.DECOR[id]) || []) D.objet(o[0], o[1], o[2], o[3]);
+  const c = (DF.CIELS || {})[id] || [15, 'ete']; D.ciel(c[0], c[1]);
   return D;
 };
 
@@ -217,7 +235,7 @@ if (G.document) (function () {
   const lire = (k) => { try { return JSON.parse(localStorage.getItem(CLE + k)); } catch (e) { return null; } };
   const ecrire = (k, v) => { try { localStorage.setItem(CLE + k, JSON.stringify(v)); } catch (e) { /* */ } };
   DF.etoiles = () => lire('defis') || {};
-  const css = '#df-barre{position:fixed;left:50%;transform:translateX(-50%);top:62px;z-index:7;background:#fff4daf5;border:2.5px solid #2a1c2e;border-radius:16px;padding:5px 8px;display:flex;gap:8px;align-items:center;max-width:min(760px,96vw);font-size:14px}#df-barre p{flex:1;min-width:150px}#df-barre button{padding:0 12px;white-space:nowrap}#df-barre .va{background:#8fd66b}#df-liste{position:fixed;inset:0;z-index:12;background:#3a231cee;overflow:auto;padding:10px}#df-liste h2{color:#fff4da;margin:0 60px 8px 4px}#df-liste>div{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:8px}#df-liste .c{flex-direction:column;min-height:76px;padding:6px}#df-liste i{font-style:normal;color:#e08a00;letter-spacing:2px}#df-fermer{position:fixed;right:12px;top:8px}.df-bal{position:fixed;left:0;top:0;pointer-events:none;z-index:3;border:3px dashed #ffd23c;border-radius:50%;box-shadow:0 0 0 2px #2a1c2e}.df-bal span{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);white-space:nowrap;background:#fff4da;border:2px solid #2a1c2e;border-radius:9px;padding:0 7px;font-size:12px}.df-bal.non{border-color:#e8452f;background:#e8452f22}';
+  const css = '#df-barre{position:fixed;left:50%;transform:translateX(-50%);top:62px;z-index:7;background:#fff4daf5;border:2.5px solid #2a1c2e;border-radius:16px;padding:5px 8px;display:flex;gap:8px;align-items:center;max-width:min(760px,96vw);font-size:14px}#df-barre p{flex:1;min-width:150px}#df-barre button{padding:0 12px;white-space:nowrap}#df-barre .va{background:#8fd66b}#df-liste{position:fixed;inset:0;z-index:12;background:#3a231cee;overflow:auto;padding:10px}#df-liste h2{color:#fff4da;margin:0 60px 8px 4px}#df-liste>div{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:8px}#df-liste .c{flex-direction:column;min-height:76px;padding:6px}#df-liste i{font-style:normal;color:#e08a00;letter-spacing:2px}#df-fermer{position:fixed;right:12px;top:8px}.df-bal{position:fixed;left:0;top:0;width:0;height:0;pointer-events:none;z-index:3;transition:opacity .5s;opacity:0}.df-bal.vu{opacity:1}.df-bal span{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);white-space:nowrap;background:#fff4da;border:2px solid #2a1c2e;border-radius:9px;padding:0 7px;font-size:12px}.df-bal.non span{background:#ffd9d0}';
   const el = (t, c, h, p) => { const e = d.createElement(t); if (c) e.className = c; if (h != null) e.innerHTML = h; if (p) p.appendChild(e); return e; };
   const etoile = (n) => '★'.repeat(n) + '☆'.repeat(3 - n);
   /* la page se recharge pour changer de plateau : sans repasser par l'écran d'attente */
@@ -249,7 +267,10 @@ if (G.document) (function () {
     encore.onclick = () => { J.recommencer(); dit(); };
     aide.onclick = () => P.toast(df.etoiles.map((e, i) => etoile(i + 1).slice(0, i + 1) + ' ' + e[0]).join('<br>'), null, 6000);
     sort.onclick = DF.quitter;
-    const marques = []; const marque = (x, y, z, r, cl, nom) => { marques.push({ x, y, z, r, e: el('div', 'df-bal ' + cl, nom ? '<span>' + nom + '</span>' : '', d.body) }); };
+    const marques = []; const marque = (x, y, z, r, cl, nom) => { if (nom) marques.push({ x, y, z, r, jusqua: performance.now() + 3000, e: el('div', 'df-bal ' + cl, '<span>' + nom + '</span>', d.body) }); };
+    /* les noms : trois secondes au premier regard, puis quand on touche l'objet */
+    d.addEventListener('pointerup', (ev) => { for (const m of marques) if (m.ecran && Math.hypot(ev.clientX - m.ecran.x, ev.clientY - m.ecran.y) < 70) m.jusqua = performance.now() + 3000; }, true);
+    if (P.V.camera.vue) P.V.camera.vue('table', 0);
     const NOMS = { gare: 'Gare', rive: 'Arrivée', haut: 'Gare perchée', fin: 'Arrivée', gA: 'Quai 1', gB: 'Quai 2', rouge: '1. Rouge', bleue: '2. Bleue', verte: '3. Verte', cloche: 'Cloche', toi: 'Ton arrivée', lui: 'Arrivée du jaune', q1: 'Quai 1', q2: 'Quai 2', tour: 'La tour', lettre: 'La lettre', maison: 'La maison', paillasson: 'Paillasson', table: 'À table', g1: 'Goûter', g2: 'Goûter', g3: 'Goûter' };
     const INTERDITS = { d01: 'Bol de lait', d02: 'Rivière', d08: 'Queue du chat', d17: 'Saladier' };
     for (const b in D.balises) { const B = D.balises[b]; marque(B.x, B.y + 1, B.z, B.r, '', NOMS[b]); }
@@ -263,7 +284,7 @@ if (G.document) (function () {
         if (etat === 'rate') { txt.innerHTML = '<b>' + J.message + '</b> On recommence !'; setTimeout(() => { if (J.etat === 'rate') J.recommencer(); }, 1800); }
         if (etat === 'gagne') { const n = J.etoiles.filter(Boolean).length, s = DF.etoiles(); s[id] = Math.max(s[id] || 0, n); ecrire('defis', s); txt.innerHTML = '<b>' + etoile(n) + ' Gagné !</b> ' + df.etoiles.map((e, i) => (J.etoiles[i] ? '✔ ' : '· ') + e[0]).join(' — '); if (P.S && P.son) P.S.jouer('sifflet'); else if (P.jouer) P.jouer('sifflet'); if (GR.defis.surGagne) GR.defis.surGagne(id, n); }
       }
-      for (const m of marques) { const c = P.V.projeter && P.V.projeter(m.x, m.y, m.z), q = c && P.V.projeter(m.x + m.r, m.y, m.z), s = m.e.style; if (!c || !q) { s.display = 'none'; continue; } const r = Math.max(8, hyp(q.x - c.x, q.y - c.y)); s.display = 'block'; s.width = 2 * r + 'px'; s.height = 1.25 * r + 'px'; s.transform = 'translate(' + (c.x - r - 3) + 'px,' + (c.y - .62 * r - 3) + 'px)'; }
+      for (const m of marques) { const c = P.V.projeter && P.V.projeter(m.x, m.y + 7, m.z), e = m.e; m.ecran = c; if (!c) { e.style.display = 'none'; continue; } e.style.display = 'block'; e.style.transform = 'translate(' + c.x + 'px,' + c.y + 'px)'; e.classList.toggle('vu', t < m.jusqua); }
       requestAnimationFrame(image);
     })(avant);
   }

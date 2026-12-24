@@ -23,8 +23,12 @@ function jouer(id, gestes) {
   for (const g of gestes) if (!g.enRoute) g(M, R, D);
   const J = DF.arbitre(M, R, D); for (let i = 0; i < 10; i++) R.pas(1 / 30); J.partir();
   for (let i = 0; i < 30 * (D.limite + 3) && J.etat === 'court'; i++) { R.pas(1 / 30); J.pas(1 / 30); for (const g of gestes) if (g.enRoute) g(M, R, D, J); }
-  J.fin(); return J;
+  J.fin();
+  if (process.env.TRACES) for (const k in M.voies) { const v = M.voies[k], c = GR.voies.courbe(M, k); for (let s = 0; s <= c.longueur; s += 3) { const e = c.en(s, {}); TRACES.push([id, +e.x.toFixed(1), +e.z.toFixed(1)]); } }
+  return J;
 }
+const TRACES = [];
+process.on('exit', () => { if (process.env.TRACES) fs.writeFileSync(process.env.TRACES, JSON.stringify(TRACES)); });
 
 /* reprendre : continuer la voie depuis le bout le plus à droite ; butte : sculpter le relief au doigt */
 const reprendre = (x, z) => (M) => { const q = GR.voies.boutsLibres(M).map(l => GR.voies.bout(M, l.voie, l.bout)).filter(q => q.x > -60).sort((a, b) => b.x - a.x)[0]; ok(W.voie(M, trait([[q.x, q.z], [x, z]])), 'suite depuis ' + q.x.toFixed(0)); };

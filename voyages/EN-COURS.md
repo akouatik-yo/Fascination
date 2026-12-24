@@ -7,7 +7,7 @@ maj : 24/12/2026 18:05 (Paris)
 ## 0. EN CE MOMENT (24/12/2026 18:05)
 Aucun agent au travail. **La Compagnie du Grenier et Le Blob sont TERMINÉS** (HTML livrés), entrés dans la boutique, parcours de robot 19 et 20.
 - **APK v10 livré** (scratchpad `apk10/Voyages-v10.apk`, versionCode 508, même signature que la v9 ; sources au commit 3c67fa2 ; `apk10/assembler.sh` puis `construire-apk.mjs`).
-- **En ligne** : `voyages/en-ligne/` au commit ace5bab (sans journal), transmis à Ruth pour fascinations.legeekdesbois.fr. EN LIGNE le 24/12 vers 18 h 15 (confirmé par Ruth). Pour une mise à jour : réassembler (`apk10/web`), recopier dans `en-ligne/`, CHANGER LE NOM des images modifiées (cache d'un jour), pousser, redonner le hash à Ruth.
+- **En ligne** : `voyages/en-ligne/` au commit ace5bab (sans journal), transmis à Ruth pour fascinations.legeekdesbois.fr. EN LIGNE le 24/12 vers 18 h 15 (Ruth). Attention : la protection anti-robot de l'hébergeur remplace parfois un fichier par une page de vérification ; signalé à Ruth. Pour une mise à jour : réassembler (`apk10/web`), recopier dans `en-ligne/`, CHANGER LE NOM des images modifiées (cache d'un jour), pousser, redonner le hash à Ruth.
 
 **À recueillir** : essais du commanditaire sur la v10 (tablette) et sur l'ordinateur ; mesure 3 du grenier (`train/livr/grenier-mesure-3.html`, cible 50 images/s en mouvement) ; mesure du bourg du Blob ; sons à l'oreille.
 

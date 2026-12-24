@@ -66,7 +66,7 @@ B.ouvrir = function (P) {
     let px = 10, py = sol, ang = 0, vit = 0, dit = mesure.question;
     if (essai) essai.t += dt;
     /* la planche dessinée ne sort jamais du cadre : au-delà, seul le chiffre monte */
-    const pente = m === 'pente' && r ? Math.atan(Math.min(r.valeur / 100, Math.max(.05, (sol - H - 34) / ((w - L - 20) * .7)))) : 0;
+    const pente = m === 'pente' && r ? Math.atan(Math.min(r.valeur / 100, Math.max(.05, (sol - 34) / (w - 12)))) : 0;
     if (essai) {
       const course = w - L - 20;
       if (m === 'vitesse') { const k = course / 120; px = 10 + Math.min(course, r.v * t * k); vit = px < 10 + course ? r.v : 0; dit = vit ? '…' : r.valeur + ' cm par seconde'; }

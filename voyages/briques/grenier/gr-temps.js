@@ -122,6 +122,8 @@ X.fermer = () => { if (!ouvert) return false; ouvert = false; $('temps').classLi
 X.aller = (h) => { cible = h24(h); vit = Math.max(2, h24(cible - H) / 4); };
 X.saison = (n) => { etat().jours = 0; changerSaison(n, true); P.salir(); };
 X.figer = (o) => { etat().fige = !!o; vu = ''; marquer(); P.salir(); };
+/* tout de suite, sans fondu : essais et captures */
+X.sauter = (h, n) => { cible = null; fondu = null; if (n) { reg().saison = n; brut({ saison: n }); hiver = n === 'hiver' ? 1 : 0; etat().jours = 0; } H = h24(h); reg().heure = H; peindre(); V.perdreDecor(); vu = ''; marquer(); };
 X.etat = () => ({ H, affiche, fondu: !!fondu, hiver, saison: M && reg().saison });
 
 function panneau() {

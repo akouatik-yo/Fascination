@@ -26,13 +26,13 @@ DF.rond = function (x, z, a, b, n) { const R = []; for (let i = 0; i <= (n || 60
 /* ───────── quelques objets à nous : ce qu'aucune boîte du grenier ne contenait ───────── */
 if (GR.modele) {
   const rond = (f, contenu, bord) => { f.cylindre(7.6, 10, 3.2, { cotes: 22, couleur: bord }); f.tore(9.6, .7, { y: 3.2, cotes: 22, couleur: bord }); f.cylindre(9.1, 9.1, .5, { y: 3, cotes: 22, couleur: contenu, brille: .6 }); };
-  GR.modele('df-bol', { nom: 'Bol de lait', fabrique(f) { rond(f, '#fffdf4', '#4f8fd0'); f.boite(5, .7, 1.6, { x: 12, y: 3.4, rz: .25, couleur: '#c9ced8', brille: .8 }); f.sphere(1.8, { x: 15.5, y: 4.4, ey: .4, couleur: '#c9ced8', brille: .8 }); } });
-  GR.modele('df-saladier', { nom: 'Saladier', fabrique(f) { rond(f, '#6fbf4a', '#e2a33b'); for (let i = 0; i < 9; i++) f.sphere(2.2, { x: Math.cos(i * 2.4) * (2 + i % 3 * 2), y: 3.8, z: Math.sin(i * 2.4) * (2 + i % 3 * 2), ey: .6, couleur: i % 4 === 1 ? '#e2463b' : i % 4 === 3 ? '#f2a23c' : '#8fd05a', bosses: .5 }); } });
-  GR.modele('df-fanion', { nom: 'Fanion', fabrique(f) { f.cylindre(2.2, 1.8, .8, { couleur: '#7a4b33' }); f.cylindre(.45, .45, 15, { y: .5, couleur: '#fff4da' }); f.prisme([[0, 15.5], [9, 12.8], [0, 10]], .5, { couleur: '#e2463b' }); f.sphere(.9, { y: 15.8, couleur: '#ffd23c', brille: .8 }); } });
-  GR.modele('df-halo', { nom: 'Halo', fabrique(f) { f.tore(10, .55, { y: .1, cotes: 30, tube: 5, couleur: '#ffd23c', lueur: 1, trait: false }); } });
-  GR.modele('df-paillasson', { nom: 'Paillasson', fabrique(f) { f.boite(20, .5, 14, { couleur: '#8a5a32' }); f.boite(17, .15, 11, { y: .5, couleur: '#c99a5b', trait: false }); f.texte('SALUT', { h: 3.4, couleur: '#5a3620', y: 1, rx: -1.5708 }); } });
+  GR.modele('df-bol', { taille: [26, 4, 20], nom: 'Bol de lait', fabrique(f) { rond(f, '#fffdf4', '#4f8fd0'); f.boite(5, .7, 1.6, { x: 12, y: 3.4, rz: .25, couleur: '#c9ced8', brille: .8 }); f.sphere(1.8, { x: 15.5, y: 4.4, ey: .4, couleur: '#c9ced8', brille: .8 }); } });
+  GR.modele('df-saladier', { taille: [20, 6, 20], nom: 'Saladier', fabrique(f) { rond(f, '#6fbf4a', '#e2a33b'); for (let i = 0; i < 9; i++) f.sphere(2.2, { x: Math.cos(i * 2.4) * (2 + i % 3 * 2), y: 3.8, z: Math.sin(i * 2.4) * (2 + i % 3 * 2), ey: .6, couleur: i % 4 === 1 ? '#e2463b' : i % 4 === 3 ? '#f2a23c' : '#8fd05a', bosses: .5 }); } });
+  GR.modele('df-fanion', { taille: [9, 16, 4], nom: 'Fanion', fabrique(f) { f.cylindre(2.2, 1.8, .8, { couleur: '#7a4b33' }); f.cylindre(.45, .45, 15, { y: .5, couleur: '#fff4da' }); f.prisme([[0, 15.5], [9, 12.8], [0, 10]], .5, { couleur: '#e2463b' }); f.sphere(.9, { y: 15.8, couleur: '#ffd23c', brille: .8 }); } });
+  GR.modele('df-halo', { taille: [21, 1, 21], nom: 'Halo', fabrique(f) { f.tore(10, .55, { y: .1, cotes: 30, tube: 5, couleur: '#ffd23c', lueur: 1, trait: false }); } });
+  GR.modele('df-paillasson', { taille: [20, 1, 14], nom: 'Paillasson', fabrique(f) { f.boite(20, .5, 14, { couleur: '#8a5a32' }); f.boite(17, .15, 11, { y: .5, couleur: '#c99a5b', trait: false }); f.texte('SALUT', { h: 3.4, couleur: '#5a3620', y: 1, rx: -1.5708 }); } });
   /* deux piles de livres et une règle : la porte trop basse (on passe selon x, entre z = -8 et 8, sous y = 10) */
-  GR.modele('df-porte', { nom: 'La porte trop basse', fabrique(f) { for (const z of [-10, 10]) ['#3f8fd8', '#e2463b', '#77c857', '#f2c14e'].forEach((c, i) => f.boite(8 - i * .5, 2.5, 6, { y: i * 2.5, z, ry: (i % 2 ? .12 : -.1), couleur: c })); f.boite(3.4, .9, 30, { y: 10, couleur: '#f4d35e' }); for (let i = -12; i <= 12; i += 3) f.boite(1.6, .15, .5, { y: 10.9, z: i, couleur: '#2a1c2e', trait: false }); } });
+  GR.modele('df-porte', { taille: [9, 11, 30], nom: 'La porte trop basse', fabrique(f) { for (const z of [-10, 10]) ['#3f8fd8', '#e2463b', '#77c857', '#f2c14e'].forEach((c, i) => f.boite(8 - i * .5, 2.5, 6, { y: i * 2.5, z, ry: (i % 2 ? .12 : -.1), couleur: c })); f.boite(3.4, .9, 30, { y: 10, couleur: '#f4d35e' }); for (let i = -12; i <= 12; i += 3) f.boite(1.6, .15, .5, { y: 10.9, z: i, couleur: '#2a1c2e', trait: false }); } });
 }
 
 /* ───────── les défis ─────────
@@ -276,7 +276,7 @@ if (G.document) (function () {
     const P = GR.page, av = lire('avantDefi'); ecrire('liste', P.reseaux().filter(q => q.id !== 'defi')); direct(); P.changerReseau(av || 'r' + Date.now().toString(36));
   };
   /* la vignette : le plateau en petit, dessiné à plat d'après ses vrais objets ; une par image, puis gardée */
-  const faites = new Map(), CLE_VG = 'voyages.grenier.vg2.';
+  const faites = new Map(), CLE_VG = 'voyages.grenier.vg3.';
   DF.vignette = function (cv, id) {
     const x = cv.getContext('2d'), W = cv.width, H = cv.height, M = GR.monde(), D = DF.monter(M, id), k = W / 248, cp = Math.cos(.98), sp = Math.sin(.98);
     const pt = (a, y, z) => [W / 2 + a * k, H * .52 + (z * sp - (y - Y) * cp) * k];
@@ -299,7 +299,7 @@ if (G.document) (function () {
         tris.push([Q[a + 2] + Q[b + 2] + Q[c + 2], Q[a], Q[a + 1], Q[b], Q[b + 1], Q[c], Q[c + 1], 'rgb(' + Math.min(255, r * f | 0) + ',' + Math.min(255, v * f | 0) + ',' + Math.min(255, bl * f | 0) + ')']);
       }
     };
-    for (const o of Object.values(M.objets)) { const md = GR.modeles[o.modele]; if (md) try { poser(GR.solide(o.modele), GR.matrice({ x: o.x, y: o.y, z: o.z, ry: o.ry || 0, ech: (o.ech || 1) * (o.modele === 'df-halo' ? 1 : /^df-(bol|saladier|porte|paillasson)$/.test(o.modele) ? 1.2 : 1.75) }), md.couleurs); } catch (e) { /* un objet de moins sur la vignette */ } }
+    for (const o of Object.values(M.objets)) { const md = GR.modeles[o.modele]; if (md) try { const base = GR.matrice({ x: o.x, y: o.y, z: o.z, ry: o.ry || 0, ech: (o.ech || 1) * (o.modele === 'df-halo' ? 1 : /^df-(bol|saladier|porte|paillasson)$/.test(o.modele) ? 1.2 : 1.75) }); poser(GR.solide(o.modele), base, md.couleurs); for (const n in md.parties || {}) { const sp = GR.solide(o.modele, n); for (const po of md.parties[n].poses || [{}]) poser(sp, GR.composer(base, GR.matrice(po)), md.couleurs); } } catch (e) { /* un objet de moins sur la vignette */ } }
     for (const cle in D.trains) { const T = D.trains[cle], vo = M.voies[T.voie] ? T.voie : GR.voiePres(M, -90, 0), c = GR.voies.courbe(M, vo); let s = T.s || 60; for (const nom of [T.loco].concat(T.wagons || [])) { try { const md = GR.vehicule(nom), e = c.en(Math.max(2, s - 7), {}); poser(GR.page.solide(md), GR.matrice({ x: e.x, y: e.y, z: e.z, ry: Math.atan2(-e.tz, e.tx), ech: 1.6 }), md.couleurs); } catch (e) { /* */ } s -= 21; } }
     tris.sort((a, b) => a[0] - b[0]); x.lineWidth = .5; for (const t of tris) { x.beginPath(); x.moveTo(t[1], t[2]); x.lineTo(t[3], t[4]); x.lineTo(t[5], t[6]); x.closePath(); x.fillStyle = x.strokeStyle = t[7]; x.fill(); x.stroke(); }
     if (ciel[0] >= 20 || ciel[0] < 6) { x.fillStyle = 'rgba(30,40,110,.38)'; x.fillRect(0, 0, W, H); } else if (ciel[0] >= 18) { x.fillStyle = 'rgba(255,120,40,.16)'; x.fillRect(0, 0, W, H); }

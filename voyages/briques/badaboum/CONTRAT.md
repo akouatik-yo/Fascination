@@ -144,3 +144,9 @@ On prépare (rien ne bouge), puis on tire. Pendant le compte à rebours, un TRAV
 
 ### R2 (regard neuf), 7 h 45
 - Page de préparation : bulles d'aide aux premières fois (glisser, heure et levier, paquet, zoom à deux doigts), bande « le trou / le champ » (`.bf-trou`), taille des poteaux en mots, note de musique à la place de l'oreille, caméras nommées au toucher, textes et cadrans agrandis au téléphone. Fichiers : `bf-jeu.js`, `bf-prepa.js`, `badaboum.css`.
+
+### R2, 8 h 00
+- `bf-indices.js` : trois conseils par mission, affichés sous la blague d’un devis raté (au 1er, 2e, 3e échec et au-delà ; un tir ne compte qu’une fois).
+- Le devis ne s’ouvre plus seul : 3 s après la chute le bouton bat ; il s’ouvre au toucher, ou seul après 12 s sans rien toucher.
+- Constructeur : les points ne sont plus cliquables un par un ; `.bf-visee` vise le plus proche (`.bf-viseur`, 44 × 44).
+- Mission 16 au téléphone : `.bf-carte-rue` (dans `bf-prepa.js`) cadre un ouvrage à la fois ; le toucher une seconde fois revoit toute la rue.

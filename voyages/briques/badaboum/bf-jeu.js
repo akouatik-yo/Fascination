@@ -300,7 +300,7 @@ J.devis = function (racine, a, revoir) {
   const REFUS = { cache: 's’est cachée', 'trop-gros': 'trop gros pour elle', 'plus-rien': 'arrivée trop tard', brique: 'pas assez cuit', seule: 'toute seule' };
   for (const [type, n] of compte) { const r = (b.refus || []).find((q) => q.type === type); el('tr', null, `<td><img class="bf-face" alt="" src="${J.etat(type, r || !v.reussi ? 'contrariee' : 'depart')}">${n} × ${BF.charges[type].nom}${r && REFUS[r.raison] ? ` <em>(${REFUS[r.raison]})</em>` : ''}</td><td>${n * BF.charges[type].prix} F</td>`, t); }
   for (const q of J.voisins(m, a.S).filter((q) => q.modele === 'odette')) { const et = (b.voisins.find((x) => x.id === q.id) || {}).coup || 0; el('tr', null, `<td>Voisine, ${q.d} m</td><td>${et <= 0 ? 'pas une miette' : et < BF.SEUIL_VOISIN ? 'poudrée' : 'à rembourser'}</td>`, t); }
-  if (m.bruitMax != null) el('tr', null, `<td>Bruit (${m.bruitMax} au plus)</td><td>${b.bruit.toFixed(1)}</td>`, t);
+  if (m.bruitMax != null) el('tr', null, `<td>Bruit (${String(m.bruitMax).replace('.', ',')} au plus)</td><td>${b.bruit.toFixed(1).replace('.', ',')}</td>`, t);
   if (m.zone) el('tr', null, `<td>Arrivé dans le trou</td><td>${Math.round((b.dansZone || 0) * 100)} %</td>`, t);
   el('tr', 'bf-petit', `<td>${RESERVES[(a.charges.length + Math.round(b.duree)) % RESERVES.length]}</td><td></td>`, t);
   el('tr', 'bf-total', `<td>Total</td><td>${v.prix} F</td>`, t);

@@ -478,3 +478,7 @@ Les autres images d'Astéria (photos NASA/ESA, cartes Solar System Scope, images
 - Modules créés de zéro d'après les idées du commanditaire (La Maison Patatras reprend l'idée d'un duel arena.ai, sans son code). Conception, code, sons et textes : atelier des briques, avec Claude.
 - **Rapier 3D 0.19.3** (Dimforge), Apache-2.0 : physique de La Maison Patatras. L'effondrement de Badaboum & Fils est un moteur écrit pour lui. **three.js**, MIT.
 - Polices Bangers et Lilita One (SIL OFL 1.1). Images générées par l'atelier (outil de génération d'images d'OpenAI, compte du commanditaire, 24/12/2026). Personnages originaux.
+
+## La Compagnie du Grenier et Le Blob (24/12/2026)
+- Modules créés par l'atelier des briques, avec Claude ; Le Blob reprend l'idée d'un duel arena.ai, sans son code. **three.js**, MIT.
+- Six images générées avec Gemini (compte du commanditaire, d'après les demandes de l'atelier) : deux écrans d'attente, trente affiches, trente voyageurs, vingt trains impossibles (modèles pour la sculpture), la vue par la lucarne à quatre moments.

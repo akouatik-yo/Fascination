@@ -481,7 +481,7 @@ BF.monde = function (opt) {
       for (let k = g + 1; k < no && BX0[k] <= x1; k++) {
         if (BY0[k] > y1 || BY1[k] < y0 || BZ0[k] > z1 || BZ1[k] < z0) continue; const j = ordre[k];
         if (fi && IM[j] === 0) continue; if (!vif[i] && !vif[j] && comp[i] === comp[j]) continue;
-        if (fantomes && gi[i] !== gi[j] && GR[gi[i]].fantome && GR[gi[j]].fantome && GR[gi[i]].fantome !== GR[gi[j]].fantome) continue; const a = i < j ? i : j, b = i < j ? j : i; if (nbl[a] && nbl[b] && lies.has(a * 4096 + b)) continue; paires++;
+        if (gi[i] === gi[j] && GR[gi[i]].creux) continue; if (fantomes && gi[i] !== gi[j] && GR[gi[i]].fantome && GR[gi[j]].fantome && GR[gi[i]].fantome !== GR[gi[j]].fantome) continue; const a = i < j ? i : j, b = i < j ? j : i; if (nbl[a] && nbl[b] && lies.has(a * 4096 + b)) continue; paires++;
         const s = i * 12, t = j * 12, rv = Math.sqrt((S[s] - S[t]) ** 2 + (S[s + 1] - S[t + 1]) ** 2 + (S[s + 2] - S[t + 2]) ** 2) * DT;
         if (boites(a, b, .02 + (rv < .5 ? rv : .5))) ajouterContact(a, b);
       }

@@ -48,7 +48,7 @@
     pieces: [
       { id: 'sonnette', piece: 'sn-sonnette', x: -5.7, y: 1.7 }, { id: 'ding1', piece: 'sn-clochette', x: -5.35, y: 3 }, { id: 'ding2', piece: 'sn-clochette', x: -5.35, y: 4.2 }, { id: 'ding3', piece: 'sn-clochette', x: -5.35, y: 5.4 },
       { id: 'rouge', piece: 'sn-rouge', x: -4.6, y: 3.66, taquet: 1 }, { id: 'combles', piece: 'sn-rail', x: -4.9, y: 3.7, longueur: 4.1, pente: 5, butee: 1 },
-      { id: 'ballon', piece: 'sn-ballon', x: -.15, y: 2.35 }, { id: 'arret', piece: 'sn-mur', x: .75, y: 2.75, h: .5 },
+      { id: 'ballon', piece: 'sn-ballon', x: -.15, y: 2.35, lest: 2.2, duree: 2.2 }, { id: 'arret', piece: 'sn-mur', x: .75, y: 2.75, h: .5 },
       { id: 'lucarne', piece: 'sn-rail', x: 1.05, y: 3.3, longueur: 3.9, pente: 5 }
     ],
     ficelles: [{ id: 'cordon', de: 'sonnette.haut', vers: 'rouge.taquet', par: [[-5.7, 5.8, 0], [-4.36, 5.8, 0]], mou: .1 }],
@@ -75,7 +75,7 @@
       { id: 'pente', piece: 'sn-rail', x: -2.75, y: 2.95, longueur: 4.55, pente: 5, butee: 1 }, { id: 'langue', piece: 'sn-langue', x: -.6, y: 2.76 },
       { id: 'trappe', piece: 'sn-trappe', x: 2.15, y: 2.42, glace: 'glacon.glacon' },
       { id: 'coupole', piece: 'sn-jour', x: 4.8, y: 5.9 }, { id: 'miroir', piece: 'miroir', x: 4.8, y: 2.1, angle: 0, cran: 45 },
-      { id: 'loupe', piece: 'loupe', x: 3.6, y: 2.1 }, { id: 'glacon', piece: 'glacon', x: 2.5, y: 2.05, duree: 3.5 }
+      { id: 'loupe', piece: 'loupe', x: 3.6, y: 2.1 }, { id: 'glacon', piece: 'glacon', x: 2.5, y: 2.05, duree: 2.8 }
     ],
     ficelles: [{ id: 'cran', de: 'langue.queue', vers: 'miroir.levier', par: [[.2, 3.9, -.36], [4.3, 3.9, -.2]], mou: .06 }],
        depart: { objet: 'rouge.bille', geste: 'lacher' },
@@ -105,7 +105,7 @@
       { id: 'palier', piece: 'sn-rail', x: -4.1, y: 2.3, longueur: 1.75, pente: 4 }, { id: 'langue', piece: 'sn-langue', x: -2.9, y: 2.2 }, { id: 'grille', piece: 'sn-grille', x: -2.42, y: 2.18 },
       { id: 'rayon', piece: 'etagere', x: 1.6, y: 3.5, longueur: 6.9 }, { id: 'doigt', piece: 'sn-poussoir', x: -1.95, y: 3.98 }, { id: 'alphabet', piece: 'sn-alphabet', x: -1.8, y: 3.5 },
       { id: 'plaque', piece: 'sn-plaque', x: 5.35, y: 3.5, par: 'mp4-livre' },
-      { id: 'couloir', piece: 'sn-rail', x: -2.38, y: 2.14, longueur: 8, pente: 6 }
+      { id: 'couloir', piece: 'sn-rail', x: -2.38, y: 2.14, longueur: 8, pente: 8 }
     ],
     ficelles: [{ id: 'pousse', de: 'langue.queue', vers: 'doigt.talon', par: [[-2.2, 4.8, -.4], [-1.6, 3.98, -.4]], mou: .06 }, { id: 'leve', de: 'plaque.bord', vers: 'grille.haut', par: [[5.75, 5.7, 0], [-2.42, 5.7, 0]], mou: .05 }],
     depart: { objet: 'rouge.bille', geste: 'lacher' },
@@ -125,7 +125,7 @@
   piece('sn-bain', 'La baignoire et son tourbillon', 'la rouge plonge ; la vague soulève le bouchon ; l’eau et la bille s’en vont en tournant', 'le dessous, au milieu ; la bonde est à gauche', [R('duree', 'se vide en (s)', 6, 2, 12, .5), R('trou', 'bonde (x)', -.85, -1, 1, .05)], function (r) { var L = 3.6, W = 1.5, H = 1.35, t = [L, H, W], h = .32, X = r.trou, P = [], f0 = .2 - H / 2; [[-L / 2, X - h], [X + h, L / 2]].forEach(function (q) { P.push([(q[0] + q[1]) / 2, f0, 0, q[1] - q[0], .08, W]); }); [1, -1].forEach(function (z) { P.push([X, f0, z * (h + W / 2) / 2, 2 * h, .08, W / 2 - h]); P.push([0, .05, z * (W / 2 - .03), L, H - .2, .07]); P.push([z * (L / 2 - .03), .05, 0, .07, H - .2, W]); });
     var tt = [.8, 1.1, .8], Q = []; [1, -1].forEach(function (z) { Q.push([z * .35, 0, 0, .05, 1.1, .75]); Q.push([0, 0, z * .35, .75, 1.1, .05]); });
     return { objets: [ob('cuve', 'sn-baignoire', [0, H / 2, 0], { couleur: '#f2ead8', parts: parts(t, P) }), ob('tuyau', 'sn-tuyau', [X, -.42, 0], { taille: tt, couleur: '#b06a3c', parts: parts(tt, Q) }),
-      ob('eau', 'sn-eau', [0, 1.1, 0], { fantome: true, couleur: '#7fb6c4', mp: { tenu: 1, niveau: 1, snbain: { x: X, L: L, W: W, duree: r.duree, etat: 0, t: 0, a: 0 } } }), ob('bouchon', 'mp-bouchon', [X, .3, 0], { fantome: true, mp: { tenu: 1, trajet: { cles: [[0, X, .3], [.5, X, 1.35], [1.2, X + .1, 1.7]] } } }), ob('canard', 'mp-canard', [1.1, 1.3, -.35], { fantome: true, mp: { tenu: 1 } })], attaches: { chaine: { o: 'bouchon', en: [X, .4, 0] } } }; }, { montage: 'libre' });
+      ob('eau', 'sn-eau', [0, 1.1, 0], { fantome: true, couleur: '#7fb6c4', mp: { tenu: 1, niveau: 1, snbain: { x: X, L: L, W: W, duree: r.duree, etat: 0, t: 0, a: 0 } } }), ob('bouchon', 'mp-bouchon', [X, .3, 0], { fantome: true, mp: { tenu: 1, trajet: { cles: [[0, X, .3], [.5, X, 1.35], [1.2, X + .1, 1.7]] } } }), ob('canard', 'mp-canard', [1.1, 1.33, -.18], { fantome: true, mp: { tenu: 1 } })], attaches: { chaine: { o: 'bouchon', en: [X, .4, 0] } } }; }, { montage: 'libre' });
   MP.mecanisme('snbain', function (m, o, dt, s) { if (!m.e.mp.lance) return; var i, a = null, b, w0 = m._place(o, [0, 0, 0]), p = o.mp.piece; s.t += dt; for (i = 0; i < m.objets.length; i++) if (m.objets[i].type === 'mp-rouge' && !m.objets[i].mp.tenu) a = m.objets[i];
     var surf = .28 + .85 * o.mp.niveau, x = a ? a.x - w0[0] : 9, y = a ? a.y - w0[1] : 9, z = a ? a.z - w0[2] : 9, dedans = a && Math.abs(x) < s.L / 2 && Math.abs(z) < s.W / 2 && y > .2 && y < surf + .22;
     if (s.etat === 0 && dedans) { s.etat = 1; s.t = 0; o.mp.occupe = 1; m._ev('eclabousse', a.x, w0[1] + surf, a.z, 1, { id: o.id, piece: p }); for (i = 0; i < 26; i++) m._goutte(0, a.x + m._ha(-.3, .3), w0[1] + surf + .1, a.z + m._ha(-.3, .3), m._ha(-1.2, 1.2), m._ha(1.5, 3.6), m._ha(-.8, .8)); }

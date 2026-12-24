@@ -142,9 +142,10 @@ J.structure = function (m) {
 };
 /* voisins : distances depuis la façade ; côté 1 à droite, −1 à gauche */
 J.voisins = function (m, S) {
-  const b = S.boite; return (m.voisins || []).map((v) => { const l = v.l || 7, h = v.h || 6, p = v.p || 7, x = v.x != null ? v.x : v.cote > 0 ? b.x1 + v.d + l / 2 : b.x0 - v.d - l / 2, d = v.d != null ? v.d : Math.max(1, Math.round(x > 0 ? x - l / 2 - b.x1 : b.x0 - x - l / 2)); return { d, cote: v.cote || (x > 0 ? 1 : -1), id: v.id, modele: v.modele || (v.id === 'odette' ? 'odette' : null), x, z: 0, l, h, p, fragile: v.fragile == null ? .6 : v.fragile, nom: v.nom, chose: v.chose }; });
+  const b = S.boite; return (m.voisins || []).map((v) => { const l = v.l || 7, h = v.h || 6, p = v.p || 7, x = v.x != null ? v.x : v.cote > 0 ? b.x1 + v.d + l / 2 : b.x0 - v.d - l / 2, d = v.d != null ? v.d : Math.max(1, Math.round(x > 0 ? x - l / 2 - b.x1 : b.x0 - x - l / 2)); return { d, cote: v.cote || (x > 0 ? 1 : -1), id: v.id, modele: v.modele || (v.id === 'odette' ? 'odette' : null), x, z: v.z || 0, l, h, p, fragile: v.fragile == null ? .6 : v.fragile, nom: v.nom, chose: v.chose }; });
 };
-J.decor = (m, S) => ({ decor: m.decor || 'ville', voisins: J.voisins(m, S).filter((v) => v.modele).map((v) => ({ id: v.id, modele: v.modele, x: v.x, z: 0 })) });
+/* « figurants » : des témoins qu'on voit sans que le moteur les connaisse */
+J.decor = (m, S) => ({ decor: m.decor || 'ville', voisins: J.voisins(m, S).filter((v) => v.modele).map((v) => ({ id: v.id, modele: v.modele, x: v.x, z: v.z, l: v.l, h: v.h, p: v.p })).concat((m.figurants || []).map((v, i) => Object.assign({ id: 'figurant' + i, z: 0 }, v))) });
 /* le même décor ne se rebâtit pas deux fois */
 J.decorNeuf = (s, m, S) => { const d = J.decor(m, S), k = JSON.stringify([d, S.boite]); if (s.ville && s._cleDecor === k) return undefined; s._cleDecor = k; return d; };
 J.zone = (m, S) => m.zoneAbs ? m.zoneAbs : m.zone ? { x0: S.boite.x0 + m.zone[0] * (S.boite.x1 - S.boite.x0), x1: S.boite.x1 + m.zone[1] } : null;
@@ -185,7 +186,7 @@ E.tir = function (racine, a, jet) {
   plus(() => { pret = true; passer(); }, 3 * d + 100);
   (async () => {
     await J.peint(); if (!J.vivant(jet)) return;
-    travail = BF.travail({ structure: S, charges: J.tirs(charges, S), voisins: J.voisins(m, S).map((v) => ({ id: v.id, x: v.x, z: 0, l: v.l, h: v.h, p: v.p, fragile: v.fragile })), zone: J.zone(m, S), graine: a.graine || 3, duree: m.duree }, {
+    travail = BF.travail({ structure: S, charges: J.tirs(charges, S), voisins: J.voisins(m, S).map((v) => ({ id: v.id, x: v.x, z: v.z, l: v.l, h: v.h, p: v.p, fragile: v.fragile })), zone: J.zone(m, S), graine: a.graine || 3, duree: m.duree }, {
       tranche: (f) => { if (J.vivant(jet) && pret) { film = f; passer(); } if (J.vivant(jet)) sous.textContent = f.fini ? 'C’est vide.' : 'Aplomb vérifie que c’est vide' + '.'.repeat(1 + (f.nb >> 4) % 3); }, fin: (f) => { if (J.vivant(jet)) { film = f; passer(); } }, erreur: (e) => { console.error(e); if (J.vivant(jet)) { sous.textContent = 'Le camion a calé. Reviens au bureau.'; J.bouton(voile, 'bf-jaune', 'Retour', () => J.aller('bureau')); } } });
     film = travail.film;
     await new Promise((r) => setTimeout(r, 0)); if (!J.vivant(jet)) return;

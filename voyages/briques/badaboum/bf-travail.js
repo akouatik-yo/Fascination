@@ -12,7 +12,7 @@ function monter(S, o) {
   for (const v of S.fixes || []) { const i = w.fixer({ x: v.x, y: v.y == null ? v.h / 2 : v.y, z: v.z || 0, q: v.rz ? [0, 0, Math.sin(v.rz / 2), Math.cos(v.rz / 2)] : undefined, taille: [v.l, v.h, v.p], matiere: v.matiere || 'pierre', genre: v.genre || 'mur' }); ix.set(v.id, i); }
   const groupes = []; const gde = (e) => { const g = e.groupe || 'bat'; let k = groupes.indexOf(g); if (k < 0) { k = groupes.push(g) - 1; const o2 = (S.groupes || {})[g] || {}; w.GR.push(Object.assign({ i: k, id: g, nInitial: 0 }, o2, { fut: !!(o2.fut || (S.trame && S.trame.rond)) })); } if (e.genre !== 'facade') w.GR[k].nInitial++; return k; };
   w.k0 = w.n;
-  for (const e of S.elements) ix.set(e.id, w.corps({ x: e.x, y: e.y, z: e.z, q: q4(e.ry, e.rz), taille: [e.l, e.h, e.p], matiere: e.matiere, genre: e.genre, gi: gde(e), groupe: e.groupe, element: e.id, forme: e.forme, plein: e.plein, force: e.force, classe: e.classe, contenu: e.contenu, insecable: e.insecable, flotte: e.flotte, poids: e.poids, solide: e.solide, region: [0, 1, 0, 1, 0, 1], cassures: 0, etage: e.etage, travee: e.travee, ne: 0, y0: e.y, x0: e.x }));
+  for (const e of S.elements) ix.set(e.id, w.corps({ x: e.x, y: e.y, z: e.z, q: e.q || q4(e.ry, e.rz), taille: [e.l, e.h, e.p], matiere: e.matiere, genre: e.genre, gi: gde(e), groupe: e.groupe, element: e.id, forme: e.forme, plein: e.plein, force: e.force, classe: e.classe, contenu: e.contenu, insecable: e.insecable, flotte: e.flotte, poids: e.poids, solide: e.solide, region: [0, 1, 0, 1, 0, 1], cassures: 0, etage: e.etage, travee: e.travee, ne: 0, y0: e.y, x0: e.x }));
   for (const d of S.noeuds) { const a = ix.get(d.a), b = ix.get(d.b); if (a == null || b == null) throw new Error('noeud sans élément : ' + d.a + ' ' + d.b); const m = w.infos[d.a === 'sol' ? b : a].matiere, mb = w.infos[b].matiere, mat = BF.matieres[m === 'acier' || mb === 'acier' ? 'acier' : m]; w.lien(a, b, { x: d.x, y: d.y, z: d.z, n: d.n, t: d.t, b1: d.b1, b2: d.b2, mat, matiere: m, force: d.force, fM: d.fM, dl: d.dl, da: d.da, capM: d.capM, capT: d.capT, capV: d.capV, capN: d.capN }); }
   w.voisins = voisins; if (!w.GR.length) w.GR.push({ i: 0, id: 'bat', nInitial: 1 });
   for (const c of S.filins || []) { const a = ix.get(c.a), b = ix.get(c.b); w.filin({ id: c.id, a, b, ax: c.ax, ay: c.ay, az: c.az, bx: c.bx, by: c.by, bz: c.bz, L: c.L, cap: c.cap, genre: c.genre }); }
@@ -43,7 +43,7 @@ const E0 = 1e5, bruitDe = (E) => E > E0 ? Math.log2(E / E0) : 0;
 BF.tournage = function (o) {
   let S = o.structure; if (!S.elements) S = BF.structures[S.id].batir(S.params);
   const { w } = monter(S, o), rnd = BF.hasard((o.graine || 1) * 7919 + 13); charger(w);
-  const k0 = w.k0, duree = o.duree || 18, H0 = S.boite.y1, milieu = (S.boite.x0 + S.boite.x1) / 2;
+  const k0 = w.k0, duree = o.duree || S.duree || 18, H0 = S.boite.y1, milieu = (S.boite.x0 + S.boite.x1) / 2;
   const film = { pas: PAS, n: 0, nb: 0, images: [], morceaux: [], evenements: [], charges: [], bruits: [], duree: 0, fini: false, boite: S.boite, voisins: (o.voisins || []).slice(), zone: o.zone || null, bilan: null };
   const partis = [], silences = [], cris = [];
   const actes = (o.charges || []).map((c, k) => {
@@ -150,7 +150,7 @@ BF.tournage = function (o) {
     dx /= mt; const demolie = md / mt, tombe = haut <= .42 * H0, debout = haut > .5 * H0;
     const sens = debout ? (Math.abs(angle) > 2.5 || demolie > .3 ? 'penche' : 'debout') : Math.abs(dx) < .09 * H0 ? 'droit' : dx < 0 ? 'gauche' : 'droite', f2 = (v) => +v.toFixed(2);
     /* poussière à la fenêtre : 6 pour un immeuble de 1 300 t tombé droit, +1 devant et −2 derrière s'il se couche, −1 tous les 20 m */
-    const P0 = demolie < .02 ? 0 : 6 + .7 * Math.log2(Math.max(.03, mt * demolie / 1.3e6)), pa = (x) => { const c = Math.max(-1, Math.min(1, dx / (.35 * H0))) * Math.sign(x - milieu), k = c > 0 ? c : 2 * c; return Math.max(0, Math.min(10, P0 + k + poudreC - Math.max(0, Math.abs(x - milieu) - (B.x1 - B.x0) / 2 - 3) / 20)); };
+    const P0 = demolie < .02 ? 0 : 6 + .7 * Math.log2(Math.max(.03, mt * demolie / 1.3e6)), pa = (x) => { const c = Math.max(-1, Math.min(1, dx / (.35 * H0))) * Math.sign(x - milieu), k = c > 0 ? c : 2 * c; return Math.max(0, Math.min(10, P0 + k + poudreC - Math.max(0, Math.abs(x - milieu) - (B.x1 - B.x0) / 2 - 3) / 20 - (RC && RC.scores.garde || 0))); };
     film.charges = resume(); const groupes = RC ? RC.bilan() : null;
     film.bilan = { groupes, ...(RC && RC.scores), tombe, demolie: +demolie.toFixed(3), sens, angle: +angle.toFixed(1), derive: f2(dx), hauteurTas: f2(haut), cime: f2(cime), debord: Object.fromEntries(Object.entries(deb).map(([k, v]) => [k, f2(v)])), horsZone: +(hors / mt).toFixed(3), dansZone: z ? +(1 - hors / mt).toFixed(3) : null, bruit: +bruitMax.toFixed(1), poussiere: +Math.max(0, Math.min(10, P0 + poudreC)).toFixed(1), duree: f2(w.t), prix: actes.reduce((s, A) => s + A.d.prix, 0), pieces: w.vivants,
       refus: actes.filter((A) => A.refus).map((A) => ({ ordre: A.k, type: A.type, raison: A.refus })), voisins: w.voisins.map((v) => ({ id: v.id, coup: +Math.min(1, v.coup).toFixed(3), poussiere: +pa(v.x).toFixed(1), etat: v.coup > .5 ? 'casse' : v.coup > .2 ? 'cabosse' : v.coup > 0 ? 'effleure' : 'intact' })) };

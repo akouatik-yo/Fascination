@@ -70,7 +70,7 @@
     pieces: [
       { id: 'rouge', piece: 'sn-rouge', x: -5.65, y: 3.92, vx: .9 }, { id: 'entree', piece: 'sn-rail', x: -5.95, y: 3.9, longueur: .7, pente: 4 },
       { id: 'carillon', piece: 'sn-carillon', x: -5.24, y: 3.8 }, { id: 'fromage', piece: 'sn-fromage', x: 4.6, y: 4.1 },
-      { id: 'appui', piece: 'sn-rail', x: 4.86, y: 2.5, longueur: .55, pente: 9 }, { id: 'fenetre', piece: 'sn-fenetre', x: 5.3, y: 2.46 }
+      { id: 'appui', piece: 'sn-rail', x: 4.86, y: 2.5, longueur: .75, pente: 9 }, { id: 'fenetre', piece: 'sn-fenetre', x: 5.7, y: 2.42 }
     ],
     ficelles: [{ id: 'fil', de: 'fromage.dessus', vers: [3.4, 6.2, -.3], par: [], mou: 1.6 }],
     depart: { objet: 'rouge.bille', geste: 'lacher' },
@@ -78,7 +78,7 @@
       { objet: 'carillon.lame1', evenement: 'declenche', avant: 4, suit: 'rouge.bille', nom: 'La première note' },
       { objet: 'carillon.lame12', evenement: 'declenche', avant: 8, suit: 'rouge.bille', nom: 'La moitié de l’air' },
       { objet: 'carillon.lame24', evenement: 'declenche', avant: 8, suit: 'rouge.bille', nom: 'La dernière note' },
-      { objet: 'rouge.bille', evenement: 'arrive', zone: { x0: 5.55, y0: 2.1 }, avant: 4, suit: 'rouge.bille', nom: 'La fenêtre' }
+      { objet: 'rouge.bille', evenement: 'arrive', zone: { x0: 5.85, y0: 1.9 }, avant: 4, suit: 'rouge.bille', nom: 'La fenêtre' }
     ] } };
 
   /* ───────── 8. le jardin ───────── */

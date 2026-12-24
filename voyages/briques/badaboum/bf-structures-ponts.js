@@ -86,7 +86,7 @@ BR.grue = function (S, o) {
 BF.structures.concerto = {
   nom: 'Concerto pour pont et grue',
   batir() {
-    const S = BF.chantier('Concerto'), L = 25, n = 9, x0 = -n * L / 2, ye = 4, yt = 29; S.groupes = { grue: { dort: true, fantome: 1 } }; S.trame = { travees: n, portee: L, yt, ye }; S.passerelle = 26; S.suspens = 0; S.filins = [];
+    const S = BF.chantier('Concerto'), L = 25, n = 9, x0 = -n * L / 2, ye = 4, yt = 29; S.groupes = { grue: { dort: true, fantome: 1 } }; S.trame = { travees: n, portee: L, yt, ye }; S.passerelle = 26; S.duree = 24; S.suspens = 0; S.filins = [];
     S.fixes = [{ id: 'rive-g', genre: 'rive', x: x0 - 30, z: 0, l: 60, h: ye, p: 40 }, { id: 'rive-d', genre: 'rive', x: -x0 + 30, z: 0, l: 60, h: ye, p: 40 }, { id: 'culee-g', genre: 'culee', x: x0 - 2.2, z: 0, l: 4, h: yt - .6, p: 8 }, { id: 'culee-d', genre: 'culee', x: -x0 + 2.2, z: 0, l: 4, h: yt - .6, p: 8 }]; S.eau = [{ x0: x0, x1: -x0, y: ye }];
     const piles = [], travees = [], q = { capM: 3e7, capN: 3e7, capT: 2e7, capV: 1e7, da: .4 };
     for (let k = 1; k < n; k++) { const g = 'P' + k, x = x0 + k * L; S.groupes[g] = { dort: true, ferme: true, fantome: 1 }; for (let e = 0; e < 3; e++) { const id = `pl${k}-${e}`, hh = (yt - 1.2) / 3; S.el({ id, groupe: g, genre: 'pile', part: 'acier', x, y: (e + .5) * hh, z: 0, l: 1.1, h: hh - .02, p: 4.5, matiere: 'acier', poids: 4200, etage: e, travee: k, porteur: true, classe: 'S' }); S.no(e ? `pl${k}-${e - 1}` : 'sol', id, x, e * hh, 0, Y, X, 1.1, 4.5, 1, q); } piles.push({ g, pied: `pl${k}-0` }); S.accroches.push({ id: g, element: `pl${k}-0`, elements: [`pl${k}-0`], x, y: ye + 1.8, z: 2.6, etage: 0, travee: k, genre: 'pile', classe: 'S', groupe: g, court: true }); }

@@ -35,15 +35,15 @@ const V_BLOC = `${INST} attribute vec4 iR; varying vec3 vP, vN, vL, vT, vE; vary
 void main(){ vec3 q = position, T3 = iT, p = q * T3; float g = iC.w * 91.0, cb = iK.y; vCas = 0.0; vec3 n = normal; float face = n.x < -0.5 ? 0.0 : n.x > 0.5 ? 1.0 : n.y < -0.5 ? 2.0 : n.y > 0.5 ? 3.0 : n.z < -0.5 ? 4.0 : 5.0; vF = face; if (mod(floor(cb / exp2(face)), 2.0) > 0.5) vCas = 1.0;
   if (cb > 0.5) { vec3 a = min(T3 * 0.30, vec3(0.62)); vec3 s = p + iD + g; float d = vb(s * 1.9) * 0.6 + vb(s * 4.3) * 0.4; if (q.x < -0.49 && mod(cb, 2.0) > 0.5) p.x += d * a.x * 1.7 - a.x * 0.35; if (q.x > 0.49 && mod(floor(cb / 2.0), 2.0) > 0.5) p.x -= d * a.x * 1.7 - a.x * 0.35; if (q.y < -0.49 && mod(floor(cb / 4.0), 2.0) > 0.5) p.y += d * a.y * 1.7 - a.y * 0.35; if (q.y > 0.49 && mod(floor(cb / 8.0), 2.0) > 0.5) p.y -= d * a.y * 1.7 - a.y * 0.35; if (q.z < -0.49 && mod(floor(cb / 16.0), 2.0) > 0.5) p.z += d * a.z * 1.7 - a.z * 0.35; if (q.z > 0.49 && mod(floor(cb / 32.0), 2.0) > 0.5) p.z -= d * a.z * 1.7 - a.z * 0.35; }
   vL = p + iD; if (iR.x > 0.0) { vec3 e = p + iD; float ph = e.x * iR.z, ra = iR.x + e.z + iR.y * e.y; p = vec3(ra * sin(ph), e.y, ra * cos(ph) - iR.x) - iD; n = vec3(n.x * cos(ph) + n.z * sin(ph), n.y, n.z * cos(ph) - n.x * sin(ph)); vL.x += iR.w; } vT = T3; vE = q; vN = tq(iQ, n); vP = tq(iQ, p) + iP; vC = iC; vK = iK; gl_Position = projectionMatrix * viewMatrix * vec4(vP, 1.0); }`;
-const F_BLOC = `varying vec3 vP, vN, vL, vT, vE; varying vec4 vC, vK; varying float vCas; flat varying float vF; ${FC.GLSL.commun} ${GL.ombre} ${GL.depot} ${GL.dessin} ${GL.brut} uniform vec4 uCoupe;
+const F_BLOC = `varying vec3 vP, vN, vL, vT, vE; varying vec4 vC, vK; varying float vCas; flat varying float vF; ${FC.GLSL.commun} ${GL.ombre} ${GL.depot} ${GL.dessin} ${GL.brut} uniform vec4 uCoupe, uFend;
 vec3 papier(vec2 p, float g){ /* papiers peints abandonnés : rayures, pois, losanges, uni à frise */
   float k = floor(al1(g * 17.3) * 5.0); vec3 a = k < 1.0 ? vec3(0.93, 0.62, 0.26) : k < 2.0 ? vec3(0.26, 0.55, 0.56) : k < 3.0 ? vec3(0.95, 0.83, 0.62) : k < 4.0 ? vec3(0.86, 0.50, 0.36) : vec3(0.95, 0.83, 0.62); vec3 b = a * vec3(0.90, 0.89, 0.90); vec2 q = p * 2.2; float m = 0.0;
   float t = al1(g * 5.1); if (t < 0.3) m = step(0.5, fract(p.x * 1.6)); else if (t < 0.55) { vec2 f = fract(q + vec2(0.5 * mod(floor(q.y), 2.0), 0.0)) - 0.5; m = 1.0 - smoothstep(0.16, 0.20, length(f)); } else if (t < 0.8) { vec2 f = abs(fract(q) - 0.5); m = step(f.x + f.y, 0.42); } else m = step(0.9, p.y) * 0.8; return mix(a, b, m); }
-void main(){
+void main(){ float loin3 = 0.0;
 #ifdef TREILLIS
   { vec3 at = abs(normalize(vec3(vF < 1.5 ? 1.0 : 0.0, vF > 1.5 && vF < 3.5 ? 1.0 : 0.0, vF > 3.5 ? 1.0 : 0.0))), q = vE * vT, g3 = vL; float lon, tr, W; vec3 D = vT * 0.5; float ax = D.x > D.y && D.x > D.z ? 0.0 : D.y > D.z ? 1.0 : 2.0; bool bout = (ax < 0.5 && at.x > 0.5) || (ax > 0.5 && ax < 1.5 && at.y > 0.5) || (ax > 1.5 && at.z > 0.5);
     lon = ax < 0.5 ? g3.x : ax < 1.5 ? g3.y : g3.z; if (at.x > 0.5) { tr = ax < 1.5 ? q.z : q.y; W = ax < 1.5 ? D.z : D.y; } else if (at.y > 0.5) { tr = ax < 0.5 ? q.z : q.x; W = ax < 0.5 ? D.z : D.x; } else { tr = ax < 0.5 ? q.y : q.x; W = ax < 0.5 ? D.y : D.x; }
-    float ep = clamp(W * 0.24, 0.10, 0.34), P2 = max(W * 2.0, 0.6), f = abs(fract(lon / P2 / 2.0) - 0.5) * 4.0 - 1.0; bool plein = abs(tr) > W - ep || (!bout && (abs(tr - f * W) < ep * 0.75 || abs(fract(lon / P2 + 0.5) - 0.5) * P2 < ep * 0.5)); if (!plein) discard; }
+    float ep = clamp(W * 0.24, 0.10, 0.34), P2 = max(W * 2.0, 0.6), f = abs(fract(lon / P2 / 2.0) - 0.5) * 4.0 - 1.0; bool plein = abs(tr) > W - ep || (!bout && (abs(tr - f * W) < ep * 0.75 || abs(fract(lon / P2 + 0.5) - 0.5) * P2 < ep * 0.5)); float fw = length(vec2(dFdx(lon), dFdy(lon))) / P2; loin3 = smoothstep(0.08, 0.26, fw); if (!plein && fw < 0.24) discard; }
 #endif
   vec3 N = normalize(vN); if (!gl_FrontFacing) N = -N; float ge = floor(vK.x + 0.5); vec3 base = vC.rgb; float id = 0.10 + 0.76 * fract(vC.w * 13.7 + vF * 0.171), g = 0.05, creux = 0.0, encre = 0.0;
   vec2 uv = vF < 1.5 ? vL.zy : vF < 3.5 ? vL.xz : vL.xy; float gr = texture2D(uBruit, uv * 0.11 + vC.w * 3.0).r, gf = texture2D(uBruit, uv * 0.55).g;
@@ -65,19 +65,22 @@ void main(){
   if (uCoupe.x > 0.01) { if (ge < 0.5 || (ge > 0.5 && ge < 1.5 && vF > 3.5)) base *= mix(vec3(1.0), vec3(0.80, 0.735, 0.68), uCoupe.x); if (ge > 1.5 && ge < 2.5) { vec2 q = vec2(uv.x + uv.y * 0.55 + 1.6 * (al1(vC.w * 31.0) - 0.5), uv.y + 0.25); float so = step(abs(q.x), 0.85) * step(abs(q.y), 0.75) * step(0.07, abs(q.x)) * step(0.05, abs(q.y - 0.12)) * step(0.35, al1(vC.w * 77.0)); base *= mix(0.86, 1.22, so * uCoupe.x); base = mix(base, base * vec3(1.06, 1.0, 0.80), so * uCoupe.x); } }
   if (ge > 1.5 && ge < 2.5) { om = mix(om, 0.92, uCoupe.x); N = normalize(N - vec3(0.0, 0.35 * uCoupe.x, 0.0)); } creux = 0.35; vec3 c = dessin(base, N, vP, h2, g, creux * (1.0 - uCoupe.x), ge > 1.5 && ge < 2.5 ? om : mix(om, max(om, 0.72), uCoupe.x)); if (uCoupe.x > 0.01) c += base * 0.16 * uCoupe.x;
   c = mix(c, uEncre + base * 0.1, clamp(encre, 0.0, 0.9));
+  if (uFend.w > 0.5 && uFend.x > 0.01 && ge < 3.5) { /* la pièce se fend, en étoile, à partir d'au-dessus de la caméra */ float dc = length(vP.xz - uFend.yz) + 0.5 * max(0.0, 2.2 - (vP.y - uCam.y + 1.0)), por = uFend.x * 7.5; vec2 w = uv + 0.35 * vec2(gf - 0.5, gr - 0.5); float n1 = texture2D(uBruit, w * 0.13 + 0.17).r - 0.5, n2 = texture2D(uBruit, w * 0.31 + 0.61).b - 0.5; /* distance au trait, en pixels : largeur tenue même où le bruit est plat */ n1 = abs(n1) / max(1e-4, length(vec2(dFdx(n1), dFdy(n1)))); n2 = abs(n2) / max(1e-4, length(vec2(dFdx(n2), dFdy(n2)))); float la = (1.0 + 3.4 * uFend.x) * uPx; float f1 = smoothstep(la, la * 0.45, n1), f2 = smoothstep(la * 0.6, la * 0.25, n2) * step(0.45, uFend.x); float m = max(f1, f2) * step(dc, por); c = mix(c, uEncre * 0.7, m); c = mix(c, base * 1.25, smoothstep(la * 2.2, la, n1) * (1.0 - f1) * step(dc, por) * 0.5); }
   if (vK.z > 0.001) { float k = clamp(vK.z, 0.0, 1.0); vec3 to = k < 0.5 ? mix(vec3(0.30, 0.78, 0.70), vec3(1.0, 0.80, 0.20), k * 2.0) : mix(vec3(1.0, 0.80, 0.20), vec3(1.0, 0.30, 0.12), k * 2.0 - 1.0); float b = pow(1.0 - abs(dot(N, normalize(uCam - vP))), 1.5); float bo = smoothstep(0.34, 0.47, abs(vE.x)); if (abs(vN.z) > 0.6) { c = mix(c, to, (0.22 + 0.42 * k + 0.45 * bo) * uCoupe.y); c = mix(c, vec3(1.0, 0.97, 0.80), smoothstep(0.12, 0.05, abs(abs(vE.x) - 0.36)) * k * 0.55 * uCoupe.y); } else c = mix(c, to, 0.40 * uCoupe.y); c += to * 0.10 * b * uCoupe.y; }
   if (vK.z < -0.01 && vK.z > -0.5) { float k = -vK.z * 2.4, cr = texture2D(uBruit, uv * 0.5).b; vec3 gl = mix(vec3(0.42, 0.72, 0.94), vec3(0.94, 0.99, 1.0), smoothstep(0.35, 0.65, cr + 0.3 * dot(N, uSol))); gl = mix(gl, vec3(1.0), smoothstep(0.04, 0.0, abs(fract(cr * 6.0) - 0.5) * 0.4) * 0.8); c = mix(c, gl, smoothstep(0.0, 0.3, k - gr * 0.6) * 0.85); }
   if (vK.z < -0.5) { vec3 to = vec3(1.0, 0.93, 0.55); c = mix(c, to, 0.55 + 0.25 * sin(uT * 5.0)); }
   float lum = smoothstep(-0.02, 0.1, dot(N, uSol)) * om; c = poudrer(c, N, vP, max(depot(vP) * 0.62, vK.w), gr * 0.6 + gf * 0.4, lum);
   gl_FragColor = vec4(clamp(c, 0.0, 1.0), id * 0.84);
 #ifdef TREILLIS
-  gl_FragColor = vec4(mix(clamp(c, 0.0, 1.0), vC.rgb, 0.25), 0.805);
+  gl_FragColor = vec4(mix(clamp(c, 0.0, 1.0), vC.rgb, 0.25 + 0.45 * loin3), 0.805);
+#else
+  if (min(vT.x, min(vT.y, vT.z)) < 0.6 && max(vT.x, max(vT.y, vT.z)) > 7.0) gl_FragColor = vec4(mix(clamp(c, 0.0, 1.0), vC.rgb, 0.45), 0.805); /* ce qui est très fin garde sa couleur, de loin */
 #endif
 }`;
-const V_BLOC_O = `${INST} ${GL.rot} void main(){ gl_Position = projectionMatrix * viewMatrix * vec4(tq(iQ, position * iT) + iP, 1.0); }`;
+const V_BLOC_O = `${INST} attribute vec4 iR; ${GL.rot} void main(){ vec3 p = position * iT; if (iR.x > 0.0) { vec3 e = p + iD; float ph = e.x * iR.z, ra = iR.x + e.z + iR.y * e.y; p = vec3(ra * sin(ph), e.y, ra * cos(ph) - iR.x) - iD; } gl_Position = projectionMatrix * viewMatrix * vec4(tq(iQ, p) + iP, 1.0); }`;
 const F_O = 'void main(){ gl_FragColor = vec4(1.0); }';
-BF.uCoupe = { value: new T.Vector4(0, 0, 0, 0) };
-const unis = (p) => FC.uniformes(Object.assign({ uCoupe: BF.uCoupe }, BF.UO, p));
+BF.uCoupe = { value: new T.Vector4(0, 0, 0, 0) }; BF.uFend = { value: new T.Vector4(0, 0, 0, 0) };
+const unis = (p) => FC.uniformes(Object.assign({ uCoupe: BF.uCoupe, uFend: BF.uFend }, BF.UO, p));
 let mB = null, mBO = null; BF.matBloc = () => mB || (mB = new T.ShaderMaterial({ uniforms: unis(), vertexShader: V_BLOC, fragmentShader: F_BLOC })); let mBT = null; BF.matTreillis = () => mBT || (mBT = new T.ShaderMaterial({ defines: { TREILLIS: 1 }, uniforms: unis(), vertexShader: V_BLOC, fragmentShader: F_BLOC, side: T.DoubleSide })); BF.matBlocO = () => mBO || (mBO = new T.ShaderMaterial({ vertexShader: V_BLOC_O, fragmentShader: F_O, side: T.DoubleSide }));
 
 /* ─── façades ─── géométrie en mètres ; aG : 0 enduit, 1 cadre, 2 vitre, 3 métal, 4 allège colorée, 5 volet, 6 store, 7 béton de rive, 8 toile */

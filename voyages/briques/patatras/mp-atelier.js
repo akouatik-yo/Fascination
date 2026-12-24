@@ -26,7 +26,7 @@ const PAR_GENRE = { eau: 'eau', vent: 'souffler', fluide: 'souffler', son: 'sonn
 const rangees = () => { const vu = new Set(FAMILLES.flatMap((f) => f.p)), L = FAMILLES.map((f) => Object.assign({}, f, { p: f.p.filter((p) => MP.pieces[p]) })), neuf = { lumiere: { id: 'lumiere', nom: 'Lumière', vu: 'loupe', p: [] } }, autres = { id: 'plus', nom: 'Trouvailles', vu: 'trouvaille', p: [] };
   for (const p in MP.pieces) { const g = MP.pieces[p].famille; if (vu.has(p) || SUR_MESURE.test(g)) continue; (neuf[g] || L.find((f) => f.id === PAR_GENRE[g]) || autres).p.push(p); }
   return L.concat(Object.values(neuf), [autres]).filter((f) => f.p.length); };
-const PIECES_LIEU = { 'mur-papier': 'Papier peint', 'mur-atelier': 'Établi', cuisine: 'Cuisine', salon: 'Salon', entree: 'Entrée', chambre: 'Chambre', bain: 'Salle de bains', bibliotheque: 'Bibliothèque', grenier: 'Grenier', cave: 'Cave', jardin: 'Jardin', observatoire: 'Observatoire', porte: 'Le placard' };
+const PIECES_LIEU = { 'mur-papier': 'Papier peint', 'mur-atelier': 'Établi', cuisine: 'Cuisine', salon: 'Salon', entree: 'Entrée', chambre: 'Chambre', bain: 'Salle de bains', bibliotheque: 'Bibliothèque', grenier: 'Grenier', cave: 'Cave', jardin: 'Jardin', observatoire: 'Observatoire', porte: 'Derrière la porte' };
 const lieuxPour = (montage) => Object.keys(PIECES_LIEU).filter((d) => montage === 'porte' ? d === 'porte' : d !== 'porte' && (montage === 'mur' || !d.startsWith('mur')) && (d === 'mur-papier' || MP.decors[d]));
 const nomDe = (p) => NOMS[p] || (MP.pieces[p] && MP.pieces[p].nom) || p;
 const REG = { longueur: 'longueur', pente: 'pente', n: 'nombre', courbe: 'virage', croissance: 'grossit', etages: 'paliers', largeur: 'largeur', tours: 'tours', rayon: 'rayon', penche: 'bascule', masse: 'poids', seuil: 'plein à', course: 'descente', douceur: 'lenteur', gouttes: 'contenance', duree: 'durée', ecart: 'écart', chute: 'chute', angle: 'armé à', billes: 'billes', bras: 'bras', force: 'force', px: 'pédale', py: 'pédale haut', arret: 'arrêt', ressort: 'rebond', allure: 'allure', hesite: 'hésite', dose: 'dose', debit: 'débit', jet: 'jet', souffle: 'souffle', ix: 'bouton', iy: 'bouton haut', vitesse: 'vitesse', sortie: 'sortie', hauteur: 'hauteur', portee: 'portée', sens: 'sens', l: 'largeur', h: 'hauteur', p: 'épaisseur', profondeur: 'profondeur', lache: 'lâche', rebours: 'retour', lenteur: 'lenteur' };
@@ -279,7 +279,7 @@ function exporter(doc) {
 function importer(texte) { const o = JSON.parse(texte); if (!o || !o.patatras || !o.doc || !Array.isArray(o.doc.pieces) || o.doc.pieces.some((p) => !MP.pieces[p.piece])) throw new Error('fichier'); const d = o.doc; d.cle = null; if (o.base) d.base = MP.machines.find((x) => x.id === o.base) || null; return d; }
 
 /* ═══ l'accueil de l'atelier et mes machines ═══ */
-const LIEUX = [{ montage: 'libre', decor: 'cuisine', nom: 'Par terre', phrase: 'Dans la cuisine, en profondeur.', image: 'amb-cuisine' }, { montage: 'mur', decor: 'mur-papier', nom: 'Au mur', phrase: 'À plat. Le plus facile.', image: 'amb-mur', facile: 1 }, { montage: 'porte', decor: 'porte', nom: 'Derrière la porte', phrase: 'Un placard à secrets.', image: 'amb-porte' }];
+const LIEUX = [{ montage: 'libre', decor: 'cuisine', nom: 'Par terre', phrase: 'Dans la cuisine, en profondeur.', image: 'amb-cuisine' }, { montage: 'mur', decor: 'mur-papier', nom: 'Au mur', phrase: 'À plat. Le plus facile.', image: 'amb-mur', facile: 1 }, { montage: 'porte', decor: 'porte', nom: 'Derrière la porte', phrase: 'Des secrets derrière.', image: 'amb-porte' }];
 J.ecrans.accueilAtelier = function (racine) {
   const page = el('div', 'mp-page', racine);
   const tete = el('header', 'mp-tete', page); bouton(tete, { icone: 'maison', nom: 'La maison', classe: 'mp-rond', clic: () => J.aller('maison') }); el('h1', null, tete, 'L’Atelier'); bouton(tete, { icone: 'carnet', texte: 'Mes machines', classe: 'mp-plaque', clic: () => J.aller('mesMachines') });
@@ -352,7 +352,7 @@ J.ecrans.atelier = function (racine, arg) {
   function retablir() { if (!refaits.length) return; const t = refaits.pop(); annules.push(t); reprendre(t); sel = selF = null; refaire(); brouillon(); majBac(); majPanneau(); majBarre(); fantome = null; fantomeDans = 0.4; }
 
   /* ── caméra ── */
-  const marges = () => { const petit = innerHeight < 520; return essai ? { gauche: 0, droite: 0, haut: 0, bas: 0 } : { gauche: petit ? 176 : 232, droite: 0, haut: petit ? 56 : 78, bas: petit ? (continue_ && continue_.props ? 86 : 8) : 96 }; };
+  const marges = () => { const petit = innerHeight < 520; return essai ? { gauche: 0, droite: 0, haut: 0, bas: 0 } : { gauche: petit ? 176 : 232, droite: petit ? 96 : 0, haut: petit ? 56 : 78, bas: petit ? (continue_ && continue_.props ? 86 : 8) : 96 }; };
   function camera() { const g = marges(), lu = innerWidth - g.gauche - g.droite, hu = innerHeight - g.haut - g.bas; s.marge(g); s.camera({ x: cam.x, y: cam.y, z: 0, l: cam.l, h: cam.l * hu / lu, lacet: 0, tangage: plat ? 0.012 : 0.1, zoom: 1, coupe: true }); }
   const LMIN = () => petit() ? 7.2 : 6.2;
   /* ce que la machine occupe, poulies comprises ; `plus` : d'autres boîtes (les fantômes) */
@@ -511,7 +511,7 @@ J.ecrans.atelier = function (racine, arg) {
     plateau.innerHTML = ''; plateau.hidden = false; el('b', null, plateau, 'Et après ?');
     c.props.forEach((q) => { const b = el('button', 'mp-item', plateau); b.type = 'button'; b.innerHTML = vignette(q.type); el('span', null, b, q.ficelles.length ? 'Ficelle et ' + nomDe(q.type).toLowerCase() : nomDe(q.type)); b.addEventListener('click', () => prendre(q)); });
     bouton(plateau, { icone: 'croix', nom: 'Fermer', classe: 'mp-rond', clic: () => { finContinue(); replier(false); } });
-    camera(); if (petit()) cam.y = Math.max(cam.y, cam.l * (innerHeight - 142) / (innerWidth - 176) / 2 - 0.45);
+    camera(); if (petit()) cam.y = Math.max(cam.y, cam.l * (innerHeight - 142) / (innerWidth - 272) / 2 - 0.45);
     cadrer(false, c.props.map((q) => [(q.boite[0] + q.boite[2]) / 2, (q.boite[1] + q.boite[3]) / 2, (q.boite[2] - q.boite[0]) / 2, (q.boite[3] - q.boite[1]) / 2]));
   }
   function prendre(q) {
@@ -605,7 +605,7 @@ J.ecrans.atelier = function (racine, arg) {
     const f = ficelleSous(px, py); if (f) g = { t: 'fil', f, x: px, y: py };
   }
   function move(e) {
-    const d = doigts.get(e.pointerId); if (!d || !g) return; const px = e.clientX, py = e.clientY, dx = px - d.x, dy = py - d.y, mpp = cam.l / (innerWidth - marges().gauche); if (g.t === 'pince' || g.t === 'vue' && g.bouge) vise = null;
+    const d = doigts.get(e.pointerId); if (!d || !g) return; const px = e.clientX, py = e.clientY, dx = px - d.x, dy = py - d.y, mpp = cam.l / (innerWidth - marges().gauche - marges().droite); if (g.t === 'pince' || g.t === 'vue' && g.bouge) vise = null;
     if (g.t === 'pince') { if (doigts.size < 2) return; const [a, b] = [...doigts.values()], av = Math.hypot(a.x - b.x, a.y - b.y); d.x = px; d.y = py; const ap = Math.hypot(a.x - b.x, a.y - b.y); cam.l = borne(cam.l * av / Math.max(20, ap), 3, 17); cam.x = borne(cam.x - dx * mpp / 2, -6, 6); cam.y = borne(cam.y + dy * mpp / 2, 0.3, 5.5); camera(); return; }
     d.x = px; d.y = py; if (g.x != null && !g.bouge && Math.hypot(px - g.x, py - g.y) > 8) { g.bouge = true; if (g.t === 'piece') { sel = g.p.id; selF = null; majPanneau(); if (vis.has(sel)) { dire('Celle-là est vissée au mur.'); g.t = 'vue'; } else { replier(true); commencerDrag(g.p, g.x, g.y); } } }
     if (!g.bouge) return;

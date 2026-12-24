@@ -27,7 +27,7 @@ function vider(g) { let r; do r = g.next(); while (!r.done); return r.value; }
 let suites = 0, sans = 0;
 for (const I of MP.idees) {
   const t = {}; for (const montage of ['mur', 'libre', 'porte']) t[montage] = reussit({ montage, depart: I.depart, pieces: copie(I.pieces), ficelles: copie(I.ficelles || []) }, I.but, 14);
-  const h = Date.now(), S = vider(MP.continuer({ montage: 'mur', depart: I.depart, pieces: copie(I.pieces), ficelles: copie(I.ficelles || []) }));
+  const h = Date.now(), S = vider(MP.continuer({ montage: 'mur', depart: I.depart, pieces: copie(I.pieces.filter((p) => p.id !== 'fin')), ficelles: copie(I.ficelles || []) }, 4)); /* comme la page : sans le but, qui suivra */
   console.log(I.nom.padEnd(22), 'mur', t.mur, ' libre', t.libre, ' porte', t.porte, ' | continue :', S.map((c) => c.type).join(' ') || '—', '(' + (Date.now() - h) + ' ms)');
   if (t.mur === null || t.libre === null || t.porte === null) fautes.push('idée ' + I.nom); if (S.length) suites += S.length; else sans++;
 }

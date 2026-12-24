@@ -112,7 +112,8 @@ J.ecrans.maison = function (racine, arg) {
     tVoyage.push(setTimeout(() => J.aller('spectacle', { def, tournee: v }), pa ? 2900 : 3200));
   }
   function arreterVoyage() { if (!voyage) return; tVoyage.forEach(clearTimeout); tVoyage = []; voyage = null; racine.classList.remove('mp-voyage'); cadre.style.transitionDuration = ''; affiche.hidden = true; ouverte = null; zoomer(); }
-  racine.addEventListener('pointerdown', (e) => { if (voyage) { e.stopPropagation(); e.preventDefault(); arreterVoyage(); } }, true);
+  /* le toucher qui arrête la visite n'ouvre rien */
+  let avale = 0; racine.addEventListener('pointerdown', (e) => { if (voyage) { e.stopPropagation(); e.preventDefault(); avale = performance.now() + 600; arreterVoyage(); } }, true); racine.addEventListener('click', (e) => { if (performance.now() < avale) { e.stopPropagation(); e.preventDefault(); avale = 0; } }, true);
 
   /* la maison vit : la vapeur des cheminées, et la souris qui file d'un bout à l'autre d'un étage */
   for (const [x, y, t] of [[150, 44, 0], [805, 22, 2.1]]) for (let i = 0; i < 3; i++) { const v = el('i', 'mp-vapeur', cadre); pose(v, [x - 16, y - 16, 32, 32]); v.style.animationDelay = (t + i * 1.3) + 's'; }

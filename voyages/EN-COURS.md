@@ -7,9 +7,9 @@ maj : 24/12/2026 10:40 (Paris)
 ## 0. EN CE MOMENT (24/12, 10 h 50) : Le Blob (`briques/blob/`, globale `BL`)
 Le commanditaire fait ses essais de la v9 de son côté et veut qu'on avance sur les modules restants, plus modestes, en ménageant le quota. Choix, règles et briefs : scratchpad `blob/` (CHOIX, COMMUN, BRIEF-1) ; contrat : `briques/blob/CONTRAT.md`.
 - Vague 1 FAITE et validée sur images : bourg (`bl-bourg*`), gélatine (`bl-gel*`), corps vivant et vrai (`bl-corps*`, `bl-vrai*`), papier `SAINT-FLOCON.md`. Labyrinthe : départ « corps partout » (20/20 ; parti d'un flocon, 16/20).
-- Le commanditaire a deux pages d'essai (`blob-essai-table`, `-bocal`, bouton « Mesurer ») : ATTENDRE ses chiffres de tablette avant Saint-Flocon (vague 3).
-- Vague 2 en cours (12 h 30 à 15 h, scratchpad `blob/BRIEF-2.md`) : C coquille, vivarium, bascule, scène à nourrir (Opus) ; R labyrinthe, carte de France, autorail (Sonnet).
-- Vague 3 : jeu de Saint-Flocon, bande-annonce, sons, défauts de la gelée (bords qui grésillent, bocal agité, cicatrice) ; relire et rejouer les grains en Int16 ; passage de 1 cm sous une boîte.
+- Vague 2 FAITE : page, vivarium, bascule, « nourrir » (C) ; labyrinthe, carte, autorail (R, corrections demandées pour 14 h 45 : Corse, vue du train, flaques, noms). `blob-autonome.html` à livrer après R.
+- Tablette mesurée à 13 h 23 (scratchpad `blob/DEFAUTS.md`) : gelée seule 25 images/s, goulot hors de la peau. Gelée validée au toucher : NE PLUS changer sa consistance.
+- Vague 3 en cours (13 h 35 à 16 h 15, scratchpad `blob/BRIEF-3.md`, contrat section 6) : O fluidité puis monstre dans le bourg (Opus) ; J le jeu (Sonnet) ; puis K cinéma, affiche et sons (Sonnet).
 - Ensuite : relecteur neuf, livraison HTML, boutique (`futur:blob`), parcours 19 du robot.
 
 ## 1. Où on en est (24/12, 10 h 10) : tout est livré, on attend ses essais

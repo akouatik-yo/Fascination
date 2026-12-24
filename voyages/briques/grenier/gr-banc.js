@@ -17,12 +17,12 @@ const MW = 60; // un wagon chargé
 
 B.mesurer = function (a, mesure, wagons, lance) {
   const f = GR.mecanique({ assemblage: a }), g = GR.G, m = f.masse + (wagons || 0) * MW;
-  const adh = f.adherence * f.masse, force = v => Math.min(f.force * 1.7, f.puissance / Math.max(12, v), adh), res = v => m * (g * .009 + .0006 * v * v);
-  let vmax = f.vmax; while (vmax > 1 && force(vmax) < res(vmax)) vmax -= .5;
-  if (mesure === 'vitesse') return { valeur: Math.round(vmax), v: vmax };
-  if (mesure === 'frein') { const v = lance || 30, d = v * v / (2 * f.adherence * g * .7); return { valeur: Math.round(d * 10) / 10, v }; }
-  if (mesure === 'pente') { const s = borne((Math.min(f.force, adh) - m * g * .009) / (m * g), 0, 1); return { valeur: Math.round(s * 1000) / 10, v: 14 }; }
-  if (mesure === 'wagons') { const n = Math.max(0, Math.floor((Math.min(f.force, adh) / (g * (.009 + .03)) - f.masse) / MW)); return { valeur: n, v: 18 }; }
+  /* comme la marche : une force se compare à la masse (fraction de la pesanteur), l'adhérence plafonne */
+  const adh = f.adherence * f.masse, force = v => Math.min(f.force * 1.7, f.puissance / Math.max(12, v), adh), res = v => m * (.012 + .0006 * v * v / g);
+  if (mesure === 'vitesse') { let v = f.vmax; while (v > 1 && force(v) < res(v)) v -= .5; return { valeur: Math.round(v), v }; }
+  if (mesure === 'frein') { const v = lance || 30, x = v * v / (2 * f.adherence * g * .7); return { valeur: Math.round(x * 10) / 10, v }; }
+  if (mesure === 'pente') { const s = borne(force(12) / m - .012, 0, 1); return { valeur: Math.round(s * 1000) / 10, v: 14 }; }
+  if (mesure === 'wagons') { const n = Math.max(0, Math.floor((force(18) / (.012 + .03) - f.masse) / MW)); return { valeur: n, v: 18 }; }
   const v = Math.sqrt(1.2 * g * 14 / f.hcg); return { valeur: Math.round(v), v };
 };
 

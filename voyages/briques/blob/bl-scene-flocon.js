@@ -22,7 +22,7 @@ const CSS = `
 .fl-but{position:absolute;left:50%;top:24px;transform:translateX(-50%);white-space:nowrap;padding:7px 18px;border-radius:20px;background:#1f100ad8;box-shadow:inset 0 0 0 1px #d58f5e66,0 3px 12px #0008;font:italic 19px/1.2 Georgia,serif;transition:opacity .5s,transform .5s}
 .fl-but i{font:14px "Trebuchet MS",sans-serif;font-style:normal;color:#ffc89c;margin-left:9px}
 .fl-but.neuf{transform:translateX(-50%) scale(1.14)} .fl-but.fait{color:#ffd9a0;text-shadow:0 0 12px #ff9a5c}
-.fl-jauge{position:absolute;left:24px;top:24px;width:178px;padding:7px 12px 9px;border-radius:16px;background:#1f100ad0;box-shadow:inset 0 0 0 1px #d58f5e55}
+.fl-jauge{position:absolute;left:24px;top:24px;min-width:178px;padding:7px 12px 9px;border-radius:16px;background:#1f100ad0;box-shadow:inset 0 0 0 1px #d58f5e55}
 .fl-jauge b{display:block;font-size:15px} .fl-jauge span{display:block;font-size:12px;color:#f3cfb4;white-space:nowrap}
 .fl-jauge u{display:block;position:relative;height:7px;margin-top:5px;border-radius:4px;background:#ffffff22;text-decoration:none}
 .fl-jauge u i{position:absolute;left:0;top:0;bottom:0;border-radius:4px;background:var(--gel);transition:width .8s cubic-bezier(.3,1.6,.5,1)}
@@ -33,7 +33,7 @@ const CSS = `
 .fl-bulle.recit{background:#1f100ae8;color:#fbeddc;font:italic 18px/1.25 Georgia,serif;box-shadow:inset 0 0 0 1px #d58f5e77,0 4px 14px #0008}
 .fl-bulle.recit::after{display:none}
 .fl-bulle.sort{opacity:0;scale:.7}
-.fl-carton{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;opacity:0;transition:opacity .35s}
+.fl-carton{z-index:3;position:absolute;inset:0;display:flex;align-items:center;justify-content:center;opacity:0;transition:opacity .35s}
 .fl-carton b{font:bold clamp(30px,8vh,62px)/1.15 Georgia,serif;letter-spacing:.05em;color:#fbf0d8;background:#140a10e8;padding:.35em 1em;border:2px solid #fbf0d8;outline:6px solid #140a10e8;max-width:76%;text-align:center}
 .fl-carton.la{opacity:1}
 .fl-panneau{position:absolute;left:0;top:0;padding:3px 9px;background:#e8d8b0;color:#4c2818;border:2px solid #6c4020;font:bold 13px/1.2 Georgia,serif;white-space:nowrap;transition:rotate .5s,translate .9s cubic-bezier(.6,0,1,1),opacity .9s}
@@ -49,7 +49,7 @@ const CSS = `
 .fl-fin{position:absolute;inset:0;pointer-events:none}
 .fl-fin svg{position:absolute;width:34px;height:74px;transition:translate 2.2s cubic-bezier(.2,.7,.3,1),opacity .8s;opacity:0}
 .bl .fl-fin button{position:absolute;left:50%;bottom:88px;transform:translateX(-50%);min-height:48px;padding:0 24px;border-radius:24px;background:var(--gel);pointer-events:auto}
-@media (max-height:480px){.bl .fl-outils button{min-height:44px}.fl-but{font-size:16px;padding:5px 14px}.fl-jauge{width:152px;padding:5px 10px 7px}.fl-jauge b{font-size:13px}.fl-jauge span{font-size:11px}.fl-bulle{font-size:14px}.fl-bulle.recit{font-size:15px}.fl-outils{top:88px}}
+@media (max-height:480px){.bl .fl-outils button{min-height:44px}.fl-but{font-size:16px;padding:5px 14px}.fl-jauge{min-width:152px;padding:5px 10px 7px}.fl-jauge b{font-size:13px}.fl-jauge span{font-size:11px}.fl-bulle{font-size:14px}.fl-bulle.recit{font-size:15px}.fl-outils{top:88px}}
 `;
 
 function ouvrir(hote) {
@@ -231,8 +231,10 @@ function ouvrir(hote) {
   };
   s.boutons = [
     { nom: 'Tout le bourg', icone: '<svg viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.7" d="M3 11l5-5 4 4 3-3 6 5v7H3zM8 19v-4h3v4"/></svg>', oui: () => tout, f: () => { tout = !tout; if (j && !faux) { s.suit = false; m.vue('bourg', 1); } hote.actualiser(); }, si: () => petitEcran() },
-    { nom: 'Pause', icone: 'pause', oui: () => s.pause, f: () => { s.pause = !s.pause; hote.actualiser(); } }
+    { nom: 'Pause', icone: 'pause', oui: () => s.pause, f: () => { s.pause = !s.pause; if (m && m.stopper) m.stopper(s.pause); hote.actualiser(); } }
   ];
+  /* page cachée : la gelée, qui vit dans son travailleur, doit s'arrêter aussi */
+  s.veille = (cache) => { if (m && m.stopper) m.stopper(cache || s.pause); };
   s.fermer = () => { ferme = true; fl.remove(); for (const [n, f] of ecoutes) toile.removeEventListener(n, f); if (m && m.liberer) m.liberer(); for (const q of jetables) q.dispose(); if (o3) { o3.R.resetState(); o3.R.setPixelRatio(1); } R.VOYAGES_PREPARE = null; };
   monter().catch((e) => { console.error(e); hote.message('Le bourg boude : ' + e.message, 12); });
   return s;

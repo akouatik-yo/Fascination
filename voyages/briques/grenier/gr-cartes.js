@@ -174,6 +174,8 @@ GR.cartes = function (M, R, opt) {
   /* on écrit dans le nœud sans passer par « noeud= » : la marche referait tout le réseau (et oublierait les gares déjà faites).
      La valeur est lue en direct par les trains et s'enregistre avec M.noeuds. */
   function aiguiller(id, v) { const n = M.noeuds[id]; n.fixe = true; R.aiguilles[id] = v; if (n.etat !== v) { n.etat = v; lever('aiguille', id); } }
+  /* un pont levé redescend tout seul : personne ne reste coincé parce qu'une carte « baisse » manque */
+  const baisserPont = (k) => { const o = M.objets[k]; if (o) { o.etat = { a: 0 }; activer(k, false); } };
   const changer = (id, vehicules) => { M.faire({ op: 'train=', id, champs: { vehicules }, sansTrace: true }); };
   const arretee = (id) => vit(id) < 1;
 
@@ -218,7 +220,8 @@ GR.cartes = function (M, R, opt) {
       case 'cloche': for (const k of l) bouger(k); son('cloche'); return true;
       case 'lever': case 'baisser': {
         if (t === 'lever' && prot && l.some(k => !voieLibre(k))) return false;
-        for (const k of l) { const o = M.objets[k]; if (!o) continue; o.etat = t === 'lever' ? 'leve' : { a: 0 }; activer(k, t === 'lever'); bouger(k); }
+        for (const k of l) { const o = M.objets[k]; if (!o) continue; o.etat = t === 'lever' ? 'leve' : { a: 0 }; activer(k, t === 'lever'); bouger(k);
+          if (t === 'lever') minuteries['pont:' + k] = { at: R.t + 15, fn: () => baisserPont(k) }; else delete minuteries['pont:' + k]; }
         son('clic'); return true;
       }
       case 'monter': case 'descendre': {
@@ -373,6 +376,7 @@ GR.cartes = function (M, R, opt) {
   C.cartesDe = (id) => M.cartes.filter(c => [c.quand && c.quand.ou].concat((c.alors || []).map(a => a.ou)).some(ou => ou !== null && ou !== undefined && ou !== 'train' && ou !== 'rue' && cibles(M, ou).indexOf(id) >= 0));
   C.obeissants = () => { const s = new Set(); for (const c of M.cartes) for (const a of c.alors || []) if (a.ou !== 'rue') for (const k of cibles(M, a.ou)) if (!M.trains[k]) s.add(k); return [...s]; };
   C.detruire = () => { if (R.pas === avancer) R.pas = marche; if (finEcoute) finEcoute(); if (finMonde) finMonde(); };
+  for (const k in M.objets) if (M.objets[k].etat === 'leve') minuteries['pont:' + k] = { at: R.t + 15, fn: () => baisserPont(k) };
   C.verifier();
   return C;
 };

@@ -36,6 +36,7 @@ GR.chat = (M, R, V, opt) => {
   const G = GR.vie.grille(M), veh = [];
   const C = { position: { x: PANIER.x, y: PANIER.y, z: PANIER.z }, geste: 'dort', humeur: 'dort', t: 0, ou: 'panier', stats: { visites: 0, sifflets: 0, arrets: 0, poussees: 0, chutes: 0 } };
   let lacet = -.6, tangage = 0, pose = copier(POSES.boule), but = POSES.boule, vitPose = 3, phase = 0, marche = 0, regard = null, gy = 0, gp = 0, reste = 0;
+  const tenus = {}; let reveil = false;
   let script = [], etape = null, prochaine = opt.premiere != null ? opt.premiere : 45, caresses = 0, tCaresse = -99, tSifflet = -99, forcee = 0;
   const pieds = PATTES.map(() => ({ x: PANIER.x, y: PANIER.y, z: PANIER.z, de: null, leve: 0 }));
   const tasse = { x: 62, z: 62, y: 76, vx: 0, vy: 0, vz: 0, tombe: false, t: 0, rz: 0 }, boite = { x: 0, y: 76, z: 0, vu: false };
@@ -70,7 +71,7 @@ GR.chat = (M, R, V, opt) => {
   /* le chat est sur la voie : les trains qui viennent s'arrêtent, et sifflent */
   const retenir = () => { if (M.reglages.protege === false) return; const P = C.position, c = cos(lacet), s = sin(lacet);
     for (const v of veh) { const t = R.trains[v.train]; if (!t || abs(v.y - P.y) > 14) continue; const sens = t.sensMarche || 1, mx = v.ux * sens, mz = v.uz * sens; let prox = 1e9; for (const k of [-13, 0, 13]) prox = min(prox, hyp(P.x + c * k - v.x, P.z - s * k - v.z));
-      if (prox < 19 + v.v * 1.7 && (P.x - v.x) * mx + (P.z - v.z) * mz > 0 && R.arreter) { if (t.arret !== 'pause') C.stats.arrets++; R.arreter(v.train, 1.5); if (C.t - tSifflet > 7 && v.v < 12) { tSifflet = C.t; C.stats.sifflets++; if (R.conduire) R.conduire(v.train, { sifflet: true }); } } } };
+      if (prox < 19 + v.v * 1.7 && (P.x - v.x) * mx + (P.z - v.z) * mz > 0 && R.arreter) { let h = tenus[v.train]; if (!h || C.t - h.vu > 3) { h = tenus[v.train] = { de: C.t }; C.stats.arrets++; } h.vu = C.t; C.stats.attente = max(C.stats.attente || 0, C.t - h.de); if (C.t - h.de > 7) reveil = true; R.arreter(v.train, 1); if (C.t - tSifflet > 7 && v.v < 12) { tSifflet = C.t; C.stats.sifflets++; if (R.conduire) R.conduire(v.train, { sifflet: true }); } } } };
 
   /* ── les scénarios : monter, faire UNE chose, repartir ── */
   const monter = () => [sauter(-38, 0, -168, 12), aller(-30, -135, { sol: 0 }), aller(BORD.x, BORD.sol, { sol: 0 }), sauter(BORD.x, sol(BORD.x, BORD.table), BORD.table, 38), tenir('debout', .6, () => { C.ou = 'table'; })];
@@ -82,7 +83,7 @@ GR.chat = (M, R, V, opt) => {
 
   const SCENARIOS = {
     viaduc() { const v = pointViaduc(); if (!v) return SCENARIOS.yeux(); const fx = -v.tz, fz = v.tx, sens = v.z * fz > 0 ? -1 : 1, x = v.x + fx * sens * 2, z = v.z + fz * sens * 2; let att = 0;
-      return [aller(x - fx * sens * 30, z - fz * sens * 30, {}), (dt) => { marche = 0; poser('assis', 2.5); regard = 'train'; att += dt; return att > 25 || !veh.some((q) => q.v > 1 && hyp(q.x - x, q.z - z) < 75); }, aller(x, z, { y: v.y - .6, vite: 17 }), tourner(x + fx * sens * 40, z + fz * sens * 40), tenir('sphinx', 3.5, () => { retenir(); regard = 'train'; }, 2), tenir('boule', entre(16, 22), () => { retenir(); regard = null; }, .8), tenir('sphinx', 2, () => { retenir(); regard = 'oeil'; }, 2), tenir('etire', 2.4, () => { retenir(); regard = null; }, 2.2), aller(BORD.x, BORD.table + 25, {})]; },
+      return [aller(x - fx * sens * 30, z - fz * sens * 30, {}), (dt) => { marche = 0; poser('assis', 2.5); regard = 'train'; att += dt; return att > 25 || !veh.some((q) => q.v > 1 && hyp(q.x - x, q.z - z) < 75); }, aller(x, z, { y: v.y - .6, vite: 17 }), tourner(x + fx * sens * 40, z + fz * sens * 40), tenir('sphinx', 2.5, () => { regard = 'train'; return reveil; }, 2), tenir('boule', entre(9, 13), () => { regard = null; return reveil; }, 1.4), tenir('sphinx', 1.2, () => { regard = 'oeil'; }, 3), tenir('etire', 1.6, () => { regard = null; }, 3), aller(BORD.x, BORD.table + 25, {})]; },
     yeux() { const q = voiePres(), p = libre(13, { x: q.x, z: q.z - 20 }); return [aller(p.x, p.z, {}), tourner(q.x, q.z + 6), tenir('assis', 5, () => { regard = 'train'; }, 2), tenir('sphinx', 12, () => { regard = 'train'; }, 1.5), tenir('assis', 2, () => { regard = 'oeil'; }, 2)]; },
     patte() { const q = voiePres(), nx = -q.tz, nz = q.tx, s = nz > 0 ? 1 : -1, x = q.x + nx * s * 20, z = q.z + nz * s * 20; let coup = 0;
       return [aller(x, z, {}), tourner(q.x, q.z), tenir('tapi', 22, (t, dt) => { regard = 'train'; const v = trainProche(q.x, q.z, 9); if (v && v.rang > 0 && t > 1.5) coup = coup || .001; if (coup) { coup += dt; const u = sin(min(1, coup / .8) * PI); but = POSES.tapi; pieds[3].coup = u; if (u > .9 && coup < .6 && v && !pieds[3].fait) { pieds[3].fait = 1; C.stats.poussees++; const fort = M.reglages.protege === false ? 70 : 6; if (R.pousser) R.pousser(v.train + ':' + v.rang, [-nx * s * fort, 0, -nz * s * fort]); } if (coup > 1.4) return true; } return false; }, 3), tenir('assis', 3, () => { pieds[3].coup = 0; pieds[3].fait = 0; regard = 'train'; }, 2)]; },
@@ -93,7 +94,7 @@ GR.chat = (M, R, V, opt) => {
     etirer() { const p = libre(15); return [aller(p.x, p.z, {}), tenir('etire', 3, () => { regard = null; }, 2), tenir('debout', 1, null, 2), tenir('assis', 8, () => { regard = 'oeil'; }, 2)]; },
   };
 
-  const lancer = (nom) => { const g = SCENARIOS[nom] ? nom : GESTES[hasard() * GESTES.length | 0]; C.geste = g; C.stats.visites++; script = (C.ou === 'table' ? [] : monter()).concat(SCENARIOS[g](), rentrer()); etape = null; };
+  const lancer = (nom) => { const g = SCENARIOS[nom] ? nom : GESTES[hasard() * GESTES.length | 0]; C.geste = g; C.stats.visites++; reveil = false; script = (C.ou === 'table' ? [] : monter()).concat(SCENARIOS[g](), rentrer()); etape = null; };
   C.appeler = (g) => { if (C.ou === 'panier') { lancer(g); return true; } if (C.ou === 'table') { C.geste = SCENARIOS[g] ? g : 'yeux'; script = SCENARIOS[C.geste]().concat(rentrer()); etape = null; return true; } return false; };
   C.distraire = (o) => { const nom = typeof o === 'string' ? o : (o && o.objet) || 'fil', p = o && o.x != null ? o : null;
     if (nom === 'caresse' || nom === 'musique') { C.geste = 'ronron'; if (C.ou === 'table') { script = [tenir('ronron', 6, () => { regard = 'oeil'; }, 3)].concat(rentrer()); etape = null; } else forcee = 4; return true; }

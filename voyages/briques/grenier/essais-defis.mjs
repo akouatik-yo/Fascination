@@ -1,7 +1,7 @@
 /* La Compagnie du Grenier · essais des défis, sans écran : un robot joue chaque solution, et « l'idée évidente qui rate ».
    node essais-defis.mjs            tout (découper : node essais-defis.mjs 1 7 & node essais-defis.mjs 8 14 & node essais-defis.mjs 15 20) */
 import fs from 'node:fs'; import vm from 'node:vm'; import path from 'node:path'; import { fileURLToPath } from 'node:url';
-const ICI = path.dirname(fileURLToPath(import.meta.url)); for (const f of ['../fracas/vendor/rapier3d', 'gr-forme', 'gr-piece', 'gr-catalogue', 'gr-textes', 'gr-materiel', 'gr-monde', 'gr-relief', 'gr-voies', 'gr-pieces-voie', 'gr-trains', 'gr-crash', 'gr-defis']) { const p = path.join(ICI, f + '.js'); let src = fs.readFileSync(p, 'utf8'); if (f === 'gr-voies') { const v = 'r.d = Math.sqrt(Math.max(0, md - u * u)); return r;'; if (src.includes(v)) { console.log('ATTENTION : gr-voies.js pas encore corrigé (voir CONTRAT, G) : correctif appliqué en mémoire pour ces essais.'); src = src.replace(v, 'const dq = mi * this.ds + u - r.s; r.d = Math.sqrt(Math.max(0, md - u * u) + dq * dq); return r;'); } } vm.runInThisContext(src, { filename: p }); }
+const ICI = path.dirname(fileURLToPath(import.meta.url)); for (const f of ['../fracas/vendor/rapier3d', 'gr-forme', 'gr-piece', 'gr-catalogue', 'gr-textes', 'gr-materiel', 'gr-monde', 'gr-relief', 'gr-voies', 'gr-pieces-voie', 'gr-trains', 'gr-crash', 'gr-defis', 'gr-banc', 'gr-carnet']) { const p = path.join(ICI, f + '.js'); let src = fs.readFileSync(p, 'utf8'); if (f === 'gr-voies') { const v = 'r.d = Math.sqrt(Math.max(0, md - u * u)); return r;'; if (src.includes(v)) { console.log('ATTENTION : gr-voies.js pas encore corrigé (voir CONTRAT, G) : correctif appliqué en mémoire pour ces essais.'); src = src.replace(v, 'const dq = mi * this.ds + u - r.s; r.d = Math.sqrt(Math.max(0, md - u * u) + dq * dq); return r;'); } } vm.runInThisContext(src, { filename: p }); }
 const GR = globalThis.GR, DF = GR.defis; await GR.crashPret;
 const { trait, rond } = DF, W = DF.outils;
 
@@ -122,5 +122,25 @@ for (let n = +(a || 1); n <= +(b || 20); n++) {
     const veut = i ? 'gagne' : 'rate', bon = J && J.etat === veut; if (!bon) fautes++;
     console.log(`${bon ? 'oui' : 'NON'} ${id} ${i ? 'solution ' + i : 'idée qui rate'} → ${err || J.etat + ' ' + J.t.toFixed(1) + ' s ' + (J.etat === 'gagne' ? J.etoiles.map(e => e ? '*' : '-').join('') : J.message) + (seul ? ' ' + JSON.stringify(J.passages.map(p => p.b + p.cle + p.t.toFixed(1))) + ' tombes ' + J.tombes + ' chocs ' + J.chocs + ' envers ' + J.envers.toFixed(2) + ' penche ' + J.penche.toFixed(2) : '')} (${Date.now() - t0} ms)`);
   });
+}
+/* ───────── banc, carnet, cachettes (avec « node essais-defis.mjs » tout court, ou « 16 20 ») ───────── */
+if (+(b || 20) === 20) {
+  const verif = (v, q) => { if (!v) fautes++; console.log((v ? 'oui ' : 'NON ') + q); };
+  const C = GR.carnet, L = GR.catalogue.locomotives;
+  let finis = true; for (const l of L) for (const m of GR.banc.MESURES) { const r = GR.banc.mesurer(l.assemblage, m.id); if (!(r.valeur >= 0 && isFinite(r.valeur))) finis = false; }
+  verif(finis, 'banc : ' + L.length + ' locomotives × ' + GR.banc.MESURES.length + ' mesures finies');
+  const a = L[0].assemblage, d30 = GR.banc.mesurer(a, 'frein', 0, 30).valeur, d60 = GR.banc.mesurer(a, 'frein', 0, 60).valeur; verif(Math.abs(d60 / d30 - 4) < .1, 'banc : deux fois plus vite, ' + (d60 / d30).toFixed(1) + ' fois plus de place');
+  const ch = (r) => GR.banc.mesurer(Object.assign({}, a, { roues: r }), 'pente').valeur; console.log('     pente petites / grandes roues : ' + ch('petites') + ' / ' + ch('grandes') + ' %');
+  verif(C.textes().length === 28, 'carnet : 28 découvertes');
+  const rien = { beginPath() {}, moveTo() {}, lineTo() {}, closePath() {}, fill() {}, stroke() {}, arc() {}, save() {}, restore() {}, translate() {}, rotate() {}, roundRect() {}, fillText() {}, bezierCurveTo() {}, quadraticCurveTo() {}, setTransform() {} }; let dess = 0; for (const t of C.textes()) { for (const k of [0, .7, 3.1]) C.dessin(rien, t.id, k); dess++; } verif(dess === 28, 'carnet : 28 dessins animés sans erreur');
+  const ids = GR.catalogue.raretes.map(r => r.id), ou = Object.keys(C.cachettes).concat(Object.values(C.defis));
+  verif(ids.length === 35 && ou.length === 35 && ids.every(i => ou.includes(i)), 'cachettes : ' + ids.length + ' raretés, ' + Object.keys(C.cachettes).length + ' cachées et ' + Object.keys(C.defis).length + ' en défi');
+  verif(ids.every(i => { try { return !!GR.vehicule(i); } catch (e) { return false; } }), 'raretés : chacune a son modèle');
+  /* un quart d'heure de jeu sur le réseau d'ouverture et quelques gestes : le carnet se remplit */
+  const M = GR.monde(), r = W.voie(M, DF.rond(0, 0, 90, 45), { ferme: true }), R = GR.marche(M, { graine: 3 }), etat = C.etatNeuf(), O = C.observer(M, R, etat); W.objet(M, 'gare', 0, -54);
+  M.faire({ op: 'train+', train: { nom: 'a', vehicules: [{ modele: 'pipelette' }, { modele: 'voyageurs' }], voie: r.id, s: 60, consigne: .4, conduite: 'auto' } });
+  for (let i = 0; i < 30 * 120; i++) { R.pas(1 / 30); O.pas(1 / 30); }
+  O.banc('frein', a); O.banc('pente', a); O.banc('pente', Object.assign({}, a, { roues: 'grandes' }));
+  const n = Object.keys(etat.d); verif(n.length >= 8, 'carnet : ' + n.length + ' découvertes en deux minutes tranquilles (' + n.join(' ') + ')');
 }
 console.log(fautes ? fautes + ' FAUTE(S)' : 'Tout est bon.'); process.exit(fautes ? 1 : 0);

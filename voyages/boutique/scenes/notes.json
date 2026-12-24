@@ -78,7 +78,9 @@
     "titre": "Cultures"
   },
   "futur:arcade": {
-    "texte": "Il dort encore… Le stand est fermé, mais les cibles ont l'air impatientes."
+    "titre": "Fracas !",
+    "ouvre": "fracas",
+    "texte": "Tante Odette te confie sa maison. Et un canon. Quinze pièces, des boules à caractère, de l'eau, du feu, de la colle : réfléchis avant de tirer. Ou pas."
   },
   "futur:mycelium": {
     "texte": "Une spore germe dans le noir, et ses fils se ramifient, se rejoignent, se disputent le terrain. Passe en plein écran, pose l'appareil et reviens dans dix minutes : l'écran a moisi. Il y a aussi des ronds de sorcières, une forêt souterraine, une souche et une clairière de rêve.",
@@ -93,7 +95,9 @@
     "retour": "haut-gauche"
   },
   "futur:instruments": {
-    "texte": "Il dort encore… Sous le drap, des instruments très étranges retiennent leur souffle."
+    "titre": "L'Orchestre impossible",
+    "ouvre": "lutherie",
+    "texte": "Le drap s'est envolé. Onze instruments qui ne devraient pas exister : on y joue en penchant la tablette, en soufflant, avec une ombre, et même avec sa figure. Quatre chaises attendent les musiciens."
   },
   "futur:biotope": {
     "texte": "Il dort encore… Chaque page cache un petit coin de nature, qui attend qu'on le regarde longtemps."

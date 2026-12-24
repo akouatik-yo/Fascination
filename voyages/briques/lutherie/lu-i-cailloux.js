@@ -223,6 +223,7 @@ diffuseColor.rgb=te;`)
         case 'tourne': if (!p) return; { p.tours = e.dos ? 1 : 0; p.lacC = PI * Math.round(e.k || (e.dos ? 1 : 2)); p.vl += (e.v || 1) * 2; const v = p.voix[ch]; if (e.dos && v) v.lacher(.05); if (p.tours) { S.file = S.file.filter((s) => s.g !== e.g || s.act); p.tenus.clear(); } S.eveil = S.t; p.sommeil = 0; choc(e.g, .25); break; }
         case 'prend': if (!p) return; prendre(p, e); break;
         case 'note': { const f = gam().degre(e.degre), d = e.duree || .5; let m = null, md = 99; for (const q of P) { if (q.tours) continue; let x = f; while (x > q.g.hi) x /= 2; while (x < q.g.lo) x *= 2; const oc = [...q.tenus.values()].some((w) => w.t1 > (e.quand || now) + .03) ? .8 : 0, c = Math.abs(Math.log2(x / f)) + .3 * Math.abs(Math.log2(x / q.g.c)) + oc; if (c < md) { md = c; m = { q, x }; } } if (!m) return; const y = SYL[m.q.i][Math.abs(Math.round(e.degre * 3 + S.compte++)) % SYL[m.q.i].length]; chanter({ g: m.q.i, f: m.x, a: born(e.force == null ? .5 : e.force, .15, 1), d: d * .96, c: y[0], v: S.voy[m.q.i] == null ? y[1] : S.voy[m.q.i] }, ch, e.quand || now); break; }
+        case 'chut': vider(ch); for (const q of P) { const v = q.voix[ch]; if (q.tenus.has(ch)) { if (v) v.lacher(.07); q.tenus.delete(ch); q.vs = Math.max(q.vs, 1.3); q.vrz += (S.alea() - .5) * 2; } q.regard = 0; q.boude = 0; q.dort = 0; } break;   // on leur coupe la parole
         case 'relacher': vider(ch); for (const q of P) for (const k of [ch, ch + 'm']) { const v = q.voix[k]; if (v) v.lacher(.12); q.tenus.delete(k); q.tenus.delete('m' + ch); if (q.pris && q.pris.ch === ch) q.pris = null; } if (vCraie[ch]) vCraie[ch].lacher(.1); if (S.tr) S.tr.on = false; break;
       }
     }
@@ -248,7 +249,7 @@ diffuseColor.rgb=te;`)
       L = L.map((n, i) => { let d = n.d; if (c.rythme) d = i + 1 < L.length ? born((L[i + 1].t - n.t) * .9, .12, 1.2) : .5; return [r3(n.t), r3(d), n.n, r3(born(n.f == null ? .6 : n.f, .2, 1))]; });
       dire(L);
     }
-    function dire(L) { let forme = S.compte === 0 ? 'relais' : null; const long = L[L.length - 1][0] - L[0][0] > 5.5, dispo = FORMES.filter((f) => !S.hist.includes(f) && !(long && ['surenchere', 'envers', 'souvenir', 'fugue', 'raye'].includes(f))); if (!dispo.length) dispo.push('relais'); if (!forme) forme = dispo[(S.alea() * dispo.length) | 0]; S.hist.push(forme); if (S.hist.length > 7) S.hist.shift(); S.compte++; const r = S.alea(); const e = { type: 'phrase', n: L, forme, s: (S.alea() * 1e9) | 0, coda: r < .22 ? 1 : r < .30 ? 2 : 0 }; if (forme === 'souvenir' && S.avant) e.avant = S.avant; S.avant = L; for (let i = 0; i < N; i++) if (S.voy[i] != null && --P[i].voyC < 0) { S.voy[i] = null; P[i].pinceC = 0; } emettre(e); }
+    function dire(L) { let forme = S.compte === 0 ? 'relais' : null; const long = L[L.length - 1][0] - L[0][0] > 4.2, dispo = FORMES.filter((f) => !S.hist.includes(f) && !(long && ['surenchere', 'envers', 'souvenir', 'fugue', 'raye'].includes(f))); if (!dispo.length) dispo.push('relais'); if (!forme) forme = dispo[(S.alea() * dispo.length) | 0]; S.hist.push(forme); if (S.hist.length > 7) S.hist.shift(); S.compte++; const r = S.alea(); const e = { type: 'phrase', n: L, forme, s: (S.alea() * 1e9) | 0, coda: r < .22 ? 1 : r < .30 ? 2 : 0 }; if (forme === 'souvenir' && S.avant) e.avant = S.avant; S.avant = L; for (let i = 0; i < N; i++) if (S.voy[i] != null && --P[i].voyC < 0) { S.voy[i] = null; P[i].pinceC = 0; } emettre(e); }
     const oreille = { on: false, n: null, ch: 0, silence: 0, sfl: 0 };
     function ecouter(dt) {
       const K = LU.capteurs || ctx.capteurs, now = horloge(), oc = occupeJusque() > now - .25 || S.file.length > 0; const la = K && ctx.enMain && ctx.enMain() && K.etat && (K.etat.micro === 'actif' || K.voix.sur); S.ecoute = mel(S.ecoute, la && !oc ? 1 : 0, Math.min(1, dt * 3));
@@ -274,8 +275,8 @@ diffuseColor.rgb=te;`)
       if (type === 'bas') {
         if (S.demo) arreterDemo(); S.joue = true; S.calme = false; S.touche = S.t; const d = { id, x, y, x0: x, y0: y, t, t0: t, ts: S.t, mode: 'attend', bouge: 0, k: id % 10, L: [[t, x]] }; doigts.set(id, d); const g = galetSous(x, y), hp = ecran(0, HP, 1.0).y;
         if (g) { d.g = g.p.i; d.dx = g.dx; d.dy = g.dy; for (const q of doigts.values()) if (q !== d && q.g === d.g && (q.mode === 'attend' || q.mode === 'moule')) { d.mode = 'pince'; q.mode = 'pince'; d.avec = q; q.avec = d; d.e0 = Math.hypot(x - q.x, y - q.y); d.n = q.n != null ? q.n : noteDe(d.g); pincer(d); } }
-        else if (y > hp - 4) { d.mode = 'planche'; const q = surZ(x, y, 1.0), k = born(Math.round(q.x / .80 + 4), 0, CLOUS - 1); taper(k); d.kc = k; }
-        else { d.mode = 'trait'; d.n = null; tracer(d); }
+        else if (y > hp - 4) { if (occupe()) emettre({ type: 'chut' }); d.mode = 'planche'; const q = surZ(x, y, 1.0), k = born(Math.round(q.x / .80 + 4), 0, CLOUS - 1); taper(k); d.kc = k; }
+        else { if (occupe()) emettre({ type: 'chut' }); d.mode = 'trait'; d.n = null; tracer(d); }
         return;
       }
       const d = doigts.get(id); if (!d) return;

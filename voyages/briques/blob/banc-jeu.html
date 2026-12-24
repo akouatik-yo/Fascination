@@ -41,6 +41,10 @@
 <script src="bl-jeu.js"></script>
 <script src="bl-jeu-faux.js"></script>
 <script src="bl-scene-flocon.js"></script>
+<script src="bl-sons-bourg.js"></script>
+<script src="../socle/exporter.js"></script>
+<script src="bl-affiche.js"></script>
+<script src="bl-cinema.js"></script>
 <script>'use strict'; /* ?faux : les sphères ; ?manuel : la matière avance avec les images (essais) */
 { const q = new URLSearchParams(location.search), f = BL.monstre; if (q.has('faux')) BL.monstre = null; else if (q.has('manuel')) BL.monstre = (t, o) => f(t, Object.assign(o, { manuel: true })); }
 BL.demarrer({ scene: new URLSearchParams(location.search).get('scene') || 'saint-flocon' });</script>

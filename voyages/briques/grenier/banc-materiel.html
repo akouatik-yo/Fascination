@@ -1,0 +1,43 @@
+<!doctype html><meta charset="utf-8"><title>Banc du matériel</title>
+<style>body{margin:0;background:#f3e7d0}canvas{display:block}</style>
+<canvas id="c"></canvas>
+<script src="../refuge/vendor/three.min.js"></script><script src="gr-forme.js"></script><script src="gr-catalogue.js"></script><script src="gr-materiel.js"></script>
+<script>
+/* banc provisoire : cel shading simple et coque retournée. ?ids=a,b&col=6&l=1600&h=900&az=35&el=25&d=distance&loin=1 */
+const q = new URLSearchParams(location.search), W = +(q.get('l') || 1600), H = +(q.get('h') || 900), loin = !!q.get('loin');
+const ids = q.get('ids') ? q.get('ids').split(',') : GR.materiel.tout().map((m) => m.id);
+const col = +(q.get('col') || Math.ceil(Math.sqrt(ids.length))), lig = Math.ceil(ids.length / col);
+const can = document.getElementById('c'), r = new THREE.WebGLRenderer({ canvas: can, antialias: true, preserveDrawingBuffer: true }); r.setSize(W, H); r.setClearColor(0xf3e7d0); r.setScissorTest(true);
+const vs = 'attribute vec4 couleur; attribute vec3 trait; attribute vec4 matiere; uniform vec3 t[3]; uniform float ep; varying vec3 vc; varying vec3 vn; varying vec3 vm;' +
+  'void main(){ int n=int(couleur.w*255.0+0.5); vec3 c=couleur.rgb; if(n>0) c=(n==1?t[0]:n==2?t[1]:t[2])*(couleur.r*255.0/128.0); vc=c; vm=matiere.xyz; vn=normalize(mat3(modelMatrix)*normal); vec4 p=modelMatrix*vec4(position,1.0); if(ep>0.0) p.xyz+=normalize(mat3(modelMatrix)*trait)*ep; gl_Position=projectionMatrix*viewMatrix*p; }';
+const fs = 'uniform float ep; varying vec3 vc; varying vec3 vn; varying vec3 vm; void main(){ if(ep>0.0){gl_FragColor=vec4(vc*0.22+vec3(0.08,0.05,0.12),1.0);return;} vec3 n=normalize(vn); float d=dot(n,normalize(vec3(0.35,0.85,0.55))); float k=d>0.55?1.08:d>0.08?0.86:0.66; vec3 c=vc*k; if(k<0.7) c*=vec3(0.94,0.93,1.08); c+=vm.x*step(0.93,d)*0.35; c=mix(c,vc*1.1,vm.y); gl_FragColor=vec4(c,1.0); }';
+const geo = (g) => { const mk = (idx, n) => { const b = new THREE.BufferGeometry(); b.setAttribute('position', new THREE.BufferAttribute(g.position, 3)); b.setAttribute('normal', new THREE.BufferAttribute(g.normale, 4, true)); b.setAttribute('trait', new THREE.BufferAttribute(g.trait, 4, true)); b.setAttribute('couleur', new THREE.BufferAttribute(g.couleur, 4, true)); b.setAttribute('matiere', new THREE.BufferAttribute(g.matiere, 4, true)); b.setIndex(new THREE.BufferAttribute(idx.slice(0, n), 1)); return b; };
+  return [mk(g.index, loin ? g.nPrincipal : g.index.length), mk(g.indexTrait, loin ? g.nTraitPrincipal : g.indexTrait.length)]; };
+const scenes = [];
+function monter(id, etat) {
+  const d = GR.vehicule(id), sc = new THREE.Scene(), coul = (d.couleurs).map((c) => new THREE.Vector3(...[1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16) / 255)));
+  const mat = (ep, side) => new THREE.ShaderMaterial({ vertexShader: vs, fragmentShader: fs, uniforms: { t: { value: coul }, ep: { value: ep } }, side });
+  const m0 = mat(0, THREE.FrontSide), m1 = mat(+(q.get('ep') || .11), THREE.BackSide), objs = [];
+  const ajoute = (s, pose) => { const [a, b] = geo(s.geometrie), o = new THREE.Group(); o.add(new THREE.Mesh(a, m0), new THREE.Mesh(b, m1)); o.rotation.order = 'YXZ'; placer(o, pose); sc.add(o); return o; };
+  const placer = (o, p) => { o.position.set(p.x || 0, p.y || 0, p.z || 0); o.rotation.set(p.rx || 0, p.ry || 0, p.rz || 0); };
+  ajoute(GR.solide(d.id), {});
+  for (const n in d.parties) { const p = d.parties[n], s = GR.solide(d.id, n); for (const po of p.poses) objs.push([ajoute(s, po), p, po]); }
+  const rail = (l, x, y, z, a, b, c) => { const k = new THREE.Mesh(new THREE.BoxGeometry(a, b, c), new THREE.MeshBasicMaterial({ color: l })); k.position.set(x, y, z); sc.add(k); };
+  const L = d.taille[0]; for (const s of [1, -1]) rail(0x8d93a8, 0, -.18, s * 1.2, L + 3, .34, .26); for (let x = -L / 2; x <= L / 2 + .1; x += 1.8) rail(0xc79a66, x, -.55, 0, .7, .35, 3.8);
+  const anime = (e) => { for (const [o, p, po] of objs) if (p.anime) { const r = p.anime(e.t || 0, e), n = {}; for (const k of ['x', 'y', 'z', 'rx', 'ry', 'rz']) n[k] = (po[k] || 0) + (r[k] || 0); placer(o, n); } };
+  anime(etat || { s: +(q.get('dist') || 0), v: 20, t: +(q.get('t') || .3), porte: +(q.get('porte') || 0) });
+  return { sc, d, anime };
+}
+const az = +(q.get('az') || 32) * Math.PI / 180, el = +(q.get('el') || 22) * Math.PI / 180;
+const fixe = +(q.get('champ') || 0);
+function dessiner(liste) {
+  const cw = Math.floor(W / col), ch = Math.floor(H / lig);
+  liste.forEach((v, i) => { const x = (i % col) * cw, y = H - (Math.floor(i / col) + 1) * ch; r.setViewport(x, y, cw, ch); r.setScissor(x, y, cw, ch);
+    const L = v.d.taille[0], h = v.d.taille[1], demi = fixe || Math.max((L + 4) / 2, (h + 3) / 2 * cw / ch), cam = new THREE.OrthographicCamera(-demi, demi, demi * ch / cw, -demi * ch / cw, 1, 300);
+    cam.position.set(100 * Math.sin(az) * Math.cos(el), 100 * Math.sin(el) + h * .42, 100 * Math.cos(az) * Math.cos(el)); cam.lookAt(0, h * .42, 0); r.render(v.sc, cam); });
+}
+const pas = +(q.get('pas') || 0); const vues = ids.map((id, i) => monter(id, pas ? { s: i * pas, v: 25, t: i * .13 } : null)); dessiner(vues);
+if (!q.get('sansnom')) { const c2 = document.createElement('canvas'); c2.width = W; c2.height = H; c2.style.cssText = 'position:absolute;left:0;top:0'; document.body.appendChild(c2); const x = c2.getContext('2d'); x.font = 'bold 13px sans-serif'; x.textAlign = 'center'; x.fillStyle = '#3a2f28';
+  vues.forEach((v, i) => x.fillText(v.d.nom, (i % col + .5) * Math.floor(W / col), (Math.floor(i / col) + 1) * Math.floor(H / lig) - 5)); }
+window.__pret = true;
+</script>

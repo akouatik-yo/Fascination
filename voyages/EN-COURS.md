@@ -2,19 +2,25 @@
 
 À relire à chaque reprise ; tenir sous 12 Ko : ce qui est fini part dans `archives/`, les décisions dans `decisions.md`. Historiques (par grep seulement) : `archives/en-cours-jusqu-au-23-12.md`, `archives/en-cours-23-12-17h.md`, `archives/en-cours-24-12-2h.md`, `archives/en-cours-24-12-10h.md`.
 
-maj : 24/12/2026 10:40 (Paris)
+maj : 24/12/2026 14:18 (Paris)
 
-## 0. EN CE MOMENT (24/12, 10 h 50) : Le Blob (`briques/blob/`, globale `BL`)
-Le commanditaire fait ses essais de la v9 de son côté et veut qu'on avance sur les modules restants, plus modestes, en ménageant le quota. Choix, règles et briefs : scratchpad `blob/` (CHOIX, COMMUN, BRIEF-1) ; contrat : `briques/blob/CONTRAT.md`.
-- Vague 1 FAITE et validée sur images : bourg (`bl-bourg*`), gélatine (`bl-gel*`), corps vivant et vrai (`bl-corps*`, `bl-vrai*`), papier `SAINT-FLOCON.md`. Labyrinthe : départ « corps partout » (20/20 ; parti d'un flocon, 16/20).
-- Vague 2 FAITE : page, vivarium, bascule, « nourrir » (C) ; labyrinthe, carte, autorail (R, corrections demandées pour 14 h 45 : Corse, vue du train, flaques, noms). `blob-autonome.html` à livrer après R.
-- Tablette mesurée à 13 h 23 (scratchpad `blob/DEFAUTS.md`) : gelée seule 25 images/s, goulot hors de la peau. Gelée validée au toucher : NE PLUS changer sa consistance.
-- Vague 3 en cours (13 h 35 à 16 h 15, scratchpad `blob/BRIEF-3.md`, contrat section 6) : O fluidité puis monstre dans le bourg (Opus) ; J le jeu (Sonnet) ; puis K cinéma, affiche et sons (Sonnet).
-- **URGENT (24/12, 14 h)** : scintillement rapide des ombres et de sujets dans Patatras et Badaboum sur la vraie tablette, plus crénelage (60 images/s mesurées : pas un manque de puissance). Agent S (Opus), brief scratchpad `scintille/BRIEF.md`, rendu 15 h 30. Tant que ce n'est pas réglé : lui déconseiller d'ouvrir ces deux modules, et pas d'APK.
-- Ensuite : relecteur neuf, livraison HTML, boutique (`futur:blob`), parcours 19 du robot.
+## 0. EN CE MOMENT (24/12, 14 h 20)
+Le commanditaire essaie la v9 de son côté. Il va confier le MODULE SUIVANT juste après le compactage : lui poser toutes les questions de goût d'un coup (groupes de quatre), puis travailler en autonomie. Quota d'images épuisé jusqu'au 26/12 à 23 h : choisir un style où tout se modèle et se peint par le code (la maquette de Saint-Flocon l'a réussi du premier coup).
 
-## 1. Où on en est (24/12, 10 h 10) : tout est livré, on attend ses essais
-**Aucun agent en cours, rien à relancer.** Le commanditaire a dit merci à tous et fait son compactage. Ne rien commencer de lourd sans sa demande.
+### Trois agents au travail (identifiants : scratchpad `INDEX.md`, dernière section)
+1. **S, URGENT, rendu 15 h 30 : scintillement** des ombres et de certains sujets dans La Maison Patatras et Badaboum & Fils, sur la vraie tablette, MÊME QUAND RIEN NE BOUGE (danger pour les personnes photosensibles) ; plus le crénelage. 60 images/s mesurées : pas un manque de puissance. Brief : scratchpad `scintille/BRIEF.md`. Détecteur : `outils/commun/verif-scintille.cjs`. Tant que ce n'est pas réglé et essayé par lui : il n'ouvre pas ces deux modules, aucun APK. Livrer ensuite les HTML corrigés (et la page `?diag` si la cause n'est que supposée).
+2. **O, 16 h 15 : le monstre dans le bourg** (`bl-monstre*.js`, `banc-monstre.html`). Fluidité déjà gagnée : 25 puis 41 à 46 images/s sur la tablette (décor immobile gardé).
+3. **J, 16 h 15 : le jeu de Saint-Flocon** (`bl-scene-flocon.js`, `bl-jeu*.js`).
+
+### Le Blob (`briques/blob/`, globale `BL`)
+Choix, règles, briefs, défauts : scratchpad `blob/` (CHOIX, COMMUN, BRIEF-1 à 3, DEFAUTS). Interfaces : `briques/blob/CONTRAT.md` ; papier : `SAINT-FLOCON.md` (validé ; missions et séance automatique coupées).
+- **Finis et livrés en HTML provisoire à 14 h 15** : à nourrir, labyrinthe, trains, chacun en gélatine ou en vrai blob, avec bascule. Le bourg (maquette 1962) est fini et adoré.
+- Consistance de la gélatine VALIDÉE sur la tablette : ne plus y toucher.
+- Reste : juger O et J sur film ; puis agent K (Sonnet) : `bl-cinema.js` (bande-annonce de 25 s), `bl-affiche.js`, sons du bourg ; cicatrice de coupe ; relecteur neuf au doigt ; livraison HTML ; écran d'attente ; boutique (`futur:blob` dans `boutique/scenes/notes.json`, puis `empaqueter.mjs`) ; parcours 19 du robot ; `BRIQUES.md`, `CREDITS.md`.
+- Non vérifié : labyrinthe, trains et bascule sur la tablette ; tous les sons.
+
+## 1. La v9 (livrée le 24/12 à 10 h 05) : on attend ses essais complets
+Premier essai rapide des modules de la nuit (13 h 40) : très enthousiaste (« presque du cel shading ») ; journal rangé dans le scratchpad `journal/recus/tab-v9/journal-1350.html`.
 - **APK v9 livré le 24/12 à 10 h 05** (versionCode 445, 251 Mo, même clé que les précédents : s'installe par-dessus). 38 modules, journal et robot. Les 38 pages s'ouvrent sans erreur dans l'application assemblée, la lecture du visage marche avec une caméra factice, parcours 14 à 18 joués à blanc. **RIEN n'est vérifié sur appareil réel, aucun son n'a été écouté par nous.**
 - **Nouveaux depuis la v8** (tous finis, aussi livrés en HTML) : **Le grand livre des trouvailles** (`cherche`, 43 tableaux, 386 devinettes) ; **L'Orchestre impossible** (`lutherie`, onze instruments dont la Grimace jouée avec le visage, deux concerts) ; **Fracas** (`fracas`, 15 niveaux, Armageddon, atelier, cinéma) ; **La Maison Patatras** (`patatras`, 13 machines dont deux sans fin et la grande chaîne de onze salles, à 200 essais sur 200 ; réparer, saboter, atelier ; la grande chaîne s'ouvre après trois machines vues) ; **Badaboum & Fils** (`badaboum`, 16 missions ouvertes, 12 charges, chantier libre, constructeur, indices du pigeon). Conceptions : `MACHINES.md`, `MISSIONS.md`, `NIVEAUX.md` ; notes et contrats dans chaque dossier.
 - Aussi neufs : écrans d'attente dans tous les modules (on touche pour entrer), autorisations expliquées une par une, sélecteur de fichiers Android, caméra de la boutique qui ne recule plus pendant la lecture d'une note.
@@ -40,7 +46,7 @@ Le commanditaire fait ses essais de la v9 de son côté et veut qu'on avance sur
 - **Dans l'APK v7** (23/12, 14 h 47, versionCode 360, commit d9f8467, 156 Mo), 32 pages : Lave, Feu, Sable, Feux d'artifice, Nimbus, Astéria, Résonance, Abysses, Aquarêve, Arachnofolies, Refuge vivant (Nouk et Lumi), Ruche, L'Eau, Cathédrale de poche (`kaleidoscope`), Herbier de l'infini (Fractales, `herbier`), Graveur, La Note (`cymatique`), Aquarium des lois (`lois`), Tisserand (`chaos`), Auberge, Îles, Sirop, Le Cristal, Mycélium, Hérisson liquide (`ferrofluide`), Fourmilière, Microcosmes, Cultures, Laboratoire, et les versions d'origine Égide, Lumière, Sillage.
 - **Les maladroits** (`briques/maladroits/`), 33e : recréé de zéro et livré en HTML le 23/12 à 17 h 20 ; cinq espaces (table, atelier, salon, cousines, cinéma) ; réveillé dans la boutique par le petit mannequin (`futur:marche`), parcours ajouté au robot. Dans l’APK v8. Essayé en HTML par le commanditaire le 23/12 : « vraiment génial », le module le plus drôle à ses yeux ; rien à corriger de signalé. Non vérifié : fluidité et son réels, vent du salon muet, accordéon en fratrie, apprentissage local d'un obstacle lointain.
 - Chaque module a son `NOTES.md`. Boutique : `boutique/`, décor gelé.
-- Encore endormis dans la boutique (6) : forêt (`livre`), Phare aux trois ombres (`ombres`), lucioles, bulles, blob, murmurations. Prévus sans objet : train miniature, pendule aux vrais rouages ; voir les briques de La Maison Patatras pour leur mécanique. La Machine à réactions en chaîne est faite (La Maison Patatras).
+- Encore endormis dans la boutique : forêt (`livre`), Phare aux trois ombres (`ombres`), lucioles, bulles, murmurations ; blob en cours. Prévus sans objet : train miniature, pendule aux vrais rouages ; voir les briques de La Maison Patatras pour leur mécanique. La Machine à réactions en chaîne est faite (La Maison Patatras).
 
 ## 4. Construire et contrôler
 - APK avec journal et robot, depuis le dernier COMMIT : scratchpad `apk9/faire.sh <versionCode> <sortie.apk>` (1 min ; versionCode = nombre de commits de la branche ; il copie aussi les fichiers d'images non commités ; clé d'essai `/root/.voyages-cle/`, jamais lue ni affichée). Puis `apk9/ouvrir.cjs <modules>` (toutes les pages) et `apk9/coeur.cjs`. Seulement quand le commanditaire le demande.

@@ -234,6 +234,31 @@ function pousser(rend, sc, cam, geo, mat) {
   mat.uniformsNeedUpdate = true;
 }
 
+/* ─── lissage des bords ───
+   Les contours sont tracés après coup, sur l'image : les échantillons multiples ne les voient pas et ils sortent en escalier. Cette passe cherche la direction de chaque bord et son bout, puis glisse d'une fraction de point (principe du FXAA, sans la partie qui floute les détails fins : hachures, lettres et images peintes restent nettes).
+   const l = FC.lissage(rendu, camQ) ; setRenderTarget(l.cible(L, H)) ; … ; setRenderTarget(null) ; l.rendre() */
+const F_LISSE = `varying vec2 vU; uniform sampler2D uI; uniform vec2 uT1;
+float lu(vec3 c){ return dot(c, vec3(0.30, 0.59, 0.11)); }
+float L(vec2 u){ return lu(textureLod(uI, u, 0.0).rgb); }
+void main(){
+  vec3 c = textureLod(uI, vU, 0.0).rgb; float m = lu(c), n = L(vU + vec2(0.0, uT1.y)), s = L(vU - vec2(0.0, uT1.y)), e = L(vU + vec2(uT1.x, 0.0)), o = L(vU - vec2(uT1.x, 0.0));
+  float hi = max(m, max(max(n, s), max(e, o))), lo = min(m, min(min(n, s), min(e, o))), d = hi - lo; if (d < max(0.06, hi * 0.14)) { gl_FragColor = vec4(c, 1.0); return; }
+  float ne = L(vU + uT1), so = L(vU - uT1), no = L(vU + vec2(-uT1.x, uT1.y)), se = L(vU + vec2(uT1.x, -uT1.y));
+  float ev, eh = abs(no + so - 2.0 * o) + 2.0 * abs(n + s - 2.0 * m) + abs(ne + se - 2.0 * e); ev = abs(no + ne - 2.0 * n) + 2.0 * abs(o + e - 2.0 * m) + abs(so + se - 2.0 * s);
+  bool h = eh >= ev; float a = h ? s : o, b = h ? n : e, ga = abs(a - m), gb = abs(b - m), pas = h ? uT1.y : uT1.x, moy; bool versA = ga >= gb; float g = 0.25 * max(ga, gb); if (versA) { pas = -pas; moy = 0.5 * (a + m); } else moy = 0.5 * (b + m);
+  vec2 u = vU, q = h ? vec2(uT1.x, 0.0) : vec2(0.0, uT1.y); if (h) u.y += pas * 0.5; else u.x += pas * 0.5;
+  vec2 p1 = u - q, p2 = u + q; float d1 = L(p1) - moy, d2 = L(p2) - moy; bool f1 = abs(d1) >= g, f2 = abs(d2) >= g; float k = 1.5;
+  for (int i = 0; i < 6; i++) { if (f1 && f2) break; if (!f1) { p1 -= q * k; d1 = L(p1) - moy; f1 = abs(d1) >= g; } if (!f2) { p2 += q * k; d2 = L(p2) - moy; f2 = abs(d2) >= g; } k = i < 2 ? 2.0 : i < 4 ? 3.0 : 6.0; }
+  float l1 = h ? vU.x - p1.x : vU.y - p1.y, l2 = h ? p2.x - vU.x : p2.y - vU.y, lon = l1 + l2; bool pres1 = l1 < l2; float gl = -min(l1, l2) / lon + 0.5; bool bon = ((pres1 ? d1 : d2) < 0.0) != (m < moy); gl = bon ? gl : 0.0;
+  /* point isolé (escalier d'une ligne fine) : un quart de glissement, pas plus */
+  float x9 = (2.0 * (n + s + e + o) + ne + no + se + so) / 12.0, sp = clamp(abs(x9 - m) / d, 0.0, 1.0); sp = smoothstep(0.0, 1.0, sp); gl = max(gl, sp * sp * 0.40);
+  vec2 w = vU; if (h) w.y += gl * pas; else w.x += gl * pas; gl_FragColor = vec4(textureLod(uI, w, 0.0).rgb, 1.0); }`;
+FC.lissage = function (rendu, camQ) {
+  let R0 = null; const u = { uI: { value: null }, uT1: { value: new T.Vector2() } }, geo = new T.BufferGeometry(); geo.setAttribute('position', new T.Float32BufferAttribute([-1, -1, 0, 3, -1, 0, -1, 3, 0], 3));
+  const m = new T.Mesh(geo, new T.ShaderMaterial({ uniforms: u, vertexShader: 'varying vec2 vU; void main(){ vU = position.xy * 0.5 + 0.5; gl_Position = vec4(position.xy, 0.0, 1.0); }', fragmentShader: F_LISSE, depthTest: false, depthWrite: false })), scene = new T.Scene(); m.frustumCulled = false; scene.add(m); camQ = camQ || new T.Camera();
+  return { scene, cible(l, h) { if (!R0 || R0.width !== l || R0.height !== h) { if (R0) R0.dispose(); R0 = new T.WebGLRenderTarget(l, h, { depthBuffer: true, generateMipmaps: false, minFilter: T.LinearFilter, magFilter: T.LinearFilter }); u.uI.value = R0.texture; u.uT1.value.set(1 / l, 1 / h); } return R0; }, rendre() { rendu.render(scene, camQ); }, jeter() { if (R0) R0.dispose(); R0 = null; } };
+};
+
 /* image collée sur un objet, qui se déforme avec lui : FC.etiquette(texture, l, h) → Mesh (à placer avant FC.encrer) */
 let etiM = new Map(); FC.etiquette = function (tex, l, h, p, r) { let m = etiM.get(tex); if (!m) { m = new T.ShaderMaterial({ uniforms: FC.uniformes(Object.assign(etats(), { uImgE: { value: tex } })), vertexShader: `attribute vec3 aL; varying vec2 vT; varying vec3 vP, vNe; ${GL.deforme} void main(){ vT = uv; vec4 q = modelMatrix * vec4(deforme(position), 1.0); vP = q.xyz; vNe = mat3(modelMatrix) * normal; gl_Position = projectionMatrix * viewMatrix * q; gl_Position.z -= 0.0009 * gl_Position.w; }`, fragmentShader: `varying vec2 vT; varying vec3 vP, vNe; uniform sampler2D uImgE; uniform vec4 uE1, uE3; ${GL.commun} void main(){ vec4 t = texture2D(uImgE, vT); if (t.a < 0.5) discard; vec3 N = normalize(vNe); float om = ombrePortee(vP, N, 0.0), j = smoothstep(-0.03, 0.09, dot(N, uSol)) * om; vec3 lum = mix(uSolA, uCiel, 0.5) + uSolC * j * 0.52 + lueurs(vP, N, 0.5); vec3 c = t.rgb * lum * mix(1.0, 0.72, uE1.x); c = mix(c, vec3(0.08, 0.05, 0.05), max(uE3.z, uE1.y * 0.7)); gl_FragColor = vec4(c, 0.5); }`, side: T.FrontSide }); m.toneMapped = false; etiM.set(tex, m); }
   const g = new T.PlaneGeometry(l, h, 10, 6), P = g.attributes.position, M4 = new T.Matrix4().makeRotationY(r || 0); M4.setPosition(p[0], p[1], p[2]); g.applyMatrix4(M4); const x = new T.Mesh(g, m); x.userData.garder = true; x.onBeforeRender = pousser; x.userData.etat = NEUTRE; return x; };

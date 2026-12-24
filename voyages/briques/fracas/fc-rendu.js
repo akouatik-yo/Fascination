@@ -79,13 +79,13 @@ FC.scene = function (canvas, o) {
   rendu.outputColorSpace = T.LinearSRGBColorSpace; rendu.autoClear = false; rendu.info.autoReset = false; if (!o.debug) rendu.debug.checkShaderErrors = !!o.garder; FC.preparerEncre();
   const gl = rendu.getContext(); const flottant = !!(gl.getExtension('EXT_color_buffer_float') || gl.getExtension('EXT_color_buffer_half_float')); gl.getExtension('OES_texture_float_linear');
   const s = { rendu, scene3D: new T.Scene(), voiles: new T.Scene(), camera3D: new T.PerspectiveCamera(27, 1.6, 0.4, 60), qualite: o.qualite == null ? 1 : o.qualite, temps: 0 };
-  const sc = s.scene3D, vo = s.voiles, cam = s.camera3D; for (const c of [sc, vo]) c.matrixWorldAutoUpdate = true;
-  let L = 1280, H = 800, dpr = 1, W = 0, h2 = 0, M = null, champ = null, champ2 = null; const marge = { haut: 0, bas: 0, gauche: 0, droite: 0 };
+  const camQ0 = new T.Camera(), sc = s.scene3D, vo = s.voiles, cam = s.camera3D; for (const c of [sc, vo]) c.matrixWorldAutoUpdate = true;
+  const lissage = FC.lissage(rendu, camQ0); s.lissage = true; let L = 1280, H = 800, dpr = 1, W = 0, h2 = 0, M = null, champ = null, champ2 = null; const marge = { haut: 0, bas: 0, gauche: 0, droite: 0 };
   /* ombre */
   const oc = new T.OrthographicCamera(-7.5, 7.5, 6.5, -5.5, 1, 34); let RO = null; const no = s.qualite > 0 ? 1536 : 1024;
   RO = new T.WebGLRenderTarget(no, no, { depthBuffer: true, magFilter: T.NearestFilter, minFilter: T.NearestFilter }); RO.depthTexture = new T.DepthTexture(no, no, T.UnsignedIntType); RO.depthTexture.format = T.DepthFormat; U.uOmb.value = RO.depthTexture; U.uOmbOn.value = 1;
   /* carte des flaques : deux textures remplies par fc-rendu-monde.js ; vides au départ */
-  if (!UE.uFl.value) { const vide = () => { const t = new T.DataTexture(new Float32Array(16), 2, 2, T.RGBAFormat, T.FloatType); t.needsUpdate = true; return t; }; UE.uFl.value = vide(); UE.uFl2.value = vide(); }
+  if (!UE.uFl.value) { const vide = () => { const t = new T.DataTexture(new Uint16Array(16), 2, 2, T.RGBAFormat, T.HalfFloatType); t.needsUpdate = true; return t; }; UE.uFl.value = vide(); UE.uFl2.value = vide(); }
   const quad = new T.BufferGeometry(); quad.setAttribute('position', new T.Float32BufferAttribute([-1, -1, 0, 3, -1, 0, -1, 3, 0], 3)); const camQ = new T.Camera();
   const unif = (p) => FC.uniformes(Object.assign({}, UE, p));
   const plein = (f, op) => { const m = new T.ShaderMaterial(Object.assign({ uniforms: unif(), vertexShader: VQ, fragmentShader: f, depthTest: false, depthWrite: false }, op)); m.toneMapped = false; const x = new T.Mesh(quad, m), z = new T.Scene(); x.frustumCulled = false; z.add(x); return z; };
@@ -129,13 +129,18 @@ FC.scene = function (canvas, o) {
 
   /* ── lueurs : les quatre plus fortes éclairent ── */
   const lueurs = new Map(); s.lueurDe = (id) => lueurs.get(id); s.lueur = function (id, l) { if (!l) lueurs.delete(id); else lueurs.set(id, l); }; const cc = new T.Color();
-  function eclairer() { const l = [...lueurs.values()].filter((e) => e.force > 0.02).sort((a, b) => b.force - a.force); for (let i = 0; i < 4; i++) { const e = l[i]; if (e) { U.uLp.value[i].set(e.x, e.y, e.z, e.force); if (e.couleur.isColor) U.uLc.value[i].copy(e.couleur); else { cc.set(e.couleur).convertLinearToSRGB(); U.uLc.value[i].copy(cc); } } else U.uLp.value[i].set(0, -50, 0, 0); } }
+  /* quatre places. Une lueur garde la sienne tant qu'aucune autre n'est nettement plus forte (sinon deux flammes voisines se la disputent à chaque image), le relais se fait en fondu ; et aucune ne retombe plus vite que de moitié en un tiers de seconde : ce qu'elle éclaire ne peut pas clignoter */
+  const places = [0, 1, 2, 3].map(() => ({ id: null, k: 0, f: 0, e: null })); let eveil = 3;
+  function eclairer(dt) { eveil--; const n = U.uLeger.value > 0.5 ? 3 : 4, l = [...lueurs].filter(([, e]) => e.force > 0.02).sort((a, b) => b[1].force - a[1].force), pris = new Set(); for (const p of places) if (p.id != null) { const e = lueurs.get(p.id); if (e && e.force > 0.02) { p.e = e; pris.add(p.id); } else p.id = null; }
+    for (const [id, e] of l) { if (pris.has(id)) continue; let q = null; for (let i = 0; i < n; i++) { const p = places[i]; if (p.id == null && p.f < 0.03) { q = p; break; } } if (q) { q.id = id; q.e = e; q.k = eveil > 0 ? 1 : 0; q.f = 0; pris.add(id); continue; } let m = null; for (let i = 0; i < n; i++) { const p = places[i]; if (p.id != null && !p.part && (!m || p.e.force < m.e.force)) m = p; } if (m && e.force > m.e.force * 1.35 + 0.05) m.part = true; break; }
+    places.forEach((p, i) => { const vif = p.id != null && !p.part && i < n, c = vif ? p.e.force : 0; p.k = vif ? Math.min(1, p.k + dt * 16) : p.k; const v = c * p.k, bas = p.f * Math.exp(-(vif ? 2.1 : p.part ? 14 : 7) * dt); p.f = v > p.f ? v : Math.max(v, bas); if (p.f < 0.02 && !vif) { p.f = 0; p.id = null; p.part = false; p.k = 0; }
+      const e = p.e; if (e && p.f > 0) { U.uLp.value[i].set(e.x, e.y, e.z, p.f); if (e.couleur.isColor) U.uLc.value[i].copy(e.couleur); else { cc.set(e.couleur).convertLinearToSRGB(); U.uLc.value[i].copy(cc); } } else U.uLp.value[i].set(0, -50, 0, 0); }); }
 
   /* ── le monde ── */
   s.objets = new Map(); s.effets = FC.effets ? FC.effets(s) : null;
   s.decor = function (nom) { if (s.fondDecor) { sc.remove(s.fondDecor.solide); vo.remove(s.fondDecor.voile); } s.fondDecor = FC.decor ? FC.decor(nom, s) : null; if (s.fondDecor) { sc.add(s.fondDecor.solide); vo.add(s.fondDecor.voile); } };
   s.monde = function (m, niveau) {
-    for (const v of s.objets.values()) FC.retirerObjet(v, s); s.objets.clear(); lueurs.clear(); if (s.nappe) s.nappe.laver(); for (const r of (s.liens || new Map()).values()) sc.remove(r); if (s.liens) s.liens.clear(); if (s.effets) s.effets.vider(); s.m = m; niveau = niveau || (m && m.niveau) || {}; s.niveau = niveau;
+    for (const v of s.objets.values()) FC.retirerObjet(v, s); s.objets.clear(); lueurs.clear(); for (const p of places) { p.id = p.e = null; p.k = p.f = 0; p.part = false; } eveil = 3; ombreNeuve = true; if (s.nappe) s.nappe.laver(); for (const r of (s.liens || new Map()).values()) sc.remove(r); if (s.liens) s.liens.clear(); if (s.effets) s.effets.vider(); s.m = m; niveau = niveau || (m && m.niveau) || {}; s.niveau = niveau;
     s.decor(niveau.decor || 'theatre'); Object.assign(base, { lacet: 0, tangage: 0.105, z: 0 }, cadrer(m, niveau), VUES[niveau.id], niveau.vue); s.camera(Object.assign({ coupe: true, zoom: 1 }, base)); placerRef(); s.faux = []; if (FC.asseoir) FC.asseoir(s, m, niveau);
   };
   /* cadrages choisis pour qu'on comprenne au premier regard (le niveau peut les remplacer : niveau.vue) */
@@ -146,29 +151,32 @@ FC.scene = function (canvas, o) {
   /* retour au cadrage du niveau */
   s.revenir = () => { s.camera(Object.assign({}, base, { zoom: 1 })); s.finPlan = 0; };
 
-  const poseCam = new T.Vector3(); s.mesures = { appels: 0, triangles: 0, cpu: 0 };
+  let ombreNeuve = true;  s.mesures = { appels: 0, triangles: 0, cpu: 0 };
   s.dessiner = function (alpha, dt) {
     const t0 = performance.now(); dt = Math.min(0.1, dt == null ? 0.016 : dt); if (s._neuf || !M) { if (!W) s.taille(); tailler(); }
     if (s.finPlan && s.temps > s.finPlan) s.revenir(); s.temps += dt; U.uT.value = s.temps % 1000; placer(dt); placerRef(); if (s.avantRendu) s.avantRendu(dt);
-    if (s.m && FC.suivreMonde) FC.suivreMonde(s, s.m, alpha == null ? 1 : alpha, dt); if (s.effets) s.effets.maj(dt, alpha); if (s.fondDecor && s.fondDecor.maj) s.fondDecor.maj(s.temps, dt); eclairer();
+    if (s.m && FC.suivreMonde) FC.suivreMonde(s, s.m, alpha == null ? 1 : alpha, dt); if (s.effets) s.effets.maj(dt, alpha); if (s.fondDecor && s.fondDecor.maj) s.fondDecor.maj(s.temps, dt); eclairer(dt);
     { if (!s.pupitre || !s.pupitre.parent) s.pupitre = sc.getObjectByName('machine-pupitre'); const p = s.pupitre; UE.uAvant.value = p && p.visible ? -vPup.setFromMatrixPosition(p.matrixWorld).applyMatrix4(cam.matrixWorldInverse).z * 1.10 : 0; }
     if (s.aveugle) return; if (s.juge) s.juge.image(); rendu.info.reset(); const mes = mesurerDebut();
     /* ombre */
-    const so = U.uSol.value; oc.position.set(so.x * 16, so.y * 16 + 1, so.z * 16 - 0.5); oc.lookAt(0, 1, -0.5); oc.updateMatrixWorld(true); U.uOmbM.value.multiplyMatrices(oc.projectionMatrix, oc.matrixWorldInverse); oc.layers.set(0); cam.layers.enable(2);
-    if (palier < 2 || (s.tour & 1)) { sc.overrideMaterial = FC.materiauOmbre(); rendu.setRenderTarget(RO); rendu.clear(); rendu.render(sc, oc); sc.overrideMaterial = null; }
+    const so = U.uSol.value; oc.position.set(so.x * 16, so.y * 16 + 1, so.z * 16 - 0.5); oc.lookAt(0, 1, -0.5); oc.updateMatrixWorld(true); oc.layers.set(0); cam.layers.enable(2);
+    /* la matrice de lecture ne change QU'AVEC la carte : une page qui recadre l'ombre (La Maison Patatras) lisait sinon, une image sur deux en allégé, la carte d'hier avec un autre cadrage, et un tiers de l'image clignotait à 30 Hz */
+    if (palier < 2 || s.ombreChaque || (s.tour & 1) || ombreNeuve) { ombreNeuve = false; U.uOmbM.value.multiplyMatrices(oc.projectionMatrix, oc.matrixWorldInverse); sc.overrideMaterial = FC.materiauOmbre(); rendu.setRenderTarget(RO); rendu.clear(); rendu.render(sc, oc); sc.overrideMaterial = null; }
     /* image opaque */
     rendu.setRenderTarget(M); rendu.setClearColor(0x1a1420, 1); rendu.clear(); rendu.render(sc, cam);
     /* champs */
     rendu.setClearColor(0, 0); rendu.setRenderTarget(champ); rendu.clear(); if (s.effets) s.effets.rendreChamp(rendu, cam, champ, champ2);
     /* écran */
-    rendu.setRenderTarget(null); rendu.setClearColor(0x1a1420, 1); rendu.clear(); rendu.render(tirage, camQ); rendu.render(vo, cam); rendu.render(dessus, camQ); if (s.effets) rendu.render(s.effets.devant, cam);
+    const li = s.lissage ? lissage.cible(W, h2) : null; rendu.setRenderTarget(li); rendu.setClearColor(0x1a1420, 1); rendu.clear(); rendu.render(tirage, camQ); rendu.render(vo, cam); rendu.render(dessus, camQ); if (s.effets) rendu.render(s.effets.devant, cam);
+    /* lissage des bords, puis l'écran */
+    if (li) { rendu.setRenderTarget(null); lissage.rendre(); }
     mesurerFin(mes); const i = rendu.info.render; s.mesures.gpu = gpuMs; s.mesures.palier = palier; s.mesures.appels = i.calls; s.mesures.triangles = i.triangles; s.mesures.cpu = performance.now() - t0;
   };
   /* compile tout sans figer (KHR_parallel_shader_compile) : promesse. Une petite scène porte un exemplaire de chaque matériau, y compris ceux qui n'apparaissent qu'en cours de partie. */
   s.preparer = async function (suivi) {
     if (s.m) { const av = s.aveugle; s.aveugle = true; s.dessiner(1, 0); s.aveugle = av; }
     const z = new T.Scene(), geo = new T.PlaneGeometry(0.01, 0.01), mats = [...FC.materiaux(), FC.encre('#ffffff'), ...(FC.materiauxMonde ? FC.materiauxMonde() : []), flaque.material]; for (const m of mats) { const x = new T.Mesh(geo, m); x.frustumCulled = false; z.add(x); }
-    const l = [[z, cam], [sc, cam], [vo, cam], [tirage, camQ], [dessus, camQ]]; if (s.effets) l.push([s.effets.scChamp, cam], [s.effets.devant, cam]); let n = 0;
+    const l = [[z, cam], [sc, cam], [vo, cam], [tirage, camQ], [dessus, camQ], [lissage.scene, camQ]]; if (s.effets) l.push([s.effets.scChamp, cam], [s.effets.devant, cam]); let n = 0;
     for (const [x, c] of l) { if (rendu.compileAsync) { try { await rendu.compileAsync(x, c); } catch (e) { /* repli : compilation au premier dessin */ } } if (suivi) suivi(++n, l.length); await new Promise((r) => setTimeout(r, 0)); }
     s.prepare = rendu.info.programs ? rendu.info.programs.length : 0;
   };
@@ -184,11 +192,11 @@ FC.scene = function (canvas, o) {
   s.palier = () => palier;
   /* le juge commun (brique `qualite`) quand la page le charge : baisse et remonte, mémoire par appareil. Sinon la mesure ci-dessus. s.qualiteMode('auto' | 'eco' | 'leger' | 'normal' | 'beau') */
   const NIV = ['eco', 'leger', 'normal', 'beau'], poserPalier = (p) => { p = Math.max(0, Math.min(3, p)); if (p !== palier) { palier = p; s._neuf = true; } }; let mode = 'auto';
-  const Q = R.QUALITE && o.juge !== false ? R.QUALITE.creer({ niveaux: NIV, cle: 'voyages-fracas', depart: 'auto', mode: 'auto', cible: 30, prudence: true, surChange: (n, d) => { if (mode === 'auto') poserPalier(3 - d.index + (d.echelle < 0.8 ? 1 : 0)); } }) : null; if (Q) poserPalier(3 - Q.index); s.juge = Q;
+  const Q = R.QUALITE && o.juge !== false ? R.QUALITE.creer({ niveaux: NIV, cle: o.cle || 'voyages-fracas', depart: 'auto', mode: 'auto', cible: 30, prudence: true, surChange: (n, d) => { if (mode === 'auto') poserPalier(3 - d.index + (d.echelle < 0.8 ? 1 : 0)); } }) : null; if (Q) poserPalier(3 - Q.index); s.juge = Q;
   s.qualiteMode = function (m) { mode = m || 'auto'; if (Q) Q.mode(mode); s.auto = mode === 'auto'; poserPalier(mode === 'auto' ? (Q ? 3 - Q.index : palier) : 3 - NIV.indexOf(mode)); return mode; };
   /* fabrique les modèles d'un niveau un par un, en rendant la main entre deux (à appeler avant s.monde) : promesse ; suivi(fait, total) */
   s.prechauffer = async function (n, suivi) { const l = [], vus = new Set(); const mettre = (type, o) => { const k = type + (o && o.taille ? o.taille.join() : '') + ((o && o.couleur) || ''); if (!vus.has(k)) { vus.add(k); l.push([type, o]); } }; for (const o of n.objets || []) { const f = Object.assign({}, FC.types[o.type], o); mettre(o.type, { taille: f.taille, matiere: f.matiere, forme: f.forme, couleur: o.couleur }); if (f.dedans && f.dedans.type) mettre(f.dedans.type, {}); } for (const t of n.temoins || []) { const id = t.id || t; if (FC.types[id]) mettre(id, { taille: { nain: [0.72, 1.5, 0.72], canard: [0.62, 0.62, 0.68], vautour: [0.85, 1.3, 0.85] }[id] }); } for (const k in n.munitions || {}) mettre(k, {}); let t0 = performance.now(), i = 0; for (const [type, o] of l) { try { FC.modele(type, o); } catch (e) { /* le repli servira */ } i++; if (performance.now() - t0 > 30) { if (suivi) suivi(i, l.length); await new Promise((r) => setTimeout(r, 0)); t0 = performance.now(); } } if (suivi) suivi(l.length, l.length); };
-  s.plein = plein; s.unif = unif; s.vo = vo; s.detruire = () => rendu.dispose();
+  s.plein = plein; s.unif = unif; s.vo = vo; s.detruire = () => { lissage.jeter(); rendu.dispose(); };
   return s;
 };
 })(typeof window !== 'undefined' ? window : globalThis);

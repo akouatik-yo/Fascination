@@ -20,7 +20,7 @@ fs.writeFileSync(chemin('mp-images-jeu.js'), '/* fabriqué par construire.mjs : 
 const F = '../fracas/';
 const MOTEUR = ['vendor/rapier3d.js', 'fc-matieres.js', 'fc-munitions.js', 'fc-regles.js', 'fc-moteur-outils.js', 'fc-moteur-physique.js', 'fc-moteur-reactions.js', 'fc-moteur-buts.js', 'fc-moteur.js', 'fc-mecanismes.js'].map((f) => F + f);
 const machines = fs.readdirSync(chemin('machines')).filter((f) => f.endsWith('.js')).sort().map((f) => 'machines/' + f);
-const RENDU = ['../refuge/vendor/three.min.js', F + 'fc-rendu-encre.js', F + 'fc-rendu.js', F + 'fc-rendu-decor.js', F + 'fc-rendu-monde.js', F + 'fc-objets.js', F + 'fc-objets-suite.js', F + 'fc-effets.js', 'mp-objets.js', 'mp-images.js', 'mp-decor.js', 'mp-betes.js', 'mp-rendu.js'];
+const RENDU = ['../refuge/vendor/three.min.js', '../qualite/qualite.js', F + 'fc-rendu-encre.js', F + 'fc-rendu.js', F + 'fc-rendu-decor.js', F + 'fc-rendu-monde.js', F + 'fc-objets.js', F + 'fc-objets-suite.js', F + 'fc-effets.js', 'mp-objets.js', 'mp-images.js', 'mp-decor.js', 'mp-betes.js', 'mp-rendu.js'];
 const SON = ['../son/moteur-son.js', F + 'fc-son.js'];
 const JEU = ['mp-images-jeu.js', 'mp-jeu.js', 'mp-maison.js', 'mp-atelier.js'];
 const PIECES = [...new Set(['mp-moteur.js', 'mp-pieces.js', 'mp-pieces-suite.js', ...fs.readdirSync(ICI).filter((f) => /^mp-pieces-.*\.js$/.test(f)).sort()])]; // les pièces ajoutées : avant les machines

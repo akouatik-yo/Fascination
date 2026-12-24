@@ -33,7 +33,9 @@
 "cultures":{"piste":[[20,690,780],[200,665,750],[400,670,770],[600,695,805],[800,720,830],[1000,710,820],[1200,660,775],[1400,655,760],[1500,660,765]],"fin":1470,"arrivee":[1525,600],"sol":0.62,"anim":"verre","vie":[["pluie","bulles",14,0,60,1672,620],["pluie","pollen",10,0,0,1672,620]]},
 "fracas":{"piste":[[20,766,808],[200,746,788],[400,741,783],[600,761,803],[800,761,803],[1000,741,783],[1200,721,763],[1400,716,758],[1520,712,752]],"fin":1470,"arrivee":[1545,660],"sol":0.86,"vie":[["pluie","poussiere",16,350,520,900,720],["fume",470,700,30],["fume",660,700,30],["lueur",1548,670,44,"#ffd0a0"]]},
 "lutherie":{"piste":[[20,735,765],[100,725,766],[300,728,772],[500,731,776],[700,725,780],[900,714,775],[1100,704,768],[1300,700,760],[1500,710,755]],"fin":1480,"arrivee":[1560,660],"sol":0.72,"vie":[["pluie","lucioles",18,0,200,1672,900],["pluie","notes",9,200,250,1400,560],["lueur",700,600,44,"#c8ffe0"],["lueur",1120,600,44,"#c8ffe0"]]},
-"cherche":{"piste":[[20,700,786],[100,694,784],[300,709,804],[500,719,809],[700,704,784],[900,674,749],[1100,649,729],[1300,654,744],[1460,668,748]],"fin":1455,"arrivee":[1555,600],"sol":0.64,"vie":[["pluie","poussiere",16,0,0,1672,620],["lueur",95,470,80,"#fff2c0"],["lueur",1565,470,80,"#fff2c0"],["pluie","eclats",8,40,400,1650,520]]}
+"cherche":{"piste":[[20,700,786],[100,694,784],[300,709,804],[500,719,809],[700,704,784],[900,674,749],[1100,649,729],[1300,654,744],[1460,668,748]],"fin":1455,"arrivee":[1555,600],"sol":0.64,"vie":[["pluie","poussiere",16,0,0,1672,620],["lueur",95,470,80,"#fff2c0"],["lueur",1565,470,80,"#fff2c0"],["pluie","eclats",8,40,400,1650,520]]},
+"patatras":{"piste":[[20,703,748],[100,708,790],[200,711,807],[300,710,809],[400,707,805],[500,702,799],[600,696,792],[700,689,785],[800,683,777],[900,676,768],[1000,670,762],[1100,667,758],[1200,668,754],[1300,669,746],[1400,668,734],[1500,659,714],[1590,656,690]],"fin":1530,"arrivee":[1578,612],"sol":0.8,"anim":"papier","vie":[["lueur",1578,612,64,"#ffe08a"],["lueur",905,400,70,"#fff2c0"],["pluie","bulles",10,1420,300,1570,430],["pluie","poussiere",14,200,60,1300,600],["fume",905,40,26],["pluie","eclats",8,320,200,520,460]]},
+"badaboum":{"piste":[[20,702,769],[100,710,810],[200,717,815],[300,719,806],[400,725,831],[500,734,826],[600,723,821],[700,724,825],[800,716,812],[900,707,806],[1000,699,796],[1100,695,800],[1200,693,802],[1300,699,797],[1400,701,811],[1550,699,793],[1650,697,790]],"fin":1500,"arrivee":[1548,640],"sol":0.74,"anim":"sable","vie":[["fume",790,545,46],["fume",950,548,46],["fume",392,42,28],["lueur",1352,548,48,"#ffb45e"],["lueur",525,400,60,"#ffe2a0"],["pluie","notes",5,640,380,780,500],["pluie","poussiere",14,200,300,1100,620]]}
 },
 "modules":{
 "boutique":{"decor":"boutique","coureur":"boutique","h":112,"mode":"court"},
@@ -72,6 +74,8 @@
 "cultures":{"decor":"cultures","coureur":"cultures","h":95,"mode":"rampe","remplacant":{"decor":"microcosmes","coureur":"laboratoire"}},
 "fracas":{"decor":"fracas","coureur":"fracas","h":122,"mode":"court","remplacant":{"decor":"maladroits","coureur":"refuge"}},
 "lutherie":{"decor":"lutherie","coureur":"lutherie","h":140,"mode":"court","remplacant":{"decor":"resonance","coureur":"nimbus"}},
-"cherche":{"decor":"cherche","coureur":"cherche","h":112,"mode":"court","remplacant":{"decor":"boutique","coureur":"boutique"}}
+"cherche":{"decor":"cherche","coureur":"cherche","h":112,"mode":"court","remplacant":{"decor":"boutique","coureur":"boutique"}},
+"patatras":{"decor":"patatras","coureur":"patatras","h":176,"mode":"rampe","remplacant":{"decor":"boutique","coureur":"boutique"}},
+"badaboum":{"decor":"badaboum","coureur":"badaboum","h":138,"mode":"court","remplacant":{"decor":"boutique","coureur":"boutique"}}
 }
 }

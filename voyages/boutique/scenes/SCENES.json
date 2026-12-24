@@ -3360,6 +3360,653 @@
       "note": "Une page frémit, quelque chose court dans l'image."
      },
      "resteEveille": true
+    },
+    {
+     "id": "module-badaboum",
+     "type": "module",
+     "module": "badaboum",
+     "ouvre": "badaboum",
+     "zone": [
+      0.628,
+      0.668,
+      0.205,
+      0.1815
+     ],
+     "objet": {
+      "endormi": "modules/mo-badaboum-endormi.webp",
+      "eveille": "modules/mo-badaboum-eveille.webp",
+      "jouet": {
+       "duree": 4600,
+       "pieces": [
+        {
+         "src": "modules/mo-badaboum-p-base.webp",
+         "zone": [
+          0,
+          0,
+          1,
+          1
+         ]
+        },
+        {
+         "src": "modules/mo-badaboum-p-camion.webp",
+         "zone": [
+          0.0,
+          0.0161,
+          0.666,
+          0.9518
+         ],
+         "origine": "50% 100%",
+         "cles": [
+          {
+           "offset": 0,
+           "transform": "translate(0,0) scale(1,1)"
+          },
+          {
+           "offset": 0.05,
+           "transform": "translate(0,0) scale(1.02,.96)"
+          },
+          {
+           "offset": 0.1,
+           "transform": "translate(0,-2%) scale(.99,1.02)"
+          },
+          {
+           "offset": 0.15,
+           "transform": "translate(0,0) scale(1,1)"
+          },
+          {
+           "offset": 0.22,
+           "transform": "translate(-1%,0) scale(1,1)"
+          },
+          {
+           "offset": 0.24,
+           "transform": "translate(1%,0) scale(1,1)"
+          },
+          {
+           "offset": 0.27,
+           "transform": "translate(0,0) scale(1,1)"
+          },
+          {
+           "offset": 1,
+           "transform": "translate(0,0) scale(1,1)"
+          }
+         ]
+        },
+        {
+         "src": "modules/mo-badaboum-p-cube.webp",
+         "zone": [
+          0.7,
+          0.7992,
+          0.122,
+          0.1606
+         ],
+         "origine": "50% 50%",
+         "cles": [
+          {
+           "offset": 0,
+           "transform": "translate(0%,0%) rotate(0deg)"
+          },
+          {
+           "offset": 0.09,
+           "transform": "translate(0%,0%) rotate(0deg)",
+           "easing": "cubic-bezier(.5,0,1,.6)"
+          },
+          {
+           "offset": 0.16,
+           "transform": "translate(-34%,0%) rotate(-4deg)",
+           "easing": "ease-out"
+          },
+          {
+           "offset": 0.195,
+           "transform": "translate(-36%,-14%) rotate(-4deg)"
+          },
+          {
+           "offset": 0.23,
+           "transform": "translate(-34%,0%) rotate(-4deg)"
+          },
+          {
+           "offset": 0.66,
+           "transform": "translate(-34%,0%) rotate(-4deg)",
+           "easing": "cubic-bezier(.3,0,.3,1.25)"
+          },
+          {
+           "offset": 0.76,
+           "transform": "translate(0%,0%) rotate(0deg)"
+          },
+          {
+           "offset": 1,
+           "transform": "translate(0%,0%) rotate(0deg)"
+          }
+         ]
+        },
+        {
+         "src": "modules/mo-badaboum-p-cube.webp",
+         "zone": [
+          0.82,
+          0.7992,
+          0.122,
+          0.1606
+         ],
+         "origine": "50% 50%",
+         "cles": [
+          {
+           "offset": 0,
+           "transform": "translate(0%,0%) rotate(0deg)"
+          },
+          {
+           "offset": 0.09,
+           "transform": "translate(0%,0%) rotate(0deg)",
+           "easing": "cubic-bezier(.5,0,1,.6)"
+          },
+          {
+           "offset": 0.16,
+           "transform": "translate(30%,0%) rotate(6deg)",
+           "easing": "ease-out"
+          },
+          {
+           "offset": 0.195,
+           "transform": "translate(32%,-14%) rotate(6deg)"
+          },
+          {
+           "offset": 0.23,
+           "transform": "translate(30%,0%) rotate(6deg)"
+          },
+          {
+           "offset": 0.66,
+           "transform": "translate(30%,0%) rotate(6deg)",
+           "easing": "cubic-bezier(.3,0,.3,1.25)"
+          },
+          {
+           "offset": 0.76,
+           "transform": "translate(0%,0%) rotate(0deg)"
+          },
+          {
+           "offset": 1,
+           "transform": "translate(0%,0%) rotate(0deg)"
+          }
+         ]
+        },
+        {
+         "src": "modules/mo-badaboum-p-cube.webp",
+         "zone": [
+          0.703,
+          0.6426,
+          0.122,
+          0.1606
+         ],
+         "origine": "50% 50%",
+         "cles": [
+          {
+           "offset": 0,
+           "transform": "translate(0%,0%) rotate(0deg)"
+          },
+          {
+           "offset": 0.102,
+           "transform": "translate(0%,0%) rotate(0deg)",
+           "easing": "cubic-bezier(.5,0,1,.6)"
+          },
+          {
+           "offset": 0.201,
+           "transform": "translate(-95%,98%) rotate(-82deg)",
+           "easing": "ease-out"
+          },
+          {
+           "offset": 0.236,
+           "transform": "translate(-101%,84%) rotate(-89deg)"
+          },
+          {
+           "offset": 0.271,
+           "transform": "translate(-95%,98%) rotate(-82deg)"
+          },
+          {
+           "offset": 0.688,
+           "transform": "translate(-95%,98%) rotate(-82deg)",
+           "easing": "cubic-bezier(.3,0,.3,1.25)"
+          },
+          {
+           "offset": 0.788,
+           "transform": "translate(0%,0%) rotate(0deg)"
+          },
+          {
+           "offset": 1,
+           "transform": "translate(0%,0%) rotate(0deg)"
+          }
+         ]
+        },
+        {
+         "src": "modules/mo-badaboum-p-cube.webp",
+         "zone": [
+          0.823,
+          0.6426,
+          0.122,
+          0.1606
+         ],
+         "origine": "50% 50%",
+         "cles": [
+          {
+           "offset": 0,
+           "transform": "translate(0%,0%) rotate(0deg)"
+          },
+          {
+           "offset": 0.102,
+           "transform": "translate(0%,0%) rotate(0deg)",
+           "easing": "cubic-bezier(.5,0,1,.6)"
+          },
+          {
+           "offset": 0.201,
+           "transform": "translate(42%,96%) rotate(24deg)",
+           "easing": "ease-out"
+          },
+          {
+           "offset": 0.236,
+           "transform": "translate(45%,82%) rotate(26deg)"
+          },
+          {
+           "offset": 0.271,
+           "transform": "translate(42%,96%) rotate(24deg)"
+          },
+          {
+           "offset": 0.688,
+           "transform": "translate(42%,96%) rotate(24deg)",
+           "easing": "cubic-bezier(.3,0,.3,1.25)"
+          },
+          {
+           "offset": 0.788,
+           "transform": "translate(0%,0%) rotate(0deg)"
+          },
+          {
+           "offset": 1,
+           "transform": "translate(0%,0%) rotate(0deg)"
+          }
+         ]
+        },
+        {
+         "src": "modules/mo-badaboum-p-cube.webp",
+         "zone": [
+          0.7,
+          0.4859,
+          0.122,
+          0.1606
+         ],
+         "origine": "50% 50%",
+         "cles": [
+          {
+           "offset": 0,
+           "transform": "translate(0%,0%) rotate(0deg)"
+          },
+          {
+           "offset": 0.114,
+           "transform": "translate(0%,0%) rotate(0deg)",
+           "easing": "cubic-bezier(.5,0,1,.6)"
+          },
+          {
+           "offset": 0.218,
+           "transform": "translate(-18%,112%) rotate(-32deg)",
+           "easing": "ease-out"
+          },
+          {
+           "offset": 0.253,
+           "transform": "translate(-19%,98%) rotate(-35deg)"
+          },
+          {
+           "offset": 0.288,
+           "transform": "translate(-18%,112%) rotate(-32deg)"
+          },
+          {
+           "offset": 0.716,
+           "transform": "translate(-18%,112%) rotate(-32deg)",
+           "easing": "cubic-bezier(.3,0,.3,1.25)"
+          },
+          {
+           "offset": 0.816,
+           "transform": "translate(0%,0%) rotate(0deg)"
+          },
+          {
+           "offset": 1,
+           "transform": "translate(0%,0%) rotate(0deg)"
+          }
+         ]
+        },
+        {
+         "src": "modules/mo-badaboum-p-cube.webp",
+         "zone": [
+          0.82,
+          0.4859,
+          0.122,
+          0.1606
+         ],
+         "origine": "50% 50%",
+         "cles": [
+          {
+           "offset": 0,
+           "transform": "translate(0%,0%) rotate(0deg)"
+          },
+          {
+           "offset": 0.114,
+           "transform": "translate(0%,0%) rotate(0deg)",
+           "easing": "cubic-bezier(.5,0,1,.6)"
+          },
+          {
+           "offset": 0.242,
+           "transform": "translate(55%,195%) rotate(88deg)",
+           "easing": "ease-out"
+          },
+          {
+           "offset": 0.277,
+           "transform": "translate(58%,181%) rotate(95deg)"
+          },
+          {
+           "offset": 0.312,
+           "transform": "translate(55%,195%) rotate(88deg)"
+          },
+          {
+           "offset": 0.716,
+           "transform": "translate(55%,195%) rotate(88deg)",
+           "easing": "cubic-bezier(.3,0,.3,1.25)"
+          },
+          {
+           "offset": 0.816,
+           "transform": "translate(0%,0%) rotate(0deg)"
+          },
+          {
+           "offset": 1,
+           "transform": "translate(0%,0%) rotate(0deg)"
+          }
+         ]
+        },
+        {
+         "src": "modules/mo-badaboum-p-cube.webp",
+         "zone": [
+          0.703,
+          0.3293,
+          0.122,
+          0.1606
+         ],
+         "origine": "50% 50%",
+         "cles": [
+          {
+           "offset": 0,
+           "transform": "translate(0%,0%) rotate(0deg)"
+          },
+          {
+           "offset": 0.126,
+           "transform": "translate(0%,0%) rotate(0deg)",
+           "easing": "cubic-bezier(.5,0,1,.6)"
+          },
+          {
+           "offset": 0.285,
+           "transform": "translate(-135%,296%) rotate(-96deg)",
+           "easing": "ease-out"
+          },
+          {
+           "offset": 0.32,
+           "transform": "translate(-143%,282%) rotate(-104deg)"
+          },
+          {
+           "offset": 0.355,
+           "transform": "translate(-135%,296%) rotate(-96deg)"
+          },
+          {
+           "offset": 0.744,
+           "transform": "translate(-135%,296%) rotate(-96deg)",
+           "easing": "cubic-bezier(.3,0,.3,1.25)"
+          },
+          {
+           "offset": 0.844,
+           "transform": "translate(0%,0%) rotate(0deg)"
+          },
+          {
+           "offset": 1,
+           "transform": "translate(0%,0%) rotate(0deg)"
+          }
+         ]
+        },
+        {
+         "src": "modules/mo-badaboum-p-cube.webp",
+         "zone": [
+          0.823,
+          0.3293,
+          0.122,
+          0.1606
+         ],
+         "origine": "50% 50%",
+         "cles": [
+          {
+           "offset": 0,
+           "transform": "translate(0%,0%) rotate(0deg)"
+          },
+          {
+           "offset": 0.126,
+           "transform": "translate(0%,0%) rotate(0deg)",
+           "easing": "cubic-bezier(.5,0,1,.6)"
+          },
+          {
+           "offset": 0.262,
+           "transform": "translate(-2%,220%) rotate(14deg)",
+           "easing": "ease-out"
+          },
+          {
+           "offset": 0.297,
+           "transform": "translate(-2%,206%) rotate(15deg)"
+          },
+          {
+           "offset": 0.332,
+           "transform": "translate(-2%,220%) rotate(14deg)"
+          },
+          {
+           "offset": 0.744,
+           "transform": "translate(-2%,220%) rotate(14deg)",
+           "easing": "cubic-bezier(.3,0,.3,1.25)"
+          },
+          {
+           "offset": 0.844,
+           "transform": "translate(0%,0%) rotate(0deg)"
+          },
+          {
+           "offset": 1,
+           "transform": "translate(0%,0%) rotate(0deg)"
+          }
+         ]
+        },
+        {
+         "src": "modules/mo-badaboum-p-cube.webp",
+         "zone": [
+          0.7,
+          0.1727,
+          0.122,
+          0.1606
+         ],
+         "origine": "50% 50%",
+         "cles": [
+          {
+           "offset": 0,
+           "transform": "translate(0%,0%) rotate(0deg)"
+          },
+          {
+           "offset": 0.138,
+           "transform": "translate(0%,0%) rotate(0deg)",
+           "easing": "cubic-bezier(.5,0,1,.6)"
+          },
+          {
+           "offset": 0.303,
+           "transform": "translate(-62%,318%) rotate(41deg)",
+           "easing": "ease-out"
+          },
+          {
+           "offset": 0.338,
+           "transform": "translate(-66%,304%) rotate(44deg)"
+          },
+          {
+           "offset": 0.373,
+           "transform": "translate(-62%,318%) rotate(41deg)"
+          },
+          {
+           "offset": 0.772,
+           "transform": "translate(-62%,318%) rotate(41deg)",
+           "easing": "cubic-bezier(.3,0,.3,1.25)"
+          },
+          {
+           "offset": 0.872,
+           "transform": "translate(0%,0%) rotate(0deg)"
+          },
+          {
+           "offset": 1,
+           "transform": "translate(0%,0%) rotate(0deg)"
+          }
+         ]
+        },
+        {
+         "src": "modules/mo-badaboum-p-cube.webp",
+         "zone": [
+          0.82,
+          0.1727,
+          0.122,
+          0.1606
+         ],
+         "origine": "50% 50%",
+         "cles": [
+          {
+           "offset": 0,
+           "transform": "translate(0%,0%) rotate(0deg)"
+          },
+          {
+           "offset": 0.138,
+           "transform": "translate(0%,0%) rotate(0deg)",
+           "easing": "cubic-bezier(.5,0,1,.6)"
+          },
+          {
+           "offset": 0.327,
+           "transform": "translate(38%,395%) rotate(97deg)",
+           "easing": "ease-out"
+          },
+          {
+           "offset": 0.362,
+           "transform": "translate(40%,381%) rotate(105deg)"
+          },
+          {
+           "offset": 0.397,
+           "transform": "translate(38%,395%) rotate(97deg)"
+          },
+          {
+           "offset": 0.772,
+           "transform": "translate(38%,395%) rotate(97deg)",
+           "easing": "cubic-bezier(.3,0,.3,1.25)"
+          },
+          {
+           "offset": 0.872,
+           "transform": "translate(0%,0%) rotate(0deg)"
+          },
+          {
+           "offset": 1,
+           "transform": "translate(0%,0%) rotate(0deg)"
+          }
+         ]
+        },
+        {
+         "src": "modules/mo-badaboum-p-toit.webp",
+         "zone": [
+          0.691,
+          0.0643,
+          0.262,
+          0.1165
+         ],
+         "origine": "50% 50%",
+         "cles": [
+          {
+           "offset": 0,
+           "transform": "translate(0%,0%) rotate(0deg)"
+          },
+          {
+           "offset": 0.15,
+           "transform": "translate(0%,0%) rotate(0deg)",
+           "easing": "cubic-bezier(.5,0,1,.6)"
+          },
+          {
+           "offset": 0.31,
+           "transform": "translate(-58%,540%) rotate(-19deg)"
+          },
+          {
+           "offset": 0.34,
+           "transform": "translate(-60%,505%) rotate(-27deg)"
+          },
+          {
+           "offset": 0.37,
+           "transform": "translate(-58%,540%) rotate(-19deg)"
+          },
+          {
+           "offset": 0.84,
+           "transform": "translate(-58%,540%) rotate(-19deg)",
+           "easing": "cubic-bezier(.3,0,.3,1.25)"
+          },
+          {
+           "offset": 0.95,
+           "transform": "translate(0%,0%) rotate(0deg)"
+          },
+          {
+           "offset": 1,
+           "transform": "translate(0%,0%) rotate(0deg)"
+          }
+         ]
+        }
+       ],
+       "sons": [
+        [
+         200,
+         "toc",
+         0.5,
+         1.6
+        ],
+        [
+         700,
+         "eclat",
+         0.3,
+         0.8
+        ],
+        [
+         1000,
+         "toc",
+         0.45,
+         0.7
+        ],
+        [
+         3900,
+         "tintement",
+         0.2,
+         1.2
+        ]
+       ],
+       "nuages": [
+        [
+         750,
+         0.78,
+         0.9
+        ],
+        [
+         950,
+         0.9,
+         0.86
+        ],
+        [
+         1150,
+         0.7,
+         0.92
+        ]
+       ]
+      }
+     },
+     "placement": {
+      "tous": [
+       0.628,
+       0.668,
+       0.205,
+       0.1815
+      ]
+     },
+     "appel": {
+      "anim": "scintillement",
+      "periode": 21,
+      "note": "Un tout petit camion donne un tout petit coup de klaxon."
+     },
+     "resteEveille": true
     }
    ],
    "animations": [
@@ -9912,6 +10559,178 @@
      "sceau": "ui/ui-sceau.webp",
      "diorama": false,
      "entreeFuture": "On brise les cachets : le coffret se déplie en dizaines de tiroirs et d'étagères comme un escalier de verrerie."
+    },
+    {
+     "id": "module-patatras",
+     "type": "module",
+     "module": "patatras",
+     "ouvre": "patatras",
+     "zone": [
+      0.355,
+      0.655,
+      0.22,
+      0.2831
+     ],
+     "objet": {
+      "endormi": "modules/mo-patatras-endormi.webp",
+      "eveille": "modules/mo-patatras-eveille.webp",
+      "jouet": {
+       "duree": 4200,
+       "pieces": [
+        {
+         "src": "modules/mo-patatras-p-base.webp",
+         "zone": [
+          0,
+          0,
+          1,
+          1
+         ]
+        },
+        {
+         "src": "modules/mo-patatras-p-interieur.webp",
+         "zone": [
+          0.2302,
+          0.3046,
+          0.5094,
+          0.5894
+         ]
+        },
+        {
+         "src": "modules/mo-patatras-p-facade.webp",
+         "zone": [
+          0.234,
+          0.3098,
+          0.5011,
+          0.578
+         ],
+         "origine": "0% 50%",
+         "cles": [
+          {
+           "offset": 0,
+           "transform": "perspective(700px) rotateY(0deg)"
+          },
+          {
+           "offset": 0.06,
+           "transform": "perspective(700px) rotateY(4deg)"
+          },
+          {
+           "offset": 0.24,
+           "transform": "perspective(700px) rotateY(-80deg)"
+          },
+          {
+           "offset": 0.29,
+           "transform": "perspective(700px) rotateY(-72deg)"
+          },
+          {
+           "offset": 0.33,
+           "transform": "perspective(700px) rotateY(-76deg)"
+          },
+          {
+           "offset": 0.82,
+           "transform": "perspective(700px) rotateY(-76deg)"
+          },
+          {
+           "offset": 0.95,
+           "transform": "perspective(700px) rotateY(3deg)"
+          },
+          {
+           "offset": 1,
+           "transform": "perspective(700px) rotateY(0deg)"
+          }
+         ]
+        },
+        {
+         "src": "modules/mo-patatras-p-domino.webp",
+         "zone": [
+          0.3123,
+          0.6019,
+          0.1482,
+          0.2817
+         ],
+         "origine": "4% 93%",
+         "cles": [
+          {
+           "offset": 0,
+           "transform": "rotate(0deg)"
+          },
+          {
+           "offset": 0.2,
+           "transform": "rotate(0deg)"
+          },
+          {
+           "offset": 0.26,
+           "transform": "rotate(6deg)"
+          },
+          {
+           "offset": 0.4,
+           "transform": "rotate(-70deg)"
+          },
+          {
+           "offset": 0.45,
+           "transform": "rotate(-60deg)"
+          },
+          {
+           "offset": 0.5,
+           "transform": "rotate(-70deg)"
+          },
+          {
+           "offset": 0.86,
+           "transform": "rotate(-70deg)"
+          },
+          {
+           "offset": 0.97,
+           "transform": "rotate(3deg)"
+          },
+          {
+           "offset": 1,
+           "transform": "rotate(0deg)"
+          }
+         ]
+        }
+       ],
+       "sons": [
+        [
+         150,
+         "grincement",
+         0.35,
+         1.1
+        ],
+        [
+         1650,
+         "toc",
+         0.5,
+         1.4
+        ],
+        [
+         3500,
+         "grincement",
+         0.25,
+         1.4
+        ]
+       ],
+       "nuages": [
+        [
+         1700,
+         0.2,
+         0.86
+        ]
+       ]
+      }
+     },
+     "placement": {
+      "tous": [
+       0.355,
+       0.655,
+       0.22,
+       0.2831
+      ]
+     },
+     "appel": {
+      "anim": "scintillement",
+      "periode": 17,
+      "note": "Une petite fenêtre s’allume, quelque chose dégringole à l’intérieur."
+     },
+     "resteEveille": true
     }
    ],
    "animations": [
@@ -15619,6 +16438,18 @@
    "ouvre": "cherche",
    "lieu": "jouets",
    "nom": "Le grand livre des trouvailles",
+   "diorama": false
+  },
+  "patatras": {
+   "ouvre": "patatras",
+   "lieu": "reserve",
+   "nom": "La Maison Patatras",
+   "diorama": false
+  },
+  "badaboum": {
+   "ouvre": "badaboum",
+   "lieu": "jouets",
+   "nom": "Badaboum & Fils",
    "diorama": false
   }
  },

@@ -136,7 +136,8 @@ BF.ecrans.prepa = function (racine, a, jet) {
     const c = { accroche: acc.id, type, t }; if (d.fleche) c.sens = acc.x < (S.boite.x0 + S.boite.x1) / 2 ? 'gauche' : 'droite';
     charges.push(c); oterMain(); J.son('pose'); if (J.sonne()) BF.son.voix(type); J.garder('appris', true);
     choisi = d.fleche || d.double ? charges.length - 1 : -1; if (reste(type) <= 0) arme = null;
-    if (!J.lire('dit:' + type, false)) { J.garder('dit:' + type, true); J.bulle('« ' + d.pose.replace(/^« |»$/g, '') + ' »', { duree: 2600 }); }
+    if (d.double) { c.attendVers = true; J.bulle('« On se voit d’ici. » Touche la seconde pièce.'); }
+    if (!d.double && !J.lire('dit:' + type, false)) { J.garder('dit:' + type, true); J.bulle('« ' + d.pose.replace(/^« |»$/g, '') + ' »', { duree: 2600 }); }
     noter();
   }
   function toucher(e) {

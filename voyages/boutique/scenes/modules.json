@@ -263,5 +263,17 @@
   "chemin": "cherche",
   "entree": "plongee",
   "retour": "haut-centre"
+ },
+ {
+  "id": "patatras",
+  "nom": "La Maison Patatras",
+  "chemin": "patatras",
+  "entree": "zoom"
+ },
+ {
+  "id": "badaboum",
+  "nom": "Badaboum & Fils",
+  "chemin": "badaboum",
+  "entree": "eclat"
  }
 ]

@@ -52,14 +52,17 @@ const SUITE = [
     essai: false, voisins: [{ id: 'fromagerie', x: 30, l: 6, h: 5, p: 5, fragile: .4, modele: 'fromagerie', nom: 'La fromagerie' }, { id: 'odette', x: 61.5, nom: 'Odette' }], stock: { costaude: 1, timide: 2, retardataire: 1, glaciale: 1 }, demo: T('c5 timide 0'), naif: T('P1 costaude 0'),
     gagne: (b) => !!b.arches && [1, 2, 3, 4, 5].every((k) => b.arches[k - 1]) && ![6, 7, 8].some((k) => b.arches[k - 1]) && coup(b, 'fromagerie') <= .3, debout: (b) => !(b.arches || []).some(Boolean),
     bravo: '« Le fromage a pris un petit goût de pierre. Ça se vend plus cher. »', rates: ['« Fondue. »', '« Les chèvres sont saines, sauves et procédurières. »'] }),
-  F(10, 3, 'ponton', 'Le ponton', 'Les Baigneurs frileux', '« Le tablier, entier, à plat, sur l’eau. On y mettra des serviettes. »', { decor: 'port', prix: 930, contrat: 'Un grand morceau de tablier à flot', e2: 'Les 90 mètres entiers', e3: 'Pas une vague chez la voisine',
-    voisins: [odette(-1, 50)], stock: { timide: 4, grignoteuse: 1, costaude: 2 }, piste: T('S1 timide 0,S9 timide 0,S2 timide 0.8,S8 timide 0.8,K5 grignoteuse 2'),
+  F(10, 3, 'ponton', 'Le ponton', 'Les Baigneurs frileux', '« Le tablier, entier, à plat, sur l’eau. On y mettra des serviettes. »', { decor: 'port', prix: 930, contrat: 'Un grand morceau de tablier à flot', e2: 'Les 90 mètres entiers', ok2: (b) => !!b.ponton && b.ponton.metres >= 89, e3: 'Pas une vague chez la voisine', ok3: (b) => coup(b, 'odette') < .03,
+    essai: false, voisins: [{ id: 'odette', x: -104.5, nom: 'Odette' }], stock: { timide: 4, grignoteuse: 1, costaude: 2 }, demo: T('S1 timide 0,S9 timide 0,S2 timide 0.8,S8 timide 0.8,K5 grignoteuse 2'), naif: T('K5 grignoteuse 0'),
+    gagne: (b) => !!b.ponton && b.ponton.metres >= 70 && !b.ponton.dessus && b.groupes['pylone-g'].tombe && b.groupes['pylone-d'].tombe && coup(b, 'odette') <= .2, debout: (b) => !b.groupes['pylone-g'].tombe && !b.groupes['pylone-d'].tombe,
     bravo: '« L’eau est à onze degrés. Ils disent qu’elle est bonne. »', rates: ['« Deux toboggans. Interdits aux moins de six ans. »', '« Il est à plat. Au fond. »'] }),
-  F(11, 3, 'grue', 'Les clés', 'Le capitaine du port', '« Les clés du conteneur sont dans le conteneur. Oui. Je sais. »', { decor: 'port', prix: 120, contrat: 'Conteneur ouvert, théières entières', e2: 'Une seule charge', e3: 'Pas une théière fêlée', ouvrir: 'conteneur',
-    voisins: [odette(-1, 15), vois('theieres', 1, 24, 'Les théières', { l: 5, h: 2.6, p: 4 }), vois('conteneur', 1, 30, 'Le conteneur', { l: 6, h: 5.2, p: 4 })], stock: { timide: 1, jumelle: 1, grignoteuse: 1, glaciale: 1 }, piste: T('tirant timide 0'),
+  F(11, 3, 'grue', 'Les clés', 'Le capitaine du port', '« Les clés du conteneur sont dans le conteneur. Oui. Je sais. »', { decor: 'port', prix: 120, contrat: 'Conteneur ouvert, théières entières', e2: 'Une seule charge', ok2: (b, c) => c.length === 1, e3: 'Pas une miette chez Odette', ok3: (b) => coup(b, 'odette') < .03,
+    essai: false, voisins: [{ id: 'odette', x: -31, nom: 'Odette' }], stock: { timide: 1, jumelle: 1, grignoteuse: 1, glaciale: 1 }, demo: T('tirant timide 0'), naif: T('mat-d grignoteuse 0'),
+    gagne: (b) => !!b.objets && b.objets.conteneur.etat === 'ouvert' && b.objets.theieres.etat === 'ferme' && b.nez < 8 && coup(b, 'odette') <= .2, debout: (b) => !b.objets || b.objets.conteneur.etat === 'ferme',
     bravo: '« C’étaient les clés d’un autre conteneur. »', rates: ['« Quatre mille théières. Zéro théière. »', '« Elle hésite encore. »'] }),
-  F(12, 3, 'concerto', 'Concerto pour pont et grue', 'Le chef d’orchestre', '« Huit notes, régulières. Et à la fin, un grave. Un très grave. »', { decor: 'fjord', prix: 600, contrat: 'Huit ploufs en mesure, puis la grue', e2: 'Huit ploufs parfaits', e3: 'Moins de 600 F',
-    voisins: [odette(-1, 3)], stock: { patronne: 2, retardataire: 8, grignoteuse: 1, costaude: 1, timide: 3 }, piste: T('P1 grignoteuse 0,grue costaude 9.8 gauche'),
+  F(12, 3, 'concerto', 'Concerto pour pont et grue', 'Le chef d’orchestre', '« Huit notes, régulières. Et à la fin, un grave. Un très grave. »', { decor: 'fjord', prix: 600, contrat: 'Huit ploufs en mesure, puis la grue', e2: 'Huit ploufs parfaits', ok2: (b) => { const n = (b.notes || []).slice().sort((x, y) => x - y); return n.every((v, i) => !i || Math.abs(v - n[i - 1] - 1.5) <= .2); }, e3: 'Moins de 600 F', ok3: (b, c, p) => p < 600,
+    essai: false, duree: 24, voisins: [{ id: 'odette', x: -122, nom: 'Odette' }], stock: { patronne: 2, retardataire: 8, grignoteuse: 1, costaude: 1, timide: 3 }, demo: T('P1 grignoteuse 0,grue costaude 9.8 gauche'), naif: T('P1 retardataire 0,P2 retardataire 0,P3 retardataire 0,P4 retardataire 0,P5 retardataire 0,P6 retardataire 0,P7 retardataire 0,P8 retardataire 0,grue costaude 10 gauche'),
+    gagne: (b) => { const n = b.notes || []; if (n.length < 8 || n.some((x) => x == null) || b.grave == null) return false; const q = n.slice().sort((x, y) => x - y); for (let k = 1; k < 8; k++) if (Math.abs(q[k] - q[k - 1] - 1.5) > .4) return false; return Math.abs(b.grave - q[7] - 1.5) < .6; }, debout: (b) => (b.notes || []).filter((x) => x != null).length < 4,
     bravo: '« Rappel. Il n’y a plus de pont, mais ils insistent. »', rates: ['« C’était contemporain. »', '« Le grave est venu. Le public était parti. »'] }),
   F(13, 4, 'casino', 'Le canard part', 'La directrice du casino', '« Le casino a fait faillite. Le canard, non. »', { decor: 'casino', prix: 1500, contrat: 'Casino tombé, canard à flot', e2: 'Le canard sans une bosse', e3: 'Il s’arrête face à Odette',
     voisins: [odette(-1, 6)], stock: { timide: 7, glaciale: 1, gonflable: 1, moelleuse: 1, diva: 1 }, piste: T('toit glaciale 0,G0 timide 4,G1 timide 4,F0 timide 4,E0 timide 4.4'),
@@ -74,7 +77,8 @@ const SUITE = [
     stock: { patronne: 2, timide: 6, retardataire: 5, costaude: 1, jumelle: 1, glaciale: 1 },
     bravo: 'Odette sort. Regarde. S’assoit. « Voilà. »', rates: ['« Sept sur huit. Le huitième a demandé ce qui se passait. »', '« La petite maison était très bien. »'] }),
 ];
-for (const m of SUITE) m.bientot = !(BF.structures && BF.structures[m.structure]);
+/* attente : la structure existe mais n'est pas encore annoncée « prête » par le moteur */
+for (const m of SUITE) m.bientot = m.attente || !(BF.structures && BF.structures[m.structure]);
 BF.CHAPITRES = ['Tout doit descendre', 'Tout ce qui dépasse', 'L’un après l’autre', 'Folies'];
 /* des fichiers missions/*.js, s'il en vient, remplacent les nôtres par identifiant */
 const venues = BF.missions || [], par = new Map(LOCALES.concat(SUITE).map((m) => [m.id, m]));

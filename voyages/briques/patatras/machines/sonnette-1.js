@@ -34,11 +34,12 @@
   piece('sn-clochette', 'Clochette d’étage', 'ding', 'son crochet', [], function () { return { objets: [ob('clochette', 'sn-clochette', [0, -.16, 0], { fantome: true, couleur: '#d8a83c', mp: { sonne: 0, tSon: 0 } })] }; });
   G['sn-ding'] = function (m, o) { if (!o) return; o.mp.sonne = 1; o.mp.tSon = 0; var k = (m.e.mp.ding = (m.e.mp.ding || 0) + 1); MP.jouer(m, o, ['rouge', 'orange', 'jaune', 'verte'][(k - 1) % 4], .5); m._ev('sonne', o.x, o.y, o.z, .5, { id: o.id, piece: o.mp.piece }); };
   /* la montgolfière : la rouge pèse trop, un sac de sable se vide, elle monte et ouvre sa ridelle */
+  N['sn-toile'] = T('ballon de la montgolfière', 'tissu', 'compose', [1.5, 2, 1.5], { masse: .6 });
   N['sn-nacelle'] = T('nacelle', 'bois', 'compose', [1, .5, .7], { masse: 3, rebond: 0, frottement: .5 });
   piece('sn-ballon', 'La montgolfière et son lest', 'la rouge tombe dedans ; le sac se vide ; elle monte ; la ridelle s’ouvre à droite', 'le fond de la nacelle, posée', [R('course', 'montée', 1.3, .5, 3, .1), R('duree', 'monte en (s)', 2.5, 1, 8, .5), R('lest', 'le sac se vide en (s)', 2.8, 1, 10, .5)], function (r) { var C = r.course, D = r.duree, t = [1, .5, .7];
     return { objets: [ob('nacelle', 'sn-nacelle', [0, .2, 0], { couleur: '#a8733c', parts: parts(t, [[0, -.23, 0, 1, .05, .7], [-.48, -.1, 0, .05, .3, .7], [0, 0, .33, 1, .5, .04], [0, 0, -.33, 1, .5, .04]]), mp: { tenu: 1, trajet: { cles: [[0, 0, .2], [D, 0, .2 + C], [D + .7, 0, .2 + C], [D + 1.3, 0, .2 + C, -9]] }, detentes: [{ quand: 'compte', kg: 1, zone: [0, 0, 0, .9, .6, .6], tenir: .4, fait: [['debouche', 'sac'], ['sn-debout', 'nacelle']] }] } }),
       ob('ridelle', 'sn-nacelle', [.52, .2, 0], { taille: [.05, .5, .7], couleur: '#8a5a2c', parts: [{ f: 'boite', x: 0, y: 0, z: 0, t: [1, 1, 1] }], mp: { tenu: 1, trajet: { cles: [[0, .52, .2], [D, .52, .2 + C], [D + .7, .77, -.2 + C, -98]] } } }),
-      ob('toile', 'mp-toile', [0, 2.05, 0], { fantome: true, taille: [1.5, 2, 1.5], parts: parts([1.5, 2, 1.5], [f('boule', [0, .3, 0, 1.4, 1.4, 1.4]), [0, -.85, 0, .4, .3, .4]]), mp: { tenu: 1, gonfle: .55, sngonfle: 1, trajet: { cles: [[0, 0, 2.05], [D, 0, 2.05 + C]] } } }),
+      ob('toile', 'sn-toile', [0, 2.05, 0], { fantome: true, taille: [1.5, 2, 1.5], parts: parts([1.5, 2, 1.5], [f('boule', [0, .3, 0, 1.4, 1.4, 1.4]), [0, -.85, 0, .4, .3, .4]]), mp: { tenu: 1, gonfle: .55, sngonfle: 1, trajet: { cles: [[0, 0, 2.05], [D, 0, 2.05 + C]] } } }),
       ob('sac', 'mp-sac', [0, -.5, 0], { fantome: true, mp: { verrou: 'y', tenu: 1, bonde: 150 / r.lest, detentes: [{ quand: 'niveau', max: .06, fait: [['trajet', 'nacelle'], ['trajet', 'ridelle'], ['trajet', 'toile']] }] } })], attaches: { sommet: { o: 'toile', en: [0, 3.05, 0] } } }; });
   G['sn-debout'] = function (m, o) { var t = m.parId.get(o.mp.piece + '.toile'); if (t) t.mp.sngonfle = 2; };
   MP.mecanisme('sngonfle', function (m, o, dt, v) { var b = v === 2 ? 1 : .55; o.mp.gonfle += (b - o.mp.gonfle) * Math.min(1, dt * .8); });
@@ -57,7 +58,7 @@
       { objet: 'ballon.nacelle', evenement: 'declenche', avant: 7, suit: 'rouge.bille', nom: 'Le rail des combles' },
       { objet: 'ballon.nacelle', evenement: 'came', avant: 7, suit: 'ballon.sac', nom: 'Le sac se vide' },
       { objet: 'rouge.bille', evenement: 'arrive', zone: { x0: 1.4, y0: 3 }, avant: 7, suit: 'rouge.bille', nom: 'La montgolfière' },
-      { objet: 'rouge.bille', evenement: 'arrive', zone: { x0: 4.7 }, avant: 6, suit: 'rouge.bille', nom: 'Le hublot' }
+      { objet: 'rouge.bille', evenement: 'arrive', zone: { x0: 4.7, y0: 2.6 }, avant: 6, suit: 'rouge.bille', nom: 'Le hublot' }
     ] } };
 
   /* ───────── 2. l'observatoire ───────── */
@@ -82,7 +83,7 @@
       { objet: 'rouge.bille', evenement: 'arrive', zone: { x0: -2.4 }, avant: 5, suit: 'rouge.bille', nom: 'Par le hublot' },
       { objet: 'rouge.bille', evenement: 'arrive', zone: { y1: 3.6 }, avant: 14, suit: 'rouge.bille', plan: 'moyen', nom: 'La grande cuvette' },
       { objet: 'miroir.miroir', evenement: 'came', avant: 5, suit: 'rouge.bille', nom: 'Le miroir' },
-      { objet: 'trappe.volet', evenement: 'libere', avant: 10, suit: 'glacon.glacon', plan: 'moyen', nom: 'Le glaçon' },
+      { objet: 'trappe.volet', evenement: 'libere', ferme: 1, avant: 10, suit: 'glacon.glacon', plan: 'moyen', nom: 'Le glaçon' },
       { objet: 'rouge.bille', evenement: 'arrive', zone: { y1: .6 }, avant: 4, suit: 'rouge.bille', nom: 'La trappe' }
     ] } };
 
@@ -145,7 +146,7 @@
     etapes: [
       { objet: 'bain.eau', evenement: 'eclabousse', avant: 6, suit: 'rouge.bille', nom: 'Plouf' },
       { objet: 'bain.eau', evenement: 'declenche', avant: 4, suit: 'rouge.bille', nom: 'La vague' },
-      { objet: 'bain.eau', evenement: 'etat', champ: 'vide', min: 1, avant: 9, suit: 'rouge.bille', plan: 'moyen', nom: 'Le tourbillon' },
-      { objet: 'rouge.bille', evenement: 'arrive', zone: { y1: 1.1 }, avant: 5, suit: 'rouge.bille', nom: 'On la perd' }
+      { objet: 'bain.eau', evenement: 'etat', champ: 'vide', min: 1, ferme: 1, avant: 9, suit: 'rouge.bille', plan: 'moyen', nom: 'Le tourbillon' },
+      { objet: 'rouge.bille', evenement: 'arrive', zone: { x0: -.6, x1: .5, y1: 1.1 }, avant: 5, suit: 'rouge.bille', nom: 'On la perd' }
     ] } };
 })();

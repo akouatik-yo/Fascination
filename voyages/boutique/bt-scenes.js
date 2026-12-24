@@ -125,7 +125,9 @@
               const add = {}; for (const [n, f] of Object.entries(p.objet)) if (typeof f === 'string' && lumineux(f)) add[n] = true;
               // l'image éveillée peut avoir sa propre zone (le grand feu n'a pas les proportions des braises) : rectangle relatif à la boîte de l'endormi
               const etatsRect = {}; if (p.placement && p.placement.eveille && (p.placement.endormi || p.placement.tous)) { const e = Z(p.placement.eveille, W, H); etatsRect.eveille = [(e[0] - place[0]) / place[2], (e[1] - place[1]) / place[3], e[2] / place[2], e[3] / place[3]]; }
-              calques.push({ id: 'obj-' + p.id, x: place[0], y: place[1], l: place[2], h: place[3], etats, etatsAdd: add, etatsRect, bord: 3, objet: p.id, role: 'objet', _src: null, imgRatio: (BT.inv(etats.endormi) || {}).l / ((BT.inv(etats.endormi) || {}).h || 1) || null });
+              // un jouet : des pièces qui bougent quand on le touche (objet.jouet, voir FORMAT.md)
+              const J = p.objet.jouet, jouet = J ? Object.assign({}, J, { pieces: J.pieces.map((q) => Object.assign({}, q, { src: img(q.src) })) }) : null;
+              calques.push({ id: 'obj-' + p.id, x: place[0], y: place[1], l: place[2], h: place[3], etats, etatsAdd: add, etatsRect, jouet, bord: jouet ? 0 : 3, objet: p.id, role: 'objet', _src: null, imgRatio: (BT.inv(etats.endormi) || {}).l / ((BT.inv(etats.endormi) || {}).h || 1) || null });
               if (p.objet.chiffon) calques.push({ id: 'chiffon-' + p.id, src: img(p.objet.chiffon), x: place[0], y: place[1], l: place[2], h: place[3], role: 'chiffon' });
             }
             if (p.appel) ctx.appels.push({ type: 'appel', zone: place, periode: p.appel.periode, anim: p.appel.anim, calque: 'obj-' + p.id });

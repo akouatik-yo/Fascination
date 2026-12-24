@@ -49,5 +49,53 @@ BF.structures.grue = {
     return S.fin();
   }
 };
+/* mission 10 : pont suspendu. Fond à 0, eau à 4 m, tablier 12 m au-dessus de l'eau */
+BF.structures.ponton = {
+  nom: 'Le ponton',
+  batir() {
+    const S = BF.chantier('Le ponton'), ye = 4, yt = 16, ht = 49, bx = 48; S.trame = { suspendu: true, portee: 90, yt, ye, ht }; S.groupes = { 'pylone-g': {}, 'pylone-d': {}, tablier: {}, cable: {} }; S.filins = []; S.accroches = [];
+    S.fixes = [-1, 1].map((s) => ({ id: s < 0 ? 'rive-g' : 'rive-d', genre: 'rive', x: s * (46 + 40), z: 0, l: 80, h: ye, p: 40 })); S.eau = [{ x0: -46, x1: 46, y: ye }];
+    for (const [c, s] of [['g', -1], ['d', 1]]) { const g = 'pylone-' + c; for (let k = 0; k < 5; k++) { const id = `pyl-${c}${k}`; S.el({ id, groupe: g, genre: 'pylone', x: s * bx, y: ye + (k + .5) * 9, z: 0, l: 2.6 - k * .12, h: 8.98, p: 9, matiere: 'acier', poids: 16000, etage: k, travee: s, porteur: true, classe: 'M' }); S.no(k ? `pyl-${c}${k - 1}` : 'rive-' + c, id, s * bx, ye + k * 9, 0, Y, X, 2.4, 9, 1, { capM: 1.6e8, capN: 6e7, capT: 5e7, capV: 3e7 }); }
+      S.accroches.push({ id: g, nom: 'pied du pylône', element: `pyl-${c}0`, elements: [`pyl-${c}0`], x: s * bx, y: ye + 2, z: 4.8, etage: 0, travee: s, genre: 'pylone', classe: 'M', sens: s, groupe: g });
+      S.el({ id: 'ancre-' + c, groupe: 'cable', genre: 'ancre', x: s * 82, y: ye + .9, z: 0, l: 1.8, h: 1.8, p: 2.4, matiere: 'acier', poids: 4000, etage: 0, travee: s, porteur: true, classe: 'S' }); S.no('rive-' + c, 'ancre-' + c, s * 82, ye, 0, Y, X, 1.8, 2.4, 1, { capM: 2e7, capN: 2e7, capT: 1.2e7, capV: 1.2e7 }); S.accroches.push({ id: 'ancre-' + c, nom: "boulons d'ancrage", element: 'ancre-' + c, elements: ['ancre-' + c], x: s * 82, y: ye + 1.6, z: 1.4, etage: 0, travee: s, genre: 'ancre', classe: 'S', sens: s, groupe: 'cable' }); }
+    const n = 9, yk = (x) => 21 + (ht - 21) * (x / bx) ** 2, fils = [], tab = [];
+    for (let k = 0; k < n; k++) { const x = (k - 4) * 10, id = 'K' + (k + 1); S.el({ id, groupe: 'cable', genre: 'noeud', x, y: yk(x), z: 0, l: .9, h: .9, p: .9, matiere: 'acier', poids: 2600, etage: 1, travee: k, porteur: true, classe: 'M' }); S.accroches.push({ id, nom: 'câble porteur', element: id, elements: [id], x, y: yk(x), z: .8, etage: 1, travee: k, genre: 'cable', classe: 'M', groupe: 'cable' });
+      const t = 'tab' + (k + 1); tab.push(t); S.el({ id: t, groupe: 'tablier', genre: 'tablier', x, y: yt, z: 0, l: 9.98, h: 1.5, p: 9, matiere: 'acier', poids: 22000, etage: 0, travee: k, porteur: true, flotte: true, insecable: true, part: k }); if (k) S.no('tab' + k, t, x - 5, yt, 0, X, Z, 9, 1.5, 1, { capM: 6e6, capN: 6e7, capT: 5e7, capV: 3e7, da: 6, dl: 3 });
+      S.filins.push({ id: 'S' + (k + 1), a: id, b: t, ax: x, ay: yk(x), az: 0, bx: x, by: yt + .8, bz: 0, cap: 6.4e5, genre: 'suspente' });
+      const f = `sus${k + 1}`; S.el({ id: f, groupe: 'cable', genre: 'manchon', x, y: yt + 1.9, z: 0, l: .5, h: .7, p: .5, matiere: 'acier', poids: 250, etage: 0, travee: k, porteur: false, classe: 'S' }); S.no(f, t, x, yt + 1.2, 0, Y, X, .5, .5, 1, { capM: 2e5, capN: 1e6, capT: 3e5, capV: 3e5 }); S.accroches.push({ id: 'S' + (k + 1), nom: 'suspente', element: f, elements: [f], x, y: yt + 2, z: .6, etage: 0, travee: k, genre: 'suspente', classe: 'S', groupe: 'cable' }); }
+    const fil = (id, a, b, p, q, cap) => { S.filins.push({ id, a, b, ax: p[0], ay: p[1], az: 0, bx: q[0], by: q[1], bz: 0, cap, genre: 'cable' }); };
+    for (let k = 0; k + 1 < n; k++) { const a = (k - 4) * 10, b = a + 10; fil('kk' + k, 'K' + (k + 1), 'K' + (k + 2), [a, yk(a)], [b, yk(b)], 9e6); fils.push('kk' + k); }
+    fil('k-g', 'pyl-g4', 'K1', [-bx, ht], [-40, yk(40)], 9e6); fil('k-d', 'pyl-d4', 'K9', [bx, ht], [40, yk(40)], 9e6); fil('hauban-g', 'pyl-g4', 'ancre-g', [-bx, ht], [-82, ye + 1.8], 9e6); fil('hauban-d', 'pyl-d4', 'ancre-d', [bx, ht], [82, ye + 1.8], 9e6);
+    S.regles = [{ type: 'eau', x0: -46, x1: 46, y: ye }, { type: 'suspentes', n }, { type: 'suspendu', tablier: tab, y: ye + .4, yt, fils }];
+    return S.fin();
+  }
+};
+/* une grue à tour, jamais deux fois la même : { g, x, y0, h, n, fleche, sens (côté de la flèche), larg, sol } */
+BR.grue = function (S, o) {
+  const { g, x, y0, h, n, sens } = o, he = h / n, L = o.larg || 3, k9 = o.k || 1, el = (e) => S.el(Object.assign({ groupe: g, matiere: 'acier', porteur: true, etage: 0, travee: 0, z: z0 }, e)), q = { capM: 4e7 * k9, capN: 6e7, capT: 5e7, capV: 3e7, da: 1 }, pieds = [], z0 = o.z || 0;
+  for (const [c, s] of [['g', -1], ['d', 1]]) { const id = `${g}-pied-${c}`; el({ id, genre: 'mat', part: 'pied', x: x + s * L * .38, y: y0 + he / 2, l: L * .22, h: he - .02, p: L, poids: 4000 * k9, classe: o.classe || 'L' }); S.no(o.sol || 'sol', id, x + s * L * .38, y0, z0, Y, X, L * .2, L, 1, q); pieds.push(id); }
+  for (let k = 1; k < n; k++) { const id = `${g}-mat${k}`; el({ id, genre: 'mat', x, y: y0 + (k + .5) * he, l: L, h: he - .02, p: L, poids: 7000 * k9, etage: k }); for (const p of k === 1 ? pieds : [`${g}-mat${k - 1}`]) S.no(p, id, k === 1 ? x + (p.endsWith('g') ? -1 : 1) * L * .38 : x, y0 + k * he, z0, Y, X, L * .4, L, 1, q); }
+  const yt = y0 + h + 1.2; el({ id: `${g}-tete`, genre: 'mat', part: 'tourelle', x, y: yt, l: L * 1.2, h: 2.4, p: L * 1.2, poids: 8000 * k9, etage: n }); S.no(`${g}-mat${n - 1}`, `${g}-tete`, x, y0 + h, z0, Y, X, L, L, 1, q); el({ id: `${g}-pointe`, genre: 'mat', part: 'pointe', x, y: yt + 5.2, l: 1.2, h: 8, p: 1.2, poids: 2600, etage: n + 1 }); S.no(`${g}-tete`, `${g}-pointe`, x, yt + 1.2, z0, Y, X, 1.2, 1.2, 1, q);
+  const m = Math.round(o.fleche / 7.5), lf = o.fleche / m, F = []; for (let k = 0; k < m; k++) { const id = `${g}-fleche${k}`; el({ id, genre: 'fleche', x: x + sens * (L * .6 + (k + .5) * lf), y: yt, l: lf - .02, h: 1.8, p: 1.8, poids: 2700 * k9, travee: k }); S.no(k ? `${g}-fleche${k - 1}` : `${g}-tete`, id, x + sens * (L * .6 + k * lf), yt, z0, [sens, 0, 0], Z, 1.8, 1.8, 1, q); F.push(id); }
+  for (let k = 0; k < 2; k++) { const id = `${g}-contre${k}`, l = (o.contre || 14) / 2; el({ id, genre: 'fleche', part: 'contre', x: x - sens * (L * .6 + (k + .5) * l), y: yt, l: l - .02, h: 1.4, p: 2.2, poids: 2600 * k9, travee: -k - 1 }); S.no(k ? `${g}-contre0` : `${g}-tete`, id, x - sens * (L * .6 + k * l), yt, z0, [-sens, 0, 0], Z, 2.2, 1.4, 1, q); }
+  const xc = x - sens * (L * .6 + (o.contre || 14) * .8), lest = 2700 * k9 * m * (o.fleche / 2) / ((o.contre || 14) * .8) * .9; el({ id: `${g}-poids`, genre: 'contrepoids', x: xc, y: yt - 3.3, l: 3, h: 5, p: 3, matiere: 'beton', poids: lest, insecable: true }); S.no(`${g}-poids`, `${g}-contre1`, xc, yt - .75, z0, Y, X, 2.6, 2, 1, q);
+  S.filins = S.filins || []; for (const [i, b, bx] of [[0, `${g}-fleche${m - 2}`, x + sens * (L * .6 + (m - 1.4) * lf)], [1, `${g}-contre1`, xc]]) S.filins.push({ id: `${g}-h${i}`, a: `${g}-pointe`, b, ax: x, ay: yt + 9, az: z0, bx, by: yt + .8, bz: z0, cap: 4e6 * k9, genre: 'hauban' });
+  return { pieds, F, yt, tete: `${g}-tete` };
+};
+/* mission 12 : neuf travées de 25 m sur huit piles, et la grue géante */
+BF.structures.concerto = {
+  nom: 'Concerto pour pont et grue',
+  batir() {
+    const S = BF.chantier('Concerto'), L = 25, n = 9, x0 = -n * L / 2, ye = 4, yt = 29; S.groupes = { grue: { dort: true, fantome: 1 } }; S.trame = { travees: n, portee: L, yt, ye }; S.passerelle = 26; S.suspens = 0; S.filins = [];
+    S.fixes = [{ id: 'rive-g', genre: 'rive', x: x0 - 30, z: 0, l: 60, h: ye, p: 40 }, { id: 'rive-d', genre: 'rive', x: -x0 + 30, z: 0, l: 60, h: ye, p: 40 }, { id: 'culee-g', genre: 'culee', x: x0 - 2.2, z: 0, l: 4, h: yt - .6, p: 8 }, { id: 'culee-d', genre: 'culee', x: -x0 + 2.2, z: 0, l: 4, h: yt - .6, p: 8 }]; S.eau = [{ x0: x0, x1: -x0, y: ye }];
+    const piles = [], travees = [], q = { capM: 3e7, capN: 3e7, capT: 2e7, capV: 1e7, da: .4 };
+    for (let k = 1; k < n; k++) { const g = 'P' + k, x = x0 + k * L; S.groupes[g] = { dort: true, ferme: true, fantome: 1 }; for (let e = 0; e < 3; e++) { const id = `pl${k}-${e}`, hh = (yt - 1.2) / 3; S.el({ id, groupe: g, genre: 'pile', part: 'acier', x, y: (e + .5) * hh, z: 0, l: 1.1, h: hh - .02, p: 4.5, matiere: 'acier', poids: 4200, etage: e, travee: k, porteur: true, classe: 'S' }); S.no(e ? `pl${k}-${e - 1}` : 'sol', id, x, e * hh, 0, Y, X, 1.1, 4.5, 1, q); } piles.push({ g, pied: `pl${k}-0` }); S.accroches.push({ id: g, element: `pl${k}-0`, elements: [`pl${k}-0`], x, y: ye + 1.8, z: 2.6, etage: 0, travee: k, genre: 'pile', classe: 'S', groupe: g, court: true }); }
+    for (let k = 1; k <= n; k++) { const g = 'T' + k, x = x0 + (k - .5) * L; S.groupes[g] = { dort: true, ferme: true, fantome: 2 }; for (const [c, s] of [['a', -1], ['b', 1]]) S.el({ id: `tr${k}${c}`, groupe: g, genre: 'tablier', part: 'travee', x: x + s * L / 4, y: yt, z: 0, l: L / 2 - .06, h: 1.8, p: 7, matiere: 'acier', poids: 26000, etage: 1, travee: k, porteur: true, insecable: false }); S.no(`tr${k}a`, `tr${k}b`, x, yt, 0, X, Z, 7, 1.8, 1, q); travees.push({ g, x }); S.no(k === 1 ? 'culee-g' : `pl${k - 1}-2`, `tr${k}a`, x - L / 2 + .3, yt - 1, 0, Y, X, .5, 5, 1, q); S.no(k === n ? 'culee-d' : `pl${k}-2`, `tr${k}b`, x + L / 2 - .3, yt - 1, 0, Y, X, .5, 5, 1, q);
+      S.accroches.push({ id: 'T' + k, nom: 'tablier', element: `tr${k}a`, elements: [`tr${k}a`, `tr${k}b`], x, y: yt + 1.4, z: 2, etage: 1, travee: k - .5, genre: 'tablier', classe: 'M', groupe: g }); }
+    const Gr = BR.grue(S, { g: 'grue', x: -x0 + 12, y0: ye, h: 54, n: 6, fleche: 38, contre: 14, sens: 1, larg: 4.4, sol: 'rive-d', k: 2.2, z: 10 }); S.accroches.push({ id: 'grue', nom: 'pied de la grue', element: Gr.pieds[0], elements: Gr.pieds, x: -x0 + 12, y: ye + 2.5, z: 12.8, etage: 0, travee: 9, genre: 'mat', classe: 'L', sens: -1, groupe: 'grue' });
+    S.regles = [{ type: 'eau', x0, x1: -x0, y: ye }, { type: 'travees', piles, travees, y: yt }, { type: 'geante', groupe: 'grue', y0: ye, pieds: Gr.pieds, sens: -1, lent: .075, angle: 11, acc: .12, wmax: .5 }];
+    return S.fin();
+  }
+};
 (BF.sources = BF.sources || []).push(bfFichier);
 })(typeof globalThis !== 'undefined' ? globalThis : this);

@@ -342,7 +342,7 @@ J.ecrans.atelier = function (racine, arg) {
   }
   /* le décor peint ne change pas d'un geste à l'autre : on le garde (le refaire coûte plus que tout le reste) */
   let decorVu = null;
-  function monde3D(w) { U.liberer3D(s); const garde = s.decor, cle = w.machine.decor + '|' + w.machine.montage; if (decorVu === cle && s.fondDecor) s.decor = () => {}; try { s.monde(w, w.machine); } finally { s.decor = garde; } decorVu = cle; }
+  function monde3D(w) { const garde = s.decor, cle = w.machine.decor + '|' + w.machine.montage; if (decorVu === cle && s.fondDecor) s.decor = () => {}; try { U.refaireScene(s, () => s.monde(w, w.machine)); } finally { s.decor = garde; } decorVu = cle; }
   const etat = () => JSON.stringify({ pieces: doc.pieces, ficelles: doc.ficelles, depart: doc.depart, but: doc.but, stock });
   function reprendre(t) { const o = JSON.parse(t); doc.pieces = o.pieces; doc.ficelles = o.ficelles; doc.depart = o.depart; doc.but = o.but; stock = o.stock; }
   function noter() { const t = etat(); if (annules[annules.length - 1] === t) return; annules.push(t); if (annules.length > 80) annules.shift(); refaits.length = 0; majBarre(); }

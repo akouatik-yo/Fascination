@@ -148,9 +148,10 @@ J.decor = (m, S) => ({ decor: m.decor || 'ville', voisins: J.voisins(m, S).filte
 /* le même décor ne se rebâtit pas deux fois */
 J.decorNeuf = (s, m, S) => { const d = J.decor(m, S), k = JSON.stringify([d, S.boite]); if (s.ville && s._cleDecor === k) return undefined; s._cleDecor = k; return d; };
 J.zone = (m, S) => m.zoneAbs ? m.zoneAbs : m.zone ? { x0: S.boite.x0 + m.zone[0] * (S.boite.x1 - S.boite.x0), x1: S.boite.x1 + m.zone[1] } : null;
-/* la demande au moteur : temps en ms ; la Patronne commande tout ce qui est prévu après elle */
-J.tirs = function (charges) {
-  return charges.map((c) => { const q = { accroche: c.accroche, type: c.type, t: Math.round(c.t * 1000), sens: c.sens, vers: c.vers }; if (c.type === 'patronne') q.ordres = charges.map((d, k) => ({ d, k })).filter((x) => x.d.type !== 'patronne' && x.d.t >= c.t).slice(0, 8).map((x) => ({ k: x.k, dt: Math.round((x.d.t - c.t) * 1000) })); return q; });
+/* la demande au moteur : temps en ms ; chaque charge prévue après une Patronne (à 50 m de cordon au plus) obéit à la dernière qui la précède */
+J.tirs = function (charges, S) {
+  const ou = (c) => BF.accroche(S, c.accroche), chef = charges.map((c) => { if (c.type === 'patronne') return -1; let r = -1; charges.forEach((p, k) => { if (p.type === 'patronne' && p.t <= c.t && Math.hypot(ou(p).x - ou(c).x, ou(p).y - ou(c).y) <= 50 && (r < 0 || p.t > charges[r].t)) r = k; }); return r; });
+  return charges.map((c, i) => { const q = { accroche: c.accroche, type: c.type, t: chef[i] >= 0 ? 'choc' : Math.round(c.t * 1000), sens: c.sens, vers: c.vers }; if (c.type === 'patronne') q.ordres = charges.map((d, k) => k).filter((k) => chef[k] === i).slice(0, 8).map((k) => ({ k, dt: Math.round((charges[k].t - c.t) * 1000) })); return q; });
 };
 /* les objets qui ne sont pas des maisons (la noix, la voie) : de petits maillages à nous */
 J.accessoires = function (s, m, S) {
@@ -184,7 +185,7 @@ E.tir = function (racine, a, jet) {
   plus(() => { pret = true; passer(); }, 3 * d + 100);
   (async () => {
     await J.peint(); if (!J.vivant(jet)) return;
-    travail = BF.travail({ structure: S, charges: J.tirs(charges), voisins: J.voisins(m, S).map((v) => ({ id: v.id, x: v.x, z: 0, l: v.l, h: v.h, p: v.p, fragile: v.fragile })), zone: J.zone(m, S), graine: a.graine || 3, duree: m.duree }, {
+    travail = BF.travail({ structure: S, charges: J.tirs(charges, S), voisins: J.voisins(m, S).map((v) => ({ id: v.id, x: v.x, z: 0, l: v.l, h: v.h, p: v.p, fragile: v.fragile })), zone: J.zone(m, S), graine: a.graine || 3, duree: m.duree }, {
       tranche: (f) => { if (J.vivant(jet) && pret) { film = f; passer(); } if (J.vivant(jet)) sous.textContent = f.fini ? 'C’est vide.' : 'Aplomb vérifie que c’est vide' + '.'.repeat(1 + (f.nb >> 4) % 3); }, fin: (f) => { if (J.vivant(jet)) { film = f; passer(); } }, erreur: (e) => { console.error(e); if (J.vivant(jet)) { sous.textContent = 'Le camion a calé. Reviens au bureau.'; J.bouton(voile, 'bf-jaune', 'Retour', () => J.aller('bureau')); } } });
     film = travail.film;
     await new Promise((r) => setTimeout(r, 0)); if (!J.vivant(jet)) return;

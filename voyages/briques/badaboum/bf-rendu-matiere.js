@@ -43,7 +43,7 @@ void main(){
 #ifdef TREILLIS
   { vec3 at = abs(normalize(vec3(vF < 1.5 ? 1.0 : 0.0, vF > 1.5 && vF < 3.5 ? 1.0 : 0.0, vF > 3.5 ? 1.0 : 0.0))), q = vE * vT, g3 = vL; float lon, tr, W; vec3 D = vT * 0.5; float ax = D.x > D.y && D.x > D.z ? 0.0 : D.y > D.z ? 1.0 : 2.0; bool bout = (ax < 0.5 && at.x > 0.5) || (ax > 0.5 && ax < 1.5 && at.y > 0.5) || (ax > 1.5 && at.z > 0.5);
     lon = ax < 0.5 ? g3.x : ax < 1.5 ? g3.y : g3.z; if (at.x > 0.5) { tr = ax < 1.5 ? q.z : q.y; W = ax < 1.5 ? D.z : D.y; } else if (at.y > 0.5) { tr = ax < 0.5 ? q.z : q.x; W = ax < 0.5 ? D.z : D.x; } else { tr = ax < 0.5 ? q.y : q.x; W = ax < 0.5 ? D.y : D.x; }
-    float ep = clamp(W * 0.17, 0.07, 0.30), P2 = max(W * 2.0, 0.6), f = abs(fract(lon / P2 / 2.0) - 0.5) * 4.0 - 1.0; bool plein = abs(tr) > W - ep || (!bout && (abs(tr - f * W) < ep * 0.75 || abs(fract(lon / P2 + 0.5) - 0.5) * P2 < ep * 0.5)); if (!plein) discard; }
+    float ep = clamp(W * 0.24, 0.10, 0.34), P2 = max(W * 2.0, 0.6), f = abs(fract(lon / P2 / 2.0) - 0.5) * 4.0 - 1.0; bool plein = abs(tr) > W - ep || (!bout && (abs(tr - f * W) < ep * 0.75 || abs(fract(lon / P2 + 0.5) - 0.5) * P2 < ep * 0.5)); if (!plein) discard; }
 #endif
   vec3 N = normalize(vN); if (!gl_FrontFacing) N = -N; float ge = floor(vK.x + 0.5); vec3 base = vC.rgb; float id = 0.10 + 0.76 * fract(vC.w * 13.7 + vF * 0.171), g = 0.05, creux = 0.0, encre = 0.0;
   vec2 uv = vF < 1.5 ? vL.zy : vF < 3.5 ? vL.xz : vL.xy; float gr = texture2D(uBruit, uv * 0.11 + vC.w * 3.0).r, gf = texture2D(uBruit, uv * 0.55).g;
@@ -69,7 +69,11 @@ void main(){
   if (vK.z < -0.01 && vK.z > -0.5) { float k = -vK.z * 2.4, cr = texture2D(uBruit, uv * 0.5).b; vec3 gl = mix(vec3(0.42, 0.72, 0.94), vec3(0.94, 0.99, 1.0), smoothstep(0.35, 0.65, cr + 0.3 * dot(N, uSol))); gl = mix(gl, vec3(1.0), smoothstep(0.04, 0.0, abs(fract(cr * 6.0) - 0.5) * 0.4) * 0.8); c = mix(c, gl, smoothstep(0.0, 0.3, k - gr * 0.6) * 0.85); }
   if (vK.z < -0.5) { vec3 to = vec3(1.0, 0.93, 0.55); c = mix(c, to, 0.55 + 0.25 * sin(uT * 5.0)); }
   float lum = smoothstep(-0.02, 0.1, dot(N, uSol)) * om; c = poudrer(c, N, vP, max(depot(vP) * 0.62, vK.w), gr * 0.6 + gf * 0.4, lum);
-  gl_FragColor = vec4(clamp(c, 0.0, 1.0), id * 0.84); }`;
+  gl_FragColor = vec4(clamp(c, 0.0, 1.0), id * 0.84);
+#ifdef TREILLIS
+  gl_FragColor = vec4(mix(clamp(c, 0.0, 1.0), vC.rgb, 0.25), 0.805);
+#endif
+}`;
 const V_BLOC_O = `${INST} ${GL.rot} void main(){ gl_Position = projectionMatrix * viewMatrix * vec4(tq(iQ, position * iT) + iP, 1.0); }`;
 const F_O = 'void main(){ gl_FragColor = vec4(1.0); }';
 BF.uCoupe = { value: new T.Vector4(0, 0, 0, 0) };

@@ -12,7 +12,7 @@ function monter(S, o) {
   for (const v of S.fixes || []) { const i = w.fixer({ x: v.x, y: v.y == null ? v.h / 2 : v.y, z: v.z || 0, q: v.rz ? [0, 0, Math.sin(v.rz / 2), Math.cos(v.rz / 2)] : undefined, taille: [v.l, v.h, v.p], matiere: v.matiere || 'pierre', genre: v.genre || 'mur' }); ix.set(v.id, i); }
   const groupes = []; const gde = (e) => { const g = e.groupe || 'bat'; let k = groupes.indexOf(g); if (k < 0) { k = groupes.push(g) - 1; const o2 = (S.groupes || {})[g] || {}; w.GR.push(Object.assign({ i: k, id: g, nInitial: 0 }, o2, { fut: !!(o2.fut || (S.trame && S.trame.rond)) })); } if (e.genre !== 'facade') w.GR[k].nInitial++; return k; };
   w.k0 = w.n;
-  for (const e of S.elements) ix.set(e.id, w.corps({ x: e.x, y: e.y, z: e.z, q: q4(e.ry, e.rz), taille: [e.l, e.h, e.p], matiere: e.matiere, genre: e.genre, gi: gde(e), groupe: e.groupe, element: e.id, forme: e.forme, plein: e.plein, force: e.force, classe: e.classe, contenu: e.contenu, insecable: e.insecable, poids: e.poids, solide: e.solide, region: [0, 1, 0, 1, 0, 1], cassures: 0, etage: e.etage, travee: e.travee, ne: 0, y0: e.y, x0: e.x }));
+  for (const e of S.elements) ix.set(e.id, w.corps({ x: e.x, y: e.y, z: e.z, q: q4(e.ry, e.rz), taille: [e.l, e.h, e.p], matiere: e.matiere, genre: e.genre, gi: gde(e), groupe: e.groupe, element: e.id, forme: e.forme, plein: e.plein, force: e.force, classe: e.classe, contenu: e.contenu, insecable: e.insecable, flotte: e.flotte, poids: e.poids, solide: e.solide, region: [0, 1, 0, 1, 0, 1], cassures: 0, etage: e.etage, travee: e.travee, ne: 0, y0: e.y, x0: e.x }));
   for (const d of S.noeuds) { const a = ix.get(d.a), b = ix.get(d.b); if (a == null || b == null) throw new Error('noeud sans élément : ' + d.a + ' ' + d.b); const m = w.infos[d.a === 'sol' ? b : a].matiere, mb = w.infos[b].matiere, mat = BF.matieres[m === 'acier' || mb === 'acier' ? 'acier' : m]; w.lien(a, b, { x: d.x, y: d.y, z: d.z, n: d.n, t: d.t, b1: d.b1, b2: d.b2, mat, matiere: m, force: d.force, fM: d.fM, dl: d.dl, da: d.da, capM: d.capM, capT: d.capT, capV: d.capV, capN: d.capN }); }
   w.voisins = voisins; if (!w.GR.length) w.GR.push({ i: 0, id: 'bat', nInitial: 1 });
   for (const c of S.filins || []) { const a = ix.get(c.a), b = ix.get(c.b); w.filin({ id: c.id, a, b, ax: c.ax, ay: c.ay, az: c.az, bx: c.bx, by: c.by, bz: c.bz, L: c.L, cap: c.cap, genre: c.genre }); }
@@ -31,7 +31,7 @@ BF.analyse = function (S) {
 
 /* où une charge peut se poser : une accroche de la structure, ou 'toit+4', 'sol-6' (mètres depuis le milieu) */
 BF.accroche = function (S, id) {
-  const a = S.accroches.find((q) => q.id === id); if (a) return a;
+  const a = S.accroches.find((q) => q.id === id); if (a) return a; if (S.nomToit && /^toit/.test(id)) { const b = S.accroches.find((q) => q.id === 'toit'); if (b && id === 'toit') return b; }
   const m = /^(toit|sol)\s*([+\-−]?\s*[\d.,]+)?$/.exec(id); if (!m) return null;
   const x = (S.boite.x0 + S.boite.x1) / 2 + (m[2] ? parseFloat(m[2].replace('−', '-').replace(',', '.').replace(/\s/g, '')) : 0);
   return { id, element: null, elements: [], x, y: m[1] === 'toit' ? S.boite.y1 : .5, z: 0, etage: m[1] === 'toit' ? 99 : 0, travee: -9, genre: m[1], classe: null };
@@ -51,6 +51,7 @@ BF.tournage = function (o) {
     const demande = c.t === 'choc' ? 1e9 : (c.t || 0) / 1000; let t = demande; if (d.retard) t += d.retard[0] + (d.retard[1] - d.retard[0]) * rnd();
     const g = c.sens === 'gauche' ? -1 : c.sens === 'droite' ? 1 : c.sens; return { k, d, a, t, demande, type: c.type, vers: c.vers, ordres: c.ordres, sens: g || a.sens || (a.x >= milieu ? 1 : -1), etat: {}, fait: false, debut: false };
   });
+  for (const A of actes) for (const q of A.ordres || []) { const B = actes.find((z) => z.k === q.k); if (B) { B.attend = true; B.t = 1e9; B.demande = 1e9; } } /* reliées à une Patronne : elles n'écoutent qu'elle */
   const trierActes = () => actes.sort((a, b) => a.t - b.t || a.k - b.k); trierActes();
   { const q = actes.find((A) => A.a.genre === 'brique' && BF.charges[A.type].classe); for (const g of w.GR) if (g.fut && g.sensFut == null) g.sensFut = q ? q.sens : 0; }
   const corpsDe = (id) => { const r = []; for (let i = k0; i < w.n; i++) if (w.viv[i] && w.infos[i].element === id) r.push(i); return r; };
@@ -74,7 +75,7 @@ BF.tournage = function (o) {
     c.scene = scene(); c.enseveli = () => { for (let i = k0; i < w.n; i++) if (w.viv[i] && w.gen[i] && Math.abs(w.P[i * 3] - c.x) < 2 && w.P[i * 3 + 1] > c.y && w.P[i * 3 + 1] < c.y + 3) return true; return false; };
     c.commander = () => { for (const q of A.ordres || []) { const B = actes.find((z) => z.k === q.k); if (B && !B.debut) { B.t = w.t + (q.dt || 0) / 1000; B.commande = true; } } trierActes(); };
     /* givre : compression intacte ; traction, flexion et choc au dixième ; rupture nette */
-    c.givrer = () => { for (const i of c.i) w.GR[w.gi[i]].gele = true; const L = { b: [], k: [] }; for (const i of c.i) { L.b.push([i, w.fragil[i]]); w.infos[i].givre = w.t; if (A.a.genre !== 'cuve') for (const k of w.liensDe(i)) if (!L.k.some((q) => q[0] === k)) { const q = k * 64; L.k.push([k, w.J[q + 50], w.J[q + 52], w.J[q + 53], w.J[q + 54], w.J[q + 56], w.J[q + 57]]); } } return L; };
+    c.givrer = () => { for (const i of c.i) w.GR[w.gi[i]].gele = true; const L = { b: [], k: [] }; for (const i of c.i) { L.b.push([i, w.fragil[i]]); w.infos[i].givre = w.t; if (A.a.genre !== 'cuve' && A.a.genre !== 'toit') for (const k of w.liensDe(i)) if (!L.k.some((q) => q[0] === k)) { const q = k * 64; L.k.push([k, w.J[q + 50], w.J[q + 52], w.J[q + 53], w.J[q + 54], w.J[q + 56], w.J[q + 57]]); } } return L; };
     c.regler = (L, g) => { const f = 1 - .92 * g, d = 1 - .8 * g; for (const [i, b] of L.b) w.fragil[i] = b * f; for (const q of L.k) { const z = q[0] * 64; w.J[z + 50] = q[1] * f; w.J[z + 52] = q[2] * f; w.J[z + 53] = q[3] * f; w.J[z + 54] = q[4] * f; w.J[z + 56] = q[5] * d; w.J[z + 57] = q[6] * d; } };
     return c;
   }
@@ -99,7 +100,7 @@ BF.tournage = function (o) {
     for (const t in par) { let g = par[t]; if (t === 'poussiere' || t === 'debris' || t === 'choc') { g.sort((a, b) => b.force - a.force); g = g.slice(0, 8); } for (const e of g) film.evenements.push(e); } L.length = 0;
   }
   /* le suspens : tout est coupé, rien n'a encore bougé (0,5 s), puis le bâtiment comprend */
-  let suspens = -1; const SUSP = o.suspens == null ? .5 : o.suspens;
+  let suspens = -1; const SUSP = o.suspens != null ? o.suspens : S.suspens != null ? S.suspens : .5;
   function suspendre() { if (suspens < 0 && SUSP && w.vitesseMax() < .4) suspens = w.t; }
   const En = []; /* énergie mécanique, pour le bruit */
   function ecouter() {
@@ -114,7 +115,7 @@ BF.tournage = function (o) {
   function unPas() {
     const t = w.t;
     for (const A of actes.slice()) {
-      if (A.fait) continue; let choc = false; if (t < A.t - 1e-9) { if (A.d.choc && agite && !A.debut && secoue(A)) { choc = true; A.t = t; } else continue; }
+      if (A.fait) continue; let choc = false; if (t < A.t - 1e-9) { if (A.d.choc && agite && !A.debut && !A.attend && secoue(A)) { choc = true; A.t = t; } else continue; }
       if (A.type === 'costaude' && A.a.genre === 'dalle' && !A.traverse) { /* elle passe au travers et part un étage plus bas */
         const e = Math.max(0, A.a.etage - 1), x = A.a.x, trou = S.accroches.find((q) => q.genre === 'dalle' && q.etage === e && q.travee === A.a.travee); if (trou && A.a.etage > 0) for (const i of file(trou)) if (Math.abs(w.P[i * 3] - x) < 3) w.fendre(i, null, .5, false);
         let b = null, bd = 3.01; for (const q of S.accroches) if (q.etage === e && q.genre !== 'dalle') { const d = (q.x - x) * A.sens; if (d >= 0 && d < bd) { bd = d; b = q; } } w.ev('dit', x, A.a.y, A.a.z, .5, { charge: A.type, ordre: A.k, quoi: 'traverse', vers: b && b.id }); A.traverse = true; A.t = t + .4; if (b) A.a = b; A.c = null; agite = true; continue; }

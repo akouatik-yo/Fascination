@@ -22,7 +22,7 @@
     etapes: [
       { objet: 'rouge.bille', evenement: 'arrive', zone: { y1: 1.75 }, avant: 4, suit: 'rouge.bille', nom: 'L’édredon' },
       { objet: 'reveils.r1', evenement: 'declenche', avant: 8, suit: 'rouge.bille', nom: 'Le premier réveil' },
-      { objet: 'clapet.volet', evenement: 'libere', avant: 8, suit: 'reveils.r4', plan: 'large', nom: 'Le tintamarre' },
+      { objet: 'clapet.volet', evenement: 'libere', ferme: 1, avant: 8, suit: 'reveils.r4', plan: 'large', nom: 'Le tintamarre' },
       { objet: 'rouge.bille', evenement: 'arrive', zone: { y1: .4 }, avant: 4, suit: 'rouge.bille', nom: 'Le vide-linge' }
     ] } };
 
@@ -54,7 +54,7 @@
       { objet: 'torchon.hamac', evenement: 'declenche', avant: 4, suit: 'rouge.bille', nom: 'Le torchon' },
       { objet: 'biscuits.1', evenement: 'bouge', avant: 4, suit: 'rouge.bille', nom: 'Le premier biscuit' },
       { objet: 'botte.pedale', evenement: 'declenche', avant: 8, suit: 'biscuits.12', nom: 'L’escalier de tasses' },
-      { objet: 'botte.botte', evenement: 'declenche', avant: 7, suit: 'rouge.bille', nom: 'La botte vise' },
+      { objet: 'botte.botte', evenement: 'declenche', ferme: 1, avant: 7, suit: 'rouge.bille', nom: 'La botte vise' },
       { objet: 'rouge.bille', evenement: 'arrive', zone: { x0: 4.4, y0: 2.2, y1: 3 }, avant: 5, suit: 'rouge.bille', ralenti: .22, plan: 'moyen', nom: 'Le saut' }
     ] } };
 
@@ -78,17 +78,18 @@
       { objet: 'carillon.lame1', evenement: 'declenche', avant: 4, suit: 'rouge.bille', nom: 'La première note' },
       { objet: 'carillon.lame12', evenement: 'declenche', avant: 8, suit: 'rouge.bille', nom: 'La moitié de l’air' },
       { objet: 'carillon.lame24', evenement: 'declenche', avant: 8, suit: 'rouge.bille', nom: 'La dernière note' },
-      { objet: 'rouge.bille', evenement: 'arrive', zone: { x0: 5.55 }, avant: 4, suit: 'rouge.bille', nom: 'La fenêtre' }
+      { objet: 'rouge.bille', evenement: 'arrive', zone: { x0: 5.55, y0: 2.1 }, avant: 4, suit: 'rouge.bille', nom: 'La fenêtre' }
     ] } };
 
   /* ───────── 8. le jardin ───────── */
   /* la brouette : la bille ne suffit pas. Il lui manque un rien */
+  N['sn-roue'] = T('roue de brouette', 'metal', 'cylindre', [.6, .6, .1], { fixe: true });
   N['sn-brouette'] = T('brouette', 'bois', 'compose', [1.3, .55, .7], { masse: 3, rebond: 0, frottement: .5 });
   piece('sn-brouette', 'La brouette', 'la rouge y tombe : il lui manque un rien pour basculer ; une plume, par exemple', 'l’axe de sa roue', [], function () { var t = [1.3, .55, .7], c = [-.55, .42, 0], P = [[0, -.24, 0, .8, .05, .7], [-.52, -.05, 0, .5, .05, .7, 0, 0, -48], [.5, -.06, 0, .46, .05, .7, 0, 0, 42], [0, 0, .33, 1.3, .5, .04], [0, 0, -.33, 1.3, .5, .04]]; return { objets: [ob('caisse', 'sn-brouette', c, { couleur: '#4f7a4a', parts: parts(t, P), mp: { tenu: 1, came: { pivot: [0, 0], a: -58, duree: 1.3 }, detentes: [{ quand: 'compte', kg: 1, zone: [0, 0, 0, 1.2, .6, .6], tenir: .25, fait: [['trajet', 'bequille']] }, { quand: 'touche', type: 'mp-plume', zone: [0, .05, 0, 1.3, .5, .8], vmin: 0, delai: .9, fait: [['came']] }] } }),
-      ob('roue', 'mp-roue', [0, 0, -.02], { taille: [.6, .6, .1], fantome: true, fixe: true }), ob('bequille', 'mp-taquet', [-1.05, -.05, .2], { fantome: true, taille: [.06, .5, .06], mp: { tenu: 1, trajet: { cles: [[0, -1.05, -.05], [.2, -1.05, -.28], [.5, -1.05, -.24]] } } })], attaches: { bequille: { o: 'bequille', en: [-1.05, .2, .2] } } }; });
+      ob('roue', 'sn-roue', [0, 0, -.02], { taille: [.6, .6, .1], fantome: true, fixe: true }), ob('bequille', 'mp-taquet', [-1.05, -.05, .2], { fantome: true, taille: [.06, .5, .06], mp: { tenu: 1, trajet: { cles: [[0, -1.05, -.05], [.2, -1.05, -.28], [.5, -1.05, -.24]] } } })], attaches: { bequille: { o: 'bequille', en: [-1.05, .2, .2] } } }; });
   N['sn-epouvantail'] = T('épouvantail', 'tissu', 'compose', [1.4, 1.9, .3], { fixe: true });
   N['sn-chapeau'] = T('chapeau de paille', 'tissu', 'compose', [.8, .3, .8], { masse: .3 });
-  piece('sn-epouvantail', 'L’épouvantail poli', 'la rouge passe : il salue', 'le pied', [], function () { return { objets: [ob('corps', 'sn-epouvantail', [0, 1.05, -.5], { fantome: true, couleur: '#7a5a3a', parts: parts([1.4, 1.9, .3], [[0, -.2, 0, .08, 1.5, .08], [0, .2, 0, 1.4, .08, .08], [0, 0, 0, .6, .8, .2], [0, .68, 0, .4, .42, .3]]) }), ob('chapeau', 'sn-chapeau', [0, 2.05, -.5], { fantome: true, couleur: '#d8b45a', parts: parts([.8, .3, .8], [[0, -.1, 0, .8, .05, .8], [0, .04, 0, .4, .24, .4]]), mp: { tenu: 1, trajet: { cles: [[0, 0, 2.05], [.4, .18, 2.5, -20], [1.3, .22, 2.45, -28], [1.8, 0, 2.05]] }, detentes: [touche([-.7, -.9, .5, 1, 2.6, 1], [['trajet']])] } })] }; });
+  piece('sn-epouvantail', 'L’épouvantail poli', 'la rouge passe : il salue', 'le pied', [], function () { return { objets: [ob('corps', 'sn-epouvantail', [0, 1.95, -.5], { fantome: true, couleur: '#7a5a3a', parts: parts([1.4, 1.9, .3], [[0, -.2, 0, .08, 1.5, .08], [0, .2, 0, 1.4, .08, .08], [0, 0, 0, .6, .8, .2], [0, .68, 0, .4, .42, .3]]) }), ob('chapeau', 'sn-chapeau', [0, 2.95, -.5], { fantome: true, couleur: '#d8b45a', parts: parts([.8, .3, .8], [[0, -.1, 0, .8, .05, .8], [0, .04, 0, .4, .24, .4]]), mp: { tenu: 1, trajet: { cles: [[0, 0, 2.95], [.4, .18, 3.4, -20], [1.3, .22, 3.35, -28], [1.8, 0, 2.95]] }, detentes: [touche([-.7, -1.2, .5, 1, 2.0, 1], [['trajet']])] } })] }; });
   N['sn-taupiniere'] = T('taupinière', 'tissu', 'compose', [2.2, 1.2, 1.4], { fixe: true, frottement: .6, rebond: 0 });
   piece('sn-taupiniere', 'La taupinière', 'un trou. La rouge y disparaît', 'sa base, au milieu', [], function () { var t = [2.2, 1.2, 1.4]; return { objets: [ob('butte', 'sn-taupiniere', [0, .6, 0], { couleur: '#6b4a30', parts: parts(t, [[-.68, .12, 0, .9, .3, 1.2, 0, 0, 24], [.66, .16, 0, .8, .3, 1.2, 0, 0, -30], [-.7, -.35, 0, .75, .5, 1.3], [.7, -.35, 0, .75, .5, 1.3], [.34, .42, 0, .1, .5, 1]]) })] }; });
   S.salles.jardin = { id: 'jardin', nom: 'Le jardin', sas: { genre: 'taupiniere', duree: 4.5 }, machine: {
@@ -105,7 +106,7 @@
     etapes: [
       { objet: 'nid.nid', evenement: 'came', avant: 5, suit: 'rouge.bille', nom: 'La brouette vide' },
       { objet: 'brouette.caisse', evenement: 'came', avant: 11, suit: 'nid.plume', plan: 'gros', nom: 'Une plume' },
-      { objet: 'epouvantail.chapeau', evenement: 'came', avant: 8, suit: 'rouge.bille', nom: 'L’épouvantail salue' },
+      { objet: 'epouvantail.chapeau', evenement: 'came', ferme: 1, avant: 8, suit: 'rouge.bille', nom: 'L’épouvantail salue' },
       { objet: 'rouge.bille', evenement: 'arrive', zone: { x0: 3.4, y1: .62 }, avant: 6, suit: 'rouge.bille', nom: 'La taupinière' }
     ] } };
 })();

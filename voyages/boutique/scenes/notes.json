@@ -186,5 +186,13 @@
   "cherche": {
     "titre": "Le grand livre des trouvailles",
     "texte": "Un gros livre à feuilleter, et dans chaque page tout un monde. Lis la devinette, fouille l'image, touche le coupable. Rien ne presse."
+  },
+  "patatras": {
+    "titre": "La Maison Patatras",
+    "texte": "L'inventeur est sorti. Il reste ses machines, pour faire des choses très simples de la façon la plus compliquée, et une oie qui surveille. Regarde, répare, sabote. Elle note."
+  },
+  "badaboum": {
+    "titre": "Badaboum & Fils",
+    "texte": "Démolition soignée d'immeubles vides. Choisis tes charges, regarde dans la coupe, appuie, admire. Les voisins sont priés de garder leurs carreaux. Le pigeon inspecte."
   }
 }

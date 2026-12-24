@@ -80,14 +80,20 @@ function attente(on, texte, part) {
 }
 J.attente = attente;
 
-/* avant de refaire une scène : les supports et les poulies sont fabriqués à neuf à chaque fois, on rend leur mémoire */
-function liberer3D(s) { const rendre = (x) => { if (x) x.traverse((q) => { if (q.geometry) q.geometry.dispose(); }); }; rendre(s.pattes); if (s.fic) for (const f of s.fic.values()) for (const q of f.pou || []) { rendre(q.r); rendre(q.b); } }
+/* refaire une scène sans garder l'ancienne sur la carte : ce qui était dans la scène avant et n'y est plus après (supports, poulies, décor, bêtes) rend sa mémoire.
+   Les images des écrans de rendu restent ; une géométrie encore en réserve se renverra d'elle-même à la prochaine apparition. */
+function inventaire(s) {
+  const G = new Set(), X = new Set(), tex = (v) => { if (v && v.isTexture && !v.isRenderTargetTexture && !v.isDepthTexture) X.add(v); };
+  const voir = (x) => { if (x.geometry) G.add(x.geometry); for (const m of [].concat(x.material || [])) { tex(m.map); for (const k in m.uniforms || {}) tex(m.uniforms[k] && m.uniforms[k].value); } };
+  s.scene3D.traverse(voir); if (s.voiles) s.voiles.traverse(voir); return { G, X };
+}
+function refaireScene(s, faire) { const a = inventaire(s); faire(); const b = inventaire(s); for (const g of a.G) if (!b.G.has(g)) g.dispose(); for (const t of a.X) if (!b.X.has(t)) t.dispose(); }
 /* prépare l'image d'un monde : modèles un par un, décor, nuanceurs */
 J.charger3D = async function (def, m, neuf) {
   const s = J.scene(), lent = !J.pret3D || neuf;
   if (lent) { attente(true, 'L’oie cherche ses lunettes…', 0.05); await new Promise((r) => setTimeout(r, 30)); }
   await s.chauffer(m, (f, t) => { if (lent) attente(true, null, 0.05 + 0.6 * f / t); });
-  s.taille(innerWidth, innerHeight); liberer3D(s); s.monde(m, def); if (s.fondDecor && s.fondDecor.pret) await s.fondDecor.pret;
+  s.taille(innerWidth, innerHeight); refaireScene(s, () => s.monde(m, def)); if (s.fondDecor && s.fondDecor.pret) await s.fondDecor.pret;
   await s.preparer((f, t) => { if (lent) attente(true, null, 0.7 + 0.3 * f / t); }); J.pret3D = true; attente(false); return s;
 };
 
@@ -115,9 +121,9 @@ J.ecrans.spectacle = function (racine, arg) {
   async function monter() {
     pret = false;
     if (grande) { const neuf = MP.enchainer(typeof grande.id === 'string' && MP.grandes && MP.grandes.indexOf(grande) >= 0 ? grande.id : grande, graine, {}); if (g) g.liberer(); g = neuf; chauffe = null; m = g.m; }
-    else { const neuf = MP.monter(def, graine, { bruit: graine === 1 ? 0 : 1 }); if (m) m.liberer(); m = neuf; } J.m = m; J.g = g;
+    else { const neuf = MP.monter(def, graine, { bruit: graine === 1 ? 0 : 1 }); if (m) m.liberer(); m = neuf; } J.m = null; J.g = g;
     s = await J.charger3D(grande ? m.machine : def, m); if (mort) return; s.sansFiger = false; sonMachine('taire'); s.marge({ haut: 0, bas: 0, gauche: 0, droite: 0 }); toile.style.visibility = 'visible';
-    reste = 0; finT = 0; fini = false; calme = 0; panneVue = null; libre = null; bAuto.hidden = true; couche.innerHTML = ''; attenteDepart = 1.3; pause = false; bPause.innerHTML = icone('pause'); tAction = 0; prevenir(); pret = true;
+    reste = 0; finT = 0; fini = false; calme = 0; panneVue = null; libre = null; bAuto.hidden = true; couche.innerHTML = ''; attenteDepart = 1.3; pause = false; bPause.innerHTML = icone('pause'); tAction = 0; prevenir(); pret = true; J.m = m;
   }
   /* ce qui lance la machine : on le trouve, il frémit, on le touche */
   function prevenir() {
@@ -133,6 +139,7 @@ J.ecrans.spectacle = function (racine, arg) {
     if (g) g.lancer(); else m.lancer(); sonMachine('lancer', m);
   }
   function appeler(dt) {
+    if (m.lance) { appel = null; anneau.hidden = main.hidden = true; return; } /* partie sans le doigt : plus de rond */
     const a = appel; a.t += dt; a.fort = Math.max(0, a.fort - dt);
     /* d'abord toute la machine, puis on s'approche de ce qui attend le doigt */
     if (a.t > 0.9 && !a.pris) { const c = s.film.c, u = borne((a.t - 0.9) / 1.3, 0, 1), k = u * u * (3 - 2 * u); if (!a.voir) a.voir = { x: c.x, y: c.y, l: c.l, t: c.t }; const l1 = Math.min(a.voir.l, 5.2), v = a.voir; libre = { x: v.x + (a.o.x - v.x) * k, y: v.y + (a.o.y + 0.35 - v.y) * k, z: 0, l: v.l + (l1 - v.l) * k, t: v.t }; }
@@ -146,7 +153,7 @@ J.ecrans.spectacle = function (racine, arg) {
 
   /* ── panne ── */
   /* la grande chaîne change de salle, sous le noir */
-  function salle() { m = g.m; J.m = m; liberer3D(s); s.monde(m, m.machine); if (!g.sas) voile = 0.5; const q = grande.salles[g.i]; cNom.textContent = q.nom || m.machine.nom; if (cTache) cTache.textContent = grande.nom; sonMachine('lancer', m); }
+  function salle() { m = g.m; J.m = m; refaireScene(s, () => s.monde(m, m.machine)); if (!g.sas) voile = 0.5; const q = grande.salles[g.i]; cNom.textContent = q.nom || m.machine.nom; if (cTache) cTache.textContent = grande.nom; sonMachine('lancer', m); }
   function panne() {
     const P_ = g ? g.panne : m.panne; panneVue = P_.etape; couche.innerHTML = ''; const p = el('div', 'mp-panne', couche); el('h2', null, p, 'PANNE !'); el('p', null, p, P_.indice ? '« ' + P_.indice + ' » n’est pas arrivé.' : 'Quelque chose boude.');
     const r = el('div', 'mp-rangee', p);
@@ -237,5 +244,5 @@ J.demarrer = async function () {
   requestAnimationFrame(boucle);
 };
 
-MP.ui = { el, icone, bouton, boutonSon, lire, garder, son, sonEvenement, sonMachine, liberer3D, borne };
+MP.ui = { el, icone, bouton, boutonSon, lire, garder, son, sonEvenement, sonMachine, refaireScene, borne };
 })(typeof window !== 'undefined' ? window : globalThis);

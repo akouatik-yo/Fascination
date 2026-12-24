@@ -313,7 +313,7 @@ BF.monde = function (opt) {
   }
   const aEveiller = [], pose = new Int32Array(NB); /* dernier pas où la pièce touchait quelque chose : on ne s'endort pas en l'air */
   /* un bâtiment endormi ne coûte rien ; touché, il se réveille d'un bloc */
-  function eveillerBloc(i) { const g = gi[i]; for (let j = 1; j < n; j++) if (viv[j] && dort[j] && gi[j] === g) { dort[j] = 0; reveiller(j); eveil[j] = 0; } }
+  function eveillerBloc(i) { const g = gi[i]; for (let j = 1; j < n; j++) if (viv[j] && dort[j] && gi[j] === g) { dort[j] = 0; reveiller(j); eveil[j] = 1; } }
   function endormir(g) { for (let j = 1; j < n; j++) if (viv[j] && gi[j] === g && IM[j]) { dort[j] = 1; figer(j); } }
   function ajouterContact(i, j) {
     if (nm >= NM || nc + np > NC) return;
@@ -457,6 +457,7 @@ BF.monde = function (opt) {
     for (let i = fixes + 1; i < n; i++) if (viv[i]) { const g = gros.get(comp[i]); vig[i] = g ? g.v : 1; if (g && IM[i] && g.pose) { const s = i * 12; for (let c = 0; c < 6; c++) S[s + c] *= .93; } else if (g && IM[i] && g.elan) { const s = i * 12; S[s] -= g.elan * (P[i * 3 + 1]); S[s + 5] += g.elan; } }
   }
   function detecter() {
+    const fantomes = GR.length > 1 && GR.some((q) => q.fantome); /* deux familles qui se traversent (travées et piles) : la chute garde la mesure */
     nc = 0; nm = 0; let paires = 0;
     if (ordre.length !== vivants + fixes || w.refaire) { const L = [], vu = new Uint8Array(n); for (let g = 0; g < ordre.length; g++) if (viv[ordre[g]]) { L.push(ordre[g]); vu[ordre[g]] = 1; } for (let i = 1; i < n; i++) if (viv[i] && !vu[i]) L.push(i); ordre = Int32Array.from(L); w.refaire = false; }
     for (let g = 0; g < ordre.length; g++) {
@@ -480,7 +481,7 @@ BF.monde = function (opt) {
       for (let k = g + 1; k < no && BX0[k] <= x1; k++) {
         if (BY0[k] > y1 || BY1[k] < y0 || BZ0[k] > z1 || BZ1[k] < z0) continue; const j = ordre[k];
         if (fi && IM[j] === 0) continue; if (!vif[i] && !vif[j] && comp[i] === comp[j]) continue;
-        const a = i < j ? i : j, b = i < j ? j : i; if (nbl[a] && nbl[b] && lies.has(a * 4096 + b)) continue; paires++;
+        if (fantomes && gi[i] !== gi[j] && GR[gi[i]].fantome && GR[gi[j]].fantome && GR[gi[i]].fantome !== GR[gi[j]].fantome) continue; const a = i < j ? i : j, b = i < j ? j : i; if (nbl[a] && nbl[b] && lies.has(a * 4096 + b)) continue; paires++;
         const s = i * 12, t = j * 12, rv = Math.sqrt((S[s] - S[t]) ** 2 + (S[s + 1] - S[t + 1]) ** 2 + (S[s + 2] - S[t + 2]) ** 2) * DT;
         if (boites(a, b, .02 + (rv < .5 ? rv : .5))) ajouterContact(a, b);
       }
@@ -571,7 +572,7 @@ BF.monde = function (opt) {
       /* fatigue lente : le béton gémit avant de céder (le temps d'hésitation) */
       const p = J[o + 43] ** 2 + J[o + 44] ** 2 + J[o + 45] ** 2;
       if (p > .5 * J[o + 59] ** 2) { const u = usure(k); if (u.comp && u.N > .86) dg += (u.N - .86) * 6 * DT; }
-      if (vig[b] === 1 && !mince[a] && !mince[b] && J[o + 46] ** 2 + J[o + 47] ** 2 + J[o + 48] ** 2 > .8 * J[o + 60] ** 2) { const u = usure(k); if (u.M > .9) dg += (u.M - .9) * RG.lassitude * DT; }
+      if (vig[b] === 1 && jinfo[k].matiere !== 'acier' && !mince[a] && !mince[b] && J[o + 46] ** 2 + J[o + 47] ** 2 + J[o + 48] ** 2 > .8 * J[o + 60] ** 2) { const u = usure(k); if (u.M > .9) dg += (u.M - .9) * RG.lassitude * DT; }
       if (dg > av) {
         if (dg - av > 2e-5 && !mince[a] && !mince[b]) w.dernierDegat = w.ip;
         J[o + 55] = dg; const X = P[a * 3] + J[o + 19], Y = P[a * 3 + 1] + J[o + 20], Z = P[a * 3 + 2] + J[o + 21];
@@ -601,7 +602,7 @@ BF.monde = function (opt) {
     const f = infos[i], L = 2 * H[i * 3 + ax], mid = ((c0 + c1) / 2 - .5) * L, len = (c1 - c0) * L * (serre || 1), t = [2 * H[i * 3], 2 * H[i * 3 + 1], 2 * H[i * 3 + 2]], a = i * 9 + ax; t[ax] = len;
     const ox = R[a] * mid, oy = R[a + 3] * mid, oz = R[a + 6] * mid, r = f.region.slice(), r0 = r[ax * 2], r1 = r[ax * 2 + 1]; const ce = (c0 + c1) / 2, de = (c1 - c0) / 2 * (serre || 1); r[ax * 2] = r0 + (r1 - r0) * (ce - de); r[ax * 2 + 1] = r0 + (r1 - r0) * (ce + de);
     let cas = f.cassures | 0; if (c0 > 0 || serre) cas |= 1 << (ax * 2); if (c1 < 1 || serre) cas |= 1 << (ax * 2 + 1);
-    const k = corps({ x: P[i * 3] + ox, y: P[i * 3 + 1] + oy, z: P[i * 3 + 2] + oz, q: [Q[i * 4], Q[i * 4 + 1], Q[i * 4 + 2], Q[i * 4 + 3]], taille: t, matiere: f.matiere, genre: f.genre, gi: f.gi, groupe: f.groupe, element: f.element, forme: f.forme, plein: f.plein, force: f.force, poids: f.poids ? f.poids * (c1 - c0) : undefined, classe: f.classe, tombe: f.tombe, contenu: f.contenu, givre: f.givre, region: r, cassures: cas, gen: gen[i] + 1, vif: true, fragil: fragil[i], parent: i, ne: w.t, etage: f.etage, travee: f.travee });
+    const k = corps({ x: P[i * 3] + ox, y: P[i * 3 + 1] + oy, z: P[i * 3 + 2] + oz, q: [Q[i * 4], Q[i * 4 + 1], Q[i * 4 + 2], Q[i * 4 + 3]], taille: t, matiere: f.matiere, genre: f.genre, gi: f.gi, groupe: f.groupe, element: f.element, forme: f.forme, plein: f.plein, force: f.force, poids: f.poids ? f.poids * (c1 - c0) : undefined, classe: f.classe, tombe: f.tombe, contenu: f.contenu, flotte: f.flotte, givre: f.givre, region: r, cassures: cas, gen: gen[i] + 1, vif: true, fragil: fragil[i], parent: i, ne: w.t, etage: f.etage, travee: f.travee });
     if (k < 0) return k; const s = i * 12, d = k * 12; S[d] = S[s] + S[s + 4] * oz - S[s + 5] * oy; S[d + 1] = S[s + 1] + S[s + 5] * ox - S[s + 3] * oz; S[d + 2] = S[s + 2] + S[s + 3] * oy - S[s + 4] * ox; S[d + 3] = S[s + 3]; S[d + 4] = S[s + 4]; S[d + 5] = S[s + 5];
     return k;
   }

@@ -132,6 +132,20 @@
         { s: '#tableau .indice', nom: 'un indice', cle: 'indice', g: 'rien' },
         { t: 'Les six grands', s: '.signet', avant: [{ s: '#b-livre' }], nom: 'les six grands', cle: 'grands' },
         { s: '.tuile', i: 0, nom: 'un grand tableau', cle: 'grand', g: 'tout' } ] } ] },
+    { titre: 'La Maison Patatras', modules: [
+      { m: 'patatras', titre: 'La Maison Patatras', scenes: [
+        { ici: true, nom: 'l’écran titre', cle: 'titre', g: 'rien' },
+        { s: '.mp-b', t: 'Entrer', nom: 'la maison en coupe', cle: 'maison', g: 'rien' },
+        { s: '.mp-zone.mp-allumee', i: 0, nom: 'une pièce et sa fiche', cle: 'fiche', g: 'rien' },
+        { s: '.mp-regarder', nom: 'une machine', cle: 'machine', g: 'rien', repos: 20 },
+        { s: '.mp-b', t: 'L’Atelier', avant: [{ s: '.mp-b[aria-label="Retour"]' }], toujours: true, nom: 'l’atelier', cle: 'atelier', g: 'rien' } ] } ] },
+    { titre: 'Badaboum & Fils', modules: [
+      { m: 'badaboum', titre: 'Badaboum & Fils', scenes: [
+        { ici: true, nom: 'l’écran titre', cle: 'titre', g: 'rien' },
+        { s: '.bf-btn', t: 'Au boulot', nom: 'le bureau', cle: 'bureau', g: 'rien' },
+        { s: '.bf-fiche', i: 0, nom: 'la pose des charges', cle: 'prepa', g: 'tout' },
+        { s: '.bf-btn', t: 'Juste regarder', avant: [{ s: '.bf-btn[aria-label="Retour"]' }], toujours: true, nom: 'un chantier qui tombe', cle: 'spectacle', g: 'rien', repos: 20 },
+        { s: '.bf-btn', t: 'Chantier libre', avant: [{ s: '.bf-btn[aria-label="Retour"]' }], toujours: true, nom: 'le chantier libre', cle: 'libre', g: 'leger' } ] } ] },
   ];
   window.VOYAGES_PARCOURS.forEach((p, i) => { p.n = i + 1; });
   /* Mesures du téléphone avec la version 7 (23/12), pour la comparaison du rapport : « module|étape » → [images par seconde au repos,

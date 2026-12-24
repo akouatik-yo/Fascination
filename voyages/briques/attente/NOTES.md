@@ -24,6 +24,7 @@ Une image foisonnante par module, un coureur qui avance sur la piste selon l'ava
 1. `python3 -I outils/preparer.py <dossier des originaux> --decors <nom> [--planches co-4]` (les rangées des planches sont listées en tête du script).
 2. Une entrée `decors.<nom>` dans `pistes.json` : `piste` = [x, haut, bas] de gauche à droite, `fin`, `arrivee`, `sol` (hauteur des pieds entre haut et bas), `anim`, `vie`.
 3. Au besoin l'entrée `modules.<module>` (`remplacant` sert tant que le sien manque). Un module sans entrée n'a pas d'écran.
+Patatras (l’oie, mode `rampe` : elle marche sans se presser) et Badaboum (le pigeon inspecteur) : `preparer.py <images du module> --decors <m>` puis `--marcheurs <m>` (six poses composées à partir d’un personnage debout ; réglages dans `MARCHEURS`).
 Égide prend Nimbus ; Lumière et Sillage prennent Résonance.
 
 ## Images : PRÊTES (34 décors) — pour « cherche et trouve » et les devinettes

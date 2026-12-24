@@ -34,3 +34,6 @@ Le fichier unique ramène les images à 1672 px.
 - Derrière l'écran d'attente, le livre reste fermé ; il s'ouvre à l'entrée.
 - Dans la boutique, la languette de retour doit être au **haut-centre** (les côtés portent les boutons et les flèches du livre).
 - Le son n'a pas été écouté. Rien n'a été essayé sur tablette.
+
+## À venir
+`a-venir/patatras.json` et `badaboum.json` : image ×2 prête (`../attente/images/at-*.webp`), sans devinettes, pas lus par `construire.mjs`. Une fois les devinettes écrites, les déplacer dans `tableaux/` (vignette et timbre se font tout seuls).

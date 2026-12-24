@@ -20,7 +20,7 @@
     racine = $('#scene'); monde = $('#monde'); fx = $('#fx'); voile = $('#voile'); legende = $('#legende'); bulle = $('#bulle'); carte = $('#carte');
     BT.ambiance.init(fx);
     BT.ambiance.indices = indices;
-    BT.ambiance.surQualite = () => V.mesurer();
+    BT.ambiance.surQualite = () => { BT.ambiance.taille(V.vw, V.vh); V.sale = true; }; // la qualité change, pas la vue : la caméra ne bouge pas
     V.mesurer();
     new ResizeObserver(() => V.mesurer()).observe(racine);
     gestes();
@@ -130,6 +130,11 @@
       const er = d.etatsRect && d.etatsRect[nom]; if (er) { im.style.position = 'absolute'; im.style.left = er[0] * 100 + '%'; im.style.top = er[1] * 100 + '%'; im.style.width = er[2] * 100 + '%'; im.style.height = er[3] * 100 + '%'; }
       else if (nom !== 'endormi') { im.style.position = 'absolute'; im.style.inset = 0; im.style.objectFit = 'contain'; im.style.objectPosition = '50% 100%'; } // sans zone propre : ses proportions, ancrée en bas au centre
       if (d.etatsAdd && d.etatsAdd[nom]) im.style.mixBlendMode = 'screen'; im.addEventListener('error', () => im.remove()); }
+    }
+    if (d.jouet) { // les pièces d'un jouet, chargées d'avance et cachées : elles remplacent l'image le temps du jeu
+      const boite = el('div', 'jouet', corps); boite.style.cssText = 'position:absolute;inset:0;visibility:hidden';
+      for (const q of d.jouet.pieces) { const im = el('img', 'piece', boite), z = q.zone || [0, 0, 1, 1]; im.alt = ''; im.draggable = false; im.src = q.src;
+        im.style.cssText = `position:absolute;max-width:none;left:${z[0] * 100}%;top:${z[1] * 100}%;width:${z[2] * 100}%;height:${z[3] * 100}%;transform-origin:${q.origine || '50% 100%'}`; }
     }
     if (d.degrade) {
       const stops = d.degrade.join(','); corps.style.background = d.radial ? `radial-gradient(${d.radial}, ${stops})` : `linear-gradient(${d.angle == null ? 180 : d.angle}deg, ${stops})`;
@@ -409,6 +414,7 @@
     if (pt.id === 'carte' && !V.drapeaux.has('carte-grenier')) V.poserDrapeau('carte-grenier'); // le jeu de piste : la carte du grenier montre une croix rouge
     if (d._src && d._src.type === 'detail' && !V.merveilles.has(pt.id + '@' + (V.lieuId || ''))) { V.merveilles.add(pt.id + '@' + V.lieuId); BT.stock.ecrire('merveilles', Array.from(V.merveilles)); if (BT.carnet) BT.carnet.pastille(); }
     if (d.futur) { V.endormis.add(pt.id); BT.stock.ecrire('endormis', Array.from(V.endormis)); }
+    V.jouerJouet('obj-' + pt.id);
     if (BT.essais && BT.essais.surPoint(pt)) return; // le registre du comptoir : accès direct à tous les modules (période de tests)
     const a = d.action; if (!a) return;
     const go = () => {
@@ -478,6 +484,18 @@
       if (entre && ms) { im.animate([{ filter: 'blur(8px) brightness(1.8)', transform: 'scale(1.04)' }, { filter: 'none', transform: 'scale(1)' }], { duration: ms, easing: 'ease-out' }); }
     }
     if (ms >= 150) { const d = k.def; BT.ambiance.jaillir('onde', d.x + d.l / 2, d.y + d.h / 2, { couleur: nom === 'eveille' ? '#ffd890' : '#cfe4ff', rayon: Math.max(d.l, d.h) * 0.7 }); if (nom === 'eveille') BT.ambiance.jaillir('etincelles', d.x + d.l / 2, d.y + d.h * 0.4, { couleur: '#ffe6a0' }); }
+  };
+  /* le jouet : chaque pièce joue ses images-clés (transform et opacité, au compositeur), puis l'image au repos revient */
+  V.jouerJouet = (id) => {
+    const k = V.calques.find((q) => q.id === id), j = k && k.def.jouet; if (!j || k.joueJouet) return false;
+    const boite = k.el.querySelector('.jouet'), etats = k.el.querySelectorAll('img.etat'), pieces = Array.from(boite.children);
+    k.joueJouet = true; boite.style.visibility = 'visible'; for (const im of etats) im.style.visibility = 'hidden';
+    j.pieces.forEach((q, i) => { if (q.cles) pieces[i].animate(q.cles, { duration: j.duree, easing: 'linear' }); });
+    for (const s of j.sons || []) setTimeout(() => { if (V.calques.includes(k)) BT.son.jouer(s[1], { niveau: s[2], hauteur: s[3] }); }, s[0]);
+    for (const b of j.nuages || []) setTimeout(() => { if (V.calques.includes(k)) BT.ambiance.jaillir('poussiere', k.def.x + b[1] * k.def.l, k.def.y + b[2] * k.def.h, { couleur: '#e8d6b4' }); }, b[0]);
+    BT.horloge.demarrer();
+    setTimeout(() => { boite.style.visibility = 'hidden'; for (const im of etats) im.style.visibility = ''; k.joueJouet = false; }, j.duree);
+    return true;
   };
   function joue(id, preset) {
     const k = V.calques.find((q) => q.id === id); if (!k) return;

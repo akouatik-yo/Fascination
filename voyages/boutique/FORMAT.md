@@ -22,6 +22,10 @@ Les scènes provisoires du premier moteur (`scenes/lieu-*.json`, `modules.json`,
   plongee / sortie (image `interieur` ou `maquette`, 9 déformations, `passage: peint-maquette`), ouvrir. Un crochet sur mesure (`entree.crochet`) l'emporte s'il est enregistré : `BT.entrees.nom = { entrer(ctx), sortir(ctx) }`.
 - **Transitions de lieu** : fondu, travelling, coupe ; escalier, descente, porte-clochette, rideau-perles (travelling + bruit), passage-secret, fondu-vert (fondu teinté).
 
+- **Jouet** (`objet.jouet`) : `{ duree, pieces:[{ src, zone:[x,y,l,h] dans la boîte de l’objet, origine, cles:[images-clés transform/opacity] }], sons:[[ms, nom, niveau, hauteur]], nuages:[[ms, x, y]] }`.
+  Au toucher, les pièces remplacent l’image le temps `duree`, puis l’image au repos revient. Sans `cles`, la pièce reste immobile. Exemples : La Maison Patatras (arrière-boutique) et Badaboum & Fils
+  (rayon des jouets), images découpées par `conception/jouets.py`.
+
 ## Le mode de calage : `index.html?calage=1`
 Sélecteur de lieu (vues de recoin comprises), modes Points / Calques, toucher = choisir, glisser = déplacer, poignées = redimensionner, flèches / ± = ajustement fin.
 Les corrections restent dans la mémoire locale et **Exporter** affiche le SCENES.json complet corrigé (copier ou enregistrer). « Remise à zéro » les efface.

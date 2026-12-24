@@ -18,7 +18,7 @@ C.timide = { nom: 'La Timide', caractere: "S'excuse avant, pendant et après.", 
 C.diva = { nom: 'La Diva', caractere: 'Entre en scène. Toujours par le bas.', role: 'Soulève tout à quatre mètres autour.', defaut: 'Boude (moitié de force) si une autre est partie dans la seconde d’avant.',
   classe: 'S', bruit: 8, poussiere: 2, prix: 400, duree: .1, rayon: 4, couleur: '#d42a3a', pose: 'Où est la lumière ?', part: '♪', boude: 'On m’a coupée.',
   agir(c, premier) {
-    if (premier) { c.etat.f = c.partis.some((p) => p.t < c.t - .004 && p.t > c.t - 1) ? .5 : 1; if (c.etat.f < 1) c.dire('boude');
+    if (premier) { c.etat.f = !c.A.commande && c.partis.some((p) => p.t < c.t - .004 && p.t > c.t - 1) ? .5 : 1; if (c.etat.f < 1) c.dire('boude');
       for (const i of c.autour(4)) { const f = c.w.infos[i]; if (f.genre === 'facade') { c.lacher(i); c.souffler(i, 3.5); } else if (f.genre === 'poteau' && c.tranche(i, 'S') && c.w.gen[i] < 2 && Math.abs(c.w.P[i * 3 + 1] - c.y) < 1.6) c.couper(i, 4); } }
     /* un étage monte d'un mètre ; pris par le bord, l'immeuble prend dix degrés d'élan */
     if (!premier) return; const k = c.etat.f, w = c.w, L = c.dessus(24); let M = 0, X = 0; for (const i of L) { M += w.masse[i]; X += w.masse[i] * w.P[i * 3]; } X /= M || 1;
@@ -44,7 +44,7 @@ C.grignoteuse = { nom: 'La Grignoteuse', caractere: 'Mâche la bouche fermée. P
     const L = c.file(e.a).filter((i) => c.w.gen[i] === 0); if (!L.length || c.w.infos[L[0]].matiere === 'brique' || c.w.infos[L[0]].matiere === 'pierre') { if (premier) return c.finir('brique'); }
     const D = (L.length && c.tranche(L[0], 'S') ? 1.5 : 3) - (e.n ? .35 : 0); e.t += c.dt; for (const i of L) for (const k of c.w.liensDe(i)) c.w.J[k * 64 + 58] *= 1 - .8 * c.dt / D;
     if (e.t < D && L.length) return; for (const i of L) c.couper(i, .7); e.vues[e.a.id] = 1; e.t = 0;
-    let b = null, bd = 8.01; for (const q of c.accroches) if (q.etage === e.a.etage && !e.vues[q.id] && (q.genre === 'poteau' || q.genre === 'noyau') && c.file(q).some((i) => c.w.gen[i] === 0)) { const d = Math.abs(q.x - e.a.x) - (q.x > e.a.x ? .01 : 0); if (d < bd) { bd = d; b = q; } }
+    let b = null, bd = c.S.passerelle || 8.01; for (const q of c.accroches) if (q.etage === e.a.etage && !e.vues[q.id] && (q.genre === 'poteau' || q.genre === 'noyau' || q.court) && c.file(q).some((i) => c.w.gen[i] === 0)) { const d = Math.abs(q.x - e.a.x) - (q.x > e.a.x ? .01 : 0); if (d < bd) { bd = d; b = q; } }
     if (!b) return c.finir('repue'); e.va = .35; e.n = 1; c.w.ev('charge-va', b.x, b.y, b.z, 0, { charge: 'grignoteuse', ordre: c.A.k, de: e.a.id, vers: b.id, arrive: +(c.t + e.va).toFixed(3) }); e.a = b; } };
 C.ronfleuse = { nom: 'La Ronfleuse', caractere: 'Dort. Le quartier, moins.', role: 'Avale le bruit des autres.', defaut: 'Se réveille au bout de 4 s, en criant, sauf ensevelie.', classe: null, bruit: 1, poussiere: 0, prix: 200, duree: 4, silence: 3, rayon: 25, couleur: '#6d7f9b', pose: 'Rrrr…', part: 'Rrrr…', reveil: 'QUI A FAIT DU BRUIT ?',
   agir(c, premier) { if (premier) c.silence(4, 3, 25); if (c.u >= 1) { if (c.enseveli()) c.A.silence.t1 = 1e9; else { c.dire('reveil'); c.bruit(8); } } } }; /* dessous, elle dort très bien : elle ronfle jusqu'au bout */

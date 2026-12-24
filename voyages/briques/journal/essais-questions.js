@@ -127,5 +127,15 @@
     cultures: { son: [SON()], moisissures: [BEAU('Ces moisissures te paraissent-elles vraies ?'), VITESSE('La vitesse de la pousse ?'), ACCROCS], cellules: [COMPRIS()] },
     mycelium: { son: [SON()], colonie: [BEAU('Cette colonie est-elle belle ?'), VITESSE('La vitesse de la pousse ?'), DEUX, ACCROCS], combat: [COMPRIS('As-tu compris qui gagne ?')], reverie: [BEAU('Et la rêverie ?')] },
     ferrofluide: { pointes: [MENUS()], son: [SON()], table: [BEAU('Ce liquide te paraît-il vrai ?'), { t: 'action', q: 'Promène ton doigt sur le liquide.', duree: 12, puis: REPOND }], ballet: [FLUIDE, VITESSE('Le rythme du ballet ?')] },
+    patatras: {
+      titre: [BEAU('Cette maison donne-t-elle envie d’entrer ?')],
+      machine: [{ t: 'etoiles', q: 'La machine t’a-t-elle fait sourire ?', gauche: 'pas du tout', droite: 'beaucoup' }, ACCROCS],
+      atelier: [MENUS('Les pièces de l’atelier sont-elles faciles à prendre ?')],
+    },
+    badaboum: {
+      titre: [BEAU('Cette affiche donne-t-elle envie de tout faire tomber ?')],
+      prepa: [COMPRIS('Comprends-tu où poser les charges ?'), MENUS()],
+      spectacle: [{ t: 'etoiles', q: 'La chute est-elle un plaisir à regarder ?', gauche: 'pas du tout', droite: 'beaucoup' }, ACCROCS],
+    },
   };
 })();

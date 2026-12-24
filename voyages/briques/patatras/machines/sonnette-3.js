@@ -30,7 +30,7 @@
     etapes: [
       { objet: 'chaudiere.cuve', evenement: 'feu', avant: 7, suit: 'rouge.bille', nom: 'Dans le foyer' },
       { objet: 'chaudiere.cuve', evenement: 'cran', avant: 9, suit: 'chaudiere.aiguille', plan: 'moyen', nom: 'La pression monte' },
-      { objet: 'chaudiere.clapet', evenement: 'came', avant: 6, suit: 'chaudiere.tuyau6', plan: 'large', nom: 'Onze tuyaux' },
+      { objet: 'chaudiere.clapet', evenement: 'came', ferme: 1, avant: 6, suit: 'chaudiere.tuyau6', plan: 'large', nom: 'Onze tuyaux' },
       { objet: 'rouge.bille', evenement: 'arrive', zone: { x1: -5 }, avant: 5, suit: 'rouge.bille', nom: 'Tirée comme un bouchon' }
     ] } };
 
@@ -69,7 +69,7 @@
     etapes: [
       { objet: 'monte.plancher', evenement: 'came', avant: 7, suit: 'rouge.bille', nom: 'La galerie' },
       { objet: 'monte.plancher', evenement: 'cran', avant: 6, suit: 'rouge.bille', nom: 'À un cheveu' },
-      { objet: 'palier.palier', evenement: 'declenche', avant: 14, suit: 'oie.oie', plan: 'moyen', nom: 'L’oie' },
+      { objet: 'palier.palier', evenement: 'declenche', ferme: 1, avant: 14, suit: 'oie.oie', plan: 'moyen', nom: 'L’oie' },
       { objet: 'rouge.bille', evenement: 'arrive', zone: { x1: -5.2, y0: 3.8 }, avant: 6, suit: 'rouge.bille', nom: 'Le palier' }
     ] } };
 
@@ -80,38 +80,47 @@
   N['sn-soleil'] = T('le matin', 'papier', 'boite', [2, 4.6, .02], { fixe: true });
   N['sn-souris'] = T('la souris et sa patience', 'vivant', 'compose', [.4, .4, .3], { masse: .4 });
   /* onze verrous, un par pièce traversée, de haut en bas ; puis la porte tourne sur ses gonds */
-  piece('sn-porte', 'La porte aux onze verrous', 'la tringle tirée, ils claquent un par un, et la porte s’ouvre', 'le seuil, sous le milieu du battant', [R('rythme', 'un verrou toutes les (s)', .21, .08, .6, .01)], function (r) { var H = 4.4, W = 2, L = [], i, fait = [], k = r.rythme, t0 = .2, fin; for (i = 0; i < 11; i++) fait.push([t0 + i * k, [['trajet', 'verrou' + (i + 1)], ['sn-clac', 'verrou' + (i + 1)]]]); fin = t0 + 11 * k + .35; fait.push([fin, [['trajet', 'porte'], ['trajet', 'souris']]]);
+  piece('sn-porte', 'La porte aux onze verrous', 'la tringle tirée, ils claquent un par un, et la porte s’ouvre', 'le seuil, sous le milieu du battant', [R('rythme', 'un verrou toutes les (s)', .21, .08, .6, .01)], function (r) { var H = 4.45, W = 2.3, XV = W / 2 - .02, XT = W / 2 + .42, L = [], i, fait = [], k = r.rythme, t0 = .2, fin; for (i = 0; i < 11; i++) fait.push([t0 + i * k, [['trajet', 'verrou' + (i + 1)], ['sn-clac', 'verrou' + (i + 1)]]]); fin = t0 + 11 * k + .35; fait.push([fin, [['trajet', 'porte'], ['trajet', 'souris']]]);
     var t = [W, H, .14], P = [[0, 0, 0, W, H, .08], [-.5, .9, .02, .7, 1.8, .12], [.5, .9, .02, .7, 1.8, .12], [-.5, -1.2, .02, .7, 1.3, .12], [.5, -1.2, .02, .7, 1.3, .12], [.82, -.2, .08, .12, .12, .14]], K = [], n = 9; for (i = 0; i <= n; i++) { var a = 108 * doux(i / n); K.push([i / n * 1.8, -W / 2 + W / 2 * cos(a), .2 + H / 2, 0, -a, W / 2 * sin(a)]); }
     L.push(ob('soleil', 'sn-soleil', [0, .2 + H / 2, -.3], { fantome: true, couleur: '#ffe9a8', taille: [W, H, .02] }), ob('porte', 'sn-porte-maison', [0, .2 + H / 2, 0], { fantome: true, couleur: '#2f5f4a', parts: parts(t, P), mp: { tenu: 1, trajet: { cles: K, lineaire: 1 } } }));
-    for (i = 0; i < 11; i++) { var y = .2 + H - .35 - i * .38; L.push(ob('verrou' + (i + 1), 'sn-verrou', [.98, y, .14], { fantome: true, couleur: '#c79a3c', parts: parts([.5, .16, .14], [[0, 0, 0, .5, .07, .07], [-.12, .05, .03, .06, .12, .06], [.14, 0, 0, .14, .16, .12]]), mp: { tenu: 1, joue: { note: 'tac', fort: .35, hz: 180 + i * 22 }, sonne: 0, tSon: 0, trajet: { cles: [[0, .98, y], [.12, 1.26, y]] } } })); }
-    L.push(ob('tringle', 'sn-tringle', [1.42, .2 + H / 2, .14], { fantome: true, couleur: '#8a8f96', taille: [.06, H, .06], mp: { tenu: 1, trajet: { cles: [[0, 1.42, .2 + H / 2], [t0, 1.42, .16 + H / 2], [t0 + 11 * k, 1.42, -.2 + H / 2], [fin + .1, 1.42, -.2 + H / 2]], fait: fait }, detentes: TIRE([['trajet']]) } }));
+    for (i = 0; i < 11; i++) { var y = .2 + H - .35 - i * .38; L.push(ob('verrou' + (i + 1), 'sn-verrou', [XV, y, .14], { fantome: true, couleur: '#c79a3c', parts: parts([.5, .16, .14], [[0, 0, 0, .5, .07, .07], [-.12, .05, .03, .06, .12, .06], [.14, 0, 0, .14, .16, .12]]), mp: { tenu: 1, joue: { note: 'tac', fort: .35, hz: 180 + i * 22 }, sonne: 0, tSon: 0, trajet: { cles: [[0, XV, y], [.12, XV + .28, y]] } } })); }
+    L.push(ob('tringle', 'sn-tringle', [XT, .2 + H / 2, .14], { fantome: true, couleur: '#8a8f96', taille: [.06, H, .06], mp: { tenu: 1, trajet: { cles: [[0, XT, .2 + H / 2], [t0, XT, .16 + H / 2], [t0 + 11 * k, XT, -.2 + H / 2], [fin + .1, XT, -.2 + H / 2]], fait: fait }, detentes: TIRE([['trajet']]) } }));
     /* elle entre, s'essuie les pattes, regarde ; puis ressort chercher sa valise. En passant sous la porte */
-    L.push(ob('souris', 'sn-souris', [-1.6, .2, -.2], { fantome: true, couleur: '#8f8c8a', parts: parts([.4, .4, .3], [f('boule', [-.02, -.04, 0, .3, .3, .26]), f('boule', [.12, .06, 0, .2, .2, .2]), [.08, .17, .07, .03, .12, .1], [.08, .17, -.07, .03, .12, .1]]), mp: { tenu: 1, trajet: { cles: [[0, -1.6, .2, 0, 0, -.2], [1.6, -1.6, .2, 0, 0, -.2], [2.8, .3, .2, 0, 0, .5], [3.1, .34, .24, 6, 0, .5], [3.3, .3, .2, -6, 0, .5], [3.5, .34, .24, 6, 0, .5], [4.4, .34, .2, 0, 0, .5], [4.7, .3, .2, 0, 180, .5], [5.9, -1.7, .2, 0, 180, .1]] } } }));
-    return { objets: L, attaches: { tringle: { o: 'tringle', en: [1.42, .2 + H, .14] } } }; });
+    L.push(ob('souris', 'sn-souris', [.35, .22, -.2], { fantome: true, couleur: '#8f8c8a', parts: parts([.4, .4, .3], [f('boule', [-.02, -.04, 0, .3, .3, .26]), f('boule', [.12, .06, 0, .2, .2, .2]), [.08, .17, .07, .03, .12, .1], [.08, .17, -.07, .03, .12, .1]]), mp: { tenu: 1, trajet: { cles: [[0, .35, .22, 0, 0, -.2], [1.6, .35, .22, 0, 0, -.2], [2.8, 1.35, .2, 0, 0, .7], [3.1, 1.39, .24, 6, 0, .7], [3.3, 1.35, .2, -6, 0, .7], [3.5, 1.39, .24, 6, 0, .7], [4.4, 1.39, .2, 0, 0, .7], [4.7, 1.35, .2, 0, 180, .7], [6.1, -2.3, .2, 0, 180, .2]] } } }));
+    return { objets: L, attaches: { tringle: { o: 'tringle', en: [XT, .2 + H, .14] } } }; });
   G['sn-clac'] = function (m, o) { G.joue(m, o); m.e.mp.verrous = (m.e.mp.verrous || 0) + 1; m._ev('cran', o.x, o.y, o.z, .6, { id: o.id, piece: o.mp.piece }); };
   /* le dernier godet gourmand : une bille suffit, pourvu que ce soit elle */
   piece('sn-godet', 'Le dernier godet', 'la rouge y tombe : il bascule à droite et tire sa ficelle', 'le pivot : son coin bas droit', [], function (r) { var W = .8, t = [W, .64, .56], c = [-W / 2, .3, 0]; return { objets: [ob('godet', 'mp-godet-gourmand', c, { taille: t, parts: parts(t, [[0, -.3, 0, W, .04, .56], [-W / 2 + .02, 0, 0, .04, .64, .56], [W / 2 - .02, -.16, 0, .04, .32, .56]]), mp: { tenu: 1, seuil: 1, came: { pivot: [0, 0], a: -100, duree: 1.4 }, detentes: [{ quand: 'compte', kg: 1, zone: [0, .1, 0, W, .8, .6], tenir: .45, fait: [['came']] }] } })], attaches: { bord: { o: 'godet', en: [-W, .6, 0] } } }; });
   S.salles.entree = { id: 'entree', nom: 'L’entrée', machine: {
     id: 'sonnette-entree', nom: 'L’entrée', piece: 'entree', decor: 'entree', montage: 'libre', plan: true, tache: 'Ouvrir la porte.',
     pieces: [
-      { id: 'rouge', piece: 'sn-rouge', x: 5.3, y: 4.92, ry: 180, vx: .8 }, { id: 'palier', piece: 'sn-rail', x: 5.7, y: 4.96, ry: 180, longueur: 3.2, pente: 5, butee: 1 },
-      { id: 'godet', piece: 'sn-godet', x: 1.55, y: 3.55, ry: 180 }, { id: 'rebord', piece: 'sn-rail', x: 1.45, y: 3.0, ry: 180, longueur: 1.0, pente: 12 },
-      { id: 'panier', piece: 'panier', x: .0, y: 0 },
-      { id: 'porte', piece: 'sn-porte', x: -3.5, y: 0 }
+      { id: 'rouge', piece: 'sn-rouge', x: 5.45, y: 4.92, ry: 180, vx: .7 }, { id: 'palier', piece: 'sn-rail', x: 5.8, y: 4.96, ry: 180, longueur: 1.85, pente: 5, butee: 1 },
+      { id: 'godet', piece: 'sn-godet', x: 3.0, y: 3.7, ry: 180 }, { id: 'rebord', piece: 'sn-rail', x: 2.95, y: 3.05, ry: 180, longueur: .8, pente: 12 },
+      { id: 'porte', piece: 'sn-porte', x: .25, y: 0 }, { id: 'ding', piece: 'sn-clochette', x: -5.2, y: 5.2 } // la clochette, à gauche : elle centre aussi le décor sur sa porte
     ],
-    ficelles: [{ id: 'fil', de: 'godet.bord', vers: 'porte.tringle', par: [[2.9, 2.4, .3], [2.9, 6, .3], [-2.08, 6, .3]], mou: .12 }], depart: { objet: 'rouge.bille', geste: 'lacher' },
+    ficelles: [{ id: 'fil', de: 'godet.bord', vers: 'porte.tringle', par: [[4.4, 2.5, .3], [4.4, 6, .3], [1.82, 6, .3]], mou: .12 }], depart: { objet: 'rouge.bille', geste: 'lacher' },
     etapes: [
       { objet: 'godet.godet', evenement: 'came', avant: 8, suit: 'rouge.bille', nom: 'Le dernier godet' },
       { objet: 'porte.tringle', evenement: 'came', avant: 4, suit: 'godet.godet', nom: 'La tringle' },
       { objet: 'porte.porte', evenement: 'came', avant: 6, suit: 'porte.verrou6', plan: 'moyen', nom: 'Onze verrous' },
-      { objet: 'porte.porte', evenement: 'cran', avant: 5, suit: 'porte.porte', plan: 'large', nom: 'La porte s’ouvre' },
+      { objet: 'porte.porte', evenement: 'cran', ferme: 1, avant: 5, suit: 'porte.porte', plan: 'large', nom: 'La porte s’ouvre' },
       { objet: 'porte.souris', evenement: 'cran', avant: 7, suit: 'porte.souris', plan: 'moyen', nom: 'Sous la porte' }
     ] } };
 
   /* ───────── la grande chaîne ───────── */
+  var corde = function (k, id) { return { ficelle: O.copie(S.salles[k].machine.ficelles.find(function (f) { return f.id === id; })) }; }, rends = function (k, id) { return O.copie(S.salles[k].machine.pieces.find(function (p) { return p.id === id; })); };
+  var RENDRE = { grenier: [rends('grenier', 'lucarne')], observatoire: [rends('observatoire', 'langue'), corde('observatoire', 'cran')], bibliotheque: [rends('bibliotheque', 'doigt'), corde('bibliotheque', 'pousse')], bain: [rends('bain', 'glissoire')], chambre: [rends('chambre', 'descente')], cuisine: [rends('cuisine', 'doigt'), corde('cuisine', 'louche')], salon: [rends('salon', 'appui')], jardin: [rends('jardin', 'allee')], chaudiere: [rends('chaudiere', 'goulotte')], cave: [rends('cave', 'palier')], entree: [rends('entree', 'godet'), corde('entree', 'fil')] }, MORCEAUX = {};
+  for (var sk in RENDRE) MORCEAUX[sk] = O.copie(RENDRE[sk]);
+  MORCEAUX.grenier = [{ id: 'l1', piece: 'sn-rail', x: 1.05, y: 3.3, longueur: 1.9, pente: 7 }, { id: 'l2', piece: 'sn-rail', x: 2.97, y: 3.04, longueur: 2, pente: 5 }];
+  MORCEAUX.jardin = [{ id: 'a1', piece: 'sn-rail', x: -3.05, y: 2, longueur: 3, pente: 6 }, { id: 'a2', piece: 'sn-rail', x: -.05, y: 1.65, longueur: 3.05, pente: 6 }, { id: 'garde', piece: 'sn-mur', x: -3.2, y: 1.95, h: .2 }];
   MP.grandes.push({
     id: 'sonnette', nom: 'Le Coup de sonnette', piece: 'entree', tache: 'Ouvrir la porte d’entrée.', mot: 'Ne pas déranger. La maison ouvrira.',
     salles: ['grenier', 'observatoire', 'bibliotheque', 'bain', 'chambre', 'cuisine', 'salon', 'jardin', 'chaudiere', 'cave', 'entree'].map(function (k) { return S.salles[k]; }),
-    bravo: 'Porte ouverte. Merci de ne pas claquer.', ratees: ['On sonne encore. Personne n’ouvre. La souris s’assoit sur sa valise.', 'La bille est quelque part dans la maison. Elle aussi se demande où.']
+    bravo: 'Porte ouverte. Merci de ne pas claquer.', ratees: ['On sonne encore. Personne n’ouvre. La souris s’assoit sur sa valise.', 'La bille est quelque part dans la maison. Elle aussi se demande où.'],
+    /* réparer : une pièce manque dans chaque pièce, une seule réserve pour toute la maison. Ce qu'on dépense en haut manquera en bas */
+    reparer: { mot: 'Onze trous, quatorze pièces. Commence par le grenier, pense à la cave.',
+      manquent: { grenier: ['lucarne'], observatoire: ['langue'], bibliotheque: ['doigt'], bain: ['glissoire'], chambre: ['descente'], cuisine: ['doigt'], salon: ['appui'], jardin: ['allee'], chaudiere: ['goulotte'], cave: ['palier'], entree: ['godet'] },
+      reserve: { 'sn-rail': 8, 'sn-poussoir': 2, 'sn-langue': 1, 'sn-palier': 1, 'sn-godet': 1, 'sn-mur': 1 },
+      solutions: [{ nom: 'Économe : un rail par trou', poses: RENDRE }, { nom: 'Dispendieuse : des rails en deux morceaux', poses: MORCEAUX }] }
   });
 })();

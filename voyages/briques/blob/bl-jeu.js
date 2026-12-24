@@ -19,7 +19,7 @@ const SCORES = { train_avale: 10, sur_toit: 9, enseigne_entiere: 9, habitant_ava
 const DIGESTE = { flocon: .5, biscuit: 1.4, porridge: 4, cuillere: 3, cageot: 3.2, horloge: 5, sac: 3, chapeau: 1.2 };
 const GAINS = { flocon: 4, biscuit: 15, porridge: 60, sac: 80 };
 const PORTE_GARE = { x: -52, z: -16.4 }, E1 = { x: -40.5, z: -10 }, E2 = { x: 13, z: 18 }, E3 = { x: 31.5, z: -10 }, FONTAINE = { x: 13, z: 5 };
-const PORTES = [{ x: 40.5, z: -14.6 }, { x: 35.6, z: -22 }], SILOS = [{ x: 55.5, z: -25.2 }, { x: 55.5, z: -17.4 }], BOUTS = [{ x: 38.6, z: -13 }, { x: 49, z: -13 }], PALACE = { x: 13, z: -14.2 };
+const PORTES = [{ x: 40.5, z: -14.6 }, { x: 35.6, z: -22 }], SILOS = [{ x: 55.5, z: -17.4 }, { x: 55.5, z: -25.2 }], BOUTS = [{ x: 38.6, z: -13 }, { x: 49, z: -13 }], PALACE = { x: 13, z: -14.2 };
 const SEL_MAIRIE = [[27.3, -5.5], [27.3, 8]];
 
 /* ── le plan des rues : une grille de 1,5 cm pour que le blob (et le robot) contourne les maisons ── */
@@ -95,7 +95,7 @@ BL.jeu = function (o) {
   let plafond = 149, reserve = 0;
   const grossir = (dv) => {
     if (dv > 0) { const k = Math.max(0, Math.min(dv, plafond - V)); reserve += dv - k; dv = k; }
-    else dv = Math.max(dv, 30 - V);
+    else dv = Math.min(0, Math.max(dv, (acte === 3 ? 620 : acte === 2 ? 150 : 30) - V)); /* les pertes ne font jamais redescendre d'un acte */
     if (!dv) return;
     const avant = cranDe(V); m.grossir(dv); V += dv; const apres = cranDe(V);
     if (avant !== apres && dv > 0) { evt('cran', { cran: apres }); son('leve'); }
@@ -142,7 +142,7 @@ BL.jeu = function (o) {
       cibles: () => (B.entoure ? [{ x: 13, z: 14.5 }] : [{ x: 6.4, z: 5 }, { x: 19.6, z: 5 }]) },
     { id: 'lait', acte: 2, total: 1, n: () => (mcx.some((q) => q.x < -31.5) ? 1 : 0), cibles: () => [{ x: -38, z: -10 }] },
     { id: 'portes', acte: 3, total: 1, n: () => (B.portes ? 1 : 0), cibles: () => PORTES },
-    { id: 'silos', acte: 3, total: 2, n: () => (B.silo0 ? 1 : 0) + (B.silo1 ? 1 : 0), cibles: () => [{ x: 52, z: B.silo0 ? -17.4 : -25.2 }] },
+    { id: 'silos', acte: 3, total: 2, n: () => (B.silo0 ? 1 : 0) + (B.silo1 ? 1 : 0), cibles: () => [{ x: 52.5, z: B.silo0 ? -23 : -14 }] },
     { id: 'enseigne', acte: 3, total: 1, n: () => (B.enseigne ? 1 : 0), cibles: () => BOUTS },
     { id: 'cinema', acte: 3, total: 1, n: () => (B.toit ? 1 : 0), cibles: () => [{ x: PALACE.x, z: PALACE.z, y: B.p > 0 ? 16 : 1 }] }
   ];
@@ -201,6 +201,8 @@ BL.jeu = function (o) {
   let dernierGeste = 0, enSecours = false;
   j.toucher = () => { dernierGeste = t; };
   j.passer = () => { if (ouverture >= 0) finOuverture(); };
+  /* pour les essais : aller droit à un but, à la bonne taille */
+  j.sauter = (id) => { if (ouverture >= 0) ouverture = -1; const i = buts.findIndex((q) => q.id === id); if (i < 0) return; const vise = buts[i].acte === 1 ? 80 : buts[i].acte === 2 ? 220 : id === 'cinema' ? 1900 : 900; acte = buts[i].acte; plafond = 2400; grossir(vise - V); ib = i - 1; butSuivant(); };
   j.secours = (oui) => { if (oui === undefined) return enSecours; if (oui === enSecours) return enSecours; enSecours = oui; carton(oui ? 'secours' : 'monstre', 1.6); if (!oui) { j.projecteur(null); dernierGeste = t; } return enSecours; };
 
   /* ── « Au secours ! » : quatre outils ── */
@@ -370,20 +372,23 @@ BL.jeu = function (o) {
     /* les deux portes de la biscuiterie, les silos */
     if (id === 'portes' && !B.portes) B.tPortes = PORTES.every((p) => touche(p.x, p.z, 2.6)) && !(outils.volets.biscuiterie > t) ? (B.tPortes || 0) + PAS : Math.max(0, (B.tPortes || 0) - PAS);
     if (id === 'portes' && !B.portes && B.tPortes > 3) { B.portes = true; evt('porte_dessous', { x: 37, z: -16 }); son('clac'); }
-    if (acte === 3 && B.portes) SILOS.forEach((s, i) => { if (!B['silo' + i] && V >= 600 && touche(s.x - 3.5, s.z, 2.2) && (B['ts' + i] = (B['ts' + i] || 0) + PAS) > 5) { B['silo' + i] = true; grossir(600); evt('silo', { x: s.x, z: s.z }); vue(55, 6, -20, 2.5, 40); son('gloup'); fx({ genre: 'panneau', texte: i ? null : 'BIENTÔT VIDE' }); if (!B.silodit) { B.silodit = true; dire('silo2', { prio: 2, ou: { x: 55.5, y: 20, z: -21 } }); } else dire('silo3', { prio: 2, ou: { x: 55.5, y: 12, z: -18 } }); } });
+    if (acte === 3 && B.portes) SILOS.forEach((s, i) => { /* le second communique avec le premier : collé au pied, ou dix secondes après */
+      if (!B['silo' + i] && V >= 600 && ((touche(s.x, s.z, 5.5) && (B['ts' + i] = (B['ts' + i] || 0) + PAS) > 4) || (i && B.silo0 && t - B.silo0 > 10))) { B['silo' + i] = t; grossir(600); evt('silo', { x: s.x, z: s.z }); vue(55, 6, -20, 2.5, 40); son('gloup'); fx({ genre: 'panneau', texte: i ? null : 'BIENTÔT VIDE' }); if (!B.silodit) { B.silodit = true; dire('silo2', { prio: 2, ou: { x: 55.5, y: 20, z: -21 } }); } else dire('silo3', { prio: 2, ou: { x: 55.5, y: 12, z: -18 } }); } });
     /* l'enseigne : des deux bouts, ou elle penche et casse */
     if (!B.enseigne && V >= 600 && acte === 3) { const q = obj.get('enseigne1'), a = touche(BOUTS[0].x, BOUTS[0].z, 2.6), c = touche(BOUTS[1].x, BOUTS[1].z, 2.6);
       if (a && c && (B.deuxbouts = (B.deuxbouts || 0) + PAS) > 2.5) { B.enseigne = 'entiere'; j.dedans.add(q.id); q.groupe.rotation.z = 0; if (m.avaler) m.avaler(q); evt('enseigne_entiere', { ids: [q.id], x: q.x, z: q.z }); vue(43.8, 4, -13, 3, 30); dire('enseigne_entiere', { prio: 3, silence: 1 }); son('gloup'); }
       else if ((a || c) && !(a && c)) { B.penche = (B.penche || 0) + PAS; q.groupe.rotation.z = (a ? 1 : -1) * Math.min(.45, B.penche * .09); if (B.penche > 1) dire('enseigne_penche', { prio: 2, ou: { x: q.x, y: 12, z: q.z } }); if (B.penche > 9) { B.enseigne = 'cassee'; j.stats.cassee = true; j.dedans.add(q.id); if (m.avaler) m.avaler(q); evt('enseigne_cassee', { ids: [q.id], x: q.x, z: q.z }); vue(43.8, 6, -13, 3, 30); dire('enseigne_cassee', { prio: 3, silence: 1 }); son('clac'); } } }
     /* le Palace */
     if (id === 'cinema' && !B.toit && V >= 600) {
-      if (touche(PALACE.x, PALACE.z, 3)) { B.p += PAS / 16; m.attirer(13, 17, -19, 1); if (B.p > .15 && !B.esc) { B.esc = true; evt('escalade', PALACE); dire('escalade', { prio: 2 }); vue(13, 8, -16, 4, 55); son('etire'); } }
+      /* la vraie matière doit y monter pour de bon ; si elle peine quarante secondes, le film triche */
+      if (distBlob(PALACE.x, PALACE.z, centre) <= 3) { B.p += PAS / (m.faux === false || m.sommet != null ? 40 : 16); if (m.sommet != null) { const h = m.sommet; if (h > 16) B.p = 1; else B.p = Math.max(B.p, Math.min(.9, (h - 4) / 14)); } m.attirer(13, 17, -19, 1.3, centre.id); if (B.p > .15 && !B.esc) { B.esc = true; evt('escalade', PALACE); dire('escalade', { prio: 2 }); vue(13, 8, -16, 4, 55); son('etire'); } }
       else B.p = Math.max(0, B.p - PAS / 14);
       if (B.p >= 1) surLeToit();
     }
   };
   const surLeToit = () => {
-    if (B.toit) return; B.toit = t; B.p = 1; evt('sur_toit', { x: 13, z: -22 }); spot = null; monde.regler({ projecteur: null }); if (m.teleporter) m.teleporter(centre.id, 13, -15); dire('toit', { prio: 3, silence: .8 }); vue(13, 14, -20, 3.5, 55);
+    if (B.toit) return; B.toit = t; B.p = 1; evt('sur_toit', { x: 13, z: -22 }); spot = null; monde.regler({ projecteur: null }); /* s'il n'y est pas monté pour de bon, la « glissade préparée » le pose là-haut */
+    if (m.teleporter) { if (m.sommet == null) m.teleporter(centre.id, 13, -15); else if (m.sommet < 16) m.teleporter(centre.id, 13, -20, 19); } dire('toit', { prio: 3, silence: .8 }); vue(13, 14, -20, 3.5, 55);
     setTimeoutJeu(4, () => { B.ouvre = t; fx({ genre: 'salle' }); dire('salle', { prio: 3 }); });
     setTimeoutJeu(9.5, () => fin());
   };
@@ -394,7 +399,7 @@ BL.jeu = function (o) {
 
   if (m.surEvenement) m.surEvenement((e) => {
     const eid = e.id != null ? e.id : e.ids && e.ids[0];
-    if (e.type === 'sur_toit') { const b = but(); if (b && b.id === 'cinema') surLeToit(); }
+    if (e.type === 'sur_toit') { const b = but(); if (b && b.id === 'cinema' && (!e.qui || e.qui === 'palace')) surLeToit(); }
     else if (e.type === 'escalade') { const b = but(); if (b && b.id === 'cinema') B.p = Math.max(B.p, .3); }
     else if (e.type === 'porte_dessous' && e.qui === 'gare' && V < 150 && !B.porte) { B.porte = true; evt('porte_dessous', PORTE_GARE); }
     else if (e.type === 'avale' && eid != null) { const q = obj.get(eid); if (q && !q.intouchable) avaler(q, true); }

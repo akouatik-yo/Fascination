@@ -125,7 +125,7 @@ function ouvrir(hote) {
 
   /* ── les effets du jeu ── */
   const effet = (e) => {
-    if (e.genre === 'salle') { dansSalle = true; vueFx = null; if (!faux) m.vue('salle', 2); }
+    if (e.genre === 'salle') { dansSalle = true; vueFx = null; if (!faux) { /* il va s'asseoir au fond : on regarde le film par-dessus lui */ if (m.gelee) m.gelee().placer(13, -10); m.vue('salle', 2); } }
     else if (e.genre === 'objectif') { eBut.hidden = false; eBut.classList.remove('fait'); eBut.classList.add('neuf'); tBut = horloge + .6; ePasser.hidden = true; eSec.hidden = false; }
     else if (e.genre === 'reussi') eBut.classList.add('fait');
     else if (e.genre === 'bulle') bulle(e);
@@ -225,7 +225,7 @@ function ouvrir(hote) {
     if (!j) return false;
     let ok = true;
     if (faux) { if (!cam) return false; const q = o3.R, avant = q.outputColorSpace; q.outputColorSpace = T.SRGBColorSpace; q.setRenderTarget(null); q.render(scene3, cam); q.outputColorSpace = avant; }
-    else ok = m.dessiner();
+    else { m.dt = dtImage || 1 / 60; ok = m.dessiner(); }
     placer(); if (ePan) { const [x, y] = ecran(55.5, 24, -21); ePan.style.left = borne(x - 40, 24, toile.clientWidth - 140) + 'px'; ePan.style.top = borne(y, 66, toile.clientHeight - 90) + 'px'; }
     return ok;
   };

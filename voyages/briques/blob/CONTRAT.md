@@ -90,7 +90,7 @@ Rendu : `r = BL.gelRendu(gl|renderer, {qualite})` ; `r.dessiner({camera, fond, p
 - R, 13 h 45 : `bl-vivarium` a l'option `email` (canvas : fond sous la gélatine seulement), le labyrinthe s'en sert. `bl-corps` a les réglages `masseCible`, `dieteApres`, `dieteTau` (0 par défaut : rien ne change ailleurs) ; la carte les utilise (`BL.carte.reglages`). La Corse est fermée.
 
 ### J, 13 h 50 : la partie et la scène (bl-jeu-textes, bl-jeu, bl-jeu-faux, bl-scene-flocon ; essais-jeu.mjs, banc-jeu.html)
-- **À faire par qui tient construire.mjs** : ajouter à `SCENES`, après `bl-bourg.js` et dans cet ordre, `'bl-monstre-matiere.js' (ou les fichiers du monstre de O), 'bl-monstre.js', 'bl-jeu-textes.js', 'bl-jeu.js', 'bl-jeu-faux.js'` (avant `bl-scene-flocon.js`), puis relancer. Sans cela la scène ne se propose pas (aucune erreur).
+- `construire.mjs` a les scripts du jeu (fait par O). Essais : `node essais-jeu.mjs [graines]` ; page `banc-jeu.html` (`?faux` sphères roses, `?manuel` matière au pas des images ; console : `BL.partie.j.sauter('cinema')`).
 - Pour O : le jeu prend `BL.monstre` s'il est chargé. Deux demandes, facultatives : `m.teleporter(idMorceau, x, z)` (égouts, glissade sur le toit) ; `m.liberer()` à la fermeture de la scène. Le jeu ajoute camion, remorque, sel et miettes dans `bourg.groupe`, et remue `bourg.regler` (pont, volets, projecteur, façade) : à ne pas figer dans un fond.
 - Pour K : `BL.cinema({ m, j, bourg, hote, bilan, fini })` est appelé 6,5 s après la fin s'il existe (appeler `fini()` : les cuillères arrivent). `j.evenements` (type, t, x, z, v, ids, etat, score), `j.extraits[type] = { e, x }` (x : `m.extrait(1, 2)`), `bilan = { cran, volume, mentions, cassee, avales, duree }`.
 

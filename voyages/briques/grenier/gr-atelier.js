@@ -216,7 +216,7 @@ const OUTILS = {
       const h = solDe(x, y); if (!h || !arrivee) return;
       const vers = versDe(h), g = geste(), avant = new Set(Object.keys(M.voies)), r = M.faire({ op: 'voie+', voie: Object.assign({}, arrivee.dep, { vers }), geste: g });
       if (!r.ok) { viserArrivee(h); P.bulle(x, y, r.raison, 3600); return; }
-      acces(avant, g); const m = arrivee.modele; finArrivee(); P.jouer('pose'); effet('poussiere', h, .6); P.toast(m === 'canon' ? 'Le canon est prêt. Envoie-lui un train !' : 'Le téléphérique est en service.', null, 3200);
+      acces(avant, g); const m = arrivee.modele; finArrivee(); P.jouer('pose'); effet('poussiere', h, .6); P.toast(m === 'canon' ? 'Le canon est prêt. Envoie-lui un train !' : (vers.voie ? 'Le téléphérique est en service.' : 'Téléphérique posé. Prolonge la voie à l’arrivée pour que le train le prenne.'), null, vers.voie ? 3200 : 5200);
     },
     abandon() { /* le second doigt déplace la vue : on garde le départ */ }
   },

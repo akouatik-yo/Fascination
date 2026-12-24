@@ -34,7 +34,9 @@ export function jouer(m, charges, graine) {
   const zone = m.zoneAbs ? m.zoneAbs : m.zone ? { x0: b.x0 + m.zone[0] * (b.x1 - b.x0), x1: b.x1 + m.zone[1] } : null;
   const inconnues = charges.filter((c) => !BF.accroche(S, c.accroche)).map((c) => c.accroche);
   if (inconnues.length) return { inconnues, accroches: S.accroches.map((a) => a.id) };
-  const t0 = Date.now(), film = BF.simuler({ structure: S, charges: BF.tirs(charges, S), voisins, zone, graine: graine || 3, duree: m.duree });
+  /* MAXV=450 : le calcul allégé des appareils modestes (BF.allege) */
+  if (process.env.MAXV && BF.allege) BF.allege(S, +process.env.MAXV);
+  const t0 = Date.now(), film = BF.simuler({ structure: S, charges: BF.tirs(charges, S), voisins, zone, graine: graine || 3, duree: m.duree, maxVivants: S.maxVivants });
   return { bilan: film.bilan, jugement: BF.juger(m, film.bilan, charges), secondes: (Date.now() - t0) / 1000 };
 }
 function dire(m, charges, nom, attendu) {

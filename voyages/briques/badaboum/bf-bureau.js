@@ -81,7 +81,7 @@ const SUITE = [
     essai: false, voisins: [{ id: 'mairie', x: 27, l: 10, h: 12, p: 12, fragile: .5, modele: 'mairie', nom: 'La mairie' }, { id: 'odette', x: -10.5, d: 4, nom: 'Odette' }], stock: { retardataire: 2, timide: 2, costaude: 1, moelleuse: 1, grignoteuse: 1 }, demo: T('trappe timide 0,T-av retardataire 3,T-ar retardataire 3'), naif: T('cheville-av costaude 0,cheville-ar costaude 0'),
     gagne: (b) => !!b.maire && b.maire.pose === 'genoux' && Math.abs(b.maire.angle) < 25 && coup(b, 'mairie') <= .2, debout: (b) => !!b.maire && b.maire.pose === 'debout',
     bravo: '« Il s’est excusé. Personne ne l’avait jamais vu faire. On le garde comme ça, finalement. »', rates: ['« Il est couché. Il fera sa sieste sur le budget. »', '« Quarante mille maires. C’est quarante mille de trop. »'] }),
-  F(15, 4, 'roue', 'La roue libre', 'Le directeur du parc', '« Le stade est à soixante mètres. La roue est à moi. Le stade aussi. Vous me suivez ? »', { decor: 'fete', prix: 600, budget: 600, contrat: 'Roue et stade par terre, 600 F au plus', e2: 'La roue fonce dans le stade', ok2: (b) => !!b.roue && b.roue.etat === 'stade', e3: 'Aucune nacelle perdue', ok3: (b) => !!b.roue && b.roue.nacelles >= 24,
+  F(15, 4, 'roue', 'La roue libre', 'Le directeur du parc', '« Le stade est à soixante mètres. La roue est à moi. Le stade aussi. Vous me suivez ? »', { decor: 'fete', prix: 600, budget: 600, contrat: 'Roue et stade par terre, 600 F au plus', e2: 'La roue fonce dans le stade', ok2: (b) => !!b.roue && b.roue.arrivee != null /* elle est entrée lancée dans le stade, avant de se coucher */, e3: 'Aucune nacelle perdue', ok3: (b) => !!b.roue && b.roue.nacelles >= 24,
     essai: false, duree: 26, voisins: [{ id: 'odette', x: -31.5, d: 3, nom: 'Odette' }], stock: { jumelle: 1, costaude: 1, gonflable: 1, timide: 2, glaciale: 1 }, demo: T('moyeu timide 0,A-g-roue gonflable 0'), naif: T('A-g costaude 0 gauche'),
     gagne: (b) => !!b.groupes && b.groupes.roue.tombe && b.groupes.stade.tombe && coup(b, 'odette') <= .2, debout: (b) => !!b.groupes && !b.groupes.roue.tombe,
     bravo: '« Match nul. »', rates: ['« Elle s’est arrêtée devant l’entrée. Elle n’avait pas de billet. »', '« Odette demande un deuxième tour. »'] }),
@@ -107,6 +107,8 @@ BF.tirs = function (charges, S) {
   const chef = charges.map((c, i) => { if (relie[i] >= 0) return relie[i]; if (c.type === 'patronne' || c.choc) return -1; let r = -1; charges.forEach((p, k) => { if (p.type === 'patronne' && !p.choc && !avecLiens.has(k) && p.t <= c.t && Math.hypot(ou(p).x - ou(c).x, ou(p).y - ou(c).y) <= 50 && (r < 0 || p.t > charges[r].t)) r = k; }); return r; });
   return charges.map((c, i) => { const q = { accroche: c.accroche, type: c.type, t: chef[i] >= 0 || c.choc ? 'choc' : Math.round(c.t * 1000), sens: c.sens, vers: c.vers }; if (c.type === 'patronne') q.ordres = charges.map((d, k) => k).filter((k) => chef[k] === i).slice(0, 8).map((k) => ({ k, dt: Math.max(0, Math.round((relie[k] >= 0 ? charges[k].t : charges[k].t - c.t) * 1000)) })); return q; });
 };
+/* appareil modeste : moins de morceaux vivants à la fois (la rue en demande le double d'un immeuble) */
+BF.allege = (S, n) => { S.maxVivants = Math.min(S.maxVivants || 520, n * (S.maxVivants > 600 ? 1.6 : 1)); return S; };
 function coup(b, id) { const v = (b.voisins || []).find((q) => q.id === id); return v ? v.coup : 0; }
 BF.prix = (charges) => charges.reduce((s, c) => s + ((BF.charges[c.type] || {}).prix || 0), 0);
 BF.juger = function (m, b, charges) {

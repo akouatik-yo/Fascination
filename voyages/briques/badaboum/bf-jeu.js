@@ -61,6 +61,19 @@ J.toile = (v) => { if (toile) toile.style.display = v ? 'block' : 'none'; return
 J.peint = () => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
 /* attend les images, compile sans figer */
 J.preparerScene = async () => { const s = J.scene(); if (!s) throw new Error('pas de dessin possible'); g.VOYAGES_PREPARE = { scene: 'Badaboum & Fils', fait: 0, total: 3 }; try { await s.imagesPretes(); await s.preparer((n) => { g.VOYAGES_PREPARE = { scene: 'Badaboum & Fils', fait: n, total: 3 }; }); } finally { g.VOYAGES_PREPARE = null; } };
+/* appareil modeste (4 Go au plus, ou ?modeste) : moins de morceaux, plus d'avance avant de lancer le film */
+J.modeste = () => (navigator.deviceMemory || 8) <= 4 || /[?&]modeste/.test(location.search);
+/* le film d'avant s'en va avant qu'on calcule le suivant (la rue pèse lourd) */
+J.liberer = () => {
+  if (BF.son) { BF.son.taire(); BF.son.film(null); }
+  const s = scene; if (!s || !s.leFilm) return; const I = s.immeuble;
+  for (const c of [...I.groupe.children]) { I.groupe.remove(c); c.traverse((o) => { if (o.geometry) o.geometry.dispose(); }); }
+  /* le rendu garde encore une référence à l'ancien film (son cadrage) : on le vide, c'est lui qui pèse */
+  for (const k of ['images', 'morceaux', 'bruits', 'evenements']) if (s.leFilm[k]) s.leFilm[k].length = 0;
+  Object.assign(I, { lots: [], attaches: [], mo: [], film: null, n: 0, S: null, ecl: null, enfants: new Map(), par: new Map() });
+  if (s.semis) { s.liberer(s.semis.groupe); s.semis = s.filins = null; }
+  s.leFilm = s.nuage = s.volutes.nuage = s._dalle = s.S = null; s.eclairs = []; s.plan('large');
+};
 /* qui porte quoi : le calcul se fait à côté, l'écran ne se fige pas */
 const analyses = new Map();
 J.analyser = function (cle, S) {
@@ -123,7 +136,7 @@ E.titre = function (racine) {
   J.boutonSon(racine).classList.add('bf-coin');
   /* personne ne touche à rien : les chantiers passent tout seuls */
   let veille = 0;
-  const attendre = () => { clearTimeout(veille); veille = setTimeout(() => { if (!document.hidden) J.regarder(0); else attendre(); }, 22000); };
+  const attendre = () => { clearTimeout(veille); veille = setTimeout(() => { if (!document.hidden && !(g.VOYAGES_ATTENTE && g.VOYAGES_ATTENTE.couvre)) J.regarder(0); else attendre(); }, 22000); };
   racine.addEventListener('pointerdown', attendre); attendre();
   return { quitter() { clearTimeout(veille); } };
 };
@@ -176,22 +189,27 @@ E.tir = function (racine, a, jet) {
   let travail = null, film = null, pret = false, fini = false, monte = false; const minut = [];
   const plus = (f, ms) => minut.push(setTimeout(() => { if (J.vivant(jet)) f(); }, ms));
   /* le spectacle commence dès que le film a de l'avance : la suite se calcule pendant qu'on regarde */
-  const passer = () => { if (fini || !pret || !monte || !film || !(film.fini || (!a.souffle && a.regarder == null && film.duree >= 2.5))) return; fini = true; J.aller('spectacle', { mission: m, S, film, travail, charges, regarder: a.regarder, libre: a.libre, souffle: a.souffle }); };
+  /* le spectacle ne part que si la lecture ne peut pas rattraper le calcul : ce qui reste à calculer doit tenir dans ce qu'il reste à regarder */
+  let depart = 0, patiente = null, dessine = false;
+  const assez = () => { if (film.fini) return true; if (a.souffle || a.regarder != null || film.duree < 2.5) return false; const total = m.duree || (S && S.duree) || 14, vite = film.duree / Math.max(.3, (performance.now() - depart) / 1000); return (total - film.duree) / vite <= total * (J.modeste() ? .55 : .85); };
+  const passer = () => { if (fini || !pret || !monte || !film || !assez()) return; fini = true; J.aller('spectacle', { mission: m, S, film, travail, charges, regarder: a.regarder, libre: a.libre, souffle: a.souffle }); };
   const compter = (n) => { if (!J.sonne()) return; if (court) BF.son.commande('tic'); else BF.son.compte(n); };
   [3, 2, 1, 0].forEach((n, i) => plus(() => compter(n), i * d));
-  plus(() => { pret = true; passer(); }, 3 * d + 100);
+  plus(() => { pret = true; passer(); }, 3 * d + (J.modeste() ? 500 : 100));
+  plus(() => { if (!fini && !patiente) { voile.style.display = 'none'; patiente = J.attente('Le pigeon vérifie encore…'); } }, 3 * d + 1300);
   (async () => {
     await J.peint(); if (!J.vivant(jet)) return;
-    travail = BF.travail({ structure: S, charges: J.tirs(charges, S), voisins: J.voisins(m, S).map((v) => ({ id: v.id, x: v.x, z: v.z, l: v.l, h: v.h, p: v.p, fragile: v.fragile })), zone: J.zone(m, S), graine: a.graine || 3, duree: m.duree }, {
-      tranche: (f) => { if (J.vivant(jet) && pret) { film = f; passer(); } if (J.vivant(jet)) sous.textContent = f.fini ? 'C’est vide.' : 'Aplomb vérifie que c’est vide' + '.'.repeat(1 + (f.nb >> 4) % 3); }, fin: (f) => { if (J.vivant(jet)) { film = f; passer(); } }, erreur: (e) => { console.error(e); if (J.vivant(jet)) { sous.textContent = 'Le camion a calé. Reviens au bureau.'; J.bouton(voile, 'bf-jaune', 'Retour', () => J.aller('bureau')); } } });
+    J.liberer(); if (J.modeste()) BF.allege(S, 420); depart = performance.now();
+    travail = BF.travail({ structure: S, charges: J.tirs(charges, S), voisins: J.voisins(m, S).map((v) => ({ id: v.id, x: v.x, z: v.z, l: v.l, h: v.h, p: v.p, fragile: v.fragile })), zone: J.zone(m, S), graine: a.graine || 3, duree: m.duree, maxVivants: S.maxVivants }, {
+      tranche: (f) => { if (J.vivant(jet) && pret) { film = f; passer(); } if (J.vivant(jet)) sous.textContent = f.fini ? 'C’est vide.' : 'Aplomb vérifie que c’est vide' + '.'.repeat(1 + (f.nb >> 4) % 3); }, fin: (f) => { if (J.vivant(jet)) { film = f; passer(); } }, erreur: (e) => { console.error(e); if (J.vivant(jet)) { if (patiente) patiente.fin(); voile.style.display = ''; sous.textContent = 'Le camion a calé. Reviens au bureau.'; J.bouton(voile, 'bf-jaune', 'Retour', () => J.aller('bureau')); } } });
     film = travail.film;
     await new Promise((r) => setTimeout(r, 0)); if (!J.vivant(jet)) return;
     s = J.scene(); J.toile(true); await J.preparerScene(); if (!J.vivant(jet)) return;
     /* même cadrage qu'en préparation : rien ne saute au moment de tirer */
     s.libre = null; s.marge(J.marge || { haut: 40, bas: 40, gauche: 40, droite: 40 }); s.coupe(S, charges.filter((c) => c.type !== 'souffle'), null, J.decorNeuf(s, m, S)); J.accessoires(s, m, S); s.plan('coupe'); monte = true; passer();
-  })().catch((e) => { console.error(e); sous.textContent = 'Le camion a calé.'; J.bouton(voile, 'bf-jaune', 'Retour', () => J.aller('bureau')); });
+  })().catch((e) => { console.error(e); if (patiente) patiente.fin(); voile.style.display = ''; sous.textContent = 'Le camion a calé.'; J.bouton(voile, 'bf-jaune', 'Retour', () => J.aller('bureau')); });
   J.bouton(racine, 'bf-rond bf-coin-g', J.icones.retour, () => J.retourPrepa(a), 'Retour');
-  return { quitter() { minut.forEach(clearTimeout); if (!fini && travail) travail.arreter(); oiseau.remove(); }, image(dt) { if (monte && s.S === S && !s.leFilm) s.dessiner(dt); } };
+  return { quitter() { minut.forEach(clearTimeout); if (!fini && travail) travail.arreter(); oiseau.remove(); }, image(dt) { /* pendant qu'on patiente, le dessin laisse la place au calcul */ if (monte && s.S === S && !s.leFilm && !(patiente && dessine)) { s.dessiner(dt); dessine = true; } } };
 };
 J.retourPrepa = (a) => { if (a.regarder != null) J.aller('titre'); else if (a.souffle) J.aller('constructeur'); else J.aller('prepa', a.libre ? { libre: true } : { mission: a.mission }); };
 
@@ -200,7 +218,7 @@ const CAMERAS = [['auto', 'Au choix du chef'], ['large', 'De loin'], ['pied', 'A
 E.spectacle = function (racine, a, jet) {
   const m = a.mission, s = J.scene(), S = a.S, film = a.film; J.toile(true); s.libre = null; /* la scène existe déjà : le tir l'a montée */
   if (a.souffle) { film.charges = []; film.evenements = film.evenements.filter((e) => e.type !== 'charge'); }
-  let annonce = false, t = 0, joue = false, lent = false, cam = 'auto', pret = false, ie = 0, devisMontre = false, plan = '', dernierChoc = -9, grondé = false;
+  let attendait = false, annonce = false, t = 0, joue = false, lent = false, cam = 'auto', pret = false, ie = 0, devisMontre = false, plan = '', dernierChoc = -9, grondé = false;
   const attente = J.attente('La poussière se prépare…'); racine.classList.add('bf-attend');
   const haut = el('div', 'bf-haut', null, racine);
   J.bouton(haut, 'bf-rond', J.icones.retour, () => J.retourPrepa(a), 'Retour');
@@ -208,6 +226,7 @@ E.spectacle = function (racine, a, jet) {
   J.boutonSon(haut);
   const cams = el('div', 'bf-cameras', null, racine), bcam = {};
   for (const [id, nom] of CAMERAS) bcam[id] = J.bouton(cams, 'bf-rond' + (id === cam ? ' bf-actif' : ''), J.icones[id], () => { cam = id; for (const k in bcam) bcam[k].classList.toggle('bf-actif', k === id); }, nom);
+  const pigeon = el('div', 'bf-patience', 'Le pigeon vérifie encore…', racine); pigeon.style.display = 'none';
   const bas = el('div', 'bf-magneto', null, racine);
   const bj = J.bouton(bas, 'bf-rond bf-jaune', J.icones.pause, () => { if (t >= s.duree - .05) { rembobiner(); joue = true; } else joue = !joue; maj(); }, 'Lecture, pause');
   J.bouton(bas, 'bf-rond', J.icones.revoir, () => { rembobiner(); joue = true; maj(); }, 'Revoir');
@@ -242,9 +261,10 @@ E.spectacle = function (racine, a, jet) {
   })().catch((e) => { console.error(e); attente.texte('Le projecteur a calé.'); });
   J._lecture = () => ({ t, duree: s.duree, pret, joue, voir(x) { joue = false; placer(x); maj(); }, camera(c) { cam = c; }, devis: montrerDevis });
   return {
-    quitter() { J._lecture = null; if (BF.son) { BF.son.taire(); BF.son.film(null); } if (!film.fini && a.travail) a.travail.arreter(); },
+    quitter() { J._lecture = null; if (!film.fini && a.travail) a.travail.arreter(); J.liberer(); },
     image(dt) {
       if (!pret) return; const av = t, complet = s.avancer(6) >= 1 && film.fini !== false, limite = complet ? s.duree : Math.max(0, Math.min(s.duree, s.disponible - .05));
+      const rattrape = joue && !complet && t + dt > limite; if (rattrape !== attendait) { attendait = rattrape; pigeon.style.display = rattrape ? '' : 'none'; }
       if (joue) { t = Math.max(t, Math.min(limite, t + dt * (lent ? .25 : 1))); if (t >= s.duree) { joue = false; maj(); }
         /* le devis arrive quand tout est tombé ; la poussière retombe derrière */
         const fin = film.bilan ? Math.min(s.duree, film.bilan.duree + 3) : 1e9; if (t >= fin && !annonce) { annonce = true; if (a.regarder != null) setTimeout(() => { if (J.vivant(jet)) J.regarder(a.regarder + 1); }, 2500); else if (!devisMontre) { devisMontre = true; if (!racine.querySelector('.bf-devis')) { racine.classList.add('bf-au-devis'); J.devis(racine, a, () => { rembobiner(); joue = true; maj(); }); } } } }

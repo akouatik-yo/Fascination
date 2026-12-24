@@ -1,5 +1,5 @@
 /* Le Blob · Saint-Flocon : essais de la partie dans Node, vrai bourg (sans dessin) et monstre simplifié.
-   node essais-jeu.mjs [nombre de graines = 100] [--journal] */
+   node essais-jeu.mjs [nombre de graines = 100] [--journal] [--profil=moyen,rien] [--debut=51] : les graines sont indépendantes, on peut lancer les morceaux en parallèle */
 import fs from 'node:fs'; import vm from 'node:vm'; import path from 'node:path'; import { fileURLToPath } from 'node:url';
 const ICI = path.dirname(fileURLToPath(import.meta.url)), lire = (f) => vm.runInThisContext(fs.readFileSync(path.join(ICI, f), 'utf8'), { filename: f });
 /* un faux pinceau : le bourg se peint, personne ne regarde */
@@ -10,6 +10,8 @@ globalThis.document = { createElement() { const c = { width: 300, height: 150, s
 globalThis.BL = {};
 ['../refuge/vendor/three.min.js', 'bl-bourg-outils.js', 'bl-bourg-peint.js', 'bl-bourg-bati.js', 'bl-bourg-plan.js', 'bl-bourg-objets.js', 'bl-bourg.js', 'bl-jeu-textes.js', 'bl-jeu.js', 'bl-jeu-faux.js'].forEach(lire);
 const BL = globalThis.BL, N = +(process.argv[2] || 100), JOURNAL = process.argv.includes('--journal');
+const option = (nom) => (process.argv.find((a) => a.startsWith('--' + nom + '=')) || '').split('=')[1];
+const DEBUT = +(option('debut') || 1), PROFILS = (option('profil') || 'moyen,rien,secours,gelée').split(',');
 let fautes = 0; const faute = (t) => { fautes++; console.log('FAUTE : ' + t); };
 
 /* les textes tiennent-ils dans leurs cases ? */
@@ -50,9 +52,9 @@ function partie(graine, profil) {
   return { fini: j.fini, t: j.t, buts, bulles, types, vMin, V: m.volume, rates: j.stats['ratés'] || [], aides: j.stats.aides, evts: j.evenements.length, extraits: Object.keys(j.extraits), bilan: j.bilan() };
 }
 
-for (const profil of ['moyen', 'rien', 'secours', 'gelée']) {
+for (const profil of PROFILS) {
   const n = profil === 'moyen' ? N : Math.max(5, N / 5 | 0), R = [], t0 = Date.now();
-  for (let g = 1; g <= n; g++) { const r = partie(g, profil); R.push(r); if (!r.fini) faute(profil + ' graine ' + g + ' : pas fini à ' + r.t.toFixed(0) + ' s, but ' + r.buts.at(-1)); if (r.vMin < 29.9) faute(profil + ' graine ' + g + ' : sous 30 cm³'); }
+  for (let g = DEBUT; g < DEBUT + n; g++) { const r = partie(g, profil); R.push(r); if (!r.fini) faute(profil + ' graine ' + g + ' : pas fini à ' + r.t.toFixed(0) + ' s, but ' + r.buts.at(-1)); if (r.vMin < 29.9) faute(profil + ' graine ' + g + ' : sous 30 cm³'); }
   const T = R.map((r) => r.t).sort((a, b) => a - b), med = T[T.length >> 1];
   console.log(`\n== robot « ${profil} » : ${n} graines, ${R.filter((r) => r.fini).length} finies ; durée min ${(T[0] / 60).toFixed(1)} / médiane ${(med / 60).toFixed(1)} / max ${(T.at(-1) / 60).toFixed(1)} min ; calcul ${((Date.now() - t0) / n).toFixed(0)} ms par partie`);
   const par = {}; for (const r of R) for (const [id, d] of r.buts) (par[id] = par[id] || []).push(d);

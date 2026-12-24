@@ -2,21 +2,22 @@
 
 À relire à chaque reprise ; tenir sous 12 Ko : ce qui est fini part dans `archives/`, les décisions dans `decisions.md`. Historiques (par grep seulement) : `archives/en-cours-jusqu-au-23-12.md`, `archives/en-cours-23-12-17h.md`, `archives/en-cours-24-12-2h.md`, `archives/en-cours-24-12-10h.md`.
 
-maj : 24/12/2026 14:18 (Paris)
+maj : 24/12/2026 14:46 (Paris)
 
 ## 0. EN CE MOMENT (24/12, 14 h 20)
-Le commanditaire essaie la v9 de son côté. Il va confier le MODULE SUIVANT juste après le compactage : lui poser toutes les questions de goût d'un coup (groupes de quatre), puis travailler en autonomie. Quota d'images épuisé jusqu'au 26/12 à 23 h : choisir un style où tout se modèle et se peint par le code (la maquette de Saint-Flocon l'a réussi du premier coup).
+Le commanditaire essaie la v9 de son côté. Il va confier le MODULE SUIVANT : lui poser toutes les questions de goût d'un coup (groupes de quatre), puis travailler en autonomie. Quota d'images épuisé jusqu'au 26/12 à 23 h : choisir un style où tout se modèle et se peint par le code (la maquette de Saint-Flocon l'a réussi du premier coup).
 
 ### Trois agents au travail (identifiants : scratchpad `INDEX.md`, dernière section)
 1. **S, URGENT, rendu 15 h 30 : scintillement** des ombres et de certains sujets dans La Maison Patatras et Badaboum & Fils, sur la vraie tablette, MÊME QUAND RIEN NE BOUGE (danger pour les personnes photosensibles) ; plus le crénelage. 60 images/s mesurées : pas un manque de puissance. Brief : scratchpad `scintille/BRIEF.md`. Détecteur : `outils/commun/verif-scintille.cjs`. Tant que ce n'est pas réglé et essayé par lui : il n'ouvre pas ces deux modules, aucun APK. Livrer ensuite les HTML corrigés (et la page `?diag` si la cause n'est que supposée).
-2. **O, 16 h 15 : le monstre dans le bourg** (`bl-monstre*.js`, `banc-monstre.html`). Fluidité déjà gagnée : 25 puis 41 à 46 images/s sur la tablette (décor immobile gardé).
-3. **J, 16 h 15 : le jeu de Saint-Flocon** (`bl-scene-flocon.js`, `bl-jeu*.js`).
+2. **O (Opus), 16 h 15** : gros monstre au bourg, cohésion (une masse bombée, pas une crêpe) et découpes des façades (un seul contour). Le reste du monstre est jugé très bon sur film, film et `blob-mesure-bourg.html` livrés à 14 h 35.
+3. **K (Sonnet), 16 h 30** : bande-annonce, affiche, sons du bourg (scratchpad `blob/BRIEF-4.md`).
+J a fini : la partie de Saint-Flocon se joue de bout en bout (160 parties automatiques, `essais-jeu.mjs`, à lancer par morceaux : `--profil=`, `--debut=`). Écart au choix du commanditaire à lui signaler à la livraison : pas de bascule « vrai blob » à Saint-Flocon.
 
 ### Le Blob (`briques/blob/`, globale `BL`)
 Choix, règles, briefs, défauts : scratchpad `blob/` (CHOIX, COMMUN, BRIEF-1 à 3, DEFAUTS). Interfaces : `briques/blob/CONTRAT.md` ; papier : `SAINT-FLOCON.md` (validé ; missions et séance automatique coupées).
 - **Finis et livrés en HTML provisoire à 14 h 15** : à nourrir, labyrinthe, trains, chacun en gélatine ou en vrai blob, avec bascule. Le bourg (maquette 1962) est fini et adoré.
 - Consistance de la gélatine VALIDÉE sur la tablette : ne plus y toucher.
-- Reste : juger O et J sur film ; puis agent K (Sonnet) : `bl-cinema.js` (bande-annonce de 25 s), `bl-affiche.js`, sons du bourg ; cicatrice de coupe ; relecteur neuf au doigt ; livraison HTML ; écran d'attente ; boutique (`futur:blob` dans `boutique/scenes/notes.json`, puis `empaqueter.mjs`) ; parcours 19 du robot ; `BRIQUES.md`, `CREDITS.md`.
+- Reste après O et K : `construire.mjs`, relecteur neuf au doigt ; livraison HTML ; écran d'attente ; boutique (`futur:blob` dans `boutique/scenes/notes.json`, puis `empaqueter.mjs`) ; parcours 19 du robot ; `BRIQUES.md`, `CREDITS.md`.
 - Non vérifié : labyrinthe, trains et bascule sur la tablette ; tous les sons.
 
 ## 1. La v9 (livrée le 24/12 à 10 h 05) : on attend ses essais complets

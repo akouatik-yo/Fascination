@@ -20,3 +20,4 @@ Rendu : `r = BL.gelRendu(gl|renderer, {qualite})` ; `r.dessiner({camera, fond, p
 ## 4. Saint-Flocon (papier : `SAINT-FLOCON.md`) — même gélatine, autre échelle, dans un bourg de solides
 
 ## Ajouts
+- 10:43 D : `SAINT-FLOCON.md` écrit. Pour G (vague 2) : rayon des particules réglable avec le volume (n fixe) ; solides avec jour de 1 cm sous une boîte ; adhérence aux façades sous le doigt ; positions des particules relisibles/rejouables (extraits de 3 s, Int16).

@@ -1,7 +1,7 @@
 /* Le Blob · la maille du corps : points irréguliers (disques de Poisson) reliés par Delaunay.
  * Une maille irrégulière évite les escaliers et les angles à 45° d'une grille : les veines prennent la direction qu'elles veulent.
  * Script classique, sans DOM (page, travailleur, Node). Écrit pour ce module. */
-(function (racine) {
+(function (fabrique, racine) { fabrique(racine); racine.BL.fabriques = racine.BL.fabriques || {}; racine.BL.fabriques.maille = fabrique; })(function (racine) {
   'use strict';
   const BL = racine.BL = racine.BL || {};
 
@@ -53,7 +53,9 @@
       }
       if (!mis) { vifs[k] = vifs[vifs.length - 1]; vifs.pop(); }
     }
-    return { X, Z };
+    // points rangés par bandes : deux voisins sur le plateau sont voisins en mémoire (la simulation y gagne un tiers)
+    const cle = (i) => { const b = (Z[i] / (3 * r)) | 0; return b * 1e6 + (b & 1 ? l - X[i] : X[i]) * 1000; }, o = X.map((_, i) => i).sort((a, b) => cle(a) - cle(b));
+    return { X: o.map((i) => X[i]), Z: o.map((i) => Z[i]) };
   }
 
   /* Delaunay par insertion (marche + bascule de Lawson). Rend les triangles et leurs voisins. */
@@ -123,6 +125,10 @@
     for (let i = 0; i < n; i++) deb[i + 1] += deb[i];
     const pl = deb.slice(), vois = new Int32Array(2 * ne), ar = new Int32Array(2 * ne);
     for (let e = 0; e < ne; e++) { const a = ea[e], b = eb[e]; vois[pl[a]] = b; ar[pl[a]++] = e; vois[pl[b]] = a; ar[pl[b]++] = e; }
+    for (let i = 0; i < n; i++) {                        // voisins rangés en tournant autour du point (test de continuité du corps)
+      const L = []; for (let k = deb[i]; k < deb[i + 1]; k++) L.push([Math.atan2(z[vois[k]] - z[i], x[vois[k]] - x[i]), vois[k], ar[k]]);
+      L.sort((u, v) => u[0] - v[0]); L.forEach((u, k) => { vois[deb[i] + k] = u[1]; ar[deb[i] + k] = u[2]; });
+    }
     const cel = new Int32Array(3 * nx * nz).fill(-1), poids = new Float32Array(3 * nx * nz), cx = l / nx, cz = p / nz;
     for (let t = 0; t < D.nt; t++) {
       const a = T[3 * t], b = T[3 * t + 1], c = T[3 * t + 2]; if (a >= n || b >= n || c >= n) continue;
@@ -145,4 +151,4 @@
     return { n, ne, x, z, ea, eb, deb, vois, ar, cel, poids };
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = BL;
-})(typeof globalThis !== 'undefined' ? globalThis : this);
+}, typeof globalThis !== 'undefined' ? globalThis : this);

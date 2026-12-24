@@ -82,7 +82,15 @@ BF.ecrans.constructeur = function (racine, a, jet) {
     const trous = new Set(e.trous);
     for (const acc of S0.accroches) if (acc.genre === 'poteau' || acc.genre === 'noyau') { if (acc.genre === 'noyau') continue; const vide = trous.has(acc.id); const n = el('button', 'bf-poteau' + (vide ? ' bf-vide' : ''), vide ? '+' : '', calque); n.type = 'button'; n.setAttribute('aria-label', (vide ? 'Remettre ' : 'Enlever ') + acc.id); n.addEventListener('click', () => { J.son(vide ? 'pose' : 'petit'); changer({ trous: vide ? e.trous.filter((x) => x !== acc.id) : [...e.trous, acc.id] }); if (!J.lire('dit:poteau', false)) { J.garder('dit:poteau', true); J.bulle('« Maman. Il portait quelque chose. »', { qui: 'placide', pose: 'panique' }); } }); croix.push({ n, acc }); }
   }
+  /* les points sont trop serrés pour le doigt : on vise le plus proche (44 × 44), on glisse au besoin, on lâche */
+  const visee = el('div', 'bf-visee', null, calque), viseur = el('div', 'bf-viseur', '<span></span>', calque); let vise = null;
+  const chercher = (ev) => { const z = S.boite.z1 + .5; let q = null, d = 44; for (const c of croix) { const p = s.ecran(c.acc.x, c.acc.y, z), k = Math.hypot(p.x - ev.clientX, p.y - ev.clientY); if (k < d) { d = k; q = { c, p }; } } vise = q && q.c; viseur.style.display = q ? 'flex' : 'none'; if (q) { viseur.style.transform = `translate(${q.p.x}px, ${q.p.y}px)`; const vide = e.trous.includes(q.c.acc.id); viseur.classList.toggle('bf-vide', vide); viseur.firstChild.textContent = vide ? 'Remettre' : 'Enlever'; } };
+  visee.addEventListener('pointerdown', (ev) => { if (!pret) return; visee.setPointerCapture(ev.pointerId); chercher(ev); });
+  visee.addEventListener('pointermove', (ev) => { if (visee.hasPointerCapture(ev.pointerId)) chercher(ev); });
+  const lacher = (ev) => { const c = vise; vise = null; viseur.style.display = 'none'; if (c && ev.type === 'pointerup') c.n.click(); };
+  visee.addEventListener('pointerup', lacher); visee.addEventListener('pointercancel', lacher);
   function suivre() {
+    { const z0 = S0.boite.z1 + .5, p = s.ecran(S0.boite.x0, S0.boite.y1, z0), q = s.ecran(S0.boite.x1, 0, z0); Object.assign(visee.style, { display: e.genre === 'cheminee' ? 'none' : 'block', left: p.x - 24 + 'px', top: p.y - 14 + 'px', width: q.x - p.x + 48 + 'px', height: q.y - p.y + 36 + 'px' }); }
     const z = S.boite.z1 + .5; for (const c of croix) { const p = s.ecran(c.acc.x, c.acc.y, z); c.n.style.transform = `translate(${p.x}px, ${p.y}px)`; }
     const toit = s.ecran((S0.boite.x0 + S0.boite.x1) / 2, S0.boite.y1, z), cote = s.ecran(S0.boite.x1, S0.boite.y1 * .45, z);
     plusH.style.left = borne(toit.x, 80, innerWidth - 80) + 'px'; plusH.style.top = borne(toit.y - (J.petit() ? 50 : 62), J.petit() ? 72 : 90, innerHeight - 120) + 'px';

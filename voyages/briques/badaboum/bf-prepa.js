@@ -46,6 +46,7 @@ BF.ecrans.prepa = function (racine, a, jet) {
   const levier = el('div', 'bf-levier', LEVIER + '<span>Tire !</span>', poste), poignee = levier.querySelector('.bf-poignee');
   const anneau = el('div', 'bf-anneau', null, calque), bulleP = el('div', 'bf-portee', null, calque), menu = el('div', 'bf-menu', null, racine), fantome = el('img', 'bf-fantome', null, racine); fantome.alt = '';
   const indice = el('div', 'bf-anneau bf-indice', null, calque);
+  const but = J.zone(m, S), trou = but ? el('div', 'bf-trou', '<span>' + (m.zoneAbs ? 'le champ' : 'le trou') + '</span>', calque) : null;
 
   /* ─── état ─── */
   const reste = (type) => (m.stock[type] || 0) - charges.filter((c) => c.type === type).length;
@@ -83,6 +84,7 @@ BF.ecrans.prepa = function (racine, a, jet) {
   /* le rendu range ses charges par heure et écarte les voisines : on lit leur place chez lui */
   function place(i) { const ordre = charges.map((c, k) => ({ c, k, t: auSignal(c) ? 0 : c.t })).sort((p, q) => p.t - q.t), r = ordre.findIndex((o) => o.k === i), q = s.posees && s.posees.length === charges.length ? s.posees[r] : null; return q ? s.ecran(q.m.position.x, q.m.position.y, q.m.position.z) : ou(BF.accroche(S, charges[i].accroche)); }
   function suivre() {
+    if (trou) { const z = S.boite.z1 + .5, p = s.ecran(Math.max(but.x0, S.boite.x1 + .6), 0, z), q = s.ecran(but.x1, 0, z), x0 = borne(p.x, 0, innerWidth - 70), x1 = borne(q.x, x0 + 60, innerWidth - (J.petit() ? 130 : 160)); trou.style.transform = `translate(${x0}px, ${p.y + 3}px)`; trou.style.width = Math.max(60, x1 - x0) + 'px'; }
     charges.forEach((c, i) => { const q = cibles[i]; if (!q) return; const p = place(i); q.style.transform = `translate(${p.x}px, ${p.y}px)`; });
     if (indice.style.display === 'block') { const p = ou(BF.accroche(S, m.demo[0].accroche)); indice.style.transform = `translate(${p.x}px, ${p.y}px)`; }
     if (choisi >= 0 && charges[choisi] && menu.classList.contains('bf-vu')) { const p = place(choisi); const w = menu.offsetWidth || 120; menu.style.left = borne(p.x - w / 2, 8, innerWidth - w - 8) + 'px'; menu.style.top = (p.y > 150 ? p.y - 96 : p.y + 40) + 'px'; }
@@ -104,7 +106,7 @@ BF.ecrans.prepa = function (racine, a, jet) {
     anneau.style.display = 'block'; anneau.style.transform = `translate(${p.x}px, ${p.y}px)`;
     const sourd = d.classe && acc.classe && !BF.coupe(type, acc.classe), lourd = type === 'costaude' && acc.genre === 'dalle';
     anneau.classList.toggle('bf-non', !!sourd);
-    bulleP.innerHTML = (acc.classe ? `<b>${acc.classe}</b>` : `<b>${acc.genre === 'toit' ? 'toit' : 'sol'}</b>`) + (k != null ? `<span>porte ${Math.round(k * 100)} %</span><u><s style="width:${Math.round(k * 100)}%;background:${k > .7 ? '#e2553c' : k > .4 ? '#f2b52a' : '#6fb04a'}"></s></u>` : '') + (sourd ? '<em>trop gros pour elle</em>' : lourd ? '<em>elle passera au travers</em>' : '');
+    bulleP.innerHTML = (acc.classe ? `<b>${{ S: 'mince', M: 'moyen', L: 'gros' }[acc.classe] || acc.classe}</b>` : `<b>${acc.genre === 'toit' ? 'toit' : 'sol'}</b>`) + (k != null ? `<span>porte ${Math.round(k * 100)} %</span><u><s style="width:${Math.round(k * 100)}%;background:${k > .7 ? '#e2553c' : k > .4 ? '#f2b52a' : '#6fb04a'}"></s></u>` : '') + (sourd ? '<em>trop gros pour elle</em>' : lourd ? '<em>elle passera au travers</em>' : '');
     bulleP.style.display = 'block'; const w = bulleP.offsetWidth; bulleP.style.transform = `translate(${borne(p.x + 30 + w > innerWidth - 8 ? p.x - 30 - w : p.x + 30, 8, innerWidth - w - 8)}px, ${borne(p.y - 74, 8, innerHeight - 90)}px)`;
   }
   /* ─── prendre et poser ─── */
@@ -126,7 +128,7 @@ BF.ecrans.prepa = function (racine, a, jet) {
     const fin = (ev) => {
       noeud.removeEventListener('pointermove', mv); noeud.removeEventListener('pointerup', fin); noeud.removeEventListener('pointercancel', fin);
       fantome.style.display = 'none'; montrerPortee(null);
-      if (!bouge) { if (index >= 0) { choisi = choisi === index ? -1 : index; arme = null; dessinerPalette(); dessinerCalque(); dessinerMenu(); dessinerTemps(); J.son('clic'); } else { arme = arme === type ? null : type; choisi = -1; fermerMenu(); dessinerPalette(); J.son('clic'); if (arme) J.bulle('« ' + (BF.charges[type].pose || '').replace(/^« |»$/g, '') + ' »', { duree: 2600 }); } return; }
+      if (!bouge) { if (index >= 0) { choisi = choisi === index ? -1 : index; arme = null; dessinerPalette(); dessinerCalque(); dessinerMenu(); dessinerTemps(); J.son('clic'); } else { arme = arme === type ? null : type; choisi = -1; fermerMenu(); dessinerPalette(); J.son('clic'); if (arme) J.bulle('<b>' + BF.charges[type].nom + '.</b> « ' + (BF.charges[type].pose || '').replace(/^« |»$/g, '') + ' » Touche où la mettre.', { duree: 3600 }); } return; }
       if (ev.type === 'pointercancel') { tout(); return; }
       if (index < 0) { if (cible) poser(type, cible); }
       else if (cible) { const autre = charges.findIndex((c, i) => i !== index && c.accroche === cible.id); if (autre >= 0) charges[autre].accroche = charges[index].accroche; charges[index].accroche = cible.id; choisi = -1; J.son('pose'); noter(); }
@@ -138,10 +140,14 @@ BF.ecrans.prepa = function (racine, a, jet) {
     const d = BF.charges[type], deja = charges.findIndex((c) => c.accroche === acc.id), t = deja >= 0 ? charges[deja].t : 0;
     if (deja >= 0) charges.splice(deja, 1);
     const c = { accroche: acc.id, type, t, id: suite++ }; if (d.fleche) c.sens = acc.x < (S.boite.x0 + S.boite.x1) / 2 ? 'gauche' : 'droite';
+    const premiere = !J.lire('appris', false);
     charges.push(c); oterMain(); J.son('pose'); if (J.sonne()) BF.son.voix(type); J.garder('appris', true);
     choisi = d.fleche || d.double ? charges.length - 1 : -1; if (reste(type) <= 0) arme = null;
     if (d.double) { c.attendVers = true; J.bulle('« On se voit d’ici. » Touche la seconde pièce.'); }
-    if (!d.double && !J.lire('dit:' + type, false)) { J.garder('dit:' + type, true); J.bulle('« ' + d.pose.replace(/^« |»$/g, '') + ' »', { duree: 2600 }); }
+    const paquet = charges.filter((q) => !auSignal(q) && Math.abs(q.t - c.t) < .05).length > 1;
+    if (!d.double && premiere) J.bulle('En bas, son heure : glisse-la. À droite, tire le levier vers le bas.', { duree: 5500 });
+    else if (!d.double && paquet && !J.lire('dit:paquet', false)) { J.garder('dit:paquet', true); J.bulle('En bas, touche le paquet : chacune peut avoir son heure.', { duree: 4500 }); }
+    else if (!d.double && !J.lire('dit:' + type, false)) { J.garder('dit:' + type, true); J.bulle('« ' + d.pose.replace(/^« |»$/g, '') + ' »', { duree: 2600 }); }
     noter();
   }
   function toucher(e) {
@@ -247,7 +253,7 @@ BF.ecrans.prepa = function (racine, a, jet) {
     loupe.innerHTML = h + '</div>'; loupe.classList.add('bf-vu'); const w = loupe.offsetWidth; loupe.style.left = borne(x - w / 2, 8, innerWidth - w - 8) + 'px'; loupe.style.bottom = (temps.offsetHeight + 8) + 'px';
   }
   function ecouter() {
-    if (ecoute) return finEcoute(); if (!charges.length) return; fermerMenu(); bEc.classList.add('bf-actif');
+    if (ecoute) return finEcoute(); if (!charges.length) { J.bulle('« Rien à écouter. Glisse d’abord une charge sur un poteau. »', { qui: 'placide' }); return; } fermerMenu(); bEc.classList.add('bf-actif');
     ecoute = { t: -.35, liste: charges.map((c, i) => ({ i, t: c.t + (BF.charges[c.type].retard ? 1.2 : 0), type: c.type })).sort((p, q) => p.t - q.t), n: 0 };
   }
   function finEcoute() { if (!ecoute) return; ecoute = null; bEc.classList.remove('bf-actif'); curseur.style.display = 'none'; }
@@ -300,6 +306,27 @@ BF.ecrans.prepa = function (racine, a, jet) {
     if (mil - demi > gauche && mil + demi < droite) { r.y0 = ye; r.x0 = sx; r.x1 = innerWidth - sx; }
     libre0 = r; vue.z = 1; vue.x = vue.y = 0; appliquer();
   }
+  /* la rue au téléphone : une petite carte, un ouvrage à la fois */
+  const ouvrages = J.petit() && S.groupes && S.groupes.rue1 ? Object.keys(S.groupes).filter((k) => /^rue\d$/.test(k)).sort().map((k) => { const b = { x0: 1e9, x1: -1e9, y1: 0 }; for (const e of S.elements) if (e.groupe === k) { const l = (e.l || 1) / 2; b.x0 = Math.min(b.x0, e.x - l); b.x1 = Math.max(b.x1, e.x + l); b.y1 = Math.max(b.y1, e.y + (e.h || 1) / 2); } return b; }) : [];
+  let carte = null, ouvrage = J.ouvrage || 0;
+  if (ouvrages.length) {
+    carte = el('div', 'bf-carte-rue', null, racine);
+    const hm = Math.max(...ouvrages.map((b) => b.y1));
+    ouvrages.forEach((b, k) => { const q = J.bouton(carte, '', `<i style="height:${Math.round(8 + b.y1 / hm * 22)}px"></i><b>${k + 1}</b>`, () => { if (pret) { oterMain(); montrerOuvrage(ouvrage === k ? -1 : k); } }, 'Ouvrage ' + (k + 1)); if (k === 3) el('u', null, null, carte).title = 'Odette'; });
+  }
+  function montrerOuvrage(k) {
+    if (!carte) return; ouvrage = J.ouvrage = k; [...carte.querySelectorAll('button')].forEach((q, i) => q.classList.toggle('bf-actif', i === k));
+    vue.z = 1; vue.x = vue.y = 0; appliquer(); s.dessiner(0);
+    if (k >= 0) {
+      /* la caméra n'est pas tout à fait à l'échelle : on approche, on mesure, on corrige */
+      const R2 = libre0, b = ouvrages[k], z1 = S.boite.z1 + .5, lire = () => [s.ecran(b.x0 - 2, b.y1 + 3, z1), s.ecran(b.x1 + 2, 0, z1)];
+      for (let n = 0; n < 4; n++) {
+        const [p, q] = lire(), r = Math.min((R2.x1 - R2.x0) / (q.x - p.x), (R2.y1 - R2.y0 - 22) / (q.y - p.y)), z = borne(vue.z * r, 1, zMax), f = z / vue.z, cx = (R2.x0 + R2.x1) / 2, cy = R2.y1 - 20;
+        vue.x = cx - ((p.x + q.x) / 2 - vue.x) * f; vue.y = cy - (q.y - vue.y) * f; vue.z = z; appliquer(); s.dessiner(0);
+      }
+    }
+    suivre();
+  }
   if (BF.prechauffer) BF.prechauffer(); /* le travailleur du tir est gardé prêt */
   (async () => {
     /* l'attente se peint d'abord ; la scène (longue la première fois) se monte derrière elle */
@@ -307,7 +334,10 @@ BF.ecrans.prepa = function (racine, a, jet) {
     await J.preparerScene(); await J.chargerPlanche(); if (!J.vivant(jet)) return;
     const cs = libre ? 'libre:' + JSON.stringify([m.structure, m.params, m.trous]) : m.id;
     s.coupe(S, [], null, J.decorNeuf(s, m, S)); J.accessoires(s, m, S);
-    pret = true; if (fiche.classList.contains('bf-ouverte')) repli = setTimeout(() => fiche.classList.remove('bf-ouverte'), 6000); J.analyser(cs, S).then((r) => { if (!J.vivant(jet)) return; an = r; s.analyse(r); }); dessinerPalette(); cadre(); tout(); s.dessiner(0); suivre(); attente.fin(); montrerMain();
+    pret = true; if (fiche.classList.contains('bf-ouverte')) repli = setTimeout(() => fiche.classList.remove('bf-ouverte'), 6000); J.analyser(cs, S).then((r) => { if (!J.vivant(jet)) return; an = r; s.analyse(r); }); dessinerPalette(); cadre(); tout(); s.dessiner(0); suivre(); attente.fin(); if (carte) montrerOuvrage(ouvrage); montrerMain();
+    if (main) J.bulle('Glisse la charge sur un poteau.', { duree: 6000, cls: 'bf-aide' });
+    else if (carte && !J.lire('dit:carte', false)) { J.garder('dit:carte', true); J.bulle('La carte, en haut, saute d’un ouvrage à l’autre.', { duree: 5000 }); }
+    else if (!carte && S.boite.x1 - S.boite.x0 > 150 && !J.lire('dit:zoom', false)) { J.garder('dit:zoom', true); J.bulle('Tout petit ? Écarte deux doigts sur le dessin.', { duree: 5000 }); }
     /* le fils souffle la réponse après cinq échecs */
     const ech = libre ? 0 : J.lire('echecs:' + m.id, 0);
     if (ech >= 5 && m.demo && !charges.length) { poser(m.demo[0].type, BF.accroche(S, m.demo[0].accroche)); J.bulle('« Pardon. » La première est posée.', { qui: 'placide', pose: 'regarde' }); }
@@ -318,7 +348,7 @@ BF.ecrans.prepa = function (racine, a, jet) {
   return {
     quitter() { J._prepa = null; if (s) s.humeurCharge = null; clearTimeout(repli); finEcoute(); },
     image(dt) { if (!pret) return; if (ecoute) battre(dt); retard += dt; if (retard < .031) return; s.dessiner(retard); retard = 0; suivre(); },
-    taille() { if (!pret) return; cadre(); oterMain(); s.dessiner(0); tout(); },
+    taille() { if (!pret) return; cadre(); oterMain(); if (carte) montrerOuvrage(ouvrage); s.dessiner(0); tout(); },
   };
 };
 })(typeof window !== 'undefined' ? window : globalThis);

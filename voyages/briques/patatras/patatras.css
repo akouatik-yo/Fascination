@@ -132,7 +132,7 @@ body { font-family: "Lilita One", "Arial Black", sans-serif; color: var(--encre)
 .mp-barre-atelier .mp-rond:nth-child(3) { margin-right: auto; }
 .mp-barre-atelier .mp-plaque { font-size: 16px; padding: 4px 16px; }
 .mp-bac { position: absolute; left: 0; top: 0; bottom: 0; width: 232px; box-sizing: border-box; pointer-events: auto; display: flex; flex-direction: column; background: #8a5630 repeating-linear-gradient(0deg, rgba(0, 0, 0, .14) 0 3px, transparent 3px 74px); border-right: 5px solid var(--encre); box-shadow: 6px 0 0 var(--ombre); }
-.mp-familles { display: grid; grid-template-columns: repeat(5, 1fr); gap: 1px; padding: 6px 3px 0; }
+.mp-familles { display: grid; grid-template-columns: repeat(5, 1fr); gap: 0; padding: 6px 0 0; }
 .mp-famille { min-height: 46px; padding: 2px; border: 2.5px solid var(--encre); border-bottom: 0; border-radius: 10px 10px 0 0; background: var(--bois2); cursor: pointer; opacity: .85; }
 .mp-famille img, .mp-famille svg { width: 100%; height: 34px; object-fit: contain; display: block; }
 .mp-famille { border-bottom: 2.5px solid var(--encre); border-radius: 9px; margin-bottom: 2px; }
@@ -179,11 +179,13 @@ body { font-family: "Lilita One", "Arial Black", sans-serif; color: var(--encre)
 .mp-main { position: absolute; width: 74px; height: 74px; margin: -4px 0 0 -26px; pointer-events: none; animation: mp-montre 1.5s ease-in-out infinite; filter: drop-shadow(3px 5px 0 var(--ombre)); } .mp-main svg { width: 100%; height: 100%; }
 .mp-perles, .mp-cartel { transition: opacity .5s; }
 .mp-action .mp-perles, .mp-action .mp-cartel { opacity: 0; }
+/* la carte de fin tient le haut : le cartel ne dépasse pas dessous */
+#mp:has(.mp-fin h2) > .mp-cartel { visibility: hidden; }
 @keyframes mp-bat { 0% { scale: .55; opacity: 0; } 25% { opacity: 1; } 100% { scale: 1.35; opacity: 0; } }
 @keyframes mp-montre { 0%, 100% { translate: 8px 22px; scale: 1; } 45%, 60% { translate: 0 0; scale: .9; } }
 
 /* la porte d'entrée et la machine de toute la maison */
-.mp-porte { z-index: 2; border-radius: 40% 40% 0 0; }
+.mp-porte { min-width: 44px; z-index: 2; border-radius: 40% 40% 0 0; }
 .mp-sonnette { position: absolute; left: 50%; top: -10px; translate: -50% 0; white-space: nowrap; font: 400 17px "Bangers", sans-serif; letter-spacing: .5px; background: var(--papier2); border: 2.5px solid var(--encre); border-radius: 8px; padding: 0 8px; box-shadow: 2px 3px 0 var(--ombre); }
 .mp-porte-ouverte { box-shadow: 0 0 0 4px #ff8a4a, 0 0 30px 14px rgba(255, 130, 60, .85), inset 0 0 26px rgba(255, 190, 90, .8); animation: mp-lueur 1.4s ease-in-out infinite; }
 .mp-porte-ouverte .mp-sonnette { background: var(--laiton); font-size: 21px; animation: mp-idee 1.8s ease-in-out infinite; }
@@ -222,7 +224,7 @@ body { font-family: "Lilita One", "Arial Black", sans-serif; color: var(--encre)
   .mp-panne { bottom: 8px; gap: 3px; left: 67%; width: max-content; max-width: 66vw; } .mp-panne .mp-grande { font-size: 16px; padding: 2px 10px; min-height: 46px; } .mp-panne .mp-rangee { gap: 6px; } .mp-panne .mp-plaque::before, .mp-panne .mp-plaque::after { display: none; } .mp-panne h2 { font-size: 36px; } .mp-panne p { font-size: 14px; } .mp-astuce { display: none; }
   .mp-carte { padding: 8px 14px 12px; } .mp-carte h2 { font-size: 30px; } .mp-carte p { font-size: 15px; margin-bottom: 6px; } .mp-fin { top: 6px; } .mp-fin .mp-fermer { top: -4px; }
   .mp-bac { width: 176px; border-right-width: 4px; }
-  .mp-familles { padding: 3px 1px 0; gap: 0; } .mp-famille { min-height: 44px; border-width: 2px; padding: 1px; } .mp-famille img, .mp-famille svg { height: 28px; }
+  .mp-familles { padding: 3px 0 0; gap: 0; } .mp-famille { min-height: 44px; border-width: 2px; padding: 1px; } .mp-famille img, .mp-famille svg { height: 28px; }
   .mp-items { gap: 6px; padding: 3px 6px 16px; } .mp-famille-nom { font-size: 15px; } .mp-item { min-height: 66px; font-size: 11px; } .mp-item img, .mp-item svg { width: 44px; height: 44px; }
   .mp-barre-atelier { left: 186px; right: 8px; top: 6px; gap: 6px; } .mp-barre-atelier .mp-plaque { font-size: 13px; padding: 2px 9px; } .mp-barre-atelier .mp-plaque svg { display: none; } .mp-barre-atelier .mp-plaque::before, .mp-barre-atelier .mp-plaque::after { display: none; }
   /* au téléphone, la fiche se range à droite : la scène reste libre */

@@ -141,3 +141,6 @@ On prépare (rien ne bouge), puis on tire. Pendant le compte à rebours, un TRAV
 - **Mémoire** : `BF.jeu.liberer()` vide le film précédent avant le tir suivant (tableaux : 68 Mo → 21 Mo après la rue, mesure du navigateur). Pour le rendu : le cache `chute` de `bf-rendu.js` (`suivreChute`) garde une référence à l'ancien film ; `chute = null` dans `s.coupe`/`s.film` la lâcherait. En attendant, B4 vide les tableaux du film.
 - **Appareil modeste** (`deviceMemory <= 4` ou `?modeste`) : `maxVivants` 420 (`BF.allege`), et le spectacle ne part que si le calcul restant tient dans 55 % de la durée à regarder (85 % sinon) ; au-delà du décompte : « Le pigeon vérifie encore… ».
 - **Roue** : l'étoile 2 lisait `roue.etat === 'stade'`, qui devient `couchee` avant la fin : elle lit maintenant `roue.arrivee`.
+
+### R2 (regard neuf), 7 h 45
+- Page de préparation : bulles d'aide aux premières fois (glisser, heure et levier, paquet, zoom à deux doigts), bande « le trou / le champ » (`.bf-trou`), taille des poteaux en mots, note de musique à la place de l'oreille, caméras nommées au toucher, textes et cadrans agrandis au téléphone. Fichiers : `bf-jeu.js`, `bf-prepa.js`, `badaboum.css`.

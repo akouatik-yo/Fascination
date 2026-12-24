@@ -11,10 +11,11 @@ Le commanditaire essaie la v9 de son côté. Quota d'images épuisé jusqu'au 26
 
 ### 1. La Compagnie du Grenier (`briques/grenier/`, globale `GR`) : le petit train, PREMIÈRE VERSION JOUABLE CE SOIR
 Demande, choix, règles, briefs : scratchpad `train/` (DEMANDE, CHOIX, COMMUN, BRIEF-1). Interfaces : `briques/grenier/CONTRAT.md`. Lancé à 15 h 10 :
-- **A** moteur (Opus) et **B** rendu (Opus), rendus 17 h 20 ; **D** papier (Sonnet), 16 h 40 ; **I** inventaire du réemploi (Sonnet), 15 h 45.
-- Ensuite : **C** matériel roulant et maisons (Sonnet) dès l'inventaire et `gr-forme.js` ; **E** page et outils (Sonnet) vers 17 h, dès que A et B ont une base ; puis vague 2 (cartes, petit peuple, chat, défis, banc, carnet, sons).
-- Version de ce soir : tracer, rouler, sculpter, construire sur la table et au sol, une dizaine de trains, crashs ; la lui faire essayer sur la tablette.
-
+- FINIS et validés : papier (`PAPIER.md`), 99 véhicules (`gr-materiel.js`), 172 pièces (`gr-decor-*.js`), réseau d'ouverture, rendu et relief, effets, sons (jugés « parfaits »), annonce de gare (gardée), écran d'attente, six images du commanditaire (`images/`).
+- **Première mesure sur sa tablette (16 h 02) : 24 à 38 images/s**, 31 ms à l'ouverture ; « je n'ai plus de mots ». Cible 45. Tableau : scratchpad `journal/recus/tab-grenier/`.
+- EN COURS : **A** moteur (Opus, 17 h 20) ; **B** fluidité (Opus, 17 h 10) ; **E** page et outils (18 h 15) ; **Q** cartes « Quand… alors… » ; **P** habitants et chat ; **G** défis, banc d'essai, carnet, cachettes. Identifiants : scratchpad `INDEX.md`.
+- À faire ensuite : reprendre `tunnel-botte` (ressemble à un chapeau) ; assemblage, relecteur neuf, livraison HTML de la première version CE SOIR.
+- L'indicatif de la SNCF n'est PAS repris (protégé, dépôt public) : indicatif original et « Ton indicatif » (fichier de l'appareil).
 - **Après la première version, dans cet ordre (idées acceptées à 15 h 48, scratchpad `train/IDEES.md`)** : LE GRENIER DANS LE GRENIER (zoom sans fin dans une maquette du grenier, sa préférée), le réseau qui vit sans toi, la gare de correspondance vers la boutique.
 
 ### 2. Scintillement : RÉGLÉ (commit `ddc770b`)

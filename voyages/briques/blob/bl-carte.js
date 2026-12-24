@@ -37,7 +37,7 @@
   /* Le monde du corps : mer et étranger infranchissables, montagne lente (au-dessus de 250 m, jusqu’à quatre fois plus lente vers 1750 m). */
   function monde() {
     lire(); const pas = Math.max(0.1, Math.sqrt(L * P / 64000)), nx = Math.round(L / pas), nz = Math.round(P / pas), interdit = new Float32Array(nx * nz), relief = new Float32Array(nx * nz);
-    for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) { const x = (i + 0.5) / nx * L - L / 2, z = (j + 0.5) / nz * P - P / 2, k = j * nx + i; interdit[k] = terre(x, z) === 1 ? 0 : 1; relief[k] = borne((altitude(x, z) - 250) / 1500, 0, 1); }
+    for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) { const x = (i + 0.5) / nx * L - L / 2, z = (j + 0.5) / nz * P - P / 2, k = j * nx + i; interdit[k] = terre(x, z) === 1 && !(x > 7.5 && z > 5.5) ? 0 : 1; /* la Corse est au-delà de la mer : il n’y va pas */ relief[k] = borne((altitude(x, z) - 250) / 1500, 0, 1); }
     return { l: L, p: P, interdit, relief, flocons: villes.map((v) => ({ id: v.id, x: v.x, z: v.z, r: 0.32, eternel: true })) };
   }
 
@@ -85,10 +85,10 @@
       g.strokeStyle = 'rgba(24,44,52,.45)'; g.lineWidth = ex * (gros ? 0.11 : 0.06); g.stroke(); g.strokeStyle = gros ? '#6fa3b8' : 'rgba(111,163,184,.7)'; g.lineWidth = ex * (gros ? 0.065 : 0.032); g.stroke();
     }
     g.textBaseline = 'middle';
-    for (const v of villes.concat(reve)) {
+    for (const v of toile.sansNoms ? [reve] : villes.concat(reve)) {
       const gauche = ['Brest', 'Rennes', 'Nantes', 'La Rochelle', 'Bordeaux', 'Bayonne', 'Caen', 'Limoges', 'Périgord', 'Grenoble'].includes(v.nom) && v.nom !== 'Grenoble', x = PX(v.x + (gauche ? -0.42 : 0.42)), y = PZ(v.z + (v.nom === 'Brest' ? -0.42 : 0.04)), reveur = v === reve;
       g.font = (reveur ? 'italic 600 ' : '600 ') + Math.round(ex * (v.nom === 'Paris' ? 0.42 : 0.31)) + 'px Georgia, serif'; g.textAlign = gauche ? 'right' : 'left';
-      g.strokeStyle = 'rgba(16,20,18,.75)'; g.lineWidth = ex * 0.08; g.strokeText(v.nom, x, y); g.fillStyle = reveur ? '#ffd9a8' : '#f4ead2'; g.fillText(v.nom, x, y);
+      if (!toile.sansNoms) { g.strokeStyle = 'rgba(16,20,18,.75)'; g.lineWidth = ex * 0.08; g.strokeText(v.nom, x, y); g.fillStyle = reveur ? '#ffd9a8' : '#f4ead2'; g.fillText(v.nom, x, y); }
       if (reveur) { g.setLineDash([ex * 0.08, ex * 0.1]); g.strokeStyle = 'rgba(255,217,168,.85)'; g.lineWidth = ex * 0.035; g.beginPath(); g.arc(PX(v.x), PZ(v.z), ex * 0.36, 0, 7); g.stroke(); g.setLineDash([]); }
     }
   }
@@ -96,7 +96,10 @@
   async function peindreParTranches(toile, suivre) { let t = performance.now(); for (const k of peintre(toile)) { if (performance.now() - t > 24) { if (suivre) suivre(k); await new Promise((ok) => setTimeout(ok, 0)); t = performance.now(); } } return toile; }
 
   BL.carte = { l: L, p: P, km: S, villes, reve, reseau: RESEAU, projeter, terre, altitude, monde, peindre, peindreParTranches };
+  /* une fois le pays couvert, il se met à la diète : ne restent que les veines, et de petits fronts qui passent */
+  const REGLAGES = { masseCible: 240, dieteApres: 140, dieteTau: 30, front: 10 };
+  BL.carte.reglages = REGLAGES;
   /* « réseau déjà prêt » : le corps couvre tout le pays puis se retire ; calculé à l’assemblage (construire.mjs) */
-  Object.defineProperty(BL.PHOTOS = BL.PHOTOS || {}, 'rails', { enumerable: true, configurable: true, get: () => ({ graine: 4, monde: monde(), fragments: [{ x: villes[0].x, z: villes[0].z, r: 22, e: 0.3 }], avance: 330 }) });
+  Object.defineProperty(BL.PHOTOS = BL.PHOTOS || {}, 'rails', { enumerable: true, configurable: true, get: () => ({ graine: 4, monde: monde(), fragments: [{ x: villes[0].x, z: villes[0].z, r: 22, e: 0.3 }], avance: 420, reglages: REGLAGES }) });
   if (typeof module !== 'undefined' && module.exports) module.exports = BL;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

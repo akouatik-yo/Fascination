@@ -15,7 +15,7 @@
   BL.REGLAGES_CORPS = {
     vitesse: 0.2, voile: 1.6, oscille: 1.8, periode: 54, couplage: 3.5, avance: 2.6, kFront: 3.5, kVieux: 26,
     gainTube: 60, seuilTube: 0.014, maxTube: 170, naitTube: 5, meurtTube: 19, rayon: 0.036, front: 25, lobes: 1.5,
-    attrait: 1, traces: 1, lumiere: 1, ondule: 0.5, exposant: 1.7, percee: 17, perceeVar: 58, echange: 9, gainEchange: 14, finEchange: 0.14, voisinLie: 0.05, netLie: 0.25, balayages: 7
+    attrait: 1, traces: 1, lumiere: 1, ondule: 0.5, exposant: 1.7, percee: 17, perceeVar: 58, echange: 9, gainEchange: 14, finEchange: 0.14, voisinLie: 0.05, netLie: 0.25, balayages: 7, masseCible: 0, dieteApres: 0, dieteTau: 40   // diète : au-delà de la masse cible, ce qui n'est pas dans une veine fond (0 : jamais)
   };
 
   BL.corps = function (o) {
@@ -159,7 +159,7 @@
         const ex = vu * (0.35 + 0.65 * part) - R.seuilTube, but = Math.min(R.maxTube, plus + (ex > 0 ? R.gainTube * Math.pow(ex, R.exposant) : 0));
         D[e] += (but - D[e]) * dt / (but > D[e] ? R.naitTube : R.meurtTube); if (D[e] < 0.2 && (pont[i] || pont[j]) && (pont[i] || sD[i] > 0.35) && (pont[j] || sD[j] > 0.35)) D[e] = Math.min(0.2, D[e] + dt * 0.2); if (D[e] < 1e-4) D[e] = 0;
       }
-      croitre(dt, t); manger(dt);
+      croitre(dt, t); manger(dt); diete(dt); if (compteur % 120 === 0) for (const f of c.flocons) if (f.attendu && f.couvert < 0.3) tendre(f);   // il insiste jusqu'à l'atteindre
       // vieillesse, traces, forme des veines
       for (let u = 0; u < nL; u++) {
         const i = liste[u]; if (!occ[i]) continue; trace[i] = Math.min(1, trace[i] + dt / 20);
@@ -242,6 +242,7 @@
       // la part mangée se dépense lentement : le corps ne grossit pas sans fin
       const surplus = c.bilan.mange - c.bilan.respire - 0.5 * (c.bilan.depart + c.bilan.apporte); if (surplus > 0 && nL) { const part = surplus * dt / 200 / Math.max(1, masseTotale()); for (let u = 0; u < nL; u++) { const d = m[liste[u]] * part; m[liste[u]] -= d; c.bilan.respire += d; } }
     }
+    function diete(dt) { if (!R.masseCible || c.t < R.dieteApres || masseTotale() <= R.masseCible || c.flocons.some((f) => f.attendu && f.couvert < 0.3)) return; for (let u = 0; u < nL; u++) { const i = liste[u]; if (sD[i] > (R.seuilDiete || 0.6) || (fl[i] >= 0 && c.flocons[fl[i]].reste > 0.02)) continue; const d = m[i] * dt / R.dieteTau; m[i] -= d; c.bilan.respire += d; } }
     function masseTotale() { let s = 0; for (let i = 0; i < n; i++) s += m[i]; return s; }
     /* Deux réserves reliées s'envoient leur contenu, chacune à son rythme ; la somme est nulle, rien ne se crée.
      * Pression à part (p2), sans élasticité : le courant se partage entre les routes selon leur seule résistance. */
@@ -336,7 +337,9 @@
     };
 
     // --- gestes
-    c.nourrir = function (x, z, r, plus) { const f = Object.assign({ id: 'f' + idSuivant, num: idSuivant++, x, z, r: r || 0.6, reste: 1, couvert: 0, enveloppe: false, touche: false }, plus); c.flocons.push(f); floconsVersPoints(); for (const i of f.points) if (occ[i]) { age[i] = 0; f.touche = true; } return f.id; };
+    c.nourrir = function (x, z, r, plus) { const f = Object.assign({ id: 'f' + idSuivant, num: idSuivant++, x, z, r: r || 0.6, reste: 1, couvert: 0, enveloppe: false, touche: false }, plus); c.flocons.push(f); floconsVersPoints(); for (const i of f.points) if (occ[i]) { age[i] = 0; f.touche = true; } if (R.masseCible && c.t > R.dieteApres && !f.touche) tendre(f); return f.id; };
+    /* à la diète, un nouveau repas se sent de loin : la veine la plus proche regonfle et pousse un bras vers lui */
+    function tendre(f) { f.attendu = 1; let b = -1, bd = 1e9; for (let i = 0; i < n; i++) if (occ[i]) { const d = Math.hypot(X[i] - f.x, Z[i] - f.z); if (d < bd) { bd = d; b = i; } } if (b < 0) return; for (let i = 0; i < n; i++) if (occ[i] && Math.hypot(X[i] - X[b], Z[i] - Z[b]) < 1.2) { const ex = f.x - X[i], ez = f.z - Z[i], d = Math.hypot(ex, ez) || 1; elan[i] = 1; age[i] = Math.min(age[i], 2); px[i] = ex / d; pz[i] = ez / d; m[i] += 0.5; c.bilan.apporte += 0.5; } dernierBourgeon = c.t; sale = true; }
     c.retirer = function (id) { const k = c.flocons.findIndex((f) => f.id === id); if (k < 0) return; for (const i of c.flocons[k].points) { odeur[i] = 0; age[i] = Math.max(age[i], 12); } c.flocons.splice(k, 1); for (const cle in reliees) if (cle.split('|').includes(id)) delete reliees[cle]; floconsVersPoints(); };
     c.deplacer = function (id, x, z) { const f = c.flocons.find((g) => g.id === id); if (!f) return; for (const i of f.points) odeur[i] = 0; f.x = x; f.z = z; f.enveloppe = f.touche = false; for (const cle in reliees) if (cle.split('|').includes(id)) delete reliees[cle]; floconsVersPoints(); };
     function peindre(ch, x, z, r, v, mode) { const x0 = Math.floor((x - r + l / 2) / pasG), x1 = Math.ceil((x + r + l / 2) / pasG), z0 = Math.floor((z - r + pr / 2) / pasG), z1 = Math.ceil((z + r + pr / 2) / pasG); for (let j = Math.max(0, z0); j <= Math.min(nz - 1, z1); j++) for (let i = Math.max(0, x0); i <= Math.min(nx - 1, x1); i++) { const d = Math.hypot((i + 0.5) * pasG - l / 2 - x, (j + 0.5) * pasG - pr / 2 - z), k = 1 - liss(r * 0.6, r, d), o = j * nx + i; ch[o] = mode === 'gomme' ? ch[o] * (1 - k) : Math.max(ch[o], v * k); } }

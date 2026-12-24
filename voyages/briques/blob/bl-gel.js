@@ -94,12 +94,13 @@
 
       /* pas fixe de 1/60 s (rattrapé, borné) : la gelée tremble pareil à 16, 33 ou 120 ms par image */
       let reste = 0; const TR = 1 / 60; g.sous = o.sous || 6; g.temps = 0; g.trames = 0;
-      g.trame = () => { vivre(); bougerBras(TR); bougerDoigts(TR); cracher(); W.trame(TR, g.sous); g.temps += TR; g.trames++; };
+      g.trame = () => { for (const f of g.brut.trames) f(TR); vivre(); bougerBras(TR); bougerDoigts(TR); cracher(); W.trame(TR, g.sous); g.temps += TR; g.trames++; };
       g.pas = (dt, budget = 6) => { reste = Math.min(reste + dt, budget * TR); let k = 0; while (reste >= TR - 1e-6 && k < budget) { g.trame(); reste -= TR; k++; } return k; };
       g.etat = () => { W.montrer(); const n = W.lire(0), nf = W.lire(2), nb = W.lire(5); const ob = new Float32Array(g.objets.length * 9);
         for (let i = 0; i < g.objets.length; i++) { const q = i * 20; ob.set([O[q], O[q + 1], O[q + 2], O[q + 6], O[q + 7], O[q + 8], O[q + 9], O[q + 14], O[q + 15]], i * 9); const c = g.objets[i]; c.x = O[q]; c.y = O[q + 1]; c.z = O[q + 2]; c.q = [O[q + 6], O[q + 7], O[q + 8], O[q + 9]]; c.avale = O[q + 14]; }
         return { n, e, temps: g.temps, points: P.slice(0, n * 4), fils: fils.slice(0, nf * 2), bulles: B.slice(0, nb * 4), objets: ob, stats: stats.slice(0, 8) }; };
       Object.defineProperty(g, "n", { get: () => W.lire(0) }); g.info = () => ({ n: W.lire(0), liens: W.lire(1), fils: W.lire(2), paires: W.lire(3), densite: W.lire(4), morceaux: stats[0], gros: stats[2], centre: [stats[4], stats[5], stats[6]], haut: stats[7] });
+      g.brut = { W, F, I, S, O, OP, OMAX: 24, volume, trames: [] }; if (o.monstre && BL.gelPlus) BL.gelPlus(g, o);
       /* laisse la masse se poser avant de la montrer */
       g.poser = (secondes = 1.5) => { const a = regl.amorti, v = R[18]; R[2] = a * 4; R[18] = 4; for (let i = 0; i < secondes * 60; i++) g.trame(); R[2] = a; R[18] = v; g.temps = 0; };
       return g;
@@ -123,9 +124,9 @@
     const poster = (m) => { if (w) w.postMessage(m); else if (boucle) boucle.recevoir(m); else attente.push(m); };
     const repli = () => { if (p.vu || fini || boucle) return; if (w) { w.terminate(); w = null; } p.dansLaPage = true; const s = atob(G.BL_GEL_WASM), t = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) t[i] = s.charCodeAt(i);
       WebAssembly.compile(t).then((module) => { if (fini) return; boucle = BL.gelBoucle((m) => recu(m)); boucle.recevoir({ type: "creer", options, module }); attente.forEach((m) => boucle.recevoir(m)); }); };
-    try { const src = "self.BL_GEL_WASM=" + JSON.stringify(G.BL_GEL_WASM) + ";(" + FABRIQUE + ")(self);const B=self.BL.gelBoucle((m,t)=>postMessage(m,t));onmessage=(e)=>B.recevoir(e.data);";
+    try { const src = (BL.gelPlus ? "self.BL={gelPlus:" + BL.gelPlus + "};" : "") + "self.BL_GEL_WASM=" + JSON.stringify(G.BL_GEL_WASM) + ";(" + FABRIQUE + ")(self);const B=self.BL.gelBoucle((m,t)=>postMessage(m,t));onmessage=(e)=>B.recevoir(e.data);";
       w = new Worker(URL.createObjectURL(new Blob([src], { type: "text/javascript" }))); w.onmessage = (e) => recu(e.data); w.onerror = repli; w.postMessage({ type: "creer", options }); setTimeout(repli, 9000); } catch (err) { w = null; repli(); }
-    for (const nom of ["doigt", "cible", "solides", "objet", "deplacer", "retirer", "verser", "couper", "secouer", "regler", "bras", "semer", "lancer"]) p[nom] = (...args) => poster({ type: "ordre", nom, args });
+    for (const nom of ["doigt", "cible", "solides", "objet", "deplacer", "retirer", "verser", "couper", "secouer", "regler", "bras", "semer", "lancer", ...(options.ordres || [])]) p[nom] = (...args) => poster({ type: "ordre", nom, args });
     p.marche = (valeur) => poster({ type: "marche", valeur }); p.detruire = () => { fini = true; if (w) w.terminate(); if (boucle) boucle.fin(); };
     return p;
   };

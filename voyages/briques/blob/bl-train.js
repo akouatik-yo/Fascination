@@ -118,19 +118,21 @@
   };
 
   /* Pour la gelée d'un réseau : elle gonfle le long des veines au lieu de tout recouvrir (la forme suit im.tubes, le voile ne compte qu'un peu). */
-  BL.champVeines = function (im, l, p, voile) {
+  BL.champVeines = function (im, l, p, voile, lignes) {
     const A = 64, B = 40, M = new Float32Array(A * B), t = new Float32Array(A * B), T = im.tubes, nx = im.nx, nz = im.nz;
-    for (let i = 0; i < T.nb; i++) { const o = i * 12, d = T.donnees, r = (Math.abs(d[o + 8]) + Math.abs(d[o + 9])) / 2; if (r < 0.035) continue; const w = Math.min(0.5, r * r * 25);
+    /* lignes connues (le réseau utile) : la gelée n'est plus qu'elles et les gares, le reste du corps ne pèse rien */
+    if (lignes) { voile = 0; for (const [x1, z1, x2, z2] of lignes) { const a = Math.floor(((x1 + x2) / 2 + l / 2) / l * A), b = Math.floor(((z1 + z2) / 2 + p / 2) / p * B); if (a >= 0 && b >= 0 && a < A && b < B) M[b * A + a] = 0.6; } }
+    for (let i = 0; i < (lignes ? 0 : T.nb); i++) { const o = i * 12, d = T.donnees, r = (Math.abs(d[o + 8]) + Math.abs(d[o + 9])) / 2; if (r < 0.035) continue; const w = Math.min(0.5, r * r * 25);
       for (let k = 0; k < 4; k++) { const u = (k + 0.5) / 4, a = Math.floor((d[o] + (d[o + 2] - d[o]) * u + l / 2) / l * A), b = Math.floor((d[o + 1] + (d[o + 3] - d[o + 1]) * u + p / 2) / p * B); if (a >= 0 && b >= 0 && a < A && b < B) M[b * A + a] = Math.min(1.2, M[b * A + a] + w); } }
     for (let b = 0; b < B; b++) for (let a = 0; a < A; a++) { const i = Math.floor((a + 0.5) / A * nx), j = Math.floor((b + 0.5) / B * nz); M[b * A + a] += voile * (1 - Math.exp(-4 * Math.min(1.5, im.masse[j * nx + i]))); }
-    for (const f of im.flocons) if (f.couvert > 0.35) { const a = Math.floor((f.x + l / 2) / l * A), b = Math.floor((f.z + p / 2) / p * B); if (a >= 0 && b >= 0 && a < A && b < B) M[b * A + a] += 1.2; }
+    for (const f of im.flocons) if (f.couvert > 0.35) { const a = Math.floor((f.x + l / 2) / l * A), b = Math.floor((f.z + p / 2) / p * B); if (a >= 0 && b >= 0 && a < A && b < B) M[b * A + a] += lignes ? 0.5 : 1.2; }
     const flou = (src, but, pas, n, m) => { for (let j = 0; j < m; j++) for (let i = 0; i < n; i++) { const k = pas === 1 ? j * A + i : i * A + j, q = pas === 1 ? 1 : A; but[k] = 0.5 * src[k] + 0.25 * ((i > 0 ? src[k - q] : 0) + (i < n - 1 ? src[k + q] : 0)); } };
     flou(M, t, 1, A, B); flou(t, M, A, B, A);
     let s = 0, n = 0; for (const x of M) if (x > 0.02) { s += x; n++; } const h = n ? 1.5 * s / n : 1; for (let i = 0; i < M.length; i++) M[i] = Math.max(0, M[i] - 0.02) / (1 + M[i] / h);
     return M;
   };
   /* à brancher sur un vivarium : la gelée suit alors les veines (rappelé à chaque image tant que la gelée n'est pas née) */
-  BL.geleeEnVeines = function (v, l, p, voile) { const G = v.gelee && v.gelee(); if (!G || G.enVeines || !G.cible) return; const cible = G.cible; G.enVeines = true; G.cible = (M, a, b) => cible(v.corps.image && v.aspect() !== 'vrai' && M ? BL.champVeines(v.corps.image, l, p, voile) : M, a || 64, b || 40); };
+  BL.geleeEnVeines = function (v, l, p, voile) { const G = v.gelee && v.gelee(); if (!G || G.enVeines || !G.cible) return; const cible = G.cible; G.enVeines = true; G.cible = (M, a, b) => cible(v.corps.image && v.aspect() !== 'vrai' && M ? BL.champVeines(v.corps.image, l, p, voile, v.lignesGelee) : M, a || 64, b || 40); };
 
   /* ── la maquette : autorail rouge et crème, longueur 1 sur l'axe x, posé sur y = 0 ── */
   BL.autorailModele = function (T) {

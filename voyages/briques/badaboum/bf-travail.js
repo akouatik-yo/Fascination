@@ -107,7 +107,7 @@ BF.tournage = function (o) {
     let E = 0; for (let i = k0; i < w.n; i++) if (w.viv[i] && w.IM[i]) { const s = i * 12; E += w.masse[i] * (BF.g * w.P[i * 3 + 1] + .5 * (w.S[s] ** 2 + w.S[s + 1] ** 2 + w.S[s + 2] ** 2)); } else if (w.viv[i]) E += w.masse[i] * BF.g * w.P[i * 3 + 1];
     En.push(E); const t = w.t, D = En.length > 18 ? En[En.length - 19] - E : 0; let q = 0; const b = bruitDe(D); if (b > 0) q += 2 ** b;
     for (const p of partis) if (t - p.t < .3) q += 2 ** p.bruit; for (const p of cris) if (t - p.t < .3) q += 2 ** p.b;
-    let r = q > 1 ? Math.log2(q) : 0; for (const z of silences) if (t >= z.t0 && t < z.t1) r = Math.max(0, r - z.db); if (r > bruitMax) bruitMax = r; return r;
+    let r = q > 1 ? Math.max(0, Math.log2(q) - (S.sourdine || 0)) : 0; for (const z of silences) if (t >= z.t0 && t < z.t1) r = Math.max(0, r - z.db); if (r > bruitMax) bruitMax = r; return r;
   }
   noter(); film.bruits.push(0); let pas = 0, fixe = 0;
   const secoue = (A) => { if (RC && A.a.groupe && RC.frappe[A.a.groupe] != null) return true; const L = file(A.a); if (!A.a.elements.length) { for (let i = k0; i < w.n; i++) if (w.viv[i] && w.gen[i] && Math.hypot(w.P[i * 3] - A.a.x, w.P[i * 3 + 1] - A.a.y) < 1.2) return true; return false; } if (L.length < A.a.elements.length) return true; for (const i of L) { const s = i * 12; if (w.gen[i] || w.Jc[i] > 6e5 || w.S[s] ** 2 + w.S[s + 1] ** 2 + w.S[s + 2] ** 2 > .36) return true; } return false; };

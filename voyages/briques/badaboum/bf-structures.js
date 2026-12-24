@@ -89,6 +89,7 @@ BF.structures.immeuble = {
       if (o.noyau != null) { const N = S.trame.noyau; S.accroches.push({ id: `N${e}`, element: `nd${e}`, elements: [`ng${e}`, `nd${e}`, `nf${e}`], x: N.x, y: e * he + 1.3, z: N.z + lz / 2, etage: e, travee: o.noyau + .5, genre: 'noyau', classe: 'M' }); }
       for (let i = 0; i < tx; i++) { const L = []; for (let k = tz - 1; k >= 0; k--) if (o.noyau === i && k === nq) L.push(dal(e, i, k) + 'g', dal(e, i, k) + 'd'); else L.push(dal(e, i, k)); S.accroches.push({ id: AXE(i) + AXE(i + 1) + e, element: L[0], elements: L, x: x0 + (i + .5) * lx, y: (e + 1) * he - ep - .3, z: z0 + tz * lz, etage: e, travee: i + .5, genre: 'dalle', classe: 'S' }); }
     }
+    if (tx >= 8) S.duree = 22, S.sourdine = .5, S.regles = [{ type: 'barre', n: tx, lx, x0, files: [...Array(tx + 1).keys()].map((i) => [...Array(tz + 1).keys()].map((k) => col(0, i, k))) }];
     return S.fin();
   }
 };

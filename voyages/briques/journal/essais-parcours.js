@@ -146,6 +146,23 @@
         { s: '.bf-fiche', i: 0, nom: 'la pose des charges', cle: 'prepa', g: 'tout' },
         { s: '.bf-btn', t: 'Juste regarder', avant: [{ s: '.bf-btn[aria-label="Retour"]' }], toujours: true, nom: 'un chantier qui tombe', cle: 'spectacle', g: 'rien', repos: 20 },
         { s: '.bf-btn', t: 'Chantier libre', avant: [{ s: '.bf-btn[aria-label="Retour"]' }], toujours: true, nom: 'le chantier libre', cle: 'libre', g: 'leger' } ] } ] },
+    { titre: 'Le Blob', modules: [
+      { m: 'blob', titre: 'Le Blob', son: { t: 'Mettre le son' }, scenes: [
+        { ici: true, nom: 'le vivarium', cle: 'vivarium', g: 'leger', repos: 14, qualites: true },
+        { s: '.bl-b[aria-label="La main"]', nom: 'malaxer', cle: 'malaxer', g: 'tout' },
+        { s: '.bl-scenes button', t: 'Labyrinthe', nom: 'le labyrinthe', cle: 'labyrinthe', g: 'leger', repos: 20 },
+        { s: '.bl-scenes button', t: 'Trains', nom: 'les chemins de fer', cle: 'rails', g: 'leger', repos: 14 },
+        { s: '.bl-scenes button', t: 'Saint-Flocon', nom: 'Saint-Flocon', cle: 'flocon', g: 'rien', repos: 20 },
+        { ici: true, nom: 'la bande-annonce (au bout d’une partie)', cle: 'annonce', g: 'rien', bonus: true } ] } ] },
+    { titre: 'La Compagnie du Grenier', modules: [
+      { m: 'grenier', titre: 'La Compagnie du Grenier', son: { s: '#son' }, scenes: [
+        { ici: true, nom: 'l’ouverture', cle: 'ouverture', g: 'leger', repos: 14, qualites: true },
+        { s: '.outil[data-outil=train]', nom: 'le dépôt', cle: 'depot', g: 'rien' },
+        { s: '#toast button', t: 'Le conduire', avant: [{ s: '#poser-train' }, { s: '#toast button', t: 'La plus longue' }], toujours: true, nom: 'conduire', cle: 'conduite', g: 'rien', repos: 12 },
+        { s: '.outil[data-outil=voie]', avant: [{ s: '#cond-fermer', vite: true }, { s: '.lieu', t: 'Tapis' }], toujours: true, nom: 'un ovale sur le tapis', cle: 'ovale', g: 'rien' },
+        { s: '#folie', avant: [{ s: '.outil[data-outil=main]' }, { s: '.lieu', t: 'Table' }], toujours: true, nom: 'un déraillement', cle: 'deraillement', g: 'rien', repos: 14 },
+        { s: '#df-btn', avant: [{ s: '#cond-fermer', vite: true }, { xy: [0.5, 0.06] }, { s: '#dc-btn' }], toujours: true, nom: 'les défis', cle: 'defi', g: 'rien' },
+        { s: '.lieu', t: 'Grenier', avant: [{ s: '#df-fermer', vite: true }, { xy: [0.5, 0.06] }], toujours: true, nom: 'le grenier entier', cle: 'entier', g: 'tout' } ] } ] },
   ];
   window.VOYAGES_PARCOURS.forEach((p, i) => { p.n = i + 1; });
   /* Mesures du téléphone avec la version 7 (23/12), pour la comparaison du rapport : « module|étape » → [images par seconde au repos,

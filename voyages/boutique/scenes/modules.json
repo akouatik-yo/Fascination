@@ -168,12 +168,6 @@
   "veille": "Il dort encore…"
  },
  {
-  "id": "futur:blob",
-  "nom": "blob",
-  "futur": true,
-  "veille": "Il dort encore…"
- },
- {
   "id": "futur:cristallisation",
   "nom": "cristallisation",
   "futur": true,
@@ -275,5 +269,17 @@
   "nom": "Badaboum & Fils",
   "chemin": "badaboum",
   "entree": "eclat"
+ },
+ {
+  "id": "blob",
+  "nom": "Le Blob",
+  "chemin": "blob",
+  "entree": "zoom"
+ },
+ {
+  "id": "grenier",
+  "nom": "La Compagnie du Grenier",
+  "chemin": "grenier",
+  "entree": "zoom"
  }
 ]

@@ -9382,6 +9382,1507 @@
      "sceau": "ui/ui-sceau.webp",
      "diorama": false,
      "entreeFuture": "On entre dans le miroir : couloirs d'illusions, chambre où l'on rétrécit et grandit."
+    },
+    {
+     "id": "module-grenier",
+     "type": "module",
+     "module": "grenier",
+     "ouvre": "grenier",
+     "zone": [
+      0.0856,
+      0.6712,
+      0.3402,
+      0.2675
+     ],
+     "objet": {
+      "endormi": "modules/mo-grenier-endormi.webp",
+      "eveille": "modules/mo-grenier-eveille.webp",
+      "jouet": {
+       "duree": 5600,
+       "pieces": [
+        {
+         "src": "modules/mo-grenier-p-base.webp",
+         "zone": [
+          0,
+          0,
+          1,
+          1
+         ]
+        },
+        {
+         "src": "modules/mo-grenier-p-v00.webp",
+         "zone": [
+          0.0395,
+          0.5765,
+          0.7065,
+          0.3917
+         ],
+         "opacite": 1,
+         "cles": [
+          {
+           "offset": 0,
+           "opacity": 1
+          },
+          {
+           "offset": 0.02381,
+           "opacity": 1
+          },
+          {
+           "offset": 0.02381,
+           "opacity": 0
+          },
+          {
+           "offset": 0.85714,
+           "opacity": 0
+          },
+          {
+           "offset": 0.85714,
+           "opacity": 1
+          },
+          {
+           "offset": 1,
+           "opacity": 1
+          }
+         ]
+        },
+        {
+         "src": "modules/mo-grenier-p-v01.webp",
+         "zone": [
+          0.0483,
+          0.5646,
+          0.7311,
+          0.4016
+         ],
+         "opacite": 0,
+         "cles": [
+          {
+           "offset": 0,
+           "opacity": 0
+          },
+          {
+           "offset": 0.02381,
+           "opacity": 0
+          },
+          {
+           "offset": 0.02381,
+           "opacity": 1
+          },
+          {
+           "offset": 0.04762,
+           "opacity": 1
+          },
+          {
+           "offset": 0.04762,
+           "opacity": 0
+          },
+          {
+           "offset": 1,
+           "opacity": 0
+          }
+         ]
+        },
+        {
+         "src": "modules/mo-grenier-p-v02.webp",
+         "zone": [
+          0.065,
+          0.5606,
+          0.7364,
+          0.3996
+         ],
+         "opacite": 0,
+         "cles": [
+          {
+           "offset": 0,
+           "opacity": 0
+          },
+          {
+           "offset": 0.04762,
+           "opacity": 0
+          },
+          {
+           "offset": 0.04762,
+           "opacity": 1
+          },
+          {
+           "offset": 0.07143,
+           "opacity": 1
+          },
+          {
+           "offset": 0.07143,
+           "opacity": 0
+          },
+          {
+           "offset": 1,
+           "opacity": 0
+          }
+         ]
+        },
+        {
+         "src": "modules/mo-grenier-p-v03.webp",
+         "zone": [
+          0.0905,
+          0.5249,
+          0.746,
+          0.4354
+         ],
+         "opacite": 0,
+         "cles": [
+          {
+           "offset": 0,
+           "opacity": 0
+          },
+          {
+           "offset": 0.07143,
+           "opacity": 0
+          },
+          {
+           "offset": 0.07143,
+           "opacity": 1
+          },
+          {
+           "offset": 0.09524,
+           "opacity": 1
+          },
+          {
+           "offset": 0.09524,
+           "opacity": 0
+          },
+          {
+           "offset": 1,
+           "opacity": 0
+          }
+         ]
+        },
+        {
+         "src": "modules/mo-grenier-p-v04.webp",
+         "zone": [
+          0.1274,
+          0.5189,
+          0.7487,
+          0.4394
+         ],
+         "opacite": 0,
+         "cles": [
+          {
+           "offset": 0,
+           "opacity": 0
+          },
+          {
+           "offset": 0.09524,
+           "opacity": 0
+          },
+          {
+           "offset": 0.09524,
+           "opacity": 1
+          },
+          {
+           "offset": 0.11905,
+           "opacity": 1
+          },
+          {
+           "offset": 0.11905,
+           "opacity": 0
+          },
+          {
+           "offset": 1,
+           "opacity": 0
+          }
+         ]
+        },
+        {
+         "src": "modules/mo-grenier-p-v05.webp",
+         "zone": [
+          0.1722,
+          0.4871,
+          0.7425,
+          0.4712
+         ],
+         "opacite": 0,
+         "cles": [
+          {
+           "offset": 0,
+           "opacity": 0
+          },
+          {
+           "offset": 0.11905,
+           "opacity": 0
+          },
+          {
+           "offset": 0.11905,
+           "opacity": 1
+          },
+          {
+           "offset": 0.14286,
+           "opacity": 1
+          },
+          {
+           "offset": 0.14286,
+           "opacity": 0
+          },
+          {
+           "offset": 1,
+           "opacity": 0
+          }
+         ]
+        },
+        {
+         "src": "modules/mo-grenier-p-v06.webp",
+         "zone": [
+          0.2223,
+          0.4791,
+          0.7373,
+          0.4791
+         ],
+         "opacite": 0,
+         "cles": [
+          {
+           "offset": 0,
+           "opacity": 0
+          },
+          {
+           "offset": 0.14286,
+           "opacity": 0
+          },
+          {
+           "offset": 0.14286,
+           "opacity": 1
+          },
+          {
+           "offset": 0.16667,
+           "opacity": 1
+          },
+          {
+           "offset": 0.16667,
+           "opacity": 0
+          },
+          {
+           "offset": 1,
+           "opacity": 0
+          }
+         ]
+        },
+        {
+         "src": "modules/mo-grenier-p-v07.webp",
+         "zone": [
+          0.2768,
+          0.4433,
+          0.703,
+          0.5149
+         ],
+         "opacite": 0,
+         "cles": [
+          {
+           "offset": 0,
+           "opacity": 0
+          },
+          {
+           "offset": 0.16667,
+           "opacity": 0
+          },
+          {
+           "offset": 0.16667,
+           "opacity": 1
+          },
+          {
+           "offset": 0.19048,
+           "opacity": 1
+          },
+          {
+           "offset": 0.19048,
+           "opacity": 0
+          },
+          {
+           "offset": 1,
+           "opacity": 0
+          }
+         ]
+        },
+        {
+         "src": "modules/mo-grenier-p-v08.webp",
+         "zone": [
+          0.3366,
+          0.4016,
+          0.6608,
+          0.5606
+         ],
+         "opacite": 0,
+         "cles": [
+          {
+           "offset": 0,
+           "opacity": 0
+          },
+          {
+           "offset": 0.19048,
+           "opacity": 0
+          },
+          {
+           "offset": 0.19048,
+           "opacity": 1
+          },
+          {
+           "offset": 0.21429,
+           "opacity": 1
+          },
+          {
+           "offset": 0.21429,
+           "opacity": 0
+          },
+          {
+           "offset": 1,
+           "opacity": 0
+          }
+         ]
+        },
+        {
+         "src": "modules/mo-grenier-p-v09.webp",
+         "zone": [
+          0.4016,
+          0.3598,
+          0.5984,
+          0.6064
+         ],
+         "opacite": 0,
+         "cles": [
+          {
+           "offset": 0,
+           "opacity": 0
+          },
+          {
+           "offset": 0.21429,
+           "opacity": 0
+          },
+          {
+           "offset": 0.21429,
+           "opacity": 1
+          },
+          {
+           "offset": 0.2381,
+           "opacity": 1
+          },
+          {
+           "offset": 0.2381,
+           "opacity": 0
+          },
+          {
+           "offset": 1,
+           "opacity": 0
+          }
+         ]
+        },
+        {
+         "src": "modules/mo-grenier-p-v10.webp",
+         "zone": [
+          0.471,
+          0.3201,
+          0.529,
+          0.6382
+         ],
+         "opacite": 0,
+         "cles": [
+          {
+           "offset": 0,
+           "opacity": 0
+          },
+          {
+           "offset": 0.2381,
+           "opacity": 0
+          },
+          {
+           "offset": 0.2381,
+           "opacity": 1
+          },
+          {
+           "offset": 0.2619,
+           "opacity": 1
+          },
+          {
+           "offset": 0.2619,
+           "opacity": 0
+          },
+          {
+           "offset": 1,
+           "opacity": 0
+          }
+         ]
+        },
+        {
+         "src": "modules/mo-grenier-p-v11.webp",
+         "zone": [
+          0.5448,
+          0.2863,
+          0.4552,
+          0.672
+         ],
+         "opacite": 0,
+         "cles": [
+          {
+           "offset": 0,
+           "opacity": 0
+          },
+          {
+           "offset": 0.2619,
+           "opacity": 0
+          },
+          {
+           "offset": 0.2619,
+           "opacity": 1
+          },
+          {
+           "offset": 0.28571,
+           "opacity": 1
+          },
+          {
+           "offset": 0.28571,
+           "opacity": 0
+          },
+          {
+           "offset": 1,
+           "opacity": 0
+          }
+         ]
+        },
+        {
+         "src": "modules/mo-grenier-p-v12.webp",
+         "zone": [
+          0.6265,
+          0.2624,
+          0.3735,
+          0.6958
+         ],
+         "opacite": 0,
+         "cles": [
+          {
+           "offset": 0,
+           "opacity": 0
+          },
+          {
+           "offset": 0.28571,
+           "opacity": 0
+          },
+          {
+           "offset": 0.28571,
+           "opacity": 1
+          },
+          {
+           "offset": 0.30952,
+           "opacity": 1
+          },
+          {
+           "offset": 0.30952,
+           "opacity": 0
+          },
+          {
+           "offset": 1,
+           "opacity": 0
+          }
+         ]
+        },
+        {
+         "src": "modules/mo-grenier-p-v13.webp",
+         "zone": [
+          0.71,
+          0.2465,
+          0.29,
+          0.6978
+         ],
+         "opacite": 0,
+         "cles": [
+          {
+           "offset": 0,
+           "opacity": 0
+          },
+          {
+           "offset": 0.30952,
+           "opacity": 0
+          },
+          {
+           "offset": 0.30952,
+           "opacity": 1
+          },
+          {
+           "offset": 0.33333,
+           "opacity": 1
+          },
+          {
+           "offset": 0.33333,
+           "opacity": 0
+          },
+          {
+           "offset": 1,
+           "opacity": 0
+          }
+         ]
+        },
+        {
+         "src": "modules/mo-grenier-p-v14.webp",
+         "zone": [
+          0.6872,
+          0.2207,
+          0.3128,
+          0.674
+         ],
+         "opacite": 0,
+         "cles": [
+          {
+           "offset": 0,
+           "opacity": 0
+          },
+          {
+           "offset": 0.33333,
+           "opacity": 0
+          },
+          {
+           "offset": 0.33333,
+           "opacity": 1
+          },
+          {
+           "offset": 0.35714,
+           "opacity": 1
+          },
+          {
+           "offset": 0.35714,
+           "opacity": 0
+          },
+          {
+           "offset": 1,
+           "opacity": 0
+          }
+         ]
+        },
+        {
+         "src": "modules/mo-grenier-p-v15.webp",
+         "zone": [
+          0.5984,
+          0.2068,
+          0.4016,
+          0.6123
+         ],
+         "opacite": 0,
+         "cles": [
+          {
+           "offset": 0,
+           "opacity": 0
+          },
+          {
+           "offset": 0.35714,
+           "opacity": 0
+          },
+          {
+           "offset": 0.35714,
+           "opacity": 1
+          },
+          {
+           "offset": 0.38095,
+           "opacity": 1
+          },
+          {
+           "offset": 0.38095,
+           "opacity": 0
+          },
+          {
+           "offset": 1,
+           "opacity": 0
+          }
+         ]
+        },
+        {
+         "src": "modules/mo-grenier-p-v16.webp",
+         "zone": [
+          0.5246,
+          0.1829,
+          0.4754,
+          0.5567
+         ],
+         "opacite": 0,
+         "cles": [
+          {
+           "offset": 0,
+           "opacity": 0
+          },
+          {
+           "offset": 0.38095,
+           "opacity": 0
+          },
+          {
+           "offset": 0.38095,
+           "opacity": 1
+          },
+          {
+           "offset": 0.40476,
+           "opacity": 1
+          },
+          {
+           "offset": 0.40476,
+           "opacity": 0
+          },
+          {
+           "offset": 1,
+           "opacity": 0
+          }
+         ]
+        },
+        {
+         "src": "modules/mo-grenier-p-v17.webp",
+         "zone": [
+          0.4464,
+          0.173,
+          0.551,
+          0.4891
+         ],
+         "opacite": 0,
+         "cles": [
+          {
+           "offset": 0,
+           "opacity": 0
+          },
+          {
+           "offset": 0.40476,
+           "opacity": 0
+          },
+          {
+           "offset": 0.40476,
+           "opacity": 1
+          },
+          {
+           "offset": 0.42857,
+           "opacity": 1
+          },
+          {
+           "offset": 0.42857,
+           "opacity": 0
+          },
+          {
+           "offset": 1,
+           "opacity": 0
+          }
+         ]
+        },
+        {
+         "src": "modules/mo-grenier-p-v18.webp",
+         "zone": [
+          0.362,
+          0.1511,
+          0.5861,
+          0.4533
+         ],
+         "opacite": 0,
+         "cles": [
+          {
+           "offset": 0,
+           "opacity": 0
+          },
+          {
+           "offset": 0.42857,
+           "opacity": 0
+          },
+          {
+           "offset": 0.42857,
+           "opacity": 1
+          },
+          {
+           "offset": 0.45238,
+           "opacity": 1
+          },
+          {
+           "offset": 0.45238,
+           "opacity": 0
+          },
+          {
+           "offset": 1,
+           "opacity": 0
+          }
+         ]
+        },
+        {
+         "src": "modules/mo-grenier-p-v19.webp",
+         "zone": [
+          0.2812,
+          0.1392,
+          0.5914,
+          0.4612
+         ],
+         "opacite": 0,
+         "cles": [
+          {
+           "offset": 0,
+           "opacity": 0
+          },
+          {
+           "offset": 0.45238,
+           "opacity": 0
+          },
+          {
+           "offset": 0.45238,
+           "opacity": 1
+          },
+          {
+           "offset": 0.47619,
+           "opacity": 1
+          },
+          {
+           "offset": 0.47619,
+           "opacity": 0
+          },
+          {
+           "offset": 1,
+           "opacity": 0
+          }
+         ]
+        },
+        {
+         "src": "modules/mo-grenier-p-v20.webp",
+         "zone": [
+          0.1705,
+          0.1412,
+          0.6046,
+          0.5089
+         ],
+         "opacite": 0,
+         "cles": [
+          {
+           "offset": 0,
+           "opacity": 0
+          },
+          {
+           "offset": 0.47619,
+           "opacity": 0
+          },
+          {
+           "offset": 0.47619,
+           "opacity": 1
+          },
+          {
+           "offset": 0.5,
+           "opacity": 1
+          },
+          {
+           "offset": 0.5,
+           "opacity": 0
+          },
+          {
+           "offset": 1,
+           "opacity": 0
+          }
+         ]
+        },
+        {
+         "src": "modules/mo-grenier-p-v21.webp",
+         "zone": [
+          0.0852,
+          0.1412,
+          0.6344,
+          0.5726
+         ],
+         "opacite": 0,
+         "cles": [
+          {
+           "offset": 0,
+           "opacity": 0
+          },
+          {
+           "offset": 0.5,
+           "opacity": 0
+          },
+          {
+           "offset": 0.5,
+           "opacity": 1
+          },
+          {
+           "offset": 0.52381,
+           "opacity": 1
+          },
+          {
+           "offset": 0.52381,
+           "opacity": 0
+          },
+          {
+           "offset": 1,
+           "opacity": 0
+          }
+         ]
+        },
+        {
+         "src": "modules/mo-grenier-p-v22.webp",
+         "zone": [
+          0.0343,
+          0.1412,
+          0.6142,
+          0.6421
+         ],
+         "opacite": 0,
+         "cles": [
+          {
+           "offset": 0,
+           "opacity": 0
+          },
+          {
+           "offset": 0.52381,
+           "opacity": 0
+          },
+          {
+           "offset": 0.52381,
+           "opacity": 1
+          },
+          {
+           "offset": 0.54762,
+           "opacity": 1
+          },
+          {
+           "offset": 0.54762,
+           "opacity": 0
+          },
+          {
+           "offset": 1,
+           "opacity": 0
+          }
+         ]
+        },
+        {
+         "src": "modules/mo-grenier-p-v23.webp",
+         "zone": [
+          0.0158,
+          0.1412,
+          0.5413,
+          0.7217
+         ],
+         "opacite": 0,
+         "cles": [
+          {
+           "offset": 0,
+           "opacity": 0
+          },
+          {
+           "offset": 0.54762,
+           "opacity": 0
+          },
+          {
+           "offset": 0.54762,
+           "opacity": 1
+          },
+          {
+           "offset": 0.57143,
+           "opacity": 1
+          },
+          {
+           "offset": 0.57143,
+           "opacity": 0
+          },
+          {
+           "offset": 1,
+           "opacity": 0
+          }
+         ]
+        },
+        {
+         "src": "modules/mo-grenier-p-v24.webp",
+         "zone": [
+          0.0325,
+          0.1412,
+          0.4842,
+          0.7893
+         ],
+         "opacite": 0,
+         "cles": [
+          {
+           "offset": 0,
+           "opacity": 0
+          },
+          {
+           "offset": 0.57143,
+           "opacity": 0
+          },
+          {
+           "offset": 0.57143,
+           "opacity": 1
+          },
+          {
+           "offset": 0.59524,
+           "opacity": 1
+          },
+          {
+           "offset": 0.59524,
+           "opacity": 0
+          },
+          {
+           "offset": 1,
+           "opacity": 0
+          }
+         ]
+        },
+        {
+         "src": "modules/mo-grenier-p-v25.webp",
+         "zone": [
+          0.029,
+          0.1551,
+          0.3998,
+          0.8131
+         ],
+         "opacite": 0,
+         "cles": [
+          {
+           "offset": 0,
+           "opacity": 0
+          },
+          {
+           "offset": 0.59524,
+           "opacity": 0
+          },
+          {
+           "offset": 0.59524,
+           "opacity": 1
+          },
+          {
+           "offset": 0.61905,
+           "opacity": 1
+          },
+          {
+           "offset": 0.61905,
+           "opacity": 0
+          },
+          {
+           "offset": 1,
+           "opacity": 0
+          }
+         ]
+        },
+        {
+         "src": "modules/mo-grenier-p-v26.webp",
+         "zone": [
+          0.0264,
+          0.1909,
+          0.3576,
+          0.7813
+         ],
+         "opacite": 0,
+         "cles": [
+          {
+           "offset": 0,
+           "opacity": 0
+          },
+          {
+           "offset": 0.61905,
+           "opacity": 0
+          },
+          {
+           "offset": 0.61905,
+           "opacity": 1
+          },
+          {
+           "offset": 0.64286,
+           "opacity": 1
+          },
+          {
+           "offset": 0.64286,
+           "opacity": 0
+          },
+          {
+           "offset": 1,
+           "opacity": 0
+          }
+         ]
+        },
+        {
+         "src": "modules/mo-grenier-p-v27.webp",
+         "zone": [
+          0.0492,
+          0.2445,
+          0.3128,
+          0.7237
+         ],
+         "opacite": 0,
+         "cles": [
+          {
+           "offset": 0,
+           "opacity": 0
+          },
+          {
+           "offset": 0.64286,
+           "opacity": 0
+          },
+          {
+           "offset": 0.64286,
+           "opacity": 1
+          },
+          {
+           "offset": 0.66667,
+           "opacity": 1
+          },
+          {
+           "offset": 0.66667,
+           "opacity": 0
+          },
+          {
+           "offset": 1,
+           "opacity": 0
+          }
+         ]
+        },
+        {
+         "src": "modules/mo-grenier-p-v28.webp",
+         "zone": [
+          0.0316,
+          0.3082,
+          0.3805,
+          0.6581
+         ],
+         "opacite": 0,
+         "cles": [
+          {
+           "offset": 0,
+           "opacity": 0
+          },
+          {
+           "offset": 0.66667,
+           "opacity": 0
+          },
+          {
+           "offset": 0.66667,
+           "opacity": 1
+          },
+          {
+           "offset": 0.69048,
+           "opacity": 1
+          },
+          {
+           "offset": 0.69048,
+           "opacity": 0
+          },
+          {
+           "offset": 1,
+           "opacity": 0
+          }
+         ]
+        },
+        {
+         "src": "modules/mo-grenier-p-v29.webp",
+         "zone": [
+          0.0237,
+          0.3678,
+          0.4534,
+          0.6004
+         ],
+         "opacite": 0,
+         "cles": [
+          {
+           "offset": 0,
+           "opacity": 0
+          },
+          {
+           "offset": 0.69048,
+           "opacity": 0
+          },
+          {
+           "offset": 0.69048,
+           "opacity": 1
+          },
+          {
+           "offset": 0.71429,
+           "opacity": 1
+          },
+          {
+           "offset": 0.71429,
+           "opacity": 0
+          },
+          {
+           "offset": 1,
+           "opacity": 0
+          }
+         ]
+        },
+        {
+         "src": "modules/mo-grenier-p-v30.webp",
+         "zone": [
+          0.0308,
+          0.4155,
+          0.493,
+          0.5527
+         ],
+         "opacite": 0,
+         "cles": [
+          {
+           "offset": 0,
+           "opacity": 0
+          },
+          {
+           "offset": 0.71429,
+           "opacity": 0
+          },
+          {
+           "offset": 0.71429,
+           "opacity": 1
+          },
+          {
+           "offset": 0.7381,
+           "opacity": 1
+          },
+          {
+           "offset": 0.7381,
+           "opacity": 0
+          },
+          {
+           "offset": 1,
+           "opacity": 0
+          }
+         ]
+        },
+        {
+         "src": "modules/mo-grenier-p-v31.webp",
+         "zone": [
+          0.0325,
+          0.4453,
+          0.5483,
+          0.5229
+         ],
+         "opacite": 0,
+         "cles": [
+          {
+           "offset": 0,
+           "opacity": 0
+          },
+          {
+           "offset": 0.7381,
+           "opacity": 0
+          },
+          {
+           "offset": 0.7381,
+           "opacity": 1
+          },
+          {
+           "offset": 0.7619,
+           "opacity": 1
+          },
+          {
+           "offset": 0.7619,
+           "opacity": 0
+          },
+          {
+           "offset": 1,
+           "opacity": 0
+          }
+         ]
+        },
+        {
+         "src": "modules/mo-grenier-p-v32.webp",
+         "zone": [
+          0.0387,
+          0.4553,
+          0.5773,
+          0.5129
+         ],
+         "opacite": 0,
+         "cles": [
+          {
+           "offset": 0,
+           "opacity": 0
+          },
+          {
+           "offset": 0.7619,
+           "opacity": 0
+          },
+          {
+           "offset": 0.7619,
+           "opacity": 1
+          },
+          {
+           "offset": 0.78571,
+           "opacity": 1
+          },
+          {
+           "offset": 0.78571,
+           "opacity": 0
+          },
+          {
+           "offset": 1,
+           "opacity": 0
+          }
+         ]
+        },
+        {
+         "src": "modules/mo-grenier-p-v33.webp",
+         "zone": [
+          0.0316,
+          0.4533,
+          0.6327,
+          0.5129
+         ],
+         "opacite": 0,
+         "cles": [
+          {
+           "offset": 0,
+           "opacity": 0
+          },
+          {
+           "offset": 0.78571,
+           "opacity": 0
+          },
+          {
+           "offset": 0.78571,
+           "opacity": 1
+          },
+          {
+           "offset": 0.80952,
+           "opacity": 1
+          },
+          {
+           "offset": 0.80952,
+           "opacity": 0
+          },
+          {
+           "offset": 1,
+           "opacity": 0
+          }
+         ]
+        },
+        {
+         "src": "modules/mo-grenier-p-v34.webp",
+         "zone": [
+          0.0281,
+          0.4533,
+          0.6643,
+          0.5149
+         ],
+         "opacite": 0,
+         "cles": [
+          {
+           "offset": 0,
+           "opacity": 0
+          },
+          {
+           "offset": 0.80952,
+           "opacity": 0
+          },
+          {
+           "offset": 0.80952,
+           "opacity": 1
+          },
+          {
+           "offset": 0.83333,
+           "opacity": 1
+          },
+          {
+           "offset": 0.83333,
+           "opacity": 0
+          },
+          {
+           "offset": 1,
+           "opacity": 0
+          }
+         ]
+        },
+        {
+         "src": "modules/mo-grenier-p-v35.webp",
+         "zone": [
+          0.0308,
+          0.4533,
+          0.6889,
+          0.5149
+         ],
+         "opacite": 0,
+         "cles": [
+          {
+           "offset": 0,
+           "opacity": 0
+          },
+          {
+           "offset": 0.83333,
+           "opacity": 0
+          },
+          {
+           "offset": 0.83333,
+           "opacity": 1
+          },
+          {
+           "offset": 0.85714,
+           "opacity": 1
+          },
+          {
+           "offset": 0.85714,
+           "opacity": 0
+          },
+          {
+           "offset": 1,
+           "opacity": 0
+          }
+         ]
+        },
+        {
+         "src": "modules/mo-grenier-p-panache.webp",
+         "zone": [
+          0.6318,
+          0.5109,
+          0.0773,
+          0.1511
+         ],
+         "opacite": 0,
+         "cles": [
+          {
+           "offset": 0,
+           "opacity": 0,
+           "transform": "translate(0,0) scale(.7)"
+          },
+          {
+           "offset": 0.8371,
+           "opacity": 0,
+           "transform": "translate(0,0) scale(.7)"
+          },
+          {
+           "offset": 0.8971,
+           "opacity": 0.95,
+           "transform": "translate(0,-10%) scale(1)"
+          },
+          {
+           "offset": 1,
+           "opacity": 0,
+           "transform": "translate(14%,-70%) scale(1.45)"
+          }
+         ]
+        }
+       ],
+       "sons": [
+        [
+         60,
+         "souffle",
+         0.45,
+         1.6
+        ],
+        [
+         430,
+         "souffle",
+         0.4,
+         1.6
+        ],
+        [
+         950,
+         "tic",
+         0.16,
+         0.85
+        ],
+        [
+         1350,
+         "tic",
+         0.16,
+         0.7
+        ],
+        [
+         1680,
+         "tic",
+         0.16,
+         0.85
+        ],
+        [
+         1960,
+         "tic",
+         0.16,
+         0.7
+        ],
+        [
+         2220,
+         "tic",
+         0.16,
+         0.85
+        ],
+        [
+         2470,
+         "tic",
+         0.16,
+         0.7
+        ],
+        [
+         2720,
+         "tic",
+         0.16,
+         0.85
+        ],
+        [
+         2980,
+         "tic",
+         0.16,
+         0.7
+        ],
+        [
+         3260,
+         "tic",
+         0.16,
+         0.85
+        ],
+        [
+         3580,
+         "tic",
+         0.16,
+         0.7
+        ],
+        [
+         3960,
+         "tic",
+         0.16,
+         0.85
+        ],
+        [
+         4420,
+         "tic",
+         0.16,
+         0.7
+        ],
+        [
+         4850,
+         "tintement",
+         0.3,
+         1.2
+        ]
+       ]
+      }
+     },
+     "placement": {
+      "tous": [
+       0.0856,
+       0.6712,
+       0.3402,
+       0.2675
+      ]
+     },
+     "appel": {
+      "anim": "scintillement",
+      "periode": 19,
+      "note": "Le fanal de la Pipelette cligne."
+     },
+     "entree": {
+      "etapes": [
+       {
+        "zoom": {
+         "echelle": 2.6,
+         "duree": 0.9,
+         "cible": [
+          0.621,
+          0.751
+         ]
+        }
+       },
+       {
+        "etat": "eveille",
+        "duree": 0.25
+       },
+       {
+        "voile": {
+         "couleur": "#0a0710",
+         "duree": 0.35
+        }
+       },
+       {
+        "ouvrir": true
+       }
+      ],
+      "note": "La caméra plonge vers la locomotive."
+     },
+     "retour": {
+      "etapes": [
+       {
+        "dezoom": {
+         "duree": 0.8
+        }
+       }
+      ]
+     },
+     "resteEveille": true
     }
    ],
    "animations": [
@@ -14313,9 +15814,10 @@
      "entreeFuture": "On allume la lampe chauffante : les jours défilent en accéléré, on plonge dans une boîte."
     },
     {
-     "id": "futur-blob",
-     "type": "futur",
-     "module": "futur:blob",
+     "id": "module-blob",
+     "type": "module",
+     "module": "blob",
+     "ouvre": "blob",
      "zone": [
       0.77,
       0.31,
@@ -14324,16 +15826,58 @@
      ],
      "objet": {
       "endormi": "modules/fu-blob-endormi.webp",
-      "reaction": "modules/fu-blob-reaction.webp"
+      "eveille": "modules/fu-blob-reaction.webp"
      },
-     "reaction": {
-      "anim": "etat",
-      "retour": 2.5,
-      "note": "La gelée palpite et se colle à la paroi ; la télé grésille."
+     "placement": {
+      "tous": [
+       0.77,
+       0.31,
+       0.115,
+       0.25
+      ]
      },
-     "sceau": "ui/ui-sceau.webp",
-     "diorama": true,
-     "entreeFuture": "Le projecteur s'allume : on entre dans le décor en carton d'un film de série Z (D), maquette de ville et soucoupes à ficelles."
+     "appel": {
+      "anim": "scintillement",
+      "periode": 23,
+      "note": "La gelée palpite contre la paroi."
+     },
+     "entree": {
+      "etapes": [
+       {
+        "zoom": {
+         "echelle": 2.4,
+         "duree": 0.8
+        }
+       },
+       {
+        "son": "bulle"
+       },
+       {
+        "etat": "eveille",
+        "duree": 0.45
+       },
+       {
+        "voile": {
+         "couleur": "#140a06",
+         "duree": 0.4
+        }
+       },
+       {
+        "ouvrir": true
+       }
+      ],
+      "note": "On colle le nez au bocal ; la gelée aussi."
+     },
+     "retour": {
+      "etapes": [
+       {
+        "dezoom": {
+         "duree": 0.8
+        }
+       }
+      ]
+     },
+     "resteEveille": true
     },
     {
      "id": "futur-cristallisation",
@@ -16350,12 +17894,6 @@
    "nom": "La machine à bulles",
    "diorama": false
   },
-  "futur:blob": {
-   "ouvre": null,
-   "lieu": "labo",
-   "nom": "Le coin du blob",
-   "diorama": true
-  },
   "futur:cristallisation": {
    "ouvre": null,
    "lieu": "labo",
@@ -16450,6 +17988,18 @@
    "ouvre": "badaboum",
    "lieu": "jouets",
    "nom": "Badaboum & Fils",
+   "diorama": false
+  },
+  "blob": {
+   "ouvre": "blob",
+   "lieu": "labo",
+   "nom": "Le Blob",
+   "diorama": false
+  },
+  "grenier": {
+   "ouvre": "grenier",
+   "lieu": "grenier",
+   "nom": "La Compagnie du Grenier",
    "diorama": false
   }
  },

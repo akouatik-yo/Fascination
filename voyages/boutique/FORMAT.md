@@ -23,7 +23,7 @@ Les scènes provisoires du premier moteur (`scenes/lieu-*.json`, `modules.json`,
 - **Transitions de lieu** : fondu, travelling, coupe ; escalier, descente, porte-clochette, rideau-perles (travelling + bruit), passage-secret, fondu-vert (fondu teinté).
 
 - **Jouet** (`objet.jouet`) : `{ duree, pieces:[{ src, zone:[x,y,l,h] dans la boîte de l’objet, origine, cles:[images-clés transform/opacity] }], sons:[[ms, nom, niveau, hauteur]], nuages:[[ms, x, y]] }`.
-  Au toucher, les pièces remplacent l’image le temps `duree`, puis l’image au repos revient. Sans `cles`, la pièce reste immobile. Exemples : La Maison Patatras (arrière-boutique) et Badaboum & Fils
+  Au toucher, les pièces remplacent l’image le temps `duree`, puis l’image au repos revient. Sans `cles`, la pièce reste immobile ; `opacite` est son opacité hors images-clés. Une suite de pièces visibles chacune à son tour fait un dessin animé (le petit train du grenier : `conception/train-rendu.js`, `train.py`, `train-scenes.py`). L'étape `zoom` accepte `cible:[x,y]` (dans la boîte de l'objet). Exemples : La Maison Patatras (arrière-boutique) et Badaboum & Fils
   (rayon des jouets), images découpées par `conception/jouets.py`.
 
 ## Le mode de calage : `index.html?calage=1`

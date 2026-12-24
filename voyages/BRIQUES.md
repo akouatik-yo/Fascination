@@ -614,3 +614,14 @@ Clicker narratif de 2 à 3 h, écran unique sans défilement. Moteur, récit et 
 - **Film calculé d'avance** (`bf-travail.js`) : un travailleur simule pendant le compte à rebours, l'écran lit le film ; ralenti, retour en arrière et caméras gratuits. **Où le réutiliser** : tsunamis, volcans, feux d'artifice, toute simulation lourde.
 - **Effondrement** (`bf-moteur.js`) : graphe de liens qui plient, fatiguent et cassent.
 - **Poussière sculptée** (`bf-poussiere.js`) : petit fluide enregistré, volutes encrées, relisible dans les deux sens. **Où la réutiliser** : Les Îles (nuées), Nimbus en version dessinée.
+
+## La Compagnie du Grenier (`briques/grenier/`, 24/12/2026)
+- **Solides à couleurs par sommet** (`gr-forme.js`, sans three ni DOM) : marche aussi dans Node ; la boutique s'en sert pour dessiner son petit train (`boutique/conception/train-rendu.js`).
+- **Voies au doigt** (`gr-voies.js`) : trait lissé en courbes, raccords aimantés, ponts et tunnels automatiques. **Où les réutiliser** : routes, rivières, circuits de billes.
+- **Déraillements** (`gr-crash.js`), **cartes « Quand… alors… »** (`gr-cartes.js`), petit peuple et chat : programmer sans lire une notice.
+- **Dessin animé sans moteur** (boutique) : une suite de vues montrées à tour de rôle par les jouets de `bt-vue.js`.
+
+## Le Blob (`briques/blob/`, 24/12/2026)
+- **Vivarium** (`bl-vivarium.js`) : une matière vivante à poser dans une scène, simulée en travailleur (`bl-corps.js`). **Où la réutiliser** : mycélium, moisissures, cultures.
+- **Gélatine** (`bl-gel.js`, WebAssembly) : masse molle qu'on malaxe au doigt, qui coule et se divise.
+- **Bande-annonce tirée de la partie** (`bl-cinema.js`) : 25 secondes montées avec ce que le joueur a fait. **Où la réutiliser** : Badaboum, Fracas, Grenier.

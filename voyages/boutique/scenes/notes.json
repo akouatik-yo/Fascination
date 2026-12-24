@@ -124,9 +124,6 @@
   "futur:bulles": {
     "texte": "Il dort encore… La machine ronronne tout bas. Bientôt, des bulles par milliers."
   },
-  "futur:blob": {
-    "texte": "Il dort encore… Ne le réveille pas trop vite. Il est affamé."
-  },
   "futur:cristallisation": {
     "titre": "Le Cristal",
     "ouvre": "cristal",
@@ -194,5 +191,13 @@
   "badaboum": {
     "titre": "Badaboum & Fils",
     "texte": "Démolition soignée d'immeubles vides. Choisis tes charges, regarde dans la coupe, appuie, admire. Les voisins sont priés de garder leurs carreaux. Le pigeon inspecte."
+  },
+  "blob": {
+    "titre": "Le Blob",
+    "texte": "Il n'a ni bouche ni cerveau, et il a déjà retrouvé la sortie du labyrinthe. Nourris-le, malaxe-le, pose-lui des problèmes de chemins de fer. Au bourg de Saint-Flocon, évite de lui demander où est passé le boulanger."
+  },
+  "grenier": {
+    "titre": "La Compagnie du Grenier",
+    "texte": "Une compagnie ferroviaire à plancher ciré : tu traces les voies, tu conduis, et les déraillements sont offerts par la maison. Le grenier-observatoire reste un observatoire : on y observe surtout le train de 8 h 12."
   }
 }

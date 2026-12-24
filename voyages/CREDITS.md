@@ -481,4 +481,6 @@ Les autres images d'Astéria (photos NASA/ESA, cartes Solar System Scope, images
 
 ## La Compagnie du Grenier et Le Blob (24/12/2026)
 - Modules créés par l'atelier des briques, avec Claude ; Le Blob reprend l'idée d'un duel arena.ai, sans son code. **three.js**, MIT.
+- **Rapier 3D 0.19.3** (Dimforge), Apache-2.0 : les chutes du Grenier (partagé avec Fracas).
+- La carte des chemins de fer du Blob : côtes et fleuves Natural Earth (domaine public), relief Terrain Tiles (AWS Open Data) ; attributions complètes dans `briques/blob/LICENCES.txt`.
 - Six images générées avec Gemini (compte du commanditaire, d'après les demandes de l'atelier) : deux écrans d'attente, trente affiches, trente voyageurs, vingt trains impossibles (modèles pour la sculpture), la vue par la lucarne à quatre moments.

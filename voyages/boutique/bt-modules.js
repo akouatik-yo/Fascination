@@ -26,8 +26,21 @@
     M.retourAndroid();
   };
 
+  /* « tablette » ne veut rien dire devant un ordinateur : les phrases qui parlent de l'appareil sont reprises à l'affichage, dans la page du
+     module. Les tablettes de cire ou de bois (pluriel, « de … ») ne sont pas touchées. */
+  const PHRASES = [[/Passe la tablette/g, 'Laisse la place'], [/Posez la tablette/g, 'Lâchez la souris'], [/si ta tablette calcule/g, 'si ton ordinateur calcule'],
+    [/Sur tablette/g, 'Sur écran tactile'], [/une tablette récente/g, 'un appareil récent'], [/cette tablette/g, 'cet appareil'], [/(changer|changement) de tablette/g, '$1 d’appareil'],
+    [/Pencher la tablette/g, 'Pencher l’écran'], [/\bla tablette\b(?! de )/g, 'l’écran'], [/\bsur tablette\b/g, 'sur petit appareil'], [/^tablette$/g, 'écran']];
+  const redire = (n) => { let t = n.nodeValue; if (!t || t.indexOf('ablette') < 0 || /^(SCRIPT|STYLE|TEXTAREA)$/.test(n.parentNode && n.parentNode.nodeName)) return; for (const [r, x] of PHRASES) t = t.replace(r, x); if (t !== n.nodeValue) n.nodeValue = t; };
+  const parcourir = (w, n) => { if (n.nodeType === 3) return redire(n); if (n.nodeType !== 1) return; const it = w.document.createTreeWalker(n, 4); for (let q = it.nextNode(); q; q = it.nextNode()) redire(q); };
+  const textes = (w) => {
+    parcourir(w, w.document.body);
+    new w.MutationObserver((L) => { for (const m of L) { if (m.type === 'characterData') redire(m.target); else for (const n of m.addedNodes) parcourir(w, n); } }).observe(w.document.body, { childList: true, characterData: true, subtree: true });
+  };
+
   // dans la page du module : Échap, et pas de menu du navigateur au clic droit (sauf dans un champ de saisie)
   const surOrdinateur = (w) => {
+    textes(w);
     w.addEventListener('keydown', echap, true);
     w.addEventListener('contextmenu', (e) => { const t = e.target; if (!(t && t.closest && t.closest('input,textarea,[contenteditable]'))) e.preventDefault(); });
   };

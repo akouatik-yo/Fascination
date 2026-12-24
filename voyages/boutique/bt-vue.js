@@ -134,7 +134,7 @@
     if (d.jouet) { // les pièces d'un jouet, chargées d'avance et cachées : elles remplacent l'image le temps du jeu
       const boite = el('div', 'jouet', corps); boite.style.cssText = 'position:absolute;inset:0;visibility:hidden';
       for (const q of d.jouet.pieces) { const im = el('img', 'piece', boite), z = q.zone || [0, 0, 1, 1]; im.alt = ''; im.draggable = false; im.src = q.src;
-        im.style.cssText = `position:absolute;max-width:none;left:${z[0] * 100}%;top:${z[1] * 100}%;width:${z[2] * 100}%;height:${z[3] * 100}%;transform-origin:${q.origine || '50% 100%'}`; }
+        im.style.cssText = `position:absolute;max-width:none;left:${z[0] * 100}%;top:${z[1] * 100}%;width:${z[2] * 100}%;height:${z[3] * 100}%;transform-origin:${q.origine || '50% 100%'}`; if (q.opacite != null) im.style.opacity = q.opacite; }
     }
     if (d.degrade) {
       const stops = d.degrade.join(','); corps.style.background = d.radial ? `radial-gradient(${d.radial}, ${stops})` : `linear-gradient(${d.angle == null ? 180 : d.angle}deg, ${stops})`;

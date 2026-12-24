@@ -137,5 +137,20 @@
       prepa: [COMPRIS('Comprends-tu où poser les charges ?'), MENUS()],
       spectacle: [{ t: 'etoiles', q: 'La chute est-elle un plaisir à regarder ?', gauche: 'pas du tout', droite: 'beaucoup' }, ACCROCS],
     },
+    blob: {
+      vivarium: [BEAU('Cette créature te paraît-elle vivante ?')],
+      malaxer: [{ t: 'action', q: 'Malaxe la gelée : enfonce, étire, lâche.', duree: 14, puis: REPOND }],
+      labyrinthe: [COMPRIS('Comprends-tu ce qu’il cherche ?'), ACCROCS],
+      rails: [{ t: 'etoiles', q: 'Le voir tracer ses voies est-il un plaisir ?', gauche: 'pas du tout', droite: 'beaucoup' }],
+      flocon: [{ t: 'action', q: 'Joue un moment à Saint-Flocon. Au bout de la partie vient la bande-annonce.', duree: 30, puis: MENUS('À Saint-Flocon, les boutons te gênent-ils ?') }],
+    },
+    grenier: {
+      ouverture: [BEAU('Ce grenier donne-t-il envie d’y jouer ?')],
+      depot: [MENUS('Au dépôt, arrives-tu à choisir sans chercher ?')],
+      conduite: [{ t: 'action', q: 'Accélère, freine, siffle.', duree: 14, puis: REPOND }],
+      ovale: [{ t: 'action', q: 'Dessine un ovale sur le tapis avec ton doigt.', duree: 18, puis: { t: 'choix', q: 'La voie est-elle sortie comme tu la voulais ?', r: ['Oui', 'À peu près', 'Non'] } }],
+      deraillement: [{ t: 'etoiles', q: 'Le déraillement t’a-t-il fait rire ?', gauche: 'pas du tout', droite: 'beaucoup' }],
+      entier: [ACCROCS],
+    },
   };
 })();

@@ -220,13 +220,15 @@ if (G.document) (function () {
   const css = '#df-btn{position:fixed;right:max(10px,env(safe-area-inset-right));top:62px;z-index:5;padding:0 12px}#df-barre{position:fixed;left:50%;transform:translateX(-50%);top:62px;z-index:7;background:#fff4daf5;border:2.5px solid #2a1c2e;border-radius:16px;padding:5px 8px;display:flex;gap:8px;align-items:center;max-width:min(760px,96vw);font-size:14px}#df-barre p{flex:1;min-width:150px}#df-barre button{padding:0 12px;white-space:nowrap}#df-barre .va{background:#8fd66b}#df-liste{position:fixed;inset:0;z-index:12;background:#3a231cee;overflow:auto;padding:10px}#df-liste h2{color:#fff4da;margin:0 60px 8px 4px}#df-liste>div{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:8px}#df-liste .c{flex-direction:column;min-height:76px;padding:6px}#df-liste i{font-style:normal;color:#e08a00;letter-spacing:2px}#df-fermer{position:fixed;right:12px;top:8px}.df-bal{position:fixed;left:0;top:0;pointer-events:none;z-index:3;border:3px dashed #ffd23c;border-radius:50%;box-shadow:0 0 0 2px #2a1c2e}.df-bal.non{border-color:#e8452f;background:#e8452f22}';
   const el = (t, c, h, p) => { const e = d.createElement(t); if (c) e.className = c; if (h != null) e.innerHTML = h; if (p) p.appendChild(e); return e; };
   const etoile = (n) => '★'.repeat(n) + '☆'.repeat(3 - n);
+  /* la page se recharge pour changer de plateau : sans repasser par l'écran d'attente */
+  const direct = () => { if (!/sans-attente/.test(location.href)) try { history.replaceState(history.state, '', location.href.split('#')[0] + (location.hash ? location.hash + '&' : '#') + 'sans-attente'); } catch (e) { /* tant pis, l'écran d'attente s'affichera */ } };
   DF.lancer = function (id) {
     const P = GR.page, m = GR.monde(), D = DF.monter(m, id); m.nom = 'Défi';
     const dn = m.enregistrer(); const courant = lire('courant'); if (courant !== 'defi') ecrire('avantDefi', courant);
-    P.sauver(); ecrire('r.defi', dn); ecrire('defiId', id); ecrire('defiTrains', D.trains); P.changerReseau('defi');
+    P.sauver(); ecrire('r.defi', dn); ecrire('defiId', id); ecrire('defiTrains', D.trains); direct(); P.changerReseau('defi');
   };
   DF.quitter = function () {
-    const P = GR.page, av = lire('avantDefi'); ecrire('liste', P.reseaux().filter(q => q.id !== 'defi')); P.changerReseau(av || 'r' + Date.now().toString(36));
+    const P = GR.page, av = lire('avantDefi'); ecrire('liste', P.reseaux().filter(q => q.id !== 'defi')); direct(); P.changerReseau(av || 'r' + Date.now().toString(36));
   };
   DF.ouvrirListe = function () {
     const f = el('div', '', '', d.body); f.id = 'df-liste'; el('h2', '', 'Les défis', f); const g = el('div', '', '', f), s = DF.etoiles();

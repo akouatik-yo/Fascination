@@ -166,9 +166,9 @@ GR.chat = (M, R, V, opt) => {
     for (const s of [-1, 1]) boule(H(4.3, -2, s * 1.35), X, Y, 1.9, 1.75, 1.9, 8, 5, () => CREME, IB);
     boule(H(4.2, -3.3, 0), X, Y, 1.5, 1.1, 1.7, 7, 4, () => CREME, IB);
     boule(H(6.15, -1.05, 0), X, Y, .5, .55, .95, 6, 3, () => ROSE, IB);
-    if (lappe > .3) boule(H(5.6, -3.6 - lappe * 1.4, 0), X, Y, 1.1, .45, .8, 6, 3, () => ROSE, IB);
+    boule(lappe > .3 ? H(5.6, -3.6 - lappe * 1.4, 0) : H(2, -1.5, 0), X, Y, 1.1, .45, .8, 6, 3, () => ROSE, IB);
     const clin = (t % 5.3 < .18 ? .08 : 1) * (regard === 'oeil' && t % 7 < 1.1 ? 1 - sin(min(1, (t % 7) / 1.1) * PI) * .9 : 1), o = borne(p.yeux * clin, 0, 1);
-    for (const s of [-1, 1]) { const e = H(4.55, .75, s * 2.55); if (o > .22) { boule(e, X, Y, .95, 1.55 * o, 1.45, 8, 4, () => VERT, IB); boule(H(5.38, .75, s * 2.5), X, Y, .28, 1.18 * o, .4 + .45 * (but === POSES.tapi ? 1 : 0), 7, 4, () => NUIT, IB); boule(H(5.66, .75 + .5 * o, s * 2.2), X, Y, .14, .25 * o, .25, 5, 3, () => BLANC, IB); } else { boule(H(5.05, .5, s * 2.55), X, Y, .35, .22, 1.5, 10, 5, () => NUIT, IB); boule(H(5.05, .5, s * 2.5), X, Y, .14, .1, .4, 7, 4, () => NUIT, IB); boule(H(4.9, .9, s * 2.55), X, Y, .14, .1, .2, 5, 3, () => ROUX, IB); }
+    for (const s of [-1, 1]) { const e = H(4.55, .75, s * 2.55); if (o > .22) { boule(e, X, Y, .95, 1.55 * o, 1.45, 8, 4, () => VERT, IB); boule(H(5.38, .75, s * 2.5), X, Y, .28, 1.18 * o, .4 + .45 * (but === POSES.tapi ? 1 : 0), 7, 4, () => NUIT, IB); boule(H(5.66, .75 + .5 * o, s * 2.2), X, Y, .14, .25 * o, .25, 5, 3, () => BLANC, IB); } else { boule(H(5.05, .5, s * 2.55), X, Y, .35, .22, 1.5, 8, 4, () => NUIT, IB); boule(H(5.05, .5, s * 2.5), X, Y, .14, .1, .4, 7, 4, () => NUIT, IB); boule(H(4.9, .9, s * 2.55), X, Y, .14, .1, .2, 5, 3, () => ROUX, IB); }
       const vib = max(0, sin(t * .9 + s * 2) - .96) * 18 + (but === POSES.tapi ? -.4 : 0), bas = H(-.6, 3.6, s * 3.6), pointe = H(-1.1 - abs(vib) * .5, 9 - max(0, -vib), s * (5.3 + vib * .5));
       boudin([H(-.6, 2.8, s * 3.3), bas, [(bas[0] + pointe[0]) / 2, (bas[1] + pointe[1]) / 2, (bas[2] + pointe[2]) / 2], pointe], [2.6, 2.4, 1.3, .08], [1.5, 1.35, .7, .06], 7, () => ROUX, X);
       triangle(H(.95, 4, s * 2.1), H(.95, 4, s * 4.9), H(.1, 7.6, s * 4.85), ROSE);
@@ -186,7 +186,7 @@ GR.chat = (M, R, V, opt) => {
       const plie = f.coup ? f.coup : f.leve, ang = -plie * (f.coup ? -.9 : .8), Xp = [avant[0] * cos(ang), sin(ang), avant[2] * cos(ang)], Yp = [-avant[0] * sin(ang), cos(ang), -avant[2] * sin(ang)], c = [w[0] + avant[0] * .9, w[1] + 1.25, w[2] + avant[2] * .9];
       boule(c, Xp, Yp, 2.5, 1.45, 2.1, 8, 4, () => CREME);
       const sous = (x_, y_, z_) => [c[0] + Xp[0] * x_ + Yp[0] * y_ + droite[0] * z_, c[1] + Xp[1] * x_ + Yp[1] * y_ + droite[1] * z_, c[2] + Xp[2] * x_ + Yp[2] * y_ + droite[2] * z_];
-      boule(sous(-.35, -1.25, 0), Xp, Yp, .9, .35, 1.05, 5, 2, () => ROSE, IB); for (let k = 0; k < 4; k++) boule(sous(.95 + (k === 1 || k === 2 ? .35 : 0), -1.15, (k - 1.5) * .85), Xp, Yp, .42, .3, .36, 5, 2, () => ROSE, IB); });
+      boule(sous(-.35, -1.25, 0), Xp, Yp, .9, .35, 1.05, 5, 2, () => ROSE, IB); for (let k = 0; k < 4; k++) { const x_ = .95 + (k === 1 || k === 2 ? .4 : 0), z_ = (k - 1.5) * .85; triangle(sous(x_ - .4, -1.45, z_ - .35), sous(x_ - .4, -1.45, z_ + .35), sous(x_ + .45, -1.2, z_), ROSE); } });
   };
 
   /* ── branchement au rendu ── */

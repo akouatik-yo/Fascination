@@ -91,7 +91,7 @@ GR.peuple = (M, R, V, opt) => {
     const r = hasard(); if (r < (q.qui === 'dame-valises' || q.qui === 'fantome' ? .75 : .34) && versQuai(q)) return; aller(q, unLieu(q.sup)); };
 
   const nuit = () => { const h = M.reglages && M.reglages.heure != null ? M.reglages.heure : 15; return h >= 21 || h < 6; };
-  const bulle = (q, genre, d) => { if (bulles.length >= 6 || bulles.some((b) => b.q === q)) return; bulles.push({ q, genre, t: 0, d: d || 5 }); };
+  const bulle = (q, genre, d) => { if (bulles.some((b) => b.q === q)) return; const meme = bulles.filter((b) => b.genre === genre); if (meme.length >= (genre === 'coeur' ? 2 : 1)) bulles.splice(bulles.indexOf(meme[0]), 1); if (bulles.length >= 6) bulles.shift(); bulles.push({ q, genre, t: 0, d: d || 5 }); };
 
   /* ── un pas de carton : on n'avance que pendant le bond ── */
   const BOND = .36, AIR = .7;

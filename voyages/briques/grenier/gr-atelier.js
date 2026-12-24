@@ -74,7 +74,8 @@ function poserPiece(o) {
   if (generateur(o.modele)) {
     const dep = Object.assign({ genre: o.modele }, o.voie ? { sur: o.bout !== undefined ? { voie: o.voie, bout: o.bout } : { voie: o.voie, s: o.s } } : { x: o.x, z: o.z, ry: o.ry, support: o.support });
     if (GR.voies.pieces[o.modele].deuxPoints) { attendreArrivee(o, dep); return null; }
-    const r = M.faire({ op: 'voie+', voie: dep }); if (!r.ok) P.toast(r.raison, null, 4500); else { P.jouer('pose'); effet('poussiere', o, .5); if (o.modele === 'plafond') V.camera.vue('poutre1', 1.4); } return null;
+    if (o.modele === 'plafond' && !dep.sur) dep.longueur = 20; /* courte : il reste de quoi arriver par la poutre, des deux côtés */
+    const g = geste(), avant = new Set(Object.keys(M.voies)), r = M.faire({ op: 'voie+', voie: dep, geste: g }); if (r.ok && o.modele === 'plafond' && !dep.sur) acces(avant, g); if (!r.ok) P.toast(r.raison, null, 4500); else { P.jouer('pose'); effet('poussiere', o, .5); if (o.modele === 'plafond') V.camera.vue('poutre1', 1.4); } return null;
   }
   const r = M.faire({ op: 'objet+', objet: Object.assign({ ech: 1 }, o) });
   if (!r.ok) { P.toast(r.raison); return null; }
@@ -146,6 +147,22 @@ function oterObjet(id, g) {
   const g2 = g || geste(), v = M.voies[o.lie]; for (const k in M.trains) { const t = R.trains[k], w = (t && t.voie) || M.trains[k].voie; if (w === o.lie || w === v.paire) M.faire({ op: 'train-', id: k, geste: g2 }); }
   return M.faire({ op: 'voie-', id: o.lie, geste: g2 });
 }
+/* un engin posé « dans le vide » reçoit ses bouts de voie : sans eux, aucun train ne pourrait y entrer ni en sortir (même annulation que la pose) */
+function acces(avant, g) {
+  for (const id in M.voies) {
+    if (avant.has(id) || !/^(canon|vol|telepherique|plafond)$/.test(M.voies[id].genre)) continue;
+    for (const bout of [0, 1]) {
+      if (!GR.voies.boutsLibres(M).some((l) => l.voie === id && l.bout === bout)) continue;
+      const a = GR.voies.bout(M, id, bout), S = GR.supportSous(M, a.x, a.y, a.z, 3), h = hyp(a.tx, a.tz) || 1; if (!S) continue;
+      for (const long of [80, 64, 50, 40]) {
+        const pts = []; for (let i = 0; i <= 16; i++) { const x = a.x + a.tx / h * long * i / 16, z = a.z + a.tz / h * long * i / 16; if (!GR.dansSupport(S, x, z, 2)) break; pts.push({ x, z, y: S.y, support: S.id }); }
+        if (pts.length < 17) continue;
+        const t = GR.voies.tracer(M, pts, {}); if (!t.ok || !t.accroches.debut) continue;
+        if (M.faire({ op: 'voie+', trace: t, geste: g }).ok) break;
+      }
+    }
+  }
+}
 let arrivee = null;
 function attendreArrivee(o, dep) {
   const essai = GR.voies.piece(M, o.modele, dep), p = essai.ok ? null : essai.raison;
@@ -194,9 +211,9 @@ const OUTILS = {
     bouge(a, x, y) { viserArrivee(solDe(x, y)); },
     fin(a, x, y) {
       const h = solDe(x, y); if (!h || !arrivee) return;
-      const vers = versDe(h), r = M.faire({ op: 'voie+', voie: Object.assign({}, arrivee.dep, { vers }) });
+      const vers = versDe(h), g = geste(), avant = new Set(Object.keys(M.voies)), r = M.faire({ op: 'voie+', voie: Object.assign({}, arrivee.dep, { vers }), geste: g });
       if (!r.ok) { viserArrivee(h); P.bulle(x, y, r.raison, 3600); return; }
-      const m = arrivee.modele; finArrivee(); P.jouer('pose'); effet('poussiere', h, .6); P.toast(m === 'canon' ? 'Le canon est prêt. Envoie-lui un train !' : 'Le téléphérique est en service.', null, 3200);
+      acces(avant, g); const m = arrivee.modele; finArrivee(); P.jouer('pose'); effet('poussiere', h, .6); P.toast(m === 'canon' ? 'Le canon est prêt. Envoie-lui un train !' : 'Le téléphérique est en service.', null, 3200);
     },
     abandon() { /* le second doigt déplace la vue : on garde le départ */ }
   },

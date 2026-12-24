@@ -27,6 +27,25 @@ const etat = () => reg().temps || (reg().temps = { fige: false, jours: 0 });
 const h24 = (h) => ((h % 24) + 24) % 24;
 const nuitA = (h) => h >= 20 || h < 6;
 
+/* la vraie saison de l'appareil (hémisphère nord) : hiver du 21 décembre au 19 mars */
+X.saisonDuJour = (date) => { const t = date || new Date(), n = (t.getMonth() + 1) * 100 + t.getDate(); return n >= 1221 || n < 320 ? 'hiver' : n < 621 ? 'printemps' : n < 923 ? 'ete' : 'automne'; };
+/* du 20 décembre au 2 janvier, un réseau d'ouverture neuf est en fête : guirlande à la gare, sapin décoré sur la place */
+if (GR.modele) GR.modele('noel-arbre', { nom: 'Le sapin de fête', taille: [9, 9, 17], couleurs: ['#2f8a5b', '#e2463b', '#ffd23c'], fabrique(f) {
+  f.cylindre(.8, .65, 2.4, { cotes: 6, couleur: '#7a4a2c' });
+  for (const [y, r, h] of [[2, 4.4, 5.2], [5.2, 3.5, 4.8], [8.2, 2.6, 4.4]]) f.cylindre(r, 0, h, { y, cotes: 9, couleur: '$1' });
+  const L = ['#e2463b', '#ffd23c', '#8fd0f0', '#ff9db1'];
+  for (let i = 0; i < 18; i++) { const y = 2.6 + i * .5, a = i * 2.4, r = Math.max(.5, 3.9 - i * .19); f.sphere(.55, { x: Math.cos(a) * r, y, z: Math.sin(a) * r, cotes: 7, etages: 5, couleur: L[i % 4], lueur: 1, trait: false }); }
+  f.sphere(.95, { y: 13.2, cotes: 8, etages: 5, couleur: '$3', lueur: 1 });
+} });
+X.fetes = function (M, date) {
+  const t = date || new Date(), n = (t.getMonth() + 1) * 100 + t.getDate(); if (n < 1220 && n > 102) return false;
+  const T = M.supports.table, poser = (o) => M.faire({ op: 'objet+', objet: Object.assign({ support: 'table', ry: 0, ech: 1 }, o), sansTrace: true });
+  const gare = Object.values(M.objets).find((o) => o.modele === 'grande-gare');
+  if (gare && GR.modeles.guirlande) poser({ modele: 'guirlande', x: gare.x, y: gare.y + 7.6, z: gare.z + 8.6, ech: .82 });
+  const x = T.x + 66, z = T.z + 1; poser({ modele: 'noel-arbre', x, y: GR.hauteurSol(M, 'table', x, z), z });
+  return true;
+};
+
 /* ───────── peindre une heure et une saison (une fois) ───────── */
 let uPal = null, uHiver = null;
 const uniformes = () => { if (uPal) return; V.scene.traverse((o) => { const u = o.material && o.material.uniforms; if (u && u.uPal) { uPal = u.uPal.value; uHiver = u.uHiver; } }); };

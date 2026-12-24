@@ -190,9 +190,11 @@ P.ouvrir = function () {
   courant = lire('courant'); let donnees = courant && lire('r.' + courant);
   const neuf = !donnees; if (!courant) courant = 'r' + Date.now().toString(36);
   let M, R, V; const etapes = [];
-  etapes.push(() => { M = P.M = GR.monde(donnees || undefined); if (neuf) M.nom = P.reseaux().length ? 'Réseau ' + (P.reseaux().length + 1) : 'Mon grenier'; });
+  etapes.push(() => { M = P.M = GR.monde(donnees || undefined); if (neuf) M.nom = P.reseaux().length ? 'Réseau ' + (P.reseaux().length + 1) : 'Mon grenier';
+    /* un grenier neuf s'ouvre dans la saison du jour, à 15 h, posée avant le premier dessin */
+    if ((neuf || !donnees.reglages) && GR.temps && GR.temps.saisonDuJour) { M.reglages.saison = GR.temps.saisonDuJour(); M.reglages.heure = 15; } });
   etapes.push(() => { if (GR.relief && M._relief === undefined) M._relief = GR.relief(M); });
-  etapes.push(() => { if (neuf) etapes.splice(etapes.indexOf(marque) + 1, 0, ...etapesOuverture(M)); });
+  etapes.push(() => { if (neuf) etapes.splice(etapes.indexOf(marque) + 1, 0, ...etapesOuverture(M), () => { if (GR.temps && GR.temps.fetes) GR.temps.fetes(M); }); });
   const marque = () => {}; etapes.push(marque);
   etapes.push(async () => { const c = GR.crashPret; if (c) await Promise.race([typeof c === 'function' ? c() : c, new Promise(ok => setTimeout(ok, 6000))]); });
   etapes.push(() => { R = P.R = GR.marche(M, { graine: 7 }); if (GR.decor && GR.decor.brancher) GR.decor.brancher(R, M); });

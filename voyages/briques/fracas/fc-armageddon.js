@@ -128,8 +128,9 @@
     for (const a of releve) {
       const d = F.degat(m, a);
       if (a.temoin) { if (d > .1) nain++; continue; }
-      plein += a.prix[2]; total += a.prix[2] * d;
-      if (d < .12) continue;
+      plein += a.prix[2];
+      if (d < .2) continue;                                   // une goutte d'eau n'est pas un sinistre
+      total += a.prix[2] * d;
       const entier = d >= .99; if (entier) casses++;
       const cle = a.type + (entier ? '' : '~');
       let l = groupes.get(cle); if (!l) groupes.set(cle, (l = { n: 0, somme: 0, prix: a.prix, entier: entier }));
@@ -241,13 +242,13 @@
   });
   const resteDe = () => Object.values(J.m.stock || {}).reduce((a, b) => a + (b > 0 ? b : 0), 0);
   setInterval(() => {
-    if (!salle || !J.m || J.niveau !== salle.n || document.hidden) return;
+    if (!salle || !J.m || J.niveau !== salle.n || document.hidden || (FC.cinema && FC.cinema.actif())) return;
     const f = F.calculer(J.m, salle.releve, salle.compte);
     salle.montre += (f.total - salle.montre) * .5; if (Math.abs(f.total - salle.montre) < 5) salle.montre = f.total;
     salle.chiffre.textContent = ecus(salle.montre);
     salle.barre.style.width = Math.round(f.part * 100) + '%'; salle.pourcent.textContent = Math.round(f.part * 100) + ' %';
     // plus de boules : la facture arrive quand le vacarme est fini
-    if (J.m.tirs !== salle.tirs) { salle.tirs = J.m.tirs; salle.dernierTir = 0; salle.t = 0; }
+    if (J.m.tirs !== salle.tirs) { if (J.m.tirs < salle.tirs) salle.finie = false; salle.tirs = J.m.tirs; salle.dernierTir = 0; salle.t = 0; }
     salle.dernierTir += .25;
     if (salle.finie || !J.m.tirs) return;
     if (!resteDe() || f.part > .97) {

@@ -258,21 +258,39 @@
     };
     montrer();
     const bas = el('div', 'fc-rang', null, corps);
-    bouton(bas, 'fc-large', '⇩ Exporter', () => exporter());
+    bouton(bas, 'fc-large', '⇩ En fichier', () => exporter('enregistrer'));
+    if (g.VoyagesAndroid || (navigator.canShare && navigator.share)) bouton(bas, 'fc-large', '➚ Envoyer', () => exporter('partager'));
     const entree = el('input', null, null, bas); entree.type = 'file'; entree.accept = '.json,application/json'; entree.style.display = 'none';
+    const recevoir = (texte) => { const ok = importer(texte); if (ok) w.fermer(); dire(ok ? 'Montage reçu.' : 'Ce n’est pas un montage de Fracas.'); return ok; };
     entree.onchange = () => {
       const f = entree.files && entree.files[0]; if (!f) return;
-      if (f.size > 200000) { dire('Ce fichier est bien trop gros pour un montage.'); w.fermer(); return; }
-      const r = new FileReader(); r.onload = () => { const ok = importer(String(r.result)); w.fermer(); dire(ok ? 'Montage reçu.' : 'Ce fichier n’est pas un montage.'); }; r.readAsText(f);
+      if (f.size > 200000) { dire('Ce fichier est bien trop gros pour un montage.'); return; }
+      const r = new FileReader(); r.onload = () => recevoir(String(r.result)); r.readAsText(f);
     };
-    bouton(bas, 'fc-large', '⇧ Importer', () => entree.click());
+    bouton(bas, 'fc-large', '⇧ Ouvrir un fichier', () => entree.click());
+    // là où le choix d'un fichier n'est pas permis : on colle le texte du montage
+    const colle = el('div', 'fc-rang fc-colle', null, corps); colle.style.display = 'none';
+    const zone = el('textarea', null, null, colle); zone.rows = 3; zone.placeholder = 'Colle ici le texte d’un montage reçu'; zone.setAttribute('aria-label', 'Texte du montage');
+    bouton(colle, 'fc-large fc-fort', 'Charger', () => { if (zone.value.length < 200000) recevoir(zone.value); });
+    bouton(bas, 'fc-large', 'Coller un texte', () => { colle.style.display = colle.style.display === 'none' ? 'flex' : 'none'; if (colle.style.display === 'flex') zone.focus(); });
     bouton(bas, 'fc-large', 'Tout effacer', () => { const d = neuf(); d.decor = doc.decor; remplacer(d); w.fermer(); });
   }
-  function exporter() {
-    const texte = JSON.stringify(doc, null, 1), nom = (doc.nom.replace(/[^\p{L}\p{N} _-]/gu, '').trim() || 'montage') + '.fracas.json';
-    const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([texte], { type: 'application/json' })); a.download = nom;
-    document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
-    dire('Fichier « ' + nom +  ' » prêt à partager.');
+  function exporter(mode) {
+    const texte = JSON.stringify(doc, null, 1), nom = (doc.nom.replace(/[^\p{L}\p{N} _-]/gu, '').trim() || 'montage') + '.fracas.json', type = 'application/json';
+    const app = g.VoyagesAndroid;
+    if (g.SOCLE && g.SOCLE.exporter) g.SOCLE.exporter(texte, nom, type, { mode: mode || 'enregistrer' });
+    else if (app && (app.enregistrer || app.partager)) {          // le pont de l'application (voir briques/socle/exporter.js)
+      const b64 = btoa(Array.from(new TextEncoder().encode(texte), (c) => String.fromCharCode(c)).join(''));
+      if (mode === 'partager' && app.partager) app.partager(b64, nom, type); else (app.enregistrer || app.partager).call(app, b64, nom, type);
+    } else {
+      const fichier = mode === 'partager' && navigator.canShare ? new File([texte], nom, { type }) : null;
+      if (fichier && navigator.canShare({ files: [fichier] })) navigator.share({ files: [fichier], title: nom }).catch(() => {});
+      else {
+        const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([texte], { type })); a.download = nom;
+        document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+      }
+    }
+    dire('« ' + nom + ' » est parti.');
     return texte;
   }
   function importer(texte) {

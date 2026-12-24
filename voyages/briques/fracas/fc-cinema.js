@@ -15,7 +15,7 @@
     'arm-radio': [{ munition: 'foudre', plateau: 8, inclinaison: 5, puissance: 0.787, attendre: 0.5 }, { munition: 'vortex', plateau: 26.6, inclinaison: 3.8, puissance: 0.583, attendre: 1.6 }, { munition: 'scie', plateau: -15.4, inclinaison: 7.5, puissance: 0.519, attendre: 1.6 }, { munition: 'bombe', plateau: -23.1, inclinaison: 8.7, puissance: 0.655, attendre: 1.6 }],
     'arm-glaces': [{ munition: 'bombe', plateau: -10, inclinaison: 7.2, puissance: 0.612, attendre: 0.5 }, { munition: 'bombe', plateau: 2, inclinaison: 10.2, puissance: 0.796, attendre: 1.6 }, { munition: 'vortex', plateau: -14.7, inclinaison: 10.9, puissance: 0.74, attendre: 1.6 }, { munition: 'braise', plateau: -22.4, inclinaison: -2.7, puissance: 0.598, attendre: 1.6 }],
     'arm-conserves': [{ munition: 'vortex', plateau: -12.2, inclinaison: 5.6, puissance: 0.536, attendre: 0.5 }, { munition: 'scie', plateau: 17.7, inclinaison: -0.9, puissance: 0.754, attendre: 1.6 }, { munition: 'bombe', plateau: 6.8, inclinaison: 5.1, puissance: 0.77, attendre: 1.6 }, { munition: 'braise', plateau: 12.2, inclinaison: 3.9, puissance: 0.624, attendre: 1.6 }],
-    'arm-cyclone': [{ munition: 'braise', plateau: 15.3, inclinaison: 5.4, puissance: 0.696, attendre: 0.5 }, { munition: 'scie', plateau: -14.1, inclinaison: -1.1, puissance: 0.566, attendre: 1.6 }, { munition: 'scie', plateau: -14.1, inclinaison: -1.9, puissance: 0.694, attendre: 1.6 }, { munition: 'vortex', plateau: -12.8, inclinaison: 1.3, puissance: 0.707, attendre: 1.6 }],
+    'arm-cyclone': [{ munition: 'scie', plateau: 5.4, inclinaison: 1.3, puissance: 0.701, attendre: 0.5 }, { munition: 'vortex', plateau: -22.3, inclinaison: 5.7, puissance: 0.793, attendre: 1.6 }, { munition: 'souffle', plateau: -14.1, inclinaison: 2.3, puissance: 0.626, attendre: 1.6 }, { munition: 'souffle', plateau: 10.3, inclinaison: 4.7, puissance: 0.599, attendre: 1.6 }],
     'arm-tours': [{ munition: 'braise', plateau: 0, inclinaison: 8.3, puissance: 0.677, attendre: 0.5 }, { munition: 'enclume', plateau: -18.1, inclinaison: 4.1, puissance: 0.66, attendre: 1.6 }, { munition: 'scie', plateau: 2.9, inclinaison: -0.6, puissance: 0.552, attendre: 1.6 }, { munition: 'bombe', plateau: 13.4, inclinaison: 4.8, puissance: 0.763, attendre: 1.6 }],
     'arm-inventaire': [{ munition: 'rafale', plateau: 0.9, inclinaison: 12, puissance: 0.754, attendre: 0.5 }, { munition: 'vortex', plateau: 15, inclinaison: 12.5, puissance: 0.55, attendre: 1.6 }, { munition: 'bombe', plateau: 1.1, inclinaison: 8.4, puissance: 0.775, attendre: 1.6 }, { munition: 'rafale', plateau: 2.1, inclinaison: 3.8, puissance: 0.694, attendre: 1.6 }],
   };
@@ -56,7 +56,7 @@
   /* le déroulé des tirs est réglé sur le temps du monde, pas sur celui de l'écran : la chaîne se rejoue comme aux essais */
   function brancher(sc) {
     const m = J.m, pas = m.pas;
-    const d = { i: 0, k: 0, amorce: 90, vus: new Set(), fini: 0, apres: 0 };
+    const d = { i: 0, k: 0, vus: new Set(), fini: 0, apres: 0 };
     sc.d = d;
     m.strict = true;
     m.pas = function () {
@@ -68,8 +68,12 @@
   }
   function tic(m, sc) {
     const d = sc.d, t = sc.tirs[d.i];
-    if (!t || m.but.gagne || m.but.rate) { d.apres += DT; if ((m.but.gagne && d.apres > 3.5) || (m.calme && d.apres > 2) || d.apres > 12) d.fini = 1; return; }
-    if (d.amorce > 0) { d.amorce--; return; }
+    if (!t || m.but.gagne || m.but.rate) {
+      d.apres += DT;
+      const horloge = m.minuteur > 0 && !m.but.gagne && !m.but.rate;   // à minuteur : on attend la sonnerie
+      if ((m.but.gagne && d.apres > 3.5) || (!horloge && ((m.calme && d.apres > 2) || d.apres > 12)) || d.apres > 100) d.fini = 1;
+      return;
+    }
     const w = t.attendre;
     d.k++;
     if (w && typeof w === 'object') {
@@ -96,16 +100,16 @@
       if (o.feu > .3 && !o.fixe) poser(o.x, o.y + .4, 1.5);
     }
     for (let i = cine.chocs.length - 1; i >= 0; i--) { const c = cine.chocs[i]; c.t -= dt; if (c.t <= 0) cine.chocs.splice(i, 1); else poser(c.x, c.y, c.p * c.t); }
-    const d = cine.scene && cine.scene.d;
-    let cx = b.x, cy = b.y, l = b.l * 1.02;
+        let cx = b.x, cy = b.y, l = b.l * 1.02;
     if (p > 3) {
       const mx = x / p, my = y / p, et = Math.sqrt(Math.max(0, xx / p - mx * mx) + Math.max(0, yy / p - my * my));
       l = borne(4.2 + et * 3.2, b.l * .52, b.l);
       cx = borne(mx, b.x - (b.l - l) / 2, b.x + (b.l - l) / 2);
       cy = my + .35;
-    } else if (d && d.amorce > 0) { l = b.l * (.8 + .2 * (1 - d.amorce / 90)); cy = b.y - .2; }
-    const h = b.h * l / b.l;
-    cy = borne(cy, h / 2 - .9, Math.max(h / 2 - .9, b.y + (b.h - h) / 2));
+    } else if (cine.depuis < 1.8) { l = b.l * (.82 + .1 * cine.depuis); cy = b.y - .2; }
+    const h = b.h * l / b.l, vu = l * innerHeight / Math.max(1, innerWidth);     // la hauteur réellement à l'écran
+    const bas = vu / 2 - 1.5;
+    cy = borne(cy, bas, Math.max(bas, (b.haut || 3) + .7 - vu / 2));
     cine.t += dt;
     cameraDorigine.call(s, { x: cx, y: cy, l, h, zoom: 1, lacet: .075 * Math.sin(cine.t * .23), tangage: b.tangage + .035 * Math.sin(cine.t * .17 + 1) });
   }
@@ -113,7 +117,7 @@
   async function jouerScene() {
     const c = cine; if (!c) return;
     const sc = c.liste[c.i % c.liste.length];
-    c.scene = null; c.chocs.length = 0;
+    c.scene = null; c.chocs.length = 0; clearTimeout(c.depart); J.pause(false);
     c.titre.textContent = sc.n.nom; c.genre.textContent = sc.genre === 'salle' ? 'Armageddon' : 'La solution';
     c.ecran.classList.remove('fc-vu'); void c.ecran.offsetWidth; c.ecran.classList.add('fc-vu');
     const copie = Object.assign({}, sc.n, { sansJuge: true, fin: () => true });
@@ -121,12 +125,14 @@
     if (cine !== c) return;
     J.M.visible(false); J.s.marge({ haut: 0, bas: 0, gauche: 0, droite: 0 });
     brancher(sc); c.scene = sc; c.depuis = 0;
+    // le temps de regarder la scène avant le premier coup : le monde attend, les tirs tombent alors comme aux essais
+    J.pause(true); clearTimeout(c.depart); c.depart = setTimeout(() => { if (cine === c) J.pause(false); }, 1600);
   }
   function suivante() { if (!cine) return; cine.i++; jouerScene(); }
 
   function cesser() {
     const c = cine; if (!c) return null; cine = null;
-    clearInterval(c.horloge);
+    clearInterval(c.horloge); clearTimeout(c.depart); J.pause(false);
     if (c.ralenti) J.M.surRalenti(false);
     c.ecran.remove(); document.body.classList.remove('fc-cine');
     J.M.visible(true); J.M.taille(innerWidth, innerHeight);
@@ -162,7 +168,7 @@
       if (cine.ralenti) { cine.ralenti -= dt; if (cine.ralenti <= 0) { cine.ralenti = 0; J.M.surRalenti(false); } }
       filmer(dt);
       cine.depuis += dt;
-      if (cine.scene.d.fini || cine.depuis > 45) { cine.scene = null; suivante(); }
+      if (cine.scene.d.fini || cine.depuis > 100) { cine.scene = null; suivante(); }
     }, 100);
     jouerScene();
   }

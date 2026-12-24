@@ -97,3 +97,10 @@ Ordre des scripts : `vendor/rapier3d.js, fc-matieres.js, fc-munitions.js, fc-reg
 - Sur plusieurs décors peints (cuisine, labo…), surtout en 844×390, le bas de l'écran (sous le rail, les 40 derniers points) est noir : le sol ou l'avant-scène s'arrête trop tôt.
 - Les matériaux de `FC.materiaux()` gardent les états du dernier objet dessiné : tout maillage sans `onBeforeRender` les hérite (mon tuyau se couvrait d'éclairs). La machine s'en protège.
 - La machine force son pupitre au premier plan (`depthRange` dans `onBeforeRender`) ; les fumées et l'eau du champ, elles, peuvent encore le recouvrir.
+
+### F5 (Armageddon, atelier, cinéma), 2 h 05
+- Fichiers : `niveaux-armageddon/*.js` (8 salles, `FC.sinistre(def, batir)` → `FC.armageddon`), `fc-armageddon.js` (engins, facture, choix du décor `FC.choixDecor`), `fc-atelier.js`, `fc-cinema.js` (dont les tirs filmés `FC.spectacle`), `fc-atelier.css`, `essais-atelier.mjs` (`node essais-atelier.mjs`).
+- Un niveau `armageddon:true` ou `libre:true` n'a ni but ni défaite (`_juger` du moteur est court-circuité) ; en Armageddon les vieilles boules posées sont retirées.
+- Engins `rafale`, `scie`, `vortex` : dans `FC.munitions` mais pas dans `FC.munitionsBase` (le creuset les refuse) ; leur travail est un `FC.mecanismes` (`engins`), compris dans photo/restaurer.
+- Modes au menu par `FC.modes` ; ce qui suit un chargement s'inscrit dans `FC.surCharge` (liste), branchée sur `FC.jeu.surCharge`.
+- Changer les objets d'une salle ou le moteur peut défaire les tirs filmés : `essais-atelier.mjs` le voit (moins de 60 % démolis).

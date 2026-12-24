@@ -7,9 +7,9 @@ const FC = R.FC = R.FC || {}, T = R.THREE; if (!T) return;
 const U = FC.U, GL = FC.GLSL, clamp = (x, a, b) => x < a ? a : x > b ? b : x, vers = (a, b, v, dt) => a + (b - a) * (1 - Math.exp(-v * dt));
 
 /* ce que voient les transparents : l'image opaque, sa profondeur et le champ */
-const UE = FC.UE = { uImg: { value: null }, uProf: { value: null }, uCh: { value: null }, uCh2: { value: null }, uZ: { value: new T.Vector2(0.1, 60) }, uVP: { value: new T.Matrix4() }, uFl: { value: null }, uFl2: { value: null }, uFlZ: { value: new T.Vector4(-7, -4, 14, 9) }, uVoile: { value: 0 }, uNuit: { value: 0 }, uFeuN: { value: new T.Vector3(0.5, 0.5, 0) }, uDeux: { value: 0 } };
+const UE = FC.UE = { uImg: { value: null }, uProf: { value: null }, uCh: { value: null }, uCh2: { value: null }, uZ: { value: new T.Vector2(0.1, 60) }, uVP: { value: new T.Matrix4() }, uFl: { value: null }, uFl2: { value: null }, uFlZ: { value: new T.Vector4(-7, -4, 14, 9) }, uVoile: { value: 0 }, uNuit: { value: 0 }, uAvant: { value: 0 }, uFeuN: { value: new T.Vector3(0.5, 0.5, 0) }, uDeux: { value: 0 } };
 GL.ecran = `
-uniform sampler2D uImg, uProf, uCh, uCh2; uniform vec2 uZ; uniform mat4 uVP;
+uniform sampler2D uImg, uProf, uCh, uCh2; uniform vec2 uZ; uniform float uAvant; uniform mat4 uVP;
 float zLin(float d){ float z = d * 2.0 - 1.0; return 2.0 * uZ.x * uZ.y / (uZ.y + uZ.x - z * (uZ.y - uZ.x)); }
 float prof(vec2 u){ return zLin(texture2D(uProf, u).r); }
 vec3 encree(vec2 u){
@@ -28,8 +28,8 @@ const VQ = 'varying vec2 vU; void main(){ vU = position.xy * 0.5 + 0.5; gl_Posit
 const F_TIRAGE = `varying vec2 vU; ${GL.commun} ${GL.ecran} uniform float uNuit; uniform vec3 uFeuN;
 void main(){
   vec2 u = vU; float bas = texture2D(uCh, u - vec2(0.0, 0.07)).g; u.x += sin(u.y * 260.0 - uT * 11.0 + u.x * 40.0) * 0.0016 * smoothstep(0.1, 0.8, bas);
-  vec3 c = fond(u); gl_FragDepth = texture2D(uProf, vU).r;
-  if (uNuit > 0.01) { float gr = texture2D(uTrame, gl_FragCoord.xy / (512.0 * uPx) * 1.5).g - 0.5, d = length((vU - uFeuN.xy) * vec2(uRes.x / uRes.y, 1.0)), k = uFeuN.z * (0.55 * smoothstep(0.62, 0.50, d + gr * 0.12) + 0.45 * smoothstep(0.34, 0.24, d + gr * 0.10)), fe = feuBD(texture2D(uCh, u).g, u).a; vec3 ch = c * vec3(1.05, 0.82, 0.62); c = mix(c, mix(c * vec3(0.13, 0.16, 0.36) + vec3(0.012, 0.014, 0.05), ch, k), uNuit * (1.0 - fe)); }
+  bool pup = uAvant > 0.0 && prof(vU) < uAvant; vec3 c = pup ? encree(vU) : fond(u); gl_FragDepth = texture2D(uProf, vU).r;
+  if (uNuit > 0.01 && !pup) { float gr = texture2D(uTrame, gl_FragCoord.xy / (512.0 * uPx) * 1.5).g - 0.5, d = length((vU - uFeuN.xy) * vec2(uRes.x / uRes.y, 1.0)), k = uFeuN.z * (0.55 * smoothstep(0.62, 0.50, d + gr * 0.12) + 0.45 * smoothstep(0.34, 0.24, d + gr * 0.10)), fe = feuBD(texture2D(uCh, u).g, u).a; vec3 ch = c * vec3(1.05, 0.82, 0.62); c = mix(c, mix(c * vec3(0.13, 0.16, 0.36) + vec3(0.012, 0.014, 0.05), ch, k), uNuit * (1.0 - fe)); }
   vec2 q = (vU - 0.5) * vec2(1.0, 0.9); float v = dot(q, q); float g = texture2D(uTrame, gl_FragCoord.xy / (512.0 * uPx) * 1.5).g; c = mix(c, uEncre, smoothstep(0.30, 0.62, v + (0.5 - g) * 0.10) * 0.55);
   gl_FragColor = vec4(c, 1.0);
 }`;
@@ -38,6 +38,7 @@ const F_DESSUS = `varying vec2 vU; ${GL.commun} ${GL.ecran}
 uniform float uDeux;
 vec4 nappeBD(float v, vec2 gr, vec3 fonce, vec3 clair, vec3 eclat){ float f = max(fwidth(v), 0.01), l = dot(normalize(vec3(-gr * 1.4, 0.35)), normalize(vec3(-0.45, 0.70, 0.55))), n = texture2D(uBruit, vU * 9.0).r - 0.5; vec3 c = mix(fonce, clair, smoothstep(0.05, 0.12, l + n * 0.2)); c = mix(c, eclat, smoothstep(0.80, 0.86, l + n * 0.25)); c = mix(uEncre, c, smoothstep(0.34, 0.37 + f + 0.04, v)); return vec4(c, smoothstep(0.34 - f, 0.34 + f, v)); }
 void main(){
+  if (uAvant > 0.0 && prof(vU) < uAvant) discard; /* rien ne passe devant le pupitre */
   vec4 h = texture2D(uCh, vU), h2 = uDeux > 0.5 ? texture2D(uCh2, vU) : vec4(0.0); float eau = h.r, fu = h.b; if (eau < 0.05 && fu < 0.05 && max(max(h2.r, h2.g), h2.b) < 0.05) discard;
   vec2 t = 1.6 / vec2(textureSize(uCh, 0)); vec4 hx = texture2D(uCh, vU + vec2(t.x, 0.0)) - texture2D(uCh, vU - vec2(t.x, 0.0)), hy = texture2D(uCh, vU + vec2(0.0, t.y)) - texture2D(uCh, vU - vec2(0.0, t.y));
   vec4 r = vec4(0.0);
@@ -92,10 +93,10 @@ FC.scene = function (canvas, o) {
   FC.unifEcran = s.unif = unif;
   const flaque = new T.Mesh(new T.PlaneGeometry(14, 9).rotateX(-Math.PI / 2), new T.ShaderMaterial({ uniforms: unif({}), vertexShader: 'varying vec3 vP; void main(){ vec4 p = modelMatrix * vec4(position, 1.0); vP = p.xyz; gl_Position = projectionMatrix * viewMatrix * p; }', fragmentShader: F_FLAQUE, transparent: true, depthWrite: false })); flaque.position.set(0, 0.012, 0.5); flaque.renderOrder = -5; vo.add(flaque); s.flaque = flaque;
 
-  let palier = 0;
+  let palier = 0; const vPup = new T.Vector3();
   s.taille = function (l, h, d) { L = l || canvas.clientWidth || 1280; H = h || canvas.clientHeight || 800; dpr = d || Math.min(R.devicePixelRatio || 1, [1, 1.25, 2][s.qualite]); const pmax = [0.8e6, 1.3e6, 3.2e6][s.qualite], a = L * H * dpr * dpr; if (a > pmax) dpr *= Math.sqrt(pmax / a); W = Math.round(L * dpr); h2 = Math.round(H * dpr); s._neuf = true; };
   function tailler() {
-    s._neuf = false; const kp = [1, 0.85, 0.72, 0.6][palier || 0]; W = Math.round(L * dpr * kp); h2 = Math.round(H * dpr * kp); rendu.setPixelRatio(1); rendu.setSize(W, h2, false); if (M) { M.dispose(); champ.dispose(); champ2.dispose(); }
+    s._neuf = false; U.uLeger.value = (palier || 0) > 1 ? 1 : 0; const kp = [1, 0.88, 0.80, 0.70][palier || 0]; W = Math.round(L * dpr * kp); h2 = Math.round(H * dpr * kp); rendu.setPixelRatio(1); rendu.setSize(W, h2, false); if (M) { M.dispose(); champ.dispose(); champ2.dispose(); }
     M = new T.WebGLRenderTarget(W, h2, { samples: s.qualite > 0 && (palier || 0) < 2 ? 4 : 2, depthBuffer: true, type: T.UnsignedByteType, generateMipmaps: false, minFilter: T.LinearFilter }); M.depthTexture = new T.DepthTexture(W, h2, T.UnsignedIntType); M.depthTexture.format = T.DepthFormat; UE.uImg.value = M.texture; UE.uProf.value = M.depthTexture;
     const f = () => new T.WebGLRenderTarget(Math.ceil(W / 2), Math.ceil(h2 / 2), { depthBuffer: false, type: flottant ? T.HalfFloatType : T.UnsignedByteType, minFilter: T.LinearFilter, magFilter: T.LinearFilter }); champ = f(); champ2 = f(); UE.uCh.value = champ.texture; UE.uCh2.value = champ2.texture;
     U.uRes.value.set(W, h2); U.uPx.value = Math.max(0.5, W / L * Math.min(1.25, Math.max(0.5, Math.min(L / 1280, H / 700)))); s.pixels = [W, h2];
@@ -150,7 +151,8 @@ FC.scene = function (canvas, o) {
     const t0 = performance.now(); dt = Math.min(0.1, dt == null ? 0.016 : dt); if (s._neuf || !M) { if (!W) s.taille(); tailler(); }
     if (s.finPlan && s.temps > s.finPlan) s.revenir(); s.temps += dt; U.uT.value = s.temps % 1000; placer(dt); placerRef(); if (s.avantRendu) s.avantRendu(dt);
     if (s.m && FC.suivreMonde) FC.suivreMonde(s, s.m, alpha == null ? 1 : alpha, dt); if (s.effets) s.effets.maj(dt, alpha); if (s.fondDecor && s.fondDecor.maj) s.fondDecor.maj(s.temps, dt); eclairer();
-    if (s.aveugle) return; rendu.info.reset(); const mes = mesurerDebut();
+    { if (!s.pupitre || !s.pupitre.parent) s.pupitre = sc.getObjectByName('machine-pupitre'); const p = s.pupitre; UE.uAvant.value = p && p.visible ? -vPup.setFromMatrixPosition(p.matrixWorld).applyMatrix4(cam.matrixWorldInverse).z * 1.10 : 0; }
+    if (s.aveugle) return; if (s.juge) s.juge.image(); rendu.info.reset(); const mes = mesurerDebut();
     /* ombre */
     const so = U.uSol.value; oc.position.set(so.x * 16, so.y * 16 + 1, so.z * 16 - 0.5); oc.lookAt(0, 1, -0.5); oc.updateMatrixWorld(true); U.uOmbM.value.multiplyMatrices(oc.projectionMatrix, oc.matrixWorldInverse); oc.layers.set(0); cam.layers.enable(2);
     if (palier < 2 || (s.tour & 1)) { sc.overrideMaterial = FC.materiauOmbre(); rendu.setRenderTarget(RO); rendu.clear(); rendu.render(sc, oc); sc.overrideMaterial = null; }
@@ -178,8 +180,12 @@ FC.scene = function (canvas, o) {
   function sonder(a) { const e = gl.clientWaitSync(a.f, 0, 0), ms = performance.now() - a.t; if (e === gl.TIMEOUT_EXPIRED && ms < 300) { setTimeout(() => sonder(a), 2); return; } gl.deleteSync(a.f); attentes.splice(attentes.indexOf(a), 1); if (e !== gl.WAIT_FAILED) noter(ms); }
   function mesurerFin(a) { if (a) { attentes.push(a); if (a.q) gl.endQuery(ext.TIME_ELAPSED_EXT); else { a.f = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0); if (a.f) { gl.flush(); setTimeout(() => sonder(a), 2); } else attentes.pop(); } }
     while (attentes.length && attentes[0].q) { const b = attentes[0]; if (!gl.getQueryParameter(b.q, gl.QUERY_RESULT_AVAILABLE)) break; if (!gl.getParameter(ext.GPU_DISJOINT_EXT)) noter(gl.getQueryParameter(b.q, gl.QUERY_RESULT) / 1e6); gl.deleteQuery(b.q); attentes.shift(); }
-    if (s.auto === false || nGpu < 14) return; const seuil = 26; calme = gpuMs > seuil ? Math.min(calme, 0) - 1 : gpuMs < seuil * 0.42 ? Math.max(calme, 0) + 1 : 0; if (calme < -45 && palier < 3) { palier++; calme = 0; nGpu = 0; s._neuf = true; } else if (calme > 900 && palier > 0) { palier--; calme = -400; nGpu = 0; s._neuf = true; } }
+    if (Q || s.auto === false || nGpu < 14) return; const seuil = 26; calme = gpuMs > seuil ? Math.min(calme, 0) - 1 : gpuMs < seuil * 0.42 ? Math.max(calme, 0) + 1 : 0; if (calme < -45 && palier < 3) { palier++; calme = 0; nGpu = 0; s._neuf = true; } else if (calme > 900 && palier > 0) { palier--; calme = -400; nGpu = 0; s._neuf = true; } }
   s.palier = () => palier;
+  /* le juge commun (brique `qualite`) quand la page le charge : baisse et remonte, mémoire par appareil. Sinon la mesure ci-dessus. s.qualiteMode('auto' | 'eco' | 'leger' | 'normal' | 'beau') */
+  const NIV = ['eco', 'leger', 'normal', 'beau'], poserPalier = (p) => { p = Math.max(0, Math.min(3, p)); if (p !== palier) { palier = p; s._neuf = true; } }; let mode = 'auto';
+  const Q = R.QUALITE && o.juge !== false ? R.QUALITE.creer({ niveaux: NIV, cle: 'voyages-fracas', depart: 'auto', mode: 'auto', cible: 30, prudence: true, surChange: (n, d) => { if (mode === 'auto') poserPalier(3 - d.index + (d.echelle < 0.8 ? 1 : 0)); } }) : null; if (Q) poserPalier(3 - Q.index); s.juge = Q;
+  s.qualiteMode = function (m) { mode = m || 'auto'; if (Q) Q.mode(mode); s.auto = mode === 'auto'; poserPalier(mode === 'auto' ? (Q ? 3 - Q.index : palier) : 3 - NIV.indexOf(mode)); return mode; };
   /* fabrique les modèles d'un niveau un par un, en rendant la main entre deux (à appeler avant s.monde) : promesse ; suivi(fait, total) */
   s.prechauffer = async function (n, suivi) { const l = [], vus = new Set(); const mettre = (type, o) => { const k = type + (o && o.taille ? o.taille.join() : '') + ((o && o.couleur) || ''); if (!vus.has(k)) { vus.add(k); l.push([type, o]); } }; for (const o of n.objets || []) { const f = Object.assign({}, FC.types[o.type], o); mettre(o.type, { taille: f.taille, matiere: f.matiere, forme: f.forme, couleur: o.couleur }); if (f.dedans && f.dedans.type) mettre(f.dedans.type, {}); } for (const t of n.temoins || []) { const id = t.id || t; if (FC.types[id]) mettre(id, { taille: { nain: [0.72, 1.5, 0.72], canard: [0.62, 0.62, 0.68], vautour: [0.85, 1.3, 0.85] }[id] }); } for (const k in n.munitions || {}) mettre(k, {}); let t0 = performance.now(), i = 0; for (const [type, o] of l) { try { FC.modele(type, o); } catch (e) { /* le repli servira */ } i++; if (performance.now() - t0 > 30) { if (suivi) suivi(i, l.length); await new Promise((r) => setTimeout(r, 0)); t0 = performance.now(); } } if (suivi) suivi(l.length, l.length); };
   s.plein = plein; s.unif = unif; s.vo = vo; s.detruire = () => rendu.dispose();

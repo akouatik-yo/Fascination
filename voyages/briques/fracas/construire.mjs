@@ -16,7 +16,7 @@ const permissif = process.argv.includes('--permissif');
 
 /* 1. l'ordre : moteur, niveaux, rendu, son, carnet, machine, jeu */
 const MOTEUR = ['vendor/rapier3d.js', 'fc-matieres.js', 'fc-munitions.js', 'fc-regles.js', 'fc-moteur-outils.js', 'fc-moteur-physique.js', 'fc-moteur-reactions.js', 'fc-moteur-buts.js', 'fc-moteur.js', 'fc-mecanismes.js'];
-const RENDU = ['../refuge/vendor/three.min.js', 'fc-rendu-encre.js', 'fc-rendu.js', 'fc-rendu-decor.js', 'fc-rendu-monde.js', 'fc-objets.js', 'fc-objets-suite.js', 'fc-effets.js'];
+const RENDU = ['../refuge/vendor/three.min.js', '../qualite/qualite.js', 'fc-rendu-encre.js', 'fc-rendu.js', 'fc-rendu-decor.js', 'fc-rendu-monde.js', 'fc-objets.js', 'fc-objets-suite.js', 'fc-effets.js'];
 const JEU = ['../son/moteur-son.js', 'fc-images-jeu.js', 'fc-son.js', 'fc-carnet.js', 'fc-machine.js', 'fc-jeu.js'];
 const fichiers = fs.readdirSync(ICI).filter((f) => /^fc-.*\.js$/.test(f)).sort();
 // les modes (Armageddon, atelier, cinéma) : après le jeu, avant son démarrage ; absents tant qu'ils ne sont pas écrits

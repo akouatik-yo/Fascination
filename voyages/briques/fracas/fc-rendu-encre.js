@@ -62,7 +62,7 @@ function bruit() {
 const vide = new T.DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1); vide.needsUpdate = true;
 const U = FC.U = {
   uT: { value: 0 }, uTrame: { value: null }, uBruit: { value: null },
-  uSol: { value: new T.Vector3(-0.42, 0.78, 0.48).normalize() }, uSolC: { value: new T.Color(1.06, 1.0, 0.92) },
+  uLeger: { value: 0 }, uSol: { value: new T.Vector3(-0.42, 0.78, 0.48).normalize() }, uSolC: { value: new T.Color(1.06, 1.0, 0.92) },
   uCiel: { value: new T.Color(0.62, 0.60, 0.80) }, uSolA: { value: new T.Color(0.40, 0.30, 0.36) },
   uCam: { value: new T.Vector3() }, uRes: { value: new T.Vector2(1280, 800) }, uPx: { value: 1 },
   uOmb: { value: vide }, uOmbM: { value: new T.Matrix4() }, uOmbOn: { value: 0 },
@@ -74,7 +74,7 @@ FC.preparerEncre = function () { if (!U.uTrame.value) { U.uTrame.value = trames(
 /* ─── 3. GLSL commun ─── */
 const GL = FC.GLSL = {};
 GL.commun = `
-uniform float uT, uPx; uniform sampler2D uTrame, uBruit; uniform vec3 uSol, uSolC, uCiel, uSolA, uCam, uEncre; uniform vec2 uRes;
+uniform float uT, uPx; uniform sampler2D uTrame, uBruit; uniform float uLeger; uniform vec3 uSol, uSolC, uCiel, uSolA, uCam, uEncre; uniform vec2 uRes;
 uniform sampler2D uOmb; uniform mat4 uOmbM; uniform float uOmbOn; uniform vec4 uLp[4]; uniform vec3 uLc[4];
 float trait(float seuil, float noir, float mou){ return 1.0 - smoothstep(noir - mou, noir + mou, seuil); }
 /* hachures à densité d'écran constante : deux octaves voisines fondues */
@@ -100,7 +100,7 @@ float ombrePortee(vec3 p, vec3 n, float dec){
 /* lumière des feux, des arcs, des lampes : par paliers dont le bord est haché */
 vec3 lueurs(vec3 p, vec3 n, float h){
   vec3 s = vec3(0.0);
-  for (int i = 0; i < 4; i++) { if (uLp[i].w <= 0.0) continue; vec3 d = uLp[i].xyz - p; float r2 = dot(d, d); float a = uLp[i].w / (1.0 + r2 * 0.9);
+  for (int i = 0; i < 4; i++) { if (uLp[i].w <= 0.0) continue; if (uLeger > 0.5 && i > 2) break; vec3 d = uLp[i].xyz - p; float r2 = dot(d, d); float a = uLp[i].w / (1.0 + r2 * 0.9);
     a *= max(0.0, dot(n, d) / sqrt(r2 + 0.02) * 0.72 + 0.28); float q = a * 3.2 + (h - 0.5) * 0.06; s += uLc[i] * (floor(q) + smoothstep(0.0, 0.22, fract(q))) / 3.2 * step(0.0, q); }
   return s;
 }`;
@@ -182,7 +182,7 @@ void main(){
   if (eau > 0.01) { float go = texture2D(uBruit, vec2((vL.x + vL.z) * 2.4, vL.y * 0.42 + uT * 0.05)).a, k = smoothstep(0.77, 0.80, go) * eau * (1.0 - abs(N.y)); col = mix(col, vec3(0.70, 0.90, 1.0), k * 0.42); col = mix(col, uEncre, smoothstep(0.75, 0.77, go) * (1.0 - smoothstep(0.77, 0.79, go)) * eau * 0.4 * (1.0 - abs(N.y))); }
   if (charge > 0.01) { float a = abs(texture2D(uBruit, vH * 1.3 + vec2(floor(uT * 14.0) * 0.37, floor(uT * 14.0) * 0.61)).b - 0.5), f = smoothstep(0.022, 0.006, a); col += vec3(0.15, 0.45, 1.0) * (liser * 1.6 + smoothstep(0.08, 0.0, a) * 0.6) * charge + vec3(0.85, 0.97, 1.0) * f * charge; }
   col = mix(col, vC.rgb * uTeinte * 1.08, vC.a); col += braise;
-  gl_FragColor = vec4(clamp(col, 0.0, 1.0), id);
+  id = mix(id, 0.12 + 0.8 * fract(uE2.z * 7.3), min(1.0, uE2.w * 1.05)); gl_FragColor = vec4(clamp(col, 0.0, 1.0), id);
 }`;
 const VERT_TRAIT = `
 attribute vec3 aN; attribute vec4 aM; uniform vec2 uRes; uniform float uPx, uGras, uAttr, uGraine; uniform vec3 uSol; uniform sampler2D uBruit; varying float vG;
@@ -199,7 +199,7 @@ const FRAG_TRAIT = `uniform vec3 uEncre; uniform vec4 uE1; varying float vG; voi
 const VERT_OMB = `${GL.deforme} void main(){ gl_Position = projectionMatrix * modelViewMatrix * vec4(deforme(position), 1.0); }`;
 
 /* ─── 4. matériaux ─── */
-const communs = ['uT', 'uTrame', 'uBruit', 'uSol', 'uSolC', 'uCiel', 'uSolA', 'uCam', 'uRes', 'uPx', 'uOmb', 'uOmbM', 'uOmbOn', 'uLp', 'uLc', 'uEncre'];
+const communs = ['uLeger', 'uT', 'uTrame', 'uBruit', 'uSol', 'uSolC', 'uCiel', 'uSolA', 'uCam', 'uRes', 'uPx', 'uOmb', 'uOmbM', 'uOmbOn', 'uLp', 'uLc', 'uEncre'];
 FC.uniformes = function (plus) { const u = {}; for (const c of communs) u[c] = U[c]; return Object.assign(u, plus || {}); };
 const etats = () => ({ uE1: { value: new T.Vector4() }, uE2: { value: new T.Vector4() }, uE3: { value: new T.Vector4() }, uE4: { value: new T.Vector4(1, 1, 0, 0) }, uDem: { value: new T.Vector3(1, 1, 1) } });
 const MATIERES = { lisse: 0, bois: 1, carton: 2, metal: 3, pierre: 4, tissu: 5, poil: 6, plume: 6, peau: 7, ecaille: 8, terre: 9, lumineux: 10, papier: 2, caoutchouc: 0, plastique: 0, laiton: 3, cuivre: 3 };
@@ -226,8 +226,11 @@ const NEUTRE = E0();
 FC.neutre = (m) => { m.userData.etat = NEUTRE; m.onBeforeRender = pousser; return m; };
 function pousser(rend, sc, cam, geo, mat) {
   const e = this.userData.etat || NEUTRE, u = mat.uniforms; if (!u || !u.uE1) return;
-  u.uE1.value.set(e.mouille, e.feu, e.gele, e.charge); u.uE2.value.set(e.colle, e.affaisse, e.graine, 0); u.uE3.value.set(e.huile, e.chaud, e.brule, 0); u.uE4.value.set(e.hauteur, e.large, U.uT.value, e.tremble); u.uDem.value.copy(e.dem);
-  if (u.uTeinte) u.uTeinte.value.copy(e.teinte); if (u.uGras) { u.uGras.value = e.gras * (this.userData.gras || 1); u.uGraine.value = e.graine; }
+  /* taille à l'écran : la plume s'affine sur les petits objets, leurs traits intérieurs s'effacent avant de se toucher */
+  let px = 999; if (cam.isPerspectiveCamera) { const bs = geo.boundingSphere, me = this.matrixWorld.elements, ce = cam.matrixWorldInverse.elements; if (bs) { const z = -(ce[2] * me[12] + ce[6] * me[13] + ce[10] * me[14] + ce[14]), k = Math.hypot(me[0], me[1], me[2]); px = 2 * bs.radius * k * cam.projectionMatrix.elements[5] * U.uRes.value.y * 0.5 / Math.max(0.5, z) / U.uPx.value; } }
+  const fin = px > 150 ? 0 : px < 40 ? 1 : (150 - px) / 110;
+  u.uE1.value.set(e.mouille, e.feu, e.gele, e.charge); u.uE2.value.set(e.colle, e.affaisse, e.graine, fin); u.uE3.value.set(e.huile, e.chaud, e.brule, 0); u.uE4.value.set(e.hauteur, e.large, U.uT.value, e.tremble); u.uDem.value.copy(e.dem);
+  if (u.uTeinte) u.uTeinte.value.copy(e.teinte); if (u.uGras) { u.uGras.value = e.gras * (this.userData.gras || 1) * (px > 190 ? 1 : px < 24 ? 0.38 : 0.30 + 0.70 * px / 190); u.uGraine.value = e.graine; }
   mat.uniformsNeedUpdate = true;
 }
 

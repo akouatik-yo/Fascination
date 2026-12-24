@@ -355,7 +355,7 @@
     if (mu.fragile) return this._effet(o, mu, x, y, z, 1, cible);
     if (mu.rebonds && (mu.explose || mu.verse || mu.elec || mu.feu || mu.froid || mu.eclats)) { if (o.rebonds > 0 && vr > 1.2) { o.rebonds--; this._effet(o, mu, x, y, z, .45, cible, true); if (!o.rebonds && !o.mort) o.effetFait = 1; } return; }
     if (mu.feu && cible) this._chauffe(cible, 260); if (mu.elec && !o.effetFait) { o.effetFait = 1; this._decharge(cible, x, y, z, mu.elec); if (mu.aimant) o.courantMun = mu.elec; }
-    if (mu.froid && mu.matiere === 'glace' && !o.effetFait) { o.effetFait = 1; this._givre(x, y, z, .8, .7, o); } if (mu.soleil && !o.soleil) { o.soleil = mu.rayonEffet; this.corps.get(o.num).setLinearDamping(3); this.corps.get(o.num).setAngularDamping(9); this._ev('effet', x, y, z, 1, { id: o.id, munition: mu.id, quoi: 'soleil' }); }
+    if (mu.froid && mu.matiere === 'glace' && !o.effetFait) { o.effetFait = 1; this._givre(x, y, z, .8, .7, o); } if (mu.soleil && !o.soleil && !o.mort) { o.soleil = mu.rayonEffet; this.corps.get(o.num).setLinearDamping(3); this.corps.get(o.num).setAngularDamping(9); this._ev('effet', x, y, z, 1, { id: o.id, munition: mu.id, quoi: 'soleil' }); }
   };
   /* k : part de l'effet (grappe, rebonds) ; garde : la boule survit */
   P._effet = function (o, mu, x, y, z, k, cible, garde) {

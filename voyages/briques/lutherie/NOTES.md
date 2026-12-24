@@ -85,3 +85,8 @@ Réglages de chaque modèle : CONTRAT.md, « Ajouts ».
 - **Budget** : quatre têtes, 132 000 triangles ombres comprises, environ 200 appels de dessin.
 - **Pas vérifié** : vitesse de lecture sur la tablette et le téléphone, vraies personnes (enfants, lunettes, barbe, contre-jour), quatre vrais visages
   devant une petite caméra. Le journal d'essai relève la vitesse (`visite.mesures.visage`).
+
+## La Rouleuse et la Boîte à musique (`lu-i-billes.js`, `lu-i-boite.js`)
+- Rouleuse : physique maison à pas fixe (1/240 s), sans page (`LU.rouleuse.Monde`). Les parcours de départ ont été calculés par ce moteur : chaque pièce est posée là où la bille passe au bon temps. Changer `G`, `R`, `TPS`, un rebond ou une longueur de lame les fausse : relancer `node essais-machines.mjs`.
+- Les deux calculent un peu en avance (55 à 190 ms selon la cadence) : le son est daté, l'image attend l'instant du son.
+- Une chaise armée reçoit une photo complète du monde au premier choc ou au premier geste ; quand elle rejoue, la machine du direct s'arrête (la roue ou la manivelle la relance).

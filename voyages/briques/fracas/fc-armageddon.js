@@ -87,7 +87,7 @@
   }
   if (FC.mecanismes) FC.mecanismes.push({ id: 'engins', pas: (m) => engins(m) });
   // en Armageddon il n'y a ni but ni défaite : seule la facture compte
-  if (FC.Monde) { const P = FC.Monde.prototype, juger = P._juger; P._juger = function (dt) { if (this.niveau.armageddon) return; return juger.call(this, dt); }; }
+  if (FC.Monde) { const P = FC.Monde.prototype, juger = P._juger; P._juger = function (dt) { if (this.niveau.armageddon || this.niveau.libre) return; return juger.call(this, dt); }; }
 
   /* ───────── 2. la facture ───────── */
   // [au singulier, au pluriel, prix en écus]

@@ -7,7 +7,7 @@ const FC = R.FC = R.FC || {}, T = R.THREE; if (!T) return;
 const U = FC.U, GL = FC.GLSL, clamp = (x, a, b) => x < a ? a : x > b ? b : x, vers = (a, b, v, dt) => a + (b - a) * (1 - Math.exp(-v * dt));
 
 /* ce que voient les transparents : l'image opaque, sa profondeur et le champ */
-const UE = FC.UE = { uImg: { value: null }, uProf: { value: null }, uCh: { value: null }, uCh2: { value: null }, uZ: { value: new T.Vector2(0.1, 60) }, uVP: { value: new T.Matrix4() }, uFl: { value: null }, uFl2: { value: null }, uFlZ: { value: new T.Vector4(-7, -4, 14, 9) }, uVoile: { value: 0 }, uNuit: { value: 0 }, uDeux: { value: 0 } };
+const UE = FC.UE = { uImg: { value: null }, uProf: { value: null }, uCh: { value: null }, uCh2: { value: null }, uZ: { value: new T.Vector2(0.1, 60) }, uVP: { value: new T.Matrix4() }, uFl: { value: null }, uFl2: { value: null }, uFlZ: { value: new T.Vector4(-7, -4, 14, 9) }, uVoile: { value: 0 }, uNuit: { value: 0 }, uFeuN: { value: new T.Vector3(0.5, 0.5, 0) }, uDeux: { value: 0 } };
 GL.ecran = `
 uniform sampler2D uImg, uProf, uCh, uCh2; uniform vec2 uZ; uniform mat4 uVP;
 float zLin(float d){ float z = d * 2.0 - 1.0; return 2.0 * uZ.x * uZ.y / (uZ.y + uZ.x - z * (uZ.y - uZ.x)); }
@@ -25,10 +25,11 @@ vec4 feuBD(float g, vec2 u){
 vec3 fond(vec2 u){ vec3 c = encree(u); vec4 f = feuBD(texture2D(uCh, u).g, u); return mix(c, f.rgb, f.a); }
 `;
 const VQ = 'varying vec2 vU; void main(){ vU = position.xy * 0.5 + 0.5; gl_Position = vec4(position.xy, 0.0, 1.0); }';
-const F_TIRAGE = `varying vec2 vU; ${GL.commun} ${GL.ecran} uniform float uNuit;
+const F_TIRAGE = `varying vec2 vU; ${GL.commun} ${GL.ecran} uniform float uNuit; uniform vec3 uFeuN;
 void main(){
   vec2 u = vU; float bas = texture2D(uCh, u - vec2(0.0, 0.07)).g; u.x += sin(u.y * 260.0 - uT * 11.0 + u.x * 40.0) * 0.0016 * smoothstep(0.1, 0.8, bas);
   vec3 c = fond(u); gl_FragDepth = texture2D(uProf, vU).r;
+  if (uNuit > 0.01) { float gr = texture2D(uTrame, gl_FragCoord.xy / (512.0 * uPx) * 1.5).g - 0.5, d = length((vU - uFeuN.xy) * vec2(uRes.x / uRes.y, 1.0)), k = uFeuN.z * (0.55 * smoothstep(0.62, 0.50, d + gr * 0.12) + 0.45 * smoothstep(0.34, 0.24, d + gr * 0.10)), fe = feuBD(texture2D(uCh, u).g, u).a; vec3 ch = c * vec3(1.05, 0.82, 0.62); c = mix(c, mix(c * vec3(0.13, 0.16, 0.36) + vec3(0.012, 0.014, 0.05), ch, k), uNuit * (1.0 - fe)); }
   vec2 q = (vU - 0.5) * vec2(1.0, 0.9); float v = dot(q, q); float g = texture2D(uTrame, gl_FragCoord.xy / (512.0 * uPx) * 1.5).g; c = mix(c, uEncre, smoothstep(0.30, 0.62, v + (0.5 - g) * 0.10) * 0.55);
   gl_FragColor = vec4(c, 1.0);
 }`;
@@ -63,7 +64,7 @@ void main(){
     /* reflet : marche dans la profondeur */
     vec3 refl = vec3(0.45, 0.62, 0.72); float pas = 0.10, t = 0.06; for (int i = 0; i < 18; i++) { vec3 p = vP + r * t; vec4 s = uVP * vec4(p, 1.0); vec2 w = s.xy / s.w * 0.5 + 0.5; if (w.x < 0.0 || w.x > 1.0 || w.y > 1.0) break; float z = prof(w); refl = fond(w); if (s.w > z + 0.02 && s.w < z + 1.2) break; pas *= 1.22; t += pas; }
     float fr = 0.32 + 0.45 * pow(1.0 - max(dot(-V, N), 0.0), 3.0); vec3 dess = encree(u + N.xz * 0.02) * (gras ? vec3(0.20, 0.17, 0.20) : vec3(0.55, 0.92, 0.98)); vec3 w = mix(dess, refl, fr);
-    if (!gras) { w = mix(w, vec3(0.16, 0.76, 0.84), 0.52); float cs = abs(o1 - o2); w = mix(w, vec3(0.70, 0.96, 1.0), smoothstep(0.035, 0.012, cs) * 0.42 * (1.0 - uGelF)); } else { float ph = nn * 1.5 + o1 * 0.25 + vP.x * 0.10; vec3 ir = 0.5 + 0.5 * cos(6.28 * (ph + vec3(0.0, 0.33, 0.67))); vec3 mi = fond(vec2(u.x, min(0.98, u.y + 0.16))); w = mix(vec3(0.055, 0.040, 0.075), mi, 0.16); w = mix(w, ir * vec3(0.72, 0.60, 0.90), 0.26 * smoothstep(0.42, 0.75, 0.5 + 0.5 * sin(6.28 * ph * 1.5))); float ec = smoothstep(0.93, 0.96, 0.5 + 0.5 * sin(vP.x * 1.4 + nn * 2.0 + vP.z * 0.35)); w = mix(w, vec3(0.80, 0.84, 1.0), ec * 0.40); }
+    if (!gras) { w = mix(w, vec3(0.16, 0.76, 0.84), 0.52); float cs = abs(o1 - o2); w = mix(w, vec3(0.70, 0.96, 1.0), smoothstep(0.035, 0.012, cs) * 0.42 * (1.0 - uGelF)); } else { float ph = nn * 0.55 + o1 * 0.10 + vP.x * 0.16 + vP.z * 0.05; vec3 ir = 0.5 + 0.5 * cos(6.28 * (ph + vec3(0.0, 0.33, 0.67))); w = vec3(0.075, 0.055, 0.105); w = mix(w, ir * vec3(0.72, 0.60, 0.90), 0.24 * smoothstep(0.62, 0.90, 0.5 + 0.5 * sin(6.28 * ph * 2.0))); float ec = smoothstep(0.93, 0.96, 0.5 + 0.5 * sin(vP.x * 1.4 + nn * 2.0 + vP.z * 0.35)); w = mix(w, vec3(0.80, 0.84, 1.0), ec * 0.40); }
     if (uGelF > 0.01) { float cr = texture2D(uBruit, vP.xz * 0.8).b; vec3 glc = mix(vec3(0.66, 0.88, 0.98), vec3(0.95, 1.0, 1.0), smoothstep(0.4, 0.62, cr)); glc = mix(glc, vec3(0.25, 0.50, 0.72), smoothstep(0.022, 0.0, abs(fract(cr * 5.0) - 0.5) * 0.4) * 0.8); w = mix(w, mix(glc, refl, 0.28), uGelF * 0.85); }
     if (q2.b > 0.02) { float z = floor(uT * 16.0); float ar = abs(texture2D(uBruit, vP.xz * 0.55 + vec2(z * 0.37, z * 0.61)).b - 0.5); w = mix(w, vec3(0.20, 0.50, 1.0), 0.35 * q2.b); w = mix(w, vec3(0.92, 0.99, 1.0), smoothstep(0.035, 0.010, ar) * q2.b); }
     float l1 = smoothstep(0.33 - f, 0.33 + f, e); w = mix(w, vec3(0.93, 1.0, 1.0), smoothstep(0.40 + f, 0.40, e) * step(0.5, n2 + 0.12) * (gras ? 0.35 : 0.9)); w = mix(uEncre, w, smoothstep(0.33, 0.345 + f, e)); c = mix(c, w, l1); a = max(a, l1); }

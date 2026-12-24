@@ -92,3 +92,58 @@ body.fc-cine .fc-ui, body.fc-cine .fc-degats, body.fc-cine .fc-voile-facture { d
 .fc-coche { display: flex; align-items: center; gap: 12px; margin: 4px 16px 8px; min-height: 44px; font-size: 15px; }
 .fc-coche input { width: 26px; height: 26px; flex: none; accent-color: #d5231c; }
 @media (max-height: 500px) { .fc-carton b { font-size: 22px; } .fc-carton small { font-size: 10px; } .fc-prendre { font-size: 13px; } }
+
+/* l'atelier */
+body.fc-atelier .fc-ui { display: none; }
+.fc-at { position: fixed; inset: 0; z-index: 4; pointer-events: none; }
+.fc-at > * { pointer-events: auto; }
+.fc-at-surface { position: absolute; inset: 0; touch-action: none; }
+.fc-at .fc-at-cadre { position: absolute; display: none; pointer-events: none; border: 3px dashed #ffd23c; border-radius: 10px; box-shadow: 0 0 0 2px #241a22; }
+.fc-at-haut { position: absolute; left: 24px; top: 12px; right: 316px; display: flex; flex-wrap: wrap; gap: 6px; }
+.fc-at-haut .fc-btn { font-size: 16px; padding: 0 10px; }
+.fc-at-haut .fc-btn.fc-large { font-size: 18px; }
+.fc-at .fc-btn.fc-ici, .fc-mien .fc-btn.fc-ici, .fc-compte.fc-ici { background: #ffd23c; }
+.fc-at-pan { position: absolute; right: 24px; top: 12px; bottom: 12px; width: 264px; display: flex; flex-direction: column; gap: 6px; background: #f3dfae; border: 4px solid #241a22; border-radius: 16px; box-shadow: 6px 7px 0 rgba(0, 0, 0, .4); padding: 8px; box-sizing: border-box; }
+.fc-at-fam { display: flex; align-items: center; gap: 6px; }
+.fc-at-fam b { flex: 1; text-align: center; font: 400 21px/1.05 "Bangers", "Arial Black", sans-serif; letter-spacing: 1px; }
+.fc-at-objets { flex: 1; overflow-y: auto; display: grid; grid-template-columns: 1fr 1fr; grid-auto-rows: max-content; gap: 7px; padding: 0 4px 4px 0; touch-action: pan-y; }
+.fc-at-objets .fc-btn { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 5px 2px; min-height: 66px; font-size: 12px; line-height: 1.1; }
+.fc-at-objets svg { width: 32px; height: 32px; stroke: #241a22; stroke-width: 2; stroke-linejoin: round; }
+.fc-at-sel { position: absolute; left: 24px; bottom: 12px; right: 316px; display: none; flex-wrap: wrap; align-items: center; gap: 6px; }
+.fc-at-sel b { background: #241a22; color: #ffd23c; border-radius: 8px; padding: 4px 10px; font-weight: 400; font-size: 15px; }
+.fc-at-sel .fc-btn { font-size: 15px; padding: 0 9px; }
+.fc-at .fc-at-aide { position: absolute; left: calc(50% - 150px); top: 88px; transform: translateX(-50%); max-width: 46vw; background: #241a22; color: #fff3d0; border-radius: 10px; padding: 6px 14px; font-size: 15px; text-align: center; opacity: 0; transition: opacity .25s; pointer-events: none; }
+.fc-at .fc-at-aide.fc-vu { opacity: .96; }
+.fc-at-retour { position: fixed; left: 50%; top: 24px; transform: translateX(-60%); z-index: 4; }
+.fc-petitlivre.fc-livre { width: min(720px, 90vw); }
+.fc-grille { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 9px; padding: 12px 16px 16px; }
+.fc-grille.fc-une { grid-template-columns: 1fr 1fr; }
+.fc-grille .fc-btn { padding: 6px 10px; display: flex; flex-direction: column; justify-content: center; text-align: left; font-size: 16px; }
+.fc-grille .fc-btn b { font: 400 20px/1.1 "Bangers", "Arial Black", sans-serif; letter-spacing: 1px; }
+.fc-grille .fc-btn span { font-size: 13px; line-height: 1.15; }
+.fc-boules .fc-grille { grid-template-columns: 1fr 1fr 1fr; }
+.fc-compte { display: flex; align-items: center; gap: 4px; background: #fff6dd; border: 2px solid #241a22; border-radius: 10px; padding: 3px 5px 3px 8px; }
+.fc-compte span { flex: 1; font-size: 13px; line-height: 1.1; }
+.fc-compte b { min-width: 20px; text-align: center; font-size: 18px; }
+.fc-compte .fc-btn { min-width: 44px; min-height: 44px; font-size: 22px; padding: 0; text-align: center; }
+.fc-fichiers { padding: 10px 16px 16px; display: flex; flex-direction: column; gap: 10px; }
+.fc-rang { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.fc-rang input[type=text] { flex: 1; min-width: 160px; font: inherit; font-size: 17px; border: 3px solid #241a22; border-radius: 10px; padding: 8px 10px; background: #fff; }
+.fc-rang .fc-nom { flex: 1; text-align: left; }
+.fc-liste { display: flex; flex-direction: column; gap: 8px; max-height: 34vh; overflow: auto; }
+@media (max-height: 500px) {
+  .fc-at-haut { left: 24px; top: 6px; right: 244px; gap: 4px; }
+  .fc-at-haut .fc-btn { font-size: 13px; padding: 0 7px; min-width: 44px; min-height: 44px; }
+  .fc-at-haut .fc-btn.fc-large { font-size: 14px; }
+  .fc-at-pan { right: 24px; top: 6px; bottom: 6px; width: 208px; padding: 5px; }
+  .fc-at-fam .fc-btn { min-width: 44px; min-height: 44px; } .fc-at-fam b { font-size: 16px; }
+  .fc-at-objets .fc-btn { min-height: 56px; font-size: 11px; } .fc-at-objets svg { width: 26px; height: 26px; }
+  .fc-at-sel { left: 24px; bottom: 6px; right: 244px; gap: 4px; flex-wrap: nowrap; overflow-x: auto; touch-action: pan-x; padding-bottom: 4px; }
+  .fc-at-sel .fc-btn { flex: none; font-size: 13px; min-height: 44px; min-width: 44px; padding: 0 7px; }
+  .fc-at-sel b { flex: none; font-size: 12px; }
+  .fc-at .fc-at-aide { left: calc(50% - 116px); top: 60px; font-size: 13px; }
+  .fc-at-retour { top: 14px; }
+  .fc-petitlivre.fc-livre { max-height: 96vh; }
+  .fc-grille { gap: 6px; padding: 8px 10px 10px; }
+  .fc-liste { max-height: 24vh; }
+}

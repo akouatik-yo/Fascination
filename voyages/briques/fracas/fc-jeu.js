@@ -258,7 +258,8 @@
     if (c.tangage != null) v.tangage = c.tangage;
     if (c.lacet != null) v.lacet = c.lacet;
     if (c.z != null) v.z = c.z;
-    return voirLaBouche(m, v, y1);
+    v.haut = y1;
+    return v;
   }
   // la bouche du canon reste dans l'image : on baisse d'abord le regard tant que le haut a de la place, puis on recule
   function voirLaBouche(m, v, haut) {
@@ -271,7 +272,7 @@
       cam.projectionMatrix.elements[9] = -(mg.bas - mg.haut) / H; cam.projectionMatrix.elements[8] = -(mg.gauche - mg.droite) / L;
       return (1 - new T.Vector3(x, y, z).project(cam).y) / 2 * H;
     };
-    const bas = H - (H < 500 ? 34 : 90);
+    const bas = H - (H < 500 ? 42 : 92);
     for (let i = 0; i < 24 && ecranY(b.x, b.y, b.z) > bas; i++) {
       if (ecranY(v.x, haut, 0) > mg.haut + 24) v.y -= 0.1;
       else { v.h *= 1.05; v.l *= 1.05; v.y -= 0.04; }
@@ -303,7 +304,11 @@
     J.m.strict = true;
     const vue = cadrage(J.m, n);
     J.s.monde(J.m, Object.assign({}, n, { vue }));
-    base = Object.assign({}, J.s.vueBase || vue); coup.x = coup.y = 0; coup.z = 1;
+    // le rendu a pu ajouter son propre tangage : la bouche du canon est vérifiée sur le plan définitif
+    const plan = voirLaBouche(J.m, Object.assign({}, J.s.vueBase || vue), vue.haut);
+    if (J.s.vueBase) Object.assign(J.s.vueBase, plan);
+    J.s.camera(Object.assign({ coupe: true }, plan));
+    base = Object.assign({}, plan); coup.x = coup.y = 0; coup.z = 1;
     J.M.niveau(n, J.m);
     majStock(true);
     ui.num.textContent = n.numero != null || i >= 0 ? String(n.numero != null ? n.numero : i + 1).padStart(2, '0') : '★'; ui.nom.textContent = n.nom || n.id; ui.phrase.textContent = n.phrase || '';

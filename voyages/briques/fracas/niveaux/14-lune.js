@@ -24,7 +24,7 @@ FC.niveaux.push({
   blagues: ['Le vautour, cosmonaute, espérait y aller.', 'Le ballon est monté. Le canard regarde. Ou l’inverse.'],
   bravo: 'Un petit pas pour lui. Il en fait d’autres, il cherche du pain.',
   solutions: [
-    { nom: 'L’aéronaute', tirs: [{ munition: 'braise', plateau: 5.8, inclinaison: 14.6, puissance: .4 }, { munition: 'boule', plateau: -.6, inclinaison: 2.2, puissance: .5 }, { munition: 'souffle', plateau: 6, inclinaison: 38.5, puissance: .6, attendre: 14 }] },
+    { nom: 'L’aéronaute', tirs: [{ munition: 'braise', plateau: 5.8, inclinaison: 14.6, puissance: .4 }, { munition: 'boule', plateau: 0.5, inclinaison: 2.6, puissance: .5 }, { munition: 'souffle', plateau: 6, inclinaison: 38.5, puissance: .6, attendre: 14 }] },
     { nom: 'Pleins gaz', tirs: [{ munition: 'braise+huile', plateau: 5.8, inclinaison: 14.6, puissance: .4 }, { munition: 'souffle', plateau: 6, inclinaison: 38.5, puissance: .6, attendre: 10 }] },
     { nom: 'La lune descend', tirs: [{ munition: 'boule', plateau: 21.4, inclinaison: 6.7, puissance: .6 }, { munition: 'souffle', plateau: 5.9, inclinaison: 2.8, puissance: .5, attendre: 6 }] }
   ]

@@ -129,7 +129,7 @@
         if(uVise.x>=0.&&abs(c0-uVise.x)<.5&&abs(ic-uVise.y)<.5){float an=smoothstep(.012,.004,abs(r-.092-.006*sin(uTemps*7.)));pap=mix(pap,vec3(1.,.42,.12),an*uVise.z);pap=mix(pap,pap*.72,smoothstep(rt,.0,r)*uVise.z*(1.-step(.5,v)*step(v,1.5)));}
       }
       if(uVise.x>=0.&&abs(c0-uVise.x)<.5)pap=mix(pap,vec3(1.,.62,.24),.16*uVise.z);
-      if(uAn>.5){float d=min(mod(u+.5,uN),uN-mod(u+.5,uN));if(d<.62&&marge>.12){float b=smoothstep(.62,.56,d);pap=mix(pap,pap*vec3(1.03,.96,.78)+.05,b*.8);pap*=1.-.35*smoothstep(.05,.0,abs(d-.60));gRug=-.45*b;}pap*=1.-.55*smoothstep(.06,.0,d);}
+      if(uAn>.5){float d=min(mod(u+.5,uN),uN-mod(u+.5,uN));if(d<.62&&marge>.12){float b=smoothstep(.62,.56,d);pap=mix(pap,pap*vec3(1.02,.86,.58)+.03,b*.9);pap*=1.-.35*smoothstep(.05,.0,abs(d-.60));gRug=-.45*b;}pap*=1.-.55*smoothstep(.06,.0,d);}
       float lect=smoothstep(.10,.0,abs(vU.y));pap+=vec3(.10,.06,.02)*lect;diffuseColor.rgb*=pap;`).replace('#include <roughnessmap_fragment>', 'float roughnessFactor=clamp(roughness+gRug,.1,1.);');
     }; mP.customProgramCacheKey = () => 'lu-papier'; const papier = new T3.Mesh(gP, mP); papier.receiveShadow = true; papier.castShadow = true; papier.frustumCulled = false; O.add(papier);
 
@@ -224,8 +224,8 @@
     }
 
     /* ================================================================ confettis */
-    function confetti(c, du) { const s = du * CRAN, q = profil(born(s, 0, DL)); for (let i = 0; i < 2; i++) { const k = K[nk++ % NK]; Object.assign(k, { v: 1, x: XP(c) + (i ? .02 : 0), y: q[0] + q[2] * .06, z: q[1] + q[3] * .06, vx: (((nk * 37) % 17) / 17 - .5) * .7, vy: .5 + ((nk * 13) % 7) / 9, vz: .7 + ((nk * 29) % 11) / 14, a: nk, b: nk * 1.7, wa: 4 + (nk % 5), wb: 3 + (nk % 4), pose: 0, e: i ? .55 : 1 }); } conf.count = Math.min(NK, Math.max(conf.count, nk)); }
-    function volConfettis(h) { for (let i = 0; i < conf.count; i++) { const k = K[i]; if (!k.v || k.pose) continue; k.vy -= 3.2 * h; const f = Math.exp(-h * 2.4); k.vx = k.vx * f + Math.sin(k.a) * h * .9; k.vz = k.vz * f + Math.cos(k.b) * h * .5; k.vy *= Math.exp(-h * 2.8); k.a += k.wa * h; k.b += k.wb * h; k.x += k.vx * h; k.y += k.vy * h; k.z += k.vz * h; const y0 = k.z > ZA + .06 || Math.abs(k.x) > LB + .06 ? .012 : k.z > ZA - .16 ? .20 + HB + .052 : k.z > ZT + .5 ? YB + .055 : YB + .03; if (k.y < y0 + (i % 5) * .002) { k.y = y0 + (i % 5) * .002; k.pose = 1; } } }
+    function confetti(c, du) { const s = du * CRAN, q = profil(born(s, 0, DL)); for (let i = 0; i < 2; i++) { const k = K[nk++ % NK]; Object.assign(k, { v: 1, x: XP(c) + (i ? .02 : 0), y: q[0] + q[2] * .06, z: q[1] + q[3] * .06, vx: (((nk * 37) % 17) / 17 - .5) * .7, vy: .5 + ((nk * 13) % 7) / 9, vz: 1.5 + ((nk * 29) % 11) / 5.5, a: nk, b: nk * 1.7, wa: 4 + (nk % 5), wb: 3 + (nk % 4), pose: 0, e: i ? .55 : 1 }); } conf.count = Math.min(NK, Math.max(conf.count, nk)); }
+    function volConfettis(h) { for (let i = 0; i < conf.count; i++) { const k = K[i]; if (!k.v || k.pose) continue; k.vy -= 3.2 * h; const f = Math.exp(-h * 2.4); k.vx = k.vx * f + Math.sin(k.a) * h * .9; k.vz = k.vz * f + Math.cos(k.b) * h * .5; k.vy *= Math.exp(-h * 2.8); k.a += k.wa * h; k.b += k.wb * h; k.x += k.vx * h; k.y += k.vy * h; k.z += k.vz * h; const y0 = k.z > ZA + .06 || Math.abs(k.x) > LB + .06 ? .012 : k.z > ZA - .16 ? .20 + HB + .052 : k.z > ZT + .5 ? YB + .052 : YB + .072; if (k.y < y0 + (i % 5) * .002) { k.y = y0 + (i % 5) * .002; k.pose = 1; } } }
 
     /* ================================================================ la démonstration */
     function demo() { if (S.demo) { arreterDemo(); return false; } S.gele = false; const R = ROULEAUX[1], W = ouvrirMonde('d', Object.assign({}, R, { pos: -1.5 }), horloge()); W.T = S.t; W.e = 0; S.demo = W; appliquer(W, { type: 'ressort', v: R.allure }); return true; }

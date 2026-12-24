@@ -95,7 +95,7 @@ void main(){
   if(u == 0.0){ p = a; t = aT.xy; } if(u == 1.0){ p = b; t = aT.zw; }   // bouts identiques au bit près d'un ruban au suivant : pas de fente
   vec2 n = vec2(-t.y, t.x);
   float r = mix(abs(aR.x), abs(aR.y), u), rp = max(r, 0.9 / uEch); float w = 2.1; vV = vec4(s * w, r, r / rp, cap * 2.1); vP = p + (n * s * w + t * cap * 2.1) * rp;
-  vec3 q = uPE * vec3(vP, 1.0); vec2 e = q.xy / q.z; gl_Position = vec4(e.x / uTaille.x * 2.0 - 1.0, 1.0 - e.y / uTaille.y * 2.0, 0.0, 1.0);
+  vec3 q = uPE * vec3(vP, 1.0); gl_Position = vec4(q.x * 2.0 / uTaille.x - q.z, q.z - q.y * 2.0 / uTaille.y, 0.0, q.z);   /* homogène : ce qui est derrière l'oeil est coupé, au lieu de revenir en grandes nappes */
 }`;
   const RUBAN_F = TETE + `uniform sampler2D uBruit; in vec4 vV; in vec2 vP; out vec4 sortie;
 void main(){ float b = textureLod(uBruit, vP * 0.21, 0.0).x - 0.5, b2 = textureLod(uBruit, vP * 0.75 + 0.3, 0.0).y - 0.5; b *= vV.z; b2 *= vV.z;
@@ -104,7 +104,7 @@ void main(){ float b = textureLod(uBruit, vP * 0.21, 0.0).x - 0.5, b2 = textureL
 
   /* Granules : points posés dans les tubes, position calculée côté page avec le vrai débit. */
   const GRAIN_V = TETE + `uniform mat3 uPE; uniform vec2 uTaille; uniform float uEch; layout(location=0) in vec4 aG; out vec2 vA;
-void main(){ vec3 q = uPE * vec3(aG.xy, 1.0); vec2 e = q.xy / q.z; float d = aG.z * uEch, dp = clamp(d, 1.7, 40.0); gl_PointSize = dp; vA = vec2(aG.w * min(1.0, d * d / (dp * dp) * 2.2), dp); gl_Position = vec4(e.x / uTaille.x * 2.0 - 1.0, 1.0 - e.y / uTaille.y * 2.0, 0.0, 1.0); }`;
+void main(){ vec3 q = uPE * vec3(aG.xy, 1.0); vec2 e = q.xy / max(q.z, 1e-3); float d = aG.z * uEch, dp = clamp(d, 1.7, 40.0); gl_PointSize = dp; vA = vec2(aG.w * min(1.0, d * d / (dp * dp) * 2.2), dp); gl_Position = q.z > 1e-3 ? vec4(e.x / uTaille.x * 2.0 - 1.0, 1.0 - e.y / uTaille.y * 2.0, 0.0, 1.0) : vec4(2.0, 2.0, 0.0, 1.0); }`;
   const GRAIN_F = TETE + `in vec2 vA; out vec4 sortie; void main(){ vec2 d = gl_PointCoord * 2.0 - 1.0; float r = length(d); if(r > 1.0) discard; float k = smoothstep(1.0, 0.35, r); sortie = vec4(0.0, 0.0, k * vA.x, 0.0); }`;
 
   const FLOU = TETE + `uniform sampler2D uT; uniform vec2 uPas; uniform int uMode; out vec4 sortie;

@@ -66,13 +66,13 @@ static float dodo[OMAX * 4]; /* un objet posé que rien ne touche s'endort : sin
 #define LOTS 8
 static int monstre; static float Ech = 1; /* carte des hauteurs à franchir et distance à chaque but, en cm du bourg, une case par cm */
 static float haut_[BUTS][MX * MZ], dist_[BUTS][MX * MZ], But[BUTS * 8]; /* but : 0 actif, 1-3 lieu, 4 vitesse cm/s, 5 force */
-static u8 lot[NMAX]; static float lots[LOTS * 16]; /* morceau : 0 n, 1-3 centre (cm), 4-7 boîte x0 x1 z0 z1, 8 sommet, 9 but (-1 aucun), 10 bas */
+static u8 lot[NMAX]; static float mou[NMAX], plaf_[MX * MZ]; /* mou : se coule sous une porte ou contre un mur ; plaf_ : hauteur libre au-dessus du sol */ static float lots[LOTS * 16]; /* morceau : 0 n, 1-3 centre (cm), 4-7 boîte x0 x1 z0 z1, 8 sommet, 9 but (-1 aucun), 10 bas */
 static float Rep[8 * 6]; static int nrep; /* repousseurs : x z r force genre(0 pousse, 1 froid) */
 static float Riv[8]; /* x0 x1 niveau, pont z0 z1 baissé, rail z max, courant */
 static float Obj[OMAX * 4]; /* 0 peut être avalé, 1 lourdeur (0 léger … 1 inébranlable) */
 static inline float solM(float X, float Z) { if (!monstre) return 0; X *= Ech; Z *= Ech; if (X < Riv[0] || X > Riv[1] || Z < Riv[6] || (Riv[5] > 0.5f && Z > Riv[3] && Z < Riv[4])) return 0; return Riv[2] / Ech; }
 X_(adr) void *adr(int k) {
-    void *t[] = { x, y, z, vx, vy, vz, R, S, O, OP, D, B, vouloir, sortie, fils, stats, profil, deg, La, Lb, comp, phi, tenu, LL, haut_, dist_, But, lot, lots, Rep, Riv, Obj };
+    void *t[] = { x, y, z, vx, vy, vz, R, S, O, OP, D, B, vouloir, sortie, fils, stats, profil, deg, La, Lb, comp, phi, tenu, LL, haut_, dist_, But, lot, lots, Rep, Riv, Obj, plaf_ };
     return t[k]; }
 X_(poser) void poser(int k, float v) {
     if (k == 0) { e = v; h = 1.85f * e; } if (k == 1) gr = (unsigned)v * 2654435761u + 7; if (k == 2) { ns = (int)v; for (int i = 0; i < OMAX; i++) dodo[4 * i + 3] = 0; } if (k == 3) no_ = (int)v;
@@ -133,9 +133,9 @@ static void liens(float dt) {
         if (maigre && r > 0.62f * filmax && alea() < dt * 5.0f * (r / filmax)) continue;
         float L = LL[l]; const float s = r / L - 1;
         const float pousse = mn(3, rac(ax[a] * ax[a] + az[a] * az[a]) / (R[CONDUITE] + 1));
-        const float su = seuil / (1 + 3 * pousse);
-        if (s > su) L += (r - L * (1 + su)) * mn(1, R[FLUAGE] * (1 + 2 * pousse) * dt);
-        else if (s < -su) L += (r - L * (1 - su)) * mn(1, R[FLUAGE] * (1 + 2 * pousse) * dt);
+        const float mo_ = monstre ? mx(mou[a], mou[b]) : 0, su = seuil / (1 + 3 * pousse) * (1 - 0.97f * mo_), fl_ = R[FLUAGE] * (1 + 2 * pousse) * (1 + 6 * mo_);
+        if (s > su) L += (r - L * (1 + su)) * mn(1, fl_ * dt);
+        else if (s < -su) L += (r - L * (1 - su)) * mn(1, fl_ * dt);
         { const float fr_ = mx(frais[a], frais[b]); if (fr_ > 0.02f) L += (1.02f * e - L) * mn(1, 0.9f * fr_ * dt); }
         L = bor(L, 0.94f * e, filmax); /* on peut l.étirer pour de bon, pas la tasser */
         if (deg[a] >= DEG || deg[b] >= DEG) continue;
@@ -177,23 +177,29 @@ static void morceaux(void) {
 static float maille(float *X0, float *Z0) { *X0 = -R[DEMIL]; *Z0 = -R[DEMIP]; return 2 * R[DEMIL] / GX; }
 static inline float lireM(const float *t, float X, float Z) { const float u = bor(X + 0.5f * MX - 0.5f, 0, MX - 1.001f), w = bor(Z + 0.5f * MZ - 0.5f, 0, MZ - 1.001f); const int a = (int)u, b = (int)w; const float p = u - a, q = w - b; t += a + MX * b; return (t[0] * (1 - p) + t[1] * p) * (1 - q) + (t[MX] * (1 - p) + t[MX + 1] * p) * q; }
 static inline float caseM(int s, float X, float Z) { const int a = (int)bor(X + 0.5f * MX, 0, MX - 1), b = (int)bor(Z + 0.5f * MZ, 0, MZ - 1); return haut_[s][a + MX * b]; }
-static u8 grimpeur[NMAX]; /* 1 : tient à une façade */
+static float mont[NMAX], montF[NMAX]; /* contre une façade, c'est la vitesse qui est tenue, pas la force */ static u8 glisse[NMAX]; static u8 grimpeur[NMAX]; /* 1 : tient à une façade */
 static void mener(float dt) {
     const float g = R[G_], fmax = R[CONDUITE], iE = 1 / Ech, es = e * Ech, li = R[VIE] * 22 * (0.6f + 0.4f * sinus(T * 0.53f)), lxv = sinus(T * 0.31f + 1.5708f) * li, lzv = sinus(T * 0.41f) * li * 0.7f, ih_ = 1 / mx(stats[7], e);
     float Dc[LOTS], Ra[LOTS]; for (int k = 0; k < LOTS; k++) { const float *q = lots + 16 * k; const int b = (int)q[9]; Ra[k] = 1.05f * cubique(q[0] * es * es * es); Dc[k] = b >= 0 && b < BUTS ? lireM(dist_[b], q[1], q[3]) : 0; }
     for (int i = 0; i < n; i++) {
-        ax[i] = ay[i] = az[i] = 0; grimpeur[i] = 0; const int miette = lot[i] & 64, k = lot[i] & 7; const float *L = lots + 16 * k; const int b = (int)L[9]; const float X = x[i] * Ech, Y = y[i] * Ech, Z = z[i] * Ech; float froid = 1;
+        ax[i] = ay[i] = az[i] = 0; grimpeur[i] = 0; glisse[i] = 0; montF[i] = 0; mou[i] *= 1 - mn(1, 3 * dt); const int miette = lot[i] & 64, k = lot[i] & 7; const float *L = lots + 16 * k; const int b = (int)L[9]; const float X = x[i] * Ech, Y = y[i] * Ech, Z = z[i] * Ech; float froid = 1;
         for (int j = 0; j < nrep; j++) { const float *q = Rep + 6 * j, dx = X - q[0], dz = Z - q[1], d2 = dx * dx + dz * dz; if (d2 > q[2] * q[2]) continue; const float d = rac(d2) + 1e-4f, w = bor((q[2] - d) / (0.35f * q[2]), 0, 1); if (q[4] > 0.5f) froid = mn(froid, 1 - 0.65f * w); else { const float f = q[3] * w; ax[i] += dx / d * f; az[i] += dz / d * f; } }
                 if (b >= 0 && b < BUTS && But[8 * b] > 0) { const float Hs = caseM(b, X, Z), *B_ = But + 8 * b, *D_ = dist_[b]; const float D = lireM(D_, X, Z); float gx = lireM(D_, X + 0.6f, Z) - lireM(D_, X - 0.6f, Z), gz = lireM(D_, X, Z + 0.6f) - lireM(D_, X, Z - 0.6f);
             const float tx_ = X - B_[1], tz_ = Z - B_[3], dt_ = rac(tx_ * tx_ + tz_ * tz_) + 1e-4f; if (dt_ < 2.5f && D < 4) { gx = tx_ / dt_; gz = tz_ / dt_; } const float m = rac(gx * gx + gz * gz) + 1e-5f; gx /= m; gz /= m;
             /* l'avant tire, l'arrière suit : elle s'étire ; arrivée, elle s'entasse sans se presser */
-            const float R_ = Ra[k] + 0.5f, av = bor(1 + 0.55f * (Dc[k] - D) / R_, 0.45f, 1.6f), pres = bor((D - 0.25f * R_) / (0.9f * R_), 0, 1), v = B_[4] * iE * av * pres * froid * (miette ? 1.5f : 1);
-            const float pas_ = 1.5f * es + 0.45f, Ha = caseM(b, X - gx * pas_, Z - gz * pas_); const float F_ = fmax * B_[5] * (0.25f + 0.75f * pres) * mn(1.4f, av), kv = F_ / mx(v, 0.6f); float fx = -F_ * gx - kv * vx[i], fz = -F_ * gz - kv * vz[i];
-            if (Ha > Y + 0.2f * es && Ha > Hs + 0.4f) { /* une façade devant : elle s'y colle et monte */
-                const float but = dt_ < 3.5f ? bor((B_[2] + 0.8f - Y) / 1.2f, -0.3f, 1) : 1, vm = mx(v, 0.5f * B_[4] * iE * froid) * but; ay[i] = bor(g + 22 * (vm - vy[i]), 0, 3.2f * g); grimpeur[i] = 1; fx = -gx * 0.9f * g - 10 * vx[i]; fz = -gz * 0.9f * g - 10 * vz[i]; }
-            else if (Y > Hs + 2.2f * es && L[8] > Hs + 3 * es) ay[i] = 0.35f * g; /* le voile qui suit pèse moins */
+            const float R_ = Ra[k] + 0.5f, av = mx(bor(1 + 0.55f * (Dc[k] - D) / R_, 0.45f, 1.6f), bor((D - Dc[k]) / R_ - 0.9f, 0, 1.7f)) /* ce qui traîne trop loin rattrape */, pres = bor((D - 0.25f * R_) / (0.9f * R_), 0, 1), v = B_[4] * iE * av * pres * froid * (miette ? 1.5f : 1);
+            const float pas_ = 1.5f * es + 0.45f, Ha = caseM(b, X - gx * pas_, Z - gz * pas_), Hb = caseM(b, X - gx * 2.4f * pas_, Z - gz * 2.4f * pas_); const float F_ = fmax * B_[5] * (0.25f + 0.75f * pres) * mn(1.4f, av), kv = F_ / mx(v, 0.6f); float fx = -F_ * gx - kv * vx[i], fz = -F_ * gz - kv * vz[i];
+            #define PLAF(d) plaf_[(int)bor(X - gx * (d) + 0.5f * MX, 0, MX - 1) + MX * (int)bor(Z - gz * (d) + 0.5f * MZ, 0, MZ - 1)]
+            const float Pl = mn(PLAF(0), mn(PLAF(pas_), mn(PLAF(2 * pas_), PLAF(3.2f * pas_)))), but = dt_ < 3.5f ? bor((B_[2] + 0.8f - Y) / 1.2f, -0.3f, 1) : 1, vm = mx(v, 0.6f * B_[4] * iE * froid);
+            if (Pl < 6 && Ha < 0.5f && Hb < 0.5f && Pl < Y + 2.5f * es) { /* une porte basse : elle se fait plate et se coule dessous */ mou[i] = 1; if (Y > Pl - 0.55f * es) { ay[i] = -2.6f * g; fx *= 0.35f; fz *= 0.35f; } }
+            else if (Ha > Y + 0.2f * es && Ha > Hs + 0.4f) { /* une façade devant : elle s'y colle et monte */
+                mou[i] = 1; ay[i] = g; mont[i] = 2.0f * vm * but; montF[i] = 90; grimpeur[i] = 1; fx = -gx * 0.7f * g - 10 * vx[i]; fz = -gz * 0.7f * g - 10 * vz[i]; }
+            else if (Hb > Y + 0.2f * es && Hb > Hs + 0.4f) { mou[i] = mx(mou[i], 0.6f); ay[i] = 0.95f * g; mont[i] = 1.5f * vm * but; montF[i] = 45; }
+            else if (Y > Hs + 2.2f * es && L[8] > Hs + 3 * es) ay[i] = 0.45f * g; /* le voile qui suit pèse moins */
             const float f = rac(fx * fx + fz * fz), lim = 1.6f * fmax * B_[5]; if (f > lim) { fx *= lim / f; fz *= lim / f; }
-            const float s_ = pres > 0.02f || grimpeur[i] ? 1 : 0; ax[i] += fx * s_; az[i] += fz * s_; }
+            const float s_ = pres > 0.02f || grimpeur[i] ? 1 : 0; glisse[i] = pres > 0.08f || grimpeur[i]; ax[i] += fx * s_; az[i] += fz * s_; }
+        else if (L[0] > 0 && !(tenu[i])) { /* personne ne la mène : ce qui s'est étalé revient doucement, elle se remet en boule */
+            const float dx = X - L[1], dz = Z - L[3], d = rac(dx * dx + dz * dz) + 1e-3f, w = bor(d / (1.05f * Ra[k]) - 0.92f, 0, 1.2f); if (w > 0) { const float F_ = 0.62f * fmax * w, v = 2.6f * iE * froid; ax[i] += -dx / d * F_ - F_ / v * vx[i] * 0.8f; az[i] += -dz / d * F_ - F_ / v * vz[i] * 0.8f; glisse[i] = w > 0.12f; } }
         if (froid < 1) { ax[i] -= 5 * (1 - froid) * vx[i]; ay[i] -= 3 * (1 - froid) * vy[i]; az[i] -= 5 * (1 - froid) * vz[i]; }
         { const float s_ = y[i] * ih_; ax[i] += lxv * s_ * s_; az[i] += lzv * s_ * s_; }
         if (Y < -0.35f && Riv[7] != 0) az[i] += 6 * (Riv[7] * iE - vz[i]); }
@@ -330,6 +336,7 @@ static void objets(float dt) {
                     const float cx_ = 2 * R[DEMIL] / GX, cz_ = 2 * R[DEMIP] / GZ; const int a = (int)bor((q[0] + R[DEMIL]) / cx_, 0, GX - 1), b = (int)bor((q[2] + R[DEMIP]) / cz_, 0, GZ - 1), r_ = 2 + (int)(ray / cx_); float m = 0, mx_ = 0, mz_ = 0;
                     for (int j = -r_; j <= r_; j++) for (int i = -r_; i <= r_; i++) { const int u = a + i, v_ = b + j; if (u < 0 || v_ < 0 || u >= GX || v_ >= GZ) continue; const float w = lisse[u + GX * v_] * lisse[u + GX * v_]; m += w; mx_ += w * i; mz_ += w * j; }
                     if (m > 0) { q[3] += bor(mx_ / m * cx_, -2, 2) * 34 * dt; q[5] += bor(mz_ / m * cz_, -2, 2) * 34 * dt; } }
+                else if (monstre) { /* il suit le morceau qui le porte */ float b = 1e9f, X = q[0], Z = q[2]; for (int k = 0; k < LOTS; k++) { const float *w = lots + 16 * k; if (w[0] < 40) continue; const float u = w[1] / Ech - q[0], v_ = w[3] / Ech - q[2], d2 = u * u + v_ * v_; if (d2 < b) { b = d2; X = w[1] / Ech; Z = w[3] / Ech; } } q[3] += bor(X - q[0], -5, 5) * 13 * dt; q[5] += bor(Z - q[2], -5, 5) * 13 * dt; }
                 else { q[3] += bor(stats[4] - q[0], -4, 4) * 9 * dt; q[5] += bor(stats[6] - q[2], -4, 4) * 9 * dt; } } }
         const float v = rac(q[3] * q[3] + q[4] * q[4] + q[5] * q[5]), vm = 40 * e / 0.42f; if (v > vm) { q[3] *= vm / v; q[4] *= vm / v; q[5] *= vm / v; }
         /* posé, il frotte : au-dessous d'une certaine poussée il ne bouge pas, et la gelée doit lui passer dessus */
@@ -382,6 +389,7 @@ static void sousPas(float dt, int serre) {
     for (int i = 0; i < n; i++) {
         vx[i] = (vx[i] + (dx_[i] + ax[i]) * dt) * air; vy[i] = (vy[i] + (dy_[i] + ay[i] - g) * dt) * air; vz[i] = (vz[i] + (dz_[i] + az[i]) * dt) * air;
         if (tenu[i]) { const float *d = D + (tenu[i] - 1) * 8, k = mn(1, R[TENUE] * dt * tenir[i]); vx[i] += ((d[1] + dec[3 * i] - x[i]) * 24 - vx[i]) * k; vy[i] += ((d[2] + dec[3 * i + 1] - y[i]) * 24 - vy[i]) * k; vz[i] += ((d[3] + dec[3 * i + 2] - z[i]) * 24 - vz[i]) * k; }
+        if (monstre && montF[i] > 0) vy[i] += (mont[i] - vy[i]) * mn(1, montF[i] * dt);
         const float v2 = vx[i] * vx[i] + vy[i] * vy[i] + vz[i] * vz[i]; if (v2 > vm * vm) { const float k = vm / rac(v2); vx[i] *= k; vy[i] *= k; vz[i] *= k; }
         px[i] = x[i]; py[i] = y[i]; pz[i] = z[i]; x[i] += vx[i] * dt; y[i] += vy[i] * dt; z[i] += vz[i] * dt; }
     /* double densité */
@@ -406,7 +414,7 @@ static void sousPas(float dt, int serre) {
     for (int i = 0; i < n; i++) {
         x[i] += dx_[i]; y[i] += dy_[i]; z[i] += dz_[i]; touche[i] = 0;
         /* au repos la base est collée (aucune perte : elle tremble longtemps) ; poussée, elle glisse comme sur du sirop */
-        const float ap = bor(rac(ax[i] * ax[i] + az[i] * az[i]) * iC - 0.2f, 0, 1), fr = 1 / (1 / (R[FROT] * mx(0, 1 - ap) * mx(0, 1 - ap) + 1) * 1 + 1e-4f) + 12;
+        const float ap = monstre && glisse[i] ? 1 : bor(rac(ax[i] * ax[i] + az[i] * az[i]) * iC - 0.2f, 0, 1), fr = 1 / (1 / (R[FROT] * mx(0, 1 - ap) * mx(0, 1 - ap) + 1) * 1 + 1e-4f) + 12;
         const float ys = solM(x[i], z[i]); if (y[i] - ys < rp) contact(i, 0, 1, 0, rp - y[i] + ys, dt, fr); else if (y[i] - ys < 1.3f * e) y[i] -= 4 * col; /* la ventouse : secouée, elle s'étire mais ne décolle pas d'un bloc */
         if (x[i] > lx) contact(i, -1, 0, 0, x[i] - lx, dt, 3); if (x[i] < -lx) contact(i, 1, 0, 0, -lx - x[i], dt, 3);
         if (z[i] > lz) contact(i, 0, 0, -1, z[i] - lz, dt, 3); if (z[i] < -lz) contact(i, 0, 0, 1, -lz - z[i], dt, 3);

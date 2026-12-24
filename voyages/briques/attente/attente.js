@@ -122,7 +122,7 @@
     bande.style.width = w * 6 + 'px'; bande.style.height = F.h + 'px'; ombrePieds.style.width = w * 0.7 + 'px';
     A.largeur = w;
     bulle = el('div', 'at-bulle', coureur);
-    baille = el('div', 'at-baille', coureur, 'aaah…');
+    baille = el('div', 'at-baille', coureur, F.baille || 'aaah…');
     invite = el('div', 'at-invite', fond);
     doc.documentElement.appendChild(hote);
     cadrer();
@@ -156,14 +156,14 @@
     let y = q.y;
     if (F.mode === 'vole') y = q.haut + (q.bas - q.haut) * 0.55 + k * 0.32;
     const avant = yPiste(x - 30), apres = yPiste(x + 30), pente = Math.atan2(apres.y - avant.y, 60) * 180 / Math.PI;
-    return { x: x - (A.largeur || k) / 2, y: y - k, r: F.mode === 'roule' ? 0 : pente * 0.6 };
+    return { x: x - (A.largeur || k) / 2, y: y - k, r: F.mode === 'roule' ? 0 : F.mode === 'rail' ? pente : pente * 0.6 };
   }
   const tr = (p) => `translate(${p.x.toFixed(1)}px,${p.y.toFixed(1)}px) rotate(${p.r.toFixed(1)}deg)`;
   let de = 0, vers = 0, t0 = 0, duree = 1, vise = 0;
   const ici = () => (duree <= 1 ? vers : de + (vers - de) * Math.max(0, Math.min(1, (perf() - t0) / duree)));
   function placer() { if (coureur) coureur.style.transform = tr(etat(ici())); }
 
-  const CYCLE = { court: 560, bond: 800, vole: 620, nage: 900, glisse: 640, roule: 760, rampe: 1100 };
+  const CYCLE = { court: 560, bond: 800, vole: 620, nage: 900, glisse: 640, roule: 760, rampe: 1100, rail: 720 };
   /* le coureur va vers l'avancement u, à vitesse de course ; tout est confié au compositeur : il court même pendant qu'un script lourd bloque */
   function viser(u) {
     u = Math.min(1, u); if (!coureur || u <= vise + 0.001) return;
@@ -180,7 +180,7 @@
     const toujours = V || F.mode === 'bond';
     if (vers !== de || toujours) anims.push(bande.animate(pas, { duration: c, easing: 'steps(6, end)', iterations: toujours ? Infinity : Math.max(1, Math.round(duree / c)) }));
     if (vers < 1) attente(vers !== de ? duree + 700 : 500);
-    else if (!V) anims.push(corps.animate([{ transform: 'translateY(0)' }, { transform: `translateY(${-F.h * 0.3}px)` }, { transform: 'translateY(0)' }, { transform: `translateY(${-F.h * 0.16}px)` }, { transform: 'translateY(0)' }], { duration: 1500, delay: duree, iterations: Infinity, easing: 'ease-in-out' }));
+    else if (!V && F.mode !== 'rail') anims.push(corps.animate([{ transform: 'translateY(0)' }, { transform: `translateY(${-F.h * 0.3}px)` }, { transform: 'translateY(0)' }, { transform: `translateY(${-F.h * 0.16}px)` }, { transform: 'translateY(0)' }], { duration: 1500, delay: duree, iterations: Infinity, easing: 'ease-in-out' }));
     else anims.push(corps.animate([{ transform: 'translateY(0)' }, { transform: `translateY(${-F.h * 0.12}px)` }, { transform: 'translateY(0)' }], { duration: 1600, iterations: Infinity, easing: 'ease-in-out' }));
     if (F.mode === 'vole' || F.mode === 'nage') anims.push(coureur.animate([{ translate: '0 0' }, { translate: `0 ${F.h * 0.07}px` }, { translate: '0 0' }], { duration: 1900, iterations: Infinity, easing: 'ease-in-out' }));
     if (F.mode === 'roule') anims.push(corps.animate([{ rotate: '0deg' }, { rotate: '7deg' }, { rotate: '0deg' }, { rotate: '-5deg' }, { rotate: '0deg' }], { duration: 1300, iterations: Infinity }));
@@ -188,7 +188,8 @@
   /* rien de neuf : il s'échauffe, regarde en arrière, bâille */
   function attente(delai) {
     const h = F.h, haut = (k) => `translateY(${(-h * k).toFixed(1)}px)`;
-    const k = [
+    /* sur des rails on ne saute pas et on ne se retourne pas : deux petits coups de sifflet */
+    const k = F.mode === 'rail' ? [[0, 'none'], [.05, haut(.025)], [.1, 'none'], [.15, haut(.025)], [.2, 'none'], [.66, 'none'], [.74, 'scale(1.04,.96)'], [.8, 'scale(.98,1.03)'], [.86, 'none'], [1, 'none']].map(([offset, transform]) => ({ offset, transform })) : [
       [0, 'none'], [.04, haut(.18)], [.08, 'scale(1.08,.9)'], [.12, haut(.2)], [.16, 'scale(1.08,.9)'], [.20, haut(.14)], [.24, 'none'],
       [.34, 'none'], [.37, 'scaleX(-1)'], [.50, 'scaleX(-1)'], [.53, 'none'],
       [.64, 'none'], [.71, 'rotate(-9deg) scale(.93,1.13)'], [.79, 'rotate(-10deg) scale(.92,1.15)'], [.85, 'scale(1.1,.88)'], [.90, 'none'], [1, 'none'],
@@ -207,7 +208,7 @@
     poussiere: { c: '#ffeec0', t: [3, 5], dy: -0.2, v: [7, 12] }, braises: { c: '#ffb347', t: [4, 8], dy: -1, v: [3, 6] },
     cire: { c: '#ff9a2a', t: [8, 16], dy: 0.6, v: [6, 10] }, eclats: { c: '#fff', t: [5, 9], dy: 0, v: [1.4, 3.5], h: 1 },
     plumes: { c: '#fff', t: [7, 12], dy: 0.5, v: [12, 18], f: '70% 10% 70% 10%' }, notes: { c: 'transparent', t: [26, 38], dy: -0.5, v: [5, 9], n: ['♪', '♫'] },
-    sable: { c: '#f0c470', t: [3, 6], dy: 1, v: [1, 2] },
+    sable: { c: '#f0c470', t: [3, 6], dy: 1, v: [1, 2] }, astres: { c: '#fff4d8', t: [3, 5], dy: 0, v: [5, 10], h: 1 },
   };
   function decorVivant() {
     const pos = (e, x, y) => { e.style.left = x + 'px'; e.style.top = y + 'px'; };
@@ -218,6 +219,14 @@
         const e = el('i', 'at-lueur', vie), r = v[3]; pos(e, v[1] - r, v[2] - r); e.style.width = e.style.height = 2 * r + 'px';
         e.style.background = `radial-gradient(closest-side, ${v[4]}cc, ${v[4]}44 45%, transparent)`;
         e.animate([{ opacity: .15, transform: 'scale(.9)' }, { opacity: .8, transform: 'scale(1.1)' }, { opacity: .15, transform: 'scale(.9)' }], { duration: 1800 + alea() * 2200, delay: -alea() * 3000, iterations: Infinity, easing: 'ease-in-out' });
+      } else if (genre === 'veille') {   /* des ampoules : une lueur presque constante, qui respire très lentement, jamais de clignotement */
+        const e = el('i', 'at-lueur', vie), r = v[3]; pos(e, v[1] - r, v[2] - r); e.style.width = e.style.height = 2 * r + 'px';
+        e.style.background = `radial-gradient(closest-side, ${v[4]}88, ${v[4]}30 50%, transparent)`;
+        e.animate([{ opacity: .6 }, { opacity: .8 }, { opacity: .6 }], { duration: 9000, delay: -alea() * 9000, iterations: Infinity, easing: 'ease-in-out' });
+      } else if (genre === 'respire') {  /* un dormeur : le même morceau d'image, au bord fondu, qui se gonfle doucement */
+        const [, x, y, w, h] = v, e = el('i', 'at-respire', vie); pos(e, x, y); e.style.width = w + 'px'; e.style.height = h + 'px';
+        e.style.backgroundImage = `url("${F.image}")`; e.style.backgroundSize = `${L}px ${H}px`; e.style.backgroundPosition = `${-x}px ${-y}px`;
+        e.animate([{ transform: 'scale(1,1)' }, { transform: 'scale(1.008,1.035)' }, { transform: 'scale(1,1)' }], { duration: 3800, iterations: Infinity, easing: 'ease-in-out' });
       } else if (genre === 'pluie') {
         const [, nom, n, ax, ay, bx, by] = v, P = PLUIE[nom]; if (!P) continue;
         for (let i = 0; i < n; i++) {

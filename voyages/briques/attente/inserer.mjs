@@ -25,7 +25,7 @@ export function fiche(module, adresse) {
   const c = choix(module); if (!c) return null;
   return { module, petit: adresse(`images/petit/at-${c.decor}.webp`), image: adresse(`images/at-${c.decor}.webp`),
     co: { src: adresse(`images/co/${c.coureur}.webp`), w: c.taille[0], h: c.taille[1] },
-    h: c.M.h, mode: c.M.mode, scenes: !!c.M.scenes, ...c.D, css: lire('attente.css').replace(/\/\*[\s\S]*?\*\//g, '').replace(/\n+/g, '\n') };
+    h: c.M.h, mode: c.M.mode, baille: c.M.baille, scenes: !!c.M.scenes, ...c.D, css: lire('attente.css').replace(/\/\*[\s\S]*?\*\//g, '').replace(/\n+/g, '\n') };
 }
 
 /* les commentaires sont sautés ; « </script » est échappé dans tout contenu en ligne */

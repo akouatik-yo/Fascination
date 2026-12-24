@@ -26,6 +26,7 @@
 .at-nappe{position:absolute;overflow:hidden;pointer-events:none}
 .at-plan .at-rides{background-repeat:repeat;will-change:transform}
 .at-plan .at-lueur{border-radius:50%;will-change:transform,opacity}
+.at-plan .at-respire{transform-origin:50% 90%;will-change:transform;-webkit-mask:radial-gradient(closest-side,#000 72%,transparent);mask:radial-gradient(closest-side,#000 72%,transparent)}
 .at-plan .at-grain{will-change:transform,opacity;line-height:1;text-shadow:0 0 8px #ff70e0;opacity:0}
 .at-plan .at-fume{border-radius:50%;background:radial-gradient(closest-side,rgba(255,252,244,.85),rgba(255,252,244,0));opacity:0}
 .at-plan .at-eclair{background:radial-gradient(closest-side,#fff,rgba(190,215,255,.6) 40%,transparent);opacity:0;border-radius:50%}

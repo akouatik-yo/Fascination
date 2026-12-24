@@ -27,6 +27,11 @@ Une image foisonnante par module, un coureur qui avance sur la piste selon l'ava
 Patatras (l’oie, mode `rampe` : elle marche sans se presser) et Badaboum (le pigeon inspecteur) : `preparer.py <images du module> --decors <m>` puis `--marcheurs <m>` (six poses composées à partir d’un personnage debout ; réglages dans `MARCHEURS`).
 Égide prend Nimbus ; Lumière et Sillage prennent Résonance.
 
+## Grenier (petit train) et Blob
+- Originaux 1344×756 : les agrandir d'abord en `at-grenier.png` / `at-blob.png` 1672×941, puis `preparer.py <ce dossier> --decors grenier blob`.
+- Coureurs : `python3 -I outils/coureurs_dessines.py <dossier de raretes.jpg>` (théière-locomotive : roues et bielles redessinées, un tour en six poses ; gelée : entièrement dessinée par le code).
+- Ajouts à la brique : mode `rail` (suit toute la pente, ni saut ni demi-tour), `baille` (ce que dit le coureur à l'arrêt), vies `veille` (ampoules sans clignotement), `respire` (le chat), grains `astres`.
+
 ## Images : PRÊTES (34 décors) — pour « cherche et trouve » et les devinettes
 - `images/at-<nom>.webp` : 3344×1882 (×2, Lanczos + accentuation légère, q 74) : 34 modules et boutique compris, plus `at-essai-{abysses,boutique,fourmiliere}`. MÊME géométrie que les originaux 1672×941 : les positions en 0..1 restent valables. Les employer tels quels, sans copie (`../attente/images/…`). La piste du bas est parcourue par le coureur : pas d'objet à chercher dessus.
 - `images/petit/at-<nom>.webp` : 836×470, pour l'affichage immédiat ; peut servir de vignette.

@@ -113,7 +113,7 @@ FC.scene = function (canvas, o) {
     const hm = Math.max(vue.h * H / hu, vue.l * (L / lu) / cam.aspect) / vue.zoom, d = hm / 2 / tv, la = vue.lacet + Math.sin(derive * 0.21) * 0.006, ta = vue.tangage + Math.sin(derive * 0.17 + 1) * 0.003;
     regard.set(vue.x, vue.y, vue.z); cam.position.set(vue.x + Math.sin(la) * Math.cos(ta) * d, vue.y + Math.sin(ta) * d, vue.z + Math.cos(la) * Math.cos(ta) * d);
     if (secousse) { const k = secousse * 0.10, t = derive * 60; cam.position.x += Math.sin(t * 1.9) * k; cam.position.y += Math.sin(t * 2.3 + 1) * k; regard.y += Math.sin(t * 2.1) * k * 0.6; }
-    cam.up.set(0, 1, 0); cam.lookAt(regard); cam.near = Math.max(0.3, d - 11); cam.far = d + 16; cam.updateProjectionMatrix();
+    cam.up.set(0, 1, 0); cam.lookAt(regard); { const ab = Math.atan((1 + (marge.bas - marge.haut) / H) * tv), an = Math.max(0.06, ta + ab); cam.near = Math.max(0.3, Math.min(d - 11, (cam.position.y + 0.2) / Math.sin(an) * Math.cos(ab) * 0.93)); } /* le sol reste entier jusqu'au bord bas de l'image */ cam.far = d + 16; cam.updateProjectionMatrix();
     // décalage de l'axe : le centre du niveau va au centre de la zone libre
     const dx = (marge.gauche - marge.droite) / L, dy = (marge.bas - marge.haut) / H; cam.projectionMatrix.elements[8] = -dx; cam.projectionMatrix.elements[9] = -dy; cam.projectionMatrixInverse.copy(cam.projectionMatrix).invert(); cam.updateMatrixWorld(true);
     U.uCam.value.copy(cam.position); UE.uZ.value.set(cam.near, cam.far); UE.uVP.value.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse); s.distance = d;

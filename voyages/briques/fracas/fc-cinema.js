@@ -9,7 +9,16 @@
   const borne = (x, a, b) => (x < a ? a : x > b ? b : x);
 
   /* les tirs filmés des huit salles (trouvés par essais, rejoués tels quels) */
-  const SPECTACLE = FC.spectacle = FC.spectacle || {};
+  const SPECTACLE = FC.spectacle = {
+    'arm-banquet': [{ munition: 'scie', plateau: 13.1, inclinaison: 7.5, puissance: 0.531, attendre: 0.5 }, { munition: 'rafale', plateau: 25.2, inclinaison: 4.6, puissance: 0.765, attendre: 1.6 }, { munition: 'vortex', plateau: -15.4, inclinaison: 4.7, puissance: 0.643, attendre: 1.6 }, { munition: 'rafale', plateau: -11.9, inclinaison: 8.2, puissance: 0.745, attendre: 1.6 }],
+    'arm-docks': [{ munition: 'bombe', plateau: -7.8, inclinaison: 9.4, puissance: 0.549, attendre: 0.5 }, { munition: 'enclume', plateau: -16.9, inclinaison: 7.3, puissance: 0.59, attendre: 1.6 }, { munition: 'scie', plateau: 0, inclinaison: 24.7, puissance: 0.6, attendre: 1.6 }, { munition: 'enclume', plateau: 11.5, inclinaison: 12.1, puissance: 0.695, attendre: 1.6 }],
+    'arm-radio': [{ munition: 'foudre', plateau: 8, inclinaison: 5, puissance: 0.787, attendre: 0.5 }, { munition: 'vortex', plateau: 26.6, inclinaison: 3.8, puissance: 0.583, attendre: 1.6 }, { munition: 'scie', plateau: -15.4, inclinaison: 7.5, puissance: 0.519, attendre: 1.6 }, { munition: 'bombe', plateau: -23.1, inclinaison: 8.7, puissance: 0.655, attendre: 1.6 }],
+    'arm-glaces': [{ munition: 'bombe', plateau: -10, inclinaison: 7.2, puissance: 0.612, attendre: 0.5 }, { munition: 'bombe', plateau: 2, inclinaison: 10.2, puissance: 0.796, attendre: 1.6 }, { munition: 'vortex', plateau: -14.7, inclinaison: 10.9, puissance: 0.74, attendre: 1.6 }, { munition: 'braise', plateau: -22.4, inclinaison: -2.7, puissance: 0.598, attendre: 1.6 }],
+    'arm-conserves': [{ munition: 'vortex', plateau: -12.2, inclinaison: 5.6, puissance: 0.536, attendre: 0.5 }, { munition: 'scie', plateau: 17.7, inclinaison: -0.9, puissance: 0.754, attendre: 1.6 }, { munition: 'bombe', plateau: 6.8, inclinaison: 5.1, puissance: 0.77, attendre: 1.6 }, { munition: 'braise', plateau: 12.2, inclinaison: 3.9, puissance: 0.624, attendre: 1.6 }],
+    'arm-cyclone': [{ munition: 'braise', plateau: 15.3, inclinaison: 5.4, puissance: 0.696, attendre: 0.5 }, { munition: 'scie', plateau: -14.1, inclinaison: -1.1, puissance: 0.566, attendre: 1.6 }, { munition: 'scie', plateau: -14.1, inclinaison: -1.9, puissance: 0.694, attendre: 1.6 }, { munition: 'vortex', plateau: -12.8, inclinaison: 1.3, puissance: 0.707, attendre: 1.6 }],
+    'arm-tours': [{ munition: 'braise', plateau: 0, inclinaison: 8.3, puissance: 0.677, attendre: 0.5 }, { munition: 'enclume', plateau: -18.1, inclinaison: 4.1, puissance: 0.66, attendre: 1.6 }, { munition: 'scie', plateau: 2.9, inclinaison: -0.6, puissance: 0.552, attendre: 1.6 }, { munition: 'bombe', plateau: 13.4, inclinaison: 4.8, puissance: 0.763, attendre: 1.6 }],
+    'arm-inventaire': [{ munition: 'rafale', plateau: 0.9, inclinaison: 12, puissance: 0.754, attendre: 0.5 }, { munition: 'vortex', plateau: 15, inclinaison: 12.5, puissance: 0.55, attendre: 1.6 }, { munition: 'bombe', plateau: 1.1, inclinaison: 8.4, puissance: 0.775, attendre: 1.6 }, { munition: 'rafale', plateau: 2.1, inclinaison: 3.8, puissance: 0.694, attendre: 1.6 }],
+  };
 
   /* ───── le programme ───── */
   const trouves = () => { const p = lire('progression', {}); return (p && p.etoiles) || {}; };

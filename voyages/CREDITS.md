@@ -465,3 +465,16 @@ Les autres images d'Astéria (photos NASA/ESA, cartes Solar System Scope, images
 
 ## Écrans d’attente (`briques/attente/`)
 - 27 décors et 3 planches de coureurs générés par l’atelier (outil de génération d’images d’OpenAI, compte du commanditaire, 23/12/2026). Personnages originaux.
+- 24/12/2026 : deux décors de plus (La Maison Patatras, Badaboum & Fils), même origine ; coureurs découpés dans leurs planches de personnages.
+
+## Fracas, L'Orchestre impossible, Le grand livre des trouvailles (24/12/2026)
+- **Fracas** et **L'Orchestre impossible** : refaits d'après des modules issus de duels (arena.ai), réunis avec ChatGPT et apportés par le commanditaire. Code, sons, niveaux et textes : atelier des briques, avec Claude.
+- **Rapier 3D 0.19.3** (Dimforge), Apache-2.0 : moteur physique de Fracas et de La Maison Patatras. **three.js** (déjà présent au Refuge), MIT.
+- **MediaPipe Tasks Vision** et le modèle **Face Landmarker** (Google), Apache-2.0 : lecture du visage sur l'appareil ; l'envoi de statistiques d'usage a été retiré. Avis complets dans `briques/lutherie/vendor/visage/`.
+- Polices Bangers et Lilita One, Gelasio (SIL OFL 1.1). Images générées par l'atelier (outil de génération d'images d'OpenAI, compte du commanditaire, 23 et 24/12/2026).
+- Détails : `LICENCES.txt` de chaque module.
+
+## La Maison Patatras et Badaboum & Fils (24/12/2026)
+- Modules créés de zéro d'après les idées du commanditaire (La Maison Patatras reprend l'idée d'un duel arena.ai, sans son code). Conception, code, sons et textes : atelier des briques, avec Claude.
+- **Rapier 3D 0.19.3** (Dimforge), Apache-2.0 : physique de La Maison Patatras. L'effondrement de Badaboum & Fils est un moteur écrit pour lui. **three.js**, MIT.
+- Polices Bangers et Lilita One (SIL OFL 1.1). Images générées par l'atelier (outil de génération d'images d'OpenAI, compte du commanditaire, 24/12/2026). Personnages originaux.

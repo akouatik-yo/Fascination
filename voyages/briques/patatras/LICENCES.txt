@@ -1,0 +1,7 @@
+La Maison Patatras : licences des briques
+
+Rapier 3D 0.19.3 (@dimforge/rapier3d-compat), © Dimforge EURL, Apache-2.0 : ../fracas/vendor/ (texte : ../fracas/vendor/RAPIER-LICENSE.txt).
+three.js, © three.js authors, MIT : ../refuge/vendor/.
+Polices Bangers (© The Bangers Project Authors) et Lilita One (© Juan Montoreano), SIL Open Font License 1.1, reprises de ../fracas/.
+Moteur, règles et rendu de base : ../fracas/ (code du projet).
+Dessins (images/) : images fabriquées pour le projet. Sons : fabriqués par le code, aucun enregistrement.

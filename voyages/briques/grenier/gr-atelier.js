@@ -153,13 +153,16 @@ function acces(avant, g) {
     if (avant.has(id) || !/^(canon|vol|telepherique|plafond)$/.test(M.voies[id].genre)) continue;
     for (const bout of [0, 1]) {
       if (!GR.voies.boutsLibres(M).some((l) => l.voie === id && l.bout === bout)) continue;
-      const a = GR.voies.bout(M, id, bout), S = GR.supportSous(M, a.x, a.y, a.z, 3), h = hyp(a.tx, a.tz) || 1; if (!S) continue;
-      for (const long of [80, 64, 50, 40]) {
-        const pts = []; for (let i = 0; i <= 16; i++) { const x = a.x + a.tx / h * long * i / 16, z = a.z + a.tz / h * long * i / 16; if (!GR.dansSupport(S, x, z, 2)) break; pts.push({ x, z, y: S.y, support: S.id }); }
-        if (pts.length < 17) continue;
-        const t = GR.voies.tracer(M, pts, {}); if (!t.ok || !t.accroches.debut) continue;
-        if (M.faire({ op: 'voie+', trace: t, geste: g }).ok) break;
+      const a = GR.voies.bout(M, id, bout), S = GR.supportSous(M, a.x, a.y, a.z, 3), cap = Math.atan2(a.tz, a.tx); if (!S) continue;
+      let pose = false;
+      /* tout droit si le meuble le permet, sinon en virant vers l'intérieur */
+      essais: for (const long of [80, 64, 50]) for (const k of [0, 1 / 32, -1 / 32, 1 / 22, -1 / 22]) {
+        const pts = []; for (let i = 0; i <= 20; i++) { const u = long * i / 20, x = a.x + (k ? (Math.sin(cap + k * u) - Math.sin(cap)) / k : Math.cos(cap) * u), z = a.z - (k ? (Math.cos(cap + k * u) - Math.cos(cap)) / k : -Math.sin(cap) * u); if (!GR.dansSupport(S, x, z, 2)) break; pts.push({ x, z, y: S.y, support: S.id }); }
+        if (pts.length < 21) continue;
+        const t = GR.voies.tracer(M, pts, { fin: false, ferme: false }); if (!t.ok || !t.accroches.debut) continue;
+        if (M.faire({ op: 'voie+', trace: t, geste: g }).ok) { pose = true; break essais; }
       }
+      if (!pose) setTimeout(() => P.toast('Dessine une voie au bout de l’engin : le train a besoin d’une piste pour en sortir.', null, 6000), 3300);
     }
   }
 }

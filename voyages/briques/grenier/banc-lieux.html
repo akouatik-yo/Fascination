@@ -1,0 +1,50 @@
+<!doctype html><meta charset="utf-8"><title>banc des lieux</title>
+<style>html,body{margin:0;background:#f3e8d2;font:11px sans-serif;color:#3a2e40}canvas{position:absolute;left:0;top:0}#e div{position:absolute;white-space:nowrap}</style>
+<canvas id="c"></canvas><canvas id="c2"></canvas><div id="e"></div>
+<!-- ?page=1..4 : planche des modèles · ?ids=a,b : gros plans -->
+<script src="../refuge/vendor/three.min.js"></script><script src="gr-forme.js"></script><script src="gr-catalogue.js"></script>
+<script src="gr-decor-lieux.js"></script><script src="gr-decor-nature.js"></script><script src="gr-decor-pieces.js"></script>
+<script>
+(async function () {
+THREE.ColorManagement.enabled = false;
+const GR = window.GR, D = GR.decor, T = THREE, Q = new URLSearchParams(location.search), W = 1600, H = 1280;
+const ids = Q.get('ids') ? Q.get('ids').split(',') : D.ids, col = +Q.get('col') || 8, lig = +Q.get('lig') || 8, page = +Q.get('page') || 1, L = ids.slice((page - 1) * col * lig, page * col * lig);
+const R = new T.WebGLRenderer({ canvas: document.getElementById('c'), antialias: true, preserveDrawingBuffer: true }); R.setSize(W, H); R.autoClear = false; R.setClearColor(0xf3e8d2);
+const c2 = document.getElementById('c2'); c2.width = W; c2.height = H; const x2 = c2.getContext('2d');
+const img = (s) => new Promise((ok) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => ok(null); i.src = s; });
+const V = await img('images/gr-voyageurs.webp'), A = await img('images/gr-affiches.webp'), J = await fetch('images/gr-images.json').then((r) => r.json()).catch(() => null);
+const vs = 'attribute vec3 aN; attribute vec3 aT; attribute vec4 aC; attribute vec3 aM; uniform float uTrait; uniform vec3 d0,d1,d2; varying vec3 vC; varying vec3 vN; varying vec3 vM;\nvoid main(){ vec3 c = aC.rgb; int s = int(aC.a*255.+.5); if(s==1) c = d0*c.r*255./128.; if(s==2) c = d1*c.r*255./128.; if(s==3) c = d2*c.r*255./128.; vC = min(c,1.); vM = aM; vN = normalize(mat3(modelMatrix)*aN);\n vec4 p = projectionMatrix*viewMatrix*modelMatrix*vec4(position,1.); if(uTrait>0.){ vec2 n = (projectionMatrix*viewMatrix*vec4(mat3(modelMatrix)*aT,0.)).xy; if(length(n)>1e-5) p.xy += normalize(n*vec2(' + W + '.,' + H + '.))*uTrait*2./vec2(' + W + '.,' + H + '.)*p.w; p.z += .0005*p.w; } gl_Position = p; }';
+const fs = 'uniform float uTrait; uniform float uNuit; varying vec3 vC; varying vec3 vN; varying vec3 vM; void main(){ if(uTrait>0.){ gl_FragColor = vec4(vC*.22+vec3(.05,.02,.07),1.); return; } float l = dot(normalize(vN), normalize(vec3(-.45,.8,.55))); vec3 k = l>.55 ? vec3(1.08,1.05,.99) : l>.05 ? vec3(.93,.91,.91) : vec3(.68,.64,.79); vec3 c = vC*k; if(l>.9) c += vM.x*.25; float lu = vM.y; c = mix(c*mix(vec3(1.),vec3(.45,.45,.7),uNuit), vC*1.12+.06, lu>.97?1.:lu*uNuit); gl_FragColor = vec4(c,1.); }';
+const U = { nuit: { value: +Q.get('nuit') || 0 } };
+const geos = new Map();
+const geo = (s, idx) => { const G = s.geometrie, g = new T.BufferGeometry(); const n = (a) => { const r = new Float32Array(G.position.length); for (let i = 0; i < r.length / 3; i++) for (let k = 0; k < 3; k++) r[i * 3 + k] = a[i * 4 + k] / 127; return r; };
+  g.setAttribute('position', new T.BufferAttribute(G.position, 3)); g.setAttribute('aN', new T.BufferAttribute(n(G.normale), 3)); g.setAttribute('aT', new T.BufferAttribute(n(G.trait), 3)); g.setAttribute('aC', new T.BufferAttribute(G.couleur, 4, true));
+  const m = new Float32Array(G.position.length); for (let i = 0; i < m.length / 3; i++) for (let k = 0; k < 3; k++) m[i * 3 + k] = G.matiere[i * 4 + k] / 255; g.setAttribute('aM', new T.BufferAttribute(m, 3)); g.setIndex(new T.BufferAttribute(idx, 1)); return g; };
+const ajouter = (sc, s, M, cols, box) => { if (!s.triangles) return; const u = (t) => ({ uTrait: { value: t }, uNuit: U.nuit, d0: { value: new T.Color(cols[0]) }, d1: { value: new T.Color(cols[1]) }, d2: { value: new T.Color(cols[2]) } });
+  const m4 = new T.Matrix4(); m4.set(M[0], M[1], M[2], M[3], M[4], M[5], M[6], M[7], M[8], M[9], M[10], M[11], 0, 0, 0, 1);
+  for (const [idx, t, side] of [[s.geometrie.index, 0, T.FrontSide], [s.geometrie.indexTrait, +Q.get('trait') || 1.4, T.BackSide]]) { const o = new T.Mesh(geo(s, idx), new T.ShaderMaterial({ vertexShader: vs, fragmentShader: fs, uniforms: u(t), side })); o.matrixAutoUpdate = false; o.matrix.copy(m4); o.matrixWorld.copy(m4); o.frustumCulled = false; sc.add(o); }
+  const p = s.geometrie.position, v = new T.Vector3(); for (let i = 0; i < p.length; i += 3) box.expandByPoint(v.set(p[i], p[i + 1], p[i + 2]).applyMatrix4(m4)); };
+const cw = W / col, ch = H / lig, E = document.getElementById('e'); R.clear();
+L.forEach((id, k) => { const m = GR.modeles[id], sc = new T.Scene(), box = new T.Box3(), cols = m.couleurs, M0 = GR.matrice({});
+  const o = { id: 'b' + k, modele: id, x: 0, y: 0, z: 0, ry: 0 }, ctx = { objet: o };
+  let t = +Q.get('t') || 2;
+  /* ?temps=0,.3,1 : on déclenche la pièce puis on la laisse vivre jusqu'à l'instant de la case */
+  if (Q.get('temps')) { const liste = Q.get('temps').split(','), T = +liste[k % liste.length]; D.declencher(o.id); for (let u = 10; ; u += .05) { t = Math.min(u, 10 + T); for (const n in m.parties || {}) m.parties[n].anime && m.parties[n].anime(t, ctx); D.habitants(o, t); if (u >= 10 + T) break; } }
+  ajouter(sc, GR.solide(id), M0, cols, box);
+  for (const n in m.parties || {}) { const p = m.parties[n]; for (const q of p.poses) { let M = GR.matrice(q); if (p.anime) M = GR.composer(M, GR.matrice(p.anime(t, ctx))); ajouter(sc, GR.solide(id, n), M, cols, box); } }
+  const hab = D.habitants(o, t), af = (m.ancrages && m.ancrages.affiches) || [];
+  for (const h of hab) box.expandByPoint(new T.Vector3(h.x, h.y + h.h, h.z)).expandByPoint(new T.Vector3(h.x, h.y, h.z));
+  const s = box.getBoundingSphere(new T.Sphere()), az = Q.get('az') != null ? +Q.get('az') : .5, el = Q.get('el') != null ? +Q.get('el') : .42;
+  const cam = new T.OrthographicCamera(-1, 1, 1, -1, 1, 2000); cam.position.set(s.center.x + Math.sin(az) * Math.cos(el) * 500, s.center.y + Math.sin(el) * 500, s.center.z + Math.cos(az) * Math.cos(el) * 500); cam.lookAt(s.center); cam.updateMatrixWorld();
+  /* cadrage sur la boîte projetée */
+  let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9; for (let i = 0; i < 8; i++) { const v = new T.Vector3(i & 1 ? box.max.x : box.min.x, i & 2 ? box.max.y : box.min.y, i & 4 ? box.max.z : box.min.z).applyMatrix4(cam.matrixWorldInverse); x0 = Math.min(x0, v.x); x1 = Math.max(x1, v.x); y0 = Math.min(y0, v.y); y1 = Math.max(y1, v.y); }
+  const asp = cw / (ch - 14), demi = Math.max((x1 - x0) / 2 / asp, (y1 - y0) / 2, 3) * 1.04, cx = (x0 + x1) / 2, cy = (y0 + y1) / 2; cam.left = cx - demi * asp; cam.right = cx + demi * asp; cam.top = cy + demi; cam.bottom = cy - demi; cam.updateProjectionMatrix();
+  const X = (k % col) * cw, Y = Math.floor(k / col) * ch; R.setViewport(X, H - Y - ch + 14, cw, ch - 14); R.render(sc, cam);
+  /* figurines et affiches (images du commanditaire), dessinées par-dessus */
+  const proj = (x, y, z) => { const v = new T.Vector3(x, y, z).project(cam); return [X + (v.x + 1) / 2 * cw, Y + (1 - v.y) / 2 * (ch - 14), v.z]; }, px = (ch - 14) / (2 * demi);
+  if (A && J) af.forEach((a, i) => { const n = (k * 3 + i) % 30, sw = A.width / 6, sh = A.height / 5, c = Math.cos(a.ry || 0), sn = Math.sin(a.ry || 0), P = (u, y) => proj(a.x + c * u, a.y + y, a.z - sn * u); const p0 = P(-a.l / 2, a.h), p1 = P(a.l / 2, a.h), p2 = P(-a.l / 2, 0); if (p1[0] - p0[0] < 2) return; x2.save(); x2.setTransform((p1[0] - p0[0]) / sw, (p1[1] - p0[1]) / sw, (p2[0] - p0[0]) / sh, (p2[1] - p0[1]) / sh, p0[0], p0[1]); x2.drawImage(A, (n % 6) * sw, Math.floor(n / 6) * sh, sw, sh, 0, 0, sw, sh); x2.restore(); });
+  if (V && J) for (const h of hab.filter((h) => h.vu).sort((a, b) => a.z - b.z)) { const i = J.voyageurs.ordre.indexOf(h.qui); if (i < 0) { document.title = 'qui ? ' + h.qui; continue; } const b = J.voyageurs.boites[h.qui], H_ = h.h * px * Math.cos(el) * 256 / b[3], f = proj(h.x, h.y, h.z); x2.drawImage(V, b[0] * 256, b[1] * 256, 256, 256, f[0] - H_ / 2, f[1] - H_ * 252 / 256, H_, H_); }
+  const d = document.createElement('div'); let tri = GR.solide(id).triangles; for (const n in m.parties || {}) tri += GR.solide(id, n).triangles * m.parties[n].poses.length; d.textContent = Q.get('temps') ? id + ' · ' + Q.get('temps').split(',')[k % col] + ' s' : id + ' · ' + tri; d.style.left = X + 4 + 'px'; d.style.top = Y + ch - 14 + 'px'; E.appendChild(d); });
+window.BANC = { pret: true, n: D.ids.length };
+})();
+</script>

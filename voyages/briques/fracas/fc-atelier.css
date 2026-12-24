@@ -109,9 +109,9 @@ body.fc-atelier .fc-ui { display: none; }
 .fc-at-objets { flex: 1; overflow-y: auto; display: grid; grid-template-columns: 1fr 1fr; grid-auto-rows: max-content; gap: 7px; padding: 0 4px 4px 0; touch-action: pan-y; }
 .fc-at-objets .fc-btn { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 5px 2px; min-height: 66px; font-size: 12px; line-height: 1.1; }
 .fc-at-objets svg { width: 32px; height: 32px; stroke: #241a22; stroke-width: 2; stroke-linejoin: round; }
-.fc-at-sel { position: absolute; left: 24px; bottom: 12px; right: 316px; display: none; flex-wrap: wrap; align-items: center; gap: 6px; }
+.fc-at-sel { position: absolute; left: 24px; bottom: 12px; right: 308px; display: none; flex-wrap: wrap; align-items: center; gap: 4px; }
 .fc-at-sel b { background: #241a22; color: #ffd23c; border-radius: 8px; padding: 4px 10px; font-weight: 400; font-size: 15px; }
-.fc-at-sel .fc-btn { font-size: 15px; padding: 0 9px; }
+.fc-at-sel .fc-btn { font-size: 14px; padding: 0 7px; min-width: 44px; }
 .fc-at .fc-at-aide { position: absolute; left: calc(50% - 150px); top: 88px; transform: translateX(-50%); max-width: 46vw; background: #241a22; color: #fff3d0; border-radius: 10px; padding: 6px 14px; font-size: 15px; text-align: center; opacity: 0; transition: opacity .25s; pointer-events: none; }
 .fc-at .fc-at-aide.fc-vu { opacity: .96; }
 .fc-at-retour { position: fixed; left: 50%; top: 24px; transform: translateX(-60%); z-index: 4; }

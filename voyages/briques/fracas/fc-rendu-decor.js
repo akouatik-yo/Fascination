@@ -33,7 +33,7 @@ void main(){
   /* rais de lumière tombant des cintres, à gauche */
   float ra = vP.x * 0.86 + (y - 6.0) * 0.36; float rais = smoothstep(0.0, 0.05, sin(ra * 2.3 + 0.8) - 0.35) * smoothstep(0.4, 3.0, y) * smoothstep(-4.4, -3.6, ra) * (1.0 - smoothstep(1.6, 2.6, ra));
   vec3 lum = mix(uSolA, uCiel, 0.5) * (1.02 - coin * 0.5) + uSolC * om * 0.26 + lu * 0.85 + vec3(0.40, 0.28, 0.12) * rais; vec3 c = b * lum;
-  if (uAq.z > 0.0) { vec2 d = (vP.xy - uAq.xy) / uAq.zw; float r = length(d); float k = (1.0 - smoothstep(0.75, 1.55, r)) * smoothstep(0.35, 0.8, r + 0.2); float t = toile(vP.xy * 2.1 + n); c += vec3(0.05, 0.42, 0.46) * k * (0.22 + 1.0 * smoothstep(0.085, 0.02, t) * step(n, 0.62)); }
+  if (uAq.z > 0.0) { vec2 d = (vP.xy - uAq.xy) / uAq.zw; float r = length(d); float k = (1.0 - smoothstep(0.75, 1.55, r)) * smoothstep(0.35, 0.8, r + 0.2); float t = toile(vP.xy * 2.1 + n); c += vec3(0.05, 0.42, 0.46) * k * (0.28 + 0.38 * smoothstep(0.26, 0.05, t)); }
   float nuit = clamp(1.0 - dot(lum, vec3(0.36, 0.42, 0.22)) * 1.02 + coin * 0.10, 0.0, 1.0); vec2 H2 = hachures(vec2(vP.x + vP.y, vP.y - vP.x) * 0.7); c = mix(c, uEncre + b * 0.10, max(trait(H2.x, nuit * 0.95 - 0.08, 0.12) * 0.58, trait(H2.y, nuit - 0.42, 0.12) * 0.6));
   gl_FragColor = vec4(c, 0.3);
 }`;
@@ -48,7 +48,7 @@ void main(){
   c += (b * 0.75 + 0.08) * lu * 0.62;
   if (uSolP > 0.5) { vec3 V = normalize(uCam - vP), rr = reflect(-V, N); vec2 dir = normalize(rr.xz); float k = floor(vP.x / 0.35), s3 = fract(sin(k * 13.7) * 1575.3);
     for (int i = 0; i < 4; i++) { if (uLp[i].w <= 0.0) continue; vec2 d = uLp[i].xz - vP.xz; float av = dot(d, dir), la = abs(d.x * dir.y - d.y * dir.x); if (av < -0.3) continue; float hv = rr.y / max(length(rr.xz), 0.05) * max(av, 0.0); float lar = 0.32 + 0.30 * uLp[i].w; float g = exp(-la * la / (lar * lar)) * exp(-abs(hv - uLp[i].y) * 0.55) * exp(-max(av, 0.0) * 0.10); float ec = texture2D(uBruit, vec2(vP.x * 2.6 + s3 * 0.8, vP.z * 0.14)).b; g = g * (0.55 + 0.45 * om) * uBrill * min(1.4, uLp[i].w) - ec * 0.66; c = mix(c, c * 0.35 + uLc[i] * 0.75, smoothstep(-0.02, 0.05, g) * 0.66); c = mix(c, uLc[i] * 0.55 + vec3(0.45, 0.42, 0.22), smoothstep(0.20, 0.27, g) * 0.66); } }
-  else if (uAq.z > 0.0) { vec2 d = (vP.xy - uAq.xy) / uAq.zw; float r = length(d), n = texture2D(uBruit, vP.xy * 0.11).r; float k = (1.0 - smoothstep(0.75, 1.55, r)) * smoothstep(0.35, 0.8, r + 0.2); float t = toile(vP.xy * 2.1 + n); c += vec3(0.05, 0.42, 0.46) * k * (0.30 + 1.25 * smoothstep(0.085, 0.02, t) * step(n, 0.66)); }
+  else if (uAq.z > 0.0) { vec2 d = (vP.xy - uAq.xy) / uAq.zw; float r = length(d), n = texture2D(uBruit, vP.xy * 0.11).r; float k = (1.0 - smoothstep(0.75, 1.55, r)) * smoothstep(0.35, 0.8, r + 0.2); float t = toile(vP.xy * 2.1 + n); c += vec3(0.05, 0.42, 0.46) * k * (0.34 + 0.42 * smoothstep(0.26, 0.05, t)); }
   gl_FragColor = vec4(c, 0.3);
 }`;
 /* décors peints : h = hauteur du bord sol/mur dans l'image (depuis le bas), sol = direction du soleil, c = teinte du soleil, b = brillance du sol, l = lueurs fixes, sansSol = garder le plancher 3D, r = rideaux */
@@ -96,8 +96,8 @@ FC.decor = function (nom, s) {
   if (peint) {
     const tex = new T.Texture(); tex.colorSpace = T.NoColorSpace; tex.generateMipmaps = true; tex.minFilter = T.LinearMipmapLinearFilter; tex.anisotropy = 4; const im = new Image(), uP = { uPap: { value: tex }, uRef: s.vueRef, uRec, uHaut: uH, uBrill: { value: pe.b }, uClair: { value: pe.k || 1.12 }, uAq };
     pret = new Promise((ok) => { im.onerror = ok; im.onload = () => { tex.image = im; tex.needsUpdate = true; ratio = im.width / im.height; const [hau, ba] = moyenne(im, pe.h); const cal = (v, l, m) => { const y = Math.max(0.05, v[0] * 0.3 + v[1] * 0.5 + v[2] * 0.2); return v.map((a) => (a / y * m + (1 - m)) * l); }; U.uCiel.value.setRGB(...cal(hau, 0.72, 0.22)); U.uSolA.value.setRGB(...cal(ba, 0.50, 0.32)); ok(); }; }); im.src = src;
-    const mur = new T.Mesh(new T.PlaneGeometry(44, 22), mat(F_PEINT, Object.assign({ uSolP: { value: 0 } }, uP))); mur.position.set(0, solPeint ? 11 : 10, zm); mur.layers.set(2); so.add(mur);
-    if (solPeint) { const sol = new T.Mesh(new T.PlaneGeometry(44, 44).rotateX(-PI / 2), mat(F_PEINT, Object.assign({ uSolP: { value: 1 } }, uP))); sol.position.set(0, 0, zm + 22); sol.layers.set(2); so.add(sol); }
+    const mur = new T.Mesh(new T.PlaneGeometry(80, 40), mat(F_PEINT, Object.assign({ uSolP: { value: 0 } }, uP))); mur.position.set(0, solPeint ? 20 : 19, zm); mur.layers.set(2); so.add(mur);
+    if (solPeint) { const sol = new T.Mesh(new T.PlaneGeometry(80, 110).rotateX(-PI / 2), mat(F_PEINT, Object.assign({ uSolP: { value: 1 } }, uP))); sol.position.set(0, 0, zm + 55); sol.layers.set(2); so.add(sol); }
     (pe.l || []).forEach((l, i) => s.lueur('decor' + i, { x: l[0], y: l[1], z: l[2], couleur: l[3], force: l[4] }));
   }
   if (!solPeint) {

@@ -1,13 +1,19 @@
 # Fracas : les 15 niveaux (dossier de conception, agent F4)
 
 ## Ce qui a changé à la construction (fait foi : `niveaux/*.js`)
-Dix niveaux construits et prouvés : 1, 2, 3, 4, 5, 6, 7, 8, 10, 12 (mesures dans `niveaux/ESSAIS.md`). Règle ajoutée : chaque maillon se passe face au joueur ; `niveau.vue` règle la caméra (plongée, léger biais) quand le canon cachait quelque chose.
+Les quinze niveaux sont construits et prouvés (mesures dans `niveaux/ESSAIS.md`). Règle ajoutée : chaque maillon se passe face au joueur ; `niveau.vue` règle la caméra (plongée, léger biais) quand le canon cachait quelque chose.
 - **3** : la gouttière est percée, les cartons A et B passent devant et portent l'étagère, le coffre s'ouvre sur une estrade, l'étagère remonte d'elle-même. Un gros coup de boule fait éclater l'aquarium : poisson à sec.
 - **4** : au sèche-cheveux, on fond d'abord, on souffle ensuite.
 - **6** : deux plateaux distincts (l'oie, les poids), deux enclumes en stock.
 - **7** : plus de plume ni de seau. Trois munitions : eau, mousse, boule. L'éponge pendue boit et fait basculer la planche : le réveil glisse dans le linge. Faire tomber le balai seul réveille l'ours : il faut d'abord un matelas de mousse par terre. Mousse sur les oreilles : on peut enfin tirer fort. Au-dessus de 34 % de puissance, le canon réveille l'ours.
 - **8** : une bonbonne et une jarre d'huile sur tabourets, piste creuse, vue plongeante.
 - **10** : le déménageur se fait à l'enclume ; rail, matelas, cuivre en V ; 90 s à tenir.
+- **9** : dans l'ordre, ventilateur, wagon, loco ; le pont-levis tient par une corde que la boule coupe. Trois voies : la vapeur, la voile, le réveil derrière le wagon.
+- **10** : une fois le piano calé, l'auge se vide en six secondes : 15 s au lieu de 90.
+- **11** : douze boules ramenées à onze ; une enclume fait monter de 12 cm, un réveil de 8, une boule de 5. Il faut 45 cm. L'éponge du bord a disparu.
+- **13** : but à 2,74 m ; une marche devant la lampe arrête les boules qui roulent.
+- **14** : la nacelle ne bascule jamais, la lune a un filet qui attrape le canard au vol.
+- **15** : 90 s, quatre tirs. Un chapeau pend au coin du portrait et le fait pencher : on le décroche. Le rideau tombe devant la porte. Elle entre dès que tout est prêt.
 - **12** : tromblon à droite, cage à gauche, et deux tirs seulement (tout tirer dans l'ordre suffisait à gagner).
 
 ## Le fil

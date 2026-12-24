@@ -1,5 +1,5 @@
 FC.niveaux.push({
-  id: 'train', numero: 9, nom: 'Le 8 h 47', decor: 'grenier', vue: { tangage: .22 },
+  id: 'train', numero: 9, nom: 'Le 8 h 47', decor: 'grenier', vue: { tangage: .3 },
   phrase: 'Il a trois ans de retard. Il ne manque qu’un feu, de l’eau et un pont.',
   munitions: { boule: 1, eau: 1, braise: 1, foudre: 1, retard: 1 },
   objets: [

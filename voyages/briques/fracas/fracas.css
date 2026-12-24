@@ -130,3 +130,4 @@ body { font-family: "Lilita One", "Arial Black", sans-serif; color: #241a22; -we
 .fc-vite.fc-vu { display: block; } .fc-vite.fc-fort { background: #ffd23c; }
 .fc-collee { width: 220px; }
 @media (max-height: 500px) { .fc-collee { width: 156px; bottom: 6px; left: 24px; padding: 8px 6px 5px; } .fc-collee canvas, .fc-collee canvas.fc-peint { max-width: 92px; } .fc-collee b { font-size: 15px; } .fc-collee p { font-size: 10px; } .fc-vite { font-size: 15px; } }
+.fc-vite { left: calc((100% - var(--pupitre)) / 2 + 80px); white-space: nowrap; }

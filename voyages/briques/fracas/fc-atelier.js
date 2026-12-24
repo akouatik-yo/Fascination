@@ -124,18 +124,21 @@
   /* ───── poser, choisir, déplacer ───── */
   const demi = (q) => { const o = J.m && J.m.parId.get(q.id); if (o) return [o.ex, o.ey, o.ez]; const t = (FC.types[q.type] || {}).taille || [.5, .5, .5]; return [t[0] / 2, t[1] / 2, t[2] / 2]; };
   const fixeDeNature = (q) => q.cloue || (FC.types[q.type] || {}).fixe;
-  /* la hauteur du support sous (x, z), en partant de la hauteur visée */
+  /* la hauteur du support sous (x, z) : ce qui se chevauche s'empile, sauf ce qui est suspendu plus haut
+     que la base visée, ou un meuble sous lequel on peut se glisser */
   function appui(q, x, z, vise) {
-    const [ex, , ez] = demi(q); let h = 0;
+    const [ex, ey, ez] = demi(q); let h = 0;
     for (const a of doc.objets) {
       if (a.id === q.id) continue;
       const [bx, by, bz] = demi(a);
-      if (Math.abs(a.x - x) > (ex + bx) * .8 || Math.abs(a.z - z) > (ez + bz) * .8) continue;
+      if (Math.abs(a.x - x) > (ex + bx) * .8 || Math.abs(a.z - z) > (ez + bz) * .8 || a.y > vise + .3) continue;
       const haut = a.y + by * 2;
-      if (haut <= vise + .45 && haut > h) h = haut;
+      if ((FC.types[a.type] || {}).forme === 'compose' && vise + ey < a.y + by && ey * 2 < by * 1.7) continue;
+      if (haut > h) h = haut;
     }
     return cm(h);
   }
+  const pendu = (q) => doc.liens.some((l) => l.type === 'corde' && l.a === q.id);
   function viser(px, py) {
     const r = J.s.rayon(px, py);
     let mieux = null, t0 = 1e9;
@@ -290,7 +293,17 @@
 
   /* ───── l'habillage de l'éditeur ───── */
   const petite = () => innerHeight < 500;
-  function marges() { if (!etat || !J.s) return; J.s.marge({ haut: petite() ? 56 : 72, droite: petite() ? 236 : 300, bas: petite() ? 58 : 82, gauche: 0 }); setTimeout(cadrer, 80); }
+  const PLAN = { x: 0, y: 1.7, z: 0, l: 12.4, h: 5.4, tangage: .17, lacet: 0, zoom: 1 };
+  let cameraLibre = null;
+  function marges() {
+    if (!etat || !J.s) return;
+    // pendant qu'on construit, le plateau entier reste sous les yeux : le jeu ne recadre pas
+    if (!cameraLibre) { cameraLibre = J.s.camera; J.s.camera = function (p) { return etat && p && !p.atelier ? cameraLibre.call(this) : cameraLibre.apply(this, arguments); }; }
+    J.s.marge({ haut: petite() ? 56 : 72, droite: petite() ? 236 : 300, bas: petite() ? 58 : 82, gauche: 0 });
+    if (J.s.vueBase) Object.assign(J.s.vueBase, PLAN);
+    J.s.camera(Object.assign({ coupe: true, atelier: true }, PLAN));
+    setTimeout(cadrer, 80);
+  }
   function puce(type) {
     const t = FC.types[type] || {}, c = ((FC.couleurMatiere || {})[t.matiere] || ['#c9a06a'])[0];
     const f = t.forme === 'boule' ? '<circle cx="14" cy="14" r="11"/>' : t.forme === 'cylindre' ? '<path d="M6 7c0-5 16-5 16 0v14c0 5-16 5-16 0z"/><path d="M6 7c0 5 16 5 16 0" fill="none"/>' : t.forme === 'cone' ? '<path d="M14 3l11 22H3z"/>' : t.forme === 'bac' ? '<path d="M3 6h4v16h14V6h4v20H3z"/>' : t.forme === 'compose' ? '<path d="M3 8h22v5H3zM6 13h3v12H6zM19 13h3v12h-3z"/>' : '<path d="M4 9l5-4h15v14l-5 4H4z"/><path d="M4 9h15v14M19 9l5-4" fill="none"/>';
@@ -335,7 +348,7 @@
     const fin = () => {
       if (!etat || !geste) return;
       const q = objet(geste.id);
-      if (q && geste.bouge) { if (!fixeDeNature(q)) q.y = appui(q, q.x, q.z, q.y); deplacer(q); sauver(); cadrer(); }
+      if (q && geste.bouge) { if (!fixeDeNature(q) && !pendu(q)) q.y = appui(q, q.x, q.z, q.y); deplacer(q); sauver(); cadrer(); }
       geste = null;
     };
     surface.addEventListener('pointerdown', depart); surface.addEventListener('pointermove', bouge);

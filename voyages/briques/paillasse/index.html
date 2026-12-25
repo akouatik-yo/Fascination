@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="theme-color" content="#d9ccb2">
+<title>Paillasse &amp; Compagnie</title>
+<style>
+html,body{margin:0;height:100%;overflow:hidden;background:#d9ccb2;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent;font:15px/1.35 system-ui,sans-serif}
+#c{position:fixed;left:0;top:0;width:100vw;height:100vh;display:block;touch-action:none;outline:none}
+.pc-b{position:fixed;z-index:5;width:52px;height:52px;border-radius:50%;border:0;padding:0;display:grid;place-items:center;background:#fbf4e3;color:#3a2c22;box-shadow:0 0 0 2px #3a2c22,0 3px 0 2px #3a2c2233;cursor:pointer;touch-action:manipulation;transition:transform .12s,opacity .3s}
+.pc-b:active{transform:scale(.92)}.pc-b:focus-visible{outline:3px solid #2f7f78;outline-offset:4px}
+.pc-b svg{width:30px;height:30px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
+#pc-retour{left:max(26px,env(safe-area-inset-left));top:26px}#pc-son{right:max(26px,env(safe-area-inset-right));top:26px}#pc-plein{right:calc(max(26px,env(safe-area-inset-right)) + 66px);top:26px}
+#pc-son[aria-pressed=false] .on,#pc-son[aria-pressed=true] .off,#pc-plein[aria-pressed=false] .on,#pc-plein[aria-pressed=true] .off{display:none}
+body.repaire,body.repaire #c{background:#0d0a12}
+body.repaire .pc-b{background:#2a2233;color:#e9dcc0;box-shadow:0 0 0 3px #0d0a12}
+.pc-p{position:fixed;z-index:4;left:0;top:0;width:56px;height:56px;margin:-28px 0 0 -28px;border-radius:50%;border:0;padding:0;display:grid;place-items:center;background:#fdf7e8;color:#33271e;box-shadow:0 0 0 2.2px #33271e,0 4px 10px #0003;cursor:pointer;touch-action:none;animation:pc-nait .22s cubic-bezier(.2,1.5,.4,1) both}
+.pc-p.actif{background:#ffdf8a}.pc-p svg{width:36px;height:36px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round;pointer-events:none}
+@keyframes pc-nait{from{transform:scale(.2);opacity:0}to{transform:none;opacity:1}}
+#pc-mes{position:fixed;left:50%;bottom:26px;transform:translateX(-50%);z-index:6;min-height:44px;padding:0 18px;border:0;border-radius:22px;background:#2f4f46;color:#fff;font:600 15px system-ui}
+#pc-tab{position:fixed;inset:20px;z-index:7;overflow:auto;background:#fffaf0f7;color:#2a2620;border-radius:14px;padding:12px 14px;display:none;font:13px/1.3 ui-monospace,Menlo,monospace}#pc-tab td{padding:2px 12px 2px 0;border-bottom:1px solid #0001;text-align:right}#pc-tab td:first-child{text-align:left}
+</style>
+</head>
+<body>
+<canvas id="c" tabindex="0"></canvas>
+<button class="pc-b" id="pc-retour" aria-label="Retour"><svg viewBox="0 0 32 32"><path d="M19 7l-9 9 9 9"/></svg></button>
+<button class="pc-b" id="pc-plein" aria-label="Plein écran" aria-pressed="false"><svg viewBox="0 0 32 32"><path class="off" d="M6 12V6h6M20 6h6v6M26 20v6h-6M12 26H6v-6"/><path class="on" d="M12 6v6H6M26 12h-6V6M20 26v-6h6M6 20h6v6"/></svg></button>
+<button class="pc-b" id="pc-son" aria-label="Son" aria-pressed="true"><svg viewBox="0 0 32 32"><path d="M6 13v6h5l6 5V8l-6 5z"/><path class="on" d="M21 12c2 2 2 6 0 8M24 9c4 4 4 10 0 14"/><path class="off" d="M22 13l6 6M28 13l-6 6"/></svg></button>
+<!-- scripts : debut -->
+<script src="../refuge/vendor/three.min.js"></script>
+<script src="../qualite/qualite.js"></script>
+<script src="../son/moteur-son.js"></script>
+<script src="../grenier/gr-forme.js"></script>
+<script src="pc-base.js"></script>
+<script src="pc-plan.js"></script>
+<script src="pc-piece.js"></script>
+<script src="pc-decor-bois.js"></script>
+<script src="pc-murs.js"></script>
+<script src="pc-decor-objets.js"></script>
+<script src="pc-mac-paillasse.js"></script>
+<script src="pc-mac-etuve.js"></script>
+<script src="pc-verres.js"></script>
+<script src="pc-table-optique.js"></script>
+<script src="pc-traces.js"></script>
+<script src="pc-decor-cuisine.js"></script>
+<script src="../grenier/gr-rendu.js"></script>
+<script src="../fracas/fc-rendu-encre.js"></script>
+<script src="../echantillon/echantillon.js"></script>
+<script src="../echantillon/especes.js"></script>
+<script src="pc-facade.js"></script>
+<script src="../microcosmes/mc-glsl.js"></script>
+<script src="../microcosmes/mc-optique.js"></script>
+<script src="../microcosmes/mc-images.js"></script>
+<script src="../microcosmes/mc-vivant.js"></script>
+<script src="../cultures/cu-cellules-sim.js"></script>
+<script src="../cultures/cu-cellules-rendu.js"></script>
+<script src="../microcosmes/mc-cultures.js"></script>
+<script src="../microcosmes/mc-scenes.js"></script>
+<script src="../microcosmes/mc-droit.js"></script>
+<script src="../microcosmes/mc-inverse.js"></script>
+<script src="../microcosmes/mc-stereo.js"></script>
+<script src="../microcosmes/mc-meb.js"></script>
+<script src="../microcosmes/mc-met.js"></script>
+<script src="../cultures/cu-moisi-especes.js"></script>
+<script src="../cultures/cu-glsl.js"></script>
+<script src="../cultures/cu-rendu.js"></script>
+<script src="../gl/gl.js"></script>
+<script src="../laboratoire/lb-fx-glsl.js"></script>
+<script src="../laboratoire/lb-fx-spectre.js"></script>
+<script src="../laboratoire/lb-fx-recipient.js"></script>
+<script src="../laboratoire/lb-fx-fluide.js"></script>
+<script src="../laboratoire/lb-fx-particules.js"></script>
+<script src="../laboratoire/lb-fx-moteur.js"></script>
+<script src="pc-prise.js"></script>
+<script src="pc-rendu.js"></script>
+<script src="pc-nappe.js"></script>
+<script src="pc-reactions.js"></script>
+<script src="pc-experiences.js"></script>
+<script src="pc-ouverture.js"></script>
+<script src="pc-cuisine.js"></script>
+<script src="pc-mac-optique.js"></script>
+<script src="pc-mac-electron.js"></script>
+<script src="pc-mac-optique2.js"></script>
+<script src="pc-vignettes.js"></script>
+<script src="pc-elodee.js"></script>
+<script src="pc-sujets-cuits.js"></script>
+<script src="pc-sujets.js"></script>
+<script src="pc-optique.js"></script>
+<script src="pc-commandes.js"></script>
+<script src="pc-microscope.js"></script>
+<script src="pc-plongee.js"></script>
+<script src="pc-sources.js"></script>
+<script src="pc-etuve-cuite.js"></script>
+<script src="pc-cultures.js"></script>
+<script src="pc-etuve.js"></script>
+<script src="pc-fou-matieres.js"></script>
+<script src="pc-fou-decor.js"></script>
+<script src="pc-fou-grains.js"></script>
+<script src="pc-fou-machines.js"></script>
+<script src="pc-fou-creatures.js"></script>
+<script src="pc-fou-experiences.js"></script>
+<script src="pc-fou-melangeur.js"></script>
+<script src="pc-fou-chaudron.js"></script>
+<script src="pc-lieux.js"></script>
+<script src="pc-gestes.js"></script>
+<script src="pc-sons.js"></script>
+<script src="pc-coquille.js"></script>
+<!-- scripts : fin -->
+<script>PC.coquille.demarrer();</script>
+</body>
+</html>

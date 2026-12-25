@@ -2,13 +2,14 @@
 
 À relire à chaque reprise ; tenir sous 12 Ko : ce qui est fini part dans `archives/`, les décisions dans `decisions.md`. Historiques (par grep seulement) : `archives/en-cours-jusqu-au-23-12.md`, `archives/en-cours-23-12-17h.md`, `archives/en-cours-24-12-2h.md`, `archives/en-cours-24-12-10h.md`, `archives/en-cours-24-12-16h.md`, `archives/en-cours-24-12-18h.md`.
 
-maj : 25/12/2026 12:42 (Paris)
+maj : 25/12/2026 14:39 (Paris)
 
-## 0. EN CE MOMENT (25/12/2026 12:42)
-**Retours de la v10 reçus** (tablette, parcours 1, 5, 9 à 12, 14 à 20) : rapports au scratchpad `journal/recus/noel/`. Deux chantiers :
-1. **Corrections hors menus**, six lots (consignes `noel25/COMMUN.md` et `A.md` à `F.md` au scratchpad) : A Îles, B Herbier La Note Résonance, C Fourmilière Aquarêve Hérisson Mycélium, D Grenier et Blob, E Fracas Badaboum Patatras Orchestre Maladroits, F Cherche et robot.
-2. **Refaire Microcosmes, Laboratoire et Cultures** : interface en cel shading, machines en 3D, sujets observés inchangés. Questions de goût posées au commanditaire, choix dans `decisions.md`.
-Menus, interfaces, textes, pédagogie et tutoriels : reportés à un travail collectif sur tous les modules ; remarques dans `REMARQUES-MENUS.md`, rien à traiter encore. Grand labo : « Paillasse & Compagnie », choix au scratchpad `labo/CHOIX.md`. Pas d'APK sans demande.
+## 0. EN CE MOMENT (25/12/2026 14:39)
+**1. Corrections de la v10 : les six lots sont TERMINÉS et commités** (Îles, Herbier, La Note, Résonance, Fourmilière, Aquarêve, Hérisson, Mycélium, Grenier, Blob, Fracas, Badaboum, Patatras, Orchestre, Maladroits, Cherche, robot). Rien n'est mesuré sur la tablette. Pas d'APK sans demande. Encore ouverts : arrêts à l'ouverture de La Note, d'Aquarêve (brique `aquarelle`), de « éclairer » (Résonance), de Temps (Îles, 617 ms), de Saint-Flocon ; chute de Badaboum à 20 images/s ; terrain de la Fourmilière à 30 images/s ; visions de Résonance à 30.
+**2. Paillasse & Compagnie** (`briques/paillasse/`, globale `PC`), grand labo qui remplacera Microcosmes, Laboratoire et Cultures (à garder jusqu'à l'intégration). Choix : scratchpad `labo/CHOIX.md` (prime) ; `CONTRAT.md` et `PAPIER.md` dans le module ; images du commanditaire `labo/images/` (font foi). Décor, murs, cuisine, ouverture (goutte, givre, pluie d'or) FAITS, ouverture jugée « magnifique » sur la tablette, mesures dans `labo/mesures-tablette.md`. En cours (consignes `labo/BRIEF-*.md`) : M microscope et plongée, R2 givre allégé puis réactions, S savant fou, T étuve et vraies photographies libres, G assemblage, gestes et sons. Ensuite : expériences de la cuisine, autres appareils d'optique, relecture neuve, boutique, robot.
+**3. Reporté, ne rien traiter** : menus, interfaces, textes, pédagogie, tutoriels (`REMARQUES-MENUS.md`).
+Images encore attendues du commanditaire après 17 h 10 : ardoise, objets de cuisine. Prompts « La Terre sous cloche » écrits pour lui (scratchpad `terre/`).
+Après chaque `construire.mjs` : `node briques/attente/autonomes.mjs <module>`. Suivi heure par heure : scratchpad `INDEX.md`.
 
 **Livré le 24/12 au soir**
 - **APK v10** : 40 modules, versionCode 508, 256 Mo, même signature que la v9 (sources 3c67fa2). Nouveaux : La Compagnie du Grenier, Le Blob ; Patatras, Badaboum et Fracas sans scintillement ; boutique sans bruit de fond ; robot, parcours 19 (Blob) et 20 (Grenier).

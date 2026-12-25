@@ -67,7 +67,7 @@ attribute vec3 aN; attribute vec4 aT; attribute vec4 aI; varying vec3 vN, vV; va
 void main(){ vec4 p = viewMatrix * vec4(position, 1.); vN = mat3(viewMatrix) * aN; vV = -p.xyz; vT = aT; vI = aI; vY = position.y; gl_Position = projectionMatrix * p; }`;
 /* aI = (couche, droit, h, niveau du monde) ; aT = couleur traversée, matière (ambre) */
 const FS = `
-precision highp float; varying vec3 vN, vV; varying vec4 vT, vI; varying float vY; uniform float uTrait; uniform vec3 uEncre;
+precision highp float; varying vec3 vN, vV; varying vec4 vT, vI; varying float vY; uniform float uTrait, uClarte; uniform vec3 uEncre;
 ${COMMUN}
 void main(){
   vec3 N = normalize(vN), V = normalize(vV); bool dos = dot(N, V) < 0.; if (dos) N = -N; float f = max(dot(N, V), 0.), d = dist2bord(f); int c = int(vI.x + .5); vec4 s = vec4(0.);
@@ -85,7 +85,7 @@ void main(){
     s = sur(s, vec3(1.), reflets(N, vI.y, vI.z)); if (vT.a > .5) s = sur(s, vec3(.42, .20, .06), .52 * (1. - .3 * s.a)); }
   else if (c == 5) s = vec4(uEncre, 1.) * .90;
   else { /* le bourrelet du col */ vec3 k = mix(vec3(.80, .88, .91), vec3(1.), smoothstep(.55, .9, dot(N, normalize(vec3(-.5, .75, .45))))); if (vT.a > .5) k *= vec3(.62, .38, .18); s = sur(s, k, .62); s = sur(s, uEncre, 1. - smoothstep(uTrait - .4, uTrait + .6, d)); if (dos) s *= .4; }
-  gl_FragColor = s;
+  gl_FragColor = vec4(s.rgb * uClarte, s.a);
 }`;
 
 /* ═════════ le trait : la vraie silhouette, calculée, posée en ruban (jamais d'escalier) ═════════
@@ -102,7 +102,7 @@ const silhouette = (b, oeil, px, A) => { /* remplit A à partir de b.vs (4·KS s
     for (let j = 0; j < KS; j++) { const u = j ? j - 1 : 0, v = j < KS - 1 ? j + 1 : j, tx = TX[v] - TX[u], ty = TY[v] - TY[u], tz = TZ[v] - TZ[u], ox = TX[j], oy = TY[j], oz = TZ[j], wx = oeil.x - ox, wy = oeil.y - oy, wz = oeil.z - oz, x = ty * wz - tz * wy, y = tz * wx - tx * wz, z = tx * wy - ty * wx, d = Math.sqrt(wx * wx + wy * wy + wz * wz), h = n ? px * d / (Math.sqrt(x * x + y * y + z * z) || 1) : 0; A[k++] = ox + x * h; A[k++] = oy + y * h; A[k++] = oz + z * h; A[k++] = ox - x * h; A[k++] = oy - y * h; A[k++] = oz - z * h; } } };
 
 /* ═════════ un lot de verres au repos ═════════ */
-const U = { uTrait: { value: 1.3 }, uEncre: { value: null } }; let M3 = null;
+const U = { uTrait: { value: 1.3 }, uEncre: { value: null }, uClarte: { value: 1 } }; let M3 = null;
 const melange = (o) => Object.assign({ transparent: true, depthWrite: false, blending: R.THREE.CustomBlending, blendSrc: R.THREE.OneFactor, blendDst: R.THREE.OneMinusSrcAlphaFactor, blendEquation: R.THREE.AddEquation }, o);
 const matiere = () => { const T = R.THREE; if (!U.uEncre.value) U.uEncre.value = new T.Vector3(.23, .22, .235); return M3 = M3 || new T.ShaderMaterial(melange({ uniforms: U, vertexShader: VS, fragmentShader: FS, side: T.DoubleSide })); };
 const batir = (o, max) => { const COTES = Math.min(max, MOD[o.modele].r * (o.ech || 1) < 1.3 ? 18 : MOD[o.modele].r * (o.ech || 1) < 3.2 ? 28 : 40); /* un verre → sommets + une liste d'indices par couche, dans l'ordre dos, liquide, eau, face */

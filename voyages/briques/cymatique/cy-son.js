@@ -37,12 +37,14 @@
       entree.connect(lim).connect(cx.destination);
     }
     maitre = cx.createGain(); maitre.gain.value = 0; maitre.connect(entree);
-    ondes = { pur: onde([1, 0.07, 0.025]), doux: onde([1, 0.22, 0.08, 0.03]), verre: onde([1, 0.02]) };
+    ondes = { pur: onde([1, 0.04]), doux: onde([1, 0.11, 0.025]), verre: onde([1, 0.02]) };   // ronds : presque pas d'harmoniques
     voix = [];
     for (let i = 0; i < VOIX; i++) {
       const o = cx.createOscillator(), g = cx.createGain();
       o.setPeriodicWave(ondes.pur); g.gain.value = 0; o.connect(g).connect(maitre); o.start();
-      voix.push({ o, g, id: null, timbre: 'pur' });
+      // deux compagnons discrets : un à peine désaccordé (battement lent), un à l'octave dessous (chaleur) pour les notes hautes
+      const [bat, sous] = [0, 0].map(() => { const oc = cx.createOscillator(), gc = cx.createGain(); oc.setPeriodicWave(ondes.pur); gc.gain.value = 0; oc.connect(gc).connect(g); oc.start(); return { o: oc, g: gc }; });
+      voix.push({ o, g, bat, sous, id: null, timbre: 'pur', freq: 0, depuis: 0 });
     }
     // un souffle filtré pour le sable versé, le balai, le doigt sur le verre
     const tampon = cx.createBuffer(1, cx.sampleRate, cx.sampleRate), d = tampon.getChannelData(0);
@@ -61,7 +63,10 @@
   }
 
   // les graves s'entendent moins, les aigus percent : on égalise un peu
-  const niveau = (f) => borne(Math.pow(330 / f, 0.45), 0.45, 1.9) * (f < 45 ? f / 45 : 1);
+  const niveau = (f) => borne(Math.pow(260 / f, 0.65), 0.3, 1.7) * (f < 45 ? f / 45 : 1);
+  // tenue, la note se retire : pleine quand elle change (ou quand on touche), puis un bon tiers en quelques secondes
+  const retrait = (age) => 0.38 + 0.62 * Math.exp(-age / 2.5);
+  let touche = false;
 
   function image(dt) {
     if (!cx) return;
@@ -74,7 +79,10 @@
     for (const s of comps) {
       if (voix.some((v) => v.id === s.id)) continue;
       const libre = voix.find((v) => !v.id && v.g.gain.value < 0.004) || voix.find((v) => !v.id);
-      if (libre) { libre.id = s.id; libre.o.frequency.cancelScheduledValues(t); libre.o.frequency.setValueAtTime(s.freq, t); }
+      if (libre) {
+        libre.id = s.id; libre.depuis = t; libre.freq = s.freq;
+        for (const [o, f] of [[libre.o, s.freq], [libre.bat.o, s.freq + 0.7], [libre.sous.o, s.freq / 2]]) { o.frequency.cancelScheduledValues(t); o.frequency.setValueAtTime(f, t); }
+      }
     }
     for (const v of voix) {
       const s = v.id && comps.find((c) => c.id === v.id);
@@ -82,9 +90,15 @@
         const timbre = s.timbre === 'pur' ? 'doux' : s.timbre in ondes ? s.timbre : 'pur';
         if (timbre !== v.timbre) { v.timbre = timbre; v.o.setPeriodicWave(ondes[timbre]); }
         v.o.frequency.setTargetAtTime(s.freq, t, 0.03);
-        v.g.gain.setTargetAtTime(0.16 * Math.pow(s.amplitude, 1.3) * niveau(s.freq), t, 0.06);
+        v.bat.o.frequency.setTargetAtTime(s.freq + 0.7, t, 0.03); v.sous.o.frequency.setTargetAtTime(s.freq / 2, t, 0.03);
+        if (touche || Math.abs(s.freq - v.freq) > 0.01 * v.freq) { v.depuis = t; v.freq = s.freq; }
+        const cristal = timbre === 'verre';                // le verre frotté s'entretient lui-même : tel quel
+        v.bat.g.gain.setTargetAtTime(cristal ? 0 : 0.22, t, 0.1);
+        v.sous.g.gain.setTargetAtTime(cristal ? 0 : borne((s.freq - 220) / 220, 0, 1) * 0.35, t, 0.1);
+        v.g.gain.setTargetAtTime(0.19 * Math.pow(s.amplitude, 1.3) * niveau(s.freq) * (cristal ? 1 : retrait(t - v.depuis)), t, 0.06);
       } else v.g.gain.setTargetAtTime(0, t, 0.08);
     }
+    touche = false;
     const b = Math.max(bruits.verse * 0.09, bruits.balaie * 0.07, bruits.frottement * 0.025);
     frotte.filtre.frequency.setTargetAtTime(bruits.verse > bruits.balaie ? 5200 : bruits.frottement > bruits.balaie ? 2600 : 1600, t, 0.05);
     frotte.g.gain.setTargetAtTime(muet ? 0 : b, t, 0.05);
@@ -125,7 +139,7 @@
     o.connect(g).connect(entree); o.start(t); o.stop(t + 0.2);
   }
 
-  noyau.sur('geste', () => { eveiller(); reveiller(); });
+  noyau.sur('geste', () => { touche = true; eveiller(); reveiller(); });
   noyau.sur('frappe', (d) => { eveiller(REPOS - 2); frappe(d); });
   noyau.sur('eau', eau);
   for (const k of ['verse', 'balaie', 'frottement']) noyau.sur(k, (d) => { eveiller(); bruits[k] = Math.max(bruits[k], borne(d.intensite == null ? 0.5 : d.intensite, 0, 1)); });

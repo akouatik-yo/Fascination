@@ -13,7 +13,8 @@ precision highp float; precision highp int; precision highp sampler2D;
 uniform vec2 uRes, uB1, uB2; uniform mat2 uInv;
 uniform vec3 uRo, uAv, uDr, uHa, uLum, uCiel;
 uniform float uH, uSinB, uCosB, uK, uCR, uLnMax, uUnite, uLoin;
-uniform int uNiveaux, uTeinte, uFeuilles, uPasse;
+uniform int uNiveaux, uTeinte, uFeuilles, uPasse, uApres;
+uniform ivec2 uMarche;
 uniform sampler2D uProche, uBourgeons;
 uniform float uLnQ; uniform int uPremier;
 out vec4 o;
@@ -90,42 +91,53 @@ void main(){
   vec2 uv = (2.0 * gl_FragCoord.xy - uRes) / min(uRes.x, uRes.y);
   vec3 rd = normalize(uAv * 3.0 + uv.x * uDr + uv.y * uHa);
   float pa = 2.0 / min(uRes.x, uRes.y) / 3.0;
-  if (uPasse == 1){
-    /* reconnaissance grossière : jusqu'où le faisceau du pixel est sûrement libre */
-    float t = 0.0;
-    for (int i = 0; i < 80; i++){
-      float d = scene(uRo + rd * t, max(t, uUnite) * pa * 0.2);
-      if (d < t * pa * 1.2) break;
-      t += (d - t * pa * 0.8) * 0.8;
-      if (t > uLoin) break;
-    }
+  /* scene() est recopiée par le compilateur à chaque endroit qui l'appelle : deux endroits seulement (la marche, puis tout ce
+     qui suit la touche), et des bornes de boucle venues de dehors (uMarche, uApres) pour qu'elles ne soient pas déroulées.
+     Neuf recopies gelaient l'image près d'une seconde à la compilation. */
+  bool repere = uPasse == 1;
+  float t = 0.0, d = 0.0, proche = 1.0; bool touche = false;
+  if (!repere){
+    vec2 st = gl_FragCoord.xy / uRes, px = 1.0 / vec2(textureSize(uProche, 0));
+    for (int i = -1; i <= 1; i++) for (int j = -1; j <= 1; j++){ vec2 c = texture(uProche, st + vec2(i, j) * px).rg; proche = min(proche, c.r + c.g / 255.0); }
+    t = max(0.0, proche * uLoin * 0.985);
+  }
+  /* passe 1 : reconnaissance grossière, jusqu'où le faisceau du pixel est sûrement libre */
+  int pas = repere ? uMarche.x : (proche < 0.999 ? uMarche.y : 0);
+  for (int i = 0; i < pas; i++){
+    d = scene(uRo + rd * t, repere ? max(t, uUnite) * pa * 0.2 : t * pa);
+    if (d < t * pa * (repere ? 1.2 : 0.9)){ touche = true; break; }
+    t += repere ? (d - t * pa * 0.8) * 0.8 : d * 0.75;
+    if (t > uLoin) break;
+  }
+  if (repere){
     float v = clamp(t / uLoin, 0.0, 1.0) * 255.0;
     o = vec4(floor(v) / 255.0, fract(v), 0.0, 1.0);
     return;
-  }
-  vec2 st = gl_FragCoord.xy / uRes, px = 1.0 / vec2(textureSize(uProche, 0));
-  float proche = 1.0;
-  for (int i = -1; i <= 1; i++) for (int j = -1; j <= 1; j++){ vec2 c = texture(uProche, st + vec2(i, j) * px).rg; proche = min(proche, c.r + c.g / 255.0); }
-  float t = max(0.0, proche * uLoin * 0.985), d = 0.0; bool touche = false;
-  if (proche < 0.999) for (int i = 0; i < 110; i++){
-    d = scene(uRo + rd * t, t * pa);
-    if (d < t * pa * 0.9){ touche = true; break; }
-    t += d * 0.75;
-    if (t > uLoin) break;
   }
   if (!touche && t <= uLoin && d < t * pa * 6.0 && proche < 0.999) touche = true;
   vec3 col = mix(vec3(0.015, 0.02, 0.035), vec3(0.07, 0.085, 0.11), exp(-dot(uv, uv) * 0.6));
   if (touche){
     vec3 p = uRo + rd * t;
-    float e = t * pa * 0.7, pix = t * pa; vec2 k = vec2(1.0, -1.0);
-    vec3 n = normalize(k.xyy * scene(p + k.xyy * e, pix) + k.yyx * scene(p + k.yyx * e, pix) + k.yxy * scene(p + k.yxy * e, pix) + k.xxx * scene(p + k.xxx * e, pix));
-    scene(p, pix);
-    float haut = gHaut, estF = gFeuille, coeur = max(gCreux, gDessous);
-    float u = uUnite, ombre = 1.0, s = 0.02 * u;
-    for (int i = 0; i < 14; i++){ float h = scene(p + n * 0.012 * u + uLum * s, pix * 4.0); ombre = min(ombre, 9.0 * h / s); s += clamp(h, 0.03 * u, 0.25 * u); if (ombre < 0.02 || s > 1.4 * u) break; }
+    float e = t * pa * 0.7, pix = t * pa, u = uUnite; vec2 k = vec2(1.0, -1.0);
+    vec3 n = vec3(0.0);
+    float haut = 0.5, estF = 0.0, coeur = 0.0, ombre = 1.0, s = 0.02 * u, ao = 0.0, w = 1.0;
+    /* 0 à 3 : la normale ; 4 : la teinte ; 5 à 18 : l'ombre portée ; 19 à 21 : l'ombre des creux */
+    for (int j = 0; j < uApres; j++){
+      vec3 q = p; float fin_ = pix, h = 0.024 * float(j - 18) * u;
+      if (j < 4){ q = p + (j == 0 ? k.xyy : j == 1 ? k.yyx : j == 2 ? k.yxy : k.xxx) * e; }
+      else if (j >= 5 && j < 19){ q = p + n * 0.012 * u + uLum * s; fin_ = pix * 4.0; }
+      else if (j >= 19){ q = p + n * h; fin_ = pix * 2.5; }
+      float r = scene(q, fin_);
+      if (j < 4){
+        n += (j == 0 ? k.xyy : j == 1 ? k.yyx : j == 2 ? k.yxy : k.xxx) * r;
+        if (j == 3) n = normalize(n);
+      } else if (j == 4){ haut = gHaut; estF = gFeuille; coeur = max(gCreux, gDessous); }
+      else if (j < 19){
+        ombre = min(ombre, 9.0 * r / s); s += clamp(r, 0.03 * u, 0.25 * u);
+        if (ombre < 0.02 || s > 1.4 * u) j = 18;
+      } else { ao += w * max(0.0, h - r) / u; w *= 0.65; }
+    }
     ombre = clamp(ombre, 0.0, 1.0);
-    float ao = 0.0, w = 1.0;
-    for (int i = 1; i <= 3; i++){ float h = 0.024 * float(i) * u; ao += w * max(0.0, h - scene(p + n * h, pix * 2.5)) / u; w *= 0.65; }
     ao = clamp(1.0 - ao * 16.0, 0.12, 1.0);
     vec3 creux = vec3(0.05, 0.13, 0.02), pointe = vec3(0.52, 0.70, 0.13);
     if (uTeinte == 1){ creux = vec3(0.30, 0.02, 0.30); pointe = vec3(0.98, 0.62, 0.20); }
@@ -246,11 +258,11 @@ void main(){
     if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p));
     gl.useProgram(p);
     const U = {};
-    for (const n of ['uRes', 'uB1', 'uB2', 'uInv', 'uRo', 'uAv', 'uDr', 'uHa', 'uLum', 'uCiel', 'uH', 'uSinB', 'uCosB', 'uK', 'uCR', 'uLnMax', 'uUnite', 'uLoin', 'uBourgeons', 'uLnQ', 'uPremier', 'uNiveaux', 'uTeinte', 'uFeuilles', 'uPasse', 'uProche']) U[n] = gl.getUniformLocation(p, n);
+    for (const n of ['uRes', 'uB1', 'uB2', 'uInv', 'uRo', 'uAv', 'uDr', 'uHa', 'uLum', 'uCiel', 'uH', 'uSinB', 'uCosB', 'uK', 'uCR', 'uLnMax', 'uUnite', 'uLoin', 'uBourgeons', 'uLnQ', 'uPremier', 'uNiveaux', 'uTeinte', 'uFeuilles', 'uPasse', 'uProche', 'uMarche', 'uApres']) U[n] = gl.getUniformLocation(p, n);
     gl.uniform1f(U.uH, HC); gl.uniform1f(U.uSinB, SINB); gl.uniform1f(U.uCosB, COSB); gl.uniform1f(U.uK, SINB);
     gl.uniform1f(U.uCR, CR); gl.uniform1f(U.uLnMax, LNMAX);
     gl.uniform2fv(U.uB1, RESEAU.a); gl.uniform2fv(U.uB2, RESEAU.b); gl.uniformMatrix2fv(U.uInv, false, RESEAU.inv);
-    gl.uniform1i(U.uProche, 0);
+    gl.uniform1i(U.uProche, 0); gl.uniform2i(U.uMarche, 80, 110); gl.uniform1i(U.uApres, 22);
     /* table des bourgeons : une colonne par rang ; lignes : base et échelle, puis les trois axes */
     const nb = DERNIER - PREMIER + 1, table = new Float32Array(nb * 16);
     for (let i = 0; i < nb; i++) {

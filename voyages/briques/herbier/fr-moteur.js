@@ -5,7 +5,7 @@
    Cadence : une clôture GL suit chaque envoi (calcul, puis affichage) ; on relève sans attendre l'heure où elle est franchie, d'où le
    temps vrai de chacun. Le calcul est découpé en bandes de quelques millisecondes d'après ce débit mesuré et le coût connu de chaque
    ligne ; il passe son tour tant que la carte n'a pas fini la tranche précédente. Rien n'attend jamais la carte graphique.
-   La caméra suit une horloge lissée : une image en retard ne la fait pas bondir. Un affichage lent baisse la définition (brique
+   La caméra suit la montre ; un gel isolé est borné, sans bond. Un affichage lent baisse la définition (brique
    qualite), jamais le calcul. */
 (function (g) {
   'use strict';
@@ -569,18 +569,16 @@
       try { avancer(dt); } catch (e) { incident(e); }
       dessiner();
     }
-    // Horloge de la caméra : elle suit la montre, mais une image en retard ne donne pas un bond ; l'écart se rattrape sur la seconde qui suit.
-    const durees = []; let pasCam = 1 / 60, retard = 0;
+    // Horloge de la caméra : le temps vrai de l'image, pour un mouvement égal à la montre. Un pas lissé (moyenne des images passées)
+    // faisait aller la plongée plus vite sur les images de 17 ms que sur celles de 33 ms, qui alternent pendant le calcul : à-coups.
+    // Seul un gel isolé est borné (pas de bond) ; un appareil durablement lent garde l'allure vraie.
+    const durees = [];
     function camera(ms) {
-      if (!(ms > 0)) return pasCam;
+      if (!(ms > 0)) return 1 / 60;
       const d = Math.min(0.5, ms / 1000);
+      const t = durees.slice().sort((a, b) => a - b), med = t.length ? t[t.length >> 1] : 1 / 60;
       durees.push(d); if (durees.length > 15) durees.shift();
-      const t = durees.slice().sort((a, b) => a - b), a = t.length > 6 ? t.slice(3, -3) : [t[t.length >> 1]], m = a.reduce((x, y) => x + y, 0) / a.length;
-      pasCam += (m - pasCam) * (durees.length < 8 ? 0.6 : 0.2);
-      retard = Math.min(0.6, retard + d);
-      const pas = Math.max(0.7 * pasCam, Math.min(1.25 * pasCam, pasCam + (retard - pasCam) * 0.08));
-      retard = Math.max(-0.1, retard - pas);
-      return pas;
+      return Math.min(d, Math.max(0.1, 1.5 * med));
     }
     let incidents = 0, dernierM = 0, horlogeFausse = 0;
     function incident(e) { if (incidents++ < 3) console.error(e); stats.incident = String((e && e.message) || e).slice(0, 80); }

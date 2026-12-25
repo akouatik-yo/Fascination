@@ -203,10 +203,12 @@
         (this.kAnalyser = l(2048, 0)),
         (this.master = r.createGain()),
         (this.master.gain.value = this.volumeValue),
-        o.connect(this.analyser),
-        o.connect(this.rawAnalyser));
+        (this.ecoute = r.createDelay(1)),
+        o.connect(this.ecoute),
+        this.ecoute.connect(this.analyser),
+        this.ecoute.connect(this.rawAnalyser));
       const s = r.createChannelSplitter(2);
-      (o.connect(s), s.connect(this.leftAnalyser, 0), s.connect(this.rightAnalyser, 1));
+      (this.ecoute.connect(s), s.connect(this.leftAnalyser, 0), s.connect(this.rightAnalyser, 1));
       const d = r.createGain();
       ((d.channelCount = 1), (d.channelCountMode = "explicit"));
       const f = r.createGain(),
@@ -237,7 +239,7 @@
         (h.frequency.value = 38),
         (h.Q.value = 0.5),
         d.connect(v).connect(h).connect(this.kAnalyser),
-        (this.fx = creerChaineMixage(r, this.analyser, this.master)),
+        (this.fx = creerChaineMixage(r, o, this.master)),
         this.fx(this.mix),
         this.master.connect(r.destination),
         (this.freqDb = new Float32Array(this.analyser.frequencyBinCount)),
@@ -300,12 +302,24 @@
     isMic() {
       return this.state.status === "listening";
     }
+    // Ce qu'on entend sort après un retard (un quart de seconde sur la tablette d'essai) : les analyseurs et l'heure donnée
+    // aux images attendent d'autant, pour que l'image tombe avec le son. Au micro, rien à attendre.
+    retardSortie = 0;
+    caler() {
+      const c = this.ctx;
+      if (!c || !this.ecoute) return;
+      const v = this.state.status === "listening" ? 0 : Math.min(0.4, Math.max(0, c.outputLatency || c.baseLatency || 0));
+      if (Math.abs(v - this.retardSortie) > 0.02) ((this.retardSortie = v), this.ecoute.delayTime.setTargetAtTime(v, c.currentTime, 0.05));
+    }
     clock() {
+      this.caler();
       return this.state.status === "listening" && this.ctx
         ? this.ctx.currentTime - this.micStartedAt
         : this.keysLive() && !this.state.isPlaying && this.ctx
           ? this.offset + this.ctx.currentTime - this.epoch
-          : this.currentTime();
+          : this.state.isPlaying
+            ? Math.max(0, this.currentTime() - this.retardSortie * this.rate)
+            : this.currentTime();
     }
     async loadDemo(i) {
       const r = this.ensureContext(),

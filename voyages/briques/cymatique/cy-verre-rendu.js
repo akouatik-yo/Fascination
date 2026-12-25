@@ -183,7 +183,7 @@ void main(){ vec3 m = texture(uT,vUv).rgb; if (uDet > .5){ vec2 b = min(vUv,1.-v
     }
     // uniformes d'un verre
     function uV(o, s) {
-      const v = o.v, g = v.G, U = 0.05, k = v.R; const x = v.x * s.grossi * 0.10, ri = v.ri;
+      const v = o.v, g = v.G, U = 0.05, k = v.R; const x = v.x * s.grossi * 0.10 * (v.vueK == null ? 1 : v.vueK), ri = v.ri;
       return { uSdf: o.sdf, uG: [g.Rb, g.y0, g.Ht, g.haut], uE: [v.niveau > 0.01 ? v.y : -9, ri, v.V.facettes, g.fondY], uV: [Math.abs(Math.cos(s.phase)) * x, Math.cos(2 * v.theta) * Math.sign(Math.cos(s.phase) || 1), Math.sin(2 * v.theta) * Math.sign(Math.cos(s.phase) || 1), s.phase],
         uC: o.c, uB: o.b, uR: [v.x * 0.0007 * s.grossi * Math.sign(Math.cos(s.phase) || 1), 0.0036 * s.grossi, k ? Math.round(k.kb * ri * U) : 60, 0.20], uPlat: 1, uFin: k ? Math.max(0, Math.min(1, (s.pxU || 200) * k.lambda / U / 3.2 - 0.7)) : 0, uEauT: s.teinte };
     }

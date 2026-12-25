@@ -112,7 +112,7 @@
     // allure du segment : rampes douces aux deux bouts, croisière qui ondule. La durée est celle qu'il faut pour parcourir
     // tous ses doublements ; s.e = part du chemin (en log2 h) parcourue, tabulée.
     function rythmer(s) {
-      const n = Math.abs(s.lb - s.la), v = s.allure || 0.45, [r0, r1] = s.rampes || [10, 10], [v0, v1] = s.bouts || [0, 0], A = 0.2;
+      const n = Math.abs(s.lb - s.la), v = s.allure || 0.45, [r0, r1] = s.rampes || [10, 10], [v0, v1] = s.bouts || [0, 0], A = 0.1;
       const f = (t, D) => v * (v0 / v + (1 - v0 / v) * doux(t / r0)) * (v1 / v + (1 - v1 / v) * doux((D - t) / r1)) * (1 + A * Math.sin(2 * Math.PI * (s.t0 + t) / HOULE));
       const table = (D) => { const m = Math.ceil(D * 6), E = new Float64Array(m + 1); for (let i = 0; i < m; i++) E[i + 1] = E[i] + f((i + 0.5) * D / m, D) * D / m; return E; };
       let a = 1, b = n / v * 3 + r0 + r1;

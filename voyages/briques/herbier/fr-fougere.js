@@ -109,15 +109,44 @@
     ctx.scene.append(canvas, sur);
     let nuage = null, lignes = null, img = null, etatTirage = null, choisi = 1, poignees = true, raf = 0, images = 0, sale = true, refA = null, refB = null, compare = null;
 
+    /* Deux finesses : pendant le geste, un nuage léger ; au repos, un nuage plus fin s'accumule à part puis remplace l'image d'un coup. */
+    const LEGER = 700000, FIN = 1600000;
+    let affine = false, fin = null, repos = 0;
+    function poser(c, w, h) { c.width = w; c.height = h; c.echelleCss = w / Math.max(2, c.clientWidth); }
+    function alleger() {
+      repos = performance.now(); fin = null;
+      if (!affine) return;
+      affine = false; H.toile(canvas, LEGER); H.toile(sur, LEGER);
+      nuage = new H.Nuage(canvas.width, canvas.height); lignes = new Uint16Array(canvas.width * canvas.height);
+      img = canvas.getContext('2d').createImageData(canvas.width, canvas.height);
+    }
+    function affiner() {
+      if (!fin) {
+        const c = { clientWidth: canvas.clientWidth, clientHeight: canvas.clientHeight };
+        H.toile(c, FIN);
+        if (c.width * c.height < nuage.w * nuage.h * 1.2) { affine = true; return; }   // l'écran est petit : rien à gagner
+        fin = { nu: new H.Nuage(c.width, c.height), l: new Uint16Array(c.width * c.height), s: depart(etat.graine), but: 6000000 * c.width * c.height / (nuage.w * nuage.h) };
+      }
+      const t0 = performance.now();
+      do tirer(fin.s, etat, fin.nu, fin.l, 20000); while (performance.now() - t0 < 8 && fin.nu.total < fin.but);
+      if (fin.nu.total < fin.but) return;
+      nuage = fin.nu; lignes = fin.l; affine = true; fin = null;
+      poser(canvas, nuage.w, nuage.h); poser(sur, nuage.w, nuage.h);
+      img = canvas.getContext('2d').createImageData(nuage.w, nuage.h);
+      nuage.developper(img, { exposition: 1.1 }); canvas.getContext('2d').putImageData(img, 0, 0);
+      dessinerGuides();
+    }
     function relancer(recadrer) {
       if (!nuage) return;
+      alleger();
       if (recadrer || !etat.vue) etat.vue = cadre(etat.regles, nuage.w, nuage.h);
       nuage.vider(); lignes.fill(0); etatTirage = depart(etat.graine); sale = true; images = 0;
     }
     function dimensionner() {
-      const change = H.toile(canvas, 700000);
-      H.toile(sur, 700000);
-      if (change || !nuage) {
+      const c = { clientWidth: canvas.clientWidth, clientHeight: canvas.clientHeight };
+      H.toile(c, affine ? FIN : LEGER);
+      if (!nuage || c.width !== canvas.width || c.height !== canvas.height) {
+        affine = false; fin = null; H.toile(canvas, LEGER); H.toile(sur, LEGER);
         nuage = new H.Nuage(canvas.width, canvas.height);
         lignes = new Uint16Array(canvas.width * canvas.height);
         img = canvas.getContext('2d').createImageData(canvas.width, canvas.height);
@@ -280,7 +309,8 @@
         c.fillStyle = 'rgba(240,232,215,.6)'; c.fillRect(W / 2 - 1, 0, 2, Ht);
         sale = false; return;
       }
-      if (nuage.total < 6000000) {
+      if (!affine && nuage.total >= 6000000 && performance.now() - repos > 800) affiner();
+      else if (!affine && nuage.total < 6000000) {
         const t0 = performance.now();
         do tirer(etatTirage, etat, nuage, lignes, 20000); while (performance.now() - t0 < 8 && nuage.total < 6000000);
         images++; if (images <= 3 || images % 5 === 0 || nuage.total >= 6000000) sale = true;

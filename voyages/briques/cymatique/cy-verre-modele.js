@@ -11,6 +11,7 @@
         B' = −γB + g|sin 2θ|B* + D ∂²B/∂s² − β|B|²B. Elles forment les quatre couronnes striées que l'on voit sur les photographies. */
 (function (racine) {
   'use strict';
+  const FORMES = new Map();
   function MODELE() {
     const PI = Math.PI, U = 0.05; // une unité de scène = 5 cm
     const CRISTAL = { E: 6.2e10, rho: 3000, Q: 1900 }, EAU = { rho: 998, sigma: 0.0728, nu: 1e-6, alpha: 1.25 };
@@ -47,7 +48,8 @@
       o.push(p[m].slice()); return o;
     }
     // champ de distance signé du profil (r, y), et intérieur du calice ; tableau RGBA (d, cavité, 0, 1)
-    function profil(V, W, H) {
+    function profil(V, W, H) { const g = tracer(V, W, H); let r; do r = g.next(); while (!r.done); return r.value; }
+    function* tracer(V, W, H) {
       const de = lisser(V.dehors, 260), di = lisser(V.dedans, 170), haut = V.dehors[V.dehors.length - 1][1], bord = V.dehors[V.dehors.length - 1][0], ri = V.dedans[0][0];
       let rm = 0; for (const p of de) rm = Math.max(rm, p[0]);
       const Rb = rm + 0.06, Ht = haut + 0.06, y0 = -0.03;
@@ -73,6 +75,7 @@
           let n = 0; for (const u of xs) if (u > x) n++;
           const o = (j * W + i) * 4, d = Math.sqrt(d2); T[o] = n & 1 ? -d : d; T[o + 1] = x < rInt ? 1 : 0; T[o + 3] = 1;
         }
+        yield;
       }
       return { T, W, H, Rb, Ht, y0, haut, bord, fondY, interieur: (y) => Math.max(0, ligne(di, y)) };
     }
@@ -97,9 +100,14 @@
       const kb = kDe(w / 2), gb = amorti(kb, w / 2);
       return { t: o, n, k, lambda: 2 * PI / k, portee: 1 / al, kb, gb, cgb: (9.81 + 3 * EAU.sigma / EAU.rho * kb * kb) / w };
     }
+    /* la forme de chaque verre ne change jamais : calculée une fois, d'avance par tranches si on en a le temps */
+    function forme(i, W, H) { const c = i + ':' + W + 'x' + H; return FORMES.get(c) || (FORMES.set(c, profil(VERRES[i], W, H)), FORMES.get(c)); }
+    function* preparer(W, H) {
+      for (let i = 0; i < VERRES.length; i++) { const c = i + ':' + W + 'x' + H; if (FORMES.has(c)) continue; const g = tracer(VERRES[i], W, H); let r; while (!(r = g.next()).done) { if (FORMES.has(c)) break; yield; } if (r.done && !FORMES.has(c)) FORMES.set(c, r.value); }
+    }
     /* un verre vivant */
     function creer(i, W, H) {
-      const V = VERRES[i], G = profil(V, W || 192, H || 640), M = mesure(V, G), NB = 192;
+      const V = VERRES[i], G = forme(i, W || 192, H || 640), M = mesure(V, G), NB = 192;
       const v = { V, G, M, niveau: V.niveau, x: 0, theta: PI / 5, B: new Float32Array(NB * 4), NB, f: 0, R: null, y: 0, ri: 0, frotte: 0, force: 0, vitesse: 0 };
       let cle = '', gr = 12345; const alea = () => { gr = (gr * 1664525 + 1013904223) >>> 0; return gr / 4294967296 - 0.5; };
       v.remplir = (n) => { v.niveau = Math.max(0, Math.min(0.92, n)); v.f = M.f(v.niveau); v.y = G.fondY + (G.haut - G.fondY) * v.niveau; v.ri = v.niveau > 0.01 ? G.interieur(v.y) : 0; const c = v.niveau.toFixed(3); if (c !== cle && v.ri > 0.02) { cle = c; v.R = rides(v.f, v.ri * U, 512); v.neuf = true; } v.tau = CRISTAL.Q / (PI * v.f) * (1 - 0.35 * v.niveau); };
@@ -121,8 +129,14 @@
       };
       return v;
     }
-    return { VERRES, U, CRISTAL, EAU, creer, profil, mesure, rides, kDe, omega };
+    return { VERRES, U, CRISTAL, EAU, creer, preparer, profil, mesure, rides, kDe, omega };
   }
   if (typeof module !== 'undefined' && module.exports) { module.exports = MODELE; return; }
   const CY = (racine.CY = racine.CY || {}); CY.VERRE_MODELE = MODELE;
+  // après l'ouverture, 7 ms à la fois entre les images : entrer dans « Verres » ou au concert ne fige plus (mesuré près d'une seconde)
+  if (racine.addEventListener) racine.addEventListener('load', () => setTimeout(() => {
+    const g = MODELE().preparer(192, 640);
+    const tranche = () => { const t = performance.now(); let r; do r = g.next(); while (!r.done && performance.now() - t < 7); if (!r.done) setTimeout(tranche, 24); };
+    tranche();
+  }, 2500));
 })(typeof window !== 'undefined' ? window : globalThis);

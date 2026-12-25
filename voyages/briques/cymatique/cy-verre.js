@@ -25,7 +25,7 @@
     const noyau = ctx.noyau, cv = ctx.toile || document.createElement('canvas');
     cv.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none'; hote.appendChild(cv);
     const M = CY.VERRE_MODELE(), R = { vue: 'table', choisi: 0, vin: 'eau', lumiere: 'lanternes', grossi: 1, auto: false };
-    const vs = M.VERRES.map((_, i) => { const v = M.creer(i); v.px = v.V.x; v.pz = v.V.z; return v; }); const auto = { angle: 0, v: 0 };
+    const vs = M.VERRES.map((_, i) => { const v = M.creer(i); v.px = v.V.x; v.pz = v.V.z; v.vueK = 0.3; return v; }); const auto = { angle: 0, v: 0 };
     let C = null, rendu = null, l = 390, h = 844, dprVu = 1, vivant = true, actif = true, tVue = 0, premiere = true;
     const cam = { lacet: 0, tangage: 0.24, dist: 12, cible: [0, 1.7, 0], fov: 0.46 }, but = { lacet: 0, tangage: 0.24, zoom: 1, dist: 12, cible: [0, 1.7, 0] };
     let ecart = 0, force = 1, mode = '', dec = [0, 0], decBut = [0, 0], lum = Object.assign({}, LUM.lanternes), teinte = VINS.eau.t.slice();
@@ -100,7 +100,10 @@
         let doigt = null; for (const d of doigts.values()) if (d.q && d.q.genre === 'bord' && d.q.i === i) { if (tVue - d.moment > 0.06) d.v *= Math.exp(-dt / 0.12); doigt = { vitesse: d.v, angle: d.angle, appui: 1 }; }
         if (!doigt && R.auto && i === R.choisi) doigt = { vitesse: auto.v, angle: auto.angle, appui: 0.9 };
         if (doigt && doigt.vitesse < 0.012) doigt = null;
-        const id = 'verre-' + i; v.pas(dt, doigt, n.composantes.filter((c) => c.id !== id).map((c) => ({ freq: c.freq, amplitude: c.amplitude })));
+        const id = 'verre-' + i;
+        // un verre qui répond seul à la note tremble à peine (en grand, il semblait se tordre sous une lumière changeante) ; frotté, ses quatre lobes se voient
+        if (doigt) v.duDoigt = true; else if (v.x < 0.04) v.duDoigt = false;
+        v.vueK += ((v.duDoigt ? 1 : 0.3) - v.vueK) * (1 - Math.exp(-dt / 0.25)); v.pas(dt, doigt, n.composantes.filter((c) => c.id !== id).map((c) => ({ freq: c.freq, amplitude: c.amplitude })));
         if (doigt) { noyau.source(id, { freq: v.f, amplitude: borne(v.x, 0, 1), timbre: 'verre' }); chante[i] = true; noyau.emettre('frottement', { banc: 'verre', intensite: borne(doigt.vitesse / 0.3, 0, 1), freq: v.f }); }
         else if (chante[i]) { chante[i] = false; noyau.retirer(id, v.tau); }
       });

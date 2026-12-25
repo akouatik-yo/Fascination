@@ -11,26 +11,54 @@
   let ctx = null, sortie, nappe, filtre, echo, voix = [], actif = false, chapitre = 0, volume = H.stock.lire('volume', 0.6);
   let ecoute = null;
 
+  /* Timbres doux : quelques harmoniques qui décroissent vite (les triangles désaccordés et un grave à 73 Hz à plein niveau
+     faisaient vibrer les petits haut-parleurs ; le compresseur, très rapide, tordait ces mêmes graves). */
+  let ondeNappe = null, ondeNote = null;
+  function onde(partiels) {
+    const re = new Float32Array(partiels.length + 1), im = new Float32Array(partiels.length + 1);
+    partiels.forEach((a, i) => { im[i + 1] = a; });
+    return ctx.createPeriodicWave(re, im, { disableNormalization: true });
+  }
+  /* réverbération calculée une fois : bruit qui s'éteint et s'assombrit */
+  function salle() {
+    const fe = ctx.sampleRate, n = Math.round(fe * 2.6), b = ctx.createBuffer(2, n, fe);
+    for (let c = 0; c < 2; c++) {
+      const d = b.getChannelData(c);
+      let x = 12345 + c * 977, bas = 0, somme = 0;
+      for (let i = 0; i < n; i++) {
+        x = (x * 48271) % 2147483647;
+        const u = i / n;
+        bas += (x / 1073741823.5 - 1 - bas) * (0.45 - 0.38 * u);
+        d[i] = bas * Math.pow(1 - u, 3) * Math.min(1, i / (fe * 0.02));
+        somme += d[i] * d[i];
+      }
+      const k = 1 / Math.sqrt(somme);
+      for (let i = 0; i < n; i++) d[i] *= k;
+    }
+    const v = ctx.createConvolver(); v.normalize = false; v.buffer = b; return v;
+  }
   function creer() {
     const AC = g.AudioContext || g.webkitAudioContext;
     if (!AC) return false;
-    ctx = new AC({ latencyHint: 0.1 }); ctx.addEventListener('statechange', () => { if (ctx && !document.hidden && actif && /suspended|interrupted/.test(ctx.state)) setTimeout(() => { if (ctx && !document.hidden && actif) ctx.resume().catch(() => {}); }, 250); });      // un arrêt non voulu : on relance
+    ctx = new AC({ latencyHint: 0.2 }); ctx.addEventListener('statechange', () => { if (ctx && !document.hidden && actif && /suspended|interrupted/.test(ctx.state)) setTimeout(() => { if (ctx && !document.hidden && actif) ctx.resume().catch(() => {}); }, 250); });      // un arrêt non voulu : on relance
     sortie = ctx.createGain(); sortie.gain.value = 0;
-    const comp = ctx.createDynamicsCompressor();
-    sortie.connect(comp); comp.connect(ctx.destination);
-    echo = ctx.createDelay(2); echo.delayTime.value = 0.47;
-    const retour = ctx.createGain(), sombre = ctx.createBiquadFilter();
-    retour.gain.value = 0.45; sombre.type = 'lowpass'; sombre.frequency.value = 2200;
-    echo.connect(sombre); sombre.connect(retour); retour.connect(echo); sombre.connect(sortie);
-    filtre = ctx.createBiquadFilter(); filtre.type = 'lowpass'; filtre.frequency.value = 700; filtre.Q.value = 0.4;
+    const sansGrondement = ctx.createBiquadFilter(), comp = ctx.createDynamicsCompressor();
+    sansGrondement.type = 'highpass'; sansGrondement.frequency.value = 90; sansGrondement.Q.value = 0.5;
+    comp.threshold.value = -8; comp.knee.value = 6; comp.ratio.value = 4; comp.attack.value = 0.04; comp.release.value = 0.5;   // un garde-fou, rien de plus
+    sortie.connect(sansGrondement); sansGrondement.connect(comp); comp.connect(ctx.destination);
+    echo = ctx.createGain();                       // départ de la réverbération
+    const rev = salle(), dosage = ctx.createGain(); dosage.gain.value = 0.55;
+    echo.connect(rev); rev.connect(dosage); dosage.connect(sortie);
+    filtre = ctx.createBiquadFilter(); filtre.type = 'lowpass'; filtre.frequency.value = 700; filtre.Q.value = 0.2;
     nappe = ctx.createGain(); nappe.gain.value = 0.16;
-    filtre.connect(nappe); nappe.connect(sortie);
+    filtre.connect(nappe); nappe.connect(sortie); nappe.connect(echo);
+    ondeNappe = onde([1, 0.28, 0.1, 0.04]); ondeNote = onde([1, 0.16, 0.04]);
     voix = ACCORDS[chapitre % ACCORDS.length].map((m, i) => {
-      const gain = ctx.createGain(); gain.gain.value = 0.34 / (1 + i * 0.5);
+      const gain = ctx.createGain(); gain.gain.value = [0.13, 0.24, 0.2, 0.15, 0.11][i];       // la basse reste en retrait
       gain.connect(filtre);
-      return [-4, 5].map((c) => {
+      return [-3, 3].map((c) => {
         const o = ctx.createOscillator();
-        o.type = i < 2 ? 'sine' : 'triangle'; o.frequency.value = hz(m); o.detune.value = c + i;
+        o.setPeriodicWave(ondeNappe); o.frequency.value = hz(m); o.detune.value = c + i * 0.5;
         o.connect(gain); o.start();
         return o;
       });
@@ -44,16 +72,17 @@
     voix.forEach((paire, k) => paire.forEach((o) => o.frequency.setTargetAtTime(hz(a[k]), ctx.currentTime, 4)));
   }
   function ton(freq, force, duree, pan, type, attaque) {
-    const t = ctx.currentTime, o = ctx.createOscillator(), v = ctx.createGain();
-    o.type = type || 'sine'; o.frequency.value = freq;
+    const t = ctx.currentTime + 0.01, o = ctx.createOscillator(), v = ctx.createGain(), a = Math.max(attaque || 0.02, 0.07);
+    if (freq > 660) force *= Math.sqrt(660 / freq);                  // les aigus percent moins
+    o.setPeriodicWave(ondeNote); o.frequency.value = freq;
     v.gain.setValueAtTime(0, t);
-    v.gain.linearRampToValueAtTime(force, t + (attaque || 0.02));
-    v.gain.exponentialRampToValueAtTime(0.0001, t + duree);
+    v.gain.linearRampToValueAtTime(force, t + a);
+    v.gain.setTargetAtTime(0, t + a, Math.max(0.05, (duree - a) / 4));
     o.connect(v);
     let fin = v;
-    if (ctx.createStereoPanner) { fin = ctx.createStereoPanner(); fin.pan.value = H.borne(pan || 0, -1, 1); v.connect(fin); }
+    if (ctx.createStereoPanner) { fin = ctx.createStereoPanner(); fin.pan.value = H.borne(pan || 0, -1, 1) * 0.6; v.connect(fin); }
     fin.connect(sortie); fin.connect(echo);
-    o.start(t); o.stop(t + duree + 0.05);
+    o.start(t); o.stop(t + duree * 1.5 + 0.1);
     o.onended = () => { fin.disconnect(); v.disconnect(); };
   }
   function souffle(duree, freq, force) {

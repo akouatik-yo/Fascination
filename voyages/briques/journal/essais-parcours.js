@@ -22,7 +22,8 @@
   'use strict';
   const ONGLET = '[role=tab]';
   /* Fracas, un tir : où toucher, combien de temps regarder ; à compléter par cle (avant : réglages du canon à toucher ; regler : { s, v } pour un curseur ; preuve : ce qui doit apparaître) */
-  const TIR = (cle, nom, plus) => Object.assign({ xy: [0.935, 0.855], nom, cle, g: 'rien', repos: 10 }, { tir1: {}, tir3: {}, tir8: {}, tir10: {}, tirarma: {} }[cle], plus);
+  const TIR = (cle, nom, plus) => Object.assign({ cible: { xy: [0.935, 0.855], nom: 'BIM' }, nom, cle, g: 'rien', repos: 10 }, (([munition, plateau, inclinaison, puissance, ...effets]) => ({ tir: { munition, plateau, inclinaison, puissance }, preuve: effets.map((x) => 'body[data-vj-tir~="' + x + '"]').join(','), delai: 20000, echec: 'le tir n’a pas produit son effet' }))({
+    tir1: ['boule', -16, 24, 0.75, 'casse', 'eclate'], tir3: ['neige', -11, 36, 0.4, 'gel'], tir8: ['boule', -8, 18, 0.5, 'explose', 'eclabousse'], tir10: ['enclume', 8, 32, 0.75, 'sonne', 'casse'], tirarma: ['bombe', -12, 12, 0.6, 'explose'] }[cle]), plus);
   window.VOYAGES_PARCOURS = [
     { titre: 'Les Îles et l’Herbier', modules: [
       { m: 'iles', titre: 'Les Îles de la casserole', son: { t: 'Son :', avant: [{ t: 'Plus' }] }, scenes: [

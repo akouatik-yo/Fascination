@@ -1,0 +1,47 @@
+<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no"><title>Paillasse &amp; Compagnie : l'ouverture</title>
+<style>html,body{margin:0;height:100%;overflow:hidden;background:#d9ccb2;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;font:15px/1.35 system-ui,sans-serif}#c{position:fixed;left:0;top:0;width:100vw;height:100vh;display:block;touch-action:none}
+#attente{position:fixed;inset:0;display:grid;place-items:center;background:#e9dfc8;transition:opacity .5s}#attente i{width:200px;height:8px;border-radius:6px;background:#cdbf9f;overflow:hidden;display:block}#attente b{display:block;height:100%;width:0;background:#a97b2b;border-radius:6px;transition:width .2s}
+#mes{position:fixed;right:24px;top:24px;min-height:44px;padding:0 16px;border:0;border-radius:22px;background:#2f4f46;color:#fff;font:600 15px system-ui;opacity:.85}#t{position:fixed;inset:20px;overflow:auto;background:#fffaf0f2;color:#2a2620;border-radius:14px;padding:12px 14px;display:none;font:13px/1.25 ui-monospace,Menlo,monospace}#t td{padding:2px 12px 2px 0;border-bottom:1px solid #0001;text-align:right}#t td:first-child{text-align:left}</style></head><body>
+<canvas id="c"></canvas><button id="mes">Mesurer</button><div id="t"></div><div id="attente"><i><b id="barre"></b></i></div>
+<!-- scripts : debut -->
+<script src="../refuge/vendor/three.min.js"></script>
+<script src="../grenier/gr-forme.js"></script>
+<script src="pc-base.js"></script>
+<script src="pc-plan.js"></script>
+<script src="pc-piece.js"></script>
+<script src="pc-decor-bois.js"></script>
+<script src="pc-decor-objets.js"></script>
+<script src="pc-verres.js"></script>
+<script src="pc-table-optique.js"></script>
+<script src="pc-traces.js"></script>
+<script src="../grenier/gr-rendu.js"></script>
+<script src="pc-prise.js"></script>
+<script src="pc-rendu.js"></script>
+<script src="pc-reactions.js"></script>
+<script src="pc-experiences.js"></script>
+<script src="pc-ouverture.js"></script>
+<!-- scripts : fin -->
+<script>
+'use strict';
+(async () => { const $ = (i) => document.getElementById(i), c = $('c'), Q = new URLSearchParams(location.search), dire = (k) => { $('barre').style.width = Math.round(k * 100) + '%'; PC.prepare('ouverture', Math.round(k * 20), 20); }; window.err = []; addEventListener('error', (e) => err.push(e.message)); addEventListener('unhandledrejection', (e) => err.push(String(e.reason && e.reason.stack || e.reason)));
+  PC.piece.base = window.PC_BASE || ''; dire(.03); await PC.souffle(); const t0 = performance.now(), etapes = window.etapes = [], note = (n) => etapes.push([n, Math.round(performance.now() - t0)]);
+  const V = window.V = PC.rendu.ouvrir(c, { qualite: Q.get('q') || 'normal', auto: false, garder: Q.has('garder') }); note('contexte'); dire(.08); await PC.souffle();
+  await PC.piece.monter(V, { sauf: PC.ouverture.SAUF }); note('pièce'); dire(.35); await PC.piece.peintures(V); note('peintures'); dire(.45);
+  V.lampes.push({ x: 70, y: 110, z: -120, r: 150, c: [1, .62, .28], f: .5 }, { x: 420, y: 120, z: 57, r: 190, c: [1, .66, .34], f: .6 });
+  const O = window.O = await PC.ouverture.monter(V, { seule: !Q.has('pas') && !Q.has('seule') }); note('îlot, verres, givre'); dire(.65); PC.rendu.apres.push(O.dessiner);
+  const taille = () => { O.cadrer(innerWidth, innerHeight); V.taille(innerWidth, innerHeight); }; taille(); addEventListener('resize', taille); V.camera.viser(O.VUE, 0); await V.preparer((k) => dire(.65 + k * .3)); note('nuanceurs et envoi'); PC.rendu.tons(); O.tons(V); PC.rendu.image(.016); dire(1); note('prêt'); PC.prepare(null);
+  let avant = 0, boucle = true; const image = window.image = (dt) => PC.rendu.image(dt), tour = (t) => { if (boucle) requestAnimationFrame(tour); const dt = Math.min(.1, (t - avant) / 1000 || .016); avant = t; image(dt); if (window.surTour) surTour(dt); }; if (!Q.has('pas')) requestAnimationFrame(tour);
+  setTimeout(() => { $('attente').style.pointerEvents = 'none'; $('attente').style.opacity = 0; setTimeout(() => $('attente').remove(), 500); }, 60); window.pret = true;
+  /* ── le doigt : toucher = la goutte ; glisser = la vue tourne un peu ── */
+  let id = null; c.addEventListener('pointerdown', (e) => { if (id != null) return; try { c.setPointerCapture(e.pointerId); } catch (x) { /* essais */ } id = e.pointerId; O.bas(e.clientX, e.clientY); });
+  c.addEventListener('pointermove', (e) => { if (e.pointerId === id) O.bouge(e.clientX, e.clientY); }); const fin = (e) => { if (e.pointerId !== id) return; id = null; O.haut(e.type !== 'pointerup'); }; c.addEventListener('pointerup', fin); c.addEventListener('pointercancel', fin);
+  /* ── mesurer : 2,5 s par essai, puis une rafale relue : ce que coûte vraiment une image à la carte ── */
+  const gl = V.gl.getContext(), relire = () => { const p = new Uint8Array(4); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, p); }, attendre = (s) => new Promise((ok) => setTimeout(ok, s * 1000));
+  const essai = async (nom, prep, chaque, duree) => { prep(); await attendre(.6); const L = []; let d = performance.now(), n = 0; window.surTour = (dt) => { const t = performance.now(); L.push(t - d); d = t; if (chaque) chaque(dt, n++); }; await attendre(duree || 2.5); window.surTour = null; L.sort((a, b) => a - b); const moy = L.reduce((a, b) => a + b, 0) / (L.length || 1); boucle = false; await attendre(.08); image(.001); relire(); const r1 = performance.now(); let cpu = 0; for (let i = 0; i < 6; i++) { if (chaque) chaque(.001, n++); const q = performance.now(); image(.001); cpu += performance.now() - q; } relire(); const r2 = performance.now(); boucle = true; avant = performance.now(); requestAnimationFrame(tour); return [nom, (1000 / moy).toFixed(0), (L[Math.floor(L.length * .95)] || 0).toFixed(0), (L[L.length - 1] || 0).toFixed(0), ((r2 - r1) / 6).toFixed(1), (cpu / 6).toFixed(1), V.mesures().decor]; };
+  const givre = (t) => { O.etat = 'reaction'; O.t = 0; O.K.goutte(0, 1); O.K.t = t; }, clair = () => { O.K.t = -1; O.K.U.uTg.value = -1; O.K.retour = null; O.etat = 'attente'; O.t = 0; O.pousse = 1; };
+  $('mes').onclick = async () => { $('mes').style.display = 'none'; const s0 = O.seule, ju = O.juge; O.seule = false; O.juge = false; O.finesse = null; const L = [], loin = () => { clair(); V.camera.viser(O.VUE, 0); }, pres = (t) => () => { clair(); V.camera.viser(O.VUE_PRES, 0); givre(t); }, tient = (a, b) => (dt, n) => { if (O.K.t > b) O.K.t = a; };
+    L.push(await essai('Arrivée, vue fixe, la goutte tremble', loin)); O.voir.loin = O.voir.verres = O.voir.ballon = O.voir.ombres = false; L.push(await essai('  la même, sans aucun verre', loin)); O.voir.loin = O.voir.verres = O.voir.ballon = O.voir.ombres = true; L.push(await essai('La vue tourne', loin, (dt, n) => { V.camera.but.az = V.camera.etat.az = O.VUE.az + Math.sin(n * .05) * .25; }));
+    for (const p of [18, 12, 8]) { O.K.finesse(p); L.push(await essai('Les aiguilles poussent, de près, ' + p + ' pas', pres(.6), tient(.6, 2.2))); } O.K.finesse(12); L.push(await essai('Bloc de givre, de près, 12 pas', pres(4), tient(4, 5))); O.K.finesse(18); if (O.or) L.push(await essai('On verse : la pluie d’or, de près', () => { clair(); V.camera.viser(O.or.VUE, 0); O.or.K.clair(); O.or.toucher('flacon'); }, null, 4)); L.push(await essai('La goutte pour de vrai, avec l’approche', () => { loin(); setTimeout(() => O.lacher(), 600); }, null, 4.5)); O.K.finesse(O.pas); O.seule = s0; O.juge = ju;
+    const m = V.mesures(), x = gl.getExtension('WEBGL_debug_renderer_info'); $('t').innerHTML = '<table><tr><td>Ouverture, ' + innerWidth + ' × ' + innerHeight + ' × ' + devicePixelRatio + ', toile ' + c.width + ' × ' + c.height + '</td><td>images/s</td><td>95 % (ms)</td><td>pire (ms)</td><td>une image (ms)</td><td>processeur (ms)</td><td>décor</td></tr>' + L.map((r) => '<tr>' + r.map((q) => '<td>' + q + '</td>').join('') + '</tr>').join('') + '</table><p>Préparation : ' + etapes.map((e) => e[0] + ' ' + e[1]).join(' · ') + ' ms<br>Verres : ' + Math.round(O.verres.triangles) + ' + ' + Math.round(O.fond ? O.fond.triangles : 0) + ' triangles · décor ' + m.triangles + ' triangles, ' + m.appels + ' appels · erreurs : ' + (err.length ? err.join(' | ').slice(0, 300) : 'aucune') + '<br>' + (x ? gl.getParameter(x.UNMASKED_RENDERER_WEBGL) : '') + '</p>'; $('t').style.display = 'block'; $('t').onclick = () => { $('t').style.display = 'none'; $('mes').style.display = ''; }; window.mesure = L; clair(); V.camera.viser(O.VUE, 1); };
+})().catch((e) => { window.err.push(e.stack); console.error(e.stack); window.pret = true; });
+</script></body></html>

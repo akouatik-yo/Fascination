@@ -191,6 +191,15 @@
       async attendreElement(o) { const f = perf() + o.max; for (;;) { const e = document.querySelector(o.s); if (e && (o.t ? net(e.textContent).includes(net(o.t)) : api.visibleEl(e))) return { la: true }; if (perf() > f || annule) return { la: false }; await attendre(200); } },
       /* un curseur natif ne suit pas un doigt de synthèse : sa valeur est posée, puis annoncée comme le ferait la personne */
       async regler(o) { const e = document.querySelector(o.s); if (!e) return { absent: true }; e.value = o.v; e.dispatchEvent(new Event('input', { bubbles: true })); e.dispatchEvent(new Event('change', { bubbles: true })); return { v: e.value }; },
+      /* Fracas : le canon est réglé et chargé comme le ferait la personne (le robot touche ensuite BIM) ; ce que le tir provoque est noté sur la page, pour servir de preuve */
+      async tir(o) {
+        const J = window.FC && window.FC.jeu; if (!J || !J.m || !J.M) return { absent: true };
+        await attendre(2500); // un niveau qui vient d'arriver n'écoute pas encore son canon
+        J.M.charger(o.munition); Object.assign(J.M.valeurs, { plateau: o.plateau, inclinaison: o.inclinaison, puissance: o.puissance });
+        document.body.dataset.vjTir = ''; J.m._vjVus = new Set(); // l'espion reste en place d'un tir à l'autre
+        if (!J.m._vjEv) { const m = J.m, ev = (m._vjEv = m._ev); m._ev = function (type) { if (!this._vjVus.has(type)) { this._vjVus.add(type); document.body.dataset.vjTir = [...this._vjVus].join(' '); } return ev.apply(this, arguments); }; }
+        return { charge: J.M.charge };
+      },
       async compter(o) { const l = chercher(o.c); return { n: l.length, noms: l.slice(0, 40).map((x) => x.nom) }; },
       async toucher(o) {
         const x = await trouver(o.c); if (!x) return { absent: true };
@@ -302,7 +311,7 @@
           continue;
         }
         const g = s.g === 'tout' ? TOUS : Array.isArray(s.g) ? s.g : s.g === 'rien' ? [] : LEGERS, cle = s.cle || s.nom || s.t || s.s;
-        mettre(Object.assign({}, base0, { op: s.op || 'scene', nom: s.nom || s.t || s.s || cle, cle, deja: !!s.deja, toujours: !!s.toujours, cible: s.ici ? null : s.cible || (s.t ? { t: s.t, s: s.dans || s.s } : s.s ? { s: s.s, i: s.i } : null), lieu: s.lieu, point: s.point, avant: s.avant, apres: s.apres, xy: s.xy, repos: s.repos || 6, gestes: g, est: 4.5 + (s.repos || 6) + (s.delai > 30000 ? s.delai / 1000 : 0) + g.reduce((a, k) => a + COUT[k], 0) + (s.avant ? 2 * s.avant.length : 0), bonus: !!s.bonus, regler: s.regler, preuve: s.preuve, texte: s.texte, delai: s.delai, echec: s.echec, attend: s.attend }));
+        mettre(Object.assign({}, base0, { op: s.op || 'scene', nom: s.nom || s.t || s.s || cle, cle, deja: !!s.deja, toujours: !!s.toujours, cible: s.ici ? null : s.cible || (s.t ? { t: s.t, s: s.dans || s.s } : s.s ? { s: s.s, i: s.i } : null), lieu: s.lieu, point: s.point, avant: s.avant, apres: s.apres, xy: s.xy, repos: s.repos || 6, gestes: g, est: 4.5 + (s.repos || 6) + (s.delai > 30000 ? s.delai / 1000 : 0) + g.reduce((a, k) => a + COUT[k], 0) + (s.avant ? 2 * s.avant.length : 0), bonus: !!s.bonus, regler: s.regler, preuve: s.preuve, texte: s.texte, delai: s.delai, echec: s.echec, attend: s.attend, tir: s.tir }));
         poser(cle, s.nom || s.t || cle); // les avis d'abord : la mesure des qualités est longue, et l'on peut arrêter avant sa fin
         if (s.qualites) for (const r of REGLAGES) mettre(Object.assign({}, base0, { op: 'reglage', nom: (s.nom || s.t || cle) + ' · qualité ' + r.niveau + ' ×' + String(r.echelle).replace('.', ','), scene: s.nom || s.t || cle, cle: null, de: cle, reglage: r, est: 4.5, bonus: r.niveau === 'haute' }));
         if (s.qualites) mettre(Object.assign({}, base0, { op: 'liberer', nom: 'qualité rendue au module', est: 1.5, muette: true }));
@@ -493,6 +502,7 @@ button.fort{background:#eb963c;color:#1a1207;border-color:#eb963c;font-weight:70
     async scene(e, r) {
       const dejaLa = !e.toujours && e.avant && e.cible && !e.cible.xy && (await ordonner(e, 'compter', { c: e.cible }, 20000)).n > 0; // un second appui refermerait le panneau
       if (!dejaLa) for (const c of e.avant || []) await ordonner(e, 'toucher', { c, min: 600, max: 2500 }, 20000);
+      if (e.tir) await ordonner(e, 'tir', e.tir, 20000);
       if (e.cible) {
         const x = await ordonner(e, 'toucher', { c: e.deja ? Object.assign({ vite: true }, e.cible) : e.cible, min: T(2200), max: T(6000), affiner: true }, BLOQUE);
         for (const c of e.apres || []) await ordonner(e, 'toucher', { c, min: T(600), max: T(2500) }, 20000); // « Quitter cette feuille ? »

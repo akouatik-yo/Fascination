@@ -5,7 +5,8 @@
 <script src="../refuge/vendor/three.min.js"></script>
 <script src="pc-base.js"></script><script src="pc-plan.js"></script>
 <script src="../fracas/fc-rendu-encre.js"></script><script src="pc-verres.js"></script>
-<script src="pc-fou-decor.js"></script><script src="pc-fou-machines.js"></script><script src="pc-fou-creatures.js"></script><script src="pc-fou-melangeur.js"></script>
+<script src="../gl/gl.js"></script><script src="../laboratoire/lb-fx-glsl.js"></script><script src="../laboratoire/lb-fx-spectre.js"></script><script src="../laboratoire/lb-fx-recipient.js"></script><script src="../laboratoire/lb-fx-fluide.js"></script><script src="../laboratoire/lb-fx-particules.js"></script><script src="../laboratoire/lb-fx-moteur.js"></script><script src="pc-prise.js"></script><script src="pc-nappe.js"></script>
+<script src="pc-fou-matieres.js"></script><script src="pc-fou-decor.js"></script><script src="pc-fou-grains.js"></script><script src="pc-fou-machines.js"></script><script src="pc-fou-creatures.js"></script><script src="pc-fou-melangeur.js"></script><script src="pc-fou-experiences.js"></script><script src="pc-fou-chaudron.js"></script>
 <script>
 (function () {
   'use strict';
@@ -24,7 +25,8 @@
   const fin = (e) => { if (e.pointerId !== doigt) return; doigt = null; rep.pointeur('haut', ...pos(e)); };
   toile.addEventListener('pointerup', fin); toile.addEventListener('pointercancel', fin);
   window.rep = rep; window.gl = gl;
-  rep.pret.then(() => {
+  rep.pret.then(async () => {
+    await rep.parties.chaudron.ouvrirNappe();
     VOYAGES_PREPARE = null; window.pret = true;
     if (/[?&]essai/.test(location.search)) return; /* les essais avancent le temps eux-mêmes */
     let t0 = performance.now();

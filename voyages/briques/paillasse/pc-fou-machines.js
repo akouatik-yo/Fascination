@@ -15,7 +15,7 @@ F.partie('arcs', (k) => {
   const mesh = new T.Mesh(geo, new T.ShaderMaterial({ transparent: true, depthWrite: false, side: T.DoubleSide, vertexShader: 'attribute vec4 color;varying vec4 c;void main(){c=color;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}', fragmentShader: 'varying vec4 c;void main(){gl_FragColor=c;}' }));
   mesh.frustumCulled = false; mesh.renderOrder = 8; k.effets.add(mesh);
   const sources = [];
-  const COUCHES = [[15, [.07, .10, .36, .9]], [9.5, [.30, .66, 1, 1]], [3.6, [1, 1, 1, 1]]];
+  const COUCHES = [[9, [.08, .10, .34, .75]], [5.4, [.36, .72, 1, 1]], [2.2, [1, 1, 1, 1]]];
   let n = 0, t = 0;
   const brise = (a, b, amp, al) => { let pts = [a, b]; for (let g = 0; g < 4; g++) { const q = [pts[0]]; for (let i = 1; i < pts.length; i++) { const u = pts[i - 1], v = pts[i], dx = v[0] - u[0], dy = v[1] - u[1], l = Math.hypot(dx, dy) || 1, d = (al() - .5) * amp * l; q.push([(u[0] + v[0]) / 2 - dy / l * d, (u[1] + v[1]) / 2 + dx / l * d, (u[2] + v[2]) / 2], v); } pts = q; amp *= .85; } return pts; };
   const ruban = (pts, larg, c, fin) => { for (let i = 0; i + 1 < pts.length && n < MAX; i++) { const a = pts[i], b = pts[i + 1], dx = b[0] - a[0], dy = b[1] - a[1], l = Math.hypot(dx, dy) || 1, nx = -dy / l, ny = dx / l, w0 = L(larg, a[2]) * (1 - (1 - fin) * i / pts.length) / 2, w1 = L(larg, b[2]) * (1 - (1 - fin) * (i + 1) / pts.length) / 2;
@@ -54,11 +54,11 @@ F.partie('banc', (k) => {
 /* ═══ 1. le levier géant : il résiste, il cède ═══ */
 F.partie('levier', (k) => {
   const { T, G, M, W, L, bloc, nu, etat } = k, Z = -.82;
-  const u0 = 404, v0 = 570, piv = W(u0, v0, Z), l = (px) => L(px, Z), acier = '#8f97a3', sombre = '#4a4552';
+  const u0 = 404, v0 = 570, piv = W(u0, v0, Z), l = (px) => L(px, Z), acier = '#8a8880', sombre = '#4c4844';
   /* le bâti : un quartier de fonte à fente, boulonné sur son socle */
   const quart = (r, n) => { const p = [[-l(r), -l(12)]]; for (let i = 0; i <= 16; i++) { const a = Math.PI - i / 16 * Math.PI; p.push([Math.cos(a) * l(r), Math.sin(a) * l(r) * n]); } p.push([l(r), -l(12)]); return p; };
   const bati = [M(G.boite(l(172), l(28), .24, .012), sombre, 'metal', [piv[0] + l(4), piv[1] - l(30), Z - .02])];
-  for (const dz of [-.075, .075]) bati.push(M(G.plaque(quart(82, .95), .045, .012), dz > 0 ? acier : '#6d7480', 'metal', [piv[0], piv[1] - l(4), Z + dz]));
+  for (const dz of [-.075, .075]) bati.push(M(G.plaque(quart(82, .95), .045, .012), dz > 0 ? acier : '#605c54', 'metal', [piv[0], piv[1] - l(4), Z + dz]));
   const fente = []; for (let i = 0; i <= 14; i++) { const a = Math.PI * (.82 - i / 14 * .64); fente.push([piv[0] + Math.cos(a) * l(63), piv[1] - l(4) + Math.sin(a) * l(61), Z + .1]); }
   bati.push(nu(M(G.tube(fente, l(5), 24, 8), '#1d1724', 'lisse')));
   for (let i = 0; i <= 8; i++) { const a = Math.PI * (.9 - i / 8 * .8); bati.push(M(G.rivet(.011), '#d9a441', 'metal', [piv[0] + Math.cos(a) * l(76), piv[1] - l(4) + Math.sin(a) * l(72), Z + .1], [Math.PI / 2, 0, 0])); }
@@ -66,11 +66,11 @@ F.partie('levier', (k) => {
   bloc(bati, { gras: 2.5 });
   /* le manche */
   const m = new T.Group(); m.position.set(piv[0], piv[1], Z); k.scene.add(m);
-  const poig = [M(G.cylindre(l(12), l(130), 18, .004), '#c3cad6', 'metal', [0, l(66), 0]), M(G.cylindre(l(17), l(20), 18, .006), sombre, 'metal', [0, l(128), 0]), M(G.tour([[0, l(136)], [l(18), l(138)], [l(19), l(150)], [l(15), l(168), 'rond'], [l(18), l(196), 'rond'], [l(21), l(224)], [l(15), l(238)], [0, l(242)]], 26, .012), '#c8202a', 'caoutchouc'), M(G.cylindre(l(27), l(9), 26, .003), '#e9b53c', 'metal', [0, l(142), 0])];
+  const poig = [M(G.cylindre(l(12), l(130), 18, .004), '#85837e', 'metal', [0, l(66), 0]), M(G.cylindre(l(17), l(20), 18, .006), sombre, 'metal', [0, l(128), 0]), M(G.tour([[0, l(136)], [l(18), l(138)], [l(19), l(150)], [l(15), l(168), 'rond'], [l(18), l(196), 'rond'], [l(21), l(224)], [l(15), l(238)], [0, l(242)]], 26, .012), '#c8202a', 'caoutchouc'), M(G.cylindre(l(27), l(9), 26, .003), '#a8884a', 'metal', [0, l(142), 0])];
   bloc(poig, { ou: m, gras: 2.6 });
-  bloc([M(G.cylindre(l(27), .27, 22, .008), '#e9b53c', 'metal', [0, 0, 0], [Math.PI / 2, 0, 0]), M(G.boulon(l(14), .022), '#8b6a2c', 'metal', [0, 0, .145], [Math.PI / 2, 0, 0])], { ou: m, gras: 2 });
+  bloc([M(G.cylindre(l(27), .27, 22, .008), '#8c7038', 'metal', [0, 0, 0], [Math.PI / 2, 0, 0]), M(G.boulon(l(14), .022), '#8b6a2c', 'metal', [0, 0, .145], [Math.PI / 2, 0, 0])], { ou: m, gras: 2 });
   k.ombre(piv[0], .815, Z + .05, l(95), .14);
-  const BAS = .50, HAUT = -.78; /* l'angle va du repos (penché à gauche) au fond de course (à droite) */
+  const BAS = .64, HAUT = -.12; /* l'angle va du repos (penché à gauche) au fond de course (à droite) */
   const s = { a: .5, v: 0, tire: null, f: 0, cede: false, retour: 0, n: 0, fume: 0 };
   s.a = BAS;
   const cede = () => { s.cede = true; s.tire = null; s.retour = 3.4; s.n++; s.v = -11; k.son('clac', u0, 1);
@@ -79,7 +79,7 @@ F.partie('levier', (k) => {
   k.avance((dt, e) => {
     let but = BAS, raideur = 60, amorti = 7;
     if (s.cede) { but = HAUT; raideur = 260; amorti = 9; s.retour -= dt; if (s.retour <= 0) s.cede = false; }
-    else if (s.tire != null) { /* il résiste : on tire de trois, il avance d'un */ but = BAS - Math.min(s.tire, 1) * .36; raideur = 240; amorti = 18; if (s.tire > .55) { s.f += dt; but += Math.sin(e.t * 55) * .022 * Math.min(1, (s.tire - .55) * 3); if (s.tire >= 1 && s.f > .55) cede(); if (s.f % .2 < dt) k.son('grince', u0, s.tire); } else s.f = 0; }
+    else if (s.tire != null) { /* il résiste : on tire de trois, il avance d'un */ but = BAS - Math.min(s.tire, 1) * .22; raideur = 240; amorti = 18; if (s.tire > .55) { s.f += dt; but += Math.sin(e.t * 55) * .022 * Math.min(1, (s.tire - .55) * 3); if (s.tire >= 1 && s.f > .55) cede(); if (s.f % .2 < dt) k.son('grince', u0, s.tire); } else s.f = 0; }
     s.v += ((but - s.a) * raideur - s.v * amorti) * dt; s.a += s.v * dt; m.rotation.z = s.a; m.scale.y = 1 + Math.min(.05, Math.abs(s.v) * .004);
   });
   const bout = () => [u0 - Math.sin(s.a) * 195, v0 - Math.cos(s.a) * 195];
@@ -107,10 +107,10 @@ F.partie('bobine', (k) => {
     k.zone({ id: 'obj:bobine-' + id, prio: 3, u: k.UV(rep[0], rep[1] + .06, rep[2])[0], v: k.UV(rep[0], rep[1] + .06, rep[2])[1], r: 26, bas: () => { o.pris = true; o.cible = null; k.son('prend', u, .3); }, bouge: (p) => { const haut = borne((v - 40 - p.v) / 230, 0, 1), z = rep[2] + (Z + .12 - rep[2]) * haut, q = p.monde(z); o.cible = [q.x, Math.max(k.TABLE.y, q.y - .08), z]; o.zone.u = p.u; o.zone.v = p.v; }, haut: () => { o.pris = false; o.cible = null; const q = k.UV(rep[0], rep[1] + .06, rep[2]); o.zone.u = q[0]; o.zone.v = q[1]; } });
     o.zone = k.zones.find((z) => z.id === 'obj:bobine-' + id); return o; };
   const lueur = (g, forme, coul) => { const q = new T.Mesh(forme, new T.MeshBasicMaterial({ color: coul, transparent: true, opacity: 0, depthWrite: false })); g.add(q); return q; };
-  objet('tube', 590, 683, 3, (g) => { bloc([M(G.cylindre(.017, .17, 14, .008), '#cfe8ea', 'lisse', [0, .1, 0]), M(G.cylindre(.02, .022, 14, .004), '#8b8f9a', 'metal', [0, .012, 0]), M(G.cylindre(.02, .022, 14, .004), '#8b8f9a', 'metal', [0, .19, 0])], { ou: g, gras: 1.5 }); g.userData.l = lueur(g, new T.CylinderGeometry(.022, .022, .16, 16), 0x3dff7a); g.userData.l.position.y = .1; });
-  objet('ampoule', 642, 690, 2, (g) => { bloc([M(G.tour([[0, .03], [.022, .034], [.02, .062], [.047, .1, 'rond'], [.04, .14, 'rond'], [0, .155]], 20, .012), '#e8ecd8', 'lisse'), M(G.cylindre(.024, .04, 14, .005), '#a8894a', 'metal', [0, .02, 0])], { ou: g, gras: 1.6 }); g.userData.l = lueur(g, new T.SphereGeometry(.058, 18, 12), 0xffd45a); g.userData.l.position.y = .11; });
-  objet('fourchette', 704, 686, 1, (g) => { const f = [M(G.boite(.014, .12, .008, .004), '#c9d0dc', 'metal', [0, .06, 0]), M(G.boite(.055, .022, .008, .004), '#c9d0dc', 'metal', [0, .128, 0])]; for (let i = -1.5; i <= 1.5; i++) f.push(M(G.boite(.0075, .058, .006, .0025), '#c9d0dc', 'metal', [i * .016, .165, 0])); bloc(f, { ou: g, gras: 1.4 }); });
-  objet('cuillere', 756, 692, -1, (g) => { bloc([M(G.boite(.013, .12, .008, .004), '#c9d0dc', 'metal', [0, .06, 0]), M(G.boule(.03, .042, .012, 16), '#c9d0dc', 'metal', [0, .155, 0])], { ou: g, gras: 1.4 }); });
+  objet('tube', 704, 688, 3, (g) => { bloc([M(G.cylindre(.017, .17, 14, .008), '#cfe8ea', 'lisse', [0, .1, 0]), M(G.cylindre(.02, .022, 14, .004), '#8b8f9a', 'metal', [0, .012, 0]), M(G.cylindre(.02, .022, 14, .004), '#8b8f9a', 'metal', [0, .19, 0])], { ou: g, gras: 1.5 }); g.userData.l = lueur(g, new T.CylinderGeometry(.022, .022, .16, 16), 0x3dff7a); g.userData.l.position.y = .1; });
+  objet('ampoule', 732, 694, 2, (g) => { bloc([M(G.tour([[0, .03], [.022, .034], [.02, .062], [.047, .1, 'rond'], [.04, .14, 'rond'], [0, .155]], 20, .012), '#e8ecd8', 'lisse'), M(G.cylindre(.024, .04, 14, .005), '#a8894a', 'metal', [0, .02, 0])], { ou: g, gras: 1.6 }); g.userData.l = lueur(g, new T.SphereGeometry(.058, 18, 12), 0xffd45a); g.userData.l.position.y = .11; });
+  objet('fourchette', 761, 688, 1, (g) => { const f = [M(G.boite(.014, .12, .008, .004), '#c9d0dc', 'metal', [0, .06, 0]), M(G.boite(.055, .022, .008, .004), '#c9d0dc', 'metal', [0, .128, 0])]; for (let i = -1.5; i <= 1.5; i++) f.push(M(G.boite(.0075, .058, .006, .0025), '#c9d0dc', 'metal', [i * .016, .165, 0])); bloc(f, { ou: g, gras: 1.4 }); });
+  objet('cuillere', 789, 694, -1, (g) => { bloc([M(G.boite(.013, .12, .008, .004), '#c9d0dc', 'metal', [0, .06, 0]), M(G.boule(.03, .042, .012, 16), '#c9d0dc', 'metal', [0, .155, 0])], { ou: g, gras: 1.4 }); });
   const s = { proche: null, doigt: null, boude: 0, choix: null, fort: 0 };
   const cibles = [[398, 296], [628, 236], [604, 430], [430, 512], [420, 188], [584, 524], [432, 392]].map(([u, v]) => P(u, v, -1.15));
   let tour = 0;
@@ -140,9 +140,9 @@ F.partie('bobine', (k) => {
       for (let i = 0; i < 3; i++) { const c = s.choix.pos[0] > sommet[0] ? [[410, 300], [420, 196], [436, 430]][i] : [[585, 232], [592, 428], [600, 180]][i]; a.push({ a: haut, b: P(c[0], c[1], -1.1), w: .65, amp: .6, branches: 1 }); } return a; }
     if (s.choix) { const b = bout(s.choix); a.push({ a: haut, b, w: 1.25, amp: .36, branches: 3 }, { a: haut, b, w: .8, amp: .55, branches: 1 }); a.push({ a: haut, b: cibles[liste[0]], w: .6 }); return a; }
     const d = etat.doigt; if (d && s.doigt && Math.hypot(d.u - u0, d.v - 311) > 45 && (d.v < 340 || Math.abs(d.u - u0) > 60)) { const q = d.monde(Z + .15); a.push({ a: haut, b: [q.x, q.y, q.z], w: 1.1, branches: 3 }, { a: haut, b: [q.x, q.y, q.z], w: .7, amp: .6 }); return a; }
-    /* la couronne : de courtes étincelles tout autour de la boule */
-    for (let i = 0; i < 6; i++) { const an = (i + k.hasard() * .7) / 6 * Math.PI * 2, r = L(k.al(38, 66) * (1 + s.fort * .3), Z); a.push({ a: haut, b: [haut[0] + Math.cos(an) * r, haut[1] + Math.sin(an) * r, haut[2]], w: .5, amp: .7, branches: 1 }); }
-    const nb = s.doigt ? 7 : 5 + Math.round(s.fort * 2); for (let i = 0; i < nb; i++) a.push({ a: i > 3 ? [x + l(36), y0 + (y1 - y0) * k.hasard(), Z + .06] : haut, b: cibles[liste[i % 7]], w: i < 2 ? 1.3 : .95, branches: i < 3 ? 2 : 1 });
+    /* la couronne : une gerbe de filaments ramifiés tout autour de la boule */
+    for (let i = 0; i < 13; i++) { const an = (i + k.hasard() * .9) / 13 * Math.PI * 2, r = L(k.al(34, 112) * (1 + s.fort * .3), Z); a.push({ a: haut, b: [haut[0] + Math.cos(an) * r, haut[1] + Math.sin(an) * r * .85, haut[2]], w: k.al(.42, .7), amp: .75, branches: 3 }); }
+    const nb = s.doigt ? 7 : 5 + Math.round(s.fort * 2); for (let i = 0; i < nb; i++) a.push({ a: i > 3 ? [x + l(36), y0 + (y1 - y0) * k.hasard(), Z + .06] : haut, b: cibles[liste[i % 7]], w: i < 2 ? 1.05 : .8, branches: i < 3 ? 2 : 1 });
     return a;
   });
   k.zone({ id: 'obj:bobine', prio: 1, u0: 462, v0: 290, u1: 550, v1: 540, bas: () => { s.doigt = true; k.son('crepite', u0, .7); k.dire('menace', { u: u0 }); }, bouge: () => {}, haut: () => { s.doigt = false; } });
@@ -162,7 +162,7 @@ F.partie('alambic', (k) => {
   /* la panse */
   const corps = new T.Group(); corps.position.set(x0, y0, Z); k.scene.add(corps);
   const prof = [[0, 594], [52, 592], [78, 568], [84, 540], [76, 508], [52, 486], [30, 472], [23, 460], [25, 450], [36, 436], [40, 420], [34, 401], [18, 388], [11, 374], [0, 369]].map(([r, v], i) => [l(r), l(v0 - v), i > 1 && i < 13 ? 'rond' : undefined]);
-  const c = [M(G.tour(prof, 36, .012), cu, 'metal'), M(G.tore(l(82), l(5.5), 8, 40), cuF, 'metal', rel(u0, 540), [Math.PI / 2, 0, 0]), M(G.tore(l(25), l(5), 8, 28), '#e9b53c', 'metal', rel(u0, 456), [Math.PI / 2, 0, 0]), M(G.boule(l(12)), '#e9b53c', 'metal', rel(u0, 366))];
+  const c = [M(G.tour(prof, 22, .012), cu, 'metal'), M(G.tore(l(82), l(5.5), 6, 28), cuF, 'metal', rel(u0, 540), [Math.PI / 2, 0, 0]), M(G.tore(l(25), l(5), 8, 28), '#e9b53c', 'metal', rel(u0, 456), [Math.PI / 2, 0, 0]), M(G.boule(l(12)), '#e9b53c', 'metal', rel(u0, 366))];
   for (let i = -4; i <= 4; i++) { const a = i * .34; c.push(M(G.rivet(l(4.2)), '#f0c060', 'metal', [Math.sin(a) * l(83), l(v0 - 540) - l(9), Math.cos(a) * l(83)], [Math.PI / 2, 0, -a])); }
   /* le col de cygne et le bec, à gauche ; le raccord à droite */
   c.push(M(G.tube([rel(u0 - 20, 410), rel(628, 394), rel(604, 408), rel(590, 430, .08)], (t) => l(14 - t * 7), 24, 14), cu, 'metal'), M(G.tore(l(8), l(3.5), 8, 20), '#e9b53c', 'metal', rel(590, 430, .08), [Math.PI / 2 - .25, .2, 0]));
@@ -175,17 +175,17 @@ F.partie('alambic', (k) => {
   const yeux = [], joues = [], sourcils = [];
   for (const s of [-1, 1]) {
     const o = new T.Group(); o.position.set(...face(u0 + s * 27, 522, .004)); corps.add(o);
-    bloc([M(G.boule(l(15), l(16), l(9)), '#fff6e2', 'lisse', [0, 0, 0])], { ou: o, gras: 2 });
-    const pup = new T.Group(); pup.position.z = l(9); o.add(pup); bloc([nu(M(G.boule(l(6), l(7), l(3)), '#1c0e16', 'lisse')), nu(M(G.boule(l(2)), E('#ffffff', 'lumineux'), null, [l(2.4), l(2.6), l(3)]))], { ou: pup });
+    bloc([M(G.boule(l(15), l(16), l(9), 14), '#fff6e2', 'lisse', [0, 0, 0])], { ou: o, gras: 2 });
+    const pup = new T.Group(); pup.position.z = l(9); o.add(pup); bloc([nu(M(G.boule(l(6), l(7), l(3), 10), '#1c0e16', 'lisse')), nu(M(G.boule(l(2), l(2), l(2), 8), E('#ffffff', 'lumineux'), null, [l(2.4), l(2.6), l(3)]))], { ou: pup });
     const pau = new T.Group(); pau.position.set(0, l(15), l(5)); o.add(pau); bloc([M(G.boite(l(36), l(13), l(14), l(5)), '#8c4526', 'metal', [0, -l(3), 0])], { ou: pau, gras: 1.5 });
     const sc = new T.Group(); sc.position.set(...face(u0 + s * 28, 497, .012)); corps.add(sc); bloc([M(G.tube([[-l(16), 0, 0], [0, l(3), l(3)], [l(16), 0, 0]], l(5), 10, 8), '#5a2a1c', 'poil')], { ou: sc, gras: 1.5 });
     yeux.push({ o, pup, pau }); sourcils.push({ g: sc, s });
-    const j = new T.Group(); j.position.set(...face(u0 + s * 53, 550, -l(9))); corps.add(j); bloc([M(G.boule(l(19), l(16), l(12)), '#b85e3a', 'metal')], { ou: j, gras: 1.6 }); joues.push({ g: j, s });
+    const j = new T.Group(); j.position.set(...face(u0 + s * 53, 550, -l(9))); corps.add(j); bloc([M(G.boule(l(19), l(16), l(12), 14), '#b85e3a', 'metal')], { ou: j, gras: 1.6 }); joues.push({ g: j, s });
   }
   const bouche = new T.Group(); bouche.position.set(...face(u0, 560, .006)); corps.add(bouche);
   const moue = trait([[-l(22), -l(6), -l(3)], [-l(8), l(3), l(2)], [l(8), l(3), l(2)], [l(22), -l(6), -l(3)]], l(4)); bouche.add(moue);
   const o_ = new T.Group(); bouche.add(o_); bloc([nu(M(G.boule(l(15), l(17), l(6)), '#2a0d16', 'lisse')), M(G.tore(l(16), l(3.6), 8, 24), '#96532f', 'metal', [0, 0, l(3)])], { ou: o_, gras: 1.4 }); o_.visible = false;
-  const nez = new T.Group(); nez.position.set(...face(u0, 540, .006)); corps.add(nez); bloc([M(G.boule(l(10), l(8), l(9)), '#b85e3a', 'metal')], { ou: nez, gras: 1.6 });
+  const nez = new T.Group(); nez.position.set(...face(u0, 540, .006)); corps.add(nez); bloc([M(G.boule(l(10), l(8), l(9), 12), '#b85e3a', 'metal')], { ou: nez, gras: 1.6 });
   k.ombre(x0, .815, Z + .05, l(85), .2);
   const s = { grogne: 0, chat: 0, plein: 0, etern: 0, parle: 4, joue: 0, goutte: -1, atch: 0 };
   const vapeur = (u, v, n, vx, vy, r) => { for (let i = 0; i < n; i++) { const p = P(u, v, .08); k.bouffee({ x: p[0], y: p[1], z: p[2], vx: vx + k.al(-.12, .12), vy: vy + k.al(-.08, .12), r: r * k.al(.7, 1.3), gonfle: 1.3, vie: k.al(.7, 1.4), couleur: '#c2bccb' }); } };
@@ -219,7 +219,7 @@ F.partie('alambic', (k) => {
 F.partie('cadran', (k) => {
   const { T, G, M, W, L, bloc, nu, etat } = k, Z = -1.16, u0 = 816, v0 = 344, R_ = 96, l = (px) => L(px, Z), c = W(u0, v0, Z);
   const face = k.toile(512, 512, (g) => { const m = 256;
-    g.fillStyle = '#efe4c4'; g.beginPath(); g.arc(m, m, 254, 0, 7); g.fill();
+    g.fillStyle = '#ddcd9c'; g.beginPath(); g.arc(m, m, 254, 0, 7); g.fill(); { const a = PC.hasard(5); for (let i = 0; i < 60; i++) { g.fillStyle = 'rgba(120,85,40,.10)'; g.beginPath(); g.arc(a() * 512, a() * 512, 4 + a() * 34, 0, 7); g.fill(); } }
     const sect = (a0, a1, coul) => { g.fillStyle = coul; g.beginPath(); g.arc(m, m, 214, a0, a1); g.arc(m, m, 108, a1, a0, true); g.closePath(); g.fill(); };
     const D = Math.PI / 180; sect(150 * D, 215 * D, '#3fae3f'); sect(215 * D, 248 * D, '#9fce5a'); sect(248 * D, 292 * D, '#eee1a0'); sect(292 * D, 325 * D, '#f09a4a'); sect(325 * D, 390 * D, '#d8323a');
     g.strokeStyle = '#1b1420'; g.lineCap = 'round'; for (let i = 0; i <= 40; i++) { const a = (150 + i * 6) * D, gr = i % 5 === 0; g.lineWidth = gr ? 9 : 4; g.beginPath(); g.moveTo(m + Math.cos(a) * 214, m + Math.sin(a) * 214); g.lineTo(m + Math.cos(a) * (gr ? 170 : 190), m + Math.sin(a) * (gr ? 170 : 190)); g.stroke(); }
@@ -227,9 +227,9 @@ F.partie('cadran', (k) => {
     const tete = (x, y, fou) => { g.lineWidth = 6; g.fillStyle = fou ? '#d8323a' : '#3fae3f'; g.beginPath(); g.arc(x, y, 34, 0, 7); g.fill(); g.stroke(); g.fillStyle = '#1b1420'; if (fou) { g.beginPath(); g.arc(x - 11, y - 7, 9, 0, 7); g.arc(x + 13, y - 9, 5, 0, 7); g.fill(); g.beginPath(); g.moveTo(x - 18, y + 12); for (let i = 1; i <= 6; i++) g.lineTo(x - 18 + i * 6, y + 12 + (i % 2 ? 9 : 0)); g.stroke(); for (let i = -2; i <= 2; i++) { g.beginPath(); g.moveTo(x + i * 12, y - 34); g.lineTo(x + i * 19, y - 56); g.stroke(); } } else { g.beginPath(); g.arc(x - 12, y - 6, 5, 0, 7); g.arc(x + 12, y - 6, 5, 0, 7); g.fill(); g.beginPath(); g.arc(x, y + 2, 17, .5, 2.64); g.stroke(); } };
     tete(m - 92, m + 124, false); tete(m + 92, m + 124, true);
     g.lineWidth = 6; g.beginPath(); g.arc(m, m, 248, 0, 7); g.stroke(); });
-  const corps = [M(G.cylindre(l(R_ + 13), .09, 44, .012), '#77707c', 'metal', [c[0], c[1], Z - .05], [Math.PI / 2, 0, 0]), M(G.tore(l(R_ + 3), l(12), 12, 52), '#8d93a3', 'metal', c), M(G.tore(l(R_ + 17), l(4), 8, 52), '#8a8290', 'metal', [c[0], c[1], Z - .02])];
+  const corps = [M(G.cylindre(l(R_ + 13), .09, 44, .012), '#3c3834', 'metal', [c[0], c[1], Z - .05], [Math.PI / 2, 0, 0]), M(G.tore(l(R_ + 3), l(12), 12, 52), '#55524c', 'metal', c), M(G.tore(l(R_ + 17), l(4), 8, 52), '#403c38', 'metal', [c[0], c[1], Z - .02])];
   for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2 + .39; corps.push(M(G.rivet(l(4.5)), '#e9b53c', 'metal', [c[0] + Math.cos(a) * l(R_ + 3), c[1] + Math.sin(a) * l(R_ + 3), Z + l(12)], [Math.PI / 2, 0, 0])); }
-  corps.push(M(G.cylindre(l(16), l(20), 16, .004), '#c3c8d4', 'metal', W(u0 - 82, v0 - 76, Z - .02), [0, 0, .82]), M(G.tore(l(13), l(4), 8, 20), '#c3c8d4', 'metal', W(u0 - 92, v0 - 86, Z - .02), [0, 0, .82]));
+  corps.push(M(G.cylindre(l(16), l(20), 16, .004), '#6a665e', 'metal', W(u0 - 82, v0 - 76, Z - .02), [0, 0, .82]), M(G.tore(l(13), l(4), 8, 20), '#6a665e', 'metal', W(u0 - 92, v0 - 86, Z - .02), [0, 0, .82]));
   bloc(corps, { gras: 2.6 });
   k.plan(face, l(R_) * 2, l(R_) * 2, [c[0], c[1], Z + .012]);
   const ag = new T.Group(); ag.position.set(c[0], c[1], Z + .04); k.scene.add(ag);

@@ -27,7 +27,7 @@ F.creer = function (opts) {
   const hasard = PC.hasard(1234), al = (a, b) => a + (b - a) * hasard();
   const E = (c, m, o) => FC.encre(Object.assign({ couleur: c, matiere: m || 'lisse' }, o));
   const M = (g, c, m, p, r, e) => FC.maille(g, typeof c === 'string' ? E(c, m) : c, p, r, e);
-  const bloc = (enfants, o) => { const g = new T.Group(); for (const e of enfants) if (e) g.add(e); o = o || {}; const et = FC.etatNeutre(); et.gras = o.gras || 2.1; et.graine = hasard(); FC.encrer(g, { etat: et }); if (o.ou) o.ou.add(g); else (o.mobile ? scene : sceneFixe).add(g); return g; };
+  const bloc = (enfants, o) => { const g = new T.Group(); for (const e of enfants) if (e) g.add(e); o = o || {}; const et = FC.etatNeutre(); et.gras = o.gras || 2.1; et.graine = hasard(); FC.encrer(g, { etat: et }); if (k.peinture) k.peinture.peindre(g); if (o.ou) o.ou.add(g); else (o.mobile ? scene : sceneFixe).add(g); return g; };
   const nu = (m) => { m.userData.sansTrait = true; return m; };
 
   /* ── état commun ── */
@@ -57,46 +57,43 @@ F.creer = function (opts) {
   const ombreTex = k.toile(64, 64, (c) => { const g = c.createRadialGradient(32, 32, 4, 32, 32, 31); g.addColorStop(0, 'rgba(12,6,14,.75)'); g.addColorStop(.6, 'rgba(12,6,14,.45)'); g.addColorStop(1, 'rgba(12,6,14,0)'); c.fillStyle = g; c.fillRect(0, 0, 64, 64); });
   k.ombre = (x, y, z, rx, rz, mobile) => { const q = k.plan(ombreTex, rx * 2.6, rz * 2.6, [x, y + .003, z], { melange: true, ou: mobile ? effets : poses }); q.rotation.x = -Math.PI / 2; q.renderOrder = -5; return q; };
 
-  /* ── bouffées (fumée, vapeur, mousse, gouttes) : boules d'encre en lot, une seule réserve ── */
-  const bouffees = [], boule = G.boule(1, 1, 1, 10);
-  const reserve = {};
-  k.bouffee = (o) => { const cle = o.couleur; let pile = reserve[cle] || (reserve[cle] = []); let m = pile.pop(); if (!m) { if (bouffees.length > 34) return null; m = bloc([FC.maille(boule, E(cle, 'lisse', { brillance: .3 }))], { gras: 1.5, mobile: true }); } m.visible = true; const b = Object.assign({ m, t: 0, vie: 1.2, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, r: .03, g: 0, cle, gonfle: 1 }, o); bouffees.push(b); m.position.set(b.x, b.y, b.z); m.scale.setScalar(.001); return b; };
-  avance.push((dt) => { for (let i = bouffees.length - 1; i >= 0; i--) { const b = bouffees[i]; b.t += dt; if (b.t >= b.vie || (b.sol != null && b.y < b.sol && b.vy < 0)) { b.m.visible = false; reserve[b.cle].push(b.m); bouffees.splice(i, 1); if (b.fin) b.fin(b); continue; } b.vy += b.g * dt; b.x += b.vx * dt; b.y += b.vy * dt; b.z += b.vz * dt; const f = b.t / b.vie, s = b.r * Math.min(1, f * 6) * (b.gonfle > 0 ? 1 + f * b.gonfle : 1) * (f > .7 ? (1 - f) / .3 : 1); b.m.position.set(b.x, b.y, b.z); b.m.scale.set(s, s * (b.etire || 1), s); } });
-
   /* ── le verre : le nuanceur de pc-verres, qui compte en centimètres ; on lui prête une caméra cent fois plus grande ── */
   const camCm = new T.PerspectiveCamera(), ecran = new T.Vector2(1280, 800), lots = [];
   const Vv = { gl, persp: camCm, camera: { oeil: camCm.position }, U: { uEcran: { value: ecran } } };
-  k.apresOpaque = [() => { camCm.position.copy(camera.position).multiplyScalar(100); camCm.quaternion.copy(camera.quaternion); camCm.updateMatrixWorld(true); camCm.projectionMatrix.copy(camera.projectionMatrix); camCm.projectionMatrix.elements[14] *= 100; camCm.fov = 2 * Math.atan(1 / camera.projectionMatrix.elements[5]) * 180 / Math.PI;
-    ecran.set(vueI.l * (etat.dpr || 1), vueI.h * (etat.dpr || 1)); PC.verre.regler({ trait: 2.3 * Math.max(.75, FC.U.uPx.value), encre: [.09, .06, .11] }); for (const l of lots) if (!l.cache) l.lot.dessiner(Vv, 'tout', 0); }];
-  /* pose : { modele, x, y, z (m, pied), h (hauteur en m), liquide, rz } */
-  k.verres = (poses, cotes) => { const o = { lot: PC.verre.lot(poses.map((q) => Object.assign({}, q, { x: q.x * 100, y: q.y * 100, z: q.z * 100, ech: undefined })).map((q, i) => Object.assign(q, { ech: poses[i].h * 100 / PC.verres[q.modele].h })), cotes || 28) }; lots.push(o); return o; };
-  /* les bulles : toutes en un seul appel */
-  const NB = 90, bulles = [], bulleTex = k.toile(32, 32, (c) => { c.fillStyle = '#fff'; c.beginPath(); c.arc(16, 16, 13, 0, 7); c.fill(); c.strokeStyle = 'rgba(30,14,36,.9)'; c.lineWidth = 4; c.stroke(); });
-  const mb = k.matPeinte(bulleTex, {}); mb.vertexShader = 'varying vec2 u;varying vec3 c;void main(){u=uv;c=instanceColor;gl_Position=projectionMatrix*modelViewMatrix*instanceMatrix*vec4(position,1.);}'; mb.fragmentShader = 'uniform sampler2D t;uniform vec3 uL;varying vec2 u;varying vec3 c;void main(){vec4 q=texture2D(t,u);if(q.a<.5)discard;gl_FragColor=vec4(q.rgb*mix(c,vec3(1.),.25)*uL,1.);}';
-  const ib = new T.InstancedMesh(new T.PlaneGeometry(2, 2), mb, NB), mm = new T.Matrix4(), cc = new T.Color(); ib.frustumCulled = false; for (let i = 0; i < NB; i++) ib.setColorAt(i, cc); ib.count = 0; scene.add(ib);
-  k.bulle = (o) => { if (bulles.length < NB) bulles.push(Object.assign({ t: 0, coul: new T.Color().setStyle(o.couleur, T.LinearSRGBColorSpace) }, o)); };
-  avance.push((dt) => { let n = 0; for (let i = bulles.length - 1; i >= 0; i--) { const b = bulles[i]; b.t += dt; if (b.t >= b.vie) { bulles.splice(i, 1); continue; } b.y += b.vy * dt; mm.makeScale(b.r, b.r, 1).setPosition(b.x + Math.sin(b.t * 9 + i) * .002, b.y, b.z); ib.setMatrixAt(n, mm); ib.setColorAt(n, b.coul); n++; } ib.count = n; ib.instanceMatrix.needsUpdate = true; ib.instanceColor.needsUpdate = true; });
+  k.camCm = camCm; k.gl = gl;
+  const majCm = (cam) => { camCm.position.copy(cam.position).multiplyScalar(100); camCm.quaternion.copy(cam.quaternion); camCm.updateMatrixWorld(true); camCm.projectionMatrix.copy(cam.projectionMatrix); camCm.projectionMatrix.elements[14] *= 100; camCm.fov = 2 * Math.atan(1 / cam.projectionMatrix.elements[5]) * 180 / Math.PI;
+    ecran.set(vueI.l * (etat.dpr || 1), vueI.h * (etat.dpr || 1)); PC.verre.regler({ trait: 2.3 * Math.max(.75, FC.U.uPx.value), encre: [.09, .06, .11] }); };
+  const verresImmobiles = () => { majCm(camera); for (const l of lots) if (!l.vivant && !l.cache) l.lot.dessiner(Vv, 'tout', 0); };
+  const verresVivants = () => { majCm(camera); const loin = etat.vue && etat.vue.f > .9; for (const l of lots) if (l.vivant && !l.cache && !(loin && !l.pres)) l.lot.dessiner(Vv, 'tout', 0); };
+  /* pose : { modele, x, y, z (m, pied), h (hauteur en m), liquide } ; vivant : quelque chose bouge derrière, on le repeint à chaque image */
+  k.verres = (poses, cotes, vivant) => { const o = { vivant: !!vivant, lot: PC.verre.lot(poses.map((q, i) => Object.assign({}, q, { x: q.x * 100, y: q.y * 100, z: q.z * 100, ech: q.h * 100 / PC.verres[q.modele].h })), cotes || 22) }; lots.push(o); k.garde.sale = true; return o; };
   /* la construction se fait par tranches : on rend la main entre deux, et on annonce où l'on en est */
-  const parties = {};
+  const parties = {}; k.parties = parties;
   const batir = async () => {
     const n = F.parties.length + 2, souffle = async (i) => { if (PC.prepare) PC.prepare('repaire', i, n); await new Promise((ok) => setTimeout(ok, 0)); };
     rep.temps = []; let t0 = performance.now(); const note = (nom) => { rep.temps.push([nom, Math.round(performance.now() - t0)]); };
-    await souffle(0); t0 = performance.now(); FC.preparerEncre(); note('encre'); await souffle(1); t0 = performance.now(); await decor(k, async () => { note('decor'); await souffle(1); t0 = performance.now(); }); note('decor');
+    await souffle(0); t0 = performance.now(); FC.preparerEncre(); note('encre'); await souffle(1); const mur = await k.image('mur-repaire').catch(() => null); t0 = performance.now(); k.peinture = await F.matieres(k, mur, () => souffle(1)); note('matieres'); await souffle(1); t0 = performance.now(); await decor(k, async () => { note('decor'); await souffle(1); t0 = performance.now(); }); note('decor');
     let i = 2; for (const p of F.parties) { await souffle(i++); t0 = performance.now(); parties[p.nom] = p.fn(k); note(p.nom); }
     lumiere(k);
     await Promise.all(k.attentes); await souffle(n); k.garde.sale = true; if (PC.prepare) PC.prepare(null); return rep;
   };
 
   /* ── écran ── */
-  const vueI = { u0: 0, v0: 0, s: 1, l: IL, h: IH };
+  const vueI = { u0: 0, v0: 0, s: 1, l: IL, h: IH }, base = { u0: 0, v0: 0, s: 1 };
+  /* la vue de près (au téléphone) : la même image, une fenêtre plus petite */
+  const PROCHES = { bocauxG: [96, 165, 330, 320], bocauxD: [958, 215, 1190, 525], tubes: [760, 500, 945, 672], plante: [1040, 430, 1245, 668], etagere: [180, 540, 1100, 815] };
+  const PROCHE_DE = { 'obj:oeil-poisson': 'bocauxG', 'obj:poulpe': 'bocauxG', 'obj:meduse': 'bocauxD', 'obj:patate': 'bocauxD', 'obj:cornichon': 'bocauxD', 'obj:cerveau': 'bocauxD', 'obj:tubes': 'tubes', 'obj:plante': 'plante', 'obj:ingredients': 'etagere' };
+  const fen = { f: 0, nom: null, r: null };
+  const fenetre = () => { const f = PC.doux(fen.f); let { u0, v0, s } = base; if (fen.r && f > 0) { const [a, b, c, d] = fen.r, s2 = Math.min(vueI.l / (c - a), vueI.h / (d - b)), u2 = (a + c) / 2 - vueI.l / s2 / 2, v2 = (b + d) / 2 - vueI.h / s2 / 2; s = base.s * Math.pow(s2 / base.s, f); u0 += (u2 - u0) * f; v0 += (v2 - v0) * f; } vueI.u0 = u0; vueI.v0 = v0; vueI.s = s; };
+  avance.push((dt) => { fen.f = Math.max(0, Math.min(1, fen.f + (fen.nom ? dt : -dt) / .35)); });
   function taille(l, h, dpr) {
     dpr = dpr || 1; let s = h / 795; if (l / s < 1180) s = l / 1180;
-    vueI.s = s; vueI.l = l; vueI.h = h; vueI.u0 = CU - l / s / 2; vueI.v0 = Math.max(8, 20 - (h / s - 795) * .3); if (h / s > 830) vueI.v0 = 416 - h / s / 2;
+    base.s = s; vueI.l = l; vueI.h = h; base.u0 = CU - l / s / 2; base.v0 = Math.max(8, 20 - (h / s - 795) * .3); if (h / s > 830) base.v0 = 416 - h / s / 2; fenetre();
     FC.U.uRes.value.set(l * dpr, h * dpr); FC.U.uPx.value = h * dpr / 800; etat.dpr = dpr;
   }
   const vis = () => new T.Vector3();
   function poserCamera() {
-    const v = etat.vue, s = vueI.s, n = .1, g = n / PF;
+    fenetre(); const v = etat.vue, s = vueI.s, n = .1, g = n / PF;
     camera.position.set(0, CY, CZ); camera.quaternion.identity();
     camera.projectionMatrix.makePerspective((vueI.u0 - CU) * g, (vueI.u0 + vueI.l / s - CU) * g, -(vueI.v0 - CV) * g, -(vueI.v0 + vueI.h / s - CV) * g, n, 40);
     if (v && v.f > 0) { /* gros plan : la caméra glisse vers la vue demandée (échiquier) */
@@ -104,7 +101,6 @@ F.creer = function (opts) {
       for (let i = 0; i < 16; i++) camera.projectionMatrix.elements[i] = a.elements[i] * (1 - f) + b.projectionMatrix.elements[i] * f;
       const d = new T.PerspectiveCamera(); d.position.set(...v.pos); d.lookAt(...v.cible); camera.position.lerp(d.position, f); camera.quaternion.slerp(d.quaternion, f);
     }
-    if (etat.secousse > .001) { camera.position.x += Math.sin(etat.t * 47) * .012 * etat.secousse; camera.position.y += Math.sin(etat.t * 61) * .010 * etat.secousse; }
     camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert(); camera.updateMatrixWorld(true);
   }
   let reste = 0;
@@ -114,29 +110,34 @@ F.creer = function (opts) {
     poserCamera();
     FC.U.uT.value = etat.t; FC.U.uCam.value.copy(camera.position);
   }
-  /* ── le décor gardé : couleur et profondeur, recopiées à chaque image ── */
-  let cible = null, cleG = '';
+  /* ── le décor gardé : couleur et profondeur, recopiées à chaque image ; la secousse et la pénombre se font à la recopie ── */
+  let cible = null, cleG = '', noirG = 0, tAvant = 0;
   const tri = new T.BufferGeometry(); tri.setAttribute('position', new T.Float32BufferAttribute([-1, -1, 0, 3, -1, 0, -1, 3, 0], 3));
-  const copie = new T.Mesh(tri, new T.ShaderMaterial({ uniforms: { c: { value: null }, z: { value: null } }, depthTest: true, depthFunc: T.AlwaysDepth, depthWrite: true,
-    vertexShader: 'varying vec2 u;void main(){u=position.xy*.5+.5;gl_Position=vec4(position.xy,0.,1.);}', fragmentShader: 'uniform sampler2D c,z;varying vec2 u;void main(){gl_FragColor=texture2D(c,u);gl_FragDepth=texture2D(z,u).r;}' })), sceneCopie = new T.Scene();
+  const copie = new T.Mesh(tri, new T.ShaderMaterial({ uniforms: { c: { value: null }, z: { value: null }, d: { value: new T.Vector2() }, f: { value: 1 } }, depthTest: true, depthFunc: T.AlwaysDepth, depthWrite: true,
+    vertexShader: 'varying vec2 u;void main(){u=position.xy*.5+.5;gl_Position=vec4(position.xy,0.,1.);}', fragmentShader: 'uniform sampler2D c,z;uniform vec2 d;uniform float f;varying vec2 u;void main(){gl_FragColor=vec4(texture2D(c,u+d).rgb*f,1.);gl_FragDepth=texture2D(z,u+d).r;}' })), sceneCopie = new T.Scene();
   copie.frustumCulled = false; sceneCopie.add(copie);
   const taillePx = new T.Vector2();
-  const peindreFixe = () => { gl.clear(); gl.render(sceneFixe, camera); gl.render(poses, camera); };
+  const peindreFixe = () => { gl.clear(); gl.render(sceneFixe, camera); gl.render(poses, camera); verresImmobiles(); };
   function dessiner() {
     if (!FC.U.uTrame.value) return;
     const ac = gl.autoClear; gl.autoClear = false; gl.setClearColor(0x0d0a12, 1);
-    const bouge = etat.secousse > .001 || (etat.vue && etat.vue.f > 0);
-    if (bouge || k.sansGarde) { gl.setRenderTarget(null); peindreFixe(); cleG = ''; }
+    const N = PC.nappe, dtN = Math.min(.1, etat.t - tAvant); tAvant = etat.t; if (N && N.pret && dtN > 0) { majCm(camera); N.avancer(dtN); }
+    const transit = (etat.vue && etat.vue.f > 0 && etat.vue.f < 1) || (fen.f > 0 && fen.f < 1);
+    const sx = etat.secousse > .001 ? Math.sin(etat.t * 47) * .004 * etat.secousse : 0, sy = etat.secousse > .001 ? Math.sin(etat.t * 61) * .006 * etat.secousse : 0;
+    if (transit || k.sansGarde) { gl.setRenderTarget(null); peindreFixe(); cleG = ''; }
     else {
       gl.getDrawingBufferSize(taillePx);
       if (!cible || cible.width !== taillePx.x || cible.height !== taillePx.y) { if (cible) { cible.depthTexture.dispose(); cible.dispose(); } cible = new T.WebGLRenderTarget(taillePx.x, taillePx.y, { samples: 4, depthTexture: new T.DepthTexture(taillePx.x, taillePx.y), minFilter: T.NearestFilter, magFilter: T.NearestFilter, generateMipmaps: false }); copie.material.uniforms.c.value = cible.texture; copie.material.uniforms.z.value = cible.depthTexture; cleG = ''; }
-      const cle = [Math.round(etat.noir * 10), vueI.u0, vueI.v0, vueI.s].join();
-      if (cle !== cleG || k.garde.sale) { gl.setRenderTarget(cible); peindreFixe(); cleG = cle; k.garde.sale = false; rep.repeints++; }
+      const cle = [vueI.u0, vueI.v0, vueI.s, etat.vue ? etat.vue.f : 0].join();
+      if (cle !== cleG || k.garde.sale) { gl.setRenderTarget(cible); peindreFixe(); cleG = cle; noirG = etat.noir; k.garde.sale = false; rep.repeints++; }
+      copie.material.uniforms.d.value.set(sx, sy); copie.material.uniforms.f.value = (1 - etat.noir * .6) / (1 - noirG * .6);
       gl.setRenderTarget(null); gl.clear(); gl.render(sceneCopie, camera);
     }
-    gl.render(scene, camera);
-    for (const fn of k.apresOpaque || []) fn(gl, camera, vueI);
+    camera.projectionMatrix.elements[8] += sx * 2; camera.projectionMatrix.elements[9] += sy * 2;
+    gl.render(scene, camera); verresVivants();
+    if (N && N.pret) { majCm(camera); N.dessiner(); }
     gl.render(effets, camera); gl.autoClear = ac;
+    camera.projectionMatrix.elements[8] -= sx * 2; camera.projectionMatrix.elements[9] -= sy * 2;
   }
   /* ── le doigt, en pixels de l'image de conception ── */
   let tenue = null, dernier = null;
@@ -160,12 +161,16 @@ F.creer = function (opts) {
   }
   function pointeur(type, x, y) {
     const p = point(x, y);
-    if (type === 'bas') { etat.doigt = p; const z = touche(p); p.t0 = etat.t; dernier = p; if (z) { tenue = z; z.d0 = p; if (z.bas) z.bas(p); k.dire('vu', { id: z.id }); } return z ? z.id : null; }
+    if (type === 'bas') { etat.doigt = p; const z = touche(p); p.t0 = etat.t; dernier = p;
+      /* sur un petit écran, le premier toucher rapproche ; un toucher à côté fait reculer */
+      const ou = z && PROCHE_DE[z.id];
+      if (!(etat.vue && etat.vue.actif)) { if (ou && base.s < .62 && fen.nom !== ou) { fen.nom = ou; fen.r = PROCHES[ou]; tenue = null; etat.doigt = null; return 'proche:' + ou; } if (fen.nom && (!z || (ou !== fen.nom && !(fen.nom === 'etagere' && /melang|ingred/.test(z.id))))) { fen.nom = null; if (!z || ou) { tenue = null; etat.doigt = null; return 'recule'; } } }
+      if (z) { tenue = z; z.d0 = p; if (z.bas) z.bas(p); k.dire('vu', { id: z.id }); } return z ? z.id : null; }
     if (type === 'bouge') { etat.doigt = p; if (tenue && tenue.bouge) tenue.bouge(p, tenue.d0, dernier); else if (!tenue && etat.glisse) etat.glisse(p); dernier = p; return tenue ? tenue.id : null; }
     const z = tenue; tenue = null; etat.doigt = null; if (z && z.haut) z.haut(p, z.d0, Math.hypot(p.x - z.d0.x, p.y - z.d0.y) < 12); return z ? z.id : null;
   }
   const rep = { scene, sceneFixe, poses, effets, camera, etat, k, parties, taille, pas, dessiner, pointeur, vueI, repeints: 0,
-    versEcran: (u, v) => [(u - vueI.u0) * vueI.s, (v - vueI.v0) * vueI.s],
+    versEcran: (u, v) => [(u - vueI.u0) * vueI.s, (v - vueI.v0) * vueI.s], fen, base, lots,
     pret: null,
     detruire: () => { if (cible) cible.dispose(); for (const s of [sceneFixe, poses, scene, effets]) s.traverse((o) => { if (o.geometry) o.geometry.dispose(); }); } };
   taille(1280, 800, 1); poserCamera();
@@ -211,14 +216,15 @@ F.partie('fioles', (k) => {
   pose(et.gb, 'fou-erlen', 122, 94, violet, .4); pose(et.gb, 'fou-col', 178, 108, vert, .42); pose(et.gb, 'fou-erlen', 226, 82, violet, .36);
   pose(et.gb, 'fou-pot', 265, 42, ambre, .7, true);
   pose(et.db, 'fou-erlen', 988, 62, vert2, .5, true); pose(et.gh, 'fou-pot', 284, 40, ambre, .6, true);
-  k.verres(poses, 26);
+  k.verres(poses.slice(0, 3), 22, true).pres = true; k.verres(poses.slice(3), 20);
   k.bloc(bouchons, { gras: 1.6 });
   k.avance((dt, e) => {
     for (const f of fioles) {
       f.secoue = Math.max(0, f.secoue - dt); f.bulle -= dt * (1 + f.secoue * 8) * (1 + e.demesure * 2);
       f.lueur.material.uniforms.uA.value = (.22 + .08 * Math.sin(e.t * 1.6 + f.phase) + f.secoue * .12) * (1 + e.noir * .8);
       if (f.bulle < 0) { f.bulle = f.mousse ? al(.14, .4) : al(.5, 1.6); const a = al(-.6, .6); k.bulle({ x: f.p[0] + a * f.r, y: f.p[1] + f.h * .06, z: f.p[2] + f.r * .75, vy: al(.05, .1), r: al(.004, .009), vie: f.h * f.n * .8 / .09, couleur: f.hex }); }
-      if (f.mousse || f.secoue > 0) { f.pouf -= dt * (1 + f.secoue * 4); if (f.pouf < 0) { f.pouf = al(.16, .34); k.bouffee({ x: f.p[0] + al(-.8, .8) * f.rc, y: f.p[1] + f.h + .005, z: f.p[2], vx: al(-.04, .04), vy: al(.03, .12 + e.demesure * .2), g: .02, r: al(.009, .02) * (1 + e.demesure * .5), gonfle: .5, vie: al(.8, 1.7), couleur: f.hex }); } }
+      if (f.mousse || f.secoue > 0) { f.pouf -= dt * (1 + f.secoue * 4); if (f.pouf < 0) { f.pouf = al(.16, .34); k.grain({ genre: 'mousse', x: f.p[0] + al(-.9, .9) * f.rc, y: f.p[1] + f.h + .005, z: f.p[2] + .01, vx: al(-.04, .04), vy: al(.02, .1 + e.demesure * .2), gy: .02, r: al(.01, .024) * (1 + e.demesure * .5), gonfle: .5, vie: al(.8, 1.7), couleur: f.hex });
+        if (k.hasard() < .25) k.grain({ genre: 'volute', x: f.p[0], y: f.p[1] + f.h + .03, z: f.p[2], vx: al(-.05, .05), vy: al(.08, .16), r: al(.018, .03), gonfle: 1.4, vie: al(1.2, 2), couleur: f.hex, a: .7 }); } }
     }
   });
   return { fioles };
@@ -228,10 +234,10 @@ F.partie('fioles', (k) => {
 function lumiere(k) {
   const U = k.FC.U, etat = k.etat, T = k.T;
   U.uSol.value.set(-.35, .72, .6).normalize();
-  const sol = [.50, .43, .34], ciel = [.24, .23, .33], bas = [.13, .09, .15];
+  const sol = [.84, .73, .52], ciel = [.46, .46, .42], bas = [.26, .23, .19];
   const lampes = k.lampes = [
-    { p: new T.Vector3(...k.W(626, 215, -.35)), c: [.52, .32, .10], f: 2.2 },  /* l'ampoule */
-    { p: new T.Vector3(...k.W(505, 315, -.8)), c: [.10, .24, .62], f: 1.6 },   /* la bobine */
+    { p: new T.Vector3(...k.W(626, 215, -.35)), c: [.46, .30, .08], f: 2.0 },  /* l'ampoule */
+    { p: new T.Vector3(...k.W(505, 315, -.8)), c: [.08, .20, .36], f: 1.0 },   /* la bobine */
     { p: new T.Vector3(...k.W(250, 620, .05)), c: [.08, .30, .03], f: .7 },    /* les fioles vertes */
     { p: new T.Vector3(...k.W(1045, 630, .1)), c: [.24, .06, .36], f: .7 },    /* les violettes */
   ];
@@ -246,11 +252,11 @@ function lumiere(k) {
 /* ═════════════════════════════ le décor ═════════════════════════════ */
 async function decor(k, respirer) {
   const { T, G, M, E, W, L, al, bloc, nu, TABLE, FC } = k;
-  const PIERRES = ['#605850', '#6b6257', '#534f4c', '#70665a', '#59504f', '#4d4949'];
+  const PIERRES = ['#86806a', '#948b72', '#76725f', '#9a9078', '#807862', '#6e6b5c'];
   const pierre = () => PIERRES[(k.hasard() * PIERRES.length) | 0];
   const pave = (l, h, p, c, x, y, z, rz, ry) => M(G.boite(l, h, p, Math.min(.025, h * .2)), c, 'pierre', [x, y, z], [al(-.015, .015), (ry || 0) + al(-.02, .02), (rz || 0) + al(-.012, .012)]);
   /* ── mur du fond : assises inégales, joints d'encre ── */
-  const Z = -1.45, fond = [nu(M(G.boite(7.6, 3.6, .05, .001), '#2b2530', 'lisse', [0, 1.6, Z - .09]))];
+  const Z = -1.45, fond = [nu(M(G.boite(7.6, 3.6, .05, .001), '#262218', 'lisse', [0, 1.6, Z - .09]))];
   for (let y = 0, r = 0; y < 3.15; r++) { const h = al(.15, .2); for (let x = -3.6 + (r % 2) * .15; x < 3.6;) { const l = al(.24, .46); fond.push(pave(l - .014, h - .014, .1, pierre(), x + l / 2, y + h / 2, Z - .05 + al(-.012, .012))); x += l; } y += h; }
   bloc(fond, { gras: 1.7 }); await respirer();
   /* ── la voûte : claveaux à l'avant, intrados qui file vers le fond ── */
@@ -273,7 +279,7 @@ async function decor(k, respirer) {
     const dec = j % 2 ? .5 : 0, a0 = Math.max(-.22, (i - dec) / nb * Math.PI) , a1 = Math.min(Math.PI + .22, (i + 1 - dec) / nb * Math.PI + (i === nb - 1 ? .2 : 0));
     const f0 = j / nz, f1 = (j + 1) / nz, P = (a, f, g) => { const A = AV + (AF - AV) * f + g, B = BV + (BF - BV) * f + g, q = ell(a, A, B); return [q[0], q[1], ZV - .06 + (Z - ZV + .06) * f]; };
     intrados.push(dalle([P(a0 + .008, f0 + .015, 0), P(a1 - .008, f0 + .015, 0), P(a1 - .008, f1 - .015, 0), P(a0 + .008, f1 - .015, 0)], pierre()));
-    joints.push(dalle([P(a0, f0, .02), P(a1, f0, .02), P(a1, f1, .02), P(a0, f1, .02)], '#211c28'));
+    joints.push(dalle([P(a0, f0, .02), P(a1, f0, .02), P(a1, f1, .02), P(a0, f1, .02)], '#242018'));
   }
   bloc(joints.concat(intrados)); await respirer();
   /* parois de l'intrados sous la naissance */
@@ -282,7 +288,7 @@ async function decor(k, respirer) {
   bloc(parois);
   /* ── sol ── */
   const sol = [];
-  for (let z = -1.4; z < 1.4; z += .36) for (let x = -3.4 + al(0, .2); x < 3.4;) { const l = al(.34, .6); sol.push(M(G.boite(l - .016, .08, .344, .018), k.hasard() > .5 ? '#4a4248' : '#544a4a', 'pierre', [x + l / 2, -.045, z])); x += l; }
+  for (let z = -1.4; z < 1.4; z += .36) for (let x = -3.4 + al(0, .2); x < 3.4;) { const l = al(.34, .6); sol.push(M(G.boite(l - .016, .08, .344, .018), k.hasard() > .5 ? '#5a5444' : '#645c4a', 'pierre', [x + l / 2, -.045, z])); x += l; }
   bloc(sol, { gras: 1.6 }); await respirer();
 
   /* la pénombre des bords : la lumière vient de l'ampoule */
@@ -290,9 +296,9 @@ async function decor(k, respirer) {
   const voile = k.plan(vig, L(1900, .45), L(1270, .45), W(624, 416, .45), { melange: true, ou: k.poses }); voile.renderOrder = -3; voile.material.depthTest = false;
 
   /* ── l'établi ── */
-  const bois = '#8a5530', boisF = '#6a3f26', larg = TABLE.x1 - TABLE.x0, mx = (TABLE.x0 + TABLE.x1) / 2;
+  const bois = '#80603a', boisF = '#5e4428', larg = TABLE.x1 - TABLE.x0, mx = (TABLE.x0 + TABLE.x1) / 2;
   const etabli = [];
-  for (let i = 0; i < 4; i++) { const p = .75 / 4; etabli.push(M(G.boite(larg + al(-.03, .03), .075, p - .006, .012), i % 2 ? '#8f5a33' : bois, 'bois', [mx + al(-.015, .015), TABLE.y - .038, -.75 + p * (i + .5)])); }
+  for (let i = 0; i < 4; i++) { const p = .75 / 4; etabli.push(M(G.boite(larg + al(-.03, .03), .075, p - .006, .012), i % 2 ? '#8a6a40' : bois, 'bois', [mx + al(-.015, .015), TABLE.y - .038, -.75 + p * (i + .5)])); }
   etabli.push(M(G.boite(larg - .22, .12, .05, .012), boisF, 'bois', [mx, TABLE.y - .14, -.07]));
   for (const x of [TABLE.x0 + .17, TABLE.x1 - .17]) for (const z of [-.1, -.64]) etabli.push(M(G.boite(.12, TABLE.y - .06, .11, .016), boisF, 'bois', [x, (TABLE.y - .06) / 2, z]));
   etabli.push(M(G.boite(larg - .34, .08, .07, .01), boisF, 'bois', [mx, .22, -.1]));
@@ -329,8 +335,8 @@ async function decor(k, respirer) {
 
   /* ── étagères de travers ── */
   const etageres = [];
-  k.etagere = (u0, u1, v, z, penche) => { const [x0, y] = W(u0, v, z), [x1] = W(u1, v, z); etageres.push(M(G.boite(x1 - x0, .05, .24, .01), '#7a4a2a', 'bois', [(x0 + x1) / 2, y - .025, z - .06], [0, 0, penche]));
-    for (const f of [.13, .87]) { const x = x0 + (x1 - x0) * f, yy = y - .05 + Math.sin(penche) * (x - (x0 + x1) / 2); etageres.push(M(G.plaque([[0, 0], [0, -.17], [.035, -.17], [.035, -.035]], .05, .008), '#54321f', 'bois', [x, yy, z - .14], [0, -Math.PI / 2, 0])); } return { y, x0, x1, z, penche, yA: (x) => y + Math.sin(penche) * (x - (x0 + x1) / 2) }; };
+  k.etagere = (u0, u1, v, z, penche) => { const [x0, y] = W(u0, v, z), [x1] = W(u1, v, z); etageres.push(M(G.boite(x1 - x0, .05, .24, .01), '#6e502e', 'bois', [(x0 + x1) / 2, y - .025, z - .06], [0, 0, penche]));
+    for (const f of [.13, .87]) { const x = x0 + (x1 - x0) * f, yy = y - .05 + Math.sin(penche) * (x - (x0 + x1) / 2); etageres.push(M(G.plaque([[0, 0], [0, -.17], [.035, -.17], [.035, -.035]], .05, .008), '#4a3620', 'bois', [x, yy, z - .14], [0, -Math.PI / 2, 0])); } return { y, x0, x1, z, penche, yA: (x) => y + Math.sin(penche) * (x - (x0 + x1) / 2) }; };
   k.etageres = { gh: k.etagere(128, 298, 300, -1.08, .015), gb: k.etagere(84, 286, 457, -1.0, -.022), dh: k.etagere(974, 1158, 364, -1.0, .03), db: k.etagere(984, 1166, 510, -.98, -.018) };
   bloc(etageres); await respirer();
 
@@ -345,13 +351,12 @@ async function decor(k, respirer) {
   const papiers = [];
   const papier = (u, v, l, h, incline, z, dessin) => { const q = k.plan(feuille(papiers.length + 3, dessin || 0), L(l, z), L(h, z), W(u, v, z), { ou: k.sceneFixe }); q.rotation.z = incline; const p = { q, a: 0, v: 0, i: incline, u, w: v }; papiers.push(p); return p; };
   const zf = -.625;
-  papier(72, 260, 44, 66, .12, zf); papier(136, 282, 40, 58, -.09, zf, 2); papier(56, 392, 44, 56, -.14, zf); papier(46, 490, 46, 60, .08, zf); papier(62, 605, 62, 80, -.06, zf, 1); papier(132, 562, 48, 66, .05, zf, 2);
-  papier(1178, 262, 46, 70, -.12, zf); papier(1190, 424, 50, 92, .06, zf); papier(1196, 610, 62, 80, -.09, zf, 1); papier(1092, 566, 40, 56, .11, -1.36, 2); papier(350, 535, 40, 52, -.07, -1.36, 1); papier(178, 540, 52, 70, .09, -1.36);
+  papier(136, 282, 40, 58, -.09, zf, 2); papier(140, 420, 44, 56, -.14, zf); papier(128, 510, 40, 58, .05, zf, 2);
+  papier(1110, 190, 40, 58, -.12, zf); papier(1092, 566, 40, 56, .11, -1.36, 2); papier(350, 535, 40, 52, -.07, -1.36, 1); papier(178, 540, 52, 70, .09, -1.36);
   k.avance((dt) => { for (const p of papiers) { if (!p.v && !p.a) continue; p.v += (-p.a * 90 - p.v * 5) * dt; p.a += p.v * dt; if (Math.abs(p.a) < .002 && Math.abs(p.v) < .02) p.a = p.v = 0; k.garde.sale = true; p.q.rotation.z = p.i + p.a; p.q.rotation.x = Math.abs(p.a) * .8; } });
   for (const p of papiers) k.zone({ id: 'gag:papier', u: p.u, v: p.w, r: 30, prio: -2, bas: () => { p.v += 6; k.son('papier', p.u, .4); } });
   /* papiers et taches sur l'établi */
   for (const [u, v, a] of [[335, 692, .3], [885, 682, -.25], [902, 670, .12]]) { const q = k.plan(feuille(u, 0), .15, .2, k.surTable(u, v), { ou: k.sceneFixe }); q.position.y += .004 + a * .002; q.rotation.set(-Math.PI / 2, 0, a * 2); }
-  const pend = k.plan(feuille(11, 0), L(62, .02), L(70, .02), W(318, 748, .02), { ou: k.sceneFixe }); pend.rotation.z = -.12; const pend2 = k.plan(feuille(17, 2), L(44, .02), L(52, .02), W(858, 772, .02), { ou: k.sceneFixe }); pend2.rotation.z = .1;
   const tache = (couleur, graine) => k.toile(128, 128, (c) => { const a = PC.hasard(graine); c.fillStyle = couleur; c.beginPath(); for (let i = 0; i <= 14; i++) { const t = i / 14 * 6.283, r = 26 + a() * 24; c[i ? 'lineTo' : 'moveTo'](64 + Math.cos(t) * r, 64 + Math.sin(t) * r); } c.fill(); for (let i = 0; i < 6; i++) { c.beginPath(); c.arc(10 + a() * 108, 10 + a() * 108, 2 + a() * 6, 0, 7); c.fill(); } });
   for (const [u, v, c, r] of [[282, 699, 'rgba(120,220,40,.9)', .09], [560, 690, 'rgba(80,35,20,.45)', .14], [720, 668, 'rgba(60,25,15,.4)', .1], [982, 700, 'rgba(150,60,190,.6)', .07]]) { const q = k.plan(tache(c, u), r * 2, r * 1.4, k.surTable(u, v), { melange: true, ou: k.poses }); q.position.y += .002; q.rotation.x = -Math.PI / 2; q.renderOrder = -4; }
 
@@ -373,14 +378,14 @@ async function decor(k, respirer) {
   bloc([M(G.tube([[0, 0, 0], [.012, -lg * .5, 0], [0, -lg + .11, 0]], .008, 14, 8), '#2a2530', 'caoutchouc'), M(G.cylindre(.033, .07, 16, .006), '#b9923e', 'metal', [0, -lg + .09, 0]), M(G.tore(.033, .006, 8, 18), '#8b6a2c', 'metal', [0, -lg + .07, 0], [Math.PI / 2, 0, 0])], { ou: pend3 });
   const verreAmp = bloc([M(G.tour([[0, -.085], [.04, -.075], [.056, -.04, 'rond'], [.05, -.008, 'rond'], [.028, .03], [.026, .045], [0, .046]], 24, .02), E('#ffe9a0', 'lumineux', { lumineux: .93 }), null, [0, -lg, 0])], { ou: pend3, gras: 2 });
   pend3.add(nu(M(G.tube([[-.014, -lg + .045, .06], [-.006, -lg - .01, .06], [0, -lg + .008, .06], [.006, -lg - .01, .06], [.014, -lg + .045, .06]], .0035, 16, 5), E('#d9781f', 'lumineux'))));
-  const h1 = k.halo([bas[0], bas[1], -.4], .62, '#ffcf6a', .55), h2 = k.halo([bas[0], bas[1] - .15, -.5], 1.9, '#ff9f3a', .16);
+  const h1 = k.halo([bas[0], bas[1], -.4], .62, '#ffcf6a', .5), h2 = k.halo([bas[0], bas[1] - .15, -.5], 1.9, '#ff9f3a', .13);
   const amp = { a: .03, v: 0, allume: 1, cible: 1 };
   k.avance((dt, e) => { amp.v += (-amp.a * 11 - amp.v * .25) * dt + Math.sin(e.t * 1.9) * .012 * dt; amp.a += amp.v * dt; pend3.rotation.z = amp.a + Math.sin(e.t * 1.7) * .012; amp.allume += (amp.cible - amp.allume) * Math.min(1, dt * 8);
-    const x = piv[0] + Math.sin(pend3.rotation.z) * lg, y = piv[1] - Math.cos(pend3.rotation.z) * lg, f = amp.allume * (1 - e.noir * .9); h1.position.set(x, y, -.4); h2.position.set(x, y - .15, -.5); h1.material.uniforms.uA.value = .55 * f; h2.material.uniforms.uA.value = .16 * f; verreAmp.visible = true; k.lampes[0].p.set(x, y, -.3); k.lampes[0].c[0] = .52 * amp.allume; k.lampes[0].c[1] = .32 * amp.allume; k.lampes[0].c[2] = .10 * amp.allume; });
+    const x = piv[0] + Math.sin(pend3.rotation.z) * lg, y = piv[1] - Math.cos(pend3.rotation.z) * lg, f = amp.allume * (1 - e.noir * .9); h1.position.set(x, y, -.4); h2.position.set(x, y - .15, -.5); h1.material.uniforms.uA.value = .5 * f; h2.material.uniforms.uA.value = .13 * f; verreAmp.visible = true; k.lampes[0].p.set(x, y, -.3); k.lampes[0].c[0] = .46 * amp.allume; k.lampes[0].c[1] = .30 * amp.allume; k.lampes[0].c[2] = .08 * amp.allume; });
   k.zone({ id: 'gag:ampoule', u: 626, v: 190, r: 36, bas: (p) => { amp.v += p.u < 626 ? .5 : -.5; k.son('tintement', 626, .4); }, bouge: (p) => { amp.a = Math.max(-.45, Math.min(.45, (p.u - 626) / 260)); amp.v = 0; } });
 
   /* ── gouttes qui tombent de la voûte ── */
-  const gouttes = [[388, 118, '#7fd44a'], [884, 96, '#86c6ee'], [1215, 150, '#86c6ee']];
+  const gouttes = [[388, 118, '#7fd44a'], [884, 96, '#86c6ee'], [1010, 120, '#86c6ee']];
   gouttes.forEach(([u, v, c], i) => { let t = 1.5 + i * 2.1; const z = -.62;
     k.avance((dt, e) => { t -= dt; if (t < 0) { t = al(3.5, 8); const p = W(u, v, z), fin = i < 2 ? TABLE.y - .1 : 0; k.bouffee({ x: p[0], y: p[1], z: p[2], r: .016, etire: 1.7, gonfle: 0, g: -3.2, vie: 2, sol: fin, couleur: c, fin: (b) => { for (let j = -1; j <= 1; j += 2) k.bouffee({ x: b.x, y: fin + .01, z: b.z, vx: j * .14, vy: .35, g: -2, r: .007, gonfle: 0, vie: .35, couleur: c }); k.son('ploc', u, .2); } }); } });
     k.zone({ id: 'gag:goutte' + i, u, v, r: 26, prio: -1, bas: () => { t = 0; } }); });
@@ -390,15 +395,15 @@ async function decor(k, respirer) {
   const det = [];
   /* trou de souris et yeux qui clignent au fond */
   const trou = (u, v, rx, ry, z) => { const c = k.toile(128, 96, (g) => { g.fillStyle = '#0c0810'; g.strokeStyle = '#1b1420'; g.lineWidth = 7; g.beginPath(); g.moveTo(8, 90); g.bezierCurveTo(0, -20, 128, -20, 120, 90); g.closePath(); g.fill(); g.stroke(); }); return k.plan(c, L(rx, z), L(ry, z), W(u, v, z), { ou: k.sceneFixe }); };
-  trou(345, 790, 92, 64, -1.38); trou(985, 180, 66, 44, -1.38);
+  trou(140, 792, 80, 56, -1.38); trou(985, 180, 66, 44, -1.38);
   const yeux = k.plan(k.toile(128, 64, (c) => { for (const x of [36, 92]) { c.fillStyle = '#e9ff6a'; c.beginPath(); c.ellipse(x, 32, 18, 14, 0, 0, 7); c.fill(); c.fillStyle = '#140d18'; c.beginPath(); c.ellipse(x, 32, 5, 12, 0, 0, 7); c.fill(); } }), L(44, -1.37), L(22, -1.37), W(985, 182, -1.37), { lumineux: true });
   let cli = 2, fui = 0; k.avance((dt, e) => { cli -= dt; if (cli < -.14) cli = al(2, 6); fui -= dt; yeux.scale.y = fui > 0 ? .001 : cli < 0 ? .1 : 1; const d = e.doigt; yeux.position.x = W(985, 182, -1.37)[0] + (d ? Math.max(-.02, Math.min(.02, (d.u - 985) / 9000)) : Math.sin(e.t * .5) * .008); });
   k.zone({ id: 'gag:yeux', u: 985, v: 180, r: 30, bas: () => { fui = 5; k.son('couic', 985, .3); } });
   const sou = new T.Group(); bloc([M(G.boule(.075, .055, .05, 16), '#8d8894', 'poil'), M(G.boule(.042, .038, .035, 14), '#8d8894', 'poil', [.07, .022, .01]), M(G.boule(.02, .024, .008, 10), '#e7a0a8', 'peau', [.058, .066, .02]), M(G.boule(.02, .024, .008, 10), '#e7a0a8', 'peau', [.098, .058, .005]), nu(M(G.boule(.007), '#140d18', 'lisse', [.09, .032, .042])), M(G.boule(.008), '#e7a0a8', 'peau', [.114, .016, .02]), M(G.tube([[-.07, -.01, 0], [-.13, -.035, .01], [-.19, -.01, 0]], (t) => .008 * (1 - t) + .002, 14, 6), '#e7a0a8', 'peau')], { ou: sou, gras: 1.6 }); k.scene.add(sou);
-  let sm = 0, smC = 0, smT = 4; const s0 = W(345, 800, -1.3); k.avance((dt, e) => { smT -= dt; if (smT < 0) { smC = smC ? 0 : 1; smT = al(2.5, 5); } sm += (smC - sm) * Math.min(1, dt * 3); sou.position.set(s0[0] - .06 + sm * .2, s0[1] + .02 + Math.abs(Math.sin(e.t * 14)) * .008 * Math.abs(smC - sm), -1.28); sou.scale.x = smC ? 1 : sm > .05 ? -1 : 1; });
-  k.zone({ id: 'gag:souris', u: 370, v: 778, r: 36, bas: () => { smC = smC ? 0 : 1; smT = 4; k.son('couic', 345, .4); } });
+  let sm = 0, smC = 0, smT = 4; const s0 = W(130, 800, -1.3); k.avance((dt, e) => { smT -= dt; if (smT < 0) { smC = smC ? 0 : 1; smT = al(2.5, 5); } sm += (smC - sm) * Math.min(1, dt * 3); sou.position.set(s0[0] - .06 + sm * .2, s0[1] + .02 + Math.abs(Math.sin(e.t * 14)) * .008 * Math.abs(smC - sm), -1.28); sou.scale.x = smC ? 1 : sm > .05 ? -1 : 1; });
+  k.zone({ id: 'gag:souris', u: 140, v: 778, r: 36, bas: () => { smC = smC ? 0 : 1; smT = 4; k.son('couic', 140, .4); } });
   /* crâne rieur et sa bougie, sur le tonneau de gauche */
-  const tonneau = (u, z, haut) => { const [x] = W(u, 0, z); det.push(M(G.tour([[0, 0], [.16, 0], [.2, haut * .5, 'rond'], [.16, haut], [0, haut]], 22, .015), '#74452a', 'bois', [x, 0, z])); for (const f of [.14, .34, .66, .86]) det.push(M(G.tore(.163 + .04 * Math.sin(f * Math.PI), .011, 8, 26), '#4f4a55', 'metal', [x, haut * f, z], [Math.PI / 2, 0, 0])); k.ombre(x, 0, z, .24, .2); return x; };
+  const tonneau = (u, z, haut) => { const [x] = W(u, 0, z); det.push(M(G.tour([[0, 0], [.16, 0], [.2, haut * .5, 'rond'], [.16, haut], [0, haut]], 22, .015), '#6c4e2e', 'bois', [x, 0, z])); for (const f of [.14, .34, .66, .86]) det.push(M(G.tore(.163 + .04 * Math.sin(f * Math.PI), .011, 8, 26), '#4f4a55', 'metal', [x, haut * f, z], [Math.PI / 2, 0, 0])); k.ombre(x, 0, z, .24, .2); return x; };
   const xg = tonneau(66, -.45, .82), cr = [xg, .82, -.45];
   const crane = new T.Group(); crane.position.set(...cr); k.scene.add(crane); bloc([M(G.boule(.085, .08, .075, 18), '#e6ddc2', 'lisse', [0, .12, 0]), M(G.boite(.085, .05, .07, .018), '#e6ddc2', 'lisse', [0, .045, .012]), nu(M(G.boule(.022, .025, .012), '#1b121c', 'lisse', [-.03, .12, .068])), nu(M(G.boule(.022, .025, .012), '#1b121c', 'lisse', [.03, .12, .068])), nu(M(G.boule(.008, .012, .008), '#1b121c', 'lisse', [0, .088, .076])), nu(M(G.boite(.06, .006, .006, .001), '#1b121c', 'lisse', [0, .045, .05]))], { ou: crane, gras: 1.8 });
   det.push(M(G.cylindre(.018, .08, 12, .004), '#e8dcc0', 'lisse', [cr[0], 1.05, -.45]));
@@ -416,11 +421,6 @@ async function decor(k, respirer) {
   const ch = W(380, 305, -1.22); const chau = new T.Group(); chau.position.set(...ch); k.scene.add(chau); bloc([M(G.tube([[0, .0, 0], [.004, -.11, 0], [.02, -.15, 0], [.085, -.16, 0]], (t) => .036 - t * .008, 20, 12), '#c8405a', 'tissu'), M(G.cylindre(.04, .03, 14, .006), '#f0e3c8', 'tissu', [0, -.004, 0])], { ou: chau, gras: 1.6 });
   let cha = 0, chv = 0; k.avance((dt) => { chv += (-cha * 40 - chv * 2) * dt; cha += chv * dt; chau.rotation.z = cha; });
   k.zone({ id: 'gag:chaussette', u: 388, v: 335, r: 28, bas: () => { chv += 4; k.son('tissu', 380, .3); } });
-  /* caisse et canard de bain sous l'établi */
-  const ca = [.62, 0, -.2]; det.push(M(G.boite(.34, .26, .3, .014), '#8a6038', 'bois', [ca[0], .13, ca[2]]), M(G.boite(.36, .04, .02, .004), '#5f3f25', 'bois', [ca[0], .24, ca[2] + .155]), M(G.boite(.36, .04, .02, .004), '#5f3f25', 'bois', [ca[0], .05, ca[2] + .155]));
-  const can = new T.Group(); can.position.set(ca[0], .26, ca[2]); k.scene.add(can); bloc([M(G.boule(.075, .05, .06, 18), '#ffcb24', 'caoutchouc', [0, .045, 0]), M(G.boule(.042, .042, .04, 16), '#ffcb24', 'caoutchouc', [.04, .11, 0]), M(G.boule(.024, .009, .022, 10), '#f07a1e', 'caoutchouc', [.085, .102, 0]), nu(M(G.boule(.007), '#1b121c', 'lisse', [.062, .122, .032]))], { ou: can, gras: 1.6 });
-  let cn = 0; k.avance((dt) => { cn = Math.max(0, cn - dt); can.scale.y = 1 - Math.sin(Math.min(1, cn * 3) * Math.PI) * .35; });
-  k.zone({ id: 'gag:canard', u: 866, v: 790, r: 36, bas: () => { cn = .34; k.son('pouet', 866, .6); } });
   livres([W(1196, 0, -.5)[0], .0, -.3], 3);
   bloc(det, { gras: 1.9 });
 }

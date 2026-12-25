@@ -103,7 +103,7 @@ F.partie('bocaux', (k) => {
     return b;
   });
   /* le verre des bocaux : reflet réduit au tiers, pour qu'on voie la bête */
-  const lj = k.verres(poses); lj.lot.maille.material = new T.ShaderMaterial(PC.verre.melange({ uniforms: PC.verre.U, vertexShader: PC.verre.VS, fragmentShader: PC.verre.matiere().fragmentShader.replace('reflets(N, vI.y, vI.z));', 'reflets(N, vI.y, vI.z) * .34);'), side: T.DoubleSide }));
+  const lj = k.verres(poses, 14, true); lj.lot.maille.material = new T.ShaderMaterial(PC.verre.melange({ uniforms: PC.verre.U, vertexShader: PC.verre.VS, fragmentShader: PC.verre.matiere().fragmentShader.replace('reflets(N, vI.y, vI.z));', 'reflets(N, vI.y, vI.z) * .34);'), side: T.DoubleSide }));
   bloc(couvercles, { gras: 1.7 });
   const coups = []; let dodo = 0;
   const taper = () => { const t = k.etat.t; coups.push(t); while (coups.length && t - coups[0] > 3) coups.shift(); if (coups.length >= 5) { dodo = 4; coups.length = 0; } };
@@ -171,7 +171,7 @@ F.partie('plante', (k) => {
       if (o.penche > .2 && Math.random() < .5) k.bouffee({ x: pied[0] - .02 + k.al(-.04, .04), y: pied[1] + h0 + .03, z: Z + .03, r: .008, etire: 1.6, gonfle: 0, g: -2.4, vie: .5, couleur: '#86c6ee' }); });
     return o; };
   offrande('arrosoir', 1104, 708, (g) => bloc([M(G.tour([[0, 0], [.05, 0], [.046, .085], [.03, .092], [0, .092]], 18, .008), '#4f9a8a', 'metal'), M(G.tube([[.04, .03, 0], [.09, .075, 0], [.12, .11, 0]], .009, 10, 8), '#4f9a8a', 'metal'), M(G.cylindre(.02, .012, 14, .002), '#e9b53c', 'metal', [.125, .115, 0], [0, 0, -.75]), M(G.tube([[-.035, .085, 0], [-.085, .08, 0], [-.045, .025, 0]], .008, 12, 6), '#3f7a70', 'metal')], { ou: g, gras: 1.6 }), (o) => { o.penche = 1.6; evenement('arrosee'); });
-  offrande('raisin', 806, 704, (g) => { const p = []; for (const [x, y, z] of [[0, .018, 0], [-.024, .034, .004], [.022, .036, -.004], [.002, .05, .01], [-.012, .062, -.006], [.016, .064, .002], [.0, .08, 0]]) p.push(M(G.boule(.019, .019, .019, 12), '#7b3a8c', 'caoutchouc', [x, y, z])); p.push(M(G.tube([[0, .09, 0], [.012, .115, 0]], .004, 6, 6), '#6a4a24', 'bois')); bloc(p, { ou: g, gras: 1.4 }); }, (o) => { o.cache = 9; evenement('raisin'); });
+  offrande('raisin', 872, 716, (g) => { const p = []; for (const [x, y, z] of [[0, .018, 0], [-.024, .034, .004], [.022, .036, -.004], [.002, .05, .01], [-.012, .062, -.006], [.016, .064, .002], [.0, .08, 0]]) p.push(M(G.boule(.019, .019, .019, 12), '#7b3a8c', 'caoutchouc', [x, y, z])); p.push(M(G.tube([[0, .09, 0], [.012, .115, 0]], .004, 6, 6), '#6a4a24', 'bois')); bloc(p, { ou: g, gras: 1.4 }); }, (o) => { o.cache = 9; evenement('raisin'); });
   /* un objet de la bobine qu'on lui tend : non */
   k.avance(() => { const b = k.bobine; if (!b) return; for (const o of b.objets) if (o.pris && o.pos[0] > pied[0] - .5 && s.image !== AT.refuse && !s.veut) evenement('refuse'); });
   return { etat: s, evenement };
@@ -180,7 +180,7 @@ F.partie('plante', (k) => {
 /* ═══ la moisissure joue aux échecs ═══ */
 F.partie('echecs', (k) => {
   const { T, G, M, W, L, bloc, nu, etat } = k, C = PC.PLAN.creatures.moisi, AT = C.attitudes, cote = .34, ca = cote / 8;
-  const centre = k.surTable(462, 700), bx = centre[0], bz = centre[2], yb = k.TABLE.y + .022;
+  const centre = k.surTable(450, 702), bx = centre[0], bz = centre[2], yb = k.TABLE.y + .022;
   const pl = [M(G.boite(cote + .03, .022, cote + .03, .005), '#6a3f26', 'bois', [bx, k.TABLE.y + .011, bz])];
   for (let y = 0; y < 8; y++) for (let x = 0; x < 8; x++) pl.push(nu(M(G.boite(ca, .004, ca, .0004), (x + y) % 2 ? '#e8d9ae' : '#7a4a30', 'lisse', [bx + (x - 3.5) * ca, yb + .0002, bz + (3.5 - y) * ca])));
   bloc(pl, { gras: 1.4 }); k.ombre(bx, k.TABLE.y, bz, .17, .12);
@@ -194,7 +194,7 @@ F.partie('echecs', (k) => {
     bloc(p, { ou: g, gras: .9 }); k.sceneFixe.add(g); k.garde.sale = true; return g; };
   let pos = E.neuf(), pieces = new Array(64).fill(null);
   const tombes = [];
-  const installer = () => { pieces.forEach((q) => q && k.sceneFixe.remove(q.g)); tombes.splice(0).forEach((q) => k.sceneFixe.remove(q.g)); k.garde.sale = true; pieces = new Array(64).fill(null); pos.c.forEach((l, s) => { if (l === '.') return; const q = { g: piece(l), l, x: lieu(s), vers: null, t: 1 }; q.g.position.set(...q.x); pieces[s] = q; }); };
+  const installer = () => { pieces.forEach((q) => q && q.g.removeFromParent()); tombes.splice(0).forEach((q) => q.g.removeFromParent()); k.garde.sale = true; pieces = new Array(64).fill(null); pos.c.forEach((l, s) => { if (l === '.') return; const q = { g: piece(l), l, x: lieu(s), vers: null, t: 1 }; q.g.position.set(...q.x); pieces[s] = q; }); };
   installer();
   const marques = []; const marqueTex = k.toile(64, 64, (c) => { c.strokeStyle = '#fff'; c.lineWidth = 8; c.beginPath(); c.arc(32, 32, 24, 0, 7); c.stroke(); });
   const marque = (s, coul) => { const q = k.plan(marqueTex, ca * .9, ca * .9, lieu(s), { melange: true, lumineux: true }); q.material.uniforms.uL.value.set(coul); q.position.y += .002; q.rotation.x = -Math.PI / 2; q.renderOrder = 2; marques.push(q); };
@@ -209,7 +209,7 @@ F.partie('echecs', (k) => {
     if (cible) { const i = pieces.indexOf(cible); pieces[i] = null; tombes.push(cible); cible.vers = [bx + (cible.l < 'a' ? -1 : 1) * (cote * .5 + .035), k.TABLE.y, bz + ((tombes.length % 8) - 3.5) * ca * .9]; cible.de = cible.x; cible.t = 0; }
     if (m.roque) { const [a, b] = m.a > m.de ? [m.de + 3, m.de + 1] : [m.de - 4, m.de - 1]; const r = pieces[a]; pieces[b] = r; pieces[a] = null; r.de = r.x; r.vers = lieu(b); r.t = 0; }
     pieces[m.a] = q; pieces[m.de] = null; q.de = q.x; q.vers = lieu(m.a); q.t = 0;
-    const promu = m.promo; pos = E.jouer(pos, m); if (promu) { k.sceneFixe.remove(q.g); q.l = pos.c[m.a]; q.g = piece(q.l); q.g.position.set(...q.x); }
+    const promu = m.promo; pos = E.jouer(pos, m); if (promu) { q.g.removeFromParent(); q.l = pos.c[m.a]; q.g = piece(q.l); q.g.position.set(...q.x); }
     s.journal.push(m); k.son('pion', 462, .5); return !!cible;
   };
   const finPartie = () => { const l = E.coups(pos); if (l.length) return false; const mat = E.echec(pos, pos.trait); s.fini = 4; montrer(mat && pos.trait === 'b' ? AT.gagne : AT.renverse); return true; };
@@ -235,16 +235,16 @@ F.partie('echecs', (k) => {
     if (s.basculer > 0) { s.basculer -= dt; if (s.basculer <= 0) { montrer(AT.renverse); const q = pieces.find((p) => p && p.l === 'r'); if (q) { q.couche = 2.6; k.son('claque', 462, .6); } } }
     if (s.veut) { s.mord -= dt; if (s.mord <= 0) { s.image = s.veut; s.veut = null; s.rebond = 0; const q = C.suite[s.image]; s.suite = q ? q[0] : null; s.reste = q ? q[1] : 0; } }
     else if (s.suite) { s.reste -= dt; if (s.reste <= 0) { const n = s.suite; s.suite = null; if (n !== AT.renverse || !(s.basculer > 0)) montrer(n); } }
-    for (const q of pieces.concat(tombes)) { if (!q) continue; if (q.vers || q.couche > 0) k.garde.sale = true; if (q.vers) { q.t = Math.min(1, q.t + dt * 3.2); const f = PC.doux(q.t); for (let i = 0; i < 3; i++) q.x[i] === undefined || (q.g.position.setComponent(i, q.de[i] + (q.vers[i] - q.de[i]) * f)); q.g.position.y += Math.sin(q.t * Math.PI) * ca * 1.2; if (q.t >= 1) { q.x = q.vers.slice(); q.g.position.set(...q.x); q.vers = null; } }
+    for (const q of pieces.concat(tombes)) { if (!q) continue; const remue = !!(vue.f > 0 || q.vers || q.couche > 0); if (remue !== !!q.remue) { q.remue = remue; (remue ? k.scene : k.sceneFixe).add(q.g); k.garde.sale = true; } if (q.vers) { q.t = Math.min(1, q.t + dt * 3.2); const f = PC.doux(q.t); for (let i = 0; i < 3; i++) q.x[i] === undefined || (q.g.position.setComponent(i, q.de[i] + (q.vers[i] - q.de[i]) * f)); q.g.position.y += Math.sin(q.t * Math.PI) * ca * 1.2; if (q.t >= 1) { q.x = q.vers.slice(); q.g.position.set(...q.x); q.vers = null; } }
       if (q.couche > 0) { q.couche -= dt; q.g.rotation.z = q.couche > 0 ? Math.min(1.5, (2.6 - q.couche) * 7) : 0; } }
     s.rebond += dt;
     if (!plaque) return; const g = figs[s.image]; if (!g) return;
     const f = PC.doux(vue.f), ecrase = s.veut ? 1 - .2 * (1 - s.mord / .085) : 1 - .2 * Math.exp(-s.rebond * 11) * Math.cos(s.rebond * 26), hauteur = L(94, -.46) * CADRES[s.image][3] / CADRES[C.repos][3] * (1 - f * .55), respire = Math.sin(e.t * (s.dort ? 1.4 : 2.8)) * .022;
-    const loin = k.surTable(462, 646), pres = [bx - cote * .5 - .08, k.TABLE.y, bz + .03];
+    const loin = k.surTable(450, 648), pres = [bx - cote * .5 - .08, k.TABLE.y, bz + .03];
     plaque.material.uniforms.t.value = g.t; plaque.position.set(loin[0] + (pres[0] - loin[0]) * f, loin[1] + (pres[1] - loin[1]) * f, loin[2] + (pres[2] - loin[2]) * f); plaque.scale.set(hauteur * g.l / g.h * (2 - ecrase), hauteur * ecrase * (1 + respire), 1); plaque.rotation.x = -f * .85;
   });
   /* de loin : on s'approche ; de près : on joue, un toucher hors du plateau recule */
-  k.zone({ id: 'obj:echecs', prio: 2, u0: 400, v0: 590, u1: 532, v1: 730, bas: () => { s.idle = 0; reveil(); approcher(true); k.son('mmh', 462, .5); } });
+  k.zone({ id: 'obj:echecs', prio: 2, u0: 394, v0: 590, u1: 516, v1: 730, bas: () => { s.idle = 0; reveil(); approcher(true); k.son('mmh', 462, .5); } });
   let pris = -1;
   const sous = (p) => { const q = p.sol(yb), x = Math.floor((q.x - bx) / ca + 4), y = Math.floor((bz - q.z) / ca + 4); return x >= 0 && x < 8 && y >= 0 && y < 8 ? y * 8 + x : -1; };
   k.zone({ id: 'obj:echecs-jeu', gros: true, prio: 9, test: () => true, bas: (p) => { s.idle = 0; if (s.dort) { reveil(); pris = -1; return; } const sq = sous(p); if (sq < 0) { approcher(false); pris = -1; return; } choisir(sq); pris = s.choisi; }, haut: (p, d, bref) => { if (bref || pris < 0 || !vue.actif) return; const sq = sous(p); if (sq >= 0 && sq !== pris) choisir(sq); } });

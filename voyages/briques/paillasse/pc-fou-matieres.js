@@ -61,10 +61,10 @@ void main(){
     base *= .45 + t.r * 1.1; base = mix(base, vec3(.09, .055, .045), clamp(br * 1.15, 0., .88)); base = mix(base, base * vec3(.72, .8, .9), smoothstep(.55, .75, texture2D(tP, q * .7).r) * .5); encre = t.g * .72; }
   else if (m == 3.) { vec2 h = an.y > .9 ? q * 1.6 : vec2((vP.x + vP.z) * 1.7, vP.y * 1.1); vec3 t = texture2D(tM, h).rgb; float pat = texture2D(tM, q * .9 + .13).g, vert = texture2D(tM, q * 1.5 + .4).b;
     bool cuivre = base.r > base.g * 1.22, laiton = !cuivre && base.r > base.b * 1.5;
-    if (cuivre) { base = mix(vec3(.47, .27, .15), vec3(.67, .39, .22), smoothstep(.32, .62, pat)); base = mix(base, vec3(.72, .47, .36), smoothstep(.60, .78, pat) * .6); base = mix(base, vec3(.35, .48, .37), smoothstep(.48, .80, vert + max(0., -N.y) * .22) * .75); }
+    if (cuivre) { base = mix(vec3(.43, .27, .175), vec3(.555, .355, .23), smoothstep(.30, .70, pat)); base = mix(base, vec3(.60, .43, .34), smoothstep(.62, .82, pat) * .35); base = mix(base, vec3(.32, .39, .30), smoothstep(.62, .88, vert + max(0., -N.y) * .22) * .5); }
     else if (laiton) { base = mix(vec3(.45, .34, .14), vec3(.70, .55, .22), smoothstep(.32, .6, pat)); base = mix(base, vec3(.36, .45, .30), smoothstep(.35, .75, vert) * .6); }
     else { base = base * (.52 + pat * .34); base = mix(base, vec3(.33, .20, .12), smoothstep(.3, .7, vert) * .55); }
-    base *= .70 + t.r * .62; encre = smoothstep(.33, .22, t.r) * .35; spec = .75; durete = 22.; }
+    base *= cuivre ? .84 + t.r * .34 : .70 + t.r * .62; encre = smoothstep(.33, .22, t.r) * (cuivre ? .16 : .35); spec = .75; durete = 22.; }
   else { base *= .86 + .28 * texture2D(tP, q * 2.1).r; if (vM.y > .5) { spec = .22; durete = 40.; } }
   /* la lumière, en trois tons */
   vec2 H = hachures(vH); float h = H.x, nl = dot(N, uSol) + (h - .5) * .16;
@@ -82,6 +82,10 @@ void main(){
   vec2 g = gl_FragCoord.xy / max(uPx, .5); float tr = texture2D(uTrame, g / 190.).b; col *= 1. - .24 * (1. - smoothstep(.30, .48, tr)) * smoothstep(.15, .85, nuit + .2);
   col *= .93 + .14 * texture2D(uBruit, g / 310.).r;
   col = mix(col, vC.rgb * 1.08, vC.a);
+  /* la hiérarchie : les niches des côtés un ton plus sombres, l'œil va au chaudron, à la bobine et à l'alambic */
+  float travers = abs(vP.x) / max(.5, ${(F.geometrie.CZ).toFixed(3)} - vP.z);
+  float cote = smoothstep(${(285 / F.geometrie.PF).toFixed(5)}, ${(350 / F.geometrie.PF).toFixed(5)}, travers) * (1. - smoothstep(-.52, -.40, vP.z)) * (1. - vC.a);
+  col *= mix(vec3(1.), vec3(.70, .68, .76), cote);
   gl_FragColor = vec4(clamp(col, 0., 1.), 1.);
 }`;
   const faire = (side) => { const x = new T.ShaderMaterial({ uniforms: uni(), vertexShader: vs, fragmentShader: fs, side }); x.toneMapped = false; return x; };

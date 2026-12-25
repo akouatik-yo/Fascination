@@ -1,7 +1,10 @@
 <!doctype html><html lang="fr"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
 <title>Repaire</title>
-<style>html,body{margin:0;height:100%;overflow:hidden;background:#0d0a12;touch-action:none;-webkit-user-select:none;user-select:none}canvas{display:block;width:100vw;height:100vh;height:100dvh;touch-action:none}</style>
-<canvas id="c"></canvas>
+<style>html,body{margin:0;height:100%;overflow:hidden;background:#0d0a12;touch-action:none;-webkit-user-select:none;user-select:none}canvas{display:block;width:100vw;height:100vh;height:100dvh;touch-action:none}
+#mes{display:none;position:fixed;right:28px;top:28px;min-height:48px;padding:0 20px;font:700 17px sans-serif;background:#f4efe4;color:#1a0e1e;border:3px solid #1a0e1e;border-radius:10px}
+#res{display:none;position:fixed;inset:24px;overflow:auto;padding:14px;background:#fffdf6;color:#14101a;font:14px/1.35 sans-serif;border-radius:10px}#res td{border:1px solid #999;padding:3px 7px}
+#en{display:none;position:fixed;left:28px;top:28px;font:700 15px sans-serif;color:#1a0e1e;background:#f4efe4;padding:6px 12px;border-radius:8px}</style>
+<canvas id="c"></canvas><button id="mes">Mesurer</button><div id="en"></div><div id="res"></div>
 <script src="../refuge/vendor/three.min.js"></script>
 <script src="pc-base.js"></script><script src="pc-plan.js"></script>
 <script src="../fracas/fc-rendu-encre.js"></script><script src="pc-verres.js"></script>
@@ -15,7 +18,7 @@
   const toile = document.getElementById('c'), gl = new THREE.WebGLRenderer({ canvas: toile, antialias: true, alpha: false, preserveDrawingBuffer: /[?&]essai/.test(location.search), powerPreference: 'high-performance' });
   const dpr = Math.min(1.5, devicePixelRatio || 1);
   gl.setPixelRatio(dpr);
-  const rep = PC.fou.creer({ gl, base: '' });
+  const rep = PC.fou.creer({ gl, base: '', images: window.IMAGES_REPAIRE });
   const taille = () => { gl.setSize(innerWidth, innerHeight, false); rep.taille(innerWidth, innerHeight, dpr); };
   addEventListener('resize', taille); taille();
   const pos = (e) => { const r = toile.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
@@ -25,13 +28,43 @@
   const fin = (e) => { if (e.pointerId !== doigt) return; doigt = null; rep.pointeur('haut', ...pos(e)); };
   toile.addEventListener('pointerup', fin); toile.addEventListener('pointercancel', fin);
   window.rep = rep; window.gl = gl;
+  /* ── mesurer : chaque scène quelques secondes en vrai, puis une rafale relue (ce que coûte vraiment une image à la carte) ── */
+  function mesurer(tour) {
+    const $ = (i) => document.getElementById(i), attendre = (s) => new Promise((ok) => setTimeout(ok, s * 1000)), court = +(/[?&]court=([\d.]+)/.exec(location.search) || [0, 1])[1];
+    const ctx = gl.getContext(), relire = () => ctx.readPixels(0, 0, 1, 1, ctx.RGBA, ctx.UNSIGNED_BYTE, new Uint8Array(4));
+    const ev = (type, u, v) => rep.pointeur(type, ...rep.versEcran(u, v)), P = rep.parties;
+    const essai = async (nom, avant, chaque, duree) => { $('en').textContent = 'Mesure : ' + nom; if (avant) await avant(); const L = []; let d = performance.now(), n = 0; const r0 = rep.repeints; gl.info.autoReset = false; let tri = 0;
+      window.surTour = () => { const t = performance.now(); L.push(t - d); d = t; tri = Math.max(tri, gl.info.render.triangles); gl.info.reset(); if (chaque) chaque(n++, t); }; gl.info.reset(); await attendre((duree || 3) * court); window.surTour = null;
+      L.sort((a, b) => a - b); const moy = L.reduce((a, b) => a + b, 0) / (L.length || 1); tour.arreter(); await attendre(.08); rep.dessiner(); relire(); const a = performance.now(); let cpu = 0; for (let i = 0; i < 6; i++) { rep.pas(1 / 60); const q = performance.now(); rep.dessiner(); cpu += performance.now() - q; } relire(); const b = performance.now(); tour.reprendre(); gl.info.autoReset = true;
+      return [nom, (1000 / (moy || 1)).toFixed(0), (L[Math.floor(L.length * .95)] || 0).toFixed(0), (L[L.length - 1] || 0).toFixed(0), ((b - a) / 6).toFixed(1), (cpu / 6).toFixed(1), tri, rep.repeints - r0, rep.k.grains.length]; };
+    $('mes').style.display = 'block';
+    $('mes').onclick = async () => { $('mes').style.display = 'none'; $('en').style.display = 'block'; const R_ = [];
+      R_.push(await essai('Repos'));
+      R_.push(await essai('Vue rapprochée (bocaux)', async () => { rep.fen.nom = 'bocauxD'; rep.fen.r = [958, 215, 1190, 525]; await attendre(.8); }));
+      rep.fen.nom = null; await attendre(.8);
+      R_.push(await essai('La bobine, doigt tenu', () => ev('bas', 505, 420))); ev('haut', 505, 420);
+      R_.push(await essai('La mousse gicle', async () => { P.experiences.lancer('dentifrice_geant'); await attendre(1.4); }, null, 4));
+      R_.push(await essai('La mousse au plus haut', () => attendre(1.6), null, 3));
+      let px = 150, py = 700; R_.push(await essai('On essuie du doigt', () => ev('bas', px, py), (n, t) => { px = 624 + Math.sin(t / 330) * 520; py = 540 + Math.sin(t / 1170) * 200; ev('bouge', px, py); }, 4)); ev('haut', px, py);
+      await attendre(14 * court);
+      R_.push(await essai('Chaudron : orage', () => P.chaudron.jouer(['poudre-de-tonnerre', 'poivre-d-orage'], .5), null, 4));
+      R_.push(await essai('Chaudron : geyser', () => P.chaudron.jouer(['confiture-de-volcan', 'sirop-de-lundi'], .9), null, 4));
+      await attendre(8 * court);
+      R_.push(await essai('Échecs, vue rapprochée', async () => { ev('bas', 450, 690); ev('haut', 450, 690); await attendre(1.2); }, null, 3));
+      const c = (q) => { const v = new THREE.Vector3(...P.echecs.lieu(q)).project(rep.camera), x = (v.x + 1) / 2 * innerWidth, y = (1 - v.y) / 2 * innerHeight; rep.pointeur('bas', x, y); rep.pointeur('haut', x, y); };
+      R_.push(await essai('Échecs : un coup', () => { c(12); c(28); }, null, 3));
+      const x = ctx.getExtension('WEBGL_debug_renderer_info'), T = ['scène', 'images/s', '95 % (ms)', 'pire (ms)', 'une image (ms)', 'processeur (ms)', 'triangles (max)', 'décor repeint', 'grains'];
+      $('en').style.display = 'none'; $('res').innerHTML = '<p>Repaire, ' + innerWidth + ' × ' + innerHeight + ' × ' + devicePixelRatio + '</p><table><tr>' + T.map((q) => '<td>' + q + '</td>').join('') + '</tr>' + R_.map((r) => '<tr>' + r.map((q) => '<td>' + q + '</td>').join('') + '</tr>').join('') + '</table><p>Préparation (ms) : ' + rep.temps.map((e) => e.join(' ')).join(' · ') + '<br>Erreurs : ' + (erreurs.join(' | ').slice(0, 300) || 'aucune') + '<br>' + (x ? ctx.getParameter(x.UNMASKED_RENDERER_WEBGL) : '') + '</p><p>Toucher pour fermer. Recharger la page avant de mesurer à nouveau.</p>';
+      $('res').style.display = 'block'; $('res').onclick = () => { $('res').style.display = 'none'; }; window.mesure = R_; };
+  }
   rep.pret.then(async () => {
     await rep.parties.chaudron.ouvrirNappe();
     VOYAGES_PREPARE = null; window.pret = true;
     if (/[?&]essai/.test(location.search)) return; /* les essais avancent le temps eux-mêmes */
-    let t0 = performance.now();
-    const boucle = (t) => { requestAnimationFrame(boucle); const dt = Math.min(.1, Math.max(0, (t - t0) / 1000)); t0 = t; rep.pas(dt); rep.dessiner(); };
+    let t0 = performance.now(), enMarche = true;
+    const boucle = (t) => { if (!enMarche) return; requestAnimationFrame(boucle); const dt = Math.min(.1, Math.max(0, (t - t0) / 1000)); t0 = t; rep.pas(dt); rep.dessiner(); if (window.surTour) surTour(); };
     requestAnimationFrame(boucle);
+    if (window.MESURER) mesurer({ arreter: () => { enMarche = false; }, reprendre: () => { enMarche = true; t0 = performance.now(); requestAnimationFrame(boucle); } });
   });
 })();
 </script></html>

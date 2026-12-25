@@ -32,9 +32,9 @@ F.creer = function (opts) {
 
   /* ── état commun ── */
   const etat = { t: 0, demesure: .35, noir: 0, secousse: 0, doigt: null, vue: null };
-  const zones = [], avance = [], ecoutes = {};
+  const zones = [], avance = [], ecoutes = {}, avantDessin = [];
   const k = { T, FC, G, scene, effets, sceneFixe, poses, garde: { sale: true }, camera, E, M, bloc, nu, al, hasard, etat, W, L, UV, surTable, TABLE, PF, CU, CV, base: opts.base || '', images: opts.images || {},
-    avance: (fn) => avance.push(fn),
+    avance: (fn) => avance.push(fn), avantDessin,
     ecouter: (n, fn) => (ecoutes[n] = ecoutes[n] || []).push(fn),
     dire: (n, d) => { for (const fn of ecoutes[n] || []) fn(d); if (PC.bus) PC.bus.dire(n, d); },
     son: (nom, u, force) => k.dire('son', { nom, x: u / IL, force: force == null ? .6 : force }),
@@ -110,30 +110,44 @@ F.creer = function (opts) {
     poserCamera();
     FC.U.uT.value = etat.t; FC.U.uCam.value.copy(camera.position);
   }
-  /* ── le décor gardé : couleur et profondeur, recopiées à chaque image ; la secousse et la pénombre se font à la recopie ── */
-  let cible = null, cleG = '', noirG = 0, tAvant = 0;
+  /* ── le décor gardé : couleur et profondeur, recopiées à chaque image ; la secousse et la pénombre se font à la recopie.
+   * Deux images : la vue d'ensemble et la vue de près. En s'approchant on agrandit la première (rien n'est repeint),
+   * puis la vue de près se peint par quarts, un par image : jamais tout le décor d'un coup. */
+  let tAvant = 0;
+  const gardees = [{ t: null, cle: '', noir: 0, pas: 0 }, { t: null, cle: '', noir: 0, pas: 0 }];
   const tri = new T.BufferGeometry(); tri.setAttribute('position', new T.Float32BufferAttribute([-1, -1, 0, 3, -1, 0, -1, 3, 0], 3));
-  const copie = new T.Mesh(tri, new T.ShaderMaterial({ uniforms: { c: { value: null }, z: { value: null }, d: { value: new T.Vector2() }, f: { value: 1 } }, depthTest: true, depthFunc: T.AlwaysDepth, depthWrite: true,
-    vertexShader: 'varying vec2 u;void main(){u=position.xy*.5+.5;gl_Position=vec4(position.xy,0.,1.);}', fragmentShader: 'uniform sampler2D c,z;uniform vec2 d;uniform float f;varying vec2 u;void main(){gl_FragColor=vec4(texture2D(c,u+d).rgb*f,1.);gl_FragDepth=texture2D(z,u+d).r;}' })), sceneCopie = new T.Scene();
+  const copie = new T.Mesh(tri, new T.ShaderMaterial({ uniforms: { c: { value: null }, z: { value: null }, d: { value: new T.Vector2() }, e: { value: 1 }, f: { value: 1 } }, depthTest: true, depthFunc: T.AlwaysDepth, depthWrite: true,
+    vertexShader: 'varying vec2 u;void main(){u=position.xy*.5+.5;gl_Position=vec4(position.xy,0.,1.);}', fragmentShader: 'uniform sampler2D c,z;uniform vec2 d;uniform float e,f;varying vec2 u;void main(){vec2 p=u*e+d;gl_FragColor=vec4(texture2D(c,p).rgb*f,1.);gl_FragDepth=texture2D(z,p).r;}' })), sceneCopie = new T.Scene();
   copie.frustumCulled = false; sceneCopie.add(copie);
   const taillePx = new T.Vector2();
   const peindreFixe = () => { gl.clear(); gl.render(sceneFixe, camera); gl.render(poses, camera); verresImmobiles(); };
+  const QUARTS = 4; let parts = null, nParts = 0;
+  const decouper = () => { const poids = sceneFixe.children.map((o) => { let n = 0; o.traverse((q) => { const g = q.geometry; if (g && q.visible) n += (g.index ? g.index.count : g.attributes.position.count) / 3; }); return n; }), total = poids.reduce((a, b) => a + b, 0) || 1; let acc = 0; parts = sceneFixe.children.map((o, i) => { const p = Math.min(QUARTS - 1, (acc / total * QUARTS) | 0); acc += poids[i]; return p; }); nParts = sceneFixe.children.length; };
+  const peindreQuart = (g) => { if (!parts || nParts !== sceneFixe.children.length) decouper(); const vus = sceneFixe.children.map((o) => o.visible); sceneFixe.children.forEach((o, i) => { o.visible = vus[i] && parts[i] === g.pas; }); if (!g.pas) gl.clear(); gl.render(sceneFixe, camera); sceneFixe.children.forEach((o, i) => { o.visible = vus[i]; }); if (++g.pas >= QUARTS) { gl.render(poses, camera); verresImmobiles(); } };
+  const preparerCible = (g) => { if (g.t && g.t.width === taillePx.x && g.t.height === taillePx.y) return; if (g.t) { g.t.depthTexture.dispose(); g.t.dispose(); } g.t = new T.WebGLRenderTarget(taillePx.x, taillePx.y, { samples: 4, depthTexture: new T.DepthTexture(taillePx.x, taillePx.y), minFilter: T.LinearFilter, magFilter: T.LinearFilter, generateMipmaps: false }); g.cle = ''; g.pas = 0; };
   function dessiner() {
     if (!FC.U.uTrame.value) return;
     const ac = gl.autoClear; gl.autoClear = false; gl.setClearColor(0x0d0a12, 1);
     const N = PC.nappe, dtN = Math.min(.1, etat.t - tAvant); tAvant = etat.t; if (N && N.pret && dtN > 0) { majCm(camera); N.avancer(dtN); }
-    const transit = (etat.vue && etat.vue.f > 0 && etat.vue.f < 1) || (fen.f > 0 && fen.f < 1);
+    const vf = etat.vue ? etat.vue.f : 0, transit = vf > 0 && vf < 1;
     const sx = etat.secousse > .001 ? Math.sin(etat.t * 47) * .004 * etat.secousse : 0, sy = etat.secousse > .001 ? Math.sin(etat.t * 61) * .006 * etat.secousse : 0;
-    if (transit || k.sansGarde) { gl.setRenderTarget(null); peindreFixe(); cleG = ''; }
-    else {
+    const [A, B] = gardees;
+    if (k.garde.sale) { A.cle = B.cle = ''; A.pas = B.pas = 0; k.garde.sale = false; }
+    let montre = null, ech = 1, ox = 0, oy = 0;
+    if (!transit && !k.sansGarde) {
       gl.getDrawingBufferSize(taillePx);
-      if (!cible || cible.width !== taillePx.x || cible.height !== taillePx.y) { if (cible) { cible.depthTexture.dispose(); cible.dispose(); } cible = new T.WebGLRenderTarget(taillePx.x, taillePx.y, { samples: 4, depthTexture: new T.DepthTexture(taillePx.x, taillePx.y), minFilter: T.NearestFilter, magFilter: T.NearestFilter, generateMipmaps: false }); copie.material.uniforms.c.value = cible.texture; copie.material.uniforms.z.value = cible.depthTexture; cleG = ''; }
-      const cle = [vueI.u0, vueI.v0, vueI.s, etat.vue ? etat.vue.f : 0].join();
-      if (cle !== cleG || k.garde.sale) { gl.setRenderTarget(cible); peindreFixe(); cleG = cle; noirG = etat.noir; k.garde.sale = false; rep.repeints++; }
-      copie.material.uniforms.d.value.set(sx, sy); copie.material.uniforms.f.value = (1 - etat.noir * .6) / (1 - noirG * .6);
-      gl.setRenderTarget(null); gl.clear(); gl.render(sceneCopie, camera);
+      const cleBase = [base.u0, base.v0, base.s, 0].join(), cle = [vueI.u0, vueI.v0, vueI.s, vf].join();
+      const g = cle === cleBase ? A : B; preparerCible(g);
+      const agrandie = () => { montre = A; ech = base.s / vueI.s; ox = (vueI.u0 - base.u0) * base.s / vueI.l; oy = 1 - ech - (vueI.v0 - base.v0) * base.s / vueI.h; };
+      if (g.cle === cle) montre = g;
+      else if (g === B && !vf && A.cle === cleBase) { /* de près : on agrandit l'ensemble, puis on peint par quarts une fois arrivé */
+        if (fen.f >= 1) { if (B.peint !== cle) { B.peint = cle; B.pas = 0; } B.cle = ''; gl.setRenderTarget(B.t); peindreQuart(B); if (B.pas >= QUARTS) { B.cle = cle; B.noir = etat.noir; B.pas = 0; B.peint = ''; rep.repeints++; montre = B; } else agrandie(); } else agrandie();
+      } else { gl.setRenderTarget(g.t); peindreFixe(); g.cle = cle; g.noir = etat.noir; rep.repeints++; montre = g; }
     }
+    if (!montre) { gl.setRenderTarget(null); peindreFixe(); }
+    else { const U = copie.material.uniforms; U.c.value = montre.t.texture; U.z.value = montre.t.depthTexture; U.e.value = ech; U.d.value.set(ox + sx, oy + sy); U.f.value = (1 - etat.noir * .6) / (1 - montre.noir * .6); gl.setRenderTarget(null); gl.clear(); gl.render(sceneCopie, camera); }
     camera.projectionMatrix.elements[8] += sx * 2; camera.projectionMatrix.elements[9] += sy * 2;
+    for (const fn of avantDessin) fn(gl, camera);
     gl.render(scene, camera); verresVivants();
     if (N && N.pret) { majCm(camera); N.dessiner(); }
     gl.render(effets, camera); gl.autoClear = ac;
@@ -172,7 +186,7 @@ F.creer = function (opts) {
   const rep = { scene, sceneFixe, poses, effets, camera, etat, k, parties, taille, pas, dessiner, pointeur, vueI, repeints: 0,
     versEcran: (u, v) => [(u - vueI.u0) * vueI.s, (v - vueI.v0) * vueI.s], fen, base, lots,
     pret: null,
-    detruire: () => { if (cible) cible.dispose(); for (const s of [sceneFixe, poses, scene, effets]) s.traverse((o) => { if (o.geometry) o.geometry.dispose(); }); } };
+    detruire: () => { for (const g of gardees) if (g.t) g.t.dispose(); for (const s of [sceneFixe, poses, scene, effets]) s.traverse((o) => { if (o.geometry) o.geometry.dispose(); }); } };
   taille(1280, 800, 1); poserCamera();
   rep.pret = batir();
   return rep;
@@ -349,11 +363,11 @@ async function decor(k, respirer) {
     else for (let y = 24; y < h - 26; y += 13) trait(y, 14 + a() * 8, l - 16 - a() * 34);
     c.fillStyle = '#9c2b2b'; c.beginPath(); c.arc(l / 2, 13, 6, 0, 7); c.fill(); c.stroke(); });
   const papiers = [];
-  const papier = (u, v, l, h, incline, z, dessin) => { const q = k.plan(feuille(papiers.length + 3, dessin || 0), L(l, z), L(h, z), W(u, v, z), { ou: k.sceneFixe }); q.rotation.z = incline; const p = { q, a: 0, v: 0, i: incline, u, w: v }; papiers.push(p); return p; };
+  const papier = (u, v, l, h, incline, z, dessin) => { const q = k.plan(feuille(papiers.length + 3, dessin || 0), L(l, z), L(h, z), W(u, v, z), { ou: k.scene }); if (Math.abs(u - 624) > 300) q.material.uniforms.uL = { value: new T.Color(.74, .72, .78) }; q.rotation.z = incline; const p = { q, a: 0, v: 0, i: incline, u, w: v }; papiers.push(p); return p; };
   const zf = -.625;
   papier(136, 282, 40, 58, -.09, zf, 2); papier(140, 420, 44, 56, -.14, zf); papier(128, 510, 40, 58, .05, zf, 2);
   papier(1110, 190, 40, 58, -.12, zf); papier(1092, 566, 40, 56, .11, -1.36, 2); papier(350, 535, 40, 52, -.07, -1.36, 1); papier(178, 540, 52, 70, .09, -1.36);
-  k.avance((dt) => { for (const p of papiers) { if (!p.v && !p.a) continue; p.v += (-p.a * 90 - p.v * 5) * dt; p.a += p.v * dt; if (Math.abs(p.a) < .002 && Math.abs(p.v) < .02) p.a = p.v = 0; k.garde.sale = true; p.q.rotation.z = p.i + p.a; p.q.rotation.x = Math.abs(p.a) * .8; } });
+  k.avance((dt) => { for (const p of papiers) { if (!p.v && !p.a) continue; p.v += (-p.a * 90 - p.v * 5) * dt; p.a += p.v * dt; if (Math.abs(p.a) < .002 && Math.abs(p.v) < .02) p.a = p.v = 0; p.q.rotation.z = p.i + p.a; p.q.rotation.x = Math.abs(p.a) * .8; } });
   for (const p of papiers) k.zone({ id: 'gag:papier', u: p.u, v: p.w, r: 30, prio: -2, bas: () => { p.v += 6; k.son('papier', p.u, .4); } });
   /* papiers et taches sur l'établi */
   for (const [u, v, a] of [[335, 692, .3], [885, 682, -.25], [902, 670, .12]]) { const q = k.plan(feuille(u, 0), .15, .2, k.surTable(u, v), { ou: k.sceneFixe }); q.position.y += .004 + a * .002; q.rotation.set(-Math.PI / 2, 0, a * 2); }

@@ -41,7 +41,7 @@ D['trace-gateau'] = (f) => { T(f, [[8, 0], [3, 1.6], [2.4, 5], [13.4, 6.4], [13.
   for (let i = 0; i < 5; i++) boule(f, .5, 9 + i * .9, 7.4, 8 - i * 2.3, '#8a5a36', { cotes: 5, etages: 3, trait: false, menu: true }); };
 poser('gag:cuisine', 'trace-gateau', 612, 78, 8, { lot: 'cuisine' });
 
-PC.alleger([['trace-gateau patere-blouse', .65]]);
+PC.alleger([['tasse-the', .45, .8], ['trace-gateau patere-blouse', .45, 1.5]]);
 const TASSES = () => P.filter((p) => p.modele === 'tasse-the');
 /* un quadrilatère par carte (PC.PLAN.cartes, contrat § 6.5), un maillage et un appel par planche, alpha prémultiplié, la lumière des murs */
 const VS = 'precision highp float;uniform mat4 viewMatrix,projectionMatrix;in vec3 position,normal;in vec2 uv;out vec3 vM,vN;out vec2 u;void main(){vM=position;vN=normal;u=uv;gl_Position=projectionMatrix*viewMatrix*vec4(position,1.);}';

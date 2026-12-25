@@ -61,5 +61,5 @@ D['balance-trebuchet'] = (f) => { const c = K.laiton;
 D.agitateur = (f) => { f.prisme([[-9, 0], [9, 0], [9, 3], [4.6, 7], [-9, 7]], 18, { axe: 'x', couleur: K.creme, brille: .4 }); bo(f, 18, 1.2, 11.4, K.acierS, { y: 7, z: -3, brille: .7 }); cyl(f, 5.2, 5.2, .7, '#b7bcb9', { y: 8.2, z: -3, cotes: 28, brille: .7 });
   f.groupe({ y: 5, z: 7.2, rx: -.72 }, () => { cyl(f, 2.2, 2.1, 1.4, K.fonte, { x: -4, z: .4, axe: 'z', cotes: 20, brille: .5 }); bx(f, .35, 1.6, .2, K.creme, { x: -4, y: -.2, z: 1.2, trait: false }); for (let i = 0; i < 7; i++) boule(f, .18, -4 + cos(i * .7 - .5) * 3.2, sin(i * .7 - .5) * 3.2, .3, K.noir, { cotes: 4, etages: 3, trait: false, menu: true }); boule(f, .8, 2.6, 0, .5, '#e5893c', { lueur: .8, cotes: 10 }); cyl(f, .8, .8, 1, K.acier, { x: 6, axe: 'z', brille: .9 }); });
   for (const x of [-7, 7]) for (const z of [-7, 7]) cyl(f, 1, 1.2, .5, K.noir, { x, z, cotes: 8 }); };
-PC.alleger([['bec-laiton balance-trebuchet', .66], ['m-hotte agitateur', .7]]);
+PC.alleger([['bec-laiton balance-trebuchet', .48, .6], ['m-hotte', .42, 4], ['agitateur', .5, 1]]);
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -204,6 +204,8 @@ const REA = PC.reactions = { PH, ballon(V, o) {
     /* une clé si le fond ne bouge plus (on peut le garder), null s'il vit */
     dort() { if (UL.uOnde.value > 0) return null; if (K.t < 0) return 'repos'; if (o.sommeil && K.t > o.sommeil && K.retour == null) return 'fini'; return glace && UL.uMele.value >= 1 && K.retour == null && (UL.uBuee.value === 1 || UL.uBuee.value === 0) ? 'pris' : null; },
     dessiner(V2, dt) { K.regler(dt); K.fond(); K.vif(); K.face(); },
+    /* répéter la réaction sans la montrer (l'image suivante repeint tout) : cibles, cristaux et nuanceurs passent une fois par la carte, sinon l'impact de la première goutte arrêtait l'image un quart de seconde */
+    chauffer() { if (!glace || K.t >= 0) return; const q = UL.uOnde.value; K.goutte(0, 1); UL.uOnde.value = 0; for (const [t, pris] of [[1, 0], [8, 1]]) { K.t = t; UL.uTg.value = t; UL.uMele.value = UL.uBuee.value = 0; givrer(G.vif, G.PV, 64, 14); givrer(G.fin, G.PVF, 64, 18, 0, 64); UL.uMele.value = UL.uBuee.value = pris; K.regler(0); K.fond(); K.vif(); K.face(); } K.t = -1; K.retour = null; UL.uTg.value = -1; UL.uFonte.value = 1; UL.uMele.value = UL.uBuee.value = 0; UL.uOnde.value = q; G.bande = -1; G.vieux = -9; G.calme = 0; K.regler(0); },
     async preparer() { if (glace) { XT.visible = true; cuire(gl); UL.uAig.value = aiguilles.texture; } else { vider(); gl.initTexture(prof); if (PC.prise.gl) for (const n in NOYAU) PN[n] = await nu(gl, TETE + NOYAU[n]); vider(); } if (gl.compileAsync) { await gl.compileAsync(scL, V.persp); await gl.compileAsync(scV, V.persp); if (XT) { await gl.compileAsync(scX, V.persp); await gl.compileAsync(scE, V.persp); } if (G) await gl.compileAsync(G.sc, G.cam); await gl.compileAsync(verre.scene, V.persp); } }, };
   return K; } };
 

@@ -6,7 +6,7 @@
 (function (R) {
 'use strict';
 const PC = R.PC = R.PC || {}, GR = R.GR, PI = Math.PI;
-const EMAIL = '#c3c9c0', EMAILS = '#9aa29c', OMBRE = '#6f7a76', FOND = '#d99c48', LAITON = '#c59a48', NOIR = '#2b2b2c', CREME = '#ece5cf', ROUGE = '#c0462f', CHROME = '#b9c2c3';
+const EMAIL = '#c3c9c0', JOUE = '#b0b7af', EMAILS = '#9aa29c', OMBRE = '#6f7a76', FOND = '#d99c48', LAITON = '#c59a48', NOIR = '#2b2b2c', CREME = '#ece5cf', ROUGE = '#c0462f', CHROME = '#b9c2c3';
 const E = PC.ETUVE = {
   place: { x: 99, y: 0, z: -223 },
   /* dessus des clayettes et plancher */
@@ -25,16 +25,16 @@ GR.modele('pc-etuve', {
     for (let i = 0; i < 7; i++) b(34, 1.1, .6, OMBRE, { x: -28, y: 12 + i * 2.2, z: 35.2, trait: false });
     b(16, 7, .8, CREME, { x: 30, y: 13, z: 35.2, biseau: .2 }); f.cylindre(1.7, 1.7, 1.4, { axe: 'z', x: 44, y: 16.5, z: 35.4, couleur: '#7fbf6a', lueur: 1, cotes: 16 });
     /* joues, dos, plafond : un caisson ouvert devant */
-    for (const s of [-1, 1]) { b(4, 142, 70, EMAIL, { x: s * 53, y: 27, biseau: 1, brille: .4 }); b(1, 138, 63, '#c7ad7c', { x: s * 50.6, y: 29, z: 1.5, trait: false }); for (const y of E.clayettes) b(1.6, 1.2, 60, CHROME, { x: s * 49.6, y: y - 3, z: 1, brille: .8, trait: false }); }
+    for (const s of [-1, 1]) { /* satinées : au soleil, vues de la table des microscopes, elles brûlaient en blanc uni */ b(4, 142, 70, JOUE, { x: s * 53, y: 27, biseau: 1, brille: .24 }); b(1, 138, 63, '#c7ad7c', { x: s * 50.6, y: 29, z: 1.5, trait: false }); for (const y of E.clayettes) b(1.6, 1.2, 60, CHROME, { x: s * 49.6, y: y - 3, z: 1, brille: .8, trait: false }); }
     b(102, 140, 3, EMAILS, { y: 28, z: -33.5 }); b(100, 137, .8, FOND, { y: 30, z: -31.6, lueur: .55, trait: false });
     for (let i = -4; i <= 4; i++) b(.5, 137, .4, '#d39a44', { x: i * 11, y: 30, z: -31, lueur: .45, trait: false });
-    b(102, 3, 66, '#a89c82', { y: 29, z: -1, brille: .5 }); b(110, 4, 70, EMAIL, { y: 167, biseau: 1, brille: .4 });
+    b(102, 3, 66, '#a89c82', { y: 29, z: -1, brille: .5 }); b(110, 4, 70, JOUE, { y: 167, biseau: 1, brille: .24 });
     /* les deux rampes de lumière ambrée */
     for (const s of [-1, 1]) f.cylindre(1.3, 1.3, 128, { x: s * 48, y: 32, z: 27, couleur: '#e8bc6a', lueur: .9, cotes: 10, trait: false });
     /* le montant du joint et les gonds */
     for (const s of [-1, 1]) for (const y of [40, 96, 152]) f.cylindre(1.5, 1.5, 6, { x: s * 54.4, y, z: 35.4, couleur: CHROME, brille: .85, cotes: 14 });
     /* le bandeau */
-    b(110, 25, 70, EMAIL, { y: 170, biseau: 2, brille: .4 }); b(100, 20, .8, '#59636a', { y: 172, z: 35.2, biseau: .3, brille: .3 });
+    b(110, 25, 70, JOUE, { y: 170, biseau: 2, brille: .24 }); b(100, 20, .8, '#59636a', { y: 172, z: 35.2, biseau: .3, brille: .3 });
     /* thermostat : graduations et repères froid / chaud */
     for (let i = 0; i <= 20; i++) { const a = -2.35 + i * .235; f.barre([E.cadran.T + Math.sin(a) * 7.4, 182 + Math.cos(a) * 7.4, 36], [E.cadran.T + Math.sin(a) * (i % 5 ? 8.6 : 9.6), 182 + Math.cos(a) * (i % 5 ? 8.6 : 9.6), 36], .22, { couleur: i < 6 ? '#8fc6e8' : i > 14 ? '#f08860' : CREME, cotes: 4, trait: false }); }
     /* humidité : la goutte et le soleil, dessinés */

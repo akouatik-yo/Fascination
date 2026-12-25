@@ -119,7 +119,9 @@ const monter = async () => { const P = PC.piece, OU = PC.ouverture, L = PC.lieux
   await fondre1; if (AL) await AL.travaux.lots(V); note('lots'); await peint; note('peintures'); surveiller(); taille(); L.ecrire(L.vues[but] || L.vues.paillasse); V.camera.viser(L.vues[but] || L.vues.paillasse, 0);
   await V.preparer((k) => dire(.8 + k * .14)); note('nuanceurs et envoi'); PC.rendu.tons(); if (O && O.tons) O.tons(V); L.eclairer();
   /* le lieu demandé est dessiné à l'abri de l'écran d'attente : décor gardé et couches de verre sont prêts avant le premier regard */
-  PC.rendu.apres.push(dessiner); if (but !== 'repaire') { L.courant = but; for (let i = 0; i < 6; i++) { image(.016); dire(.95 + i * .005); await PC.souffle(); } L.courant = null; } else { /* la toile prend sa taille au premier dessin du labo */ L.ecrire(L.vues.bibliotheque); for (let i = 0; i < 4; i++) { image(.016); await PC.souffle(); } } note('premières images'); dire(.98); };
+  PC.rendu.apres.push(dessiner); if (but !== 'repaire') { L.courant = but; for (let i = 0; i < 6; i++) { if (i === 1) repeter(); image(.016); dire(.95 + i * .005); await PC.souffle(); } L.courant = null; } else { /* la toile prend sa taille au premier dessin du labo */ L.ecrire(L.vues.bibliotheque); for (let i = 0; i < 4; i++) { image(.016); await PC.souffle(); } } note('premières images'); dire(.98); };
+/* ce qui ne sert qu'au premier geste passe une fois par la carte, sous l'écran d'attente : la goutte et son givre, les vignettes de la vue qui bouge */
+const repeter = () => { try { if (O && O.K && O.K.chauffer) O.K.chauffer(); const VI = PC.allege && PC.allege.vignettes; if (VI) { VI.preparer(2); VI.poser([...VI.M.keys()].filter((k) => VI.prete(k))); } } catch (e) { console.warn('répéter', e.message); } V.gl.setRenderTarget(null); };
 let tout = false;
 
 /* ═════════ par-dessus le décor : le verre, les réactions, les cultures, l'image du microscope ═════════ */
@@ -139,7 +141,9 @@ const dessiner = (dt) => { const L = PC.lieux, ici = L.courant;
 /* ═════════ une image ═════════ */
 /* l'îlot et la hotte ne se dessinent ni ne calculent que si on les voit (ou si leur pénombre doit encore se lever) */
 const voitIlot = () => { const L = PC.lieux; if (tout) return true; return !PC.rendu.plein && V.camera.oeil.x < 320 && (L.montre(0, 110, 0, 135) || L.montre(250, 110, -175, 50)); };
-let restS = 0; const image = CO.image = (dt) => { const L = PC.lieux; L.pas(dt); if (PC.gestes && PC.gestes.pas) PC.gestes.pas(dt);
+/* un coin qui se prépare en arrière-plan peut avoir rendu la main avec SA cible encore liée : l'image partait dedans, et l'écran gardait un instant la précédente, verres repeints par-dessus. On dessine toujours sur l'écran, puis on lui rend sa cible */
+let restS = 0; const image = CO.image = (dt) => { const g = V.gl, c = g.getRenderTarget(); if (c) { g.setRenderTarget(null); CO.liees = (CO.liees || 0) + 1; } try { image1(dt); } finally { if (c) g.setRenderTarget(c); } };
+const image1 = (dt) => { const L = PC.lieux; L.pas(dt); if (PC.gestes && PC.gestes.pas) PC.gestes.pas(dt);
   const auMicro = A && (L.courant === 'microscopes' || L.courant === 'console' || PC.plongee.etat !== 'dehors'); if (A && auMicro) { PC.plongee.pas(dt); if (PC.optiques && PC.optiques.pas) PC.optiques.pas(dt); else { A.O.image(dt); A.pas(dt); } }
   if (oPas.length && (voitIlot() || O.or && (O.or.nuit > 0 || O.or.lampe && O.or.lampe.p > 0))) for (const fn of oPas) fn(dt);
   if (sPas) { if (L.courant === 'etuve' || L.vers === 'etuve' || S.porte > .01) sPas(dt); else { restS += dt; if (restS > .5 || tout) { sPas(Math.min(restS, .1)); restS = 0; } } }

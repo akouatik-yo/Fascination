@@ -1,0 +1,27 @@
+@import "tailwindcss";
+
+html, body, #root {
+  margin: 0;
+  height: 100%;
+  overflow: hidden;
+  background: #07060a;
+  touch-action: none;
+  overscroll-behavior: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.btn { display: grid; place-items: center; height: 46px; width: 46px; border-radius: 999px; color: #e8d6ae; transition: background .2s; }
+.btn:hover { background: rgba(201,163,92,.16); }
+.btn-on { background: rgba(201,163,92,.3); }
+.panel { border-radius: 18px; border: 1px solid rgba(201,163,92,.25); background: rgba(13,11,16,.84); backdrop-filter: blur(14px); touch-action: pan-y; }
+.chip { border-radius: 999px; border: 1px solid rgba(255,255,255,.14); padding: 6px 12px; font-size: 12px; }
+.chip-on { border-color: #c9a35c; background: rgba(201,163,92,.28); }
+.slider { width: 100%; accent-color: #c9a35c; height: 28px; touch-action: none; }
+
+/* écran bas : les boutons d'une fiche restent à portée quand son texte défile */
+.card-actions { position: sticky; bottom: -16px; margin-left: -16px; margin-right: -16px; margin-bottom: -16px; padding: 8px 16px 14px; background: linear-gradient(rgba(13,11,16,0), rgba(13,11,16,.96) 30%); }
+/* tablette : flouter ce qui bouge derrière un panneau coûte cher à chaque image, un fond plus dense suffit */
+@media (pointer: coarse) {
+  * { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
+  .panel { background: rgba(13,11,16,.93); }
+}

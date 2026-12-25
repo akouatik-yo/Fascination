@@ -13,11 +13,11 @@
     { id: 'vif', nom: 'Le grand feu', phrase: 'Une eau très fluide et beaucoup de chaleur : tout se réorganise sans cesse.', loi: { b: 2.0, nu: 0.0006, ka: 0.00025, puissance: 5, froid: 1.1 }, sources: [[0, 0, 0.8, 1.2]], etoiles: [[0.3, 0.3, 0], [-0.4, 0, 1], [0, -0.5, 2]], prechauffe: 420 },
     { id: 'glacon', nom: 'Le glaçon', phrase: 'Un coin de surface très froid : l’eau lourde tombe en rideau.', loi: { b: 1.0, nu: 0.0009, ka: 0.0003, puissance: 3, froid: 0.5 }, sources: [[-0.45, 0.1, 0.25, 0.7]], glace: [0.45, 0.05, 0.22, 1], etoiles: [[0, 0.25, 0]], prechauffe: 300 },
   ];
-  const VUES = { table: { azimut: 0.06, elev: 0.195, zoom: 1 }, coupe: { azimut: 0.0, elev: 0.13, zoom: 1.08 }, dessus: { azimut: 0.0, elev: 1.40, zoom: 1.02 } };
+  const VUES = { table: { azimut: 0.06, elev: 0.222, zoom: 1 }, coupe: { azimut: 0.0, elev: 0.13, zoom: 1.08 }, dessus: { azimut: 0.0, elev: 1.40, zoom: 1.02 } };
 
   function sources(G, ys) {
     const V = IL.vueB, l = [], p = (k, vs, fs) => l.push([vs, fs, 'casserole ' + k, k]);
-      p('optique', null, V.OPTIQUE(G, ys)); p('volume', null, V.VOLUME(G, ys)); p('rayons', null, V.RAYONS(G, ys)); p('nappe', V.NAPPE_V, V.NAPPE_F); p('finale', null, V.FINALE(G, ys)); p('grain', V.GRAIN_V(G, ys), V.GRAIN_F); p('etoile', V.ETOILE_V(ys), V.ETOILE_F(ys)); p('filet', V.FILET_V(G, ys), V.FILET_F); p('fxaa', null, V.FXAA); p('flou', null, V.FLOU); p('ciel', null, V.CIEL()); p('dalle', null, V.DALLE());
+      p('optique', null, V.OPTIQUE(G, ys)); p('volume', null, V.VOLUME(G, ys)); p('rayons', null, V.RAYONS(G, ys)); p('nappe', V.NAPPE_V, V.NAPPE_F); p('finale', null, V.FINALE(G, ys)); p('grain', V.GRAIN_V(G, ys), V.GRAIN_F); p('etoile', V.ETOILE_V(ys), V.ETOILE_F(ys)); p('filet', V.FILET_V(G, ys), V.FILET_F); p('buee', V.BUEE_V(ys), V.BUEE_F); p('fxaa', null, V.FXAA); p('flou', null, V.FLOU); p('ciel', null, V.CIEL()); p('dalle', null, V.DALLE());
     return l;
   }
   /* tout ce que le bassin compile, pour le préparer d'avance */
@@ -30,7 +30,7 @@
   function aPreparer(niveau) { const [n, nz] = IL.convection.TAILLES[niveau] || IL.convection.TAILLES.normal, G = IL.convection.commun(n, nz); return [...IL.convection.programmes(G), ...sources(G.glsl, IL.vueB.YB + nz * G.h), ...N.tirages()].map((x) => x.slice(0, 3)); }
 
   function creer(hote, ctx) {
-    const V = IL.vueB, toile = N.toile(hote, { budget: ctx.qualite.niveau === 'beau' ? 2.1e6 : 1.5e6 }), canvas = toile.canvas;
+    const V = IL.vueB, toile = N.toile(hote, { budget: () => ({ eco: 1.2e6, beau: 2.1e6 })[ctx.qualite.niveau] || 1.5e6 }), canvas = toile.canvas;
     const R = { depart: 'ouverture', vue: 'table', nacre: 0, strio: 1, vitesse: 1, plan: 0, planSuit: true, traceurs: true, promenade: true, voile: 0, filets: true };
     const cam = { cible: [0, 0.52, 0], dist: 6, azimut: VUES.table.azimut, elev: VUES.table.elev, fov: 0.62, decale: 0 };
     let but = null, zoom = 1, C, gl, P, T, S, cibles, texs, vol, taille = { w: 2, h: 2, k: 1 }, vuCss = [390, 844], dort = false, enPause = false, retard = 0, temps = 0, outil = 'chaleur', garde = 0, sauvegarde = null, sen = 0, nappeA = -1;
@@ -106,15 +106,17 @@
     /* rectangle de l'image où l'eau, le verre et leur lumière peuvent changer (pixels, origine en bas) */
     function cadreVivant(c, w, h) {
       let x0 = 1, x1 = -1, y0 = 1, y1 = -1; const p = (x, y, z) => { const m = c.vp, q = m[3] * x + m[7] * y + m[11] * z + m[15], X = (m[0] * x + m[4] * y + m[8] * z + m[12]) / q, Y = (m[1] * x + m[5] * y + m[9] * z + m[13]) / q; if (q < 0.1) { x0 = -1; x1 = 1; y0 = -1; return; } x0 = Math.min(x0, X); x1 = Math.max(x1, X); y0 = Math.min(y0, Y); y1 = Math.max(y1, Y); };
-      for (let i = 0; i < 16; i++) { const a = i / 16 * 6.2832; p(1.3 * Math.cos(a), 0, 1.3 * Math.sin(a)); p(1.08 * Math.cos(a), V.YT + 0.03, 1.08 * Math.sin(a)); } p(-1.5, 0, 3.4); p(1.9, 0, 3.4); p(1.9, 0, 1.2);
+      for (let i = 0; i < 16; i++) { const a = i / 16 * 6.2832; p(V.RP * 1.35 * Math.cos(a), 0, V.RP * 1.35 * Math.sin(a)); p(1.08 * Math.cos(a), V.YT + 0.03, 1.08 * Math.sin(a)); p(1.14 * Math.cos(a), V.YB + S.haut + 1.28, 1.14 * Math.sin(a)); } p(-1.5, 0, 3.4); p(1.9, 0, 3.4); p(1.9, 0, 1.2);
       const X0 = Math.max(0, Math.floor((x0 * .5 + .5) * w) - 4), Y0 = Math.max(0, Math.floor((y0 * .5 + .5) * h) - 4); return [X0, Y0, Math.min(w, Math.ceil((x1 * .5 + .5) * w) + 4) - X0, Math.min(h, Math.ceil((y1 * .5 + .5) * h) + 4) - Y0];
     }
-    const et32 = new Float32Array(32); let pose = '', poseV = '', halo = null, fixes = 0, tFond = 0;
+    /* la bande de l'image où la mer scintille : de l'horizon à 0,3 sous lui (pixels, du bas vers le haut) */
+    function bandeMer(c, h) { const y = (s) => { const v = [c.avant[0], 0, c.avant[2]], l = Math.hypot(v[0], v[2]) || 1, d = [v[0] / l * Math.sqrt(1 - s * s), s, v[2] / l * Math.sqrt(1 - s * s)], f = d[0] * c.avant[0] + d[1] * c.avant[1] + d[2] * c.avant[2]; if (f < 0.05) return s < -0.1 ? 0 : h; return ((d[0] * c.haut[0] + d[1] * c.haut[1] + d[2] * c.haut[2]) / f / c.tan[1] + c.decale) * 0.5 * h + 0.5 * h; }; return [borne(Math.floor(y(-0.42)), 0, h), borne(Math.ceil(y(0.03)), 0, h)]; }
+    const et32 = new Float32Array(32); let pose = '', poseV = '', feuxV = '', halo = null, fixes = 0, tFond = 0;
     function dessiner(w, h, sortie, k, entier) {
       const c = cadrer(w, h), q = ctx.qualite.niveau, coupe = R.vue === 'coupe' ? 1 : 0, nc = [Math.sin(cam.azimut), 0, Math.cos(cam.azimut)], plan = R.planSuit ? borne(S.sources[0][0] * nc[0] + S.sources[0][1] * nc[2], -0.8, 0.8) : R.plan, camU = { uOeil: c.oeil, uD: c.avant, uX: c.droite, uY: c.haut, uTan: c.tan, uDec: c.decale };
       const ici = [w, h, cam.azimut, cam.elev, cam.dist, cam.decale, R.vue, texs.version].map((v) => (typeof v === 'number' ? v.toFixed(5) : v)).join(), reg = [R.nacre, R.strio, R.voile, S.encreActive, S.tour].join();
-      const fixe = !entier && ici === pose; fixes = fixe ? fixes + 1 : 0; const tout = !fixe || fixes % 4 === 0;   // caméra posée : le lointain n'est repris qu'une image sur quatre
-      if (tout) tFond = temps;   // les reflets de la mer avancent d'un bloc : aucune couture au bord du rectangle vivant
+      const fixe = !entier && ici === pose; fixes = fixe ? fixes + 1 : 0; const feux = S.sources.map((s) => s[3].toFixed(2)).join(), tout = !fixe || feux !== feuxV; feuxV = feux;   // caméra posée : le bois et le ciel ne se recalculent plus ; la mer, une image sur trois
+      const merSeule = !tout && fixes % 3 === 0; if (tout || merSeule) tFond = temps;   // les reflets de la mer avancent d'un bloc : aucune couture au bord du rectangle vivant
       uS.fill(0); S.sources.slice(0, 4).forEach((s, i) => uS.set(s, i * 4)); for (let i = S.sources.length; i < 4; i++) uS[i * 4 + 2] = 1;
       et32.fill(0); S.etoiles.forEach((e, i) => et32.set([e.x, e.z, e.a, 1], i * 4));
       const orient = R.nacre > 0 ? 1 : 0, change = reg !== poseV || !fixe;
@@ -123,14 +125,16 @@
       if (!coupe && change) C.passe(P.volume, vol, Object.assign({ uQ: S.champ, uO: cibles.optique, uE: S.encre || cibles.optique, uEncre: S.encre ? 1 : 0, uNacre: R.nacre, uTm: S.moyenne, uPas: q === 'eco' ? 14 : q === 'beau' ? 30 : 22 }, camU));
       poseV = reg; pose = ici;
       gl.useProgram(P.finale.p); gl.uniform4fv(P.finale.u.uS, uS); gl.uniform4fv(P.finale.u.uEt, et32);
-      if (!tout) { const r = cadreVivant(c, w, h); gl.enable(gl.SCISSOR_TEST); gl.scissor(r[0], r[1], r[2], r[3]); }
-      C.passe(P.finale, etages.scene, Object.assign({ uV0: vol.a, uV1: vol.b, uQ: S.champ, uTxV: [1 / vol.w, 1 / vol.h], uCiel: texs.ciel, uBois: texs.bois, uDalle: texs.dalle, uLum: cibles.lumB, uNoyer: texs.noyer, uRe: S.rayonEtoile, uDev: 0.045 * R.strio, uStrio: R.strio, uCoupe: coupe, uPlan: plan, uNc: nc, uT0: Math.max(0, S.moyenne - 0.16), uT1: S.moyenne + 0.62, uTemps: tFond, uDpx: 2 * c.tan[1] / h }, camU));
+      const uF = Object.assign({ uV0: vol.a, uV1: vol.b, uQ: S.champ, uTxV: [1 / vol.w, 1 / vol.h], uCiel: texs.ciel, uBois: texs.bois, uDalle: texs.dalle, uLum: cibles.lumB, uNoyer: texs.noyer, uRe: S.rayonEtoile, uDev: 0.045 * R.strio, uStrio: R.strio, uCoupe: coupe, uPlan: plan, uNc: nc, uT0: Math.max(0, S.moyenne - 0.16), uT1: S.moyenne + 0.62, uTemps: tFond, uDpx: 2 * c.tan[1] / h }, camU);
+      if (tout) C.passe(P.finale, etages.scene, uF);
+      else { const r = cadreVivant(c, w, h); gl.enable(gl.SCISSOR_TEST); gl.scissor(r[0], r[1], r[2], r[3]); C.passe(P.finale, etages.scene, uF); if (merSeule) { const y = bandeMer(c, h); for (const [x0, x1] of [[0, r[0]], [r[0] + r[2], w]]) if (x1 > x0 && y[1] > y[0]) { gl.scissor(x0, y[0], x1 - x0, y[1] - y[0]); C.passe(P.finale, etages.scene, uF); } const ht = Math.max(y[0], r[1] + r[3]); if (y[1] > ht) { gl.scissor(r[0], ht, r[2], y[1] - ht); C.passe(P.finale, etages.scene, uF); } } }
       gl.disable(gl.SCISSOR_TEST);
       gl.bindVertexArray(vaoVide()); C.versCible(etages.scene); C.melange('premult');
       if (R.filets && !coupe) { C.utiliser(P.filet, { uP: S.filets, uVP: c.vp, uOeil: c.oeil, uNc: nc, uPix: [2 / w, 2 / h], uPx: Math.max(0.9, k * 0.85), uCoupe: coupe, uPlan: plan, uVie: 3.2, uTete: S.tete, uM: S.longueur }); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, (S.longueur - 1) * S.brins); }
       if (R.traceurs) { C.melange('add'); C.utiliser(P.grain, { uP: S.grains, uO: cibles.optique, uOr: orient, uV: S.champ, uVP: c.vp, uOeil: c.oeil, uNc: nc, uPx: Math.max(1, k * (coupe ? 1.1 : 1)), uPix: [2 / w, 2 / h], uTemps: temps, uCoupe: coupe, uPlan: plan, uEclat: orient ? 0.3 + R.nacre : 0.30, uTrait: 0.55, uCote: S.cote }); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, S.cote * S.cote); }
       // étoiles : leur reflet dans l'eau, puis elles-mêmes, devant tout
       C.melange('premult'); for (const s of coupe ? [1] : [-1, 1]) { C.utiliser(P.etoile, { uF: S.flotteurs, uVP: c.vp, uR: S.rayonEtoile, uSens: s, uOeil: c.oeil, uTemps: temps }); gl.drawArraysInstanced(gl.TRIANGLES, 0, 30, 8); }
+      { const s = S.sources[0], fo = borne(S.sources.reduce((m, q) => Math.max(m, q[3]), 0), 0, 1.2); if (!coupe && c.oeil[1] < 3.4 && fo > 0.02) { C.utiliser(P.buee, { uVP: c.vp, uX: c.droite, uDalle: texs.dalle, uTemps: temps, uForce: 0.62 * fo * borne((3.4 - c.oeil[1]) / 1.2, 0, 1), uOu: [s[0] * c.droite[0] + s[1] * c.droite[2], 0] }); gl.bindVertexArray(vaoVide()); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); } }
       C.melange(null);
       if (tout || fixes % 2 === 0 || !halo) halo = T.halo(etages.scene, { seuil: [1.2, 3.5] });   // caméra posée : le halo sert deux images
       T.composer(etages.scene, etages.ldr, { courbe: 'aces', expo: 0.62, halo: 0.55, haloCible: halo, vignette: 0.42, t: temps });
@@ -142,7 +146,7 @@
     function rayon(px, py) { const r = hote.getBoundingClientRect(), x = (px - r.left) / r.width * 2 - 1, y = 1 - (py - r.top) / r.height * 2, c = cadrer(taille.w, taille.h); const d = [0, 1, 2].map((i) => c.avant[i] + c.droite[i] * x * c.tan[0] + c.haut[i] * (y - c.decale) * c.tan[1]); return { o: c.oeil, d }; }
     function surPlan(r, y) { if (Math.abs(r.d[1]) < 1e-4) return null; const t = (y - r.o[1]) / r.d[1]; return t > 0 ? [r.o[0] + r.d[0] * t, r.o[2] + r.d[2] * t] : null; }
     function dansPot(r) { // le rayon touche-t-il le bassin ou la dalle ?
-      const s = surPlan(r, V.Y0); if (s && Math.hypot(s[0], s[1]) < 1.4) return true;
+      const s = surPlan(r, V.Y0); if (s && Math.hypot(s[0], s[1]) < V.RP) return true;
       const a = r.d[0] ** 2 + r.d[2] ** 2, b = r.o[0] * r.d[0] + r.o[2] * r.d[2], c = r.o[0] ** 2 + r.o[2] ** 2 - V.RO * V.RO, q = b * b - a * c; if (q < 0) return false; const t = (-b - Math.sqrt(q)) / a, y = r.o[1] + r.d[1] * t; return y > 0 && y < V.YT;
     }
     function borneCercle(p, m) { const l = Math.hypot(p[0], p[1]); return l > m ? [p[0] * m / l, p[1] * m / l] : p; }
@@ -187,12 +191,12 @@
         temps = t % 3600;
         if (but) { const a = 1 - Math.exp(-dt * 3.2); cam.azimut += (but.azimut - cam.azimut) * a; cam.elev += (but.elev - cam.elev) * a; zoom += (but.zoom - zoom) * a; if (Math.abs(but.elev - cam.elev) + Math.abs(but.azimut - cam.azimut) + Math.abs(but.zoom - zoom) < 0.002) but = null; }
         if (prechauffe > 0) { const k = Math.min(prechauffe, inst.lotPrechauffe || 6); for (let i = 0; i < k; i++) { promener(); S.avancer(1); } prechauffe -= k; }
-        else if (!enPause) { retard = Math.min(retard + dt * R.vitesse, S.pas * 6.2); while (retard >= S.pas) { if (geste && geste.genre === 'encre' && geste.p) S.encrer(geste.p[0], geste.p[1], S.haut * 0.86, 0.085, ENCRES[couleur % 3].map((v) => v * 0.8)); promener(); S.avancer(1); retard -= S.pas; } }
+        else if (!enPause) { retard = Math.min(retard + dt * R.vitesse, S.pas * Math.max(2.4, 2.4 * R.vitesse)); while (retard >= S.pas) { if (geste && geste.genre === 'encre' && geste.p) S.encrer(geste.p[0], geste.p[1], S.haut * 0.86, 0.085, ENCRES[couleur % 3].map((v) => v * 0.8)); promener(); S.avancer(1); retard -= S.pas; } }
         if (!S.sain) { S.sain = true; console.warn('casserole : calcul relancé'); if (sauvegarde) S.restaurer(sauvegarde); else appliquer(R.depart); }   // garde-fou : un champ abîmé ne reste jamais à l'écran
         dessiner(taille.w, taille.h, null, taille.k);
         if (!garde) garde = t;   // une fois par minute, le bassin se relit sans arrêter la carte
         if (t - garde > 60 && !prechauffe && !geste) { garde = t; S.etatBientot().then((e) => { if (e) sauvegarde = e; }); }
-        if (ctx.son.ambiance) ctx.son.ambiance('eau', enPause ? 0 : 0.25);
+        if (ctx.son.ambiance) { ctx.son.ambiance('eau', enPause ? 0 : borne(0.2 + 0.5 * S.sources.reduce((m, s) => Math.max(m, s[3]), 0), 0, 1)); ctx.son.ambiance('feu', enPause ? 0 : 0.15); }
       },
       pause(o) { enPause = !!o; }, enPause: () => enPause,
       regler(cle, v) {

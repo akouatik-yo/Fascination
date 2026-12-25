@@ -18,7 +18,7 @@
     let avance = 0;
     function neuf(graine, depart, direct) {
       seme = graine || 7; alea = N.alea(seme + 100); c = IL.terrain.mont(seme, { sommet: -20 }); c.an = 0; ts = 0; ta = 0; reste = 0; tJet = 0; tRepos = 0; tVap = 0; vigueur = 0; reserve = 0; fini = false; haut = -20;
-      L = IL.lave.creer(c, { dt: 1, p: { froid: FROID, Tsol: 880, eau: 9 } }); etinc = IL.rendu.eclats(2600, 5); cendre = IL.rendu.eclats(1500, 9); panaches = []; boucheTap = [];
+      L = IL.lave.creer(c, { dt: 1, p: { froid: FROID, Tsol: 880, eau: 9 } }); etinc = IL.rendu.eclats(2600, 5); cendre = IL.rendu.eclats(1500, 9); panaches = []; montres = new Map(); boucheTap = [];
       bouches = [];   // { x, z, debit, de, a, coulee } : ouvertures dans le temps de la scène
       const cote = (az, r) => [Math.sin(az) * r, Math.cos(az) * r];
       const poser = (de, a, az, r, debit) => { const p = cote(az, r); bouches.push({ x: p[0], z: p[1], debit, de, a, rayon: 20 }); };
@@ -58,7 +58,7 @@
       const src = []; let debit = 0;
       for (const b of bouches.concat(boucheTap)) {
         const k = D(b.de, b.de + 5, ts) * (1 - D(b.a - 8, b.a, ts)); if (k <= 0.01) continue; const q = b.debit * k * reg.alim * (0.72 + 0.28 * Math.sin(ts * 0.37 + b.x) + 0.12 * Math.sin(ts * 1.9 + b.z)); src.push({ x: b.x, z: b.z, debit: q, rayon: b.rayon }); debit += q;
-        const y = N.lireChamp(c, altis, b.x, b.z); b.y = y; b.k = k;
+        const y0 = N.lireChamp(c, altis, b.x, b.z), y = b.y == null ? y0 : b.y + (y0 - b.y) * Math.min(1, dt / 0.45); b.y = y; b.k = k;
         if (y > c.mer + 4) { b.sem = (b.sem || 0) + dt * q * 1.5; const m = b.sem | 0; b.sem -= m; if (m) etinc.lancer(b.x, y + 1, b.z, m, { v: 17 + 13 * k + 7 * Math.sin(ts * 1.3 + b.z), incl: 0.10, ouverture: 0.5, T: 1150, taille: 0.75, dure: 4.5, traine: 0.05, frein: 0.06, large: 10 }); }
       }
       L.sources = src; L.p.fluidite = reg.fluide; L.p.froid = FROID * reg.froid;
@@ -72,13 +72,22 @@
     }
     function avancer(s) { let k = Math.round(s / H) + avance; avance = 0; while (k-- > 0) pas(H); }
 
+    /* un panache ne change ni de place, ni de force, ni de forme d'un coup : ce qu'on montre rejoint le calcul en une seconde environ */
+    let montres = new Map(), nPhase = 0;
+    function adoucir(pl, dt) {
+      const a = 1 - Math.exp(-(dt || 0) / 0.8), vus = new Set();
+      for (const p of pl) { vus.add(p.cle); let m = montres.get(p.cle); if (!m) { m = Object.assign({}, p, { q: ts < 6 ? p.q : 0, phase: (nPhase++ * 2.399 + 1.3) % 6.283 }); montres.set(p.cle, m); } for (const k of ['x', 'y', 'z', 'q', 'r', 'h', 'rouge', 'noir']) m[k] += (p[k] - m[k]) * a; }
+      for (const [k, m] of montres) if (!vus.has(k)) { m.q -= m.q * a; if (m.q < 0.015) montres.delete(k); }
+      pl.length = 0; for (const m of montres.values()) pl.push(m); pl.sort((x, y) => y.q - x.q);
+    }
+
     /* ce que le rendu doit savoir */
     function scene(t, dt) {
-      const pl = panaches.map((p) => ({ x: p.x, y: c.mer, z: p.z, q: 0.35 + 0.5 * p.q, r: 20 + 20 * p.q, h: 210 + 330 * p.q, rouge: 0.08 + 0.42 * p.q, noir: 0 })).map((p, i) => { p.q *= Math.min(1, panaches[i].q * 6); return p; });
+      const pl = panaches.map((p) => ({ cle: p, x: p.x, y: c.mer, z: p.z, q: 0.35 + 0.5 * p.q, r: 20 + 20 * p.q, h: 210 + 330 * p.q, rouge: 0.08 + 0.42 * p.q, noir: 0 })).map((p, i) => { p.q *= Math.min(1, panaches[i].q * 6); return p; });
       const y0 = Math.max(c.mer, haut - 30);
-      if (vigueur > 0.02) pl.push({ x: 0, y: c.mer - 2, z: 0, q: 1.05 * Math.min(1, vigueur * 1.4), r: 46 + 34 * vigueur, h: 520 + 620 * vigueur, rouge: 0.35 + 0.9 * D(-5, 40, haut), noir: 0.18 + 0.30 * D(0, 60, haut) });
-      const ou = bouches.concat(boucheTap).filter((b) => b.k > 0.05 && b.y > c.mer + 4 && ts > b.de && ts < b.a); if (ou.length) { const n = ou.length; pl.push({ x: 0, y: Math.max(N.lireChamp(c, altis, 0, 0) - 4, c.mer), z: 0, q: 0.13 + 0.02 * n, r: 46, h: 1000, rouge: 0.8, noir: 0.1 }); }
-      const foyers = panaches.map((p) => ({ x: p.x, z: p.z, r: 40 + 70 * p.q, q: Math.min(1, p.q * 1.3) })); const bout = (scenario === 'naissance' ? D(0.5, 8, ts) * (1 - D(24, 34, ts)) : 0); if (bout > 0.02) foyers.push({ x: 0, z: 0, r: 60 + 150 * bout, q: bout * 0.95 }, { x: -210, z: -130, r: 40 + 60 * bout, q: bout * 0.7 });
+      if (vigueur > 0.02) pl.push({ cle: 'jets', x: 0, y: c.mer - 2, z: 0, q: 1.05 * Math.min(1, vigueur * 1.4), r: 46 + 34 * vigueur, h: 520 + 620 * vigueur, rouge: 0.35 + 0.9 * D(-5, 40, haut), noir: 0.18 + 0.30 * D(0, 60, haut) });
+      const ou = bouches.concat(boucheTap).filter((b) => b.k > 0.05 && b.y > c.mer + 4 && ts > b.de && ts < b.a); if (ou.length) { const n = ou.length; pl.push({ cle: 'cratere', x: 0, y: Math.max(N.lireChamp(c, altis, 0, 0) - 4, c.mer), z: 0, q: 0.13 + 0.02 * n, r: 46, h: 1000, rouge: 0.8, noir: 0.1 }); }
+      adoucir(pl, dt); const foyers = panaches.map((p) => ({ x: p.x, z: p.z, r: 40 + 70 * p.q, q: Math.min(1, p.q * 1.3) })); const bout = (scenario === 'naissance' ? D(0.5, 8, ts) * (1 - D(24, 34, ts)) : 0); if (bout > 0.02) foyers.push({ x: 0, z: 0, r: 60 + 150 * bout, q: bout * 0.95 }, { x: -210, z: -130, r: 40 + 60 * bout, q: bout * 0.7 });
       const plan = reg.vue === 'coupe' ? { normale: [Math.sin(BRECHE), Math.cos(BRECHE)], d: 20, conduits: bouches.concat(boucheTap).filter((b) => b.k > 0.05).slice(0, 4).map((b) => ({ x: b.x, z: b.z, y: b.y, k: b.k })) } : null;
       return { coupe: plan, sousMer: reg.vue === 'plongee', champ: c, lave: L, cam: camera(dt), heure: reg.heure, t, dt, couv: 0.31, voile: 0.55, graine: 0.62, vent: vents(), panaches: pl, foyers, etincelles: etinc.liste, cendres: cendre.liste, houle: 0.65, brume: 1.25, feu: reg.feu, courant: 1, trouble: [0, 0, 0] };
     }
@@ -127,6 +136,7 @@
         if (avance > 0) { const fin = performance.now() + 24; while (avance > 0 && performance.now() < fin) { avance--; pas(H); } }
         if (!pause) { const fin = performance.now() + 60; surplus += dt; while (surplus >= H) { pas(H); surplus -= H; if (performance.now() > fin) { surplus = 0; break; } } inst.tt = (inst.tt || 0) + dt; }
         if (rendu && !(garde && garde.estPerdu())) rendu.dessiner(scene(inst.tt || 0, dt));
+        if (ctx.son.ambiance) { const a = pause ? 0 : 1, pr = B(900 / Math.max(300, cam.dist), 0.4, 1.4), fe = B(bouches.concat(boucheTap).reduce((s, b) => s + (b.k > 0.05 && b.y > c.mer ? b.k : 0), 0) * 0.35 + vigueur, 0, 1), va = B(panaches.reduce((s, p) => s + p.q, 0) * 0.4 + vigueur * 0.8, 0, 1); ctx.son.ambiance('mer', 0.5); ctx.son.ambiance('lave', a * fe * 0.8 * pr); ctx.son.ambiance('feu', a * fe * 0.7 * pr); ctx.son.ambiance('vapeur', a * va * 0.7 * pr); }
       },
       pause(o) { pause = !!o; }, enPause: () => pause, avancer(s) { avancer(s); },
       regler(k, v) { if (k === 'mer') { reg.mer = v; c.mer = v; c.version++; } else if (k === 'vue') { reg.vue = v; dernierGeste = -99; } else reg[k] = v; },

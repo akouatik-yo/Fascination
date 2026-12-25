@@ -93,6 +93,7 @@ window.IL.module('temps', function (IL) {
         if (!pause) { vise = Math.min(4.5, Math.max(vise, 0) + dt * 0.09 * reg.vitesse); if (vise >= 4.5) { pause = true; ctx.emettre('reglages'); } reg.age = vise; }
         if (Math.abs(vise - montre) > 1e-4) { const e = vise - montre; poser(Math.abs(e) < 0.004 || !pause ? vise : montre + e * (1 - Math.exp(-dt * 2.4))); }
         if (rendu && !(garde && garde.estPerdu())) rendu.dessiner(scene(dt));
+        if (ctx.son.ambiance) { ctx.son.ambiance('mer', 0.42); ctx.son.ambiance('vent', 0.24 * B(reg.vent / 5, 0, 2)); ctx.son.ambiance('oiseaux', reg.oiseaux ? B(0.25 + montre * 1.2, 0, 1) * 0.8 : 0); }
       },
       pause(o) { pause = !!o; if (!pause && vise >= 4.5) { vise = 0; } }, enPause: () => pause,
       regler(k, v) { reg[k] = v; if (k === 'age') { vise = v; pause = true; } if (k === 'mer' && montre != null) poser(montre); if (k === 'vue') dernier = -99; },

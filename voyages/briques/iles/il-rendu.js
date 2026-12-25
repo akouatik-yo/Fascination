@@ -14,9 +14,9 @@
   /* pano : finesse des nuages ; reflet, mer : définition relative ; pres : pas de pixel au sol (m) sous lequel la roche est calculée et non relue ;
      cuit : côté des images cuites ; arbre : taille mini à l'écran (px) ; geste : définition pendant que la caméra bouge vite */
   const NIV = {
-    eco: { def: 0.76, merPose: 0.6, pano: 2048, fin: 0, reflet: 0.22, mer: 0.42, vapeur: 6, pas: 14, lod: 0.34, halo: 5, pres: 0.35, cuit: 768, arbre: 9, arbres: 5000, geste: 0.55 },
-    normal: { merPose: 0.75, pano: 4096, fin: 1, reflet: 0.33, mer: 0.55, vapeur: 5, pas: 22, lod: 0.55, halo: 5, pres: 0.7, cuit: 1536, arbre: 6, arbres: 11000, geste: 0.66 },
-    beau: { pano: 6144, fin: 2, reflet: 0.5, mer: 0.8, vapeur: 4, pas: 32, lod: 1, halo: 6, pres: 1.3, cuit: 2048, arbre: 4, arbres: 16000, geste: 0.8 }
+    eco: { def: 0.76, merPose: 0.6, pano: 2048, fin: 0, reflet: 0.22, mer: 0.42, vapeur: 5, pas: 13, lod: 0.34, halo: 5, pres: 0.35, cuit: 768, arbre: 9, arbres: 5000, geste: 0.55 },
+    normal: { merPose: 0.75, pano: 4096, fin: 1, reflet: 0.33, mer: 0.55, vapeur: 4.5, pas: 18, lod: 0.55, halo: 5, pres: 0.7, cuit: 1536, arbre: 6, arbres: 11000, geste: 0.66 },
+    beau: { pano: 6144, fin: 2, reflet: 0.5, mer: 0.8, vapeur: 4, pas: 26, lod: 1, halo: 6, pres: 1.3, cuit: 2048, arbre: 4, arbres: 16000, geste: 0.8 }
   };
 
   /* le temps vrai écoulé entre deux images, d'après l'horloge de la boucle : l'histoire avance au même rythme à 60 ou à 3 images par seconde.
@@ -28,7 +28,7 @@
   R.sources = function () { const G = R.G; return {
       sol: S(G.tete + R.VS_SOL, R.fsSol(false), 'relief proche'), loin: S(G.tete + R.VS_SOL, R.fsSol(true), 'relief lointain'), cuire: S(null, R.fsCuire(), 'cuisson du sol'), poser: S(G.tete + R.VS_MER, G.tete + R.FS_POSER, 'mer posée'), mer: S(G.tete + R.VS_MER, R.fsMer(), 'mer'),
       coupe: S(G.tete + R.VS_COUPE, R.fsCoupe(), 'coupe'), ciel: S(window.VGL.VS_PLEIN.replace('vec4(p,0.0,1.0)', 'vec4(p,1.0,1.0)'), G.tete + G.base + G.ciel + '#define uBruit uBruitC\nuniform sampler2D uBruitC; uniform float uSousEau;' + G.sousEau + R.FS_CIEL.replace('uniform sampler2D uBruitC, uClair', 'uniform sampler2D uClair'), 'ciel'), pente: S(null, R.fsPente(), 'pentes'), ombre: S(null, R.fsOmbre(), 'ombres'),
-      emis: S(null, R.fsEmission(), 'émission'), saut: S(null, G.tete + G.base + R.FS_SAUT, 'côte'), lisse: S(null, G.tete + FS_LISSE, 'lissage'), fin: S(null, G.tete + FS_FIN, 'contours')
+      emis: S(null, R.fsEmission(), 'émission'), meler: S(null, FS_MELER, 'terrain continu'), saut: S(null, G.tete + G.base + R.FS_SAUT, 'côte'), lisse: S(null, G.tete + FS_LISSE, 'lissage'), fin: S(null, G.tete + FS_FIN, 'contours')
   }; };
   /* tard : ce que la nuit de « L'île » ne montre pas tout de suite (arbres, oiseaux, coupe) */
   R.programmes = function (tard) {
@@ -41,7 +41,7 @@
 
   R.creer = function (gl, opts) {
     opts = opts || {};
-    const N = IL.noyau, C = N.vgl(gl), G = R.G, qual = opts.qualite || { niveau: 'normal', echelle: 1 };
+    const N = IL.noyau, B = N.borne, C = N.vgl(gl), G = R.G, qual = opts.qualite || { niveau: 'normal', echelle: 1 };
     let niv = NIV[qual.niveau] || NIV.normal;
     if (opts.pano) niv = Object.assign({}, niv, { pano: opts.pano });
     const tb = R.tables(C), T2 = window.TIRAGE.creer(C, { niveaux: 6 });
@@ -78,13 +78,26 @@
 
     /* cibles de cuisson, selon la taille du champ */
     let garde = { pose: '', n: 0, ok: false, scene: null, refl: null, quoi: '' }, K = null, W = 0, H = 0, W0 = 0, H0 = 0, scene = null, refl = null, image = null, flot = null, T = null, mort = false, vu = {};
+    function couches(l, h) { return { H: C.texture(l, h, { format: 'r32f', filtre: 'proche' }), L: C.texture(l, h, { format: 'rgba16f' }), V: C.texture(l, h, { format: 'rgba16f' }), S: C.texture(l, h, { format: 'rgba8' }) }; }
+    /* de la lave en marche : deux relevés (src) et deux terrains montrés (mel, l'un lu, l'autre écrit) */
+    function continu() {
+      if (K.src || !C.caps.cible32) return !!K.src; const { l, h } = K;
+      K.src = [K.jeu, couches(l, h)]; K.mel = [0, 1].map(() => { const q = couches(l, h), f = q.f = gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, f); [...'HLVS'].forEach((k, i) => gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0 + i, gl.TEXTURE_2D, q[k].t, 0)); gl.drawBuffers([0, 1, 2, 3].map((i) => gl.COLOR_ATTACHMENT0 + i)); q.w = l; q.h = h; q._type = 'terrain'; return q; });
+      const ok = gl.checkFramebufferStatus(gl.FRAMEBUFFER) === gl.FRAMEBUFFER_COMPLETE; gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+      if (!ok) { for (const q of [K.src[1], ...K.mel]) for (const k of 'HLVS') C.liberer(q[k]); K.src = K.mel = null; C.caps.cible32 = false; return false; }
+      K.tour = 0; K.m = 0; return true;
+    }
+    function meler(k, a) {
+      const A = K.src[1 - K.tour], B = K.src[K.tour], M = K.mel[K.m], O = K.mel[1 - K.m], F = K.F; if (a >= 1) K.F = null;
+      cuire(P.meler, O, { uHa: A.H, uLa: A.L, uVa: A.V, uSa: A.S, uHb: B.H, uLb: B.L, uVb: B.V, uSb: B.S, uHm: M.H, uLm: M.L, uVm: M.V, uSm: M.S, uK: k, uA: a }); K.F = F; K.m = 1 - K.m; for (const q of 'HLVS') K[q] = O[q];
+    }
     function cuves(c) {
       if (K && K.l === c.l && K.h === c.h) return K;
-      if (K) for (const k in K) if (K[k] && K[k]._type) C.liberer(K[k]);
+      if (K) { for (const k in K) if (K[k] && K[k]._type) C.liberer(K[k]); if (K.src) for (const q of [...K.src, ...K.mel]) { for (const k of 'HLVS') C.liberer(q[k]); if (q.f) gl.deleteFramebuffer(q.f); } }
       const l = c.l, h = c.h, n = l * h;
-      K = { l, h, H: C.texture(l, h, { format: 'r32f', filtre: 'proche' }), L: C.texture(l, h, { format: 'rgba16f' }), V: C.texture(l, h, { format: 'rgba16f' }), S: C.texture(l, h, { format: 'rgba8' }),
+      K = { l, h, jeu: couches(l, h),
         N: C.cible(l, h, { format: 'rgba16f' }), O: C.cible(l, h, { format: 'rgba8' }), E: C.cible(256, 256, { format: 'rgba16f' }), G: C.cible(256, 256, { format: 'rgba16f' }), G2: C.cible(256, 256, { format: 'rgba16f' }), J: C.double(256, 256, { format: 'rgba32f', filtre: 'proche' }), C: C.cible(256, 256, { format: 'rgba16f' }) };
-      K.tH = new Float32Array(n); T2.taille(256, 256); vu = {};
+      Object.assign(K, K.jeu); K.tH = new Float32Array(n); T2.taille(256, 256); vu = {};
       return K;
     }
     const dom = (c) => [c.x0 - c.cote / 2, c.z0 - c.cote / 2, 1 / (c.l * c.cote), 1 / (c.h * c.cote)];
@@ -101,7 +114,7 @@
         tV[a + 3] = rv ? rv[k] : 0; tS[a] = Math.min(255, c.foret[k] * 255); tS[a + 1] = c.sable[k] > 0 ? Math.min(255, c.sable[k] * 110) : 0; tS[a + 2] = Math.min(255, c.recif[k] * 90);
         tS[a + 3] = c.roche[k] + c.sable[k] > 0.01 ? 255 * Math.exp(-Math.max(0, c.an - c.ne[k]) / 14000) : (c.an > 5e4 ? 0 : 200);
       }
-      gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1); for (const [t, f, ty, d] of [[K.H, gl.RED, gl.FLOAT, pH], [K.L, gl.RGBA, gl.FLOAT, tL], [K.V, gl.RGBA, gl.FLOAT, tV], [K.S, gl.RGBA, gl.UNSIGNED_BYTE, tS]]) { gl.bindTexture(gl.TEXTURE_2D, t.t); gl.texSubImage2D(gl.TEXTURE_2D, 0, F[0], F[1], w, hh, f, ty, d); }
+      gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1); const vers = K.src ? K.src[K.tour] : K.jeu; for (const [t, f, ty, d] of [[vers.H, gl.RED, gl.FLOAT, pH], [vers.L, gl.RGBA, gl.FLOAT, tL], [vers.V, gl.RGBA, gl.FLOAT, tV], [vers.S, gl.RGBA, gl.UNSIGNED_BYTE, tS]]) { gl.bindTexture(gl.TEXTURE_2D, t.t); gl.texSubImage2D(gl.TEXTURE_2D, 0, F[0], F[1], w, hh, f, ty, d); }
       K.F = m === n ? null : [F[0], F[1], w, hh]; K.plein = c; K.brule = brule;
       feuPos = sw > 0.5 ? [sx / sw, sy / sw + 20, sz / sw, Math.min(1, sw / 260)] : [0, 0, 0, 0];
     }
@@ -110,7 +123,7 @@
 
     /* carreaux visibles, par finesse */
     let minmax = null;
-    function bornes(c) { const nx = Math.ceil(c.l / CARREAU), ny = Math.ceil(c.h / CARREAU); minmax = { nx, ny, a: new Float32Array(nx * ny * 2) }; for (let v = 0; v < ny; v++) for (let u = 0; u < nx; u++) { let mi = 1e9, mx = -1e9; for (let j = v * CARREAU; j <= Math.min(c.h - 1, (v + 1) * CARREAU); j += 2) for (let i = u * CARREAU; i <= Math.min(c.l - 1, (u + 1) * CARREAU); i += 2) { const y = K.tH[j * c.l + i]; if (y < mi) mi = y; if (y > mx) mx = y; } minmax.a[(v * nx + u) * 2] = mi; minmax.a[(v * nx + u) * 2 + 1] = mx; } }
+    function bornes(c) { const nx = Math.ceil(c.l / CARREAU), ny = Math.ceil(c.h / CARREAU); const neuf = !minmax || minmax.nx !== nx || minmax.ny !== ny || !K.F, F = neuf ? null : [K.F[0], K.F[1], K.F[0] + K.F[2], K.F[1] + K.F[3]]; if (neuf) minmax = { nx, ny, a: new Float32Array(nx * ny * 2) }; for (let v = 0; v < ny; v++) for (let u = 0; u < nx; u++) { if (F && ((u + 1) * CARREAU < F[0] || u * CARREAU > F[2] || (v + 1) * CARREAU < F[1] || v * CARREAU > F[3])) continue; let mi = 1e9, mx = -1e9; for (let j = v * CARREAU; j <= Math.min(c.h - 1, (v + 1) * CARREAU); j += 2) for (let i = u * CARREAU; i <= Math.min(c.l - 1, (u + 1) * CARREAU); i += 2) { const y = K.tH[j * c.l + i]; if (y < mi) mi = y; if (y > mx) mx = y; } minmax.a[(v * nx + u) * 2] = mi; minmax.a[(v * nx + u) * 2 + 1] = mx; } }
     function choisir(c, cam, exag, miroir, sousEau) {
       for (const m of mailles) m.liste.length = 0; const S = CARREAU * c.cote, vp = cam.vp, D = dom(c), ko = (miroir ? 0.45 : 1) * niv.lod * Math.min(1.5, 0.75 / Math.max(0.2, cam.tan[1] * 2)) * (c.cote / 12), pixel = 2 * cam.tan[1] / H;
       for (let v = 0; v < minmax.ny; v++) for (let u = 0; u < minmax.nx; u++) {
@@ -142,7 +155,9 @@
         const a = gl.createFramebuffer(), b = gl.createFramebuffer(); for (let q = 0; q < 2; q++) { gl.bindFramebuffer(gl.READ_FRAMEBUFFER, a); gl.framebufferTexture2D(gl.READ_FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, cuit.petit.t[q], 0); gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, b); gl.framebufferTexture2D(gl.DRAW_FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, cuit.gros.t[q], 0); gl.blitFramebuffer(0, 0, 384, 384, 0, 0, niv.cuit, niv.cuit, gl.COLOR_BUFFER_BIT, gl.LINEAR); } gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.deleteFramebuffer(a); gl.deleteFramebuffer(b); mips(); return true;
       }
       if (cuit.i >= NT * NT && !sansFin) return false; let fait = false;
-      for (let q = 0; q < tuiles; q++) { const k = cuit.i % (NT * NT), T = niv.cuit / NT, m = (k * 27) % 64; gl.enable(gl.SCISSOR_TEST); gl.scissor((m % NT) * T, ((m / NT) | 0) * T, T, T); C.passe(P.cuire, cuit.gros, u(niv.cuit)); gl.disable(gl.SCISSOR_TEST); cuit.i++; if (cuit.i % (NT * NT) === 0) { mips(); fait = true; if (!sansFin) break; } }
+      for (let q = 0; q < tuiles; q++) { const k = cuit.i % (NT * NT), T = niv.cuit / NT, m = (k * 27) % 64; gl.enable(gl.SCISSOR_TEST); gl.scissor((m % NT) * T, ((m / NT) | 0) * T, T, T);
+        if (sansFin && cuit.i >= NT * NT) { C.versCible(cuit.gros); gl.enable(gl.BLEND); gl.blendColor(0, 0, 0, 0.45); gl.blendFunc(gl.CONSTANT_ALPHA, gl.ONE_MINUS_CONSTANT_ALPHA); gl.disable(gl.DEPTH_TEST); C.utiliser(P.cuire, u(niv.cuit)); C.plein(); gl.disable(gl.BLEND); } else C.passe(P.cuire, cuit.gros, u(niv.cuit));   // repris sans fin : fondu, pas remplacé d'un coup
+        gl.disable(gl.SCISSOR_TEST); cuit.i++; if (cuit.i % (NT * NT) === 0) { mips(); fait = true; if (!sansFin) break; } }
       return fait;
     }
 
@@ -184,18 +199,37 @@
         if (o.cam.sol !== false && !o.sousMer) { const y = N.lireChamp(c, K.tH, cam.oeil[0], cam.oeil[2]) * exag; const bas = Math.max(y + 6, c.mer + 1.6); if (vu.v != null && cam.oeil[1] < bas && !o.sousMer) { const e = Object.assign({}, o.cam); e.cible = [o.cam.cible[0], o.cam.cible[1] + (bas - cam.oeil[1]) * 1.02, o.cam.cible[2]]; Object.assign(cam, N.camera(e, W / H)); } }
         top();
         /* 1. ce qui a changé */
-        const D = dom(c), clef = c.version + ':' + (lave ? lave.version : 0); let recuit = false;
-        if (vu.v !== clef && (vu.quand == null || t - vu.quand >= (o.rythme != null ? o.rythme : 0.07) || t < vu.quand)) { verser(c, lave); recuit = true; vu.v = clef; vu.quand = t; cuire(P.pente, K.N, { uH: K.H, uGrille: [c.l, c.h, c.cote] }); bornes(c); }
+        const D = dom(c), clef0 = c.version + ':' + (lave ? lave.version : 0), coule = !!lave && o.rythme == null && continu(); let recuit = false, clef = clef0;
+        if (vu.v !== clef0 && (vu.quand == null || t - vu.quand >= (o.rythme != null ? o.rythme : coule ? 0.2 : 0.07) || t < vu.quand)) {
+          const neuf = K.plein !== c || vu.quand == null || t < vu.quand; if (coule) { if (!neuf) K.tour = 1 - K.tour; vu.duree = neuf ? 0 : B(t - vu.quand, 0.05, 0.6); vu.pose = neuf; }
+          verser(c, lave); vu.v = clef0; vu.quand = t; if (!coule) { recuit = true; cuire(P.pente, K.N, { uH: K.H, uGrille: [c.l, c.h, c.cote] }); } bornes(c);
+        }
+        /* le terrain qui coule : chaque image le rapproche du calcul, à la même vitesse quelle que soit la cadence */
+        if (coule) {
+          const pas = t - (vu.tM == null ? t : vu.tM), k = vu.duree ? Math.min(1, (t - vu.quand) / vu.duree) : 1; vu.tM = t; vu.serieM = vu.serieM || 0;
+          if (vu.pose) { meler(1, 1); meler(1, 1); vu.pose = false; recuit = true; }
+          else if (pas > 0 && t - vu.quand < 4) { meler(k, 1 - Math.exp(-pas / 0.38)); recuit = true; }
+          if (recuit) { vu.serieM++; cuire(P.pente, K.N, { uH: K.H, uGrille: [c.l, c.h, c.cote] }); } clef = 'm' + vu.serieM;
+        }
         const commun = { uH: K.H, uBruit: tb.bruit, uDom: D, uGrille: [c.l, c.h, c.cote], uExag: exag, uMer: c.mer, uKN: K.N, uKL: K.L, uKV: K.V, uKS: K.S, uKO: K.O, uCN: tb.cn, uTemps: t, uCour: t * (o.courant != null ? o.courant : 1) };
         const cielCle = JSON.stringify([heure, o.couv, o.voile, o.graine]);
         if (vu.heure !== cielCle) { vu.heure = cielCle; ciel.demander({ heure, couv: o.couv, voile: o.voile, graine: o.graine }); }
         if (ciel.enCours()) ciel.avancer(o.tuiles || 1); A = ciel.astres;   // la lumière est celle du ciel en place : ils changent ensemble
         const cleOmbre = Math.round(A.astre[0] * 200) + ',' + Math.round(A.astre[1] * 200) + ',' + exag;
-        if ((recuit && (vu.tOmbre == null || t - vu.tOmbre > 0.6 || t < vu.tOmbre || o.rythme === 0)) || vu.cleOmbre !== cleOmbre || vu.ombreV !== clef && t - vu.tOmbre > 0.6) {
-          const F0 = K.F; if (vu.cleOmbre !== cleOmbre || vu.champO !== c) K.F = null; vu.champO = c; vu.tOmbre = t; vu.cleOmbre = cleOmbre; vu.ombreV = clef; cuire(P.ombre, K.O, { uKN: K.N, uDom: D, uL: A.astre, uExag: exag, uMer: c.mer, uPas: c.cote }); K.F = F0;
-          C.passe(P.saut, K.J, { uQuoi: 0, uKN: K.N, uMer: c.mer, uDom: D, uS: K.C }); for (let p = 128; p >= 1; p >>= 1) C.passe(P.saut, K.J, { uQuoi: 1, uS: K.J.lire, uPas: p, uKN: K.N }); C.passe(P.saut, K.C, { uQuoi: 2, uS: K.J.lire, uKN: K.N, uMer: c.mer, uDom: D });
+        const mer0 = () => C.passe(P.saut, K.J, { uQuoi: 0, uKN: K.N, uMer: c.mer, uDom: D, uS: K.C }), saut = (p) => C.passe(P.saut, K.J, { uQuoi: 1, uS: K.J.lire, uPas: p, uKN: K.N });
+        if (coule && vu.tOmbre != null && vu.cleOmbre === cleOmbre && vu.champO === c && t >= vu.tOmbre) {
+          /* ombres et distance à la côte : reprises en douze petites étapes, une par image, au lieu d'un coup de frein deux fois par seconde */
+          const e = vu.etape || 0; if (e || recuit && t - vu.tOmbre > 0.5) {
+            if (e === 0) vu.tOmbre = t;
+            if (e < 4) { const F = K.F || [0, 0, c.l, c.h], h0 = Math.floor(F[3] * e / 4), h1 = Math.floor(F[3] * (e + 1) / 4); gl.enable(gl.SCISSOR_TEST); gl.scissor(F[0], F[1] + h0, F[2], h1 - h0); C.passe(P.ombre, K.O, { uKN: K.N, uDom: D, uL: A.astre, uExag: exag, uMer: c.mer, uPas: c.cote }); gl.disable(gl.SCISSOR_TEST); }
+            else if (e === 4) { mer0(); saut(128); } else if (e < 8) { const p = 1024 >> (2 * e - 6); saut(p); if (p > 1) saut(p >> 1); } else if (e === 8) saut(1);
+            else { gl.enable(gl.SCISSOR_TEST); gl.scissor(0, (e - 9) * 86, 256, 86); C.passe(P.saut, K.C, { uQuoi: 2, uS: K.J.lire, uKN: K.N, uMer: c.mer, uDom: D }); gl.disable(gl.SCISSOR_TEST); }
+            vu.etape = (e + 1) % 12; }
+        } else if ((recuit && (vu.tOmbre == null || t - vu.tOmbre > 0.6 || t < vu.tOmbre || o.rythme === 0)) || vu.cleOmbre !== cleOmbre || vu.ombreV !== clef && t - vu.tOmbre > 0.6) {
+          vu.etape = 0; const F0 = K.F; if (vu.cleOmbre !== cleOmbre || vu.champO !== c) K.F = null; vu.champO = c; vu.tOmbre = t; vu.cleOmbre = cleOmbre; vu.ombreV = clef; cuire(P.ombre, K.O, { uKN: K.N, uDom: D, uL: A.astre, uExag: exag, uMer: c.mer, uPas: c.cote }); K.F = F0;
+          mer0(); for (let p = 128; p >= 1; p >>= 1) saut(p); C.passe(P.saut, K.C, { uQuoi: 2, uS: K.J.lire, uKN: K.N, uMer: c.mer, uDom: D });
         }
-        if (recuit || vu.lueur == null) { vu.lueur = 1; C.passe(P.emis, K.E, commun); const f = T2.halo(K.E, { seuil: [0, 0], poids: [1.5, 1.1, 0.42, 0.11, 0.02, 0.0] }); C.passe(P.lisse, K.G, { uT: f }); }
+        if (vu.lueur == null || recuit && (!coule || (vu.serieM & 1))) { vu.lueur = 1; C.passe(P.emis, K.E, commun); const f = T2.halo(K.E, { seuil: [0, 0], poids: [1.5, 1.1, 0.42, 0.11, 0.02, 0.0] }); C.passe(P.lisse, K.G, { uT: f }); }
         top('cuisson');
         /* 2. lumières */
         const feuK = (o.feu != null ? o.feu : 1) * (0.72 * A.nuit + 0.55 * (1 - A.nuit)) / A.expo * (A.nuit > 0.5 ? 2.9 : 1.7);
@@ -213,17 +247,17 @@
         /* ce qui ne bouge pas se garde : caméra posée, même terrain, même heure → relief et arbres (couleur et profondeur) et reflet
            du relief sont repris d'une image à l'autre ; avec de la lave en marche, ils sont redessinés une image sur trois */
         const pose = [cam.oeil, cam.avant].map((v) => v.map((x) => x.toFixed(o.lent ? 2 : 3)).join()).join() + cam.proj[5].toFixed(4) + dec.toFixed(4) + cielCle + ciel.astres.h + texOK + (vie ? vie.pret() : 0) + JSON.stringify(o.coupe || 0), memePose = garde.pose === pose && !o.sansGarde; garde.pose = pose; garde.n = memePose ? garde.n + 1 : 0; if (!memePose) garde.ok = false;
-        const vivant = garde.quoi !== clef, refaire = !memePose || (vivant && garde.n % 3 === 0) || !garde.ok;
+        const vivant = garde.quoi !== clef, refaire = !memePose || !garde.ok || vivant && (coule ? garde.n % 2 === 0 : garde.n % 3 === 0), refaireR = !memePose || (coule ? garde.n === 1 || vivant && garde.n % 2 === 1 : refaire);   // le terrain qui coule : le relief une image sur deux, son reflet l'autre ; la charge reste égale
         const sousEau = cam.oeil[1] < c.mer - 0.2; U.uSousEau = sousEau ? 1 : 0;
         /* 3. reflet plan */
         const vpm = N.mat.mul(cam.vp, new Float32Array([1, 0, 0, 0, 0, -1, 0, 0, 0, 0, 1, 0, 0, 2 * c.mer, 0, 1])), garder = memePose && garde.n >= 1;
         const vider = (f, a) => { gl.bindFramebuffer(gl.FRAMEBUFFER, f.f); gl.viewport(0, 0, f.w, f.h); gl.colorMask(true, true, true, true); gl.depthMask(true); gl.clearColor(0, 0, 0, a); gl.clearDepth(1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); };
         const copier = (de, vers, bits) => { gl.bindFramebuffer(gl.READ_FRAMEBUFFER, de.f); gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, vers.f); gl.blitFramebuffer(0, 0, de.w, de.h, 0, 0, vers.w, vers.h, bits, gl.NEAREST); gl.bindFramebuffer(gl.FRAMEBUFFER, vers.f); };
         if (garder && !garde.scene) { garde.scene = C.cible(W, H, { format: 'rgba16f', profondeur: true }); garde.refl = C.cible(refl.w, refl.h, { format: 'rgba16f' }); }
-        if (refaire || !garder) { vider(refl, 0); if (!sousEau) { choisir(c, cam, exag, true, false); tirerSol(Object.assign({}, U, { uVP: cam.vp, uMiroir: 1 })); } if (garder) copier(refl, garde.refl, gl.COLOR_BUFFER_BIT); }
+        if (refaireR || !garder) { vider(refl, 0); if (!sousEau) { choisir(c, cam, exag, true, false); tirerSol(Object.assign({}, U, { uVP: cam.vp, uMiroir: 1 })); } if (garder && !coule) copier(refl, garde.refl, gl.COLOR_BUFFER_BIT); }
         else copier(garde.refl, refl, gl.COLOR_BUFFER_BIT);
-        const fog = { cam, vuCiel, A, feuK, U, champ: c, nuitK: A.nuit };
-        if (vapeur && !sousEau) vapeur.dansReflet(refl, o, fog);
+        const fog = { cam, vuCiel, A, feuK, U, champ: c, nuitK: A.nuit, posee: memePose, reprendre: coule && garder && refaire && garde.n > 9 };   // reprendre : le panache d'avant sert encore à cette image, le relief a pris la place
+        if (vapeur && !sousEau && (!coule || refaireR || !garder)) { vapeur.dansReflet(refl, o, fog); if (coule && garder) copier(refl, garde.refl, gl.COLOR_BUFFER_BIT); }
         top('reflet');
         /* 4. la scène */
         if (refaire || !garder) {
@@ -248,7 +282,8 @@
         gl.disable(gl.DEPTH_TEST); gl.depthMask(true); gl.colorMask(true, true, true, true); gl.disable(gl.BLEND);
         top('vapeur');
         /* 6. le tirage */
-        T.composer(scene, image, { courbe: A.nuit > 0.5 ? 'aces' : 'agx', expo: A.expo * (o.expo || 1) * (A.nuit > 0.5 ? 1 : 1.75), halo: o.halo != null ? o.halo : 0.85, seuil: [0, 0], poids: [0.5, 0.8, 1, 1.1, 1.1, 1], vignette: o.vignette != null ? o.vignette : 0.42, grain: 1.2 / 255, t: t % 100 });
+        const halo = memePose && garde.n % 2 && garde.halo ? garde.halo : (garde.halo = T.halo(scene, { seuil: [0, 0], poids: [0.5, 0.8, 1, 1.1, 1.1, 1] }));   // le halo sert deux images quand la caméra est posée
+        T.composer(scene, image, { courbe: A.nuit > 0.5 ? 'aces' : 'agx', expo: A.expo * (o.expo || 1) * (A.nuit > 0.5 ? 1 : 1.75), halo: o.halo != null ? o.halo : 0.85, haloCible: halo, seuil: [0, 0], poids: [0.5, 0.8, 1, 1.1, 1.1, 1], vignette: o.vignette != null ? o.vignette : 0.42, grain: 1.2 / 255, t: t % 100 });
         C.passe(P_fin(), o.sortie || null, { uT: image, uTx: [1 / W, 1 / H], uGrade: [1.10 + 0.16 * (1 - A.nuit), 0.10 + 0.55 * (1 - A.nuit)] });
         top('tirage');
         r.stats = { carreaux: mailles.map((m) => m.liste.length), def: [W, H], feu: feuPos };
@@ -261,6 +296,11 @@
     if (qual.ecouter) r.retirer = qual.ecouter(() => { if (!mort) r.niveau(qual.niveau); });
     return r;
   };
+  /* le terrain montré : entre les deux derniers relevés du calcul, puis adouci dans le temps (uA) ; il coule au lieu de sauter d'un relevé à l'autre */
+  const FS_MELER = `#version 300 es
+precision highp float; precision highp sampler2D; uniform sampler2D uHa, uLa, uVa, uSa, uHb, uLb, uVb, uSb, uHm, uLm, uVm, uSm; uniform float uK, uA; layout(location=0) out vec4 oH; layout(location=1) out vec4 oL; layout(location=2) out vec4 oV; layout(location=3) out vec4 oS;
+vec4 m(sampler2D a, sampler2D b, sampler2D c){ ivec2 q = ivec2(gl_FragCoord.xy); vec4 x = mix(texelFetch(a, q, 0), texelFetch(b, q, 0), uK); return uA >= 1. ? x : mix(texelFetch(c, q, 0), x, uA); }
+void main(){ oH = m(uHa, uHb, uHm); oL = m(uLa, uLb, uLm); oV = m(uVa, uVb, uVm); oS = m(uSa, uSb, uSm); }`;
   const FS_LISSE = `in vec2 vUv; out vec4 o; uniform sampler2D uT; void main(){ vec2 e = 1. / vec2(textureSize(uT, 0)); vec3 c = vec3(0.); for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) c += texture(uT, vUv + vec2(x, y) * e * 1.3).rgb; o = vec4(c / 9., 1.); }`;
   /* contours adoucis : d'après le principe de FXAA (Lottes 2009), version courte réécrite */
   const FS_FIN = `in vec2 vUv; out vec4 o; uniform sampler2D uT; uniform vec2 uTx; uniform vec2 uGrade; float l(vec3 c){ return dot(c, vec3(.299, .587, .114)); } vec3 teinte(vec3 c){ c = clamp(mix(vec3(l(c)), c, uGrade.x), 0., 1.); return mix(c, c * c * (3. - 2. * c), uGrade.y); }

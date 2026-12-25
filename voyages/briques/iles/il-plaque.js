@@ -282,15 +282,16 @@
     };
 
     /* photographie de la plaque dans le repère du monde, au format du champ commun (mètres) */
-    m.champ = function (c) {
-      const t = m.t;
+    /* o (facultatif) : { j0, j1 } quelques rangées seulement, { dx, dz, t } la plaque telle qu'elle était au début du relevé */
+    m.champ = function (c, o) {
+      o = o || {}; const t = o.t != null ? o.t : m.t, Dx = o.dx != null ? o.dx : m.dx, Dz = o.dz != null ? o.dz : m.dz, j9 = o.j1 != null ? o.j1 : c.h;
       const ex = new Float32Array(c.l);
       for (let i = 0; i < c.l; i++) { const wx = (c.x0 + i * c.cote) / 1000; ex[i] = Math.exp(-wx * wx / (2 * L_BOMBE * L_BOMBE)); }
-      for (let j = 0; j < c.h; j++) {
-        const wz = (c.z0 + j * c.cote) / 1000, pz = wz - m.dz, v = (pz - m.oz) / C, j0 = Math.floor(v), b = v - j0;
+      for (let j = o.j0 || 0; j < j9; j++) {
+        const wz = (c.z0 + j * c.cote) / 1000, pz = wz - Dz, v = (pz - m.oz) / C, j0 = Math.floor(v), b = v - j0;
         const ez = BOMBE * Math.exp(-wz * wz / (2 * L_BOMBE * L_BOMBE));
         for (let i = 0; i < c.l; i++) {
-          const wx = (c.x0 + i * c.cote) / 1000, px = wx - m.dx, u = (px - m.ox) / C, i0 = Math.floor(u), a = u - i0, q = j * c.l + i;
+          const wx = (c.x0 + i * c.cote) / 1000, px = wx - Dx, u = (px - m.ox) / C, i0 = Math.floor(u), a = u - i0, q = j * c.l + i;
           let r = 0, e = 0, s = 0, cr = 0, an = 0;
           if (i0 >= 0 && j0 >= 0 && i0 < P - 1 && j0 < P - 1) {
             const k = j0 * P + i0, w0 = (1 - a) * (1 - b), w1 = a * (1 - b), w2 = (1 - a) * b, w3 = a * b;
@@ -308,7 +309,7 @@
         }
       }
       c.an = t * 1e6; c.version++;
-      c.plus.decalage = [m.dx * 1000, m.dz * 1000];
+      c.plus.decalage = [Dx * 1000, Dz * 1000];
       return c;
     };
     m.octets = () => NB * 35 + actives.byteLength;

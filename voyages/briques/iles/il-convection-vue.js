@@ -9,7 +9,7 @@
   'use strict';
 
   /* géométrie, en rayons du bassin */
-  const Y0 = 0.17, YB = 0.21, YT = 1.17, RO = 1.05;
+  const Y0 = 0.17, YB = 0.21, YT = 1.17, RO = 1.05, RP = 1.46;   // RP : rayon de la plaque électrique
   const SOLEIL = (() => { const e = 0.42, a = -0.20; return [Math.sin(a) * Math.cos(e), Math.sin(e), -Math.cos(a) * Math.cos(e)]; })();
   const LARG = [-2.6, -1.7, 6.4, 6.4];            // carré de table où tombe la lumière : x0, z0, largeur, longueur
 
@@ -117,7 +117,7 @@ void main(){ vec3 d = -SOL, u = normalize(cross(vec3(0., 1., 0.), SOL)), v = cro
       for (int j = 0; j < 10; j++){ vec3 x = p + d * t * (float(j) + .5) / 10.; float s0 = tri(uO, grille(x)).a; dev += (a * (tri(uO, grille(x + a * e)).w - s0) + b * (tri(uO, grille(x + b * e)).a - s0)) / e * ds; } I *= exp(-t * .08); }
     p += d * t; if (w == 4 && etoile(p.xz)){ I = 0.; } if (w == 6) break; int m2 = milieu(p + d * 2e-3); if (m2 == m){ p += d * 1e-3; continue; }
     vec3 nn = dot(n, d) > 0. ? -n : n; float F = fresnel(abs(dot(d, nn)), indice(m), indice(m2)); vec3 r = refract(d, nn, indice(m) / indice(m2)); if (dot(r, r) < .5) d = reflect(d, nn); else { if (m == 2) r = normalize(r - dev * uDev); d = r; m = m2; I *= 1. - F; } }
-  if (p.y > Y0 + .01 || length(p.xz) > RO + .02){ float s = (Y0 - p.y) / d.y; vec3 x = p + d * s; if (length(x.xz) > 1.25 || s < 0.) x = p + d * (-p.y / d.y); p = x; }
+  if (p.y > Y0 + .01 || length(p.xz) > RO + .02){ float s = (Y0 - p.y) / d.y; vec3 x = p + d * s; if (length(x.xz) > ${f(RP - 0.02)} || s < 0.) x = p + d * (-p.y / d.y); p = x; }
   else { p.xz -= dev.xz * uDev * .35; }
   if (!ok || d.y > -.02) I = 0.; o = vec4(p.xz, I, 1.); }`;
   const NAPPE_V = HEAD + `uniform sampler2D uR; uniform ivec2 uG; uniform vec4 uL, uCadre; out vec2 vA; out float vI;
@@ -130,7 +130,7 @@ void main(){ int q = gl_VertexID / 6, k = gl_VertexID % 6; ivec2 c = ivec2(q % (
   const DECOR = `
 uniform sampler2D uCiel, uBois, uDalle, uLum, uNoyer; uniform vec4 uS[4], uEt[8]; uniform float uRe, uSen, uTemps, uDpx, uFroid;
 vec3 ciel(vec3 d, float l){ return textureLod(uCiel, vec2(atan(d.x, -d.z) / 6.2831853 + .5, asin(clamp(d.y, -1., 1.)) / 3.14159265 + .5), l).rgb; }
-const vec3 LS = vec3(9.6, 5.9, 2.9), LC = vec3(.30, .33, .42);
+const float RP = ${f(RP)}; const vec3 LS = vec3(5.6, 3.25, 1.62), LC = vec3(.32, .37, .50);   // la fin du jour : le Soleil s'adoucit, la plaque devient la source chaude de l'image
 const vec2 OMB = ${'vec2(' + f(-SOLEIL[0] / SOLEIL[1]) + ',' + f(-SOLEIL[2] / SOLEIL[1]) + ')'};
 float seg(vec2 p, vec2 a, vec2 b){ vec2 q = p - a, s = b - a; return length(q - s * clamp(dot(q, s) / dot(s, s), 0., 1.)); }
 const vec3 MD = vec3(.9213, .1100, -.3730);   // direction du manche
@@ -138,40 +138,51 @@ float soleil(vec2 x, float y){   // part du Soleil direct, puis lumière concent
   vec2 a = OMB * (Y0 - y), b = OMB * (YS - y), c = OMB * (YT - y); float l = max(0., dot(x, normalize(OMB)) - .6), mou = .02 + .05 * l;
   float eau = smoothstep(-mou, mou, seg(x, a, b) - RO), verre = smoothstep(-mou, mou, seg(x, b, c) - RO), bord = smoothstep(-mou, mou, abs(length(x - OMB * (YT - .035 - y)) - RO + .02) - .035);
   float s = min(eau, mix(.70, 1., verre)) * mix(1., mix(.45, 1., bord), eau);
-  if (y < .1){ float d = seg(x, vec2(0.), OMB * Y0) - 1.27; s *= smoothstep(-.02 , .03, d); }
-  vec3 h0 = MD * 1.05 + vec3(0., 1.03, 0.), h1 = MD * 1.5 + vec3(0., 1.03, 0.), h2 = MD * 2.9 + vec3(0., 1.03, 0.); 
-  float dm = min(seg(x, h0.xz + OMB * (h0.y - y), h1.xz + OMB * (h1.y - y)) - .03, seg(x, h1.xz + OMB * (h1.y - y), h2.xz + OMB * (h2.y - y)) - .075); s *= smoothstep(-.05, .06, dm);
+  if (y < .1){ float d = seg(x, vec2(0.), OMB * Y0) - RP; s *= smoothstep(-.02 , .03, d); }
+  vec3 h0 = MD * 1.05 + vec3(0., .97, 0.), h1 = MD * 1.5 + vec3(0., .99, 0.), h2 = MD * 2.8 + vec3(0., 1.02, 0.); 
+  float dm = min(seg(x, h0.xz + OMB * (h0.y - y), h1.xz + OMB * (h1.y - y)) - .03, seg(x, h1.xz + OMB * (h1.y - y), h2.xz + OMB * (h2.y - y)) - .11); s *= smoothstep(-.05, .06, dm);
   vec2 u = (x - ${'vec2(' + f(LARG[0]) + ',' + f(LARG[1]) + ')'}) / ${'vec2(' + f(LARG[2]) + ',' + f(LARG[3]) + ')'}; float k = 0.; if (u.x > 0. && u.x < 1. && u.y > 0. && u.y < 1.) k = textureLod(uLum, u, 0.).r;
-  return s + k * 1.5; }
+  return s + k * .55; }   // l'eau concentre un peu la lumière, sans tache brûlante : ce n'est pas elle qui chauffe
 vec3 braise(vec2 x){ float s = 0.; for (int i = 0; i < 4; i++){ vec2 e = x - uS[i].xy; s += uS[i].w * exp(-dot(e, e) / (uS[i].z * uS[i].z * 1.35)); } s = min(s, 1.25); return vec3(1., .20 + .16 * s, .035 + .06 * s * s) * s * s; }
-vec3 dalle(vec3 p, bool cote){ vec2 q = cote ? vec2(atan(p.x, p.z) * 1.27, p.y) : p.xz; vec4 t = texture(uDalle, q / 3. + .5); float a = .022 + .115 * t.r * t.r; vec3 alb = vec3(a) * vec3(1.05, .97, .92) * (1. - .7 * t.g); vec3 br = braise(p.xz);
-  if (cote){ vec3 n = normalize(vec3(p.x, 0., p.z)); float ao = smoothstep(0., .12, p.y); return alb * (LS * max(dot(n, SOL), 0.) + (LC + vec3(.16, .12, .08)) * ao * (.8 + .5 * n.z)) + br * t.g * .25; }
-  float r = length(p.xz), oc = r < RO ? .55 : .55 + .45 * smoothstep(RO, 1.22, r);
-  vec2 g = vec2(texture(uDalle, (q + vec2(.012, 0.)) / 3. + .5).r - t.r, texture(uDalle, (q + vec2(0., .012)) / 3. + .5).r - t.r); vec3 n = normalize(vec3(-g.x * 1.7, 1., -g.y * 1.7));
-  n = normalize(n + vec3(p.x, 0., p.z) * .9 * smoothstep(1.235, 1.27, r)); vec3 c = alb * (LS * max(dot(n, SOL), 0.) * soleil(p.xz, Y0) * (r < RO ? .72 : 1.1) + LC * 1.35 * oc);
-  if (r < RI){ c = c * 1.9 + alb * vec3(.10, .42, .46) * 1.6; float so = 1.; for (int i = 0; i < 8; i++) if (uEt[i].w > .5){ float d = length(p.xz - uEt[i].xy - vec2(0., .05)) / uRe; so *= 1. - .72 * (1. - smoothstep(.35, 1.15, d)); } c *= so; }
-  return c + br * (5.5 * t.g * (.35 + .65 * t.a) + .16 * t.a + .045); }
-vec3 table(vec3 p, vec3 d){ float loin = max(0., length(p.xz - vec2(0., .2)) - 1.7); vec2 q = p.zx * vec2(.36, .36) + vec2(.1, .37); vec3 b = textureLod(uBois, q.yx, log2(max(1., 2.5 * uDpx * length(p - uOeil) / max(.12, -d.y) * .36 * 1024. * .6)) + min(loin * .8, 3.2)).rgb; b = pow(b, vec3(2.2)); b = mix(vec3(dot(b, vec3(.35, .5, .15))), b, .62) * vec3(.44, .36, .31);
-  float s = soleil(p.xz, 0.), ao = 1. - .72 * exp(-max(0., length(p.xz) - 1.27) * 5.5); ao *= 1. - .30 * exp(-max(0., seg(p.xz, vec2(0.), OMB * .8) - 1.0) * 1.8);
-  vec3 c = b * (LS * SOL.y * s + LC * 1.15 * ao);
+// la plaque électrique : une résistance en spirale rougie, dans sa cuvette d'acier ; plus vive là où la source se tient
+const float PAS = .150, TUBE = .054;
+vec3 rouge(float t){ t = clamp(t, 0., 1.); return vec3(3.3, .30, .022) * t * t + vec3(3.0, 1.55, .26) * t * t * t * t * t; }
+float force(){ return clamp(max(max(uS[0].w, uS[1].w), max(uS[2].w, uS[3].w)), 0., 1.3); }
+float chaude(vec2 x){ float s = 0.; for (int i = 0; i < 4; i++){ vec2 e = x - uS[i].xy; s += uS[i].w * exp(-dot(e, e) / (uS[i].z * uS[i].z * 2.2 + .035)); } return clamp(.50 * force() + .46 * min(s, 1.2), 0., 1.); }
+vec3 dalle(vec3 p, bool cote){ float r = length(p.xz); vec4 t = texture(uDalle, (cote ? vec2(atan(p.x, p.z) * RP, p.y * 3.) : p.xz * 1.7) / 3. + .5); float F = force();
+  if (cote){ vec3 n = normalize(vec3(p.x, 0., p.z)); float bord = smoothstep(Y0 - .045, Y0 - .035, p.y), pied = smoothstep(0., .035, p.y);
+    vec3 e = vec3(.030, .031, .034) * (.8 + .5 * t.r) * (LS * max(dot(n, SOL), 0.) + LC * (1.1 + .5 * n.z)) * pied + ciel(reflect(normalize(p - uOeil), n), 4.) * .05 * pied;
+    vec3 ac = ciel(reflect(normalize(p - uOeil), normalize(n + vec3(0., .5, 0.))), 2.5) * vec3(.62, .64, .68) * .75 + rouge(.55 * F) * .05; vec3 c = mix(e, ac, bord);
+    // le bouton et son voyant allumé
+    vec2 q = vec2((atan(p.x, p.z) - .34) * RP, p.y - .068); float d = length(q); c = mix(c, vec3(.34, .35, .37) * (LC * 2.2 + LS * .10) * (.55 + 9. * max(q.y, 0.)), smoothstep(.050, .044, d)); c = mix(c, vec3(.02), smoothstep(.007, .003, abs(q.x - q.y * .25)) * step(d, .042) * step(0., q.y)); q.x -= .115; d = length(q); c += vec3(3.4, .20, .04) * (smoothstep(.014, .010, d) + .10 * exp(-d * 34.)) * step(.01, F); return c; }
+  float oc = r < RO ? .35 : .45 + .55 * smoothstep(RO, RO + .22, r), so = max(SOL.y, 0.) * soleil(p.xz, Y0) * (r < RO ? .5 : 1.); vec2 er = p.xz / max(r, 1e-4); vec3 v = normalize(p - uOeil);
+  if (r > RP - .055){ float x = (r - RP + .0275) / .0275; vec3 n = normalize(vec3(er.x * x * .9, 1., er.y * x * .9)); return ciel(reflect(v, n), 2.) * vec3(.62, .64, .68) * .8 * (.55 + .45 * oc) + vec3(.35) * LS * so * .12 + rouge(.8 * F) * .06; }
+  float an = atan(p.z, p.x) / 6.2831853, u = (r - .03) / PAS - an, k = floor(u + .5), x = (u - k) * PAS / TUBE, tour = k + an; float dedans = smoothstep(.55, .62, tour) * smoothstep(8.95, 8.9, tour);
+  float ch = chaude(p.xz); vec3 bas = vec3(.050, .047, .046) * (.55 + .9 * t.r) * (LS * so + LC * oc); bas += rouge(ch) * .055 * (.35 + 1.1 * exp(-pow(max(abs(x) - 1., 0.) * 2.2, 2.)));   // la cuvette renvoie la lueur
+  if (abs(x) > 1. || dedans < .01) return bas;
+  float hz = sqrt(max(0., 1. - x * x)); vec3 n = normalize(vec3(er.x * x, hz + .05, er.y * x)); float cr = .74 + .5 * t.r - .10 * step(.94, fract(tour * 41.)); vec3 c = vec3(.040, .037, .036) * (LS * max(dot(n, SOL), 0.) * (so > 0. ? soleil(p.xz, Y0) : 0.) + LC * oc) + ciel(reflect(v, n), 4.) * .04 * oc;
+  c += rouge(ch * (.80 + .26 * hz) * mix(1., cr, .35)); return mix(bas, c, dedans * smoothstep(1., .90, abs(x))); }
+vec3 table(vec3 p, vec3 d){ float rp = length(p.xz), loin = max(0., rp - 1.75); vec2 q = p.zx * vec2(.36, .36) + vec2(.1, .37); vec3 b = textureLod(uBois, q.yx, log2(max(1., 2.5 * uDpx * length(p - uOeil) / max(.12, -d.y) * .36 * 1024. * .6)) + min(loin * .8, 3.2)).rgb; b = pow(b, vec3(2.2)); b = mix(vec3(dot(b, vec3(.35, .5, .15))), b, .62) * vec3(.44, .36, .31);
+  float s = soleil(p.xz, 0.), ao = 1. - .72 * exp(-max(0., rp - RP) * 5.5); ao *= 1. - .30 * exp(-max(0., seg(p.xz, vec2(0.), OMB * .8) - 1.0) * 1.8);
+  vec3 c = b * (LS * SOL.y * s + LC * 1.15 * ao); { float dp = max(0., rp - RP); c += b * vec3(2.1, .40, .07) * force() * (.55 * exp(-dp * 2.6) * smoothstep(0., .10, dp) + .10 * exp(-dp * .8)); }   // la lueur de la plaque sur le bois
   vec3 r = reflect(d, normalize(vec3((b.r - .1) * .10, 1., 0.))); float F = .035 + .55 * pow(1. - max(0., -d.y), 5.); return c + min(ciel(r, 4.6), vec3(1.6, .9, .45)) * F * mix(.35, 1., min(s, 1.)) * ao * .8; }
 float hb(vec2 p){ return fract(sin(dot(p, vec2(41.3, 289.1))) * 45758.5453); }
 vec3 perles(vec3 d){ if (d.y > -.004 || d.y < -.30) return vec3(0.); float a = atan(d.x, -d.z), cs = dot(normalize(d.xz), normalize(SOL.xz)); float I = pow(max(cs, 0.), 120.) + .10 * pow(max(cs, 0.), 14.); vec3 c = vec3(0.);
   for (int k = 0; k < 3; k++){ float R = k == 0 ? .0085 : k == 1 ? .012 : .0155; vec2 q = vec2(a, d.y) / (R * 2.2) + float(k) * vec2(3.7, 1.9), i = floor(q), h = q - i - .5; float s = hb(i + float(k) * 17.); vec2 j = (vec2(hb(i + 3.1), hb(i + 8.7)) - .5) * .08; float l = length(h - j) * 2.2; float disque = (1. - smoothstep(.90, 1., l)) * (.65 + .5 * smoothstep(.55, .95, l)); float sc = pow(.5 + .5 * sin(uTemps * (.5 + 1.7 * s) + s * 60.), 3.); c += vec3(3.0, 1.30, .40) * disque * sc * step(.62, s) * I; } return c * smoothstep(.004, .02, -d.y); }
-float sdM(vec3 p, out float mat){ p.y -= 1.03; float x = dot(p, MD); vec3 q = p - MD * x; vec3 lat = normalize(cross(MD, vec3(0., 1., 0.))), up = cross(lat, MD); vec2 y = vec2(dot(q, lat), dot(q, up));
-  float met = length(vec3(max(abs(x - 1.24) - .22, 0.), y)) - .030; met = min(met, length(vec2(max(abs(x - 1.52) - .035, 0.), length(y) - .035)) - .022);
-  float r = mix(.052, .080, smoothstep(1.55, 2.6, x)) * (1. - .25 * smoothstep(2.6, 2.95, x)); float bois = length(vec2(max(abs(x - 2.25) - .66, 0.), max(0., length(y / vec2(1.15, .85)) - r))) - .018; mat = bois < met ? 1. : 0.; return min(met, bois); }
-bool manche(vec3 o, vec3 d, float tmax, out vec3 c){ vec3 a = vec3(0., 1.03, 0.) + MD * 2.1; float b = dot(a - o, d); vec3 e = o + d * b - a; if (dot(e, e) > 1.35) return false; float t = max(0., b - 1.3), m; for (int i = 0; i < 40; i++){ float s = sdM(o + d * t, m); if (s < .0012){ if (t > tmax) return false; vec3 p = o + d * t; float z; vec2 h = vec2(.0015, 0.); vec3 n = normalize(vec3(sdM(p + h.xyy, z) - s, sdM(p + h.yxy, z) - s, sdM(p + h.yyx, z) - s)); vec3 r = reflect(d, n); float F = .04 + .96 * pow(1. - max(0., -dot(n, d)), 5.);
-      if (m > .5){ float x = dot(p - vec3(0., 1.03, 0.), MD); vec3 w = pow(texture(uNoyer, vec2(x * .55, atan(n.y, n.z) * .11)).rgb, vec3(2.2)); c = w * (LS * max(dot(n, SOL), 0.) + LC * 1.6 + vec3(.25, .16, .09) * max(0., -n.y)) + ciel(r, 2.5) * F * .8; }
-      else c = ciel(r, 1.5) * vec3(.95, .66, .30) * .85 + vec3(.05, .03, .01); return true; } t += s; if (t > b + 1.5) break; } return false; }
+float sdM(vec3 p, out float mat){ p.y -= .97; float x = dot(p, MD); vec3 q = p - MD * x; vec3 lat = normalize(cross(MD, vec3(0., 1., 0.))), up = cross(lat, MD); vec2 y = vec2(dot(q, lat), dot(q, up) - .055 * smoothstep(1.2, 2.6, x));
+  float met = length(vec3(max(abs(x - 1.09) - .035, 0.), max(abs(y.x) - .095, 0.), max(abs(y.y) - .058, 0.))) - .016; if (uCoupe > .5) met = 9.; met = min(met, length(vec2(max(abs(x - 1.30) - .20, 0.), max(0., length(y / vec2(1.3, .8)) - .045))) - .018); met = min(met, length(vec2(max(abs(x - 1.50) - .03, 0.), max(0., length(y / vec2(1.25, .85)) - .088))) - .014);
+  float r = mix(.076, .098, smoothstep(1.55, 2.5, x)) * (1. - .22 * smoothstep(2.62, 2.86, x)); vec2 co = vec2(abs(x - 2.18) - .62, (length(y / vec2(1.30, .80)) - r) * .8); float bois = length(max(co, 0.)) + min(max(co.x, co.y), 0.) - .018; bois = max(bois, .036 - length(vec2(x - 2.66, y.x))); mat = bois < met ? 1. : 0.; return min(met, bois); }
+bool manche(vec3 o, vec3 d, float tmax, out vec3 c){ vec3 a = vec3(0., 1.00, 0.) + MD * 1.95; float b = dot(a - o, d); vec3 e = o + d * b - a; if (dot(e, e) > 1.35 || abs(dot(e, normalize(cross(MD, d)))) > .30) return false; float t = max(0., b - 1.3), m; for (int i = 0; i < 40; i++){ float s = sdM(o + d * t, m); if (s < .0012){ if (t > tmax) return false; vec3 p = o + d * t; float z; vec2 h = vec2(.0015, 0.); vec3 n = normalize(vec3(sdM(p + h.xyy, z) - s, sdM(p + h.yxy, z) - s, sdM(p + h.yyx, z) - s)); vec3 r = reflect(d, n); float F = .04 + .96 * pow(1. - max(0., -dot(n, d)), 5.);
+      if (m > .5){ float x = dot(p - vec3(0., 1.03, 0.), MD); vec3 w = vec3(.020, .019, .020) + .10 * pow(texture(uNoyer, vec2(x * .55, atan(n.y, n.z) * .11)).rgb, vec3(2.2)); c = w * (LS * max(dot(n, SOL), 0.) + LC * 1.6 + vec3(.9, .22, .05) * max(0., -n.y) * smoothstep(2.4, 1.5, x)) + ciel(r, 2.2) * (F + .02) * .9; }
+      else c = ciel(r, 1.5) * vec3(.66, .67, .70) * .85 + vec3(.03); return true; } t += s * .9; if (t > b + 1.5) break; } return false; }
 vec3 decor(vec3 o, vec3 d, bool m){ vec3 c; float t = 1e9;
-  if (d.y < -1e-4){ float ts = (Y0 - o.y) / d.y; vec2 x = o.xz + d.xz * ts; float tc = 1e9; bool haut = ts > 1e-3 && dot(x, x) < 1.268 * 1.268;
+  if (d.y < -1e-4){ float ts = (Y0 - o.y) / d.y; vec2 x = o.xz + d.xz * ts; float tc = 1e9; bool haut = ts > 1e-3 && dot(x, x) < RP * RP;
     if (haut) { t = ts; c = dalle(o + d * ts, false); }
-    else { float a = dot(d.xz, d.xz), b = dot(o.xz, d.xz), k = dot(o.xz, o.xz) - 1.27 * 1.27, s = b * b - a * k; if (s > 0.){ float u = (-b - sqrt(s)) / a, y = o.y + d.y * u; if (u > 1e-3 && y < Y0 && y > 0.) { t = u; c = dalle(o + d * u, true); c *= 1. + .8 * smoothstep(Y0 - .02, Y0, y); } }
+    else { float a = dot(d.xz, d.xz), b = dot(o.xz, d.xz), k = dot(o.xz, o.xz) - RP * RP, s = b * b - a * k; if (s > 0.){ float u = (-b - sqrt(s)) / a, y = o.y + d.y * u; if (u > 1e-3 && y < Y0 && y > 0.) { t = u; c = dalle(o + d * u, true); } }
       if (t > 1e8){ float u = -o.y / d.y; vec3 p = o + d * u; if (p.z > -4.2 && u > 0.){ t = u; c = table(p, d); float bd = smoothstep(-4.2, -4.12, p.z); c = mix(ciel(d, .9) + perles(d), c, bd); } else c = ciel(d, .9) + perles(d); } } }
   else c = ciel(d, .9);
   if (m){ vec3 h; if (manche(o, d, t, h)) c = h; } return c; }
-vec3 laiton(vec3 p, vec3 d, vec3 n){ vec3 r = reflect(d, n); float k = 1.; return (ciel(r, 1.6) + ciel(r + vec3(0., .25, 0.), 4.) * .5) * vec3(.93, .63, .28) * k * .8 + vec3(.05, .03, .012); }
+vec3 laiton(vec3 p, vec3 d, vec3 n){ vec3 r = reflect(d, n); float k = 1.; vec3 c = (ciel(r, 1.6) + ciel(r + vec3(0., .25, 0.), 4.) * .5) * vec3(.66, .67, .70) * k * .8 + vec3(.03, .03, .032); return p.y < .4 ? c * .8 + rouge(.75 * force()) * .10 * max(0., .7 - n.y) : c; }
 `;
   const THERMO = `
 // palette de chaleur, conventionnelle : eau froide bleu nuit, eau tiède prune, eau chaude orange puis or
@@ -189,7 +200,7 @@ void main(){ vec2 q = vUv * 2. - 1.; vec3 d = normalize(uD + uX * q.x * uTan.x +
     vec3 c = decor(p, d, true);
     // le verre arrière, puis la tranche
     float a = dot(d.xz, d.xz), b = dot(p.xz, d.xz), k = dot(p.xz, p.xz) - 1.02 * 1.02, s = b * b - a * k; vec3 verre = vec3(0.);
-    if (s > 0.){ s = sqrt(s); for (int i = 0; i < 2; i++){ float v = (i == 0 ? -b - s : -b + s) / a; vec3 y = p + d * v; if (y.y > Y0 && y.y < YT && dot(y, uNc) < uPlan){ vec3 m = vec3(y.x, 0., y.z) / 1.02; float F = .03 + .8 * pow(abs(1. - abs(dot(m, d))), 4.); verre += ciel(reflect(d, m * (i == 0 ? 1. : -1.)), 1.) * F * .7; c *= 1. - F * .5; if (y.y > YT - .045) { c = laiton(y, d, i == 0 ? m : -m); verre = vec3(0.); } } } }
+    if (s > 0.){ s = sqrt(s); for (int i = 0; i < 2; i++){ float v = (i == 0 ? -b - s : -b + s) / a; vec3 y = p + d * v; if (y.y > Y0 && y.y < YT && dot(y, uNc) < uPlan){ vec3 m = vec3(y.x, 0., y.z) / 1.02; float F = .03 + .8 * pow(abs(1. - abs(dot(m, d))), 4.); verre += ciel(reflect(d, m * (i == 0 ? 1. : -1.)), 1.) * F * .7; c *= 1. - F * .5; if (y.y > YT - .062 || y.y < YB + .055) { c = laiton(y, d, i == 0 ? m : -m); verre = vec3(0.); } } } }
     c += verre;
     { float ts = (YS - p.y) / d.y; vec3 y = p + d * ts; if (dot(y.xz, y.xz) < 1. && dot(y, uNc) < uPlan && ts > 0.){ float F = fresnel(abs(d.y), 1., 1.333); c = c * .25 + ciel(reflect(d, vec3(0., 1., 0.)), .5) * F + thermo((tri(uQ, vec3(y.xz / H + MI, float(NZ - 1))).w - uT0) / (uT1 - uT0)) * .30; } }
     if (abs(l) < lim + .05 && x.y > Y0 && x.y < YT && dn < 0.){
@@ -210,7 +221,7 @@ void main(){ vec2 q = vUv * 2. - 1.; vec3 d = normalize(uD + uX * q.x * uTan.x +
     if (m != 2 && w == 4 && m == 0) {}
     p += d * t; float dv = dot(n, d);
     if (w == 6){ add += att * dalle(p, false); fini = true; break; }
-    if ((w == 1 || (w == 2 && m == 0)) && p.y > YT - .045){ add += att * laiton(p, d, dv > 0. ? -n : n); fini = true; break; }
+    if ((w == 1 || (w == 2 && m == 0)) && (p.y > YT - .062 || p.y < YB + .055)){ add += att * laiton(p, d, dv > 0. ? -n : n); fini = true; break; }
     if (w == 3){ float s = (length(p.xz) - .5 * (RI + RO)) / (.5 * (RO - RI)); n = normalize(vec3(normalize(p.xz) * s * .9, 1.)).xzy; add += att * laiton(p, d, n); fini = true; break; }
     int m2 = milieu(p + d * 2e-3); if (m2 == m){ p += d * 1e-3; continue; }
     if (w == 4){ float r = length(p.xz), mn = smoothstep(.955, 1., r); vec3 g = grille(p); g.z = float(NZ - 1); float e2 = 1.2; vec2 z = vec2(tri(uQ, g + vec3(e2, 0., 0.)).w - tri(uQ, g - vec3(e2, 0., 0.)).w, tri(uQ, g + vec3(0., e2, 0.)).w - tri(uQ, g - vec3(0., e2, 0.)).w);
@@ -263,7 +274,14 @@ void main(){ vec4 e = texelFetch(uF, ivec2(gl_InstanceID, 0), 0); int t = gl_Ver
   float a = -e.z, s = sin(a), co = cos(a); vec3 P = vec3(L.x * co + L.z * s, L.y, -L.x * s + L.z * co); P.y *= uSens; vP = vec3(e.x, YS + .008 * uSens, e.y) + P; vL = L; vI = float(t % 2); gl_Position = e.w > .5 ? uVP * vec4(vP, 1.) : vec4(2., 2., 2., 1.); }`;
   const ETOILE_F = (ys) => HEAD + OPT(ys).replace(/vec3 grille[^\n]*\n/, '') + `in vec3 vP; in vec3 vL; flat in float vI; uniform vec3 uOeil; uniform float uSens, uR; out vec4 o;
 void main(){ vec3 n = normalize(cross(dFdx(vP), dFdy(vP))); if (n.y * uSens < 0.) n = -n; vec3 v = normalize(uOeil - vP); float s = dot(n, SOL); float g = fract(sin(dot(floor(vL.xz * 900.), vec2(12.9, 78.2))) * 43758.5);
-  vec3 c = vec3(.62, .57, .49) * (.96 + .05 * g) * (vec3(9.6, 5.9, 2.9) * (max(s, 0.) * .85 + .12) + vec3(.36, .42, .55) * (.6 + .5 * n.y)); c *= .80 + .20 * smoothstep(0., .35, length(vL.xz) / uR); c *= vI > .5 ? .93 : 1.; float F = uSens < 0. ? fresnel(max(.02, v.y), 1., 1.333) * 1.2 : 1.; if (uSens < 0.) F *= .55; o = vec4(c * F, F); }`;
+  vec3 c = vec3(.62, .57, .49) * (.96 + .05 * g) * (vec3(6.6, 4.0, 2.1) * (max(s, 0.) * .85 + .12) + vec3(.36, .42, .55) * (.6 + .5 * n.y)); c *= .80 + .20 * smoothstep(0., .35, length(vL.xz) / uR); c *= vI > .5 ? .93 : 1.; float F = uSens < 0. ? fresnel(max(.02, v.y), 1., 1.333) * 1.2 : 1.; if (uSens < 0.) F *= .55; o = vec4(c * F, F); }`;
+
+  /* la buée : l'eau chaude fume. Un seul panneau tourné vers l'œil, trois lectures de bruit par point */
+  const BUEE_V = (ys) => HEAD + `uniform mat4 uVP; uniform vec3 uX; out vec2 vC; void main(){ vec2 c = vec2(gl_VertexID & 1, gl_VertexID >> 1); vC = c; vec3 l = normalize(vec3(uX.x, 0., uX.z)); vec3 P = vec3(0., ${f(ys)} + .02 + c.y * 1.25, 0.) + l * (c.x * 2. - 1.) * 1.12; gl_Position = uVP * vec4(P, 1.); }`;
+  const BUEE_F = HEAD + `in vec2 vC; out vec4 o; uniform sampler2D uDalle; uniform float uTemps, uForce; uniform vec2 uOu;
+void main(){ vec2 p = vec2((vC.x * 2. - 1.) * 1.12, vC.y * 1.25); float t = uTemps, y = p.y; vec2 d = vec2(textureLod(uDalle, vec2(p.x * .16 + .3, y * .14 - t * .035), 4.).r, textureLod(uDalle, vec2(p.x * .16 + .7, y * .14 - t * .041), 4.).r) - .5; p.x += d.x * (.25 + 1.1 * y);
+  float n = textureLod(uDalle, vec2(p.x * .22 + d.y * .20, y * .10 - t * .055), 4.2).r; float n2 = textureLod(uDalle, vec2(p.x * .5 + d.x * .3 + .4, y * .24 - t * .10), 3.4).r; float v = smoothstep(.40, .74, n * .72 + n2 * .34);
+  float x = p.x - uOu.x * (1. - .4 * y), l = .34 + .30 * y; float a = v * (.35 * smoothstep(1.02, .45, abs(p.x)) + .9 * exp(-x * x / (l * l))) * smoothstep(0., .16, y) * pow(max(0., 1. - vC.y), 1.35) * smoothstep(1.1, .8, abs(p.x) + .1) * uForce; o = vec4(vec3(1.55, 1.05, .72) * a, a * .55); }`;
 
   const FXAA = HEAD + `in vec2 vUv; out vec4 o; uniform sampler2D uT; uniform vec2 uTx; float L(vec3 c){ return dot(c, vec3(.299, .587, .114)); }
 // lissage des bords : d'après FXAA (T. Lottes, NVIDIA, 2009), réécrit en version courte
@@ -272,5 +290,5 @@ void main(){ vec3 m = texture(uT, vUv).rgb; float a = L(texture(uT, vUv + vec2(-
   vec2 g = vec2(-((a + b) - (c + d)), (a + c) - (b + d)); float r = max((a + b + c + d) * .03, .008), k = 1. / (min(abs(g.x), abs(g.y)) + r); g = clamp(g * k, -8., 8.) * uTx;
   vec3 A = .5 * (texture(uT, vUv - g / 6.).rgb + texture(uT, vUv + g / 6.).rgb), B = A * .5 + .25 * (texture(uT, vUv - g * .5).rgb + texture(uT, vUv + g * .5).rgb); float l = L(B); o = vec4(l < mi || l > ma ? A : B, 1.); }`;
 
-  IL.vueB = { HEAD, THERMO, OPTIQUE, VOLUME, RAYONS, NAPPE_V, NAPPE_F, FINALE, GRAIN_V, GRAIN_F, ETOILE_V, ETOILE_F, FILET_V, FILET_F, FLOU, FXAA, CIEL, DALLE, Y0, YB, YT, RO, SOLEIL, LARG };
+  IL.vueB = { HEAD, THERMO, OPTIQUE, VOLUME, RAYONS, NAPPE_V, NAPPE_F, FINALE, GRAIN_V, GRAIN_F, ETOILE_V, ETOILE_F, BUEE_V, BUEE_F, FILET_V, FILET_F, FLOU, FXAA, CIEL, DALLE, Y0, YB, YT, RO, RP, SOLEIL, LARG };
 })(window.IL);

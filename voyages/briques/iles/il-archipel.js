@@ -41,7 +41,9 @@
       let iles = [], choisi = null, quandIles = -1e9, frise = null;
       let pause = false, rythme = 0.07, reste = 0, outil = 'voir', depart = 'chaine', arret = null, sale = true, vivant = true, T = 0, sommets = [], trace = null, rejeu = null;
       const vue = { x: -60, z: -120, e: 0.8, libre: false };
-      const garde = window.SOCLE && window.SOCLE.gardeGL ? window.SOCLE.gardeGL(toile.canvas, { perdu() {}, restaure() { carte.monter(); champ = null; sale = true; } }) : null;
+      /* où en est la plaque à cette image : entre deux pas du calcul, elle continue de glisser */
+      const A = { dx: 0, dz: 0 }; const glisser = () => { A.dx = m.dx + m.vx * IL.plaque.DT * reste; A.dz = m.dz + m.vz * IL.plaque.DT * reste; };
+      const garde = window.SOCLE && window.SOCLE.gardeGL ? window.SOCLE.gardeGL(toile.canvas, { perdu() {}, restaure() { carte.monter(); champ = null; chantier = null; sale = true; } }) : null;
 
       /* le cadre : tous les édifices et la source, entre la légende et la frise */
       function cadrer() {
@@ -62,25 +64,51 @@
         const d = DEPARTS.find((x) => x.id === id) || DEPARTS[0];
         depart = d.id; arret = null; const cle = cleDe(d), pret = prets[cle];
         H = pret ? IL.plaque.rejouer(pret.etat) : IL.plaque.raconter(scriptDe(d)); m = H.modele;
-        champ = null; sale = true; iles = []; quandIles = -1e9; choisi = null; if (troisD) troisD.cadrer();
+        champ = null; autre = null; chantier = null; champEnCours = null; reste = 0; carte.oublier(); sale = true; iles = []; quandIles = -1e9; choisi = null; if (troisD) troisD.cadrer();
       }
-      /* le champ couvre la partie visible, avec une marge */
+      /* le champ couvre plus que la partie visible : rien ne s'étire au bord, et un glissement du doigt trouve déjà la suite */
+      function cadreChamp() {
+        const lk = L * vue.e * 1.35 + 60, hk = Ht * vue.e * 1.35 + 60, cote = Math.max(IL.plaque.COTE, vue.e * 1.7, Math.sqrt(lk * hk / 420000)), l = Math.ceil(lk / cote), h = Math.ceil(hk / cote);
+        return { l, h, cote: cote * 1000, x0: (vue.x - (l - 1) * cote / 2) * 1000, z0: (vue.z - (h - 1) * cote / 2) * 1000 };
+      }
+      const champPour = (c, q) => { if (!c || c.l !== q.l || c.h !== q.h) c = N.champ({ l: q.l, h: q.h, cote: q.cote }); c.cote = q.cote; c.x0 = q.x0; c.z0 = q.z0; return c; };
+      function relever() { quandIles = T; sommets = m.sommets(); reperer(); }
+      /* tout d'un coup : à l'ouverture, pour une photo, ou sans cible flottante */
       function extraire() {
-        const cote = Math.max(IL.plaque.COTE, vue.e * 1.7), lk = L * vue.e + 90, hk = Ht * vue.e + 90;
-        const l = Math.min(520, Math.ceil(lk / cote)), h = Math.min(520, Math.ceil(hk / cote));
-        if (!champ || champ.l !== l || champ.h !== h || champ.cote !== cote * 1000) champ = N.champ({ l, h, cote: cote * 1000 });
-        champ.x0 = (vue.x - (l - 1) * cote / 2) * 1000; champ.z0 = (vue.z - (h - 1) * cote / 2) * 1000;
-        m.champ(champ); carte.charger(champ); sale = false;
-        if (T - quandIles > 0.45 || T < quandIles || !iles.length) { quandIles = T; sommets = m.sommets(); reperer(); }
+        champ = champPour(champ, cadreChamp()); m.champ(champ); champ.plus.k = m.k; carte.charger(champ); sale = false; chantier = null; A.dx = m.dx; A.dz = m.dz;
+        if (carte.deux) { carte.peindre(couche_(true)); carte.etape(T, true); carte.peindre(couche_(false)); carte.etape(T, true); }
+        if (T - quandIles > 0.45 || T < quandIles || !iles.length) relever();
+      }
+      const couche_ = (large) => { const f = L / taille.w, g = large ? 0.5 : 1, d = champEnCours || champ, D0 = d.plus.decalage; return { large, x: vue.x, z: vue.z, e: vue.e * f / g, dx: D0[0] / 1000, dz: D0[1] / 1000, w: Math.round(taille.w * (large ? 1.35 * g : 1)) + (large ? 0 : 80), h: Math.round(taille.h * (large ? 1.35 * g : 1)) + (large ? 0 : 80) }; };
+      /* au fil des images : quelques rangées du champ, puis quelques bandes de peinture, puis le fondu ; jamais tout dans la même image */
+      let quandCarte = -9, chantier = null, champEnCours = null, autre = null, finT = -9, bougeT = -9, vueAv = '', fait = { k: -1, vue: '' };
+      const cleVue = () => vue.x.toFixed(2) + ',' + vue.z.toFixed(2) + ',' + vue.e.toFixed(4) + ',' + taille.w;
+      function couvre(c) { if (!c) return false; const f = L / taille.w, cx = c.px + A.dx, cz = c.pz + A.dz; return Math.abs(vue.x - cx) < 0.10 * L * vue.e && Math.abs(vue.z - cz) < 0.10 * Ht * vue.e && c.e / (vue.e * f / 0.5) < 1.25 && c.e / (vue.e * f / 0.5) > 0.85 && T - c.t < 30; }
+      function travailler() {
+        const cv = cleVue(); if (cv !== vueAv) { vueAv = cv; bougeT = T; }
+        const vite = !survol && T - bougeT < 0.2;
+        if (!chantier) {
+          if (fait.k === m.k && fait.vue === cv && !sale || T >= finT && T - finT < (fait.vue === cv ? 0.9 : 0.72)) return;
+          const q = cadreChamp(); autre = champPour(autre, q); chantier = { quoi: 'champ', j: 0, n: Math.max(1, Math.ceil(q.h / Math.ceil(q.l * q.h / 30000))), dx: m.dx, dz: m.dz, t: m.t, k: m.k }; sale = false;
+        }
+        const h = chantier;
+        if (h.quoi === 'champ') {
+          const c = autre, j1 = Math.min(c.h, h.j + h.n); m.champ(c, { j0: h.j, j1, dx: h.dx, dz: h.dz, t: h.t }); carte.charger(c, h.j, j1); h.j = j1; if (j1 < c.h) return;
+          champEnCours = c; c.plus.k = h.k; if (relief) { h.quoi = 'fin'; return; }
+          if (couvre(carte.large)) { h.quoi = vite ? 'fin' : 'fine'; if (!vite) carte.peindre(couche_(false)); } else { h.quoi = 'large'; carte.peindre(couche_(true)); }
+          return;
+        }
+        if (h.quoi === 'large' || h.quoi === 'fine') { h.vue = h.quoi === 'fine' && h.vue == null ? cv : h.vue; if (!carte.etape(T)) return; if (h.quoi === 'large' && !vite) { h.quoi = 'fine'; h.vue = cv; carte.peindre(couche_(false)); return; } h.quoi = 'fin'; return; }
+        const c = champ; champ = champEnCours; autre = c; champEnCours = null; if (h.vue) finT = T; const nouvelle = fait.vue !== (h.vue || ''); fait = { k: h.k, vue: h.vue || '' }; chantier = null; if (nouvelle || !iles.length || T - quandIles > 1.5 || T < quandIles) relever();
       }
       const altA = (wx, wz) => {
-        const i = Math.round((wx * 1000 - champ.x0) / champ.cote), j = Math.round((wz * 1000 - champ.z0) / champ.cote);
+        const D0 = champ.plus.decalage, i = Math.round(((wx - A.dx) * 1000 + D0[0] - champ.x0) / champ.cote), j = Math.round(((wz - A.dz) * 1000 + D0[1] - champ.z0) / champ.cote);
         return i < 0 || j < 0 || i >= champ.l || j >= champ.h ? -5000 : N.altitude(champ, j * champ.l + i);
       };
       /* les îles : chaque étendue de terre d'un seul tenant, son point le plus haut (repère de la plaque) */
       let vus = null, pile = null;
       function reperer() {
-        const l = champ.l, h = champ.h, n = l * h, cote = champ.cote / 1000;
+        const D0 = champ.plus.decalage, l = champ.l, h = champ.h, n = l * h, cote = champ.cote / 1000;
         if (!vus || vus.length !== n) { vus = new Uint8Array(n); pile = new Int32Array(n); } else vus.fill(0);
         iles = [];
         const terre = (k) => champ.fond[k] + champ.roche[k] + champ.sable[k] + champ.recif[k] > 12;
@@ -95,7 +123,7 @@
           }
           if (nb * cote * cote < 40) continue;
           const wx = champ.x0 / 1000 + (best % l) * cote, wz = champ.z0 / 1000 + ((best / l) | 0) * cote;
-          iles.push({ px: wx - m.dx, pz: wz - m.dz, h: hb, aire: nb * cote * cote, age: champ.roche[best] > 1 ? (champ.an - champ.ne[best]) / 1e6 : 0, volcan: volcanDe(wx - m.dx, wz - m.dz) });
+          iles.push({ px: wx - D0[0] / 1000, pz: wz - D0[1] / 1000, h: hb, aire: nb * cote * cote, age: champ.roche[best] > 1 ? (champ.an - champ.ne[best]) / 1e6 : 0, volcan: volcanDe(wx - D0[0] / 1000, wz - D0[1] / 1000) });
         }
         iles.sort((a, b) => b.h - a.h);
         /* un édifice en miettes reste un seul édifice : on garde son plus haut morceau */
@@ -106,25 +134,25 @@
       function volcanDe(px, pz) { let v = null, d = 1e9; for (const s of m.volcans) { const e = Math.hypot(px - (s.sx != null ? s.sx : s.px), pz - (s.sz != null ? s.sz : s.pz)); if (e < d) { d = e; v = s; } } return v; }
       /* un toucher : l'île ou le mont sous le doigt */
       function toucher(px, py) {
-        const [wx, wz] = monde(px, py), qx = wx - m.dx, qz = wz - m.dz;
+        const [wx, wz] = monde(px, py), qx = wx - A.dx, qz = wz - A.dz;
         let v = null, d = Math.max(30, 34 * vue.e);
         for (const s of sommets) { if (s.sx == null || s.V < 600) continue; const e = Math.hypot(qx - s.sx, qz - s.sz); if (e < d) { d = e; v = s; } }
         let ile = null; for (const i of iles) { const e = Math.hypot(qx - i.px, qz - i.pz); if (e < d) { d = e; ile = i; v = null; } }
         choisi = ile ? { px: ile.px, pz: ile.pz, h: ile.h, age: ile.age, actif: ile.actif, fin: T + 9 } : v ? { px: v.sx, pz: v.sz, h: v.sommet, age: m.t - v.t0, fin: T + 9 } : null;
       }
-      const memo = new Map();
+      const memo = new Map(); let cleSurf = '', tSurf = -9;
       const ecran = (wx, wz) => [L / 2 + (wx - vue.x) / vue.e, Ht / 2 + (wz - vue.z) / vue.e];
       const monde = (px, py) => [vue.x + (px - L / 2) * vue.e, vue.z + (py - Ht / 2) * vue.e];
       const boucheActive = () => {
         const v = m.actif; if (!v || m.q <= 0) return null;
-        return [v.sx != null ? v.sx + m.dx : v.px + m.dx, v.sz != null ? v.sz + m.dz : v.pz + m.dz, Math.min(1, m.q), v.sommet];
+        return [v.sx != null ? v.sx + A.dx : v.px + A.dx, v.sz != null ? v.sz + A.dz : v.pz + A.dz, Math.min(1, m.q), v.sommet];
       };
 
       function etiquettes(g) {
         g.save(); g.lineCap = 'round'; g.lineJoin = 'round';
         /* le chemin : ce que la source a parcouru, vu par la plaque */
         g.setLineDash([2, 7]); g.lineWidth = 1.6; g.strokeStyle = 'rgba(255,214,160,.55)'; g.beginPath();
-        m.trace.forEach((p, i) => { const [x, y] = ecran(p[0] + m.dx, p[1] + m.dz); i ? g.lineTo(x, y) : g.moveTo(x, y); });
+        m.trace.forEach((p, i) => { const [x, y] = ecran(p[0] + A.dx, p[1] + A.dz); i ? g.lineTo(x, y) : g.moveTo(x, y); });
         g.stroke(); g.setLineDash([]);
         /* le point chaud */
         const [hx, hy] = ecran(0, 0), r = 13 + 2 * Math.sin(T * 1.6);
@@ -148,7 +176,7 @@
         const surLEau = (r) => { for (let i = 0; i <= 6; i++) for (let j = 0; j <= 3; j++) { const [wx, wz] = monde(r[0] - 4 + (r[2] + 8) * i / 6, r[1] - 3 + (r[3] + 6) * j / 3); if (altA(wx, wz) > -8) return false; } return true; };
         const basUtile = frise ? frise.y - 4 : Ht - mg.bas;
         const poser = (ile, fort) => {
-          const [x, y] = ecran(ile.px + m.dx, ile.pz + m.dz);
+          const [x, y] = ecran(ile.px + A.dx, ile.pz + A.dz);
           if (x < 4 || x > L - 4 || y < mg.haut || y > basUtile) return false;
           const t1 = ile.actif ? 'volcan actif' : (ile.age < 0.1 ? 'naissante' : ile.age.toFixed(1).replace('.', ',') + ' Ma'), t2 = ile.h > 45 ? Math.round(ile.h / 10) * 10 + ' m' : ile.h > -40 ? 'récif' : 'à ' + Math.round(-ile.h / 10) * 10 + ' m sous l’eau';
           const lw = Math.max(g.measureText(t1).width, g.measureText(t2).width) + 4, lh = 29;
@@ -175,7 +203,7 @@
           if (nb >= (L > 700 ? 8 : 5)) break;
           if (ile.aire < 70) continue;
           if (choisi && Math.hypot(choisi.px - ile.px, choisi.pz - ile.pz) < 40) continue;
-          if (poses.length > 4 && iles.length > 1 && poses.slice(4).some((p) => { const [x, y] = ecran(ile.px + m.dx, ile.pz + m.dz); return Math.hypot(p[0] + p[2] / 2 - x, p[1] + p[3] / 2 - y) < 34; })) continue;
+          if (poses.length > 4 && iles.length > 1 && poses.slice(4).some((p) => { const [x, y] = ecran(ile.px + A.dx, ile.pz + A.dz); return Math.hypot(p[0] + p[2] / 2 - x, p[1] + p[3] / 2 - y) < 34; })) continue;
           if (poser(ile, false)) nb++;
         }
         /* peu de terres à nommer : les monts noyés disent aussi l'histoire */
@@ -189,7 +217,7 @@
         g.strokeStyle = 'rgba(250,240,226,.85)'; g.lineWidth = 2; g.beginPath(); g.moveTo(ex, ey - 5); g.lineTo(ex, ey); g.lineTo(ex + lp, ey); g.lineTo(ex + lp, ey - 5); g.stroke();
         ecrire(km + ' km', ex + lp / 2, ey - 8, '#f6ede1');
         /* le trajet en cours de dessin, ou celui que la plaque suit encore */
-        const chemin = trace ? trace.map((p) => [p[0] - trace[0][0], p[1] - trace[0][1]]) : H.file.length ? [[0, 0]].concat(H.file.map((p) => [p[0] - m.dx, p[1] - m.dz])) : null;
+        const chemin = trace ? trace.map((p) => [p[0] - trace[0][0], p[1] - trace[0][1]]) : H.file.length ? [[0, 0]].concat(H.file.map((p) => [p[0] - A.dx, p[1] - A.dz])) : null;
         if (chemin && chemin.length > 1) {
           g.strokeStyle = '#ffb062'; g.lineWidth = 3.5; g.shadowColor = '#ff7a20'; g.shadowBlur = 9; g.beginPath();
           chemin.forEach((p, i) => { const [x, y] = ecran(p[0], p[1]); i ? g.lineTo(x, y) : g.moveTo(x, y); }); g.stroke();
@@ -256,7 +284,7 @@
         if (!v) return;
         choisi = { px: v.sx, pz: v.sz, h: v.sommet, age: m.t - v.t0, fin: T + 9 };
         const mg = ctx.marges();
-        vue.x = v.sx + m.dx; vue.z = v.sz + m.dz + (Ht / 2 - (mg.haut + (frise.y - mg.haut) * 0.5)) * vue.e; vue.libre = true; sale = true; quandIles = -1e9;
+        vue.x = v.sx + A.dx; vue.z = v.sz + A.dz + (Ht / 2 - (mg.haut + (frise.y - mg.haut) * 0.5)) * vue.e; vue.libre = true; sale = true; quandIles = -1e9;
       }
 
       /* ── gestes ── */
@@ -376,10 +404,10 @@
           if (!vivant) return;
           T = t; let calcule = false;
           if (!pause) {
-            reste = Math.min(reste + dt * rythme / IL.plaque.DT, 6);   // à pas fixe : on rattrape, plafonné
-            if (reste >= 1) { const n = Math.floor(reste); reste -= n; H.pas(n); sale = true; calcule = true; }
+            reste = Math.min(reste + dt * rythme / IL.plaque.DT, 2.99);   // à pas fixe : on rattrape, deux pas au plus par image
+            if (reste >= 1) { const n = Math.floor(reste); reste -= n; H.pas(n); calcule = true; }
           }
-          if ((sale && !calcule) || !champ) extraire();   // le calcul et la relecture du relief : jamais dans la même image
+          glisser();
           g2.setTransform(dpr, 0, 0, dpr, 0, 0);
           /* au repos, l'image seule : étiquettes et frise s'effacent avec l'interface */
           const veut = survol ? survol.noms : ctx.repos && ctx.repos() ? 0 : 1;
@@ -389,15 +417,18 @@
             const k = N.doux(0, 1, survol.k);
             vue.e = survol.e0 * Math.pow(survol.e1 / survol.e0, k); vue.x = survol.x0 + (survol.x1 - survol.x0) * k; vue.z = survol.z0 + (survol.z1 - survol.z0) * k; sale = true;
           }
+          if (!champ || (!carte.deux && !relief && (sale || calcule) && T - quandCarte > 0.25)) { quandCarte = T; extraire(); glisser(); } else if (carte.deux || relief) { if (!calcule) travailler(); }   // le calcul et la peinture : jamais dans la même image
           if (relief) {
             troisD.dessiner({ m, t, dt, heure });
             g2.clearRect(0, 0, L, Ht); troisD.brumer(g2, heure); if (voile > 0.02) { g2.globalAlpha = voile; dessinerFrise(g2); etiquettes3d(g2); g2.globalAlpha = 1; }
           } else {
-            carte.dessiner({ x: vue.x, z: vue.z, e: vue.e * L / taille.w, t, dx: m.dx, dz: m.dz, actif: boucheActive() });
-            g2.clearRect(0, 0, L, Ht);
-            if (voile > 0.02) { g2.globalAlpha = voile; if (!survol) dessinerFrise(g2); else frise = null; etiquettes(g2); g2.globalAlpha = 1; }
+            carte.dessiner({ x: vue.x, z: vue.z, e: vue.e * L / taille.w, t, dx: A.dx, dz: A.dz, actif: boucheActive() });
+            /* les étiquettes : redessinées douze fois par seconde, à chaque image seulement quand quelque chose les presse */
+            const cs = cleVue() + voile.toFixed(2) + (choisi ? 1 : 0) + friseOuverte; if (cs === cleSurf && !trace && !survol && !doigts.size && t >= tSurf && t - tSurf < 0.08) { /* rien */ }
+            else { cleSurf = cs; tSurf = t; g2.clearRect(0, 0, L, Ht); }
+            if (tSurf === t && voile > 0.02) { g2.globalAlpha = voile; if (!survol) dessinerFrise(g2); else frise = null; etiquettes(g2); g2.globalAlpha = 1; }
           }
-          ctx.son.ambiance && (ctx.son.ambiance('mer', 0.55), ctx.son.ambiance('lave', 0.15), ctx.son.ambiance('vent', 0.3));
+          ctx.son.ambiance && (ctx.son.ambiance('mer', 0.42), ctx.son.ambiance('lave', 0.15), ctx.son.ambiance('vent', 0.2));
         },
         /* mise en scène du spectacle (survol) : k de 0 (la jeune île) à 1 (tout l'archipel), noms = présence des étiquettes ; null pour rendre la main */
         survol(k, noms) {
@@ -463,7 +494,7 @@
           if (!e) return;
           if (e.h) { H = IL.plaque.rejouer(e.h); m = H.modele; arret = null; }
           if (e.rythme) rythme = e.rythme; if (e.vue) Object.assign(vue, e.vue); depart = e.depart || null;
-          champ = null; sale = true; ctx.emettre('reglages');
+          champ = null; autre = null; chantier = null; reste = 0; carte.oublier(); sale = true; ctx.emettre('reglages');
         },
         actif(oui) { vivant = !!oui; },
         photo(largeur) {
@@ -476,11 +507,11 @@
           const av = [toile.canvas.width, toile.canvas.height];
           const petit = w <= 640;
           toile.canvas.width = w; toile.canvas.height = hh;
-          if (sale || !champ) extraire();
-          carte.dessiner({ x: vue.x, z: vue.z, e: vue.e * L / w, t: T, dx: m.dx, dz: m.dz, actif: boucheActive() });
+          const t0 = taille; taille = { w, h: hh, k: w / L }; extraire(); glisser();
+          carte.dessiner({ x: vue.x, z: vue.z, e: vue.e * L / w, t: T, dx: A.dx, dz: A.dz, actif: boucheActive() });
           const g = c.getContext('2d'); g.drawImage(toile.canvas, 0, 0);
           if (!petit) { g.setTransform(w / L, 0, 0, w / L, 0, 0); etiquettes(g); dessinerFrise(g); }
-          toile.canvas.width = av[0]; toile.canvas.height = av[1];
+          toile.canvas.width = av[0]; toile.canvas.height = av[1]; taille = t0; sale = true; fait.vue = '';
           return Promise.resolve(c);
         },
         detruire() {

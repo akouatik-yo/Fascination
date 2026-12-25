@@ -225,7 +225,7 @@ void main(){ vec4 p = texelFetch(uX, ivec2(gl_FragCoord.xy), 0); if (p.w < .5){ 
         passe('flotte', F, { uX: F.lire, uV: Q.lire, uDt: S.pas, uR: S.rayonEtoile });
         S.temps += S.pas; S.tour++;
       }
-      sonder();
+      if (S.tour - (lect.tour != null && lect.tour <= S.tour ? lect.tour : -99) >= 4) { lect.tour = S.tour; sonder(); }   // relire la carte la fait attendre : quatre fois moins souvent suffit
     };
 
     /* encre : x, z, y dans le bassin (rayons) ; couleur = absorbance rouge, vert, bleu ; a = nacre */

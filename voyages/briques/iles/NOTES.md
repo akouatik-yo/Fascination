@@ -51,7 +51,19 @@ suit la brique voyage (juste dès 2 images par seconde). Un toucher est daté pa
 
 Sans gel (23/12) : le champ de départ de la casserole est étendu dans le travailleur (`IL.champ`, métier `champ`) ; le grand voyage attend que son premier monde et le programme du voile soient prêts avant de commencer.
 
-Allègements (23/12) : la carte de l'archipel se peint en deux passes (relief et ombres dans une cible flottante, refaite quand le champ ou la vue change) ; les sauvegardes de la casserole et des plaques et le relevé de Nusselt se lisent dans un tampon (`etatBientot`, `nusseltBientot`), sans arrêter la carte.
+Allègements (23/12) : les sauvegardes de la casserole et des plaques et le relevé de Nusselt se lisent dans un tampon (`etatBientot`, `nusseltBientot`), sans arrêter la carte.
+
+## Retours de la tablette (25/12)
+- Ce qui coule doit couler. L'île : le calcul est relevé cinq fois par seconde ; `il-rendu.js` montre un terrain fondu entre les deux derniers relevés,
+  puis adouci dans le temps (`meler`). Relief une image sur deux, reflet et panache l'autre ; ombres et distance à la côte en douze étapes.
+  Un panache a une phase fixée à sa naissance : l'ancienne dépendait de sa place, il sautait dès que la lave se déplaçait de quelques mètres.
+- Panaches : premier pas décalé selon neuf rangs qui tournent d'une image à l'autre, images successives fondues (relues là où elles ont glissé si la caméra bouge) : plus de grille.
+- La nuit, une lueur rasante du ciel, d'un côté du regard, dessine les ravines (`fsSol`) : choix de mise en scène, la Lune est derrière l'île.
+- Archipel : la carte est peinte en couches dans le repère de la plaque (`peindre`, `etape`), par bandes, puis fondue ; elle glisse avec la plaque entre deux pas du calcul.
+  À chaque image : mer, écume, nuages (au tiers) et feu seulement. Hors du champ calculé : le grand fond, jamais la dernière maille étirée.
+- Casserole : plaque électrique à résistance rougie, plus vive là où est la source ; bois et ciel ne se recalculent que si la vue change ; deux pas de calcul au plus par image.
+- La Terre : nuages et Voie lactée peints d'avance ; la roche glisse au rythme réel du calcul au lieu de s'arrêter pour l'attendre.
+- Son : L'île, Temps, La Terre et la casserole n'avaient aucune nappe ; chaque nappe garde une part au-dessus de 300 Hz (petits haut-parleurs).
 
 ## Reste à faire
-Essai sur tablette, son à l'oreille.
+Fluidité et son à juger sur la tablette.

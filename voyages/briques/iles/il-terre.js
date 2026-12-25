@@ -32,20 +32,18 @@ void main(){ float th = vUv.x * 6.2831853, r = RC + vUv.y * EP; vec2 q = vec2(co
   r1 = clamp(r - uDt * v.x * EP, RC, 1.); t1 = th - uDt * v.y * EP / r; o = vec4(mix(clamp(cub(vec2(t1 / 6.2831853, (r1 - RC) / EP)), 0., 1.), neuf, uNeuf)); }`;
 
   const TERRE = HEAD + BRUIT3 + POL + `in vec2 vUv; out vec4 o;
-uniform vec3 uOeil, uD, uX, uY, uSol; uniform vec2 uTan; uniform float uTm, uDec, uPhi, uT, uPx, uLon, uDtM; uniform sampler2D uM, uJour, uRelief; uniform mat3 uR;
+uniform vec3 uOeil, uD, uX, uY, uSol; uniform vec2 uTan; uniform float uTm, uDec, uPhi, uT, uPx, uLon, uDtM; uniform sampler2D uM, uJour, uRelief, uNu0, uNu1, uVoie, uFer; uniform float uNuK; uniform mat3 uR;
 vec3 roche(float t){ t = clamp(t, 0., 1.05); vec3 a = vec3(.004, .008, .018), b = vec3(.012, .008, .014), c = vec3(.050, .008, .006), d = vec3(.175, .024, .005), e = vec3(1.05, .20, .018), g = vec3(3.2, 1.55, .34);
   return t < .18 ? mix(a, b, t / .18) : t < .36 ? mix(b, c, (t - .18) / .18) : t < .56 ? mix(c, d, (t - .36) / .20) : t < .76 ? mix(d, e, (t - .56) / .2) : mix(e, g, (t - .76) / .27); }
-vec3 ciel(vec3 d){ vec3 c = vec3(0.); vec3 w = d; for (int k = 0; k < 2; k++){ float S = k == 0 ? 90. : 190.; vec3 p = w * S, i = floor(p), f = fract(p) - .5; float h = h31(i + float(k) * 13.); vec3 j = (vec3(h31(i + 1.7), h31(i + 5.1), h31(i + 9.3)) - .5) * .6; float l = length(f - j); float m = smoothstep(.970, 1., h); c += m * exp(-l * l * (k == 0 ? 260. : 90.)) * mix(vec3(1., .72, .5), vec3(.65, .8, 1.), h31(i + 3.3)) * (k == 0 ? 2.2 : .8); }
-  float b = f3(d * 2.2 + 4.); float v = exp(-pow(abs(dot(d, normalize(vec3(.35, .8, .45))) * 2.6), 2.)); float pb = f3(d * 9. + 2.); c += v * b * (.35 + pb) * smoothstep(.25, .7, b + .5 * pb) * vec3(.085, .062, .088) + vec3(.0016, .0024, .0055); return c; }
+vec3 ciel(vec3 d){ vec3 c = vec3(0.); vec3 w = d; for (int k = 0; k < 2; k++){ float S = k == 0 ? 90. : 190.; vec3 p = w * S, i = floor(p), f = fract(p) - .5; float h = h31(i + float(k) * 13.); if (h <= .970) continue; vec3 j = (vec3(h31(i + 1.7), h31(i + 5.1), h31(i + 9.3)) - .5) * .6; float l = length(f - j); float m = smoothstep(.970, 1., h); c += m * exp(-l * l * (k == 0 ? 260. : 90.)) * mix(vec3(1., .72, .5), vec3(.65, .8, 1.), h31(i + 3.3)) * (k == 0 ? 2.2 : .8); }
+  c += textureLod(uVoie, vec2(atan(d.x, d.z) / 6.2831853 + .5, .5 - asin(clamp(d.y, -1., 1.)) / 3.14159265), 0.).rgb; return c; }
 vec3 lonlat(vec3 p){ float la = asin(clamp(p.y, -1., 1.)), lo = atan(p.x, p.z) + uLon; return vec3(fract(lo / 6.2831853 + .5), .5 - la / 3.14159265, 0.); }
 vec3 surface(vec3 p, vec3 d, vec3 S){ vec2 u = lonlat(p).xy; vec2 gx = dFdx(u), gy = dFdy(u); gx.x -= round(gx.x); gy.x -= round(gy.x); vec3 a = textureGrad(uJour, u, gx, gy).rgb; a = pow(a, vec3(2.2)); float mer = smoothstep(.0, .02, a.b - a.r) * (1. - smoothstep(.16, .30, a.r));
   vec2 t = vec2(1. / 1024., 1. / 512.); float h = textureGrad(uRelief, u, gx, gy).r, hx = texture(uRelief, u + vec2(t.x, 0.)).r - h, hy = texture(uRelief, u + vec2(0., t.y)).r - h; vec3 est = normalize(vec3(p.z, 0., -p.x) + 1e-5), sud = cross(p, est); vec3 n = normalize(p - (est * hx - sud * hy * -1.) * 3.2 * (1. - mer));
-  float l = dot(n, S), ls = dot(p, S); vec3 pn = p * vec3(1., 1.7, 1.) + vec3(uT * .002, 0., 0.); float nu = 0.; if (ls > -.10){ nu = f3(pn * 2.6 + 1.9 * (vec3(f3(p * 2.7 + 5.), f3(p * 2.7 + 9.), f3(p * 2.7 + 13.)) - .5)); nu = smoothstep(.50, .80, nu + .55 * (f3(p * 15. + 2.5 * f3(p * 6.)) - .5) + .16 * (f3(p * 60.) - .5)); } 
+  float l = dot(n, S), ls = dot(p, S); float nu = 0.; if (ls > -.10){ vec2 un = vec2(atan(p.x, p.z) / 6.2831853 + .5, .5 - asin(clamp(p.y, -1., 1.)) / 3.14159265); nu = mix(textureLod(uNu0, un, 0.).r, textureLod(uNu1, un, 0.).r, uNuK); } 
   vec3 c = a * mix(1.5, 1.25, mer); float jour = smoothstep(-.10, .22, ls); vec3 so = mix(vec3(2.6, .95, .35), vec3(3.1, 2.75, 2.35), smoothstep(-.05, .35, ls)); vec3 e = c * so * max(l, 0.) * jour; vec3 H = normalize(S - d); e += mer * so * pow(max(dot(p, H), 0.), 70.) * .35 * jour * (1. - nu);
   e = mix(e, so * (.10 + .75 * max(ls, 0.)) * .72 * jour, nu * .88); float F = pow(1. - max(0., -dot(p, d)), 3.2); e += vec3(.16, .42, 1.05) * F * 1.35 * smoothstep(-.18, .35, ls); return e + c * vec3(.010, .014, .024); }
-vec3 noyau(vec2 q, float r, float th){ // fer liquide : représentation animée, non calculée
-  float s = uT * .030; vec3 p = vec3(q * 5., s); vec2 w = vec2(f3(p), f3(p + 7.3)) - .5; p.xy += w * 3.4; vec2 w2 = vec2(f3(p * 1.5 + 2.), f3(p * 1.5 + 11.)) - .5; float a = f3(vec3(q * 6.5 + w2 * 4.2, s * 1.6)); float v = smoothstep(.30, .72, a); float x = (r - RG) / (RC - RG);
-  vec3 c = mix(vec3(.42, .062, .006), vec3(1.30, .40, .045), v); c += vec3(1.5, .80, .22) * smoothstep(.62, .95, a + .25 * w.x); c *= mix(1.25, .60, smoothstep(0., 1., x)); return c; }
+vec3 noyau(vec2 q, float r, float th){ float x = (r - RG) / (RC - RG); return textureLod(uFer, q / RC * .5 + .5, 0.).rgb * mix(1.25, .60, smoothstep(0., 1., x)); }   // fer liquide : représentation animée, non calculée (peinte à part, voir FER)
 bool dansCoin(vec3 p){ return p.z > 0. ? abs(atan(p.x, p.z)) < uPhi : abs(atan(p.x, p.z)) < uPhi; }
 float ombre(vec3 p, vec3 S){ // le Soleil passe-t-il par l'ouverture ?
   float b = dot(p, S), t = -b + sqrt(max(0., b * b - dot(p, p) + 1.)); float l = 1.; for (int k = -1; k <= 1; k += 2){ float f = float(k) * uPhi; vec3 u = vec3(sin(f), 0., cos(f)), n = vec3(cos(f), 0., -sin(f)); float dn = dot(S, n); if (abs(dn) < 1e-4) continue; float s = -dot(p, n) / dn; if (s > .004 && s < t){ vec3 q = p + S * s; l = min(l, 1. - .62 * smoothstep(.04, .60, s) * smoothstep(-.10, .22, dot(q, u))); } } return l; }
@@ -83,6 +81,15 @@ void main(){ vec2 q = vUv * 2. - 1.; vec3 dm = normalize(uD + uX * q.x * uTan.x 
     float dm2 = sqrt(max(0., dot(p, p) - b * b)); vec3 pr = p - d * b; float jo = smoothstep(-.35, .45, dot(normalize(pr), S)); float bouche = dansCoin(normalize(pr)) && uPhi > 1.45 ? 0. : 1.; float e = abs(dm2 - 1.), z = dm2 > 1. ? 1. : exp(-e / .010); c += (vec3(.20, .50, 1.15) * exp(-e / .0085) * 1.0 + vec3(.05, .12, .30) * exp(-e / .040) * .32) * jo * bouche * z; }
   o = vec4(c, 1.); }`;
 
+  /* les nuages et la Voie lactée : du bruit très lent, peint d'avance sur deux cartes du globe au lieu d'être recalculé en chaque point de chaque image */
+  const DIR = `in vec2 vUv; out vec4 o; vec3 dirDe(vec2 u){ float lo = (u.x - .5) * 6.2831853, la = (.5 - u.y) * 3.14159265; return vec3(cos(la) * sin(lo), sin(la), cos(la) * cos(lo)); }
+`;
+  /* le noyau liquide, repris par bandes : il tourne si lentement que l'écart d'une bande à l'autre ne se voit pas */
+  const FER = HEAD + BRUIT3 + `in vec2 vUv; out vec4 o; uniform float uT; const float RC = ${RC.toFixed(6)}; void main(){ vec2 q = (vUv * 2. - 1.) * RC; float s = uT * .030; vec3 p = vec3(q * 5., s); vec2 w = vec2(f3(p), f3(p + 7.3)) - .5; p.xy += w * 3.4; vec2 w2 = vec2(f3(p * 1.5 + 2.), f3(p * 1.5 + 11.)) - .5; float a = f3(vec3(q * 6.5 + w2 * 4.2, s * 1.6)); float v = smoothstep(.30, .72, a);
+  vec3 c = mix(vec3(.42, .062, .006), vec3(1.30, .40, .045), v); c += vec3(1.5, .80, .22) * smoothstep(.62, .95, a + .25 * w.x); o = vec4(c, 1.); }`;
+  const NUAGES = HEAD + BRUIT3 + DIR + `uniform float uT; void main(){ vec3 p = dirDe(vUv), pn = p * vec3(1., 1.7, 1.) + vec3(uT * .002, 0., 0.); float nu = f3(pn * 2.6 + 1.9 * (vec3(f3(p * 2.7 + 5.), f3(p * 2.7 + 9.), f3(p * 2.7 + 13.)) - .5)); nu = smoothstep(.50, .80, nu + .55 * (f3(p * 15. + 2.5 * f3(p * 6.)) - .5) + .16 * (f3(p * 60.) - .5)); o = vec4(nu, nu, nu, 1.); }`;
+  const VOIE = HEAD + BRUIT3 + DIR + `void main(){ vec3 d = dirDe(vUv), c = vec3(0.); float b = f3(d * 2.2 + 4.); float v = exp(-pow(abs(dot(d, normalize(vec3(.35, .8, .45))) * 2.6), 2.)); float pb = f3(d * 9. + 2.); c += v * b * (.35 + pb) * smoothstep(.25, .7, b + .5 * pb) * vec3(.085, .062, .088) + vec3(.0016, .0024, .0055); o = vec4(c, 1.); }`;
+
   const DEPARTS = [
     { id: 'ouverture', nom: 'La Terre ouverte', phrase: 'Des panaches montent du noyau, des nappes froides s’enfoncent.', loi: { Ra: 6e6, Q: 9, litho: 6, astheno: 0.12, bas: 4 }, vue: { ouverture: 58, azimut: 0.40, elev: 0.20, zoom: 1 } },
     { id: 'plat', nom: 'La coupe à plat', phrase: 'Le calcul tel qu’il est : un anneau entier, vu de face.', loi: { Ra: 6e6, Q: 9, litho: 6, astheno: 0.12, bas: 4 }, vue: { ouverture: 90, azimut: 0, elev: 0, zoom: 1 } },
@@ -91,7 +98,7 @@ void main(){ vec2 q = vUv * 2. - 1.; vec3 dm = normalize(uD + uX * q.x * uTan.x 
     { id: 'jeune', nom: 'La Terre jeune', phrase: 'Plus chaude, plus vive : tout s’agite, à sa lente façon.', loi: { Ra: 1.6e7, Q: 16, litho: 3, astheno: 0.1, bas: 3 }, neuf: 0.6, vue: { ouverture: 58, azimut: 0.40, elev: 0.20, zoom: 1 } },
   ];
 
-  const sources = () => [['marbre', [null, MARBRE, 'terre marbre']], ['terre', [null, TERRE, 'terre']], ['fxaa', [null, IL.vueB.FXAA, 'fxaa']]];
+  const sources = () => [['fer', [null, FER, 'terre noyau']], ['nuages', [null, NUAGES, 'terre nuages']], ['voie', [null, VOIE, 'terre voie lactée']], ['marbre', [null, MARBRE, 'terre marbre']], ['terre', [null, TERRE, 'terre']], ['fxaa', [null, IL.vueB.FXAA, 'fxaa']]];
   function creer(hote, ctx) {
     const toile = N.toile(hote, { budget: 2.2e6 }), canvas = toile.canvas;
     const M = IL.manteau.creer(ctx.qualite.niveau === 'eco' ? { nt: 512, nr: 65 } : { nt: 1024, nr: 81 });
@@ -118,27 +125,37 @@ void main(){ vec2 q = vUv * 2. - 1.; vec3 dm = normalize(uD + uX * q.x * uTan.x 
       const ind = new Float32Array(512 * 4); for (let i = 0; i < 512; i++) { const x = i / 511; ind[i * 4] = M.indice[Math.round(x * 2048)] / (M.nr - 1) - x; }
       tx = { A: rep(C.texture(M.nt, M.nr, o)), B: rep(C.texture(M.nt, M.nr, o)), ind: C.texture(512, 1, { format: 'rgba16f', donnees: ind }), M: C.double(2048, 320, { format: 'r16f' }), jour: C.texture(1, 1, { donnees: new Uint8Array([20, 40, 80, 255]) }), relief: C.texture(1, 1, { donnees: new Uint8Array([0, 0, 0, 255]) }) };
       rep(tx.M.lire); rep(tx.M.ecrire);
+      const gn = ctx.qualite.niveau === 'eco' ? [1024, 512] : [2048, 1024]; tx.nu = [0, 1].map(() => rep(C.cible(gn[0], gn[1], { format: 'rgba8' }))); tx.voie = rep(C.cible(768, 384, { format: 'rgba16f' })); C.passe(P.voie, tx.voie, {}); tx.fer = C.cible(640, 640, { format: 'rgba16f' }); C.passe(P.fer, tx.fer, { uT: temps }); bandeF = 0; C.passe(P.nuages, tx.nu[0], { uT: temps }); bandeN = 0; fonduN = -1;
       for (const [k, n] of [['jour', 'terre'], ['relief', 'relief']]) IL.chargerB(n).then((im) => { if (C && !C.perdu) { C.liberer(tx[k]); tx[k] = rep(C.texture(0, 0, { source: im, mip: true, aniso: true })); sale = true; } }).catch(() => {});
       envoyer(true); marbrer(true); aPlier = 70; frac = 1;
+    }
+    /* le ciel de la Terre se repeint par bandes, sans hâte, puis l'ancien se fond dans le nouveau */
+    let bandeN = 0, fonduN = -1, nuT = 0, bandeF = 0;
+    function nuager(dt) {
+      gl.enable(gl.SCISSOR_TEST); gl.scissor(0, bandeF * 80, 640, 80); C.passe(P.fer, tx.fer, { uT: temps }); gl.disable(gl.SCISSOR_TEST); bandeF = (bandeF + 1) % 8;
+      if (fonduN >= 0) { fonduN += dt / 12; if (fonduN >= 1) { fonduN = -1; bandeN = 0; tx.nu.reverse(); } return; }
+      if (bandeN === 0) nuT = temps + 18; const c = tx.nu[1], n = 48, y = Math.floor(c.h * bandeN / n); gl.enable(gl.SCISSOR_TEST); gl.scissor(0, y, c.w, Math.floor(c.h * (bandeN + 1) / n) - y); C.passe(P.nuages, c, { uT: nuT }); gl.disable(gl.SCISSOR_TEST); if (++bandeN === n) fonduN = 0;
     }
     function marbrer(neuf) { if (!M.dt) M.dt = Math.min(2.2e-5, 1.6 * 2 * Math.PI / M.nt * 1.7 / Math.max(M.vmax, 1)); C.passe(P.marbre, tx.M, { uA: tx.B, uB: tx.B, uInd: tx.ind, uF: 1, uNr: M.nr, uM: tx.M.lire, uDt: M.dt, uNeuf: neuf ? 1 : borne(M.dt * M.vmax * 0.35, 0.002, 0.05), uGraine: 3.7 }); }
     function tampons(w, h) { if (etages && etages.w === w && etages.h === h) return; if (etages) { C.liberer(etages.scene); C.liberer(etages.ldr); } T.taille(w, h); etages = { w, h, scene: T.scene(), ldr: C.cible(w, h, { format: 'rgba8' }) }; }
 
     /* le calcul avance par petits morceaux ; l'image glisse de l'état d'avant à l'état d'après */
     function calculer(dt) {
-      if (!enPause && frac < 1) frac = Math.min(1, frac + dt * R.vitesse);
+      /* l'image glisse sans s'arrêter : si l'état suivant demande plus de temps à calculer, elle glisse moins vite au lieu d'attendre immobile */
+      depuis += dt; if (!enPause && frac < 1) frac = Math.min(1, frac + dt * Math.min(R.vitesse, 1 / Math.max(0.02, cadence)));
       if (enPause && !touche) return;
-      if (!pret) { if (!gen) gen = M.avance(1.5); const t0 = performance.now(), b = (ctx.qualite.niveau === 'eco' ? 3 : 4.5) * Math.min(6, Math.max(1, (dt || 0) * 60)); do { if (gen.next().done) { gen = null; pret = true; break; } } while (performance.now() - t0 < b); }
+      if (!pret) { if (!gen) gen = M.avance(1.5); const t0 = performance.now(), b = (ctx.qualite.niveau === 'eco' ? 3 : 4.5) * Math.min(3, Math.max(1, (dt || 0) * 60)); /* au plus 13 ms par image : une image lente ne doit pas en préparer une plus lente encore */ do { if (gen.next().done) { gen = null; pret = true; cadence += (depuis * 1.12 - cadence) * 0.35; break; } } while (performance.now() - t0 < b); }
       if (pret && frac >= 1) { basculer(); }
     }
-    function basculer() { marbrer(false); envoyer(false); pret = false; frac = 0; dtM = M.dt; if (demande) { M.tache(demande[0], demande[1], 0.075, demande[2]); } }
+    let depuis = 0, cadence = 0.3;
+    function basculer() { depuis = 0; marbrer(false); envoyer(false); pret = false; frac = 0; dtM = M.dt; if (demande) { M.tache(demande[0], demande[1], 0.075, demande[2]); } }
 
     function cadrer(w, h) { const a = w / h, m = ctx.marges ? ctx.marges() : { haut: 0, bas: 64 }, ty = Math.tan(cam.fov / 2); const plat = R.ouverture > 88; const dl = (a < 1 ? (plat ? 1.06 : 0.84) : 1.12) / (ty * a), dh = 1.10 / (ty * Math.max(0.6, 1 - (m.bas + m.haut) / css[1])); cam.dist = Math.sqrt(1 + Math.max(dl, dh) ** 2) / zoom; cam.decale = (m.bas - m.haut) / css[1] * 0.8 + (noms && a < 1 ? 0.17 : 0); return N.camera(cam, a); }
     const PENCHE = 0.26, R3 = (() => { const c = Math.cos(PENCHE), s = Math.sin(PENCHE); return new Float32Array([c, -s, 0, s, c, 0, 0, 0, 1]); })();
     const versObjet = (v) => [R3[0] * v[0] + R3[3] * v[1] + R3[6] * v[2], R3[1] * v[0] + R3[4] * v[1] + R3[7] * v[2], v[2]];
     function dessiner(w, h, sortie) {
       const c = cadrer(w, h);
-      C.passe(P.terre, etages.scene, { uA: tx.A, uB: tx.B, uInd: tx.ind, uF: frac, uNr: M.nr, uM: tx.M, uJour: tx.jour, uRelief: tx.relief, uOeil: c.oeil, uD: c.avant, uX: c.droite, uY: c.haut, uTan: c.tan, uDec: c.decale, uSol: SOL, uPhi: R.ouverture * Math.PI / 180 * 0.99999, uT: temps, uPx: 2 * c.tan[1] / h, uTm: tMoy, uLon: -155 * Math.PI / 180, uDtM: dtM, uR: R3 });
+      C.passe(P.terre, etages.scene, { uA: tx.A, uB: tx.B, uInd: tx.ind, uF: frac, uNr: M.nr, uM: tx.M, uJour: tx.jour, uRelief: tx.relief, uNu0: tx.nu[0], uNu1: tx.nu[1], uNuK: fonduN < 0 ? 0 : fonduN * fonduN * (3 - 2 * fonduN), uVoie: tx.voie, uFer: tx.fer, uOeil: c.oeil, uD: c.avant, uX: c.droite, uY: c.haut, uTan: c.tan, uDec: c.decale, uSol: SOL, uPhi: R.ouverture * Math.PI / 180 * 0.99999, uT: temps, uPx: 2 * c.tan[1] / h, uTm: tMoy, uLon: -155 * Math.PI / 180, uDtM: dtM, uR: R3 });
       T.composer(etages.scene, etages.ldr, { courbe: 'aces', expo: 0.80, halo: 0.75, seuil: [0.9, 2.6], vignette: 0.35, t: temps });
       C.passe(P.fxaa, sortie, { uT: etages.ldr, uTx: [1 / w, 1 / h] });
     }
@@ -188,7 +205,8 @@ void main(){ vec2 q = vUv * 2. - 1.; vec3 dm = normalize(uD + uX * q.x * uTan.x 
         if (but) { const a = 1 - Math.exp(-dt * 2.4); cam.azimut += (but.azimut - cam.azimut) * a; cam.elev += (but.elev - cam.elev) * a; zoom += (but.zoom - zoom) * a; R.ouverture += (but.ouverture - R.ouverture) * a; if (Math.abs(but.ouverture - R.ouverture) + Math.abs(but.azimut - cam.azimut) * 50 + Math.abs(but.elev - cam.elev) * 50 < 0.05) { R.ouverture = but.ouverture; but = null; } }
         else if (R.derive && !enPause && !ctx.reduit) cam.azimut = cam.azimut + (0.34 + 0.16 * Math.sin(temps * 0.05) - cam.azimut) * (1 - Math.exp(-dt * 0.4));
         for (let i = 0; i < 10 && aPlier > 0; i++, aPlier--) marbrer(false);
-        calculer(dt); dessiner(taille.w, taille.h, null); placerNoms(cadrer(taille.w, taille.h));
+        if (!enPause) nuager(dt); calculer(dt); dessiner(taille.w, taille.h, null); placerNoms(cadrer(taille.w, taille.h));
+        if (ctx.son.ambiance) ctx.son.ambiance('profond', enPause ? 0.12 : 0.38);
       },
       pause(o) { enPause = !!o; }, enPause: () => enPause,
       regler(cle, v) { if (cle === 'ouverture') { R.ouverture = v; but = null; } else if (cle === 'vigueur') { M.loi.Ra = Math.pow(10, v); gen = null; pret = false; } else if (cle in M.loi) { M.loi[cle] = v; if (cle !== 'Q') { M.preparer(); gen = null; pret = false; } } else if (cle in R) R[cle] = v; },

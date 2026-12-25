@@ -127,6 +127,8 @@ void main(){ if (uMiroir > .5 && vP.y < uMer - .3) discard; if (uCoupe.w > .5 &&
   vec3 am = ambiant(s.n) * uAmb, c = s.alb / PI * uSolC * dif + s.alb * am * ko.g * s.ao; c += uSolC * spec * om * sat(nl) * (1. - s.trans * .97);
   c += s.trans * uSolC * om * s.alb * .10 * rampe(-.25, .3, ng) * pow(sat(dot(dv, uSol.xyz)), 3.) * (.4 + s.ao);                                   // feuillage à contre-jour
   if (s.trans < .9 && s.rug < .8){ vec3 r = reflect(dv, s.n); r.y = abs(r.y); c += pano(normalize(r), 5.5).rgb * (.03 + .5 * pow(1. - sat(dot(s.n, -dv)), 5.)) * (1. - s.rug) * ko.g * (1. - .94 * s.trans); }
+  // la nuit, la Lune est derrière l'île : le ciel rasant, d'un côté du regard, dessine ses ravines et ses arêtes
+  if (uNuit > .01 && uSousEau < .5){ vec2 hv = normalize(dv.xz + 1e-5); vec3 lr = normalize(vec3(-hv.y * -.95 - hv.x * .30, .42, hv.x * -.95 - hv.y * .30)); float r2 = sat(dot(s.n, lr)), bo = pow(1. - sat(dot(s.n, -dv)), 4.) * rampe(-.2, .5, dot(normalize(kn.xy + 1e-5), hv)); c += uNuit * uSolC * (s.alb * .75 + .006) * (r2 * r2 * .72 + bo * .35) * mix(.35, 1., ko.g) * vec3(.80, .95, 1.20); }
   if (uLaveOn > .5) c += lueurLave(vP.xz, s.n, vP.y) * uFeuK * (s.alb * .85 + .0012) * (.4 + .6 * s.ao);
   c += s.em * uFeuK * (vP.y < uMer ? exp((vP.y - uMer) * mix(.25, -.02, uSousEau)) : 1.);
   if (uSousEau > .5){ float pr = uMer - vP.y; if (pr > 0.){ vec2 q = vP.xz / 13.; float cau = pow(1. - abs(texture(uBruit, q + uTemps * .012).r - texture(uBruit, q * 1.13 - uTemps * .014).r) * 2., 9.) * exp(-pr * .06); c = c * exp(-vec3(.30, .045, .028) * pr * .6 * (1. - uNuit)) * (.8 + 1.6 * cau * sat(uSol.y * 2.)); } c = immerger(c, t, uOeil.y - uMer, d); }

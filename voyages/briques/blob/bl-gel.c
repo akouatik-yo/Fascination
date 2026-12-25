@@ -55,6 +55,7 @@ static float O[OMAX * 20], OP[OMAX * 4 * 8]; static int no_;
 static float D[DOIGTS * 8];
 /* bulles : x y z r + vitesse */
 static float B[BMAX * 4], BV[BMAX * 4]; static int nb_;
+static float hx_[NMAX], hy_[NMAX], hz_[NMAX]; /* où étaient les grains au dernier pas des bulles */
 static float vouloir[GX * GZ], avoir[GX * GZ], lisse[GX * GZ], phi[GX * GZ]; static int cible;
 static float stats[24];
 static float dodo[OMAX * 4]; /* un objet posé que rien ne touche s'endort : sinon il grelotte sans fin (et le décor serait redessiné pour rien) */
@@ -459,11 +460,14 @@ static void calmer(void) {
 
 static void bulles(float dt) {
     for (int b = 0; b < nb_; b++) { float *q = B + 4 * b, *v = BV + 4 * b; float sw = 0, ux = 0, uy = 0, uz = 0; const float p2 = 2.6f * e * e;
-        for (int i = 0; i < n; i++) { const float dx = x[i] - q[0], dy = y[i] - q[1], dz = z[i] - q[2], d2 = dx * dx + dy * dy + dz * dz; if (d2 > p2) continue; const float w = (1 - d2 / p2); sw += w; ux += w * vx[i]; uy += w * vy[i]; uz += w * vz[i]; }
+        /* elle suit le DÉPLACEMENT de la matière qui l'entoure, pas sa vitesse instantanée (faite de micro-rebonds qui ne mènent nulle part) */
+        for (int i = 0; i < n; i++) { const float dx = x[i] - q[0], dy = y[i] - q[1], dz = z[i] - q[2], d2 = dx * dx + dy * dy + dz * dz; if (d2 > p2) continue; const float w = (1 - d2 / p2); sw += w; const float a = x[i] - hx_[i], c = y[i] - hy_[i], d = z[i] - hz_[i]; if (a * a + c * c + d * d < 4 * e * e) { ux += w * a; uy += w * c; uz += w * d; } }
         v[3] += dt;
-        if (sw < 1.6f || v[3] > 60) { /* crevée à la surface : elle renaît au fond */ const int i = (int)(alea() * n) % n; if (deg[i] < 9 || y[i] > stats[5]) { if (sw < 1.6f) q[3] = 0; continue; } q[0] = x[i]; q[1] = y[i]; q[2] = z[i]; { const float a = alea(); q[3] = e * (0.11f + 0.40f * a * a * a); } v[0] = v[1] = v[2] = 0; v[3] = 0; v[1] = 0; continue; }
-        const float k = 1 / sw, mont = 9.0f * q[3] * (0.4f + 0.6f * sinus(T * 0.7f + b * 2.4f)) * R[VIE] * (b % 3 == 0 ? 1.0f : 0.12f);
-        q[0] += ux * k * dt; q[1] += (uy * k + mx(0, mont)) * dt; q[2] += uz * k * dt; }
+        if (sw < 1.6f || v[3] > 240) { /* crevée à la surface : elle renaît au fond */ const int i = (int)(alea() * n) % n; if (deg[i] < 9 || y[i] > stats[5]) { if (sw < 1.6f) q[3] = 0; continue; } q[0] = x[i]; q[1] = y[i]; q[2] = z[i]; { const float a = alea(); q[3] = e * (0.11f + 0.40f * a * a * a); } v[0] = v[1] = v[2] = 0; v[3] = 0; v[1] = 0; continue; }
+        /* dans de la gélatine, une bulle monte à peine : un millimètre par seconde au plus */
+        const float k = 1 / sw, mont = 0.55f * q[3] * R[VIE] * (b % 3 == 0 ? 1.0f : 0.25f);
+        q[0] += ux * k; q[1] += uy * k + mont * dt; q[2] += uz * k; }
+    for (int i = 0; i < n; i++) { hx_[i] = x[i]; hy_[i] = y[i]; hz_[i] = z[i]; }
 }
 
 X_(trame) void trame(float dt, int sous) {

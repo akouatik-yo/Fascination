@@ -49,7 +49,7 @@
     /* qualité : trois niveaux, qui redescendent et remontent */
     const NIV = { eco: { largeur: 1024, finesse: 0 }, normal: { largeur: 1280, finesse: 0.5 }, beau: { largeur: 1440, finesse: 1 } }; let niveau = 'normal', def = 1;
     const qualite = (w) => { if (w) w.qualite(Object.assign({ definition: def }, NIV[niveau])); };
-    if (g.QUALITE && !o.essai) { Q = g.QUALITE.creer({ niveaux: ['eco', 'normal', 'beau'], cle: 'voyages-blob', depart: 'auto', cible: 30, prudence: true, surChange(n, q) { niveau = n; def = q && q.echelle || 1; qualite(v()); } }); niveau = Q.niveau; def = Q.echelle || 1; } else niveau = 'beau';
+    if (g.QUALITE && !o.essai) { Q = g.QUALITE.creer({ niveaux: ['eco', 'normal', 'beau'], cle: 'voyages-blob', depart: 'auto', /* 20 images/s n'est pas tenable pour une gelée : on descend dès 25, on ne monte qu'à 50 et plus */ seuils: { med: 0.041, lent: 0.07, medHaut: 0.02, lentHaut: 0.034 }, prudence: true, surChange(n, q) { niveau = n; def = q && q.echelle || 1; qualite(v()); } }); niveau = Q.niveau; def = Q.echelle || 1; } else niveau = 'beau';
     H.qualite = () => niveau;
 
     /* outils */

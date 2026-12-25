@@ -215,7 +215,7 @@ P.qualite = () => { const q = /[?&]q=(eco|normal|beau)/.exec(G.location.search);
 let dernier = 0, anim = 0;
 function image(t) {
   anim = requestAnimationFrame(image); const dt = dernier ? Math.min(.1, Math.max(0, (t - dernier) / 1000)) : 1 / 60; dernier = t;
-  try { if (!P.fige) P.R.pas(dt); if (GR.atelier) GR.atelier.image(dt); if (P.S) P.S.pas(dt); if (!$('depot').classList.contains('vu')) P.V.dessiner(dt); /* le dépôt couvre tout : on ne peint pas le grenier derrière */ } catch (e) { if (!P.erreur) console.error(e); P.erreur = e; }
+  try { if (!P.fige) P.R.pas(dt); if (GR.atelier) GR.atelier.image(dt); if (P.S) P.S.pas(dt); if (!$('depot').classList.contains('vu') && !$('df-liste')) P.V.dessiner(dt); /* le dépôt (ou la liste des défis) couvre tout : on ne peint pas le grenier derrière */ } catch (e) { if (!P.erreur) console.error(e); P.erreur = e; }
 }
 const marcher = () => { if (!anim && !d.hidden && P.V) { dernier = 0; anim = requestAnimationFrame(image); } };
 const stopper = () => { cancelAnimationFrame(anim); anim = 0; };

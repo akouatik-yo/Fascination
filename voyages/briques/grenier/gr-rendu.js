@@ -275,6 +275,10 @@ GR.rendu = (canvas, M, R_, opt) => { opt = opt || {}; const P = GR.PIECE;
     for (const s of (GR.etapesRendu || []).slice().sort((a, b) => a.rang - b.rang)) pas(s.nom, () => s.fn(V, M, R_)); let i = 0; for (const [nom, fn] of etapes) { R.VOYAGES_PREPARE = { scene: 'grenier', fait: i++, total: etapes.length + 2, nom }; if (dire) dire(i / (etapes.length + 2), nom); await new Promise((r) => setTimeout(r, 0)); await fn(); }
     const tousLots = [...V.lots.values()]; for (const l of tousLots) if (l.sale) { l.refaire(); await new Promise((r) => setTimeout(r, 0)); } if (Mo.sale) Mo.refaire();
     try { await Promise.race([Promise.all([gl.compileAsync(V.scene, persp), gl.compileAsync(V.sceneOmbre, camO), gl.compileAsync(V.sceneOmbreM, camO), (async () => { doubler(true); const p = gl.compileAsync(V.scene, persp); doubler(false); await p; await gl.compileAsync(sceneR, camR); })()]), new Promise((r) => setTimeout(r, 12000))]); } catch (e) { /* repli : compilation au premier dessin */ }
+    /* mise en train : chaque maillage est dessiné une fois, seul, dans un timbre-poste, une tâche à la fois ; le premier vrai dessin n'a plus tout à envoyer d'un coup */
+    try { const timbre = new T.WebGLRenderTarget(16, 16), etatV = []; for (const [sc, cam] of [[V.scene, persp], [V.sceneOmbre, camO], [V.sceneOmbreM, camO]]) { const L = sc.children.slice(), vus = L.map((o) => o.visible); let t0 = performance.now();
+        for (let k = 0; k < L.length; k++) { if (!vus[k]) continue; L.forEach((o, j) => { o.visible = j === k; }); gl.setRenderTarget(timbre); gl.render(sc, cam); gl.setRenderTarget(null); L.forEach((o, j) => { o.visible = vus[j]; }); if (performance.now() - t0 > 6) { await new Promise((r) => setTimeout(r, 16)); t0 = performance.now(); } }
+        L.forEach((o, j) => { o.visible = vus[j]; }); } timbre.dispose(); } catch (e) { console.warn('mise en train', e.message); } gl.setRenderTarget(null);
     V.pret = true; R.VOYAGES_PREPARE = null; };
 
   /* ── le décor gardé (voir en tête) ── */

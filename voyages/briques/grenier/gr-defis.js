@@ -277,8 +277,10 @@ if (G.document) (function () {
   };
   /* la vignette : le plateau en petit, dessiné à plat d'après ses vrais objets ; une par image, puis gardée */
   const faites = new Map(), CLE_VG = 'voyages.grenier.vg3.';
-  DF.vignette = function (cv, id) {
+  /* un générateur : il rend la main souvent, la liste peint chaque vignette en plusieurs petites tâches ; DF.vignette la fait d'une traite */
+  function* dessinerVignette(cv, id) {
     const x = cv.getContext('2d'), W = cv.width, H = cv.height, M = GR.monde(), D = DF.monter(M, id), k = W / 248, cp = Math.cos(.98), sp = Math.sin(.98);
+    yield;
     const pt = (a, y, z) => [W / 2 + a * k, H * .52 + (z * sp - (y - Y) * cp) * k];
     const forme = (pts, c, trait) => { x.beginPath(); pts.forEach((q, i) => i ? x.lineTo(q[0], q[1]) : x.moveTo(q[0], q[1])); x.closePath(); x.fillStyle = c; x.fill(); if (trait) { x.lineWidth = trait; x.strokeStyle = '#2a1c2e'; x.stroke(); } };
     const ciel = (DF.CIELS || {})[id] || [15, 'ete'], sol = { hiver: '#eef4fb', automne: '#c9a645', printemps: '#8fd45c', ete: '#7cc652' }[ciel[1]];
@@ -299,16 +301,20 @@ if (G.document) (function () {
         tris.push([Q[a + 2] + Q[b + 2] + Q[c + 2], Q[a], Q[a + 1], Q[b], Q[b + 1], Q[c], Q[c + 1], 'rgb(' + Math.min(255, r * f | 0) + ',' + Math.min(255, v * f | 0) + ',' + Math.min(255, bl * f | 0) + ')']);
       }
     };
-    for (const o of Object.values(M.objets)) { const md = GR.modeles[o.modele]; if (md) try { const base = GR.matrice({ x: o.x, y: o.y, z: o.z, ry: o.ry || 0, ech: (o.ech || 1) * (o.modele === 'df-halo' ? 1 : /^df-(bol|saladier|porte|paillasson)$/.test(o.modele) ? 1.2 : 1.75) }); poser(GR.solide(o.modele), base, md.couleurs); for (const n in md.parties || {}) { const sp = GR.solide(o.modele, n); for (const po of md.parties[n].poses || [{}]) poser(sp, GR.composer(base, GR.matrice(po)), md.couleurs); } } catch (e) { /* un objet de moins sur la vignette */ } }
-    for (const cle in D.trains) { const T = D.trains[cle], vo = M.voies[T.voie] ? T.voie : GR.voiePres(M, -90, 0), c = GR.voies.courbe(M, vo); let s = T.s || 60; for (const nom of [T.loco].concat(T.wagons || [])) { try { const md = GR.vehicule(nom), e = c.en(Math.max(2, s - 7), {}); poser(GR.page.solide(md), GR.matrice({ x: e.x, y: e.y, z: e.z, ry: Math.atan2(-e.tz, e.tx), ech: 1.6 }), md.couleurs); } catch (e) { /* */ } s -= 21; } }
-    tris.sort((a, b) => a[0] - b[0]); x.lineWidth = .5; for (const t of tris) { x.beginPath(); x.moveTo(t[1], t[2]); x.lineTo(t[3], t[4]); x.lineTo(t[5], t[6]); x.closePath(); x.fillStyle = x.strokeStyle = t[7]; x.fill(); x.stroke(); }
+    for (const o of Object.values(M.objets)) { const md = GR.modeles[o.modele]; if (md) try { const base = GR.matrice({ x: o.x, y: o.y, z: o.z, ry: o.ry || 0, ech: (o.ech || 1) * (o.modele === 'df-halo' ? 1 : /^df-(bol|saladier|porte|paillasson)$/.test(o.modele) ? 1.2 : 1.75) }); poser(GR.solide(o.modele), base, md.couleurs); for (const n in md.parties || {}) { const sp = GR.solide(o.modele, n); for (const po of md.parties[n].poses || [{}]) poser(sp, GR.composer(base, GR.matrice(po)), md.couleurs); } } catch (e) { /* un objet de moins sur la vignette */ } yield; }
+    for (const cle in D.trains) { const T = D.trains[cle], vo = M.voies[T.voie] ? T.voie : GR.voiePres(M, -90, 0), c = GR.voies.courbe(M, vo); let s = T.s || 60; for (const nom of [T.loco].concat(T.wagons || [])) { try { const md = GR.vehicule(nom), e = c.en(Math.max(2, s - 7), {}); poser(GR.page.solide(md), GR.matrice({ x: e.x, y: e.y, z: e.z, ry: Math.atan2(-e.tz, e.tx), ech: 1.6 }), md.couleurs); } catch (e) { /* */ } s -= 21; yield; } }
+    tris.sort((a, b) => a[0] - b[0]); yield; x.lineWidth = .5; let fait = 0; for (const t of tris) { if (++fait % 250 === 0) { yield; x.lineWidth = .5; } x.beginPath(); x.moveTo(t[1], t[2]); x.lineTo(t[3], t[4]); x.lineTo(t[5], t[6]); x.closePath(); x.fillStyle = x.strokeStyle = t[7]; x.fill(); x.stroke(); }
     if (ciel[0] >= 20 || ciel[0] < 6) { x.fillStyle = 'rgba(30,40,110,.38)'; x.fillRect(0, 0, W, H); } else if (ciel[0] >= 18) { x.fillStyle = 'rgba(255,120,40,.16)'; x.fillRect(0, 0, W, H); }
-  };
-  function peindreVignette(cv, id) {
+  }
+  DF.vignette = function (cv, id) { const g = dessinerVignette(cv, id); while (!g.next().done); };
+  function peindreVignette(cv, id, fini) {
     const deja = faites.get(id) || (() => { try { return localStorage.getItem(CLE_VG + id); } catch (e) { return null; } })();
-    if (deja) { const i = new Image(); i.onload = () => cv.getContext('2d').drawImage(i, 0, 0, cv.width, cv.height); i.src = deja; faites.set(id, deja); return false; }
-    try { DF.vignette(cv, id); const u = cv.toDataURL('image/jpeg', .82); faites.set(id, u); try { localStorage.setItem(CLE_VG + id, u); } catch (e) { /* mémoire pleine : on repeindra */ } } catch (e) { console.warn('vignette', id, e.message); }
-    return true;
+    if (deja) { const i = new Image(); i.onload = () => cv.getContext('2d').drawImage(i, 0, 0, cv.width, cv.height); i.src = deja; faites.set(id, deja); return fini(); }
+    /* sur une toile à part, en mémoire (relecture immédiate), par tranches de 6 ms */
+    const toile = d.createElement('canvas'); toile.width = cv.width; toile.height = cv.height; toile.getContext('2d', { willReadFrequently: true }); const g = dessinerVignette(toile, id);
+    (function tranche() { try { const t0 = performance.now(); let r; do { r = g.next(); } while (!r.done && performance.now() - t0 < 6);
+        if (!r.done) return setTimeout(tranche, 16); cv.getContext('2d').drawImage(toile, 0, 0); const u = toile.toDataURL('image/jpeg', .82); faites.set(id, u); try { localStorage.setItem(CLE_VG + id, u); } catch (e) { /* mémoire pleine : on repeindra */ } } catch (e) { console.warn('vignette', id, e.message); }
+      fini(); })();
   }
   DF.ouvrirListe = function () {
     const f = el('div', '', '', d.body); f.id = 'df-liste'; el('h2', '', 'Les défis', f); const g = el('div', '', '', f), s = DF.etoiles();
@@ -316,7 +322,7 @@ if (G.document) (function () {
     const file = [];
     L.forEach((q, i) => { const b = el('button', 'c', '', g), cv = el('canvas', '', '', b); cv.width = 320; cv.height = 180; el('b', '', (i + 1) + '. ' + q.nom, b); el('i', '', etoile(s[q.id] || 0), b); b.onclick = () => DF.lancer(q.id); file.push([cv, q.id]); });
     /* une à une, et seulement celles qu'on voit : l'ouverture de la liste ne traîne pas */
-    (function suite() { if (!f.isConnected) return; const h = f.clientHeight + 120, i = file.findIndex(v => v[0].getBoundingClientRect().top < h); if (i >= 0) { const [cv, id] = file.splice(i, 1)[0]; peindreVignette(cv, id); } if (file.length) setTimeout(suite, i >= 0 ? 30 : 200); })();
+    (function suite() { if (!f.isConnected) return; const h = f.clientHeight + 120, i = file.findIndex(v => v[0].getBoundingClientRect().top < h); if (i >= 0) { const [cv, id] = file.splice(i, 1)[0]; return peindreVignette(cv, id, () => { if (file.length) setTimeout(suite, 30); }); } if (file.length) setTimeout(suite, 200); })();
   };
   function jouer() {
     const P = GR.page, M = P.M, R = P.R, id = lire('defiId'), df = DF.def(id); if (!df) return DF.quitter();

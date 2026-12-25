@@ -36,7 +36,12 @@ GR.chat = (M, R, V, opt) => {
   const G = GR.vie.grille(M), veh = [];
   const C = { position: { x: PANIER.x, y: PANIER.y, z: PANIER.z }, geste: 'dort', humeur: 'dort', t: 0, ou: 'panier', stats: { visites: 0, sifflets: 0, arrets: 0, poussees: 0, chutes: 0 } };
   let lacet = -.6, tangage = 0, pose = copier(POSES.boule), but = POSES.boule, vitPose = 3, phase = 0, marche = 0, regard = null, gy = 0, gp = 0, reste = 0;
-  const tenus = {}; let reveil = false;
+  let reveil = false, enVol = false, reserve = null, bloque = 0;
+  const leveQ = new Float32Array(10);
+  /* de combien une boule entre dans un véhicule (ceux sur leurs rails) */
+  const dedans = (x, y, z, r, v) => { if (y + r < v.y + .5 || y - r > v.y + 9) return 0; const dx = x - v.x, dz = z - v.z, l = abs(dx * v.ux + dz * v.uz), t = abs(dz * v.ux - dx * v.uz); return max(0, r - .7 - hyp(max(0, l - v.d), max(0, t - 3.2))); };
+  const occupe = (x, y, z, r) => veh.some((v) => dedans(x, y, z, r, v) > 0);
+  const gene = (L) => { let k = 0; for (const b of L) for (const v of veh) k = max(k, dedans(b.x, b.y, b.z, b.r, v)); return k; };
   let script = [], etape = null, prochaine = opt.premiere != null ? opt.premiere : 45, caresses = 0, tCaresse = -99, tSifflet = -99, forcee = 0;
   const pieds = PATTES.map(() => ({ x: PANIER.x, y: PANIER.y, z: PANIER.z, de: null, leve: 0 }));
   const tasse = { x: 62, z: 62, y: 76, vx: 0, vy: 0, vz: 0, tombe: false, t: 0, rz: 0 }, boite = { x: 0, y: 76, z: 0, vu: false };
@@ -54,24 +59,27 @@ GR.chat = (M, R, V, opt) => {
     if (!route) { route = o.sol === 0 ? [{ x, z }] : G.chemin('table', P.x, P.z, x, z, 8).filter((p, k, T) => k % 3 === 2 || k === T.length - 1); y0 = P.y; poser('debout', 3); L = hyp(x - P.x, z - P.z) || 1; }
     const b = route[i], dx = b.x - P.x, dz = b.z - P.z, d = hyp(dx, dz), dernierPas = i === route.length - 1;
     const voulu = atan2(-dz, dx), ecart = tour(voulu - lacet), tourne = borne(ecart, -1.9 * dt, 1.9 * dt); if (d > 2.5) lacet += tourne;
-    if (o.sol !== 0 && M.reglages.protege !== false && G.type('table', P.x + cos(lacet) * 20, P.z - sin(lacet) * 20) === 1 && G.type('table', P.x, P.z) !== 1 && att < 20) { if (veh.some((v) => v.v > 2 && hyp(v.x - P.x - cos(lacet) * 20, v.z - P.z + sin(lacet) * 20) < 24 + v.v)) { att += dt; marche = 0; regard = 'train'; poser('debout', 3); return false; } }
+    if (o.sol !== 0 && G.type('table', P.x + cos(lacet) * 20, P.z - sin(lacet) * 20) === 1 && G.type('table', P.x, P.z) !== 1 && att < 20) { if (veh.some((v) => v.v > 2 && hyp(v.x - P.x - cos(lacet) * 20, v.z - P.z + sin(lacet) * 20) < 24 + v.v)) { att += dt; marche = 0; regard = 'train'; poser('debout', 3); return false; } }
     const lente = o.vite || 13, v = lente * max(.15, 1 - abs(ecart) / 1.6) * (dernierPas ? borne(d / 9, .35, 1) : 1), pas = min(d, v * dt);
     P.x += cos(lacet) * pas; P.z -= sin(lacet) * pas; if (d < 7) { P.x += (dx - P.x + P.x) * 0; P.x += (b.x - P.x) * min(1, dt * 2); P.z += (b.z - P.z) * min(1, dt * 2); }
     const reste_ = hyp(x - P.x, z - P.z); P.y = o.sol === 0 ? 0 : o.y != null && reste_ < 26 ? mel(P.y, o.y, min(1, dt * 3)) : mel(P.y, sol(P.x, P.z), min(1, dt * 4));
     marche = 1; phase += (pas + abs(tourne) * 7) / FOULEE; if (d < (dernierPas ? 2 : 6)) { i++; if (i >= route.length) { marche = 0; return true; } } att = o.sol !== 0 ? att : 0; return false; }; };
-  const sauter = (x, y, z, haut) => { let t = 0, de = null; return (dt) => { const P = C.position; if (!de) { de = [P.x, P.y, P.z]; marche = 0; } t += dt; const cap = atan2(-(z - de[2]), x - de[0]); lacet += borne(tour(cap - lacet), -2.6 * dt, 2.6 * dt);
-    if (t < .9) { poser('tapi', 5); regard = [x, y + 8, z]; return false; } const u = min(1, (t - .9) / .75);
-    if (u < 1) { poser(u < .68 ? 'saut' : 'tapi', 9); P.x = mel(de[0], x, u); P.z = mel(de[2], z, u); P.y = mel(de[1], y, u) + 4 * u * (1 - u) * haut; tangage = borne((y - de[1] + 4 * haut * (1 - 2 * u)) / 130, -.75, .8) * sin(PI * u); replanter(); return false; }
-    tangage = 0; poser('tapi', 8); P.x = x; P.y = y; P.z = z; if (t > 2.05) { poser('debout', 3); return true; } return false; }; };
+  const sauter = (x, y, z, haut) => { let t = 0, de = null, att = 0, h = haut, essai = 0; const x0 = x, z0 = z; return function saut(dt) { const P = C.position; if (!de) { de = [P.x, P.y, P.z]; marche = 0; } t += saut.bond ? dt * 2 : dt; /* coincé : il n'hésite pas */ const cap = atan2(-(z - de[2]), x - de[0]); lacet += borne(tour(cap - lacet), -2.6 * dt, 2.6 * dt);
+    if (t <= .9) { poser('tapi', 5); regard = [x, y + 8, z]; reserve = { x, y: y + 9, z, r: 17 }; return false; }
+    if (!enVol && u0(t) < .1) { /* avant de bondir : la place est-elle libre ? */ reserve = { x, y: y + 9, z, r: 17 }; if (occupe(x, y + 9, z, 17)) { t = .9; att += dt; regard = 'train'; if (att > 1.5) { att = 0; essai++; x = x0 + (essai % 2 ? 1 : -1) * 22 * (1 + ((essai - 1) / 2 | 0) % 3); z = z0; } return false; }
+      for (let k = 1; k < 8; k++) if (occupe(mel(de[0], x, k / 8), mel(de[1], y, k / 8) + 8, mel(de[2], z, k / 8), 12)) h = max(haut, 34); }
+    const u = min(1, u0(t));
+    if (u < 1) { enVol = true; reserve = { x, y: y + 9, z, r: 17 }; poser(u < .68 ? 'saut' : 'tapi', 9); P.x = mel(de[0], x, u); P.z = mel(de[2], z, u); P.y = mel(de[1], y, u) + 4 * u * (1 - u) * h; tangage = borne((y - de[1] + 4 * h * (1 - 2 * u)) / 130, -.75, .8) * sin(PI * u); replanter(); return false; }
+    enVol = false; reserve = null; tangage = 0; poser('tapi', 8); P.x = x; P.y = y; P.z = z; if (t > 2.05) { poser('debout', 3); return true; } return false; }; };
+  const u0 = (t) => (t - .9) / .75;
   const tenir = (nom, duree, fn, v) => { let t = 0; return (dt) => { if (!t) poser(nom, v); t += dt; marche = 0; return (fn && fn(t, dt) === true) || t >= duree; }; };
   const tourner = (x, z) => { let t = 0; return (dt) => { t += dt; const e = tour(atan2(-(z - C.position.z), x - C.position.x) - lacet), d = borne(e, -1.5 * dt, 1.5 * dt); lacet += d; marche = abs(e) > .12 ? 1 : 0; phase += abs(d) * 9 / FOULEE; return abs(e) < .12 || t > 4; }; };
 
   /* ── les trains ── */
   const trainProche = (x, z, r) => { let m = null, md = r || 1e9; for (const v of veh) { const d = hyp(v.x - x, v.z - z); if (d < md) { md = d; m = v; } } return m; };
-  /* le chat est sur la voie : les trains qui viennent s'arrêtent, et sifflent */
-  const retenir = () => { if (M.reglages.protege === false) return; const P = C.position, c = cos(lacet), s = sin(lacet);
-    for (const v of veh) { const t = R.trains[v.train]; if (!t || abs(v.y - P.y) > 14) continue; const sens = t.sensMarche || 1, mx = v.ux * sens, mz = v.uz * sens; let prox = 1e9; for (const k of [-13, 0, 13]) prox = min(prox, hyp(P.x + c * k - v.x, P.z - s * k - v.z));
-      if (prox < 19 + v.v * 1.7 && (P.x - v.x) * mx + (P.z - v.z) * mz > 0 && R.arreter) { let h = tenus[v.train]; if (!h || C.t - h.vu > 3) { h = tenus[v.train] = { de: C.t }; C.stats.arrets++; } h.vu = C.t; C.stats.attente = max(C.stats.attente || 0, C.t - h.de); if (C.t - h.de > 7) reveil = true; R.arreter(v.train, 1); if (C.t - tSifflet > 7 && v.v < 12) { tSifflet = C.t; C.stats.sifflets++; if (R.conduire) R.conduire(v.train, { sifflet: true }); } } } };
+  /* le chat est sur la voie : les trains s'arrêtent devant lui (R.gardes, gr-trains), sifflent, et il finit par se réveiller */
+  let tenuDepuis = null;
+  const retenir = () => { let tenu = false; for (const id in R.trains) if (R.trains[id].garde) { tenu = true; if (tenuDepuis == null) { tenuDepuis = C.t; C.stats.arrets++; } C.stats.attente = max(C.stats.attente || 0, C.t - tenuDepuis); if (C.t - tenuDepuis > 7) reveil = true; if (C.t - tSifflet > 7) { tSifflet = C.t; C.stats.sifflets++; if (R.conduire && !(M.trains[id] && M.trains[id].conduite === 'main')) R.conduire(id, { sifflet: true }); } } if (!tenu) tenuDepuis = null; };
 
   /* ── les scénarios : monter, faire UNE chose, repartir ── */
   const monter = () => [sauter(-38, 0, -168, 12), aller(-30, -135, { sol: 0 }), aller(BORD.x, BORD.sol, { sol: 0 }), sauter(BORD.x, sol(BORD.x, BORD.table), BORD.table, 38), tenir('debout', .6, () => { C.ou = 'table'; })];
@@ -85,7 +93,7 @@ GR.chat = (M, R, V, opt) => {
     viaduc() { const v = pointViaduc(); if (!v) return SCENARIOS.yeux(); const fx = -v.tz, fz = v.tx, sens = v.z * fz > 0 ? -1 : 1, x = v.x + fx * sens * 2, z = v.z + fz * sens * 2; let att = 0;
       return [aller(x - fx * sens * 30, z - fz * sens * 30, {}), (dt) => { marche = 0; poser('assis', 2.5); regard = 'train'; att += dt; return att > 25 || !veh.some((q) => q.v > 1 && hyp(q.x - x, q.z - z) < 75); }, aller(x, z, { y: v.y - .6, vite: 17 }), tourner(x + fx * sens * 40, z + fz * sens * 40), tenir('sphinx', 2.5, () => { regard = 'train'; return reveil; }, 2), tenir('boule', entre(9, 13), () => { regard = null; return reveil; }, 1.4), tenir('sphinx', 1.2, () => { regard = 'oeil'; }, 3), tenir('etire', 1.6, () => { regard = null; }, 3), aller(BORD.x, BORD.table + 25, {})]; },
     yeux() { const q = voiePres(), p = libre(13, { x: q.x, z: q.z - 20 }); return [aller(p.x, p.z, {}), tourner(q.x, q.z + 6), tenir('assis', 5, () => { regard = 'train'; }, 2), tenir('sphinx', 12, () => { regard = 'train'; }, 1.5), tenir('assis', 2, () => { regard = 'oeil'; }, 2)]; },
-    patte() { const q = voiePres(), nx = -q.tz, nz = q.tx, s = nz > 0 ? 1 : -1, x = q.x + nx * s * 20, z = q.z + nz * s * 20; let coup = 0;
+    patte() { const q = voiePres(), nx = -q.tz, nz = q.tx, s = nz > 0 ? 1 : -1, x = q.x + nx * s * 26, z = q.z + nz * s * 26; let coup = 0;
       return [aller(x, z, {}), tourner(q.x, q.z), tenir('tapi', 22, (t, dt) => { regard = 'train'; const v = trainProche(q.x, q.z, 9); if (v && v.rang > 0 && t > 1.5) coup = coup || .001; if (coup) { coup += dt; const u = sin(min(1, coup / .8) * PI); but = POSES.tapi; pieds[3].coup = u; if (u > .9 && coup < .6 && v && !pieds[3].fait) { pieds[3].fait = 1; C.stats.poussees++; const fort = M.reglages.protege === false ? 70 : 6; if (R.pousser) R.pousser(v.train + ':' + v.rang, [-nx * s * fort, 0, -nz * s * fort]); } if (coup > 1.4) return true; } return false; }, 3), tenir('assis', 3, () => { pieds[3].coup = 0; pieds[3].fait = 0; regard = 'train'; }, 2)]; },
     carton() { const p = libre(14); return [tenir('assis', .1, () => { boite.x = p.x; boite.z = p.z; boite.y = sol(p.x, p.z); boite.vu = true; }), aller(p.x - 24, p.z + 6, {}), tourner(p.x, p.z), tenir('tapi', 2.2, () => { regard = [boite.x, boite.y + 4, boite.z]; }, 3), sauter(p.x, sol(p.x, p.z) + 1, p.z, 17), tourner(p.x, p.z + 60), tenir('assis', 9, () => { regard = 'oeil'; }, 2), tenir('boule', 9, () => { regard = null; }, 1), tenir('assis', 2, () => { regard = 'train'; }, 2), sauter(p.x - 22, sol(p.x - 22, p.z), p.z, 14), tenir('debout', .5, () => { boite.vu = false; })]; },
     boire() { const e = eau(); return [aller(e.x - 24, e.z + 2, {}), tourner(e.x, e.z), tenir('boire', 9, (t) => { regard = null; }, 2), tenir('assis', 3, () => { regard = 'oeil'; }, 2)]; },
@@ -94,7 +102,7 @@ GR.chat = (M, R, V, opt) => {
     etirer() { const p = libre(15); return [aller(p.x, p.z, {}), tenir('etire', 3, () => { regard = null; }, 2), tenir('debout', 1, null, 2), tenir('assis', 8, () => { regard = 'oeil'; }, 2)]; },
   };
 
-  const lancer = (nom) => { const g = SCENARIOS[nom] ? nom : GESTES[hasard() * GESTES.length | 0]; C.geste = g; C.stats.visites++; reveil = false; script = (C.ou === 'table' ? [] : monter()).concat(SCENARIOS[g](), rentrer()); etape = null; };
+  const lancer = (nom) => { enVol = false; reserve = null; const g = SCENARIOS[nom] ? nom : GESTES[hasard() * GESTES.length | 0]; C.geste = g; C.stats.visites++; reveil = false; script = (C.ou === 'table' ? [] : monter()).concat(SCENARIOS[g](), rentrer()); etape = null; };
   C.appeler = (g) => { if (C.ou === 'panier') { lancer(g); return true; } if (C.ou === 'table') { C.geste = SCENARIOS[g] ? g : 'yeux'; script = SCENARIOS[C.geste]().concat(rentrer()); etape = null; return true; } return false; };
   C.distraire = (o) => { const nom = typeof o === 'string' ? o : (o && o.objet) || 'fil', p = o && o.x != null ? o : null;
     if (nom === 'caresse' || nom === 'musique') { C.geste = 'ronron'; if (C.ou === 'table') { script = [tenir('ronron', 6, () => { regard = 'oeil'; }, 3)].concat(rentrer()); etape = null; } else forcee = 4; return true; }
@@ -104,17 +112,24 @@ GR.chat = (M, R, V, opt) => {
     if (caresses >= 3 && C.ou === 'table') { caresses = 0; C.geste = 'ronron'; script = [tenir('ronron', 2.5, () => { regard = 'oeil'; })].concat(rentrer()); etape = null; } return { qui: 'chat', texte: T.phrases[hasard() * T.phrases.length | 0] }; };
   C.surTable = () => C.ou === 'table';
 
+  /* s'il allait entrer dans un wagon, il reste où il était ; trop longtemps : il bondit ailleurs */
+  const noter = () => ({ x: C.position.x, y: C.position.y, z: C.position.z, lacet, tangage, phase, pose: copier(pose), pieds: pieds.map((f) => [f.x, f.y, f.z]) });
+  const rendre = (N) => { Object.assign(C.position, { x: N.x, y: N.y, z: N.z }); lacet = N.lacet; tangage = N.tangage; phase = N.phase; pose = N.pose; pieds.forEach((f, i) => { f.x = N.pieds[i][0]; f.y = N.pieds[i][1]; f.z = N.pieds[i][2]; f.de = null; }); marche = 0; };
   const un = (dt) => {
     C.t += dt;
+    const dehors = C.ou !== 'panier' || script.length > 0, avant = dehors && !enVol ? noter() : null, k0 = avant ? gene(C.volumes()) : 0;
     if (C.ou === 'panier' && !script.length) { poser(forcee > 0 ? 'ronron' : 'boule', forcee > 0 ? 3 : 1); regard = forcee > 0 ? 'oeil' : null; if ((prochaine -= M.reglages.saison === 'hiver' ? dt * .4 /* il neige : la chaufferette d'abord */ : dt) <= 0) { if (GR.atelier && GR.atelier.occupe && GR.atelier.occupe() && prochaine > -60) { /* jamais au milieu d'un tracé : il attend */ } else lancer(opt.gestes ? opt.gestes[C.stats.visites % opt.gestes.length] : null); } }
     if (script.length) { if (!etape) etape = script[0]; if (etape(dt)) { script.shift(); etape = null; } }
     if (forcee > 0) forcee -= dt;
-    if (C.ou === 'table' && M.reglages.protege !== false && (pose.h[1] < 11 || C.geste === 'viaduc')) retenir();
     glisser(pose, but, 1 - Math.exp(-vitPose * dt));
     /* les pattes : en appui elles ne bougent pas ; en l'air elles vont se reposer devant */
     PATTES.forEach((p, i) => { const f = pieds[i], q = p.avant ? pose.av : pose.ar;
       if (marche) { const u = (phase + p.dec) % 1; if (u < APPUI) { f.de = null; f.leve = 0; } else { const s = (u - APPUI) / (1 - APPUI); if (!f.de) f.de = [f.x, f.y, f.z]; const w = monde(q[0] + FOULEE * (APPUI * .5 + (1 - s) * (1 - APPUI)), 0, q[2] * p.c * .85); const k = doux(s); f.x = mel(f.de[0], w[0], k); f.z = mel(f.de[2], w[2], k); f.y = mel(f.de[1], w[1], k) + sin(PI * s) * (p.avant ? 3.4 : 2.8); f.leve = sin(PI * s); } }
       else { const w = monde(q[0], q[1], q[2] * p.c), k = 1 - Math.exp(-7 * dt), ecart = hyp(w[0] - f.x, w[2] - f.z); f.leve = min(1, ecart / 7); f.x = mel(f.x, w[0], k); f.z = mel(f.z, w[2], k); f.y = mel(f.y, w[1], k) + min(ecart, 6) * dt * 3; f.de = null; } });
+    leverQueue(dt);
+    if (avant && !enVol) { const k1 = gene(C.volumes()); if (k1 > .05 && k1 > k0 + .02) { rendre(avant); bloque += dt; regard = 'train'; } else bloque = max(0, bloque - dt * .5);
+      if ((k0 > 1.5 || bloque > 2.5) && !(etape && etape.bond)) { /* coincé contre un wagon : un bond vers une place libre */ bloque = 0; const P_ = C.position; let q = null; for (let d = 18; d < 90 && !q; d += 12) for (let a_ = 0; a_ < 8 && !q; a_++) { const x = P_.x + cos(a_ * PI / 4) * d, z = P_.z + sin(a_ * PI / 4) * d, y = C.ou === 'table' ? sol(x, z) : 0; if (!occupe(x, y + 9, z, 17) && (C.ou !== 'table' || (abs(x) < 108 && abs(z) < 55 && G.type('table', x, z) === 0))) q = { x, y, z }; } if (q) { etape = sauter(q.x, q.y, q.z, 30); etape.bond = true; script.unshift(etape); C.stats.bonds = (C.stats.bonds || 0) + 1; } } }
+    R.gardes = dehors ? C.volumes().concat(reserve ? [reserve] : []) : null; if (dehors) retenir(); else { reserve = null; enVol = false; }
     /* la tasse qui tombe, puis qu'on repose */
     if (tasse.tombe) { tasse.vy -= 260 * dt; tasse.y += tasse.vy * dt; tasse.z += tasse.vz * dt; tasse.rz += dt * 7; if (tasse.y <= 0) { tasse.y = 0; tasse.tombe = false; tasse.t = 60; } } else if (tasse.t > 0) { if ((tasse.t -= dt) <= 0) { tasse.x = 62; tasse.z = 62; tasse.y = sol(62, 62); tasse.rz = 0; } }
     /* le regard : la tête suit */
@@ -129,6 +144,15 @@ GR.chat = (M, R, V, opt) => {
   C.pas = (dt) => { GR.vie.vehicules(M, R, veh); reste = min(reste + dt, .2); let n = 0; while (reste >= 1 / 60) { un(1 / 60); reste -= 1 / 60; n++; } if (V && n) dessin(); };
   C.etat = () => ({ lacet, tangage, pose, pieds, regard: [gy, gp], tasse, boite });
   replanter();
+
+  /* les points de la queue (monde), pour le dessin et pour l'encombrement */
+  const queue = () => { const p = pose, t = C.t, hx = p.h[0], hy = p.h[1] + (marche ? sin(phase * PI * 4) * .35 : 0), q = p.q, Q = [monde(hx - 4.6, hy + 1.2, 0)]; let x = hx - 4.6, y = hy + 1.2, z = 0, az = 0;
+    const amp = q[3] * (forcee > 0 ? .3 : 1); for (let i = 1; i <= 9; i++) { let el = q[0] + q[1] * i * (i > 5 && !marche ? 1 : .8) - (q[0] > .8 && i < 3 ? .25 : 0); if (q[0] > .8 && i > 6) el += (i - 6) * .22; az += q[2] + sin(t * q[4] - i * .5) * amp * (i / 9); x -= cos(el) * cos(az) * 3.1; z -= cos(el) * sin(az) * 3.1; y += sin(el) * 3.1; if (i < 4 && q[0] < .5) y -= (y - 2.2) * .5; y = max(2, y); const w = monde(x, y, z); w[1] += leveQ[i]; Q.push(w); } return Q; };
+  const leverQueue = (dt) => { const Q = queue(); for (let i = 1; i <= 9; i++) { const w = Q[i], nu = w[1] - leveQ[i]; let h = 0; for (const v of veh) if (dedans(w[0], v.y + 4, w[2], 5, v) > 0 && nu < v.y + 12 && nu > v.y - 6) h = max(h, v.y + 12 - nu); leveQ[i] = h > leveQ[i] ? min(h, leveQ[i] + 60 * dt) : max(h, leveQ[i] - 18 * dt); } };
+  /* la place que prend le chat : des boules (monde), corps, tête, pattes, queue */
+  C.volumes = () => { const L = [], p = pose, mettre = (w, r, n) => L.push({ x: w[0], y: w[1], z: w[2], r, n });
+    mettre(monde(p.h[0], p.h[1], 0), 5.6, 'corps'); mettre(monde((p.h[0] + p.p[0]) / 2, (p.h[1] + p.p[1]) / 2, 0), 6, 'corps'); mettre(monde(p.p[0], p.p[1], 0), 5.8, 'corps'); mettre(monde(p.t[0], p.t[1], 0), 5.8, 'tete');
+    for (const f of pieds) if (!f.coup) mettre([f.x, f.y + 1.5, f.z], 2.2, 'patte'); const Q = queue(); for (let i = 2; i < Q.length; i += 2) mettre(Q[i], 2.2, 'queue'); return L; };
 
   /* ═════════ le corps : un maillage refait à chaque image ═════════ */
   const MAXV = 2600, pos = new Float32Array(MAXV * 3), nor = new Int8Array(MAXV * 4), col = new Uint8Array(MAXV * 4), IA = [], IB = [];
@@ -174,8 +198,7 @@ GR.chat = (M, R, V, opt) => {
       triangle(H(.95, 4, s * 2.1), H(.95, 4, s * 4.9), H(.1, 7.6, s * 4.85), ROSE);
       for (let k = 0; k < 3; k++) { const a = H(5.2, -1.7 - k * .45, s * 2.4), b = H(4.4, -1.2 - k * 1.25, s * 8.8); triangle(a, H(5.2, -1.95 - k * .45, s * 2.4), b, BLANC); } }
     /* la queue : elle dit l'humeur */
-    const q = p.q, Q = [monde(hx - 4.6, hy + 1.2, 0)]; let x = hx - 4.6, y = hy + 1.2, z = 0, az = 0;
-    const amp = q[3] * (forcee > 0 ? .3 : 1); for (let i = 1; i <= 9; i++) { let el = q[0] + q[1] * i * (i > 5 && !marche ? 1 : .8) - (q[0] > .8 && i < 3 ? .25 : 0); if (q[0] > .8 && i > 6) el += (i - 6) * .22; az += q[2] + sin(t * q[4] - i * .5) * amp * (i / 9); x -= cos(el) * cos(az) * 3.1; z -= cos(el) * sin(az) * 3.1; y += sin(el) * 3.1; if (i < 4 && q[0] < .5) y -= (y - 2.2) * .5; y = max(2, y); Q.push(monde(x, y, z)); }
+    const Q = queue();
     boudin(Q, [2.1, 2.2, 2.25, 2.25, 2.2, 2.15, 2.1, 2, 1.75, .5], [2.1, 2.2, 2.25, 2.25, 2.2, 2.15, 2.1, 2, 1.75, .5], 9, (k) => (k >= 8 ? CREME : k === 3 || k === 5 || k === 7 ? FONCE : ROUX));
     /* les quatre pattes */
     PATTES.forEach((pa, i) => { const f = pieds[i]; let w = [f.x, f.y, f.z]; if (f.coup) { const v = f.vers || monde(20, 5, pa.c * 2); w = w.map((k, j) => mel(k, v[j], f.coup)); w[1] += sin(PI * f.coup) * 3; const E = monde(ax - .5, ay - 1.6, pa.c * 3.5), d = [w[0] - E[0], w[1] - E[1], w[2] - E[2]], l = hyp(...d); if (l > 17) w = E.map((k, j) => k + d[j] * 17 / l); }

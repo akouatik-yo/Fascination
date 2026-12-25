@@ -207,6 +207,15 @@ GR.marche = function (M, opt) {
 
   /* ───────── un pas de physique ───────── */
   const eA = {}, eB = {};
+  /* la garde : R.gardes = boules { x, y, z, r } qu'aucun train ne doit traverser (le chat) ; rend la distance libre devant la tête */
+  const eG = {};
+  function garde(T, d) {
+    const G = R.gardes; if (!G || !G.length || T.grue > 0) return 1e9; const v = Math.abs(T.v), voir = v * v / 140 + 30, x0 = tete(T), w0 = T.veh[d > 0 ? 0 : T.veh.length - 1];
+    let pres = false; for (const q of G) if (Math.abs(q.x - (w0.x3 || 0)) < voir + 40 && Math.abs(q.z - (w0.z3 || 0)) < voir + 40) { pres = true; break; } if (!pres) return 1e9;
+    for (let n = 0; n < 6; n++) { const C = T.chemin, g = d > 0 ? C[C.length - 1] : C[0], b = d > 0 ? g.x0 + g.L : g.x0; if ((b - x0) * d > voir || !etendre(T, d)) break; }
+    for (let s = 0; s <= voir; s += 2.5) { if (!poseXYZ(T, x0 + d * s, eG)) break; for (const q of G) { const dx = q.x - eG.x, dz = q.z - eG.z, l = q.r + 3.6; if (dx * dx + dz * dz < l * l && q.y + q.r > eG.y + .5 && q.y - q.r < eG.y + 9) return Math.max(0, s - 2.5); } }
+    return 1e9;
+  }
   function pousser(T) {
     if (T.hors) return; const V0 = T.veh, n = V0.length, prot = protege(), Gp = GR.G; if (T.fige) return;
     // vitesse voulue
@@ -217,8 +226,10 @@ GR.marche = function (M, opt) {
     if (T.pause > 0 && !T.main || T.monte) vis = 0;
     if (prot || !T.main) { if (prot) { vis = Math.min(vis, T.courbe); if (T.limite < 1e8) vis = Math.min(vis, Math.sqrt(2 * T.a0 * Math.max(0, T.limite - Math.abs(T.fait)))); if (T.elan) vis = Math.max(vis, Math.min(T.elan, T.limite < 1e8 ? Math.sqrt(2 * T.a0 * Math.max(0, T.limite - Math.abs(T.fait))) : T.elan)); } vis = Math.min(vis, T.lent); if (!T.main && T.gare < 1e8) vis = Math.min(vis, Math.max(T.gare - Math.abs(T.fait) > .3 ? 3 : 0, Math.sqrt(2 * 26 * Math.max(0, T.gare - Math.abs(T.fait))))); }
     if (!prot && T.elan) vis = T.tracte ? Math.min(T.tracte, T.limite < 1e8 ? Math.sqrt(2 * T.a0 * Math.max(0, T.limite - Math.abs(T.fait))) : 1e9) : Math.max(vis, T.elan); if (T.feu && !prot) { vis = Math.max(vis, Math.abs(v)); }
+    const libre = garde(T, d); if (libre < 1e8) vis = Math.min(vis, Math.sqrt(140 * libre)); T.vue.garde = libre < 3;
     const vd = v * d; let a = borne((vis - vd) * 5, prot ? -420 : -110, prot ? 55 : 80); if (T.main && !T.frein && a < 0 && !prot && T.manette * d >= 0) a = Math.max(a, -6); if (roueLibre && a < 0) a = Math.max(a, -9); // en roue libre
     if ((prot || T.barre === 'canon' || T.tracte) && T.limite < 1e8 && vd > .5) { const D = T.limite - Math.abs(T.fait), b = D <= .2 ? 420 : vd * vd / (2 * D); if (b > T.a0 * .75) a = Math.min(a, -b * 1.12); if (D <= 0) for (let i = 0; i < n; i++) V0[i].v *= .8; }
+    if (libre < 1e8) { const va = v * d; if (libre <= .6) { for (let i = 0; i < n; i++) if (V0[i].v * d > 0) V0[i].v = 0; a = Math.min(a, -60); } else if (va > .5) { const b = va * va / (2 * libre); if (b > 50) a = Math.min(a, -b * 1.15); } }
     let effort = 0, patine = false;
     if (a > 0 && T.moteurs) { // traction : puissance, adhérence ; un coup de pouce caché si le réseau est protégé
       const boost = prot ? 1 : 2.6, besoin = T.masse * (a / Gp + .012) + T.poids; let dispo = 0; for (let i = 0; i < n; i++) { const w = V0[i]; if (!w.f.moteur || w.etat !== 'rail') { w.tr = 0; continue; } const adh = w.f.adherence * w.f.masse * (T.huile ? .25 : 1) * (T.crem || w.f.cremaillere ? 4 : 1), fm = Math.min(w.f.force * 1.7, w.f.puissance / Math.max(12, Math.abs(v))) * boost; if (fm > adh * 1.02 && besoin > adh && Math.abs(v) < 14) patine = true; w.tr = Math.min(fm, adh * (prot ? 1.15 : 1.9)); dispo += w.tr; }
@@ -232,7 +243,7 @@ GR.marche = function (M, opt) {
     // attelages : jeu puis ressort (étiré ou comprimé), amortis
     let casse = -1; for (let i = 1; i < n; i++) { const p = V0[i - 1], q = V0[i]; if (p.etat !== 'rail' || q.etat !== 'rail') { q.tension = 0; continue; } const rep = (p.f.long + q.f.long) / 2 + ecart(T, i), jeu = Math.min(.8, q.f.jeu * .5), e = p.x - q.x - rep, vr = p.v - q.v, mu = p.f.masse * q.f.masse / (p.f.masse + q.f.masse); let f = 0; if (e > jeu && q.lie) f = (e - jeu) * 1300 * mu + vr * 22 * mu; else if (e < -jeu) f = (e + jeu) * 1700 * mu + vr * 26 * mu; else if (q.lie) f = vr * 1.6 * mu; if (e < -1.4) f += (e + 1.4) * 9000 * mu; const lim = 2600 * mu; f = borne(f, -lim * 3, lim); q.tension = f / (mu * 1300); if (!prot && q.lie && f > q.f.casse * Gp * 1.4) casse = i; p.a -= f / p.f.masse; q.a += f / q.f.masse; }
     if (casse > 0) { V0[casse].lie = false; const w = V0[casse]; dire({ genre: 'decroche', x: w.x3, y: w.y3, z: w.z3, force: .5, ids: [w.id] }); }
-    let sv = 0, sm = 0; for (let i = 0; i < n; i++) { const w = V0[i]; if (w.etat !== 'rail') continue; let nv = w.v + w.a * DT; const df = w.fr * DT; nv = nv > df ? nv - df : nv < -df ? nv + df : 0; w.v = nv; w.x += nv * DT; w.roues += nv * DT; sv += nv * w.f.masse; sm += w.f.masse; } T.v = sm ? sv / sm : 0; T.fait += T.v * DT; T.parcouru += Math.abs(T.v) * DT; T.effort = effort; T.patine = patine;
+    let sv = 0, sm = 0; for (let i = 0; i < n; i++) { const w = V0[i]; if (w.etat !== 'rail') continue; let nv = w.v + w.a * DT; const df = w.fr * DT; nv = nv > df ? nv - df : nv < -df ? nv + df : 0; w.v = nv; if (libre <= .6 && nv * d > 0) nv = w.v = 0; w.x += nv * DT; w.roues += nv * DT; sv += nv * w.f.masse; sm += w.f.masse; } T.v = sm ? sv / sm : 0; T.fait += T.v * DT; T.parcouru += Math.abs(T.v) * DT; T.effort = effort; T.patine = patine;
   }
   /* suivre la voie : pente, courbure, roulis, joints, points du bord de voie */
   function sentir(T, dt) {

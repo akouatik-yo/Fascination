@@ -81,7 +81,7 @@
     let g = null, etatG = null, neufG = false, dort = false; const objets = []; const e0 = { t: 1, but: 1, ec: 1 };
     const murs = []; for (const m of monde.murs || []) { const h = m.h || 1.5; if (m.ligne) for (let i = 1; i < m.ligne.length; i++) { const [x1, z1] = m.ligne[i - 1], [x2, z2] = m.ligne[i], L = Math.hypot(x2 - x1, z2 - z1), e = m.e || 0.4; murs.push({ type: 'boite', x: (x1 + x2) / 2, y: h / 2, z: (z1 + z2) / 2, l: L + e, h, p: e, angle: Math.atan2(z2 - z1, x2 - x1) }); } else murs.push({ type: 'boite', x: m.x, y: h / 2, z: m.z, l: m.l, h, p: m.p, angle: 0 }); }
     v.solides = (liste) => { v.solidesListe = liste; if (g) g.solides(liste); }; v.solidesListe = murs.concat(o.solides || []);
-    const recuG = (s) => { etatG = s; neufG = true; if (!etapes.gelee) { etapes.gelee = 1; annoncer(); } };
+    const recuG = (s) => { s.calme = true; /* rien ne frétille au repos (bl-gel-rendu) */ etatG = s; neufG = true; if (!etapes.gelee) { etapes.gelee = 1; annoncer(); } };
     function naitre(im) {
       if (!vivant) return; champ = BL.champGelee(im, l, p); const opt = { n: o.grains || 3800, volume: o.volume || 320, graine: 5, monde: { l, p }, prise: o.prise || 1.5, objets: (o.objets || []).map(preObjet), solides: v.solidesListe, champ, champNx: 64, champNz: 40, poser: o.manuel ? 0.5 : 1, reglages: Object.assign({ conduite: 850 }, o.reglagesGelee) };
       if (o.manuel) { g = BL.gel(opt); opt.objets.forEach(g.objet); g.solides(opt.solides); g.semer(champ, 64, 40); g.marche = () => {}; recuG(g.etat()); } else g = BL.gelTravail(opt, recuG);
@@ -182,7 +182,7 @@
     const D1 = 1.9, D2 = 2.1; let nom = o.aspect === 'vrai' ? 'vrai' : 'gelatine', secoue = 0; e0.t = e0.but = e0.ec = nom === 'vrai' ? 0 : 1;
     v.aspect = (n) => { if (!n || n === nom) return nom; nom = n; e0.but = n === 'vrai' ? 0 : 1; demande = true; if (e0.but) { if (g && dort && c.image) { champ = BL.champGelee(c.image, l, p); g.semer(champ, 64, 40); endormir(false); } if (K.largeur < 9) v.viser({ largeur: 14 }, 1.2); } if (v.surBascule) v.surBascule(n); return nom; };
     v.enBascule = () => Math.abs(e0.t - e0.but) > 1e-3;
-    let dernierMalaxe = -9, conduite = 0, horloge = 0, gelTon = nom === 'vrai' ? 0 : 1, tFond = 1, centreL = null, dt = 0.016;
+    const bas_ = () => v.enBascule(); let cibleVue = null, dernierMalaxe = -9, conduite = 0, horloge = 0, gelTon = nom === 'vrai' ? 0 : 1, tFond = 1, centreL = null, dt = 0.016;
 
     v.pas = (d) => { dt = Math.min(0.1, d); horloge += dt; v.temps = horloge;
       if (!v.pause) c.pas(dt * v.vitesse); if (chutes.length) chuter(dt);
@@ -190,7 +190,9 @@
       if (v.enBascule()) { e0.t = e0.but ? Math.min(1, e0.t + dt / D2) : Math.max(0, e0.t - dt / D1); if (!v.enBascule()) { demande = true; if (!e0.but) endormir(true); else if (g) { g.secouer(5, 9, 3); } } }
       /* l'affaissement ; au retour elle monte trop haut, redescend et tremble */
       const t = e0.t; if (e0.but && t < 1) { const s = Math.max(0, (t - 0.22) / 0.78) * D2 * 0.78; e0.ec = Math.max(0.07, 1 - Math.exp(-3.6 * s) * (0.93 * Math.cos(8.2 * s) + 0.42 * Math.sin(8.2 * s))); } else if (e0.but) e0.ec += (1 - e0.ec) * Math.min(1, dt * 4); else e0.ec = Math.min(e0.ec, Math.max(0.07, doux(0.30, 1.0, t)));
-      tCible += dt; if (g && !dort && c.image && c.image !== imGel && (tCible > 0.22 || o.manuel || plaies.length)) { tCible = 0; imGel = c.image; champ = e0.but ? BL.champGelee(imGel, l, p) : BL.champGelee(imGel, l, p, 0.8, 0.03, 0.9); g.cible(ouvrirPlaies(champ), 64, 40); }
+      tCible += dt; if (g && !dort && c.image && c.image !== imGel && (tCible > 0.22 || o.manuel || plaies.length)) { tCible = 0; imGel = c.image; champ = e0.but ? BL.champGelee(imGel, l, p) : BL.champGelee(imGel, l, p, 0.8, 0.03, 0.9); /* au repos la forme voulue glisse au lieu de sauter d'une image du corps à l'autre : la gelée ne reçoit plus de petits coups */
+        if (cibleVue && !plaies.length && !bas_() && horloge - dernierMalaxe > 2.6) for (let i = 0; i < champ.length; i++) champ[i] = cibleVue[i] + (champ[i] - cibleVue[i]) * 0.3;
+        cibleVue = champ; g.cible(ouvrirPlaies(champ), 64, 40); }
       /* sous le doigt elle se laisse faire ; seule, elle suit la bête de près */
       { const q = horloge - dernierMalaxe < 2.6 || plaies.length ? 750 : 2400; if (g && !dort && q !== conduite) { conduite = q; g.regler({ conduite: q }); } }
       for (let i = plaies.length - 1; i >= 0; i--) if ((plaies[i].t += dt) > 3.5) plaies.splice(i, 1);
@@ -198,7 +200,7 @@
 
     const teinte = () => { const a = typeof v.couleur === 'object' ? v.couleur : BL.GELS[v.couleur] || BL.GELS.framboise, k = 1 - doux(0.42, 0.88, e0.t); if (k <= 0) return a; const m = (x, y) => x.map((q, i) => Math.exp(Math.log(q) * (1 - k) + Math.log(y[i]) * k)); return { sigma: m(a.sigma, SOUFRE.sigma), lait: m(a.lait, SOUFRE.lait) }; };
     const pts = new Float32Array(8192 * 4);
-    const verser = () => { /* l'état des grains, affaissé pendant la bascule */ const s = etatG, k = e0.ec; neufG = false; gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 4); if (Math.abs(k - 1) < 1e-3) { gel.recevoir(s); return; } const q = pts.subarray(0, s.points.length), f = 0.35 * s.e * (1 - Math.min(1, k)); for (let i = 0; i < q.length; i += 4) { q[i] = s.points[i]; q[i + 1] = s.points[i + 1] * k + f; q[i + 2] = s.points[i + 2]; q[i + 3] = s.points[i + 3]; } const st = s.stats.slice(); st[5] *= k; gel.recevoir({ n: s.n, e: s.e * (0.8 + 0.2 * doux(0.05, 0.6, Math.min(1, k))), points: q, fils: s.fils, bulles: k < 0.6 ? new Float32Array(0) : s.bulles.map((x, i) => i % 4 === 1 ? x * k : x), stats: st }); };
+    const verser = () => { /* l'état des grains, affaissé pendant la bascule */ const s = etatG, k = e0.ec; neufG = false; gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 4); if (Math.abs(k - 1) < 1e-3) { gel.recevoir(s); return; } const q = pts.subarray(0, s.points.length), f = 0.35 * s.e * (1 - Math.min(1, k)); for (let i = 0; i < q.length; i += 4) { q[i] = s.points[i]; q[i + 1] = s.points[i + 1] * k + f; q[i + 2] = s.points[i + 2]; q[i + 3] = s.points[i + 3]; } const st = s.stats.slice(); st[5] *= k; gel.recevoir({ calme: true, temps: s.temps, n: s.n, e: s.e * (0.8 + 0.2 * doux(0.05, 0.6, Math.min(1, k))), points: q, fils: s.fils, bulles: k < 0.6 ? new Float32Array(0) : s.bulles.map((x, i) => i % 4 === 1 ? x * k : x), stats: st }); };
 
     v.dessiner = () => {
       if (!vivant) return false; tailler(); placer(); if (v.solInitial) { v.solInitial(); v.solInitial = null; }

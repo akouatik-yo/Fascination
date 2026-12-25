@@ -32,8 +32,8 @@
     let faits = false;
     function pret() {
       if (faits) return true; if (para) for (const k in prog) if (!gl.getProgramParameter(prog[k].P, para.COMPLETION_STATUS_KHR)) return false;
-      for (const k in prog) { const q = prog[k]; if (!gl.getProgramParameter(q.P, gl.LINK_STATUS)) throw new Error(k + ' : ' + q.sh.map((s) => gl.getShaderInfoLog(s)).join('\n') + gl.getProgramInfoLog(q.P)); q.u = {}; const n = gl.getProgramParameter(q.P, gl.ACTIVE_UNIFORMS); for (let i = 0; i < n; i++) { const a = gl.getActiveUniform(q.P, i).name; q.u[a.replace('[0]', '')] = gl.getUniformLocation(q.P, a); } }
-      return (faits = true);
+      for (const k in prog) { const q = prog[k]; if (q.u) continue; if (!gl.getProgramParameter(q.P, gl.LINK_STATUS)) throw new Error(k + ' : ' + q.sh.map((s) => gl.getShaderInfoLog(s)).join('\n') + gl.getProgramInfoLog(q.P)); q.u = {}; const n = gl.getProgramParameter(q.P, gl.ACTIVE_UNIFORMS); for (let i = 0; i < n; i++) { const a = gl.getActiveUniform(q.P, i).name; q.u[a.replace('[0]', '')] = gl.getUniformLocation(q.P, a); } if (!para) break; /* sans compilation parallèle : un programme par image */ }
+      return (faits = Object.values(prog).every((q) => q.u));
     }
     const bruit = texBruit(gl), vide = gl.createVertexArray();
     const tex = (filtre) => { const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t); for (const [a, b] of [[gl.TEXTURE_MIN_FILTER, filtre], [gl.TEXTURE_MAG_FILTER, filtre], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, a, b); return t; };

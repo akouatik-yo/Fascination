@@ -85,3 +85,4 @@ maj : 25/12/2026 18:17 (Paris)
 - Une seule question par réponse, à la fin. Humour léger, jamais forcé. Montrer les planches et films au fil de l'eau : il aime suivre.
 - Tâche lourde : le signaler, proposer plus léger. Signaler une demande qui contredit une règle établie.
 - Compactage : résumé court, le détail dans les documents ; à la reprise, lire seulement ce fichier, `EN-COURS.md` et l'INDEX du scratchpad.
+- **Définition réduite en mouvement** : à 1280×800 en densité 1 elle ne baisse pas, donc ses défauts ne se voient pas ici ; toujours essayer aussi `V.qualite(null, .67)` en tournant. Après tout `resetState()` de three, reposer la cible (`setRenderTarget`) : sinon l'image suivante sort trop grande et décalée.

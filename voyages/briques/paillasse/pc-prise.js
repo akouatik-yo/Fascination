@@ -16,6 +16,9 @@ const PC = R.PC = R.PC || {}, T = R.THREE;
 let gl3 = null, w = null, dedans = null, khr = null;
 const toiles = new Set(), programmes = new Map();
 const COMPILE = ['createShader', 'shaderSource', 'compileShader', 'attachShader', 'linkProgram', 'deleteShader', 'detachShader', 'getShaderParameter', 'getShaderInfoLog', 'createProgram'];
+/* rendre la main à three. resetState() remet la fenêtre de dessin sur la toile ENTIÈRE, et three ne la repose qu'au prochain setRenderTarget. Or, quand la vue bouge, la scène n'occupe qu'un coin de la toile que la page agrandit :
+ * l'image dessinée juste après un `avec` partait trop grande et décalée, une image sur deux ou trois (« comme si un autre décor apparaissait »). Toujours reposer la cible derrière resetState(). */
+const rendre = (cible) => { gl3.resetState(); gl3.setRenderTarget(cible || null); };
 const PRISE = PC.prise = {
   brancher(renderer) { if (gl3 === renderer) return PRISE; gl3 = renderer; w = renderer.getContext(); khr = w.getExtension('KHR_parallel_shader_compile'); w.getExtension('EXT_color_buffer_float'); w.getExtension('EXT_color_buffer_half_float'); w.getExtension('OES_texture_float_linear');
     const c = renderer.domElement;
@@ -46,7 +49,7 @@ const PRISE = PC.prise = {
       avec(fn, o2) {
         if (dedans) throw new Error('PC.prise : deux avec emboîtés'); if (w.isContextLost()) return undefined;
         const P = Object.getPrototypeOf(w), pr = o2 && o2.programme, sa = o2 && o2.sansAttente, poses = ['bindFramebuffer', 'canvas', 'drawingBufferWidth', 'drawingBufferHeight'];
-        dedans = t;
+        dedans = t; const ou = gl3.getRenderTarget();
         try {
           if (sale) refaire(); etat();
           w.bindFramebuffer = (k, f) => P.bindFramebuffer.call(w, k, f == null ? fb : f);
@@ -55,13 +58,13 @@ const PRISE = PC.prise = {
           if (pr) { const vide = {}; w.createProgram = () => pr; w.createShader = () => vide; for (const n of ['shaderSource', 'compileShader', 'attachShader', 'linkProgram', 'deleteShader', 'detachShader']) w[n] = () => {}; w.getShaderParameter = () => true; w.getShaderInfoLog = () => ''; poses.push(...COMPILE); }
           else if (sa) { w.getShaderParameter = (s, k) => (k === w.COMPILE_STATUS ? true : P.getShaderParameter.call(w, s, k)); w.getProgramParameter = (p, k) => (k === w.LINK_STATUS ? true : P.getProgramParameter.call(w, p, k)); poses.push('getShaderParameter', 'getProgramParameter'); }
           lier(); return fn(t);
-        } finally { for (const n of poses) delete w[n]; dedans = null; w.bindVertexArray(null); w.depthMask(true); w.disable(w.SCISSOR_TEST); gl3.resetState(); }
+        } finally { for (const n of poses) delete w[n]; dedans = null; w.bindVertexArray(null); w.depthMask(true); w.disable(w.SCISSOR_TEST); rendre(ou); }
       },
-      lire(x, y, a, b) { x = x || 0; y = y || 0; a = a || l; b = b || h; const px = o.hdr ? new Float32Array(a * b * 4) : new Uint8Array(a * b * 4); if (sale) refaire(); w.bindFramebuffer(w.FRAMEBUFFER, fb); w.readPixels(x, y, a, b, w.RGBA, o.hdr ? w.FLOAT : w.UNSIGNED_BYTE, px); w.bindFramebuffer(w.FRAMEBUFFER, null); gl3.resetState(); return px; },
+      lire(x, y, a, b) { x = x || 0; y = y || 0; a = a || l; b = b || h; const px = o.hdr ? new Float32Array(a * b * 4) : new Uint8Array(a * b * 4); const ou = gl3.getRenderTarget(); if (sale) refaire(); w.bindFramebuffer(w.FRAMEBUFFER, fb); w.readPixels(x, y, a, b, w.RGBA, o.hdr ? w.FLOAT : w.UNSIGNED_BYTE, px); rendre(ou); return px; },
       image() { const px = t.lire(), c = document.createElement('canvas'); c.width = l; c.height = h; const x = c.getContext('2d'), im = x.createImageData(l, h); for (let j = 0; j < h; j++) for (let i = 0; i < l * 4; i++) im.data[j * l * 4 + i] = px[(h - 1 - j) * l * 4 + i]; x.putImageData(im, 0, 0); return c; },
       detruire() { toiles.delete(t); rt.dispose(); ecoute.clear(); },
     };
-    toiles.add(t); refaire(); gl3.resetState(); return t;
+    toiles.add(t); { const ou = gl3.getRenderTarget(); refaire(); rendre(ou); } return t;
   },
   compiler(vs, fs, o) {
     const cle = vs + '\u0000' + fs, deja = programmes.get(cle); if (deja) return deja; o = o || {};

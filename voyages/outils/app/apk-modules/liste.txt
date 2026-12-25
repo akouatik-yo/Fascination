@@ -1,0 +1,40 @@
+grenier|la-compagnie-du-grenier|app.voyages.grenier|Le Grenier
+blob|le-blob|app.voyages.blob|Le Blob
+patatras|la-maison-patatras|app.voyages.patatras|Patatras
+badaboum|badaboum-et-fils|app.voyages.badaboum|Badaboum
+fracas|fracas|app.voyages.fracas|Fracas
+maladroits|les-maladroits|app.voyages.maladroits|Maladroits
+lutherie|l-orchestre-impossible|app.voyages.lutherie|L'Orchestre
+cherche|le-grand-livre-des-trouvailles|app.voyages.cherche|Trouvailles
+cristal|le-cristal|app.voyages.cristal|Le Cristal
+chaos|le-tisserand-du-chaos|app.voyages.chaos|Le Tisserand
+sirop|la-lettre-dans-le-sirop|app.voyages.sirop|Le Sirop
+auberge|l-auberge-des-temoins|app.voyages.auberge|L'Auberge
+iles|les-iles-de-la-casserole|app.voyages.iles|Les Îles
+cymatique|la-note|app.voyages.cymatique|La Note
+graveur|le-graveur|app.voyages.graveur|Graveur
+lois|l-aquarium|app.voyages.lois|Aquarium
+kaleidoscope|kaleidoscope|app.voyages.kaleidoscope|Kaléidoscope
+herbier|fractales|app.voyages.herbier|Fractales
+refuge|nouk-et-lumi|app.voyages.refuge.v2|Nouk et Lumi
+eau|leau|app.voyages.eau|L'Eau
+ruche|ruche|app.voyages.ruche|Ruche
+fourmiliere|fourmiliere|app.voyages.fourmiliere|Fourmilière
+mycelium|mycelium|app.voyages.mycelium|Mycélium
+ferrofluide|herisson-liquide|app.voyages.ferrofluide|Hérisson
+lave|lampe-a-lave|app.voyages.lave|Lave
+feu|feu|app.voyages.feu|Feu
+sable|sable|app.voyages.sable|Sable
+artifice|feux-d-artifice|app.voyages.artifice|Artifices
+nimbus|nimbus|app.voyages.nimbus|Nimbus
+egide|egide|app.voyages.egide|Égide
+asteria|asteria|app.voyages.asteria|Astéria
+resonance|resonance|app.voyages.resonance|Résonance
+lumiere|lumiere|app.voyages.lumiere|Lumière
+sillage|sillage|app.voyages.sillage|Sillage
+abysses|abysses|app.voyages.abysses|Abysses
+aquareve|aquareve|app.voyages.aquareve|Aquarêve
+arachnofolies|arachnofolies|app.voyages.arachnofolies|Arachnofolies
+microcosmes|microcosmes|app.voyages.microcosmes|Microcosmes
+laboratoire|laboratoire|app.voyages.laboratoire|Laboratoire
+cultures|cultures|app.voyages.cultures|Cultures

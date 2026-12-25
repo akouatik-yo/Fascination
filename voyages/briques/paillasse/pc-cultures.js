@@ -15,7 +15,7 @@ function corps() {
   async function etat(e) { const b = await degz(e.d); if (e.genre !== 'moisi') return JSON.parse(new TextDecoder().decode(b));
     const n = new DataView(b.buffer).getUint32(0, true), h = JSON.parse(new TextDecoder().decode(b.subarray(4, 4 + n))), o = { t: h.t, eau: h.eau, rs: h.rs, inhH: h.inhH }; let p = 4 + n;
     for (const [k, c, l] of h.champs) { const z = b.slice(p, p + l); o[k] = new self_[c](z.buffer); p += l; } return o; }
-  function moisir(id, sup, graine, N) { return { id, genre: 'moisi', sup, N, S: CUM_SIM.creer({ N, support: CUM_SUPPORTS.par[sup], graine }), h: H, sale: true }; }
+  function moisir(id, sup, graine, N) { return { id, genre: 'moisi', sup, N, graine, S: CUM_SIM.creer({ N, support: CUM_SUPPORTS.par[sup], graine }), h: H, sale: true }; }
   async function charger() { P.clear(); H = 0; T = 24; eau = 'humide';
     for (const e of cuite) { let b; const o = await etat(e);
       if (e.genre === 'moisi') { b = moisir(e.id, e.sup, e.graine, e.N); b.S.cond = Object.assign({}, e.cond); b.T0 = e.cond.T; b.S.restaurer(o); }
@@ -42,6 +42,10 @@ function corps() {
     if (b.genre === 'bact') { const x = (u - .5) / .43 * 42, y = (v - .5) / .43 * 42; let m = null, md = 6; for (const c of b.Q.colonies) { const d = Math.hypot(c.x - x, c.y - y) - c.r; if (d < md && c.r > .2) { md = d; m = c.sp; } } if (!m && b.Q.lawns.length && Math.hypot(x, y) < 40) m = b.Q.lawns[0].sp; if (!m) for (const f of b.Q.films) if (f.pts.some((p) => Math.hypot(p[0] - x, p[1] - y) < 4)) m = f.sp; return m ? { espece: m, genre: 'bacteries', ageH: Math.max(1, b.Q.t) } : null; }
     return { espece: b.type === 'levures' ? 'levure' : b.type === 'cicatrisation' ? 'fibroblaste' : 'cardiomyocyte', genre: b.type === 'levures' ? 'levures' : 'cellules', ageH: Math.max(1, b.S.age_s / 3600) };
   }
+  async function ranger(b) { const o = b.S.instantane(), tete = { t: o.t, eau: o.eau, rs: o.rs, inhH: o.inhH, champs: [] }, blocs = [];
+    for (const k of ['arr', 'hue', 'stainSp', 'sp', 'bio', 'spo', 'aer', 'nut', 'stain', 'drop', 'au', 'age']) { const a = o[k], q = new Uint8Array(a.buffer, a.byteOffset, a.byteLength).slice(); tete.champs.push([k, a.constructor.name, q.length]); blocs.push(q); }
+    const h = new TextEncoder().encode(JSON.stringify(tete)), n = new Uint8Array(4); new DataView(n.buffer).setUint32(0, h.length, true);
+    const z = new Uint8Array(await new Response(new Blob([n, h, ...blocs]).stream().pipeThrough(new CompressionStream('gzip'))).arrayBuffer()); let s = ''; for (let i = 0; i < z.length; i += 8192) s += String.fromCharCode.apply(null, z.subarray(i, i + 8192)); return btoa(s); }
   let file = Promise.resolve();
   const traiter = async (m) => {
     if (m.t === 'init') { cuite = m.cuite; images = m.images; await charger(); dire({ t: 'pret' }); }
@@ -51,6 +55,8 @@ function corps() {
     else if (m.t === 'neuve') { const b = moisir(m.id, m.sup, (Math.random() * 1e9) | 0, 128); b.S.cond = { eau, T, lumiere: true, couvert: true }; P.set(m.id, b); envoyer(b); }
     else if (m.t === 'semer') { const b = P.get(m.id); if (!b) return; let k = 0; for (const e of m.liste) { const du = e === 'air' ? null : e; const id = du || ['penicillium', 'cladosporium', 'rhodotorula', 'niger', 'mucor'][(Math.random() * 5) | 0]; k += b.S.semer(m.u + (Math.random() - .5) * .3, m.v + (Math.random() - .5) * .3, CUM_ESPECES.par[id].num, 9); } b.h = H; envoyer(b); }
     else if (m.t === 'sonder') { const b = P.get(m.id), s = b && sonder(b, m.u, m.v); dire({ t: 'sonde', n: m.n, id: m.id, s }); }
+    else if (m.t === 'garder') { const b = P.get(m.id); if (b && b.genre === 'moisi') dire({ t: 'gardee', id: m.id, sup: b.sup, N: b.N, graine: b.graine, d: await ranger(b) }); }
+    else if (m.t === 'reprendre') { const e = m.boite, o = await etat({ genre: 'moisi', d: e.d }), b = moisir(e.id, e.sup, e.graine, e.N); b.S.cond = { eau, T, lumiere: true, couvert: true }; b.S.restaurer(o); P.set(e.id, b); envoyer(b); }
     else if (m.t === 'remise') { await charger(); dire({ t: 'remis' }); }
   };
   self_.onmessage = (e) => { file = file.then(() => traiter(e.data)).catch((x) => dire({ t: 'erreur', m: String(x && x.stack || x) })); };

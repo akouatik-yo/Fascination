@@ -1,6 +1,6 @@
 /* Paillasse & Compagnie · pc-etuve.js : la station de l'étuve vivante (#etuve). Après pc-mac-etuve, pc-verres, pc-rendu, pc-cultures, pc-etuve-cuite,
  *  cu-moisi-especes, cu-glsl, cu-rendu (le rendu des moisissures, inchangé, dans NOTRE contexte par la toile prêtée).
- *  const S = await PC.etuve.monter(V, { dire })   PC.rendu.apres.push(S.dessiner) · S.toucher / S.doigt(type, e) · S.VUE_FERMEE, S.VUE_OUVERTE
+ *  const S = await PC.etuve.monter(V, { dire })   PC.rendu.apres.push(S.dessiner) · le doigt : voir « Ajouts » du CONTRAT · S.VUE_FERMEE, S.VUE_OUVERTE
  *  Images : PC.IMAGES[nom] (su-*, tx-*, gel-*, col-*, micro-*) sinon fichiers de Cultures (PC.etuve.baseCultures).
  *  PC.prelever(idObjet, u, v) → Promise<Echantillon> · bus : etuve { porte|T|eau|vitesse }, preleve, vu
  */
@@ -19,7 +19,7 @@ const PIECES = [
   ['et-stries', 1, 14, 10, 'petri', 20, 9.6, 2.6, 0], ['et-disques', 1, 36, 8, 'petri', 20, 9.6, 2.6, 0],
   ['et-fromage', 2, -35, 8, 'fromage', 15, 10.2, 8.5, -.35], ['et-pain', 2, -1, 15, 'pain', 20, 15.6, 6.5, .06], ['et-proteus', 2, 34, 9, 'petri', 21, 10, 2.6, 0],
   ['et-coeur', 3, 8, 8, 'flasque', 14, 0, 0, .25], ['et-cicatrice', 3, 25, 11, 'flasque', 14, 0, 0, -.2], ['et-levures', 3, 40, 8, 'fiole', 12, 0, 0, 0],
-  ['et-oubliee', -1, -21, 0, 'pain', 19, 14.6, 7, -.42],
+  ['et-oubliee', -1, -21, 12, 'pain', 19, 14.6, 7, -.42],
 ];
 /* les boîtes qu'on ensemence soi-même : trois places libres à gauche, en bas */
 const LIBRES = [[-38, 9], [-19, 9], [-1, 12]];
@@ -55,6 +55,46 @@ void main(){ vec2 q = vec2(vUv.x, 1. - vUv.y); vec4 s = texture2D(uAer, q); floa
   if (uBoules > .5 && vK > 3.5) { vec2 g = q * 74. + h(vec2(vK, 2.)); vec2 id = floor(g); float d = length(fract(g) - .5 - .5 * (vec2(h(id), h(id + 7.)) - .5));
     float b = step(h(id + 3.), s.g * .32) * (1. - smoothstep(.13, .2, d)) * step(.25, aer); if (b > 0.) { c = mix(c, vec3(.09, .08, .07), b); a = max(a, b * .95); } }
   if (a < .02) discard; a *= .72; gl_FragColor = vec4(eclairer(c, normalize(vN)) * a, a); }`;
+/* la mousse (petites bulles crème, liseré clair), les bulles (presque rien au milieu), le caoutchouc du ballon */
+const FSM = `varying vec3 vN, vW;
+${LUM}
+void main(){ vec3 n = normalize(vN), v = normalize(cameraPosition - vW); float f = max(dot(n, v), 0.);
+  vec3 c = mix(vec3(.99, .96, .86), vec3(.80, .70, .50), smoothstep(.55, .95, f) * .55); c += vec3(.5) * pow(max(dot(reflect(-v, n), normalize(vec3(-.4, .8, .4))), 0.), 24.); gl_FragColor = vec4(eclairer(c, n), 1.); }`;
+const FSB = `varying vec3 vN, vW; uniform float uChaud, uCuit;
+void main(){ vec3 n = normalize(vN), v = normalize(cameraPosition - vW); float f = max(dot(n, v), 0.); float a = .12 + .75 * smoothstep(.45, .95, 1. - f) + smoothstep(.93, .985, dot(n, normalize(vec3(-.4, .7, .6))));
+  a = clamp(a, 0., 1.); gl_FragColor = vec4(vec3(1., .97, .85) * a, a); }`;
+const FSR = `varying vec3 vN, vW;
+${LUM}
+void main(){ vec3 n = normalize(vN), v = normalize(cameraPosition - vW); if (dot(n, v) < 0.) n = -n; float f = max(dot(n, v), 0.);
+  vec3 c = vec3(.80, .12, .14) * (.75 + .35 * f); vec3 e = reflect(-v, n); c += vec3(.55, .42, .40) * pow(max(dot(e, normalize(vec3(-.45, .75, .5))), 0.), 14.); gl_FragColor = vec4(eclairer(c, n), 1.); }`;
+/* les agrumes : peau calculée dans l'espace du fruit (jamais étirée), moisissure en poudre qui dépasse de la peau */
+const BRUIT3 = `float h3(vec3 p){ return fract(sin(dot(p, vec3(127.1, 311.7, 74.7))) * 43758.5453); }
+float b3(vec3 p){ vec3 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); float a = mix(mix(h3(i), h3(i + vec3(1,0,0)), f.x), mix(h3(i + vec3(0,1,0)), h3(i + vec3(1,1,0)), f.x), f.y), b = mix(mix(h3(i + vec3(0,0,1)), h3(i + vec3(1,0,1)), f.x), mix(h3(i + vec3(0,1,1)), h3(i + vec3(1,1,1)), f.x), f.y); return mix(a, b, f.z); }`;
+const VSA = `uniform sampler2D uData; uniform float uDessus; varying vec2 vUv; varying vec3 vN, vW, vP;
+${BRUIT3}
+void main(){ vUv = uv; vP = position; vec4 d = texture2D(uData, vec2(uv.x, 1. - uv.y)); float m = smoothstep(.12, .55, d.r) * uDessus;
+  vec3 q = position + normal * (m * (.10 + .28 * b3(position * 2.3) + .12 * b3(position * 5.7)) + d.b * .25 * uDessus);
+  vec4 p = modelMatrix * vec4(q, 1.); vW = p.xyz; vN = normalize(mat3(modelMatrix) * normal); gl_Position = projectionMatrix * viewMatrix * p; }`;
+const FSA = `uniform sampler2D uData, uMap; uniform float uDessus; uniform vec3 uPeau, uPoudre; varying vec2 vUv; varying vec3 vN, vW, vP;
+${LUM}
+${BRUIT3}
+float pores(vec3 p){ vec3 i = floor(p - .5); float m = 1.; for (int k = 0; k < 8; k++) { vec3 c = i + vec3(k & 1, (k >> 1) & 1, (k >> 2) & 1); vec3 q = c + .2 + .6 * vec3(h3(c), h3(c + 7.), h3(c + 13.)); m = min(m, length(p - q)); } return m; }
+void main(){ vec3 n = normalize(vN), v = normalize(cameraPosition - vW); if (dot(n, v) < 0.) n = -n;
+  float gros = b3(vP * .55), fin = b3(vP * 7.), tres = b3(vP * 19.);
+  float trou = 1. - smoothstep(.13, .34, pores(vP * 3.1));
+  vec3 c = uPeau * (.90 + .20 * gros) * (.95 + .10 * fin); c = mix(c, c * vec3(.84, .72, .52), trou * .50); c += vec3(.05, .035, 0.) * smoothstep(.55, .8, b3(vP * 3.3 + 5.));
+  float h = -trou * .075 + fin * .018;
+  vec2 q = vec2(vUv.x, 1. - vUv.y) + (vec2(b3(vP * 2.6), b3(vP * 2.6 + 11.)) - .5) * .035; vec4 d = texture2D(uData, q);
+  float bio = d.r + (b3(vP * 2.4) - .5) * .20 + (tres - .5) * .12; float m = smoothstep(.17, .30, bio) * uDessus;
+  float halo = smoothstep(.02, .25, d.r) * (1. - m) * uDessus; c = mix(c, c * vec3(.86, .78, .66), halo * .8);
+  float sp = smoothstep(.06, .45, d.g + (b3(vP * 3.4 + 3.) - .5) * .30 + (tres - .5) * .25) * m;
+  vec3 blanc = vec3(.97, .96, .91) * (.84 + .12 * tres + .10 * b3(vP * 4.)); vec3 vert = mix(uPoudre * .72, uPoudre * 1.28, b3(vP * 9.)) + vec3(.12) * step(.72, tres);
+  vec3 moi = mix(blanc, vert, sp); moi = mix(moi, texture2D(uMap, vUv).rgb, .18);
+  c = mix(c, moi, m); h = mix(h, b3(vP * 5.) * .07 + tres * .07, m);
+  vec3 dx = dFdx(vW), dy = dFdy(vW), r1 = cross(dy, n), r2 = cross(n, dx); float det = dot(dx, r1); vec3 g = sign(det) * (dFdx(h) * r1 + dFdy(h) * r2); n = normalize(abs(det) * n - g * 1.3);
+  float j = max(dot(n, normalize(vec3(-.35, .8, .5))), 0.); c *= .78 + .34 * j;
+  c += vec3(1., .95, .85) * pow(max(dot(reflect(-v, n), normalize(vec3(-.4, .75, .55))), 0.), 18.) * .30 * (1. - m);
+  gl_FragColor = vec4(eclairer(c, normalize(mix(normalize(vN), n, .4))), 1.); }`;
 /* le verre plat des portes et des flacons : teinte d'ambre, reflets en biais, buée et gouttelettes */
 const FSV = `uniform float uBuee, uTemps, uAmbre; uniform vec2 uTaille; varying vec2 vUv; varying vec3 vN, vW;
 float h(vec2 p){ return fract(sin(dot(p, vec2(41.3, 289.1))) * 43758.5453); }
@@ -68,10 +108,10 @@ void main(){ vec2 cm = vUv * uTaille; vec4 s = vec4(0.);
   SUR(vec3(1., .97, .9), .42 * (1. - smoothstep(.15, .55, bord)));
   float brouille = br(cm * .12 + vec2(0., uTemps * .02)) * .6 + br(cm * .41) * .4;
   float pres = 1. - smoothstep(0., uTaille.x * .42 + 2., bord + (brouille - .5) * 9.);
-  float voile = clamp(uBuee * 1.35 - .25 + pres * (.45 + uBuee) - (vUv.y - .3) * .5, 0., 1.) * (.45 + .75 * brouille);
+  float voile = clamp(uBuee * 1.55 - .28 + pres * (.45 + uBuee) - (vUv.y - .3) * .35, 0., 1.) * (.62 + .55 * brouille);
   vec2 gg = cm * .9; vec2 id = floor(gg); vec2 c = .5 + (vec2(h(id), h(id + 9.)) - .5) * .7; float r = .10 + .24 * h(id + 4.); float dg = length(fract(gg) - c);
   float goutte = step(.72, h(id + 1.)) * step(r * .4, voile) * (1. - smoothstep(r - .06, r, dg));
-  SUR(vec3(.93, .95, .96), voile * .62);
+  SUR(vec3(.95, .97, .98), min(.88, voile * .86));
   SUR(vec3(.55, .50, .42), goutte * .28 * smoothstep(r * .4, r, dg)); SUR(vec3(1.), goutte * .8 * (1. - smoothstep(.02, .09, length(fract(gg) - c + vec2(r * .35, -r * .35)))));
   gl_FragColor = s; }`;
 const melange = (o) => Object.assign({ transparent: true, depthWrite: false, blending: T3.CustomBlending, blendSrc: T3.OneFactor, blendDst: T3.OneMinusSrcAlphaFactor }, o);
@@ -79,9 +119,9 @@ const melange = (o) => Object.assign({ transparent: true, depthWrite: false, ble
 /* ═════════ formes des aliments : (u, v) de l'image → dessus en volume ═════════ */
 const contour = (forme, cx, cy, n, max) => { const L = []; for (let i = 0; i < n; i++) { const a = i / n * PI * 2, c = Math.cos(a), s = Math.sin(a); let lo = 0, hi = max || .75; for (let k = 0; k < 14; k++) { const m = (lo + hi) / 2; const u = cx + c * m, v = cy + s * m; if (u >= 0 && u <= 1 && v >= 0 && v <= 1 && forme(u, v)) lo = m; else hi = m; } L.push([c, s, lo]); } return L; };
 /* grille polaire : profil(t ∈ 0..1 du centre au bord) → hauteur ; rend { dessus, flanc } */
-function dome(S, cx, cy, C, haut, profil, base) { const n = C.length, K = 14, pos = [], uv = [], idx = [];
+function dome(S, cx, cy, C, haut, profil, base, K) { K = K || 14; const n = C.length, pos = [], uv = [], idx = [];
   for (let j = 0; j <= K; j++) { const t = j / K; for (let i = 0; i <= n; i++) { const [c, s, r] = C[i % n], u = cx + c * r * t * .992, v = cy + s * r * t * .992; pos.push((u - .5) * S, base + haut * profil(t), (v - .5) * S); uv.push(u, 1 - v); } }
-  for (let j = 0; j < K; j++) for (let i = 0; i < n; i++) { const a = j * (n + 1) + i, b = a + n + 1; idx.push(a, a + 1, b + 1, a, b + 1, b); }
+  for (let j = 0; j < K; j++) for (let i = 0; i < n; i++) { const a = j * (n + 1) + i, b = a + n + 1; if (haut < 0) idx.push(a, b + 1, a + 1, a, b, b + 1); else idx.push(a, a + 1, b + 1, a, b + 1, b); }
   const g = new T3.BufferGeometry(); g.setAttribute('position', new T3.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new T3.Float32BufferAttribute(uv, 2)); g.setIndex(idx); g.computeVertexNormals(); return g; }
 function flanc(S, cx, cy, C, y0, y1) { const n = C.length, pos = [], uv = [], idx = [];
   for (let i = 0; i <= n; i++) { const [c, s, r] = C[i % n]; for (const [y, k] of [[y0, .93], [(y0 + y1) / 2, 1.0], [y1, .992]]) { const u = cx + c * r * k, v = cy + s * r * k; pos.push((u - .5) * S, y, (v - .5) * S); uv.push(cx + c * r * (y === y1 ? .992 : .965), 1 - (cy + s * r * (y === y1 ? .992 : .965))); } }
@@ -93,8 +133,8 @@ function volumes(forme, S, sup) {
   const F = sup ? sup.forme : null, D = [], Fl = [];
   if (forme === 'pain') { const C = contour(F, .5, .5, 96), h = .11 * S; D.push(dome(S, .5, .5, C, .35, (t) => 1 - Math.pow(t, 8), h - .1)); Fl.push(flanc(S, .5, .5, C, .15, h - .08)); return { D, Fl, haut: h + .3, ton: [.92, .78, .60] }; }
   if (forme === 'fromage') { const C = contour(F, .5, .48, 96), h = .28 * S; D.push(dome(S, .5, .48, C, .25, (t) => 1 - Math.pow(t, 10), h - .1)); Fl.push(flanc(S, .5, .48, C, .15, h - .08)); return { D, Fl, haut: h + .2, ton: [.93, .86, .66] }; }
-  if (forme === 'orange' || forme === 'tomate' || forme === 'citron') { const C = contour(F, .5, .5, 72), r = (forme === 'citron' ? .34 : .485) * S, k = forme === 'tomate' ? .76 : forme === 'citron' ? .86 : .93, h = r * k;
-    D.push(dome(S, .5, .5, C, h, boule, h)); Fl.push(dome(S, .5, .5, C, -h * .96, boule, h)); return { D, Fl, haut: 2 * h, ton: [.96, .93, .90] }; }
+  if (forme === 'orange' || forme === 'tomate' || forme === 'citron') { const fin = forme !== 'tomate', C = contour(F, .5, .5, fin ? 96 : 64), r = (forme === 'citron' ? .34 : .485) * S, k = forme === 'tomate' ? .76 : forme === 'citron' ? .86 : .93, h = r * k;
+    D.push(dome(S, .5, .5, C, h, boule, h, fin ? 30 : 14)); Fl.push(dome(S, .5, .5, C, -h * .96, boule, h, fin ? 18 : 10)); return { D, Fl, haut: 2 * h, ton: [.96, .93, .90] }; }
   if (forme === 'fraise') { for (const [u, v, r] of [[.27, .25, .2], [.72, .31, .21], [.45, .72, .23]]) { const C = contour(F, u, v, 40, r), h = r * S * .72; D.push(dome(S, u, v, C, h, (t) => Math.pow(boule(t), 1.3), h * .8)); Fl.push(dome(S, u, v, C, -h * .75, boule, h * .8)); } return { D, Fl, haut: 6, ton: [.82, .66, .6] }; }
   /* gélose (moisissure) et boîtes de bactéries : un disque de milieu */
   const r = forme === 'petri' ? .43 : .47, C = []; for (let i = 0; i < 72; i++) C.push([Math.cos(i / 72 * PI * 2), Math.sin(i / 72 * PI * 2), r]);
@@ -110,7 +150,7 @@ ETUVE.monter = async (V, o) => {
   const ESP = R.CUM_ESPECES.liste, SUP = R.CUM_SUPPORTS.par;
   const P = E.place, S = { V, etat: 'fermee', porte: 0, porteVise: 0, T: 24, eau: 'humide', vitesse: 0, H: 0, buee: .22, tenu: null, coton: null, objets: {}, liste: [], pret: false, echantillons: [] };
   const VITESSES = [0, 1, 6, 24];
-  S.VUE_FERMEE = { x: P.x - 7, y: 108, z: P.z + 34, dist: 192, az: .24, el: .17, champ: 52 };
+  S.VUE_FERMEE = { x: P.x - 7, y: 105, z: P.z + 34, dist: 194, az: .22, el: .255, champ: 52 };
   S.VUE_OUVERTE = { x: P.x - 8, y: 112, z: P.z + 26, dist: 188, az: .02, el: .22, champ: 52 };
 
   /* ── le meuble (GR) ── */
@@ -118,7 +158,7 @@ ETUVE.monter = async (V, o) => {
   V.lampes.push({ x: P.x, y: 110, z: P.z + 55, r: 95, c: [1, .62, .26], f: .42 });
 
   /* ── la scène des choses réelles ── */
-  const sc = new T3.Scene(), scV = new T3.Scene(), uTemps = { value: 0 }, uCuit = { value: 0 };
+  const sc = new T3.Scene(), scP = new T3.Scene(), scV = new T3.Scene(), scD = new T3.Scene(), scB = new T3.Scene(), uTemps = { value: 0 }, uCuit = { value: 0 };
   const mat = (tex, mode, ton, chaud, o2) => new T3.ShaderMaterial(Object.assign({ uniforms: { uMap: { value: tex }, uMode: { value: mode }, uTon: { value: new T3.Vector3(...(ton || [1, 1, 1])) }, uChaud: chaud, uCuit, uBas: { value: 0 }, uAlpha: { value: 1 }, uTrou: { value: 0 }, uDos: { value: 0 } }, vertexShader: VS, fragmentShader: FS, side: T3.DoubleSide }, o2 || {}));
   const vitre = (tl, th, ambre) => new T3.ShaderMaterial(melange({ uniforms: { uBuee: { value: .2 }, uTemps, uAmbre: { value: ambre }, uTaille: { value: new T3.Vector2(tl, th) }, uDos: { value: 0 } }, vertexShader: VS, fragmentShader: FSV, side: T3.DoubleSide }));
   const vide = new T3.DataTexture(new Uint8Array([60, 50, 40, 255]), 1, 1); vide.needsUpdate = true;
@@ -126,10 +166,22 @@ ETUVE.monter = async (V, o) => {
 
   /* ── la verrerie : vrai verre de pc-verres ── */
   const boiteVerre = (r, h) => { const id = 'et-b' + r + '-' + h; if (!PC.verres[id]) PC.verres[id] = { id, profil: PC.verre.arrondi([[0, 0], [r, 0], [r, h]], [0, Math.min(1, h * .3), 0]), lisere: .2, forme: 'becher', h, r, bec: 0 }; const c = id + 'c'; if (!PC.verres[c]) PC.verres[c] = { id: c, profil: PC.verre.arrondi([[r + .35, 0], [r + .35, 1.5], [r - .5, 2.1], [0, 2.25]], [0, .7, .6, 0]), lisere: .02, forme: 'becher', h: 2.25, r: r + .35, bec: 0 }; return [id, c]; };
-  const lotBoite = (r, h, parties) => { const [b, c] = boiteVerre(r, h), L = []; if (parties !== 'haut') L.push({ modele: b, x: 0, y: 0, z: 0 }); if (parties !== 'bas') L.push({ modele: c, x: 0, y: h - 1.1, z: 0 }); return PC.verre.lot(L, 56); };
+  const lotBoite = (r, h, parties) => { const [b, c] = boiteVerre(r, h), L = []; if (parties !== 'haut') L.push({ modele: b, x: 0, y: 0, z: 0 }); if (parties !== 'bas') L.push({ modele: c, x: 0, y: h - 1.1, z: 0 }); return PC.verre.lot(L, parties ? 48 : 24); };
 
   /* ── un flacon plat (cellules) et une fiole (levures) ── */
   const plan = (l, h, m, pos, rot) => { const q = new T3.Mesh(new T3.PlaneGeometry(l, h), m); q.position.set(...pos); if (rot) q.rotation.set(...rot); return q; };
+
+  /* la peau calculée en volume (pores, cire, jamais étirée) et la moisissure en relief, lue dans la culture */
+  function agrume(p, G) {
+    const u = { uData: { value: nul }, uMap: { value: vide }, uPeau: { value: new T3.Vector3(...(p.forme === 'orange' ? [.93, .46, .05] : [.94, .76, .07])) }, uPoudre: { value: new T3.Vector3(.30, .50, .46) }, uChaud: p.chaud, uCuit };
+    const m = (dessus) => new T3.ShaderMaterial({ uniforms: Object.assign({ uDessus: { value: dessus } }, u), vertexShader: VSA, fragmentShader: FSA, side: T3.DoubleSide });
+    p.peau = u; const haut = m(1), bas = m(0); p.meshes.forEach((q, i) => { q.material = i < G.D.length ? haut : bas; });
+    for (const q of p.duvets || []) p.g.remove(q); p.duvets = [];
+    const queue = new T3.Group(), vert = mat(vide, 2, [.36, .44, .16], p.chaud), brun = mat(vide, 2, [.42, .32, .15], p.chaud);
+    if (p.forme === 'orange') { for (let i = 0; i < 6; i++) { const f = new T3.Mesh(new T3.ConeGeometry(.42, 1.25, 4), vert); f.scale.z = .25; f.rotation.set(PI / 2 - .12, 0, 0); const b = new T3.Group(); f.position.z = .55; b.add(f); b.rotation.y = i / 6 * PI * 2; queue.add(b); } const t = new T3.Mesh(new T3.CylinderGeometry(.3, .42, .55, 10), brun); t.position.y = .2; queue.add(t); queue.position.set(.012 * p.S, G.haut - .02, .09 * p.S); }
+    else { const t = new T3.Mesh(new T3.CylinderGeometry(.22, .55, 1.1, 10), vert); t.rotation.set(0, .55, -PI / 2); queue.add(t); queue.position.set(.40 * p.S, G.haut * .52, -.25 * p.S); }
+    queue.traverse((q) => { q.frustumCulled = false; }); p.g.add(queue);
+  }
 
   function creerPiece(d) {
     const [id, cl, x, z, forme, taille0, br0, bh0, ry] = d, G_ = 1.16, taille = taille0 * G_, br = br0 * (br0 > 12 ? 1.06 : 1.12), bh = bh0 > 12 ? bh0 * 1.12 : bh0, C = PC.ETUVE_CUITE.find((e) => e.id === id), supId = d[9] || (C && C.sup), sup = supId ? SUP[supId] : null;
@@ -145,19 +197,20 @@ ETUVE.monter = async (V, o) => {
       p.haut = h + 2; p.rayon = 8;
     } else if (forme === 'fiole') {
       p.lot = PC.verre.lot([{ modele: 'erlen', x: 0, y: 0, z: 0, liquide: { t: [.90, .76, .46], n: .46 } }], 56);
-      const niv = .46 * 15.8; p.mousse = new T3.InstancedMesh(new T3.SphereGeometry(1, 10, 8), mat(vide, 2, [.98, .94, .82], p.chaud), 60); p.mousse.userData.sujet = 1; p.g.add(p.mousse); p.meshes.push(p.mousse);
-      p.bulles = new T3.InstancedMesh(new T3.SphereGeometry(1, 8, 6), mat(vide, 2, [1, .98, .9], p.chaud), 26); p.g.add(p.bulles); p.niv = niv;
-      p.ballon = new T3.Mesh(new T3.SphereGeometry(1, 24, 18), mat(vide, 2, [.86, .24, .22], p.chaud)); p.g.add(p.ballon); p.col = new T3.Mesh(new T3.CylinderGeometry(1.0, 1.85, 1.8, 20), p.ballon.material); p.g.add(p.col); p.n = 24; p.haut = 24; p.rayon = 8;
+      const niv = .46 * 15.8; p.mousse = new T3.InstancedMesh(new T3.SphereGeometry(1, 7, 5), new T3.ShaderMaterial({ uniforms: { uChaud: p.chaud, uCuit }, vertexShader: VS, fragmentShader: FSM }), 240); p.mousse.userData.sujet = 1; p.g.add(p.mousse); p.meshes.push(p.mousse);
+      p.bulles = new T3.InstancedMesh(new T3.SphereGeometry(1, 8, 6), new T3.ShaderMaterial(melange({ uniforms: { uChaud: p.chaud, uCuit }, vertexShader: VS, fragmentShader: FSB })), 70); p.bg = new T3.Group(); p.bg.add(p.bulles); scB.add(p.bg); p.niv = niv;
+      p.ballon = new T3.Mesh(new T3.LatheGeometry([[.5, 0], [.34, .22], [.5, .42], [.95, .8], [1.22, 1.3], [1.25, 1.75], [1.05, 2.2], [.65, 2.5], [.02, 2.62]].map((q) => new T3.Vector2(q[0], q[1])), 28), new T3.ShaderMaterial({ uniforms: { uChaud: p.chaud, uCuit }, vertexShader: VS, fragmentShader: FSR, side: T3.DoubleSide })); p.ballon.userData.sujet = 1; p.g.add(p.ballon); p.col = new T3.Mesh(new T3.CylinderGeometry(1.0, 1.9, 1.5, 24), p.ballon.material); p.g.add(p.col); p.n = 24; p.haut = 24; p.rayon = 8;
     } else {
       const G = volumes(forme, taille, sup); p.haut = G.haut; p.rayon = br;
       p.dessus = mat(vide, 0, null, p.chaud); p.cotes = mat(vide, 1, G.ton, p.chaud);
       for (const g of G.D) { const m = new T3.Mesh(g, p.dessus); m.userData.sujet = 1; p.g.add(m); p.meshes.push(m); }
       for (const g of G.Fl) { const m = new T3.Mesh(g, p.cotes); m.userData.sujet = 1; p.g.add(m); p.meshes.push(m); }
       if (p.genre === 'moisi') { p.duvet = new T3.ShaderMaterial(melange({ uniforms: { uAer: { value: nul }, uHaut: { value: .17 * taille / 22 }, uBoules: { value: 0 }, uTeinte: { value: new T3.Vector3(1, 1, 1) }, uChaud: p.chaud, uCuit }, vertexShader: VSD, fragmentShader: FSD, side: T3.DoubleSide }));
-        for (const g of G.D) { const q = new T3.InstancedBufferGeometry(); q.index = g.index; for (const k of ['position', 'uv', 'normal']) q.setAttribute(k, g.attributes[k]); q.setAttribute('couche', new T3.InstancedBufferAttribute(new Float32Array([1, 2, 3, 4, 5, 6]), 1)); q.instanceCount = 6; const m = new T3.Mesh(q, p.duvet); m.renderOrder = 1; m.visible = false; p.g.add(m); (p.duvets = p.duvets || []).push(m); } }
+        for (const g of G.D) { const q = new T3.InstancedBufferGeometry(); q.index = g.index; for (const k of ['position', 'uv', 'normal']) q.setAttribute(k, g.attributes[k]); q.setAttribute('couche', new T3.InstancedBufferAttribute(new Float32Array([1, 2, 3, 4, 5, 6]), 1)); q.instanceCount = 4; const m = new T3.Mesh(q, p.duvet); m.renderOrder = 1; m.visible = false; p.g.add(m); (p.duvets = p.duvets || []).push(m); } }
+      if (forme === 'orange' || forme === 'citron') agrume(p, G);
       p.lot = lotBoite(br, bh);
     }
-    p.g.traverse((m) => { m.frustumCulled = false; }); p.v.traverse((m) => { m.frustumCulled = false; }); sc.add(p.g); scV.add(p.v);
+    p.g.traverse((m) => { m.frustumCulled = false; }); if (p.bg) p.bg.traverse((m) => { m.frustumCulled = false; }); p.v.traverse((m) => { m.frustumCulled = false; }); sc.add(p.g); scP.add(p.v);
     S.objets[id] = p; S.liste.push(p);
     PC.objets.poser({ id: 'obj:' + id, genre: 'boite', lieu: 'etuve', modele: forme });
     return p;
@@ -168,7 +221,7 @@ ETUVE.monter = async (V, o) => {
   /* ── les vitres des portes ── */
   const Po = E.porte, Vi = Po.vitre, vitres = [1, -1].map((s) => { const g = new T3.Group(); g.position.set(P.x - s * Po.charniere, 0, P.z + Po.z); const m = vitre(Vi.x1 - Vi.x0, Vi.y1 - Vi.y0, 1), q = plan(Vi.x1 - Vi.x0, Vi.y1 - Vi.y0, m, [s * (Vi.x0 + Vi.x1) / 2, (Vi.y0 + Vi.y1) / 2, 0]); q.frustumCulled = false; g.add(q); scV.add(g); return { g, m, s }; });
   /* le mercure du thermomètre */
-  const mercure = new T3.Mesh(new T3.BoxGeometry(1.1, 1, .6), mat(vide, 2, [.86, .16, .12], { value: 0 })); mercure.frustumCulled = false; sc.add(mercure);
+  const mercure = new T3.Mesh(new T3.BoxGeometry(1.1, 1, .6), mat(vide, 2, [.86, .16, .12], { value: 0 })); mercure.frustumCulled = false; scD.add(mercure);
 
   /* ═════════ les images et le rendu des moisissures (CUR_RENDU, inchangé) ═════════ */
   dire(.1);
@@ -201,15 +254,16 @@ ETUVE.monter = async (V, o) => {
     });
     let rt = grand ? (rtGrand = rtGrand || cible(768)) : (p.rt = p.rt || cible(512));
     gl3.setRenderTarget(rt); gl3.render(scQ, camQ); gl3.setRenderTarget(null);
-    p.tex = rt.texture; p.dessus.uniforms.uMap.value = p.cotes.uniforms.uMap.value = rt.texture;
+    p.tex = rt.texture; p.dessus.uniforms.uMap.value = p.cotes.uniforms.uMap.value = rt.texture; if (p.peau) p.peau.uMap.value = rt.texture; p.ver = (p.ver || 0) + 1;
   }
   function recevoirMoisi(p, m) {
-    p.data = m; p.couverture = m.couverture; p.sale = true;
+    p.data = m; p.couverture = m.couverture; p.sale = true; if (p.neuve) p.aGarder = true;
     if (!p.aerTex || p.aerTex.image.width !== m.N) { p.aerTex = new T3.DataTexture(m.f1, m.N, m.N); p.aerTex.magFilter = p.aerTex.minFilter = T3.LinearFilter; } else p.aerTex.image.data = m.f1; p.aerTex.needsUpdate = true; p.duvet.uniforms.uAer.value = p.aerTex;
+    if (p.peau) { p.peau.uData.value = p.aerTex; const compte = {}; for (let i = 0; i < m.N * m.N; i += 7) if (m.sp[i]) compte[m.sp[i]] = (compte[m.sp[i]] || 0) + 1; const k = Object.keys(compte).sort((a, b) => compte[b] - compte[a])[0]; if (k) { const h = ESP[k - 1].couleurs[1]; p.peau.uPoudre.value.set(...[1, 3, 5].map((j) => parseInt(h.substr(j, 2), 16) / 255)); if (ESP[k - 1].id === 'penicillium') p.peau.uPoudre.value.set(.27, .48, .44); } }
     let voile = 0, boules = 0, orange = 0, pris = 0; for (let i = 0; i < m.N * m.N; i += 3) { if (m.f1[i * 4 + 2] > 24) voile++; const s = m.sp[i]; if (s) { pris++; if (ESP[s - 1].id === 'neurospora') orange++; } if (s && (ESP[s - 1].id === 'rhizopus' || ESP[s - 1].id === 'mucor')) boules++; }
     for (const q of p.duvets) q.visible = voile > 12; p.duvet.uniforms.uBoules.value = boules > 40 ? 1 : 0; p.duvet.uniforms.uTeinte.value.set(1, orange > pris / 2 ? .60 : 1, orange > pris / 2 ? .22 : 1);
   }
-  const toiles = (p, bm) => { if (p.bm && p.bm.close) p.bm.close(); p.bm = bm; if (p.texC) p.texC.dispose(); const x = new T3.Texture(bm); x.flipY = false; x.colorSpace = T3.NoColorSpace; x.needsUpdate = true; x.anisotropy = 4; p.texC = x;
+  const toiles = (p, bm) => { p.ver = (p.ver || 0) + 1; if (p.bm && p.bm.close) p.bm.close(); p.bm = bm; if (p.texC) p.texC.dispose(); const x = new T3.Texture(bm); x.flipY = false; x.colorSpace = T3.NoColorSpace; x.needsUpdate = true; x.anisotropy = 4; p.texC = x;
     if (p.forme === 'petri') { for (const m of [p.dessus, p.cotes]) { m.uniforms.uMap.value = x; } if (!p.retourne) { p.retourne = true; for (const q of p.meshes) { const a = q.geometry.attributes.uv; for (let i = 0; i < a.count; i++) a.setY(i, 1 - a.getY(i)); a.needsUpdate = true; } } }
     else if (p.fond) { p.fond.uniforms.uMap.value = x; p.fond.uniforms.uMode.value = 3; p.fond.uniforms.uTrou.value = p.trou || 0; } };
 
@@ -223,6 +277,7 @@ ETUVE.monter = async (V, o) => {
     else if (m.t === 'toile') { const p = S.objets[m.id]; if (p) { p.trou = m.trou || 0; toiles(p, m.bitmap); } }
     else if (m.t === 'levures') { const p = S.objets[m.id]; if (p) p.n = m.n; }
     else if (m.t === 'sonde') { const f = sondes.get(m.n); if (f) { sondes.delete(m.n); f(m.s); } }
+    else if (m.t === 'gardee') ranger(m);
     else if (m.t === 'pret') pret();
     else if (m.t === 'erreur') { (R.err || (R.err = [])).push(m.m); console.error(m.m); pret(); }
     if (m.id === attendu) attendu = null;
@@ -232,26 +287,32 @@ ETUVE.monter = async (V, o) => {
 
   /* ═════════ les places ═════════ */
   const clayette = [0, 0, 0, 0], clVise = [0, 0, 0, 0];
-  const place = (p) => { const y = p.cl < 0 ? E.sol : E.clayettes[p.cl], dz = p.cl < 0 ? 0 : clayette[p.cl]; return W(p.x, y, p.z + dz); };
+  const place = (p) => { const y = p.cl < 0 ? E.sol + 3.5 : E.clayettes[p.cl], dz = p.cl < 0 ? 0 : clayette[p.cl]; return W(p.x, y, p.z + dz); };
   S.PLACE_TENUE = { x: P.x - 2, y: 98, z: P.z + 92 };
   S.vueTenue = (p) => ({ x: S.PLACE_TENUE.x, y: S.PLACE_TENUE.y + Math.min(p.haut, 14) * .4, z: S.PLACE_TENUE.z, dist: (p.br || 9) * 3.1 + 8, az: 0, el: .62, champ: 40 });
   S.prendre = (p) => {
     if (S.tenu || S.porte < .8) return; S.tenu = p; p.t = 0; p.depart = { ...p.pos }; p.couvVise = 0; V.camera.viser(S.vueTenue(p), .9); if (p.br) { p.lotBas = lotBoite(p.br, p.bh, 'bas'); p.lotHaut = lotBoite(p.br, p.bh, 'haut'); } if (p.data) p.sale = true; PC.vu('obj:' + p.id); PC.bus.dire('pris', { id: 'obj:' + p.id }); if (S.surTenu) S.surTenu(p);
   };
   S.poser = () => { const p = S.tenu; if (!p) return; S.tenu = null; p.couvVise = 0; p.t = 0; p.depart = { ...p.pos }; p.retour = 1; if (p.data) { p.rt && (p.tex = p.rt.texture); p.sale = true; } V.camera.viser(S.VUE_OUVERTE, .9); PC.bus.dire('pose', { id: 'obj:' + p.id }); if (S.surTenu) S.surTenu(null); };
-  S.ouvrir = (oui) => { if (S.tenu) S.poser(); S.porteVise = oui ? 1 : 0; V.camera.viser(oui ? S.VUE_OUVERTE : S.VUE_FERMEE, 1.1); if (oui) S.buee = .95; else for (let i = 0; i < 4; i++) clVise[i] = 0; PC.bus.dire('etuve', { porte: oui }); };
+  S.ouvrir = (oui) => { if (S.tenu) S.poser(); S.porteVise = oui ? 1 : 0; V.camera.viser(oui ? S.VUE_OUVERTE : S.VUE_FERMEE, 1.1); if (oui) S.buee = 1.15; else for (let i = 0; i < 4; i++) clVise[i] = 0; PC.bus.dire('etuve', { porte: oui }); };
   S.tirer = (i) => { clVise[i] = clVise[i] ? 0 : 24; };
   S.regler = (k, v) => { if (k === 'T') S.T = borne(Math.round(v), 4, 45); else if (k === 'eau') S.eau = v; else if (k === 'vitesse') S.vitesse = (v + 4) % 4;
     if (k !== 'vitesse') T.vers({ t: 'cond', T: S.T, eau: S.eau, H: S.H }); PC.bus.dire('etuve', { [k]: S[k] }); };
-  S.remise = () => { if (S.tenu) S.poser(); for (const p of S.liste.filter((q) => q.neuve)) { sc.remove(p.g); scV.remove(p.v); delete S.objets[p.id]; S.liste.splice(S.liste.indexOf(p), 1); PC.objets.oter('obj:' + p.id); } S.H = 0; S.T = 24; S.eau = 'humide'; S.vitesse = 0; uCuit.value = 0; T.vers({ t: 'remise' }); };
+  S.remise = () => { ecrire({}); if (S.tenu) S.poser(); for (const p of S.liste.filter((q) => q.neuve)) { sc.remove(p.g); scP.remove(p.v); if (p.bg) scB.remove(p.bg); delete S.objets[p.id]; S.liste.splice(S.liste.indexOf(p), 1); PC.objets.oter('obj:' + p.id); } S.H = 0; S.T = 24; S.eau = 'humide'; S.vitesse = 0; uCuit.value = 0; T.vers({ t: 'remise' }); };
 
   /* ── sa propre boîte ── */
-  S.ensemencer = (supId, source) => {
-    const libre = LIBRES.findIndex((q, i) => !S.liste.some((p) => p.neuve && p.lieu === i)); if (libre < 0) return null;
+  S.ensemencer = (supId, source, reprise) => {
+    const libre = reprise ? reprise.lieu : LIBRES.findIndex((q, i) => !S.liste.some((p) => p.neuve && p.lieu === i)); if (libre < 0 || !LIBRES[libre]) return null;
     const id = 'et-mienne-' + libre, forme = supId === 'gelose' ? 'gelose' : supId === 'orange' ? 'orange' : 'pain', d = [id, 3, LIBRES[libre][0], LIBRES[libre][1], forme, supId === 'orange' ? 12.5 : supId === 'gelose' ? 15.5 : 12.5, supId === 'orange' ? 7.5 : supId === 'gelose' ? 8.4 : 9.6, supId === 'gelose' ? 3 : supId === 'orange' ? 13 : 5.5, 0, supId];
     const p = creerPiece(d); p.neuve = true; p.lieu = libre;
-    T.vers({ t: 'neuve', id, sup: supId }); T.vers({ t: 'semer', id, liste: SEMER[source] || SEMER.air, u: .5, v: .5 }); return p;
+    if (reprise) T.vers({ t: 'reprendre', boite: reprise }); else { T.vers({ t: 'neuve', id, sup: supId }); T.vers({ t: 'semer', id, liste: SEMER[source] || SEMER.air, u: .5, v: .5 }); } return p;
   };
+
+  /* ── gardées d'une visite à l'autre (ce navigateur) ── */
+  const CLE = 'paillasse.etuve.boites', lire = () => { try { return JSON.parse(R.localStorage.getItem(CLE)) || {}; } catch (x) { return {}; } }, ecrire = (o) => { try { R.localStorage.setItem(CLE, JSON.stringify(o)); } catch (x) { /* plein ou interdit : la boîte durera le temps de la visite */ } };
+  let attenteG = 0;
+  const garder = (dt) => { attenteG -= dt; if (attenteG > 0) return; const p = S.liste.find((q) => q.aGarder); if (!p) return; p.aGarder = false; attenteG = 1.5; T.vers({ t: 'garder', id: p.id }); };
+  const ranger = (m) => { const p = S.objets[m.id]; if (!p || !p.neuve) return; const o = lire(); o[m.id] = { id: m.id, lieu: p.lieu, sup: m.sup, N: m.N, graine: m.graine, d: m.d }; ecrire(o); };
 
   /* ── prélever ── */
   S.sonder = (id, u, v) => new Promise((ok) => { const n = ++nSonde; sondes.set(n, ok); T.vers({ t: 'sonder', id, u, v, n }); });
@@ -297,7 +358,7 @@ ETUVE.monter = async (V, o) => {
     if (S.porte > .9) { S.H += VITESSES[S.vitesse] * dt; T.vers({ t: 'temps', H: S.H }); } else if (S.vitesse) { S.H += VITESSES[S.vitesse] * dt; T.vers({ t: 'temps', H: S.H }); }
     /* la buée : elle monte quand on ouvre, se retire ; elle revient avec l'humidité */
     const vise = (S.eau === 'humide' ? .2 : 0) + (S.T > 30 && S.eau === 'humide' ? .14 : 0) + (S.porte > .5 ? -.12 : .06);
-    S.buee += (Math.max(0, vise) - S.buee) * (1 - Math.exp(-dt / 2.6));
+    S.buee += (Math.max(0, vise) - S.buee) * (1 - Math.exp(-dt / 3.8));
     for (const v of vitres) { v.m.uniforms.uBuee.value = S.buee; v.g.rotation.y = v.s * doux(S.porte) * -1.9; }
     V.bouger('etuve', 'porteG', { x: 0, y: 0, z: 0, ry: -1.9 * doux(S.porte) }); V.bouger('etuve', 'porteD', { ry: 1.9 * doux(S.porte) });
     for (let i = 0; i < 4; i++) { clayette[i] += (clVise[i] - clayette[i]) * (1 - Math.exp(-dt / .14)); V.bouger('etuve', 'clayette' + i, { z: clayette[i] }); }
@@ -314,43 +375,66 @@ ETUVE.monter = async (V, o) => {
       p.incl += ((S.tenu === p ? p.rx * .35 : p.rx) - p.incl) * (1 - Math.exp(-dt / .2)); p.g.rotation.x = p.v.rotation.x = p.incl;
       p.leve = p.br ? Math.sin(Math.max(0, p.incl)) * p.br : 0;
       p.g.position.set(p.pos.x, p.pos.y + (p.br ? .2 : 0) + p.leve, p.pos.z); p.v.position.copy(p.g.position);
+      for (const q of p.duvets || []) q.geometry.instanceCount = S.tenu === p ? 6 : 4;
       if (p.forme === 'fiole') levures(p);
     }
+    surveiller(); garder(dt);
     /* une seule demande de culture à la fois : la boîte tenue une fois sur deux, les autres à tour de rôle */
     depuis += dt; if (depuis > 2) attendu = null;
     if (!attendu && depuis > .09) { let p; tour++; const neuf = S.liste.find((q) => q.neuve && q.couverture < .5); if (S.tenu && tour % 2) p = S.tenu; else if (neuf && tour % 3 === 0) p = neuf; else p = S.liste[(tour >> 1) % S.liste.length]; if (p) { attendu = p.id; depuis = 0; T.vers({ t: 'donne', id: p.id }); } }
   };
   function levures(p) {
-    const act = borne((p.n - 10) / 160, .12, 1), t_ = uTemps.value, niv = p.niv, rn = (i, k) => { const s = Math.sin(i * 127.1 + k * 311.7) * 43758.5; return s - Math.floor(s); };
+    const act = borne((p.n - 10) / 160, .14, 1), t_ = uTemps.value, niv = p.niv, rn = (i, k) => { const s = Math.sin(i * 127.1 + k * 311.7) * 43758.5; return s - Math.floor(s); };
     const poser = (mesh, i, x, y, z, r) => { m4.compose(vq.set(x, y, z), qq, sq.setScalar(r)); mesh.setMatrixAt(i, m4); };
-    for (let i = 0; i < 60; i++) { const a = rn(i, 1) * 6.28, d = Math.sqrt(rn(i, 2)) * 3.2, h = rn(i, 3); poser(p.mousse, i, Math.cos(a) * d, niv + h * (1 + act * 3.4) * (1 - d / 4.6), Math.sin(a) * d, (.28 + .55 * rn(i, 4)) * (i < 22 + act * 38 ? 1 : 0) * (1 + .08 * Math.sin(t_ * 3 + i))); }
-    for (let i = 0; i < 26; i++) { const k = (rn(i, 5) + t_ * (.12 + .5 * act) * (.5 + rn(i, 6))) % 1, a = rn(i, 7) * 6.28, d = Math.sqrt(rn(i, 8)) * (4.3 - k * 1.8); poser(p.bulles, i, Math.cos(a) * d, .5 + k * (niv - .5), Math.sin(a) * d, .08 + .16 * rn(i, 9) * k); }
-    p.mousse.instanceMatrix.needsUpdate = p.bulles.instanceMatrix.needsUpdate = true;
-    const g = .9 + act * 3.2; p.ballon.scale.set(g * .82, g * 1.1, g * .82); p.ballon.position.set((1 - act) * 1.4, 16.4 + g * .95, 0); p.col.position.set(0, 16, 0);
+    if (p.nMousse !== p.n) { p.nMousse = p.n; p.ver = (p.ver || 0) + 1; const R0 = PC.verre.rayon('erlen', niv) - .25;
+      /* un chapeau de mousse serré : de petites bulles en dôme, quelques grosses, un liseré contre le verre */
+      for (let i = 0; i < 240; i++) { const bord = i < 60, a = bord ? i / 60 * 6.283 + rn(i, 1) * .1 : rn(i, 1) * 6.283, d = bord ? R0 - .12 : Math.sqrt(rn(i, 2)) * (R0 - .25), h = bord ? rn(i, 3) * .3 : Math.pow(rn(i, 3), 1.6) * (.5 + act * 3) * (1 - d * d / (R0 * R0) * .8), r = .13 + Math.pow(rn(i, 4), 3) * .62; poser(p.mousse, i, Math.cos(a) * d, niv + h, Math.sin(a) * d, i < 90 + act * 150 ? r : 0); }
+      p.mousse.instanceMatrix.needsUpdate = true;
+      const g = .8 + act * 2.4; p.ballon.scale.set(g * .95, g * (.9 + act * .25), g * .95); p.ballon.rotation.z = -(1 - act) * .9; p.ballon.position.set((1 - act) * .6, 16.4, 0); p.col.position.set(0, 15.9, 0); }
+    for (let i = 0; i < 70; i++) { const k = (rn(i, 5) + t_ * (.10 + .5 * act) * (.5 + rn(i, 6))) % 1, a = rn(i, 7) * 6.283 + Math.sin(t_ * 2 + i) * .08, d = Math.sqrt(rn(i, 8)) * (4.3 - k * 1.8); poser(p.bulles, i, Math.cos(a) * d, .5 + k * (niv - .6), Math.sin(a) * d, i < 24 + act * 46 ? .07 + .2 * rn(i, 9) * (.4 + k) : 0); }
+    p.bulles.instanceMatrix.needsUpdate = true; p.bg.position.copy(p.g.position);
   }
 
   /* un lot de verres bâti à l'origine, posé là où est la boîte (tournée, inclinée) : l'œil est ramené dans son repère */
   /* (le nuanceur de pc-verres lit des positions de monde : c'est la caméra qu'on déplace à l'inverse de la boîte) */
   const inv = new T3.Matrix4(), camL = new T3.PerspectiveCamera(); camL.matrixAutoUpdate = false; camL.matrixWorldAutoUpdate = false;
-  const dessinerLot = (lot, g, dy) => { g.updateMatrixWorld(true); inv.copy(g.matrixWorld); if (dy) inv.multiply(m4.makeTranslation(0, dy, 0)); inv.invert();
+  const dessinerLot = (lot, g, dy, double) => { g.updateMatrixWorld(true); inv.copy(g.matrixWorld); if (dy) inv.multiply(m4.makeTranslation(0, dy, 0)); inv.invert();
     camL.matrixWorld.multiplyMatrices(inv, V.persp.matrixWorld); camL.matrixWorldInverse.copy(camL.matrixWorld).invert(); camL.projectionMatrix.copy(V.persp.projectionMatrix); camL.projectionMatrixInverse.copy(V.persp.projectionMatrixInverse);
-    const e = vq.copy(V.camera.oeil).applyMatrix4(inv); lot.px = Math.tan(V.persp.fov * PI / 360) / V.U.uEcran.value.y * PC.verre.U.uTrait.value * 1.25; lot.trier(e); lot.maille.geometry.setDrawRange(0, Infinity); gl3.render(lot.scene, camL); };
+    const e = vq.copy(V.camera.oeil).applyMatrix4(inv); lot.px = Math.tan(V.persp.fov * PI / 360) / V.U.uEcran.value.y * PC.verre.U.uTrait.value * 1.25; lot.trier(e); lot.maille.geometry.setDrawRange(0, Infinity); rendre(lot.scene, camL, double); };
+  /* ═════════ une pièce immobile n'est pas redessinée : elle est peinte avec le décor gardé du Grenier ═════════ */
+  const doubles = new WeakMap(), enDouble = (m) => { let d = doubles.get(m); if (!d) { d = new T3.ShaderMaterial({ uniforms: m.uniforms, vertexShader: m.vertexShader, side: m.side, transparent: m.transparent, depthWrite: m.depthWrite, depthTest: m.depthTest, blending: m.blending, blendSrc: m.blendSrc, blendDst: m.blendDst, blendEquation: m.blendEquation, fragmentShader: m.fragmentShader.replace('void main(){', 'layout(location = 1) out highp vec4 sortie2;\nvoid principal(){') + '\nvoid main(){ principal(); sortie2 = gl_FragColor; }' }); doubles.set(m, d); } return d; };
+  const rendre = (scene, cam, double) => { if (!double) { gl3.render(scene, cam); return; } const R_ = []; scene.traverseVisible((q) => { if (q.isMesh) { R_.push([q, q.material]); q.material = enDouble(q.material); } }); gl3.render(scene, cam); for (const [q, m] of R_) q.material = m; };
+  /* les contenus et leurs verres ; `choix(p)` : quelles pièces */
+  const contenus = (choix, double) => {
+    const oeil = V.camera.oeil, L = S.liste.filter(choix).map((p) => [Math.hypot(p.pos.x - oeil.x, p.pos.y - oeil.y, p.pos.z - oeil.z), p]).sort((x, y) => y[0] - x[0]);
+    for (const p of S.liste) p.g.visible = p.v.visible = false; for (const q of L) q[1].g.visible = q[1].v.visible = true;
+    rendre(sc, V.persp, double);
+    for (const q of L) { const p = q[1]; if (p.forme === 'flasque') continue; if (p.lotBas && S.tenu === p) { dessinerLot(p.lotBas, p.g, 0, double); dessinerLot(p.lotHaut, p.g, doux(p.couvercle) * (p.bh + 7), double); } else if (p.lot) dessinerLot(p.lot, p.g, 0, double); }
+    rendre(scP, V.persp, double);
+  };
+  /* GR peint son décor gardé dans sa propre cible : on y ajoute nos contenus au même instant */
+  const peindreScene = gl3.render.bind(gl3); let dedans_ = false;
+  gl3.render = (scene, cam) => { peindreScene(scene, cam); if (dedans_ || scene !== V.scene || !V.decorGarde.cible || gl3.getRenderTarget() !== V.decorGarde.cible) return;
+    const q = V.projeter(P.x, 100, P.z + 20), o = V.camera.oeil; if (!q || q.x < -500 || q.x > (S.l || 1280) + 500 || Math.hypot(o.x - P.x, o.y - 100, o.z - P.z) > 420) return;
+    dedans_ = true; const masque = V.persp.layers.mask; V.persp.layers.set(0); contenus((p) => S.tenu !== p, true); V.persp.layers.mask = masque; dedans_ = false; };
+  /* ce qui a changé dans les contenus immobiles depuis l'image précédente */
+  let trace = '';
+  const surveiller = () => { let k = uCuit.value.toFixed(2) + (S.tenu ? S.tenu.id : ''); for (const p of S.liste) if (p !== S.tenu) k += '|' + p.pos.x.toFixed(1) + p.pos.y.toFixed(1) + p.pos.z.toFixed(1) + p.incl.toFixed(2) + p.chaud.value.toFixed(2) + (p.lot ? 1 : 0) + (p.ver || 0); if (k !== trace) { trace = k; V.perdreDecor(); } };
+
   S.dessiner = () => {
     /* une image de culture au plus par image d'écran */
     const a = S.tenu && S.tenu.sale && S.tenu.data ? S.tenu : S.liste.find((p) => p.sale && p.data); if (a) { a.sale = false; peindre(a); }
-    const oeil = V.camera.oeil, ferme = S.porte < .02;
-    placerCoton(); gl3.render(sc, V.persp);
-    const L = S.liste.map((p) => [Math.hypot(p.pos.x - oeil.x, p.pos.y - oeil.y, p.pos.z - oeil.z), p]).sort((x, y) => y[0] - x[0]);
-    /* les flacons plats et les vitres des portes après les boîtes */
-    for (const q of L) { const p = q[1]; if (p.forme === 'flasque') continue; if (p.lotBas) { dessinerLot(p.lotBas, p.g); dessinerLot(p.lotHaut, p.g, doux(p.couvercle) * (p.bh + 7)); } else if (p.lot) dessinerLot(p.lot, p.g); }
-    gl3.render(scV, V.persp);
-    void ferme;
+    placerCoton();
+    const garde = V.decorGarde.mode === 'garde';
+    contenus((p) => (garde ? S.tenu === p : true), false);
+    for (const p of S.liste) if (p.bg) p.bg.visible = !S.tenu || S.tenu === p;
+    gl3.render(scB, V.persp); gl3.render(scD, V.persp); gl3.render(scV, V.persp);
   };
 
   /* ═════════ la desserte et le coton-tige ═════════ */
   const De = E.desserte, DP = De.place, dmonde = (q) => { const c = Math.cos(De.ry), s = Math.sin(De.ry); return { x: DP.x + q[0] * c + q[2] * s, y: DP.y + q[1], z: DP.z - q[0] * s + q[2] * c, r: q[3] }; };
   V.poserObjet({ id: 'desserte', modele: 'pc-desserte', x: DP.x, y: DP.y, z: DP.z, ry: De.ry });
-  const coton = new T3.Group(); { const tige = new T3.Mesh(new T3.CylinderGeometry(.32, .32, 14, 8), mat(vide, 2, [.86, .72, .47], { value: 0 })); tige.position.y = 7; const bout = new T3.Mesh(new T3.SphereGeometry(1, 16, 12), mat(vide, 2, [.97, .96, .92], { value: 0 })); bout.scale.set(1, 1.55, 1); coton.add(tige, bout); coton.bout = bout; coton.rotation.z = -.75; coton.traverse((m) => { m.frustumCulled = false; }); coton.visible = false; sc.add(coton); }
+  const coton = new T3.Group(); { const tige = new T3.Mesh(new T3.CylinderGeometry(.32, .32, 14, 8), mat(vide, 2, [.86, .72, .47], { value: 0 })); tige.position.y = 7; const bout = new T3.Mesh(new T3.SphereGeometry(1, 16, 12), mat(vide, 2, [.97, .96, .92], { value: 0 })); bout.scale.set(1, 1.55, 1); coton.add(tige, bout); coton.bout = bout; coton.rotation.z = -.75; coton.traverse((m) => { m.frustumCulled = false; }); coton.visible = false; scD.add(coton); }
   const TEINTES = { terre: [.42, .30, .2], poignee: [.66, .62, .45], tasse: [.85, .45, .36], raisin: [.55, .4, .55], culture: [.45, .55, .42] };
   S.cotonPrendre = () => { S.coton = { source: null }; coton.visible = true; coton.bout.material.uniforms.uTon.value.set(.97, .96, .92); S.cotonAller(null); };
   S.cotonLacher = () => { S.coton = null; coton.visible = false; };
@@ -361,6 +445,9 @@ ETUVE.monter = async (V, o) => {
   /* ce que touche le doigt sur la desserte */
   S.surDesserte = (px, py) => { if (S.tenu) return null; let mieux = null; const essai = (genre, nom, q) => { const m = dmonde(q), a = V.projeter(m.x, m.y, m.z), b = V.projeter(m.x + m.r, m.y, m.z); if (!a || !b) return; const r = Math.max(24, Math.abs(b.x - a.x)), d = Math.hypot(px - a.x, py - a.y) / r; if (d < 1 && (!mieux || d < mieux.d)) mieux = { genre, nom, d, m }; };
     for (const n in De.sources) essai('source', n, De.sources[n]); for (const n in De.supports) essai('support', n, De.supports[n]); essai('cotons', 'cotons', De.cotons); essai('chiffon', 'chiffon', De.chiffon); return mieux; };
+
+  /* les boîtes semées lors d'une visite précédente reprennent leur place */
+  for (const b of Object.values(lire())) { const p = S.ensemencer(b.sup, null, b); if (p) p.neuve = true; }
 
   /* le meuble au départ */
   V.camera.viser(S.VUE_FERMEE, 0);

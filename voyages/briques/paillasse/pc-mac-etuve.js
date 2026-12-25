@@ -11,7 +11,7 @@ const E = PC.ETUVE = {
   place: { x: 99, y: 0, z: -223 },
   /* dessus des clayettes et plancher */
   clayettes: [134, 105, 76, 49], sol: 32.4, dedans: { x: 49, z0: -30, z1: 31, haut: 166 },
-  porte: { charniere: 52, z: 36.4, y0: 28, y1: 168, l: 51.6, vitre: { x0: 5, x1: 46.6, y0: 36, y1: 160 } },
+  porte: { charniere: 52, z: 36.4, y0: 24, y1: 168, l: 51.6, vitre: { x0: 5, x1: 46.6, y0: 30, y1: 160 } },
   cadran: { y: 182, z: 36.2, T: -33, H: -6, horloge: 27 }, thermo: { x: 45.5, y0: 174, y1: 190, z: 36.4 },
 };
 

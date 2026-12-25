@@ -33,10 +33,18 @@ const bact = (id, milieu, T, h, semer) => { const P = CUB_SIM.creer({ milieu, T_
 const zig = (x0, y0, x1, y1, n, a) => { const L = []; for (let i = 0; i <= 40; i++) { const t = i / 40, s = Math.abs((t * n) % 2 - 1) * 2 - 1; L.push([x0 + (x1 - x0) * t + s * a * (y1 - y0) / Math.hypot(x1 - x0, y1 - y0), y0 + (y1 - y0) * t - s * a * (x1 - x0) / Math.hypot(x1 - x0, y1 - y0)]); } return L; };
 const B = [
   bact('et-serratia', 'nutritive', 28, 52, (P) => { const r = PCh(5); for (let i = 0; i < 70; i++) { const a = r() * 6.28, d = Math.sqrt(r()) * 34; P.semer(i % 2 ? 'micrococcus' : 'serratia', Math.cos(a) * d, Math.sin(a) * d); } }),
-  bact('et-stries', 'sang', 37, 24, (P) => { P.strie(zig(-26, -22, 4, -30, 9, 9), 'staph'); P.strie(zig(-2, -28, 30, 0, 9, 8), 'staph'); P.strie(zig(28, -4, 2, 30, 7, 9), 'staph'); P.strie(zig(6, 28, -30, 8, 5, 9), 'staph'); }),
+  bact('et-stries', 'sang', 37, 24, (P) => etaler4(P, 'staph')),
   bact('et-disques', 'mh', 37, 18, (P) => { P.etaler('staph'); [['P', 0, -24], ['CN', 23, -8], ['E', 14, 20], ['TE', -15, 20], ['CIP', -23, -8]].forEach(([a, x, y]) => P.disque(x, y, a)); }),
   bact('et-proteus', 'nutritive', 37, 24, (P) => { P.semer('proteus', 0, 0); }),
 ];
+/* un vrai étalement en quatre quadrants : des traits d'anse fins, un peu tremblés, de moins en moins chargés, puis les colonies isolées (mm, y vers le bas) */
+function etaler4(P, sp) { const r = PCh(9);
+  const trait = (L, pas, sat, ecart) => { for (let i = 1; i < L.length; i++) { const [x0, y0] = L[i - 1], [x1, y1] = L[i], d = Math.hypot(x1 - x0, y1 - y0), nx = -(y1 - y0) / d, ny = (x1 - x0) / d; for (let s = 0; s < d; s += pas * (.6 + r() * .8)) { const t = s / d, o = Math.sin(t * 7 + i * 2.3) * .5 + (r() - .5) * ecart, x = x0 + (x1 - x0) * t + nx * o, y = y0 + (y1 - y0) * t + ny * o; if (x * x + y * y < 39 * 39) P.semer(sp, x, y, { sat: sat * (.7 + r() * .6) }); } } };
+  trait([[-30, -12], [-14, -33], [-27, -10], [-9, -32], [-23, -8], [-5, -30], [-18, -9], [-3, -26]], .42, .62, .5);
+  trait([[-14, -27], [8, -34], [-6, -22], [19, -30], [3, -18], [28, -22], [12, -12], [33, -11]], 1.25, .72, .35);
+  trait([[24, -24], [35, 3], [20, -6], [31, 18], [13, 6], [23, 28], [8, 17]], 2.5, .95, .5);
+  trait([[20, 20], [3, 33], [7, 16], [-12, 31], [-7, 12], [-24, 22], [-16, 3], [-29, 6]], 6.4, 1.7, 2.2);
+}
 function PCh(g) { return () => { g = (g + 0x6D2B79F5) | 0; let t = Math.imul(g ^ (g >>> 15), 1 | g); t ^= t + Math.imul(t ^ (t >>> 7), 61 | t); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
 
 /* ── cellules et levures ── */

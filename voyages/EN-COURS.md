@@ -2,10 +2,13 @@
 
 À relire à chaque reprise ; tenir sous 12 Ko : ce qui est fini part dans `archives/`, les décisions dans `decisions.md`. Historiques (par grep seulement) : `archives/en-cours-jusqu-au-23-12.md`, `archives/en-cours-23-12-17h.md`, `archives/en-cours-24-12-2h.md`, `archives/en-cours-24-12-10h.md`, `archives/en-cours-24-12-16h.md`, `archives/en-cours-24-12-18h.md`.
 
-maj : 25/12/2026 12:12 (Paris)
+maj : 25/12/2026 12:42 (Paris)
 
-## 0. EN CE MOMENT (25/12/2026 12:12)
-**Aucun agent au travail, rien en attente de l'atelier. Tout est commité et poussé.** On attend les retours du commanditaire (essais du réveillon sur ordinateur, v10 sur la tablette) et ce qu'il veut faire ensuite.
+## 0. EN CE MOMENT (25/12/2026 12:42)
+**Retours de la v10 reçus** (tablette, parcours 1, 5, 9 à 12, 14 à 20) : rapports au scratchpad `journal/recus/noel/`. Deux chantiers :
+1. **Corrections hors menus**, six lots (consignes `noel25/COMMUN.md` et `A.md` à `F.md` au scratchpad) : A Îles, B Herbier La Note Résonance, C Fourmilière Aquarêve Hérisson Mycélium, D Grenier et Blob, E Fracas Badaboum Patatras Orchestre Maladroits, F Cherche et robot.
+2. **Refaire Microcosmes, Laboratoire et Cultures** : interface en cel shading, machines en 3D, sujets observés inchangés. Questions de goût posées au commanditaire, choix dans `decisions.md`.
+Les remarques sur les menus vont dans `REMARQUES-MENUS.md` et ne se traitent PAS encore. Pas d'APK sans demande.
 
 **Livré le 24/12 au soir**
 - **APK v10** : 40 modules, versionCode 508, 256 Mo, même signature que la v9 (sources 3c67fa2). Nouveaux : La Compagnie du Grenier, Le Blob ; Patatras, Badaboum et Fracas sans scintillement ; boutique sans bruit de fond ; robot, parcours 19 (Blob) et 20 (Grenier).

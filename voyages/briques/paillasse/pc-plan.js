@@ -4,6 +4,7 @@
  *  PC.PLAN.poses = [{ id, modele, x, y, z, ry, ech, v (variante de couleur), lot }]   y = dessous de l'objet (centre pour les cadres de mur)
  *  PC.PLAN.ebauche(f, modele, v) : dessine l'objet, posé à l'origine et tourné vers +z, avec GR.forme(). Verre : forme 'verre…', NE passe PAS par là (voir PC.PLAN.profilVerre).
  *  Un auteur remplace une ébauche en déclarant PC.decor[id] = (f, v) => … dans son fichier : la pièce est pleine dès la première minute, puis s'affine objet par objet.
+ *  PC.PLAN.cartes : papiers et objets peints, découpés · .etiquettes : image de chaque flacon · .creatures : bocaux, plante, moisissure du repaire
  *  Rien ici n'est un nombre magique du rendu : on déplace un objet en changeant sa pose, tout suit.
  */
 (function (R) {
@@ -226,14 +227,14 @@ const VUES = { piece: vue(33, 176, 2, 330, -.10, .075, 66), ouverture: vue(-12, 
    droit  : y = 0 au pixel 790, galerie au pixel 388 ; z = −260 au pixel 139, z = 300 au pixel 1118 ; le mur nu tombe sur la porte. Aucune déformation
    Contour du fond : le bas entier ; le haut suit le bord INTÉRIEUR des chevrons peints, donc ni verrière, ni ciel blanc, ni chevrons (3D) */
 const IMG = [1248, 832], MURS = {
-  fond: { image: 'mur-fond', plan: 'z', a: Z0 + .8, px: (x, y) => [60 + (x + X) * 1.69, 796 - y * 1.613], morceaux: [[[-X, 0], [X, 0], [X, 230], [-X, 230]], [[-226, 230], [X, 230], [X, 409], [185, 493], [112, 493]]] },
-  droit: { image: 'mur-droit', plan: 'x', a: X - .8, px: (z, y) => [139 + (z - Z0) * 1.748, 790 - y * 1.748], morceaux: [[[Z0, 0], [12, 0], [12, 393], [Z0, 393]], [[102, 0], [Z1, 0], [Z1, 393], [102, 393]], [[12, 205], [102, 205], [102, 393], [12, 393]]] },
+  fond: { image: 'mur-fond', plan: 'z', a: Z0 + .8, x0: -X, x1: X, y0: 0, y1: FY, z: Z0, px: (x, y) => [60 + (x + X) * 1.69, 796 - y * 1.613], morceaux: [[[-X, 0], [X, 0], [X, 230], [-X, 230]], [[-226, 230], [X, 230], [X, 409], [185, 493], [112, 493]]] },
+  droit: { image: 'mur-droit', plan: 'x', a: X - .8, x: X, z0: Z0, z1: Z1, y0: 0, y1: 393, px: (z, y) => [139 + (z - Z0) * 1.748, 790 - y * 1.748], morceaux: [[[Z0, 0], [12, 0], [12, 393], [Z0, 393]], [[102, 0], [Z1, 0], [Z1, 393], [102, 393]], [[12, 205], [102, 205], [102, 393], [12, 393]]] },
   /* cuisine : mur z −130, x 500…840 ; bas de la crédence (pixel 590) sur le plan de travail, y 90 */
   cuisine: { image: 'mur-cuisine', plan: 'z', a: -130, px: (x, y) => [(x - 500) * 3.67, 590 - (y - 90) * 3.67], morceaux: [[[500, 24], [840, 24], [840, 250], [500, 250]]] },
   /* dehors : une grande toile à x −700, horizon (pixel 474) à y 150 ; le ciel s'étire au-dessus. Vraie parallaxe quand on bouge */
   dehors: { image: 'verriere', plan: 'x', a: -700, z: [-2700, 900], miroir: true /* répétée en miroir vers le fond */, px: (z, y) => [(z + 1500) / 1.923, Math.max(2, 474 - (y - 150) / 1.923)], morceaux: [[[-2700, -538], [900, -538], [900, 1050], [-2700, 1050]]], ciel: 2600 } };
 /* le repaire (mètres, origine au pied de l'établi) : le mur entre les deux arêtes peintes (pixels 95 et 1155) est droit, les deux bords se plient vers l'œil de 55° */
-const REPAIRE = { image: 'mur-repaire', z: -1.5, pxParM: 212, bas: 832, droit: [95, 1155], pli: .96, px: (x, y) => [625 + x * 212, 832 - y * 212] };
+const REPAIRE = { image: 'mur-repaire', vue: { x: 0, y: 1.42, z: -.5, dist: 3.0, az: 0, el: .05, champ: 47 }, z: -1.5, pxParM: 212, bas: 832, droit: [95, 1155], pli: .96, px: (x, y) => [625 + x * 212, 832 - y * 212] };
 /* l'enveloppe : sol, murs unis (derrière les peintures), toit, verrière, charpente, galerie, couloir. D1 la reprend. */
 const enveloppe = (f) => { const G = R.GR, q = (p, c, m) => f.face(p, { couleur: c, motif: m, trait: false }), P0 = '#a9744a', L = (y) => xPente(y);
   q([[-X, 0, Z1], [X, 0, Z1], [X, 0, Z0], [-X, 0, Z0]], '#c8935c', 'plancher');
@@ -345,7 +346,45 @@ const ebauche = (f, id, v) => { const m = M[id], c = (i) => m.couleurs[(i || 0) 
     default: bt(l, h, p, { couleur: c0 }); } };
 
 for (const q of P) if (/^m-|^ardoise|^classeur/.test(q.modele)) q.v = 0;
-PC.PLAN = { modeles: M, poses: P, verres: V, profilVerre, themes: THEMES, ebauche, piece, vues: VUES, murs: MURS, repaire: REPAIRE, taillePeinture: IMG, enveloppe, ilot: { ry: RI, versMonde: (x, z) => [x * ci + z * si, -x * si + z * ci] },
+
+/* ═════════ 4. les cartes : images détourées (images/planches.json), découpées et posées ═════════
+   { planche, objet, x, y, z, ry, h (cm ; la largeur suit l'image), pose, lot, gag }  y = bas de la carte.
+   pose : 'mur' punaisée à plat · 'debout' posée au fond, contre quelque chose · 'pend' accrochée par le haut. Elles sont peintes vues d'un peu haut : jamais au milieu, jamais tournées vers l'œil, toujours de face sur leur mur.
+   Ôtent de la pièce leurs doubles en volume (REMPLACES). */
+const REMPLACES = new Set(['patere-blouse', 'parapluies']); for (let i = P.length - 1; i >= 0; i--) if (REMPLACES.has(P[i].modele)) P.splice(i, 1);
+const CARTES = [], carte = (planche, objet, x, y, z, ry, h, pose, lot, gag) => CARTES.push({ id: 'c' + CARTES.length, planche, objet, x, y, z, ry, h, pose, lot, gag: gag || null }), D_ = -PI / 2;
+/* traces, dans le labo */
+carte('traces', 'blouse', 172, 88, -258.4, 0, 100, 'pend', 'fond', 'gag:blouse'); carte('traces', 'parapluie', 296, 0, 152, D_, 82, 'debout', 'droite'); carte('traces', 'chapeau', 296, 78, 178, D_, 15, 'debout', 'droite'); carte('traces', 'cle', 294.8, 120, 6, D_, 13, 'pend', 'droite'); carte('traces', 'echarpe', 276, 92, -7.2, 0, 44, 'pend', 'droite');
+carte('traces', 'lunettes', 213.6, 112, -146, D_, 9, 'pend', 'droite', 'gag:lunettes'); carte('traces', 'gants', 213.6, 50, -206, D_, 21, 'pend', 'droite'); carte('traces', 'livres', 294, 206, -52, D_, 17, 'debout', 'droite');
+carte('traces', 'crane', -298, 88, -128, PI / 2, 21, 'debout', 'verriere'); carte('traces', 'cactus', -176, 119, -243, 0, 19, 'debout', 'fond'); carte('traces', 'pomme', -254, 125, -246, 0, 8, 'debout', 'fond'); carte('traces', 'lampe', -88, 77, -247, 0, 46, 'debout', 'fond'); carte('traces', 'montre', -146, 77, -247, 0, 12, 'debout', 'fond');
+carte('traces', 'craies', -76, 106, -247, 0, 9, 'debout', 'fond', 'gag:ardoise'); carte('traces', 'eponge', -6, 106, -247, 0, 6.5, 'debout', 'fond', 'gag:ardoise'); carte('traces', 'crayon', -48, 106, -247.4, 0, 8, 'debout', 'fond');
+carte('traces', 'fougere', -196, 230, -252, 0, 40, 'debout', 'galerie'); carte('traces', 'reveil', -298, 88, -166, PI / 2, 15, 'debout', 'verriere');
+/* papiers : sur ce que les murs peints n'ont pas, meubles, étuve, couloir */
+carte('affiches', 'cercles', 74, 150, -183.4, 0, 15, 'mur', 'fond'); carte('affiches', 'brulee', 282, 148, -7.4, 0, 21, 'mur', 'droite'); carte('affiches', 'ballon', 288, 176, -7.4, 0, 18, 'mur', 'droite'); carte('affiches', 'plage', -268, 96, -215.2, 0, 11, 'mur', 'fond'); carte('affiches', 'ruban', -268, 60, -215.2, 0, 17, 'mur', 'fond'); carte('affiches', 'fusee', -183, 40, -180.4, 0, 21, 'mur', 'fond'); carte('affiches', 'diatomees', -108, 18, -180.4, 0, 26, 'mur', 'fond');
+carte('affiches', 'chauve-souris', 332, 108, 12.6, 0, 46, 'mur', 'couloir'); carte('affiches', 'ciel', 380, 108, 12.6, 0, 46, 'mur', 'couloir'); carte('affiches', 'lune', 428, 108, 12.6, 0, 46, 'mur', 'couloir'); carte('traces', 'pantoufles', 352, 0, 16, 0, 12, 'debout', 'couloir', 'gag:couloir'); carte('affiches', 'volcan', 340, 100, 101.4, PI, 50, 'mur', 'couloir'); carte('affiches', 'meduse', 400, 100, 101.4, PI, 50, 'mur', 'couloir');
+/* cuisine (x 500 à 840, mur du fond z −130) */
+carte('traces', 'croissant', 548, 90, -124, 0, 10, 'debout', 'cuisine', 'gag:cuisine'); carte('traces', 'tasse', 580, 90, -124, 0, 11, 'debout', 'cuisine'); carte('traces', 'radio', 806, 90, -124, 0, 22, 'debout', 'cuisine', 'gag:radio'); carte('traces', 'orchidee', 664, 90, -124, 0, 34, 'debout', 'cuisine');
+['chien', 'monstre', 'montagne', 'calendrier', 'microscope', 'scarabee', 'papillon', 'fleur-coupe', 'fougere', 'prisme'].forEach((o, i) => carte('affiches', o, 838.6, 104 + (i % 2) * 46, -96 + (i >> 1) * 52, D_, i < 4 ? 26 : 40, 'mur', 'cuisine'));
+/* à plat sur la table de chêne : ces deux-là sont dessinés vraiment de dessus */
+CARTES.push({ id: 'c-buvard', planche: 'affiches', objet: 'buvard', x: -154, y: 82.3, z: 122, ry: .5, h: 22, pose: 'plat', lot: 'optique', gag: null }, { id: 'c-enveloppe', planche: 'affiches', objet: 'enveloppe', x: -158, y: 82.3, z: 198, ry: 1.2, h: 12, pose: 'plat', lot: 'optique', gag: null });
+carte('traces', 'carnet', -234, 119, -243, 0, 14, 'debout', 'fond');
+
+/* étiquettes : ce que porte chaque flacon, pot ou bocal (jamais de mot). Bande courbe collée à la paroi, h 5,5 cm, tournée vers l'œil au repos */
+const ETIQUETTES = {
+  experiences: { glace_chaude: 'flocon', pluie_or: 'cristal', indicateurs_ph: 'fleur', cuivre_ammoniac: 'vague', sang_pharaon: 'racine', tests_flamme: 'flamme', arbre_argent: 'feuille', horloge_iode: 'lune', bleu_bouteille: 'goutte', luminol: 'etoile', fluorescence: 'soleil', reaction_oscillante: 'oeil' },
+  cuisine: { eau: 'goutte', citron: 'citron', chou_rouge: 'chou', oeuf: 'oeuf', sucre: 'sucre', bicarbonate: 'sel' },
+  melangeur: { 'larme-de-lune': 'lune', 'poudre-de-tonnerre': 'eclair', 'jus-de-nuit': 'etoile', 'ecailles-de-dragon': 'serpent', 'rire-en-flacon': 'bouche', 'sable-chatouille': 'sel', 'gelee-d-echo': 'coquillage', 'moustache-de-comete': 'soleil', 'sirop-de-lundi': 'nuage', 'poivre-d-orage': 'explosion', 'bulle-ancienne': 'bulle', 'encre-peureuse': 'tentacule', 'confiture-de-volcan': 'volcan', 'plume-de-fantome': 'plume', 'vis-sans-fin': 'copeaux', 'chaussette-gauche': 'champignon' },
+  /* au décor : sur les pots et flacons posés, par rang de pose */
+  decor: ['feuille', 'goutte', 'cristal', 'soleil', 'fleur', 'lune', 'flocon', 'plume', 'racine', 'etoile', 'sel', 'coquillage'], danger: 'crane' };
+
+/* le repaire (mètres) : bocaux de VERRE en volume, une créature dedans ; la plante et la moisissure changent d'attitude */
+const bocal = (objet, x, y, z, h, teinte) => ({ id: 'obj:' + objet, objet, x, y, z, h, r: h * .36, teinte, carte: h * .62, dy: h * .1 });
+const CREATURES = {
+  bocaux: [bocal('oeil-poisson', -1.95, 1.62, -1.05, .30, [.80, .97, .86]), bocal('poulpe', -1.62, 1.62, -1.10, .34, [.86, .95, .98]), bocal('cornichon', 1.52, 1.42, -1.10, .36, [.88, .98, .76]), bocal('cerveau', 1.90, 1.42, -1.05, .32, [.97, .88, .95]), bocal('meduse', 1.56, 2.00, -1.10, .38, [.80, .92, .99]), bocal('patate', 1.94, 2.00, -1.05, .32, [.97, .93, .80])],
+  plante: { id: 'obj:plante', x: 1.18, y: .88, z: -.24, h: .52, repos: 'plante-reveillee', attitudes: { arrivee: 'plante-dort', reveil: 'plante-baille', effleuree: 'plante-surprise', touchee: 'plante-vexee', insiste: 'plante-dos', arrosee: 'plante-rit', raisin: 'plante-mache', repue: 'plante-amoureuse', fumee: 'plante-eternue', menace: 'plante-dents', refuse: 'plante-non' },
+    suite: { 'plante-baille': ['plante-reveillee', 1.6], 'plante-surprise': ['plante-reveillee', 1.2], 'plante-vexee': ['plante-reveillee', 9], 'plante-dos': ['plante-vexee', 14], 'plante-rit': ['plante-reveillee', 3], 'plante-mache': ['plante-amoureuse', 2.4], 'plante-amoureuse': ['plante-reveillee', 6], 'plante-eternue': ['plante-vexee', .9], 'plante-dents': ['plante-reveillee', 2], 'plante-non': ['plante-vexee', 1.4] }, sommeil: 45 },
+  moisi: { id: 'obj:echecs', x: -1.12, y: .88, z: -.24, h: .27, repos: 'moisi-reflechit', echiquier: { x: -1.12, y: .88, z: .02, cote: .34 }, attitudes: { joue: 'moisi-joue', gagne: 'moisi-triomphe', perd: 'moisi-furieuse', attend: 'moisi-dort', renverse: 'moisi-renverse' }, suite: { 'moisi-joue': ['moisi-reflechit', 1.1], 'moisi-triomphe': ['moisi-reflechit', 4], 'moisi-furieuse': ['moisi-renverse', 1.8], 'moisi-renverse': ['moisi-reflechit', 2.6] }, sommeil: 30 } };
+PC.PLAN = { modeles: M, poses: P, verres: V, profilVerre, themes: THEMES, ebauche, piece, vues: VUES, murs: MURS, repaire: REPAIRE, taillePeinture: IMG, cartes: CARTES, etiquettes: ETIQUETTES, creatures: CREATURES, enveloppe, ilot: { ry: RI, versMonde: (x, z) => [x * ci + z * si, -x * si + z * ci] },
   /* teintes des liquides de décor : absorption par cm [r, v, b] */
   liquides: [[.02, .13, .19], [.02, .06, .28], [.17, .05, .02], [.03, .15, .06], [.13, .02, .10], null] };
 if (typeof module !== 'undefined') module.exports = PC;

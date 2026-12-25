@@ -121,6 +121,7 @@ Une présence partout, personne nulle part. Un gag ne se répète pas avant deux
 | `gag:blouse` | blouse à la patère, une manche brûlée | la poche rend un bouchon, un bonbon, une clé ; l'autre manche fume un peu |
 | `gag:tasse` | tasse encore chaude, vapeur fine | la vapeur dessine un point d'interrogation ; plus tard, la tasse est à une AUTRE place et à moitié bue |
 | `gag:radio` | radio de bois sur le pupitre | elle change de poste : musique lointaine, grésillement, puis les bruits du repaire, comme écoutés à travers la cloison |
+| `gag:lunettes` | lunettes de cuir et laiton, pendues à la hotte | on les emporte : on les pose sur le crâne au bonnet, au bout du rebord |
 | `gag:ardoise` | dessins à la craie | on les efface du doigt ; au retour, ils sont refaits, un peu différents |
 | `gag:siege` | siège à roulettes qui tourne encore à l'arrivée | il refait un tour et finit par grincer |
 | `gag:bouquets` | bouquets secs pendus à la galerie | ils se balancent l'un après l'autre et lâchent quelques pétales dans le soleil |
@@ -148,7 +149,10 @@ Le savant fou s'entend derrière une porte : marmonnement sans mot, rire étouff
 | `obj:tubes` | on les effleure un par un | une étincelle passe de l'un à l'autre et joue une gamme |
 | `obj:tuyaux` | on ferme une vanne | ça gonfle ailleurs, ça siffle, ça ressort par la vanne d'à côté |
 
-**Anciennes expériences** (bocaux de verre, créatures de `labo-11-creatures`) : `obj:bocaux-yeux` suivent le doigt, clignent chacun à leur tour, se ferment si l'on tape trop. `obj:plante` : on touche une feuille, elle se vexe et tourne le dos ; on l'arrose, elle s'épanouit ; le raisin de la cuisine la réconcilie. `obj:echecs` : la moisissure joue vraiment (coups légaux, niveau débutant), pousse ses pions en se penchant dessus, triche quand on regarde ailleurs, s'endort si l'on tarde. `obj:poulpe`, `obj:cornichon`, `obj:cerveau`, `obj:meduse`, `obj:patate` : se cachent, saluent, se jalousent.
+**Anciennes expériences** (bocaux de verre, créatures de `labo-11-creatures`) : `obj:bocaux-yeux` suivent le doigt, clignent chacun à leur tour, se ferment si l'on tape trop. `obj:oeil-poisson`, `obj:poulpe`, `obj:cornichon`, `obj:cerveau`, `obj:meduse`, `obj:patate` ont chacune leur manie : l'œil fixe, le poulpe lisse sa moustache, le cornichon arpente son bocal, le cerveau hoche avant nous, la méduse abrite les autres quand il pleut, la patate regarde trois endroits à la fois.
+`obj:plante`, douze humeurs : elle dort à l'arrivée ; on s'approche, elle bâille, puis sourit ; on l'effleure, elle sursaute ; on la touche, elle croise les bras ; on insiste, elle tourne le dos (et y reste) ; on l'arrose, elle rit ; on lui donne le raisin de la cuisine, elle mâche, puis tombe amoureuse six secondes ; la fumée la fait éternuer, puis bouder ; un ingrédient du mélangeur tendu : elle fait non ; la bobine en marche : elle montre les dents.
+`obj:echecs`, six attitudes : la moisissure joue vraiment (coups légaux, niveau débutant) ; elle réfléchit, avance son pion, triomphe quand elle prend, fume de colère quand on la prend et finit par renverser la tour ; si l'on tarde trente secondes, elle s'endort, et triche au réveil.
+**Étiquettes** : chaque flacon porte son dessin, jamais un mot ; l'étiquette au crâne qui rit marque ce qui est « ici seulement ».
 
 ## 7. Le mélangeur libre (`exp:melangeur`)
 Un chaudron de verre, seize ingrédients, le cadran, le levier. **Il se passe toujours quelque chose.**

@@ -202,11 +202,19 @@
   function brancher() {
     let g0 = null, avale = false;
     racine.addEventListener('pointerdown', (e) => {
-      if (e.button > 0 || g0) return;
+      if (e.button > 0) return;
+      // un nouveau premier doigt alors qu'un glissé attend encore son lever : ce lever s'est perdu, la feuille se pose au lieu de tout figer
+      if (g0 && e.isPrimary) { g0.fin(); g0 = null; if (tour && tour.tire) { tour.but = tour.p > 0.5 ? 1 : 0; lancer(); } }
+      if (g0) return;
       avale = false;
-      g0 = { id: e.pointerId, x: e.clientX, y: e.clientY, traces: [[e.clientX, e.timeStamp]], sens: 0 };
+      // la page sous le doigt est refaite quand la feuille se soulève : on écoute aussi l'élément touché, qui reçoit la suite même détaché
+      const cible = e.target, suite = [['pointermove', bouge], ['pointerup', lever], ['pointercancel', lever]];
+      for (const [n, f] of suite) cible.addEventListener(n, f);
+      g0 = { id: e.pointerId, x: e.clientX, y: e.clientY, traces: [[e.clientX, e.timeStamp]], sens: 0, fin: () => { for (const [n, f] of suite) cible.removeEventListener(n, f); } };
     });
-    g.addEventListener('pointermove', (e) => {
+    const deja = new WeakSet(); // le même évènement passe par l'élément touché puis par la fenêtre
+    function bouge(e) {
+      if (deja.has(e)) return; deja.add(e);
       if (!g0 || e.pointerId !== g0.id) return;
       const dx = e.clientX - g0.x, dy = e.clientY - g0.y;
       if (!g0.sens) {
@@ -221,10 +229,10 @@
       tour.p = borne((g0.sens > 0 ? -dx : 2 * pageL * 0.85 - dx) / (2 * pageL * 0.85), 0, 1);
       peindreFeuille();
       g0.traces.push([e.clientX, e.timeStamp]); while (g0.traces.length > 2 && e.timeStamp - g0.traces[0][1] > 90) g0.traces.shift();
-    });
-    const lever = (e) => {
+    }
+    function lever(e) {
       if (!g0 || e.pointerId !== g0.id) return;
-      const G0 = g0; g0 = null;
+      const G0 = g0; g0 = null; G0.fin();
       if (!G0.sens || !tour) return;
       const a = G0.traces[0], z = G0.traces[G0.traces.length - 1];
       const v = z[1] > a[1] && e.timeStamp - z[1] < 90 ? (z[0] - a[0]) / (z[1] - a[1]) : 0; // px par ms
@@ -232,8 +240,8 @@
       if (tour.but !== (tour.de === tour.a ? 0 : 1)) CT.son.jouer('ct-page', { gain: 0.8 });
       lancer();
       setTimeout(() => { avale = false; }, 60);
-    };
-    g.addEventListener('pointerup', lever); g.addEventListener('pointercancel', lever);
+    }
+    g.addEventListener('pointermove', bouge); g.addEventListener('pointerup', lever); g.addEventListener('pointercancel', lever);
     racine.addEventListener('click', (e) => { if (avale) { e.stopPropagation(); e.preventDefault(); avale = false; } }, true);
     racine.addEventListener('dragstart', (e) => e.preventDefault());
   }

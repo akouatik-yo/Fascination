@@ -54,6 +54,12 @@ L’export est un HTML autonome : signalements, tableau par module, pires moment
 - **Avec / sans** : `{ flou: true }` (sans `backdrop-filter`) et `{ muet: true }` (sans l'analyse du journal) : 4 × 4 s en alternance, qualité figée ; tableaux à part dans le rapport.
 - **Attente** : à l’ouverture ou après un toucher, le robot attend la fin de `window.VOYAGES_PREPARE` (30 s au plus) ; durée au rapport, hors couleurs.
 - **Rapport** : rouge = arrêt > 0,5 s, < 20 i/s, noir, panne ; comparaison au téléphone v7 par `window.VOYAGES_REFERENCE` (fin d'`essais-parcours.js`, tiré des exports, nombres seuls).
+- **Ce qui n'a pas été vu ne se juge pas** : étape « introuvable », « temps » ou « bloquée » → ses questions et ses mesures de qualité sont sautées.
+  Un toucher peut ne rien ouvrir sans que rien ne manque : `preuve` (sélecteur, `texte` au besoin, `delai`) vérifie que la scène est là.
+- **Ordre** : les questions juste après la scène, la qualité ensuite (trois réglages courts).
+- **Cartes** : le titre dit le module et la scène ; la carte se met du côté qui cache le moins de boutons. Un mot (600 signes) arrête le temps et
+  n'est jamais coupé par le délai.
+- **Doigts de synthèse** : si l'élément touché est remplacé, la suite va à ce qui est sous le doigt (sinon le module n'a jamais le lever).
 - **Jamais** : boutons supprimer, exporter, enregistrer, photographier, importer, micro (`INTERDIT`) ; `getUserMedia` est refusé pendant l’essai.
 - **Qualité imposée** : par la brique `qualite` quand le module l’emploie, sinon par la densité de pixels annoncée ; la définition obtenue est relevée.
 - **Le robot ne se touche plus** : le bandeau et la languette de retour sont au-dessus du module, que le pilote (dans l'iframe) ne voit pas ; avant chaque geste il demande la place (coin libre), et un clic sur l'interface du robot n'est accepté que si le pont a compté un vrai doigt. « Un défaut » met en pause (60 s).

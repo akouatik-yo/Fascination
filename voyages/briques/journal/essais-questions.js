@@ -16,7 +16,7 @@
   const COUPE = { t: 'choix', q: 'Le son s’est-il coupé ?', r: ['Non', 'Un instant', 'Il n’est pas revenu', 'Je n’entends rien'] };
   const SON = (q) => ({ t: 'etoiles', q: q || 'Le son te plaît-il ?', gauche: 'pas du tout', droite: 'beaucoup', ecoute: 3 });
   const VOLUME = { t: 'choix', q: 'Le volume du son, tel qu’il arrive ?', r: ['Trop faible', 'Juste', 'Trop fort', 'Je n’entends rien'] };
-  const BEAU = (q) => ({ t: 'etoiles', q: q || 'Cette scène est-elle belle ?', gauche: 'pas du tout', droite: 'très' });
+  const BEAU = (q) => ({ t: 'etoiles', q, gauche: 'pas du tout', droite: 'très' });
   const FLUIDE = { t: 'etoiles', q: 'Le mouvement te paraît-il fluide ?', gauche: 'très saccadé', droite: 'parfaitement fluide' };
   const VITESSE = (q) => ({ t: 'choix', q: q || 'La vitesse du mouvement ?', r: ['Trop lente', 'Bien', 'Trop rapide', 'Ça dépend des moments'] });
   const NET = { t: 'choix', q: 'L’image te paraît-elle nette ?', r: ['Nette', 'Un peu floue', 'Très floue', 'Floue puis nette'] };
@@ -75,13 +75,13 @@
       masque: [{ t: 'choix', q: 'Le visage du masque te semble…', r: ['En creux', 'En relief', 'Ça change', 'Je ne sais pas'] }], bal: [VITESSE('Le rythme du bal ?')],
     },
     chaos: {
-      son: [SON()], fils: [BEAU('Les fils sont-ils beaux ?'), DEUX, { t: 'action', q: 'Attrape les fils et tire dessus.', duree: 12, puis: REPOND }, ACCROCS], feuille: [COMPRIS('As-tu compris ce que montre la feuille ?')], etoffes: [BEAU('Et les étoffes ?')], spectacle: [VITESSE('Le rythme du défilé ?')],
+      son: [SON()], fils: [BEAU('Les fils sont-ils beaux ?'), DEUX, { t: 'action', q: 'Attrape les fils et tire dessus.', duree: 12, puis: REPOND }, ACCROCS], feuille: [COMPRIS('As-tu compris ce que montre la feuille ?')], etoffes: [BEAU('Les étoffes du tisserand sont-elles belles ?')], spectacle: [VITESSE('Le rythme du défilé ?')],
     },
     lois: { jardin: [MENUS()],
       son: [SON()], menagerie: [BEAU('Cette ménagerie te semble-t-elle vivante ?'), { t: 'action', q: 'Touche l’aquarium et observe ce qui change.', duree: 12, puis: COMPRIS() }], damier: [LISIBLE],
     },
     kaleidoscope: {
-      son: [VOLUME, SON()], tube: [BEAU('Cette rosace est-elle belle ?'), { t: 'action', q: 'Fais tourner le tube, lentement, puis vite.', duree: 12, puis: REPOND }, DEUX, ACCROCS], nef: [BEAU('Et la nef ?')], lanterne: [FLUIDE],
+      son: [VOLUME, SON()], tube: [BEAU('Cette rosace est-elle belle ?'), { t: 'action', q: 'Fais tourner le tube, lentement, puis vite.', duree: 12, puis: REPOND }, DEUX, ACCROCS], nef: [BEAU('La nef de la cathédrale de poche est-elle belle ?')], lanterne: [FLUIDE],
     },
     eau: {
       son: [GRESILLE, SON('L’eau que tu entends va-t-elle avec celle que tu vois ?')], regarder: [BEAU('L’eau te paraît-elle vraie ?'), { t: 'action', q: 'Glisse vite ton doigt sur l’eau.', duree: 10, puis: REPOND }, DEUX, ACCROCS], faconner: [COMPRIS(), MENUS()],
@@ -90,7 +90,7 @@
       ouverture: [LISIBLE], son: [SON('Le bourdonnement te plaît-il ?')], fleur: [BEAU('La fleur et les abeilles sont-elles belles ?'), { t: 'action', q: 'Approche-toi d’une abeille et touche-la.', duree: 12, puis: COMPRIS('As-tu compris à quoi on joue ?') }],
     },
     refuge: {
-      ouverture: [BEAU('Cette arrivée au refuge te plaît-elle ?')], son: [VOLUME, GRESILLE, SON('Les bruits du refuge sont-ils agréables ?')], nuit: [BEAU('Et la nuit ?'), DEUX, ACCROCS], village: [{ t: 'action', q: 'Touche un animal ou un objet qui t’attire.', duree: 14, puis: COMPRIS() }],
+      ouverture: [BEAU('Cette arrivée au refuge te plaît-elle ?')], son: [VOLUME, GRESILLE, SON('Les bruits du refuge sont-ils agréables ?')], nuit: [BEAU('Le refuge, la nuit, est-il beau ?'), DEUX, ACCROCS], village: [{ t: 'action', q: 'Touche un animal ou un objet qui t’attire.', duree: 14, puis: COMPRIS() }],
     },
     artifice: {
       simple: [{ t: 'choix', q: 'Cette bombe seule, comment sonne-t-elle ?', r: ['Bien', 'Trop faible', 'Elle grésille', 'Je n’entends rien'] }],
@@ -110,8 +110,8 @@
     resonance: { visions: [ACCROCS],
       son: [VOLUME, GRESILLE, SON('Cette musique te plaît-elle ?')], ecouter: [{ t: 'etoiles', q: 'L’image suit-elle la musique ?', gauche: 'pas du tout', droite: 'parfaitement' }, COUPE], eclairer: [LISIBLE],
     },
-    sillage: { son: [GRESILLE], vue: [BEAU(), { t: 'etoiles', q: 'L’image suit-elle le son ?', gauche: 'pas du tout', droite: 'parfaitement' }] },
-    lumiere: { atelier: [COMPRIS('Comprends-tu par où commencer ?'), LISIBLE], laser: [BEAU()] },
+    sillage: { son: [GRESILLE], vue: [BEAU('L’image qui accompagne la musique est-elle belle ?'), { t: 'etoiles', q: 'L’image suit-elle le son ?', gauche: 'pas du tout', droite: 'parfaitement' }] },
+    lumiere: { atelier: [COMPRIS('Comprends-tu par où commencer ?'), LISIBLE], laser: [BEAU('La scène du laser est-elle belle ?')] },
     cymatique: {
       son: [VOLUME, GRESILLE, { t: 'choix', q: 'Cette note, à la longue…', r: ['Agréable', 'Neutre', 'Fatigante', 'Je n’entends rien'], ecoute: 3 }],
       plaque: [{ t: 'action', q: 'Change la note et regarde le sable se déplacer.', duree: 14, puis: COMPRIS('As-tu vu le lien entre le son et le dessin ?') }, MENUS()], verres: [SON('Le son des verres te plaît-il ?')],
@@ -120,12 +120,12 @@
     arachnofolies: {
       ouverture: [LISIBLE], son: [GRESILLE, SON()], epeire: [BEAU('Cette toile est-elle belle ?'), VITESSE('La vitesse de l’araignée ?'), ACCROCS], harpe: [{ t: 'action', q: 'Pince les fils de la toile comme une harpe.', duree: 12, puis: SON('Le son de la harpe te plaît-il ?') }],
     },
-    fourmiliere: { son: [SON()], terrain: [BEAU('Ce terrain te paraît-il vrai ?'), { t: 'action', q: 'Approche-toi d’une fourmi et suis-la.', duree: 14, puis: REPOND }, MENUS()], nuit: [COMPRIS('As-tu compris ce que montrent les traces ?')] },
+    fourmiliere: { son: [SON()], terrain: [BEAU('Ce terrain te paraît-il vrai ?'), { t: 'action', q: 'Touche une fourmi : la vue s’en approche et la suit.', duree: 14, puis: REPOND }, MENUS()], nuit: [COMPRIS('As-tu compris ce que montrent les traces ?')] },
     aquareve: { ouverture: [COMPRIS('Comprends-tu par où commencer ?')], peindre: [BEAU('Cette aquarelle est-elle belle ?'), VITESSE('La vitesse du pinceau ?')], pinceau: [{ t: 'action', q: 'Peins quelques traits.', duree: 15, puis: REPOND }] },
     microcosmes: { ouverture: [LISIBLE], son: [SON()], loupe: [BEAU('Ce que montre l’appareil te paraît-il vrai ?'), { t: 'action', q: 'Déplace le sujet et règle la netteté.', duree: 14, puis: COMPRIS() }, MENUS('Les commandes de l’appareil sont-elles faciles à saisir ?')], balayage: [NET] },
     laboratoire: { son: [SON()], labo: [{ t: 'action', q: 'Prends un flacon et verse-le quelque part.', duree: 18, puis: COMPRIS() }, BEAU('La paillasse te paraît-elle vraie ?')], fou: [BEAU('Et le labo du savant fou ?')] },
     cultures: { son: [SON()], moisissures: [BEAU('Ces moisissures te paraissent-elles vraies ?'), VITESSE('La vitesse de la pousse ?'), ACCROCS], cellules: [COMPRIS()] },
-    mycelium: { son: [SON()], colonie: [BEAU('Cette colonie est-elle belle ?'), VITESSE('La vitesse de la pousse ?'), DEUX, ACCROCS], combat: [COMPRIS('As-tu compris qui gagne ?')], reverie: [BEAU('Et la rêverie ?')] },
+    mycelium: { son: [SON()], colonie: [BEAU('Cette colonie est-elle belle ?'), VITESSE('La vitesse de la pousse ?'), DEUX, ACCROCS], combat: [COMPRIS('As-tu compris qui gagne ?')], reverie: [BEAU('La scène « La rêverie » du mycélium est-elle belle ?')] },
     ferrofluide: { pointes: [MENUS()], son: [SON()], table: [BEAU('Ce liquide te paraît-il vrai ?'), { t: 'action', q: 'Promène ton doigt sur le liquide.', duree: 12, puis: REPOND }], ballet: [FLUIDE, VITESSE('Le rythme du ballet ?')] },
     patatras: {
       titre: [BEAU('Cette maison donne-t-elle envie d’entrer ?')],
@@ -147,7 +147,7 @@
     grenier: {
       ouverture: [BEAU('Ce grenier donne-t-il envie d’y jouer ?')],
       depot: [MENUS('Au dépôt, arrives-tu à choisir sans chercher ?')],
-      conduite: [{ t: 'action', q: 'Accélère, freine, siffle.', duree: 14, puis: REPOND }],
+      conduite: [{ t: 'action', q: 'Les commandes du train sont en bas : pousse le curseur vers « fonce », puis touche « Frein » et « Sifflet ».', haut: true, duree: 20, puis: REPOND }],
       ovale: [{ t: 'action', q: 'Dessine un ovale sur le tapis avec ton doigt.', duree: 18, puis: { t: 'choix', q: 'La voie est-elle sortie comme tu la voulais ?', r: ['Oui', 'À peu près', 'Non'] } }],
       deraillement: [{ t: 'etoiles', q: 'Le déraillement t’a-t-il fait rire ?', gauche: 'pas du tout', droite: 'beaucoup' }],
       entier: [ACCROCS],

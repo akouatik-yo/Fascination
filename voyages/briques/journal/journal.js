@@ -930,7 +930,7 @@
         let h = '';
         const sig = le.filter((e) => e.type === 'signalement');
         h += '<h3>Signalements (' + sig.length + ')</h3>';
-        for (const e of sig) h += '<div class="s"><b>' + ech(e.module) + ' · ' + ech(e.d.choix || 'sans choix') + '</b> · ' + heure(e.at) + (e.d.mot ? '<p>« ' + ech(e.d.mot) + ' »</p>' : '') + '<div>' + details(Object.assign({}, e.d, { choix: '', mot: '' })) + '</div>' + (await figure(e.img, 'capture au moment du signalement')) + '</div>';
+        for (const e of sig) h += '<div class="s"><b>' + ech(e.module) + ' · ' + ech(e.d.choix || 'sans choix') + '</b> · ' + heure(e.at) + (e.d.mot ? '<p style="white-space:pre-wrap">« ' + ech(e.d.mot) + ' »</p>' : '') + '<div>' + details(Object.assign({}, e.d, { choix: '', mot: '' })) + '</div>' + (await figure(e.img, 'capture au moment du signalement')) + '</div>';
         if (!sig.length) h += '<p>Aucun.</p>';
         h += '<h3>Résumé par module</h3><table><tr><th>module<th>visites<th>durée mesurée (s)<th>cadence au calme (i/s)<th>image médiane (ms)<th>95e<th>99e<th>pire<th>à-coups &gt; 100 ms<th>gels &gt; 1 s<th>1re image (ms)<th>noir / unie<th>figée<th>sans effet<th>erreurs<th>contexte perdu</tr>';
         for (const m of mods) {
@@ -973,7 +973,7 @@
 
     /* ---------- signalement ---------- */
     function signaler(choix, mot, img, quand) {
-      const e = noter('signalement', Object.assign({ choix, mot: court(mot, 300) }, quand, { mediane: images ? centile(histo, 0.5, images) : null, pire: Math.round(pire) }));
+      const e = noter('signalement', Object.assign({ choix, mot: String(mot || '').trim().slice(0, 600) }, quand, { mediane: images ? centile(histo, 0.5, images) : null, pire: Math.round(pire) }));
       if (img && img.c) { envoyerImage(img.o, img.c); img = img.o.id; } else img = null;
       if (e) { e.img = img; envoyer({ t: 'mettre', magasin: 'ev', o: e }); ficher(); envoyer({ t: 'flush', n: 0 }); }
     }
@@ -1067,7 +1067,7 @@
         + '.f{background:#17141f;color:#f3ecdc;border-radius:16px;padding:14px;width:min(94vw,340px);max-height:94vh;overflow:auto;touch-action:pan-y}'
         + '.f h2{margin:0 0 8px;font-size:16px;font-weight:700}.f button{min-height:44px;border-radius:12px;border:1px solid #f3ecdc55;background:#262134;color:inherit;padding:0 12px;cursor:pointer}'
         + '.f .col{display:flex;flex-direction:column;gap:8px}.f .ch{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:8px}.f .on{background:#eb963c;color:#1a1207}'
-        + '.f input{width:100%;min-height:44px;border-radius:12px;border:1px solid #f3ecdc55;background:#0d0b12;color:inherit;padding:0 12px;margin-bottom:8px}.f p{margin:8px 0 0;font-size:13px;color:#cfc6b4}');
+        + '.f textarea{resize:none;padding-top:8px}.f input,.f textarea{width:100%;min-height:44px;border-radius:12px;border:1px solid #f3ecdc55;background:#0d0b12;color:inherit;padding:0 12px;margin-bottom:8px}.f p{margin:8px 0 0;font-size:13px;color:#cfc6b4}');
       pastille = el('button', 'p', rac); pastille.type = 'button'; pastille.setAttribute('aria-label', 'Journal d’essai');
       document.documentElement.appendChild(hote);
       // rien de ce qui touche le journal ne descend vers le module
@@ -1134,7 +1134,7 @@
         f.textContent = ''; el('h2', '', f, 'Qu’est-ce qui cloche ?');
         const ch = el('div', 'ch', f); const choisis = new Set();
         for (const n of CHOIX) { const b = bouton(ch, n, () => { if (choisis.has(n)) choisis.delete(n); else choisis.add(n); b.className = choisis.has(n) ? 'on' : ''; }); }
-        const mot = el('input', '', f); mot.type = 'text'; mot.placeholder = 'Un mot, si tu veux'; mot.maxLength = 300; mot.autocomplete = 'off';
+        const mot = el('textarea', '', f); mot.rows = 3; mot.placeholder = 'Un mot, si tu veux'; mot.maxLength = 600; mot.autocomplete = 'off';
         const c = el('div', 'col', f);
         bouton(c, 'Envoyer au journal', () => { api.signaler([...choisis].join(', '), mot.value, avant && avant.img, (avant && avant.quand) || {}); f.textContent = ''; el('h2', '', f, 'C’est noté, merci.'); setTimeout(fermer, 900); });
         bouton(c, 'Annuler', fermer);

@@ -101,6 +101,7 @@
           for (const d of l) {
             if (d.etat === 2) continue; vivants++;
             if (d.etat === 0) { if (t < d.p[0][0]) continue; d.el = document.elementFromPoint(d.x, d.y) || document.body; d.etat = 1; d.bouge = 0; pointeur(d, 'pointerdown'); tactile(d, 'touchstart'); continue; }
+            if (d.el && !d.el.isConnected) d.el = document.elementFromPoint(d.x, d.y) || document.body; // comme un vrai doigt : l'élément touché a été remplacé, la suite va à ce qui est dessous
             const q = place(d.p, t); if (q[1] !== d.x || q[2] !== d.y) { d.bouge += Math.hypot(q[1] - d.x, q[2] - d.y); d.x = q[1]; d.y = q[2]; pointeur(d, 'pointermove'); tactile(d, 'touchmove'); }
             if (t >= d.p[d.p.length - 1][0]) { pointeur(d, 'pointerup'); tactile(d, 'touchend'); d.etat = 2; if (l.length === 1 && d.bouge < 12 && d.p[d.p.length - 1][0] - d.p[0][0] < 600 && d.el.isConnected) d.el.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, composed: true, clientX: d.x, clientY: d.y, detail: 1 })); }
           }
@@ -186,10 +187,14 @@
       async info() { return { module: api.MODULE, version: api.VERSION, utile: api.utile(), maintenant: Math.round(perf()), origine: performance.timeOrigin, scene: api.nomEtape(api.ouEstOn()), qualites: api.qualites(), qualite: api.etatQualite(), definition: api.definition(), contexte: api.contexte() }; },
       async attendreImage(o) { const t = perf(), f = t + o.max; while (!api.utile() && perf() < f && !annule) await attendre(150); const p = await preparation(t, null); await attendre(o.apres || 1200); return Object.assign(await ordres.info(), { m: api.depart(), attente: p }); },
       async mesurer(o) { const s = api.sonde(), f = perf() + o.ms; while (perf() < f && !annule) await attendre(Math.min(100, Math.max(5, f - perf()))); return { m: s.fin(), scene: api.nomEtape(api.ouEstOn()) }; },
+      /* la preuve qu'une scène est vraiment là (un toucher peut ne rien ouvrir sans que rien ne manque dans la page) */
+      async attendreElement(o) { const f = perf() + o.max; for (;;) { const e = document.querySelector(o.s); if (e && (o.t ? net(e.textContent).includes(net(o.t)) : api.visibleEl(e))) return { la: true }; if (perf() > f || annule) return { la: false }; await attendre(200); } },
+      /* un curseur natif ne suit pas un doigt de synthèse : sa valeur est posée, puis annoncée comme le ferait la personne */
+      async regler(o) { const e = document.querySelector(o.s); if (!e) return { absent: true }; e.value = o.v; e.dispatchEvent(new Event('input', { bubbles: true })); e.dispatchEvent(new Event('change', { bubbles: true })); return { v: e.value }; },
       async compter(o) { const l = chercher(o.c); return { n: l.length, noms: l.slice(0, 40).map((x) => x.nom) }; },
       async toucher(o) {
         const x = await trouver(o.c); if (!x) return { absent: true };
-        if (!o.permis && x.nom && INTERDIT.test(net(x.nom))) return { interdit: true, texte: x.nom };
+        if (!o.permis && x.nom && INTERDIT.test(net(x.nom).replace(/\bsans (enregistrer|garder)\b/g, ''))) return { interdit: true, texte: x.nom };
         const s = api.sonde(), t = perf(), fin = [], r = { texte: x.nom }, avantP = JSON.stringify(annonce());
         const p = toucherEl(x.el, x.xy); let premiere = 0; const releve = async (a) => { await attendre(Math.max(0, a - (perf() - t))); api.ouvrirFenetre(); await image(); await image(); await image(); try { fin.push([Math.round(perf() - t), api.nettete()]); } catch (e) { /* */ } };
         Object.assign(r, await p); if (api.touchersMuets) r.texte = (r.texte || '') + ' (toucher de synthèse)'; api.vraiRAF(() => api.vraiRAF(() => { premiere = Math.round(perf() - t); }));
@@ -273,13 +278,13 @@
 
   /* ---------- un parcours mis à plat : une liste d'étapes numérotées, la même à chaque lecture (c'est ce qui permet de reprendre) */
   const TOUS = ['lent', 'vif', 'pince', 'long', 'rafale'], LEGERS = ['lent', 'vif'];
-  const REGLAGES = [{ niveau: 'basse', echelle: 1 }, { niveau: 'moyenne', echelle: 1 }, { niveau: 'haute', echelle: 1 }, { niveau: 'moyenne', echelle: 0.75 }, { niveau: 'moyenne', echelle: 0.5 }];
+  const REGLAGES = [{ niveau: 'moyenne', echelle: 1 }, { niveau: 'haute', echelle: 1 }, { niveau: 'moyenne', echelle: 0.75 }];
   const COUT = { lent: 3.2, vif: 2.9, pince: 2.6, long: 1.9, rafale: 2.2 };
   function etapes(P) {
     const l = []; const mettre = (o) => { o.i = l.length; l.push(o); };
     for (const M of P.modules) {
       const Q = QUESTIONS[M.m + (M.hash ? '#' + M.hash : '')] || {}, base0 = { m: M.m, hash: M.hash || '', titre: M.titre || M.m };
-      const poser = (cle) => { for (const q of Q[cle] || []) mettre(Object.assign({}, base0, { op: q.t === 'comparer' ? 'comparer' : 'carte', nom: q.q, cle, q, est: q.t === 'comparer' ? 22 : q.t === 'action' ? 20 : 9 + (q.ecoute || 0), bonus: !!q.bonus })); };
+      const poser = (cle, sujet) => { for (const q of Q[cle] || []) mettre(Object.assign({}, base0, { op: q.t === 'comparer' ? 'comparer' : 'carte', nom: q.q, cle, sujet: sujet || '', q, est: q.t === 'comparer' ? 22 : q.t === 'action' ? 20 : 9 + (q.ecoute || 0), bonus: !!q.bonus })); };
       const boutique = M.m === 'boutique';
       if (!boutique) { mettre(Object.assign({}, base0, { op: 'ouvrir', nom: 'ouverture à froid', cle: 'ouverture', max: (M.max || 30) * 1000, repos: M.repos || 6, est: 9 + (M.repos || 6) })); poser('ouverture'); }
       const sonner = () => { mettre(Object.assign({}, base0, { op: 'son', nom: 'le son', cle: 'son', cible: M.son === true ? null : M.son, gestes: M.sonGestes || [], repos: 5, est: 9 })); poser('son'); };
@@ -288,7 +293,7 @@
         if (s.spectacle) {
           mettre(Object.assign({}, base0, { op: 'scene', nom: s.nom || 'spectacle', cle: s.cle || 'spectacle', cible: s.spectacle, avant: s.avant, repos: 10, gestes: [], est: 14, bonus: !!s.bonus }));
           for (let k = 2; k <= (s.n || 5); k++) mettre(Object.assign({}, base0, { op: 'scene', nom: (s.nom || 'spectacle') + ' · tableau ' + k, cible: s.suivant || { s: '.voy-suivant' }, vite: true, repos: 10, gestes: [], est: 13, bonus: k > 3 || !!s.bonus }));
-          poser(s.cle || 'spectacle'); if (s.quitter !== null) mettre(Object.assign({}, base0, { op: 'quitter', nom: 'fin du spectacle', cible: s.quitter || { s: '.voy-quitter' }, est: 2, muette: true }));
+          poser(s.cle || 'spectacle', s.nom); if (s.quitter !== null) mettre(Object.assign({}, base0, { op: 'quitter', nom: 'fin du spectacle', cible: s.quitter || { s: '.voy-quitter' }, est: 2, muette: true }));
           continue;
         }
         if (s.flou || s.muet) {
@@ -297,10 +302,11 @@
           continue;
         }
         const g = s.g === 'tout' ? TOUS : Array.isArray(s.g) ? s.g : s.g === 'rien' ? [] : LEGERS, cle = s.cle || s.nom || s.t || s.s;
-        mettre(Object.assign({}, base0, { op: s.op || 'scene', nom: s.nom || s.t || s.s || cle, cle, deja: !!s.deja, toujours: !!s.toujours, cible: s.ici ? null : s.cible || (s.t ? { t: s.t, s: s.dans || s.s } : s.s ? { s: s.s, i: s.i } : null), lieu: s.lieu, point: s.point, avant: s.avant, apres: s.apres, xy: s.xy, repos: s.repos || 6, gestes: g, est: 4.5 + (s.repos || 6) + g.reduce((a, k) => a + COUT[k], 0) + (s.avant ? 2 * s.avant.length : 0), bonus: !!s.bonus }));
-        if (s.qualites) for (const r of REGLAGES) mettre(Object.assign({}, base0, { op: 'reglage', nom: (s.nom || s.t || cle) + ' · qualité ' + r.niveau + ' ×' + String(r.echelle).replace('.', ','), scene: s.nom || s.t || cle, cle: null, reglage: r, est: 7.5, bonus: r.echelle === 0.5 || r.niveau === 'haute' }));
+        mettre(Object.assign({}, base0, { op: s.op || 'scene', nom: s.nom || s.t || s.s || cle, cle, deja: !!s.deja, toujours: !!s.toujours, cible: s.ici ? null : s.cible || (s.t ? { t: s.t, s: s.dans || s.s } : s.s ? { s: s.s, i: s.i } : null), lieu: s.lieu, point: s.point, avant: s.avant, apres: s.apres, xy: s.xy, repos: s.repos || 6, gestes: g, est: 4.5 + (s.repos || 6) + (s.delai > 30000 ? s.delai / 1000 : 0) + g.reduce((a, k) => a + COUT[k], 0) + (s.avant ? 2 * s.avant.length : 0), bonus: !!s.bonus, regler: s.regler, preuve: s.preuve, texte: s.texte, delai: s.delai, echec: s.echec, attend: s.attend }));
+        poser(cle, s.nom || s.t || cle); // les avis d'abord : la mesure des qualités est longue, et l'on peut arrêter avant sa fin
+        if (s.qualites) for (const r of REGLAGES) mettre(Object.assign({}, base0, { op: 'reglage', nom: (s.nom || s.t || cle) + ' · qualité ' + r.niveau + ' ×' + String(r.echelle).replace('.', ','), scene: s.nom || s.t || cle, cle: null, de: cle, reglage: r, est: 4.5, bonus: r.niveau === 'haute' }));
         if (s.qualites) mettre(Object.assign({}, base0, { op: 'liberer', nom: 'qualité rendue au module', est: 1.5, muette: true }));
-        poser(cle); if (M.son && M.sonApres && s === M.scenes[0]) sonner(); // le bouton du son n'apparaît qu'une fois entré
+        if (M.son && M.sonApres && s === M.scenes[0]) sonner(); // le bouton du son n'apparaît qu'une fois entré
       }
       if (!boutique) { poser('fin'); }
       mettre(Object.assign({}, base0, { op: 'carte', nom: 'bilan', cle: 'bilan', q: { t: 'bilan', q: 'Tu y reviendrais ?' }, est: 8 }));
@@ -320,8 +326,8 @@ button.fort{background:#eb963c;color:#1a1207;border-color:#eb963c;font-weight:70
 .b{position:fixed;display:flex;align-items:center;gap:4px;background:rgba(18,15,26,.74);color:#f3ecdc;border-radius:14px;padding:2px 2px 2px 8px}
 .b span{width:118px;font-size:10.5px;line-height:1.25;overflow:hidden;text-overflow:ellipsis;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}.b button{font-size:12px;min-height:40px;min-width:40px;border-radius:12px;padding:0 9px;border:0;background:#ffffff1c;flex:none}
 .c{position:fixed;left:50%;bottom:10px;transform:translateX(-50%);width:min(96vw,720px);background:rgba(18,15,26,.93);color:#f3ecdc;border-radius:20px;padding:12px 14px;box-shadow:0 6px 30px #000a}
-.c h2,.v h2{margin:0 0 8px;font-size:17px;font-weight:700}.r{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.r+.r{margin-top:8px}.et button{font-size:27px;padding:0;width:56px;height:52px;color:#eb963c;background:#262134}.et button.on{color:#1a1207;background:#eb963c}
-.fil{height:3px;background:#eb963c;border-radius:2px;transform-origin:left;margin:8px 0 0}input[type=text]{flex:1 1 200px;min-height:48px;border-radius:14px;border:1px solid #f3ecdc55;background:#0d0b12;color:inherit;padding:0 12px}
+.c{max-height:calc(100vh - 16px);overflow:auto}.c .sujet{display:block;font-size:12px;color:#cfc6b4;margin:0 0 2px}.c h2,.v h2{margin:0 0 8px;font-size:17px;font-weight:700}.r{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.r+.r{margin-top:8px}.et button{font-size:27px;padding:0;width:56px;height:52px;color:#eb963c;background:#262134}.et button.on{color:#1a1207;background:#eb963c}
+.fil{height:3px;background:#eb963c;border-radius:2px;transform-origin:left;margin:8px 0 0}textarea{flex:1 1 100%;min-height:84px;border-radius:14px;border:1px solid #f3ecdc55;background:#0d0b12;color:inherit;padding:8px 12px;resize:none;user-select:text}
 .v{position:fixed;inset:0;background:#0f0c16;color:#f3ecdc;overflow:auto;padding:16px max(16px,calc(50vw - 480px)) 40px;touch-action:pan-y}.v p{margin:6px 0 12px;color:#cfc6b4}.v h2{font-size:21px}.v h3{margin:18px 0 8px;font-size:15px;font-weight:700}
 .p{display:flex;gap:12px;align-items:center;border:1px solid #f3ecdc2a;border-radius:16px;padding:10px 12px;margin:8px 0;background:#1a1624}.p b{font-size:22px;width:30px;text-align:center;color:#eb963c}.p div{flex:1;min-width:0}.p strong{display:block;font-weight:700}.p small{color:#cfc6b4;font-size:13px;display:block}`);
     document.documentElement.appendChild(hote);
@@ -351,7 +357,12 @@ button.fort{background:#eb963c;color:#1a1207;border-color:#eb963c;font-weight:70
       cacher(oui) { hote.style.visibility = oui ? 'hidden' : ''; },
       bandeau(oui) { if (bandeau) { bandeau.remove(); bandeau = null; } if (!oui) return; bandeau = el('div', 'b', R); texte = el('span', '', bandeau); const d = el('button', '', bandeau, 'Un défaut'); d.setAttribute('aria-label', 'J’ai vu un défaut'); d.addEventListener('click', () => robot.defaut()); const a = el('button', '', bandeau, 'Arrêter'); a.addEventListener('click', () => robot.arreter()); bandeau.style.cssText = COINS[coin]; },
       dire(t) { if (texte && texte.textContent !== t) texte.textContent = t; },
-      carte() { fermer(); ouvert = el('div', 'c', R); return ouvert; }, volet() { fermer(); ouvert = el('div', 'v', R); return ouvert; },
+      carte() { fermer(); ouvert = el('div', 'c', R); return ouvert; },
+      /* la carte se met du côté qui cache le moins de boutons du module (ceux dont on demande justement de se servir) */
+      placer(c, zones, haut) {
+        const r = c.getBoundingClientRect(), cache = (y) => (zones || []).reduce((s, [x, zy, w, h]) => s + Math.max(0, Math.min(r.right, x + w) - Math.max(r.left, x)) * Math.max(0, Math.min(y + r.height, zy + h) - Math.max(y, zy)), 0);
+        if (haut || cache(8) < 0.6 * cache(innerHeight - r.height - 10)) { c.style.top = '8px'; c.style.bottom = 'auto'; }
+      }, volet() { fermer(); ouvert = el('div', 'v', R); return ouvert; },
       visible(v) { hote.style.display = v ? 'block' : 'none'; }, monter() { document.documentElement.appendChild(hote); },
     };
   })();
@@ -360,14 +371,18 @@ button.fort{background:#eb963c;color:#1a1207;border-color:#eb963c;font-weight:70
   /* ---------- une carte : rend { … } avec la réponse, ou { sans: true } (délai), { passe: true } */
   function carte(q, delai, options) {
     return new Promise((fin) => {
-      const c = ui.carte(), el = ui.el, t0 = perf(), rep = {}; let clos = false, base0 = perf(), gele = false, mot = null;
-      const rendre = (o) => { if (clos) return; clos = true; clearInterval(minuteur); if (mot && mot.value.trim()) o.mot = api.court(mot.value, 300); o.apres = Math.round((perf() - t0) / 100) / 10; ui.fermer(); if (NATIF) try { vusNatif = NATIF.touchers(); } catch (x) { /* */ } fin(o); };
+      const c = ui.carte(), el = ui.el, t0 = perf(), rep = {}; let clos = false, base0 = perf(), mot = null;
+      const rendre = (o) => { if (clos) return; clos = true; clearInterval(minuteur); if (mot && mot.value.trim()) o.mot = mot.value.trim().slice(0, 600); robot.redaction(false); o.apres = Math.round((perf() - t0) / 100) / 10; ui.fermer(); if (NATIF) try { vusNatif = NATIF.touchers(); } catch (x) { /* */ } fin(o); };
       robot.clore = () => rendre({ coupe: true });
       const vif = () => { base0 = perf(); };
       c.addEventListener('pointerdown', vif);
+      if (q.sujet) el('small', 'sujet', c, q.sujet);
       el('h2', '', c, q.q);
       const boutons = el('div', 'r' + (/etoiles|bilan/.test(q.t) ? ' et' : ''), c), bas = el('div', 'r', c);
-      const ajouterMot = () => { const b = el('button', 'leger', bas, 'Ajouter un mot'); b.addEventListener('click', () => { b.remove(); mot = el('input', '', bas); mot.type = 'text'; mot.maxLength = 300; mot.placeholder = 'Un mot, si tu veux'; mot.autocomplete = 'off'; mot.addEventListener('focus', () => { gele = true; }); mot.addEventListener('blur', () => { gele = false; vif(); }); const ok = el('button', 'fort', bas, 'Valider'); ok.addEventListener('click', () => rendre(Object.assign({ valide: true }, rep))); mot.focus(); }); };
+      const ajouterMot = () => { const b = el('button', 'leger', bas, 'Ajouter un mot'); b.addEventListener('click', () => { b.remove();
+        // on écrit : plus de délai, le temps du parcours s'arrête, et la carte monte (le clavier prend le bas de l'écran)
+        robot.redaction(true); fil.style.display = 'none'; c.style.top = '8px'; c.style.bottom = 'auto';
+        mot = el('textarea', '', bas); mot.rows = 3; mot.maxLength = 600; mot.placeholder = 'Écris ce que tu veux'; mot.autocomplete = 'off'; mot.addEventListener('input', vif); const ok = el('button', 'fort', bas, 'Valider'); ok.addEventListener('click', () => rendre(Object.assign({ valide: true }, rep))); mot.focus(); }); };
       if (q.t === 'etoiles' || q.t === 'bilan') {
         for (let n = 1; n <= 5; n++) { const b = el('button', '', boutons, '★'); b.setAttribute('aria-label', n + (n > 1 ? ' étoiles' : ' étoile')); b.addEventListener('click', () => { rep.etoiles = n; [...boutons.children].forEach((x, k) => { x.className = k < n ? 'on' : ''; }); if (!mot) setTimeout(() => rendre(Object.assign({}, rep)), 350); }); }
         if (q.gauche || q.droite) el('span', 'leg', boutons, '1 : ' + (q.gauche || '') + ' · 5 : ' + (q.droite || ''));
@@ -380,8 +395,10 @@ button.fort{background:#eb963c;color:#1a1207;border-color:#eb963c;font-weight:70
       } else if (q.t === 'message') { for (const [r, v, fort] of q.r) { const b = el('button', fort ? 'fort' : '', boutons, r); b.addEventListener('click', () => rendre({ choix: v })); } }
       if (q.t !== 'message') { if (q.t !== 'action') ajouterMot(); const p = el('button', 'leger', bas, 'Passer'); p.addEventListener('click', () => rendre({ passe: true })); }
       const fil = el('div', 'fil', c);
-      const minuteur = setInterval(() => { if (perf() - t0 > 120000) return rendre(Object.assign({ sans: !rep.etoiles && !rep.choix }, rep)); if (gele) return; // deux minutes au plus, quoi qu'il arrive
+      const minuteur = setInterval(() => { if (mot) { if (perf() - base0 > 600000) rendre(Object.assign({}, rep)); return; } // un mot en cours n'est jamais coupé (dix minutes sans une lettre : la personne est partie)
+        if (perf() - t0 > 120000) return rendre(Object.assign({ sans: !rep.etoiles && !rep.choix }, rep)); // deux minutes au plus, sans écriture
         const k = 1 - (perf() - base0) / delai; fil.style.transform = 'scaleX(' + Math.max(0, k).toFixed(3) + ')'; if (k <= 0) rendre(rep.etoiles || rep.choix ? Object.assign({}, rep) : { sans: true }); }, 250);
+      ui.placer(c, options && options.zones, q.haut);
       if (options && options.surPret) options.surPret(rendre);
     });
   }
@@ -389,10 +406,12 @@ button.fort{background:#eb963c;color:#1a1207;border-color:#eb963c;font-weight:70
   /* ---------- le robot */
   const robot = {};
   let S = null, E = [], P = null, enMarche = false, pause = null, attenteDefaut = false, gesteFin = 0, arret = false, etapeA = 0, horloge = 0, abandonEtape = null, carteOuverte = false, verrou = null;
-  const arrete = () => pause || attenteDefaut; // le temps ne compte pas
+  let redaction = false; // un mot en cours d'écriture
+  const arrete = () => pause || attenteDefaut || redaction; // le temps ne compte pas
   const actif = () => (S ? S.actif + (arrete() ? 0 : perf() - etapeA) : 0);
   const compter = () => { if (!arrete()) S.actif += perf() - etapeA; etapeA = perf(); };
   const chien = (ms, f) => { let reste = ms; const id = setInterval(() => { if (!arrete() && (reste -= 250) <= 0) { clearInterval(id); f(); } }, 250); return () => clearInterval(id); }; // un délai qui attend pendant les pauses
+  robot.redaction = (v) => { if (!S || v === redaction) return; if (v) { compter(); redaction = true; } else { redaction = false; etapeA = perf(); } };
   /* un geste du pilote : il attend la fin d'une pause, d'un défaut ou d'une carte, et le bandeau s'ôte de son chemin */
   VJ.garde = {
     async ouvrir(pts, zones) {
@@ -482,10 +501,13 @@ button.fort{background:#eb963c;color:#1a1207;border-color:#eb963c;font-weight:70
         r.texte = x.texte; r.scene = x.scene; r.reaction = x.reaction; if (x.attente) r.attente = x.attente; if (x.couvert) r.constats.push({ type: 'recouvert', texte: 'le bouton « ' + x.texte + ' » n’était pas atteignable au doigt (' + (x.couvert === 'invisible' ? 'invisible' : 'dessus : ' + x.couvert) + ')' });
         r.phases.push({ nom: 'arrivée', m: x.m }); r.nettete = x.nettete; const f = flou(x.nettete); if (f) r.constats.push({ type: 'floue', texte: f });
       }
+      if (e.regler) await ordonner(e, 'regler', e.regler, 20000);
+      if (e.attend) robot.dire(e.attend);
+      if (e.preuve && !(await ordonner(e, 'attendreElement', { s: e.preuve, t: e.texte, max: e.delai || 8000 }, (e.delai || 8000) + 20000)).la) { r.etat = 'introuvable'; r.texte = e.echec || 'la scène ne s’est pas ouverte'; r.photo = await photographier(e); return; }
       await reposer(e, r); await gestes(e, r);
     },
     async son(e, r) {
-      if (e.cible) { const x = await ordonner(e, 'sonner', { c: e.cible }, BLOQUE); r.texte = x.avant ? 'le module sonnait déjà' : x.absent ? 'bouton du son introuvable' : 'touché : ' + x.texte; if (x.absent) r.constats.push({ type: 'son', texte: r.texte }); }
+      if (e.cible) { const x = await ordonner(e, 'sonner', { c: e.cible }, BLOQUE); if (x.absent && !x.avant) r.etat = 'introuvable'; r.texte = x.avant ? 'le module sonnait déjà' : x.absent ? 'bouton du son introuvable' : 'touché : ' + x.texte; if (x.absent) r.constats.push({ type: 'son', texte: r.texte }); }
       if (S.options.allure >= 0.15) for (const g of e.gestes || []) await ordonner(e, 'gester', { g, xy: e.xy }, BLOQUE);
       const m = (await ordonner(e, 'mesurer', { ms: Math.max(1500, T(e.repos * 1000)) }, e.repos * 1000 + BLOQUE)).m; r.phases.push({ nom: 'écoute', m });
       const tu = (x) => !x.son || !/running/.test(x.son.etat || '') || x.son.silence > 90; if (!tu(m)) return;
@@ -495,9 +517,10 @@ button.fort{background:#eb963c;color:#1a1207;border-color:#eb963c;font-weight:70
     },
     async quitter(e, r) { const x = await ordonner(e, 'toucher', { c: Object.assign({ max: 800 }, e.cible), min: T(800), max: T(2500), permis: true }, 20000); if (x.absent) await ordonner(e, 'ranger', {}, 20000); r.muette = true; },
     async reglage(e, r) {
-      const f = await ordonner(e, 'forcer', { r: e.reglage, ms: T(1500) }, BLOQUE), m = await ordonner(e, 'mesurer', { ms: T(4500) }, BLOQUE);
-      r.reglage = e.reglage; r.scene = e.scene; r.phases.push({ nom: 'repos', m: m.m }); r.qualite = f.qualite; r.definition = f.definition; r.juge = f.juge;
-      if (!f.juge && (e.reglage.echelle === 1 && e.reglage.niveau !== 'moyenne')) { r.etat = 'sans objet'; r.texte = 'pas de juge de qualité commun dans ce module'; }
+      const f = await ordonner(e, 'forcer', { r: e.reglage, ms: T(1000) }, BLOQUE);
+      r.reglage = e.reglage; r.scene = e.scene; r.qualite = f.qualite; r.definition = f.definition; r.juge = f.juge;
+      if (!f.juge && e.reglage.echelle === 1) { r.etat = 'sans objet'; r.texte = 'pas de juge de qualité commun dans ce module'; return; }
+      r.phases.push({ nom: 'repos', m: (await ordonner(e, 'mesurer', { ms: T(3000) }, BLOQUE)).m });
       r.photo = await photographier(e);
     },
     async liberer(e, r) { await ordonner(e, 'forcer', { r: null, ms: T(800) }, BLOQUE); r.muette = true; },
@@ -546,13 +569,15 @@ button.fort{background:#eb963c;color:#1a1207;border-color:#eb963c;font-weight:70
     if (q.t !== 'bilan' && (await base.lire('repondu:' + cle).catch(() => null))) { r.etat = 'déjà répondu'; return; }
     for (const c of [].concat(q.avant || [])) { const x = await ordonner(e, 'toucher', { c, min: T(500), max: T(1500) }, 20000); if (x.absent) r.constats.push({ type: 'préparation', texte: 'bouton introuvable avant la question : ' + (c.t || c.s) }); }
     if (q.ecoute) { robot.dire('Écoute quelques secondes…'); await attendre(T(q.ecoute * 1000)); }
+    const sujet = e.titre + (e.sujet ? ' › ' + e.sujet : ''), avecSujet = (x) => Object.assign({ sujet }, x, x.t === 'bilan' ? { q: 'Tu y reviendrais, à « ' + e.titre + ' » ?', sujet: '' } : {});
+    const zones = async () => { const z = await ordonner(e, 'zones', {}, 4000).catch(() => null), f = ici(e) ? null : cadre(), b = f ? f.getBoundingClientRect() : { left: 0, top: 0 }; return ((z && z.zones) || []).map(([x, y, w, h]) => [x + b.left, y + b.top, w, h]); };
     carteOuverte = true;
     try {
       if (q.t === 'action') {
         const ms = (q.duree || 12) * 1000; let finir; const mesure = ordonner(e, 'ecouter', { ms: T(ms) }, ms + BLOQUE).then((x) => { r.gestePersonne = x; if (finir) finir({ temps: true }); }).catch(() => { if (finir) finir({ temps: true }); });
-        r.reponse = await carte(q, T(ms) + 2000, { surPret: (f) => { finir = f; } }); if (r.reponse.passe || r.reponse.fait) ordonner(e, 'annuler', {}).catch(() => {}); await mesure; r.phases.push({ nom: 'tes gestes', m: r.gestePersonne && r.gestePersonne.m }); if (r.gestePersonne) delete r.gestePersonne.m;
-        if (q.puis && !r.reponse.passe && !arret) { r.suite = q.puis.q; r.suiteReponse = await carte(q.puis, T(QUESTION)); }
-      } else r.reponse = await carte(q, T(QUESTION));
+        r.reponse = await carte(avecSujet(q), T(ms) + 2000, { surPret: (f) => { finir = f; }, zones: await zones() }); if (r.reponse.passe || r.reponse.fait) ordonner(e, 'annuler', {}).catch(() => {}); await mesure; r.phases.push({ nom: 'tes gestes', m: r.gestePersonne && r.gestePersonne.m }); if (r.gestePersonne) delete r.gestePersonne.m;
+        if (q.puis && !r.reponse.passe && !arret) { r.suite = q.puis.q; r.suiteReponse = await carte(avecSujet(q.puis), T(QUESTION), { zones: await zones() }); }
+      } else r.reponse = await carte(avecSujet(q), T(QUESTION), { zones: await zones() });
     } finally { carteOuverte = false; robot.clore = null; }
     const v = r.reponse; if (v && (v.etoiles || v.choix || v.fait)) await base.ecrire('repondu:' + cle, Date.now()).catch(() => {});
     if (v && v.defaut) await robot.defaut(e);
@@ -604,12 +629,16 @@ button.fort{background:#eb963c;color:#1a1207;border-color:#eb963c;font-weight:70
         if (pause) { await pause.p; continue; }
         if (attenteDefaut) { await attendre(200); continue; }
         const e = E[S.i], r = { id: S.run + '/' + String(S.i).padStart(3, '0'), i: S.i, m: e.m, hash: e.hash, titre: e.titre, op: e.op, nom: e.nom, cle: e.cle || '', etat: 'ok', phases: [], constats: [], t: Date.now(), a: Math.round(actif() / 1000) };
-        const suite = async () => { S.enCours = null; S.i++; compter(); if (!r.muette) await base.mettre('etapes', r); await sauver(); };
+        const suite = async () => {
+          // ce qui n'a pas été vu (bouton introuvable, faute de temps, page muette) ne fait l'objet d'aucune question
+          if (e.cle && /ouvrir|scene|son|alterner|lieu|point/.test(e.op)) { const k = e.m + '#' + e.hash + '|' + e.cle; S.ratees = S.ratees || {}; if (/introuvable|temps|sauté|bloquée|plantage|erreur/.test(r.etat)) S.ratees[k] = true; else delete S.ratees[k]; }
+          S.enCours = null; S.i++; compter(); if (!r.muette) await base.mettre('etapes', r); await sauver(); };
         const question = /carte|comparer/.test(e.op);
         if (!present(e)) { r.etat = 'absent'; r.texte = 'module absent de cette version'; if (e.op !== 'ouvrir') r.muette = true; await suite(); continue; }
         if (question && !S.options.questions) { r.muette = true; await suite(); continue; }
         if ((S.plantages[e.m] || 0) >= 2 && e.op !== 'fermer') { r.etat = 'sauté'; r.texte = 'module arrêté deux fois'; if (question) r.muette = true; await suite(); continue; }
-        if (S.introuvables && S.introuvables[e.m] && e.op === 'reglage' && S.introuvables[e.m] === e.scene) { r.etat = 'sauté'; r.texte = 'scène non ouverte'; await suite(); continue; }
+        const vise = question ? e.cle : e.op === 'reglage' ? e.de : '';
+        if (vise && vise !== 'bilan' && vise !== 'fin' && (S.ratees || {})[e.m + '#' + e.hash + '|' + vise]) { r.etat = 'sauté'; r.texte = 'scène non ouverte'; if (question) r.muette = true; await suite(); continue; }
         /* le temps : une étape doit tenir avant la fin douce ; une étape secondaire cède la place si les suivantes en ont besoin */
         const reste = DOUX - actif(), a = T(e.est * 1000), apres = T(1000 * E.slice(S.i + 1).filter((x) => !x.bonus && present(x) && !(/carte|comparer/.test(x.op) && !S.options.questions)).reduce((s, x) => s + x.est, 0));
         if (e.op !== 'fermer' && (reste < (question ? T(QUESTION) + 3000 : a) || (e.bonus && reste < a + apres))) { r.etat = 'temps'; r.texte = 'pas faite, faute de temps'; if (question || /liberer|quitter/.test(e.op)) r.muette = true; await suite(); continue; }
@@ -622,7 +651,6 @@ button.fort{background:#eb963c;color:#1a1207;border-color:#eb963c;font-weight:70
           while (attenteDefaut) await attendre(200);
           if ((pause || e.derange) && !question && !e.repris) { e.repris = true; e.derange = false; if (pause) await pause.p; if (!arret) { S.photos++; continue; } } // dérangée par un toucher : on la rejoue une fois
           if (!r.muette) { const c = await ordonner(e.op === 'fermer' ? { m: 'boutique' } : e, 'constats', {}, 15000); r.constats.push(...c.l); if (c.son) r.moteurSon = c.son; r.qualite = r.qualite || c.qualite; r.definition = r.definition || c.definition; }
-          if (r.etat === 'introuvable') (S.introuvables = S.introuvables || {})[e.m] = e.nom;
           if (r.etat === 'ok' && arret) r.etat = S.coupe ? 'temps' : 'arrêtée';
         } catch (x) {
           abandonEtape = null; const mot = String(x && x.message || x);
@@ -761,7 +789,7 @@ button.fort{background:#eb963c;color:#1a1207;border-color:#eb963c;font-weight:70
     if (avis.length) { h += '<h2>Tes réponses (' + avis.length + ')</h2><table><tr><th>module<th>étape mesurée juste avant<th>mesure<th>question<th>réponse<th>le son à ce moment<th>gestes relevés</tr>'; for (const r of avis) { const x = avant(r), m = x && phase(x, 'repos'), g = r.gestePersonne; h += '<tr><td>' + ech(r.titre) + '<td>' + ech(x ? x.nom : '') + '<td class="' + (x ? C[x.verdict] : 'g') + '">' + (m ? m.ips + ' i/s, pire ' + m.pire + ' ms' : '–') + '<td>' + ech(r.question) + (r.suite ? '<br>puis : ' + ech(r.suite) : '') + '<td><b>' + ech(enNote(r.reponse)) + (r.suiteReponse ? '<br>' + ech(enNote(r.suiteReponse)) : '') + '</b>' + (r.reponse && r.reponse.prefere ? '<br><small>montré : ' + ech(r.montre.map((q) => q.niveau + ' ×' + nb(q.echelle || 1)).join(' puis ')) + '. Préférée : ' + ech(r.reponse.prefere.niveau + ' ×' + nb(r.reponse.prefere.echelle || 1)) + '</small>' : '') + '<td>' + sonDe(r, x) + '<td>' + (g ? ech(g.touchers + ' touchers, premier à ' + (g.premier == null ? '–' : nb((g.premier / 1000).toFixed(1)) + ' s') + ', ' + g.glisses + ' glissés, ' + g.longs + ' appuis longs, ' + g.doigts + ' doigt(s), ' + g.vitesse + ' px/s au plus') : '') + '</tr>'; } h += '</table>'; }
     const des = []; for (const r of avis) for (const v of [r.reponse, r.suiteReponse]) if (v && v.etoiles) { const x = avant(r); if (x && x.verdict === 1 && v.etoiles <= 2) des.push([r, x, v, 'mesure bonne, note basse']); if (x && x.verdict === 3 && v.etoiles >= 4) des.push([r, x, v, 'mesure mauvaise, note haute']); }
     if (avis.length) { h += '<h2>Désaccords entre la mesure et l’avis</h2>' + (des.length ? '<table><tr><th>module<th>étape<th>désaccord<th>question<th>note</tr>' + des.map(([r, x, v, t]) => '<tr><td>' + ech(r.titre) + '<td>' + ech(x.nom) + '<td>' + t + '<td>' + ech(r.question) + '<td>' + enNote(v) + '</tr>').join('') + '</table>' : '<p>Aucun.</p>'); }
-    if (defauts.length) { h += '<h2>Défauts vus en direct (' + defauts.length + ')</h2>'; for (const d of defauts) h += '<div class="d"><b>' + ech(d.m) + ' › ' + ech(d.etape) + '</b> · ' + ech(d.choix.join(', ') || 'sans précision') + ' · ' + heure(d.t) + (d.mot ? '<p>« ' + ech(d.mot) + ' »</p>' : '') + '<div><small>' + ech([d.scene, d.qualite, d.definition].filter(Boolean).join(' · ')) + '</small></div>' + (await figure(d.photo)) + '</div>'; }
+    if (defauts.length) { h += '<h2>Défauts vus en direct (' + defauts.length + ')</h2>'; for (const d of defauts) h += '<div class="d"><b>' + ech(d.m) + ' › ' + ech(d.etape) + '</b> · ' + ech(d.choix.join(', ') || 'sans précision') + ' · ' + heure(d.t) + (d.mot ? '<p style="white-space:pre-wrap">« ' + ech(d.mot) + ' »</p>' : '') + '<div><small>' + ech([d.scene, d.qualite, d.definition].filter(Boolean).join(' · ')) + '</small></div>' + (await figure(d.photo)) + '</div>'; }
     const chauds = L.filter((r) => r.appareil && r.op === 'fermer'); if (chauds.length) h += '<h2>L’appareil au fil du parcours</h2><table><tr><th>après<th>à<th>mémoire libre (Mo)<th>mémoire de l’application (Mo)<th>chaleur<th>batterie</tr>' + chauds.map((r) => '<tr><td>' + ech(r.titre) + '<td>' + dureeTexte(r.a * 1000) + '<td>' + nb(r.appareil.memLibre) + '<td>' + nb(r.appareil.app) + '<td>' + nb(r.appareil.chaleur) + '<td>' + nb(r.appareil.batterie) + ' %, ' + nb(r.appareil.temp) + ' °C</tr>').join('') + '</table>';
     /* le détail */
     h += '<h2>Étape par étape</h2>' + (laissees ? '<p><small>' + laissees + ' captures laissées de côté pour alléger le fichier.</small></p>' : '');

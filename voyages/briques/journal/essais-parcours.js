@@ -10,7 +10,9 @@
      g : 'tout' (glissé lent et vif, pincement, appui long, rafale), 'leger' (les deux glissés, par défaut), 'rien', ou une liste
      deja : true → bouton absent = la scène est arrivée toute seule (la fratrie, au bout de 24 s) : on la mesure quand même
      toujours : true → les cibles `avant` sont touchées même si la cible est déjà dans la page (elle y est, mais sous une fiche)
-     qualites : true → la scène est mesurée à cinq réglages (basse, moyenne, haute ; moyenne ×0,75 et ×0,5) · repos : secondes · bonus : true
+     qualites : true → après ses questions, la scène est mesurée à trois réglages (moyenne, haute ; moyenne ×0,75) · repos : secondes · bonus : true
+     preuve : sélecteur qui doit être visible après le toucher (delai en ms, echec : le mot du rapport), sinon l'étape est « introuvable » et ses
+     questions sont sautées · regler : { s, v }, un curseur posé à cette valeur après le toucher
    Une comparaison : { flou: true } (avec puis sans backdrop-filter) ou { muet: true } (avec puis sans l'analyse du journal), sur la scène
      affichée ; avant : cibles qui ouvrent le menu vitré, apres : cibles qui le referment. La qualité est figée le temps de la mesure.
    Un spectacle : { spectacle: cible de départ, suivant, quitter, n : tableaux regardés (10 s chacun) }
@@ -19,13 +21,15 @@
 (function () {
   'use strict';
   const ONGLET = '[role=tab]';
+  /* Fracas, un tir : où toucher, combien de temps regarder ; à compléter par cle (avant : réglages du canon à toucher ; regler : { s, v } pour un curseur ; preuve : ce qui doit apparaître) */
+  const TIR = (cle, nom, plus) => Object.assign({ xy: [0.935, 0.855], nom, cle, g: 'rien', repos: 10 }, { tir1: {}, tir3: {}, tir8: {}, tir10: {}, tirarma: {} }[cle], plus);
   window.VOYAGES_PARCOURS = [
     { titre: 'Les Îles et l’Herbier', modules: [
       { m: 'iles', titre: 'Les Îles de la casserole', son: { t: 'Son :', avant: [{ t: 'Plus' }] }, scenes: [
         { t: 'L’île', s: ONGLET, cle: 'ile', g: 'tout', qualites: true }, { flou: true, avant: [{ t: 'Départs' }] }, { muet: true }, { t: 'Temps', cle: 'temps' }, { t: 'Archipel', cle: 'archipel', g: 'tout' }, { t: 'La Terre', cle: 'terre', bonus: true }, { t: 'Casserole', cle: 'casserole' },
         { spectacle: { t: 'Le grand voyage des îles' }, n: 4, nom: 'grand voyage' } ] },
       { m: 'herbier', titre: 'L’Herbier de l’infini', son: { t: 'Son' }, scenes: [
-        { ici: true, nom: 'plongée', cle: 'plongee', g: 'rien', repos: 14 }, { t: 'Explorer', cle: 'explorer', g: 'tout', qualites: true },
+        { ici: true, nom: 'plongée', cle: 'plongee', g: 'rien', repos: 14 }, { t: 'Explorer', cle: 'explorer', g: 'tout', qualites: true, deja: true }, // deux doigts pendant la plongée : on explore déjà, le bouton n'est plus là
         { s: '[data-id=fougere]', avant: [{ t: 'Ateliers' }], nom: 'la fougère', cle: 'ateliers' }, { s: '[data-id=flamme]', avant: [{ t: 'Ateliers' }], nom: 'les flammes', bonus: true }, { s: '[data-id=chou]', avant: [{ t: 'Ateliers' }], nom: 'le romanesco', bonus: true } ] } ] },
     { titre: 'Le Cristal et le sirop', modules: [
       { m: 'cristal', titre: 'Le Cristal', son: { rang: 'Son', avant: [{ s: '[data-id=reglages]' }] }, scenes: [
@@ -77,10 +81,9 @@
     { titre: 'Résonance et la cymatique', modules: [
       { m: 'resonance', titre: 'Résonance', son: { t: 'Lecture' }, scenes: [ { ici: true, nom: 'écouter', cle: 'ecouter', g: 'tout', repos: 10 }, { t: 'Visions', nom: 'visions', cle: 'visions', g: 'rien' }, { s: '[data-espace=eclairer]', nom: 'éclairer', cle: 'eclairer' }, { s: '[data-espace=jouer]', nom: 'jouer', cle: 'jouer', bonus: true } ] },
       { m: 'cymatique', titre: 'La Note qu’on peut ramasser', son: { t: 'Frapper' }, scenes: [ { s: '[data-banc=plaque]', nom: 'plaque', cle: 'plaque', g: 'tout' }, { s: '[data-banc=cuve]', nom: 'cuve', cle: 'cuve' }, { s: '[data-banc=verre]', nom: 'verres', cle: 'verres' }, { s: '[data-banc=flammes]', nom: 'flammes' }, { s: '[data-banc=concert]', nom: 'concert', cle: 'concert', bonus: true } ] } ] },
-    { titre: 'Les bêtes : araignées, fourmis, aquarelle', modules: [
-      { m: 'arachnofolies', titre: 'Arachnofolies', son: { t: 'Activer le son' }, scenes: [ { t: 'Épeire diadème', cle: 'epeire', g: 'tout' }, { t: 'Plongée sur les perles', nom: 'les perles', cle: 'perles', g: 'rien' }, { s: '[data-mode=chantier]', nom: 'chantier', cle: 'chantier' }, { s: '[data-mode=harpe]', nom: 'harpe', cle: 'harpe' } ] },
-      { m: 'fourmiliere', titre: 'La Fourmilière', son: { t: 'Activer le son' }, scenes: [ { t: 'Le grand terrain d’Europe', cle: 'terrain', g: 'tout' }, { flou: true, avant: [{ s: '#fo-medaillon' }], apres: [{ s: '#fo-acc-fermer' }] }, { s: '[data-vue=coupe]', avant: [{ s: '[data-mode=regarder]', vite: true }], nom: 'la coupe', cle: 'coupe' }, { t: 'Nuit des phéromones', avant: [{ s: '[data-mode=regarder]', vite: true }], cle: 'nuit' }, { t: 'Vitesse 10×', avant: [{ s: '[data-mode=regarder]', vite: true }], nom: 'vitesse ×10', g: 'rien', bonus: true } ] },
-      { m: 'aquareve', titre: 'Aquarêve', scenes: [ { s: '[data-scene=martin]', toujours: true, avant: [{ s: '#btn-carnet', vite: true }], apres: [{ s: '#yesPage', vite: true }], nom: 'le martin-pêcheur', cle: 'peindre', g: 'rien', repos: 14 }, { t: 'Peindre librement', toujours: true, avant: [{ s: '#btn-carnet', vite: true }, { s: '#yesPage', vite: true }], apres: [{ s: '#yesPage', vite: true }], nom: 'peindre', cle: 'pinceau', g: 'tout' } ] } ] },
+    { titre: 'Les bêtes : araignées et fourmis', modules: [
+      { m: 'arachnofolies', titre: 'Arachnofolies', sonApres: true, son: { t: 'Activer le son' }, scenes: [ { t: 'Épeire diadème', cle: 'epeire', g: 'tout' }, { t: 'Plongée sur les perles', nom: 'les perles', cle: 'perles', g: 'rien' }, { s: '[data-mode=chantier]', nom: 'chantier', cle: 'chantier' }, { s: '[data-mode=harpe]', nom: 'harpe', cle: 'harpe' } ] },
+      { m: 'fourmiliere', titre: 'La Fourmilière', son: { t: 'Activer le son' }, scenes: [ { t: 'Le grand terrain d’Europe', cle: 'terrain', g: 'tout' }, { flou: true, avant: [{ s: '#fo-medaillon' }], apres: [{ s: '#fo-acc-fermer' }] }, { s: '[data-vue=coupe]', avant: [{ s: '[data-mode=regarder]', vite: true }], nom: 'la coupe', cle: 'coupe' }, { t: 'Nuit des phéromones', avant: [{ s: '[data-mode=regarder]', vite: true }], cle: 'nuit' }, { t: 'Vitesse 10×', avant: [{ s: '[data-mode=regarder]', vite: true }], nom: 'vitesse ×10', g: 'rien', bonus: true } ] } ] },
     { titre: 'Les microscopes, le laboratoire, les moisissures', modules: [
       { m: 'microcosmes', titre: 'Microcosmes', sonApres: true, son: { s: '#b-son' }, scenes: [ { t: 'Loupe binoculaire', cle: 'loupe', g: 'tout' }, { t: 'Microscope droit', avant: [{ s: '#b-retour', vite: true }], cle: 'droit' }, { t: 'Microscope électronique à balayage', avant: [{ s: '#b-retour', vite: true }], nom: 'balayage', cle: 'balayage' }, { spectacle: { s: '#p-voyage' }, avant: [{ s: '#b-retour', vite: true }], n: 3, nom: 'voyage', bonus: true } ] },
       { m: 'laboratoire', titre: 'Laboratoire', sonApres: true, son: { s: '#b-son' }, scenes: [ { t: 'Le laboratoire', cle: 'labo', g: 'tout' }, { t: 'Le labo du savant fou', avant: [{ s: '#b-retour', vite: true }], cle: 'fou' }, { t: 'À la maison', avant: [{ s: '#b-retour', vite: true }], cle: 'maison', bonus: true } ] },
@@ -112,26 +115,26 @@
       { m: 'fracas', titre: 'Fracas !', scenes: [
         { ici: true, nom: 'l’écran titre', cle: 'titre', g: 'rien' },
         { s: '.fc-piece[data-niveau="1"]', avant: [{ s: '.fc-e-maison' }, { s: '.fc-b-niveaux' }], toujours: true, nom: 'niveau 1', cle: 'n1' },
-        { xy: [0.935, 0.855], nom: 'un tir au niveau 1', cle: 'tir1', g: 'rien', repos: 10 },
+        TIR('tir1', 'un tir au niveau 1'),
         { s: '.fc-piece[data-niveau="3"]', avant: [{ s: '.fc-b-niveaux' }], toujours: true, nom: 'niveau 3', cle: 'n3' },
-        { xy: [0.935, 0.855], nom: 'un tir au niveau 3', cle: 'tir3', g: 'rien', repos: 10 },
+        TIR('tir3', 'un tir au niveau 3'),
         { s: '.fc-piece[data-niveau="8"]', avant: [{ s: '.fc-b-niveaux' }], toujours: true, nom: 'niveau 8', cle: 'n8' },
-        { xy: [0.935, 0.855], nom: 'un tir au niveau 8', cle: 'tir8', g: 'rien', repos: 10 },
+        TIR('tir8', 'un tir au niveau 8'),
         { s: '.fc-piece[data-niveau="10"]', avant: [{ s: '.fc-b-niveaux' }], toujours: true, nom: 'niveau 10', cle: 'n10' },
-        { xy: [0.935, 0.855], nom: 'un tir au niveau 10', cle: 'tir10', g: 'rien', repos: 10 },
+        TIR('tir10', 'un tir au niveau 10'),
         { s: '.fc-salles .fc-carte', i: 0, avant: [{ s: '.fc-b-niveaux' }, { s: '.fc-vers-titre' }, { s: '.fc-e-armageddon' }], toujours: true, nom: 'Armageddon', cle: 'armageddon' },
-        { xy: [0.935, 0.855], nom: 'un tir d’Armageddon', cle: 'tirarma', g: 'rien', repos: 10 },
+        TIR('tirarma', 'un tir d’Armageddon'),
         { s: '.fc-e-atelier', avant: [{ s: '.fc-b-niveaux' }, { s: '.fc-vers-titre' }], toujours: true, nom: 'l’atelier', cle: 'atelier', g: 'tout' },
         { s: '.fc-seance .fc-actions button', avant: [{ t: 'Quitter l’atelier' }, { s: '.fc-b-niveaux' }, { s: '.fc-vers-titre' }, { s: '.fc-e-cinema' }], toujours: true, nom: 'le cinéma', cle: 'cinema', g: 'rien', repos: 20 } ] } ] },
     { titre: 'Cherche et trouve', modules: [
       { m: 'cherche', titre: 'Le grand livre des trouvailles', scenes: [
         { ici: true, nom: 'le livre', cle: 'livre', g: 'leger', repos: 8 },
-        { t: 'Sommaire', s: '.signet', nom: 'le sommaire', cle: 'sommaire' },
+        { t: 'Sommaire', s: '.signet', nom: 'le sommaire', cle: 'sommaire', preuve: '.volume:has(> .feuille[hidden]) > .page .sommaire' },
         { s: '.sommaire .mini', i: 0, nom: 'une planche', cle: 'planche', g: 'rien' },
-        { s: '.planche .ouvrir', nom: 'un tableau', cle: 'tableau', g: 'tout', qualites: true },
+        { s: '.planche .ouvrir', nom: 'un tableau', cle: 'tableau', g: 'tout', qualites: true, preuve: '#tableau.ouvert .bande' },
         { s: '#tableau .indice', nom: 'un indice', cle: 'indice', g: 'rien' },
-        { t: 'Les six grands', s: '.signet', avant: [{ s: '#b-livre' }], nom: 'les six grands', cle: 'grands' },
-        { s: '.tuile', i: 0, nom: 'un grand tableau', cle: 'grand', g: 'tout' } ] } ] },
+        { t: 'Les six grands', s: '.signet', avant: [{ s: '#b-livre' }], nom: 'les six grands', cle: 'grands', preuve: '.volume:has(> .feuille[hidden]) > .page .grands' },
+        { s: '.tuile', i: 0, nom: 'un grand tableau', cle: 'grand', g: 'tout', preuve: '#tableau.ouvert .bande' } ] } ] },
     { titre: 'La Maison Patatras', modules: [
       { m: 'patatras', titre: 'La Maison Patatras', scenes: [
         { ici: true, nom: 'l’écran titre', cle: 'titre', g: 'rien' },
@@ -160,9 +163,15 @@
         { s: '.outil[data-outil=train]', nom: 'le dépôt', cle: 'depot', g: 'rien' },
         { s: '#toast button', t: 'Le conduire', avant: [{ s: '#poser-train' }, { s: '#toast button', t: 'La plus longue' }], toujours: true, nom: 'conduire', cle: 'conduite', g: 'rien', repos: 12 },
         { s: '.outil[data-outil=voie]', avant: [{ s: '#cond-fermer', vite: true }, { s: '.lieu', t: 'Tapis' }], toujours: true, nom: 'un ovale sur le tapis', cle: 'ovale', g: 'rien' },
-        { s: '#folie', avant: [{ s: '.outil[data-outil=main]' }, { s: '.lieu', t: 'Table' }], toujours: true, nom: 'un déraillement', cle: 'deraillement', g: 'rien', repos: 14 },
+        { s: '#toast button', t: 'Le conduire', avant: [{ s: '.outil[data-outil=main]' }, { s: '.lieu', t: 'Table' }, { s: '#folie[aria-pressed=false]', vite: true }, { s: '.outil[data-outil=train]' }, { s: '#poser-train' }, { s: '#toast button', t: 'La plus longue' }], toujours: true, nom: 'un déraillement', cle: 'deraillement', g: 'rien', repos: 10,
+          regler: { s: '#manette', v: 170 }, preuve: '#grue.appel', delai: 20000, echec: 'aucun train n’a déraillé' },
         { s: '#df-btn', avant: [{ s: '#cond-fermer', vite: true }, { xy: [0.5, 0.06] }, { s: '#dc-btn' }], toujours: true, nom: 'les défis', cle: 'defi', g: 'rien' },
         { s: '.lieu', t: 'Grenier', avant: [{ s: '#df-fermer', vite: true }, { xy: [0.5, 0.06] }], toujours: true, nom: 'le grenier entier', cle: 'entier', g: 'tout' } ] } ] },
+    { titre: 'Aquarêve', modules: [
+      { m: 'aquareve', titre: 'Aquarêve', scenes: [
+        { s: '[data-scene=martin]', toujours: true, avant: [{ s: '#btn-carnet', vite: true }], apres: [{ s: '#yesPage', vite: true }], nom: 'le martin-pêcheur', cle: 'peindre', g: 'rien', repos: 8,
+          preuve: '#c-status', texte: 'achevé', delai: 300000, echec: 'le peintre n’avait pas fini', attend: 'Regarde peindre : les questions viennent quand l’oiseau est fini' },
+        { t: 'Peindre librement', toujours: true, avant: [{ s: '#btn-carnet', vite: true }, { s: '#yesPage', vite: true }], apres: [{ s: '#yesPage', vite: true }], nom: 'peindre', cle: 'pinceau', g: 'tout' } ] } ] },
   ];
   window.VOYAGES_PARCOURS.forEach((p, i) => { p.n = i + 1; });
   /* Mesures du téléphone avec la version 7 (23/12), pour la comparaison du rapport : « module|étape » → [images par seconde au repos,

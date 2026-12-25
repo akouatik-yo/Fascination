@@ -32,7 +32,7 @@ const enveloppe = (f) => { const q = (p, c, m) => f.face(p, { couleur: c, motif:
   for (let z = -238; z < 300; z += 42) { chevron(FX + 4, X - 6, z); chevron(L(428), FX - 6, z); } for (let z = -238; z < -185; z += 42) chevron(-X + 8, L(418), z);
    B(f, 9, 11, 560, T(PO, -.05), { x: 224, y: plafond(224) - 16, z: 20, rz: -PE, motif: 'boisz' });
   /* allège, seuils de pierre : les ouvertures restent VIDES, on voit la toile « dehors » */
-  q([[-X, 0, Z1], [-X, 0, Z0], [-X, 88, Z0], [-X, 88, Z1]], '#e3e6da'); q([[-X, 88, -180], [-X, 88, Z0], [-X, BAS, Z0], [-X, BAS, -180]], '#e6e9df');
+  q([[-X, 0, Z1], [-X, 0, Z0], [-X, 88, Z0], [-X, 88, Z1]], '#ecdcb9'); q([[-X, 88, -180], [-X, 88, Z0], [-X, BAS, Z0], [-X, BAS, -180]], '#f3e2bd'); /* chaud comme les murs peints : à l'ombre, un blanc froid devenait un pan gris */
   B(f, 9, 5, 482, '#d6d8cc', { x: -X + 3, y: 84, z: 60, biseau: 1 }); B(f, 5, 8, 482, BRUN, { x: -X + 2, y: 0, z: 60 });
   /* la verrière : fer peint, montants forts et petits bois, arcs de rive au pli */
   const lp = Math.hypot(420 - 236, L(420) - L(236)), xm = (L(236) + L(420)) / 2;

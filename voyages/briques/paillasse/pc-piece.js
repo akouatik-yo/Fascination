@@ -14,7 +14,7 @@ for (const m of ['murfond', 'murdroit']) if (!GR.MOTIFS.includes(m)) GR.MOTIFS.p
 /* px(u, v) → pixel, origine en haut à gauche, est affine : on en tire (a, b) par axe, en coordonnées de texture */
 const caler = (M) => { const a = M.px(0, 0), b = M.px(100, 100); return [(b[0] - a[0]) / 100 / IL, a[0] / IL, -(b[1] - a[1]) / 100 / IH, 1 - a[1] / IH]; };
 const murs = (f) => { for (const [M, m] of [[MU.fond, 'murfond'], [MU.droit, 'murdroit']]) for (const P of M.morceaux) f.face(P.map(([u, v]) => (M.plan === 'z' ? [u, v, M.a] : [M.a, v, u])), { couleur: '#efe4cc', motif: m, trait: false }); };
-const dehors = (f) => { const a = MU.dehors.a; f.face([[a, -540, 1100], [a, -540, -1650], [a, 1300, -1650], [a, 1300, 1100]], { couleur: '#a8d0e4', motif: 'ciel', trait: false }); };
+const dehors = (f) => { const a = MU.dehors.a; const o = { couleur: '#a8d0e4', motif: 'ciel', trait: false }; f.face([[a, -540, 1100], [a, -540, -1000], [a, 2300, -1000], [a, 2300, 1100]], o); /* le fond, en biais derrière le pignon : sans lui, un pan gris paraissait sous la verrière */ f.face([[a, -540, -1000], [500, -540, -1700], [500, 2300, -1700], [a, 2300, -1000]], o); };
 /* un modèle entier, parties comprises, en un seul solide immobile */
 const fige = (id, v) => { const d = GR.modeles[id], L = [{ solide: GR.solide(id), m: null }]; for (const n in d.parties || {}) for (const q of d.parties[n].poses || [{}]) L.push({ solide: GR.solide(id, n), m: GR.matrice(q) }); void v; return { L, couleurs: d.couleurs }; };
 /* les verres du décor, au format de PC.verre.lot : profils de P, liquides tirés de la variante */

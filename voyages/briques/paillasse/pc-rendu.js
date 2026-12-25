@@ -36,7 +36,7 @@ const REFLET = `
   `;
 const RENDU = PC.rendu = {
   apres: [], plein: null, V: null,
-  ouvrir(canvas, o) { o = o || {}; const M = PC.monde = PC.monde || { objets: {}, trains: {}, reglages: { heure: 10 } }, V = GR.rendu(canvas, M, { trains: {} }, Object.assign({ qualite: 'normal', bouffees: 12 }, o)); PC.V = RENDU.V = V;
+  ouvrir(canvas, o) { o = o || {}; const M = PC.monde = PC.monde || { objets: {}, trains: {}, reglages: { heure: 10 } }, V = GR.rendu(canvas, M, { trains: {} }, Object.assign({ qualite: 'normal', bouffees: 12 }, o)); PC.V = RENDU.V = V; if (PC.allege && o.allege !== false) PC.allege.brancher(V);
     const G = PC.piece && PC.piece.GLSL; if (G) PC.piece.uniformes(V.U, T);
     for (const k of ['fixe', 'os', 'fixeD']) { const m = V.mats[k]; let s = m.fragmentShader; const a = s.indexOf('if (brille > .01) {'), b = s.indexOf('float vive = lueur'); if (a > 0 && b > a) s = s.slice(0, a) + REFLET + s.slice(b); else console.warn('pc-rendu : le nuanceur du Grenier a changé, métaux simples');
       /* palette plus posée que le grenier : couleurs un peu rabattues */ s = s.replace('float nl = dot(n, uSoleil)', 'c = mix(vec3(dot(c, vec3(.30, .59, .11))), c, .80); float nl = dot(n, uSoleil)');

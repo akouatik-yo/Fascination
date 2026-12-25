@@ -13,7 +13,7 @@ D['m-hotte'] = (f) => { const l = 90, p = 85, bois = K.miel, metal = '#a7b0ae', 
   for (const s of [-1, 1]) { const x = s * 21.6; bo(f, 40, 46, 2, bois, { x, y: 11, z: p / 2 + .6, motif: 'boisy' }); bx(f, 30, 36, .6, K.chene, { x, y: 16, z: p / 2 + 1.7, motif: 'boisy' }); bx(f, 25, 31, .8, ton(bois, .08), { x, y: 18.5, z: p / 2 + 1.9, motif: 'boisy', trait: false }); boule(f, 1.8, x - s * 15.6, 38, p / 2 + 3, K.laiton, { brille: .9 }); for (const y of [17, 49]) bx(f, 1.4, 5, 1, K.laitonS, { x: x + s * 19.4, y, z: p / 2 + 1.6, menu: true });
     bo(f, 40, 13, 2, bois, { x, y: 59, z: p / 2 + .6, motif: 'boisx' }); coquille(f, x, 66.6, p / 2 + 1.8, 4); }
   /* la paillasse de grès émaillé et son rebord */
-  bo(f, l + 4, 3, p + 4, K.sombre, { y: 73.4 }); bo(f, l + 3, 3.6, p + 3, K.faience, { y: 76, brille: .4 });
+  bo(f, l + 4, 3, p + 4, K.sombre, { y: 73.4 }); bo(f, l + 3, 3.6, p + 3, '#b3aa95', { y: 76, brille: .12 }); /* au soleil et sous la lampe, une faïence blanche brûlait */
   /* la cage : quatre montants à nervure, traverses, fond clair, châssis à guillotine relevé */
   for (const s of [-1, 1]) for (const q of [-1, 1]) { bo(f, 3.6, 60, 3.6, metal, { x: s * (l / 2 - 1.8), y: 79.4, z: q * (p / 2 - 1.8), brille: .4 }); bx(f, 1.2, 60, .6, metalS, { x: s * (l / 2 - 1.8), y: 79.4, z: q * (p / 2 + .2), trait: false }); }
   bx(f, l - 6, 60, 1.4, '#c3c9bf', { y: 79.4, z: -p / 2 + 1.4 }); for (let i = -2; i <= 2; i++) bx(f, .5, 60, .3, '#a5ada5', { x: i * 17, y: 79.4, z: -p / 2 + 2.2, trait: false }); for (let j = 1; j < 4; j++) bx(f, l - 6, .5, .3, '#a5ada5', { y: 79.4 + j * 15, z: -p / 2 + 2.2, trait: false });

@@ -70,31 +70,57 @@ void main(){ vec3 n = normalize(vN), v = normalize(cameraPosition - vW); if (dot
 /* les agrumes : peau calculée dans l'espace du fruit (jamais étirée), moisissure en poudre qui dépasse de la peau */
 const BRUIT3 = `float h3(vec3 p){ return fract(sin(dot(p, vec3(127.1, 311.7, 74.7))) * 43758.5453); }
 float b3(vec3 p){ vec3 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); float a = mix(mix(h3(i), h3(i + vec3(1,0,0)), f.x), mix(h3(i + vec3(0,1,0)), h3(i + vec3(1,1,0)), f.x), f.y), b = mix(mix(h3(i + vec3(0,0,1)), h3(i + vec3(1,0,1)), f.x), mix(h3(i + vec3(0,1,1)), h3(i + vec3(1,1,1)), f.x), f.y); return mix(a, b, f.z); }`;
+/* la culture lue en la fondant : jamais de bord net (neuf prises autour du point) */
+const FONDU = `vec4 fondu(vec2 q){ vec4 s = texture2D(uData, q) * 2.; for (int i = 0; i < 8; i++) { float a = float(i) * .785398; s += texture2D(uData, q + vec2(cos(a), sin(a)) * (mod(float(i), 2.) < .5 ? .026 : .048)); } return s * .1; }`;
 const VSA = `uniform sampler2D uData; uniform float uDessus; varying vec2 vUv; varying vec3 vN, vW, vP;
 ${BRUIT3}
-void main(){ vUv = uv; vP = position; vec4 d = texture2D(uData, vec2(uv.x, 1. - uv.y)); float m = smoothstep(.12, .55, d.r) * uDessus;
+${FONDU}
+void main(){ vUv = uv; vP = position; vec4 d = fondu(vec2(uv.x, 1. - uv.y)); float m = smoothstep(.10, .85, d.r) * uDessus;
   vec3 q = position + normal * (m * (.10 + .28 * b3(position * 2.3) + .12 * b3(position * 5.7)) + d.b * .25 * uDessus);
   vec4 p = modelMatrix * vec4(q, 1.); vW = p.xyz; vN = normalize(mat3(modelMatrix) * normal); gl_Position = projectionMatrix * viewMatrix * p; }`;
 const FSA = `uniform sampler2D uData, uMap; uniform float uDessus; uniform vec3 uPeau, uPoudre; varying vec2 vUv; varying vec3 vN, vW, vP;
 ${LUM}
 ${BRUIT3}
+${FONDU}
 float pores(vec3 p){ vec3 i = floor(p - .5); float m = 1.; for (int k = 0; k < 8; k++) { vec3 c = i + vec3(k & 1, (k >> 1) & 1, (k >> 2) & 1); vec3 q = c + .2 + .6 * vec3(h3(c), h3(c + 7.), h3(c + 13.)); m = min(m, length(p - q)); } return m; }
 void main(){ vec3 n = normalize(vN), v = normalize(cameraPosition - vW); if (dot(n, v) < 0.) n = -n;
   float gros = b3(vP * .55), fin = b3(vP * 7.), tres = b3(vP * 19.);
   float trou = 1. - smoothstep(.13, .34, pores(vP * 3.1));
   vec3 c = uPeau * (.90 + .20 * gros) * (.95 + .10 * fin); c = mix(c, c * vec3(.84, .72, .52), trou * .50); c += vec3(.05, .035, 0.) * smoothstep(.55, .8, b3(vP * 3.3 + 5.));
   float h = -trou * .075 + fin * .018;
-  vec2 q = vec2(vUv.x, 1. - vUv.y) + (vec2(b3(vP * 2.6), b3(vP * 2.6 + 11.)) - .5) * .035; vec4 d = texture2D(uData, q);
-  float bio = d.r + (b3(vP * 2.4) - .5) * .20 + (tres - .5) * .12; float m = smoothstep(.17, .30, bio) * uDessus;
-  float halo = smoothstep(.02, .25, d.r) * (1. - m) * uDessus; c = mix(c, c * vec3(.86, .78, .66), halo * .8);
-  float sp = smoothstep(.06, .45, d.g + (b3(vP * 3.4 + 3.) - .5) * .30 + (tres - .5) * .25) * m;
-  vec3 blanc = vec3(.97, .96, .91) * (.84 + .12 * tres + .10 * b3(vP * 4.)); vec3 vert = mix(uPoudre * .72, uPoudre * 1.28, b3(vP * 9.)) + vec3(.12) * step(.72, tres);
-  vec3 moi = mix(blanc, vert, sp); moi = mix(moi, texture2D(uMap, vUv).rgb, .18);
+  vec2 q = vec2(vUv.x, 1. - vUv.y) + (vec2(b3(vP * 1.7), b3(vP * 1.7 + 11.)) - .5) * .06; vec4 d = fondu(q);
+  /* une poudre : elle arrive grain après grain, blanche et duveteuse au bord, bleu-vert au cœur */
+  float bio = d.r + (b3(vP * 1.9) - .5) * .30 * smoothstep(.02, .2, d.r); float grain = (tres - .5) * .9 + (b3(vP * 41.) - .5) * .7;
+  float m = smoothstep(.03, .80, bio); m = clamp(m + grain * m * (1. - m) * 1.6, 0., 1.) * uDessus;
+  float halo = smoothstep(.01, .30, d.r) * (1. - m) * uDessus; c = mix(c, c * vec3(.90, .84, .70), halo * .7);
+  float sp = smoothstep(.04, .72, d.g + (b3(vP * 2.1 + 3.) - .5) * .42 + (b3(vP * 6.) - .5) * .16 + grain * .10) * smoothstep(.45, .92, m);
+  vec3 blanc = vec3(.96, .95, .90) * (.88 + .08 * tres + .08 * b3(vP * 3.)); vec3 vert = mix(uPoudre * .80, uPoudre * 1.22, b3(vP * 5.)) * (.90 + .2 * tres); vert = mix(vert, vec3(.66, .78, .72), smoothstep(.62, .85, b3(vP * 17.)) * .5);
+  vec3 moi = mix(blanc, vert, sp);
   c = mix(c, moi, m); h = mix(h, b3(vP * 5.) * .07 + tres * .07, m);
   vec3 dx = dFdx(vW), dy = dFdy(vW), r1 = cross(dy, n), r2 = cross(n, dx); float det = dot(dx, r1); vec3 g = sign(det) * (dFdx(h) * r1 + dFdy(h) * r2); n = normalize(abs(det) * n - g * 1.3);
   float j = max(dot(n, normalize(vec3(-.35, .8, .5))), 0.); c *= .78 + .34 * j;
   c += vec3(1., .95, .85) * pow(max(dot(reflect(-v, n), normalize(vec3(-.4, .75, .55))), 0.), 18.) * .30 * (1. - m);
   gl_FragColor = vec4(eclairer(c, normalize(mix(normalize(vN), n, .4))), 1.); }`;
+/* le duvet des agrumes : quelques voiles de filaments blancs au-dessus de la peau, surtout au front qui avance */
+const VSF = `attribute float couche; uniform sampler2D uData; varying vec3 vN, vW, vP; varying vec2 vUv; varying float vK;
+${BRUIT3}
+${FONDU}
+void main(){ vUv = uv; vP = position; vK = couche; vec4 d = fondu(vec2(uv.x, 1. - uv.y)); vec3 q = position + normal * (smoothstep(.1, .85, d.r) * .34 + couche * .085);
+  vec4 p = modelMatrix * vec4(q, 1.); vW = p.xyz; vN = normalize(mat3(modelMatrix) * normal); gl_Position = projectionMatrix * viewMatrix * p; }`;
+const FSF = `uniform sampler2D uData; uniform vec3 uPoudre; varying vec3 vN, vW, vP; varying vec2 vUv; varying float vK;
+${LUM}
+${BRUIT3}
+${FONDU}
+void main(){ vec2 q = vec2(vUv.x, 1. - vUv.y) + (vec2(b3(vP * 1.7), b3(vP * 1.7 + 11.)) - .5) * .06; vec4 d = fondu(q);
+  float bio = d.r + (b3(vP * 1.9) - .5) * .30 * smoothstep(.02, .2, d.r); float la = smoothstep(.04, .35, bio); if (la < .01) discard;
+  float n = b3(vP * 13. + vK * 7.3) * .65 + b3(vP * 31. + vK * 3.1) * .35; float mur = smoothstep(.15, .7, d.g);
+  float a = smoothstep(.54 + vK * .028, .80 + vK * .028, n) * la * (.62 - .3 * mur) * (1. - vK * .09); if (a < .01) discard;
+  vec3 c = mix(vec3(.98, .98, .94), uPoudre * 1.45, mur * .7); gl_FragColor = vec4(eclairer(c, normalize(vN)) * a, a); }`;
+/* un demi-fruit (haut : sens 1, bas : −1), normales exactes : les deux moitiés se rejoignent sans couture */
+function demiFruit(S, C, h, sens) { const n = C.length, K = 22, pos = [], nor = [], uv = [], idx = [];
+  for (let j = 0; j <= K; j++) { const f = j / K * PI / 2, st = Math.sin(f), ct = Math.cos(f) * sens; for (let i = 0; i <= n; i++) { const [c, s, r] = C[i % n], R_ = r * S, x = c * R_ * st * .992, z = s * R_ * st * .992; pos.push(x, h + h * ct, z); const nx = c * st / R_, ny = ct / h, nz = s * st / R_, l = Math.hypot(nx, ny, nz) || 1; nor.push(nx / l, ny / l, nz / l); uv.push(x / S + .5, .5 - z / S); } }
+  for (let j = 0; j < K; j++) for (let i = 0; i < n; i++) { const a = j * (n + 1) + i, b = a + n + 1; if (sens < 0) idx.push(a, b + 1, a + 1, a, b, b + 1); else idx.push(a, a + 1, b + 1, a, b + 1, b); }
+  const g = new T3.BufferGeometry(); g.setAttribute('position', new T3.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new T3.Float32BufferAttribute(nor, 3)); g.setAttribute('uv', new T3.Float32BufferAttribute(uv, 2)); g.setIndex(idx); return g; }
 /* le verre plat des portes et des flacons : teinte d'ambre, reflets en biais, buée et gouttelettes */
 const FSV = `uniform float uBuee, uTemps, uAmbre; uniform vec2 uTaille; varying vec2 vUv; varying vec3 vN, vW;
 float h(vec2 p){ return fract(sin(dot(p, vec2(41.3, 289.1))) * 43758.5453); }
@@ -134,7 +160,9 @@ function volumes(forme, S, sup) {
   if (forme === 'pain') { const C = contour(F, .5, .5, 96), h = .11 * S; D.push(dome(S, .5, .5, C, .35, (t) => 1 - Math.pow(t, 8), h - .1)); Fl.push(flanc(S, .5, .5, C, .15, h - .08)); return { D, Fl, haut: h + .3, ton: [.92, .78, .60] }; }
   if (forme === 'fromage') { const C = contour(F, .5, .48, 96), h = .28 * S; D.push(dome(S, .5, .48, C, .25, (t) => 1 - Math.pow(t, 10), h - .1)); Fl.push(flanc(S, .5, .48, C, .15, h - .08)); return { D, Fl, haut: h + .2, ton: [.93, .86, .66] }; }
   if (forme === 'orange' || forme === 'tomate' || forme === 'citron') { const fin = forme !== 'tomate', C = contour(F, .5, .5, fin ? 96 : 64), r = (forme === 'citron' ? .34 : .485) * S, k = forme === 'tomate' ? .76 : forme === 'citron' ? .86 : .93, h = r * k;
-    D.push(dome(S, .5, .5, C, h, boule, h, fin ? 30 : 14)); Fl.push(dome(S, .5, .5, C, -h * .96, boule, h, fin ? 18 : 10)); return { D, Fl, haut: 2 * h, ton: [.96, .93, .90] }; }
+    /* le tour adouci : un fruit n'a pas d'angles */
+    for (let p = 0; p < 6; p++) { const r0 = C.map((q) => q[2]); C.forEach((q, i) => { q[2] = (r0[(i + C.length - 2) % C.length] + r0[(i + C.length - 1) % C.length] + r0[i] + r0[(i + 1) % C.length] + r0[(i + 2) % C.length]) / 5; }); }
+    D.push(demiFruit(S, C, h, 1)); Fl.push(demiFruit(S, C, h, -1)); return { D, Fl, haut: 2 * h, ton: [.96, .93, .90] }; }
   if (forme === 'fraise') { for (const [u, v, r] of [[.27, .25, .2], [.72, .31, .21], [.45, .72, .23]]) { const C = contour(F, u, v, 40, r), h = r * S * .72; D.push(dome(S, u, v, C, h, (t) => Math.pow(boule(t), 1.3), h * .8)); Fl.push(dome(S, u, v, C, -h * .75, boule, h * .8)); } return { D, Fl, haut: 6, ton: [.82, .66, .6] }; }
   /* gélose (moisissure) et boîtes de bactéries : un disque de milieu */
   const r = forme === 'petri' ? .43 : .47, C = []; for (let i = 0; i < 72; i++) C.push([Math.cos(i / 72 * PI * 2), Math.sin(i / 72 * PI * 2), r]);
@@ -177,6 +205,8 @@ ETUVE.monter = async (V, o) => {
     const m = (dessus) => new T3.ShaderMaterial({ uniforms: Object.assign({ uDessus: { value: dessus } }, u), vertexShader: VSA, fragmentShader: FSA, side: T3.DoubleSide });
     p.peau = u; const haut = m(1), bas = m(0); p.meshes.forEach((q, i) => { q.material = i < G.D.length ? haut : bas; });
     for (const q of p.duvets || []) p.g.remove(q); p.duvets = [];
+    const voile = new T3.ShaderMaterial(melange({ uniforms: u, vertexShader: VSF, fragmentShader: FSF, side: T3.FrontSide }));
+    for (const g of G.D) { const q = new T3.InstancedBufferGeometry(); q.index = g.index; for (const k of ['position', 'uv', 'normal']) q.setAttribute(k, g.attributes[k]); q.setAttribute('couche', new T3.InstancedBufferAttribute(new Float32Array([1, 2, 3, 4, 5, 6]), 1)); q.instanceCount = 4; const m = new T3.Mesh(q, voile); m.renderOrder = 1; m.visible = false; m.frustumCulled = false; p.g.add(m); p.duvets.push(m); }
     const queue = new T3.Group(), vert = mat(vide, 2, [.36, .44, .16], p.chaud), brun = mat(vide, 2, [.42, .32, .15], p.chaud);
     if (p.forme === 'orange') { for (let i = 0; i < 6; i++) { const f = new T3.Mesh(new T3.ConeGeometry(.42, 1.25, 4), vert); f.scale.z = .25; f.rotation.set(PI / 2 - .12, 0, 0); const b = new T3.Group(); f.position.z = .55; b.add(f); b.rotation.y = i / 6 * PI * 2; queue.add(b); } const t = new T3.Mesh(new T3.CylinderGeometry(.3, .42, .55, 10), brun); t.position.y = .2; queue.add(t); queue.position.set(.012 * p.S, G.haut - .02, .09 * p.S); }
     else { const t = new T3.Mesh(new T3.CylinderGeometry(.22, .55, 1.1, 10), vert); t.rotation.set(0, .55, -PI / 2); queue.add(t); queue.position.set(.40 * p.S, G.haut * .52, -.25 * p.S); }
@@ -316,6 +346,12 @@ ETUVE.monter = async (V, o) => {
 
   /* ── prélever ── */
   S.sonder = (id, u, v) => new Promise((ok) => { const n = ++nSonde; sondes.set(n, ok); T.vers({ t: 'sonder', id, u, v, n }); });
+  /* la pièce entière sous la loupe : l'objet tel qu'il est (espèce dominante, support, âge), à charger côté optique */
+  S.pourLoupe = async (idObjet) => {
+    const id = idObjet.replace(/^obj:/, ''), p = S.objets[id]; if (!p) return null; let s = null; for (const [u, v] of [[.5, .5], [.35, .4], [.65, .6], [.4, .68], [.66, .34]]) { s = await S.sonder(id, u, v); if (s) break; } if (!s) return null;
+    const e = R.ECHANTILLON.creer({ nom: (R.CUM_ESPECES.par[s.espece] || {}).nom || s.espece, origine: { module: 'paillasse', ref: 'obj:' + id }, sujet: { genre: s.genre, espece: s.espece, part: 'piece' }, support: 'boite-petri', preparation: { montage: 'aucun', milieu: 'air', lamelle: false }, vue: { graine: 1 + (id.length * 977) % 997, forme: p.forme, support: p.supId || null, zones: [{ u: .5, v: .5, ageH: Math.round(s.ageH) }] } });
+    R.ECHANTILLON.ranger(e); S.echantillons.push(e); PC.bus.dire('preleve', { id: 'obj:' + id, echantillon: e }); return e;
+  };
   PC.prelever = async (idObjet, u, v) => {
     const id = idObjet.replace(/^obj:/, ''), p = S.objets[id]; if (!p) return null; const s = await S.sonder(id, u == null ? .5 : u, v == null ? .5 : v); if (!s) return null;
     const nom = (R.CUM_ESPECES.par[s.espece] || {}).nom || s.espece;
@@ -415,12 +451,17 @@ ETUVE.monter = async (V, o) => {
   /* GR peint son décor gardé dans sa propre cible : on y ajoute nos contenus au même instant */
   const peindreScene = gl3.render.bind(gl3); let dedans_ = false;
   gl3.render = (scene, cam) => { peindreScene(scene, cam); if (dedans_ || scene !== V.scene || !V.decorGarde.cible || gl3.getRenderTarget() !== V.decorGarde.cible) return;
-    const q = V.projeter(P.x, 100, P.z + 20), o = V.camera.oeil; if (!q || q.x < -500 || q.x > (S.l || 1280) + 500 || Math.hypot(o.x - P.x, o.y - 100, o.z - P.z) > 420) return;
+    const q = V.projeter(P.x, 100, P.z + 20), o = V.camera.oeil; if (!q || q.x < -500 || q.x > (S.l || 1280) + 500 || Math.hypot(o.x - P.x, o.y - 100, o.z - P.z) > (ETUVE.portee || 420)) return;
     dedans_ = true; const masque = V.persp.layers.mask; V.persp.layers.set(0); contenus((p) => S.tenu !== p, true); V.persp.layers.mask = masque; dedans_ = false; };
   /* ce qui a changé dans les contenus immobiles depuis l'image précédente */
   let trace = '';
   const surveiller = () => { let k = uCuit.value.toFixed(2) + (S.tenu ? S.tenu.id : ''); for (const p of S.liste) if (p !== S.tenu) k += '|' + p.pos.x.toFixed(1) + p.pos.y.toFixed(1) + p.pos.z.toFixed(1) + p.incl.toFixed(2) + p.chaud.value.toFixed(2) + (p.lot ? 1 : 0) + (p.ver || 0); if (k !== trace) { trace = k; V.perdreDecor(); } };
 
+  S.scenes = [sc, scP, scB, scD, scV]; ETUVE.portee = 760;
+  /* vue de loin, pendant que la vue bouge : le contenu vient d'une vignette (PC.allege.vignettes), seules les vitres sont dessinées */
+  S.cleLoin = () => (S.tenu || S.porte > .01 ? null : trace);
+  S.peindreLoin = () => { const l = V.persp.layers.mask; contenus(() => true, false); gl3.render(scB, V.persp); V.persp.layers.mask = l; };
+  S.vitrer = () => { const a = S.liste.find((p) => p.sale && p.data); if (a) { a.sale = false; peindre(a); } placerCoton(); gl3.render(scD, V.persp); gl3.render(scV, V.persp); };
   S.dessiner = () => {
     /* une image de culture au plus par image d'écran */
     const a = S.tenu && S.tenu.sale && S.tenu.data ? S.tenu : S.liste.find((p) => p.sale && p.data); if (a) { a.sale = false; peindre(a); }

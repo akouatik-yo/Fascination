@@ -51,11 +51,14 @@ F.partie('experiences', (k) => {
   const tr = document.createElement('canvas'); tr.width = 624; tr.height = 416; const tc = tr.getContext('2d'), traceT = new T.CanvasTexture(tr); traceT.colorSpace = T.NoColorSpace;
   const trace = k.plan(traceT, L(1248, .5), L(832, .5), W(624, 416, .5), { melange: true }); trace.material.depthTest = false; trace.renderOrder = 6.8; trace.visible = false;
   let traceReste = 0, traceTic = 0, teintes = ['#f4efe4'], passe = 0;
-  const etaler = (u0, v0, u1, v1) => { const dx = u1 - u0, dy = v1 - v0, d = Math.hypot(dx, dy); if (d < 2) return; const nx = -dy / d, ny = dx / d; tc.lineCap = 'round';
-    for (let i = -3; i <= 3; i++) { const o = i * 17 + ((i * 37 + passe * 11) % 9), w = 3 + ((i * i * 5 + passe) % 8); const ax = (u0 + nx * o) / 2, ay = (v0 + ny * o) / 2, bx = (u1 + nx * o) / 2, by = (v1 + ny * o) / 2;
-      if (i === -3 || i === 3) { tc.strokeStyle = 'rgba(26,16,30,.30)'; tc.lineWidth = w / 2 + 2; tc.beginPath(); tc.moveTo(ax, ay); tc.lineTo(bx, by); tc.stroke(); }
-      tc.strokeStyle = i === -1 || i === 2 ? teintes[(i + passe + 8) % teintes.length] : '#f6f2ea'; tc.globalAlpha = i === -1 || i === 2 ? .62 : .40; tc.lineWidth = w; tc.beginPath(); tc.moveTo(ax, ay); tc.lineTo(bx, by); tc.stroke(); tc.globalAlpha = 1; }
-    traceReste = 3.5; trace.visible = true; traceT.needsUpdate = true; };
+  /* une traînée humide : un voile large et pâle aux bords fondus, un peu de la couleur essuyée, deux reflets et quelques perles d'eau ; aucune ligne sombre */
+  const etaler = (u0, v0, u1, v1) => { const dx = u1 - u0, dy = v1 - v0, d = Math.hypot(dx, dy); if (d < 2) return; const nx = -dy / d, ny = dx / d; tc.lineCap = 'butt';
+    const trait = (o, w, coul, al) => { tc.strokeStyle = coul; tc.globalAlpha = al; tc.lineWidth = w; tc.beginPath(); tc.moveTo((u0 + nx * o) / 2, (v0 + ny * o) / 2); tc.lineTo((u1 + nx * o) / 2, (v1 + ny * o) / 2); tc.stroke(); };
+    for (const [w, al] of [[76, .035], [62, .040], [48, .045], [34, .050], [20, .050]]) trait(0, w, '#dfeaf4', al);
+    trait(-22, 17, teintes[(passe + 1) % teintes.length], .09); trait(19, 12, teintes[(passe + 2) % teintes.length], .09);
+    trait(-31, 5, '#ffffff', .16); trait(-31, 2, '#ffffff', .22); trait(27, 3, '#ffffff', .12);
+    tc.globalAlpha = .5; tc.fillStyle = '#f4faff'; for (let i = 0; i < 2; i++) { const f = ((passe * 7 + i * 13) % 10) / 10, o = ((passe * 29 + i * 41) % 76) - 38; tc.beginPath(); tc.arc((u0 + dx * f + nx * o) / 2, (v0 + dy * f + ny * o) / 2, 1.2 + (passe + i) % 3 * .7, 0, 7); tc.fill(); }
+    tc.globalAlpha = 1; passe++; traceReste = 3.5; trace.visible = true; traceT.needsUpdate = true; };
   k.avance((dt) => { if (traceReste <= 0) return; traceReste -= dt; traceTic -= dt; if (traceTic > 0) return; traceTic = .15; tc.globalCompositeOperation = 'destination-out'; tc.fillStyle = 'rgba(0,0,0,.09)'; tc.fillRect(0, 0, 624, 416); tc.globalCompositeOperation = 'source-over'; if (traceReste <= 0) { tc.clearRect(0, 0, 624, 416); trace.visible = false; } traceT.needsUpdate = true; });
 
   const essuyer = (u, v) => { let n = 0; for (let i = mousse.length - 1; i >= 0; i--) { const s = mousse[i]; if (s.g.mort) { mousse.splice(i, 1); continue; } if (Math.hypot(s.u - u, s.v - v) < 82 + s.r * .6) { s.g.mort = true; mousse.splice(i, 1); n++; teintes[n % 4] = s.g.raie || s.g.couleur; if (n % 7 === 1) grain({ genre: 'bulle', u: s.u, v: s.v, z: s.g.z, r: 9, couleur: '#f4f0ff', vu: k.al(-90, 90), vv: k.al(-160, -20), g: 500, vie: .5 }); if (s.pose === 1) haut[s.bac] = Math.max(0, haut[s.bac] - s.r * .5); } } if (n) { passe++; k.son('essuie', u, .5); } return n; };
@@ -74,7 +77,10 @@ F.partie('experiences', (k) => {
     volcan_cendres: (l) => [M(G.tour([[0, 0], [l(36), 0], [l(20), l(22)], [l(10), l(44)], [l(7), l(46)], [l(4), l(40)], [0, l(40)]], 20, .006), '#e8701e', 'pierre'), M(G.cylindre(l(40), l(5), 24, .002), '#5c5a58', 'metal', [0, l(1), 0])],
     thermite: (l) => [M(G.boite(l(66), l(14), l(40), l(3)), '#c9a86a', 'pierre', [0, l(7), 0]), M(G.tour([[0, l(30)], [l(9), l(32)], [l(20), l(58)], [l(16), l(58)], [0, l(44)]], 16, .004), '#6a3a28', 'metal'), M(G.boite(l(4), l(62), l(4), l(1)), '#3d3834', 'metal', [-l(31), l(38), 0]), M(G.boite(l(4), l(62), l(4), l(1)), '#3d3834', 'metal', [l(31), l(38), 0]), M(G.boite(l(66), l(5), l(6), l(1)), '#3d3834', 'metal', [0, l(69), 0]), M(G.tube([[l(12), l(58), 0], [l(30), l(66), l(4)], [l(40), l(40), l(6)], [l(36), l(18), l(8)]], l(1.6), 14, 5), '#c8202a', 'tissu'), M(G.boule(l(4)), '#c8202a', 'tissu', [l(36), l(15), l(8)])],
     ours_hurleur: (l) => { const c = '#e8324a', p = [M(G.boule(l(15), l(19), l(11)), c, 'caoutchouc', [0, l(25), 0]), M(G.boule(l(13)), c, 'caoutchouc', [0, l(52), 0])]; for (const s of [-1, 1]) p.push(M(G.boule(l(5.5)), c, 'caoutchouc', [s * l(10), l(63), 0]), M(G.boule(l(6.5), l(9), l(6.5)), c, 'caoutchouc', [s * l(10), l(7), l(3)]), M(G.boule(l(5), l(9), l(5)), c, 'caoutchouc', [s * l(17), l(30), l(2)], [0, 0, s * .8]), nu(M(G.boule(l(2.4)), '#2a0a12', 'lisse', [s * l(5), l(55), l(12)]))); p.push(nu(M(G.boule(l(4), l(3), l(2)), '#2a0a12', 'lisse', [0, l(48), l(12.5)]))); return p; },
-    eclair_magnesium: (l) => [M(G.tube([[-l(30), l(8), 0], [-l(14), l(40), 0], [l(6), l(36), 0], [l(24), l(58), 0]], l(3), 24, 6), '#d8dce4', 'metal'), M(G.boite(l(10), l(14), l(12), l(2)), '#6c4e2e', 'bois', [-l(30), l(7), 0]), M(G.cylindre(l(8), l(30), 14, .003), '#e8dcc0', 'lisse', [l(28), l(15), 0]), M(G.tour([[0, l(32)], [l(6), l(38)], [l(3), l(46)], [0, l(54)]], 10, .004), E('#ffb52e', 'lumineux'), null, [l(28), 0, 0])],
+    /* une pince de métal (deux branches croisées, poignées rouges) tient le ruban par le bas */
+    eclair_magnesium: (l) => [M(G.tube([[-l(30), l(8), 0], [-l(14), l(40), 0], [l(6), l(36), 0], [l(24), l(58), 0]], l(2.4), 24, 6), '#e4e8f0', 'metal'),
+      M(G.tube([[-l(27), l(13), 0], [-l(34), l(5), l(2)], [-l(43), l(2), l(2)], [-l(54), -l(1), 0]], l(2.6), 20, 8), '#7c808a', 'metal'), M(G.tube([[-l(32), l(14), 0], [-l(34), l(5), -l(2)], [-l(38), -l(4), -l(2)], [-l(43), -l(14), 0]], l(2.6), 20, 8), '#7c808a', 'metal'),
+      M(G.tube([[-l(47), l(1), 0], [-l(60), -l(3), 0]], l(4.6), 8, 10), '#b8382c', 'lisse'), M(G.tube([[-l(40.5), -l(8), 0], [-l(47), -l(20), 0]], l(4.6), 8, 10), '#b8382c', 'lisse'), M(G.boule(l(3.6), l(3.6), l(3.6), 10), '#c79a3a', 'metal', [-l(34), l(5), l(3)])],
     fantome_blanc: (l) => { const p = []; for (const s of [-1, 1]) p.push(M(G.tour([[0, 0], [l(17), 0], [l(17), l(26), 'rond'], [l(6), l(40)], [l(6), l(52)], [l(8), l(54)], [0, l(54)]], 18, .004), '#b9e2e4', 'lisse', [s * l(19), 0, 0], [0, 0, s * .12])); return p; },
   };
   const niches = [], tablettes = [];
@@ -215,7 +221,7 @@ void main(){ float y = 1. - u.y; if (y > fr) discard; float x = (u.x - .5) * 2. 
       if (t > 5.75) briller(u, v, '#ffd23a', 0); }, fin() { bassin.g.visible = false; bassin.flamme.visible = false; feuOr.visible = false; for (const p of bassin.pts) p.z = 9; } },
     volcan_cendres: { duree: 13, pas(t, dt, s) {
       if (t > .6 && t < 8.5) { briller(SU, SV - 105, '#ff7a20', .45 + .08 * Math.sin(t * 9), 170); s.r = (s.r || 0) + dt * (34 + etat.demesure * 30); while (s.r >= 1) { s.r--; etincelles(SU + k.al(-8, 8), SV - 102, 1, k.hasard() < .6 ? '#ffb030' : '#ff5a1e', 520, -Math.PI / 2, 1.1);
-          if (k.hasard() < .62) { const u = SU + k.al(-9, 9), g = grain({ genre: 'charbon', masse: 'cendre', u, v: SV - 100, z: Z + k.al(-.05, .2), r: k.al(10, 20), couleur: ['#5c7650', '#738a62', '#48603f'][(k.hasard() * 3) | 0], vu: k.al(-230, 230), vv: -k.al(120, 430), g: 620, vie: 12.6 - t }); if (g) { const sol = W(u, SV + 8 - k.al(0, 26) - Math.max(0, t - 3) * (2 + 8 * Math.exp(-(((u - SU) / 130) ** 2))), g.z)[1]; g.sol = sol; g.gonfle = .5; } } } if (!s.s) { s.s = 1; k.son('gresil', SU, .8); } }
+          if (k.hasard() < .62) { const u = SU + k.al(-9, 9), g = grain({ genre: 'charbon', masse: 'cendre', u, v: SV - 100, z: Z + k.al(-.05, .2), r: k.al(7, 17), couleur: ['#5c7650', '#738a62', '#48603f'][(k.hasard() * 3) | 0], vu: (s.vu = k.al(-1, 1) * k.al(.1, 1) * 140), vv: -(s.vv = k.al(120, 430)), g: 620, vie: 12.6 - t }); if (g) { /* là où ce grain retombera : le tas est un cône au pied du volcan, haut au milieu, nul sur les bords */ const tombe = u + s.vu * (s.vv + Math.sqrt(s.vv * s.vv + 1240 * 108)) / 620, cone = Math.pow(Math.max(0, 1 - Math.abs(tombe - SU) / 165), 1.3); const sol = W(u, SV + 12 - k.al(0, 22) - cone * Math.min(1, t / 7.5) * k.al(60, 120), g.z)[1]; g.sol = sol; g.gonfle = .5; } } } if (!s.s) { s.s = 1; k.son('gresil', SU, .8); } }
       if (t > 8.5) briller(SU, SV - 70, '#ff7a20', 0); } },
     thermite: { duree: 9, pas(t, dt, s) {
       /* la vitre descend d'abord, puis le creuset : cœur blanc, gerbes, un filet de métal qui coule dans le sable */
@@ -236,12 +242,12 @@ void main(){ float y = 1. - u.y; if (y > fr) discard; float x = (u.x - .5) * 2. 
       if (t > 5.4) { briller(SU, SV - 130, '#b45cff', 0); if (!s.halo) { s.halo = [[0, -60, 26], [0, -20, 34], [-22, -84, 13], [22, -84, 13], [-20, 4, 15], [20, 4, 15]].map(([du, dv, r]) => grain({ genre: 'bulle', u: SU + du, v: SV - 40 + dv, r, couleur: '#e8c8ff', vie: 3.4, a: .9 })); } } } },
     eclair_magnesium: { duree: 8, pas(t, dt, s) {
       /* une seule montée douce ; la flamme remonte le ruban en se tordant */
-      const f = borne((t - 1.2) / 2.8, 0, 1), U = [SU - 66, SU - 31, SU + 13, SU + 53], V = [SV - 22, SV - 92, SV - 83, SV - 132], i = Math.min(2, (f * 3) | 0), q = f * 3 - i, u = U[i] + (U[i + 1] - U[i]) * q, v = V[i] + (V[i + 1] - V[i]) * q;
+      const M0 = SU - 178, f = borne((t - 1.2) / 2.8, 0, 1), U = [M0 - 66, M0 - 31, M0 + 13, M0 + 53], V = [SV - 22, SV - 92, SV - 83, SV - 132], i = Math.min(2, (f * 3) | 0), q = f * 3 - i, u = U[i] + (U[i + 1] - U[i]) * q, v = V[i] + (V[i + 1] - V[i]) * q;
       const monte = PC.doux(borne((t - 1.2) / .45, 0, 1)) * (1 - borne((t - 3.6) / .45, 0, 1));
       gerbeFeu(feuBlanc, u, v, t > 1.2 && t < 4.1 ? 215 * monte : 0, t);
       if (t > 1.2 && t < 4) { briller(u, v, '#9cc4ff', .45, 230); ombreVise = .62; if (!s.s) { s.s = 1; k.son('gresil', SU, 1); } if (k.hasard() < dt * 34) etincelles(u, v, 2, '#ffffff', 340, -Math.PI / 2, 2.8); s.f = (s.f || 0) - dt; if (s.f < 0) { s.f = .16; grain({ genre: 'volute', u: u + k.al(-20, 20), v: v - 90, z: Z, r: k.al(16, 26), couleur: '#f4f4fa', vv: -k.al(70, 140), vu: k.al(-30, 30), vie: 1.8, gonfle: 1.3, a: .75 }); } }
-      if (t > 4) { briller(SU, SV - 108, '#cfe4ff', 0); ombreVise = 0; }
-      if (t > 3.4 && !s.cendre) { s.cendre = 1; for (let i = 0; i < 40; i++) { const g = grain({ genre: 'charbon', masse: 'cendre', u: SU + k.al(-55, 55), v: SV - 60 - k.al(0, 100), z: Z + .1, r: k.al(6, 12), couleur: '#e4e2dc', vv: k.al(-60, 10), vie: 4.4 }); if (g) { const u0 = g.x, ph = k.al(0, 6); g.maj = (q, d) => { q.vy = -.09; q.y += q.vy * d; q.x = u0 + Math.sin(q.t * 2.6 + ph) * .05 * Math.min(1, q.t); q.y = Math.max(q.y, k.TABLE.y + .01); }; } } } }, fin() { ombreVise = 0; feuBlanc.visible = false; } },
+      if (t > 4) { briller(M0, SV - 108, '#cfe4ff', 0); ombreVise = 0; }
+      if (t > 3.4 && !s.cendre) { s.cendre = 1; for (let i = 0; i < 40; i++) { const g = grain({ genre: 'charbon', masse: 'cendre', u: M0 + k.al(-55, 55), v: SV - 60 - k.al(0, 100), z: Z + .1, r: k.al(6, 12), couleur: '#e4e2dc', vv: k.al(-60, 10), vie: 4.4 }); if (g) { const u0 = g.x, ph = k.al(0, 6); g.maj = (q, d) => { q.vy = -.09; q.y += q.vy * d; q.x = u0 + Math.sin(q.t * 2.6 + ph) * .05 * Math.min(1, q.t); q.y = Math.max(q.y, k.TABLE.y + .01); }; } } } }, fin() { ombreVise = 0; feuBlanc.visible = false; } },
     fantome_blanc: { duree: 12, pas(t, dt, s) {
       /* le voile : il descend de l'établi, traverse la pièce, salue */
       const CH = [[1.2, SU, 640, 0], [2.6, SU, 560, 70], [4.2, 470, 760, 95], [6, 300, 520, 105], [7.6, SU, 420, 120], [9.4, 900, 500, 110], [11.5, 1360, 300, 80]];
@@ -253,6 +259,7 @@ void main(){ float y = 1. - u.y; if (y > fr) discard; float x = (u.x - .5) * 2. 
     bobine_tesla: { duree: 6, pas(t) { if (k.bobine) k.bobine.etat.doigt = t < 5; } },
   };
 
+  const DECALE = { eclair_magnesium: -178 };   /* le magnésium se tient à gauche : rien ne vient sur le visage de l'alambic */
   let cours = null;
   function lancer(id) {
     if (cours) return false; const d = DEROULE[id]; if (!d) return false;
@@ -260,7 +267,7 @@ void main(){ float y = 1. - u.y; if (y > fr) discard; float x = (u.x - .5) * 2. 
     cours = { id, d, s: { n }, t: -.55 }; EXP.enCours = id; k.dire('experience', { id: 'exp:' + id }); if (PC.vu) PC.vu('exp:' + id); return true;
   }
   k.avance((dt) => {
-    for (const n of niches) if (n.vol) { n.t += dt; const fin = cours && cours.id === n.id; const f = borne(fin ? n.t / .55 : 1, 0, 1), but = W(SU, SV - 4, Z); const x = n.p[0] + (but[0] - n.p[0]) * PC.doux(f), y = n.p[1] + (but[1] - n.p[1]) * PC.doux(f) + Math.sin(f * Math.PI) * .25, z = zn + (Z - zn) * f; if (!(fin && n.id === 'ours_hurleur' && cours.t >= 0)) { n.g.position.set(x, y, z); n.g.scale.setScalar((1 + f * 1.2) * CZ_(z)); n.g.visible = !(fin && n.id === 'sodium_torpille' && n.t > .6); } if (!fin) { n.vol = 0; n.g.position.set(...n.p); n.g.scale.setScalar(1); n.g.visible = true; } }
+    for (const n of niches) if (n.vol) { n.t += dt; const fin = cours && cours.id === n.id; const f = borne(fin ? n.t / .55 : 1, 0, 1), but = W(SU + (DECALE[n.id] || 0), SV - 4, Z); const x = n.p[0] + (but[0] - n.p[0]) * PC.doux(f), y = n.p[1] + (but[1] - n.p[1]) * PC.doux(f) + Math.sin(f * Math.PI) * .25, z = zn + (Z - zn) * f; if (!(fin && n.id === 'ours_hurleur' && cours.t >= 0)) { n.g.position.set(x, y, z); n.g.scale.setScalar((1 + f * 1.2) * CZ_(z)); n.g.visible = !(fin && n.id === 'sodium_torpille' && n.t > .6); } if (!fin) { n.vol = 0; n.g.position.set(...n.p); n.g.scale.setScalar(1); n.g.visible = true; } }
     if (!cours) return; cours.t += dt; if (cours.t < 0) return;
     cours.d.pas(cours.t, dt, cours.s);
     if (cours.t >= cours.d.duree) { if (cours.d.fin) cours.d.fin(cours.s); tubeOurs.cache = true; briller(lum.u, lum.v, lum.coul, 0); cours = null; EXP.enCours = null; }

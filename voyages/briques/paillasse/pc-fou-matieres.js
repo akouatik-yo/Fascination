@@ -90,6 +90,8 @@ void main(){
 }`;
   const faire = (side) => { const x = new T.ShaderMaterial({ uniforms: uni(), vertexShader: vs, fragmentShader: fs, side }); x.toneMapped = false; return x; };
   const devant = faire(T.FrontSide), deux = faire(T.DoubleSide);
-  return { peindre: (groupe) => groupe.traverse((o) => { if (o.isMesh && o.userData.fondu && !o.userData.trait) o.material = o.material.side === T.DoubleSide ? deux : devant; }), textures: [tPierre, tBois, tMetal] };
+  /* le contour de Fracas écrit un alpha presque nul (il y range ses traits intérieurs, abandonnés ici) : la page se verrait au travers. Il écrit 1. */
+  const pleins = new Map(), plein = (m) => { if (!m || !m.fragmentShader || !/vec4\([^;]*, 0\.0?2\);/.test(m.fragmentShader)) return m; let n = pleins.get(m); if (!n) { n = new T.ShaderMaterial({ uniforms: m.uniforms, vertexShader: m.vertexShader, fragmentShader: m.fragmentShader.replace(/(vec4\([^;]*), 0\.0?2\);/, '$1, 1.0);'), side: m.side }); n.userData = m.userData; n.toneMapped = false; pleins.set(m, n); pleins.set(n, n); } return n; };
+  return { peindre: (groupe) => groupe.traverse((o) => { if (!o.isMesh) return; if (o.userData.fondu && !o.userData.trait) o.material = o.material.side === T.DoubleSide ? deux : devant; else o.material = plein(o.material); }), textures: [tPierre, tBois, tMetal] };
 };
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -97,13 +97,28 @@ const forme = (fn) => { const f = GR.forme(); f.lisse(true); fn(f); return PC.re
 const piece3 = (fn) => PC.rendu.maillage(forme(fn));
 const cuillere = (f) => { const c = '#c9c6bd'; f.sphere(1.5, { ex: 1.25, ey: .38, ez: .82, couleur: c, brille: .9, cotes: 24 }); f.barre([1.5, .1, 0], [4, 1.5, 0], .28, { couleur: c, brille: .9, cotes: 10 }); f.barre([4, 1.5, 0], [9.5, 3.4, 0], .3, { r2: .55, couleur: c, brille: .9, cotes: 10 }); };
 const coupelle = (f, r, c) => f.tour([[r * .55, 0], [r * .62, .25], [r, 1.15], [r * 1.05, 1.3], [r * .9, 1.22], [r * .55, .55], [0, .5]], { couleur: c || '#dcd6c6', cotes: 36, brille: .45, ouvert: true });
-const raisin = (f, g) => { f.sphere(1.0, { ex: 1.45, ey: .85, couleur: '#693224', bosses: .28, graine: g || 5, cotes: 18, etages: 11, brille: .3 }); };
+const raisin = (f, g) => { f.sphere(.66, { ex: 1.4, ey: .82, couleur: '#96501f', bosses: .34, graine: g || 5, cotes: 18, etages: 11, brille: .35 }); };
 const bouchonLiege = (f) => { f.tour([[.95, -.9], [1.15, .85], [1.05, .95]], { couleur: '#c39862', cotes: 24 }); f.cylindre(1.0, 1.0, .06, { y: .96, couleur: '#d8b27c', cotes: 24, trait: false }); f.sphere(.14, { x: .3, y: .25, z: 1.05, couleur: '#8f6a40', trait: false }); f.sphere(.1, { x: -.45, y: -.3, z: 1.0, couleur: '#8f6a40', trait: false }); };
 const piecette = (f) => { f.cylindre(1.25, 1.25, .34, { centre: true, couleur: '#c9973f', cotes: 32, brille: .9 }); f.tore(.85, .1, { y: .2, couleur: '#e2bb6a', brille: .9, cotes: 28, tube: 6 }); };
 /* « avec un adulte » : une rondelle de bois debout, une grande main et une petite */
 const mains = (f) => { f.cylindre(2.3, 2.3, .7, { axe: 'z', y: 2.3, couleur: '#b98552', cotes: 36, brille: .15 }); f.cylindre(2.0, 2.0, .1, { axe: 'z', y: 2.3, z: .4, couleur: '#f0e3c6', cotes: 36, trait: false }); const main = (x, y, e, c) => f.groupe({ x, y, z: .52, ech: e }, () => { f.sphere(.55, { ez: .15, couleur: c, trait: false, cotes: 16 }); [[-.42, .62, .36], [-.14, .82, 0], [.16, .84, -.04], [.45, .66, -.2]].forEach(([a, b, r]) => f.barre([a * .7, .15, 0], [a, b, 0], .13, { couleur: c, trait: false, cotes: 8 })); f.barre([-.3, -.1, 0], [-.82, .28, 0], .14, { couleur: c, trait: false, cotes: 8 }); f.boite(.7, .5, .1, { y: -.85, couleur: c, trait: false }); }); main(-.55, 2.35, 1.25, '#9a5a44'); main(.85, 1.85, .78, '#c4785a'); };
 const reveil = (f) => { f.cylindre(3.1, 3.1, 1.6, { axe: 'z', y: 3.6, couleur: '#6f8a72', cotes: 40, brille: .45 }); f.tore(3.0, .28, { axe: 'z', y: 3.6, z: .85, couleur: '#c9973f', brille: .9, cotes: 40 }); f.cylindre(2.7, 2.7, .1, { axe: 'z', y: 3.6, z: .84, couleur: '#f0e8d4', cotes: 40, trait: false }); for (let i = 0; i < 12; i++) { const a = i / 12 * TAU; f.boite(.14, .45, .05, { x: sin(a) * 2.25, y: 3.6 + cos(a) * 2.25, z: .93, rz: -a, centre: true, couleur: '#5b4638', trait: false }); } for (const s of [-1, 1]) f.barre([s * 1.6, 1.2, 0], [s * 2.4, 0, .3], .3, { couleur: '#c9973f', brille: .8 }); f.sphere(.55, { y: 7, couleur: '#c9973f', brille: .9 }); };
 const aiguilles = () => { const g = new T.Group(), a = piece3((f) => { f.boite(.22, 2.1, .12, { y: -.25, couleur: '#3c2a20' }); }), b = piece3((f) => { f.boite(.34, 1.45, .12, { y: -.2, couleur: '#3c2a20' }); f.cylindre(.3, .3, .2, { axe: 'z', couleur: '#c9973f', brille: .9 }); }); b.position.z = .08; g.add(a, b); g.tourner = (t) => { a.rotation.z = -t * TAU; b.rotation.z = -t * TAU / 12; }; return g; };
+
+/* le premier plan de la table : des denrées et des ustensiles, bas, au bord, entre les expériences */
+const premierPlan = (f) => { const h = PC.hasard(19), bois = '#c99a62', laiton = '#c9973f';
+  const g = (x, z, ry, fn) => f.groupe(z > 0 ? { x, y: YT, z: 52.5, ry: ry || 0, ech: .72 } : { x, y: YT, z, ry: ry || 0 }, fn);
+  g(579, -20, .2, () => { /* le sac de farine et sa pelle */ f.tour([[4.6, 0], [5.6, 2], [5.3, 6], [3.4, 9], [4.4, 10.6], [3.9, 10.9]], { couleur: '#d9c69a', cotes: 20 }); f.tour([[3.6, 9.6], [2.4, 10.8], [0, 11.3]], { couleur: '#f6f2e6', cotes: 20, trait: false }); f.tore(3.5, .3, { y: 9, couleur: '#8f5f3a', cotes: 20, tube: 5 }); f.barre([5, .6, 3], [11, .8, 5], .45, { couleur: bois, cotes: 8 }); f.sphere(1.5, { x: 12, y: .8, z: 5.4, ex: 1.3, ey: .45, couleur: bois, cotes: 14 }); });
+  g(614, 48, -.15, () => { /* la planche, les demi-citrons */ f.boite(19, 1.1, 11, { couleur: bois, biseau: .5 }); for (const [x, z] of [[-4, 1], [2.4, -1.6]]) { f.tour([[2.7, 1.1], [2.5, 2.4], [1.6, 3.4], [0, 3.9]], { x, z, couleur: '#f0c93a', cotes: 24, brille: .3 }); } f.cylindre(2.4, 2.4, .5, { x: 5.6, y: 1.1, z: 2.4, couleur: '#f7dd70', cotes: 28 }); for (let i = 0; i < 7; i++) { const a = i / 7 * TAU; f.barre([5.6, 1.65, 2.4], [5.6 + cos(a) * 1.9, 1.65, 2.4 + sin(a) * 1.9], .12, { couleur: '#fff3c4', cotes: 5, trait: false }); } });
+  g(641, 49, .1, () => { /* le bol d'œufs */ f.tour([[2.6, 0], [3, .4], [6, 3.6], [6.4, 4], [5.6, 3.7], [2.8, 1.2], [0, 1.1]], { couleur: '#6f8a72', cotes: 36, brille: .45, ouvert: true }); for (const [x, y, z, c] of [[-2.2, 3, .6, '#e8c296'], [1.9, 3, 1.4, '#f4ead8'], [.3, 3, -2.2, '#d9a873'], [0, 4.7, 0, '#efdcbb']]) f.sphere(1.9, { x, y, z, ey: 1.25, couleur: c, cotes: 18, brille: .3 }); });
+  g(668, 50, -.5, () => { /* le rouleau */ f.barre([-7, 2, 0], [7, 2, 0], 2, { couleur: '#d8ac72', cotes: 20 }); for (const s of [-1, 1]) f.barre([s * 7, 2, 0], [s * 11, 2, 0], .7, { couleur: '#8f5f3a', cotes: 10 }); });
+  g(691, 49, .3, () => { /* le fouet */ f.barre([-9, .8, 0], [-2, .9, 0], .8, { couleur: '#b4533e', cotes: 10 }); for (let k = -2; k <= 2; k++) { let p = [-2, .9, 0]; for (let i = 1; i <= 8; i++) { const a = i / 8 * PI, q = [-2 + 9 * (1 - cos(a)) / 2, .9 + Math.abs(k) * .25 * sin(a), k * 1.15 * sin(a)]; f.barre(p, q, .16, { couleur: '#c9c6bd', brille: .9, cotes: 5, trait: false }); p = q; } } });
+  g(712, 49, 0, () => { /* le pot de miel et sa cuillère */ f.tour([[3, 0], [4, 1], [4.1, 5], [2.9, 6.6], [3.1, 7.2]], { couleur: '#d89a2e', cotes: 24, brille: .6 }); f.cylindre(3.4, 3.4, .9, { y: 7.2, couleur: '#8f5f3a', cotes: 24 }); f.barre([3.5, .5, 3], [11, .6, 4], .35, { couleur: bois, cotes: 8 }); f.sphere(1, { x: 11.6, y: .8, z: 4.1, ex: 1.2, couleur: '#c48b3f', cotes: 12 }); });
+  g(733, 48, 0, () => { /* les pommes */ for (const [x, z, c] of [[-3.4, 0, '#b8443a'], [3, -1.5, '#93a83f'], [.6, 4, '#c9623a']]) { f.sphere(3, { x, y: 2.8, z, ey: .9, couleur: c, cotes: 22, brille: .35 }); f.barre([x, 5.2, z], [x + .6, 6.8, z], .18, { couleur: '#66432c', cotes: 5 }); } });
+  g(596, -18, 0, () => { /* le chou rouge entier */ f.sphere(5.2, { y: 4.6, ey: .9, couleur: '#6d3f6e', bosses: .12, graine: 4, cotes: 26, brille: .2 }); for (let i = 0; i < 5; i++) { const a = i / 5 * TAU + .4; f.sphere(3.4, { x: cos(a) * 3.6, y: 2.4, z: sin(a) * 3.6, ey: .75, ex: .9, couleur: '#8a5688', bosses: .2, graine: i + 2, cotes: 16 }); } });
+  g(622, -17, 0, () => { /* la botte de carottes */ for (let i = 0; i < 4; i++) { const z = i * 2.2 - 3, x = h() * 2; f.barre([-6 + x, 1.3, z], [6 + x, .6, z + h() - .5], 1.25, { r2: .2, couleur: '#dd7a2a', cotes: 12 }); for (const d of [-1, 0, 1]) f.barre([-6 + x, 1.3, z], [-11 + x + h(), 1 + h() * 1.5, z + d * 1.4], .28, { couleur: '#5f8a48', cotes: 5 }); } });
+  g(672, -18, .2, () => { /* le sucre et le sel */ for (const [x, ht, c] of [[-4, 8, '#e8e1cd'], [3.5, 6.4, '#c9d6cf']]) { f.cylindre(3, 3, ht, { x, couleur: c, cotes: 24, brille: .45 }); f.cylindre(3.2, 3.2, 1.2, { x, y: ht, couleur: bois, cotes: 24 }); f.sphere(.7, { x, y: ht + 1.6, couleur: laiton, brille: .9 }); f.boite(3.4, 2.2, .1, { x, y: ht * .4, z: 3, couleur: '#fff7e2' }); } });
+  g(718, -15, -.2, () => { /* la bouteille de vinaigre et l'huile */ for (const [x, c] of [[-3, '#d8c46a'], [3.4, '#c9a53c']]) { f.tour([[2.4, 0], [2.6, .6], [2.6, 8], [1, 10.6], [.9, 13]], { x, couleur: c, cotes: 20, brille: .6 }); f.cylindre(1.05, 1.05, 1.1, { x, y: 13, couleur: '#8f5f3a', cotes: 14 }); } }); };
 
 /* ═════════ l'expérience : la base ═════════ */
 /* S = scènes dessinées dans l'ordre : sol (ombres), puis les verres du fond vers l'œil (dos, contenu, face), puis devant (filets, grains, choses tenues) */
@@ -320,31 +335,8 @@ exp('exp:lait_magique', () => { const RL = 10.4, X = base('exp:lait_magique', 64
   X.raz(); return X; });
 
 /* ═════════ la mousse onctueuse : elle remplit la carafe, passe le bord en nappe large, coule en filets et s'étale dans le plat ═════════ */
-/* Des surfaces continues, jamais de colonne : le niveau dans la carafe, un manteau sur la paroi dont le front avance angle par angle, une flaque dans le plat. */
+/* Jamais de colonne : le niveau dans la carafe, une coiffe large et basse, des coulées sur la paroi, de grands lobes dans le plat et au-delà. */
 verreNeuf('c-carafe', arr([[0, 0], [6.8, 0], [7.7, 3.4], [7.0, 6.2], [5.35, 8.3], [5.3, 9.1], [5.75, 9.8]], [0, 1.2, 1.6, 1.8, 1, 0, 0]), 'flacon', .3);
-const FILETS = [ /* angle, largeur, longueur (cm), départ, durée */ [-2.45, .27, 16, 3.8, 1.5], [-1.20, .29, 16, 3.4, 1.3], [-.20, .17, 16, 4.3, 1.5], [1.00, .30, 16, 3.6, 1.2], [2.05, .18, 9.0, 4.6, 1.8], [2.92, .26, 16, 4.0, 1.4] ];
-const MOUSSE_GLSL = `
-uniform float uA, uT, uP, uFond; uniform float uL[6], uR[6]; uniform vec2 uF[6];
-float ecart(float a, float b){ return mod(a - b + 3.14159265, 6.2831853) - 3.14159265; }
-float arche(float a, float c, float w, float haut){ float d = ecart(a, c) / w; return abs(d) >= 1. ? 17. : 17. - (17. - haut) * pow(1. - d * d, .42); }
-float coule(float a){ float s = 0.; for (int i = 0; i < 6; i++) { float d = abs(ecart(a + .07 * sin(a * 9. + float(i)), uF[i].x)) / uF[i].y; s = max(s, exp(-d * d)); } return s; }
-float front(float a){ float f = uA * (1.75 + .7 * sin(a * 3. + 1.) * sin(a * 5. - .4) + .35 * sin(a * 8. + 2.));
-  /* la nappe descend en lobes très larges ; entre les coulées, des arches rondes laissent voir le verre */
-  float m = 0.; for (int i = 0; i < 6; i++) { float d = ecart(a, uF[i].x) / (uF[i].y * 2.1); m += pow(uL[i] * exp(-d * d), 3.); } f = max(f, pow(m, .3333));
-  float fin = 17.; fin = min(fin, arche(a, -1.83, .40, 4.4)); fin = min(fin, arche(a, -.71, .33, 5.4)); fin = min(fin, arche(a, .40, .38, 4.0)); fin = min(fin, arche(a, 1.53, .33, 5.6)); fin = min(fin, arche(a, 2.50, .22, 5.0)); fin = min(fin, arche(a, -3.02, .26, 4.8)); return min(f, fin + .25 * sin(a * 13.)); }
-`;
-const V_MANTEAU = `attribute vec4 aB; attribute float aS; varying vec3 vN, vV, vP; varying float vS, vAng;
-void main(){ float a = position.x, s = aS; float f = front(a); float k = coule(a); float dedans = smoothstep(0., 2.2, f - s);
-  float ep = .12 + dedans * (.34 + .20 * k + .16 * (br(vec2(a * 5., s * .8 - uT * .7)) - .4)); ep *= 1. - .3 * uFond;
-  float r = aB.x + aB.z * ep, y = aB.y + aB.w * ep; vec3 p = vec3(sin(a) * r, y, cos(a) * r); vec3 n = vec3(sin(a) * aB.z, aB.w, cos(a) * aB.z);
-  float dk = (coule(a + .03) - coule(a - .03)) / .06; n -= vec3(cos(a), 0., -sin(a)) * dk * .11 * dedans;
-  vS = s; vAng = a; vP = vec3(a * r, s - uT * .3, 0.); vec4 q = modelViewMatrix * vec4(p, 1.); vN = normalize(normalMatrix * n); vV = -q.xyz; gl_Position = projectionMatrix * q; }`;
-const V_FLAQUE = `varying vec3 vN, vV, vP; varying float vS, vAng;
-float rayonF(float a){ float m = 0.; for (int i = 0; i < 6; i++) { float d = ecart(a, uF[i].x) / (uF[i].y * 2.3); m = max(m, uR[i] * exp(-d * d)); } return min(12.1, 7.5 + m * 3.6 + uP * (2.4 + .8 * sin(a * 4. + 2.) + .5 * sin(a * 9.))); }
-float hautF(float a, float k){ float R = rayonF(a); float e = smoothstep(7.6, 8.8, R); return e * (.22 + 1.0 * sqrt(max(0., 1. - k * k * k * k)) * (1. - .42 * k)) * (1. - .3 * uFond); }
-void main(){ float a = position.x, k = position.z; float R = rayonF(a), r = mix(7.3, R, k); float y = hautF(a, k) + .05 * sin(a * 17. + k * 9.) * k; vec3 p = vec3(sin(a) * r, y, cos(a) * r);
-  float dr = (hautF(a, min(1., k + .05)) - hautF(a, max(0., k - .05))) / max(.02, (R - 7.3) * (min(1., k + .05) - max(0., k - .05))); vec3 n = normalize(vec3(-sin(a) * dr, 1., -cos(a) * dr));
-  vS = -step(.04, R - 7.6); vAng = a; vP = vec3(a * r, r, y); vec4 q = modelViewMatrix * vec4(p, 1.); vN = normalize(normalMatrix * n); vV = -q.xyz; gl_Position = projectionMatrix * q; }`;
 /* la matière : verte, onctueuse, des bulles très fines qui ne se détachent jamais de la nappe */
 const F_MOUSSE = `uniform vec3 uC; varying vec3 vN, vV, vP; varying float vS, vAng;
 void main(){ float bord = 0.; %COUPE% vec3 N = normalize(vN), V = normalize(vV); if (dot(N, V) < 0.) N = -N;
@@ -356,35 +348,64 @@ void main(){ float bord = 0.; %COUPE% vec3 N = normalize(vN), V = normalize(vV);
   c = mix(c, vec3(.90, 1., .66), pow(1. - sat(dot(N, V)), 2.) * .35); c += vec3(1.) * pow(sat(dot(N, normalize(vec3(-.3, .62, .72)))), 26.) * .22;
   c = mix(c, vec3(.82, 1., .55), bord * .6);
   gl_FragColor = vec4(c, 1.); }`;
-const manteau = () => { /* le chemin : la lèvre, puis la paroi extérieure jusqu'au pied */ const C_ = [[4.5, 9.8, 0, 1], [5.5, 9.95, 0, 1], [6.0, 9.75, .8, .6], [5.85, 9.1, 1, 0], [5.75, 8.5, .95, .3], [6.6, 7.4, .82, .57], [7.45, 6.2, .9, .43], [8.0, 4.6, .98, .18], [8.12, 3.3, 1, 0], [7.95, 1.8, .97, -.2], [7.5, .7, .95, .1], [7.6, .1, 1, .2]];
-  const L = [0]; for (let i = 1; i < C_.length; i++) L.push(L[i - 1] + Math.hypot(C_[i][0] - C_[i - 1][0], C_[i][1] - C_[i - 1][1])); const tot = L[L.length - 1], NS = 56, NA = 220, pos = [], B = [], S_ = [], I = [];
-  for (let a = 0; a <= NA; a++) { const th = -PI + TAU * a / NA; for (let j = 0, k = 1; j <= NS; j++) { const s = tot * j / NS; while (k < C_.length - 1 && L[k] < s) k++; const f = (s - L[k - 1]) / (L[k] - L[k - 1] || 1), q = [0, 1, 2, 3].map((c) => mel(C_[k - 1][c], C_[k][c], f)); pos.push(th, 0, 0); B.push(...q); S_.push(s); if (a < NA && j < NS) { const u = a * (NS + 1) + j, w = u + NS + 1; I.push(u, w, w + 1, u, w + 1, u + 1); } } }
-  const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setAttribute('aB', new T.Float32BufferAttribute(B, 4)); g.setAttribute('aS', new T.Float32BufferAttribute(S_, 1)); g.setIndex(I); return g; };
-const flaque = () => { const NA = 180, NK = 18, pos = [], I = []; for (let a = 0; a <= NA; a++) for (let j = 0; j <= NK; j++) { pos.push(-PI + TAU * a / NA, 0, j / NK); if (a < NA && j < NK) { const u = a * (NK + 1) + j, w = u + NK + 1; I.push(u, u + 1, w + 1, u, w + 1, w); } } const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setIndex(I); return g; };
+/* la mousse : une masse de bulles claires, cernée d'un seul trait (le même tas redessiné un peu plus large, poussé derrière) */
+const V_BULLE = `attribute vec4 aP; attribute vec4 aN; uniform float uTrait; varying vec2 vU; varying vec4 vN;
+void main(){ vU = position.xy * 2.; vN = aN; vec4 p = viewMatrix * vec4(aP.xyz, 1.); p.xy += position.xy * 2. * (aP.w + uTrait * .17); if (uTrait > .5) p.xyz *= 1. + 1.5 / length(p.xyz); else p.z += aP.w * .55; gl_Position = projectionMatrix * p; }`;
+const F_BULLE = `uniform float uTrait; varying vec2 vU; varying vec4 vN;
+void main(){ float r = length(vU); if (r > 1.) discard; if (uTrait > .5) { gl_FragColor = vec4(.40, .60, .33, 1.); return; }
+  vec3 L = normalize(vec3(-.45, .70, .55)); float d = dot(normalize(vN.xyz), L);
+  vec3 c = mix(vec3(.64, .82, .53), vec3(.80, .93, .68), smoothstep(-.15, .30, d)); c = mix(c, vec3(.93, .985, .85), smoothstep(.55, .80, d)); c += (vN.w - .5) * .055;
+  float z = sqrt(max(0., 1. - r * r)); float b = dot(vec3(vU, z), L); c *= .955 + .07 * b;
+  c = mix(c, c * vec3(.80, .89, .76), smoothstep(.74, .98, r) * smoothstep(.15, -.55, vU.y - vU.x * .6));
+  c = mix(c, vec3(1.), (1. - smoothstep(.09, .19, length(vU - vec2(-.36, .40)))) * (.45 + .5 * step(.45, vN.w)));
+  gl_FragColor = vec4(c, 1.); }`;
+/* toutes les bulles sont tirées une fois : [naissance, x, y, z (au pied de la carafe), rayon, normale de la masse, graine, montée] */
+const tasDeBulles = () => { const h = PC.hasard(311), B = [], mettre = (t0, x, y, z, r, nx, ny, nz, monte) => { const l = Math.hypot(nx, ny, nz) || 1; B.push([t0, x, y, z, r, nx / l, ny / l, nz / l, h(), monte || 0]); };
+  /* la coiffe : large et basse, jamais une colonne */
+  for (let i = 0; i < 300; i++) { const a = h() * TAU, k = Math.sqrt(h()), rr = k * 6.1, haut = (1 - k * k * .8) * (2.3 + .5 * sin(a * 3 + 1)), y = 9.3 + haut * (.35 + .65 * h()); mettre(1.7 + 1.5 * (y - 9.3) / 3 + .5 * h() + k * .5, sin(a) * rr, y, cos(a) * rr, .45 + .55 * h() * h() + (i % 23 === 0 ? .5 : 0), sin(a) * k * 1.4, 1, cos(a) * k * 1.4, 2.0); }
+  /* le long de la paroi : [angle, demi-largeur, longueur (cm), départ, durée, nombre] ; entre les coulées, on voit le verre */
+  const C_ = [[5.4, 10.0, 0, 1], [6.05, 9.7, .8, .6], [5.9, 9.0, 1, .1], [5.8, 8.4, .95, .3], [6.7, 7.4, .82, .57], [7.5, 6.2, .9, .43], [8.05, 4.6, .98, .18], [8.15, 3.3, 1, 0], [8.0, 1.8, .97, -.2], [7.6, .7, .95, .15], [7.9, .25, .8, .6]];
+  const Ls = [0]; for (let i = 1; i < C_.length; i++) Ls.push(Ls[i - 1] + Math.hypot(C_[i][0] - C_[i - 1][0], C_[i][1] - C_[i - 1][1]));
+  const tot = Ls[Ls.length - 1], paroiA = (s) => { s = borne(s, 0, tot); let k = 1; while (k < C_.length - 1 && Ls[k] < s) k++; const f = (s - Ls[k - 1]) / (Ls[k] - Ls[k - 1] || 1); return [0, 1, 2, 3].map((c) => mel(C_[k - 1][c], C_[k][c], f)); };
+  const sur = (a, s, t0, r, ep) => { const q = paroiA(s), R_ = q[0] + q[2] * ep; mettre(t0, sin(a) * R_, q[1] + q[3] * ep, cos(a) * R_, r, sin(a) * q[2], q[3] + .15, cos(a) * q[2], .8); };
+  for (let i = 0; i < 230; i++) { const a = h() * TAU; sur(a, h() * h() * (2.0 + 1.4 * sin(a * 4 + 2)), 2.9 + h() * .7, .42 + .45 * h(), .2 + .35 * h()); }
+  for (const [c, w, lg, t0, dur, n] of [[-1.30, .40, 17, 3.3, 1.8, 210], [-.22, .23, 9.4, 3.9, 2.4, 90], [1.02, .38, 17, 3.6, 1.7, 200], [2.35, .36, 17, 3.2, 2.0, 120], [-2.55, .40, 17, 3.7, 1.9, 120]]) { const l = Math.min(lg, tot);
+    for (let i = 0; i < n; i++) { const s = l * h(), e = h() * 2 - 1, large = w * (1.15 - .45 * sin(PI * s / l) + .12 * sin(s * 1.3 + c)); sur(c + e * large, s, t0 + dur * s / l + .3 * e * e, .34 + .6 * (1 - e * e) * h() + .15 * h(), .15 + .6 * (1 - e * e) * h()); }
+    for (let i = 0; i < 14; i++) sur(c + (h() - .5) * w * .9, l - .3 - h() * .7, t0 + dur + h() * .2, .6 + .45 * h(), .3 + .4 * h()); }
+  /* dans le plat : de larges lobes, et une langue qui passe le bord et s'étale sur le plan de travail */
+  const lobe = (a, c, w) => { const d = Math.atan2(sin(a - c), cos(a - c)) / w; return Math.exp(-d * d); };
+  for (let i = 0; i < 1150; i++) { const a = h() * TAU, R_ = 9.4 + 2.6 * Math.max(lobe(a, -1.30, .7), lobe(a, 1.02, .7), lobe(a, 2.35, .6), lobe(a, -2.55, .6)) + .8 * sin(a * 7) * .5 + 7.2 * lobe(a, -.62, .27) + 4.6 * lobe(a, 1.55, .25);
+    const k = h(), rr = 7.5 + (R_ - 7.5) * k, plat = rr < 11.6 ? .15 : rr < 14.7 ? .15 + (rr - 11.6) / 3.1 * 1.85 : Math.max(-.55, 2.0 - (rr - 14.7) * 1.9), ep = 1.35 * (1 - k * k * k) * (rr > 14.7 ? .5 : 1) + .2;
+    mettre(4.7 + Math.pow((rr - 7.5) / 11, 1.3) * 9 + h() * .5, sin(a) * rr, plat + ep * (.25 + .75 * h()), cos(a) * rr, .38 + .55 * h() * h() + .2 * (1 - k), sin(a) * k * .9, 1, cos(a) * k * .9, .3); }
+  return B; };
+const moussePleine = (n) => { const base = new T.PlaneGeometry(1, 1), g = new T.InstancedBufferGeometry(); g.setIndex(base.index); g.setAttribute('position', base.attributes.position); const P = new Float32Array(n * 4), N = new Float32Array(n * 4), aP = new T.InstancedBufferAttribute(P, 4), aN = new T.InstancedBufferAttribute(N, 4); aP.setUsage(T.DynamicDrawUsage); aN.setUsage(T.DynamicDrawUsage); g.setAttribute('aP', aP); g.setAttribute('aN', aN); g.instanceCount = 0;
+  const mat = (trait) => new T.ShaderMaterial({ uniforms: { uTrait: { value: trait } }, vertexShader: V_BULLE, fragmentShader: 'precision highp float;' + F_BULLE, side: T.DoubleSide }), tas = maille(g, mat(0), 0), trait = maille(g, mat(1), 0); let q = 0;
+  return { m: [trait, tas], debut() { q = 0; }, mettre(x, y, z, r, b) { if (q >= n) return; P[q * 4] = x; P[q * 4 + 1] = y; P[q * 4 + 2] = z; P[q * 4 + 3] = r; N[q * 4] = b[5]; N[q * 4 + 1] = b[6]; N[q * 4 + 2] = b[7]; N[q * 4 + 3] = b[8]; q++; }, fin() { g.instanceCount = q; aP.needsUpdate = aN.needsUpdate = true; tas.visible = trait.visible = q > 0; } }; };
 exp('exp:volcan_maison', () => { const X = base('exp:volcan_maison', 568, YP, ZP + 2, { h: 22, rayon: 14, dist: 48, vy: 8, el: .36 });
   X.decor = (f) => { f.groupe({ x: X.x, y: X.y, z: X.z }, () => { f.tour([[11.6, 0], [12.2, .3], [14.4, 2.3], [14.7, 2.5], [14.2, 2.65], [11.7, .9], [0, .8]], { couleur: '#e8e1cd', cotes: 64, brille: .45, ouvert: true }); f.tore(14.5, .2, { y: 2.55, couleur: '#2f5c86', cotes: 64, tube: 8, brille: .5 }); }); };
   const G = verre(X, 'c-carafe', 0, 0, { y: YP + .8, ombre: false }); X.sol.add(ombre(X.x, X.y + .85, X.z, 8.4, .3));
   const poudre = piece3((f) => { f.tour([[4.6, 0], [4.3, .5], [3.2, 1.3], [1.7, 1.9], [.4, 2.2], [0, 2.25]], { couleur: '#f1efe8', cotes: 32 }); }); G.contenu.add(poudre); poudre.position.set(X.x, X.y + 1.1, X.z);
-  const VERT = '#7ed832', L = liquide(G, { y: 0, a: VERT, b: VERT, oa: .7, ob: .7 });
-  const F = verre(X, 'becher', 15.5, 4, { ech: .9, liquide: { t: [.45, .9, .2], n: .66 }, teinte: VERT }); X.filet = filet(); X.devant.add(X.filet.m);
-  const bul = grains(120, 0); G.contenu.add(bul.m);
-  const u = { uA: { value: 0 }, uT: { value: 0 }, uP: { value: 0 }, uFond: { value: 0 }, uL: { value: [0, 0, 0, 0, 0, 0] }, uR: { value: [0, 0, 0, 0, 0, 0] }, uF: { value: FILETS.map((f) => new T.Vector2(f[0], f[1])) }, uC: { value: new T.Color(VERT) } };
-  const opaque = (vs, coupe) => new T.ShaderMaterial({ uniforms: u, vertexShader: vs, fragmentShader: 'precision highp float;' + BRUIT + (coupe === 'm' ? MOUSSE_GLSL : '') + F_MOUSSE.replace('%COUPE%', coupe === 'm' ? 'float reste = front(vAng) - vS; if (reste < .02) discard; bord = 1. - smoothstep(.02, .34, reste);' : coupe === 'f' ? 'if (vS > -.5) discard;' : ''), side: T.DoubleSide });
-  const nappe = maille(manteau(), opaque(BRUIT + MOUSSE_GLSL + V_MANTEAU, 'm'), 0), pool = maille(flaque(), opaque(BRUIT + MOUSSE_GLSL + V_FLAQUE, 'f'), 0); nappe.position.set(X.x, G.pose.y, X.z); pool.position.set(X.x, G.pose.y + .1, X.z); G.contenu.add(nappe, pool);
+  const VERT = '#9fdc6c', L = liquide(G, { y: 0, a: VERT, b: VERT, oa: .55, ob: .55 });
+  const F = verre(X, 'becher', 15.5, 4, { ech: .9, liquide: { t: [.6, .88, .42], n: .66 }, teinte: VERT }); X.filet = filet(); X.devant.add(X.filet.m);
+  const bul = grains(120, 0), BULLES = tasDeBulles(), tas = moussePleine(BULLES.length), peau = grains(360, 0); G.contenu.add(bul.m, ...tas.m, peau.m);
+  const u = { uT: { value: 0 }, uC: { value: new T.Color('#b4e58c') } };
   /* dans la carafe : la mousse monte, large, puis bombe à peine */
-  const uN = { uY: { value: 0 }, uB: { value: 0 }, uR0: { value: 5 }, uT: u.uT, uC: u.uC };
-  const V_DESSUS = 'uniform float uY, uB, uR0, uT; varying vec3 vN, vV, vP; varying float vS, vAng; void main(){ float k = length(position.xz), a = atan(position.x, position.z); float r = k * uR0; float h = uB * (1. - k * k * k * k) + (.16 * sin(a * 5. + uT * 2.) + .12 * sin(a * 9. - uT * 3. + k * 7.)) * k * (1. - k) * 2.; vec3 p = vec3(position.x * uR0, uY + h, position.z * uR0); vec3 n = normalize(vec3(position.x * 4. * uB * k * k / uR0, 1., position.z * 4. * uB * k * k / uR0)); vS = -1.; vAng = a; vP = vec3(p.x * 1.1, p.z * 1.1, p.y); vec4 q = modelViewMatrix * vec4(p, 1.); vN = normalize(normalMatrix * n); vV = -q.xyz; gl_Position = projectionMatrix * q; }';
+  const uN = { uY: { value: 0 }, uT: u.uT, uC: u.uC };
   const V_CORPS = 'uniform float uY; varying vec3 vN, vV, vP; varying float vS, vAng; void main(){ vS = position.y - uY; vAng = atan(position.x, position.z); vP = vec3(vAng * length(position.xz), position.y, 0.); vec4 q = modelViewMatrix * vec4(position, 1.); vN = normalize(normalMatrix * normal); vV = -q.xyz; gl_Position = projectionMatrix * q; }';
-  const corps = maille(paroi('c-carafe', 1, 9.75, 60), matiere(V_CORPS, F_MOUSSE.replace('%COUPE%', 'if (vS > 0.) discard;').replace('gl_FragColor = vec4(c, 1.);', 'c *= vec3(.66, .80, .62); float a = .70 + .2 * smoothstep(-1.2, 0., vS); gl_FragColor = vec4(c * a, a);'), uN), 0);
-  const gd = disque(96, 10), dessus = maille(gd, new T.ShaderMaterial({ uniforms: uN, vertexShader: V_DESSUS, fragmentShader: 'precision highp float;' + BRUIT + F_MOUSSE.replace('%COUPE%', ''), side: T.DoubleSide }), 0); corps.position.copy(nappe.position); dessus.position.copy(nappe.position); G.contenu.add(corps, dessus);
+  const corps = maille(paroi('c-carafe', 1, 9.75, 60), matiere(V_CORPS, F_MOUSSE.replace('%COUPE%', 'if (vS > 0.) discard;').replace('gl_FragColor = vec4(c, 1.);', 'c *= vec3(.80, .90, .76); float a = .46 + .3 * smoothstep(-1.6, 0., vS); gl_FragColor = vec4(c * a, a);'), uN), 0);
+  corps.position.set(X.x, G.pose.y, X.z); G.contenu.add(corps);
   let acide = 0, t = -1;
   const W = verseur(X, F, { nom: 'vinaigre', part: 1.1, duree: 1.4, couleur: VERT, op: .85, filet: .3, cible: () => [X.x + .2, X.y + 14, X.z], surface: () => X.y + 2.5, couler: (q) => { acide = Math.min(1, acide + q); if (t < 0 && acide > .08) { t = 0; PC.bus.dire('son', { nom: 'mousse', force: .8 }); } }, toucher: () => X.lancer() });
   saisie(X, { centre: () => [X.x, X.y + 5, X.z], rayon: 8, toucher: () => X.lancer() });
   const h = PC.hasard(77), B = Array.from({ length: 80 }, () => [h() * TAU, h(), h(), h()]);
   const dessine = () => { bul.debut(); const monte = t < 0 ? 0 : doux(t / 3.2), y = mel(.6, 9.75, monte);
-    corps.visible = dessus.visible = t > .15; uN.uY.value = y; uN.uR0.value = PC.verre.rayon('c-carafe', borne(y, .3, 9.7)) * (t > 3 ? mel(1, 1.06, doux(t - 3)) : .99); uN.uB.value = doux((t - 2.6) / 1.2) * .85 * (1 - .35 * doux((t - 14) / 5));
-    u.uA.value = t < 0 ? 0 : doux((t - 3.0) / 1.8); FILETS.forEach((f, i) => { u.uL.value[i] = t < 0 ? 0 : f[2] * doux((t - f[3]) / f[4]); u.uR.value[i] = t < 0 || f[2] < 13 ? 0 : doux((t - f[3] - f[4] * .6) / 3.8); });
-    u.uP.value = t < 0 ? 0 : doux((t - 7) / 6); u.uFond.value = t < 0 ? 0 : doux((t - 15) / 5); u.uT.value = Math.max(0, t); nappe.visible = u.uA.value > 0; pool.visible = t > 5;
+    corps.visible = t > .15; uN.uY.value = y; u.uT.value = Math.max(0, t);
+    tas.debut(); peau.debut(); if (t > 1.5) { const tasse = doux((t - 15) / 5);
+      for (let i = 0; i < BULLES.length; i++) { const b = BULLES[i]; if (t < b[0]) continue; const ne = doux((t - b[0]) / .45), vit = 1 - tasse, r = b[4] * (.35 + .65 * ne) * (1 + .07 * sin(t * 4 + b[8] * 40) * vit) * (1 - .14 * tasse * b[8]);
+        const x = X.x + b[1], yy = G.pose.y + b[2] - b[9] * (1 - ne) + .1 * sin(t * 2.3 + b[8] * 30) * vit - (b[2] > 9.3 ? (b[2] - 9.3) * .28 * tasse : 0), z = X.z + b[3]; tas.mettre(x, yy, z, r, b);
+        /* les grosses bulles fines qu'on voit sur la peau de la mousse */
+        if (i % 9 === 0) peau.mettre(x + b[5] * r * .9, yy + b[6] * r * .9, z + b[7] * r * .9, r * (.55 + .9 * b[8] * b[8]) * ((t * .35 + b[8] * 7) % 1 > .92 && vit > .5 ? 1.35 : 1), [.80, .95, .70], .85); } }
+    tas.fin(); peau.fin();
     if (t >= 0 && t < 4) for (let i = 0; i < 80; i++) { const g = B[i], k = (g[2] + t * (1 + g[3])) % 1, yy = .5 + k * Math.max(.2, y - .6), r = Math.sqrt(g[1]) * Math.max(0, PC.verre.rayon('c-carafe', borne(yy, .3, 9.7)) - .5); bul.mettre(X.x + cos(g[0]) * r, G.pose.y + yy, X.z + sin(g[0]) * r, .14 + .24 * g[3], [.8, 1, .7]); }
     bul.fin(); };
   X.image = dessine;
@@ -400,21 +421,28 @@ exp('exp:volcan_maison', () => { const X = base('exp:volcan_maison', 568, YP, ZP
   X.raz(); return X; });
 
 /* ═════════ 5. les raisins qui dansent ═════════ */
-const F_RAISIN = `varying vec3 vN, vV, vL; varying float vC; void main(){ vec3 N = normalize(vN), V = normalize(vV); float d = dot(N, normalize(vec3(-.45, .65, .6))); vec3 c = mix(vec3(.22, .07, .07), vec3(.47, .17, .10), smoothstep(-.5, .9, d)); c = mix(c, vec3(.17, .05, .05), smoothstep(.15, .85, vC)); c = mix(c, vec3(.68, .33, .16), smoothstep(.0, -.6, vC) * .32); c += vec3(1., .88, .66) * smoothstep(.93, .985, dot(N, normalize(vec3(-.4, .55, .73)))) * .38 * (1. - sat(vC * 1.4)); float f = sat(dot(N, V)); c = mix(c, vec3(.16, .05, .04), 1. - smoothstep(.12, .42, f)); gl_FragColor = vec4(c, 1.); }`;
-const raisinGeo = (graine) => { const g = new T.SphereGeometry(1, 48, 32), P = g.attributes.position, C_ = new Float32Array(P.count), h = PC.hasard(graine), a = h() * 6, b = h() * 6; for (let i = 0; i < P.count; i++) { const x = P.getX(i), y = P.getY(i), z = P.getZ(i), lon = Math.atan2(z, y); /* des sillons qui courent d'un bout à l'autre */ const s1 = sin(lon * 6 + sin(x * 3.1 + a) * 1.6 + a), s2 = sin(lon * 11 - x * 4 + b); const creux = Math.pow(Math.max(0, s1), 3) * .8 + Math.pow(Math.max(0, s2), 6) * .5 - Math.pow(Math.max(0, -s1), 2) * .35, bout = 1 - x * x * .5, k = 1 - .17 * creux * bout + .05 * sin(x * 7 + y * 5 + b); P.setXYZ(i, x * 1.85 * (1 + .03 * sin(z * 6 + a)), y * 1.18 * k, z * 1.18 * k); C_[i] = creux * bout; } g.setAttribute('aC', new T.BufferAttribute(C_, 1)); g.computeVertexNormals(); return g; };
-const raisinMaille = (graine) => maille(raisinGeo(graine), new T.ShaderMaterial({ vertexShader: 'attribute float aC; varying vec3 vN, vV, vL; varying float vC; void main(){ vC = aC; vL = position; vec4 p = modelViewMatrix * vec4(position, 1.); vN = normalize(normalMatrix * normal); vV = -p.xyz; gl_Position = projectionMatrix * p; }', fragmentShader: 'precision highp float;' + BRUIT + F_RAISIN }), 0);
+const F_RAISIN = `varying vec3 vN, vV, vL; varying float vC; void main(){ vec3 N = normalize(vN), V = normalize(vV); vec3 L = normalize(vec3(-.45, .65, .6)); float d = dot(N, L); float f = sat(dot(N, V));
+  vec3 c = mix(vec3(.34, .09, .03), vec3(.66, .24, .06), smoothstep(-.5, .9, d));
+  /* translucide : la lumière traverse la chair mince et ressort dorée, à l'opposé du jour */
+  c = mix(c, vec3(.98, .50, .08), smoothstep(.15, .95, dot(N, normalize(vec3(.5, -.55, .45)))) * .75 * (1. - sat(vC)));
+  c = mix(c, vec3(.28, .06, .02), smoothstep(.20, .90, vC) * .7); c = mix(c, vec3(.86, .40, .12), smoothstep(.0, -.6, vC) * .3);
+  c += vec3(1., .92, .72) * smoothstep(.90, .98, dot(N, normalize(vec3(-.4, .55, .73)))) * .45 * (1. - sat(vC * 1.6));
+  c = mix(c, vec3(.30, .07, .02), 1. - smoothstep(.10, .36, f));
+  float a = .80 + .20 * sat(vC * 1.5) + .2 * (1. - f); a = min(a, 1.); gl_FragColor = vec4(c * a, a); }`;
+const raisinGeo = (graine) => { const g = new T.SphereGeometry(1, 48, 32), P = g.attributes.position, C_ = new Float32Array(P.count), h = PC.hasard(graine), a = h() * 6, b = h() * 6; for (let i = 0; i < P.count; i++) { const x = P.getX(i), y = P.getY(i), z = P.getZ(i), lon = Math.atan2(z, y); /* des sillons qui courent d'un bout à l'autre */ const s1 = sin(lon * 6 + sin(x * 3.1 + a) * 1.6 + a), s2 = sin(lon * 11 - x * 4 + b); const creux = Math.pow(Math.max(0, s1), 3) * .8 + Math.pow(Math.max(0, s2), 6) * .5 - Math.pow(Math.max(0, -s1), 2) * .35, bout = 1 - x * x * .5, k = 1 - .25 * creux * bout + .07 * sin(x * 7 + y * 5 + b) + .04 * sin(x * 13 - z * 11 + a); P.setXYZ(i, x * 1.16 * (1 + .06 * sin(z * 6 + a) + .05 * sin(y * 9)), y * .82 * k, z * .82 * k); C_[i] = creux * bout; } g.setAttribute('aC', new T.BufferAttribute(C_, 1)); g.computeVertexNormals(); return g; };
+const raisinMaille = (graine) => maille(raisinGeo(graine), new T.ShaderMaterial({ vertexShader: 'attribute float aC; varying vec3 vN, vV, vL; varying float vC; void main(){ vC = aC; vL = position; vec4 p = modelViewMatrix * vec4(position, 1.); vN = normalize(normalMatrix * normal); vV = -p.xyz; gl_Position = projectionMatrix * p; }', fragmentShader: 'precision highp float;' + BRUIT + F_RAISIN, transparent: true, depthWrite: true, blending: T.CustomBlending, blendSrc: T.OneFactor, blendDst: T.OneMinusSrcAlphaFactor }), 0);
 exp('exp:raisins_danse', () => { const X = base('exp:raisins_danse', 714, YP, ZP + 3, { h: 18, rayon: 11, dist: 52, vy: 8.5, el: .2, adulte: true });
   const G = verre(X, 'c-soda', 0, 0, {}); const Y = 13.8, L = liquide(G, { y: Y, a: '#a8d8ea', b: '#a8d8ea', oa: .27, ob: .27 });
   X.decor = (f) => f.groupe({ x: X.x + 9.5, y: X.y, z: X.z + 4 }, () => coupelle(f, 3.8, '#d8b9a0'));
   const bul = grains(700, 0); G.contenu.add(bul.m);
-  const h = PC.hasard(53), N = 7, fond = () => Array.from({ length: 150 }, () => [h(), h(), h(), h()]), F = fond();
-  const raisins = Array.from({ length: N }, (_, i) => { const m = raisinMaille(3 + i * 5); const a = i / N * TAU; return { m, i, a: h() * TAU, r: .9 + h() * 1.9, etat: 'coupelle', t: 0, y: 0, v: 0, gaz: 0, seuil: .8 + h() * .5, rot: h() * 6, b: Array.from({ length: 22 }, () => [h() * TAU, Math.asin(h() * 2 - 1), .12 + h() * .2]), repos: [X.x + 9.5 + cos(a) * 1.9 * (i ? 1 : 0), X.y + 1.3 + (i % 3 === 2 ? .7 : 0), X.z + 4 + sin(a) * 1.9 * (i ? 1 : 0)] }; });
+  const h = PC.hasard(53), N = 11, fond = () => Array.from({ length: 150 }, () => [h(), h(), h(), h()]), F = fond();
+  const raisins = Array.from({ length: N }, (_, i) => { const m = raisinMaille(3 + i * 5); const a = i / N * TAU; return { m, i, a: h() * TAU, r: .9 + h() * 1.9, etat: 'coupelle', t: 0, y: 0, v: 0, gaz: 0, seuil: .8 + h() * .5, rot: h() * 6, b: Array.from({ length: 22 }, () => [h() * TAU, Math.asin(h() * 2 - 1), .12 + h() * .2]), repos: [X.x + 9.5 + cos(a) * 1.9 * (i ? 1 : 0), X.y + 1.0 + (i % 3 === 2 ? .55 : 0), X.z + 4 + sin(a) * 1.9 * (i ? 1 : 0)] }; });
   let lance = false, t = 0;
   const rin = (y) => PC.verre.rayon('c-soda', y);
   const placer = () => raisins.forEach((r) => { r.etat = 'coupelle'; r.gaz = 0; r.v = 0; r.m.position.set(...r.repos); r.m.rotation.set(r.rot, r.rot * 2, 0); X.devant.add(r.m); });
   const dessine = () => { bul.debut(); /* le gaz monte du fond, en chapelets */ const eau = G.pose.y; for (let i = 0; i < 150; i++) { const g = F[i], k = (g[3] + X.t * (.16 + .22 * g[2])) % 1, y = .4 + k * (Y - .6), a = g[1] * TAU + (i < 60 ? 0 : k * 1.5), r = (i < 60 ? .5 + g[0] * .5 : Math.sqrt(g[0])) * (rin(y) - .35); bul.mettre(X.x + cos(a) * r + sin(k * 22 + i) * .12, eau + y, X.z + sin(a) * r, .15 + .24 * g[2] * k + (i % 13 === 0 ? .18 : 0), [.7, .86, .92], .95); }
     for (let i = 0; i < 60; i++) { const g = F[i + 60], a = g[1] * TAU, r = (i % 2 ? .93 : Math.sqrt(g[0]) * .9) * rin(Y); bul.mettre(X.x + cos(a) * r, eau + Y + .05, X.z + sin(a) * r, .1 + .14 * g[2] * (.6 + .4 * sin(X.t * 2 + i)), [.75, .88, .92], .9); }
-    for (const r of raisins) { if (r.etat === 'coupelle' || r.etat === 'file' || r.etat === 'vol') continue; const n = Math.round(borne(r.gaz, 0, 1.3) * 12); const p = r.m.position; for (let j = 0; j < n; j++) { const [a, b, s] = r.b[j]; bul.mettre(p.x + cos(b) * cos(a) * 1.6, p.y + sin(b) * 1.05 + .18, p.z + cos(b) * sin(a) * 1.1, s * (.95 + .6 * Math.min(1, r.gaz)), [.86, .93, .96], .8); } }
+    for (const r of raisins) { if (r.etat === 'coupelle' || r.etat === 'file' || r.etat === 'vol') continue; const n = Math.round(borne(r.gaz, 0, 1.3) * 12); const p = r.m.position; for (let j = 0; j < n; j++) { const [a, b, s] = r.b[j]; bul.mettre(p.x + cos(b) * cos(a) * 1.0, p.y + sin(b) * .66 + .12, p.z + cos(b) * sin(a) * .7, s * (.6 + .4 * Math.min(1, r.gaz)), [.86, .93, .96], .8); } }
     bul.fin(); };
   X.image = dessine;
   X.raz = () => { lance = false; t = 0; placer(); X.demarre = false; dessine(); };
@@ -425,10 +453,10 @@ exp('exp:raisins_danse', () => { const X = base('exp:raisins_danse', 714, YP, ZP
   X.toujours = true;   /* l'eau pétille, même au repos */
   X.pas = (dt) => { X.t += dt; let vit = false;
     for (const r of raisins) { const p = r.m.position;
-      if (r.etat === 'file') { vit = true; r.t += dt; if (r.t >= 0) { r.etat = 'vol'; r.t = 0; } }
+      if (r.etat === 'file') { vit = true; r.t += dt * 1.4; if (r.t >= 0) { r.etat = 'vol'; r.t = 0; } }
       else if (r.etat === 'vol') { vit = true; r.t += dt; const k = doux(r.t / .65); p.set(mel(r.repos[0], X.x + cos(r.a) * r.r, k), mel(r.repos[1], G.pose.y + 18.5, k) + sin(k * PI) * 4, mel(r.repos[2], X.z + sin(r.a) * r.r, k)); if (r.t >= .65) { r.etat = 'coule'; r.y = 18.5; r.v = -20; r.gaz = 0; G.contenu.add(r.m); } }
       else if (r.etat !== 'coupelle') { vit = true; let y = r.y;
-        if (r.etat === 'coule') { if (y > Y) r.v -= 120 * dt; else r.v += (-4.2 + r.gaz * 3 - r.v) * Math.min(1, dt * 5); y += r.v * dt; if (y <= 1.0) { y = 1.0; r.v = 0; r.etat = 'fond'; } }
+        if (r.etat === 'coule') { if (y > Y) r.v -= 120 * dt; else r.v += (-4.2 + r.gaz * 3 - r.v) * Math.min(1, dt * 5); y += r.v * dt; if (y <= .8) { y = .8; r.v = 0; r.etat = 'fond'; } }
         else if (r.etat === 'fond') { r.gaz += dt * (.20 + .06 * sin(r.i * 7)); if (r.gaz >= r.seuil) { r.etat = 'monte'; r.v = .5; } }
         else if (r.etat === 'monte') { r.gaz += dt * .08; r.v += (2.2 + r.gaz * 3.4 - r.v) * Math.min(1, dt * 1.8); y += r.v * dt; if (y >= Y - .6) { y = Y - .6; r.etat = 'surface'; r.t = 0; } }
         else if (r.etat === 'surface') { r.t += dt; y = Y - .6 + sin(r.t * 8) * .12; r.gaz -= dt * (1.1 + .3 * sin(r.i)); r.m.rotation.z += dt * 2.2 * (r.i % 2 ? 1 : -1); if (r.gaz <= .15) { r.etat = 'coule'; r.v = -.5; } }
@@ -635,6 +663,7 @@ C.monter = async (V, o) => { o = o || {}; C.V = V; const B = GR.PIECE.bornes; /*
   await C.voir(V, o);
   const lot = V.lot('cu-xp'); lot.o.visible = (oeil) => oeil.x > 320;
   const xps = []; for (const d of XP) { await PC.souffle(); const X = d.fab(); xps.push(X); lot.mettre(X.id, { solide: forme((f) => { if (X.decor) X.decor(f); else f.boite(.01, .01, .01, { x: X.x, y: X.y - 1, z: X.z, couleur: '#b07b45', trait: false }); if (X.adulte) f.groupe({ x: X.x - (X.y === YT ? 13.5 : 8.5), y: X.y, z: X.z - (X.y === YT ? 5 : 9), ry: .15, ech: .72 }, () => mains(f)); }), m: null }); }
+  lot.mettre('cu-devant', { solide: forme(premierPlan), m: null });
   const tor = torchon(), sT = new T.Scene(); sT.add(tor);
   const par = {}; for (const X of xps) par[X.id] = X;
   const scenes = (X) => { const L = [X.sol, X.devant]; for (const g of X.verres) L.push(g.lot.scene, g.contenu); return L; };

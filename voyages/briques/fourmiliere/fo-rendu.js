@@ -424,6 +424,7 @@ void main(){
     let decorVersion = -1;
 
     function initGL() {
+      if (GLU.amorcer) GLU.amorcer(gl);
       progSprite = GLU.programme(gl, VS_SPRITE, FS_SPRITE, 'sprite');
       progSol = GLU.programme(gl, GLU.VS_PLEIN, FS_SOL, 'sol');
       progFlou = GLU.programme(gl, GLU.VS_PLEIN, FS_FLOU, 'flou');
@@ -1218,14 +1219,17 @@ void main(){
       if (type === 'coupe') return { x: c.x + c.w / 2 + (x - camC.x) * camC.z, y: c.y + c.h / 2 + (y - camC.y) * camC.z };
       return { x: c.x + c.w / 2 + (x - cam.cx) * cam.cz, y: c.y + c.h / 2 + (y - cam.cy) * cam.cz };
     }
-    function zoomTerrain() { const c = vpCss('dessus'); return Math.min(c.w / monde.l, c.h / monde.h) * 0.98; }
+    // le terrain COUVRE toujours l'écran (jamais de vide autour) ; le double pont, lui, doit se voir en entier
+    function zoomTerrain() { const c = vpCss('dessus'); return monde.pont ? Math.min(c.w / monde.l, c.h / monde.h) * 0.98 : Math.max(c.w / monde.l, c.h / monde.h) * 1.002; }
     function zoomCoupe() { const c = vpCss('coupe'); const co = monde.colonies[monde.coupeCol]; const nid = co && co.nid; if (!nid) return 2; return Math.min(6.2, c.w / (Math.min(nid.largeur, 62) * 1.02), c.h / (nid.profondeur * 0.26)); }
     function bornerCamera() {
-      const zmin = zoomTerrain() * 0.9; cam.z = clamp(cam.z, zmin, 60);
-      cam.x = clamp(cam.x, -20, monde.l + 20); cam.y = clamp(cam.y, -20, monde.h + 20);
+      const zmin = zoomTerrain() * (monde.pont ? 0.9 : 1); cam.z = clamp(cam.z, zmin, 60);
+      if (monde.pont) { cam.x = clamp(cam.x, -20, monde.l + 20); cam.y = clamp(cam.y, -20, monde.h + 20); }
+      else { const v = vpCss('dessus'), dw = v.w / 2 / cam.z, dh = v.h / 2 / cam.z; cam.x = 2 * dw >= monde.l ? monde.l / 2 : clamp(cam.x, dw, monde.l - dw); cam.y = 2 * dh >= monde.h ? monde.h / 2 : clamp(cam.y, dh, monde.h - dh); }
       const co = monde.colonies[monde.coupeCol]; const nid = co && co.nid;
       if (nid) { camC.z = clamp(camC.z, zoomCoupe() * 0.8, 40); camC.x = clamp(camC.x, 0, nid.largeur); const hc = vpCss('coupe').h / camC.z; camC.y = clamp(camC.y, hc * 0.32, Math.max(hc * 0.32, nid.profondeur + 10 - hc * 0.5)); }
     }
+    let approche = null;
     function majCamera() {
       const now = S.tReel;
       for (const c of [cam, camC]) {
@@ -1246,7 +1250,12 @@ void main(){
           if (surf) {
             if (S.vue === 'coupe') changerVue('dessus', true);
             const x = lerp(P.px[i], P.x[i], alpha), y = lerp(P.py[i], P.y[i], alpha);
-            cam.x = cam.fx.filtre(x, 1 / 60); cam.y = cam.fy.filtre(y, 1 / 60); cam.anim = null;
+            cam.anim = null;
+            if (approche) {   // on rejoint la fourmi en douceur, en se rapprochant, puis on ne la quitte plus
+              const k = clamp((now - approche.t0) / 1.1, 0, 1), e = k * k * (3 - 2 * k);
+              cam.x = lerp(approche.x0, x, e); cam.y = lerp(approche.y0, y, e); cam.z = Math.exp(lerp(Math.log(approche.z0), Math.log(approche.z1), e));
+              if (k >= 1) { approche = null; cam.fx.raz(); cam.fy.raz(); }
+            } else { cam.x = cam.fx.filtre(x, 1 / 60); cam.y = cam.fy.filtre(y, 1 / 60); }
           } else if (P.lieu[i] === K.L_NID) {
             if (S.vue === 'dessus' || S.vue === 'terrain') changerVue('coupe', true);
             const x = lerp(P.px[i], P.cx[i], alpha), y = lerp(P.py[i], P.cy[i], alpha);
@@ -1295,7 +1304,7 @@ void main(){
       if (!monde) return;
       if (type === 'roue') {
         const v = vueSous(x, y), c = v === 'coupe' ? camC : cam, m = ecranVersMonde(x, y, v);
-        const f = Math.exp(-(delta || 0) * 0.0015); c.anim = null;
+        const f = Math.exp(-(delta || 0) * 0.0015); c.anim = null; approche = null;
         c.z *= f; bornerCamera(); const m2 = ecranVersMonde(x, y, v); c.x += m.x - m2.x; c.y += m.y - m2.y; bornerCamera();
         return;
       }
@@ -1310,6 +1319,7 @@ void main(){
             if (S.outil === 'gomme' && v === 'dessus') geste.type = 'gomme';
           }
         } else if (ptr.size === 2) {
+          approche = null;
           const [a, b] = [...ptr.values()];
           const v = vueSous((a.x + b.x) / 2, (a.y + b.y) / 2);
           geste = { type: 'pince', vue: v, d0: Math.hypot(a.x - b.x, a.y - b.y), z0: (v === 'coupe' ? camC : cam).z, mx: (a.x + b.x) / 2, my: (a.y + b.y) / 2 };
@@ -1328,7 +1338,7 @@ void main(){
           if (geste.bouge < 6) return;
           const c = geste.vue === 'coupe' ? camC : cam;
           c.anim = null; c.x -= dx / c.z; c.y -= dy / c.z;
-          if (geste.vue === 'dessus' && cam.suivi >= 0) { cam.suivi = -1; ev.emettre('choix', null); }
+          if (cam.suivi >= 0) { cam.suivi = -1; monde.suivi = -1; approche = null; ev.emettre('choix', null); }
           bornerCamera();
         } else if (geste.type === 'pince' && ptr.size >= 2) {
           const [a, b] = [...ptr.values()];
@@ -1368,7 +1378,7 @@ void main(){
     }
     function choisirFourmi(m, v) {
       const P = monde.P; let best = -1, bd = 1e9;
-      const z = v === 'coupe' ? camC.z : cam.z, rayon = Math.max(3, 22 / z);
+      const z = v === 'coupe' ? camC.z : cam.z, rayon = Math.max(4, 44 / z);   // un doigt est large, une fourmi minuscule
       for (let i = 0; i < P.n; i++) {
         const li = P.lieu[i];
         if (v === 'coupe') { if (li !== K.L_NID || P.col[i] !== monde.coupeCol) continue; const d = Math.hypot(P.cx[i] - m.x, P.cy[i] - 1.2 - m.y); if (d < bd) { bd = d; best = i; } }
@@ -1380,7 +1390,7 @@ void main(){
       if (i == null || i < 0) { cam.suivi = -1; monde.suivi = -1; ev.emettre('choix', null); return; }
       cam.suivi = i; monde.suivi = i; cam.fx.raz(); cam.fy.raz(); camC.fx.raz(); camC.fy.raz();
       const P = monde.P;
-      if (P.lieu[i] === K.L_SURF && cam.z < 4) aller(cam, P.x[i], P.y[i], 7, 0.8);
+      approche = P.lieu[i] === K.L_SURF ? { t0: S.tReel, x0: cam.x, y0: cam.y, z0: cam.z, z1: Math.max(cam.z, clamp(70 / (monde.colonies[P.col[i]].E.L_mm * P.taille[i]), 8, 18)) } : null;
       const inf = FOU.terrain.infoFourmi(monde, i);
       ev.emettre('choix', inf ? { id: i, espece: inf.espece, nom: inf.nom, role: inf.role, etat: inf.etat, lieu: inf.lieu } : null);
     }
@@ -1432,7 +1442,7 @@ void main(){
       monde.sur('evenement', (e) => ev.emettre('evenement', e));
       monde.sur('fin', (e) => ev.emettre('fin', e));
       monde.sur('choix', (e) => ev.emettre('choix', e));
-      cam.suivi = -1;
+      cam.suivi = -1; approche = null;
       if (gl) { cuireAtlas(); texturesMonde(); decorVersion = -1; for (const [, l] of lots) l.vider(); for (const k of Object.keys(planches)) void k; feuilles.slots.clear(); feuilles.libre = []; for (let k = 0; k < 16; k++) feuilles.libre.push(k); }
       if (FOU.coupe && FOU.coupe.preparer) FOU.coupe.preparer(R, monde);
       const v = garder && S.vue ? S.vue : (S.vueDemandee || monde.sc.vue || 'dessus');
@@ -1456,14 +1466,16 @@ void main(){
       }
       if (S.tReel - S.dernierStats > 1) { S.dernierStats = S.tReel; ev.emettre('stats', etat()); }
     }
-    let raf = 0, tPrec = 0;
+    let raf = 0, tPrec = 0, tour = 0;
     function boucle(t) {
       raf = requestAnimationFrame(boucle);
       const dt = tPrec ? (t - tPrec) / 1000 : 1 / 60; tPrec = t;
       if (document.hidden) return;
       const t0 = performance.now();
-      try { pas(dt); dessiner(); } catch (e) { console.warn('[fourmilière]', e); }
-      qualiteAuto(dt, performance.now() - t0);
+      // accueil ouvert par-dessus : la scène n’est peinte qu’une image sur deux (la toile garde la dernière), le doigt et le démarrage respirent
+      const saute = inst.couvert && S.pret && (tour ^= 1) === 1;
+      try { pas(dt); if (!saute) dessiner(); } catch (e) { console.warn('[fourmilière]', e); }
+      if (!inst.couvert) qualiteAuto(dt, performance.now() - t0);
     }
     function qualiteAuto(dt, travail) {
       S.ips = S.ips * 0.95 + (1 / Math.max(1e-3, dt)) * 0.05;

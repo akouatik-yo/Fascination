@@ -355,10 +355,10 @@
     const on = (id, f) => { const e = $(id); if (e) e.onclick = f; };
     on('fo-acc-fermer', fermerAccueil); on('fo-acc-voyage', () => lancerVoyage()); on('fo-acc-atlas', () => FOU.fiches && FOU.fiches.atlas());
     on('fo-acc-reglages', ouvrirReglages); on('fo-acc-apropos', ouvrirAPropos); on('fo-acc-regie', ouvrirRegie);
-    a.classList.remove('ferme', 'fo-cache'); a.scrollTop = 0;
+    a.classList.remove('ferme', 'fo-cache'); a.scrollTop = 0; if (inst) inst.couvert = true;
     setTimeout(() => { const f = $('fo-acc-voyage'); if (f) f.focus({ preventScroll: true }); }, 50);
   }
-  function fermerAccueil() { const a = $('fo-accueil'); if (a.classList.contains('ferme')) return false; a.classList.add('ferme'); return true; }
+  function fermerAccueil() { const a = $('fo-accueil'); if (inst) inst.couvert = false; if (a.classList.contains('ferme')) return false; a.classList.add('ferme'); return true; }
   const accueilOuvert = () => !$('fo-accueil').classList.contains('ferme');
 
   // ═══════════ Réglages ═══════════

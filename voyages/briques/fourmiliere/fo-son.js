@@ -62,9 +62,9 @@
   }
   function voixOiseaux(bus, niveau) {
     let suiv = maintenant() + alea(1, 4);
-    const dest = (() => { const lp = filtre('lowpass', 5200, .5), g = gain(1); lp.connect(g); g.connect(bus); return lp; })();
+    const dest = (() => { const lp = filtre('lowpass', 3600, .5), g = gain(1); lp.connect(g); g.connect(bus); return lp; })();
     const phrases = [
-      (t, p, n) => { const k = 7 + (Math.random() * 6 | 0); let tt = t; for (let i = 0; i < k; i++) { const f = alea(2300, 4100); note(dest, tt, f, f * alea(.8, 1.3), alea(.04, .08), n * alea(.5, 1), p); tt += alea(.065, .11); } },
+      (t, p, n) => { const k = 7 + (Math.random() * 6 | 0); let tt = t; for (let i = 0; i < k; i++) { const f = alea(2300, 4100); note(dest, tt, f, f * alea(.8, 1.3), alea(.04, .08), n * alea(.3, .55), p); tt += alea(.065, .11); } },
       (t, p, n) => { const k = 3 + (Math.random() * 3 | 0); let tt = t; for (let i = 0; i < k; i++) { const f = alea(1100, 2100); note(dest, tt, f, f * alea(.7, 1.4), alea(.2, .34), n * alea(.7, 1), p, 'sine', .04); tt += alea(.28, .5); } },
       (t, p, n) => { let tt = t; for (let i = 0; i < 3; i++) { note(dest, tt, 5600, 6300, .045, n * .5, p); tt += .12; } note(dest, tt, 3300, 2900, .09, n * .6, p); },
     ];
@@ -91,10 +91,22 @@
     return { regler(e) { const t = maintenant(), d = cl(e.dehors / 200, 0, 1.5); g.gain.setTargetAtTime(.08 * (.2 + d) * e.ecoute, t, .5); if (e.ecoute > .1) while (suiv < t + .4) { if (suiv > t - .2) { const f = alea(2800, 7000), p = alea(-1, 1); souffle(bus, suiv, f, 8, .012, .014 * e.ecoute, p, 'bandpass'); if (Math.random() < .12) note(bus, suiv, alea(900, 1500), alea(700, 1100), .03, .004 * e.ecoute, p, 'triangle'); } suiv += alea(.03, .2) / (.3 + d); } else suiv = Math.max(suiv, t); }, arreter() { try { src.stop(); } catch (x) { /* arrêté */ } } };
   }
 
+  // une petite musique de clairière sous le tout : accords tenus très doux, et de loin en loin quelques lames de bois (gamme pentatonique, rien ne frotte)
+  function voixMusique(bus) {
+    const c = S.ctx, sortie = gain(1), lp = filtre('lowpass', 2600, .5); sortie.connect(lp); lp.connect(bus);
+    const ACCORDS = [[130.81, 196, 329.63], [110, 164.81, 261.63], [87.31, 174.61, 261.63], [98, 146.83, 293.66]], PENTA = [392, 440, 523.25, 587.33, 659.25, 783.99];
+    let acc = 0, suivAcc = maintenant() + .1, suivNote = maintenant() + alea(1.5, 3), rang = 2;
+    const tenue = (t, f, duree, niv, p) => { const o = c.createOscillator(), g = c.createGain(), pn = pano(p); o.type = 'sine'; o.frequency.value = f; g.gain.setValueAtTime(1e-5, t); g.gain.linearRampToValueAtTime(niv, t + duree * .4); g.gain.linearRampToValueAtTime(1e-5, t + duree); o.connect(g); if (pn) { g.connect(pn); pn.connect(sortie); } else g.connect(sortie); o.start(t); o.stop(t + duree + .05); o.onended = () => { try { o.disconnect(); g.disconnect(); if (pn) pn.disconnect(); } catch (e) { /* déjà détaché */ } }; };
+    return { regler(e) { const t = maintenant(), nuit = e.nuit > .6;
+        if (suivAcc < t + .5) { const a = ACCORDS[acc++ % ACCORDS.length]; a.forEach((f, i) => tenue(Math.max(t, suivAcc), f * (nuit ? .5 : 1) * (i ? 1.002 : 1), 11, .0085 * e.duck, (i - 1) * .5)); suivAcc = Math.max(t, suivAcc) + 7.5; }
+        if (suivNote < t + .5) { let tt = Math.max(t + .02, suivNote); const k = 1 + (Math.random() * 3 | 0); for (let i = 0; i < k; i++) { rang = cl(rang + (Math.random() < .5 ? -1 : 1), 0, PENTA.length - 1); const f = PENTA[rang] * (nuit ? .5 : 1), p = alea(-.5, .5); note(sortie, tt, f, f, 1.5, .012 * e.duck, p, 'sine', .006); note(sortie, tt, f * 3.93, f * 3.93, .14, .0022 * e.duck, p, 'sine', .003); tt += alea(.34, .62); } suivNote = tt + alea(3, nuit ? 9 : 6); }
+      }, arreter() { try { sortie.disconnect(); } catch (x) { /* déjà détaché */ } } };
+  }
+
   function construire() {
     for (const v of S.voix) try { v.arreter(); } catch (x) { /* arrêté */ }
     S.voix = []; if (!S.pret) return;
-    S.voix.push(voixVent(S.amb, 520, 1), voixOiseaux(S.amb, 1), voixGrillons(S.amb, 1), voixPluie(S.amb, 1), voixEcoute(S.ecoute));
+    S.voix.push(voixMusique(S.amb), voixVent(S.amb, 430, .45), voixOiseaux(S.amb, 1), voixGrillons(S.amb, 1), voixPluie(S.amb, 1), voixEcoute(S.ecoute));
     if (S.e.tropical) S.voix.push(voixTropical(S.amb, 1));
   }
 
@@ -121,7 +133,7 @@
   function evenement(ev) {
     if (!S.pret || !S.on || !ev) return; const t = maintenant() + .02, p = alea(-.6, .6), d = S.fx;
     switch (ev.type) {
-      case 'alarme': for (let k = 0; k < 6; k++) souffle(d, t + k * .05, alea(3000, 6000), 6, .02, .02, p); break;
+      case 'alarme': for (let k = 0; k < 4; k++) souffle(d, t + k * .06, alea(2000, 3500), 5, .025, .008, p); break;
       case 'duel': for (let k = 0; k < 4; k++) note(d, t + k * .07, alea(500, 800), alea(300, 500), .05, .012, p, 'triangle'); break;
       case 'proie': case 'proie-rentree': note(d, t, 330, 260, .25, .012, p, 'sine', .02); break;
       case 'raid': note(d, t, 65, 55, 2.4, .03, 0, 'sine', .6); break;

@@ -238,6 +238,55 @@ function aqCharge(name, k = 1){ const load = ZERO12.slice(), a = typeof name ===
 // successives qui balaient la feuille (gauche → droite, droite → gauche, haut → bas). La simulation fait le reste.
 // steps : { name, color, fn(g, T), water, sec, tilt:[x,y], dit:'parole', devant:bool, apres(q, e, T) }
 // o : { reserve(g, i, n, q), fin:secondes, chaque(S, dt) }
+// La course du pinceau : pour chaque bande du balayage, l'endroit peint (colonne ou ligne) relevé sur un petit masque.
+const AQ_TEINTES = { sap: '#5f8a3c', ochre: '#c99a3a', teal: '#1c7f8c', azure: '#4aa3d0', orange: '#e2762c', earth: '#8a5a38', black: '#22262c', cobalt: '#2b55b0', rust: '#a8482a', fire: '#c73d2e', night: '#1d2c55' };
+function aqCourse(dessin, nb, sens){
+  const n = 96, c = document.createElement('canvas'); c.width = c.height = n; const g = c.getContext('2d', { willReadFrequently: true });
+  g.save(); g.translate(0, n); g.scale(n, -n); g.fillStyle = g.strokeStyle = 'white'; g.lineCap = 'round'; dessin(g); g.restore();
+  const d = g.getImageData(0, 0, n, n).data, pts = [];
+  for(let j = 0; j < nb; j++){
+    const de = Math.floor(j * n / nb), a = Math.max(de + 1, Math.floor((j + 1) * n / nb));
+    let mn = n, mx = -1;
+    for(let p = de; p < a; p++) for(let q = 0; q < n; q++){
+      // sens 0 : colonnes de gauche à droite ; 1 : de droite à gauche ; 2 : lignes de haut en bas
+      const x = sens === 2 ? q : sens === 1 ? n - 1 - p : p, y = sens === 2 ? n - 1 - p : q;
+      if(d[(y * n + x) * 4 + 3] > 40){ if(q < mn) mn = q; if(q > mx) mx = q; }
+    }
+    if(mx < 0) continue;
+    const t = (mn + (mx - mn) * (j % 2 ? .75 : .25)) / n, u = (j + .5) / nb;
+    // en coordonnées d'écran (x vers la droite, y vers le bas)
+    pts.push({ j, x: sens === 2 ? t : sens === 1 ? 1 - u : u, y: sens === 2 ? u : (n - 1 - mn - (mx - mn) * (j % 2 ? .75 : .25)) / n });
+  }
+  return pts;
+}
+let aqBrosse = null, aqPoil = null, aqCadre = null, aqCadreT = 0;
+function aqPinceau(S){
+  const C = S && S.active && !S.paused ? S.course : null;
+  let p = null;
+  if(C && C.pts.length){
+    const k = (engine.clock - C.t0) / C.pas, P = C.pts;
+    if(k >= P[0].j - .8 && k <= P[P.length - 1].j + 1){
+      let i = 0; while(i < P.length - 1 && P[i + 1].j <= k) i++;
+      const a = P[i], b = P[Math.min(P.length - 1, i + 1)], f = b.j > a.j ? Math.max(0, Math.min(1, (k - a.j) / (b.j - a.j))) : 0, e = f * f * (3 - 2 * f);
+      p = { x: a.x + (b.x - a.x) * e, y: a.y + (b.y - a.y) * e };
+    }
+  }
+  if(!aqBrosse){
+    if(!p) return;
+    aqBrosse = document.createElement('div'); aqBrosse.id = 'aq-brosse'; aqBrosse.setAttribute('aria-hidden', 'true');
+    aqBrosse.style.cssText = 'position:fixed;left:0;top:0;width:0;height:0;z-index:4;pointer-events:none;opacity:0;transition:opacity .35s';
+    aqBrosse.innerHTML = '<svg width="150" height="150" viewBox="0 0 150 150" style="position:absolute;left:-6px;top:-144px;overflow:visible;filter:drop-shadow(5px 7px 4px rgba(30,20,10,.3))"><path d="M36 106 L134 8 Q142 2 147 7 Q150 13 143 19 L45 115 Z" fill="#7a3f22"/><path d="M27 109 L40 100 L51 111 L42 124 Z" fill="#cfd2d4"/><path class="poil" d="M6 144 Q9 122 27 109 L42 124 Q29 141 6 144 Z" fill="#1c7f8c"/></svg>';
+    document.body.appendChild(aqBrosse); aqPoil = aqBrosse.querySelector('.poil');
+  }
+  const op = p ? '1' : '0'; if(aqBrosse.style.opacity !== op) aqBrosse.style.opacity = op;
+  if(!p) return;
+  // la place de la feuille n'est relue que de temps en temps : la demander à chaque image force la page à se remettre en ordre
+  if(!aqCadre || performance.now() - aqCadreT > 500){ aqCadre = engine.canvas.getBoundingClientRect(); aqCadreT = performance.now(); }
+  const r = aqCadre, v = 1 - p.y;
+  const gx = (p.x - .5 - engine.panX) * engine.sheetPxW * engine.zoom + .5 * engine.resW, gy = (v - .5 - engine.panY) * engine.sheetPxH * engine.zoom + .5 * engine.resH;
+  aqBrosse.style.transform = 'translate(' + (r.left + gx / engine.dpr).toFixed(1) + 'px,' + (r.bottom - gy / engine.dpr).toFixed(1) + 'px)';
+  const teinte = AQ_TEINTES[S.course.teinte] || '#3a6a8a'; if(aqPoil.getAttribute('fill') !== teinte) aqPoil.setAttribute('fill', teinte);
+}
 function aqPartition(id, steps, o = {}){
   const e = engine, T = o.T || aqTraceurs(e);
   const S = { id, active: true, log: [], t: 0, paused: false, steps, T, parle: true };
@@ -258,7 +307,8 @@ function aqPartition(id, steps, o = {}){
       const mask = colorMask(e, g => { g.fillStyle = g.strokeStyle = 'white'; g.lineCap = 'round'; q.fn(g, T); if(o.reserve && !q.devant) o.reserve(g, i, steps.length, q); }, q.flou || 0);
       const load = aqCharge(q.color), nb = q.bandes ?? 18;
       for(let j = 0; j < nb; j++) enq(e, { mode: 4, mask, maskCh: 0, fill: load, fillW: q.water, fillWRate: .88, fillPRate: q.pr ?? .94, band: [j / nb, (j + 1) / nb, q.dir ?? i % 3] }, j * q.sec * 41 * 18 / nb);
-    }
+      S.course = { t0: e.clock, pas: q.sec * 41 * 18 / nb, teinte: q.color, pts: aqCourse(g => { q.fn(g, T); if(o.reserve && !q.devant) o.reserve(g, i, steps.length, q); }, nb, q.dir ?? i % 3) };
+    } else S.course = null;
     if(q.apres) q.apres(q, e, T);
   };
   return S;
@@ -543,24 +593,29 @@ function aqChemin(g, pts, close = true){ g.beginPath(); g.moveTo(pts[0][0], pts[
 // gorge réservée ; à la fin, une éclaboussure à la pipette là où il vient de plonger.
 function aqMartin(){
   const e = engine, T = aqTraceurs(e), { iso, R, rand, pi } = T, steps = [], P = iso.portrait;
-  const cx = P ? .52 : .40, cy = P ? .42 : .43, s = P ? 1.18 : .86;
+  const cx = P ? .52 : .40, cy = P ? .42 : .44, s = P ? 1.3 : 1.12;
   const B = aqRepere(iso, cx, cy, s);
-  // silhouette (regard vers la gauche), unités physiques
-  const corps = [[-.165, -.215], [-.11, -.29, -.02, -.31, .06, -.25], [.13, -.19, .17, -.08, .235, .05], [.34, .15], [.285, .185], [.19, .13], [.10, .19, -.02, .19, -.09, .11], [-.15, .04, -.17, -.06, -.175, -.15], [-.17, -.18]];
-  const bec = [[-.175, -.212], [-.43, -.172], [-.175, -.156]];
-  const dos = [[-.16, -.23], [-.10, -.30, -.01, -.31, .06, -.25], [.13, -.19, .17, -.08, .235, .05], [.34, .15], [.285, .185], [.19, .13], [.12, .10, .06, .02, .02, -.04], [-.04, -.12, -.10, -.14, -.16, -.13]];
-  const aile = [[.0, -.15], [.08, -.16, .16, -.06, .23, .06], [.29, .14], [.20, .12], [.12, .09, .04, .03, -.01, -.06]];
-  const poitrine = [[-.155, -.07], [-.12, -.03, -.10, .06, -.06, .12], [.02, .19, .12, .17, .18, .12], [.12, .09, .06, .02, .02, -.04], [-.04, -.10, -.10, -.11, -.155, -.07]];
-  const joue = [[-.115, -.17], [-.06, -.20, .01, -.17, .03, -.12], [.0, -.10, -.06, -.11, -.115, -.17]];
-  const gorge = [[-.172, -.14], [-.15, -.10, -.13, -.08, -.10, -.07], [-.13, -.05, -.16, -.07, -.172, -.14]];
-  const tache = [[.005, -.13], [.04, -.14, .06, -.11, .055, -.085], [.03, -.08, .01, -.10, .005, -.13]];
-  const oeil = [-.095, -.205];
+  // silhouette (regard vers la gauche), unités physiques : grosse tête, long poignard du bec, corps trapu, queue courte
+  const corps = [[-.168, -.188], [-.160, -.262, -.105, -.305, -.040, -.296], [.015, -.288, .040, -.250, .048, -.212], [.120, -.170, .178, -.070, .210, .040], [.335, .178], [.305, .205, .270, .215, .235, .205], [.170, .140], [.110, .205, .020, .215, -.055, .185], [-.130, .145, -.178, .060, -.174, -.030], [-.172, -.075, -.150, -.092, -.150, -.108], [-.165, -.128, -.172, -.155, -.168, -.188]];
+  const bec = [[-.160, -.214], [-.300, -.198, -.385, -.176, -.430, -.158], [-.350, -.163, -.250, -.164, -.158, -.170]];
+  const becBas = [[-.158, -.174], [-.260, -.167, -.340, -.163, -.400, -.161], [-.300, -.150, -.220, -.148, -.155, -.151]];
+  const dos = [[-.170, -.192], [-.162, -.264, -.105, -.305, -.040, -.296], [.015, -.288, .040, -.250, .048, -.212], [.120, -.170, .178, -.070, .210, .040], [.335, .178], [.305, .205, .270, .215, .235, .205], [.170, .140], [.120, .110, .070, .040, .050, -.030], [.030, -.100, -.030, -.130, -.075, -.140], [-.115, -.150, -.150, -.170, -.170, -.192]];
+  const raie = [[.030, -.205], [.085, -.165, .135, -.090, .170, -.005], [.195, .055, .230, .100, .268, .128], [.215, .100, .170, .060, .140, .005], [.110, -.070, .065, -.140, .030, -.205]];
+  const aile = [[.000, -.130], [.055, -.165, .120, -.095, .160, -.010], [.200, .075, .255, .130, .305, .185], [.240, .175, .170, .140, .115, .095], [.050, .045, .000, -.040, .000, -.130]];
+  const poitrine = [[-.140, -.098], [-.095, -.120, -.040, -.135, .005, -.115], [.055, -.070, .075, .030, .130, .100], [.168, .142], [.110, .202, .020, .212, -.055, .182], [-.130, .142, -.174, .058, -.170, -.030], [-.168, -.070, -.150, -.085, -.140, -.098]];
+  const joue = [[-.150, -.196], [-.105, -.222, -.050, -.210, -.015, -.172], [-.050, -.150, -.105, -.152, -.150, -.172]];
+  const cou = [[-.010, -.176], [.030, -.182, .062, -.155, .062, -.122], [.035, -.118, .005, -.135, -.010, -.176]];
+  const gorge = [[-.168, -.146], [-.120, -.150, -.070, -.142, -.030, -.130], [-.065, -.102, -.110, -.092, -.150, -.104], [-.160, -.115, -.168, -.130, -.168, -.146]];
+  const moustache = [[-.160, -.166], [-.110, -.158, -.040, -.162, .015, -.135], [.040, -.110, .050, -.090, .060, -.075], [.020, -.095, -.020, -.130, -.060, -.136], [-.100, -.146, -.140, -.145, -.160, -.166]];
+  const oeil = [-.098, -.208];
   const fill = (g, pts) => { aqChemin(g, pts); g.fill(); };
-  const oiseau = g => B.on(g, g => { fill(g, corps); fill(g, bec); });
+  const rond = (g, x, y, rx, ry = rx, a = 0) => { g.beginPath(); g.ellipse(x, y, rx, ry, a, 0, 2 * pi); g.fill(); };
+  const sans = (g, ...formes) => { g.save(); g.globalCompositeOperation = 'destination-out'; for(const f of formes) fill(g, f); g.restore(); };
+  const oiseau = g => B.on(g, g => { fill(g, corps); fill(g, bec); fill(g, becBas); });
   // la branche : diagonale qui passe sous les pattes
-  const pied = B.n(.03, .19), pente = P ? -.12 : -.18;
-  const branche = (g, w = 1) => { const a = [-.05, pied[1] - pente * (pied[0] + .05)], b = [1.05, pied[1] + pente * (1.05 - pied[0])]; g.beginPath(); g.moveTo(a[0], a[1]); g.quadraticCurveTo(pied[0], pied[1] + .012, b[0], b[1]); g.save(); g.scale(iso.rx, iso.ry); g.lineWidth = .028 * w; g.stroke(); g.restore(); };
-  const rameau = g => { const q = [pied[0] + .28, pied[1] + pente * .28]; T.twig(g, q[0], q[1], .09, -2.2, 3); T.twig(g, pied[0] - .2, pied[1] - pente * .2, .07, -1.1, 3); };
+  const pied = B.n(.03, .225), pente = P ? -.12 : -.18;
+  const branche = (g, w = 1) => { const a = [-.05, pied[1] - pente * (pied[0] + .05)], b = [1.05, pied[1] + pente * (1.05 - pied[0])]; g.beginPath(); g.moveTo(a[0], a[1]); g.quadraticCurveTo(pied[0], pied[1] + .012, b[0], b[1]); g.save(); g.scale(iso.rx, iso.ry); g.lineWidth = .036 * w; g.stroke(); g.restore(); };
+  const rameau = g => { const q = [pied[0] + .32, pied[1] + pente * .32]; T.twig(g, q[0], q[1], .09, -2.2, 3); T.twig(g, pied[0] - .24, pied[1] - pente * .24, .07, -1.1, 3); };
   const eau = P ? .70 : .72;
   const plouf = P ? [.30, .86] : [.74, .86];
   const bokeh = Array.from({ length: 16 }, () => [R(0, 1), R(0, eau - .05), R(.03, .09)]);
@@ -583,23 +638,33 @@ function aqMartin(){
     { devant: true, dit: 'La branche d’un seul geste, appuyé au départ, plus léger vers la pointe.' });
   ph('L’écorce', 'black', g => { for(let k = 0; k < 70; k++){ const t = rand(), x = -.05 + 1.1 * t, y = pied[1] + pente * (x - pied[0]) + R(-.006, .006); T.line(g, x, y, x + R(.01, .04), y + R(-.002, .002), R(.001, .003), R(.3, .9)); } }, .008, 5,
     { devant: true, dit: 'Brosse presque sèche sur l’écorce : le grain du papier fait le relief.' });
-  ph('Le dos turquoise', 'teal', g => B.on(g, g => { fill(g, dos); g.save(); g.globalCompositeOperation = 'destination-out'; fill(g, tache); fill(g, joue); g.restore(); }), .07, 7,
-    { devant: true, pr: .8, dit: 'L’oiseau était réservé depuis le début. Le dos, en céruléum et phtalo : il va granuler.' });
-  ph('Le cobalt de l’aile', 'cobalt', g => B.on(g, g => { fill(g, aile); g.save(); g.globalCompositeOperation = 'destination-out'; for(let k = 0; k < 26; k++){ g.beginPath(); g.arc(R(.03, .22), R(-.1, .1), R(.006, .012), 0, 2 * pi); g.fill(); } g.restore(); }), .05, 6,
-    { devant: true, pr: .8, dit: 'Plus sombre sur l’aile, en épargnant de petites écailles claires.' });
-  ph('La calotte', 'cobalt', g => B.on(g, g => { g.save(); aqChemin(g, dos); g.clip(); for(let k = 0; k < 40; k++){ g.beginPath(); g.ellipse(R(-.15, .05), R(-.3, -.2), .012, .006, R(-1, 1), 0, 2 * pi); g.fill(); } g.restore(); }), .02, 5,
+  ph('Le dos turquoise', 'teal', g => B.on(g, g => { fill(g, dos); sans(g, joue, cou, raie, moustache); g.save(); g.globalCompositeOperation = 'destination-out'; rond(g, oeil[0], oeil[1], .030); g.restore(); }), .06, 7,
+    { devant: true, pr: .82, dit: 'L’oiseau était réservé depuis le début. Le dos, en céruléum et phtalo : il va granuler.' });
+  ph('Le dos turquoise', 'azure', g => B.on(g, g => fill(g, raie)), .05, 5,
+    { devant: true, pr: .7 });
+  ph('Le cobalt de l’aile', 'cobalt', g => B.on(g, g => { fill(g, aile); g.save(); g.globalCompositeOperation = 'destination-out'; for(let k = 0; k < 16; k++){ const t = (k % 8) / 8; rond(g, .035 + t * .15 + (k > 7 ? .03 : 0), -.095 + t * .17 + (k > 7 ? -.012 : .016), .006); } g.restore(); }), .045, 7,
+    { devant: true, pr: .85, dit: 'Plus sombre sur l’aile, en épargnant de petites écailles claires.' });
+  ph('Le cobalt de l’aile', 'night', g => B.on(g, g => { g.lineWidth = .007; for(let k = 0; k < 4; k++){ g.beginPath(); g.moveTo(.085 + k * .018, -.01 + k * .03); g.quadraticCurveTo(.17 + k * .018, .07 + k * .026, .262 + k * .016, .150 + k * .014); g.stroke(); } }), .012, 5,
+    { devant: true, pr: .8 });
+  ph('La calotte', 'cobalt', g => B.on(g, g => { g.save(); aqChemin(g, dos); g.clip(); g.lineWidth = .009; for(let r = 0; r < 4; r++){ const y = -.285 + r * .022; for(let k = 0; k < 5; k++){ const x = -.135 + k * .034 + (r % 2) * .016; if(Math.hypot(x - oeil[0], y - oeil[1]) < .045) continue; g.beginPath(); g.moveTo(x - .011, y + .004); g.quadraticCurveTo(x, y - .008, x + .011, y + .004); g.stroke(); } } g.restore(); }), .018, 6,
     { devant: true, dit: 'La calotte rayée de petites touches, pointe du pinceau.' });
-  ph('La poitrine orange', 'orange', g => B.on(g, g => { fill(g, poitrine); fill(g, joue); }), .06, 6,
-    { devant: true, pr: .85, dit: 'La poitrine et la joue, orange de cadmium et jaune indien, mouillé sur mouillé.' });
-  ph('L’ombre du ventre', 'rust', g => B.on(g, g => { g.save(); aqChemin(g, poitrine); g.clip(); g.beginPath(); g.ellipse(.07, .17, .12, .06, 0, 0, 2 * pi); g.fill(); g.restore(); }), .04, 5,
-    { devant: true, pr: .6, dit: 'Un peu de Sienne sous le ventre, pendant que l’orange est encore humide.' });
-  ph('Le bec et l’œil', 'black', g => B.on(g, g => { fill(g, bec); g.beginPath(); g.arc(oeil[0], oeil[1], .016, 0, 2 * pi); g.fill(); g.lineWidth = .012; g.beginPath(); g.moveTo(-.17, -.14); g.quadraticCurveTo(-.08, -.12, -.01, -.15); g.stroke(); }), .006, 6,
-    { devant: true, dit: 'Le bec, long poignard sombre. L’œil. Et la moustache bleue sous la joue.' });
-  ph('Les pattes', 'fire', g => B.on(g, g => { for(const x of [-.01, .045]){ g.lineWidth = .012; g.beginPath(); g.moveTo(x, .15); g.lineTo(x - .01, .195); g.stroke(); } }), .008, 4,
-    { devant: true, dit: 'Deux petites pattes rouges, serrées sur la branche.' });
+  ph('La poitrine orange', 'orange', g => B.on(g, g => { fill(g, poitrine); fill(g, joue); sans(g, gorge); g.save(); g.globalCompositeOperation = 'destination-out'; rond(g, oeil[0], oeil[1], .030); g.restore(); }), .06, 7,
+    { devant: true, pr: .88, dit: 'La poitrine et la joue, orange de cadmium et jaune indien, mouillé sur mouillé.' });
+  ph('L’ombre du ventre', 'rust', g => B.on(g, g => { g.save(); aqChemin(g, poitrine); g.clip(); rond(g, .045, .185, .145, .075, -.15); rond(g, .10, .05, .035, .09, -.6); g.restore(); }), .035, 5,
+    { devant: true, pr: .65, dit: 'Un peu de Sienne sous le ventre, pendant que l’orange est encore humide.' });
+  ph('Le bec et l’œil', 'teal', g => B.on(g, g => fill(g, moustache)), .025, 5,
+    { devant: true, pr: .9, dit: 'Le bec, long poignard sombre. L’œil. Et la moustache bleue sous la joue.' });
+  ph('Le bec et l’œil', 'black', g => B.on(g, g => { fill(g, bec); fill(g, becBas); g.lineWidth = .008; g.beginPath(); g.moveTo(-.158, -.205); g.lineTo(-.125, -.208); g.stroke(); }), .008, 6,
+    { devant: true, pr: .95 });
+  ph('Le bec et l’œil', 'black', g => B.on(g, g => { rond(g, oeil[0], oeil[1], .025); g.save(); g.globalCompositeOperation = 'destination-out'; rond(g, oeil[0] - .008, oeil[1] - .009, .008); g.restore(); }), .006, 5,
+    { devant: true, pr: .97 });
+  ph('Le bec et l’œil', 'night', g => B.on(g, g => { g.lineWidth = .0055; g.globalAlpha = .8; g.beginPath(); g.moveTo(-.150, -.245); g.bezierCurveTo(-.120, -.300, -.055, -.312, -.005, -.285); g.stroke(); g.beginPath(); g.moveTo(-.168, -.040); g.bezierCurveTo(-.170, .070, -.115, .165, -.030, .195); g.stroke(); g.beginPath(); g.moveTo(.170, -.045); g.lineTo(.335, .178); g.lineTo(.245, .200); g.stroke(); g.globalAlpha = 1; }), .006, 4,
+    { devant: true });
+  ph('Les pattes', 'fire', g => B.on(g, g => { for(const x of [-.035, .050]){ g.lineWidth = .020; g.beginPath(); g.moveTo(x + .006, .188); g.lineTo(x, .222); g.stroke(); g.lineWidth = .011; for(const d of [-.030, -.008, .018]){ g.beginPath(); g.moveTo(x, .220); g.quadraticCurveTo(x + d * .8, .222, x + d, .244); g.stroke(); } } }), .008, 4,
+    { devant: true, pr: .95, dit: 'Deux petites pattes rouges, serrées sur la branche.' });
   ph('L’éclat de l’œil', [], null, 0, 4,
     { dit: 'Je soulève un point de lumière dans l’œil : il est vivant.',
-      apres(){ const [u, v] = B.n(oeil[0] + .005, oeil[1] - .005); aqSouleve(u, v, u, v, .006, .5, 200); } });
+      apres(){ const [u, v] = B.n(oeil[0] - .007, oeil[1] - .008); aqSouleve(u, v, u, v, .004, .5, 200); } });
   ph('La plongée', 'night', g => { for(let k = 1; k <= 5; k++){ g.lineWidth = .004; g.globalAlpha = 1 - k * .15; g.beginPath(); g.ellipse(plouf[0], plouf[1], k * .03 * iso.rx, k * .03 * iso.ry * .4, 0, 0, 2 * pi); g.stroke(); } g.globalAlpha = 1; }, .01, 8,
     { devant: true, dit: 'Plouf. Son compagnon vient de plonger : l’éclaboussure, à la pipette.',
       apres(){ for(let k = 0; k < 12; k++){ const a = -pi / 2 + R(-1.1, 1.1), d = R(.02, .12), u = plouf[0] + Math.cos(a) * d * iso.rx, v = plouf[1] + Math.sin(a) * d * iso.ry * 1.4; aqGoutte(u, v, R(.004, .012), .9, k % 3 ? 0 : .5, k % 3 ? null : aqCharge('teal'), 300 + k * 90); } aqGoutte(plouf[0], plouf[1], .03, .98, 0, null, 200); } });

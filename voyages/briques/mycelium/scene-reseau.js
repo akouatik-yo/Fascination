@@ -31,7 +31,7 @@
     const IM = env.images || {}, D2 = Math.min(2, env.dpr || 1);
     const calque = (w, h) => { const L = layer(Math.ceil(w * D2), Math.ceil(h * D2)); L.g.scale(D2, D2); return L; }; // calque à la finesse de l'écran, en unités de la scène
     const pose = (L) => ctx.drawImage(L.c, 0, 0, L.w / D2, L.h / D2);
-    const quand = (im, f) => { if (!im) return; if (im.complete && im.naturalWidth) f(); else im.addEventListener('load', () => { if (!parti) f(); }, { once: true }); };
+    const quand = (im, f) => { if (!im) return; if (!(im.complete && im.naturalWidth)) im.addEventListener('load', () => { if (!parti) f(); }, { once: true }); };
     let parti = false;
     const hz = (() => { let a = 20231; return () => { a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; })();
 
@@ -148,7 +148,7 @@
     function mkTree(kind, fx, s) {
       const K = KIND[kind], hpx = H * K.h * (kind === 'jeune' ? 1 : 1);
       const t = { kind, nom: K.nom, x: VX + VW * fx, s, hpx, shade: false, fert: 0, vig: 1, P: 0, Pav: 0.5 * s * s, pay: 0, payAv: 0, rec: 0, recAv: 0, shIn: 0, shOut: 0, inAv: 0, outAv: 0, rc: 1, rm: 1, tips: [] };
-      t.crown = crownCanvas(kind, hpx, false); t.sick = crownCanvas(kind, hpx, true);
+      t.crown = crownCanvas(kind, hpx, false); t.sick = null; // la cime jaunie n'est peinte que si l'arbre souffre
       growRoots(t);
       trees.push(t);
       return t;
@@ -372,7 +372,7 @@
       const h = t.hpx * t.s, w = (t.crown.width / t.crown.height) * h * 1.02, hh = h * 1.02, g = TMPL.g;
       const tw = Math.min(TMPL.w, Math.ceil(w * D2)), th = Math.min(TMPL.h, Math.ceil(hh * D2));
       g.globalCompositeOperation = 'source-over'; g.globalAlpha = 1; g.clearRect(0, 0, tw + 2, th + 2);
-      g.drawImage(t.sick, 0, 0, tw, th);
+      if (t.vig < 0.9) { if (!t.sick) t.sick = crownCanvas(t.kind, t.hpx, true); g.drawImage(t.sick, 0, 0, tw, th); }
       g.globalAlpha = clamp((t.vig - 0.25) / 0.6, 0, 1); g.drawImage(t.crown, 0, 0, tw, th); g.globalAlpha = 1;
       // nuit, ombre : on assombrit la silhouette elle-même
       const dark = (1 - day) * 0.74 + (t.shade ? 0.3 : 0) + (t.under ? 0.12 : 0);

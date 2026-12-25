@@ -28,8 +28,9 @@
   #decor{display:none}
   body.avec-decor #decor{display:block}
   body.avec-decor #stage canvas.myc{mix-blend-mode:screen}
-  #s2d{display:none}
-  body.mode-2d #s2d{display:block}
+  /* la toile des lieux peints n'apparaît QUE dans ces lieux : sinon la forêt restait posée par-dessus la rêverie et le combat */
+  #stage #s2d{display:none}
+  body.mode-2d #stage #s2d{display:block}
   /* vitre d'écran (option) : reflet, poussière, trame fine, par-dessus tout */
   #vitre{position:fixed;inset:0;pointer-events:none;z-index:4;display:none;
     background:radial-gradient(ellipse 60% 40% at 18% 12%,rgba(180,210,255,.07),transparent 70%),
@@ -272,6 +273,22 @@ const taille = () => { W = Math.max(1, stage.clientWidth); H = Math.max(1, stage
 function hint(t, ms) { const h = $('#hint'); h.textContent = t; h.classList.add('show'); clearTimeout(hint._t); hint._t = setTimeout(() => h.classList.remove('show'), ms || 3200); }
 window.addEventListener('error', (e) => { erreurs.push(String(e.message || e).slice(0, 160)); if (erreurs.length > 4) erreurs.shift(); });
 
+/* ───────── l'ambiance des trois lieux vivants (colonisation, combat, rêverie) : très discrète ─────────
+   Deux notes tenues qui battent lentement, des gouttes de sous-bois de loin en loin, et parfois un grain clair quand le réseau pousse. */
+const NAPPES = { colonisation: [220, 329.63], combat: [196, 293.66], reverie: [261.63, 392] };
+let nappe = [], goutteT = 2, grainT = 5;
+function ambianceSon() {
+  nappe.forEach((h) => h.stop()); nappe = [];
+  const f = NAPPES[S.lieu]; if (!f || !S.son || !audio) return;
+  f.forEach((x, i) => { nappe.push(audio.drone(x, 'sine', i ? 0.012 : 0.02), audio.drone(x * 1.0022, 'sine', i ? 0.008 : 0.014)); });
+  nappe.push(audio.drone(f[0] / 2, 'sine', 0.02));
+}
+function vieSon(dt) {
+  if (!S.son || !audio || !NAPPES[S.lieu]) return;
+  if ((goutteT -= dt) <= 0) { goutteT = 2.2 + Math.random() * 4.5; const x = 380 + Math.random() * 420; audio.note(x, 0.2, 'sine', 0.035 + Math.random() * 0.025, x * 1.9); }
+  if ((grainT -= dt) <= 0) { grainT = 4 + Math.random() * 7; const base = NAPPES[S.lieu][0] * 2; const i = (Math.random() * 6) | 0; audio.note(FK.scale(i, base), 2.6, 'sine', 0.022); if (Math.random() < 0.5) audio.note(FK.scale(i + 2, base), 2.2, 'sine', 0.012); }
+}
+
 /* ───────── cycle de vie d'un lieu ───────── */
 function arreterLieu() {
   if (m) { try { if (LIEUX[S.lieu] && LIEUX[S.lieu].mode === 'colonisation' && !LIEUX[S.lieu].decor) sauve[S.lieu] = m.exporter && m.exporter(); } catch (e) { /* rien */ } try { m.detruire(); } catch (e) { /* rien */ } m = null; }
@@ -315,6 +332,7 @@ function ouvrir(id, premiere) {
   $$('.carte').forEach((c) => c.classList.toggle('active', c.dataset.lieu === id));
   try { history.replaceState(null, '', '#' + id); } catch (e) { /* cadre isolé */ }
   rebatir();
+  ambianceSon();
   if (!premiere) hint(L.nom + ' · ' + L.sous, 2500);
 }
 
@@ -354,7 +372,7 @@ const bascule = (id, f) => { $(id).onclick = () => { f(); majCouleurs(); }; };
 bascule('#tVitre', () => { S.vitre = !S.vitre; document.body.classList.toggle('vitre', S.vitre); });
 bascule('#tDiag', () => { S.diag = !S.diag; document.body.classList.toggle('diag', S.diag); });
 bascule('#tVeille', () => { S.veille = !S.veille; veille(); });
-bascule('#tSound', () => { S.son = !S.son; if (!audio) { try { audio = new FK.SoundKit(); } catch (e) { /* rien */ } } if (audio) audio.setOn(S.son); if (m && m.regler) m.regler('son', S.son); });
+bascule('#tSound', () => { S.son = !S.son; if (!audio) { try { audio = new FK.SoundKit(); } catch (e) { /* rien */ } } if (audio) audio.setOn(S.son); if (m && m.regler) m.regler('son', S.son); ambianceSon(); });
 $('#btnRenaissance').onclick = () => { delete sauve[S.lieu]; ouvrir(S.lieu, true); hint('Une nouvelle spore germe.'); };
 $('#btnPhoto').onclick = async () => {
   try {
@@ -488,6 +506,7 @@ function boucle(now) {
   requestAnimationFrame(boucle);
   const dtr = Math.min(0.1, (now - last) / 1000); last = now; tt += dtr;
   if (document.hidden) return;
+  vieSon(dtr);
   fpsAcc += dtr; fpsN++; if (fpsAcc > 1) { fps = fpsN / fpsAcc; fpsAcc = 0; fpsN = 0; }
   const L = LIEUX[S.lieu]; if (!L) return;
   try {

@@ -28,6 +28,10 @@
     return { p, u, nom };
   }
 
+  // lu UNE fois, avant les gros envois : chaque question posée à la carte attend qu'elle ait fini (près de 300 ms à l'ouverture)
+  const anisos = new WeakMap();
+  function anisoMax(gl, ext) { let v = anisos.get(gl); if (!v) { v = Math.min(8, gl.getParameter(ext.MAX_TEXTURE_MAX_ANISOTROPY_EXT)); anisos.set(gl, v); } return v; }
+  function amorcer(gl) { const ext = gl.getExtension('EXT_texture_filter_anisotropic'); if (ext) anisoMax(gl, ext); }
   function texture(gl, w, h, o) {
     o = o || {};
     const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t);
@@ -46,7 +50,7 @@
       gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, o.donnees || null);
     }
     if (o.mip) gl.generateMipmap(gl.TEXTURE_2D);
-    if (o.aniso) { const ext = gl.getExtension('EXT_texture_filter_anisotropic'); if (ext) gl.texParameterf(gl.TEXTURE_2D, ext.TEXTURE_MAX_ANISOTROPY_EXT, Math.min(8, gl.getParameter(ext.MAX_TEXTURE_MAX_ANISOTROPY_EXT))); }
+    if (o.aniso) { const ext = gl.getExtension('EXT_texture_filter_anisotropic'); if (ext) gl.texParameterf(gl.TEXTURE_2D, ext.TEXTURE_MAX_ANISOTROPY_EXT, anisoMax(gl, ext)); }
     return t;
   }
 
@@ -114,5 +118,5 @@ void main(){ vec2 p = gl_VertexID==0 ? vec2(-1.0,-1.0) : (gl_VertexID==1 ? vec2(
 
   function pleinEcran(gl) { gl.drawArrays(gl.TRIANGLES, 0, 3); }
 
-  FOU.gl = { shader, programme, texture, cible, libererCible, Instances, GLSL_BRUIT, GLSL_TONS, VS_PLEIN, pleinEcran };
+  FOU.gl = { amorcer, shader, programme, texture, cible, libererCible, Instances, GLSL_BRUIT, GLSL_TONS, VS_PLEIN, pleinEcran };
 })(window.FOU = window.FOU || {});

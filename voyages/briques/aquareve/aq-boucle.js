@@ -6,9 +6,15 @@
 //  8. BOUCLE & DÉMARRAGE
 // ============================================================================
 let lastNow = performance.now(), lastDiag = 0, probeT = 0, sleepCount = 0, cUiT = 0;
+const AQ_ALLURE = 0.6;
 function frame(now){
   requestAnimationFrame(frame); psyGarde();
-  const dt = Math.min((now - lastNow) / 1000, 0.12); lastNow = now; mtMaj(dt);if(!engine||$('guide').open||$('confirmPage').open||document.hidden||!state.opened||!$("c-cover").classList.contains("closed")) return;
+  const dt = Math.min((now - lastNow) / 1000, 0.12); lastNow = now; mtMaj(dt);
+  // le peintre prend son temps : quand il peint, la feuille entière (gestes, eau, séchage) vit au ralenti, le tableau reste le même
+  const demo = !!(state.study && state.study.active && !state.study.paused && !Psy.active && !CARNET.active?.startsWith('p'));
+  const dtF = demo ? dt * AQ_ALLURE : dt;
+  aqPinceau(demo && !state.paused && !chutes.open && !CARNET.compare.active && !$('guide').open && !$('confirmPage').open && $('c-cover').classList.contains('closed') ? state.study : null);
+  if(!engine||$('guide').open||$('confirmPage').open||document.hidden||!state.opened||!$("c-cover").classList.contains("closed")) return;
   if(dt > 0) state.fps += ((1 / dt) - state.fps) * 0.06;
   qualiteVeille(dt);
   if(chutes.open){
@@ -51,7 +57,7 @@ function frame(now){
   }
   if(!state.paused){
     if(state.study && state.study.active && !state.study.paused){
-      state.study.update(dt, now);
+      state.study.update(dtF, now);
       if(!state.study.active&&CARNET.active){cProgress(1);cStatus("<b>"+state.study.name+"</b> · achevé");}if(!state.study.active && state.study.hold !== undefined) state.cycleWait = state.study.hold/1000;
     } else if(state.cycle && !state.study?.active){
       state.cycleWait -= dt;
@@ -65,7 +71,7 @@ function frame(now){
     }
     if(Psy.active) Psy.update(dt*Number($("psy-speed").value)/100);
   }
-  engine.advance(dt, state.paused);
+  engine.advance(dtF, state.paused);
   if(engine.dirty) engine.prepareFrame();
   if(Psy.active&&!(Psy.show&&Psy.paused)) engine.renderPsy(Psy.uniforms());
   else if(CARNET.active?.startsWith('p')&&!state.study.paused)engine.renderPsy(prism());

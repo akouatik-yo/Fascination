@@ -8,7 +8,7 @@ maj : 25/12/2026 12:42 (Paris)
 **Retours de la v10 reçus** (tablette, parcours 1, 5, 9 à 12, 14 à 20) : rapports au scratchpad `journal/recus/noel/`. Deux chantiers :
 1. **Corrections hors menus**, six lots (consignes `noel25/COMMUN.md` et `A.md` à `F.md` au scratchpad) : A Îles, B Herbier La Note Résonance, C Fourmilière Aquarêve Hérisson Mycélium, D Grenier et Blob, E Fracas Badaboum Patatras Orchestre Maladroits, F Cherche et robot.
 2. **Refaire Microcosmes, Laboratoire et Cultures** : interface en cel shading, machines en 3D, sujets observés inchangés. Questions de goût posées au commanditaire, choix dans `decisions.md`.
-Les remarques sur les menus vont dans `REMARQUES-MENUS.md` et ne se traitent PAS encore. Pas d'APK sans demande.
+Menus, interfaces, textes, pédagogie et tutoriels : reportés à un travail collectif sur tous les modules ; remarques dans `REMARQUES-MENUS.md`, rien à traiter encore. Grand labo : « Paillasse & Compagnie », choix au scratchpad `labo/CHOIX.md`. Pas d'APK sans demande.
 
 **Livré le 24/12 au soir**
 - **APK v10** : 40 modules, versionCode 508, 256 Mo, même signature que la v9 (sources 3c67fa2). Nouveaux : La Compagnie du Grenier, Le Blob ; Patatras, Badaboum et Fracas sans scintillement ; boutique sans bruit de fond ; robot, parcours 19 (Blob) et 20 (Grenier).

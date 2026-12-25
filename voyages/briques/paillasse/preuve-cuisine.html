@@ -1,0 +1,42 @@
+<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no"><title>Paillasse &amp; Compagnie : la cuisine</title>
+<style>html,body{margin:0;height:100%;overflow:hidden;background:#d9ccb2;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;font:15px/1.35 system-ui,sans-serif}#c{position:fixed;left:0;top:0;width:100vw;height:100vh;display:block;touch-action:none}
+#attente{position:fixed;inset:0;display:grid;place-items:center;background:#e9dfc8;transition:opacity .5s}#attente i{width:200px;height:8px;border-radius:6px;background:#cdbf9f;overflow:hidden;display:block}#attente b{display:block;height:100%;width:0;background:#a97b2b;border-radius:6px;transition:width .2s}
+#mes{position:fixed;right:24px;top:24px;min-height:44px;padding:0 16px;border:0;border-radius:22px;background:#2f4f46;color:#fff;font:600 15px system-ui;opacity:.85}#t{position:fixed;inset:20px;overflow:auto;background:#fffaf0f2;color:#2a2620;border-radius:14px;padding:12px 14px;display:none;font:13px/1.25 ui-monospace,Menlo,monospace}#t td{padding:2px 12px 2px 0;border-bottom:1px solid #0001;text-align:right}#t td:first-child{text-align:left}</style></head><body>
+<canvas id="c"></canvas><button id="mes">Mesurer</button><div id="t"></div><div id="attente"><i><b id="barre"></b></i></div>
+<!-- scripts : debut -->
+<script src="../refuge/vendor/three.min.js"></script>
+<script src="../grenier/gr-forme.js"></script>
+<script src="pc-base.js"></script>
+<script src="pc-plan.js"></script>
+<script src="pc-piece.js"></script>
+<script src="pc-decor-bois.js"></script>
+<script src="pc-decor-objets.js"></script>
+<script src="pc-verres.js"></script>
+<script src="pc-traces.js"></script>
+<script src="../grenier/gr-rendu.js"></script>
+<script src="pc-prise.js"></script>
+<script src="pc-rendu.js"></script>
+<script src="pc-decor-cuisine.js"></script>
+<script src="pc-cuisine.js"></script>
+<!-- scripts : fin -->
+<script>
+'use strict';
+(async () => { const $ = (i) => document.getElementById(i), c = $('c'), Q = new URLSearchParams(location.search), dire = (k) => { $('barre').style.width = Math.round(k * 100) + '%'; PC.prepare('cuisine', Math.round(k * 20), 20); }; window.err = []; addEventListener('error', (e) => err.push(e.message)); addEventListener('unhandledrejection', (e) => err.push(String(e.reason && e.reason.stack || e.reason)));
+  PC.piece.base = window.PC_BASE || ''; dire(.03); await PC.souffle(); const t0 = performance.now(), etapes = window.etapes = [], note = (n) => etapes.push([n, Math.round(performance.now() - t0)]);
+  const V = window.V = PC.rendu.ouvrir(c, { qualite: Q.get('q') || 'normal', auto: false, garder: Q.has('garder') }); note('contexte'); dire(.1); await PC.souffle();
+  /* seule la cuisine est montée ici */
+  await PC.piece.monter(V, { sauf: PC.cuisine.SAUF, hors: (p) => p.lot !== 'cuisine' }); note('pièce'); dire(.35);
+  const K = window.K = await PC.cuisine.monter(V, { base: PC.piece.base }); note('neuf expériences'); dire(.65); PC.rendu.apres.push(K.dessiner);
+  const taille = () => { PC.cuisine.cadrer(innerWidth, innerHeight); V.taille(innerWidth, innerHeight); }; taille(); addEventListener('resize', taille); K.large(0); await V.preparer((k) => dire(.65 + k * .3)); note('nuanceurs et envoi'); PC.rendu.tons(); PC.rendu.image(.016); dire(1); note('prêt'); PC.prepare(null);
+  let avant = 0, boucle = true; const image = window.image = (dt) => PC.rendu.image(dt), tour = (t) => { if (boucle) requestAnimationFrame(tour); const dt = Math.min(.1, (t - avant) / 1000 || .016); avant = t; image(dt); if (window.surTour) surTour(dt); }; if (!Q.has('pas')) requestAnimationFrame(tour);
+  setTimeout(() => { $('attente').style.pointerEvents = 'none'; $('attente').style.opacity = 0; setTimeout(() => $('attente').remove(), 500); }, 60); window.pret = true;
+  let id = null; c.addEventListener('pointerdown', (e) => { if (id != null) return; try { c.setPointerCapture(e.pointerId); } catch (x) { /* essais */ } id = e.pointerId; K.bas(e.clientX, e.clientY); });
+  c.addEventListener('pointermove', (e) => { if (e.pointerId === id) K.bouge(e.clientX, e.clientY); }); const fin = (e) => { if (e.pointerId !== id) return; id = null; K.haut(e.type !== 'pointerup'); }; c.addEventListener('pointerup', fin); c.addEventListener('pointercancel', fin);
+  /* ── mesurer : chaque expérience en pleine action, puis une rafale relue ── */
+  const gl = V.gl.getContext(), relire = () => { const p = new Uint8Array(4); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, p); }, attendre = (s) => new Promise((ok) => setTimeout(ok, s * 1000));
+  const essai = async (nom, prep) => { prep(); await attendre(.7); const L = []; let d = performance.now(); window.surTour = () => { const t = performance.now(); L.push(t - d); d = t; }; await attendre(3); window.surTour = null; L.sort((a, b) => a - b); const moy = L.reduce((a, b) => a + b, 0) / (L.length || 1); boucle = false; await attendre(.08); image(.001); relire(); const r1 = performance.now(); let cpu = 0; for (let i = 0; i < 6; i++) { const q = performance.now(); image(1 / 60); cpu += performance.now() - q; } relire(); const r2 = performance.now(); boucle = true; avant = performance.now(); requestAnimationFrame(tour); return [nom, (1000 / moy).toFixed(0), (L[Math.floor(L.length * .95)] || 0).toFixed(0), (L[L.length - 1] || 0).toFixed(0), ((r2 - r1) / 6).toFixed(1), (cpu / 6).toFixed(1), V.mesures().decor]; };
+  $('mes').onclick = async () => { $('mes').style.display = 'none'; const L = []; for (const i of PC.cuisine.EXPERIENCES) K.raz(i); L.push(await essai('La cuisine entière, au repos', () => K.large(0)));
+    for (const i of PC.cuisine.EXPERIENCES) { L.push(await essai(i.slice(4), () => { K.raz(i); K.aller(i, 0); K.lancer(i); })); K.raz(i); }
+    K.large(0); const x = gl.getExtension('WEBGL_debug_renderer_info'); $('t').innerHTML = '<table><tr><td>Cuisine, ' + innerWidth + ' × ' + innerHeight + ' × ' + devicePixelRatio + ', toile ' + c.width + ' × ' + c.height + '</td><td>images/s</td><td>95 % (ms)</td><td>pire (ms)</td><td>une image (ms)</td><td>processeur (ms)</td><td>décor</td></tr>' + L.map((r) => '<tr>' + r.map((q) => '<td>' + q + '</td>').join('') + '</tr>').join('') + '</table><p>Préparation : ' + etapes.map((e) => e[0] + ' ' + e[1]).join(' · ') + ' ms<br>Erreurs : ' + (err.length ? err.join(' | ').slice(0, 300) : 'aucune') + '<br>' + (x ? gl.getParameter(x.UNMASKED_RENDERER_WEBGL) : '') + '</p>'; $('t').style.display = 'block'; $('t').onclick = () => { $('t').style.display = 'none'; $('mes').style.display = ''; }; window.mesure = L; };
+})().catch((e) => { window.err.push(e.stack); console.error(e.stack); window.pret = true; });
+</script></body></html>

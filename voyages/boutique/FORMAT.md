@@ -10,7 +10,7 @@ Les scènes provisoires du premier moteur (`scenes/lieu-*.json`, `modules.json`,
 - **Lieu** : `calques` (image `racineImages + fichier`, `zone`, `parallaxe` → profondeur 1 − parallaxe, `role`, `detourage: additif` → fusion « screen »),
   `animations` (ambiance), `points`, `recoins`, `son.note` (ambiance sonore déduite des mots de la note).
 - **Recoin** : devenu une vue à part, `<lieu>/<recoin>` (image 16:9 + ses points). On y entre par un travelling vers la zone `depuis`, on en sort par le retour.
-- **Points** : `lien`, `secret` (inerte sans le drapeau `condition`), `secret-declencheur` (pose `drapeau`, gardé en mémoire locale), `recoin`, `detail`,
+- **Points** : `lien`, `secret` (inerte sans le drapeau `condition`), `secret-declencheur` (pose `drapeau`, gardé en mémoire locale), `recoin`, `detail` (avec `ouvre` : il réagit puis ouvre ce module),
   `module` / `porte` (objet `endormi` / `eveille`, `chiffon`, `appel`, `entree.etapes`, `retour.etapes`, `resteEveille`), `futur` (image de `reaction` un instant, jamais d'ouverture).
   Quand deux zones se chevauchent, la plus petite l'emporte. Cible minimale : 48 px d'écran (la zone est agrandie, pas l'image).
 - **Animations d'ambiance** : poussiere, rai, lueur, flamme, ondulation, gouttes, pluie, reflet, ciel, brume, vapeur, scintillement, bulles, yeux, etincelles →

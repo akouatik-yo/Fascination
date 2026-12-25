@@ -7,7 +7,7 @@
 'use strict';
 const PC = R.PC = R.PC || {}, T = R.THREE; if (!PC.pas || !T) return;
 let V = null, temps = 0, question = null, lueur = null, parti = -1, place = 0, portees = false, lunettes3d = null, coups = 0, attente = 0, reponse = null, toque = 0; const dernier = {};
-const PLACES = [[43.5, 19, false], [57, 27, true]], CRANE = [-296.6, 98.4, -128], CLOU = [213.6, 108, -146], BIB = { x: 281, z0: -117, z1: -9, h: 66 };
+const PLACES = [[43.5, 19, false], [47, 32, true]], CRANE = [-296.6, 98.4, -128], CLOU = [213.6, 108, -146], BIB = { x: 281, z0: -117, z1: -9, h: 66 };
 const son = (nom, force) => PC.bus.dire('son', { nom, force });
 const repos = (id) => { if (temps - (dernier[id] == null ? -999 : dernier[id]) < 120) return false; dernier[id] = temps; return true; };
 const sur = (p, r, px, py) => { const a = V.projeter(p[0], p[1], p[2]), b = V.projeter(p[0], p[1] + r, p[2]); return !!a && !!b && Math.hypot(a.x - px, a.y - py) < Math.max(24, Math.hypot(a.x - b.x, a.y - b.y)); };

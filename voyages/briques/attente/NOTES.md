@@ -36,3 +36,6 @@ Patatras (l’oie, mode `rampe` : elle marche sans se presser) et Badaboum (le p
 - `images/at-<nom>.webp` : 3344×1882 (×2, Lanczos + accentuation légère, q 74) : 34 modules et boutique compris, plus `at-essai-{abysses,boutique,fourmiliere}`. MÊME géométrie que les originaux 1672×941 : les positions en 0..1 restent valables. Les employer tels quels, sans copie (`../attente/images/…`). La piste du bas est parcourue par le coureur : pas d'objet à chercher dessus.
 - `images/petit/at-<nom>.webp` : 836×470, pour l'affichage immédiat ; peut servir de vignette.
 - Coureurs détourés : `images/co/<module>.webp`, six poses en bande. Planches d'origine `images/co-1…3.webp` (non chargées par l'application).
+
+## Longues préparations (25/12)
+Passé 45 s, l'écran reste tant que `VOYAGES_PREPARE` atteint un nouveau plus haut (0,2 % au moins) toutes les 15 s ; un changement de `scene` ou de `total` repart de zéro. Un avancement immobile sort à 15 s, un avancement qui tremble sur place à 45 s, et quatre minutes au plus dans tous les cas. Sans annonce : 7 s, comme avant. Les fichiers autonomes des autres modules gardent l'ancienne version jusqu'au prochain `autonomes.mjs`.

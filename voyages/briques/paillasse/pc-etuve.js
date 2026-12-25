@@ -23,7 +23,9 @@ const PIECES = [
 ];
 /* les boîtes qu'on ensemence soi-même : trois places libres à gauche, en bas */
 const LIBRES = [[-38, 9], [-19, 9], [-1, 12]];
-const SEMER = { terre: ['bacillus', 'penicillium', 'fusarium'], poignee: ['bacillus', 'serratia', 'rhodotorula'], tasse: ['rhodotorula', 'rhodotorula', 'bacillus'], raisin: ['botrytis', 'botrytis', 'rhodotorula'], air: ['air', 'air', 'air'] };
+const SEMER = { terre: ['bacillus', 'penicillium', 'fusarium'], poignee: ['bacillus', 'serratia', 'rhodotorula'], tasse: ['rhodotorula', 'rhodotorula', 'bacillus'], raisin: ['botrytis', 'botrytis', 'rhodotorula'], air: [['air', 48]] };
+/* ce que porte le coton → ce qui pousse : une espèce, ou [espèce, retard en heures]. Frotté sur une moisissure, il redonne CETTE moisissure, vite et en plusieurs points. Frotté sur une écorce ou une mie saine, une ou deux petites colonies tardives (la flore des peaux de fruits). Jamais frotté : une spore de l'air, tard. */
+const semence = (source, espece) => { if (source === 'culture') { const e = R.CUM_ESPECES.par[espece] ? espece : 'bacillus'; return [e, e, e, e]; } if (source === 'sain') return Math.random() < .5 ? [['rhodotorula', 34]] : [['rhodotorula', 30], ['cladosporium', 72]]; return SEMER[source] || SEMER.air; };
 
 /* ═════════ nuanceurs des contenus réels ═════════ */
 const VS = `attribute vec2 uv2_; varying vec2 vUv; varying vec3 vN, vW; uniform float uDos;
@@ -337,14 +339,17 @@ ETUVE.monter = async (V, o) => {
     const libre = reprise ? reprise.lieu : LIBRES.findIndex((q, i) => !S.liste.some((p) => p.neuve && p.lieu === i)); if (libre < 0 || !LIBRES[libre]) return null;
     const id = 'et-mienne-' + libre, forme = supId === 'gelose' ? 'gelose' : supId === 'orange' ? 'orange' : 'pain', d = [id, 3, LIBRES[libre][0], LIBRES[libre][1], forme, supId === 'orange' ? 12.5 : supId === 'gelose' ? 15.5 : 12.5, supId === 'orange' ? 7.5 : supId === 'gelose' ? 8.4 : 9.6, supId === 'gelose' ? 3 : supId === 'orange' ? 13 : 5.5, 0, supId];
     const p = creerPiece(d); p.neuve = true; p.lieu = libre;
-    if (reprise) T.vers({ t: 'reprendre', boite: reprise }); else { T.vers({ t: 'neuve', id, sup: supId }); T.vers({ t: 'semer', id, liste: SEMER[source] || SEMER.air, u: .5, v: .5 }); } return p;
+    if (reprise) T.vers({ t: 'reprendre', boite: reprise }); else { T.vers({ t: 'neuve', id, sup: supId }); T.vers({ t: 'semer', id, liste: semence(source, S.coton && S.coton.espece), u: .5, v: .5 }); } return p;
+  };
+  /* un second passage du coton, dans sa propre boîte */
+  S.resemer = (id, u, v) => { if (S.coton && S.coton.source) T.vers({ t: 'semer', id, liste: semence(S.coton.source, S.coton.espece), u, v });
   };
 
   /* ── gardées d'une visite à l'autre (ce navigateur) ── */
   const CLE = 'paillasse.etuve.boites', lire = () => { try { return JSON.parse(R.localStorage.getItem(CLE)) || {}; } catch (x) { return {}; } }, ecrire = (o) => { try { R.localStorage.setItem(CLE, JSON.stringify(o)); } catch (x) { /* plein ou interdit : la boîte durera le temps de la visite */ } };
   let attenteG = 0;
   const garder = (dt) => { attenteG -= dt; if (attenteG > 0) return; const p = S.liste.find((q) => q.aGarder); if (!p) return; p.aGarder = false; attenteG = 1.5; T.vers({ t: 'garder', id: p.id }); };
-  const ranger = (m) => { const p = S.objets[m.id]; if (!p || !p.neuve) return; const o = lire(); o[m.id] = { id: m.id, lieu: p.lieu, sup: m.sup, N: m.N, graine: m.graine, d: m.d }; ecrire(o); };
+  const ranger = (m) => { const p = S.objets[m.id]; if (!p || !p.neuve) return; const o = lire(); o[m.id] = { id: m.id, lieu: p.lieu, sup: m.sup, N: m.N, graine: m.graine, d: m.d, attend: m.attend }; ecrire(o); };
 
   /* ── prélever ── */
   S.sonder = (id, u, v) => new Promise((ok) => { const n = ++nSonde; sondes.set(n, ok); T.vers({ t: 'sonder', id, u, v, n }); });
@@ -479,10 +484,10 @@ ETUVE.monter = async (V, o) => {
   const De = E.desserte, DP = De.place, dmonde = (q) => { const c = Math.cos(De.ry), s = Math.sin(De.ry); return { x: DP.x + q[0] * c + q[2] * s, y: DP.y + q[1], z: DP.z - q[0] * s + q[2] * c, r: q[3] }; };
   V.poserObjet({ id: 'desserte', modele: 'pc-desserte', x: DP.x, y: DP.y, z: DP.z, ry: De.ry });
   const coton = new T3.Group(); { const tige = new T3.Mesh(new T3.CylinderGeometry(.32, .32, 14, 8), mat(vide, 2, [.86, .72, .47], { value: 0 })); tige.position.y = 7; const bout = new T3.Mesh(new T3.SphereGeometry(1, 16, 12), mat(vide, 2, [.97, .96, .92], { value: 0 })); bout.scale.set(1, 1.55, 1); coton.add(tige, bout); coton.bout = bout; coton.rotation.z = -.75; coton.traverse((m) => { m.frustumCulled = false; }); coton.visible = false; scD.add(coton); }
-  const TEINTES = { terre: [.42, .30, .2], poignee: [.66, .62, .45], tasse: [.85, .45, .36], raisin: [.55, .4, .55], culture: [.45, .55, .42] };
+  const TEINTES = { terre: [.42, .30, .2], poignee: [.66, .62, .45], tasse: [.85, .45, .36], raisin: [.55, .4, .55], culture: [.45, .55, .42], sain: [.86, .80, .66] };
   S.cotonPrendre = () => { S.coton = { source: null }; coton.visible = true; coton.bout.material.uniforms.uTon.value.set(.97, .96, .92); S.cotonAller(null); };
   S.cotonLacher = () => { S.coton = null; coton.visible = false; };
-  S.cotonCharger = (source) => { if (!S.coton) S.cotonPrendre(); S.coton.source = source; coton.bout.material.uniforms.uTon.value.set(...(TEINTES[source] || TEINTES.culture)); PC.bus.dire('son', { nom: 'frotte' }); };
+  S.cotonCharger = (source, espece) => { if (!S.coton) S.cotonPrendre(); S.coton.source = source; S.coton.espece = espece || null; coton.bout.material.uniforms.uTon.value.set(...(TEINTES[source] || TEINTES.culture)); PC.bus.dire('son', { nom: 'frotte' }); };
   /* le bout du coton suit le doigt, un peu devant ce qu'on vise ; sans doigt, il attend en bas à droite */
   S.cotonAller = (px, py) => { const l = S.l || R.innerWidth, h = S.h || R.innerHeight; if (px == null) { S.cotonX = l - 110; S.cotonY = h - 120; } else { S.cotonX = px; S.cotonY = py; } };
   const placerCoton = () => { if (!S.coton) return; const r = V.rayon(S.cotonX, S.cotonY), k = S.tenu ? V.camera.etat.dist * .7 : 100; coton.position.set(r.o.x + r.d.x * k, r.o.y + r.d.y * k, r.o.z + r.d.z * k); coton.scale.setScalar(k / 100 * (S.tenu ? 1.2 : 1)); };

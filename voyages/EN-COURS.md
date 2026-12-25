@@ -2,11 +2,11 @@
 
 À relire à chaque reprise ; tenir sous 12 Ko : ce qui est fini part dans `archives/`, les décisions dans `decisions.md`. Historiques (par grep seulement) : `archives/en-cours-jusqu-au-23-12.md`, `archives/en-cours-23-12-17h.md`, `archives/en-cours-24-12-2h.md`, `archives/en-cours-24-12-10h.md`, `archives/en-cours-24-12-16h.md`, `archives/en-cours-24-12-18h.md`, `archives/en-cours-25-12-18h.md`.
 
-maj : 25/12/2026 20:10 (Paris)
+maj : 25/12/2026 20:45 (Paris)
 
-## 0. EN CE MOMENT (25/12/2026 20:10)
-**Labo : relecture (Y) et allègement (V2) terminés, contrôlés et commités.** Les cinq coins s'ouvrent au bon endroit même en touchant pendant l'attente ; robot à blanc 11 = 14/14, 22 = 13/13. Page `labo/livr2/Labo-a-mesurer-2.html` envoyée au commanditaire : **attendre sa capture de « Mesurer »** (préparation visée 8 à 10 s contre 31,8 ; 2000 × 986 à l'arrêt). Vue calme : une image sur deux est gardée (`CO.sansRepos = true` pour l'enlever si des mouvements lents saccadent).
-**Agent X** (dernières retouches, consigne `labo/BRIEF-X.md`) : cadrage de la bouteille bleue et de l'horloge à l'iode, glisser qui attrape un verre, coton sur écorce saine, grande paillasse de la boutique, attente coupée à 45 s. À son retour : contrôler, crible, commit, push.
+## 0. EN CE MOMENT (25/12/2026 20:45)
+**Labo : relecture (Y), allègement (V2) et retouches (X) commités.** Mesure du commanditaire à 20 h 41 (`labo/mesures-tablette.md`) : lieu prêt en 11,2 s (31,8 avant), pleine définition à l'arrêt, 54 à 60 images/s fixe partout sauf les MICROSCOPES (27) ; en tournant 29 à 60. Tablette alors en économie d'énergie : à redemander sans.
+**BOGUE signalé : scintillement « comme si un autre décor apparaissait », seulement sur les deux plans des microscopes, quand la vue bouge.** Agent **W** (`labo/BRIEF-W.md`) cherche la cause, corrige et construit une page de comparaison à lettres si elle ne se reproduit pas ici.
 
 **Paillasse & Compagnie** (`briques/paillasse/`, globale `PC`) : grand labo qui remplace Microcosmes, Laboratoire et Cultures (dossiers gardés : il charge leurs moteurs et leurs images). Tout existe et tout est commité : pièce peinte et en 3D, douze expériences de paillasse, cinq appareils d'optique avec plongée, étuve vivante et treize photographies réelles (CDC, domaine public), cuisine (neuf expériences), repaire du savant fou (neuf débordements, chaudron, échecs), gestes, sons, gags, boutique (trois objets vers `paillasse#microscopes`, `#paillasse`, `#etuve`), robot (parcours 11 et 22). Essayé sur la tablette le 25/12 : ouverture « magnifique », labo complet « vraiment super chouette », 55 à 60 images/s à l'arrêt, 43 à 60 en tournant, 28 aux microscopes (`labo/mesures-tablette.md`). Ses choix : `labo/CHOIX.md` (prime) ; `CONTRAT.md`, `PAPIER.md` dans le module ; ses images : `labo/images/` ; restes : `labo/A-REPRENDRE.md`. Fabriquer : `node construire.mjs --preuve`.
 Images `labo-5-ardoise` et `labo-12-cuisine-objets` encore proposées au commanditaire (facultatives, demandes dans `labo/demande/`).

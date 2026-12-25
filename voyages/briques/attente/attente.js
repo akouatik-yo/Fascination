@@ -358,25 +358,36 @@
 
   /* ------------------------------------------------------------ quand est-ce prêt ? */
   const annonce = () => { const P = window.VOYAGES_PREPARE; return P && P.total > 0 && P.fait < P.total ? P : null; };
-  let garde = 0, scenesEnCours = false;
-  function guetter(depuis, base, deFin) {
-    let n = 0, calme = 0, avant = 0, dernier = 0, bouge = perf(), premier = true;
+  let garde = 0, scenesEnCours = false, tour = 0;
+  /* Passé 45 s, l'écran ne reste que si la préparation avance pour de bon : un nouveau plus haut (0,2 % au moins) dans les 15 dernières secondes.
+     Un module figé, ou qui tremble sur place pour dire « je vis », est libéré ; quatre minutes au plus, quoi qu'il annonce. */
+  const LONG = 45000, FIGE = 15000, JAMAIS = 240000;
+  const suivre = () => ({ dernier: 0, bouge: perf(), haut: 0, monte: perf(), quoi: null });
+  function noter(E, P, u) {
+    if (Math.abs(u - E.dernier) > 0.002) { E.dernier = u; E.bouge = perf(); }
+    const quoi = P.scene + '/' + P.total; if (quoi !== E.quoi) { E.quoi = quoi; E.haut = 0; }   // un autre lieu se prépare : on repart de zéro
+    if (u > E.haut + 0.002) { E.haut = u; E.monte = perf(); }
+  }
+  const abandon = (E, depuis) => { const l = perf() - depuis; return perf() - E.bouge > FIGE || (l > LONG && perf() - E.monte > FIGE) || l > JAMAIS; };
+  function guetter(depuis, base, deFin, etat) {
+    const E = etat || suivre(), moi = ++tour;
+    let n = 0, calme = 0, avant = 0, premier = true;
     const image = (t) => {
-      if (!A.couvre || A.pret) return;
+      if (!A.couvre || A.pret || moi !== tour) return;
       const dt = avant ? t - avant : 100; avant = t; n++;
       const P = annonce();
       if (P) {
-        const u = Math.max(0, Math.min(1, P.fait / P.total)); if (Math.abs(u - dernier) > 0.002) { dernier = u; bouge = perf(); }
+        const u = Math.max(0, Math.min(1, P.fait / P.total)); noter(E, P, u);
         viser(base + (deFin - base) * u); calme = 0;
       } else calme = dt < 120 && !imagesEnRoute ? calme + 1 : 0;
       const long = perf() - depuis;
-      if ((!P && n >= 3 && calme >= 3) || (!P && long > 7000) || (P && perf() - bouge > 15000) || long > 45000) return pret();
+      if ((!P && n >= 3 && calme >= 3) || (!P && long > 7000) || (P && abandon(E, depuis))) return pret();
       if (!P && premier && n > 2) { premier = false; viser(base + (deFin - base) * 0.6); }
       vraiRAF(image);
     };
     vraiRAF(image);
     /* filet : un onglet caché ne donne pas d'images */
-    clearTimeout(garde); garde = setTimeout(() => { if (A.couvre && !A.pret && !annonce()) pret(); else if (A.couvre && !A.pret) guetter(depuis, base, deFin); }, 9000);
+    clearTimeout(garde); garde = setTimeout(() => { if (A.couvre && !A.pret && !annonce()) pret(); else if (A.couvre && !A.pret) guetter(depuis, base, deFin, E); }, 9000);
   }
 
   /* ------------------------------------------------------------ les longs changements de lieu (Refuge, Îles, Cristal) */

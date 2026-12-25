@@ -15473,14 +15473,26 @@
      "note": "redescendre le passage secret"
     },
     {
+     "id": "module-paillasse",
+     "type": "module",
+     "module": "futur:chimiste",
+     "ouvre": "paillasse#paillasse",
+     "zone": [
+      0.305,
+      0.33,
+      0.405,
+      0.25
+     ]
+    },
+    {
      "id": "recoin-la-paillasse",
      "type": "recoin",
      "cible": "la-paillasse",
      "zone": [
-      0.3,
-      0.33,
-      0.4,
-      0.25
+      0.32,
+      0.585,
+      0.38,
+      0.115
      ]
     },
     {
@@ -15568,6 +15580,7 @@
     {
      "id": "d-grand-ballon",
      "type": "detail",
+     "ouvre": "paillasse#paillasse",
      "zone": [
       0.45,
       0.28,
@@ -15583,6 +15596,7 @@
     {
      "id": "d-alambic",
      "type": "detail",
+     "ouvre": "paillasse#paillasse",
      "zone": [
       0.52,
       0.3,
@@ -15598,6 +15612,7 @@
     {
      "id": "d-serpentin",
      "type": "detail",
+     "ouvre": "paillasse#paillasse",
      "zone": [
       0.585,
       0.34,

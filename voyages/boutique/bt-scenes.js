@@ -111,7 +111,8 @@
           case 'lien': case 'secret': d.action = { type: 'lieu', vers: p.cible, transition: p.transition || 'fondu' }; d.fleche = p.fleche; break;
           case 'recoin': { const r = (ctx.recoins || []).find((q) => q.id === p.cible); d.action = { type: 'lieu', vers: lieuId + '/' + p.cible, transition: 'travelling', depuis: r ? Z(r.depuis, W, H) : null }; d.recoin = true; break; }
           case 'secret-declencheur': d.drapeau = p.drapeau; break;
-          case 'detail': break;
+          // un détail posé sur un module (le grand ballon de la paillasse) : il réagit, puis il ouvre ce module (`ouvre`)
+          case 'detail': { const m = p.ouvre && out.modules.find((q) => q.ouvre === p.ouvre && !q.futur); if (m) d.action = { type: 'module', module: m.id }; break; }
           case 'module': case 'porte': case 'futur': {
             // la porte d'un module (Égide, Lumière, Sillage) a son propre élément du catalogue : on le retrouve par `ouvre` (nimbus#egide…)
             const modId = (out.modules.find((m) => m.ouvre === p.ouvre && !m.futur) || { id: p.module }).id;

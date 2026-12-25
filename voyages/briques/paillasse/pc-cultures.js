@@ -25,8 +25,10 @@ function corps() {
   }
   /* la température de la boîte : le bouton donne la température de l'étuve ; le fromage garde ses huit degrés de moins tant qu'on n'y touche pas, les géloses de bactéries leur 37 */
   const tempDe = (b) => (T === 24 && b.T0 != null ? b.T0 : T);
+  /* les microbes rares d'une peau saine se montrent tard : ils attendent leur heure */
+  const poser = (b, id, u, v) => b.S.semer(u, v, CUM_ESPECES.par[id].num, 9), lever = (b, d) => { for (const a of b.attend) { a.dans -= d; if (a.dans <= 0) poser(b, a.e, a.u, a.v); } b.attend = b.attend.filter((a) => a.dans > 0); if (!b.attend.length) b.attend = null; };
   function avancer(b, max) { let du = H - b.h; if (du < .02) return false;
-    if (b.genre === 'moisi') { let n = Math.min(max, Math.ceil(du)); if (du < 1) { if (du < .25) return false; n = 1; } b.S.cond.T = tempDe(b); b.S.cond.eau = eau; b.S.cond.couvert = true; let fait = 0; for (let i = 0; i < n && du - fait > .02; i++) { const d = Math.min(1, du - fait); b.S.pas(d); fait += d; } b.h += fait; }
+    if (b.genre === 'moisi') { let n = Math.min(max, Math.ceil(du)); if (du < 1) { if (du < .25) return false; n = 1; } b.S.cond.T = tempDe(b); b.S.cond.eau = eau; b.S.cond.couvert = true; let fait = 0; for (let i = 0; i < n && du - fait > .02; i++) { const d = Math.min(1, du - fait); b.S.pas(d); fait += d; if (b.attend) lever(b, d); } b.h += fait; }
     else if (b.genre === 'bact') { const d = Math.min(du, max / 4); if (d < .2) return false; b.Q.T_C = tempDe(b); if (b.Q.colonies.length || b.Q.lawns.length) b.Q.avancer(d); b.h += d; }
     else { const d = Math.min(du, b.type === 'levures' ? 2 : 4); if (d < .2) return false; b.S.reglage.T_C = T === 24 ? (b.type === 'levures' ? 30 : 37) : T; b.S.avancer(d * 3600); b.h += d; }
     b.sale = true; return true; }
@@ -53,10 +55,10 @@ function corps() {
     else if (m.t === 'donne') { const b = P.get(m.id); if (b && (avancer(b, 36) || b.sale)) envoyer(b); else dire({ t: 'rien', id: m.id }); }
     else if (m.t === 'cond') { H = Math.max(H, m.H); tous(); T = m.T; eau = m.eau; }
     else if (m.t === 'neuve') { const b = moisir(m.id, m.sup, (Math.random() * 1e9) | 0, 128); b.S.cond = { eau, T, lumiere: true, couvert: true }; P.set(m.id, b); envoyer(b); }
-    else if (m.t === 'semer') { const b = P.get(m.id); if (!b) return; let k = 0; for (const e of m.liste) { const du = e === 'air' ? null : e; const id = du || ['penicillium', 'cladosporium', 'rhodotorula', 'niger', 'mucor'][(Math.random() * 5) | 0]; k += b.S.semer(m.u + (Math.random() - .5) * .3, m.v + (Math.random() - .5) * .3, CUM_ESPECES.par[id].num, 9); } b.h = H; envoyer(b); }
+    else if (m.t === 'semer') { const b = P.get(m.id); if (!b) return; if (b.genre !== 'moisi') return; for (const q of m.liste) { const [e, dans] = Array.isArray(q) ? q : [q, 0], id = e === 'air' ? ['penicillium', 'cladosporium', 'rhodotorula', 'niger', 'cladosporium'][(Math.random() * 5) | 0] : e, u = m.u + (Math.random() - .5) * .3, v = m.v + (Math.random() - .5) * .3; if (dans) (b.attend = b.attend || []).push({ dans, e: id, u, v }); else poser(b, id, u, v); } b.h = H; envoyer(b); }
     else if (m.t === 'sonder') { const b = P.get(m.id), s = b && sonder(b, m.u, m.v); dire({ t: 'sonde', n: m.n, id: m.id, s }); }
-    else if (m.t === 'garder') { const b = P.get(m.id); if (b && b.genre === 'moisi') dire({ t: 'gardee', id: m.id, sup: b.sup, N: b.N, graine: b.graine, d: await ranger(b) }); }
-    else if (m.t === 'reprendre') { const e = m.boite, o = await etat({ genre: 'moisi', d: e.d }), b = moisir(e.id, e.sup, e.graine, e.N); b.S.cond = { eau, T, lumiere: true, couvert: true }; b.S.restaurer(o); P.set(e.id, b); envoyer(b); }
+    else if (m.t === 'garder') { const b = P.get(m.id); if (b && b.genre === 'moisi') dire({ t: 'gardee', id: m.id, sup: b.sup, N: b.N, graine: b.graine, d: await ranger(b), attend: b.attend || undefined }); }
+    else if (m.t === 'reprendre') { const e = m.boite, o = await etat({ genre: 'moisi', d: e.d }), b = moisir(e.id, e.sup, e.graine, e.N); b.S.cond = { eau, T, lumiere: true, couvert: true }; b.S.restaurer(o); if (e.attend && e.attend.length) b.attend = e.attend; P.set(e.id, b); envoyer(b); }
     else if (m.t === 'remise') { await charger(); dire({ t: 'remis' }); }
   };
   self_.onmessage = (e) => { file = file.then(() => traiter(e.data)).catch((x) => dire({ t: 'erreur', m: String(x && x.stack || x) })); };

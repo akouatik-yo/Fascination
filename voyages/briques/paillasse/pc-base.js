@@ -48,6 +48,19 @@ PC.objets = {
   surPose: (fn) => { suiveurs.pose.push(fn); }, surOte: (fn) => { suiveurs.ote.push(fn); }, surDeplace: (fn) => { suiveurs.deplace.push(fn); },
 };
 
+/* ── prendre ou regarder ? ──
+ * Un doigt qui part d'un objet peut vouloir le prendre, ou tourner la vue. I = PC.intention(x, y, boite) au toucher ; boite = [x0, y0, x1, y1], l'objet lui-même à l'écran, ou null.
+ *   I.lire(x, y) à chaque mouvement → null (on ne sait pas encore) | 'prendre' | 'regard' ; une fois dit, ne change plus. I.tenir() quand l'appui dure → vrai si l'on prend.
+ *   Parti d'à côté : regard. Parti de l'objet : on le prend, sauf d'un geste franchement horizontal ET rapide, sans temps d'arrêt. Tenir : on prend, même un peu à côté, si le doigt n'a pas bougé. */
+const INT = PC.intention = (x, y, B) => { const s = INT.souris, dans = (m, l) => { if (!B) return false; const cx = (B[0] + B[2]) / 2, cy = (B[1] + B[3]) / 2; return Math.abs(x - cx) <= Math.max((B[2] - B[0]) / 2 + m, l) && Math.abs(y - cy) <= Math.max((B[3] - B[1]) / 2 + m, l); }, sur = dans(s ? 3 : 7, s ? 12 : 20), pres = dans(s ? 8 : 16, s ? 18 : 28), t0 = INT.heure(); let depart = t0, dit = null, loin = 0, lent = false;
+  return { sur, pres, get dit() { return dit; }, lire(px, py) { if (dit) return dit; const L = INT.trace && INT.trace.length ? INT.trace : [[px, py, INT.heure()]]; for (const [a, b, t] of L) { const dx = a - x, dy = b - y, d = Math.hypot(dx, dy); if (d < 4 && !loin) { depart = t; continue; } loin = Math.max(loin, d);
+      if (!sur) { if (d > 10) return dit = 'regard'; continue; } if (depart - t0 > 150) lent = true; if (d < 36) { /* vers le haut ou le bas, pas de doute */ if (d > 14 && (lent || Math.abs(dy) > Math.abs(dx))) return dit = 'prendre'; continue; }
+      return dit = !lent && Math.abs(dx) > 2.2 * Math.abs(dy) && d - 4 > .40 * Math.max(8, t - depart) ? 'regard' : 'prendre'; } return null; },
+    tenir() { if (dit) return dit === 'prendre'; if (sur ? loin < 24 : pres && loin < 5) { dit = 'prendre'; return true; } return false; } }; };
+INT.heure = () => (INT.quand == null ? (typeof performance !== 'undefined' ? performance.now() : Date.now()) : INT.quand); INT.quand = null; INT.trace = null; INT.souris = false;
+/* un corps de révolution (pied x, y, z ; hauteur et rayon en cm) vu par ecran(x, y, z) → [px, py] ou { x, y } */
+INT.corps = (ecran, x, y, z, h, r) => { const p = (q) => q && (q.x == null ? q : [q.x, q.y]), a = p(ecran(x, y, z)), b = p(ecran(x, y + h, z)); if (!a || !b || a[0] < -9e4) return null; const w = Math.hypot(a[0] - b[0], a[1] - b[1]) / h * r, c = (a[0] + b[0]) / 2; return [c - w, Math.min(a[1], b[1]), c + w, Math.max(a[1], b[1])]; };
+
 /* ── les stations (contrat § 4.6) ── */
 PC.stations = {}; PC.lieu = null;
 PC.station = (id, def) => { def.id = id; PC.stations[id] = def; return def; };

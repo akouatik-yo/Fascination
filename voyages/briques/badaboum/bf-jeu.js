@@ -60,7 +60,7 @@ J.toile = (v) => { if (toile) toile.style.display = v ? 'block' : 'none'; return
 /* deux images peintes avant le gros travail : l'attente est à l'écran et le compositeur l'anime */
 J.peint = () => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
 /* attend les images, compile sans figer */
-J.preparerScene = async () => { const s = J.scene(); if (!s) throw new Error('pas de dessin possible'); g.VOYAGES_PREPARE = { scene: 'Badaboum & Fils', fait: 0, total: 3 }; try { await s.imagesPretes(); await s.preparer((n) => { g.VOYAGES_PREPARE = { scene: 'Badaboum & Fils', fait: n, total: 3 }; }); } finally { g.VOYAGES_PREPARE = null; } };
+J.preparerScene = async () => { const s = J.scene(); if (!s) throw new Error('pas de dessin possible'); g.VOYAGES_PREPARE = { scene: 'Badaboum & Fils', fait: 0, total: 3 }; try { await s.imagesPretes(); await s.preparer((n, t) => { g.VOYAGES_PREPARE = { scene: 'Badaboum & Fils', fait: n, total: t }; }); } finally { g.VOYAGES_PREPARE = null; } };
 /* appareil modeste (4 Go au plus, ou ?modeste) : moins de morceaux, plus d'avance avant de lancer le film */
 J.modeste = () => (navigator.deviceMemory || 8) <= 4 || /[?&]modeste/.test(location.search);
 /* le film d'avant s'en va avant qu'on calcule le suivant (la rue pèse lourd) */
@@ -206,7 +206,7 @@ E.tir = function (racine, a, jet) {
     await new Promise((r) => setTimeout(r, 0)); if (!J.vivant(jet)) return;
     s = J.scene(); J.toile(true); await J.preparerScene(); if (!J.vivant(jet)) return;
     /* même cadrage qu'en préparation : rien ne saute au moment de tirer */
-    s.libre = null; s.marge(J.marge || { haut: 40, bas: 40, gauche: 40, droite: 40 }); s.coupe(S, charges.filter((c) => c.type !== 'souffle'), null, J.decorNeuf(s, m, S)); J.accessoires(s, m, S); s.plan('coupe'); monte = true; passer();
+    s.libre = null; s.marge(J.marge || { haut: 40, bas: 40, gauche: 40, droite: 40 }); s.coupe(S, charges.filter((c) => c.type !== 'souffle'), null, J.decorNeuf(s, m, S)); J.accessoires(s, m, S); s.plan('coupe'); await J.preparerScene(); if (!J.vivant(jet)) return; monte = true; passer();
   })().catch((e) => { console.error(e); if (patiente) patiente.fin(); voile.style.display = ''; sous.textContent = 'Le camion a calé.'; J.bouton(voile, 'bf-jaune', 'Retour', () => J.aller('bureau')); });
   J.bouton(racine, 'bf-rond bf-coin-g', J.icones.retour, () => J.retourPrepa(a), 'Retour');
   return { quitter() { minut.forEach(clearTimeout); if (!fini && travail) travail.arreter(); oiseau.remove(); }, image(dt) { /* pendant qu'on patiente, le dessin laisse la place au calcul */ if (monte && s.S === S && !s.leFilm && !(patiente && dessine)) { s.dessiner(dt); dessine = true; } } };
@@ -258,14 +258,15 @@ E.spectacle = function (racine, a, jet) {
     await J.preparerScene(); if (!J.vivant(jet)) return;
     film.structure = S; s.film(film, J.decorNeuf(s, m, S)); J.accessoires(s, m, S);
     while (s.avancer(14) < 1 && s.disponible < 3) { await new Promise((r) => requestAnimationFrame(r)); if (!J.vivant(jet)) return; }
-    await s.imagesPretes(); await s.preparer(); if (!J.vivant(jet)) return;
+    await J.preparerScene(); if (!J.vivant(jet)) return;
     attente.fin(); racine.classList.remove('bf-attend'); s.plan('large'); if (BF.son) BF.son.film(film, { bruit: BF.bruitPrevu ? BF.bruitPrevu(a.charges.map((c) => Object.assign({ t: 0 }, c)).filter((c) => BF.charges[c.type])) : undefined }); pret = true; joue = true; maj();
   })().catch((e) => { console.error(e); attente.texte('Le projecteur a calé.'); });
   J._lecture = () => ({ t, duree: s.duree, pret, joue, voir(x) { joue = false; placer(x); maj(); }, camera(c) { cam = c; }, devis: montrerDevis });
   return {
     quitter() { J._lecture = null; if (!film.fini && a.travail) a.travail.arreter(); J.liberer(); },
     image(dt) {
-      if (!pret) return; const av = t, complet = s.avancer(6) >= 1 && film.fini !== false, limite = complet ? s.duree : Math.max(0, Math.min(s.duree, s.disponible - .05));
+      /* peu d'avance sur la lecture : la poussière prend davantage de chaque image, pour ne pas devoir s'arrêter en pleine chute */
+      if (!pret) return; const av = t, complet = s.avancer(s.disponible - t < 4 ? 11 : 6) >= 1 && film.fini !== false, limite = complet ? s.duree : Math.max(0, Math.min(s.duree, s.disponible - .05));
       /* le calcul est en retard : on s'arrête franchement jusqu'à avoir huit dixièmes d'avance (sinon le film avance d'une image, s'arrête, repart, et le mot d'attente s'allume et s'éteint plusieurs fois par seconde) ; le mot ne vient qu'après une demi-seconde */
       if (!joue || complet) retient = false; else if (t + dt > limite) retient = true; else if (retient && limite - t > .8) retient = false; attendu = retient ? attendu + dt : 0; const rattrape = attendu > .5; if (rattrape !== attendait) { attendait = rattrape; pigeon.style.display = rattrape ? '' : 'none'; }
       if (joue && !retient) { t = Math.max(t, Math.min(limite, t + dt * (lent ? .25 : 1))); if (t >= s.duree) { joue = false; maj(); }

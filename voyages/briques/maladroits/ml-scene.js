@@ -122,7 +122,7 @@
         const t0 = performance.now(); if (perdu) return; if (taille) appliquer(); temps = t; dt = borne(dt || 0, 0, 0.3);
         placer(dt); D.debut && D.debut(); let n = 0;
         for (const f of F) { f.pas(t, dt, ctx); if (!f.visible || !f.pret) continue; if (D.tache) f.ombres(D); if (D.craie && F.length > 1 && S.craies !== false) D.craie(f.x0, f.z0); for (const y of f.yeux) if (n < yeux.max) yeux.poser(n++, y.m, y.pa, f.regard, y.k, f.couleur, y.colle, 1, y.usure); }
-        yeux.nombre(n); D.pas(t, dt, cam, act); rendu.info.reset(); cpu = performance.now() - t0; rendu.render(monde, cam); der = { appels: rendu.info.render.calls, triangles: rendu.info.render.triangles };
+        yeux.nombre(n); D.pas(t, dt, cam, act); rendu.info.reset(); cpu = performance.now() - t0; if (chauffe >= 0 && !chauffer()) return; rendu.render(monde, cam); der = { appels: rendu.info.render.calls, triangles: rendu.info.render.triangles };
       },
       mesures: () => ({ appels: der.appels, triangles: der.triangles, cpu, dpr, l, h, textures: rendu.info.memory.textures, geometries: rendu.info.memory.geometries }),
       versEcran(x, y, rang) { const q = place(rang || 0); V.set(x + q[0], y, q[1]).project(cam); return { x: (V.x + 1) / 2 * l, y: (1 - V.y) / 2 * h }; },
@@ -142,6 +142,17 @@
       },
       detruire() { while (F.length) S.retirer(F[0]); D.detruire(); yeux.detruire(); A.detruire(); sc.jeter(); env.dispose(); rendu.dispose(); },
     };
+    /* à l'ouverture, les pièces entrent en scène l'une après l'autre : un nuanceur à compiler par image au plus, au lieu de tous
+       d'un coup (la tablette restait figée près de deux secondes). L'écran d'attente, lui, avance. */
+    let chauffe = o.garder ? -1 : 0;
+    function chauffer() {
+      const pieces = []; monde.traverse((x) => { if (x.isMesh || x.isPoints || x.isLine || x.isSprite) pieces.push(x); });
+      const masques = pieces.map((x) => x.layers.mask), n0 = rendu.info.programs.length, t0 = performance.now();
+      do { chauffe++; pieces.forEach((x, j) => { x.layers.mask = j < chauffe ? masques[j] : 0; }); rendu.render(monde, cam); } while (chauffe < pieces.length && rendu.info.programs.length === n0 && performance.now() - t0 < 12);
+      pieces.forEach((x, j) => { x.layers.mask = masques[j]; });
+      if (chauffe < pieces.length) { g.VOYAGES_PREPARE = { scene: 'maladroits', fait: chauffe, total: pieces.length }; return false; }
+      chauffe = -1; g.VOYAGES_PREPARE = null; return true;
+    }
     let dprVoulu = 1;
     // la taille ne change qu'au début d'une image, jamais après le dessin
     function appliquer() { const [L, H, d] = taille; taille = null; dprVoulu = d; const budget = [0.55e6, 1.0e6, 1.9e6, 3.6e6][niveau]; l = L; h = H; dpr = Math.min(d, [1, 1.5, 2, 3][niveau], Math.sqrt(budget / (L * H))); rendu.setPixelRatio(dpr); rendu.setSize(L, H, false); }
@@ -165,7 +176,12 @@
       M.s.add(f.groupe); const Z = { dx: () => 0, dz: () => 0 }; for (let i = 0; i < 20; i++) f.pas(0, 1 / 60, Z); f.yeux.forEach((y, i) => M.Y.poser(i, y.m, y.pa, f.regard, y.k, f.couleur, y.colle, 1, y.usure)); M.Y.nombre(f.yeux.length);
       const b = new M.T.Box3(); f.groupe.updateMatrixWorld(true); let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9; plan.pieces.forEach((p) => { const q = ML.plan && ML.plan.contour ? ML.plan.contour(p) : [[-p.l / 2, -p.h / 2], [p.l / 2, p.h / 2]], ca = Math.cos(p.a || 0), sa = Math.sin(p.a || 0); for (const [u, v] of q) { const X = p.x + ca * u - sa * v, Y2 = p.y + sa * u + ca * v; x0 = Math.min(x0, X); x1 = Math.max(x1, X); y0 = Math.min(y0, Y2); y1 = Math.max(y1, Y2); } }); void b;
       const asp = W / H, hh = Math.max(y1 - y0, (x1 - x0) / asp) * 1.16 + 0.8, d = hh / 2 / Math.tan(8 * RAD), cx = (x0 + x1) / 2, cy = (y0 + y1) / 2; M.cam.aspect = asp; M.cam.position.set(cx - d * 0.12, cy + d * 0.12, d); M.cam.near = d * 0.5; M.cam.far = d * 2; M.cam.lookAt(cx, cy, 0); M.cam.updateProjectionMatrix();
-      M.r.setPixelRatio(1); M.r.setSize(W, H, false); M.r.render(M.s, M.cam); const x = c.getContext('2d'); if (o.fond) { x.fillStyle = o.fond; x.fillRect(0, 0, W, H); } x.drawImage(M.r.domElement, 0, 0, W, H); f.detruire();
+      M.r.setPixelRatio(1); M.r.setSize(W, H, false);
+      if (!M.chaud) { /* ce petit moteur a ses propres nuanceurs : une pièce par tour, hors de l'écran, pour ne rien figer */
+        const P = []; M.s.traverse((x) => { if (x.isMesh || x.isPoints || x.isLine || x.isSprite) P.push(x); }); const m = P.map((x) => x.layers.mask);
+        for (let i = 1; i < P.length; i++) { P.forEach((x, j) => { x.layers.mask = j < i ? m[j] : 0; }); M.r.render(M.s, M.cam); P.forEach((x, j) => { x.layers.mask = m[j]; }); await new Promise((r) => setTimeout(r, 16)); }
+        M.chaud = true; }
+      M.r.render(M.s, M.cam); const x = c.getContext('2d'); if (o.fond) { x.fillStyle = o.fond; x.fillRect(0, 0, W, H); } x.drawImage(M.r.domElement, 0, 0, W, H); f.detruire();
       if (--M.n === 0) M.fin = setTimeout(() => { if (V0 === M && M.n === 0) { M.A.detruire(); M.Y.detruire(); M.sc.jeter(); M.r.dispose(); M.r.forceContextLoss(); V0 = null; } }, 20000);
       return c;
     });

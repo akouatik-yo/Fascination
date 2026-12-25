@@ -173,11 +173,15 @@ FC.scene = function (canvas, o) {
     mesurerFin(mes); const i = rendu.info.render; s.mesures.gpu = gpuMs; s.mesures.palier = palier; s.mesures.appels = i.calls; s.mesures.triangles = i.triangles; s.mesures.cpu = performance.now() - t0;
   };
   /* compile tout sans figer (KHR_parallel_shader_compile) : promesse. Une petite scène porte un exemplaire de chaque matériau, y compris ceux qui n'apparaissent qu'en cours de partie. */
+  let enChauffe = 0, aveugleAvant = false;
   s.preparer = async function (suivi) {
-    if (s.m) { const av = s.aveugle; s.aveugle = true; s.dessiner(1, 0); s.aveugle = av; }
-    const z = new T.Scene(), geo = new T.PlaneGeometry(0.01, 0.01), mats = [...FC.materiaux(), FC.encre('#ffffff'), ...(FC.materiauxMonde ? FC.materiauxMonde() : []), flaque.material]; for (const m of mats) { const x = new T.Mesh(geo, m); x.frustumCulled = false; z.add(x); }
-    const l = [[z, cam], [sc, cam], [vo, cam], [tirage, camQ], [dessus, camQ], [lissage.scene, camQ]]; if (s.effets) l.push([s.effets.scChamp, cam], [s.effets.devant, cam]); let n = 0;
-    for (const [x, c] of l) { if (rendu.compileAsync) { try { await rendu.compileAsync(x, c); } catch (e) { /* repli : compilation au premier dessin */ } } if (suivi) suivi(++n, l.length); await new Promise((r) => setTimeout(r, 0)); }
+    if (!enChauffe++) aveugleAvant = s.aveugle; s.aveugle = true; /* la boucle ne trace rien : la scène d'avant reste à l'écran, le monde est seulement mis en place */
+    try {
+      if (s.m) s.dessiner(1, 0); if (!M) { if (!W) s.taille(); tailler(); }
+      const z = new T.Scene(), geo = new T.PlaneGeometry(0.01, 0.01), mats = [...FC.materiaux(), FC.encre('#ffffff'), ...(FC.materiauxMonde ? FC.materiauxMonde() : []), flaque.material]; for (const m of mats) { const x = new T.Mesh(geo, m); x.frustumCulled = false; z.add(x); }
+      const li = s.lissage ? lissage.cible(W, h2) : null, l = [[sc, cam, M], [sc, cam, RO, FC.materiauOmbre()], [vo, cam, li], [z, cam, M], [tirage, camQ, li], [dessus, camQ, li], [lissage.scene, camQ, null]]; if (s.effets) l.push([s.effets.scChamp, cam, champ], [s.effets.devant, cam, li]);
+      await FC.chauffer(rendu, l, suivi); geo.dispose();
+    } finally { if (!--enChauffe) s.aveugle = aveugleAvant; }
     s.prepare = rendu.info.programs ? rendu.info.programs.length : 0;
   };
   /* ── qualité tenue par la charge réelle de la carte graphique (jamais par dt) : requête de durée si elle existe, sinon clôture GL ── */
@@ -192,7 +196,7 @@ FC.scene = function (canvas, o) {
   s.palier = () => palier;
   /* le juge commun (brique `qualite`) quand la page le charge : baisse et remonte, mémoire par appareil. Sinon la mesure ci-dessus. s.qualiteMode('auto' | 'eco' | 'leger' | 'normal' | 'beau') */
   const NIV = ['eco', 'leger', 'normal', 'beau'], poserPalier = (p) => { p = Math.max(0, Math.min(3, p)); if (p !== palier) { palier = p; s._neuf = true; } }; let mode = 'auto';
-  const Q = R.QUALITE && o.juge !== false ? R.QUALITE.creer({ niveaux: NIV, cle: o.cle || 'voyages-fracas', depart: 'auto', mode: 'auto', cible: 30, prudence: true, surChange: (n, d) => { if (mode === 'auto') poserPalier(3 - d.index + (d.echelle < 0.8 ? 1 : 0)); } }) : null; if (Q) poserPalier(3 - Q.index); s.juge = Q;
+  const Q = R.QUALITE && o.juge !== false ? R.QUALITE.creer({ niveaux: NIV, cle: o.cle || 'voyages-fracas', /* nette d'emblée (0,97 point par point sur la tablette), et deux mesures calmes suffisent pour monter : une ouverture ne doit pas laisser une image floue */ seuils: { medHaut: 0.0115 } /* ne monter que si l'image coule à plus de 45 par seconde, pas à 30 */, depart: 'normal', intervalle: 3, attenteMontee: 6, mode: 'auto', cible: 30, prudence: true, surChange: (n, d) => { if (mode === 'auto') poserPalier(3 - d.index + (d.echelle < 0.8 ? 1 : 0)); } }) : null; if (Q) poserPalier(3 - Q.index); s.juge = Q;
   s.qualiteMode = function (m) { mode = m || 'auto'; if (Q) Q.mode(mode); s.auto = mode === 'auto'; poserPalier(mode === 'auto' ? (Q ? 3 - Q.index : palier) : 3 - NIV.indexOf(mode)); return mode; };
   /* fabrique les modèles d'un niveau un par un, en rendant la main entre deux (à appeler avant s.monde) : promesse ; suivi(fait, total) */
   s.prechauffer = async function (n, suivi) { const l = [], vus = new Set(); const mettre = (type, o) => { const k = type + (o && o.taille ? o.taille.join() : '') + ((o && o.couleur) || ''); if (!vus.has(k)) { vus.add(k); l.push([type, o]); } }; for (const o of n.objets || []) { const f = Object.assign({}, FC.types[o.type], o); mettre(o.type, { taille: f.taille, matiere: f.matiere, forme: f.forme, couleur: o.couleur }); if (f.dedans && f.dedans.type) mettre(f.dedans.type, {}); } for (const t of n.temoins || []) { const id = t.id || t; if (FC.types[id]) mettre(id, { taille: { nain: [0.72, 1.5, 0.72], canard: [0.62, 0.62, 0.68], vautour: [0.85, 1.3, 0.85] }[id] }); } for (const k in n.munitions || {}) mettre(k, {}); let t0 = performance.now(), i = 0; for (const [type, o] of l) { try { FC.modele(type, o); } catch (e) { /* le repli servira */ } i++; if (performance.now() - t0 > 30) { if (suivi) suivi(i, l.length); await new Promise((r) => setTimeout(r, 0)); t0 = performance.now(); } } if (suivi) suivi(l.length, l.length); };

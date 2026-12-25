@@ -265,6 +265,28 @@ void main(){
   float x9 = (2.0 * (n + s + e + o) + ne + no + se + so) / 12.0, sp = clamp(abs(x9 - m) / d, 0.0, 1.0); sp = smoothstep(0.0, 1.0, sp); gl = max(gl, sp * sp * 0.40) * smoothstep(1.2, 3.2, d / max(0.06, hi * 0.14)); /* fondu à l'entrée : sinon un bord juste au seuil devient un pointillé */
   if ((a - m) * (b - m) > 0.0 && min(ga, gb) > 0.4 * max(ga, gb)) gl *= 0.25; /* trait d'un seul point : on le laisse */
   vec2 w = vU; if (h) w.y += gl * pas; else w.x += gl * pas; gl_FragColor = vec4(textureLod(uI, w, 0.0).rgb, 1.0); }`;
+/* Compile UN nuanceur à la fois, et rend la main entre deux. La tablette n'a pas la compilation parallèle : demandés tous ensemble,
+   ils figeaient l'image (jusqu'à deux secondes). liste : [[scène, caméra, cible ou null, matériau imposé ou rien]] ; l'ancienne image reste. */
+FC.chauffer = async function (rendu, liste, suivi) {
+  const l = [], vus = new Set();
+  for (const [sc, cam, cible, impose] of liste) if (sc) sc.traverse((o) => {
+    const m = (typeof impose === 'function' ? impose(o) : impose) || o.material; if (!m || !(o.isMesh || o.isPoints || o.isLine || o.isSprite)) return;
+    const k = [].concat(m).map((x) => x.id).join() + (o.isInstancedMesh ? (o.instanceColor ? 'I' : 'i') : o.isSkinnedMesh ? 's' : '') + (o.geometry && o.geometry.attributes.color ? 'c' : '') + (cible ? 't' : 'e');
+    if (!vus.has(k)) { vus.add(k); l.push([o, sc, cam, cible, impose && m]); }
+  });
+  const souffler = () => new Promise((r) => { let fait = false; const f = () => { if (!fait) { fait = true; r(); } }; requestAnimationFrame(() => setTimeout(f, 0)); setTimeout(f, 100); });
+  const textures = new Set(); let t0 = performance.now();
+  for (let i = 0; i < l.length; i++) {
+    const [o, sc, cam, cible, impose] = l[i], enfants = o.children, matiere = o.material, avant = rendu.getRenderTarget(), n = rendu.info.programs.length;
+    try {
+      o.children = []; if (impose) o.material = impose; rendu.setRenderTarget(cible || null); rendu.compile(o, cam, sc);
+      for (let j = n; j < rendu.info.programs.length; j++) rendu.info.programs[j].getUniforms(); /* la liaison se fait maintenant, pas au premier dessin */
+      for (const x of [].concat(o.material)) for (const u of Object.values(x.uniforms || {}).concat([{ value: x.map }])) { const t = u && u.value; if (t && t.isTexture && !t.isRenderTargetTexture && !t.isDepthTexture && !textures.has(t) && t.image && (t.image.width || t.image.data)) { textures.add(t); rendu.initTexture(t); } }
+    } catch (e) { console.warn(e); } finally { o.children = enfants; o.material = matiere; rendu.setRenderTarget(avant); }
+    if (suivi) suivi(i + 1, l.length);
+    if (rendu.info.programs.length > n || performance.now() - t0 > 10) { await souffler(); t0 = performance.now(); }
+  }
+};
 FC.lissage = function (rendu, camQ) {
   let R0 = null; const u = { uI: { value: null }, uT1: { value: new T.Vector2() } }, geo = new T.BufferGeometry(); geo.setAttribute('position', new T.Float32BufferAttribute([-1, -1, 0, 3, -1, 0, -1, 3, 0], 3));
   const m = new T.Mesh(geo, new T.ShaderMaterial({ uniforms: u, vertexShader: 'varying vec2 vU; void main(){ vU = position.xy * 0.5 + 0.5; gl_Position = vec4(position.xy, 0.0, 1.0); }', fragmentShader: F_LISSE, depthTest: false, depthWrite: false })), scene = new T.Scene(); m.frustumCulled = false; scene.add(m); camQ = camQ || new T.Camera();

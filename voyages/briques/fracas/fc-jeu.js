@@ -364,6 +364,8 @@
     FC.son.taire();
     // l'image du décor doit être là avant de lever le voile (avec un délai de garde)
     if (neuf && J.s.fondDecor && J.s.fondDecor.pret) await Promise.race([J.s.fondDecor.pret, new Promise((f) => setTimeout(f, 3000))]);
+    // les nuanceurs du niveau, un par un sous le voile : au premier dessin ils figeaient l'image
+    if (neuf && J.s.preparer && rang === chargement) { J.M.maj(0, temps); try { await Promise.race([J.s.preparer((f, t) => prevenir(f, t)), new Promise((f) => setTimeout(f, 8000))]); } catch (e) { console.warn(e); } if (rang !== chargement) { if (voile) voile.remove(); return false; } prevenir(null); }
     if (voile) voile.remove();
     // le texte se replie une fois le niveau visible ; la toute première fois, il attend le premier tir
     deplier(lire('tire', false) ? (innerHeight < 500 ? 4200 : 6000) : 60000);

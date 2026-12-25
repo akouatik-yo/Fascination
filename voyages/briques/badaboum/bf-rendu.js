@@ -136,9 +136,17 @@ BF.scene = function (canvas, o) {
     if (s.avantRendu) s.avantRendu(dt); if (s.aveugle) return; if (s.juge) s.juge.image(); rendu.info.reset(); s.volutes.detail = [1, .85, .62, .45][palier] * (s.volutes.vivantes > 420 ? .74 : s.volutes.vivantes > 260 ? .86 : 1); const noir = uT.uFin.value.x > .42; /* l'écran est noir : inutile de dessiner le chantier derrière */ if (!noir) { if (!FC.diag.fige) passeOmbre(); s.volutes.groupe.visible = !FC.diag.fumee; rendu.setRenderTarget(M); rendu.setClearColor(0x9fd0e8, 0); rendu.clear(); rendu.render(sc, cam); rendu.setRenderTarget(RV); rendu.setClearColor(0, 0); rendu.clear(); if (gv.instanceCount) rendu.render(scV, cam); } const li = s.lissage && !FC.diag.lisse ? lissage.cible(W, h2) : null; rendu.setRenderTarget(li); rendu.render(tirage, camQ); if (li) { rendu.setRenderTarget(null); lissage.rendre(); } if (pp > .01 && PP[0].u.uTex.value) rendu.render(scP, camQ); const i = rendu.info.render; s.mesures.appels = i.calls; s.mesures.triangles = i.triangles; s.mesures.cpu = Math.round(performance.now() - t0); s.mesures.volutes = s.volutes.vivantes;
   };
   /* qualité tenue par la charge réelle : le juge commun (brique `qualite`) si la page le charge ; s.qualiteMode('auto' | 'eco' | 'leger' | 'normal' | 'beau') */
-  const NIV = ['eco', 'leger', 'normal', 'beau']; let mode = 'auto'; const QU = R.QUALITE && o.juge !== false ? R.QUALITE.creer({ niveaux: NIV, cle: 'voyages-badaboum', depart: 'auto', mode: 'auto', cible: 30, prudence: true, surChange: (n, d) => { if (mode === 'auto') s.palier(3 - d.index + (d.echelle < .8 ? 1 : 0)); } }) : null; if (QU) s.palier(3 - QU.index); s.juge = QU;
+  const NIV = ['eco', 'leger', 'normal', 'beau']; let mode = 'auto'; const QU = R.QUALITE && o.juge !== false ? R.QUALITE.creer({ niveaux: NIV, cle: 'voyages-badaboum', /* nette d'emblée ; deux mesures calmes suffisent pour monter */ seuils: { medHaut: 0.0115 } /* ne monter que si l'image coule à plus de 45 par seconde, pas à 30 */, depart: 'normal', intervalle: 3, attenteMontee: 6, mode: 'auto', cible: 30, prudence: true, surChange: (n, d) => { if (mode === 'auto') s.palier(3 - d.index + (d.echelle < .8 ? 1 : 0)); } }) : null; if (QU) s.palier(3 - QU.index); s.juge = QU;
   s.qualiteMode = (m) => { mode = m || 'auto'; if (QU) QU.mode(mode); s.palier(mode === 'auto' ? (QU ? 3 - QU.index : palier) : 3 - NIV.indexOf(mode)); return mode; };
-  s.preparer = async function (suivi) { const av = s.aveugle; s.aveugle = true; s.dessiner(0); s.aveugle = av; const l = [[sc, cam], [scV, cam], [tirage, camQ], [lissage.scene, camQ]]; let n = 0; for (const [a, c] of l) { if (rendu.compileAsync) try { await rendu.compileAsync(a, c); } catch (e) { /* compilé au premier dessin */ } if (suivi) suivi(++n, l.length); await new Promise((r) => setTimeout(r, 0)); } };
+  /* un nuanceur à la fois (FC.chauffer) : demandés ensemble, ils figeaient la pose des charges plus d'une seconde. L'image d'avant reste. */
+  let enChauffe = 0, aveugleAvant = false;
+  s.preparer = async function (suivi) {
+    if (!enChauffe++) aveugleAvant = s.aveugle; s.aveugle = true;
+    try {
+      s.dessiner(0); const li = s.lissage ? lissage.cible(W, h2) : null;
+      await FC.chauffer(rendu, [[sc, cam, M], [sc, cam, RO, (o) => (o.isMesh && !o.userData.sansOmbre ? o.userData.ombre || defaut : null)], [scV, cam, RV], [tirage, camQ, li], [lissage.scene, camQ, null], [scP, camQ, null]], suivi);
+    } finally { if (!--enChauffe) s.aveugle = aveugleAvant; }
+  };
   s.detruire = () => rendu.dispose(); return s;
 };
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -335,6 +335,7 @@ BF.ecrans.prepa = function (racine, a, jet) {
     await J.preparerScene(); await J.chargerPlanche(); if (!J.vivant(jet)) return;
     const cs = libre ? 'libre:' + JSON.stringify([m.structure, m.params, m.trous]) : m.id;
     s.coupe(S, [], null, J.decorNeuf(s, m, S)); J.accessoires(s, m, S);
+    s.marge(J.marge || { haut: 40, bas: 40, gauche: 40, droite: 40 }); await J.preparerScene(); if (!J.vivant(jet)) return; /* les nuanceurs de CE chantier, avant sa première image */
     pret = true; if (fiche.classList.contains('bf-ouverte')) repli = setTimeout(() => fiche.classList.remove('bf-ouverte'), 6000); J.analyser(cs, S).then((r) => { if (!J.vivant(jet)) return; an = r; s.analyse(r); }); dessinerPalette(); cadre(); tout(); s.dessiner(0); suivre(); attente.fin(); if (carte) montrerOuvrage(ouvrage); montrerMain();
     if (main) J.bulle('Glisse la charge sur un poteau.', { duree: 6000, cls: 'bf-aide' });
     else if (carte && !J.lire('dit:carte', false)) { J.garder('dit:carte', true); J.bulle('La carte, en haut, saute d’un ouvrage à l’autre.', { duree: 5000 }); }

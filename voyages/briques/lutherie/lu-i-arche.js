@@ -184,7 +184,8 @@
         if (bb) { d.mode = 'bout'; d.c = bb[0]; d.q = bb[1]; return; }
         if (Math.hypot(w.x - 1.05, w.y - 3.72) < .36 || Math.hypot(w.x - 1.03, w.y - 1.05) < .34) { d.mode = 'main'; emettre({ type: 'main', x: 0, y: 0 }); return; }
         const m = proche(w.x, w.y, Math.max(13 * px, .085));
-        if (m) { d.mode = 'corde'; d.c = m.c; d.p = m.p; d.s0 = m.s; d.cote = 0; emettre({ type: 'touche', c: nomDe(m.c), p: r3(noeud(m.p) || m.p), f: .45 }); return; }
+        /* la corde chante au contact, pas au lever du doigt : c'était le « tout petit retard ». Un doigt qui reste l'étouffe ensuite (dessiner). */
+        if (m) { d.mode = 'corde'; d.c = m.c; d.p = m.p; d.s0 = m.s; d.cote = 0; d.sonne = 1; d.pose = S.t + .28; const k = noeud(m.p); pincer(m.c, m.p, .40, k ? { h: rangH(k), n: k, o: .5 } : { o: .2 }); return; }
         // deux doigts dans le vide : une corde se tend entre eux
         const autre = [...doigts.values()].filter((z) => z !== d && (z.mode === 'vide' || (z.mode === 'bout' && z.q === 'b')) && !z.croise).pop();
         if (autre && (libreDe(w.x) || libreDe(autre.x) || autre.mode === 'bout')) { tendre(autre, d); return; }
@@ -212,7 +213,7 @@
         const c = d.c, n = nomDe(c); if (d.frotte) emettre({ type: 'frotte', c: n, p: r3(d.p), v: 0, fin: 1 }); emettre({ type: 'touche', c: n, p: r3(d.p), fin: 1 });
         if (type === 'annule') { if (c.tire) emettre({ type: 'tire', c: n, p: r3(d.p), fin: 1, rend: 1 }); }
         else if (c.tire && Math.abs(c.tire.d) > 5 * px) pincer(c, d.p, .12 + .85 * born(Math.abs(c.tire.d) / .42, 0, 1), { o: .15 });
-        else if (bref && !d.frotte) { const k = noeud(d.p); pincer(c, d.p, .40, k ? { h: rangH(k), n: k, o: .5 } : { o: .2 }); } else if (c.tire) emettre({ type: 'tire', c: n, p: r3(d.p), fin: 1 });
+        else if (bref && !d.frotte) { if (!d.sonne) { const k = noeud(d.p); pincer(c, d.p, .40, k ? { h: rangH(k), n: k, o: .5 } : { o: .2 }); } } else if (c.tire) emettre({ type: 'tire', c: n, p: r3(d.p), fin: 1 });
       } else if (d.mode === 'perle') { if (bref && !d.pris) { const c = d.c; emettre({ type: 'chevalet', c: nomDe(c), p: c.chev == null ? .5 : null, cran: 1 }); pincer(c, .25, .4, {}); } }
       else if (d.mode === 'bout') { bouger(d, true); if (!S.dejaTendu) { S.dejaTendu = true; } }
       else if (d.mode === 'main') { emettre({ type: 'main', x: 0, y: 0, fin: 1 }); }
@@ -236,7 +237,8 @@
       }
       d.p = p; const seuil = mel(.46, .055, born((d.v - .6) / 3.4, 0, 1));
       if (Math.abs(ec) > seuil) { emettre({ type: 'touche', c: n, p: r3(p), fin: 1 }); pincer(c, p, born(.2 + Math.max(Math.abs(ec) / .5, .6 * (1 - Math.exp(-d.v / 6))), 0, 1), { o: born(d.v / 12, .1, .8) }); d.mode = 'balaye'; d.croise = true; return; }
-      if (Math.abs(ec) > 3 * px && (!d.tv || d.t - d.tv > 20)) { d.tv = d.t; if (!d.leve) { d.leve = true; emettre({ type: 'touche', c: n, p: r3(p), f: .6 }); } emettre({ type: 'tire', c: n, p: r3(p), d: r3(ec) }); }
+      /* la corde vient de sonner : un doigt qui tremble un peu ne l'étouffe pas */
+      if (Math.abs(ec) > (d.sonne && !d.leve ? 9 : 3) * px && (!d.tv || d.t - d.tv > 20)) { d.pose = 0; d.tv = d.t; if (!d.leve) { d.leve = true; emettre({ type: 'touche', c: n, p: r3(p), f: .6 }); } emettre({ type: 'tire', c: n, p: r3(p), d: r3(ec) }); }
     }
 
     /* ================================================================ capteurs → événements */
@@ -326,6 +328,8 @@
 
     function dessiner(dt) {
       dt = born(dt || 0, 0, .35); S.t += dt; S.indice += dt; const ici = !ctx.enMain || ctx.enMain(); if (ici) capteurs(dt); avancerDemo();
+      // un doigt resté posé sur une corde qui vient de sonner l'effleure : étouffée, ou harmonique sur un nœud
+      for (const d of doigts.values()) if (d.mode === 'corde' && d.pose && S.t > d.pose) { d.pose = 0; if (!d.frotte && !d.c.meurt) emettre({ type: 'touche', c: nomDe(d.c), p: r3(noeud(d.p) || d.p), f: .45 }); }
       // un doigt immobile n'entretient plus l'archet
       for (const d of doigts.values()) if (d.mode === 'corde' && d.frotte && S.t - (d.tf || 0) > .09) { d.vf = 0; d.tf = S.t + 9; emettre({ type: 'frotte', c: nomDe(d.c), p: r3(born(d.p, .06, .3)), v: 0 }); }
       for (const c of cordes) if (c.frotteDe && S.t > c.frotteJusqua) { c.frotteDe = 0; emettre({ type: 'frotte', c: c.nom, p: .13, v: 0, fin: 1 }); }

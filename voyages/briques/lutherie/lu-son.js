@@ -30,7 +30,7 @@
   };
 
   /* ——————————————— le contexte ——————————————— */
-  let ctx = null, noeud = null, port = null, moteur = null, mode = 'aucun', pret = false, naissance = 0, latence = 0.022, id = 0, volume = 1, sortie = null, muetJusque = 0;
+  let ctx = null, noeud = null, port = null, moteur = null, mode = 'aucun', pret = false, naissance = 0, latence = 0, id = 0, volume = 1, sortie = null, muetJusque = 0;
   const vues = new Map(), attente = [], impacts = new Set(), journal = [];
   let lot = null, reglees = null, photo = { crete: 0, actives: 0, plein: 0, volees: 0, limite: 1 }, charge = 0, maxVoix = 28, allege = 0, sousCharge = 0, calme = 0, pieceEnCours = { nom: 'atelier', dose: 1 }, erreurs = 0, recreations = 0;
   const noter = (t) => { journal.push([Math.round(performance.now()), t]); if (journal.length > 40) journal.shift(); };
@@ -96,7 +96,7 @@
     if (!ctx || !pret || ctx.state !== 'running') { if (ctx) publier(); return; }
     let q = null; try { q = ctx.playbackStats; } catch (e) { /* absent */ } const tr = q && q.underrunDuration != null ? q.underrunDuration : 0, neuf = tr - trousAvant; trousAvant = tr;
     if (charge > 0.62 || neuf > 0.006) { sousCharge++; calme = 0; } else { calme++; if (sousCharge > 0 && calme % 8 === 0) sousCharge--; }
-    if (sousCharge >= 6 && allege < 3) { allege++; sousCharge = 0; regime(); noter('allégé ' + allege); } else if (sousCharge >= 8 && latence < 0.08 && neuf > 0 && recreations < 2) { latence = Math.min(0.1, latence * 2); sousCharge = 0; recreer(); }
+    if (sousCharge >= 6 && allege < 3) { allege++; sousCharge = 0; regime(); noter('allégé ' + allege); } else if (sousCharge >= 8 && latence < 0.08 && neuf > 0 && recreations < 2) { latence = Math.min(0.1, Math.max(0.022, latence * 2)); sousCharge = 0; recreer(); }
     if (calme > 120 && allege > 0) { allege--; calme = 0; regime(); }
     if (++tours % 2 === 0) publier();
   }

@@ -163,7 +163,7 @@
       const dt = borne((n - avant) / 1000 || 0.016, 0, 0.1); avant = n;
       if (document.hidden) return;
       try { une(dt); } catch (e) { if (!boucle.vu) { boucle.vu = true; console.error(e); message('Quelque chose s’est cassé : ' + String(e && e.message).slice(0, 80)); } }
-      if (Q) Q.image();
+      if (Q && !g.VOYAGES_PREPARE) Q.image(); /* une préparation n’est pas une charge */
       if (++compte % 15 === 0) {
         dessinerActions(false);
         if (!efface && performance.now() - dernier > 5000 && menu.hidden && !(courant && courant.vue.garderBarre)) { efface = true; document.body.classList.add('ml-efface'); }

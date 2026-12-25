@@ -245,6 +245,34 @@
       if (I.taille) essai(x, () => I.taille(L, H));
       return x;
     }
+    /* ── mise en chauffe par tranches ── la tablette compile sans parallèle : demandés tous ensemble, les nuanceurs d'un instrument
+       figeaient l'image jusqu'à deux secondes. Ici chaque pièce est dessinée SEULE (son nuanceur, ses textures, son ombre), au plus une
+       douzaine de millisecondes par image, depuis la boucle et avant la vraie image, qui la recouvre : rien n'apparaît à l'écran. */
+    const chauffes = [];
+    function chauffer(x, suivi) {
+      return new Promise((ok) => {
+        const pieces = [];
+        x.scene.traverse((o) => { if (o.isMesh || o.isPoints || o.isLine || o.isSprite) pieces.push(o); });
+        chauffes.push({ x, pieces, i: 0, ok, suivi });
+      });
+    }
+    function pasChauffe() {
+      const c = chauffes[0]; if (!c) return;
+      const t = performance.now(), masques = c.pieces.map((o) => o.layers.mask);
+      try {
+        for (const o of c.pieces) o.layers.mask = 0;
+        do {
+          const o = c.pieces[c.i]; if (!o) break;
+          o.layers.mask = masques[c.i];
+          if (c.x.I && c.x.I.rendre) c.x.I.rendre(rendu, c.x.scene, c.x.camera); else rendu.render(c.x.scene, c.x.camera);
+          o.layers.mask = 0; c.i++;
+        } while (performance.now() - t < 12);
+      } catch (e) { console.warn('chauffe', e); c.i = c.pieces.length; }
+      c.pieces.forEach((o, j) => { o.layers.mask = masques[j]; });
+      if (c.suivi) c.suivi(c.i, c.pieces.length);
+      if (c.i >= c.pieces.length) { chauffes.shift(); c.ok(); }
+    }
+    function chaufferInstrument(x, suivi) { if (x.chaud) { const i = chauffes.findIndex((c) => c.x === x); if (i > 0) chauffes.unshift(chauffes.splice(i, 1)[0]); return x.chaud; } /* celui qu'on ouvre passe devant */ if (x.I.dessiner) essai(x, () => x.I.dessiner(0.016)); return (x.chaud = chauffer(x, suivi)); }
     /* les réserves d'un instrument (preparer) : une étape à la fois, jamais deux fois */
     const faites = {};
     function etapeSuivante(id) {
@@ -261,14 +289,14 @@
     /* au repos dans l'atelier, on prépare d'avance l'instrument le plus probable (le dernier joué) */
     let dernierToucher = performance.now(), reposFait = false;
     function preparerAuRepos(n) {
-      if (reposFait || occupe || plongee || vue !== 'atelier' || performance.now() - dernierToucher < 1200 || n % 4) return;
-      const memo = lire('dernier', null), d = (memo && fiche(memo) && fiche(memo).def) ? fiche(memo) : defs.find((x) => x.def);
+      if (reposFait || chauffes.length || occupe || plongee || vue !== 'atelier' || performance.now() - dernierToucher < 1200 || n % 4) return;
+      const prets = defs.filter((x) => x.def), memo = lire('dernier', null), i = Math.max(0, prets.findIndex((x) => x.id === memo));
+      /* le dernier joué, puis son voisin : les deux qu'on a le plus de chances d'ouvrir */
+      const d = [prets[i], prets[(i + 1) % prets.length]].find((q) => q && !(instances[q.id] && instances[q.id].chaud));
       if (!d) { reposFait = true; return; }
-      if (instances[d.id]) { reposFait = true; return; }
       if (etapeSuivante(d.id)) return;
-      reposFait = true;
       const x = instance(d.id);
-      if (x && rendu.compileAsync) rendu.compileAsync(x.scene, x.camera).catch(() => {});
+      if (x) chaufferInstrument(x); else reposFait = true;
     }
     function essai(x, f) { try { return f(); } catch (e) { if (x.erreurs++ < 5) console.error('instrument ' + x.id, e); return undefined; } }
     function garder(id) { const x = instances[id]; if (x && x.I.etat) essai(x, () => { const e = x.I.etat(); if (e != null) ecrire('etat.' + id, e); }); }
@@ -343,9 +371,9 @@
       const x = await preparerPuisCreer(id);
       ecrire('dernier', id);
       window.VOYAGES_PREPARE = { scene: id, fait: 1, total: 2 };
-      /* les textures de l'atelier, puis les nuanceurs, sans figer : l'ancienne image reste */
+      /* les textures de l'atelier, puis les nuanceurs, pièce par pièce sous le voile : l'attente avance, rien ne fige */
       if (x && LU.atelier && LU.atelier.pret) await delai(LU.atelier.pret(), 6000);
-      if (x && rendu.compileAsync) await delai(rendu.compileAsync(x.scene, x.camera), 5000);
+      if (x) await delai(chaufferInstrument(x, (f, n) => { window.VOYAGES_PREPARE = { scene: id, fait: 1 + f, total: 2 + n }; }), 9000);
       plongee = null; cadrerAtelier();
       vue = x ? id : 'atelier';
       contexteCapteurs();
@@ -428,7 +456,7 @@
         annoncer('Les musiciens s’accordent… ' + (++k) + ' sur ' + p.musiciens.length, 20000);
         window.VOYAGES_PREPARE = { scene: 'concert', fait: k, total: p.musiciens.length };
         const neuf = !instances[q.id]; await preparerPuisCreer(q.id); const x = instances[q.id]; if (!x) continue;
-        if (neuf && rendu.compileAsync) await delai(rendu.compileAsync(x.scene, x.camera), 4000);
+        await delai(chaufferInstrument(x), 6000);
         const o = objets.find((w) => w.d.id === q.id); if (o) o.elan = 1;
         essai(x, () => x.I.jouer({ type: 'note', degre: 4, force: 0.3, duree: 0.5, chaise: 5, quand: LU.son.maintenant() + 0.05 }));
         await new Promise((r) => setTimeout(r, neuf ? 60 : 120));
@@ -701,15 +729,16 @@
         const q = LU.son.maintenant() - cc.debut; let v = null; for (const s of cc.vues) if (q >= s.t - 0.15) v = s.id;
         if (v && v !== vue) passer(v);
       }
-      lenteur += (dt - lenteur) * 0.05; if (!occupe && !accord) Q.image();
+      lenteur += (dt - lenteur) * 0.05; if (!occupe && !accord && !chauffes.length) Q.image(); /* une préparation n'est pas une charge : elle ne fait pas baisser la définition */
       rendu.shadowMap.autoUpdate = Q.niveau !== 'eco' || n % 2 === 0;
       const cadence = lenteur > 0.042 ? 12 : 4;
-      if (n % cadence === 0 && !occupe && montrees()) vignettes(true);
+      if (n % cadence === 0 && !occupe && atelierPret && montrees()) vignettes(true);
+      pasChauffe();
       preparerAuRepos(n);
       const x = instances[vue];
       if (vue !== 'atelier' && x) {
         if (x.I.rendre) essai(x, () => x.I.rendre(rendu, x.scene, x.camera)); else rendu.render(x.scene, x.camera);
-      } else {
+      } else if (atelierPret) {
         for (const o of objets) {
           o.elan = (o.elan || 0) * Math.exp(-dt * 7);
           o.g.rotation.y = Math.sin(temps * 0.45 + o.phase) * 0.13;
@@ -724,11 +753,14 @@
         }
         rendu.render(scene, camA);
       }
-      if (n % cadence === 0 && montrees()) vignettes(false);
+      if (n % cadence === 0 && atelierPret && montrees()) vignettes(false);
       if (n % 4 === 0) majChaises();
-      if (n === 2) window.VOYAGES_PREPARE = null;
     }
     tailler(); majHaut(); majChaises();
+    /* l'atelier lui-même se chauffe de la même façon, sous le voile, avant sa première image */
+    let atelierPret = false; voiler(true);
+    delai(chauffer({ scene, camera: camA }, (f, t) => { window.VOYAGES_PREPARE = { scene: 'atelier', fait: f, total: t + 1 }; }), 12000)
+      .then(() => { atelierPret = true; voiler(false); window.VOYAGES_PREPARE = null; });
     requestAnimationFrame(boucle);
     LU.ui = { ouvrir, revenir, silence, concert, qualite: Q, passer, annoncer, instances, rendu, get vue() { return vue; }, mesures: () => ({ appels: rendu.info.render.calls, triangles: rendu.info.render.triangles, pixels: toile.width * toile.height }) };
   };

@@ -186,3 +186,8 @@ body.fc-a-l-affiche .fc-ui { visibility: hidden; }
 @media (max-height: 500px) { .fc-main { width: 44px; height: 55px; margin-left: -17px; } }
 /* au téléphone aussi, la phrase du niveau se lit avant de se replier */
 @media (max-height: 500px) { .fc-titre small { display: block; font-size: 11px; line-height: 1.15; margin-top: 1px; } .fc-titre { max-width: 250px; } }
+/* l'attente bouge : un texte immobile ressemble à une panne */
+.fc-attente { animation: fc-patiente 1s ease-in-out infinite; }
+.fc-attente::after { content: '● ● ●'; position: absolute; left: 50%; top: calc(50% + 36px); transform: translateX(-50%); font-size: 14px; white-space: nowrap; animation: fc-points 1s ease-in-out infinite; }
+@keyframes fc-patiente { 50% { color: #ffe98a; } }
+@keyframes fc-points { 50% { transform: translate(-50%, -8px); opacity: .5; } }

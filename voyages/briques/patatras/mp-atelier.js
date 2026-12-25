@@ -770,6 +770,7 @@ J.ecrans.atelier = function (racine, arg) {
     bouton(c, { icone: 'main', texte: 'Je déplace moi-même', classe: 'mp-plaque', clic: () => { couche.innerHTML = ''; dire('Déplace ce que tu veux, puis lance.', 7); } });
   }
 
+  let impair = false, resteDt = 0;
   return {
     image(dt) {
       if (!pret) return;
@@ -795,7 +796,8 @@ J.ecrans.atelier = function (racine, arg) {
         }
       } else {
         if (fantomeDans > 0) { fantomeDans -= dt; if (fantomeDans <= 0 && !continue_) lancerFantome(); } pasFantome();
-        s.dessiner(1, dt);
+        /* atelier au repos : rien ne bouge que les bêtes et le fantôme ; une image sur deux suffit et laisse souffler la tablette */
+        resteDt += dt; if (drag || vise || (impair = !impair)) { s.dessiner(1, resteDt); resteDt = 0; }
       }
       dessinerCalque(dt);
     },

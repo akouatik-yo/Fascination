@@ -114,7 +114,7 @@ F.creer = function (opts) {
    * Deux images : la vue d'ensemble et la vue de près. En s'approchant on agrandit la première (rien n'est repeint),
    * puis la vue de près se peint par quarts, un par image : jamais tout le décor d'un coup. */
   let tAvant = 0;
-  const gardees = [{ t: null, cle: '', noir: 0, pas: 0 }, { t: null, cle: '', noir: 0, pas: 0 }];
+  const gardees = [{ t: null, cle: '', noir: 0, pas: 0 }, { t: null, cle: '', noir: 0, pas: 0 }]; /* la carte graphique a tout oublié : le décor gardé se repeint (il restait noir) */ if (PC.bus) PC.bus.ecouter('contexte:rendu', () => { k.garde.sale = true; });
   const tri = new T.BufferGeometry(); tri.setAttribute('position', new T.Float32BufferAttribute([-1, -1, 0, 3, -1, 0, -1, 3, 0], 3));
   const copie = new T.Mesh(tri, new T.ShaderMaterial({ uniforms: { c: { value: null }, z: { value: null }, d: { value: new T.Vector2() }, e: { value: 1 }, f: { value: 1 } }, depthTest: true, depthFunc: T.AlwaysDepth, depthWrite: true,
     vertexShader: 'varying vec2 u;void main(){u=position.xy*.5+.5;gl_Position=vec4(position.xy,0.,1.);}', fragmentShader: 'uniform sampler2D c,z;uniform vec2 d;uniform float e,f;varying vec2 u;void main(){vec2 p=u*e+d;gl_FragColor=vec4(texture2D(c,p).rgb*f,1.);gl_FragDepth=texture2D(z,p).r;}' })), sceneCopie = new T.Scene();

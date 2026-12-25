@@ -256,18 +256,20 @@ ETUVE.monter = async (V, o) => {
   /* ═════════ les images et le rendu des moisissures (CUR_RENDU, inchangé) ═════════ */
   dire(.1);
   const tailleT = 512, t = PC.prise.creer({ l: tailleT, h: tailleT }), N = 128;
+  /* refait tel quel si la carte graphique oublie tout (« contexte:rendu ») */ let rendu = null, tArr = null, outils = false; const supports = {};
+  const outiller = async (dire) => { outils = false;
   const prog = await PC.prise.compiler('#version 300 es\nout vec2 vUv; void main(){ vec2 p=vec2((gl_VertexID<<1)&2, gl_VertexID&2); vUv=p; gl_Position=vec4(p*2.-1.,0.,1.); }', R.CU_GLSL); dire(.25);
-  let rendu = null; const faites = [];
+  const faites = [];
   t.avec(() => { const P0 = Object.getPrototypeOf(w); w.createTexture = () => { const x = P0.createTexture.call(w); faites.push(x); return x; }; try { rendu = R.CUR_RENDU.creer(t, w, N); } finally { delete w.createTexture; } }, { programme: prog });
-  const tArr = faites[faites.length - 1];
+  tArr = faites[faites.length - 1];
   const txNoms = []; ESP.forEach((e) => txNoms.push(e.tex[0], e.tex[1])); txNoms.push('tx-duvet');
   const txImg = await Promise.all(txNoms.map((n) => charger(n, 'moisi')));
   for (let i = 0; i < txNoms.length; i++) { const e = ESP[i >> 1]; const im = txImg[i] || rendu.procedurale(e ? e.couleurs[i & 1] : '#ffffff', e ? 'poudre' : 'duvet', i + 1); t.avec(() => rendu.couche(i === txNoms.length - 1 ? rendu.indices.duvet : i, im)); if (i % 3 === 2) await PC.souffle(); }
   { const c = document.createElement('canvas'); c.width = c.height = 4; const g = c.getContext('2d'); g.fillStyle = '#808080'; g.fillRect(0, 0, 4, 4); t.avec(() => { rendu.couche(rendu.indices.gouttes, c); rendu.finirTextures(); }); }
   dire(.45);
   /* une texture de support par aliment, gardée : on la relie avant chaque image */
-  const supports = {};
   for (const id of ['pain-mie', 'pain-complet', 'orange', 'citron', 'fraise', 'tomate', 'fromage', 'gelose']) { const im = await charger(SUP[id].photo.split('/').pop().replace('.webp', ''), 'moisi'); t.avec(() => { const x = w.createTexture(); w.activeTexture(w.TEXTURE0); w.bindTexture(w.TEXTURE_2D, x); w.texImage2D(w.TEXTURE_2D, 0, w.RGBA8, w.RGBA, w.UNSIGNED_BYTE, im || rendu.procedurale(SUP[id].couleur, 'poudre', 3)); w.generateMipmap(w.TEXTURE_2D); w.texParameteri(w.TEXTURE_2D, w.TEXTURE_MIN_FILTER, w.LINEAR_MIPMAP_LINEAR); w.texParameteri(w.TEXTURE_2D, w.TEXTURE_WRAP_S, w.CLAMP_TO_EDGE); w.texParameteri(w.TEXTURE_2D, w.TEXTURE_WRAP_T, w.CLAMP_TO_EDGE); supports[id] = x; }); await PC.souffle(); }
+  outils = true; }; await outiller(dire);
   dire(.6);
   /* la copie de la toile dans la texture de la boîte (avec réductions) */
   const camQ = new T3.OrthographicCamera(-1, 1, 1, -1, 0, 1), scQ = new T3.Scene(), mQ = new T3.ShaderMaterial({ uniforms: { uMap: { value: t.texture } }, vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0., 1.); }', fragmentShader: 'uniform sampler2D uMap; varying vec2 vUv; void main(){ gl_FragColor = vec4(texture2D(uMap, vUv).rgb, 1.); }', depthTest: false, depthWrite: false });
@@ -461,10 +463,11 @@ ETUVE.monter = async (V, o) => {
   /* vue de loin, pendant que la vue bouge : le contenu vient d'une vignette (PC.allege.vignettes), seules les vitres sont dessinées */
   S.cleLoin = () => (S.tenu || S.porte > .01 ? null : trace);
   S.peindreLoin = () => { const l = V.persp.layers.mask; contenus(() => true, false); gl3.render(scB, V.persp); V.persp.layers.mask = l; };
-  S.vitrer = () => { const a = S.liste.find((p) => p.sale && p.data); if (a) { a.sale = false; peindre(a); } placerCoton(); gl3.render(scD, V.persp); gl3.render(scV, V.persp); };
+  /* la carte graphique a tout oublié : chaque culture se repeint (elles restaient noires) */ PC.bus.ecouter('contexte:rendu', () => { outils = false; outiller(() => {}).then(() => { for (const p of S.liste) if (p.data) p.sale = true; trace = ''; }).catch((e) => console.warn('étuve', e)); });
+  S.vitrer = () => { const a = outils && S.liste.find((p) => p.sale && p.data); if (a) { a.sale = false; peindre(a); } placerCoton(); gl3.render(scD, V.persp); gl3.render(scV, V.persp); };
   S.dessiner = () => {
     /* une image de culture au plus par image d'écran */
-    const a = S.tenu && S.tenu.sale && S.tenu.data ? S.tenu : S.liste.find((p) => p.sale && p.data); if (a) { a.sale = false; peindre(a); }
+    const a = !outils ? null : S.tenu && S.tenu.sale && S.tenu.data ? S.tenu : S.liste.find((p) => p.sale && p.data); if (a) { a.sale = false; peindre(a); }
     placerCoton();
     const garde = V.decorGarde.mode === 'garde';
     contenus((p) => (garde ? S.tenu === p : true), false);

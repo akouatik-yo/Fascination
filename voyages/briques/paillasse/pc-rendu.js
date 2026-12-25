@@ -34,9 +34,18 @@ const REFLET = `
       r += (c * .3 + .02) * f * bord(.80, bv) * step(.35, nl_.x) * .6; }
   }
   `;
+/* ═════════ la finesse ═════════
+ * Vue immobile : toujours la pleine définition (le niveau du Grenier reste « normal »), une image nette ne coûte qu'une fois. Le juge ne règle que la part de toile dessinée pendant que la vue bouge, et seulement sur ce qu'on fait durer du doigt :
+ * ni la préparation, ni les coins qui se montent, ni les trajets, ni les dix premières images d'un mouvement ne comptent. Il descend si c'est lent, il remonte si c'est vif. */
+const PARTS = { leger: .76, moyen: .88, normal: 1, net: 1.25 };
+const juge = (V) => (R.QUALITE ? R.QUALITE.creer({ niveaux: Object.keys(PARTS), cle: 'voyages-paillasse', depart: 'normal', seuils: { med: .031, lent: .056 }, echelleMin: .8, attenteMontee: 20, confirmations: 2, prudence: true, surChange: (n, i) => V.qualite(null, PARTS[n] * i.echelle) }) : null);
+/* les lots ne bougent pas (ou écrivent eux-mêmes leur place) : seules les autres choses de la scène refont la leur */
+const placer = (sc) => { const C = sc.children; for (let i = 0; i < C.length; i++) { const c = C[i]; if (c.visible && (c.matrixAutoUpdate || c.children.length)) c.updateMatrixWorld(true); } };
+let avantJ = 0, suiteJ = 0; const mesurer = () => { const J = RENDU.juge; if (!J) return; const t = performance.now(), d = (t - avantJ) / 1000, L = PC.lieux; avantJ = t; if (RENDU.V.decorGarde.mode !== 'entier' || RENDU.occupe || !L || L.enRoute || L.route || d > .25) { suiteJ = 0; return; } if (++suiteJ > 10) J.mesurer(d); };
 const RENDU = PC.rendu = {
+  juge: null, occupe: true,
   apres: [], plein: null, V: null,
-  ouvrir(canvas, o) { o = o || {}; const M = PC.monde = PC.monde || { objets: {}, trains: {}, reglages: { heure: 10 } }, V = GR.rendu(canvas, M, { trains: {} }, Object.assign({ qualite: 'normal', bouffees: 12 }, o)); PC.V = RENDU.V = V; if (PC.allege && o.allege !== false) PC.allege.brancher(V);
+  ouvrir(canvas, o) { o = o || {}; const M = PC.monde = PC.monde || { objets: {}, trains: {}, reglages: { heure: 10 } }, V = GR.rendu(canvas, M, { trains: {} }, Object.assign({ qualite: 'normal', bouffees: 12 }, o, { auto: false })); PC.V = RENDU.V = V; V.scene.matrixWorldAutoUpdate = false; /* le journal de chaque nuanceur se demandait un par un, en arrêtant la page à chaque fois */ if (!/[?&](pas|diag)/.test(R.location ? location.search : '')) V.gl.debug.checkShaderErrors = false; RENDU.juge = o.auto === false ? null : juge(V); if (PC.allege && o.allege !== false) PC.allege.brancher(V);
     const G = PC.piece && PC.piece.GLSL; if (G) PC.piece.uniformes(V.U, T);
     for (const k of ['fixe', 'os', 'fixeD']) { const m = V.mats[k]; let s = m.fragmentShader; const a = s.indexOf('if (brille > .01) {'), b = s.indexOf('float vive = lueur'); if (a > 0 && b > a) s = s.slice(0, a) + REFLET + s.slice(b); else console.warn('pc-rendu : le nuanceur du Grenier a changé, métaux simples');
       /* palette plus posée que le grenier : couleurs un peu rabattues */ s = s.replace('float nl = dot(n, uSoleil)', 'c = mix(vec3(dot(c, vec3(.30, .59, .11))), c, .80); float nl = dot(n, uSoleil)');
@@ -44,8 +53,10 @@ const RENDU = PC.rendu = {
     V.camera.derive = false; V.lampes.length = 0; PC.prise.brancher(V.gl);
     const taille = V.taille; V.taille = (l, h) => { taille(l, h); if (l) { RENDU.l = l; RENDU.h = h; } };
     return V; },
+  /* les nuanceurs communs partent à la compilation dès l'ouverture, pendant que la pièce se construit */
+  compiler() { const V = RENDU.V, sc = new T.Scene(), g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(new Float32Array(9), 3)); for (const k in V.mats) for (const lot of k.startsWith('os') || k.startsWith('ombre') ? [false] : [true]) { const m = new T.Mesh(g, V.mats[k]); if (lot && PC.allege) { m.isBatchedMesh = true; m._matricesTexture = m._indirectTexture = m._colorsTexture = null; } sc.add(m); } try { V.gl.compile(sc, V.persp); } catch (e) { console.warn('compiler', e.message); } },
   tons() { const V = RENDU.V, U = V.U; V.regler({ heure: 10 }); U.uTonJour.value.set(1.03, 1.015, .975); U.uTonOmbre.value.set(.84, .83, .84); U.uTonSoleil.value.set(1.13, 1.08, .95); U.uFond.value.set(.80, .76, .68); for (const l of V.lampes) l.p = l.f == null ? 1 : l.f; V.perdreTout(); },
-  image(dt) { const V = RENDU.V; PC.pas.faire(dt); if (RENDU.plein) { RENDU.plein(dt); return; } V.dessiner(dt); for (const fn of RENDU.apres) fn(dt, V); },
+  image(dt) { const V = RENDU.V; PC.pas.faire(dt); if (!RENDU.plein) placer(V.scene); if (RENDU.plein) { RENDU.plein(dt); return; } V.dessiner(dt); mesurer(); for (const fn of RENDU.apres) fn(dt, V); },
   /* arêtes douces : la normale de chaque sommet devient la moyenne des faces voisines, si l'angle est faible */
   solideLisse(s, seuil) { seuil = seuil == null ? .64 : seuil; const g = s.geometrie, P = g.position, N = g.normale, n = P.length / 3, M = new Map(); for (let i = 0; i < n; i++) { const k = Math.round(P[i * 3] * 400) + '|' + Math.round(P[i * 3 + 1] * 400) + '|' + Math.round(P[i * 3 + 2] * 400); let L = M.get(k); if (!L) M.set(k, L = []); L.push(i); }
     const Q = new Int8Array(N); for (const L of M.values()) { if (L.length < 2) continue; for (const i of L) { const a = N[i * 4], b = N[i * 4 + 1], c = N[i * 4 + 2]; let x = 0, y = 0, z = 0; const vus = []; for (const j of L) { const d = N[j * 4], e = N[j * 4 + 1], f = N[j * 4 + 2]; if ((a * d + b * e + c * f) / 16129 < seuil) continue; if (vus.some((q) => (q[0] * d + q[1] * e + q[2] * f) / 16129 > .998)) continue; vus.push([d, e, f]); x += d; y += e; z += f; } const l = 127 / (Math.hypot(x, y, z) || 1); Q[i * 4] = Math.round(x * l); Q[i * 4 + 1] = Math.round(y * l); Q[i * 4 + 2] = Math.round(z * l); } } g.normale = Q; return s; },

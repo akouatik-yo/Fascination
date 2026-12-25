@@ -121,7 +121,9 @@ F.partie('chaudron', (k) => {
     if (nappe) { remplir(c, .66, .4); for (const a of Mel().appels(r, { cible: 'chaudron', x: undefined, y: undefined })) if (a.type === 'bulles' || a.type === 'transition' || a.type === 'cristallisation') cours.appels = (cours.appels || []).concat(a); }
     k.dire('melange', { id: r.id, cle: r.cle }); return r;
   }
+  /* le vrai liquide s'ouvre tout seul à la première visite (personne ne l'appelait : le chaudron restait incolore quoi qu'on y jette) */ let demande = 0;
   k.avance((dt, e) => {
+    if (demande < 1 && (!PC.lieux || PC.lieux.courant === 'repaire' && !PC.lieux.enRoute)) { demande += dt / .4; if (demande >= 1) ouvrirNappe(); }
     for (let i = lances.length - 1; i >= 0; i--) { const o = lances[i]; o.t += dt / .5; const f = Math.min(1, o.t); poser(o, o.de[0] + (U0 - o.de[0]) * f, o.de[1] + (610 - o.de[1]) * f - Math.sin(f * Math.PI) * 190); o.carte.rotation.z = f * 7; if (o.t >= 1) { oter(o); lances.splice(i, 1); ajouter(o.id); } }
     if (attente > 0 && !lances.length && !tenu) { attente -= dt; if (attente <= 0) jouer(liste.slice()); }
     if (cours) { cours.t += dt * (ralenti > 0 ? .5 : 1); const O = cours.r.ordres; while (cours.i < O.length && O[cours.i].t <= cours.t) { const o = O[cours.i++]; if (RENDU[o.quoi]) RENDU[o.quoi](cours.r, cours.c, o); }

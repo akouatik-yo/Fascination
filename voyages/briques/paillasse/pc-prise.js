@@ -19,9 +19,10 @@ const COMPILE = ['createShader', 'shaderSource', 'compileShader', 'attachShader'
 const PRISE = PC.prise = {
   brancher(renderer) { if (gl3 === renderer) return PRISE; gl3 = renderer; w = renderer.getContext(); khr = w.getExtension('KHR_parallel_shader_compile'); w.getExtension('EXT_color_buffer_float'); w.getExtension('EXT_color_buffer_half_float'); w.getExtension('OES_texture_float_linear');
     const c = renderer.domElement;
-    c.addEventListener('webglcontextlost', (e) => { e.preventDefault(); programmes.clear(); for (const t of toiles) t._dire('webglcontextlost', e); }, false);
+    c.addEventListener('webglcontextlost', (e) => { e.preventDefault(); PRISE.pertes++; programmes.clear(); for (const t of toiles) t._dire('webglcontextlost', e); }, false);
     c.addEventListener('webglcontextrestored', (e) => setTimeout(() => { khr = w.getExtension('KHR_parallel_shader_compile'); for (const t of toiles) { t._neuve = true; t.avec(() => t._dire('webglcontextrestored', e)); } if (PC.bus) PC.bus.dire('contexte:rendu', {}); }, 0), false);
     return PRISE; },
+  /* combien de fois la carte graphique a tout oublié ; la() attend qu'elle soit là */ pertes: 0, async la() { while (w.isContextLost()) await new Promise((ok) => setTimeout(ok, 60)); },
   get gl() { return w; }, get renderer() { return gl3; },
   creer(o) {
     if (!gl3) throw new Error('PC.prise.brancher(renderer) d’abord');
@@ -64,10 +65,11 @@ const PRISE = PC.prise = {
   },
   compiler(vs, fs, o) {
     const cle = vs + '\u0000' + fs, deja = programmes.get(cle); if (deja) return deja; o = o || {};
-    const p = (async () => { const sh = (g, s) => { const q = w.createShader(g); w.shaderSource(q, s); w.compileShader(q); return q; }, a = sh(w.VERTEX_SHADER, vs), b = sh(w.FRAGMENT_SHADER, fs), pr = w.createProgram(); w.attachShader(pr, a); w.attachShader(pr, b); if (o.attribs) for (const n in o.attribs) w.bindAttribLocation(pr, o.attribs[n], n); w.linkProgram(pr); w.flush();
+    const p = (async () => { await PRISE.la(); const n = PRISE.pertes; const sh = (g, s) => { const q = w.createShader(g); w.shaderSource(q, s); w.compileShader(q); return q; }, a = sh(w.VERTEX_SHADER, vs), b = sh(w.FRAGMENT_SHADER, fs), pr = w.createProgram(); w.attachShader(pr, a); w.attachShader(pr, b); if (o.attribs) for (const n in o.attribs) w.bindAttribLocation(pr, o.attribs[n], n); w.linkProgram(pr); w.flush();
       /* attendre la fin sans interroger le lien (qui, lui, bloque). Sans l'extension : une clôture GPU, puis au pire deux secondes */
       const t0 = performance.now(), clot = khr ? null : w.fenceSync(w.SYNC_GPU_COMMANDS_COMPLETE, 0);
       for (;;) { await new Promise((ok) => setTimeout(ok, 16)); if (w.isContextLost() || performance.now() - t0 > 30000) break; if (khr ? w.getProgramParameter(pr, khr.COMPLETION_STATUS_KHR) : w.getSyncParameter(clot, w.SYNC_STATUS) === w.SIGNALED || performance.now() - t0 > 2000) break; }
+      /* la carte graphique a tout oublié entre-temps : on recommence */ if (n !== PRISE.pertes || w.isContextLost()) { await PRISE.la(); if (programmes.get(cle) === p) programmes.delete(cle); return PRISE.compiler(vs, fs, o); }
       if (!w.getProgramParameter(pr, w.LINK_STATUS) && !w.isContextLost()) { programmes.delete(cle); throw new Error('nuanceur : ' + (w.getProgramInfoLog(pr) || '') + (w.getShaderInfoLog(b) || w.getShaderInfoLog(a) || '')); }
       w.deleteShader(a); w.deleteShader(b); return pr; })();
     programmes.set(cle, p); return p;

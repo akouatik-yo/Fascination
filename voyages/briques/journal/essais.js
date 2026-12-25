@@ -200,6 +200,36 @@
         if (!J.m._vjEv) { const m = J.m, ev = (m._vjEv = m._ev); m._ev = function (type) { if (!this._vjVus.has(type)) { this._vjVus.add(type); document.body.dataset.vjTir = [...this._vjVus].join(' '); } return ev.apply(this, arguments); }; }
         return { charge: J.M.charge };
       },
+      /* Paillasse & Compagnie : le labo est en 3D (aucun bouton à viser). Chaque geste passe par les appels du module, puis son effet est attendu : la scène n'est mesurée
+         et ses questions posées que s'il a eu lieu (body[data-vj-labo="geste"]). */
+      async labo(o) {
+        const fin = perf() + (o.max || 30000), PC = window.PC, attendu = async (f) => { while (perf() < fin && !annule) { if (f()) return true; await attendre(200); } return !!f(); };
+        delete document.body.dataset.vjLabo;
+        if (!PC || !PC.coquille || !await attendu(() => PC.coquille.pret)) return { absent: true };
+        const CO = PC.coquille, L = PC.lieux, O = CO.O, S = CO.S, K = CO.K, rep = CO.rep, G = O && O.or;
+        const aller = async (id) => { await attendu(() => !L.enRoute); if (PC.plongee && PC.plongee.etat === 'dedans') { PC.plongee.sortir(); await attendu(() => PC.plongee.etat === 'dehors'); } if (L.courant === id) return true; PC.aller(id); return attendu(() => L.courant === id && !L.enRoute); };
+        const paillasse = async (id) => { if (!G || !await aller('paillasse')) return false; const e = G.liste.find((q) => q.id === id); if (!e) return false; G.proche = false; G.toucher(id); O.versOr(); return attendu(() => e.occupe); };
+        const cuisine = async (id) => { if (!K || !await aller('cuisine')) return false; const X = K.xp[id]; if (!X) return false; K.aller(id); await attendre(1500); K.lancer(id); return attendu(() => X.etat !== 'prete'); };
+        const gestes = {
+          goutte: async () => { if (!O || !await aller('paillasse')) return false; if (O.etat === 'finie') { O.rejouer(); await attendu(() => O.etat === 'attente'); } O.lacher(); return attendu(() => O.etat === 'reaction' || O.etat === 'finie'); },
+          givre: async () => !!O && attendu(() => O.etat === 'finie'),
+          or: async () => { if (!G || !await aller('paillasse')) return false; G.toucher('flacon'); O.versOr(); return attendu(() => G.or.K.total > 0.02); },
+          bleu: () => paillasse('exp:bleu_bouteille'), flammes: () => paillasse('exp:tests_flamme'), arbre: () => paillasse('exp:arbre_argent'),
+          microscope: async () => aller('microscopes') && attendu(() => PC.optiques.actif && PC.optiques.actif.vif && PC.optiques.actif.O),
+          plongee: async () => { if (!await gestes.microscope()) return false; await attendre(800); await PC.plongee.entrer(); return attendu(() => PC.plongee.etat === 'dedans'); },
+          console: async () => aller('console') && attendu(() => PC.optiques.actif && /^me/.test(PC.optiques.actif.app) && PC.optiques.actif.vif),
+          portes: async () => { if (!S || !await aller('etuve')) return false; S.ouvrir(true); return attendu(() => S.porte > 0.8); },
+          pain: async () => { if (!await gestes.portes()) return false; const p = S.objets['et-pain']; if (!p) return false; S.prendre(p); return attendu(() => S.tenu === p); },
+          horloge: async () => { if (!S || !await aller('etuve')) return false; if (S.tenu) S.poser(); const h = S.H; S.regler('vitesse', 2); return attendu(() => S.H > h + 3); },
+          lait: () => cuisine('exp:lait_magique'), tour: () => cuisine('exp:tour_densite'), volcan: () => cuisine('exp:volcan_maison'),
+          levier: async () => { if (!rep || !await aller('repaire')) return false; const k = rep.k.levier; if (!k) return false; const n = k.etat.n, ou = (du) => { const [u, v] = k.bout(); return rep.versEcran(u + du, v + du * 0.5); }; const doigt = (t, [x, y]) => L.couleursRepaire(() => rep.pointeur(t, x, y)); const a = ou(0); doigt('bas', a); for (let i = 1; i <= 8; i++) { await attendre(120); doigt('bouge', [a[0] + i * 40, a[1] + i * 20]); } const r = await attendu(() => k.etat.n > n); doigt('haut', a); return r; },
+          chaudron: async () => { if (!rep || !await aller('repaire')) return false; const c = rep.parties.chaudron; if (!c) return false; c.jouer(Object.keys(PC.fou.melange.ING).slice(0, 2), 0.6); return attendu(() => c.enCours()); },
+          dentifrice: async () => { if (!rep || !await aller('repaire')) return false; const c = rep.parties.experiences; if (!c) return false; await attendu(() => !c.enCours()); c.lancer('dentifrice_geant'); return attendu(() => c.enCours() === 'dentifrice_geant'); },
+        };
+        let fait = false; try { fait = !!await gestes[o.faire](); } catch (e) { return { panne: String(e && e.message || e) }; }
+        if (fait) document.body.dataset.vjLabo = o.faire;
+        return { fait };
+      },
       async compter(o) { const l = chercher(o.c); return { n: l.length, noms: l.slice(0, 40).map((x) => x.nom) }; },
       async toucher(o) {
         const x = await trouver(o.c); if (!x) return { absent: true };
@@ -311,7 +341,7 @@
           continue;
         }
         const g = s.g === 'tout' ? TOUS : Array.isArray(s.g) ? s.g : s.g === 'rien' ? [] : LEGERS, cle = s.cle || s.nom || s.t || s.s;
-        mettre(Object.assign({}, base0, { op: s.op || 'scene', nom: s.nom || s.t || s.s || cle, cle, deja: !!s.deja, toujours: !!s.toujours, cible: s.ici ? null : s.cible || (s.t ? { t: s.t, s: s.dans || s.s } : s.s ? { s: s.s, i: s.i } : null), lieu: s.lieu, point: s.point, avant: s.avant, apres: s.apres, xy: s.xy, repos: s.repos || 6, gestes: g, est: 4.5 + (s.repos || 6) + (s.delai > 30000 ? s.delai / 1000 : 0) + g.reduce((a, k) => a + COUT[k], 0) + (s.avant ? 2 * s.avant.length : 0), bonus: !!s.bonus, regler: s.regler, preuve: s.preuve, texte: s.texte, delai: s.delai, echec: s.echec, attend: s.attend, tir: s.tir }));
+        mettre(Object.assign({}, base0, { op: s.op || 'scene', nom: s.nom || s.t || s.s || cle, cle, deja: !!s.deja, toujours: !!s.toujours, cible: s.ici ? null : s.cible || (s.t ? { t: s.t, s: s.dans || s.s } : s.s ? { s: s.s, i: s.i } : null), lieu: s.lieu, point: s.point, avant: s.avant, apres: s.apres, xy: s.xy, repos: s.repos || 6, gestes: g, est: 4.5 + (s.repos || 6) + (s.delai > 30000 ? s.delai / 1000 : 0) + g.reduce((a, k) => a + COUT[k], 0) + (s.avant ? 2 * s.avant.length : 0), bonus: !!s.bonus, regler: s.regler, preuve: s.preuve, texte: s.texte, delai: s.delai, echec: s.echec, attend: s.attend, tir: s.tir, labo: s.labo }));
         poser(cle, s.nom || s.t || cle); // les avis d'abord : la mesure des qualités est longue, et l'on peut arrêter avant sa fin
         if (s.qualites) for (const r of REGLAGES) mettre(Object.assign({}, base0, { op: 'reglage', nom: (s.nom || s.t || cle) + ' · qualité ' + r.niveau + ' ×' + String(r.echelle).replace('.', ','), scene: s.nom || s.t || cle, cle: null, de: cle, reglage: r, est: 4.5, bonus: r.niveau === 'haute' }));
         if (s.qualites) mettre(Object.assign({}, base0, { op: 'liberer', nom: 'qualité rendue au module', est: 1.5, muette: true }));
@@ -503,6 +533,7 @@ button.fort{background:#eb963c;color:#1a1207;border-color:#eb963c;font-weight:70
       const dejaLa = !e.toujours && e.avant && e.cible && !e.cible.xy && (await ordonner(e, 'compter', { c: e.cible }, 20000)).n > 0; // un second appui refermerait le panneau
       if (!dejaLa) for (const c of e.avant || []) await ordonner(e, 'toucher', { c, min: 600, max: 2500 }, 20000);
       if (e.tir) await ordonner(e, 'tir', e.tir, 20000);
+      if (e.labo) await ordonner(e, 'labo', e.labo, (e.labo.max || 30000) + 20000);
       if (e.cible) {
         const x = await ordonner(e, 'toucher', { c: e.deja ? Object.assign({ vite: true }, e.cible) : e.cible, min: T(2200), max: T(6000), affiner: true }, BLOQUE);
         for (const c of e.apres || []) await ordonner(e, 'toucher', { c, min: T(600), max: T(2500) }, 20000); // « Quitter cette feuille ? »

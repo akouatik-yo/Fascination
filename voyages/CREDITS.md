@@ -485,6 +485,11 @@ Les autres images d'Astéria (photos NASA/ESA, cartes Solar System Scope, images
 - La carte des chemins de fer du Blob : côtes et fleuves Natural Earth (domaine public), relief Terrain Tiles (AWS Open Data) ; attributions complètes dans `briques/blob/LICENCES.txt`.
 - Six images générées avec Gemini (compte du commanditaire, d'après les demandes de l'atelier) : deux écrans d'attente, trente affiches, trente voyageurs, vingt trains impossibles (modèles pour la sculpture), la vue par la lucarne à quatre moments.
 
+## Paillasse & Compagnie (`briques/paillasse/`, 25/12/2026)
+- Images fournies par le commanditaire, générées par lui pour le labo : les murs peints (fond, droit, cuisine, repaire), la verrière et les planches d’affiches, d’étiquettes, de traces et de créatures, détourées et converties en WebP. Les vues d’ensemble qu’il a fournies servent de cible et ne sont pas embarquées.
+- Image d’attente (`briques/attente/images/at-paillasse.webp`) : gagnée par le commanditaire dans un duel sur **arena.ai**.
+- Moteurs repris de Microcosmes, Cultures et Laboratoire (leurs sections plus haut), avec leurs images chargées à la demande.
+
 ## Paillasse & Compagnie (photographies au microscope)
 Photographies réelles, domaine public, Centers for Disease Control and Prevention, Public Health Image Library (PHIL), https://wwwn.cdc.gov/phil/ (source gratuite). Recadrées au carré. Détail et licences : `briques/paillasse/LICENCES-etuve.txt`.
 - CDC/ Lucille Georg — Public Health Image Library, #8397

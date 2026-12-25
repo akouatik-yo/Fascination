@@ -11,11 +11,13 @@
   const POINT = 'registre';
 
   // les modules installés : tout ce que le catalogue sait ouvrir (les endormis sans page n'y sont pas)
+  /* un module à plusieurs portes dans le décor (le labo : microscopes, paillasse, étuve) n'a qu'une ligne ici, par sa porte principale */
+  const PRINCIPALE = { paillasse: 'paillasse' };
   E.liste = () => {
     const notes = (BT.D && BT.D.notes) || {};
-    return Array.from(BT.modules.catalogue.values()).filter((m) => !m.futur && m.chemin).map((m) => {
+    return Array.from(BT.modules.catalogue.values()).filter((m) => !m.futur && m.chemin && !(PRINCIPALE[m.chemin] && m.hash !== PRINCIPALE[m.chemin])).map((m) => {
       const n = notes[m.id] || {};
-      return { m, titre: n.titre || m.nom || m.id, texte: n.texte || '', porte: !!m.hash };
+      return { m, titre: n.titre || m.nom || m.id, texte: n.texte || '', porte: !!m.hash && !PRINCIPALE[m.chemin] };
     });
   };
 

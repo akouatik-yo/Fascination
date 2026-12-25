@@ -1,5 +1,5 @@
 {
-  "doc": "Notes manuscrites de la boutique : une par élément du catalogue (clé = clé de SCENES.json « modules »). `texte` : 2 à 4 phrases au tutoiement. `titre` : facultatif. Une clé `futur:…` n'a pas de bouton (module endormi). POUR RÉVEILLER UN MODULE par les seules données : ajouter à son entrée `ouvre` (« dossier » ou « dossier#ancre ») et, si on veut, un nouveau `texte` ; le bouton « Entrer » apparaît et le module s'ouvre. Exemple : \"futur:microscopes\": { \"ouvre\": \"microcosmes\", \"texte\": \"…\" }.",
+  "doc": "Notes manuscrites de la boutique : une par élément du catalogue (clé = clé de SCENES.json « modules »). `texte` : 2 à 4 phrases au tutoiement. `titre` : facultatif. Une clé `futur:…` n'a pas de bouton (module endormi). POUR RÉVEILLER UN MODULE par les seules données : ajouter à son entrée `ouvre` (« dossier » ou « dossier#ancre ») et, si on veut, un nouveau `texte` ; le bouton « Entrer » apparaît et le module s'ouvre. Exemple : \"futur:microscopes\": { \"ouvre\": \"paillasse#microscopes\", \"texte\": \"…\" }.",
   "lave": {
     "titre": "La lampe à lave",
     "texte": "Regarde la cire danser dans la lumière chaude. Glisse ton doigt pour la pousser, la pincer, la séparer en gouttes. Tu peux aussi changer les couleurs et prendre une photo."
@@ -63,19 +63,19 @@
     "retour": "haut-gauche"
   },
   "futur:microscopes": {
-    "texte": "Une loupe, deux microscopes à lumière et deux géants électroniques pour voir l'invisible, et même les atomes au-delà. Tourne les molettes, change d'objectif, et regarde nager les êtres minuscules à leur vraie vitesse.",
-    "ouvre": "microcosmes",
-    "titre": "Microcosmes"
+    "texte": "Une loupe, deux microscopes à lumière et deux géants électroniques pour voir l'invisible. Tourne les molettes, change d'objectif, et regarde nager les êtres minuscules à leur vraie vitesse.",
+    "ouvre": "paillasse#microscopes",
+    "titre": "Paillasse & Compagnie"
   },
   "futur:chimiste": {
-    "texte": "Deux laboratoires, un sérieux et un complètement fou, et une cuisine. Verse, chauffe, mélange : mousses, flammes colorées, pluies d'or et explosions, sans rien casser. Et quinze expériences à refaire chez toi.",
-    "ouvre": "laboratoire",
-    "titre": "Le laboratoire"
+    "texte": "Deux laboratoires, un sérieux et un complètement fou, et une cuisine. Verse, chauffe, mélange : mousses, flammes colorées, pluies d'or et explosions, sans rien casser. Et neuf expériences à refaire chez toi.",
+    "ouvre": "paillasse#paillasse",
+    "titre": "Paillasse & Compagnie"
   },
   "futur:moisissures": {
     "texte": "Laisse moisir une tranche de pain, une orange ou une boîte de gélose, et regarde les colonies dessiner leur tableau jour après jour. À côté, des cellules vivantes se divisent, cicatrisent et battent dans l'incubateur.",
-    "ouvre": "cultures",
-    "titre": "Cultures"
+    "ouvre": "paillasse#etuve",
+    "titre": "Paillasse & Compagnie"
   },
   "futur:arcade": {
     "titre": "Fracas !",

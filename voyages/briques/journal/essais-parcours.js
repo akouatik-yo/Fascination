@@ -24,6 +24,8 @@
   /* Fracas, un tir : où toucher, combien de temps regarder ; à compléter par cle (avant : réglages du canon à toucher ; regler : { s, v } pour un curseur ; preuve : ce qui doit apparaître) */
   const TIR = (cle, nom, plus) => Object.assign({ cible: { xy: [0.935, 0.855], nom: 'BIM' }, nom, cle, g: 'rien', repos: 10 }, (([munition, plateau, inclinaison, puissance, ...effets]) => ({ tir: { munition, plateau, inclinaison, puissance }, preuve: effets.map((x) => 'body[data-vj-tir~="' + x + '"]').join(','), delai: 20000, echec: 'le tir n’a pas produit son effet' }))({
     tir1: ['boule', -16, 24, 0.75, 'casse', 'eclate'], tir3: ['neige', -11, 36, 0.4, 'gel'], tir8: ['boule', -8, 18, 0.5, 'explose', 'eclabousse'], tir10: ['enclume', 8, 32, 0.75, 'sonne', 'casse'], tirarma: ['bombe', -12, 12, 0.6, 'explose'] }[cle]), plus);
+  /* Paillasse & Compagnie, un geste : joué par les appels du module (essais.js, ordre « labo »), la scène n'est mesurée que s'il a eu lieu */
+  const LABO = (faire, nom, plus) => Object.assign({ ici: true, nom, cle: faire, labo: { faire, max: 40000 }, preuve: 'body[data-vj-labo="' + faire + '"]', echec: 'l’effet n’a pas eu lieu', g: 'leger' }, plus);
   window.VOYAGES_PARCOURS = [
     { titre: 'Les Îles et l’Herbier', modules: [
       { m: 'iles', titre: 'Les Îles de la casserole', son: { t: 'Son :', avant: [{ t: 'Plus' }] }, scenes: [
@@ -85,10 +87,11 @@
     { titre: 'Les bêtes : araignées et fourmis', modules: [
       { m: 'arachnofolies', titre: 'Arachnofolies', sonApres: true, son: { t: 'Activer le son' }, scenes: [ { t: 'Épeire diadème', cle: 'epeire', g: 'tout' }, { t: 'Plongée sur les perles', nom: 'les perles', cle: 'perles', g: 'rien' }, { s: '[data-mode=chantier]', nom: 'chantier', cle: 'chantier' }, { s: '[data-mode=harpe]', nom: 'harpe', cle: 'harpe' } ] },
       { m: 'fourmiliere', titre: 'La Fourmilière', son: { t: 'Activer le son' }, scenes: [ { t: 'Le grand terrain d’Europe', cle: 'terrain', g: 'tout' }, { flou: true, avant: [{ s: '#fo-medaillon' }], apres: [{ s: '#fo-acc-fermer' }] }, { s: '[data-vue=coupe]', avant: [{ s: '[data-mode=regarder]', vite: true }], nom: 'la coupe', cle: 'coupe' }, { t: 'Nuit des phéromones', avant: [{ s: '[data-mode=regarder]', vite: true }], cle: 'nuit' }, { t: 'Vitesse 10×', avant: [{ s: '[data-mode=regarder]', vite: true }], nom: 'vitesse ×10', g: 'rien', bonus: true } ] } ] },
-    { titre: 'Les microscopes, le laboratoire, les moisissures', modules: [
-      { m: 'microcosmes', titre: 'Microcosmes', sonApres: true, son: { s: '#b-son' }, scenes: [ { t: 'Loupe binoculaire', cle: 'loupe', g: 'tout' }, { t: 'Microscope droit', avant: [{ s: '#b-retour', vite: true }], cle: 'droit' }, { t: 'Microscope électronique à balayage', avant: [{ s: '#b-retour', vite: true }], nom: 'balayage', cle: 'balayage' }, { spectacle: { s: '#p-voyage' }, avant: [{ s: '#b-retour', vite: true }], n: 3, nom: 'voyage', bonus: true } ] },
-      { m: 'laboratoire', titre: 'Laboratoire', sonApres: true, son: { s: '#b-son' }, scenes: [ { t: 'Le laboratoire', cle: 'labo', g: 'tout' }, { t: 'Le labo du savant fou', avant: [{ s: '#b-retour', vite: true }], cle: 'fou' }, { t: 'À la maison', avant: [{ s: '#b-retour', vite: true }], cle: 'maison', bonus: true } ] },
-      { m: 'cultures', titre: 'Cultures', sonApres: true, son: { s: '#b-son' }, scenes: [ { t: 'Moisissures', cle: 'moisissures', g: 'tout' }, { t: 'Cultures de cellules', avant: [{ s: '#b-retour', vite: true }], cle: 'cellules' }, { t: 'Bactéries sur gélose', avant: [{ s: '#b-retour', vite: true }], cle: 'bacteries', bonus: true } ] } ] },
+    { titre: 'Paillasse & Compagnie : la paillasse et le microscope', modules: [
+      { m: 'paillasse', hash: 'paillasse', titre: 'Paillasse & Compagnie', max: 60, son: true, sonGestes: ['lent'], scenes: [
+        LABO('goutte', 'la goutte tombe', { qualites: true, repos: 8 }), LABO('givre', 'le givre', { g: 'rien' }), LABO('or', 'la pluie d’or', { repos: 10 }),
+        LABO('bleu', 'la bouteille bleue'), LABO('flammes', 'les flammes colorées'), LABO('arbre', 'l’arbre d’argent'),
+        LABO('microscope', 'le microscope', { repos: 8 }), LABO('plongee', 'la plongée dans la lame', { repos: 10 }) ] } ] },
     { titre: 'Le mycélium, le ferrofluide, la lumière', modules: [
       { m: 'mycelium', titre: 'Le Mycélium', son: { s: '#tSound', avant: [{ s: '[data-tab=options]' }] }, scenes: [ { ici: true, nom: 'la colonie', cle: 'colonie', g: 'tout', qualites: true }, { flou: true, avant: [{ s: '[data-tab=options]' }], apres: [{ s: '[data-tab=options]' }] }, { s: '[data-lieu=combat]', avant: [{ s: '[data-tab=lieux]' }], nom: 'le combat', cle: 'combat' }, { s: '[data-lieu=foret]', avant: [{ s: '[data-tab=lieux]' }], nom: 'la forêt souterraine', cle: 'foret' }, { s: '[data-lieu=reverie]', avant: [{ s: '[data-tab=lieux]' }], nom: 'la rêverie', cle: 'reverie' } ] },
       { m: 'ferrofluide', titre: 'Le Hérisson liquide', son: { s: '#tSound', avant: [{ s: '[data-tab=options]' }] }, scenes: [ { t: 'La Table', cle: 'table', g: 'tout', qualites: true }, { t: 'Forêt de pointes', avant: [{ s: '[data-tab=scenes]' }], cle: 'pointes' }, { t: 'Le Ballet', cle: 'ballet', repos: 10 }, { t: 'Néon irisé', avant: [{ s: '[data-tab=lumiere]' }], nom: 'néon irisé', bonus: true } ] },
@@ -173,6 +176,12 @@
         { s: '[data-scene=martin]', toujours: true, avant: [{ s: '#btn-carnet', vite: true }], apres: [{ s: '#yesPage', vite: true }], nom: 'le martin-pêcheur', cle: 'peindre', g: 'rien', repos: 8,
           preuve: '#c-status', texte: 'achevé', delai: 300000, echec: 'le peintre n’avait pas fini', attend: 'Regarde peindre : les questions viennent quand l’oiseau est fini' },
         { t: 'Peindre librement', toujours: true, avant: [{ s: '#btn-carnet', vite: true }, { s: '#yesPage', vite: true }], apres: [{ s: '#yesPage', vite: true }], nom: 'peindre', cle: 'pinceau', g: 'tout' } ] } ] },
+    { titre: 'Paillasse & Compagnie : le reste du labo', modules: [
+      { m: 'paillasse', hash: 'paillasse', titre: 'Paillasse & Compagnie', max: 60, son: true, sonGestes: ['lent'], scenes: [
+        LABO('console', 'la console électronique', { repos: 8 }),
+        LABO('portes', 'l’étuve ouverte'), LABO('pain', 'le pain sorti de l’étuve'), LABO('horloge', 'l’horloge de l’étuve', { g: 'rien', repos: 10 }),
+        LABO('lait', 'le lait magique', { repos: 10 }), LABO('tour', 'la tour des densités'), LABO('volcan', 'le volcan', { repos: 8 }),
+        LABO('levier', 'le levier du repaire', { g: 'rien', repos: 8 }), LABO('chaudron', 'le chaudron', { g: 'rien', repos: 10 }), LABO('dentifrice', 'le dentifrice géant', { g: 'rien', repos: 10 }) ] } ] },
   ];
   window.VOYAGES_PARCOURS.forEach((p, i) => { p.n = i + 1; });
   /* Mesures du téléphone avec la version 7 (23/12), pour la comparaison du rapport : « module|étape » → [images par seconde au repos,

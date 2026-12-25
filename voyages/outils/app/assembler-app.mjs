@@ -34,13 +34,8 @@ const sha = (b) => crypto.createHash('sha256').update(b).digest('hex');
 const octets = (n) => (n >= 1048576 ? (n / 1048576).toFixed(1) + ' Mo' : (n / 1024).toFixed(0) + ' Ko');
 const dossierTaille = (d) => { let n = 0; for (const e of fs.readdirSync(d, { withFileTypes: true })) { const p = path.join(d, e.name); n += e.isDirectory() ? dossierTaille(p) : fs.statSync(p).size; } return n; };
 const liste = (d, rel = '') => fs.readdirSync(d, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? liste(path.join(d, e.name), path.join(rel, e.name)) : [path.join(rel, e.name)]));
-/* modules qui chargent leurs images WebP à la demande depuis un script (Microcosmes, Cultures, Laboratoire, Sirop) : tout leur dossier images/ en .webp */
 /* décors des écrans d'attente, relus à la demande par « Cherche et trouve » */
 { const d = path.join(BRIQ, 'attente', 'images'); if (fs.existsSync(d)) for (const f of liste(d)) if (/^(petit[\/\\])?at-[\w-]+\.webp$/.test(f)) GARDER.push(path.join('attente', 'images', f)); }
-for (const m of ['microcosmes', 'cultures', 'laboratoire', 'sirop']) {
-  const d = path.join(BRIQ, m, 'images');
-  if (fs.existsSync(d)) for (const f of liste(d)) if (/\.webp$/i.test(f)) GARDER.push(path.join(m, 'images', f));
-}
 const ext = (url) => !/^(https?:|data:|blob:|about:|mailto:|#|javascript:)/i.test(url) && url.trim() !== '';
 const sansRequete = (u) => decodeURIComponent(u.split('#')[0].split('?')[0]);
 
@@ -76,6 +71,13 @@ const vivants = [...new Set(modules.filter((m) => !m.futur).map((m) => m.chemin)
 // un module endormi réveillé par les données (scenes/notes.json, champ `ouvre`) fait partie de l'application
 try { const N = JSON.parse(fs.readFileSync(path.join(BOUT, 'scenes', 'notes.json'), 'utf8')); for (const n of Object.values(N)) if (n && n.ouvre) { const d = String(n.ouvre).split('#')[0]; if (fs.existsSync(path.join(BRIQ, d, 'index.html'))) { if (!vivants.includes(d)) vivants.push(d); } else console.warn(`  ! notes.json : ${n.ouvre} n'existe pas dans briques/ (le module restera endormi dans l'application)`); } } catch (e) { /* pas de notes */ }
 for (const m of vivants) if (!fs.existsSync(path.join(BRIQ, m, 'index.html'))) { console.error('✗ module sans index.html : ' + m); process.exit(1); }
+/* modules qui chargent leurs images WebP à la demande depuis un script : tout le dossier images/ en .webp. Seulement pour les modules de
+   l'application ; le labo (paillasse) prend aussi celles de Microcosmes et de Cultures, dont il charge les moteurs */
+const IMAGES_ENTIERES = { microcosmes: ['microcosmes'], cultures: ['cultures', 'microcosmes'], laboratoire: ['laboratoire'], sirop: ['sirop'], paillasse: ['paillasse', 'microcosmes', 'cultures'] };
+for (const m of new Set(vivants.flatMap((v) => IMAGES_ENTIERES[v] || []))) {
+  const d = path.join(BRIQ, m, 'images');
+  if (fs.existsSync(d)) for (const f of liste(d)) if (/\.webp$/i.test(f)) GARDER.push(path.join(m, 'images', f));
+}
 
 /* ---- 1. la liste des fichiers retenus ---- */
 const retenus = new Map(); // chemin source absolu → chemin dans www

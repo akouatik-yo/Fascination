@@ -625,3 +625,11 @@ Clicker narratif de 2 à 3 h, écran unique sans défilement. Moteur, récit et 
 - **Vivarium** (`bl-vivarium.js`) : une matière vivante à poser dans une scène, simulée en travailleur (`bl-corps.js`). **Où la réutiliser** : mycélium, moisissures, cultures.
 - **Gélatine** (`bl-gel.js`, WebAssembly) : masse molle qu'on malaxe au doigt, qui coule et se divise.
 - **Bande-annonce tirée de la partie** (`bl-cinema.js`) : 25 secondes montées avec ce que le joueur a fait. **Où la réutiliser** : Badaboum, Fracas, Grenier.
+
+## Paillasse & Compagnie (`briques/paillasse/`, 25/12/2026)
+Un labo en 3D dessiné au trait, en un seul contexte WebGL. Il remplace dans la boutique Microcosmes, Laboratoire et Cultures, dont il reprend les moteurs.
+- **Verre** (`pc-verres.js`) : vraie verrerie transparente à partir d’un profil `[rayon, hauteur]`, liquides, trait et reflets, sans copie d’écran ; couches immobiles gardées. **Où le réutiliser** : Ruche, sirop, Aquarêve, toute cloche ou bocal.
+- **Nappe** (`pc-nappe.js`) : le moteur de réactions 2D du Laboratoire (liquides, mousses, flammes, fumées, arcs) dans un rectangle à fond transparent posé dans une scène 3D ; ne coûte rien quand rien ne vit. **Où la réutiliser** : Fracas, Orchestre, tout décor 3D qui veut un effet 2D.
+- **Toile prêtée** (`pc-prise.js`) : un moteur écrit pour son propre canevas WebGL dessine dans une texture de la scène, sans le savoir ; compilation sans figer. **Où la réutiliser** : faire entrer n’importe quel ancien module dans un décor 3D.
+- **Étuve** (`pc-etuve.js`, `pc-cultures.js`) : portes vitrées, clayettes, temps accéléré, cultures calculées en travailleur et pièces déjà à leur âge dès la première image (`cuire-etuve.mjs`). **Où la réutiliser** : serre, cave d’affinage, couveuse.
+- **Commandes au doigt** (`pc-commandes.js`) : prendre un point d’une pièce 3D (molette, manche, boule, tirette) et la tourner, quelle que soit la vue. **Où les réutiliser** : appareils du Graveur, cadrans, tableaux de bord.

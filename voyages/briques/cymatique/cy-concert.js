@@ -49,7 +49,7 @@
       hote.classList.add('cy-salle');
       const salle = CY.salle(hote, app.scene);
       const calque = el('div', 'cy-calque');
-      let tuiles = [], proche = null, L = 300, H = 600, actif = false, image = 0, vuNote = '', vuePlage = '', ramasse = 0;
+      let tuiles = [], proche = null, L = 300, H = 600, actif = false, image = 0, vuNote = '', vuePlage = '', ramasse = 0, salleDt = 0;
       let zt = 0, zb = 0, onde = { f: 0, id: '', depuis: 9, source: null }, feu = null, accord = 0, tube = null, recale = 0;
 
       const presents = () => ORDRE.filter((id) => CY.bancs[id]);
@@ -274,7 +274,9 @@
           guetter(dt);
           feu = eclairer();
           const c = tuiles.find((x) => x.id === 'cuve');
-          salle.image(dt, feu, c && c.pose ? [c.pose] : null);
+          // la salle (deux toiles plein écran) : à chaque image pendant une vague, sinon une sur deux (la flamme n’y vacille que doucement)
+          salleDt += dt;
+          if (salle.ondes || image % 2) { salle.image(salleDt, feu, c && c.pose ? [c.pose] : null); salleDt = 0; }
           tuiles.forEach((tu, i) => {
             tu.attente = Math.min(0.5, tu.attente + dt);
             // le proche à chaque image ; les autres à tour de rôle

@@ -389,7 +389,7 @@
       const d = (mode === 'voyage' ? (forcer ? 0.7 : 0.53) : forcer ? 0.5 : 0.3) * (mode === 'voyage' ? Wp / W : 1), m = mode === 'voyage' ? 1.12 : forcer ? 2.2 : 1.5;
       const k = demanderCle({ fam: vue.fam, x: vue.x, y: vue.y, b: vue.b, c: vue.c ? { x: vue.c.x, y: vue.c.y } : null, angle: vue.angle,
         px: p / d, W: Math.ceil(W * m * d), H: Math.ceil(H * m * d), raison: 'explore', ebauche: true, prio: -2.5e9, dens: d });
-      if (forcer) return terminer([k]);
+      if (forcer === true) return terminer([k]);
       return k;
     }
     // Julia dont c bouge. Trois clés tournent : on montre le fondu continu des deux dernières pendant que la suivante se calcule, par
@@ -1118,7 +1118,8 @@
 
     // à l'ouverture, la plongée part tout de suite, très lentement, puis prend son allure
     if (opts.voyage !== false && voyage) M.voyage.demarrer({ a: opts.depart || 0 });
-    ebauche(true);                                // la première image : une ébauche calculée tout de suite (< 0,2 s)
+    ebauche('premiere');                          // la première image : une ébauche calculée par la boucle, sans attendre la carte (la lire
+    // tout de suite figeait la page, et l'écran d'attente avec elle, pendant la compilation des nuanceurs)
     g.requestAnimationFrame(image);
     return M;
   }

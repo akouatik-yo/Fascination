@@ -470,9 +470,7 @@ body {
   pointer-events: none;
 }
 :where(.rs-player) .rs-hud > * {
-  background: #080b09c9;
-  -webkit-backdrop-filter: blur(16px);
-  backdrop-filter: blur(16px);
+  background: #080b09e8;   /* sans flou : posé sur la scène qui bouge, il se recalculait à chaque image */
   border: 1px solid #ffffff20;
   border-radius: 15px;
   pointer-events: auto;

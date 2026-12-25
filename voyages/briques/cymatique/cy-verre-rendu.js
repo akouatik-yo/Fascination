@@ -154,10 +154,10 @@ void main(){ vec3 m = texture(uT,vUv).rgb; if (uDet > .5){ vec2 b = min(vUv,1.-v
   const lesProgrammes = (C) => ({ carte: C.programme(null, D.FS_CARTE, 'carte'), verre: C.programme(VS_VERRE, FS_VERRE.replace('@@TABLE@@', TABLE), 'verre'), scene: C.programme(null, FS_SCENE, 'scène'), photon: C.programme(VS_PHOTON, FS_PHOTON, 'photons'), flou: C.programme(null, FS_FLOU, 'flou'), net: C.programme(null, FS_NET, 'bords nets'), fondre: C.programme(null, V3 + 'in vec2 vUv; out vec4 o; uniform sampler2D uT, uP; uniform float uK; void main(){ ivec2 i = ivec2(gl_FragCoord.xy); o = mix(texelFetch(uP,i,0), min(texelFetch(uT,i,0),vec4(24.)), uK); }', 'fondu'), copie: C.programme(null, V3 + 'in vec2 vUv; out vec4 o; uniform sampler2D uT; void main(){ o = texelFetch(uT, ivec2(gl_FragCoord.xy), 0); }', 'reprise') });
   function RENDU(C, T) {
     const gl = C.gl; let P = {}, tir = null, carte = null, loin_ = null, net = null, ldr = null, tmp = null, bois = null, ms = null, vaoVide = null, carteCle = '', echant = 4;
-    const TO = 256; let derniere = null, expoVu = 1, passe_ = null, lien = false, tic = 0, fond_ = null, cleAvant = '', garde = -1, affine = false; const copier = (a, b) => C.passe(P.copie, b, { uT: a }); let verres = [];
+    const TO = 256; let derniere = null, expoVu = 1, passe_ = null, lien = false, tic = 0, fond_ = null, arr_ = null, cleAvant = '', garde = -1, affine = false, stables = 0; const copier = (a, b) => C.passe(P.copie, b, { uT: a }); let verres = [];
     function monter() {
       P = lesProgrammes(C);
-      tir = T.creer(C, { niveaux: 6 }); bois = D.textureImage(C, 'cuve-noyer'); vaoVide = gl.createVertexArray(); carte = loin_ = ldr = tmp = fond_ = passe_ = derniere = null; lien = false; cleAvant = ''; garde = -1; affine = false; carteCle = ''; ms = null;
+      tir = T.creer(C, { niveaux: 6 }); bois = D.textureImage(C, 'cuve-noyer'); vaoVide = gl.createVertexArray(); carte = loin_ = ldr = tmp = fond_ = arr_ = passe_ = derniere = null; lien = false; cleAvant = ''; garde = -1; affine = false; carteCle = ''; ms = null;
     }
     // la carte du ciel, avec mipmaps
     function cuire(lum) {
@@ -180,6 +180,18 @@ void main(){ vec3 m = texture(uT,vUv).rgb; if (uDet > .5){ vec2 b = min(vUv,1.-v
       for (let i = 0; i < n; i++) for (let j = 0; j < m - 1; j++) { const a = i * m + j, b = a + 1, c = a + m, f = c + 1; id.push(a, b, c, b, f, c); }
       const vao = gl.createVertexArray(), vb = gl.createBuffer(), ib = gl.createBuffer(); gl.bindVertexArray(vao); gl.bindBuffer(gl.ARRAY_BUFFER, vb); gl.bufferData(gl.ARRAY_BUFFER, d, gl.STATIC_DRAW); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 4, gl.FLOAT, false, 0, 0); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ib); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint16Array(id), gl.STATIC_DRAW); gl.bindVertexArray(null);
       return { n: id.length, tirer() { gl.bindVertexArray(vao); gl.drawElements(gl.TRIANGLES, id.length, gl.UNSIGNED_SHORT, 0); gl.bindVertexArray(null); } };
+    }
+    // le rectangle d'écran (origine en bas) qui contient les verres en mouvement, ou qui viennent de s'arrêter
+    function rectangle(liste, VP, w, h) {
+      let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9;
+      for (const o of liste) { if (!o.vif) continue; const g = o.v.G;
+        for (let k = 0; k < 16; k++) for (const y of [-0.01, g.haut * 1.03]) { const a = k / 8 * Math.PI, p = [o.v.px + Math.cos(a) * g.Rb * 1.1, y, o.v.pz + Math.sin(a) * g.Rb * 1.1],
+          W = VP[3] * p[0] + VP[7] * p[1] + VP[11] * p[2] + VP[15]; if (W <= 0.01) return null;
+          const x = ((VP[0] * p[0] + VP[4] * p[1] + VP[8] * p[2] + VP[12]) / W * 0.5 + 0.5) * w, z = ((VP[1] * p[0] + VP[5] * p[1] + VP[9] * p[2] + VP[13]) / W * 0.5 + 0.5) * h;
+          x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, z); y1 = Math.max(y1, z); } }
+      if (x1 < x0) return null;
+      const a = Math.max(0, Math.floor(x0) - 6), b = Math.max(0, Math.floor(y0) - 6);
+      return [a, b, Math.max(1, Math.min(w, Math.ceil(x1) + 6) - a), Math.max(1, Math.min(h, Math.ceil(y1) + 6) - b)];
     }
     // uniformes d'un verre
     function uV(o, s) {
@@ -231,22 +243,27 @@ void main(){ vec3 m = texture(uT,vUv).rgb; if (uDet > .5){ vec2 b = min(vUv,1.-v
         // seule la force de la lumière a changé (le feu vacille) : on redéveloppe la même image
         if (pose && affine) { if (Math.abs(s.expo - expoVu) < 0.008 || !derniere) return false; return finir(); } affine = pose;
         const plus = pose || s.tout ? s.pose : s.plus, finesse = pose || s.tout ? 0.16 : s.finesse;
-        if (!ms || ms.w !== s.w || ms.h !== s.h) { if (ms) ms.liberer(); ms = D.cibleMS(C, s.w, s.h, echant); tir.taille(s.w, s.h); if (fond_) C.liberer(fond_); fond_ = C.cible(s.w, s.h, { format: 'rgba16f' }); garde = -1; }
+        if (!ms || ms.w !== s.w || ms.h !== s.h) { if (ms) ms.liberer(); ms = D.cibleMS(C, s.w, s.h, echant); tir.taille(s.w, s.h); if (fond_) C.liberer(fond_); fond_ = C.cible(s.w, s.h, { format: 'rgba16f' }); if (arr_) { C.liberer(arr_); arr_ = null; } garde = -1; }
         const R4 = new Float32Array(16), T4 = new Float32Array(8); verres.forEach((o, i) => { R4.set([o.v.px + o.z.c[0], o.v.pz + o.z.c[1], o.z.h, o.z.w], i * 4); T4.set(o.z.ax, i * 2); });
         const lier = (Pr, u) => { let n = C.utiliser(Pr, u); // tableaux : hors de la table simple de la brique
           for (let i = 0; i < 4; i++) { const o = verres[Math.min(i, verres.length - 1)]; gl.activeTexture(gl.TEXTURE0 + n + i); gl.bindTexture(gl.TEXTURE_2D, o.omb.t); } gl.uniform1iv(Pr.u.uOmb, [n, n + 1, n + 2, n + 3]); gl.uniform4fv(Pr.u.uOmbR, R4); gl.uniform2fv(Pr.u.uOmbT, T4); };
-        // l'œil immobile, un verre qui chante : un rayon par pixel, décalé à chaque image, fondu avec les précédentes (le ralenti est lent : rien ne traîne)
-        const suite = calme && !pose && !s.tout; tic++; const van = (n, b) => { let f = 1, r = 0; while (n) { f /= b; r += f * (n % b); n = Math.floor(n / b); } return r - 0.5; }, jit = suite ? [van(1 + tic % 8, 2) * 0.9, van(1 + tic % 8, 3) * 0.9] : [0, 0];
         const com = { uCarte: carte, uLoin: loin_, uBois: bois, uL: L.L, uCle: L.cle, uOeil: cam.oeil };
         ms.lier(); gl.clearColor(0, 0, 0, det ? 0 : 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); gl.disable(gl.BLEND); gl.disable(gl.DEPTH_TEST); gl.disable(gl.CULL_FACE);
+        // l'œil immobile, un verre qui chante : un rayon par pixel, décalé à chaque image, fondu avec les précédentes (le ralenti est lent : rien ne traîne)
+        const suite = calme && !pose && !s.tout; tic++; const van = (n, b) => { let f = 1, r = 0; while (n) { f /= b; r += f * (n % b); n = Math.floor(n / b); } return r - 0.5; }, jit = suite ? [van(1 + tic % 8, 2) * 0.9, van(1 + tic % 8, 3) * 0.9] : [0, 0];
         let debut = 0; const seuil = calme && vif > -1 ? vif : -1;                 // jusqu'où garder
+        /* Rien n'a changé que la vibration : on ne refait que le rectangle des verres qui bougent ; hors de lui, la cible (et le fondu) gardent
+           l'image d'avant. Seulement après deux images entières de suite, et avec un échantillon (la cible multiple est vidée après usage). */
+        const meme = suite && seuil > -1 && garde === vif && ms.echantillons === 1; stables = meme ? stables + 1 : 0; const coupe = stables > 9 && rectangle(ordre, cam.VP, s.w, s.h);
+        if (stables === 10 && passe_ && lien) C.passe(P.copie, passe_, { uT: passe_ });   // les deux mémoires du fondu égales : rien ne papillonne hors du rectangle
+        if (coupe) { gl.enable(gl.SCISSOR_TEST); gl.scissor(coupe[0], coupe[1], coupe[2], coupe[3]); }
         if (garde >= 0 && garde === vif) { C.utiliser(P.copie, { uT: fond_ }); C.plein(); debut = garde; }
         else { garde = -1; lier(P.scene, Object.assign({ uAv: cam.av, uX: cam.uX, uY: cam.uY, uDec: cam.dec, uDet: det }, com)); C.plein(); }
         for (let io = debut; io < ordre.length; io++) {
           const o = ordre[io], A = new Float32Array(12); let na = 0;
           if (garde < 0 && io === seuil) { ms.resoudre(true); copier(ms.tex, fond_); garde = seuil; ms.lier(); }
           if (!det) for (let j = 0; j < io && na < 3; j++) { const q = ordre[io - 1 - j].v; if (Math.abs(q.px) + Math.abs(q.pz) < 5) A.set([q.px, q.pz, q.G.Rb, q.G.Ht], na++ * 4); }
-          let arr = ms.arriere; if (na) { if (io === debut && garde === io) arr = fond_; else { ms.resoudre(true); ms.lier(); } }
+          let arr = ms.arriere; if (na) { if (io === debut && garde === io) arr = fond_; else if (ms.echantillons > 1) { ms.resoudre(true); ms.lier(); } else { if (!arr_) arr_ = C.cible(s.w, s.h, { format: 'rgba16f' }); if (coupe) gl.disable(gl.SCISSOR_TEST); copier(ms.tex, arr_); if (coupe) gl.enable(gl.SCISSOR_TEST); arr = arr_; ms.lier(); } }
           gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LESS); gl.clear(gl.DEPTH_BUFFER_BIT); gl.enable(gl.CULL_FACE); gl.cullFace(gl.BACK); gl.frontFace(gl.CCW);
           lier(P.verre, Object.assign({ uVP: cam.VP, uPos: [o.v.px, 0, o.v.pz], uPas: s.pas, uEtapes: s.etapes, uRef: s.reflets, uDet: det, uJit: jit, uBrille: s.brille || 1, uPlus: plus || 0, uFinesse: finesse || 0.3, uDisp: s.dispersion ? 1 : 0, uArr: arr || bois, uNA: arr ? na : 0 }, com, uV(o, s)));
           if (P.verre.u.uAutres) gl.uniform4fv(P.verre.u.uAutres, A); if (det) C.melange('premult'); o.enveloppe.tirer(); gl.disable(gl.BLEND); gl.disable(gl.CULL_FACE); gl.disable(gl.DEPTH_TEST);
@@ -256,6 +273,7 @@ void main(){ vec3 m = texture(uT,vUv).rgb; if (uDet > .5){ vec2 b = min(vUv,1.-v
           if (!passe_ || passe_.w !== s.w || passe_.h !== s.h) { if (passe_) C.liberer(passe_); passe_ = C.double(s.w, s.h, { format: 'rgba16f' }); lien = false; }
           C.passe(P.fondre, passe_, { uT: ms.tex, uP: passe_, uK: lien ? 0.26 : 1 }); vue = passe_.lire; lien = true;
         } else lien = false;
+        gl.disable(gl.SCISSOR_TEST);
         if (!ldr || ldr.w !== s.w || ldr.h !== s.h) { if (ldr) C.liberer(ldr); ldr = C.cible(s.w, s.h, { format: 'rgba8' }); }
         derniere = vue; finir(); return true;
       },

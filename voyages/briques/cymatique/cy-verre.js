@@ -48,7 +48,7 @@
       but.dist = (d + (vue() === 'dessus' ? 0.4 : 0.8)) / (ctx.compact ? 1 : but.zoom); but.cible = c; decBut = [(m.gauche - m.droite) / l, (m.bas - m.haut) / h + dy * (lh / h)];
     }
     const tangages = { table: 0.27, verre: 0.20, dessus: 1.36 };
-    function taille(L, H, dpr) { l = Math.max(1, L); h = Math.max(1, H); const q = ctx.compact ? 0 : ctx.qualite.index, fin = R.vue === 'dessus' && !ctx.compact && q < 2 ? 0.9 : 1, bud = (ctx.compact ? 0.25e6 : [0.40e6, 0.75e6, 1.25e6][q]) * (fin > 1 ? 1.25 : 1), k = Math.min((dpr || 1) * fin, Math.sqrt(bud / (l * h))), w = Math.round(l * k), hh = Math.round(h * k); if (cv.width !== w || cv.height !== hh) { cv.width = w; cv.height = hh; } if (rendu) { rendu.echantillons(q > 1 ? 4 : 2); rendu.oublier(); } dprVu = dpr; viser(); const m = [detoure(), !!ctx.compact].join(); if (m !== mode) { mode = m; premiere = true; } }
+    function taille(L, H, dpr) { l = Math.max(1, L); h = Math.max(1, H); const q = ctx.compact ? 0 : ctx.qualite.index, fin = R.vue === 'dessus' && !ctx.compact && q < 2 ? 0.9 : 1, bud = (ctx.compact ? 0.25e6 : [0.40e6, 0.75e6, 1.25e6][q]) * (fin > 1 ? 1.25 : 1), k = Math.min((dpr || 1) * fin, Math.sqrt(bud / (l * h))), w = Math.round(l * k), hh = Math.round(h * k); if (cv.width !== w || cv.height !== hh) { cv.width = w; cv.height = hh; } if (rendu) { rendu.echantillons(q > 1 ? 4 : 1); /* les contours naissent dans le nuanceur : plusieurs échantillons n’y lissent rien et coûtent cher à une carte à tuiles */ rendu.oublier(); } dprVu = dpr; viser(); const m = [detoure(), !!ctx.compact].join(); if (m !== mode) { mode = m; premiere = true; } }
 
     /* ── gestes ── */
     const doigts = new Map(); let pince = null;

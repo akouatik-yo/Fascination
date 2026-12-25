@@ -7,13 +7,15 @@
 'use strict';
 const PC = R.PC = R.PC || {}, borne = (x, a, b) => (x < a ? a : x > b ? b : x);
 /* l'ordre de création des commandes de chaque appareil */
-const NOMS = { droit: ['revolver', 'macro', 'micro', 'platineX', 'platineY', 'lampe', 'filtreJour', 'tourelle', 'ouverture', 'champ', 'condenseur', 'huile', 'polariseur', 'analyseur', 'reticule'] };
+const NOMS = { droit: ['revolver', 'macro', 'micro', 'platineX', 'platineY', 'lampe', 'filtreJour', 'tourelle', 'ouverture', 'champ', 'condenseur', 'huile', 'polariseur', 'analyseur', 'reticule'],
+  stereo: ['zoom', 'foyer', 'eclairage', 'bras', 'intensite', 'tete', 'incliner'], inverse: ['revolver', 'foyer', 'fin', 'manche', 'lampe', 'contraste', 'anneau', 'cubes', 'obturateur', 'intensite', 'chauffe', 'film', 'camera'],
+  meb: ['pompe', 'tension', 'kv', 'detecteur', 'couleurs', 'balayage', 'grandissement', 'foyer', 'foyerFin', 'stigX', 'stigY', 'lumiere', 'contraste', 'inclinaison', 'rotation', 'manche'], met: ['pompe', 'tension', 'kv', 'grandissement', 'faisceau', 'foyer', 'contraste', 'diaphragme', 'hublot', 'boule'] };
 let liste = null, app = null;
-const el = () => { const d = R.document ? R.document.createElement('div') : { style: {}, append() {}, remove() {}, closest: () => null, classList: { toggle() {}, add() {}, remove() {} } }; return d; };
+const el = () => { const d = R.document ? R.document.createElement('div') : { style: {}, append() {}, remove() {}, classList: { toggle() {}, add() {}, remove() {} } }; d.closest = () => d; return d; }; /* ces fichiers cachent leur « bloc » : ici le bloc, c'est lui-même */
 const dire = (c, v) => { if (PC.bus) PC.bus.dire('commande', { app: c.app, id: c.id, valeur: v }); };
 const inscrire = (genre, o, corps) => { const i = liste ? liste.length : 0, id = (NOMS[app] || [])[i] || genre + i, c = Object.assign({ id, app, genre, el: el(), detruire() {} }, corps); if (genre === 'molette' || genre === 'levier') { c.min = o.min == null ? (genre === 'levier' ? 0 : -Infinity) : o.min; c.max = o.max == null ? (genre === 'levier' ? 1 : Infinity) : o.max; } if (liste) liste.push(c); if (PC.commande) PC.commande(c); return c; };
-const son = (nom, force) => { if (PC.bus) PC.bus.dire('son', { nom, force: force || .3 }); };
-R.MCSON = R.MCSON || new Proxy({}, { get: (t, k) => (k === 'cran' || k === 'clic' || k === 'crac' || k === 'bip' ? (f) => son(k, f) : () => {}) });
+const marche = {}, son = (nom, force) => { if (PC.bus) PC.bus.dire('son', { nom, force: force || .3 }); };
+R.MCSON = R.MCSON || new Proxy({}, { get: (t, k) => (k === 'cran' || k === 'clic' || k === 'crac' || k === 'bip' ? (f) => son(k, f) : k === 'pompe' || k === 'bourdon' ? (oui) => { if (!!oui !== !!marche[k]) { marche[k] = !!oui; if (oui) son(k, .5); } } : () => {}) });
 R.MCP = {
   h: () => el(),
   molette(o) { let v = o.valeur != null ? o.valeur : o.min || 0, k0 = null; const mn = o.min != null ? o.min : -Infinity, mx = o.max != null ? o.max : Infinity;
@@ -27,7 +29,8 @@ R.MCP = {
       tirer(d) { if (!transit) { transit = true; if (o.surTransit) o.surTransit(true); } tour += d; but = tour; c.tenu = true; }, lacher() { c.tenu = false; but = Math.round(tour); },
       pas(dt) { if (!transit || c.tenu) return; const e = but - tour; tour += e * (1 - Math.exp(-dt * 11)); if (Math.abs(but - tour) < .012) { but = ((but % n) + n) % n; tour = but; i = but; fin(); son('clic', .7); if (o.surChange) o.surChange(i); } } }); return c; },
   interrupteur(o) { let v = !!o.valeur; const c = inscrire('interrupteur', o, { valeur: () => v, regler(n, muet) { v = !!n; if (!muet && o.surChange) o.surChange(v); dire(c, v); }, suivante() { c.regler(!v); } }); return c; },
-  joystick: (o) => inscrire('joystick', o, { valeur: () => 0, regler() {} }), cadran: () => ({ el: el(), regler() {}, valeur: () => 0 }), voyant: () => ({ el: el(), regler() {} }), ecran: () => ({ el: el(), canvas: null }),
+  /* manche ou boule : [x, y] entre −1 et 1, revient à zéro quand on lâche */ joystick(o) { let v = [0, 0]; const c = inscrire('joystick', o, { valeur: () => v, regler(n, muet) { v = n; if (!muet && o.surMove) o.surMove(v[0], v[1]); dire(c, v); } }); return c; },
+  cadran: () => ({ el: el(), regler() {}, valeur: () => 0 }), voyant: () => ({ el: el(), regler() {} }), ecran: () => ({ el: el(), canvas: null, texte() {} }),
 };
 const MC = R.MC = R.MC || {}; MC.appareils = MC.appareils || {}; MC.enregistrer = (id, d) => { d.id = id; MC.appareils[id] = d; };
 PC.facade = { NOMS, monter(id, poste) { const L = []; liste = L; app = id; let inst; const b = () => el(); Object.setPrototypeOf(poste, { hote: el(), pieces: R.MCP, son: R.MCSON, bloc: b, rangee: b, aide: b, sale() {}, note() {}, deplacer() {}, centrer() {}, taille: () => 600 }); try { inst = MC.appareils[id].monter(poste); } finally { liste = null; } const par = {}; for (const c of L) par[c.id] = c; return { inst, commandes: L, par }; } };

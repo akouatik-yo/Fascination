@@ -22,7 +22,7 @@ const coulee = (f, P, r, o) => { const n = P.length, rep = P.map((p, i) => { con
 /* ruban posé à plat (x, z), dessous en y0 : points [x, z, demi-largeur, hauteur] */
 const ruban = (f, P, y0, r, o) => { const n = P.length, rep = P.map((p, i) => { const a = P[Math.max(0, i - 1)], b = P[Math.min(n - 1, i + 1)]; let tx = b[0] - a[0], tz = b[1] - a[1]; const l = Math.hypot(tx, tz) || 1; tx /= l; tz /= l; return [p[0], y0 + p[3] / 2, p[1], -tz * p[2], 0, tx * p[2], 0, p[3] / 2, 0]; }); f.balayage(rep, profilRond(1, 1, r || .3, 3), o); };
 /* molette crantée, axe x, centrée ; r, épaisseur, dents */
-const crantee = (f, r, e, n, o) => { o = o || {}; const c = o.couleur || LAITON, p = [], q = o.cotes || 40; for (let i = 0; i < n * 4; i++) { const a = i / (n * 4) * PI * 2, k = [1, 1, .955, .955][i % 4]; p.push([cos(a) * r * k, sin(a) * r * k]); }
+const crantee = (f, r, e, n, o) => { o = o || {}; const c = o.couleur || LAITON, p = [], q = o.cotes || 40; if (r > 6) for (let i = 0; i < n * 4; i++) { const a = i / (n * 4) * PI * 2, k = [1, 1, .955, .955][i % 4]; p.push([cos(a) * r * k, sin(a) * r * k]); } else for (let i = 0; i < n * 2; i++) { const a = i / n * PI, k = i % 2 ? .95 : 1; p.push([cos(a) * r * k, sin(a) * r * k]); }
   f.groupe({ ry: PI / 2 }, () => { if (o.loin) { f.cylindre(r * .98, r * .98, e, { axe: 'z', cotes: 28, couleur: c, brille: .9 }); return; } f.prisme(p, e, { couleur: c, brille: .9 }); for (const s of o.face ? [o.face] : [1, -1]) f.groupe({ z: s * e / 2, ry: s < 0 ? PI : 0 }, () => { /* face tournée : gorge, bourrelet, creux, bouton */
     const P = o.menue ? [[r * .97, -.02], [r * .86, .14], [r * .52, .10], [r * .40, .22], [r * .16, .24], [0, .30]] : [[r * .985, -.02], [r * .93, .16], [r * .80, .20], [r * .76, .10], [r * .50, .10], [r * .46, .22], [r * .34, .26], [r * .30, .16], [r * .18, .18], [r * .15, .34], [0, .38]];
     f.tour(P, { rx: PI / 2, cotes: q, couleur: c, brille: .95, trait: false, doux: true, ouvert: true });
@@ -30,7 +30,12 @@ const crantee = (f, r, e, n, o) => { o = o || {}; const c = o.couleur || LAITON,
 /* anneau moleté fin autour de y */
 const molete = (f, r, y, h, n, c, b) => { const p = []; for (let i = 0; i < n * 2; i++) { const a = i / (n * 2) * PI * 2, k = i % 2 ? r * .965 : r; p.push([cos(a) * k, sin(a) * k]); } f.prisme(p, h, { axe: 'y', y, couleur: c, brille: b == null ? .9 : b }); };
 const vis = (f, r, o) => f.groupe(o, () => { f.tour([[r, 0], [r, .12], [r * .8, .22], [0, .26]], { cotes: 20, couleur: o.teinte || LAITON, brille: .9 }); f.boite(r * 1.5, .03, r * .22, { y: .245, couleur: '#4a3312', trait: false }); });
-const mou = (fn) => (f, o) => { f.lisse(true); fn(f, o); };
+/* autant de pans que l'œil en voit, pas plus : à 28 pans, l'écart au cercle est d'un tiers de point sur un tube de cent points de large */
+/* G_.loin : la même pièce vue de l'autre bout de la salle (quelques pans, pas de petits détails, un point sur trois aux profils) */ const G_ = { loin: false }, clair = (p) => { if (!G_.loin || p.length < 5) return p; const q = p.filter((_, i) => i === 0 || i === p.length - 1 || i % 2 === 0); return q; };
+const leger = (f) => { if (f._leger) return f; const g = Object.create(f), m = (o, r) => { const n = G_.loin ? (r < .7 ? 4 : r < 2 ? 6 : r < 5 ? 9 : 14) : r < .3 ? 8 : r < .7 ? 12 : r < 1.3 ? 14 : r < 2.6 ? 18 : r < 5 ? 24 : r < 9 ? 26 : 32; return Object.assign({}, o, { cotes: o && o.net ? o.net : Math.min(o && o.cotes || 12, n) }); }; g._leger = true;
+  g.tour = (p, o) => { if (G_.loin && o && o.menu) return g; f.tour(clair(p), m(o, Math.max(...p.map((q) => q[0])))); return g; }; g.cylindre = (a, b, h, o) => { f.cylindre(a, b, h, m(o, Math.max(a, b))); return g; }; g.sphere = (r, o) => { f.sphere(r, m(Object.assign({}, o, { etages: Math.max(4, Math.round(Math.min(o && o.cotes || 12, r < .7 ? 10 : 20) * .5)) }), r)); return g; }; g.boite = (l, h, e, o) => { if (G_.loin) { if (o && o.menu || Math.max(l, h, e) < 1) return g; o = Object.assign({}, o, { biseau: 0 }); } f.boite(l, h, e, o); return g; }; g.prisme = (p, h, o) => { if (G_.loin && p.length > 20) { const k = Math.ceil(p.length / 12); p = p.filter((_, i) => i % k === 0); } f.prisme(p, h, o); return g; }; g.face = (p, o) => { if (!(G_.loin && o && o.menu)) f.face(p, o); return g; }; g.balayage = (L, p, o) => { if (G_.loin && L.length > 5) L = L.filter((_, i) => i === 0 || i === L.length - 1 || i % 2 === 0); f.balayage(L, p, o); return g; };
+  g.tore = (R_, r, o) => { if (G_.loin && r < .2) return g; const q = m(o, R_); if (r < .16) q.tube = 3; else if (!(q.tube < 6)) q.tube = 6; f.tore(R_, r, q); return g; }; g.tube = (p, r, o) => { f.tube(p, r, m(o, r * 1.0)); return g; }; return g; };
+const mou = (fn) => (f, o) => { f.lisse(true); fn(leger(f), o); };
 
 /* ── les parties ── */
 const corps = mou((f) => {
@@ -47,7 +52,7 @@ const corps = mou((f) => {
   /* la potence : un grand C de fonte */
   coulee(f, courbe([[-7.4, 9.6, 1.95, 1.75], [-8.6, 12.0, 1.9, 1.65], [-10.2, 15.0, 1.85, 1.55], [-11.3, 18.4, 1.85, 1.5], [-11.4, 21.8, 1.9, 1.5], [-10.4, 24.8, 1.95, 1.55], [-8.6, 27.0, 1.85, 1.6], [-6.6, 28.1, 1.6, 1.6], [-5.2, 28.5, 1.35, 1.6]], 4), .42, { couleur: FONTE, brille: .42 });
   /* glissière de la platine, devant la colonne */
-  f.boite(3.2, 8.4, 1.5, { y: 6.3, z: -4.5, biseau: .25, couleur: FONTE2, brille: .36 }); f.boite(1.5, 8.2, .8, { y: 6.4, z: -3.6, biseau: .12, couleur: LAITON2, brille: .85 }); for (let i = 0; i < 18; i++) f.boite(1.1, .16, .3, { y: 6.7 + i * .42, z: -3.2, couleur: '#5a3d14', trait: false, menu: true });
+  f.boite(3.2, 8.4, 1.5, { y: 6.3, z: -4.5, biseau: .25, couleur: FONTE2, brille: .36 }); f.boite(1.5, 8.2, .8, { y: 6.4, z: -3.6, biseau: .12, couleur: LAITON2, brille: .85 }); for (let i = 0; i < 11; i++) f.boite(1.1, .22, .3, { y: 6.7 + i * .7, z: -3.2, couleur: '#5a3d14', trait: false, menu: true });
   /* le bras du miroir */
   f.tube([[0, 4.9, -5], [0, 4.7, -2.6], [0, 4.5, -.4]], .62, { cotes: 20, couleur: LAITON2, brille: .85 });
   /* tout ce qui suit est penché avec le tube : +y = le long du tube, depuis le sommet du cône */
@@ -69,7 +74,7 @@ const corps = mou((f) => {
 
 const objectif = (f, i) => { const [anneau, L, r1] = [['#c8402f', 2.75, 1.0], ['#e0b52c', 4.0, .92], ['#3a74c4', 4.62, .92], ['#ecebe4', 4.66, .92]][i], y = -DM; /* dessiné vers le bas depuis le plan de vissage */
   f.tour([[.72, y + .5], [1.02, y + .5], [1.02, y - .12], [.95, y - .2]].reverse(), { cotes: 24, couleur: LAITON, brille: .9 });
-  molete(f, 1.14, y - .62, .5, 22, NICKEL, .85);
+  f.tour([[1.14, y - .62], [1.14, y - .12]], { cotes: 24, couleur: NICKEL, brille: .85, ouvert: true });
   const bas = y - L, c1 = y - .62; f.tour([[.30, bas], [.46, bas + .06], [.52, bas + .28], [.60, bas + .30], [r1 * .80, bas + .85], [r1 * .86, bas + .88], [r1 * .86, bas + 1.18], [r1, bas + 1.24], [r1, c1 - .5 > bas + 1.24 ? c1 - .5 : bas + 1.3], [r1, c1 + .02]], { cotes: 24, couleur: ACIER, brille: .9 });
   f.tour([[r1 + .015, bas + 1.42], [r1 + .015, bas + 1.42 + (L > 3 ? .42 : .3)]], { cotes: 24, couleur: anneau, brille: .3, ouvert: true, trait: false });
   if (L > 3) f.tore(r1 + .005, .022, { y: bas + 2.2, cotes: 24, tube: 3, couleur: '#6a7074', trait: false });
@@ -81,7 +86,7 @@ const revolver = mou((f) => { const b = -DM * cos(TH); /* la calotte tournante, 
 
 const oculaire = mou((f) => { /* origine : haut du tube ; +y vers l'œil */
   f.tour([[1.62, -.1], [1.62, 1.5]], { cotes: 38, couleur: LAITON, brille: 1, ouvert: true }); molete(f, 1.86, 1.4, .8, 40, LAITON2, .95); f.tour([[1.86, 2.2], [1.72, 2.36], [1.66, 2.36]], { cotes: 38, couleur: LAITON, brille: .95 });
-  f.tour([[1.66, 2.3], [1.70, 5.0], [1.86, 5.35], [1.98, 5.6], [1.98, 5.9], [1.82, 6.05], [1.50, 6.0], [1.34, 5.7], [1.28, 5.35], [0, 5.32]], { cotes: 38, couleur: NOIR, brille: .5 }); f.tore(1.71, .03, { y: 3.4, cotes: 38, tube: 3, couleur: LAITON, brille: .9, trait: false }); f.sphere(.12, { y: 1.8, z: 1.84, cotes: 10, couleur: '#5a3d14', trait: false }); });
+  f.tour([[1.66, 2.3], [1.70, 5.0], [1.86, 5.35], [1.98, 5.6], [1.98, 5.9], [1.82, 6.05], [1.50, 6.0], [1.34, 5.7], [1.28, 5.35], [0, 5.32]], { net: 36, couleur: NOIR, brille: .5 }); f.tore(1.71, .03, { y: 3.4, cotes: 38, tube: 3, couleur: LAITON, brille: .9, trait: false }); f.sphere(.12, { y: 1.8, z: 1.84, cotes: 10, couleur: '#5a3d14', trait: false }); });
 const OCU = { y: -DM * cos(TH) + 15.1, r: 1.27, haut: 5.42 };
 
 const platine = mou((f) => { /* origine : centre du dessus */
@@ -90,12 +95,12 @@ const platine = mou((f) => { /* origine : centre du dessus */
   /* console vers la glissière */
   f.boite(4.4, 1.5, 4.2, { y: -2.4, z: -3.6, biseau: .3, p2: 4.8, couleur: FONTE2, brille: .34 }); f.boite(3.7, 2.6, 1.0, { y: -4.2, z: -3.2, biseau: .2, couleur: FONTE2, brille: .34 });
   /* chariot : la crémaillère de laiton sur le bord droit */
-  f.boite(.75, .42, 9.6, { x: 6.1, y: .0, z: .5, biseau: .08, couleur: LAITON, brille: .85 }); for (let i = 0; i < 26; i++) f.boite(.3, .1, .13, { x: 5.72, y: .36, z: -3.8 + i * .34, couleur: '#5a3d14', trait: false, menu: true });
+  f.boite(.75, .42, 9.6, { x: 6.1, y: .0, z: .5, biseau: .08, couleur: LAITON, brille: .85 }); for (let i = 0; i < 14; i++) f.boite(.3, .1, .22, { x: 5.72, y: .36, z: -3.8 + i * .63, couleur: '#5a3d14', trait: false, menu: true });
   f.boite(1.5, 1.5, 1.5, { x: 6.5, y: -1.25, z: 3.6, biseau: .2, couleur: LAITON2, brille: .85 });
   vis(f, .42, { x: -5.4, y: 0, z: 5.2, teinte: ACIER }); vis(f, .42, { x: 5.1, y: 0, z: -4.5, teinte: ACIER }); vis(f, .42, { x: -5.4, y: 0, z: -4.4, teinte: ACIER }); });
 /* les valets suivent la platine ; la lame glisse dessous (elle est en vrai verre : voir plus bas) */
 const valets = mou((f) => { for (const s of [-1, 1]) f.groupe({ x: s * 2.95, z: -2.9 }, () => { f.tour([[.62, 0], [.62, .5], [.48, .62], [.48, .95], [.72, 1.0], [.72, 1.5], [.55, 1.65], [0, 1.68]], { cotes: 32, couleur: NICKEL, brille: .9 });
-    f.groupe({ ry: s * -.10 }, () => f.balayage(courbe([[0, .62], [.9, .66], [2.0, .5], [3.0, .27], [3.7, .22], [4.2, .4]], 3).map(([z, y]) => [0, y, z, -.42 + z * .035, 0, 0, 0, .055, 0]), profilRond(1, 1, .5, 2), { couleur: ACIER, brille: .85 })); }); });
+    f.groupe({ ry: s * -.10 }, () => f.balayage(courbe([[0, .62], [.9, .66], [2.0, .5], [3.0, .27], [3.7, .22], [4.2, .4]], 2).map(([z, y]) => [0, y, z, -.42 + z * .035, 0, 0, 0, .055, 0]), profilRond(1, 1, .5, 2), { couleur: ACIER, brille: .85 })); }); });
 
 const condenseur = mou((f) => { /* origine : dessous de la platine au plus haut, sur l'axe */
   f.tour([[1.9, -3.35], [2.35, -3.3], [2.35, -2.75], [2.05, -2.7], [2.05, -2.35], [2.5, -2.3], [2.5, -1.7], [2.2, -1.62], [2.2, -1.25], [1.7, -.95], [1.25, -.35], [1.05, -.3], [0, -.28]], { cotes: 38, couleur: FONTE2, brille: .5 });
@@ -144,7 +149,7 @@ GR.modele('pc-droit', { nom: 'droit', famille: 'optique', taille: [16, 38, 24], 
 
 /* ── ce que chaque commande fait bouger ──  c[id].valeur() ; poser(partie, pose) */
 const MODES = ['clair', 'ph1', 'ph2', 'ph3', 'sombre', 'oblique'];
-PC.machines = PC.machines || {}; PC.machines.crantee = crantee;
+PC.machines = PC.machines || {}; PC.machines.crantee = crantee; PC.machines.outils = { profilRond, courbe, coulee, ruban, molete, vis, mou, crantee, G_ };
 const D = PC.machines.droit = {
   modele: 'pc-droit', TH, PLAT, OCU, LAMPE, T0,
   /* centre et axe de chaque prise dans le repère de la machine ; rayon de saisie en cm */

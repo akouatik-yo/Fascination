@@ -1,0 +1,35 @@
+<!doctype html><html lang="fr"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
+<title>Repaire</title>
+<style>html,body{margin:0;height:100%;overflow:hidden;background:#0d0a12;touch-action:none;-webkit-user-select:none;user-select:none}canvas{display:block;width:100vw;height:100vh;height:100dvh;touch-action:none}</style>
+<canvas id="c"></canvas>
+<script src="../refuge/vendor/three.min.js"></script>
+<script src="pc-base.js"></script><script src="pc-plan.js"></script>
+<script src="../fracas/fc-rendu-encre.js"></script><script src="pc-verres.js"></script>
+<script src="pc-fou-decor.js"></script><script src="pc-fou-machines.js"></script><script src="pc-fou-creatures.js"></script><script src="pc-fou-melangeur.js"></script>
+<script>
+(function () {
+  'use strict';
+  window.VOYAGES_PREPARE = { scene: 'repaire', fait: 0, total: 2 };
+  window.erreurs = []; addEventListener('error', (e) => erreurs.push(e.message));
+  const toile = document.getElementById('c'), gl = new THREE.WebGLRenderer({ canvas: toile, antialias: true, alpha: false, preserveDrawingBuffer: /[?&]essai/.test(location.search), powerPreference: 'high-performance' });
+  const dpr = Math.min(1.5, devicePixelRatio || 1);
+  gl.setPixelRatio(dpr);
+  const rep = PC.fou.creer({ gl, base: '' });
+  const taille = () => { gl.setSize(innerWidth, innerHeight, false); rep.taille(innerWidth, innerHeight, dpr); };
+  addEventListener('resize', taille); taille();
+  const pos = (e) => { const r = toile.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
+  let doigt = null;
+  toile.addEventListener('pointerdown', (e) => { if (doigt != null) return; doigt = e.pointerId; try { toile.setPointerCapture(e.pointerId); } catch (x) {} rep.pointeur('bas', ...pos(e)); });
+  toile.addEventListener('pointermove', (e) => { if (e.pointerId === doigt || (doigt == null && e.pointerType === 'mouse')) rep.pointeur('bouge', ...pos(e)); });
+  const fin = (e) => { if (e.pointerId !== doigt) return; doigt = null; rep.pointeur('haut', ...pos(e)); };
+  toile.addEventListener('pointerup', fin); toile.addEventListener('pointercancel', fin);
+  window.rep = rep; window.gl = gl;
+  rep.pret.then(() => {
+    VOYAGES_PREPARE = null; window.pret = true;
+    if (/[?&]essai/.test(location.search)) return; /* les essais avancent le temps eux-mêmes */
+    let t0 = performance.now();
+    const boucle = (t) => { requestAnimationFrame(boucle); const dt = Math.min(.1, Math.max(0, (t - t0) / 1000)); t0 = t; rep.pas(dt); rep.dessiner(); };
+    requestAnimationFrame(boucle);
+  });
+})();
+</script></html>

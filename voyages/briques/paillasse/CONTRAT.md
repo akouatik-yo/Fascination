@@ -2,26 +2,10 @@
 Globale unique `PC`, préfixe `pc-`, scripts classiques, hors ligne, `construire.mjs` → `paillasse-autonome.html`. Unités : **centimètres, secondes, radians** ; y vers le haut, x à droite, z vers le spectateur ; origine au sol, au centre de l'îlot. Les choix du commanditaire priment.
 **Hors périmètre** : textes, fiches, explications, tutoriels, menus. On pose seulement des identifiants stables (§ 4.1).
 
-**Prouvé sur banc** (`S/labo/P/banc.html`, `banc.cjs`, image `b2.png` ; navigateur sans carte graphique, donc AUCUNE valeur de fluidité pour la tablette) : dans UN seul contexte WebGL, sans erreur GL, `gr-rendu.js` chargé tel quel avec notre pièce à la place du grenier, l'optique de Microcosmes dessinée dans une texture de la scène, et la pluie d'or du Laboratoire dans un ballon de verre tourné en 3D.
+**Prouvé sur banc** (`S/labo/P/banc.html`, `banc.cjs`, image `b2.png` ; navigateur sans carte graphique, donc AUCUNE valeur de fluidité pour la tablette) : dans UN seul contexte WebGL, sans erreur GL, `gr-rendu.js` chargé tel quel avec notre pièce à la place du grenier, l'optique de Microcosmes dessinée dans une texture de la scène, la pluie d'or du Laboratoire dans un ballon de verre tourné en 3D (`b2.png`), l'encre de Fracas (`b3.png`), et la pièce entière du § 6 avec ses murs peints (`plan.html`, **`plan1.jpg`** : huit vues à comparer aux images de conception ; `verres.jpg` : verres superposés).
 
-## 0. Images à demander (à transmettre tout de suite)
-Le commanditaire les fait générer lui-même. Rien pour les machines ni la verrerie : elles sont en 3D. **Aucun mot, aucune lettre lisible, aucun visage de personne, aucune marque** dans aucune image. Fond uni magenta `#ff00ff` pour tout ce qui se détoure, objets entiers, séparés, un par case, sans ombre portée au sol. Dossier `paillasse/images/`. Style « labo » = dessin à plat en deux ou trois tons, trait fin brun foncé, lumière douce venant de la gauche (celui des images du Grenier, plus posé). Par ordre d'utilité :
-
-| N° | Fichier | Contenu | Usage |
-|---|---|---|---|
-| 1 | `pc-micro-a.webp`, `-b`, `-c` : trois planches 2 × 2, cases carrées de 1 000 px au moins, bord à bord, sans fond magenta | **RÉALISTE, photographie de microscope** (surtout pas dessinée). a (champ clair, bleu au lactophénol) : Penicillium et ses pinceaux de spores ; Aspergillus et sa tête ronde ; Rhizopus et ses boules noires au bout des tiges ; Botrytis en grappes. b : Cladosporium brun en chaînettes ; Fusarium et ses spores en croissant ; bacilles colorés au Gram, violets, en chaînes ; coques colorées au Gram, violettes, en grappes. c (microscope à balayage, gris) : Penicillium ; Rhizopus ; Aspergillus ; levures bourgeonnantes | Un prélèvement de l'étuve sous les microscopes. **Rien n'existe aujourd'hui** : seule vraie lacune du module. Exactitude à relire une par une |
-| 2 | `pc-attente.webp`, 2048 × 1280 | Le labo foisonnant vu en coupe, style labo : verrière, plantes, paillasse, étuve, cuisine au fond, étagère entrouverte sur un repaire vert et violet plein d'éclairs ; personne, mais une blouse, une tasse qui fume, une radio. Verrerie transparente | Écran d'attente, et cible d'ambiance pour tous les auteurs |
-| 3 | `pc-verriere.webp`, 2048 × 2048, 2 × 2 | Le même paysage quatre fois, style labo, sans repère de lieu : toits, jardin botanique, collines. Matin clair ; soir doré ; nuit ; neige | Derrière la verrière (format déjà lu par le nuanceur du Grenier : `uVue`) |
-| 4 | `pc-affiches.webp`, 6 × 5, cases 3:4 | 30 planches murales sans mot : coupe de fleur, de volcan, d'œil, d'oignon, de champignon, de ruche ; squelette de baleine, de chauve-souris ; scarabées, papillons, coquillages, fougères, cristaux, flocons ; phases de la lune, constellations, système solaire ; nuages ; montgolfière, scaphandre, machine à vapeur, engrenages, prisme et arc-en-ciel, aimant et limaille, goutte d'eau grossie, tardigrade, diatomées, radiolaires, feuille et stomates, arbre et racines | Murs du labo, du couloir, de la cuisine |
-| 5 | `pc-papiers.webp`, 6 × 5 | 30 papiers posés ou punaisés : 4 pages de carnet avec croquis et gribouillis illisibles, page tachée de café, papier millimétré avec courbe, 2 buvards tachés, croquis de flacons, filtre plissé séché, papier pH déroulé, 3 photos instantanées (moisissure, chat, éclipse), 2 enveloppes, 3 timbres exotiques, plan plié, liste cochée illisible, fleur pressée, plume collée, billet froissé, avion de papier, papillon adhésif, étiquette de valise, carte à jouer, partition tachée, dessin d'enfant de volcan | Traces : tableau, paillasse, porte, étagère |
-| 6 | `pc-craie.webp`, 4 × 4, fond NOIR uni | 16 dessins à la craie blanche et de couleur : molécule, ballon qui déborde, microscope, montage de distillation, courbe, spirale, soleil, champignon, chat, éclair, étoile, engrenage, cube en perspective, vague, plan de l'étagère qui pivote, bonhomme explosé | Ardoise du mur (additif : le noir disparaît) |
-| 7 | `pc-etiquettes.webp`, 6 × 5 | 30 étiquettes anciennes sans mot, cadre orné et petit dessin : goutte, flamme, lune, soleil, étoile, feuille, citron, chou, œuf, abeille, coquillage, cristal, plume, serpent, corbeau, œil, main, clé, ancre, montagne, vague, nuage, éclair, champignon, papillon, grenouille, cœur, couronne, losange de danger vide, tête de mort souriante | Collées sur flacons et bocaux 3D ; aident à reconnaître sans lire |
-| 8 | `pc-dos-livres.webp`, 10 × 3, cases étroites 1:4 | 30 dos de vieux livres, cuir et toile, dorures et petits motifs, sans mot ; l'un, vert, porte un éclair | Étagère pivotante ; le livre à l'éclair est le levier |
-| 9 | `pc-fou-objets.webp`, 6 × 5 | **Style BD : encre épaisse, ombres noires, couleurs fortes.** Ce qui flotte DANS les bocaux (jamais le bocal) : poisson à lunettes, pieuvre minuscule, œil de peluche, dent géante, chaussette vivante, cornichon à moustache, cerveau en gelée, tétard à trois queues, pantoufle, étoile de mer endormie, ampoule qui rêve, escargot à hélice ; et sur les étagères : coucou détraqué, crâne de plâtre à perruque, gant de caoutchouc gonflé, réveil fondu, canard de bain à casque, plante carnivore en pot, téléphone à tentacules, chapeau brûlé qui fume, trophée d'aspirateur, tirelire à dents, boussole folle, casque à antennes, marionnette de squelette, tourte qui respire, bougie noire, cactus à nœud, bobine de fil électrique, boîte marquée d'un œil | Figurines plates du repaire ; bocaux et supports en 3D |
-| 10 | `pc-fou-poses.webp`, 6 × 4 | Style BD. Ligne 1 : une plante en pot susceptible, 6 humeurs (calme, vexée, offensée, boudeuse de dos, flattée, furieuse). Ligne 2 : une moisissure verte et duveteuse joueuse d'échecs, 6 attitudes (réfléchit, hésite, avance un pion, triomphe, triche, s'endort). Ligne 3 : 6 paires d'yeux, regard droit, ouvertes ou mi-closes. Ligne 4 : six bouffées de fumée à tête comique | Anciennes expériences animées |
-| 11 | `pc-cuisine.webp`, 6 × 4 | Style labo, sans marque ni mot : paquets et boîtes vus de face (sucre, sel, farine, fécule, bicarbonate, levure, raisins secs, comprimés effervescents), torchon à carreaux, gant de four, dessins d'enfant aimantés, calendrier à images, coq en faïence, bouquet, panier, planche à découper, corbeille de citrons, chou rouge, boîte à œufs, minuteur, balance ancienne, horloge, rideau, plaque émaillée | Cuisine : étiquettes sur volumes 3D et objets plats du mur |
-
-Onze demandes, 13 images. Les n° 1, 2 et 3 d'abord. Le module se construit sans les attendre : aplats et formes simples à la place, mêmes noms de cases dans `images/pc-images.json` (`{ fichier, cases: [c, l], ordre: [ids] }`, comme au Grenier), embarquées par `images-en-js.mjs`.
+## 0. Images
+Les demandes sont dans `S/labo/DEMANDE-IMAGES.md`, les images reçues dans `S/labo/images/` (elles FONT FOI) et `paillasse/images/*.webp` (prêtes à poser). **Un manque, à demander : douze photographies RÉALISTES au microscope** (surtout pas dessinées), sans lesquelles un prélèvement de l'étuve ne va qu'à la loupe. Trois planches 2 × 2 bord à bord, cases d'au moins 1 000 px, sans texte ni échelle : `micro-a` (champ clair, bleu au lactophénol) Penicillium et ses pinceaux de spores, tête ronde d'Aspergillus, boules noires de Rhizopus au bout des tiges, grappes de Botrytis ; `micro-b` Cladosporium brun en chaînettes, spores en croissant de Fusarium, bacilles violets en chaînes, coques violettes en grappes ; `micro-c` (balayage, gris) Penicillium, Rhizopus, Aspergillus, levures bourgeonnantes. Champs réels dans PAPIER § 4 ; exactitude à relire une par une. Planches détourées : cases dans `images/pc-images.json` (`{ fichier, cases: [c, l], ordre }`), tout embarqué par `images-en-js.mjs`.
 
 ## 1. Inventaire du réemploi
 On CHARGE ces fichiers depuis leur dossier. « Tel quel » = pas une ligne à changer.
@@ -63,8 +47,9 @@ Le nuanceur n'est pas en cause : le même droit s'est compilé en 675 ms sur le 
 - Fixe : `V.lot(nom, { visible: (oeil) => … }).mettre(cle, { solide, m, couleurs })`. Mobile : `V.poserObjet`, puis `V.bouger(id, partie, { rx, ry, rz, x, y, z })`. Les deux donnent trait, ombre et cel shading sans rien écrire.
 - `GR.PIECE.bornes` se MUTE (jamais remplacé) quand on passe au couloir, à la cuisine ou au repaire : la caméra s'y tient ; puis `V.ombresSales = true`.
 - Ombre fine : la carte de table du Grenier couvre x −124…124, y 62…112, z −69…69. **L'îlot est placé exactement dessous.** Ailleurs, l'ombre est plus grossière.
+- **Pas d'ombre du toit** : la carte d'ombre s'arrête à y 250 ; toit et charpente n'assombrissent rien, seule la projection de la vitre fait la tache de soleil. C'est voulu, le labo est clair.
 - Lampes : 5 au plus dans le nuanceur, `V.lampes` (celles du Grenier) est vidé puis rempli par nous. Une réaction lumineuse prend une lampe.
-- Tons : le blanc sature vite (vu sur le banc). Blancs peints entre `#cfcabb` et `#ddd8cb`, et `pc-rendu.js` réécrit `V.U.uTonJour/uTonOmbre/uTonSoleil/uFond` après chaque `V.regler` (jour plus neutre, ombre bleutée : le grenier est chaud, le labo est clair).
+- Tons : le blanc sature vite (vu sur le banc). Blanc de faïence `#dedbd0` au plus clair, et `pc-rendu.js` réécrit `V.U.uTonJour/uTonOmbre/uTonSoleil/uFond` après chaque `V.regler` (jour plus neutre, ombre bleutée : le grenier est chaud, le labo est clair).
 - « Plus posé » : trait `V.U.uTrait` plus fin (1,25 au lieu de 1,6) ; pas d'objet qui rebondit ni se tortille ; `f.lisse(true)` et 28 côtés au moins sur tout ce qui est tourné (à 20 côtés non lissés, on voit les pans sur le banc).
 
 ### 3.2 La toile prêtée : un seul contexte
@@ -75,7 +60,8 @@ Le nuanceur n'est pas en cause : le même droit s'est compilé en 675 ms sur le 
 **Ce que coûterait un contexte par moteur** (à éviter) : une copie `texImage2D(canvas)` par moteur et par image, soit pour la nappe des réactions 2 à 2,4 millions de points ; la mémoire de chaque contexte ; aucune profondeur commune, donc plus de verre devant et derrière. Restent à part, faute de pouvoir faire autrement : `FLAMME` (bec allumé) et `CUB_LUM` (à la demande). Total : 3 contextes au pire, 1 d'ordinaire.
 
 ### 3.3 La nappe des réactions (liquides, mousses, flammes, fumées)
-Un seul moteur `LBFX`, dessiné dans une cible à fond transparent, collée sur un plan VERTICAL du monde à la profondeur de la rangée active (`z = PC.nappe.z`). Les coordonnées de LBFX sont celles de ce rectangle (`PC.nappe.versNappe(x, y)`, `versMonde`), pas celles de l'écran : la caméra peut bouger, tout reste collé aux verres.
+Un seul moteur `LBFX`, dessiné dans une cible à fond transparent, collée sur un plan VERTICAL du monde qui passe par le récipient actif. Les coordonnées de LBFX sont celles de ce rectangle (`PC.nappe.versNappe(x, y, z)`, `versMonde`), pas celles de l'écran.
+- **Ce plan tourne avec la caméra** (autour de la verticale, toujours face à l'œil) et chaque récipient est reprojeté à chaque image par `majRecipient`. Essayé avec un plan fixe : à ± 0,35 rad, le liquide se resserre de 6 % et laisse un jour contre le verre (`S/labo/P/nappe.jpg`). Face à l'œil, un verre tourné garde la même silhouette, donc le liquide aussi. Pendant une réaction, la caméra ne dépasse pas ± 0,35 rad ; hausse entre 0 et 0,25 rad.
 - `PC.nappe.cadrer({ x0, y0, l, h, z })` : 100 × 62 cm à l'ouverture, 140 × 88 au plan large, 60 × 37 de près. On ne recadre que si rien ne vole ; sinon on attend 0,6 s au plus.
 - **Ordre d'une image** : 1. sujets modifiés (une image d'optique OU de moisissure par image) ; 2. LBFX `etape` + `dessiner` s'il est actif ; 3. `V.dessiner(dt)` ; 4. dos des verres ; 5. la nappe (alpha prémultiplié, profondeur testée) ; 6. face des verres : trait, liseré, reflet de la verrière ; 7. étiquettes et objet tenu.
 - Le verre est à nous : profil tourné (`[[rayon, y]…]`), 48 côtés, nuanceur propre (bord sombre, reflet franc, presque rien au milieu). **Le même profil** donne la paroi 3D et le `profil` de LBFX (rangées `{ y, xg, xd }` du haut vers le bas, retrait de 1,5 mm) : le liquide touche le verre par construction.
@@ -126,10 +112,12 @@ Toucher bref (< 250 ms, < 10 px) : s'il n'y a qu'une action, elle se fait ; sino
 ## 5. Fichiers et auteurs (un seul auteur par fichier)
 | Rôle | Fichiers | Vague |
 |---|---|---|
+| **Plan** (données) | `pc-plan.js` : catalogue, poses, vues, enveloppe, ébauches, calage des peintures ; chacun y change la pose de SES objets, une ligne à la fois | fait |
 | **A socle et rendu** | `pc-base.js` (bus, ids, objets, état), `pc-ids.js`, `pc-piece.js` (la pièce, § 6), `pc-prise.js`, `pc-rendu.js` (tons, caméra, ordre d'une image, repaire), `index.html`, `construire.mjs` | 1 |
 | **B optique** | `pc-facade.js`, `pc-sujets.js` (chargement, parade § 2), `pc-optique.js`, `pc-plongee.js`, `pc-mac-optique.js` (les cinq appareils 3D), `essais-optique.mjs` | 1 (droit seul), 2 |
 | **C réactions** | `pc-verres.js`, `pc-nappe.js`, `pc-reactions.js`, `pc-ouverture.js`, `pc-experiences.js`, `essais-reactions.mjs` | 1 (ouverture), 2 |
-| **D lieu** | `pc-decor-labo.js`, `pc-decor-cuisine.js`, `pc-mac-paillasse.js` (bec, balance, agitateur, hotte, centrifugeuse, évier), `pc-traces.js` | 2 |
+| **D1 bois et murs** | `pc-decor-bois.js` (enveloppe, charpente, verrière, galerie, bibliothèque, porte, table et leurs objets), `pc-murs.js` (murs peints, toile du dehors) | 2 |
+| **D2 objets et plantes** | `pc-decor-objets.js` (îlot, sol, plafond, plantes, petits objets de paillasse), `pc-mac-paillasse.js` (hotte, bec, balance, agitateur), `pc-traces.js`, `pc-decor-cuisine.js` | 2 |
 | **E étuve** | `pc-mac-etuve.js`, `pc-etuve.js`, `pc-cultures.js` (travailleur), `cuire-etuve.mjs` → `pc-etuve-cuite.js` | 2 |
 | **F savant fou** | `pc-fou-decor.js`, `pc-fou-machines.js`, `pc-fou-melangeur.js`, `pc-fou-experiences.js` | 2 |
 | **G main et son** | `pc-gestes.js`, `pc-commandes.js`, `pc-sons.js`, `pc-coquille.js` (retour, son, plein écran, rien d'autre) | 2 |
@@ -138,54 +126,83 @@ Globales réservées : `PC` (la nôtre), `GR`, `FC`, `MC`, `MCP`, `MCSON` (faça
 **Ordre de chargement** : three ; qualite, socle, son, travailleur ; `gr-forme` ; `pc-base`, `pc-ids`, `pc-piece` ; `gr-rendu` ; `fc-rendu-encre` ; echantillon, especes ; `pc-facade` ; `mc-glsl, mc-optique, mc-images, mc-vivant, cu-cellules-sim, cu-cellules-rendu, mc-cultures, mc-scenes, mc-droit, mc-inverse, mc-stereo, mc-meb, mc-met` ; `gl`, `lb-chimie-*`, `lb-experiences`, `lb-fx-*` ; `cu-moisi-especes, cu-moisi-sim, cu-glsl, cu-rendu, cu-bacteries-*` (sans la station) ; `pc-prise`, `pc-rendu` ; les autres `pc-*` ; `pc-coquille`.
 **Cultures.** Travailleur : la source de `cu-moisi-especes.js` + `cu-moisi-sim.js` est mise en chaîne par `construire.mjs` (comme `mc-glsl.js`). `cuire-etuve.mjs` fait vieillir les boîtes dans Node et enregistre `S.instantane()` compressé (gzip + base64, `DecompressionStream`) : l'étuve est vivante à la première image, puis le travailleur `restaurer` et continue. Grille 256² pour la boîte regardée, 128² ou cadence réduite pour les autres (E mesure).
 
-**Budget (tablette, 40 i/s au moins partout, 30 jamais franchis)** : vue immobile : décor gardé, 60 appels ; vue qui bouge : 180 000 triangles, 160 appels ; tous les lots : 400 000 triangles ; une machine d'optique 6 000 à 14 000, un verre 3 000, étuve 9 000 ; processeur 8 ms par image ; textures 180 Mo ; une seule cible 16 bits plein cadre (la nappe, qualité `moyenne`, libérée dans les autres lieux) ; aucune tâche de plus de 50 ms après la préparation. Qualité par `QUALITE`, trois niveaux. Rendu de la nappe à l'arrêt : si aucun récipient n'est actif depuis 2 s, elle n'est plus redessinée.
+**Budget (tablette, 40 i/s au moins partout, 30 jamais franchis)** : vue immobile : décor gardé, 60 appels ; vue qui bouge : 200 000 triangles, 160 appels ; une machine d'optique 6 000 à 14 000, un verre 700 au décor et 3 000 en main ; processeur 8 ms par image ; textures 180 Mo ; une seule cible 16 bits plein cadre (la nappe, qualité `moyenne`, libérée dans les autres lieux) ; aucune tâche de plus de 50 ms après la préparation. Qualité par `QUALITE`, trois niveaux. Si aucun récipient n'est actif depuis 2 s, la nappe n'est plus redessinée.
 
-## 6. La pièce (plan coté, cm)
-Labo : x −400…400, z −280…300, plafond 300. `GR.PIECE.bornes = { x0: −400, x1: 400, z0: −280, z1: 300, bas: 100, haut: 300, xPlat: 266, pente: 1.4925 }` ; `plafond(x)` : 300, et `100 + (x + 400) × 1.4925` quand x < −266 (mur droit vertical).
-**Verrière** dans la pente de GAUCHE (c'est ce que sait éclairer le nuanceur du Grenier) : `lucarne = { z0: −230, z1: 230, y0: 104, y1: 288, carreaux: [8, 3] }`. Soleil `normaliser(−.80, .50, .20)` : à 10 h, la tache des carreaux couvre les deux tiers gauches de l'îlot. Mur de devant (z 300) invisible quand l'œil est derrière lui.
-
+## 6. La pièce (calée le 25/12 à 13 h 45 sur les images et sur les murs peints)
+Cibles : `labo-0-piece.jpg` (vue `piece`), `labo-1-ouverture.jpg` (`ouverture`), `labo-2-microscope.jpg` (`optique`), `labo-3-repaire.jpg`. **Tout est en données dans `pc-plan.js`** : `PC.PLAN.piece()` rend l'objet à mettre dans `GR.PIECE`, `.enveloppe(f)` bâtit les murs, le toit, la charpente, la galerie et la table, `.vues`, `.poses`, `.murs`. En cas d'écart avec ce texte, le fichier gagne.
+**Volume** : x −300…300, z −260…300 (mur de devant ouvert). Bord gauche du toit y 226, faîte x 148, y 564, bord droit y 449, pente .755 des deux côtés.
+`bornes = { x0: −300, x1: 300, z0: −260, z1: 300, bas: 226, haut: 564, xPlat: −100, pente: .755 }` ; `lucarne = { z0: −180, z1: 300, y0: 236, y1: 420, carreaux: [7, 3] }` ; `soleil = normaliser(−.40, .80, .22)`. Sous la pente vitrée, vitrage DROIT (y 88 à 226) : le nuanceur ne sait pas en projeter le soleil, sans gravité.
 ```
- z −620 ┌───────────── REPAIRE (x 110…430, plafond 260) ─┐
- z −290 └──────────────────────────┤fente├───────────────┘
- z −280 ┌ MEB ───── MET ─ tableau ─ ÉTUVE ─ ÉTAGÈRE ─ hotte ┐
-        │ −330…−180  −150…−70  −55…5   20…120  170…290  305…400│
- verrière                                                  porte│→ COULOIR z −40…60 → CUISINE
-        │ TABLE OPTIQUE        ┌── ÎLOT ──┐                     │   x 400…620            x 620…960
-        │ x −398…−328          │−120…120  │        porte-manteau│                        z −190…190
-        │ z −170…190, y 82     │z −42…42  │            z 110    │
- z 300  └───────────────────────────  œil  ────────────────────┘
+ z −260 ┌ classeur · CONSOLE + COLONNE · ardoise · ÉTUVE 2 portes ┐       galerie en L, plancher y 230
+        │ −288       −236 … −74          −89…25    44…154   échelle│HOTTE   z −225…−135   (mur DROIT)
+ vitrage│                                                  180     │BIBLIOTHÈQUE z −118…−8  = elle pivote
+ et     │ TABLE DE CHÊNE         ┌ ÎLOT ┐ tourné de −.35          │PORTE   z 12…102  → couloir
+ pots   │ x −240…−140            │216×78│                        │commode z 167…281
+        │ z 40…230               └──────┘   coffre, marchepied    │
+ z 300  └────────── œil (0, 200, 330) ────────────────────────────┘
 ```
-| Élément | Place | Notes |
+| Élément | Place (cm) | Notes |
 |---|---|---|
-| Îlot | x −120…120, z −42…42, dessus y 92 | faïence blanche à carreaux, chant de bois, tiroirs et portes de bois dessous ; évier x 88…116 ; robinet à gaz. Rangée de travail z = 0 (la nappe) ; deux gradins de flacons z −35, hauts de 12, aux bouts seulement (x −117…−67 et 44…84) : le milieu reste ouvert, sinon ils cachent la pièce ; devant (z 20…42) rien de plus haut que 6 cm |
-| Table optique | x −398…−328, z −170…190, y 82 | chêne ; loupe z 140, droit z 60, inversé z −30, porte-lames z −100 |
-| MEB | x −330…−180, z −280…−200 | console et colonne, haut de 165, écran à y 118 |
-| MET | x −150…−70, z −280…−205 | colonne de 225, hublot à y 105 |
-| Tableau d'ardoise | x −55…5, y 110…190, z −279 | mots et schémas griffonnés (dessins) |
-| Étuve | x 20…120, z −280…−208, haut 185 | porte vitrée intérieure, porte pleine ; trois clayettes y 60, 100, 140 |
-| Étagère pivotante | x 170…290, z −280…−248, haut 235 | pivot en x 170, ouverture 105° en 1,6 s ; bocaux, livres, crâne de plâtre ; le levier est un livre |
-| Hotte | x 305…400, z −280…−200 | vitre coulissante, y 90…220 |
-| Couloir | x 400…620, z −40…60, haut 215 | patères, affiches, lumière chaude au bout |
-| Cuisine | x 620…960, z −190…190, haut 250 | plan de travail contre le mur z −190, y 90 ; fenêtre fausse peinte à droite ; table au centre |
-| Repaire | x 110…430, z −620…−290 | établi x 150…390, z −470…−400, y 88 ; rangée de travail z −430 |
-| Plantes | fougères pendues à y 200 (z −120, 90), pots au bout de la table optique, lierre au montant | la seule chose qui bouge toute seule : `souple` |
+| Îlot | centre 0, 0, `ry −.35`, 216 × 78, dessus y 92 | faïence, chant et tiroirs de chêne, poignées de laiton ; barre à torchon au bout droit. `PC.PLAN.ilot.versMonde(x′, z′)` ; rangée de travail z′ = 0. **Libre pour le doigt : x′ −55…55, z′ −22…39** |
+| Table de chêne | x −240…−140, z 40…230, dessus y 82 | droit (−196, 82, 96) `ry 1.15` ; loupe (−172, 82, 58) ; inversé (−208, 82, 178) ; boîte de lames, carnets, flacons. **Libre : x > −165** |
+| Console et colonne | x −236…−74, z −251…−181 | un seul meuble : écran vert et pupitre = `app:meb` (x < −158) ; colonne haute de 205 et second écran = `app:met` |
+| Classeur vert, ardoise | x −288…−248 ; x −89…25, y 107…193 | le classeur est le tiroir d'échantillons |
+| Étuve | x 44…154, z −258…−188, haut 195 | deux portes ambrées, cinq clayettes, bandeau en haut |
+| Échelle | (194, 0, −112) → (194, 240, −186) | vers la galerie |
+| Hotte | mur droit, x 215…300, z −225…−135, haut 150 + conduit | cage de verre, meuble bas |
+| Bibliothèque | mur droit, x 262…300, z −118…−8, haut 206 | pivote autour de z −8, 105° en 1,6 s, sur le repaire |
+| Porte | mur droit, z 12…102, haut 205 | couloir x 300…500 ; cuisine x 500…840, z −130…240, haut 250 |
+| Galerie | plancher y 230, rive y 210…230 ; fond z −260…−186 ; droite x 226…300 | rambarde de 85 à barreaux tournés |
+| Charpente | entraits y 403…420 en z −70, 130, 296 | pas de poinçon devant l'horloge peinte |
+| Rebord des plantes | x −300…−272, y 88, z −180…230 | quatorze pots, lierre sur le montant du coin |
 
-**Vues** (`V.camera.viser` : cible x, y, z ; dist ; az ; el ; champ)
+**Vues** (cible x, y, z ; dist ; az ; el ; champ) :
 | Vue | cible | dist | az | el | champ |
 |---|---|---|---|---|---|
-| `ouverture` | −4, 114, 0 | 104 | .34 | .17 | 44 (verrière à gauche, étuve à droite, la pièce entre les deux) |
-| `paillasse` | 0, 112, 0 | 136 | 0 | .16 | 38 |
-| `pres` | l'objet, y + 10 | 62 | 0 | .12 | 34 |
-| `piece` | −20, 112, −60 | 470 | .10 | .15 | 46 |
-| `optique` (droit) | −352, 100, 44 | 80 | 1.30 | .16 | 38 (la machine au tiers gauche, devant le ciel ; l'image au tiers droit) |
-| `meb`, `met` | −250, 104, −240 ; −110, 112, −240 | 265 | .06 | .08 | 38 |
-| `etuve`, puis `clayette` | 70, 96, −208 ; 70, y clayette + 4, −245 | 158 ; 74 | 0 ; .1 | .04 ; .38 | 54 ; 36 (l'œil reste DERRIÈRE l'îlot, z < −46 ; non vérifié en image) |
-| `etagere` | 228, 118, −262 | 330 | −.14 | .05 | 40 |
-| `cuisine` | 780, 104, −150 | 210 | .22 | .16 | 40 |
-| `repaire` | 270, 118, −430 | 250 | 0 | .10 | 42 |
-Le couloir se passe en travelling (1,8 s) ; la cuisine et le repaire sont des lots invisibles ailleurs.
-Six de ces vues ont été vérifiées en volumes simples dans le vrai rendu (`S/labo/P/piece.html`, `planche.jpg`) : 53 000 triangles, 6 appels à vide.
-**Lumière** : heure 10 par défaut, fixe (pas de réglage). Tons essayés et bons pour un labo clair : `uTonJour` 1.03, 1.02, .99 ; `uTonOmbre` .90, .92, .95 ; `uTonSoleil` 1.12, 1.08, .98 ; `uFond` .62, .66, .68 ; avec ceux du Grenier, tout est gris. Deux défauts vus, à traiter par A : un coin clair en haut du mur droit (hors de la carte d'ombre = éclairé) et un fil de lumière oblique sur le mur du fond (bord de la vitre projetée). Le motif `carreaux` est un tissu écossais, pas un carrelage : tracer les joints de faïence en géométrie, ou parquet. Lampes : lampe d'architecte de l'îlot, fond de l'étuve (ambre), couloir (chaud), écran du MEB, une libre pour la réaction. Repaire : une ampoule nue verte, les éclairs, la braise.
+| `piece` | 33, 176, 2 | 330 | −.10 | .075 | 66 |
+| `ouverture` | −12, 125, 0 | 84 | −.04 | .02 | 74 |
+| `paillasse` | 0, 108, 0 | 104 | −.35 (face à l'îlot) | .20 | 46 |
+| `optique` | −168, 110, 84 | 92 | −.12 | .10 | 52 (machine au tiers gauche, disque au tiers droit) |
+| `meb`, `met` | −200, 108, −215 ; −118, 118, −215 | 150 | .05 | .10 | 50 |
+| `etuve`, `clayette` | 99, 100, −190 ; 99, y + 4, −200 | 172 ; 78 | .50 ; .1 | .14 ; .30 | 60 ; 40 (l'œil passe derrière l'îlot) |
+| `etagere` | 262, 108, −63 | 235 | −1.5 | .06 | 52 |
+| `galerie` ; `cuisine` | 120, 296, −240 ; 690, 104, −90 | 250 ; 210 | .15 ; .2 | −.02 ; .16 | 50 ; 46 |
+
+Lumière : tons essayés pour ces images : `uTonJour` 1.02, 1.0, .95 ; `uTonOmbre` .84, .80, .80 ; `uTonSoleil` 1.13, 1.08, .95 ; `uFond` .80, .76, .66. Lampes : étuve (70, 110, −120, rayon 150), couloir (420, 120, 57, rayon 190 : son rond se voit sur le mur, à adoucir), écran vert, une libre pour la réaction. Motif `carreaux` du Grenier = tissu écossais ; la faïence se trace en géométrie. Heure fixe.
+
+### 6.1 Les murs peints (images de 1248 × 832 px, `PC.PLAN.murs`)
+| Image | Repères relevés (pixels) | Pixel d'un point du mur | Morceaux utiles, en cm |
+|---|---|---|---|
+| `mur-fond` | sol 796 ; dessus de la poutre 425 = galerie 230 ; poteau gauche 60 ; joint d'étagère 1074 | u = 60 + (x + 300) × 1,69 ; v = 796 − y × 1,613 (px 60…1074 × 0…796) | bas : x −300…300, y 0…230 ; haut : (−226, 230) (300, 230) (300, 409) (185, 493) (112, 493) |
+| `mur-droit` | sol 790 ; poutre 388 = 230 ; bord du toit 103 = 393 ; mur nu 624…762 = porte | u = 139 + (z + 260) × 1,748 ; v = 790 − y × 1,748 (px 139…1118 × 103…790) | tout le mur sauf la porte : z −260…12 et 102…300, y 0…393 ; dessus de porte y 205…393 |
+| `verriere` | horizon 474 = y 150 | toile à x −700 : u = (z + 1 500) / 1,923 ; v = 474 − (y − 150) / 1,923 | z −2 700…900 (répétée en miroir au-delà de −1 500), y −538…1 050, puis ciel étiré jusqu'à 2 600 |
+| `mur-cuisine` | bas de la crédence 590 = plan de travail 90 | u = (x − 500) × 3,67 ; v = 590 − (y − 90) × 3,67 | mur z −130 : x 500…840, y 24…250 |
+| `mur-repaire` | arêtes 95 et 1155 ; bas 832 = 0 | 212 px par mètre : u = 625 + x × 212 ; v = 832 − y × 212 | plan droit x −2,5…2,5, y 0…3,9 à z −1,5 ; les deux bords repliés vers l'œil de 55° |
+
+- **Le contour du haut du fond suit le bord intérieur des chevrons peints** : la verrière peinte, le ciel blanc et les chevrons ne sont donc jamais montrés ; deux planches de rive en 3D ferment le pignon. Tuyaux, poulie et horloge peints restent. À droite, la charpente peinte (au-dessus de y 393) est remplacée par la sablière 3D. Le fond est resserré de 4,8 % en largeur, invisible sur l'horloge ; les autres images ne sont pas déformées.
+- La galerie 3D tombe sur la poutre peinte, la rambarde et la première rangée d'objets passent devant : pas de jointure visible. L'étuve couvre le meuble vert, la hotte et la bibliothèque couvrent la commode et la jarre peintes ; la commode de droite (z 167…281) a son double 3D, posé sur elle.
+- **Taille et coût** : 1248 × 832 = 5,5 Mo avec réductions, 27 Mo pour les cinq ; ne pas agrandir. Net dans toutes les vues sauf `galerie`, `meb` et `etagere`, où le mur serait agrandi deux à trois fois : le flou léger passe pour de la distance, à juger ; sinon un détail en 2K.
+- **Économie** : environ 330 flacons, livres et minéraux, 24 cadres et affiches, 40 m de tuyaux pour 14 triangles et 4 appels. Les mêmes en 3D (146 objets seulement, essayés avant les images) coûtaient 42 000 triangles, 84 000 avec les traits.
+- Nuanceur : `GR.GLSL.LUMIERE` + la texture (fonction `cuire` de `plan.html`) : ombres, tache de soleil et lampes passent sur la peinture. Écrire aussi la version `DOUBLE`, inscrite dans `V.fixesD`, pour que les murs entrent dans le décor gardé. Secours si une image manque : l'enduit uni de l'enveloppe.
+
+### 6.2 Ce qu'on voit, en trois plans (objets 3D comptés sur le banc, au moins 60 points à 1280×800, sans compter les objets peints)
+| Vue | Premier plan | Milieu | Fond | Objets / modèles |
+|---|---|---|---|---|
+| `piece` | table de chêne, microscopes, tabouret, tapis, coffre, battant de porte | îlot garni sur ses bords, siège, échelle, rebord des plantes, chaîne, bibliothèque | console, colonne, ardoise, étuve ambrée, hotte, galerie, planétaire, baleine ; étagères, horloge, poulie peintes | **156 / 90** |
+| `ouverture` | faïence et son chant, coffret, tubes, ballon à gauche ; bec, serpentin, flacons, tasse à droite ; **centre vide** | support, plantes, classeur, échelle | console, colonne, ardoise, étuve, hotte, bouquets secs, galerie et étagères peintes, verrière | **82 / 50** |
+| `optique` | microscope, lames, carnet, flacons | rebord des plantes, lierre, îlot | console, ardoise, étuve, bouquets, galerie | 85 / 52 |
+| `etuve` ; `etagere` ; `galerie` | échelle ; faïence ; rambarde | siège, câbles ; seau, balai ; globe, lunette | console ; couloir ; étagères peintes | 37 / 25 ; 41 / 29 ; 21 / 17 |
+| `paillasse` | faïence nue | bec, flacons, support | ardoise, étuve, échelle, hotte | 25 / 20 : calme voulu |
+Demandé : 60 objets dans la vue d'ensemble, 25 à l'ouverture. Aucun décor n'entre dans les surfaces libres (contrôle à écrire : `essais-plan.mjs`).
+
+### 6.3 L'inventaire 3D
+138 modèles au catalogue : 111 sont dans la pièce (37 de D1, 57 de D2, 7 machines, 10 verres), 27 en réserve pour l'îlot, la hotte et la cuisine. 217 poses, dont 38 verres, en neuf lots : structure, galerie, fond, droite, optique, îlot, sol, plafond, verrière. Couleurs à 1 à 5 variantes, taille en cm, auteur et budget de triangles : dans le catalogue de `pc-plan.js`.
+**La pièce est pleine dès maintenant** : `PC.PLAN.ebauche(f, modele, variante)` dessine une forme juste de chaque objet ; l'auteur la remplace en posant `PC.decor[modele] = (f, variante) => …`. D'abord ce qui est au premier plan de `piece`, `ouverture`, `optique`.
+**Réemploi du Grenier** : `sablier`, `reveil`, `phono`, `theiere` par `GR.solide(id)` (vraies tailles ; charger `gr-decor-*.js`, `gr-materiel.js`, ou recopier la fonction) ; fauteuil, malle, valises, cartons : fonctions de `GR.meubles`, écrites aux coordonnées du grenier, à recopier avec nos places et sans leurs mots. `bouteille-bateau`, `globe-neige`, `verre` : verre plein, interdits ici. **La boutique n'a que des images plates**, rien à y prendre en 3D.
+**Tenir le budget** : pièce en ébauche, mesurée : 105 000 triangles et 25 appels dans la vue d'ensemble (hors verres) ; objets finis, selon les budgets du catalogue, 152 000, plus les traits. Donc : (1) un lot par zone, `visible` selon la vue ; (2) `menu: true` sur tout détail de moins de 1,5 cm : il disparaît de loin avec son trait ; (3) objets de même modèle et même variante fondus dans le lot ; (4) vue immobile = décor gardé, seuls mobiles et verres se redessinent ; (5) les verres de décor en UN maillage, trois appels (dos, liquides qui multiplient, faces), sans tri entre eux (aujourd'hui, sur le banc, trois à quatre appels PAR verre).
+
+### 6.4 Le repaire, scène à part, en mètres
+Origine au pied de l'établi. Mur et voûte : `mur-repaire` (§ 6.1), deux arcs de pierre 3D devant, à x ± 2,3, qui cachent les bords repliés. En 3D : établi (x −1,5…1,5, z −0,4…0,45, dessus 0,88), levier (−1,15, z −0,75), bobine (−0,5, z −0,8), alambic (0,2, z −0,75), cadran de 0,85 de diamètre (0,95, y 1,95, au mur, il couvre une brûlure peinte), étagères de travers à x ± 1,75, ampoule nue (0, y 2,55). Les tuyaux sont peints ; seules leurs vannes à toucher sont en 3D. Établi libre : x −0,6…0,6. Vue : cible 0, 1,35, −0,5 ; dist 3,3 ; az 0 ; el .03 ; champ 48. Non essayé sur banc.
 
 ## 7. Machines à modeler (nom de partie mobile → commande → effet)
 **Droit** (laiton et fonte noire, 34 cm) : `revolver` → 4 objectifs ; `macro`, `micro` → hauteur de platine (la `platine` monte de 0 à 2 cm) ; `platineX`, `platineY` → déplacement ; `condenseur` ; `ouverture`, `champ` (leviers d'iris) ; `tourelle` → clair, phase 1 à 3, fond noir, oblique ; `lampe` ; `filtreJour` ; `huile` (flacon compte-gouttes à côté) ; `polariseur` + `analyseur`. La façade lit l'ordre de création de `mc-droit.js`.
@@ -197,7 +214,14 @@ Six de ces vues ont été vérifiées en volumes simples dans le vrai rendu (`S/
 **Paillasse** : bec (`virole` d'air, `gaz`), agitateur (`vitesse`, barreau), balance (`plateau`, aiguille sans chiffre), centrifugeuse à main (`manivelle`), support et pince (`noix`), ampoule à décanter (`robinet`), électrolyse (`pile`), lampe de Wood, bouilloire de la cuisine. **Repaire** : voir PAPIER.
 
 ## 8. Les deux preuves (vague 1, rien d'autre avant leur validation)
-**(a) Le microscope et la plongée.** Droit complet sur la table optique, sous la verrière, élodée posée. Réussi si : 1. la machine se lit d'un coup d'œil, en capture, à côté d'une photo du même genre d'appareil, sans pan visible ni trait en escalier ; 2. chaque commande du § 7 bouge en 3D ET change l'image, essai automatique sur les 15 ; 3. plongée puis retour, 20 fois de suite, sans image noire ni blanche, l'image de fin identique à `MCOPT` seul (écart moyen < 1/255 hors bruit) ; 4. aucun sujet × objectif au-dessus de 1 500 poses par image, aucune tâche > 50 ms pendant la plongée ; 5. sur la tablette : 40 i/s en côte à côte, page autonome avec bouton « Mesurer ».
-**(b) L'ouverture.** Flacon penché, goutte pendue, ballon devant, la pièce derrière (les volumes du § 6 suffisent, en aplats). Réussi si : 1. à la première image, on comprend qu'il manque une goutte sans un mot ; 2. un toucher n'importe où sur le flacon, la goutte ou le ballon la fait tomber, la réaction part à l'impact (± 50 ms) ; 3. le liquide touche le verre partout (aucun jour, aucun débord > 1 px à trois zooms) ; 4. **verre transparent** : trois verres pleins l'un derrière l'autre, on lit les trois liquides et la pièce derrière ; l'étagère vue à travers un ballon vide reste reconnaissable ; trait et reflet présents sur fond clair comme sur fond sombre ; côte à côte avec le laboratoire actuel, la réaction est la même ; 5. caméra qui tourne de ± 0,25 rad : rien ne glisse ; 6. rejouable sans recharger ; 7. tablette : 40 i/s pendant la réaction, préparation annoncée par `VOYAGES_PREPARE`, moins de 4 s.
+**(a) Le microscope et la plongée.** Droit complet sur la table de chêne, cadré comme `labo-2-microscope.jpg`, élodée posée. Réussi si : 1. la machine se lit d'un coup d'œil, en capture, à côté d'une photo du même genre d'appareil, sans pan visible ni trait en escalier ; 2. chaque commande du § 7 bouge en 3D ET change l'image, essai automatique sur les 15 ; 3. plongée puis retour, 20 fois de suite, sans image noire ni blanche, l'image de fin identique à `MCOPT` seul (écart moyen < 1/255 hors bruit) ; 4. aucun sujet × objectif au-dessus de 1 500 poses par image, aucune tâche > 50 ms pendant la plongée ; 5. sur la tablette : 40 i/s en côte à côte, page autonome avec bouton « Mesurer ».
+**(b) L'ouverture.** Flacon penché, goutte pendue, ballon devant, la pièce derrière (`pc-plan.js` la donne toute meublée). Réussi si : 1. à la première image, on comprend qu'il manque une goutte sans un mot ; 2. un toucher n'importe où sur le flacon, la goutte ou le ballon la fait tomber, la réaction part à l'impact (± 50 ms) ; 3. le liquide touche le verre partout (aucun jour, aucun débord > 1 px à trois zooms) ; 4. **verre transparent** : trois verres pleins l'un derrière l'autre, on lit les trois liquides et la pièce derrière ; l'étagère vue à travers un ballon vide reste reconnaissable ; trait et reflet présents sur fond clair comme sur fond sombre ; côte à côte avec le laboratoire actuel, la réaction est la même ; 5. caméra qui tourne de ± 0,25 rad : rien ne glisse ; 6. rejouable sans recharger ; 7. tablette : 40 i/s pendant la réaction, préparation annoncée par `VOYAGES_PREPARE`, moins de 4 s.
 
 ## Ajouts (court, avec l'heure)
+- 12 h 35 (M) **`pc-base.js` et `pc-prise.js` sont écrits.** L'en-tête de chaque fichier dit tout. À retenir :
+  - `PC.prise.brancher(V.gl)` une fois ; `t = PC.prise.creer({ l, h, cssL, cssH, hdr })` ; `t.avec(fn, { programme | sansAttente })` ; `t.texture` ; `t.width = …` dans ou hors d'un `avec` retaille la cible. Pendant `avec`, `gl.canvas`, `drawingBufferWidth` et `drawingBufferHeight` sont ceux de la cible. Les `avec` ne s'emboîtent pas.
+  - `await PC.prise.compiler(vs, fs)` rend un programme lié sans figer. `sansAttente` : le moteur lance ses compilations sans attendre leur verdict (à ne pas utiliser s'il lit ses uniformes tout de suite : c'est le cas de `lb-fx-glsl.js`).
+  - Toile à fond transparent : la texture garde l'alpha prémultiplié du moteur, l'afficher avec `ONE, ONE_MINUS_SRC_ALPHA`.
+  - `PC.bus`, `PC.objets`, `PC.station`, `PC.commande`, `PC.pas.ajouter(fn, ordre)`, `PC.prepare(scene, fait, total)`, `PC.tranches`, `PC.souffle`.
+- 13 h 00 (M) **`pc-piece.js` et `pc-rendu.js` sont utilisables (R : pour ton fond).** Ordre : three, gr-forme, pc-base, pc-plan, pc-piece, gr-rendu, pc-prise, pc-rendu. Puis : `const V = PC.rendu.ouvrir(canvas, { qualite })` ; `PC.piece.base = 'chemin/vers/paillasse/'` ; `await PC.piece.monter(V, { sauf: ['modele', …] })` ; `await PC.piece.peintures(V)` (murs peints du fond et de droite, paysage derrière la verrière ; `PC.IMAGES['mur-fond' | 'mur-droit' | 'verriere']` = data: si embarquées) ; `await V.preparer(()=>{})` ; `V.taille(l, h)` ; `PC.rendu.tons()` ; puis `PC.rendu.image(dt)` à chaque image. Les poses en verre ne sont pas dessinées : elles sont dans `PC.piece.verres`. Métal = `brille` ≥ .7, émail et fonte vernie = .3 à .65 (reflets dessinés). `PC.rendu.apres.push(fn(dt, V))` pour dessiner par-dessus la scène.
+- 13 h 50 (P) **LA PIÈCE A CHANGÉ : `pc-piece.js` (M) et tout banc bâti sur l'ancien § 6 doivent suivre.** Trois lignes : charger `pc-plan.js` après `gr-forme.js` et avant `gr-rendu.js` ; `GR.PIECE = PC.PLAN.piece()` ; `coque = PC.PLAN.enveloppe` (table de chêne comprise). Pour meubler : boucle sur `PC.PLAN.poses` (les modèles `v-…` sont des verres, à part) ; pour les murs : fonction `cuire` ; code dans `S/labo/P/plan.html`. Le microscope garde sa forme et sa hauteur de table (82) ; nouvelle place (−196, 82, 96), `ry 1.15`.

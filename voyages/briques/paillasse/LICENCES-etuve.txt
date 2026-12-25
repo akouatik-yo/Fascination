@@ -1,0 +1,15 @@
+Photographies au microscope (images/micro-*.webp), domaine public, fournies par le CDC, Public Health Image Library (https://phil.cdc.gov) ; disponibles gratuitement.
+
+micro-penicillium.webp : Penicillium frequentans (P. glabrum). CDC/ Lucille Georg. PHIL #8397, https://wwwn.cdc.gov/phil/Details.aspx?pid=8397
+micro-niger.webp : Aspergillus niger. CDC/ Dr. Hilliard F. Hardin. PHIL #23077, https://wwwn.cdc.gov/phil/Details.aspx?pid=23077
+micro-flavus.webp : Aspergillus flavus. CDC/ Dr. Libero Ajello. PHIL #25202, https://wwwn.cdc.gov/phil/Details.aspx?pid=25202
+micro-rhizopus.webp : Rhizopus sp.. CDC/ Dr. Lucille K. Georg. PHIL #22834, https://wwwn.cdc.gov/phil/Details.aspx?pid=22834
+micro-mucor.webp : Mucor sp.. CDC/ Lucille K. Georg. PHIL #25597, https://wwwn.cdc.gov/phil/Details.aspx?pid=25597
+micro-botrytis.webp : Botrytis sp.. CDC/ Dr. Lucille K. Georg. PHIL #3967, https://wwwn.cdc.gov/phil/Details.aspx?pid=3967
+micro-cladosporium.webp : Cladosporium sp.. CDC/ Dr. Hardin. PHIL #15887, https://wwwn.cdc.gov/phil/Details.aspx?pid=15887
+micro-fusarium.webp : Fusarium sp.. CDC/ Dr. Hilliard F. Hardin. PHIL #23085, https://wwwn.cdc.gov/phil/Details.aspx?pid=23085
+micro-bacillus.webp : Bacillus subtilis (coloration de Gram). CDC/ Dr. W.A. Clark. PHIL #19261, https://wwwn.cdc.gov/phil/Details.aspx?pid=19261
+micro-staph.webp : Staphylococcus aureus (coloration de Gram). CDC/ Dr. Richard Facklam. PHIL #2297, https://wwwn.cdc.gov/phil/Details.aspx?pid=2297
+micro-levure.webp : Saccharomyces cerevisiae. CDC/ Dr. Hardin. PHIL #22984, https://wwwn.cdc.gov/phil/Details.aspx?pid=22984
+micro-aspergillus-meb.webp : Aspergillus sp., microscope à balayage. CDC/ Robert Simmons ; photo : Janice Haney Carr. PHIL #13367, https://wwwn.cdc.gov/phil/Details.aspx?pid=13367
+micro-aspergillus-meb-spores.webp : Aspergillus sp., spores, balayage. CDC/ Robert Simmons ; photo : Janice Haney Carr. PHIL #202, https://wwwn.cdc.gov/phil/Details.aspx?pid=202

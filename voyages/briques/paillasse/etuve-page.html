@@ -1,0 +1,82 @@
+<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no"><title>Paillasse &amp; Compagnie : l'étuve</title>
+<style>html,body{margin:0;height:100%;overflow:hidden;background:#d9ccb2;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;font:15px/1.35 system-ui,sans-serif}#c{position:fixed;left:0;top:0;width:100vw;height:100vh;display:block;touch-action:none}
+#attente{position:fixed;inset:0;display:grid;place-items:center;background:#e9dfc8;transition:opacity .5s}#attente i{width:200px;height:8px;border-radius:6px;background:#cdbf9f;overflow:hidden;display:block}#attente b{display:block;height:100%;width:0;background:#a97b2b;border-radius:6px;transition:width .2s}
+.rond{position:fixed;width:56px;height:56px;border-radius:50%;border:3px solid #c59a48;background:#fbf6e8;padding:0;box-shadow:0 2px 8px #0005;display:none;place-items:center}.rond.actif{background:#ffe6a8}.rond svg{width:36px;height:36px;fill:none;stroke:#3a342a;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
+#retour{left:24px;top:24px}#couv{right:24px;top:24px}#horloge{right:24px;top:96px}#cot{right:24px;top:168px}
+#photo{position:fixed;left:24px;bottom:24px;width:min(34vh,230px);height:min(34vh,230px);border-radius:50%;border:8px solid #33312d;box-shadow:0 4px 18px #0007;background:#111 center/cover;display:none}
+#mes{position:fixed;right:24px;bottom:24px;min-height:44px;padding:0 16px;border:0;border-radius:22px;background:#2f4f46;color:#fff;font:600 15px system-ui;opacity:.85}#t{position:fixed;inset:20px;overflow:auto;background:#fffaf0f2;color:#2a2620;border-radius:14px;padding:12px 14px;display:none;font:13px/1.25 ui-monospace,Menlo,monospace}#t td{padding:2px 12px 2px 0;border-bottom:1px solid #0001;text-align:right}#t td:first-child{text-align:left}</style></head><body>
+<canvas id="c"></canvas>
+<button class="rond" id="retour" aria-label="Reposer"><svg viewBox="0 0 36 36"><path d="M15 8 5 18l10 10M6 18h25"/></svg></button>
+<button class="rond" id="couv" aria-label="Couvercle"><svg viewBox="0 0 36 36"><path d="M6 24v4c0 2 2 3 4 3h16c2 0 4-1 4-3v-4M7 14c0-4 22-4 22 0v3c-4 3-18 3-22 0zM18 9V4m0 0-4 4m4-4 4 4"/></svg></button>
+<button class="rond" id="horloge" aria-label="Faire filer le temps"><svg viewBox="0 0 36 36"><circle cx="18" cy="18" r="14"/><path id="aig" d="M18 9v9l6 4"/><path id="chev" d=""/></svg></button>
+<button class="rond" id="cot" aria-label="Coton-tige"><svg viewBox="0 0 36 36"><path d="M9 27 25 11"/><ellipse cx="27" cy="9" rx="5" ry="3.4" transform="rotate(-45 27 9)" fill="#fff"/></svg></button>
+<div id="photo"></div><button id="mes">Mesurer</button><div id="t"></div><div id="attente"><i><b id="barre"></b></i></div>
+<!-- scripts : debut -->
+<!-- scripts : fin -->
+<script>
+'use strict';
+(async () => { const $ = (i) => document.getElementById(i), c = $('c'), Q = new URLSearchParams(location.search), dire = (k) => { $('barre').style.width = Math.round(k * 100) + '%'; PC.prepare('étuve', Math.round(k * 20), 20); };
+  window.err = window.err || []; addEventListener('error', (e) => err.push(e.message)); addEventListener('unhandledrejection', (e) => err.push(String(e.reason && e.reason.stack || e.reason)));
+  PC.piece.base = window.PC_BASE || ''; dire(.02); await PC.souffle(); const t0 = performance.now(), etapes = window.etapes = [], note = (n) => etapes.push([n, Math.round(performance.now() - t0)]);
+  const V = window.V = PC.rendu.ouvrir(c, { qualite: Q.get('q') || 'normal', auto: false }); note('contexte'); await PC.souffle();
+  await PC.piece.monter(V, { sauf: ['m-etuve'] }); note('pièce'); dire(.08); await PC.piece.peintures(V); note('peintures');
+  V.lampes.push({ x: 420, y: 120, z: 57, r: 190, c: [1, .66, .34], f: .5 });
+  const S = window.S = await PC.etuve.monter(V, { dire: (k) => dire(.1 + k * .6) }); note('étuve et cultures'); PC.rendu.apres.push(S.dessiner);
+  const taille = () => { S.l = innerWidth; S.h = innerHeight; V.taille(innerWidth, innerHeight); }; taille(); addEventListener('resize', taille); V.camera.viser(S.VUE_FERMEE, 0); await V.preparer((k) => dire(.7 + k * .3)); note('nuanceurs'); PC.rendu.tons(); PC.rendu.image(.016); note('prêt'); PC.prepare(null);
+  let avant = 0, boucle = true; const image = window.image = (dt) => { PC.rendu.image(dt); majRonds(); }, tour = (t) => { if (boucle) requestAnimationFrame(tour); const dt = Math.min(.1, (t - avant) / 1000 || .016); avant = t; image(dt); if (window.surTour) surTour(dt); }; if (!Q.has('pas')) requestAnimationFrame(tour);
+  setTimeout(() => { $('attente').style.opacity = 0; setTimeout(() => $('attente').remove(), 500); }, 60); window.pret = true;
+
+  /* ── les pastilles de la pièce tenue, et la photographie du prélèvement ── */
+  let ronds = '';
+  function majRonds() { const k = (S.tenu ? 1 : 0) + ':' + S.vitesse + ':' + (S.coton ? 1 : 0) + (S.tenu && S.tenu.br ? 'b' : ''); if (k === ronds) return; ronds = k; const t = !!S.tenu; $('retour').style.display = t || S.coton ? 'grid' : 'none'; $('couv').style.display = t && S.tenu.br ? 'grid' : 'none'; $('horloge').style.display = $('cot').style.display = t ? 'grid' : 'none'; $('horloge').classList.toggle('actif', S.vitesse > 0); $('cot').classList.toggle('actif', !!S.coton); $('chev').setAttribute('d', ['', 'M25 31l5 0', 'M21 31h4m2 0h4', 'M17 31h4m2 0h4m2 0h4'][S.vitesse]); }
+  const cacherPhoto = () => { $('photo').style.display = 'none'; };
+  $('retour').onclick = () => { cacherPhoto(); if (S.coton) S.cotonLacher(); else S.poser(); };
+  $('couv').onclick = () => { if (S.tenu) S.tenu.couvVise = S.tenu.couvVise ? 0 : 1; };
+  $('horloge').onclick = () => S.regler('vitesse', S.vitesse + 1);
+  $('cot').onclick = () => { if (S.coton) S.cotonLacher(); else S.cotonPrendre(); };
+  $('photo').onclick = cacherPhoto;
+  async function prelever(v) { if (S.tenu && S.tenu.br) S.tenu.couvVise = 1; const e = await PC.prelever('obj:' + v.p.id, v.u, v.v); window.dernier = e; if (!e) return false; S.cotonCharger('culture'); const im = PC.IMAGES && PC.IMAGES['micro-' + ((window.PC_MICRO || {})[e.sujet.espece] || {}).image]; if (im) { $('photo').style.backgroundImage = 'url(' + im + ')'; $('photo').style.display = 'block'; } return true; }
+
+  /* ── le doigt ── */
+  const doigts = new Map(); let geste = null, pince = 0;
+  const tourner = (dx, dy) => { const b = V.camera.but, e = V.camera.etat, base = S.tenu ? null : S.porteVise ? S.VUE_OUVERTE : S.VUE_FERMEE; let az = b.az - dx * .006, el = b.el + dy * .004; if (base) { az = PC.borne(az, base.az - .4, base.az + .4); el = PC.borne(el, .02, .4); } else el = PC.borne(el, -.05, 1.45); b.az = e.az = az; b.el = e.el = el; };
+  const zoomer = (f) => { const b = V.camera.but, v = S.tenu ? S.vueTenue(S.tenu) : S.porteVise ? S.VUE_OUVERTE : S.VUE_FERMEE; b.dist = PC.borne(b.dist / f, v.dist * (S.tenu ? .45 : .5), v.dist * 1.4); };
+  c.addEventListener('pointerdown', (e) => { try { c.setPointerCapture(e.pointerId); } catch (x) { /* essais */ } doigts.set(e.pointerId, [e.clientX, e.clientY]); if (doigts.size === 2) { const [a, b] = [...doigts.values()]; pince = Math.hypot(a[0] - b[0], a[1] - b[1]); geste = null; return; }
+    geste = { x: e.clientX, y: e.clientY, chemin: 0, c: S.tenu ? null : S.cibles(e.clientX, e.clientY), d: S.surDesserte(e.clientX, e.clientY), T: S.T }; if (S.coton) S.cotonAller(e.clientX, e.clientY); });
+  c.addEventListener('pointermove', (e) => { const q = doigts.get(e.pointerId); if (!q) { if (S.coton && e.pointerType === 'mouse') S.cotonAller(e.clientX, e.clientY); return; } const dx = e.clientX - q[0], dy = e.clientY - q[1]; q[0] = e.clientX; q[1] = e.clientY;
+    if (doigts.size === 2) { const [a, b] = [...doigts.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]); if (pince > 0 && d > 0) zoomer(d / pince); pince = d; return; } if (!geste) return; geste.chemin += Math.hypot(dx, dy); if (S.coton) S.cotonAller(e.clientX, e.clientY); if (geste.chemin < 10) return;
+    const k = geste.c; if (k && k.genre === 'porte') { if (S.porteVise === 0 && !geste.porte) { geste.porte = 1; S.ouvrir(true); } else if (S.porteVise === 1 && !geste.porte && (e.clientX - geste.x) * -k.s > 30) { geste.porte = 1; S.ouvrir(false); } }
+    else if (k && k.genre === 'bouton' && k.nom === 'T') S.regler('T', geste.T + ((e.clientX - geste.x) - (e.clientY - geste.y)) / 4);
+    else if (k && k.genre === 'clayette') { if (!geste.porte && Math.abs(e.clientY - geste.y) > 16) { geste.porte = 1; S.tirer(k.i); } }
+    else if (!S.coton) tourner(dx, dy); });
+  const fin = async (e) => { doigts.delete(e.pointerId); const g = geste; geste = null; if (!g || e.type !== 'pointerup' || g.chemin >= 10) return; const x = e.clientX, y = e.clientY, k = g.c, d = g.d; cacherPhoto();
+    if (d && !(k && k.genre === 'bouton')) {
+      if (d.genre === 'cotons') { if (S.coton) S.cotonLacher(); else { S.cotonPrendre(); S.cotonAller(x, y - 30); } }
+      else if (d.genre === 'chiffon') { S.cotonLacher(); S.remise(); }
+      else if (d.genre === 'source') { S.cotonCharger(d.nom); S.cotonAller(x, y); }
+      else if (d.genre === 'support' && S.coton) { const p = S.ensemencer(d.nom, S.coton.source || 'air'); if (p) { p.pos = { x: d.m.x, y: d.m.y, z: d.m.z }; p.depart = { ...p.pos }; p.t = 0; p.retour = 0; S.cotonLacher(); if (!S.porteVise) S.ouvrir(true); } }
+      return; }
+    if (k && k.genre === 'bouton') { if (k.nom === 'V') S.regler('vitesse', S.vitesse + 1); else if (k.nom === 'H') S.regler('eau', S.eau === 'sec' ? 'humide' : 'sec'); else { const L = [4, 16, 24, 37, 45]; S.regler('T', L[(L.findIndex((v) => v >= S.T) + 1) % L.length]); } return; }
+    const v = S.porte > .8 || S.tenu ? S.viserPiece(x, y) : null;
+    if (S.coton) { if (v && !S.coton.source) { await prelever(v); return; } if (v && S.coton.source && v.p.neuve) { S.travail.vers({ t: 'semer', id: v.p.id, liste: [S.coton.source], u: v.u, v: v.v }); return; } if (v) { await prelever(v); return; } }
+    if (S.tenu) { if (v && S.tenu.br) S.tenu.couvVise = S.tenu.couvVise ? 0 : 1; else if (!v) S.poser(); return; }
+    if (v && !(k && k.genre === 'porte')) { S.prendre(v.p); return; }
+    if (k && k.genre === 'porte') { S.ouvrir(!S.porteVise); return; }
+    if (k && k.genre === 'clayette') S.tirer(k.i); };
+  c.addEventListener('pointerup', fin); c.addEventListener('pointercancel', fin);
+  c.addEventListener('wheel', (e) => { e.preventDefault(); zoomer(e.deltaY < 0 ? 1.15 : 1 / 1.15); }, { passive: false });
+
+  /* ── mesurer ── */
+  const gl = V.gl.getContext(), relire = () => { const p = new Uint8Array(4); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, p); }, attendre = (s) => new Promise((ok) => setTimeout(ok, s * 1000));
+  const essai = async (nom, prep, chaque, duree) => { await prep(); await attendre(1.2); const L = []; let d = performance.now(), n = 0; window.surTour = (dt) => { const t = performance.now(); L.push(t - d); d = t; if (chaque) chaque(dt, n++); }; await attendre(duree || 3); window.surTour = null; const pire = Math.max(...L); L.sort((a, b) => a - b); const moy = L.reduce((a, b) => a + b, 0) / (L.length || 1); boucle = false; await attendre(.08); relire(); let cpu = 0; const r1 = performance.now(); for (let i = 0; i < 6; i++) { const q = performance.now(); image(.001); cpu += performance.now() - q; } relire(); const r2 = performance.now(); boucle = true; avant = performance.now(); requestAnimationFrame(tour); return [nom, (1000 / moy).toFixed(0), (L[Math.floor(L.length * .95)] || 0).toFixed(0), pire.toFixed(0), ((r2 - r1) / 6).toFixed(1), (cpu / 6).toFixed(1)]; };
+  window.mesurer = async () => { $('mes').style.display = 'none'; const L = [];
+    L.push(await essai('Étuve fermée', () => { S.poser(); S.ouvrir(false); S.vitesse = 0; }));
+    L.push(await essai('Ouverture des portes', () => {}, (dt, n) => { if (n === 2) S.ouvrir(true); }));
+    L.push(await essai('Ouverte, temps arrêté', () => { S.ouvrir(true); }));
+    L.push(await essai('Ouverte, un jour par seconde', () => { S.vitesse = 3; }, null, 4));
+    L.push(await essai('Le pain en main, il pousse', async () => { S.vitesse = 0; await attendre(1); S.prendre(S.objets['et-pain']); S.vitesse = 2; }, (dt) => tourner(dt * 30, 0), 4));
+    S.vitesse = 0; S.poser();
+    const x = gl.getExtension('WEBGL_debug_renderer_info'), m = V.mesures(); $('t').innerHTML = '<table><tr><td>Étuve, ' + innerWidth + ' × ' + innerHeight + ' × ' + devicePixelRatio + '</td><td>images/s</td><td>95 % (ms)</td><td>pire (ms)</td><td>une image (ms)</td><td>processeur (ms)</td></tr>' + L.map((r) => '<tr>' + r.map((q) => '<td>' + q + '</td>').join('') + '</tr>').join('') + '</table><p>Préparation : ' + etapes.map((e) => e[0] + ' ' + e[1]).join(' · ') + ' ms<br>Décor ' + m.triangles + ' triangles, ' + m.appels + ' appels · erreurs : ' + (err.length ? err.join(' | ').slice(0, 300) : 'aucune') + '<br>' + (x ? gl.getParameter(x.UNMASKED_RENDERER_WEBGL) : '') + '</p>'; $('t').style.display = 'block'; $('t').onclick = () => { $('t').style.display = 'none'; $('mes').style.display = ''; S.remise(); }; return (window.mesure = L); };
+  $('mes').onclick = window.mesurer;
+})().catch((e) => { window.err.push(e.stack); console.error(e.stack); window.pret = true; });
+</script></body></html>

@@ -484,3 +484,19 @@ Les autres images d'Astéria (photos NASA/ESA, cartes Solar System Scope, images
 - **Rapier 3D 0.19.3** (Dimforge), Apache-2.0 : les chutes du Grenier (partagé avec Fracas).
 - La carte des chemins de fer du Blob : côtes et fleuves Natural Earth (domaine public), relief Terrain Tiles (AWS Open Data) ; attributions complètes dans `briques/blob/LICENCES.txt`.
 - Six images générées avec Gemini (compte du commanditaire, d'après les demandes de l'atelier) : deux écrans d'attente, trente affiches, trente voyageurs, vingt trains impossibles (modèles pour la sculpture), la vue par la lucarne à quatre moments.
+
+## Paillasse & Compagnie (photographies au microscope)
+Photographies réelles, domaine public, Centers for Disease Control and Prevention, Public Health Image Library (PHIL), https://wwwn.cdc.gov/phil/ (source gratuite). Recadrées au carré. Détail et licences : `briques/paillasse/LICENCES-etuve.txt`.
+- CDC/ Lucille Georg — Public Health Image Library, #8397
+- CDC/ Dr. Hilliard F. Hardin — Public Health Image Library, #23077
+- CDC/ Dr. Libero Ajello — Public Health Image Library, #25202
+- CDC/ Dr. Lucille K. Georg — Public Health Image Library, #22834
+- CDC/ Lucille K. Georg — Public Health Image Library, #25597
+- CDC/ Dr. Lucille K. Georg — Public Health Image Library, #3967
+- CDC/ Dr. Hardin — Public Health Image Library, #15887
+- CDC/ Dr. Hilliard F. Hardin — Public Health Image Library, #23085
+- CDC/ Dr. W.A. Clark — Public Health Image Library, #19261
+- CDC/ Dr. Richard Facklam — Public Health Image Library, #2297
+- CDC/ Dr. Hardin — Public Health Image Library, #22984
+- CDC/ Robert Simmons ; photo : Janice Haney Carr — Public Health Image Library, #13367
+- CDC/ Robert Simmons ; photo : Janice Haney Carr — Public Health Image Library, #202

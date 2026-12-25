@@ -1,0 +1,69 @@
+{
+ "penicillium": {
+  "image": "penicillium",
+  "champ_um": 120,
+  "estime": true
+ },
+ "niger": {
+  "image": "niger",
+  "champ_um": 700,
+  "estime": true
+ },
+ "flavus": {
+  "image": "flavus",
+  "champ_um": 110,
+  "estime": true
+ },
+ "rhizopus": {
+  "image": "rhizopus",
+  "champ_um": 200,
+  "estime": true
+ },
+ "mucor": {
+  "image": "mucor",
+  "champ_um": 130,
+  "estime": true
+ },
+ "botrytis": {
+  "image": "botrytis",
+  "champ_um": 90,
+  "estime": true
+ },
+ "cladosporium": {
+  "image": "cladosporium",
+  "champ_um": 200,
+  "estime": true
+ },
+ "fusarium": {
+  "image": "fusarium",
+  "champ_um": 250,
+  "estime": true
+ },
+ "bacillus": {
+  "image": "bacillus",
+  "champ_um": 70,
+  "estime": true
+ },
+ "staph": {
+  "image": "staph",
+  "champ_um": 90,
+  "estime": true
+ },
+ "levure": {
+  "image": "levure",
+  "champ_um": 60,
+  "estime": true
+ },
+ "aspergillus-meb": {
+  "image": "aspergillus-meb",
+  "champ_um": 59,
+  "estime": false,
+  "appareil": "meb"
+ },
+ "aspergillus-meb-spores": {
+  "image": "aspergillus-meb-spores",
+  "champ_um": 55,
+  "estime": false,
+  "appareil": "meb"
+ }
+}

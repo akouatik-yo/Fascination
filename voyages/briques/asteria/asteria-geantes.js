@@ -168,14 +168,18 @@ const GEANTES = (() => {
       float lu=dot(r,vec3(.3,.5,.2)),lf=dot(textureLod(uCarte,u,4.5).rgb,vec3(.3,.5,.2));
       h=clamp(.12+.55*sqrt(lu)+.35*(sqrt(lu)-lf)+.12*(tr-.5)*(1.-pol*.5),0.,1.);
     }
-    for(int i=0;i<uNb;i++){vec2 d=dansTache(i,q);float r=length(d);if(r<2.2){
+    vec3 c0=c,cs=vec3(0.);float h0=h,hs=0.;
+    for(int j=0;j<nj;j++){c=c0;h=h0;vec3 z=q+(net?vec3(0.):gx*(j==0||j==3?1.6:-1.6)*(j<2?1.:.4)+gy*(j<2?1.6:-1.6)*(j==0||j==3?.4:1.));
+    for(int i=0;i<uNb;i++){vec2 d=dansTache(i,uTb[i].w>.5?normalize(mix(p,z,.22)):z);float r=length(d);if(r<2.2){   // un nuage effilé s'étire, il ne se cisaille pas
       vec4 t=uTc[i];float m;
-      if(uTb[i].w>.5){vec3 k=vec3(d.x*uTb[i].y*.55+n2*.3,d.y*2.6+d.x*.5+n2*.35,float(i)*7.);
-        m=exp(-r*r*1.6)*smoothstep(.12,.85,.5+.9*mb(k)+.4*mb(k*vec3(3.,4.,1.)));c=mix(c,t.rgb,m*t.a);h=mix(h,.85,m*t.a);continue;}
+      if(uTb[i].w>.5){vec3 k=vec3(d.x*uTb[i].y*.55+n2*.15,d.y*2.6+d.x*.5+n2*.2,float(i)*7.);float ek=(.22*et+.002)*2.6/uTa[i].w;
+        m=exp(-r*r*1.6)*smoothstep(.12,.85,.5+.9*mb(k)*exp(-ek*ek*4.)+.4*mb(k*vec3(3.,4.,1.))*exp(-ek*ek*60.));c=mix(c,t.rgb,m*t.a);h=mix(h,.85,m*t.a);continue;}
       m=1.-smoothstep(.72,1.0,r+n3*.12+n2*.10);
       c=mix(c,t.rgb*(.86+.34*n2+.22*n3+.12*r),m*t.a);
       float col=exp(-pow((r-1.12)/.16,2.))*t.a;c=mix(c,mix(c*1.22+.03,c*.62,step(uTb[i].z,0.)),col*.7);
       h=mix(h,.5+.32*uTb[i].z*(1.-.5*r*r),m*max(t.a,.35));}}
+    cs+=c;hs+=h;}
+    c=cs/float(nj);h=hs/float(nj);
     sortie=vec4(pow(clamp(c,0.,1.),vec3(1./2.2)),clamp(h,0.,1.));}`;
   // tuile de turbulence : R traceur, G hauteur, BA pentes. Trois tailles emboîtées : grands remous, remous, filaments enroulés autour
   // des grands ; par plages seulement, pour laisser du calme.
@@ -373,7 +377,7 @@ const GEANTES = (() => {
     // braise des astres chauds : la chaleur monte entre les nuages
     c+=uBraise*uBr*(.18+1.5*pow(clamp(1.-h,0.,1.),2.2))*(.45+.55*mu);
     #ifndef LOIN
-      for(int i=0;i<3;i++)if(uEcl[i].w>0.){vec3 d=s-uEcl[i].xyz;float q=dot(d,d);if(q<.02)c+=uEcl[i].w*(vec3(.50,.60,.95)*exp(-q*420.)*.16+vec3(.85,.88,1.)*exp(-q*3600.)*.9)*(.25+1.6*2.2*pow(clamp(1.2-h,0.,1.),3.2))*(1.-dj);}
+      for(int i=0;i<3;i++)if(uEcl[i].w>0.){vec3 d=s-uEcl[i].xyz;float q=dot(d,d);if(q<.02)c+=uEcl[i].w*(vec3(.50,.60,.95)*exp(-q*900.)*.10+vec3(.85,.88,1.)*exp(-q*6500.)*.42)*(.25+1.6*2.2*pow(clamp(1.2-h,0.,1.),3.2))*(1.-dj);}
     #endif
     float br=1.-exp(-uTau/max(mu,.02));
     c=mix(c,airEclaire(n)*mix(1.,voile,.7)+lisere(n,-V),br);
@@ -660,6 +664,8 @@ const GEANTES = (() => {
       uNuA: { value: new T.Vector3(...(R.nuances?.[0] || [1.36, 1.38, 1.42])) }, uNuB: { value: new T.Vector3(...(R.nuances?.[1] || [0.60, 0.50, 0.43])) }, uSpot: { value: new T.Vector4(0, 0, 0, 0) }, uSpot2: { value: new T.Vector4() }, uEcl: { value: [new T.Vector4(), new T.Vector4(), new T.Vector4()] } };
     const objet = new T.Group(); objet.visible = false; let corps = null, cubes = null, etape = 0, horloge = 0, tache = null, prochain = 1;
     const L = taches(R), hz = alea(R.graine + 41), foyers = Array.from({ length: 28 }, () => dirDe((hz() < 0.5 ? -1 : 1) * (14 + 44 * hz()), hz() * 360));
+    let petite = null;
+    const reduire = () => { if (petite) { carteLoin.dispose(); carteLoin.image = petite; carteLoin.needsUpdate = true; petite = null; } };
     const gt = L.find((t) => t.rayon >= 4);
     async function preparer() {
       if (etape) return; etape = 1;
@@ -668,7 +674,9 @@ const GEANTES = (() => {
       while (!rendu && !seul()) await new Promise((f) => setTimeout(f, 60));
       await preparerCommun(); if (seul()) return;
       let carte = null;
-      if (R.carte) { const im = await decoder(await R.carte(), "image/webp"); if (seul()) return; carte = new T.Texture(im); carte.wrapS = T.RepeatWrapping; carte.flipY = false; carte.minFilter = T.LinearMipmapLinearFilter; carte.needsUpdate = true; }
+      if (R.carte) { const im = await decoder(await R.carte(), "image/webp"); if (seul()) return; if (carteLoin?.userData.pret) { // pendant la cuisson, la version lointaine montre déjà la carte fine
+          petite = carteLoin.image; carteLoin.dispose(); carteLoin.image = im; carteLoin.needsUpdate = true; }
+        carte = new T.Texture(im); carte.wrapS = T.RepeatWrapping; carte.flipY = false; carte.minFilter = T.LinearMipmapLinearFilter; carte.needsUpdate = true; }
       const { tz, tp } = lesTables(), taille = GEANTES.taille || (qualite === "high" ? 1024 : 768), tu = 256, nb = taille / tu;
       const nul = new T.Vector4(0, 0, 0, 0), g = alea(R.graine + 29);
       const com = { uGraine: { value: new T.Vector3(g() * 90, g() * 90, g() * 90) }, uZonal: { value: tz }, uHexa: { value: new T.Vector4(R.hexagone ? R.hexagone.lat * RAD : 0, R.hexagone ? R.hexagone.cotes : 0, 0, 0) }, uNb: { value: L.length },
@@ -708,7 +716,7 @@ const GEANTES = (() => {
       get pret() { return etape === 2; },
       dessiner(e) {
         if (etape !== 2) return;
-        objet.visible = true; u.uFondu.value = e.fondu ?? 1;
+        objet.visible = true; u.uFondu.value = e.fondu ?? 1; if (petite && u.uFondu.value > 0.999) reduire();
         const dt = Math.min(e.dt || 0, 0.1) * (e.reduit ? 0.3 : 1); horloge += dt;
         const P = 11, x = (horloge / P) % 1, y = (x + 0.5) % 1, w = 1 - Math.abs(2 * x - 1), s = w * w * (3 - 2 * w);
         u.uPh.value.set((x - 0.5) * P, (y - 0.5) * P, s, 1 - s);
@@ -725,7 +733,7 @@ const GEANTES = (() => {
           for (const z of corps.children) if (z.name === "blocs") { z.visible = !!pres; if (pres) { const k = z.userData.rang; z.material.uniforms.uB.value = 2 ** (n0 + k); z.material.uniforms.uTaille.value = (k ? Math.min(1, 0.35 + f) : Math.min(1, (1 - f) * 2.2)) * u.uProche.value; } }
         }
         // éclairs : trois au plus à la fois, côté nuit, dans les zones agitées
-        for (const v of u.uEcl.value) v.w = v.w > 0.02 ? v.w * Math.exp(-dt * 3.4) * (Math.random() < dt * 5 ? 1.9 : 1) : 0;
+        for (const v of u.uEcl.value) v.w = v.w > 0.02 ? Math.min(1.1, v.w * Math.exp(-dt * 3.4) * (Math.random() < dt * 5 ? 1.9 : 1)) : 0;
         if (R.eclairs > 0 && (prochain -= dt) < 0) {
           prochain = (0.25 + Math.random() * 1.1) / R.eclairs; const v = u.uEcl.value.find((z) => z.w === 0);
           if (v) { // des orages qui durent : quelques foyers dans les bandes agitées, à la même place d'un éclair à l'autre
@@ -735,7 +743,7 @@ const GEANTES = (() => {
       },
       cacher() { objet.visible = false; },
       oublier() {
-        preparer.jeton = null; objet.visible = false; etape = 0;
+        preparer.jeton = null; objet.visible = false; etape = 0; reduire();
         if (tache) { tache.mort = true; tache.nettoyer(); tache = null; }
         if (corps) { corps.children.forEach((z) => { z.material.dispose(); if (z.name === "anneaux") z.geometry.dispose(); }); objet.clear(); corps = null; }
         if (cubes) { cubes.V.dispose(); cubes.M.dispose(); cubes = null; u.uM.value = u.uV.value = null; }
@@ -760,7 +768,7 @@ const GEANTES = (() => {
 })();
 
 /* ═════════════ JUPITER, SATURNE, URANUS, NEPTUNE ═════════════
-   Rayons en rayons moyens (1 = 69 911, 58 232, 25 362 et 24 622 km). Sources et licences : S/systeme/P4/SOURCES.md, à reprendre dans « Sources ».
+   Rayons en rayons moyens (1 = 69 911, 58 232, 25 362 et 24 622 km). Crédits : Hubble / OPAL (NASA, ESA, A. Simon, M. Wong, STScI), CC BY 4.0, cartes modifiées ; Cassini UVIS et ISS (NASA, JPL, SSI, LASP).
    Vrai : carte de Jupiter (Hubble, programme OPAL, 2024, CC BY 4.0), aplatissements, vents zonaux (allure), place de la Grande Tache et des ovales de
    cette carte, cyclones polaires vus par Juno (9 au nord, 6 au sud), hexagone de Saturne, profil des anneaux de Saturne (occultations de Cassini, UVIS)
    et leurs couleurs (mosaïque de Cassini), rayons et largeurs des anneaux d'Uranus et de Neptune.
@@ -830,7 +838,7 @@ const GEANTES = (() => {
       rayons: [24764 / 24622, 24341 / 24622], graine: 33,
       palette: [[-90, "#7fb6da", "#6ba6d0"], [-65, "#6ea9d6", "#5b98ca"], [-40, "#639fd2", "#4f8cc2"], [-15, "#6faada", "#5a97cc"], [0, "#78b0dc", "#639fd0"], [20, "#6ba7d8", "#5692c8"], [45, "#639fd2", "#508dc3"], [70, "#74aed8", "#609dcd"], [90, "#7fb6da", "#6ba6d0"]],
       vents: [[-90, 0], [-72, 120], [-50, 20], [-25, -90], [0, -160], [25, -90], [50, 20], [72, 120], [90, 0]],
-      turbulence: 0.42, poles: 0.4, echelle: 1.5, contraste: 0.75, detail: 0.3, detailPoles: 0.6, relief: 0.6, finesse: 0.7, eclairs: 0.15, nuances: [[1.34, 1.26, 1.18], [0.74, 0.8, 0.86]],
+      turbulence: 0.42, poles: 0.4, echelle: 1.5, melange: 0.6, contraste: 0.75, detail: 0.3, detailPoles: 0.6, relief: 0.6, finesse: 0.7, eclairs: 0.15, nuances: [[1.34, 1.26, 1.18], [0.74, 0.8, 0.86]],
       taches: [{ lat: 23, lon: 20, rayon: 5.2, allonge: 1.9, sens: 1, couleur: "#3f78b4", teinte: 0.7, force: 1.2 }, { lat: 29.5, lon: 24, rayon: 2.0, allonge: 5, sens: 1, couleur: "#f2f8ff", teinte: 0.95, cirrus: true, force: 0.3 }, { lat: 17, lon: 10, rayon: 1.4, allonge: 5, sens: 1, couleur: "#e8f2ff", teinte: 0.95, cirrus: true, force: 0.2 },
         { lat: -42, lon: -30, rayon: 1.9, allonge: 7, sens: 1, couleur: "#f2f8ff", teinte: 0.95, cirrus: true, force: 0.2 }, { lat: -45, lon: 70, rayon: 1.5, allonge: 7, sens: 1, couleur: "#eaf4ff", teinte: 0.95, cirrus: true, force: 0.2 }, { lat: -33, lon: 150, rayon: 1.7, allonge: 8, sens: 1, couleur: "#f2f8ff", teinte: 0.95, cirrus: true, force: 0.2 }, { lat: 38, lon: -120, rayon: 1.7, allonge: 8, sens: 1, couleur: "#f2f8ff", teinte: 0.95, cirrus: true, force: 0.2 }, { lat: 26, lon: -50, rayon: 1.5, allonge: 8, sens: 1, couleur: "#f2f8ff", teinte: 0.9, cirrus: true, force: 0.2 }, { lat: -20, lon: 45, rayon: 1.2, allonge: 9, sens: 1, couleur: "#f2f8ff", teinte: 0.8, cirrus: true, force: 0.2 }, { lat: -48, lon: 10, rayon: 1.6, allonge: 9, sens: 1, couleur: "#f2f8ff", teinte: 0.9, cirrus: true, force: 0.2 }, { lat: 34, lon: 80, rayon: 1.6, allonge: 8, sens: 1, couleur: "#f2f8ff", teinte: 0.9, cirrus: true, force: 0.2 },
         { lat: -72, lon: 0, rayon: 1.1, allonge: 3, sens: 1, couleur: "#eaf4ff", teinte: 0.95, cirrus: true, force: 0.6 }],

@@ -270,19 +270,19 @@
   }
 
   const doigts = new Map(); let dernier = -9, attente = null;
-  function doigt(type, x, y, id = 0) {
+  function doigt(type, x, y, id = 0, heure) {
     if (!M) return;
     if (type === 'bas') { doigts.set(id, { x, y }); return; }
     const d = doigts.get(id);
     if (type === 'bouge' || !d) return;
     doigts.delete(id);
     if (Math.hypot(x - d.x, y - d.y) > 24) return;
-    const sx = x/ecran.l, sy = y/ecran.h, ciel = sy < ecran.vh + .03, now = performance.now();
+    const sx = x/ecran.l, sy = y/ecran.h, ciel = sy < ecran.vh + .03, now = heure ?? performance.now();
     const [gx, gz] = sol(sx, Math.max(sy, ecran.vh + .12));
     if (attente) { clearTimeout(attente); attente = null; }
-    if (now - dernier < 340) { dernier = -1e9; return envolGeneral(gx, gz, ciel); }
+    if (now - dernier < 450) { dernier = -1e9; return envolGeneral(gx, gz, ciel); }
     dernier = now;
-    if (ciel) { attente = setTimeout(() => { attente = null; envolGeneral((sx - .5)*60, -90, true); }, 360); return; }
+    if (ciel) { attente = setTimeout(() => { attente = null; envolGeneral((sx - .5)*60, -90, true); }, 470); return; }
     // un oiseau proche touché chante au lieu de s'écarter
     let ami = null, bd = 1e9; const v = new T.Vector3();
     for (const b of M.oiseaux) {

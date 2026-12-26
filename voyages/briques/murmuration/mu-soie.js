@@ -122,6 +122,7 @@ MU.creerSoie = function (T, scene, uniformes, capacite) {
  vec3 axe=trou[j].xyz-cameraPosition;float loinT=max(1.,length(axe));axe/=loinT;
  vec3 rel=P-cameraPosition;float z=max(.1,dot(rel,axe));vec3 perp=rel-axe*z;float ech=z/loinT,d0=length(perp)/ech;
  vec3 dehors=d0>.01?normalize(perp):normalize(cross(axe,vec3(0,1,0)));
+ float th=atan(dot(dehors,vec3(viewMatrix[0][1],viewMatrix[1][1],viewMatrix[2][1])),dot(dehors,vec3(viewMatrix[0][0],viewMatrix[1][0],viewMatrix[2][0])));H*=1.+.17*sin(2.*th+time*1.7+float(j))+.09*sin(5.*th-time*2.9);
  if(H>.05){float d1=mix(sqrt(d0*d0+H*H*(1.+.5*fract(s*13.7+k*.31))),d0,smoothstep(1.7*H,3.4*H,d0));P+=dehors*(d1-d0)*ech;}
  float e1=(d0-anneau[j].x)/3.2;bande=max(bande,A*exp(-e1*e1));}
  vec3 r=normalize(cross(f,vec3(0,1,0))),up=cross(r,f);

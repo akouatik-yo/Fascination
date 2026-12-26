@@ -56,6 +56,19 @@
     N.n = Math.min(N.n, 900); N.auto = false;
     vis.x = 0; vis.y = 34; vis.z = 0;
   }
+  /* le faucon vise le plus épais de la nuée, un peu en avant : le trou s'y voit */
+  function attaquer() {
+    const N = MU.nuee(), cases = new Map();
+    let mieux = null;
+    for (let i = 0; i < N.n; i += 3) {
+      if (N.rest[i]) continue;
+      const k = Math.floor(N.x[i] / 10) + ',' + Math.floor(N.y[i] / 10) + ',' + Math.floor(N.z[i] / 10);
+      const c = cases.get(k) || cases.set(k, [0, 0, 0, 0]).get(k);
+      c[0]++; c[1] += N.x[i] + 1.6 * N.u[i]; c[2] += N.y[i]; c[3] += N.z[i] + 1.6 * N.w[i];
+      if (!mieux || c[0] > mieux[0]) mieux = c;
+    }
+    mieux && MU.soiree({ faucon: [mieux[1] / mieux[0], mieux[2] / mieux[0], mieux[3] / mieux[0]] });
+  }
   const ETAPES = [
     [0, () => { MU.aller('pre'); }],
     [30, () => MU.lieux.pre.envol && MU.lieux.pre.envol(-8, -40, false)],
@@ -64,10 +77,9 @@
     [45.9, () => { marais(); J.pose = true; }],
     [46.3, () => voiler(false)],
     ...ARRIVEES.map(([t, x, y, z]) => [t, () => arriver(x, y, z)]),
-    [134, () => MU.soiree({ faucon: 1, figer: true })],
-    [137, () => { const c = MU.nuee().center; MU.soiree({ faucon: [c[0], c[1], c[2]] }); }],
-    [147, () => { const c = MU.nuee().center; MU.soiree({ faucon: [c[0] + 6, c[1], c[2]] }); }],
-    [157, () => MU.soiree({ faucon: 0 })],
+    [134, () => MU.soiree({ faucon: 0, figer: true })],
+    [135, () => attaquer()],
+    [147, () => attaquer()],
     [162, () => MUVol.entrer({ montre: true })],
     [184, () => MUVol.sortir()],
     [196, () => MU.soiree({ dortoir: true })],

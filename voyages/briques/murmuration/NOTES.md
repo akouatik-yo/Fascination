@@ -19,12 +19,14 @@ node ../attente/autonomes.mjs murmuration    # pose l'écran d'attente (à relan
 | `mu-sons.js` | sons calculés (muet au départ) |
 | `mu-vol.js` | « Voler avec eux » et le passage au-dessus de la rive (toutes les 1 à 2 minutes sans toucher) |
 | `mu-journee.js` | « Une journée » (4 min 10 environ, un toucher rend la main) |
+| `mu-faucon.js` | silhouette du pèlerin, cadrage et ralenti du piqué ; trous dans la nuée (faucon, doigt), faits à l'image par `mu-soie.js` (`MU.TROUS`) |
 | `mu-mesure.js` | « Mesurer » : neuf situations, 80 s, une capture |
 
 ## À savoir
 - En vol, les voisins proches sont une escorte de 24 étourneaux de `mu-etourneau.js` ; les oiseaux du moteur à moins de 3,2 m sont masqués (`MU.tropPres`). La pose n'est pas raccordée oiseau par oiseau.
 - Le passage sur la rive déplace l'œil sous la nuée : le paysage étant à l'infini, on la voit venir à soi.
-- Le faucon reste celui du moteur (petit, vu de la rive).
+- Le faucon peint par `mu-faucon.js` est volontairement grand (lisible sur tablette).
+- Verger : deux touchers à moins de 450 ms (heure de l'événement) = envol ; on change de cadrage par « Approcher » / « Reculer » ou en pinçant.
 
 ## Restes
 Menus, textes et aide reportés ; à 844 × 390 le titre passe sous la barre des lieux. Vitesse réelle à mesurer sur la tablette.

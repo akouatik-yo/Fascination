@@ -615,3 +615,5 @@ body.ailleurs #film,
 body.ailleurs #lab {
   display: none !important;
 }
+
+canvas { background-color: #14100f; }

@@ -21655,7 +21655,7 @@ THE SOFTWARE.
     Ju = Ua(nr, 2, Lt, !0),
     Ku = Ua(nr, 0, Lt, !1, !0),
     ju = [0, 1, 2].map((n) => Ua(nr, n, Lt)),
-    muSoie = MU.creerSoie({ InstancedBufferGeometry: Ei, Float32BufferAttribute: _n, InstancedBufferAttribute: Ai, DynamicDrawUsage: Nr, ShaderMaterial: Vt, Mesh: Ft, Vector2: st }, nr, Lt, wn) /* MU */,
+    muSoie = MU.creerSoie({ InstancedBufferGeometry: Ei, Float32BufferAttribute: _n, InstancedBufferAttribute: Ai, DynamicDrawUsage: Nr, ShaderMaterial: Vt, Mesh: Ft, Vector2: st, Vector4: yt }, nr, Lt, wn) /* MU */,
     muO = new Float64Array(3),
     N = qn(!1) /* MU : on ouvre sur le marais */,
     tt,
@@ -22909,7 +22909,7 @@ ${Gu}</pre></details>`;
       (hi.setPointerCapture?.(n.pointerId), muDoigts.add(n.pointerId), Ln());
     } else if (!muDoigts.has(n.pointerId)) return !0;
     type === "haut" && muDoigts.delete(n.pointerId);
-    muLieu.doigt?.(type, n.clientX, n.clientY, n.pointerId);
+    muLieu.doigt?.(type, n.clientX, n.clientY, n.pointerId, n.timeStamp);
     return !0;
   };
   for (const [ev, type] of [["onpointerdown", "bas"], ["onpointermove", "bouge"], ["onpointerup", "haut"], ["onpointercancel", "haut"]]) {

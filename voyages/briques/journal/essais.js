@@ -188,7 +188,7 @@
       async attendreImage(o) { const t = perf(), f = t + o.max; while (!api.utile() && perf() < f && !annule) await attendre(150); const p = await preparation(t, null); await attendre(o.apres || 1200); return Object.assign(await ordres.info(), { m: api.depart(), attente: p }); },
       async mesurer(o) { const s = api.sonde(), f = perf() + o.ms; while (perf() < f && !annule) await attendre(Math.min(100, Math.max(5, f - perf()))); return { m: s.fin(), scene: api.nomEtape(api.ouEstOn()) }; },
       /* la preuve qu'une scène est vraiment là (un toucher peut ne rien ouvrir sans que rien ne manque dans la page) */
-      async attendreElement(o) { const f = perf() + o.max; for (;;) { const e = document.querySelector(o.s); if (e && (o.t ? net(e.textContent).includes(net(o.t)) : api.visibleEl(e))) return { la: true }; if (perf() > f || annule) return { la: false }; await attendre(200); } },
+      async attendreElement(o) { const f = perf() + o.max; for (;;) { const e = document.querySelector(o.s); if (e && (e === document.body || (o.t ? net(e.textContent).includes(net(o.t)) : api.visibleEl(e)))) return { la: true }; if (perf() > f || annule) return { la: false }; await attendre(200); } },
       /* un curseur natif ne suit pas un doigt de synthèse : sa valeur est posée, puis annoncée comme le ferait la personne */
       async regler(o) { const e = document.querySelector(o.s); if (!e) return { absent: true }; e.value = o.v; e.dispatchEvent(new Event('input', { bubbles: true })); e.dispatchEvent(new Event('change', { bubbles: true })); return { v: e.value }; },
       /* Fracas : le canon est réglé et chargé comme le ferait la personne (le robot touche ensuite BIM) ; ce que le tir provoque est noté sur la page, pour servir de preuve */
@@ -277,7 +277,12 @@
           const PC = window.PC; if (!await attendu(() => PC && PC.coquille && PC.coquille.pret)) return { absent: true };
           await attendu(() => !PC.lieux.enRoute); if (PC.lieux.courant !== o.lieu) PC.aller(o.lieu); fait = await attendu(() => PC.lieux.courant === o.lieu && !PC.lieux.enRoute);
         } else if (o.de === 'murmuration') {
-          if (!await attendu(() => window.MU && MU.aller && MU.lieux[o.lieu])) return { absent: true }; await MU.aller(o.lieu); await attendre(1500); fait = true;
+          /* marais et plage sont dans le moteur, verger et pré dans MU.lieux ; MU.aller rend le lieu où l'on est (il refuse pendant un passage) */
+          if (!await attendu(() => window.MU && MU.aller && (o.lieu === 'marais' || o.lieu === 'plage' || MU.lieux[o.lieu]))) return { absent: true };
+          window.MUVol && MUVol.sortir(); window.MUJournee && MUJournee.arreter();
+          fait = await attendu(() => MU.aller(o.lieu) === o.lieu); const L = MU.lieux[o.lieu]; if (L && L.charger) await L.charger(); await attendre(1500);
+          if (o.vol) { if (!window.MUVol) return { absent: true }; if (MU.vue) MU.vue(); MUVol.entrer({ montre: true }); fait = await attendu(() => MUVol.actif); }
+          if (o.journee) { if (!window.MUJournee) return { absent: true }; MUJournee.lancer(); fait = await attendu(() => MUJournee.actif); }
         }
         if (fait) document.body.dataset.vjLabo = o.cle;
         return { fait, texte, pretMs };
@@ -818,6 +823,11 @@ button.fort{background:#eb963c;color:#1a1207;border-color:#eb963c;font-weight:70
   const CONDITIONS = ['Appareil redémarré juste avant', 'Une autre application est ouverte', 'En charge', 'Son monté'];
   let choixMots = new Set(), motLibre = '', avecQuestions = (() => { try { return localStorage.getItem(CLE_QUESTIONS) !== 'non'; } catch (e) { return true; } })();
   const sainPhrase = (a) => (a && a.memoireLibreMo ? 'Démarrée depuis ' + dureeTexte(a.depuisDemarrageS * 1000) + ' · mémoire libre ' + a.memoireLibreMo + ' Mo · chaleur : ' + a.thermiqueNom + ' · batterie ' + a.batterie + ' %' + (a.enCharge ? ' en charge' : '') + ', ' + a.batterieTemp + ' °C' + (a.economie ? ' · économie d’énergie active' : '') : '');
+  /* les parcours proposés : un parcours `siModule` attend son module, et passe alors juste après le premier */
+  function proposes() {
+    const la = (m) => !!(window.BT && window.BT.modules && [...window.BT.modules.catalogue.values()].some((x) => !x.futur && x.chemin === m));
+    const l = PARCOURS.filter((p) => !p.siModule); l.splice(1, 0, ...PARCOURS.filter((p) => p.siModule && la(p.siModule))); return l;
+  }
   async function liste() {
     if (enMarche) return; ui.monter(); const c = ui.volet(), el = ui.el, bas = el('div', 'r', c); el('h2', '', bas, 'Essais automatiques · ' + APPAREIL_NOM).style.flex = '1'; const f = el('button', '', bas, 'Fermer'); f.addEventListener('click', () => ui.fermer());
     el('p', '', c, 'Chaque parcours dure dix minutes au plus. Le robot ouvre les modules, touche l’écran, mesure et photographie ; tu regardes. Touche l’écran pour le mettre en pause. Il ne supprime rien et n’utilise jamais le micro.');
@@ -826,10 +836,10 @@ button.fort{background:#eb963c;color:#1a1207;border-color:#eb963c;font-weight:70
     const l2 = el('div', 'r', c), i = el('input', '', l2); i.type = 'text'; i.placeholder = 'Autre chose à savoir ?'; i.maxLength = 200; i.value = motLibre; i.addEventListener('input', () => { motLibre = i.value; });
     el('h3', '', c, 'Tes réponses'); const l3 = el('div', 'r', c); for (const [v, t] of [[true, 'Avec questions'], [false, 'Sans questions']]) { const b = el('button', avecQuestions === v ? 'on' : '', l3, t); b.addEventListener('click', () => { avecQuestions = v; try { localStorage.setItem(CLE_QUESTIONS, v ? 'oui' : 'non'); } catch (e) { /* */ } liste(); }); }
     el('span', '', l3, avecQuestions ? 'Le robot te demande ton avis de temps en temps.' : 'Le robot fait tout sans rien te demander : plus court, pour un second appareil.');
-    el('h3', '', c, 'Parcours'); const faits = new Map(); for (const p of PARCOURS) faits.set(p.n, await base.lire('fait:' + p.n).catch(() => null));
-    const o = (file) => ({ file, questions: avecQuestions, mots: [...choixMots], mot: motLibre }), msg = el('p', '', c, ''), afaire = PARCOURS.filter((p) => { const x = faits.get(p.n); return !x || x.version !== api.VERSION; }).map((p) => p.n);
-    const tout = el('button', 'fort', c, afaire.length ? 'Tout enchaîner (' + afaire.length + ' à faire)' : 'Tout refaire'); tout.addEventListener('click', () => { const t = afaire.length ? afaire : PARCOURS.map((p) => p.n); lancer(t[0], o(t.slice(1))); }); el('p', '', c, 'En les enchaînant, chaque résultat s’enregistre tout seul à la fin de son parcours.');
-    for (const p of PARCOURS) {
+    el('h3', '', c, 'Parcours'); const faits = new Map(), PROPOSES = proposes(); for (const p of PROPOSES) faits.set(p.n, await base.lire('fait:' + p.n).catch(() => null));
+    const o = (file) => ({ file, questions: avecQuestions, mots: [...choixMots], mot: motLibre }), msg = el('p', '', c, ''), afaire = PROPOSES.filter((p) => { const x = faits.get(p.n); return !x || x.version !== api.VERSION; }).map((p) => p.n);
+    const tout = el('button', 'fort', c, afaire.length ? 'Tout enchaîner (' + afaire.length + ' à faire)' : 'Tout refaire'); tout.addEventListener('click', () => { const t = afaire.length ? afaire : PROPOSES.map((p) => p.n); lancer(t[0], o(t.slice(1))); }); el('p', '', c, 'En les enchaînant, chaque résultat s’enregistre tout seul à la fin de son parcours.');
+    for (const p of PROPOSES) {
       const d = el('div', 'p', c), x = faits.get(p.n); el('b', '', d, x ? '✓' : String(p.n)); const t = el('div', '', d); el('strong', '', t, p.n + ' · ' + p.titre); const noms = p.modules.map((m) => m.titre + (m.m === 'boutique' || !(window.BT && window.BT.modules) || trouverFiche({ m: m.m, hash: m.hash || '' }) ? '' : ' (pas encore là)'));
       el('small', '', t, noms.join(', ')); el('small', '', t, 'environ ' + Math.ceil(estimer(p, avecQuestions) / MIN) + ' min' + (x ? ' · fait le ' + new Date(x.fin).toLocaleString('fr-FR', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' }) + (x.version !== api.VERSION ? ', version précédente' : '') : ''));
       if (x) { const y = el('button', '', d, 'Résultat'); y.addEventListener('click', () => { msg.textContent = 'Je prépare le fichier…'; c.scrollTop = 0; exporter(x.serie).then((r) => { msg.textContent = r ? 'Enregistré : ' + VJ.dernierExport.nom : 'L’enregistrement a échoué.'; }); }); }
@@ -927,7 +937,7 @@ button.fort{background:#eb963c;color:#1a1207;border-color:#eb963c;font-weight:70
   }
 
   VJ.essais = {
-    ouvrir: liste, reprendre, lancer, etapes, estimer, parcours: PARCOURS,
+    ouvrir: liste, reprendre, lancer, etapes, estimer, parcours: PARCOURS, proposes,
     etat: () => (S ? { n: S.n, i: S.i, sur: E.length, actif: Math.round(actif()), enMarche, fini: !!S.fini, pause: pause && pause.pourquoi, etape: E[S.i] && E[S.i].nom, carte: carteOuverte } : null),
     rapport: async (n) => { const f = n ? await base.lire('fait:' + n) : null; return (await rapport(f ? f.serie : S)).text(); }, resultats: (n) => base.tout('etapes', 'p' + String(n).padStart(2, '0')),
   };

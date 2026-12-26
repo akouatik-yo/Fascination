@@ -117,7 +117,7 @@
       oiseau.rotateZ(angle - Math.PI / 2);
       /* toujours lisible : un douzième de la hauteur de l'écran au moins */
       const haut = (2 * cam.position.distanceTo(oiseau.position) * Math.tan((cam.fov * Math.PI) / 360)) / cam.zoom;
-      const taille = Math.max(1.4, haut * 0.13);
+      const taille = Math.max(1.4, haut * 0.17);
       const bat = pique ? 1 : 1 - 0.22 * Math.max(0, Math.sin(MU.temps * 16));
       oiseau.scale.set(taille * bat, taille, taille);
     }

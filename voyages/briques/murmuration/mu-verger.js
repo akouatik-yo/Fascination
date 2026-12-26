@@ -408,8 +408,18 @@
   }
 
   /* Les doigts : un oiseau chante ; deux touchers rapides ou un glissé vif = on tape dans les mains ;
-     l'épouvantail se secoue ; un toucher dans le vide change de cadrage. */
-  const doigts = new Map(); let dernier = -9, attente = null;
+     l'épouvantail se secoue ; pincer (ou les boutons Approcher / Reculer) change de cadrage. */
+  const doigts = new Map(); let dernier = -1e9, ecart = 0;
+  const SUITE = ['verger', 'arbre', 'branche'];
+  const pas_de_cadre = k => { voulu = SUITE[Math.max(0, Math.min(2, SUITE.indexOf(voulu) + k))]; boutons(); };
+  const barre = document.createElement('div'), bPres = document.createElement('button'), bLoin = document.createElement('button');
+  barre.id = 'vergerbarre'; bPres.id = 'approcher'; bPres.textContent = 'Approcher'; bLoin.id = 'reculer'; bLoin.textContent = 'Reculer';
+  barre.style.cssText = 'position:fixed;left:0;right:0;bottom:max(16px,env(safe-area-inset-bottom));display:none;justify-content:center;gap:10px;z-index:6;pointer-events:none';
+  bPres.style.pointerEvents = bLoin.style.pointerEvents = 'auto';
+  bPres.onclick = () => { calme = 0; pas_de_cadre(1); }; bLoin.onclick = () => { calme = 0; pas_de_cadre(-1); };
+  barre.append(bLoin, bPres); document.body.append(barre);
+  function boutons() { bLoin.style.display = voulu === 'verger' ? 'none' : ''; bPres.style.display = voulu === 'branche' ? 'none' : ''; }
+  const envergure = () => { const [a, b] = [...doigts.values()]; return Math.hypot(a.x - b.x, a.y - b.y); };
   const horloge = () => temps;
   function viser(x, y) {
     const br = cadrage === 'branche', m = br ? M.branche : M.arbre, l = MU.largeur || innerWidth, h = MU.hauteur || innerHeight, v = new T.Vector3();
@@ -427,23 +437,34 @@
     const l = MU.largeur || innerWidth, h = MU.hauteur || innerHeight, v = new T.Vector3(EPX, EPY + 18, 1).project(M.arbre.cam);
     return Math.abs((v.x+1)*l/2 - x) < 12/vue.h*h && Math.abs((1-v.y)*h/2 - y) < 13/vue.h*h;
   }
-  function doigt(type, x, y, id = 0) {
+  function doigt(type, x, y, id = 0, heure) {
     if (!M) return;
     calme = 0;
     const l = MU.largeur || innerWidth;
-    if (type === 'bas') { doigts.set(id, { x, y, x0: x, y0: y, t: performance.now(), tt: performance.now(), ep: surEpouvantail(x, y), fait: false }); return; }
+    if (type === 'bas') {
+      doigts.set(id, { x, y, x0: x, y0: y, tt: performance.now(), ep: surEpouvantail(x, y), fait: false });
+      if (doigts.size === 2) { for (const d of doigts.values()) d.fait = true; ecart = envergure(); dernier = -1e9; }
+      return;
+    }
     const d = doigts.get(id); if (!d) return;
     const now = performance.now(), dx = x - d.x, dt = Math.max(8, now - d.tt);
     if (type === 'bouge') {
-      if (d.ep) { epouv.va -= Math.max(-.5, Math.min(.5, dx*.012)); epouv.vh += Math.min(3, Math.abs(dx)*.03); }
-      else if (!d.fait && Math.hypot(x - d.x0, y - d.y0) > l*.12 && Math.hypot(dx, y - d.y)/dt > l/900) { d.fait = true; clap(); }
+      if (doigts.size === 2) {                        // on pince : écarter approche, serrer recule
+        d.x = x; d.y = y;
+        const e = envergure();
+        if (ecart && (e > ecart*1.3 || e < ecart*.77)) { pas_de_cadre(e > ecart ? 1 : -1); ecart = 0; }
+        return;
+      }
+      if (d.ep && !d.fait) { epouv.va -= Math.max(-.5, Math.min(.5, dx*.012)); epouv.vh += Math.min(3, Math.abs(dx)*.03); }
+      else if (!d.ep && !d.fait && Math.hypot(x - d.x0, y - d.y0) > l*.12 && Math.hypot(dx, y - d.y)/dt > l/900) { d.fait = true; clap(); }
       d.x = x; d.y = y; d.tt = now; return;
     }
     doigts.delete(id);
     if (d.fait || Math.hypot(x - d.x0, y - d.y0) > 18) return;
-    if (attente) { clearTimeout(attente); attente = null; }
-    if (now - dernier < 340) { dernier = -1e9; return clap(); }
-    dernier = now;
+    /* l'heure du toucher lui-même, pas celle de l'image : deux touchers rapprochés restent rapprochés quand ça rame */
+    const h0 = heure ?? now;
+    if (h0 - dernier < 450) { dernier = -1e9; return clap(); }
+    dernier = h0;
     if (d.ep) { epouv.va += (H() < .5 ? -1 : 1)*.9; epouv.vh += 3; }
     const b = viser(x, y);
     if (b) {
@@ -451,7 +472,7 @@
       MU.dire('chant', { i: b.num, quoi });
       const dur = resteSon(b.num) || 3;
       if (b.etat === 'chapeau') { b.chant = dur; b.tc = 0; } else if (b.etat === 'perche' || b.etat === 'sol') { b.geste = 'chant'; b.t = 0; b.dur = dur; b.porte = null; }
-    } else if (!d.ep) attente = setTimeout(() => { attente = null; voulu = { verger: 'arbre', arbre: 'branche', branche: 'verger' }[cadrage]; }, 360);
+    }
   }
 
   function charger() {
@@ -460,10 +481,10 @@
   }
   MU.lieux.verger = {
     titre: 'Le verger',
-    entrer() { charger(); calme = 0; }, sortir() { doigts.clear(); if (attente) clearTimeout(attente); attente = null; },
+    entrer() { charger(); calme = 0; barre.style.display = 'flex'; boutons(); }, sortir() { doigts.clear(); barre.style.display = 'none'; },
     pas, rendre, doigt,
     film(s) { for (let i = 0; i < s*30; i++) pas(1/30); rendre(MU.rendu); },
-    charger, clap, cadrer(nom, net) { voulu = nom; if (net) { cadrage = nom; fondu = 0; if (CADRES[nom]) Object.assign(vue, CADRES[nom]); } },
+    charger, clap, cadrer(nom, net) { voulu = nom; boutons(); if (net) { cadrage = nom; fondu = 0; if (CADRES[nom]) Object.assign(vue, CADRES[nom]); } },
     etat: () => ({ M, temps, cadrage, epouv })
   };
 })();

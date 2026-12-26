@@ -35,6 +35,8 @@
   const NIVEAU = (id, nom, plus) => APPEL('fracas', nom, { niveau: id, max: 40000 }, Object.assign({ g: 'rien', repos: 5 }, plus));
   const TIR = (nom, plus) => Object.assign({ cible: { xy: [0.935, 0.855], nom: 'BIM' }, nom, cle: nom, g: 'rien', repos: 8, tir: {}, preuve: 'body[data-vj-tir~="tir"],body[data-vj-tir~="arme"]', delai: 15000, echec: 'le tir n’est pas parti' }, plus);
   const DEMARRE = (m, titre, plus) => Object.assign({ m, titre, sansBilan: true, sansQuestions: true, scenes: [] }, plus);
+  /* jamais remesuré : une ouverture courte, puis la ou les scènes les plus lourdes */
+  const LOURD = (m, titre, scenes, plus) => DEMARRE(m, titre, Object.assign({ repos: 4, scenes: scenes.map((s) => Object.assign({ repos: 8 }, s)) }, plus));
 
   const BULLES_SON = { s: '#son' };
   const ASTERIA_SON = { t: 'Activer le son' };
@@ -151,18 +153,46 @@
       { m: 'patatras', titre: 'La Maison Patatras', sansBilan: true, scenes: [
         { s: '.mp-b', t: 'Entrer', nom: 'la maison en coupe', g: 'rien' }, { s: '.mp-zone.mp-allumee', i: 0, nom: 'une pièce et sa fiche', g: 'rien' }, { s: '.mp-regarder', nom: 'une machine', g: 'rien', repos: 12 } ] } ] },
 
+    /* aucun relevé tablette de la version 10 pour ceux-là : chacun avec sa scène la plus lourde connue */
+    { titre: 'Jamais remesurés (1 sur 2)', modules: [
+      LOURD('cristal', 'Le Cristal', [ { t: 'Pierres', s: ONGLET, nom: 'Pierres' }, { t: 'Jardin', s: ONGLET, nom: 'Jardin' } ]),
+      LOURD('sirop', 'La Lettre dans le sirop', [ { t: 'Cuves', nom: 'Cuves', g: 'tout' } ]),
+      LOURD('iles', 'Les Îles de la casserole', [ { t: 'La Terre', nom: 'La Terre' } ]),
+      LOURD('graveur', 'Le Graveur à deux mains', [ { t: 'Compas', s: '.e-onglet', nom: 'Compas' }, { t: 'Cuivre', s: '.e-onglet', nom: 'Cuivre' } ]),
+      LOURD('abysses', 'Les abysses', [ { t: 'Voyage féerique', nom: 'voyage féerique', g: 'rien', repos: 12 } ]),
+      LOURD('lave', 'La lampe à lave', [ { s: '[data-v=boule]', nom: 'la boule' } ]),
+      LOURD('kaleidoscope', 'La Cathédrale de poche', [ { t: 'Tube', nom: 'Tube', g: 'tout' } ]),
+      LOURD('refuge', 'Le refuge vivant', [ { cible: { s: '#rf-b-village', force: true }, nom: 'le village', repos: 10 } ]),
+      LOURD('artifice', 'Les feux d’artifice', [ { s: '#bFinal', avant: [{ s: '[data-espace=spectacle]' }, { s: '#bReglages' }], nom: 'son en charge : le bouquet final', g: 'rien', repos: 16 } ]) ] },
+    { titre: 'Jamais remesurés (2 sur 2)', modules: [
+      LOURD('eau', 'L’Eau', [ { t: 'Regarder', nom: 'Regarder', g: 'tout' } ]),
+      LOURD('ruche', 'Ruche', [ { t: 'La fleur', nom: 'La fleur', avant: [{ s: '#ru-ecran .ru-btn', vite: true }] } ]),
+      LOURD('auberge', 'L’Auberge', [ { t: 'Le masque dans la niche', avant: [{ t: 'Les pièces' }], nom: 'Le masque dans la niche' } ]),
+      LOURD('chaos', 'Le Tisserand du chaos', [ { t: 'Les fils', s: ONGLET, nom: 'Les fils', g: 'tout' } ]),
+      LOURD('lois', 'L’Aquarium des lois', [ { t: 'Jardin', nom: 'Jardin' } ]),
+      LOURD('nimbus', 'Nimbus', [ { t: 'La marée des méduses', avant: [{ s: '[data-open=scenes]' }], nom: 'la marée des méduses' }, { t: 'Foudre', nom: 'la foudre', g: ['rafale'] } ]),
+      LOURD('egide', 'Égide', [ { ici: true, nom: 'la sphère', g: 'tout' } ]),
+      LOURD('sable', 'Le sable', [ { s: '[data-v=dunes]', nom: 'les dunes', g: 'tout' } ]),
+      LOURD('feu', 'Le feu', [ { s: '[data-v=foyer]', nom: 'le foyer', g: 'tout' } ]),
+      LOURD('sillage', 'Sillage', [ { t: 'Vue suivante', nom: 'vue suivante', g: 'leger' } ], { son: { t: 'Lancer l’écoute' } }) ] },
+
     /* plus rien à y apprendre qu'un démarrage : ouverture seule */
     { titre: 'Les autres démarrent-ils ?', modules: [
-      DEMARRE('artifice', 'Les feux d’artifice'), DEMARRE('abysses', 'Les abysses'), DEMARRE('egide', 'Égide'), DEMARRE('lave', 'La lampe à lave'), DEMARRE('sable', 'Le sable'),
-      DEMARRE('graveur', 'Le Graveur à deux mains'), DEMARRE('sillage', 'Sillage'), DEMARRE('lumiere', 'Lumière'), DEMARRE('arachnofolies', 'Arachnofolies'), DEMARRE('cherche', 'Le grand livre des trouvailles') ] },
+      DEMARRE('lumiere', 'Lumière'), DEMARRE('arachnofolies', 'Arachnofolies'), DEMARRE('cherche', 'Le grand livre des trouvailles') ] },
 
-    /* La murmuration (module en cours) : à décommenter dès qu'il est dans l'application (notes.json « futur:murmurations » → « murmuration », et le
-       point « futur-murmurations » au seuil pour l'entrée par la boutique). Les quatre lieux : MU.aller('marais' | 'plage' | 'verger' | 'pre').
-    { titre: 'La murmuration', modules: [
-      { m: 'murmuration', titre: 'La murmuration', verifAttente: true, son: true, scenes: [
-        APPEL('murmuration', 'le marais au couchant', { lieu: 'marais' }, { g: 'tout', repos: 14, qualites: true }), APPEL('murmuration', 'la plage', { lieu: 'plage' }, { repos: 10 }),
-        APPEL('murmuration', 'le verger de juin', { lieu: 'verger' }, { repos: 10 }), APPEL('murmuration', 'le pré d’automne', { lieu: 'pre' }, { repos: 10 }) ] } ] }, */
   ];
+  /* La murmuration : `siModule`, ce parcours n'est proposé que si le module est dans l'application (essais.js, liste), juste après « L'essentiel ». Il reste en fin
+     de tableau : les numéros des autres ne bougent pas, et une série reprise après rechargement retrouve le sien.
+     L'entrée par la boutique suppose le point « futur-murmurations » du seuil réveillé (notes.json, champ `ouvre`). Un toucher arrête la journée entière : aucun geste là. */
+  {
+    const MU = (lieu, nom, plus, o) => APPEL('murmuration', nom, Object.assign({ lieu }, o), plus);
+    window.VOYAGES_PARCOURS.push({ titre: 'La murmuration', siModule: 'murmuration', modules: [
+      { m: 'boutique', titre: 'La boutique', sansBilan: true, scenes: [ { op: 'entree', lieu: 'seuil', point: 'futur-murmurations', vers: { m: 'murmuration' }, nom: 'entrer par l’objet de la murmuration', cle: 'entree-murmuration', g: 'rien' } ] },
+      { m: 'murmuration', titre: 'La murmuration', verifAttente: true, son: true, sonGestes: [], scenes: [
+        MU('marais', 'le marais au couchant', { g: 'tout', repos: 14, qualites: true }), MU('marais', 'voler avec eux', { g: 'leger', repos: 14 }, { vol: true }),
+        MU('plage', 'la plage', { repos: 10 }), MU('verger', 'le verger de juin', { repos: 10 }), MU('pre', 'le pré d’automne', { repos: 10 }),
+        MU('marais', 'une journée entière', { g: 'rien', repos: 45 }, { journee: true }) ] } ] });
+  }
   window.VOYAGES_PARCOURS.forEach((p, i) => { p.n = i + 1; });
 
   /* l'ancienne valeur connue des mesures attendues : « module|nom de l'étape » (tablette ; dates entre parenthèses) */
@@ -176,6 +206,12 @@
     'badaboum|la pose des charges': 'pire 1 167 ms (25/12)', 'badaboum|un chantier qui tombe': '20 i/s (25/12)', 'fourmiliere|ouverture à froid': 'ouverte en 4,3 s, pire 1 250 ms (25/12)', 'fourmiliere|le terrain': '30 i/s (25/12)',
     'mycelium|ouverture à froid': 'ouvert en 6,8 s (25/12)', 'grenier|ouverture à froid': 'ouvert en 6,8 s, pire 2 401 ms (25/12)', 'grenier|les défis': 'pire 1 050 ms (25/12)',
     'maladroits|ouverture à froid': 'ouverts en 4,7 s, pire 1 834 ms (25/12)', 'lutherie|La Rouleuse de billes': 'pire 2 284 ms (25/12)', 'lutherie|Le Grognon': 'pire 1 950 ms (25/12)', 'patatras|une machine': '30 i/s, pire 2 101 ms (25/12)',
+    'cristal|Pierres': 'téléphone v7 (23/12) : 91 i/s, pire 3 022 ms', 'cristal|Jardin': 'téléphone v7 : 13 i/s, pire 1 790 ms', 'sirop|Cuves': 'téléphone v7 : 5 i/s, pire 643 ms', 'iles|La Terre': 'téléphone v7 : 7,1 i/s, pire 708 ms',
+    'graveur|Compas': 'téléphone v7 : 31 i/s, pire 1 507 ms', 'graveur|Cuivre': 'téléphone v7 : 23 i/s, pire 455 ms', 'abysses|voyage féerique': 'téléphone v7 : 45 i/s, pire 283 ms', 'lave|la boule': 'téléphone v7 : 30 i/s, pire 199 ms',
+    'kaleidoscope|Tube': 'téléphone v7 : 23 i/s, pire 567 ms', 'refuge|le village': 'téléphone v7 : 91 i/s, pire 109 ms ; 4 à 6 s d’attente estimées', 'artifice|son en charge : le bouquet final': 'téléphone v7 : 45 i/s',
+    'eau|Regarder': 'téléphone v7 : 23 i/s, pire 177 ms', 'ruche|La fleur': 'téléphone v7 : 91 i/s', 'auberge|Le masque dans la niche': 'téléphone v7 : 15 i/s, pire 667 ms', 'chaos|Les fils': 'téléphone v7 : 15 i/s, pire 177 ms',
+    'lois|Jardin': 'téléphone v7 : 31 i/s, pire 163 ms', 'nimbus|la marée des méduses': 'téléphone v7 : 23 i/s, pire 2 672 ms', 'nimbus|la foudre': 'téléphone v7 : 19 i/s, pire 176 ms', 'egide|la sphère': 'téléphone v7 : 91 i/s',
+    'sable|les dunes': 'téléphone v7 : 32 i/s, pire 153 ms', 'sillage|vue suivante': 'téléphone v7 : 13 i/s, pire 1 065 ms',
     'fracas|ouverture à froid': 'ouvert en 1,9 s, pire 1 284 ms (25/12, avant les chapitres)', 'herbier|la plongée': '61 i/s (25/12)', 'ferrofluide|le ballet': '30 i/s (25/12)',
   };
   /* Mesures du téléphone avec la version 7 (23/12), pour la comparaison du rapport : « module|étape » → [images par seconde au repos,

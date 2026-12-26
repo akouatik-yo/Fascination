@@ -109,4 +109,5 @@ D('fiole', (t) => {
   o.push(bo(r * 0.9, h * 0.14, 0.012, pap('#fff0cf'), r * 0.05, -h * 0.36, r * 1.0), nu(bl(r * 0.1, r * 0.11, 0.008, lis(ENCRE, 0), r * 0.05, -h * 0.35, r * 1.02, 8)));
   return g(o);
 });
+D('dalle-danger', (t) => { const [l, h, p] = t, o = [bo(l, h, p, met('#4a4a62'), 0, 0, 0, 0, 0.01)], n = 8; for (let i = 0; i < n; i++) o.push(nu(M(G.boite(l / n * 0.5, 0.008, p * 0.8, 0.002), lis('#ffd21e', 0.4), [-l / 2 + l / n * (i + 0.5), h / 2 + 0.005, 0], [0, 0.6, 0]))); return g(o); });
 })(typeof window !== 'undefined' ? window : globalThis);

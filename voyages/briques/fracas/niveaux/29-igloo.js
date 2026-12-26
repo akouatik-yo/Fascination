@@ -9,7 +9,7 @@
   o.push({ id: 'b1', type: 'bonhomme-neige', x: -3.4, z: -1.2 });
   o.push({ id: 'c1', type: 'brique-neige', x: -5.2, z: -1.8, fixe: true }, { id: 'c2', type: 'pingouin', x: -4.7, z: .2, fixe: true });
   FC.niveaux.push({
-    id: 'igloo', numero: 29, nom: 'Le sauna du pingouin', decor: 'banquise', vue: { tangage: .52 }, mur: true,
+    id: 'igloo', numero: 29, nom: 'Le sauna du pingouin', decor: 'banquise', vue: { tangage: .76 }, mur: true,
     phrase: 'Il a payé pour un sauna. Dans un igloo. Personne n’a rien dit sur le moment.',
     munitions: { braise: 2, boule: 1 },
     objets: o,

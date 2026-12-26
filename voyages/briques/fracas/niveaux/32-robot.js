@@ -5,7 +5,7 @@ FC.niveaux.push({
   objets: [
     { id: 'robot', type: 'robot-menage', x: -1.2, z: -1 },
     { id: 'poteau', type: 'poteau', x: 2.2, z: -1 },
-    { id: 'tapis', type: 'banc-glace', x: .9, z: -2.4, taille: [2, .06, .6] },
+    { id: 'tapis', type: 'dalle-danger', x: .9, z: -2.4, taille: [2, .06, .6] },
     { id: 'f1', type: 'fiole', x: -2.6, z: -.6 }, { id: 'f2', type: 'fiole', x: -2.6, z: -1.5 },
     { id: 'c1', type: 'bobine', x: -5, z: -2 }, { id: 'c2', type: 'pile', x: 4.6, z: -2 }
   ],

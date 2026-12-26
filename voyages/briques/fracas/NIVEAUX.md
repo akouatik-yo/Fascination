@@ -14,7 +14,7 @@ Ordre d'un chapitre : casse-tête, agilité, casse-tête, casse-tête, agilité,
 
 Armes d'Armageddon, dans l'ordre d'arrivée : bazooka, grenades (1) ; mitrailleuse, lance-flammes (2) ; puis une ou deux par chapitre (voir `chapitres.js`). Temps d'or, d'argent et de bronze dans chaque fichier.
 
-**État (26/12, 17 h)** : chapitres 1 à 4 construits (40 cases) ; 5 à 8 à faire. Armageddon : trois vagues, 36 à 90 s pour un joueur simulé. Objets neufs : `fc-objets-chapitres.js`.
+**État (26/12, 19 h)** : chapitres 1 à 6 construits (modèles des 5 et 6 : `fc-objets-ch56.js`). Armageddon : trois vagues, 36 à 90 s pour un joueur simulé. Objets neufs : `fc-objets-chapitres.js`.
 
 ---
 

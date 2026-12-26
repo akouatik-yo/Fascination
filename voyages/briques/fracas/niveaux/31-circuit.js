@@ -5,6 +5,7 @@
   T.borne = { nom: 'borne électrique', matiere: 'metal', forme: 'boite', taille: [.45, .5, .6], fixe: true, solidite: Infinity };
   T['robot-menage'] = { nom: 'robot de ménage', matiere: 'metal', forme: 'boite', taille: [.62, .72, .55], masse: 5, solidite: Infinity, frottement: .25 };
   T.poteau = { nom: 'poteau de charge', matiere: 'metal', forme: 'boite', taille: [.3, 1.1, .5], fixe: true, solidite: Infinity };
+  T['dalle-danger'] = { nom: 'dalle rayée', matiere: 'pierre', forme: 'boite', taille: [2, .06, .6], fixe: true, solidite: Infinity, frottement: .04 };
   T.paratonnerre = { nom: 'paratonnerre', matiere: 'metal', forme: 'boite', taille: [.3, 2.4, .3], fixe: true, solidite: Infinity, aimante: 0 };
   T.fiole = { nom: 'fiole', matiere: 'verre', forme: 'cylindre', taille: [.42, .66, .42], masse: .7, solidite: 2.4 };
 })();

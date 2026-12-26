@@ -13,7 +13,7 @@
   FC.agiDecor(o, [['pile', 60], ['pile', 180], ['pile', 300]], 2.1);
   FC.niveaux.push({
     id: 'ag-contacts', nom: 'Les trois boutons', decor: 'labo', mode: 'agilite',
-    phrase: 'Trois boutons à presser. Une porte blindée fait les cent pas devant. Elle prend son rôle à cœur.',
+    phrase: 'Trois boutons à presser. Une cloison fait les cent pas devant. Elle prend son rôle à cœur.',
     plateau: { z: -.6, rayon: 2.4, auto: 14 }, rail: { demi: 3, vitesse: 1.7 }, visee: { inclinaison: 6, puissance: .75 },
     munitions: { boule: 5 }, objets: o, orbites: [{ objet: 'ronde', rayon: 2.9, vitesse: -62, monde: true }],
     buts: buts,

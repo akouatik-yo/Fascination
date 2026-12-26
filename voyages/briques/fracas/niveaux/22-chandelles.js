@@ -26,7 +26,6 @@ FC.niveaux.push({
   evident: ['b1', 'b2', 'b3'],
   blagues: ['La soie est trempée. Anatole aussi.'], bravo: 'Le noir complet. On entend un canard.',
   solutions: [
-    { nom: 'Eau à gauche, en cloche', tirs: [{ munition: 'eau', plateau: -11.8, inclinaison: 58.6, puissance: 0.25 }, { munition: 'mousse', plateau: 12.9, inclinaison: 19.7, puissance: 0.41 }, { munition: 'souffle', plateau: -0.5, inclinaison: 30.5, puissance: 0.5 }] },
-    { nom: 'L’eau tout en haut', tirs: [{ munition: 'souffle', plateau: -11.4, inclinaison: 13, puissance: 0.44 }, { munition: 'mousse', plateau: 12.9, inclinaison: 19.7, puissance: 0.41 }, { munition: 'eau', plateau: -0.6, inclinaison: 22.9, puissance: 0.63 }] }
+    { nom: 'Eau à gauche, en cloche', tirs: [{ munition: 'eau', plateau: -11.8, inclinaison: 58.6, puissance: 0.25 }, { munition: 'mousse', plateau: 12.9, inclinaison: 19.7, puissance: 0.41 }, { munition: 'souffle', plateau: -0.5, inclinaison: 30.5, puissance: 0.5 }] }
   ]
 });

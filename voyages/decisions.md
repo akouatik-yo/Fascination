@@ -248,3 +248,4 @@ Heures de Paris. « Source » dit comment la décision est arrivée dans cette s
 | 26/12/2026 19:36 CET | Les bulles : petit module, pas d'effort de modélisation hors des bulles ; décor en images peintes plates ; à la rigueur, partager le décor du labo. | commanditaire |
 | 26/12/2026 20:27 CET | Les bulles : lumière unique réglée au tout premier rayon du matin, jardin dans l'ombre bleue (un fond clair efface les couleurs du film). | atelier, à confirmer |
 | 26/12/2026 20:55 CET | Les bulles : lancer la suite sans attendre ses essais (quota à 89 %). | commanditaire |
+| 26/12/2026 22:35 CET | La murmuration : prochain module ; garder la version reçue comme base, supprimer le scintillement des ailes (pas d'ailes blanches), ajouter des étourneaux dans les champs et les cerisiers, idées libres ; à lancer après un compactage. | commanditaire |

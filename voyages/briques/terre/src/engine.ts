@@ -1,24 +1,21 @@
-/** Chef d'orchestre unifié (Manches 1, 2 et 3) : horloge -> éphémérides -> météo -> trafic -> caméra -> rendu. */
+/** Chef d'orchestre unifié (Manches 1, 2 et 3) : horloge -> éphémérides -> météo -> caméra -> rendu. */
 import * as THREE from "three";
 import { SimClock } from "./core/clock";
 import { sunAt } from "./core/ephemeris";
 import { loadTerrain, makeNoise, asset } from "./data/terrainData";
+import { LayerLoader, drain, pause } from "./data/pace";
 import type { TerrainSource } from "./data/sources";
-import sampleFeedData from "./data/baked/sample_feed.json";
 import sampleWeatherData from "./data/baked/sample_weather.json";
 import { Terrain } from "./planet/Terrain";
 import { CloudLayer } from "./planet/clouds/CloudLayer";
 import { Post } from "./planet/Post";
 import { Stage } from "./stage/Stage";
+import { Stars } from "./stage/Stars";
 import { MobileLayer } from "./layers/MobileLayer";
 import { Scatter, buildActors } from "./layers/Details";
 import { CameraRig } from "./view/Controls";
 import { Labels } from "./view/Labels";
 import { WorldTour } from "./view/WorldTour";
-import { SimulatedTrafficSource } from "./traffic/SimulatedSource";
-import { LiveFeedAdapter, type FeedDiagnostics } from "./traffic/LiveFeedAdapter";
-import { TrafficRenderer } from "./traffic/TrafficRenderer";
-import type { HubDetails, HubInfo, TrafficRecord, TrafficSource } from "./traffic/types";
 import { WeatherSim, type SavedWeatherState } from "./weather/WeatherSim";
 import { WeatherFeedAdapter, type WeatherFeedDiag } from "./weather/WeatherFeedAdapter";
 import { WeatherVisuals } from "./weather/WeatherVisuals";
@@ -41,7 +38,7 @@ export interface Settings {
   dof: boolean;
   bell: boolean;
   spin: boolean;
-  nightMode: boolean; // vue de nuit pure (seuls villes et trafic éclairent la planète)
+  nightMode: boolean; // vue de nuit pure (seules les villes éclairent la planète)
   exag: number;
   quality: number; // 0 auto, sinon échelle fixe
 }
@@ -50,6 +47,12 @@ export interface Settings {
 const MINI_R = 2.05;
 const MINI_K = MINI_R / 60.3;
 
+/** Ouverture particulière (depuis Astéria) : cloche levée, date imposée. */
+export interface Opening {
+  bell?: boolean;
+  time?: number;
+}
+
 export type WeatherTool = null | "depression" | "warm" | "blow" | "storm";
 
 const STORAGE_KEY = "terre_sous_cloche_meteo_saves_v1";
@@ -57,53 +60,48 @@ const STORAGE_KEY = "terre_sous_cloche_meteo_saves_v1";
 export class Engine {
   clock = new SimClock();
   settings: Settings = { clouds: true, labels: true, dof: true, bell: true, spin: true, nightMode: false, exag: 1, quality: 0 };
-  rig: CameraRig;
-  labels: Labels;
+  rig!: CameraRig;
+  labels!: Labels;
   tour = new WorldTour();
 
-  // Trafic (Manche 2)
-  traffic: TrafficRenderer;
-  simSource: SimulatedTrafficSource;
-  feedSource: LiveFeedAdapter;
-  sourceMode: "simulated" | "sample" | "custom" = "simulated";
-  feedDiag: FeedDiagnostics | null = null;
-
   // Météo (Manche 3)
-  weatherSim: WeatherSim;
-  weatherFeed: WeatherFeedAdapter;
+  weatherSim!: WeatherSim;
+  weatherFeed!: WeatherFeedAdapter;
   weatherMode: "simulated" | "sample" | "custom" = "simulated";
   weatherFeedDiag: WeatherFeedDiag | null = null;
-  weatherVisuals: WeatherVisuals;
+  weatherVisuals!: WeatherVisuals;
   weatherTool: WeatherTool = null;
   followedStormId: string | null = null;
 
   // Lune & 75 ans de missions lunaires (Manche bonus)
-  moon: MoonSystem;
+  moon!: MoonSystem;
   selectedMissionId: string | null = null;
   private lastCamLocalMoon = new THREE.Vector3(0, 0, 5);
   private lastCamDistMoon = 5;
 
-  selectedVehicleId: string | null = null;
-  selectedHubId: string | null = null;
   onSelectionChange: () => void = () => {};
   onThunder: (distKm: number) => void = () => {};
+  /** La carte graphique a rendu la main : par défaut, la page se recharge. */
+  onLost: () => void = () => void setTimeout(() => location.reload(), 800);
 
   private renderer: THREE.WebGLRenderer;
   private camera = new THREE.PerspectiveCamera(30, 1, 0.01, 20);
   private scene = new THREE.Scene();
   private world = new THREE.Group();
-  private terrain: Terrain;
-  clouds: CloudLayer;
-  private post: Post;
-  private stage: Stage;
+  private terrain!: Terrain;
+  clouds!: CloudLayer;
+  private post!: Post;
+  private stage!: Stage;
+  private stars = new Stars();
+  /** 1 = cloche et atelier, 0 = cloche levée sur le ciel étoilé (fondu). */
+  private bellK = 1;
   private mobiles = new MobileLayer();
-  private scatter: Scatter;
-  private uniforms: Record<string, THREE.IUniform>;
-  private src: TerrainSource;
+  private scatter!: Scatter;
+  private uniforms!: Record<string, THREE.IUniform>;
+  private src!: TerrainSource;
   private raf = 0;
   private last = 0;
   private lastRender = 0;
-  private scale = 0.72;
   /** Réglage de la finesse : durées d'image et de calcul cumulées, plafond retenu après un échec. */
   private pace = { n: 0, dt: 0, cpu: 0, good: 0, cap: 1, capUntil: 0, late: 0 };
   private calm = 0.72; // finesse quand la vue est immobile
@@ -119,53 +117,68 @@ export class Engine {
   private stageAlpha = 1;
   private nightAlpha = 0;
   private dirty = true;
-  private lastActive = 0;
-  private lostFor = 0;
   private shownFocus = "earth";
   private fade = 1; // la vue se rallume doucement après un saut Terre / Lune
   private earthView = { lat: 26, lon: 0 };
   /** Mesure en cours : on dessine à chaque image. */
   measuring = false;
+  /** Essais de la mesure : définition imposée, détails coupés. */
+  measuredScale = 0;
+  details = true;
   preparationMs = 0;
   onFrame: ((renderMs: number) => void) | null = null;
   /** Miniature de la Lune à l'écran (centre, rayon en pixels, présence 0..1). */
   private moonDisc = { x: 0, y: 0, r: 0, alpha: 0, line: 0 };
-  private trackTimer = 0;
   private photoCallback: ((dataUrl: string) => void) | null = null;
-  stats = { fps: 60, tris: 0, scale: 1, exag: 30, lat: 0, lon: 0, dist: 5, air: 0, sea: 0 };
+  stats = { fps: 60, tris: 0, scale: 1, exag: 30, lat: 0, lon: 0, dist: 5 };
   private canvas: HTMLCanvasElement;
   private box = [0, 0];
-  private watch: ResizeObserver;
+  private watch!: ResizeObserver;
   private stageKey = "";
   private inputEl: HTMLElement;
 
-  static async create(canvas: HTMLCanvasElement, labelCanvas: HTMLCanvasElement, input: HTMLElement, onProgress: (p: number) => void) {
-    const src = await loadTerrain((p) => onProgress(p * 0.8));
-    const moonData = await loadMoonData((p) => onProgress(0.8 + p * 0.2));
-    return new Engine(canvas, labelCanvas, input, src, moonData);
+  static async create(canvas: HTMLCanvasElement, labelCanvas: HTMLCanvasElement, input: HTMLElement, onProgress: (p: number) => void, opening: Opening = {}) {
+    const e = new Engine(canvas, input);
+    await pause(true);
+    const gpu = new LayerLoader(e.renderer);
+    const src = await loadTerrain(gpu, (p) => onProgress(p * 0.72));
+    const moonData = await loadMoonData(gpu, (p) => onProgress(0.72 + p * 0.12));
+    await e.build(labelCanvas, src, moonData, opening, async (p) => {
+      onProgress(0.84 + p * 0.16);
+      await pause(true);
+    });
+    return e;
   }
 
-  private constructor(canvas: HTMLCanvasElement, labelCanvas: HTMLCanvasElement, input: HTMLElement, src: TerrainSource, moonData: MoonData) {
+  private constructor(canvas: HTMLCanvasElement, input: HTMLElement) {
     this.canvas = canvas;
     this.inputEl = input;
-    this.src = src;
-    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: "high-performance", preserveDrawingBuffer: false });
+    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: false, depth: false, stencil: false, powerPreference: "high-performance", preserveDrawingBuffer: false });
     this.renderer.setPixelRatio(1);
     this.renderer.autoClear = true;
-    if (!this.renderer.extensions.has("EXT_color_buffer_float") && !this.renderer.extensions.has("EXT_color_buffer_half_float"))
-      for (const t of [src.heights, src.patchHeights, moonData.heights]) {
-        t.generateMipmaps = false;
-        t.minFilter = THREE.LinearFilter;
-      }
+  }
 
+  /** Monte la maquette, une pièce à la fois. */
+  private async build(labelCanvas: HTMLCanvasElement, src: TerrainSource, moonData: MoonData, opening: Opening, step: (p: number) => Promise<void>) {
+    const { canvas, inputEl: input } = this;
+    canvas.style.visibility = labelCanvas.style.visibility = "hidden"; // le navigateur n'attend pas la carte graphique pour composer la page
+    this.src = src;
     // Horloge commune : rythme de départ fascinant ×60 (1 min/s)
+    if (opening.time !== undefined) this.clock.set(opening.time);
     this.clock.setRate(60);
+    if (opening.bell === false) this.settings.bell = false;
+    this.bellK = this.stageAlpha = this.settings.bell ? 1 : 0;
 
-    const noise = makeNoise();
+    const noise = await makeNoise();
+    this.renderer.initTexture(noise);
+    await step(0.05);
     this.clouds = new CloudLayer(noise);
 
     // Météo vivante (Manche 3)
-    this.weatherSim = new WeatherSim(src, 20260714, this.clock.time);
+    this.weatherSim = new WeatherSim(src, 20260714, this.clock.time, true);
+    await step(0.1);
+    await this.weatherSim.prepare(this.clock.time, this.clock.season, pause);
+    await step(0.25);
     this.weatherFeed = new WeatherFeedAdapter();
 
     this.uniforms = {
@@ -177,6 +190,7 @@ export class Engine {
       uWeatherA: { value: this.clouds.weatherA },
       uWeatherB: { value: this.clouds.weatherB },
       uFlashes: { value: Array.from({ length: 6 }, () => new THREE.Vector4(0, 1, 0, 0)) },
+      uFlashOn: { value: 0 },
       uExag: { value: 30 },
       uCloudAlt: { value: 0.02 },
       uSeason: { value: 0.5 },
@@ -187,27 +201,38 @@ export class Engine {
     };
 
     this.terrain = new Terrain(src, this.uniforms);
+    await step(0.3);
     this.scatter = new Scatter(src, this.uniforms);
-    buildActors(this.mobiles, src, this.uniforms);
+    await step(0.35);
+    await buildActors(this.mobiles, src, this.uniforms, pause);
+    await step(0.4);
 
-    // Trafic couplé à la météo (Manches 2 & 3)
-    this.simSource = new SimulatedTrafficSource(src, this.weatherSim);
-    this.feedSource = new LiveFeedAdapter("sample-feed", "Rejeu ADS-B / AIS (exemple fabriqué)");
-    this.traffic = new TrafficRenderer(this.simSource, src, this.uniforms);
     this.weatherVisuals = new WeatherVisuals(this.uniforms);
+    await step(0.45);
 
     this.moon = new MoonSystem(moonData, this.uniforms);
-    this.world.add(this.terrain.group, this.scatter.group, this.mobiles.group, this.traffic.group, this.weatherVisuals.group, this.moon.orbitLine);
-    this.scene.add(this.world, this.moon.group);
-    this.post = new Post(this.uniforms, asset("atelier"));
-    this.stage = new Stage(this.renderer);
+    await step(0.5);
+    await this.moon.prepare(pause);
+    await step(0.55);
+    this.world.add(this.terrain.group, this.scatter.group, this.mobiles.group, this.weatherVisuals.group, this.moon.orbitLine);
+    this.scene.add(this.world, this.moon.group, this.stars.points);
+    // décor d'atelier, déplié à part puis donné tout prêt à la carte graphique
+    const text = atob(asset("atelier").split(",")[1]);
+    const image = await createImageBitmap(new Blob([Uint8Array.from(text, (c) => c.charCodeAt(0))], { type: "image/webp" }), { imageOrientation: "flipY", colorSpaceConversion: "none" });
+    const room = new THREE.Texture(image);
+    room.flipY = false;
+    room.needsUpdate = true;
+    this.renderer.initTexture(room);
+    this.post = new Post(this.uniforms, room);
+    await step(0.6);
+    this.stage = new Stage();
+    await this.stage.prepare(this.renderer, pause);
+    await step(0.65);
     this.rig = new CameraRig(input, this.camera);
     this.labels = new Labels(labelCanvas);
 
     // Méridien de départ : crépuscule vivant dès la première image
-    const s = sunAt(this.clock.time);
-    this.rig.lon = this.openingLon(s.lon);
-    this.rig.lat = 26;
+    this.overture();
     window.addEventListener("resize", this.onResize);
     this.box = [canvas.clientWidth, canvas.clientHeight];
     this.watch = new ResizeObserver(() => {
@@ -216,11 +241,6 @@ export class Engine {
     });
     this.watch.observe(canvas);
     this.rig.onEscape = () => this.back();
-    this.rig.groundRadius = (p) => {
-      const g = latLonFromDir(p.x / p.length(), p.y / p.length(), p.z / p.length());
-      return 1 + (Math.max(0, src.sample(g.lat, g.lon).height) * this.stats.exag) / 6371000;
-    };
-
     this.rig.onUserMove = () => {
       if (this.tour.active) this.tour.stop(this);
       this.followedStormId = null;
@@ -229,27 +249,69 @@ export class Engine {
 
     canvas.addEventListener("webglcontextlost", (e) => {
       e.preventDefault();
-      setTimeout(() => location.reload(), 800);
+      this.onLost();
     });
-    this.warm();
+    await this.warm(step);
+    // Premières images dessinées à l'abri, la carte graphique tenue au pas : aucune ne se fera attendre ensuite
+    this.last = this.lastRender = performance.now();
+    this.weatherSim.update(this.clock.time, 0, this.clock.season);
+    for (let k = 0; k < 6; k++) {
+      this.clouds.update(this.renderer, this.weatherSim, this.clock.days, performance.now() / 1000, 1);
+      await drain(this.renderer);
+      await step(0.9 + k * 0.01);
+    }
+    for (let k = 0; k < 2; k++) {
+      this.post.shown = k > 0;
+      if (k) canvas.style.visibility = labelCanvas.style.visibility = "";
+      this.frame(performance.now(), 0.016, true);
+      await drain(this.renderer);
+      await step(0.97 + k * 0.03);
+    }
     this.last = performance.now();
     this.raf = requestAnimationFrame(this.loop);
   }
 
   private onResize = () => this.poke();
 
-  /** Prépare tous les nuanceurs avant la première image, même ceux des maquettes vues de près. */
-  private warm() {
+  /** Prépare tous les nuanceurs avant la première image, même ceux des maquettes vues de près ; la carte les traduit à côté. */
+  private async warm(step: (p: number) => Promise<void>) {
     const r = this.renderer;
     r.debug.checkShaderErrors = false;
-    r.setRenderTarget(this.post.scene);
-    r.compile(this.scene, this.camera);
-    this.post.warm(r);
+    // un objet à la fois : chaque nuanceur demandé dans son propre morceau
+    const seen = new Set<string>();
+    const queue: [THREE.Object3D, THREE.Scene, THREE.Camera, THREE.WebGLRenderTarget][] = [];
+    for (const [scene, cam, target] of [[this.scene, this.camera, this.post.scene], [this.stage.scene, this.stage.camera, this.post.stage]] as const)
+      scene.traverse((o) => {
+        const m = (o as THREE.Mesh).material as THREE.Material | undefined;
+        if (!m || seen.has(m.uuid)) return;
+        seen.add(m.uuid);
+        queue.push([o, scene, cam, target]);
+      });
+    for (const [o, scene, cam, target] of queue) {
+      r.setRenderTarget(target);
+      const kids = o.children;
+      o.children = [];
+      r.compile(o, cam, scene);
+      o.children = kids;
+      await pause();
+    }
+    await step(0.7);
+    for (const one of this.post.warm(r)) {
+      one();
+      await pause();
+    }
     this.clouds.warm(r);
-    r.setRenderTarget(this.post.stage);
-    r.compile(this.stage.scene, this.stage.camera);
     r.setRenderTarget(null);
-    for (const p of (r.info.programs ?? []) as unknown as { getUniforms(): unknown }[]) p.getUniforms();
+    // on attend les traductions sans bloquer, puis chaque nuanceur livre la liste de ses réglages
+    const programs = (r.info.programs ?? []) as unknown as { isReady(): boolean; getUniforms(): unknown }[];
+    let n = 0;
+    await drain(r);
+    for (const p of programs) {
+      for (let k = 0; k < 600 && !p.isReady(); k++) await new Promise((ok) => setTimeout(ok, 16));
+      p.getUniforms();
+      if (n % 6 === 5) await drain(r);
+      await step(0.72 + (0.18 * ++n) / programs.length);
+    }
   }
 
   /** Durée réelle du dessin dans la carte graphique, si le navigateur sait la donner (pendant une mesure). */
@@ -303,11 +365,12 @@ export class Engine {
     const now = performance.now();
     if (now > p.capUntil) p.cap = 1;
     const cur = moving ? this.scale : Math.max(this.scale, this.calm);
-    const slow = moving ? 27 : 44;
-    const quick = moving ? 20.5 : 36;
+    // Quarante images par seconde pour la planète, trente au ras du relief, où chaque point coûte bien plus
+    const slow = moving ? (this.view === 1 ? 35 : 26) : 44;
+    const quick = moving ? (this.view === 1 ? 29 : 20.5) : 36;
     let next = cur;
     if (image > slow && calcul < image * 0.62) {
-      next = Math.max(0.48, cur - (image > slow * 1.5 ? 0.14 : 0.07));
+      next = Math.max(0.48, cur * Math.max(0.7, Math.min(0.94, Math.sqrt((slow * 0.92) / image))));
       if (p.good > 0) {
         p.cap = next;
         p.capUntil = now + 20000;
@@ -320,7 +383,25 @@ export class Engine {
     else this.calm = next;
   }
 
-  /** Méridien d'ouverture : jour et nuit partagés, et la Lune visible à côté du globe. */
+  /** Chaque sorte de vue garde sa finesse : la planète (0), le relief de près (1), la Lune et le système (2). */
+  private scales = [0.67, 0.5, 0.72];
+  private view = 0;
+  private get scale() {
+    return this.scales[this.view];
+  }
+  private set scale(v: number) {
+    this.scales[this.view] = v;
+  }
+  private sortView() {
+    const n = this.rig.near;
+    const v = this.rig.focus !== "earth" ? 2 : n > (this.view === 1 ? 0.35 : 0.45) ? 1 : 0;
+    if (v === this.view) return;
+    this.view = v;
+    Object.assign(this.pace, { n: 0, dt: 0, cpu: 0, good: 0, cap: 1, capUntil: 0 });
+    this.thrift = false;
+  }
+
+  /** Méridien d'ouverture : jour et nuit partagés, et la Lune visible à côté du globe si la cloche est levée. */
   private openingLon(sunLon: number) {
     const m = moonOrbitAt(this.clock.time);
     const mp = new THREE.Vector3(...m.dir).multiplyScalar(m.distEarthR * MINI_K);
@@ -338,7 +419,7 @@ export class Engine {
         const px = mp.dot(east) * Math.cos(ax) - mp.dot(north) * Math.sin(ax);
         const py = mp.dot(north) * Math.cos(ax) + mp.dot(east) * Math.sin(ax);
         // à côté du globe, ni sous le titre ni coupée en haut ou en bas
-        const s = -Math.abs(d - 50) * 0.012 + (side > 0 ? 0.15 : 0) + Math.min(Math.abs(px), 1.75) * 2 - Math.max(0, Math.abs(py) - 0.85) * 2 - (px < 0 && py > 0.4 ? 0.4 : 0);
+        const s = -Math.abs(d - 50) * 0.012 + (side > 0 ? 0.15 : 0) + (this.settings.bell ? 0 : Math.min(Math.abs(px), 1.75) * 2 - Math.max(0, Math.abs(py) - 0.85) * 2 - (px < 0 && py > 0.4 ? 0.4 : 0));
         if (s > score) {
           score = s;
           best = lon;
@@ -347,13 +428,16 @@ export class Engine {
     return ((((best + 180) % 360) + 360) % 360) - 180;
   }
 
-  /** Un cran en arrière : suivi, sélection, puis Lune ou système vers la Terre. */
+  /** Un cran en arrière : tour, chasse à l'aube, mission, puis Lune ou système vers la Terre. */
   back() {
     if (this.tour.active) this.tour.stop(this);
-    else if (this.rig.followMode !== "none" || this.rig.dawnChaser || this.selectedVehicleId || this.selectedHubId) this.clearSelection();
+    else if (this.rig.dawnChaser) this.clearSelection();
     else if (this.selectedMissionId) this.selectMission(null);
     else if (this.rig.focus !== "earth") this.focusBody("earth");
-    else this.rig.home();
+    else {
+      this.followedStormId = null;
+      this.rig.home();
+    }
     this.poke();
   }
 
@@ -361,30 +445,35 @@ export class Engine {
     return this.weatherMode === "simulated" ? this.weatherSim : this.weatherFeed;
   }
 
-  get activeSource(): TrafficSource {
-    return this.traffic.getSource();
+  /** Vrai s'il reste un niveau à remonter avant de quitter la Terre entière. */
+  get deeper() {
+    return this.tour.active || this.rig.dawnChaser || !!this.selectedMissionId || this.rig.focus !== "earth" || this.rig.aim < 3.6;
   }
 
-  /** Bascule de source trafic (simulée, exemple ADS-B/AIS ou JSON local). */
-  useSource(mode: "simulated" | "sample" | "custom", customJson?: unknown) {
-    this.clearSelection();
-    this.sourceMode = mode;
-    if (mode === "simulated") {
-      this.traffic.setSource(this.simSource);
-      this.feedDiag = null;
+  /** Dort : plus aucun dessin. */
+  sleep() {
+    cancelAnimationFrame(this.raf);
+    this.raf = 0;
+  }
+  /** Se réveille à la date donnée, dans la vue d'ouverture. */
+  wake(time?: number) {
+    if (time !== undefined) {
+      this.clock.set(time);
       this.clock.setRate(60);
-    } else {
-      this.feedSource.clear();
-      this.feedDiag = this.feedSource.loadBundle(mode === "sample" ? sampleFeedData : customJson);
-      this.traffic.setSource(this.feedSource);
-      if (Number.isFinite(this.feedDiag.timeStart)) {
-        this.clock.set(this.feedDiag.timeStart + 25000);
-        this.clock.setRate(6);
-      }
-      this.rig.flyTo(44.5, 4.0, 0.55, 0, 1.8);
+      this.overture(false);
     }
+    this.last = this.lastRender = performance.now();
     this.poke();
-    this.onSelectionChange();
+    if (!this.raf) this.raf = requestAnimationFrame(this.loop);
+  }
+  /** Vue d'ouverture : planète entière, jour et nuit partagés ; elle reste posée un instant avant de tourner. */
+  overture(bell = this.settings.bell) {
+    this.settings.bell = bell;
+    this.bellK = this.stageAlpha = bell ? 1 : 0;
+    this.selectedMissionId = this.followedStormId = null;
+    this.rig.setFocus("earth", 26, this.openingLon(sunAt(this.clock.time).lon));
+    this.shownFocus = "earth";
+    this.fade = 1;
   }
 
   /** Bascule de source météo (simulée, exemple GFS/ICON ou JSON local). */
@@ -393,10 +482,8 @@ export class Engine {
     this.weatherMode = mode;
     if (mode === "simulated") {
       this.weatherFeedDiag = null;
-      this.simSource.setWeatherSource(this.weatherSim);
     } else {
       this.weatherFeedDiag = this.weatherFeed.loadBundle(mode === "sample" ? sampleWeatherData : customJson);
-      this.simSource.setWeatherSource(this.weatherFeed);
       if (Number.isFinite(this.weatherFeedDiag.timeStart)) {
         this.clock.set(this.weatherFeedDiag.timeStart + 3600_000 * 3);
         this.clock.setRate(600); // 10 min/s pour voir l'advection entre échéances de 6 h !
@@ -409,7 +496,6 @@ export class Engine {
 
   setWeatherOverlay(mode: WeatherOverlay) {
     this.weatherVisuals.setOverlay(mode);
-    this.traffic.pulseColoring = mode === "pulse";
     this.poke();
     this.onSelectionChange();
   }
@@ -571,7 +657,7 @@ export class Engine {
     return this.selectedMissionId ? LUNAR_MISSIONS.find((m) => m.id === this.selectedMissionId) ?? null : null;
   }
 
-  /** Sélectionne une mission lunaire, un astre (en vue Système), un véhicule ou un hub. */
+  /** Sélectionne une mission lunaire ou un astre. */
   pickAt(clientX: number, clientY: number): boolean {
     if (this.tour.active) this.tour.stop(this);
     if (this.rig.focus === "moon") {
@@ -617,83 +703,11 @@ export class Engine {
       this.focusBody("moon");
       return true;
     }
-    const hit = this.traffic.pickAt(clientX, clientY, this.inputEl, this.camera, this.rig.camPos, this.stats.exag);
-    if (!hit) return false;
-    if (hit.type === "vehicle") this.selectVehicle(hit.id, false);
-    else this.selectHub(hit.hub);
-    return true;
-  }
-
-  selectVehicle(id: string, fly = false) {
-    this.selectedHubId = null;
-    this.followedStormId = null;
-    this.selectedVehicleId = id;
-    this.traffic.clearHubRays();
-    const rec = this.activeSource.getRecord(id, this.clock.time);
-    if (rec) {
-      const track = this.activeSource.getTrack(id, this.clock.time);
-      this.traffic.showTrack(track, rec.kind === "sea", this.stats.exag);
-      if (fly) {
-        this.rig.releaseFollow(false);
-        this.rig.flyTo(rec.lat, rec.lon, rec.kind === "air" ? 0.14 : 0.095, 0, 1.8);
-      }
-    }
-    this.poke();
-    this.onSelectionChange();
-  }
-
-  /** Suit une histoire ; si son avion est au sol, l'horloge avance jusqu'à son prochain vol. Renvoie l'heure atteinte, ou null. */
-  followStory(id: string): number | null {
-    if (this.sourceMode !== "simulated") this.useSource("simulated");
-    if (this.rig.focus !== "earth") this.focusBody("earth");
-    let jump: number | null = null;
-    const flying = (t: number) => {
-      const r = this.simSource.getRecord(id, t);
-      return !r || r.kind === "sea" || (r.speed > 60 && r.progress > 0.04 && r.progress < 0.8);
-    };
-    if (!flying(this.clock.time))
-      for (let k = 1; k <= 288; k++)
-        if (flying(this.clock.time + k * 600_000)) {
-          jump = this.clock.time + k * 600_000;
-          this.clock.set(jump);
-          if (this.clock.rate === 0) this.clock.setRate(60);
-          break;
-        }
-    this.selectVehicle(id);
-    this.setFollowMode("side");
-    this.fade = 0;
-    return jump;
-  }
-
-  selectHub(hub: HubInfo, fly = false) {
-    this.selectedVehicleId = null;
-    this.followedStormId = null;
-    this.rig.releaseFollow();
-    this.selectedHubId = hub.id;
-    this.traffic.clearTrack();
-    const details = this.activeSource.getHubDetails(hub.id, this.clock.time);
-    this.traffic.showHubRays(details, this.stats.exag);
-    if (fly) this.rig.flyTo(hub.lat, hub.lon, 0.35, 0, 1.6);
-    this.poke();
-    this.onSelectionChange();
+    return false;
   }
 
   clearSelection() {
-    this.selectedVehicleId = null;
-    this.selectedHubId = null;
-    this.rig.releaseFollow(false);
-    this.traffic.clearTrack();
-    this.poke();
-    this.onSelectionChange();
-  }
-
-  setFollowMode(mode: "none" | "side" | "top" | "cockpit") {
-    if (!this.selectedVehicleId && mode !== "none") return;
-    this.rig.dawnChaser = false;
-    this.rig.followMode = mode;
-    if (mode === "side") this.rig.dist = 0.036;
-    else if (mode === "top") this.rig.dist = 0.09;
-    else if (mode === "cockpit") this.rig.dist = 0.052;
+    this.rig.releaseChase(false);
     this.poke();
     this.onSelectionChange();
   }
@@ -701,7 +715,6 @@ export class Engine {
   setDawnChaser(on: boolean) {
     if (this.tour.active) this.tour.stop(this);
     if (on) {
-      this.rig.followMode = "none";
       this.rig.dawnChaser = true;
       this.settings.spin = false;
     } else {
@@ -718,25 +731,9 @@ export class Engine {
     this.onSelectionChange();
   }
 
-  getSelectedRecord(): TrafficRecord | null {
-    return this.selectedVehicleId ? this.activeSource.getRecord(this.selectedVehicleId, this.clock.time) : null;
-  }
-
-  getSelectedHubDetails(): HubDetails | null {
-    return this.selectedHubId ? this.activeSource.getHubDetails(this.selectedHubId, this.clock.time) : null;
-  }
-
   /** Échantillon météo au point visé par la caméra (pour la sonde locale et le son). */
   getCameraWeather(): WeatherSample {
     return this.activeWeather.sample(this.rig.lat, this.rig.lon);
-  }
-
-  isNearPort(): boolean {
-    if (this.rig.dist > 0.28) return false;
-    for (const h of this.simSource.getHubs()) {
-      if (h.kind === "sea" && Math.abs(h.lat - this.rig.lat) < 2.2 && Math.abs(h.lon - this.rig.lon) < 2.6) return true;
-    }
-    return false;
   }
 
   poke() {
@@ -753,7 +750,15 @@ export class Engine {
 
   /** Définition réelle du décor, en points. */
   get definition() {
-    return `${this.post.scene.width} × ${this.post.scene.height}`;
+    return `${this.post.scene.width}×${this.post.scene.height}`;
+  }
+  /** Part de la pleine définition employée à cet instant. */
+  get scaleNow() {
+    return this.size[2];
+  }
+  /** Halo et flou des bords, coupés le temps d'un essai. */
+  set effects(on: boolean) {
+    this.post.effects = on;
   }
   get gpuName() {
     const gl = this.renderer.getContext();
@@ -762,18 +767,24 @@ export class Engine {
   }
 
   private resize(forceFull = false) {
+    this.sortView();
     const [w, h] = this.box;
     const dpr = forceFull ? Math.min(2, window.devicePixelRatio || 1.5) : Math.min(1.5, window.devicePixelRatio || 1);
-    const scale = forceFull || this.sharp ? 1 : this.settings.quality || (this.still > 0.9 ? Math.max(this.scale, this.calm) : this.scale);
+    const auto = this.still > 0.9 ? Math.max(this.scale, this.calm) : this.scale;
+    const scale = forceFull || this.sharp ? 1 : this.measuredScale || this.settings.quality || auto;
     const thrift = this.thrift && !forceFull && !this.sharp;
-    const vol = (forceFull ? 1.0 : this.rig.near < 0.25 ? 0.96 : 0.55) * (thrift ? 0.75 : 1);
+    // Les nuages gardent leur propre finesse quand celle du décor monte : ils sont doux par nature
+    const full = forceFull || this.sharp;
+    const base = this.rig.near < 0.25 ? 0.96 : 0.55;
+    const vol = forceFull ? 1 : (full ? base : THREE.MathUtils.clamp((base * 0.48) / scale, base * 0.62, base)) * (thrift ? 0.75 : 1);
     this.post.volume.uniforms.uStepsF.value = thrift ? 8 : 11;
     if (!forceFull && w === this.size[0] && h === this.size[1] && scale === this.size[2] && vol === this.volRatio) return;
     this.size = [w, h, scale];
     this.volRatio = vol;
-    this.renderer.setSize(Math.round(w * dpr), Math.round(h * dpr), false);
-    this.post.setSize(Math.round(w * dpr), Math.round(h * dpr), scale, vol);
-    this.dirty = true;
+    const W = Math.round(w * dpr);
+    const H = Math.round(h * dpr);
+    if (this.canvas.width !== W || this.canvas.height !== H) this.renderer.setSize(W, H, false);
+    this.post.setSize(W, H, scale, vol);
   }
 
   private loop = (now: number) => {
@@ -782,59 +793,77 @@ export class Engine {
     const dt = Math.min(0.1, (now - this.last) / 1000);
     this.last = now;
     if (this.weatherSim.scrubIndex === null) this.clock.tick(dt);
-    this.rig.autoSpin = this.settings.spin && this.rig.followMode === "none" && !this.rig.dawnChaser && !this.tour.active && !this.followedStormId;
+    this.rig.autoSpin = this.settings.spin && !this.rig.dawnChaser && !this.tour.active && !this.followedStormId;
 
-    const trafficMoving = this.traffic.filter.enabled && (this.clock.rate !== 0 || this.clock.realtime);
+    const running = this.clock.rate !== 0 || this.clock.realtime;
+    const spinning = this.rig.autoSpin && this.rig.dist > 2.2;
     const active =
       this.measuring ||
       this.rig.moving ||
-      (this.rig.followMode !== "none" && trafficMoving) ||
       this.rig.dawnChaser ||
       this.tour.active ||
       this.weatherVisuals.overlay === "wind" ||
       this.weatherVisuals.overlay === "pulse" ||
       this.dirty ||
+      this.settling ||
       this.scatter.busy ||
-      this.fade < 1 ||
       !!this.photoCallback ||
-      now - this.rig.lastInput < 1500 ||
+      now - this.rig.lastInput < 700 ||
       this.labels.animating();
-    const frozen = !trafficMoving && !(this.settings.spin && this.rig.dist > 2.2) && this.mobiles.visibleCount === 0 && !this.tour.active;
-    if (active) this.lastActive = now;
-    // Tout est en pause et l'on ne touche à rien : on laisse les fondus finir, puis on ne dessine plus du tout
-    if (frozen && !active && now - this.lastActive > 1600) {
+    const alive = this.mobiles.visibleCount > 0; // baleines, phares, montgolfières
+    // Tout est en pause et plus aucun fondu ne court : on ne dessine plus du tout
+    if (!running && !spinning && !alive && !active) {
       // Dernière image avant le repos : nette, en pleine définition
       if (!this.sharp && !this.settings.quality) {
         this.sharp = true;
         this.lastRender = now;
         this.frame(now, 0.016, false);
-        this.dirty = false; // le changement de définition ne doit pas relancer le dessin
+        this.dirty = false;
       }
       return;
     }
     this.sharp = false;
-    const interval = active ? 0 : 28;
+    const interval = active ? 0 : spinning || alive || this.uniforms.uFlashOn.value > 0 ? 28 : this.pause;
     if (now - this.lastRender < interval) return;
     const frameDt = Math.min(0.1, (now - this.lastRender) / 1000);
     this.lastRender = now;
     this.dirty = false;
-    this.frame(now, frameDt, active);
+    this.frame(now, frameDt, active, interval);
   };
 
-  /** Place la miniature de la Lune près du globe, seulement quand on le voit en entier ; elle s'efface si l'on plonge ou si elle passe devant. */
+  /** Un fondu est en cours (arrivée sur un astre, cloche, nuit, carte des nuages). */
+  private get settling() {
+    const s = this.settings;
+    const stage = this.rig.focus === "earth" && s.bell ? THREE.MathUtils.smoothstep(this.rig.dist, 2.6, 4.6) : 0;
+    return (
+      this.fade < 1 ||
+      this.bellK !== (s.bell ? 1 : 0) ||
+      Math.abs(this.stageAlpha - stage) > 0.004 ||
+      Math.abs(this.nightAlpha - (s.nightMode ? 1 : 0)) > 0.004 ||
+      this.clouds.pending
+    );
+  }
+
+  /** Vue immobile, temps qui passe : on ne redessine qu'à la vitesse où les ombres avancent (un demi-point d'écran) ; la houle, plus lente encore, suit. */
+  private get pause() {
+    const px = ((Math.max(1, Math.abs(this.clock.rate)) / 86400) * 2 * Math.PI * this.box[1] * 0.45) / Math.max(0.5, this.rig.dist / 2.5);
+    return THREE.MathUtils.clamp(500 / px, 28, 110);
+  }
+
+  /** Cloche levée : la miniature de la Lune se tient près du globe quand on le voit en entier ; elle s'efface si l'on plonge ou si elle passe devant. Sous la cloche, aucune Lune. */
   private miniMoon(orb: { dir: readonly number[]; distEarthR: number }, H: number, W: number) {
     const rig = this.rig;
     const md = this.moonDisc;
-    if (rig.focus !== "earth" || rig.followMode !== "none" || rig.dist < 2.6) {
+    if (rig.focus !== "earth" || this.settings.bell || rig.dist < 2.6) {
       md.alpha = md.line = 0;
-      return { k: 1, size: 1 };
+      return { k: 1, size: rig.focus === "earth" && this.settings.bell ? 0 : 1 };
     }
     const p = new THREE.Vector3(...(orb.dir as [number, number, number])).multiplyScalar(orb.distEarthR * MINI_K);
     const view = rig.camPos.clone().normalize();
     const depth = p.dot(view);
     const off = Math.sqrt(Math.max(0, p.lengthSq() - depth * depth));
     const front = depth > 0 ? THREE.MathUtils.smoothstep(off, 1.12, 1.5) : 1;
-    md.line = THREE.MathUtils.smoothstep(rig.dist, 2.7, 4.2);
+    md.line = THREE.MathUtils.smoothstep(rig.dist, 2.7, 4.2) * (1 - THREE.MathUtils.smoothstep(this.bellK, 0, 0.5));
     const size = md.line * front;
     const rel = p.clone().sub(rig.camPos);
     const d = rel.length();
@@ -847,7 +876,41 @@ export class Engine {
     return { k: MINI_K, size };
   }
 
-  private frame(now: number, dt: number, active: boolean) {
+  private air = { key: "", at: 0, marks: Array.from({ length: 5 }, () => ({ p: new THREE.Vector3(), x: 0, y: 0 })) };
+  /** Les nuages et l'air ne se recalculent que si cinq repères posés sur le globe ont bougé d'un tiers de point à l'écran, ou si le temps a passé. */
+  private airMoved(cam: THREE.PerspectiveCamera, pos: THREE.Vector3, flash: boolean) {
+    const a = this.air;
+    const v = this.post.volume.uniforms;
+    const { width, height } = this.post.scene;
+    const key = `${width}|${this.volRatio}|${cam.fov.toFixed(3)}|${v.uCloudOn.value}|${this.nightAlpha.toFixed(3)}|${v.uC0.value.toFixed(5)}|${v.uNear.value.toFixed(3)}|${this.clouds.map.value.id}`;
+    const stale = (this.time - a.at) * Math.max(1, Math.abs(this.clock.rate) / 60) > 0.5;
+    const q = this.vtmp;
+    const see = (m: { p: THREE.Vector3 }) => q.copy(m.p).sub(pos).project(cam);
+    let moved = flash || stale || key !== a.key || this.rig.focus !== "earth";
+    for (const m of a.marks) {
+      if (moved) break;
+      see(m);
+      moved = Math.hypot((q.x - m.x) * width, (q.y - m.y) * height) > 0.7;
+    }
+    if (!moved) return false;
+    a.key = key;
+    a.at = this.time;
+    const c = pos.clone().normalize();
+    const east = new THREE.Vector3(c.z, 0, -c.x).normalize();
+    const north = new THREE.Vector3().crossVectors(c, east);
+    const w = Math.min(0.9, Math.max(0.03, this.rig.dist * 0.4));
+    a.marks.forEach((m, i) => {
+      m.p.copy(c);
+      if (i) m.p.addScaledVector(east, i & 1 ? w : -w).addScaledVector(north, i & 2 ? w : -w).normalize();
+      see(m);
+      m.x = q.x;
+      m.y = q.y;
+    });
+    return true;
+  }
+  private vtmp = new THREE.Vector3();
+
+  private frame(now: number, dt: number, active: boolean, interval = 0) {
     const takingPhoto = !!this.photoCallback;
     const start = (this.clockAt = performance.now());
     this.still = active ? 0 : this.still + dt;
@@ -884,12 +947,14 @@ export class Engine {
     // Éclairs -> uniforme GPU + tonnerre retardé si proche
     const flashes = wSrc.getFlashes();
     const uFl = u.uFlashes.value as THREE.Vector4[];
+    let lit = 0;
     for (let i = 0; i < 6; i++) {
       const fl = flashes[i];
       if (fl) {
         const age = (this.time - fl.bornTime) / Math.max(0.05, fl.duration);
         const env = age >= 0 && age <= 1 ? Math.sin(age * Math.PI) * fl.intensity : 0;
         uFl[i].set(fl.dir[0], fl.dir[1], fl.dir[2], env);
+        if (env > 0.01) lit = 1;
         if (age >= 0 && age < 0.12 && rig.dist < 0.35) {
           const dKm = Math.hypot((fl.lat - rig.lat) * 111, (fl.lon - rig.lon) * 111 * Math.cos((rig.lat * Math.PI) / 180));
           if (dKm < 420) this.onThunder(dKm);
@@ -898,6 +963,8 @@ export class Engine {
         uFl[i].set(0, 1, 0, 0);
       }
     }
+
+    u.uFlashOn.value = lit;
 
     this.nightAlpha += ((this.settings.nightMode ? 1 : 0) - this.nightAlpha) * Math.min(1, dt * 4);
     u.uNightMode.value = this.nightAlpha;
@@ -928,21 +995,8 @@ export class Engine {
     rig.moonPos.set(...moonOrb.pos);
     this.syncMoonQuat(moonOrb.dir);
 
-    // Caméra : suivi fluide d'un véhicule ou navigation Terre / Lune / Système
-    const followPose =
-      rig.focus === "earth" && this.selectedVehicleId && rig.followMode !== "none"
-        ? this.traffic.getVehiclePose(this.selectedVehicleId)
-        : null;
-    // Vol posé ou disparu : la vue se libère, la fiche reste
-    if (rig.followMode !== "none" && !followPose) {
-      if ((this.lostFor += dt) > 1.2) {
-        rig.releaseFollow(false);
-        this.onSelectionChange();
-      }
-    } else this.lostFor = 0;
-    if (followPose) {
-      rig.updateFollow(dt, followPose);
-    } else if (rig.focus === "moon") {
+    // Caméra : navigation Terre / Lune / Système
+    if (rig.focus === "moon") {
       const mGround = near > 0 ? this.moon.data.sampleHeight(rig.lat, rig.lon) : 0;
       rig.update(dt, mGround, this.moon.currentExag, sun.lon);
     } else {
@@ -956,17 +1010,13 @@ export class Engine {
     const aspect = W / H;
     cam.aspect = aspect;
     cam.fov =
-      rig.followMode === "cockpit"
-        ? 42
-        : rig.earthrise
-          ? 24
-          : aspect < 1
-            ? 2 * Math.atan(Math.tan((15 * Math.PI) / 180) / Math.pow(aspect, 0.8)) * (180 / Math.PI)
-            : 30;
-    const stageK = rig.focus === "earth" && this.settings.bell && rig.followMode === "none" ? THREE.MathUtils.smoothstep(rig.dist, 2.6, 4.6) : 0;
-    // pendant un suivi, la fiche occupe la droite : on décale la vue pour que la pièce suivie reste dégagée
-    const side = rig.followMode === "side" || rig.followMode === "top" ? Math.min(150, W * 0.13) : 0;
-    cam.setViewOffset(W, H, side, H * 0.038 * stageK, W, H);
+      rig.earthrise
+        ? 24
+        : aspect < 1
+          ? 2 * Math.atan(Math.tan((15 * Math.PI) / 180) / Math.pow(aspect, 0.8)) * (180 / Math.PI)
+          : 30;
+    const stageK = rig.focus === "earth" && this.settings.bell ? THREE.MathUtils.smoothstep(rig.dist, 2.6, 4.6) : 0;
+    cam.setViewOffset(W, H, 0, H * 0.038 * stageK, W, H);
     cam.updateProjectionMatrix();
     cam.updateMatrixWorld();
     this.world.position.copy(rig.camPos).negate();
@@ -976,14 +1026,15 @@ export class Engine {
     this.terrain.update(rig.camPos, frustum, exag);
     this.mark("relief");
     if (rig.focus === "earth") {
-      this.scatter.update(rig.target, rig.dist, exag);
+      if (this.details) this.scatter.update(rig.target, rig.dist, exag);
+      else this.scatter.group.visible = false;
       this.mark("relief");
+      this.mobiles.group.visible = this.details;
       this.mobiles.update({ time: this.time, simMs: this.clock.time, exag, sun: u.uSun.value, camPos: rig.camPos, camDist: rig.dist });
-      this.traffic.update(this.clock.time, this.clock.realtime ? 1 : this.clock.rate, dt, rig.camPos, rig.dist, exag, u.uSun.value, frustum, this.selectedVehicleId, H);
     } else {
       this.scatter.group.visible = false;
     }
-    this.mark("trafic");
+    this.mark("divers");
     const cmpGrid = this.weatherMode === "simulated" ? this.weatherSim.getCompareGrid() : null;
     this.weatherVisuals.update(wSrc, cmpGrid, dt, this.time, rig.camPos, rig.focus === "earth" ? rig.dist : 6, exag);
 
@@ -1004,12 +1055,6 @@ export class Engine {
     this.lastCamLocalMoon.copy(moonRes.camLocal);
     this.lastCamDistMoon = moonRes.camDistMoon;
 
-    if (this.selectedVehicleId && (this.trackTimer += dt) > 0.45) {
-      this.trackTimer = 0;
-      const rec = this.activeSource.getRecord(this.selectedVehicleId, this.clock.time);
-      if (rec) this.traffic.showTrack(this.activeSource.getTrack(this.selectedVehicleId, this.clock.time), rec.kind === "sea", exag);
-    }
-
     const r = this.renderer;
     this.mark("divers");
     this.gpuClock(true);
@@ -1028,24 +1073,28 @@ export class Engine {
     v.uCloudOn.value = this.settings.clouds ? ovDim : 0;
     v.uDriftT.value = (this.clock.days * 0.9) % 64;
 
+    const bell = this.settings.bell ? 1 : 0;
+    this.bellK += (bell - this.bellK) * Math.min(1, dt * 5);
+    if (Math.abs(bell - this.bellK) < 0.004) this.bellK = bell;
+    this.stars.update((1 - this.bellK) * (1 - near), this.clock.days, this.post.scene.height);
+
     r.setRenderTarget(this.post.scene);
     r.setClearColor(0x000000, 0);
     r.render(this.scene, cam);
     this.stats.tris = r.info.render.triangles;
 
     this.stageAlpha += ((stageK > 0 ? stageK : 0) - this.stageAlpha) * Math.min(1, dt * 8);
-    const f = this.post.final.uniforms;
-    f.uStage.value = this.stageAlpha;
-    f.uBgMix.value = rig.focus === "earth" ? 1 - THREE.MathUtils.smoothstep(near, 0.05, 0.75) : 0;
+    const f = this.post.grade.uniforms;
+    this.post.final.uniforms.uStage.value = this.stageAlpha * THREE.MathUtils.smoothstep(this.fade, 0, 1);
+    f.uBgMix.value = rig.focus === "earth" ? (1 - THREE.MathUtils.smoothstep(near, 0.05, 0.75)) * this.bellK : 0;
     f.uDof.value =
-      this.settings.dof && rig.followMode !== "cockpit" && !rig.earthrise && rig.focus !== "system"
-        ? THREE.MathUtils.smoothstep(near, 0.55, 0.95) * (rig.followMode === "none" ? 1 : 0.55)
+      this.settings.dof && !rig.earthrise && rig.focus !== "system"
+        ? THREE.MathUtils.smoothstep(near, 0.55, 0.95)
         : 0;
     const mu = (rig.camPos.x * sun.dir[0] + rig.camPos.y * sun.dir[1] + rig.camPos.z * sun.dir[2]) / rig.camPos.length();
     const low = THREE.MathUtils.smoothstep(0.65 - mu, 0, 0.45);
     f.uExpo.value = rig.focus === "earth" ? 1 + near * low * (mu > -0.05 ? 0.6 : 0.4) * (1 - this.nightAlpha * 0.5) : 1.04;
     f.uExpo.value *= THREE.MathUtils.smoothstep(this.fade, 0, 1);
-    f.uStage.value *= THREE.MathUtils.smoothstep(this.fade, 0, 1);
     if (this.stageAlpha > 0.003) {
       // Le socle et la cloche ne bougent pas : on ne les redessine que si l'on zoome ou si l'écran change
       const key = `${rig.camPos.length().toFixed(5)}|${cam.fov.toFixed(4)}|${cam.view?.offsetX}|${cam.view?.offsetY.toFixed(3)}|${this.post.stage.width}x${this.post.stage.height}`;
@@ -1057,7 +1106,7 @@ export class Engine {
         r.render(this.stage.scene, this.stage.camera);
       }
     }
-    this.post.render(r);
+    this.post.render(r, takingPhoto || this.airMoved(cam, rig.camPos, lit > 0));
     this.gpuClock(false);
 
     // Mode Photo HD : capture directe du canvas WebGL avant de revenir à la résolution normale
@@ -1073,7 +1122,7 @@ export class Engine {
     }
 
     this.mark("dessin");
-    this.labels.enabled = this.settings.labels && rig.followMode !== "cockpit" && !this.tour.active && !rig.earthrise;
+    this.labels.enabled = this.settings.labels && !this.tour.active && !rig.earthrise;
     if (rig.focus === "moon") {
       this.labels.drawMoon(
         cam,
@@ -1088,7 +1137,7 @@ export class Engine {
       this.labels.drawSystem(cam, rig.camPos, this.moon.position, this.moon.orbit.distKm, this.moon.orbit.phaseNameFr);
     } else {
       let disc: { x: number; y: number; r: number } | null = null;
-      if (rig.dist > 2.2 && rig.followMode === "none") {
+      if (rig.dist > 2.2) {
         const c = new THREE.Vector3().sub(rig.camPos).project(cam);
         const ang = Math.asin(Math.min(1, 1.0 / rig.camPos.length()));
         disc = { x: (c.x * 0.5 + 0.5) * W, y: (-c.y * 0.5 + 0.5) * H, r: (Math.tan(ang) / Math.tan((cam.fov * Math.PI) / 360)) * (H / 2) };
@@ -1100,7 +1149,7 @@ export class Engine {
 
     // résolution adaptative
     this.stats.fps += (1 / Math.max(dt, 1e-3) - this.stats.fps) * 0.05;
-    if (!this.settings.quality && !takingPhoto && !this.sharp && (active || this.still > 0.9)) this.tune(dt, performance.now() - start, active);
+    if (!this.settings.quality && !this.measuredScale && !takingPhoto && !this.sharp && interval < 30 && (active || this.still > 0.9)) this.tune(dt, performance.now() - start, active);
     this.onFrame?.(performance.now() - start);
     Object.assign(this.stats, {
       scale: this.size[2],
@@ -1108,8 +1157,6 @@ export class Engine {
       lat: rig.lat,
       lon: rig.lon,
       dist: rig.dist,
-      air: this.traffic.activeCount.air,
-      sea: this.traffic.activeCount.sea,
     });
   }
 }

@@ -3,14 +3,21 @@ import { Engine, type Settings } from "./engine";
 import { Ambience } from "./audio/ambience";
 import { PLACES, type Place } from "./ui/places";
 import { CREDITS } from "./ui/credits";
-import { HubCard, VehicleCard } from "./ui/TrafficCards";
 import { WeatherPanel } from "./ui/WeatherPanel";
 import { MissionCard, MoonPanel } from "./ui/MoonPanel";
 import { mesurer, type Releve } from "./ui/measure";
-import { FAMILY_LABEL_FR, FAMILY_LIST, type VehicleFamily } from "./traffic/types";
 
-type Panel = null | "lieux" | "lune" | "trafic" | "meteo" | "temps" | "reglages" | "credits";
-type TrafficTab = "filtres" | "histoires" | "flux";
+type Panel = null | "lieux" | "lune" | "meteo" | "temps" | "reglages" | "credits";
+
+/** Ouverte par Astéria (`#asteria&date=…`) : la page dit où elle en est et sait dormir. */
+const ASTERIA = /^#asteria\b/.test(location.hash) && window.parent !== window;
+const heure = (s: unknown) => {
+  const t = typeof s === "string" ? Date.parse(s) : NaN;
+  return Number.isFinite(t) ? t : undefined;
+};
+const dire = (mot: string, plus: object = {}) => {
+  if (ASTERIA) window.parent.postMessage({ voyages: "terre", dire: mot, ...plus }, "*");
+};
 
 const RATES = [
   { r: 0, l: "Pause" },
@@ -64,20 +71,17 @@ export default function App() {
   const labelRef = useRef<HTMLCanvasElement>(null);
   const engine = useRef<Engine | null>(null);
   const audio = useRef(new Ambience());
-  const fileRef = useRef<HTMLInputElement>(null);
 
   const [progress, setProgress] = useState(0);
   const [ready, setReady] = useState(false);
   const [error, setError] = useState("");
   const [panel, setPanel] = useState<Panel>(null);
-  const [trafficTab, setTrafficTab] = useState<TrafficTab>("filtres");
   const [visible, setVisible] = useState(true);
   const [contemplate, setContemplate] = useState(false);
   const [, setTick] = useState(0);
   const [sound, setSound] = useState(false);
   const [volume, setVolume] = useState(0.5);
   const [hint, setHint] = useState(true);
-  const [feedMsg, setFeedMsg] = useState("");
   const [toast, setToast] = useState("");
   const [mesure, setMesure] = useState<string | null>(null);
   const [releve, setReleve] = useState<Releve | null>(null);
@@ -89,6 +93,8 @@ export default function App() {
   const contRef = useRef(false);
   const showUIRef = useRef(false);
   contRef.current = contemplate;
+  const asleep = useRef(false);
+  const backRef = useRef<() => boolean>(() => false);
 
   const showToast = useCallback((msg: string) => {
     setToast(msg);
@@ -102,7 +108,7 @@ export default function App() {
     clearTimeout(hideTimer.current);
     hideTimer.current = window.setTimeout(() => {
       const e = engine.current;
-      if (!panelRef.current && !e?.selectedVehicleId && !e?.selectedHubId && !e?.selectedMissionId && !e?.weatherTool) setVisible(false);
+      if (!panelRef.current && !e?.selectedMissionId && !e?.weatherTool) setVisible(false);
     }, 6500);
   }, []);
 
@@ -119,7 +125,11 @@ export default function App() {
 
   useEffect(() => {
     let dead = false;
-    Engine.create(glRef.current!, labelRef.current!, labelRef.current!, (p) => !dead && setProgress(p))
+    Engine.create(glRef.current!, labelRef.current!, labelRef.current!, (p) => {
+      if (dead) return;
+      setProgress(p);
+      dire("avance", { part: p });
+    }, /^#asteria\b/.test(location.hash) ? { bell: false, time: heure(new URLSearchParams(location.hash.slice(1)).get("date")) } : {})
       .then((e) => {
         if (dead) return e.dispose();
         engine.current = e;
@@ -157,24 +167,38 @@ export default function App() {
             wake();
             return;
           }
-          // Sinon, sélection d'un avion, navire, aéroport ou port
+          // Sinon, une mission lunaire ou un astre
           if (e.pickAt(x, y)) {
             setPanel(null);
             panelRef.current = null;
             wake();
             return;
           }
-          if (e.selectedVehicleId || e.selectedHubId) e.clearSelection();
           if (e.selectedMissionId) e.selectMission(null);
           setPanel(null);
           panelRef.current = null;
           wake();
         };
-        setTimeout(() => setReady(true), 350);
+        if (ASTERIA) {
+          e.onLost = () => dire("erreur");
+          // Première image complète : le voile se lève d'un coup, puis Astéria ouvre son hublot
+          let n = 0;
+          e.onFrame = () => {
+            e.rig.lastInput = performance.now(); // la planète attend, immobile, la fin du fondu d'Astéria
+            if (++n < 3) return;
+            e.onFrame = null;
+            setReady(true);
+            requestAnimationFrame(() => requestAnimationFrame(() => dire("pret")));
+            if (asleep.current) e.sleep();
+          };
+        } else setTimeout(() => setReady(true), 350);
         wake();
         setTimeout(() => setHint(false), 12000);
       })
-      .catch((err) => setError(String(err?.message ?? err)));
+      .catch((err) => {
+        setError(String(err?.message ?? err));
+        dire("erreur");
+      });
     return () => {
       dead = true;
       engine.current?.dispose();
@@ -183,15 +207,52 @@ export default function App() {
 
   useEffect(() => {
     const id = window.setInterval(() => {
+      if (asleep.current) return;
       setTick((t) => t + 1);
       const e = engine.current;
       if (e && audio.current.on) {
-        const rec = e.rig.followMode !== "none" ? e.getSelectedRecord() : null;
-        audio.current.setContext(e.rig.dist, rec ? rec.kind : null, e.isNearPort(), e.getCameraWeather(), e.tour.active);
+        audio.current.setContext(e.rig.dist, e.getCameraWeather(), e.tour.active);
       }
     }, 500);
     return () => clearInterval(id);
   }, []);
+
+  // Retour d'un niveau : vrai s'il a servi, faux s'il ne reste qu'à sortir
+  backRef.current = () => {
+    const e = engine.current;
+    if (mesure !== null) return true;
+    if (releve) setReleve(null);
+    else if (contemplate) {
+      setContemplate(false);
+      contRef.current = false;
+    } else if (panel) setPanel(null);
+    else if (e?.weatherTool) e.weatherTool = null;
+    else if (e?.deeper) e.back();
+    else return false;
+    wake();
+    setTick((t) => t + 1);
+    return true;
+  };
+  useEffect(() => {
+    (window as unknown as { voyagesBack: () => boolean }).voyagesBack = () => backRef.current();
+    if (!ASTERIA) return;
+    const ecoute = (m: MessageEvent) => {
+      const e = engine.current;
+      if (m.source !== window.parent || m.data?.voyages !== "terre") return;
+      if (m.data.dire === "dormir") {
+        asleep.current = true;
+        e?.sleep();
+        audio.current.hush(true);
+      } else if (m.data.dire === "reveil") {
+        asleep.current = false;
+        e?.wake(heure(m.data.date));
+        audio.current.hush(false);
+      }
+    };
+    window.addEventListener("message", ecoute);
+    return () => window.removeEventListener("message", ecoute);
+  }, []);
+  const sortir = () => dire("retour", { date: new Date(engine.current?.clock.time ?? Date.now()).toISOString() });
 
   // Les noms de la carte évitent les bandeaux et les cartes affichés
   useEffect(() => {
@@ -229,7 +290,7 @@ export default function App() {
   const go = (p: Place) => {
     if (E?.tour.active) E.tour.stop(E);
     if (E && E.rig.focus !== "earth") E.focusBody("earth");
-    E?.rig.releaseFollow();
+    E?.rig.releaseChase();
     E?.rig.flyTo(p.lat, p.lon, p.dist, p.bearing);
     setPanel(null);
     wake();
@@ -259,31 +320,6 @@ export default function App() {
     });
   };
 
-  const toggleFamily = (fam: VehicleFamily) => {
-    if (!E) return;
-    E.traffic.filter.families[fam] = !E.traffic.filter.families[fam];
-    E.poke();
-    setTick((t) => t + 1);
-  };
-
-  const onImportFeed = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const f = e.target.files?.[0];
-    if (!f || !E) return;
-    const reader = new FileReader();
-    reader.onload = () => {
-      try {
-        const json = JSON.parse(String(reader.result));
-        E.useSource("custom", json);
-        setFeedMsg(`Fichier « ${f.name} » chargé : ${E.feedDiag?.objectsCount ?? 0} objets.`);
-      } catch {
-        setFeedMsg("Format JSON non reconnu (attendu : OpenSky /states/all, AIS JSON ou enveloppe mixte).");
-      }
-      setTick((t) => t + 1);
-    };
-    reader.readAsText(f);
-    e.target.value = "";
-  };
-
   const date = new Date(E?.clock.time ?? Date.now());
   const pad = (n: number) => String(n).padStart(2, "0");
   const dayStr = `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
@@ -292,8 +328,6 @@ export default function App() {
   // Pendant le Tour du Monde, aucun texte imposé : l'interface s'efface !
   const showUI = ready && visible && !contemplate && !tourRunning && mesure === null;
   showUIRef.current = showUI;
-  const selRec = E?.getSelectedRecord() ?? null;
-  const selHub = E?.getSelectedHubDetails() ?? null;
   const selMission = E?.getSelectedMission() ?? null;
   const wMeta = E?.activeWeather.getMeta();
   const focus = E?.rig.focus ?? "earth";
@@ -304,7 +338,7 @@ export default function App() {
       <canvas ref={labelRef} className="absolute inset-0 h-full w-full touch-none" />
 
       {/* veille d'atelier */}
-      <div className={`pointer-events-none absolute inset-0 flex flex-col items-center justify-center bg-[#07060a] transition-opacity duration-[1600ms] ${ready ? "opacity-0" : "opacity-100"}`}>
+      <div className={`pointer-events-none absolute inset-0 flex flex-col items-center justify-center bg-[#07060a] transition-opacity ${ASTERIA ? "duration-0" : "duration-[1600ms]"} ${ready ? "opacity-0" : "opacity-100"}`}>
         <div className="font-serif text-3xl tracking-[0.22em] text-[#e6cd96] sm:text-4xl">LA TERRE SOUS CLOCHE</div>
         <div className="mt-3 font-serif text-sm italic text-white/50">{error ? "La maquette n'a pas pu s'ouvrir" : "La cloche s'entr'ouvre, le vent se lève…"}</div>
         <div className="mt-8 h-px w-64 bg-white/10">
@@ -326,7 +360,7 @@ export default function App() {
         </div>
       )}
       {releve && (
-        <div className="panel absolute left-1/2 top-1/2 z-30 max-h-[92vh] w-[min(860px,96vw)] -translate-x-1/2 -translate-y-1/2 overflow-auto p-4 text-xs">
+        <div className="panel absolute left-1/2 top-1/2 z-30 max-h-[94vh] w-[min(860px,96vw)] -translate-x-1/2 -translate-y-1/2 overflow-auto p-4 text-xs">
           <div className="mb-2 flex items-center justify-between">
             <span className="font-serif text-[15px] text-[#f1ddb0]">Fluidité</span>
             <button className="chip" onClick={() => setReleve(null)}>Fermer</button>
@@ -335,7 +369,7 @@ export default function App() {
             <thead><tr className="text-white/50"><th className="py-1 text-left font-normal">Vue</th><th className="font-normal">images/s</th><th className="font-normal">pire image</th><th className="font-normal">calcul</th>{releve.lignes[0]?.parts.map(([k]) => <th key={k} className="font-normal">{k}</th>)}<th className="font-normal">carte graphique</th><th className="font-normal">définition</th></tr></thead>
             <tbody>
               {releve.lignes.map((l) => (
-                <tr key={l.nom} className="border-t border-white/10"><td className="py-1.5 text-left">{l.nom}</td><td>{l.ips.toFixed(1)}</td><td>{l.pire.toFixed(0)} ms</td><td>{l.calcul.toFixed(1)} ms</td>{l.parts.map(([k, ms]) => <td key={k} className="text-white/60">{ms.toFixed(1)}</td>)}<td>{l.carte === null ? "–" : l.carte.toFixed(1) + " ms"}</td><td>{l.definition}</td></tr>
+                <tr key={l.nom} className={`border-t border-white/10 ${l.essai ? "text-white/75" : ""}`}><td className={`py-1 text-left ${l.essai ? "pl-4" : ""}`}>{l.nom}</td><td>{l.ips.toFixed(1)}</td><td>{l.pire.toFixed(0)} ms</td><td>{l.calcul.toFixed(1)} ms</td>{l.parts.map(([k, ms]) => <td key={k} className="text-white/60">{ms.toFixed(1)}</td>)}<td>{l.carte === null ? "–" : l.carte.toFixed(1) + " ms"}</td><td>{l.definition}</td></tr>
               ))}
             </tbody>
           </table>
@@ -352,6 +386,14 @@ export default function App() {
               {date.toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric" })} · {pad(date.getHours())}:{pad(date.getMinutes())}
             </span>
             <span className="text-[#e6cd96]/85">· {rateLabel(E)}</span>
+            {ASTERIA && E && !E.deeper && (
+              <button
+                onClick={sortir}
+                className="pointer-events-auto rounded-full border border-sky-400/50 bg-sky-500/20 px-3.5 py-2 text-xs text-sky-100"
+              >
+                ← Retour
+              </button>
+            )}
             {focus !== "earth" && E && (
               <>
                 <span className="rounded-full border border-[#c9a35c]/45 bg-black/50 px-2.5 py-0.5 text-[10px] text-[#f4dfb0]">
@@ -374,11 +416,6 @@ export default function App() {
                   : `${wMeta.status === "recorded" ? "Météo enregistrée" : "Météo directe"} · ${new Date(wMeta.dataTimeMs).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" })}`}
               </span>
             )}
-            {focus === "earth" && E?.traffic.filter.enabled && (
-              <span className="rounded-full border border-white/15 bg-black/40 px-2 py-0.5 text-[10px] text-white/75">
-                {E.sourceMode === "simulated" ? "Trafic simulé" : E.sourceMode === "sample" ? "Exemple fabriqué (ADS-B / AIS)" : "Fichier importé (ADS-B / AIS)"} · {E.stats.air} vols · {E.stats.sea} navires
-              </span>
-            )}
             {E?.weatherTool && (
               <button
                 onClick={() => { E.weatherTool = null; setTick((t) => t + 1); }}
@@ -398,28 +435,6 @@ export default function App() {
           </div>
         </div>
 
-        {/* Cartes d'identité (avion / navire / aéroport / port) */}
-        {selRec && E && (
-          <VehicleCard
-            rec={selRec}
-            followMode={E.rig.followMode}
-            isSimulated={E.activeSource.isSimulated}
-            onFollow={(m) => E.setFollowMode(m)}
-            onClose={() => E.clearSelection()}
-          />
-        )}
-        {selHub && !selRec && E && (
-          <HubCard
-            details={selHub}
-            onSelectVehicle={(id) => E.selectVehicle(id, true)}
-            onFilterHub={(q) => {
-              E.traffic.filter.hubFilter = q;
-              E.poke();
-              setTick((t) => t + 1);
-            }}
-            onClose={() => E.clearSelection()}
-          />
-        )}
         {selMission && focus === "moon" && E && (
           <MissionCard
             mission={selMission}
@@ -432,7 +447,7 @@ export default function App() {
 
         {/* Barre inférieure unifiée (discrète, s'efface en contemplation & pendant le Tour du Monde) */}
         <div data-ui className={`absolute bottom-4 left-1/2 flex max-w-[96vw] -translate-x-1/2 gap-1 rounded-full border border-[#c9a35c]/25 bg-[#0d0b10]/68 p-1.5 backdrop-blur-md ${showUI ? "pointer-events-auto" : ""}`}>
-          <Btn label="Planète entière" onClick={() => { if (E && E.rig.focus !== "earth") E.focusBody("earth"); else { E?.rig.releaseFollow(); E?.rig.home(); } setPanel(null); wake(); }}>
+          <Btn label="Planète entière" onClick={() => { if (E && E.rig.focus !== "earth") E.focusBody("earth"); else { E?.rig.releaseChase(); E?.rig.home(); } setPanel(null); wake(); }}>
             <Icon d="M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18ZM3.5 12h17M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18" />
           </Btn>
           <Btn label="La Lune & missions" active={panel === "lune" || focus !== "earth"} onClick={() => open("lune")}>
@@ -440,9 +455,6 @@ export default function App() {
           </Btn>
           <Btn label="Lieux" active={panel === "lieux"} onClick={() => open("lieux")}>
             <Icon d="M12 21s-6.5-5.6-6.5-11a6.5 6.5 0 0 1 13 0c0 5.4-6.5 11-6.5 11ZM12 12.2a2.2 2.2 0 1 0 0-4.4 2.2 2.2 0 0 0 0 4.4Z" />
-          </Btn>
-          <Btn label="Trafic" active={panel === "trafic"} onClick={() => open("trafic")}>
-            <Icon d="M21 16v-2l-8-5V3.5a1.5 1.5 0 0 0-3 0V9l-8 5v2l8-2.5V19l-2 1.5V22l3.5-1 3.5 1v-1.5L13 19v-5.5l8 2.5Z" />
           </Btn>
           <Btn label="Météo" active={panel === "meteo" || E?.weatherVisuals.overlay !== "none"} onClick={() => open("meteo")}>
             <Icon d="M6.5 19h10.5a4 4 0 0 0 .8-7.92A5.5 5.5 0 0 0 7.2 9.4 3.8 3.8 0 0 0 6.5 19ZM9 22l1-2M14 22l1-2" />
@@ -477,7 +489,7 @@ export default function App() {
 
         {hint && (
           <div className="absolute bottom-20 left-1/2 w-max max-w-[92vw] -translate-x-1/2 text-center text-xs text-white/60 drop-shadow">
-            Ouvrez Météo pour plonger dans un cyclone · ▶ lance le Tour du Monde · touchez un avion ou navire pour le suivre
+            Ouvrez Météo pour plonger dans un cyclone · ▶ lance le Tour du Monde
           </div>
         )}
 
@@ -507,147 +519,6 @@ export default function App() {
               />
             )}
 
-            {panel === "trafic" && E && (
-              <div className="space-y-4">
-                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 pb-2.5">
-                  <div className="flex gap-1.5">
-                    {([["filtres", "Filtres & vues"], ["histoires", "Histoires cachées"], ["flux", "Flux réels (ADS-B / AIS)"]] as const).map(([id, l]) => (
-                      <button key={id} className={`chip ${trafficTab === id ? "chip-on" : ""}`} onClick={() => setTrafficTab(id)}>
-                        {l}
-                      </button>
-                    ))}
-                  </div>
-                  <span className="text-[11px] text-white/45">
-                    {E.stats.air} vols · {E.stats.sea} navires
-                  </span>
-                </div>
-
-                {trafficTab === "filtres" && (
-                  <div className="space-y-3.5 text-xs">
-                    <div className="flex flex-wrap gap-2">
-                      <button className={`chip ${E.traffic.filter.enabled ? "chip-on" : ""}`} onClick={() => { E.traffic.filter.enabled = !E.traffic.filter.enabled; E.poke(); setTick((t) => t + 1); }}>
-                        {E.traffic.filter.enabled ? "Trafic affiché" : "Trafic masqué"}
-                      </button>
-                      <button className={`chip ${E.traffic.filter.air ? "chip-on" : ""}`} onClick={() => { E.traffic.filter.air = !E.traffic.filter.air; E.poke(); setTick((t) => t + 1); }}>
-                        ● Ciel (or le jour, ivoire la nuit)
-                      </button>
-                      <button className={`chip ${E.traffic.filter.sea ? "chip-on" : ""}`} onClick={() => { E.traffic.filter.sea = !E.traffic.filter.sea; E.poke(); setTick((t) => t + 1); }}>
-                        ● Mer (cyan)
-                      </button>
-                    </div>
-
-                    <div className="grid gap-2 sm:grid-cols-3">
-                      <button
-                        className={`rounded-xl border px-3 py-2 text-left transition ${E.traffic.densityMode ? "border-[#c9a35c] bg-[#c9a35c]/20" : "border-white/10 bg-white/[0.03]"}`}
-                        onClick={() => { E.traffic.densityMode = !E.traffic.densityMode; if (E.traffic.densityMode) E.traffic.clearDensity(); E.poke(); setTick((t) => t + 1); }}
-                      >
-                        <div className="font-serif text-[13px] text-[#f1ddb0]">Mémoire de lumière</div>
-                        <div className="text-[10px] text-white/50">Tisse peu à peu les densités</div>
-                      </button>
-                      <button
-                        className={`rounded-xl border px-3 py-2 text-left transition ${E.settings.nightMode ? "border-[#c9a35c] bg-[#c9a35c]/20" : "border-white/10 bg-white/[0.03]"}`}
-                        onClick={() => set("nightMode", !E.settings.nightMode)}
-                      >
-                        <div className="font-serif text-[13px] text-[#f1ddb0]">Nuit des lumières</div>
-                        <div className="text-[10px] text-white/50">Seuls villes et trafic éclairent</div>
-                      </button>
-                      <button
-                        className={`rounded-xl border px-3 py-2 text-left transition ${E.rig.dawnChaser ? "border-[#c9a35c] bg-[#c9a35c]/20" : "border-white/10 bg-white/[0.03]"}`}
-                        onClick={() => { E.setDawnChaser(!E.rig.dawnChaser); setPanel(null); }}
-                      >
-                        <div className="font-serif text-[13px] text-[#f1ddb0]">Chasseur d'Aube</div>
-                        <div className="text-[10px] text-white/50">Surfe sur le réveil du monde</div>
-                      </button>
-                    </div>
-
-                    <div>
-                      <div className="mb-1.5 text-white/55">Familles d'avions et de navires</div>
-                      <div className="flex flex-wrap gap-1.5">
-                        {FAMILY_LIST.map((f) => (
-                          <button key={f} className={`chip ${E.traffic.filter.families[f] ? "chip-on" : "opacity-50"}`} onClick={() => toggleFamily(f)}>
-                            {FAMILY_LABEL_FR[f]}
-                          </button>
-                        ))}
-                      </div>
-                    </div>
-
-                    <div className="grid gap-4 sm:grid-cols-2">
-                      <label className="block">
-                        <span className="text-white/60">Altitude minimale des vols : {E.traffic.filter.minAltM.toLocaleString("fr-FR")} m</span>
-                        <input
-                          type="range" min={0} max={11500} step={500} value={E.traffic.filter.minAltM} className="slider"
-                          onChange={(ev) => { E.traffic.filter.minAltM = Number(ev.target.value); E.poke(); setTick((t) => t + 1); }}
-                        />
-                      </label>
-                      <label className="block">
-                        <span className="text-white/60">Provenance / destination (IATA ou port)</span>
-                        <div className="mt-1 flex gap-1.5">
-                          <input
-                            type="text"
-                            placeholder="ex. CDG, JFK, Singapour…"
-                            value={E.traffic.filter.hubFilter}
-                            onChange={(ev) => { E.traffic.filter.hubFilter = ev.target.value.trim(); E.poke(); setTick((t) => t + 1); }}
-                            className="w-full rounded-lg border border-white/15 bg-black/35 px-2.5 py-1 text-xs text-white outline-none focus:border-[#c9a35c]"
-                          />
-                          {E.traffic.filter.hubFilter && (
-                            <button className="chip" onClick={() => { E.traffic.filter.hubFilter = ""; E.poke(); setTick((t) => t + 1); }}>✕</button>
-                          )}
-                        </div>
-                      </label>
-                    </div>
-                  </div>
-                )}
-
-                {trafficTab === "histoires" && (
-                  <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-                    {(E.simSource.getStories() ?? []).map((st) => (
-                      <button
-                        key={st.id}
-                        onClick={() => {
-                          const t = E.followStory(st.id);
-                          if (t) showToast(`L'horloge avance jusqu'à son prochain vol : ${new Date(t).toLocaleString("fr-FR", { day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" })}`);
-                          setPanel(null);
-                        }}
-                        className="rounded-xl border border-white/8 bg-white/[0.04] px-3 py-2 text-left transition hover:border-[#c9a35c]/60"
-                      >
-                        <div className="flex items-center gap-1.5 font-serif text-[13px] text-[#f1ddb0]">
-                          <span className={`inline-block h-1.5 w-1.5 rounded-full ${st.kind === "air" ? "bg-[#ffd27a]" : "bg-[#5ce0d8]"}`} />
-                          {st.title}
-                        </div>
-                        <div className="mt-0.5 text-[11px] leading-snug text-white/50">{st.tease}</div>
-                      </button>
-                    ))}
-                  </div>
-                )}
-
-                {trafficTab === "flux" && (
-                  <div className="space-y-3 text-xs leading-relaxed text-white/75">
-                    <div className="flex flex-wrap gap-2">
-                      <button className={`chip ${E.sourceMode === "simulated" ? "chip-on" : ""}`} onClick={() => { E.useSource("simulated"); setFeedMsg(""); }}>
-                        Simulation mondiale (défaut)
-                      </button>
-                      <button className={`chip ${E.sourceMode === "sample" ? "chip-on" : ""}`} onClick={() => { E.useSource("sample"); setFeedMsg("Exemple fabriqué, au format ADS-B (OpenSky) + AIS, en cours de rejeu."); setPanel(null); }}>
-                        Rejouer l'exemple ADS-B + AIS
-                      </button>
-                      <button className="chip" onClick={() => fileRef.current?.click()}>
-                        Importer un JSON local…
-                      </button>
-                      <input ref={fileRef} type="file" accept=".json,application/json" className="hidden" onChange={onImportFeed} />
-                    </div>
-                    {feedMsg && <div className="rounded-lg border border-[#c9a35c]/35 bg-[#c9a35c]/10 px-3 py-2 text-[#f3dfb2]">{feedMsg}</div>}
-                    {E.feedDiag && (
-                      <div className="rounded-lg bg-white/[0.04] px-3 py-2 text-[11px] text-white/70">
-                        <strong>Diagnostic :</strong> {E.feedDiag.objectsCount} objets · {E.feedDiag.ingested} relevés · {E.feedDiag.duplicatesDropped} doublons écartés.
-                      </div>
-                    )}
-                    <p className="text-[11px] text-white/55">
-                      Format OpenSky <code>/api/states/all</code> et AIS JSON. Aucun appel réseau par défaut et aucune clé embarquée.
-                    </p>
-                  </div>
-                )}
-              </div>
-            )}
-
             {panel === "temps" && E && (
               <div className="space-y-4">
                 <div className="flex flex-wrap gap-2">
@@ -667,6 +538,22 @@ export default function App() {
                   {[["Équinoxe", 2, 20], ["Juin", 5, 21], ["Octobre", 9, 18], ["Décembre", 11, 21]].map(([l, m, j]) => (
                     <button key={l} className="chip" onClick={() => { const d = new Date(E.clock.time); d.setMonth(m as number, j as number); if (E.clock.realtime) E.clock.setRate(60); E.clock.set(d.getTime()); E.poke(); }}>{l}</button>
                   ))}
+                </div>
+                <div className="grid gap-2 text-xs sm:grid-cols-2">
+                  <button
+                    className={`rounded-xl border px-3 py-2 text-left transition ${E.settings.nightMode ? "border-[#c9a35c] bg-[#c9a35c]/20" : "border-white/10 bg-white/[0.03]"}`}
+                    onClick={() => set("nightMode", !E.settings.nightMode)}
+                  >
+                    <div className="font-serif text-[13px] text-[#f1ddb0]">Nuit des lumières</div>
+                    <div className="text-[10px] text-white/50">Seules les villes éclairent</div>
+                  </button>
+                  <button
+                    className={`rounded-xl border px-3 py-2 text-left transition ${E.rig.dawnChaser ? "border-[#c9a35c] bg-[#c9a35c]/20" : "border-white/10 bg-white/[0.03]"}`}
+                    onClick={() => { E.setDawnChaser(!E.rig.dawnChaser); setPanel(null); }}
+                  >
+                    <div className="font-serif text-[13px] text-[#f1ddb0]">Chasseur d'Aube</div>
+                    <div className="text-[10px] text-white/50">Surfe sur le réveil du monde</div>
+                  </button>
                 </div>
               </div>
             )}
@@ -699,7 +586,7 @@ export default function App() {
                   <div className="text-[11px] text-white/40">{E.stats.fps.toFixed(0)} images/s · échelle {Math.round(E.stats.scale * 100)} % · {Math.round(E.stats.tris / 1000)}k tri.</div>
                   <div className="flex flex-wrap gap-1.5">
                     <button className="chip" onClick={() => setPanel("credits")}>Données et crédits</button>
-                    <button className="chip" title="Environ 40 secondes" onClick={() => void lancerMesure()}>Mesurer</button>
+                    <button className="chip" title="Environ 50 secondes" onClick={() => void lancerMesure()}>Mesurer</button>
                   </div>
                 </div>
               </div>

@@ -5,7 +5,7 @@
  *  - TerrainSource : textures GPU + échantillonnage CPU (implémentation : data/terrainData.ts).
  *  - WeatherSource : couverture nuageuse + systèmes tourbillonnaires. La manche 3 fournira
  *    sa météo simulée en implémentant ce contrat (voir planet/clouds/ProceduralWeather.ts).
- *  - Objets mobiles : voir layers/MobileLayer.ts (manche 2 : avions, navires).
+ *  - Objets animés : voir layers/MobileLayer.ts.
  */
 import type * as THREE from "three";
 
@@ -36,9 +36,6 @@ export interface TerrainSource {
   patch: THREE.DataArrayTexture; // encarts : (R libre), G côte, B fleuves, A lumières
   patches: PatchInfo[];
   sample(lat: number, lon: number): GroundSample;
-  /** Versions légères de `sample`, sans allocation : altitude (m) ou terre ferme seulement. */
-  ground(lat: number, lon: number): number;
-  isLand(lat: number, lon: number): boolean;
 }
 
 export interface Cyclone {

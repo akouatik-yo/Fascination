@@ -106,6 +106,7 @@ export class Terrain {
     this.geo.instanceCount = 0;
     const mesh = new THREE.Mesh(this.geo, this.material);
     mesh.frustumCulled = false;
+    mesh.renderOrder = 1; // après les arbres et les maquettes : ce qu'ils cachent n'est pas calculé
     this.group.add(mesh);
     for (let f = 0; f < 6; f++) this.roots.push(this.node(f, 0, -1, -1, 2));
   }

@@ -8,7 +8,7 @@ export const NH = 2048;
 export const NM = 1024;
 export const PN = 1024;
 
-export type Job = { kind: "face" | "patch" | "moon"; urls: string[] };
+export type Job = { kind: "face" | "patch" | "moon" | "noise"; urls: string[] };
 export type Arrays = Record<string, Uint8Array<ArrayBuffer> | Uint16Array<ArrayBuffer> | Int16Array<ArrayBuffer>>;
 
 async function pixels(url: string, w: number, h: number) {
@@ -76,7 +76,9 @@ function smoothHeights(src: Uint8Array, n: number) {
   return out;
 }
 
-export async function runJob(job: Job): Promise<Arrays> {
+/** `pas` : part faite de la tâche, au fil des images. */
+export async function runJob(job: Job, pas: (part: number) => void = () => {}): Promise<Arrays> {
+  if (job.kind === "noise") return { noise: noiseVolume() };
   if (job.kind === "face") {
     // relief, côte, fleuves, lumières ; puis la mosaïque 3 × 3 des matières
     const n = NH * NH;
@@ -87,9 +89,11 @@ export async function runJob(job: Job): Promise<Arrays> {
       const a = new Uint8Array(n);
       for (let i = 0; i < n; i++) global[i * 4 + k] = a[i] = d[i * 4];
       cpu.push(a);
+      pas((k + 1) / 7);
     }
     const mats = [new Uint8Array(NM * NM * 4), new Uint8Array(NM * NM * 4)];
     const d = await pixels(job.urls[4], NM * 3, NM * 3);
+    pas(5 / 7);
     for (let k = 0; k < 8; k++) {
       const o = Math.floor(k / 3) * NM * NM * 3 + (k % 3) * NM;
       const out = mats[k >> 2];
@@ -97,7 +101,13 @@ export async function runJob(job: Job): Promise<Arrays> {
     }
     const o = 2 * NM * NM * 3 + 2 * NM;
     for (let y = 0; y < NH; y++) for (let x = 0; x < NH; x++) global[(y * NH + x) * 4] = d[(o + (y >> 1) * NM * 3 + (x >> 1)) * 4];
-    return { global, h: cpu[0], c: cpu[1], l: cpu[3], matA: mats[0], matB: mats[1], half: smoothHeights(cpu[0], NH) };
+    // copies compactes pour le processeur : tropical, résineux, feuillus, sable, glace
+    const five = new Uint8Array(NM * NM * 5);
+    [[0, 0], [0, 1], [0, 2], [1, 0], [1, 1]].forEach(([t, c], k) => {
+      for (let i = 0, o = k * NM * NM; i < NM * NM; i++) five[o + i] = mats[t][i * 4 + c];
+    });
+    pas(6 / 7);
+    return { global, five, h: cpu[0], c: cpu[1], l: cpu[3], matA: mats[0], matB: mats[1], half: smoothHeights(cpu[0], NH) };
   }
   if (job.kind === "patch") {
     const n = PN * PN;
@@ -136,4 +146,25 @@ export async function runJob(job: Job): Promise<Arrays> {
   }
   const a = await pixels(job.urls[1], NM, NM);
   return { m, half, albedo: new Uint8Array(a.buffer as ArrayBuffer) };
+}
+
+/** Bruit de valeur 3D périodique 64³ : R = valeur, GBA = gradient (relief fin en un seul accès). */
+function noiseVolume() {
+  const n = 64;
+  const v = new Float32Array(n * n * n);
+  let seed = 1234567;
+  const rnd = () => ((seed = (Math.imul(seed, 1664525) + 1013904223) | 0) >>> 0) / 4294967296;
+  for (let i = 0; i < v.length; i++) v[i] = rnd();
+  const d = new Uint8Array(n * n * n * 4);
+  const at = (x: number, y: number, z: number) => v[((z & 63) * n + (y & 63)) * n + (x & 63)];
+  for (let z = 0; z < n; z++)
+    for (let y = 0; y < n; y++)
+      for (let x = 0; x < n; x++) {
+        const o = ((z * n + y) * n + x) * 4;
+        d[o] = at(x, y, z) * 255;
+        d[o + 1] = 127.5 + (at(x + 1, y, z) - at(x - 1, y, z)) * 127;
+        d[o + 2] = 127.5 + (at(x, y + 1, z) - at(x, y - 1, z)) * 127;
+        d[o + 3] = 127.5 + (at(x, y, z + 1) - at(x, y, z - 1)) * 127;
+      }
+  return d;
 }

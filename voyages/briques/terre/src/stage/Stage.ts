@@ -1,5 +1,6 @@
 /** La présentation : socle de noyer, laiton, méridien incliné et cloche de verre. */
 import * as THREE from "three";
+import { drain } from "../data/pace";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 
 function woodTexture() {
@@ -59,11 +60,21 @@ export class Stage {
   camera = new THREE.PerspectiveCamera(30, 1, 0.5, 60);
   private meridian = new THREE.Group();
 
-  constructor(renderer: THREE.WebGLRenderer) {
+  /** Monte le socle, le méridien et la cloche, une pièce à la fois. */
+  async prepare(renderer: THREE.WebGLRenderer, pause: () => Promise<void>) {
+    // les nuanceurs de la pièce éclairante d'abord, traduits à côté, puis son reflet
+    const room = new RoomEnvironment();
+    const probe = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType });
+    renderer.setRenderTarget(probe);
+    renderer.compile(room, this.camera);
+    renderer.setRenderTarget(null);
+    probe.dispose();
+    await drain(renderer);
     const pm = new THREE.PMREMGenerator(renderer);
-    this.scene.environment = pm.fromScene(new RoomEnvironment(), 0.02).texture;
+    this.scene.environment = pm.fromScene(room, 0.02).texture;
     this.scene.environmentIntensity = 0.32;
     pm.dispose();
+    await pause();
     const lamp = new THREE.DirectionalLight(0xffc98a, 2.4);
     lamp.position.set(-4, 3, 4);
     this.scene.add(lamp);
@@ -73,6 +84,7 @@ export class Stage {
 
     const brass = new THREE.MeshStandardMaterial({ color: 0xc69a52, metalness: 1, roughness: 0.27 });
     const wood = new THREE.MeshStandardMaterial({ map: woodTexture(), roughness: 0.36, metalness: 0.05 });
+    await pause();
     const profile = (pts: [number, number][], m: THREE.Material) => {
       const mesh = new THREE.Mesh(new THREE.LatheGeometry(pts.map(([x, y]) => new THREE.Vector2(x, y)), 128), m);
       this.scene.add(mesh);
@@ -80,6 +92,7 @@ export class Stage {
     };
     // socle tourné
     profile([[0, -1.67], [1.54, -1.67], [1.56, -1.64], [1.56, -1.6], [1.49, -1.57], [1.47, -1.53], [1.43, -1.5], [1.41, -1.4], [1.45, -1.37], [1.45, -1.33], [1.38, -1.31], [0, -1.31]], wood);
+    await pause();
     // anneaux de laiton
     for (const [r, y, t] of [[1.33, -1.3, 0.026], [1.525, -1.585, 0.013]] as const) {
       const ring = new THREE.Mesh(new THREE.TorusGeometry(r, t, 16, 128), brass);
@@ -87,6 +100,7 @@ export class Stage {
       ring.position.y = y;
       this.scene.add(ring);
     }
+    await pause();
     // pied et méridien incliné à 23,4°
     profile([[0, -1.31], [0.38, -1.31], [0.36, -1.28], [0.14, -1.25], [0.07, -1.2], [0.09, -1.17], [0.05, -1.14], [0.05, -1.11], [0, -1.11]], brass);
     const arc = new THREE.Mesh(new THREE.TorusGeometry(1.14, 0.022, 14, 160, Math.PI), brass);
@@ -99,6 +113,7 @@ export class Stage {
       knob.position.y = y * 1.055;
       this.meridian.add(pin, knob);
     }
+    await pause();
     // graduations
     for (let a = -80; a <= 80; a += 10) {
       const tick = new THREE.Mesh(new THREE.BoxGeometry(0.035, 0.007, 0.05), brass);
@@ -109,6 +124,7 @@ export class Stage {
     }
     this.meridian.rotation.z = (-23.44 * Math.PI) / 180;
     this.scene.add(this.meridian);
+    await pause();
     // masque de profondeur : la planète cache l'arrière du méridien
     const mask = new THREE.Mesh(new THREE.SphereGeometry(1.035, 96, 64), new THREE.MeshBasicMaterial({ colorWrite: false }));
     mask.renderOrder = -1;
@@ -118,6 +134,7 @@ export class Stage {
     plate.position.y = -1.455;
     this.scene.add(plate);
 
+    await pause();
     // cloche de verre
     const glass = new THREE.ShaderMaterial({
       transparent: true,

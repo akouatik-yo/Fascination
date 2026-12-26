@@ -1,9 +1,10 @@
 /** Décodage des données lunaires embarquées (NASA LRO LOLA 10-bit + LROC WAC). */
-import * as THREE from "three";
+import type * as THREE from "three";
 import { dirFromLatLon, dirToFace } from "../core/geo";
 import { asset } from "../data/terrainData";
 import { NM } from "../data/decode";
 import { decodeAll } from "../data/pool";
+import { pause, type LayerLoader } from "../data/pace";
 
 export interface MoonData {
   heights: THREE.DataArrayTexture; // R16F en mètres (par rapport au rayon moyen 1 737 400 m)
@@ -11,49 +12,29 @@ export interface MoonData {
   sampleHeight(lat: number, lon: number): number;
 }
 
-function releaseAfterUpload(t: THREE.DataArrayTexture) {
-  t.onUpdate = () => {
-    (t.image as { data: unknown }).data = null;
-  };
-}
-
-export async function loadMoonData(onProgress?: (p: number) => void): Promise<MoonData> {
+export async function loadMoonData(gpu: LayerLoader, onProgress: (p: number) => void): Promise<MoonData> {
   // Relief en Int16 (CPU) et R16F (carte graphique), albédo RGBA
   const n = NM * NM;
   const cpuM = new Int16Array(n * 6);
-  const gpuH = new Uint16Array(n * 6);
-  const alb = new Uint8Array(n * 4 * 6);
-  let done = 0;
+  const heights = gpu.open(NM, 6, "half");
+  const albedo = gpu.open(NM, 6, "rgba", 4);
+  const parts = [0, 0, 0, 0, 0, 0];
+  const step = (f: number, part: number) => {
+    parts[f] = part;
+    onProgress(parts.reduce((s, v) => s + v) / 6);
+  };
   await decodeAll(
-    Array.from({ length: 6 }, (_, f) => ({ kind: "moon", urls: [asset("mh" + f), asset("ma" + f)] })),
-    (f, a) => {
-      cpuM.set(a.m, f * n);
-      gpuH.set(a.half, f * n);
-      alb.set(a.albedo, f * n * 4);
-      onProgress?.(++done / 6);
+    parts.map((_, f) => () => ({ kind: "moon" as const, urls: [asset("mh" + f), asset("ma" + f)] })),
+    async (f, a) => {
+      cpuM.set(a.m as Int16Array, f * n);
+      await pause();
+      await gpu.fill(heights, f, a.half as Uint16Array);
+      await gpu.fill(albedo, f, a.albedo as Uint8Array);
+      step(f, 1);
     },
   );
-
-  const heights = new THREE.DataArrayTexture(gpuH as unknown as Uint8Array<ArrayBuffer>, NM, NM, 6);
-  heights.format = THREE.RedFormat;
-  heights.type = THREE.HalfFloatType;
-  heights.internalFormat = "R16F";
-  heights.magFilter = THREE.LinearFilter;
-  heights.minFilter = THREE.LinearMipmapLinearFilter;
-  heights.generateMipmaps = true;
-  heights.unpackAlignment = 2;
-  heights.needsUpdate = true;
-  releaseAfterUpload(heights);
-
-  const albedo = new THREE.DataArrayTexture(alb, NM, NM, 6);
-  albedo.format = THREE.RGBAFormat;
-  albedo.type = THREE.UnsignedByteType;
-  albedo.magFilter = THREE.LinearFilter;
-  albedo.minFilter = THREE.LinearMipmapLinearFilter;
-  albedo.generateMipmaps = true;
-  albedo.anisotropy = 4;
-  albedo.needsUpdate = true;
-  releaseAfterUpload(albedo);
+  await gpu.close(heights);
+  await gpu.close(albedo);
 
   const sampleHeight = (lat: number, lon: number) => {
     const [dx, dy, dz] = dirFromLatLon(lat, lon);

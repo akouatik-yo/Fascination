@@ -266,11 +266,11 @@ function puffMaterial(color: number, opacity: number) {
   return new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), color, opacity, transparent: true, depthWrite: false });
 }
 
-export function buildActors(layer: MobileLayer, src: TerrainSource, u: Record<string, THREE.IUniform>) {
+export async function buildActors(layer: MobileLayer, src: TerrainSource, u: Record<string, THREE.IUniform>, pause: () => Promise<void>) {
   const ground = (lat: number, lon: number) => Math.max(0, src.sample(lat, lon).height);
 
   // 1. Baleines à bosse entre Maui et Lanai, et au large des Açores
-  [[20.55, -156.75, 30], [20.3, -157.05, 200], [20.85, -157.35, 110], [38.3, -28.9, 70]].forEach(([lat, lon, hd], i) => {
+  for (const [i, [lat, lon, hd]] of [[20.55, -156.75, 30], [20.3, -157.05, 200], [20.85, -157.35, 110], [38.3, -28.9, 70]].entries()) {
     const w = whale(u);
     layer.add({ object: w.g, lat, lon, alt: 0, maxDist: 0.16, update: (c) => {
       const t = (c.time / 11 + i * 0.27) % 1;
@@ -282,20 +282,22 @@ export function buildActors(layer: MobileLayer, src: TerrainSource, u: Record<st
       w.foam.scale.setScalar(0.5 + t);
       (w.foam.material as THREE.MeshBasicMaterial).opacity = 0.28 * (1 - t);
     } }, hd, 1.5 * KM);
-  });
+    await pause();
+  }
 
   // 2. Phares dont le faisceau tourne la nuit
-  [[45.59, -1.17], [48.46, -5.13], [43.56, 7.13], [36.11, -5.345], [35.79, -5.93], [35.71, 140.87], [21.25, -157.69], [41.23, 29.11], [22.19, 114.26], [58.0, 7.05], [-33.1, -71.75]].forEach(([lat, lon], i) => {
+  for (const [i, [lat, lon]] of [[45.59, -1.17], [48.46, -5.13], [43.56, 7.13], [36.11, -5.345], [35.79, -5.93], [35.71, 140.87], [21.25, -157.69], [41.23, 29.11], [22.19, 114.26], [58.0, 7.05], [-33.1, -71.75]].entries()) {
     const l = lighthouse(u);
     layer.add({ object: l.g, lat, lon, alt: ground(lat, lon), maxDist: 0.16, update: (c) => {
       const mu = c.sun.dot(new THREE.Vector3(...dirFromLatLon(lat, lon)));
       l.beamMat.uniforms.uNight.value = THREE.MathUtils.smoothstep(-mu, -0.03, 0.08);
       l.beam.rotation.y = c.time * 0.9 + i * 2;
     } }, 0, 1.6 * KM);
-  });
+    await pause();
+  }
 
   // 3. Volcans : lave et panache (Kīlauea, Etna, Piton de la Fournaise, Sakurajima)
-  [[19.41, -155.28], [37.75, 14.99], [-21.24, 55.71], [31.58, 130.66]].forEach(([lat, lon]) => {
+  for (const [lat, lon] of [[19.41, -155.28], [37.75, 14.99], [-21.24, 55.71], [31.58, 130.66]]) {
     const g = new THREE.Group();
     g.add(new THREE.Mesh(new THREE.CylinderGeometry(1.2, 3.4, 1.6, 14, 1, true).translate(0, 0.4, 0), litMaterial(u, 0x1c1512)));
     const lava = new THREE.Mesh(new THREE.CircleGeometry(1.15, 18).rotateX(-Math.PI / 2).translate(0, 1.15, 0), new THREE.MeshBasicMaterial({ color: new THREE.Color(5, 1.1, 0.1) }));
@@ -318,7 +320,8 @@ export function buildActors(layer: MobileLayer, src: TerrainSource, u: Record<st
       });
       (lava.material as THREE.MeshBasicMaterial).color.setRGB(4 + Math.sin(c.time * 3), 0.9 + 0.3 * Math.sin(c.time * 5.3), 0.08);
     } }, 0, 1.5 * KM);
-  });
+    await pause();
+  }
 
   // 4. Montgolfières de Cappadoce : hautes à l'aube, posées bas l'après-midi
   const colors = [0xb8322a, 0xe0a52a, 0x2f6f8f, 0x8c3d7a, 0xd8d0c0, 0x3f7f4a, 0xd05a22];
@@ -338,6 +341,7 @@ export function buildActors(layer: MobileLayer, src: TerrainSource, u: Record<st
       bal.position.y = 0.3 + up * 6 + Math.sin(c.time * 0.5 + i) * 0.25 + (i % 4) * 0.7;
       bal.position.x = Math.sin(c.time * 0.08 + i * 2) * 1.5;
     } }, 0, 1.25 * KM);
+    await pause();
   }
 
   // 5. Aéroports : pistes peintes, balisage qui scintille
@@ -378,6 +382,7 @@ export function buildActors(layer: MobileLayer, src: TerrainSource, u: Record<st
       const mu = c.sun.dot(new THREE.Vector3(...dirFromLatLon(lat, lon)));
       pm.opacity = THREE.MathUtils.smoothstep(-mu, -0.06, 0.04) * (0.8 + 0.2 * Math.sin(c.time * 7));
     } }, 0, 2.1 * KM);
+    await pause();
   }
 
   // 6. Signature cachée du maître diorama : minuscule plaque de laiton gravée & loupe d'atelier

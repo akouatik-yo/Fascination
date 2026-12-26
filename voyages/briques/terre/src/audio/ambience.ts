@@ -1,9 +1,8 @@
 /**
- * Ambiance d'atelier, sons de proximité du trafic, paysages sonores météo et musique évolutive
+ * Ambiance d'atelier, paysages sonores météo et musique évolutive
  * pour le Tour du Monde (WebAudio, 100 % synthétisés, aucun fichier externe).
  *
  *  - Espace : murmure du monde, résonances douces, bois de l'atelier.
- *  - Trafic de près : souffle de réacteur, moteur sourd de cargo, corne de brume, mouettes.
  *  - Météo de près : vent modulé par la vitesse réelle, pluie en crépitement fin,
  *    tonnerre retardé selon la distance à l'éclair (vitesse du son), silence feutré de la neige,
  *    calme étrange et profond dans l'œil d'un cyclone.
@@ -14,8 +13,6 @@ import type { WeatherSample } from "../weather/types";
 export class Ambience {
   private ctx: AudioContext | null = null;
   private master!: GainNode;
-  private jetGain!: GainNode;
-  private shipGain!: GainNode;
   private murmurGain!: GainNode;
   private windGain!: GainNode;
   private windFilter!: BiquadFilterNode;
@@ -24,8 +21,6 @@ export class Ambience {
   private musicGain!: GainNode;
   private noiseBuf!: AudioBuffer;
   private timers: number[] = [];
-  private nearPort = false;
-  private nearShip = false;
   private tourMusic = false;
   private chordStep = 0;
   private lastThunderSec = -10;
@@ -97,32 +92,7 @@ export class Ambience {
     rSrc.connect(this.rainFilter).connect(this.rainGain).connect(this.master);
     rSrc.start();
 
-    // 4. Réacteur d'avion
-    const jetSrc = ctx.createBufferSource();
-    jetSrc.buffer = noise;
-    jetSrc.loop = true;
-    const jetBp = ctx.createBiquadFilter();
-    jetBp.type = "bandpass";
-    jetBp.frequency.value = 780;
-    jetBp.Q.value = 1.6;
-    this.jetGain = ctx.createGain();
-    this.jetGain.gain.value = 0.0001;
-    jetSrc.connect(jetBp).connect(this.jetGain).connect(this.master);
-    jetSrc.start();
-
-    // 5. Moteur sourd de cargo
-    const engOsc = ctx.createOscillator();
-    engOsc.type = "triangle";
-    engOsc.frequency.value = 54;
-    const engLp = ctx.createBiquadFilter();
-    engLp.type = "lowpass";
-    engLp.frequency.value = 110;
-    this.shipGain = ctx.createGain();
-    this.shipGain.gain.value = 0.0001;
-    engOsc.connect(engLp).connect(this.shipGain).connect(this.master);
-    engOsc.start();
-
-    // 6. Bus musique évolutive du Tour du Monde
+    // 4. Bus musique évolutive du Tour du Monde
     this.musicGain = ctx.createGain();
     this.musicGain.gain.value = 0.0001;
     const musLp = ctx.createBiquadFilter();
@@ -158,7 +128,7 @@ export class Ambience {
           o.stop(t + 14.0);
         }
       }
-      this.timers[3] = window.setTimeout(playPad, 9500);
+      this.timers[2] = window.setTimeout(playPad, 9500);
     };
 
     // Résonances lointaines de l'atelier
@@ -202,48 +172,9 @@ export class Ambience {
       this.timers[1] = window.setTimeout(creak, 9000 + Math.random() * 16000);
     };
 
-    // Corne de brume & mouettes
-    const maritimeEvents = () => {
-      const t = ctx.currentTime;
-      if (this.nearShip) {
-        for (const [f, a] of [[116, 0.04], [174, 0.016]]) {
-          const o = ctx.createOscillator();
-          o.type = "sawtooth";
-          o.frequency.value = f;
-          const flt = ctx.createBiquadFilter();
-          flt.type = "lowpass";
-          flt.frequency.value = 260;
-          const e = ctx.createGain();
-          e.gain.setValueAtTime(0.0001, t);
-          e.gain.linearRampToValueAtTime(a, t + 0.45);
-          e.gain.exponentialRampToValueAtTime(0.0001, t + 3.2);
-          o.connect(flt).connect(e).connect(this.master);
-          o.start(t);
-          o.stop(t + 3.4);
-        }
-      } else if (this.nearPort) {
-        for (let k = 0; k < 2; k++) {
-          const at = t + k * 0.55;
-          const o = ctx.createOscillator();
-          o.type = "sine";
-          o.frequency.setValueAtTime(1650 + k * 140, at);
-          o.frequency.exponentialRampToValueAtTime(1080, at + 0.34);
-          const e = ctx.createGain();
-          e.gain.setValueAtTime(0.0001, at);
-          e.gain.linearRampToValueAtTime(0.015, at + 0.05);
-          e.gain.exponentialRampToValueAtTime(0.0001, at + 0.36);
-          o.connect(e).connect(this.master);
-          o.start(at);
-          o.stop(at + 0.4);
-        }
-      }
-      this.timers[2] = window.setTimeout(maritimeEvents, 9500 + Math.random() * 14000);
-    };
-
     chime();
     playPad();
     this.timers[1] = window.setTimeout(creak, 3500);
-    this.timers[2] = window.setTimeout(maritimeEvents, 5500);
   }
 
   /** Déclenche un grondement de tonnerre retardé selon la distance à l'éclair (vitesse du son). */
@@ -270,16 +201,8 @@ export class Ambience {
     s.start(at, 0, 3.6);
   }
 
-  /** Adapte tout le mixage sonore au lieu regardé : espace, trafic, vent, pluie, neige, œil du cyclone, Tour du Monde. */
-  setContext(
-    camDist: number,
-    followKind: "air" | "sea" | null,
-    nearPort: boolean,
-    weather: WeatherSample | null,
-    tourActive: boolean,
-  ) {
-    this.nearPort = nearPort && camDist < 0.25;
-    this.nearShip = followKind === "sea" || (nearPort && camDist < 0.14);
+  /** Adapte tout le mixage sonore au lieu regardé : espace, vent, pluie, neige, œil du cyclone, Tour du Monde. */
+  setContext(camDist: number, weather: WeatherSample | null, tourActive: boolean) {
     this.tourMusic = tourActive;
     if (!this.ctx) return;
     const t = this.ctx.currentTime;
@@ -292,8 +215,6 @@ export class Ambience {
     const quietK = inEye ? 0.18 : snowSilence ? 0.45 : 1.0;
 
     this.murmurGain.gain.setTargetAtTime((0.12 + space * 0.14) * (inEye ? 0.35 : 1), t, 0.35);
-    this.jetGain.gain.setTargetAtTime(followKind === "air" ? 0.16 : 0.0001, t, 0.3);
-    this.shipGain.gain.setTargetAtTime(followKind === "sea" ? 0.075 : 0.0001, t, 0.3);
     this.musicGain.gain.setTargetAtTime(tourActive ? 0.65 : 0.0001, t, 1.2);
 
     if (weather && closeK > 0.02) {
@@ -311,6 +232,12 @@ export class Ambience {
   setVolume(v: number) {
     this.volume = v;
     if (this.ctx) this.master.gain.setTargetAtTime(v, this.ctx.currentTime, 0.1);
+  }
+
+  /** Silence pendant que la page dort (l'ambiance reprend au réveil si elle était en marche). */
+  hush(on: boolean) {
+    if (on) void this.ctx?.suspend();
+    else void this.ctx?.resume();
   }
 
   stop() {

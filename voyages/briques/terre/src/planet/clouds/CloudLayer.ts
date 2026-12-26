@@ -4,7 +4,7 @@
  * Prend n'importe quelle `WeatherGridSource` (simulation `WeatherSim` ou grille réelle GFS/ICON
  * via `WeatherFeedAdapter`) et produit :
  *  - `weatherA` & `weatherB` : textures équirectangulaires 96×48 lues par le terrain et le volume ;
- *  - `map` : atlas cubique 3×2 haute résolution (R = nuages bas/fronts/mur d'œil,
+ *  - `map` : carte cubique haute résolution (R = nuages bas/fronts/mur d'œil,
  *    G = cirrus/enclumes, B = pluie/orage, A = poussière/brouillard) sans couture ni déformation polaire.
  */
 import * as THREE from "three";
@@ -13,6 +13,7 @@ import { GRID_H, GRID_W } from "../../weather/WeatherSim";
 import { COMMON } from "../shaders";
 
 const MAX_STORMS = 10;
+const SIZE = 640; // points par côté de face
 
 const ATLAS_FRAG = /* glsl */ `
 ${COMMON}
@@ -22,6 +23,10 @@ uniform vec4 uStorms[${MAX_STORMS}];    // xyz dir, w radiusRad (négatif = trop
 uniform vec4 uStormInfo[${MAX_STORMS}]; // x rMaxRad, y windNorm (0..1), z hemi (+1/-1), w ageRad
 uniform float uDays;
 uniform int uFaceI;
+// repère de chaque face, tel que la carte graphique relit une texture cubique (+X −X +Y −Y +Z −Z)
+const vec3 CF[6] = vec3[6](vec3(1,0,0),vec3(-1,0,0),vec3(0,1,0),vec3(0,-1,0),vec3(0,0,1),vec3(0,0,-1));
+const vec3 CR[6] = vec3[6](vec3(0,0,-1),vec3(0,0,1),vec3(1,0,0),vec3(1,0,0),vec3(1,0,0),vec3(-1,0,0));
+const vec3 CU[6] = vec3[6](vec3(0,-1,0),vec3(0,-1,0),vec3(0,0,1),vec3(0,0,-1),vec3(0,-1,0),vec3(0,-1,0));
 in vec2 vUv;
 out vec4 o;
 
@@ -50,9 +55,8 @@ vec4 gridSmooth(sampler2D g, vec2 uv){
 }
 
 void main(){
-  vec2 st = (floor(vUv * 512.0)) / 511.0 * 2.0 - 1.0;
-  vec2 t = tan(st * PI / 4.0);
-  vec3 d = normalize(FF[uFaceI] + FR[uFaceI] * t.x + FU[uFaceI] * t.y);
+  vec2 t = vUv * 2.0 - 1.0;
+  vec3 d = normalize(CF[uFaceI] + CR[uFaceI] * t.x + CU[uFaceI] * t.y);
 
   // Enroulement fin autour des cyclones et dépressions (respecte Coriolis dans chaque hémisphère)
   vec3 sd = d;
@@ -137,10 +141,10 @@ void main(){
 `;
 
 export class CloudLayer {
-  /** Atlas affiché ; l'autre se dessine à l'abri, puis les deux s'échangent. */
+  /** Carte affichée ; l'autre se dessine à l'abri, puis les deux s'échangent. */
   map: THREE.IUniform<THREE.Texture>;
-  private front = new THREE.WebGLRenderTarget(1536, 1024, { depthBuffer: false });
-  private back = new THREE.WebGLRenderTarget(1536, 1024, { depthBuffer: false });
+  private front = this.cube();
+  private back = this.cube();
   weatherA: THREE.DataTexture;
   weatherB: THREE.DataTexture;
   private dataA = new Uint8Array(GRID_W * GRID_H * 4);
@@ -190,6 +194,15 @@ export class CloudLayer {
     this.scene.add(new THREE.Mesh(new THREE.PlaneGeometry(2, 2), this.mat));
   }
 
+  private cube() {
+    return new THREE.WebGLCubeRenderTarget(SIZE, { depthBuffer: false, minFilter: THREE.LinearMipmapLinearFilter, generateMipmaps: true });
+  }
+
+  /** Un changement demandé attend encore d'être dessiné. */
+  get pending() {
+    return this.lastGridTime < 0;
+  }
+
   /** Force un rafraîchissement immédiat des 6 faces (ex. interaction, changement de source ou frise). */
   invalidate() {
     this.lastGridTime = -1;
@@ -222,7 +235,8 @@ export class CloudLayer {
     this.weatherB.needsUpdate = true;
   }
 
-  update(renderer: THREE.WebGLRenderer, src: WeatherGridSource, days: number, realTimeSec: number) {
+  /** `faces` : nombre de faces peintes d'un coup quand un changement est demandé. */
+  update(renderer: THREE.WebGLRenderer, src: WeatherGridSource, days: number, realTimeSec: number, faces = 6) {
     const g = src.getGrid();
     const force = this.lastGridTime < 0;
     const gridChanged = g.timeMs !== this.lastGridTime;
@@ -252,16 +266,12 @@ export class CloudLayer {
     }
 
     if (this.face >= 6) return false;
-    const count = force ? 6 : 1;
+    const count = force ? faces : 1;
     const prev = renderer.getRenderTarget();
     for (let k = 0; k < count && this.face < 6; k++, this.face++) {
-      const x = (this.face % 3) * 512;
-      const y = Math.floor(this.face / 3) * 512;
-      this.back.viewport.set(x, y, 512, 512);
-      this.back.scissor.set(x, y, 512, 512);
-      this.back.scissorTest = true;
       this.mat.uniforms.uFaceI.value = this.face;
-      renderer.setRenderTarget(this.back);
+      this.back.texture.generateMipmaps = this.face === 5; // les niveaux réduits, une fois les six faces prêtes
+      renderer.setRenderTarget(this.back, this.face);
       renderer.render(this.scene, this.cam);
     }
     renderer.setRenderTarget(prev);

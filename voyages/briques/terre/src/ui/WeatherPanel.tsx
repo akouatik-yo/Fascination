@@ -13,7 +13,7 @@ const OVERLAYS: { id: WeatherOverlay; label: string; desc: string }[] = [
   { id: "rain", label: "Pluie & neige", desc: "Précipitations" },
   { id: "waves", label: "Vagues", desc: "Houle & œil calme" },
   { id: "lightning", label: "Foudre", desc: "Foyers orageux" },
-  { id: "pulse", label: "Le Pouls", desc: "Jets, ITCZ & vols" },
+  { id: "pulse", label: "Le Pouls", desc: "Jets & ITCZ" },
 ];
 
 const TOOLS: { id: Exclude<WeatherTool, null>; label: string; note: string }[] = [
@@ -232,7 +232,7 @@ export function WeatherPanel({
       {tab === "doigts" && (
         <div className="space-y-3">
           <p className="text-white/60">
-            Choisissez un geste puis touchez n'importe où sur la planète pour voir les conséquences se propager dans l'atmosphère et sur le trafic :
+            Choisissez un geste puis touchez n'importe où sur la planète pour voir les conséquences se propager dans l'atmosphère :
           </p>
           <div className="grid gap-2 sm:grid-cols-2">
             {TOOLS.map((t) => {

@@ -3,7 +3,7 @@ export const COMMON = /* glsl */ `
 precision highp float;
 precision highp int;
 precision highp sampler2DArray;
-precision highp sampler3D;
+precision mediump sampler3D;   // bruits sur 8 bits
 #define PI 3.14159265359
 #define EARTH_R 6371000.0
 uniform sampler3D uNoise;
@@ -13,8 +13,8 @@ uniform float uNightMode;
 
 /** carré sûr : pow(x,2) est indéfini pour x<0 (NaN possible sur GPU mobile) */
 float sq(float x){ return x*x; }
-// atlas météo 3x2 (faces du cube)
-uniform sampler2D uCloudMap;
+// nuages : six faces lues par direction, sans calcul de face ni couture
+uniform mediump samplerCube uCloudMap;
 const vec3 FF[6] = vec3[6](vec3(0,0,1),vec3(1,0,0),vec3(0,0,-1),vec3(-1,0,0),vec3(0,1,0),vec3(0,-1,0));
 const vec3 FR[6] = vec3[6](vec3(1,0,0),vec3(0,0,-1),vec3(-1,0,0),vec3(0,0,1),vec3(1,0,0),vec3(1,0,0));
 const vec3 FU[6] = vec3[6](vec3(0,1,0),vec3(0,1,0),vec3(0,1,0),vec3(0,1,0),vec3(0,0,-1),vec3(0,0,1));
@@ -24,14 +24,10 @@ void dirToFace(vec3 d, out int f, out vec2 st){
   else if(a.x>=a.y) f = d.x>0.0?1:3;
   else f = d.y>0.0?4:5;
   float k = dot(d,FF[f]);
-  st = atan(vec2(dot(d,FR[f]),dot(d,FU[f]))/k)*(4.0/PI);
+  vec2 x = vec2(dot(d,FR[f]),dot(d,FU[f]))/k, q = x*x;
+  st = x*(1.27306941 + q*(-0.42055816 + q*(0.22939038 + q*(-0.10843121 + q*0.0265442))));   // atan(x)·4/π à 1,5e-5 près
 }
-vec4 cloudSample(vec3 d){
-  int f; vec2 st; dirToFace(d,f,st);
-  vec2 uv = (clamp(st*0.5+0.5,0.0,1.0)*511.0+0.5)/512.0;
-  uv = (uv + vec2(float(f - 3*(f/3)), float(f/3))) / vec2(3.0,2.0);
-  return textureLod(uCloudMap, uv, 0.0);
-}
+vec4 cloudSample(vec3 d){ return textureLod(uCloudMap, d, 0.0); }
 vec2 cloudCover(vec3 d){ return cloudSample(d).rg; }
 vec2 dirToWeatherUv(vec3 d){
   float lon = atan(d.x, d.z);
@@ -86,12 +82,17 @@ uniform highp sampler2D uTan;     // tangentes exactes calculées par le process
 uniform vec4 uPatchC[12];         // sin et cos du méridien et du parallèle centraux
 uniform vec2 uPatchK[12];         // inverse de l'ouverture (longitude, latitude)
 uniform float uCloudAlt;
+uniform mediump sampler2D uWeatherA; // R nuages bas, G nuages hauts, B pluie, A neige fraîche
+uniform mediump sampler2D uWeatherB; // R brouillard, G poussière, B vagues, A température
 out vec3 vDir;
 out vec2 vFuv;
 out vec2 vPuv;
 out vec3 vRel;
 out float vShadow;
 out float vSkirt;
+out float vLat;
+out vec4 vWA;   // la grille météo est bien plus large qu'une maille : lue ici, elle ne coûte rien par point d'écran
+out vec4 vWB;
 
 float heightGlobal(vec3 d){
   int f; vec2 st; dirToFace(d,f,st);
@@ -168,6 +169,10 @@ void main(){
   vShadow = sh;
   vSkirt = aSkirt;
   vDir = dir;
+  vLat = asin(clamp(dir.y, -1.0, 1.0))*(180.0/PI);
+  vec2 wuv = dirToWeatherUv(dir);
+  vWA = textureLod(uWeatherA, wuv, 0.0);
+  vWB = textureLod(uWeatherB, wuv, 0.0);
   vFuv = fuv;
   vPuv = puv;
   vec4 w = vec4(p + iE, 1.0);

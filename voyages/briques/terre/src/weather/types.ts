@@ -7,8 +7,8 @@
  *  - la liste des systèmes organisés (cyclones tropicaux et dépressions majeures) ;
  *  - les impacts de foudre actifs (doux, espacés, localisés sous les orages).
  *
- * L'affichage (`CloudLayer`, `Post`, `Terrain`, `WeatherVisuals`) et le trafic
- * (`SimulatedTrafficSource`) lisent uniquement ce contrat : on peut remplacer la simulation
+ * L'affichage (`CloudLayer`, `Post`, `Terrain`, `WeatherVisuals`)
+ * lit uniquement ce contrat : on peut remplacer la simulation
  * par une grille GFS, ICON ou satellite sans toucher au rendu.
  */
 import type { V3 } from "../core/geo";
@@ -108,7 +108,7 @@ export interface WeatherSample {
   stormName?: string;
 }
 
-export type WeatherLite = Pick<WeatherSample, "u" | "v" | "windSpeed" | "temp" | "cloudHigh" | "rain" | "waves" | "stormName">;
+export type WeatherLite = Pick<WeatherSample, "u" | "v" | "windSpeed">;
 
 export interface WeatherSourceMeta {
   id: string;
@@ -124,9 +124,9 @@ export interface WeatherGridSource {
   getGrid(): WeatherGrid;
   getStorms(): StormSystem[];
   getFlashes(): LightningFlash[];
-  /** Échantillonnage bilinéaire rapide en un point (lat, lon) pour le trafic, la caméra et le son. */
+  /** Échantillonnage bilinéaire rapide en un point (lat, lon) pour la caméra et le son. */
   sample(lat: number, lon: number): WeatherSample;
-  /** Lecture légère pour le trafic (vent, pluie, vagues) ; l'objet rendu est réutilisé d'un appel à l'autre. */
+  /** Lecture légère pour les filets de vent ; l'objet rendu est réutilisé d'un appel à l'autre. */
   sampleLite?(lat: number, lon: number): WeatherLite;
   /** Fait évoluer la source jusqu'à `simMs` (horloge commune). */
   update(simMs: number, realTimeSec: number, season: number): void;

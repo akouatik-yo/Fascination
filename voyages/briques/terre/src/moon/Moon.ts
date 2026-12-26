@@ -10,7 +10,7 @@
 import * as THREE from "three";
 import { faceDir, type V3 } from "../core/geo";
 import { MOON_R_M, MOON_R_SCENE, moonOrbitAt, moonOrbitCurve, type MoonOrbitState } from "../core/ephemeris";
-import { loadMoonData, type MoonData } from "./moonData";
+import { type MoonData } from "./moonData";
 import { MOON_FRAG, MOON_VERT } from "./moonShaders";
 import { LunarMissionLayer } from "./MoonModels";
 
@@ -83,11 +83,6 @@ export class MoonSystem {
   private tmpV3 = new THREE.Vector3();
   private sunWorldUniform = { value: new THREE.Vector3(1, 0, 0) };
 
-  static async create(sharedUniforms: Record<string, THREE.IUniform>, onProgress?: (p: number) => void) {
-    const data = await loadMoonData(onProgress);
-    return new MoonSystem(data, sharedUniforms);
-  }
-
   constructor(data: MoonData, sharedUniforms: Record<string, THREE.IUniform>) {
     this.data = data;
     this.orbit = moonOrbitAt(Date.now());
@@ -120,10 +115,6 @@ export class MoonSystem {
 
     // 6 faces racines (niveau 0 -> niveau 1 préconstruit)
     for (let f = 0; f < 6; f++) this.roots.push(this.node(f, 0, -1, -1, 2));
-    for (const r of this.roots) {
-      this.build(r);
-      for (const k of this.children(r)) this.build(k);
-    }
 
     // Tracé élégant de l'orbite lunaire réelle
     this.orbitLine = new THREE.Line(
@@ -132,6 +123,15 @@ export class MoonSystem {
     );
     this.orbitLine.frustumCulled = false;
     this.orbitLine.visible = false;
+  }
+
+  /** Taille les premières tuiles, une par une. */
+  async prepare(pause: () => Promise<void>) {
+    for (const r of this.roots)
+      for (const n of [r, ...this.children(r)]) {
+        this.build(n);
+        await pause();
+      }
   }
 
   private node(face: number, level: number, s0: number, t0: number, size: number): MoonNode {

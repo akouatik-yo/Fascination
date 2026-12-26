@@ -1,5 +1,5 @@
 /**
- * COUCHE DES OBJETS MOBILES (manche 2 : avions et navires).
+ * COUCHE DES OBJETS ANIMÉS (baleines, phares, volcans, montgolfières, pistes).
  * Chaque acteur est ancré en (lat, lon, altitude) via le repère unique et animé par
  * l'horloge commune. Pour des milliers d'objets : ajouter un InstancedMesh comme un seul
  * acteur et remplir ses matrices avec `surfaceMatrix` (positions relatives à une ancre).

@@ -104,6 +104,9 @@ function createEmptyGrid(timeMs: number): WeatherGrid {
   };
 }
 
+/** Préchauffage : fronts, nuages, orages du Congo et mur d'œil sont déjà sculptés à l'ouverture. */
+const WARM_HOURS = 18;
+
 export class WeatherSim implements WeatherGridSource {
   seed: number;
   private rng: () => number;
@@ -146,14 +149,32 @@ export class WeatherSim implements WeatherGridSource {
   /** Réglage doux pour réduire ou couper les éclairs */
   lightningScale = 1.0;
 
-  constructor(terrain?: TerrainSource, seed = 20260714, startMs = Date.now()) {
+  /** `later` : le préchauffage est laissé à `prepare`, heure par heure. */
+  constructor(terrain?: TerrainSource, seed = 20260714, startMs = Date.now(), later = false) {
     this.terrain = terrain;
     this.seed = seed;
     this.rng = mulberry32(seed);
     this.noise3D = createNoise3D(mulberry32(seed ^ 0x9e3779b9));
     this.grid = createEmptyGrid(startMs);
     this.precomputeGeography();
-    this.reset(startMs, 0.5, seed);
+    if (!later) this.reset(startMs, 0.5, seed);
+  }
+
+  /** Même état que `reset` suivi du premier `update` à la saison voulue, sans jamais retenir la page longtemps. */
+  async prepare(startMs: number, season: number, pause: () => Promise<void>) {
+    this.seedState(startMs, 0.5, this.seed);
+    const extra = Math.abs(season - 0.5) > 0.08 ? 4 : 0;
+    for (let h = 0; h < WARM_HOURS + extra; h++) {
+      const s = h < WARM_HOURS ? 0.5 : season;
+      if (h === WARM_HOURS) this.pushHistory();
+      const ms = this.grid.timeMs + STEP_MS;
+      this.openHour(ms, s);
+      for (let j = 0; j < GRID_H; j += 4, await pause()) this.windRows(ms, s, j, j + 4);
+      for (let j = 0; j < GRID_H; j += 4, await pause()) this.airRows(ms, s, j, j + 4);
+      this.closeHour(ms);
+    }
+    this.lastSimMs = startMs;
+    this.pushHistory();
   }
 
   private precomputeGeography() {
@@ -205,6 +226,13 @@ export class WeatherSim implements WeatherGridSource {
 
   /** Réinitialise de manière 100 % déterministe à partir d'une graine. */
   reset(startMs: number, season = 0.5, seed = this.seed) {
+    this.seedState(startMs, season, seed);
+    for (let h = 0; h < WARM_HOURS; h++) this.stepHour(this.grid.timeMs + STEP_MS, season);
+    this.lastSimMs = startMs;
+    this.pushHistory();
+  }
+
+  private seedState(startMs: number, season: number, seed: number) {
     this.seed = seed;
     this.rng = mulberry32(seed);
     this.noise3D = createNoise3D(mulberry32(seed ^ 0x9e3779b9));
@@ -222,7 +250,7 @@ export class WeatherSim implements WeatherGridSource {
 
     // État initial équilibré
     const g = this.grid;
-    g.timeMs = startMs - 18 * STEP_MS;
+    g.timeMs = startMs - WARM_HOURS * STEP_MS;
     for (let j = 0; j < GRID_H; j++) {
       const lat = this.latOfRow[j];
       const alat = Math.abs(lat);
@@ -252,12 +280,6 @@ export class WeatherSim implements WeatherGridSource {
     this.createStorm(-15.5, 76.0, true, 976, 36, "cat1", 22);
     this.createStorm(-52.0, -110.0, false, 982, 28, "storm", 24);
 
-    // Préchauffer 18 heures pour que fronts, nuages, orages du Congo et mur d'œil soient déjà sculptés
-    for (let h = 0; h < 18; h++) {
-      this.stepHour(g.timeMs + STEP_MS, season);
-    }
-    this.lastSimMs = startMs;
-    this.pushHistory();
   }
 
   /** Température de surface de la mer (SST) climatologique + anomalie interactive. */
@@ -1083,9 +1105,9 @@ export class WeatherSim implements WeatherGridSource {
     }
   }
 
-  private lite: WeatherLite = { u: 0, v: 0, windSpeed: 0, temp: 0, cloudHigh: 0, rain: 0, waves: 0, stormName: undefined };
+  private lite: WeatherLite = { u: 0, v: 0, windSpeed: 0 };
 
-  /** Mêmes valeurs que `sample` pour les champs utiles au trafic, en une seule recherche de maille et sans allocation. */
+  /** Même vent que `sample`, en une seule recherche de maille et sans allocation. */
   sampleLite(lat: number, lon: number): WeatherLite {
     const g = this.scrubIndex === null ? this.grid : this.getGrid();
     const fy = clamp(((90 - lat) / 180) * GRID_H - 0.5, 0, GRID_H - 1.0001);
@@ -1105,7 +1127,6 @@ export class WeatherSim implements WeatherGridSource {
     const o = this.lite;
     let u = at(g.u);
     let v = at(g.v);
-    o.stormName = undefined;
     const cosL = Math.max(0.15, Math.cos(lat * D2R));
     for (const st of this.getStorms()) {
       let dl = lon - st.lon;
@@ -1114,7 +1135,6 @@ export class WeatherSim implements WeatherGridSource {
       const x = dl * cosL * 111.32;
       const y = (lat - st.lat) * 111.32;
       const rKm = Math.sqrt(x * x + y * y);
-      if (rKm < st.radiusKm * 0.85) o.stormName = st.name;
       if (rKm < 380) {
         const h = this.hollandContribution(st, lat, lon);
         const fineW = clamp(1 - rKm / 380, 0, 1);
@@ -1126,10 +1146,6 @@ export class WeatherSim implements WeatherGridSource {
     o.u = u;
     o.v = v;
     o.windSpeed = Math.sqrt(u * u + v * v);
-    o.temp = at(g.temp);
-    o.cloudHigh = at(g.cloudHigh);
-    o.rain = at(g.rain);
-    o.waves = at(g.waves);
     return o;
   }
 

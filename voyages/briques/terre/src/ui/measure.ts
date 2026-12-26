@@ -1,4 +1,4 @@
-/** Relevé de fluidité (environ 40 s) : cinq vues, puis un tableau. Rien n'est lu dans la carte graphique ni envoyé nulle part. */
+/** Relevé de fluidité (environ 50 s) : cinq vues, puis la plus lente rejouée en retirant une chose à la fois, et un tableau. Rien n'est lu dans la carte graphique ni envoyé nulle part. */
 import type { Engine } from "../engine";
 
 export interface Ligne {
@@ -11,6 +11,8 @@ export interface Ligne {
   parts: [string, number][];
   /** Durée du dessin dans la carte graphique (ms), si le navigateur la donne */
   carte: number | null;
+  /** Même vue que la plus lente, une chose en moins */
+  essai?: boolean;
 }
 export interface Releve {
   lignes: Ligne[];
@@ -45,7 +47,7 @@ function compter(E: Engine, nom: string, duree: number, pas: (dt: number) => voi
       E.onFrame = null;
       const P = E.parts ?? {};
       E.parts = null;
-      const parts = ["trafic", "météo", "relief", "noms", "dessin", "divers"].map((k): [string, number] => [k, (P[k] ?? 0) / Math.max(1, n)]);
+      const parts = ["météo", "relief", "noms", "dessin", "divers"].map((k): [string, number] => [k, (P[k] ?? 0) / Math.max(1, n)]);
       ok({ parts, carte: E.gpu.n ? E.gpu.ms / E.gpu.n : null, nom, ips: (n * 1000) / Math.max(1, t - debut), pire, calcul: calcul / Math.max(1, n), definition: E.definition });
     };
     requestAnimationFrame(image);
@@ -54,7 +56,7 @@ function compter(E: Engine, nom: string, duree: number, pas: (dt: number) => voi
 
 export async function mesurer(E: Engine, dire: (s: string) => void): Promise<Releve> {
   const rig = E.rig;
-  const garde = { t: E.clock.time, r: E.clock.rate, reel: E.clock.realtime, spin: E.settings.spin, lat: rig.lat, lon: rig.lon };
+  const garde = { t: E.clock.time, r: E.clock.rate, reel: E.clock.realtime, spin: E.settings.spin, nuages: E.settings.clouds, lat: rig.lat, lon: rig.lon };
   const debutErreurs = erreurs.length;
   const lignes: Ligne[] = [];
   if (E.tour.active) E.tour.stop(E);
@@ -63,36 +65,46 @@ export async function mesurer(E: Engine, dire: (s: string) => void): Promise<Rel
   E.settings.spin = false;
   E.measuring = true;
   if (E.clock.realtime || E.clock.rate === 0) E.clock.setRate(60);
+  const poses: (() => void)[] = [];
+  const vue = async (n: number, nom: string, pose: () => void, attente: number, duree: number, pas: (dt: number) => void) => {
+    dire(`${n}/7 · ${nom}`);
+    pose();
+    await attendre(attente);
+    lignes.push(await compter(E, nom, duree, pas));
+    poses.push(pose);
+  };
   try {
-    dire("1/6 · la planète");
-    rig.home();
-    await attendre(2.6);
-    lignes.push(await compter(E, "La planète tourne", 4.5, (dt) => void (rig.lon -= dt * 14)));
-
-    dire("2/6 · la plongée");
-    rig.flyTo(46, 8, 0.2, 0, 4.2);
-    lignes.push(await compter(E, "Plongée vers les Alpes", 5, () => {}));
-
-    dire("3/6 · le trafic");
-    rig.flyTo(50.6, 1.2, 0.12, 0, 1.6);
-    await attendre(2);
-    lignes.push(await compter(E, "Trafic de près", 4.5, (dt) => void (rig.bearing += dt * 10)));
-
-    dire("4/6 · la tempête");
+    await vue(1, "La planète tourne", () => rig.home(), 2.6, 4, (dt) => void (rig.lon -= dt * 14));
+    await vue(2, "Plongée vers les Alpes", () => rig.flyTo(46, 8, 0.2, 0, 4), 0, 4.6, () => {});
+    await vue(3, "Forêts et relief", () => rig.flyTo(35.4, 139.3, 0.11, -35, 1.6), 2.4, 4, (dt) => void (rig.bearing += dt * 10));
     const T = E.activeWeather.getStorms();
     const s = T.find((x) => x.tropical) ?? T[0];
-    if (s) {
-      E.flyToStorm(s);
-      await attendre(2.6);
-      lignes.push(await compter(E, s.tropical ? "Cyclone" : "Dépression", 4.5, (dt) => void (rig.bearing += dt * 8)));
-    }
+    if (s) await vue(4, s.tropical ? "Cyclone" : "Dépression", () => E.flyToStorm(s), 2.6, 4, (dt) => void (rig.bearing += dt * 8));
 
-    dire("5/6 · la Lune");
-    E.focusBody("moon");
-    await attendre(1);
-    lignes.push(await compter(E, "La Lune", 4, (dt) => void (rig.lon -= dt * 12)));
+    // La vue la plus lente, en retirant une chose à la fois : la ligne qui remonte désigne le coupable
+    let k = 0;
+    lignes.forEach((l, i) => void (l.ips < lignes[k].ips && (k = i)));
+    E.followedStormId = null;
+    poses[k]();
+    await attendre(k === 1 ? 4.4 : 2.6);
+    const l0 = E.scaleNow;
+    const essai = async (nom: string, met: () => void, ote: () => void) => {
+      dire("5/7 · " + nom);
+      met();
+      await attendre(0.4);
+      lignes.push({ ...(await compter(E, nom, 1.8, (dt) => void (rig.bearing += dt * 8))), essai: true });
+      ote();
+    };
+    E.measuredScale = l0;
+    await essai(lignes[k].nom + ", tout", () => {}, () => {});
+    await essai("sans nuages", () => void (E.settings.clouds = false), () => void (E.settings.clouds = garde.nuages));
+    await essai("sans détails", () => void (E.details = false), () => void (E.details = true));
+    await essai("sans flou ni halo", () => void (E.effects = false), () => void (E.effects = true));
+    await essai("définition × 0,7", () => void (E.measuredScale = l0 * 0.7), () => void (E.measuredScale = 0));
 
-    dire("6/6 · la vue immobile");
+    await vue(6, "La Lune", () => E.focusBody("moon"), 1, 3, (dt) => void (rig.lon -= dt * 12));
+
+    dire("7/7 · la vue immobile");
     E.focusBody("earth");
     E.clock.setRate(0);
     E.measuring = false;
@@ -115,6 +127,9 @@ export async function mesurer(E: Engine, dire: (s: string) => void): Promise<Rel
     E.measuring = false;
     E.onFrame = null;
     E.parts = null;
+    E.measuredScale = 0;
+    E.details = E.effects = true;
+    E.settings.clouds = garde.nuages;
     E.settings.spin = garde.spin;
     if (rig.focus !== "earth") E.focusBody("earth");
     E.followedStormId = null;

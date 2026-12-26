@@ -30,8 +30,6 @@ export class CameraRig {
   target = new THREE.Vector3();
   private pointers = new Map<number, { x: number; y: number; x0: number; y0: number; t: number; button: number }>();
   onEscape: () => void = () => {};
-  /** Rayon du sol (relief exagéré) sous un point ; fourni par le moteur. */
-  groundRadius: (p: THREE.Vector3) => number = () => 1;
   private lastTap = { t: 0, x: 0, y: 0 };
   private multi = 0; // nombre maximal de doigts posés pendant le geste
   private gestureStart = 0;
@@ -41,16 +39,11 @@ export class CameraRig {
   onUserMove: () => void = () => {};
   focus: "earth" | "moon" | "system" = "earth";
   earthrise = false;
-  followMode: "none" | "side" | "top" | "cockpit" = "none";
   dawnChaser = false;
   /** Repère courant de la Lune (mis à jour par Engine pour le pick et le mode focus="moon") */
   moonPos = new THREE.Vector3(60, 0, 0);
   moonQuat = new THREE.Quaternion();
   moonRadius = 0.2727044;
-  private followPos = new THREE.Vector3();
-  private followLook = new THREE.Vector3();
-  private followUp = new THREE.Vector3(0, 1, 0);
-  private followInit = false;
   private el: HTMLElement;
   private cam: THREE.PerspectiveCamera;
 
@@ -78,6 +71,10 @@ export class CameraRig {
     if (this.focus === "system") return 0;
     return 1 - smooth(Math.log(0.12), Math.log(1.6), Math.log(this.dist));
   }
+  /** Distance visée (celle du bout du voyage en cours). */
+  get aim() {
+    return this.fly ? Math.exp(this.fly.to[2]) : this.dist;
+  }
   get moving() {
     return !!this.fly || Math.abs(this.vLat) + Math.abs(this.vLon) > 0.02 || this.pointers.size > 0;
   }
@@ -94,11 +91,10 @@ export class CameraRig {
     this.onActivity();
   }
 
-  releaseFollow(byUser = true) {
-    if (this.followMode !== "none" || this.dawnChaser) {
-      this.followMode = "none";
+  /** Quitte le « Chasseur d'Aube ». */
+  releaseChase(byUser = true) {
+    if (this.dawnChaser) {
       this.dawnChaser = false;
-      this.followInit = false;
       if (byUser) this.onUserMove();
     }
   }
@@ -141,7 +137,7 @@ export class CameraRig {
     return this.focus === "system" ? 185 : this.focus === "moon" ? 9 : MAX_DIST;
   }
   private get minDistForFocus() {
-    return this.focus === "system" ? 18 : this.focus === "moon" ? 0.045 : this.followMode !== "none" ? 0.024 : MIN_DIST;
+    return this.focus === "system" ? 18 : this.focus === "moon" ? 0.045 : MIN_DIST;
   }
 
   zoom(f: number, x?: number, y?: number) {
@@ -184,7 +180,7 @@ export class CameraRig {
   setFocus(next: "earth" | "moon" | "system", lat?: number, lon?: number, dist?: number) {
     this.focus = next;
     this.earthrise = false;
-    this.releaseFollow(false);
+    this.releaseChase(false);
     this.fly = null;
     this.vLat = this.vLon = 0;
     this.tiltUser = 0;
@@ -238,7 +234,7 @@ export class CameraRig {
     this.lastInput = performance.now();
     if (Math.hypot(e.clientX - p.x0, e.clientY - p.y0) > 10) {
       this.earthrise = false;
-      this.releaseFollow();
+      this.releaseChase();
     }
     if (this.pointers.size === 1) {
       if (p.button === 2 || e.shiftKey) {
@@ -284,7 +280,7 @@ export class CameraRig {
       if (stamp - this.lastTap.t < 420 && Math.hypot(e.clientX - this.lastTap.x, e.clientY - this.lastTap.y) < 44) {
         const g = this.pick(e.clientX, e.clientY);
         this.earthrise = false;
-        this.releaseFollow();
+        this.releaseChase();
         if (g) this.flyTo(g.lat, g.lon, Math.max(MIN_DIST * 1.3, this.dist * (this.dist > 1.5 ? 0.2 : 0.36)), this.bearing, 1.6);
         else this.home();
         this.lastTap.t = -1e9;
@@ -303,7 +299,6 @@ export class CameraRig {
   private wheel = (e: WheelEvent) => {
     e.preventDefault();
     this.interrupt();
-    if (this.followMode === "cockpit") this.releaseFollow();
     this.zoom(Math.exp(clamp(e.deltaY, -120, 120) * 0.0016), e.clientX, e.clientY);
   };
 
@@ -327,67 +322,6 @@ export class CameraRig {
   private get heading() {
     const axial = this.focus === "earth" ? 23.44 * smooth(1.6, 4.2, this.dist) : 0;
     return (this.bearing - axial) * D2R;
-  }
-
-  /** Applique une caméra de suivi fluide autour d'un avion ou d'un navire. */
-  updateFollow(
-    dt: number,
-    pose: { kind: "air" | "sea"; lat: number; lon: number; heading: number; dir: [number, number, number]; fwd: [number, number, number]; radius: number },
-  ) {
-    const up = new THREE.Vector3(...pose.dir);
-    const fwd = new THREE.Vector3(...pose.fwd).normalize();
-    const right = new THREE.Vector3().crossVectors(up, fwd).normalize(); // +X = bâbord
-    const veh = up.clone().multiplyScalar(pose.radius);
-
-    const desiredPos = new THREE.Vector3();
-    const desiredLook = new THREE.Vector3();
-    const desiredUp = new THREE.Vector3();
-
-    if (this.followMode === "cockpit") {
-      // Poste de pilotage / passerelle : regard dégagé vers l'horizon et les reliefs
-      const lift = pose.kind === "air" ? 0.0065 : 0.0032;
-      desiredPos.copy(veh).addScaledVector(up, lift).addScaledVector(fwd, 0.0025);
-      desiredLook.copy(veh).addScaledVector(fwd, 0.14).addScaledVector(up, pose.kind === "air" ? -0.018 : -0.002);
-      desiredUp.copy(up);
-      this.dist = 0.052;
-    } else if (this.followMode === "top") {
-      const h = clamp(this.dist, 0.04, 0.4);
-      desiredPos.copy(veh).addScaledVector(up, h).addScaledVector(fwd, -h * 0.32);
-      desiredLook.copy(veh);
-      desiredUp.copy(fwd);
-    } else {
-      // À côté : accompagnement 3/4 proche pour admirer la maquette peinte et le décor qui défile
-      const d = clamp(this.dist, 0.024, 0.28);
-      desiredPos.copy(veh).addScaledVector(up, d * 0.46).addScaledVector(fwd, -d * 0.78).addScaledVector(right, d * 0.52);
-      desiredLook.copy(veh).addScaledVector(fwd, d * 0.12);
-      desiredUp.copy(up);
-    }
-
-    // La caméra reste au-dessus du relief exagéré, au lieu d'entrer dans la montagne
-    if (this.followMode !== "cockpit") {
-      const floor = this.groundRadius(desiredPos) + 0.004;
-      if (desiredPos.length() < floor) desiredPos.setLength(floor);
-    }
-
-    // Si on change de véhicule loin du précédent, on se cale directement sans traverser la Terre
-    const jump = this.followInit && this.followPos.distanceTo(desiredPos) > 0.35;
-    const k = this.followInit && !jump ? 1 - Math.exp(-dt * 5.2) : 1;
-    this.followInit = true;
-    this.fly = null; // un vol en attente ne reprend pas après le suivi
-    this.followPos.lerp(desiredPos, k);
-    this.followLook.lerp(desiredLook, k);
-    this.followUp.lerp(desiredUp, k).normalize();
-
-    this.lat = pose.lat;
-    this.lon = pose.lon;
-    this.bearing = pose.heading;
-    this.camPos.copy(this.followPos);
-    this.target.copy(this.followLook);
-    this.cam.position.set(0, 0, 0);
-    this.cam.up.copy(this.followUp);
-    this.cam.lookAt(this.target.x - this.camPos.x, this.target.y - this.camPos.y, this.target.z - this.camPos.z);
-    this.cam.near = Math.max(0.0005, Math.min((this.camPos.length() - 1.001) * 0.22, this.camPos.distanceTo(veh) * 0.3, Math.max(0.0008, this.camPos.length() - this.groundRadius(this.camPos)) * 0.5));
-    this.cam.far = Math.max(this.camPos.length() + 85, 160);
   }
 
   update(dt: number, groundHeight: number, exag: number, sunLon?: number) {

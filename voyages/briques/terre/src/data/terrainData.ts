@@ -1,99 +1,79 @@
 /** Décodage des données embarquées (voir tools/bake.py) : textures GPU et copie CPU. */
 import * as THREE from "three";
-import { D2R, dirFromLatLon, dirToFace } from "../core/geo";
+import { dirFromLatLon, dirToFace } from "../core/geo";
 import type { GroundSample, PatchInfo, TerrainSource } from "./sources";
 import patchMeta from "./baked/patches.json";
 import { NH, NM, PN, decodeHeight, type Job } from "./decode";
 import { decodeAll } from "./pool";
+import { pause, type LayerLoader } from "./pace";
 
 const files = import.meta.glob("./baked/*.webp", { eager: true, query: "?inline", import: "default" }) as Record<string, string>;
-export const asset = (name: string) => files[`./baked/${name}.webp`];
+/** Image embarquée. Dans la page finale, elle attend dans une balise de texte (voir vite.config.ts) : le script reste léger à lire. */
+export const asset = (name: string) => {
+  const f = files[`./baked/${name}.webp`];
+  if (f[0] !== "#") return f;
+  const el = document.getElementById(f.slice(1))!;
+  const text = "data:image/webp;base64," + el.textContent;
+  el.remove();
+  return text;
+};
 
-/** La perte de contexte WebGL recharge la page : la copie JS des textures est donc inutile. */
-function releaseAfterUpload(t: THREE.DataArrayTexture) {
-  t.onUpdate = () => {
-    (t.image as { data: unknown }).data = null;
-  };
-}
-
-function arrayTex(data: Uint8Array<ArrayBuffer>, size: number, depth: number) {
-  const t = new THREE.DataArrayTexture(data, size, size, depth);
-  t.format = THREE.RGBAFormat;
-  t.type = THREE.UnsignedByteType;
-  t.magFilter = THREE.LinearFilter;
-  t.minFilter = THREE.LinearMipmapLinearFilter;
-  t.generateMipmaps = true;
-  t.anisotropy = 4;
-  t.needsUpdate = true;
-  releaseAfterUpload(t);
-  return t;
-}
-
-function finishHalf(out: Uint16Array, n: number, depth: number) {
-  const t = new THREE.DataArrayTexture(out as unknown as Uint8Array<ArrayBuffer>, n, n, depth);
-  t.format = THREE.RedFormat;
-  t.type = THREE.HalfFloatType;
-  t.internalFormat = "R16F";
-  t.magFilter = THREE.LinearFilter;
-  t.minFilter = THREE.LinearMipmapLinearFilter;
-  t.generateMipmaps = true;
-  t.unpackAlignment = 2;
-  t.needsUpdate = true;
-  releaseAfterUpload(t);
-  return t;
-}
-
-export async function loadTerrain(onProgress: (p: number) => void): Promise<TerrainSource> {
+export async function loadTerrain(gpu: LayerLoader, onProgress: (p: number) => void): Promise<TerrainSource> {
   const patches = patchMeta as PatchInfo[];
   const nh = NH * NH;
   const nm = NM * NM;
   const np = PN * PN;
-  const global = new Uint8Array(nh * 4 * 6);
-  const halfH = new Uint16Array(nh * 6);
   const cpuH = new Uint8Array(nh * 6);
   const cpuC = new Uint8Array(nh * 6);
   const cpuL = new Uint8Array(nh * 6);
-  const mats = [0, 1].map(() => new Uint8Array(nm * 4 * 6));
-  const patch = new Uint8Array(np * 4 * patches.length);
-  const halfP = new Uint16Array(np * patches.length);
+  const cpuMat = [0, 1, 2, 3, 4].map(() => new Uint8Array(nm * 6));
+  const global = gpu.open(NH, 6, "rgba", 4);
+  const heights = gpu.open(NH, 6, "half");
+  const matA = gpu.open(NM, 6, "rgba", 2);
+  const matB = gpu.open(NM, 6, "rgba", 2);
+  const patch = gpu.open(PN, patches.length, "rgba", 4);
+  const patchHeights = gpu.open(PN, patches.length, "half");
   const patchM = new Int16Array(np * patches.length);
   const patchC = new Uint8Array(np * patches.length);
   const patchL = new Uint8Array(np * patches.length);
-  const jobs: Job[] = [
-    ...Array.from({ length: 6 }, (_, f): Job => ({ kind: "face", urls: ["h", "c", "r", "l", "m"].map((n) => asset(n + f)) })),
-    ...patches.map((_, p): Job => ({ kind: "patch", urls: ["p", "e"].map((n) => asset(n + String(p).padStart(2, "0"))) })),
+  // les textes des images ne sont tirés de la page qu'au moment de les confier à un travailleur
+  const jobs: (() => Job)[] = [
+    ...Array.from({ length: 6 }, (_, f) => (): Job => ({ kind: "face", urls: ["h", "c", "r", "l", "m"].map((n) => asset(n + f)) })),
+    ...patches.map((_, p) => (): Job => ({ kind: "patch", urls: ["p", "e"].map((n) => asset(n + String(p).padStart(2, "0"))) })),
   ];
-  const weight = jobs.map((j): number => (j.kind === "face" ? 5 : 1));
-  const sum = weight.reduce((a, b) => a + b);
-  let done = 0;
-  await decodeAll(jobs, (i, a) => {
-    if (i < 6) {
-      global.set(a.global, i * nh * 4);
-      halfH.set(a.half, i * nh);
-      cpuH.set(a.h, i * nh);
-      cpuC.set(a.c, i * nh);
-      cpuL.set(a.l, i * nh);
-      mats[0].set(a.matA, i * nm * 4);
-      mats[1].set(a.matB, i * nm * 4);
-    } else {
-      const p = i - 6;
-      patch.set(a.patch, p * np * 4);
-      halfP.set(a.half, p * np);
-      patchM.set(a.m, p * np);
-      patchC.set(a.c, p * np);
-      patchL.set(a.l, p * np);
-    }
-    onProgress((done += weight[i]) / sum);
-  });
-
-  // copies compactes pour le CPU
-  const cpuMat = [
-    [0, 0], [0, 1], [0, 2], [1, 0], [1, 1],
-  ].map(([t, c]) => {
-    const a = new Uint8Array(NM * NM * 6);
-    for (let i = 0; i < a.length; i++) a[i] = mats[t][i * 4 + c];
-    return a;
-  });
+  const parts = jobs.map(() => 0);
+  const step = (i: number, part: number) => {
+    parts[i] = part;
+    onProgress(parts.reduce((s, v, k) => s + v * (k < 6 ? 5 : 1), 0) / (30 + patches.length));
+  };
+  await decodeAll(
+    jobs,
+    async (i, a) => {
+      if (i < 6) {
+        for (const [to, from] of [[cpuH, a.h], [cpuC, a.c], [cpuL, a.l]] as const) {
+          to.set(from as Uint8Array, i * nh);
+          await pause();
+        }
+        cpuMat.forEach((m, k) => m.set((a.five as Uint8Array).subarray(k * nm, (k + 1) * nm), i * nm));
+        await pause();
+        await gpu.fill(global, i, a.global as Uint8Array);
+        await gpu.fill(heights, i, a.half as Uint16Array);
+        await gpu.fill(matA, i, a.matA as Uint8Array);
+        await gpu.fill(matB, i, a.matB as Uint8Array);
+      } else {
+        const p = i - 6;
+        patchM.set(a.m as Int16Array, p * np);
+        patchC.set(a.c as Uint8Array, p * np);
+        patchL.set(a.l as Uint8Array, p * np);
+        await pause();
+        await gpu.fill(patch, p, a.patch as Uint8Array);
+        await gpu.fill(patchHeights, p, a.half as Uint16Array);
+      }
+      step(i, 1);
+    },
+    (i, part) => step(i, part * 0.9),
+  );
+  for (const t of [global, heights, matA, matB, patch, patchHeights]) await gpu.close(t);
 
   const bil = (a: Uint8Array | Int16Array, base: number, n: number, stride: number, x: number, y: number) => {
     x = Math.min(n - 1.001, Math.max(0, x));
@@ -147,91 +127,27 @@ export async function loadTerrain(onProgress: (p: number) => void): Promise<Terr
     };
   };
 
-  /** Même calcul que `sample`, pour un seul champ (0 : altitude, 1 : distance à la côte). */
-  const one = (lat: number, lon: number, sea: 0 | 1) => {
-    const c = Math.cos(lat * D2R);
-    const dx = c * Math.sin(lon * D2R);
-    const dy = Math.sin(lat * D2R);
-    const dz = c * Math.cos(lon * D2R);
-    const ax = Math.abs(dx);
-    const ay = Math.abs(dy);
-    const az = Math.abs(dz);
-    let f = 0;
-    let k = 0;
-    let a = 0;
-    let b = 0;
-    if (az >= ax && az >= ay) {
-      f = dz > 0 ? 0 : 2;
-      k = az;
-      a = dz > 0 ? dx : -dx;
-      b = dy;
-    } else if (ax >= ay) {
-      f = dx > 0 ? 1 : 3;
-      k = ax;
-      a = dx > 0 ? -dz : dz;
-      b = dy;
-    } else {
-      f = dy > 0 ? 4 : 5;
-      k = ay;
-      a = dx;
-      b = dy > 0 ? -dz : dz;
-    }
-    const x = ((Math.atan(a / k) * 4) / Math.PI + 1) * 0.5 * (NH - 1);
-    const y = ((Math.atan(b / k) * 4) / Math.PI + 1) * 0.5 * (NH - 1);
-    let h = sea ? bil(cpuC, f * NH * NH, NH, 1, x, y) - 128 : decodeHeight(bil(cpuH, f * NH * NH, NH, 1, x, y));
-    for (let p = 0; p < patches.length; p++) {
-      const m = patches[p];
-      if (lon <= m.lon0 || lon >= m.lon1 || lat <= m.lat0 || lat >= m.lat1) continue;
-      const u = (lon - m.lon0) / (m.lon1 - m.lon0);
-      const v = (m.lat1 - lat) / (m.lat1 - m.lat0);
-      let w = Math.min(1, Math.min(u, 1 - u, v, 1 - v) / 0.08);
-      w = w * w * (3 - 2 * w);
-      const px = u * PN - 0.5;
-      const py = v * PN - 0.5;
-      const q = sea ? bil(patchC, p * PN * PN, PN, 1, px, py) - 128 : bil(patchM, p * PN * PN, PN, 1, px, py);
-      h += (q - h) * w;
-      break;
-    }
-    return h;
-  };
-
   return {
-    ground: (lat, lon) => one(lat, lon, 0),
-    isLand: (lat, lon) => one(lat, lon, 1) > 0,
-    heights: finishHalf(halfH, NH, 6),
-    patchHeights: finishHalf(halfP, PN, patches.length),
-    global: arrayTex(global, NH, 6),
-    matA: arrayTex(mats[0], NM, 6),
-    matB: arrayTex(mats[1], NM, 6),
-    patch: arrayTex(patch, PN, patches.length),
+    heights,
+    patchHeights,
+    global,
+    matA,
+    matB,
+    patch,
     patches,
     sample,
   };
 }
 
-/** Bruit de valeur 3D périodique 64³ : R = valeur, GBA = gradient (relief fin en un seul accès). */
-export function makeNoise() {
+export async function makeNoise() {
   const n = 64;
-  const v = new Float32Array(n * n * n);
-  let seed = 1234567;
-  const rnd = () => ((seed = (Math.imul(seed, 1664525) + 1013904223) | 0) >>> 0) / 4294967296;
-  for (let i = 0; i < v.length; i++) v[i] = rnd();
-  const d = new Uint8Array(n * n * n * 4);
-  const at = (x: number, y: number, z: number) => v[((z & 63) * n + (y & 63)) * n + (x & 63)];
-  for (let z = 0; z < n; z++)
-    for (let y = 0; y < n; y++)
-      for (let x = 0; x < n; x++) {
-        const o = ((z * n + y) * n + x) * 4;
-        d[o] = at(x, y, z) * 255;
-        d[o + 1] = 127.5 + (at(x + 1, y, z) - at(x - 1, y, z)) * 127;
-        d[o + 2] = 127.5 + (at(x, y + 1, z) - at(x, y - 1, z)) * 127;
-        d[o + 3] = 127.5 + (at(x, y, z + 1) - at(x, y, z - 1)) * 127;
-      }
+  let d = new Uint8Array(0);
+  await decodeAll([{ kind: "noise", urls: [] }], (_, a) => void (d = a.noise as Uint8Array<ArrayBuffer>));
   const t = new THREE.Data3DTexture(d, n, n, n);
   t.format = THREE.RGBAFormat;
   t.wrapS = t.wrapT = t.wrapR = THREE.RepeatWrapping;
   t.magFilter = THREE.LinearFilter;
-  t.minFilter = THREE.LinearMipmapLinearFilter;
+  t.minFilter = THREE.LinearMipmapNearestFilter; // moitié moins de lectures que le fondu entre niveaux, sans différence visible
   t.generateMipmaps = true;
   t.needsUpdate = true;
   return t;

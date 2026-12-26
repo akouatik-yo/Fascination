@@ -35,11 +35,11 @@
       ['piano', P, 'Le piano de Damoclès'], ['ag-pendule', A, 'Le pendule'], ['corneille', P, 'La corneille et la cruche'], ['circuit', P, 'Le court-circuit'], ['ag-contacts', A, 'Les trois boutons'],
       ['robot', P, 'Le robot de ménage'], ['ag-aimant', A, 'La tournante aimantée'], ['paratonnerre', P, 'Le paratonnerre'], ['arm-radio', S, 'Radio panique'], ['ar-centrale', X, 'La centrale']]),
     C('grenier', 'Le grenier', 'grenier', 'Cent ans de bazar, et de la poudre quelque part.',
-      { munitions: ['huile', 'sable', 'bombe'], blocs: ['poudre', 'plâtre'], mecanismes: ['traînée de poudre', 'mèche', 'bascule'], armes: ['dynamite'] }, [
+      { munitions: ['sable', 'braise'], blocs: ['poudre', 'plâtre'], mecanismes: ['traînée de poudre', 'balancier', 'contrepoids'], armes: ['dynamite'] }, [
       ['train', P, 'Le 8 h 47'], ['ag-banquet', A, 'Le banquet en équilibre'], ['pharaon', P, 'La sieste du pharaon'], ['meche', P, 'La mèche lente'], ['ag-etages', A, 'Les deux étages'],
       ['souris', P, 'La souris et l’horloge'], ['ag-poudriere', A, 'La poudrière'], ['malle', P, 'La malle aux secrets'], ['arm-tours', S, 'Les tours infernales'], ['ar-demenagement', X, 'Le grand débarras']]),
     C('theatre', 'Le théâtre d’Odette', 'theatre', 'Elle rentre ce soir. Grande représentation.',
-      { munitions: ['toutes'], blocs: ['or', 'cristal'], mecanismes: ['rideau', 'trappe', 'ascenseur'], armes: ['toutes'] }, [
+      { munitions: ['toutes'], blocs: ['or', 'cristal'], mecanismes: ['rideau', 'poulies des cintres', 'nacelle'], armes: ['toutes'] }, [
       ['souffleur', P, 'Le trou du souffleur'], ['ag-liege', A, 'Le coussin de liège'], ['machiniste', P, 'Les cintres'], ['orage', P, 'L’orage en coulisses'], ['ag-degel', A, 'Le grand dégel'],
       ['dragon', P, 'Le dragon en carton'], ['ag-tour', A, 'La tour finale'], ['odette', P, 'Elle arrive !'], ['arm-inventaire', S, 'Le grand inventaire'], ['ar-final', X, 'Tout doit disparaître']])
   ];

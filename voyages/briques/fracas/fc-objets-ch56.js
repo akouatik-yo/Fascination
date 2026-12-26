@@ -63,4 +63,50 @@ D('trou-eau', (t) => {
   for (let i = 0; i < n; i++) o.push(pointe(0.04, h * 0.25 * (0.4 + hz()), givre(), -l / 2 + l / n * (i + 0.5), h * 0.34, p / 2 + 0.01));
   return g(o);
 });
+/* le laboratoire */
+const cuivre = () => met('#e0893a'), laiton = () => met('#eab43a'), fonte = () => met('#4a4a62');
+D('barre-cuivre', (t) => {
+  const [l, h, p] = t, o = [bo(l * 0.9, h * 0.62, p * 0.62, cuivre(), 0, 0, 0, 0, h * 0.25)];
+  for (const q of [-1, 1]) o.push(cy(h * 0.5, l * 0.08, laiton(), q * l * 0.46, 0, 0, [0, 0, PI / 2]), bl(h * 0.3, h * 0.3, h * 0.3, lis('#ffd21e', 1), q * l * 0.49, 0, 0, 10));
+  for (let i = -3; i <= 3; i++) o.push(M(G.tore(h * 0.36, 0.016, 8, 18), laiton(), [i * l * 0.11, 0, 0], [0, PI / 2, 0], [p / h * 0.66, 1, 1]));
+  o.push(M(G.tore(0.06, 0.018, 8, 16), fonte(), [0, h * 0.42, 0]));
+  return g(o);
+});
+D('borne', (t) => {
+  const [l, h, p] = t, o = [bo(l, h * 0.56, p, lis('#3c3550', 0.7), 0, -h * 0.22, 0, 0, 0.05), bo(l * 1.02, h * 0.08, p * 1.02, laiton(), 0, h * 0.08, 0)];
+  o.push(cy(l * 0.2, h * 0.2, lis('#f4efe0', 0.8), 0, h * 0.22, 0), M(G.tore(l * 0.22, 0.022, 8, 20), lis('#f4efe0', 0.8), [0, h * 0.2, 0], [PI / 2, 0, 0]), cy(l * 0.28, h * 0.12, cuivre(), 0, h * 0.38, 0), bl(l * 0.2, h * 0.1, l * 0.2, laiton(), 0, h * 0.45, 0));
+  o.push(nu(M(G.plaque([[0.04, 0.12], [-0.07, -0.02], [0, -0.01], [-0.04, -0.12], [0.08, 0.03], [0.01, 0.02]], 0.01, 0), lis('#ffd21e', 0.4), [0, -h * 0.22, p * 0.505])));
+  return g(o);
+});
+D('poteau', (t) => {
+  const [l, h, p] = t, o = [bo(l * 0.6, h * 0.82, p * 0.5, fonte(), 0, -h * 0.07, 0), bo(l, h * 0.1, p, fonte(), 0, -h * 0.45, 0)];
+  for (let i = 0; i < 5; i++) o.push(M(G.tore(l * 0.36, 0.03, 8, 22), cuivre(), [0, -h * 0.24 + i * h * 0.11, 0], [PI / 2, 0, 0]));
+  o.push(bl(l * 0.46, l * 0.46, l * 0.46, laiton(), 0, h * 0.4, 0, 20), nu(bl(0.04, 0.04, 0.02, lis('#7dffb0', 1), 0, h * 0.4, l * 0.45, 10)));
+  return g(o);
+});
+D('robot-menage', (t) => {
+  const [l, h, p] = t, o = [bo(l * 0.84, h * 0.48, p * 0.86, lis('#57c4c0', 0.9), 0, -h * 0.08, 0, 0, l * 0.18), bo(l * 0.62, h * 0.3, p * 0.66, lis('#eef3f5', 0.9), 0, h * 0.31, 0, 0, l * 0.14)];
+  for (const q of [-1, 1]) o.push(cy(h * 0.13, l * 0.16, fonte(), q * l * 0.34, -h * 0.37, 0, [0, 0, PI / 2]), cy(h * 0.06, l * 0.18, laiton(), q * l * 0.35, -h * 0.37, 0, [0, 0, PI / 2]), nu(bl(l * 0.085, l * 0.1, 0.03, lis('#ffffff', 1), q * l * 0.14, h * 0.32, p * 0.34)), nu(bl(l * 0.042, l * 0.05, 0.02, lis(ENCRE, 1), q * l * 0.12, h * 0.31, p * 0.37)), cy(0.035, h * 0.3, laiton(), q * l * 0.46, -h * 0.05, 0.02, [0, 0, q * 0.35]));
+  o.push(cy(0.018, h * 0.14, fonte(), 0, h * 0.49, 0), bl(0.05, 0.05, 0.05, lis('#e0262e', 1), 0, h * 0.56, 0, 10), nu(bo(l * 0.3, h * 0.035, 0.012, lis(ENCRE, 0), 0, h * 0.21, p * 0.34)), bo(l * 0.4, h * 0.2, 0.03, laiton(), 0, -h * 0.07, p * 0.43));
+  for (let i = -1; i <= 1; i++) o.push(nu(bl(0.026, 0.026, 0.016, lis(['#e0262e', '#ffd21e', '#7dffb0'][i + 1], 1), i * l * 0.11, -h * 0.07, p * 0.45, 8)));
+  for (let i = -4; i <= 4; i++) o.push(cy(0.016, h * 0.1, E('#e8b84a', 'poil'), i * l * 0.09, -h * 0.45, p * 0.42, [0.3, 0, 0]));
+  return g(o);
+});
+D('paratonnerre', (t) => {
+  const [l, h] = t, o = [bo(l, h * 0.08, l, fonte(), 0, -h * 0.46, 0), cy(l * 0.16, h * 0.82, cuivre(), 0, -h * 0.02, 0)];
+  for (const [y, r] of [[-0.3, 0.42], [0.0, 0.34], [0.26, 0.26]]) o.push(bl(l * r, l * r * 0.55, l * r, lis('#8fe0d8', 1), 0, y * h, 0), M(G.tore(l * r * 1.05, 0.018, 8, 20), laiton(), [0, y * h, 0], [PI / 2, 0, 0]));
+  o.push(M(G.tour([[0, 0], [l * 0.14, 0], [0, h * 0.12]], 12, 0.004), laiton(), [0, h * 0.38, 0]), bl(l * 0.24, l * 0.24, l * 0.24, laiton(), 0, h * 0.38, 0));
+  for (const q of [-1, 1]) o.push(tb([[0, h * 0.34, 0], [q * l * 0.45, h * 0.4, 0], [q * l * 0.42, h * 0.47, 0]], 0.02, laiton()));
+  return g(o);
+});
+/* les fioles : ventrues, au liquide de couleur, bouchées de liège */
+D('fiole', (t) => {
+  const [l, h] = t, r = l / 2, c = ['#58e06a', '#ff4f9a', '#3ec6ff', '#ffb020', '#b36bff'][(hz() * 5) | 0], v = lis('#d8f4ff', 1);
+  const o = [M(G.tour([[0, -h * 0.5], [r * 0.86, -h * 0.5], [r, -h * 0.36, 'rond'], [r * 0.82, -h * 0.06, 'rond'], [r * 0.34, h * 0.1], [0, h * 0.1]], 28, 0.02), lis(c, 1))];
+  o.push(M(G.tour([[0, h * 0.06], [r * 0.4, h * 0.06], [r * 0.3, h * 0.14], [r * 0.3, h * 0.34], [r * 0.44, h * 0.37], [r * 0.3, h * 0.4], [0, h * 0.4]], 22, 0.008), v), cy(r * 0.3, h * 0.11, E('#c98b50', 'bois'), 0, h * 0.45, 0, null, r * 0.36));
+  o.push(nu(bl(r * 0.12, h * 0.12, 0.012, lis('#ffffff', 0), -r * 0.5, -h * 0.24, r * 0.82, 10)));
+  for (const [x, y, k] of [[0.2, -0.2, 0.11], [0.42, -0.34, 0.07], [0.05, -0.02, 0.08]]) o.push(nu(bl(r * k, r * k, 0.012, lis('#ffffff', 1), x * r, y * h, r * 0.94, 8)));
+  o.push(bo(r * 0.9, h * 0.14, 0.012, pap('#fff0cf'), r * 0.05, -h * 0.36, r * 1.0), nu(bl(r * 0.1, r * 0.11, 0.008, lis(ENCRE, 0), r * 0.05, -h * 0.35, r * 1.02, 8)));
+  return g(o);
+});
 })(typeof window !== 'undefined' ? window : globalThis);

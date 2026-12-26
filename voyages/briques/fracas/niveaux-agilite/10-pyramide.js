@@ -12,11 +12,12 @@
     id: 'ag-pyramide', nom: 'La table des fragiles', decor: 'foire', mode: 'agilite',
     phrase: 'Vingt flûtes en deux pyramides. Une planche fait la ronde. La foire, quoi.',
     plateau: { z: -.6, rayon: 2.4, auto: 9 }, rail: { demi: 3, vitesse: 2.3, acoups: .4 }, visee: { inclinaison: 9, puissance: .75 },
-    munitions: { boule: 8 }, objets: o, orbites: [{ objet: 'ronde', rayon: 2.9, vitesse: -55, monde: true }],
+    munitions: { boule: 7 }, objets: o, orbites: [{ objet: 'ronde', rayon: 2.9, vitesse: -55, monde: true }],
     buts: [{ type: 'casser', objets: c, faut: 14, texte: 'Quatorze flûtes sur vingt' }],
     etoiles: [{ tirs: 3, texte: 'En trois boules' }, { temps: 30, texte: 'En moins de 30 secondes' }],
     blagues: ['La dernière flûte sourit.'], bravo: 'Vingt au plancher.',
     solutions: [
+      { nom: 'Les deux pointes', tirs: [{ munition: 'boule', x: -0.62, angle: 150, inclinaison: 11.8, puissance: 0.75 }, { munition: 'boule', x: 0.58, angle: 30, inclinaison: 10.3, puissance: 0.75 }] },
       { nom: 'Une boule par pyramide', tirs: [{ munition: 'boule', x: 1.26, angle: 255, inclinaison: 4.3, puissance: .75 }, { munition: 'boule', x: 1.04, angle: 165, inclinaison: 2.9, puissance: .75 }] }
     ]
   });

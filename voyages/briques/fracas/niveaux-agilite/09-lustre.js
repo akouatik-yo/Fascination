@@ -13,11 +13,12 @@
     id: 'ag-lustre', nom: 'Le lustre', decor: 'bain', mode: 'agilite',
     phrase: 'Les cloches et les vases sont entre quatre lanternes. Elles se balancent au moindre effleurement.',
     plateau: { z: -.6, rayon: 2.4 }, rail: { demi: 3, vitesse: 1.7, pause: .3 }, visee: { inclinaison: 7, puissance: .75 },
-    munitions: { boule: 14 }, objets: o, liens: l,
+    munitions: { boule: 12 }, objets: o, liens: l,
     buts: [{ type: 'casser', objets: c, texte: 'Les deux cloches et les deux vases' }],
     etoiles: [{ tirs: 4, texte: 'En quatre boules' }, { temps: 35, texte: 'En moins de 35 secondes' }],
     blagues: ['La lanterne a tout pris. Elle est contente.'], bravo: 'Les lanternes oscillent encore.',
     solutions: [
+      { nom: 'Sous le lustre', tirs: [{ munition: 'boule', x: -0.15, angle: 345, inclinaison: 8.5, puissance: 0.75 }, { munition: 'boule', x: -1.02, angle: 45, inclinaison: 7.6, puissance: 0.75 }] },
       { nom: 'Entre les lanternes', tirs: [{ munition: 'boule', x: -1.02, angle: 120, inclinaison: 4.9, puissance: .75 }, { munition: 'boule', x: .74, angle: 45, inclinaison: 4.7, puissance: .75 }] }
     ]
   });

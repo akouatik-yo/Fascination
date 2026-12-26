@@ -19,6 +19,7 @@
     etoiles: [{ tirs: 4, texte: 'En quatre boules' }, { temps: 30, texte: 'En moins de 30 secondes' }],
     blagues: ['L’aimant s’accroche à ses conserves. Il est sentimental.'], bravo: 'Il reste un aimant. Seul. C’est triste.',
     solutions: [
+      { nom: 'La démagnétisation', tirs: [{ munition: 'boule', x: -0.46, angle: 285, inclinaison: 7.6, puissance: 0.75 }, { munition: 'boule', x: -1.2, angle: 360, inclinaison: 6, puissance: 0.75 }, { munition: 'boule', x: 1.4, angle: 285, inclinaison: 6.4, puissance: 0.75 }] },
       { nom: 'Demagnetiser', tirs: [{ munition: 'boule', x: -1.07, angle: 255, inclinaison: 5.5, puissance: 0.75 }, { munition: 'boule', x: 0.09, angle: 255, inclinaison: 13.3, puissance: 0.75 }, { munition: 'boule', x: 0.77, angle: 240, inclinaison: 4.1, puissance: 0.75 }] }
     ]
   });

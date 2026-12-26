@@ -1,6 +1,6 @@
 FC.niveaux.push({
   id: 'rasoir', numero: 22, nom: 'Le bain aux chandelles', decor: 'bain', vue: { tangage: .24 }, mur: true,
-  phrase: 'Trois chandelles, une serviette de soie. On souffle les unes, on ne mouille pas l’autre.',
+  phrase: 'Trois chandelles, deux paravents, une serviette de soie. Passe par-dessus, ne mouille rien.',
   munitions: { eau: 1, mousse: 1, souffle: 1 },
   objets: [
     { id: 'bain', type: 'bac-bain', x: 0, z: -1.2 },
@@ -11,7 +11,9 @@ FC.niveaux.push({
     { id: 'colonne', type: 'socle', x: 0, z: -2.5, taille: [.8, 2.6, .5] },
     { id: 'b3', type: 'chandelle', x: 0, y: 2.6, z: -2.5 },
     { id: 'ecran', type: 'paravent', x: 0, y: 2.4, z: -1.7, taille: [1.4, .9, .1], solidite: 4000 },
-    { id: 'soie', type: 'serviette', x: 2.6, y: 0, z: .1, fixe: true },
+    { id: 'ecranG', type: 'paravent', x: -2.6, z: .25, taille: [1.5, 2.1, .1], fixe: true, solidite: Infinity },
+    { id: 'ecranD', type: 'paravent', x: 2.6, z: -.15, taille: [1.5, 1.9, .1], fixe: true, solidite: Infinity },
+    { id: 'soie', type: 'serviette', x: 2.6, y: 0, z: .5, fixe: true },
     { id: 'c1', type: 'canard-bain', x: -.6, y: 1, z: -1.2, fixe: true },
     { id: 'seau', type: 'seau', x: -4.4, z: -1.6 },
     { id: 'p1', type: 'bouteille', x: 4.2, z: -1.6 }
@@ -24,7 +26,7 @@ FC.niveaux.push({
   evident: ['b1', 'b2', 'b3'],
   blagues: ['La soie est trempée. Anatole aussi.'], bravo: 'Le noir complet. On entend un canard.',
   solutions: [
-    { nom: 'Eau à gauche', tirs: [{ munition: 'eau', plateau: -12.4, inclinaison: 11.1, puissance: .55 }, { munition: 'mousse', plateau: 12.4, inclinaison: 11.1, puissance: .55 }, { munition: 'souffle', plateau: 0, inclinaison: 39.3, puissance: .35 }] },
-    { nom: 'Eau en haut', tirs: [{ munition: 'souffle', plateau: -12.4, inclinaison: 11.1, puissance: .55 }, { munition: 'mousse', plateau: 12.4, inclinaison: 11.1, puissance: .55 }, { munition: 'eau', plateau: 0, inclinaison: 39.3, puissance: .35 }] }
+    { nom: 'Eau à gauche, en cloche', tirs: [{ munition: 'eau', plateau: -11.8, inclinaison: 58.6, puissance: 0.25 }, { munition: 'mousse', plateau: 12.9, inclinaison: 19.7, puissance: 0.41 }, { munition: 'souffle', plateau: -0.5, inclinaison: 30.5, puissance: 0.5 }] },
+    { nom: 'L’eau tout en haut', tirs: [{ munition: 'souffle', plateau: -11.4, inclinaison: 13, puissance: 0.44 }, { munition: 'mousse', plateau: 12.9, inclinaison: 19.7, puissance: 0.41 }, { munition: 'eau', plateau: -0.6, inclinaison: 22.9, puissance: 0.63 }] }
   ]
 });

@@ -144,3 +144,7 @@ Limite garantie : **300 pièces** (vise 150 à 280), 16 couples type+taille au p
 - `niveau.vagues = [[objets], …]` : quand il reste 20 % (ou 10) des pièces de la vague en cours, la suivante descend du plafond (cinématique puis dynamique), événement `vague {n, sur}`. `m.total` et `m.reste()` comptent les vagues à venir.
 - `FC.effetArmes[arme][matiere]` : multiplicateur de dégâts (absent : 1). Roquette et grenade : souffle réduit, cadences 1,7 s et 1,15 s.
 - Un appui bref sur FEU tire toujours un coup (`J.M.appui`). La platine ne brûle plus.
+
+### E4 (chapitres 7 et 8), 26/12 — la traînée de poudre
+- Objets et mécanisme dans `niveaux/00-ch78-communs.js` (chargé avant les niveaux), modèles dans `fc-objets-ch78.js`.
+- Type `traine` (grain fixe) : allumé, il passe le feu au grain voisin après `FC.TRAINE` (0,22 s), allume tonnelets, matières combustibles et début de mèche qu'il touche ; mouillé, il arrête tout. `FC.traine(objets, prefixe, [[x,z],…], y)` pose une ligne. Le mécanisme (`FC.mecanismes`, id `traine`, état dans `m.e.traine`) enveloppe `_allumer`.

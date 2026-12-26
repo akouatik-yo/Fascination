@@ -17,14 +17,15 @@
   type('phono', 'phonographe', 'bois', 'boite', [.7, .85, .7], { masse: 4, solidite: 20 });
   /* 8 · le théâtre */
   type('projecteur', 'projecteur', 'metal', 'cylindre', [.55, .6, .55], { masse: 3, solidite: 12 });
-  type('dragon', 'dragon en carton', 'carton', 'boite', [2.2, 1.7, .7], { masse: 6, solidite: 40 });
-  type('toile', 'toile de fond', 'tissu', 'boite', [2.2, 1.9, .12], { fixe: true, solidite: Infinity, ignifuge: true });
+  type('dragon', 'dragon en carton ignifugé', 'carton', 'boite', [2.2, 1.7, .7], { masse: 6, solidite: 40, ignifuge: true });
   type('coulisse', 'portant de coulisse', 'bois', 'boite', [1.2, 2.2, .2], { fixe: true, solidite: Infinity, ignifuge: true });
   type('souffleur', 'trou du souffleur', 'bois', 'boite', [1.5, .6, .9], { fixe: true, solidite: Infinity, ignifuge: true });
+  type('princesse', 'princesse en tulle', 'tissu', 'cylindre', [.8, 1.45, .7], { masse: 4 });
   type('lingot', 'bloc d’or', 'or', 'boite', [.5, .3, .4], { masse: 7 });
   type('cristal', 'urne de cristal', 'verre', 'cylindre', [.45, .65, .45], { masse: 1.4, solidite: 5 });
   type('masque', 'masque de théâtre', 'platre', 'boite', [.6, .7, .25], { masse: 1.2, solidite: 9 });
   type('tole', 'tôle à tonnerre', 'metal', 'boite', [1.2, 1.5, .1], { role: 'cloche', fixe: true, solidite: Infinity });
+  type('gondole', 'nacelle des cintres', 'bois', 'boite', [2, .3, 1], { masse: 7, solidite: 300 });
   type('gloire', 'nuage en carton', 'carton', 'boite', [1.4, .7, .4], { fixe: true, solidite: Infinity, ignifuge: true });
 
   /* ───────── la traînée de poudre : le feu court d'un grain à l'autre, lentement, à la vue de tous.

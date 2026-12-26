@@ -45,3 +45,9 @@ Suite, après jugement des preuves : décors peints, sculptures, gel, bulles hab
 | `bu-lieu-sculptures.js`, `bu-sculpt-*.js` | B |
 | `bu-bulles.js`, `bu-bulles-rendu.js`, `bu-peau.js`, `bu-eclat.js`, `bu-lieu-gel.js`, `bu-gel.js`, `bu-lieu-geantes.js`, `bu-habitees.js` | C |
 | `bu-sons.js`, `bu-souffle.js`, `bu-lieu-defouloir.js` | D |
+
+## 5. La coquille (précisions posées par A)
+- L'interface d'un lieu et ses options (`kMax`, `lMax`, `tailler`, `bouton`, pince → `'etabli'`, `mesures[].faire`) : en tête de `bu-coquille.js`.
+- `BU.ciel()` : panorama et cubes préparés une fois pour tous. `BU.src(chemin)` : source d'une image (page construite). `BU.ecran` : l, h en px CSS, k = px du canevas par px CSS.
+- Essayer : `node construire.mjs <sortie.html>` puis `…html?lieu=<id>` (les `bu-*.js` du dossier sont pris d'office ; un script à la syntaxe fautive est écarté et signalé).
+- Lieu bulle : `BU.lieux.bulle.extensions` et `.contexte` (en tête de `bu-lieu-bulle.js`).

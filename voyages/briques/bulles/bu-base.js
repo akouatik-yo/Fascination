@@ -60,13 +60,14 @@
     programmes.push(P); return P;
   };
   BU.plein = () => { const gl = BU.gl; gl.bindVertexArray(BU.vide); gl.drawArrays(gl.TRIANGLES, 0, 3); };
-  /* attend tous les programmes sans bloquer (10 s au plus, puis on lit quand même) */
+  /* attend tous les programmes sans bloquer (10 s au plus, puis on lit quand même) ; un nuanceur raté est retiré : il ne bloque pas les lieux suivants */
   BU.programmesPrets = () => new Promise((ok, non) => {
     const t0 = Date.now();
     const voir = () => {
       const faits = programmes.filter((P) => P.fini()).length; prepare('nuanceurs', faits, programmes.length);
       if (faits < programmes.length && Date.now() - t0 < 10000) return setTimeout(voir, 16);
-      try { programmes.forEach((P) => P.verifier()); ok(); } catch (e) { non(e); }
+      let rate = null; for (let i = programmes.length; i--;) { try { programmes[i].verifier(); } catch (e) { rate = e; programmes.splice(i, 1); } }
+      if (rate) non(rate); else ok();
     };
     voir();
   });
@@ -141,5 +142,23 @@
     };
     return C;
   };
+  /* ---- commun aux lieux (posé pour la coquille) ----
+     BU.dire(nom, donnees) / BU.ecouter(nom, f) : évènements (sons, lieux entre eux).
+     BU.ecran : l, h en pixels CSS ; k = pixels du canevas par pixel CSS (canevas = l*k × h*k).
+     BU.lieux.<id> : les lieux ; BU.aller(id) est posé par bu-coquille.js. */
+  const oreilles = Object.create(null);
+  BU.ecouter = (nom, f) => { (oreilles[nom] || (oreilles[nom] = [])).push(f); };
+  BU.dire = (nom, donnees) => { const l = oreilles[nom]; if (l) for (const f of l) { try { f(donnees || {}); } catch (e) { console.error(e); } } };
+  BU.ecran = { l: racine.innerWidth || 1280, h: racine.innerHeight || 800, k: 1 };
+  BU.qualite = { niveau: 2, echelle: 1 };
+  BU.lieux = BU.lieux || {};
+  /* source d'une image du module : la page construite les porte en clair (BU_DONNEES), index.html les lit par leur chemin */
+  BU.src = (chemin) => (racine.BU_DONNEES && racine.BU_DONNEES[chemin]) || chemin;
+  /* le ciel de l'atelier (panorama relevé), une seule fois pour tous les lieux : await BU.ciel() ; ensuite BU.film.lier(prog, unite) */
+  let leCiel = null;
+  BU.ciel = () => leCiel || (leCiel = (async () => {
+    await BU.images.charger({ panorama: BU.src('images/panorama.webp') });
+    BU.film.programmesCiel(); await BU.programmesPrets(); await BU.film.preparerCiel(BU.images.panorama);
+  })().catch((e) => { leCiel = null; throw e; }));
   if (typeof module !== 'undefined' && module.exports) module.exports = BU;
 })(typeof window !== 'undefined' ? window : globalThis);

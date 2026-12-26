@@ -101,8 +101,13 @@ vec3 cielNet(vec3 d,float a){return textureLod(uCiel,tourner(d),clamp(log2(max(a
   let pNet = null, pFlou = null;
   film.REGLAGE = { fenetre: 5.2, soleil: 190, ambiance: 0.18, verriere: 9, seconde: 0.72, astre: [-0.62, 0.30] };   /* astre : azimut et hauteur du soleil dans le panorama */
   film.programmesCiel = () => {
-    pNet = BU.programme('ciel net', null, `in vec2 vUv;out vec4 o;uniform sampler2D uPano;uniform int uFace;uniform vec4 uR;uniform float uR2;uniform vec3 uAs;${FACE}
-      vec3 lire(vec3 d,float l){vec2 e=vec2(atan(d.x,-d.z)*.15915494+.5,acos(clamp(d.y,-1.,1.))*.31830989);return textureLod(uPano,e,l).rgb;}
+    if (pNet && BU.programmes.indexOf(pNet) >= 0) return;          /* une seule fois, quel que soit le lieu qui le demande */
+    pNet = BU.programme('ciel net', null, `in vec2 vUv;out vec4 o;uniform sampler2D uPano,uVit;uniform float uPorte;uniform int uFace;uniform vec4 uR;uniform float uR2;uniform vec3 uAs;${FACE}
+      vec3 lire(vec3 d,float l){vec2 e=vec2(atan(d.x,-d.z)*.15915494+.5,acos(clamp(d.y,-1.,1.))*.31830989);vec3 c=textureLod(uPano,e,l).rgb;
+        /* le vitrail posé dans la fenêtre : la même ouverture du panorama, pièce pour pièce */
+        if(uPorte>.5&&l<1.){vec2 q=(e-vec2(.380,.213))/vec2(.245,.400);float w=smoothstep(0.,.012,q.x)*smoothstep(1.,.988,q.x)*smoothstep(0.,.015,q.y)*smoothstep(1.,.985,q.y);
+          if(w>0.){vec3 v=pow(textureLod(uVit,q,0.).rgb,vec3(2.2));c=mix(c,v*1.35,w);}}
+        return c;}
       void main(){vec3 d=dirFace(vUv,uFace);vec3 c=lire(d,0.);vec3 qs=d;float av=.13,ou=1.;
         /* la verrière d'en face : la même fenêtre, derrière le spectateur et penchée vers le toit ; c'est elle qu'on reconnaît deux fois dans la bulle */
         if(uR2>0.){vec3 e=vec3(-d.x,d.y*cos(uR2)-d.z*sin(uR2),-(d.y*sin(uR2)+d.z*cos(uR2)));float a=abs(atan(e.x,-e.z)),h=asin(clamp(e.y,-1.,1.));
@@ -110,7 +115,7 @@ vec3 cielNet(vec3 d,float a){return textureLod(uCiel,tourner(d),clamp(log2(max(a
         float y=dot(c,vec3(.2126,.7152,.0722)),m=max(c.r,max(c.g,c.b));
         float w=smoothstep(.30,.96,m);                       /* ce qui est clair est dehors : la fenêtre monte */
         vec3 e=c*(.30+uR.x*w*w*av*vec3(1.16,1.,.76))+vec3(1.,.80,.50)*uR.y*(smoothstep(.040,.026,acos(clamp(dot(qs,uAs),-1.,1.)))+.07*exp(-acos(clamp(dot(qs,uAs),-1.,1.))*10.));  /* et le soleil bien plus haut */
-        vec3 a=lire(d,7.);e+=a*uR.z*(1.+1.5*max(0.,d.y));      /* grande lumière diffuse de la pièce */
+        vec3 a=lire(d,7.);if(uPorte>.5)a*=.7;e+=a*uR.z*(1.+1.5*max(0.,d.y));      /* grande lumière diffuse de la pièce */
         e+=ou*vec3(1.08,.92,.66)*uR.w*smoothstep(.20,.80,d.y)*(.05+.95*smoothstep(-.55,.30,d.z))*(1.-.55*smoothstep(.80,1.,d.y));        /* la verrière voilée de brume : la grande source douce qui allume les volutes */
         o=vec4(min(e,vec3(200.)),1.);}`);
     pFlou = BU.programme('ciel flou', null, `in vec2 vUv;out vec4 o;uniform samplerCube uNet;uniform int uFace;uniform float uRayon;${FACE}
@@ -127,14 +132,23 @@ vec3 cielNet(vec3 d,float a){return textureLod(uCiel,tourner(d),clamp(log2(max(a
   };
   film.FACE = FACE;
   const souffler = () => new Promise((ok) => setTimeout(ok, 0));
-  film.preparerCiel = async (pano, o) => {
+  let faitPour = null, enCours = null;
+  film.preparerCiel = (pano, o) => {
+    const cle = pano && (pano.src || pano);
+    if (enCours && faitPour === cle && !(o && o.encore)) return enCours;
+    faitPour = cle; lePano = pano; lesOptions = o; return (enCours = cuire(pano, o));
+  };
+  /* porter(texture du vitrail | null) : la fenêtre de la carte le porte ; le ciel est recuit une fois, l'ancien reste en place jusque-là */
+  let lePano = null, lesOptions = null, vitre = null;
+  film.porter = (tex) => { vitre = tex; if (!enCours) return Promise.resolve(); return (enCours = enCours.then(() => cuire(lePano, lesOptions))); };
+  const cuire = async (pano, o) => {
     const gl = BU.gl, R = film.REGLAGE; o = o || {}; const n = o.taille || 1024, nf = 256;
     const src = BU.images.texture(pano, { tour: true }), net = cube(n, true), flou = cube(nf, false), fb = gl.createFramebuffer();
     const faces = (P, t, taille, u) => { gl.bindFramebuffer(gl.FRAMEBUFFER, fb); gl.viewport(0, 0, taille, taille); gl.disable(gl.BLEND); P.utiliser(); u(P); };
-    for (let f = 0; f < 6; f++) { faces(pNet, net, n, (P) => { P.tex('uPano', 0, src); P.f('uR', R.fenetre, R.soleil, R.ambiance, R.verriere).f('uR2', R.seconde).f('uAs', Math.sin(R.astre[0]) * Math.cos(R.astre[1]), Math.sin(R.astre[1]), -Math.cos(R.astre[0]) * Math.cos(R.astre[1])); P.i('uFace', f); }); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_CUBE_MAP_POSITIVE_X + f, net, 0); BU.plein(); await souffler(); }
+    for (let f = 0; f < 6; f++) { faces(pNet, net, n, (P) => { P.tex('uPano', 0, src); P.f('uPorte', vitre ? 1 : 0); if (vitre) P.tex('uVit', 1, vitre); else P.i('uVit', 0); P.f('uR', R.fenetre, R.soleil, R.ambiance, R.verriere).f('uR2', R.seconde).f('uAs', Math.sin(R.astre[0]) * Math.cos(R.astre[1]), Math.sin(R.astre[1]), -Math.cos(R.astre[0]) * Math.cos(R.astre[1])); P.i('uFace', f); }); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_CUBE_MAP_POSITIVE_X + f, net, 0); BU.plein(); await souffler(); }
     gl.bindTexture(gl.TEXTURE_CUBE_MAP, net); gl.generateMipmap(gl.TEXTURE_CUBE_MAP); await souffler();
     for (let f = 0; f < 6; f++) { faces(pFlou, flou, nf, (P) => { P.tex('uNet', 0, net, gl.TEXTURE_CUBE_MAP); P.f('uRayon', 0.042); P.i('uFace', f); }); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_CUBE_MAP_POSITIVE_X + f, flou, 0); BU.plein(); await souffler(); }
-    gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.deleteFramebuffer(fb); gl.deleteTexture(src); if (texCiel) gl.deleteTexture(texCiel);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.deleteFramebuffer(fb); gl.deleteTexture(src); if (texCiel) gl.deleteTexture(texCiel); if (texFond) gl.deleteTexture(texFond);
     texCiel = net; texFond = flou; return net;
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = BU;

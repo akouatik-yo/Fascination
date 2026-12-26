@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>La peau du ciel</title>
+<link rel="stylesheet" href="../autorisations/autorisations.css">
+<link rel="stylesheet" href="bulles.css">
+</head>
+<body>
+<canvas id="scene"></canvas>
+<canvas id="papier"></canvas>
+<canvas id="voile"></canvas>
+<div id="toucher"></div>
+<div id="outils"></div>
+<button id="retour" aria-label="Reculer jusqu'à l'établi" hidden><svg viewBox="0 0 24 24"><path d="M10 6l-6 6 6 6M4 12h16"/></svg></button>
+<button id="mesurer">Mesurer</button>
+<div id="tableau" hidden></div>
+<div id="panne" hidden></div>
+<!-- Ouvrir un lieu : index.html?lieu=<id>. Par file:// les images par chemin sont refusées par WebGL : lancer le navigateur avec
+     - -allow-file-access-from-files, servir le dossier, ou construire : node construire.mjs [sortie.html] -->
+<!--SCRIPTS-->
+<script src="bu-base.js"></script>
+<script src="bu-film.js"></script>
+<script src="bu-peau.js"></script>
+<script src="bu-bulles.js"></script>
+<script src="bu-eclat.js"></script>
+<script src="bu-bulles-rendu.js"></script>
+<script src="bu-mousse.js"></script>
+<script src="bu-mousse-rendu.js"></script>
+<script src="bu-estampe.js"></script>
+<script src="bu-vitrail.js"></script>
+<script src="../qualite/qualite.js"></script>
+<script src="../son/moteur-son.js"></script>
+<script src="../capteurs/capteurs.js"></script>
+<script src="../autorisations/autorisations.js"></script>
+<script src="bu-coquille.js"></script>
+<script src="bu-lumiere-vitrail.js"></script>
+<script src="bu-etabli.js"></script>
+<script src="bu-lieu-bulle.js"></script>
+<script src="bu-lieu-ville.js"></script>
+<script src="bu-habitees.js"></script>
+<script src="bu-gel.js"></script>
+<script src="bu-lieu-gel.js"></script>
+<script src="bu-lieu-geantes.js"></script>
+<script src="bu-lieu-sculptures.js"></script>
+<script src="bu-sons.js"></script>
+<script src="bu-souffle.js"></script>
+<script src="bu-lieu-defouloir.js"></script>
+<!--/SCRIPTS-->
+</body>
+</html>

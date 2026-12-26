@@ -250,3 +250,4 @@ Heures de Paris. « Source » dit comment la décision est arrivée dans cette s
 | 26/12/2026 20:55 CET | Les bulles : lancer la suite sans attendre ses essais (quota à 89 %). | commanditaire |
 | 26/12/2026 22:35 CET | La murmuration : prochain module ; garder la version reçue comme base, supprimer le scintillement des ailes (pas d'ailes blanches), ajouter des étourneaux dans les champs et les cerisiers, idées libres ; à lancer après un compactage. | commanditaire |
 | 26/12/2026 22:43 CET | La murmuration : base reçue gardée ; ouverture au marais, plage adoucie en second ; ajout d'un verger de juin et d'un pré d'automne ; nuée en soie noire très dense ; imitateurs, vol avec eux, épouvantail, journée entière. | commanditaire |
+| 26/12/2026 22:55 CET | Robot de test refait pour la prochaine version (mesures attendues, tests inutiles retirés, nouveaux tests) ; APK à construire dès son « go », au plus tard demain, avec les nouveaux modules. | commanditaire |

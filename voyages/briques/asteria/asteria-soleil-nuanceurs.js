@@ -1643,6 +1643,10 @@ uniform vec2 uTexelSize;
 uniform float uExposure;
 uniform float uBloomStrength;
 uniform float uClarity;
+uniform float uFondu;
+uniform float uPilote;
+uniform vec3 uCentre;
+uniform vec2 uTan;
 varying vec2 vUv;
 vec3 acesFilm(vec3 x) {
 const float a = 2.51;
@@ -1683,7 +1687,16 @@ vec3 srgb = pow(max(mapped, vec3(1e-5)), vec3(1.0 / 2.2));
 srgb *= smoothstep(0.0, 0.0005, max(mapped.r, max(mapped.g, mapped.b)));
 float dither = (hash12(gl_FragCoord.xy) + hash12(gl_FragCoord.xy + 17.3) - 1.0) * (0.75 / 255.0);
 srgb = clamp(srgb + vec3(dither), 0.0, 1.0);
-gl_FragColor = vec4(srgb, 1.0);
+float couvre = 1.0;
+if (uPilote > 0.5) {
+// le globe cache tout, même au fond d'une tache ; la couronne laisse voir les étoiles
+vec3 rayon = normalize(vec3((vUv * 2.0 - 1.0) * uTan, -1.0));
+float b = dot(rayon, uCentre);
+float dedans = step(0.0, b) * smoothstep(-0.004, 0.004, b * b - dot(uCentre, uCentre) + 1.0);
+srgb = max(srgb - 0.016 * (1.0 - dedans), 0.0);
+couvre = max(dedans, clamp(dot(srgb, vec3(0.299, 0.587, 0.114)) * 2.2, 0.0, 1.0));
+}
+gl_FragColor = vec4(srgb, couvre) * uFondu;
 }
 `;
   return { COMMUN, PHOTO_V, PHOTO_F, PAROI_V, PAROI_F, COEUR_V, COEUR_F, AURA_V, AURA_F, FUSION_V, FUSION_F, PHOTON_V, PHOTON_F, NOEUD_V, NOEUD_F, CONV_V, CONV_F, GRAINE_V, GRAINE_F, SPICULE_V, SPICULE_F, PROTUB_V, PROTUB_F, COURONNE_V, COURONNE_F, PARTICULES_V, PARTICULES_F, QUAD_V, SEUIL_F, FLOU_F, COMPOSE_F };

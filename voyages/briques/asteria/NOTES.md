@@ -8,7 +8,7 @@ Module reçu : une application assemblée en un seul fichier minifié (React, Ta
 
 ## État final (assemblage du 17/12/2026)
 
-**29 destinations** (37 reçues, 8 fusionnées), en 5 familles, dans l'ordre de l'atlas :
+**29 destinations** (37 reçues, 8 fusionnées), plus « La Fabrique » depuis le lot 10, en 5 familles, dans l'ordre de l'atlas :
 1. Grandes structures : `universe` (L'Univers observable), `collision`.
 2. Îles d'étoiles : `m31` Andromède, `m51` Tourbillon, `m104` Sombrero, `m13` Hercule, `cluster` NGC 3603, `galaxies`.
 3. Nuages et poussières : `nebula` (La nébuleuse H II), `orion2` (Orion au télescope), `pillars`, `lagoon`, `butterfly`, `bubble`, `tarantula`, `pleiades`, `barnard68`, `helix`, `crab`.
@@ -191,6 +191,7 @@ Reçu : 18,4 Mo. Maintenant : **14,64 Mo** (10,32 Mo en gzip : les images WebP n
 - Le fichier autonome pèse 14,6 Mo : lent à ouvrir sur un téléphone d'entrée de gamme ; les gros postes sont les nébuleuses (4,5 Mo, à préserver), les galaxies (2,2 Mo) et les textures de transition (2,1 Mo, JPEG, partagées avec les nébuleuses).
 
 ## Lot 8 — Hélios, le Soleil vivant (21/12/2026)
+(Depuis le lot 10, Hélios n'est plus une destination ; ce qui suit sur l'accès, le retour et les destinations secondaires est périmé.)
 
 **Ce qui change.** Le Soleil du système solaire n'est plus une boule orange unie : c'est la surface vivante d'Hélios (granulation, taches bipolaires, assombrissement centre-bord, frange chromosphérique, orientation et rotation réelles). Une **seconde touche sur le Soleil** approché, ou le bouton « Plonger dans le Soleil » des Instruments, ouvre **Hélios** (destination secondaire `soleil`) par la transition en hublot ; « Remonter vers le Système solaire » (ou le retour Android, `voyagesBack`) revient au Soleil sélectionné, à la même date. Hélios n'est ni dans l'atlas ni dans l'itinéraire (le Voyage de 40 minutes ne plonge pas : plongée volontaire).
 
@@ -220,21 +221,28 @@ Reçu : 18,4 Mo. Maintenant : **14,64 Mo** (10,32 Mo en gzip : les images WebP n
 
 debug.checkShaderErrors = false (gain faible) ; la compilation au départ et aux escales du voyage reste à découper.
 
-## Lot 9 — La Terre sous cloche, ouverte depuis Astéria (26/12/2026)
+## Lot 9 — remplacé par le lot 10
+La Terre sous cloche (iframe, hublot, `asteria-terre.js`, `--avec-terre`, partie Terre de l'assembleur) est supprimée. `briques/terre/` reste intact, pour une autre application. De ce lot il reste `materiauTerre` et `materiauAirTerre`, la Terre vue de loin.
 
-**Ce qui change.** Une **seconde touche sur la Terre** approchée, ou « Plonger vers la Terre » dans les Instruments, ouvre la page « La Terre sous cloche » (briques/terre : React, three moderne) dans une iframe plein écran, et le retour rend le Système solaire, Terre sélectionnée, à la date rapportée. Tout est dans `asteria-terre.js` (`TERRE`), avec trois prises : `TERRE.relier` dans le moteur (chute, dernière image, réveil), `SceneSysteme.plongee` (caméra), `SonNappe.dormir / reveiller`. Pendant le Voyage, le bouton note l'instant et « Reprendre » le relance, comme pour Hélios.
+## Lot 10 — Un seul système solaire, en ouverture (26/12/2026)
+Demandes : `CHANTIER-SYSTEME.md` (fait foi). Astéria s'ouvre toujours sur le Système solaire ; le grand Voyage n'est pas touché.
 
-**Où est la page** : `#terre-page` (page double, compressée) ou `<meta name="voyages-terre">`, posée par `outils/app/assembler-app.mjs` (page copiée dans `modules/terre/index.html`, absente du catalogue ; construite si elle manque ou si ses sources sont plus récentes). Sans l'un ni l'autre (`index.html`, `asteria-autonome.html`), ni bouton ni seconde touche.
-Page double : `node construire.mjs --avec-terre=<page.html> --sortie=<fichier.html>` (hors du dépôt, environ 36 Mo).
+**Fichiers.** `asteria-scene-systeme.js` (la scène : Système solaire, Nyx, Fabrique), `asteria-echelle.js` (distances), `asteria-accroche.js` (GLOBE : astres vus de près), `asteria-images-ciel.js` (vrai ciel), `asteria-globe.js` (terrain générique, Terre, Lune), `asteria-roches.js`, `asteria-geantes.js`, `asteria-fabrique.js` + `asteria-scene-fabrique.js`, `asteria-confins.js`, `asteria-missions.js`. Chacun a son mode d'emploi en tête. La scène se passe de ceux qui manquent (`MODULES_ASTRES`). Données lourdes : `asteria-*-donnees*.js`, jamais dans `index.html`, demandées après l'ouverture par `chargerDonnees(nom)` (cœur), une à la fois ; l'assembleur et `construire.mjs` les reconnaissent à leur nom.
 
-**La chute (2 s, puis l'attente).** La scène recule d'un pas puis tombe, la lunette de laiton se ferme, et la planète tourne pour présenter **la face, le Soleil et l'axe avec lesquels la page s'ouvrira** (`vueTerre`, copie de `openingLon` de briques/terre/src/engine.ts : si l'une change, changer l'autre ; sinon le fondu passe seulement d'un continent à un autre). Puis Astéria tire une dernière image fine et s'arrête : tout ce qui bouge ensuite (planète qui grandit, étoiles, lunette) n'est que `transform` et `opacity`. L'arc cyan suit `avance`. À `pret`, fondu puis ouverture de la lunette ; la planète a la même taille des deux côtés (0,281 hauteur d'écran : à revoir si la page change sa distance d'ouverture).
+**Échelle.** Jusqu'à Neptune, la formule de toujours ; au-delà, une courbe qui prolonge valeur et pente (`ECHELLE.scene`) : 50 ua 19,7 unités, 120 ua 25,4, 1 000 ua 57, 100 000 ua 900. Rayons exagérés (`rayonAffiche`), lunes resserrées (`ECHELLE.orbite`), anneaux aux vraies proportions. Système inventé : échelle calculée par `EchelleSysteme` (foyers emboîtés : barycentre, nœuds, étoiles).
 
-**Pourquoi la page n'est pas préparée dès l'approche.** Elle partage notre fil : mesuré ici, sa préparation fige le Système solaire par gels de 0,8 et 3 s. À l'approche, seule la décompression (page double) se fait d'avance, dans un travailleur ; la page se prépare pendant la chute. `PAGE_D_AVANCE = true` la prépare après 2,5 s de calme, à n'essayer que si briques/terre découpe sa préparation.
+**Le zoom, une seule variable.** `targetDistance` (= `zoomFactor` × distance de référence ; le Voyage écrit `zoomFactor`, à garder). `base` = l'astre autour duquel on tourne (null : le centre) ; `cand` = celui que le geste désigne ; `prise` (0 à 1) fait glisser la visée de l'un à l'autre entre `D0` et `D1`. Tout pas de zoom agit sur l'ALTITUDE. Près du sol (`proche`), le nord de l'astre devient le haut, la caméra tourne avec lui, s'incline (`incl`) et ne descend jamais sous `hauteur()` + 1,2 %. `tournerVers` amène du côté du jour. `reculer()` : un cran, appelé par le retour d'Android.
 
-**Sommeil.** Aucun `requestAnimationFrame`, nappe en fondu puis contexte audio suspendu, verrou d'écran rendu, page masquée. Au retour, l'iframe endormie est gardée 60 s puis retirée (`WEBGL_lose_context`). `erreur`, ou 45 s sans nouvelle : retour, et la page repartira de zéro. Retour d'Android et Échap : `voyagesBack()` de la page d'abord.
+**Origine flottante.** `root.position` = −visée : le monde est centré sur ce qu'on regarde. Ne jamais garder une position monde d'une image à l'autre.
 
-**La Terre du Système solaire** (`materiauTerre`, `materiauAirTerre`) : fonds marins, relief éclairé par le Soleil, ombre des nuages, reflet plus fin, atmosphère qui touche le globe (l'ancienne formait un anneau sombre détaché). Une carte de plus, `IMG_CARTE_TERRE_RELIEF` (2048 × 1024, 78 Ko de WebP, 103 Ko en base64), tirée des données de briques/terre ; crédit dans Sources. La Lune n'est pas touchée ; les aurores gardent l'ancienne Terre.
+**Temps.** Orientation réelle des astres (Astronomy Engine, pôles UAI) ; lunes verrouillées. Le temps ralentit en approchant (4° de rotation par seconde au plus) ; si l'on choisit une vitesse près d'un astre (`libre`), le globe tourne doucement au lieu de tournoyer.
 
-**Vérifié** (Chromium sans tête, SwiftShader ; aller, retour et seconde plongée à 1280 × 800 et 844 × 390, le reste à une seule des deux tailles) : aller, retour, seconde plongée, renoncement pendant la chute, `erreur`, perte de contexte des deux côtés, redimensionnement, Voyage repris, application assemblée avec une page Terre d’essai (boutique → Astéria → Terre, retours d’Android), 29 destinations et Hélios sans erreur. Pendant deux blocages du fil de 2,2 et 2,5 s, 98 et 71 images différentes ont été affichées.
+**Ouverture.** `composerOuverture()` essaie environ 2 500 places de caméra autour de Saturne (10 à 25 ms ici) et note : Saturne entière et anneaux éclairés, Soleil dans l'image, rien qui se superpose, pas de disque noir près du Soleil. Deux planètes alignées avec Saturne peuvent encore se toucher certains jours. Champ de 29°, rendu à 46° dès qu'on recule. Le ciel derrière est le vrai : pas de cœur de la Voie lactée de ce côté.
 
-**Non vérifié** : tablette (durée réelle de la chute, mémoire de deux contextes graphiques), son à l'oreille, WebView Android. Ouverte en `file://` dans un navigateur, la page double n'a pas accès à `voyagesBack` de la Terre : Échap la ferme d'un coup, à la date du départ (son propre bouton Retour rapporte la bonne date).
+**Soleil.** `SceneSoleil` (Hélios) n'est plus une destination : la scène la crée en approchant et la pilote (`pilote` : caméra, axe, fondu) ; elle se dessine par-dessus l'image du système. Réglages dans les Instruments, clés préfixées `soleil:`. Jamais pendant le Voyage. De loin, `uEblouir` et `eclatEtoile` font l'étoile éblouissante.
+
+**Mémoire et finesse.** `GLOBE.sobre` par défaut sur Android et écran tactile. Un seul grand terrain en mémoire (reconnu à `metres`), ou la Terre et la Lune. La Terre se prépare d'avance après 5 s de calme (`GLOBE.avance`). Seuils de fondu réglés sur la hauteur de l'écran (`GLOBE.echelle`). Sphères lointaines : 4 finesses selon la taille.
+
+**Page d'essai.** `node construire.mjs --essai --sortie=<fichier>` ajoute `essai-mesurer.js` (bouton « Mesurer »).
+
+**Fragile.** Aucune mesure sur la tablette. `asteria-autonome.html` est suivi par git et n'a pas été refait (il passerait de 16 à 42 Mo) : à décider. `CREDITS` : la fiche de Callisto et la licence DLR (Cérès) n'ont pas été relues.

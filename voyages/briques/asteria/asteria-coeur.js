@@ -127,7 +127,10 @@ function gestesSurCanevas(c, t) {
         const B = u();
         if (n > 0 && B > 0) {
           const j = (B - n) / Math.max(120, Math.min(window.innerWidth, window.innerHeight) * 0.45);
-          t.onPinch?.(j);
+          const [P, Q] = A.values(),
+            r = c.getBoundingClientRect();
+          // le deuxième argument (écart réel des doigts, leur milieu) sert au zoom continu du système
+          t.onPinch?.(j, { rapport: B / n, x: (P.x + Q.x) / 2 - r.left, y: (P.y + Q.y) / 2 - r.top });
         }
         n = B;
       }
@@ -145,7 +148,8 @@ function gestesSurCanevas(c, t) {
     d = (O) => {
       (O.preventDefault(), t.onInteract?.());
       const I = borne(-O.deltaY / 600, -0.35, 0.35);
-      t.onPinch?.(I);
+      const r = c.getBoundingClientRect();
+      t.onPinch?.(I, { rapport: Math.exp(I * 0.9), x: O.clientX - r.left, y: O.clientY - r.top, molette: true });
     };
   return (
     c.addEventListener("pointerdown", o),
@@ -162,6 +166,39 @@ function gestesSurCanevas(c, t) {
     }
   );
 }
+/* Données lourdes chargées après l'ouverture, un fichier à la fois (décodage étalé) : chargerDonnees("asteria-….js") rend une
+   promesse. Fichiers séparés : une balise script. Page seule : le texte est dans un bloc inerte <script type="text/plain" data-fichier>
+   compressé, défait dans un flux hors du fil principal. */
+const chargerDonnees = (() => {
+  const faits = new Map();
+  let file = Promise.resolve();
+  const poser = (src, revoquer) =>
+    new Promise((ok, non) => {
+      const s = document.createElement("script");
+      s.src = src;
+      s.onload = () => (revoquer && URL.revokeObjectURL(src), s.remove(), ok());
+      s.onerror = () => (s.remove(), non(new Error("données introuvables : " + src)));
+      document.head.append(s);
+    });
+  const un = async (nom) => {
+    const bloc = document.querySelector(`script[data-fichier="${nom}"]`);
+    if (!bloc) return poser(nom);
+    const r = await fetch("data:application/octet-stream;base64," + bloc.textContent);
+    const flux = r.body.pipeThrough(new DecompressionStream("gzip"));
+    const b = await new Response(flux).blob();
+    bloc.textContent = "";
+    return poser(URL.createObjectURL(new Blob([b], { type: "text/javascript" })), true);
+  };
+  return (nom) => {
+    if (!faits.has(nom)) {
+      const p = file.then(() => un(nom));
+      file = p.catch(() => {});
+      p.catch(() => faits.delete(nom));
+      faits.set(nom, p);
+    }
+    return faits.get(nom);
+  };
+})();
 class QualiteAdaptative {
   currentDpr = 1.25;
   mode = "auto";

@@ -1186,6 +1186,25 @@ article small.geste {
   border-radius: 4px;
   background: #02091ab0;
 }
+/* dans un système, le nom seul, sans plaque */
+.repere.astre {
+  min-height: 34px;
+  padding: 0 6px;
+  letter-spacing: 0.02em;
+  text-shadow: 0 0 6px #000, 0 1px 2px #000;
+}
+.repere.astre::before {
+  content: none;
+}
+/* le titre d'un système s'efface quand on contemple sans toucher ; un geste le ramène */
+.lecture > *,
+.cap-suivant {
+  transition: opacity 1.6s ease;
+}
+.au-repos .lecture > *,
+.au-repos .cap-suivant {
+  opacity: 0;
+}
 
 /* ── mise en page selon la place ─────────────────────────────────────── */
 /* étroit (téléphone) : actions au-dessus de la bande, ‹ ⏸ › dans la bande entre les deux cadrans */
@@ -1380,160 +1399,4 @@ article small.geste {
   .marque div {
     display: none;
   }
-}
-
-/* ── la plongée vers la Terre (asteria-terre.js) ─────────────────────── */
-/* les commandes et le cadre s'effacent, la toile passe seule sous le hublot */
-main > :not(#stage) {
-  transition: opacity 0.6s;
-}
-.terre-plonge main > :not(#stage) {
-  opacity: 0 !important;
-  pointer-events: none;
-}
-.terre-plonge #stage {
-  overflow: visible;
-}
-.terre-plonge #stage canvas {
-  will-change: transform;
-}
-.terre-ouverte #root {
-  visibility: hidden;
-}
-#terre-voile {
-  --h: 100vh;
-  position: fixed;
-  inset: 0;
-  overflow: hidden;
-  z-index: 60;
-  touch-action: none;
-}
-#terre-voile.absent {
-  visibility: hidden;
-  pointer-events: none;
-}
-.tv-page {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  border: 0;
-  opacity: 0;
-  pointer-events: none;
-}
-.ouverte .tv-page {
-  pointer-events: auto;
-}
-/* la nuit autour de l'ouverture (0,36 hauteur d'écran), cachée sous la lunette */
-.tv-nuit {
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  background: radial-gradient(circle at 50% 50%, #0000 calc(var(--h) * 0.4), #04070c calc(var(--h) * 0.402), #04070c calc(var(--h) * 0.48), #0a1016 calc(var(--h) * 0.6), #04070c 75vw);
-  transform: scale(3.3);
-  will-change: transform;
-}
-/* l'image de la lunette a son ouverture à 0,745 de son rayon */
-.tv-lunette {
-  position: absolute;
-  left: 50%;
-  top: 50%;
-  width: calc(var(--h) * 0.966);
-  height: calc(var(--h) * 0.966);
-  margin: calc(var(--h) * -0.483) 0 0 calc(var(--h) * -0.483);
-  pointer-events: none;
-  transform: scale(3.3);
-  will-change: transform;
-}
-.tv-lunette img,
-.tv-lunette svg {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-}
-.tv-lunette svg {
-  transform: rotate(-90deg);
-}
-.tv-piste,
-.tv-arc {
-  fill: none;
-  stroke-width: 1.1;
-  stroke: #1b140cd0;
-}
-.tv-arc {
-  stroke: var(--cyan);
-  stroke-linecap: round;
-  stroke-dasharray: 1;
-  stroke-dashoffset: 1;
-  transition: stroke-dashoffset 0.8s ease-out;
-}
-/* les étoiles qui filent autour de la planète pendant qu'on attend */
-.tv-etoiles {
-  position: absolute;
-  left: 50%;
-  top: 50%;
-  width: calc(var(--h) * 0.78);
-  height: calc(var(--h) * 0.78);
-  margin: calc(var(--h) * -0.39) 0 0 calc(var(--h) * -0.39);
-  border-radius: 50%;
-  overflow: hidden;
-  opacity: 0;
-  transition: opacity 0.6s;
-  -webkit-mask-image: radial-gradient(circle, #0000 74%, #000 84%);
-  mask-image: radial-gradient(circle closest-side, #0000 73%, #000 80%);
-}
-.attend .tv-etoiles {
-  opacity: 1;
-}
-.tv-etoiles canvas {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  opacity: 0;
-}
-.attend:not(.calme) .tv-etoiles canvas {
-  animation: tv-file 4.5s linear infinite;
-}
-.tv-etoiles canvas:nth-child(2) {
-  animation-delay: -1.5s !important;
-}
-.tv-etoiles canvas:nth-child(3) {
-  animation-delay: -3s !important;
-}
-@keyframes tv-file {
-  0% {
-    transform: scale(0.75);
-    opacity: 0;
-  }
-  35%,
-  70% {
-    opacity: 1;
-  }
-  100% {
-    transform: scale(2.1);
-    opacity: 0;
-  }
-}
-.tv-mot {
-  position: absolute;
-  left: calc(24px + env(safe-area-inset-left, 0px));
-  bottom: calc(24px + env(safe-area-inset-bottom, 0px));
-  font-family: "Voyages Serif", Georgia, serif;
-  font-size: 18px;
-  color: var(--or);
-  opacity: 0;
-  transition: opacity 0.6s;
-  pointer-events: none;
-}
-.attend .tv-mot {
-  opacity: 1;
-}
-/* page ouverte : il ne reste d'elle que l'iframe */
-.ouverte .tv-nuit,
-.ouverte .tv-lunette,
-.ouverte .tv-etoiles,
-.ouverte .tv-mot {
-  visibility: hidden;
 }

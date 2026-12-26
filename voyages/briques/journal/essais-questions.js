@@ -104,7 +104,7 @@
     abysses: { suivant: [MENUS()],
       son: [VOLUME, GRESILLE, SON('Le bathyscaphe sonne-t-il juste ?')], plongee: [BEAU('Ces profondeurs sont-elles belles ?'), LISIBLE], feerie: [VITESSE('Le rythme du voyage ?')],
     },
-    asteria: { son: [SON()], destination: [BEAU('Cette destination est-elle belle ?'), NET, ACCROCS], voyage: [VITESSE('La vitesse du voyage ?')] },
+    asteria: { son: [SON()], systeme: [BEAU('Le Système solaire, à l’ouverture, est-il beau ?'), NET, ACCROCS], saturne: [BEAU('Et Saturne, de près ?'), ACCROCS], destination: [BEAU('Cette destination est-elle belle ?'), NET, ACCROCS], voyage: [VITESSE('La vitesse du voyage ?')] },
     nimbus: { son: [GRESILLE, SON()], ciel: [BEAU('Ce ciel te paraît-il vrai ?')], meduses: [FLUIDE], foudre: [{ t: 'choix', q: 'Le tonnerre et l’éclair…', r: ['Vont bien ensemble', 'Trop décalés', 'Trop forts', 'Je n’entends rien'] }] },
     egide: { son: [SON()], egide: [COMPRIS()] },
     resonance: { visions: [ACCROCS],

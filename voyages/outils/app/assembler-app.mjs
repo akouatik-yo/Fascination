@@ -5,7 +5,6 @@
      VOYAGES_JOURNAL=1 node …                             ajoute le journal d'essai et les essais automatiques (briques/journal) à la boutique et aux modules ;
                                                           sans cette variable, rien n'est ajouté
      VOYAGES_SANS_ATTENTE=1 node …                        sans l'écran d'attente (briques/attente), pour comparer
-     VOYAGES_TERRE_PAGE=/page.html node …                 prend cette page Terre au lieu de briques/terre/dist/index.html (essais)
      VOYAGES_ASSEMBLER_OUT=/dossier node …                assemble ailleurs que dans voyages/app/www (essais ; le dossier est vidé)
    Méthode (par accessibilité, pas par liste noire) : on part de boutique/index.html et, pour chaque module vivant du catalogue
    (scenes/modules.json), de briques/<module>/index.html. Un fichier n'est copié que si une page le charge (script, feuille de style,
@@ -79,6 +78,9 @@ for (const m of new Set(vivants.flatMap((v) => IMAGES_ENTIERES[v] || []))) {
   const d = path.join(BRIQ, m, 'images');
   if (fs.existsSync(d)) for (const f of liste(d)) if (/\.webp$/i.test(f)) GARDER.push(path.join(m, 'images', f));
 }
+
+// Astéria charge ses données lourdes (reliefs, cartes fines) après l'ouverture, depuis un script (chargerDonnees)
+if (vivants.includes('asteria')) for (const f of fs.readdirSync(path.join(BRIQ, 'asteria'))) if (/^asteria-(globe|roches|geantes|fabrique|confins|missions)-donnees.*\.js$/.test(f)) GARDER.push(path.join('asteria', f));
 
 /* ---- 1. la liste des fichiers retenus ---- */
 const retenus = new Map(); // chemin source absolu → chemin dans www
@@ -199,28 +201,6 @@ for (const [h, fichiers] of parHash) {
 }
 // dossiers devenus vides
 (function vider(d) { for (const e of fs.readdirSync(d, { withFileTypes: true })) if (e.isDirectory()) { vider(path.join(d, e.name)); if (!fs.readdirSync(path.join(d, e.name)).length) fs.rmdirSync(path.join(d, e.name)); } })(OUT);
-
-/* ---- la Terre sous cloche (briques/terre) : une page à part, absente du catalogue, qu'Astéria ouvre elle-même
-   (asteria-terre.js lit <meta name="voyages-terre">). Construite par Vite, sa page n'est pas dans le dépôt. ---- */
-if (vivants.includes('asteria')) {
-  const T = path.join(BRIQ, 'terre'), page = process.env.VOYAGES_TERRE_PAGE ? path.resolve(process.env.VOYAGES_TERRE_PAGE) : path.join(T, 'dist', 'index.html'), vite = path.join(T, 'node_modules', 'vite', 'bin', 'vite.js');
-  const sources = () => ['src', 'public'].filter((d) => fs.existsSync(path.join(T, d))).flatMap((d) => liste(path.join(T, d)).map((r) => path.join(T, d, r))).concat(['index.html', 'package.json', 'vite.config.ts'].map((f) => path.join(T, f)).filter((f) => fs.existsSync(f)));
-  const perimee = !process.env.VOYAGES_TERRE_PAGE && fs.existsSync(page) && sources().some((f) => fs.statSync(f).mtimeMs > fs.statSync(page).mtimeMs);
-  if (!fs.existsSync(page) || perimee) {
-    if (!fs.existsSync(vite)) {
-      console.error(`✗ la page Terre ${perimee ? 'est plus ancienne que ses sources' : 'n’est pas construite'} (briques/terre/dist/index.html) et ses outils manquent (node_modules).\n  Fais d'abord : cd voyages/briques/terre && npm ci --ignore-scripts && npx vite build`);
-      process.exit(1);
-    }
-    console.log(`· page Terre ${perimee ? 'périmée' : 'absente'} : construction…`);
-    try { execFileSync(process.execPath, [vite, 'build'], { cwd: T, stdio: ['ignore', 'ignore', 'inherit'] }); } catch (e) { console.error('✗ la page Terre ne se construit pas (briques/terre)'); process.exit(1); }
-  }
-  const dst = path.join(OUT, 'modules', 'terre', 'index.html'), f = path.join(OUT, 'modules', 'asteria', 'index.html');
-  fs.mkdirSync(path.dirname(dst), { recursive: true }); fs.copyFileSync(page, dst);
-  const h = fs.readFileSync(f, 'utf8'), h2 = h.replace('</title>', '</title>\n    <meta name="voyages-terre" content="../terre/index.html" />');
-  if (h2 === h) { console.error('✗ modules/asteria/index.html : pas de </title> où annoncer la page Terre'); process.exit(1); }
-  fs.writeFileSync(f, h2);
-  console.log(`· la Terre sous cloche, ouverte par Astéria : modules/terre/index.html (${octets(fs.statSync(dst).size)})`);
-}
 
 /* ---- écran d'attente (briques/attente) : en tête de la boutique et de chaque module ; leurs scripts partent après la première image ---- */
 if (process.env.VOYAGES_SANS_ATTENTE !== '1') {   // (sans : pour comparer les temps d'ouverture)

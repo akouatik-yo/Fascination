@@ -75,8 +75,10 @@ const SOLEIL = (() => {
   /* Sortie 8 bits du Soleil du système solaire (le moteur d'Astéria n'a pas de halo ni d'ACES pour cette scène) :
      exposition, ACES (Narkowicz), gamma. Les nuanceurs d'Hélios déposent de la lumière HDR. */
   const SORTIE_8BITS = `
+uniform float uEblouir;
 vec3 solSortie(vec3 c) {
   c *= 0.74;
+  c = mix(c, c * vec3(1.05, 0.56, 0.4) + vec3(0.10, 0.03, 0.0), uEblouir);
   vec3 m = clamp((c * (2.51 * c + 0.03)) / (c * (2.43 * c + 0.59) + 0.14), 0.0, 1.0);
   return pow(max(m, vec3(1e-5)), vec3(1.0 / 2.2)) * step(0.0005, max(m.r, max(m.g, m.b)));
 }
@@ -104,6 +106,7 @@ vec3 solSortie(vec3 c) {
         uTime: { value: 0 },
         uMode: { value: 0 },
         uZoom: { value: 0.55 },
+        uEblouir: { value: 0 },
         uActivity: { value: 1.0 },
         uEruptions: { value: new THREE.Vector3() },
         uFlareWaves: { value: new THREE.Vector3() },
@@ -141,7 +144,6 @@ vec3 solSortie(vec3 c) {
   class SceneSoleil {
     dprMultiplier = 1;
     sonEclat = 0;
-    demande = null;
     enTransition = false;
     factory = { setQuality: (q) => this.reglerQualite(q), dispose() {} };
     settings = {
@@ -673,6 +675,10 @@ vec3 solSortie(vec3 c) {
                 uExposure: { value: 0.74 },
                 uBloomStrength: { value: 1.0 },
                 uClarity: { value: 0.34 },
+                uFondu: { value: 1 },
+                uPilote: { value: 0 },
+                uCentre: { value: new THREE.Vector3(0, 0, -3) },
+                uTan: { value: new THREE.Vector2(1, 1) },
             },
             depthTest: false,
             depthWrite: false,
@@ -879,6 +885,15 @@ vec3 solSortie(vec3 c) {
         this.compositeMat.uniforms.uSceneTex.value = this.sceneRT.texture;
         this.compositeMat.uniforms.uBloomTight.value = this.tightB.texture;
         this.compositeMat.uniforms.uBloomWide.value = this.wideB.texture;
+        if (this.pilote) {
+            // posé sur l'image du système (ciel et planètes déjà dessinés), en fondu avec la version lointaine
+            this.compositeMat.uniforms.uPilote.value = 1;
+            this.compositeMat.uniforms.uFondu.value = this.pilote.fondu;
+            this.compositeMat.uniforms.uCentre.value.set(0, 0, 0).applyMatrix4(this.camera.matrixWorldInverse);
+            const th = Math.tan((this.camera.fov * Math.PI) / 360);
+            this.compositeMat.uniforms.uTan.value.set(th * this.camera.aspect, th);
+            if (!this.compositeMat.transparent) Object.assign(this.compositeMat, { transparent: true, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendSrcAlpha: THREE.OneFactor, blendDstAlpha: THREE.OneMinusSrcAlphaFactor });
+        }
         r.setRenderTarget(out);
         r.render(this.postScene, this.postCam);
         r.autoClear = prevAuto;
@@ -963,9 +978,6 @@ vec3 solSortie(vec3 c) {
         case 'reset': this.resetView(); break;
         case 'date': { const d = new Date(v); if (!Number.isNaN(d.getTime())) { this.date = d; this.ori = orientation(d); } break; }
         case 'quality': this.reglerQualite(v); break;
-        case 'remonter':
-          this.demande = { id: 'solar', options: [['selectBody', 'star-g'], ['date', this.date.toISOString()]] };
-          break;
       }
     }
     /* Rotation différentielle : à la latitude φ, ω = 14,713 − 2,396 sin²φ − 1,787 sin⁴φ °/jour (Snodgrass et Ulrich), contre
@@ -1017,7 +1029,9 @@ vec3 solSortie(vec3 c) {
 
       // le temps d'Astéria : jours par seconde, ralenti pendant la coupe pour la contempler
       const jps = 0.1 * s.speed * THREE.MathUtils.lerp(1, 0.25, this.cutProgress);
-      this.date = new Date(this.date.getTime() + rawDt * jps * 86400000);
+      // piloté par le Système solaire : la date et la caméra sont les siennes
+      const pil = this.pilote;
+      if (!pil) this.date = new Date(this.date.getTime() + rawDt * jps * 86400000);
       this.jours += rawDt * jps;
       this.deriverTaches();
       if (this.realTime - this.oriT > 0.5 || this.realTime < this.oriT) { this.ori = orientation(this.date); this.oriT = this.realTime; }
@@ -1036,6 +1050,10 @@ vec3 solSortie(vec3 c) {
       // pôle et rotation du Soleil d'après la date : axe incliné de P, rotation fixée par la longitude L0 de Carrington
       this.sunPivot.rotation.z = -this.ori.P;
       this.sunGroup.rotation.y = -this.ori.L0;
+      if (pil) {
+        this.sunPivot.quaternion.copy(pil.axe);
+        this.sunGroup.quaternion.copy(pil.axe).invert().multiply(pil.corps);
+      }
 
       // inertie tactile + guidage doux
       if (!this.holding) {
@@ -1059,9 +1077,20 @@ vec3 solSortie(vec3 c) {
       const swayPhi = Math.sin(this.realTime * 0.083 + 1.2) * 0.028 * swayBlend * swayAmp;
 
       // zoom soyeux, puis approche rasante au-delà du plein cadre
-      this.currentZoom += (this.targetZoom - this.currentZoom) * Math.min(1, rawDt * 7.5);
-      s.zoom = this.currentZoom;
+      if (pil && this.camera.fov !== pil.camera.fov) { this.camera.fov = pil.camera.fov; this.camera.near = 0.01; this.camera.updateProjectionMatrix(); }
       const { minDist, maxDist } = this.computeCameraDistanceBounds();
+      if (pil) {
+        // la distance vient du zoom du système : on en déduit le zoom d'Hélios
+        const d = pil.position.length();
+        if (d >= minDist) this.currentZoom = THREE.MathUtils.clamp((1 / d - 1 / maxDist) / (1 / minDist - 1 / maxDist), 0, 1);
+        else {
+          const y = THREE.MathUtils.clamp(Math.log(minDist / d) / Math.log(minDist / DIST_RASANT), 0, 1);
+          // inverse de x²(3 − 2x)
+          this.currentZoom = 1 + (ZMAX - 1) * (0.5 - Math.sin(Math.asin(1 - 2 * y) / 3));
+        }
+        this.targetZoom = this.currentZoom;
+      } else this.currentZoom += (this.targetZoom - this.currentZoom) * Math.min(1, rawDt * 7.5);
+      s.zoom = this.currentZoom;
       const zc = Math.min(1, this.currentZoom);
       let camDist = 1 / THREE.MathUtils.lerp(1 / maxDist, 1 / minDist, zc);
       const close = THREE.MathUtils.clamp((this.currentZoom - 1) / (ZMAX - 1), 0, 1);
@@ -1075,6 +1104,7 @@ vec3 solSortie(vec3 c) {
       const cp = Math.cos(effPhi);
       this.camera.position.set(camDist * cp * Math.sin(effTheta), camDist * Math.sin(effPhi), camDist * cp * Math.cos(effTheta));
       this.camera.lookAt(0, 0, 0);
+      if (pil) { camDist = pil.position.length(); this.camera.position.copy(pil.position); this.camera.quaternion.copy(pil.camera.quaternion); }
       this.camera.updateMatrixWorld();
 
       // éruptions : « éclats limités » les adoucit

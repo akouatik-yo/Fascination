@@ -77,6 +77,7 @@
       { m: 'abysses', titre: 'Les abysses', son: { t: 'Son du bathyscaphe' }, scenes: [
         { ici: true, nom: 'la plongée', cle: 'plongee', g: 'tout', repos: 8 }, { t: 'Suivant', nom: 'site suivant', cle: 'suivant' }, { t: 'Voyage féerique', nom: 'voyage féerique', cle: 'feerie', g: 'rien', repos: 12 }, { t: 'Allumer ou éteindre les phares', nom: 'les phares', g: 'rien', bonus: true } ] },
       { m: 'asteria', titre: 'Astéria', son: { t: 'Activer le son' }, scenes: [
+        { ici: true, nom: 'le Système solaire', cle: 'systeme', g: 'tout', repos: 8 }, { s: '[data-astre=saturn]', nom: 'Saturne de près', cle: 'saturne', g: 'tout', repos: 8, bonus: true },
         { t: 'Destination suivante', nom: 'première destination', cle: 'destination', g: 'tout' }, { t: 'Destination suivante', nom: 'deuxième destination', bonus: true }, { t: 'Destination suivante', nom: 'troisième destination', bonus: true }, { t: 'Voyage40 min', nom: 'le voyage', cle: 'voyage', g: 'rien', repos: 12 } ] },
       { m: 'nimbus', titre: 'Nimbus', son: { t: 'Son' }, scenes: [
         { ici: true, nom: 'le ciel', cle: 'ciel', g: 'tout' }, { t: 'La marée des méduses', avant: [{ s: '[data-open=scenes]' }], nom: 'la marée des méduses', cle: 'meduses' }, { t: 'Foudre', nom: 'la foudre', cle: 'foudre', g: ['rafale'] }, { t: 'Aube claire', avant: [{ s: '[data-open=scenes]' }], nom: 'aube claire', bonus: true } ] },

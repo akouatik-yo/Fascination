@@ -1,6 +1,6 @@
 /* Astéria — famille « Mondes et orbites » : les astres et leurs systèmes (FabriqueAstres, SceneSysteme :
    Système solaire et Nyx), le Berceau, l'éclipse, les aurores, et la scène diverse (toile cosmique, Halley,
-   familles stellaires). Éphémérides : Astronomy Engine 2.1.19 (D. Cross, MIT), global `Astronomy`. */
+   familles stellaires). La scène d'un système (SceneSysteme) est dans asteria-scene-systeme.js. Éphémérides : Astronomy Engine 2.1.19 (D. Cross, MIT), global `Astronomy`. */
 const Ra = (c) => ({ ...c, moons: c.moons ?? [] });
 const ye = (c) => ({ ...c, moons: [] });
 const FAMILLES_STELLAIRES = [
@@ -1000,7 +1000,7 @@ function materiauTerre(t) {
   });
 }
 // la lueur de l'air au-delà du bord du globe : la plus vive contre lui, nulle au bord de la coquille
-function materiauAirTerre(echelle) {
+function materiauAirTerre(echelle, jour = "vec3(.36,.66,1.)", soir = "vec3(.9,.36,.1)", nuit = "vec3(.10,.16,.42)", force = 1) {
   return new THREE.ShaderMaterial({
     transparent: true,
     depthWrite: false,
@@ -1016,8 +1016,8 @@ function materiauAirTerre(echelle) {
  vec3 N=normalize(vN),V=normalize(cameraPosition-vW);
  float a=clamp(abs(dot(N,V))/${Math.sqrt(1 - 1 / echelle ** 2).toFixed(4)},0.,1.),d=dot(N,normalize(uSunDirection));
  float jour=smoothstep(-.28,.4,d);
- vec3 c=mix(vec3(.10,.16,.42),vec3(.36,.66,1.),jour)+vec3(.9,.36,.1)*exp(-d*d*30.)*.4;
- gl_FragColor=vec4(c,a*a*a*(.05+.6*jour));
+ vec3 c=mix(${nuit},${jour},jour)+${soir}*exp(-d*d*30.)*.4;
+ gl_FragColor=vec4(c,a*a*a*(.05+.6*jour)*${force.toFixed(2)});
  }`,
   });
 }
@@ -1118,10 +1118,8 @@ function traceOrbite(c, t, A, n = false, p = 160) {
   }
   return l;
 }
-function N2(c, t) {
-  return t === "linear" ? c * 6 : (17.4 * Math.log1p(c * 2.4)) / Math.log1p(30.2 * 2.4);
-}
 function rayonAffiche(c) {
+  if (c.rayonAffiche) return c.rayonAffiche;
   return c.kind === "star"
     ? c.profile === "red-giant"
       ? 2.2
@@ -1134,14 +1132,9 @@ function rayonAffiche(c) {
             : 1.25
     : c.kind === "moon"
       ? 0.045 + 0.15 * Math.pow(c.radiusKm / 2600, 0.52)
-      : 0.2 + 0.72 * Math.pow(c.radiusKm / 7e4, 0.4);
-}
-function U2(c, t) {
-  const A = c.orbit?.a ?? 384400;
-  return rayonAffiche(t) * (1.9 + 1.1 * Math.log1p(A / 9e4));
-}
-function y2(c, t) {
-  return rayonAffiche(c) * (1.15 + 1.35 * (t / (c.ringOuterKm ?? 1)));
+      : c.kind === "probe" || c.kind === "comet"
+        ? 0.03
+        : 0.2 + 0.72 * Math.pow(c.radiusKm / 7e4, 0.4);
 }
 function HV(c) {
   return SYSTEMES[c];
@@ -1241,65 +1234,71 @@ class FabriqueAstres {
   textures = cacheTexturesPlanetes();
   sphereHigh = new THREE.SphereGeometry(1, 112, 80);
   sphereTablet = new THREE.SphereGeometry(1, 72, 48);
-  ringGeometries = new Map();
+  // selon la taille à l'écran : 0,8, 3 et 7 milliers de triangles (18 pour la plus fine)
+  spheres = [new THREE.SphereGeometry(1, 24, 17), new THREE.SphereGeometry(1, 48, 32), this.sphereTablet, this.sphereHigh];
+  finesse(px) {
+    return this.spheres[px < 14 ? 0 : px < 60 ? 1 : px < 220 || this.quality === "tablet" ? 2 : 3];
+  }
   setQuality(t) {
     this.quality = t;
   }
+  /* Un astre : groupe { axe (penché, ne tourne pas : anneaux), corps (tourne ; échelle = rayon affiché, donc tout y est en rayons) }.
+     userData : loin (version lointaine), loinAutre (fournie par une autre brique), eclat (halo d'étoile), uniformes à éclairer. */
   create(t) {
-    const A = new THREE.Group();
-    ((A.name = t.id), (A.userData.bodyId = t.id));
-    const n = rayonAffiche(t),
-      p = this.quality === "tablet" ? this.sphereTablet : this.sphereHigh,
-      l = t.id === "earth"
+    const g = new THREE.Group(),
+      axe = new THREE.Group(),
+      corps = new THREE.Group(),
+      n = rayonAffiche(t),
+      ailleurs = loinDAilleurs(t),
+      uniformes = [],
+      D = g.userData;
+    g.name = t.id;
+    g.add(axe, corps);
+    corps.scale.setScalar(n);
+    axe.scale.setScalar(n);
+    Object.assign(D, { bodyId: t.id, axe, corps, uniformes });
+    if (ailleurs) {
+      corps.add(ailleurs.objet);
+      return (Object.assign(D, { loin: ailleurs.objet, loinAutre: true, astre: ailleurs.astre }), g);
+    }
+    const sphere = this.quality === "tablet" ? this.sphereTablet : this.sphereHigh,
+      loin = new THREE.Group(),
+      m = t.id === "earth"
         ? materiauTerre(this.textures.get)
         : aCarte(t.id)
-        ? materiauPlaneteTexturee(t.id, this.textures.get)
-        : t.kind === "star"
-          ? this.createStarMaterial(t)
-          : this.createSurfaceMaterial(t),
-      u = new THREE.Mesh(p, l);
-    if (
-      (u.scale.setScalar(n),
-      (u.userData.bodyId = t.id),
-      (u.userData.surface = true),
-      l.userData.reperer?.(u),
-      t.id === "phobos" && u.scale.multiply(new THREE.Vector3(1.28, 0.82, 0.94)),
-      t.id === "deimos" && u.scale.multiply(new THREE.Vector3(1.18, 0.86, 0.9)),
-      A.add(u),
-      t.hasAtmosphere && t.kind !== "star")
-    ) {
+          ? materiauPlaneteTexturee(t.id, this.textures.get)
+          : t.kind === "star"
+            ? this.createStarMaterial(t)
+            : this.createSurfaceMaterial(t),
+      u = new THREE.Mesh(sphere, m);
+    D.loin = loin;
+    corps.add(loin);
+    loin.add(u);
+    m.uniforms && uniformes.push(m.uniforms);
+    m.userData.reperer?.(u);
+    t.id === "phobos" && u.scale.set(1.28, 0.82, 0.94);
+    t.id === "deimos" && u.scale.set(1.18, 0.86, 0.9);
+    t.aplatissement && u.scale.set(1 + t.aplatissement / 3, 1 - (2 * t.aplatissement) / 3, 1 + t.aplatissement / 3);
+    if (t.hasAtmosphere && t.kind !== "star") {
       const ici = t.id === "earth",
-        o = new THREE.Mesh(p, ici ? materiauAirTerre(1.03) : this.createAtmosphereMaterial(t));
-      (o.scale.setScalar(n * (ici ? 1.03 : 1.045)), (o.userData.bodyId = t.id), (o.renderOrder = 3), A.add(o));
+        o = new THREE.Mesh(sphere, ici ? materiauAirTerre(1.03) : this.createAtmosphereMaterial(t));
+      o.scale.copy(u.scale).multiplyScalar(t.id === "mars" ? 1.02 : 1.03);
+      o.renderOrder = 3;
+      loin.add(o);
+      uniformes.push(o.material.uniforms);
     }
     if (t.hasRings) {
-      const o = y2(t, t.ringInnerKm ?? t.radiusKm * 1.2),
-        i = y2(t, t.ringOuterKm ?? t.radiusKm * 2.2),
-        g = `${o.toFixed(3)}-${i.toFixed(3)}`;
-      let d = this.ringGeometries.get(g);
-      d || ((d = new THREE.RingGeometry(o, i, 160, 1)), this.ringGeometries.set(g, d));
-      const O = this.createRingMaterial(t, o, i),
-        I = new THREE.Mesh(d, O);
-      ((I.rotation.x = -Math.PI / 2),
-        (I.userData.bodyId = t.id),
-        (I.userData.rings = true),
-        (I.renderOrder = 2),
-        A.add(I));
+      const o = (t.ringInnerKm ?? t.radiusKm * 1.2) / t.radiusKm,
+        i = (t.ringOuterKm ?? t.radiusKm * 2.2) / t.radiusKm,
+        O = this.createRingMaterial(t, o, i),
+        I = new THREE.Mesh(new THREE.RingGeometry(o, i, 160, 1), O);
+      I.rotation.x = -Math.PI / 2;
+      I.renderOrder = 2;
+      axe.add(I);
+      uniformes.push(O.uniforms);
     }
-    if (t.kind === "star") {
-      const o = new THREE.Sprite(
-        new THREE.SpriteMaterial({
-          map: this.getGlowTexture(t.color),
-          color: new THREE.Color(t.color),
-          transparent: true,
-          opacity: t.profile === "white-dwarf" ? 0.55 : 0.72,
-          blending: THREE.AdditiveBlending,
-          depthWrite: false,
-        }),
-      );
-      (o.scale.setScalar(n * (t.profile === "red-giant" ? 8.5 : 7.4)), (o.userData.bodyId = t.id), A.add(o));
-    }
-    return A;
+    if (t.kind === "star") g.add((D.eclat = eclatEtoile(t.color, t.accent)));
+    return g;
   }
   createSurfaceMaterial(t) {
     return new THREE.ShaderMaterial({
@@ -1581,39 +1580,12 @@ class FabriqueAstres {
       `,
     });
   }
+  // l'air d'un astre : même lueur que la Terre, collée au bord, à sa couleur (mince sur Mars, épaisse sur Vénus et les géantes)
   createAtmosphereMaterial(t) {
-    return new THREE.ShaderMaterial({
-      transparent: true,
-      depthWrite: false,
-      side: THREE.BackSide,
-      blending: THREE.AdditiveBlending,
-      uniforms: {
-        uColor: { value: new THREE.Color(t.accent) },
-        uSunDirection: { value: new THREE.Vector3(1, 0, 0) },
-      },
-      vertexShader: `
-        varying vec3 vN;
-        varying vec3 vW;
-        void main() {
-          vN = normalize(mat3(modelMatrix) * normal);
-          vec4 w = modelMatrix * vec4(position, 1.0);
-          vW = w.xyz;
-          gl_Position = projectionMatrix * viewMatrix * w;
-        }
-      `,
-      fragmentShader: `
-        uniform vec3 uColor;
-        uniform vec3 uSunDirection;
-        varying vec3 vN;
-        varying vec3 vW;
-        void main() {
-          vec3 V = normalize(cameraPosition - vW);
-          float rim = pow(1.0 - abs(dot(normalize(vN), V)), 2.8);
-          float day = smoothstep(-0.25, 0.45, dot(normalize(vN), normalize(uSunDirection)));
-          gl_FragColor = vec4(uColor, rim * (0.10 + day * 0.42));
-        }
-      `,
-    });
+    const v = (c, k) => `vec3(${c.r.toFixed(3)},${c.g.toFixed(3)},${c.b.toFixed(3)})*${k.toFixed(2)}`,
+      c = new THREE.Color(t.accent).convertLinearToSRGB();
+    if (t.id === "mars") return materiauAirTerre(1.02, "vec3(.86,.62,.46)", "vec3(.25,.45,.8)", "vec3(.05,.03,.02)", 0.45);
+    return materiauAirTerre(1.03, v(c, 0.8), v(c, 0.3), v(c, 0.06), 0.75);
   }
   createRingMaterial(t, A, n) {
     return new THREE.ShaderMaterial({
@@ -1671,29 +1643,11 @@ class FabriqueAstres {
       `,
     });
   }
-  glowTextures = new Map();
-  getGlowTexture(t) {
-    const A = this.glowTextures.get(t);
-    if (A) return A;
-    const n = document.createElement("canvas");
-    n.width = n.height = 128;
-    const p = n.getContext("2d"),
-      l = p.createRadialGradient(64, 64, 0, 64, 64, 64);
-    (l.addColorStop(0, "rgba(255,255,255,0.95)"),
-      l.addColorStop(0.18, "rgba(255,245,210,0.45)"),
-      l.addColorStop(0.48, "rgba(255,190,100,0.10)"),
-      l.addColorStop(1, "rgba(0,0,0,0)"),
-      (p.fillStyle = l),
-      p.fillRect(0, 0, 128, 128));
-    const u = new THREE.CanvasTexture(n);
-    return (this.glowTextures.set(t, u), u);
-  }
   dispose() {
     (this.textures.dispose(),
       this.sphereHigh.dispose(),
       this.sphereTablet.dispose(),
-      this.ringGeometries.forEach((t) => t.dispose()),
-      this.glowTextures.forEach((t) => t.dispose()));
+      this.spheres.forEach((s) => s.dispose()));
   }
 }
 function CV(c) {
@@ -1723,643 +1677,6 @@ function CV(c) {
 }
 const vg = 1495978707e-1;
 const m2 = 864e5;
-/* Où la page Terre s'ouvre : même face, même Soleil, même axe penché, pour que la planète touchée soit celle où l'on
-   arrive. `openingLon` et l'axe de 23,44° viennent de briques/terre/src/engine.ts : à garder pareils (sinon le fondu
-   passe seulement d'un continent à un autre). Repère du globe : celui des textures (x = méridien 0, y = pôle Nord). */
-function vueTerre(date) {
-  const temps = Astronomy.MakeTime(date),
-    deg = Math.PI / 180,
-    dir = (lat, lon) => new THREE.Vector3(Math.cos(lat) * Math.cos(lon), Math.sin(lat), -Math.cos(lat) * Math.sin(lon)),
-    sous = (astre) => {
-      const v = Astronomy.RotateVector(Astronomy.Rotation_EQJ_EQD(temps), Astronomy.GeoVector(astre, temps, true)),
-        s = Astronomy.SphereFromVector(v);
-      return { lat: s.lat * deg, lon: (s.lon - Astronomy.SiderealTime(temps) * 15) * deg, d: s.dist };
-    },
-    base = (lat, lon) => {
-      const haut = dir(lat, lon),
-        est = new THREE.Vector3(-Math.sin(lon), 0, -Math.cos(lon)),
-        nord = new THREE.Vector3().crossVectors(haut, est),
-        c = Math.cos(-23.44 * deg),
-        s = Math.sin(-23.44 * deg);
-      return [
-        est.clone().multiplyScalar(c).addScaledVector(nord, -s),
-        nord.clone().multiplyScalar(c).addScaledVector(est, s),
-        haut,
-      ];
-    },
-    soleil = sous(Astronomy.Body.Sun),
-    lune = sous(Astronomy.Body.Moon),
-    ml = dir(lune.lat, lune.lon).multiplyScalar(((lune.d * 149597870.7) / 6371) * (2.05 / 60.3));
-  let choix = 0,
-    note = -1e9;
-  for (const cote of [1, -1])
-    for (let e = 34; e <= 64; e += 6) {
-      const lon = soleil.lon + cote * e * deg,
-        [x, y] = base(26 * deg, lon),
-        px = ml.dot(x),
-        py = ml.dot(y),
-        s =
-          -Math.abs(e - 50) * 0.012 +
-          (cote > 0 ? 0.15 : 0) +
-          Math.min(Math.abs(px), 1.75) * 2 -
-          Math.max(0, Math.abs(py) - 0.85) * 2 -
-          (px < 0 && py > 0.4 ? 0.4 : 0);
-      s > note && ((note = s), (choix = lon));
-    }
-  const b = base(26 * deg, choix);
-  return {
-    // passe du globe à la caméra (droite, haut, vers l'œil)
-    versCamera: new THREE.Matrix4().makeBasis(...b).transpose(),
-    soleil: dir(soleil.lat, soleil.lon),
-  };
-}
-class SceneSysteme {
-  dprMultiplier = 0.95;
-  systemId;
-  system;
-  factory;
-  scene;
-  camera;
-  root;
-  records = new Map();
-  surfaceMaterials = [];
-  atmosphereMaterials = [];
-  ringMaterials = [];
-  selectionHalo;
-  canvas;
-  startDate;
-  date;
-  playing = true;
-  speedDaysPerSecond = 0.1;
-  ephemerisAccumulator = 0;
-  scaleMode = "compressed";
-  view = "system";
-  selectedId;
-  targetAzimuth = 0.62;
-  currentAzimuth = 0.62;
-  targetElevation = 0.52;
-  currentElevation = 0.52;
-  zoomFactor = 1;
-  crossing;
-  beginCrossing() {
-    this.crossing = {
-      time: 0,
-      origin: this.currentFocus.clone(),
-      distance: this.currentDistance,
-      bearing: this.currentAzimuth,
-      elevation: this.currentElevation,
-    };
-  }
-  targetDistance = 38;
-  currentDistance = 38;
-  targetFocus = new THREE.Vector3();
-  currentFocus = new THREE.Vector3();
-  userInteracted = false;
-  raycaster = new THREE.Raycaster();
-  pointer = new THREE.Vector2();
-  labels = [];
-  tmp = new THREE.Vector3();
-  constructor(t, A = "auto") {
-    ((this.systemId = t),
-      (this.system = HV(t)),
-      (this.factory = new FabriqueAstres(A)),
-      (this.startDate = new Date(this.system.epochISO)),
-      (this.date = new Date(this.startDate)),
-      (this.selectedId = this.system.star.id));
-  }
-  init(t, A, n) {
-    ((this.canvas = t.domElement),
-      (this.scene = new THREE.Scene()),
-      (this.camera = new THREE.PerspectiveCamera(46, A / n, 0.01, 3800)),
-      this.camera.position.set(22, 18, 28),
-      (this.root = new THREE.Group()),
-      this.scene.add(this.root),
-      this.scene.add(this.buildBackgroundStars()),
-      this.buildSystem(),
-      this.updateEphemerides());
-    const p = new THREE.RingGeometry(1.32, 1.345, 72);
-    ((this.selectionHalo = new THREE.Mesh(
-      p,
-      new THREE.MeshBasicMaterial({
-        color: new THREE.Color(this.system.star.accent),
-        transparent: true,
-        opacity: 0.55,
-        side: THREE.DoubleSide,
-        depthWrite: false,
-        blending: THREE.AdditiveBlending,
-      }),
-    )),
-      (this.selectionHalo.visible = false),
-      (this.selectionHalo.renderOrder = 10),
-      this.scene.add(this.selectionHalo));
-  }
-  buildBackgroundStars() {
-    const t = hasardGraine(this.systemId === "solar" ? 88421 : 51773),
-      A = 3200,
-      n = new Float32Array(A * 3),
-      p = new Float32Array(A * 3);
-    for (let u = 0; u < A; u++) {
-      const o = 140 + t() * 220,
-        i = t() * 2 - 1,
-        g = t() * Math.PI * 2,
-        d = Math.sqrt(1 - i * i);
-      ((n[u * 3] = o * d * Math.cos(g)), (n[u * 3 + 1] = o * i), (n[u * 3 + 2] = o * d * Math.sin(g)));
-      const O = 0.32 + Math.pow(t(), 2.2) * 0.75;
-      ((p[u * 3] = O * (t() > 0.75 ? 1 : 0.82)),
-        (p[u * 3 + 1] = O * 0.92),
-        (p[u * 3 + 2] = O * (t() < 0.3 ? 1 : 0.9)));
-    }
-    const l = new THREE.BufferGeometry();
-    return (
-      l.setAttribute("position", new THREE.BufferAttribute(n, 3)),
-      l.setAttribute("color", new THREE.BufferAttribute(p, 3)),
-      new THREE.Points(
-        l,
-        new MateriauPointsEtoiles({
-          size: 0.62,
-          vertexColors: true,
-          transparent: true,
-          opacity: 0.68,
-          blending: THREE.AdditiveBlending,
-          depthWrite: false,
-        }),
-      )
-    );
-  }
-  buildSystem() {
-    (this.root.traverse((A) => {
-      const n = A;
-      n.geometry && n.geometry !== this.selectionHalo?.geometry && n.geometry.dispose();
-      const p = n.material;
-      Array.isArray(p) ? p.forEach((l) => l.dispose()) : p && p.dispose();
-    }),
-      this.root.clear(),
-      this.records.clear(),
-      (this.surfaceMaterials = []),
-      (this.atmosphereMaterials = []),
-      (this.ringMaterials = []));
-    const t = corpsDuSysteme(this.system);
-    for (const A of t) {
-      const n = this.factory.create(A);
-      n.rotation.z = THREE.MathUtils.degToRad(A.axialTiltDeg);
-      const p = { def: A, group: n, world: new THREE.Vector3() },
-        l = n.children.find((u) => u.userData.surface);
-      (l && ((p.surface = l), this.surfaceMaterials.push(l.material)),
-        n.traverse((u) => {
-          const o = u.material;
-          (o?.uniforms?.uColor &&
-            o.uniforms.uSunDirection &&
-            !o.uniforms.uInner &&
-            this.atmosphereMaterials.push(o),
-            o?.uniforms?.uInner && this.ringMaterials.push(o));
-        }),
-        this.records.set(A.id, p));
-    }
-    this.root.add(this.records.get(this.system.star.id).group);
-    for (const A of this.system.planets) {
-      const n = this.records.get(A.id);
-      this.root.add(n.group);
-      for (const p of A.moons) {
-        const l = this.records.get(p.id);
-        n.group.add(l.group);
-      }
-    }
-    this.buildOrbitLines();
-  }
-  buildOrbitLines() {
-    for (const t of this.records.values())
-      t.orbitLine &&
-        (t.orbitLine.removeFromParent(),
-        t.orbitLine.geometry.dispose(),
-        t.orbitLine.material.dispose(),
-        (t.orbitLine = undefined));
-    for (const t of this.system.planets) {
-      const n = traceOrbite(this.systemId, t, this.date, false, 240).map((u) => {
-          const o = u.length();
-          return o > 1e-8 ? u.clone().multiplyScalar(N2(o, this.scaleMode) / o) : u.clone();
-        }),
-        l = ligneDouce(n, t.accent, 0.24, 0.6);
-      ((l.frustumCulled = false),
-        (l.name = `orbit-${t.id}`), this.root.add(l), (this.records.get(t.id).orbitLine = l));
-      for (const u of t.moons) {
-        const o = traceOrbite(this.systemId, u, this.date, true, 96),
-          i = (u.orbit?.a ?? 384400) / vg,
-          g = i > 0 ? U2(u, t) / i : 1,
-          O = ligneDouce(
-            o.map((I) => I.clone().multiplyScalar(g)),
-            u.accent,
-            0.2,
-            0.55,
-          );
-        ((O.frustumCulled = false),
-          (O.name = `moon-orbit-${u.id}`),
-          this.records.get(t.id).group.add(O),
-          (this.records.get(u.id).orbitLine = O));
-      }
-    }
-    this.updateOrbitVisibility();
-  }
-  updateOrbitVisibility() {
-    const t = this.records.get(this.selectedId),
-      A = t?.def.parentId ? this.records.get(t.def.parentId) : t;
-    for (const n of this.records.values())
-      n.orbitLine &&
-        (n.def.kind === "moon"
-          ? (n.orbitLine.visible = this.view === "body" && A?.def.id === n.def.parentId)
-          : (n.orbitLine.visible = this.view === "system"));
-  }
-  mapHelioVector(t) {
-    const A = t.length();
-    return A > 1e-8 ? t.clone().multiplyScalar(N2(A, this.scaleMode) / A) : t.clone();
-  }
-  updateEphemerides() {
-    for (const t of this.system.planets) {
-      const A = this.records.get(t.id);
-      if (A) {
-        A.group.position.copy(this.mapHelioVector(positionCorps(this.systemId, t, this.date)));
-        for (const n of t.moons) {
-          const p = this.records.get(n.id);
-          if (!p) continue;
-          const l = (n.orbit?.a ?? 384400) / vg,
-            u = l > 0 ? U2(n, t) / l : 1;
-          p.group.position.copy(positionLune(this.systemId, n, this.date).multiplyScalar(u));
-        }
-      }
-    }
-    this.root.updateMatrixWorld(true);
-    for (const t of this.records.values()) t.group.getWorldPosition(t.world);
-    this.updateLighting();
-  }
-  updateLighting() {
-    const t = this.records.get(this.system.star.id)?.world ?? new THREE.Vector3();
-    for (const A of this.records.values()) {
-      const n = t.clone().sub(A.world);
-      (n.lengthSq() < 1e-8 && n.set(1, 0, 0),
-        n.normalize(),
-        A.group.traverse((p) => {
-          const l = p.material;
-          (l?.uniforms?.uSunDirection && l.uniforms.uSunDirection.value.copy(n),
-            l?.uniforms?.uPlanetCenter && l.uniforms.uPlanetCenter.value.copy(A.world));
-        }));
-    }
-  }
-  resize(t, A) {
-    ((this.camera.aspect = t / Math.max(1, A)), this.camera.updateProjectionMatrix());
-  }
-  onDrag(t, A) {
-    ((this.userInteracted = true),
-      (this.targetAzimuth -= t * 0.006),
-      (this.targetElevation = borne(this.targetElevation + A * 0.006, -1.45, 1.45)));
-  }
-  onPinch(t) {
-    ((this.userInteracted = true), (this.zoomFactor = borne(this.zoomFactor * (1 - t * 0.55), 0.28, 3.8)));
-  }
-  onHoldChange(t) {}
-  onTap(t, A) {
-    if (!this.canvas) return;
-    const n = this.canvas.getBoundingClientRect();
-    (this.pointer.set(((t - n.left) / n.width) * 2 - 1, -((A - n.top) / n.height) * 2 + 1),
-      this.raycaster.setFromCamera(this.pointer, this.camera));
-    const p = Array.from(this.records.values()).map((u) => u.group),
-      l = this.raycaster.intersectObjects(p, true);
-    for (const u of l) {
-      let o = u.object;
-      for (; o && !o.userData.bodyId;) o = o.parent;
-      if (o?.userData.bodyId) {
-        const id = String(o.userData.bodyId);
-        // seconde touche sur la Terre déjà approchée : la page « La Terre sous cloche »
-        if (id === "earth" && TERRE.disponible && this.systemId === "solar" && this.view === "body" && this.selectedId === id)
-          this.demande = { id: "terre", date: this.date.toISOString() };
-        // seconde touche sur le Soleil déjà approché : on plonge dedans (Hélios)
-        else if (id === "star-g" && this.systemId === "solar" && this.view === "body" && this.selectedId === id)
-          this.demande = { id: "soleil", options: [["date", this.date.toISOString()]] };
-        else this.selectBody(id);
-        return;
-      }
-    }
-  }
-  /* La chute vers la Terre et son retour (asteria-terre.js). v : { sens 1 aller, 0 garder, -1 rendre ; duree (ms) ;
-     rayon (pixels de l'écran) à atteindre ; date } ou null. Le temps du Système solaire s'arrête pendant ce trajet. */
-  plongee(v) {
-    const avant = this.trajet;
-    if (!v) return void (this.trajet = undefined);
-    const terre = this.records.get("earth");
-    if (this.selectedId !== "earth" || this.view !== "body") this.selectBody("earth");
-    this.crossing = undefined;
-    this.trajet = {
-      ...v,
-      t0: performance.now(),
-      vue: vueTerre(new Date(v.date)),
-      depart: v.sens < 0 && avant ? avant.r : 0,
-      poids: v.sens < 0 && avant ? avant.w : 1,
-      cale: false,
-      foyer: this.currentFocus.clone(),
-    };
-    terre.group.scale.setScalar(1);
-    if (v.sens === 0) this.currentFocus.copy(terre.world);
-  }
-  // place la caméra et tourne le globe selon le trajet ; rend de quoi remettre le globe comme il était
-  suivreTrajet() {
-    const v = this.trajet,
-      terre = this.records.get("earth"),
-      R = rayonAffiche(terre.def),
-      borne01 = (x) => borne(x, 0, 1),
-      doux = (x) => x * x * (3 - 2 * x),
-      ms = performance.now() - v.t0,
-      u = borne01(ms / v.duree),
-      k = this.canvas.clientHeight / 2 / Math.tan((this.camera.fov * Math.PI) / 360),
-      rayon = (d) => k / Math.sqrt(Math.max(1e-3, (d / R) ** 2 - 1)),
-      naturel = rayon(this.currentDistance);
-    let r = v.rayon,
-      w = 1,
-      f = 1;
-    if (v.sens > 0) {
-      // un pas en arrière, puis la chute ; elle finit encore en mouvement, la page la prolonge (asteria-terre.js)
-      const recul = MOUVEMENT_REDUIT ? naturel : Math.min(naturel, v.rayon * 0.62),
-        a = 0.35,
-        x = borne01((u - a) / (1 - a));
-      r =
-        u < a
-          ? naturel * Math.pow(recul / naturel, doux(u / a))
-          : recul * Math.pow(v.rayon / recul, x * x * (3 - 2 * x) + 0.357 * x * x * (x - 1));
-      w = doux(borne01(u / 0.8));
-      f = doux(borne01(u / 0.4));
-    } else if (v.sens < 0) {
-      r = (v.depart || v.rayon) * Math.pow(naturel / (v.depart || v.rayon), doux(u));
-      w = (1 - doux(u)) * v.poids;
-    }
-    ((v.r = r), (v.w = w));
-    const foyer = v.foyer.clone().lerp(terre.world, v.sens > 0 ? f : 1),
-      dist = R * Math.sqrt(1 + (k / r) ** 2);
-    this.camera.position.sub(this.currentFocus).setLength(dist).add(foyer);
-    (v.sens <= 0 || f >= 1) && this.currentFocus.copy(terre.world);
-    this.camera.lookAt(foyer);
-    this.camera.updateMatrixWorld(true);
-    // le globe présente la face où la page s'ouvrira
-    const s = terre.surface,
-      vers = new THREE.Matrix4().extractRotation(this.camera.matrixWorld).multiply(v.vue.versCamera),
-      parent = terre.group.getWorldQuaternion(new THREE.Quaternion()).invert(),
-      cible = parent.multiply(new THREE.Quaternion().setFromRotationMatrix(vers));
-    if (v.sens <= 0 && !v.cale) {
-      // au retour, sa rotation ordinaire repart de la même face
-      v.cale = true;
-      s.rotation.set(0, 2 * Math.atan2(cible.y, cible.w), 0);
-    }
-    const repos = s.quaternion.clone(),
-      soleil = v.vue.soleil.clone().transformDirection(vers);
-    s.quaternion.slerp(cible, w);
-    const vrais = [];
-    terre.group.children.forEach((o) => {
-      const l = o.material?.uniforms?.uSunDirection;
-      l && (vrais.push([l.value, l.value.clone()]), l.value.lerp(soleil, w).normalize());
-    });
-    terre.group.updateMatrixWorld(true);
-    return () => {
-      s.quaternion.copy(repos);
-      vrais.forEach(([l, x]) => l.copy(x));
-    };
-  }
-  setOption(t, A) {
-    if (t === "plongerTerre") this.demande = { id: "terre", date: this.date.toISOString() };
-    else if (t === "plonger") this.demande = { id: "soleil", options: [["date", this.date.toISOString()]] };
-    else if (t === "playing" && typeof A == "boolean") this.playing = A;
-    else if (t === "speed" && typeof A == "number") this.speedDaysPerSecond = borne(A, 0, 1e3);
-    else if (t === "resetTime")
-      ((this.date = new Date(this.startDate)),
-        (this.ephemerisAccumulator = 1),
-        this.updateEphemerides(),
-        this.buildOrbitLines());
-    else if (t === "date" && typeof A == "string") {
-      const n = new Date(A);
-      Number.isNaN(n.getTime()) ||
-        ((this.date = n), (this.ephemerisAccumulator = 1), this.updateEphemerides(), this.buildOrbitLines());
-    } else
-      t === "selectBody" && typeof A == "string"
-        ? this.selectBody(A)
-        : t === "focusMoon" && typeof A == "string"
-          ? this.selectBody(A)
-          : t === "systemView"
-            ? (this.view !== "system" && this.beginCrossing(),
-              (this.view = "system"),
-              (this.userInteracted = false),
-              (this.zoomFactor = 1),
-              this.updateOrbitVisibility())
-            : t === "scaleMode" && (A === "compressed" || A === "linear")
-              ? ((this.scaleMode = A),
-                (this.zoomFactor = 1),
-                this.buildOrbitLines(),
-                this.updateEphemerides())
-              : t === "quality" &&
-                (A === "auto" || A === "tablet" || A === "high") &&
-                (this.factory.setQuality(A), this.buildSystem(), this.updateEphemerides());
-  }
-  selectBody(t) {
-    const A = this.records.get(t);
-    if (A) {
-      if (
-        ((this.view !== "body" || this.selectedId !== t) && this.beginCrossing(),
-        (this.selectedId = t),
-        (this.view = "body"),
-        (this.userInteracted = true),
-        (this.zoomFactor = 1),
-        A.def.kind !== "star")
-      ) {
-        const n = Math.atan2(-A.world.x, -A.world.z) + 0.49;
-        this.targetAzimuth =
-          this.currentAzimuth +
-          Math.atan2(Math.sin(n - this.currentAzimuth), Math.cos(n - this.currentAzimuth));
-      }
-      ((this.targetElevation = A.def.hasRings ? 0.27 : 0.28),
-        A.surface && t === "earth" && (A.surface.rotation.y = this.targetAzimuth - 1.6),
-        this.updateOrbitVisibility());
-    }
-  }
-  update(t, A, n) {
-    (this.playing &&
-      !this.trajet &&
-      ((this.date = new Date(this.date.getTime() + t * this.speedDaysPerSecond * m2)),
-      (this.ephemerisAccumulator += t),
-      this.ephemerisAccumulator >= 1 / 15 && ((this.ephemerisAccumulator = 0), this.updateEphemerides())),
-      this.userInteracted
-        ? this.view === "body" && (this.targetAzimuth += t * 0.018)
-        : (this.targetAzimuth += t * 0.045));
-    const p = this.records.get(this.selectedId);
-    if (p) {
-      if (this.view === "system")
-        (this.targetFocus.set(0, 0, 0),
-          (this.targetDistance =
-            (1 / Math.min(1, this.camera.aspect)) *
-            (this.scaleMode === "linear"
-              ? this.systemId === "solar"
-                ? 674
-                : 13
-              : this.systemId === "solar"
-                ? 43
-                : 12) *
-            this.zoomFactor));
-      else {
-        this.targetFocus.copy(p.world);
-        const i = rayonAffiche(p.def);
-        this.targetDistance =
-          (1 / Math.min(1, this.camera.aspect)) *
-          Math.max(0.32, i * (p.def.hasRings ? 8.35 : 4.52)) *
-          this.zoomFactor;
-      }
-      p.surface?.rotateY(t * (p.def.rotationHours < 0 ? -1 : 1) * (p.def.kind === "star" ? 0.047 : 0.064));
-    }
-    const l = p?.def.parentId ?? p?.def.id;
-    for (const i of this.records.values()) {
-      if (i.def.kind === "moon") continue;
-      const g = this.view === "body" && l !== i.def.id,
-        d = amortir(i.group.scale.x, g ? (i.def.kind === "star" ? 0.14 : 0.022) : 1, 4.7, t);
-      i.group.scale.setScalar(d);
-    }
-    this.root.updateMatrixWorld(true);
-    for (const i of this.records.values()) i.def.parentId && i.group.getWorldPosition(i.world);
-    ((this.currentAzimuth = amortir(this.currentAzimuth, this.targetAzimuth, 6, t)),
-      (this.currentElevation = amortir(this.currentElevation, this.targetElevation, 6, t)),
-      (this.currentDistance = amortir(this.currentDistance, this.targetDistance, 2.45, t)),
-      this.currentFocus.lerp(this.targetFocus, 1 - Math.exp(-3.85 * t)));
-    const u = this.crossing;
-    if (u) {
-      const i = u.origin.distanceTo(this.targetFocus),
-        g = 1.6 + Math.min(2.5, Math.log1p(i) * 0.78);
-      u.time += t;
-      const d = Math.min(1, u.time / g),
-        O = (B) => B * B * (3 - 2 * B),
-        I = O(borne((d - 0.12) / 0.76, 0, 1)),
-        b = O(d),
-        H = Math.sin(d * Math.PI) ** 2;
-      (this.currentFocus.lerpVectors(u.origin, this.targetFocus, I),
-        (this.currentDistance = u.distance * (1 - b) + this.targetDistance * b + H * i * 1.14),
-        (this.currentElevation = u.elevation * (1 - b) + this.targetElevation * b + H * 0.28),
-        (this.currentAzimuth = u.bearing * (1 - b) + this.targetAzimuth * b),
-        d >= 1 && (this.crossing = undefined));
-    }
-    const o = Math.cos(this.currentElevation);
-    (this.camera.position.set(
-      this.currentFocus.x + Math.sin(this.currentAzimuth) * o * this.currentDistance,
-      this.currentFocus.y + Math.sin(this.currentElevation) * this.currentDistance,
-      this.currentFocus.z + Math.cos(this.currentAzimuth) * o * this.currentDistance,
-    ),
-      this.camera.lookAt(this.currentFocus),
-      this.camera.updateMatrixWorld(true));
-    const remettre = this.trajet && this.suivreTrajet();
-    for (const i of this.surfaceMaterials) i.uniforms.uTime.value = A;
-    for (const i of this.atmosphereMaterials) i.uniforms.uTime && (i.uniforms.uTime.value = A);
-    for (const i of this.ringMaterials) i.uniforms.uTime.value = A;
-    (p && this.view === "body"
-      ? ((this.selectionHalo.visible = false),
-        this.selectionHalo.position.copy(p.world),
-        this.selectionHalo.quaternion.copy(this.camera.quaternion),
-        this.selectionHalo.scale.setScalar(rayonAffiche(p.def) * 1.28),
-        this.selectionHalo.material.color.set(p.def.accent))
-      : (this.selectionHalo.visible = false),
-      this.updateLabels());
-    const res = n.getDrawingBufferSize(this.tmpRes || (this.tmpRes = new THREE.Vector2()));
-    (this.root.traverse((o) => o.material?.uniforms?.uRes && o.material.uniforms.uRes.value.copy(res)),
-      n.render(this.scene, this.camera));
-    remettre && remettre();
-  }
-  updateLabels() {
-    const t = [],
-      A = this.records.get(this.selectedId),
-      n = A?.def.parentId ? this.records.get(A.def.parentId) : A,
-      p = (l) => {
-        if ((this.tmp.copy(l.world).project(this.camera), this.tmp.z < -1 || this.tmp.z > 1)) return;
-        const u = (this.tmp.x + 1) * 0.5,
-          o = (1 - this.tmp.y) * 0.5;
-        u < 0.03 ||
-          u > 0.97 ||
-          o < 0.1 ||
-          o > 0.86 ||
-          t.push({
-            id: l.def.id,
-            name: l.def.name,
-            kind: l.def.kind,
-            x: u,
-            y: o,
-            opacity: l.def.id === this.selectedId ? 0.95 : 0.58,
-            selected: l.def.id === this.selectedId,
-            radiusKm: l.def.radiusKm,
-          });
-      };
-    if (this.view === "system") {
-      p(this.records.get(this.system.star.id));
-      for (const l of this.system.planets) p(this.records.get(l.id));
-    } else if (A) {
-      (p(A), n && n !== A && p(n));
-      for (const l of n?.def.moons ?? []) p(this.records.get(l.id));
-    }
-    this.labels = t;
-  }
-  getTelemetry() {
-    const t = this.records.get(this.selectedId) ?? this.records.get(this.system.star.id),
-      A = t.def.parentId ? parentDeLune(this.system, t.def.id) : undefined,
-      p = corpsDuSysteme(this.system).map((I) => ({
-        id: I.id,
-        name: I.name,
-        kind: I.kind,
-        parent: I.parentId,
-      })),
-      u = ((A ?? (t.def.moons.length ? t.def : undefined))?.moons ?? []).map((I) => ({
-        id: I.id,
-        name: I.name,
-        kind: I.kind,
-      }));
-    let o;
-    t.def.kind === "star"
-      ? (o = 0)
-      : t.def.parentId && A
-        ? (o = this.records.get(A.id)?.world.length())
-        : (o = positionCorps(this.systemId, t.def, this.date).length());
-    let i;
-    t.def.parentId && (i = positionLune(this.systemId, t.def, this.date).length() * vg);
-    const g = (this.records.get(this.system.star.id)?.world ?? new THREE.Vector3())
-        .clone()
-        .sub(t.world)
-        .normalize(),
-      d = this.camera.position.clone().sub(t.world).normalize(),
-      O = borne((1 + g.dot(d)) * 0.5, 0, 1);
-    return {
-      solar: {
-        systemId: this.systemId,
-        systemName: this.system.name,
-        dateISO: this.date.toISOString(),
-        startDateISO: this.startDate.toISOString(),
-        daysSinceStart: (this.date.getTime() - this.startDate.getTime()) / m2,
-        playing: this.playing,
-        speedDaysPerSecond: this.speedDaysPerSecond,
-        view: this.view,
-        selectedBodyId: t.def.id,
-        selectedBodyName: t.def.name,
-        selectedBodyKind: t.def.kind,
-        parentName: A?.name,
-        bodyRadiusKm: t.def.radiusKm,
-        distanceFromSunAU: o,
-        distanceFromParentKm: i,
-        phaseFraction: O,
-        scaleMode: this.scaleMode,
-        sizeNote:
-          this.scaleMode === "compressed"
-            ? "Distances logarithmiques (forme des orbites préservée) • Rayons exagérés"
-            : "Distances linéaires en UA • Rayons exagérés",
-        labels: this.labels,
-        bodyOptions: p,
-        moonOptions: u,
-      },
-    };
-  }
-  dispose() {
-    (this.factory.dispose(),
-      this.scene?.traverse((t) => {
-        const A = t;
-        A.geometry && A.geometry.dispose();
-        const n = A.material;
-        Array.isArray(n) ? n.forEach((p) => p.dispose()) : n && n.dispose();
-      }));
-  }
-}
 class SceneBerceau {
   dprMultiplier = 1;
   scene;
@@ -2755,7 +2072,7 @@ class SceneDiverse {
       ((this.profile = +A),
       this.body && (this.root.remove(this.body), this.body.traverse((n) => n.material?.dispose())),
       (this.body = this.factory.create(FAMILLES_STELLAIRES[+A])),
-      this.body.scale.setScalar(2.46 / this.body.children[0].scale.x),
+      this.body.scale.setScalar(2.46 / this.body.userData.corps.scale.x),
       this.root.add(this.body)),
       t === "zoom" && (this.zoom = A));
   }

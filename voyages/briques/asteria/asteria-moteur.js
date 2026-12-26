@@ -146,9 +146,8 @@ const DESTINATIONS_PRINCIPALES = [
     shortTitle: "Système solaire",
     subtitle: "Du Soleil aux planètes et à leurs lunes, à la date du jour",
     gestureHint:
-      "Touche un astre pour l’approcher • Glisse pour orbiter • Pince pour zoomer • Touche le Soleil " +
-      (TERRE.disponible ? "ou la Terre une seconde fois pour y plonger" : "une seconde fois pour plonger dedans"),
-    gestureShort: "Touche : visiter",
+      "Touche un astre pour y aller • Glisse pour tourner • Pince pour plonger jusqu’au sol ou reculer jusqu’aux confins",
+    gestureShort: "Touche : visiter • Pince : zoomer",
     accent: "#fcd34d",
     group: "system",
   },
@@ -160,6 +159,16 @@ const DESTINATIONS_PRINCIPALES = [
     gestureHint: "Touche Cinder ou Pelagos pour visiter le système fictif",
     gestureShort: "Touche : visiter",
     accent: "#fb7185",
+    group: "system",
+  },
+  {
+    id: "fabrique",
+    title: "La Fabrique",
+    shortTitle: "La Fabrique",
+    subtitle: "Des étoiles et des planètes à assembler en systèmes",
+    gestureHint: "Choisis étoiles et planètes dans les Instruments • Touche un astre pour y aller • Pince pour zoomer",
+    gestureShort: "Instruments : composer",
+    accent: "#a5b4fc",
     group: "system",
   },
   {
@@ -205,12 +214,12 @@ function creerScenePrincipale(c) {
       return new SceneNebuleuseVolume("helix");
     case "crab":
       return new SceneNebuleuseVolume("crab");
-    case "soleil":
-      return new SOLEIL.SceneSoleil();
     case "solar":
       return new SceneSysteme("solar", "auto");
     case "fiction":
       return new SceneSysteme("fiction", "auto");
+    case "fabrique":
+      return new SceneFabrique();
     case "protoplanet":
       return new SceneBerceau();
     case "pulsar":
@@ -259,7 +268,7 @@ const FAMILLES_ORDRE = [
   "m31 m51 m104 m13 cluster galaxies",
   "nebula orion2 pillars lagoon butterfly bubble tarantula pleiades barnard68 helix crab",
   "blackhole pulsar stars lightspeed",
-  "protoplanet fiction halley solar eclipse aurora",
+  "protoplanet fiction" + (typeof SceneFabrique === "undefined" ? "" : " fabrique") + " halley solar eclipse aurora",
 ];
 const DESTINATIONS = FAMILLES_ORDRE.flatMap((c, t) =>
   c
@@ -271,21 +280,6 @@ const DESTINATIONS = FAMILLES_ORDRE.flatMap((c, t) =>
 );
 /* UN SEUL NOM PAR DESTINATION : la table ci-dessous donne le nom affiché partout (titre, atlas, cap suivant,
    instruments, plan de vol) ; `shortTitle` est gardé égal à `title` pour les lecteurs de l'ancien catalogue. */
-/* Destinations secondaires : on y va depuis une autre scène (la plongée dans le Soleil depuis le Système solaire), elles
-   n'ont ni place dans l'atlas ni dans l'itinéraire du Voyage. `parent` : la destination d'où l'on vient et où l'on remonte. */
-const DESTINATIONS_SECONDAIRES = [
-  {
-    id: "soleil",
-    title: "Hélios",
-    shortTitle: "Hélios",
-    subtitle: "Le Soleil à sa vraie taille : 109 Terres de large",
-    gestureHint: "Glisse pour tourner • Pince pour approcher jusqu’aux granules • Double touche : couronne ou globe",
-    gestureShort: "Pince : approcher",
-    accent: "#fbbf24",
-    group: 4,
-    parent: "solar",
-  },
-];
 const NOMS_DESTINATIONS = {
   universe: "L’Univers observable",
   nebula: "La nébuleuse H II",
@@ -367,14 +361,12 @@ function creerMoteur(c, t, A) {
     H = 0,
     B = 0,
     j = performance.now(),
+    dernierGeste = j,
     T = 0,
     W = 0,
     m = 0,
     U = false,
-    V,
-    dort = false, // la page Terre est ouverte (ou se prépare) : plus aucun dessin
-    fin = 0, // définition imposée à la dernière image avant de dormir
-    dernierGeste = 0;
+    V;
   const J = new SonNappe(),
     C = new THREE.Scene(),
     y = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 2),
@@ -382,9 +374,9 @@ function creerMoteur(c, t, A) {
   let P = 0;
   const M = (f) =>
     ({
-      soleil: 0.38,
       solar: 0.41,
       fiction: 0.73,
+      fabrique: 0.41,
       lightspeed: 0.76,
       aurora: 0.45,
       stars: 0.36,
@@ -401,7 +393,7 @@ function creerMoteur(c, t, A) {
     })[f] ?? 0.36;
   function E() {
     ((o = c.clientWidth), (i = c.clientHeight));
-    let f = fin || Math.min(
+    let f = Math.min(
       u.getEffectiveDpr(),
       Math.sqrt((l === "high" ? 6e6 : l === "tablet" ? 83e4 : 24e5) / (o * i)),
     );
@@ -421,6 +413,7 @@ function creerMoteur(c, t, A) {
       type: ct.sortieLineaire ? THREE.HalfFloatType : THREE.UnsignedByteType,
       generateMipmaps: st,
       minFilter: st ? THREE.LinearMipmapLinearFilter : THREE.LinearFilter,
+      samples: ct.echantillons || 0, // anticrénelage matériel demandé par la scène (limbes et crêtes du système)
     });
     return {
       ctrl: ct,
@@ -434,6 +427,7 @@ function creerMoteur(c, t, A) {
   }
   function R(f) {
     f.ctrl.enTransition = !!(d && f === d);
+    f.ctrl.enVoyage = O;
     (n.setRenderTarget(f.rt),
       n.setClearColor(0, 0),
       f.ctrl.update(f.dt ?? 0.001, f.t, n),
@@ -463,14 +457,6 @@ function creerMoteur(c, t, A) {
       return;
     }
     (Z(f), (m = 0), (U = true), (!g || (ct && scenePrete(d))) && D());
-  }
-  // une scène peut demander d'aller ailleurs (touche sur le Soleil, bouton Plonger, Remonter) : { id, options: [[clé, valeur]…] }
-  function demander(dem) {
-    if (!dem) return;
-    if (dem.id === "terre") return TERRE.plonger(dem.date);
-    Q(dem.id);
-    const sc = (d || g).ctrl;
-    for (const [k, v] of dem.options || []) sc.setOption(k, v);
   }
   function nt(f) {
     ((H = borne(f, 0, DUREE_VOYAGE)), (O = true), (W = 0), (U = false), (m = 0));
@@ -553,39 +539,7 @@ function creerMoteur(c, t, A) {
       }
     }
   }
-  // la plongée vers la Terre (asteria-terre.js) : ce que le moteur fait pour elle
-  TERRE.relier({
-    toile: n.domElement,
-    reduit: () => MOUVEMENT_REDUIT,
-    // la scène tombe vers la planète (sens 1), la garde de près (0) ou la rend (-1) ; null : la scène redevient elle-même
-    chute(v) {
-      if (v && v.sens === 1) {
-        ((O = false), (I = true), (b = 1), (W = 0), (U = false), (m = 0), d?.dispose(), (d = null));
-        J.dormir();
-      }
-      g.ctrl.plongee?.(v);
-      T = 0;
-    },
-    // une dernière image, assez fine pour être agrandie `k` fois, puis plus rien ne tourne
-    figer(k) {
-      fin = Math.min(2.5, (window.devicePixelRatio || 1) * k, Math.sqrt(3e6 / (o * i)));
-      E();
-      fin = 0;
-      (R(g), (g.dirty = false), (K.a.value = g.rt.texture), (K.b.value = g.rt.texture), n.render(C, y));
-      dort = true;
-      cancelAnimationFrame(V);
-      verrouEveil?.release().catch(() => {});
-    },
-    reveiller(date) {
-      J.reveiller();
-      if (g.id === "solar") g.ctrl.setOption("date", date);
-      if (!dort) return;
-      ((dort = false), (j = 0), (T = 0), E(), cancelAnimationFrame(V), at(performance.now()));
-      veiller();
-    },
-  });
   function at(f) {
-    if (dort) return;
     V = requestAnimationFrame(at);
     let ct = j ? Math.min(1, (f - j) / 1e3) : 0;
     if (((j = f), document.hidden)) {
@@ -634,7 +588,7 @@ function creerMoteur(c, t, A) {
       (K.hd.value = g.rt.texture.generateMipmaps ? 1 : 0),
       (K.course.value = capDe(g.id)));
     const Bt = (v) =>
-      ["solar", "fiction", "eclipse", "aurora", "stars", "blackhole", "soleil"].includes(v)
+      ["solar", "fiction", "eclipse", "aurora", "stars", "blackhole", "fabrique"].includes(v)
         ? 1
         : 0;
     if (
@@ -653,7 +607,6 @@ function creerMoteur(c, t, A) {
         J.tint(H / DUREE_VOYAGE, m),
         J.gonfler(g.ctrl.sonEclat || 0),
         majMedia(),
-        TERRE.approche(!O && !d && g.id === "solar" && g.ctrl.view === "body" && g.ctrl.selectedId === "earth", f - dernierGeste, g.ctrl.date?.toISOString()),
         t({
           blend: m,
           id: g.id,
@@ -667,6 +620,7 @@ function creerMoteur(c, t, A) {
           avance: O ? H / DUREE_VOYAGE : ITINERAIRE.indexOf(g.id) >= 0 ? ITINERAIRE.indexOf(g.id) / (ITINERAIRE.length - 1) : -1,
           eclats: ECLATS,
           reduit: MOUVEMENT_REDUIT,
+          repos: (f - dernierGeste) / 1e3, // secondes sans toucher
           exposition: EXPOSITION_GLOBALE,
           telemetry: { ...g.ctrl.getTelemetry(), fps: u.getFps(), dpr: n.getPixelRatio() },
         })));
@@ -721,13 +675,13 @@ function creerMoteur(c, t, A) {
     (I || (p = performance.now() + 850), (W = B + 9), (T = 0), veiller());
   };
   document.addEventListener("visibilitychange", () => {
-    ((j = 0), J.setMuted(document.hidden || !I), (T = 0), document.hidden || dort || veiller());
+    ((j = 0), J.setMuted(document.hidden || !I), (T = 0), document.hidden || veiller());
   });
   const tt = gestesSurCanevas(n.domElement, {
       onDrag: (...f) => {
         (h(), g.ctrl.onDrag(...f));
       },
-      onPinch: (f) => g.ctrl.onPinch(f),
+      onPinch: (f, p) => g.ctrl.onPinch(f, p),
       onHoldChange: (f) => g.ctrl.onHoldChange(f),
       onTap: (f, ct) => {
         if (c.closest(".quiet")) {
@@ -735,24 +689,14 @@ function creerMoteur(c, t, A) {
           return;
         }
         (h(), g.ctrl.onTap?.(f, ct));
-        if (g.ctrl.demande) {
-          const dem = g.ctrl.demande;
-          g.ctrl.demande = null;
-          O || demander(dem);
-        }
       },
       onInteract: h,
     }),
-    // endormi, on ne redessine que si la toile est encore visible dans le hublot
-    kt = new ResizeObserver(() => {
-      E();
-      TERRE.redimensionner();
-      if (dort && TERRE.phase !== "ouverte") (R(g), n.render(C, y));
-    });
+    kt = new ResizeObserver(() => E());
   return (
     kt.observe(c),
     E(),
-    Q("universe", true),
+    Q("solar", true), // Astéria s'ouvre toujours chez nous
     (V = requestAnimationFrame(at)),
     {
       go: Q,
@@ -767,6 +711,10 @@ function creerMoteur(c, t, A) {
         ((MOUVEMENT_REDUIT = !!v), (T = 0));
       },
       seek: nt,
+      // la scène courante (page d'essai : bouton Mesurer)
+      scene: () => g?.ctrl,
+      // le retour d'Android, un cran à la fois : la scène dit si elle a reculé
+      reculer: () => (!O && !!g.ctrl.reculer?.() && ((T = 0), true)),
       play() {
         (H >= DUREE_VOYAGE && O ? (nt(0), (I = true)) : (I = !I), (T = 0));
       },
@@ -790,11 +738,6 @@ function creerMoteur(c, t, A) {
       cmd(f, ct) {
         g.ctrl.setOption(f, ct);
         h();
-        if (g.ctrl.demande) {
-          const dem = g.ctrl.demande;
-          g.ctrl.demande = null;
-          demander(dem);
-        }
       },
       quality(f) {
         l = f;

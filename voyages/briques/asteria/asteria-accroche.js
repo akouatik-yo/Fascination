@@ -12,9 +12,12 @@
    etat = { cam, centre, rayon, rotation (quaternion du corps), soleil (direction, repère monde), date, pxRayon, dt, qualite, reduit } */
 const GLOBE = (() => {
   const moteurs = new Map(), vus = new Map();
-  const PREPARER = 60, MONTRER = 120, ENTIER = 200, OUBLI = 60;
+  // seuils en pixels, réglés sur la hauteur de l'écran (échelle) : à la distance où une touche nous pose, le détail est entier
+  let PREPARER = 60, MONTRER = 95, ENTIER = 130;
+  const OUBLI = 60;
   return {
-    PREPARER, MONTRER, ENTIER, OUBLI,
+    get PREPARER() { return PREPARER; }, get MONTRER() { return MONTRER; }, get ENTIER() { return ENTIER; }, OUBLI,
+    echelle(h) { PREPARER = Math.max(34, h * 0.09); MONTRER = Math.max(46, h * 0.145); ENTIER = Math.max(66, h * 0.2); },
     offrir(id, moteur) { moteurs.set(id, moteur); },
     de(id) { return moteurs.get(id) || null; },
     liste() { return [...moteurs.keys()]; },
@@ -25,9 +28,9 @@ const GLOBE = (() => {
       let v = vus.get(id);
       if (!v) vus.set(id, (v = { demande: false, loin: 0, fondu: 0, visible: false }));
       if (etat.pxRayon >= PREPARER) {
-        v.loin = 0;
-        if (!v.demande) { v.demande = true; m.preparer(); }
-      } else if (v.demande && (v.loin += etat.dt) > OUBLI) {
+        v.loin = 0; v.garde = false;
+        if (!v.demande) this.preparer(id);
+      } else if (v.demande && !v.garde && (v.loin += etat.dt) > OUBLI) {
         m.oublier(); v.demande = false; v.loin = 0; v.fondu = 0; v.visible = false;
         return 0;
       }
@@ -39,6 +42,29 @@ const GLOBE = (() => {
       else if (v.visible) { v.visible = false; m.cacher(); }
       return v.fondu;
     },
+    /* Prépare un astre d'avance (la Terre, une fois l'ouverture passée) : gardé jusqu'à ce qu'un autre grand terrain soit demandé. */
+    avance(id) {
+      if (!moteurs.has(id) || vus.get(id)?.demande) return;
+      this.preparer(id); vus.get(id).garde = true;
+    },
+    /* Un seul grand terrain en mémoire graphique (reconnu à `metres`), ou deux : la Terre et la Lune. */
+    preparer(id) {
+      const m = moteurs.get(id);
+      let v = vus.get(id);
+      if (!v) vus.set(id, (v = { demande: false, loin: 0, fondu: 0, visible: false }));
+      if (m.metres) for (const [autre, a] of vus)
+        if (autre !== id && a.demande && moteurs.get(autre)?.metres && !(/^(earth|moon)$/.test(id) && /^(earth|moon)$/.test(autre))) this.oublier(autre);
+      v.demande = true; v.loin = 0; m.preparer();
+    },
+    oublier(id) {
+      const v = vus.get(id);
+      if (!v?.demande) return;
+      const m = moteurs.get(id);
+      if (v.visible) m.cacher();
+      m.oublier(); Object.assign(v, { demande: false, garde: false, loin: 0, fondu: 0, visible: false });
+    },
+    // un astre inventé qu'on ne reverra pas (la Fabrique change de système)
+    retirer(id) { this.oublier(id); vus.delete(id); moteurs.delete(id); },
     toutOublier() { for (const [id, v] of vus) if (v.demande) moteurs.get(id)?.oublier(); vus.clear(); },
   };
 })();

@@ -339,6 +339,32 @@ const SOURCES_GENERALES = [
     pied: "Cartes réduites ou réencodées en WebP.",
   },
   {
+    titre: "Mondes vus de près",
+    note: "Reliefs exagérés, détail le plus fin inventé. Ce que les sondes ont mal vu (lunes glacées sans altimétrie, faces cachées de Pluton, Charon, Triton et des lunes d’Uranus, Déimos) est complété par l’atelier.",
+    lignes: [
+      { nom: "Terre : relief et fonds marins", credit: "ETOPO 2022, NOAA National Centers for Environmental Information", lien: "doi.org/10.25921/fd45-gt74" },
+      { nom: "Terre : couleurs, villes la nuit, nuages", credit: "NASA Blue Marble Next Generation, Black Marble, VIIRS. We acknowledge the use of imagery provided by services from NASA’s Global Imagery Browse Services (GIBS), part of NASA’s Earth Science Data and Information System (ESDIS).", lien: "earthdata.nasa.gov/gibs" },
+      { nom: "Terre : massifs en détail", credit: "Terrain Tiles (Mapzen, Tilezen) et leurs sources : Copernicus EU-DEM, Kartverket, INEGI, USGS, SRTM…", lien: "github.com/tilezen/joerd/blob/master/docs/attribution.md" },
+      { nom: "Terre : rivages, fleuves et noms", credit: "Natural Earth, domaine public", lien: "www.naturalearthdata.com" },
+      { nom: "Lune", credit: "NASA, LRO : LOLA et LROC (Arizona State University), NASA GSFC Scientific Visualization Studio", lien: "svs.gsfc.nasa.gov/4720" },
+      { nom: "Mars", credit: "Viking et MOLA : NASA, USGS Astrogeology, Goddard" },
+      { nom: "Mercure", credit: "MESSENGER : NASA, Johns Hopkins APL, Arizona State University, Carnegie, USGS" },
+      { nom: "Vénus", credit: "Magellan : NASA/JPL, PDS Geosciences ; topographie de P. Ford, G. Pettengill et collègues" },
+      { nom: "Io, Europe, Ganymède, Callisto", credit: "Voyager et Galileo : NASA/JPL, USGS (B. Archinal et collègues)" },
+      { nom: "Lunes de Saturne", credit: "Cassini : NASA/JPL-Caltech, Space Science Institute, Lunar and Planetary Institute ; relief d’Encelade : M. Bland et collègues, USGS" },
+      { nom: "Lunes d’Uranus et Triton", credit: "Voyager 2 : NASA/JPL-Caltech ; P. Schenk (Triton)" },
+      { nom: "Pluton et Charon", credit: "New Horizons : NASA, Johns Hopkins APL, SwRI, LPI" },
+      { nom: "Cérès", credit: "Dawn : NASA/JPL-Caltech, UCLA, MPS, DLR, IDA" },
+      { nom: "Phobos", credit: "Mars Express : ESA, DLR, FU Berlin" },
+      { nom: "Jupiter et bandes de Saturne", credit: "télescope Hubble, programme OPAL (NASA, ESA, A. Simon, M. Wong, STScI), CC BY 4.0, cartes modifiées", lien: "doi.org/10.17909/T9G593" },
+      { nom: "Anneaux de Saturne", credit: "Cassini, UVIS et ISS (NASA/JPL, SSI, LASP), PDS Ring-Moon Systems Node" },
+      { nom: "Positions des sondes, planètes naines et comètes", credit: "NASA/JPL Solar System Dynamics (Horizons, SBDB)", lien: "ssd.jpl.nasa.gov" },
+      { nom: "Voie lactée", credit: "Deep Star Maps 2020, NASA GSFC Scientific Visualization Studio ; Gaia DR2 : ESA/Gaia/DPAC", lien: "svs.gsfc.nasa.gov/4851" },
+      { nom: "Étoiles", credit: "Bright Star Catalogue, 5e édition (D. Hoffleit, W. Warren)" },
+    ],
+    pied: "Hubble OPAL : CC BY 4.0 (creativecommons.org/licenses/by/4.0/).",
+  },
+  {
     titre: "Hélios, le Soleil vivant",
     lignes: [
       {
@@ -612,12 +638,13 @@ const VIGNETTES = {
   fiction: VIGNETTE_FICTION,
   halley: VIGNETTE_HALLEY,
   solar: VIGNETTE_SOLAR,
+  fabrique: typeof VIGNETTE_FABRIQUE === "undefined" ? VIGNETTE_FICTION : VIGNETTE_FABRIQUE,
   eclipse: VIGNETTE_ECLIPSE,
   aurora: VIGNETTE_AURORA,
 };
 const deuxChiffres = (c) => String(Math.floor(c)).padStart(2, "0");
 const minutesSecondes = (c) => deuxChiffres(c / 60) + ":" + deuxChiffres(c % 60);
-const destination = (c) => DESTINATIONS.find((t) => t.id === c) || DESTINATIONS_SECONDAIRES.find((t) => t.id === c);
+const destination = (c) => DESTINATIONS.find((t) => t.id === c);
 
 // ── réglages mémorisés (le stockage peut manquer ou refuser : tout passe par try)
 const CLE_REGLAGES = "asteria.reglages";
@@ -711,7 +738,6 @@ const PanneauSoleil = ({ s, A }) => {
           h(Puce, { actif: !couche, onClick: () => A("layer", "conventions"), children: "Conventions de lecture" }),
         ],
       }),
-    h(Puce, { ton: "ambre", actif: true, onClick: () => A("remonter", true), children: [h(ICONES_UI["navigation"], {}), "Remonter vers le Système solaire"] }),
   ], "soleil");
 };
 // Les réglages propres à chaque destination (légèrement regroupés : une ligne = un geste)
@@ -731,7 +757,6 @@ const PanneauScene = ({ activeScene: c, telemetry: t, onCommand: A }) => {
   return h("div", {
     className: "reglages-scene",
     children: [
-      c === "soleil" && t.soleil && h(PanneauSoleil, { s: t.soleil, A }),
       c === "universe" &&
         t.universe &&
         Panneau([
@@ -995,8 +1020,10 @@ const PanneauScene = ({ activeScene: c, telemetry: t, onCommand: A }) => {
             "entre petit",
           ),
         ]),
-      (c === "solar" || c === "fiction") &&
-        t.solar &&
+      c === "fabrique" && typeof PanneauFabrique === "function" && h(PanneauFabrique, { s: t, A }),
+      // le Soleil choisi : ses propres réglages (lumières, coupe, éruptions)
+      t.soleil && h(PanneauSoleil, { s: t.soleil, A: (cle, v) => A("soleil:" + cle, v) }),
+      t.solar &&
         Panneau([
           Ligne([
             h("label", {
@@ -1070,25 +1097,17 @@ const PanneauScene = ({ activeScene: c, telemetry: t, onCommand: A }) => {
               onClick: () => A("systemView", true),
               children: [h(ICONES_UI["orbit"], {}), "Vue système"],
             }),
-            t.solar.systemId === "solar" &&
-              t.solar.selectedBodyKind === "star" &&
+            t.solar.missions !== undefined &&
               h(Puce, {
-                titre: "Plonger dans le Soleil vivant",
-                actif: true,
-                ton: "ambre",
-                onClick: () => A("plonger", true),
-                children: [h(ICONES_UI["zap"], {}), "Plonger dans le Soleil"],
+                actif: t.solar.missions,
+                onClick: () => A("missions", !t.solar?.missions),
+                children: [t.solar.missions ? h(ICONES_UI["eye"], {}) : h(ICONES_UI["eye-off"], {}), "Missions"],
               }),
-            TERRE.disponible &&
-              t.solar.systemId === "solar" &&
-              t.solar.selectedBodyId === "earth" &&
-              h(Puce, {
-                titre: "Plonger vers la Terre vivante",
-                actif: true,
-                ton: "ambre",
-                onClick: () => A("plongerTerre", true),
-                children: [h(ICONES_UI["zap"], {}), "Plonger vers la Terre"],
-              }),
+            h(Puce, {
+              actif: t.solar.noms,
+              onClick: () => A("noms", !t.solar?.noms),
+              children: [t.solar.noms ? h(ICONES_UI["eye"], {}) : h(ICONES_UI["eye-off"], {}), "Noms"],
+            }),
             h(Puce, {
               titre: "Changer le mode d’échelle",
               onClick: () => A("scaleMode", t.solar?.scaleMode === "compressed" ? "linear" : "compressed"),
@@ -1140,7 +1159,7 @@ function BoutonIcone({ label: c, click: t, children: A, active: n = false }) {
 function PanneauInstruments({ s: c, api: t }) {
   const A = c.telemetry,
     n = A.alt,
-    p = A.solar && trouverCorps(SYSTEMES[c.id], A.solar.selectedBodyId),
+    p = A.solar && { name: A.solar.selectedBodyName, radiusKm: A.solar.bodyRadiusKm, description: A.solar.description, engin: A.solar.selectedBodyKind === "probe" },
     champ = (cle, libelle, valeur, min = 0, max = 1, pas = 0.002) =>
       h("label", {
         className: "champ",
@@ -1159,9 +1178,7 @@ function PanneauInstruments({ s: c, api: t }) {
       p &&
         note([
           h("b", { children: p.name }),
-          " · ",
-          p.radiusKm.toLocaleString("fr-FR"),
-          " km de rayon",
+          p.engin ? "" : " · " + p.radiusKm.toLocaleString("fr-FR") + " km de rayon",
           h("br", {}),
           p.description,
         ]),
@@ -1332,7 +1349,7 @@ function Console() {
     reprise = etat.reprise,
     moteur = etat.moteur,
     reglages = etat.reglages,
-    id = sortie?.id || "universe",
+    id = sortie?.id || "solar",
     dest = destination(id),
     rang = DESTINATIONS.indexOf(dest) >= 0 ? DESTINATIONS.indexOf(dest) : DESTINATIONS.findIndex((x) => x.id === dest.parent),
     voyage = sortie?.travel,
@@ -1386,14 +1403,14 @@ function Console() {
     };
   }
   // les étiquettes cliquables de la scène (sans se chevaucher)
-  const candidates = tele?.solar?.view === "system" ? tele.solar.labels : tele?.universe?.showSurveys ? tele.universe.labels : [],
+  const candidates = tele?.solar ? tele.solar.labels.filter((l) => tele.solar.view === "system" || !l.selected) : tele?.universe?.showSurveys ? tele.universe.labels : [],
     pins = [];
   for (const R of candidates || [])
     R.y > 0.16 &&
       R.y < 0.79 &&
       R.x > 0.06 &&
       R.x < 0.94 &&
-      !pins.some((Z) => Math.abs(R.x - Z.x) * L < 130 && Math.abs(R.y - Z.y) * HH < 48) &&
+      !pins.some((Z) => !tele.solar && Math.abs(R.x - Z.x) * L < 130 && Math.abs(R.y - Z.y) * HH < 48) &&
       pins.push(R);
 
   const suivante = DESTINATIONS[(rang + 1) % DESTINATIONS.length];
@@ -1407,7 +1424,9 @@ function Console() {
         : dest.title;
   const sousTitre =
     tele?.solar?.view === "body"
-      ? tele.solar.bodyRadiusKm.toLocaleString("fr-FR") + " km de rayon  ·  " + (tele.solar.parentName || tele.solar.systemName)
+      ? tele.solar.selectedBodyKind === "probe"
+        ? tele.solar.description
+        : tele.solar.bodyRadiusKm.toLocaleString("fr-FR") + " km de rayon  ·  " + (tele.solar.parentName || tele.solar.systemName)
       : dest.subtitle;
   const imgBoussole = typeof IMG_INSTRUMENT_BOUSSOLE !== "undefined" ? IMG_INSTRUMENT_BOUSSOLE : IMG_CADRAN_BOUSSOLE;
   const imgAstrolabe = typeof IMG_INSTRUMENT_ASTROLABE !== "undefined" ? IMG_INSTRUMENT_ASTROLABE : IMG_CADRAN_ASTROLABE;
@@ -1437,6 +1456,7 @@ function Console() {
     contemplation ? "quiet" : "",
     cadre ? "cadre-image" : "cadre-leger",
     voyage ? "en-voyage" : "",
+    tele?.solar && !voyage && !panneau && sortie.repos > 6 ? "au-repos" : "",
     panneau ? "avec-" + panneau : "",
     L > HH ? "paysage" : "portrait",
     L < 700 ? "etroit" : "large",
@@ -1474,8 +1494,9 @@ function Console() {
                   !panneau &&
                   pins.map((R) =>
                     h("button", {
-                      className: "repere",
-                      style: { left: R.x * 100 + "%", top: R.y * 92 + "%", opacity: R.opacity },
+                      className: "repere" + (tele.solar ? " astre" : ""),
+                      "data-astre": R.id,
+                      style: { left: R.x * 100 + "%", top: tele.solar ? R.y * (HH - rep.scene) + "px" : R.y * 92 + "%", opacity: R.opacity },
                       onClick: () => (tele.solar ? moteur.cmd("selectBody", R.id) : ouvrir("instruments")),
                       children: R.name,
                       key: R.id,
@@ -1682,7 +1703,7 @@ function Console() {
                     children: [
                       h("div", { className: "ombre " + panneau, onClick: fermer }),
                       h("article", {
-                        className: panneau + (panneau === "instruments" && id === "soleil" ? " soleil-feuille" : ""),
+                        className: panneau + (panneau === "instruments" && tele.soleil ? " soleil-feuille" : ""),
                         role: "dialog",
                         "aria-label":
                           panneau === "atlas" ? "Atlas de navigation" : panneau === "carnet" ? "Carnet de bord" : dest.title,
@@ -1764,15 +1785,7 @@ function Console() {
                             : panneau === "instruments"
                               ? h(PanneauInstruments, {
                                 s: sortie,
-                                api: {
-                                  ...moteur,
-                                  // la plongée quitte le Voyage : on note l'instant pour le reprendre
-                                  cmd: (k, v) => {
-                                    (k === "plonger" || k === "plongerTerre") && voyage && changer("reprise")(sortie.time);
-                                    k === "plongerTerre" && fermer();
-                                    moteur.cmd(k, v);
-                                  },
-                                },
+                                api: moteur,
                               })
                               : h(Carnet, { sortie, reglages, regler, onglet: etat.carnet, repartir: () => {
                                   changer("reprise")(0);
@@ -2030,10 +2043,10 @@ function demarrer() {
   // le retour (Android, languette de la boutique) ferme d'abord le panneau ouvert, puis sort de la contemplation
   if (window.SOCLE && window.SOCLE.retour) {
     window.SOCLE.retour.ajouter(() => {
-      if (TERRE.reculer()) return true;
       if (etat.panneau) { changer("panneau")(""); return true; }
-      if (etat.sortie && etat.sortie.id === "soleil" && etat.moteur) { etat.moteur.cmd("remonter", true); return true; }
       if (etat.contemplation) { changer("contemplation")(false); return true; }
+      // puis la scène recule d'un cran : du sol au globe, de la lune à sa planète, de l'astre au système
+      if (etat.moteur && etat.moteur.reculer()) return true;
       return false;
     });
   }
@@ -2050,7 +2063,7 @@ function demarrer() {
     changer("sansWebgl")(true);
   }
   document.addEventListener("fullscreenchange", () => changer("pleinEcran")(!!document.fullscreenElement));
-  window.addEventListener("keydown", (Z) => (TERRE.phase ? Z.key === "Escape" && TERRE.reculer() : etat.clavier && etat.clavier(Z)));
+  window.addEventListener("keydown", (Z) => etat.clavier && etat.clavier(Z));
   window.addEventListener("resize", () => {
     etat.largeur = window.innerWidth;
     etat.hauteur = window.innerHeight;

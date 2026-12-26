@@ -1,0 +1,30 @@
+# La Murmuration
+
+Globale `MU`, scripts classiques, hors ligne, WebGL 2, paysage. Base : une page reçue, gardée et améliorée. Contrat : `CONTRAT.md`.
+
+## Construire
+```
+node construire.mjs                          # murmuration-autonome.html
+node ../attente/autonomes.mjs murmuration    # pose l'écran d'attente (à relancer après chaque construire)
+```
+`index.html` ne suffit pas en `file://` (images refusées par WebGL). Boutique : `futur:murmurations` ouvert par `notes.json` (`ouvre`).
+
+## Fichiers
+| Fichier | Rôle |
+|---|---|
+| `mu-moteur.js` | la page reçue (three r170, simulation, musée, laboratoire, néon), retouches marquées `/* MU */` |
+| `mu-soie.js` | la nuée lointaine du marais |
+| `mu-etourneau.js` | l'étourneau en volume |
+| `mu-verger.js`, `mu-pre.js` | verger de juin (imitateurs, épouvantail), pré d'automne |
+| `mu-sons.js` | sons calculés (muet au départ) |
+| `mu-vol.js` | « Voler avec eux » et le passage au-dessus de la rive (toutes les 1 à 2 minutes sans toucher) |
+| `mu-journee.js` | « Une journée » (4 min 10 environ, un toucher rend la main) |
+| `mu-mesure.js` | « Mesurer » : neuf situations, 80 s, une capture |
+
+## À savoir
+- En vol, les voisins proches sont une escorte de 24 étourneaux de `mu-etourneau.js` ; les oiseaux du moteur à moins de 3,2 m sont masqués (`MU.tropPres`). La pose n'est pas raccordée oiseau par oiseau.
+- Le passage sur la rive déplace l'œil sous la nuée : le paysage étant à l'infini, on la voit venir à soi.
+- Le faucon reste celui du moteur (petit, vu de la rive).
+
+## Restes
+Menus, textes et aide reportés ; à 844 × 390 le titre passe sous la barre des lieux. Vitesse réelle à mesurer sur la tablette.

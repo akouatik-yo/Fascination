@@ -162,6 +162,7 @@
         vide = t + 7.5; attentes = {};
         return joue('envolMasse', { gain: borne(0.6 + n / 250, 0.6, 1), priorite: 4, vitesse: 1 });
       }
+      if (nom === 'survol') { joue('passageD', { gain: 0.7, priorite: 3, vitesse: 0.92 }); return joue('passageG', { gain: 0.6, priorite: 3, delai: 2.2, vitesse: 1.05 }); }
       if (nom === 'clap') return joue('clap', { gain: 0.55 });
       if (nom === 'pose') return joue('pose', { gain: 0.25, pan });
       if (nom === 'cerise') { joue('tk', { gain: 0.45, pan }); if (alea() < 0.5) joue('noyau', { gain: 0.35, pan, delai: 1.4 + alea() * 0.8 }); return; }
@@ -199,12 +200,12 @@
       const N = MU.nuee && MU.nuee(), cam = MU.camera;
       if (!N || !N.n || !cam) return;
       const e = cam.matrixWorld.elements; let pres = 0, cote = 0, n = 0;
-      for (let k = 0; k < N.n; k += 23) if (!N.rest[k]) { const x = N.x[k] - e[12], y = N.y[k] - e[13], z = N.z[k] - e[14], r2 = x * x + y * y + z * z, w = 1 / (1 + r2 * 0.0018); pres += w; cote += w * (x * e[0] + y * e[1] + z * e[2]) / Math.sqrt(r2 + 1); n++; }
+      for (let k = 0; k < N.n; k += 23) if (!N.rest[k]) { const x = N.x[k] - e[12], y = N.y[k] - e[13], z = N.z[k] - e[14], r2 = x * x + y * y + z * z, w = 1 / (1 + r2 * 0.00022); pres += w; cote += w * (x * e[0] + y * e[1] + z * e[2]) / Math.sqrt(r2 + 1); n++; }
       if (!n) return;
       pres /= n; cote /= pres * n || 1;
       if (avant && t - dernierPassage > 5) {
         const balaie = Math.abs(cote - avant.cote) > 0.025, approche = pres > avant.pres * 1.012;
-        if ((balaie || approche) && pres > 0.04) { dernierPassage = t; joue(cote > avant.cote ? 'passageD' : 'passageG', { gain: borne(0.2 + pres * 1.1, 0.2, 0.65) * sourd, vitesse: 0.9 + 0.2 * alea() }); }
+        if ((balaie || approche) && pres > 0.1) { dernierPassage = t; joue(cote > avant.cote ? 'passageD' : 'passageG', { gain: borne(0.1 + pres * 0.8, 0.2, 0.65) * sourd, vitesse: 0.9 + 0.2 * alea() }); }
       }
       avant = { pres, cote };
       if (bientot('appel', t, 0.9, 3)) joue('appel', { gain: 0.1 * sourd, pan: borne(cote * 1.5 + alea() - 0.5, -1, 1), bus: 'loin', vitesse: N.sea ? 1.35 : 1 });
@@ -222,5 +223,5 @@
   const S = creer() || { activer: () => false, basculer: () => false, actif: false, imiter: () => null, enveloppe: () => 0, reste: () => 0, duree, mesures: () => null };
   Object.assign(S, { creer, recettes: RECETTES, imitations: IMITATIONS, NOMS, GORGE, T_GORGE });
   MU.sons = S;
-  if (S.entendre && MU.ecouter) for (const n of ['lieu', 'envol', 'chant', 'pose', 'clap', 'cerise', 'soir', 'coucher']) MU.ecouter(n, (d) => S.entendre(n, d));
+  if (S.entendre && MU.ecouter) for (const n of ['lieu', 'envol', 'chant', 'pose', 'clap', 'cerise', 'soir', 'coucher', 'survol']) MU.ecouter(n, (d) => S.entendre(n, d));
 })(typeof window !== 'undefined' ? window : globalThis);

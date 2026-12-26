@@ -21455,8 +21455,8 @@ THE SOFTWARE.
  float stream=abs(sin(.134*p.x+1.49*sin(.082*p.y)+islands*3.1));
  float reeds=smoothstep(.15,.23,stream+.54*(islands-.54))*smoothstep(.36,.43,islands);
  float rush=grain(p*vec2(3.2,1.67)+.13*sin(time+p.y));
- vec3 grass=mix(vec3(.26,.177,.095),vec3(.735,.52,.245),clamp(.65*rush+.45*grain(p*.46),0.,1.));
- vec3 channel=mix(vec3(.38,.435,.514),vec3(.93,.68,.44),.17+.54*grain(p*.032));
+ vec3 grass=mix(vec3(.052,.036,.03),vec3(.19,.12,.07),clamp(.65*rush+.45*grain(p*.46),0.,1.));
+ vec3 channel=mix(vec3(.17,.14,.22),vec3(.50,.29,.24),.17+.54*grain(p*.032));
  channel+=.034*sin(5.1*p.y+sin(p.x*.62)+time*1.74)+.05*grain(p*vec2(1.,4.));
  return mix(channel,grass,reeds);
  }
@@ -21763,6 +21763,7 @@ THE SOFTWARE.
     muRegard(n); /* MU */
     (Qe.position.copy(ct),
       Qe.lookAt(Mt),
+      MU.roulis && Qe.rotateZ(MU.roulis) /* MU */,
       (Qe.zoom = muVue && !Rt ? muVue.zoom : $e * (!Rt && ze < 0 && Ot > 0 ? 1 - (0.69 * Ot) / 1.42 : 1)),
       Qe.updateProjectionMatrix(),
       Qe.updateMatrixWorld(),
@@ -22653,7 +22654,7 @@ ${Gu}</pre></details>`;
       (Ut.render(e), Na++ % 3 === 0 && dc(N, Qe, !1), requestAnimationFrame(Ec));
       return;
     }
-    if ((qv(), !St && !pn)) for (Dt += e * (Rs ? 0.2 : 1); Dt >= Bt && !Rt; ) (N.step(), (Dt -= Bt), Hv());
+    if ((qv(), !St && !pn)) for (Dt += e * (Rs ? 0.2 : 1) * (MU.ralenti || 1) /* MU : le ralenti du faucon */; Dt >= Bt && !Rt; ) (N.step(), (Dt -= Bt), Hv());
     (Rt && tr && Hn((Vn + e * 3) % (_t.frames.length - 1)), muApres(e) /* MU */, rf(e));
     let t = St ? [N.sea, N.t, N.tick, N.n, N.hour, ze, N.fal.mode, tt, ot, $e, Qe.zoom, ...ct, ...Mt].join("/") : null;
     ((!St || t !== Jr || n - Fa > 750) && Kr(), (Jr = t), $v(n));
@@ -22675,6 +22676,7 @@ ${Gu}</pre></details>`;
     let voir = (n, t, x, y, z, k) => {
       let e = tf.set(N.x[n] + N.u[n] * Dt + x, N.y[n] + N.v[n] * Dt + y, N.z[n] + N.w[n] * Dt + z);
       if (!Lt.style.value && N.sea && t < 15 && N.y[n] < 8 && ct.y > 0.1) Ku.push(N, n, Dt, x, y, z, k);
+      if (MU.tropPres && t < MU.tropPres && !N.sea) return; /* MU : en vol, l'escorte de mu-vol.js tient la place des plus proches */
       e.project(Qe);
       if (
         (!Rt && ze >= 0 && (n !== ze || k) && t * $e < ct.distanceTo(Mt) + 0.14 && (t * $e < 0.62 || k || Math.hypot(e.x * Qe.aspect, e.y) < 0.6 + 0.38 / t)) ||

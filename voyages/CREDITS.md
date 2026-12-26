@@ -508,3 +508,6 @@ Photographies réelles, domaine public, Centers for Disease Control and Preventi
 
 ## Les bulles, « La peau du ciel » (26/12/2026)
 Images générées par l’outil en ligne de commande d’OpenAI (compte du commanditaire) : `briques/bulles/images/fenetre.webp` (atelier au premier rayon du matin), `t2-ombre.jpg` (détail de la même), `f2-lumiere.webp` (jardin clair et flou), `panorama.webp` (atelier à 360 degrés, pour les reflets), `etabli`, `sculptures`, `givre`, `bain` ; écran d’attente `briques/attente/images/at-bulles.webp`. Module créé par l’atelier des briques d’après l’idée d’un duel arena.ai, sans son code. Couleurs du film : fonctions CIE 1931 approchées d’après Wyman, Sloan et Shirley (JCGT, 2013).
+
+## La Murmuration (26/12/2026)
+Module parti d’une page reçue d’une comparaison sur arena.ai (nuée, musée, laboratoire, néon), gardée et améliorée. Bibliothèques incluses dans son code, sous licence MIT (textes conservés dans `briques/murmuration/mu-moteur.js`) : three.js r170 (three.js authors), fflate (Arjun Barrett), Tween.js (Tween.js authors, équations de Robert Penner). Images générées par l’outil en ligne de commande d’OpenAI (compte du commanditaire) : voir `IMAGES-GENEREES.md`. Sons calculés par le code.

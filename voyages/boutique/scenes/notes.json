@@ -132,7 +132,9 @@
     "texte": "Sous la cloche, le cristal a fini de pousser. Il t'emmène dans une cabane sous la neige, où un flocon grandit, la vitre givre et des cailloux attendent qu'on les ouvre."
   },
   "futur:murmurations": {
-    "texte": "Il dort encore… Les oiseaux de fer-blanc rêvent de voler tous ensemble."
+    "titre": "La Murmuration",
+    "ouvre": "murmuration",
+    "texte": "Les oiseaux de fer-blanc se sont réveillés : au-dessus du marais, des milliers d'étourneaux dessinent le soir. Vole avec eux, secoue l'épouvantail du verger, ou regarde passer une journée entière."
   },
   "ruche": {
     "titre": "Ruche",

@@ -23,3 +23,6 @@ L'original arrive dans `~/.codex/generated_images/<id>/`, la copie demandée dan
 
 ## Constat du 17/12/2026
 Avec `--sandbox workspace-write`, l'outil peut lancer des commandes dans le dossier de la série et retouche parfois lui-même l'image déposée (étirement, raccord en miroir), malgré la consigne. Toujours garder l'original (`~/.codex/generated_images/…` ou copie `source-originale.png`) et faire le post-traitement chez nous. Consommation de la série Astéria : 10 générations.
+
+## La Murmuration (26/12/2026)
+Outil en ligne de commande d’OpenAI (compte du commanditaire), consignes résumées : `briques/murmuration/images/` — `marais` (marais au couchant), `plage` (estran au couchant), `pre` et `touffes` (pré d’automne, herbes détourables), `verger`, `cerisier`, `branche`, `feuillage`, `flou` (verger de juin), `objets` (cerises, fleurs, panier), `epouvantail`, `chapeau`, `etourneau` (planche des plumages) ; écran d’attente `briques/attente/images/at-murmuration.webp` (auberge des étourneaux dans un grand arbre, au bord de l’eau).

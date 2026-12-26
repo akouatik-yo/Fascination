@@ -95,13 +95,15 @@ MU.creerSoie = function (T, scene, uniformes, capacite) {
     g.setAttribute(nom, a);
     return a;
   });
-  const U = { ...uniformes, foyer: { value: 1000 }, loupe: { value: 1 }, suite: { value: 1 }, ecran: { value: new T.Vector2(1, 1) } };
+  MU.TROUS = { trou: [new T.Vector4(), new T.Vector4()], anneau: [new T.Vector2(), new T.Vector2()] };
+  const U = { ...uniformes, trou: { value: MU.TROUS.trou }, anneau: { value: MU.TROUS.anneau }, foyer: { value: 1000 }, loupe: { value: 1 }, suite: { value: 1 }, ecran: { value: new T.Vector2(1, 1) } };
   const mat = (miroir) => new T.ShaderMaterial({
     uniforms: U, transparent: !0, depthWrite: !1,
     vertexShader: `
  uniform float sea,time,style,night,power,foyer,loupe,suite;uniform vec2 ecran;
  attribute vec4 lieu,vol,aile;
  varying vec2 q,ga,gb,ta,tb,ep;varying vec4 teinte;varying vec3 monde;
+ uniform vec4 trou[2];uniform vec2 anneau[2];
  ${MU.GLSL_JOUR}
  void main(){
  float k=position.z,s=lieu.w,opac=1.;
@@ -113,6 +115,15 @@ MU.creerSoie = function (T, scene, uniformes, capacite) {
  vec2 cap=normalize(vol.xz+.00001);
  P+=vec3(p.x*cap.x-p.y*cap.y,.3*L*(h.z+.35*sin(time*.8+60.*h.z)),p.x*cap.y+p.y*cap.x);
  P.y=max(P.y,.25);}
+ /* les trous (faucon, doigt) : vus de l'œil, la nuée se fend autour et se tasse sur le bord ; une bande sombre s'en éloigne */
+ float bande=0.;
+ for(int j=0;j<2;j++){
+ float H=trou[j].w,A=anneau[j].y;if(H<.05&&A<.02)continue;
+ vec3 axe=trou[j].xyz-cameraPosition;float loinT=max(1.,length(axe));axe/=loinT;
+ vec3 rel=P-cameraPosition;float z=max(.1,dot(rel,axe));vec3 perp=rel-axe*z;float ech=z/loinT,d0=length(perp)/ech;
+ vec3 dehors=d0>.01?normalize(perp):normalize(cross(axe,vec3(0,1,0)));
+ if(H>.05){float d1=mix(sqrt(d0*d0+H*H*(1.+.5*fract(s*13.7+k*.31))),d0,smoothstep(1.7*H,3.4*H,d0));P+=dehors*(d1-d0)*ech;}
+ float e1=(d0-anneau[j].x)/3.2;bande=max(bande,A*exp(-e1*e1));}
  vec3 r=normalize(cross(f,vec3(0,1,0))),up=cross(r,f);
  float dist0=distance(P,cameraPosition),des=smoothstep(6.,25.,dist0);
  float roll=aile.y+(sea>.5?.55:.16)*des*sin(time*(1.1+s*1.5)+s*97.+k*2.3);
@@ -121,7 +132,8 @@ MU.creerSoie = function (T, scene, uniformes, capacite) {
  float d=distance(P,cameraPosition),e=MU_ECHELLE;
  /* l'onde d'agitation : de longues bandes où les oiseaux s'inclinent ensemble et montrent toute l'aile ; la nappe y devient presque noire */
  float onde=sea>.5?0.:smoothstep(.0,1.,sin(.026*P.x+.105*P.z-.06*P.y-.9*time+1.3*sin(.047*P.x+.17*time)))*smoothstep(35.,90.,d);
- e*=1.+.32*onde;
+ onde=max(onde,bande);
+ e*=1.+.32*onde+.35*bande;
  ${miroir ? 'P.y=-P.y;f.y=-f.y;r.y=-r.y;up.y=-up.y;d=distance(P,cameraPosition);' : ''}
  vec4 vue=viewMatrix*vec4(P,1.);
  float m=foyer/max(.1,-vue.z)*e;

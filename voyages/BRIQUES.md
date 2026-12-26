@@ -633,3 +633,9 @@ Un labo en 3D dessiné au trait, en un seul contexte WebGL. Il remplace dans la 
 - **Toile prêtée** (`pc-prise.js`) : un moteur écrit pour son propre canevas WebGL dessine dans une texture de la scène, sans le savoir ; compilation sans figer. **Où la réutiliser** : faire entrer n’importe quel ancien module dans un décor 3D.
 - **Étuve** (`pc-etuve.js`, `pc-cultures.js`) : portes vitrées, clayettes, temps accéléré, cultures calculées en travailleur et pièces déjà à leur âge dès la première image (`cuire-etuve.mjs`). **Où la réutiliser** : serre, cave d’affinage, couveuse.
 - **Commandes au doigt** (`pc-commandes.js`) : prendre un point d’une pièce 3D (molette, manche, boule, tirette) et la tourner, quelle que soit la vue. **Où les réutiliser** : appareils du Graveur, cadrans, tableaux de bord.
+
+## La Murmuration (`briques/murmuration/`)
+- **Étourneau en volume** (`mu-etourneau.js`) : peau modelée sur des silhouettes peintes, trois plumages, gestes (marche, picore, chante, vol, atterrit), instancié. **Où le réutiliser** : tout oiseau proche d’une scène de nature.
+- **Nuée en grains** (`mu-soie.js`) : quatre accompagnateurs par oiseau simulé, 28 000 points lus comme une soie. **Où la réutiliser** : bancs de poissons, essaims.
+- **Voler avec eux et spectacle** (`mu-vol.js`, `mu-journee.js`) : caméra portée par un oiseau (lacet borné, roulis de 12° au plus, escorte), spectacle daté par étapes. **Où le réutiliser** : toute simulation de groupe à visiter de l’intérieur.
+- **Imitations d’étourneau** (`mu-sons.js`, sur `briques/son/moteur-son.js`).

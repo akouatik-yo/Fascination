@@ -2,11 +2,11 @@
 
 À relire à chaque reprise ; tenir sous 12 Ko : ce qui est fini part dans `archives/`, les décisions dans `decisions.md`. Historiques (par grep seulement) : `archives/en-cours-jusqu-au-23-12.md`, `archives/en-cours-23-12-17h.md`, `archives/en-cours-24-12-2h.md`, `archives/en-cours-24-12-10h.md`, `archives/en-cours-24-12-16h.md`, `archives/en-cours-24-12-18h.md`, `archives/en-cours-25-12-18h.md`.
 
-maj : 26/12/2026 12:42 (Paris)
+maj : 26/12/2026 13:25 (Paris)
 
-## 0. EN CE MOMENT (26/12/2026 12:42) — aucun agent au travail, une mesure attendue
+## 0. EN CE MOMENT (26/12/2026 13:25) — aucun agent, un feu vert attendu
 **Labo** : mesuré à 11 h 26, bon partout. Trois arrêts de 0,2 s après la prise du givre, vue immobile (`labo/A-REPRENDRE.md`) : on s'arrête là sauf s'il les remarque.
-**La Terre sous cloche, dans Astéria** : FAITE et commitée. `briques/terre/` (trafic supprimé, Lune cachée sous la cloche, dessin allégé d'environ 40 % en rendu logiciel) et `briques/asteria/` (« Lot 9 » des notes) : seconde touche sur la Terre du système solaire, chute dans le hublot, arrivée côté jour, retour à la même date. Page livrée : `terre/L/Asteria-et-la-Terre.html` (35 Mo). **Attendre** : sa capture de « Mesurer » (Terre, Réglages ; les lignes en retrait désignent ce qui coûte), son avis sur la chute (préparation de la page pendant ce temps).
+**La Terre dans Astéria : la page dans la page est REFUSÉE** (essai du 26/12 à 13 h 23, `terre/mesures-tablette.md` : chute figée 30 s, double toucher qui la rejoue, « module dans un module » trop compliqué, Hélios compris). Ce qu'il veut : le système solaire d'Astéria en ouverture du module, avec cette Terre et ce Soleil À LA PLACE des anciens, beau jusqu'au gros plan, relief fort façon globe d'école. Plan proposé : extraire le relief, les nuages et la Lune de `briques/terre` (three 0.180) dans `asteria-scenes-mondes.js` (three 0.187), un seul zoom continu, réglages d'Hélios dans les Instruments quand on regarde le Soleil, suppression de `asteria-terre.js` et de la scène `soleil`, univers en second. **Attendre son feu vert.** La page seule `terre/K/La-Terre-sous-cloche-3.html` reste pour son autre application.
 Refaire la page double : construire `briques/terre` (lien `node_modules` vers `S/terre/a/node_modules`, à retirer ensuite), puis `node construire.mjs --avec-terre=<page> --sortie=<page double>` dans `briques/asteria`. Pistes si c'est encore lent : textures compressées, `invalidateFramebuffer`, relief de près.
 Licences à contrôler avant diffusion : climats Köppen-Geiger, relief Mapzen (OpenFlights et Eurostat sont partis avec le trafic).
 

@@ -15,12 +15,12 @@ const existe = (f) => fs.existsSync(chemin(f));
 const permissif = process.argv.includes('--permissif');
 
 /* 1. l'ordre : moteur, niveaux, rendu, son, carnet, machine, jeu */
-const MOTEUR = ['vendor/rapier3d.js', 'fc-matieres.js', 'fc-munitions.js', 'fc-regles.js', 'fc-moteur-outils.js', 'fc-moteur-physique.js', 'fc-moteur-reactions.js', 'fc-moteur-buts.js', 'fc-moteur.js', 'fc-mecanismes.js'];
+const MOTEUR = ['vendor/rapier3d.js', 'fc-matieres.js', 'fc-munitions.js', 'fc-regles.js', 'fc-moteur-outils.js', 'fc-moteur-physique.js', 'fc-moteur-reactions.js', 'fc-moteur-buts.js', 'fc-moteur.js', 'fc-mecanismes.js', 'fc-moteur-modes.js'];
 const RENDU = ['../refuge/vendor/three.min.js', '../qualite/qualite.js', 'fc-rendu-encre.js', 'fc-rendu.js', 'fc-rendu-decor.js', 'fc-rendu-monde.js', 'fc-objets.js', 'fc-objets-suite.js', 'fc-effets.js'];
-const JEU = ['../son/moteur-son.js', 'fc-images-jeu.js', 'fc-son.js', 'fc-carnet.js', 'fc-machine.js', 'fc-jeu.js'];
+const JEU = ['../son/moteur-son.js', 'fc-images-jeu.js', 'fc-son.js', 'fc-carnet.js', 'fc-machine.js', 'fc-tiroir.js', 'fc-armes.js', 'fc-jeu.js'];
 const fichiers = fs.readdirSync(ICI).filter((f) => /^fc-.*\.js$/.test(f)).sort();
 // les modes (Armageddon, atelier, cinéma) : après le jeu, avant son démarrage ; absents tant qu'ils ne sont pas écrits
-const APRES = ['fc-armageddon.js', 'fc-atelier.js', 'fc-cinema.js', 'fc-accueil.js'];
+const APRES = ['fc-armageddon.js', 'fc-atelier.js', 'fc-cinema.js', 'fc-accueil.js', 'fc-chapitres.js', 'fc-mesure.js'];
 const connus = new Set([...MOTEUR, ...RENDU, ...JEU, ...APRES]);
 // ce que les autres ajoutent : un autre fc-moteur*, un autre fichier de rendu
 const moteurPlus = fichiers.filter((f) => f.startsWith('fc-moteur') && !connus.has(f));
@@ -30,7 +30,9 @@ RENDU.push(...renduPlus);
 // les fichiers communs aux niveaux (_types.js) passent avant ; les niveaux dans l'ordre de leur numéro
 const NIVEAUX = existe('niveaux') ? fs.readdirSync(chemin('niveaux')).filter((f) => f.endsWith('.js')).sort((a, b) => (b.startsWith('_') - a.startsWith('_')) || a.localeCompare(b)).map((f) => 'niveaux/' + f) : [];
 const ARMAGEDDON = existe('niveaux-armageddon') ? fs.readdirSync(chemin('niveaux-armageddon')).filter((f) => f.endsWith('.js')).sort((a, b) => (b.startsWith('_') - a.startsWith('_')) || a.localeCompare(b)).map((f) => 'niveaux-armageddon/' + f) : [];
-let scripts = [...MOTEUR, ...NIVEAUX, ...ARMAGEDDON, ...RENDU, ...JEU, ...APRES.filter(existe)];
+const AGILITE = existe('niveaux-agilite') ? fs.readdirSync(chemin('niveaux-agilite')).filter((f) => f.endsWith('.js')).sort((a, b) => (b.startsWith('_') - a.startsWith('_')) || a.localeCompare(b)).map((f) => 'niveaux-agilite/' + f) : [];
+const CHAPITRES = existe('chapitres.js') ? ['chapitres.js'] : [];
+let scripts = [...MOTEUR, ...NIVEAUX, ...AGILITE, ...ARMAGEDDON, ...CHAPITRES, ...RENDU, ...JEU, ...APRES.filter(existe)];
 const feuilles = ['fracas.css', ...['fc-atelier.css'].filter(existe)];
 
 /* 2. les contrôles (les mots interdits sont écrits en morceaux, pour que ce fichier ne se déclare pas lui-même) */

@@ -1,6 +1,9 @@
 /* Astéria — GEANTES : atmosphères qui coulent et anneaux (Jupiter, Saturne, Uranus, Neptune, et tout astre de la Fabrique).
 
    MODE D'EMPLOI (P5)
+   VISER UN POINT DES ANNEAUX (scène du système) : près d'un astre à anneaux, double touche ou pincement SUR l'anneau ; la visée
+   glisse vers ce point, on descend (pincer encore) jusqu'aux blocs de glace ; reculer (retour, ou pincer vers l'extérieur) ramène
+   à l'astre. Le moteur donne l'étendue par m.portee() ; la scène fait le reste (pointAnneau, entrerAnneau, sortirAnneau).
    GEANTES.brancher(renderer)              une fois ; la cuisson se fait sur la carte graphique, par tranches
    const m = GEANTES.creer(recette)        → moteur au contrat de GLOBE (asteria-accroche.js) :
                                              preparer(), pret, dessiner(etat), cacher(), oublier(), hauteur(dir), objet
@@ -71,7 +74,7 @@ const GEANTES = (() => {
       const d = performance.now() - depart; lot = d > 48 ? Math.max(2, lot * 0.6) : d < 36 ? Math.min(8, lot + 0.2) : lot; attente = 0;
     }
     const fin = performance.now() + (GEANTES.tranche ?? 5);
-    for (let n = 0; file.length && n < Math.floor(lot) && performance.now() < fin; n++) {
+    for (let n = 0; file.length && n < (API.forcer || Math.floor(lot)) && (API.forcer || performance.now() < fin); n++) {
       const t = file[0];
       let reste = false;
       try { reste = !t.mort && t.pas(); } catch (e) { console.error("GEANTES", e); }
@@ -198,6 +201,7 @@ const GEANTES = (() => {
     vec2 g=vec2(texture(uT,vUv+vec2(e,0.)).g-texture(uT,vUv-vec2(e,0.)).g,texture(uT,vUv+vec2(0.,e)).g-texture(uT,vUv-vec2(0.,e)).g)/(2.*e);
     sortie=vec4(texture(uT,vUv).rg,clamp(g/30.+.5,0.,1.));}`;
 
+  const FCOLLE = `precision highp float;in vec2 vUv;out vec4 sortie;uniform sampler2D uC,uH;void main(){sortie=vec4(texture(uC,vUv).rgb,texture(uH,vUv).r);}`;
   const passe = (() => {
     let scene, cam, tri;
     return (mat, cible, face = 0) => {
@@ -236,9 +240,11 @@ const GEANTES = (() => {
         await new Promise((fini) => pousser({ pas() {
           if (!k) { demi = new T.WebGLRenderTarget(COTE, COTE, { ...rep, type: T.HalfFloatType }); m2.uniforms.uT.value = demi.texture;
             rt = new T.WebGLRenderTarget(COTE, COTE, { ...rep, generateMipmaps: false, minFilter: T.LinearMipmapLinearFilter, anisotropy: 2 }); demi.scissorTest = rt.scissorTest = true; }
-          const v = k < 24 ? demi : rt; v.scissor.set(0, (k % 24) * bande, COTE, bande); if (k === 47) rt.texture.generateMipmaps = true;
-          passe(k < 24 ? m1 : m2, v);
-          if (++k < 48) return true;
+          for (let j = 0; j < 2; j++, k++) {
+            const v = k < 24 ? demi : rt; v.scissor.set(0, (k % 24) * bande, COTE, bande); if (k === 47) rt.texture.generateMipmaps = true;
+            passe(k < 24 ? m1 : m2, v);
+          }
+          if (k < 48) return true;
           commun[nom] = rt; tc.dispose(); tp.dispose(); m1.dispose(); m2.dispose(); demi.dispose(); fini(); return false;
         } }));
       }
@@ -475,7 +481,7 @@ const GEANTES = (() => {
     vec3 c=m*creux*(dir*1.45+vec3(.23,.20,.165)+.10*max(0.,-n.y*sign(uL.y)));
     c+=vec3(.82,.90,.97)*(1.-z)*(.10+.9*pow(cp,3.))*(.4+.6*max(0.,d+.6))*.55;           // glace : le bord laisse passer le jour
     c+=vec3(1.)*pow(max(0.,dot(n,normalize(uL+V))),42.)*.35*smoothstep(.5,.8,f.r);
-    sortie=vec4(tirer(c*uC1*mix(.02,1.,vO)),al*uFondu);}`;
+    sortie=vec4(tirer(c*uC1*mix(.02,1.,vO)*.6),al*uFondu);   // la glace garde son modelé, sans blanc brûlé}`;
   const blocs = () => { if (geo.bloc) return geo.bloc; const a = alea(5), N = 5200, b = new T.InstancedBufferGeometry(); b.setAttribute("position", new T.Float32BufferAttribute([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0], 3)); b.setIndex([0, 1, 2, 0, 2, 3]);
     const o = new Float32Array(N * 3), r = new Float32Array(N * 4); for (let i = 0; i < N * 3; i++) o[i] = a(); for (let i = 0; i < N * 4; i++) r[i] = a();
     b.setAttribute("aO", new T.InstancedBufferAttribute(o, 3)); b.setAttribute("aR", new T.InstancedBufferAttribute(r, 4)); b.instanceCount = N; return (geo.bloc = b); };
@@ -622,7 +628,7 @@ const GEANTES = (() => {
       const oe = u.uOeil.value.copy(e.cam).sub(e.centre).applyQuaternion(tq).divideScalar(e.rayon), c = u.uCam.value.copy(oe).divide(ax);
       const l = e.lumieres;
       u.uL.value.copy(l?.[0]?.direction || e.soleil).applyQuaternion(tq).normalize();
-      const c1 = l?.[0]?.couleur || BLANC, f1 = l?.[0]?.force ?? 1; u.uC1.value.set(c1.r * f1, c1.g * f1, c1.b * f1);
+      const c1 = l?.[0]?.couleur || BLANC, f1 = l?.[0]?.force ?? 1; const x1 = f1 * (R.exposition ?? 1); u.uC1.value.set(c1.r * x1, c1.g * x1, c1.b * x1);
       if (l?.[1]) { u.uL2.value.copy(l[1].direction).applyQuaternion(tq).normalize(); const k = l[1].couleur || BLANC, f = l[1].force ?? 0; u.uC2.value.set(k.r * f, k.g * f, k.b * f); } else u.uC2.value.set(0, 0, 0);
       let d = c.length(); if (d < 1.0015) { c.multiplyScalar(1.0015 / d); d = 1.0015; }
       // angle d'un point de l'écran : échelle des volutes, lisse sur tout l'astre
@@ -673,6 +679,8 @@ const GEANTES = (() => {
       const seul = () => preparer.jeton !== jeton;
       while (!rendu && !seul()) await new Promise((f) => setTimeout(f, 60));
       await preparerCommun(); if (seul()) return;
+      // la cuisson des nuages donne toujours le même résultat : quand elle est livrée en images, on ne la refait pas
+      const cuit = API.forcer ? null : D()?.cuit?.[R.id];
       let carte = null;
       if (R.carte) { const im = await decoder(await R.carte(), "image/webp"); if (seul()) return; if (carteLoin?.userData.pret) { // pendant la cuisson, la version lointaine montre déjà la carte fine
           petite = carteLoin.image; carteLoin.dispose(); carteLoin.image = im; carteLoin.needsUpdate = true; }
@@ -686,16 +694,34 @@ const GEANTES = (() => {
       const mV = materiau(FVITESSE, { ...com, uFace: { value: 0 }, uTurb: { value: R.turbulence }, uPoles: { value: R.poles }, uEch: { value: R.echelle || 1 } });
       const mR = materiau(FREMONTE, { ...com, uFace: { value: 0 }, uTuile: { value: new T.Vector3() }, uQ: { value: null }, uV: { value: null }, uPas: { value: (R.melange || 1) * 1.3 }, uDebut: { value: 1 } });
       const mC = materiau(FCOULEUR, { ...com, uFace: { value: 0 }, uOrigine: { value: new T.Vector2() }, uQ: { value: null }, uPal: { value: tp }, uContraste: { value: R.contraste }, uDetailCuit: { value: R.detailCuit ?? 0.35 } });
-      await compiler(mV, mR, mC); if (seul()) { [mV, mR, mC, tz, tp, carte].forEach((x) => x && x.dispose()); tb = null; return; }
+      await compiler(...(cuit ? [mV] : [mV, mR, mC])); const faces = cuit && await Promise.all([...cuit.faces, ...cuit.haut].map((b) => decoder(b, "image/webp"))); if (seul()) { [mV, mR, mC, tz, tp, carte].forEach((x) => x && x.dispose()); tb = null; return; }
       const flot = { depthBuffer: false, type: T.FloatType, minFilter: T.NearestFilter, magFilter: T.NearestFilter, generateMipmaps: false };
       const q = [new T.WebGLRenderTarget(tu, tu, flot), new T.WebGLRenderTarget(tu, tu, flot)];
       const V = new T.WebGLCubeRenderTarget(384, { depthBuffer: false, type: T.HalfFloatType, generateMipmaps: false, minFilter: T.LinearMipmapLinearFilter, magFilter: T.LinearFilter });
-      const M = new T.WebGLCubeRenderTarget(taille, { depthBuffer: false, generateMipmaps: false, minFilter: T.LinearMipmapLinearFilter, magFilter: T.LinearFilter });
-      const nettoyer = () => { [mV, mR, mC, q[0], q[1], tz, tp, carte].forEach((x) => x && x.dispose()); tb = null; };
+      const cote = cuit ? cuit.taille : taille;
+      const M = new T.WebGLCubeRenderTarget(cote, { depthBuffer: false, generateMipmaps: false, minFilter: T.LinearMipmapLinearFilter, magFilter: T.LinearFilter });
+      // nuages livrés cuits : couleur et hauteur de chaque face, réunies par la carte graphique (six petites passes)
+      let colle = null; const images = [];
+      if (faces) {
+        const tx = (b) => { const t = new T.Texture(b); t.flipY = false; t.minFilter = t.magFilter = T.LinearFilter; t.generateMipmaps = false; t.needsUpdate = true; images.push(t); return t; };
+        const tex = faces.map(tx);
+        colle = materiau(FCOLLE, { uC: { value: tex[0] }, uH: { value: tex[6] } }); colle.userData.tex = tex;
+      }
+      const nettoyer = () => { [mV, mR, mC, q[0], q[1], tz, tp, carte, colle, ...images].forEach((x) => x && x.dispose()); images.forEach((t) => t.image.close?.()); tb = null; };
       cubes = { V, M };
-      let k = 0; const nv = 96, np = 10, total = nv + 6 * nb * nb * np;
+      let k = 0; const nv = 96, np = 10, total = cuit ? nv + 6 : nv + 6 * nb * nb * np;
       tache = { mort: false, pas() {
-        if (k < nv) { const c = k & 15; mV.uniforms.uFace.value = k >> 4; V.scissorTest = true; V.scissor.set((c & 3) * 96, (c >> 2) * 96, 96, 96); if (k === nv - 1) V.texture.generateMipmaps = true; passe(mV, V, k >> 4); if (++k === nv) mR.uniforms.uV.value = V.texture; return true; }
+        if (k < nv) {   // le courant : petites cases, quatre par pas
+          for (let j = 0; j < 4; j++, k++) { const c = k & 15; mV.uniforms.uFace.value = k >> 4; V.scissorTest = true; V.scissor.set((c & 3) * 96, (c >> 2) * 96, 96, 96); if (k === nv - 1) V.texture.generateMipmaps = true; passe(mV, V, k >> 4); }
+          if (k === nv) mR.uniforms.uV.value = V.texture;
+          return true;
+        }
+        if (colle) {
+          const f = k - nv; colle.uniforms.uC.value = colle.userData.tex[f]; colle.uniforms.uH.value = colle.userData.tex[6 + f];
+          M.scissorTest = false; if (f === 5) M.texture.generateMipmaps = true; passe(colle, M, f);
+          if (++k < total) return true;
+          nettoyer(); tache = null; monter(); return false;
+        }
         const i = k - nv, tuile = Math.floor(i / np), et = i % np, f = Math.floor(tuile / (nb * nb)), x = tuile % nb, y = Math.floor(tuile / nb) % nb;
         if (et < 6) { mR.uniforms.uFace.value = f; mR.uniforms.uTuile.value.set(x / nb, y / nb, 1 / nb); mR.uniforms.uDebut.value = et === 0 ? 1 : 0; mR.uniforms.uQ.value = et ? q[(et + 1) & 1].texture : null; passe(mR, q[et & 1]); }
         else { mC.uniforms.uFace.value = f; mC.uniforms.uOrigine.value.set(x * tu, y * tu); mC.uniforms.uQ.value = q[1].texture; M.scissorTest = true; { const c = et - 6; M.scissor.set(x * tu + (c & 1) * 128, y * tu + (c >> 1) * 128, 128, 128); } if (k === total - 1) M.texture.generateMipmaps = true; passe(mC, M, f); }
@@ -714,6 +740,9 @@ const GEANTES = (() => {
     const m = {
       recette: R, objet, preparer, loin, axes: ax,
       get pret() { return etape === 2; },
+      get cuisson() { return cubes; },
+      // étendue des anneaux, en rayons de l'astre : [intérieur, extérieur] ou null
+      portee() { const a = anneaux(); return a ? [a.rmin, a.rmax] : null; },
       dessiner(e) {
         if (etape !== 2) return;
         objet.visible = true; u.uFondu.value = e.fondu ?? 1; if (petite && u.uFondu.value > 0.999) reduire();
@@ -763,7 +792,7 @@ const GEANTES = (() => {
     "naine-brune": { palette: [[-90, "#4a2a2c", "#1c1014"], [-30, "#6a3530", "#24131a"], [0, "#7a3d32", "#2b151a"], [30, "#6a3530", "#24131a"], [90, "#4a2a2c", "#1c1014"]], turbulence: 1.6, contraste: 1.4, taches: 10, aplatissement: 0.05, temperature: 1250, brume: { couleur: "#7a3a34", epaisseur: 0.12 }, eclairs: 0.4 },
     "mini-neptune": { palette: [[-90, "#c9d8dc", "#a5bcc6"], [-30, "#b9ccd6", "#8fabbb"], [0, "#d5dfe0", "#a9c0ca"], [30, "#b9ccd6", "#8fabbb"], [90, "#c9d8dc", "#a5bcc6"]], vents: [[-90, 0], [-50, 90], [0, 200], [50, 90], [90, 0]], turbulence: 0.6, contraste: 0.55, detail: 0.45, relief: 0.7, taches: 4, aplatissement: 0.015, brume: { couleur: "#cfe2ea", epaisseur: 0.4, hauteur: 0.008 }, eclairs: 0.1 },
   };
-  const API = { creer, MODELES, taille: 0, tranche: 5, brancher(r) { rendu = r; }, anneauVersTexture, decoder, donnees: D };
+  const API = { creer, MODELES, taille: 0, tranche: 5, brancher(r) { rendu = r; }, forcer: 0, commun: () => (rendu ? preparerCommun() : null), anneauVersTexture, decoder, donnees: D };
   return API;
 })();
 
@@ -825,7 +854,7 @@ const GEANTES = (() => {
       aurores: { lat: 75, couleur: "#9a70d8", couleur2: "#e0709a", force: 0.6 },
     },
     uranus: {
-      rayons: [25559 / 25362, 24973 / 25362], graine: 21,
+      rayons: [25559 / 25362, 24973 / 25362], graine: 21, exposition: 0.64,
       palette: [[-90, "#a3cfd6", "#97c6cf"], [-45, "#9fd0d8", "#92c5cf"], [-10, "#a6d6dc", "#9accd4"], [15, "#a3d3da", "#96c9d2"], [40, "#b1dadd", "#a6d1d6"], [50, "#c6e4e3", "#bbdcdc"], [90, "#d3e9e6", "#cae2e0"]],
       vents: [[-90, 0], [-60, 90], [-30, 20], [0, -40], [30, 20], [60, 90], [90, 0]],
       turbulence: 0.5, poles: 0.3, contraste: 0.55, detail: 0.16, detailPoles: 0.4, relief: 0.35, finesse: 0.35, eclairs: 0.08, nuances: [[1.2, 1.18, 1.16], [0.84, 0.88, 0.9]],
@@ -849,7 +878,7 @@ const GEANTES = (() => {
     },
   };
   const moteurs = {};
-  for (const id in RECETTES) { moteurs[id] = G.creer(RECETTES[id]); if (typeof GLOBE !== "undefined") GLOBE.offrir(id, moteurs[id]); }
+  for (const id in RECETTES) { moteurs[id] = G.creer(Object.assign(RECETTES[id], { id })); if (typeof GLOBE !== "undefined") GLOBE.offrir(id, moteurs[id]); }
   G.RECETTES = RECETTES; G.moteurs = moteurs;
   G.loin = (id) => (moteurs[id] ? moteurs[id].loin() : null);
 })();

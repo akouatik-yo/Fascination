@@ -189,7 +189,7 @@
     lot.ajoute(tube([[0, rayon * 1.1, 0], [rayon * 0.14, rayon * 1.34, 0], [rayon * 0.36, rayon * 1.36, 0]], rayon * 0.06, 10, 6), mat(0xd8b878), 0, 0, 0);
     lot.fin(G);
     G.userData.mobile = true;
-    FC.encrer(G, { gardeDem: true }); G.userData.etat.gras = 1.7;
+    FC.encrer(G, { gardeDem: true }); G.userData.etat.gras = 1.3;
     return G;
   }
 
@@ -214,7 +214,7 @@
       valeurs: { plateau: 0, inclinaison: 20, puissance: 0.6 },
       bornes: JSON.parse(JSON.stringify(BORNES)),
       charge: null, berceaux: [null, null],
-      surChange: null, surTir: null, surAnnuler: null, surChoisir: null, surFusion: null, surRalenti: null, surSon: null,
+      surChange: null, surTir: null, surAnnuler: null, surChoisir: null, surTiroir: null, arme: null, surFusion: null, surRalenti: null, surSon: null,
     };
     const monde = new TH.Group(); monde.name = 'machine-monde'; scene.add(monde);
     const pupitre = new TH.Group(); pupitre.name = 'machine-pupitre'; pupitre.visible = false; scene.add(pupitre);
@@ -227,7 +227,9 @@
     /* ——— le canon et la voie : dans le monde ——— */
     const LB = 0.8, HP = 0.4;                       // pivot → bouche ; rail → pivot
     let U = 1;                                       // taille de la machine
-    function canonDe(p, inc) {
+    const enRail = () => !!(mo && mo.rail);
+    function canonDe(p, inc, x) {
+      if (enRail()) { const q = FC.origine(mo, x === undefined ? { inclinaison: inc } : { inclinaison: inc, x }); return { p: new TH.Vector3(q.x, q.y, q.z), d: new TH.Vector3(q.dx, q.dy, q.dz) }; }
       const K = mo && mo.canon && typeof mo.canon === 'object' ? mo.canon : null;
       if (K) {      // l'arc du moteur : pivot = (cx + r·sin θ, y, cz − r·cos θ), bouche = pivot + tube·direction
         const a = p * Math.PI / 180, i = inc * Math.PI / 180;
@@ -251,7 +253,7 @@
       const d = new TH.Vector3(-Math.sin(a) * Math.cos(i), Math.sin(i), -Math.cos(a) * Math.cos(i));
       return { p: new TH.Vector3(Math.sin(a) * 4.2 + d.x * LB, 0.5 + d.y * LB, Math.cos(a) * 4.2 + d.z * LB), d };
     }
-    const pivotDe = (p, inc) => { const c = canonDe(p, inc); return c.p.addScaledVector(c.d, -LB * U); };
+    const pivotDe = (p, inc, x) => { const c = canonDe(p, inc, x); return c.p.addScaledVector(c.d, -LB * U); };
 
     /* le tuyau souple est refait à la volée : il porte lui-même les attributs d'une pièce fondue (couleur, matière, hachures) */
     function tuyauGeo(pts2, r) {
@@ -264,7 +266,7 @@
     function neutre(r, sc, cam, geo, m) {            // les matières sont partagées : aucun état d'un voisin ne doit déteindre
       const u = m.uniforms; if (!u || !u.uE1) return;
       u.uE1.value.set(0, 0, 0, 0); u.uE2.value.set(0, 0, 0, 0); u.uE3.value.set(0, 0, 0, 0); u.uDem.value.set(1, 1, 1);
-      if (u.uTeinte) u.uTeinte.value.set(1, 1, 1); if (u.uGras) u.uGras.value = 2.6;
+      if (u.uTeinte) u.uTeinte.value.set(1, 1, 1); if (u.uGras) u.uGras.value = 1.75;
       m.uniformsNeedUpdate = true;
     }
     const sansOmbre = (G) => G.traverse((o) => { if (o.userData.trait) o.layers.set(2); });
@@ -279,7 +281,8 @@
       if (voie) { monde.remove(voie); voie.traverse((o) => o.geometry && o.userData.fondu && o.geometry.dispose()); }
       voie = new TH.Group(); monde.add(voie);
       const [a, b] = M.bornes.plateau, n = 40; pts = [];
-      for (let i = 0; i <= n; i++) { const q = pivotDe(a + (b - a) * i / n, 14); q.y -= HP * U; pts.push(q); }
+      const demi = enRail() ? mo.rail.demi : 0;
+      for (let i = 0; i <= n; i++) { const q = enRail() ? pivotDe(0, 0, -demi + 2 * demi * i / n) : pivotDe(a + (b - a) * i / n, 14); q.y -= HP * U; pts.push(q); }
       const prolonge = (i, j) => pts[i].clone().addScaledVector(pts[i].clone().sub(pts[j]).normalize(), 0.62 * U);
       const axe = [prolonge(0, 1), ...pts, prolonge(n, n - 1)];
       const courbe = new TH.CatmullRomCurve3(axe), N = 90, L = courbe.getLength();
@@ -422,58 +425,111 @@
       (parent || monde).add(n.s); n.s.position.copy(pos); n.v.set(vx, vy, vz); n.t = 0; n.vie = vie; n.taille = taille; n.s.visible = true; n.roule = Math.random() * 0.8 - 0.4; n.parent = parent || null;
     }
 
-    /* ——— la trajectoire en pointillés ——— */
-    const NP = 14;
-    let points = null, pointsBord = null, viseSale = true, derniereVisee = 0;
+    /* ——— la trajectoire : TOUT le vol jusqu'au premier contact, des perles qui rapetissent, une cible à l'arrivée ———
+       Deux passes : franches quand on les voit, pâles quand elles passent derrière un objet. Leur ombre au sol dit la profondeur. */
+    const NP = 56, PASP = 0.52;
+    let points = null, pointsBord = null, fantomes = null, ombres = null, marque = null, viseSale = true, derniereVisee = 0, impact = null;
     function construirePoints() {
-      points = new TH.InstancedMesh(new TH.SphereGeometry(1, 10, 8), plat(0xfff6dc, { instances: true }), NP);
-      pointsBord = new TH.InstancedMesh(new TH.SphereGeometry(1.55, 10, 8), plat(0x17101c, { instances: true, side: TH.BackSide }), NP);
-      for (const o of [points, pointsBord]) { o.frustumCulled = false; o.count = 0; o.renderOrder = 5; o.layers.set(2); monde.add(o); }
+      const boule = new TH.SphereGeometry(1, 12, 8);
+      points = new TH.InstancedMesh(boule, plat(0xfff6dc, { instances: true }), NP);
+      pointsBord = new TH.InstancedMesh(new TH.SphereGeometry(1.5, 12, 8), plat(0x17101c, { instances: true, side: TH.BackSide }), NP);
+      const pale = plat(0xfff6dc, { instances: true }); pale.fragmentShader = 'uniform vec3 c; void main(){ gl_FragColor = vec4(c, 0.02); if (mod(floor(gl_FragCoord.x) + floor(gl_FragCoord.y), 2.0) < 0.5) discard; }'; pale.depthTest = false; pale.depthWrite = false;
+      fantomes = new TH.InstancedMesh(boule, pale, NP);
+      const sol = plat(0x3a2530, { instances: true }); sol.fragmentShader = 'uniform vec3 c; void main(){ if (mod(floor(gl_FragCoord.x) + floor(gl_FragCoord.y), 2.0) < 0.5) discard; gl_FragColor = vec4(c, 0.02); }';
+      ombres = new TH.InstancedMesh(new TH.CircleGeometry(1, 10).rotateX(-Math.PI / 2), sol, NP);
+      fantomes.renderOrder = 4; points.renderOrder = 6; pointsBord.renderOrder = 5;
+      for (const o of [ombres, fantomes, points, pointsBord]) { o.frustumCulled = false; o.count = 0; o.layers.set(2); monde.add(o); }
+      const c = document.createElement('canvas'); c.width = c.height = 128; const x = c.getContext('2d');
+      const anneau = (r, l, coul) => { x.strokeStyle = coul; x.lineWidth = l; x.beginPath(); x.arc(64, 64, r, 0, TAU); x.stroke(); };
+      anneau(40, 14, '#17101c'); anneau(40, 7, '#fff6dc'); anneau(6, 12, '#17101c'); anneau(6, 6, '#ff4a36');
+      for (let i = 0; i < 4; i++) { const a = i * Math.PI / 2; for (const [l, coul] of [[12, '#17101c'], [5, '#fff6dc']]) { x.strokeStyle = coul; x.lineWidth = l; x.lineCap = 'round'; x.beginPath(); x.moveTo(64 + Math.cos(a) * 40, 64 + Math.sin(a) * 40); x.lineTo(64 + Math.cos(a) * 55, 64 + Math.sin(a) * 55); x.stroke(); } }
+      const m = plat(0xffffff, { map: new TH.CanvasTexture(c) }); m.depthTest = false; m.transparent = true;
+      marque = new TH.Mesh(new TH.PlaneGeometry(1, 1), m); marque.renderOrder = 7; marque.visible = false; marque.frustumCulled = false; marque.userData.garder = true; marque.layers.set(2); monde.add(marque);
     }
     let chemin = [], cheminL = 0;
+    /* le premier contact de la boule (rayon r) entre deux points de la courbe, ou null. La question est posée au moteur physique
+       lui-même (vraies formes : cloche creuse, bacs, table, parois), pas à des boîtes englobantes. */
+    let forme = null, formeR = 0; const rot0 = { x: 0, y: 0, z: 0, w: 1 };
+    const solide = (col) => { const o = mo.parCol.get(col.handle); return !o || (!o.projectile && !o.mort); };
+    const pris = (q) => mo.w.intersectionWithShape(q, rot0, forme, undefined, undefined, undefined, undefined, solide);
+    function contact(a, b, r) {
+      const n = Math.max(1, Math.ceil(a.distanceTo(b) / (r * 0.6)));
+      for (let i = 1; i <= n; i++) {
+        const f = i / n, q = { x: a.x + (b.x - a.x) * f, y: a.y + (b.y - a.y) * f, z: a.z + (b.z - a.z) * f };
+        if (pris(q)) {      // on resserre entre le dernier point libre et le premier point pris
+          let bas = (i - 1) / n, haut = f;
+          for (let k = 0; k < 7; k++) { const m = (bas + haut) / 2; if (pris({ x: a.x + (b.x - a.x) * m, y: a.y + (b.y - a.y) * m, z: a.z + (b.z - a.z) * m })) haut = m; else bas = m; }
+          return new TH.Vector3().lerpVectors(a, b, haut);
+        }
+      }
+      return null;
+    }
+    function reglagesVisee() { return { munition: M.charge || 'boule', plateau: M.valeurs.plateau, inclinaison: M.valeurs.inclinaison, puissance: M.valeurs.puissance }; }
     function viser() {
-      viseSale = false; chemin = [];
+      viseSale = false; chemin = []; impact = null; cheminL = 0;
       if (!mo || !mo.viser) return;
       let r = null;
-      try { r = mo.viser({ munition: M.charge || 'boule', plateau: M.valeurs.plateau, inclinaison: M.valeurs.inclinaison, puissance: M.valeurs.puissance }); } catch (e) { return; }
-      if (!r || r.length < 2) return;
-      if (typeof r[0] === 'number') { const t = []; for (let i = 0; i + 2 < r.length; i += 3) t.push([r[i], r[i + 1], r[i + 2]]); r = t; }
+      const arme = M.arme && niv.mode === 'armageddon';
+
+      try { r = arme ? mo.viserArme(M.arme, reglagesVisee()) : mo.viser(reglagesVisee(), 220); } catch (e) { return; }
+      if (!r || r.length < 6) return;
+      const mu = FC.munition ? FC.munition(M.charge || 'boule') : null, rayon = arme ? 0.1 : (mu && mu.rayon) || 0.2;
+      if (formeR !== rayon) { formeR = rayon; forme = new g.RAPIER.Ball(rayon); }
       let L = 0, av = null;
-      for (let i = 0; i < r.length; i++) {
-        const q = r[i], v = Array.isArray(q) ? new TH.Vector3(q[0], q[1], q[2]) : new TH.Vector3(q.x, q.y, q.z);
-        if (av) L += v.distanceTo(av);
+      for (let i = 0; i + 2 < r.length; i += 3) {
+        const v = new TH.Vector3(r[i], r[i + 1], r[i + 2]);
+        if (av) {
+          const c = contact(av, v, rayon);
+          if (c) { L += c.distanceTo(av); chemin.push({ v: c, L }); impact = c; break; }
+          L += v.distanceTo(av);
+        }
         chemin.push({ v, L }); av = v;
-        if (L > 3.2) break;
+        if (L > 30 || v.y < -1) break;
       }
-      cheminL = Math.min(L, 3.0);
+      cheminL = L;
     }
     const tmpM = () => memo('m4', () => new TH.Matrix4());
     function dessinerPoints(t) {
       if (!points) return;
-      const m4 = tmpM(); let n = 0;
+      const m4 = tmpM(); let n = 0, no = 0;
       if (chemin.length > 1) {
-        const pas = cheminL / (NP + 0.5);
+        const pas = Math.max(PASP, cheminL / (NP - 1));
         let j = 1;
         for (let i = 0; i < NP; i++) {
-          const L = (i + 0.4 + (t * 0.9) % 1) * pas; if (L > cheminL) break;
+          const L = 0.35 + (i + (t * 1.6) % 1) * pas; if (L > cheminL - (impact ? 0.4 : 0.1)) break;
           while (j < chemin.length - 1 && chemin[j].L < L) j++;
           const a = chemin[j - 1], b = chemin[j], f = borne((L - a.L) / Math.max(1e-6, b.L - a.L), 0, 1);
-          const r = 0.036 * U * (1 - 0.55 * L / cheminL);
-          m4.makeScale(r, r, r); m4.setPosition(a.v.x + (b.v.x - a.v.x) * f, a.v.y + (b.v.y - a.v.y) * f, a.v.z + (b.v.z - a.v.z) * f);
-          points.setMatrixAt(n, m4); pointsBord.setMatrixAt(n, m4); n++;
+          const x = a.v.x + (b.v.x - a.v.x) * f, y = a.v.y + (b.v.y - a.v.y) * f, z = a.v.z + (b.v.z - a.v.z) * f;
+          const r = U * (0.042 - 0.03 * borne(L / Math.max(4, cheminL), 0, 1));
+          m4.makeScale(r, r, r); m4.setPosition(x, y, z); points.setMatrixAt(n, m4); pointsBord.setMatrixAt(n, m4); fantomes.setMatrixAt(n, m4); n++;
+          const p = mo.plateau;
+          if (y > 0.1 && (p ? Math.hypot(x - p.x, z - p.z) < p.rayon : z < mo.table.z1)) { m4.makeScale(r * 1.1, 1, r * 1.1); m4.setPosition(x, 0.015, z); ombres.setMatrixAt(no++, m4); }
         }
       }
-      points.count = pointsBord.count = n; points.instanceMatrix.needsUpdate = pointsBord.instanceMatrix.needsUpdate = true;
+      points.count = pointsBord.count = fantomes.count = n; ombres.count = no;
+      for (const o of [points, pointsBord, fantomes, ombres]) o.instanceMatrix.needsUpdate = true;
+      marque.visible = !!impact && n > 0;
+      if (marque.visible) { const cam = camera(); marque.position.copy(impact); if (cam) marque.quaternion.copy(cam.quaternion); const k = 0.4 * (1 + 0.07 * Math.sin(t * 7)); marque.scale.set(k, k, k); }
     }
 
     /* ——— le pupitre ——— */
     const P = {};                                   // pièces animées
-    const etatPupitre = FC.etatNeutre(); etatPupitre.gras = 1.6;
+    const etatPupitre = FC.etatNeutre(); etatPupitre.gras = 1.2;
     let zones = [];                                  // { nom, x, y, r | w,h, z } en points du dessin
+    let arme = null, armeId = null, sans = {}, bimMot = 'BIM !', replie = false;
+    M.rails = function (b) { replie = !!b; if (W) taille(W, H); return M; };
+    /* l'arme remplace le tube du canon, sur le même chariot */
+    function armer(id) {
+      if (id === armeId) return; armeId = id;
+      if (arme) { arme.parent.remove(arme); arme = null; }
+      if (fut) fut.visible = !id;
+      if (id && chariot && FC.armeModele) { arme = FC.armeModele(id); arme.scale.setScalar(0.74); arme.traverse((o) => { o.frustumCulled = false; if (o.userData.trait) o.layers.set(2); }); fut.parent.add(arme); arme.rotation.copy(fut.rotation); arme.position.copy(fut.position); }
+    }
+    M.armer = function (id) { M.arme = id; armer(id); viseSale = true; majCases(); return M; };
     function viderGroupe(G) { G.traverse((o) => { if (o.userData.fondu && o.geometry) o.geometry.dispose(); }); while (G.children.length) G.remove(G.children[0]); }
     function disposition() {
       const nb = Math.max(1, ordre.length), parRang = nb <= 6 ? nb : Math.ceil(nb / 2), rangs = nb <= 6 ? 1 : 2;
-      const w = 300, hr = rangs === 1 ? 56 : 92, hc = rangs === 1 ? 88 : 66;
+      const w = 300, hr = sans.creuset ? 92 : rangs === 1 ? 56 : 92, hc = sans.creuset ? -6 : rangs === 1 ? 88 : 66;
       const h = 154 + 60 + hc + hr + 14;
       return { w, h, hr, hc, rangs, parRang, yBas: 84, yMol: 182, yCreu: 214 + hc / 2, yRat: 214 + hc + hr / 2 + 4, slot: Math.min(58, 290 / parRang) };
     }
@@ -505,6 +561,7 @@
       lot.ajoute(plaque(312, 210, 20, 30, 6), bleuF, cx, 64, -56);
       panneau(lot, cx, D.yBas + 1, 302, 160, 0, COUL.petrole);
       panneau(lot, cx, D.yMol, 302, 52, -2, COUL.petroleC);
+      if (!sans.creuset) {
       // épine dorsale derrière le creuset et le râtelier
       lot.ajoute(boite(26, D.hc + D.hr + 20, 16, 6), bleuF, 14, 210 + (D.hc + D.hr) / 2, -34);
       lot.ajoute(boite(26, D.hc + D.hr + 20, 16, 6), bleuF, 286, 210 + (D.hc + D.hr) / 2, -34);
@@ -512,6 +569,8 @@
       lot.ajoute(tube([[14, 205, -22], [10, D.yCreu + 20, -16], [70, D.yCreu - 30, -30], [cx - 30, D.yCreu - 34, -26]], 5, 30), cuivre, 0, 0, 0);
       lot.ajoute(tube([[286, 205, -22], [292, D.yCreu + 24, -16], [240, D.yCreu + 40, -40], [cx + 44, D.yCreu + 6, -30]], 5, 30), cuivre, 0, 0, 0);
       for (const [x, y] of [[14, 214], [286, 214], [14, D.yCreu + 16], [286, D.yCreu + 16]]) { lot.ajoute(tore(7.5, 2.6, 6, 16), laiton, x, y, -20, Math.PI / 2); }
+
+      }
 
       /* la bande d'inclinaison */
       const bx = 36, by = D.yBas, bh = 134;
@@ -528,9 +587,10 @@
       P.curseurY = [by - (bh - 38) / 2, by + (bh - 38) / 2];
       zones.push({ nom: 'inclinaison', x: bx, y: by, w: 58, h: bh + 16, z: 16 });
 
+      const pq = sans.puissance ? new TH.Group() : pupitre, lq = sans.puissance ? new Lot() : lot;
       /* le potentiomètre de puissance */
       const px = 126, py = D.yBas - 3, pr = 57;
-      lot.ajoute(cyl(pr + 6, pr + 9, 9, 44), laiton, px, py, 3, Math.PI / 2);
+      lq.ajoute(cyl(pr + 6, pr + 9, 9, 44), laiton, px, py, 3, Math.PI / 2);
       P.cadran = toile(256, 256, (x, w) => {
         const c = w / 2; x.fillStyle = '#f7e6b4'; x.beginPath(); x.arc(c, c, c - 3, 0, TAU); x.fill();
         const A = (v) => Math.PI * (0.75 + 1.5 * v);
@@ -545,8 +605,8 @@
         ecrire(x, P.force != null ? Math.round(P.force * 100) + ' %' : 'FORCE', c, c + 90, 40, '#2a1a10');
       });
       const cad = new TH.Mesh(new TH.CircleGeometry(pr, 48), plat(0xffffff, { map: P.cadran.tex }));
-      cad.position.set(px, py, 8.2); cad.userData.garder = true; pupitre.add(cad);
-      const bouton = piece('pot', px, py, 9);
+      cad.position.set(px, py, 8.2); cad.userData.garder = true; pq.add(cad);
+      const bouton = piece('pot', px, py, 9, pq);
       { const l = new Lot();
         l.ajoute(cyl(25, 29, 16, 40), noir, 0, 0, 8, Math.PI / 2);
         for (let i = 0; i < 26; i++) { const a = i / 26 * TAU; l.ajoute(brique(4.6, 6, 15), noir, Math.cos(a) * 26, Math.sin(a) * 26, 8, 0, 0, a + Math.PI / 2, 1, 1, 1, true); }
@@ -555,10 +615,10 @@
         l.ajoute(new TH.ExtrudeGeometry(ag, { depth: 2.5, bevelEnabled: false }), rouge, 0, 0, 23);
         l.ajoute(sph(6, 12, 8), laiton, 0, 0, 25);
         l.fin(bouton); }
-      zones.push({ nom: 'puissance', x: px, y: py, r: pr + 6, z: 20 });
+      if (!sans.puissance) zones.push({ nom: 'puissance', x: px, y: py, r: pr + 6, z: 20 });
 
       /* le gros bouton BIM */
-      const bbx = 240, bby = D.yBas - 14;
+      const bbx = sans.puissance ? 172 : 240, bby = D.yBas - 14;
       lot.ajoute(plaque(108, 104, 16, 10, 4), mat(COUL.jaune), bbx, bby - 2, -12);
       {
         const [j, n2] = bandes((u, v) => [bbx - 52 + 104 * u, bby - 52 + 100 * v, 2.6], 10, 5, 1, true);
@@ -571,7 +631,7 @@
         l.ajoute(cyl(41, 42, 14, 40), rouge, 0, 0, 4, Math.PI / 2);
         l.ajoute(sph(41, 36, 14, Math.PI / 2), rouge, 0, 0, 10, Math.PI / 2, 0, 0, 1, 0.5, 1);
         l.fin(bim); }
-      P.bimTexte = toile(256, 128, (x, w, h) => ecrire(x, 'BIM !', w / 2, h / 2 + 4, 82, '#fff6dc', '#5e0d09'));
+      P.bimTexte = toile(256, 128, (x, w, h) => ecrire(x, bimMot, w / 2, h / 2 + 4, 82, '#fff6dc', '#5e0d09'));
       const tx = pancarte(72, 36, 31.5, P.bimTexte.tex); tx.position.y = -2; tx.material.depthTest = false; bim.add(tx);
       zones.push({ nom: 'bim', x: bbx, y: bby, r: 50, z: 30 });
       // voyant « prêt » et petit manomètre au-dessus
@@ -625,70 +685,72 @@
       }
       P.trainDef = [G1, G2, G3, phi1, phi2];
 
+      const pc = sans.creuset ? new TH.Group() : pupitre, lc = sans.creuset ? new Lot() : lot;
       /* le creuset et ses deux berceaux */
       const cux = cx + 8, cuy = D.yCreu, e = D.rangs === 1 ? 1 : 0.78;
-      lot.ajoute(boite(250, 10, 40, 4), bleuF, cx, cuy - 36 * e, -6);
-      lot.ajoute(tour([[0.1, -22], [22, -21], [28, -6], [33, 16], [36, 20], [33, 23], [29, 19]], 36), cuivre, cux, cuy, 4, 0, 0, 0, e, e, e);
-      lot.ajoute(tore(33.5 * e, 3 * e, 8, 36), laiton, cux, cuy + 19 * e, 4, Math.PI / 2);
-      for (let i = 0; i < 9; i++) { const a = -0.2 + i / 8 * (Math.PI + 0.4); lot.ajoute(sph(2.2, 6, 4), laitonC, cux + Math.cos(a) * 30 * e, cuy + 6 * e, 4 + Math.sin(a) * 30 * e); }
-      lot.ajoute(cyl(18 * e, 22 * e, 10 * e, 24), noir, cux, cuy - 28 * e, 4);
+      lc.ajoute(boite(250, 10, 40, 4), bleuF, cx, cuy - 36 * e, -6);
+      lc.ajoute(tour([[0.1, -22], [22, -21], [28, -6], [33, 16], [36, 20], [33, 23], [29, 19]], 36), cuivre, cux, cuy, 4, 0, 0, 0, e, e, e);
+      lc.ajoute(tore(33.5 * e, 3 * e, 8, 36), laiton, cux, cuy + 19 * e, 4, Math.PI / 2);
+      for (let i = 0; i < 9; i++) { const a = -0.2 + i / 8 * (Math.PI + 0.4); lc.ajoute(sph(2.2, 6, 4), laitonC, cux + Math.cos(a) * 30 * e, cuy + 6 * e, 4 + Math.sin(a) * 30 * e); }
+      lc.ajoute(cyl(18 * e, 22 * e, 10 * e, 24), noir, cux, cuy - 28 * e, 4);
       P.liquide = new TH.Mesh(new TH.CircleGeometry(30 * e, 32), plat(COUL.liquide)); P.liquide.userData.garder = true;
-      P.liquide.rotation.x = -Math.PI / 2; P.liquide.position.set(cux, cuy + 17 * e, 4); pupitre.add(P.liquide);
+      P.liquide.rotation.x = -Math.PI / 2; P.liquide.position.set(cux, cuy + 17 * e, 4); pc.add(P.liquide);
       P.bulles = [];
-      for (let i = 0; i < 5; i++) { const b = new TH.Mesh(sph(6 * e, 8, 6), plat(i % 2 ? 0xfff9b0 : 0xf2d21c)); b.userData.garder = true; b.position.set(cux, cuy + 18 * e, 4); pupitre.add(b); P.bulles.push(b); }
+      for (let i = 0; i < 5; i++) { const b = new TH.Mesh(sph(6 * e, 8, 6), plat(i % 2 ? 0xfff9b0 : 0xf2d21c)); b.userData.garder = true; b.position.set(cux, cuy + 18 * e, 4); pc.add(b); P.bulles.push(b); }
       P.flammes = [];
-      for (let i = 0; i < 5; i++) { const f = new TH.Mesh(new TH.ConeGeometry(4.2 * e, 15 * e, 10), plat(i % 2 ? 0x7fe0ff : 0x2a7dff)); f.userData.garder = true; f.position.set(cux + (i - 2) * 7 * e, cuy - 29 * e, 26 * e); pupitre.add(f); P.flammes.push(f); }
+      for (let i = 0; i < 5; i++) { const f = new TH.Mesh(new TH.ConeGeometry(4.2 * e, 15 * e, 10), plat(i % 2 ? 0x7fe0ff : 0x2a7dff)); f.userData.garder = true; f.position.set(cux + (i - 2) * 7 * e, cuy - 29 * e, 26 * e); pc.add(f); P.flammes.push(f); }
       P.cux = cux; P.cuy = cuy; P.ce = e;
-      zones.push({ nom: 'creuset', x: cux, y: cuy, r: 36 * e, z: 20 });
+      if (!sans.creuset) zones.push({ nom: 'creuset', x: cux, y: cuy, r: 36 * e, z: 20 });
       P.berceaux = [];
       for (let i = 0; i < 2; i++) {
         const x = cux + (i ? 72 : -72), y = cuy - 8 * e;
-        lot.ajoute(sph(22 * e, 24, 10, Math.PI / 2), metal(COUL.laiton, { double: true }), x, y, 8, Math.PI, 0, 0, 1, 0.78, 1);
-        lot.ajoute(tore(22 * e, 2.6 * e, 8, 28), laitonC, x, y, 8, Math.PI / 2);
-        lot.ajoute(cyl(5 * e, 7 * e, 14 * e, 10), laiton, x, y - 21 * e, 8);
-        const G = piece('berceau' + i, x, y + 3 * e, 8); P.berceaux[i] = G;
-        zones.push({ nom: 'berceau' + i, x, y: y + 3 * e, r: 27 * e, z: 8 });
+        lc.ajoute(sph(22 * e, 24, 10, Math.PI / 2), metal(COUL.laiton, { double: true }), x, y, 8, Math.PI, 0, 0, 1, 0.78, 1);
+        lc.ajoute(tore(22 * e, 2.6 * e, 8, 28), laitonC, x, y, 8, Math.PI / 2);
+        lc.ajoute(cyl(5 * e, 7 * e, 14 * e, 10), laiton, x, y - 21 * e, 8);
+        const G = piece('berceau' + i, x, y + 3 * e, 8, pc); P.berceaux[i] = G;
+        if (!sans.creuset) zones.push({ nom: 'berceau' + i, x, y: y + 3 * e, r: 27 * e, z: 8 });
       }
       P.fusionne = toile(256, 72, (x, w, h) => ecrire(x, 'TOUCHE : FUSION !', w / 2, h / 2 + 3, 38, '#fff27a', '#3a1c00'));
-      const fu = pancarte(136, 38, 44, P.fusionne.tex); fu.position.set(cux, cuy + 42 * e, 44); fu.material.depthTest = false; fu.visible = false; pupitre.add(fu); P.affiche = fu;
+      const fu = pancarte(136, 38, 44, P.fusionne.tex); fu.position.set(cux, cuy + 42 * e, 44); fu.material.depthTest = false; fu.visible = false; pc.add(fu); P.affiche = fu;
       /* le levier « retour d'un tir » : à gauche du creuset */
       const lx = 36, ly = cuy - 22 * e;
-      lot.ajoute(boite(40, 18, 30, 7), laiton, lx, ly, 0);
-      lot.ajoute(boite(8, 6, 26, 2), noir, lx, ly + 9, 2);
-      const lev = piece('levier', lx, ly + 2, 14);
+      lc.ajoute(boite(40, 18, 30, 7), laiton, lx, ly, 0);
+      lc.ajoute(boite(8, 6, 26, 2), noir, lx, ly + 9, 2);
+      const lev = piece('levier', lx, ly + 2, 14, pc);
       { const l = new Lot(); l.ajoute(cyl(3.6, 4.6, 40 * e, 12), acier, 0, 20 * e, 0); l.fin(lev);
       }
       { const l = new Lot(); l.ajoute(sph(11.5 * e, 18, 12), mat(COUL.rouge, { brillant: 0.95 }), 0, 43 * e, 0); l.fin(lev); }
       P.retour = toile(176, 64, (x, w, h, on) => ecrire(x, 'RETOUR', w / 2, h / 2 + 4, 56, on ? '#ffe27a' : '#dbe6ee', '#17101c'));
-      const re = pancarte(66, 24, 30, P.retour.tex); re.position.set(lx + 2, ly - 8, 30); re.material.depthTest = false; pupitre.add(re);
-      zones.push({ nom: 'retour', x: lx + 2, y: ly + 20 * e, w: 52, h: 66, z: 14 });
+      const re = pancarte(66, 24, 30, P.retour.tex); re.position.set(lx + 2, ly - 8, 30); re.material.depthTest = false; pc.add(re);
+      if (!sans.creuset) zones.push({ nom: 'retour', x: lx + 2, y: ly + 20 * e, w: 52, h: 66, z: 14 });
 
-      /* le râtelier */
-      const n = ordre.length, parRang = D.parRang, sl = D.slot;
-      P.cases = {};
-      for (let r = 0; r < D.rangs; r++) {
-        const y = D.yRat + (D.rangs === 1 ? 0 : r ? -23 : 23);
-        lot.ajoute(boite(294, 9, 40, 3), mat(COUL.bois), cx, y - 22, -10);
-        lot.ajoute(boite(298, 5, 6, 2), laiton, cx, y - 20, 12);
-      }
-      for (let i = 0; i < n; i++) {
-        const r = Math.floor(i / parRang), col = i % parRang, dansRang = r ? n - parRang : parRang;
-        const x = cx + (col - (dansRang - 1) / 2) * sl, y = D.yRat + (D.rangs === 1 ? 0 : r ? -23 : 23);
-        const id = ordre[i], rayon = Math.min(17, sl * 0.36);
-        lot.ajoute(sph(rayon + 3, 20, 8, Math.PI / 2), metal(COUL.laiton, { double: true }), x, y - 8, 4, Math.PI, 0, 0, 1, 0.6, 1);
-        const G = pivot(pupitre); G.position.set(x, y - 1, 6);
-        const t = tete(id, rayon); G.add(t);
-        const anneau = new TH.Mesh(tore(rayon + 6.5, 2.6, 8, 32), plat(0xfff27a)); anneau.userData.garder = true; anneau.position.set(x, y - 1, 2); anneau.visible = false; pupitre.add(anneau);
-        const cpt = toile(96, 64, (q, w, h, nb) => { if (nb == null) return; q.fillStyle = nb ? '#fff3cf' : '#8b8b95'; q.strokeStyle = '#17101c'; q.lineWidth = 6; q.beginPath(); q.roundRect(3, 3, w - 6, h - 6, 18); q.fill(); q.stroke(); ecrire(q, '×' + nb, w / 2, h / 2 + 4, 54, '#17101c'); });
-        const badge = pancarte(30, 20, 30, cpt.tex); badge.position.set(x + rayon * 0.9, y - 14, 30); badge.material.depthTest = false; pupitre.add(badge);
-        P.cases[id] = { G, t, x, y: y - 1, anneau, cpt, rayon };
-        zones.push({ nom: 'case', id, x, y: y - 1, r: Math.max(23, sl / 2), z: 6 });
+      /* le tiroir : la munition en main, en grand ; un toucher ouvre tout le reste */
+      {
+        P.cases = {};
+        const y = D.yRat;
+        lot.ajoute(boite(294, D.hr - 6, 26, 8), mat(COUL.bois), cx, y, -20);
+        lot.ajoute(boite(298, 5, 6, 2), laiton, cx, y - D.hr / 2 + 4, 4); lot.ajoute(boite(298, 5, 6, 2), laiton, cx, y + D.hr / 2 - 4, 4);
+        const R = Math.min(30, D.hr * 0.42);
+        lot.ajoute(sph(R + 6, 24, 8, Math.PI / 2), metal(COUL.laiton, { double: true }), 50, y - 4, -2, Math.PI, 0, 0, 1, 0.5, 1);
+        P.enMain = pivot(pupitre); P.enMain.position.set(50, y, 14); P.enMainId = null;
+        const rayonMain = R;
+        P.nomMain = toile(384, 160, (x, w, h, nom, n) => {
+          x.fillStyle = '#fff3cf'; x.strokeStyle = '#17101c'; x.lineWidth = 7; x.beginPath(); x.roundRect(6, 6, w - 12, h - 12, 26); x.fill(); x.stroke();
+          if (!nom) return;
+          let t = 58; x.font = t + 'px ' + POLICE; while (x.measureText(nom).width > w - 34 && t > 26) { t -= 2; x.font = t + 'px ' + POLICE; }
+          ecrire(x, nom, w / 2, 48, t, '#17101c');
+          x.fillStyle = '#d5231c'; x.beginPath(); x.roundRect(22, 90, w - 44, 54, 16); x.fill(); x.stroke();
+          ecrire(x, (n === Infinity ? '∞' : '×' + n) + '   CHANGER ▲', w / 2, 120, 38, '#fff6dc');
+        });
+        const q = pancarte(188, 78, 20, P.nomMain.tex); q.position.set(192, y, 20); q.material.depthTest = false; pupitre.add(q);
+        P.rayonMain = rayonMain;
+        zones.push({ nom: 'tiroir', x: cx, y, w: 290, h: D.hr, z: 16 });
       }
 
       // poids lisibles, ou tirs comptés : écrits sur le râtelier quand le niveau le demande
       P.kg = [];
-      if (poidsVisibles) for (const id in P.cases) {
-        const c = P.cases[id], mu = FC.munition ? FC.munition(id) : FC.munitions && FC.munitions[id]; if (!mu) continue;
+      if (poidsVisibles && M.charge) for (const id of [M.charge]) {
+        const c = { x: 50, y: D.yRat, rayon: P.rayonMain }, mu = FC.munition ? FC.munition(id) : FC.munitions && FC.munitions[id]; if (!mu) continue;
         const t = toile(128, 48, (x, w, h) => { x.fillStyle = '#ffe27a'; x.strokeStyle = '#17101c'; x.lineWidth = 6; x.beginPath(); x.roundRect(5, 5, w - 10, h - 10, 12); x.fill(); x.stroke(); ecrire(x, String(Math.round(mu.masse * 10) / 10).replace('.', ',') + ' kg', w / 2, h / 2 + 3, 38, '#17101c'); });
         const q = pancarte(48, 18, 34, t.tex); q.position.set(c.x, c.y + c.rayon + 9, 34); q.material.depthTest = false; pupitre.add(q);
       }
@@ -713,13 +775,17 @@
     }
 
     function majCases() {
-      if (!P.cases) return;
-      for (const id in P.cases) {
-        const c = P.cases[id], n = (stock[id] || 0) - M.berceaux.filter((x) => x === id).length;
-        if (c.cpt.args[0] !== n) c.cpt.refaire(n);
-        c.t.visible = n > 0;
-        c.anneau.visible = M.charge === id;
+      if (!P.enMain) return;
+      const id = M.arme || M.charge, mu = !id ? null : M.arme ? FC.armes[id] : FC.munition ? FC.munition(id) : FC.munitions[id];
+      const n = !id ? 0 : M.arme ? Infinity : Math.max(0, (stock[id] || 0) - M.berceaux.filter((x) => x === id).length);
+      if (P.enMainId !== id) {
+        P.enMainId = id; while (P.enMain.children.length) P.enMain.remove(P.enMain.children[0]);
+        if (id) { let t; if (M.arme) { const m2 = FC.armeModele(id); m2.rotation.y = 1.25; const k2 = P.rayonMain / 0.85; m2.scale.setScalar(k2); m2.position.x = 0.28 * k2; t = new TH.Group(); t.add(m2); } else t = tete(id, P.rayonMain); t.traverse((o) => { o.layers.set(2); o.frustumCulled = false; }); P.enMain.add(devant(t)); }
+        if (poidsVisibles) sale = true;
       }
+      const cle = (mu ? mu.nom : '') + n;
+      armer(M.arme);
+      if (P.nomMain.cle !== cle) { P.nomMain.cle = cle; P.nomMain.refaire(mu ? mu.nom : '', n); }
     }
     function majBerceaux() {
       if (!P.berceaux) return;
@@ -744,7 +810,7 @@
     function taille(l, h) {
       W = l; H = h;
       const d = D;
-      kPlein = Math.min((H - 16) / (d.h - 8), (W * 0.268) / d.w, 1.45);
+      kPlein = Math.min((H - 16) / (d.h - 8), (W * (replie ? 0.205 : 0.268)) / d.w, 1.45);   // sur le rail, la machine se replie pour laisser courir le chariot
       ajuster();
     }
     function ajuster() {
@@ -807,6 +873,7 @@
 
     /* ——— les doigts ——— */
     function regler(nom, val) {
+      if (nom === 'plateau' && enRail()) { const d = val - M.valeurs.plateau; if (d) { mo.tourner(d); M.valeurs.plateau = val; if (M.surChange) M.surChange(M.valeurs); } return; }
       const [a, b] = M.bornes[nom], p = PAS[nom];
       const v = Math.round(borne(val, a, b) / p) * p, av = M.valeurs[nom];
       const net = Math.round(v * 1000) / 1000;
@@ -834,9 +901,8 @@
       if (t) {
         d.nom = t.z.nom; d.c = t.c; d.id = t.z.id;
         if (d.nom === 'plateau' || d.nom === 'inclinaison' || d.nom === 'puissance') { d.val = M.valeurs[d.nom]; son('prise', { nom: d.nom }); }
-        if (d.nom === 'bim') { P.enfonce = 1; }
-        if (d.nom === 'case') { P.prise = d.id; }
-      } else if (dansPupitre(p.x, p.y)) d.nom = 'rien';
+        if (d.nom === 'bim') { P.enfonce = 1; if (M.arme) { M.gachette = true; son('prise', { nom: 'bim' }); } }
+              } else if (dansPupitre(p.x, p.y)) d.nom = 'rien';
       else {
         d.nom = 'scene';
         const autre = [...doigts.values()].find((q) => q.nom === 'scene' || q.nom === 'pince');
@@ -875,20 +941,17 @@
       } else if (d.nom === 'scene') {
         if (!d.vise && Math.hypot(p.x - d.x0, p.y - d.y0) > 9) { d.vise = true; d.p0 = d.vp = M.valeurs.plateau; d.i0 = d.vi = M.valeurs.inclinaison; }
         if (d.vise) {
-          d.vp = borne(d.vp + dx * 0.11 * g2 * (1280 / Math.max(844, W)), ...M.bornes.plateau); d.vi = borne(d.vi - dy * 0.13 * g2 * (800 / Math.max(390, H)), ...M.bornes.inclinaison);
+          d.vp = borne(d.vp + dx * (enRail() ? 0.3 : 0.11) * g2 * (1280 / Math.max(844, W)), ...M.bornes.plateau); d.vi = borne(d.vi - dy * 0.13 * g2 * (800 / Math.max(390, H)), ...M.bornes.inclinaison);
           regler('plateau', d.vp); regler('inclinaison', d.vi);
         }
-      } else if (d.nom === 'case' && d.id && Math.hypot(p.x - d.x0, p.y - d.y0) > 10 && dispo(d.id) > 0) {
-        if (!d.tient) { d.tient = true; while (P.tenue.children.length) P.tenue.remove(P.tenue.children[0]); const t = tete(d.id, 20); t.traverse((o) => o.layers.set(2)); P.tenue.add(devant(t)); P.tenue.visible = true; }
-        // place la boule tenue sous le doigt, dans le plan du pupitre
-        const cam = camera();
-        if (cam) { const m = surEcran(p.x, p.y - 20, distance * 0.97, cam); pupitre.worldToLocal(m); P.tenue.position.copy(m); }
       }
       e.preventDefault();
     }
     const dispo = (id) => (stock[id] || 0) - M.berceaux.filter((x) => x === id).length;
     function haut(e) {
       const d = doigts.get(e.pointerId); if (!d) return; doigts.delete(e.pointerId);
+      if (enRail() && (d.nom === 'plateau' || d.nom === 'scene')) mo.lacher();
+      if (d.nom === 'bim') M.gachette = false;
       if (!pupitre.visible) return;
       const p = pos(e), t = zoneSous(p.x, p.y), sur = t && t.z.nom, petit = Math.hypot(p.x - d.x0, p.y - d.y0) < 14;
       if (e.type === 'pointercancel') { P.tenue.visible = false; return; }
@@ -897,21 +960,14 @@
         if (e.timeStamp - toucher.t < 450 && Math.hypot(p.x - toucher.x, p.y - toucher.y) < 40) { toucher.t = 0; if (M.surRecadrer) M.surRecadrer(); }
         else toucher = { t: e.timeStamp, x: p.x, y: p.y };
       }
-      if (d.nom === 'bim') { if (sur === 'bim') declencher(); }
+      if (d.nom === 'bim') { if (sur === 'bim' && !M.arme) declencher(); }
       else if (d.nom === 'retour') { if (sur === 'retour') annuler(); }
       else if (d.nom === 'ralenti') { if (sur === 'ralenti') basculerRalenti(); }
-      else if (d.nom === 'creuset') { if (sur === 'creuset') fusionner(); }
+      else if (d.nom === 'creuset') { if (sur === 'creuset') { if (M.berceaux[0] && M.berceaux[1]) fusionner(); else if (M.surTiroir) M.surTiroir(); } }
+      else if (d.nom === 'tiroir') { if (sur === 'tiroir' && M.surTiroir) M.surTiroir(); }
       else if (d.nom === 'berceau0' || d.nom === 'berceau1') {
         const i = d.nom === 'berceau1' ? 1 : 0;
         if (M.berceaux[i]) { M.berceaux[i] = null; son('clac'); } else if (M.charge && dispo(M.charge) > 0) { poser(i, M.charge); }
-        apresStock();
-      } else if (d.nom === 'case') {
-        P.tenue.visible = false;
-        if (d.tient) {
-          if (sur === 'berceau0' || sur === 'berceau1') poser(sur === 'berceau1' ? 1 : 0, d.id);
-          else if (sur === 'creuset') poser(M.berceaux[0] ? 1 : 0, d.id);
-          else choisir(d.id);
-        } else if (petit) choisir(d.id);
         apresStock();
       }
     }
@@ -924,7 +980,7 @@
       else if (e.key === 'ArrowDown') regler('inclinaison', M.valeurs.inclinaison - f);
       else if (e.key === '+' || e.key === '=') regler('puissance', M.valeurs.puissance + 0.02 * f);
       else if (e.key === '-') regler('puissance', M.valeurs.puissance - 0.02 * f);
-      else if (e.key === ' ' || e.key === 'Enter') declencher();
+      else if (e.key === ' ' || e.key === 'Enter') { if (M.arme) M.gachette = true; else declencher(); }
       else return;
       e.preventDefault();
     }
@@ -933,7 +989,7 @@
       M.berceaux[i] = id; son('pose', { i }); P.secousse = 0.4;
     }
     function choisir(id) {
-      if (!(stock[id] > 0)) { son('non'); if (P.cases[id]) P.cases[id].refus = 1; return; }
+      if (!(stock[id] > 0)) { son('non'); return; }
       M.charger(id); son('charge', { id });
       if (M.surChoisir) M.surChoisir(id);
     }
@@ -975,10 +1031,12 @@
     // le joueur tient-il une commande de la machine ? (les minuteurs ralentissent)
     M.tenu = () => { for (const d of doigts.values()) if (d.nom && d.nom !== 'rien' && d.nom !== 'scene') return true; else if (d.nom === 'scene' && d.vise) return true; return false; };
     M.annulable = function (b) { annulable = !!b; if (P.retour && P.retour.args[0] !== annulable) P.retour.refaire(annulable); return M; };
-    M.pret = function (b) { pretTir = !!b; return M; };
+    M.pret = function (b) { pretTir = !!b; viseSale = true; return M; };
     M.ralenti = function (b) { ralenti = !!b; if (P.tortue) P.tortue.refaire(ralenti); return M; };
     M.tirer = function () { M.recul(); return M; };
     M.recul = function () {
+      // les armes à tir continu tressautent sans enfumer le plateau
+      if (M.arme && !/bazooka|grenade|dynamite|confettis|foudre/.test(M.arme)) { P.recul = Math.max(P.recul || 0, 0.32); P.secousse = Math.max(P.secousse || 0, 0.2); return M; }
       P.recul = 1; P.secousse = 1;
       const c = canonDe(M.valeurs.plateau, M.valeurs.inclinaison);
       for (let i = 0; i < 9; i++) {
@@ -993,12 +1051,22 @@
       const can = (m && m.canon && typeof m.canon === 'object') ? m.canon : FC.CANON;
       const bo = (n && n.bornes) || (can && can.plateauMax != null ? { plateau: [-can.plateauMax, can.plateauMax], inclinaison: [can.inclinaisonMin, can.inclinaisonMax] } : FC.bornes || {});
       M.bornes = { plateau: bo.plateau || BORNES.plateau.slice(), inclinaison: bo.inclinaison || BORNES.inclinaison.slice(), puissance: bo.puissance || BORNES.puissance.slice() };
-      U = (n && n.tailleMachine) || FC.tailleMachine || (can && can.tube ? can.tube / LB : 1.5);
+      M.arme = null; M.gachette = false; platVu = null; sans = {};
+      if (m && m.rail) {
+        M.bornes.plateau = [-1e7, 1e7]; M.bornes.inclinaison = (n.bornes && n.bornes.inclinaison) || [-8, 55];
+        const cmd = n.commandes || (n.mode === 'armageddon' ? ['inclinaison'] : ['inclinaison', 'puissance']);
+        if (cmd.indexOf('puissance') < 0) sans.puissance = true; if (cmd.indexOf('inclinaison') < 0) sans.inclinaison = true;
+        if (n.mode === 'armageddon' || Object.keys(n.munitions || {}).length < 2) sans.creuset = true;
+        if (n.mode === 'armageddon') sans.puissance = true;
+      }
+      U = (n && n.tailleMachine) || (m && m.rail ? 1.25 : FC.tailleMachine || (can && can.tube ? can.tube / LB : 1.5));
       const d = (n && n.visee) || {};
       M.valeurs.plateau = d.plateau != null ? d.plateau : 0; M.valeurs.inclinaison = d.inclinaison != null ? d.inclinaison : 20; M.valeurs.puissance = d.puissance != null ? d.puissance : 0.6;
       M.berceaux = [null, null]; M.charge = null; ordre = []; P.cuisson = null;
       stock = {};
       if (!chariot) { construireCanon(); construirePoints(); }
+      bimMot = n && n.mode === 'armageddon' ? 'FEU !' : 'BIM !';
+      armer(null);
       chariot.scale.setScalar(U);
       construireVoie(); sale = true; viseSale = true; cam0.cle = '';
       return M;
@@ -1011,12 +1079,13 @@
     // pour les essais : centre à l'écran de chaque commande
     M.zones = function () { const cam = camera(); if (!cam) return []; return zones.map((z) => { const c = projeter(z.x, z.y, z.z, cam); return { nom: z.nom, id: z.id, x: Math.round(c.x), y: Math.round(c.y), w: Math.round((z.r ? Math.max(23, z.r * k) * 2 : Math.max(46, z.w * k))), h: Math.round((z.r ? Math.max(23, z.r * k) * 2 : Math.max(46, z.h * k))) }; }); };
     M.echelle = () => k;
+    M.chemin = () => ({ points: chemin.map((c) => c.v), impact });
 
     let temps = 0, futInc = null, platVu = null;
     M.maj = function (dt, t) {
       temps = t != null ? t : temps + dt;
       if (!pts.length) return;
-      if (sale && ordre.length) { construirePupitre(); taille(W, H); }
+      if (sale && (ordre.length || M.arme)) { construirePupitre(); taille(W, H); }
       const cam = camera();
       if (ret !== retBut) {
         ret += (retBut - ret) * Math.min(1, dt * (retBut < ret ? 9 : 3.5));
@@ -1028,11 +1097,13 @@
 
       // chariot et canon
       const v = M.valeurs;
+      if (enRail()) { if (!M.tenu() && mo.angle != null) v.plateau = Math.round(mo.angle * 2) / 2; if (platVu == null) platVu = v.plateau; }
       if (platVu == null) platVu = v.plateau;
       platVu += (v.plateau - platVu) * Math.min(1, dt * 14);
       if (Math.abs(platVu - v.plateau) < 0.01) platVu = v.plateau;
       futInc = futInc == null ? v.inclinaison : futInc + (v.inclinaison - futInc) * Math.min(1, dt * 14);
       const c = canonDe(platVu, futInc);
+      if (arme) { arme.rotation.copy(fut.rotation); arme.position.copy(fut.position); }
       piv.copy(c.p).addScaledVector(c.d, -LB * U);
       P.recul = Math.max(0, (P.recul || 0) - dt * 1.8);
       const rec = P.recul > 0 ? Math.sin(Math.min(1, (1 - P.recul) * 5) * Math.PI / 2) * P.recul * P.recul : 0;
@@ -1045,7 +1116,7 @@
       fut.position.z = rec * 0.13;
       const respire = 1 + 0.008 * Math.sin(temps * 2.3) + rec * 0.07; fut.scale.set(respire, respire, 1 - rec * 0.05);
       // les roues tournent de ce que le chariot parcourt, la roue folle à contresens
-      const [a0, b0] = M.bornes.plateau, u = (platVu - a0) / (b0 - a0) * (pts.length - 1), i = borne(Math.floor(u), 0, pts.length - 2);
+      const [a0, b0] = enRail() ? [-mo.rail.demi, mo.rail.demi] : M.bornes.plateau, u = borne(((enRail() ? c.p.x : platVu) - a0) / (b0 - a0), 0, 1) * (pts.length - 1), i = borne(Math.floor(u), 0, pts.length - 2);
       const parcouru = longueurs[i] + (longueurs[i + 1] - longueurs[i]) * (u - i) - rec * 0.1;
       const ang = -parcouru / (RW * U);
       roues[0].rotation.z = ang;
@@ -1088,8 +1159,8 @@
       }
 
       // trajectoire
-      if (viseSale && temps - derniereVisee > 0.05) { viser(); derniereVisee = temps; }
-      if (points) { points.visible = pointsBord.visible = pretTir && ret < 0.15; dessinerPoints(temps); }
+      if (temps - derniereVisee > (viseSale || (mo && mo.plateau) ? 0.05 : 0.4)) { viser(); derniereVisee = temps; }
+      if (points) { const vu = pretTir && ret < 0.15; points.visible = pointsBord.visible = fantomes.visible = ombres.visible = vu; dessinerPoints(temps); marque.visible = marque.visible && vu; }
 
       if (!pupitre.visible || !P.curseur) return;
       majLectures(false);
@@ -1110,7 +1181,7 @@
       P.enfonce = Math.max(0, (P.enfonce || 0) - dt * 4);
       const tenu = [...doigts.values()].some((d) => d.nom === 'bim');
       P.bim.position.z = 18 - (tenu ? 11 : P.enfonce * 9);
-      P.bim.scale.setScalar(invite && !tenu ? 1 + 0.09 * Math.max(0, Math.sin(temps * 3.6)) : 1);
+      P.bim.scale.setScalar((sans.puissance ? 1.18 : 1) * (invite && !tenu ? 1 + 0.09 * Math.max(0, Math.sin(temps * 3.6)) : 1));
       const pr = pretTir && M.charge && dispo(M.charge) > 0;
       P.lampe.material.uniforms.c.value.setHex(pr ? (Math.sin(temps * 5) > -0.4 ? 0x55ff6a : 0x2f9a3c) : 0xd5231c).convertLinearToSRGB();
       P.mano.rotation.z = 1.9 - 3.8 * fu + Math.sin(temps * 17) * 0.05 + (P.recul || 0) * Math.sin(temps * 60);
@@ -1141,15 +1212,8 @@
       if (P.affiche.visible) P.affiche.scale.setScalar(1 + 0.08 * Math.sin(temps * 8));
       // la première fois qu'un mélange serait utile : les berceaux clignotent doucement
       if (P.lueurs) for (let j = 0; j < 2; j++) { const a = P.lueurs[j]; a.visible = indice && !M.berceaux[j] && !P.cuisson && Math.sin(temps * 3.4 + j * 1.3) > -0.35; if (a.visible) a.scale.setScalar(1 + 0.07 * Math.sin(temps * 3.4 + j * 1.3)); }
-      // boules du râtelier : la chargée sautille et regarde
-      for (const id in P.cases) {
-        const c2 = P.cases[id], ch = M.charge === id;
-        c2.refus = Math.max(0, (c2.refus || 0) - dt * 2.5);
-        c2.G.position.y = c2.y + (ch ? Math.abs(Math.sin(temps * 4)) * 3.2 : 0);
-        c2.G.position.x = c2.x + Math.sin(c2.refus * 30) * c2.refus * 4;
-        c2.G.rotation.y = Math.sin(temps * (ch ? 2.1 : 0.7) + c2.x) * (ch ? 0.35 : 0.14);
-        if (ch) c2.anneau.rotation.z = temps;
-      }
+      // la munition en main vit un peu
+      if (P.enMain) { P.enMain.position.y = D.yRat - 1 + Math.abs(Math.sin(temps * 3)) * 2.6; P.enMain.rotation.y = Math.sin(temps * 1.7) * 0.28; }
       // secousses et vapeur
       P.secousse = Math.max(0, (P.secousse || 0) - dt * 3);
       if (P.secousse > 0) { const a = P.secousse * P.secousse * 0.02; pupitre.rotateZ(Math.sin(temps * 70) * a * 0.6); P.secoue = true; cam0.cle = ''; }

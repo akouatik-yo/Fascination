@@ -5,10 +5,10 @@
 import fs from 'node:fs'; import path from 'node:path'; import vm from 'node:vm'; import url from 'node:url';
 import { Worker, isMainThread, parentPort, workerData } from 'node:worker_threads';
 const ICI = path.dirname(url.fileURLToPath(import.meta.url));
-export const FICHIERS = ['vendor/rapier3d.js', 'fc-matieres.js', 'fc-munitions.js', 'fc-regles.js', 'fc-moteur-outils.js', 'fc-moteur-physique.js', 'fc-moteur-reactions.js', 'fc-moteur-buts.js', 'fc-moteur.js', 'fc-mecanismes.js', 'niveaux/_types.js'];
+export const FICHIERS = ['vendor/rapier3d.js', 'fc-matieres.js', 'fc-munitions.js', 'fc-regles.js', 'fc-moteur-outils.js', 'fc-moteur-physique.js', 'fc-moteur-reactions.js', 'fc-moteur-buts.js', 'fc-moteur.js', 'fc-mecanismes.js', 'fc-moteur-modes.js', 'niveaux/_types.js'];
 export async function charger() {
   for (const f of FICHIERS) if (fs.existsSync(path.join(ICI, f))) vm.runInThisContext(fs.readFileSync(path.join(ICI, f), 'utf8'), { filename: f });
-  for (const f of fs.readdirSync(path.join(ICI, 'niveaux')).filter((n) => /^\d\d-.*\.js$/.test(n)).sort()) vm.runInThisContext(fs.readFileSync(path.join(ICI, 'niveaux', f), 'utf8'), { filename: f });
+  for (const d of ['niveaux', 'niveaux-agilite']) if (fs.existsSync(path.join(ICI, d))) for (const f of fs.readdirSync(path.join(ICI, d)).filter((n) => (d === 'niveaux' ? /^\d\d-.*\.js$/ : /\.js$/).test(n)).sort((a, b) => (b[0] === '_') - (a[0] === '_') || a.localeCompare(b))) vm.runInThisContext(fs.readFileSync(path.join(ICI, d, f), 'utf8'), { filename: f });
   await globalThis.FC.pret; return globalThis.FC;
 }
 const DT = 1 / 60;
@@ -34,6 +34,15 @@ const h = (a, b, r) => a + (b - a) * r();
 export function partie(FC, niveau, d) { // une tâche, dans un travailleur
   const r = rng(d.graine * 977 + 5);
   if (d.genre === 'solution') return jouer(FC, niveau, niveau.solutions[d.s].tirs, { graine: d.graine });
+  if (niveau.mode === 'agilite') { /* canon sur rail : joueur régulier = solutions tremblées ; hasard = chariot, angle, hausse et force tirés au sort */
+    const R = FC.rail(niveau.rail);
+    if (d.genre === 'decale') return jouer(FC, niveau, niveau.solutions[d.s].tirs.map((t) => ({ ...t, x: t.x + h(-.12, .12, r), angle: t.angle + h(-3, 3, r), inclinaison: t.inclinaison + h(-1, 1, r), puissance: t.puissance * h(.98, 1.02, r) })), { graine: d.graine });
+    if (d.genre === 'rien') return jouer(FC, niveau, [], { graine: 1, fin: 20 });
+    if (d.genre === 'regulier') { const S = niveau.solutions[0].tirs, tirs = []; let i = 0; for (const k in niveau.munitions) for (let j = 0; j < niveau.munitions[k]; j++, i++) { const t = S[i % S.length]; tirs.push({ ...t, x: t.x + h(-.1, .1, r), angle: t.angle + h(-2, 2, r), inclinaison: t.inclinaison + h(-.6, .6, r), puissance: t.puissance * h(.98, 1.02, r) }); } return jouer(FC, niveau, tirs, { graine: d.graine }); }
+    if (d.genre !== 'hasard') return { gagne: false, raison: '-' };
+    const tirs = []; for (const k in niveau.munitions) for (let i = 0; i < niveau.munitions[k]; i++) tirs.push({ munition: k, x: h(-R.demi, R.demi, r), angle: h(0, 360, r), inclinaison: h(2, 24, r), puissance: h(.5, .95, r) });
+    return { ...jouer(FC, niveau, tirs, { graine: 1 }), tirs: tirs.map((t) => `${t.munition} ${t.x.toFixed(1)}/${t.angle.toFixed(0)}/${t.inclinaison.toFixed(0)}/${t.puissance.toFixed(2)}`) };
+  }
   if (d.genre === 'decale') return jouer(FC, niveau, niveau.solutions[d.s].tirs.map((t) => ({ ...t, plateau: t.plateau + h(-1.5, 1.5, r), inclinaison: t.inclinaison + h(-1.5, 1.5, r), puissance: t.puissance * h(.97, 1.03, r) })), { graine: d.graine });
   const stock = []; for (const k in niveau.munitions) for (let i = 0; i < niveau.munitions[k]; i++) stock.push(k); for (let i = stock.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [stock[i], stock[j]] = [stock[j], stock[i]]; }
   const nb = niveau.tirs || stock.length; let tirs = stock.slice(0, nb);
@@ -51,14 +60,14 @@ else if (process.argv[1] === url.fileURLToPath(import.meta.url)) {
   if (A.includes('--vite')) for (const n of niveaux) for (const s of n.solutions) { if (opt('s') !== undefined && n.solutions.indexOf(s) !== opt('s')) continue; const j = [], r = jouer(FC, n, s.tirs, { journal: j }); console.log(`\n${n.id} · ${s.nom} : ${r.gagne ? 'GAGNE ' + '*'.repeat(r.etoiles) : r.rate ? 'PERDU ' + r.raison + ' ' + (r.objet || '') : 'pas fini ' + r.fait + '/' + r.total}  t ${r.temps}s  ${r.msMoyen} ms/pas (max ${r.msMax}), ${r.corps} corps`); console.log('  ' + j.join(' | ').slice(0, 2600)); }
   else {
     const H = opt('hasard', 150), V = opt('vise', 60), D = opt('decale', 12), N = opt('fils', 3), taches = [];
-    for (const n of niveaux) { n.solutions.forEach((s, i) => { taches.push({ id: n.id, genre: 'solution', s: i, graine: 1 }); for (let k = 0; k < D; k++) taches.push({ id: n.id, genre: 'decale', s: i, graine: k + 2 }); }); for (const g of ['but', 'centre', 'rien']) taches.push({ id: n.id, genre: g, graine: 1 }); for (let k = 0; k < H; k++) taches.push({ id: n.id, genre: 'hasard', graine: k + 100 }); for (let k = 0; k < V; k++) taches.push({ id: n.id, genre: 'vise', graine: k + 500 }); }
+    for (const n of niveaux) { n.solutions.forEach((s, i) => { taches.push({ id: n.id, genre: 'solution', s: i, graine: 1 }); for (let k = 0; k < D; k++) taches.push({ id: n.id, genre: 'decale', s: i, graine: k + 2 }); }); for (const g of ['but', 'centre', 'rien']) taches.push({ id: n.id, genre: g, graine: 1 }); for (let k = 0; k < H; k++) taches.push({ id: n.id, genre: 'hasard', graine: k + 100 }); for (let k = 0; k < V; k++) taches.push({ id: n.id, genre: 'vise', graine: k + 500 }); if (n.mode === 'agilite') for (let k = 0; k < 40; k++) taches.push({ id: n.id, genre: 'regulier', graine: k + 900 }); }
     const res = []; let i = 0; const t0 = Date.now();
     await Promise.all(Array.from({ length: Math.min(N, taches.length) }, () => new Promise((ok) => { const w = new Worker(url.fileURLToPath(import.meta.url)); w.on('error', (e) => { console.error(e); ok(); }); w.on('message', (x) => { if (x.d) res.push(x); if (i < taches.length) w.postMessage(taches[i++]); else { w.terminate(); ok(); } }); })));
     const lignes = [];
-    for (const n of niveaux) { const R = res.filter((x) => x.d.id === n.id), L = [`## ${n.numero}. ${n.nom}`]; const er = R.find((x) => x.r.erreur); if (er) L.push('ERREUR : ' + er.r.erreur);
+    for (const n of niveaux) { const R = res.filter((x) => x.d.id === n.id), L = [`## ${n.numero || n.id}. ${n.nom}`]; const er = R.find((x) => x.r.erreur); if (er) L.push('ERREUR : ' + er.r.erreur);
       n.solutions.forEach((s, k) => { const a = R.find((x) => x.d.genre === 'solution' && x.d.s === k), b = R.filter((x) => x.d.genre === 'decale' && x.d.s === k), g = b.filter((x) => x.r.gagne).length; L.push(`- ${s.nom} : ${a && a.r.gagne ? 'réussie, ' + a.r.etoiles + ' étoile(s), ' + a.r.temps + ' s' : 'RATÉE (' + (a && (a.r.raison || a.r.fait + '/' + a.r.total)) + ')'} ; décalée ${g}/${b.length}${g < b.length ? ' (' + [...new Set(b.filter((x) => !x.r.gagne).map((x) => (x.r.raison || 'inachevé') + (x.r.objet ? ' ' + x.r.objet : '')))].join(', ') + ')' : ''}`); });
       for (const [g, nom] of [['but', 'viser le but'], ['centre', 'tout au centre'], ['rien', 'ne rien faire']]) { const a = R.find((x) => x.d.genre === g); if (a) L.push(`- ${nom} : ${a.r.gagne ? 'GAGNE (à corriger)' : 'perd'}${a.r.raison ? ', ' + a.r.raison : ''}`); }
-      for (const [g, nom] of [['hasard', 'au hasard'], ['vise', 'au hasard, en visant des objets']]) { const a = R.filter((x) => x.d.genre === g), w = a.filter((x) => x.r.gagne); if (a.length) { L.push(`- ${nom} : ${w.length}/${a.length} (${(100 * w.length / a.length).toFixed(0)} %)`); if (A.includes('--detail')) for (const x of w) L.push('    ' + x.d.graine + ' ' + x.r.temps + 's ' + x.r.tirs.join(' ; ')); } }
+      for (const [g, nom] of [['regulier', 'joueur régulier'], ['hasard', 'au hasard'], ['vise', 'au hasard, en visant des objets']]) { const a = R.filter((x) => x.d.genre === g), w = a.filter((x) => x.r.gagne); if (a.length) { L.push(`- ${nom} : ${w.length}/${a.length} (${(100 * w.length / a.length).toFixed(0)} %)`); if (A.includes('--detail')) for (const x of w) L.push('    ' + x.d.graine + ' ' + x.r.temps + 's ' + x.r.tirs.join(' ; ')); } }
       const ms = R.map((x) => x.r.msMoyen || 0).filter(Boolean); L.push(`- pas moyen ${(ms.reduce((a, b) => a + b, 0) / ms.length).toFixed(2)} ms, ${Math.max(...R.map((x) => x.r.corps || 0))} corps`); console.log(L.join('\n') + '\n'); lignes.push([n.numero, L.join('\n')]); }
     console.log(`${taches.length} parties en ${((Date.now() - t0) / 1000).toFixed(0)} s`);
     if (A.includes('--ecrire')) { const f = path.join(ICI, 'niveaux/ESSAIS.md'), vieux = fs.existsSync(f) ? fs.readFileSync(f, 'utf8') : '', B = new Map(); for (const b of vieux.split(/\n(?=## )/)) { const q = /^## (\d+)\./.exec(b); if (q) B.set(+q[1], b.trim()); } for (const [k, l] of lignes) B.set(+k, l); fs.writeFileSync(f, `# Fracas : essais des niveaux\nProduit par \`node essais-niveaux.mjs tout --ecrire\`. « Décalée » : la même solution avec ±1,5° et ±3 % tirés au sort. Au hasard : tout le stock, réglages uniformes. En visant : chaque boule vise un objet pris au hasard.\n\n` + [...B.keys()].sort((a, b) => a - b).map((k) => B.get(k)).join('\n\n') + '\n'); }

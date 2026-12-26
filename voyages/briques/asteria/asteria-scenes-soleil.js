@@ -22,6 +22,9 @@ const SOLEIL = (() => {
     buildCoreCapGeometry, buildCoreFusionParticles, buildRadiativePhotonWalks, buildConvectiveFlowStreams, R_CORE,
   } = SOLEIL_DONNEES;
 
+  // toutes les matières du Soleil lisent le même volume de bruit
+  const matiere = (o) => { (o.uniforms ||= {}).uBruit3 = GLSL.bruit(); return new THREE.ShaderMaterial(o); };
+
   /* Plage du zoom : 0 = couronne large, 1 = globe plein cadre, jusqu'à ZMAX = gros plan rasant jusqu'aux granules. */
   const ZMAX = 1.5;
   const DIST_RASANT = 1.17;
@@ -98,7 +101,7 @@ vec3 solSortie(vec3 c) {
       'gl_FragColor = vec4(max(col, vec3(0.0)), alpha);',
       'gl_FragColor = vec4(solSortie(max(col, vec3(0.0))), alpha);',
     );
-    const mat = new THREE.ShaderMaterial({
+    const mat = matiere({
       vertexShader: PHOTOSPHERE_VERT,
       fragmentShader: frag,
       uniforms: {
@@ -289,7 +292,7 @@ vec3 solSortie(vec3 c) {
         return found ? found.shaderHighlightIndex : 0;
     }
     createPhotosphereMaterial(spotPosRad, spotMeta, isWedge) {
-        return new THREE.ShaderMaterial({
+        return matiere({
             vertexShader: PHOTOSPHERE_VERT,
             fragmentShader: PHOTOSPHERE_FRAG,
             uniforms: {
@@ -316,7 +319,7 @@ vec3 solSortie(vec3 c) {
         });
     }
     createInteriorWallMaterial(isCap) {
-        return new THREE.ShaderMaterial({
+        return matiere({
             vertexShader: INTERIOR_WALL_VERT,
             fragmentShader: INTERIOR_WALL_FRAG,
             uniforms: {
@@ -342,7 +345,7 @@ vec3 solSortie(vec3 c) {
         this.camera = new THREE.PerspectiveCamera(36, 1, 0.02, 80);
         // 2. Couronne d'éclipse & jets dipolaires
         const coronaGeo = new THREE.PlaneGeometry(7.6, 7.6);
-        this.coronaMat = new THREE.ShaderMaterial({
+        this.coronaMat = matiere({
             vertexShader: CORONA_VERT,
             fragmentShader: CORONA_FRAG,
             uniforms: {
@@ -399,7 +402,7 @@ vec3 solSortie(vec3 c) {
         this.cutWallsMat = this.createInteriorWallMaterial(false);
         this.wedgeSurfaceMat = this.createPhotosphereMaterial(spotPosRad, spotMeta, true);
         this.wedgeCapsMat = this.createInteriorWallMaterial(true);
-        this.coreMat = new THREE.ShaderMaterial({
+        this.coreMat = matiere({
             vertexShader: CORE_VERT,
             fragmentShader: CORE_FRAG,
             uniforms: {
@@ -412,7 +415,7 @@ vec3 solSortie(vec3 c) {
             depthTest: true,
             side: THREE.FrontSide,
         });
-        this.coreAuraMat = new THREE.ShaderMaterial({
+        this.coreAuraMat = matiere({
             vertexShader: CORE_AURA_VERT,
             fragmentShader: CORE_AURA_FRAG,
             uniforms: {
@@ -426,7 +429,7 @@ vec3 solSortie(vec3 c) {
             blending: THREE.AdditiveBlending,
             side: THREE.FrontSide,
         });
-        this.fusionSparksMat = new THREE.ShaderMaterial({
+        this.fusionSparksMat = matiere({
             vertexShader: FUSION_SPARKS_VERT,
             fragmentShader: FUSION_SPARKS_FRAG,
             uniforms: {
@@ -441,7 +444,7 @@ vec3 solSortie(vec3 c) {
             depthTest: true,
             blending: THREE.AdditiveBlending,
         });
-        this.photonLinesMat = new THREE.ShaderMaterial({
+        this.photonLinesMat = matiere({
             vertexShader: PHOTON_WALK_VERT,
             fragmentShader: PHOTON_WALK_FRAG,
             uniforms: {
@@ -456,7 +459,7 @@ vec3 solSortie(vec3 c) {
             side: THREE.DoubleSide,
             blending: THREE.AdditiveBlending,
         });
-        this.photonNodesMat = new THREE.ShaderMaterial({
+        this.photonNodesMat = matiere({
             vertexShader: PHOTON_NODE_VERT,
             fragmentShader: PHOTON_NODE_FRAG,
             uniforms: {
@@ -471,7 +474,7 @@ vec3 solSortie(vec3 c) {
             depthTest: true,
             blending: THREE.AdditiveBlending,
         });
-        this.convLinesMat = new THREE.ShaderMaterial({
+        this.convLinesMat = matiere({
             vertexShader: CONVECTION_STREAM_VERT,
             fragmentShader: CONVECTION_STREAM_FRAG,
             uniforms: {
@@ -486,7 +489,7 @@ vec3 solSortie(vec3 c) {
             side: THREE.DoubleSide,
             blending: THREE.AdditiveBlending,
         });
-        this.convSeedsMat = new THREE.ShaderMaterial({
+        this.convSeedsMat = matiere({
             vertexShader: CONVECTION_SEED_VERT,
             fragmentShader: CONVECTION_SEED_FRAG,
             uniforms: {
@@ -502,7 +505,7 @@ vec3 solSortie(vec3 c) {
             blending: THREE.AdditiveBlending,
         });
         // 5. Anneau rasant de spicules (masqué sur l'angle de la cavité)
-        this.spiculeMat = new THREE.ShaderMaterial({
+        this.spiculeMat = matiere({
             vertexShader: SPICULES_VERT,
             fragmentShader: SPICULES_FRAG,
             uniforms: {
@@ -526,7 +529,7 @@ vec3 solSortie(vec3 c) {
         this.spiculeMesh.renderOrder = 2;
         this.scene.add(this.spiculeMesh);
         // 6. Protubérances 3D & particules de pluie coronale / vent solaire
-        this.prominenceMat = new THREE.ShaderMaterial({
+        this.prominenceMat = matiere({
             vertexShader: PROMINENCE_VERT,
             fragmentShader: PROMINENCE_FRAG,
             uniforms: {
@@ -544,7 +547,7 @@ vec3 solSortie(vec3 c) {
             side: THREE.DoubleSide,
             blending: THREE.AdditiveBlending,
         });
-        this.particlesMat = new THREE.ShaderMaterial({
+        this.particlesMat = matiere({
             vertexShader: PARTICLES_VERT,
             fragmentShader: PARTICLES_FRAG,
             uniforms: {
@@ -643,7 +646,7 @@ vec3 solSortie(vec3 c) {
     initPostProcessing() {
         this.postScene = new THREE.Scene();
         this.postCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
-        this.brightMat = new THREE.ShaderMaterial({
+        this.brightMat = matiere({
             vertexShader: QUAD_VERT,
             fragmentShader: BRIGHT_PASS_FRAG,
             uniforms: {
@@ -654,7 +657,7 @@ vec3 solSortie(vec3 c) {
             depthTest: false,
             depthWrite: false,
         });
-        this.blurMat = new THREE.ShaderMaterial({
+        this.blurMat = matiere({
             vertexShader: QUAD_VERT,
             fragmentShader: BLUR_FRAG,
             uniforms: {
@@ -664,7 +667,7 @@ vec3 solSortie(vec3 c) {
             depthTest: false,
             depthWrite: false,
         });
-        this.compositeMat = new THREE.ShaderMaterial({
+        this.compositeMat = matiere({
             vertexShader: QUAD_VERT,
             fragmentShader: COMPOSITE_FRAG,
             uniforms: {

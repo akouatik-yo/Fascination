@@ -197,7 +197,7 @@ function copier(a) {
 FC.copierModele = copier;
 FC.modele = function (type, o) {
   o = o || {}; const f = (FC.types && FC.types[type]) || {}, t = (o.taille || f.taille || [0.5, 0.5, 0.5]).slice(), cle = type + '|' + t.join() + '|' + (o.matiere || '') + '|' + (o.couleur || '');
-  let p = proto.get(cle); if (!p) { const fab = FAB[type] || (FC.fabriqueMunition && FC.fabriqueMunition(type)) || FC.repliModele; const it = Object.assign({}, f, o); p = fab(t, it, type) || FC.repliModele(t, it, type); FC.encrer(p); p.traverse((x) => { if (x.userData.trait) x.layers.set(2); if (x.userData.rOeil) p.userData.rOeil = x.userData.rOeil * x.scale.y; }); const b = p.userData.etat.dem; if (!o.demLibre && !f.temoin) b.set(t[0] / 2, t[1] / 2, t[2] / 2); p.userData.gras = 1; if (f.temoin) p.userData.etat.gras = 2.3; nommer(p); proto.set(cle, p); }
+  let p = proto.get(cle); if (!p) { const fab = FAB[type] || (FC.fabriqueMunition && FC.fabriqueMunition(type)) || FC.repliModele; const it = Object.assign({}, f, o); p = fab(t, it, type) || FC.repliModele(t, it, type); FC.encrer(p); p.traverse((x) => { if (x.userData.trait) x.layers.set(2); if (x.userData.rOeil) p.userData.rOeil = x.userData.rOeil * x.scale.y; }); const b = p.userData.etat.dem; if (!o.demLibre && !f.temoin) b.set(t[0] / 2, t[1] / 2, t[2] / 2); p.userData.gras = 1; if (f.temoin) p.userData.etat.gras = 1.65; nommer(p); proto.set(cle, p); }
   const r = copier(p); for (const k of ['etatBase', 'flamme', 'meche']) if (p.userData[k] !== undefined) r.userData[k] = p.userData[k]; if (r.userData.etatBase) Object.assign(r.userData.etat, r.userData.etatBase); r.userData.type = type; r.userData.taille = t; return r;
 };
 /* repli : une boîte ou un cylindre de la bonne matière, plutôt que rien */

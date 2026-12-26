@@ -27,12 +27,14 @@
     const col = el('div', 'fc-entrees', null, ecran);
     const porte = (classe, nom, sous, f) => { const b = bouton(col, 'fc-entree ' + classe, '', f); el('b', null, nom, b); el('span', null, sous, b); };
     const n = somme();
-    porte('fc-e-maison', 'La maison de tante Odette', n ? n + ' ★ sur ' + (FC.niveaux || []).length * 3 : (FC.niveaux || []).length + ' pièces à confier à un canon', () => {
+    const tout = FC.chapitres ? FC.chapitres.reduce((a, c) => a + c.niveaux.filter((x) => (FC.niveaux || []).concat(FC.armageddon || []).some((v) => v.id === x.id)).length, 0) : (FC.niveaux || []).length;
+    porte('fc-e-maison', 'La maison de tante Odette', n ? n + ' ★ sur ' + tout * 3 : (FC.chapitres ? FC.chapitres.length + ' chapitres, ' : '') + tout + ' niveaux à confier à un canon', () => {
       // la toute première fois, on entre directement : le plan viendra après
-      if (!n && !lire('tire', false)) J.charger(0); else maison();
+      if (!n && !lire('tire', false)) J.charger(0); else FC.accueil.maison();
     });
     const MODES = { armageddon: ['Armageddon', 'Tout casser. Le vautour facture.'], atelier: ['L’atelier', 'Ton montage, tes bêtises.'], cinema: ['Cinéma', 'Regarder, les mains dans les poches.'] };
-    for (const m of FC.modes || []) { const t = MODES[m.id] || [m.nom, m.phrase || '']; porte('fc-e-' + m.id, t[0], t[1], () => m.ouvrir()); }
+    for (const m of FC.modes || []) { if (FC.chapitres && m.id === 'armageddon') continue;   /* les grandes salles sont dans les chapitres */
+      const t = MODES[m.id] || [m.nom, m.phrase || '']; porte('fc-e-' + m.id, t[0], t[1], () => m.ouvrir()); }
   }
   function quitter() { if (ecran) { ecran.remove(); ecran = null; document.body.classList.remove('fc-a-l-affiche'); } }
 

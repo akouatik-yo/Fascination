@@ -140,6 +140,24 @@
   type('lest', 'sac de lest', 'tissu', 'boite', [.62, .55, .6], { masse: 4, solidite: 2.5 });
   type('lune-filet', 'lune de carton et son filet', 'carton', 'boite', [1.4, 1.2, .22], { masse: 5, solidite: Infinity, etanche: true, droit: true, calmant: 2.5, ignifuge: true, filet: { x: 0, y: -.1, z: .62, r: 1.05 } });
   type('sac-contrepoids', 'sac de contrepoids', 'tissu', 'cylindre', [.95, 1, .95], { masse: 1.5, contenu: { sable: 1 }, litres: 44, masseContenu: 9, solidite: 9, droit: true });
+
+  /* chapitres 1 et 2, casse-tête neufs */
+  type('butee-pierre', 'marche de pierre', 'pierre', 'boite', [3.2, .5, .3], { fixe: true, solidite: Infinity });
+  type('cale', 'petite cale', 'bois', 'boite', [.2, .35, .9], { masse: 2.5, solidite: 200, frottement: 2.2 });
+  type('pente', 'planche en pente', 'bois', 'boite', [2.2, .14, 1], { fixe: true, solidite: Infinity, frottement: .08 });
+  type('gril', 'grand gril de fonte', 'metal', 'compose', [3.4, .3, 1.1], { fixe: true, solidite: Infinity, etanche: true, parts: [B(0, -.23, 0, 1, .54, 1), B(0, .27, .47, 1, .46, .06), B(0, .27, -.47, 1, .46, .06), B(.485, .27, 0, .03, .46, 1)] });
+  type('bloc-sirop', 'glaçon au sirop', 'glace', 'boite', [.6, .6, .6], { masse: 4, solidite: 200 });
+  type('paravent', 'paravent de verre', 'verre', 'boite', [1.6, 1.5, .1], { masse: 2, solidite: 3 });
+  type('amorce', 'bout de la mèche', 'papier', 'cylindre', [.45, .35, .45], { fixe: true, solidite: Infinity, combustible: Infinity });
+  type('gros-journal', 'pile de vieux journaux', 'papier', 'boite', [1.3, .35, .7], { masse: 2.2, solidite: 400, frottement: .8 });
+  type('brasero-fixe', 'brasero', 'metal', 'cylindre', [1, .9, 1], { role: 'foyer', fixe: true, feu: 1, ardeur: 1.6, combustible: Infinity, solidite: Infinity });
+  type('pinata', 'piñata', 'carton', 'boite', [1.3, 1.1, 1], { masse: 3, solidite: 9, dedans: { type: 'sucre-orge', vie: 1, solidite: 3 } });
+  type('bonbons', 'sac de bonbons', 'tissu', 'cylindre', [.9, 1, .9], { masse: 5, contenu: { sable: 1 }, litres: 30, masseContenu: 9, solidite: 10, droit: true });
+  type('etagere-haute', 'étagère', 'bois', 'boite', [2.2, .14, 1.2], { fixe: true, solidite: Infinity, frottement: .5 });
+  type('chat-buffet', 'chat', 'vivant', 'boite', [.7, .6, .8], { masse: 3, frottement: .5 });
+  type('bouquet', 'bouquet final', 'carton', 'boite', [1, .7, .8], { role: 'explosif', masse: 4, solidite: 400, rallume: true });
+  type('socle-bougie', 'guéridon à bougie', 'ceramique', 'boite', [.45, 1.6, .45], { masse: 3, solidite: Infinity });
+  type('grosse-marmite', 'marmite de soupe', 'metal', 'bac', [1.5, .8, 1.5], { rond: true, paroi: .08, masse: 6, solidite: Infinity, contenu: { eau: .7 }, litres: 90, masseContenu: 14 });
 })();
 /* réglages de munitions demandés par les niveaux (à reprendre dans fc-munitions.js) */
 (function () { var m = globalThis.FC.munitions && globalThis.FC.munitions['braise+souffle']; if (m && m.vent) { m.vent.elan = 50; } })();

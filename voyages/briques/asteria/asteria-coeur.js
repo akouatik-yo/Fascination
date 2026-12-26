@@ -68,6 +68,7 @@ function gestesSurCanevas(c, t) {
           startX: O.clientX,
           startY: O.clientY,
           moved: false,
+          debut: O.timeStamp,
         }),
         A.size === 1 && (l = { x: O.clientX, y: O.clientY, pointerId: O.pointerId }),
         t.onInteract?.(),
@@ -117,7 +118,7 @@ function gestesSurCanevas(c, t) {
         I.fy = fy;
       }
       if (
-        (Math.hypot(O.clientX - I.startX, O.clientY - I.startY) > 7 && (I.moved = true),
+        (Math.hypot(O.clientX - I.startX, O.clientY - I.startY) > (O.pointerType === "touch" ? 12 : 7) && (I.moved = true),
         A.set(O.pointerId, { ...I, x: O.clientX, y: O.clientY }),
         A.size === 1)
       )
@@ -137,7 +138,7 @@ function gestesSurCanevas(c, t) {
     },
     g = (O) => {
       const I = A.get(O.pointerId);
-      (I && !I.moved && l?.pointerId === O.pointerId && A.size === 1 && t.onTap?.(O.clientX, O.clientY),
+      (I && !I.moved && l?.pointerId === O.pointerId && A.size === 1 && t.onTap?.(O.clientX, O.clientY, { debut: I.debut, fin: O.timeStamp }),
         A.size === 1 && (l = null),
         A.delete(O.pointerId));
       try {
@@ -221,7 +222,7 @@ class QualiteAdaptative {
           : Math.min(t, 1.75);
   }
   setMode(t) {
-    ((this.mode = t), (this.currentDpr = this.computeBaseDpr()));
+    ((this.mode = t), (this.currentDpr = this.computeBaseDpr()), (this.memoire = [0, 0]), (this.plafond = [99, 99]));
   }
   setSceneMultiplier(t) {
     this.sceneMultiplier = t;
@@ -232,23 +233,40 @@ class QualiteAdaptative {
   getFps() {
     return this.lastFps;
   }
-  sample(t) {
-    if ((this.frameAccum++, (this.timeAccum += t), this.timeAccum >= 0.75)) {
-      const A = this.frameAccum / this.timeAccum;
-      if (
-        ((this.lastFps = Math.round(A)), (this.frameAccum = 0), (this.timeAccum = 0), this.mode !== "high")
-      ) {
-        const n =
-          this.mode === "tablet"
-            ? Math.min(window.devicePixelRatio || 1, 1.1)
-            : Math.min(window.devicePixelRatio || 1, 1.85);
-        // sous 27 images/s seulement : un écran bridé à 30 n'est pas une surcharge
-        if (A < 27 && this.currentDpr > 0.65)
-          return ((this.currentDpr = Math.max(0.62, this.currentDpr - 0.15)), true);
-        if (A > 55 && this.currentDpr < n)
-          return ((this.currentDpr = Math.min(n, this.currentDpr + 0.08)), true);
-      }
+  /* Définition selon la cadence. En mouvement on vise 36 images/s ; quand rien n'a été touché depuis une demi-seconde, on
+     remonte par paliers tant que la cadence reste vers 30. Deux définitions retenues, une par état ; un palier qui s'est révélé
+     trop cher est interdit pendant une demi-minute : pas de va-et-vient. */
+  plafond = [99, 99];
+  oubli = [0, 0];
+  memoire = [0, 0];
+  etatRepos = 0;
+  sample(t, repos = false) {
+    if (this.mode === "high") return false;
+    const k = repos ? 1 : 0,
+      n = this.mode === "tablet" ? Math.min(window.devicePixelRatio || 1, 1.1) : Math.min(window.devicePixelRatio || 1, 1.85);
+    if (k !== this.etatRepos) {
+      this.memoire[this.etatRepos] = this.currentDpr;
+      this.etatRepos = k;
+      this.frameAccum = this.timeAccum = 0;
+      // en repartant : tout de suite la définition du mouvement (jamais plus haute que l'actuelle)
+      if (!k && this.memoire[0] && this.memoire[0] < this.currentDpr) return ((this.currentDpr = this.memoire[0]), true);
+      return false;
     }
+    this.frameAccum++;
+    this.timeAccum += t;
+    for (const i of [0, 1]) if ((this.oubli[i] -= t) <= 0) this.plafond[i] = 99;
+    if (this.timeAccum < 0.75) return false;
+    const A = this.frameAccum / this.timeAccum;
+    this.lastFps = Math.round(A);
+    this.frameAccum = this.timeAccum = 0;
+    const [bas, haut] = repos ? [28.5, 32.5] : [33.5, 42];
+    if (A < bas && this.currentDpr > 0.65) {
+      this.plafond[k] = this.currentDpr - 0.01;
+      this.oubli[k] = 30;
+      return ((this.currentDpr = Math.max(0.62, this.currentDpr - (A < bas * 0.7 ? 0.18 : 0.1))), true);
+    }
+    const suite = Math.min(n, this.currentDpr + (repos ? 0.12 : 0.08));
+    if (A > haut && suite > this.currentDpr + 0.02 && suite <= this.plafond[k]) return ((this.currentDpr = suite), true);
     return false;
   }
 }

@@ -547,7 +547,7 @@ function creerMoteur(c, t, A) {
       return;
     }
     if (!I && T && !g.dirty && !d?.dirty && f > p) return;
-    I && u.sample(ct) && !d && E();
+    I && u.sample(ct, performance.now() - dernierGeste > 500 && !g?.ctrl.crossing && !g?.ctrl.tenu) && !d && E();
     let st = I ? Math.min(0.075, ct) * Math.min(b, 3) : 0;
     if (((B += st), O)) {
       (I && (H = Math.min(DUREE_VOYAGE, H + ct * b)), H >= DUREE_VOYAGE && ((I = false), (T = 0)));
@@ -681,14 +681,14 @@ function creerMoteur(c, t, A) {
       onDrag: (...f) => {
         (h(), g.ctrl.onDrag(...f));
       },
-      onPinch: (f, p) => g.ctrl.onPinch(f, p),
+      onPinch: (f, p) => ((dernierGeste = performance.now()), g.ctrl.onPinch(f, p)),
       onHoldChange: (f) => g.ctrl.onHoldChange(f),
-      onTap: (f, ct) => {
+      onTap: (f, ct, heures) => {
         if (c.closest(".quiet")) {
           A();
           return;
         }
-        (h(), g.ctrl.onTap?.(f, ct));
+        (h(), g.ctrl.onTap?.(f, ct, heures));
       },
       onInteract: h,
     }),

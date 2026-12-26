@@ -78,6 +78,8 @@
     if (o.forme === 'boule') {
       if (Math.abs(hx - hy) < .02 && Math.abs(hx - hz) < .02) L.push({ d: CD.ball(hx), v: 4.19 * hx * hx * hx });
       else { var pts = [], i, j; for (i = 0; i <= 6; i++) for (j = 0; j < 10; j++) { var a = Math.PI * i / 6, b = Math.PI * 2 * j / 10; pts.push(hx * Math.sin(a) * Math.cos(b), hy * Math.cos(a), hz * Math.sin(a) * Math.sin(b)); } L.push({ d: CD.convexHull(new Float32Array(pts)), v: 4.19 * hx * hy * hz }); }
+    } else if (o.forme === 'disque') {   // le grand plateau : des lames croisées, bien plus sages sous les petites pièces qu'un cylindre
+      for (var q = 0; q < 8; q++) { var a2 = Math.PI * q / 8; boite(0, 0, 0, hx * .981, hy, hx * .196, { x: 0, y: Math.sin(a2 / 2), z: 0, w: Math.cos(a2 / 2) }); }
     } else if (o.forme === 'cylindre') { if (Math.abs(hx - hz) < .02) L.push({ d: CD.cylinder(hy, hx), v: 6.28 * hx * hx * hy }); else boite(0, 0, 0, hx, hy, hz); }
     else if (o.forme === 'cone') L.push({ d: CD.cone(hy, hx), v: 2.09 * hx * hx * hy });
     else if (o.forme === 'bac') {

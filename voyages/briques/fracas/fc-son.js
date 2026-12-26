@@ -129,6 +129,18 @@
         case 'declenche': j('fc-clunk', 0.55); break;
         case 'reveille': rare('fc-oh', 600, { gain: 0.6, pan: p, vitesse: 0.5 }); break;
         case 'tic': break;
+        /* les armes */
+        case 'arme': j(e.arme === 'bazooka' ? 'fc-tir' : 'fc-tac', 0.8, { vitesse: e.arme === 'bazooka' ? 0.7 : 0.6 }); break;
+        case 'balle': rare('fc-tac', 70, { gain: 0.5, vitesse: 1.7 + Math.random() * 0.2 }); break;
+        case 'flamme': rare('fc-feu-depart', 190, { gain: 0.5 }); break;
+        case 'neige': rare('fc-pschit', 150, { gain: 0.35, vitesse: 1.6 }); break;
+        case 'mousse': rare('fc-pschit', 150, { gain: 0.4, vitesse: 0.8 }); break;
+        case 'confettis': j('fc-mou', 0.7, { vitesse: 2 }); j('fc-hourra', 0.3, { vitesse: 1.3 }); break;
+        case 'foudre': j('fc-arc', 0.9, { vitesse: 0.6 }); j('fc-boum', 0.7, {}); break;
+        case 'eclair': rare('fc-arc', 90, { gain: 0.55, vitesse: 1.2 }); break;
+        case 'laser': rare('fc-arc', 130, { gain: 0.25, vitesse: 2.4 }); break;
+        case 'aspire': rare('fc-vapeur', 220, { gain: 0.45, vitesse: 0.7 }); break;
+        case 'gobe': rare('fc-mou', 90, { gain: 0.5, vitesse: 1.8 }); break;
         case 'coupe': j('fc-tac', 0.7, { vitesse: 0.8 }); break;
         case 'affaisse': rare('fc-froisse', 500, { gain: 0.5, pan: p, vitesse: 0.6 }); break;
         case 'tombe': rare('fc-mou', 150, { gain: 0.2, pan: p, vitesse: 0.6 }); break;

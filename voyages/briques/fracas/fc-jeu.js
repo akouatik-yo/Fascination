@@ -143,7 +143,10 @@
       if (t.length) el('p', 'fc-petit', 'Étoiles : ' + t.join(' · '), fin);
       if (J.index >= 0 && nb > (progres.etoiles[n.id] || 0)) { progres.etoiles[n.id] = nb; garder('progression', progres); }
       act('↻ Rejouer', '', () => refaire());
-      if (J.index >= 0 && J.index + 1 < niveaux().length) act('Suivant ▶', 'fc-fort', () => charger(J.index + 1));
+      if (J.niveau.mode === 'armageddon') el('p', 'fc-petit', 'Vidé en ' + J.m.chrono.toFixed(1).replace('.', ',') + ' s', fin);
+      const apres = FC.suivantDuChapitre && FC.suivantDuChapitre(n.id);
+      if (apres) act('Suivant ▶', 'fc-fort', () => FC.ouvrirNiveau(apres));
+      else if (J.index >= 0 && J.index + 1 < niveaux().length) act('Suivant ▶', 'fc-fort', () => charger(J.index + 1));
       else act('La maison', 'fc-fort', () => { fermerFin(); choisirNiveau(); });
       FC.son.commande('gagne');
     } else {
@@ -256,6 +259,13 @@
   /* le montage (objets, cibles, contrepoids, attaches ; ni témoins ni décor) doit remplir environ les trois quarts de la zone libre.
      niveau.vue ne fait que corriger : lacet, tangage, zoom (facteur), dx, dy (mètres). */
   function cadrage(m, n) {
+    if (m.rail) {
+      let haut = 1.4; for (const o of m.objets) if (o.type !== '_platine' && !o.debris && o.y < 9) haut = Math.max(haut, o.y + (o.ey || 0.4));
+      const r = m.plateau.rayon, l = Math.max(2 * r + 1.6, 2 * m.rail.demi + 2.2, 6.4), h = haut + 2.6;
+      const L = innerWidth, H = innerHeight, mg = J.M.marges(), lu = Math.max(200, L - mg.gauche - mg.droite), tv = Math.tan((H < 500 ? 16 : 22) * Math.PI / 360);
+      const d = (m.rail.demi + 0.75) * H / (lu * tv) + (m.rail.z - m.plateau.z) * Math.cos(0.27);
+      return { x: 0, y: (haut - 1.1) / 2, l: Math.max(l, d * 2 * tv * lu / H), h, z: m.plateau.z, tangage: 0.27, haut };
+    }
     let x0 = -0.6, x1 = 0.6, y0 = 0, y1 = 1.6;                    // le canon reste dans l'axe
     const prendre = (x, y, ex, ey) => { if (!(Math.abs(x) < 7.5 && y < 9 && y > -1.5)) return; x0 = Math.min(x0, x - ex); x1 = Math.max(x1, x + ex); y0 = Math.min(y0, Math.max(-0.8, y - ey)); y1 = Math.max(y1, y + ey); };
     for (const o of m.objets || []) {
@@ -340,13 +350,15 @@
       prevenir(null);
       if (rang !== chargement) { if (voile) voile.remove(); return false; }
     }
-    fermerFin(); pile = []; butsCle = ''; acc = 0; calmeDepuis = 0; finDepuis = 0; dernierTir = -1e9; gagneVu = false; enFin = null;
+    fermerFin(); if (J.tiroir) J.tiroir.fermer(); if (J.effetsArmes) { J.effetsArmes.vider(); J.effetsArmes.volutes(n.mode === 'armageddon' || n.mode === 'agilite'); } angleVu = 0; grosses.length = 0; grosRalenti = 0; pile = []; butsCle = ''; acc = 0; calmeDepuis = 0; finDepuis = 0; dernierTir = -1e9; gagneVu = false; enFin = null;
     if (J.m && J.m.liberer) J.m.liberer();
     J.index = i; J.niveau = n; if (i >= 0) { progres.courant = n.id; garder('progression', progres); }
     J.m = FC.monde(n, n.graine || 1);
     J.m.strict = true;
+    J.M.rails(J.m.rail ? true : false);
     const vue = cadrage(J.m, n);
-    J.s.monde(J.m, Object.assign({}, n, { vue }));
+    const chap = FC.decorDuChapitre && FC.decorDuChapitre(n.id);
+    J.s.monde(J.m, Object.assign({}, n, { vue }, chap ? { decor: chap } : null, J.m.rail ? { solBas: 1.25, sansRideaux: true, temoins: [] } : null));
     // le rendu a pu ajouter son propre tangage : la bouche du canon est vérifiée sur le plan définitif
     const plan = voirLaBouche(J.m, Object.assign({}, J.s.vueBase || vue), vue.haut);
     if (J.s.vueBase) Object.assign(J.s.vueBase, plan);
@@ -354,7 +366,8 @@
     base = Object.assign({}, plan); coup.x = coup.y = 0; coup.z = 1;
     J.M.niveau(n, J.m);
     majStock(true);
-    ui.num.textContent = n.numero != null || i >= 0 ? String(n.numero != null ? n.numero : i + 1).padStart(2, '0') : '★'; ui.nom.textContent = n.nom || n.id; ui.phrase.textContent = n.phrase || '';
+    preparerChrono(n);
+    ui.num.textContent = (FC.numeroDansChapitre && FC.numeroDansChapitre(n.id)) || (n.numero != null || i >= 0 ? String(n.numero != null ? n.numero : i + 1).padStart(2, '0') : '★'); ui.nom.textContent = n.nom || n.id; ui.phrase.textContent = n.phrase || '';
     J.M.annulable(false); J.M.pret(true);
     J.M.indiceCreuset(!!n.creuset || (melangeUtile(n) && !lire('fondu', false)));
     preparerHorloge(n);
@@ -377,6 +390,7 @@
   const refaire = () => charger(J.index >= 0 ? J.index : J.niveau);
   // le moteur tient le stock ; la machine le montre
   function majStock(neuf) {
+    if (J.niveau.mode === 'armageddon') { J.M.stock({}, []); if (neuf || !J.M.arme) J.M.armer(J.armesDuNiveau()[0]); return; }
     const st = J.m.stock || (J.m.stock = Object.assign({}, J.niveau.munitions));
     const ordre = Object.keys(J.niveau.munitions || {}).concat(Object.keys(st)).filter((x, i, l) => l.indexOf(x) === i);
     J.M.stock(st, ordre.filter((id) => (J.niveau.munitions || {})[id] != null || st[id] > 0));
@@ -438,12 +452,13 @@
   function traiter() {
     const m = J.m, ev = m.evenements; if (!ev || !ev.length) return;
     for (const e of ev) {
-      J.s.evenement(e);
+      J.s.evenement(e); grosseChaine(e);
+      if (J.effetsArmes && (e.arme || e.type === 'gobe')) J.effetsArmes.evenement(e);
       FC.son.evenement(e, m);
       if (e.type === 'tic' && e.reste <= 10) FC.son.commande('cran', { nom: 'tic', v: 0 });
       // rien n'est montré avant que le joueur ait fait quelque chose : une découverte du décor attend le premier tir
       if (e.type === 'decouverte') attentes.push(e.regle || e.id);
-      if (spectacle && !spectacle.cible && MAILLONS[e.type] && e.z < 4.5) spectacle.cible = { x: e.x, y: e.y };
+      if (spectacle && !J.m.rail && !spectacle.cible && MAILLONS[e.type] && e.z < 4.5) spectacle.cible = { x: e.x, y: e.y };
       else if (e.type === 'humeur' && m.tirs) parler(e);
     }
     ev.length = 0;
@@ -466,6 +481,7 @@
 
   function juger() {
     const m = J.m, b = m.but; if (!b || enFin || J.niveau.sansJuge) return;
+    if (J.niveau.mode === 'armageddon' && !b.gagne) return;
     if (b.gagne) {
       if (!gagneVu) { gagneVu = true; finDepuis = temps; }
       if (temps - finDepuis > 3.6 || (temps - finDepuis > 1.5 && m.calme)) { enFin = 'gagne'; panneau(true); }
@@ -488,18 +504,19 @@
     // l'affiche couvre tout : la scène n'est retracée que de loin en loin (le monde, lui, attend)
     if (FC.accueil && FC.accueil.couvert()) { if ((sousAffiche += dt) > 0.4) { sousAffiche = 0; J.s.dessiner(1, dt); } return; }
     // à minuteur : tant qu'on tient une commande, le monde avance au quart (l'horloge aussi) ; un livre ouvert l'arrête
-    const vit = pause || document.querySelector('.fc-voile') ? 0 : vite ? 8 : Math.min(ralenti ? 0.25 : 1, J.m.minuteur != null && J.M.tenu() ? 0.25 : 1);
+    const vit = pause || document.querySelector('.fc-voile, .fc-tir-voile') ? 0 : vite ? 8 : grosRalenti > 0 ? 0.3 : Math.min(ralenti ? 0.25 : 1, J.m.minuteur != null && J.M.tenu() ? 0.25 : 1);
     acc += dt * vit; temps += dt;
     const t0 = performance.now();
     let n = 0;
     while (acc >= PAS && n < (vite ? 48 : 16)) {
-      J.m.pas(); acc -= PAS; n++;
+      J.m.pas(); detente(); acc -= PAS; n++;
       traiter();
       if (performance.now() - t0 > 24) break;
     }
     if (acc > PAS * 2) acc = PAS * 2;          // trop lent : le temps du jeu ralentit plutôt que de s'emballer
     if (rearmer && temps >= rearmer) { rearmer = 0; J.M.pret(!plusDeTirs()); }
-    suivre(dt);
+    suivre(dt); majRepos(dt); majChrono(); if (J.effetsArmes) { if (J.m.angle != null) { J.effetsArmes.tourner(J.m.angle - angleVu, J.m.plateau); angleVu = J.m.angle; } J.effetsArmes.maj(dt * Math.min(1, vit)); }
+    if (grosRalenti > 0) grosRalenti -= dt;
     let fait = false;
     J.s.avantRendu = () => { fait = true; J.M.maj(dt * (ralenti ? 0.35 : 1), temps); };
     J.s.dessiner(borne(acc / PAS, 0, 1), dt * Math.min(1, vit));
@@ -510,6 +527,44 @@
     if ((vuMonde += dt) > 0.15) { vuMonde = 0; majButs(); juger(); }
   }
 
+  /* les grosses chaînes : une secousse et un bref ralenti (le chrono suit le monde, il n'y perd rien) */
+  let angleVu = 0, grosRalenti = 0, grosDernier = -9; const grosses = [];
+  function grosseChaine(e) {
+    if (J.niveau.mode !== 'armageddon' || (e.type !== 'casse' && e.type !== 'tombe' && e.type !== 'explose')) return;
+    const n = e.type === 'explose' ? 3 : 1; for (let i = 0; i < n; i++) grosses.push(temps);
+    while (grosses.length && temps - grosses[0] > 0.45) grosses.shift();
+    if (grosses.length >= 14 && temps - grosDernier > 4) { grosDernier = temps; grosRalenti = 0.6; grosses.length = 0; if (J.s.secouer) J.s.secouer(0.9); }
+  }
+  /* sur le rail : le chrono, les médailles, ce qui reste */
+  let chrono = null;
+  function preparerChrono(n) {
+    if (chrono) { chrono.e.remove(); chrono = null; }
+    if (n.mode !== 'armageddon' && !(n.mode === 'agilite' && n.temps)) return;
+    const e = el('div', 'fc-chrono', null, ui.u), t = n.temps || { or: 45, argent: 75, bronze: 120 };
+    chrono = { e, b: el('b', null, '', e), s: el('span', null, '', e), t: n.mode === 'armageddon' ? el('small', null, '', e) : null };
+    if (chrono.t) chrono.t.innerHTML = '★★★ ' + t.or + ' s<br>★★ ' + t.argent + ' s';
+  }
+  function majChrono() {
+    if (!chrono) return;
+    const m = J.m, arm = J.niveau.mode === 'armageddon', v = arm ? m.chrono || 0 : m.restant || 0;
+    chrono.b.textContent = (arm ? v : Math.ceil(v)).toFixed(arm ? 1 : 0).replace('.', ',') + ' s';
+    chrono.s.textContent = arm ? Math.max(0, m.but.total - m.but.fait) + ' à virer' : '';
+  }
+  // la détente tenue : l'arme tire à chaque pas, à sa cadence
+  function detente() {
+    if (!J.M.gachette || !J.M.arme || enFin || J.m.but.gagne) return;
+    const avant = J.m.e.armes && J.m.e.armes[J.M.arme];
+    J.m.arme(J.M.arme, { inclinaison: J.M.valeurs.inclinaison });
+    if (avant !== J.m.e.armes[J.M.arme]) J.M.recul();
+  }
+  /* netteté : tant que rien ne casse, l'image est rendue à la pleine définition ; on ne réduit que pendant les grandes casses */
+  let agite = 0, sage = 1;
+  function majRepos(dt) {
+    if (!J.s.aRepos) return;
+    let n = 0; for (const o of J.m.objets) if (!o.fixe && !o.dort && !o.temoin && Math.hypot(o.vx || 0, o.vy || 0, o.vz || 0) > 0.8 && ++n > 6) break;
+    if (n > 6 || (J.m.substances && J.m.substances.n > 60)) { agite += dt; sage = 0; } else { sage += dt; agite = 0; }
+    if (agite > 0.12) J.s.aRepos(false); else if (sage > 0.7) J.s.aRepos(true);
+  }
   let sonAllume = false;
   function allumerSon() { if (sonAllume) return; sonAllume = true; FC.son.allumer(lire('son', true)); }
   function tailler() {
@@ -543,11 +598,13 @@
       prep(1); await souffler();
       J.s = FC.scene(toile);
       J.M = FC.machine(J.s);
+      if (FC.effetsArmes) J.effetsArmes = FC.effetsArmes(J.s);
       J.M.brancher(toile);
       J.M.surSon = (n, p) => FC.son.commande(n, p);
       J.M.surTir = (r) => tirer(r);
       J.M.surAnnuler = annuler;
       J.M.surChoisir = () => {};
+      J.tiroir = FC.tiroir(J); J.M.surTiroir = () => { allumerSon(); J.tiroir.ouvrir(); };
       J.M.surFusion = fusionner;
       J.M.surPlan = approcher; J.M.surRecadrer = recadrer;
       J.M.surRalenti = (b) => { ralenti = b; dire(b ? 'Tortue : tout au ralenti.' : 'Lièvre : à vitesse normale.', 1400); };
@@ -575,6 +632,8 @@
     avant = performance.now(); requestAnimationFrame(boucle);
     J.pret = true;
   };
+  J.choisirMunition = (id) => { if (J.niveau.mode === 'armageddon') { J.M.armer(id); J.M.gachette = false; return true; } if (!(J.m.stock[id] > 0)) return false; J.M.charger(id); FC.son.commande('charge', { id }); return true; };
+  J.armesDuNiveau = () => { const l = (J.niveau.armes || Object.keys(FC.armes || {})).map((a) => FC.arme(a)).filter((a) => FC.armes[a]); return l.filter((a, i) => l.indexOf(a) === i); };
   J.charger = charger; J.tirer = tirer; J.annuler = annuler; J.fusionner = fusionner;
   J.pause = (b) => { pause = b; };
   J.etat = () => ({ niveau: J.niveau && J.niveau.id, tirs: J.m && J.m.tirs, stock: J.m && Object.assign({}, J.m.stock), but: J.m && J.m.but, fin: enFin, pile: pile.length, valeurs: J.M && Object.assign({}, J.M.valeurs), charge: J.M && J.M.charge, scene: J.s && J.s.mesures });

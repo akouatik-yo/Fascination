@@ -138,7 +138,12 @@ ${GL.deforme}
 void main(){
   vC = mix(uC, aC, uAttr); vM = mix(uM, aM, uAttr); vH = aH; vL = position; vQ = position / max(uDem, vec3(0.02));
   if (uAttr < 0.5) { vec3 n = abs(normal); vH = n.y > max(n.x, n.z) ? position.xz : n.x > n.z ? position.zy : position.xy; }
-  vec4 p = modelMatrix * vec4(deforme(position), 1.0); vP = p.xyz; vN = mat3(modelMatrix) * normal;
+  #ifdef USE_INSTANCING
+  mat4 MM = modelMatrix * instanceMatrix;
+#else
+  mat4 MM = modelMatrix;
+#endif
+  vec4 p = MM * vec4(deforme(position), 1.0); vP = p.xyz; vN = mat3(MM) * normal;
   gl_Position = projectionMatrix * viewMatrix * p;
 }`;
 /* matières (aM.x) : 0 lisse peint, 1 bois, 2 carton, 3 métal, 4 pierre, 5 tissu, 6 plume/poil, 7 peau, 8 écaille, 9 terre cuite, 10 lumineux */
@@ -199,15 +204,26 @@ const VERT_TRAIT = `
 attribute vec3 aN; attribute vec4 aM; uniform vec2 uRes; uniform float uPx, uGras, uAttr, uGraine; uniform vec3 uSol; uniform sampler2D uBruit; varying float vG;
 ${GL.deforme}
 void main(){
-  vec3 q = position; vec4 p = projectionMatrix * modelViewMatrix * vec4(deforme(q), 1.0);
-  vec3 a = uAttr > 0.5 ? aN : normal; vec3 n = mat3(modelMatrix) * a; vec2 d = (projectionMatrix * viewMatrix * vec4(n, 0.0)).xy; d.x *= uRes.x / uRes.y; float l = length(d); d = l > 1e-5 ? d / l : vec2(0.0);
+  #ifdef USE_INSTANCING
+  mat4 MM = modelMatrix * instanceMatrix;
+#else
+  mat4 MM = modelMatrix;
+#endif
+  vec3 q = position; vec4 p = projectionMatrix * viewMatrix * MM * vec4(deforme(q), 1.0);
+  vec3 a = uAttr > 0.5 ? aN : normal; vec3 n = mat3(MM) * a; vec2 d = (projectionMatrix * viewMatrix * vec4(n, 0.0)).xy; d.x *= uRes.x / uRes.y; float l = length(d); d = l > 1e-5 ? d / l : vec2(0.0);
   /* un trait vivant : la plume appuie du côté de l'ombre, et respire le long du contour */
-  float plume = 0.62 + 0.75 * textureLod(uBruit, q.xy * 0.9 + q.z * 0.7 + uGraine, 0.0).r; float ombre = 0.80 + 0.45 * smoothstep(0.2, -0.7, dot(normalize(n), uSol));
+  float plume = 0.70 + 0.55 * textureLod(uBruit, q.xy * 0.9 + q.z * 0.7 + uGraine, 0.0).r; float ombre = 0.80 + 0.45 * smoothstep(0.2, -0.7, dot(normalize(n), uSol));
   float w = uGras * plume * ombre * uPx * clamp(9.0 / p.w, 0.45, 1.15);
   p.xy += d * w * 2.0 / uRes * p.w; p.z += 0.0006 * p.w; vG = 1.0; gl_Position = p;
 }`;
 const FRAG_TRAIT = `uniform vec3 uEncre; uniform vec4 uE1; varying float vG; void main(){ gl_FragColor = vec4(mix(uEncre, vec3(0.05, 0.10, 0.28), uE1.z * 0.8 + uE1.w * 0.6), 0.02); }`;
-const VERT_OMB = `${GL.deforme} void main(){ gl_Position = projectionMatrix * modelViewMatrix * vec4(deforme(position), 1.0); }`;
+const VERT_OMB = `${GL.deforme} void main(){
+#ifdef USE_INSTANCING
+  gl_Position = projectionMatrix * modelViewMatrix * instanceMatrix * vec4(deforme(position), 1.0);
+#else
+  gl_Position = projectionMatrix * modelViewMatrix * vec4(deforme(position), 1.0);
+#endif
+}`;
 
 /* ─── 4. matériaux ─── */
 const communs = ['uLeger', 'uT', 'uTrame', 'uBruit', 'uSol', 'uSolC', 'uCiel', 'uSolA', 'uCam', 'uRes', 'uPx', 'uOmb', 'uOmbM', 'uOmbOn', 'uLp', 'uLc', 'uEncre'];
@@ -229,10 +245,10 @@ FC.encre = function (o) {
 };
 let uber = null, uber2 = null, traitM = null, ombM = null;
 function materiau(deux) { if (!uber) { const f = (s) => { const r = new T.ShaderMaterial({ uniforms: FC.uniformes(Object.assign(etats(), { uC: { value: new T.Vector4() }, uM: { value: new T.Vector4() }, uAttr: { value: 1 }, uTeinte: { value: new T.Color(1, 1, 1) } })), vertexShader: VERT, fragmentShader: FRAG, side: s }); r.toneMapped = false; return r; }; uber = f(T.FrontSide); uber2 = f(T.DoubleSide); } return deux ? uber2 : uber; }
-function materiauTrait() { if (!traitM) { traitM = new T.ShaderMaterial({ uniforms: FC.uniformes(Object.assign(etats(), { uGras: { value: 2.6 }, uAttr: { value: 1 }, uGraine: { value: 0 } })), vertexShader: VERT_TRAIT, fragmentShader: FRAG_TRAIT, side: T.BackSide }); traitM.toneMapped = false; } return traitM; }
+function materiauTrait() { if (!traitM) { traitM = new T.ShaderMaterial({ uniforms: FC.uniformes(Object.assign(etats(), { uGras: { value: 1.45 }, uAttr: { value: 1 }, uGraine: { value: 0 } })), vertexShader: VERT_TRAIT, fragmentShader: FRAG_TRAIT, side: T.BackSide }); traitM.toneMapped = false; } return traitM; }
 FC.materiauOmbre = function () { if (!ombM) ombM = new T.ShaderMaterial({ uniforms: etats(), vertexShader: VERT_OMB, fragmentShader: 'void main(){ gl_FragColor = vec4(1.0); }', side: T.DoubleSide }); return ombM; };
 FC.materiaux = () => [materiau(), materiau(true), materiauTrait(), FC.materiauOmbre()];
-const E0 = FC.etatNeutre = () => ({ mouille: 0, feu: 0, gele: 0, charge: 0, colle: 0, affaisse: 0, graine: Math.random(), tremble: 0, huile: 0, chaud: 0, brule: 0, hauteur: 1, large: 1, dem: new T.Vector3(1, 1, 1), teinte: new T.Color(1, 1, 1), gras: 2.6 });
+const E0 = FC.etatNeutre = () => ({ mouille: 0, feu: 0, gele: 0, charge: 0, colle: 0, affaisse: 0, graine: Math.random(), tremble: 0, huile: 0, chaud: 0, brule: 0, hauteur: 1, large: 1, dem: new T.Vector3(1, 1, 1), teinte: new T.Color(1, 1, 1), gras: 1.45 });
 const NEUTRE = E0();
 FC.neutre = (m) => { m.userData.etat = NEUTRE; m.onBeforeRender = pousser; return m; };
 function pousser(rend, sc, cam, geo, mat) {
@@ -380,8 +396,21 @@ G.boite = function (l, h, p, r, seg) {
   return faire(P, N, H, F, I);
 };
 /* pièce tournée : profil [[rayon, y], …] de bas en haut, coins adoucis de « doux » mètres */
+/* les grandes courbes sont arrondies pour de bon : plus de pans autour, et le profil passe en courbe par ses points « rond » */
+function lisser(prof) {
+  const r = [prof[0]];
+  for (let i = 0; i + 1 < prof.length; i++) {
+    const a = prof[Math.max(0, i - 1)], b = prof[i], c = prof[i + 1], d = prof[Math.min(prof.length - 1, i + 2)];
+    if ((b[2] === 'rond' || c[2] === 'rond') && Math.hypot(c[0] - b[0], c[1] - b[1]) > 0.09) for (const t of [0.25, 0.5, 0.75]) {
+      const f = (k) => { const p0 = b[2] === 'rond' ? a[k] : 2 * b[k] - c[k], p3 = c[2] === 'rond' ? d[k] : 2 * c[k] - b[k]; return 0.5 * (2 * b[k] + (c[k] - p0) * t + (2 * p0 - 5 * b[k] + 4 * c[k] - p3) * t * t + (3 * b[k] - p0 - 3 * c[k] + p3) * t * t * t); };
+      r.push([Math.max(0, f(0)), f(1), 'rond']);
+    }
+    r.push(c);
+  }
+  return r;
+}
 G.tour = function (prof, seg, doux, o) {
-  seg = seg || 28; doux = doux == null ? 0.012 : doux; o = o || {}; const pts = [], sec = []; let k = 0;
+  seg = seg || 28; doux = doux == null ? 0.012 : doux; o = o || {}; prof = lisser(prof); { let g = 0; for (const p of prof) g = Math.max(g, p[0]); if (g > 0.2) seg = Math.max(seg, Math.min(72, Math.round(g * 64))); } const pts = [], sec = []; let k = 0;
   for (let i = 0; i < prof.length; i++) { const p = prof[i], a = prof[i - 1], b = prof[i + 1];
     if (!a || !b) { pts.push(p); sec.push(k); continue; }
     const la = Math.hypot(p[0] - a[0], p[1] - a[1]), lb = Math.hypot(b[0] - p[0], b[1] - p[1]), cosA = ((p[0] - a[0]) * (b[0] - p[0]) + (p[1] - a[1]) * (b[1] - p[1])) / ((la * lb) || 1);

@@ -58,7 +58,7 @@
       if (!(Number.isFinite(p.x + p.y + p.z))) { this._retirer(o, 'tombe'); continue; }
       o.x = p.x; o.y = p.y; o.z = p.z; p = b.rotation(); o.qx = p.x; o.qy = p.y; o.qz = p.z; o.qw = p.w; p = b.linvel(); o.vx = p.x; o.vy = p.y; o.vz = p.z; p = b.angvel(); o.wx = p.x; o.wy = p.y; o.wz = p.z; this._etendue(o);
       if (!o.projectile) { p = Math.hypot(o.vx, o.vy, o.vz); if (p > 22) { p = 22 / p; o.vx *= p; o.vy *= p; o.vz *= p; b.setLinvel({ x: o.vx, y: o.vy, z: o.vz }, true); } } // rien n'est catapulté par un simple chevauchement
-      if (o.y < -5 || Math.abs(o.x) > 40 || o.z < -40) { o.parti = true; this._ev('tombe', o.x, o.y, o.z, Math.min(1, o.masse / 20), { id: o.id, quoi: o.type }); this._retirer(o, 'tombe'); } }
+      if (o.y < (this.plateau ? -1.25 : -5) || Math.abs(o.x) > 40 || o.z < -40) { o.parti = true; this._ev('tombe', o.x, o.y, o.z, Math.min(1, o.masse / 20), { id: o.id, quoi: o.type }); this._retirer(o, 'tombe'); } }
     if (n % 6 === 4) this._charges(); this._contenus(); this._particules();
     if (!calage) { if (n % 2 === 0) this._etaler(); if (n % 6 === 1) this._pieds(.1); if (n % 6 === 3) this._chaleur(.1); if (n % 6 === 5) { this._courant(.1); this._machines(.1); this._etirer(.1); } }
     if (!calage) for (i = 0; i < FC.mecanismes.length; i++) if (FC.mecanismes[i].pas) FC.mecanismes[i].pas(this, DT);

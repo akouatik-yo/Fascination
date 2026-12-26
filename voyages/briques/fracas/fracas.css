@@ -191,3 +191,92 @@ body.fc-a-l-affiche .fc-ui { visibility: hidden; }
 .fc-attente::after { content: '● ● ●'; position: absolute; left: 50%; top: calc(50% + 36px); transform: translateX(-50%); font-size: 14px; white-space: nowrap; animation: fc-points 1s ease-in-out infinite; }
 @keyframes fc-patiente { 50% { color: #ffe98a; } }
 @keyframes fc-points { 50% { transform: translate(-50%, -8px); opacity: .5; } }
+
+/* ───── le tiroir à munitions ───── */
+.fc-tir-voile { position: fixed; inset: 0; z-index: 40; display: flex; justify-content: flex-end; background: rgba(20, 12, 24, .28); }
+.fc-tiroir { width: min(640px, 66vw); height: 100%; display: flex; flex-direction: column; background: #3f7390; border-left: 4px solid #17101c; box-shadow: -8px 0 24px rgba(0, 0, 0, .45); animation: fc-tir .18s ease-out; font-family: "Lilita One", "Arial Black", sans-serif; }
+@keyframes fc-tir { from { transform: translateX(40%); opacity: 0; } }
+.fc-tiroir header { display: flex; align-items: center; justify-content: space-between; padding: 8px 14px; background: #2a5068; border-bottom: 3px solid #17101c; }
+.fc-tiroir h2 { margin: 0; font: 400 30px "Bangers", "Arial Black", sans-serif; letter-spacing: 1px; color: #fff3cf; text-shadow: 2px 2px 0 #17101c; }
+.fc-tiroir header .fc-btn { width: 46px; height: 46px; }
+.fc-tir-liste { flex: 1; overflow-y: auto; padding: 10px 24px 24px 10px; touch-action: pan-y; overscroll-behavior: contain; }
+.fc-tir-grille { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 10px; }
+.fc-tir-carte { display: flex; flex-direction: column; background: #fff3d0; border: 3px solid #17101c; border-radius: 14px; box-shadow: 0 4px 0 #17101c; overflow: hidden; }
+.fc-tir-carte.fc-ici { background: #ffe27a; box-shadow: 0 0 0 4px #fff27a, 0 4px 0 4px #17101c; }
+.fc-tir-carte.fc-vide { filter: grayscale(.9); opacity: .6; }
+.fc-tir-choix { display: flex; align-items: center; gap: 8px; min-height: 84px; padding: 6px 10px 6px 4px; border: 0; background: none; text-align: left; color: #241a22; font: inherit; cursor: pointer; flex: 1; }
+.fc-tir-choix canvas { width: 76px; height: 76px; flex: none; }
+.fc-tir-texte { flex: 1; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.fc-tir-texte b { font-weight: 400; font-size: 18px; }
+.fc-tir-texte small { font-size: 13px; line-height: 1.2; color: #5a4550; }
+.fc-tir-choix em { font: 400 26px "Bangers", "Arial Black", sans-serif; font-style: normal; flex: none; }
+.fc-tir-fondre { min-height: 44px; border: 0; border-top: 2px dashed #b08a5a; background: rgba(201, 111, 53, .18); font: 15px "Lilita One", sans-serif; color: #7a3a14; cursor: pointer; }
+.fc-tir-fondre:disabled { opacity: .35; }
+.fc-tir-creuset { margin-bottom: 12px; padding: 10px; background: #2a5068; border: 3px solid #17101c; border-radius: 16px; color: #fff3cf; text-align: center; }
+.fc-tir-creuset p { margin: 6px 0 8px; font-size: 14px; }
+.fc-tir-rang { display: flex; align-items: center; justify-content: center; gap: 8px; }
+.fc-tir-rang i { font: 400 34px "Bangers", sans-serif; font-style: normal; }
+.fc-tir-godet { width: 108px; min-height: 100px; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 4px; background: #fff3d0; border: 3px solid #e2a92c; border-radius: 50px 50px 20px 20px; color: #241a22; font: 13px "Lilita One", sans-serif; }
+.fc-tir-godet.fc-libre { background: transparent; border-style: dashed; color: #fff3cf; }
+.fc-tir-godet canvas { width: 64px; height: 64px; }
+.fc-tir-recettes { display: flex; gap: 8px; overflow-x: auto; padding: 8px 0 0; }
+.fc-tir-recettes button { flex: none; width: 116px; display: flex; flex-direction: column; align-items: center; padding: 4px; background: #fff3d0; border: 3px solid #17101c; border-radius: 12px; font: 11px "Lilita One", sans-serif; color: #241a22; }
+.fc-tir-recettes canvas { width: 56px; height: 56px; }
+@media (max-height: 500px) { .fc-tiroir { width: min(600px, 74vw); } .fc-tiroir h2 { font-size: 22px; } .fc-tiroir header { padding: 2px 10px; } .fc-tir-choix { min-height: 68px; } .fc-tir-choix canvas { width: 60px; height: 60px; } .fc-tir-texte b { font-size: 15px; } .fc-tir-texte small { font-size: 12px; } .fc-tir-godet { width: 92px; min-height: 78px; } .fc-tir-godet canvas { width: 44px; height: 44px; } }
+@media (max-height: 500px) { .fc-tir-carte { flex-direction: row; } .fc-tir-fondre { width: 62px; flex: none; border-top: 0; border-left: 2px dashed #b08a5a; font-size: 13px; } .fc-tir-grille { grid-template-columns: repeat(auto-fill, minmax(245px, 1fr)); } }
+
+@media (max-height: 500px) { .fc-tir-creuset { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 6px 12px; padding: 6px; margin-bottom: 8px; }
+  .fc-tir-creuset p { flex: 1 1 140px; margin: 0; font-size: 12px; } .fc-tir-godet { width: 78px; min-height: 66px; font-size: 11px; border-radius: 30px 30px 14px 14px; } .fc-tir-godet canvas { width: 36px; height: 36px; } .fc-tir-rang i { font-size: 24px; }
+  .fc-tir-recettes { flex: 1 1 200px; padding: 0; } .fc-tir-recettes button { width: 96px; } .fc-tir-recettes canvas { width: 38px; height: 38px; } }
+
+/* ───── le livre des chapitres ───── */
+.fc-chap-voile { position: fixed; inset: 0; z-index: 45; display: block; background: #1a1420; font-family: "Lilita One", "Arial Black", sans-serif; }
+.fc-chap { position: absolute; inset: 0; display: flex; flex-direction: column; padding: 14px 20px; gap: 10px; box-sizing: border-box; }
+.fc-chap-decor { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.fc-chap > header, .fc-chap > .fc-chap-cases, .fc-chap > nav { position: relative; }
+.fc-chap header { display: flex; align-items: flex-start; gap: 10px; }
+.fc-chap-titre { margin-right: auto; background: #fff3d0; border: 3px solid #17101c; border-radius: 16px; box-shadow: 0 5px 0 #17101c; padding: 8px 18px; color: #241a22; max-width: 60%; }
+.fc-chap-titre h2 { margin: 0; font: 400 38px/1 "Bangers", "Arial Black", sans-serif; letter-spacing: 1px; }
+.fc-chap-titre p { margin: 2px 0 0; font-size: 15px; }
+.fc-chap-titre small { font-size: 13px; color: #d5231c; }
+.fc-chap header button { min-height: 46px; padding: 0 16px; background: #ffd23c; border: 3px solid #17101c; border-radius: 14px; box-shadow: 0 4px 0 #17101c; font: 16px "Lilita One", sans-serif; color: #241a22; }
+.fc-chap-cases { flex: 1; display: grid; grid-template-columns: repeat(5, 1fr); grid-template-rows: repeat(2, minmax(0, 1fr)); gap: 12px; align-content: end; max-height: 330px; margin-top: auto; }
+.fc-case { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; padding: 4px 6px; background: rgba(255, 243, 208, .95); border: 3px solid #17101c; border-radius: 16px; box-shadow: 0 5px 0 #17101c; color: #241a22; font-family: inherit; overflow: hidden; min-height: 0; }
+.fc-case b { font: 400 34px/1 "Bangers", sans-serif; }
+.fc-case em { font-style: normal; font-size: 11px; text-transform: uppercase; letter-spacing: 1px; color: #7a4a2a; }
+.fc-case span { font-size: 15px; line-height: 1.1; text-align: center; }
+.fc-case i { font-style: normal; font-size: 17px; color: #c67c00; }
+.fc-case.fc-g-agilite { background: rgba(200, 240, 232, .95); }
+.fc-case.fc-g-salle { background: rgba(255, 214, 160, .95); }
+.fc-case.fc-g-armageddon { background: #d5231c; color: #fff6dc; }
+.fc-case.fc-g-armageddon em, .fc-case.fc-g-armageddon i { color: #ffe27a; }
+.fc-case.fc-absent { opacity: .5; filter: grayscale(.8); }
+.fc-case.fc-ici { outline: 4px solid #fff27a; outline-offset: 2px; }
+.fc-chap nav { display: flex; justify-content: center; gap: 8px; }
+.fc-chap-puce, .fc-chap-fleche { position: relative; width: 78px; height: 50px; padding: 0; border: 3px solid #17101c; border-radius: 10px; overflow: hidden; background: #fff3d0; }
+.fc-chap-fleche { width: 54px; font-size: 20px; }
+.fc-chap-puce canvas { width: 100%; height: 100%; display: block; }
+.fc-chap-puce b { position: absolute; left: 4px; top: 0; font: 400 24px "Bangers", sans-serif; color: #fff; text-shadow: 2px 2px 0 #17101c, -1px -1px 0 #17101c; }
+.fc-chap-puce.fc-ici { border-color: #fff27a; transform: translateY(-5px); }
+@media (max-height: 500px) { .fc-chap { padding: 6px 10px; gap: 6px; } .fc-chap-titre { padding: 3px 10px; } .fc-chap-titre h2 { font-size: 24px; } .fc-chap-titre p { font-size: 12px; } .fc-chap-titre small { font-size: 11px; } .fc-chap header button { min-height: 44px; font-size: 13px; padding: 0 10px; }
+  .fc-chap-cases { gap: 7px; max-height: 210px; } .fc-case b { font-size: 22px; } .fc-case em { font-size: 9px; } .fc-case span { font-size: 12px; } .fc-case i { font-size: 13px; } .fc-chap-puce { width: 62px; height: 44px; } .fc-chap-fleche { height: 44px; width: 44px; } }
+
+/* ───── Armageddon : le chrono et ce qui reste ───── */
+.fc-chrono { position: absolute; left: 50%; top: 12px; transform: translateX(-60%); display: flex; align-items: center; gap: 14px; padding: 2px 18px; background: #fff3d0; border: 3px solid #17101c; border-radius: 18px; box-shadow: 0 5px 0 #17101c; color: #241a22; font-family: "Bangers", "Arial Black", sans-serif; pointer-events: none; z-index: 5; }
+.fc-chrono b { font-weight: 400; font-size: 40px; min-width: 100px; text-align: center; }
+.fc-chrono span { font-size: 22px; color: #d5231c; }
+.fc-chrono small { font-family: "Lilita One", sans-serif; font-size: 12px; line-height: 1.25; }
+@media (max-height: 500px) { .fc-chrono b { font-size: 26px; min-width: 66px; } .fc-chrono span { font-size: 16px; } .fc-chrono small { font-size: 10px; } .fc-chrono { top: 6px; padding: 0 10px; gap: 8px; } }
+
+/* ───── le bouton « Mesurer » et son tableau ───── */
+.fc-mesurer { position: fixed; left: 50%; bottom: 8px; transform: translateX(-50%); z-index: 60; min-height: 44px; padding: 0 22px; background: #d5231c; color: #fff; border: 3px solid #17101c; border-radius: 22px; box-shadow: 0 4px 0 #17101c; font: 18px "Lilita One", "Arial Black", sans-serif; }
+.fc-mesures { position: fixed; inset: 0; z-index: 70; display: flex; align-items: center; justify-content: center; background: rgba(20, 12, 24, .7); font-family: "Lilita One", "Arial Black", sans-serif; }
+.fc-mes-boite { background: #fff3d0; color: #241a22; border: 4px solid #17101c; border-radius: 18px; padding: 14px 24px; max-width: 96vw; max-height: 96vh; overflow: auto; text-align: center; }
+.fc-mes-boite h2 { margin: 0; font: 400 32px "Bangers", sans-serif; }
+.fc-mes-boite p { margin: 4px 0 10px; font-size: 14px; }
+.fc-mes-boite table { border-collapse: collapse; font-size: 18px; margin: 0 auto 12px; }
+.fc-mes-boite th, .fc-mes-boite td { border: 2px solid #b08a5a; padding: 6px 12px; }
+.fc-mes-boite td:first-child { text-align: left; }
+.fc-mes-boite td.fc-mal { background: #ffb4a8; }
+.fc-mes-x { min-height: 44px; padding: 0 30px; border: 3px solid #17101c; border-radius: 14px; background: #ffd23c; font: 17px "Lilita One", sans-serif; }
+@media (max-height: 500px) { .fc-mes-boite table { font-size: 13px; } .fc-mes-boite h2 { font-size: 22px; } .fc-mes-boite th, .fc-mes-boite td { padding: 3px 8px; } .fc-mesurer { min-height: 40px; font-size: 14px; bottom: 4px; } }

@@ -6,6 +6,8 @@
 const SOLEIL_GLSL = (() => {
   const COMMUN = `
 precision highp float;
+precision highp sampler3D;
+uniform sampler3D uBruit3;
 const float PI = 3.14159265359;
 const float TAU = 6.28318530718;
 const float CUT_NA_X =  0.707106781;
@@ -28,55 +30,13 @@ float dA = q.x * CUT_NA_X + q.z * CUT_NA_Z;
 float dB = q.x * CUT_NB_X + q.z * CUT_NB_Z;
 return min(q.y, min(dA, dB));
 }
-vec4 mod289(vec4 x) { return x - floor(x * (1.0 / 289.0)) * 289.0; }
-vec3 mod289(vec3 x) { return x - floor(x * (1.0 / 289.0)) * 289.0; }
-vec4 permute(vec4 x) { return mod289(((x * 34.0) + 1.0) * x); }
-vec4 taylorInvSqrt(vec4 r) { return 1.79284291400159 - 0.85373472095314 * r; }
-float snoise(vec3 v) {
-const vec2 C = vec2(1.0 / 6.0, 1.0 / 3.0);
-const vec4 D = vec4(0.0, 0.5, 1.0, 2.0);
-vec3 i  = floor(v + dot(v, C.yyy));
-vec3 x0 = v - i + dot(i, C.xxx);
-vec3 g = step(x0.yzx, x0.xyz);
-vec3 l = 1.0 - g;
-vec3 i1 = min(g.xyz, l.zxy);
-vec3 i2 = max(g.xyz, l.zxy);
-vec3 x1 = x0 - i1 + C.xxx;
-vec3 x2 = x0 - i2 + C.yyy;
-vec3 x3 = x0 - D.yyy;
-i = mod289(i);
-vec4 p = permute(permute(permute(
-i.z + vec4(0.0, i1.z, i2.z, 1.0))
-+ i.y + vec4(0.0, i1.y, i2.y, 1.0))
-+ i.x + vec4(0.0, i1.x, i2.x, 1.0));
-float n_ = 0.142857142857;
-vec3 ns = n_ * D.wyz - D.xzx;
-vec4 j = p - 49.0 * floor(p * ns.z * ns.z);
-vec4 x_ = floor(j * ns.z);
-vec4 y_ = floor(j - 7.0 * x_);
-vec4 x = x_ * ns.x + ns.yyyy;
-vec4 y = y_ * ns.x + ns.yyyy;
-vec4 h = 1.0 - abs(x) - abs(y);
-vec4 b0 = vec4(x.xy, y.xy);
-vec4 b1 = vec4(x.zw, y.zw);
-vec4 s0 = floor(b0) * 2.0 + 1.0;
-vec4 s1 = floor(b1) * 2.0 + 1.0;
-vec4 sh = -step(h, vec4(0.0));
-vec4 a0 = b0.xzyw + s0.xzyw * sh.xxyy;
-vec4 a1 = b1.xzyw + s1.xzyw * sh.zzww;
-vec3 p0 = vec3(a0.xy, h.x);
-vec3 p1 = vec3(a0.zw, h.y);
-vec3 p2 = vec3(a1.xy, h.z);
-vec3 p3 = vec3(a1.zw, h.w);
-vec4 norm = taylorInvSqrt(vec4(dot(p0, p0), dot(p1, p1), dot(p2, p2), dot(p3, p3)));
-p0 *= norm.x;
-p1 *= norm.y;
-p2 *= norm.z;
-p3 *= norm.w;
-vec4 m = max(0.6 - vec4(dot(x0, x0), dot(x1, x1), dot(x2, x2), dot(x3, x3)), 0.0);
-m = m * m;
-return 42.0 * dot(m * m, vec4(dot(p0, x0), dot(p1, x1), dot(p2, x2), dot(p3, x3)));
-}
+/* bruit 3D lu dans un volume périodique (64 cases de côté, 16 mailles) au lieu d'un bruit simplex calculé par pixel :
+   même moyenne (0) et même écart type (0,373) ; quatre bruits indépendants par lecture. */
+// pas de lecture et gain réglés pour retrouver l'écart type ET le grain du bruit simplex (corrélations 0,91 0,56 0,18 à 0,1 0,25 0,4) ;
+// coordonnées tournées : le raccord du volume ne s'aligne pas sur les axes de la sphère
+const mat3 M_BRUIT = mat3(0.00, 0.80, 0.60, -0.80, 0.36, -0.48, -0.60, -0.48, 0.64);
+float snoise(vec3 v) { return texture(uBruit3, M_BRUIT * v * 0.10625).r * 2.216 - 1.1125; }
+vec3 snoise3(vec3 v) { return texture(uBruit3, M_BRUIT * v * 0.10625).rgb * 2.216 - 1.1125; }
 const mat3 OCT_ROT = mat3(
 0.00,  0.80,  0.60,
 -0.80,  0.36, -0.48,
@@ -88,6 +48,11 @@ f += 0.54 * snoise(p); p = OCT_ROT * p * 2.07;
 f += 0.30 * snoise(p); p = OCT_ROT * p * 2.03;
 f += 0.16 * snoise(p);
 return f;
+}
+vec3 fbm3v(vec3 p) {
+vec3 f = 0.54 * snoise3(p); p = OCT_ROT * p * 2.07;
+f += 0.30 * snoise3(p); p = OCT_ROT * p * 2.03;
+return f + 0.16 * snoise3(p);
 }
 float ridged3(vec3 p) {
 float f = 0.0;
@@ -105,13 +70,17 @@ float c = cos(a);
 float s = sin(a);
 return vec3(c * p.x + s * p.z, p.y, -s * p.x + c * p.z);
 }
+vec3 gDx = vec3(0.0), gDy = vec3(0.0);   // pas d'un pixel sur la sphère, posés par main : les lectures peuvent être conditionnelles
 vec3 sampleTriplanarMap(sampler2D tex, vec3 p, float scale) {
 vec3 w = safePow3(abs(p), vec3(5.0));
 w /= max(w.x + w.y + w.z, 1e-5);
-vec3 cx = texture2D(tex, p.zy * scale + vec2(0.13, 0.47)).rgb;
-vec3 cy = texture2D(tex, p.xz * scale + vec2(0.71, 0.29)).rgb;
-vec3 cz = texture2D(tex, p.xy * scale + vec2(0.37, 0.83)).rgb;
-return cx * w.x + cy * w.y + cz * w.z;
+w = max(w - 0.04, 0.0);
+w /= w.x + w.y + w.z;
+vec3 c = vec3(0.0);
+if (w.x > 0.0) c += w.x * textureGrad(tex, p.zy * scale + vec2(0.13, 0.47), gDx.zy * scale, gDy.zy * scale).rgb;
+if (w.y > 0.0) c += w.y * textureGrad(tex, p.xz * scale + vec2(0.71, 0.29), gDx.xz * scale, gDy.xz * scale).rgb;
+if (w.z > 0.0) c += w.z * textureGrad(tex, p.xy * scale + vec2(0.37, 0.83), gDx.xy * scale, gDy.xy * scale).rgb;
+return c;
 }
 vec3 sampleBoilingGran(sampler2D tex, vec3 p, vec3 flowVec, float scale, float cycleTime, float flowDist, float phaseShift) {
 float ct = cycleTime + phaseShift;
@@ -128,11 +97,7 @@ return mix(gA, gB, blend);
 }
 vec4 evalSharedGranulation(sampler2D tex, vec3 dirLocal, float t, float zoomDetail, out vec3 swirlSeed) {
 vec3 pQuiet = rotY(dirLocal, t * 0.011);
-swirlSeed = vec3(
-snoise(pQuiet * 3.1 + vec3(0.0, t * 0.043, t * 0.017)),
-snoise(pQuiet * 3.1 + vec3(13.7, -t * 0.037, 5.2)),
-snoise(pQuiet * 3.1 + vec3(-7.4, 4.1, t * 0.041))
-);
+swirlSeed = snoise3(pQuiet * 3.1 + vec3(0.0, t * 0.043, t * 0.017));
 vec3 tangentFlow = cross(pQuiet, swirlSeed);
 float flowLen = length(tangentFlow);
 if (flowLen > 1e-4) tangentFlow /= flowLen;
@@ -378,6 +343,7 @@ return v.z;
 }
 void main() {
 vec3 p = normalize(vLocalPos);
+gDx = dFdx(p); gDy = dFdy(p);
 vec3 qCut = normalize(vCutPos);
 float dCut = evalOctantDist(qCut);
 float seamGlow = 0.0;
@@ -471,6 +437,7 @@ float flareBoost = 0.0;
 float waveGlow = 0.0;
 float oneMinusMu = clamp(1.0 - mu, 0.0, 1.0);
 float limbFaculaGain = 1.0 + 0.78 * safePow(oneMinusMu, 1.35);
+float warpSpot = 2.0;   // commun aux taches, calculé à la première qui sert
 for (int i = 0; i < 8; i++) {
 vec3 sDir = uSpotPosRad[i].xyz;
 float rad = uSpotPosRad[i].w;
@@ -479,7 +446,10 @@ float tilt = uSpotMeta[i].y;
 float span = uSpotMeta[i].z;
 float slot = uSpotMeta[i].w;
 float roughD = length(p - sDir);
-if (roughD > 0.62) continue;
+float onde = getSlotVal(uFlareWaves, slot);
+float portee = min(0.62, rad * 6.0 + span * 0.5);
+if (roughD > (onde > 0.01 ? 0.64 : portee)) continue;
+float bordPortee = 1.0 - smoothstep(portee * 0.75, portee, roughD);
 vec3 east = normalize(cross(vec3(0.0, 1.0, 0.0), sDir));
 vec3 north = normalize(cross(sDir, east));
 float ct = cos(tilt);
@@ -496,9 +466,10 @@ float rLead = length(dLead);
 float rTrail = length(dTrail);
 float aLead = atan(dLead.y, dLead.x);
 float aTrail = atan(dTrail.y, dTrail.x);
-float warpSpot = snoise(p * 19.0 + vec3(uTime * 0.035)) * 0.22;
-float radFibLead = 0.5 + 0.5 * sin(aLead * 24.0 + warpSpot * 9.5 + snoise(p * 34.0) * 2.4);
-float radFibTrail = 0.5 + 0.5 * sin(aTrail * 18.0 - warpSpot * 8.0 + snoise(p * 30.0) * 2.2);
+if (warpSpot > 1.0) warpSpot = snoise(p * 19.0 + vec3(uTime * 0.035)) * 0.22;
+bool penombre = min(rLead, rTrail) < rad * 1.3;
+float radFibLead = penombre ? 0.5 + 0.5 * sin(aLead * 24.0 + warpSpot * 9.5 + snoise(p * 34.0) * 2.4) : 0.0;
+float radFibTrail = penombre ? 0.5 + 0.5 * sin(aTrail * 18.0 - warpSpot * 8.0 + snoise(p * 30.0) * 2.2) : 0.0;
 float rL = rLead * (1.0 + warpSpot * 0.52);
 float rT = rTrail * (1.0 - warpSpot * 0.48);
 float umbL = 1.0 - smoothstep(rad * 0.16, rad * 0.35, rL);
@@ -510,12 +481,12 @@ float umbralDots = filigree * 0.16;
 umbraMask = max(umbraMask, clamp((umbL + umbT) * (1.0 - umbralDots) * str, 0.0, 1.0));
 penumbraMask = max(penumbraMask, clamp((penL + penT) * 0.82 * str, 0.0, 1.0));
 float plageDist = length(vec2(lu * 0.60, lv * 1.12));
-float plageEnv = exp(-safePow(plageDist / (rad * 2.65), 1.85));
+float plageEnv = exp(-safePow(plageDist / (rad * 2.65), 1.85)) * bordPortee;
 float dipPhase = (lv / max(rad, 0.04)) * 1.05 - (sq(lu) / max(sq(halfSpan), 0.002)) * 0.40 * sign(lv + 1e-4);
 float dipoleArcs = 0.5 + 0.5 * sin(dipPhase * 6.2 + warpSpot * 11.5 + superFibril * 7.4);
 float plageTex = clamp(chromoNet * 0.72 + filigree * 0.54 + dipoleArcs * 0.14 + superFibril * 0.22, 0.0, 1.38);
 float facMask = plageEnv * smoothstep(0.30, 0.92, plageTex) * (1.0 - umbL * 0.92 - umbT * 0.88);
-plageBoost += facMask * 0.30 * str * limbFaculaGain * mix(1.0, 1.52, isHAlpha + is171 + is304 * 0.65);
+plageBoost += facMask * 0.265 * str * limbFaculaGain * mix(1.0, 1.52, isHAlpha + is171 + is304 * 0.65);
 float eVal = getSlotVal(uEruptions, slot);
 if (eVal > 0.005) {
 float ribbonD = abs(lu + warpSpot * rad * 0.55);
@@ -524,7 +495,7 @@ float ribbon = exp(-safePow(ribbonD / (rad * 0.40), 1.6)) * ribbonLen;
 float flicker = 0.84 + 0.16 * sin(uTime * 6.5 + float(i) * 3.1 + warpSpot * 12.0);
 flareBoost += (ribbon * 0.98 + plageEnv * 0.34) * eVal * flicker * (0.85 + 0.4 * uActivity);
 }
-float wProg = getSlotVal(uFlareWaves, slot);
+float wProg = onde;
 if (wProg > 0.01 && wProg < 0.99) {
 float waveR = wProg * 0.56;
 float ring = exp(-sq((roughD - waveR) / 0.026));
@@ -537,11 +508,7 @@ baseTemp = mix(baseTemp, baseTemp * 0.42, penumbraMask * spotVis);
 baseTemp = mix(baseTemp, 0.028, umbraMask * spotVis);
 baseTemp += plageBoost + flareBoost + waveGlow;
 vec3 pElev = normalize(p - viewLocal * (0.028 * mu));
-vec3 filWarp = vec3(
-fbm3(pElev * 3.8 + vec3(uTime * 0.015, 1.3, -2.1)),
-fbm3(pElev * 3.8 + vec3(-3.1, uTime * 0.013, 4.7)),
-fbm3(pElev * 3.8 + vec3(2.4, -4.2, uTime * 0.014))
-);
+vec3 filWarp = fbm3v(pElev * 3.8 + vec3(uTime * 0.015, 1.3, -2.1));
 vec3 filFineWarp = swirlSeed * 0.55 + vec3(superFibril - 0.5, sharpGranules - 0.5, macroConv) * 0.45;
 vec3 pFil = normalize(pElev + filWarp * 0.115 + filFineWarp * 0.022);
 float barbField = 0.5 + 0.5 * snoise(pElev * 15.5 + filWarp * 1.6 + vec3(uTime * 0.033));
@@ -667,6 +634,7 @@ varying vec3 vWorldPos;
 varying vec3 vWorldNormal;
 varying vec4 vWallCoord;
 void main() {
+gDx = dFdx(vSunLocalPos); gDy = dFdy(vSunLocalPos);
 float r = length(vCutPos);
 float sAng = vWallCoord.y;
 float wallId = vWallCoord.z;
@@ -719,11 +687,7 @@ float convMask = smoothstep(R_TACHOCLINE - 0.015, R_TACHOCLINE + 0.015, r);
 if (convMask > 0.001) {
 float cN = clamp((r - R_TACHOCLINE) / (1.0 - R_TACHOCLINE), 0.0, 1.0);
 float depthFromSurf = 1.0 - r;
-vec3 plumeSwirl = vec3(
-fbm3(vSunLocalPos * 10.5 - dirSun * (uTime * 0.42)),
-fbm3(vSunLocalPos * 10.5 + vec3(5.3, -uTime * 0.38, 2.7)),
-fbm3(vSunLocalPos * 10.5 + vec3(-4.1, 3.6, uTime * 0.40))
-);
+vec3 plumeSwirl = fbm3v(vSunLocalPos * 10.5 - dirSun * (uTime * 0.42));
 vec3 tangSwirl = plumeSwirl - dirSun * dot(plumeSwirl, dirSun);
 vec3 curvedDir = normalize(dirSun + tangSwirl * (depthFromSurf * 1.15));
 float zDet = mix(0.24, 0.88, uZoom);
@@ -840,11 +804,7 @@ vec3 p = normalize(vLocalDir);
 vec3 N = normalize(vWorldNormal);
 vec3 V = normalize(cameraPosition - vWorldPos);
 float mu = clamp(abs(dot(N, V)), 0.0, 1.0);
-vec3 flow = vec3(
-snoise(p * 4.5 + vec3(uTime * 0.55, -uTime * 0.42, 0.0)),
-snoise(p * 4.5 + vec3(7.1, uTime * 0.48, -uTime * 0.52)),
-snoise(p * 4.5 + vec3(-3.9, 5.2, uTime * 0.58))
-);
+vec3 flow = snoise3(p * 4.5 + vec3(uTime * 0.55, -uTime * 0.42, 0.0));
 float plasma = fbm3(p * 6.5 + flow * 0.72 + vec3(uTime * 0.35));
 float ridge  = ridged3(p * 9.5 - flow * 0.85 - vec3(uTime * 0.48));
 float flashA = safePow(smoothstep(0.42, 0.92, snoise(p * 11.0 + vec3(uTime * 1.45, -uTime * 1.15, uTime * 0.95))), 2.6);
@@ -1699,5 +1659,38 @@ couvre = max(dedans, clamp(dot(srgb, vec3(0.299, 0.587, 0.114)) * 2.2, 0.0, 1.0)
 gl_FragColor = vec4(srgb, couvre) * uFondu;
 }
 `;
-  return { COMMUN, PHOTO_V, PHOTO_F, PAROI_V, PAROI_F, COEUR_V, COEUR_F, AURA_V, AURA_F, FUSION_V, FUSION_F, PHOTON_V, PHOTON_F, NOEUD_V, NOEUD_F, CONV_V, CONV_F, GRAINE_V, GRAINE_F, SPICULE_V, SPICULE_F, PROTUB_V, PROTUB_F, COURONNE_V, COURONNE_F, PARTICULES_V, PARTICULES_F, QUAD_V, SEUIL_F, FLOU_F, COMPOSE_F };
+  /* volume de bruit partagé par tout le Soleil : Perlin périodique (16 mailles pour 64 cases), mis à l'écart type du bruit
+     simplex qu'il remplace ; les canaux V, B, A sont le même volume décalé. Environ 20 ms, une fois. */
+  let volume = null;
+  function bruit() {
+    if (volume) return volume;
+    const N = 64, P = 16, v = new Float32Array(N * N * N), perm = new Uint8Array(512), ordre = Array.from({ length: 256 }, (_, i) => i);
+    let g = 20261226;
+    for (let i = 255; i > 0; i--) { g = (g * 16807) % 2147483647; const j = g % (i + 1), t = ordre[i]; ordre[i] = ordre[j]; ordre[j] = t; }
+    for (let i = 0; i < 512; i++) perm[i] = ordre[i & 255];
+    const G = [1, 1, 0, -1, 1, 0, 1, -1, 0, -1, -1, 0, 1, 0, 1, -1, 0, 1, 1, 0, -1, -1, 0, -1, 0, 1, 1, 0, -1, 1, 0, 1, -1, 0, -1, -1];
+    const l = (t) => t * t * t * (t * (t * 6 - 15) + 10);
+    let carre = 0;
+    for (let z = 0; z < N; z++) for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+      const X = ((x + 0.5) * P) / N, Y = ((y + 0.5) * P) / N, Z = ((z + 0.5) * P) / N, i = X | 0, j = Y | 0, k = Z | 0, a = X - i, b = Y - j, c = Z - k;
+      const u = l(a), w = l(b), q = l(c);
+      let r = 0;
+      for (let n = 0; n < 8; n++) {
+        const dx = n & 1, dy = (n >> 1) & 1, dz = n >> 2, h = (perm[perm[perm[(i + dx) % P] + ((j + dy) % P)] + ((k + dz) % P)] % 12) * 3;
+        r += (dx ? u : 1 - u) * (dy ? w : 1 - w) * (dz ? q : 1 - q) * (G[h] * (a - dx) + G[h + 1] * (b - dy) + G[h + 2] * (c - dz));
+      }
+      v[(z * N + y) * N + x] = r; carre += r * r;
+    }
+    const k = (0.373 / Math.sqrt(carre / v.length)) * 127, d = new Uint8Array(N * N * N * 4), dec = [[0, 0, 0], [23, 41, 7], [47, 11, 29], [13, 29, 53]];
+    for (let z = 0; z < N; z++) for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) for (let c = 0; c < 4; c++) {
+      const o = dec[c];
+      d[((z * N + y) * N + x) * 4 + c] = Math.max(0, Math.min(255, Math.round(128 + k * v[(((z + o[2]) % N) * N + ((y + o[1]) % N)) * N + ((x + o[0]) % N)])));
+    }
+    const t = new THREE.Data3DTexture(d, N, N, N);
+    t.wrapS = t.wrapT = t.wrapR = THREE.RepeatWrapping;
+    t.minFilter = t.magFilter = THREE.LinearFilter;
+    t.needsUpdate = true;
+    return (volume = { value: t });
+  }
+  return { bruit, COMMUN, PHOTO_V, PHOTO_F, PAROI_V, PAROI_F, COEUR_V, COEUR_F, AURA_V, AURA_F, FUSION_V, FUSION_F, PHOTON_V, PHOTON_F, NOEUD_V, NOEUD_F, CONV_V, CONV_F, GRAINE_V, GRAINE_F, SPICULE_V, SPICULE_F, PROTUB_V, PROTUB_F, COURONNE_V, COURONNE_F, PARTICULES_V, PARTICULES_F, QUAD_V, SEUIL_F, FLOU_F, COMPOSE_F };
 })();

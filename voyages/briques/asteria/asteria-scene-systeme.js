@@ -120,6 +120,13 @@ const _q = new THREE.Quaternion(),
   _b = new THREE.Vector3(),
   _c = new THREE.Vector3(),
   AXE_Y = new THREE.Vector3(0, 1, 0);
+// les grandes terres, en gros : [latitude, longitude, poids] (pour choisir la face présentée)
+const TERRES = [
+  [48, 10, 1.4], [55, 35, 1.2], [40, -4, 1.2], [63, 15, 0.7], [58, 60, 1], [62, 95, 1], [63, 130, 0.8], [45, 70, 1], [40, 95, 1], [32, 110, 1.3],
+  [22, 80, 1.3], [32, 52, 1.1], [23, 45, 1.2], [15, 105, 0.6], [0, 115, 0.4], [28, 5, 1.4], [12, -5, 1.3], [15, 30, 1.3], [0, 22, 1.2], [-15, 28, 1.2],
+  [-28, 24, 0.9], [-20, 47, 0.4], [50, -100, 1], [62, -115, 0.6], [38, -90, 1.3], [40, -115, 1], [22, -100, 1], [72, -40, 0.5], [3, -65, 1.1],
+  [-10, -50, 1.3], [-25, -62, 1.1], [-42, -70, 0.4], [-25, 134, 1.1], [-22, 147, 0.4], [36, 138, 0.4],
+];
 /* repère d'un corps : +Y pôle Nord, +X méridien 0, longitude est vers −Z. Écrit l'axe seul (nœud en X) et le corps qui tourne. */
 function orienterReel(corps, date, axe, tourne) {
   const t = Astronomy.MakeTime(date),
@@ -380,10 +387,22 @@ class SceneSysteme {
      (`decentre`) ; elle revient au Soleil dès qu'on recule. */
   vueOuverture() {
     if (!this.vrai) return;
-    const { c, F, cote } = this.composerOuverture(),
+    const { c, F, cote, vus } = this.composerOuverture(),
       D = c.distanceTo(F),
       d = c.clone().sub(F).normalize();
-    this.decentre = { v: F, D, az: Math.atan2(d.x, d.z), t: 0 };
+    const serre = {}; // tailles déjà exagérées : deux disques qui se touchent encore sont réduits jusqu'à se séparer
+    for (let i = 0; i < vus.length; i++)
+      for (let j = 0; j < i; j++) {
+        const a = vus[i],
+          b = vus[j],
+          ecart = Math.hypot(a.x - b.x, a.y - b.y),
+          ra = a.r * (serre[a.id] ?? 1),
+          rb = b.r * (serre[b.id] ?? 1);
+        if (a.id === "star-g" || b.id === "star-g" || ecart >= ra + rb + 3) continue;
+        const k = borne((ecart - 4) / (ra + rb), 0.55, 1);
+        for (const o of [a, b]) if (o.id !== "saturn") serre[o.id] = (serre[o.id] ?? 1) * k;
+      }
+    this.decentre = { v: F, D, az: Math.atan2(d.x, d.z), t: 0, serre };
     this.targetAzimuth = this.decentre.az;
     this.currentAzimuth = this.targetAzimuth - 0.2 * cote;
     this.targetElevation = Math.asin(d.y);
@@ -459,6 +478,7 @@ class SceneSysteme {
               s = a.id === "saturn" ? a : b.id === "saturn" ? b : null,
               q = Math.max(0, a.r + b.r + (soleil ? 34 : 20) - Math.hypot(a.x - b.x, a.y - b.y));
             if (q > 0) note -= (soleil ? 1.4 : 0.8) + (1.8 * q) / Math.min(a.r + 6, b.r + 6);
+            if (q > (soleil ? 34 : 20)) note -= 1.5; // les disques eux-mêmes se recouvrent
             // les anneaux, grosso modo : une ellipse large
             if (s && !q) {
               const o = s === a ? b : a;
@@ -723,6 +743,7 @@ class SceneSysteme {
     return this.records.get(this.cand !== null && this.prise > 0.5 ? this.cand : (this.base ?? (this.etoiles.length === 1 ? this.etoiles[0].id : "")));
   }
   get rayonRepere() {
+    if (this.ann) return 0; // on tourne autour d'un point des anneaux : la distance est comptée depuis lui
     const r = this.repere;
     return r ? rayonAffiche(r.def) : 0;
   }
@@ -754,6 +775,7 @@ class SceneSysteme {
   onPinch(d, p) {
     this.userInteracted = true;
     const q = Math.pow(p?.rapport ?? Math.exp(d), 1.35);
+    this.pointPince = p;
     this.zoomer(q, p);
     this.suivi = 11;
     const maintenant = performance.now(),
@@ -766,13 +788,20 @@ class SceneSysteme {
   zoomer(q, p) {
     if (!(q > 0) || !isFinite(q)) return;
     this.crossing && this.finirTrajet();
+    if (this.ann) return this.zoomerAnneau(q, p);
+    if (q > 1 && p?.x !== undefined) {
+      const P = this.pointAnneau(p.x, p.y);
+      if (P) return this.entrerAnneau(P, (Math.min(this.targetDistance, 1.3 * rayonAffiche(this.repere.def)) * 0.6) / q);
+    }
     if (q > 1 && (this.cand === null || this.prise < 0.35)) this.viser(p);
     const R = this.rayonRepere,
       min = this.altitudeMin(),
       max = this.vrai ? 2600 : this.distanceSysteme() * 3.2;
     let alt = this.targetDistance - R;
     alt = Math.max(alt / q, min * R || 0.02);
+    const avant = this.targetDistance;
     this.targetDistance = Math.min(max, R + alt);
+    this.ancrer(p, avant, this.targetDistance);
     // on s'éloigne d'un astre : la visée retourne peu à peu vers ce qui l'entoure
     if (q < 1 && this.base !== null && this.cand === null && this.targetDistance > this.capture(this.base)) {
       const b = this.records.get(this.base);
@@ -782,6 +811,89 @@ class SceneSysteme {
       this.D0 = this.base ? Math.max(2.6 * b.group.position.length(), 1.6 * this.D1) : Math.max(30, 2.2 * this.D1);
       this.prise = 1;
     }
+    this.recalerZoom();
+  }
+  // inclinaison de la caméra vers l'horizon, près du sol (alt : altitude en rayons)
+  inclinaison(alt, r) {
+    return 1.06 * (1 - lisseEntre(Math.log(0.075), Math.log(0.62), Math.log(alt))) * (r.def.kind === "star" ? 0.55 : 1);
+  }
+  /* le point du globe vu en (x, y) depuis la visée (az, el, D) ; direction unitaire depuis le centre, ou null */
+  pointVu(x, y, az, el, D, r, cible) {
+    const R = rayonAffiche(r.def),
+      cam = (this.camPose ||= new THREE.PerspectiveCamera()),
+      ce = Math.cos(el),
+      dir = _a.set(Math.sin(az) * ce, Math.sin(el), Math.cos(az) * ce).applyQuaternion(this.repereVue()),
+      incl = this.inclinaison((D - R) / R, r),
+      Rs = R * (1 + (incl > 0.001 ? this.sol || 0 : 0));
+    cam.up.copy(this.haut);
+    if (incl > 0.001) {
+      const P = _b.copy(dir).multiplyScalar(Rs),
+        nord = _c.copy(this.haut).addScaledVector(dir, -this.haut.dot(dir)).normalize();
+      cam.position.copy(P).addScaledVector(dir, (D - R) * Math.cos(incl)).addScaledVector(nord, -(D - R) * Math.sin(incl));
+      cam.lookAt(P);
+    } else {
+      cam.position.copy(dir).multiplyScalar(D);
+      cam.lookAt(0, 0, 0);
+    }
+    cam.updateMatrixWorld(true);
+    cam.projectionMatrixInverse.copy(this.camera.projectionMatrixInverse);
+    const v = cible.set((x / this.largeur) * 2 - 1, 1 - (y / this.hauteur) * 2, 0.5).applyMatrix4(cam.projectionMatrixInverse).applyMatrix4(cam.matrixWorld).sub(cam.position).normalize(),
+      b = cam.position.dot(v),
+      d = b * b - (cam.position.lengthSq() - Rs * Rs);
+    if (d <= 0) return null;
+    return v.multiplyScalar(-b - Math.sqrt(d)).add(cam.position).normalize();
+  }
+  /* comme sur une carte : après un pas de zoom (D0 → D1), on tourne pour que le point qui était sous les doigts y reste */
+  ancrer(p, D0, D1) {
+    const r = this.repere;
+    if (p?.x === undefined || D0 === D1 || this.view !== "body" || this.cand !== null || this.base === null || this.crossing || this.decentre || !r) return;
+    const R = rayonAffiche(r.def),
+      w = D1 < D0 ? 1 : lisseEntre(3.5, 1.5, (D1 - R) / R); // loin, on ne fait plus rouler le globe en reculant
+    if (w <= 0) return;
+    const vise = this.pointVu(p.x, p.y, this.targetAzimuth, this.targetElevation, D0, r, new THREE.Vector3());
+    if (!vise) return;
+    let az = this.targetAzimuth,
+      el = this.targetElevation;
+    const h = new THREE.Vector3(),
+      q = new THREE.Quaternion(),
+      d = new THREE.Vector3();
+    for (let i = 0; i < 5; i++) {
+      if (!this.pointVu(p.x, p.y, az, el, D1, r, h)) break;
+      const repere = this.repereVue(),
+        ce = Math.cos(el);
+      d.set(Math.sin(az) * ce, Math.sin(el), Math.cos(az) * ce).applyQuaternion(repere).applyQuaternion(q.setFromUnitVectors(h, vise)).applyQuaternion(repere.invert());
+      const n = Math.atan2(d.x, d.z);
+      az += Math.atan2(Math.sin(n - az), Math.cos(n - az));
+      el = borne(Math.asin(borne(d.y, -1, 1)), -1.45, 1.45);
+    }
+    // un pas borné : près du limbe, le calcul peut demander un grand tour
+    const da = borne(az - this.targetAzimuth, -0.3, 0.3) * w,
+      de = borne(el - this.targetElevation, -0.25, 0.25) * w;
+    this.targetAzimuth += da;
+    this.targetElevation += de;
+    if (R / Math.max(1e-6, D1) > 0.3) this.tournerVers = undefined;
+  }
+  // pas de zoom au-dessus des anneaux : le point entre les doigts reste en place ; trop loin, on revient à la planète
+  zoomerAnneau(q, p) {
+    const A = this.ann,
+      avant = this.targetDistance,
+      apres = Math.max(0.012 * A.R, avant / q);
+    if (apres > 2.4 * A.R) return this.sortirAnneau();
+    if (p?.x !== undefined && q !== 1) {
+      const r = this.repere,
+        n = new THREE.Vector3(0, 1, 0).applyQuaternion(r.axe.quaternion),
+        o = this.camera.position.clone().sub(r.world),
+        v = new THREE.Vector3((p.x / this.largeur) * 2 - 1, 1 - (p.y / this.hauteur) * 2, 0.5).unproject(this.camera).sub(this.camera.position).normalize(),
+        t = -o.dot(n) / (v.dot(n) || 1e-9);
+      if (t > 0 && t < 40 * avant) {
+        const h = o.addScaledVector(v, t).divideScalar(A.R).applyQuaternion(r.axe.quaternion.clone().invert()),
+          portee = GLOBE.de(r.def.id).portee(),
+          neuf = h.lerp(A.p, borne(apres / avant, 0, 1.6));
+        neuf.y = 0;
+        A.p.copy(neuf.setLength(borne(neuf.length(), portee[0] + 0.01, portee[1] - 0.01)));
+      }
+    }
+    this.targetDistance = apres;
     this.recalerZoom();
   }
   altitudeMin(id = this.repere?.def.id) {
@@ -798,6 +910,67 @@ class SceneSysteme {
     if (r.def.kind === "star") return 6.5 * R;
     const lunes = r.def.moons.reduce((m, l) => Math.max(m, ECHELLE.orbite(l.orbit?.a ?? 1, r.def.radiusKm)), 0);
     return Math.max(r.def.hasRings ? 10 * R : 7 * R, 2.4 * lunes * R, 1.2);
+  }
+  // l'astre vers lequel on part se prépare dès le départ
+  prevenir(id) {
+    if (!this.enVoyage && GLOBE.de(id)) GLOBE.preparer(id);
+  }
+  /* ── les anneaux : viser un de leurs points et descendre jusqu'aux blocs de glace ── */
+  // le point des anneaux sous (x, y), en rayons de l'astre, dans le repère de son axe ; null si l'on touche la planète ou le ciel
+  pointAnneau(x, y) {
+    const r = this.repere,
+      m = r && this.view === "body" && this.cand === null && this.base === r.def.id && !this.crossing && !this.enVoyage ? GLOBE.de(r.def.id) : null,
+      portee = m?.pret && m.portee?.();
+    if (!portee) return null;
+    const R = rayonAffiche(r.def),
+      cam = this.camera,
+      o = cam.position.clone().sub(r.world),
+      v = new THREE.Vector3((x / this.largeur) * 2 - 1, 1 - (y / this.hauteur) * 2, 0.5).unproject(cam).sub(cam.position).normalize(),
+      n = new THREE.Vector3(0, 1, 0).applyQuaternion(r.axe.quaternion),
+      pente = v.dot(n),
+      t = -o.dot(n) / (pente || 1e-9);
+    if (!(t > 0)) return null;
+    const b = o.dot(v),
+      d = b * b - (o.lengthSq() - R * R);
+    if (d > 0 && -b - Math.sqrt(d) > 0 && -b - Math.sqrt(d) < t) return null; // la planète est devant
+    const P = o.addScaledVector(v, t).divideScalar(R),
+      rr = P.length();
+    if (rr < portee[0] - 0.03 || rr > portee[1] + 0.03) return null;
+    return P.setLength(borne(rr, portee[0] + 0.01, portee[1] - 0.01)).applyQuaternion(r.axe.quaternion.clone().invert());
+  }
+  entrerAnneau(P, distance) {
+    const r = this.repere,
+      R = rayonAffiche(r.def),
+      n = new THREE.Vector3(0, 1, 0).applyQuaternion(r.axe.quaternion),
+      cote = Math.sign(this.camera.position.clone().sub(r.world).dot(n)) || 1;
+    this.ann = { p: P, cote, R };
+    this.decentre = this.lent = this.tournerVers = this.focusVu = undefined;
+    this.userInteracted = true;
+    this.velZoom = this.velAz = this.velEl = 0;
+    this.rouli = 1;
+    this.tournerRepere(n); // le plan des anneaux devient l'horizontale
+    // on regarde le point de trois quarts, la planète en arrière-plan
+    const d = P.clone().applyQuaternion(r.axe.quaternion).normalize().applyQuaternion(this.repereVue().invert()),
+      az = Math.atan2(d.x, d.z) + 0.75;
+    this.targetAzimuth = this.currentAzimuth + Math.atan2(Math.sin(az - this.currentAzimuth), Math.cos(az - this.currentAzimuth));
+    this.targetElevation = 0.24 * cote;
+    this.targetDistance = distance;
+    this.suivi = 2.4;
+    this.recalerZoom();
+  }
+  quitterAnneau() {
+    if (!this.ann) return;
+    this.ann = null;
+    this.rouli = 1;
+    this.focusVu = undefined;
+    this.tournerRepere(AXE_Y);
+  }
+  sortirAnneau() {
+    this.quitterAnneau();
+    this.selectBody(this.base, true);
+    this.beginCrossing(true);
+    this.targetDistance = this.distanceNaturelle(this.base);
+    this.targetElevation = 0.46; // assez haut pour que les anneaux s'ouvrent
   }
   /* quel astre le geste désigne-t-il ? le plus proche des doigts à l'écran, sinon le Soleil */
   viser(p) {
@@ -821,15 +994,42 @@ class SceneSysteme {
     }
     if (choix === null || choix === this.cand) return;
     this.cand = choix;
+    this.prevenir(choix);
     this.D1 = Math.min(this.capture(choix), D * 0.6);
     this.D0 = D * 0.985;
     this.prise = 0;
     this.tournerVers = this.azimutEclaire(choix);
   }
+  /* la Terre se présente par une face éclairée qui montre des terres : on essaie quelques points de vue autour du Soleil */
+  faceTerre(elevations) {
+    const r = this.records.get("earth"),
+      sol = r.lumieres[0]?.direction;
+    if (!sol) return null;
+    const terres = TERRES.map(([lat, lon, poids]) => [GLOBE.direction(lat, lon).applyQuaternion(r.corps.quaternion), poids]),
+      azSol = Math.atan2(sol.x, sol.z),
+      v = new THREE.Vector3();
+    let choix = null,
+      note = -1;
+    for (const el of elevations)
+      for (let o = -1.2; o <= 1.21; o += 0.15) {
+        const az = azSol + o,
+          ce = Math.cos(el);
+        v.set(Math.sin(az) * ce, Math.sin(el), Math.cos(az) * ce);
+        let n = 0;
+        for (const [d, poids] of terres) {
+          const f = d.dot(v);
+          if (f > 0) n += poids * f * f * f * lisseEntre(-0.05, 0.4, d.dot(sol));
+        }
+        n *= 1 - 0.22 * o * o; // à terres égales, plus de jour
+        if (n > note) ((note = n), (choix = { az, el }));
+      }
+    return choix;
+  }
   /* un azimut d'où l'astre montre sa face éclairée, le plus près de l'azimut actuel */
   azimutEclaire(id) {
     const r = this.records.get(id);
     if (r.def.kind === "star") return undefined;
+    if (id === "earth" && this.vrai) return this.faceTerre([this.currentElevation])?.az;
     const l = r.lumieres[0]?.direction;
     if (!l) return undefined;
     const base = Math.atan2(l.x, l.z),
@@ -850,22 +1050,27 @@ class SceneSysteme {
   distanceReference() {
     return this.base === null ? this.distanceSysteme() : this.distanceNaturelle(this.base);
   }
-  onTap(x, y) {
+  /* heures : { debut, fin } du toucher, prises sur les évènements (et non au moment où on les traite : une image lente
+     ne doit pas faire manquer la double touche) */
+  onTap(x, y, heures) {
     if (!this.canvas) return;
     const b = this.canvas.getBoundingClientRect(),
       px = x - b.left,
       py = y - b.top,
-      maintenant = performance.now(),
-      double = maintenant - (this.toucheT || 0) < 380 && Math.hypot(px - this.toucheX, py - this.toucheY) < 44;
-    ((this.toucheT = double ? 0 : maintenant), (this.toucheX = px), (this.toucheY = py));
+      fin = heures?.fin ?? performance.now(),
+      debut = heures?.debut ?? fin,
+      double = this.toucheT > 0 && debut - this.toucheT < 450 && Math.hypot(px - this.toucheX, py - this.toucheY) < 64;
+    ((this.toucheT = double || fin - debut > 500 ? 0 : fin), (this.toucheX = px), (this.toucheY = py));
     if (double) return this.doubleTouche(px, py);
     let choix = null,
       note = 1e9;
+    const surAnneau = !!this.ann || !!this.pointAnneau(px, py);
     for (const r of this.records.values()) {
       if (!r.ecran || !r.group.visible || (r.libre && !r.nomme)) continue;
       if (r.def.kind === "moon" && this.view === "system") continue;
       const d = Math.hypot(r.ecran.x - px, r.ecran.y - py);
-      if (d > Math.max(r.pxRayon, 26)) continue;
+      // sur l'anneau (ou parmi les blocs), on ne prend un astre qu'en touchant son disque
+      if (d > (surAnneau ? r.pxRayon : Math.max(r.pxRayon, 26))) continue;
       const n = (d < r.pxRayon ? 0 : 1000 + d) + r.ecran.z; // devant d'abord, sinon le plus proche du doigt
       if (n < note) ((note = n), (choix = r.def.id));
     }
@@ -878,7 +1083,13 @@ class SceneSysteme {
     this.userInteracted = true;
     this.crossing && this.finirTrajet(true);
     this.suivi = 3.4;
-    const r = this.repere;
+    const r = this.repere,
+      P = this.pointAnneau(x, y);
+    if (this.ann) {
+      if (P) this.ann.p.copy(P);
+      return this.zoomer(3);
+    }
+    if (P) return this.entrerAnneau(P, 0.45 * rayonAffiche(r.def));
     if (this.view === "body" && r) {
       // le point touché vient au centre
       const v = new THREE.Vector3((x / this.largeur) * 2 - 1, 1 - (y / this.hauteur) * 2, 0.5).unproject(this.camera).sub(this.camera.position).normalize(),
@@ -892,12 +1103,14 @@ class SceneSysteme {
         this.targetElevation = borne(Math.asin(borne(h.y, -1, 1)), -1.45, 1.45);
         this.targetAzimuth = this.currentAzimuth + Math.atan2(Math.sin(az - this.currentAzimuth), Math.cos(az - this.currentAzimuth));
         this.tournerVers = undefined;
+        return this.zoomer(3); // déjà centré sur le point touché
       }
     }
     this.zoomer(3, { x, y });
   }
   /* un cran en arrière (retour d'Android) : du sol au globe, de la lune à sa planète, de l'astre au système, des confins au système */
   reculer() {
+    if (this.ann) return (this.sortirAnneau(), true);
     if (this.view === "body") {
       const r = this.repere;
       if (this.currentDistance < rayonAffiche(r.def) * 2.4 && this.altitudeMin(r.def.id) < 0.5) {
@@ -959,6 +1172,7 @@ class SceneSysteme {
     this.fondu = { v: 0, suite: s };
   }
   poserSysteme(s) {
+    this.ann = null;
     this.system = s;
     this.systemId = s.id;
     this.solaire = estSolaire(s);
@@ -977,6 +1191,7 @@ class SceneSysteme {
   }
   /* ── trajets ── */
   vueSysteme(rapide = false) {
+    this.quitterAnneau();
     // le Voyage garde son entrée de toujours, pas la composition d'ouverture
     if (this.enVoyage && this.decentre) {
       this.targetAzimuth = this.currentAzimuth = 0.62;
@@ -1015,12 +1230,15 @@ class SceneSysteme {
   selectBody(t, rapide = false) {
     const A = this.records.get(t);
     if (!A) return;
-    const ailleurs = this.base !== t || this.cand !== null;
+    const anneau = !!this.ann;
+    this.quitterAnneau();
+    const ailleurs = anneau || this.base !== t || this.cand !== null;
     if (ailleurs) this.beginCrossing(rapide);
     // le repère de la caméra revient à celui de l'écliptique le temps du trajet
     this.base = t;
     this.cand = null;
     this.decentre = this.lent = undefined;
+    this.prevenir(t);
     this.selectedId = t;
     this.libre = false;
     this.userInteracted = true;
@@ -1033,6 +1251,11 @@ class SceneSysteme {
       this.targetAzimuth = this.currentAzimuth + Math.atan2(Math.sin(n - this.currentAzimuth), Math.cos(n - this.currentAzimuth));
     }
     this.targetElevation = A.def.hasRings ? 0.27 : 0.28;
+    const face = t === "earth" && this.vrai && this.faceTerre([-0.1, 0.15, 0.4, 0.65]);
+    if (face) {
+      this.targetAzimuth = this.currentAzimuth + Math.atan2(Math.sin(face.az - this.currentAzimuth), Math.cos(face.az - this.currentAzimuth));
+      this.targetElevation = face.el;
+    }
   }
   /* ── le Soleil : Hélios prend le relais quand on l'approche ── */
   optionSoleil(k, v) {
@@ -1118,7 +1341,7 @@ class SceneSysteme {
     }
     const rep = this.repere,
       R = this.rayonRepere,
-      altR = rep ? (this.currentDistance - R) / R : 9;
+      altR = rep && R > 0 ? (this.currentDistance - R) / R : 9;
     /* le temps : il ralentit près d'un astre (4° de rotation par seconde au plus, presque rien au ras du sol) */
     let vit = this.speedDaysPerSecond;
     if (this.view === "body" && rep && !this.libre) {
@@ -1132,6 +1355,12 @@ class SceneSysteme {
       this.ephemerisAccumulator += t;
       if (this.ephemerisAccumulator >= 1 / 15 || this.view === "body") ((this.ephemerisAccumulator = 0), this.updateEphemerides());
     }
+    // en pause : la place des lunes suit quand même la taille de leur planète (sinon la visée reste à côté d'elles)
+    else {
+      let somme = 0;
+      for (const r of this.records.values()) r.def.moons?.length && (somme += r.group.scale.x);
+      if (Math.abs(somme - (this.tailleVue ?? 0)) > 2e-4) ((this.tailleVue = somme), this.updateEphemerides());
+    }
     // temps très accéléré près d'un astre : on ne le fait pas tournoyer
     const tour = rep && this.view === "body" ? (dJ * 24 * 360) / Math.abs(rep.def.rotationHours || 24) / Math.max(1e-3, t) : 0;
     if (tour > 25 && rep.def.kind !== "moon") {
@@ -1142,6 +1371,7 @@ class SceneSysteme {
     if (this.vrai && !this.terreDavance && !this.enVoyage && !this.enTransition && !this.crossing && !this.tenu && (this.calme = t < 0.07 && !this.velZoom ? (this.calme || 0) + t : 0) > 5) {
       this.terreDavance = true;
       GLOBE.avance("earth");
+      if (typeof GEANTES !== "undefined") GEANTES.commun?.(); // les tuiles de turbulence communes aux géantes
     }
     /* la visée */
     this.targetDistance = this.distanceReference() * this.zoomFactor;
@@ -1150,7 +1380,7 @@ class SceneSysteme {
       // l'élan du pincement et du doigt
       if (!this.tenu && Math.abs(this.velZoom) > 0.02 && performance.now() - this.dernierPince > 24) {
         const v = this.velZoom;
-        this.zoomer(Math.exp(borne(v, -4.5, 4.5) * t));
+        this.zoomer(Math.exp(borne(v, -4.5, 4.5) * t), this.pointPince);
         this.velZoom = borne(v, -4.5, 4.5) * Math.exp(-t * 6.5);
       }
       if (!this.tenu && (this.velAz || this.velEl)) {
@@ -1178,10 +1408,11 @@ class SceneSysteme {
       if (Math.abs(pas) < 0.2) ((this.targetAzimuth += pas), (this.currentAzimuth += pas));
     }
     rep && (rep.angleVu = (rep.angleVu || new THREE.Quaternion()).copy(rep.corps.quaternion));
-    this.tournerRepere(proche > 0 ? _b.copy(AXE_Y).applyQuaternion(rep.axe.quaternion).lerp(AXE_Y, 1 - proche).normalize().clone() : AXE_Y);
+    if (!this.ann) this.tournerRepere(proche > 0 ? _b.copy(AXE_Y).applyQuaternion(rep.axe.quaternion).lerp(AXE_Y, 1 - proche).normalize().clone() : AXE_Y);
     if (this.userInteracted) this.lent = undefined;
-    this.currentAzimuth = amortir(this.currentAzimuth, this.targetAzimuth, this.tenu ? 14 : (this.lent ?? 6), t);
-    this.currentElevation = amortir(this.currentElevation, this.targetElevation, this.tenu ? 14 : (this.lent ?? 6), t);
+    const rythme = this.tenu ? 14 : performance.now() - (this.dernierPince || -1e9) < 600 ? this.suivi : (this.lent ?? 6); // en pinçant, visée et distance ensemble
+    this.currentAzimuth = amortir(this.currentAzimuth, this.targetAzimuth, rythme, t);
+    this.currentElevation = amortir(this.currentElevation, this.targetElevation, rythme, t);
     // la distance s'amortit en altitude relative : même sensation à 40 unités qu'au ras du sol
     {
       const a0 = Math.max(1e-4, this.currentDistance - R),
@@ -1190,6 +1421,11 @@ class SceneSysteme {
     }
     // où l'on regarde : du centre du système (ou de la planète) vers l'astre visé, à mesure qu'on approche
     this.positionVisee(this.base, this.targetFocus);
+    if (this.ann) {
+      this.targetFocus.add(_a.copy(this.ann.p).applyQuaternion(rep.axe.quaternion).multiplyScalar(this.ann.R));
+      // on reste du même côté du plan
+      if (this.targetElevation * this.ann.cote < 0.05) this.targetElevation = 0.05 * this.ann.cote;
+    }
     if (this.cand !== null) {
       this.prise = 1 - lisseEntre(Math.log(this.D1), Math.log(this.D0), Math.log(this.currentDistance));
       this.targetFocus.lerp(this.positionVisee(this.cand, _a), this.prise);
@@ -1245,7 +1481,7 @@ class SceneSysteme {
         // en reculant vers les confins, le Soleil n'est plus un disque mais une étoile
         recul = r.def.kind === "star" && this.vrai ? melange(1, 0.12, lisseEntre(46, 120, this.currentDistance)) : 1,
         gros = r.def.kind === "star" || !this.solaire ? 1 : melange(1, 1.55, lisseEntre(13, 38, this.currentDistance) * (1 - lisseEntre(90, 260, this.currentDistance))),
-        but = g ? melange(1, r.def.kind === "star" ? 0.14 : 0.022, w) : recul * melange(gros, 1, w);
+        but = (g ? melange(1, r.def.kind === "star" ? 0.14 : 0.022, w) : recul * melange(gros, 1, w)) * (this.decentre?.serre[r.def.id] ?? 1);
       r.group.scale.setScalar(amortir(r.group.scale.x, but, 4.7, t));
       r.serre = 1 / Math.max(1, r.group.scale.x) ** 1.7;
     }
@@ -1269,7 +1505,7 @@ class SceneSysteme {
     let incl = 0;
     const m = rep && this.view === "body" && !this.crossing ? GLOBE.de(rep.def.id) : null,
       alt = R > 0 ? (D - R) / R : 9;
-    if (rep && this.view === "body" && proche > 0) incl = 1.06 * (1 - lisseEntre(Math.log(0.075), Math.log(0.62), Math.log(alt))) * (rep.def.kind === "star" ? 0.55 : 1);
+    if (rep && this.view === "body" && proche > 0) incl = this.inclinaison(alt, rep);
     if (incl > 0.001) {
       const inv = rep.corps.quaternion.clone().invert(),
         haut = (v) => (m?.hauteur && rep.fonduProche > 0 ? +m.hauteur(_c.copy(v).applyQuaternion(inv)) || 0 : 0),
@@ -1292,6 +1528,13 @@ class SceneSysteme {
       cam.up.copy(this.haut);
       cam.lookAt(0, 0, 0);
     }
+    // en entrant dans le plan des anneaux (ou en le quittant), l'horizon bascule en douceur
+    if (this.rouli > 0) {
+      this.rouli -= t * 0.5;
+      this.upDoux.lerp(this.haut, 1 - Math.exp(-4 * t)).normalize();
+      cam.up.copy(this.upDoux);
+      cam.lookAt(0, 0, 0); // pendant ces bascules on est toujours loin du sol
+    } else (this.upDoux ||= new THREE.Vector3()).copy(this.haut);
     cam.updateMatrixWorld(true);
     this.root.updateMatrixWorld(true);
 
@@ -1314,7 +1557,7 @@ class SceneSysteme {
       r.ecran = _a.z > -1 && _a.z < 1 ? Object.assign(r.ecran || {}, { x: (_a.x + 1) * 0.5 * this.largeur, y: (1 - _a.y) * 0.5 * this.hauteur, z: d }) : null;
     }
     if (rep && this.view === "body") libre = Math.min(libre, cam.position.length() - R * (1 + (this.sol || 0)));
-    const near = borne(libre * (alt < 1.2 ? 0.05 : 0.3), 1e-4, 0.4),
+    const near = this.ann ? borne(D * 0.03, 1e-4, 0.05) : borne(libre * (alt < 1.2 ? 0.05 : 0.3), 1e-4, 0.4),
       far = D > 300 ? 14000 : 4200;
     if (near !== cam.near || far !== cam.far) ((cam.near = near), (cam.far = far), cam.updateProjectionMatrix());
 
@@ -1491,7 +1734,7 @@ class SceneSysteme {
       // un nom ne se pose pas sur un autre, et s'efface quand l'astre remplit l'écran
       if (r.pxRayon > this.hauteur * 0.36 || t.some((l) => Math.abs(l.x - u) * this.largeur < 24 + 3.7 * (l.name.length + r.def.name.length) && Math.abs(l.y - o) * this.hauteur < 27)) continue;
       const sel = r.def.id === this.selectedId;
-      t.push({ id: r.def.id, name: r.def.name, kind: r.def.kind, x: u, y: o, opacity: sel ? 0.95 : 0.58, selected: sel, radiusKm: r.def.radiusKm, pxRayon: r.pxRayon });
+      t.push({ id: r.def.id, name: r.def.name, kind: r.def.kind, x: u, y: o, opacity: sel ? 1 : this.decentre ? 0.92 : 0.76, selected: sel, radiusKm: r.def.radiusKm, pxRayon: r.pxRayon });
     }
     this.labels = t;
   }

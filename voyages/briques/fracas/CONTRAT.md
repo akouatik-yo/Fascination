@@ -109,3 +109,33 @@ Ordre des scripts : `vendor/rapier3d.js, fc-matieres.js, fc-munitions.js, fc-reg
 - `fc-accueil.js` (après les modes) : `FC.accueil.{titre(), maison(), pret(), couvert()}` ; `M.invite(bool)` (molette et BIM) ; `FC.carnet(…, {surPage})`.
 - `F.etoiles(part, tirs, munitions, salle)` et `F.trois(munitions, salle)` ; une salle peut donner `etoile3:{part, tirs}`.
 - `FC.formeVerre(type, taille)` et `FC.atelierVignette(type)` (vignettes de l'atelier).
+
+### E1 (chapitres), 26/12 — formats `agilite` et `armageddon` (E2 : font foi)
+Niveaux neufs (casse-tête, agilité, Armageddon) dans `FC.niveaux.push({...})` ; les huit salles restent dans `FC.armageddon`. `construire.mjs` et `charger-moteur.mjs` lisent `niveaux-agilite/*.js`, `niveaux-armageddon/*.js` (`_` d'abord), puis `chapitres.js`. Moteur des deux modes : `fc-moteur-modes.js` (sans DOM, tourne dans Node).
+
+**Agilité** — `mode:'agilite'`. Objets en coordonnées absolues ; pas de table : un PLATEAU rond, dessus à y = 0, ce qui en tombe est perdu (événement `tombe`).
+```
+{ id, nom, phrase, decor, mode:'agilite',
+  plateau:{ z:-0.6, rayon:2.4, angle:0, auto:0 },        // auto : degrés/s, il tourne tout seul
+  rail:{ demi:3, vitesse:2, pause:0, acoups:0, phase:0, z:5.6, y:.9 },  // x ∈ [-demi, demi], vitesse moyenne m/s ; pause (s) à chaque bout ; acoups 0..1 ; phase 0..1 du cycle
+  visee:{ inclinaison:14, puissance:.7 }, commandes:['inclinaison','puissance'],   // retirer un nom = réglage imposé
+  munitions:{ boule:6 },          // boules comptées
+  temps:45,                       // facultatif : chrono, raté à zéro
+  orbites:[{ objet:'id', rayon:2.8, vitesse:-30, phase:0, y:0, monde:false }],  // obstacle qui tourne tout seul autour de l'axe (degrés/s) ; y = base ; monde:true = ne suit pas le plateau
+  objets, liens, buts, epargner, etoiles:[{tirs:3},{temps:20},{intacts:[…]}], blagues, bravo,
+  solutions:[{ nom, tirs:[{ munition, x, angle, inclinaison, puissance, attendre }] }] }
+```
+Tir : la boule part du chariot (x, rail.y, rail.z), droit vers le fond (−z), élevée de `inclinaison`, vitesse 5 + 15·puissance m/s. `angle` = rotation du plateau en degrés (sens de `rotation.y` de three). Essais : `m.tirer({munition, x, angle, inclinaison, puissance})` pose l'angle puis tire ; sans `x`, le chariot est pris là où il est ; `FC.railX(rail, t)` = sa position à l'instant t ; `m.angle` = angle courant ; `m.viser` prend les mêmes champs.
+Buts : `tomber {objet}` (du plateau), `casser`, `toucher`, `compter`… Le plateau emporte tout d'un bloc : pas de pièce qui glisse parce qu'on tourne. Attaches entre objets de préférence.
+
+**Armageddon** — `mode:'armageddon'`. MÊME chariot sur rail et même plateau tournant que l'agilité (champs `plateau`, `rail`, `visee.inclinaison` ; rayon par défaut 3.2, centre (0, −0.6)) : l'arme tire droit devant, à la hauteur choisie ; le joueur choisit l'arme, le moment, la durée du tir et tourne le plateau. Pas de table ni de mur : toutes les pièces sur le disque.
+```
+{ id, nom, phrase, decor, mode:'armageddon',
+  armes:['bazooka','grenade','mitraillette','flammes','foudre','eclairs','laser','neige','mousse','confettis','dynamite','aspirateur'],   // toutes si absent ; la première en main. Alias admis : grenades, mitrailleuse, lance-flammes, lance-mousse, lance-confettis, lance-neige, lance-éclairs, lance-foudre
+  temps:{ or:45, argent:70, bronze:110 },   // secondes pour vider : 3, 2, 1 étoiles (au-delà : 1)
+  part:.92,                                   // part des pièces à faire disparaître (cassées ou tombées)
+  plateau:{ rayon:3.2, auto:0 }, rail:{ demi:3.4, vitesse:1.8 }, visee:{ inclinaison:8 },
+  objets, liens, blagues, bravo }
+```
+Ni buts, ni munitions, ni défaite, ni solutions. Essai : `m.arme('bazooka', {inclinaison, x, angle})` à chaque pas tant que la détente est tenue (l'arme gère sa cadence ; sans `x`, le chariot est là où il est ; `angle` pose le plateau) ; `m.reste()` = pièces encore là, `m.total`.
+Limite garantie : **300 pièces** (vise 150 à 280), 16 couples type+taille au plus par salle (dessin par instances) ; pièces simples de préférence (caisse, verre, assiette, boîte, quille, brique…), peu de composées.

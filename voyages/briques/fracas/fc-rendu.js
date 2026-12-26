@@ -13,9 +13,9 @@ uniform sampler2D uImg, uProf, uCh, uCh2; uniform vec2 uZ; uniform float uAvant,
 float zLin(float d){ float z = d * 2.0 - 1.0; return 2.0 * uZ.x * uZ.y / (uZ.y + uZ.x - z * (uZ.y - uZ.x)); }
 float prof(vec2 u){ return zLin(texture2D(uProf, u).r); }
 vec3 encree(vec2 u){
-  vec2 w = (texture2D(uBruit, u * 3.1).rg - 0.5) * 1.3; vec2 t = (0.72 * uPx) / uRes; u += w / uRes; vec4 c = texture2D(uImg, u);
+  vec2 w = (texture2D(uBruit, u * 3.1).rg - 0.5) * 0.3; vec2 t = (0.58 * uPx) / uRes; u += w / uRes; vec4 c = texture2D(uImg, u);
   float e = max(abs(texture2D(uImg, u + vec2(t.x, 0.0)).a - texture2D(uImg, u - vec2(t.x, 0.0)).a), abs(texture2D(uImg, u + vec2(0.0, t.y)).a - texture2D(uImg, u - vec2(0.0, t.y)).a));
-  float k = smoothstep(0.018, 0.06, e) * (0.45 + 0.75 * texture2D(uBruit, u * 5.3 + 0.4).b) * uTraits; return mix(c.rgb, uEncre + c.rgb * 0.12, min(1.0, k));
+  float k = smoothstep(0.018, 0.06, e) * (0.34 + 0.62 * texture2D(uBruit, u * 5.3 + 0.4).b) * uTraits; return mix(c.rgb, uEncre + c.rgb * 0.12, min(1.0, k));
 }
 vec4 feuBD(float g, vec2 u){
   if (g < 0.10) return vec4(0.0); g = 1.42 * (1.0 - exp(-g * 0.80)); g += (texture2D(uBruit, u * vec2(6.0, 3.0) - vec2(0.0, uT * 0.5)).r - 0.5) * 0.10; float f = max(fwidth(g), 0.004) * 0.9;
@@ -94,14 +94,15 @@ FC.scene = function (canvas, o) {
   const flaque = new T.Mesh(new T.PlaneGeometry(14, 9).rotateX(-Math.PI / 2), new T.ShaderMaterial({ uniforms: unif({}), vertexShader: 'varying vec3 vP; void main(){ vec4 p = modelMatrix * vec4(position, 1.0); vP = p.xyz; gl_Position = projectionMatrix * viewMatrix * p; }', fragmentShader: F_FLAQUE, transparent: true, depthWrite: false })); flaque.position.set(0, 0.012, 0.5); flaque.renderOrder = -5; vo.add(flaque); s.flaque = flaque;
 
   let palier = 0; const vPup = new T.Vector3();
-  s.taille = function (l, h, d) { L = l || canvas.clientWidth || 1280; H = h || canvas.clientHeight || 800; dpr = d || Math.min(R.devicePixelRatio || 1, [1, o.points ? 1.5 : 1.25, 2][s.qualite]); const pmax = [0.8e6, o.points || 1.3e6, 3.2e6][s.qualite], a = L * H * dpr * dpr; if (a > pmax) dpr *= Math.sqrt(pmax / a); W = Math.round(L * dpr); h2 = Math.round(H * dpr); s._neuf = true; };
+  s.taille = function (l, h, d) { L = l || canvas.clientWidth || 1280; H = h || canvas.clientHeight || 800; dpr = d || Math.min(R.devicePixelRatio || 1, [1.25, 2, 2][s.qualite]); const pmax = [1.0e6, o.points || 2.1e6, 3.2e6][s.qualite], a = L * H * dpr * dpr; if (a > pmax) dpr *= Math.sqrt(pmax / a); W = Math.round(L * dpr); h2 = Math.round(H * dpr); s._neuf = true; };
   function tailler() {
-    s._neuf = false; U.uLeger.value = (palier || 0) > 1 ? 1 : 0; const kp = [1, 0.88, 0.80, 0.70][palier || 0]; W = Math.round(L * dpr * kp); h2 = Math.round(H * dpr * kp); rendu.setPixelRatio(1); rendu.setSize(W, h2, false); if (M) { M.dispose(); champ.dispose(); champ2.dispose(); }
-    M = new T.WebGLRenderTarget(W, h2, { samples: FC.diag.points ? 0 : s.qualite > 0 && (palier || 0) < 2 ? 4 : 2, depthBuffer: true, type: T.UnsignedByteType, generateMipmaps: false, minFilter: T.LinearFilter }); M.depthTexture = new T.DepthTexture(W, h2, T.UnsignedIntType); M.depthTexture.format = T.DepthFormat; UE.uImg.value = M.texture; UE.uProf.value = M.depthTexture;
+    s._neuf = false; U.uLeger.value = (palier || 0) > 1 ? 1 : 0; const kp = s.repos ? 1 : [1, 0.88, 0.80, 0.70][palier || 0]; /* à l'arrêt (on vise, on réfléchit) : la pleine définition */ W = Math.round(L * dpr * kp); h2 = Math.round(H * dpr * kp); rendu.setPixelRatio(1); rendu.setSize(W, h2, false); if (M) { M.dispose(); champ.dispose(); champ2.dispose(); }
+    M = new T.WebGLRenderTarget(W, h2, { samples: FC.diag.points ? 0 : s.qualite > 0 && (s.repos || (palier || 0) < 2) ? 4 : 2, depthBuffer: true, type: T.UnsignedByteType, generateMipmaps: false, minFilter: T.LinearFilter }); M.depthTexture = new T.DepthTexture(W, h2, T.UnsignedIntType); M.depthTexture.format = T.DepthFormat; UE.uImg.value = M.texture; UE.uProf.value = M.depthTexture;
     const f = () => new T.WebGLRenderTarget(Math.ceil(W / 2), Math.ceil(h2 / 2), { depthBuffer: false, type: flottant ? T.HalfFloatType : T.UnsignedByteType, minFilter: T.LinearFilter, magFilter: T.LinearFilter }); champ = f(); champ2 = f(); UE.uCh.value = champ.texture; UE.uCh2.value = champ2.texture;
     U.uRes.value.set(W, h2); U.uPx.value = Math.max(0.5, W / L * Math.min(1.25, Math.max(0.5, Math.min(L / 1280, H / 700)))); s.pixels = [W, h2];
   }
   s.marge = function (m) { Object.assign(marge, m || {}); };
+  s.repos = false; s.aRepos = function (b) { b = !!b; if (b === s.repos) return; s.repos = b; if (palier) s._neuf = true; };
 
   /* ── caméra : le niveau tient dans la zone libre ; plans doux, secousses ── */
   const vue = { x: 0, y: 1.75, z: 0, l: 9.4, h: 5.0, lacet: 0, tangage: 0.085, zoom: 1 }, but = Object.assign({}, vue), regard = new T.Vector3(); let secousse = 0, coupe = true, derive = 0;
@@ -141,6 +142,7 @@ FC.scene = function (canvas, o) {
   s.decor = function (nom) { if (s.fondDecor) { sc.remove(s.fondDecor.solide); vo.remove(s.fondDecor.voile); } s.fondDecor = FC.decor ? FC.decor(nom, s) : null; if (s.fondDecor) { sc.add(s.fondDecor.solide); vo.add(s.fondDecor.voile); } };
   s.monde = function (m, niveau) {
     for (const v of s.objets.values()) FC.retirerObjet(v, s); s.objets.clear(); lueurs.clear(); for (const p of places) { p.id = p.e = null; p.k = p.f = 0; p.part = false; } eveil = 3; ombreNeuve = true; if (s.nappe) s.nappe.laver(); for (const r of (s.liens || new Map()).values()) sc.remove(r); if (s.liens) s.liens.clear(); if (s.effets) s.effets.vider(); s.m = m; niveau = niveau || (m && m.niveau) || {}; s.niveau = niveau;
+    if (FC.foule) { if (!s.foule) s.foule = FC.foule(s); s.foule.vider(); s.foule.activer(niveau.mode === 'armageddon'); }
     s.decor(niveau.decor || 'theatre'); Object.assign(base, { lacet: 0, tangage: 0.105, z: 0 }, cadrer(m, niveau), VUES[niveau.id], niveau.vue); s.camera(Object.assign({ coupe: true, zoom: 1 }, base)); placerRef(); s.faux = []; if (FC.asseoir) FC.asseoir(s, m, niveau);
   };
   /* cadrages choisis pour qu'on comprenne au premier regard (le niveau peut les remplacer : niveau.vue) */
@@ -155,7 +157,7 @@ FC.scene = function (canvas, o) {
   s.dessiner = function (alpha, dt) {
     const t0 = performance.now(); dt = Math.min(0.1, dt == null ? 0.016 : dt); UE.uTraits.value = FC.diag.traits ? 0 : 1; if (FC.diag.neuf) { FC.diag.neuf = 0; s._neuf = true; } if (!M || s._neuf && !s.aveugle /* changer la taille efface la toile : jamais sans dessiner derrière */) { if (!W) s.taille(); tailler(); }
     if (s.finPlan && s.temps > s.finPlan) s.revenir(); s.temps += dt; U.uT.value = s.temps % 1000; placer(dt); placerRef(); if (s.avantRendu) s.avantRendu(dt);
-    if (s.m && FC.suivreMonde) FC.suivreMonde(s, s.m, alpha == null ? 1 : alpha, dt); if (s.effets) s.effets.maj(dt, alpha); if (s.fondDecor && s.fondDecor.maj) s.fondDecor.maj(s.temps, dt); eclairer(dt);
+    if (s.m && FC.suivreMonde) FC.suivreMonde(s, s.m, alpha == null ? 1 : alpha, dt); if (s.foule) s.foule.fin(); if (s.effets) s.effets.maj(dt, alpha); if (s.fondDecor && s.fondDecor.maj) s.fondDecor.maj(s.temps, dt); eclairer(dt);
     { if (!s.pupitre || !s.pupitre.parent) s.pupitre = sc.getObjectByName('machine-pupitre'); const p = s.pupitre; UE.uAvant.value = p && p.visible ? -vPup.setFromMatrixPosition(p.matrixWorld).applyMatrix4(cam.matrixWorldInverse).z * 1.10 : 0; }
     if (s.aveugle) return; if (s.juge) s.juge.image(); rendu.info.reset(); const mes = mesurerDebut();
     /* ombre */

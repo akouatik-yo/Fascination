@@ -1,3 +1,21 @@
+# Fracas en chapitres (26/12) — plan des 80 niveaux (fait foi : `chapitres.js`)
+Ordre d'un chapitre : casse-tête, agilité, casse-tête, casse-tête, agilité, casse-tête, agilité, casse-tête, grande salle, Armageddon. (C casse-tête, A agilité, S salle, X Armageddon ; * = existant.)
+
+| chapitre, décor | apporte | les dix niveaux |
+|---|---|---|
+| 1 La fête d'Anatole (fete) | boule, Soufflet, mousse ; corde, témoin | C Anniversaire* · A la rangée de flûtes (deux rangées, un tir malin) · C Un accident* · C la piñata (faire pleuvoir les bonbons sans casser le service) · A le pont de chêne (coupes à faire tomber, pieds debout) · C le chat sur le buffet (le descendre sans le brusquer) · A cache-cache (la cible derrière un pilier selon l'angle) · C le bouquet final (rallumer la mèche) · S Banquet · X La pièce montée |
+| 2 La cuisine (cuisine) | eau, braise, neige, creuset ; balance, coupelle | C tartine* · A le tabouret (ôter le bloc, garder la coupe) · C aquarium* · C balance* · A le carillon (la lanterne fait le travail) · C la soupe froide (allumer sous la marmite) · A le plateau à étages (deux couches à contretemps) · C trois glaçons, un sirop · S Conserverie · X La réserve |
+| 3 La salle de bains (bain) | plume, colle, retard, savon ; flottaison, toboggan | C canard surgelé* · A la cage · C Chut !* · C la bonde (vider la baignoire) · A la cascade (liège et acier) · C la corde à linge · A le lustre (la cloche oui, les lanternes non) · C la flottille · S Les docks · X La grande lessive |
+| 4 La foire (foire) | rebond, grappe, verre ; trampoline, ballons | C chevalier* · A le chamboule-tout · C canard et lune* · C pêche aux canards · A le grand mobile · C marteau de force · A les butoirs (bande) · C marchand de ballons · S Cyclone · X La baraque |
+| 5 La banquise (banquise) | neige, bombe ; gel, glissade | C curling* · A premier gel · C pingouin en retard · C le gué (geler l'eau) · A patinoire · C sauna du pingouin · A pont de glace · C avalanche · S Palais des glaces · X Le glacier |
+| 6 Le laboratoire (labo) | foudre, aimant ; fils, électroaimant | C piano* · A pendule · C corneille* · C court-circuit · A trois boutons · C robot de ménage · A tournante aimantée · C paratonnerre · S Radio panique · X La centrale |
+| 7 Le grenier (grenier) | huile, sable, poudre ; mèches | C 8 h 47* · A banquet en équilibre · C pharaon* · C la mèche lente · A les deux étages · C souris et horloge · A la poudrière (épargner) · C malle aux secrets · S Tours infernales · X Grand débarras |
+| 8 Le théâtre (theatre) | tout ; rideaux, trappes | C trou du souffleur · A coussin de liège · C les cintres · C orage en coulisses · A grand dégel · C dragon en carton · A tour finale · C Elle arrive !* · S Grand inventaire · X Tout doit disparaître |
+
+Armes d'Armageddon, dans l'ordre d'arrivée : bazooka, grenades (1) ; mitrailleuse, lance-flammes (2) ; puis une ou deux par chapitre (voir `chapitres.js`). Temps d'or, d'argent et de bronze dans chaque fichier.
+
+---
+
 # Fracas : les 15 niveaux (dossier de conception, agent F4)
 
 ## Ce qui a changé à la construction (fait foi : `niveaux/*.js`)

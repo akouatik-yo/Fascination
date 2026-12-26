@@ -66,6 +66,12 @@ L’export est un HTML autonome : signalements, tableau par module, pires moment
 - **Pont Android** : `outils/app/android/essais/PontEssais.java`, compilé seulement avec `VOYAGES_JOURNAL=1` (lignes `//ESSAIS` de `MainActivity.java`).
   Sans lui : touchers de synthèse, captures recomposées, pas d’état de l’appareil ni de veille d’une page morte.
 - Ajouter une scène : une ligne dans `essais-parcours.js`, puis `verif-essais.mjs blanc <n>`. Ajouter une question : la même `cle` dans `essais-questions.js`.
+- **Parcours de la v11** (26/12) : 1 « L'essentiel » (suffit seul), puis du plus utile au moins utile. Ce qui est acquis sur la tablette n'est plus qu'un démarrage
+  (`sansBilan`, `sansQuestions`). Questions : son et beauté seulement. La murmuration est en commentaire dans les données, à activer quand le module y est.
+- **Appels aux modules** (`appel`, ordre du pilote) : bulles (`BU.aller`, puis un essai de `BU.lieux[lieu].mesures`), Astéria (scène du moteur, mêmes vues que la
+  page « Mesurer » ; « détail prêt en » relevé), Fracas (`FC.ouvrirNiveau`), labo (`PC.aller`), murmuration (`MU.aller`). Un nom changé côté module → « introuvable ».
+- **Entrée par la boutique** (`entree`) : toucher l'objet du décor puis « Entrer », durée jusqu'à la première image utile. **Écran d'attente** (`verifAttente`) :
+  image, prêt, et il doit encore attendre après 4 s sans toucher. **`VOYAGES_REFERENCES`** : ancienne valeur à côté de la nouvelle dans le rapport.
 
 ## Coût (rendu logiciel, avec et sans en alternance)
 Durée moyenne d’image : écart dans le bruit sur chaos, lave, nimbus, herbier. Temps de script : + 0,4 à + 1,8 ms par image, presque tout dans la

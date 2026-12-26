@@ -195,10 +195,11 @@
       async tir(o) {
         const J = window.FC && window.FC.jeu; if (!J || !J.m || !J.M) return { absent: true };
         await attendre(2500); // un niveau qui vient d'arriver n'écoute pas encore son canon
-        J.M.charger(o.munition); Object.assign(J.M.valeurs, { plateau: o.plateau, inclinaison: o.inclinaison, puissance: o.puissance });
+        if (o.munition) { J.M.charger(o.munition); Object.assign(J.M.valeurs, { plateau: o.plateau, inclinaison: o.inclinaison, puissance: o.puissance }); } // sans munition : le canon tel que le niveau le charge
         document.body.dataset.vjTir = ''; J.m._vjVus = new Set(); // l'espion reste en place d'un tir à l'autre
         if (!J.m._vjEv) { const m = J.m, ev = (m._vjEv = m._ev); m._ev = function (type) { if (!this._vjVus.has(type)) { this._vjVus.add(type); document.body.dataset.vjTir = [...this._vjVus].join(' '); } return ev.apply(this, arguments); }; }
-        return { charge: J.M.charge };
+        const z = J.M.zones && J.M.zones().find((q) => q.nom === 'bim'); // sur le rail, le bouton « FEU ! » n'est pas à la même place
+        return { charge: J.M.charge, bim: z ? [z.x / innerWidth, z.y / innerHeight] : null };
       },
       /* Paillasse & Compagnie : le labo est en 3D (aucun bouton à viser). Chaque geste passe par les appels du module, puis son effet est attendu : la scène n'est mesurée
          et ses questions posées que s'il a eu lieu (body[data-vj-labo="geste"]). */
@@ -245,6 +246,49 @@
       gester, async ranger() { return { fait: await ranger() }; },
       /* qualité et définition imposées. Un module sans juge commun : la densité de pixels annoncée par la page est changée, puis la fenêtre « redimensionnée » */
       /* allumer le son du module : seulement s'il se tait. Un appui de trop le couperait, d'où l'écoute avant et après */
+      /* les modules sans bouton à viser (bulles, Astéria, Fracas, lieux du labo, murmuration) : leurs propres appels, puis la preuve body[data-vj-labo="cle"] */
+      async appel(o) {
+        const fin = perf() + (o.max || 30000), attendu = async (f) => { while (perf() < fin && !annule) { try { if (f()) return true; } catch (e) { /* pas encore là */ } await attendre(200); } return false; };
+        const global = (n) => (0, eval)('typeof ' + n + ' !== "undefined" ? ' + n + ' : null'); // « const » de haut niveau : invisibles sur window
+        delete document.body.dataset.vjLabo; let fait = false, texte = '', pretMs;
+        if (o.de === 'bulles') {
+          if (!await attendu(() => window.BU && BU.aller && BU.lieux[o.lieu])) return { absent: true };
+          const t0 = perf(); fait = await BU.aller(o.lieu); if (fait) { texte = 'lieu prêt en ' + ((perf() - t0) / 1000).toFixed(1).replace('.', ',') + ' s'; await attendre(900); }
+          if (fait && o.essai) { const L = BU.lieux[o.lieu], x = (L.mesures || []).find((q) => q.nom === o.essai); if (!x) return { absent: true, texte: 'essai introuvable : ' + o.essai }; await x.faire.call(L); await attendre(600); }
+        } else if (o.de === 'asteria') {
+          let E0; if (!await attendu(() => (E0 = global('etat')) && E0.moteur && E0.moteur.scene() && E0.sortie)) return { absent: true };
+          const m = E0.moteur, id = o.scene || 'solar';
+          if (E0.sortie.id !== id) { m.go(id); if (!await attendu(() => E0.sortie.id === id && m.scene())) return { fait: false }; await attendre(800); }
+          if (id === 'solar') {
+            const s = m.scene(), G = global('GLOBE'), Ec = global('ECHELLE');
+            if (o.astre) s.selectBody(o.astre, true); else s.vueSysteme(true);
+            s.finirTrajet(true); const R = s.rayonRepere; s.userInteracted = true;
+            if (o.astre) s.targetDistance = R * (1 + o.alt); else if (o.ua) s.targetDistance = Ec.scene(o.ua) * 2.2; else if (o.D) s.targetDistance = o.D;
+            s.recalerZoom(); s.suivi = 3;
+            const g = o.astre && G && s.repere && G.de(s.repere.def.id);
+            if (g) { const t0 = perf(); await attendre(1500); while (!g.pret && perf() - t0 < 15000 && !annule) await attendre(200); pretMs = g.pret ? Math.round(perf() - t0) : null; texte = g.pret ? 'détail prêt en ' + (pretMs / 1000).toFixed(1).replace('.', ',') + ' s' : 'détail pas prêt après 15 s'; } else await attendre(1500);
+          }
+          fait = true;
+        } else if (o.de === 'fracas') {
+          if (!await attendu(() => window.FC && FC.ouvrirNiveau && FC.jeu && FC.chapitresEcran)) return { absent: true };
+          if (o.plan) { FC.chapitresEcran.ouvrir(); fait = await attendu(() => document.querySelector('.fc-chap')); }
+          else { await attendre(1200); FC.chapitresEcran.fermer(); const t0 = perf(); if (await FC.ouvrirNiveau(o.niveau) === false) return { absent: true, texte: 'niveau inconnu : ' + o.niveau }; fait = await attendu(() => FC.jeu.niveau && FC.jeu.niveau.id === o.niveau && FC.jeu.m); texte = 'niveau chargé en ' + ((perf() - t0) / 1000).toFixed(1).replace('.', ',') + ' s'; }
+        } else if (o.de === 'labo') {
+          const PC = window.PC; if (!await attendu(() => PC && PC.coquille && PC.coquille.pret)) return { absent: true };
+          await attendu(() => !PC.lieux.enRoute); if (PC.lieux.courant !== o.lieu) PC.aller(o.lieu); fait = await attendu(() => PC.lieux.courant === o.lieu && !PC.lieux.enRoute);
+        } else if (o.de === 'murmuration') {
+          if (!await attendu(() => window.MU && MU.aller && MU.lieux[o.lieu])) return { absent: true }; await MU.aller(o.lieu); await attendre(1500); fait = true;
+        }
+        if (fait) document.body.dataset.vjLabo = o.cle;
+        return { fait, texte, pretMs };
+      },
+      /* l'écran d'attente, avant d'entrer : quand est-il prêt, et attend-il bien le toucher ? */
+      async attente() {
+        const a = window.VOYAGES_ATTENTE; if (!a || !a.couvre) return { absent: true };
+        const f = perf() + 60000; while (!a.pret && a.couvre && perf() < f) await attendre(100);
+        const pret = a.pret; await attendre(4000);
+        return { pret, attend: a.couvre, pretMs: a.temps.pret ? Math.round(a.temps.pret - a.temps.debut) : null, imageMs: a.temps.image ? Math.round(a.temps.image - a.temps.debut) : null, tenu: 4000 };
+      },
       async sonner(o) {
         const entendu = async (ms) => { const f = perf() + ms; while (perf() < f) { if (api.entendu()) return true; await attendre(150); } return false; };
         const r = { avant: await entendu(1500), appuis: 0 };
@@ -291,7 +335,7 @@
     const dire = (o, t) => window.parent.postMessage(o, '*', t || []);
     addEventListener('message', async (e) => {
       const d = e.data; if (e.source !== window.parent || !d) return; if (d.vj === 'geste-ok') return pilote.accorder(d.n, d.ok); if (d.vj !== 'ordre') return;
-      let r; try { const at = window.VOYAGES_ATTENTE; if (at && at.couvre) await at.passer(); /* l'écran d'attente : le pilote entre dès que c'est prêt */ r = await pilote.ordres[d.q](d.o || {}); } catch (x) { r = { panne: String(x && x.message || x) }; }
+      let r; try { const at = window.VOYAGES_ATTENTE; if (at && at.couvre && d.q !== 'attente') await at.passer(); /* l'écran d'attente : le pilote entre dès que c'est prêt */ r = await pilote.ordres[d.q](d.o || {}); } catch (x) { r = { panne: String(x && x.message || x) }; }
       dire({ vj: 'rendu', n: d.n, r }, r && r.octets ? [r.octets] : []);
     });
     pilote.surPersonne(() => dire({ vj: 'personne' }));
@@ -322,10 +366,10 @@
   function etapes(P) {
     const l = []; const mettre = (o) => { o.i = l.length; l.push(o); };
     for (const M of P.modules) {
-      const Q = QUESTIONS[M.m + (M.hash ? '#' + M.hash : '')] || {}, base0 = { m: M.m, hash: M.hash || '', titre: M.titre || M.m };
+      const Q = M.sansQuestions ? {} : QUESTIONS[M.m + (M.hash ? '#' + M.hash : '')] || {}, base0 = { m: M.m, hash: M.hash || '', titre: M.titre || M.m };
       const poser = (cle, sujet) => { for (const q of Q[cle] || []) mettre(Object.assign({}, base0, { op: q.t === 'comparer' ? 'comparer' : 'carte', nom: q.q, cle, sujet: sujet || '', q, est: q.t === 'comparer' ? 22 : q.t === 'action' ? 20 : 9 + (q.ecoute || 0), bonus: !!q.bonus })); };
       const boutique = M.m === 'boutique';
-      if (!boutique) { mettre(Object.assign({}, base0, { op: 'ouvrir', nom: 'ouverture à froid', cle: 'ouverture', max: (M.max || 30) * 1000, repos: M.repos || 6, est: 9 + (M.repos || 6) })); poser('ouverture'); }
+      if (!boutique) { mettre(Object.assign({}, base0, { op: 'ouvrir', nom: M.nomOuverture || 'ouverture à froid', cle: 'ouverture', max: (M.max || 30) * 1000, repos: M.repos || 6, verifAttente: !!M.verifAttente, est: 9 + (M.repos || 6) + (M.verifAttente ? 5 : 0) })); poser('ouverture'); }
       const sonner = () => { mettre(Object.assign({}, base0, { op: 'son', nom: 'le son', cle: 'son', cible: M.son === true ? null : M.son, gestes: M.sonGestes || [], repos: 5, est: 9 })); poser('son'); };
       if (M.son && !M.sonApres) sonner();
       for (const s of M.scenes || []) {
@@ -341,14 +385,15 @@
           continue;
         }
         const g = s.g === 'tout' ? TOUS : Array.isArray(s.g) ? s.g : s.g === 'rien' ? [] : LEGERS, cle = s.cle || s.nom || s.t || s.s;
-        mettre(Object.assign({}, base0, { op: s.op || 'scene', nom: s.nom || s.t || s.s || cle, cle, deja: !!s.deja, toujours: !!s.toujours, cible: s.ici ? null : s.cible || (s.t ? { t: s.t, s: s.dans || s.s } : s.s ? { s: s.s, i: s.i } : null), lieu: s.lieu, point: s.point, avant: s.avant, apres: s.apres, xy: s.xy, repos: s.repos || 6, gestes: g, est: 4.5 + (s.repos || 6) + (s.delai > 30000 ? s.delai / 1000 : 0) + g.reduce((a, k) => a + COUT[k], 0) + (s.avant ? 2 * s.avant.length : 0), bonus: !!s.bonus, regler: s.regler, preuve: s.preuve, texte: s.texte, delai: s.delai, echec: s.echec, attend: s.attend, tir: s.tir, labo: s.labo }));
+        mettre(Object.assign({}, base0, { op: s.op || 'scene', nom: s.nom || s.t || s.s || cle, cle, deja: !!s.deja, toujours: !!s.toujours, cible: s.ici ? null : s.cible || (s.t ? { t: s.t, s: s.dans || s.s } : s.s ? { s: s.s, i: s.i } : null), lieu: s.lieu, point: s.point, avant: s.avant, apres: s.apres, xy: s.xy, repos: s.repos || 6, gestes: g, est: 4.5 + (s.repos || 6) + (s.delai > 30000 ? s.delai / 1000 : 0) + g.reduce((a, k) => a + COUT[k], 0) + (s.avant ? 2 * s.avant.length : 0), bonus: !!s.bonus, regler: s.regler, preuve: s.preuve, texte: s.texte, delai: s.delai, echec: s.echec, attend: s.attend, tir: s.tir, labo: s.labo, appel: s.appel ? Object.assign({ cle: cle.replace(/[^a-z0-9]+/gi, '-') }, s.appel) : null, vers: s.vers }));
+        if (s.appel) Object.assign(l[l.length - 1], { preuve: 'body[data-vj-labo="' + l[l.length - 1].appel.cle + '"]', delai: 5000 });
         poser(cle, s.nom || s.t || cle); // les avis d'abord : la mesure des qualités est longue, et l'on peut arrêter avant sa fin
         if (s.qualites) for (const r of REGLAGES) mettre(Object.assign({}, base0, { op: 'reglage', nom: (s.nom || s.t || cle) + ' · qualité ' + r.niveau + ' ×' + String(r.echelle).replace('.', ','), scene: s.nom || s.t || cle, cle: null, de: cle, reglage: r, est: 4.5, bonus: r.niveau === 'haute' }));
         if (s.qualites) mettre(Object.assign({}, base0, { op: 'liberer', nom: 'qualité rendue au module', est: 1.5, muette: true }));
         if (M.son && M.sonApres && s === M.scenes[0]) sonner(); // le bouton du son n'apparaît qu'une fois entré
       }
       if (!boutique) { poser('fin'); }
-      mettre(Object.assign({}, base0, { op: 'carte', nom: 'bilan', cle: 'bilan', q: { t: 'bilan', q: 'Tu y reviendrais ?' }, est: 8 }));
+      if (!M.sansBilan) mettre(Object.assign({}, base0, { op: 'carte', nom: 'bilan', cle: 'bilan', q: { t: 'bilan', q: 'Tu y reviendrais ?' }, est: 8 }));
       if (!boutique) mettre(Object.assign({}, base0, { op: 'fermer', nom: 'retour à la boutique', est: 5 }));
     }
     return l;
@@ -513,6 +558,7 @@ button.fort{background:#eb963c;color:#1a1207;border-color:#eb963c;font-weight:70
     M.ouvrir(m.id, { id: 'essais', cx: c.x, cy: c.y, rect: [c.x - r, c.y - r, 2 * r, 2 * r], def: {}, plan: 0 }, { crochet: window.BT.entrees.zoom }).catch(() => {});
     const appel = setInterval(() => { const f = cadre(); if (f && f.contentWindow) try { f.contentWindow.postMessage({ vj: 'pilote' }, '*'); } catch (x) { /* */ } }, 300);
     try { const ok = await Promise.race([recu, attendre(BLOQUE).then(() => null)]); if (!ok) throw new Error(ok === null ? 'bloquée' : 'pilote absent'); } finally { clearInterval(appel); }
+    e.ecran = e.verifAttente ? await ordonner(e, 'attente', {}, 90000) : null;
     await ordonner(e, 'essai', { n: S.n }); S.ouvert = e.m + '#' + e.hash; return t;
   }
   const ouvertIci = (e) => ici(e) || (!!cadre() && S.ouvert === e.m + '#' + e.hash);
@@ -525,17 +571,20 @@ button.fort{background:#eb963c;color:#1a1207;border-color:#eb963c;font-weight:70
     async ouvrir(e, r) {
       const t = await ouvrirModule(e); const a = await ordonner(e, 'attendreImage', { max: Math.max(20000, T(e.max)), apres: T(1200) }, e.max + BLOQUE);
       if (a.attente) r.attente = a.attente;
-      r.premiere = a.utile ? Math.round(a.origine + a.utile - t) : null; r.premierePage = a.utile || null; if (!a.utile) r.constats.push({ type: 'sans-image', texte: 'aucune image utile en ' + Math.round(e.max / 1000) + ' s' });
+      if (e.ecran && !e.ecran.absent) { const x = e.ecran, sec = (v) => (v == null ? '?' : (v / 1000).toFixed(1).replace('.', ',')); r.ecran = x; r.texte = 'écran d’attente : image en ' + sec(x.imageMs) + ' s, prêt en ' + sec(x.pretMs) + ' s, ' + (x.attend ? 'il attend bien le toucher' : 'il est parti sans toucher'); if (!x.attend) r.constats.push({ type: 'attente', texte: 'l’écran d’attente n’attend pas le toucher' }); }
+      r.premiere = a.utile ? Math.round(a.origine + a.utile - t) : null; if (r.premiere && e.ecran && e.ecran.tenu && r.premiere > (e.ecran.pretMs || 0) + e.ecran.tenu) r.premiere -= e.ecran.tenu; r.premierePage = a.utile || null; if (!a.utile) r.constats.push({ type: 'sans-image', texte: 'aucune image utile en ' + Math.round(e.max / 1000) + ' s' });
       r.phases.push({ nom: 'arrivée', m: a.m }); r.scene = a.scene; r.contexte = a.contexte; if (!S.contexte) S.contexte = a.contexte;
       await reposer(e, r);
     },
     async scene(e, r) {
       const dejaLa = !e.toujours && e.avant && e.cible && !e.cible.xy && (await ordonner(e, 'compter', { c: e.cible }, 20000)).n > 0; // un second appui refermerait le panneau
       if (!dejaLa) for (const c of e.avant || []) await ordonner(e, 'toucher', { c, min: 600, max: 2500 }, 20000);
-      if (e.tir) await ordonner(e, 'tir', e.tir, 20000);
+      if (e.appel) { const x = await ordonner(e, 'appel', e.appel, (e.appel.max || 30000) + 25000); r.texte = x.texte || ''; if (x.pretMs !== undefined) r.pretMs = x.pretMs; if (x.absent || x.panne) { r.etat = 'introuvable'; r.texte = x.panne || x.texte || 'ce lieu n’est pas dans cette version'; return; } }
+      let visee = e.cible;
+      if (e.tir) { const x = await ordonner(e, 'tir', e.tir, 20000); if (x.bim && visee && visee.xy) visee = { xy: x.bim, nom: visee.nom }; }
       if (e.labo) await ordonner(e, 'labo', e.labo, (e.labo.max || 30000) + 20000);
       if (e.cible) {
-        const x = await ordonner(e, 'toucher', { c: e.deja ? Object.assign({ vite: true }, e.cible) : e.cible, min: T(2200), max: T(6000), affiner: true }, BLOQUE);
+        const x = await ordonner(e, 'toucher', { c: e.deja ? Object.assign({ vite: true }, visee) : visee, min: T(2200), max: T(6000), affiner: true }, BLOQUE);
         for (const c of e.apres || []) await ordonner(e, 'toucher', { c, min: T(600), max: T(2500) }, 20000); // « Quitter cette feuille ? »
         if (x.absent && e.deja) { r.texte = 'la scène était déjà là'; await reposer(e, r); await gestes(e, r); return; }
         if (x.absent || x.interdit) { r.etat = 'introuvable'; r.texte = x.interdit ? 'bouton interdit au robot : ' + x.texte : 'bouton introuvable'; return; }
@@ -580,6 +629,24 @@ button.fort{background:#eb963c;color:#1a1207;border-color:#eb963c;font-weight:70
       V.cam.x = p.cx; V.cam.y = p.cy; V.cam = V.limites(V.cam); V.sale = true; await attendre(T(500)); const q = V.rectEcran(p);
       const x = await ordonner(e, 'toucher', { c: { xy: [Math.max(0.02, Math.min(0.98, q.cx / innerWidth)), Math.max(0.02, Math.min(0.98, q.cy / innerHeight))], nom: e.nom }, min: T(2600), max: T(6000) }, BLOQUE);
       r.phases.push({ nom: 'arrivée', m: x.m }); r.reaction = x.reaction; r.scene = x.scene; await reposer(e, r); await gestes(e, r);
+    },
+    /* entrer comme la personne : toucher l'objet du décor, puis « Entrer » sur sa note */
+    async entree(e, r) {
+      const V = window.BT.vue, M = window.BT.modules; await fermerModule(); await attendreQue(() => !V.occupe, 6000);
+      if (V.lieuId !== e.lieu) { V.aller(e.lieu, { transition: 'travelling', depuisRect: [V.cam.x - 200, V.cam.y - 120, 400, 240] }); await attendre(200); await attendreQue(() => !V.occupe && V.lieuId === e.lieu, 12000); }
+      const p = V.points.find((q) => q.id === e.point); if (!p) { r.etat = 'introuvable'; r.texte = 'objet du décor introuvable : ' + e.point; return; }
+      V.cam.x = p.cx; V.cam.y = p.cy; V.cam = V.limites(V.cam); V.sale = true; await attendre(T(700)); const q = V.rectEcran(p);
+      await ordonner(e, 'toucher', { c: { xy: [Math.max(0.02, Math.min(0.98, q.cx / innerWidth)), Math.max(0.02, Math.min(0.98, q.cy / innerHeight))], nom: e.nom }, min: 800, max: 3000 }, BLOQUE);
+      if (!await attendreQue(() => document.querySelector('.note-entrer') && !V.occupe, 8000)) { r.etat = 'introuvable'; r.texte = 'l’objet n’a pas ouvert sa note avec « Entrer »'; r.photo = await photographier(e); M.fermerNote(); return; }
+      r.photo = await photographier(e, e.nom + ', la note'); for (const k of Object.keys(localStorage)) if (/:qualite:/.test(k)) localStorage.removeItem(k);
+      pret = null; const recu = new Promise((ok) => { pret = ok; }), t = performance.timeOrigin + perf();
+      await ordonner(e, 'toucher', { c: { s: '.note-entrer' }, min: 300, max: 1500 }, 20000);
+      const appel = setInterval(() => { const f = cadre(); if (f && f.contentWindow) try { f.contentWindow.postMessage({ vj: 'pilote' }, '*'); } catch (x) { /* */ } }, 300);
+      try { if (!await Promise.race([recu, attendre(BLOQUE).then(() => null)])) throw new Error('bloquée'); } finally { clearInterval(appel); }
+      const cible = { m: e.vers.m, hash: e.vers.hash || '' }; S.ouvert = cible.m + '#' + cible.hash; await ordonner(cible, 'essai', { n: S.n });
+      const a = await ordonner(cible, 'attendreImage', { max: 30000, apres: T(1200) }, 30000 + BLOQUE);
+      r.premiere = a.utile ? Math.round(a.origine + a.utile - t) : null; r.texte = 'module ouvert par son objet'; r.phases.push({ nom: 'arrivée', m: a.m });
+      await fermerModule();
     },
     async alterner(e, r) {
       for (const c of e.avant || []) await ordonner(e, 'toucher', { c, min: 700, max: 2500 }, 20000); // non accéléré : le menu finit de s'ouvrir
@@ -672,7 +739,7 @@ button.fort{background:#eb963c;color:#1a1207;border-color:#eb963c;font-weight:70
         const e = E[S.i], r = { id: S.run + '/' + String(S.i).padStart(3, '0'), i: S.i, m: e.m, hash: e.hash, titre: e.titre, op: e.op, nom: e.nom, cle: e.cle || '', etat: 'ok', phases: [], constats: [], t: Date.now(), a: Math.round(actif() / 1000) };
         const suite = async () => {
           // ce qui n'a pas été vu (bouton introuvable, faute de temps, page muette) ne fait l'objet d'aucune question
-          if (e.cle && /ouvrir|scene|son|alterner|lieu|point/.test(e.op)) { const k = e.m + '#' + e.hash + '|' + e.cle; S.ratees = S.ratees || {}; if (/introuvable|temps|sauté|bloquée|plantage|erreur/.test(r.etat)) S.ratees[k] = true; else delete S.ratees[k]; }
+          if (e.cle && /ouvrir|scene|son|alterner|lieu|point|entree/.test(e.op)) { const k = e.m + '#' + e.hash + '|' + e.cle; S.ratees = S.ratees || {}; if (/introuvable|temps|sauté|bloquée|plantage|erreur/.test(r.etat)) S.ratees[k] = true; else delete S.ratees[k]; }
           S.enCours = null; S.i++; compter(); if (!r.muette) await base.mettre('etapes', r); await sauver(); };
         const question = /carte|comparer/.test(e.op);
         if (!present(e)) { r.etat = 'absent'; r.texte = 'module absent de cette version'; if (e.op !== 'ouvrir') r.muette = true; await suite(); continue; }
@@ -832,6 +899,12 @@ button.fort{background:#eb963c;color:#1a1207;border-color:#eb963c;font-weight:70
     if (avis.length) { h += '<h2>Désaccords entre la mesure et l’avis</h2>' + (des.length ? '<table><tr><th>module<th>étape<th>désaccord<th>question<th>note</tr>' + des.map(([r, x, v, t]) => '<tr><td>' + ech(r.titre) + '<td>' + ech(x.nom) + '<td>' + t + '<td>' + ech(r.question) + '<td>' + enNote(v) + '</tr>').join('') + '</table>' : '<p>Aucun.</p>'); }
     if (defauts.length) { h += '<h2>Défauts vus en direct (' + defauts.length + ')</h2>'; for (const d of defauts) h += '<div class="d"><b>' + ech(d.m) + ' › ' + ech(d.etape) + '</b> · ' + ech(d.choix.join(', ') || 'sans précision') + ' · ' + heure(d.t) + (d.mot ? '<p style="white-space:pre-wrap">« ' + ech(d.mot) + ' »</p>' : '') + '<div><small>' + ech([d.scene, d.qualite, d.definition].filter(Boolean).join(' · ')) + '</small></div>' + (await figure(d.photo)) + '</div>'; }
     const chauds = L.filter((r) => r.appareil && r.op === 'fermer'); if (chauds.length) h += '<h2>L’appareil au fil du parcours</h2><table><tr><th>après<th>à<th>mémoire libre (Mo)<th>mémoire de l’application (Mo)<th>chaleur<th>batterie</tr>' + chauds.map((r) => '<tr><td>' + ech(r.titre) + '<td>' + dureeTexte(r.a * 1000) + '<td>' + nb(r.appareil.memLibre) + '<td>' + nb(r.appareil.app) + '<td>' + nb(r.appareil.chaleur) + '<td>' + nb(r.appareil.batterie) + ' %, ' + nb(r.appareil.temp) + ' °C</tr>').join('') + '</table>';
+    /* les mesures attendues : l'ancienne valeur connue à côté de la nouvelle */
+    const attendues = [], unS = (v) => (v == null ? '–' : (v / 1000).toFixed(1).replace('.', ',') + ' s');
+    const mesureDe = (r) => { if (!r) return '–'; const f = phase(r, 'repos') || phase(r, 'écoute'), a = phase(r, 'arrivée') || phase(r, 'retour'); return [r.etat !== 'ok' ? r.etat : '', r.premiere ? 'ouvert en ' + unS(r.premiere) : '', r.pretMs !== undefined ? (r.pretMs === null ? 'détail pas prêt' : 'détail prêt en ' + unS(r.pretMs)) : '', f && f.ips != null ? nb(f.ips) + ' i/s' : '', a && a.pire != null ? 'pire arrêt ' + a.pire + ' ms' : ''].filter(Boolean).join(' · '); };
+    for (const [cle, avant] of Object.entries(window.VOYAGES_REFERENCES || {})) { const [m, nom] = cle.split('|'), r = L.find((x) => x.m === m && x.nom === nom && !x.question); if (r) attendues.push([r.titre, nom, avant, mesureDe(r)]); }
+    for (const r of L) if (/ \(à la fin\)$/.test(r.nom)) { const d = L.find((x) => x.m === r.m && x.nom === r.nom.replace('à la fin', 'au début')); if (d) attendues.push([r.titre, r.nom.replace(' (à la fin)', ', début puis fin'), mesureDe(d), mesureDe(r)]); }
+    if (attendues.length) h += '<h2>Mesures attendues : avant et maintenant</h2><table><tr><th>module<th>étape<th>avant<th>maintenant</tr>' + attendues.map((x) => '<tr><td>' + x.map(ech).join('<td>') + '</tr>').join('') + '</table>';
     /* le détail */
     h += '<h2>Étape par étape</h2>' + (laissees ? '<p><small>' + laissees + ' captures laissées de côté pour alléger le fichier.</small></p>' : '');
     for (const x of mods) {
@@ -845,7 +918,7 @@ button.fort{background:#eb963c;color:#1a1207;border-color:#eb963c;font-weight:70
         h += (await figure(r.photo)) + (await figure(r.photo2)) + '</details>';
       }
     }
-    const D = Object.assign({ exporte: Date.now(), serie: Object.assign({}, s, { enCours: undefined }), titre: p.titre }, { etapes: L, defauts, captures: gardees.map((i) => ({ id: i.id, legende: i.legende, t: i.t, l: i.l, h: i.h, vraie: i.vraie })) });
+    const D = Object.assign({ exporte: Date.now(), serie: Object.assign({}, s, { enCours: undefined }), titre: p.titre }, { etapes: L, attendues, defauts, captures: gardees.map((i) => ({ id: i.id, legende: i.legende, t: i.t, l: i.l, h: i.h, vraie: i.vraie })) });
     h += '<script type="application/json" id="donnees">' + JSON.stringify(D).replace(/</g, '\\u003c') + '</scr' + 'ipt></html>'; return new Blob([h], { type: 'text/html' });
   }
   async function exporter(s) {

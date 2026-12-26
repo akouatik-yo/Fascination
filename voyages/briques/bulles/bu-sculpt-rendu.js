@@ -58,19 +58,21 @@ vec3 verriere(vec3 r){
         if(trou<.55){float k=exp(-trou*trou*22.);vec3 nb=normalize(n+(vM-uTrou.xyz)*.4);vec3 rr=reflect(d,nb);
           L+=k*(cielNet(rr,.01)*.30+verriere(rr)*.22+vec3(.10,.09,.07));mm=mix(mm,.55,k);}
         o=vec4(L*uAlpha,mm*uAlpha);}`);
-    /* laiton mouillé */
-    pTube = BU.programme('sculptures laiton', `${CAM}uniform mat4 uM;uniform float uMiroir;layout(location=0) in vec3 aP;layout(location=1) in vec3 aN;layout(location=2) in vec3 aT;out vec3 vP,vN,vT;
-      void main(){vT=mat3(uM)*aT;vN=normalize(mat3(uM)*aN);vec4 w=uM*vec4(aP,1.);vP=w.xyz+vN*length(w.xyz-uOeil)*uPx*.6;vec3 q=vP;if(uMiroir>.5)q.y=-q.y;gl_Position=uVP*vec4(q,1.);}`,
-      `in vec3 vP,vN,vT;out vec4 o;uniform vec3 uOeil,uTeinte;uniform float uPx,uNiveau,uAlpha,uMiroir;${film}${LUM}${BU.peau.BRUIT}
+    /* laiton mouillé, la matière de l'anneau de la grande bulle ; aT.w = rayon du tube, aT.xyz = son axe (nul sur une boule) */
+    pTube = BU.programme('sculptures laiton', `${CAM}uniform mat4 uM;layout(location=0) in vec3 aP;layout(location=1) in vec3 aN;layout(location=2) in vec4 aT;out vec3 vP,vN,vT;out float vR;
+      void main(){float s=length(uM[0].xyz);vT=mat3(uM)*aT.xyz/s;vR=aT.w*s;vN=normalize(mat3(uM)*aN);vec4 w=uM*vec4(aP,1.);vP=w.xyz+vN*length(w.xyz-uOeil)*uPx*.8;gl_Position=uVP*vec4(vP,1.);}`,
+      `in vec3 vP,vN,vT;in float vR;out vec4 o;uniform vec3 uOeil;uniform float uPx,uNiveau,uAlpha;${film}${BU.peau.BRUIT}
       void main(){${PASNEG}
-        vec3 n=normalize(vN),d=normalize(vP-uOeil);float g=bruit(vP*vec3(5.,9.,5.)),g2=bruit(vP*1.7+7.);vec3 nb=normalize(n+.03*vec3(g,bruit(vP*6.+9.),g2));float c=max(dot(-d,n),0.);
-        vec3 r=reflect(d,nb);
-        vec3 l=uTeinte*(textureLod(uCiel,tourner(r),5.).rgb*.22+textureLod(uCiel,tourner(r),2.6).rgb*.14+textureLod(uCiel,tourner(n),7.).rgb*.12+verriere(r)*.20);
-        float f=.03+.97*pow(1.-c,5.);l+=min(ciel(reflect(d,n)),vec3(20.))*f*.5;
-        l+=uTeinte*(.22*pow(max(dot(n,normalize(vec3(-.55,.35,.75))),0.),2.)+.10*pow(max(dot(n,normalize(vec3(.8,.2,.55))),0.),3.)+.025);
-        l+=vec3(1.,.82,.45)*pow(max(dot(r,normalize(vec3(-.55,.6,.55))),0.),60.)*3.5+vec3(1.,.7,.35)*pow(max(dot(r,normalize(vec3(.75,.15,.6))),0.),40.)*1.4;
-        float dt=dot(d,normalize(vT)),nd=max(dot(-d,n),0.)/sqrt(max(1.-dt*dt,.02)),a=clamp(.45*nd*nd*.4/(length(vP-uOeil)*uPx),0.,1.)*uAlpha;
-        if(uMiroir>.5)a*=.13*exp(-max(vP.y,0.)*.3);
+        vec3 n=normalize(vN),d=normalize(vP-uOeil);float g=bruit(vP*vec3(5.,9.,5.)),g2=bruit(vP*1.7+7.);vec3 nb=normalize(n+.022*vec3(g,bruit(vP*6.+9.),g2));float c=max(dot(-d,n),0.);
+        vec3 r=reflect(d,nb);vec3 lai=mix(vec3(.90,.55,.19),vec3(.55,.30,.10),smoothstep(-.1,.8,g2)*.6);
+        const vec3 S=vec3(-.6247,.6247,.4685);float cote=smoothstep(-.35,.95,dot(n,S));
+        vec3 l=lai*(textureLod(uCiel,tourner(r),5.).rgb*.24+textureLod(uCiel,tourner(r),2.6).rgb*.15+textureLod(uCiel,tourner(n),7.).rgb*.07)*(.28+.72*cote);
+        l+=vec3(.022,.010,.003)+vec3(.10,.040,.010)*max(-n.y,0.);
+        /* le filet du soleil : une ligne nette, quelle que soit l'inclinaison du tube */
+        vec3 h=normalize(S-d);float th=dot(vT,h),nh=clamp(dot(n,h)/sqrt(max(1.-th*th,.04)),0.,1.);
+        l+=vec3(1.,.72,.30)*(pow(nh,70.)*1.25+pow(nh,12.)*.10);
+        float f=.03+.97*pow(1.-c,5.);l+=min(ciel(reflect(d,n)),vec3(24.))*f*(.12+.30*cote);
+        float dt=dot(d,vT),nd=c/sqrt(max(1.-dt*dt,.02)),a=clamp(1.1*nd*nd*vR/(length(vP-uOeil)*uPx),0.,1.)*uAlpha;
         o=vec4(l*a,a);}`);
     /* arête liquide : un fil d'eau transparent entre deux films (quatre sommets par segment) */
     pEau = BU.programme('sculptures eau', `${CAM}uniform mat4 uM;uniform float uLarge;layout(location=0) in vec3 aA;layout(location=1) in vec3 aB;out vec3 vP,vS,vV;out float vQ,vC;
@@ -82,40 +84,42 @@ vec3 verriere(vec3 r){
         vec3 r=reflect(d,n);vec3 l=(min(ciel(r),vec3(30.))*.5+verriere(r)*.55)*f+verriere(refract(d,n,.75))*.03;
         float a=vC*uAlpha*(1.-smoothstep(.8,1.,abs(vQ)));o=vec4(l*a,(.10+.3*f)*a);}`);
     pGoutte = BU.programme('sculptures gouttes', `${CAM}layout(location=0) in vec4 aC;layout(location=1) in vec4 aX;out vec2 vQ;flat out vec4 fX;out vec3 vP;void main(){vec2 q=vec2(gl_VertexID&1,gl_VertexID>>1)*2.-1.;q*=1.15;vQ=q;fX=aX;float y=q.y>0.?q.y*aX.x:q.y;vP=aC.xyz+(uD*q.x+uH*y)*aC.w;gl_Position=uVP*vec4(vP,1.);}`,
-      `in vec2 vQ;in vec3 vP;flat in vec4 fX;out vec4 o;uniform vec3 uOeil,uD,uH;uniform float uNiveau;${film}${LUM}
+      `in vec2 vQ;in vec3 vP;flat in vec4 fX;out vec4 o;uniform vec3 uOeil,uD,uH;uniform float uNiveau;uniform samplerCube uFlou;${film}
       void main(){${PASNEG}float e=fX.x>1.2&&vQ.y>0.?pow(max(1.-vQ.y,0.),.55)*.95+.12:1.;vec2 q=vec2(vQ.x/max(e,.1),vQ.y);if(e<1.)q.y*=.6;float r2=dot(q,q),a=clamp((1.-r2)/max(fwidth(r2),1e-4)+.5,0.,1.);if(a<=0.)discard;
         vec3 v=cross(uD,uH),d=normalize(vP-uOeil),n=normalize(uD*q.x+uH*q.y+v*sqrt(max(1.-r2,.001)));float c=max(dot(-d,n),0.),f=.02+.98*pow(1.-c,5.);
-        vec3 i=normalize(d-(n-d*dot(n,d))*1.7);
-        vec3 l=min(ciel(reflect(d,n)),vec3(30.))*f+textureLod(uCiel,tourner(i),3.).rgb*.55*(1.-f)+verriere(reflect(d,n))*f*.6+vec3(1.,.75,.4)*pow(max(1.-length(q-vec2(.25,-.45)),0.),4.)*1.4;
-        float vo=.75-.2*c;o=vec4(l*a,vo*a)*fX.y;}`);
+        vec3 nt=n-d*dot(n,d),i=normalize(d-nt*1.7);                     /* une bille d'eau montre le monde à l'envers */
+        /* claire au travers, cernée de sombre, la lumière rassemblée en croissant à l'opposé de l'éclat */
+        float bas=pow(max(-q.y*.85+q.x*.35,0.),2.)*(1.-smoothstep(.55,.95,r2)),eclat=pow(max(1.-length(q-vec2(-.30,.36))*3.,0.),1.5);
+        vec3 l=min(ciel(reflect(d,n)),vec3(30.))*f*.55+texture(uFlou,tourner(i)).rgb*.16*(1.-f)+vec3(1.,.62,.24)*bas*.65+vec3(1.,.93,.80)*eclat*2.2;
+        float vo=.05+.45*r2*r2*r2+.5*eclat;o=vec4(l*a,vo*a)*fX.y;}`);
     /* ombre de contact et rides sur le bois : quadrilatère posé sur l'établi */
-    pOmbre = BU.programme('sculptures ombre', `${CAM}uniform vec4 uC;out vec2 vQ;void main(){vec2 q=vec2(gl_VertexID&1,gl_VertexID>>1)*2.-1.;vQ=q;gl_Position=uVP*vec4(uC.x+q.x*uC.z,uC.y,uC.w+q.y*uC.z*.62,1.);}`,
-      `in vec2 vQ;out vec4 o;uniform vec4 uF;void main(){float r=length(vQ);if(uF.x>.5){float k=(r-uF.y)*26.;float a=exp(-k*k)*(1.-uF.y)*uF.z;o=vec4(vec3(1.,.72,.42)*a*.5,a*.15);return;}
-        float a=max(0.,1.-r);a=a*a*uF.z;o=vec4(0.,0.,0.,a);}`);
+    pOmbre = BU.programme('sculptures ombre', `${CAM}uniform vec4 uC;uniform float uL;out vec2 vQ;void main(){vec2 q=vec2(gl_VertexID&1,gl_VertexID>>1)*2.-1.;vQ=q;gl_Position=uVP*vec4(uC.x+q.x*uC.z,uC.y,uC.w+q.y*uL,1.);}`,
+      `in vec2 vQ;out vec4 o;uniform vec4 uF;void main(){float r=length(vQ);if(uF.x>1.5){float s=vQ.y*.5+.5,k=vQ.x*(1.6-.5*s);float a=exp(-k*k*5.)*(1.-s)*(1.-s)*smoothstep(0.,.10,s)*uF.z*(.9+.1*sin(s*47.));o=vec4(vec3(.62,.36,.12)*a,a*.25);return;}if(uF.x>.5){float k=(r-uF.y)*26.;float a=exp(-k*k)*(1.-uF.y)*uF.z;o=vec4(vec3(1.,.72,.42)*a*.5,a*.15);return;}
+        float a=max(0.,1.-r);a=a*a*(3.-2.*a)*uF.z;o=vec4(0.,0.,0.,a);}`);
     /* la bassine de cuivre et son eau savonneuse */
-    pBain = BU.programme('sculptures bain', `${CAM}uniform vec4 uC;uniform float uK;out vec3 vP,vN;out float vH;
+    pBain = BU.programme('sculptures bain', `${CAM}uniform vec4 uC;uniform float uK,uZ;out vec3 vP,vN;out float vH;
       void main(){int i=gl_VertexID;int s=i/6,k=i%6;float a0=float(s)/96.*6.2831853,a1=float(s+1)/96.*6.2831853;
         float a=(k==0||k==2||k==3)?a0:a1;float h=(k==0||k==1||k==4)?0.:1.;vec3 n=vec3(sin(a),0.,cos(a));
         float R=uC.z,y=uC.y,r=R;
         if(uK<.5){y=mix(uC.y-uC.w,uC.y,h);r=R*mix(.72,1.,sqrt(h));vP=vec3(uC.x,y,0.)+vec3(n.x*r,0.,n.z*r*.6);vN=n;}
         else if(uK<1.5){float f=h*3.14159;r=R+.32*cos(f);vP=vec3(uC.x+n.x*r,y+.32*sin(f),n.z*r*.6);vN=normalize(n*cos(f)+vec3(0.,sin(f),0.));}
         else{r=h*R;vP=vec3(uC.x+n.x*r,y-.05,n.z*r*.6);vN=vec3(0.,1.,0.);}
-        vH=h;gl_Position=uVP*vec4(vP,1.);}`,
-      `in vec3 vP,vN;in float vH;out vec4 o;uniform vec3 uOeil;uniform float uK,uT,uTrempe;uniform vec4 uC;${film}${LUM}${BU.peau.BRUIT}
+        vH=h;vec3 q=vP+vec3(0.,0.,uZ);gl_Position=uVP*vec4(q,1.);vP=q;}`,
+      `in vec3 vP,vN;in float vH;out vec4 o;uniform vec3 uOeil;uniform float uK,uT,uTrempe,uZ;uniform vec4 uC;${film}${LUM}${BU.peau.BRUIT}
       void main(){vec3 n=normalize(vN),d=normalize(vP-uOeil);
         vec3 key=normalize(vec3(-.55,.55,.62));
-        if(uK>1.5){float t=uT,rd=length(vec2(vP.x-uC.x,vP.z/.6))/uC.z;n=normalize(vec3(bruit(vP*.7+vec3(t,0.,0.))*.05+sin(rd*38.-t*9.)*.07*uTrempe,1.,bruit(vP*.7+vec3(0.,t,5.))*.05));
+        if(uK>1.5){float t=uT,rd=length(vec2(vP.x-uC.x,(vP.z-uZ)/.6))/uC.z;n=normalize(vec3(bruit(vP*.7+vec3(t,0.,0.))*.05+sin(rd*38.-t*9.)*.07*uTrempe,1.,bruit(vP*.7+vec3(0.,t,5.))*.05));
           float c=max(dot(-d,n),0.),f=.02+.98*pow(1.-c,4.);vec3 r=reflect(d,n);
-          vec3 l=vec3(.012,.016,.014)+(ciel(r)*.22+verriere(r)*.10)*(f+.08);
-          l+=reflectance(330.+300.*bruit(vP*.45+vec3(t*.25,0.,0.))+120.*bruit(vP*1.3),c)*vec3(.75,.68,.55)*smoothstep(.1,.6,bruit(vP*.6+3.)+.45);
+          vec3 l=vec3(.012,.016,.014)+(ciel(r)*.16+verriere(r)*.06)*(f+.06);
+          l+=reflectance(330.+300.*bruit(vP*.45+vec3(t*.25,0.,0.))+120.*bruit(vP*1.3),c)*vec3(.45,.40,.33)*smoothstep(.1,.6,bruit(vP*.6+3.)+.45);
           /* un collier de petites bulles contre le bord */
           vec2 g=vec2(vP.x,vP.z/.6)*3.2,i=floor(g),q=fract(g)-.5;float h=fract(sin(dot(i,vec2(12.9,78.2)))*43758.5);q+=(vec2(h,fract(h*17.))-.5)*.4;float ray=.22+.25*h,e=length(q)/ray;
           float m=step(.80-.3*bruit(vP*.9),rd+h*.08)*step(e,1.);l+=m*(vec3(.30,.24,.16)*pow(e,4.)+vec3(.9,.8,.6)*pow(max(1.-length(q/ray-vec2(-.35,.35))*2.,0.),2.));
           o=vec4(l,1.);return;}
         n=normalize(n+.035*vec3(bruit(vP*2.2),bruit(vP*2.2+9.),0.));vec3 r=reflect(d,n);
-        vec3 cu=vec3(.85,.38,.16);vec3 l=cu*(.03+textureLod(uCiel,tourner(r),6.5).rgb*.30+.16*pow(max(dot(n,key),0.),2.));
-        l+=vec3(1.,.62,.34)*(pow(max(dot(r,key),0.),18.)*.7+pow(max(dot(r,normalize(vec3(.7,.2,.6))),0.),50.)*.9);
-        if(uK<.5)l*=.30+.70*vH;else l=l*1.4+vec3(.05,.02,.008);
+        vec3 cu=vec3(.80,.34,.13);float cote=smoothstep(-.3,.95,dot(n,key));vec3 l=cu*(.012+(textureLod(uCiel,tourner(r),5.).rgb*.22+textureLod(uCiel,tourner(r),2.6).rgb*.14)*(.3+.7*cote));
+        vec2 nh=normalize(n.xz+vec2(1e-4));l+=vec3(1.,.66,.36)*(pow(max(dot(nh,normalize(vec2(-.6,.8))),0.),90.)*.9+pow(max(dot(nh,normalize(vec2(.75,.66))),0.),260.)*.35+cote*cote*.035);
+        if(uK<.5)l*=.30+.70*vH;else l=l*1.5+vec3(1.,.66,.30)*pow(max(dot(r,key),0.),40.)*1.4;
         o=vec4(l,1.);}`);
     pFin = BU.programme('sculptures finition', null, `in vec2 vUv;out vec4 o;uniform sampler2D uS,uB;uniform vec2 uP;uniform float uMode;
       void main(){if(uMode>0.5){vec3 s=vec3(0.);for(int i=0;i<4;i++){vec3 c=texture(uS,vUv+(vec2(i&1,i>>1)*2.-1.)*uP).rgb;s+=min(max(c-(uMode>1.5?0.:1.6),0.),vec3(4.))*.25;}o=vec4(s,1.);return;}
@@ -173,21 +177,26 @@ vec3 verriere(vec3 r){
   };
   /* tube rond le long d'une polyligne */
   R.tube = (pts, r, cote, ferme, o) => {
-    const s = o ? o.s : [], id = o ? o.id : [], n = pts.length, base = s.length / 9, nx = (i) => pts[ferme ? (i + n) % n : Math.max(0, Math.min(n - 1, i))]; let P0 = [0.577, 0.577, -0.577];
+    const s = o ? o.s : [], id = o ? o.id : [], n = pts.length, base = s.length / 10, nx = (i) => pts[ferme ? (i + n) % n : Math.max(0, Math.min(n - 1, i))]; let P0 = [0.577, 0.577, -0.577];
     for (let i = 0; i < n; i++) {
       const a = nx(i - 1), b = nx(i + 1), t = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], l = Math.hypot(...t) || 1; t.forEach((v, k) => { t[k] = v / l; });
       let d = P0[0] * t[0] + P0[1] * t[1] + P0[2] * t[2], u = [P0[0] - t[0] * d, P0[1] - t[1] * d, P0[2] - t[2] * d]; const lu = Math.hypot(...u) || 1; u = u.map((v) => v / lu); P0 = u;
       const w = [t[1] * u[2] - t[2] * u[1], t[2] * u[0] - t[0] * u[2], t[0] * u[1] - t[1] * u[0]], rr = typeof r === 'function' ? r(i / (n - 1)) : r;
-      for (let j = 0; j < cote; j++) { const f = j / cote * 6.2831853, c = Math.cos(f), q = Math.sin(f), N = [u[0] * c + w[0] * q, u[1] * c + w[1] * q, u[2] * c + w[2] * q]; s.push(pts[i][0] + N[0] * rr, pts[i][1] + N[1] * rr, pts[i][2] + N[2] * rr, N[0], N[1], N[2], t[0], t[1], t[2]); }
+      for (let j = 0; j < cote; j++) { const f = j / cote * 6.2831853, c = Math.cos(f), q = Math.sin(f), N = [u[0] * c + w[0] * q, u[1] * c + w[1] * q, u[2] * c + w[2] * q]; s.push(pts[i][0] + N[0] * rr, pts[i][1] + N[1] * rr, pts[i][2] + N[2] * rr, N[0], N[1], N[2], t[0], t[1], t[2], rr); }
     }
     for (let i = 0; i < (ferme ? n : n - 1); i++) for (let j = 0; j < cote; j++) { const a = base + i * cote + j, b = base + i * cote + (j + 1) % cote, c = base + ((i + 1) % n) * cote + j, d = base + ((i + 1) % n) * cote + (j + 1) % cote; id.push(a, c, b, b, c, d); }
     return { s, id };
   };
-  /* perle de laiton (boule aux nœuds) */
-  R.boule = (c, r, o) => { const pts = []; for (let i = 0; i <= 8; i++) pts.push([c[0], c[1] - r + 2 * r * i / 8, c[2]]); return R.tube(pts, (t) => r * Math.sqrt(Math.max(0.02, 1 - (2 * t - 1) ** 2)), 12, false, o); };
+  /* perle de laiton (boule aux coins) */
+  R.boule = (c, r, o) => {
+    const s = o.s, id = o.id, base = s.length / 10, n = 12, cote = 16;
+    for (let i = 0; i <= n; i++) { const a = i / n * Math.PI, sa = Math.sin(a), ca = Math.cos(a); for (let j = 0; j < cote; j++) { const f = j / cote * 6.2831853, x = sa * Math.cos(f), y = -ca, z = -sa * Math.sin(f); s.push(c[0] + x * r, c[1] + y * r, c[2] + z * r, x, y, z, 0, 0, 0, r); } }
+    for (let i = 0; i < n; i++) for (let j = 0; j < cote; j++) { const a = base + i * cote + j, b = base + i * cote + (j + 1) % cote, q = a + cote, d = b + cote; id.push(a, q, b, b, q, d); }
+    return o;
+  };
   R.laiton = () => {
     const vao = gl.createVertexArray(), vbo = gl.createBuffer(), ibo = gl.createBuffer(); let n = 0;
-    gl.bindVertexArray(vao); gl.bindBuffer(gl.ARRAY_BUFFER, vbo); for (let i = 0; i < 3; i++) { gl.enableVertexAttribArray(i); gl.vertexAttribPointer(i, 3, gl.FLOAT, false, 36, i * 12); } gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ibo); gl.bindVertexArray(null);
+    gl.bindVertexArray(vao); gl.bindBuffer(gl.ARRAY_BUFFER, vbo); for (let i = 0; i < 3; i++) { gl.enableVertexAttribArray(i); gl.vertexAttribPointer(i, i < 2 ? 3 : 4, gl.FLOAT, false, 40, i * 12); } gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ibo); gl.bindVertexArray(null);
     return { poser(m) { gl.bindVertexArray(vao); gl.bindBuffer(gl.ARRAY_BUFFER, vbo); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(m.s), gl.DYNAMIC_DRAW); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint16Array(m.id), gl.DYNAMIC_DRAW); gl.bindVertexArray(null); n = m.id.length; }, get n() { return n; }, vao };
   };
   /* arêtes liquides : liste de segments [ax,ay,az,bx,by,bz] */
@@ -234,13 +243,14 @@ vec3 verriere(vec3 r){
     pFond.utiliser().tex('uImg', 0, texFond).f('uC', ...C.fond).f('uSombre', sombre === undefined ? 1 : sombre); BU.plein();
     gl.depthMask(true); gl.clear(gl.DEPTH_BUFFER_BIT); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
   };
-  R.ombre = (x, z, r, a) => { gl.disable(gl.DEPTH_TEST); pOmbre.utiliser(); cam(pOmbre); pOmbre.f('uC', x, 0.02, r, z).f('uF', 0, 0, a, 0); gl.bindVertexArray(BU.vide); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); };
-  R.ride = (x, z, r, k, a) => { pOmbre.utiliser(); cam(pOmbre); pOmbre.f('uC', x, 0.03, r, z).f('uF', 1, k, a, 0); gl.bindVertexArray(BU.vide); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); };
+  R.reflet = (x, z, large, long, a) => { gl.disable(gl.DEPTH_TEST); pOmbre.utiliser(); cam(pOmbre); pOmbre.f('uC', x, 0.015, large, z + long).f('uL', long).f('uF', 2, 0, a, 0); gl.bindVertexArray(BU.vide); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); };
+  R.ombre = (x, z, r, a) => { gl.disable(gl.DEPTH_TEST); pOmbre.utiliser(); cam(pOmbre); pOmbre.f('uC', x, 0.02, r, z).f('uL', r * 1.5).f('uF', 0, 0, a, 0); gl.bindVertexArray(BU.vide); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); };
+  R.ride = (x, z, r, k, a) => { pOmbre.utiliser(); cam(pOmbre); pOmbre.f('uC', x, 0.03, r, z).f('uL', r * 0.62).f('uF', 1, k, a, 0); gl.bindVertexArray(BU.vide); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); };
   R.dessinerLaiton = (L, M, o) => {
     if (!L.n) return; o = o || {}; pTube.utiliser(); cam(pTube); BU.film.lier(pTube, 0, 0.5);
-    gl.uniformMatrix4fv(pTube.u('uM'), false, M); pTube.f('uNiveau', o.niveau === undefined ? -1e3 : o.niveau).f('uAlpha', o.alpha === undefined ? 1 : o.alpha).f('uMiroir', o.miroir ? 1 : 0).f('uTeinte', ...(o.teinte || [0.92, 0.62, 0.25]));
-    gl.bindVertexArray(L.vao); if (o.miroir) gl.disable(gl.DEPTH_TEST); else { gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); gl.depthMask(true); }
-    gl.drawElements(gl.TRIANGLES, L.n, gl.UNSIGNED_SHORT, 0);
+    gl.uniformMatrix4fv(pTube.u('uM'), false, M); pTube.f('uNiveau', o.niveau === undefined ? -1e3 : o.niveau).f('uAlpha', o.alpha === undefined ? 1 : o.alpha);
+    gl.bindVertexArray(L.vao); gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); gl.depthMask(true); gl.enable(gl.CULL_FACE); gl.cullFace(gl.FRONT);
+    gl.drawElements(gl.TRIANGLES, L.n, gl.UNSIGNED_SHORT, 0); gl.disable(gl.CULL_FACE);
   };
   R.dessinerFilm = (S, M, o) => {
     if (S.sale) S.envoyer(); pFilm.utiliser(); cam(pFilm); BU.film.lier(pFilm, 0, 0); gl.uniformMatrix4fv(pFilm.u('uM'), false, M);
@@ -257,11 +267,11 @@ vec3 verriere(vec3 r){
   };
   R.gouttes = (niveau) => {
     if (!nG) return; gl.bindBuffer(gl.ARRAY_BUFFER, vboG); gl.bufferSubData(gl.ARRAY_BUFFER, 0, dG, 0, nG * 8);
-    pGoutte.utiliser(); cam(pGoutte); BU.film.lier(pGoutte, 0, 0); pGoutte.f('uNiveau', niveau === undefined ? -1e3 : niveau);
+    pGoutte.utiliser(); cam(pGoutte); BU.film.lier(pGoutte, 0, 0); pGoutte.tex('uFlou', 2, BU.film.fond, gl.TEXTURE_CUBE_MAP); pGoutte.f('uNiveau', niveau === undefined ? -1e3 : niveau);
     gl.enable(gl.DEPTH_TEST); gl.depthMask(false); gl.bindVertexArray(vaoG); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, nG); nG = 0;
   };
-  R.bain = (x, y, rayon, haut, t, trempe, partie) => {
-    pBain.utiliser(); cam(pBain); BU.film.lier(pBain, 0, 0); pBain.f('uC', x, y, rayon, haut).f('uT', t).f('uTrempe', trempe); gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); gl.depthMask(true); gl.bindVertexArray(BU.vide);
+  R.bain = (x, z, y, rayon, haut, t, trempe, partie) => {
+    pBain.utiliser(); cam(pBain); BU.film.lier(pBain, 0, 0); pBain.f('uZ', z).f('uC', x, y, rayon, haut).f('uT', t).f('uTrempe', trempe); gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); gl.depthMask(true); gl.bindVertexArray(BU.vide);
     for (const k of partie) { pBain.f('uK', k); gl.drawArrays(gl.TRIANGLES, 0, 576); }
   };
   R.fin = () => {

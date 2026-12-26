@@ -6,8 +6,7 @@
   'use strict';
   const BU = racine.BU, G = () => BU.sculptGeo, R = () => BU.sculptRendu, K = () => BU.sculptCadre;
   const borne = BU.borne, lisse = BU.lisse, PI = Math.PI;
-  const LAITON = [0.80, 0.52, 0.2];
-
+  
   /* ---------------- matrices ---------------- */
   /* T · S · Rx(tangage) · Ry(lacet) · Rz(roulis) */
   const matrice = (p, dy) => {
@@ -64,18 +63,17 @@
         d.set([x, y, z, 0, 0, 1, x, y, 0, Math.pow(Math.max(Math.abs(2 * u - 1), Math.abs(2 * v - 1)), 3), 0], k);
       }
       S.normales(); P.films = [film(S, { champ: true })];
-      const m = { s: [], id: [] }, r = 0.19;
+      const m = { s: [], id: [] }, r = 0.095;
       R().tube([[-a, b, 0], [a, b, 0]], r, 14, false, m); R().tube([[-a, -b, 0], [a, -b, 0]], r, 14, false, m);
-      R().tube([[-a, -P.hc + 0.1, 0], [-a, b + 0.1, 0]], r * 1.15, 14, false, m); R().tube([[a, -P.hc + 0.1, 0], [a, b + 0.1, 0]], r * 1.15, 14, false, m);
-      for (const c of [[-a, b, 0], [a, b, 0], [-a, -b, 0], [a, -b, 0]]) R().boule(c, 0.34, m);
-      for (const x of [-a, a]) { R().boule([x, b + 0.45, 0], 0.22, m); R().boule([x, -P.hc + 0.25, 0], 0.33, m); }
+      R().tube([[-a, -P.hc + 0.1, 0], [-a, b, 0]], r * 1.1, 14, false, m); R().tube([[a, -P.hc + 0.1, 0], [a, b, 0]], r * 1.1, 14, false, m);
+      for (const c of [[-a, b, 0], [a, b, 0], [-a, -b, 0], [a, -b, 0]]) R().boule(c, 0.2, m);
       P.laiton.poser(m);
     };
     P.reprendre = () => { P.films[0].vivant = true; P.films[0].trou = null; K().naitre(1 + (hasard() * 95 | 0)); };
     P.viser = (o, d) => { if (!P.films[0].vivant || Math.abs(d[2]) < 0.05) return null; let k = (0.2 - o[2]) / d[2]; const x = o[0] + d[0] * k, y = o[1] + d[1] * k; return Math.abs(x) < a - 0.1 && Math.abs(y) < b - 0.1 && k > 0 ? { f: P.films[0], p: [x, y, 0], k, u: (x + a) / (2 * a), v: (y + b) / (2 * b) } : null; };
     P.filmO = () => ({ champ: K().texture, cadre: [1 / (2 * a), 1 / (2 * b), 0.5, 0.5], ride: 0.05, doux: 0.6, lampe: 2.1, net: 0.22, age: K().age });
     P.fils = () => {};
-    P.pres = (o) => { const l = [[-a, -b, 0], [a, -b, 0], [a, b, 0], [-a, b, 0], [-a, -b, 0]]; return o(l); };
+    P.pieds = () => [[-a, 0], [a, 0]];
     return P;
   };
 
@@ -103,11 +101,11 @@
     let poseH = -1;
     P.laitonner = () => {
       const m = { s: [], id: [] }, haut = bas + P.Hv, cercle = (y) => Array.from({ length: 96 }, (_, i) => [Math.cos(i / 96 * 2 * PI) * Ra, y, Math.sin(i / 96 * 2 * PI) * Ra]);
-      R().tube(cercle(bas), 0.2, 12, true, m); R().tube(cercle(haut), 0.2, 12, true, m);
+      R().tube(cercle(bas), 0.1, 14, true, m); R().tube(cercle(haut), 0.1, 14, true, m);
       for (const a of [PI * 0.02, PI * 0.98, PI * 1.5]) {
         const x = Math.cos(a) * (Ra + 0.55), z = Math.sin(a) * (Ra + 0.55);
-        R().tube([[x, -P.hc + 0.1, z], [x, 3.6, z]], 0.13, 10, false, m); R().boule([x, 3.75, z], 0.22, m); R().boule([x, -P.hc + 0.22, z], 0.3, m);
-        for (const y of [bas, haut]) { R().tube([[x, y, z], [Math.cos(a) * Ra, y, Math.sin(a) * Ra]], 0.1, 8, false, m); R().boule([x, y, z], 0.24, m); }
+        R().tube([[x, -P.hc + 0.1, z], [x, 3.6, z]], 0.07, 10, false, m); R().boule([x, 3.6, z], 0.11, m);
+        for (const y of [bas, haut]) { R().tube([[x, y, z], [Math.cos(a) * Ra, y, Math.sin(a) * Ra]], 0.055, 8, false, m); }
       }
       P.laiton.poser(m); poseH = P.Hv;
     };
@@ -177,6 +175,7 @@
     P.filmO = () => ({ bas: bas, haut: bas + P.Hv, ride: 0.035, doux: 0.55, lampe: 1.5, net: 0.4, ep: [130, 520, 0.22] });
     P.fils = () => {};
     P.anneauxY = () => [bas, bas + P.Hv];
+    P.pieds = () => [0.02, 0.98, 1.5].map((f) => [Math.cos(f * PI) * (Ra + 0.55), Math.sin(f * PI) * (Ra + 0.55)]);
     P.Ra = Ra;
     return P;
   };
@@ -206,15 +205,14 @@
       const m = { s: [], id: [] };
       if (P.forme === 'cube') {
         const c = coins();
-        for (const [i, j] of P.M3.aretes) R().tube([c[i], c[j]], 0.15, 10, false, m);
-        c.forEach((q) => R().boule(q, 0.29, m));
-        for (const i of [0, 1, 4, 5]) { R().tube([c[i], [c[i][0], -P.hc + 0.1, c[i][2]]], 0.15, 10, false, m); R().boule([c[i][0], -P.hc + 0.22, c[i][2]], 0.28, m); }
+        for (const [i, j] of P.M3.aretes) R().tube([c[i], c[j]], 0.075, 12, false, m);
+        c.forEach((q) => R().boule(q, 0.17, m));
+        for (const i of [0, 1, 4, 5]) { R().tube([c[i], [c[i][0], -P.hc + 0.1, c[i][2]]], 0.075, 12, false, m); }
       } else {
         const H = P.htv, r = 3.1;
-        for (const s of [1, -1]) { const l = []; for (let i = 0; i <= 80; i++) { const u = i / 80, an = u * 2 * PI * 1.25, y = -H / 2 + H * u; l.push([s * r * Math.cos(an), y, s * r * Math.sin(an)]); } R().tube(l, 0.16, 10, false, m); R().boule(l[0], 0.26, m); R().boule(l[80], 0.26, m); }
-        for (const [y, an] of [[-H / 2, 0], [H / 2, 2.5 * PI]]) R().tube([[-r * Math.cos(an), y, -r * Math.sin(an)], [r * Math.cos(an), y, r * Math.sin(an)]], 0.13, 10, false, m);
-        R().tube([[0, -H / 2, 0], [0, -P.hc + 0.1, 0]], 0.2, 10, false, m); R().tube(Array.from({ length: 40 }, (_, i) => [Math.cos(i / 40 * 2 * PI) * 1.5, -P.hc + 0.16, Math.sin(i / 40 * 2 * PI) * 1.5]), 0.18, 10, true, m);
-        R().tube([[0, H / 2, 0], [0, H / 2 + 0.7, 0]], 0.12, 8, false, m); R().boule([0, H / 2 + 0.85, 0], 0.3, m);
+        for (const s of [1, -1]) { const l = []; for (let i = 0; i <= 80; i++) { const u = i / 80, an = u * 2 * PI * 1.25, y = -H / 2 + H * u; l.push([s * r * Math.cos(an), y, s * r * Math.sin(an)]); } R().tube(l, 0.085, 12, false, m); R().boule(l[0], 0.15, m); R().boule(l[80], 0.15, m); }
+        for (const [y, an] of [[-H / 2, 0], [H / 2, 2.5 * PI]]) R().tube([[-r * Math.cos(an), y, -r * Math.sin(an)], [r * Math.cos(an), y, r * Math.sin(an)]], 0.07, 10, false, m);
+        R().tube([[0, -H / 2, 0], [0, -P.hc + 0.1, 0]], 0.1, 12, false, m); R().tube(Array.from({ length: 40 }, (_, i) => [Math.cos(i / 40 * 2 * PI) * 1.5, -P.hc + 0.16, Math.sin(i / 40 * 2 * PI) * 1.5]), 0.1, 12, true, m);
       }
       P.laiton.poser(m);
     };
@@ -294,6 +292,7 @@
       }
     };
     P.coins = () => (P.forme === 'cube' ? coins() : []);
+    P.pieds = () => (P.forme === 'cube' ? [[-a, -a], [a, -a], [-a, a], [a, a]] : [[-1.5, 0], [1.5, 0], [0, 1.5]]);
     P.viser = (o, d) => { let m = null; for (const f of P.films) { if (!f.vivant || f.trou) continue; const h = viserNappe(f.S, o, d); if (h && (!m || h.k < m.k)) m = { f, p: h.p, k: h.k }; } return m; };
     P.filmO = (f) => ({ bas: -a * 1.3, haut: a * 1.3, ride: P.forme === 'cube' ? 0.02 : 0.025, doux: 0.45, lampe: 1.0, net: 0.25, ep: [190, 430, 0.4], graine: f.num ? f.num * 0.137 : 0 });
     P.fils = (M, o) => { if (P.forme === 'cube') R().dessinerFils(P.fils3, M, o); };
@@ -317,19 +316,20 @@
     };
     P.laitonner = () => {
       const m = { s: [], id: [] };
+      const y = yb - 1.4;
       for (const s of [-1, 1]) {
-        R().tube([[s * X, yb - 1.4, 0], [s * X, yb, 0]], 0.3, 14, false, m);
-        R().tube(Array.from({ length: 56 }, (_, i) => [s * X + Math.cos(i / 56 * 2 * PI) * a, yb, Math.sin(i / 56 * 2 * PI) * a]), 0.17, 10, true, m);
-        R().tube([[s * X, yb - 0.6, 0], [s * X, yb, 0]], (u) => 0.3 + (a - 0.3) * u * u, 24, false, m);
+        R().tube([[s * X, y, 0], [s * X, yb - 0.55, 0]], 0.13, 12, false, m);
+        R().tube(Array.from({ length: 64 }, (_, i) => [s * X + Math.cos(i / 64 * 2 * PI) * a, yb, Math.sin(i / 64 * 2 * PI) * a]), 0.085, 12, true, m);
+        for (let j = 0; j < 3; j++) { const an = j / 3 * 2 * PI + 0.5; R().tube([[s * X, yb - 0.55, 0], [s * X + Math.cos(an) * a * 0.6, yb - 0.3, Math.sin(an) * a * 0.6], [s * X + Math.cos(an) * a, yb, Math.sin(an) * a]], 0.045, 8, false, m); }
       }
-      R().tube([[-X, yb - 1.4, 0], [X, yb - 1.4, 0]], 0.3, 14, false, m);
-      R().tube([[0, -P.hc + 0.1, 0], [0, yb - 1.4, 0]], 0.26, 12, false, m); R().tube(Array.from({ length: 40 }, (_, i) => [Math.cos(i / 40 * 2 * PI) * 1.7, -P.hc + 0.18, Math.sin(i / 40 * 2 * PI) * 1.7]), 0.22, 10, true, m);
-      R().boule([0, yb - 1.4, 0], 0.62, m); R().boule([-X, yb - 1.4, 0], 0.4, m); R().boule([X, yb - 1.4, 0], 0.4, m);
+      R().tube([[-X, y, 0], [X, y, 0]], 0.13, 12, false, m);
+      R().tube([[0, -P.hc + 0.1, 0], [0, y, 0]], 0.13, 12, false, m); R().tube(Array.from({ length: 48 }, (_, i) => [Math.cos(i / 48 * 2 * PI) * 1.7, -P.hc + 0.16, Math.sin(i / 48 * 2 * PI) * 1.7]), 0.11, 12, true, m);
+      R().boule([-X, y, 0], 0.17, m); R().boule([X, y, 0], 0.17, m); R().boule([0, y, 0], 0.3, m);
       /* le robinet : une clef à deux ailes, en travers quand il est fermé */
-      const an = P.tour * PI / 2, z = 0.75, c = Math.cos(an), s = Math.sin(an), y = yb - 1.4;
-      R().tube([[0, y, 0], [0, y, z + 0.1]], 0.17, 10, false, m);
-      for (const q of [-1, 1]) { const bout = [q * 0.95 * s, y + q * 0.95 * c, z]; R().tube([[0, y, z], bout], (u) => 0.17 + 0.12 * u, 10, false, m); R().boule(bout, 0.33, m); }
-      R().boule([0, y, z], 0.3, m);
+      const an = P.tour * PI / 2, z = 0.6, c = Math.cos(an), s = Math.sin(an);
+      R().tube([[0, y, 0], [0, y, z]], 0.09, 10, false, m);
+      for (const q of [-1, 1]) { const bout = [q * 0.9 * s, y + q * 0.9 * c, z]; R().tube([[0, y, z], bout], 0.075, 10, false, m); R().boule(bout, 0.19, m); }
+      R().boule([0, y, z], 0.15, m);
       P.laiton.poser(m);
     };
     P.construire = () => { P.films = [0, 1].map(() => { const S = R().grille(64, 40); return film(S); }); P.reprendre(); P.laitonner(); };
@@ -347,7 +347,8 @@
       }
     };
     P.centre = (i) => { const h = G().calotte.hauteur(Math.max(0.05, P.V[i]), a), ro = G().calotte.rayon(h, a); return { p: [i ? X : -X, yb + h - ro, 0], r: ro }; };
-    P.valve = () => [0, yb - 1.4, 0.75];
+    P.valve = () => [0, yb - 1.4, 0.6];
+    P.pieds = () => [[-1.7, 0, 0.9], [1.7, 0, 0.9], [0, 1.7, 0.9], [0, 0, 1.6]];
     P.viser = (o, d) => { let m = null; P.films.forEach((f, i) => { if (!f.vivant || f.trou) return; const h = viserNappe(f.S, o, d); if (h && (!m || h.k < m.k)) m = { f, p: h.p, k: h.k, i }; }); return m; };
     P.filmO = (f) => { const i = P.films.indexOf(f), c = P.centre(i); return { bas: c.p[1] - c.r, haut: c.p[1] + c.r, ride: 0.035, doux: 0.35, lampe: 0.1, net: 0.75, graine: i * 0.53 + 0.2 }; };
     P.fils = () => {};
@@ -355,13 +356,24 @@
   };
 
   /* =============== le lieu =============== */
-  const PLACES = [-13.4, -4.9, 3.8, 12.3];
+  /* la rangée, centrée : positions et tailles choisies d'après la largeur réelle de chaque pièce */
+  const PLACES = [-14.5, -6.65, 2.45, 11.85], TAILLES = [0.8, 0.9, 0.9, 0.88];
+  /* profondeur z du bois qui tombe à l'ordonnée y de l'écran */
+  const zBois = (y) => { let a = -5, b = 30; for (let i = 0; i < 30; i++) { const m = (a + b) / 2; if (C.ecran([0, 0, m])[1] < y) a = m; else b = m; } return (a + b) / 2; };
+  const devant = (P) => {
+    const h = P.id === 'cube' && P.forme !== 'cube' ? 11.0 : [11.8, 10.2, 10.6, 10.0][pieces.indexOf(P)];
+    const prof = P.id === 'cadre' ? 0 : P.id === 'anneaux' ? 3.4 : P.id === 'bulles' ? 1.7 : P.forme === 'cube' ? 3.6 : 1.5, avant = zBois(0.935);
+    let s = 1.3, z = 0; for (let i = 0; i < 6; i++) { z = avant - prof * s; s = 0.70 * 2 * C.t * ((0 - C.o[1]) * C.f[1] + (z - C.o[2]) * C.f[2] - h * s / 2 * C.f[1]) / h; }
+    return { x: 0, z, s, a: 1 };
+  };
   const butPose = (i) => {
-    const P = pieces[i], large = C ? borne(C.as / 1.6, 0.8, 1.12) : 1;
-    if (sel < 0) return { x: PLACES[i] * large, z: i === 0 || i === 3 ? 1.2 : -0.5, s: i === 3 ? 0.76 : 0.83, a: 1 };
-    if (i === sel) return { x: 0, z: 4.5, s: P.id === 'bulles' ? 1.28 : 1.26, a: 1 };
+    const P = pieces[i], large = C ? borne(C.as / 1.6, 0.9, 1.15) : 1;
+    if (sel < 0) return { x: PLACES[i] * large, z: 0, s: TAILLES[i], a: 1 };
+    if (i === sel) return devant(P);
     const d = i < sel ? -1 : 1; return { x: PLACES[i] * 1.7 + d * 14, z: -6, s: 0.8, a: 0 };
   };
+  /* la hauteur du centre : le pied le plus bas touche le bois, même cadre incliné */
+  const poserY = (P) => { const p = P.pose, r = p.roulis || 0; p.y = p.s * (P.hc * Math.cos(r) + (P.id === 'cadre' ? 3.7 * Math.abs(Math.sin(r)) : 0)); };
   const choisir = (i) => {
     if (sel === i) return;
     if (sel >= 0) { const p = pieces[sel].pose; p.blacet = 0; p.btangage = 0; p.broulis = 0; if (pieces[sel].lacher) pieces[sel].lacher(); }
@@ -404,12 +416,12 @@
       await pieces[2].precalculer();
       pieces.forEach((P) => { P.laiton = R().laiton(); P.dy = 0; P.goutteur = hasard(); P.pose = { x: 0, y: 0, z: 0, s: 1, a: 1, lacet: 0, tangage: 0, roulis: 0, blacet: 0, btangage: 0, broulis: 0 }; });
       C = R().camera(BU.canevas.width, BU.canevas.height);
-      pieces.forEach((P, i) => { P.M = matrice(P.pose); P.construire(); const b = butPose(i); Object.assign(P.pose, b, { y: P.hc * b.s }); P.M = M0(P); });
+      pieces.forEach((P, i) => { P.M = matrice(P.pose); P.construire(); const b = butPose(i); Object.assign(P.pose, b); poserY(P); P.M = M0(P); });
     },
     entrer() {
       sel = -1; trempe = null; tirage = 0; doigts.clear(); gouttes.length = 0; rides.length = 0;
       C = R().camera(BU.canevas.width, BU.canevas.height);
-      pieces.forEach((P, i) => { P.pose.lacet = P.pose.blacet = [-0.34, 0.12, -0.42, 0.1][i]; P.pose.tangage = P.pose.btangage = 0; P.pose.roulis = P.pose.broulis = 0; const b = butPose(i); Object.assign(P.pose, b, { y: P.hc * b.s }); P.M = M0(P); });
+      pieces.forEach((P, i) => { P.pose.lacet = P.pose.blacet = [-0.34, 0.12, -0.42, 0.1][i]; P.pose.tangage = P.pose.btangage = 0; P.pose.roulis = P.pose.broulis = 0; const b = butPose(i); Object.assign(P.pose, b); poserY(P); P.M = M0(P); });
       dire('trempe', {});
     },
     sortir() { doigts.clear(); trempe = null; tirage = 0; },
@@ -423,7 +435,7 @@
       pieces.forEach((P, i) => {
         if (trempe && trempe.i === i) return;
         P.goutteur -= dt * (P.mouille > 0 ? 7 : 1); P.mouille = Math.max(0, (P.mouille || 0) - dt);
-        if (P.goutteur < 0 && P.pose.a > 0.9) { P.goutteur = 1.1 + hasard() * 2.4; const b = P.bas[(hasard() * P.bas.length) | 0], p = monde(P.M, [b[0], b[1] - 0.3, b[2]]); gouttes.push({ p, v: [0, 0, 0], r: 0.13, vie: 9, age: 0, chute: true, pend: 0.7, son: i === sel }); }
+        if (P.goutteur < 0 && P.pose.a > 0.9) { P.goutteur = 1.1 + hasard() * 2.4; const b = P.bas[(hasard() * P.bas.length) | 0], p = monde(P.M, [b[0], b[1] - 0.3, b[2]]); gouttes.push({ p, v: [0, 0, 0], r: 0.17, vie: 9, age: 0, chute: true, pend: 0.7, son: i === sel }); }
       });
       for (let i = gouttes.length; i--;) {
         const g = gouttes[i]; g.age += dt;
@@ -451,16 +463,16 @@
       /* trempage : la bassine monte, l'armature descend, remonte, la bassine s'en va */
       let bain = null, enfonce = 0;
       if (trempe) {
-        const u = trempe.t, P = pieces[trempe.i], Ys = 3.6, fond = -((P.hc + P.haut + 1) * P.pose.s) + Ys;
+        const u = trempe.t, P = pieces[trempe.i], Ys = 2.8, fond = -((P.hc + P.haut + 1) * P.pose.s) + Ys;
         const bas = lisse(0.3, 1.25, u) - lisse(1.6, 2.55, u);
         enfonce = fond * bas + trempe.dy0 * (1 - lisse(0, 0.4, u));
         const monte = lisse(0, 0.45, u) - lisse(2.6, 3.1, u);
-        bain = { y: -9 + (Ys + 9) * monte, r: (P.demi + 1.2) * P.pose.s, t: tv, agite: lisse(0.7, 1.2, u) * (1 - lisse(2.3, 3, u)) };
+        bain = { y: -9 + (Ys + 9) * monte, r: P.demi * P.pose.s, t: tv, agite: lisse(0.7, 1.2, u) * (1 - lisse(2.3, 3, u)) };
       }
       pieces.forEach((P, i) => {
         const p = P.pose, b = butPose(i);
-        p.x += (b.x - p.x) * k; p.z += (b.z - p.z) * k; p.s += (b.s - p.s) * k; p.a += (b.a - p.a) * (1 - Math.exp(-9 * d2)); p.y = P.hc * p.s;
-        p.lacet += (p.blacet - p.lacet) * kv; p.tangage += (p.btangage - p.tangage) * kv; p.roulis += (p.broulis - p.roulis) * (1 - Math.exp(-7 * d2));
+        p.x += (b.x - p.x) * k; p.z += (b.z - p.z) * k; p.s += (b.s - p.s) * k; p.a += (b.a - p.a) * (1 - Math.exp(-9 * d2));
+        p.lacet += (p.blacet - p.lacet) * kv; p.tangage += (p.btangage - p.tangage) * kv; p.roulis += (p.broulis - p.roulis) * (1 - Math.exp(-7 * d2)); poserY(P);
         P.dy = trempe && trempe.i === i ? enfonce : i === sel ? -tirage : 0;
         P.M = M0(P);
         if (P.image) P.image(d2);
@@ -468,13 +480,21 @@
       Re.debut(C, sel < 0 ? 1 : 0.9);
       const niveauDe = (i) => (trempe && trempe.i === i && bain ? bain.y : -1e3);
       const ordre = pieces.map((_, i) => i).filter((i) => pieces[i].pose.a > 0.02).sort((i, j) => pieces[i].pose.z - pieces[j].pose.z);
-      /* sur le bois : ombres, rides, reflets */
-      for (const i of ordre) { const P = pieces[i], p = P.pose; if (!(trempe && trempe.i === i)) { Re.ombre(p.x + 1.2 * p.s, p.z, (P.demi + 1.3) * p.s, 0.55 * p.a); Re.dessinerLaiton(P.laiton, P.M, { miroir: true, alpha: p.a }); } }
-      for (const r of rides) Re.ride(r.x, r.z, 0.3 + 2.4 * r.t * r.f, 0.85, (1 - r.t) * r.f);
-      if (bain) Re.bain(pieces[trempe.i].pose.x, bain.y, bain.r, 4.4, bain.t, bain.agite, [0, 2, 1]);
+      /* sur le bois mouillé : ombre de contact sous chaque pied, reflet flou et très faible, rides des gouttes */
+      for (const i of ordre) {
+        const P = pieces[i], p = P.pose; if (trempe && trempe.i === i) continue;
+        Re.ombre(p.x + 0.8 * p.s, p.z, (P.demi + 0.6) * p.s, 0.30 * p.a);
+        for (const q of P.pieds()) {
+          const w = monde(P.M, [q[0], -P.hc + 0.1, q[1]]), k = p.a * borne(1 - (w[1] - 0.15 * p.s) * 0.8, 0, 1), r = (q[2] || 1) * p.s; if (k <= 0) continue;
+          Re.reflet(w[0], w[2], 0.62 * r, 4.2 * p.s, 0.45 * k);
+          Re.ombre(w[0] + 0.3 * r, w[2], 1.15 * r, 0.55 * k); Re.ombre(w[0], w[2], 0.42 * r, 0.85 * k);
+        }
+      }
+      for (const r of rides) Re.ride(r.x, r.z, 0.3 + 1.8 * r.t * r.f, 0.85, (1 - r.t) * r.f * 0.5);
+      if (bain) Re.bain(pieces[trempe.i].pose.x, pieces[trempe.i].pose.z - 0.35 * bain.r, bain.y, bain.r, 3.2, bain.t, bain.agite, [0, 2, 1]);
       for (const i of ordre) {
         const P = pieces[i], p = P.pose, niveau = niveauDe(i);
-        Re.dessinerLaiton(P.laiton, P.M, { niveau, alpha: p.a, teinte: LAITON });
+        Re.dessinerLaiton(P.laiton, P.M, { niveau, alpha: p.a });
         /* du plus loin au plus près */
         const vivants = P.films.filter((f) => f.vivant);
         for (const f of vivants) { const d = f.S.d; let z = 0, q = 0; for (let v = 0; v < f.S.n; v += 7) { z += P.M[2] * d[11 * v] + P.M[6] * d[11 * v + 1] + P.M[10] * d[11 * v + 2]; q++; } f.z = z / q; }
@@ -486,9 +506,9 @@
         }
         P.fils(P.M, { alpha: p.a, niveau, large: 0.11 * p.s });
       }
-      for (const g of gouttes) Re.goutte(g.p[0], g.p[1], g.p[2], g.pend > 0 ? g.r * (1 - g.pend / 0.9) : g.r, g.pend > 0 ? 1.4 : 1.1, 1);
+      for (const g of gouttes) Re.goutte(g.p[0], g.p[1], g.p[2], g.pend > 0 ? g.r * (1 - g.pend / 0.9) : g.r, g.pend > 0 ? 1.18 : 1.1, 1);
       /* perles accrochées aux coins bas */
-      pieces.forEach((P, i) => { if (P.pose.a < 0.5 || (P.id === 'cube' && P.forme !== 'cube')) return; for (let j = 0; j < P.bas.length; j++) { const b = P.bas[j], p = monde(P.M, [b[0], b[1] - 0.24, b[2]]); if (p[1] > niveauDe(i)) Re.goutte(p[0], p[1] - 0.05, p[2], (0.13 + 0.07 * ((j * 7 % 5) / 4)) * P.pose.s, 1.35, P.pose.a); } });
+      pieces.forEach((P, i) => { if (P.pose.a < 0.5 || (P.id === 'cube' && P.forme !== 'cube')) return; for (let j = 0; j < P.bas.length; j++) { const b = P.bas[j], p = monde(P.M, [b[0], b[1] - 0.14, b[2]]); if (p[1] > niveauDe(i)) Re.goutte(p[0], p[1] - 0.04, p[2], (0.15 + 0.07 * ((j * 7 % 5) / 4)) * P.pose.s, 1.12, P.pose.a); } });
       Re.gouttes();
       Re.fin();
     },
@@ -514,7 +534,7 @@
           else if (s.genre === 'bord') s.quoi = 'incline';
           else s.quoi = 'tourne';
         }
-        if (s.quoi === 'tourne') { p.blacet = s.l0 + dx * 0.008; p.btangage = borne(s.g0 + dy * 0.004, -0.3, 0.45); }
+        if (s.quoi === 'tourne') { p.blacet = s.l0 + dx * 0.008; }
         else if (s.quoi === 'incline') p.broulis = borne(s.r0 - dx * 0.004, -0.9, 0.9);
         else if (s.quoi === 'trempe') { tirage = borne(dy * 0.022 / ech, 0, 5); if (dy > 150 * ech) { s.quoi = 'fait'; tremper(); } }
         else if (s.quoi === 'remue') {

@@ -109,6 +109,7 @@
           for (let k = k0; ; k = (k + 1) % N) { pts.push(poly[k].x, poly[k].y); if (k === k1) break; }
           const s0 = sommet(i, avant, l, poly[k0]), s1 = sommet(i, l, apres, poly[k1]);
           if (s0 === s1) continue;
+          if (m.ruelle) m.S[s0].cote = m.S[s1].cote = dom[i] ? 4 : 2;
           if (avant < 0 && l < 0) { m.S[s0].fixe = true; m.C[i].coin = true; }
           if (apres < 0 && l < 0) { m.S[s1].fixe = true; m.C[i].coin = true; }
           m._paroi(s0, s1, i, l < 0 ? -1 : l, pts, l === -1 ? 1 : l === -2 ? 2 : l === -3 ? 4 : 0);
@@ -121,7 +122,7 @@
     _nseg(L) { const k = L / this.reg.seg; return Math.max(1, Math.min(PMAX - 1, Math.round(k < 7 ? k : Math.max(7, k / 2)))); }
     _sommet(x, y) {
       const id = this.libS.length ? this.libS.pop() : this.S.length;
-      this.S[id] = { x, y, par: [], fx: 0, fy: 0, bord: 0, fixe: false };
+      this.S[id] = { x, y, par: [], fx: 0, fy: 0, bord: 0, fixe: false, cote: 0 };
       return id;
     }
     _paroi(a, b, g, d, pts, rive) {
@@ -180,6 +181,16 @@
         }
         if (m & 1) this._surCadre(t, i, false);
       }
+      if (!(m & 1)) this._dedans(t, i);                 // un point d'une rive ne passe pas sous le cadre
+    }
+    /* les deux fils de la ruelle arrêtent tout : rien d'un quartier ne passe dans l'autre, ni au-delà d'un angle */
+    _rive(t, i, cote) {
+      const r = this.ruelle;
+      if (!cote || Math.abs(t[i] - r.x) > r.ampli + r.demi + 0.5) return false;
+      const F = t[i] - this.rive(t[i + 1], cote);
+      if (cote === 2 ? F <= 0 : F >= 0) return false;
+      const p = -r.ampli * r.onde * Math.cos(t[i + 1] * r.onde + r.phase), d = F / (1 + p * p);
+      t[i] -= d; t[i + 1] -= d * p; return true;
     }
     /* rien ne sort du cadre : une paroi bombée contre le bord s'y écrase */
     _dedans(t, i) {
@@ -187,6 +198,10 @@
       this._surCadre(t, i, true);
     }
     _sommetAuBord(s) { if (s.fixe || !s.bord) return; const t = [s.x, s.y]; this._auBord(t, 0, s.bord); s.x = t[0]; s.y = t[1]; }
+    _retenir(s) {
+      const t = Mousse._tmp; t[0] = s.x; t[1] = s.y;
+      if (this._rive(t, 0, s.cote)) { if (s.bord & 1) this._surCadre(t, 0, false); s.x = t[0]; s.y = t[1]; }
+    }
     _masque(i) { let m = 0; for (const e of this.S[i].par) m |= this.P[e].rive; return m; }
     /* ---------- mesures ---------- */
     _lacet(p) { const q = p.q; let s = 0; for (let i = 0; i < p.n - 1; i++) s += q[2 * i] * q[2 * i + 3] - q[2 * i + 2] * q[2 * i + 1]; return s / 2; }
@@ -312,6 +327,7 @@
         s.x += dx; s.y += dy;
         if (s.bord) this._sommetAuBord(s);
         else { const t = Mousse._tmp; t[0] = s.x; t[1] = s.y; this._dedans(t, 0); s.x = t[0]; s.y = t[1]; }
+        if (s.cote) this._retenir(s);
       }
       for (let e = 0; e < P.length; e++) {
         const p = P[e]; if (!p) continue;
@@ -344,7 +360,7 @@
         const u = (s - c[j - 1]) / (c[j] - c[j - 1] || 1);
         q[2 * i] = t[2 * j - 2] + (t[2 * j] - t[2 * j - 2]) * u;
         q[2 * i + 1] = t[2 * j - 1] + (t[2 * j + 1] - t[2 * j - 1]) * u;
-        if (p.rive) this._auBord(q, 2 * i, p.rive); else this._dedans(q, 2 * i);
+        if (p.rive) this._auBord(q, 2 * i, p.rive); else { this._dedans(q, 2 * i); if (A.cote) this._rive(q, 2 * i, A.cote); }
       }
     }
     /* le gaz traverse les parois, des petites vers les grandes (réglable, nul par défaut) */
@@ -382,6 +398,8 @@
       }
       for (const c of this.C) {
         if (!c) continue;
+        /* une bulle d'angle ne peut ni basculer hors de son angle ni s'effacer : écrasée, sa paroi cède et la voisine l'absorbe */
+        if (c.coin && c.aire < 1.2) { for (const e of [...c.par]) if (!this.P[e].rive && this.rompre(e) >= 0) break; continue; }
         const petite = c.aire < this.reg.aireMin || (c.mort && c.aire < 1.0);
         const k = c.par.size;
         if (k <= 2) { if (petite || k < 2 || c.aire < 1.2) this._effacer(c.id); continue; }
@@ -584,6 +602,7 @@
         if (!s || s.fixe) continue;
         t[0] = s.x; t[1] = s.y;
         if (bouger(t, 0)) { if (s.bord) this._auBord(t, 0, s.bord); s.x = t[0]; s.y = t[1]; }
+        if (s.cote) this._retenir(s);
       }
       this.P.forEach((p, e) => {
         if (!p) return;
@@ -635,6 +654,7 @@
       const c = { id, a0: 0, aire: 0, p: 0, par: new Set(), mort: 0, germe: { x: S.x, y: S.y } };
       this.C.push(c);
       const soms = branches.map(b => this._sommet(b.px, b.py));
+      for (const i of soms) this.S[i].cote = S.cote;
       branches.forEach((b, i) => {
         const p = this.P[b.e], loin = b.debut ? p.b : p.a, g = p.g, d = p.d;
         this._oterParoi(b.e);
@@ -655,7 +675,7 @@
     /* ---------- copie et vérification ---------- */
     exporter() {
       return JSON.stringify({ a: this.a, b: this.b, ruelle: this.ruelle, reg: this.reg, temps: this.temps, nc: this.C.length,
-        S: this.S.map(s => s ? [s.x, s.y, s.bord, s.fixe ? 1 : 0] : null),
+        S: this.S.map(s => s ? [s.x, s.y, s.bord, s.fixe ? 1 : 0, s.cote] : null),
         P: this.P.map((p, e) => p ? [p.a, p.b, p.g, p.d, this._ligne(e), p.rive] : null),
         C: this.cellules().map(c => [c.id, c.a0, c.germe.x, c.germe.y, c.coin ? 1 : 0]) });
     }
@@ -664,7 +684,7 @@
       m.temps = o.temps;
       m.C = new Array(o.nc).fill(null);
       for (const [id, a0, x, y, coin] of o.C) m.C[id] = { id, a0, aire: 0, p: 0, par: new Set(), mort: 0, germe: { x, y }, coin: !!coin };
-      o.S.forEach((s, i) => { if (s) m.S[i] = { x: s[0], y: s[1], par: [], fx: 0, fy: 0, bord: s[2], fixe: !!s[3] }; else { m.S[i] = null; m.libS.push(i); } });
+      o.S.forEach((s, i) => { if (s) m.S[i] = { x: s[0], y: s[1], par: [], fx: 0, fy: 0, bord: s[2], fixe: !!s[3], cote: s[4] || 0 }; else { m.S[i] = null; m.libS.push(i); } });
       o.P.forEach((p, i) => {
         if (!p) { m.P[i] = null; m.libP.push(i); return; }
         const [a, b, g, d, l, rive] = p, q = new Float64Array(PMAX * 2); q.set(l);

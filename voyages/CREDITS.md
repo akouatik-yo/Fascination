@@ -505,3 +505,6 @@ Photographies réelles, domaine public, Centers for Disease Control and Preventi
 - CDC/ Dr. Hardin — Public Health Image Library, #22984
 - CDC/ Robert Simmons ; photo : Janice Haney Carr — Public Health Image Library, #13367
 - CDC/ Robert Simmons ; photo : Janice Haney Carr — Public Health Image Library, #202
+
+## Les bulles, « La peau du ciel » (26/12/2026)
+Images générées par l’outil en ligne de commande d’OpenAI (compte du commanditaire) : `briques/bulles/images/fenetre.webp` (atelier au premier rayon du matin), `t2-ombre.jpg` (détail de la même), `f2-lumiere.webp` (jardin clair et flou), `panorama.webp` (atelier à 360 degrés, pour les reflets). Couleurs du film : fonctions CIE 1931 approchées d’après Wyman, Sloan et Shirley (JCGT, 2013).

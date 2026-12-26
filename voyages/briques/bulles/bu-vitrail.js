@@ -4,10 +4,9 @@
 (function (racine) {
   'use strict';
   const BU = racine.BU = racine.BU || {};
-  /* les verres : clair laiteux, ambre, rubis, feuille, cobalt, or, rose ancien, eau */
-  const VERRES = [[0.93, 0.92, 0.86], [1.00, 0.60, 0.10], [0.80, 0.09, 0.08], [0.36, 0.62, 0.16], [0.13, 0.27, 0.78], [1.00, 0.80, 0.22], [0.90, 0.45, 0.42], [0.55, 0.80, 0.78]];
-  const PARTS = [0.30, 0.19, 0.13, 0.14, 0.11, 0.08, 0.02, 0.03];
-
+  /* les verres : lait, ambre, rubis profond, vert bouteille, cobalt, miel, violet, eau (la ruelle) */
+  const VERRES = [[0.93, 0.90, 0.82], [0.92, 0.46, 0.04], [0.66, 0.03, 0.07], [0.05, 0.42, 0.17], [0.06, 0.17, 0.72], [0.98, 0.72, 0.20], [0.42, 0.13, 0.58], [0.46, 0.76, 0.74]];
+  const PARTS = [0.15, 0.17, 0.18, 0.14, 0.18, 0.11, 0.07];
   const V = BU.vitrail = {
     mousse: null, teintes: [], texture: null, toile: null, version: 0, VERRES,
     /* composer à partir d'un tirage (ou de la mousse du moment) : pas deux voisines de la même couleur vive */
@@ -15,7 +14,7 @@
       const m = this.mousse = BU.mousse.Mousse.importer(json), r = BU.mousse.hasard(graine || 12);
       this.teintes = [];
       const cel = m.cellules().sort((u, v) => v.a0 - u.a0);
-      const grand = [1, 0, 2, 5, 0, 4, 3, 0];
+      const grand = [2, 0, 4, 1, 3, 5, 6, 0, 2, 4];
       let rang = 0;
       for (const C of cel) {
         /* les grandes places alternent les couleurs ; ailleurs le hasard, avec beaucoup de clair */
@@ -36,7 +35,7 @@
     toucher(x, y) {
       if (!this.mousse) return -1;
       const c = this.mousse.celluleEn(x, y);
-      if (c >= 0) { this.teintes[c] = ((this.teintes[c] || 0) + 1) % VERRES.length; this.rafraichir(); }
+      if (c >= 0) { this.teintes[c] = ((this.teintes[c] || 0) + 1) % (VERRES.length - 1); this.rafraichir(); }
       return c;
     },
     rafraichir() {

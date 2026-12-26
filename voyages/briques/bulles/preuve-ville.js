@@ -8,7 +8,7 @@
   const gl = BU.ouvrir(scene);
   if (!gl) { document.body.textContent = 'Il faut WebGL 2.'; return; }
   const R = BU.mousseRendu.creer(), E = BU.estampe, V = BU.vitrail;
-  await BU.images.charger({ fond: window.BU_FOND });
+  await BU.images.charger({ fond: window.BU_FOND, jardin: window.BU_JARDIN });
   await BU.programmesPrets();
 
   let W = 0, H = 0, m = null, ratio = 1;
@@ -18,7 +18,7 @@
     scene.width = Math.round(W * ratio); scene.height = Math.round(H * ratio);
     papier.width = scene.width; papier.height = scene.height; cx.setTransform(ratio, 0, 0, ratio, 0, 0);
     if (!m) return;
-    R.cadrer(W, H, m, colonne()); R.peindreFond(BU.images.fond, m, ratio, window.BU_FOND_FLOU);
+    R.cadrer(W, H, m, colonne()); R.peindreFond(BU.images, m, ratio);
   }
   W = innerWidth; H = innerHeight;
   /* la plaque prend la forme de l'écran ; la ville se calme avant d'être montrée, par tranches */
@@ -185,7 +185,7 @@
     R, E, V, etat, temps, boucle, get m() { return m; },
     manuel(n, dt) { boucle.manuel(true); boucle.pas(dt || 1 / 30, n || 1); },
     point: (x, y) => R.versEcran(x, y), tirer, volet, vitrail, ouvrirMousse, volettoucher,
-    expo(e) { R.expo = e; R.peindreFond(BU.images.fond, m, ratio, window.BU_FOND_FLOU); },
-    vue(x, y, z) { R.vue.cx = x; R.vue.cy = y; R.vue.zoom = z; R.peindreFond(BU.images.fond, m, ratio, window.BU_FOND_FLOU); }
+    expo(e) { R.expo = e; R.peindreFond(BU.images, m, ratio); },
+    vue(x, y, z) { R.vue.cx = x; R.vue.cy = y; R.vue.zoom = z; R.peindreFond(BU.images, m, ratio); }
   };
 })();

@@ -20,7 +20,7 @@
     etoiles: [{ tirs: 3, texte: 'En trois boules' }, { temps: 25, texte: 'En moins de 25 secondes' }],
     blagues: ['Dong. Rien que Dong.'], bravo: 'Le carillon a sonné la vaisselle.',
     solutions: [
-      { nom: 'Dong', tirs: [{ munition: 'boule', x: -.35, angle: 300, inclinaison: 3.9, puissance: .75 }, { munition: 'boule', x: -.1, angle: 165, inclinaison: 6.1, puissance: .75 }] }
+      { nom: 'Dong', tirs: [{ munition: 'boule', x: -.35, angle: 300, inclinaison: 3.9, puissance: .75 }, { munition: 'boule', x: -.1, angle: 165, inclinaison: 6.1, puissance: .75 }, { munition: 'boule', x: .35, angle: 60, inclinaison: 6.3, puissance: .75 }] }
     ]
   });
 })();

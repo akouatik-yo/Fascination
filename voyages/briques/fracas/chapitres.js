@@ -24,8 +24,8 @@
       ['rasoir', P, 'Le bain aux chandelles'], ['ag-lustre', A, 'Le lustre'], ['flottille', P, 'La flottille'], ['arm-docks', S, 'Les docks en toc'], ['ar-lavoir', X, 'La grande lessive']]),
     C('foire', 'La foire', 'foire', 'Tout rebondit, sauf la barbe à papa.',
       { munitions: ['rebond', 'grappe', 'verre'], blocs: ['caoutchouc', 'baudruche'], mecanismes: ['trampoline', 'ballon', 'moulin'], armes: ['lance-confettis'] }, [
-      ['chevalier', P, 'Le chevalier de mauvaise foi'], ['ag-pyramide', A, 'Le chamboule-tout'], ['lune', P, 'Le canard et la lune'], ['manege', P, 'La pêche aux canards'], ['ag-mobile', A, 'Le grand mobile'],
-      ['force', P, 'Le marteau de force'], ['ag-butoirs', A, 'Les butoirs'], ['ballons', P, 'Le marchand de ballons'], ['arm-cyclone', S, 'Les yeux du cyclone'], ['ar-foraine', X, 'La baraque à tout']]),
+      ['chevalier', P, 'Le chevalier de mauvaise foi'], ['ag-pyramide', A, 'La table des fragiles'], ['lune', P, 'Le canard et la lune'], ['manege', P, 'Le tir forain'], ['ag-mobile', A, 'Le grand mobile'],
+      ['force', P, 'Le chamboule-tout'], ['ag-butoirs', A, 'Les butoirs'], ['ballons', P, 'Le marchand de ballons'], ['arm-cyclone', S, 'Les yeux du cyclone'], ['ar-foraine', X, 'La baraque à tout']]),
     C('banquise', 'La banquise', 'banquise', 'Couvre-toi. Et ne lèche rien.',
       { munitions: ['neige', 'bombe'], blocs: ['glace', 'neige'], mecanismes: ['gel', 'glissade', 'fonte'], armes: ['lance-neige'] }, [
       ['curling', P, 'Curling de salon'], ['ag-gel', A, 'Le premier gel'], ['pingouin', P, 'Le pingouin en retard'], ['banquise-pont', P, 'Le gué'], ['ag-patinoire', A, 'La patinoire'],

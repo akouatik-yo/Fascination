@@ -174,6 +174,19 @@
   type('fil-etendoir', 'poteau d’étendoir', 'bois', 'boite', [.2, 3.6, .2], { fixe: true, solidite: Infinity });
   type('bac-bain', 'baignoire sabot', 'ceramique', 'bac', [2.6, .9, 1.6], { fixe: true, solidite: Infinity, paroi: .1, contenu: { eau: .55 }, litres: 150, masseContenu: 40, rond: false });
   type('canard-bain', 'canard de bain', 'plastique', 'boite', [.55, .55, .6], { masse: .8, solidite: 400, frottement: .08 });
-  type('chandelle', 'grosse chandelle', 'cire', 'cylindre', [.34, .75, .34], { role: 'bougie', feu: 1, solidite: 400, masse: .7 });
+  type('chandelle', 'grosse chandelle', 'cire', 'cylindre', [.34, .75, .34], { role: 'bougie', feu: 1, combustible: Infinity, solidite: 400, masse: .7 });
   type('panier-plat', 'panier à linge', 'tissu', 'bac', [2, .7, 1.6], { moelleux: 1, rond: false, paroi: .1, fixe: true, solidite: Infinity });
+})();
+/* chapitre 4 */
+(function () {
+  'use strict';
+  var T = globalThis.FC.types;
+  function type(id, nom, matiere, forme, taille, plus) { var t = { nom: nom, matiere: matiere, forme: forme, taille: taille }; for (var k in plus || {}) t[k] = plus[k]; T[id] = t; }
+  type('cible-foraine', 'cible à ressort', 'metal', 'boite', [.8, .8, .2], { fixe: true, solidite: Infinity, role: 'cible', aimante: 0 });
+  type('boite-conserve', 'boîte à dégommer', 'carton', 'cylindre', [.5, .6, .5], { masse: .6, solidite: 400 });
+  type('nounours', 'gros lot', 'tissu', 'boite', [.6, .8, .5], { masse: 1, solidite: 400 });
+  type('etal', 'étal', 'bois', 'boite', [1.9, .3, .8], { fixe: true, solidite: Infinity });
+  type('trampoline-forain', 'trampoline', 'caoutchouc', 'boite', [1.6, .3, 1.2], { fixe: true, solidite: Infinity, rebond: .92 });
+  type('poteau-foire', 'poteau', 'bois', 'boite', [.2, .9, .2], { fixe: true, solidite: Infinity });
+  type('bache-foraine', 'bâche rayée', 'tissu', 'boite', [2.6, 1.7, .12], { fixe: true, solidite: Infinity });
 })();

@@ -11,10 +11,12 @@
     id: 'ag-cascade', nom: 'La cascade', decor: 'bain', mode: 'agilite',
     phrase: 'Trois escaliers de vaisselle et une flûte qui s’envole. Le plateau, lui, ne s’envole pas.',
     plateau: { z: -.6, rayon: 2.4 }, rail: { demi: 3, vitesse: 2.1 }, visee: { inclinaison: 8, puissance: .75 },
-    munitions: { boule: 9 }, objets: o, liens: [{ id: 'fil', type: 'corde', a: 'h', b: 'bal', pa: [0, .5, 0], pb: [0, -.5, 0], longueur: .15 }, { id: 'attache', type: 'corde', a: 'h', b: 'poids', pa: [0, -.5, 0], pb: [0, .5, 0], longueur: 1.25 }],
-    buts: [{ type: 'casser', objets: c, faut: 8, texte: 'Huit pièces sur dix' }],
+    munitions: { boule: 11 }, objets: o, liens: [{ id: 'fil', type: 'corde', a: 'h', b: 'bal', pa: [0, .5, 0], pb: [0, -.5, 0], longueur: .15 }, { id: 'attache', type: 'corde', a: 'h', b: 'poids', pa: [0, -.5, 0], pb: [0, .5, 0], longueur: 1.25 }],
+    buts: [{ type: 'casser', objets: c, faut: 7, texte: 'Sept pièces sur dix' }],
     etoiles: [{ tirs: 4, texte: 'En quatre boules' }, { temps: 35, texte: 'En moins de 35 secondes' }],
     blagues: ['Il reste une tasse. Elle te regarde de haut.'], bravo: 'Une cascade de porcelaine.',
-    solutions: []
+    solutions: [
+      { nom: 'Les trois marches', tirs: [{ munition: 'boule', x: -1.45, angle: 345, inclinaison: 6.3, puissance: .75 }, { munition: 'boule', x: 0, angle: 195, inclinaison: 12.1, puissance: .75 }, { munition: 'boule', x: 1.45, angle: 45, inclinaison: 9, puissance: .75 }] }
+    ]
   });
 })();

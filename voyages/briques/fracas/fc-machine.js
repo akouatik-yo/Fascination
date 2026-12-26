@@ -901,7 +901,7 @@
       if (t) {
         d.nom = t.z.nom; d.c = t.c; d.id = t.z.id;
         if (d.nom === 'plateau' || d.nom === 'inclinaison' || d.nom === 'puissance') { d.val = M.valeurs[d.nom]; son('prise', { nom: d.nom }); }
-        if (d.nom === 'bim') { P.enfonce = 1; if (M.arme) { M.gachette = true; son('prise', { nom: 'bim' }); } }
+        if (d.nom === 'bim') { P.enfonce = 1; if (M.arme) { M.gachette = M.appui = true; son('prise', { nom: 'bim' }); } }
               } else if (dansPupitre(p.x, p.y)) d.nom = 'rien';
       else {
         d.nom = 'scene';
@@ -980,7 +980,7 @@
       else if (e.key === 'ArrowDown') regler('inclinaison', M.valeurs.inclinaison - f);
       else if (e.key === '+' || e.key === '=') regler('puissance', M.valeurs.puissance + 0.02 * f);
       else if (e.key === '-') regler('puissance', M.valeurs.puissance - 0.02 * f);
-      else if (e.key === ' ' || e.key === 'Enter') { if (M.arme) M.gachette = true; else declencher(); }
+      else if (e.key === ' ' || e.key === 'Enter') { if (M.arme) M.gachette = M.appui = true; else declencher(); }
       else return;
       e.preventDefault();
     }

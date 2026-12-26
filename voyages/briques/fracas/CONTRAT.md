@@ -139,3 +139,8 @@ Buts : `tomber {objet}` (du plateau), `casser`, `toucher`, `compter`… Le plate
 ```
 Ni buts, ni munitions, ni défaite, ni solutions. Essai : `m.arme('bazooka', {inclinaison, x, angle})` à chaque pas tant que la détente est tenue (l'arme gère sa cadence ; sans `x`, le chariot est là où il est ; `angle` pose le plateau) ; `m.reste()` = pièces encore là, `m.total`.
 Limite garantie : **300 pièces** (vise 150 à 280), 16 couples type+taille au plus par salle (dessin par instances) ; pièces simples de préférence (caisse, verre, assiette, boîte, quille, brique…), peu de composées.
+
+### E2 (26/12, après-midi) — Armageddon à vagues
+- `niveau.vagues = [[objets], …]` : quand il reste 20 % (ou 10) des pièces de la vague en cours, la suivante descend du plafond (cinématique puis dynamique), événement `vague {n, sur}`. `m.total` et `m.reste()` comptent les vagues à venir.
+- `FC.effetArmes[arme][matiere]` : multiplicateur de dégâts (absent : 1). Roquette et grenade : souffle réduit, cadences 1,7 s et 1,15 s.
+- Un appui bref sur FEU tire toujours un coup (`J.M.appui`). La platine ne brûle plus.

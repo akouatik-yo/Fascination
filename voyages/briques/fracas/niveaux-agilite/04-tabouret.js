@@ -18,7 +18,7 @@
     etoiles: [{ tirs: 4, texte: 'En quatre boules' }, { temps: 35, texte: 'En moins de 35 secondes' }],
     blagues: ['La coupe est tombée. Elle avait cent ans.'], bravo: 'Trois caisses dehors, la poule n’a rien vu.',
     solutions: [
-      { nom: 'Une par une', tirs: [{ munition: 'boule', x: -1.69, angle: 75, inclinaison: .4, puissance: .75 }, { munition: 'boule', x: 1.69, angle: 15, inclinaison: -1, puissance: .75 }, { munition: 'boule', x: 1.69, angle: 135, inclinaison: -1, puissance: .75 }] }
+      { nom: 'Une par une', tirs: [{ munition: 'boule', x: -1.69, angle: 75, inclinaison: .4, puissance: .75 }, { munition: 'boule', x: 1.69, angle: 15, inclinaison: -1, puissance: .75 }, { munition: 'boule', x: 1.75, angle: 150, inclinaison: 0, puissance: .75 }] }
     ]
   });
 })();

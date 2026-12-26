@@ -452,7 +452,7 @@
   function traiter() {
     const m = J.m, ev = m.evenements; if (!ev || !ev.length) return;
     for (const e of ev) {
-      J.s.evenement(e); grosseChaine(e);
+      J.s.evenement(e); grosseChaine(e); if (e.type === 'vague' && J.s.effets) { J.s.effets.mot('VAGUE ' + e.n + ' / ' + e.sur + ' !', e.x, e.y, e.z, { style: 'or', taille: 1.1, duree: 1, vy: 0 }); if (J.s.secouer) J.s.secouer(.5); }
       if (J.effetsArmes && (e.arme || e.type === 'gobe')) J.effetsArmes.evenement(e);
       FC.son.evenement(e, m);
       if (e.type === 'tic' && e.reste <= 10) FC.son.commande('cran', { nom: 'tic', v: 0 });
@@ -548,14 +548,15 @@
     if (!chrono) return;
     const m = J.m, arm = J.niveau.mode === 'armageddon', v = arm ? m.chrono || 0 : m.restant || 0;
     chrono.b.textContent = (arm ? v : Math.ceil(v)).toFixed(arm ? 1 : 0).replace('.', ',') + ' s';
-    chrono.s.textContent = arm ? Math.max(0, m.but.total - m.but.fait) + ' à virer' : '';
+    const nv = arm && m.niveau.vagues ? m.niveau.vagues.length + 1 : 0;
+    chrono.s.textContent = arm ? Math.max(0, m.but.total - m.but.fait) + ' à virer' + (nv ? ' · vague ' + Math.min(nv, (m.e.vague || 0) + 1) + ' sur ' + nv : '') : '';
   }
   // la détente tenue : l'arme tire à chaque pas, à sa cadence
   function detente() {
-    if (!J.M.gachette || !J.M.arme || enFin || J.m.but.gagne) return;
+    if (!(J.M.gachette || J.M.appui) || !J.M.arme || enFin || J.m.but.gagne) return;
     const avant = J.m.e.armes && J.m.e.armes[J.M.arme];
     J.m.arme(J.M.arme, { inclinaison: J.M.valeurs.inclinaison });
-    if (avant !== J.m.e.armes[J.M.arme]) J.M.recul();
+    if (J.m.e.armes && avant !== J.m.e.armes[J.M.arme]) { J.M.appui = false; J.M.recul(); } // un appui bref tire toujours un coup, même pendant le rechargement
   }
   /* netteté : tant que rien ne casse, l'image est rendue à la pleine définition ; on ne réduit que pendant les grandes casses */
   let agite = 0, sage = 1;
@@ -632,7 +633,7 @@
     avant = performance.now(); requestAnimationFrame(boucle);
     J.pret = true;
   };
-  J.choisirMunition = (id) => { if (J.niveau.mode === 'armageddon') { J.M.armer(id); J.M.gachette = false; return true; } if (!(J.m.stock[id] > 0)) return false; J.M.charger(id); FC.son.commande('charge', { id }); return true; };
+  J.choisirMunition = (id) => { if (J.niveau.mode === 'armageddon') { J.M.armer(id); J.M.gachette = J.M.appui = false; return true; } if (!(J.m.stock[id] > 0)) return false; J.M.charger(id); FC.son.commande('charge', { id }); return true; };
   J.armesDuNiveau = () => { const l = (J.niveau.armes || Object.keys(FC.armes || {})).map((a) => FC.arme(a)).filter((a) => FC.armes[a]); return l.filter((a, i) => l.indexOf(a) === i); };
   J.charger = charger; J.tirer = tirer; J.annuler = annuler; J.fusionner = fusionner;
   J.pause = (b) => { pause = b; };

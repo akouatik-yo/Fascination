@@ -20,7 +20,7 @@
   function tourne(x, z, p, a) { var c = Math.cos(a * RAD), s = Math.sin(a * RAD), dx = x - p.x, dz = z - p.z; return [p.x + dx * c + dz * s, p.z - dx * s + dz * c]; }
   FC.tourne = tourne;
 
-  if (!FC.types._platine) FC.types._platine = { nom: 'plateau', matiere: 'bois', forme: 'disque', taille: [4.8, .4, 4.8], fixe: true, solidite: Infinity };
+  if (!FC.types._platine) FC.types._platine = { ignifuge: true, combustible: Infinity, nom: 'plateau', matiere: 'bois', forme: 'disque', taille: [4.8, .4, 4.8], fixe: true, solidite: Infinity };
   var surRail = FC.surRail = function (n) { return !!n && (n.mode === 'agilite' || n.mode === 'armageddon'); };
   var neufMonde = FC.monde;
   FC.monde = function (niveau, graine) {
@@ -94,10 +94,10 @@
   /* ───────── les armes ───────── */
   FC.AFFUT = { x: 0, y: 1.25, z: 6.1, tube: 1.0 };
   var ARMES = FC.armes = {
-    bazooka: { nom: 'Le Bazooka', cadence: .75, texte: 'Une roquette, un trou. Recul compris.' },
-    grenade: { nom: 'Les Grenades', cadence: .42, texte: 'Elles rebondissent, puis elles réfléchissent.' },
-    mitraillette: { nom: 'La Mitraillette', cadence: .075, texte: 'Tatatata. Elle ne vise pas, elle insiste.' },
-    flammes: { nom: 'Le Lance-flammes', cadence: .09, texte: 'Tout ce qui brûle finit par tomber.', continu: 1 },
+    bazooka: { nom: 'Le Bazooka', cadence: 1.7, texte: 'Brique et bois : oui. Verre : il s’en moque.' },
+    grenade: { nom: 'Les Grenades', cadence: 1.15, texte: 'Métal et bois. Le verre hausse les épaules.' },
+    mitraillette: { nom: 'La Mitraillette', cadence: .12, texte: 'Verre et vaisselle. La brique ricane.' },
+    flammes: { nom: 'Le Lance-flammes', cadence: .09, texte: 'Carton, papier, gâteau. La pierre bâille.', continu: 1 },
     foudre: { nom: 'Le Lance-foudre', cadence: .95, texte: 'Le ciel tombe où tu poses le doigt.' },
     eclairs: { nom: 'Le Lance-éclairs', cadence: .22, texte: 'Ça saute d’une pièce à l’autre.', continu: 1 },
     laser: { nom: 'Le Laser', cadence: .05, texte: 'Traverse tout. Coupe les cordes. Sans bruit.', continu: 1 },
@@ -110,11 +110,27 @@
   var ALIAS = { grenades: 'grenade', mitrailleuse: 'mitraillette', 'lance-flammes': 'flammes', 'lance-mousse': 'mousse', 'lance-confettis': 'confettis', 'lance-neige': 'neige', 'lance-éclairs': 'eclairs', 'lance-foudre': 'foudre', givre: 'neige' };
   FC.arme = function (id) { return ALIAS[id] || id; };
   if (FC.munitions) {
-    var obus = { roquette: { nom: 'roquette', matiere: 'metal', masse: 2.2, rayon: .16, rebond: 0, frottement: .5, portance: 1, fragile: 1, explose: { force: 18, rayon: 1.9 }, couleur: '#d8202c' },
-      grenade: { nom: 'grenade', matiere: 'metal', masse: 1.4, rayon: .17, rebond: .45, frottement: .7, meche: 1.25, explose: { force: 13, rayon: 1.6 }, couleur: '#4f7a35' },
+    var obus = { roquette: { nom: 'roquette', matiere: 'metal', masse: 2.2, rayon: .16, rebond: 0, frottement: .5, portance: 1, fragile: 1, explose: { force: 9.5, rayon: 1.05 }, couleur: '#d8202c' },
+      grenade: { nom: 'grenade', matiere: 'metal', masse: 1.4, rayon: .17, rebond: .45, frottement: .7, meche: 1.25, explose: { force: 9, rayon: 1.15 }, couleur: '#4f7a35' },
       dynamite: { nom: 'dynamite', matiere: 'carton', masse: 2, rayon: .2, rebond: .05, frottement: 1, meche: 1.6, explose: { force: 20, rayon: 2.6 }, couleur: '#c22d22' } };
     for (var k0 in obus) FC.munitions['arme-' + k0] = Object.assign({ id: 'arme-' + k0, arme: 1 }, obus[k0]);
   }
+
+  /* chaque arme a ses matières : au-dessus de 1 elle y excelle, près de 0 elle n'y peut rien (il faut en changer) */
+  var EFFET = FC.effetArmes = {
+    bazooka: { verre: .18, ceramique: .22, papier: .3, gateau: .5, pierre: 1.3, metal: .7, savon: .5 },
+    grenade: { verre: .3, ceramique: .35, papier: .5, pierre: .7, bois: 1.15, metal: 1.3 },
+    mitraillette: { verre: 1.4, ceramique: 1.4, carton: 1, bois: .22, pierre: .04, metal: .12, caoutchouc: .1 },
+    flammes: { bois: 1.3, carton: 2.5, papier: 3, gateau: 1.6, tissu: 2, verre: .06, ceramique: .06, pierre: 0, metal: 0 },
+    foudre: { metal: 2, verre: 1.2, bois: .7, pierre: .3 }, eclairs: { metal: 3, verre: 1, bois: .4, pierre: .1 },
+    laser: { bois: 1.2, verre: .3, pierre: .1 }, dynamite: { pierre: 1.5, verre: .3 }
+  };
+  var fragile0 = P._fragilite;
+  P._fragilite = function (o) { var s = fragile0.call(this, o), T = this._coup && EFFET[this._coup]; if (!T) return s; var k = T[o.matiere]; return k === undefined ? s : s / Math.max(.001, k); };
+  var effet0 = P._effet;
+  P._effet = function (o) { var avant = this._coup; if (typeof o.arme === 'string') this._coup = o.arme; var r = effet0.apply(this, arguments); this._coup = avant; return r; };
+  var sauter0 = P._sauter; // un baril qui saute abîme tout, quelle que soit l'arme qui l'a allumé
+  P._sauter = function (o) { var avant = this._coup; this._coup = null; var r = sauter0.call(this, o); this._coup = avant; return r; };
 
   function cible(a) { return !a.mort && !a.fixe && !a.temoin && !a.projectile && !a.debris; }
   /* coup porté : J comparable à un choc ; assez fort, ça casse ; sinon ça s'use et ça bouge */
@@ -142,7 +158,8 @@
     var b = origine(this, r), h = viseeArme(this, b), t = new Float32Array(40 * 3); for (var i = 0; i < 40; i++) { var k = i / 39; t[i * 3] = b.x + (h.x - b.x) * k; t[i * 3 + 1] = b.y + (h.y - b.y) * k; t[i * 3 + 2] = b.z + (h.z - b.z) * k; } return t;
   };
   /* la détente tenue : à appeler à chaque pas ; l'arme part du chariot, droit devant, à la hauteur demandée */
-  P.arme = function (id, r) {
+  P.arme = function (id, r) { var avant = this._coup; this._coup = FC.arme(id); var t = this._tirArme(id, r); this._coup = avant; return t; };
+  P._tirArme = function (id, r) {
     id = FC.arme(id); var a = ARMES[id], e = this.e; if (!a || this.but.gagne || !this.plateau) return false;
     if (e.t < (e.armes && e.armes[id] || 0) - 1e-6) return false;
     if (!e.armes) e.armes = {};
@@ -174,18 +191,36 @@
       var L2 = this.objets.slice(); for (var u = 0; u < L2.length; u++) { var w = L2[u]; if (w.mort || w.fixe || w.temoin || w.projectile) continue; var near = Math.hypot(w.x - h.x, w.y - h.y, w.z - h.z); if (!w.aspire && near > 1.15) continue; w.aspire = 1; var ax = b.x - w.x, ay = b.y - w.y, az = b.z - w.z, al = Math.hypot(ax, ay, az) || 1; if (al < 1.7) { this._ev('gobe', w.x, w.y, w.z, .6, { id: w.id }); this._retirer(w, 'effet'); continue; } var bd = this.corps.get(w.num); if (!bd) continue; bd.setLinvel({ x: ax / al * 7, y: ay / al * 7 + 1.6, z: az / al * 7 }, true); w.dort = false; } }
     return true;
   };
-  P.reste = function () { var n = 0, L = this.objets, C = this.e.cibles || {}; for (var i = 0; i < L.length; i++) if (!L[i].mort && C[L[i].num]) n++; return n; };
+  P.reste = function () { var n = 0, L = this.objets, C = this.e.cibles || {}; for (var i = 0; i < L.length; i++) if (!L[i].mort && C[L[i].num]) n++; var V = this.niveau.vagues || []; for (i = this.e.vague || 0; i < V.length; i++) n += V[i].length; return n; };
+  function debout(m) { var n = 0, L = m.objets, C = m.e.cibles || {}; for (var i = 0; i < L.length; i++) if (!L[i].mort && C[L[i].num]) n++; return n; }
+  /* quand le plateau est presque vide, la montagne suivante descend du plafond, posée en douceur */
+  FC.CHUTE = { haut: 5, duree: 1.7 };
+  function pasVagues(m) {
+    var e = m.e, V = m.niveau.vagues, i, o, b, R = g.RAPIER; if (!V) return;
+    var D = e.descente;
+    if (D) { D.t += DT; var k = Math.min(1, D.t / FC.CHUTE.duree), dy = FC.CHUTE.haut * (1 - k) * (1 - k);
+      for (i = 0; i < D.pieces.length; i++) { var q = D.pieces[i]; o = m.parNum.get(q.n); if (!o || o.mort) continue; b = m.corps.get(o.num); if (!b) continue; o.y = q.y + dy; b.setTranslation({ x: o.x, y: o.y, z: o.z }, true); if (k >= 1 && !o.fixe) { b.setBodyType(R.RigidBodyType.Dynamic, true); b.setLinvel({ x: 0, y: 0, z: 0 }, true); } }
+      if (k >= 1) e.descente = null; return; }
+    if (e.vague >= V.length || debout(m) > e.seuil) return;
+    var liste = V[e.vague], pieces = [];
+    for (i = 0; i < liste.length; i++) { var def = {}, c; for (c in liste[i]) def[c] = liste[i][c]; def.id = 'v' + e.vague + '-' + i; o = m._creer(def); b = m.corps.get(o.num);
+      var at = tourne(o.x, o.z, m.plateau, e.angle); o.x = o.x0 = at[0]; o.z = o.z0 = at[1]; var a = e.angle * RAD / 2, cs = Math.cos(a), sn = Math.sin(a), X = o.qx, Y = o.qy, Z = o.qz, W = o.qw; o.qx = o.qx0 = cs * X + sn * Z; o.qy = o.qy0 = cs * Y + sn * W; o.qz = o.qz0 = cs * Z - sn * X; o.qw = o.qw0 = cs * W - sn * Y; b.setRotation({ x: o.qx, y: o.qy, z: o.qz, w: o.qw }, false);
+      pieces.push({ n: o.num, y: o.y }); o.y = o.y0 = o.y + FC.CHUTE.haut; if (!o.fixe) b.setBodyType(R.RigidBodyType.KinematicPositionBased, true); b.setTranslation({ x: o.x, y: o.y, z: o.z }, true); e.cibles[o.num] = 1; }
+    e.seuil = Math.max(10, Math.round(liste.length * .2)); e.vague++; e.descente = { t: 0, pieces: pieces }; m._solides();
+    m._ev('vague', m.plateau.x, 1.9, m.plateau.z + 1, 1, { n: e.vague + 1, sur: V.length + 1 });
+  }
 
   function pasArmes(m) {
     var e = m.e, L = m.objets, i, o;
     if (e.n % 6 !== 0) return;
     for (i = 0; i < L.length; i++) { o = L[i]; if (o.mort) continue; if (o.arme && o.projectile && e.t - o.ne > 5) m._retirer(o, 'effet'); else if (o.feu > .4 && !o.fixe && !o.temoin && !o.debris && !o.projectile) m._abime(o, m._fragilite(o) * .035, o.x, o.y, o.z, 0, 1, 0, 0); }
   }
+  var g = typeof globalThis !== 'undefined' ? globalThis : this;
   function jugerArmes(m) {
     var b = m.but, total = m.total || 1, fait = total - m.reste(), part = m.niveau.part || .92, faut = Math.ceil(total * part);
     b.fait = fait; b.total = faut; b.liste = [{ texte: 'Vide le plateau', fait: fait >= faut, progres: Math.min(1, fait / faut) }];
     m.chrono = e0(m);
-    if (!b.gagne && fait >= faut) { b.gagne = true; var t = m.niveau.temps || { or: 45, argent: 75, bronze: 120 }; m.e.tFin = m.e.t; m.chrono = e0(m); m.etoiles = m.chrono <= t.or ? 3 : m.chrono <= t.argent ? 2 : 1; m._ev('gagne', 0, 1.5, 0, 1, {}); }
+    if (!b.gagne && fait >= faut && (m.e.vague || 0) >= (m.niveau.vagues || []).length) { b.gagne = true; var t = m.niveau.temps || { or: 45, argent: 75, bronze: 120 }; m.e.tFin = m.e.t; m.chrono = e0(m); m.etoiles = m.chrono <= t.or ? 3 : m.chrono <= t.argent ? 2 : 1; m._ev('gagne', 0, 1.5, 0, 1, {}); }
   }
   function e0(m) { var e = m.e; return e.t0 === undefined ? 0 : (e.tFin !== undefined ? e.tFin : e.t) - e.t0; }
   P._juger = function (dt) { if (this.niveau.mode === 'armageddon') return jugerArmes(this); return juger0.call(this, dt); };
@@ -197,8 +232,8 @@
       m.canon = function (p, i) { return origine(m, { inclinaison: i, x: 0 }); }; var k; for (k in m.reglages) m.canon[k] = m.reglages[k];
       if (m.plateau.angle) m.poserAngle(m.plateau.angle);
       pasRail(m);
-      if (m.niveau.mode === 'armageddon') { var C = m.e.cibles = {}, n = 0; for (var i = 0; i < m.objets.length; i++) { var o = m.objets[i]; if (!o.fixe && !o.temoin && !o.debris) { C[o.num] = 1; n++; } } m.total = n; m.chrono = 0; }
+      if (m.niveau.mode === 'armageddon') { var C = m.e.cibles = {}, n = 0; for (var i = 0; i < m.objets.length; i++) { var o = m.objets[i]; if (!o.fixe && !o.temoin && !o.debris) { C[o.num] = 1; n++; } } m.e.vague = 0; m.e.descente = null; m.e.seuil = Math.max(10, Math.round(n * .2)); (m.niveau.vagues || []).forEach(function (v) { n += v.length; }); m.total = n; m.chrono = 0; }
     },
-    pas: function (m) { if (!surRail(m.niveau)) return; pasRail(m); if (m.niveau.mode === 'armageddon') pasArmes(m); }
+    pas: function (m) { if (!surRail(m.niveau)) return; pasRail(m); if (m.niveau.mode === 'armageddon') { pasArmes(m); pasVagues(m); } }
   });
 })();

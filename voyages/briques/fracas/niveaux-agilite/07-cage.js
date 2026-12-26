@@ -18,6 +18,8 @@
     buts: [{ type: 'casser', objets: c, faut: 3, texte: 'Trois pièces sur quatre' }],
     etoiles: [{ tirs: 3, texte: 'En trois boules' }, { temps: 30, texte: 'En moins de 30 secondes' }],
     blagues: ['Le vase fait le malin derrière ses barreaux.'], bravo: 'Évasion spectaculaire. En morceaux.',
-    solutions: []
+    solutions: [
+      { nom: 'La porte dérobée', tirs: [{ munition: 'boule', x: 0, angle: 0, inclinaison: 2.2, puissance: .75 }] }
+    ]
   });
 })();

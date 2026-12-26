@@ -13,6 +13,8 @@
       /* une tour : des types empilés, [type, hauteur] */
       tour: function (r, a, y, liste) { var h = y; liste.forEach(function (e) { B.pol(e[0], r, a, h, e[2] ? Object.assign({ ry: a }, e[2]) : { ry: a }); h += e[1]; }); return h; }
     };
+    /* une vague : bâtie de la même façon, elle descendra du plafond quand le plateau sera presque vide */
+    B.vagues = []; B.vague = function (batir) { var W = FC.disque(); batir(W); W.objets.forEach(function (d) { delete d.id; }); B.vagues.push(W.objets); };
     return B;
   };
 })();

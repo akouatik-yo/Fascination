@@ -946,6 +946,81 @@ function materiauPlaneteTexturee(c, t) {
  }`,
   });
 }
+/* La Terre du Système solaire, accordée à celle de la page « La Terre sous cloche » où mène la plongée : fonds marins
+   (du turquoise des plateaux au bleu nuit des fosses), relief éclairé par le vrai Soleil, nuages qui portent leur ombre,
+   fine atmosphère. (Les aurores gardent materiauPlaneteTexturee.) */
+function materiauTerre(t) {
+  return new THREE.ShaderMaterial({
+    uniforms: {
+      uTime: { value: 0 },
+      uSunDirection: { value: new THREE.Vector3(1, 0.3, 1) },
+      albedo: { value: t("earth") },
+      night: { value: t("night") },
+      cloud: { value: t("clouds") },
+      relief: { value: t("relief") },
+    },
+    vertexShader: `
+ varying vec2 st;varying vec3 vn,wp,ve;
+ void main(){st=uv;mat3 m=mat3(modelMatrix);vn=normalize(m*normal);ve=m*vec3(position.z,0.,-position.x);vec4 w=modelMatrix*vec4(position,1.);wp=w.xyz;gl_Position=projectionMatrix*viewMatrix*w;}`,
+    fragmentShader: `
+ uniform sampler2D albedo,night,cloud,relief;uniform float uTime;uniform vec3 uSunDirection;varying vec2 st;varying vec3 vn,wp,ve;
+ void main(){
+ vec3 N=normalize(vn),V=normalize(cameraPosition-wp),L=normalize(uSunDirection);
+ vec3 E=normalize(ve+vec3(1e-6)),P=cross(N,E);
+ float cl=max(.12,sin(st.y*3.14159265)),mu=clamp(dot(N,V),0.,1.),d=dot(N,L),dawn=smoothstep(-.13,.2,d);
+ vec3 al=texture2D(albedo,st).rgb;
+ float h=texture2D(relief,st).r-.502,sea=smoothstep(.03,.12,al.b-al.r)*(1.-smoothstep(.02,.05,h));
+ // pente du terrain : le relief accroche la lumière, surtout au bord du jour
+ vec2 q=vec2(.0009,.0012);
+ vec2 g=vec2(texture2D(relief,st+vec2(q.x,0.)).r-texture2D(relief,st-vec2(q.x,0.)).r,texture2D(relief,st+vec2(0.,q.y)).r-texture2D(relief,st-vec2(0.,q.y)).r);
+ vec3 R=normalize(N-(E*g.x/cl+P*g.y)*mix(3.2,.9,sea));
+ float jour=pow(max(0.,dot(R,L)*.94+.06*d),.72)*smoothstep(-.03,.12,d);
+ vec3 terre=pow(al,vec3(1.12));
+ terre=max(mix(vec3(dot(terre,vec3(.3,.59,.11))),terre,1.28),0.)*(1.-.12*smoothstep(.25,.45,h)*(1.-smoothstep(.5,.7,al.b)));
+ float fond=clamp(-h*2.,0.,1.);
+ vec3 mer=mix(vec3(.08,.39,.49),vec3(.045,.25,.47),smoothstep(.03,.24,fond));
+ mer=mix(mer,vec3(.022,.115,.30),smoothstep(.22,.66,fond));
+ vec3 c=mix(terre,mer,sea)*(mix(.09,.05,sea)+jour*1.1);
+ vec3 H=normalize(L+V);
+ c+=vec3(1.,.9,.72)*sea*dawn*(pow(max(0.,dot(N,H)),260.)*.42+pow(max(0.,dot(N,H)),28.)*.10);
+ // nuages : ombre portée du côté opposé au Soleil, dessous plus gris
+ vec2 cp=st+vec2(uTime*.0008,0.),so=vec2(dot(L,E)/cl,dot(L,P))*.0034;
+ float n=smoothstep(.12,.84,texture2D(cloud,cp).r),ombre=smoothstep(.12,.84,texture2D(cloud,cp+so).r);
+ c*=1.-ombre*.42*(1.-n);
+ c=mix(c,vec3(.93,.96,1.)*(.03+pow(max(0.,d),.6)*(1.1-.22*ombre)),n*.86);
+ c+=pow(texture2D(night,st).rgb,vec3(1.2))*vec3(1.6,1.08,.55)*(1.-dawn)*(1.-n*.6);
+ float bord=1.-mu;
+ c+=vec3(.20,.48,1.)*(pow(bord,3.2)*.62+.035)*dawn;
+ c+=vec3(.05,.10,.22)*pow(bord,3.)*(1.-dawn)*.5;
+ c+=vec3(1.,.42,.14)*exp(-abs(d)*15.)*pow(bord,3.)*.7;
+ // limbe fondu dans la lueur de l'air (materiauAirTerre) sur un ou deux pixels
+ c=mix(vec3(.24,.42,.66)*(.06+.94*dawn),c,smoothstep(0.,1.6*fwidth(mu)+1e-4,mu));
+ gl_FragColor=vec4(c,1.);
+ }`,
+  });
+}
+// la lueur de l'air au-delà du bord du globe : la plus vive contre lui, nulle au bord de la coquille
+function materiauAirTerre(echelle) {
+  return new THREE.ShaderMaterial({
+    transparent: true,
+    depthWrite: false,
+    side: THREE.BackSide,
+    blending: THREE.AdditiveBlending,
+    uniforms: { uSunDirection: { value: new THREE.Vector3(1, 0, 0) } },
+    vertexShader: `
+ varying vec3 vN,vW;
+ void main(){vN=normalize(mat3(modelMatrix)*normal);vec4 w=modelMatrix*vec4(position,1.);vW=w.xyz;gl_Position=projectionMatrix*viewMatrix*w;}`,
+    fragmentShader: `
+ uniform vec3 uSunDirection;varying vec3 vN,vW;
+ void main(){
+ vec3 N=normalize(vN),V=normalize(cameraPosition-vW);
+ float a=clamp(abs(dot(N,V))/${Math.sqrt(1 - 1 / echelle ** 2).toFixed(4)},0.,1.),d=dot(N,normalize(uSunDirection));
+ float jour=smoothstep(-.28,.4,d);
+ vec3 c=mix(vec3(.10,.16,.42),vec3(.36,.66,1.),jour)+vec3(.9,.36,.1)*exp(-d*d*30.)*.4;
+ gl_FragColor=vec4(c,a*a*a*(.05+.6*jour));
+ }`,
+  });
+}
 function cacheTexturesPlanetes() {
   const c = new Map();
   return {
@@ -1175,7 +1250,9 @@ class FabriqueAstres {
     ((A.name = t.id), (A.userData.bodyId = t.id));
     const n = rayonAffiche(t),
       p = this.quality === "tablet" ? this.sphereTablet : this.sphereHigh,
-      l = aCarte(t.id)
+      l = t.id === "earth"
+        ? materiauTerre(this.textures.get)
+        : aCarte(t.id)
         ? materiauPlaneteTexturee(t.id, this.textures.get)
         : t.kind === "star"
           ? this.createStarMaterial(t)
@@ -1191,8 +1268,9 @@ class FabriqueAstres {
       A.add(u),
       t.hasAtmosphere && t.kind !== "star")
     ) {
-      const o = new THREE.Mesh(p, this.createAtmosphereMaterial(t));
-      (o.scale.setScalar(n * 1.045), (o.userData.bodyId = t.id), (o.renderOrder = 3), A.add(o));
+      const ici = t.id === "earth",
+        o = new THREE.Mesh(p, ici ? materiauAirTerre(1.03) : this.createAtmosphereMaterial(t));
+      (o.scale.setScalar(n * (ici ? 1.03 : 1.045)), (o.userData.bodyId = t.id), (o.renderOrder = 3), A.add(o));
     }
     if (t.hasRings) {
       const o = y2(t, t.ringInnerKm ?? t.radiusKm * 1.2),
@@ -1645,6 +1723,56 @@ function CV(c) {
 }
 const vg = 1495978707e-1;
 const m2 = 864e5;
+/* Où la page Terre s'ouvre : même face, même Soleil, même axe penché, pour que la planète touchée soit celle où l'on
+   arrive. `openingLon` et l'axe de 23,44° viennent de briques/terre/src/engine.ts : à garder pareils (sinon le fondu
+   passe seulement d'un continent à un autre). Repère du globe : celui des textures (x = méridien 0, y = pôle Nord). */
+function vueTerre(date) {
+  const temps = Astronomy.MakeTime(date),
+    deg = Math.PI / 180,
+    dir = (lat, lon) => new THREE.Vector3(Math.cos(lat) * Math.cos(lon), Math.sin(lat), -Math.cos(lat) * Math.sin(lon)),
+    sous = (astre) => {
+      const v = Astronomy.RotateVector(Astronomy.Rotation_EQJ_EQD(temps), Astronomy.GeoVector(astre, temps, true)),
+        s = Astronomy.SphereFromVector(v);
+      return { lat: s.lat * deg, lon: (s.lon - Astronomy.SiderealTime(temps) * 15) * deg, d: s.dist };
+    },
+    base = (lat, lon) => {
+      const haut = dir(lat, lon),
+        est = new THREE.Vector3(-Math.sin(lon), 0, -Math.cos(lon)),
+        nord = new THREE.Vector3().crossVectors(haut, est),
+        c = Math.cos(-23.44 * deg),
+        s = Math.sin(-23.44 * deg);
+      return [
+        est.clone().multiplyScalar(c).addScaledVector(nord, -s),
+        nord.clone().multiplyScalar(c).addScaledVector(est, s),
+        haut,
+      ];
+    },
+    soleil = sous(Astronomy.Body.Sun),
+    lune = sous(Astronomy.Body.Moon),
+    ml = dir(lune.lat, lune.lon).multiplyScalar(((lune.d * 149597870.7) / 6371) * (2.05 / 60.3));
+  let choix = 0,
+    note = -1e9;
+  for (const cote of [1, -1])
+    for (let e = 34; e <= 100; e += 6) {
+      const lon = soleil.lon + cote * e * deg,
+        [x, y] = base(26 * deg, lon),
+        px = ml.dot(x),
+        py = ml.dot(y),
+        s =
+          -Math.abs(e - 50) * 0.012 +
+          (cote > 0 ? 0.15 : 0) +
+          Math.min(Math.abs(px), 1.75) * 2 -
+          Math.max(0, Math.abs(py) - 0.85) * 2 -
+          (px < 0 && py > 0.4 ? 0.4 : 0);
+      s > note && ((note = s), (choix = lon));
+    }
+  const b = base(26 * deg, choix);
+  return {
+    // passe du globe à la caméra (droite, haut, vers l'œil)
+    versCamera: new THREE.Matrix4().makeBasis(...b).transpose(),
+    soleil: dir(soleil.lat, soleil.lon),
+  };
+}
 class SceneSysteme {
   dprMultiplier = 0.95;
   systemId;
@@ -1899,16 +2027,101 @@ class SceneSysteme {
       for (; o && !o.userData.bodyId;) o = o.parent;
       if (o?.userData.bodyId) {
         const id = String(o.userData.bodyId);
+        // seconde touche sur la Terre déjà approchée : la page « La Terre sous cloche »
+        if (id === "earth" && TERRE.disponible && this.systemId === "solar" && this.view === "body" && this.selectedId === id)
+          this.demande = { id: "terre", date: this.date.toISOString() };
         // seconde touche sur le Soleil déjà approché : on plonge dedans (Hélios)
-        if (id === "star-g" && this.systemId === "solar" && this.view === "body" && this.selectedId === id)
+        else if (id === "star-g" && this.systemId === "solar" && this.view === "body" && this.selectedId === id)
           this.demande = { id: "soleil", options: [["date", this.date.toISOString()]] };
         else this.selectBody(id);
         return;
       }
     }
   }
+  /* La chute vers la Terre et son retour (asteria-terre.js). v : { sens 1 aller, 0 garder, -1 rendre ; duree (ms) ;
+     rayon (pixels de l'écran) à atteindre ; date } ou null. Le temps du Système solaire s'arrête pendant ce trajet. */
+  plongee(v) {
+    const avant = this.trajet;
+    if (!v) return void (this.trajet = undefined);
+    const terre = this.records.get("earth");
+    if (this.selectedId !== "earth" || this.view !== "body") this.selectBody("earth");
+    this.crossing = undefined;
+    this.trajet = {
+      ...v,
+      t0: performance.now(),
+      vue: vueTerre(new Date(v.date)),
+      depart: v.sens < 0 && avant ? avant.r : 0,
+      poids: v.sens < 0 && avant ? avant.w : 1,
+      cale: false,
+      foyer: this.currentFocus.clone(),
+    };
+    terre.group.scale.setScalar(1);
+    if (v.sens === 0) this.currentFocus.copy(terre.world);
+  }
+  // place la caméra et tourne le globe selon le trajet ; rend de quoi remettre le globe comme il était
+  suivreTrajet() {
+    const v = this.trajet,
+      terre = this.records.get("earth"),
+      R = rayonAffiche(terre.def),
+      borne01 = (x) => borne(x, 0, 1),
+      doux = (x) => x * x * (3 - 2 * x),
+      ms = performance.now() - v.t0,
+      u = borne01(ms / v.duree),
+      k = this.canvas.clientHeight / 2 / Math.tan((this.camera.fov * Math.PI) / 360),
+      rayon = (d) => k / Math.sqrt(Math.max(1e-3, (d / R) ** 2 - 1)),
+      naturel = rayon(this.currentDistance);
+    let r = v.rayon,
+      w = 1,
+      f = 1;
+    if (v.sens > 0) {
+      // un pas en arrière, puis la chute ; elle finit encore en mouvement, la page la prolonge (asteria-terre.js)
+      const recul = MOUVEMENT_REDUIT ? naturel : Math.min(naturel, v.rayon * 0.62),
+        a = 0.35,
+        x = borne01((u - a) / (1 - a));
+      r =
+        u < a
+          ? naturel * Math.pow(recul / naturel, doux(u / a))
+          : recul * Math.pow(v.rayon / recul, x * x * (3 - 2 * x) + 0.357 * x * x * (x - 1));
+      w = doux(borne01(u / 0.8));
+      f = doux(borne01(u / 0.4));
+    } else if (v.sens < 0) {
+      r = (v.depart || v.rayon) * Math.pow(naturel / (v.depart || v.rayon), doux(u));
+      w = (1 - doux(u)) * v.poids;
+    }
+    ((v.r = r), (v.w = w));
+    const foyer = v.foyer.clone().lerp(terre.world, v.sens > 0 ? f : 1),
+      dist = R * Math.sqrt(1 + (k / r) ** 2);
+    this.camera.position.sub(this.currentFocus).setLength(dist).add(foyer);
+    (v.sens <= 0 || f >= 1) && this.currentFocus.copy(terre.world);
+    this.camera.lookAt(foyer);
+    this.camera.updateMatrixWorld(true);
+    // le globe présente la face où la page s'ouvrira
+    const s = terre.surface,
+      vers = new THREE.Matrix4().extractRotation(this.camera.matrixWorld).multiply(v.vue.versCamera),
+      parent = terre.group.getWorldQuaternion(new THREE.Quaternion()).invert(),
+      cible = parent.multiply(new THREE.Quaternion().setFromRotationMatrix(vers));
+    if (v.sens <= 0 && !v.cale) {
+      // au retour, sa rotation ordinaire repart de la même face
+      v.cale = true;
+      s.rotation.set(0, 2 * Math.atan2(cible.y, cible.w), 0);
+    }
+    const repos = s.quaternion.clone(),
+      soleil = v.vue.soleil.clone().transformDirection(vers);
+    s.quaternion.slerp(cible, w);
+    const vrais = [];
+    terre.group.children.forEach((o) => {
+      const l = o.material?.uniforms?.uSunDirection;
+      l && (vrais.push([l.value, l.value.clone()]), l.value.lerp(soleil, w).normalize());
+    });
+    terre.group.updateMatrixWorld(true);
+    return () => {
+      s.quaternion.copy(repos);
+      vrais.forEach(([l, x]) => l.copy(x));
+    };
+  }
   setOption(t, A) {
-    if (t === "plonger") this.demande = { id: "soleil", options: [["date", this.date.toISOString()]] };
+    if (t === "plongerTerre") this.demande = { id: "terre", date: this.date.toISOString() };
+    else if (t === "plonger") this.demande = { id: "soleil", options: [["date", this.date.toISOString()]] };
     else if (t === "playing" && typeof A == "boolean") this.playing = A;
     else if (t === "speed" && typeof A == "number") this.speedDaysPerSecond = borne(A, 0, 1e3);
     else if (t === "resetTime")
@@ -1963,6 +2176,7 @@ class SceneSysteme {
   }
   update(t, A, n) {
     (this.playing &&
+      !this.trajet &&
       ((this.date = new Date(this.date.getTime() + t * this.speedDaysPerSecond * m2)),
       (this.ephemerisAccumulator += t),
       this.ephemerisAccumulator >= 1 / 15 && ((this.ephemerisAccumulator = 0), this.updateEphemerides())),
@@ -2030,6 +2244,7 @@ class SceneSysteme {
     ),
       this.camera.lookAt(this.currentFocus),
       this.camera.updateMatrixWorld(true));
+    const remettre = this.trajet && this.suivreTrajet();
     for (const i of this.surfaceMaterials) i.uniforms.uTime.value = A;
     for (const i of this.atmosphereMaterials) i.uniforms.uTime && (i.uniforms.uTime.value = A);
     for (const i of this.ringMaterials) i.uniforms.uTime.value = A;
@@ -2044,6 +2259,7 @@ class SceneSysteme {
     const res = n.getDrawingBufferSize(this.tmpRes || (this.tmpRes = new THREE.Vector2()));
     (this.root.traverse((o) => o.material?.uniforms?.uRes && o.material.uniforms.uRes.value.copy(res)),
       n.render(this.scene, this.camera));
+    remettre && remettre();
   }
   updateLabels() {
     const t = [],

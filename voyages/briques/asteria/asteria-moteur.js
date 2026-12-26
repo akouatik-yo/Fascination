@@ -145,7 +145,9 @@ const DESTINATIONS_PRINCIPALES = [
     title: "Le Système solaire",
     shortTitle: "Système solaire",
     subtitle: "Du Soleil aux planètes et à leurs lunes, à la date du jour",
-    gestureHint: "Touche un astre pour l’approcher • Glisse pour orbiter • Pince pour zoomer • Touche le Soleil une seconde fois pour plonger dedans",
+    gestureHint:
+      "Touche un astre pour l’approcher • Glisse pour orbiter • Pince pour zoomer • Touche le Soleil " +
+      (TERRE.disponible ? "ou la Terre une seconde fois pour y plonger" : "une seconde fois pour plonger dedans"),
     gestureShort: "Touche : visiter",
     accent: "#fcd34d",
     group: "system",
@@ -369,7 +371,10 @@ function creerMoteur(c, t, A) {
     W = 0,
     m = 0,
     U = false,
-    V;
+    V,
+    dort = false, // la page Terre est ouverte (ou se prépare) : plus aucun dessin
+    fin = 0, // définition imposée à la dernière image avant de dormir
+    dernierGeste = 0;
   const J = new SonNappe(),
     C = new THREE.Scene(),
     y = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 2),
@@ -396,7 +401,7 @@ function creerMoteur(c, t, A) {
     })[f] ?? 0.36;
   function E() {
     ((o = c.clientWidth), (i = c.clientHeight));
-    let f = Math.min(
+    let f = fin || Math.min(
       u.getEffectiveDpr(),
       Math.sqrt((l === "high" ? 6e6 : l === "tablet" ? 83e4 : 24e5) / (o * i)),
     );
@@ -462,6 +467,7 @@ function creerMoteur(c, t, A) {
   // une scène peut demander d'aller ailleurs (touche sur le Soleil, bouton Plonger, Remonter) : { id, options: [[clé, valeur]…] }
   function demander(dem) {
     if (!dem) return;
+    if (dem.id === "terre") return TERRE.plonger(dem.date);
     Q(dem.id);
     const sc = (d || g).ctrl;
     for (const [k, v] of dem.options || []) sc.setOption(k, v);
@@ -547,7 +553,39 @@ function creerMoteur(c, t, A) {
       }
     }
   }
+  // la plongée vers la Terre (asteria-terre.js) : ce que le moteur fait pour elle
+  TERRE.relier({
+    toile: n.domElement,
+    reduit: () => MOUVEMENT_REDUIT,
+    // la scène tombe vers la planète (sens 1), la garde de près (0) ou la rend (-1) ; null : la scène redevient elle-même
+    chute(v) {
+      if (v && v.sens === 1) {
+        ((O = false), (I = true), (b = 1), (W = 0), (U = false), (m = 0), d?.dispose(), (d = null));
+        J.dormir();
+      }
+      g.ctrl.plongee?.(v);
+      T = 0;
+    },
+    // une dernière image, assez fine pour être agrandie `k` fois, puis plus rien ne tourne
+    figer(k) {
+      fin = Math.min(2.5, (window.devicePixelRatio || 1) * k, Math.sqrt(3e6 / (o * i)));
+      E();
+      fin = 0;
+      (R(g), (g.dirty = false), (K.a.value = g.rt.texture), (K.b.value = g.rt.texture), n.render(C, y));
+      dort = true;
+      cancelAnimationFrame(V);
+      verrouEveil?.release().catch(() => {});
+    },
+    reveiller(date) {
+      J.reveiller();
+      if (g.id === "solar") g.ctrl.setOption("date", date);
+      if (!dort) return;
+      ((dort = false), (j = 0), (T = 0), E(), cancelAnimationFrame(V), at(performance.now()));
+      veiller();
+    },
+  });
   function at(f) {
+    if (dort) return;
     V = requestAnimationFrame(at);
     let ct = j ? Math.min(1, (f - j) / 1e3) : 0;
     if (((j = f), document.hidden)) {
@@ -615,6 +653,7 @@ function creerMoteur(c, t, A) {
         J.tint(H / DUREE_VOYAGE, m),
         J.gonfler(g.ctrl.sonEclat || 0),
         majMedia(),
+        TERRE.approche(!O && !d && g.id === "solar" && g.ctrl.view === "body" && g.ctrl.selectedId === "earth", f - dernierGeste, g.ctrl.date?.toISOString()),
         t({
           blend: m,
           id: g.id,
@@ -678,10 +717,11 @@ function creerMoteur(c, t, A) {
     media.etat(I ? "playing" : "paused");
   };
   const h = () => {
+    dernierGeste = performance.now();
     (I || (p = performance.now() + 850), (W = B + 9), (T = 0), veiller());
   };
   document.addEventListener("visibilitychange", () => {
-    ((j = 0), J.setMuted(document.hidden || !I), (T = 0), document.hidden || veiller());
+    ((j = 0), J.setMuted(document.hidden || !I), (T = 0), document.hidden || dort || veiller());
   });
   const tt = gestesSurCanevas(n.domElement, {
       onDrag: (...f) => {
@@ -703,7 +743,12 @@ function creerMoteur(c, t, A) {
       },
       onInteract: h,
     }),
-    kt = new ResizeObserver(E);
+    // endormi, on ne redessine que si la toile est encore visible dans le hublot
+    kt = new ResizeObserver(() => {
+      E();
+      TERRE.redimensionner();
+      if (dort && TERRE.phase !== "ouverte") (R(g), n.render(C, y));
+    });
   return (
     kt.observe(c),
     E(),

@@ -169,8 +169,23 @@ class SonNappe {
   gonfler(v) {
     this.gonflement = Math.max(0, Math.min(1, +v || 0));
   }
+  // la page Terre a son propre son : la nappe s'éteint en fondu, puis le contexte s'arrête
+  dormir() {
+    this.setMuted(true);
+    this.endormi = true;
+    clearTimeout(this.arret);
+    this.arret = setTimeout(() => this.endormi && this.ctx?.suspend().catch(() => {}), 5000);
+  }
+  reveiller() {
+    if (!this.endormi) return;
+    this.endormi = false;
+    clearTimeout(this.arret);
+    this.ctx?.state === "suspended" && this.ctx.resume().catch(() => {});
+    this.setMuted(false);
+  }
   setMuted(t) {
-    !this.ctx ||
+    this.endormi ||
+      !this.ctx ||
       !this.master ||
       this.muted === t ||
       ((this.muted = t),

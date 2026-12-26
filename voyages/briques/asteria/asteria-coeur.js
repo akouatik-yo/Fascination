@@ -485,6 +485,7 @@ const IMAGES_CIEL = Object.assign({
   "../sky/clouds.webp": IMG_CARTE_TERRE_NUAGES,
   "../sky/cluster.webp": IMG_PHOTO_NGC3603,
   "../sky/earth.webp": IMG_CARTE_TERRE,
+  "../sky/relief.webp": IMG_CARTE_TERRE_RELIEF,
   "../sky/jupiter.webp": IMG_CARTE_JUPITER,
   "../sky/lagoon.webp": IMG_PHOTO_LAGUNE,
   "../sky/m104.webp": IMG_PHOTO_M104,

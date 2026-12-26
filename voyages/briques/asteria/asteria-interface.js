@@ -330,6 +330,11 @@ const SOURCES_GENERALES = [
         credit: "Solar System Scope, CC BY 4.0",
         lien: "www.solarsystemscope.com/textures/",
       },
+      {
+        nom: "Relief et fonds marins de la Terre",
+        credit: "Terrain Tiles « Terrarium » (Mapzen, AWS Open Data), d’après SRTM et GMTED2010 (USGS, NASA) et ETOPO1 (NOAA)",
+        lien: "registry.opendata.aws/terrain-tiles/",
+      },
     ],
     pied: "Cartes réduites ou réencodées en WebP.",
   },
@@ -1074,6 +1079,16 @@ const PanneauScene = ({ activeScene: c, telemetry: t, onCommand: A }) => {
                 onClick: () => A("plonger", true),
                 children: [h(ICONES_UI["zap"], {}), "Plonger dans le Soleil"],
               }),
+            TERRE.disponible &&
+              t.solar.systemId === "solar" &&
+              t.solar.selectedBodyId === "earth" &&
+              h(Puce, {
+                titre: "Plonger vers la Terre vivante",
+                actif: true,
+                ton: "ambre",
+                onClick: () => A("plongerTerre", true),
+                children: [h(ICONES_UI["zap"], {}), "Plonger vers la Terre"],
+              }),
             h(Puce, {
               titre: "Changer le mode d’échelle",
               onClick: () => A("scaleMode", t.solar?.scaleMode === "compressed" ? "linear" : "compressed"),
@@ -1753,7 +1768,8 @@ function Console() {
                                   ...moteur,
                                   // la plongée quitte le Voyage : on note l'instant pour le reprendre
                                   cmd: (k, v) => {
-                                    k === "plonger" && voyage && changer("reprise")(sortie.time);
+                                    (k === "plonger" || k === "plongerTerre") && voyage && changer("reprise")(sortie.time);
+                                    k === "plongerTerre" && fermer();
                                     moteur.cmd(k, v);
                                   },
                                 },
@@ -2014,6 +2030,7 @@ function demarrer() {
   // le retour (Android, languette de la boutique) ferme d'abord le panneau ouvert, puis sort de la contemplation
   if (window.SOCLE && window.SOCLE.retour) {
     window.SOCLE.retour.ajouter(() => {
+      if (TERRE.reculer()) return true;
       if (etat.panneau) { changer("panneau")(""); return true; }
       if (etat.sortie && etat.sortie.id === "soleil" && etat.moteur) { etat.moteur.cmd("remonter", true); return true; }
       if (etat.contemplation) { changer("contemplation")(false); return true; }
@@ -2033,7 +2050,7 @@ function demarrer() {
     changer("sansWebgl")(true);
   }
   document.addEventListener("fullscreenchange", () => changer("pleinEcran")(!!document.fullscreenElement));
-  window.addEventListener("keydown", (Z) => etat.clavier && etat.clavier(Z));
+  window.addEventListener("keydown", (Z) => (TERRE.phase ? Z.key === "Escape" && TERRE.reculer() : etat.clavier && etat.clavier(Z)));
   window.addEventListener("resize", () => {
     etat.largeur = window.innerWidth;
     etat.hauteur = window.innerHeight;

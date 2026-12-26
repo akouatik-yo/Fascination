@@ -24,3 +24,24 @@ Suite, après jugement des preuves : décors peints, sculptures, gel, bulles hab
 
 ## 3. Règles
 `S/essai-duo/REGLES.md` en entier. Tablette : 30 images/s au pire, bouton « Mesurer » en bas de chaque page de preuve (essais courts, tableau à l'écran gardé dans localStorage). Le décor immobile ne se redessine pas. Dessin additif des bulles borné à leur carré.
+
+## 4. Vague 2 (26/12 au soir) : le module entier
+**Images** : une seule lumière partout, celle de `images/fenetre.webp` (jardin dans l'ombre bleue, premier rayon d'or). Un fond clair efface les couleurs du film. Fonds sources dans `S/bulles/images/` : `h1-etabli` (accueil des objets), `f3-sculptures`, `f4-givre-ombre`, `f7-bain`. Réduire en webp, 1600 px au plus.
+
+**Les lieux.** Chaque lieu est un fichier `bu-lieu-<id>.js` qui pose `BU.lieux.<id>` :
+```js
+{ images: { nom: 'images/x.webp' }, programmes(), async preparer(), entrer(), sortir(),
+  simuler(dt), dessiner(dt, tVrai),                       // dt fixe ; dessiner pose la dernière image sur le canevas
+  doigt(phase, d),                                        // phase 'pose' | 'bouge' | 'leve' | 'annule' ; d = { id, x, y, x0, y0, dx, dy, t, duree, vx, vy } en px CSS, vitesses en px/ms
+  pince(k, x, y, dx, dy), outils: [{ id, icone, action, actif() }], mesures: [{ nom, faire() }] }
+```
+`id` : `bulle`, `ville`, `sculptures`, `gel`, `defouloir`, `geantes`. La coquille possède canevas, taille (`BU.ecran = { l, h, k }`), boucle, évènements, fondu, qualité (`BU.qualite.niveau` 0 bas, 1, 2 beau ; `BU.qualite.echelle`) et préparation. `programmes()` d'un lieu ne compile qu'à la première visite, ancienne image à l'écran.
+**Passage** : ouverture sur la bulle (aucun menu avant). Reculer (pincer jusqu'au bout, ou le petit bouton de laiton en bas à gauche) montre l'établi peint `h1-etabli` et ses objets ; toucher un objet s'en approche. Dans l'accueil, la vraie bulle flotte sur l'anneau peint. Aucun onglet, aucun panneau, aucun texte d'explication ; au plus cinq petits boutons ronds de laiton à droite, comme dans la ville.
+**Évènements communs** : `BU.dire(nom, donnees)` / `BU.ecouter(nom, f)` (dans `bu-base.js`, posés par A en premier). Sons attendus : `souffle {force}`, `detache {r}`, `eclat {r, x, grande}`, `rebond {r, v}`, `accole`, `trempe`, `percer {aire}`, `cloison`, `papier {quoi}`, `verre`, `givre {avance}`, `brise {r}`, `ficelle {tension}`, `anneaux {tension}`, `goutte`. x de -1 à 1.
+
+| Fichiers | Qui |
+|---|---|
+| `bu-coquille.js`, `bu-etabli.js`, `bu-lieu-bulle.js`, `bu-lieu-ville.js`, `bu-lumiere-vitrail.js`, `index.html`, `bulles.css`, `construire.mjs`, ajouts à `bu-base.js` ; et `bu-mousse*`, `bu-estampe`, `bu-vitrail`, `bu-film` | A |
+| `bu-lieu-sculptures.js`, `bu-sculpt-*.js` | B |
+| `bu-bulles.js`, `bu-bulles-rendu.js`, `bu-peau.js`, `bu-eclat.js`, `bu-lieu-gel.js`, `bu-gel.js`, `bu-lieu-geantes.js`, `bu-habitees.js` | C |
+| `bu-sons.js`, `bu-souffle.js`, `bu-lieu-defouloir.js` | D |

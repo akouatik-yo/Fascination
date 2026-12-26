@@ -99,7 +99,7 @@
     const m = o.contexte ? racine.MOTEUR_SON.creer(Object.assign(fabrique, { contexte: o.contexte })) : racine.MOTEUR_SON.page(fabrique);
     const pret = m.fabriquer(RECETTES), FORT = 1.9;       /* mesuré sur la planche : crête vers −4 dBFS au plus fort */
     const maintenant = () => (horsLigne ? m.contexte().currentTime : racine.performance.now() / 1000);
-    let muet = false, allume = false, sourd = 1, avecNappe = true, jardin = null, prochainOiseau = 0, horloge = 0;
+    let muet = !o.contexte, allume = false, sourd = 1, avecNappe = true, jardin = null, prochainOiseau = 0, horloge = 0;
     const recents = []; let derniereMousse = -9, dernierGivre = -9, dernierPlof = -9;
     const vit = (v) => v * (0.93 + 0.14 * alea());
     const joue = (nom, p) => { if (muet) return false; p.gain *= sourd * FORT; if (sourd < 1) { p.bus = 'loin'; p.vitesse = (p.vitesse || 1) * 0.8; } if (p.groupe === undefined) p.groupe = 0; return m.jouer(nom, p); };

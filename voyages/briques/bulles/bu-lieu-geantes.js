@@ -66,18 +66,22 @@
     sortir() { doigts.clear(); BU.rendu.sansAnneau = false; BU.rendu.ajout = null; BU.bulles.vider(); BU.eclat.vider(); },
     tailler() { if (!cam) return; BU.rendu.tailler(BU.canevas.width, BU.canevas.height); C = BU.rendu.vue(cam, BU.canevas.width, BU.canevas.height); },
     simuler(dt) {
-      t += dt; const B = BU.bulles, avant = M.p.slice(), D = [...doigts.values()];
+      t += dt; const deja = M.tenue; const B = BU.bulles, avant = M.p.slice(), D = [...doigts.values()].filter((q) => !q.fini);
       if (D.length >= 2) { const [a, b] = D[0].x < D[1].x ? [D[0], D[1]] : [D[1], D[0]], pa = auPlan(a.x, a.y, 0), pb = auPlan(b.x, b.y, 0); M.but = pa.map((v, i) => (v + pb[i]) / 2); const e = Math.hypot(pb[0] - pa[0], pb[1] - pa[1]); if (e > 6) M.ouvert = true; M.bw = Math.min(WMAX, Math.max(M.ouvert ? 0 : 3.2, e - 2)); const z = M.n[0] * -0.35; M.cote = norme([pb[0] - pa[0], pb[1] - pa[1], (z || 0.2) * e]); M.tenue = true; }
       else if (D.length === 1 && D[0].tenu) { M.but = auPlan(D[0].x, D[0].y, 0); M.but[1] += 3.5; M.bw = Math.min(WMAX, M.bw + dt * 26); if (M.bw < 3) M.bw = 3; M.cote = null; M.tenue = true; }
       else if (M.tenue) { M.tenue = false; M.bw = 0; M.cote = null; }
+      /* prise : la ficelle vient d'abord au doigt sans film ; la nappe ne s'ouvre qu'arrivée, sinon le tunnel naît à l'envers et se ravale */
+      if (M.tenue && !deja && longueur() < 5) { sec = []; M.approche = true; }
+      if (!M.tenue) M.approche = false;
       M.trempe = Math.min(1, M.trempe + dt * 1.6);
-      const k = 1 - Math.exp(-dt * (M.tenue ? 16 : 3)); for (let i = 0; i < 3; i++) M.p[i] += (M.but[i] - M.p[i]) * k; M.w += (M.bw - M.w) * (1 - Math.exp(-dt * 11));
+      const k = 1 - Math.exp(-dt * (M.approche ? 30 : M.tenue ? 16 : 3)); for (let i = 0; i < 3; i++) M.p[i] += (M.but[i] - M.p[i]) * k; M.w += (M.bw - M.w) * (1 - Math.exp(-dt * 11));
       for (let i = 0; i < 3; i++) M.v[i] += ((M.p[i] - avant[i]) / dt - M.v[i]) * Math.min(1, dt * 12); const vi = Math.hypot(...M.v);
       /* le plan de la ficelle se met en travers du geste, un peu tourné vers nous */
       if (vi > 4) { const u = M.v.map((v) => -v / vi), n = norme([u[0] * 0.86, u[1] * 0.80, -0.52]), q = 1 - Math.exp(-dt * 5); M.n = norme(M.n.map((v, i) => v + (n[i] - v) * q)); }
       /* repos : la ficelle attend, ouverte, une nappe qui respire */
       if (!M.tenue && !sec.length && M.trempe >= 1) M.bw = 8.5; if (!M.tenue && !sec.length) { M.but[0] += (3 - M.but[0]) * dt; M.but[1] += (12 - M.but[1]) * dt; }
-      if (!sec.length && M.trempe >= 1 && M.w > 3) { souvrir(); BU.dire('trempe', {}); }
+      if (M.approche && Math.hypot(M.but[0] - M.p[0], M.but[1] - M.p[1], M.but[2] - M.p[2]) < 1.5) { M.approche = false; M.v = [0, 0, 0]; }
+      if (!sec.length && !M.approche && M.trempe >= 1 && M.w > 3) { souvrir(); BU.dire('trempe', {}); }
       if (sec.length) {
         const { c, h } = repereMain(), p = centreMain(), s0 = sec[0]; Object.assign(s0, { p, c, h, w: M.w, R: rayonBoucle(M.w), s: 0 });
         for (let i = 1; i < sec.length; i++) { const q = sec[i], air = [0.9 * Math.sin(t * 0.5 + i * 0.13) + 1.2, 0.8 * Math.sin(t * 0.7 + i * 0.2) + 0.5, 0.7 * Math.cos(t * 0.4 + i * 0.1)]; for (let a = 0; a < 3; a++) q.p[a] += air[a] * dt; q.s = Math.min(1, q.s + dt * 2.6 * (1.02 - q.s) + dt * 0.1); q.w += (Math.max(q.w, 6) - q.w) * dt; }
@@ -85,7 +89,7 @@
         const N = sec.length; for (let i = 1; i < N - 1; i++) { const a = sec[i - 1], b = sec[i + 1], q = sec[i], z = Math.min(1, dt * 7); q.R += ((a.R + b.R) / 2 - q.R) * z * (i < 3 ? 0.35 : 1); for (let e = 0; e < 3; e++) { q.p[e] += ((a.p[e] + b.p[e]) / 2 - q.p[e]) * z; q.c[e] += ((a.c[e] + b.c[e]) / 2 - q.c[e]) * z; q.h[e] += ((a.h[e] + b.h[e]) / 2 - q.h[e]) * z; } }
         const d01 = Math.hypot(...sec[1].p.map((v, i) => v - p[i])); if (d01 > 1.25 && sec.length < 90) sec.splice(1, 0, { p: p.map((v, i) => v + (sec[1].p[i] - v) * 0.12), R: s0.R, s: 0.02, c: c.slice(), h: h.slice(), w: M.w }); else if (d01 < 0.35 && sec.length > 2) sec.splice(1, 1);
         /* le bout revient vers la ficelle quand on ne tire plus */
-        const n = sec.length - 1, a = sec[n - 1], b = sec[n], l = Math.hypot(b.p[0] - a.p[0], b.p[1] - a.p[1], b.p[2] - a.p[2]), re = (M.bw < M.w - 1 ? 0 : vi > 8 ? 0.8 : 3.2) * dt; if (l > re) for (let e = 0; e < 3; e++) b.p[e] += (a.p[e] - b.p[e]) / l * re; else if (sec.length > 2) { sec.pop(); }
+        const n = sec.length - 1, a = sec[n - 1], b = sec[n], l = Math.hypot(b.p[0] - a.p[0], b.p[1] - a.p[1], b.p[2] - a.p[2]), re = (M.bw < M.w - 1 ? 0 : M.tenue ? (vi > 2 ? 0.25 : 0.9) : 3.2) * dt; if (l > re) for (let e = 0; e < 3; e++) b.p[e] += (a.p[e] - b.p[e]) / l * re; else if (sec.length > 2) { sec.pop(); }
         const Lg = longueur(); if ((dit -= dt) <= 0 && vi > 6) { dit = 0.18; BU.dire('ficelle', { tension: BU.borne(vi / 60, 0.1, 1) }); }
         if (M.w < 1.6 || Lg > LMAX) { if (!detacher()) M.trempe = 0.3; }
       }
@@ -98,11 +102,11 @@
       }
       B.pas(dt); for (const ev of B.evenements) if (ev.genre === 'eclat') { BU.eclat.ajouter(ev, T.t + dt); BU.dire('eclat', { r: ev.bulle.r, x: BU.borne(ev.bulle.x / 25, -1, 1), grande: ev.bulle.r > 5 }); } else if (ev.genre === 'accolade') BU.dire('accole', { r: ev.paire.b.r }); B.evenements.length = 0;
     },
-    dessiner(dt, tv) { tVrai += dt; for (const d of doigts.values()) if (!d.tenu && (d.at = (d.at || 0) + dt) > 0.16) d.tenu = true; cam.avancer(Math.min(dt, 0.1)); this.tailler(); BU.peau.avancer(dt); BU.eclat.menage(T.t); BU.rendu.dessiner(C, T.reste / T.pas, T.t + T.reste, tVrai); },
+    dessiner(dt, tv) { tVrai += dt; for (const d of doigts.values()) if (!d.fini && !d.tenu && (d.at = (d.at || 0) + dt) > 0.16) d.tenu = true; cam.avancer(Math.min(dt, 0.1)); this.tailler(); BU.peau.avancer(dt); BU.eclat.menage(T.t); BU.rendu.dessiner(C, T.reste / T.pas, T.t + T.reste, tVrai); },
     doigt(phase, d) {
       if (phase === 'pose') { d.tenu = false; d.at = 0; doigts.set(d.id, d); M.ouvert = false; if (doigts.size > 1) for (const q of doigts.values()) q.tenu = true; return; }
       if (phase === 'bouge') { if (Math.hypot(d.x - d.x0, d.y - d.y0) > 9) d.tenu = true; return; }
-      doigts.delete(d.id); if (doigts.size) { M.bw = 0; if (sec.length) { for (const q of doigts.values()) q.tenu = false; } }
+      doigts.delete(d.id); if (doigts.size) { M.bw = 0; M.tenue = false; M.cote = null; for (const q of doigts.values()) { q.fini = true; q.tenu = false; } }   /* une baguette lâchée : la ficelle se referme, l'autre doigt ne la rouvre pas */
       if (phase === 'leve' && d.duree < 320 && Math.hypot(d.x - d.x0, d.y - d.y0) < 10) { const B = BU.bulles, r = BU.rendu.rayon(C, d.x / BU.ecran.l, d.y / BU.ecran.h), v = B.viser(C.o, r); if (v) return B.eclater(v.b, v.n);
         for (const b of corps) { const o = C.o.map((q, i) => q - b.c[i]), h = pt(o, r); if (pt(o, o) - h * h < b.R * b.R * 1.1) return crever(b); } }
     },

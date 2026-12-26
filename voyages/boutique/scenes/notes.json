@@ -122,7 +122,9 @@
     "texte": "L'eau était calme, trop calme : elle se réveille. Sculpte une côte, lance une houle et regarde les vagues se lever, se croiser et casser."
   },
   "futur:bulles": {
-    "texte": "Il dort encore… La machine ronronne tout bas. Bientôt, des bulles par milliers."
+    "titre": "La peau du ciel",
+    "ouvre": "bulles",
+    "texte": "La machine a fini de ronronner : une bulle immense t'attend, le jardin tout entier dans sa courbure. Touche-la, elle éclate, et cinquante autres arrivent. Plus loin, une ville de mousse, un vitrail et une assiette de givre."
   },
   "futur:cristallisation": {
     "titre": "Le Cristal",

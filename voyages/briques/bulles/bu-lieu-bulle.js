@@ -85,7 +85,8 @@
         return;
       }
       doigts.delete(d);
-      if (d.genre === 'souffle') return M.souffler(false);
+      /* la durée vient de l'heure des évènements : une image lente ne transforme pas un toucher en souffle */
+      if (d.genre === 'souffle') { if (phase === 'leve' && d.duree < 260) { M.poche.V = 0; M.souffler(false); d.genre = null; } else return M.souffler(false); }
       if (phase === 'annule') return;
       const vite = Math.hypot(d.vx, d.vy);
       if (!d.genre && d.duree < 320) {

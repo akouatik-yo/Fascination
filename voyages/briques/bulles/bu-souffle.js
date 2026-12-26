@@ -52,7 +52,7 @@
   if (typeof module !== 'undefined' && module.exports) module.exports = { detecteur, N };
   if (!racine.document) return;
 
-  let flux = null, source = null, analyseur = null, horloge = 0, occupe = false, voir = null, avant = 0, gonfle = false, rafale = 0, temps = new Float32Array(N), fe = 48000;
+  let monContexte = null, flux = null, source = null, analyseur = null, horloge = 0, occupe = false, voir = null, avant = 0, gonfle = false, rafale = 0, temps = new Float32Array(N), fe = 48000;
   const ici = () => (BU.coquille ? BU.coquille.id : null);
 
   function relacher() { const B = BU.bulles; if (gonfle && B) B.souffler(false); gonfle = false; }
@@ -85,7 +85,8 @@
     if (flux || occupe) return !!flux; occupe = true;
     try {
       const contraintes = { audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false }, video: false };
-      const c = BU.sons && BU.sons.contexte && BU.sons.contexte(); if (!c) return false;
+      /* le son peut être coupé : l'écoute a alors son propre contexte */
+      const AC = racine.AudioContext || racine.webkitAudioContext, c = (BU.sons && BU.sons.contexte && BU.sons.contexte()) || monContexte || (AC && (monContexte = new AC())); if (!c) return false;
       let f = null;
       if (racine.AUTORISATIONS) {
         const r = await racine.AUTORISATIONS.ouvrir({ quoi: 'micro', module: 'bulles', encore: true, contraintes, titre: 'Le micro',

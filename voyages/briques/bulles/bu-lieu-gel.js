@@ -7,6 +7,7 @@
   /* la peinture : centre de l'assiette et largeur de la bulle, en parts de l'image */
   const F = { x: 0.499, y: 0.775, large: 0.40, forme: 1000 / 1600, tangage: 0.17 }, RB = 8, DIST = 46;
   let gl, pFond, tFond = null, C = null, tVrai = 0, chaleur = 0, souffle = 0, dit = 0, graine = 1 + (Date.now() % 9973), repos = 0; const doigts = new Set();
+  let recul = 0;
   const Q = new Float64Array(6), V = new Float64Array(6);
   const b = { x: 0, y: 0, z: 0, r: RB, rot: 0, vrot: 0.05, sol: 0.02, etat: 'arrive', t: 0, M: new Float32Array(9), Mi: new Float32Array(9), h: 0, vh: 0 };
   const PIED = 0.915;                                         /* hauteur du centre, en rayons : l'assiette la coupe un peu */
@@ -30,7 +31,7 @@
     const t = -k - Math.sqrt(q), n = [o[0] + d[0] * t, o[1] + d[1] * t, o[2] + d[2] * t].map((v) => v / b.r); if (b.y + n[1] * b.r < 0) return null; const c = Math.cos(b.rot), s = Math.sin(b.rot);
     return { n, m: [n[0] * c + n[2] * s, n[1], n[2] * c - n[0] * s] };
   };
-  const nouvelle = () => { graine = (graine * 16807 + 11) % 2147483647; G.solMin = -PIED + 0.004; G.graine(graine); BU.peau.naitre(graine); Object.assign(b, { etat: 'arrive', t: 0, h: 9, vh: 0, rot: Math.random() * 6.28, vrot: 0.05 }); Q.fill(0); V.fill(0); BU.dire('detache', { r: RB }); };
+  const nouvelle = () => { graine = (graine * 16807 + 11) % 2147483647; G.solMin = -PIED + 0.004; G.graine(graine); BU.peau.naitre(graine); Object.assign(b, { etat: 'arrive', t: 0, h: 3.4, vh: 0, rot: Math.random() * 6.28, vrot: 0.05 }); Q.fill(0); V.fill(0); BU.dire('detache', { r: RB }); };
   const forme = () => {
     const bb = { fixe: false, Q, Qa: Q, Qc: ZERO, Qca: ZERO }, I = BU.rendu.inverser(bb, 1), r = b.r;
     b.M.set([I[0], I[3], I[4], I[3], I[1], I[5], I[4], I[5], I[2]]); b.Mi.set([1 + Q[0], Q[3], Q[4], Q[3], 1 + Q[1], Q[5], Q[4], Q[5], 1 + Q[2]].map((v) => v * r));
@@ -69,11 +70,12 @@
       for (const d of doigts) { if (!d.genre && (d.tenu += Math.min(dt, 0.05)) > 0.24 && doigts.size === 1) { d.genre = 'souffle'; souffle++; } if (d.genre === 'souffle' && (d.dit = (d.dit || 0) - dt) <= 0) { d.dit = 0.25; BU.dire('souffle', { force: 0.35 }); } }
       if (b.etat === 'gele' || b.etat === 'arrive') { P.avancer(dt * (1 - 0.8 * BU.lisse(0.5, 0.95, G.part))); G.graver(dt * (1 + 2.6 * chaleur)); }
       R.scene().viser(); gl.disable(gl.BLEND); gl.disable(gl.DEPTH_TEST); gl.disable(gl.CULL_FACE);
-      const pose = b.etat === 'gele' ? 1 : b.etat === 'arrive' ? BU.lisse(4, 0, b.h) : 0; pFond.utiliser().tex('uImg', 0, tFond).f('uI', ...C.img).f('uB', F.x, F.y, F.large * 1.0).f('uL', L.lumiere).f('uS', pose); BU.plein();
+      const pose = b.etat === 'gele' ? 1 : b.etat === 'arrive' ? BU.lisse(3, 0, b.h) : 0; pFond.utiliser().tex('uImg', 0, tFond).f('uI', ...C.img).f('uB', F.x, F.y, F.large * 1.0).f('uL', L.lumiere).f('uS', pose); BU.plein();
       if (b.etat === 'gele' || b.etat === 'arrive') G.dessiner(b, C); G.casse.dessiner(C); BU.rendu.rupture(C, T.t + T.reste, tVrai); BU.eclat.menage(T.t);
       R.finir(C);
     },
     lumiere: 1.25,
+    pince(k) { recul = k < 1 ? recul + (1 - k) : 0; if (recul > 0.22) { recul = 0; return 'etabli'; } },
     doigt(phase, d) {
       if (phase === 'pose') { Object.assign(d, { v: viser(d.x, d.y), genre: null, tenu: 0, tn: d.t }); d.n = d.v && d.v.m; doigts.add(d); return; }
       if (phase === 'bouge') {

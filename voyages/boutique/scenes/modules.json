@@ -281,5 +281,11 @@
   "nom": "La Compagnie du Grenier",
   "chemin": "grenier",
   "entree": "zoom"
+ },
+ {
+  "id": "bulles",
+  "nom": "La peau du ciel",
+  "chemin": "bulles",
+  "entree": "plongee"
  }
 ]

@@ -6,6 +6,7 @@
   let R = null, E, V, m = null, cx = null, W = 0, H = 0, ecart = 0;
   const etat = { outil: 'doigt', mode: 'mousse', anim: null, u: 0, trait: 0.5, A: null, B: null, ralenti: null, ru: 0, dernier: null };
   const doigts = new Map();
+  let paire = null;                        /* deux doigts serrent la mousse */
   const colonne = () => (H < 500 ? 82 : 88);
   const gauche = () => (H < 500 ? 68 : 74);          /* la place du bouton de retour : le cadre ne passe pas dessous */
   const rect = (marge) => {
@@ -50,9 +51,8 @@
   const bouton = (id, nom, icone, action, plus) => Object.assign({ id, nom, icone, action }, plus);
   const enMousse = (n) => () => etat.outil === n && etat.mode === 'mousse';
   const outils = [
-    bouton('doigt', 'Toucher la mousse', '<path d="M9 11V5a1.6 1.6 0 0 1 3.2 0v5.5l5 1.2c1.2.3 1.9 1.4 1.7 2.6L18 19.5c-.2 1-1 1.7-2 1.7h-4.5c-.7 0-1.3-.3-1.7-.9L5.6 14.5c-.6-1 .5-2 1.5-1.4L9 14.8z"/>', () => ouvrirMousse('doigt'), { actif: enMousse('doigt') }),
-    bouton('bulles', 'Pinceau de petites bulles', '<circle cx="8" cy="15" r="5"/><circle cx="16.5" cy="8.5" r="3.8"/><circle cx="16.5" cy="18" r="2.2"/><circle cx="8" cy="5" r="1.6"/>', () => ouvrirMousse('bulles'), { actif: enMousse('bulles') }),
-    bouton('encre', 'Encrer', '<path d="M12 3c3.5 5 6 8 6 11.5a6 6 0 0 1-12 0C6 11 8.5 8 12 3z" fill="#2a1e56" stroke="#2a1e56"/>', () => ouvrirMousse('encre'), { actif: enMousse('encre') }),
+    bouton('bulles', 'Pinceau de petites bulles', '<circle cx="8" cy="15" r="5"/><circle cx="16.5" cy="8.5" r="3.8"/><circle cx="16.5" cy="18" r="2.2"/><circle cx="8" cy="5" r="1.6"/>', () => ouvrirMousse(enMousse('bulles')() ? 'doigt' : 'bulles'), { actif: enMousse('bulles') }),
+    bouton('encre', 'Encrer', '<path d="M12 3c3.5 5 6 8 6 11.5a6 6 0 0 1-12 0C6 11 8.5 8 12 3z" fill="#2a1e56" stroke="#2a1e56"/>', () => ouvrirMousse(enMousse('encre')() ? 'doigt' : 'encre'), { actif: enMousse('encre') }),
     bouton('tirer', 'Poser le papier', '<path d="M5 3h14v12l-6 6H5z" fill="#f6ecd4"/><path d="M19 15h-6v6"/>', () => { if (etat.mode === 'vitrail') ouvrirMousse(etat.outil); tirer(); }),
     bouton('volet', 'Comparer deux tirages', '<rect x="3" y="5" width="18" height="14" rx="1.5"/><path d="M12 2v20M9 12H6M15 12h3"/>', () => (etat.mode === 'volet' ? ouvrirMousse(etat.outil) : volet()), { actif: () => etat.mode === 'volet' || etat.mode === 'ralenti', possible: () => E.tirages.length > 1, visible: () => etat.mode !== 'vitrail' }),
     bouton('poser', 'Installer le vitrail à la fenêtre', '<path d="M3 3h11v18H3z"/><path d="M8.5 3v18M3 12h11" /><path d="M16 7l5-2M16 12h6M16 17l5 2"/>', () => BU.vitrailLumiere.poser(!BU.vitrailLumiere.installe), { actif: () => !!(BU.vitrailLumiere && BU.vitrailLumiere.installe), visible: () => etat.mode === 'vitrail' && !!BU.vitrailLumiere }),
@@ -77,7 +77,7 @@
       if (phase === 'pose') {
         const q = { x: d.x, y: d.y, x0: d.x, y0: d.y, t: d.t, bouge: false, long: false, seul: doigts.size === 0 };
         doigts.set(d.id, q);
-        if (doigts.size === 2) { const [a, b] = [...doigts.values()]; ecart = Math.hypot(a.x - b.x, a.y - b.y); a.seul = b.seul = false; }
+        if (doigts.size === 2) { const [a, b] = [...doigts.values()]; ecart = Math.hypot(a.x - b.x, a.y - b.y); a.seul = b.seul = false; paire = { e: ecart, t: d.t }; }
         if (etat.mode === 'mousse' && doigts.size === 1) {
           const p = R.versMonde(d.x, d.y);
           if (etat.outil === 'encre') E.poser(m, p.x, p.y, 1.6);
@@ -103,8 +103,11 @@
         else m.pousser(p.x, p.y, dx / k, -dy / k, 5.5);
         return;
       }
+      if (paire && doigts.size === 2) {
+        paire = null;
+      }
       doigts.delete(d.id);
-      if (phase === 'annule' || q.bouge || q.long || !q.seul || d.duree >= 450) return;
+      if (phase === 'annule' || q.bouge || !q.seul || d.duree >= 420) return;
       const p = R.versMonde(q.x, q.y);
       if (etat.mode === 'mousse' && etat.outil === 'doigt') viser(q.x, q.y);
       else if (etat.mode === 'vitrail') { if (V.toucher(p.x, p.y) >= 0) BU.dire('verre', {}); }

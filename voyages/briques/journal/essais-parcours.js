@@ -162,6 +162,9 @@
         { s: '.bl-scenes button', t: 'Trains', nom: 'les chemins de fer', cle: 'rails', g: 'leger', repos: 14 },
         { s: '.bl-scenes button', t: 'Saint-Flocon', nom: 'Saint-Flocon', cle: 'flocon', g: 'rien', repos: 20 },
         { ici: true, nom: 'la bande-annonce (au bout d’une partie)', cle: 'annonce', g: 'rien', bonus: true } ] } ] },
+    { titre: 'La peau du ciel', modules: [
+      { m: 'bulles', titre: 'La peau du ciel', scenes: [
+        { ici: true, nom: 'la grande bulle', cle: 'bulle', g: 'leger', repos: 14, qualites: true } ] } ] },
     { titre: 'La Compagnie du Grenier', modules: [
       { m: 'grenier', titre: 'La Compagnie du Grenier', son: { s: '#son' }, scenes: [
         { ici: true, nom: 'l’ouverture', cle: 'ouverture', g: 'leger', repos: 14, qualites: true },

@@ -3,16 +3,17 @@ html,body{margin:0;height:100%;overflow:hidden;background:#17120f;touch-action:n
 #papier,#voile{pointer-events:none}
 #voile{opacity:0}
 #toucher{touch-action:none}
-#outils{position:fixed;right:max(24px,env(safe-area-inset-right));top:50%;transform:translateY(-50%);display:flex;flex-direction:column;gap:7px}
-#outils button,#retour{width:48px;height:48px;border-radius:50%;border:1px solid #5c3f18;padding:10px;cursor:pointer;
+#outils{position:fixed;right:max(24px,env(safe-area-inset-right));top:calc(50% - 134px);height:268px;display:flex;flex-direction:column;gap:7px}
+#outils button,#retour,#son{width:48px;height:48px;border-radius:50%;border:1px solid #5c3f18;padding:10px;cursor:pointer;
   background:radial-gradient(circle at 35% 30%,#ffeab4,#bb8c3e 55%,#6a481c);box-shadow:0 2px 6px rgba(20,10,0,.55);color:#2e1f08}
-#outils button[aria-pressed=true]{background:radial-gradient(circle at 35% 30%,#fffdf2,#ffe9a8 60%,#d9a94e);box-shadow:0 0 0 2px #fff0c4,0 0 14px 4px rgba(255,200,100,.75)}
+#outils button[aria-pressed=true],#son[aria-pressed=true]{background:radial-gradient(circle at 35% 30%,#fffdf2,#ffe9a8 60%,#d9a94e);box-shadow:0 0 0 2px #fff0c4,0 0 14px 4px rgba(255,200,100,.75)}
 #outils button:disabled{opacity:.38}
 [hidden]{display:none!important}
-#outils svg,#retour svg{width:100%;height:100%;display:block;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+#outils svg,#retour svg,#son svg{width:100%;height:100%;display:block;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 #retour{position:fixed;left:24px;bottom:18px}
+#son{position:fixed;left:24px;top:18px}
+#son[aria-pressed=true] .coupe,#son[aria-pressed=false] .onde{display:none}
 #mesurer{position:fixed;left:50%;bottom:0;transform:translateX(-50%);min-height:26px;font:12px system-ui,sans-serif;border:0;border-radius:12px 12px 0 0;padding:4px 14px;background:rgba(40,26,14,.42);color:rgba(255,238,205,.7)}
 #tableau{position:fixed;left:24px;top:24px;max-width:calc(100% - 48px);max-height:calc(100% - 72px);overflow:auto;background:rgba(28,19,11,.93);color:#fff4e2;border-radius:12px;padding:10px 14px;font:12px/1.45 system-ui,sans-serif}
 #tableau table{border-collapse:collapse;font-variant-numeric:tabular-nums}#tableau td,#tableau th{padding:1px 12px 1px 0;text-align:left;font-weight:400}#tableau th{color:#e9c58c}
 #panne{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;color:#fff4e2;font:16px system-ui,sans-serif}
-@media (max-height:500px){#outils{gap:5px}#outils button,#retour{width:44px;height:44px;padding:9px}}

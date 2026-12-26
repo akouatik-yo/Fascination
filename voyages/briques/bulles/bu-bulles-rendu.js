@@ -13,6 +13,7 @@ flat out vec4 fC,fPlan,fTrou,fFilm,fX;flat out mat3 fM;out vec3 vP;
 void main(){vec2 q=vec2(gl_VertexID&1,gl_VertexID>>1)*2.-1.;vec3 v=aC.xyz-uOeil;float d=length(v);v/=d;vec3 a=normalize(cross(v,uH)),b=cross(a,v);float R=aC.w*aX.z;R*=d/sqrt(max(d*d-R*R,1.));
 vP=aC.xyz+(a*q.x+b*q.y)*R*1.02;fC=aC;fPlan=aPlan;fTrou=aTrou;fFilm=aFilm;fX=aX;fM=mat3(aM.x,aM.w,aM2.x,aM.w,aM.y,aM2.y,aM2.x,aM2.y,aM.z)/aC.w;gl_Position=uVP*vec4(vP,1.);}`;
   R.programmes = () => {
+    if (pB && BU.programmes.indexOf(pB) >= 0) return;
     if (pB) return; gl = BU.gl; const film = BU.film.GLSL, peau = BU.peau.GLSL;
     const FS_B = (pres) => `flat in vec4 fC,fPlan,fTrou,fFilm,fX;flat in mat3 fM;in vec3 vP;out vec4 o;uniform vec3 uOeil;uniform float uPx,uDed;${film}${peau}
       vec3 matiere(vec3 n){${pres?'/* dedans, la matière a basculé : ses couleurs passent au-dessus de soi, la calotte noire dans le dos */float ro=uDed*1.25,cr=cos(ro),sr=sin(ro);n=vec3(n.x,n.y*cr+n.z*sr,n.z*cr-n.y*sr);':''}n=vec3(n.x*fX.y,n.y,n.z*fX.y);return normalize(vec3(n.x*fFilm.z+n.z*fFilm.w,n.y,n.z*fFilm.z-n.x*fFilm.w));}
@@ -100,6 +101,7 @@ vP=aC.xyz+(a*q.x+b*q.y)*R*1.02;fC=aC;fPlan=aPlan;fTrou=aTrou;fFilm=aFilm;fX=aX;f
   };
   R.TUBE = 0.24;
   R.ouvrir = () => {
+    if (tB) return;
     if (vaoB) return;
     tB = gl.createBuffer(); vaoB = gl.createVertexArray(); gl.bindBuffer(gl.ARRAY_BUFFER, tB); gl.bufferData(gl.ARRAY_BUFFER, dB.byteLength, gl.DYNAMIC_DRAW); tampon(vaoB, tB, F, 7);
     tG = gl.createBuffer(); vaoG = gl.createVertexArray(); gl.bindBuffer(gl.ARRAY_BUFFER, tG); gl.bufferData(gl.ARRAY_BUFFER, dG.byteLength, gl.DYNAMIC_DRAW); tampon(vaoG, tG, FG, 2);

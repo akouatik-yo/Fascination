@@ -24,9 +24,9 @@
         /* grand tourbillon : le cœur tourne plus vite que le bord ; un second, couché, le retourne lentement */
         float a=uS*(uT*.34+2.6*(1.-min(length(q.xz),1.))),c=cos(a),s=sin(a);q.xz=vec2(q.x*c-q.z*s,q.x*s+q.z*c);float a2=.9*sin(uT*.13+uG)+1.5*(1.-R2)*uS,c2=cos(a2),s2=sin(a2);q.xy=vec2(q.x*c2-q.y*s2,q.x*s2+q.y*c2);
         vec3 w=texture(uBr,q*.33+uG+vec3(0.,-uT*.012,0.)).rgb-.5;float n=texture(uBr,q*vec3(.62,.95,.62)+w*(.85+.25*uL)+uG*.37).a;
-        float seuil=.41+.055*uL+.16*smoothstep(.2,1.4,p.y+.4);float de=smoothstep(seuil,seuil+.17,n);
+        float seuil=.41+.055*uL+.16*smoothstep(.2,1.4,p.y+.4);float de=smoothstep(seuil-.035*min(uL,1.),seuil+.17+.09*min(uL,1.),n);
         float bord=uL>0.?1.-smoothstep(.72-.12*min(uL,3.),1.28,R2+(n-.5)*1.4*min(uL,1.)):1.-smoothstep(.90,1.0,r2);li=clamp(.5+.5*dot(normalize(p+1e-3),vec3(-.70,.48,.30))-(n-.5)*1.6,0.,1.);return de*bord;}
-      void main(){vec3 d=normalize(vP-uOeil),oc=(uOeil-uC.xyz)/uC.w;float t=-dot(oc,d);vec3 m=oc+d*t;float q=uBord*uBord-dot(m,m);if(q<=0.)discard;float k=sqrt(q),pas=2.*k/uN,j=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));vec3 L=vec3(0.);float T=1.;
+      void main(){vec3 d=normalize(vP-uOeil),oc=(uOeil-uC.xyz)/uC.w;float t=-dot(oc,d);vec3 m=oc+d*t;float q=uBord*uBord-dot(m,m);if(q<=0.)discard;float k=sqrt(q),pas=2.*k/uN,j=.38+.24*fract(sin(dot(gl_FragCoord.xy,vec2(12.9898,78.233)))*43758.5453);vec3 L=vec3(0.);float T=1.;
         for(float i=0.;i<uN;i++){float li;float e=dens(m+d*(-k+pas*(i+j)),li);if(e<.004)continue;float a=1.-exp(-e*pas*uDe);vec3 c=mix(vec3(.10,.17,.30),vec3(1.35,.96,.60),li*li)+vec3(.05,.07,.10);L+=T*a*c;T*=1.-a;if(T<.04)break;}
         o=vec4(L,1.-T);}`);
   };

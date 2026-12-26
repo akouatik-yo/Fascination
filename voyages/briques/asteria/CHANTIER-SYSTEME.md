@@ -21,9 +21,22 @@ Ce fichier prime sur les « Lots » 8 et 9 des NOTES. Accord du commanditaire : 
 - Les 28 autres destinations ne changent pas.
 - Un bouton « Mesurer » bien visible en bas de la page d'essai (le commanditaire ne l'avait pas trouvé dans les Réglages) : système, Terre entière, Alpes, Himalaya, Lune, Soleil, une autre destination ; tableau sur une capture de 1333 × 657.
 
+## Demandes ajoutées le 26/12/2026 13:48 (priment sur ce qui précède)
+Ses mots : « l'amélioration des autres planètes et de leurs satellites principaux au même niveau de qualité », « ajouter la ceinture de Kuiper et le nuage d'Oort, afin que notre système solaire soit vraiment complet et somptueux », « garder les principales missions spatiales, sur la Lune et ailleurs dans le système, jusqu'à Voyager », « ne t'occupe pas du grand voyage maintenant […] on reconstruira le voyage ensemble », « construire les autres formes d'étoiles et de planètes, avec un moteur qui pourrait nous servir à facilement créer d'autres systèmes en choisissant juste le type et le nombre d'étoiles et de planètes ».
+- **Le grand Voyage : ne pas y toucher** (ni ordre, ni durée, ni escales). Il doit seulement continuer à marcher tel quel, y compris quand il passe par le système solaire.
+- **Toutes les planètes et leurs lunes principales**, Pluton et Charon, Cérès : même niveau que la Terre de près.
+- **Au-delà de Neptune** : ceinture de Kuiper (résonances, disque épars, quelques planètes naines), héliopause, nuage d'Oort. On les découvre en reculant, dans le même zoom.
+- **Missions** : sur la Lune, sur les planètes et en route. Voyager 1 : héliopause franchie en 2012, à un jour-lumière de la Terre depuis le 18 novembre 2026 ; Voyager 2 : héliopause en 2018. Ils n'ont PAS atteint le nuage d'Oort (environ 300 ans) : le montrer juste, sans leçon.
+- **Fabrique** : toutes les familles d'étoiles et de planètes, et des systèmes entiers à partir d'une recette courte. Destination à part, hors du Voyage.
+- Poids : + 30 Mo au plus en tout (P1 12, P3 12, P4 3, P5 1, P6 2), en fichiers de données séparés chargés après l'ouverture.
+
 ## Découpage
-- **P1, la Terre et la Lune** (Opus) : nouveaux fichiers `asteria-globe.js` (relief, nuages, noms, Lune) et `asteria-globe-donnees.js`, plus l'accroche dans la scène du système solaire. Commence par une PREUVE : zoom continu du système jusqu'aux Alpes et à l'Himalaya, planche du relief à × 30, × 45, × 60.
-- **P2, l'ouverture et le Soleil** (Opus) : ouverture, ordre du Voyage, Hélios fondu dans le système, suppression de l'iframe et de la destination `soleil`, retour Android, Instruments selon l'astre choisi, robot d'essai (`briques/journal`) et boutique mis à jour.
-- **P3, les autres planètes** (après P1) : même accroche que la Terre, en plus léger.
-- Partage de `asteria-scenes-mondes.js` : P1 écrit dans la partie des planètes, P2 dans celle du Soleil, de la caméra et des gestes. L'accroche commune est fixée avant de coder :
-  `GLOBE.offrir(corps, { preparer(), pret, dessiner(etat), oublier() })`, avec `etat = { cam, proj, centre, rayon, soleil, date, pxRayon, dt, qualite }` ; la scène appelle `preparer()` quand `pxRayon` dépasse 60, `dessiner()` au-delà de 120 avec un fondu jusqu'à 200, `oublier()` après 60 s loin du corps. P2 fournit la caméra : distance continue de 60 rayons à 1,02 rayon, visée qui glisse du centre de la planète vers la surface.
+Chacun écrit SEULEMENT dans ses fichiers. L'accroche commune est faite : `asteria-accroche.js` (lire son en-tête), chargée avant les scènes. Besoin d'un changement chez un autre : le demander par message à cet agent, court.
+| Agent | Fichiers | Travail |
+|---|---|---|
+| P1 | `asteria-globe.js`, `asteria-globe-donnees*.js` | Terre et Lune. Le terrain en relief est écrit GÉNÉRIQUE (`GLOBE.terrain({hauteurs, couleurs, matieres, exageration, ...})`), sa première version utilisable par P3 et P5 au bout d'une heure, avec un mode d'emploi en tête de fichier. |
+| P2 | `asteria-scenes-mondes.js`, `asteria-scenes-soleil.js`, `asteria-moteur.js`, `asteria-interface.js`, `asteria-coeur.js`, `asteria.css`, `index.html`, `construire.mjs`, `asteria-terre.js` (à supprimer), assembleur, robot, boutique | Ouverture sur le système, zoom continu, retour, Soleil d'Hélios fondu, Instruments selon l'astre, branchement de TOUS les fichiers des autres. |
+| P3 | `asteria-roches.js`, `asteria-roches-donnees*.js` | Mercure, Vénus, Mars (Phobos, Déimos), Cérès, Pluton et Charon, lunes principales de Jupiter, Saturne, Uranus et Neptune. |
+| P4 | `asteria-geantes.js` (+ données) | Jupiter, Saturne et ses anneaux, Uranus, Neptune ; moteur d'atmosphère et d'anneaux GÉNÉRIQUE pour la Fabrique. |
+| P5 | `asteria-fabrique.js`, `asteria-scene-fabrique.js` | Étoiles et planètes de toutes les familles, recette de système, sa destination. |
+| P6 | `asteria-confins.js`, `asteria-missions.js` (+ données) | Kuiper, héliopause, Oort, comètes ; missions spatiales. |

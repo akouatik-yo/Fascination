@@ -4,8 +4,8 @@
 
 maj : 26/12/2026 13:30 (Paris)
 
-## 0. EN CE MOMENT (26/12/2026 13:30) — aucun agent ; CHANTIER À LANCER DÈS LA REPRISE
-**Astéria, un seul système solaire en ouverture** : accord donné (« Oui, ça sera parfait », à lancer après le compactage, sans rien redemander). Tout est dans `briques/asteria/CHANTIER-SYSTEME.md` (fait foi : ses mots, décisions, contraintes, découpage P1, P2, P3) et la marche à suivre dans `systeme/LANCER.md` (scratchpad). La page dans la page (hublot, `asteria-terre.js`) et la scène d'Hélios à part sont refusées, à supprimer.
+## 0. EN CE MOMENT (26/12/2026 13:50) — SIX AGENTS sur Astéria
+**Astéria, système solaire complet et Fabrique** : `briques/asteria/CHANTIER-SYSTEME.md` fait foi (demandes élargies du 26/12 à 13 h 46 : toutes les planètes et lunes principales, Kuiper, Oort, missions spatiales, fabrique d'étoiles et de systèmes). **Ne pas toucher au grand Voyage** : il sera reconstruit avec le commanditaire. Consignes des agents : scratchpad `systeme/COMMUN.md` et `BRIEFS.md`. Preuves à 15 h, rendu à 17 h. Ensuite : contrôle au toucher, page d'essai unique `systeme/Asteria-systeme-solaire.html`. Codex de nouveau disponible (26/12, 13 h 48), jusqu'au `codex logout` du 27/12 à minuit.
 **La Terre sous cloche** (`briques/terre/`) : reste une page seule pour une autre application du commanditaire, dernière version `terre/K/La-Terre-sous-cloche-3.html`. Licences à contrôler avant diffusion : climats Köppen-Geiger, relief Mapzen.
 **Labo** : mesuré le 26/12 à 11 h 26, bon partout. Trois arrêts de 0,2 s après la prise du givre, vue immobile (`labo/A-REPRENDRE.md`) : on s'arrête là sauf s'il les remarque.
 

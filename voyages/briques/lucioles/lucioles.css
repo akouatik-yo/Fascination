@@ -1,0 +1,9 @@
+html,body{margin:0;height:100%;overflow:hidden;background:#000;color:#cfd8c4;font:15px/1.4 Georgia,serif;-webkit-user-select:none;user-select:none}
+canvas{display:block;width:100vw;height:100vh;touch-action:none}
+header{position:fixed;left:22px;top:14px;pointer-events:none;transition:opacity 2s;opacity:.75;text-shadow:0 1px 8px #000}
+h1{margin:0;font-size:20px;font-weight:400;letter-spacing:.04em}
+header p{margin:0;font-size:13px;opacity:.7}
+.debut header{opacity:0}
+button{position:fixed;right:18px;bottom:16px;min-height:44px;padding:0 18px;border-radius:22px;border:1px solid #cfd8c433;background:#0a1018b0;color:inherit;font:inherit}
+[hidden]{display:none!important}
+#panne{position:fixed;inset:40% 10%;text-align:center}

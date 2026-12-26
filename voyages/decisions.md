@@ -249,3 +249,4 @@ Heures de Paris. « Source » dit comment la décision est arrivée dans cette s
 | 26/12/2026 20:27 CET | Les bulles : lumière unique réglée au tout premier rayon du matin, jardin dans l'ombre bleue (un fond clair efface les couleurs du film). | atelier, à confirmer |
 | 26/12/2026 20:55 CET | Les bulles : lancer la suite sans attendre ses essais (quota à 89 %). | commanditaire |
 | 26/12/2026 22:35 CET | La murmuration : prochain module ; garder la version reçue comme base, supprimer le scintillement des ailes (pas d'ailes blanches), ajouter des étourneaux dans les champs et les cerisiers, idées libres ; à lancer après un compactage. | commanditaire |
+| 26/12/2026 22:43 CET | La murmuration : base reçue gardée ; ouverture au marais, plage adoucie en second ; ajout d'un verger de juin et d'un pré d'automne ; nuée en soie noire très dense ; imitateurs, vol avec eux, épouvantail, journée entière. | commanditaire |

@@ -236,3 +236,4 @@ Heures de Paris. « Source » dit comment la décision est arrivée dans cette s
 | 25/12/2026 14:31 CET | Paillasse & Compagnie : ouverture essayée sur la tablette, « magnifique ». Vue fixe à 60 images/s, 49 quand elle tourne ; givre en gros plan à 17 à 27, à améliorer sans perte visible. | commanditaire |
 | 25/12/2026 18:10 CET | Paillasse & Compagnie, page complète essayée sur la tablette : « vraiment super chouette ». Fluide presque partout ; restent la préparation (31,8 s) et la définition, tombée en qualité basse. | commanditaire |
 | 25/12/2026 22:50 CET | Labo : fluidité et scintillement validés sur la tablette. La Terre sous cloche : unifier les deux versions du duel, sans trop d'efforts. | commanditaire |
+| 26/12/2026 11:33 CET | La Terre sous cloche : supprimer avions et bateaux ; la Lune ne s'affiche pas quand la cloche est baissée. | commanditaire |

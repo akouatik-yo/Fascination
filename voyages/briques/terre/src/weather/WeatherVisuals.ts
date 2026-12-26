@@ -447,7 +447,7 @@ export class WeatherVisuals {
         }
         const lat = this.windLat[i];
         const lon = this.windLon[i];
-        const s = src.sample(lat, lon);
+        const s = src.sampleLite ? src.sampleLite(lat, lon) : src.sample(lat, lon);
         const spd = s.windSpeed;
         const cosL = Math.max(0.2, Math.cos(lat * D2R));
         const nLat = clamp(lat + s.v * stepScale * 0.045, -86, 86);

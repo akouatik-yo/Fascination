@@ -29,6 +29,12 @@ import { LUNAR_MISSIONS, type LunarMission } from "./moon/missions";
 import { latLonFromDir } from "./core/geo";
 import { MOON_R_SCENE, moonOrbitAt } from "./core/ephemeris";
 
+// Un objet caché n'a pas besoin de sa position : on n'y descend pas (ses parents bougent à chaque image, il se recale dès qu'il reparaît)
+const walk = THREE.Object3D.prototype.updateMatrixWorld;
+THREE.Object3D.prototype.updateMatrixWorld = function (force?: boolean) {
+  if (this.visible) walk.call(this, force);
+};
+
 export interface Settings {
   clouds: boolean;
   labels: boolean;
@@ -98,8 +104,15 @@ export class Engine {
   private last = 0;
   private lastRender = 0;
   private scale = 0.72;
-  private slow = 0;
-  private fast = 0;
+  /** Réglage de la finesse : durées d'image et de calcul cumulées, plafond retenu après un échec. */
+  private pace = { n: 0, dt: 0, cpu: 0, good: 0, cap: 1, capUntil: 0, late: 0 };
+  private calm = 0.72; // finesse quand la vue est immobile
+  private still = 0;
+  private sharp = false;
+  private thrift = false;
+  /** Part de chaque poste dans le calcul, en ms par image (pendant une mesure). */
+  parts: Record<string, number> | null = null;
+  private clockAt = 0;
   private time = 0;
   private size = [0, 0, 0];
   private volRatio = 0.5;
@@ -121,6 +134,9 @@ export class Engine {
   private photoCallback: ((dataUrl: string) => void) | null = null;
   stats = { fps: 60, tris: 0, scale: 1, exag: 30, lat: 0, lon: 0, dist: 5, air: 0, sea: 0 };
   private canvas: HTMLCanvasElement;
+  private box = [0, 0];
+  private watch: ResizeObserver;
+  private stageKey = "";
   private inputEl: HTMLElement;
 
   static async create(canvas: HTMLCanvasElement, labelCanvas: HTMLCanvasElement, input: HTMLElement, onProgress: (p: number) => void) {
@@ -157,7 +173,7 @@ export class Engine {
       uSun: { value: new THREE.Vector3(1, 0, 0) },
       uMoon: { value: new THREE.Vector3(0, 0, 1) },
       uNightMode: { value: 0 },
-      uCloudMap: { value: this.clouds.target.texture },
+      uCloudMap: this.clouds.map,
       uWeatherA: { value: this.clouds.weatherA },
       uWeatherB: { value: this.clouds.weatherB },
       uFlashes: { value: Array.from({ length: 6 }, () => new THREE.Vector4(0, 1, 0, 0)) },
@@ -193,6 +209,12 @@ export class Engine {
     this.rig.lon = this.openingLon(s.lon);
     this.rig.lat = 26;
     window.addEventListener("resize", this.onResize);
+    this.box = [canvas.clientWidth, canvas.clientHeight];
+    this.watch = new ResizeObserver(() => {
+      this.box = [canvas.clientWidth, canvas.clientHeight];
+      this.poke();
+    });
+    this.watch.observe(canvas);
     this.rig.onEscape = () => this.back();
     this.rig.groundRadius = (p) => {
       const g = latLonFromDir(p.x / p.length(), p.y / p.length(), p.z / p.length());
@@ -209,11 +231,94 @@ export class Engine {
       e.preventDefault();
       setTimeout(() => location.reload(), 800);
     });
+    this.warm();
     this.last = performance.now();
     this.raf = requestAnimationFrame(this.loop);
   }
 
   private onResize = () => this.poke();
+
+  /** Prépare tous les nuanceurs avant la première image, même ceux des maquettes vues de près. */
+  private warm() {
+    const r = this.renderer;
+    r.debug.checkShaderErrors = false;
+    r.setRenderTarget(this.post.scene);
+    r.compile(this.scene, this.camera);
+    this.post.warm(r);
+    this.clouds.warm(r);
+    r.setRenderTarget(this.post.stage);
+    r.compile(this.stage.scene, this.stage.camera);
+    r.setRenderTarget(null);
+    for (const p of (r.info.programs ?? []) as unknown as { getUniforms(): unknown }[]) p.getUniforms();
+  }
+
+  /** Durée réelle du dessin dans la carte graphique, si le navigateur sait la donner (pendant une mesure). */
+  gpu = { ms: 0, n: 0 };
+  private timers: WebGLQuery[] = [];
+  private timer: WebGLQuery | null = null;
+  private gpuClock(on: boolean) {
+    const gl = this.renderer.getContext() as WebGL2RenderingContext;
+    const x = this.parts || this.timer ? gl.getExtension("EXT_disjoint_timer_query_webgl2") : null;
+    if (!x) return;
+    if (!on) {
+      if (this.timer) gl.endQuery(x.TIME_ELAPSED_EXT);
+      if (this.timer) this.timers.push(this.timer);
+      this.timer = null;
+      return;
+    }
+    while (this.timers.length && gl.getQueryParameter(this.timers[0], gl.QUERY_RESULT_AVAILABLE)) {
+      const q = this.timers.shift()!;
+      if (!gl.getParameter(x.GPU_DISJOINT_EXT)) {
+        this.gpu.ms += (gl.getQueryParameter(q, gl.QUERY_RESULT) as number) / 1e6;
+        this.gpu.n++;
+      }
+      gl.deleteQuery(q);
+    }
+    if (this.timers.length < 8 && (this.timer = gl.createQuery())) gl.beginQuery(x.TIME_ELAPSED_EXT, this.timer);
+  }
+
+  /** Impute au poste `nom` le temps écoulé depuis la marque précédente. */
+  private mark(nom: string) {
+    if (!this.parts) return;
+    const t = performance.now();
+    this.parts[nom] = (this.parts[nom] ?? 0) + t - this.clockAt;
+    this.clockAt = t;
+  }
+
+  /**
+   * Finesse automatique. Une image lente n'est pas forcément la faute de la carte graphique : on ne réduit la
+   * définition que si le calcul, lui, tient largement dans l'image. Une définition qui a échoué n'est retentée qu'après 20 s.
+   */
+  private tune(dt: number, cpu: number, moving: boolean) {
+    const p = this.pace;
+    if (dt > 0.095 && ++p.late < 5) return; // reprise après une pause ou un à-coup isolé
+    if (dt <= 0.095) p.late = 0;
+    p.n++;
+    p.dt += dt;
+    p.cpu += cpu;
+    if (p.n < 24) return;
+    const image = (p.dt / p.n) * 1000;
+    const calcul = p.cpu / p.n;
+    p.n = p.dt = p.cpu = 0;
+    const now = performance.now();
+    if (now > p.capUntil) p.cap = 1;
+    const cur = moving ? this.scale : Math.max(this.scale, this.calm);
+    const slow = moving ? 27 : 44;
+    const quick = moving ? 20.5 : 36;
+    let next = cur;
+    if (image > slow && calcul < image * 0.62) {
+      next = Math.max(0.48, cur - (image > slow * 1.5 ? 0.14 : 0.07));
+      if (p.good > 0) {
+        p.cap = next;
+        p.capUntil = now + 20000;
+      }
+      p.good = 0;
+      if (moving && cur <= 0.48) this.thrift = true; // dernier recours : des nuages un peu moins fouillés
+    } else if (image < quick && this.thrift) this.thrift = false;
+    else if (image < quick && ++p.good % (moving ? 3 : 2) === 0) next = Math.min(p.cap, cur + 0.07);
+    if (moving) this.scale = next;
+    else this.calm = next;
+  }
 
   /** Méridien d'ouverture : jour et nuit partagés, et la Lune visible à côté du globe. */
   private openingLon(sunLon: number) {
@@ -641,6 +746,7 @@ export class Engine {
   dispose() {
     cancelAnimationFrame(this.raf);
     window.removeEventListener("resize", this.onResize);
+    this.watch.disconnect();
     this.rig.dispose();
     this.renderer.dispose();
   }
@@ -656,11 +762,12 @@ export class Engine {
   }
 
   private resize(forceFull = false) {
-    const w = this.canvas.clientWidth;
-    const h = this.canvas.clientHeight;
+    const [w, h] = this.box;
     const dpr = forceFull ? Math.min(2, window.devicePixelRatio || 1.5) : Math.min(1.5, window.devicePixelRatio || 1);
-    const scale = forceFull ? 1 : this.settings.quality || this.scale;
-    const vol = forceFull ? 1.0 : this.rig.near < 0.25 ? 0.96 : 0.55;
+    const scale = forceFull || this.sharp ? 1 : this.settings.quality || (this.still > 0.9 ? Math.max(this.scale, this.calm) : this.scale);
+    const thrift = this.thrift && !forceFull && !this.sharp;
+    const vol = (forceFull ? 1.0 : this.rig.near < 0.25 ? 0.96 : 0.55) * (thrift ? 0.75 : 1);
+    this.post.volume.uniforms.uStepsF.value = thrift ? 8 : 11;
     if (!forceFull && w === this.size[0] && h === this.size[1] && scale === this.size[2] && vol === this.volRatio) return;
     this.size = [w, h, scale];
     this.volRatio = vol;
@@ -686,8 +793,8 @@ export class Engine {
       this.tour.active ||
       this.weatherVisuals.overlay === "wind" ||
       this.weatherVisuals.overlay === "pulse" ||
-      this.terrain.pending > 0 ||
       this.dirty ||
+      this.scatter.busy ||
       this.fade < 1 ||
       !!this.photoCallback ||
       now - this.rig.lastInput < 1500 ||
@@ -695,7 +802,17 @@ export class Engine {
     const frozen = !trafficMoving && !(this.settings.spin && this.rig.dist > 2.2) && this.mobiles.visibleCount === 0 && !this.tour.active;
     if (active) this.lastActive = now;
     // Tout est en pause et l'on ne touche à rien : on laisse les fondus finir, puis on ne dessine plus du tout
-    if (frozen && !active && now - this.lastActive > 1600) return;
+    if (frozen && !active && now - this.lastActive > 1600) {
+      // Dernière image avant le repos : nette, en pleine définition
+      if (!this.sharp && !this.settings.quality) {
+        this.sharp = true;
+        this.lastRender = now;
+        this.frame(now, 0.016, false);
+        this.dirty = false; // le changement de définition ne doit pas relancer le dessin
+      }
+      return;
+    }
+    this.sharp = false;
     const interval = active ? 0 : 28;
     if (now - this.lastRender < interval) return;
     const frameDt = Math.min(0.1, (now - this.lastRender) / 1000);
@@ -732,6 +849,8 @@ export class Engine {
 
   private frame(now: number, dt: number, active: boolean) {
     const takingPhoto = !!this.photoCallback;
+    const start = (this.clockAt = performance.now());
+    this.still = active ? 0 : this.still + dt;
     this.resize(takingPhoto);
     if (!this.size[0]) return;
     this.time = now / 1000;
@@ -741,6 +860,8 @@ export class Engine {
     // 1. Météo vivante (mise à jour sur l'horloge commune)
     const wSrc = this.activeWeather;
     wSrc.update(this.clock.time, this.time, this.clock.season);
+
+    this.mark("météo");
 
     // Suivi doux d'un cyclone si actif
     if (this.followedStormId && !rig.moving) {
@@ -851,19 +972,22 @@ export class Engine {
     this.world.position.copy(rig.camPos).negate();
 
     const frustum = new THREE.Frustum().setFromProjectionMatrix(new THREE.Matrix4().multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse));
-    this.terrain.update(rig.camPos, frustum, exag, 7);
+    this.mark("divers");
+    this.terrain.update(rig.camPos, frustum, exag);
+    this.mark("relief");
     if (rig.focus === "earth") {
       this.scatter.update(rig.target, rig.dist, exag);
+      this.mark("relief");
       this.mobiles.update({ time: this.time, simMs: this.clock.time, exag, sun: u.uSun.value, camPos: rig.camPos, camDist: rig.dist });
-      // De loin un avion avance de moins d'un point par image : un tiers du trafic suffit à chaque fois
-      this.simSource.lodStride = rig.dist > 2.2 && this.clock.rate <= 3600 ? 3 : 1;
-      this.simSource.lodDot = Math.cos(Math.min(0.76, 0.2 + rig.dist * 0.7));
-      this.traffic.update(this.clock.time, cam, rig.camPos, rig.dist, exag, u.uSun.value, frustum, this.selectedVehicleId, H);
+      this.traffic.update(this.clock.time, this.clock.realtime ? 1 : this.clock.rate, dt, rig.camPos, rig.dist, exag, u.uSun.value, frustum, this.selectedVehicleId, H);
     } else {
       this.scatter.group.visible = false;
     }
+    this.mark("trafic");
     const cmpGrid = this.weatherMode === "simulated" ? this.weatherSim.getCompareGrid() : null;
     this.weatherVisuals.update(wSrc, cmpGrid, dt, this.time, rig.camPos, rig.focus === "earth" ? rig.dist : 6, exag);
+
+    this.mark("météo");
 
     // Mise à jour de la Lune (relief LOLA CDLOD + 75 ans de missions + orbite réelle)
     const moonRes = this.moon.update(
@@ -887,7 +1011,10 @@ export class Engine {
     }
 
     const r = this.renderer;
+    this.mark("divers");
+    this.gpuClock(true);
     this.clouds.update(r, wSrc, this.clock.days, this.time);
+    this.mark("météo");
 
     const v = this.post.volume.uniforms;
     v.uInvProj.value.copy(cam.projectionMatrixInverse);
@@ -920,12 +1047,18 @@ export class Engine {
     f.uExpo.value *= THREE.MathUtils.smoothstep(this.fade, 0, 1);
     f.uStage.value *= THREE.MathUtils.smoothstep(this.fade, 0, 1);
     if (this.stageAlpha > 0.003) {
-      this.stage.sync(cam, rig.camPos.length());
-      r.setRenderTarget(this.post.stage);
-      r.setClearColor(0x000000, 0);
-      r.render(this.stage.scene, this.stage.camera);
+      // Le socle et la cloche ne bougent pas : on ne les redessine que si l'on zoome ou si l'écran change
+      const key = `${rig.camPos.length().toFixed(5)}|${cam.fov.toFixed(4)}|${cam.view?.offsetX}|${cam.view?.offsetY.toFixed(3)}|${this.post.stage.width}x${this.post.stage.height}`;
+      if (key !== this.stageKey) {
+        this.stageKey = key;
+        this.stage.sync(cam, rig.camPos.length());
+        r.setRenderTarget(this.post.stage);
+        r.setClearColor(0x000000, 0);
+        r.render(this.stage.scene, this.stage.camera);
+      }
     }
     this.post.render(r);
+    this.gpuClock(false);
 
     // Mode Photo HD : capture directe du canvas WebGL avant de revenir à la résolution normale
     if (takingPhoto && this.photoCallback) {
@@ -939,6 +1072,7 @@ export class Engine {
       this.size = [0, 0, 0]; // force retour à la résolution adaptative à la trame suivante
     }
 
+    this.mark("dessin");
     this.labels.enabled = this.settings.labels && rig.followMode !== "cockpit" && !this.tour.active && !rig.earthrise;
     if (rig.focus === "moon") {
       this.labels.drawMoon(
@@ -962,22 +1096,14 @@ export class Engine {
       this.labels.draw(cam, rig.camPos, rig.dist, dt, exag, disc, this.moonDisc);
     }
 
+    this.mark("noms");
+
     // résolution adaptative
     this.stats.fps += (1 / Math.max(dt, 1e-3) - this.stats.fps) * 0.05;
-    if (active && !this.settings.quality && !takingPhoto) {
-      if (dt > 0.028) this.slow += dt > 0.055 ? 2 : 1;
-      else if (dt < 0.019) this.fast++;
-      if (this.slow > 25) {
-        this.scale = Math.max(0.48, this.scale - 0.08);
-        this.slow = this.fast = 0;
-      } else if (this.fast > 150) {
-        this.scale = Math.min(1, this.scale + 0.06);
-        this.slow = this.fast = 0;
-      }
-    }
-    this.onFrame?.(performance.now() - now);
+    if (!this.settings.quality && !takingPhoto && !this.sharp && (active || this.still > 0.9)) this.tune(dt, performance.now() - start, active);
+    this.onFrame?.(performance.now() - start);
     Object.assign(this.stats, {
-      scale: this.settings.quality || this.scale,
+      scale: this.size[2],
       exag,
       lat: rig.lat,
       lon: rig.lon,

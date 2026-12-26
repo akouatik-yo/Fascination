@@ -21,6 +21,7 @@ import type {
   StormSystem,
   WeatherGrid,
   WeatherGridSource,
+  WeatherLite,
   WeatherSample,
   WeatherSourceMeta,
 } from "./types";
@@ -217,6 +218,7 @@ export class WeatherSim implements WeatherGridSource {
     this.compareIndex = null;
     this.stormSeq = 1;
     this.lastSeason = season;
+    this.job = null;
 
     // État initial équilibré
     const g = this.grid;
@@ -594,8 +596,30 @@ export class WeatherSim implements WeatherGridSource {
 
   /** Un pas d'intégration atmosphérique (1 heure simulée). Garanti stable et borné. */
   private stepHour(nextMs: number, season: number) {
-    const g = this.grid;
-    g.timeMs = nextMs;
+    this.job = null;
+    this.openHour(nextMs, season);
+    this.windRows(nextMs, season, 0, GRID_H);
+    this.airRows(nextMs, season, 0, GRID_H);
+    this.closeHour(nextMs);
+  }
+
+  /** Heure en cours de calcul, étalée sur plusieurs images (quelques latitudes à la fois) : même résultat, sans à-coup. */
+  private job: { ms: number; season: number; row: number } | null = null;
+  private advance(rows: number) {
+    const J = this.job;
+    if (!J) return;
+    const a = J.row;
+    const b = Math.min(GRID_H * 2, a + rows);
+    J.row = b;
+    if (a < GRID_H) this.windRows(J.ms, J.season, a, Math.min(b, GRID_H));
+    if (b > GRID_H) this.airRows(J.ms, J.season, Math.max(0, a - GRID_H), b - GRID_H);
+    if (b < GRID_H * 2) return;
+    this.job = null;
+    this.closeHour(J.ms);
+    this.pushHistory();
+  }
+
+  private openHour(nextMs: number, season: number) {
     const days = (nextMs - 946728000000) / 86400000;
     this.lastSeason = season;
 
@@ -605,8 +629,13 @@ export class WeatherSim implements WeatherGridSource {
     this.windImpulses = this.windImpulses.filter((w) => --w.ttlH > 0);
     this.stormSeeds = this.stormSeeds.filter((s) => --s.ttlH > 0);
 
-    // 2. Calculer vent (u, v), pression et température sur la grille
-    for (let j = 0; j < GRID_H; j++) {
+  }
+
+  // 2. Calculer vent (u, v), pression et température sur la grille
+  private windRows(nextMs: number, season: number, j0: number, j1: number) {
+    const g = this.grid;
+    const days = (nextMs - 946728000000) / 86400000;
+    for (let j = j0; j < j1; j++) {
       const lat = this.latOfRow[j];
       for (let i = 0; i < GRID_W; i++) {
         const lon = this.lonOfCol[i];
@@ -652,9 +681,13 @@ export class WeatherSim implements WeatherGridSource {
       }
     }
 
-    // 3. Advection semi-lagrangienne (transport réel de l'humidité, des nuages et des poussières !)
+  }
+
+  // 3. Advection semi-lagrangienne (transport réel de l'humidité, des nuages et des poussières !)
+  private airRows(nextMs: number, season: number, j0: number, j1: number) {
+    const g = this.grid;
     const dtHours = 1.0;
-    for (let j = 0; j < GRID_H; j++) {
+    for (let j = j0; j < j1; j++) {
       const lat = this.latOfRow[j];
       const cosL = this.cosOfRow[j];
       for (let i = 0; i < GRID_W; i++) {
@@ -804,6 +837,11 @@ export class WeatherSim implements WeatherGridSource {
       }
     }
 
+  }
+
+  private closeHour(nextMs: number) {
+    const g = this.grid;
+    g.timeMs = nextMs;
     g.humidity.set(this.tmpHum);
     g.cloudLow.set(this.tmpCL);
     g.cloudHigh.set(this.tmpCH);
@@ -930,6 +968,7 @@ export class WeatherSim implements WeatherGridSource {
   // ==================== SAUVEGARDE / RECHARGEMENT ====================
 
   exportState(name: string): SavedWeatherState {
+    this.advance(GRID_H * 2);
     return {
       version: 1,
       name,
@@ -944,6 +983,7 @@ export class WeatherSim implements WeatherGridSource {
   }
 
   importState(saved: SavedWeatherState) {
+    this.job = null;
     this.reset(saved.timeMs, saved.season, saved.seed);
     this.storms = saved.storms.map((s) => ({ ...s, dir: dirFromLatLon(s.lat, s.lon) }));
     if (saved.sstAnomaly?.length === N_CELLS) {
@@ -1011,6 +1051,16 @@ export class WeatherSim implements WeatherGridSource {
       this.reset(simMs, season, this.seed);
       return;
     }
+    if (this.job) {
+      this.advance(delta < STEP_MS ? 8 : GRID_H * 2);
+      if (delta < STEP_MS) return;
+    }
+    if (delta >= STEP_MS && delta < STEP_MS * 2) {
+      this.lastSimMs += STEP_MS;
+      this.job = { ms: this.lastSimMs, season, row: 0 };
+      this.openHour(this.lastSimMs, season);
+      return;
+    }
     // Intégration par pas de 1 heure simulée (borné à 12 pas par frame pour rester fluide même à 1 j/s)
     const steps = Math.min(12, Math.floor(delta / STEP_MS));
     if (steps > 0) {
@@ -1031,6 +1081,56 @@ export class WeatherSim implements WeatherGridSource {
       for (let k = 0; k < 4; k++) this.stepHour(this.grid.timeMs + STEP_MS, season);
       this.pushHistory();
     }
+  }
+
+  private lite: WeatherLite = { u: 0, v: 0, windSpeed: 0, temp: 0, cloudHigh: 0, rain: 0, waves: 0, stormName: undefined };
+
+  /** Mêmes valeurs que `sample` pour les champs utiles au trafic, en une seule recherche de maille et sans allocation. */
+  sampleLite(lat: number, lon: number): WeatherLite {
+    const g = this.scrubIndex === null ? this.grid : this.getGrid();
+    const fy = clamp(((90 - lat) / 180) * GRID_H - 0.5, 0, GRID_H - 1.0001);
+    const fx = ((((lon + 180) / 360) * GRID_W - 0.5) % GRID_W + GRID_W) % GRID_W;
+    const j0 = fy | 0;
+    const i0 = fx | 0;
+    const i1 = (i0 + 1) % GRID_W;
+    const ty = fy - j0;
+    const tx = fx - i0;
+    const a = j0 * GRID_W;
+    const b = Math.min(GRID_H - 1, j0 + 1) * GRID_W;
+    const w00 = (1 - tx) * (1 - ty);
+    const w01 = tx * (1 - ty);
+    const w10 = (1 - tx) * ty;
+    const w11 = tx * ty;
+    const at = (f: Float32Array) => f[a + i0] * w00 + f[a + i1] * w01 + f[b + i0] * w10 + f[b + i1] * w11;
+    const o = this.lite;
+    let u = at(g.u);
+    let v = at(g.v);
+    o.stormName = undefined;
+    const cosL = Math.max(0.15, Math.cos(lat * D2R));
+    for (const st of this.getStorms()) {
+      let dl = lon - st.lon;
+      if (dl > 180) dl -= 360;
+      if (dl < -180) dl += 360;
+      const x = dl * cosL * 111.32;
+      const y = (lat - st.lat) * 111.32;
+      const rKm = Math.sqrt(x * x + y * y);
+      if (rKm < st.radiusKm * 0.85) o.stormName = st.name;
+      if (rKm < 380) {
+        const h = this.hollandContribution(st, lat, lon);
+        const fineW = clamp(1 - rKm / 380, 0, 1);
+        const [bu, bv] = this.backgroundWind(lat, lon, (g.timeMs - 946728000000) / 86400000, this.lastSeason);
+        u = u * (1 - fineW) + (bu + h.du) * fineW;
+        v = v * (1 - fineW) + (bv + h.dv) * fineW;
+      }
+    }
+    o.u = u;
+    o.v = v;
+    o.windSpeed = Math.sqrt(u * u + v * v);
+    o.temp = at(g.temp);
+    o.cloudHigh = at(g.cloudHigh);
+    o.rain = at(g.rain);
+    o.waves = at(g.waves);
+    return o;
   }
 
   sample(lat: number, lon: number): WeatherSample {

@@ -326,16 +326,16 @@ export default function App() {
         </div>
       )}
       {releve && (
-        <div className="panel absolute left-1/2 top-1/2 z-30 max-h-[92vh] w-[min(680px,95vw)] -translate-x-1/2 -translate-y-1/2 overflow-auto p-4 text-xs">
+        <div className="panel absolute left-1/2 top-1/2 z-30 max-h-[92vh] w-[min(860px,96vw)] -translate-x-1/2 -translate-y-1/2 overflow-auto p-4 text-xs">
           <div className="mb-2 flex items-center justify-between">
             <span className="font-serif text-[15px] text-[#f1ddb0]">Fluidité</span>
             <button className="chip" onClick={() => setReleve(null)}>Fermer</button>
           </div>
           <table className="w-full select-text text-right tabular-nums">
-            <thead><tr className="text-white/50"><th className="py-1 text-left font-normal">Vue</th><th className="font-normal">images/s</th><th className="font-normal">pire image</th><th className="font-normal">calcul</th><th className="font-normal">définition</th></tr></thead>
+            <thead><tr className="text-white/50"><th className="py-1 text-left font-normal">Vue</th><th className="font-normal">images/s</th><th className="font-normal">pire image</th><th className="font-normal">calcul</th>{releve.lignes[0]?.parts.map(([k]) => <th key={k} className="font-normal">{k}</th>)}<th className="font-normal">carte graphique</th><th className="font-normal">définition</th></tr></thead>
             <tbody>
               {releve.lignes.map((l) => (
-                <tr key={l.nom} className="border-t border-white/10"><td className="py-1.5 text-left">{l.nom}</td><td>{l.ips.toFixed(1)}</td><td>{l.pire.toFixed(0)} ms</td><td>{l.calcul.toFixed(1)} ms</td><td>{l.definition}</td></tr>
+                <tr key={l.nom} className="border-t border-white/10"><td className="py-1.5 text-left">{l.nom}</td><td>{l.ips.toFixed(1)}</td><td>{l.pire.toFixed(0)} ms</td><td>{l.calcul.toFixed(1)} ms</td>{l.parts.map(([k, ms]) => <td key={k} className="text-white/60">{ms.toFixed(1)}</td>)}<td>{l.carte === null ? "–" : l.carte.toFixed(1) + " ms"}</td><td>{l.definition}</td></tr>
               ))}
             </tbody>
           </table>

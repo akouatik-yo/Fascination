@@ -36,6 +36,9 @@ export interface TerrainSource {
   patch: THREE.DataArrayTexture; // encarts : (R libre), G côte, B fleuves, A lumières
   patches: PatchInfo[];
   sample(lat: number, lon: number): GroundSample;
+  /** Versions légères de `sample`, sans allocation : altitude (m) ou terre ferme seulement. */
+  ground(lat: number, lon: number): number;
+  isLand(lat: number, lon: number): boolean;
 }
 
 export interface Cyclone {

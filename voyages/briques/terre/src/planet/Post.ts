@@ -224,30 +224,27 @@ void main(){
 }
 `;
 
-const FINAL_FRAG = /* glsl */ `
+/** Décor + nuages, avec la profondeur de champ : partagé par la passe intermédiaire et l'image finale. */
+const COMPOSE = /* glsl */ `
 uniform sampler2D tScene;
 uniform sampler2D tVol;
-uniform sampler2D tBloom;
-uniform sampler2D tBg;
-uniform sampler2D tStage;
-uniform float uStage;
-uniform float uExpo;
 uniform float uDof;
-uniform float uBgMix;
-uniform float uAspect;
 uniform vec2 uPx;
-in vec2 vUv;
-out vec4 o;
-vec3 aces(vec3 x){ return clamp((x*(2.51*x+0.03))/(x*(2.43*x+0.59)+0.14),0.0,1.0); }
 vec4 compose(vec2 uv){
   vec4 sc = texture(tScene,uv);
   vec4 vl = texture(tVol,uv);
   vec3 c = sc.rgb*(1.0-vl.a) + vl.rgb;
   return vec4(c, max(sc.a, vl.a));
 }
+`;
+
+/** Faible profondeur de champ : la bande centrale (ce que l'on regarde) reste nette. */
+const DOF_FRAG = /* glsl */ `
+${COMPOSE}
+in vec2 vUv;
+out vec4 o;
 void main(){
   vec4 c = compose(vUv);
-  // faible profondeur de champ : la bande centrale (ce que l'on regarde) reste nette
   float blur = uDof * smoothstep(0.20, 0.50, abs(vUv.y-0.5));
   if(blur>0.02){
     float ws = 1.0/(1.0 + max(c.r, max(c.g, c.b)));
@@ -262,6 +259,25 @@ void main(){
     }
     c.rgb = acc/ws;
   }
+  o = c;
+}
+`;
+
+const FINAL_FRAG = /* glsl */ `
+${COMPOSE}
+uniform sampler2D tDof;
+uniform sampler2D tBloom;
+uniform sampler2D tBg;
+uniform sampler2D tStage;
+uniform float uStage;
+uniform float uExpo;
+uniform float uBgMix;
+uniform float uAspect;
+in vec2 vUv;
+out vec4 o;
+vec3 aces(vec3 x){ return clamp((x*(2.51*x+0.03))/(x*(2.43*x+0.59)+0.14),0.0,1.0); }
+void main(){
+  vec4 c = uDof > 0.0 ? texture(tDof,vUv) : compose(vUv);
   // fond : atelier dans la pénombre (globe) ou nuit profonde (plongée)
   vec2 bu = (vUv-0.5)*vec2(min(uAspect/1.6,1.0), min(1.6/uAspect,1.0))+0.5;
   vec3 room = pow(texture(tBg,bu).rgb, vec3(2.2))*0.55;
@@ -292,6 +308,8 @@ export class Post {
   volume: THREE.ShaderMaterial;
   final: THREE.ShaderMaterial;
   private bloom: THREE.ShaderMaterial;
+  private dof: THREE.ShaderMaterial;
+  private comp: THREE.WebGLRenderTarget;
   private quad: THREE.Mesh;
   private qs = new THREE.Scene();
   private qc = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
@@ -302,6 +320,7 @@ export class Post {
     this.vol = new THREE.WebGLRenderTarget(4, 4, hdr);
     this.b1 = new THREE.WebGLRenderTarget(4, 4, hdr);
     this.b2 = new THREE.WebGLRenderTarget(4, 4, hdr);
+    this.comp = new THREE.WebGLRenderTarget(4, 4, hdr);
     this.stage = new THREE.WebGLRenderTarget(4, 4, { samples: 4 });
     this.stage.texture.colorSpace = THREE.SRGBColorSpace;
     const mk = (frag: string, u: Record<string, THREE.IUniform>) =>
@@ -326,6 +345,7 @@ export class Post {
       tScene: { value: this.scene.texture },
       tVol: { value: this.vol.texture },
       tBloom: { value: this.b1.texture },
+      tDof: { value: this.comp.texture },
       tBg: { value: bg },
       tStage: { value: this.stage.texture },
       uStage: { value: 1 },
@@ -335,6 +355,8 @@ export class Post {
       uAspect: { value: 1.6 },
       uPx: { value: new THREE.Vector2() },
     });
+    const f = this.final.uniforms;
+    this.dof = mk(DOF_FRAG, { tScene: f.tScene, tVol: f.tVol, uDof: f.uDof, uPx: f.uPx });
     this.quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), this.final);
     this.quad.frustumCulled = false;
     this.qs.add(this.quad);
@@ -350,6 +372,7 @@ export class Post {
     const sh = Math.max(4, Math.round(h * scale));
     this.scene.setSize(sw, sh);
     this.vol.setSize(Math.round(sw * volRatio), Math.round(sh * volRatio));
+    this.comp.setSize(sw, sh);
     this.b1.setSize(sw >> 2, sh >> 2);
     this.b2.setSize(sw >> 2, sh >> 2);
     this.stage.setSize(w, h);
@@ -361,6 +384,15 @@ export class Post {
     this.quad.material = m;
     r.setRenderTarget(t);
     r.render(this.qs, this.qc);
+  }
+
+  /** Prépare toutes les passes d'avance : aucune compilation pendant qu'on regarde. */
+  warm(r: THREE.WebGLRenderer) {
+    for (const m of [this.volume, this.bloom, this.dof, this.final]) {
+      this.quad.material = m;
+      r.setRenderTarget(m === this.final ? null : this.comp);
+      r.compile(this.qs, this.qc);
+    }
   }
 
   render(r: THREE.WebGLRenderer) {
@@ -378,6 +410,7 @@ export class Post {
     u.tSrc.value = this.b2.texture;
     u.uStep.value.set(3.5 / this.b1.width, 3.5 / this.b1.height);
     this.pass(r, this.bloom, this.b1);
+    if (this.final.uniforms.uDof.value > 0) this.pass(r, this.dof, this.comp);
     this.pass(r, this.final, null);
   }
 }

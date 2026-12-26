@@ -54,13 +54,15 @@ vec3 skyLight(float mu){
 }
 `;
 
+/** Une tuile = une instance de la même grille ; `uFace`, `uPatch` et `uTexelP` sont constants sur la tuile. */
 export const HEIGHT = /* glsl */ `
 uniform sampler2DArray uG;
 uniform sampler2DArray uP;
 uniform sampler2DArray uH;
 uniform sampler2DArray uPH;
-uniform float uFace;
-uniform float uPatch;       // couche de l'encart ou -1
+#define uFace vTile.x
+#define uPatch vTile.y      // couche de l'encart ou -1
+#define uTexelP vTile.z     // taille du texel de l'encart (m)
 uniform float uExag;
 vec2 faceUv(vec2 st){ return ((st*0.5+0.5)*2047.0+0.5)/2048.0; }
 float patchW(vec2 p){
@@ -72,16 +74,17 @@ float patchW(vec2 p){
 
 export const TERRAIN_VERT = /* glsl */ `
 ${COMMON}
+flat out vec3 vTile;
 ${HEIGHT}
-attribute vec3 aDir;
-attribute vec2 aFuv;
-attribute vec2 aPuv;
-attribute vec3 aM;
-attribute vec4 aMf;
-attribute float aSkirt;
-uniform vec2 uMorph;
-uniform float uLod;
-uniform float uSkirt;
+attribute vec3 aIJ;    // colonne, ligne, jupe
+attribute vec4 iA;     // face, niveau, encart, taille du texel de l'encart
+attribute vec4 iB;     // coin (s, t), côté, profondeur de jupe
+attribute vec4 iC;     // tangentes du coin, début et fin du fondu
+attribute vec4 iD;     // centre (repère planète), finesse
+attribute vec3 iE;     // centre relatif à la caméra
+uniform highp sampler2D uTan;     // tangentes exactes calculées par le processeur [colonne, niveau]
+uniform vec4 uPatchC[12];         // sin et cos du méridien et du parallèle centraux
+uniform vec2 uPatchK[12];         // inverse de l'ouverture (longitude, latitude)
 uniform float uCloudAlt;
 out vec3 vDir;
 out vec2 vFuv;
@@ -95,12 +98,38 @@ float heightGlobal(vec3 d){
   return textureLod(uH, vec3(faceUv(st), float(f)), 1.0).r;
 }
 
+vec3 gridDir(vec2 ij){
+  int f = int(iA.x + 0.5), l = int(iA.y + 0.5);
+  vec2 d = vec2(texelFetch(uTan, ivec2(int(ij.x), l), 0).r, texelFetch(uTan, ivec2(int(ij.y), l), 0).r);
+  vec2 t = (iC.xy + d)/(1.0 - iC.xy*d);     // tan(a+b) : ni trigonométrie du pilote, ni fissure
+  return normalize(FF[f] + FR[f]*t.x + FU[f]*t.y);
+}
+vec2 patchUv(vec3 d){
+  if(uPatch < -0.5) return vec2(-9.0);
+  int p = int(uPatch + 0.5);
+  vec4 c = uPatchC[p];
+  float a = clamp((d.x*c.y - d.z*c.x)/max(d.z*c.y + d.x*c.x, 1e-3), -0.6, 0.6), a2 = a*a;
+  float lo = a*(1.0 - a2*(1.0/3.0 - a2*(0.2 - a2*(1.0/7.0 - a2/9.0))));
+  float s = d.y*c.w - length(d.xz)*c.z, s2 = s*s;
+  float la = s*(1.0 + s2*(1.0/6.0 + s2*(0.075 + s2*0.0446429)));
+  return vec2(0.5 + lo*uPatchK[p].x, 0.5 - la*uPatchK[p].y);
+}
+
 void main(){
-  vec3 wp = (modelMatrix*vec4(position,1.0)).xyz;
-  float k = smoothstep(uMorph.x, uMorph.y, length(wp));
-  vec3 dir = normalize(aDir + aM*k);
-  vec2 fuv = aFuv + aMf.xy*k;
-  vec2 puv = aPuv + aMf.zw*k;
+  vTile = vec3(iA.x, iA.z, iA.w);
+  float aSkirt = aIJ.z, uSkirt = iB.w, uLod = iD.w;
+  vec2 ij = aIJ.xy, ip = ij - mod(ij, 2.0);
+  vec3 d0 = gridDir(ij), dir = d0, aM = vec3(0.0);
+  vec3 position0 = d0 - iD.xyz;
+  float k = smoothstep(iC.z, iC.w, length(position0 + iE));
+  vec2 fuv = iB.xy + mix(ij, ip, k)*(iB.z/32.0);
+  vec2 puv = patchUv(d0);
+  if(k > 0.0 && ij != ip){     // fondu vers la grille deux fois plus large
+    vec3 d1 = gridDir(ip);
+    aM = d1 - d0;
+    dir = normalize(d0 + aM*k);
+    puv = mix(puv, patchUv(d1), k);
+  }
   float lod = max(0.0, uLod + k);
   float h = textureLod(uH, vec3(faceUv(fuv), uFace), lod).r;
   float pw = patchW(puv);
@@ -110,7 +139,7 @@ void main(){
   }
   float ex = uExag/EARTH_R;
   float alt = max(h,0.0)*ex;
-  vec3 p = position + aM*k + dir*(alt - aSkirt*uSkirt);
+  vec3 p = position0 + aM*k + dir*(alt - aSkirt*uSkirt);
 
   // ombres portées du relief (lumière rasante)
   float mu = dot(dir,uSun);
@@ -141,7 +170,7 @@ void main(){
   vDir = dir;
   vFuv = fuv;
   vPuv = puv;
-  vec4 w = modelMatrix*vec4(p,1.0);
+  vec4 w = vec4(p + iE, 1.0);
   vRel = w.xyz;
   gl_Position = projectionMatrix*viewMatrix*w;
 }

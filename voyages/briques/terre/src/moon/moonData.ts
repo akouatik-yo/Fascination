@@ -2,27 +2,13 @@
 import * as THREE from "three";
 import { dirFromLatLon, dirToFace } from "../core/geo";
 import { asset } from "../data/terrainData";
-
-const NM = 1024;
+import { NM } from "../data/decode";
+import { decodeAll } from "../data/pool";
 
 export interface MoonData {
   heights: THREE.DataArrayTexture; // R16F en mètres (par rapport au rayon moyen 1 737 400 m)
   albedo: THREE.DataArrayTexture; // RGBA sRGB/linéaire
   sampleHeight(lat: number, lon: number): number;
-}
-
-async function decodeImage(name: string, n: number) {
-  const img = new Image();
-  img.src = asset(name);
-  await img.decode();
-  const c = document.createElement("canvas");
-  c.width = n;
-  c.height = n;
-  const g = c.getContext("2d", { willReadFrequently: true })!;
-  g.drawImage(img, 0, 0);
-  const d = g.getImageData(0, 0, n, n).data;
-  c.width = c.height = 1;
-  return d;
 }
 
 function releaseAfterUpload(t: THREE.DataArrayTexture) {
@@ -32,35 +18,21 @@ function releaseAfterUpload(t: THREE.DataArrayTexture) {
 }
 
 export async function loadMoonData(onProgress?: (p: number) => void): Promise<MoonData> {
-  const total = 12;
+  // Relief en Int16 (CPU) et R16F (carte graphique), albédo RGBA
+  const n = NM * NM;
+  const cpuM = new Int16Array(n * 6);
+  const gpuH = new Uint16Array(n * 6);
+  const alb = new Uint8Array(n * 4 * 6);
   let done = 0;
-  const step = () => onProgress?.(++done / total);
-
-  // 1. Relief LOLA 10 bits sans perte -> mètres en Int16 (CPU) et HalfFloat R16F (GPU)
-  const cpuM = new Int16Array(NM * NM * 6);
-  const gpuH = new Uint16Array(NM * NM * 6);
-  const halfLut = new Uint16Array(1024);
-  for (let q = 0; q < 1024; q++) {
-    halfLut[q] = THREE.DataUtils.toHalfFloat(q * 20 - 10000);
-  }
-  for (let f = 0; f < 6; f++) {
-    const d = await decodeImage("mh" + f, NM);
-    const off = f * NM * NM;
-    for (let i = 0; i < NM * NM; i++) {
-      const q = (d[i * 4] << 2) | (d[i * 4 + 1] >> 6);
-      cpuM[off + i] = q * 20 - 10000;
-      gpuH[off + i] = halfLut[q];
-    }
-    step();
-  }
-
-  // 2. Albédo minéral LROC WAC -> RGBA
-  const alb = new Uint8Array(NM * NM * 4 * 6);
-  for (let f = 0; f < 6; f++) {
-    const d = await decodeImage("ma" + f, NM);
-    alb.set(d, f * NM * NM * 4);
-    step();
-  }
+  await decodeAll(
+    Array.from({ length: 6 }, (_, f) => ({ kind: "moon", urls: [asset("mh" + f), asset("ma" + f)] })),
+    (f, a) => {
+      cpuM.set(a.m, f * n);
+      gpuH.set(a.half, f * n);
+      alb.set(a.albedo, f * n * 4);
+      onProgress?.(++done / 6);
+    },
+  );
 
   const heights = new THREE.DataArrayTexture(gpuH as unknown as Uint8Array<ArrayBuffer>, NM, NM, 6);
   heights.format = THREE.RedFormat;

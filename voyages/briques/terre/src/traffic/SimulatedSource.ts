@@ -8,7 +8,7 @@
 import KDBush from "kdbush";
 import { D2R, EARTH_R, R2D, dirFromLatLon, type V3 } from "../core/geo";
 import type { TerrainSource } from "../data/sources";
-import type { WeatherGridSource } from "../weather/types";
+import type { WeatherGridSource, WeatherLite } from "../weather/types";
 import aviationRaw from "../data/baked/aviation.json";
 import maritimeRaw from "../data/baked/maritime.json";
 import { applyLateralOffset, gcAngle, headingFromTangent, slerpAndTangent, tangentFromHeading } from "./geodesy";
@@ -452,7 +452,7 @@ export class SimulatedTrafficSource implements TrafficSource {
       for (let tries = 0; tries < 14; tries++) {
         const la = baseLat + (rnd() - 0.5) * spreadLat;
         const lo = baseLon + (rnd() - 0.5) * spreadLon;
-        if (!this.terrain || !this.terrain.sample(la, lo).land) return [la, lo] as const;
+        if (!this.terrain || !this.terrain.isLand(la, lo)) return [la, lo] as const;
       }
       return [baseLat, baseLon] as const;
     };
@@ -783,12 +783,18 @@ export class SimulatedTrafficSource implements TrafficSource {
     return this.stories;
   }
 
+  /** Météo au point donné, version légère quand la source la propose. */
+  private wx(lat: number, lon: number): WeatherLite {
+    const w = this.weather!;
+    return w.sampleLite ? w.sampleLite(lat, lon) : w.sample(lat, lon);
+  }
+
   getHubs() {
     return this.hubs;
   }
 
   /** Évalue un vol à l'instant `simMs` en intégrant vents (courants-jets), contournements d'orages/cyclones et attentes. */
-  private evalFlight(fl: FlightSlot, simMs: number): {
+  private evalFlight(fl: FlightSlot, simMs: number, brief = false): {
     active: boolean;
     dir: V3;
     fwd: V3;
@@ -874,7 +880,7 @@ export class SimulatedTrafficSource implements TrafficSource {
 
     // ---- Réponse réelle du vol à la météo ----
     if (this.weather) {
-      const w = this.weather.sample(lat, lon);
+      const w = this.wx(lat, lon);
       // 1. Courants-jets : composante du vent sur la route (en altitude ≈ 1,45× vent surface)
       const hRad = hdg * D2R;
       tailwindMs = (w.u * Math.sin(hRad) + w.v * Math.cos(hRad)) * 1.45;
@@ -921,7 +927,7 @@ export class SimulatedTrafficSource implements TrafficSource {
         lon = Math.atan2(px, pz) * R2D;
       }
 
-      if (!weatherNote && Math.abs(weatherDeltaMin) >= 8) {
+      if (!brief && !weatherNote && Math.abs(weatherDeltaMin) >= 8) {
         weatherNote =
           weatherDeltaMin < 0
             ? `Porté par le courant-jet (${Math.abs(weatherDeltaMin)} min gagnées)`
@@ -943,7 +949,7 @@ export class SimulatedTrafficSource implements TrafficSource {
 
     // 3. Aéroport de destination fermé (tempête / blizzard) -> circuit d'attente !
     if (this.weather && distLeft < 130000 && distLeft > 8000) {
-      const wDest = this.weather.sample(apT.lat, apT.lon);
+      const wDest = this.wx(apT.lat, apT.lon);
       if (wDest.windSpeed > 25 || wDest.rain > 22) {
         const holdAng = ((simMs / 90000) % (Math.PI * 2));
         const rDeg = 0.28;
@@ -1013,7 +1019,7 @@ export class SimulatedTrafficSource implements TrafficSource {
   }
 
   /** Évalue un navire en tenant compte des vagues, tempêtes (ralentissement, abri, ferry à quai). */
-  private evalShip(sh: ShipSlot, simMs: number): {
+  private evalShip(sh: ShipSlot, simMs: number, brief = false): {
     dir: V3;
     fwd: V3;
     lat: number;
@@ -1066,7 +1072,7 @@ export class SimulatedTrafficSource implements TrafficSource {
           applyLateralOffset(TMP6, sh.laneOffsetM * edgeFade);
           const testLat = Math.asin(Math.max(-1, Math.min(1, TMP6[1]))) * R2D;
           const testLon = Math.atan2(TMP6[0], TMP6[2]) * R2D;
-          if (this.terrain && this.terrain.sample(testLat, testLon).land) {
+          if (this.terrain && this.terrain.isLand(testLat, testLon)) {
             // sécurité absolue : si le rail tribord frôlait la côte, rester dans l'axe central MARNET !
             TMP6[0] = sx; TMP6[1] = sy; TMP6[2] = sz;
           }
@@ -1081,7 +1087,7 @@ export class SimulatedTrafficSource implements TrafficSource {
       let weatherDiverted = false;
 
       if (this.weather) {
-        const w = this.weather.sample(lat, lon);
+        const w = this.wx(lat, lon);
         // Ferry bloqué à quai si forte tempête sur le détroit
         if (sh.family === "ferry" && (w.windSpeed > 18 || w.waves > 4.2)) {
           const pDock = rev ? r.pts[r.pts.length - 1] : r.pts[0];
@@ -1097,7 +1103,9 @@ export class SimulatedTrafficSource implements TrafficSource {
           // Les cargos ralentissent dans la grosse mer (et évitent le cœur des cyclones)
           const slowK = Math.max(0.45, 1 - (w.waves - 3.0) * 0.065);
           effSpeed = sh.speed * slowK;
-          weatherNote = w.stormName
+          weatherNote = brief
+            ? undefined
+            : w.stormName
             ? `Allure réduite — évitement de ${w.stormName} (vagues ${w.waves.toFixed(1)} m)`
             : `Allure réduite dans la houle (vagues ${w.waves.toFixed(1)} m)`;
           if (w.stormName) {
@@ -1106,7 +1114,7 @@ export class SimulatedTrafficSource implements TrafficSource {
             applyLateralOffset(TMP6, 55000);
             const tLat = Math.asin(Math.max(-1, Math.min(1, TMP6[1]))) * R2D;
             const tLon = Math.atan2(TMP6[0], TMP6[2]) * R2D;
-            if (!this.terrain || !this.terrain.sample(tLat, tLon).land) {
+            if (!this.terrain || !this.terrain.isLand(tLat, tLon)) {
               lat = tLat; lon = tLon; weatherDiverted = true;
             } else {
               TMP6[0] = sx; TMP6[1] = sy; TMP6[2] = sz;
@@ -1156,13 +1164,13 @@ export class SimulatedTrafficSource implements TrafficSource {
     }
     let lat = sh.centerLat + dLat;
     let lon = sh.centerLon + dLon;
-    if (this.terrain && this.terrain.sample(lat, lon).land) {
+    if (this.terrain && this.terrain.isLand(lat, lon)) {
       lat = sh.centerLat;
       lon = sh.centerLon;
       // Si même le centre effleurait la côte, décaler au large
-      if (this.terrain.sample(lat, lon).land) {
+      if (this.terrain.isLand(lat, lon)) {
         for (const [dl, do_] of [[0, 0.12], [0, -0.12], [0.12, 0], [-0.12, 0], [0.15, 0.15], [-0.15, -0.15]]) {
-          if (!this.terrain.sample(lat + dl, lon + do_).land) {
+          if (!this.terrain.isLand(lat + dl, lon + do_)) {
             lat += dl; lon += do_; break;
           }
         }
@@ -1184,47 +1192,115 @@ export class SimulatedTrafficSource implements TrafficSource {
     };
   }
 
-  private lastInit = false;
+  private cursor = 0;
+  private pass = 0;
+  private refresh = 0;
+  private snap = true;
+  private lastMs = NaN;
+  private lastRate = 0;
+  private followSlot = -1;
 
-  /** Économie selon la vue : au-delà de ce cosinus tout est suivi, une image sur lodStride. */
-  lodDot = 0.72;
-  lodStride = 1;
+  /** Avance entière à l'instant demandé (remise à neuf complète). */
+  update(simMs: number, out: TrafficStateView) {
+    out.count = this.totalSlots;
+    for (let i = 0; i < this.totalSlots; i++) this.evalSlot(i, simMs, simMs, out, true);
+    out.changed.push(0, this.totalSlots);
+  }
 
-  update(
-    simMs: number,
-    out: TrafficStateView,
-    camDir: [number, number, number],
-    frame: number,
-    followId: string | null,
-  ) {
-    const cx = camDir[0], cy = camDir[1], cz = camDir[2];
-    const forceAll = !this.lastInit;
-    this.lastInit = true;
-    const nAir = this.flights.length;
-    const nTotal = this.totalSlots;
-    out.count = nTotal;
-
-    // 1. Vols — calcul échelonné (LOD CPU : 100 % si proche/suivi, 1/4 si loin, 1/12 si hémisphère caché)
-    for (let i = 0; i < nAir; i++) {
-      const fl = this.flights[i];
-      if (!forceAll && fl.id !== followId) {
-        const dot = out.dirX[i] * cx + out.dirY[i] * cy + out.dirZ[i] * cz;
-        if (dot < -0.15) {
-          if ((i + frame) % 12 !== 0) continue;
-        } else if (dot < this.lodDot) {
-          if ((i + frame) % 4 !== 0) continue;
-        } else if (this.lodStride > 1 && (i + frame) % this.lodStride !== 0) continue;
+  /**
+   * Trafic par relais : à chaque image, une tranche des objets reçoit sa position EXACTE à une date un peu
+   * en avance ; entre deux relais, la carte graphique glisse de l'une à l'autre. L'objet suivi reste exact à chaque image.
+   */
+  step(simMs: number, rate: number, dt: number, out: TrafficStateView, camDir: [number, number, number], hiddenDot: number, followId: string | null) {
+    const N = this.totalSlots;
+    out.count = N;
+    out.changed.length = 0;
+    const gap = simMs - this.lastMs;
+    if (!(gap >= -1 && gap < 6000 + rate * 600)) {
+      this.refresh = N;
+      this.snap = true;
+    } else if (rate !== this.lastRate) this.refresh = N;
+    this.lastMs = simMs;
+    this.lastRate = rate;
+    if (Math.abs(simMs - out.epoch) > 1e8) {
+      const d = (out.epoch - simMs) / 1000;
+      const g = out.gpu;
+      for (let i = 0; i < N; i++) {
+        g[i * 16 + 11] += d;
+        g[i * 16 + 15] += d;
       }
-      const ev = this.evalFlight(fl, simMs);
+      out.epoch = simMs;
+      out.changed.push(0, N);
+    }
+
+    const period = rate <= 600 ? 0.6 : Math.max(0.1, 360 / rate);
+    const n = Math.min(N, rate > 20000 ? N : this.refresh > 0 ? Math.ceil(N / 4) : Math.ceil(N * Math.min(0.5, (dt / period) * 1.06)));
+    // À un jour par seconde un vol ne dure que quelques images : plus de relais, la position exacte à chacune
+    const ahead = rate > 20000 ? 0 : period * 1000 * rate * 1.15;
+    const [cx, cy, cz] = camDir;
+    const from = this.cursor;
+    for (let q = 0; q < n; q++) {
+      const i = this.cursor;
+      if (++this.cursor >= N) {
+        this.cursor = 0;
+        this.pass++;
+      }
+      // Face cachée ou hors de l'horizon : un relais sur quatre, quatre fois plus long
+      let far = 1;
+      if (this.refresh <= 0 && out.dirX[i] * cx + out.dirY[i] * cy + out.dirZ[i] * cz < hiddenDot) {
+        if ((i + this.pass) % 4 !== 0) continue;
+        far = 4;
+      }
+      this.evalSlot(i, simMs, simMs + ahead * far, out, this.snap || ahead === 0);
+    }
+    if (from + n <= N) out.changed.push(from, from + n);
+    else out.changed.push(from, N, 0, from + n - N);
+    if (this.refresh > 0 && (this.refresh -= n) <= 0) this.snap = false;
+
+    if (followId) {
+      if (this.followSlot < 0 || out.ids[this.followSlot] !== followId) {
+        const s = this.idToSlot.get(followId);
+        this.followSlot = s ? (s.kind === "air" ? s.idx : this.flights.length + s.idx) : -1;
+      }
+      const i = this.followSlot;
+      if (i >= 0) {
+        this.evalSlot(i, simMs, simMs, out, true);
+        out.changed.push(i, i + 1);
+      }
+    }
+  }
+
+  /** Écrit l'état de l'objet i à la date `t` ; le relais part de la position affichée à `now`. */
+  private evalSlot(i: number, now: number, t: number, out: TrafficStateView, snap: boolean) {
+    const nAir = this.flights.length;
+    const air = i < nAir;
+    const g = out.gpu;
+    const o = i * 16;
+    const was = out.alpha[i] > 0;
+    let fx = 0;
+    let fy = 0;
+    let fz = 0;
+    if (air) {
+      const fl = this.flights[i];
+      const ev = this.evalFlight(fl, t, true);
+      if (!ev.active && was && !snap && out.dying[i] === 0) {
+        // Il se pose pendant ce relais : il finit sa course, puis s'efface au suivant
+        out.dying[i] = 1;
+        if (this.glide(g, o, now, out.epoch) >= 1) for (let c = 0; c < 8; c++) g[o + 4 + c + (c > 3 ? 4 : 0)] = g[o + c + (c > 3 ? 4 : 0)];
+        g[o + 11] = (now - out.epoch) / 1000;
+        g[o + 15] = Math.max(g[o + 15], g[o + 11] + 0.01);
+        return;
+      }
+      out.dying[i] = 0;
       out.ids[i] = fl.id;
       out.kind[i] = 0;
       out.family[i] = FAMILY_INDEX[fl.family];
       out.dirX[i] = ev.dir[0];
       out.dirY[i] = ev.dir[1];
       out.dirZ[i] = ev.dir[2];
-      out.fwdX[i] = ev.fwd[0];
-      out.fwdY[i] = ev.fwd[1];
-      out.fwdZ[i] = ev.fwd[2];
+      fx = ev.fwd[0];
+      fy = ev.fwd[1];
+      fz = ev.fwd[2];
       out.lat[i] = ev.lat;
       out.lon[i] = ev.lon;
       out.alt[i] = ev.alt;
@@ -1235,30 +1311,19 @@ export class SimulatedTrafficSource implements TrafficSource {
       const tw = ev.tailwindMs ?? 0;
       out.flags[i] = (fl.story ? 1 : 0) | (ev.weatherDiverted ? 32 : 0) | (tw > 12 ? 64 : tw < -12 ? 128 : 0);
       out.alpha[i] = ev.active ? 1 : 0;
-    }
-
-    // 2. Navires — même économie CPU
-    for (let j = 0; j < this.ships.length; j++) {
-      const i = nAir + j;
-      const sh = this.ships[j];
-      if (!forceAll && sh.id !== followId) {
-        const dot = out.dirX[i] * cx + out.dirY[i] * cy + out.dirZ[i] * cz;
-        if (dot < -0.15) {
-          if ((j + frame) % 16 !== 0) continue;
-        } else if (dot < this.lodDot) {
-          if ((j + frame) % 4 !== 0) continue;
-        } else if (this.lodStride > 1 && (j + frame) % this.lodStride !== 0) continue;
-      }
-      const ev = this.evalShip(sh, simMs);
+      if (!ev.active) return;
+    } else {
+      const sh = this.ships[i - nAir];
+      const ev = this.evalShip(sh, t, true);
       out.ids[i] = sh.id;
       out.kind[i] = 1;
       out.family[i] = FAMILY_INDEX[sh.family];
       out.dirX[i] = ev.dir[0];
       out.dirY[i] = ev.dir[1];
       out.dirZ[i] = ev.dir[2];
-      out.fwdX[i] = ev.fwd[0];
-      out.fwdY[i] = ev.fwd[1];
-      out.fwdZ[i] = ev.fwd[2];
+      fx = ev.fwd[0];
+      fy = ev.fwd[1];
+      fz = ev.fwd[2];
       out.lat[i] = ev.lat;
       out.lon[i] = ev.lon;
       out.alt[i] = 0;
@@ -1268,6 +1333,57 @@ export class SimulatedTrafficSource implements TrafficSource {
       out.flags[i] = (sh.story ? 1 : 0) | (sh.mode === "anchorage" ? 8 : 0);
       out.alpha[i] = 1;
     }
+    out.fwdX[i] = fx;
+    out.fwdY[i] = fy;
+    out.fwdZ[i] = fz;
+    const x = out.dirX[i];
+    const y = out.dirY[i];
+    const z = out.dirZ[i];
+    // Chemin attendu pendant le relais, en rayons terrestres
+    const way = (out.speed[i] * (t - now)) / 1000 / EARTH_R;
+    let hop = snap || !was || t <= now;
+    if (!hop) {
+      this.glide(g, o, now, out.epoch);
+      const dx = x - g[o];
+      const dy = y - g[o + 1];
+      const dz = z - g[o + 2];
+      const max = way * 2 + 0.08;
+      hop = dx * dx + dy * dy + dz * dz > max * max;
+    }
+    if (hop) {
+      const w = Math.min(0.2, way);
+      g[o] = x - fx * w;
+      g[o + 1] = y - fy * w;
+      g[o + 2] = z - fz * w;
+      g[o + 3] = out.alt[i];
+      g[o + 8] = fx;
+      g[o + 9] = fy;
+      g[o + 10] = fz;
+    }
+    g[o + 4] = x;
+    g[o + 5] = y;
+    g[o + 6] = z;
+    g[o + 7] = out.alt[i];
+    g[o + 11] = (now - out.epoch) / 1000;
+    g[o + 12] = fx;
+    g[o + 13] = fy;
+    g[o + 14] = fz;
+    g[o + 15] = (t - out.epoch) / 1000;
+  }
+
+  /** Remplace le départ du relais par la position affichée à `now`. */
+  private glide(g: Float32Array, o: number, now: number, epoch: number) {
+    const k = Math.max(0, Math.min(1.3, ((now - epoch) / 1000 - g[o + 11]) / Math.max(1e-3, g[o + 15] - g[o + 11])));
+    let l = 0;
+    for (let c = 0; c < 3; c++) {
+      g[o + c] += (g[o + 4 + c] - g[o + c]) * k;
+      l += g[o + c] * g[o + c];
+      g[o + 8 + c] += (g[o + 12 + c] - g[o + 8 + c]) * k;
+    }
+    l = 1 / Math.sqrt(l || 1);
+    for (let c = 0; c < 3; c++) g[o + c] *= l;
+    g[o + 3] += (g[o + 7] - g[o + 3]) * k;
+    return k;
   }
 
   matchesHub(index: number, hubQuery: string): boolean {

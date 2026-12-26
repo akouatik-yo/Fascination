@@ -97,12 +97,17 @@ export class Scatter {
     this.broad = mk(tuftGeometry(), litMaterial(uniforms, white, 0.011, 0xc08038, true), 10000);
     this.walls = mk(new THREE.BoxGeometry(0.5, 0.34, 0.36).translate(0, 0.17, 0), litMaterial(uniforms, 0xcdbb9c, 0.28, 0xffa648, true), 3500);
     this.roofs = mk(new THREE.ConeGeometry(0.4, 0.26, 4).rotateY(Math.PI / 4).scale(1, 1, 0.75).translate(0, 0.47, 0), litMaterial(uniforms, white, 0, 0, true), 3500);
+    for (const im of [this.conif, this.broad, this.roofs]) im.setColorAt(0, new THREE.Color()); // le nuanceur teinté se prépare d'avance
   }
 
   /** centre = point visé ; dist = distance caméra ; renvoie true si reconstruit. */
   update(center: THREE.Vector3, dist: number, exag: number) {
     this.group.visible = dist < 0.19;
-    if (!this.group.visible) return;
+    if (!this.group.visible) {
+      if (this.job) this.key = "";
+      this.job = null;
+      return;
+    }
     // la végétation « pousse » pendant le plongeon : aucune apparition brutale
     this.grow.value = THREE.MathUtils.smoothstep(0.19 - dist, 0, 0.06);
     const radiusKm = Math.min(520, Math.max(150, (dist / KM) * 0.62));
@@ -110,18 +115,29 @@ export class Scatter {
     const { lat, lon } = latLonFromDir(center.x, center.y, center.z);
     const step = spacing / 111.2;
     const snap = radiusKm / 111.2 / 5;
+    if (this.job) return this.plant();
     const key = `${Math.round(lat / snap)}:${Math.round(lon / snap)}:${Math.round(Math.log(radiusKm) * 6)}:${exag.toFixed(0)}`;
     if (key === this.key) return;
     this.key = key;
     const rows = Math.floor(radiusKm / spacing);
-    const i0 = Math.round(lat / step);
+    this.job = { lon, exag, step, rows, i0: Math.round(lat / step), size: Math.max(1.2, spacing * 0.86), di: -rows, nc: 0, nb: 0, nh: 0 };
+    this.plant();
+  }
+
+  /** Plantation en cours : quelques rangées par image, affichées d'un coup quand tout est prêt. */
+  private job: { lon: number; exag: number; step: number; rows: number; i0: number; size: number; di: number; nc: number; nb: number; nh: number } | null = null;
+  get busy() {
+    return !!this.job;
+  }
+
+  private plant() {
+    const J = this.job!;
+    const { lon, exag, step, rows, i0, size } = J;
     const m = new THREE.Matrix4();
     const col = new THREE.Color();
-    let nc = 0;
-    let nb = 0;
-    let nh = 0;
-    const size = Math.max(1.2, spacing * 0.86);
-    for (let di = -rows; di <= rows; di++) {
+    let { nc, nb, nh } = J;
+    const end = Math.min(rows, J.di + 11);
+    for (let di = J.di; di <= end; di++) {
       const i = i0 + di;
       const la = i * step;
       if (Math.abs(la) > 82) continue;
@@ -167,10 +183,19 @@ export class Scatter {
         }
       }
     }
+    if (end < rows) {
+      Object.assign(J, { di: end + 1, nc, nb, nh });
+      return;
+    }
+    this.job = null;
     for (const [im, n] of [[this.conif, nc], [this.broad, nb], [this.walls, nh], [this.roofs, nh]] as const) {
       im.count = n;
-      im.instanceMatrix.needsUpdate = true;
-      if (im.instanceColor) im.instanceColor.needsUpdate = true;
+      for (const a of [im.instanceMatrix, im.instanceColor]) {
+        if (!a) continue;
+        a.clearUpdateRanges();
+        a.addUpdateRange(0, Math.max(1, n) * a.itemSize);
+        a.needsUpdate = true;
+      }
     }
   }
 }

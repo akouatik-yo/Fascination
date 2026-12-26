@@ -4,7 +4,7 @@
  * Prend n'importe quelle `WeatherGridSource` (simulation `WeatherSim` ou grille réelle GFS/ICON
  * via `WeatherFeedAdapter`) et produit :
  *  - `weatherA` & `weatherB` : textures équirectangulaires 96×48 lues par le terrain et le volume ;
- *  - `target` : atlas cubique 3×2 haute résolution (R = nuages bas/fronts/mur d'œil,
+ *  - `map` : atlas cubique 3×2 haute résolution (R = nuages bas/fronts/mur d'œil,
  *    G = cirrus/enclumes, B = pluie/orage, A = poussière/brouillard) sans couture ni déformation polaire.
  */
 import * as THREE from "three";
@@ -137,7 +137,10 @@ void main(){
 `;
 
 export class CloudLayer {
-  target = new THREE.WebGLRenderTarget(1536, 1024, { depthBuffer: false });
+  /** Atlas affiché ; l'autre se dessine à l'abri, puis les deux s'échangent. */
+  map: THREE.IUniform<THREE.Texture>;
+  private front = new THREE.WebGLRenderTarget(1536, 1024, { depthBuffer: false });
+  private back = new THREE.WebGLRenderTarget(1536, 1024, { depthBuffer: false });
   weatherA: THREE.DataTexture;
   weatherB: THREE.DataTexture;
   private dataA = new Uint8Array(GRID_W * GRID_H * 4);
@@ -150,6 +153,7 @@ export class CloudLayer {
   private lastUploadSec = -1;
 
   constructor(noise: THREE.Data3DTexture) {
+    this.map = { value: this.front.texture };
     const mkTex = (data: Uint8Array) => {
       const t = new THREE.DataTexture(data, GRID_W, GRID_H, THREE.RGBAFormat);
       t.wrapS = THREE.RepeatWrapping;
@@ -192,6 +196,11 @@ export class CloudLayer {
     this.face = 6;
   }
 
+  warm(r: THREE.WebGLRenderer) {
+    r.setRenderTarget(this.back);
+    r.compile(this.scene, this.cam);
+  }
+
   private packGrid(src: WeatherGridSource) {
     const g = src.getGrid();
     const n = GRID_W * GRID_H;
@@ -217,9 +226,9 @@ export class CloudLayer {
     const g = src.getGrid();
     const force = this.lastGridTime < 0;
     const gridChanged = g.timeMs !== this.lastGridTime;
-    const periodic = realTimeSec - this.lastUploadSec > 0.35;
+    const due = realTimeSec - this.lastUploadSec > 0.2;
 
-    if (this.face >= 6 && (force || gridChanged || periodic)) {
+    if (this.face >= 6 && (force || (gridChanged && due))) {
       this.packGrid(src);
       this.lastGridTime = g.timeMs;
       this.lastUploadSec = realTimeSec;
@@ -243,19 +252,23 @@ export class CloudLayer {
     }
 
     if (this.face >= 6) return false;
-    const count = force ? 6 : 2;
+    const count = force ? 6 : 1;
     const prev = renderer.getRenderTarget();
     for (let k = 0; k < count && this.face < 6; k++, this.face++) {
       const x = (this.face % 3) * 512;
       const y = Math.floor(this.face / 3) * 512;
-      this.target.viewport.set(x, y, 512, 512);
-      this.target.scissor.set(x, y, 512, 512);
-      this.target.scissorTest = true;
+      this.back.viewport.set(x, y, 512, 512);
+      this.back.scissor.set(x, y, 512, 512);
+      this.back.scissorTest = true;
       this.mat.uniforms.uFaceI.value = this.face;
-      renderer.setRenderTarget(this.target);
+      renderer.setRenderTarget(this.back);
       renderer.render(this.scene, this.cam);
     }
     renderer.setRenderTarget(prev);
+    if (this.face >= 6) {
+      [this.front, this.back] = [this.back, this.front];
+      this.map.value = this.front.texture;
+    }
     return true;
   }
 }

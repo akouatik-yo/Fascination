@@ -8,6 +8,7 @@
 - `src/moon/` : relief lunaire (NASA LRO), missions, orbite
 - `src/view/` : gestes, noms, tour du monde
 - `src/ui/measure.ts` : bouton « Mesurer » (Réglages)
+- `src/data/decode.ts`, `pool.ts` : images décodées par des travailleurs embarqués dans le fichier
 - `tools/` : préparation des données
 
 Trafic et météo sont simulés ; les fichiers d'exemple de `public/` sont fabriqués. Sources et licences : `src/ui/credits.ts`.

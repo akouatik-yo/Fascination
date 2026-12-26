@@ -7,6 +7,10 @@ export interface Ligne {
   pire: number;
   calcul: number;
   definition: string;
+  /** Part de chaque poste dans le calcul (ms par image) */
+  parts: [string, number][];
+  /** Durée du dessin dans la carte graphique (ms), si le navigateur la donne */
+  carte: number | null;
 }
 export interface Releve {
   lignes: Ligne[];
@@ -27,6 +31,8 @@ function compter(E: Engine, nom: string, duree: number, pas: (dt: number) => voi
     let pire = 0;
     let calcul = 0;
     E.onFrame = (ms) => void (calcul += ms);
+    E.parts = {};
+    E.gpu = { ms: 0, n: 0 };
     const image = (t: number) => {
       if (!debut) debut = avant = t;
       else {
@@ -37,7 +43,10 @@ function compter(E: Engine, nom: string, duree: number, pas: (dt: number) => voi
       }
       if (t - debut < duree * 1000) return void requestAnimationFrame(image);
       E.onFrame = null;
-      ok({ nom, ips: (n * 1000) / Math.max(1, t - debut), pire, calcul: calcul / Math.max(1, n), definition: E.definition });
+      const P = E.parts ?? {};
+      E.parts = null;
+      const parts = ["trafic", "météo", "relief", "noms", "dessin", "divers"].map((k): [string, number] => [k, (P[k] ?? 0) / Math.max(1, n)]);
+      ok({ parts, carte: E.gpu.n ? E.gpu.ms / E.gpu.n : null, nom, ips: (n * 1000) / Math.max(1, t - debut), pire, calcul: calcul / Math.max(1, n), definition: E.definition });
     };
     requestAnimationFrame(image);
   });
@@ -105,6 +114,7 @@ export async function mesurer(E: Engine, dire: (s: string) => void): Promise<Rel
   } finally {
     E.measuring = false;
     E.onFrame = null;
+    E.parts = null;
     E.settings.spin = garde.spin;
     if (rig.focus !== "earth") E.focusBody("earth");
     E.followedStormId = null;

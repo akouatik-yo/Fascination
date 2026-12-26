@@ -25,7 +25,39 @@ export function subPoint(body: Body, ms: number): { lat: number; lon: number; di
   lon = ((((lon + 180) % 360) + 360) % 360) - 180;
   return { lat: s.lat, lon, dir: dirFromLatLon(s.lat, lon) };
 }
-export const sunAt = (ms: number) => subPoint(Body.Sun, ms);
+
+/**
+ * Le ciel tourne régulièrement : on calcule les astres toutes les dix minutes simulées et l'on glisse entre deux
+ * (écart inférieur au millième de degré). Une date isolée, loin des deux dernières, est calculée directement.
+ */
+const STEP = 600_000;
+const unwrap = (a: number, b: number) => a + ((((b - a + 180) % 360) + 360) % 360) - 180;
+const wrap180 = (l: number) => ((((l + 180) % 360) + 360) % 360) - 180;
+function between<T extends { lat: number; lon: number }>(exact: (ms: number) => T, blend: (a: T, b: T, k: number, lat: number, lon: number) => T) {
+  let at = NaN;
+  let last = NaN;
+  let a: T;
+  let b: T;
+  return (ms: number): T => {
+    const k0 = Math.floor(ms / STEP) * STEP;
+    if (k0 !== at) {
+      const near = Math.abs(ms - last) < STEP * 2;
+      last = ms;
+      if (!near) return exact(ms);
+      a = k0 === at + STEP ? b : exact(k0);
+      b = exact(k0 + STEP);
+      at = k0;
+    }
+    last = ms;
+    const k = (ms - k0) / STEP;
+    return blend(a, b, k, a.lat + (b.lat - a.lat) * k, wrap180(a.lon + (unwrap(a.lon, b.lon) - a.lon) * k));
+  };
+}
+
+export const sunAt = between<{ lat: number; lon: number; dir: V3 }>(
+  (ms) => subPoint(Body.Sun, ms),
+  (_a, _b, _k, lat, lon) => ({ lat, lon, dir: dirFromLatLon(lat, lon) }),
+);
 export const moonAt = (ms: number) => subPoint(Body.Moon, ms);
 
 export interface MoonOrbitState {
@@ -58,7 +90,14 @@ function moonPhaseNameFr(angle: number): string {
 }
 
 /** Position géocentrique réelle de la Lune (distance, inclinaison, phases) dans le repère Terre. */
-export function moonOrbitAt(ms: number): MoonOrbitState {
+export const moonOrbitAt = between<MoonOrbitState>(moonOrbitExact, (a, b, k, lat, lon) => {
+  const dir = dirFromLatLon(lat, lon);
+  const distKm = a.distKm + (b.distKm - a.distKm) * k;
+  const distEarthR = distKm / EARTH_R_KM;
+  return { ...a, lat, lon, dir, distKm, distEarthR, pos: [dir[0] * distEarthR, dir[1] * distEarthR, dir[2] * distEarthR], phaseFrac: a.phaseFrac + (b.phaseFrac - a.phaseFrac) * k };
+});
+
+function moonOrbitExact(ms: number): MoonOrbitState {
   const t = MakeTime(new Date(ms));
   const eqj = GeoVector(Body.Moon, t, true);
   const eqd = RotateVector(Rotation_EQJ_EQD(t), eqj);

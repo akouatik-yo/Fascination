@@ -108,6 +108,8 @@ export interface WeatherSample {
   stormName?: string;
 }
 
+export type WeatherLite = Pick<WeatherSample, "u" | "v" | "windSpeed" | "temp" | "cloudHigh" | "rain" | "waves" | "stormName">;
+
 export interface WeatherSourceMeta {
   id: string;
   label: string;
@@ -124,6 +126,8 @@ export interface WeatherGridSource {
   getFlashes(): LightningFlash[];
   /** Échantillonnage bilinéaire rapide en un point (lat, lon) pour le trafic, la caméra et le son. */
   sample(lat: number, lon: number): WeatherSample;
+  /** Lecture légère pour le trafic (vent, pluie, vagues) ; l'objet rendu est réutilisé d'un appel à l'autre. */
+  sampleLite?(lat: number, lon: number): WeatherLite;
   /** Fait évoluer la source jusqu'à `simMs` (horloge commune). */
   update(simMs: number, realTimeSec: number, season: number): void;
 }

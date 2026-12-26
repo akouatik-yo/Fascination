@@ -75,6 +75,17 @@ export interface TrafficStateView {
   colorIdx: Uint8Array; // teinte de livrée fictive
   flags: Uint8Array; // bit 0 = a histoire, bit 1 = interpolé, bit 2 = estimé, bit 3 = en attente, bit 4 = origine filtrée
   alpha: Float32Array; // 0..1 (fondu d'entrée/sortie sur perte de signal)
+  /**
+   * Relais lu par la carte graphique, 16 nombres par objet :
+   * départ (x, y, z, altitude), arrivée (x, y, z, altitude), cap de départ (x, y, z) et date, cap d'arrivée (x, y, z) et date.
+   * Les dates sont en secondes depuis `epoch`. Les champs ci-dessus décrivent l'arrivée du relais.
+   */
+  gpu: Float32Array;
+  epoch: number;
+  /** 1 : vol qui se pose pendant le relais en cours */
+  dying: Uint8Array;
+  /** Tranches [début, fin[ modifiées à cette image */
+  changed: number[];
 }
 
 export const FAMILY_LIST: VehicleFamily[] = [
@@ -172,8 +183,10 @@ export interface TrafficSource {
   readonly label: string;
   readonly isSimulated: boolean;
   readonly maxObjects: number;
-  /** Met à jour la vue plate à `simMs`. `camDir` et `frame` permettent un calcul échelonné (LOD CPU). */
-  update(simMs: number, out: TrafficStateView, camDir: [number, number, number], frame: number, followId: string | null): void;
+  /** Met à jour toute la vue plate à `simMs`. */
+  update(simMs: number, out: TrafficStateView): void;
+  /** Variante étalée : une tranche d'objets par image, en relais (voir `TrafficStateView.gpu`). */
+  step?(simMs: number, rate: number, dt: number, out: TrafficStateView, camDir: [number, number, number], hiddenDot: number, followId: string | null): void;
   /** Fiche détaillée pour un objet sélectionné (à la demande). */
   getRecord(id: string, simMs: number): TrafficRecord | null;
   /** Trajectoire passée et prévue pour l'objet sélectionné. */
@@ -208,5 +221,9 @@ export function createStateView(capacity: number): TrafficStateView {
     colorIdx: new Uint8Array(capacity),
     flags: new Uint8Array(capacity),
     alpha: new Float32Array(capacity),
+    gpu: new Float32Array(capacity * 16),
+    epoch: 0,
+    dying: new Uint8Array(capacity),
+    changed: [],
   };
 }

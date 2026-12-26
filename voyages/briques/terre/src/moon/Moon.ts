@@ -267,7 +267,7 @@ export class MoonSystem {
     // 3. Position relative à la caméra (zéro tremblement à 384 400 km !)
     this.group.position.copy(this.position).sub(camPosWorld);
     this.group.quaternion.copy(this.quaternion);
-    this.group.updateMatrixWorld(true);
+    if (this.group.visible) this.group.updateMatrixWorld(true);
 
     // Caméra dans le repère propre de la Lune (en rayons lunaires)
     const camLocal = camPosWorld.clone().sub(this.position).applyQuaternion(this.invQuat).divideScalar(MOON_R_SCENE);
@@ -277,6 +277,8 @@ export class MoonSystem {
     // Exagération verticale adaptative : forte de loin (~×9), mesurée en plongée (~×3,2)
     const exag = THREE.MathUtils.lerp(9.0, 3.2, Math.pow(moonNear, 0.8)) * exagMult;
     this.currentExag = exag;
+    this.orbitLine.visible = this.showOrbit && showOrbitNow;
+    if (!this.group.visible && !this.orbitLine.visible) return { camLocal, camDistMoon };
 
     // Éclairage dans le repère propre de la Lune
     const sunLocal = sunWorld.clone().applyQuaternion(this.invQuat).normalize();
@@ -361,7 +363,6 @@ export class MoonSystem {
     this.missions.update(camDistMoon, exag, selectedMissionId);
 
     // 6. Anneau orbital réel (recalculé seulement si la date a changé de > 10 min)
-    this.orbitLine.visible = this.showOrbit && showOrbitNow;
     if (this.orbitLine.visible && Math.abs(simMs - this.lastOrbitCurveMs) > 600_000) {
       this.lastOrbitCurveMs = simMs;
       const pts = moonOrbitCurve(simMs, 128).map((p) => new THREE.Vector3(p[0], p[1], p[2]));

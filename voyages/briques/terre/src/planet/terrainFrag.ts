@@ -3,13 +3,13 @@ import { COMMON, HEIGHT } from "./shaders";
 
 export const TERRAIN_FRAG = /* glsl */ `
 ${COMMON}
+flat in vec3 vTile;
 ${HEIGHT}
 uniform sampler2DArray uMA;
 uniform sampler2DArray uMB;
 uniform sampler2D uWeatherA; // R cloudLow, G cloudHigh, B rain, A dynamicSnow
 uniform sampler2D uWeatherB; // R fog, G dust, B waves, A temp
 uniform vec4 uFlashes[6];    // xyz dir, w intensité
-uniform float uTexelP;     // taille du texel de l'encart (m)
 uniform float uSeason;
 uniform float uAutumn;
 uniform float uTime;

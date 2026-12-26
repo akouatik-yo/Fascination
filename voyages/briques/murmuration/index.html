@@ -1,0 +1,62 @@
+<!doctype html><html lang="fr">
+<head><meta charset=utf-8><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><title>La Murmuration</title>
+<link rel="stylesheet" href="murmuration.css">
+</head>
+<body><canvas id="scene"></canvas><canvas id="ink" hidden></canvas><canvas id="hud"></canvas>
+<div id="ui"><header><small>Novembre · Le marais</small><h1>La Murmuration</h1></header><div id="top"></div><nav id="places"><button id="reeds">Marais</button><button id="coast">Plage</button></nav>
+<section id="live"><button id="hunt">Faucon</button><button id="take">● Prise</button><button id="museum">Musée</button><button id="window">Entre deux ailes</button></section>
+<section id="film" hidden>
+<div class="row"><button id="play">▶</button><button id="back">−</button><input id="scrub" aria-label="Temps du passage" type="range" min="0" step=".005"><button id="next">+</button><span id="stamp"></span></div>
+<div class="rail">
+<button id="watch">Rive</button><button id="quarter">Profil</button><button id="dive">Plongée</button><button id="travel">Travelling</button><button id="magic">Œil du vent</button><button id="locked">Verrouiller</button><button id="bones">Sous les plumes</button><button id="mark">Fenêtre</button>
+</div>
+<div class="rail">
+<button id="move">Déplacer</button><button id="orbit">Orbite</button><button id="focus">Approcher</button><button id="png">Triptyque</button><select id="interval" aria-label="Intervalle du triptyque"><option value=".01667">17 ms</option><option selected value=".03333">33 ms</option><option value=".06667">67 ms</option><option value=".12">120 ms</option><option value=".25">250 ms</option><option value=".5">500 ms</option></select><button id="branch">Reprendre ici</button><button id="exit">Direct</button>
+</div></section>
+<div id="skyModes"><button id="quill">La plume</button><button id="lights">Néon</button></div>
+<aside id="stage" hidden>
+<button class="close" id="stageClose">×</button><small>Fascinations</small><h2>Le ballet de néon</h2>
+<button id="natural">Naturel</button><button id="lit">Néon libre</button><button id="trail">Traînées</button>
+<label>Intensité<input type="range" id="light" min=".15" max="1.25" step=".05" value=".72"></label>
+<label>Persistance<input type="range" id="life" min=".15" max="1.5" step=".05" value=".95"></label>
+<small>Deux spectacles · 3 minutes</small>
+<button id="silver">I · Les marées d’argent</button><p>Sur l’estran, le roulis fait passer les ailes de l’outremer à l’écume. Les grands virages épaississent les lignes.</p>
+<button id="ember">II · L’onde et la braise</button><p>Dans le noir du marais, les virages passent du violet au carmin. L’alerte locale les dore. Le pèlerin entre en chasse.</p>
+<button id="pilot">Rendre la main</button><button id="endShow">Fin du spectacle</button>
+<details open><summary>Écoute · active le haut-parleur</summary><label>Musique<input id="music" type="range" min="0" max="1" value=".46" step=".01"></label></details>
+</aside>
+<section id="lab" hidden>
+<div id="labhead"><small>La plume qui a changé le ciel</small><div id="labinfo"></div></div>
+<div id="divider" hidden><b>A</b><b>B</b></div>
+<div id="desk">
+<div class="rail" id="choices"><button id="here">Mon instant</button><button id="edge">Bordure</button><button id="bend">Coude dense</button><button id="stoop">Piqué</button><button id="gift">✦ Surprise</button><button id="retreat">Retour</button></div>
+<div class="row" id="tuning"><label for="lag">Hésitation</label><input id="lag" type="range" min="0" max="15" step="1" value="9"><span id="lagVal">300 ms</span><button id="zero">Témoin</button><button id="compute">Calculer</button></div>
+<div id="results" hidden>
+<div class="row"><button id="run">Lecture</button><button id="goBack">−</button><input id="clock" aria-label="Temps des deux vols" type="range" min="0" step="1"><button id="goNext">+</button><span id="moment"></span></div>
+<div class="rail"><button id="split">Volet A / B</button><button id="print">Estampe</button><button id="first">Premier écart</button><button id="follow">Suivre</button><button id="source">Origine</button><button id="inspect">Enquête</button><button id="adjust">Réglages</button><button id="saveInk">PNG</button><button id="quit">Retour</button></div>
+</div>
+<progress id="progress" max="1" hidden></progress>
+</div>
+<aside id="options" hidden><button class="close">×</button><h2>Deux trajectoires</h2>
+<label>Écart de position <output></output><input type="range" id="mm" min="1" max="500" step="1" value="20"></label>
+<label>Écart de direction <output></output><input type="range" id="deg" min=".05" max="12" step=".05" value="1.5"></label>
+<label>Temps de pose <output></output><input type="range" id="exposure" min="3" max="180" value="180"></label>
+<label>Zoom <output></output><input type="range" id="mag" min=".35" max="6" step=".05" value="1"></label>
+<label>Encre <output></output><input type="range" id="density" min=".2" max="2.5" step=".05" value="1.35"></label>
+<label>Lecture<select id="rate"><option value="3">Un dixième</option><option value="9">Trois dixièmes</option><option value="30">Temps réel</option></select></label>
+<button id="centerInk">Recentrer</button><button id="another">Autre délai ou essai</button>
+<p>Un seul seuil franchi suffit. Le volet se déplace par sa ligne. Glisse ailleurs pour tourner. Sur la feuille, touche un fil pour remonter au vol. Deux doigts déplacent le cadre. Le cadrage reste fixe lors de la lecture.</p>
+</aside>
+<aside id="facts" hidden><button class="close">×</button><h2>Qui a remarqué quoi ?</h2><div id="ledger"></div><button id="nextHit">Autre passage</button><button id="jump">Voir dans le vol</button><button id="witness">Premier voisin</button><button id="evidence">Exporter les mesures</button></aside>
+</section>
+<footer></footer><div id="badge" hidden></div><aside id="settings" hidden></aside></div><button id="restore" hidden>◉</button>
+<!--SCRIPTS-->
+<script src="mu-soie.js"></script>
+<script src="mu-moteur.js"></script>
+<script src="mu-etourneau.js"></script>
+<script src="mu-verger.js"></script>
+<script src="mu-pre.js"></script>
+<script src="../son/moteur-son.js"></script>
+<script src="mu-sons.js"></script>
+<!--/SCRIPTS-->
+</body></html>

@@ -18071,7 +18071,7 @@ function vueTerre(date) {
   let choix = 0,
     note = -1e9;
   for (const cote of [1, -1])
-    for (let e = 34; e <= 100; e += 6) {
+    for (let e = 34; e <= 64; e += 6) {
       const lon = soleil.lon + cote * e * deg,
         [x, y] = base(26 * deg, lon),
         px = ml.dot(x),

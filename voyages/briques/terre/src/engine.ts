@@ -401,14 +401,14 @@ export class Engine {
     this.thrift = false;
   }
 
-  /** Méridien d'ouverture : jour et nuit partagés, et la Lune visible à côté du globe si la cloche est levée. */
+  /** Méridien d’ouverture (64° du Soleil au plus : toujours côté jour ; même borne dans Astéria, vueTerre) : jour et nuit partagés, et la Lune visible à côté du globe si la cloche est levée. */
   private openingLon(sunLon: number) {
     const m = moonOrbitAt(this.clock.time);
     const mp = new THREE.Vector3(...m.dir).multiplyScalar(m.distEarthR * MINI_K);
     let best = sunLon + 62;
     let score = -1e9;
     for (const side of [1, -1])
-      for (let d = 34; d <= 100; d += 6) {
+      for (let d = 34; d <= 64; d += 6) {
         const lon = ((((sunLon + side * d + 180) % 360) + 360) % 360) - 180;
         const la = (26 * Math.PI) / 180;
         const lo = (lon * Math.PI) / 180;

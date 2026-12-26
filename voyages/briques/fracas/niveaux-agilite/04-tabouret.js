@@ -8,7 +8,7 @@
     o.push({ id: 'f' + k, type: 'coupe', x: x2, y: .7, z: z2 }); g.push({ objet: 'f' + k, de: ['casse', 'tombe'] });
   });
   o.push({ id: 'marmite', type: 'marmite', x: 0, z: -.6, fixe: true });
-  FC.agiDecor(o, [['poule', 60], ['domino', 185], ['gateau', 300, { taille: [.6, .45, .6] }]], 2.1);
+  FC.agiDecor(o, [['poule', 60], ['bouilloire', 185], ['gateau', 300, { taille: [.6, .45, .6] }]], 2.1);
   FC.niveaux.push({
     id: 'ag-tabouret', nom: 'Le tabouret', decor: 'cuisine', mode: 'agilite',
     phrase: 'Les caisses dehors. Les coupes sur leurs tabourets. La poule regarde.',

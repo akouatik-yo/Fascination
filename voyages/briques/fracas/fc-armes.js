@@ -98,7 +98,7 @@
     const volute = (x, y, z, o) => brin('volute', x, y, z, { vx: (o && o.vx || 0) * 0.6, vy: (o && o.vy || 0.6) * 0.6, vz: (o && o.vz || 0) * 0.6, taille: Math.min(0.55, (o && o.r || 0.25) * 1.5), fin: Math.min(1.1, (o && o.r || 0.25) * 3), vie: Math.min(1.1, o && o.vie || 0.8), tour: h(-1.2, 1.2) });
     let ajouter0 = null;
     return {
-      volutes(oui) { const F = s.effets; if (!F) return; if (!ajouter0) ajouter0 = F.ajouter; let n = 0, t0 = 0; F.ajouter = oui ? (k, x, y, z, o) => { if (k !== 2 && k !== 3) return ajouter0(k, x, y, z, o); if (horloge - t0 > 0.1) { t0 = horloge; n = 0; } if (n++ < 3) volute(x, y, z, o); return {}; } : ajouter0; },
+      volutes(oui) { const F = s.effets; if (!F) return; s.sansVapeur = !!oui; if (!ajouter0) ajouter0 = F.ajouter; let n = 0, t0 = 0; F.ajouter = oui ? (k, x, y, z, o) => { if (k !== 2 && k !== 3) return ajouter0(k, x, y, z, o); if (horloge - t0 > 0.1) { t0 = horloge; n = 0; } if (n++ < 3) volute(x, y, z, o); return {}; } : ajouter0; },
       /* les traînées du laser restent sur les pièces, et tournent avec le plateau */
       tourner(da, p) { if (!p) return; const c = Math.cos(da * Math.PI / 180), si = Math.sin(da * Math.PI / 180); for (const t of marques) if (t.m.visible) { const dx = t.m.position.x - p.x, dz = t.m.position.z - p.z; t.m.position.x = p.x + dx * c + dz * si; t.m.position.z = p.z - dx * si + dz * c; } },
       vider() {

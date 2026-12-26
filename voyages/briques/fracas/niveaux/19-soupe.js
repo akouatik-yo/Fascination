@@ -1,12 +1,12 @@
 FC.niveaux.push({
   id: 'soupe', numero: 19, nom: 'La soupe est froide', decor: 'cuisine', vue: { tangage: .22 }, mur: true,
   phrase: 'L’oncle aime sa soupe brûlante. Le feu est sous la marmite, la mèche est sous vitrine. Logique.',
-  munitions: { braise: 2, boule: 1, eau: 1 },
+  munitions: { braise: 1, boule: 1, eau: 1 },
   objets: [
     { id: 'trepied', type: 'trepied', x: 2.2, z: -1.4 },
     { id: 'feu', type: 'bucher', x: 2.2, z: -1.4, taille: [1.2, .45, 1.2] },
     { id: 'marmite', type: 'grosse-marmite', x: 2.2, y: .62, z: -1.4 },
-    { id: 'ecran', type: 'mur-carrele', x: 2.2, z: -.3, taille: [3, 1.5, .25] },
+    { id: 'ecran', type: 'butee-pierre', x: 2.2, z: -.45, taille: [2.2, .95, .3] },
     { id: 'console', type: 'console', x: -2.2, y: .9, z: -1.8 },
     { id: 'amorce', type: 'amorce', x: -2.2, y: 1.02, z: -1.8 },
     { id: 'vitre', type: 'paravent', x: -2.2, z: -.9, taille: [1.6, 2, .1] }

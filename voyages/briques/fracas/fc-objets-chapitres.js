@@ -128,5 +128,6 @@ D('gros-savon', (t) => { const [l, h, p] = t, o = [M(G.boite(l, h, p, h * 0.44, 
 
 D('canard-bain', (t) => { const c = FC.fabriques.canard([0.55, 0.55, 0.6]); return g([c]); });
 D('brasero-fixe', (t) => FC.fabriques.brasero(t, {}, 'brasero'));
+D('chandelle', (t, f, n) => FC.fabriques.bougie(t, f, n));
 D('ballonnet', (t) => FC.fabriques['ballon-helium'](t));
 })(typeof window !== 'undefined' ? window : globalThis);

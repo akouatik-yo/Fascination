@@ -20,8 +20,8 @@
       ['soupe', P, 'La soupe est froide'], ['ag-maneges', A, 'Le plateau à étages'], ['glacons', P, 'Trois glaçons, un sirop'], ['arm-conserves', S, 'La conserverie'], ['ar-reserve', X, 'La réserve de l’oncle']]),
     C('bain', 'La salle de bains', 'bain', 'Ça mousse, ça glisse, ça flotte.',
       { munitions: ['plume', 'colle', 'retard', 'savon'], blocs: ['éponge', 'savon', 'mousse'], mecanismes: ['toboggan', 'flottaison', 'éponge pendue'], armes: ['lance-mousse'] }, [
-      ['canard', P, 'Le canard surgelé'], ['ag-cage', A, 'La cage'], ['chut', P, 'Chut !'], ['bonde', P, 'La bonde'], ['ag-cascade', A, 'La cascade'],
-      ['rasoir', P, 'La corde à linge'], ['ag-lustre', A, 'Le lustre'], ['flottille', P, 'La flottille'], ['arm-docks', S, 'Les docks en toc'], ['ar-lavoir', X, 'La grande lessive']]),
+      ['canard', P, 'Le canard surgelé'], ['ag-cage', A, 'La cage'], ['chut', P, 'Chut !'], ['bonde', P, 'Le grand toboggan'], ['ag-cascade', A, 'La cascade'],
+      ['rasoir', P, 'Le bain aux chandelles'], ['ag-lustre', A, 'Le lustre'], ['flottille', P, 'La flottille'], ['arm-docks', S, 'Les docks en toc'], ['ar-lavoir', X, 'La grande lessive']]),
     C('foire', 'La foire', 'foire', 'Tout rebondit, sauf la barbe à papa.',
       { munitions: ['rebond', 'grappe', 'verre'], blocs: ['caoutchouc', 'baudruche'], mecanismes: ['trampoline', 'ballon', 'moulin'], armes: ['lance-confettis'] }, [
       ['chevalier', P, 'Le chevalier de mauvaise foi'], ['ag-pyramide', A, 'Le chamboule-tout'], ['lune', P, 'Le canard et la lune'], ['manege', P, 'La pêche aux canards'], ['ag-mobile', A, 'Le grand mobile'],

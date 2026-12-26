@@ -928,7 +928,7 @@
           if (pince && M.surPlan) M.surPlan(e2 / pince.e, cx - pince.cx, cy - pince.cy);
           pince = { e: e2, cx, cy };
         }
-      } else if (d.nom === 'plateau') { d.val = borne(d.val + dx / k * 0.32 * g2, ...M.bornes.plateau); regler('plateau', d.val); }
+      } else if (d.nom === 'plateau') { d.val = borne(d.val + dx / k * (enRail() ? 1.3 : 0.32) * g2, ...M.bornes.plateau); regler('plateau', d.val); }
       else if (d.nom === 'inclinaison') { d.val = borne(d.val - dy / k * 0.5 * g2, ...M.bornes.inclinaison); regler('inclinaison', d.val); }
       else if (d.nom === 'puissance') {
         // tourner autour du bouton, ou glisser en hauteur

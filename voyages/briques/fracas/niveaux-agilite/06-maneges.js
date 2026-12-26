@@ -9,7 +9,7 @@
   });
   o.push({ id: 'b1', type: 'paroi', x: 0, z: 1.3, taille: [1.2, 1.3, .2], fixe: true });
   o.push({ id: 'b2', type: 'paroi', x: 0, y: 1.3, z: -2.5, taille: [1.2, 1.3, .2], fixe: true });
-  FC.agiDecor(o, [['chat', 40], ['caisse', 205], ['domino', 250], ['domino', 270], ['domino', 290]], 2.2);
+  FC.agiDecor(o, [['chat', 40], ['bouilloire', 205], ['tonneau', 250], ['poule', 290]], 2.2);
   FC.niveaux.push({
     id: 'ag-maneges', nom: 'Le plateau à étages', decor: 'cuisine', mode: 'agilite',
     phrase: 'La pièce montée a des gardes du corps. Ils tournent. Pas dans le même sens.',

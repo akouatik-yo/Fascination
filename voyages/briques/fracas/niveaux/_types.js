@@ -161,3 +161,19 @@
 })();
 /* réglages de munitions demandés par les niveaux (à reprendre dans fc-munitions.js) */
 (function () { var m = globalThis.FC.munitions && globalThis.FC.munitions['braise+souffle']; if (m && m.vent) { m.vent.elan = 50; } })();
+/* chapitres 3 et 4 */
+(function () {
+  'use strict';
+  var T = globalThis.FC.types;
+  function B(x, y, z, l, h, p) { return { f: 'boite', x: x, y: y, z: z, t: [l, h, p] }; }
+  function type(id, nom, matiere, forme, taille, plus) { var t = { nom: nom, matiere: matiere, forme: forme, taille: taille }; for (var k in plus || {}) t[k] = plus[k]; T[id] = t; }
+  type('pente-bain', 'toboggan du bain', 'plastique', 'compose', [2.6, .3, 1.1], { fixe: true, solidite: Infinity, frottement: .06, parts: [B(0, -.3, 0, 1, .4, 1), B(0, .2, .47, 1, .6, .06), B(0, .2, -.47, 1, .6, .06)] });
+  type('gros-savon', 'gros savon', 'savon', 'boite', [.7, .4, .6], { masse: 2, solidite: 400 });
+  type('pince', 'pince à linge géante', 'bois', 'boite', [.3, .55, .3], { masse: .4, solidite: 400, fixe: false });
+  type('serviette', 'serviette roulée', 'eponge', 'boite', [.9, .5, .7], { masse: 1.5, solidite: 400 });
+  type('fil-etendoir', 'poteau d’étendoir', 'bois', 'boite', [.2, 3.6, .2], { fixe: true, solidite: Infinity });
+  type('bac-bain', 'baignoire sabot', 'ceramique', 'bac', [2.6, .9, 1.6], { fixe: true, solidite: Infinity, paroi: .1, contenu: { eau: .55 }, litres: 150, masseContenu: 40, rond: false });
+  type('canard-bain', 'canard de bain', 'plastique', 'boite', [.55, .55, .6], { masse: .8, solidite: 400, frottement: .08 });
+  type('chandelle', 'grosse chandelle', 'cire', 'cylindre', [.34, .75, .34], { role: 'bougie', feu: 1, solidite: 400, masse: .7 });
+  type('panier-plat', 'panier à linge', 'tissu', 'bac', [2, .7, 1.6], { moelleux: 1, rond: false, paroi: .1, fixe: true, solidite: Infinity });
+})();

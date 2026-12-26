@@ -44,3 +44,12 @@ Interfaces : `CONTRAT.md`. Conception des niveaux : `NIVEAUX.md` (les fichiers `
 ## Non vérifié
 Rien sur tablette ni téléphone réels (cadence, chaleur, son à l'oreille, sélecteur de fichiers Android, KHR_parallel_shader_compile absent ici).
 Les mesures en navigateur sont faites en rendu logiciel : elles ne disent rien de la fluidité.
+
+## Chapitres, rail et arsenal (26/12)
+- **Huit chapitres de dix** (`chapitres.js`), écran `fc-chapitres.js` (tout ouvert par défaut, `voyages.fracas.tout-ouvert`). Chapitres 1 et 2 complets.
+- **Modes sur rail** (`fc-moteur-modes.js`, à charger APRÈS `fc-moteur.js`) : agilité et Armageddon. Le plateau tourne en emportant tous les corps d'un
+  bloc ; une boule qui n'a rien touché file droit. La platine est faite de lames croisées (un cylindre laissait tomber les quilles du bord).
+- **Armageddon** : douze armes (`fc-armes.js` : modèles, jets, foudre ramifiée, traînées du laser), pièces « sages » dessinées par instances,
+  300 pièces au plus ; la machine se replie pour laisser voir le rail ; chrono et médailles.
+- **Trajet** : tout le vol jusqu'au premier contact, demandé au moteur physique (écart mesuré : nul). **Netteté** : pleine définition à l'arrêt (2,1 M).
+- **Tiroir** à munitions et arsenal (`fc-tiroir.js`), fusions montrées avant de fondre. Bouton **Mesurer** (`fc-mesure.js`) : à retirer pour la version finale.

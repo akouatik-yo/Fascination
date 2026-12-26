@@ -4,7 +4,7 @@
   const canvas = document.getElementById('scene'), $ = (i) => document.getElementById(i);
   let N;
   try { N = LU.nuit.creer(canvas); } catch (e) { console.error(e.message); $('panne').hidden = false; return; }
-  const noms = { vallee: 'vallee.webp', prof: 'vallee-prof.png', haie: 'haie.webp', herbes: 'herbes.webp', ciel: 'ciel.webp', feuille: 'feuille.webp', luciole: 'luciole.webp' };
+  const noms = { vallee: 'vallee.webp', prof: 'vallee-prof.png', haie: 'haie.webp', herbes: 'herbes.webp', ciel: 'ciel.webp', feuille: 'feuille.webp', proche: 'proche.webp', luciole: 'luciole.webp' };
   const images = {}; await Promise.all(Object.entries(noms).map(async ([k, f]) => { images[k] = await LU.image(f); }));
   const V = LU.lieux.vallee.creer(N, images), ouverture = LU.ouverture.creer(N, images);
   const PAS = 1 / 60; let t = 0, ouv = 0, avant = 0, reste = 0;

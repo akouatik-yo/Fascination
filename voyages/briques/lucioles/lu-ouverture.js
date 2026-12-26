@@ -56,7 +56,7 @@ void main(){
         gl.bindTexture(gl.TEXTURE_2D, feuille); gl.uniform4f(P.u.uRect, x0, y0, fw, fh); gl.uniform2f(P.u.uLant, 800 / 1280, 255 / 853); gl.uniform1f(P.u.uR, R); gl.uniform1f(P.u.uBete, 0); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
         gl.bindTexture(gl.TEXTURE_2D, bete); gl.uniform4f(P.u.uRect, lx, ly, lw, lh); gl.uniform2f(P.u.uLant, 0.14, 0.83); gl.uniform1f(P.u.uBete, 1); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
         /* le halo fin de la lanterne */
-        N.points.n = 0; const d = N.points.data; d[0] = bx; d[1] = by; d[2] = fw * 0.0042; d[3] = I * 0.55 * voile; d[4] = 1; d[5] = 0; N.points.n = 1;
+        N.points.n = 0; const d = N.points.data; d[0] = bx; d[1] = by; d[2] = fw * 0.0042; d[3] = I * 0.55 * voile; d[4] = 1; d[5] = 2; N.points.n = 1;
         gl.useProgram(N.P0.point.p); gl.uniform4f(N.P0.point.u.uVue, 0, 0, W, H); gl.uniform1f(N.P0.point.u.uFondu, 1); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_COLOR); N.points.dessiner();
         gl.disable(gl.BLEND);
       };

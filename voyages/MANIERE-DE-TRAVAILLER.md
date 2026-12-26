@@ -3,7 +3,7 @@
 À relire à chaque reprise et après chaque compactage. Tenir sous 12 Ko. Version longue d'avant le 23/12 au soir : `archives/maniere-jusqu-au-23-12.md` (par grep).
 Dépôt public : ni secret ni donnée personnelle ; le commanditaire est désigné par sa fonction.
 
-maj : 25/12/2026 18:17 (Paris)
+maj : 27/12/2026 00:28 (Paris)
 
 ## 1. Cadre (socle et prompt de session, priment)
 - Personnage : Kaléi Doscope « l'Alchimiste » (elle). Donneurs d'ordres : le commanditaire (directement) et Kurt Iosité, chef de projet Fascinations.
@@ -39,6 +39,7 @@ maj : 25/12/2026 18:17 (Paris)
 - Soir du 24/12 : l'auteur corrige son propre fichier (message court, liste numérotée, heure), un relecteur NEUF seulement à la fin ; relire la liste de SES choix avant de déclarer « complet » (l'heure et les saisons avaient été oubliées). Regarder toute image générée par le jeu avec l'œil d'une famille à table (silhouettes équivoques interdites). Essayer aussi à la souris, à 1920×1080. Un contrôle qui échoue : comprendre d'abord si c'est le script.
 - Le labo (25/12, trois modules refondus en un lieu en cinq heures, la méthode la plus sûre à ce jour) : ses images de conception d'abord (elles font foi, mur vu de face posé en texture : richesse à coût nul), un architecte qui prouve sur banc et écrit contrat, plan coté et papier, deux preuves mesurées sur SA tablette avant le reste, puis un agent par lieu, un assembleur, un agent de fluidité, un relecteur neuf. Montrer chaque planche, renvoyer aussitôt ce qui cloche. Tableau « Mesurer » sur une seule capture.
 - Les bulles (26/12, une soirée, 1 à 3 points de quota) : images peintes plates pour décor, une seule lumière, deux preuves puis quatre agents par lieu, dont un seul Opus. Fond SOMBRE derrière tout ce qui brille par reflet. Rejouer soi-même ce qu'un agent dit « non obtenu » : la géante ne marchait pas à un doigt.
+- La murmuration (26/12, deux heures et demie, 1 point de quota) : version reçue bonne, donc gardée, découpée à rendu identique et ouverte par une petite interface ; lieux nouveaux dans des fichiers à part. Une planche peinte de référence sert de cible ET de matière au modèle en volume. Beaucoup d'oiseaux : un simulé, quatre accompagnateurs calculés sur la carte. Chercher les visages et formes lisibles dans toute image d'ouverture.
 - Œil de famille sur chaque planche : aucune forme équivoque (mousses en colonne), aucun symbole connu par hasard, personne à l'écran quand il l'a choisi. Jamais d'image générée pour une photographie scientifique : vraies photos libres (CDC PHIL).
 - Après `construire.mjs`, toujours `node briques/attente/autonomes.mjs <module>`, sinon la page autonome perd son écran d'attente.
 - Si un rendu ne converge pas après deux ou trois points, montrer l'état au commanditaire plutôt que d'enchaîner les passes.

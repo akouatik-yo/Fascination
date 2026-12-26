@@ -8,6 +8,8 @@
 6. **Niveaux d'agilité** : l'ancienne mécanique, le canon qui va et vient tout seul sur un rail de gauche à droite de l'écran, sans arrêt, et la plateforme qui porte les pièces que le joueur fait tourner. Les anciens étaient trop simples, vides et redondants : garder les bons, embellis, et en créer d'autres.
 7. **Chapitres** : un décor et dix niveaux chacun, en alternant casse-tête et agilité, un Armageddon à la fin ; chaque chapitre apporte de nouveaux blocs, mécanismes et munitions.
 
+8. **Armageddon aussi sur rail automatique** (26/12/2026 14:37) : l'arme va et vient toute seule de gauche à droite, comme en agilité ; pas de visée libre. Plateforme tournante, munitions illimitées, chrono.
+
 ## Structure retenue : 8 chapitres de 10 = 80 niveaux
 Par chapitre : 5 casse-tête (15 existants + 25 nouveaux = 40), 3 agilité (24), 1 grande salle (les 8 anciennes « Armageddon »), 1 Armageddon (8 nouveaux). Ordre type : casse-tête, agilité, casse-tête, casse-tête, agilité, casse-tête, agilité, casse-tête, salle, ARMAGEDDON. Un chapitre s'ouvre quand 6 niveaux du précédent sont réussis ; un réglage ouvre tout (temps des essais : TOUT OUVERT).
 

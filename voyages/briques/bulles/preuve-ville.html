@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>La peau du ciel · la ville de savon (preuve)</title>
+<style>
+  html,body{margin:0;height:100%;overflow:hidden;background:#d9c7a3;touch-action:none;-webkit-user-select:none;user-select:none}
+  canvas{position:fixed;left:0;top:0;width:100%;height:100%}
+  #outils{position:fixed;right:8px;top:50%;transform:translateY(-50%);display:flex;flex-direction:column;gap:8px;z-index:3}
+  #outils button{width:48px;height:48px;border-radius:50%;border:1px solid #5c3f18;padding:9px;cursor:pointer;
+    background:radial-gradient(circle at 35% 30%,#fff1c4,#c79a4a 55%,#7a5524);box-shadow:0 2px 6px rgba(60,35,5,.45);color:#3a270c}
+  #outils button[aria-pressed=true]{background:radial-gradient(circle at 35% 30%,#fffdf2,#ffe9a8 60%,#d9a94e);box-shadow:0 0 0 3px #fff6d6,0 0 14px 4px rgba(255,214,120,.9)}
+  #outils button:disabled{opacity:.38}
+  svg{width:100%;height:100%;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+  #mesurer{position:fixed;left:8px;bottom:4px;z-index:3;min-height:30px;font:12px system-ui;border:0;border-radius:14px;padding:4px 12px;background:rgba(255,246,222,.75);color:#4a3210}
+  #mesures{position:fixed;left:8px;bottom:40px;z-index:3;font:11px ui-monospace,monospace;background:rgba(255,248,230,.93);color:#2a1c08;padding:8px 10px;border-radius:8px;white-space:pre;display:none}
+</style>
+</head>
+<body>
+<canvas id="scene"></canvas>
+<canvas id="papier"></canvas>
+<div id="outils">
+  <button id="b-doigt" aria-pressed="true" aria-label="Toucher la mousse"><svg viewBox="0 0 24 24"><path d="M9 11V5a1.6 1.6 0 0 1 3.2 0v5.5l5 1.2c1.2.3 1.9 1.4 1.7 2.6L18 19.5c-.2 1-1 1.7-2 1.7h-4.500c-.7 0-1.300-.3-1.700-.9L5.600 14.500c-.6-1 .5-2 1.5-1.4L9 14.800z"/></svg></button>
+  <button id="b-bulles" aria-pressed="false" aria-label="Pinceau de petites bulles"><svg viewBox="0 0 24 24"><circle cx="8" cy="15" r="5"/><circle cx="16.500" cy="8.500" r="3.800"/><circle cx="16.500" cy="18" r="2.200"/><circle cx="8" cy="5" r="1.600"/></svg></button>
+  <button id="b-encre" aria-pressed="false" aria-label="Encrer"><svg viewBox="0 0 24 24"><path d="M12 3c3.5 5 6 8 6 11.500a6 6 0 0 1-12 0C6 11 8.500 8 12 3z" fill="#2a1e56" stroke="#2a1e56"/></svg></button>
+  <button id="b-tirer" aria-label="Poser le papier"><svg viewBox="0 0 24 24"><path d="M5 3h14v12l-6 6H5z" fill="#f6ecd4"/><path d="M19 15h-6v6"/></svg></button>
+  <button id="b-volet" aria-label="Comparer deux tirages" disabled><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="1.5"/><path d="M12 2v20M9 12H6M15 12h3"/></svg></button>
+  <button id="b-vitrail" aria-pressed="false" aria-label="Vitrail"><svg viewBox="0 0 24 24"><path d="M5 21V10a7 7 0 0 1 14 0v11z" fill="#d8a02a"/><path d="M12 3v18M5 12h14M5 17l7-5 7 5"/></svg></button>
+</div>
+<button id="mesurer">Mesurer</button>
+<pre id="mesures"></pre>
+<!--SCRIPTS-->
+</body>
+</html>

@@ -75,7 +75,7 @@ maj : 25/12/2026 18:17 (Paris)
 - Journaux et résultats d'essai : jamais dans le dépôt. Il ne vide pas le journal : séparer les séances par les dates.
 
 ## 7. Images générées (Codex, compte du commanditaire)
-- Mode d'emploi : `IMAGES-GENEREES.md` ; lanceur : scratchpad `codex/images/<module>/lancer.py` et `FILE-*.md`.
+- Mode d'emploi : `IMAGES-GENEREES.md`  (lancer avec `< /dev/null`, sinon Codex attend sans fin) ; lanceur : scratchpad `codex/images/<module>/lancer.py` et `FILE-*.md`.
 - Objets isolés et matières : planches de 20 à 30 par génération, fond uni, grille régulière. Décors de fond : une image chacun.
 - Contrôler chaque image ; garder les originaux ; créditer dans `CREDITS.md`. Ne jamais lire le jeton. `codex logout` le dimanche 27/12 à minuit.
 

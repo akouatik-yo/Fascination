@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
-"""Voyages · attente : les deux coureurs composés par le code.
-     python3 -I coureurs_dessines.py <dossier contenant raretes.jpg> [grenier] [blob]
+"""Voyages · attente : les coureurs composés par le code.
+     python3 -I coureurs_dessines.py <dossier contenant raretes.jpg> [grenier] [blob] [bulles]
    grenier : la théière-locomotive (détourée de la planche, roues et bielles redessinées : elles tournent d'un tour en six poses).
+   bulles  : un caneton jaune assis dans une bulle qui descend le ruisseau.
    blob    : une gelée framboise sans visage, une cuillère dedans, six poses de rebond.
    Sorties : images/co/<nom>.webp (six poses en bande) et coureurs.json."""
 import os, sys, json, math
@@ -221,7 +222,69 @@ def blob(_):
     bande('blob', [gelee(sx, sy, p, tr, h, k * math.pi / 3) for k, (sx, sy, p, tr, h) in enumerate(P)], 0.52)
 
 
+# ------------------------------------------------------------ le caneton dans sa bulle (les bulles : il descend le ruisseau)
+def caneton(k):
+    """une pose sur six : la bulle respire, le caneton se balance, bat de l'aileron, cligne des yeux à la cinquième"""
+    W = 440; K = 2; ph = k * math.pi / 3
+    sx, sy = 1 + 0.028 * math.sin(ph), 1 - 0.028 * math.sin(ph)
+    cx, bas, R = W / 2, 412.0, 182.0
+    cy = bas - R * sy
+    y, x = np.mgrid[0:W, 0:W].astype(np.float32)
+    u, v = (x - cx) / (R * sx), (y - cy) / (R * sy); r = np.sqrt(u * u + v * v); a = np.arctan2(v, u)
+    dans = 1 - lisse(0.985, 1.005, r)
+    teinte = np.stack([0.5 + 0.5 * np.cos(2 * a + r * 9 + ph * 0.5 + d) for d in (0, 2.1, 4.2)], axis=-1)
+    iris = teinte * 215 + np.array((30, 40, 60), np.float32)
+    bord = lisse(0.80, 0.985, r)
+    # le film derrière le caneton, puis la peau de devant (presque rien au centre)
+    def film(col, al): return Image.fromarray(np.dstack([col, np.clip(al, 0, 1) * 255]).clip(0, 255).astype(np.uint8), 'RGBA')
+    fond = film(iris * 0.35 + np.array((190, 230, 255), np.float32) * 0.65, dans * (0.16 + 0.22 * bord))
+    liseré = lisse(0.955, 0.975, r) * (1 - lisse(0.995, 1.012, r))
+    col = iris * (1 - liseré[..., None] * 0.55) + np.array((40, 92, 140), np.float32) * liseré[..., None] * 0.55
+    devant = film(col, np.maximum(dans * bord ** 2.2 * 0.78, liseré * 0.92))
+    d = ImageDraw.Draw(devant, 'RGBA')
+    hx, hy = cx - R * 0.52 * sx, cy - R * 0.50 * sy
+    d.arc([cx - R * 0.83 * sx, cy - R * 0.83 * sy, cx + R * 0.83 * sx, cy + R * 0.83 * sy], 196, 250, fill=(255, 255, 255, 235), width=17)
+    d.ellipse([hx - 12, hy + 62, hx + 4, hy + 80], fill=(255, 255, 255, 225))
+    d.arc([cx - R * 0.88 * sx, cy - R * 0.88 * sy, cx + R * 0.88 * sx, cy + R * 0.88 * sy], 28, 62, fill=(255, 236, 190, 190), width=9)
+    # le caneton, dessiné en grand puis réduit
+    c = Image.new('RGBA', (W * K, W * K)); d = ImageDraw.Draw(c)
+    T, J, JC, OM = (132, 84, 24, 255), (255, 214, 52, 255), (255, 236, 130, 255), (240, 176, 30, 255)
+    bob = -9 * abs(math.sin(ph)); ox, oy = cx - 6, bas - 118 + bob
+    def E(x0, y0, x1, y1, fill, ep=5, cont=T): d.ellipse([(ox + x0) * K, (oy + y0) * K, (ox + x1) * K, (oy + y1) * K], fill=fill, outline=cont if ep else None, width=ep * K)
+    def P(pts, fill, ep=5): q = [((ox + a_) * K, (oy + b) * K) for a_, b in pts]; d.polygon(q, fill=fill); d.line(q + q[:1], fill=T, width=ep * K, joint='curve')
+    P([(-84, 4), (-124, -40), (-98, -30), (-104, -56), (-62, -16)], J)                      # la queue
+    E(-98, -34, 80, 92, J)                                                                  # le corps
+    E(-30, 24, 66, 84, JC, 0)                                                               # le plastron
+    bat = 16 * math.sin(ph * 2)
+    q = [(-68, 14), (-58, 3), (-40, -2), (-18, 0), (0, 8 - bat * 0.2), (12, 17 - bat * 0.4), (2, 29 - bat * 0.7), (-14, 41 - bat), (-32, 49 - bat), (-50, 48 - bat * 0.9), (-64, 36 - bat * 0.6)]
+    P(q, OM)                                                                                # l'aileron, en goutte
+    tx, ty = 5 * math.sin(ph), 3 * math.cos(ph)
+    def H(x0, y0, x1, y1, fill, ep=5, cont=T): E(x0 + tx, y0 + ty, x1 + tx, y1 + ty, fill, ep, cont)
+    H(-12, -130, 108, -14, J)                                                               # la tête
+    H(2, -116, 50, -80, JC, 0)
+    d.line([((ox + tx + 40) * K, (oy + ty - 126) * K), ((ox + tx + 34) * K, (oy + ty - 156) * K), ((ox + tx + 52) * K, (oy + ty - 134) * K), ((ox + tx + 62) * K, (oy + ty - 158) * K), ((ox + tx + 62) * K, (oy + ty - 126) * K)], fill=T, width=7 * K, joint='curve')
+    P([(88 + tx, -74 + ty), (132 + tx, -68 + ty), (138 + tx, -56 + ty), (112 + tx, -46 + ty), (88 + tx, -48 + ty)], (255, 140, 30, 255))   # le bec
+    d.line([((ox + tx + 92) * K, (oy + ty - 58) * K), ((ox + tx + 130) * K, (oy + ty - 60) * K)], fill=T, width=3 * K)
+    H(42, -54, 72, -36, (255, 140, 110, 170), 0)                                            # la joue
+    if k == 4:
+        d.arc([(ox + tx + 52) * K, (oy + ty - 96) * K, (ox + tx + 80) * K, (oy + ty - 72) * K], 200, 340, fill=(40, 24, 16, 255), width=6 * K)
+    else:
+        H(55, -96, 79, -68, (40, 24, 16, 255), 0); H(66, -92, 75, -83, (255, 255, 255, 255), 0); H(59, -78, 64, -73, (255, 255, 255, 255), 0)
+    c = c.resize((W, W), Image.LANCZOS)
+    # l'eau : deux ronds qui s'élargissent sous la bulle
+    eau = Image.new('RGBA', (W, W)); d = ImageDraw.Draw(eau)
+    for i in range(2):
+        q = ((k + i * 3) % 6) / 6; rx = 90 + 110 * q
+        d.ellipse([cx - rx, bas - 14 - 16 * q, cx + rx, bas + 12 + 8 * q], outline=(255, 255, 255, int(230 * (1 - q))), width=6)
+    eau.alpha_composite(fond); eau.alpha_composite(c); eau.alpha_composite(devant)
+    return eau
+
+
+def bulles(_):
+    bande('bulles', [caneton(k) for k in range(6)], 0.5)
+
+
 if __name__ == '__main__':
     d = sys.argv[1]
     for nom in sys.argv[2:] or ['grenier', 'blob']:
-        {'grenier': grenier, 'blob': blob}[nom](d)
+        {'grenier': grenier, 'blob': blob, 'bulles': bulles}[nom](d)

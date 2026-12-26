@@ -7,6 +7,7 @@
   const etat = { outil: 'doigt', mode: 'mousse', anim: null, u: 0, trait: 0.5, A: null, B: null, ralenti: null, ru: 0, dernier: null };
   const doigts = new Map();
   const colonne = () => (H < 500 ? 82 : 88);
+  const gauche = () => (H < 500 ? 68 : 74);          /* la place du bouton de retour : le cadre ne passe pas dessous */
   const rect = (marge) => {
     const k = R.vue.ech * R.vue.zoom, l = 2 * (m.a + 1.6) * k * marge, h = 2 * (m.b + 1.6) * k * marge;
     return { x: R.vue.px - l / 2, y: R.vue.py - h / 2, l, h };
@@ -44,7 +45,7 @@
     etat.ralenti = c; etat.ru = 0; etat.mode = 'ralenti'; cx.clearRect(0, 0, W, H);
     return true;
   };
-  const repeindre = () => { if (!m) return; W = BU.ecran.l; H = BU.ecran.h; R.cadrer(W, H, m, colonne()); R.peindreFond({ fond: BU.images.villeFond, jardin: BU.images.villeJardin }, m, BU.ecran.k); };
+  const repeindre = () => { if (!m) return; W = BU.ecran.l; H = BU.ecran.h; R.cadrer(W, H, m, colonne(), gauche()); R.peindreFond({ fond: BU.images.villeFond, jardin: BU.images.villeJardin }, m, BU.ecran.k); };
 
   const bouton = (id, nom, icone, action, plus) => Object.assign({ id, nom, icone, action }, plus);
   const enMousse = (n) => () => etat.outil === n && etat.mode === 'mousse';
@@ -53,9 +54,9 @@
     bouton('bulles', 'Pinceau de petites bulles', '<circle cx="8" cy="15" r="5"/><circle cx="16.5" cy="8.5" r="3.8"/><circle cx="16.5" cy="18" r="2.2"/><circle cx="8" cy="5" r="1.6"/>', () => ouvrirMousse('bulles'), { actif: enMousse('bulles') }),
     bouton('encre', 'Encrer', '<path d="M12 3c3.5 5 6 8 6 11.5a6 6 0 0 1-12 0C6 11 8.5 8 12 3z" fill="#2a1e56" stroke="#2a1e56"/>', () => ouvrirMousse('encre'), { actif: enMousse('encre') }),
     bouton('tirer', 'Poser le papier', '<path d="M5 3h14v12l-6 6H5z" fill="#f6ecd4"/><path d="M19 15h-6v6"/>', () => { if (etat.mode === 'vitrail') ouvrirMousse(etat.outil); tirer(); }),
-    bouton('volet', 'Comparer deux tirages', '<rect x="3" y="5" width="18" height="14" rx="1.5"/><path d="M12 2v20M9 12H6M15 12h3"/>', () => (etat.mode === 'volet' ? ouvrirMousse(etat.outil) : volet()), { actif: () => etat.mode === 'volet' || etat.mode === 'ralenti', possible: () => E.tirages.length > 1 }),
-    bouton('vitrail', 'Vitrail', '<path d="M5 21V10a7 7 0 0 1 14 0v11z" fill="#d8a02a"/><path d="M12 3v18M5 12h14M5 17l7-5 7 5"/>', vitrail, { actif: () => etat.mode === 'vitrail' }),
-    bouton('poser', 'Installer le vitrail à la fenêtre', '<path d="M3 3h11v18H3z"/><path d="M8.5 3v18M3 12h11" /><path d="M16 7l5-2M16 12h6M16 17l5 2"/>', () => BU.vitrailLumiere.poser(!BU.vitrailLumiere.installe), { actif: () => !!(BU.vitrailLumiere && BU.vitrailLumiere.installe), visible: () => etat.mode === 'vitrail' && !!BU.vitrailLumiere })
+    bouton('volet', 'Comparer deux tirages', '<rect x="3" y="5" width="18" height="14" rx="1.5"/><path d="M12 2v20M9 12H6M15 12h3"/>', () => (etat.mode === 'volet' ? ouvrirMousse(etat.outil) : volet()), { actif: () => etat.mode === 'volet' || etat.mode === 'ralenti', possible: () => E.tirages.length > 1, visible: () => etat.mode !== 'vitrail' }),
+    bouton('poser', 'Installer le vitrail à la fenêtre', '<path d="M3 3h11v18H3z"/><path d="M8.5 3v18M3 12h11" /><path d="M16 7l5-2M16 12h6M16 17l5 2"/>', () => BU.vitrailLumiere.poser(!BU.vitrailLumiere.installe), { actif: () => !!(BU.vitrailLumiere && BU.vitrailLumiere.installe), visible: () => etat.mode === 'vitrail' && !!BU.vitrailLumiere }),
+    bouton('vitrail', 'Vitrail', '<path d="M5 21V10a7 7 0 0 1 14 0v11z" fill="#d8a02a"/><path d="M12 3v18M5 12h14M5 17l7-5 7 5"/>', vitrail, { actif: () => etat.mode === 'vitrail' })
   ];
 
   BU.lieux.ville = {
@@ -64,7 +65,7 @@
     async preparer() {
       cx = BU.papier.getContext('2d'); W = innerWidth; H = innerHeight;
       /* la plaque prend la forme de l'écran ; la ville se calme avant d'être montrée, par tranches */
-      const b = 21, a = Math.round(b * Math.max(1.4, Math.min(2.1, (W - colonne()) / H)) * 10) / 10;
+      const b = 21, a = Math.round(b * Math.max(1.4, Math.min(2.1, (W - colonne() - gauche()) / H)) * 10) / 10;
       const v = BU.mousse.ville(a, b, 5, H < 500 ? 2.6 : 2.15);
       for (let i = 0; i < 6; i++) { for (let k = 0; k < 100; k++) v.pas(); BU.prepare('ville', i, 6); await new Promise((ok) => setTimeout(ok, 0)); }
       v.evenements.length = 0; m = v;

@@ -45,16 +45,19 @@
           if(uL.w>0.){vec2 d=(q-uL.xy)/uL.z;float a=exp(-dot(d,d)*1.6)*uL.w;c+=vec3(1.,.72,.34)*a*(.22+c*1.1);}
           o=vec4(c,1.);}`);
       pB = BU.programme('établi bulle', `uniform vec4 uB;uniform vec2 uE;out vec2 vQ;out vec2 vP;void main(){vec2 q=vec2(gl_VertexID&1,gl_VertexID>>1)*2.-1.;vQ=q*1.03;vP=uB.xy+vQ*uB.z;gl_Position=vec4(vP.x/uE.x*2.-1.,1.-vP.y/uE.y*2.,0.,1.);}`,
-        `in vec2 vQ,vP;out vec4 o;uniform vec4 uB,uClip;uniform float uT,uA;${BU.film.GLSL}${BU.peau.BRUIT}
+        `in vec2 vQ,vP;out vec4 o;uniform vec4 uB,uClip,uV;uniform float uT,uA;uniform sampler2D uImg;${BU.film.GLSL}${BU.peau.BRUIT}
         float epais(vec3 n,float g){vec3 w=vec3(bruit(n*1.7+g+uT*.05),bruit(n*1.9-g+uT*.04),bruit(n*1.5+g*2.-uT*.03));vec3 m=n+w*.85;
           float v=bruit(m*2.3+vec3(0.,uT*.03,g));return 330.-n.y*230.+v*190.+bruit(m*5.+g)*60.;}
         void main(){vec2 q=vQ;float r2=dot(q,q),fw=fwidth(r2),cov=clamp((1.-r2)/fw+.5,0.,1.);
-          if(uClip.z>0.){float u=(vP.x-uClip.x)/uClip.z,bas=uClip.y+uClip.w*sqrt(max(0.,1.-u*u));cov*=clamp(bas-vP.y+.5,0.,1.);}
+          if(uClip.z>0.){float u=(vP.x-uClip.x)/uClip.z,bas=uClip.y+uClip.w*sqrt(max(0.,1.-u*u));cov*=smoothstep(0.,26.*uV.z,bas-vP.y);
+            /* l'anneau peint reste tel quel : le film s'efface le long de son trait */
+            vec2 e=(vP-uClip.xy)/uClip.zw;float k=max(length(e),1e-3),dist=(k-1.)/length(e/(k*uClip.zw));cov*=smoothstep(3.*uV.z,11.*uV.z,abs(dist));}
           if(cov<=0.)discard;float z=sqrt(max(1.-r2,.0004));vec3 n1=vec3(q.x,-q.y,z),n2=vec3(q.x,-q.y,-z);vec3 d=vec3(0.,0.,-1.);
-          float c=z;vec3 R1=reflectance(epais(n1,uB.w),c),R2=reflectance(epais(n2,uB.w+7.),c);float g=.5+.5*smoothstep(.02,.5,c),pr=2.5/uB.z;
-          vec3 L=g*(R1*cielNet(reflect(d,n1),pr)+(1.-R1)*R2*cielNet(reflect(d,-n2),pr));L*=1.15;L=L/(1.+L*.5);
-          const vec3 Y=vec3(.2126,.7152,.0722);float m=1.-(1.-dot(R1,Y))*(1.-dot(R2,Y));
-          o=vec4(pow(L,vec3(.4545))*cov,m*.6*cov)*uA;}`);
+          float c=z;vec3 R1=reflectance(epais(n1,uB.w),c),R2=reflectance(epais(n2,uB.w+7.),c);float g=.10+.90*smoothstep(.05,.65,c),pr=2.5/uB.z;
+          vec3 L=g*(R1*cielNet(reflect(d,n1),pr)+(1.-R1)*R2*cielNet(reflect(d,-n2),pr));L*=.62;L=L/(1.+L*1.1);
+          /* la lumière s'ajoute en linéaire au décor peint qu'on voit au travers : on rend l'écart */
+          vec3 f=texture(uImg,(vP-uV.xy)/uV.z/vec2(${LI}.,${HI}.)).rgb;
+          vec3 s=pow(pow(f,vec3(2.2))+L,vec3(.4545));o=vec4((s-f)*cov*uA,0.);}`);
     },
     async preparer() { await BU.ciel(); tex = BU.images.texture(BU.images.etabli, { brut: true }); for (let i = 0; i < 4; i++) bulles.push(neuve(i)); },
     entrer() {
@@ -85,8 +88,8 @@
       gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, BU.canevas.width, BU.canevas.height); gl.disable(gl.BLEND);
       let l = 0; if (lueur) { lueur.t += dt; l = Math.min(1, lueur.t / 0.12) * Math.exp(-lueur.t * 1.9) * 0.9; if (lueur.t > 2.5) lueur = null; }
       pI.utiliser().tex('uImg', 0, tex).f('uV', V.x, V.y, V.k, 0).f('uE', E.l, E.h).f('uL', lueur ? lueur.x : 0, lueur ? lueur.y : 0, lueur ? lueur.r : 1, l); BU.plein();
-      gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
-      pB.utiliser(); BU.film.tour = 0; BU.film.gain = 1.3; BU.film.lier(pB, 1, 0); gl.bindVertexArray(BU.vide);
+      gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE);
+      pB.utiliser(); pB.tex('uImg', 0, tex).f('uV', V.x, V.y, V.k, 0); BU.film.tour = 0; BU.film.gain = 1.3; BU.film.lier(pB, 1, 0); gl.bindVertexArray(BU.vide);
       const dessin = (x, y, r, g, a, clip) => { pB.f('uB', x * V.k + V.x, y * V.k + V.y, r * V.k, g).f('uE', E.l, E.h).f('uT', tv).f('uA', a).f('uClip', ...(clip || [0, 0, 0, 0])); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); };
       const respire = 1 + 0.012 * Math.sin(tv * 1.7), R = ANNEAU.r * respire, cy = ANNEAU.y - Math.sqrt(R * R - ANNEAU.a * ANNEAU.a);
       dessin(ANNEAU.x, cy, R, 3, 1, [ANNEAU.x * V.k + V.x, ANNEAU.y * V.k + V.y, ANNEAU.a * V.k, ANNEAU.b * V.k]);

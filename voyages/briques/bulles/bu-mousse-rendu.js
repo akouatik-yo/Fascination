@@ -182,10 +182,11 @@ void main(){
     this.gouttes = []; this.fils = [];
 
     /* cadrage : la plaque prend presque tout l'écran, une colonne reste libre à droite pour les outils */
-    this.cadrer = (l, h, m, colonne) => {
+    this.cadrer = (l, h, m, colonne, gauche) => {
+      gauche = gauche || 0;
       V.l = l; V.h = h;
-      V.ech = Math.min((l - colonne - 8) / (2 * m.a + 2.6), (h - 4) / (2 * m.b + 2.6));
-      V.px = (l - colonne) / 2 + 2; V.py = h / 2;
+      V.ech = Math.min((l - colonne - gauche - 8) / (2 * m.a + 2.6), (h - 4) / (2 * m.b + 2.6));
+      V.px = gauche + (l - colonne - gauche) / 2 + 2; V.py = h / 2;
     };
     this.versMonde = (x, y) => ({ x: (x - V.px) / (V.ech * V.zoom) + V.cx, y: -(y - V.py) / (V.ech * V.zoom) + V.cy });
     this.versEcran = (x, y) => ({ x: (x - V.cx) * V.ech * V.zoom + V.px, y: -(y - V.cy) * V.ech * V.zoom + V.py });

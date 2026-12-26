@@ -246,3 +246,14 @@ Demandes : `CHANTIER-SYSTEME.md` (fait foi). Astéria s'ouvre toujours sur le Sy
 **Page d'essai.** `node construire.mjs --essai --sortie=<fichier>` ajoute `essai-mesurer.js` (bouton « Mesurer »).
 
 **Fragile.** Aucune mesure sur la tablette. `asteria-autonome.html` est suivi par git et n'a pas été refait (il passerait de 16 à 42 Mo) : à décider. `CREDITS` : la fiche de Callisto et la licence DLR (Cérès) n'ont pas été relues.
+
+### Finitions du lot 10 (26/12, après les mesures sur la tablette)
+- Gestes : double touche comptée sur l'heure des évènements ; le pincement garde le point visé sous les doigts (`ancrer`, `pointVu`) ; la Terre se présente côté jour avec des terres.
+- Anneaux : double touche ou pincement sur l'anneau → `ann` (la distance est alors comptée depuis le point visé, `rayonRepere` = 0).
+- Soleil : le bruit simplex par pixel est lu dans un volume (`SOLEIL_GLSL.bruit`), pas et gain réglés sur le grain du simplex : ne pas les changer sans comparer les quatre lumières.
+- Géantes : nuages livrés cuits dans `GEANTES_DONNEES.cuit` (couleur + hauteur à demi-finesse). Changer une recette de Jupiter, Saturne, Uranus ou Neptune demande de recuire (`GEANTES.forcer`), sinon rien ne change à l'écran.
+- Mondes de roche vus de loin : petites cartes dans `asteria-roches.js` (`ROCHES.loin`), tirées des mêmes données.
+- Définition : 36 images/s visées en mouvement, 30 au repos (`QualiteAdaptative.sample`).
+
+**Données (26/12).** Origines et licences : `SOURCES-DONNEES.md`. Outils de cuisson copiés pour mémoire dans `outils/` (chemins absolus vers un ancien dossier de travail, données brutes non gardées). Vénus : bandes sans mesure de Magellan comblées par le voisinage.
+**À régler avant toute diffusion : Cérès** (relief et carte du DLR, dont la page légale indique une licence non commerciale et sans modification) : remplacer par une source du domaine public ou retirer le relief. Phobos : même origine, à relire. Callisto : fiche de l'USGS non lue.

@@ -519,10 +519,10 @@ const FABRIQUE = (() => {
   const ALLURES = {
     "naine-rouge": { f: [10, 38, 900], a: [0.045, 0.03, 0.03], u: 0.86, expo: 2.1, taches: [5, 0.08, 0.25, 0.8], halo: [0.9, 0.06, 0.3, 4.5], vent: [3, 1.2, 0.05, 0.55], arcs: [5, 0.12, 0.42], eclats: 0.09, sat: 1.75, rayon: 0.8 },
     "naine-orange": { f: [30, 110, 600], a: [0.02, 0.016, 0.03], u: 0.92, expo: 2.6, taches: [4, 0.05, 0.15, 0.76], halo: [1.1, 0.085, 0.42, 5.5], vent: [4, 0.8, 0.04, 0.5], arcs: [3, 0.06, 0.16], sat: 1.9, rayon: 1.05 },
-    "naine-jaune": { f: [42, 150, 500], a: [0.016, 0.014, 0.032], u: 0.9, expo: 3.0, taches: [6, 0.025, 0.07, 0.7], halo: [1.1, 0.085, 0.5, 6.5], vent: [4, 0.7, 0.04, 0.6], arcs: [4, 0.05, 0.14], sat: 1.6, rayon: 1.25 },
-    "naine-jaune-blanche": { f: [34, 120, 380], a: [0.016, 0.014, 0.03], u: 0.88, expo: 3.3, taches: [3, 0.02, 0.05, 0.76], halo: [1.1, 0.09, 0.55, 7], vent: [4, 0.6, 0.04, 0.45], arcs: [1, 0.04, 0.09], sat: 1.6, rayon: 1.35 },
-    "etoile-blanche": { f: [5, 26, 160], a: [0.03, 0.03, 0.02], u: 0.88, expo: 2.6, halo: [0.95, 0.08, 0.55, 7], vent: [3, 0.4, 0.05, 0.25], plat: 0.86, gravite: 0.2, sat: 1.7, rayon: 1.45 },
-    "etoile-bleue": { f: [4, 18, 90], a: [0.06, 0.05, 0.03], u: 0.72, expo: 5.0, halo: [0.9, 0.09, 0.62, 8], vent: [1.7, 0.22, 0.2, 0.42], plat: 0.95, gravite: 0.1, sat: 1.9, rayon: 1.7 },
+    "naine-jaune": { f: [30, 90, 260], a: [0.04, 0.035, 0.05], u: 0.66, expo: 1.55, doux: 1, taches: [6, 0.025, 0.07, 0.7], halo: [1.1, 0.085, 0.5, 6.5], vent: [4, 0.7, 0.04, 0.6], arcs: [4, 0.05, 0.14], sat: 1.6, rayon: 1.25 },
+    "naine-jaune-blanche": { f: [24, 80, 230], a: [0.04, 0.032, 0.048], u: 0.66, expo: 1.6, doux: 1, taches: [3, 0.02, 0.05, 0.76], halo: [1.1, 0.09, 0.55, 7], vent: [4, 0.6, 0.04, 0.45], arcs: [1, 0.04, 0.09], sat: 1.6, rayon: 1.35 },
+    "etoile-blanche": { f: [5, 26, 110], a: [0.045, 0.04, 0.035], u: 0.66, expo: 1.3, doux: 1, halo: [0.95, 0.08, 0.55, 7], vent: [3, 0.4, 0.05, 0.25], plat: 0.86, gravite: 0.2, sat: 1.7, rayon: 1.45 },
+    "etoile-bleue": { f: [4, 18, 70], a: [0.075, 0.06, 0.045], u: 0.62, expo: 2.3, doux: 1, halo: [0.9, 0.11, 0.62, 8], vent: [1.1, 0.5, 0.16, 0.16], plat: 0.95, gravite: 0.1, sat: 1.9, rayon: 1.7 },
     "geante-rouge": { f: [5.5, 17, 60], a: [0.055, 0.04, 0.02], u: 0.9, expo: 2.5, halo: [0.85, 0.12, 0.28, 4.5], vent: [3, 1.2, 0.05, 0.4], flou: 0.3, bouillon: 0.012, rayon: 2.4 },
     "supergeante-rouge": { f: [1.7, 5.5, 18], a: [0.13, 0.06, 0.03], u: 0.88, expo: 2.5, halo: [0.95, 0.22, 0.26, 5], vent: [2.2, 1.6, 0.06, 0.8], flou: 0.62, bouillon: 0.075, rayon: 3.4 },
     "supergeante-bleue": { f: [2.6, 9, 30], a: [0.12, 0.08, 0.03], u: 0.5, expo: 5.0, halo: [1.1, 0.16, 0.7, 9], vent: [1.8, 0.35, 0.3, 0.62], flou: 0.25, bouillon: 0.01, sat: 1.8, rayon: 2.7 },
@@ -555,7 +555,7 @@ const FABRIQUE = (() => {
   }`;
   /* lectures par pixel : 4 (déformation, plis, deux mailles), 5 de près (les vraies granules) ; 2 de plus dans une tache */
   const PHOTO_F = GLSL_COMMUN + `
-  uniform vec3 uC0, uC1, uC2, uAssomb, uLueur; uniform vec3 uF, uA; uniform float uKT, uExpo, uFlou, uGravite, uBandes, uLentille, uCalottes, uFissures, uSuie, uTacheT, uChauds;
+  uniform vec3 uC0, uC1, uC2, uAssomb, uLueur; uniform vec3 uF, uA; uniform float uDoux; uniform vec3 uBordHalo; uniform float uKT, uExpo, uFlou, uGravite, uBandes, uLentille, uCalottes, uFissures, uSuie, uTacheT, uChauds;
   uniform vec4 uTaches[6]; uniform vec4 uEclat; uniform mat3 uVersLocal; uniform vec3 uAxe;
   varying vec3 vP, vN, vW; varying float vForce;
   vec3 teinte(float t){ return t < 1.0 ? mix(uC0, uC1, clamp((t - 0.7) / 0.3, 0.0, 1.0)) : mix(uC1, uC2, clamp((t - 1.0) / 0.25, 0.0, 1.0)); }
@@ -631,8 +631,11 @@ const FABRIQUE = (() => {
     if (uEclat.w > 0.0) { float d = length(p - uEclat.xyz); col += vec3(1.7, 1.15, 0.85) * uEclat.w * (exp(-d * d * 60.0) * (0.4 + 2.0 * smoothstep(0.35, 0.0, abs(w0.g - 0.5) * 6.0)) + 0.25 * exp(-d * d * 9.0)); }
     // bord : la chromosphère, ou l'enveloppe diffuse des géantes, se fond dans le halo
     float bord = smoothstep(uFlou * 0.62 + 0.04, 0.0, mu);
-    col = mix(col, uLueur, bord * (uFlou > 0.0 ? 0.94 : 0.12));
-    gl_FragColor = vec4(ecran(col * uExpo), 1.0);
+    col = mix(col, uLueur, bord * (uFlou > 0.0 ? 0.94 : uDoux > 0.0 ? 0.0 : 0.12));
+    vec3 I = col * uExpo;
+    // étoiles claires : le bord se fond dans le halo (même couleur au raccord), sans trait
+    if (uDoux > 0.0) { I *= 0.92 + 0.42 * mu * mu * mu; float f = smoothstep(0.55, 0.0, mu); I = mix(I, uBordHalo, f * f); }
+    gl_FragColor = vec4(ecran(I), 1.0);
   }`.replace("i_f(i)", "float(i)");
 
   /* halo : un seul carré face à la caméra, au centre de l'étoile ; l'écart au centre est calculé rayon par rayon (juste même au
@@ -950,7 +953,7 @@ const FABRIQUE = (() => {
       uniforms: {
         uBruit: vol, uPlein: matieres.pleinU, uT: temps, uPlat: { value: A.plat ?? 1 }, uBouillon: { value: A.bouillon ?? 0 },
         uC0: { value: vec(c[0]) }, uC1: { value: vec(c[1]) }, uC2: { value: vec(c[2]) }, uAssomb: { value: vec(c[1][2] > 0.95 ? [Math.min(1, u * 1.12), u, u * 0.62] : [u * 0.76, u, Math.min(1, u * 1.13)]) }, uLueur: { value: vec(lueur) },
-        uF: { value: vec(A.f) }, uA: { value: vec(cat(A.a)) }, uKT: { value: Math.max(uk, 2.2) }, uExpo: { value: A.expo }, uFlou: { value: A.flou ?? 0 }, uGravite: { value: A.gravite ?? 0 },
+        uF: { value: vec(A.f) }, uA: { value: vec(cat(A.a)) }, uKT: { value: Math.max(uk, 2.2) }, uExpo: { value: A.expo }, uDoux: { value: A.doux ?? 0 }, uBordHalo: { value: vec(c[1].map((v) => v * (A.halo[0] + A.halo[2] * 0.32) * A.expo * (A.doux ? 1.3 : 1) * 0.62 * (1 - 1 / A.halo[3]) ** 3)) }, uFlou: { value: A.flou ?? 0 }, uGravite: { value: A.gravite ?? 0 },
         uBandes: { value: A.bandes ?? 0 }, uLentille: { value: A.lentille ?? 0 }, uCalottes: { value: A.calottes ?? 0 }, uFissures: { value: A.fissures ?? 0 }, uSuie: { value: A.suie ?? 0 },
         uTacheT: { value: A.taches?.[3] ?? 1 }, uChauds: { value: A.chauds ? 1 : 0 }, uTaches: { value: Array.from({ length: 6 }, (_, i) => new THREE.Vector4(...(taches[i] ?? [1, 0, 0, 0]))) },
         uEclat: eclat, uVersLocal: versLocal, uAxe: { value: vec(axe) },
@@ -965,7 +968,7 @@ const FABRIQUE = (() => {
       depthWrite: false, blending: THREE.AdditiveBlending,
       uniforms: {
         uBruit: vol, uPlein: matieres.pleinU, uT: temps, uCoul: { value: vec(c[1].map((v) => Math.max(v, 0.02))) }, uCoulVent: { value: vec(cv) }, uH: { value: new THREE.Vector4(...A.halo) }, uVent: { value: new THREE.Vector4(...A.vent) },
-        uCoq: { value: new THREE.Vector4(...(A.coquilles ?? [0, 0, 0]), 0) }, uE: { value: A.halo[3] }, uExpo: { value: A.expo }, uTrou: { value: A.disque === "proto" ? 1 : 0 }, uLobes: { value: new THREE.Vector4(...(geo.userData.lobes ?? [0, 0, 0, 0])) }, uForme: { value: new THREE.Vector3(1, 1 / (0.2 + 0.8 * (A.plat ?? 1)), 1) }, uGerbe: { value: type === "wolf-rayet" ? 0.36 : type === "supergeante-bleue" ? 0.2 : type === "magnetar" ? 0.25 : 0 }, uVersLocal: versLocal,
+        uCoq: { value: new THREE.Vector4(...(A.coquilles ?? [0, 0, 0]), 0) }, uE: { value: A.halo[3] }, uExpo: { value: A.expo * (A.doux ? 1.3 : 1) }, uTrou: { value: A.disque === "proto" ? 1 : 0 }, uLobes: { value: new THREE.Vector4(...(geo.userData.lobes ?? [0, 0, 0, 0])) }, uForme: { value: new THREE.Vector3(1, 1 / (0.2 + 0.8 * (A.plat ?? 1)), 1) }, uGerbe: { value: type === "wolf-rayet" ? 0.36 : type === "supergeante-bleue" ? 0.2 : type === "magnetar" ? 0.25 : 0 }, uVersLocal: versLocal,
       },
     }));
     halo.frustumCulled = false;

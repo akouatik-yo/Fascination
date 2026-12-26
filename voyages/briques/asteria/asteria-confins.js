@@ -303,7 +303,7 @@ const CONFINS = (() => {
             float f = 0.5 + 0.5 * sin(vAxe * 17.0 + s * 4.0 + uT);
             float nez = 0.5 + 0.5 * smoothstep(-0.2, 1.0, vAxe);
             float queue = smoothstep(-1.02, -0.45, vAxe);
-            float a = (bord * bord * (0.3 + 0.7 * voile) * 1.1 + bord * 0.1 + 0.014) * (1.0 - uStries + uStries * f * f * 1.9) * nez * (0.2 + 0.8 * queue);
+            float a = (bord * bord * (0.3 + 0.7 * voile) * 1.1 + bord * 0.1 + 0.014) * (1.0 - uStries + uStries * f * f * 1.9) * nez * (0.2 + 0.8 * queue) * smoothstep(0.0, 0.3, c);   /* la silhouette se perd au lieu de trancher */
             gl_FragColor = vec4(uC * a * uForce * uOpacite, 1.0);
           }`,
         transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,

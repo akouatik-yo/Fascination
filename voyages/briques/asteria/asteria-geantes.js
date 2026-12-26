@@ -381,7 +381,7 @@ const GEANTES = (() => {
     float m2=dot(n,uL2);c+=col*uC2*max(0.,m2);
     c*=mix(1.,.80+.40*h,.6);
     // braise des astres chauds : la chaleur monte entre les nuages
-    c+=uBraise*uBr*(.18+1.5*pow(clamp(1.-h,0.,1.),2.2))*(.45+.55*mu);
+    c+=uBraise*uBr*(.18+1.5*pow(clamp(1.-h,0.,1.),2.2))*(.15+.85*mu*mu)*(1.-.62*smoothstep(-.25,.65,m0))*(.45+1.1*(1.-smoothstep(.08,.45,dot(col,vec3(.4,.45,.15)))));   // bandes sombres plus ardentes, bord assombri
     #ifndef LOIN
       for(int i=0;i<3;i++)if(uEcl[i].w>0.){vec3 d=s-uEcl[i].xyz;float q=dot(d,d);if(q<.02)c+=uEcl[i].w*(vec3(.50,.60,.95)*exp(-q*900.)*.10+vec3(.85,.88,1.)*exp(-q*6500.)*.42)*(.25+1.6*2.2*pow(clamp(1.2-h,0.,1.),3.2))*(1.-dj);}
     #endif
@@ -392,8 +392,9 @@ const GEANTES = (() => {
   const FAIR = `precision highp float;in vec3 vA;out vec4 sortie;uniform vec3 uCam,uAx;uniform float uH,uFondu;${LUMIERE}
   void main(){vec3 d=normalize(vA-uCam);float t=max(0.,-dot(uCam,d));vec3 q=uCam+d*t;float h=length(q)-1.;
     if(h<-.02)discard;vec3 n=normalize(q/uAx);float a=exp(-max(h,0.)/uH);
-    // voiles détachés, comme on en voit au bord des géantes
-    a+=smoothstep(0.,.12,t)*(.10*exp(-pow((h/uH-3.4)/.5,2.))+.05*exp(-pow((h/uH-5.2)/.5,2.)));
+    // un voile haut, fondu (les anciens voiles détachés dessinaient des cercles concentriques), et un grain contre les paliers
+    a+=smoothstep(0.,.12,t)*.07*exp(-max(h,0.)/(uH*3.));
+    a*=1.+(fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))-.5)*.06;
     a=min(a,1.)*uFondu;vec3 c=airEclaire(n)+lisere(n,d);float e=clamp(max(c.r,max(c.g,c.b))*6.,0.,1.);
     sortie=vec4(tirer(c)*a,a*e);}`;
   const VANN = `out vec3 vP;void main(){vP=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`;
@@ -481,7 +482,7 @@ const GEANTES = (() => {
     vec3 c=m*creux*(dir*1.45+vec3(.23,.20,.165)+.10*max(0.,-n.y*sign(uL.y)));
     c+=vec3(.82,.90,.97)*(1.-z)*(.10+.9*pow(cp,3.))*(.4+.6*max(0.,d+.6))*.55;           // glace : le bord laisse passer le jour
     c+=vec3(1.)*pow(max(0.,dot(n,normalize(uL+V))),42.)*.35*smoothstep(.5,.8,f.r);
-    sortie=vec4(tirer(c*uC1*mix(.02,1.,vO)*.6),al*uFondu);   // la glace garde son modelé, sans blanc brûlé}`;
+    sortie=vec4(tirer(c*uC1*mix(.02,1.,vO)*.6),al*uFondu);}`;
   const blocs = () => { if (geo.bloc) return geo.bloc; const a = alea(5), N = 5200, b = new T.InstancedBufferGeometry(); b.setAttribute("position", new T.Float32BufferAttribute([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0], 3)); b.setIndex([0, 1, 2, 0, 2, 3]);
     const o = new Float32Array(N * 3), r = new Float32Array(N * 4); for (let i = 0; i < N * 3; i++) o[i] = a(); for (let i = 0; i < N * 4; i++) r[i] = a();
     b.setAttribute("aO", new T.InstancedBufferAttribute(o, 3)); b.setAttribute("aR", new T.InstancedBufferAttribute(r, 4)); b.instanceCount = N; return (geo.bloc = b); };
@@ -788,7 +789,7 @@ const GEANTES = (() => {
   const MODELES = {
     gazeuse: { palette: [[-90, "#8d8578", "#6d655c"], [-55, "#c9b291", "#8f7355"], [-38, "#e8dcc2", "#b39268"], [-24, "#f0e8d6", "#cdb492"], [-14, "#c08a5e", "#8a4f33"], [-4, "#efe3cb", "#cfae84"], [6, "#f2e9d8", "#c7b08e"], [15, "#b87a50", "#7e452c"], [26, "#ecdfc6", "#c4a47a"], [44, "#c6ab86", "#8d7054"], [62, "#a89a86", "#776b5e"], [90, "#86807a", "#5f5b58"]], turbulence: 1.1, contraste: 1, taches: 14, aplatissement: 0.065, brume: { couleur: "#e8d8b8", epaisseur: 0.14 }, eclairs: 0.6 },
     glace: { palette: [[-90, "#8fc7d6", "#7db6c9"], [-50, "#86c0d4", "#6aa9c4"], [-20, "#7ab6d2", "#5f9fc0"], [0, "#8cc6d8", "#70b0c8"], [30, "#7ab4d0", "#5c9bbf"], [60, "#93cbd8", "#7cb6ca"], [90, "#a9d6dc", "#8fc4d0"]], vents: [[-90, 0], [-70, 220], [-45, 80], [0, -350], [45, 80], [70, 220], [90, 0]], turbulence: 0.45, contraste: 0.5, detail: 0.35, relief: 0.6, taches: 5, aplatissement: 0.02, brume: { couleur: "#a8d8e8", epaisseur: 0.32 }, eclairs: 0.15 },
-    "jupiter-chaud": { palette: [[-90, "#4b3b46", "#2a2028"], [-40, "#6d4a45", "#33212a"], [0, "#8c5a48", "#3a2228"], [40, "#6d4a45", "#33212a"], [90, "#4b3b46", "#2a2028"]], vents: [[-90, 0], [-45, -120], [-20, 60], [0, 420], [20, 60], [45, -120], [90, 0]], turbulence: 1.5, contraste: 1.3, taches: 6, aplatissement: 0.01, temperature: 1700, brume: { couleur: "#a86a5a", epaisseur: 0.2, hauteur: 0.012 }, eclairs: 0 },
+    "jupiter-chaud": { relief: 1.6, palette: [[-90, "#4b3b46", "#2a2028"], [-62, "#35252c", "#191216"], [-48, "#9a6a55", "#5a3834"], [-36, "#3a232a", "#1d1014"], [-24, "#b98462", "#70463a"], [-13, "#4a2a2e", "#241318"], [-4, "#d9a878", "#8c5844"], [5, "#e0b284", "#96604a"], [14, "#41242a", "#20111a"], [27, "#ae785c", "#673f36"], [40, "#33222a", "#1a1014"], [52, "#8a6052", "#50343a"], [66, "#38282f", "#1d151a"], [90, "#4b3b46", "#2a2028"]], vents: [[-90, 0], [-45, -120], [-20, 60], [0, 420], [20, 60], [45, -120], [90, 0]], turbulence: 1.5, contraste: 1.3, taches: 6, aplatissement: 0.01, temperature: 1700, brume: { couleur: "#a86a5a", epaisseur: 0.2, hauteur: 0.012 }, eclairs: 0 },
     "naine-brune": { palette: [[-90, "#4a2a2c", "#1c1014"], [-30, "#6a3530", "#24131a"], [0, "#7a3d32", "#2b151a"], [30, "#6a3530", "#24131a"], [90, "#4a2a2c", "#1c1014"]], turbulence: 1.6, contraste: 1.4, taches: 10, aplatissement: 0.05, temperature: 1250, brume: { couleur: "#7a3a34", epaisseur: 0.12 }, eclairs: 0.4 },
     "mini-neptune": { palette: [[-90, "#c9d8dc", "#a5bcc6"], [-30, "#b9ccd6", "#8fabbb"], [0, "#d5dfe0", "#a9c0ca"], [30, "#b9ccd6", "#8fabbb"], [90, "#c9d8dc", "#a5bcc6"]], vents: [[-90, 0], [-50, 90], [0, 200], [50, 90], [90, 0]], turbulence: 0.6, contraste: 0.55, detail: 0.45, relief: 0.7, taches: 4, aplatissement: 0.015, brume: { couleur: "#cfe2ea", epaisseur: 0.4, hauteur: 0.008 }, eclairs: 0.1 },
   };

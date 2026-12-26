@@ -901,7 +901,10 @@ vec3 tourN(vec3 d){return vec3(d.x*uTourN.x-d.z*uTourN.y,d.y,d.x*uTourN.y+d.z*uT
   vec3 te=alb*(1.+gn*.34*(1.-brillant))*(1.+creux*(creux>0.?.55:.42)*(1.-brillant));
   te=mix(te,vec3(.205,.165,.125)*(1.+gn*.6),smoothstep(.40,.80,pente)*(1.-brillant)*(.15+.45*smoothstep(700.,2000.,haut)));
   te=mix(te,vec3(.46,.37,.23),(1.-smoothstep(200.,1500.,rive))*(1.-smoothstep(150.,400.,haut))*.55*(1.-smoothstep(.0012,.004,fp)));
-  te=mix(vec3(dot(te,vec3(.3,.59,.11))),te,.87);te=mix(te,vec3(.80,.84,.90)*(1.+gn*.06),nv);
+  te=mix(vec3(dot(te,vec3(.3,.59,.11))),te,.87);
+  // la Terre entière : les déserts, très clairs dans la carte, sont un peu rabattus
+  te*=1.-.24*smoothstep(.16,.40,te.r)*smoothstep(1.1,1.5,te.r/max(te.b,.01))*(1.-brillant)*smoothstep(.0002,.0016,fp);
+  te=mix(te,vec3(.80,.84,.90)*(1.+gn*.06),nv);
   // mers : fond lu à travers l'eau, houle fine, écume au rivage
   vec3 me=alb*(1.+gn*.05)*(1.-.28*smoothstep(.12,.45,alb.g));
   float gel=smoothstep(.45,.7,min(alb.r,alb.b));

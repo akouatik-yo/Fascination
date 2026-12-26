@@ -9,13 +9,23 @@ const ROCHES = (() => {
 vec3 repere(vec3 N){return vec3(dot(N,vec3(.36,.48,-.8)),dot(N,vec3(-.8,.6,0.)),dot(N,vec3(.48,.64,.6)));}
 float motif(vec3 q,float f,float fp){return mix(.5,textureLod(uGrain,q*f,0.).r,1.-smoothstep(.35,1.4,fp*f*14.));}
 vec2 double2(float v,float l){float a=abs(v-.5);return vec2(1.-smoothstep(l*.25,l*.7,abs(a-l)),1.-smoothstep(l*.15,l*.55,a));}`;
+  /* tables tirées une fois : arcs d'Europe (pôle, centre de l'arc, décalage et demi-largeur) et volcans d'Io (lieu, rayon, sorte) */
+  const tirage = (graine) => { let s = graine; const r = () => ((s = (s * 16807) % 2147483647) / 2147483647);
+    const u = () => { const z = r() * 2 - 1, t = r() * 6.2832, c = Math.sqrt(1 - z * z); return [c * Math.cos(t), z, c * Math.sin(t)]; }; return { r, u }; };
+  const table = (type, nom, l) => "\nconst " + type + " " + nom + "[" + l.length + "]=" + type + "[" + l.length + "](" + l.map((v) => type + "(" + v.map((x) => x.toFixed(5)).join(",") + ")").join(",") + ");";
   const LIGNES = (() => {
-    let s = 4242; const r = () => ((s = (s * 16807) % 2147483647) / 2147483647);
-    const u = () => { const z = r() * 2 - 1, t = r() * 6.2832, c = Math.sqrt(1 - z * z); return [c * Math.cos(t), z, c * Math.sin(t)]; };
-    const tab = (nom, l) => "const vec3 " + nom + "[24]=vec3[24](" + l.map((v) => "vec3(" + v.map((x) => x.toFixed(4)).join(",") + ")").join(",") + ");";
-    const P = [], C = [];
-    for (let i = 0; i < 24; i++) { const p = u(); let c = u(); const d = p[0] * c[0] + p[1] * c[1] + p[2] * c[2]; c = c.map((x, k) => x - d * p[k]); const l = Math.hypot(...c); P.push(p); C.push(c.map((x) => x / l)); }
-    return "\n" + tab("LP", P) + "\n" + tab("LC", C);
+    const { r, u } = tirage(4242), P = [], C = [];
+    for (let i = 0; i < 38; i++) {
+      const p = u(); let c = u(); const d = p[0] * c[0] + p[1] * c[1] + p[2] * c[2]; c = c.map((x, k) => x - d * p[k]); const l = Math.hypot(...c);
+      const large = i < 5 ? 0.005 + 0.003 * r() : i < 16 ? 0.0018 + 0.0022 * r() : 0.0005 + 0.0011 * r();
+      P.push([...p, (r() - 0.5) * (i < 5 ? 0.3 : 0.9)]); C.push([...c.map((x) => x / l), large]);
+    }
+    return table("vec4", "LP", P) + table("vec4", "LC", C);
+  })();
+  const VOLCANS = (() => {
+    const { r, u } = tirage(977), V = [], K = [];
+    for (let i = 0; i < 46; i++) { V.push([...u(), i < 5 ? 0.075 + 0.035 * r() : 0.02 + 0.035 * r()]); K.push([r(), r(), r(), i < 3 ? 1 : 0]); }
+    return table("vec4", "VO", V) + table("vec4", "VK", K);
   })();
   const APAISE = `float lu=dot(alb,vec3(.3,.59,.11));alb=max(mix(alb,vec3(lu),(1.-smoothstep(.0002,.0012,fp))*.3),0.);`;
   /* r : rayon (km) ; h : relief maximal (m) ; le reste passe tel quel à GLOBE.terrain */
@@ -31,55 +41,87 @@ vec2 double2(float v,float l){float a=abs(v-.5);return vec2(1.-smoothstep(l*.25,
   alb*=1.+creux*.1;
   // sur les parois raides la carte s'étire en coulures : on revient à la roche rouille
   alb=mix(alb,vec3(.25,.095,.042)*(1.+rug*.5),smoothstep(.06,.4,pente)*.6);
-  float lu=dot(alb,vec3(.3,.59,.11));alb=max(mix(alb,vec3(lu)*vec3(1.35,.9,.66),(1.-smoothstep(.0002,.0014,fp))*.45),0.);` } },
+  float lu=dot(alb,vec3(.3,.59,.11));alb=max(mix(alb,vec3(lu)*vec3(1.35,.9,.66),(1.-smoothstep(.0002,.0014,fp))*.45),0.);
+  alb=mix(alb,vec3(dot(alb,vec3(.3,.59,.11)))*vec3(1.22,.94,.74),.24);` } },
     mercury: { r: 2440, h: 8000, exageration: 4.5, ...roche, exposition: 0.58, incertain: false },
     venus: { r: 6051.8, h: 12000, exageration: 14, air: { couleur: [0.92, 0.66, 0.34], soir: [0.85, 0.36, 0.12], epaisseur: 0.009, force: 0.5, brume: 0.18 },
       ambiance: [0.3, 0.19, 0.1], exposition: 0.95, grain: { genre: "lave", force: 0.13 },
       glsl: { entete: MOTIFS, matiere: APAISE + `
   // ni érosion ni petits cratères : coulées, rides serrées et fractures
   vec3 q=repere(N);
-  float tor=motif(q+.4,6.,fp)-.5;
+  float tor=(g2.r-.5)*.5;
   float co=smoothstep(.45,.78,motif(q+tor*.12,5.,fp)),fr=double2(motif(q.yzx+tor*.05,17.,fp),.03).y;
   alb*=mix(.9,1.12,co)*(1.-.14*fr)*(1.+rug*.16);` } },
-    io: { r: 1821.6, h: 18000, exageration: 5, ...roche, exposition: 0.72, incertain: true, grain: { genre: "lave", force: 0.12 },
-      glsl: { entete: MOTIFS, matiere: APAISE + `
-  // aucun cratère d'impact sur Io : coulées de lave sombres, givre de soufre clair, caldeiras au fond noir cerclé
+    io: { r: 1821.6, h: 18000, exageration: 5, ...roche, exposition: 0.56, incertain: true, grain: { genre: "bruit", force: 0.1 },
+      glsl: { entete: MOTIFS + VOLCANS, matiere: APAISE + `
+  // aucun cratère d'impact sur Io : grandes caldeiras noires, coulées qui en partent, auréoles de soufre et givre clair (reconstitués)
   vec3 q=repere(N);
-  float c1=motif(q,3.1,fp),c2=motif(q+.37,11.,fp),c3=motif(q+.71,37.,fp);
-  float coulee=smoothstep(.6,.66,c2+(c1-.5)*.5);
-  alb=mix(alb,alb*vec3(.72,.55,.42),coulee*.6);
-  alb=mix(alb,vec3(.86,.78,.42),smoothstep(.64,.74,c1+(c3-.5)*.4)*.35);
-  float fond=c2+(c3-.5)*.3,loin=smoothstep(.52,.38,c1);
-  alb=mix(alb,vec3(.8,.76,.5),smoothstep(.4,.3,fond)*loin*.35);
-  float trou=smoothstep(.275,.225,fond)*loin;
-  alb=mix(alb,vec3(.07,.045,.03)*(.6+1.4*c3),trou*.92);
-  alb=mix(alb,vec3(.55,.22,.04),(1.-smoothstep(.0,.025,abs(fond-.27)))*.45*loin);
-  alb*=1.+(c3-.5)*.3+rug*.1;` } },
-    europa: { r: 1560.8, h: 500, exageration: 3.5, ...glace, exposition: 0.66, incertain: true, grain: { genre: "glace", force: 0.14 },
+  vec4 A=textureLod(uGrain,q*4.1,0.),B=textureLod(uGrain,q*37.+.71,0.);          // deux lectures, quatre bruits utiles
+  float fin=1.-smoothstep(.35,1.4,fp*37.*14.),c1=A.r,c2=mix(.5,A.g,.3),c3=mix(.5,B.r,fin),c4=mix(.5,B.g,.15*fin);
+  vec2 bruit=vec2(c2-.5,c3-.5);
+  // le moucheté de la carte s'adoucit : de grandes provinces, du soufre pâle aux plaines orangées
+  alb=mix(alb,alb*vec3(1.05,.86,.55),smoothstep(.45,.68,c1)*.55);
+  // les givres les plus blancs s'assourdissent : sinon tout paraît moucheté
+  alb=mix(alb,vec3(.56,.46,.17),smoothstep(.4,.66,dot(alb,vec3(.3,.59,.11)))*.6);
+  for(int i=0;i<46;i++){
+    vec3 d=N-VO[i].xyz;float R=VO[i].w,l2=dot(d,d);
+    if(l2>R*R*49.)continue;
+    float l=sqrt(l2)/R,bord=l+(bruit.x*3.2+bruit.y*1.1)+.22*sin(atan(dot(d,VK[i].zxy),dot(d,VK[i].yzx))*3.+VK[i].x*9.),aa=fp/R*1.5;
+    vec3 t1=normalize(cross(VO[i].xyz,VK[i].xyz-.5)),t2=cross(VO[i].xyz,t1);
+    float a=atan(dot(d,t2),dot(d,t1));
+    // coulées : quelques langues irrégulières, qui s'amincissent
+    float lg=2.2+3.8*VK[i].x,langue=sin(a*2.+VK[i].y*6.28+l*(1.5-3.*VK[i].z)+bruit.x*5.)*.6+sin(a*5.+VK[i].z*6.28-l*2.+bruit.y*7.)*.4;
+    float coulee=smoothstep(.12,.34,langue+(c3-.5)*1.3)*(1.-smoothstep(lg*.7,lg,l+bruit.x*2.))*step(.3,VK[i].y);
+    alb=mix(alb,mix(vec3(.16,.09,.045),vec3(.42,.2,.05),smoothstep(.4,.7,c4+(c2-.5))),coulee*.85);
+    // auréole : givre blanc, ou grand anneau rouge de soufre (à la manière de Pelé)
+    if(VK[i].w>.5){float an=exp(-pow((l-4.6+bruit.x*1.6)/.7,2.));alb=mix(alb,vec3(.5,.1,.025),an*(.75+.25*c3));alb=mix(alb,alb*vec3(.8,.62,.5),(1.-smoothstep(2.,5.,l))*.6);}
+    else alb=mix(alb,VK[i].z<.55?vec3(.78,.76,.56):vec3(.72,.38,.05),smoothstep(3.4,1.,bord)*(.22+.3*c2));
+    // la caldeira : fond noir parfois rougeoyant, rebord clair
+    float trou=1.-smoothstep(.85-aa,1.+aa,bord);
+    alb=mix(alb,vec3(.9,.72,.28),(1.-smoothstep(.1,.28+aa,abs(bord-1.12)))*.6);
+    alb=mix(alb,vec3(.022,.016,.012)*(.5+2.2*smoothstep(.45,.75,c4)),trou);
+    emi+=vec3(.9,.22,.02)*trou*step(VK[i].y,.35)*smoothstep(.66,.82,c4)*.5;
+  }
+  alb*=1.+(c4-.5)*.22+rug*.05;` } },
+    europa: { r: 1560.8, h: 500, exageration: 3.5, ...glace, exposition: 0.52, incertain: true, grain: { genre: "glace", force: 0.14 },
       glsl: { entete: MOTIFS + LIGNES, matiere: APAISE + `
-  // glace très lisse : longues lignes doubles en arcs de cercle (deux bourrelets clairs, un sillon brun), chaos par plaques
+  // glace très lisse : lignes doubles courbes de toutes largeurs (deux bourrelets clairs, un sillon brun), zones de chaos
   vec3 q=repere(N);
-  float tor=motif(q+.19,5.,fp)-.5;
-  vec3 M2=normalize(N+vec3(tor,-tor*.7,.5*tor)*.03);
+  vec4 A=textureLod(uGrain,q*5.+.19,0.),B=textureLod(uGrain,q*47.+.41,0.);      // deux lectures pour toute la matière
+  float fond=1.-smoothstep(.35,1.4,fp*47.*14.),tor=A.r-.5,tor2=A.g-.5;
+  vec3 M2=normalize(N+vec3(tor,-tor*.7,.5*tor)*.06+vec3(-tor2*.6,tor2,tor2*.4)*.008);
   float pres=smoothstep(.0022,.0006,fp);                                  // de près : glace unie sous les lignes, la carte est trop grosse
   if(pres>0.)alb=mix(alb,pow(textureLod(uTeinte,N,3.).rgb,vec3(2.2))*vec3(.96,1.,1.05),pres*.75);
-  float brun=0.,clair=0.,c5=motif(q+.27,140.,fp)-.5,fin=(g3.r-.5)*.8;vec3 pli=vec3(0.);
-  for(int i=0;i<24;i++){
-    float large=i<6?.0065:(i<14?.003:.0013);
-    float sg=dot(M2,LP[i])+(c5*.9+fin*.4)*large*.5,d=abs(sg),vis=smoothstep(.2,.55,dot(M2,LC[i]))*min(1.,large/max(fp,1e-6)*1.6),aa=fp*1.1;
+  float brun=0.,clair=0.,c5=(B.g-.5)*fond,fin=(g3.r-.5)*.8;vec3 pli=vec3(0.);
+  for(int i=0;i<38;i++){
+    float large=LC[i].w;
+    float sg=dot(M2,LP[i].xyz)-LP[i].w+(c5*.9+fin*.4)*large*.5,d=abs(sg);
+    if(d>large*4.+fp*2.)continue;
+    float vis=smoothstep(.05,.45,dot(M2,LC[i].xyz))*min(1.,large/max(fp,1e-6)*1.6),aa=fp*1.1;
     brun=max(brun,(1.-smoothstep(large*.35,large*.55+aa,d))*vis);
-    brun=max(brun,(1.-smoothstep(large,large*3.+aa,d))*vis*.28);
-    clair=max(clair,(1.-smoothstep(large*.16,large*.32+aa,abs(d-large*.85)))*vis);
-    float x=(d-large*.8)/(large*.42);if(abs(x)<2.&&i<14){pli+=LP[i]*(sign(sg)*x*exp(-x*x)*vis);}
-    if(i>=14){float d2=abs(dot(M2.zxy,LP[i])+c5*.0012);brun=max(brun,(1.-smoothstep(.0002,.0006+aa,d2))*vis*.55*smoothstep(.0022,.0008,fp));}
+    brun=max(brun,(1.-smoothstep(large,large*3.+aa,d))*vis*(i<16?.42:.2));
+    clair=max(clair,(1.-smoothstep(large*.2,large*.5+aa,abs(d-large*.85)))*vis);
+    float x=(d-large*.8)/(large*.42);if(abs(x)<2.){pli+=LP[i].xyz*(sign(sg)*x*exp(-x*x)*vis*(i<16?1.:.6));}
   }
+  // réseau serré de vieilles fissures, visible en descendant
+  float f2=double2(B.b,.035).y;
+  brun=max(brun,f2*.45*fond);
   n=normalize(n+(pli-N*dot(pli,N))*.8*smoothstep(.0035,.0012,fp));
-  brun*=clamp(.85+c5*1.1+fin*.8,0.,1.2);clair*=clamp(.9+fin*1.4,0.,1.);
-  alb=mix(alb,vec3(.18,.07,.038),brun*.72);
-  alb=mix(alb,vec3(.72,.75,.78),clair*.6);
-  float ch=smoothstep(.1,.22,tor),c3=.5+rug*.5;
-  alb=mix(alb,alb*vec3(.8,.64,.52)*(1.+(c3-.5)*1.3),ch*.65);
-  alb*=1.+(c3-.5)*.1+rug*.06;eclat=.12*smoothstep(.3,.6,alb.g);mat=.4;` } },
+  brun*=clamp(.85+c5*1.1+fin*.8,0.,1.2);clair*=clamp(.8+fin*1.4,0.,1.);
+  alb=mix(alb,vec3(.2,.085,.045),brun*.7);
+  alb=mix(alb,vec3(.6,.63,.66),clair*.36);
+  // chaos : la croûte brisée en radeaux clairs qui flottent dans une matrice brune et grumeleuse
+  float zone=smoothstep(.04,.13,A.b-.5+tor2*.35);
+  if(zone>0.){
+    float r1=mix(.5,B.r,fond),r2=mix(.5,B.a,fond);
+    float radeau=smoothstep(.55,.6,r1+(r2-.5)*.25);
+    vec3 matrice=vec3(.27,.14,.08)*(.6+1.1*r2),bloc=alb*(1.05+(r2-.5)*.5);
+    alb=mix(alb,mix(matrice,bloc,radeau),zone*.85);
+    float lisere=(1.-smoothstep(.02,.06,abs(r1+(r2-.5)*.25-.6)))*zone;
+    alb=mix(alb,vec3(.66,.64,.6),lisere*.35);
+  }
+  float c3=.5+rug*.5;
+  alb*=1.+(c3-.5)*.14+rug*.07;eclat=.1*smoothstep(.3,.6,alb.g);mat=.4;` } },
     ganymede: { r: 2634, h: 3000, exageration: 12, ...glace, incertain: true },
     callisto: { r: 2410, h: 4000, exageration: 8, ...glace, exposition: 0.72, incertain: true },
     pluto: { r: 1188, h: 6000, exageration: 5, ...glace, grain: { genre: "bruit", force: 0.18 }, glsl: { entete: MOTIFS, matiere: APAISE + `
@@ -144,11 +186,12 @@ vec2 double2(float v,float l){float a=abs(v-.5);return vec2(1.-smoothstep(l*.25,
   };
   const NUAGES = { venus: [[0.83, 0.73, 0.52], [0.95, 0.89, 0.72]], titan: [[0.77, 0.54, 0.18], [0.92, 0.72, 0.32]] };
   const LOIN_S = `out vec2 vU;out vec3 vN,vP;void main(){vU=uv;vP=position;vN=normalize(mat3(modelMatrix)*position);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`;
-  const LOIN_P = `precision highp float;in vec2 vU;in vec3 vN,vP;out vec4 sortie;uniform sampler2D uC;uniform vec3 uSoleil,uC1,uC2;uniform float uExpo,uNu;
+  const LOIN_P = `precision highp float;in vec2 vU;in vec3 vN,vP;out vec4 sortie;uniform sampler2D uC;uniform vec3 uSoleil,uC1,uC2;uniform float uExpo,uNu,uDoux;
 void main(){
   vec3 a;
   if(uNu>.5){float y=vP.y;a=mix(uC1,uC2,.5+.3*sin(y*9.+sin(vP.x*3.)*1.4)+.2*sin(y*23.+vP.z*4.));}
   else a=texture(uC,vU).rgb;
+  if(uDoux>0.)a=mix(a,vec3(dot(a,vec3(.3,.59,.11)))*vec3(1.12,.97,.86),uDoux);
   float mu=dot(vN,uSoleil),jour=max(0.,mu*.8+.04)*smoothstep(-.08,.12,mu);
   vec3 c=pow(a,vec3(2.2))*uExpo*(uNu>.5?1.5:2.5)*jour+pow(a,vec3(2.2))*.006;
   c=c/(1.+.22*c);
@@ -159,7 +202,7 @@ void main(){
     if (!CARTES[id]) return null;
     sphere ||= new THREE.SphereGeometry(1, 48, 32);
     const t = new THREE.Texture(); t.anisotropy = 4; t.wrapS = THREE.RepeatWrapping;
-    const U = { uC: { value: t }, uSoleil: { value: new THREE.Vector3(1, 0, 0) }, uExpo: { value: ASTRES[id].exposition || 0.66 }, uNu: { value: NUAGES[id] ? 1 : 0 },
+    const U = { uC: { value: t }, uSoleil: { value: new THREE.Vector3(1, 0, 0) }, uExpo: { value: ASTRES[id].exposition || 0.66 }, uNu: { value: NUAGES[id] ? 1 : 0 }, uDoux: { value: id === "mars" ? 0.24 : 0 },
       uC1: { value: new THREE.Vector3(...(NUAGES[id]?.[0] || [0, 0, 0])) }, uC2: { value: new THREE.Vector3(...(NUAGES[id]?.[1] || [0, 0, 0])) } };
     const m = new THREE.Mesh(sphere.clone(), new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, uniforms: U, vertexShader: LOIN_S, fragmentShader: LOIN_P }));
     m.visible = !!NUAGES[id];
@@ -197,8 +240,12 @@ void main(){
     };
     for (let z = 0; z < n; z++) for (let y = 0; y < n; y++) for (let x = 0; x < n; x++)
       d[(z * n + y) * n + x] = 255 * (0.66 * val(x * 4 / n, y * 4 / n, z * 4 / n, 4, 0) + 0.34 * val(x * 8 / n, y * 8 / n, z * 8 / n, 8, g * g * g));
-    volume = new THREE.Data3DTexture(d, n, n, n);
-    volume.format = THREE.RedFormat; volume.wrapS = volume.wrapT = volume.wrapR = THREE.RepeatWrapping;
+    // trois canaux décalés du même bruit : le tourbillon des voiles se lit en une fois
+    const t3 = new Uint8Array(n * n * n * 4), dec = [0, 17, 31];
+    for (let z = 0; z < n; z++) for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) for (let c = 0; c < 3; c++)
+      t3[((z * n + y) * n + x) * 4 + c] = d[(((z + dec[c]) % n) * n + ((y + 2 * dec[c]) % n)) * n + ((x + 3 * dec[c]) % n)];
+    volume = new THREE.Data3DTexture(t3, n, n, n);
+    volume.format = THREE.RGBAFormat; volume.wrapS = volume.wrapT = volume.wrapR = THREE.RepeatWrapping;
     volume.minFilter = volume.magFilter = THREE.LinearFilter; volume.needsUpdate = true;
     return volume;
   }
@@ -211,7 +258,7 @@ void main(){
   // bandes entraînées : la rotation est plus rapide à l'équateur (Vénus : « super-rotation »)
   float a=uT*.014*(1.-.55*N.y*N.y)+ uBandes*.9*N.y*N.y;
   float c=cos(a),s=sin(a);vec3 q=vec3(c*N.x-s*N.z,N.y,s*N.x+c*N.z);
-  vec3 w=vec3(texture(uB,q*.55+.13).r,texture(uB,q*.55+.71).r,texture(uB,q*.55+.37).r)-.5;
+  vec3 w=texture(uB,q*.55+.13).rgb-.5;
   float f=texture(uB,(q+w*.55)*vec3(.8,2.6,.8)).r,g=texture(uB,(q+w*.3)*vec3(2.3,6.,2.3)+uT*.002).r;
   float v=clamp(.5+((f-.5)*1.15+(g-.5)*.5)*uContraste,0.,1.);
   vec3 col=mix(uC1,uC2,smoothstep(.15,.6,v));col=mix(col,uC3,smoothstep(.55,.95,v));
@@ -284,7 +331,7 @@ void main(){
   float a=position.y,x=position.x,L=p.x,l=p.y;
   vec3 c=base+dir*a*L;
   vec3 cote=normalize(cross(dir,uCam-c));
-  vec3 q=c+cote*x*(l+a*l*5.);
+  vec3 q=c+cote*x*(l+a*l*p.w);
   float s=dot(q,uSoleil);float jour=(s<0.)?smoothstep(.985,1.03,length(q-uSoleil*s)):1.;
   float avant=max(dot(normalize(q-uCam),uSoleil),0.);
   vA=vec3(x,a,jour*(.55+2.4*pow(avant,5.))*p.z);
@@ -308,7 +355,7 @@ void main(){
         w.copy(b).addScaledVector(t1, (r() - 0.5) * p.ouverture).addScaledVector(t2, (r() - 0.5) * p.ouverture).normalize();
         if (p.vent) w.addScaledVector(t1, p.vent * 0.2).normalize();
         const long = L * (0.35 + r() * r() * 1.1), lg = larg * (0.6 + r()), f = force * (0.4 + r() * 0.9);
-        for (const [x, y] of [[-1, 0], [1, 0], [-1, 0.34], [1, 0.34], [-1, 0.67], [1, 0.67], [-1, 1], [1, 1]]) { pos.push(x, y, 0); base.push(b.x, b.y, b.z); dir.push(w.x, w.y, w.z); par.push(long, lg, f, 0); }
+        for (const [x, y] of [[-1, 0], [1, 0], [-1, 0.34], [1, 0.34], [-1, 0.67], [1, 0.67], [-1, 1], [1, 1]]) { pos.push(x, y, 0); base.push(b.x, b.y, b.z); dir.push(w.x, w.y, w.z); par.push(long, lg, f, p.finesse || 5); }
         for (let j = 0; j < 3; j++) { const k = n + j * 2; idx.push(k, k + 1, k + 2, k + 1, k + 3, k + 2); }
         n += 8;
       }
@@ -335,9 +382,9 @@ void main(){
     io: (M) => [ombrelles(M, { couleur: [0.56, 0.66, 0.88], sources: [[-19, 104, 0.16, 0.34], [13, 51, 0.07, 0.13], [-2, -154, 0.055, 0.1], [62, -123, 0.19, 0.3]] }),
       jets(M, { couleur: [0.2, 0.25, 0.36], ouverture: 0.1, raies: [[-19, 104, -19.4, 104.4, 7, 0.14, 0.007, 0.7], [62, -123, 62.4, -122, 7, 0.17, 0.008, 0.7], [-2, -154, -2.3, -153.6, 5, 0.05, 0.003, 0.7]] })],
     /* les quatre « rayures de tigre » du pôle sud : [lat0, lon0, lat1, lon1, jets, longueur, largeur, force] */
-    enceladus: (M) => [jets(M, { couleur: [0.5, 0.6, 0.72], ouverture: 0.22, raies: [
-      [-74, 30, -83, -140, 46, 0.62, 0.006, 0.5], [-72, 60, -84, -165, 46, 0.75, 0.006, 0.5], [-76, 5, -82, -110, 38, 0.5, 0.006, 0.45], [-73, 85, -82, 175, 38, 0.55, 0.006, 0.45],
-      [-78, 40, -86, -120, 16, 0.95, 0.022, 0.16]] })],
+    enceladus: (M) => [jets(M, { couleur: [0.5, 0.6, 0.72], ouverture: 0.07, finesse: 1.6, raies: [
+      [-74, 30, -83, -140, 120, 0.34, 0.0022, 0.3], [-72, 60, -84, -165, 120, 0.4, 0.0022, 0.3], [-76, 5, -82, -110, 90, 0.28, 0.0022, 0.28], [-73, 85, -82, 175, 90, 0.3, 0.0022, 0.28],
+      [-78, 40, -86, -120, 24, 0.55, 0.004, 0.14]] })],
     triton: (M) => [jets(M, { couleur: [0.2, 0.2, 0.23], ouverture: 0.05, vent: 1, raies: [[-50, 10, -50.6, 11, 5, 0.035, 0.002, 1], [-57, -25, -57.5, -24, 4, 0.025, 0.002, 1]] })],
   };
 

@@ -399,7 +399,7 @@ class SceneSysteme {
           ra = a.r * (serre[a.id] ?? 1),
           rb = b.r * (serre[b.id] ?? 1);
         if (a.id === "star-g" || b.id === "star-g" || ecart >= ra + rb + 3) continue;
-        const k = borne((ecart - 4) / (ra + rb), 0.55, 1);
+        const k = borne((ecart - 4) / (ra + rb), 0.5, 1);
         for (const o of [a, b]) if (o.id !== "saturn") serre[o.id] = (serre[o.id] ?? 1) * k;
       }
     this.decentre = { v: F, D, az: Math.atan2(d.x, d.z), t: 0, serre };
@@ -478,7 +478,8 @@ class SceneSysteme {
               s = a.id === "saturn" ? a : b.id === "saturn" ? b : null,
               q = Math.max(0, a.r + b.r + (soleil ? 34 : 20) - Math.hypot(a.x - b.x, a.y - b.y));
             if (q > 0) note -= (soleil ? 1.4 : 0.8) + (1.8 * q) / Math.min(a.r + 6, b.r + 6);
-            if (q > (soleil ? 34 : 20)) note -= 1.5; // les disques eux-mêmes se recouvrent
+            // les disques eux-mêmes se recouvrent ; et bien plus grave quand l'un est posé devant l'autre
+            if (q > (soleil ? 34 : 20)) note -= 1.5 + (soleil ? 0 : 7 * borne((q - 20) / (2 * Math.min(a.r, b.r)) - 0.2, 0, 1));
             // les anneaux, grosso modo : une ellipse large
             if (s && !q) {
               const o = s === a ? b : a;
@@ -970,7 +971,16 @@ class SceneSysteme {
     this.selectBody(this.base, true);
     this.beginCrossing(true);
     this.targetDistance = this.distanceNaturelle(this.base);
-    this.targetElevation = 0.46; // assez haut pour que les anneaux s'ouvrent
+    // du côté du jour et assez loin du plan pour que les anneaux s'ouvrent
+    const r = this.records.get(this.base),
+      sol = r.lumieres[0]?.direction,
+      n = new THREE.Vector3(0, 1, 0).applyQuaternion(r.axe.quaternion);
+    if (sol) {
+      const d = sol.clone().addScaledVector(n, Math.sign(sol.dot(n) || 1) * 0.55).normalize(),
+        az = Math.atan2(d.x, d.z) + 0.45;
+      this.targetAzimuth = this.currentAzimuth + Math.atan2(Math.sin(az - this.currentAzimuth), Math.cos(az - this.currentAzimuth));
+      this.targetElevation = borne(Math.asin(borne(d.y, -1, 1)), -1.1, 1.1);
+    }
   }
   /* quel astre le geste désigne-t-il ? le plus proche des doigts à l'écran, sinon le Soleil */
   viser(p) {
@@ -1066,7 +1076,7 @@ class SceneSysteme {
       note = 1e9;
     const surAnneau = !!this.ann || !!this.pointAnneau(px, py);
     for (const r of this.records.values()) {
-      if (!r.ecran || !r.group.visible || (r.libre && !r.nomme)) continue;
+      if (!r.ecran || !r.group.visible || (r.libre && !r.nomme && !(r.def.kind === "probe" && r.pxRayon > 2))) continue;
       if (r.def.kind === "moon" && this.view === "system") continue;
       const d = Math.hypot(r.ecran.x - px, r.ecran.y - py);
       // sur l'anneau (ou parmi les blocs), on ne prend un astre qu'en touchant son disque
@@ -1074,7 +1084,44 @@ class SceneSysteme {
       const n = (d < r.pxRayon ? 0 : 1000 + d) + r.ecran.z; // devant d'abord, sinon le plus proche du doigt
       if (n < note) ((note = n), (choix = r.def.id));
     }
-    if (choix !== null && choix !== this.repereActif()) this.selectBody(choix, true);
+    if (choix !== null && choix !== this.repereActif()) return this.selectBody(choix, true);
+    this.engin = this.enginSous(px, py);
+    if (this.engin) this.userInteracted = true;
+  }
+  /* un engin en orbite ou posé, sous le doigt : { nom, description, objet } ou null */
+  enginSous(x, y) {
+    const m = this.missions,
+      r = this.view === "body" && this.repere;
+    if (!m || !r || !this.reglages.missions) return null;
+    const liste = [
+      ...(m.orbiteurs || []).filter((o) => o.astre === r.def.id && m.autour[o.astre].visible).map((o) => ({ nom: o.nom, description: o.description, objet: o.o })),
+      ...(m.poses?.[r.def.id] || []).map((p) => ({ nom: p.nom, description: p.description, objet: p.objet })),
+    ];
+    let choix = null,
+      mieux = 36;
+    for (const e of liste) {
+      const p = this.ecranDe(e.objet);
+      if (p && Math.hypot(p.x - x, p.y - y) < mieux) ((mieux = Math.hypot(p.x - x, p.y - y)), (choix = e));
+    }
+    return choix;
+  }
+  // place d'un objet à l'écran ; null s'il est retiré, caché ou derrière son astre
+  ecranDe(o) {
+    for (let p = o; p; p = p.parent) {
+      if (!p.visible) return null;
+      if (p === this.scene) break;
+      if (!p.parent) return null;
+    }
+    const w = o.getWorldPosition(new THREE.Vector3()),
+      r = this.repere,
+      R = rayonAffiche(r.def),
+      v = w.clone().sub(this.camera.position),
+      long = v.length(),
+      c = r.world.clone().sub(this.camera.position),
+      t = c.dot(v.divideScalar(long));
+    if (t > 0 && t < long && c.lengthSq() - t * t < R * R * 0.97) return null;
+    w.project(this.camera);
+    return w.z > -1 && w.z < 1 ? { x: (w.x + 1) * 0.5 * this.largeur, y: (1 - w.y) * 0.5 * this.hauteur } : null;
   }
   repereActif() {
     return this.view === "body" ? this.repere?.def.id : null;
@@ -1172,7 +1219,7 @@ class SceneSysteme {
     this.fondu = { v: 0, suite: s };
   }
   poserSysteme(s) {
-    this.ann = null;
+    this.ann = this.engin = null;
     this.system = s;
     this.systemId = s.id;
     this.solaire = estSolaire(s);
@@ -1191,6 +1238,7 @@ class SceneSysteme {
   }
   /* ── trajets ── */
   vueSysteme(rapide = false) {
+    this.engin = null;
     this.quitterAnneau();
     // le Voyage garde son entrée de toujours, pas la composition d'ouverture
     if (this.enVoyage && this.decentre) {
@@ -1231,6 +1279,7 @@ class SceneSysteme {
     const A = this.records.get(t);
     if (!A) return;
     const anneau = !!this.ann;
+    this.engin = null;
     this.quitterAnneau();
     const ailleurs = anneau || this.base !== t || this.cand !== null;
     if (ailleurs) this.beginCrossing(rapide);
@@ -1357,8 +1406,9 @@ class SceneSysteme {
     }
     // en pause : la place des lunes suit quand même la taille de leur planète (sinon la visée reste à côté d'elles)
     else {
-      let somme = 0;
-      for (const r of this.records.values()) r.def.moons?.length && (somme += r.group.scale.x);
+      let somme = 0,
+        k = 1; // poids différents : une planète qui grandit ne doit pas compenser celle qui rétrécit
+      for (const r of this.records.values()) r.def.moons?.length && (somme += r.group.scale.x * (k *= 1.37));
       if (Math.abs(somme - (this.tailleVue ?? 0)) > 2e-4) ((this.tailleVue = somme), this.updateEphemerides());
     }
     // temps très accéléré près d'un astre : on ne le fait pas tournoyer
@@ -1736,6 +1786,10 @@ class SceneSysteme {
       const sel = r.def.id === this.selectedId;
       t.push({ id: r.def.id, name: r.def.name, kind: r.def.kind, x: u, y: o, opacity: sel ? 1 : this.decentre ? 0.92 : 0.76, selected: sel, radiusKm: r.def.radiusKm, pxRayon: r.pxRayon });
     }
+    if (this.engin) {
+      const p = this.ecranDe(this.engin.objet);
+      if (p) t.push({ id: "engin", name: this.engin.nom, kind: "probe", x: p.x / this.largeur, y: (p.y + 14) / this.hauteur, opacity: 1, selected: false });
+    }
     this.labels = t;
   }
   getTelemetry() {
@@ -1767,9 +1821,9 @@ class SceneSysteme {
         speedDaysPerSecond: this.speedDaysPerSecond,
         view: this.view,
         selectedBodyId: t.def.id,
-        selectedBodyName: t.def.name,
-        selectedBodyKind: t.def.kind,
-        description: t.def.description,
+        selectedBodyName: this.engin?.nom ?? t.def.name,
+        selectedBodyKind: this.engin ? "probe" : t.def.kind,
+        description: this.engin?.description ?? t.def.description,
         parentName: A?.name,
         bodyRadiusKm: t.def.radiusKm,
         distanceFromSunAU: o,

@@ -463,10 +463,10 @@ const MISSIONS = (() => {
   function matiere() {
     if (commun) return commun;
     commun = new THREE.ShaderMaterial({
-      uniforms: { uT: { value: atlas() }, uSoleil: { value: new THREE.Vector3(0.4, 0.8, 0.45).normalize() } },
+      uniforms: { uT: { value: atlas() }, uSoleil: { value: new THREE.Vector3(0.4, 0.8, 0.45).normalize() }, uA: { value: 1 } },
       vertexShader: "attribute float brill; varying vec2 vUv; varying vec3 vN, vV; varying float vB; void main(){ vUv = uv; vB = brill; vec4 m = modelMatrix*vec4(position,1.0); vN = mat3(modelMatrix)*normal; vV = cameraPosition - m.xyz; gl_Position = projectionMatrix*viewMatrix*m; }",
       fragmentShader: `
-        uniform sampler2D uT; uniform vec3 uSoleil; varying vec2 vUv; varying vec3 vN, vV; varying float vB;
+        uniform sampler2D uT; uniform vec3 uSoleil; uniform float uA; varying vec2 vUv; varying vec3 vN, vV; varying float vB;
         void main(){
           vec3 n = normalize(vN), v = normalize(vV);
           if (dot(n, v) < 0.0) n = -n;
@@ -480,11 +480,21 @@ const MISSIONS = (() => {
           float env = 0.5 + 0.5 * dot(r, uSoleil);
           vec3 col = c * (0.17 + 0.95*d + vB*0.35*env*env + step(0.95, vB)*0.3*(0.4 + 0.6*env)) + mix(vec3(1.0), c, 0.6) * s * 0.9 + vec3(0.28,0.36,0.55) * bord * 0.35;
           col = col / (1.0 + 0.28*col);
-          gl_FragColor = vec4(col*1.08, 1.0);
+          gl_FragColor = vec4(col*1.08, uA);
         }`,
       side: THREE.DoubleSide,
     });
     return commun;
+  }
+  // les missions terminées : la même matière, en transparence
+  let pale = null;
+  function fantome() {
+    const c = matiere();
+    if (!pale || pale.userData.de !== c) {
+      pale = new THREE.ShaderMaterial({ uniforms: { uT: c.uniforms.uT, uSoleil: c.uniforms.uSoleil, uA: { value: 0.38 } }, vertexShader: c.vertexShader, fragmentShader: c.fragmentShader, side: THREE.DoubleSide, transparent: true, depthWrite: false });
+      pale.userData.de = c;
+    }
+    return pale;
   }
   function geometrie(type) {
     let g = geometries.get(type);
@@ -534,12 +544,15 @@ const MISSIONS = (() => {
   }
   /* deux corps autour du Soleil, depuis l'état au 26/12/2026 (survols des planètes ignorés) */
   function propager(e, jd) {
-    let dt = jd - JD_ETAT;
-    if (Math.abs(dt) > 200) return null;
-    const GM = 0.0002959122, p = e.slice(0, 3), v = e.slice(3, 6);
-    const n = Math.max(1, Math.ceil(Math.abs(dt) / 1.0)), h = dt / n;
-    const acc = () => { const r = Math.hypot(p[0], p[1], p[2]), k = -GM / (r * r * r); for (let i = 0; i < 3; i++) v[i] += k * p[i] * h * 0.5; };
-    for (let s = 0; s < n; s++) { acc(); for (let i = 0; i < 3; i++) p[i] += v[i] * h; acc(); }
+    let reste = Math.max(-7300, Math.min(7300, jd - JD_ETAT)); // position prolongée : indicative au-delà de quelques mois
+    const GM = 0.0002959122, p = e.slice(0, 3), v = e.slice(3, 6), sens = Math.sign(reste);
+    const acc = (h) => { const r = Math.hypot(p[0], p[1], p[2]), k = -GM / (r * r * r); for (let i = 0; i < 3; i++) v[i] += k * p[i] * h * 0.5; };
+    // pas adapté à la distance au Soleil : fin au périhélie, large au loin
+    for (let n = 0; reste * sens > 1e-6 && n < 60000; n++) {
+      const r = Math.hypot(p[0], p[1], p[2]), h = sens * Math.min(reste * sens, 8, Math.max(0.02, 0.04 * Math.sqrt((r * r * r) / GM)));
+      acc(h); for (let i = 0; i < 3; i++) p[i] += v[i] * h; acc(h);
+      reste -= h;
+    }
     return p;
   }
   const C67 = { a: 3.46, e: 0.641, i: 7.04, om: 50.1, w: 12.8, tp: 2457247.59 };
@@ -617,8 +630,9 @@ const MISSIONS = (() => {
         plan.add(l);
       }
       const o = maquette(type);
+      if (finie) o.traverse((x) => x.isMesh && (x.material = fantome()));
       plan.add(o); autour[astre].add(plan);
-      orbiteurs.push({ astre, id, nom, o, rayon, per, phase: k * 1.7, description, finie: !!finie, type });
+      orbiteurs.push({ astre, id, nom: finie ? nom + " · mission terminée" : nom, o, rayon, per, phase: k * 1.7, description, finie: !!finie, type });
     });
 
     /* ----- sites au sol ----- */

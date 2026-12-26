@@ -2,12 +2,11 @@
 
 À relire à chaque reprise ; tenir sous 12 Ko : ce qui est fini part dans `archives/`, les décisions dans `decisions.md`. Historiques (par grep seulement) : `archives/en-cours-jusqu-au-23-12.md`, `archives/en-cours-23-12-17h.md`, `archives/en-cours-24-12-2h.md`, `archives/en-cours-24-12-10h.md`, `archives/en-cours-24-12-16h.md`, `archives/en-cours-24-12-18h.md`, `archives/en-cours-25-12-18h.md`.
 
-maj : 26/12/2026 04:48 (Paris)
+maj : 26/12/2026 05:44 (Paris)
 
-## 0. EN CE MOMENT (26/12/2026 04:48) — deux agents, le commanditaire dort
-**Labo** : mesuré à 4 h 43 (`labo/mesures-tablette.md`) : prêt en 8 s, vue fixe 51 à 60, en tournant 35 à 58, aucune image aberrante. Seul reste : la goutte (31 images/s, une image de 316 ms). Agent **H** (`labo/BRIEF-H.md`, 6 h 30) → `labo/H/Labo-a-mesurer-5.html`. Il n'a rien dit des surfaces qui clignotaient une fois : à lui demander.
-**La Terre sous cloche** (`briques/terre/`, lire `NOTES.md`) : mesurée à 4 h 45 (`terre/mesures-tablette.md`) : 9 à 17 images/s, processeur 48 à 75 ms par image, définition tombée à 960×473 ; la Lune à 59. Agent **G** (`terre/BRIEF-G.md`, 7 h) → `terre/G/La-Terre-sous-cloche-2.html`. Licences à contrôler avant diffusion.
-À leur retour : planches, contrôle des pages, crible, commit, push, envoi.
+## 0. EN CE MOMENT (26/12/2026 05:44) — aucun agent au travail, deux mesures attendues
+**Labo** : mesuré à 4 h 43 (`labo/mesures-tablette.md`), bon partout sauf la goutte (31 images/s, une image de 316 ms). Goutte reprise (`pc-avance.js` : décor d'arrivée peint par bandes), page `labo/livr2/Labo-a-mesurer-5.html` : **attendre sa capture** ; le bas du tableau donne les trois pires images et leur étape, avec la même goutte « comme avant ». Lire « ancienne fenêtre » pour comparer aux anciens relevés. Lui demander si de grandes surfaces clignotent encore.
+**La Terre sous cloche** (`briques/terre/`, lire `NOTES.md`) : 9 à 17 images/s à 4 h 45 (`terre/mesures-tablette.md`). Calcul du processeur divisé par 2 à 4, image inchangée, page `terre/G/La-Terre-sous-cloche-2.html` : **attendre sa capture**. Si les images/s restent basses avec un calcul faible, c'est la carte graphique (nuages, définition). Licences à contrôler avant diffusion.
 
 **Paillasse & Compagnie** (`briques/paillasse/`, globale `PC`) : grand labo qui remplace Microcosmes, Laboratoire et Cultures (dossiers gardés : il charge leurs moteurs et leurs images). Tout existe et tout est commité : pièce peinte et en 3D, douze expériences de paillasse, cinq appareils d'optique avec plongée, étuve vivante et treize photographies réelles (CDC, domaine public), cuisine (neuf expériences), repaire du savant fou (neuf débordements, chaudron, échecs), gestes, sons, gags, boutique (trois objets vers `paillasse#microscopes`, `#paillasse`, `#etuve`), robot (parcours 11 et 22). Essayé sur la tablette le 25/12 : ouverture « magnifique », labo complet « vraiment super chouette », 55 à 60 images/s à l'arrêt, 43 à 60 en tournant, 28 aux microscopes (`labo/mesures-tablette.md`). Ses choix : `labo/CHOIX.md` (prime) ; `CONTRAT.md`, `PAPIER.md` dans le module ; ses images : `labo/images/` ; restes : `labo/A-REPRENDRE.md`. Fabriquer : `node construire.mjs --preuve`.
 Images `labo-5-ardoise` et `labo-12-cuisine-objets` encore proposées au commanditaire (facultatives, demandes dans `labo/demande/`).

@@ -86,3 +86,5 @@ maj : 25/12/2026 18:17 (Paris)
 - Tâche lourde : le signaler, proposer plus léger. Signaler une demande qui contredit une règle établie.
 - Compactage : résumé court, le détail dans les documents ; à la reprise, lire seulement ce fichier, `EN-COURS.md` et l'INDEX du scratchpad.
 - **Définition réduite en mouvement** : à 1280×800 en densité 1 elle ne baisse pas, donc ses défauts ne se voient pas ici ; toujours essayer aussi `V.qualite(null, .67)` en tournant. Après tout `resetState()` de three, reposer la cible (`setRenderTarget`) : sinon l'image suivante sort trop grande et décalée.
+- **Avant de relier deux modules** : demander ou décrire en deux lignes ce que le doigt fera. Un module dans un module (page posée sur une autre, doubles menus, porte et attente entre les deux) est refusé ; il veut un seul lieu, un seul zoom, et que le plus beau remplace l'ancien.
+- **Attente** : une durée jugée en rendu logiciel ne vaut rien (8 à 15 s annoncées, plus de 30 sur la tablette) ; un bouton d'essai se met en bas de la page, visible, jamais dans des réglages.

@@ -238,3 +238,4 @@ Heures de Paris. « Source » dit comment la décision est arrivée dans cette s
 | 25/12/2026 22:50 CET | Labo : fluidité et scintillement validés sur la tablette. La Terre sous cloche : unifier les deux versions du duel, sans trop d'efforts. | commanditaire |
 | 26/12/2026 11:33 CET | La Terre sous cloche : supprimer avions et bateaux ; la Lune ne s'affiche pas quand la cloche est baissée. | commanditaire |
 | 26/12/2026 11:39 CET | La Terre sous cloche s'ouvre dans Astéria (comme Hélios pour le Soleil), elle n'est pas un objet de la boutique. | commanditaire |
+| 26/12/2026 13:30 CET | Astéria : le système solaire en ouverture, avec la Terre en relief et le Soleil d'Hélios à la place des anciens, un seul zoom, pas de module dans le module. Chantier à lancer après compactage. | commanditaire |

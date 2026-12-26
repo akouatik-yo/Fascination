@@ -1,5 +1,6 @@
 # La peau du ciel (les bulles) — contrat entre les fichiers (26/12)
 Globale unique `BU`, préfixe `bu-`, scripts classiques, hors ligne, WebGL 2 dans UN seul contexte. `construire.mjs` → `bulles-autonome.html`. Unités : centimètres, secondes, radians, nanomètres pour les films ; y vers le haut, z vers le spectateur. Choix du commanditaire : `S/bulles/CHOIX.md` (ils priment). Images de conception : `S/bulles/images/c*.png`, elles FONT FOI pour l'aspect.
+**Petit module** (consigne du commanditaire, 26/12) : aucun effort de modélisation hors des bulles. Décor = images peintes plates, une par endroit (quatre au plus), et le panorama pour les reflets ; en volume, seulement ce que touche le savon (anneau, cadre, fil de laiton).
 **Hors périmètre** : menus, textes, explications, tutoriels.
 
 ## 1. Ce qui doit se voir
@@ -19,7 +20,7 @@ Globale unique `BU`, préfixe `bu-`, scripts classiques, hors ligne, WebGL 2 dan
 | `bu-mousse.js` | `BU.mousse` | la ville : graphe de cellules, sans dessin, essayable dans Node | P2 |
 | `bu-mousse-rendu.js` | `BU.mousseRendu` | dessin de la ville | P2 |
 | `bu-estampe.js`, `bu-vitrail.js` | `BU.estampe`, `BU.vitrail` | papier, encre, comparaison ; verre, plombs, `BU.vitrail.texture` que la carte d'environnement relira | P2 |
-Suite, après jugement des preuves : pièce, sculptures, gel, bulles habitées, géantes, entrer dans la bulle, défouloir, sons, coquille.
+Suite, après jugement des preuves : décors peints, sculptures, gel, bulles habitées, géantes, entrer dans la bulle, défouloir, sons, coquille.
 
 ## 3. Règles
 `S/essai-duo/REGLES.md` en entier. Tablette : 30 images/s au pire, bouton « Mesurer » en bas de chaque page de preuve (essais courts, tableau à l'écran gardé dans localStorage). Le décor immobile ne se redessine pas. Dessin additif des bulles borné à leur carré.

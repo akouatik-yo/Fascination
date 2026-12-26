@@ -31,6 +31,7 @@ float epaisseurLisse(vec3 n){vec2 p=octUv(n,${N}.)*${N}.-.5,i=floor(p),f=p-i,f2=
   let H, W, V, pNaitre, pVit, pTour, pCour, pEp, reste = 0;
 
   P.programmes = () => {
+    if (pNaitre) return;                       /* plusieurs lieux s'en servent : une seule fois */
     const T = OCT + BRUIT + PROFIL, tete = `out vec4 o;`;
     /* naissance : profil + ondulations, enroulés par une grande volute et quelques petites (rotations locales de la sphère) */
     pNaitre = BU.programme('peau naissance', null, tete + T + `uniform vec4 uG;
@@ -82,7 +83,7 @@ float epaisseurLisse(vec3 n){vec2 p=octUv(n,${N}.)*${N}.-.5,i=floor(p),f=p-i,f2=
         o=vec4(clamp(e.r,.004,1.15),clamp(e.g,-1.2,1.2),0.,1.);}`);
   };
   P.ouvrir = () => {
-    const gl = BU.gl, f = [gl.RG16F, gl.RG, gl.HALF_FLOAT];
+    if (H) return; const gl = BU.gl, f = [gl.RG16F, gl.RG, gl.HALF_FLOAT];
     if (!BU.sait.demi) throw new Error('Cette carte graphique ne sait pas dessiner en demi-flottants.');
     H = BU.double(N, N, f); W = BU.double(M, M, f); V = BU.cible(M, M, BU.sait.sim); P.naitre(1);
   };

@@ -7,7 +7,7 @@
   'use strict';
   const BU = racine.BU = racine.BU || {};
   const PI = Math.PI, rayonDe = (V) => Math.cbrt(3 * V / (4 * PI)), volume = (r) => 4 / 3 * PI * r * r * r;
-  const B = BU.bulles = { liste: [], paires: [], file: [], t: 0, vent: 1, max: 70, anneau: { a: 5.6 }, grande: null, poche: { h: 0, v: 0, V: 0, souffle: false }, brises: [], evenements: [], colle: 0.12 };
+  const B = BU.bulles = { liste: [], paires: [], file: [], t: 0, vent: 1, max: 70, anneau: { a: 5.6 }, grande: null, poche: { h: 0, v: 0, V: 0, souffle: false }, brises: [], evenements: [], colle: 0.12, volutes: [], prochain: null, col: null };
   let hasard = null, numero = 0;
   B.graine = (g) => { hasard = racine.BU.hasard ? racine.BU.hasard(g) : Math.random; if (!hasard.entre) hasard.entre = (a, b) => a + (b - a) * hasard(); };
 
@@ -54,6 +54,29 @@
   B.rafale = (p, d, n) => { const s = Math.hypot(d[0], d[1], d[2]) || 1; for (let i = 0; i < n && B.liste.length < B.max; i++) { const r = hasard.entre(0.35, 1.25), v = hasard.entre(22, 58), k = i / n; const b = B.creer(p[0] + d[0] / s * k * 9 + hasard.entre(-1.4, 1.4), p[1] + d[1] / s * k * 9 + hasard.entre(-1.4, 1.4), p[2] + d[2] / s * k * 9 + hasard.entre(-2.4, 2.4), r); b.vx = d[0] / s * v + hasard.entre(-7, 7); b.vy = d[1] / s * v + hasard.entre(-5, 9); b.vz = d[2] / s * v + hasard.entre(-9, 9); b.vie = hasard.entre(12, 40); secouer(b, 0.3); } };
   B.brise = (p, v) => { B.brises.push({ p, v, t: 0.5 }); if (B.brises.length > 8) B.brises.shift(); };
 
+  /* ---- ce qu'une bulle contient : 'fumee' (b.fumee) ou 'poupees' (b.dedans : bulles gigognes, chacune repérée par rapport à celle qui la porte) ---- */
+  B.remplir = (b, genre) => {
+    if (genre === 'fumee') b.fumee = { d: 1, g: hasard() * 100, sens: hasard() < 0.5 ? -1 : 1 };
+    else if (genre === 'poupees') { b.dedans = []; let r = b.r; for (let i = 0; i < 3 && r > 0.8; i++) { r *= hasard.entre(0.56, 0.64); b.dedans.push(gigogne(r)); } }
+    return b;
+  };
+  const gigogne = (r) => ({ r, V: volume(r), o: [hasard.entre(-0.1, 0.1) * r, hasard.entre(-0.2, 0.05) * r, hasard.entre(-0.1, 0.1) * r], oa: [0, 0, 0], v: [0, 0, 0], Q: new Float64Array(6), Qa: new Float64Array(6), Qv: new Float64Array(6), Qc: new Float64Array(6), Qca: new Float64Array(6), a: hasard.entre(-20, 160), b: hasard.entre(0.6, 1), rot: hasard() * 6.28, vrot: hasard.entre(-0.6, 0.6), g: hasard() * 50, fixe: false, w: 2 * PI * Math.min(7, Math.max(1.5, 4.6 * Math.pow(3 / r, 1.2))) });
+  const bercer = (b, dt) => {
+    /* l'air enfermé suit avec retard ; un coussin d'air les empêche de se toucher */
+    let R = b.r, vx = b.vx || 0, vy = b.vy || 0, vz = b.vz || 0; const p = b.pv || (b.pv = [vx, vy, vz]), ac = [(vx - p[0]), (vy - p[1]), (vz - p[2])]; b.pv = [vx, vy, vz];
+    for (const c of b.dedans) {
+      c.oa = c.o.slice(); c.Qa.set(c.Q); const t = B.t + c.g, jeu = R - c.r - 0.05 * R, but = [0.30 * jeu * Math.sin(t * 0.9), jeu * (-0.22 + 0.30 * Math.sin(t * 0.63)), 0.30 * jeu * Math.cos(t * 0.77)];
+      const l = Math.hypot(...c.o) || 1e-6, mur = Math.max(0, l / jeu - 0.72); for (let i = 0; i < 3; i++) { c.v[i] += -ac[i] * 0.55 + ((but[i] - c.o[i]) * 5 - c.v[i] * 1.5 - c.o[i] / l * mur * 260 * jeu) * dt; c.o[i] += c.v[i] * dt; }
+      const l2 = Math.hypot(...c.o); if (l2 > jeu * 0.985) for (let i = 0; i < 3; i++) c.o[i] *= jeu * 0.985 / l2;
+      if (mur > 0) { const n = c.o.map((v) => v / l); ajouterAxe(c.Qv, n, -mur * 26 * dt); } for (let i = 0; i < 6; i++) { c.Qv[i] += (-c.w * c.w * c.Q[i] - 3 * c.Qv[i]) * dt; c.Q[i] = Math.max(-0.2, Math.min(0.2, c.Q[i] + c.Qv[i] * dt)); }
+      c.rot += c.vrot * dt; R = c.r;
+    }
+  };
+  const liberer = (b) => {
+    if (b.fumee) { B.volutes.push({ x: b.x, y: b.y, z: b.z, vx: b.vx * 0.4, vy: b.vy * 0.4 + 0.6, vz: b.vz * 0.4, r: b.r, t: 0, g: b.fumee.g, sens: b.fumee.sens, rot: b.rot, age: b.age }); if (B.volutes.length > 6) B.volutes.shift(); }
+    if (b.dedans && b.dedans.length) { const c = b.dedans[0], n = B.creer(b.x + c.o[0], b.y + c.o[1], b.z + c.o[2], c.r, { age: 1, a: c.a, b: c.b, rot: c.rot, vrot: c.vrot, dedans: b.dedans.slice(1) }); n.Q.set(c.Q); n.Qv.set(c.Qv); n.vx = b.vx + c.v[0]; n.vy = b.vy + c.v[1]; n.vz = b.vz + c.v[2]; secouer(n, 0.12); }
+  };
+
   /* ---- souffler à l'anneau ---- */
   B.souffler = (oui) => {
     const P = B.poche;
@@ -61,17 +84,20 @@
     else if (!oui && P.souffle) { P.souffle = false; relacher(); }
   };
   const detacher = (g) => { /* la grande quitte l'anneau : elle s'étire, puis tremble */
-    g.fixe = false; g.vy = 9; g.vz = -1.5; g.y += 0.8; g.ay = g.y; g.vie = g.age + 90; const e = 0.13; g.Q[1] += e; g.Q[0] -= e / 2; g.Q[2] -= e / 2; B.poche.h = 0.8; B.poche.v = -9; B.poche.V = 0; B.evenements.push({ genre: 'depart', bulle: g });
+    g.fixe = false; g.vy = 9; g.vz = -1.5; g.y += 0.8; g.ay = g.y; g.vie = g.age + 90; const e = 0.13; g.Q[1] += e; g.Q[0] -= e / 2; g.Q[2] -= e / 2; B.poche.h = 0.8; B.poche.v = -9; B.poche.V = 0; B.evenements.push({ genre: 'depart', bulle: g }); nouer(g, g.r);
   };
+  /* col : ce qui relie encore la bulle à l'anneau, le temps de s'étirer puis de se pincer. k → { th : angle de la jonction sous la bulle, p : pincement 0..1 } */
+  G.col = (k, t) => { const s = Math.min(1, Math.max(0, t / k.T)); return { s, th: k.th0 * (1 - 0.72 * s * s), p: Math.pow(s, 1.7) }; };
+  const nouer = (b, r) => { B.col = { b, t: 0, T: 0.40, th0: Math.min(1.1, Math.asin(Math.min(0.95, B.anneau.a * 0.92 / r))) }; };
   B.detacher = () => { if (B.grande && B.grande.fixe) detacher(B.grande); };
   const relacher = () => {
     const P = B.poche, a = B.anneau.a; if (P.V < 1) return;
     const c = G.calotte(P.h, a);
     if (P.h > a * 0.95) {
       const r = rayonDe(P.V), grosse = c.r > 8.5;
-      if (grosse) { const b = B.poserGrande(c.r); b.a = 150; return; }
+      if (grosse) { const b = B.poserGrande(c.r); b.a = 150; if (B.prochain) B.remplir(b, B.prochain); return; }
       const b = B.creer(0, Math.max(c.cy + 0.6, r * 0.9), 0, r, { a: 120, b: 0.8, rot: 0, age: 1, tBut: B.t + 6, but: [hasard.entre(-9, 9), hasard.entre(8, 13), hasard.entre(-8, 2)] });
-      b.ay = b.y; const e = 0.2; b.Q[1] += e; b.Q[0] -= e / 2; b.Q[2] -= e / 2; b.vy = 12; b.vz = hasard.entre(-3, 1); b.vx = hasard.entre(-3, 3); P.h = 1.2; P.v = -14; P.V = 0; B.evenements.push({ genre: 'depart', bulle: b });
+      b.ay = b.y; const e = 0.2; b.Q[1] += e; b.Q[0] -= e / 2; b.Q[2] -= e / 2; b.vy = 12; b.vz = hasard.entre(-3, 1); b.vx = hasard.entre(-3, 3); P.h = 1.2; P.v = -14; P.V = 0; if (B.prochain) B.remplir(b, B.prochain); B.evenements.push({ genre: 'depart', bulle: b }); nouer(b, r);
     } else { P.V = 0; P.v = -12; }
   };
 
@@ -82,11 +108,14 @@
     if (b.paire) { const p = b.paire, g = p.g; ev.paire = { u: b === p.a ? p.u.slice() : p.u.map((v) => -v), x: b === p.a ? g.x1 : g.d - g.x1 }; separer(p, b); }
     if (B.grande === b) B.grande = null;
     for (const o of B.liste) { const dx = o.x - b.x, dy = o.y - b.y, dz = o.z - b.z, d = Math.hypot(dx, dy, dz) + 0.1, s = 26 * b.r * b.r / (d * d + b.r * b.r) / Math.max(0.6, Math.sqrt(o.r)); if (!o.fixe && !o.paire) { o.vx += dx / d * s; o.vy += dy / d * s; o.vz += dz / d * s; } if (d < b.r * 3 + o.r) secouer(o, Math.min(0.12, s * 0.02)); }
-    B.evenements.push(ev);
+    B.evenements.push(ev); if (b.fumee || b.dedans) liberer(b);
   };
   const separer = (p, morte) => {
     B.paires.splice(B.paires.indexOf(p), 1);
-    for (const b of [p.a, p.b]) { b.paire = null; if (b === morte) continue; b.r = rayonDe(b.V); const e = -0.2 * Math.min(1, p.g.rho / b.r), u = p.u; ajouterAxe(b.Q, u, e); b.x = b.x + (b === p.a ? -1 : 1) * u[0] * 0.06 * b.r; b.vx = p.vx; b.vy = p.vy; b.vz = p.vz; }
+    for (const b of [p.a, p.b]) { b.paire = null; if (b === morte) continue;
+      /* l'ancienne paroi reste, libre d'un côté : elle gonfle jusqu'à la sphère, la dépasse, tremble (cic : direction, distance du plan, hauteur de la calotte) */
+      const g = p.g, a = b === p.a, u = p.u, r0 = b.r, c = a ? g.x1 : g.d - g.x1; b.r = rayonDe(b.V); b.Q.fill(0); b.Qv.fill(0); b.Qa.fill(0);
+      b.cic = { u: a ? u.slice() : u.map((v) => -v), c, r0, h: (a ? 1 : -1) * g.hw, h0: (a ? 1 : -1) * g.hw, v: 0, t: 0 }; b.vx = p.vx; b.vy = p.vy; b.vz = p.vz; }
   };
   /* Q += e (n nᵀ − ½(I − n nᵀ)) : allonge de e suivant n à volume constant (premier ordre) */
   const ajouterAxe = (Q, n, e) => { const k = 1.5 * e, m = -0.5 * e; Q[0] += k * n[0] * n[0] + m; Q[1] += k * n[1] * n[1] + m; Q[2] += k * n[2] * n[2] + m; Q[3] += k * n[0] * n[1]; Q[4] += k * n[0] * n[2]; Q[5] += k * n[1] * n[2]; };
@@ -193,13 +222,18 @@
       if (!aAccoler && !pa && !pc && !A.fixe && !C.fixe && Math.abs(vr) < 5 && A.touche > 0.16 && B.paires.length < 6 && Math.min(A.r, C.r) > 0.6 && hasard() < B.colle * dt * 30) aAccoler = [A, C];
     }
     if (aAccoler) B.accoler(aAccoler[0], aAccoler[1]);
+    for (const b of L) if (b.cic) { const k = b.cic, hf = b.r - Math.min(k.c, b.r * 0.98); k.t += dt; k.v += (b.w * b.w * 0.55 * (hf - k.h) - 1.5 * k.v) * dt; k.h += k.v * dt; if (k.h >= hf || k.t > 1.5) { ajouterAxe(b.Qv, k.u, Math.min(2.2, Math.max(0, k.v) / b.r * 0.55)); b.cic = null; } }
+    if (B.col) { const k = B.col; k.t += dt; if (k.t >= k.T || !L.includes(k.b)) { if (L.includes(k.b)) { k.b.Qv[1] -= 2.6; k.b.Qv[0] += 1.3; k.b.Qv[2] += 1.3; } P.h = 1.1; P.v = -11; P.V = 0; B.col = null; } }
     /* oscillations propres */
     for (const b of L) { const w2 = b.w * b.w, am = 2 * b.am; for (let i = 0; i < 6; i++) { b.Qv[i] += (-w2 * b.Q[i] - am * b.Qv[i]) * dt; b.Q[i] += b.Qv[i] * dt; if (b.Q[i] > 0.28) b.Q[i] = 0.28; else if (b.Q[i] < -0.28) b.Q[i] = -0.28; } }
     /* fin de vie : le sommet, trop mince, cède */
     for (let i = L.length; i--;) { const b = L[i]; if (b && b.age > b.vie) { const t = hasard() * 6.283, s = 0.35 * hasard(); B.eclater(b, [Math.cos(t) * s, Math.sqrt(1 - s * s), Math.sin(t) * s]); } }
     ecraser();
+    for (const b of L) if (b.dedans) bercer(b, dt);
+    for (let i = B.volutes.length; i--;) { const v = B.volutes[i]; v.t += dt; if (v.t > 6) { B.volutes.splice(i, 1); continue; } souffleEn(v.x, v.y, v.z, 1, B.t); const k = dt * 0.7; v.vx += (air[0] * 0.6 - v.vx) * k; v.vy += (1.9 - v.vy) * k; v.vz += (air[2] * 0.6 - v.vz) * k; v.x += v.vx * dt; v.y += v.vy * dt; v.z += v.vz * dt; }
   };
-  B.vider = () => { B.liste.length = 0; B.paires.length = 0; B.file.length = 0; B.grande = null; B.poche.h = B.poche.v = B.poche.V = 0; B.poche.souffle = false; };
+  B.volee = (genre) => { const b = naitreFenetre(); b.r = 3.3; b.V = volume(3.3); b.w = 2 * PI * 4; b.am = 1.8; b.vie = 70; return B.remplir(b, genre); };
+  B.vider = () => { B.col = null; B.volutes.length = 0; B.liste.length = 0; B.paires.length = 0; B.file.length = 0; B.grande = null; B.poche.h = B.poche.v = B.poche.V = 0; B.poche.souffle = false; };
   /* bulle touchée par un rayon : la plus proche, avec la direction matérielle du point (repère de la bulle au repos) */
   B.viser = (o, d) => {
     let mieux = null;

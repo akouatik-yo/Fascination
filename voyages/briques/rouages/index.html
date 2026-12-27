@@ -1,0 +1,19 @@
+<!doctype html><html lang="fr">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><title>Le Temps des rouages</title>
+<link rel="stylesheet" href="rouages.css">
+</head>
+<body><canvas id="scene"></canvas>
+<p id="panne" hidden>Cet appareil ne permet pas de mettre les rouages en marche (WebGL 2 absent).</p>
+<!--SCRIPTS-->
+<script src="ro-base.js"></script>
+<script src="ro-moteur.js"></script>
+<script src="ro-horloge.js"></script>
+<script src="ro-formes.js"></script>
+<script src="ro-pieces.js"></script>
+<script src="ro-metal.js"></script>
+<script src="ro-vue.js"></script>
+<!--/SCRIPTS-->
+<script>
+if(!window.RO_CAPTURE)RO.demarrer(document.getElementById('scene')).catch(e=>{console.error(e);document.getElementById('panne').hidden=false});
+</script>
+</body></html>

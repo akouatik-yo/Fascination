@@ -1,0 +1,4 @@
+html,body{margin:0;height:100%;background:#030304;overflow:hidden;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
+#scene{position:fixed;inset:0;width:100vw;height:100vh;height:100dvh;display:block;touch-action:none}
+#panne{position:fixed;inset:0;margin:auto;height:3em;text-align:center;color:#d9c39a;font:18px/1.5 Georgia,serif}
+#panne[hidden]{display:none}

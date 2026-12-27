@@ -136,7 +136,7 @@ const interfacerR = () => { const P = RO.petits, u = VR.ui = P.interface('calcul
   u.bouton('Éclater', (b) => { VR.ecVers = VR.ecVers ? 0 : 1; if (VR.ecVers) VR.ouvert = true; b.classList.toggle('ici', !!VR.ecVers); });
   u.bouton('Zéro', () => { clearTimeout(VR.demo); Pa.regler(VR.m, 0); }); };
 let priseR = null;
-CALC.doigt = (type, x, y, id) => { const m = VR.m; if (!m) return; const P = RO.petits, c = VR.cam;
+CALC.doigt = (type, x, y, id) => { const m = VR.m; if (!m || !VR.cam || !VR.cam.oeil) return; /* un doigt avant la première image : rien */ const P = RO.petits, c = VR.cam;
   if (type === 'pose') { if (priseR) return; let k = -1; for (let i = 0; i < 6; i++) { const q = P.ecran(c, X(i), YC, 6), b = P.ecran(c, X(i) + 30, YC, 6); if (Math.hypot(x - q[0], y - q[1]) < Math.max(22, Math.abs(b[0] - q[0]))) k = i; }
     priseR = { id, x, y, x0: x, y0: y, k, a: 0, cumul: 0 }; if (k >= 0) { const q = P.ecran(c, X(k), YC, 6); priseR.c = q; priseR.a = Math.atan2(y - q[1], x - q[0]); } return; }
   if (!priseR || priseR.id !== id) return; const q = priseR;
@@ -225,13 +225,15 @@ const placerG = () => { const P = RO.petits, s = VG.s, p = s.parId, ec = VG.ec, 
     p['spirale-' + nom].m = loc; p['index-' + nom].m = M(loc, R(an)); p['curseur-' + nom].m = M(loc, tr(-r * Math.sin(an), r * Math.cos(an), 0)); }
   P.placer(s, [-260 - 200 * ec, 300 + 350 * ec, 360]); };
 GREC.preparer = () => { if (!VG.s) VG.s = sceneG(); RO.petits.poser(VG.s); };
-GREC.pas = (dt) => { const avant = VG.t; VG.t = Math.max(0, VG.t + VG.v * dt); VG.ec += (VG.ecVers - VG.ec) * Math.min(1, dt * 2.5); if (VG.ec < 0.001 && !VG.ecVers) VG.ec = 0; VG.ouv += ((VG.porte ? PORTE : PI) - VG.ouv) * Math.min(1, dt * 3);
+GREC.pas = (dt) => { const avant = VG.t; VG.t = Math.max(0, VG.t + VG.v * dt); VG.ec += (VG.ecVers - VG.ec) * Math.min(1, dt * 2.5); if (VG.ec < 0.001 && !VG.ecVers) VG.ec = 0; VG.ouv += ((VG.porte ? PORTE : PI) - VG.ouv) * Math.min(1, dt * 3); VG.vers = (VG.vers || 0) + ((VG.spi ? 1 : 0) - (VG.vers || 0)) * Math.min(1, dt * 2.6);
   if (VG.t > avant && VG.v < 0.5) for (const lune of [true, false]) { const j = Gq.prochaine(avant, lune); if (j !== null && j <= VG.t * 365.2422) { VG.annonce = 'Éclipse de ' + (lune ? 'Lune' : 'Soleil') + ' — ' + jour(j); VG.reste = 2.5; if (RO.dire) RO.dire('son', { genre: 'timbre', force: 0.5, hauteur: lune ? 1 : 1.3 }); } }
   if (VG.reste > 0) { VG.reste -= dt; if (VG.reste <= 0) VG.annonce = ''; } };
 const MOIS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
 const jour = (j) => { const d = Gq.date(j); return d.getUTCDate() + ' ' + MOIS[d.getUTCMonth()] + ' ' + d.getUTCFullYear(); };
 GREC.camera = () => { const c = VG.cam, asp = (RO.lp || 1280) / (RO.hp || 800), t = Math.tan(0.21), e = VG.ec, o = (PI - VG.ouv) / (PI - PORTE), d = Math.max((218 + 60 * e) / t, (175 + 110 * o + 190 * e) / t / asp);
-  const v = [62 * o, 0, -20 + 40 * e], az = VG.az - 0.55 * e, el = VG.el + 0.2 * e; c.vise = v; c.oeil = [v[0] + Math.sin(az) * Math.cos(el) * d, v[1] + Math.sin(el) * d, v[2] + Math.cos(az) * Math.cos(el) * d]; c.haut = [0, 1, 0]; c.fov = 0.42; c.net = d; c.ouverture = 0.2; c.echelle = 240; c.interieur = 0.5 * e; const s = c.studio; s.c[0] = 30; s.c[1] = 0; s.c[2] = 0; s.e = 300 + 200 * e; s.chaud = 0.5; return c; };
+  /* vers = 0 : tout l'instrument ; 1 : de face devant les deux spirales de la porte */
+  const q = VG.vers || 0, mel = (a, b) => a + (b - a) * q, dp = mel(d, Math.max(208 / t, 118 / t / asp));
+  const v = [mel(62 * o, 160), mel(0, -12), mel(-20 + 40 * e, 50)], az = mel(VG.az - 0.55 * e, -0.5 + 0.3 * (VG.az + 0.12)), el = mel(VG.el + 0.2 * e, 0.04 + 0.3 * (VG.el - 0.06)); c.vise = v; c.oeil = [v[0] + Math.sin(az) * Math.cos(el) * dp, v[1] + Math.sin(el) * dp, v[2] + Math.cos(az) * Math.cos(el) * dp]; c.haut = [0, 1, 0]; c.fov = 0.42; c.net = dp; c.ouverture = 0.2; c.echelle = 240; c.interieur = 0.5 * e; const s = c.studio; s.c[0] = 30; s.c[1] = 0; s.c[2] = 0; s.e = 300 + 200 * e; s.chaud = 0.5; return c; };
 let n2 = 0;
 GREC.rendre = (o) => { if (!VG.s || !VG.s.scene || RO.metal.scene !== VG.s.scene) GREC.preparer(); placerG(); RO.metal.rendre(GREC.camera(), Object.assign({ flou: 1, eclat: 0.95 + 0.5 * VG.ec, eclate: 0 }, o || {}));
   if (VG.ui && !(n2++ % 5)) { const a = Gq.angles(VG.t), phase = modu((a.b3 - a.b1) / -T + Gq.D0 / 360, 1), noms = ['nouvelle lune', 'premier croissant', 'premier quartier', 'lune gibbeuse', 'pleine lune', 'lune décroissante', 'dernier quartier', 'dernier croissant'], jl = Gq.prochaine(VG.t, true), js = Gq.prochaine(VG.t, false), pro = jl < js ? 'Lune le ' + jour(jl) : 'Soleil le ' + jour(js);
@@ -239,11 +241,12 @@ GREC.rendre = (o) => { if (!VG.s || !VG.s.scene || RO.metal.scene !== VG.s.scene
 const interfacerG = () => { const u = VG.ui = RO.petits.interface('anticythere'); if (!u) return;
   VG.curseur = u.curseur('Manivelle', (v) => { const x = v * 2 - 1; VG.v = Math.abs(x) < 0.04 ? 0 : Math.sign(x) * 0.005 * Math.pow(400, Math.abs(x)); }, 0.67);
   u.bouton('Jusqu’à l’éclipse', () => { const j = Math.min(Gq.prochaine(VG.t + 0.01, true), Gq.prochaine(VG.t + 0.01, false)); VG.t = j / 365.2422 - 0.004; VG.v = 0.004; VG.curseur.entree.value = '500'; });
-  u.bouton('Spirales', () => { VG.porte = !VG.porte; });
-  u.bouton('Éclater', (b) => { VG.ecVers = VG.ecVers ? 0 : 1; b.classList.toggle('ici', !!VG.ecVers); });
-  u.bouton('Aujourd’hui', () => { VG.t = 0; VG.v = 0; VG.curseur.entree.value = '500'; }); };
+  /* « Spirales » : la caméra va les voir sur la porte, et revient (refermer la porte ne montrait qu'un panneau nu sur la moitié du cadran) */
+  const bS = u.bouton('Spirales', () => { VG.spi = !VG.spi; bS.classList.toggle('ici', VG.spi); if (VG.spi && VG.ecVers) { VG.ecVers = 0; bE.classList.remove('ici'); } }); VG.spi = false; VG.vers = 0;
+  const bE = u.bouton('Éclater', (b) => { VG.ecVers = VG.ecVers ? 0 : 1; b.classList.toggle('ici', !!VG.ecVers); if (VG.ecVers) { VG.spi = false; bS.classList.remove('ici'); } });
+  u.bouton('Aujourd’hui', () => { VG.t = 0; VG.v = 0; VG.curseur.entree.value = '500'; VG.spi = false; bS.classList.remove('ici'); }); };
 let priseG = null;
-GREC.doigt = (type, x, y, id) => { const P = RO.petits, c = VG.cam;
+GREC.doigt = (type, x, y, id) => { const P = RO.petits, c = VG.cam; if (!c || !c.oeil) return; /* un doigt avant la première image : rien */
   if (type === 'pose') { if (priseG) return; const q = P.ecran(c, -HX - 30, AX.b[1], -30), b = P.ecran(c, AX.b[0], AX.b[1], 0); priseG = { id, x, y, quoi: Math.hypot(x - q[0], y - q[1]) < 60 ? 'manivelle' : Math.hypot(x - b[0], y - b[1]) < RO.hp * 0.3 ? 'roue' : 'regard', c: b, a: Math.atan2(y - b[1], x - b[0]) }; if (priseG.quoi !== 'regard') { priseG.v = VG.v; VG.v = 0; } return; }
   if (!priseG || priseG.id !== id) return; const q = priseG;
   if (type === 'glisse') { if (q.quoi === 'manivelle') VG.t = Math.max(0, VG.t + (q.y - y) / 1200); else if (q.quoi === 'roue') { const a = Math.atan2(y - q.c[1], x - q.c[0]); VG.t = Math.max(0, VG.t + RO.angle(a - q.a) / T); q.a = a; } else { VG.az = borne(VG.az - (x - q.x) / 420, -0.9, 0.7); VG.el = borne(VG.el + (y - q.y) / 420, -0.5, 0.7); } q.x = x; q.y = y; }

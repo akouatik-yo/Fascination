@@ -357,7 +357,7 @@ function avancer(dtours, dt, muet) {
 /* repartir du début d'une feuille, en ayant déjà dessiné la fraction f (0..1) */
 A.aller = (f) => { etat.avant0 = 0; etat.encre.length = 0; etat.effacer = true; etat.phase = 0; etat.posee = false; etat.charge = 1; etat.tremble = 0; etat.mode = 'dessine'; const q = inverse(G.encrier[0], G.encrier[1]); etat.q[0] = q[0]; etat.q[1] = q[1]; lireMachine(0.001, true); const fin = f * P.K, pas = 0.22 / 360; while (etat.phase < fin - pas) { etat.phase += pas; etat.train += pas; lireMachine(DUREE * pas, false); } lireMachine(0.001, true); };
 
-A.creer = (o) => { o = o || {}; etat.vitesse = 1; etat.derange = false; etat.outil = 'voir'; etat.nom = o.nom || 'voilier'; P = neuf(etat.nom); etat.K = P.K; etat.traits = P.traits; etat.train = 0; A.aller(o.debut === undefined ? 0.58 : o.debut); if (A.scene) A.scene.refaire(); return A; };
+A.creer = (o) => { o = o || {}; etat.vitesse = 1; etat.derange = false; etat.outil = 'voir'; etat.nom = o.nom || 'voilier'; P = neuf(etat.nom); etat.K = P.K; etat.traits = P.traits; etat.train = 0; A.aller(o.debut === undefined ? 0.445 : o.debut); if (A.scene) A.scene.refaire(); return A; };
 
 /* ---- un nouveau dessin : on taille les cames, puis on dessine ---- */
 const DUREE_TAILLE = (i) => (i === 0 ? 5 : i === 1 ? 2.6 : 1.05);
@@ -451,6 +451,7 @@ const boite = (x0, y0, x1, y1, r) => { const P = [], k = 4; r = r || 2; for (con
 const vis = (M, x, y, z, r, fin, a) => F.vis(M, x, y, z, r, fin, a);
 /* une came : profil lu dans came.R ; trous d'alésage, chanfreins, un index et des points qui disent le tour et le rôle */
 const formeCame = (M, o, fin) => { const R = o.came.R, n = fin > 1 ? 540 : fin ? 300 : 144, h = G.ep / 2, c = 0.9, ri = G.alesage, rm = 17;
+  if (F === FO) { /* silhouette : le contour seul, 60 points */ mat(M, 'laiton', N_.mat); const P = []; for (let i = 0; i < 60; i++) { const a = TAU * i / 60, v = R[Math.round(i * A.NP / 60) % A.NP]; P.push([v * Math.cos(a), v * Math.sin(a)]); } return F.plaque(M, [P], -h, h); }
   const r = new Float64Array(n), px = new Float64Array(n), py = new Float64Array(n), nx = new Float64Array(n), ny = new Float64Array(n);
   for (let i = 0; i < n; i++) { const k = Math.round(i * A.NP / n) % A.NP; r[i] = R[k]; const a = TAU * k / A.NP; px[i] = Math.cos(a); py[i] = Math.sin(a); }
   for (let i = 0; i < n; i++) { const a = (i + n - 1) % n, b = (i + 1) % n, tx = r[b] * px[b] - r[a] * px[a], ty = r[b] * py[b] - r[a] * py[a], l = Math.hypot(tx, ty) || 1; nx[i] = ty / l; ny[i] = -tx / l; }
@@ -480,7 +481,7 @@ const formePlume = (M, fin) => {
   mat(M, 'laiton', N_.rond); F.revolution(M, [[0, 56, 0], [2.6, 56, 0], [3.4, 54, 1], [3.4, 48, 0], [4.3, 47, 0.8], [4.3, 44, 0.8], [3.3, 43, -0.6], [3.3, 30, 0], [4.6, 29, 1], [4.6, 25, 1], [3.2, 24, -0.6], [2.6, 15, 0], [3, 14, 0.8], [2.2, 12.5, 0], [0, 12.5, 0]], fin > 1 ? 28 : 16);
   const courbe = (t) => [-10 * t * t * t, 6 * t * t, 52 + t * 132];
   mat(M, 'email-blanc', N_.poli); { const L = []; for (let i = 0; i <= 24; i++) L.push(courbe(i / 24)); F.tube(M, L, (i) => 1.7 * (1 - 0.82 * i / 24), 7, false); }
-  const g = F.graine(9), n = fin > 1 ? 110 : fin ? 80 : 36;
+  const g = F.graine(9), n = F === FO ? 9 : fin > 1 ? 110 : fin ? 80 : 36;
   for (const cote of [1, -1]) for (let i = 0; i < n; i++) { const t = 0.06 + 0.93 * i / n, t2 = Math.min(1.0, t + 0.93 / n * 0.86), c = courbe(t), c2 = courbe(t2);
     const larg = (cote > 0 ? 17 : 24) * Math.pow(Math.sin(PI * Math.min(1, t * 0.86 + 0.1)), 0.7) * (0.93 + 0.1 * g()), monte = 20 + 8 * t, fente = g() < 0.1 ? 5.5 : 0;
     const q = (a, s, dz) => [a[0] + cote * larg * s, a[1] + Math.sin(s * PI) * 2.2 - s * s * 3.5, a[2] + monte * Math.pow(s, 1.5) + (dz || 0)];
@@ -524,6 +525,22 @@ function televerser(force) {
   if (SC.aMip && (force || aRecharger || mipDu > 24)) { gl.activeTexture(gl.TEXTURE4); gl.bindTexture(gl.TEXTURE_2D_ARRAY, texFeuille); gl.generateMipmap(gl.TEXTURE_2D_ARRAY); SC.aMip = false; mipDu = 0; }
   aRecharger = false;
 }
+
+/* ---- les silhouettes, pour l'ombre et l'occlusion (« Ajouts (B) », fin -1) : les mêmes objets, contours allégés, sans chanfrein, vis ni rubis, peu de côtés ---- */
+const alleger = (P, tol, ferme) => { const n = P.length; if (n < 5) return P; const garde = new Uint8Array(n + 1);
+  const coupe = (a, b) => { const A1 = P[a % n], B = P[b % n], dx = B[0] - A1[0], dy = B[1] - A1[1], l = dx * dx + dy * dy || 1; let max = tol, k = -1; for (let i = a + 1; i < b; i++) { const p = P[i % n], t = borne(((p[0] - A1[0]) * dx + (p[1] - A1[1]) * dy) / l, 0, 1), d = Math.hypot(p[0] - A1[0] - dx * t, p[1] - A1[1] - dy * t); if (d > max) { max = d; k = i; } } if (k >= 0) { garde[k % n] = 1; coupe(a, k); coupe(k, b); } };
+  let bout = n - 1; if (ferme) { let m = 0; for (let i = 1; i < n; i++) { const d = Math.hypot(P[i][0] - P[0][0], P[i][1] - P[0][1]); if (d > m) { m = d; bout = i; } } }
+  garde[0] = garde[bout] = 1; coupe(0, bout); if (ferme) coupe(bout, n); const Q = P.filter((_, i) => garde[i]); return ferme && Q.length < 3 ? P : Q; };
+let FO = null;
+function silhouette(faire, M) { const vrai = F;
+  if (!FO) { FO = Object.create(vrai);
+    FO.plaque = (M, B, z0, z1) => vrai.plaque(M, B.filter((b, i) => !i || Math.abs(vrai.aire(b)) > 40).map((b) => alleger(b, 2.2, true)), z0, z1, 0, 0);
+    FO.revolution = (M, pr, n, o) => vrai.revolution(M, alleger(pr, 2, false), Math.max(6, Math.min(9, Math.round((n || 24) / 4))), o);
+    FO.tube = (M, L, r, n, ferme, plat) => { if (L.length < 160) vrai.tube(M, L.filter((_, i) => i % 3 === 0 || i === L.length - 1), r, 3, ferme, plat); }; /* la vis sans fin : son âme suffit */
+    FO.roue = (M, o) => vrai.roue(M, o, -1);
+    FO.pignon = (M, o) => vrai.revolution(M, [[0, o.ep / 2, 0], [o.module * o.dents / 2, o.ep / 2, 0], [o.module * o.dents / 2, -o.ep / 2, 0], [0, -o.ep / 2, 0]], 10);
+    FO.vis = FO.rubis = () => {}; }
+  F = FO; try { faire(M, 0); } finally { F = vrai; } }
 
 /* ================================ la scène : les objets ================================ */
 let objets = [], parNom = {}, cameObjets = [], copeaux = [], meca = null, pose = false;
@@ -738,7 +755,7 @@ function tomber(dt) {
 SC.balayer = () => { for (const c of copeaux) c.vie = 0; };
 SC.animer = (dt) => animer(dt);
 /* essai sans écran : bâtit toutes les formes aux trois finesses, rend les nombres de triangles */
-SC.essaiMailles = () => { F = RO.formes; N_ = F.FINIS; if (!A.programme()) A.creer(); construire(); for (const o of objets) o.base = o.m.slice(); animer(0); const T = [0, 0, 0]; let pire = null, pn = 0; for (const o of objets) for (let f = 0; f < 3; f++) { const M = F.maille(); o.faire(M, f); for (const x of M.P) if (!Number.isFinite(x)) throw new Error('forme ' + o.id); for (const x of M.N) if (!Number.isFinite(x)) throw new Error('normale ' + o.id); T[f] += (M.I.length + M.D.length) / 3; if (f === 1 && M.I.length > pn) { pn = M.I.length; pire = o.id; } } for (const o of objets) for (const x of o.m) if (!Number.isFinite(x)) throw new Error('place ' + o.id); return { objets: objets.length, triangles: T, plusGros: [pire, pn / 3] }; };
+SC.essaiMailles = () => { F = RO.formes; N_ = F.FINIS; if (!A.programme()) A.creer(); construire(); for (const o of objets) o.base = o.m.slice(); animer(0); const T = [0, 0, 0]; let ombre = 0; for (const o of objets) { const M = F.maille(); silhouette(o.faire, M); for (const x of M.P) if (!Number.isFinite(x)) throw new Error('silhouette ' + o.id); ombre += M.I.length / 3; } let pire = null, pn = 0; for (const o of objets) for (let f = 0; f < 3; f++) { const M = F.maille(); o.faire(M, f); for (const x of M.P) if (!Number.isFinite(x)) throw new Error('forme ' + o.id); for (const x of M.N) if (!Number.isFinite(x)) throw new Error('normale ' + o.id); T[f] += (M.I.length + M.D.length) / 3; if (f === 1 && M.I.length > pn) { pn = M.I.length; pire = o.id; } } for (const o of objets) for (const x of o.m) if (!Number.isFinite(x)) throw new Error('place ' + o.id); return { objets: objets.length, triangles: T, ombre, plusGros: [pire, pn / 3] }; };
 SC.couper = () => { cour = null; plumeAvant = null; plumeA = [0, 0]; plumeV = [0, 0]; }; // changement de plan net
 
 /* ================================ caméra, lumière, image ================================ */
@@ -746,16 +763,16 @@ const cam = SC.cam = { oeil: [0, -800, 500], vise: [0, 0, -70], haut: [0, 0, 1],
 const vue = SC.vue = { az: -0.2, el: 0.52, zoom: 1, vise: [-18, -20, -78], touche: -100, libre: null };
 let cour = null;
 const PLANS = { // vise, az, el, demi-boîte à cadrer
-  ensemble: { vise: [-18, -18, -74], az: 0.2, el: 0.54, boite: [245, 150, 188], serre: 0.87 },
+  ensemble: { vise: [-18, -18, -100], az: 0.2, el: 0.54, boite: [245, 150, 188], serre: 1.13, tel: 1.26 },
   taille: { vise: [-160, -92, -110], az: 0.05, el: 0.92, boite: [112, 92, 80] },
-  eclate: { vise: [-18, -18, 6], az: 0.3, el: 0.4, boite: [245, 150, 285], serre: 0.89 },
+  eclate: { vise: [-18, -18, -38], az: 0.3, el: 0.4, boite: [245, 150, 285], serre: 1.01, tel: 1.13 },
   trace: { vise: [62, 30, 0], az: 0, el: 1.47, boite: [145, 112, 1], serre: 1.1 },
 };
 function cadrer(p) { // distance qui fait tenir la boîte dans l'écran
   const asp = (RO.l || 16) / (RO.h || 10), ty = Math.tan(cam.fov / 2), tx = ty * asp, ca = Math.cos(p.az), sa = Math.sin(p.az), ce = Math.cos(p.el), se = Math.sin(p.el);
   const f = [-sa * ce, ca * ce, -se], r = [ca, sa, 0], u = [sa * se * -1 * -1, -ca * se * -1, ce]; u[0] = r[1] * f[2] - r[2] * f[1]; u[1] = r[2] * f[0] - r[0] * f[2]; u[2] = r[0] * f[1] - r[1] * f[0];
   let d = 100; for (let i = 0; i < 8; i++) { const x = (i & 1 ? 1 : -1) * p.boite[0], y = (i & 2 ? 1 : -1) * p.boite[1], z = (i & 4 ? 1 : -1) * p.boite[2], dr = x * r[0] + y * r[1] + z * r[2], du = x * u[0] + y * u[1] + z * u[2], df = x * f[0] + y * f[1] + z * f[2]; d = Math.max(d, Math.abs(dr) / tx - df, Math.abs(du) / ty - df); }
-  return d * (asp > 1.85 && p.serre < 1 ? 1.04 : p.serre || 0.86); // écran bas (téléphone couché) : on recule pour que tout tienne au-dessus de la barre
+  return d * (asp > 1.85 && p.tel ? p.tel : p.serre || 0.86); // écran bas (téléphone couché) : on recule pour que tout tienne au-dessus de la barre
 }
 function regler(dt) {
   const nom = etat.mode === 'taille' ? 'taille' : etat.mode === 'trace' ? 'trace' : 'ensemble', p = SC.plan ? SC.plan : nom === 'ensemble' && etat.eclate ? PLANS.eclate : PLANS[nom];
@@ -793,6 +810,7 @@ SC.came = (sx, sy) => { const R = rayon(sx, sy), P = A.programme(); let mieux = 
   return mieux; };
 let geste = null, choisi = null;
 A.doigt = (type, x, y, id) => {
+  if (!pose || !cour) return; /* un doigt avant la première image : rien */
   const D = RO.doigts ? [...RO.doigts.values()] : [];
   if (etat.mode === 'trace') { const q = SC.surFeuille(x, y); if (!q) return; const W = G.feuille.l / 2 - 8, H = G.feuille.h / 2 - 8;
     if (type === 'pose' && !geste) geste = { id, t: null };
@@ -816,10 +834,10 @@ let branche = false, bande = null;
 SC.preparer = () => {
   if (!branche) { branche = true; const vrai = RO.metal.poser; RO.metal.poser = function (me) { if (pose && me !== meca) SC.quitter(); return vrai.apply(this, arguments); }; } // qu'un autre mécanisme prenne la place : on rend l'image empruntée
   if (pose) { SC.refaire(); return; }
-  F = RO.formes; N_ = F.FINIS; F.au_objet = (M, o, fin) => o.faireObjet(M, fin);
+  F = RO.formes; N_ = F.FINIS; F.au_objet = (M, o, fin) => (o.ombre ? silhouette(o.faireObjet, M) : o.faireObjet(M, fin));
   const revenir = !!papier;
   if (!papier) { papier = document.createElement('canvas'); papier.width = papier.height = FT; cx2 = papier.getContext('2d'); petit = document.createElement('canvas'); faireFond(); cx2.drawImage(fond, 0, 0); }
-  pose = true; texFeuille = null; // la feuille garde son encre d'une visite à l'autre
+  pose = true; texFeuille = null; geste = null; choisi = null; // la feuille garde son encre d'une visite à l'autre
   if (!A.programme()) A.creer(); else { const f = !revenir && etat.mode === 'dessine' ? etat.phase / etat.K : null; SC.refaire(); if (f !== null) A.aller(f); }
 };
 SC.quitter = () => { if (!pose) return; pose = false; RO.metal.presMax = 11; if (bande) { bande.remove(); bande = null; } if (texFeuille) { const gl = RO.gl, t = texFeuille; RO.image('zodiaque.webp').then((im) => { if (pose) return; const c = document.createElement('canvas'); c.width = c.height = FT; c.getContext('2d').drawImage(im, 0, 0, FT, FT); gl.activeTexture(gl.TEXTURE4); gl.bindTexture(gl.TEXTURE_2D_ARRAY, t); gl.texSubImage3D(gl.TEXTURE_2D_ARRAY, 0, 0, 0, 2, FT, FT, 1, gl.RGBA, gl.UNSIGNED_BYTE, c); gl.generateMipmap(gl.TEXTURE_2D_ARRAY); }); } };
@@ -833,7 +851,10 @@ A.actions = [
   { id: 'voir', nom: 'Voir', outil: 'voir' }, { id: 'lime', nom: 'Limer', outil: 'lime' }, { id: 'decale', nom: 'Décaler', outil: 'decale' }, { id: 'echange', nom: 'Échanger', outil: 'echange' },
   { id: 'reparer', nom: 'Réparer', faire: () => { A.reparer(); } }, { id: 'eclater', nom: 'Éclater', faire: () => { A.eclater(); } },
 ];
-A.faire = (id) => { const a = A.actions.find((x) => x.id === id); if (!a) return; if (a.outil) { etat.outil = a.outil; choisi = null; if (etat.mode === 'trace') A.creer({ nom: etat.nom in A.DESSINS ? etat.nom : 'voilier' }); } else a.faire(); };
+A.faire = (id) => { const a = A.actions.find((x) => x.id === id); if (!a) return;
+  /* un outil ou « Éclater » pendant qu'on trace : on quitte la feuille d'abord (creer remet l'outil à « voir ») */
+  if (etat.mode === 'trace' && (a.outil || a.id === 'eclater')) A.creer({ nom: etat.nom in A.DESSINS ? etat.nom : 'voilier' });
+  if (a.outil) { etat.outil = a.outil; choisi = null; } else a.faire(); };
 SC.barre = () => { if (bande || !RO.appui) return; bande = document.createElement('div'); bande.style.cssText = 'position:fixed;left:0;right:0;bottom:6px;display:flex;justify-content:center;flex-wrap:wrap;gap:5px;font:13px Georgia,serif;pointer-events:none';
   const boutons = [], marquer_ = () => { for (const [b, a] of boutons) b.style.borderColor = a.outil && a.outil === etat.outil ? '#e8c87a' : '#6b5a36'; };
   for (const a of A.actions) { const b = document.createElement('button'); b.textContent = a.nom; b.style.cssText = 'pointer-events:auto;background:rgba(20,16,12,.78);color:#e9dcc0;border:1px solid #6b5a36;border-radius:16px;padding:6px 11px;font:inherit'; RO.appui(b, () => { A.faire(a.id); marquer_(); }); boutons.push([b, a]); bande.appendChild(b); }

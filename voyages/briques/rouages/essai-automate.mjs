@@ -61,7 +61,7 @@ require('./ro-moteur.js'); const mo = RO.moteur.creer(d); verif(!mo.etat.bloque.
 console.log('train :', d.liaisons.filter((l) => l.type === 'engrene').length, 'engrènements vérifiés,', d.pieces.filter((p) => p.type === 'came').length, 'cames dans les données');
 
 /* les formes de la scène */
-A.creer(); const m = A.scene.essaiMailles(); console.log('scène :', m.objets, 'objets ; triangles de loin', m.triangles[0], ', moyens', m.triangles[1], ', tout près', m.triangles[2], '; le plus gros', m.plusGros.join(' '));
+A.creer(); const m = A.scene.essaiMailles(); console.log('scène :', m.objets, 'objets ; triangles de loin', m.triangles[0], ', moyens', m.triangles[1], ', tout près', m.triangles[2], ', en silhouette (ombre)', m.ombre, '; le plus gros', m.plusGros.join(' ')); verif(m.ombre < 25000, 'silhouettes trop lourdes : ' + m.ombre);
 verif(m.triangles[1] < 230000, 'trop de triangles');
 if (process.argv[2]) fs.writeFileSync(process.argv[2], JSON.stringify(sortie));
 console.log(rates ? rates + ' essai(s) raté(s)' : 'tout est bon'); process.exitCode = rates ? 1 : 0;

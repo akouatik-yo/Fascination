@@ -41,15 +41,22 @@ P.camera = (c, o) => { const az = o.az || 0, el = o.el || 0, d = o.d, fov = o.fo
   const local = [Math.sin(az) * Math.cos(el), Math.sin(el), Math.cos(az) * Math.cos(el)], hl = [-Math.sin(az) * Math.sin(el), Math.cos(el), -Math.cos(az) * Math.sin(el)];
   const cr = Math.cos(rl), sr = Math.sin(rl), tourne = (a) => [a[0] * cr + a[1] * sr, -a[0] * sr + a[1] * cr, a[2]], q = tourne(local), h = tourne(hl);
   c.vise = [v[0], v[1], v[2]]; c.oeil = [v[0] + q[0] * d, v[1] + q[1] * d, v[2] + q[2] * d]; c.haut = h; c.fov = fov; c.net = d; return c; };
-P.ecran = (c, x, y, z) => { const E = c.oeil, f = [0, 1, 2].map((i) => c.vise[i] - E[i]), n = Math.hypot(...f); for (let i = 0; i < 3; i++) f[i] /= n; const h = c.haut; let r = [f[1] * h[2] - f[2] * h[1], f[2] * h[0] - f[0] * h[2], f[0] * h[1] - f[1] * h[0]]; const nr = Math.hypot(...r); r = r.map((q) => q / nr); const u = [r[1] * f[2] - r[2] * f[1], r[2] * f[0] - r[0] * f[2], r[0] * f[1] - r[1] * f[0]];
+P.ecran = (c, x, y, z) => { if (!c || !c.oeil) return [-1e9, -1e9]; const E = c.oeil, f = [0, 1, 2].map((i) => c.vise[i] - E[i]), n = Math.hypot(...f); for (let i = 0; i < 3; i++) f[i] /= n; const h = c.haut; let r = [f[1] * h[2] - f[2] * h[1], f[2] * h[0] - f[0] * h[2], f[0] * h[1] - f[1] * h[0]]; const nr = Math.hypot(...r); r = r.map((q) => q / nr); const u = [r[1] * f[2] - r[2] * f[1], r[2] * f[0] - r[0] * f[2], r[0] * f[1] - r[1] * f[0]];
   const d = [x - E[0], y - E[1], z - E[2]], k = d[0] * f[0] + d[1] * f[1] + d[2] * f[2], t = Math.tan(c.fov / 2), a = RO.lp / RO.hp; return [((d[0] * r[0] + d[1] * r[1] + d[2] * r[2]) / k / (t * a) + 1) / 2 * RO.lp, (1 - (d[0] * u[0] + d[1] * u[1] + d[2] * u[2]) / k / t) / 2 * RO.hp]; };
+/* cadre des points dans l'écran, au-dessus des boutons (bas = leur hauteur en points) : rend { vise, d } */
+P.cadrer = (pts, o, haut, bas, bord) => { const c = {}, v = [0, 0, 0], t = Math.tan(0.21); for (const p of pts) for (let i = 0; i < 3; i++) v[i] += p[i] / pts.length;
+  let d = 2000; for (let n = 0; n < 9; n++) { P.camera(c, { vise: v, d, az: o.az, el: o.el, roulis: o.roulis });
+    let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9; for (const p of pts) { const q = P.ecran(c, p[0], p[1], p[2]); x0 = Math.min(x0, q[0]); x1 = Math.max(x1, q[0]); y0 = Math.min(y0, q[1]); y1 = Math.max(y1, q[1]); }
+    const ex = (x0 + x1) / 2 - RO.lp / 2, ey = (y0 + y1) / 2 - (haut + RO.hp - bas) / 2, u = 2 * d * t / RO.hp, f = [0, 1, 2].map((i) => (c.vise[i] - c.oeil[i]) / d), h = c.haut, r = [f[1] * h[2] - f[2] * h[1], f[2] * h[0] - f[0] * h[2], f[0] * h[1] - f[1] * h[0]];
+    for (let i = 0; i < 3; i++) v[i] += r[i] * ex * u - h[i] * ey * u; d *= Math.max((x1 - x0) / (RO.lp - 2 * bord), (y1 - y0) / (RO.hp - bas - haut)); }
+  return { vise: v, d }; };
 /* boutons discrets d'une machine : une rangée en bas, un mot en haut à gauche */
 P.interface = (id) => { if (typeof document === 'undefined') return null; const el = (t, par, css) => { const e = document.createElement(t); if (css) e.style.cssText = css; par.appendChild(e); return e; };
   if (!document.getElementById('ro-style-petits')) { const st = el('style', document.head); st.id = 'ro-style-petits'; st.textContent = '@media (max-height:480px){#ro-ui [id^=ro-petits] button{min-height:40px;padding:2px 10px;font-size:12px}#ro-ui [id^=ro-petits] p{font-size:12px}#ro-ui [id^=ro-petits] label{font-size:12px}}'; }
   const racine = document.getElementById('ro-ui') || (() => { const d = el('div', document.body); d.id = 'ro-ui'; return d; })(); for (const vieux of document.querySelectorAll('#ro-petits-' + id)) vieux.remove(); /* jamais deux barres */ const boite = el('div', racine); boite.id = 'ro-petits-' + id; boite.hidden = true;
   const info = el('p', boite, 'position:absolute;left:calc(14px + env(safe-area-inset-left));top:calc(12px + env(safe-area-inset-top));margin:0;white-space:pre-line;text-shadow:0 1px 3px #000,0 0 14px #000;color:#e8d5ab;max-width:46vw');
   const bas = el('div', boite, 'position:absolute;left:8px;right:8px;bottom:calc(8px + env(safe-area-inset-bottom));display:flex;gap:6px;justify-content:center;align-items:center;flex-wrap:wrap');
-  return { boite, info,
+  return { boite, info, hauteur: () => (bas.offsetHeight ? bas.offsetHeight + 14 : 62),
     bouton(texte, f) { const b = el('button', bas); b.type = 'button'; b.textContent = texte; RO.appui ? RO.appui(b, f) : b.addEventListener('click', () => f(b)); return b; },
     curseur(nom, f, v) { const l = el('label', bas, 'display:flex;gap:6px;align-items:center;pointer-events:auto'), s = el('span', l), i = el('input', l, 'width:min(190px,22vw);accent-color:#c9983f'); s.textContent = nom; i.type = 'range'; i.min = '0'; i.max = '1000'; i.value = String(Math.round((v || 0) * 1000)); i.setAttribute('aria-label', nom); i.addEventListener('input', () => f(Number(i.value) / 1000)); return { entree: i, nom: s }; },
     montrer(v) { boite.hidden = !v; } }; };
@@ -156,8 +163,9 @@ const scene = (st) => { const F = RO.formes, N = F.FINIS, s = P.scene();
     /* le piton du spiral : une potence qui descend du pont */ mat(M, 'acier', 'trait'); decoupe(M, (x, y) => capsule(x, y, [41, 0], [52, 34], [3, 3]), [34, -8, 60, 42], 28, 32, 0.8, fin); cyl(M, 52, 34, 3, 28, 36, fin); cyl(M, 41, 0, 2.6, 20, 32, fin); tete(M, 52, 34, 36, 3.6, 0.2, fin); }, { cage: true });
   s.ajoute('cage-bas', (M, fin) => { mat(M, 'acier', 'trait'); const f = (x, y) => { const r = Math.hypot(x, y); let d = Math.abs(r - 97) - 5; for (const p of PIL) d = unir(d, unir(capsule(x, y, [0, 0], [p[0], p[1]], [9, 5.5]), Math.hypot(x - p[0], y - p[1]) - 10, 7), 7); d = unir(d, Math.min(r - 14, capsule(x, y, [0, 0], [95, 0], [7, 5]), Math.hypot(x - G.dEch, y) - 10), 7); return d; };
     decoupe(M, f, [-112, -112, 112, 112], -52, -44, 2, fin);
-    for (const p of PIL) { mat(M, 'argent', 'satin'); F.revolution(M, [[0, 34, 0], [8, 34, 0], [8, 30, 1], [5, 27, -0.6], [6.4, -5, 0.3], [5, -37, -0.6], [8, -40, 1], [8, -44, 0], [0, -44, 0]], fin > 1 ? 36 : 16, { x: p[0], y: p[1] }); mat(M, 'laiton', 'rond'); anneau(M, p[0], p[1], 5.8, 7.4, -7, -3, fin); }
     /* le pont d'ancre */ mat(M, 'acier', 'trait'); cyl(M, G.D, 0, 2, -44, 12, fin); F.rubis(M, G.dEch, 0, -44, 3, fin); mat(M, 'acier', 'rond'); cyl(M, 0, 0, 6, -44, -36, fin); }, { cage: true });
+  /* les trois piliers, à part : de près ils partent avec le pont du haut */
+  s.ajoute('piliers', (M, fin) => { for (const p of PIL) { mat(M, 'argent', 'satin'); F.revolution(M, [[0, 34, 0], [8, 34, 0], [8, 30, 1], [5, 27, -0.6], [6.4, -5, 0.3], [5, -37, -0.6], [8, -40, 1], [8, -44, 0], [0, -44, 0]], fin > 1 ? 36 : 16, { x: p[0], y: p[1] }); mat(M, 'laiton', 'rond'); anneau(M, p[0], p[1], 5.8, 7.4, -7, -3, fin); } }, { cage: true });
   /* ---- l'échappement ---- */
   s.ajoute('pignon-ech', (M, fin) => { mat(M, 'acier', 'rond'); F.pignon(M, { dents: G.pEch, module: G.mFixe, ep: 7 }, fin); }, {});
   s.ajoute('roue-ech', (M, fin) => { mat(M, 'acier', 'trait'); const trous = []; for (let k = 0; k < 4; k++) trous.push(F.fenetre(6.5, G.R - 10.5, T * k / 4, T * (k + 1) / 4, 3.4, 2.6, fin)); F.plaque(M, [Q.rouEch(), ...trous], -2.2, 1.8, fin ? 0.5 : 0, 0); mat(M, 'acier', 'rond'); anneau(M, 0, 0, 2.5, 6, 1, 3.4, fin); cyl(M, 0, 0, 2.6, -46, 40, fin); });
@@ -200,14 +208,14 @@ const placer = (s, st, V) => { const a = Q.angles(st), p = s.parId, ec = V.ec, R
   Z('pignon-moyenne', M(en(C3[0], C3[1], -74), R(a.moy)), -0.5); Z('centre', M(en(C2[0], C2[1], -74), R(CAL.centre + a.centre)), -0.5); Z('pignon-centre', M(en(C2[0], C2[1], -50), R(a.centre)), 0.2);
   Z('barillet-denture', M(en(CB[0], CB[1], -50), R(CAL.bar + a.bar)), 0.2); Z('barillet-tambour', M(en(CB[0], CB[1], -50), R(a.bar)), 0); Z('ressort', M(en(CB[0], CB[1], -46), R(a.bar)), 0.55); Z('arbre-barillet', M(en(CB[0], CB[1], -46), R(-V.remonte)), 1.5);
   Z('cliquet', M(en(CB[0] + 62, CB[1] + 16, -30), R(0.06 + 0.12 * Math.max(0, Math.sin(V.remonte * 30)))), 1.6);
-  Z('cage-bas', cage, 0.6); Z('cage-haut', cage, 3.1);
+  Z('cage-bas', cage, 0.6); Z('cage-haut', cage, 3.1); Z('piliers', cage, 0.6);
   const ech = M(cage, en(G.dEch, 0, 0));
   Z('pignon-ech', M(ech, en(0, 0, -30), R(CAL.ech - st.psi)), 0.2); Z('roue-ech', M(ech, R(a.echRel)), 1.05); Z('ancre', M(cage, en(G.D, 0, 0), R(b.f)), 1.55);
   Z('plateau', M(cage, R(th)), 1.9); Z('virole', M(cage, R(th)), 2.45); Z('balancier', M(cage, R(th)), 2.25);
   let trou = null; for (let i = 0; i < G.vis; i++) { const q = p['vis-' + i], an = Q.angleVis(i), m = M(cage, R(th + an), en(61.5, 0, 0)); Z('vis-' + i, m, 2.25); q.vu = st.vis[i] || V.otee[i] > 0.001; if (!st.vis[i]) { trou = m; q.m = M(tr(0, 0, 90 * (1 - V.otee[i])), q.m); q.vu = V.otee[i] > 0.02; } }
   p['trou-vis'].vu = !!trou; if (trou) Z('trou-vis', trou, 2.25);
   /* de près, on écarte ce qui cache l'échappement : pont du haut, balancier et spiral */
-  const pres = V.vue === 'ech'; for (const id of ['cage-haut', 'balancier', 'spiral', 'raquette', 'virole']) p[id].vu = !pres; if (pres) { for (let i = 0; i < G.vis; i++) p['vis-' + i].vu = false; p['trou-vis'].vu = false; }
+  const pres = V.vue === 'ech'; for (const id of ['cage-haut', 'piliers', 'balancier', 'spiral', 'raquette', 'virole']) p[id].vu = !pres; if (pres) { for (let i = 0; i < G.vis; i++) p['vis-' + i].vu = false; p['trou-vis'].vu = false; }
   Z('spiral', M(cage, en(0, 0, 22)), 2.65); Z('raquette', M(cage, R(58 * D2R - st.long * 0.6)), 2.85);
   Z('couronne', M(en(COUR[0], COUR[1], -68), [-Math.sin(AC), 0, Math.cos(AC), 0, Math.cos(AC), 0, Math.sin(AC), 0, 0, 1, 0, 0], R(V.remonte * 3)), 0);
   Z('reserve-cadran', en(CR[0], CR[1], -80), -0.6); Z('reserve-aiguille', M(en(CR[0], CR[1], -80), R((160 - 140 * st.reserve) * D2R)), -0.4);
@@ -221,12 +229,18 @@ TB.pas = (dt) => { const st = V.st; if (!st) return; const k = Math.pow(1 / 200,
   if (tic && RO.dire) RO.dire('son', { genre: st.K % 2 ? 'tac' : 'tic', force: 0.25, hauteur: 1.7 });
   V.ec += (V.ecVers - V.ec) * Math.min(1, dt * 2.5); if (V.ec < 0.001 && !V.ecVers) V.ec = 0;
   for (let i = 0; i < G.vis; i++) V.otee[i] = borne(V.otee[i] + (st.vis[i] ? -dt * 2 : dt * 2), 0, 1) * (st.vis[i] ? 0 : 1) || (st.vis[i] ? 0 : 0.01); };
-const cadre = () => { const a = Q.angles(V.st), c = Math.cos(a.cage), sn = Math.sin(a.cage), st = V.st, asp = (RO.lp || 1280) / (RO.hp || 800), t = Math.tan(0.21);
+/* ce qui doit tenir à l'écran : le tour du boîtier et la couronne ; éclaté : aussi le haut de la cage et les ponts envolés */
+const tour3 = (x, y, z, r) => Array.from({ length: 12 }, (_, i) => [x + r * Math.cos(T * i / 12), y + r * Math.sin(T * i / 12), z]);
+const POINTS = [...tour3(85, 20, -36, 322), ...tour3(85, 20, -104, 322), ...tour3(COUR[0], COUR[1], -68, 36)];
+const ECLATES = [...tour3(85, 20, -137, 322), ...tour3(85, 20, -203, 322), ...tour3(COUR[0], COUR[1], -68, 36), ...tour3(0, 0, 322, 108), ...tour3(215, 138, 108, 92)];
+let bas = 62, voir = 0;
+const cadre = () => { if (V.ui && !(voir++ % 15)) bas = V.ui.hauteur(); const a = Q.angles(V.st), c = Math.cos(a.cage), sn = Math.sin(a.cage), st = V.st, asp = (RO.lp || 1280) / (RO.hp || 800), t = Math.tan(0.21);
   const dist = (demiH, demiL) => Math.max(demiH / t, demiL / t / asp);
   if (V.vue === 'ech') { const x = 45, y = 0, z = 6 + 1.4 * V.ec * 40; return { vise: [x * c - y * sn, x * sn + y * c, z], d: dist(34, 52), az: -0.03, el: -0.12, roulis: -a.cage + (st.debout ? st.beta : 0), R: 70 }; }
-  if (V.vue === 'tout') return { vise: [88, 12, -50], d: dist(345, 380) * (1 + 0.35 * V.ec), az: st.debout ? 0 : -0.1 - 0.5 * V.ec, el: st.debout ? 0 : -0.35 - 0.35 * V.ec, roulis: st.debout ? st.beta : 0, R: 330 };
+  if (V.vue === 'tout') { const o = { az: st.debout ? 0 : -0.1 - 0.5 * V.ec, el: st.debout ? 0 : -0.35 - 0.35 * V.ec, roulis: st.debout ? st.beta : 0, R: 330 }; return Object.assign(o, P.cadrer(V.ecVers ? ECLATES : POINTS, o, 8, bas, 20)); }
   if (st.debout) return { vise: [8, 0, 0], d: dist(138, 150), az: 0, el: 0, roulis: st.beta, R: 150 };
-  return { vise: [16 + 30 * V.ec, -4, -4 + 105 * V.ec], d: dist(112 + 205 * V.ec, 140 + 200 * V.ec), az: V.az - 0.3 * V.ec, el: V.el - 0.45 * V.ec, roulis: 0, R: 150 + 100 * V.ec }; };
+  const o = { vise: [16, -4, -4], d: dist(112, 140), az: V.az - 0.3 * V.ec, el: V.el - 0.45 * V.ec, roulis: 0, R: 150 + 100 * V.ec };
+  if (V.ec > 0.001) { const c = P.cadrer(ECLATES, o, 8, bas, 60), k = V.ec; o.vise = o.vise.map((q, i) => q + (c.vise[i] - q) * k); o.d += (c.d - o.d) * k; } return o; };
 TB.camera = (instant) => { const b = cadre(); let c = V.c; if (!c || instant) c = V.c = { vise: b.vise.slice(), d: b.d, az: b.az, el: b.el, roulis: b.roulis, R: b.R }; else { const k = 0.12; for (let i = 0; i < 3; i++) c.vise[i] += (b.vise[i] - c.vise[i]) * (V.vue === 'ech' ? 0.6 : k); c.d += (b.d - c.d) * k; c.az += (b.az - c.az) * k; c.el += (b.el - c.el) * k; c.roulis += RO.angle(b.roulis - c.roulis) * (V.vue === 'ech' ? 0.6 : 0.35); c.R += (b.R - c.R) * k; }
   const cam = P.camera(V.cam, c); cam.ouverture = V.vue === 'ech' ? 0.8 : V.vue === 'tout' ? 0.25 : 1.15; cam.echelle = c.R * (V.vue === 'cage' ? 1.25 : 0.8); const s = cam.studio; s.c[0] = c.vise[0]; s.c[1] = c.vise[1]; s.c[2] = c.vise[2]; s.e = c.R * 1.15; s.chaud = 0.05; return cam; };
 TB.rendre = (o) => { if (!V.st) return; if (!V.s || !V.s.scene || RO.metal.scene !== V.s.scene) TB.preparer(); const st = V.st;
@@ -251,7 +265,7 @@ const interfacer = () => { const u = V.ui = P.interface('tourbillon'); if (!u) r
   const bA = u.bouton('Arrêter la cage', () => { const s = st(); s.arretee = !s.arretee; bA.classList.toggle('ici', s.arretee); });
   u.bouton('Tout remettre', () => { const s = st(); s.long = 0; s.vis.fill(true); s.arretee = s.debout = false; s.beta = 0; V.ralenti = 0; V.curseur.entree.value = '0'; V.vue = 'cage'; V.ecVers = 0; V.az = -0.16; V.el = -0.56; for (const b of [bE, bT, bD, bA]) b.classList.remove('ici'); }); };
 let prise = null;
-TB.doigt = (type, x, y, id) => { const st = V.st; if (!st) return;
+TB.doigt = (type, x, y, id) => { const st = V.st; if (!st || !V.cam.oeil) return; /* un doigt avant la première image : rien */
   if (type === 'pose') { if (prise) return; const c = V.cam, q = P.ecran(c, COUR[0], COUR[1], -68), d = P.ecran(c, COUR[0] + 34, COUR[1] + 20, -68), r = Math.max(44, Math.hypot(d[0] - q[0], d[1] - q[1]) * 1.4);
     prise = { id, x, y, x0: x, y0: y, quoi: Math.hypot(x - q[0], y - q[1]) < r ? 'couronne' : st.debout ? 'montre' : 'regard' }; return; }
   if (!prise || prise.id !== id) return;

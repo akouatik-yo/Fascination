@@ -349,25 +349,30 @@ S.signature = () => (V.n === 'goupilles' ? V.L.cle + ':' + V.L.cles[4].join() : 
 /* ouvrir(n) : n = indice ou nom. Chaque serrure garde son état (ouverte, essai en cours) ; une graine donnée, ou la rechoisir une fois ouverte, en tire une neuve. */
 const gardees = {};
 S.ouvrir = (n, g) => { const nom = typeof n === 'number' ? S.liste[n] : n, neuve = g !== undefined || !gardees[nom] || (V.n === nom && V.L && V.L.ouverte); if (neuve) gardees[nom] = Q[nom](g === undefined ? 1 + Math.floor(Math.random() * 1e6) : g);
-  V.n = nom; V.L = gardees[nom]; S.etat = V.L; V.sc = null; V.eclate = V.eclateVers = 0; if (RO.metal && RO.gl) S.batir(); return V.L; };
+  V.n = nom; V.L = gardees[nom]; S.etat = V.L; V.sc = null; V.eclate = V.eclateVers = 0; if (RO.metal && RO.gl) S.batir(); S.mot(); return V.L; };
+/* une ligne, à chaque serrure : quoi toucher */
+const MOTS = { goupilles: 'Touche la clé pour la pousser, encore pour la tourner.', cadenas: 'Fais rouler les molettes, puis tire l’anse.', gorges: 'Choisis une clé, puis fais-la tourner du doigt.', coffre: 'Tourne le cadran, puis le volant.' };
+S.mot = () => { if (RO.mot) RO.mot(MOTS[V.n], 5); };
 /* en partant : les doigts lâchent, les pièces posées sont rendues (le moteur de rendu jette tampons et texture de places quand on pose autre chose) ; il ne reste que les quelques nombres du jeu */
 S.sortir = () => { const L = V.L; if (L) { if (L.lacher) L.lacher(); if (V.n === 'cadenas') L.tirer(false); if (V.n === 'goupilles') L.tourner(L.angle > 1 ? 1 : 0); }
   prise = null; if (V.posee && RO.metal.scene && RO.metal.scene.meca === V.posee) RO.metal.poser({ pieces: [{ id: 'rien', type: 'boule', r: 1, z: 0, ep: 1 }], arbres: [], cadrans: [], bati: [] }, faux); V.posee = V.sc = V.entrees = null; S.trousseau = null; };
 S.eclater = (v) => { V.eclateVers = v === undefined ? (V.eclateVers ? 0 : 1) : v; };
-S.pas = (dt) => { if (!V.L) return; V.L.pas(dt); V.eclate += (V.eclateVers - V.eclate) * Math.min(1, dt * 2.5); if (V.demo) V.demo(dt); };
+S.pas = (dt) => { if (!V.L) return; if (!prise) V.tps = (V.tps || 0) + dt; /* un balancement très lent, arrêté sous le doigt */ V.L.pas(dt); V.eclate += (V.eclateVers - V.eclate) * Math.min(1, dt * 2.5); if (V.demo) V.demo(dt); };
 const placer = () => { const ec = V.eclate, pas = V.n === 'coffre' ? 150 : 70; for (const [p, e] of V.entrees) { let m = p.pose ? p.pose() : tr(p.c[0], p.c[1], p.c[2]); if (p.pose && !p.local) m = mul(m, tr(p.c[0], p.c[1], p.c[2])); if (ec) m = mul(tr(0, -(p.bas || 0) * ec, p.couche * ec * pas), m); e.matrice.set(m); e.cx = m[3]; e.cy = m[7]; e.z = m[11]; e.z0 = m[11] - p.donnee.ep; e.z1 = m[11] + p.donnee.ep; } };
 /* la distance et le visé qui logent les boîtes dans l'image : 85 % de la hauteur, au-dessus de la place du menu */
 const ajuster = (boites, ez, az, el, a, t) => { const f = [-Math.sin(az) * Math.cos(el), -Math.sin(el), -Math.cos(az) * Math.cos(el)], r = [Math.cos(az), 0, -Math.sin(az)], u = [r[1] * f[2] - r[2] * f[1], r[2] * f[0] - r[0] * f[2], r[0] * f[1] - r[1] * f[0]], dot = (p, q) => p[0] * q[0] + p[1] * q[1] + p[2] * q[2], pts = [];
   for (const b of boites) for (let k = 0; k < 8; k++) { const p = [b[k & 1 ? 3 : 0], b[k & 2 ? 4 : 1], k & 4 ? b[5] + ez : b[2] - ez]; pts.push([dot(p, r), dot(p, u), dot(p, f)]); }
-  const sz = pts.reduce((s, p) => s + p[2], 0) / pts.length, place = (d) => { let x0 = -1e9, x1 = 1e9, y0 = -1e9, y1 = 1e9; for (const [x, y, z] of pts) { const D = d + z - sz; if (D < 20) return null; x0 = Math.max(x0, x - 0.965 * t * a * D); x1 = Math.min(x1, x + 0.965 * t * a * D); y0 = Math.max(y0, y - 0.955 * t * D); y1 = Math.min(y1, y + 0.745 * t * D); } return x0 <= x1 && y0 <= y1 ? [(x0 + x1) / 2, (y0 + y1) / 2] : null; };
+  const sz = pts.reduce((s, p) => s + p[2], 0) / pts.length, place = (d) => { let x0 = -1e9, x1 = 1e9, y0 = -1e9, y1 = 1e9; for (const [x, y, z] of pts) { const D = d + z - sz; if (D < 20) return null; x0 = Math.max(x0, x - 0.965 * t * a * D); x1 = Math.min(x1, x + 0.965 * t * a * D); y0 = Math.max(y0, y - ((RO.hp || 800) < 500 ? 0.84 : 0.955) * t * D); /* téléphone : une ligne libre en haut */ y1 = Math.min(y1, y + 0.745 * t * D); } return x0 <= x1 && y0 <= y1 ? [(x0 + x1) / 2, (y0 + y1) / 2] : null; };
   let bas = 50, haut = 30000; for (let k = 0; k < 40; k++) { const m = (bas + haut) / 2; if (place(m)) haut = m; else bas = m; } const q = place(haut), v = [0, 1, 2].map((i) => q[0] * r[i] + q[1] * u[i] + sz * f[i]); return { d: haut, v, f }; };
 /* la place de la caméra : le cadre de la scène tient dans l'écran, à tout format */
 S.camera = () => { const c = V.cam, a = RO.l / RO.h || 1.6, t = Math.tan(c.fov / 2), sc = V.sc; let d, x, y, z, az, el, l, h;
   const [da, de] = sc.vueEclatee || [-0.5, 0.12];
-  if (sc.boites) { az = -0.17 + da * V.eclate; el = 0.1 + de * V.eclate; if (V.angle) { az = V.angle[0]; el = V.angle[1]; }
+  const vague = 0.05 * Math.sin((V.tps || 0) * 0.23);
+  if (sc.boites) { az = -0.17 + vague + da * V.eclate; el = 0.1 + de * V.eclate; if (V.angle) { az = V.angle[0]; el = V.angle[1]; }
     const q = ajuster(V.eclate && sc.eclateBas ? sc.boites.map((b) => [b[0], b[1] - sc.eclateBas * V.eclate, b[2], b[3], b[4], b[5]]) : sc.boites, V.eclate * 210, az, el, a, t); d = q.d; [x, y, z] = q.v; l = 0; h = 0; for (const b of sc.boites) { l = Math.max(l, b[3] - b[0]); h = Math.max(h, b[4] - b[1]); } l = Math.max(l, 800); }
-  else { let k = sc.cadre; const d0 = (q) => Math.max(q.h / 2 / t, q.l / 2 / t / a) * 1.02 + 70; d = d0(k) * (1 + 0.22 * V.eclate); x = k.x; y = k.y; z = k.z; az = k.az + da * V.eclate; el = k.el + de * V.eclate; l = k.l; h = k.h;
+  else { let k = sc.cadre; const d0 = (q) => Math.max(q.h / 2 / t, q.l / 2 / t / a) * 1.02 + 70; d = d0(k) * (1 + 0.22 * V.eclate); x = k.x; y = k.y; z = k.z; az = k.az + da * V.eclate; const bal = vague; el = k.el + de * V.eclate; l = k.l; h = k.h;
     const q = sc.camera && sc.camera(); if (q) { const u = q.k, m = (p, r) => p + (r - p) * u; d = m(d, d0(q)); x = m(x, q.x); y = m(y, q.y); z = m(z, q.z); az = m(az, q.az); el = m(el, q.el); l = m(l, q.l); h = m(h, q.h); }
+    az += bal;
     if (V.angle) { az = V.angle[0]; el = V.angle[1]; } }
   c.vise[0] = x; c.vise[1] = y; c.vise[2] = z; c.oeil[0] = x + Math.sin(az) * Math.cos(el) * d; c.oeil[1] = y + Math.sin(el) * d; c.oeil[2] = z + Math.cos(az) * Math.cos(el) * d; c.net = d; c.ouverture = 0.06; const R = Math.max(l, h) * 0.55; c.studio.c[0] = x; c.studio.c[1] = y; c.studio.c[2] = z; c.studio.e = R; c.echelle = R * 0.35; return c; };
 S.rendre = (o) => { if (!V.L) return; if (!V.sc || !V.entrees || V.sale || V.forme !== S.signature()) S.batir(); placer(); RO.metal.rendre(S.camera(), Object.assign({ flou: 1, eclat: V.n === 'coffre' ? 0.92 : 1 }, o || {})); };
@@ -375,7 +380,7 @@ S.rendre = (o) => { if (!V.L) return; if (!V.sc || !V.entrees || V.sale || V.for
 const rayon = (x, y) => { const c = V.cam, E = c.oeil, W = c.vise; let f = [W[0] - E[0], W[1] - E[1], W[2] - E[2]]; const n = Math.hypot(...f); f = f.map((v) => v / n); let r = [-f[2], 0, f[0]]; const nr = Math.hypot(...r); r = r.map((v) => v / nr); const u = [r[1] * f[2] - r[2] * f[1], r[2] * f[0] - r[0] * f[2], r[0] * f[1] - r[1] * f[0]], t = Math.tan(c.fov / 2), a = RO.lp / RO.hp, X = (x / RO.lp * 2 - 1) * t * a, Y = (1 - y / RO.hp * 2) * t; return (z) => { const d = [0, 1, 2].map((i) => f[i] + X * r[i] + Y * u[i]), k = (z - E[2]) / d[2]; return [E[0] + d[0] * k, E[1] + d[1] * k]; }; };
 S.viser = rayon;
 let prise = null;
-S.doigt = (type, x, y, id) => { if (!V.L || !V.sc) return; const L = V.L, ray = rayon(x, y);
+S.doigt = (type, x, y, id) => { if (!V.L || !V.sc) return; const L = V.L; if (type === 'pose') S.camera(); /* juste, même avant la première image */ const ray = rayon(x, y);
   if (type === 'pose') { if (prise) return; const p = ray(0), pres = (cx, cy, r) => Math.hypot(p[0] - cx, p[1] - cy) < r; prise = { id, x, y, t: 0 };
     if (V.n === 'goupilles') { const k = (S.trousseau || []).findIndex(([a, b]) => Math.abs(p[0] - a) < 82 && Math.abs(p[1] - b) < 34);
       const lime = L.cle === 4 && L.ins < 0.02 ? G.x.findIndex((v) => Math.abs(p[0] - (v - G.course)) < 24 && p[1] < G.haut + 40 && p[1] > G.bas - 34) : -1;
@@ -402,11 +407,12 @@ S.doigt = (type, x, y, id) => { if (!V.L || !V.sc) return; const L = V.L, ray = 
       else if (prise.quoi === 'clef') { const [kx, ky] = H.K, a = Math.atan2(-(p[0] - kx), p[1] - ky), d = ecartAngle(a - prise.a); prise.a = a; prise.bouge += Math.abs(d); L.tourner(L.angleVers + d); }
       else if (prise.quoi === 'cadran') { const a = Math.atan2(-(p[0] - prise.c[0]), p[1] - prise.c[1]), d = ecartAngle(a - prise.a); prise.a = a; L.tourner(L.vers + d); }
       else if (prise.quoi === 'volant') { const a = Math.atan2(-(p[0] + 180), p[1]), d = ecartAngle(a - prise.a); prise.a = a; if (prise.tire && d > 0) L.ouvrirPorte(1); else L.tournerVolant(L.volantVers + d); } }
-    else if (type === 'leve') { if (prise.quoi === 'goupille') L.lacher(); else if (prise.quoi === 'cle') L.tourner(L.ins > 0.999 && L.angle > 1 ? 1 : 0); else if (prise.quoi === 'roue') L.lacher(); else if (prise.quoi === 'gorge') L.lacher(); else if (prise.quoi === 'anse') L.tirer(false);
+    else if (type === 'leve') { const touche = Math.hypot(x - prise.x, y - prise.y) < 10; /* un simple toucher : la clé avance d'un temps, la molette d'un cran */
+      if (prise.quoi === 'goupille') L.lacher(); else if (prise.quoi === 'cle') { if (!touche) L.tourner(L.ins > 0.999 && L.angle > 1 ? 1 : 0); else if (L.ins < 0.999) L.enfoncer(1); else if (L.angle > 1) L.tourner(0); else if (L.couple > 0) { L.tourner(0); L.enfoncer(0); } else L.tourner(1); } else if (prise.quoi === 'roue') { if (touche) L.tourner(prise.i, (Math.round(L.roue[prise.i] / C.cran) - 1) * C.cran); L.lacher(); } else if (prise.quoi === 'gorge') L.lacher(); else if (prise.quoi === 'anse') L.tirer(false);
       else if (prise.quoi === 'clef') { if (Math.abs(ecartAngle(L.angle + PI)) < 0.12 && prise.bouge < 0.05) { L.angle = L.angleVers = -PI; L.enfoncer(0); } else if (Math.abs(ecartAngle(L.angle + PI)) < 0.25) { L.angleVers = L.angle < 0 ? -PI : PI; if (L.angleVers === PI) L.angle = L.angleVers = -PI; } }
       else if (prise.quoi === 'volant' && prise.tire && prise.t < 6) L.ouvrirPorte(1); prise = null; } } };
 S.serrure = () => V.L;
 /* la vue s'inscrit au démarrage, après celles du module : elle ne prend pas la première place */
-if (RO.preparer) RO.preparer(() => { RO.vues.serrures = { entrer: (o) => { if (o && o.n !== undefined) S.ouvrir(o.n, o.graine); else if (!V.L) S.ouvrir(0); else S.batir(); }, sortir: () => S.sortir(), pas: (dt) => S.pas(dt), rendre: () => S.rendre(), doigt: (t, x, y, id) => S.doigt(t, x, y, id) }; });
+if (RO.preparer) RO.preparer(() => { RO.vues.serrures = { entrer: (o) => { if (o && o.n !== undefined) S.ouvrir(o.n, o.graine); else if (!V.L) S.ouvrir(0); else { S.batir(); S.mot(); } }, sortir: () => S.sortir(), pas: (dt) => S.pas(dt), rendre: () => S.rendre(), doigt: (t, x, y, id) => S.doigt(t, x, y, id) }; });
 }
 }

@@ -9,7 +9,7 @@ if (typeof document !== 'undefined') {
   PH.ecouter('pas', (dt) => { const P = PH.phare; if (P.guide && M.vise && !(PH.film && PH.film.actif)) { pose += dt; if (pose > 0.6) dernier = P.azimut; } else { if (dernier !== null && !eclats.some((a) => Math.abs(PH.angle(a - dernier)) < 0.5)) { eclats.unshift(dernier); eclats.length = Math.min(eclats.length, 4); } dernier = null; pose = 0; } });
 
   /* trois poses de la même vue, superposées en gardant le plus clair : plusieurs éclats visibles ensemble */
-  function poses(toile) {
+  function* poses(toile) {
     const P = PH.phare, x = toile.getContext('2d'), az = P.azimut, dose = L.dose.slice(), w = toile.width, h = toile.height;
     const vers = (bx, bz) => Math.atan2(bx - P.x, -(bz - P.z));
     const liste = [az];
@@ -19,8 +19,10 @@ if (typeof document !== 'undefined') {
       for (let i = 0; i < L.N; i++) { const d = ((a - (i + 0.5) / L.N * TAU) % TAU + TAU) % TAU; L.dose[i] = Math.max(dose[i], d < 1.1 ? 0.85 * (1 - d / 1.1) : 0); }
       L.sale = true; M.rendre();
       x.globalCompositeOperation = n ? 'lighten' : 'source-over'; x.globalAlpha = n ? 0.92 : 1; x.drawImage(PH.toile, 0, 0, w, h);
+      P.azimut = az; L.dose.set(dose); L.sale = true; PH.peindre(); /* l'écran, lui, ne change pas */
+      yield;
     }
-    x.globalCompositeOperation = 'source-over'; x.globalAlpha = 1; P.azimut = az; L.dose.set(dose); L.sale = true; M.rendre();
+    x.globalCompositeOperation = 'source-over'; x.globalAlpha = 1;
   }
 
   function timbre(dest, X, Y, w, h) {
@@ -52,16 +54,19 @@ if (typeof document !== 'undefined') {
     for (let k = 0; k < 4; k++) { x.beginPath(); for (let u = 62; u <= 190; u += 4) x.lineTo(u, -24 + k * 16 + Math.sin(u * 0.09) * 4); x.stroke(); }
     x.restore();
   }
-  function composer() {
+  /* la carte se compose en une dizaine d'images au lieu d'un seul arrêt */
+  const composer = () => PH.dUnTrait(composerPas());
+  function* composerPas() {
     const W = 1800, bord = 54, pied = 118;
-    const src = document.createElement('canvas'); src.width = PH.l; src.height = PH.h; poses(src);
+    const src = document.createElement('canvas'); src.width = PH.l; src.height = PH.h; yield* poses(src);
     const iw = W - 2 * bord, ih = Math.round(iw * Math.min(0.66, Math.max(0.5, src.height / src.width))), c = document.createElement('canvas'); c.width = W; c.height = ih + bord + pied;
     const x = c.getContext('2d'); x.fillStyle = '#f4efe2'; x.fillRect(0, 0, W, c.height);
     /* le grain du papier */
-    const g = PH.graine(12); x.fillStyle = 'rgba(120,100,70,.10)'; for (let i = 0; i < 9000; i++) x.fillRect(g() * W, g() * c.height, 1 + g() * 2, 1);
+    const g = PH.graine(12); x.fillStyle = 'rgba(120,100,70,.10)'; for (let i = 0; i < 9000; i++) { if (i % 2250 === 2249) yield; x.fillRect(g() * W, g() * c.height, 1 + g() * 2, 1); }
     const k = Math.max(iw / src.width, ih / src.height), sw = iw / k, sh = ih / k; x.drawImage(src, (src.width - sw) / 2, (src.height - sh) / 2, sw, sh, bord, bord, iw, ih);
     x.strokeStyle = 'rgba(60,45,25,.35)'; x.lineWidth = 2; x.strokeRect(bord, bord, iw, ih);
-    timbre(x, W - bord - 196, bord + 26, 160, 208); cachet(x, W - bord - 262, bord + 190);
+    yield;
+    timbre(x, W - bord - 196, bord + 26, 160, 208); yield; cachet(x, W - bord - 262, bord + 190);
     x.fillStyle = '#3d3124'; x.textBaseline = 'middle'; x.font = 'italic 46px Georgia, serif'; x.fillText('Le phare aux trois ombres', bord + 6, c.height - pied / 2 + 2);
     x.textAlign = 'right'; x.font = '26px Georgia, serif'; x.fillStyle = '#7a684e'; x.fillText('Carte postale de la nuit', W - bord - 6, c.height - pied / 2 + 4); x.textAlign = 'left';
     return c;
@@ -75,10 +80,12 @@ if (typeof document !== 'undefined') {
       if (window.SOCLE && window.SOCLE.exporter) { window.SOCLE.exporter(b, 'le-phare.png', 'image/png'); return ok(true); }
       const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = 'le-phare.png'; document.body.append(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 4000); ok(true); }, 'image/png'));
   }
-  function faire() {
-    if (boite) return;
+  let enCours = false;
+  async function faire() {
+    if (boite || enCours) return; enCours = true;
     if (PH.film && PH.film.actif) PH.film.rendreLaMain();
-    toile = composer();
+    PH.pause = true;
+    try { const g = composerPas(); let r; while (!(r = g.next()).done) await PH.trame(); toile = r.value; } finally { enCours = false; PH.pause = false; }
     boite = document.createElement('div'); boite.id = 'ph-carte';
     toile.setAttribute('aria-label', 'La carte postale'); boite.append(toile);
     const rang = document.createElement('div'); boite.append(rang);

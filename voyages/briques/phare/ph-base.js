@@ -53,38 +53,59 @@ PH.m4 = {
 { const ecoutes = {}; PH.ecouter = (nom, f) => { (ecoutes[nom] = ecoutes[nom] || []).push(f); return () => { ecoutes[nom] = ecoutes[nom].filter((g) => g !== f); }; };
   PH.dire = (nom, x) => { const l = ecoutes[nom]; if (l) for (let i = 0; i < l.length; i++) l[i](x); }; }
 /* ---- images et WebGL ---- */
-PH.image = (nom) => new Promise((ok, non) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => non(new Error('image ' + nom));
-  i.src = (typeof window !== 'undefined' && window.PH_DONNEES && window.PH_DONNEES['images/' + nom]) || 'images/' + nom; });
+/* une image est décodée hors du fil principal (createImageBitmap) ; à défaut, une balise ordinaire. Gardée jusqu'à PH.oublier(nom). */
+const imagesLues = {};
+PH.image = (nom) => imagesLues[nom] || (imagesLues[nom] = (async () => { const src = (typeof window !== 'undefined' && window.PH_DONNEES && window.PH_DONNEES['images/' + nom]) || 'images/' + nom;
+  if (typeof createImageBitmap === 'function' && typeof fetch === 'function') try { const r = await fetch(src); if (r.ok) return await createImageBitmap(await r.blob(), { premultiplyAlpha: 'none' }); } catch (e) { /* lecture directe refusée (file://) : la balise prend le relais */ }
+  return new Promise((ok, non) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => non(new Error('image ' + nom)); i.src = src; }); })());
+PH.oublier = (nom) => { const p = imagesLues[nom]; delete imagesLues[nom]; if (p) p.then((i) => i.close && i.close(), () => {}); };
+/* ---- préparation en tranches : jamais plus d'une dizaine de millisecondes d'affilée ---- */
+{ let debut = 0, canal = null; const file = []; if (typeof MessageChannel !== 'undefined') { canal = new MessageChannel(); canal.port1.onmessage = () => { debut = performance.now(); const f = file.shift(); if (f) f(); }; }
+  PH.souffle = () => (!canal || performance.now() - debut < 9 ? null : new Promise((ok) => { file.push(ok); canal.port2.postMessage(0); }));
+  PH.trame = () => new Promise((ok) => { let fait = false; const f = () => { if (!fait) { fait = true; debut = performance.now(); ok(); } }; requestAnimationFrame(f); setTimeout(f, 60); });
+  PH.derouler = async (g) => { let r; while (!(r = g.next()).done) { const s = PH.souffle(); if (s) await s; } return r.value; };
+  PH.dUnTrait = (g) => { let r; do r = g.next(); while (!r.done); return r.value; }; }
+/* travaux remis à plus tard : quelques millisecondes par image, dans l'ordre ; un travail du même nom remplace le précédent. vite : douze millisecondes, pour ce que l'on attend. */
+{ const file = []; PH.plusTard = (nom, g, vite) => { const i = file.findIndex((t) => t.nom === nom); if (i >= 0) file.splice(i, 1); file.push({ nom, g, vite }); };
+  PH.enFile = (nom) => file.some((t) => t.nom === nom);
+  PH.avancer = () => { const t = file[0]; if (!t) return; const a = performance.now(), l = t.vite ? 12 : 3; let r; do r = t.g.next(); while (!r.done && performance.now() - a < l); if (r.done && file[0] === t) file.shift(); };
+  PH.finirTravauxVite = () => { while (file.length) { const t = file[0]; PH.dUnTrait(t.g); if (file[0] === t) file.shift(); } }; // essais
+  PH.finirTravaux = async () => { while (file.length) { const t = file[0]; await PH.derouler(t.g); if (file[0] === t) file.shift(); } }; }
+/* Les programmes sont tous lancés d'abord ; leur état et leurs réglages (u) ne sont lus qu'après, par PH.verifier : la carte les prépare en parallèle. */
+const lances = [];
 PH.programme = (gl, vs, fs, nom) => {
-  const p = gl.createProgram();
+  const p = gl.createProgram(), P = { p, u: {}, nom, o: [] };
   for (const [t, s] of [[gl.VERTEX_SHADER, vs], [gl.FRAGMENT_SHADER, fs]]) {
-    const o = gl.createShader(t); gl.shaderSource(o, '#version 300 es\nprecision highp float;precision highp int;precision highp sampler2DArray;precision highp samplerCubeShadow;precision highp sampler2DShadow;\n' + s); gl.compileShader(o);
-    if (!gl.getShaderParameter(o, gl.COMPILE_STATUS)) throw new Error((nom || '') + ' ' + gl.getShaderInfoLog(o));
-    gl.attachShader(p, o); }
-  gl.linkProgram(p); if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error((nom || '') + ' ' + gl.getProgramInfoLog(p));
-  const u = {}, n = gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS);
-  for (let i = 0; i < n; i++) { const a = gl.getActiveUniform(p, i); u[a.name.replace('[0]', '')] = gl.getUniformLocation(p, a.name); }
-  return { p, u };
+    const o = gl.createShader(t); gl.shaderSource(o, s.startsWith('#version') ? s : '#version 300 es\nprecision highp float;precision highp int;precision highp sampler2DArray;precision highp samplerCubeShadow;precision highp sampler2DShadow;\n' + s); gl.compileShader(o); gl.attachShader(p, o); P.o.push(o); }
+  gl.linkProgram(p); lances.push(P); return P;
 };
+PH.verifier = async (gl) => { const par = gl.getExtension('KHR_parallel_shader_compile');
+  while (lances.length) { const P = lances.shift(), p = P.p; if (par) while (!gl.getProgramParameter(p, par.COMPLETION_STATUS_KHR)) await PH.trame(); else await PH.trame();
+    if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error((P.nom || '') + ' ' + P.o.map((o) => gl.getShaderInfoLog(o) || '').join(' ') + gl.getProgramInfoLog(p));
+    const u = P.u, n = gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS); for (let i = 0; i < n; i++) { const a = gl.getActiveUniform(p, i); u[a.name.replace('[0]', '')] = gl.getUniformLocation(p, a.name); }
+    for (const o of P.o) gl.deleteShader(o); P.o = null; PH.avance(1); const s = PH.souffle(); if (s) await s; } };
+/* la netteté de biais suit le palier : les textures concernées se rangent ici */
+const biaises = []; const biais = PH.biais = (gl, cible, t) => { if (!PH.aniso) return; gl.texParameterf(cible, PH.aniso, Math.min(PH.anisoMax, PH.reglage.aniso)); biaises.push([cible, t]); };
 PH.texture = (gl, img, o) => { o = o || {}; const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t);
   gl.texImage2D(gl.TEXTURE_2D, 0, o.srgb ? gl.SRGB8_ALPHA8 : gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, img); gl.generateMipmap(gl.TEXTURE_2D);
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); const w = o.repete ? gl.REPEAT : gl.CLAMP_TO_EDGE; gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, w); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, w);
-  if (PH.aniso) gl.texParameterf(gl.TEXTURE_2D, PH.aniso, 4); return t; };
-/* Cible de rendu : { f, t, z, l, h } ; couleur RGBA16F par défaut ; prof = texture de profondeur ; ech = échantillons (rendu multiple, résolu par PH.resoudre) */
+  biais(gl, gl.TEXTURE_2D, t); return t; };
+/* Cible de rendu : { f, t, z, l, h } ; couleur RGBA16F par défaut ; prof = avec profondeur, jamais relue (la distance à l'œil est dans l'alpha de la couleur) ; ech = échantillons (rendu multiple, résolu par PH.resoudre) */
 PH.cible = (gl, l, h, o) => { o = o || {}; const c = { l, h, f: gl.createFramebuffer() };
   c.t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, c.t); gl.texStorage2D(gl.TEXTURE_2D, 1, o.format || gl.RGBA16F, l, h);
   for (const k of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER]) gl.texParameteri(gl.TEXTURE_2D, k, gl.LINEAR); for (const k of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T]) gl.texParameteri(gl.TEXTURE_2D, k, gl.CLAMP_TO_EDGE);
   gl.bindFramebuffer(gl.FRAMEBUFFER, c.f); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, c.t, 0);
-  if (o.prof) { c.z = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, c.z); gl.texStorage2D(gl.TEXTURE_2D, 1, gl.DEPTH_COMPONENT24, l, h);
-    for (const k of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER]) gl.texParameteri(gl.TEXTURE_2D, k, gl.NEAREST); for (const k of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T]) gl.texParameteri(gl.TEXTURE_2D, k, gl.CLAMP_TO_EDGE);
-    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.TEXTURE_2D, c.z, 0); }
+  if (o.prof && !(o.ech > 1)) { c.z = gl.createRenderbuffer(); gl.bindRenderbuffer(gl.RENDERBUFFER, c.z); gl.renderbufferStorage(gl.RENDERBUFFER, gl.DEPTH_COMPONENT24, l, h); gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, c.z); }
   if (o.ech > 1) { c.fm = gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, c.fm); c.rc = gl.createRenderbuffer(); c.rz = gl.createRenderbuffer();
     gl.bindRenderbuffer(gl.RENDERBUFFER, c.rc); gl.renderbufferStorageMultisample(gl.RENDERBUFFER, o.ech, o.format || gl.RGBA16F, l, h); gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.RENDERBUFFER, c.rc);
     gl.bindRenderbuffer(gl.RENDERBUFFER, c.rz); gl.renderbufferStorageMultisample(gl.RENDERBUFFER, o.ech, gl.DEPTH_COMPONENT24, l, h); gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, c.rz); }
   gl.bindFramebuffer(gl.FRAMEBUFFER, null); return c; };
-PH.resoudre = (gl, c) => { if (!c.fm) return; gl.bindFramebuffer(gl.READ_FRAMEBUFFER, c.fm); gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, c.f);
-  gl.blitFramebuffer(0, 0, c.l, c.h, 0, 0, c.l, c.h, gl.COLOR_BUFFER_BIT, gl.NEAREST); if (c.z) gl.blitFramebuffer(0, 0, c.l, c.h, 0, 0, c.l, c.h, gl.DEPTH_BUFFER_BIT, gl.NEAREST); };
-PH.jeter = (gl, c) => { if (!c) return; gl.deleteFramebuffer(c.f); gl.deleteTexture(c.t); if (c.z) gl.deleteTexture(c.z); if (c.fm) { gl.deleteFramebuffer(c.fm); gl.deleteRenderbuffer(c.rc); gl.deleteRenderbuffer(c.rz); } };
+PH.resoudre = (gl, c) => { if (!c.fm) { if (c.z) { gl.bindFramebuffer(gl.FRAMEBUFFER, c.f); gl.invalidateFramebuffer(gl.FRAMEBUFFER, SEUL_Z); } return; }
+  /* la profondeur n'est pas recopiée, et rien de la cible multiple n'est gardé : elle ne quitte pas la puce */
+  gl.bindFramebuffer(gl.READ_FRAMEBUFFER, c.fm); gl.invalidateFramebuffer(gl.READ_FRAMEBUFFER, SEUL_Z); gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, c.f);
+  gl.blitFramebuffer(0, 0, c.l, c.h, 0, 0, c.l, c.h, gl.COLOR_BUFFER_BIT, gl.NEAREST); gl.invalidateFramebuffer(gl.READ_FRAMEBUFFER, TOUT); };
+const SEUL_Z = [0x8D00], TOUT = [0x8CE0, 0x8D00];
+PH.jeter = (gl, c) => { if (!c) return; gl.deleteFramebuffer(c.f); gl.deleteTexture(c.t); if (c.z) gl.deleteRenderbuffer(c.z); if (c.fm) { gl.deleteFramebuffer(c.fm); gl.deleteRenderbuffer(c.rc); gl.deleteRenderbuffer(c.rz); } };
 PH.VS_PLEIN = 'out vec2 v;void main(){v=vec2((gl_VertexID<<1)&2,gl_VertexID&2);gl_Position=vec4(v*2.-1.,0.,1.);}'; // triangle plein écran : drawArrays(TRIANGLES,0,3) avec PH.vaoVide
 /* ---- maillages : sommets de 40 octets : place 3f, normale 3f, uv 2f, teinte 4ub, matière 4ub (couche 0-11, rugosité, métal, émission) ---- */
 PH.COUCHES = { granite: 0, lichen: 1, herbe: 2, galets: 3, planches: 4, chaux: 5, cuivre: 6, laiton: 7, voile: 8, lin: 9, rouille: 10, algues: 11 };
@@ -102,18 +123,17 @@ PH.jeterMaille = (gl, m) => { if (m) { gl.deleteBuffer(m.vb); gl.deleteBuffer(m.
 /* Matières communes : PH.matieres = { couleur, relief } deux TEXTURE_2D_ARRAY de 12 couches 512² (relief : normale xy, hauteur, cavité), prêtes après PH.chargerMatieres(). */
 PH.chargerMatieres = async (gl) => { if (PH.matieres) return PH.matieres; const img = await PH.image('matieres.webp'), N = 512;
   const faire = (fmt) => { const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D_ARRAY, t); gl.texStorage3D(gl.TEXTURE_2D_ARRAY, 10, fmt, N, N, 12); gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
-    gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_WRAP_S, gl.REPEAT); gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_WRAP_T, gl.REPEAT); if (PH.aniso) gl.texParameterf(gl.TEXTURE_2D_ARRAY, PH.aniso, 4); return t; };
+    gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_WRAP_S, gl.REPEAT); gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_WRAP_T, gl.REPEAT); biais(gl, gl.TEXTURE_2D_ARRAY, t); return t; };
   const couleur = faire(gl.SRGB8_ALPHA8), relief = faire(gl.RGBA8), cv = document.createElement('canvas'); cv.width = cv.height = N; const x = cv.getContext('2d', { willReadFrequently: true });
-  const P = PH.programme(gl, PH.VS_PLEIN, `in vec2 v;out vec4 o;uniform highp sampler2D s;uniform float f;float h(ivec2 p){p=p&511;vec3 c=texelFetch(s,p,0).rgb;return dot(c,vec3(.3,.55,.15));}
-    float H(ivec2 p){return h(p)*.5+(h(p+ivec2(2,0))+h(p-ivec2(2,0))+h(p+ivec2(0,2))+h(p-ivec2(0,2)))*.125;}
-    void main(){ivec2 p=ivec2(gl_FragCoord.xy);float a=H(p+ivec2(1,0))-H(p-ivec2(1,0)),b=H(p+ivec2(0,1))-H(p-ivec2(0,1)),c=H(p),m=0.;for(int i=0;i<8;i++){float g=float(i)*.785;m+=H(p+ivec2(vec2(cos(g),sin(g))*9.));}
-    vec3 n=normalize(vec3(-a*f,-b*f,1.));o=vec4(n.xy*.5+.5,c,clamp(.5+(c-m*.125)*1.6,0.,1.));}`, 'relief');
+  await PH.verifier(gl); const P = PH.relief;
+  /* chaque couche est découpée hors du fil principal, puis envoyée seule */
+  const couche = async (i) => { if (img.close && typeof createImageBitmap === 'function') return createImageBitmap(img, 0, i * N, N, N); x.drawImage(img, 0, i * N, N, N, 0, 0, N, N); return cv; };
   const src = gl.createTexture(), fb = gl.createFramebuffer(); PH.vaoVide = PH.vaoVide || gl.createVertexArray();
-  for (let i = 0; i < 12; i++) { x.drawImage(img, 0, i * N, N, N, 0, 0, N, N);
+  for (let i = 0; i < 12; i++) { const cv = await couche(i); const s = PH.souffle(); if (s) await s;
     gl.bindTexture(gl.TEXTURE_2D_ARRAY, couleur); gl.texSubImage3D(gl.TEXTURE_2D_ARRAY, 0, 0, 0, i, N, N, 1, gl.RGBA, gl.UNSIGNED_BYTE, cv);
     gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, src); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, cv); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
     gl.bindFramebuffer(gl.FRAMEBUFFER, fb); gl.framebufferTextureLayer(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, relief, 0, i); gl.viewport(0, 0, N, N); gl.disable(gl.DEPTH_TEST); gl.disable(gl.BLEND); gl.useProgram(P.p); gl.uniform1i(P.u.s, 0); gl.uniform1f(P.u.f, i === 7 || i === 8 ? 2.2 : 4.5);
-    gl.bindVertexArray(PH.vaoVide); gl.drawArrays(gl.TRIANGLES, 0, 3); }
+    gl.bindVertexArray(PH.vaoVide); gl.drawArrays(gl.TRIANGLES, 0, 3); if (cv.close) cv.close(); PH.avance(1); }
   gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.deleteTexture(src); gl.deleteFramebuffer(fb); gl.deleteProgram(P.p);
   for (const t of [couleur, relief]) { gl.bindTexture(gl.TEXTURE_2D_ARRAY, t); gl.generateMipmap(gl.TEXTURE_2D_ARRAY); }
   return (PH.matieres = { couleur, relief }); };
@@ -125,32 +145,62 @@ PH.empreinteProvisoire = (ouverte) => { const n = 96, c = new Uint8Array(n * n);
   for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { let d = Math.min(cap(i, j, 46, 74, 46, 81.5, 13, 12), cap(i, j, 40, 58, 52, 58, 17, 17), cap(i, j, 44, 70, 50, 70, 13, 13), cap(i, j, 59, 48, 66, 17, 5, 3.9), cap(i, j, 49, 46, 51, 8, 5.2, 4), cap(i, j, 38, 47, 35, 13, 5, 3.9), cap(i, j, 28, 53, 18, 25, 4.6, 3.4), cap(i, j, 60, 70, 82, 47, 7, 4.4));
     d = Math.max(d, -(Math.hypot((i - 47) / 10.5, (j - 59) / 9.5) - 1) * 10); if (ouverte) d = Math.max(d, -cap(i, j, 52, 58, 80, 41, 4.4, 5));
     c[j * n + i] = d < 0 ? 1 : 0; } return c; };
-if (!PH.empreinte) PH.empreinte = { n: 96, cases: PH.empreinteProvisoire(false), version: 1, provisoire: true };
 /* ---- démarrage, tailles, boucle ---- */
-const attentes = []; PH.preparer = (f) => attentes.push(f); // f(gl) peut être asynchrone ; exécutées dans l'ordre des fichiers
-PH.demarrer = async (toile, o) => { o = o || {}; PH.toile = toile;
+let pv = null; const attentes = [], premiers = []; PH.preparer = (f, programmes) => { attentes.push(f); if (programmes) premiers.push(programmes); }; // f(gl) peut être asynchrone ; exécutées dans l'ordre des fichiers, après que tous les programmes ont été lancés
+const IMAGES = ['mer.webp', 'ciel.webp', 'sol.webp', 'matieres.webp', 'sprites.webp', 'f1-chambre.jpg', 'table.webp'];
+/* l'avancement, lu par l'écran d'attente */
+PH.avance = (n) => { const V = typeof window !== 'undefined' && window.VOYAGES_PREPARE; if (V && V.scene === 'phare') V.fait = Math.min(V.total - 1, V.fait + n); };
+premiers.push((gl) => {
+  PH.relief = PH.programme(gl, PH.VS_PLEIN, `in vec2 v;out vec4 o;uniform highp sampler2D s;uniform float f;float h(ivec2 p){p=p&511;vec3 c=texelFetch(s,p,0).rgb;return dot(c,vec3(.3,.55,.15));}
+    float H(ivec2 p){return h(p)*.5+(h(p+ivec2(2,0))+h(p-ivec2(2,0))+h(p+ivec2(0,2))+h(p-ivec2(0,2)))*.125;}
+    void main(){ivec2 p=ivec2(gl_FragCoord.xy);float a=H(p+ivec2(1,0))-H(p-ivec2(1,0)),b=H(p+ivec2(0,1))-H(p-ivec2(0,1)),c=H(p),m=0.;for(int i=0;i<8;i++){float g=float(i)*.785;m+=H(p+ivec2(vec2(cos(g),sin(g))*9.));}
+    vec3 n=normalize(vec3(-a*f,-b*f,1.));o=vec4(n.xy*.5+.5,c,clamp(.5+(c-m*.125)*1.6,0.,1.));}`, 'relief');
+  pv = PH.programme(gl, PH.VS_PLEIN, 'in vec2 v;out vec4 o;uniform float a;void main(){float r=length((v-.5)*vec2(1.5,1.));o=vec4(vec3(.50,.39,.23)*(.9-r*.6),clamp(a*(1.25-r*(1.-a)),0.,1.));}', 'voile'); });
+PH.demarrer = async (toile, o) => { o = o || {}; PH.toile = toile; PH.essai = !!o.capture; if (!PH.empreinte) PH.empreinte = { n: 96, cases: PH.empreinteProvisoire(false), version: 1, provisoire: true };
   const gl = PH.gl = toile.getContext('webgl2', { alpha: false, antialias: false, depth: false, powerPreference: 'high-performance', preserveDrawingBuffer: !!o.capture });
   if (!gl) throw new Error('WebGL 2 absent');
   if (!gl.getExtension('EXT_color_buffer_float') && !gl.getExtension('EXT_color_buffer_half_float')) throw new Error('couleurs étendues absentes'); gl.getExtension('OES_texture_float_linear');
-  const an = gl.getExtension('EXT_texture_filter_anisotropic'); PH.aniso = an ? an.TEXTURE_MAX_ANISOTROPY_EXT : 0;
-  PH.vaoVide = gl.createVertexArray(); PH.finesse = o.finesse || 1; taille(); window.addEventListener('resize', taille);
+  const an = gl.getExtension('EXT_texture_filter_anisotropic'); PH.aniso = an ? an.TEXTURE_MAX_ANISOTROPY_EXT : 0; PH.anisoMax = an ? gl.getParameter(an.MAX_TEXTURE_MAX_ANISOTROPY_EXT) : 1;
+  PH.ecouter('aniso', (n) => { if (PH.aniso) for (const [c, t] of biaises) { gl.bindTexture(c, t); gl.texParameterf(c, PH.aniso, Math.min(PH.anisoMax, n)); } });
+  PH.vaoVide = gl.createVertexArray(); PH.echMax = gl.getParameter(gl.MAX_SAMPLES); if (o.reglage) { PH.fixe = true; PH.regler(o.reglage); } else PH.regler(); taille(); window.addEventListener('resize', taille);
   toile.addEventListener('webglcontextlost', (e) => { e.preventDefault(); location.reload(); });
-  for (const f of attentes) await f(gl);
+  if (!window.VOYAGES_PREPARE) window.VOYAGES_PREPARE = { scene: 'phare', total: 70, fait: 0 };
+  toile.style.visibility = 'hidden'; for (const n of IMAGES) PH.image(n).catch(() => {});
+  for (const f of premiers) { f(gl); const s = PH.souffle(); if (s) await s; }
+  for (const f of attentes) { await f(gl); PH.avance(3); await PH.souffle(); }
+  await PH.verifier(gl); await PH.finirTravaux(); for (const n of IMAGES) if (n !== 'table.webp') PH.oublier(n);
+  /* chaque vue est peinte une fois derrière l'écran d'attente : ce que la carte ne prépare qu'au premier dessin l'est ici, pas sous les yeux */
+  for (const nom of Object.keys(PH.vues).sort((a, b) => (a === 'mer') - (b === 'mer'))) { const v = PH.vues[nom]; if (v.chauffer) for (const f of v.chauffer()) { await PH.trame(); f(); PH.avance(1); } }
+  await PH.trame(); toile.style.visibility = ''; if (window.VOYAGES_PREPARE.scene === 'phare') window.VOYAGES_PREPARE.fait = window.VOYAGES_PREPARE.total;
   brancher(toile); PH.vue = PH.vue || (PH.vues.mer ? 'mer' : Object.keys(PH.vues)[0]); if (PH.vue && PH.vues[PH.vue].entrer) PH.vues[PH.vue].entrer(null);
   PH.pret = true; PH.dire('pret'); if (!o.capture) requestAnimationFrame(tour); };
 function taille() { const c = PH.toile, d = Math.min(window.devicePixelRatio || 1, 1.5); PH.dpr = d; PH.lp = c.clientWidth || innerWidth; PH.hp = c.clientHeight || innerHeight;
   const l = Math.max(2, Math.round(PH.lp * d)), h = Math.max(2, Math.round(PH.hp * d)); if (c.width !== l || c.height !== h) { c.width = l; c.height = h; } PH.l = l; PH.h = h; PH.dire('taille'); }
-/* La finesse (0,55 à 1) est le rapport des cibles 3D à l'écran ; elle baisse seule si les images traînent. */
-let avant = 0, reste = 0, moy = 16, sommeil = 0; const PAS = 1 / 60;
+/* Les paliers : finesse = part de la définition de l'écran calculée en 3D (l'agrandissement final garde des bords nets) ; ech = lissage des bords ; vol et pas = grain et pas du faisceau ;
+   aniso = netteté des matières vues de biais ; net = rehaut du détail à l'agrandissement. Un juge par vue (brique « qualite »), au temps mesuré et non au nombre d'images ; le palier tenu est retenu. */
+PH.PALIERS = { leger: { finesse: 0.5, ech: 4, vol: 3, pas: 8, aniso: 1, net: 0.30 }, sobre: { finesse: 0.6, ech: 4, vol: 3, pas: 9, aniso: 2, net: 0.28 }, normal: { finesse: 0.7, ech: 4, vol: 3, pas: 10, aniso: 2, net: 0.25 },
+  beau: { finesse: 0.85, ech: 4, vol: 3, pas: 12, aniso: 4, net: 0.15 }, plein: { finesse: 1, ech: 4, vol: 2, pas: 16, aniso: 4, net: 0 } };
+PH.reglage = Object.assign({}, PH.PALIERS.normal); const juges = {};
+const juge = (vue) => { if (juges[vue] || typeof QUALITE === 'undefined') return juges[vue];
+  /* 30 images par seconde visées : on descend au-delà de 38 ms ; la brique double presque ces seuils pour une cible de 30, on les divise d'autant */
+  return (juges[vue] = QUALITE.creer({ niveaux: Object.keys(PH.PALIERS), cle: 'voyages-phare-' + vue, cible: 30, prudence: true, intervalle: 2, attenteMontee: 12, echelleMin: 0.84, seuils: { med: 0.038 / 1.9, lent: 0.062 / 1.6, medHaut: 0.0225 / 1.9, lentHaut: 0.036 / 1.9 }, surChange: (n, i) => { const q = juges[vue]; if (i.raison === 'lent') { monte.attente = Math.min(600, monte.attente * (monte.quand && performance.now() - monte.quand < 40000 ? 2 : 1)); monte.quand = 0; if (q.stats().med > 0.06 && q.index > 0) return q.baisser(); /* très lent : deux crans d'un coup */ } monte.depuis = performance.now(); PH.regler(); } })); };
+/* À trente images par seconde tout rond, on ne sait pas si la carte travaille dix ou trente millisecondes : une sonde le mesure de loin en loin, et l'on ne remonte que s'il reste vraiment de la place. */
+const monte = { attente: 15, quand: 0, depuis: 0, sonde: null, vue: 0, charges: [] };
+function sonder(gl, q) { const t = performance.now(); if (monte.sonde || t - monte.vue < 1200 || q.index >= q.niveaux.length - 1) return; monte.vue = t; const s = monte.sonde = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0); gl.flush();
+  const lire = () => { if (gl.getSyncParameter(s, gl.SYNC_STATUS) !== gl.SIGNALED && performance.now() - t < 200) return setTimeout(lire, 2); gl.deleteSync(s); monte.sonde = null; const c = monte.charges; c.push(performance.now() - t); if (c.length < 6) return; const m = c.sort((a, b) => a - b)[3]; c.length = 0; PH.charge = m;
+    if (m * 1.5 < 29 && performance.now() - monte.depuis > monte.attente * 1000 && q.ips > 27) { monte.quand = performance.now(); q.monter(); } }; setTimeout(lire, 2); }
+PH.regler = (force) => { const q = juge(PH.vue || 'mer'), Z = PH.reglage; if (!PH.fixe) Object.assign(Z, PH.PALIERS[q ? q.niveau : 'normal']); if (q && !PH.fixe) Z.finesse *= q.echelle; if (force) Object.assign(Z, force); PH.finesse = Z.finesse; PH.palier = q ? q.niveau : 'normal';
+  if (Z.aniso !== PH.anisoMis) { PH.anisoMis = Z.aniso; PH.dire('aniso', Z.aniso); } PH.dire('palier', Z); };
+let avant = 0, reste = 0; const PAS = 1 / 60;
 function tour(ms) { requestAnimationFrame(tour); const dt = Math.min(0.1, (ms - avant) / 1000); avant = ms; if (PH.pause || document.hidden) return;
-  moy += (Math.min(100, dt * 1000) - moy) * 0.03; if (++sommeil > 150) { if (moy > 23 && PH.finesse > 0.56) { PH.finesse = Math.max(0.55, PH.finesse - 0.12); sommeil = 0; PH.dire('taille'); } else if (moy < 17.5 && PH.finesse < 0.99 && sommeil > 1500) { PH.finesse = Math.min(1, PH.finesse + 0.08); sommeil = 0; PH.dire('taille'); } }
-  reste += dt; let k = 0; const a = performance.now(); while (reste >= PAS && k++ < 4) { reste -= PAS; PH.pas(PAS); } if (k >= 4) reste = 0; PH.peindre(); PH.js = performance.now() - a; }
+  if (!PH.fixe && !PH.passage) { const q = juge(PH.vue); if (q) q.image(ms); }
+  reste += dt; let k = 0; const a = performance.now(); while (reste >= PAS && k++ < 4) { reste -= PAS; PH.pas(PAS); } if (k >= 4) reste = 0; PH.avancer(); PH.peindre(); PH.js = performance.now() - a; if (!PH.fixe && !PH.passage && juges[PH.vue]) sonder(PH.gl, juges[PH.vue]); }
 /* Un pas : le monde (mer) vit toujours, même quand on est dans la lanterne : vues[nom].monde(dt,t) si présent, puis la vue courante. */
-PH.pas = (dt) => { PH.t += dt; for (const k in PH.vues) { const v = PH.vues[k]; if (v.monde) v.monde(dt, PH.t); } const v = PH.vues[PH.vue]; if (v && v.pas) v.pas(dt, PH.t);
-  const p = PH.passage; if (p) { p.t += dt / p.duree; if (p.t >= 0.5 && PH.vue !== p.vers) { const a = PH.vues[p.de]; if (a && a.sortir) a.sortir(p.vers); PH.vue = p.vers; const b = PH.vues[p.vers]; if (b.entrer) b.entrer(p.de); } if (p.t >= 1) { PH.passage = null; PH.dire('arrive', PH.vue); } } PH.dire('pas', dt); };
+PH.pas = (dt) => { PH.t += dt; for (const k in PH.vues) { const v = PH.vues[k]; if (v.monde) v.monde(dt, PH.t); } const v = PH.vues[PH.vue]; if (v && v.pas) v.pas(dt, PH.t); if (PH.essai) PH.avancer();
+  const p = PH.passage; if (p) { p.t += dt / p.duree; if (p.t >= 0.5 && PH.vue !== p.vers) { const a = PH.vues[p.de]; if (a && a.sortir) a.sortir(p.vers); PH.vue = p.vers; PH.regler(); const b = PH.vues[p.vers]; if (b.entrer) b.entrer(p.de); } if (p.t >= 1) { PH.passage = null; PH.dire('arrive', PH.vue); } } PH.dire('pas', dt); };
 /* Le passage : la vue de départ s'avance dans la lumière (elle lit PH.passage.t de 0 à 0,5), l'autre en sort (0,5 à 1). PH.voile(gl) pose la clarté chaude qui fait la couture ; la boucle l'appelle après rendre(). */
 PH.passage = null; PH.aller = (nom, duree) => { if (PH.passage || PH.vue === nom || !PH.vues[nom]) return false; PH.passage = { de: PH.vue, vers: nom, t: 0, duree: duree || 2.6 }; PH.dire('part', nom); return true; };
-let pv = null; PH.voile = (gl) => { const p = PH.passage; if (!p) return; const a = Math.pow(Math.max(0, 1 - Math.abs(p.t - 0.5) * p.duree / 0.25), 1.3); if (a < 0.004) return; pv = pv || PH.programme(gl, PH.VS_PLEIN, 'in vec2 v;out vec4 o;uniform float a;void main(){float r=length((v-.5)*vec2(1.5,1.));o=vec4(vec3(.50,.39,.23)*(.9-r*.6),clamp(a*(1.25-r*(1.-a)),0.,1.));}', 'voile');
+PH.voile = (gl) => { const p = PH.passage; if (!p) return; const a = Math.pow(Math.max(0, 1 - Math.abs(p.t - 0.5) * p.duree / 0.25), 1.3); if (a < 0.004) return; 
   gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, PH.l, PH.h); gl.disable(gl.DEPTH_TEST); gl.disable(gl.CULL_FACE); gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); gl.useProgram(pv.p); gl.uniform1f(pv.u.a, a); gl.bindVertexArray(PH.vaoVide); gl.drawArrays(gl.TRIANGLES, 0, 3); gl.disable(gl.BLEND); };
 PH.peindre = () => { const v = PH.vues[PH.vue]; if (v && v.rendre) { v.rendre(); PH.voile(PH.gl); } PH.dire('peint'); };
 /* ---- doigts : la vue reçoit doigt(type, x, y, id) en points d'écran ; type = 'pose' | 'glisse' | 'leve' ; PH.doigts : les doigts posés ---- */

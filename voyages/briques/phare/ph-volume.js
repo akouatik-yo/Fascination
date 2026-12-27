@@ -62,7 +62,7 @@ function formeC(x, z) {
 }
 function dansPasse(x, z) { return chaine(x, z, PASSE, 5, 6) && !ell(x, z, LAGON.x, LAGON.z, LAGON.rx, LAGON.rz); }
 
-var original = {
+var original = deposee('masques') || {
   a: raster(NX, NY, chat),            /* a[y*96+x] */
   b: raster(NZ, NY, voilier),         /* b[y*96+z] */
   t: raster(NX, NZ, formeC),     /* t[z*96+x] */
@@ -79,6 +79,7 @@ function bloc(v) {
 
 /* Accorde les trois dessins : on ôte les rares pixels qu'aucun rayon commun ne peut porter. */
 (function accorder(o) {
+  if (o.accorde) return; /* déposés tout accordés */
   for (var tour = 0; tour < 4; tour++) {
     var reste = new Uint8Array(NX * NY * NZ), nt = new Uint8Array(NX * NZ), i, x, y, z;
     for (z = 0, i = 0; z < NZ; z++) for (y = 0; y < NY; y++) for (x = 0; x < NX; x++, i++)
@@ -376,93 +377,128 @@ function adoucir(k, w, h) {
   }
   return m;
 }
-/* valeurs 0..255 pour l'ombre : pleines au-dessus de la mi-course, frange de bord en dessous */
-function champ(o, vol, sans) {
+/* valeurs 0..255 pour l'ombre : pleines au-dessus de la mi-course, frange de bord en dessous.
+   En tranches (function*) pour l'ouverture et les gestes ; champ() et maillage() d'un trait pour les essais. */
+function* champPas(o, vol, sans) {
   if (!o.cov) {
-    o.cov = o.original
-      ? { a: finement(NX, NY, chat), b: finement(NZ, NY, voilier), t: finement(NX, NZ, formeC) }
-      : { a: adoucir(o.a, NX, NY), b: adoucir(o.b, NZ, NY), t: adoucir(o.t, NX, NZ) };
+    if (o.original) o.cov = deposee('cov') || { a: finement(NX, NY, chat), b: finement(NZ, NY, voilier), t: finement(NX, NZ, formeC) };
+    else { o.cov = { a: adoucir(o.a, NX, NY), b: adoucir(o.b, NZ, NY), t: adoucir(o.t, NX, NZ) }; yield; }
   }
-  var C = o.cov, out = new Uint8Array(vol.length), XY = NX * NY;
-  function plein(q) { return q >= 0 && q < vol.length && vol[q] && vol[q] !== sans; }
-  for (var z = 0, i = 0; z < NZ; z++) for (var y = 0; y < NY; y++) for (var x = 0; x < NX; x++, i++) {
-    var la = plein(i);
-    if (!la && !(plein(i - 1) || plein(i + 1) || plein(i - NX) || plein(i + NX) || plein(i - XY) || plein(i + XY))) continue;
-    var c = Math.min(o.a[y * NX + x] ? Math.max(0.62, C.a[y * NX + x]) : Math.min(0.42, C.a[y * NX + x]),
-      o.b[y * NZ + z] ? Math.max(0.62, C.b[y * NZ + z]) : Math.min(0.42, C.b[y * NZ + z]),
-      o.t[z * NX + x] ? Math.max(0.62, C.t[z * NX + x]) : 1);
-    out[i] = Math.round(255 * (la ? Math.max(0.6, c) : Math.min(0.42, c)));
+  var C = o.cov, N = vol.length, out = new Uint8Array(N), XY = NX * NY, P = new Uint8Array(N + 2 * XY), i, x, y, z;
+  /* le volume à lire, bordé d'une couche vide avant et après */
+  for (i = 0; i < N; i++) if (vol[i] && vol[i] !== sans) P[i + XY] = 1;
+  yield;
+  var ma = new Float32Array(XY), mb = new Float32Array(NZ * NY), mt = new Float32Array(NX * NZ);
+  for (i = 0; i < XY; i++) ma[i] = o.a[i] ? Math.max(0.62, C.a[i]) : Math.min(0.42, C.a[i]);
+  for (i = 0; i < NZ * NY; i++) mb[i] = o.b[i] ? Math.max(0.62, C.b[i]) : Math.min(0.42, C.b[i]);
+  for (i = 0; i < NX * NZ; i++) mt[i] = o.t[i] ? Math.max(0.62, C.t[i]) : 1;
+  for (z = 0, i = 0; z < NZ; z++) {
+    if (z % 12 === 11) yield;
+    for (y = 0; y < NY; y++) {
+      var vb = mb[y * NZ + z];
+      for (x = 0; x < NX; x++, i++) {
+        var q = i + XY, la = P[q];
+        if (!la && !(P[q - 1] | P[q + 1] | P[q - NX] | P[q + NX] | P[q - XY] | P[q + XY])) continue;
+        var c = Math.min(ma[y * NX + x], vb, mt[z * NX + x]);
+        out[i] = Math.round(255 * (la ? Math.max(0.6, c) : Math.min(0.42, c)));
+      }
+    }
   }
   return out;
 }
+function dUnTrait(g) { var r; do r = g.next(); while (!r.done); return r.value; }
+function champ(o, vol, sans) { return dUnTrait(champPas(o, vol, sans)); }
 
 /* Surface : faces frontières à sommets partagés, adoucies (arêtes gardées franches à l'ombrage).
    filtre(part) choisit les voxels. Repère : centré, 1 unité = 1 case. */
-function maillage(vol, filtre) {
-  var W = NX + 1, H = NY + 1, D = NZ + 1, num = new Int32Array(W * H * D).fill(-1), pos = [], quads = [], parts = [];
-  function plein(x, y, z) { return x >= 0 && y >= 0 && z >= 0 && x < NX && y < NY && z < NZ && filtre(vol[idx(x, y, z)]); }
+var FACES = [
+  [-1, 0, 0, [0, 0, 0, 0, 0, 1, 0, 1, 1, 0, 1, 0]], [1, 0, 0, [1, 0, 0, 1, 1, 0, 1, 1, 1, 1, 0, 1]],
+  [0, -1, 0, [0, 0, 0, 1, 0, 0, 1, 0, 1, 0, 0, 1]], [0, 1, 0, [0, 1, 0, 0, 1, 1, 1, 1, 1, 1, 1, 0]],
+  [0, 0, -1, [0, 0, 0, 0, 1, 0, 1, 1, 0, 1, 0, 0]], [0, 0, 1, [0, 0, 1, 1, 0, 1, 1, 1, 1, 0, 1, 1]]];
+function* maillagePas(vol, filtre) {
+  var W = NX + 1, H = NY + 1, D = NZ + 1, num = new Int32Array(W * H * D).fill(-1), pos = [], parts = [], S = [], ok = [], XY = NX * NY, i, j, k, d, it;
+  for (i = 0; i < 256; i++) ok[i] = !!filtre(i);
   function som(x, y, z) { var k = x + W * (y + H * z); if (num[k] < 0) { num[k] = pos.length / 3; pos.push(x, y, z); } return num[k]; }
-  var F = [
-    [-1, 0, 0, [0, 0, 0, 0, 0, 1, 0, 1, 1, 0, 1, 0]], [1, 0, 0, [1, 0, 0, 1, 1, 0, 1, 1, 1, 1, 0, 1]],
-    [0, -1, 0, [0, 0, 0, 1, 0, 0, 1, 0, 1, 0, 0, 1]], [0, 1, 0, [0, 1, 0, 0, 1, 1, 1, 1, 1, 1, 1, 0]],
-    [0, 0, -1, [0, 0, 0, 0, 1, 0, 1, 1, 0, 1, 0, 0]], [0, 0, 1, [0, 0, 1, 1, 0, 1, 1, 1, 1, 0, 1, 1]]];
-  for (var z = 0; z < NZ; z++) for (var y = 0; y < NY; y++) for (var x = 0; x < NX; x++) {
-    if (!plein(x, y, z)) continue;
-    for (var f = 0; f < 6; f++) {
-      var n = F[f];
-      if (plein(x + n[0], y + n[1], z + n[2])) continue;
-      var c = n[3], q = [];
-      for (var k = 0; k < 4; k++) q.push(som(x + c[k * 3], y + c[k * 3 + 1], z + c[k * 3 + 2]));
-      quads.push(q); parts.push(vol[idx(x, y, z)]);
+  for (var z = 0; z < NZ; z++) {
+    if (z % 8 === 7) yield;
+    for (var y = 0; y < NY; y++) for (var x = 0; x < NX; x++) {
+      var p = x + NX * y + XY * z; if (!ok[vol[p]]) continue;
+      for (var f = 0; f < 6; f++) {
+        var n = FACES[f], c = n[3], X = x + n[0], Y = y + n[1], Z = z + n[2];
+        if (X >= 0 && Y >= 0 && Z >= 0 && X < NX && Y < NY && Z < NZ && ok[vol[X + NX * Y + XY * Z]]) continue;
+        for (k = 0; k < 4; k++) S.push(som(x + c[k * 3], y + c[k * 3 + 1], z + c[k * 3 + 2]));
+        parts.push(vol[p]);
+      }
     }
   }
-  var nv = pos.length / 3, P = new Float32Array(pos), P0 = P.slice(), Q = new Float32Array(nv * 3), nb = new Float32Array(nv), it, i, j;
+  yield;
+  var nq = parts.length, q4 = new Int32Array(S), nv = pos.length / 3, P = new Float32Array(pos), P0 = P.slice(), Q = new Float32Array(nv * 3), nb = new Float32Array(nv);
+  for (i = 0; i < nq * 4; i++) { nb[q4[i]]++; nb[q4[(i & 3) === 3 ? i - 3 : i + 1]]++; }
   for (it = 0; it < 7; it++) {
-    Q.fill(0); nb.fill(0);
-    for (i = 0; i < quads.length; i++) for (j = 0; j < 4; j++) {
-      var a = quads[i][j], b = quads[i][(j + 1) & 3];
-      for (var d = 0; d < 3; d++) { Q[a * 3 + d] += P[b * 3 + d]; Q[b * 3 + d] += P[a * 3 + d]; }
-      nb[a]++; nb[b]++;
+    Q.fill(0);
+    for (i = 0; i < nq * 4; i++) {
+      var a = q4[i] * 3, b = q4[(i & 3) === 3 ? i - 3 : i + 1] * 3;
+      Q[a] += P[b]; Q[b] += P[a]; Q[a + 1] += P[b + 1]; Q[b + 1] += P[a + 1]; Q[a + 2] += P[b + 2]; Q[b + 2] += P[a + 2];
     }
-    for (i = 0; i < nv * 3; i++) {
-      var v = P[i] + 0.6 * (Q[i] / nb[i / 3 | 0] - P[i]);
+    for (i = 0, k = 0; k < nv; k++) for (d = 0; d < 3; d++, i++) {
+      var v = P[i] + 0.6 * (Q[i] / nb[k] - P[i]);
       P[i] = Math.max(P0[i] - 0.66, Math.min(P0[i] + 0.66, v));
     }
+    yield;
   }
-  var out = new Float32Array(quads.length * 6 * 7), o = 0, ordre = [0, 1, 2, 0, 2, 3];
-  var vn = new Float32Array(nv * 3), fn = new Float32Array(quads.length * 3);
-  for (i = 0; i < quads.length; i++) {
-    var A = quads[i][0] * 3, Bq = quads[i][1] * 3, C = quads[i][2] * 3, Dq = quads[i][3] * 3;
+  var out = new Float32Array(nq * 6 * 7), o = 0, ordre = [0, 1, 2, 0, 2, 3];
+  var vn = new Float32Array(nv * 3), fn = new Float32Array(nq * 3);
+  for (i = 0; i < nq; i++) {
+    var A = q4[i * 4] * 3, Bq = q4[i * 4 + 1] * 3, C = q4[i * 4 + 2] * 3, Dq = q4[i * 4 + 3] * 3;
     var ux = P[C] - P[A], uy = P[C + 1] - P[A + 1], uz = P[C + 2] - P[A + 2], wx = P[Dq] - P[Bq], wy = P[Dq + 1] - P[Bq + 1], wz = P[Dq + 2] - P[Bq + 2];
     var nx = uy * wz - uz * wy, ny = uz * wx - ux * wz, nz = ux * wy - uy * wx, l = Math.hypot(nx, ny, nz) || 1;
     fn[i * 3] = nx / l; fn[i * 3 + 1] = ny / l; fn[i * 3 + 2] = nz / l;
-    for (j = 0; j < 4; j++) { var s = quads[i][j] * 3; vn[s] += nx; vn[s + 1] += ny; vn[s + 2] += nz; }
+    for (j = 0; j < 4; j++) { var s = q4[i * 4 + j] * 3; vn[s] += nx; vn[s + 1] += ny; vn[s + 2] += nz; }
   }
+  yield;
   for (it = 0; it < 3; it++) {
     var w2 = vn.slice();
-    for (i = 0; i < quads.length; i++) for (j = 0; j < 4; j++) {
-      var e0 = quads[i][j] * 3, e1 = quads[i][(j + 1) & 3] * 3;
-      for (var d3 = 0; d3 < 3; d3++) { vn[e0 + d3] += 0.5 * w2[e1 + d3]; vn[e1 + d3] += 0.5 * w2[e0 + d3]; }
+    for (i = 0; i < nq * 4; i++) {
+      var e0 = q4[i] * 3, e1 = q4[(i & 3) === 3 ? i - 3 : i + 1] * 3;
+      for (d = 0; d < 3; d++) { vn[e0 + d] += 0.5 * w2[e1 + d]; vn[e1 + d] += 0.5 * w2[e0 + d]; }
+    }
+    yield;
+  }
+  for (i = 0; i < nq; i++) {
+    if (i % 6000 === 5999) yield;
+    for (j = 0; j < 6; j++) {
+      var s2 = q4[i * 4 + ordre[j]] * 3, mx = vn[s2], my = vn[s2 + 1], mz = vn[s2 + 2], l2 = Math.sqrt(mx * mx + my * my + mz * mz) || 1;
+      mx /= l2; my /= l2; mz /= l2;
+      if (mx * fn[i * 3] + my * fn[i * 3 + 1] + mz * fn[i * 3 + 2] < 0.45) { mx = fn[i * 3]; my = fn[i * 3 + 1]; mz = fn[i * 3 + 2]; }
+      out[o++] = P[s2] - NX / 2; out[o++] = P[s2 + 1] - NY / 2; out[o++] = P[s2 + 2] - NZ / 2;
+      out[o++] = mx; out[o++] = my; out[o++] = mz; out[o++] = parts[i];
     }
   }
-  for (i = 0; i < quads.length; i++) for (j = 0; j < 6; j++) {
-    var s2 = quads[i][ordre[j]] * 3, mx = vn[s2], my = vn[s2 + 1], mz = vn[s2 + 2], l2 = Math.hypot(mx, my, mz) || 1;
-    mx /= l2; my /= l2; mz /= l2;
-    if (mx * fn[i * 3] + my * fn[i * 3 + 1] + mz * fn[i * 3 + 2] < 0.45) { mx = fn[i * 3]; my = fn[i * 3 + 1]; mz = fn[i * 3 + 2]; }
-    out[o++] = P[s2] - NX / 2; out[o++] = P[s2 + 1] - NY / 2; out[o++] = P[s2 + 2] - NZ / 2;
-    out[o++] = mx; out[o++] = my; out[o++] = mz; out[o++] = parts[i];
-  }
   return out;
+}
+function maillage(vol, filtre) { return dUnTrait(maillagePas(vol, filtre)); }
+
+/* La sculpture d'origine est déposée toute faite (ph-oeuvre.js, écrit par `node construire.mjs --oeuvre`) : la recalculer prend plus d'une seconde sur une tablette.
+   Sans ce fichier, ou s'il ne correspond pas, elle est recalculée. Suites (valeur, longueur sur un ou deux octets) en base 64. */
+function serrer(m, k) { var s = [], i = 0; while (i < m.length) { var v = Math.round(m[i] * k), n = 1; while (i + n < m.length && Math.round(m[i + n] * k) === v && n < 32767) n++; s.push(v); if (n < 128) s.push(n); else s.push(128 | (n >> 8), n & 255); i += n; } return s; }
+function desserrer(b, o, k) { for (var i = 0, p = 0; p < b.length;) { var v = b.charCodeAt(p++) / k, n = b.charCodeAt(p++); if (n & 128) n = (n & 127) << 8 | b.charCodeAt(p++); while (n-- > 0) o[i++] = v; } return i === o.length ? o : null; }
+function deposee(quoi) {
+  var O = PH.OEUVRE; if (!O || typeof atob === 'undefined') return null;
+  if (quoi === 'masques') { var A = desserrer(atob(O.ma), new Uint8Array(NX * NY), 1), B = desserrer(atob(O.mb), new Uint8Array(NZ * NY), 1), T = desserrer(atob(O.mt), new Uint8Array(NX * NZ), 1), p = desserrer(atob(O.mp), new Uint8Array(NX * NZ), 1); return A && B && T && p ? { a: A, b: B, t: T, passe: p, accorde: true } : null; }
+  if (quoi === 'vol') return desserrer(atob(O.vol), new Uint8Array(NX * NY * NZ), 1);
+  var a = desserrer(atob(O.a), new Float32Array(NX * NY), 16), b = desserrer(atob(O.b), new Float32Array(NZ * NY), 16), t = desserrer(atob(O.t), new Float32Array(NX * NZ), 16);
+  return a && b && t ? { a: a, b: b, t: t } : null;
 }
 
 var cache = null;
 PH.volume = {
   NX: NX, NY: NY, NZ: NZ, PIECE: PIECE, SOCLE: SOCLE, original: original,
   sculpter: sculpter, projeter: projeter, ecart: ecart, composantes: composantes, contradictions: contradictions,
-  depuisDessins: depuisDessins, empreinte: empreinte, maillage: maillage, champ: champ,
+  depuisDessins: depuisDessins, empreinte: empreinte, maillage: maillage, champ: champ, maillagePas: maillagePas, champPas: champPas,
+  deposer: function () { var S = sculpter(original.a, original.b, original.t0 || original.t, original.passe, 7), f = function (m, k) { return Buffer.from(serrer(m, k)).toString('base64'); }; return { ma: f(original.a, 1), mb: f(original.b, 1), mt: f(original.t0 || original.t, 1), mp: f(original.passe, 1), vol: f(S.vol, 1), a: f(finement(NX, NY, chat), 16), b: f(finement(NZ, NY, voilier), 16), t: f(finement(NX, NZ, formeC), 16), morceaux: S.morceaux }; },
   /* la sculpture d'origine, calculée une fois */
   oeuvre: function () {
-    if (!cache) { var S = sculpter(original.a, original.b, original.t, original.passe, 7); cache = { vol: S.vol, a: original.a, b: original.b, t: (original.t = projeter(S.vol).t), morceaux: S.morceaux, original: true }; }
+    if (!cache) { var vd = deposee('vol'), S = vd ? { vol: vd, morceaux: PH.OEUVRE.morceaux } : sculpter(original.a, original.b, original.t0 = original.t, original.passe, 7); cache = { vol: S.vol, a: original.a, b: original.b, t: (original.t = projeter(S.vol).t), morceaux: S.morceaux, original: true }; }
     return cache;
   }
 };

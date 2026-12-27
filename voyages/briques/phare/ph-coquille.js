@@ -1,4 +1,4 @@
-/* Le phare — la coquille : l'ouverture, les boutons, la mémoire longue, « Mesurer ». */
+/* Le phare — la coquille : l'ouverture, les boutons, la mémoire longue. */
 'use strict';
 if (typeof document !== 'undefined') {
 (function () {
@@ -47,7 +47,6 @@ if (typeof document !== 'undefined') {
     if (k === vu) return; vu = k;
     bMer.classList.toggle('ici', mer && !film); bLan.classList.toggle('ici', !mer); bFilm.classList.toggle('ici', !!film);
     bReprendre.hidden = !(attente && !film); bJour.hidden = !zen; bMem.hidden = !mer || !!film; bMem.classList.toggle('actif', long); bMem.setAttribute('aria-pressed', long);
-    if (mes) mes.hidden = !mer || !!film;
     ui.classList.toggle('lanterne', !mer);
   }
   PH.ecouter('pas', (dt) => { ouverture(dt); suivre(); });
@@ -70,42 +69,6 @@ if (typeof document !== 'undefined') {
   PH.ecouter('passe-commence', () => { PH.lumiere.force = 1; ouvre = null; document.body.classList.remove('ph-noir'); document.body.classList.add('ph-passe'); });
   PH.ecouter('passe-finie', () => document.body.classList.remove('ph-passe'));
 
-  /* ---- « Mesurer » : quelques situations à la suite, un tableau, une capture ---- */
-  const mes = el('button', ui, { id: 'ph-mesurer', type: 'button', textContent: 'Mesurer' });
-  const tableau = el('div', document.body, { id: 'ph-tableau', hidden: true });
-  const trame = () => new Promise(requestAnimationFrame);
-  let encours = false;
-  async function mesurer(total) {
-    if (encours) return null; encours = true; total = total || 80; quitterFilm(); PH.final.fin(); if (PH.guide.actif) PH.guide.arreter();
-    const c = M.cam, av = { az: c.az, el: c.el, dist: c.dist, cible: c.cible.slice(), rem: PH.phare.remanence };
-    const vue = (az, el, dist, cible) => { c.az = az; c.el = el; c.dist = dist; c.cible = cible; };
-    const aller = async (nom) => { if (PH.vue !== nom) PH.aller(nom); while (PH.passage || PH.vue !== nom) await trame(); };
-    const ESSAIS = [
-      ['mer, à l’ouverture', async () => { await aller('mer'); vue(1.2, 0.30, 23.5, [-0.6, 2.9, 1.0]); }],
-      ['vue de haut', () => vue(Math.PI, 1.55, 30, [0, 0, 0])],
-      ['près du voilier', () => vue(1.0, 0.25, 9, [B.x, 1, B.z])],
-      ['sur la jetée', () => { const p = PH.ile.versMonde([0, 1, -2.6]); vue(0.3, 0.3, 4.5, p); }],
-      ['longue mémoire', () => { vue(1.2, 0.30, 23.5, [-0.6, 2.9, 1.0]); PH.phare.remanence = 10; }],
-      ['lanterne', () => aller('lanterne')],
-    ];
-    const res = [], part = total * 1000 / ESSAIS.length;
-    for (const [nom, poser] of ESSAIS) {
-      tableau.hidden = false; tableau.textContent = 'mesure : ' + nom + '…';
-      try { await poser(); let t = performance.now(); const t0 = t, d = [];
-        while (t - t0 < part || d.length < 5) { tableau.hidden = true; await trame(); const n = performance.now(); if (n - t0 > part * 0.3) d.push(n - t); t = n; }
-        d.sort((a, b) => a - b); const med = d[d.length >> 1]; res.push([nom, med.toFixed(1), d[Math.floor(d.length * 0.95)].toFixed(1), Math.round(1000 / med), Math.round((PH.finesse || 1) * 100) + ' %']);
-      } catch (e) { res.push([nom, 'raté', String(e.message || e), '', '']); }
-    }
-    await aller('mer'); Object.assign(c, { az: av.az, el: av.el, dist: av.dist, cible: av.cible }); PH.phare.remanence = av.rem;
-    const tete = PH.l + ' × ' + PH.h + ' · écran ' + innerWidth + ' × ' + innerHeight;
-    tableau.innerHTML = '<table><tr><th>situation</th><th>image (ms)</th><th>95 %</th><th>images/s</th><th>finesse</th></tr>' + res.map((l) => '<tr>' + l.map((v) => '<td>' + v + '</td>').join('') + '</tr>').join('') + '</table>' + tete + ' · touche pour fermer';
-    tableau.hidden = false;
-    try { localStorage.setItem('phare-mesures', JSON.stringify({ quand: new Date().toISOString(), tete, res })); } catch (e) { /* stockage fermé */ }
-    encours = false; return res;
-  }
-  PH.appui(mes, () => mesurer());
-  tableau.onclick = () => { if (!encours) tableau.hidden = true; };
-  PH.mesure = { mesurer };
   PH.ecouter('pret', suivre);
 })();
 }

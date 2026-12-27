@@ -19,6 +19,7 @@ function ile(nom) { if (iles[nom]) return iles[nom]; const V = PH.volume, o = V.
   const lit = (x, y) => { const i = Math.floor(x), j = Math.floor(y), a = x - i, b = y - j, q = (u, v) => (u >= 0 && v >= 0 && u < n && v < n ? S[v * n + u] : 0); return (q(i, j) * (1 - a) + q(i + 1, j) * a) * (1 - b) + (q(i, j + 1) * (1 - a) + q(i + 1, j + 1) * a) * b; };
   for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const dx = i - C.i, dy = j - C.j, w = lisse(12, 26, Math.hypot(dx, dy)) * (1 - lisse(62, 72, j)); c[j * n + i] = lit(C.i + dx * (1 + 0.24 * w), C.j + dy * (1 + 0.15 * w)) > 0.5 ? 1 : 0; }
   return (iles[nom] = { n, cases: c, version: e.version + 1000, phare: e.phare }); }
+PH.preparer(() => PH.plusTard('iles', (function* () { for (const n of ['orig', 'ouverte', 'fermee']) { ile(n); yield; } })()));
 let version = 5000, ileMise = null;
 function poserIle(nom) { if (ileMise === nom) return; ileMise = nom; const e = ile(nom); PH.empreinte = { n: e.n, cases: e.cases, version: ++version, phare: e.phare }; }
 
@@ -137,6 +138,7 @@ function regler(t) {
   M.calme = cle([[0, 0], [184, 0], [204, 0.4], [287, 0.4], [297, 0.92], [330, 0.92]], t, 1);
   P.remanence = t < 97 ? 6 : t < 192 ? 4.5 : t < 224 ? 6 : 10;
   P.zenith = doux(252, 261, t);
+  if (I.mix >= 1 && !I.encours) { if (t > 100 && t < 138) I.prevoir(ile('ouverte')); else if (t > 225 && t < 289) I.prevoir(ile('fermee')); }
   poserIle(t < 138 ? 'orig' : t < 289 ? 'ouverte' : 'fermee');
   barre(t);
   if (t < 224) { chat(t); B.guetteurVisible = true; B.poseGuetteur = t < 112 ? 12 : t < 140 ? 17 : t < 210 ? 12 : t < 217 ? 13 : 12; retirer(); if (t > 196) envoler(); }

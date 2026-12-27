@@ -2,11 +2,16 @@
    Les ph-*.js du dossier sont tous pris ; un script à la syntaxe fautive est laissé de côté et signalé. */
 import fs from 'node:fs'; import path from 'node:path'; import { fileURLToPath } from 'node:url'; import { Script } from 'node:vm';
 const ICI = path.dirname(fileURLToPath(import.meta.url)), lire = (f) => fs.readFileSync(path.join(ICI, f), 'utf8');
+/* node construire.mjs --oeuvre : dépose la sculpture toute calculée dans ph-oeuvre.js (à refaire si ph-volume.js change sa forme) */
+if (process.argv.includes('--oeuvre')) {
+  const m = { exports: {} }; new Function('module', 'Buffer', lire('ph-volume.js'))(m, Buffer);
+  const o = globalThis.PH.volume.deposer(); fs.writeFileSync(path.join(ICI, 'ph-oeuvre.js'), "/* Le phare — la sculpture d'origine toute calculée (écrit par `node construire.mjs --oeuvre`, ne pas retoucher à la main). */\nvar PH = typeof PH !== 'undefined' ? PH : {};\nPH.OEUVRE = " + JSON.stringify(o) + ';\n'); console.log('ph-oeuvre.js écrit'); process.exit(0);
+}
 const sortie = path.resolve(process.argv[2] || path.join(ICI, 'phare-autonome.html'));
-const PREMIERS = ['ph-base.js', 'ph-volume.js', 'ph-lumiere.js', 'ph-ile.js', 'ph-mer.js', 'ph-bateau.js', 'ph-lanterne.js'];
+const PREMIERS = ['ph-base.js', 'ph-oeuvre.js', 'ph-volume.js', 'ph-lumiere.js', 'ph-ile.js', 'ph-mer.js', 'ph-bateau.js', 'ph-lanterne.js'];
 const tous = fs.readdirSync(ICI).filter((f) => /^ph-.*\.js$/.test(f) && !f.includes('preuve'));
-const FIN = ['ph-coquille.js'];
-const noms = ['../son/moteur-son.js', ...PREMIERS.filter((f) => tous.includes(f)), ...tous.filter((f) => !PREMIERS.includes(f) && !FIN.includes(f)).sort(), ...FIN.filter((f) => fs.existsSync(path.join(ICI, f)))];
+const FIN = ['ph-coquille.js', 'ph-banc.js']; // le banc n'est que dans cette page, jamais dans index.html (donc jamais dans l'application)
+const noms = ['../son/moteur-son.js', '../qualite/qualite.js', ...PREMIERS.filter((f) => tous.includes(f)), ...tous.filter((f) => !PREMIERS.includes(f) && !FIN.includes(f)).sort(), ...FIN.filter((f) => fs.existsSync(path.join(ICI, f)))];
 const ecartes = [], scripts = [];
 for (const f of noms) { const s = lire(f); try { new Script(s, { filename: f }); scripts.push('/* ' + f + ' */\n' + s); } catch (e) { ecartes.push(f + ' : ' + e.message); } }
 const donnees = {};

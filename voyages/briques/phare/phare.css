@@ -13,11 +13,10 @@ html,body{margin:0;height:100%;background:#020403;overflow:hidden;color:#efe6d2;
 #ph-ui button.icone{width:42px;padding:0;display:grid;place-items:center}
 #ph-ui button.icone svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
 #ph-ui button .on{display:none}#ph-ui button.actif .on{display:inline}#ph-ui button.actif .off{display:none}
-#ph-ui #ph-mesurer{position:absolute;left:8px;bottom:8px;min-height:30px;padding:0 11px;font-size:11px;opacity:.45}
 #ph-mot{position:absolute;left:50%;bottom:62px;transform:translateX(-50%);width:max-content;max-width:min(80vw,620px);margin:0;padding:8px 16px;border-radius:16px;background:rgba(10,9,8,.66);color:#f1e5c6;text-align:center;font-size:15px;opacity:0;transition:opacity .6s}
 #ph-mot.vu{opacity:1}
 body.ph-noir #ph-ui{opacity:0}
-body.ph-film #ph-ui nav,body.ph-film #ph-bas,body.ph-film #ph-mesurer{display:none}
+body.ph-film #ph-ui nav,body.ph-film #ph-bas{display:none}
 body.ph-film #ph-coin{opacity:.35}
 @media (max-width:720px){#ph-ui button{font-size:13px;padding:0 11px}#ph-ui nav{gap:5px}}
 /* la passe : l'anneau sous le doigt se remplit, puis un repère marque l'eau visée */
@@ -25,8 +24,6 @@ body.ph-film #ph-coin{opacity:.35}
 #ph-insiste{width:96px;height:96px;margin:-48px 0 0 -48px;background:conic-gradient(#ffdf9a calc(var(--f,0)*1turn),rgba(255,223,154,.18) 0);-webkit-mask:radial-gradient(circle,transparent 42px,#000 43px);mask:radial-gradient(circle,transparent 42px,#000 43px)}
 #ph-but{width:34px;height:14px;margin:-7px 0 0 -17px;border:2px solid rgba(255,223,154,.85);animation:ph-bat 1.6s ease-in-out infinite}
 @keyframes ph-bat{50%{opacity:.35}}
-#ph-tableau{position:fixed;inset:6% 8%;overflow:auto;padding:14px;background:#14101af2;color:#fff4df;border-radius:14px;font:13px/1.5 system-ui,sans-serif;z-index:60}
-#ph-tableau td,#ph-tableau th{padding:1px 10px 1px 0;text-align:left}
 #ph-carte{position:fixed;inset:0;z-index:40;background:rgba(3,6,8,.92);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:10px;box-sizing:border-box}
 #ph-carte canvas{max-width:94vw;max-height:calc(100% - 66px);min-height:0;width:auto;height:auto;box-shadow:0 10px 50px #000;border-radius:3px}
 #ph-carte div{display:flex;gap:12px}

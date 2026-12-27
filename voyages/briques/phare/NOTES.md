@@ -15,18 +15,26 @@ node ../attente/autonomes.mjs phare      # pose l'écran d'attente (à relancer 
 | `ph-base.js` | WebGL 2, matrices, boucle à pas fixe, doigts, passage d'une vue à l'autre |
 | `ph-lumiere.js` | le faisceau, les ombres portées, la mémoire de lumière, la finition |
 | `ph-mer.js`, `ph-ile.js`, `ph-bateau.js` | mer et caméra ; île, jetée, objets, chat ; voilier |
+| `ph-oeuvre.js` | la sculpture d'origine déjà calculée (34 Ko, illisible exprès) ; `node construire.mjs --oeuvre` si `ph-volume.js` change sa forme |
 | `ph-volume.js`, `ph-lanterne.js` | le volume (calcul pur) et la chambre des ombres, dessin au doigt |
 | `ph-film.js` | le film (environ cinq minutes, sans paroles) ; tout se déduit de l'heure du film |
 | `ph-guide.js` | `PH.barre` (voilier mené d'ailleurs) et la passe à la lumière |
 | `ph-carte.js` | la carte postale (PNG, `SOCLE.exporter` s'il existe) |
 | `ph-sons.js` | sons calculés par `../son/moteur-son.js`, muet au départ, aucun bruit continu |
-| `ph-coquille.js` | boutons, ouverture, « Longue mémoire », « Mesurer » (six situations, 80 s) |
+| `ph-coquille.js` | boutons, ouverture, « Longue mémoire » |
+| `ph-banc.js` | « Mesurer » (deux minutes, un tableau à capturer) : page autonome seulement, jamais dans `index.html` ni l'application |
 
 ## À savoir
 - La pièce retirée dans la lanterne ouvre la passe : en redescendant, petite tempête ; le voilier va vers l'eau où la lumière insiste (plus d'une demi-seconde). Il touche, recule, attend : aucun échec.
 - Un toucher pendant le film rend la main ; « Reprendre le film » repart deux secondes plus tôt.
 - Le film emploie l'île d'origine, même si un dessin est construit ; le dessin revient ensuite.
 - Essais : `window.PH_CAPTURE=true`, `PH.demarrer(toile,{capture:true})`, `PH.pas(1/60)`, `PH.peindre()`, `PH.film.lancer(0)` puis `PH.film.aller(t)`.
+
+## Fluidité (v12)
+- **Paliers** (`PH.PALIERS`, `ph-base.js`) : définition 0,5 / 0,6 / 0,7 / 0,85 / 1, un juge par vue (brique `qualite`, 30 images/s visées, au temps, retenu par appareil). Une sonde (`fenceSync`) mesure la carte de loin en loin : on ne remonte que s'il reste de la place. `PH.regler({finesse:…})` avec `PH.fixe = true` pour les essais ; `PH.demarrer(toile, { capture: true, reglage: {…} })`.
+- **Mer** : profondeur d'abord, mer du plus près au plus loin, ciel en dernier ; la distance à l'œil est dans l'alpha de la couleur (la profondeur n'est jamais recopiée) : tout nuanceur opaque doit écrire `1./gl_FragCoord.w` dans `o.a`, tout mélange doit laisser l'alpha (`blendFuncSeparate(…, ZERO, ONE)`). Houle longue calculée par sommet, trois rides par point. Roche : une matière n'est lue que là où elle se voit. Reflet coupé à la surface par le plan proche. Faisceau au tiers, adouci, remonté selon la distance. Agrandissement net (Catmull-Rom) dans la finition.
+- **Lanterne** : décor et objets gardés en deux images, refaits seulement si quelque chose bouge ; au repos, une superposition et le petit carré de la pièce qui luit.
+- **Ouverture et arrêts** : tous les programmes lancés d'abord, lus ensuite (`PH.verifier`) ; images par `createImageBitmap` ; préparations en `function*` (`PH.derouler`, tranches de 9 ms) ; travaux en marche par `PH.plusTard(nom, générateur)`. Les îles du film se calculent d'avance (`PH.ile.prevoir`). La carte postale se compose en une dizaine d'images.
 
 ## Restes
 Menus, textes et aide reportés. Vitesse, sons à l'oreille et gestes à vérifier sur la tablette et le téléphone (ici : rendu logiciel).

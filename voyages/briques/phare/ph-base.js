@@ -1,0 +1,154 @@
+/* Le phare aux trois ombres — base : WebGL 2, matrices, tampons, images, doigts, boucle à pas fixe, annonces, passage d'une vue à l'autre. */
+'use strict';
+var PH = typeof PH !== 'undefined' ? PH : {};
+if (typeof module !== 'undefined') module.exports = PH;
+PH.vues = PH.vues || {}; PH.t = 0; PH.pause = false;
+/* ---- état partagé (contrat) : l'azimut est l'angle atan2(x, -z) de la lampe : 0 = nord, tourne vers l'est ---- */
+PH.phare = { azimut: -1.0, vitesse: 0.42, sens: 1, largeur: 0.17, remanence: 5, zenith: 0, guide: false, x: 0, y: 7.05, z: 8.6 };
+PH.bateau = PH.bateau || { x: 12, z: -6, cap: 0, vitesse: 0 };
+/* ---- petites mathématiques ---- */
+PH.borne = (x, a, b) => (x < a ? a : x > b ? b : x);
+PH.lisse = (a, b, x) => { const t = PH.borne((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
+PH.mel = (a, b, t) => a + (b - a) * t;
+PH.angle = (a) => { a = (a + Math.PI) % (2 * Math.PI); return (a < 0 ? a + 2 * Math.PI : a) - Math.PI; }; // écart ramené à [-π, π]
+PH.graine = (n) => { let f = n >>> 0; return () => { f = (f + 0x6D2B79F5) | 0; let t = Math.imul(f ^ (f >>> 15), 1 | f); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; };
+{ // bruit de valeur 2D lissé, même graine partout
+  const P = new Float32Array(65536), r = PH.graine(77); for (let i = 0; i < 65536; i++) P[i] = r();
+  const n2 = (x, y) => { const i = Math.floor(x), j = Math.floor(y); let u = x - i, v = y - j; u = u * u * (3 - 2 * u); v = v * v * (3 - 2 * v);
+    const a = i & 255, b = (i + 1) & 255, c = (j & 255) << 8, d = ((j + 1) & 255) << 8;
+    return (P[a + c] * (1 - u) + P[b + c] * u) * (1 - v) + (P[a + d] * (1 - u) + P[b + d] * u) * v; };
+  PH.bruit = n2;
+  PH.fbm = (x, y, o) => { let s = 0, a = 0.5, t = 0; for (let k = 0; k < (o || 4); k++) { s += a * n2(x, y); t += a; a *= 0.5; const q = x * 1.62 - y * 1.18 + 17.3; y = x * 1.18 + y * 1.62 + 5.1; x = q; } return s / t; };
+}
+/* Matrices 4×4 en colonnes ; la sortie est toujours le premier argument, rien n'est alloué. */
+PH.m4 = {
+  neuf: () => { const m = new Float32Array(16); m[0] = m[5] = m[10] = m[15] = 1; return m; },
+  mul(o, a, b) { const t = PH.m4._t; for (let c = 0; c < 4; c++) for (let l = 0; l < 4; l++) t[c * 4 + l] = a[l] * b[c * 4] + a[4 + l] * b[c * 4 + 1] + a[8 + l] * b[c * 4 + 2] + a[12 + l] * b[c * 4 + 3]; o.set(t); return o; },
+  perspective(o, fovy, asp, n, f) { const k = 1 / Math.tan(fovy / 2); o.fill(0); o[0] = k / asp; o[5] = k; o[10] = (f + n) / (n - f); o[11] = -1; o[14] = 2 * f * n / (n - f); return o; },
+  ortho(o, g, d, b, h, n, f) { o.fill(0); o[0] = 2 / (d - g); o[5] = 2 / (h - b); o[10] = -2 / (f - n); o[12] = -(d + g) / (d - g); o[13] = -(h + b) / (h - b); o[14] = -(f + n) / (f - n); o[15] = 1; return o; },
+  regarder(o, ex, ey, ez, cx, cy, cz, hx, hy, hz) {
+    let zx = ex - cx, zy = ey - cy, zz = ez - cz, l = 1 / Math.hypot(zx, zy, zz); zx *= l; zy *= l; zz *= l;
+    let xx = hy * zz - hz * zy, xy = hz * zx - hx * zz, xz = hx * zy - hy * zx; l = 1 / (Math.hypot(xx, xy, xz) || 1); xx *= l; xy *= l; xz *= l;
+    const yx = zy * xz - zz * xy, yy = zz * xx - zx * xz, yz = zx * xy - zy * xx;
+    o[0] = xx; o[1] = yx; o[2] = zx; o[3] = 0; o[4] = xy; o[5] = yy; o[6] = zy; o[7] = 0; o[8] = xz; o[9] = yz; o[10] = zz; o[11] = 0;
+    o[12] = -(xx * ex + xy * ey + xz * ez); o[13] = -(yx * ex + yy * ey + yz * ez); o[14] = -(zx * ex + zy * ey + zz * ez); o[15] = 1; return o; },
+  inverse(o, m) { const a = m, b00 = a[0] * a[5] - a[1] * a[4], b01 = a[0] * a[6] - a[2] * a[4], b02 = a[0] * a[7] - a[3] * a[4], b03 = a[1] * a[6] - a[2] * a[5], b04 = a[1] * a[7] - a[3] * a[5], b05 = a[2] * a[7] - a[3] * a[6],
+    b06 = a[8] * a[13] - a[9] * a[12], b07 = a[8] * a[14] - a[10] * a[12], b08 = a[8] * a[15] - a[11] * a[12], b09 = a[9] * a[14] - a[10] * a[13], b10 = a[9] * a[15] - a[11] * a[13], b11 = a[10] * a[15] - a[11] * a[14];
+    const d = 1 / (b00 * b11 - b01 * b10 + b02 * b09 + b03 * b08 - b04 * b07 + b05 * b06), t = PH.m4._t;
+    t[0] = (a[5] * b11 - a[6] * b10 + a[7] * b09) * d; t[1] = (a[2] * b10 - a[1] * b11 - a[3] * b09) * d; t[2] = (a[13] * b05 - a[14] * b04 + a[15] * b03) * d; t[3] = (a[10] * b04 - a[9] * b05 - a[11] * b03) * d;
+    t[4] = (a[6] * b08 - a[4] * b11 - a[7] * b07) * d; t[5] = (a[0] * b11 - a[2] * b08 + a[3] * b07) * d; t[6] = (a[14] * b02 - a[12] * b05 - a[15] * b01) * d; t[7] = (a[8] * b05 - a[10] * b02 + a[11] * b01) * d;
+    t[8] = (a[4] * b10 - a[5] * b08 + a[7] * b06) * d; t[9] = (a[1] * b08 - a[0] * b10 - a[3] * b06) * d; t[10] = (a[12] * b04 - a[13] * b02 + a[15] * b00) * d; t[11] = (a[9] * b02 - a[8] * b04 - a[11] * b00) * d;
+    t[12] = (a[5] * b07 - a[4] * b09 - a[6] * b06) * d; t[13] = (a[0] * b09 - a[1] * b07 + a[2] * b06) * d; t[14] = (a[13] * b01 - a[12] * b03 - a[14] * b00) * d; t[15] = (a[8] * b03 - a[9] * b01 + a[10] * b00) * d;
+    o.set(t); return o; },
+  _t: new Float32Array(16)
+};
+/* ---- annonces ---- */
+{ const ecoutes = {}; PH.ecouter = (nom, f) => { (ecoutes[nom] = ecoutes[nom] || []).push(f); return () => { ecoutes[nom] = ecoutes[nom].filter((g) => g !== f); }; };
+  PH.dire = (nom, x) => { const l = ecoutes[nom]; if (l) for (let i = 0; i < l.length; i++) l[i](x); }; }
+/* ---- images et WebGL ---- */
+PH.image = (nom) => new Promise((ok, non) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => non(new Error('image ' + nom));
+  i.src = (typeof window !== 'undefined' && window.PH_DONNEES && window.PH_DONNEES['images/' + nom]) || 'images/' + nom; });
+PH.programme = (gl, vs, fs, nom) => {
+  const p = gl.createProgram();
+  for (const [t, s] of [[gl.VERTEX_SHADER, vs], [gl.FRAGMENT_SHADER, fs]]) {
+    const o = gl.createShader(t); gl.shaderSource(o, '#version 300 es\nprecision highp float;precision highp int;precision highp sampler2DArray;precision highp samplerCubeShadow;precision highp sampler2DShadow;\n' + s); gl.compileShader(o);
+    if (!gl.getShaderParameter(o, gl.COMPILE_STATUS)) throw new Error((nom || '') + ' ' + gl.getShaderInfoLog(o));
+    gl.attachShader(p, o); }
+  gl.linkProgram(p); if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error((nom || '') + ' ' + gl.getProgramInfoLog(p));
+  const u = {}, n = gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS);
+  for (let i = 0; i < n; i++) { const a = gl.getActiveUniform(p, i); u[a.name.replace('[0]', '')] = gl.getUniformLocation(p, a.name); }
+  return { p, u };
+};
+PH.texture = (gl, img, o) => { o = o || {}; const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t);
+  gl.texImage2D(gl.TEXTURE_2D, 0, o.srgb ? gl.SRGB8_ALPHA8 : gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, img); gl.generateMipmap(gl.TEXTURE_2D);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); const w = o.repete ? gl.REPEAT : gl.CLAMP_TO_EDGE; gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, w); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, w);
+  if (PH.aniso) gl.texParameterf(gl.TEXTURE_2D, PH.aniso, 4); return t; };
+/* Cible de rendu : { f, t, z, l, h } ; couleur RGBA16F par défaut ; prof = texture de profondeur ; ech = échantillons (rendu multiple, résolu par PH.resoudre) */
+PH.cible = (gl, l, h, o) => { o = o || {}; const c = { l, h, f: gl.createFramebuffer() };
+  c.t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, c.t); gl.texStorage2D(gl.TEXTURE_2D, 1, o.format || gl.RGBA16F, l, h);
+  for (const k of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER]) gl.texParameteri(gl.TEXTURE_2D, k, gl.LINEAR); for (const k of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T]) gl.texParameteri(gl.TEXTURE_2D, k, gl.CLAMP_TO_EDGE);
+  gl.bindFramebuffer(gl.FRAMEBUFFER, c.f); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, c.t, 0);
+  if (o.prof) { c.z = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, c.z); gl.texStorage2D(gl.TEXTURE_2D, 1, gl.DEPTH_COMPONENT24, l, h);
+    for (const k of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER]) gl.texParameteri(gl.TEXTURE_2D, k, gl.NEAREST); for (const k of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T]) gl.texParameteri(gl.TEXTURE_2D, k, gl.CLAMP_TO_EDGE);
+    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.TEXTURE_2D, c.z, 0); }
+  if (o.ech > 1) { c.fm = gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, c.fm); c.rc = gl.createRenderbuffer(); c.rz = gl.createRenderbuffer();
+    gl.bindRenderbuffer(gl.RENDERBUFFER, c.rc); gl.renderbufferStorageMultisample(gl.RENDERBUFFER, o.ech, o.format || gl.RGBA16F, l, h); gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.RENDERBUFFER, c.rc);
+    gl.bindRenderbuffer(gl.RENDERBUFFER, c.rz); gl.renderbufferStorageMultisample(gl.RENDERBUFFER, o.ech, gl.DEPTH_COMPONENT24, l, h); gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, c.rz); }
+  gl.bindFramebuffer(gl.FRAMEBUFFER, null); return c; };
+PH.resoudre = (gl, c) => { if (!c.fm) return; gl.bindFramebuffer(gl.READ_FRAMEBUFFER, c.fm); gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, c.f);
+  gl.blitFramebuffer(0, 0, c.l, c.h, 0, 0, c.l, c.h, gl.COLOR_BUFFER_BIT, gl.NEAREST); if (c.z) gl.blitFramebuffer(0, 0, c.l, c.h, 0, 0, c.l, c.h, gl.DEPTH_BUFFER_BIT, gl.NEAREST); };
+PH.jeter = (gl, c) => { if (!c) return; gl.deleteFramebuffer(c.f); gl.deleteTexture(c.t); if (c.z) gl.deleteTexture(c.z); if (c.fm) { gl.deleteFramebuffer(c.fm); gl.deleteRenderbuffer(c.rc); gl.deleteRenderbuffer(c.rz); } };
+PH.VS_PLEIN = 'out vec2 v;void main(){v=vec2((gl_VertexID<<1)&2,gl_VertexID&2);gl_Position=vec4(v*2.-1.,0.,1.);}'; // triangle plein écran : drawArrays(TRIANGLES,0,3) avec PH.vaoVide
+/* ---- maillages : sommets de 40 octets : place 3f, normale 3f, uv 2f, teinte 4ub, matière 4ub (couche 0-11, rugosité, métal, émission) ---- */
+PH.COUCHES = { granite: 0, lichen: 1, herbe: 2, galets: 3, planches: 4, chaux: 5, cuivre: 6, laiton: 7, voile: 8, lin: 9, rouille: 10, algues: 11 };
+PH.maille = () => { const S = [], I = []; const M = { S, I, n: 0, teinte: [255, 255, 255, 255], mat: [0, 200, 0, 0],
+  s(x, y, z, nx, ny, nz, u, v) { S.push(x, y, z, nx, ny, nz, u, v, M.teinte[0], M.teinte[1], M.teinte[2], M.teinte[3], M.mat[0], M.mat[1], M.mat[2], M.mat[3]); return M.n++; },
+  t(a, b, c) { I.push(a, b, c); }, q(a, b, c, d) { I.push(a, b, c, a, c, d); } }; return M; };
+PH.envoyer = (gl, M) => { const n = M.n, B = new ArrayBuffer(n * 40), f = new Float32Array(B), b = new Uint8Array(B), S = M.S;
+  for (let i = 0; i < n; i++) { for (let k = 0; k < 8; k++) f[i * 10 + k] = S[i * 16 + k]; for (let k = 0; k < 8; k++) b[i * 40 + 32 + k] = S[i * 16 + 8 + k]; }
+  const vao = gl.createVertexArray(); gl.bindVertexArray(vao); const vb = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, vb); gl.bufferData(gl.ARRAY_BUFFER, B, gl.STATIC_DRAW);
+  const A = [[0, 3, gl.FLOAT, false, 0], [1, 3, gl.FLOAT, false, 12], [2, 2, gl.FLOAT, false, 24], [3, 4, gl.UNSIGNED_BYTE, true, 32], [4, 4, gl.UNSIGNED_BYTE, false, 36]];
+  for (const a of A) { gl.enableVertexAttribArray(a[0]); gl.vertexAttribPointer(a[0], a[1], a[2], a[3], 40, a[4]); }
+  const ib = gl.createBuffer(); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ib); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint32Array(M.I), gl.STATIC_DRAW); gl.bindVertexArray(null);
+  return { vao, n: M.I.length, vb, ib, dessiner() { gl.bindVertexArray(vao); gl.drawElements(gl.TRIANGLES, this.n, gl.UNSIGNED_INT, 0); } }; };
+PH.jeterMaille = (gl, m) => { if (m) { gl.deleteBuffer(m.vb); gl.deleteBuffer(m.ib); gl.deleteVertexArray(m.vao); } };
+/* Matières communes : PH.matieres = { couleur, relief } deux TEXTURE_2D_ARRAY de 12 couches 512² (relief : normale xy, hauteur, cavité), prêtes après PH.chargerMatieres(). */
+PH.chargerMatieres = async (gl) => { if (PH.matieres) return PH.matieres; const img = await PH.image('matieres.webp'), N = 512;
+  const faire = (fmt) => { const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D_ARRAY, t); gl.texStorage3D(gl.TEXTURE_2D_ARRAY, 10, fmt, N, N, 12); gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_WRAP_S, gl.REPEAT); gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_WRAP_T, gl.REPEAT); if (PH.aniso) gl.texParameterf(gl.TEXTURE_2D_ARRAY, PH.aniso, 4); return t; };
+  const couleur = faire(gl.SRGB8_ALPHA8), relief = faire(gl.RGBA8), cv = document.createElement('canvas'); cv.width = cv.height = N; const x = cv.getContext('2d', { willReadFrequently: true });
+  const P = PH.programme(gl, PH.VS_PLEIN, `in vec2 v;out vec4 o;uniform highp sampler2D s;uniform float f;float h(ivec2 p){p=p&511;vec3 c=texelFetch(s,p,0).rgb;return dot(c,vec3(.3,.55,.15));}
+    float H(ivec2 p){return h(p)*.5+(h(p+ivec2(2,0))+h(p-ivec2(2,0))+h(p+ivec2(0,2))+h(p-ivec2(0,2)))*.125;}
+    void main(){ivec2 p=ivec2(gl_FragCoord.xy);float a=H(p+ivec2(1,0))-H(p-ivec2(1,0)),b=H(p+ivec2(0,1))-H(p-ivec2(0,1)),c=H(p),m=0.;for(int i=0;i<8;i++){float g=float(i)*.785;m+=H(p+ivec2(vec2(cos(g),sin(g))*9.));}
+    vec3 n=normalize(vec3(-a*f,-b*f,1.));o=vec4(n.xy*.5+.5,c,clamp(.5+(c-m*.125)*1.6,0.,1.));}`, 'relief');
+  const src = gl.createTexture(), fb = gl.createFramebuffer(); PH.vaoVide = PH.vaoVide || gl.createVertexArray();
+  for (let i = 0; i < 12; i++) { x.drawImage(img, 0, i * N, N, N, 0, 0, N, N);
+    gl.bindTexture(gl.TEXTURE_2D_ARRAY, couleur); gl.texSubImage3D(gl.TEXTURE_2D_ARRAY, 0, 0, 0, i, N, N, 1, gl.RGBA, gl.UNSIGNED_BYTE, cv);
+    gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, src); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, cv); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, fb); gl.framebufferTextureLayer(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, relief, 0, i); gl.viewport(0, 0, N, N); gl.disable(gl.DEPTH_TEST); gl.disable(gl.BLEND); gl.useProgram(P.p); gl.uniform1i(P.u.s, 0); gl.uniform1f(P.u.f, i === 7 || i === 8 ? 2.2 : 4.5);
+    gl.bindVertexArray(PH.vaoVide); gl.drawArrays(gl.TRIANGLES, 0, 3); }
+  gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.deleteTexture(src); gl.deleteFramebuffer(fb); gl.deleteProgram(P.p);
+  for (const t of [couleur, relief]) { gl.bindTexture(gl.TEXTURE_2D_ARRAY, t); gl.generateMipmap(gl.TEXTURE_2D_ARRAY); }
+  return (PH.matieres = { couleur, relief }); };
+/* ---- empreinte provisoire (96×96) : remplacée par celle du volume ; site du phare et du port en cases ---- */
+PH.SITE = { phare: { i: 46, j: 82 }, port: { i: 47, j: 59 }, passe: { i: 74, j: 47 } }; PH.CASE = 0.25; // une case = 0,25 unité ; x = (i + 0,5 - 48) * 0,25 ; z pareil avec j
+PH.monde = (i, j) => [(i + 0.5 - 48) * PH.CASE, (j + 0.5 - 48) * PH.CASE];
+PH.empreinteProvisoire = (ouverte) => { const n = 96, c = new Uint8Array(n * n);
+  const cap = (x, y, ax, ay, bx, by, ra, rb) => { const dx = bx - ax, dy = by - ay, t = PH.borne(((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy), 0, 1); return Math.hypot(x - ax - dx * t, y - ay - dy * t) - (ra + (rb - ra) * t); };
+  for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { let d = Math.min(cap(i, j, 46, 74, 46, 81.5, 13, 12), cap(i, j, 40, 58, 52, 58, 17, 17), cap(i, j, 44, 70, 50, 70, 13, 13), cap(i, j, 59, 48, 66, 17, 5, 3.9), cap(i, j, 49, 46, 51, 8, 5.2, 4), cap(i, j, 38, 47, 35, 13, 5, 3.9), cap(i, j, 28, 53, 18, 25, 4.6, 3.4), cap(i, j, 60, 70, 82, 47, 7, 4.4));
+    d = Math.max(d, -(Math.hypot((i - 47) / 10.5, (j - 59) / 9.5) - 1) * 10); if (ouverte) d = Math.max(d, -cap(i, j, 52, 58, 80, 41, 4.4, 5));
+    c[j * n + i] = d < 0 ? 1 : 0; } return c; };
+if (!PH.empreinte) PH.empreinte = { n: 96, cases: PH.empreinteProvisoire(false), version: 1, provisoire: true };
+/* ---- démarrage, tailles, boucle ---- */
+const attentes = []; PH.preparer = (f) => attentes.push(f); // f(gl) peut être asynchrone ; exécutées dans l'ordre des fichiers
+PH.demarrer = async (toile, o) => { o = o || {}; PH.toile = toile;
+  const gl = PH.gl = toile.getContext('webgl2', { alpha: false, antialias: false, depth: false, powerPreference: 'high-performance', preserveDrawingBuffer: !!o.capture });
+  if (!gl) throw new Error('WebGL 2 absent');
+  if (!gl.getExtension('EXT_color_buffer_float') && !gl.getExtension('EXT_color_buffer_half_float')) throw new Error('couleurs étendues absentes'); gl.getExtension('OES_texture_float_linear');
+  const an = gl.getExtension('EXT_texture_filter_anisotropic'); PH.aniso = an ? an.TEXTURE_MAX_ANISOTROPY_EXT : 0;
+  PH.vaoVide = gl.createVertexArray(); PH.finesse = o.finesse || 1; taille(); window.addEventListener('resize', taille);
+  toile.addEventListener('webglcontextlost', (e) => { e.preventDefault(); location.reload(); });
+  for (const f of attentes) await f(gl);
+  brancher(toile); PH.vue = PH.vue || (PH.vues.mer ? 'mer' : Object.keys(PH.vues)[0]); if (PH.vue && PH.vues[PH.vue].entrer) PH.vues[PH.vue].entrer(null);
+  PH.pret = true; PH.dire('pret'); if (!o.capture) requestAnimationFrame(tour); };
+function taille() { const c = PH.toile, d = Math.min(window.devicePixelRatio || 1, 1.5); PH.dpr = d; PH.lp = c.clientWidth || innerWidth; PH.hp = c.clientHeight || innerHeight;
+  const l = Math.max(2, Math.round(PH.lp * d)), h = Math.max(2, Math.round(PH.hp * d)); if (c.width !== l || c.height !== h) { c.width = l; c.height = h; } PH.l = l; PH.h = h; PH.dire('taille'); }
+/* La finesse (0,55 à 1) est le rapport des cibles 3D à l'écran ; elle baisse seule si les images traînent. */
+let avant = 0, reste = 0, moy = 16, sommeil = 0; const PAS = 1 / 60;
+function tour(ms) { requestAnimationFrame(tour); const dt = Math.min(0.1, (ms - avant) / 1000); avant = ms; if (PH.pause || document.hidden) return;
+  moy += (Math.min(100, dt * 1000) - moy) * 0.03; if (++sommeil > 150) { if (moy > 23 && PH.finesse > 0.56) { PH.finesse = Math.max(0.55, PH.finesse - 0.12); sommeil = 0; PH.dire('taille'); } else if (moy < 17.5 && PH.finesse < 0.99 && sommeil > 1500) { PH.finesse = Math.min(1, PH.finesse + 0.08); sommeil = 0; PH.dire('taille'); } }
+  reste += dt; let k = 0; const a = performance.now(); while (reste >= PAS && k++ < 4) { reste -= PAS; PH.pas(PAS); } if (k >= 4) reste = 0; PH.peindre(); PH.js = performance.now() - a; }
+/* Un pas : le monde (mer) vit toujours, même quand on est dans la lanterne : vues[nom].monde(dt,t) si présent, puis la vue courante. */
+PH.pas = (dt) => { PH.t += dt; for (const k in PH.vues) { const v = PH.vues[k]; if (v.monde) v.monde(dt, PH.t); } const v = PH.vues[PH.vue]; if (v && v.pas) v.pas(dt, PH.t);
+  const p = PH.passage; if (p) { p.t += dt / p.duree; if (p.t >= 0.5 && PH.vue !== p.vers) { const a = PH.vues[p.de]; if (a && a.sortir) a.sortir(p.vers); PH.vue = p.vers; const b = PH.vues[p.vers]; if (b.entrer) b.entrer(p.de); } if (p.t >= 1) { PH.passage = null; PH.dire('arrive', PH.vue); } } PH.dire('pas', dt); };
+/* Le passage : la vue de départ s'avance dans la lumière (elle lit PH.passage.t de 0 à 0,5), l'autre en sort (0,5 à 1). PH.voile(gl) pose la clarté chaude qui fait la couture ; la boucle l'appelle après rendre(). */
+PH.passage = null; PH.aller = (nom, duree) => { if (PH.passage || PH.vue === nom || !PH.vues[nom]) return false; PH.passage = { de: PH.vue, vers: nom, t: 0, duree: duree || 2.6 }; PH.dire('part', nom); return true; };
+let pv = null; PH.voile = (gl) => { const p = PH.passage; if (!p) return; const a = Math.pow(1 - Math.abs(p.t - 0.5) * 2, 2.2); if (a < 0.004) return; pv = pv || PH.programme(gl, PH.VS_PLEIN, 'in vec2 v;out vec4 o;uniform float a;void main(){float r=length((v-.5)*vec2(1.5,1.));o=vec4(vec3(1.,.8,.5)*(.9-r*.55),clamp(a*(1.35-r*(1.-a)),0.,1.));}', 'voile');
+  gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, PH.l, PH.h); gl.disable(gl.DEPTH_TEST); gl.disable(gl.CULL_FACE); gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); gl.useProgram(pv.p); gl.uniform1f(pv.u.a, a); gl.bindVertexArray(PH.vaoVide); gl.drawArrays(gl.TRIANGLES, 0, 3); gl.disable(gl.BLEND); };
+PH.peindre = () => { const v = PH.vues[PH.vue]; if (v && v.rendre) { v.rendre(); PH.voile(PH.gl); } PH.dire('peint'); };
+/* ---- doigts : la vue reçoit doigt(type, x, y, id) en points d'écran ; type = 'pose' | 'glisse' | 'leve' ; PH.doigts : les doigts posés ---- */
+PH.doigts = new Map();
+function brancher(c) { const env = (type) => (e) => { const r = c.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top;
+    if (type === 'pose') { try { c.setPointerCapture(e.pointerId); } catch (_) {} PH.doigts.set(e.pointerId, { x, y }); } else if (!PH.doigts.has(e.pointerId)) return; else if (type === 'leve') PH.doigts.delete(e.pointerId); else { const d = PH.doigts.get(e.pointerId); d.x = x; d.y = y; }
+    const v = PH.vues[PH.vue]; if (v && v.doigt && !PH.passage) v.doigt(type, x, y, e.pointerId); e.preventDefault(); };
+  c.addEventListener('pointerdown', env('pose')); c.addEventListener('pointermove', env('glisse')); c.addEventListener('pointerup', env('leve')); c.addEventListener('pointercancel', env('leve')); }

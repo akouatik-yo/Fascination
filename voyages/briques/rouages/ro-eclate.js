@@ -85,5 +85,10 @@ E.axes = (cam, v) => {
   for (const l of E.lignes) trait(l.x, l.y, l.za + l.a * v, l.x, l.y, l.zb + l.b * v);
   /* l'axe du planétaire, jusqu'au soleil */
   trait(0, 420, -120, 0, 695 + (695 - H0) * K * v, -120);
+  /* les cadrans sont devant : les axes passent derrière eux */
+  const sc = RO.metal.scene; if (!sc) return; ctx.globalCompositeOperation = 'destination-out'; ctx.fillStyle = '#000';
+  for (const e of sc.liste) { if (!e.cad) continue; const R = e.cad.r * 1.04, z = e.z + (e.dz || 0); let n = 0; ctx.beginPath();
+    for (let i = 0; i <= 32; i++) { const a = i / 32 * 6.2832, p = projeter(e.x + Math.cos(a) * R, e.y + Math.sin(a) * R, z); if (!p) continue; n++ ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1]); }
+    ctx.fill(); }
 };
 }

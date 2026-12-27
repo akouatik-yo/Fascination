@@ -49,8 +49,8 @@ if (typeof document !== 'undefined') {
   RO.ecouter('derange', (etat) => { bRemettre.hidden = !Y.modifie; if (!Y.modifie) return; dire(etat.bloque.length ? 'Ça coince.' : etat.libre.length ? 'Plus rien ne retient le poids.' : etat.arretes.length || etat.nonEngrenes.length ? 'Une partie s’arrête.' : 'Ça tourne autrement.', 4); });
 
   /* ---- la galerie (format : CONTRAT.md, « Ajouts (E) : la galerie ») ---- */
-  const NOMS = { horloge: 'La grande horloge', tourbillon: 'La montre à tourbillon', automate: 'L’automate qui dessine', serrures: 'Les serrures et le coffre', calcul: 'Les machines à calculer', effeuilleuse: 'L’Effeuilleuse', futiles: 'Les machines futiles', etabli: 'L’établi', reparer: 'Réparer' };
-  const ORDRE = ['horloge', 'tourbillon', 'automate', 'serrures', 'calcul', 'effeuilleuse'];
+  const NOMS = { horloge: 'La grande horloge', tourbillon: 'La montre à tourbillon', automate: 'L’automate qui dessine', serrures: 'Les serrures et le coffre', calcul: 'Les machines à calculer', effeuilleuse: 'L’Effeuilleuse', rosee: 'La goutte de rosée', attend: 'La roue qui attend', futiles: 'Les machines futiles', etabli: 'L’établi', reparer: 'Réparer' };
+  const ORDRE = ['horloge', 'tourbillon', 'automate', 'serrures', 'calcul', 'anticythere', 'effeuilleuse', 'rosee', 'attend', 'etabli', 'reparer'];
   const rang = (id) => { const i = ORDRE.indexOf(id); return i < 0 ? ORDRE.length : i; };
   let liste = [], ici = 0, tour = 0;
   const bG = bouton(ui, SVG.g, () => aller(ici - 1), 'Machine précédente'), bD = bouton(ui, SVG.d, () => aller(ici + 1), 'Machine suivante'); bG.id = 'ro-g'; bD.id = 'ro-d';
@@ -63,6 +63,36 @@ if (typeof document !== 'undefined') {
     for (const k in RO.vues) if (k !== 'horloge' && k !== 'machine' && k !== 'attente' && !liste.some((q) => q.id === k)) liste.push({ id: k, nom: NOMS[k] || k });
     liste.sort((a, b) => rang(a.id) - rang(b.id));
     RO.vues.attente = { rendre: () => {} };
+    habillerAutomate();
+  };
+  /* partout la même règle : cinq commandes visibles au plus, le reste derrière « Déranger » (rien n'est déplacé : les machines gardent leurs boutons) */
+  const GARDER = { tourbillon: ['Ralenti', 'L’échappement', 'Remonter', 'Éclater', 'Debout'] };
+  const ranger = (id) => {
+    const barre = document.querySelector('#ro-petits-' + id + ' > div') || (sous.children.length ? sous : null);
+    if (!barre || barre.querySelector('.ro-tiroir') || barre.querySelector('.ro-rang')) return;
+    const l = [...barre.children].filter((e) => /^(BUTTON|LABEL|INPUT)$/.test(e.tagName)); if (l.length <= 5) return;
+    const g = GARDER[id]; let n = 0; for (const e of l) { if (n < 5 && (!g || g.includes(e.textContent.trim()))) n++; else e.classList.add('ro-cache'); }
+    const b = bouton(barre, 'Déranger', () => { b.classList.toggle('ici', barre.classList.toggle('ro-ouvert')); }); b.classList.add('ro-tiroir');
+  };
+  /* l'automate : sa barre est tenue ici ; la taille des cames part seule quand on a fini de tracer */
+  const habillerAutomate = () => {
+    const A = RO.automate, v = RO.vues.automate; if (!A || !A.faire || !v || v.habille) return; v.habille = true; if (A.scene) A.scene.barre = () => {};
+    const entrer = v.entrer, pas = v.pas, doigt = v.doigt; let attente = 0, bDessin = null, outils = [];
+    const marquer = () => { if (bDessin) bDessin.classList.toggle('ici', A.etat.mode === 'trace'); for (const [b, id] of outils) b.classList.toggle('ici', A.etat.outil === id); };
+    const barre = () => {
+      sous.textContent = ''; const rang = el('div', sous, { className: 'ro-rang' }), plus = el('div', sous, { className: 'ro-rang' }); plus.hidden = true;
+      bDessin = bouton(rang, 'Dessiner', () => { attente = 0; A.faire('tracer'); marquer(); dire('Dessinez, puis levez le doigt.', 4); });
+      for (const [id, n] of [['voilier', 'Voilier'], ['chat', 'Chat'], ['marguerite', 'Marguerite']]) bouton(rang, n, () => fondre(() => { attente = 0; A.faire(id); marquer(); }));
+      bouton(rang, 'Éclater', () => A.faire('eclater'));
+      const bD = bouton(rang, 'Déranger', () => { plus.hidden = !plus.hidden; bD.classList.toggle('ici', !plus.hidden); if (plus.hidden && A.etat.outil !== 'voir') A.faire('voir'); marquer(); });
+      outils = [['lime', 'Limer'], ['decale', 'Décaler'], ['echange', 'Échanger']].map(([id, n]) => [bouton(plus, n, () => { attente = 0; A.faire(A.etat.outil === id ? 'voir' : id); marquer(); }), id]);
+      bouton(plus, 'Réparer', () => A.faire('reparer'));
+      const r = el('input', plus, { type: 'range', min: '-2', max: '2.5', step: '0.1' }); r.value = String(Math.log2(A.etat.vitesse || 1)); r.setAttribute('aria-label', 'Vitesse'); r.addEventListener('input', () => A.regulateur(Math.pow(2, Number(r.value))));
+      marquer();
+    };
+    v.entrer = (o) => { attente = 0; entrer(o); barre(); };
+    v.doigt = (t, x, y, id) => { if (t === 'pose') attente = 0; doigt(t, x, y, id); if (t === 'leve' && A.etat.mode === 'trace') attente = 1.8; };
+    v.pas = (dt) => { pas(dt); if (attente > 0 && A.etat.mode === 'trace' && !(RO.doigts && RO.doigts.size) && (attente -= dt) <= 0) { A.faire('tailler'); marquer(); if (A.etat.mode !== 'trace') dire('Les cames se taillent.', 3); } };
   };
   /* les serrures : leurs quatre modèles, tant qu'elles ne posent pas elles-mêmes leurs boutons */
   const sousMenu = (id) => {
@@ -77,9 +107,10 @@ if (typeof document !== 'undefined') {
     const moi = ++tour, vieux = RO.vues[RO.vue]; ici = (i + liste.length) % liste.length; const q = liste[ici], o = RO.vues[q.id];
     try { if (vieux && vieux.sortir) vieux.sortir(); } catch (e) { console.error(e); }
     RO.eclate && RO.eclate.effacer && RO.eclate.effacer(); ouvrirPanneau(null); fiche.hidden = true; sous.textContent = '';
-    RO.vue = 'attente'; document.body.classList.toggle('ro-ailleurs', q.id !== 'horloge');
+    RO.vue = 'attente'; document.body.classList.toggle('ro-ailleurs', q.id !== 'horloge'); dire('');
     clearTimeout(tNom); nom.textContent = q.nom; nom.classList.add('vu');
-    const entrer = () => { if (moi !== tour) return; RO.vue = q.id; try { if (o.entrer) o.entrer(null); } catch (e) { console.error(e); } sousMenu(q.id); tNom = setTimeout(() => nom.classList.remove('vu'), 2600); if (fini) fini(); };
+    const entrer = () => { if (moi !== tour) return; RO.vue = q.id; try { if (o.entrer) o.entrer(null); } catch (e) { console.error(e); } sousMenu(q.id); ranger(q.id); setTimeout(() => { if (moi === tour) ranger(q.id); }, 400); tNom = setTimeout(() => nom.classList.remove('vu'), 2600); if (fini) fini(); };
+    /* une barre rebâtie à chaque entrée ne s'empile pas */ for (const b of document.querySelectorAll('#ro-petits-' + q.id)) b.remove();
     let r; try { r = o.creer && o.creer(); } catch (e) { console.error(e); }
     if (r && typeof r.next === 'function') { const pas = () => { if (moi !== tour) return; let f = true; try { f = r.next().done; } catch (e) { console.error(e); } if (f) entrer(); else requestAnimationFrame(pas); }; requestAnimationFrame(pas); }
     else if (r && typeof r.then === 'function') r.then(entrer, (e) => { console.error(e); entrer(); });

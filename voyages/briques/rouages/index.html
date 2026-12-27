@@ -7,18 +7,24 @@
 <!--SCRIPTS-->
 <script src="../son/moteur-son.js"></script>
 <script src="ro-base.js"></script>
+<script>{ const p = RO.preparer; RO.preparer = (f) => p(async (g) => { try { await f(g); } catch (e) { console.error('préparation', e); } }); }</script>
 <script src="ro-moteur.js"></script>
 <script src="ro-horloge.js"></script>
 <script src="ro-formes.js"></script>
 <script src="ro-pieces.js"></script>
 <script src="ro-metal.js"></script>
+<script src="ro-attend.js"></script>
 <script src="ro-automate.js"></script>
-<script src="ro-effeuilleuse.js"></script>
-<script src="ro-serrures.js"></script>
-<script src="ro-tourbillon.js"></script>
+<script src="ro-calcul.js"></script>
 <script src="ro-eclate.js"></script>
-<script src="ro-voyage.js"></script>
+<script src="ro-effeuilleuse.js"></script>
+<script src="ro-etabli.js"></script>
+<script src="ro-reparer.js"></script>
+<script src="ro-rosee.js"></script>
+<script src="ro-serrures.js"></script>
 <script src="ro-sons.js"></script>
+<script src="ro-tourbillon.js"></script>
+<script src="ro-voyage.js"></script>
 <script src="ro-coquille.js"></script>
 <!--/SCRIPTS-->
 <script>

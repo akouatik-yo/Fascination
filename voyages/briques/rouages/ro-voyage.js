@@ -97,30 +97,32 @@ const spline = (K, t) => { let i = 0; while (i < K.length - 2 && t > K[i + 1].t)
 /* un trajet : images clés → échantillons écartés de la matière */
 Y.trajet = (S, cles, pas, marge) => {
   const fin = cles[cles.length - 1].t, n = Math.ceil(fin / pas) + 1, E = [], V = [], R = [];
-  const oe = cles.map((c) => ({ t: c.t, v: c.oeil })), vi = cles.map((c) => ({ t: c.t, v: c.vise })), re = cles.map((c) => ({ t: c.t, v: [c.fov, c.ouverture, c.e, c.chaud, c.interieur, c.eclat] }));
+  const oe = cles.map((c) => ({ t: c.t, v: c.oeil })), vi = cles.map((c) => ({ t: c.t, v: c.vise })), re = cles.map((c) => ({ t: c.t, v: [c.fov, c.ouverture, c.e, c.chaud, c.interieur, c.eclat, c.suit] }));
   for (let i = 0; i < n; i++) { const t = Math.min(fin, i * pas); E.push(spline(oe, t)); V.push(spline(vi, t));
     let j = 0; while (j < re.length - 2 && t > re[j + 1].t) j++; const u = lisse(re[j].t, re[j + 1].t, t); R.push(re[j].v.map((v, k) => mel(v, re[j + 1].v[k], u))); }
   /* la marge grandit avec la distance visée : de très près on peut frôler, de loin on se tient au large */
   Y.ecarter(S, E, marge, 60, 0.45);
   return { E, V, R, pas, duree: (n - 1) * pas };
 };
+/* la lampe accompagne la caméra : le studio se porte du côté d'où l'on regarde, le contre-jour bleu s'efface */
+Y.lampe = (cam, s) => { const dx = cam.oeil[0] - cam.vise[0], dz = cam.oeil[2] - cam.vise[2], d = Math.hypot(dx, cam.oeil[1] - cam.vise[1], dz) || 1, st = cam.studio; st.c[0] += s * st.e * 0.45 * dx / d; st.c[2] += s * st.e * 1.3 * dz / d; st.froid = 1 - 0.7 * s; };
 Y.lireTrajet = (T, t, cam) => {
   const x = borne(t / T.pas, 0, T.E.length - 1), i = Math.min(T.E.length - 2, Math.floor(x)), f = x - i;
   for (let k = 0; k < 3; k++) { cam.oeil[k] = mel(T.E[i][k], T.E[i + 1][k], f); cam.vise[k] = mel(T.V[i][k], T.V[i + 1][k], f); }
   const r = T.R[i], s = T.R[i + 1], d = Math.hypot(cam.oeil[0] - cam.vise[0], cam.oeil[1] - cam.vise[1], cam.oeil[2] - cam.vise[2]);
   cam.fov = mel(r[0], s[0], f); cam.ouverture = mel(r[1], s[1], f); cam.net = d; cam.studio = cam.studio || { c: [0, 0, 0], e: 300 };
   const e = mel(r[2], s[2], f); cam.studio.e = e; const k = lisse(900, 1700, e); cam.studio.c[0] = mel(cam.vise[0], 0, k); cam.studio.c[1] = mel(cam.vise[1], -240, k); cam.studio.c[2] = mel(cam.vise[2], -90, k);
-  cam.studio.chaud = mel(r[3], s[3], f); cam.interieur = mel(r[4], s[4], f); cam.echelle = mel(1500, 560, lisse(900, 1700, e)); cam.eclat = mel(r[5], s[5], f);
+  cam.studio.chaud = mel(r[3], s[3], f); Y.lampe(cam, mel(r[6], s[6], f)); cam.interieur = mel(r[4], s[4], f); cam.echelle = mel(1500, 560, lisse(900, 1700, e)); cam.eclat = mel(r[5], s[5], f);
   return cam;
 };
 
 /* ================= l'ouverture : la roue d'échappement, puis dix roues, puis cent, puis l'horloge ================= */
-const cle = (t, oeil, vise, fov, ouverture, e, chaud, interieur, eclat) => ({ t, oeil, vise, fov, ouverture, e, chaud, interieur, eclat });
+const cle = (t, oeil, vise, fov, ouverture, e, chaud, interieur, eclat, suit) => ({ t, oeil, vise, fov, ouverture, e, chaud, interieur, eclat, suit: suit || 0 });
 /* la vue entière : le bâti (bornes lues dans la scène posée) tient dans l'écran, au-dessus des boutons, à tout format */
 Y.bornes = [-1422, -1332, 1422, 760];
 const bas = () => (typeof RO.hp === 'number' && RO.hp < 480);
-Y.entiere = (aspect, fov) => { const t = 2 * Math.tan((fov || 0.42) / 2), B = Y.bornes; return Math.max((B[3] - B[1]) / t / (bas() ? 0.85 : 0.9), (B[2] - B[0]) / t / aspect / 0.95) + 120; };
-Y.centre = () => { const B = Y.bornes; return [(B[0] + B[2]) / 2, (B[1] + B[3]) / 2 - (B[3] - B[1]) * (bas() ? 0.062 : 0.028), -60]; };
+Y.entiere = (aspect, fov) => { const t = 2 * Math.tan((fov || 0.42) / 2), B = Y.bornes; return Math.max((B[3] - B[1]) / t / (bas() ? 0.83 : 0.9), (B[2] - B[0]) / t / aspect / 0.95) + 120; };
+Y.centre = () => { const B = Y.bornes; return [(B[0] + B[2]) / 2, (B[1] + B[3]) / 2 - (B[3] - B[1]) * (bas() ? 0.078 : 0.028), -60]; };
 const CENTRE = [0, -290, -60]; /* le point autour duquel la vue éclatée tourne */
 Y.clesOuverture = (aspect, meca) => {
   const d = Y.entiere(aspect, 0.42), p = meca && meca.pieces.find((q) => q.id === 'roue-echap'), a = p && meca.arbres.find((q) => q.id === p.arbre);
@@ -129,8 +131,12 @@ Y.clesOuverture = (aspect, meca) => {
     cle(0, [X - 52, H - 492, P - 70], [X + 4, H - 452, P - 148], 0.72, 0.85, 800, 0.4, 0.9, 2.4),
     cle(5, [X - 70, H - 508, P - 62], [X + 2, H - 456, P - 148], 0.72, 0.85, 800, 0.4, 0.9, 2.3),
     cle(10, [X - 168, H - 580, P], [X + 6, H - 446, P - 120], 0.68, 0.8, 800, 0.45, 0.9, 2.0),
-    cle(15.5, [-318, -640, 190], [-40, -360, -80], 0.72, 0.75, 850, 0.45, 0.85, 1.55),
-    cle(20.5, [-900, -520, 800], [-200, -300, -60], 0.6, 0.55, 1000, 0.3, 0.5, 1.2),
+    /* de dix à cent : au cœur du flanc gauche, là où les roues sont serrées, la lampe avec nous */
+    cle(11.4, [-300, -672, 160], [-350, -350, -60], 0.72, 0.75, 800, 0.45, 0.9, 1.9, 0.8),
+    cle(12.8, [-440, -660, 275], [-520, -320, -40], 0.7, 0.75, 800, 0.45, 0.85, 1.6, 1),
+    cle(15.2, [-690, -635, 345], [-562, -300, 0], 0.7, 0.72, 820, 0.45, 0.85, 1.55, 1),
+    cle(17.8, [-760, -520, 610], [-500, -270, -10], 0.66, 0.66, 880, 0.42, 0.7, 1.45, 1),
+    cle(20.8, [-920, -500, 940], [-250, -300, -40], 0.6, 0.55, 1000, 0.3, 0.5, 1.2, 0.6),
     cle(25, [-820, -250, 2900], [-60, -250, -60], 0.48, 0.3, 1500, 0.1, 0.15, 1.02),
     cle(29, [-120, Y.centre()[1] + 54, d], Y.centre(), 0.42, 0, 1700, 0, 0, 1)];
 };
@@ -150,8 +156,10 @@ Y.etapes = (meca, m, cible) => {
   }
   const prems = E.filter((q) => q.a); if (prems.length > 4) { prems[0].mot = 'la grande roue'; prems[2].mot = 'de dent en dent'; prems[prems.length - 1].mot = 'l’arbre des minutes'; }
   const h = P.get(suite[suite.length - 1]); if (h && h.type === 'aiguille') { const a = A.get(h.arbre), l = (h.forme.longueur || h.forme.L || 200), g = m.angle(h.id);
-    const c = (meca.cadrans || []).find((q) => q.arbre === h.arbre && q.id === 'cadran'); if (c) { E.push({ p: [-130, 20, -40], d: 520, oeil: [-515, 118, -50] }); E.push({ p: [-60, 10, 60], d: 600, oeil: [-530, 140, 340] }); }
-    E.push({ p: [a.p[0], a.p[1], h.z], d: 260 }); E.push({ p: [a.p[0] - 0.62 * l * Math.sin(g), a.p[1] + 0.62 * l * Math.cos(g), h.z], d: 300, mot: 'l’aiguille' }); E.push({ p: [0, -30, 60], d: 1750, mot: 'les minutes' }); }
+    const c = (meca.cadrans || []).find((q) => q.arbre === h.arbre && q.id === 'cadran');
+    if (c) { const q = c.p || a.p; while (E.length > 3 && Math.hypot(E[E.length - 1].p[0] - q[0], E[E.length - 1].p[1] - q[1]) < c.r + 12 && E[E.length - 1].p[2] < c.z) E.pop();
+      E.push({ p: [q[0] - 300, q[1] - 90, 20], d: 450, oeil: [q[0] - 520, q[1] - 110, 360], mot: 'jusqu’au cadran' }); }
+    E.push({ p: [a.p[0], a.p[1], h.z], d: 520 }); E.push({ p: [a.p[0] - 0.62 * l * Math.sin(g), a.p[1] + 0.62 * l * Math.cos(g), h.z], d: 480, mot: 'l’aiguille' }); E.push({ p: [0, -30, 60], d: 1750, mot: 'les minutes' }); }
   return E;
 };
 /* pour chaque étape, l'œil : la direction la plus dégagée, la plus proche de la précédente */
@@ -177,7 +185,7 @@ Y.viser = (S, E) => {
 Y.trajetForce = (S, meca, m, cible) => {
   const E = Y.viser(S, Y.etapes(meca, m, cible)); if (E.length < 2) return null;
   let t = 0; const cles = E.map((q, i) => { if (i) { const p = E[i - 1]; t += 1.5 + Math.hypot(q.p[0] - p.p[0], q.p[1] - p.p[1], q.p[2] - p.p[2]) / 190 + Math.hypot(q.oeil[0] - p.oeil[0], q.oeil[1] - p.oeil[1], q.oeil[2] - p.oeil[2]) / 450 + (q.d > 900 ? 2.5 : 0); }
-    const loin = q.d > 900; return cle(t, q.oeil, q.p, loin ? 0.5 : 0.74, loin ? 0.1 : 0.85, loin ? 1600 : 850, loin ? 0.1 : 0.4, loin ? 0.1 : 0.9, loin ? 1 : q.d > 250 ? 2.1 : 1.9); });
+    const loin = q.d > 900; return cle(t, q.oeil, q.p, loin ? 0.5 : 0.74, loin ? 0.1 : 0.85, loin ? 1600 : 850, loin ? 0.1 : 0.45, loin ? 0.1 : 0.9, loin ? 1 : q.d > 250 ? 1.7 : 1.8, loin ? 0 : 0.85); });
   cles.unshift(Object.assign({}, cles[0], { t: -0.001 })); cles[0].t = 0; for (let i = 1; i < cles.length; i++) cles[i].t += 1.6;
   const T = Y.trajet(S, cles, 0.1, 15);
   T.etapes = E.map((q, i) => ({ t: cles[i + 1].t, mot: q.mot }));
@@ -242,7 +250,7 @@ const camLibre = () => {
   const pres = 1 - lisse(350, 2600, d);
   cam.fov = libre.fov + 0.16 * pres; cam.net = d; cam.ouverture = 0.82 * (1 - lisse(250, 1500, d)); cam.interieur = 0.9 * (1 - lisse(500, 1800, d)) * (1 - Y.eclate);
   const e = borne(d * 0.9, 800, 1700); cam.studio.e = e; const j = lisse(900, 1700, e); cam.studio.c[0] = mel(cam.vise[0], 0, j); cam.studio.c[1] = mel(cam.vise[1], -240, j); cam.studio.c[2] = mel(cam.vise[2], -90, j);
-  cam.studio.chaud = 0.4 * (1 - lisse(600, 1800, d)); cam.echelle = mel(1500, 560, lisse(900, 1700, e)); cam.eclat = mel(1.8, 1, lisse(250, 2200, d));
+  cam.studio.froid = 1 - 0.85 * Y.eclate; cam.studio.chaud = 0.4 * (1 - lisse(600, 1800, d)); cam.echelle = mel(1500, 560, lisse(900, 1700, e)); cam.eclat = mel(1.8, 1, lisse(250, 2200, d));
   return cam;
 };
 /* reprendre la main là où un trajet nous a laissés */
@@ -259,7 +267,29 @@ let azAvant = 0, elAvant = 0;
 Y.eclater = (v) => {
   if (Y.mode !== 'libre') { if (Y.mode === 'ouverture') return; reprendre(); RO.dire('mode', Y.mode); }
   v = borne(v, 0, 1); if (Y.eclateVers < 0.01 && v > 0.01) { azAvant = but.az; elAvant = but.el; }
-  Y.eclateVers = v; but.az = mel(azAvant, -0.98, v); but.el = mel(elAvant, 0.24, v); but.d = Y.d0() * (1 + 0.27 * v); but.T = [CENTRE[0] - 60 * v, CENTRE[1] + 60 * v, CENTRE[2] + 190 * v];
+  Y.eclateVers = v; but.az = mel(azAvant, -0.98, v); but.el = mel(elAvant, 0.24, v);
+  const q = Y.cadre(v, but.az, but.el), u = lisse(0, 0.25, v), c = Y.centre(); but.d = mel(Y.d0(), q.d, u); but.T = [mel(c[0], q.T[0], u), mel(c[1], q.T[1], u), mel(c[2], q.T[2], u)];
+};
+/* la distance et le point visé qui tiennent toute l'horloge, éclatée à v, vue sous (az, el) */
+Y.cadre = (v, az, el) => {
+  const P = [], ec = RO.eclate ? RO.eclate.ECART : 100, sc = Y.pose;
+  if (sc) for (const e of sc.liste) {
+    if (e.deb) continue;
+    if (e.arbre) { P.push([e.x, e.y, e.arbre.z0 - e.e1 * v * ec], [e.x, e.y, e.arbre.z1 - e.e0 * v * ec]); continue; }
+    const dz = -(e.etage || 0) * v * ec;
+    if (e.bb) P.push([e.bb[0], e.bb[1], e.z0 + dz], [e.bb[3], e.bb[4], e.z1 + dz], [e.bb[0], e.bb[4], e.z1 + dz], [e.bb[3], e.bb[1], e.z0 + dz]);
+    else P.push([e.x - e.r, e.y, e.z + dz], [e.x + e.r, e.y, e.z + dz], [e.x, e.y - e.r, e.z + dz], [e.x, e.y + e.r, e.z + dz]);
+  }
+  for (const x of [-480, 480]) P.push([x, 652 + 313 * v, -120]); P.push([0, 790 + 450 * v, -120]);
+  const ce = Math.cos(el), f = [-Math.sin(az) * ce, -Math.sin(el), -Math.cos(az) * ce], r = [Math.cos(az), 0, -Math.sin(az)], u = [r[1] * f[2] - r[2] * f[1], r[2] * f[0] - r[0] * f[2], r[0] * f[1] - r[1] * f[0]];
+  const tv = Math.tan(libre.fov / 2), th = tv * (RO.lp / RO.hp || 1.6), mx = 0.9, my = bas() ? 0.74 : 0.84, haut = bas() ? 0.11 : 0.06, T = Y.centre(); let d = 5000;
+  for (let k = 0; k < 8; k++) {
+    d = 0; const Q = P.map((p) => { const q = [p[0] - T[0], p[1] - T[1], p[2] - T[2]]; return [q[0] * r[0] + q[1] * r[1] + q[2] * r[2], q[0] * u[0] + q[1] * u[1] + q[2] * u[2], q[0] * f[0] + q[1] * f[1] + q[2] * f[2]]; });
+    for (const q of Q) d = Math.max(d, Math.abs(q[0]) / (th * mx) - q[2], Math.abs(q[1]) / (tv * my) - q[2]);
+    let a = 1e9, b = -1e9, c = 1e9, e = -1e9; for (const q of Q) { const x = q[0] / (d + q[2]), y = q[1] / (d + q[2]); a = Math.min(a, x); b = Math.max(b, x); c = Math.min(c, y); e = Math.max(e, y); }
+    const sx = (a + b) / 2 * d, sy = ((c + e) / 2 - haut * tv) * d; for (let i = 0; i < 3; i++) T[i] += r[i] * sx + u[i] * sy;
+  }
+  return { T, d };
 };
 /* s de −1 à 1 : le temps réel au milieu, un an par seconde aux bouts */
 Y.vitesse = (s) => { if (!Y.m) return 1; Y.s = s = borne(s, -1, 1); const v = Math.abs(s) < 0.03 ? 1 : Math.sign(s) * Math.pow(10, (Math.abs(s) - 0.03) / 0.97 * 7.5); Y.m.vitesse = v; return v; };

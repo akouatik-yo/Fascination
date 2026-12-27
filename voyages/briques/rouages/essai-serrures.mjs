@@ -38,9 +38,9 @@ for (let g = 1; g <= N; g++) { const L = Q.cadenas(g); const essayer = (c) => { 
 for (let g = 1; g <= N; g++) { const L = Q.gorges(g);
   const tour = (k) => { L.refermer(); L.enfoncer(0); vivre(L, 2); L.prendre(k); L.enfoncer(1); vivre(L, 2); L.tourner(PI); vivre(L, 4); return L.ouverte; };
   for (let k = 0; k < 3; k++) { vrai(tour(k) === (k === L.bonne), `gorges ${g} clé ${k} ${L.pene}`); if (k !== L.bonne) vrai(L.pene === 0 && L.angle < 0, `gorges ${g} butée`); else { L.tourner(-PI); vivre(L, 4); vrai(L.pene === 0 && !L.ouverte, `gorges ${g} referme`); } }
-  let q = 0; for (let k = 0; k < 256; k++) if (L.passe([0, 1, 2, 3].map((i) => 1 + (Math.floor(k / 4 ** i) % 4)))) q++; vrai(q === 1, `gorges ${g} : ${q} clés`);
+  let q = 0; for (let k = 0; k < 1024; k++) if (L.passe([0, 1, 2, 3, 4].map((i) => 1 + (Math.floor(k / 4 ** i) % 4)))) q++; vrai(q === 1, `gorges ${g} : ${q} clés`);
   const M = Q.gorges(g); M.tension(true); vivre(M, 1); vrai(!M.ouverte, 'gorges tension seule');
-  for (let k = 0; k < 4; k++) { const i = M.a.coince(); const j = (i + 1) % 4; if (!M.a.pose[j]) { M.pousser(j, M.code[j] * H.pas); M.lacher(); vrai(!M.a.pose[j], 'gorges hors ordre'); } for (let y = 0; y <= 48; y++) { M.pousser(i, y); if (M.a.pose[i]) break; } M.lacher(); vivre(M, 0.3); vrai(M.a.nombre() === k + 1, `gorges ${g} accroche`); if (k < 3) vrai(!M.ouverte, 'gorges tôt'); }
+  for (let k = 0; k < 5; k++) { const i = M.a.coince(); const j = (i + 1) % 5; if (!M.a.pose[j]) { M.pousser(j, M.code[j] * H.pas); M.lacher(); vrai(!M.a.pose[j], 'gorges hors ordre'); } for (let y = 0; y <= 48; y++) { M.pousser(i, y); if (M.a.pose[i]) break; } M.lacher(); vivre(M, 0.3); vrai(M.a.nombre() === k + 1, `gorges ${g} accroche`); if (k < 4) vrai(!M.ouverte, 'gorges tôt'); }
   vivre(M, 3); vrai(M.ouverte, `gorges ${g} au doigt ${M.pene}`);
 }
 

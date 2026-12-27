@@ -24,7 +24,7 @@ const accroches = (n, cibles, tol, r) => { const A = { ordre: melange(n, r), pos
   A.tout = () => A.pose.every(Boolean); A.nombre = () => A.pose.filter(Boolean).length; return A; };
 
 /* ---- 1. goupilles ---- */
-const G = Q.G = { n: 5, x: [-104, -52, 0, 52, 104], pas: 9, haut: -30, bas: -92, avant: -150, bout: 150, tol: 2, ld: 40, sommet: 150, course: 300, jeu: 0.035 };
+const G = Q.G = { n: 5, x: [-104, -52, 0, 52, 104], pas: 9, haut: -30, bas: -92, avant: -150, bout: 150, tol: 2, ld: 40, sommet: 184, course: 300, jeu: 0.035 };
 /* le dessus d'une clé, à l'abscisse u (clé à fond) : une ébauche limée cran par cran, pentes à 45 degrés */
 Q.profil = (coups, u) => { let y = G.haut; for (let j = 0; j < G.n; j++) y = Math.min(y, G.haut - coups[j] * G.pas + Math.max(0, Math.abs(u - G.x[j]) - 7)); return Math.max(G.bas + 4, Math.min(y, G.bas + 14 + (G.bout - u) * 1.15)); };
 Q.goupilles = (n) => { const r = graine(n * 7919 + 1); let code; do code = G.x.map(() => Math.floor(r() * 5)); while (new Set(code).size < 3);
@@ -53,7 +53,7 @@ Q.goupilles = (n) => { const r = graine(n * 7919 + 1); let code; do code = G.x.m
   return L; };
 
 /* ---- 2. cadenas à combinaison ---- */
-const C = Q.C = { n: 4, x: [-198, -66, 66, 198], cran: T / 10, prof: 18, faux: 7 };
+const C = Q.C = { n: 4, x: [-300, -100, 100, 300], cran: T / 10, prof: 18, faux: 7 };
 Q.cadenas = (n) => { const r = graine(n * 104729 + 3), code = C.x.map(() => Math.floor(r() * 10)), faux = code.map((c) => (c + 2 + Math.floor(r() * 7)) % 10);
   const L = { code, faux, roue: [0, 0, 0, 0], vers: [0, 0, 0, 0], tenu: -1, tire: false, anse: 0, barre: 0, ouverte: false, voile: false };
   do for (let i = 0; i < 4; i++) L.roue[i] = L.vers[i] = -Math.floor(r() * 10) * C.cran; while (L.roue.every((a, i) => modu(Math.round(-a / C.cran), 10) === code[i]));
@@ -72,13 +72,13 @@ Q.cadenas = (n) => { const r = graine(n * 104729 + 3), code = C.x.map(() => Math
   return L; };
 
 /* ---- 3. serrure à gorges ---- */
-const H = Q.H = { n: 4, K: [0, -55], rb: 70, pas: 10, tol: 3, pivot: [185, 112], ys: 72, xs: 62, xg: 30, course: 80, arc: 0.37 };
+const H = Q.H = { n: 5, K: [0, -55], rb: 70, pas: 10, tol: 3, pivot: [185, 112], ys: 72, xs: 62, xg: 30, course: 80, arc: 0.37 };
 H.angleDe = (lev) => lev / (H.pivot[0] - H.K[0]); // rotation d'une gorge soulevée de lev au droit de la clé
 H.auStump = (lev) => H.angleDe(lev) * (H.pivot[0] - H.xg);
-Q.gorges = (n) => { const r = graine(n * 15485863 + 5); let code; do code = [0, 1, 2, 3].map(() => 1 + Math.floor(r() * 4)); while (new Set(code).size < 3);
-  const bonne = Math.floor(r() * 3), cles = []; for (let k = 0; k < 3; k++) { let c; do c = [0, 1, 2, 3].map(() => 1 + Math.floor(r() * 4)); while (c.join() === code.join() || cles.some((d) => d.join() === c.join())); cles.push(k === bonne ? code.slice() : c); }
-  const L = { code, cles, bonne, cle: -1, entree: 0, entreeVers: 0, angle: -PI, angleVers: -PI, pene: 0, lev: [0, 0, 0, 0], doigt: [0, 0, 0, 0], tenu: -1, ouverte: false };
-  L.a = accroches(4, code.map((c) => c * H.pas), H.tol, r);
+Q.gorges = (n) => { const r = graine(n * 15485863 + 5); let code; do code = [0, 1, 2, 3, 4].map(() => 1 + Math.floor(r() * 4)); while (new Set(code).size < 3);
+  const bonne = Math.floor(r() * 3), cles = []; for (let k = 0; k < 3; k++) { let c; do c = [0, 1, 2, 3, 4].map(() => 1 + Math.floor(r() * 4)); while (c.join() === code.join() || cles.some((d) => d.join() === c.join())); cles.push(k === bonne ? code.slice() : c); }
+  const L = { code, cles, bonne, cle: -1, entree: 0, entreeVers: 0, angle: -PI, angleVers: -PI, pene: 0, lev: [0, 0, 0, 0, 0], doigt: [0, 0, 0, 0, 0], tenu: -1, ouverte: false };
+  L.a = accroches(5, code.map((c) => c * H.pas), H.tol, r);
   /* levée d'une gorge par le panneton : constante tant que la clé passe sous son ventre, centré sur elle */
   L.levee = (k, angle) => k * H.pas * (1 - lisse(H.arc + 0.08, H.arc + 0.5, Math.abs(ecartAngle(angle))));
   L.passe = (coups) => coups.every((c, i) => Math.abs(H.auStump(c * H.pas) - H.auStump(code[i] * H.pas)) <= H.tol);
@@ -96,7 +96,7 @@ Q.gorges = (n) => { const r = graine(n * 15485863 + 5); let code; do code = [0, 
       if (bon) { const s = borne((L.angle + H.arc) / (2 * H.arc), 0, 1); const dans = Math.abs(L.angle) <= H.arc + 0.05 || Math.abs(a0) <= H.arc + 0.05; if (dans) { const p0 = L.pene; L.pene = s; if ((p0 < 1 && s >= 1) || (p0 > 0 && s <= 0)) son('pene', 0.8, 0.7); else if (p0 !== s) son('frottement', 0.5, 0.5); } } }
     else if (L.a.tension) { const b = L.a.tout() ? 1 : 0.012 * L.a.nombre(), p0 = L.pene; L.pene = vers(p0, b, dt * 0.8); if (p0 < 1 && L.pene >= 1) son('pene', 0.8, 0.7); }
     else if (L.pene < 0.2) L.pene = vers(L.pene, 0, dt);
-    for (let i = 0; i < 4; i++) { const a0 = L.lev[i]; let b = 0; if (L.entree > 0.999) b = L.levee(L.cles[L.cle][i], L.angle); else if (L.a.pose[i]) b = L.code[i] * H.pas; else if (L.a.trop === i) b = Math.max(L.doigt[i], L.code[i] * H.pas + 5); else b = L.tenu === i ? L.doigt[i] : 0; if (L.pene > 0.05 && L.pene < 0.95) b = L.code[i] * H.pas; L.lev[i] = vers(a0, b, dt * 200); if (!L.a.tension && a0 > 3 && L.lev[i] <= 0.01) son('retombee', 0.25, 0.9 + i * 0.1); }
+    for (let i = 0; i < 5; i++) { const a0 = L.lev[i]; let b = 0; if (L.entree > 0.999) b = L.levee(L.cles[L.cle][i], L.angle); else if (L.a.pose[i]) b = L.code[i] * H.pas; else if (L.a.trop === i) b = Math.max(L.doigt[i], L.code[i] * H.pas + 5); else b = L.tenu === i ? L.doigt[i] : 0; if (L.pene > 0.05 && L.pene < 0.95) b = L.code[i] * H.pas; L.lev[i] = vers(a0, b, dt * 200); if (!L.a.tension && a0 > 3 && L.lev[i] <= 0.01) son('retombee', 0.25, 0.9 + i * 0.1); }
     const o = L.pene > 0.999; if (!o && L.pene < 0.01) L.ouverte = false; else if (o) L.ouverte = true; };
   L.refermer = () => { L.a.tendre(false); L.pene = 0; L.ouverte = false; L.angle = L.angleVers = -PI; };
   return L; };
@@ -160,6 +160,20 @@ const boudin = (M, x, y, z, r, h, tours, fil, fin) => { const k = fin > 1 ? 16 :
 const CH = ['00 20 24 04 00', '03 14 10', '03 04 24 23 00 20', '04 24 12 21 20 00', '14 01 21|13 10', '24 04 02 12 21 20 00', '24 04 00 20 22 02', '04 24 10', '00 20 24 04 00|02 22', '22 02 04 24 20 00'].map((s) => s.split('|').map((t) => t.split(' ').map((p) => [+p[0] - 1, +p[1] - 2])));
 const chiffre = (M, d, place, taille, fil, fin) => { for (const t of CH[d]) { const L = []; t.forEach((p, i) => { if (i) { const a = t[i - 1]; for (let k = 1; k <= 3; k++) L.push(place((a[0] + (p[0] - a[0]) * k / 3) * taille / 4, (a[1] + (p[1] - a[1]) * k / 3) * taille / 4)); } else L.push(place(p[0] * taille / 4, p[1] * taille / 4)); }); F.tube(M, L, fil, fin > 1 ? 6 : 4, false, 1); } };
 
+/* surface tournée autour d'un axe parallèle à x (hauteur yc, z = 0), entre deux angles : y = yc + r·sin a, z = r·cos a ; profil [x, r, usure] ;
+   les deux tranches de la coupe (jusqu'au rayon ri) sont polies */
+const secteur = (M, yc, profil, ri, a0, a1, fin, mm) => { const n = fin > 1 ? 40 : fin ? 22 : 12; mat(M, mm, 'trait');
+  for (let j = 0; j < profil.length - 1; j++) { const [x0, r0, u0] = profil[j], [x1, r1, u1] = profil[j + 1], l = Math.hypot(x1 - x0, r1 - r0) || 1, nx = -(r1 - r0) / l, nr = (x1 - x0) / l, d = M.n;
+    for (let i = 0; i <= n; i++) { const a = a0 + (a1 - a0) * i / n, sa = Math.sin(a), ca = Math.cos(a); M.s(x0, yc + r0 * sa, r0 * ca, nx, nr * sa, nr * ca, u0 || 0, 1, 0, 0); M.s(x1, yc + r1 * sa, r1 * ca, nx, nr * sa, nr * ca, u1 || 0, 1, 0, 0); }
+    for (let i = 0; i < n; i++) { const u = d + i * 2; M.t(u, u + 1, u + 3); M.t(u, u + 3, u + 2); } }
+  mat(M, mm, 'poli'); for (const [a, s] of [[a0, -1], [a1, 1]]) { const sa = Math.sin(a), ca = Math.cos(a); for (let j = 0; j < profil.length - 1; j++) { const [x0, r0] = profil[j], [x1, r1] = profil[j + 1], d = M.n; for (const [x, r] of [[x0, ri], [x0, r0], [x1, r1], [x1, ri]]) M.s(x, yc + r * sa, r * ca, 0, s * ca, -s * sa, 0.25, 1, 0, 0); M.t(d, d + 1, d + 2); M.t(d, d + 2, d + 3); } } };
+/* le socle : la même famille sous chaque objet (noyer mouluré, filet et pieds de laiton) */
+const socle = (Sc, x0, x1, y) => Sc.ajoute('socle', -0.4, (M, fin) => { mat(M, 'noyer', 'poli'); plaque(M, [rond(x0, y - 34, x1, y, 7)], -96, 84, 8, fin); plaque(M, [rond(x0 - 14, y - 50, x1 + 14, y - 34, 6)], -108, 96, 5, fin);
+  mat(M, 'laiton', 'poli'); plaque(M, [rect(x0 + 10, y - 27, x1 - 10, y - 21)], 84, 87, 1.5, fin); for (const x of [x0 + 24, x1 - 24]) F.vers(M, F.debout(x, y - 76, 50), () => F.revolution(M, [[0, 26, 0], [17, 25, 0], [21, 17, 1], [15, 10, -0.6], [24, 3, 0.5], [22, 0, 0], [0, 0, 0]], seg(fin, 40))); });
+/* une ferrure d'angle : laiton chantourné, émail bleu à étoile d'or, comme sous les arches de la grande horloge ; (sx, sy) vers l'intérieur */
+const ferrure = (M, x, y, sx, sy, t, z0, z1, fin) => { const q = (u, v) => [x + sx * u * t, y + sy * v * t], bord = (pts) => { const o = F.lisser(pts.map(([u, v]) => q(u, v)), fin > 1 ? 7 : 3); return F.aire(o) < 0 ? o.reverse() : o; };
+  mat(M, 'laiton', 'poli'); plaque(M, [bord([[0, 0], [0.55, 0], [1, 0], [0.92, 0.14], [0.68, 0.15], [0.42, 0.24], [0.24, 0.42], [0.15, 0.68], [0.14, 0.92], [0, 1], [0, 0.55], [0, 0]])], z0, z1, 3, fin);
+  mat(M, 'email-nuit', 'poli'); plaque(M, [[q(0.05, 0.05), q(0.42, 0.06), q(0.2, 0.2), q(0.06, 0.42)]], z1, z1 + 1.5, 0.8, fin); mat(M, 'or', 'poli'); const c = q(0.16, 0.16); F.facettes(M, F.etoile(c[0], c[1], t * 0.075, 8, 0.35), c[0], c[1], z1 + 2, t * 0.03); for (const [u, v] of [[0.7, 0.07], [0.07, 0.7]]) { const k = q(u, v); vis(M, k[0], k[1], z1, t * 0.045, fin); } };
 /* ---- une pièce de scène : dessin(M, fin) en coordonnées de la scène (ou autour de l'origine si « local ») ; pose() rend sa matrice ---- */
 const scene = () => { const Sc = { pieces: [] }; Sc.ajoute = (id, couche, dessin, pose, local) => { const M = F.maille(); dessin(M, 0); const g = [1e9, 1e9, 1e9, -1e9, -1e9, -1e9]; for (let i = 0; i < M.P.length; i += 3) for (let k = 0; k < 3; k++) { g[k] = Math.min(g[k], M.P[i + k]); g[k + 3] = Math.max(g[k + 3], M.P[i + k]); }
     const c = local ? [0, 0, 0] : [(g[0] + g[3]) / 2, (g[1] + g[4]) / 2, (g[2] + g[5]) / 2], R = Math.max(8, Math.hypot(g[3] - g[0], g[4] - g[1]) / 2);
@@ -167,83 +181,108 @@ const scene = () => { const Sc = { pieces: [] }; Sc.ajoute = (id, couche, dessin
 F.surmesure = (M, o, fin) => o.dessin(M, fin);
 const CACHE = ech(0, 0, 0);
 
-/* ================= goupilles ================= */
-const sG = (L) => { const Sc = scene(), A = -66; // axe du barillet
-  const plug = () => autour(0, A, 0, rx(L.angle)), murs = (x0, x1) => { const o = []; let a = x0; for (const x of G.x) { o.push([a, x - 17]); a = x + 17; } o.push([a, x1]); return o; };
-  Sc.ajoute('fond', -1.6, (M, fin) => { mat(M, 'bronze', 'geneve'); plaque(M, [rond(-152, 2, 184, 196, 16)], -66, -38, 4, fin); plaque(M, [rond(-152, -196, 184, -134, 14)], -66, -38, 4, fin); plaque(M, [rect(162, -134, 184, 2)], -66, -38, 3, fin); });
-  Sc.ajoute('corps', -0.6, (M, fin) => { mat(M, 'laiton', 'trait'); const p = [[-148, 1]]; for (const x of G.x) p.push([x - 17, 1], [x - 17, G.sommet], [x + 17, G.sommet], [x + 17, 1]); p.push([162, 1], [162, -134], [180, -134], [180, 190], [-148, 190]); plaque(M, [p], -38, -6, 3.5, fin); plaque(M, [rect(-148, -190, 180, -134)], -38, -6, 3.5, fin);
-    for (const x of G.x) { mat(M, 'acier', 'rond'); cylZ(M, x, 170, 12, -8, 2, fin); F.vis(M, x, 170, 2, 10, fin, 0.4 + x); } for (const [x, y] of [[-132, 172], [164, 172], [-132, -168], [164, -168]]) vis(M, x, y, -6, 9, fin); });
-  Sc.ajoute('barillet-dos', -1.1, (M, fin) => { mat(M, 'laiton-vieux', 'trait'); /* demi-cylindre arrière, couché le long de x */ const n = fin ? 24 : 10, R = 65; for (const [x0, x1, rr, c] of [[-150, -140, R + 7, 1], [-140, 150, R, 0], [150, 160, R - 14, 1]]) { const d = M.n; for (let i = 0; i <= n; i++) { const t = -PI / 2 + PI * i / n, yy = Math.sin(t) * rr, zz = -Math.cos(t) * rr - 8; M.s(x0, A + yy, zz, 0, Math.sin(t), -Math.cos(t), c, 1, 0, 0); M.s(x1, A + yy, zz, 0, Math.sin(t), -Math.cos(t), c, 1, 0, 0); } for (let i = 0; i < n; i++) { const u = d + i * 2; M.t(u, u + 2, u + 3); M.t(u, u + 3, u + 1); }
-      for (const [x, s] of [[x0, -1], [x1, 1]]) { const q = M.n; M.s(x, A, -8, s, 0, 0, 0, 0, 1, 0); for (let i = 0; i <= n; i++) { const t = -PI / 2 + PI * i / n; M.s(x, A + Math.sin(t) * rr, -Math.cos(t) * rr - 8, s, 0, 0, 0.3, 0, 1, 0); } for (let i = 0; i < n; i++) M.t(q, q + 1 + i, q + 2 + i); } } }, plug);
-  Sc.ajoute('barillet', 0, (M, fin) => { mat(M, 'laiton', 'satin'); for (const [a, b] of murs(-148, 156)) plaque(M, [rect(a, -96, b, -1.5)], -30, -8, 2.5, fin); plaque(M, [rect(-148, -130, 156, -95)], -30, -8, 3, fin); mat(M, 'acier', 'poli'); cylX(M, A, -20, 16, 156, 196, fin); }, plug);
-  const Hr = 190 - 44; // ressorts : hauteur de chambre libre
+/* ================= goupilles : un cylindre coupé en deux ================= */
+const sG = (L) => { const Sc = scene(), A = -66, HS = G.sommet; // axe du barillet
+  const plug = () => autour(0, A, 0, rx(-L.angle)), murs = (x0, x1) => { const o = []; let a = x0; for (const x of G.x) { o.push([a, x - 17]); a = x + 17; } o.push([a, x1]); return o; };
+  /* le corps fixe : moitié arrière ronde, quart avant sous le barillet, deux colliers ronds aux bouts, chapeau rond au-dessus des ressorts */
+  Sc.ajoute('corps-rond', -1.2, (M, fin) => { secteur(M, A, [[-148, 78, 0], [-142, 84, 1], [154, 84, 1], [160, 78, 0]], 67, PI / 2, 2 * PI - 0.85, fin, 'laiton'); });
+  Sc.ajoute('rosette', -0.2, (M, fin) => { mat(M, 'laiton', 'poli'); F.vers(M, [0, 0, -1, 0, 1, 0, 1, 0, 0, 0, A, 0], () => F.revolution(M, [[44, -162, 0], [50, -168, 1], [62, -169, 0.6], [70, -163, -0.6], [82, -164, 1], [94, -160, 1], [96, -152, 0], [90, -146, 0.8], [66, -145, 0]], seg(fin, 72))); });
+  Sc.ajoute('fond-de-course', -0.2, (M, fin) => { mat(M, 'laiton', 'poli'); F.vers(M, [0, 0, -1, 0, 1, 0, 1, 0, 0, 0, A, 0], () => F.revolution(M, [[20, 158, 0], [86, 158, 0], [93, 163, 1], [93, 172, 0.6], [84, 176, -0.6], [80, 182, 1], [44, 184, 0], [34, 190, 1], [20, 190, 0]], seg(fin, 72))); });
+  Sc.ajoute('fond', -1.6, (M, fin) => { mat(M, 'laiton', 'trait'); plaque(M, [rond(-150, 2, 164, HS + 26, 20)], -54, -34, 6, fin); });
+  Sc.ajoute('corps', -0.6, (M, fin) => { mat(M, 'laiton', 'poli'); const q = [[-146, 1]]; for (const x of G.x) q.push([x - 17, 1], [x - 17, HS], [x + 17, HS], [x + 17, 1]); q.push([160, 1], [160, HS + 26], [-146, HS + 26]); plaque(M, [q], -34, -6, 4, fin);
+    for (const x of G.x) { mat(M, 'acier', 'rond'); cylZ(M, x, HS + 13, 10, -8, 0, fin); F.vis(M, x, HS + 13, 0, 8, fin, 0.4 + x); } });
+  Sc.ajoute('rondeurs', -0.3, (M, fin) => { mat(M, 'laiton', 'trait'); for (const x of [-148, 162]) cylY(M, x, -24, 17, 0, HS + 28, fin, 5); mat(M, 'laiton', 'poli'); cylX(M, HS + 36, -24, 24, -160, 174, fin, 12); mat(M, 'or', 'poli'); for (const x of [-112, 126]) cylX(M, HS + 36, -24, 26, x, x + 9, fin, 3); });
+  /* le barillet : un vrai cylindre ; la coupe (polie) montre les chambres, le reste (brossé) le fait voir rond quand il tourne */
+  Sc.ajoute('barillet-rond', 0.3, (M, fin) => { secteur(M, A, [[-146, 58, 0], [-140, 64, 1], [150, 64, 1], [156, 58, 0]], 20, PI / 2, 2 * PI - 0.49, fin, 'laiton'); mat(M, 'or', 'poli'); const g = 2 * PI - 0.95; for (const x of G.x) { const l = []; for (let k = 0; k <= 24; k++) { const a = T * k / 24, da = Math.sin(a) * 9 / 64; l.push([x + Math.cos(a) * 9, A + 65 * Math.sin(g + da), 65 * Math.cos(g + da)]); } F.tube(M, l, 1.8, 6, false); } }, plug);
+  Sc.ajoute('barillet', 0, (M, fin) => { mat(M, 'laiton', 'poli'); for (const [a, b] of murs(-146, 156)) plaque(M, [rect(a, -96, b, -1.5)], -28, -8, 2.5, fin); plaque(M, [rect(-146, -124, 156, -95)], -28, -8, 3, fin); mat(M, 'acier', 'poli'); cylX(M, A, 0, 16, 150, 204, fin); }, plug);
+  const Hr = HS - 37;
   G.x.forEach((x, i) => { const haut = () => Math.max(L.pied(i) + L.lk[i], L.a.pose[i] ? 1.5 : -200), tourne = () => L.angle > 0.06;
-    const pointe = (M, fin) => { mat(M, i % 2 ? 'or' : 'laiton', 'poli'); const l = L.lk[i]; F.vers(M, F.debout(x, 0, 0), () => F.revolution(M, [[0, l, 0], [13, l, 0], [15, l - 2.5, 1], [15, 13, 0], [14, 11, 0.8], [6, 1.5, 0.4], [0, 0, 0]], seg(fin, 40))); };
-    Sc.ajoute('pointe-' + i, 0.5, pointe, () => mul(plug(), tr(0, tourne() ? -L.lk[i] : L.pied(i), 0)));
-    Sc.ajoute('contre-' + i, 0.5, (M, fin) => { mat(M, 'acier', 'poli'); F.vers(M, F.debout(x, 0, 0), () => F.revolution(M, [[0, G.ld, 0], [12, G.ld, 0], [15, G.ld - 3, 1], [15, 3, 0], [12, 0, 1], [0, 0, 0]], seg(fin, 40))); }, () => tr(0, Math.max(tourne() ? 1.5 : haut(), -100), 0));
-    Sc.ajoute('ressort-' + i, 0.5, (M, fin) => { mat(M, 'acier', 'poli'); boudin(M, x, 0, 0, 11, Hr, 9, 2.4, fin); }, () => { const b = Math.min(G.sommet - 12, (tourne() ? 1.5 : haut()) + G.ld); return autour(x, 0, 0, mul(tr(0, b, 0), ech(1, (G.sommet - b) / Hr, 1))); }); });
-  /* le pêne : une coulisse que mène le maneton du bout du barillet (il descend de 55·sin de l'angle) */
-  Sc.ajoute('maneton', 0.7, (M, fin) => { mat(M, 'acier', 'rond'); cylX(M, A, -20, 24, 188, 204, fin); plaque(M, [rond(190, A - 9, 212, A + 9, 4)], -26, 44, 2, fin); cylX(M, A, 40, 8, 202, 238, fin); }, plug);
-  Sc.ajoute('pene', 0.3, (M, fin) => { mat(M, 'acier', 'trait'); plaque(M, [rect(218, -128, 262, 170)], 8, 30, 4, fin); mat(M, 'laiton-vieux', 'satin'); plaque(M, [rect(208, A - 26, 274, A - 11)], 28, 50, 2.5, fin); plaque(M, [rect(208, A + 11, 274, A + 26)], 28, 50, 2.5, fin); }, () => tr(0, -55 * Math.sin(L.angle), 0));
-  Sc.ajoute('platine', -1.3, (M, fin) => { mat(M, 'bronze', 'perle'); plaque(M, [rond(174, -196, 296, 216, 18)], -58, -40, 5, fin); mat(M, 'acier', 'rond'); for (const y of [-176, 196]) vis(M, 280, y, -40, 9, fin); });
-  Sc.ajoute('gache', -0.3, (M, fin) => { mat(M, 'bronze', 'trait'); plaque(M, [[[198, 122], [216, 122], [216, 182], [264, 182], [264, 122], [282, 122], [282, 202], [198, 202]]], -10, 34, 4, fin); for (const x of [206, 264]) { plaque(M, [rect(x, -124, x + 10, -92)], -40, 34, 2, fin); plaque(M, [rect(x, 66, x + 10, 98)], -40, 34, 2, fin); } });
-  Sc.ajoute('doigt-tension', 0.9, (M, fin) => { mat(M, 'rubis', 'poli'); cylZ(M, 172, -168, 13, -8, 14, fin); mat(M, 'or', 'rond'); F.revolution(M, [[14, -6, 0], [20, -2, 1], [14, 4, 0]], seg(fin, 40), { x: 172, y: -168 }); }, () => (L.a.tension ? autour(172, -168, 0, ech(1.2, 1.2, 1.5)) : tr(0, 0, 0)));
-  /* les clés : la clé choisie, et le trousseau en bas */
-  const cle = (M, fin, coups) => { mat(M, 'or', 'trait'); const x0 = -158, pts = []; pts.push([x0, G.bas + 2], [G.bout - 14, G.bas + 2], [G.bout, G.bas + 14]); for (let u = G.bout - 2; u > -146; u -= fin ? 3 : 6) pts.push([u, Q.profil(coups, u)]); pts.push([-146, G.haut], [x0, G.haut]); plaque(M, [pts], -7, 7, 2.2, fin);
-    mat(M, 'laiton-vieux', 'geneve'); plaque(M, [rond(-170, G.bas - 8, -156, G.haut + 8, 4)], -10, 10, 3, fin); plaque(M, [cercle(-236, A, 70, fin ? 56 : 24), trou(-254, A, 24)], -9, 9, 4, fin); mat(M, 'or', 'rond'); F.revolution(M, [[24, 9, 0], [30, 12, 1], [36, 9, 0]], seg(fin, 48), { x: -254, y: A }); mat(M, 'or', 'trait'); cylX(M, A - 16, 6, 2.6, -150, G.bout - 24, fin); };
+    Sc.ajoute('pointe-' + i, 0.5, (M, fin) => { mat(M, i % 2 ? 'acier' : 'laiton', 'poli'); const l = L.lk[i]; F.vers(M, F.debout(x, 0, 0), () => F.revolution(M, [[0, l, 0], [13, l, 0], [15, l - 2.5, 1], [15, 19, 0], [14.2, 14, 0], [12, 8.5, 0], [8.5, 3.8, 0.4], [4, 0.9, 0.6], [0, 0, 0]], seg(fin, 40), { vif: 0.3 })); }, () => mul(plug(), tr(0, tourne() ? -L.lk[i] : L.pied(i), 0)));
+    Sc.ajoute('contre-' + i, 0.5, (M, fin) => { mat(M, i % 2 ? 'laiton' : 'acier', 'poli'); F.vers(M, F.debout(x, 0, 0), () => F.revolution(M, [[0, G.ld, 0], [8, G.ld - 1.5, 0], [13, G.ld - 6, 0.6], [15, G.ld - 11, 0], [15, 3, 0], [12, 0, 1], [0, 0, 0]], seg(fin, 40), { vif: 0.3 })); }, () => tr(0, Math.max(tourne() ? 1.5 : haut(), -100), 0));
+    Sc.ajoute('ressort-' + i, 0.5, (M, fin) => { mat(M, 'acier', 'poli'); boudin(M, x, 0, 0, 11, Hr, 10, 2.4, fin); }, () => { const b = Math.min(HS - 12, (tourne() ? 1.5 : haut()) + G.ld - 7); return autour(x, 0, 0, mul(tr(0, b, 0), ech(1, (HS - b) / Hr, 1))); }); });
+  /* le pêne : une coulisse que mène le maneton du bout du barillet */
+  Sc.ajoute('maneton', 0.7, (M, fin) => { mat(M, 'acier', 'rond'); cylX(M, A, 0, 22, 192, 206, fin); plaque(M, [rond(194, A - 9, 214, A + 9, 4)], -50, 6, 2, fin); cylX(M, A, -44, 8, 206, 240, fin); }, plug);
+  Sc.ajoute('pene', -0.7, (M, fin) => { mat(M, 'acier', 'poli'); plaque(M, [rond(222, -116, 262, 188, 8)], -34, -16, 5, fin); mat(M, 'laiton', 'poli'); plaque(M, [rect(212, A - 26, 272, A - 11)], -54, -34, 2.5, fin); plaque(M, [rect(212, A + 11, 272, A + 26)], -54, -34, 2.5, fin); }, () => tr(0, -55 * Math.sin(L.angle), 0));
+  Sc.ajoute('platine', -1.5, (M, fin) => { mat(M, 'laiton', 'poli'); plaque(M, [rond(176, -150, 296, 228, 34)], -74, -58, 6, fin); mat(M, 'acier', 'rond'); for (const y of [-126, 206]) vis(M, 274, y, -58, 10, fin); });
+  Sc.ajoute('gache', -0.9, (M, fin) => { mat(M, 'laiton', 'poli'); plaque(M, [[[204, 136], [220, 136], [220, 196], [264, 196], [264, 136], [280, 136], [280, 214], [204, 214]]], -58, -6, 4, fin); for (const x of [210, 264]) { plaque(M, [rect(x, -102, x + 10, -74)], -58, -8, 2, fin); plaque(M, [rect(x, 80, x + 10, 110)], -58, -8, 2, fin); } });
+  Sc.ajoute('doigt-tension', 0.9, (M, fin) => { mat(M, 'rubis', 'poli'); cylZ(M, 250, -122, 13, -58, -20, fin); mat(M, 'or', 'rond'); F.revolution(M, [[14, -34, 0], [20, -30, 1], [14, -24, 0]], seg(fin, 40), { x: 250, y: -122 }); }, () => (L.a.tension ? autour(250, -122, -58, ech(1.25, 1.25, 1.4)) : tr(0, 0, 0)));
+  /* les clés : laiton poli, anneau galbé et percé, gravure, taillage net */
+  const cle = (M, fin, coups) => { mat(M, 'laiton', 'poli'); const x0 = -158, pts = [[x0, G.bas + 2], [G.bout - 14, G.bas + 2], [G.bout, G.bas + 14]]; for (let u = G.bout - 1; u > -146; u -= fin > 1 ? 1.5 : 3) pts.push([u, Q.profil(coups, u)]); pts.push([-146, G.haut], [x0, G.haut]); plaque(M, [pts], -7, 7, 3, fin);
+    mat(M, 'or', 'poli'); cylX(M, A - 15, 6.5, 2.4, -146, G.bout - 30, fin); cylX(M, A - 7, 6.5, 1.2, -146, G.bout - 50, fin);
+    mat(M, 'laiton', 'poli'); plaque(M, [rond(-172, G.bas - 8, -156, G.haut + 8, 6)], -11, 11, 4, fin);
+    const bx = -238, gal = (k, a) => k * (1 + 0.075 * Math.cos(4 * a)), tour = (k, z, n) => { const o = []; for (let i = 0; i <= n; i++) { const a = T * i / n; o.push([bx + Math.cos(a) * gal(k, a), A + Math.sin(a) * gal(k, a), z]); } return o; }, nb = fin > 1 ? 96 : fin ? 56 : 28;
+    plaque(M, [tour(68, 0, nb).slice(0, -1).map((q) => [q[0], q[1]]), trou(bx - 6, A, 27, fin ? 40 : 20), trou(bx + 41, A, 8), trou(bx - 6, A + 45, 6.5), trou(bx - 6, A - 45, 6.5)], -8, 8, 5, fin);
+    F.tube(M, tour(61, 8, nb), 4.5, fin > 1 ? 12 : 6, false); mat(M, 'or', 'poli'); const c = []; for (let i = 0; i <= 40; i++) { const a = T * i / 40; c.push([bx - 6 + Math.cos(a) * 34, A + Math.sin(a) * 34, 8]); } F.tube(M, c, 2.6, 8, false); };
   if (L.cle >= 0) Sc.ajoute('cle', 0.2, (M, fin) => cle(M, fin, L.cles[L.cle]), () => mul(plug(), tr(-(1 - L.ins) * G.course, 0, 0)));
-  S.trousseau = []; for (let k = 0; k < 5; k++) { const x = -430 + k * 160, y = -262; S.trousseau.push([x, y]); Sc.ajoute('trousseau-' + k, 0, (M, fin) => { const n = M.n; cle(M, fin, L.cles[k]); for (let i = n; i < M.n; i++) { M.P[i * 3] = x + (M.P[i * 3] + 85) * 0.34; M.P[i * 3 + 1] = y + (M.P[i * 3 + 1] - A) * 0.44; M.P[i * 3 + 2] *= 0.5; } }, () => (L.cle === k ? tr(0, -14, 0) : tr(0, 0, 0))); }
-  Sc.cadre = { x: -155, y: -84, l: 940, h: 610, z: -20, az: -0.2, el: 0.1 }; return Sc; };
+  S.trousseau = []; for (let k = 0; k < 5; k++) { const x = k < 3 ? -566 + k * 164 : -484 + (k - 3) * 164, y = k < 3 ? -178 : -246; S.trousseau.push([x, y]); Sc.ajoute('trousseau-' + k, 0, (M, fin) => { const n = M.n; cle(M, fin, L.cles[k]); for (let i = n; i < M.n; i++) { M.P[i * 3] = x + (M.P[i * 3] + 80) * 0.33; M.P[i * 3 + 1] = y + (M.P[i * 3 + 1] - A) * 0.42; M.P[i * 3 + 2] *= 0.5; } }, () => (L.cle === k ? tr(0, 0, 22) : tr(0, 0, 0))); }
+  socle(Sc, -150, 290, -200);
+  Sc.ajoute('pied', -0.5, (M, fin) => { mat(M, 'laiton', 'poli'); for (const x of [-96, 110]) plaque(M, [[[x - 34, -200], [x + 34, -200], [x + 22, -140], [x - 22, -140]]], -60, -20, 6, fin); });
+  Sc.boites = [[-642, -272, -20, -150, 40, 12], [-150, -276, -100, 300, 256, 90], [-600, -275, -20, -60, -150, 10]];
+  return Sc; };
 
-/* ================= cadenas ================= */
-const sC = (L) => { const Sc = scene(), R = 62, rc = 40;
-  Sc.ajoute('boitier-dos', -1.6, (M, fin) => { mat(M, 'bronze', 'perle'); plaque(M, [rond(-290, -190, 290, 90, 46, 10)], -62, -38, 7, fin); });
-  Sc.ajoute('boitier-cadre', 0.1, (M, fin) => { mat(M, 'laiton-vieux', 'trait'); plaque(M, [rond(-300, -200, 300, 100, 52, 10), rond(-272, -172, 272, 74, 28, 10).reverse()], -38, 30, 7, fin); mat(M, 'acier', 'rond'); for (const [x, y] of [[-276, -176], [276, -176], [-276, 76], [276, 76]]) vis(M, x, y, 30, 13, fin); });
-  for (const s of [-1, 1]) Sc.ajoute('guide' + s, -0.4, (M, fin) => { mat(M, 'acier', 'trait'); plaque(M, [rect(s * 236 - 30, 66, s * 236 - 19, 128)], -30, 8, 2, fin); plaque(M, [rect(s * 236 + 19, 66, s * 236 + 30, 128)], -30, 8, 2, fin); });
-  Sc.ajoute('anse', -0.5, (M, fin) => { mat(M, 'acier', 'poli'); const l = [[-236, -18, -10]]; for (let y = 20; y <= 150; y += 26) l.push([-236, y, -10]); for (let i = 0; i <= 24; i++) { const a = PI - PI * i / 24; l.push([236 * Math.cos(a), 150 + 118 * Math.sin(a), -10]); } for (let y = 124; y >= 40; y -= 21) l.push([236, y, -10]); F.tube(M, l, 18, fin > 1 ? 28 : fin ? 16 : 8, false);
-      mat(M, 'acier', 'rond'); cylY(M, 236, -10, 11, 2, 42, fin); cylY(M, 236, -10, 18, 26, 40, fin); cylY(M, -236, -10, 24, -30, -18, fin); }, () => tr(0, 6 * L.barre + 78 * lisse(0, 1, L.anse), 0));
+/* ================= cadenas : un vieux ventru à quatre molettes ================= */
+const sC = (L) => { const Sc = scene(), R = 87, rc = 54;
+  const galbe = (k, fin) => { const d = [[0, 148], [200, 150], [356, 146], [414, 108], [446, 30], [450, -70], [424, -170], [350, -246], [210, -292], [0, -306]], p = d.concat(d.slice(1, -1).reverse().map(([x, y]) => [-x, y])); p.push(p[0]); const o = F.lisser(p, fin > 1 ? 9 : fin ? 5 : 3).slice(0, -1).map(([x, y]) => [x * k, (y + 75) * k - 75]); return F.aire(o) < 0 ? o.reverse() : o; };
+  const fil = (M, pts, z, r, fin) => { const l = pts.map(([x, y]) => [x, y, z]); l.push(l[0]); F.tube(M, l, r, fin > 1 ? 10 : 5, false); };
+  Sc.ajoute('boitier-dos', -1.5, (M, fin) => { mat(M, 'laiton', 'perle'); plaque(M, [galbe(0.985, fin)], -66, -42, 9, fin); });
+  Sc.ajoute('boitier-flanc', -0.6, (M, fin) => { mat(M, 'laiton', 'trait'); plaque(M, [galbe(1, fin), galbe(0.94, fin).reverse()], -42, 36, 8, fin); });
+  /* la plaque de face, ajourée et gravée */
+  Sc.ajoute('plaque', 1.9, (M, fin) => { const jours = C.x.map((x) => rond(x - 58, -232, x + 58, -112, 40, fin ? 8 : 4).reverse()); mat(M, 'laiton', 'poli'); plaque(M, [galbe(0.995, fin), ...C.x.map((x) => trou(x, 0, 93, fin ? 72 : 32)), ...jours], 36, 48, 5, fin);
+    mat(M, 'or', 'poli'); fil(M, galbe(0.955, fin), 49, 3.2, fin); for (const x of C.x) { fil(M, cercle(x, 0, 96.5, fin ? 72 : 32), 49, 2.2, fin); fil(M, rond(x - 66, -240, x + 66, -104, 46, fin ? 8 : 4), 49, 2, fin); }
+    for (const x of [-200, 0, 200]) { F.facettes(M, F.etoile(x, 118, 18, 8, 0.36), x, 118, 49, 7); F.facettes(M, F.etoile(x, -104, 15, 6, 0.36), x, -104, 49, 6); for (const s of [-1, 1]) { const l = []; for (let k = 0; k <= 30; k++) { const t = k / 30, a = t * 2.6 * PI, q = 22 * (1 - 0.72 * t); l.push([x + s * (34 + 22 - Math.cos(a) * q), 118 + Math.sin(a) * q * 0.7 * s, 49]); } F.tube(M, l, 2.2, 6, false); } }
+    mat(M, 'acier', 'rond'); for (const [x, y] of [[-396, 70], [396, 70], [-372, -188], [372, -188], [0, -268]]) vis(M, x, y, 48, 15, fin); });
+  for (const s of [-1, 1]) Sc.ajoute('guide' + s, -0.4, (M, fin) => { mat(M, 'laiton', 'poli'); for (const k of [-1, 1]) plaque(M, [rect(s * 332 + k * 46 - 11, 140, s * 332 + k * 46 + 11, 196)], -36, 16, 4, fin); });
+  Sc.ajoute('anse', -0.9, (M, fin) => { mat(M, 'acier', 'poli'); const l = [[-332, -16, -16]]; for (let y = 20; y <= 200; y += 30) l.push([-332, y, -16]); for (let i = 0; i <= 32; i++) { const a = PI - PI * i / 32; l.push([332 * Math.cos(a), 208 + 152 * Math.sin(a), -16]); } for (let y = 184; y >= 92; y -= 23) l.push([332, y, -16]); F.tube(M, l, 34, fin > 1 ? 32 : fin ? 18 : 10, false);
+      mat(M, 'acier', 'rond'); cylY(M, 332, -16, 19, 72, 94, fin); cylY(M, 332, -16, 34, 92, 104, fin); cylY(M, -332, -16, 44, -32, -14, fin); mat(M, 'laiton', 'poli'); for (const x of [-332, 332]) cylY(M, x, -16, 40, 196, 214, fin, 7); }, () => tr(0, 6 * L.barre + 104 * lisse(0, 1, L.anse), 0));
   C.x.forEach((x, i) => { const cam = -15;
-    Sc.ajoute('molette-' + i, 1.6, (M, fin) => { mat(M, 'laiton', 'rond'); const n = fin > 1 ? 8 : 4, z = 40, out = []; for (let k = 0; k < z * n; k++) { const a = T * k / (z * n); out.push([Math.cos(a) * (R + (k % n < n / 2 ? 3.5 : 0)), Math.sin(a) * (R + (k % n < n / 2 ? 3.5 : 0))]); } plaque(M, [out, trou(0, 0, 44, fin ? 56 : 24)], -9, 9, 2, fin);
-        mat(M, 'email-blanc', 'poli'); F.revolution(M, [[45, 9, 0], [46, 12, 1], [59, 12, 0], [60, 9, 0]], seg(fin, 72)); mat(M, 'encre', 'poli'); for (let d = 0; d < 10; d++) { const a = d * C.cran, c = Math.cos(a), s = Math.sin(a); chiffre(M, d, (u, v) => [c * u - s * (52.5 + v), s * u + c * (52.5 + v), 12.6], 12, 1.5, fin); }
-        mat(M, 'acier', 'trait'); for (let k = 0; k < 3; k++) { const a = T * k / 3 + 0.5; F.vers(M, F.tourne(a), () => plaque(M, [rect(-4, rc - 8, 4, 46)], -12, -6, 1, fin)); } },
+    Sc.ajoute('molette-' + i, 1.1, (M, fin) => { mat(M, 'laiton', 'poli'); const n = fin > 1 ? 8 : 4, z = 50, out = []; for (let k = 0; k < z * n; k++) { const a = T * k / (z * n), q = R + (k % n < n / 2 ? 4 : 0); out.push([Math.cos(a) * q, Math.sin(a) * q]); } plaque(M, [out, trou(0, 0, 54, fin ? 64 : 28)], -11, 11, 3, fin);
+        mat(M, 'email-blanc', 'poli'); F.revolution(M, [[55, 11, 0], [57, 15, 1], [83, 15, 0], [85, 11, 0]], seg(fin, 96)); mat(M, 'or', 'poli'); for (const q of [55.5, 84.5]) F.revolution(M, [[q - 2, 14, 0], [q, 17.5, 1], [q + 2, 14, 0]], seg(fin, 72));
+        mat(M, 'email-nuit', 'satin'); for (let d = 0; d < 10; d++) { const a = d * C.cran, c = Math.cos(a), s = Math.sin(a); chiffre(M, d, (u, v) => [c * u - s * (70 + v), s * u + c * (70 + v), 16], 21, 3.3, fin); }
+        mat(M, 'acier', 'trait'); for (let k = 0; k < 3; k++) { const a = T * k / 3 + 0.5; F.vers(M, F.tourne(a), () => plaque(M, [rect(-5, rc - 8, 5, 62)], -13, -7, 1, fin)); } },
       () => mul(tr(x, 0, 20), rz(L.roue[i])), true);
-    /* la came à encoche, derrière la couronne des chiffres : l'encoche regarde en bas quand le bon chiffre est en haut */
-    Sc.ajoute('came-' + i, -0.9, (M, fin) => { mat(M, i % 2 ? 'bronze' : 'acier', 'soleil'); const pts = [], n = 180; for (let k = 0; k < n; k++) { const a = T * k / n, d = (c) => Math.abs(ecartAngle(a - (PI + c * C.cran))); const q = (c, p) => p * (1 - lisse(0.17, 0.27, d(c))); const r = rc - Math.max(q(L.code[i], C.prof), q(L.faux[i], C.faux)); pts.push([-Math.sin(a) * r, Math.cos(a) * r]); } plaque(M, [pts], cam - 9, cam + 9, 2, fin); mat(M, 'acier', 'rond'); cylZ(M, 0, 0, 13, cam - 14, cam + 15, fin); mat(M, 'rubis', 'poli'); cylZ(M, 0, 0, 5, cam + 14, cam + 18, fin); }, () => mul(tr(x, 0, 20), rz(L.roue[i])), true);
-    Sc.ajoute('doigt-' + i, 0.6, (M, fin) => { mat(M, 'acier', 'poli'); plaque(M, [[[x - 6, -44.5], [x, -rc], [x + 6, -44.5], [x + 6, -100], [x - 6, -100]]], 0, 12, 2, fin); plaque(M, [rect(x - 13, -106, x + 13, -98)], -1, 13, 1.5, fin); }, () => tr(0, L.creux(i) + 0 * L.barre, 0));
-    Sc.ajoute('ressort-' + i, 0.6, (M, fin) => { mat(M, 'acier', 'poli'); boudin(M, x, 0, 6, 9, 30, 5, 1.8, fin); }, () => { const a = -138 + 16 * L.barre, b = -106 + L.creux(i); return mul(tr(0, a, 0), ech(1, (b - a) / 30, 1)); });
-    Sc.ajoute('repere-' + i, 1.8, (M, fin) => { mat(M, 'or', 'poli'); plaque(M, [[[x, R + 3], [x + 9, R + 18], [x - 9, R + 18]]], 26, 36, 2, fin); });
-    /* le voile : quatre volets qui cachent les cames, pour n'ouvrir qu'au toucher et à l'oreille */
-    Sc.ajoute('voile-' + i, 2.6, (M, fin) => { mat(M, 'acier', 'soleil'); plaque(M, [cercle(x, 0, 44, fin ? 56 : 24), trou(x, 0, 8)], 33, 40, 2.5, fin); vis(M, x, 0, 40, 9, fin); }, () => (L.voile ? tr(0, 0, 0) : CACHE)); });
-  Sc.ajoute('barre', 0.5, (M, fin) => { mat(M, 'acier', 'trait'); plaque(M, [rect(-258, -160, 232, -136)], -14, 14, 4, fin); plaque(M, [rect(-258, -160, -218, -44)], -14, 4, 3, fin); plaque(M, [rect(-236, -52, -206, -34)], -16, 4, 2, fin); mat(M, 'laiton', 'rond'); for (const x of C.x) cylZ(M, x, -148, 10, 14, 20, fin); }, () => tr(0, 16 * L.barre, 0));
-  Sc.cadre = { x: 0, y: 30, l: 700, h: 680, z: 0, az: -0.16, el: 0.08 }; Sc.vueEclatee = [-0.08, 0.42]; /* vu d'en haut : les cames se détachent au-dessus de leurs molettes */ return Sc; };
+    Sc.ajoute('came-' + i, -0.9, (M, fin) => { mat(M, i % 2 ? 'or' : 'acier', 'soleil'); const pts = [], n = 200; for (let k = 0; k < n; k++) { const a = T * k / n, d = (c) => Math.abs(ecartAngle(a - (PI + c * C.cran))), q = (c, p) => p * (1 - lisse(0.15, 0.24, d(c))), r = rc - Math.max(q(L.code[i], C.prof), q(L.faux[i], C.faux)); pts.push([-Math.sin(a) * r, Math.cos(a) * r]); } plaque(M, [pts], cam - 10, cam + 10, 3, fin); mat(M, 'acier', 'rond'); cylZ(M, 0, 0, 17, cam - 14, cam + 17, fin); mat(M, 'rubis', 'poli'); cylZ(M, 0, 0, 7, cam + 16, cam + 21, fin); }, () => mul(tr(x, 0, 20), rz(L.roue[i])), true);
+    Sc.ajoute('doigt-' + i, 0.6, (M, fin) => { mat(M, 'acier', 'poli'); plaque(M, [[[x - 9, -63], [x, -rc], [x + 9, -63], [x + 9, -138], [x - 9, -138]]], 0, 14, 2.5, fin); mat(M, 'laiton', 'poli'); plaque(M, [rect(x - 20, -148, x + 20, -136)], -2, 16, 2, fin); }, () => tr(0, L.creux(i), 0));
+    Sc.ajoute('ressort-' + i, 0.6, (M, fin) => { mat(M, 'acier', 'poli'); boudin(M, x, 0, 7, 13, 44, 6, 2.6, fin); }, () => { const a = -192 + 16 * L.barre, b = -148 + L.creux(i); return mul(tr(0, a, 0), ech(1, (b - a) / 44, 1)); });
+    Sc.ajoute('repere-' + i, 2.3, (M, fin) => { mat(M, 'rubis', 'poli'); plaque(M, [[[x, 88], [x + 15, 116], [x - 15, 116]]], 49, 57, 3, fin); });
+    Sc.ajoute('voile-' + i, 2.7, (M, fin) => { mat(M, 'acier', 'soleil'); plaque(M, [cercle(x, 0, 60, fin ? 64 : 28), trou(x, 0, 10)], 37, 46, 3, fin); vis(M, x, 0, 46, 13, fin); }, () => (L.voile ? tr(0, 0, 0) : CACHE)); });
+  Sc.ajoute('barre', 0.5, (M, fin) => { mat(M, 'acier', 'poli'); plaque(M, [rect(-352, -218, 326, -192)], -16, 18, 5, fin); plaque(M, [rect(-352, -218, -312, -44)], -18, 2, 4, fin); plaque(M, [rect(-334, -54, -296, -30)], -20, 2, 3, fin); mat(M, 'laiton', 'rond'); for (const x of C.x) cylZ(M, x, -205, 12, 18, 24, fin); }, () => tr(0, 16 * L.barre, 0));
+  socle(Sc, -330, 330, -310);
+  Sc.boites = [[-452, -306, -70, 452, 150, 60], [-368, 150, -52, 368, 462, 18], [-348, -386, -100, 348, -306, 90]];
+  Sc.vueEclatee = [-0.08, 0.42]; Sc.pieces.find((q) => q.id === 'plaque').bas = 330; Sc.eclateBas = 200;
+  return Sc; };
 
-/* ================= gorges ================= */
-const sH = (L) => { const Sc = scene(), [kx, ky] = H.K, [px, py] = H.pivot, z = (i) => 6 + i * 13, rb = H.rb;
-  Sc.ajoute('coffre-fond', -2, (M, fin) => { mat(M, 'bronze', 'perle'); plaque(M, [rond(-240, -215, 260, 225, 24), trou(kx, ky, 26, 32)], -70, -46, 5, fin); });
-  Sc.ajoute('coffre-bords', -0.8, (M, fin) => { mat(M, 'laiton-vieux', 'trait'); plaque(M, [[[-240, -215], [260, -215], [260, 22], [240, 22], [240, -195], [-220, -195], [-220, 205], [240, 205], [240, 100], [260, 100], [260, 225], [-240, 225]]], -46, 22, 4, fin); mat(M, 'acier', 'rond'); for (const [x, y] of [[-228, -204], [250, -204], [-228, 214], [250, 214]]) vis(M, x, y, 22, 10, fin); });
-  Sc.ajoute('entree', -1.4, (M, fin) => { mat(M, 'laiton', 'rond'); F.revolution(M, [[27, -46, 0], [30, -40, 1], [46, -42, 0], [48, -46, 0]], seg(fin, 64), { x: kx, y: ky }); });
-  /* le pêne : barre massive derrière les gorges, sa tête dépasse à droite ; il porte l'ergot et les deux dents que prend la clé */
-  Sc.ajoute('pene', -0.5, (M, fin) => { mat(M, 'acier', 'trait'); plaque(M, [[[-96, 50], [-68, 50], [-58, 66], [-42, 66], [-34, 50], [34, 50], [42, 66], [58, 66], [68, 50], [238, 50], [238, 34], [322, 34], [330, 42], [330, 88], [322, 96], [-96, 96]]], -32, -8, 6, fin); mat(M, 'laiton', 'satin'); for (const x of [-60, 150]) vis(M, x, 80, -8, 10, fin);
-      mat(M, 'acier', 'poli'); cylZ(M, H.xs + 16, H.ys, 8, -10, 62, fin, 2); }, () => tr(-H.course * L.pene, 0, 0));
-  Sc.ajoute('gache', -0.4, (M, fin) => { mat(M, 'bronze', 'geneve'); plaque(M, [[[286, 4], [352, 4], [352, 126], [286, 126], [286, 100], [336, 100], [336, 30], [286, 30]]], -38, 0, 5, fin); vis(M, 318, 16, 0, 8, fin); vis(M, 318, 113, 0, 8, fin); });
-  const xs = H.xs + 16; // l'ergot, pêne fermé
-  L.code.forEach((c, i) => { const g = H.ys - H.auStump(c * H.pas), dem = 8 + H.tol; const pose = () => autour(px, py, 0, rz(-H.angleDe(L.lev[i])));
-    Sc.ajoute('gorge-' + i, i * 1.0, (M, fin) => { mat(M, ['bronze-vert', 'acier', 'bronze', 'laiton'][i], 'trait'); const b = []; for (let k = 0; k <= 16; k++) { const a = -H.arc - 0.06 + (2 * H.arc + 0.12) * k / 16; b.push([kx + Math.sin(a) * rb, ky + Math.cos(a) * rb]); }
-        const dh = (3 - i) * 11, ext = [[-64, 28], [-60, 10], ...b, [58, 8], [130, 26], [px - 4, py - 22], [px + 14, py - 12], [px + 18, py + 6], [px + 8, py + 20], [px - 12, py + 22], [120, 132 + dh], [-40, 132 + dh], [-64, 118 + dh]];
-        /* la fenêtre : la loge de repos (à droite), la passe étroite à la bonne hauteur, la loge d'ouverture */
+/* ================= gorges : fer forgé bleui, cinq gorges en éventail, ressorts en lames ================= */
+const sH = (L) => { const Sc = scene(), [kx, ky] = H.K, [px, py] = H.pivot, z = (i) => 4 + i * 13, rb = H.rb, beta = (i) => (33 - 6.6 * i) * PI / 180;
+  Sc.ajoute('coffre-fond', -2, (M, fin) => { mat(M, 'acier-bleui', 'perle'); plaque(M, [rond(-266, -226, 270, 286, 30), trou(kx, ky, 26, 32)], -72, -48, 6, fin); });
+  Sc.ajoute('coffre-bords', -0.8, (M, fin) => { mat(M, 'acier-bleui', 'poli'); plaque(M, [[[-266, -226], [270, -226], [270, 22], [246, 22], [246, -202], [-242, -202], [-242, 262], [246, 262], [246, 104], [270, 104], [270, 286], [-266, 286]]], -48, 22, 7, fin); mat(M, 'or', 'poli'); for (const [a, b] of [[[-254, -214], [258, -214]], [[-254, -214], [-254, 274]], [[-254, 274], [258, 274]]]) F.tube(M, [[a[0], a[1], 23], [b[0], b[1], 23]], 2.6, 8, false); });
+  Sc.ajoute('ferrures', 1.0, (M, fin) => { ferrure(M, -268, -228, 1, 1, 122, 22, 32, fin); ferrure(M, 272, -228, -1, 1, 122, 22, 32, fin); ferrure(M, -268, 288, 1, -1, 122, 22, 32, fin); ferrure(M, 272, 288, -1, -1, 122, 22, 32, fin); });
+  Sc.ajoute('entree', -1.4, (M, fin) => { mat(M, 'laiton', 'poli'); F.revolution(M, [[27, -48, 0], [30, -40, 1], [42, -41, 0], [46, -37, 1], [54, -44, 0], [58, -48, 0]], seg(fin, 72), { x: kx, y: ky }); for (let k = 0; k < 6; k++) { const a = T * k / 6 + 0.5; vis(M, kx + Math.cos(a) * 68, ky + Math.sin(a) * 68, -46, 6, fin); } });
+  Sc.ajoute('pene', -0.5, (M, fin) => { mat(M, 'acier', 'poli'); plaque(M, [[[-104, 46], [-68, 46], [-58, 66], [-42, 66], [-34, 46], [34, 46], [42, 66], [58, 66], [68, 46], [232, 46], [232, 30], [330, 30], [344, 44], [344, 90], [330, 104], [-104, 104]]], -36, -6, 9, fin); mat(M, 'or', 'poli'); for (const x of [252, 272]) plaque(M, [rect(x, 40, x + 8, 94)], -6, -3, 1.5, fin); for (const x of [-82, 150]) vis(M, x, 86, -6, 11, fin);
+      mat(M, 'acier', 'poli'); cylZ(M, H.xs + 16, H.ys, 8, -10, 78, fin, 2); }, () => tr(-H.course * L.pene, 0, 0));
+  Sc.ajoute('gache', -0.4, (M, fin) => { mat(M, 'laiton', 'poli'); plaque(M, [[[294, -2], [366, -2], [366, 136], [294, 136], [294, 110], [348, 110], [348, 24], [294, 24]]], -42, 0, 6, fin); vis(M, 330, 11, 0, 8, fin); vis(M, 330, 123, 0, 8, fin); });
+  const xs = H.xs + 16, ya = 250; // hauteur des ancrages des lames
+  L.code.forEach((c, i) => { const g = H.ys - H.auStump(c * H.pas), dem = 8 + H.tol, b0 = beta(i), coin = [px - 262 * Math.cos(b0), py + 262 * Math.sin(b0)], ta = 0.8 - 0.055 * i, appui = [px - 10 + (coin[0] - px + 10) * ta, py + 24 + (coin[1] - py - 24) * ta]; const pose = () => autour(px, py, 0, rz(-H.angleDe(L.lev[i])));
+    Sc.ajoute('gorge-' + i, i * 1.0, (M, fin) => { mat(M, ['acier', 'laiton', 'acier', 'or', 'laiton'][i], 'poli'); const b = []; for (let k = 0; k <= 16; k++) { const a = -H.arc - 0.06 + (2 * H.arc + 0.12) * k / 16; b.push([kx + Math.sin(a) * rb, ky + Math.cos(a) * rb]); }
+        const ext = [[-64, 28], [-60, 10], ...b, [58, 8], [130, 26], [px - 4, py - 22], [px + 14, py - 12], [px + 18, py + 6], [px + 8, py + 20], [px - 10, py + 24], coin, [coin[0] - 8, coin[1] - 17], [-72, 112]];
         const x0 = xs - H.course - 14, x1 = xs - 62, x2 = xs - 20, x3 = xs + 12, bas = H.ys - 50, ht = H.ys + 13;
         const fen = [[x0, bas], [x1, bas], [x1, g - dem], [x2, g - dem], [x2, bas], [x3, bas], [x3, ht], [x2, ht], [x2, g + dem], [x1, g + dem], [x1, ht], [x0, ht]];
-        plaque(M, [ext, fen.reverse(), trou(px, py, 11)], z(i), z(i) + 9, 2, fin); mat(M, 'acier', 'rond'); cylZ(M, -52 + 34 * i, 132 + dh, 7, z(i), z(i) + 9, fin); }, pose);
-    Sc.ajoute('ressort-' + i, i * 1.0, (M, fin) => { mat(M, 'acier-bleui', 'poli'); const x = -52 + 34 * i; boudin(M, x, 0, z(i) + 4.5, 8, 60, 7, 1.7, fin); }, () => { const x = -52 + 34 * i, b = 134 + (3 - i) * 11 + H.angleDe(L.lev[i]) * (px - x); return mul(tr(0, b, 0), ech(1, (206 - b) / 60, 1)); }); });
-  Sc.ajoute('sommier', 1.5, (M, fin) => { mat(M, 'acier', 'trait'); plaque(M, [rect(-70, 206, 74, 216)], -4, 60, 3, fin); });
-  Sc.ajoute('axe-gorges', 4.4, (M, fin) => { mat(M, 'acier', 'rond'); cylZ(M, px, py, 10, -40, 62, fin); vis(M, px, py, 62, 14, fin); });
-  /* la clé : tige vers soi, un panneton à cinq redans (un par gorge, le dernier, plus long, mène le pêne) */
-  const cle = (M, fin, coups) => { mat(M, 'acier', 'rond'); cylZ(M, 0, 0, 15, -40, 150, fin); cylZ(M, 0, 0, 21, 66, 76, fin); cylZ(M, 0, 0, 10, -58, -38, fin); mat(M, 'acier', 'trait'); const redan = (r, a, b) => plaque(M, [[[-11, 0], [11, 0], [11, r - 5], [7, r], [-7, r], [-11, r - 5]]], a, b, 2, fin); coups.forEach((c, i) => redan(rb + c * H.pas, z(i) - 1, z(i) + 10)); redan(112, -30, -10);
-    mat(M, 'laiton-vieux', 'poli'); const l = []; for (let k = 0; k <= 40; k++) { const a = T * k / 40; l.push([Math.sin(a) * 34, Math.cos(a) * 46, 196]); } F.tube(M, l, 9, fin > 1 ? 20 : fin ? 12 : 8, false); cylZ(M, 0, 0, 20, 140, 160, fin); };
+        plaque(M, [ext, fen.reverse(), trou(px, py, 11)], z(i), z(i) + 9, 2.8, fin); mat(M, 'acier-bleui', 'poli'); cylZ(M, appui[0], appui[1] - 3, 6, z(i), z(i) + 11, fin); }, pose);
+    /* la lame : encastrée en haut, elle pèse sur la queue de sa gorge ; on la couche en l'écrasant vers son ancrage */
+    const ax = -128 + 34 * i, fin0 = [appui[0], appui[1] + 7];
+    Sc.ajoute('ressort-' + i, i * 1.0, (M, fin) => { mat(M, 'acier', 'poli'); const l = [], n = fin > 1 ? 36 : 18; for (let k = 0; k <= n; k++) { const t = k / n, u = 1 - t; l.push([u * u * ax + 2 * u * t * (fin0[0] - 10) + t * t * fin0[0], u * u * ya + 2 * u * t * (ya + 10) + t * t * fin0[1]]); } F.vers(M, F.place(0, 0, z(i) + 4.5), () => F.lame(M, l, 7, 9)); mat(M, 'acier', 'rond'); cylZ(M, ax, ya, 7, z(i) - 1, z(i) + 11, fin); },
+      () => { const a = -H.angleDe(L.lev[i]), dx = appui[0] - px, dy = appui[1] - py, y = py + dx * Math.sin(a) + dy * Math.cos(a) + 7; /* bas de la lame */ return autour(0, ya, 0, ech(1, (ya - y) / (ya - fin0[1]), 1)); }); });
+  Sc.ajoute('axe-gorges', 5.6, (M, fin) => { mat(M, 'acier', 'rond'); cylZ(M, px, py, 10, -40, 72, fin); mat(M, 'or', 'poli'); cylZ(M, px, py, 19, 72, 80, fin, 5); vis(M, px, py, 80, 12, fin); });
+  /* la clé de fer poli : anneau en trèfle ouvragé, tige annelée, panneton à six redans (cinq gorges et le pêne) */
+  const trefle = (M, fin, cx, cy, zz, k, e) => { const lobes = [0, 1, 2].map((j) => { const a = T * j / 3 + PI; return [cx - Math.sin(a) * 33 * k, cy + Math.cos(a) * 33 * k]; }); const f = (x, y) => Math.min(Math.hypot(x - cx, y - cy) - 24 * k, ...lobes.map((q) => Math.hypot(x - q[0], y - q[1]) - 27 * k)); const c = F.contours(f, [cx - 66 * k, cy - 66 * k, cx + 66 * k, cy + 66 * k], k * (fin > 1 ? 2.2 : fin ? 4 : 7)); const dehors = c.sort((u, v) => Math.abs(F.aire(v)) - Math.abs(F.aire(u)))[0]; if (F.aire(dehors) < 0) dehors.reverse();
+    mat(M, 'laiton', 'poli'); plaque(M, [dehors, trou(cx, cy, 11 * k), ...lobes.map((q) => trou(q[0], q[1], 13 * k))], zz - e, zz + e, e * 0.6, fin); mat(M, 'or', 'poli'); for (const q of lobes) { const l = []; for (let j = 0; j <= 28; j++) { const a = T * j / 28; l.push([q[0] + Math.cos(a) * 18 * k, q[1] + Math.sin(a) * 18 * k, zz + e]); } F.tube(M, l, 2.8 * k, 8, false); } F.boule(M, cx, cy, zz + e, 9 * k, fin); };
+  const cle = (M, fin, coups) => { mat(M, 'acier', 'poli'); F.revolution(M, [[0, 150, 0], [13, 150, 0], [13, 134, 0], [22, 130, 1], [22, 124, 0], [13, 120, -0.6], [13, 104, 0], [19, 101, 1], [19, 96, 0], [13, 93, -0.6], [13, 80, 0], [22, 76, 1], [22, 68, 0], [15, 64, -0.6], [15, -40, 0], [10, -42, 0], [10, -56, 1], [0, -58, 0]], seg(fin, 40));
+    mat(M, 'acier', 'poli'); const redan = (r, a, b) => plaque(M, [[[-11, 0], [11, 0], [11, r - 6], [6, r], [-6, r], [-11, r - 6]]], a, b, 2.5, fin); coups.forEach((c, i) => redan(rb + c * H.pas, z(i) - 1, z(i) + 10)); redan(112, -32, -8); trefle(M, fin, 0, 0, 158, 1, 8); };
   if (L.cle >= 0) Sc.ajoute('cle', 0.0, (M, fin) => cle(M, fin, L.cles[L.cle]), () => (L.entree < 0.002 ? CACHE : mul(tr(kx, ky, (1 - L.entree) * 260), rz(L.angle))), true);
-  S.trousseau = []; for (let k = 0; k < 3; k++) { const x = -330, y = 130 - k * 140; S.trousseau.push([x, y]); Sc.ajoute('trousseau-' + k, 0, (M, fin) => { const c = L.cles[k]; mat(M, 'acier', 'trait'); cylX(M, y, 0, 7, x - 46, x + 50, fin); plaque(M, [[[x + 4, y], ...c.flatMap((v, i) => [[x + 4 + i * 11, y - 18 - v * 7], [x + 15 + i * 11, y - 18 - v * 7]]), [x + 48, y - 50], [x + 56, y - 50], [x + 56, y]]], -5, 5, 1.5, fin); mat(M, 'laiton-vieux', 'poli'); const l = []; for (let q = 0; q <= 32; q++) { const a = T * q / 32; l.push([x - 68 + Math.cos(a) * 24, y + Math.sin(a) * 30, 0]); } F.tube(M, l, 6.5, fin ? 12 : 6, false); }, () => (L.cle === k ? tr(18, 0, 14) : tr(0, 0, 0))); }
-  Sc.ajoute('doigt-tension', 0.9, (M, fin) => { mat(M, 'rubis', 'poli'); cylZ(M, 190, -150, 16, -44, -20, fin); mat(M, 'or', 'rond'); F.revolution(M, [[17, -40, 0], [25, -34, 1], [17, -28, 0]], seg(fin, 40), { x: 190, y: -150 }); }, () => (L.a.tension ? autour(190, -150, -44, ech(1.2, 1.2, 1.6)) : tr(0, 0, 0)));
-  Sc.cadre = { x: -32, y: -32, l: 850, h: 560, z: 0, az: -0.28, el: 0.13 }; return Sc; };
+  S.trousseau = []; for (let k = 0; k < 3; k++) { const x = -392, y = 196 - k * 148; S.trousseau.push([x, y]); Sc.ajoute('trousseau-' + k, 0, (M, fin) => { const c = L.cles[k]; mat(M, 'acier', 'poli'); cylX(M, y, 0, 8, x - 42, x + 72, fin); for (const u of [-28, -18]) cylX(M, y, 0, 12, x + u, x + u + 5, fin, 2); plaque(M, [[[x + 8, y], ...c.flatMap((v, i) => [[x + 8 + i * 10.5, y - 18 - v * 8], [x + 17 + i * 10.5, y - 18 - v * 8]]), [x + 61, y - 56], [x + 70, y - 56], [x + 70, y]]], -5, 5, 2, fin); trefle(M, fin, x - 76, y, 0, 0.66, 5); }, () => (L.cle === k ? tr(16, 0, 14) : tr(0, 0, 0))); }
+  Sc.ajoute('doigt-tension', 0.9, (M, fin) => { mat(M, 'rubis', 'poli'); cylZ(M, 190, -140, 17, -44, -18, fin); mat(M, 'or', 'rond'); F.revolution(M, [[18, -40, 0], [27, -34, 1], [18, -26, 0]], seg(fin, 40), { x: 190, y: -140 }); }, () => (L.a.tension ? autour(190, -140, -44, ech(1.2, 1.2, 1.6)) : tr(0, 0, 0)));
+  socle(Sc, -230, 240, -234);
+  Sc.boites = [[-268, -228, -72, 366, 288, 40], [-500, -160, -10, -310, 244, 10], [-244, -310, -100, 254, -228, 90], [-60, -110, 40, 50, 0, 166]];
+  return Sc; };
 
 /* ================= le coffre ================= */
 const sP = (L) => { const Sc = scene(), cx = -180, Rc = P.Rc, m = P.m, phase = (b) => modu(0.5 - modu(b / (T / P.zs), 1), 1);
@@ -311,32 +350,41 @@ S.signature = () => (V.n === 'goupilles' ? V.L.cle + ':' + V.L.cles[4].join() : 
 S.ouvrir = (n, g) => { V.n = typeof n === 'number' ? S.liste[n] : n; V.graine = g === undefined ? 1 + Math.floor(Math.random() * 1e6) : g; V.L = Q[V.n](V.graine); S.etat = V.L; V.sc = null; V.eclate = V.eclateVers = 0; V.fige = 0; if (RO.metal && RO.gl) S.batir(); return V.L; };
 S.eclater = (v) => { V.eclateVers = v === undefined ? (V.eclateVers ? 0 : 1) : v; };
 S.pas = (dt) => { if (!V.L) return; V.L.pas(dt); V.eclate += (V.eclateVers - V.eclate) * Math.min(1, dt * 2.5); if (V.demo) V.demo(dt); };
-const placer = () => { const ec = V.eclate, pas = V.n === 'coffre' ? 150 : 70; for (const [p, e] of V.entrees) { let m = p.pose ? p.pose() : tr(p.c[0], p.c[1], p.c[2]); if (p.pose && !p.local) m = mul(m, tr(p.c[0], p.c[1], p.c[2])); if (ec) m = mul(tr(0, 0, p.couche * ec * pas), m); e.matrice.set(m); e.cx = m[3]; e.cy = m[7]; e.z = m[11]; e.z0 = m[11] - p.donnee.ep; e.z1 = m[11] + p.donnee.ep; } };
+const placer = () => { const ec = V.eclate, pas = V.n === 'coffre' ? 150 : 70; for (const [p, e] of V.entrees) { let m = p.pose ? p.pose() : tr(p.c[0], p.c[1], p.c[2]); if (p.pose && !p.local) m = mul(m, tr(p.c[0], p.c[1], p.c[2])); if (ec) m = mul(tr(0, -(p.bas || 0) * ec, p.couche * ec * pas), m); e.matrice.set(m); e.cx = m[3]; e.cy = m[7]; e.z = m[11]; e.z0 = m[11] - p.donnee.ep; e.z1 = m[11] + p.donnee.ep; } };
+/* la distance et le visé qui logent les boîtes dans l'image : 85 % de la hauteur, au-dessus de la place du menu */
+const ajuster = (boites, ez, az, el, a, t) => { const f = [-Math.sin(az) * Math.cos(el), -Math.sin(el), -Math.cos(az) * Math.cos(el)], r = [Math.cos(az), 0, -Math.sin(az)], u = [r[1] * f[2] - r[2] * f[1], r[2] * f[0] - r[0] * f[2], r[0] * f[1] - r[1] * f[0]], dot = (p, q) => p[0] * q[0] + p[1] * q[1] + p[2] * q[2], pts = [];
+  for (const b of boites) for (let k = 0; k < 8; k++) { const p = [b[k & 1 ? 3 : 0], b[k & 2 ? 4 : 1], k & 4 ? b[5] + ez : b[2] - ez]; pts.push([dot(p, r), dot(p, u), dot(p, f)]); }
+  const sz = pts.reduce((s, p) => s + p[2], 0) / pts.length, place = (d) => { let x0 = -1e9, x1 = 1e9, y0 = -1e9, y1 = 1e9; for (const [x, y, z] of pts) { const D = d + z - sz; if (D < 20) return null; x0 = Math.max(x0, x - 0.965 * t * a * D); x1 = Math.min(x1, x + 0.965 * t * a * D); y0 = Math.max(y0, y - 0.955 * t * D); y1 = Math.min(y1, y + 0.745 * t * D); } return x0 <= x1 && y0 <= y1 ? [(x0 + x1) / 2, (y0 + y1) / 2] : null; };
+  let bas = 50, haut = 30000; for (let k = 0; k < 40; k++) { const m = (bas + haut) / 2; if (place(m)) haut = m; else bas = m; } const q = place(haut), v = [0, 1, 2].map((i) => q[0] * r[i] + q[1] * u[i] + sz * f[i]); return { d: haut, v, f }; };
 /* la place de la caméra : le cadre de la scène tient dans l'écran, à tout format */
-S.camera = () => { const c = V.cam, a = RO.l / RO.h || 1.6, t = Math.tan(c.fov / 2); let k = V.sc.cadre; const d0 = (q) => Math.max(q.h / 2 / t, q.l / 2 / t / a) * 1.02 + 70; let d = d0(k) * (1 + 0.22 * V.eclate), x = k.x, y = k.y, z = k.z, [da, de] = V.sc.vueEclatee || [-0.5, 0.12], az = k.az + da * V.eclate, el = k.el + de * V.eclate, l = k.l, h = k.h;
-  const q = V.sc.camera && V.sc.camera(); if (q) { const u = q.k, m = (p, r) => p + (r - p) * u; d = m(d, d0(q)); x = m(x, q.x); y = m(y, q.y); z = m(z, q.z); az = m(az, q.az); el = m(el, q.el); l = m(l, q.l); h = m(h, q.h); }
-  if (V.angle) { az = V.angle[0]; el = V.angle[1]; }
+S.camera = () => { const c = V.cam, a = RO.l / RO.h || 1.6, t = Math.tan(c.fov / 2), sc = V.sc; let d, x, y, z, az, el, l, h;
+  const [da, de] = sc.vueEclatee || [-0.5, 0.12];
+  if (sc.boites) { az = -0.17 + da * V.eclate; el = 0.1 + de * V.eclate; if (V.angle) { az = V.angle[0]; el = V.angle[1]; }
+    const q = ajuster(V.eclate && sc.eclateBas ? sc.boites.map((b) => [b[0], b[1] - sc.eclateBas * V.eclate, b[2], b[3], b[4], b[5]]) : sc.boites, V.eclate * 210, az, el, a, t); d = q.d; [x, y, z] = q.v; l = 0; h = 0; for (const b of sc.boites) { l = Math.max(l, b[3] - b[0]); h = Math.max(h, b[4] - b[1]); } l = Math.max(l, 800); }
+  else { let k = sc.cadre; const d0 = (q) => Math.max(q.h / 2 / t, q.l / 2 / t / a) * 1.02 + 70; d = d0(k) * (1 + 0.22 * V.eclate); x = k.x; y = k.y; z = k.z; az = k.az + da * V.eclate; el = k.el + de * V.eclate; l = k.l; h = k.h;
+    const q = sc.camera && sc.camera(); if (q) { const u = q.k, m = (p, r) => p + (r - p) * u; d = m(d, d0(q)); x = m(x, q.x); y = m(y, q.y); z = m(z, q.z); az = m(az, q.az); el = m(el, q.el); l = m(l, q.l); h = m(h, q.h); }
+    if (V.angle) { az = V.angle[0]; el = V.angle[1]; } }
   c.vise[0] = x; c.vise[1] = y; c.vise[2] = z; c.oeil[0] = x + Math.sin(az) * Math.cos(el) * d; c.oeil[1] = y + Math.sin(el) * d; c.oeil[2] = z + Math.cos(az) * Math.cos(el) * d; c.net = d; c.ouverture = 0.06; const R = Math.max(l, h) * 0.55; c.studio.c[0] = x; c.studio.c[1] = y; c.studio.c[2] = z; c.studio.e = R; c.echelle = R * 0.35; return c; };
-S.rendre = (o) => { if (!V.L) return; if (!V.sc || !V.entrees || V.sale || V.forme !== S.signature()) S.batir(); placer(); RO.metal.rendre(S.camera(), Object.assign({ flou: 1, eclat: 0.92 }, o || {})); };
+S.rendre = (o) => { if (!V.L) return; if (!V.sc || !V.entrees || V.sale || V.forme !== S.signature()) S.batir(); placer(); RO.metal.rendre(S.camera(), Object.assign({ flou: 1, eclat: V.n === 'coffre' ? 0.92 : 1 }, o || {})); };
 /* ---- les doigts ---- */
 const rayon = (x, y) => { const c = V.cam, E = c.oeil, W = c.vise; let f = [W[0] - E[0], W[1] - E[1], W[2] - E[2]]; const n = Math.hypot(...f); f = f.map((v) => v / n); let r = [-f[2], 0, f[0]]; const nr = Math.hypot(...r); r = r.map((v) => v / nr); const u = [r[1] * f[2] - r[2] * f[1], r[2] * f[0] - r[0] * f[2], r[0] * f[1] - r[1] * f[0]], t = Math.tan(c.fov / 2), a = RO.lp / RO.hp, X = (x / RO.lp * 2 - 1) * t * a, Y = (1 - y / RO.hp * 2) * t; return (z) => { const d = [0, 1, 2].map((i) => f[i] + X * r[i] + Y * u[i]), k = (z - E[2]) / d[2]; return [E[0] + d[0] * k, E[1] + d[1] * k]; }; };
 S.viser = rayon;
 let prise = null;
 S.doigt = (type, x, y, id) => { if (!V.L || !V.sc) return; const L = V.L, ray = rayon(x, y);
   if (type === 'pose') { if (prise) return; const p = ray(0), pres = (cx, cy, r) => Math.hypot(p[0] - cx, p[1] - cy) < r; prise = { id, x, y, t: 0 };
-    if (V.n === 'goupilles') { const k = (S.trousseau || []).findIndex(([a, b]) => Math.abs(p[0] - a) < 75 && Math.abs(p[1] - b) < 45);
-      const lime = L.cle === 4 && L.ins < 0.02 ? G.x.findIndex((v) => Math.abs(p[0] - (v - G.course)) < 24 && p[1] < G.haut + 30 && p[1] > G.bas - 30) : -1;
+    if (V.n === 'goupilles') { const k = (S.trousseau || []).findIndex(([a, b]) => Math.abs(p[0] - a) < 82 && Math.abs(p[1] - b) < 34);
+      const lime = L.cle === 4 && L.ins < 0.02 ? G.x.findIndex((v) => Math.abs(p[0] - (v - G.course)) < 24 && p[1] < G.haut + 40 && p[1] > G.bas - 34) : -1;
       if (lime >= 0) { L.tailler(lime); prise.quoi = null; }
       else if (k >= 0) { if (L.cle === k && k === 4) { prise.quoi = null; } else if (!L.prendre(k)) L.enfoncer(0); }
-      else if (pres(172, -168, 34)) { L.tension(!L.a.tension); }
+      else if (pres(250, -122, 40)) { L.tension(!L.a.tension); }
       else { const i = G.x.findIndex((v) => Math.abs(p[0] - v) < 25); if (i >= 0 && p[1] < G.sommet && p[1] > -140 && L.ins < 0.02) { prise.quoi = 'goupille'; prise.i = i; prise.y0 = p[1]; prise.h0 = L.levee[i]; } else if (L.cle >= 0 && p[0] < -150 && p[1] > -190) { prise.quoi = 'cle'; prise.x0 = p[0]; prise.ins0 = L.insVers; } } }
-    else if (V.n === 'cadenas') { const i = C.x.findIndex((v) => pres(v, 0, 66)); if (L.ouverte) L.fermer(); else if (i >= 0) { prise.quoi = 'roue'; prise.i = i; prise.y0 = p[1]; prise.a0 = L.roue[i]; } else if (p[1] > 110) { prise.quoi = 'anse'; L.tirer(true); } else if (p[1] < -90) L.voile = !L.voile; }
-    else if (V.n === 'gorges') { const [kx, ky] = H.K, k = (S.trousseau || []).findIndex(([a, b]) => Math.abs(p[0] - a) < 100 && Math.abs(p[1] - b + 15) < 55);
+    else if (V.n === 'cadenas') { const i = C.x.findIndex((v) => pres(v, 0, 99)); if (L.ouverte) L.fermer(); else if (i >= 0) { prise.quoi = 'roue'; prise.i = i; prise.y0 = p[1]; prise.a0 = L.roue[i]; } else if (p[1] > 140) { prise.quoi = 'anse'; L.tirer(true); } else if (p[1] < -110) L.voile = !L.voile; }
+    else if (V.n === 'gorges') { const [kx, ky] = H.K, k = (S.trousseau || []).findIndex(([a, b]) => Math.abs(p[0] - a) < 115 && Math.abs(p[1] - b + 20) < 70);
       if (k >= 0) { if (!L.prendre(k)) return; L.enfoncer(1); }
-      else if (pres(190, -150, 40)) L.tension(!L.a.tension);
+      else if (pres(190, -140, 42)) L.tension(!L.a.tension);
       else if (L.entree > 0.5 && pres(kx, ky, 140)) { if (L.entree > 0.99) { prise.quoi = 'clef'; prise.a = Math.atan2(-(p[0] - kx), p[1] - ky); prise.bouge = 0; } }
-      else if (p[0] > -70 && p[0] < 150 && p[1] > -10 && p[1] < 160) { prise.quoi = 'gorge'; prise.i = borne(Math.floor((p[0] + 70) / 55), 0, 3); prise.y0 = p[1]; prise.h0 = L.lev[prise.i]; }
-      else if (p[0] > 250) L.refermer(); }
+      else if (p[0] > -70 && p[0] < 150 && p[1] > -10 && p[1] < 190) { prise.quoi = 'gorge'; prise.i = borne(Math.floor((p[0] + 70) / 44), 0, 4); prise.y0 = p[1]; prise.h0 = L.lev[prise.i]; }
+      else if (p[0] > 280) L.refermer(); }
     else { const cx = -180, pc = ray(112);
       if (L.porte > 0.5) { const pb = ray(-512); if (L.porte > 0.9 && Math.hypot(pb[0] - cx, pb[1] + 34) < 90) L.sauter(); else { L.porteVers = 0; L.volantVers = 0; } }
       else if (Math.hypot(pc[0] - 690, pc[1] + 40) < 260) { prise.quoi = 'cadran'; prise.c = [690, -40, 112]; prise.a = Math.atan2(-(pc[0] - 690), pc[1] + 40); }

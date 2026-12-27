@@ -211,6 +211,8 @@ void main(){ float r = length(vq); if (r > 7.0) discard; if (uLit > 0.5 && textu
   if (vb.y > 1.5) { c = vec3(0.90,1.0,0.22); blanc = vec3(1.0,0.99,0.74); coeur = exp(-r*r*1.1); halo = 0.30*exp(-r*r*0.14) + 0.075*exp(-r*0.55)*(1.0 - r/7.0); }
   o = vec4((mix(c, blanc, coeur*0.92)*coeur + c*halo)*min(vb.x,1.0)*uFondu, 1.0); }`;
 
+  /* le même point pour la longue pose : il se mêle lui-même au décor, lu dans une texture */
+  const FS_POINT_POSE = FS_POINT.replace('uniform float uFondu,', 'uniform sampler2D uDecor; uniform float uPart; uniform float uFondu,').replace(/\}\s*$/, ' vec3 g = texelFetch(uDecor, ivec2(gl_FragCoord.xy), 0).rgb; o = vec4(uPart*g + o.rgb*(1.0 - g), uPart); }');
   /* agrandir : la scène calculée plus petite, remontée par un filtre qui garde les bords (Catmull-Rom en cinq lectures), le grain remis ensuite */
   const FS_REMONTE = `uniform sampler2D uS; uniform vec2 uRes, uTaille; uniform float uT; out vec4 o;
 float h21(vec2 p){ vec3 q = fract(p.xyx*0.1031); q += dot(q, q.yzx+33.33); return fract((q.x+q.y)*q.z); }
@@ -227,7 +229,7 @@ void main(){ vec2 p = gl_FragCoord.xy/uRes*uTaille, c = floor(p - 0.5) + 0.5, f 
     if (!gl) throw new Error('WebGL 2 absent');
     const flottant = !!gl.getExtension('EXT_color_buffer_float');
     const N = { gl, flottant, ech: flottant ? 1 : 4, fondu: 1, P: 1, ville: 1, echelle: 1, sans: {} };   /* sans : ce que « Mesurer » coupe */
-    const P = { pays: LU.programme(gl, VS_FOND, FS_PAYS), plante: LU.programme(gl, VS_PLANTE, FS_PLANTE), tache: LU.programme(gl, VS_TACHE, FS_TACHE), point: LU.programme(gl, VS_POINT, FS_POINT), devant: LU.programme(gl, VS_DEVANT, FS_DEVANT), remonte: LU.programme(gl, VS_PLEIN, FS_REMONTE),
+    const P = { pays: LU.programme(gl, VS_FOND, FS_PAYS), plante: LU.programme(gl, VS_PLANTE, FS_PLANTE), tache: LU.programme(gl, VS_TACHE, FS_TACHE), point: LU.programme(gl, VS_POINT, FS_POINT), devant: LU.programme(gl, VS_DEVANT, FS_DEVANT), remonte: LU.programme(gl, VS_PLEIN, FS_REMONTE), pointPose: LU.programme(gl, VS_POINT, FS_POINT_POSE),
       cuitPays: LU.programme(gl, VS_PLEIN, FS_CUIT_PAYS), cuitHerbe: LU.programme(gl, VS_CUIT_HERBE, FS_CUIT_HERBE), copie: LU.programme(gl, VS_PLEIN, FS_COPIE), bords: LU.programme(gl, VS_PLEIN, FS_CUIT_BORDS), proche: LU.programme(gl, VS_PLEIN, FS_CUIT_PROCHE) };
     N.P0 = P;
     N.taches = LU.lot(gl, NL, 2); N.points = LU.lot(gl, NL + 400, 2);
@@ -244,15 +246,16 @@ void main(){ vec2 p = gl_FragCoord.xy/uRes*uTaille, c = floor(p - 0.5) + 0.5, f 
       gl.bindFramebuffer(gl.FRAMEBUFFER, fbo); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, texL, 0); gl.bindFramebuffer(gl.FRAMEBUFFER, null);
       N.lumiere = [lw, lh];
     };
-    /* la toile réduite (paliers) : couleur et profondeur, refaites seulement quand la taille change */
-    let petite = null;
-    const reduite = (w, h) => {
-      if (petite && petite.w === w && petite.h === h) return petite;
-      if (petite) { gl.deleteTexture(petite.c); gl.deleteTexture(petite.z); gl.deleteFramebuffer(petite.f); }
+    /* une toile hors écran : couleur et profondeur */
+    const jeter = (R) => { if (R) { gl.deleteTexture(R.c); gl.deleteTexture(R.z); gl.deleteFramebuffer(R.f); } };
+    const toile = (w, h) => {
       const neuve = (interne, format, type, filtre) => { const t = gl.createTexture(); gl.activeTexture(gl.TEXTURE5); gl.bindTexture(gl.TEXTURE_2D, t); gl.texImage2D(gl.TEXTURE_2D, 0, interne, w, h, 0, format, type, null); for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, filtre], [gl.TEXTURE_MAG_FILTER, filtre], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v); return t; };
-      petite = { w, h, c: neuve(gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, gl.LINEAR), z: neuve(gl.DEPTH_COMPONENT24, gl.DEPTH_COMPONENT, gl.UNSIGNED_INT, gl.NEAREST), f: gl.createFramebuffer() };
-      gl.bindFramebuffer(gl.FRAMEBUFFER, petite.f); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, petite.c, 0); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.TEXTURE_2D, petite.z, 0); return petite;
+      const R = { w, h, c: neuve(gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, gl.LINEAR), z: neuve(gl.DEPTH_COMPONENT24, gl.DEPTH_COMPONENT, gl.UNSIGNED_INT, gl.NEAREST), f: gl.createFramebuffer() };
+      gl.bindTexture(gl.TEXTURE_2D, null); gl.bindFramebuffer(gl.FRAMEBUFFER, R.f); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, R.c, 0); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.TEXTURE_2D, R.z, 0); return R;
     };
+    /* celle des paliers, refaite seulement quand la taille change */
+    let petite = null;
+    const reduite = (w, h) => { if (!petite || petite.w !== w || petite.h !== h) { jeter(petite); petite = toile(w, h); } return petite; };
     let rw = 0, rh = 0, grain = 1;
     const commun = (p, vue, t) => { const u = p.u; gl.useProgram(p.p);
       if (u.uVue) gl.uniform4fv(u.uVue, vue); if (u.uRes) gl.uniform2f(u.uRes, rw, rh); if (u.uL) gl.uniform1i(u.uL, 1); if (u.uBruit) gl.uniform1i(u.uBruit, 4); if (u.uGrain) gl.uniform1f(u.uGrain, grain);
@@ -269,14 +272,12 @@ void main(){ vec2 p = gl_FragCoord.xy/uRes*uTaille, c = floor(p - 0.5) + 0.5, f 
     const devant = (vue, t, coeur, d) => { if (!d) return; commun(P.devant, vue, t); const u = P.devant.u; gl.uniform1i(u.uA, 0); gl.uniform1i(u.uB, 2); gl.uniform1f(u.uCoeur, coeur); gl.uniform4fv(u.uF, d.f); tex(0, d.tex); tex(2, d.relief); d.lot.dessiner(4); };
     const COEUR = 0.93, vide = [];
     /* scene = { vue, fond:{a,n,ciel}, lampes, coeurs:[…du plus près au plus loin], bords:[…du plus loin au plus près], devant, betes(t) } */
-    N.rendre = (sc, t) => {
-      const vue = sc.vue, W = canvas.width, H = canvas.height, q = N.echelle < 0.995 ? N.echelle : 1; N.vallee = sc.vallee ? 1 : 0;
-      gl.disable(gl.DEPTH_TEST); tex(4, tBruit);
-      gl.bindFramebuffer(gl.FRAMEBUFFER, fbo); gl.viewport(0, 0, lw, lh); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT);
-      gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE); tex(1, null); commun(P.tache, vue, t); if (!N.sans.taches) N.taches.dessiner();
-      const R = q < 1 ? reduite(Math.max(2, Math.round(W * q)), Math.max(2, Math.round(H * q))) : null;
-      rw = R ? R.w : W; rh = R ? R.h : H; grain = R ? 0 : 1;
-      gl.bindFramebuffer(gl.FRAMEBUFFER, R ? R.f : null); gl.viewport(0, 0, rw, rh); gl.depthMask(true); gl.clearDepth(1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+    const lueurs = (sc, t) => { gl.disable(gl.DEPTH_TEST); tex(4, tBruit); gl.bindFramebuffer(gl.FRAMEBUFFER, fbo); gl.viewport(0, 0, lw, lh); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT);
+      gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE); tex(1, null); commun(P.tache, sc.vue, t); if (!N.sans.taches) N.taches.dessiner(); };
+    /* le décor (sans les points ni les insectes), dans la toile f de w × h ; tout ce qui l'entoure est rendu tel quel */
+    const decor = (sc, t, f, w, h, avecGrain) => {
+      const vue = sc.vue; rw = w; rh = h; grain = avecGrain;
+      gl.bindFramebuffer(gl.FRAMEBUFFER, f); gl.viewport(0, 0, w, h); gl.depthMask(true); gl.clearDepth(1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
       gl.enable(gl.DEPTH_TEST); gl.disable(gl.BLEND); gl.depthFunc(gl.LEQUAL); tex(1, texL);
       const X = N.sans, dv = X.devant ? null : sc.devant, tri = !X.tri;
       if (tri) { devant(vue, t, COEUR, dv); plante(vue, t, COEUR, X.plantes ? vide : sc.coeurs); }
@@ -286,11 +287,23 @@ void main(){ vec2 p = gl_FragCoord.xy/uRes*uTaille, c = floor(p - 0.5) + 0.5, f 
       gl.enable(gl.BLEND); gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ZERO, gl.ONE); gl.depthFunc(gl.LESS);
       plante(vue, t, 0.04, X.plantes ? vide : sc.bords); devant(vue, t, 0.05, dv);
       gl.depthFunc(gl.LEQUAL);
-      if (R) { gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, W, H); gl.disable(gl.DEPTH_TEST); gl.disable(gl.BLEND); gl.useProgram(P.remonte.p); const v = P.remonte.u; tex(5, R.c); gl.uniform1i(v.uS, 5); gl.uniform2f(v.uRes, W, H); gl.uniform2f(v.uTaille, rw, rh); gl.uniform1f(v.uT, t); gl.drawArrays(gl.TRIANGLES, 0, 3); }
-      if (sc.betes && !X.betes) { gl.disable(gl.DEPTH_TEST); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); sc.betes(t); if (!R) gl.enable(gl.DEPTH_TEST); }
-      rw = W; rh = H; gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_COLOR); commun(P.point, vue, t); gl.uniform1i(P.point.u.uProf, 5); gl.uniform1f(P.point.u.uLit, R ? 1 : 0); if (R) tex(5, R.z); N.points.dessiner(); if (R) tex(5, null);
+    };
+    const insectes = (sc, t) => { if (sc.betes && !N.sans.betes) { gl.disable(gl.DEPTH_TEST); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); sc.betes(t); } };
+    N.rendre = (sc, t) => {
+      const W = canvas.width, H = canvas.height, q = N.echelle < 0.995 ? N.echelle : 1; N.vallee = sc.vallee ? 1 : 0;
+      lueurs(sc, t);
+      const R = q < 1 ? reduite(Math.max(2, Math.round(W * q)), Math.max(2, Math.round(H * q))) : null;
+      decor(sc, t, R ? R.f : null, R ? R.w : W, R ? R.h : H, R ? 0 : 1);
+      if (R) { gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, W, H); gl.disable(gl.DEPTH_TEST); gl.disable(gl.BLEND); gl.useProgram(P.remonte.p); const v = P.remonte.u; tex(5, R.c); gl.uniform1i(v.uS, 5); gl.uniform2f(v.uRes, W, H); gl.uniform2f(v.uTaille, R.w, R.h); gl.uniform1f(v.uT, t); gl.drawArrays(gl.TRIANGLES, 0, 3); }
+      insectes(sc, t); if (!R) gl.enable(gl.DEPTH_TEST);
+      rw = W; rh = H; gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_COLOR); commun(P.point, sc.vue, t); gl.uniform1i(P.point.u.uProf, 5); gl.uniform1f(P.point.u.uLit, R ? 1 : 0); if (R) tex(5, R.z); N.points.dessiner(); if (R) tex(5, null);
       gl.disable(gl.DEPTH_TEST); gl.depthMask(true); gl.disable(gl.BLEND);
     };
+    /* pour la longue pose : une bande [bas, hauteur] du décor dans R (couleur et profondeur, à la taille de la toile), insectes compris ;
+       puis les points, mêlés à ce décor comme à l'écran, vers une toile f (part 1 : l'image entière ; part 0 : ce qu'ils ajoutent au décor) */
+    N.toile = toile; N.jeter = jeter;
+    N.bande = (sc, t, R, bas, haut) => { N.vallee = sc.vallee ? 1 : 0; lueurs(sc, t); gl.enable(gl.SCISSOR_TEST); gl.scissor(0, bas, R.w, haut); decor(sc, t, R.f, R.w, R.h, 1); insectes(sc, t); gl.disable(gl.SCISSOR_TEST); gl.disable(gl.DEPTH_TEST); gl.depthMask(true); gl.disable(gl.BLEND); };
+    N.pointsPose = (sc, t, R, f, part) => { const p = P.pointPose, u = p.u; rw = R.w; rh = R.h; gl.bindFramebuffer(gl.FRAMEBUFFER, f); gl.viewport(0, 0, R.w, R.h); commun(p, sc.vue, t); tex(5, R.z); gl.uniform1i(u.uProf, 5); gl.uniform1f(u.uLit, 1); tex(3, R.c); gl.uniform1i(u.uDecor, 3); gl.uniform1f(u.uPart, part); N.points.dessiner(); tex(3, null); tex(5, null); };
     /* les points posés en pixels d'écran, sans profondeur */
     N.point2D = (w, h) => { gl.useProgram(P.point.p); gl.uniform4f(P.point.u.uVue, 0, 0, w, h); gl.uniform1f(P.point.u.uFondu, 1); gl.uniform1f(P.point.u.uLit, 0); gl.uniform1i(P.point.u.uProf, 5); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_COLOR); N.points.dessiner(); };
     N.noir = () => { gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, canvas.width, canvas.height); gl.clearColor(0, 0, 0, 1); gl.clear(gl.COLOR_BUFFER_BIT); };

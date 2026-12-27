@@ -37,6 +37,7 @@
     ['le chemin, de près', 'sans insectes', () => {}, 0, { betes: 1 }],
     ['le chemin, au loin', 'tel quel', (B) => B.avance(45), 0, {}],
     ['longue pose, vallée', 'tel quel', (B) => { vallee(B); B.commencerPose(30); }, 0, {}],
+    ['longue pose, arbre', 'tel quel', (B) => { B.aller('arbre'); B.avance(14); B.commencerPose(30); }, 0, {}],
   ];
   async function mesurer(parEssai = 2600) {
     const B = LU.banc;

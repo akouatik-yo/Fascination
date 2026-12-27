@@ -63,6 +63,11 @@
       if (ouv < 9.6) ouverture(ouv, W, H);
     } else (lieu === 'arbre' ? A : C).rendre(t);
   };
+  /* une image de la longue pose */
+  const imagePose = () => {
+    if (lieu === 'vallee' && pose.parBandes) { N.echelle = 1; cadrer(); N.ville = N.P = LU.village.ville; N.fondu = LU.lisse(6.3, 10.5, ouv); V.preparer(); pose.prendreBande(V.scene, t); }
+    else { dessiner(); pose.prendre(); }
+  };
   const classe = document.body.classList;
   const boutons = () => {
     const debut = lieu === 'vallee' && ouv < 10;
@@ -71,8 +76,7 @@
   };
   const rendre = () => {
     if (LU.sonde) LU.sonde(1);
-    dessiner();
-    if (enCours) { pose.prendre(); pose.montrer(); }
+    if (enCours) { imagePose(); pose.montrer(); } else dessiner();
     if (LU.sonde) LU.sonde(0);
     boutons();
   };
@@ -116,7 +120,7 @@
     const max = N.gl.getParameter(N.gl.MAX_TEXTURE_SIZE), dpr = window.devicePixelRatio || 1;
     const fin = m.image < 21 && dpr >= 1.3 && Math.max(innerWidth, innerHeight) * 2 <= Math.min(max, 4096);
     if (fin) taille(2);
-    pose.ouvrir(); enCours = { duree: secondes, fait: 0, fin }; LU.enPose = true; classe.add('pose');
+    pose.ouvrir(lieu === 'vallee'); enCours = { duree: secondes, fait: 0, fin }; LU.enPose = true; classe.add('pose');
     $('compte').hidden = false; $('compte').textContent = secondes + ' s';
   }
   function arreterPose() { enCours = null; LU.enPose = false; pose.fermer(); classe.remove('pose'); $('compte').hidden = true; taille(); }
@@ -162,7 +166,7 @@
   LU.banc = { V, A, C, N, pose, mesures: m, aller, commencerPose, passer, rendre, forcer(q) { force = q || 0; }, get palier() { return N.echelle; }, juges, placer(x) { ouv = x; },
     avance(s) { for (let i = 0; i < Math.round(s / PAS); i++) pas(); },
     /* une pose calculée image par image (ordinateur sans carte graphique) */
-    poser(secondes, parImage) { let n = 0; while (enCours && enCours.fait < secondes) { for (let k = 0; k < parImage; k++) { pas(); enCours.fait += PAS; } dessiner(); pose.prendre(); n++; } pose.montrer(); return n; },
+    poser(secondes, parImage) { let n = 0; while (enCours && enCours.fait < secondes) { for (let k = 0; k < parImage; k++) { pas(); enCours.fait += PAS; } imagePose(); n++; } pose.montrer(); return n; },
     finirPose, get enPose() { return !!enCours; }, get photo() { return photo; }, get lieu() { return lieu; }, get t() { return t; }, get ouv() { return ouv; }, ech: () => [vue[0], vue[1], ech], fin: () => N.gl.finish() };
   /* chaque lieu est dessiné une fois derrière l'écran d'attente : la carte a tout préparé avant qu'on y entre */
   N.fondu = 1; cadrer(); V.pas(PAS, 0); V.preparer(); N.rendre(V.scene, 0); gl.flush(); await LU.souffle(); A.rendre(0); gl.flush(); await LU.souffle(); C.rendre(0); gl.flush(); await LU.souffle(); N.noir(); ouverture(0, W, H); gl.flush(); await LU.souffle();

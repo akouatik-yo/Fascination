@@ -91,17 +91,26 @@ RO.demarrer = async (toile, o) => { o = o || {}; RO.toile = toile;
   if (!gl) throw new Error('WebGL 2 absent');
   if (!gl.getExtension('EXT_color_buffer_float') && !gl.getExtension('EXT_color_buffer_half_float')) throw new Error('couleurs étendues absentes'); gl.getExtension('OES_texture_float_linear');
   const an = gl.getExtension('EXT_texture_filter_anisotropic'); RO.aniso = an ? an.TEXTURE_MAX_ANISOTROPY_EXT : 0;
-  RO.vaoVide = gl.createVertexArray(); RO.finesse = o.finesse || 1; taille(); window.addEventListener('resize', taille);
+  RO.vaoVide = gl.createVertexArray(); RO.finesse = o.finesse || RO.finesseDepart(); taille(); window.addEventListener('resize', taille);
   toile.addEventListener('webglcontextlost', (e) => { e.preventDefault(); location.reload(); });
   for (const f of attentes) await f(gl);
   brancher(toile); RO.vue = RO.vue || Object.keys(RO.vues)[0]; if (RO.vue && RO.vues[RO.vue].entrer) RO.vues[RO.vue].entrer(null);
   RO.pret = true; RO.dire('pret'); if (!o.capture) requestAnimationFrame(tour); };
 const taille = () => { const c = RO.toile, d = Math.min(window.devicePixelRatio || 1, 1.5); RO.dpr = d; RO.lp = c.clientWidth || innerWidth; RO.hp = c.clientHeight || innerHeight;
   const l = Math.max(2, Math.round(RO.lp * d)), h = Math.max(2, Math.round(RO.hp * d)); if (c.width !== l || c.height !== h) { c.width = l; c.height = h; } RO.l = l; RO.h = h; RO.dire('taille'); }
-/* La finesse (0,55 à 1) est le rapport des cibles 3D à l'écran ; elle baisse seule si les images traînent. */
-let avant = 0, reste = 0, moy = 16, sommeil = 0; const PAS = 1 / 60;
-const tour = (ms) => { requestAnimationFrame(tour); const dt = Math.min(0.1, (ms - avant) / 1000); avant = ms; if (RO.pause || document.hidden) return;
-  moy += (Math.min(100, dt * 1000) - moy) * 0.03; if (!RO.fixe && ++sommeil > 150) { if (moy > 23 && RO.finesse > 0.56) { RO.finesse = Math.max(0.55, RO.finesse - 0.12); sommeil = 0; RO.dire('taille'); } else if (moy < 17.5 && RO.finesse < 0.99 && sommeil > 1500) { RO.finesse = Math.min(1, RO.finesse + 0.08); sommeil = 0; RO.dire('taille'); } }
+/* La finesse (0,5 à 1) est le rapport des cibles 3D à l'écran. Elle est jugée AU TEMPS, toutes les 1,2 s, pour tenir 30 images par seconde :
+   d'un seul coup à la bonne valeur quand ça traîne, prudemment vers le haut quand il y a de la marge ; une montée reperdue double l'attente. La valeur tenue est gardée pour la visite suivante. */
+let avant = 0, reste = 0; const PAS = 1 / 60, J = { t: 0, n: 0, bon: 0, attente: 12, montee: -1e9, passe: 0 }, CLE = 'ro-finesse';
+let tenues = {}; try { tenues = JSON.parse(localStorage.getItem(CLE)) || {}; } catch (_) {} // une valeur par machine : elles ne coûtent pas la même chose
+const retenir = () => { tenues[RO.vue] = +RO.finesse.toFixed(2); try { localStorage.setItem(CLE, JSON.stringify(tenues)); } catch (_) {} };
+const tenue = (v) => { const f = tenues[v]; return f >= 0.5 && f <= 1 ? f : 0; };
+RO.finesseDepart = () => tenue('horloge') || (navigator.maxTouchPoints > 0 ? 0.75 : 1);
+RO.menager = () => { J.t = J.n = 0; J.passe = 0.6; }; // après un changement de vue ou de taille : la première demi-seconde ne compte pas
+const juger = (dt) => { if (RO.fixe) return; if (J.passe > 0) { J.passe -= dt; return; } J.t += dt; J.n++; J.bon += dt; if (J.t < 1.2) return; const ms = J.t / J.n * 1000; J.t = J.n = 0; RO.ms = ms;
+  let f = RO.finesse; if (ms > 36 && f > 0.501) { f = Math.max(0.5, f * Math.max(0.7, Math.sqrt(31 / ms))); if (J.bon < 40 && performance.now() - J.montee < 40000) J.attente = Math.min(120, J.attente * 2); J.bon = 0; } else if (ms < 24 && f < 0.999 && J.bon > J.attente) { f = Math.min(1, f + 0.08); J.bon = 0; J.montee = performance.now(); } else return;
+  RO.finesse = f; J.passe = 0.4; retenir(); RO.dire('taille'); };
+const tour = (ms) => { requestAnimationFrame(tour); const brut = (ms - avant) / 1000, dt = Math.min(0.1, brut); avant = ms; if (RO.pause || document.hidden) return;
+  if (RO.vue !== J.vue) { J.vue = RO.vue; if (!RO.fixe && tenue(RO.vue)) RO.finesse = tenue(RO.vue); J.bon = 0; RO.menager(); } if (brut < 0.5) juger(brut); else RO.menager();
   reste += dt; let k = 0; const a = performance.now(); while (reste >= PAS && k++ < 4) { reste -= PAS; RO.pas(PAS); } if (k >= 4) reste = 0; RO.peindre(); RO.js = performance.now() - a; }
 /* Un pas : vues[nom].monde(dt, t) de toutes les vues si présent, puis vues[courante].pas(dt, t). */
 RO.pas = (dt) => { RO.t += dt; for (const k in RO.vues) { const v = RO.vues[k]; if (v.monde) v.monde(dt, RO.t); } const v = RO.vues[RO.vue]; if (v && v.pas) v.pas(dt, RO.t); RO.dire('pas', dt); };

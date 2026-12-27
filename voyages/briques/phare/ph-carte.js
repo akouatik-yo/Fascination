@@ -12,17 +12,17 @@ if (typeof document !== 'undefined') {
   function* poses(toile) {
     const P = PH.phare, x = toile.getContext('2d'), az = P.azimut, dose = L.dose.slice(), w = toile.width, h = toile.height;
     const vers = (bx, bz) => Math.atan2(bx - P.x, -(bz - P.z));
-    const liste = [az];
+    const liste = [az], garde = PH.vue === 'mer' ? L.garder(PH.gl) : null;
     for (const a of [vers(B.x, B.z), ...eclats, az + 2.2, az - 2.2]) if (liste.length < 3 && liste.every((b) => Math.abs(PH.angle(a - b)) > 0.9)) liste.push(a);
     for (let n = 0; n < liste.length; n++) {
       const a = liste[n]; P.azimut = PH.angle(a);
       for (let i = 0; i < L.N; i++) { const d = ((a - (i + 0.5) / L.N * TAU) % TAU + TAU) % TAU; L.dose[i] = Math.max(dose[i], d < 1.1 ? 0.85 * (1 - d / 1.1) : 0); }
-      L.sale = true; M.rendre();
+      /* huit images hors écran, une par trame : le temps que les bords se lissent */
+      L.sale = true; PH.sansEcran = true; for (let k = 0; k < 8; k++) { M.rendre(); yield; } PH.sansEcran = false; L.montrer(PH.gl);
       x.globalCompositeOperation = n ? 'lighten' : 'source-over'; x.globalAlpha = n ? 0.92 : 1; x.drawImage(PH.toile, 0, 0, w, h);
-      P.azimut = az; L.dose.set(dose); L.sale = true; PH.peindre(); /* l'écran, lui, ne change pas */
-      yield;
+      if (garde) L.montrer(PH.gl, garde); else PH.peindre(); /* l'écran, lui, ne change pas */
     }
-    x.globalCompositeOperation = 'source-over'; x.globalAlpha = 1;
+    P.azimut = az; L.dose.set(dose); L.sale = true; if (garde) L.remettre(PH.gl); x.globalCompositeOperation = 'source-over'; x.globalAlpha = 1;
   }
 
   function timbre(dest, X, Y, w, h) {
@@ -85,7 +85,7 @@ if (typeof document !== 'undefined') {
     if (boite || enCours) return; enCours = true;
     if (PH.film && PH.film.actif) PH.film.rendreLaMain();
     PH.pause = true;
-    try { const g = composerPas(); let r; while (!(r = g.next()).done) await PH.trame(); toile = r.value; } finally { enCours = false; PH.pause = false; }
+    try { const g = composerPas(); let r; while (!(r = g.next()).done) await PH.trame(); toile = r.value; } finally { enCours = false; PH.pause = false; PH.sansEcran = false; }
     boite = document.createElement('div'); boite.id = 'ph-carte';
     toile.setAttribute('aria-label', 'La carte postale'); boite.append(toile);
     const rang = document.createElement('div'); boite.append(rang);

@@ -65,6 +65,12 @@ PH.oublier = (nom) => { const p = imagesLues[nom]; delete imagesLues[nom]; if (p
   PH.trame = () => new Promise((ok) => { let fait = false; const f = () => { if (!fait) { fait = true; debut = performance.now(); ok(); } }; requestAnimationFrame(f); setTimeout(f, 60); });
   PH.derouler = async (g) => { let r; while (!(r = g.next()).done) { const s = PH.souffle(); if (s) await s; } return r.value; };
   PH.dUnTrait = (g) => { let r; do r = g.next(); while (!r.done); return r.value; }; }
+/* attendre que la carte ait fini ce qu'on lui a donné : sinon tout s'empile chez elle et la page se fige d'un coup au premier affichage */
+PH.carteLibre = async (gl) => { const s = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0), t = performance.now(); gl.flush(); do await PH.trame(); while (gl.getSyncParameter(s, gl.SYNC_STATUS) !== gl.SIGNALED && performance.now() - t < 4000); gl.deleteSync(s); };
+/* le premier dessin de chaque programme coûte cher à la carte : on joue la vue autant de fois qu'il y a de programmes, en n'en laissant passer qu'un nouveau à chaque fois */
+PH.chauffer = async (gl, peindre) => { const faits = new Set(), noms = ['drawArrays', 'drawElements', 'drawArraysInstanced', 'drawElementsInstanced'], U = gl.useProgram.bind(gl); let courant = null, permis = null; gl.useProgram = (p) => { courant = p; U(p); };
+  for (const n of noms) { const f = gl[n].bind(gl); gl[n] = (...a) => { if (!permis && !faits.has(courant)) permis = courant; if (courant === permis) f(...a); }; }
+  try { for (let k = 0; k < 40; k++) { permis = null; peindre(); if (!permis) break; faits.add(permis); PH.avance(1); await PH.carteLibre(gl); } } finally { delete gl.useProgram; for (const n of noms) delete gl[n]; } };
 /* travaux remis à plus tard : quelques millisecondes par image, dans l'ordre ; un travail du même nom remplace le précédent. vite : douze millisecondes, pour ce que l'on attend. */
 { const file = []; PH.plusTard = (nom, g, vite) => { const i = file.findIndex((t) => t.nom === nom); if (i >= 0) file.splice(i, 1); file.push({ nom, g, vite }); };
   PH.enFile = (nom) => file.some((t) => t.nom === nom);
@@ -133,9 +139,9 @@ PH.chargerMatieres = async (gl) => { if (PH.matieres) return PH.matieres; const 
     gl.bindTexture(gl.TEXTURE_2D_ARRAY, couleur); gl.texSubImage3D(gl.TEXTURE_2D_ARRAY, 0, 0, 0, i, N, N, 1, gl.RGBA, gl.UNSIGNED_BYTE, cv);
     gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, src); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, cv); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
     gl.bindFramebuffer(gl.FRAMEBUFFER, fb); gl.framebufferTextureLayer(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, relief, 0, i); gl.viewport(0, 0, N, N); gl.disable(gl.DEPTH_TEST); gl.disable(gl.BLEND); gl.useProgram(P.p); gl.uniform1i(P.u.s, 0); gl.uniform1f(P.u.f, i === 7 || i === 8 ? 2.2 : 4.5);
-    gl.bindVertexArray(PH.vaoVide); gl.drawArrays(gl.TRIANGLES, 0, 3); if (cv.close) cv.close(); PH.avance(1); }
+    gl.bindVertexArray(PH.vaoVide); gl.drawArrays(gl.TRIANGLES, 0, 3); if (cv.close) cv.close(); PH.avance(1); if (i % 3 === 2) await PH.carteLibre(gl); }
   gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.deleteTexture(src); gl.deleteFramebuffer(fb); gl.deleteProgram(P.p);
-  for (const t of [couleur, relief]) { gl.bindTexture(gl.TEXTURE_2D_ARRAY, t); gl.generateMipmap(gl.TEXTURE_2D_ARRAY); }
+  for (const t of [couleur, relief]) { gl.bindTexture(gl.TEXTURE_2D_ARRAY, t); gl.generateMipmap(gl.TEXTURE_2D_ARRAY); await PH.carteLibre(gl); }
   return (PH.matieres = { couleur, relief }); };
 /* ---- empreinte provisoire (96×96) : remplacée par celle du volume ; site du phare et du port en cases ---- */
 PH.SITE = { phare: { i: 46, j: 82 }, port: { i: 47, j: 59 }, passe: { i: 74, j: 47 } }; PH.CASE = 0.25; // une case = 0,25 unité ; x = (i + 0,5 - 48) * 0,25 ; z pareil avec j
@@ -164,31 +170,31 @@ PH.demarrer = async (toile, o) => { o = o || {}; PH.toile = toile; PH.essai = !!
   PH.ecouter('aniso', (n) => { if (PH.aniso) for (const [c, t] of biaises) { gl.bindTexture(c, t); gl.texParameterf(c, PH.aniso, Math.min(PH.anisoMax, n)); } });
   PH.vaoVide = gl.createVertexArray(); PH.echMax = gl.getParameter(gl.MAX_SAMPLES); if (o.reglage) { PH.fixe = true; PH.regler(o.reglage); } else PH.regler(); taille(); window.addEventListener('resize', taille);
   toile.addEventListener('webglcontextlost', (e) => { e.preventDefault(); location.reload(); });
-  if (!window.VOYAGES_PREPARE) window.VOYAGES_PREPARE = { scene: 'phare', total: 70, fait: 0 };
+  if (!window.VOYAGES_PREPARE) window.VOYAGES_PREPARE = { scene: 'phare', total: 100, fait: 0 };
   toile.style.visibility = 'hidden'; for (const n of IMAGES) PH.image(n).catch(() => {});
   for (const f of premiers) { f(gl); const s = PH.souffle(); if (s) await s; }
   for (const f of attentes) { await f(gl); PH.avance(3); await PH.souffle(); }
   await PH.verifier(gl); await PH.finirTravaux(); for (const n of IMAGES) if (n !== 'table.webp') PH.oublier(n);
   /* chaque vue est peinte une fois derrière l'écran d'attente : ce que la carte ne prépare qu'au premier dessin l'est ici, pas sous les yeux */
-  for (const nom of Object.keys(PH.vues).sort((a, b) => (a === 'mer') - (b === 'mer'))) { const v = PH.vues[nom]; if (v.chauffer) for (const f of v.chauffer()) { await PH.trame(); f(); PH.avance(1); } }
-  await PH.trame(); toile.style.visibility = ''; if (window.VOYAGES_PREPARE.scene === 'phare') window.VOYAGES_PREPARE.fait = window.VOYAGES_PREPARE.total;
+  for (const nom of Object.keys(PH.vues).sort((a, b) => (a === 'mer') - (b === 'mer'))) { const v = PH.vues[nom]; if (v.chauffer) for (const f of v.chauffer()) { if (f.vue) await PH.chauffer(gl, f); f(); PH.avance(1); await PH.carteLibre(gl); } }
+  toile.style.visibility = ''; if (window.VOYAGES_PREPARE.scene === 'phare') window.VOYAGES_PREPARE.fait = window.VOYAGES_PREPARE.total;
   brancher(toile); PH.vue = PH.vue || (PH.vues.mer ? 'mer' : Object.keys(PH.vues)[0]); if (PH.vue && PH.vues[PH.vue].entrer) PH.vues[PH.vue].entrer(null);
   PH.pret = true; PH.dire('pret'); if (!o.capture) requestAnimationFrame(tour); };
 function taille() { const c = PH.toile, d = Math.min(window.devicePixelRatio || 1, 1.5); PH.dpr = d; PH.lp = c.clientWidth || innerWidth; PH.hp = c.clientHeight || innerHeight;
   const l = Math.max(2, Math.round(PH.lp * d)), h = Math.max(2, Math.round(PH.hp * d)); if (c.width !== l || c.height !== h) { c.width = l; c.height = h; } PH.l = l; PH.h = h; PH.dire('taille'); }
-/* Les paliers : finesse = part de la définition de l'écran calculée en 3D (l'agrandissement final garde des bords nets) ; ech = lissage des bords ; vol et pas = grain et pas du faisceau ;
+/* Les paliers : finesse = part de la définition de l'écran calculée en 3D (l'agrandissement final garde des bords nets) ; vol et pas = grain et pas du faisceau ;
    aniso = netteté des matières vues de biais ; net = rehaut du détail à l'agrandissement. Un juge par vue (brique « qualite »), au temps mesuré et non au nombre d'images ; le palier tenu est retenu. */
-PH.PALIERS = { leger: { finesse: 0.5, ech: 4, vol: 3, pas: 8, aniso: 1, net: 0.30 }, sobre: { finesse: 0.6, ech: 4, vol: 3, pas: 9, aniso: 2, net: 0.28 }, normal: { finesse: 0.7, ech: 4, vol: 3, pas: 10, aniso: 2, net: 0.25 },
-  beau: { finesse: 0.85, ech: 4, vol: 3, pas: 12, aniso: 4, net: 0.15 }, plein: { finesse: 1, ech: 4, vol: 2, pas: 16, aniso: 4, net: 0 } };
+PH.PALIERS = { leger: { finesse: 0.5, vol: 3, pas: 8, aniso: 1, net: 0.6 }, sobre: { finesse: 0.6, vol: 3, pas: 9, aniso: 2, net: 0.55 }, normal: { finesse: 0.7, vol: 3, pas: 10, aniso: 2, net: 0.5 },
+  beau: { finesse: 0.85, vol: 3, pas: 12, aniso: 4, net: 0.4 }, plein: { finesse: 1, vol: 2, pas: 16, aniso: 4, net: 0.3 } };
 PH.reglage = Object.assign({}, PH.PALIERS.normal); const juges = {};
 const juge = (vue) => { if (juges[vue] || typeof QUALITE === 'undefined') return juges[vue];
   /* 30 images par seconde visées : on descend au-delà de 38 ms ; la brique double presque ces seuils pour une cible de 30, on les divise d'autant */
-  return (juges[vue] = QUALITE.creer({ niveaux: Object.keys(PH.PALIERS), cle: 'voyages-phare-' + vue, cible: 30, prudence: true, intervalle: 2, attenteMontee: 12, echelleMin: 0.84, seuils: { med: 0.038 / 1.9, lent: 0.062 / 1.6, medHaut: 0.0225 / 1.9, lentHaut: 0.036 / 1.9 }, surChange: (n, i) => { const q = juges[vue]; if (i.raison === 'lent') { monte.attente = Math.min(600, monte.attente * (monte.quand && performance.now() - monte.quand < 40000 ? 2 : 1)); monte.quand = 0; if (q.stats().med > 0.06 && q.index > 0) return q.baisser(); /* très lent : deux crans d'un coup */ } monte.depuis = performance.now(); PH.regler(); } })); };
+  return (juges[vue] = QUALITE.creer({ niveaux: Object.keys(PH.PALIERS), cle: 'voyages-phare2-' + vue, cible: 30, prudence: true, intervalle: 2, attenteMontee: 12, echelleMin: 0.84, seuils: { med: 0.038 / 1.9, lent: 0.062 / 1.6, medHaut: 0.0225 / 1.9, lentHaut: 0.036 / 1.9 }, surChange: (n, i) => { const q = juges[vue]; if (i.raison === 'lent') { monte.attente = Math.min(600, monte.attente * (monte.quand && performance.now() - monte.quand < 40000 ? 2 : 1)); monte.quand = 0; if (q.stats().med > 0.06 && q.index > 0) return q.baisser(); /* très lent : deux crans d'un coup */ } monte.depuis = performance.now(); PH.regler(); } })); };
 /* À trente images par seconde tout rond, on ne sait pas si la carte travaille dix ou trente millisecondes : une sonde le mesure de loin en loin, et l'on ne remonte que s'il reste vraiment de la place. */
 const monte = { attente: 15, quand: 0, depuis: 0, sonde: null, vue: 0, charges: [] };
 function sonder(gl, q) { const t = performance.now(); if (monte.sonde || t - monte.vue < 1200 || q.index >= q.niveaux.length - 1) return; monte.vue = t; const s = monte.sonde = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0); gl.flush();
   const lire = () => { if (gl.getSyncParameter(s, gl.SYNC_STATUS) !== gl.SIGNALED && performance.now() - t < 200) return setTimeout(lire, 2); gl.deleteSync(s); monte.sonde = null; const c = monte.charges; c.push(performance.now() - t); if (c.length < 6) return; const m = c.sort((a, b) => a - b)[3]; c.length = 0; PH.charge = m;
-    if (m * 1.5 < 29 && performance.now() - monte.depuis > monte.attente * 1000 && q.ips > 27) { monte.quand = performance.now(); q.monter(); } }; setTimeout(lire, 2); }
+    if (m * 1.25 < 30 && performance.now() - monte.depuis > monte.attente * 1000 && q.ips > 27) { monte.quand = performance.now(); q.monter(); } }; setTimeout(lire, 2); }
 PH.regler = (force) => { const q = juge(PH.vue || 'mer'), Z = PH.reglage; if (!PH.fixe) Object.assign(Z, PH.PALIERS[q ? q.niveau : 'normal']); if (q && !PH.fixe) Z.finesse *= q.echelle; if (force) Object.assign(Z, force); PH.finesse = Z.finesse; PH.palier = q ? q.niveau : 'normal';
   if (Z.aniso !== PH.anisoMis) { PH.anisoMis = Z.aniso; PH.dire('aniso', Z.aniso); } PH.dire('palier', Z); };
 let avant = 0, reste = 0; const PAS = 1 / 60;

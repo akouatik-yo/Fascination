@@ -73,7 +73,7 @@ var FS_OMBRE = TETE + 'uniform sampler3D vol;uniform vec3 c,ax,v,d;uniform vec2 
   'float t0=max(max(mn.x,mn.y),mn.z),t1=min(min(mx.x,mx.y),mx.z),m=0.;' +
   'for(float t=t0+.5;t<t1;t+=pas){m=max(m,texture(vol,(q+dir*t)/vec3(96,64,96)).r);if(m>.99)break;}o=vec4(m,0,0,1);}';
 var FS_LISSE = TETE + 'uniform sampler2D s;uniform vec2 d;uniform float serre;' +
-  'void main(){vec2 p=vec2(uv.x,1.-uv.y);float a=0.,n=0.;for(int i=-5;i<=5;i++){float w=exp(-float(i*i)/9.);a+=w*texture(s,p+d*float(i)).r;n+=w;}a/=n;' +
+  'void main(){vec2 p=vec2(uv.x,1.-uv.y);float a=texture(s,p).r;/* onze voisins en sept prises : les voisins vont par paires */a+=1.5360*(texture(s,p+d*1.4174).r+texture(s,p-d*1.4174).r)+.5369*(texture(s,p+d*3.3148).r+texture(s,p-d*3.3148).r)+.0622*(texture(s,p+d*5.).r+texture(s,p-d*5.).r);a/=5.2702;' +
   'o=vec4(mix(a,smoothstep(.45,.56,a),serre),0,0,1);}';
 /* la pénombre de l'ombre, en deux passes dans la petite image et non plus vingt-cinq prises par point d'écran */
 var FS_PENOMBRE = TETE + 'uniform sampler2D s;uniform vec2 d;void main(){vec2 p=vec2(uv.x,1.-uv.y);float a=texture(s,p).r,w1=.70469,w2=.24660;a+=w1*(texture(s,p+d).r+texture(s,p-d).r)+w2*(texture(s,p+d*2.).r+texture(s,p-d*2.).r);o=vec4(a/(1.+2.*(w1+w2)),0,0,1);}';
@@ -191,20 +191,23 @@ async function decoder(nom) {
   var t = gl.createTexture(); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, t); gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
   gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, src2); gl.generateMipmap(gl.TEXTURE_2D);
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, w); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, w);
-  images[nom] = t; if (nom === 'table') elements.table = im; PH.avance(1);
+  await PH.carteLibre(gl); images[nom] = t; if (nom === 'table') elements.table = im; PH.avance(1);
 }
 /* Deux images gardées : le décor (chambre, toiles, table garnie) et les objets (lampes, plateau, sculpture, bords lissés). Elles ne sont refaites que si quelque chose y bouge ;
    au repos, une image ne coûte plus que leur superposition et le petit carré de la pièce qui luit. */
 var decor = null, scene = null;
+function detruire(o) { gl.deleteFramebuffer(o.fm); gl.deleteFramebuffer(o.f); gl.deleteRenderbuffer(o.c); gl.deleteRenderbuffer(o.z); gl.deleteTexture(o.t); }
+function cibleLissee(l, h) {
+  var n = Math.min(4, PH.echMax || gl.getParameter(gl.MAX_SAMPLES)), o = { l: l, h: h, fm: gl.createFramebuffer(), f: gl.createFramebuffer(), c: gl.createRenderbuffer(), z: gl.createRenderbuffer(), t: gl.createTexture() };
+  gl.bindFramebuffer(gl.FRAMEBUFFER, o.fm);
+  gl.bindRenderbuffer(gl.RENDERBUFFER, o.c); gl.renderbufferStorageMultisample(gl.RENDERBUFFER, n, gl.RGBA8, l, h); gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.RENDERBUFFER, o.c);
+  gl.bindRenderbuffer(gl.RENDERBUFFER, o.z); gl.renderbufferStorageMultisample(gl.RENDERBUFFER, n, gl.DEPTH_COMPONENT24, l, h); gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, o.z);
+  plate(o, l, h); return o;
+}
 function cible(l, h) {
-  var n = Math.min((PH.reglage && PH.reglage.ech) || 4, gl.getParameter(gl.MAX_SAMPLES)), cle = l + 'x' + h + 'x' + n;
-  if (scene && scene.cle === cle) return scene;
-  if (scene) { gl.deleteFramebuffer(scene.fm); gl.deleteFramebuffer(scene.f); gl.deleteRenderbuffer(scene.c); gl.deleteRenderbuffer(scene.z); gl.deleteTexture(scene.t); }
-  scene = { cle: cle, l: l, h: h, fm: gl.createFramebuffer(), f: gl.createFramebuffer(), c: gl.createRenderbuffer(), z: gl.createRenderbuffer(), t: gl.createTexture() };
-  gl.bindFramebuffer(gl.FRAMEBUFFER, scene.fm);
-  gl.bindRenderbuffer(gl.RENDERBUFFER, scene.c); gl.renderbufferStorageMultisample(gl.RENDERBUFFER, n, gl.RGBA8, l, h); gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.RENDERBUFFER, scene.c);
-  gl.bindRenderbuffer(gl.RENDERBUFFER, scene.z); gl.renderbufferStorageMultisample(gl.RENDERBUFFER, n, gl.DEPTH_COMPONENT24, l, h); gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, scene.z);
-  plate(scene, l, h); etat.sig = ''; return scene;
+  if (scene && scene.l === l && scene.h === h) return scene;
+  if (scene) detruire(scene);
+  scene = cibleLissee(l, h); etat.sig = ''; return scene;
 }
 function plate(o, l, h) {
   gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, o.t); gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA8, l, h);
@@ -555,6 +558,19 @@ function carrePiece(m, S0) {
   var x0 = Math.max(0, Math.floor(a[0] * dx) - 14), x1 = Math.min(S0.l, Math.ceil(a[2] * dx) + 14), y0 = Math.max(0, Math.floor(S0.h - a[3] * dy) - 14), y1 = Math.min(S0.h, Math.ceil(S0.h - a[1] * dy) + 14);
   return [x0, y0, Math.max(0, x1 - x0), Math.max(0, y1 - y0)];
 }
+/* le plateau et tout ce qui peut tourner dessus */
+function carrePlateau(m, S0) {
+  var a = [1e9, 1e9, -1e9, -1e9], k, dx = S0.l / W, dy = S0.h / H;
+  for (k = 0; k < 48; k++) { var an = k * Math.PI / 12, p = projeter3([Math.cos(an) * 72, k < 24 ? -58 : 36, Math.sin(an) * 72], m); a[0] = Math.min(a[0], p[0]); a[1] = Math.min(a[1], p[1]); a[2] = Math.max(a[2], p[0]); a[3] = Math.max(a[3], p[1]); }
+  var x0 = Math.max(0, Math.floor(a[0] * dx)), x1 = Math.min(S0.l, Math.ceil(a[2] * dx)), y0 = Math.max(0, Math.floor(S0.h - a[3] * dy)), y1 = Math.min(S0.h, Math.ceil(S0.h - a[1] * dy));
+  return [x0, y0, Math.max(0, x1 - x0), Math.max(0, y1 - y0)];
+}
+/* une petite cible lissée, à la taille du plateau : ce qui tourne ne refait pas tout l'écran */
+var petite = null;
+function loupe(m, S0) {
+  var q = carrePlateau(m, S0), l = q[2], h = q[3]; if (petite && petite.l === l && petite.h === h) return petite;
+  if (petite) detruire(petite); petite = cibleLissee(l, h); return petite;
+}
 function rendre() {
   if (!pret) return;
   var m = mise(), c = gl.canvas, i, u, az = PH.phare ? PH.phare.azimut : etat.t * 0.5, sales = false;
@@ -563,8 +579,11 @@ function rendre() {
   gl.disable(gl.CULL_FACE); gl.disable(gl.SCISSOR_TEST); gl.colorMask(true, true, true, true); gl.depthMask(true);
   var D = cibleDecor(c.width, c.height); peindreDecor(m, D, sales);
   var f = PH.reglage ? Math.min(1, PH.reglage.finesse / 0.7) : 1, S0 = cible(Math.round(c.width * f), Math.round(c.height * f)), L = etat.lampes, P = etat.piece;
-  var sig = [m.x, m.y, m.k, W, H, etat.yaw, L[0].u, L[0].v, L[1].u, L[1].v, L[2].u, L[2].v, etat.isole, P.dx, P.dy, etat.batir, oeuvre.numero, etat.volume, !!images['f1-chambre']].join();
-  if (sig !== etat.sig) { etat.sig = sig; objets(m, S0, null); } else if (tampons.piece) { var q = carrePiece(m, S0); if (q[2] && q[3]) objets(m, S0, q); }
+  var sigL = [m.x, m.y, m.k, W, H, L[0].u, L[0].v, L[1].u, L[1].v, L[2].u, L[2].v, etat.isole, P.dx, P.dy, etat.batir, oeuvre.numero, !!images['f1-chambre']].join(), sig = etat.yaw + '/' + etat.volume, q;
+  if (sigL !== etat.sigL || !etat.sig) objets(m, S0, null); /* une lampe, l'approche ou la pièce bouge : tout */
+  else if (sig !== etat.sig) objets(m, S0, carrePlateau(m, S0)); /* la sculpture tourne : le plateau seul */
+  else if (tampons.piece) { q = carrePiece(m, S0); if (q[2] && q[3]) objets(m, S0, q); }
+  etat.sig = sig; etat.sigL = sigL;
   gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, c.width, c.height); gl.disable(gl.DEPTH_TEST); gl.disable(gl.BLEND);
   u = pr.fini; gl.useProgram(u.p); gl.bindVertexArray(tampons.quad);
   gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, D.t); gl.uniform1i(u.F, 0); gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, S0.t); gl.uniform1i(u.O, 2);
@@ -576,8 +595,10 @@ var TOI = new Float32Array(12), FRE = new Float32Array(3);
 /* les objets, sur fond transparent ; `carre` : seulement ce morceau de l'image */
 function objets(m, S0, carre) {
   var i, u, fond = image('f1-chambre');
-  gl.bindFramebuffer(gl.FRAMEBUFFER, S0.fm); gl.viewport(0, 0, S0.l, S0.h);
-  if (carre) { gl.enable(gl.SCISSOR_TEST); gl.scissor(carre[0], carre[1], carre[2], carre[3]); }
+  var O = carre ? loupe(m, S0) : S0;
+  if (carre && (carre[2] > O.l || carre[3] > O.h)) carre[2] = Math.min(carre[2], O.l), carre[3] = Math.min(carre[3], O.h);
+  gl.bindFramebuffer(gl.FRAMEBUFFER, O.fm); gl.viewport(carre ? -carre[0] : 0, carre ? -carre[1] : 0, S0.l, S0.h);
+  if (carre) { gl.enable(gl.SCISSOR_TEST); gl.scissor(0, 0, carre[2], carre[3]); }
   gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
   /* pinceaux de lumière */
   gl.disable(gl.DEPTH_TEST); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE);
@@ -625,10 +646,10 @@ function objets(m, S0, carre) {
   lueurs(m);
   gl.bindVertexArray(null); gl.disable(gl.DEPTH_TEST);
   if (carre) gl.disable(gl.SCISSOR_TEST);
-  var a = carre || [0, 0, S0.l, S0.h];
-  gl.bindFramebuffer(gl.READ_FRAMEBUFFER, S0.fm); gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, S0.f);
-  gl.blitFramebuffer(a[0], a[1], a[0] + a[2], a[1] + a[3], a[0], a[1], a[0] + a[2], a[1] + a[3], gl.COLOR_BUFFER_BIT, gl.NEAREST);
-  gl.invalidateFramebuffer(gl.READ_FRAMEBUFFER, [gl.COLOR_ATTACHMENT0, gl.DEPTH_ATTACHMENT]); gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+  var w2 = carre ? carre[2] : S0.l, h2 = carre ? carre[3] : S0.h;
+  gl.bindFramebuffer(gl.READ_FRAMEBUFFER, O.fm); gl.invalidateFramebuffer(gl.READ_FRAMEBUFFER, [gl.DEPTH_ATTACHMENT]); gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, O.f);
+  gl.blitFramebuffer(0, 0, w2, h2, 0, 0, w2, h2, gl.COLOR_BUFFER_BIT, gl.NEAREST); gl.invalidateFramebuffer(gl.READ_FRAMEBUFFER, [gl.COLOR_ATTACHMENT0]);
+  if (carre) { gl.bindFramebuffer(gl.READ_FRAMEBUFFER, O.f); gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, S0.f); gl.blitFramebuffer(0, 0, w2, h2, carre[0], carre[1], carre[0] + w2, carre[1] + h2, gl.COLOR_BUFFER_BIT, gl.NEAREST); } gl.bindFramebuffer(gl.FRAMEBUFFER, null);
 }
 var bouches = [[0, 0, 0], [0, 0, 0], [0, 0, 0]];
 function lampe(i) {
@@ -847,7 +868,7 @@ function dessiner() {
 
 if (PH.preparer) PH.preparer(function () { return preparer(); }, programmes);
 PH.vues.lanterne = {
-  chauffer: function () { return [function () { mise(); garnir(); }, rendre, function () { etat.sale = true; rendre(); etat.gestes = 0; }]; },
+  chauffer: function () { var tout = function () { etat.sale = true; etat.sig = ''; if (decor) decor.sig = ''; rendre(); etat.gestes = 0; }; tout.vue = true; return [function () { mise(); garnir(); }, tout]; },
   entrer: function () { etat.sale = true; doigts = {}; boutons(); },
   sortir: function () { if (ui) ui.remove(); ui = null; if (panneau) { panneau.remove(); panneau = null; } doigts = {}; },
   pas: pas, rendre: rendre, doigt: doigt,

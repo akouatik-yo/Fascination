@@ -16,7 +16,7 @@ if (typeof document !== 'undefined') (function () {
     while (file.length && gl.getQueryParameter(file[0], gl.QUERY_RESULT_AVAILABLE)) { const a = file.shift(); if (!gl.getParameter(ext.GPU_DISJOINT_EXT)) carte.push(gl.getQueryParameter(a, gl.QUERY_RESULT) / 1e6); gl.deleteQuery(a); } };
   const compter = (ms, tours) => new Promise((ok) => { let t0 = 0, av = 0, n = 0; const d = []; js = []; carte = []; suit = true; const f = (x) => { if (!t0) t0 = x; else { n++; d.push(x - av); } av = x; if (tours) tours(); if (x - t0 < ms || n < 3) requestAnimationFrame(f); else { suit = false; d.sort((p, q) => p - q); ok({ ms: (x - t0) / n, haut: d[Math.floor(d.length * 0.95)], js: med(js), carte: med(carte) }); } }; requestAnimationFrame(f); });
   const P = PH.PALIERS, N = P.normal;
-  const MER = [['entier (définition 1)', P.plein], ['beau (0,85)', P.beau], ['normal (0,7)', N], ['sobre (0,6)', P.sobre], ['léger (0,5)', P.leger], ['normal, bords non lissés', { ...N, ech: 0 }], ['normal, lissage 2', { ...N, ech: 2 }], ['normal, sans faisceau', N, { faisceau: 1 }], ['normal, sans reflet', N, { reflet: 1 }],
+  const MER = [['entier (définition 1)', P.plein], ['beau (0,85)', P.beau], ['normal (0,7)', N], ['sobre (0,6)', P.sobre], ['léger (0,5)', P.leger], ['normal, sans lissage au fil', N, { fil: 1 }], ['normal, reflet à chaque image', N, { tout: 1 }], ['normal, sans faisceau', N, { faisceau: 1 }], ['normal, sans reflet', N, { reflet: 1 }],
     ['normal, sans gouttes', N, { gouttes: 1 }], ['normal, sans mer', N, { mer: 1 }], ['normal, sans profondeur d’abord', N, { avant: 1 }], ['normal, matières lues droit', { ...N, aniso: 1 }], ['normal, à la fin', N]];
   const LAN = [['au repos, normal', N], ['sculpture qui tourne, entier', P.plein, 1], ['sculpture qui tourne, normal', N, 1], ['sculpture qui tourne, léger', P.leger, 1]];
   const vues = [['mer et phare', () => { const c = M.cam; c.az = 1.2; c.el = 0.3; c.dist = 23.5; c.cible = [-0.6, 2.9, 1]; c.champ = 0.64; }], ['jetée', () => { const c = M.cam; c.az = 0.7; c.el = 0.24; c.dist = 6; c.cible = PH.ile.versMonde([0, 1, -2.6]); c.champ = 0.52; }]];
@@ -32,13 +32,13 @@ if (typeof document !== 'undefined') (function () {
       e.yaw = y0; e.sale = true; await aller('mer'); PH.fixe = false; PH.regler(); b.textContent = 'le film, palier libre'; PH.film.lancer(27); await dodo(1500); film = await compter(FILM); film.palier = PH.palier + ' ' + Math.round(PH.finesse * 100) + ' %'; PH.film.quitter(); PH.film.suspendu = false;
     } catch (err) { console.error(err); } finally { PH.banc = null; PH.fixe = false; PH.regler(); }
     const p = (x, n) => String(x).padStart(n), n1 = (x) => (x === x && x !== undefined ? x.toFixed(x < 100 ? 1 : 0) : '-'), ligne = (nom, l) => nom.padEnd(36) + l.map((m) => p(m ? n1(m.ms) + ' ' : '-', 9) + p(m ? '(' + n1(m.carte) + ')' : '', 9) + p(m ? n1(m.haut) : '', 8) + ' ').join('') + '\n';
-    let o = 'Le phare, banc 1 — ' + new Date().toLocaleString('fr-FR') + ' · ' + PH.l + ' × ' + PH.h + (ext ? '' : ' · carte estimée') + ' · palier au départ : ' + paliers0 + '\n';
+    let o = 'Le phare, banc 2 — ' + new Date().toLocaleString('fr-FR') + ' · ' + PH.l + ' × ' + PH.h + (ext ? '' : ' · carte estimée') + ' · palier au départ : ' + paliers0 + '\n';
     o += 'ms par image, (carte seule), 95 %'.padEnd(36) + vues.map((v) => v[0].padStart(17).padEnd(27)).join('') + '\n'; MER.forEach((m, i) => { o += ligne(m[0], R[i]); });
     o += '\nlanterne\n'; LAN.forEach((m, i) => { o += ligne(m[0], [RL[i]]); }); o += '\n' + ligne('film, palier libre' + (film ? ' : ' + film.palier : ''), [film]);
     const avantPret = longues.filter((l) => l[0] < pret), pire = Math.round(Math.max(0, ...avantPret.map((l) => l[1]))), apres = Math.round(Math.max(0, ...longues.filter((l) => l[0] >= pret && l[0] < pret + 8000).map((l) => l[1])));
     o += 'calcul (ms, sans la carte) : mer ' + n1(R[2][0] && R[2][0].js) + ' · jetée ' + n1(R[2][1] && R[2][1].js) + ' · lanterne ' + n1(RL[0] && RL[0].js) + '     ouverture : prête en ' + (pret / 1000).toFixed(1) + ' s, plus long arrêt ' + pire + ' ms, puis ' + apres + ' ms\n';
     let g = ''; try { const e = PH.gl.getExtension('WEBGL_debug_renderer_info'); g = PH.gl.getParameter(e ? e.UNMASKED_RENDERER_WEBGL : PH.gl.RENDERER); } catch (e) { /* tu */ }
-    o += g + '\nFais une capture de cet écran, puis touche-le pour revenir.'; t.textContent = o; t.hidden = false; b.textContent = 'Mesurer (2 min)'; b.className = 'repos'; b.disabled = false; try { localStorage.setItem('phare-banc1', o); } catch (e) { /* plein */ }
+    o += g + '\nFais une capture de cet écran, puis touche-le pour revenir.'; t.textContent = o; t.hidden = false; b.textContent = 'Mesurer (2 min)'; b.className = 'repos'; b.disabled = false; try { localStorage.setItem('phare-banc2', o); } catch (e) { /* plein */ }
   }
   b.onclick = mesurer; t.onclick = () => { t.hidden = true; }; PH.mesure = { mesurer };
 })();

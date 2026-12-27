@@ -10,9 +10,9 @@ Règles communes : scratchpad `v12/COMMUN.md` ; un dossier par rôle dans `v12/`
 | rôle | identifiant | modèle | objet |
 |---|---|---|---|
 | rouages | a96b74245e0772fea | Opus | brief `v12/rouages/BRIEF.md` : remontée temporelle, nuanceur, processeur, banc 3 |
-| fracas | aa5467e75614fd711 | Opus | brief `v12/fracas2/BRIEF.md` : processeur, carte, arrêts, niveau 32 |
-| phare | a7bbee1dde90331c0 | Opus | seconde passe : lissage, mer, arrêt de 2,1 s, banc 2 |
-| lucioles | af181572d0a929404 | Opus | longue pose à 77 ms, page 3 |
+| fracas | aa5467e75614fd711 | Opus | FINI, commité ; page `v12/fracas2/Fracas-banc-2.html` à mesurer |
+| phare | a7bbee1dde90331c0 | Opus | FINI, commité ; page `v12/phare2/Phare-banc-2.html` à mesurer |
+| lucioles | af181572d0a929404 | Opus | FINI, commité ; page `v12/lucioles/Les-Lucioles-3.html` à remesurer (longue pose) |
 À chaque rendu : regarder les planches, rouvrir la page au toucher, `node --check`, crible, commit par chemins, puis page en pièce jointe. Première passe commitée (`1b4a565`, `ccdffe6`, `655690e`, rouages `b33cb68`).
 **1. Le Temps des rouages** (`briques/rouages/`, `RO`, `NOTES.md` fait foi) : version 2 essayée sur sa tablette, « peut-être la plus spectaculaire de vos créations », mais elle SACCADE : 6 à 18 images par seconde. **Objectif : 30 images par seconde, en dégradant le moins possible** ; le moyen est laissé à l'atelier. Mesures, lecture et plan : scratchpad `rouages/fluidite/MESURE-1.md`. À retenir : le coût vient sans doute des pixels, pas des triangles (à vérifier par un banc sur sa tablette avant de toucher au rendu).
 **2. Essais de la v11 du 27/12 au matin** : sept rapports du robot NON ENCORE LUS (parcours 1, 14, 15, 16, 2, 3, 4 : l'essentiel, murmuration, lucioles, phare, puis 2 à 4), dans le scratchpad `journal/recus/v11/` (hors dépôt, 0,8 à 4 Mo chacun : un agent Sonnet les dépouille, ne pas les ouvrir entiers). En tirer un plan de correction groupé, comme pour les retours de Noël (`journal/recus/noel/`).

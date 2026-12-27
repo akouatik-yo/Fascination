@@ -85,6 +85,8 @@
   FC.son = {
     // à appeler au premier toucher
     allumer(on) { voulu = on !== false; monter(); if (moteur) moteur.allumer(voulu); if (!voulu) crepite = null; return voulu; },
+    /* les bruits se fabriquent (hors ligne, sans rien faire entendre) pendant l'affiche : au premier toucher, leur calcul hachait le premier tir */
+    preparer() { if (voulu) monter(); },
     voulu: () => voulu,
     actif: () => !!moteur && moteur.actif(),
     taire() { if (moteur && moteur.taire) moteur.taire(0.05); if (crepite) crepite.regler({ gain: 0 }, 0.1); },

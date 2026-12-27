@@ -336,7 +336,10 @@
   /* ───── le niveau ───── */
   let chargement = 0;
   const prevenir = (fait, total) => { g.VOYAGES_PREPARE = fait == null ? null : { scene: 'fracas', fait, total }; };
-  async function charger(quoi) {
+  /* pendant l'ouverture d'un niveau, l'ancien reste affiché et rien d'autre ne tourne : elle est deux fois plus courte */
+  let enCharge = false;
+  async function charger(quoi) { const r = chargement; try { return await charger1(quoi); } finally { if (chargement === r + 1 || chargement === r) enCharge = false; avant = performance.now(); } }
+  async function charger1(quoi) {
     const L = niveaux(); const libre = !!quoi && typeof quoi === 'object';
     if (!libre && !L.length) return false;
     let i = libre ? L.indexOf(quoi) : typeof quoi === 'number' ? quoi : L.findIndex((n) => n.id === quoi);
@@ -344,7 +347,8 @@
     if (i >= L.length) i = 0;
     const n = libre ? quoi : L[i], rang = ++chargement;
     // les modèles du niveau sont fabriqués un par un, en rendant la main : la première image ne se fige pas
-    const neuf = n !== J.niveau, voile = neuf && J.niveau ? el('div', 'fc-attente', 'Tante Odette range…', racine) : null;
+    const neuf = n !== J.niveau; if (neuf && FC.allege) enCharge = true;
+    const voile = neuf && J.niveau ? el('div', 'fc-attente', 'Tante Odette range…', racine) : null;
     if (J.s.prechauffer && neuf) {
       try { await J.s.prechauffer(n, (f, t) => prevenir(f, t)); } catch (e) { console.warn(e); }
       prevenir(null);
@@ -355,16 +359,21 @@
     J.index = i; J.niveau = n; if (i >= 0) { progres.courant = n.id; garder('progression', progres); }
     J.m = FC.monde(n, n.graine || 1);
     J.m.strict = true;
+    // (à l'ouverture seulement : le monde, le décor puis la machine, en rendant la main entre deux)
+    const respirer = async () => { if (enCharge) await souffler(); return rang === chargement; };
+    if (!await respirer()) { if (voile) voile.remove(); return false; }
     J.M.rails(J.m.rail ? true : false);
     const vue = cadrage(J.m, n);
     const chap = FC.decorDuChapitre && FC.decorDuChapitre(n.id);
     J.s.monde(J.m, Object.assign({}, n, { vue }, chap ? { decor: chap } : null, J.m.rail ? { solBas: 1.25, sansRideaux: true, temoins: [] } : null));
+    if (!await respirer()) { if (voile) voile.remove(); return false; }
     // le rendu a pu ajouter son propre tangage : la bouche du canon est vérifiée sur le plan définitif
     const plan = voirLaBouche(J.m, Object.assign({}, J.s.vueBase || vue), vue.haut);
     if (J.s.vueBase) Object.assign(J.s.vueBase, plan);
     J.s.camera(Object.assign({ coupe: true }, plan));
     base = Object.assign({}, plan); coup.x = coup.y = 0; coup.z = 1;
     J.M.niveau(n, J.m);
+    if (!await respirer()) { if (voile) voile.remove(); return false; }
     majStock(true);
     preparerChrono(n);
     ui.num.textContent = (FC.numeroDansChapitre && FC.numeroDansChapitre(n.id)) || (n.numero != null || i >= 0 ? String(n.numero != null ? n.numero : i + 1).padStart(2, '0') : '★'); ui.nom.textContent = n.nom || n.id; ui.phrase.textContent = n.phrase || '';
@@ -379,6 +388,7 @@
     if (neuf && J.s.fondDecor && J.s.fondDecor.pret) await Promise.race([J.s.fondDecor.pret, new Promise((f) => setTimeout(f, 3000))]);
     // les nuanceurs du niveau, un par un sous le voile : au premier dessin ils figeaient l'image
     if (neuf && J.s.preparer && rang === chargement) { J.M.maj(0, temps); try { await Promise.race([J.s.preparer((f, t) => prevenir(f, t)), new Promise((f) => setTimeout(f, 8000))]); } catch (e) { console.warn(e); } if (rang !== chargement) { if (voile) voile.remove(); return false; } prevenir(null); }
+    if (neuf && FC.allege && J.s.amorcer) { if (J.effetsArmes) J.effetsArmes.amorcer(true); try { await J.s.amorcer(); } catch (e) { console.warn(e); } if (J.effetsArmes) J.effetsArmes.amorcer(false); if (rang !== chargement) { if (voile) voile.remove(); return false; } }
     if (voile) voile.remove();
     // le texte se replie une fois le niveau visible ; la toute première fois, il attend le premier tir
     deplier(lire('tire', false) ? (innerHeight < 500 ? 4200 : 6000) : 60000);
@@ -500,7 +510,7 @@
   function boucle(t) {
     requestAnimationFrame(boucle);
     const dt = Math.min(0.25, Math.max(0, (t - avant) / 1000)); avant = t;
-    if (!J.m || document.hidden) return;
+    if (!J.m || document.hidden || enCharge) return;
     // l'affiche couvre tout : la scène n'est retracée que de loin en loin (le monde, lui, attend)
     const couvert = !!(FC.accueil && FC.accueil.couvert()); J.s.sansJuge = couvert; /* l'affiche retrace de loin en loin : ces images-là ne disent rien de la tablette */
     if (couvert) { if ((sousAffiche += dt) > 0.4) { sousAffiche = 0; J.s.dessiner(1, dt); } return; }
@@ -548,9 +558,10 @@
   function majChrono() {
     if (!chrono) return;
     const m = J.m, arm = J.niveau.mode === 'armageddon', v = arm ? m.chrono || 0 : m.restant || 0;
-    chrono.b.textContent = (arm ? v : Math.ceil(v)).toFixed(arm ? 1 : 0).replace('.', ',') + ' s';
+    const ecrire = (e, t) => { if (e.vu !== t) { e.vu = t; e.textContent = t; } };   // récrire le même texte refait toute la page
+    ecrire(chrono.b, (arm ? v : Math.ceil(v)).toFixed(arm ? 1 : 0).replace('.', ',') + ' s');
     const nv = arm && m.niveau.vagues ? m.niveau.vagues.length + 1 : 0;
-    chrono.s.textContent = arm ? Math.max(0, m.but.total - m.but.fait) + ' à virer' + (nv ? ' · vague ' + Math.min(nv, (m.e.vague || 0) + 1) + ' sur ' + nv : '') : '';
+    ecrire(chrono.s, arm ? Math.max(0, m.but.total - m.but.fait) + ' à virer' + (nv ? ' · vague ' + Math.min(nv, (m.e.vague || 0) + 1) + ' sur ' + nv : '') : '');
   }
   // la détente tenue : l'arme tire à chaque pas, à sa cadence
   function detente() {
@@ -623,6 +634,7 @@
     }
     attente.remove(); prep(null);
     if (FC.accueil) FC.accueil.pret();
+    if (lire('son', true)) FC.son.preparer();
     addEventListener('resize', () => { tailler(); });
     addEventListener('pointerdown', allumerSon, { capture: true, once: true });
     addEventListener('keydown', allumerSon, { once: true });

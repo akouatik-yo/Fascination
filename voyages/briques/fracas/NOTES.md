@@ -61,3 +61,29 @@ Les mesures en navigateur sont faites en rendu logiciel : elles ne disent rien d
 - Foule d'Armageddon : `FC.estVerre` (la forme de verre était refabriquée pour chaque pièce à chaque image) ; boîtes à 44 triangles (`G.simple`),
   mêmes tirages que les fines.
 - Ombre portée : une image sur trois quand rien ne bouge.
+
+## Fluidité, deuxième passage (28/12)
+Mesures de départ sur la tablette : 50 ms au casse-tête, 65 à 67 en Armageddon ; de 1,00 à 0,60 de définition, il restait 27 à 34 ms qui ne
+dépendaient pas des points : des triangles et des appels de dessin. Tout ce qui suit est commandé par `fc-allege.js`
+(`FC.allege`), que La Maison Patatras ne charge pas : elle garde l'ancien chemin des fichiers communs `fc-rendu*.js`.
+- **Grain** (`G.grain`, `pans`, `pasCourbe`) : une courbe n'a que les pans qu'il faut pour s'écarter de 3 mm au plus de l'arc (un tiers de point), 6 mm en
+  foule, 0,3 unité au pupitre. Les normales restent lisses. Un modèle neuf peut demander autant de pans qu'il veut : c'est un maximum.
+- **Modèle uni** (`unir`) : toutes les pièces mobiles visibles en un seul appel (attribut `aP`, matrices dans `uPiv`, 24 au plus) plus le contour. Les pièces
+  cachées au départ (bras, bouches de rechange) restent à part. `FC.copierModele` relie la copie (`FC.reunir`). Boîte englobante : celle du repos ;
+  appeler `updateMatrixWorld(true)` avant `Box3.setFromObject`.
+- **Foule** (`FC.foule`) : aussi les verres, les seaux vides, les éclats de tous les niveaux, et les pièces mouillées, en feu, gelées (état par
+  instance : `iE1`, `iE3`, `iGr`, définition `FOULE`). `FC.jumeau(m)` : un matériau à part pour les instances, sinon three recalcule la clef du programme.
+  Couche 4 = ombre des pièces en foule. Bouffées, jets, balles : `volee()` dans `fc-armes.js`, un appel par image dessinée.
+- **Bords** : sous le palier 0, plus d'échantillons multiples (la carte de la tablette les paie 10 à 13 ms, autant à 2 qu'à 4). Le lissage traite aussi les
+  traits fins (`uFort`), et un trait ne descend pas sous 0,8 point (`uFin`), sinon il se hache. Pas d'accumulation d'image en image : traînées à la casse.
+- **Passes** : fumées et eau relues seulement là où il y en a (`F.zone`), rien si l'air est vide ; flaques cachées si la table est sèche ; ombre une image sur
+  deux ; image du décor raffermie une fois (`raffermir`) au lieu de cinq lectures par point ; une seule octave de hachures lue quand l'autre ne compte pas.
+  Le décor en image fixe a été écarté : la caméra dérive sans cesse.
+- **Arrêts** : les premiers tirs fabriquaient le modèle de la boule, les onomatopées (toile et texture), des programmes et les bruits. Tout se
+  prépare sous l'affiche (`prechauffer`, `preparerMots`, `FC.son.preparer`, `s.amorcer`), l'image du décor est décodée hors du fil, et le jeu
+  s'arrête pendant l'ouverture (`enCharge`).
+- **Comptes** (avant → après, une image) : aquarium 351 → 102 appels, 544 000 → 292 000 triangles ; pièce montée 354 → 66 et 1 215 000 → 362 000 ; en
+  destruction 395 → 74 et 1 029 000 → 264 000 ; La centrale en feu 547 → 100 et 1 202 000 → 373 000. Processeur ici (deux pas de physique) : 2,8 → 1,6 ms,
+  3,9 → 1,7, 7,4 → 4,5 dont 2,6 de physique, à laquelle on n'a pas touché. **Rien de tout cela n'est mesuré sur la tablette** : c'est le rôle du banc 2.
+- « Mesurer », banc 2 : ms par image, puis processeur en physique + mise à jour + dessin ; « plancher » = presque sans points ; dernière ligne = réglage automatique.
+- Niveau 32 : une fiole déplacée, une fiole ajoutée, première solution recalée ; viser le but ou le centre perd, solutions décalées 40/40.

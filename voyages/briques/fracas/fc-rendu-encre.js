@@ -65,7 +65,7 @@ function bruit() {
 const vide = new T.DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1); vide.needsUpdate = true;
 const U = FC.U = {
   uT: { value: 0 }, uTrame: { value: null }, uBruit: { value: null },
-  uLeger: { value: 0 }, uSol: { value: new T.Vector3(-0.42, 0.78, 0.48).normalize() }, uSolC: { value: new T.Color(1.06, 1.0, 0.92) },
+  uLeger: { value: 0 }, uFin: { value: 0 }, uSol: { value: new T.Vector3(-0.42, 0.78, 0.48).normalize() }, uSolC: { value: new T.Color(1.06, 1.0, 0.92) },
   uCiel: { value: new T.Color(0.62, 0.60, 0.80) }, uSolA: { value: new T.Color(0.40, 0.30, 0.36) },
   uCam: { value: new T.Vector3() }, uRes: { value: new T.Vector2(1280, 800) }, uPx: { value: 1 },
   uOmb: { value: vide }, uOmbM: { value: new T.Matrix4() }, uOmbOn: { value: 0 },
@@ -96,9 +96,11 @@ vec2 hachures(vec2 h){
   float g = max(length(vec2(dFdx(h.y), dFdy(h.y))), 1e-5);
   float o = log2(g * 32.0 * 6.0 * uPx); float e = floor(o), f = smoothstep(0.35, 0.65, o - e); float s = exp2(-e);
   vec2 a = h * s; vec2 dx = dFdx(h) * s, dy = dFdy(h) * s;
-  vec2 A = vec2(textureGrad(uTrame, a, dx, dy).r, textureGrad(uTrame, mat2(0.5, 0.866, -0.866, 0.5) * a, dx, dy).g);
+  /* sept fois sur dix une seule octave compte : l'autre n'est pas lue */
+  vec2 A = vec2(0.0), B = vec2(0.0);
+  if (f < 1.0) A = vec2(textureGrad(uTrame, a, dx, dy).r, textureGrad(uTrame, mat2(0.5, 0.866, -0.866, 0.5) * a, dx, dy).g);
   a *= 0.5; dx *= 0.5; dy *= 0.5;
-  vec2 B = vec2(textureGrad(uTrame, a, dx, dy).r, textureGrad(uTrame, mat2(0.5, 0.866, -0.866, 0.5) * a, dx, dy).g);
+  if (f > 0.0) B = vec2(textureGrad(uTrame, a, dx, dy).r, textureGrad(uTrame, mat2(0.5, 0.866, -0.866, 0.5) * a, dx, dy).g);
   return mix(A, B, f);
 }
 float ombrePortee(vec3 p, vec3 n, float dec){
@@ -134,24 +136,50 @@ vec3 deforme(vec3 p){
   return p;
 }`;
 
-const VERT = `
+/* un modèle entier en un seul appel : chaque sommet connaît sa pièce mobile (aP), dont la matrice vient dans un tableau ; la dernière ligne
+   d'une matrice est toujours (0, 0, 0, 1) : on y loge l'épaisseur du trait et l'effacement des traits intérieurs de cette pièce */
+const NP = 24;
+GL.pivots = `attribute float aP; uniform mat4 uPiv[${NP}]; uniform float uUni;
+mat4 poser(inout vec3 ex){ if (uUni < 0.5) return modelMatrix; mat4 m = uPiv[int(aP + 0.5)]; ex = vec3(m[0].w, m[1].w, m[2].w); m[0].w = 0.0; m[1].w = 0.0; m[2].w = 0.0; return m; }
+`;
+/* pièces en foule : l'état de chacune (mouillée, en feu, gelée…) voyage avec elle, au lieu d'imposer un appel par pièce qui brûle */
+const ETAT_S = `
+#ifdef FOULE
+attribute vec4 iE1, iE3; attribute float iGr; flat varying vec4 vE1, vE2, vE3;
+#endif
+`, ETAT_F = `
+#ifdef FOULE
+flat varying vec4 vE1, vE2, vE3;
+#define uE1 vE1
+#define uE2 vE2
+#define uE3 vE3
+#else
+uniform vec4 uE1, uE2, uE3;
+#endif
+`;
+const VERT = `${ETAT_S}
 attribute vec4 aC, aM; attribute vec2 aH; uniform vec4 uC, uM; uniform float uAttr;
 varying vec4 vC, vM; varying vec2 vH; varying vec3 vP, vN, vL, vQ;
-${GL.deforme}
+${GL.deforme}${GL.pivots}
 void main(){
+  vec3 ex = vec3(1.0, uE2.w, 0.0); float gr = uE2.z;
+  #ifdef FOULE
+  vE1 = iE1; vE2 = vec4(iE3.w, 0.0, iGr, uE2.w); vE3 = vec4(iE3.xyz, 0.0); gr = iGr;
+  #endif
   vC = mix(uC, aC, uAttr); vM = mix(uM, aM, uAttr); vH = aH; vL = position; vQ = position / max(uDem, vec3(0.02));
   if (uAttr < 0.5) { vec3 n = abs(normal); vH = n.y > max(n.x, n.z) ? position.xz : n.x > n.z ? position.zy : position.xy; }
   #ifdef USE_INSTANCING
   mat4 MM = modelMatrix * instanceMatrix;
 #else
-  mat4 MM = modelMatrix;
+  mat4 MM = poser(ex);
 #endif
+  vM.w = mix(vM.w, 0.12 + 0.8 * fract(gr * 7.3), min(1.0, ex.y * 1.05)); /* tout petit à l'écran : un seul numéro de facette, plus de trait intérieur */
   vec4 p = MM * vec4(deforme(position), 1.0); vP = p.xyz; vN = mat3(MM) * normal;
-  gl_Position = projectionMatrix * viewMatrix * p;
+  gl_Position = projectionMatrix * (viewMatrix * p);
 }`;
 /* matières (aM.x) : 0 lisse peint, 1 bois, 2 carton, 3 métal, 4 pierre, 5 tissu, 6 plume/poil, 7 peau, 8 écaille, 9 terre cuite, 10 lumineux */
 const FRAG = `
-varying vec4 vC, vM; varying vec2 vH; varying vec3 vP, vN, vL, vQ; uniform vec4 uE1, uE2, uE3; uniform vec3 uTeinte;
+varying vec4 vC, vM; varying vec2 vH; varying vec3 vP, vN, vL, vQ; uniform vec3 uTeinte;${ETAT_F}
 ${GL.commun}${GL.bruit3}
 void main(){
   vec3 N = normalize(vN); if (!gl_FrontFacing) N = -N;
@@ -201,37 +229,42 @@ void main(){
   if (eau > 0.01) { float go = texture2D(uBruit, vec2((vL.x + vL.z) * 2.4, vL.y * 0.42 + uT * 0.05)).a, k = smoothstep(0.77, 0.80, go) * eau * (1.0 - abs(N.y)); col = mix(col, vec3(0.70, 0.90, 1.0), k * 0.42); col = mix(col, uEncre, smoothstep(0.75, 0.77, go) * (1.0 - smoothstep(0.77, 0.79, go)) * eau * 0.4 * (1.0 - abs(N.y))); }
   if (charge > 0.01) { float a = abs(texture2D(uBruit, vH * 1.3 + vec2(floor(uT * 5.0) * 0.37, floor(uT * 5.0) * 0.61)).b - 0.5), f = smoothstep(0.022, 0.006, a); col += vec3(0.15, 0.45, 1.0) * (liser * 1.6 + smoothstep(0.08, 0.0, a) * 0.6) * charge + vec3(0.85, 0.97, 1.0) * f * charge; }
   col = mix(col, vC.rgb * uTeinte * 1.08, vC.a); col += braise;
-  id = mix(id, 0.12 + 0.8 * fract(uE2.z * 7.3), min(1.0, uE2.w * 1.05)); gl_FragColor = vec4(clamp(col, 0.0, 1.0), id);
+  gl_FragColor = vec4(clamp(col, 0.0, 1.0), id);
 }`;
-const VERT_TRAIT = `
-attribute vec3 aN; attribute vec4 aM; uniform vec2 uRes; uniform float uPx, uGras, uAttr, uGraine; uniform vec3 uSol; uniform sampler2D uBruit; varying float vG;
-${GL.deforme}
+const VERT_TRAIT = `${ETAT_S}
+attribute vec3 aN; attribute vec4 aM; uniform vec2 uRes; uniform float uPx, uGras, uAttr, uGraine, uFin; uniform vec3 uSol; uniform sampler2D uBruit; varying float vG;
+${GL.deforme}${GL.pivots}
 void main(){
+  #ifdef FOULE
+  vE1 = iE1; vE2 = vec4(0.0); vE3 = vec4(0.0);
+  #endif
+  vec3 ex = vec3(1.0, 0.0, 0.0);
   #ifdef USE_INSTANCING
   mat4 MM = modelMatrix * instanceMatrix;
 #else
-  mat4 MM = modelMatrix;
+  mat4 MM = poser(ex);
 #endif
-  vec3 q = position; vec4 p = projectionMatrix * viewMatrix * MM * vec4(deforme(q), 1.0);
-  vec3 a = uAttr > 0.5 ? aN : normal; vec3 n = mat3(MM) * a; vec2 d = (projectionMatrix * viewMatrix * vec4(n, 0.0)).xy; d.x *= uRes.x / uRes.y; float l = length(d); d = l > 1e-5 ? d / l : vec2(0.0);
+  vec3 q = position; vec4 p = projectionMatrix * (viewMatrix * (MM * vec4(deforme(q), 1.0)));
+  vec3 a = uAttr > 0.5 ? aN : normal; vec3 n = mat3(MM) * a; vec2 d = (projectionMatrix * (viewMatrix * vec4(n, 0.0))).xy; d.x *= uRes.x / uRes.y; float l = length(d); d = l > 1e-5 ? d / l : vec2(0.0);
   /* un trait vivant : la plume appuie du côté de l'ombre, et respire le long du contour */
   float plume = 0.70 + 0.55 * textureLod(uBruit, q.xy * 0.9 + q.z * 0.7 + uGraine, 0.0).r; float ombre = 0.80 + 0.45 * smoothstep(0.2, -0.7, dot(normalize(n), uSol));
-  float w = uGras * plume * ombre * uPx * clamp(9.0 / p.w, 0.45, 1.15);
+  float w = uGras * ex.x * plume * ombre * uPx * clamp(9.0 / p.w, 0.45, 1.15); w = max(w, uFin); /* sans échantillons multiples, un trait plus fin qu'un point se hacherait */
   p.xy += d * w * 2.0 / uRes * p.w; p.z += 0.0006 * p.w; vG = 1.0; gl_Position = p;
 }`;
-const FRAG_TRAIT = `uniform vec3 uEncre; uniform vec4 uE1; varying float vG; void main(){ gl_FragColor = vec4(mix(uEncre, vec3(0.05, 0.10, 0.28), uE1.z * 0.8 + uE1.w * 0.6), 0.02); }`;
-const VERT_OMB = `${GL.deforme} void main(){
+const FRAG_TRAIT = `uniform vec3 uEncre; ${ETAT_F} varying float vG; void main(){ gl_FragColor = vec4(mix(uEncre, vec3(0.05, 0.10, 0.28), uE1.z * 0.8 + uE1.w * 0.6), 0.02); }`;
+const VERT_OMB = `${GL.deforme}${GL.pivots} void main(){
 #ifdef USE_INSTANCING
-  gl_Position = projectionMatrix * modelViewMatrix * instanceMatrix * vec4(deforme(position), 1.0);
+  gl_Position = projectionMatrix * (modelViewMatrix * (instanceMatrix * vec4(deforme(position), 1.0)));
 #else
-  gl_Position = projectionMatrix * modelViewMatrix * vec4(deforme(position), 1.0);
+  vec3 ex = vec3(0.0); gl_Position = projectionMatrix * (viewMatrix * (poser(ex) * vec4(deforme(position), 1.0)));
 #endif
 }`;
 
 /* ─── 4. matériaux ─── */
 const communs = ['uLeger', 'uT', 'uTrame', 'uBruit', 'uSol', 'uSolC', 'uCiel', 'uSolA', 'uCam', 'uRes', 'uPx', 'uOmb', 'uOmbM', 'uOmbOn', 'uLp', 'uLc', 'uEncre'];
 FC.uniformes = function (plus) { const u = {}; for (const c of communs) u[c] = U[c]; return Object.assign(u, plus || {}); };
-const etats = () => ({ uE1: { value: new T.Vector4() }, uE2: { value: new T.Vector4() }, uE3: { value: new T.Vector4() }, uE4: { value: new T.Vector4(1, 1, 0, 0) }, uDem: { value: new T.Vector3(1, 1, 1) } });
+const SEUL = new Float32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]);
+const etats = () => ({ uE1: { value: new T.Vector4() }, uE2: { value: new T.Vector4() }, uE3: { value: new T.Vector4() }, uE4: { value: new T.Vector4(1, 1, 0, 0) }, uDem: { value: new T.Vector3(1, 1, 1) }, uUni: { value: 0 }, uPiv: { value: SEUL } });
 const MATIERES = { lisse: 0, bois: 1, carton: 2, metal: 3, pierre: 4, tissu: 5, poil: 6, plume: 6, peau: 7, ecaille: 8, terre: 9, lumineux: 10, papier: 2, caoutchouc: 0, plastique: 0, laiton: 3, cuivre: 3 };
 const TEINTES = { rouge: '#d8202c', bleu: '#4f86a6', laiton: '#e9b53c', cuivre: '#e08050', acier: '#9fb0bf', noir: '#25222c', bois: '#b5713a', boisSombre: '#7c4a2c', carton: '#d09a5e', creme: '#fff0cf', jaune: '#ffc91f', blanc: '#fbf7ee' };
 FC.teintes = TEINTES;
@@ -248,26 +281,43 @@ FC.encre = function (o) {
 };
 let uber = null, uber2 = null, traitM = null, ombM = null;
 function materiau(deux) { if (!uber) { const f = (s) => { const r = new T.ShaderMaterial({ uniforms: FC.uniformes(Object.assign(etats(), { uC: { value: new T.Vector4() }, uM: { value: new T.Vector4() }, uAttr: { value: 1 }, uTeinte: { value: new T.Color(1, 1, 1) } })), vertexShader: VERT, fragmentShader: FRAG, side: s }); r.toneMapped = false; return r; }; uber = f(T.FrontSide); uber2 = f(T.DoubleSide); } return deux ? uber2 : uber; }
-function materiauTrait() { if (!traitM) { traitM = new T.ShaderMaterial({ uniforms: FC.uniformes(Object.assign(etats(), { uGras: { value: 1.45 }, uAttr: { value: 1 }, uGraine: { value: 0 } })), vertexShader: VERT_TRAIT, fragmentShader: FRAG_TRAIT, side: T.BackSide }); traitM.toneMapped = false; } return traitM; }
+function materiauTrait() { if (!traitM) { traitM = new T.ShaderMaterial({ uniforms: FC.uniformes(Object.assign(etats(), { uGras: { value: 1.45 }, uAttr: { value: 1 }, uGraine: { value: 0 }, uFin: U.uFin })), vertexShader: VERT_TRAIT, fragmentShader: FRAG_TRAIT, side: T.BackSide }); traitM.toneMapped = false; } return traitM; }
 FC.materiauOmbre = function () { if (!ombM) ombM = new T.ShaderMaterial({ uniforms: etats(), vertexShader: VERT_OMB, fragmentShader: 'void main(){ gl_FragColor = vec4(1.0); }', side: T.DoubleSide }); return ombM; };
+/* le même matériau pour les pièces en foule : sans ce jumeau, three recalcule la clef du programme à chaque passage de l'un à l'autre */
+const jumeaux = new Map();
+FC.jumeau = (m) => { let j = jumeaux.get(m); if (!j) { j = new T.ShaderMaterial({ uniforms: m.uniforms, vertexShader: m.vertexShader, fragmentShader: m.fragmentShader, side: m.side, transparent: m.transparent, depthWrite: m.depthWrite, depthTest: m.depthTest }); if (m.fragmentShader.includes('FOULE')) j.defines = { FOULE: 1 }; j.toneMapped = false; j.userData = m.userData; jumeaux.set(m, j); } return j; };
 FC.materiaux = () => [materiau(), materiau(true), materiauTrait(), FC.materiauOmbre()];
 const E0 = FC.etatNeutre = () => ({ mouille: 0, feu: 0, gele: 0, charge: 0, colle: 0, affaisse: 0, graine: Math.random(), tremble: 0, huile: 0, chaud: 0, brule: 0, hauteur: 1, large: 1, dem: new T.Vector3(1, 1, 1), teinte: new T.Color(1, 1, 1), gras: 1.45 });
 const NEUTRE = E0();
 FC.neutre = (m) => { m.userData.etat = NEUTRE; m.onBeforeRender = pousser; return m; };
+const plume = (px) => px > 190 ? 1 : px < 24 ? 0.38 : 0.30 + 0.70 * px / 190;
+/* les matrices des pièces mobiles d'un modèle uni, une fois par passe (le corps et son contour partagent) ; une pièce cachée se réduit à un point */
+function poses(uni, mesh, rend, cam) {
+  const f = rend.info.render.frame, m = uni.m; if (uni.vu === f && uni.cam === cam) return m; uni.vu = f; uni.cam = cam;
+  const persp = cam.isPerspectiveCamera, ce = cam.matrixWorldInverse.elements, foc = persp ? cam.projectionMatrix.elements[5] * U.uRes.value.y / U.uPx.value : 0, racine = mesh.parent;
+  for (let i = 0; i < uni.piv.length; i++) {
+    const p = uni.piv[i], o = i * 16; let q = p, vu = true; while (q && q !== racine) { if (!q.visible) { vu = false; break; } q = q.parent; }
+    if (!vu || !q) { for (let k = 0; k < 15; k++) m[o + k] = 0; m[o + 12] = mesh.matrixWorld.elements[12]; m[o + 13] = mesh.matrixWorld.elements[13]; m[o + 14] = mesh.matrixWorld.elements[14]; m[o + 15] = 1; continue; }
+    const e = p.matrixWorld.elements; for (let k = 0; k < 16; k++) m[o + k] = e[k];
+    if (persp) { const z = -(ce[2] * e[12] + ce[6] * e[13] + ce[10] * e[14] + ce[14]), px = uni.ray[i] * Math.hypot(e[0], e[1], e[2]) * foc / Math.max(0.5, z); m[o + 3] = uni.gras[i] * plume(px); m[o + 7] = px > 150 ? 0 : px < 40 ? 1 : (150 - px) / 110; }
+  }
+  return m;
+}
 function pousser(rend, sc, cam, geo, mat) {
   const e = this.userData.etat || NEUTRE, u = mat.uniforms; if (!u || !u.uE1) return;
+  const uni = this.userData.uni; u.uUni.value = uni ? 1 : 0; u.uPiv.value = uni ? poses(uni, this, rend, cam) : SEUL;
   /* taille à l'écran : la plume s'affine sur les petits objets, leurs traits intérieurs s'effacent avant de se toucher */
-  let px = 999; if (cam.isPerspectiveCamera) { const bs = geo.boundingSphere, me = this.matrixWorld.elements, ce = cam.matrixWorldInverse.elements; if (bs) { const z = -(ce[2] * me[12] + ce[6] * me[13] + ce[10] * me[14] + ce[14]), k = Math.hypot(me[0], me[1], me[2]); px = 2 * bs.radius * k * cam.projectionMatrix.elements[5] * U.uRes.value.y * 0.5 / Math.max(0.5, z) / U.uPx.value; } }
+  let px = 999; if (cam.isPerspectiveCamera && !uni) { const bs = geo.boundingSphere, me = this.matrixWorld.elements, ce = cam.matrixWorldInverse.elements; if (bs) { const z = -(ce[2] * me[12] + ce[6] * me[13] + ce[10] * me[14] + ce[14]), k = Math.hypot(me[0], me[1], me[2]); px = 2 * bs.radius * k * cam.projectionMatrix.elements[5] * U.uRes.value.y * 0.5 / Math.max(0.5, z) / U.uPx.value; } }
   const fin = px > 150 ? 0 : px < 40 ? 1 : (150 - px) / 110;
   u.uE1.value.set(e.mouille, e.feu, e.gele, e.charge); u.uE2.value.set(e.colle, e.affaisse, e.graine, fin); u.uE3.value.set(e.huile, e.chaud, e.brule, 0); u.uE4.value.set(e.hauteur, e.large, U.uT.value, e.tremble); u.uDem.value.copy(e.dem);
-  if (u.uTeinte) u.uTeinte.value.copy(e.teinte); if (u.uGras) { u.uGras.value = e.gras * (this.userData.gras || 1) * (px > 190 ? 1 : px < 24 ? 0.38 : 0.30 + 0.70 * px / 190); u.uGraine.value = e.graine; }
+  if (u.uTeinte) u.uTeinte.value.copy(e.teinte); if (u.uGras) { u.uGras.value = e.gras * (uni ? 1 : (this.userData.gras || 1) * plume(px)); u.uGraine.value = e.graine; }
   mat.uniformsNeedUpdate = true;
 }
 
 /* ─── lissage des bords ───
    Les contours sont tracés après coup, sur l'image : les échantillons multiples ne les voient pas et ils sortent en escalier. Cette passe cherche la direction de chaque bord et son bout, puis glisse d'une fraction de point (principe du FXAA, sans la partie qui floute les détails fins : hachures, lettres et images peintes restent nettes).
    const l = FC.lissage(rendu, camQ) ; setRenderTarget(l.cible(L, H)) ; … ; setRenderTarget(null) ; l.rendre() */
-const F_LISSE = `varying vec2 vU; uniform sampler2D uI; uniform vec2 uT1;
+const F_LISSE = `varying vec2 vU; uniform sampler2D uI; uniform vec2 uT1; uniform float uFort; /* 1 : l'image n'a pas d'échantillons multiples, les traits fins sont lissés aussi */
 float lu(vec3 c){ return dot(c, vec3(0.30, 0.59, 0.11)); }
 float L(vec2 u){ return lu(textureLod(uI, u, 0.0).rgb); }
 void main(){
@@ -282,7 +332,7 @@ void main(){
   float l1 = h ? vU.x - p1.x : vU.y - p1.y, l2 = h ? p2.x - vU.x : p2.y - vU.y, lon = l1 + l2; bool pres1 = l1 < l2; float gl = -min(l1, l2) / lon + 0.5; bool bon = ((pres1 ? d1 : d2) < 0.0) != (m < moy); gl = bon && (f1 || f2) ? gl : 0.0;
   /* point isolé (escalier d'une ligne fine) : un quart de glissement, pas plus */
   float x9 = (2.0 * (n + s + e + o) + ne + no + se + so) / 12.0, sp = clamp(abs(x9 - m) / d, 0.0, 1.0); sp = smoothstep(0.0, 1.0, sp); gl = max(gl, sp * sp * 0.40) * smoothstep(1.2, 3.2, d / max(0.06, hi * 0.14)); /* fondu à l'entrée : sinon un bord juste au seuil devient un pointillé */
-  if ((a - m) * (b - m) > 0.0 && min(ga, gb) > 0.4 * max(ga, gb)) gl *= 0.25; /* trait d'un seul point : on le laisse */
+  if ((a - m) * (b - m) > 0.0 && min(ga, gb) > 0.4 * max(ga, gb)) gl *= mix(0.25, 0.85, uFort); /* trait d'un seul point : on le laisse */
   vec2 w = vU; if (h) w.y += gl * pas; else w.x += gl * pas; gl_FragColor = vec4(textureLod(uI, w, 0.0).rgb, 1.0); }`;
 /* Compile UN nuanceur à la fois, et rend la main entre deux. La tablette n'a pas la compilation parallèle : demandés tous ensemble,
    ils figeaient l'image (jusqu'à deux secondes). liste : [[scène, caméra, cible ou null, matériau imposé ou rien]] ; l'ancienne image reste. */
@@ -307,9 +357,9 @@ FC.chauffer = async function (rendu, liste, suivi) {
   }
 };
 FC.lissage = function (rendu, camQ) {
-  let R0 = null; const u = { uI: { value: null }, uT1: { value: new T.Vector2() } }, geo = new T.BufferGeometry(); geo.setAttribute('position', new T.Float32BufferAttribute([-1, -1, 0, 3, -1, 0, -1, 3, 0], 3));
+  let R0 = null; const u = { uI: { value: null }, uT1: { value: new T.Vector2() }, uFort: { value: 0 } }, geo = new T.BufferGeometry(); geo.setAttribute('position', new T.Float32BufferAttribute([-1, -1, 0, 3, -1, 0, -1, 3, 0], 3));
   const m = new T.Mesh(geo, new T.ShaderMaterial({ uniforms: u, vertexShader: 'varying vec2 vU; void main(){ vU = position.xy * 0.5 + 0.5; gl_Position = vec4(position.xy, 0.0, 1.0); }', fragmentShader: F_LISSE, depthTest: false, depthWrite: false })), scene = new T.Scene(); m.frustumCulled = false; scene.add(m); camQ = camQ || new T.Camera();
-  return { scene, cible(l, h) { if (!R0 || R0.width !== l || R0.height !== h) { if (R0) R0.dispose(); R0 = new T.WebGLRenderTarget(l, h, { depthBuffer: true, generateMipmaps: false, minFilter: T.LinearFilter, magFilter: T.LinearFilter }); u.uI.value = R0.texture; u.uT1.value.set(1 / l, 1 / h); } return R0; }, rendre() { rendu.render(scene, camQ); }, jeter() { if (R0) R0.dispose(); R0 = null; } };
+  return { scene, fort: u.uFort, cible(l, h) { if (!R0 || R0.width !== l || R0.height !== h) { if (R0) R0.dispose(); R0 = new T.WebGLRenderTarget(l, h, { depthBuffer: true, generateMipmaps: false, minFilter: T.LinearFilter, magFilter: T.LinearFilter }); u.uI.value = R0.texture; u.uT1.value.set(1 / l, 1 / h); } return R0; }, rendre() { rendu.render(scene, camQ); }, jeter() { if (R0) R0.dispose(); R0 = null; } };
 };
 
 /* ─── remontée nette : l'image calculée plus petite (définition ajustée à la tablette) est agrandie à la taille réelle de l'écran
@@ -333,7 +383,9 @@ FC.remontee = function (rendu, camQ) {
 };
 /* image collée sur un objet, qui se déforme avec lui : FC.etiquette(texture, l, h) → Mesh (à placer avant FC.encrer) */
 let etiM = new Map(); FC.etiquette = function (tex, l, h, p, r) { let m = etiM.get(tex); if (!m) { m = new T.ShaderMaterial({ uniforms: FC.uniformes(Object.assign(etats(), { uImgE: { value: tex } })), vertexShader: `attribute vec3 aL; varying vec2 vT; varying vec3 vP, vNe; ${GL.deforme} void main(){ vT = uv; vec4 q = modelMatrix * vec4(deforme(position), 1.0); vP = q.xyz; vNe = mat3(modelMatrix) * normal; gl_Position = projectionMatrix * viewMatrix * q; gl_Position.z -= 0.0009 * gl_Position.w; }`, fragmentShader: `varying vec2 vT; varying vec3 vP, vNe; uniform sampler2D uImgE; uniform vec4 uE1, uE3; ${GL.commun} void main(){ vec4 t = texture2D(uImgE, vT); if (t.a < 0.5) discard; vec3 N = normalize(vNe); float om = ombrePortee(vP, N, 0.0), j = smoothstep(-0.03, 0.09, dot(N, uSol)) * om; vec3 lum = mix(uSolA, uCiel, 0.5) + uSolC * j * 0.52 + lueurs(vP, N, 0.5); vec3 c = t.rgb * lum * mix(1.0, 0.72, uE1.x); c = mix(c, vec3(0.08, 0.05, 0.05), max(uE3.z, uE1.y * 0.7)); gl_FragColor = vec4(c, 0.5); }`, side: T.FrontSide }); m.toneMapped = false; etiM.set(tex, m); }
-  const g = new T.PlaneGeometry(l, h, 10, 6), P = g.attributes.position, M4 = new T.Matrix4().makeRotationY(r || 0); M4.setPosition(p[0], p[1], p[2]); g.applyMatrix4(M4); const x = new T.Mesh(g, m); x.userData.garder = true; x.onBeforeRender = pousser; x.userData.etat = NEUTRE; return x; };
+  const g = new T.PlaneGeometry(l, h, 10, 6), P = g.attributes.position, M4 = new T.Matrix4().makeRotationY(r || 0); M4.setPosition(p[0], p[1], p[2]); g.applyMatrix4(M4); const x = new T.Mesh(g, m); x.userData.garder = true; x.onBeforeRender = pousser; x.userData.etat = NEUTRE; if (FC.allege) x.layers.set(2); /* collée à une face qui porte déjà l'ombre */ return x; };
+/* plusieurs étiquettes de la même image sur le même objet : un seul maillage */
+FC.etiquettes = (tex, l) => { const x = l.map((q) => FC.etiquette(tex, ...q)); if (!FC.allege || x.length < 2) return x; const g = new T.BufferGeometry(), I = []; let n = 0; for (const m of x) { for (const i of m.geometry.index.array) I.push(i + n); n += m.geometry.attributes.position.count; } for (const [k, w] of [['position', 3], ['normal', 3], ['uv', 2]]) { const t = []; for (const m of x) t.push(...m.geometry.attributes[k].array); g.setAttribute(k, new T.Float32BufferAttribute(t, w)); } g.setIndex(I); g.computeBoundingSphere(); g.computeBoundingBox(); x[0].geometry = g; return [x[0]]; };
 /* ─── 5. FC.encrer(racine) : fond toutes les pièces fixes en un maillage + son contour ───
    Une pièce qui doit bouger seule : un Group (ou Object3D) avec userData.mobile = true ; ses enfants sont fondus à part, le pivot reste.
    userData.sansTrait sur un Mesh : pas de contour. userData.id (nombre) : numéro de facette imposé. userData.garder : maillage laissé tel quel. */
@@ -342,20 +394,59 @@ FC.encrer = function (racine, o) {
   o = o || {}; const etat = o.etat || racine.userData.etat || E0(); racine.userData.etat = etat; racine.updateMatrixWorld(true);
   if (!o.gardeDem) { const b = boiteDe(racine); if (b) etat.dem.copy(b); }
   const pivots = [racine]; racine.traverse((x) => { if (x !== racine && x.userData.mobile) pivots.push(x); });
-  for (const p of pivots) fondre(p, etat);
+  if (o.figer) fondre(racine, etat, true); else if (FC.allege && FC.allege.unir && !o.apart && pivots.length > 1) unir(racine, pivots, etat); else for (const p of pivots) fondre(p, etat);
   return racine;
 };
 function boiteDe(r) { const b = new T.Box3(), i = new T.Matrix4().copy(r.matrixWorld).invert(), m = new T.Matrix4(), c = new T.Box3(); r.traverse((x) => { if (x.isMesh && x.geometry.attributes.position) { x.geometry.computeBoundingBox(); m.multiplyMatrices(i, x.matrixWorld); c.copy(x.geometry.boundingBox).applyMatrix4(m); b.union(c); } }); if (b.isEmpty()) return null; const v = b.getSize(new T.Vector3()).multiplyScalar(0.5); return v; }
-function fondre(pivot, etat) {
+/* les pièces mobiles visibles d'un modèle en un seul maillage par face (simple, double) ; celles qui sont cachées au départ (bras et bouches de
+   rechange) restent à part : on ne calcule pas leurs sommets pour rien */
+function unir(racine, pivots, etat) {
+  const vus = [], apart = []; for (const p of pivots) { let q = p, v = true; while (q !== racine) { if (!q.visible) v = false; q = q.parent; } (v ? vus : apart).push(p); }
+  while (vus.length) {
+    const lot = vus.splice(0, NP), tas = [[[], []], [[], []]], uni = { piv: [], ray: [], gras: [], m: null };
+    lot.forEach((p) => { const { lots, inv, aOter } = recolter(p); let ray = 0, plein = false; const k = uni.piv.length;
+      for (const d of [0, 1]) for (const t of [0, 1]) { const l = lots[d].filter(([e]) => !e.userData.sansTrait === !t); if (!l.length) continue; plein = true; for (const [e, enc] of l) { const b = bake(e, enc, new T.Matrix4().multiplyMatrices(inv, e.matrixWorld)); b.k = k; tas[d][t].push(b); } }
+      if (plein) { const l = []; for (const d of tas) for (const t of d) for (const b of t) if (b.k === k) l.push(b); ray = rayon(l); uni.piv.push(p); uni.ray.push(ray); uni.gras.push(p.userData.gras || 1); }
+      oter(p, inv, aOter); });
+    if (!uni.piv.length) continue; uni.m = new Float32Array(uni.piv.length * 16);
+    /* la boîte du modèle au repos : les sommets, eux, sont dans le repère de leur pièce */
+    const ir = new T.Matrix4().copy(racine.matrixWorld).invert(), mp = uni.piv.map((p) => new T.Matrix4().multiplyMatrices(ir, p.matrixWorld)), boite = (l) => { const b = new T.Box3(); for (const x of l) for (let i = 0; i < x.pos.length; i += 3) b.expandByPoint(v3.set(x.pos[i], x.pos[i + 1], x.pos[i + 2]).applyMatrix4(mp[x.k])); return b; };
+    for (const d of [0, 1]) { const tous = tas[d][0].concat(tas[d][1]); if (!tous.length) continue; const g = coller(tous); let nt = 0; for (const b of tas[d][0]) nt += b.n; g.boundingBox = boite(tous); g.boundingBox.getBoundingSphere(g.boundingSphere);
+      const m = new T.Mesh(g, materiau(!!d)); m.userData = { etat, uni, fondu: true }; m.onBeforeRender = pousser; m.frustumCulled = false; m.matrixAutoUpdate = false; racine.add(m);
+      if (nt) { const t = new T.Mesh(contourDe(g, nt), materiauTrait()); t.userData = { etat, uni, trait: true, gras: 1 }; t.onBeforeRender = pousser; t.frustumCulled = false; t.matrixAutoUpdate = false; t.renderOrder = 1; racine.add(t); } }
+  }
+  for (const p of apart) fondre(p, etat);
+}
+/* les nt premiers indices d'une géométrie, mêmes tampons */
+function contourDe(g, nt) { if (nt >= g.index.count) return g; const c = new T.BufferGeometry(); for (const n in g.attributes) c.setAttribute(n, g.attributes[n]); c.setIndex(g.index); c.setDrawRange(0, nt); c.boundingSphere = g.boundingSphere; c.boundingBox = g.boundingBox; g.addEventListener('dispose', () => c.dispose()); return c; }
+function rayon(l) { const a = [1e9, 1e9, 1e9], b = [-1e9, -1e9, -1e9]; for (const m of l) for (let i = 0; i < m.pos.length; i += 3) for (let c = 0; c < 3; c++) { const v = m.pos[i + c]; if (v < a[c]) a[c] = v; if (v > b[c]) b[c] = v; } const x = (a[0] + b[0]) / 2, y = (a[1] + b[1]) / 2, z = (a[2] + b[2]) / 2; let r = 0; for (const m of l) for (let i = 0; i < m.pos.length; i += 3) r = Math.max(r, (m.pos[i] - x) ** 2 + (m.pos[i + 1] - y) ** 2 + (m.pos[i + 2] - z) ** 2); return Math.sqrt(r); }
+/* un modèle copié (FC.copierModele) : ses maillages unis suivent les pièces de la copie, retrouvées par la table ancien → nouveau */
+FC.reunir = function (racine, table) { const vus = new Map(); racine.traverse((x) => { const u = x.userData.uni; if (!u) return; let n = vus.get(u); if (!n) vus.set(u, n = { piv: u.piv.map((p) => table.get(p)), ray: u.ray, gras: u.gras, m: new Float32Array(u.m.length) }); x.userData.uni = n; }); };
+/* figer : aucune pièce ne bougera (pièces en foule), tout se fond, sans ce qui est caché */
+function recolter(pivot, figer) {
   const lots = [[], []], inv = new T.Matrix4().copy(pivot.matrixWorld).invert(), aOter = [];
-  (function va(x) { for (const e of x.children.slice()) { if (e.userData.mobile) continue; if (e.isMesh && !e.userData.garder) { const enc = e.material && e.material.userData.encre; if (enc) { lots[e.material.side === T.DoubleSide ? 1 : 0].push([e, enc]); aOter.push(e); } } va(e); } })(pivot);
+  (function va(x) { for (const e of x.children.slice()) { if (figer ? !e.visible : e.userData.mobile) continue; if (e.isMesh && !e.userData.garder) { const enc = e.material && e.material.userData.encre; if (enc) { lots[e.material.side === T.DoubleSide ? 1 : 0].push([e, enc]); aOter.push(e); } } va(e); } })(pivot);
+  return { lots, inv, aOter };
+}
+function fondre(pivot, etat, figer) {
+  const { lots, inv, aOter } = recolter(pivot, figer);
   if (pivot.isMesh && pivot.material.userData.encre) throw new Error('FC.encrer : la racine et les pivots mobiles doivent être des Group');
+  if (FC.allege) { /* un seul maillage par face, les pièces à contour d'abord : le contour n'en dessine que le début */
+    for (const d of [0, 1]) { const avec = lots[d].filter(([e]) => !e.userData.sansTrait), sans = lots[d].filter(([e]) => e.userData.sansTrait), tous = avec.concat(sans); if (!tous.length) continue;
+      const l = tous.map(([e, enc]) => bake(e, enc, new T.Matrix4().multiplyMatrices(inv, e.matrixWorld))); let nt = 0; for (let i = 0; i < avec.length; i++) nt += l[i].n;
+      const g = coller(l), m = new T.Mesh(g, materiau(!!d)); m.userData = { etat, fondu: true }; m.onBeforeRender = pousser; m.frustumCulled = false; m.matrixAutoUpdate = false; pivot.add(m);
+      if (nt) { const t = new T.Mesh(contourDe(g, nt), materiauTrait()); t.userData = { etat, trait: true, gras: pivot.userData.gras || 1 }; t.onBeforeRender = pousser; t.frustumCulled = false; t.matrixAutoUpdate = false; t.renderOrder = 1; pivot.add(t); } }
+    oter(pivot, inv, aOter); return;
+  }
   for (const d of [0, 1]) for (const avecTrait of [true, false]) {
     const lot = lots[d].filter(([e]) => !e.userData.sansTrait === avecTrait); if (!lot.length) continue;
     const morceaux = lot.map(([e, enc]) => bake(e, enc, new T.Matrix4().multiplyMatrices(inv, e.matrixWorld)));
     const g = coller(morceaux), m = new T.Mesh(g, materiau(!!d)); m.userData.etat = etat; m.onBeforeRender = pousser; m.frustumCulled = false; m.userData.fondu = true; pivot.add(m);
     if (avecTrait) { const t = new T.Mesh(g, materiauTrait()); t.userData.etat = etat; t.onBeforeRender = pousser; t.frustumCulled = false; t.userData.trait = true; t.userData.gras = pivot.userData.gras || 1; t.renderOrder = 1; pivot.add(t); }
   }
+  oter(pivot, inv, aOter);
+}
+function oter(pivot, inv, aOter) {
   for (const e of aOter) { while (e.children.length) { const c = e.children[0]; if (c.userData.fondu) break; const w = c.matrixWorld.clone(); e.remove(c); pivot.add(c); c.matrix.multiplyMatrices(inv, w); c.matrix.decompose(c.position, c.quaternion, c.scale); } if (e.parent) e.parent.remove(e); }
 }
 const nm = new T.Matrix3(), v3 = new T.Vector3();
@@ -387,7 +478,7 @@ function bake(e, enc, M) {
 function coller(l) {
   let n = 0; for (const m of l) n += m.n; const g = new T.BufferGeometry();
   const f = (c, w, A, norm, k) => { const t = new A(n * w); let o = 0; for (const m of l) { const s = m[c]; if (k) for (let i = 0; i < s.length; i++) t[o + i] = Math.max(-k, Math.min(k, Math.round(s[i] * k))); else t.set(s, o); o += s.length; } return new T.BufferAttribute(t, w, norm); };
-  g.setAttribute('position', f('pos', 3, Float32Array)); g.setAttribute('normal', f('nor', 3, Int16Array, true, 32767)); g.setAttribute('aC', f('aC', 4, Float32Array)); g.setAttribute('aM', f('aM', 4, Float32Array)); g.setAttribute('aH', f('aH', 2, Float32Array)); g.setAttribute('aN', f('aN', 3, Int16Array, true, 32767));
+  g.setAttribute('position', f('pos', 3, Float32Array)); g.setAttribute('normal', f('nor', 3, Int16Array, true, 32767)); g.setAttribute('aC', f('aC', 4, Float32Array)); g.setAttribute('aM', f('aM', 4, Float32Array)); g.setAttribute('aH', f('aH', 2, Float32Array)); g.setAttribute('aN', f('aN', 3, Int16Array, true, 32767)); if (l[0].k != null) { const t = new Uint8Array(n); let o = 0; for (const m of l) { t.fill(m.k, o, o + m.n); o += m.n; } g.setAttribute('aP', new T.BufferAttribute(t, 1)); }
   g.computeBoundingSphere(); return indexer(g);
 }
 /* regroupe les sommets égaux (à la quantification près) : rep[i] = premier sommet égal à i */
@@ -399,14 +490,23 @@ function regrouper(cols, n) {
 }
 /* réindexe (les sommets identiques ne sont calculés qu'une fois) */
 function indexer(g) {
-  const A = Object.entries(g.attributes), n = g.attributes.position.count, { rep, uniques } = regrouper(A.map(([, a]) => [a.array, a.itemSize, a.normalized ? 0.02 : 4096]), n), num = new Int32Array(n), idx = uniques < 65536 ? new Uint16Array(n) : new Uint32Array(n), garde = new Int32Array(uniques); let k = 0;
+  const A = Object.entries(g.attributes), n = g.attributes.position.count, { rep, uniques } = regrouper(A.map(([, a]) => [a.array, a.itemSize, a.normalized ? 0.02 : a.itemSize === 1 ? 1 : 4096]), n), num = new Int32Array(n), idx = uniques < 65536 ? new Uint16Array(n) : new Uint32Array(n), garde = new Int32Array(uniques); let k = 0;
   for (let i = 0; i < n; i++) { if (rep[i] === i) { num[i] = k; garde[k++] = i; } idx[i] = num[rep[i]]; }
-  const r = new T.BufferGeometry(); for (const [nom, a] of A) { const w = a.itemSize, s = a.array, t = new s.constructor(uniques * w); for (let d = 0; d < uniques; d++) { const o = garde[d] * w; for (let c = 0; c < w; c++) t[d * w + c] = s[o + c]; } r.setAttribute(nom, new T.BufferAttribute(t, w, a.normalized)); }
+  const r = new T.BufferGeometry(); for (const [nom, a] of A) { const w = a.itemSize, s = a.array, t = new s.constructor(uniques * w); for (let d = 0; d < uniques; d++) { const o = garde[d] * w; for (let c = 0; c < w; c++) t[d * w + c] = s[o + c]; } r.setAttribute(nom, FC.allege && FC.allege.compact && (nom === 'aC' || nom === 'aM') ? new T.Float16BufferAttribute(Uint16Array.from(t, T.DataUtils.toHalfFloat), w) : new T.BufferAttribute(t, w, a.normalized)); }
   r.setIndex(new T.BufferAttribute(idx, 1)); r.computeBoundingSphere(); r.computeBoundingBox(); return r;
 }
 
+/* une forme de verre n'a besoin que de sa position et de sa normale : ses sommets communs ne se calculent qu'une fois */
+FC.serrer = (g) => { if (!FC.allege) return g; const r = new T.BufferGeometry(); r.setAttribute('position', g.attributes.position); r.setAttribute('normal', g.attributes.normal); return indexer(g.index ? r.setIndex(g.index).toNonIndexed() : r); };
 /* ─── 6. formes rondes (FC.geo) : toutes portent aH (hachures le long de la forme, en mètres) et aF (numéro de facette) ─── */
-const G = FC.geo = {};
+const G = FC.geo = { grain: (FC.allege && FC.allege.grain) || 0 };
+/* le nombre de pans d'un cercle de rayon r : juste assez pour que la corde ne s'écarte pas de l'arc de plus que le grain (les normales restent
+   lisses : le modelé ne change pas), jamais plus que ce que le modèle demande */
+const grainDe = () => (G.grain ? (G.simple ? Math.max(G.grain, FC.allege.foule) : G.grain) : 0);
+const pans = (r, seg, min) => { const e = grainDe(); return !e || !(r > 0) ? seg : Math.min(seg, Math.max(min || 6, Math.ceil(Math.PI / Math.acos(1 - Math.min(0.6, e / r))))); };
+G.pans = pans;
+/* une courbe de longueur L qui tourne de a radians en tout */
+const pasCourbe = (L, a, seg, min) => { const e = grainDe(); return !e ? seg : Math.min(seg, Math.max(min || 2, Math.ceil(1.35 * Math.sqrt(L * a / (8 * e))))); };
 function faire(p, n, h, f, i) { const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(p, 3)); g.setAttribute('normal', new T.Float32BufferAttribute(n, 3)); g.setAttribute('aH', new T.Float32BufferAttribute(h, 2)); g.setAttribute('aF', new T.Float32BufferAttribute(f, 1)); if (i) g.setIndex(i); return g; }
 /* la même boîte pour les pièces en foule : six faces, douze chanfreins, huit coins (44 triangles au lieu de 108), mêmes normales aux raccords */
 function chanfrein(l, h, p, r) {
@@ -420,9 +520,15 @@ function chanfrein(l, h, p, r) {
   for (const sx of [-1, 1]) for (const sy of [-1, 1]) for (const sz of [-1, 1]) { const s = [sx, sy, sz]; tri(...[0, 1, 2].map((axe) => som(pt(sx, sy, sz, axe), axe, s[axe], sx > 0 ? 1 : 0))); }
   return faire(P, N, H, F, I);
 }
+/* en foule, un arrondi de deux points d'écran ne se voit pas : douze triangles, mêmes hachures et mêmes numéros de facette */
+function pave(l, h, p) {
+  const D = [l / 2, h / 2, p / 2], P = [], N = [], H = [], F = [], I = [];
+  for (let ax = 0; ax < 3; ax++) for (const s of [-1, 1]) { const u = (ax + 1) % 3, v = (ax + 2) % 3, b = P.length / 3; for (const [x, y] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { const q = [0, 0, 0], n = [0, 0, 0]; q[ax] = s * D[ax]; q[u] = x * D[u]; q[v] = y * D[v]; n[ax] = s; P.push(...q); N.push(...n); const X = ax === 0 ? q[2] : q[0], Y = ax === 1 ? q[2] : q[1]; H.push(l > h || ax === 1 ? X : Y, l > h || ax === 1 ? Y : X); F.push(ax * 2 + (s > 0 ? 1 : 0) + 1); } if (s > 0) I.push(b, b + 1, b + 2, b, b + 2, b + 3); else I.push(b, b + 2, b + 1, b, b + 3, b + 2); }
+  return faire(P, N, H, F, I);
+}
 /* boîte aux arêtes arrondies : r = rayon, seg = découpes du plat (pour ce qui se déforme) */
 G.boite = function (l, h, p, r, seg) {
-  r = Math.min(r == null ? 0.03 : r, Math.min(l, h, p) * 0.49); if (G.simple && r <= 0.045) return chanfrein(l, h, p, r); seg = G.simple ? 1 : seg || 1; const D = [l / 2, h / 2, p / 2], P = [], N = [], H = [], F = [], I = [];
+  r = Math.min(r == null ? 0.03 : r, Math.min(l, h, p) * 0.49); if (G.simple && grainDe() && r <= grainDe() * 2.5) return pave(l, h, p); if (G.simple && r <= 0.045 || G.grain && !(seg > 1) && r <= G.grain * 11) return chanfrein(l, h, p, r); seg = G.simple ? 1 : seg || 1; const D = [l / 2, h / 2, p / 2], P = [], N = [], H = [], F = [], I = [];
   const pas = (d) => { const a = d - r, fin = r > 0.045, t = fin ? [-d, -a - r * 0.42, -a] : [-d, -a]; for (let i = 1; i < seg; i++) t.push(-a + 2 * a * i / seg); if (fin) t.push(a, a + r * 0.42, d); else t.push(a, d); return t; };
   for (let ax = 0; ax < 3; ax++) for (const s of [-1, 1]) { const u = (ax + 1) % 3, v = (ax + 2) % 3, U1 = pas(D[u]), V1 = pas(D[v]), b = P.length / 3;
     for (const y of V1) for (const x of U1) { const q = [0, 0, 0]; q[ax] = s * D[ax]; q[u] = x; q[v] = y; const c = q.map((e, i) => Math.max(-(D[i] - r), Math.min(D[i] - r, e))); const d = q.map((e, i) => e - c[i]), L = Math.hypot(...d) || 1; for (let i = 0; i < 3; i++) { P.push(c[i] + d[i] / L * r); N.push(d[i] / L); } const X = ax === 1 ? q[0] : ax === 0 ? q[2] : q[0], Y = ax === 1 ? q[2] : q[1]; H.push(l > h || ax === 1 ? X : Y, l > h || ax === 1 ? Y : X); F.push(ax * 2 + (s > 0 ? 1 : 0) + 1); }
@@ -435,7 +541,7 @@ function lisser(prof) {
   const r = [prof[0]];
   for (let i = 0; i + 1 < prof.length; i++) {
     const a = prof[Math.max(0, i - 1)], b = prof[i], c = prof[i + 1], d = prof[Math.min(prof.length - 1, i + 2)];
-    if ((b[2] === 'rond' || c[2] === 'rond') && Math.hypot(c[0] - b[0], c[1] - b[1]) > 0.09) for (const t of [0.25, 0.5, 0.75]) {
+    if ((b[2] === 'rond' || c[2] === 'rond') && Math.hypot(c[0] - b[0], c[1] - b[1]) > 0.09) for (const t of G.simple && grainDe() ? [0.5] : [0.25, 0.5, 0.75]) {
       const f = (k) => { const p0 = b[2] === 'rond' ? a[k] : 2 * b[k] - c[k], p3 = c[2] === 'rond' ? d[k] : 2 * c[k] - b[k]; return 0.5 * (2 * b[k] + (c[k] - p0) * t + (2 * p0 - 5 * b[k] + 4 * c[k] - p3) * t * t + (3 * b[k] - p0 - 3 * c[k] + p3) * t * t * t); };
       r.push([Math.max(0, f(0)), f(1), 'rond']);
     }
@@ -444,13 +550,13 @@ function lisser(prof) {
   return r;
 }
 G.tour = function (prof, seg, doux, o) {
-  seg = seg || 28; doux = doux == null ? 0.012 : doux; o = o || {}; prof = lisser(prof); { let g = 0; for (const p of prof) g = Math.max(g, p[0]); if (g > 0.2) seg = Math.max(seg, Math.min(72, Math.round(g * 64))); } const pts = [], sec = []; let k = 0;
+  seg = seg || 28; doux = doux == null ? 0.012 : doux; o = o || {}; prof = lisser(prof); { let g = 0; for (const p of prof) g = Math.max(g, p[0]); if (g > 0.2) seg = Math.max(seg, Math.min(72, Math.round(g * 64))); seg = pans(g, seg); } const pts = [], sec = []; let k = 0;
   for (let i = 0; i < prof.length; i++) { const p = prof[i], a = prof[i - 1], b = prof[i + 1];
     if (!a || !b) { pts.push(p); sec.push(k); continue; }
     const la = Math.hypot(p[0] - a[0], p[1] - a[1]), lb = Math.hypot(b[0] - p[0], b[1] - p[1]), cosA = ((p[0] - a[0]) * (b[0] - p[0]) + (p[1] - a[1]) * (b[1] - p[1])) / ((la * lb) || 1);
     if (cosA > 0.92 || p[2] === 'rond') { pts.push(p); sec.push(k); continue; }
     const d = Math.min(p[2] || doux, la * 0.45, lb * 0.45), A = [p[0] + (a[0] - p[0]) * d / la, p[1] + (a[1] - p[1]) * d / la], B = [p[0] + (b[0] - p[0]) * d / lb, p[1] + (b[1] - p[1]) * d / lb];
-    for (const t of [0, 0.33, 0.67, 1]) { pts.push([A[0] * (1 - t) * (1 - t) + 2 * t * (1 - t) * p[0] + t * t * B[0], A[1] * (1 - t) * (1 - t) + 2 * t * (1 - t) * p[1] + t * t * B[1]]); if (t === 0.67) k++; sec.push(k); } }
+    const net = grainDe(), coupes = !net ? [0, 0.33, 0.67, 1] : d < net * 12 ? [0, 1] : [0, 0.5, 1], saut = coupes[coupes.length >> 1]; for (const t of coupes) { if (net && t === saut) k++; pts.push([A[0] * (1 - t) * (1 - t) + 2 * t * (1 - t) * p[0] + t * t * B[0], A[1] * (1 - t) * (1 - t) + 2 * t * (1 - t) * p[1] + t * t * B[1]]); if (!net && t === 0.67) k++; sec.push(k); } }
   const n = pts.length, P = [], N = [], H = [], F = [], I = [], L = [0]; for (let i = 1; i < n; i++) L.push(L[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]));
   let rm = 0; for (const p of pts) rm = Math.max(rm, p[0]); const t0 = o.debut || 0, tl = o.arc || Math.PI * 2;
   for (let i = 0; i < n; i++) { const a = pts[Math.max(0, i - 1)], b = pts[Math.min(n - 1, i + 1)]; let nx = b[1] - a[1], ny = -(b[0] - a[0]); const l = Math.hypot(nx, ny) || 1; nx /= l; ny /= l;
@@ -461,11 +567,12 @@ G.tour = function (prof, seg, doux, o) {
 };
 G.cylindre = (r, h, seg, doux, r2) => G.tour([[0, -h / 2], [r, -h / 2], [r2 == null ? r : r2, h / 2], [0, h / 2]], seg, doux);
 /* boule étirée ; f(point, normale) optionnelle déplace les sommets puis les normales sont recalculées */
-G.boule = function (rx, ry, rz, seg, f) { ry = ry == null ? rx : ry; rz = rz == null ? rx : rz; seg = seg || 24; const g = new T.SphereGeometry(1, seg, Math.max(8, Math.round(seg * 0.7))), P = g.attributes.position, uv = g.attributes.uv, H = []; g.scale(rx, ry, rz); if (f) { for (let i = 0; i < P.count; i++) { v3.fromBufferAttribute(P, i); f(v3); P.setXYZ(i, v3.x, v3.y, v3.z); } } g.computeVertexNormals(); if (f || true) couture(g); for (let i = 0; i < uv.count; i++) H.push(uv.getY(i) * ry * 3.1, uv.getX(i) * Math.max(1, Math.round((rx + rz) * 6)) / 2); g.setAttribute('aH', new T.Float32BufferAttribute(H, 2)); g.setAttribute('aF', new T.Float32BufferAttribute(new Float32Array(P.count), 1)); g.deleteAttribute('uv'); return g; };
+G.boule = function (rx, ry, rz, seg, f) { ry = ry == null ? rx : ry; rz = rz == null ? rx : rz; seg = pans(Math.max(rx, ry, rz) * (f ? 1.8 : 1), seg || 24, 7); const g = new T.SphereGeometry(1, seg, Math.max(grainDe() ? 5 : 8, Math.round(seg * (grainDe() && !f ? 0.6 : 0.7)))), P = g.attributes.position, uv = g.attributes.uv, H = []; g.scale(rx, ry, rz); if (f) { for (let i = 0; i < P.count; i++) { v3.fromBufferAttribute(P, i); f(v3); P.setXYZ(i, v3.x, v3.y, v3.z); } } g.computeVertexNormals(); if (f || true) couture(g); for (let i = 0; i < uv.count; i++) H.push(uv.getY(i) * ry * 3.1, uv.getX(i) * Math.max(1, Math.round((rx + rz) * 6)) / 2); g.setAttribute('aH', new T.Float32BufferAttribute(H, 2)); g.setAttribute('aF', new T.Float32BufferAttribute(new Float32Array(P.count), 1)); g.deleteAttribute('uv'); return g; };
 function couture(g) { const p = g.attributes.position.array, q = g.attributes.normal.array, n = p.length / 3, { rep } = regrouper([[p, 3, 10000]], n), S = new Float32Array(n * 3); for (let i = 0; i < n; i++) for (let c = 0; c < 3; c++) S[rep[i] * 3 + c] += q[i * 3 + c]; for (let i = 0; i < n; i++) { const k = rep[i] * 3, l = Math.hypot(S[k], S[k + 1], S[k + 2]) || 1; for (let c = 0; c < 3; c++) q[i * 3 + c] = S[k + c] / l; } }
 /* tube le long de points (THREE.Vector3 ou [x,y,z]), rayon constant ou fonction t→rayon, bouts bombés ({ ouvert:true } : début sans bouchon) */
 G.tube = function (pts, r, seg, rad, o) {
   o = o || {}; seg = seg || 24; rad = rad || 10; const c = new T.CatmullRomCurve3(pts.map((p) => p.isVector3 ? p : new T.Vector3(...p)), !!o.ferme, o.type || 'centripetal', 0.5), R = typeof r === 'function' ? r : () => r;
+  if (grainDe()) { let rx = 0; for (let i = 0; i <= 8; i++) rx = Math.max(rx, Math.abs(R(i / 8))); rad = pans(rx, rad, 5); let a = 0, u = null; const v = new T.Vector3(); for (let i = 0; i <= 16; i++) { c.getTangent(i / 16, v); if (u) a += u.angleTo(v); u = v.clone(); } seg = pasCourbe(c.getLength(), a, seg, typeof r === 'function' ? Math.min(seg, 6) : o.ferme ? 6 : 1); }
   const fr = c.computeFrenetFrames(seg, !!o.ferme), P = [], N = [], H = [], F = [], I = [], L = c.getLength(); const rangs = [];
   if (!o.ferme && !o.ouvert) for (const a of [80, 45]) rangs.push([0, -Math.sin(a * Math.PI / 180), Math.cos(a * Math.PI / 180)]);
   for (let i = 0; i <= seg; i++) rangs.push([i / seg, 0, 1]);
@@ -476,10 +583,12 @@ G.tube = function (pts, r, seg, rad, o) {
   for (let i = 0; i < rangs.length - 1; i++) for (let j = 0; j < rad; j++) { const a = i * (rad + 1) + j, b = a + rad + 1; I.push(a, a + 1, b, a + 1, b + 1, b); }
   return faire(P, N, H, F, I);
 };
+/* découpes des arcs et des courbes d'une forme : ce que demande la plus grande */
+function arcsDe(s, seg) { if (!grainDe()) return seg; let n = 1; for (const f of [s].concat(s.holes || [])) for (const c of f.curves || []) { if (c.isEllipseCurve) { let a = Math.abs(c.aEndAngle - c.aStartAngle); if (a > 6.2832 || a < 1e-3) a = 6.2832; n = Math.max(n, pans(Math.max(c.xRadius, c.yRadius), 999) * a / 12.566); } else if (!c.isLineCurve) n = Math.max(n, pasCourbe(c.getLength(), 1.7, seg)); } return Math.min(seg, Math.ceil(n)); }
 /* forme découpée et épaissie, chanfrein compris : shape = THREE.Shape ou liste de [x, y] ; centrée en z */
 G.plaque = function (forme, ep, ch, seg) {
   const s = forme.getPoints ? forme : new T.Shape(forme.map((p) => new T.Vector2(p[0], p[1]))); ch = ch == null ? 0.012 : ch; ch = Math.min(ch, ep * 0.45);
-  const g = new T.ExtrudeGeometry(s, { depth: Math.max(1e-4, ep - 2 * ch), bevelEnabled: ch > 0, bevelThickness: ch, bevelSize: ch, bevelOffset: -ch, bevelSegments: 2, curveSegments: seg || 12 }); g.translate(0, 0, -(ep - 2 * ch) / 2); g.deleteAttribute('uv'); return G.lisser(g, 38, true);
+  const g = new T.ExtrudeGeometry(s, { depth: Math.max(1e-4, ep - 2 * ch), bevelEnabled: ch > 0, bevelThickness: ch, bevelSize: ch, bevelOffset: -ch, bevelSegments: grainDe() && ch < grainDe() * 14 ? 1 : 2, curveSegments: arcsDe(s, seg || 12) }); g.translate(0, 0, -(ep - 2 * ch) / 2); g.deleteAttribute('uv'); return G.lisser(g, 38, true);
 };
 /* normales lissées par angle ; facettes = grandes directions */
 G.lisser = function (g, angle, facettes) {
@@ -497,9 +606,9 @@ G.engrenage = function (r, d, hd, ep, trou, bras) {
   if (bras) { const r1 = r * 0.36, r2 = r * 0.80; for (let i = 0; i < bras; i++) { const a = i / bras * Math.PI * 2, e = Math.PI / bras; const h = new T.Path(), d1 = e - 0.16 * r / r1 * 0.5, d2 = e - 0.10; h.absarc(0, 0, r2, a - d2, a + d2, false); h.absarc(0, 0, r1, a + d1, a - d1, true); h.closePath(); s.holes.push(h); } }
   return G.plaque(s, ep, Math.min(0.012, ep * 0.2), 10);
 };
-G.rivet = (r) => G.tour([[r, 0], [r * 0.92, r * 0.34], [r * 0.6, r * 0.62], [0, r * 0.74]], G.simple ? 6 : 10, 0);
+G.rivet = (r) => G.simple && r < grainDe() * 4 ? G.tour([[r, 0], [0, r * 0.7]], 5, 0) : G.tour([[r, 0], [r * 0.92, r * 0.34], [r * 0.6, r * 0.62], [0, r * 0.74]], G.simple ? 6 : 10, 0);
 G.boulon = (r, h) => { const s = new T.Shape(); for (let i = 0; i < 6; i++) { const a = i / 6 * 6.283185; if (i) s.lineTo(Math.cos(a) * r, Math.sin(a) * r); else s.moveTo(r, 0); } s.closePath(); const g = G.plaque(s, h || r * 0.8, r * 0.16); g.rotateX(-Math.PI / 2); return g; };
-G.tore = (R1, r, a, b) => { const g = new T.TorusGeometry(R1, r, Math.min(a || 12, b || 32), Math.max(a || 12, b || 32)), uv = g.attributes.uv, H = [], k = Math.max(1, Math.round(r * 12)) / 2; for (let i = 0; i < uv.count; i++) H.push(uv.getX(i) * R1 * 6.28, uv.getY(i) * k); g.setAttribute('aH', new T.Float32BufferAttribute(H, 2)); g.setAttribute('aF', new T.Float32BufferAttribute(new Float32Array(uv.count), 1)); g.deleteAttribute('uv'); return g; };
+G.tore = (R1, r, a, b) => { const g = new T.TorusGeometry(R1, r, pans(r, Math.min(a || 12, b || 32), 5), pans(R1 + r, Math.max(a || 12, b || 32))), uv = g.attributes.uv, H = [], k = Math.max(1, Math.round(r * 12)) / 2; for (let i = 0; i < uv.count; i++) H.push(uv.getX(i) * R1 * 6.28, uv.getY(i) * k); g.setAttribute('aH', new T.Float32BufferAttribute(H, 2)); g.setAttribute('aF', new T.Float32BufferAttribute(new Float32Array(uv.count), 1)); g.deleteAttribute('uv'); return g; };
 
 /* raccourci : maille(geo, encre, [x,y,z], [rx,ry,rz], échelle) */
 FC.maille = function (g, m, p, r, e) { const x = new T.Mesh(g, m && m.isMaterial ? m : FC.encre(m)); if (p) x.position.set(p[0], p[1], p[2]); if (r) x.rotation.set(r[0], r[1], r[2]); if (e) { if (e.length) x.scale.set(e[0], e[1], e[2]); else x.scale.setScalar(e); } return x; };

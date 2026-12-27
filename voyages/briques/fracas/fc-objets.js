@@ -43,7 +43,7 @@ const carton = (t, f) => {
   // imprimés : flèches « haut » et filet
   const fl = [[-0.032, -0.07], [0.032, -0.07], [0.032, 0.01], [0.072, 0.01], [0, 0.085], [-0.072, 0.01], [-0.032, 0.01]]; const e = Math.min(1, h * 1.2);
   for (const [z, r] of [[p * 0.494, 0], [-p * 0.494, PI]]) for (const q of [-1, 1]) o.push(nu(M(G.plaque(fl, 0.006, 0), E('#5d3417', 'carton'), [q * 0.09 * e + l * 0.26 * (r ? -1 : 1), -h * 0.22, z], [0, r, 0], [e, e, 1])));
-  const et = tampon(); if (et) { const L = Math.min(l * 0.86, h * 1.5), H = L * 0.36; o.push(FC.etiquette(et, L, H, [0, h * 0.13, p * 0.4955])); o.push(FC.etiquette(et, Math.min(p * 0.86, h * 1.5), Math.min(p * 0.86, h * 1.5) * 0.36, [l * 0.4955, h * 0.13, 0], PI / 2), FC.etiquette(et, Math.min(p * 0.86, h * 1.5), Math.min(p * 0.86, h * 1.5) * 0.36, [-l * 0.4955, h * 0.13, 0], -PI / 2)); }
+  const et = tampon(); if (et) { const L = Math.min(l * 0.86, h * 1.5), H = L * 0.36; const c0 = Math.min(p * 0.86, h * 1.5); o.push(...FC.etiquettes(et, [[L, H, [0, h * 0.13, p * 0.4955]], [c0, c0 * 0.36, [l * 0.4955, h * 0.13, 0], PI / 2], [c0, c0 * 0.36, [-l * 0.4955, h * 0.13, 0], -PI / 2]])); }
   for (const [z, r] of [[p * 0.494, 0]]) o.push(nu(M(G.boite(l * 0.30, 0.012, 0.006, 0.002), E('#5d3417', 'carton'), [l * 0.26, -h * 0.35, z])));
   return g(o);
 };
@@ -191,8 +191,8 @@ const proto = new Map();
 function nommer(r) { const p = {}; r.traverse((x) => { if (x.userData.nom) p[x.userData.nom] = x; }); r.userData.p = p; return r; }
 function copier(a) {
   const etat = FC.etatNeutre(); etat.dem.copy(a.userData.etat.dem); etat.gras = a.userData.etat.gras;
-  const c = (x) => { let n; if (x.isMesh) { n = new T.Mesh(x.geometry, x.material); n.onBeforeRender = x.onBeforeRender; n.frustumCulled = x.frustumCulled; n.renderOrder = x.renderOrder; n.layers.mask = x.layers.mask; } else n = new T.Group(); n.position.copy(x.position); n.quaternion.copy(x.quaternion); n.rotation.order = x.rotation.order; n.scale.copy(x.scale); n.visible = x.visible; n.name = x.name; for (const k in x.userData) if (k !== 'p' && k !== 'etat') n.userData[k] = x.userData[k]; if (x.userData.etat || x.isMesh) n.userData.etat = etat; for (const e of x.children) n.add(c(e)); return n; };
-  const r = c(a); r.userData.etat = etat; return nommer(r);
+  const table = new Map(), c = (x) => { let n; if (x.isMesh) { n = new T.Mesh(x.geometry, x.material); n.onBeforeRender = x.onBeforeRender; n.frustumCulled = x.frustumCulled; n.renderOrder = x.renderOrder; n.layers.mask = x.layers.mask; } else n = new T.Group(); table.set(x, n); n.matrixAutoUpdate = x.matrixAutoUpdate; n.position.copy(x.position); n.quaternion.copy(x.quaternion); n.rotation.order = x.rotation.order; n.scale.copy(x.scale); n.visible = x.visible; n.name = x.name; for (const k in x.userData) if (k !== 'p' && k !== 'etat') n.userData[k] = x.userData[k]; if (x.userData.etat || x.isMesh) n.userData.etat = etat; for (const e of x.children) n.add(c(e)); return n; };
+  const r = c(a); r.userData.etat = etat; if (FC.reunir) FC.reunir(r, table); return nommer(r);
 }
 FC.copierModele = copier;
 FC.modele = function (type, o) {
@@ -200,7 +200,7 @@ FC.modele = function (type, o) {
   let p = proto.get(cle); if (!p) { const fab = FAB[type] || (FC.fabriqueMunition && FC.fabriqueMunition(type)) || FC.repliModele; const it = Object.assign({}, f, o); /* la version légère repart des mêmes tirages que la fine, et rend ensuite les siens : même variante, mêmes teintes */
     const fine = o.simple && FC.modele(type, Object.assign({}, o, { simple: false })) && proto.get(cle.slice(0, -2)), suite = fine && FC.graines(); if (fine) FC.graines(fine.userData.graines);
     const graines = FC.graines(), G2 = FC.geo, avant = G2.simple; G2.simple = !!o.simple; /* pièces dessinées en foule : quelques dizaines de points à l'écran, moins de triangles */
-    try { p = fab(t, it, type) || FC.repliModele(t, it, type); FC.encrer(p); } finally { G2.simple = avant; if (suite) FC.graines(suite); }
+    try { p = fab(t, it, type) || FC.repliModele(t, it, type); FC.encrer(p, { figer: !!(o.simple && FC.allege) }); } finally { G2.simple = avant; if (suite) FC.graines(suite); }
     p.userData.graines = graines; p.traverse((x) => { if (x.userData.trait) x.layers.set(2); if (x.userData.rOeil) p.userData.rOeil = x.userData.rOeil * x.scale.y; }); const b = p.userData.etat.dem; if (!o.demLibre && !f.temoin) b.set(t[0] / 2, t[1] / 2, t[2] / 2); p.userData.gras = 1; if (f.temoin) p.userData.etat.gras = 1.65; nommer(p); proto.set(cle, p); }
   const r = copier(p); for (const k of ['etatBase', 'flamme', 'meche']) if (p.userData[k] !== undefined) r.userData[k] = p.userData[k]; if (r.userData.etatBase) Object.assign(r.userData.etat, r.userData.etatBase); r.userData.type = type; r.userData.taille = t; return r;
 };

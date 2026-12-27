@@ -277,11 +277,12 @@ Produit par `node essais-niveaux.mjs tout --ecrire`. « Décalée » : la même 
 - au hasard, en visant des objets : 1/30 (3 %)
 - pas moyen 0.22 ms, 20 corps
 
-## ag-pyramide. La table des fragiles
-- Une boule par pyramide : réussie, 3 étoile(s), 26.8 s ; décalée 0/8 (inachevé)
-- viser le but : perd, -
-- tout au centre : perd, -
+## 32. Le robot de ménage
+- La chaîne d’aimants : réussie, 3 étoile(s), 27 s ; décalée 12/12
+- En deux bonds : réussie, 3 étoile(s), 26.7 s ; décalée 12/12
+- viser le but : perd
+- tout au centre : perd, casse
 - ne rien faire : perd
-- joueur régulier : 18/40 (45 %)
-- au hasard : 10/40 (25 %)
-- pas moyen 0.77 ms, 42 corps
+- au hasard : 10/150 (7 %)
+- au hasard, en visant des objets : 0/60 (0 %)
+- pas moyen 0.07 ms, 14 corps

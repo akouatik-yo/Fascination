@@ -79,6 +79,7 @@ FC.scene = function (canvas, o) {
   rendu.outputColorSpace = T.LinearSRGBColorSpace; rendu.autoClear = false; rendu.info.autoReset = false; if (!o.debug) rendu.debug.checkShaderErrors = !!o.garder; FC.preparerEncre();
   const gl = rendu.getContext(); const flottant = !!(gl.getExtension('EXT_color_buffer_float') || gl.getExtension('EXT_color_buffer_half_float')); gl.getExtension('OES_texture_float_linear');
   const s = { rendu, scene3D: new T.Scene(), voiles: new T.Scene(), camera3D: new T.PerspectiveCamera(27, 1.6, 0.4, 60), qualite: o.qualite == null ? 1 : o.qualite, temps: 0 };
+  const AL = FC.allege || {}; /* allègements propres à Fracas (fc-allege.js) */
   const camQ0 = new T.Camera(), sc = s.scene3D, vo = s.voiles, cam = s.camera3D; for (const c of [sc, vo]) c.matrixWorldAutoUpdate = true;
   const lissage = FC.lissage(rendu, camQ0), remontee = FC.remontee(rendu, camQ0); s.lissage = true; s.essai = {}; /* réglages forcés par la page de mesure */ let L = 1280, H = 800, dpr = 1, W = 0, h2 = 0, M = null, champ = null, champ2 = null; const marge = { haut: 0, bas: 0, gauche: 0, droite: 0 };
   /* ombre */
@@ -101,10 +102,10 @@ FC.scene = function (canvas, o) {
   function tailler() {
     const pa = palier || 0, es = s.essai; s._neuf = false; U.uLeger.value = pa > 2 ? 1 : 0; W0 = Math.round(L * dpr); H0 = Math.round(H * dpr); const kp = es.k || KP[pa];
     W = Math.round(W0 * kp); h2 = Math.round(H0 * kp); if (canvas.width !== W0 || canvas.height !== H0) { rendu.setPixelRatio(1); rendu.setSize(W0, H0, false); } if (M) { M.dispose(); champ.dispose(); champ2.dispose(); }
-    M = new T.WebGLRenderTarget(W, h2, { samples: FC.diag.points ? 0 : es.ech != null ? es.ech : s.qualite > 0 && pa < 3 ? 4 : 2, depthBuffer: true, type: T.UnsignedByteType, generateMipmaps: false, minFilter: T.LinearFilter }); M.depthTexture = new T.DepthTexture(W, h2, T.UnsignedIntType); M.depthTexture.format = T.DepthFormat; UE.uImg.value = M.texture; UE.uProf.value = M.depthTexture;
+    M = new T.WebGLRenderTarget(W, h2, { samples: FC.diag.points ? 0 : es.ech != null ? es.ech : AL.bords != null && pa > AL.bords ? 0 : s.qualite > 0 && pa < 3 ? 4 : 2, depthBuffer: true, type: T.UnsignedByteType, generateMipmaps: false, minFilter: T.LinearFilter }); M.depthTexture = new T.DepthTexture(W, h2, T.UnsignedIntType); M.depthTexture.format = T.DepthFormat; UE.uImg.value = M.texture; UE.uProf.value = M.depthTexture;
     const f = () => new T.WebGLRenderTarget(Math.ceil(W / 2), Math.ceil(h2 / 2), { depthBuffer: false, type: flottant ? T.HalfFloatType : T.UnsignedByteType, minFilter: T.LinearFilter, magFilter: T.LinearFilter }); champ = f(); champ2 = f(); UE.uCh.value = champ.texture; UE.uCh2.value = champ2.texture;
     if (W === W0) remontee.jeter();
-    U.uRes.value.set(W, h2); U.uPx.value = Math.max(0.5, W / L * Math.min(1.25, Math.max(0.5, Math.min(L / 1280, H / 700)))); s.pixels = [W, h2]; s.toile = [W0, H0];
+    U.uRes.value.set(W, h2); U.uPx.value = Math.max(0.5, W / L * Math.min(1.25, Math.max(0.5, Math.min(L / 1280, H / 700)))); U.uFin.value = M.samples || AL.bords == null ? 0 : s.essai.fin != null ? s.essai.fin : Math.min(0.8, U.uPx.value * 0.9); s.pixels = [W, h2]; s.toile = [W0, H0];
   }
   s.marge = function (m) { Object.assign(marge, m || {}); };
 
@@ -143,7 +144,7 @@ FC.scene = function (canvas, o) {
 
   /* ── le monde ── */
   s.objets = new Map(); s.effets = FC.effets ? FC.effets(s) : null;
-  s.decor = function (nom) { if (s.fondDecor) { sc.remove(s.fondDecor.solide); vo.remove(s.fondDecor.voile); } s.fondDecor = FC.decor ? FC.decor(nom, s) : null; if (s.fondDecor) { sc.add(s.fondDecor.solide); vo.add(s.fondDecor.voile); } };
+  s.decor = function (nom) { if (s.fondDecor) { sc.remove(s.fondDecor.solide); vo.remove(s.fondDecor.voile); if (s.fondDecor.liberer) s.fondDecor.liberer(); } s.fondDecor = FC.decor ? FC.decor(nom, s) : null; if (s.fondDecor) { sc.add(s.fondDecor.solide); vo.add(s.fondDecor.voile); } };
   s.monde = function (m, niveau) {
     for (const v of s.objets.values()) FC.retirerObjet(v, s); s.objets.clear(); lueurs.clear(); for (const p of places) { p.id = p.e = null; p.k = p.f = 0; p.part = false; } eveil = 3; ombreNeuve = true; if (s.nappe) s.nappe.laver(); for (const r of (s.liens || new Map()).values()) sc.remove(r); if (s.liens) s.liens.clear(); if (s.effets) s.effets.vider(); s.m = m; niveau = niveau || (m && m.niveau) || {}; s.niveau = niveau;
     if (FC.foule) { if (!s.foule) s.foule = FC.foule(s); s.foule.vider(); s.foule.activer(niveau.mode === 'armageddon'); }
@@ -157,7 +158,7 @@ FC.scene = function (canvas, o) {
   /* retour au cadrage du niveau */
   s.revenir = () => { s.camera(Object.assign({}, base, { zoom: 1 })); s.finPlan = 0; };
 
-  let ombreNeuve = true;  s.mesures = { appels: 0, triangles: 0, cpu: 0 };
+  let ombreNeuve = true, champVide = null;  s.mesures = { appels: 0, triangles: 0, cpu: 0 };
   s.dessiner = function (alpha, dt) {
     const t0 = performance.now(); dt = Math.min(0.1, dt == null ? 0.016 : dt); UE.uTraits.value = FC.diag.traits ? 0 : 1; if (FC.diag.neuf) { FC.diag.neuf = 0; s._neuf = true; } if (!M || s._neuf && !s.aveugle /* changer la taille efface la toile : jamais sans dessiner derrière */) { if (!W) s.taille(); tailler(); }
     if (s.finPlan && s.temps > s.finPlan) s.revenir(); s.temps += dt; U.uT.value = s.temps % 1000; placer(dt); placerRef(); if (s.avantRendu) s.avantRendu(dt);
@@ -168,17 +169,19 @@ FC.scene = function (canvas, o) {
     const so = U.uSol.value; oc.position.set(so.x * 16, so.y * 16 + 1, so.z * 16 - 0.5); oc.lookAt(0, 1, -0.5); oc.updateMatrixWorld(true); oc.layers.set(0); cam.layers.enable(2);
     /* la matrice de lecture ne change QU'AVEC la carte : une page qui recadre l'ombre (La Maison Patatras) lisait sinon, une image sur deux en allégé, la carte d'hier avec un autre cadrage, et un tiers de l'image clignotait à 30 Hz */
     /* l'ombre n'est refaite à chaque image que si quelque chose bouge pour de bon ; sinon une sur trois (les témoins qui respirent) */
-    const cad = s.vif === false ? 3 : palier > 2 ? 2 : 1;
-    if ((ombreNeuve || s.ombreChaque || s.tour % cad === 0) && !s.essai.sansOmbre && !(FC.diag.fige && s.tour > 90)) { ombreNeuve = false; U.uOmbM.value.multiplyMatrices(oc.projectionMatrix, oc.matrixWorldInverse); sc.overrideMaterial = FC.materiauOmbre(); rendu.setRenderTarget(RO); rendu.clear(); rendu.render(sc, oc); sc.overrideMaterial = null; gl.invalidateFramebuffer(gl.FRAMEBUFFER, [gl.COLOR_ATTACHMENT0]); /* seule la profondeur sert */ }
+    const cad = s.vif === false ? 3 : palier > (AL.bords != null ? AL.bords : 2) ? 2 : 1;
+    if (AL.unir) { sc.matrixWorldAutoUpdate = true; sc.updateMatrixWorld(); sc.matrixWorldAutoUpdate = false; } /* une fois par image, et non à chaque passe */
+    if ((ombreNeuve || s.ombreChaque || s.tour % cad === 0) && !s.essai.sansOmbre && !(FC.diag.fige && s.tour > 90)) { ombreNeuve = false; U.uOmbM.value.multiplyMatrices(oc.projectionMatrix, oc.matrixWorldInverse); sc.overrideMaterial = FC.materiauOmbre(); rendu.setRenderTarget(RO); rendu.clear(); rendu.render(sc, oc); if (AL.unir && s.foule) { sc.overrideMaterial = FC.jumeau(FC.materiauOmbre()); oc.layers.set(4); rendu.render(sc, oc); oc.layers.set(0); } sc.overrideMaterial = null; gl.invalidateFramebuffer(gl.FRAMEBUFFER, [gl.COLOR_ATTACHMENT0]); /* seule la profondeur sert */ }
     /* image opaque */
     rendu.setRenderTarget(M); rendu.setClearColor(0x1a1420, 1); rendu.clear(); rendu.render(sc, cam);
     /* champs */
-    rendu.setClearColor(0, 0); rendu.setRenderTarget(champ); rendu.clear(); if (s.effets) s.effets.rendreChamp(rendu, cam, champ, champ2);
+    const zone = AL.unir && s.effets ? s.effets.zone() : null, rien = !!(AL.unir && s.effets && !zone);
+    if (!rien || champ !== champVide) { rendu.setClearColor(0, 0); rendu.setRenderTarget(champ); rendu.clear(); champVide = rien ? champ : null; if (s.effets && !rien) s.effets.rendreChamp(rendu, cam, champ, champ2); else UE.uDeux.value = 0; }
     /* écran */
-    const petit = W !== W0, fin = petit ? remontee.cible(W, h2) : null, li = s.lissage && !FC.diag.lisse && !s.essai.sansLissage ? lissage.cible(W, h2) : null; rendu.setRenderTarget(li || fin); rendu.setClearColor(0x1a1420, 1); rendu.clear(); rendu.render(tirage, camQ); rendu.render(vo, cam); rendu.render(dessus, camQ); if (s.effets) rendu.render(s.effets.devant, cam);
+    const petit = W !== W0, fin = petit ? remontee.cible(W, h2) : null, li = s.lissage && !FC.diag.lisse && !s.essai.sansLissage ? lissage.cible(W, h2) : null; rendu.setRenderTarget(li || fin); rendu.setClearColor(0x1a1420, 1); rendu.clear(); rendu.render(tirage, camQ); rendu.render(vo, cam); if (!rien) { const ct = zone && (li || fin); if (ct) { const x = Math.floor(zone[0] * ct.width), y = Math.floor(zone[1] * ct.height); gl.enable(gl.SCISSOR_TEST); gl.scissor(x, y, Math.ceil(zone[2] * ct.width) - x, Math.ceil(zone[3] * ct.height) - y); } rendu.render(dessus, camQ); if (ct) { gl.disable(gl.SCISSOR_TEST); gl.scissor(0, 0, ct.width, ct.height); } } if (s.effets) rendu.render(s.effets.devant, cam);
     /* lissage des bords, puis l'écran */
-    if (li) { gl.invalidateFramebuffer(gl.FRAMEBUFFER, [gl.DEPTH_ATTACHMENT]); rendu.setRenderTarget(fin); lissage.rendre(); }
-    if (petit) { rendu.setRenderTarget(null); remontee.net.value = s.essai.brut ? 0 : 0.6; remontee.rendre(); }
+    if (li) { gl.invalidateFramebuffer(gl.FRAMEBUFFER, [gl.DEPTH_ATTACHMENT]); rendu.setRenderTarget(fin); if (AL.unir) gl.invalidateFramebuffer(gl.FRAMEBUFFER, fin ? [gl.COLOR_ATTACHMENT0, gl.DEPTH_ATTACHMENT] : [gl.COLOR, gl.DEPTH]); /* tout sera repeint : rien à relire */ lissage.fort.value = M.samples || AL.bords == null ? 0 : s.essai.fort != null ? s.essai.fort : 1; lissage.rendre(); }
+    if (petit) { rendu.setRenderTarget(null); if (AL.unir) gl.invalidateFramebuffer(gl.FRAMEBUFFER, [gl.COLOR, gl.DEPTH]); remontee.net.value = s.essai.brut ? 0 : 0.6; remontee.rendre(); }
     mesurerFin(mes); const i = rendu.info.render; s.mesures.gpu = gpuMs; s.mesures.palier = palier; s.mesures.appels = i.calls; s.mesures.triangles = i.triangles; s.mesures.cpu = performance.now() - t0;
   };
   /* compile tout sans figer (KHR_parallel_shader_compile) : promesse. Une petite scène porte un exemplaire de chaque matériau, y compris ceux qui n'apparaissent qu'en cours de partie. */
@@ -187,12 +190,17 @@ FC.scene = function (canvas, o) {
     if (!enChauffe++) aveugleAvant = s.aveugle; s.aveugle = true; /* la boucle ne trace rien : la scène d'avant reste à l'écran, le monde est seulement mis en place */
     try {
       if (s.m) s.dessiner(1, 0); if (!M) { if (!W) s.taille(); tailler(); }
-      const z = new T.Scene(), geo = new T.PlaneGeometry(0.01, 0.01), mats = [...FC.materiaux(), FC.encre('#ffffff'), ...(FC.materiauxMonde ? FC.materiauxMonde() : []), flaque.material]; for (const m of mats) { const x = new T.Mesh(geo, m); x.frustumCulled = false; z.add(x); }
-      const li = s.lissage ? lissage.cible(W, h2) : null, l = [[sc, cam, M], [sc, cam, RO, FC.materiauOmbre()], [vo, cam, li], [z, cam, M], [tirage, camQ, li], [dessus, camQ, li], [lissage.scene, camQ, null], [remontee.scene, camQ, null]]; if (s.effets) l.push([s.effets.scChamp, cam, champ], [s.effets.devant, cam, li]);
-      await FC.chauffer(rendu, l, suivi); geo.dispose();
+      const z = new T.Scene(), geo = new T.PlaneGeometry(0.01, 0.01), mats = [...FC.materiaux(), FC.encre('#ffffff'), ...(FC.materiauxMonde ? FC.materiauxMonde() : []), flaque.material, ...(AL.unir && FC.machine && FC.machine.aChauffer ? FC.machine.aChauffer() : [])]; for (const m of mats) { const x = new T.Mesh(geo, m); x.frustumCulled = false; z.add(x); }
+      if (AL.unir) for (const m of [FC.materiaux()[0], FC.materiaux()[2]]) { const x = new T.InstancedMesh(geo, FC.jumeau(m), 1); x.frustumCulled = false; z.add(x); } /* les éclats, dessinés en foule dès la première casse */
+      const li = s.lissage ? lissage.cible(W, h2) : null, l = [[sc, cam, M], [sc, cam, RO, AL.unir ? (x) => (x.isInstancedMesh ? FC.jumeau(FC.materiauOmbre()) : FC.materiauOmbre()) : FC.materiauOmbre()], [z, cam, RO, (x) => (x.isInstancedMesh ? FC.jumeau(FC.materiauOmbre()) : FC.materiauOmbre())], [vo, cam, li], [z, cam, M], [tirage, camQ, li], [dessus, camQ, li], [lissage.scene, camQ, null], [remontee.scene, camQ, null]]; if (s.effets) l.push([s.effets.scChamp, cam, champ], [s.effets.devant, cam, li]);
+      await FC.chauffer(rendu, l, suivi); if (AL.unir && s.effets && s.niveau) await s.effets.preparerMots(s.niveau);
+      if (AL.unir && li) { rendu.setRenderTarget(li); rendu.render(z, cam); rendu.setRenderTarget(null); } /* tracé une fois à vide (pas dans M : les verres la lisent) */
+      geo.dispose();
     } finally { if (!--enChauffe) s.aveugle = aveugleAvant; }
     s.prepare = rendu.info.programs ? rendu.info.programs.length : 0;
   };
+  /* une vraie image, et l'on attend que la carte l'ait finie (tampons envoyés, programmes achevés) avant de lever le voile : promesse */
+  s.amorcer = async function () { s.dessiner(1, 0); const f = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0); if (!f) return; gl.flush(); for (let i = 0; i < 150; i++) { const e = gl.clientWaitSync(f, 0, 0); if (e !== gl.TIMEOUT_EXPIRED) break; await new Promise((r) => setTimeout(r, 12)); } gl.deleteSync(f); };
   /* ── qualité tenue par la charge réelle de la carte graphique (jamais par dt) : requête de durée si elle existe, sinon clôture GL ── */
   const ext = gl.getExtension('EXT_disjoint_timer_query_webgl2'), attentes = []; let gpuMs = 0, nGpu = 0, calme = 0; s.gpu = () => gpuMs;
   function noter(ms) { gpuMs = nGpu++ ? gpuMs + (ms - gpuMs) * 0.12 : ms; }
@@ -207,10 +215,10 @@ FC.scene = function (canvas, o) {
   const NIV = ['mini', 'eco', 'leger', 'normal', 'beau'], PAL = NIV.length - 1, poserPalier = (p) => { p = Math.max(0, Math.min(PAL, p)); if (p !== palier) { palier = p; s._neuf = true; } }; let mode = 'auto';
   /* jugé au temps : au-delà de 36 ms de médiane (ou 48 ms au 86e centile) on descend, toutes les 2 s ; on ne remonte que si l'image coule à plus de 45 par seconde.
      Départ au milieu (0,76) sur écran tactile, en haut à la souris ; le niveau tenu 30 s est repris à la visite suivante. */
-  const Q = R.QUALITE && o.juge !== false ? R.QUALITE.creer({ niveaux: NIV, cle: o.cle || 'voyages-fracas-2', seuils: { med: 0.019, lent: 0.030, medHaut: 0.0115 }, depart: (R.navigator && R.navigator.maxTouchPoints) > 0 ? 'auto' : 'beau', intervalle: 2, attenteMontee: 8, echelleMin: 1, mode: 'auto', cible: 30, prudence: true, surChange: (n, d) => { if (mode === 'auto') poserPalier(PAL - d.index); } }) : null; if (Q) poserPalier(PAL - Q.index); s.juge = Q;
+  const Q = R.QUALITE && o.juge !== false ? R.QUALITE.creer({ niveaux: NIV, cle: o.cle || (AL.unir ? 'voyages-fracas-3' : 'voyages-fracas-2'), seuils: { med: 0.019, lent: 0.030, medHaut: 0.0115 }, depart: (R.navigator && R.navigator.maxTouchPoints) > 0 ? 'auto' : 'beau', intervalle: 2, attenteMontee: 8, echelleMin: 1, mode: 'auto', cible: 30, prudence: true, surChange: (n, d) => { if (mode === 'auto') poserPalier(PAL - d.index); } }) : null; if (Q) poserPalier(PAL - Q.index); s.juge = Q;
   s.qualiteMode = function (m) { mode = m || 'auto'; if (Q) Q.mode(mode); s.auto = mode === 'auto'; poserPalier(mode === 'auto' ? (Q ? PAL - Q.index : palier) : PAL - NIV.indexOf(mode)); return mode; };
   /* fabrique les modèles d'un niveau un par un, en rendant la main entre deux (à appeler avant s.monde) : promesse ; suivi(fait, total) */
-  s.prechauffer = async function (n, suivi) { const l = [], vus = new Set(); const mettre = (type, o) => { const k = type + (o && o.taille ? o.taille.join() : '') + ((o && o.couleur) || ''); if (!vus.has(k)) { vus.add(k); l.push([type, o]); } }; for (const o of n.objets || []) { const f = Object.assign({}, FC.types[o.type], o); mettre(o.type, { taille: f.taille, matiere: f.matiere, forme: f.forme, couleur: o.couleur }); if (f.dedans && f.dedans.type) mettre(f.dedans.type, {}); } for (const t of n.temoins || []) { const id = t.id || t; if (FC.types[id]) mettre(id, { taille: { nain: [0.72, 1.5, 0.72], canard: [0.62, 0.62, 0.68], vautour: [0.85, 1.3, 0.85] }[id] }); } for (const k in n.munitions || {}) mettre(k, {}); let t0 = performance.now(), i = 0; for (const [type, o] of l) { try { FC.modele(type, o); } catch (e) { /* le repli servira */ } i++; if (performance.now() - t0 > 12) { if (suivi) suivi(i, l.length); await new Promise((r) => setTimeout(r, 0)); t0 = performance.now(); } } if (suivi) suivi(l.length, l.length); };
+  s.prechauffer = async function (n, suivi) { const l = [], vus = new Set(); const mettre = (type, o) => { const k = type + (o && o.taille ? o.taille.join() : '') + ((o && o.couleur) || '') + (AL.unir && o && o.matiere || ''); if (!vus.has(k)) { vus.add(k); l.push([type, o]); } }; for (const o of n.objets || []) { const f = Object.assign({}, FC.types[o.type], o); mettre(o.type, { taille: f.taille, matiere: f.matiere, forme: f.forme, couleur: o.couleur }); if (f.dedans && f.dedans.type) mettre(f.dedans.type, {}); } for (const t of n.temoins || []) { const id = t.id || t; if (FC.types[id]) mettre(id, { taille: { nain: [0.72, 1.5, 0.72], canard: [0.62, 0.62, 0.68], vautour: [0.85, 1.3, 0.85] }[id] }); } for (const k in n.munitions || {}) { mettre(k, {}); const mu = AL.unir && FC.munition && FC.munition(k); if (mu) mettre(k, { matiere: mu.matiere }); /* c'est ainsi que le tir la demandera */ } let t0 = performance.now(), i = 0; for (const [type, o] of l) { try { FC.modele(type, o); if (AL.unir && n.mode === 'armageddon' && o && o.taille) { if (performance.now() - t0 > 12) { await new Promise((r) => setTimeout(r, 0)); t0 = performance.now(); } FC.modele(type, Object.assign({ simple: true }, o)); } } catch (e) { /* le repli servira */ } i++; if (performance.now() - t0 > 12) { if (suivi) suivi(i, l.length); await new Promise((r) => setTimeout(r, 0)); t0 = performance.now(); } } if (suivi) suivi(l.length, l.length); };
   s.plein = plein; s.unif = unif; s.vo = vo; s.detruire = () => { lissage.jeter(); remontee.jeter(); rendu.dispose(); };
   return s;
 };

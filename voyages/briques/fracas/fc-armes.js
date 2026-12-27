@@ -60,18 +60,33 @@
       carre: image((x) => { x.fillStyle = '#171019'; x.fillRect(22, 36, 84, 56); x.fillStyle = '#fff'; x.fillRect(28, 42, 72, 44); })
     });
   }
+  /* tout ce qui vole (bouffées, éclats, confettis, jets, traînées) : des carrés face à l'œil, un seul appel par image dessinée */
+  const V_VOL = 'attribute vec4 iA, iB; attribute float iR; varying vec2 vU; varying vec4 vC; void main(){ vU = uv; vC = iB; float c = cos(iR), s = sin(iR); vec4 p = viewMatrix * vec4(iA.xyz, 1.0); p.xy += vec2(c * position.x - s * position.y, s * position.x + c * position.y) * iA.w; gl_Position = projectionMatrix * p; }';
+  const F_VOL = 'uniform sampler2D map; varying vec2 vU; varying vec4 vC; void main(){ vec4 t = texture2D(map, vU); gl_FragColor = vec4(t.rgb * vC.rgb, t.a * vC.a); }';
+  /* balles, éclairs : des bâtons à six pans tendus entre deux points, un seul appel pour tous */
+  const V_TRT = 'attribute vec4 iA, iB; attribute vec3 iC; varying vec3 vC; void main(){ vC = iC; vec3 d = iB.xyz - iA.xyz; float l = length(d); d = l > 1e-5 ? d / l : vec3(0.0, 0.0, 1.0); vec3 u = normalize(cross(abs(d.y) < 0.95 ? vec3(0.0, 1.0, 0.0) : vec3(1.0, 0.0, 0.0), d)), v = cross(d, u); gl_Position = projectionMatrix * (viewMatrix * vec4(iA.xyz + (u * position.x + v * position.y) * iA.w + d * (position.z * l), 1.0)); }';
+  const F_TRT = 'varying vec3 vC; void main(){ gl_FragColor = vec4(vC, 1.0); }';
+  function volee(base, cap, champs, mat) {
+    const geo = new T.InstancedBufferGeometry(); for (const n in base.attributes) geo.setAttribute(n, base.attributes[n]); geo.setIndex(base.index); const t = {};
+    for (const [n, w] of champs) { const b = new T.InstancedBufferAttribute(new Float32Array(cap * w), w); b.setUsage(T.DynamicDrawUsage); geo.setAttribute(n, b); t[n] = b; }
+    geo.instanceCount = 0; mat.toneMapped = false; const m = new T.Mesh(geo, mat); m.frustumCulled = false; m.matrixAutoUpdate = false; m.visible = false; m.layers.set(2);
+    return { m, cap, n: 0, t, fin() { m.visible = this.n > 0; geo.instanceCount = this.n; if (this.n) for (const [k, w] of champs) { t[k].clearUpdateRanges(); t[k].addUpdateRange(0, this.n * w); t[k].needsUpdate = true; } this.n = 0; } };
+  }
   const plat = (tex, couleur) => { const m = new T.MeshBasicMaterial({ map: tex || null, color: new T.Color(couleur || '#fff').convertLinearToSRGB(), transparent: !!tex, depthWrite: !tex, side: T.DoubleSide }); m.toneMapped = false; return m; };
   FC.effetsArmes = function (s) {
     const racine = new T.Group(); s.scene3D.add(racine);
     const N = 260, brins = [], traits = []; let pi = 0, ti = 0;
-    const plan = new T.PlaneGeometry(1, 1), baton = new T.CylinderGeometry(1, 1, 1, 6, 1, true); baton.translate(0, 0.5, 0); baton.rotateX(Math.PI / 2);
+    const vols = {}, tex = textures(), carre = new T.PlaneGeometry(1, 1); for (const k in tex) { const v = vols[k] = volee(carre, 420, [['iA', 4], ['iB', 4], ['iR', 1]], new T.ShaderMaterial({ uniforms: { map: { value: tex[k] } }, vertexShader: V_VOL, fragmentShader: F_VOL, transparent: true, depthWrite: false, side: T.DoubleSide })); v.m.renderOrder = k === 'lueur' ? 6 : 7; racine.add(v.m); }
+    const poserVol = (k, p, taille, tour, r, v, b, op) => { const q = vols[k], n = q.n; if (n >= q.cap || op <= 0.004) return; q.n++; const A = q.t.iA.array, B = q.t.iB.array; A[n * 4] = p.x; A[n * 4 + 1] = p.y; A[n * 4 + 2] = p.z; A[n * 4 + 3] = taille; B[n * 4] = r; B[n * 4 + 1] = v; B[n * 4 + 2] = b; B[n * 4 + 3] = op; q.t.iR.array[n] = tour; };
+    const baton = new T.CylinderGeometry(1, 1, 1, 6, 1, true); baton.translate(0, 0.5, 0); baton.rotateX(Math.PI / 2);
+    const lignes = volee(baton, 120, [['iA', 4], ['iB', 4], ['iC', 3]], new T.ShaderMaterial({ vertexShader: V_TRT, fragmentShader: F_TRT, side: T.DoubleSide })); lignes.m.renderOrder = 6; racine.add(lignes.m);
     function brin(tex, x, y, z, o) {
-      let b = brins[pi % N]; if (!b) { b = brins[pi % N] = { m: new T.Mesh(plan, plat(textures().fumee)), v: new T.Vector3() }; b.m.layers.set(2); b.m.frustumCulled = false; b.m.renderOrder = 7; racine.add(b.m); }
-      pi++; b.m.material.map = textures()[tex]; b.m.material.color.set(o.couleur || '#ffffff'); b.m.position.set(x, y, z); b.v.set(o.vx || 0, o.vy || 0, o.vz || 0); b.t = 0; b.vie = o.vie || 0.5; b.a = o.taille || 0.3; b.b = o.fin || b.a * 1.8; b.g = o.g || 0; b.tour = o.tour || 0; b.roule = Math.random() * TAU; b.m.visible = true;
+      let b = brins[pi % N]; if (!b) b = brins[pi % N] = { p: new T.Vector3(), v: new T.Vector3(), c: new T.Color() };
+      pi++; b.tex = tex; b.c.set(o.couleur || '#ffffff'); b.p.set(x, y, z); b.v.set(o.vx || 0, o.vy || 0, o.vz || 0); b.t = 0; b.vie = o.vie || 0.5; b.a = o.taille || 0.3; b.b = o.fin || b.a * 1.8; b.g = o.g || 0; b.tour = o.tour || 0; b.roule = Math.random() * TAU; b.vu = true;
     }
     function trait(a, b, r, couleur, vie) {
-      let t = traits[ti % 120]; if (!t) { t = traits[ti % 120] = { m: new T.Mesh(baton, plat(null, '#fff')) }; t.m.layers.set(2); t.m.frustumCulled = false; t.m.renderOrder = 6; racine.add(t.m); }
-      ti++; t.m.material.color.set(couleur).convertLinearToSRGB(); t.m.position.copy(a); t.m.lookAt(b); t.m.scale.set(r, r, a.distanceTo(b)); t.r = r; t.t = 0; t.vie = vie; t.m.visible = true;
+      let t = traits[ti % 120]; if (!t) t = traits[ti % 120] = { a: new T.Vector3(), b: new T.Vector3(), c: new T.Color() };
+      ti++; t.c.set(couleur).convertLinearToSRGB(); t.a.copy(a); t.b.copy(b); t.r = r; t.t = 0; t.vie = vie; t.vu = true;
     }
     const V = (x, y, z) => new T.Vector3(x, y, z), h = (a, b) => a + Math.random() * (b - a);
     function zigzag(a, b, r, amp, vie) { vie = vie || 0.14; let p = a; const n = Math.max(3, Math.round(a.distanceTo(b) * 4)); for (let i = 1; i <= n; i++) { const q = a.clone().lerp(b, i / n); if (i < n) q.add(V(h(-amp, amp), h(-amp, amp), h(-amp, amp))); trait(p, q, r * 2.6, '#2a6cff', vie); trait(p, q, r, '#f4fdff', vie); p = q; } }
@@ -81,28 +96,30 @@
     const jets = {}; let horloge = 0, laser = null; const marques = [];
     function ruban(nom) {
       let j = jets[nom]; if (j) return j;
-      const J = JETS[nom]; j = jets[nom] = { t: -1, o: new T.Vector3(), p: new T.Vector3(), b: [] };
-      for (let i = 0; i < J.n; i++) { const m = new T.Mesh(plan, plat(textures()[J.tex])); m.layers.set(2); m.frustumCulled = false; m.renderOrder = 7; m.visible = false; racine.add(m); j.b.push(m); }
+      const J = JETS[nom]; j = jets[nom] = { t: -1, o: new T.Vector3(), p: new T.Vector3(), n: J.n };
       return j;
     }
     const tenir = (nom, o, p) => { const j = ruban(nom); if (horloge - j.t > 0.3) j.p.copy(p); else j.p.lerp(p, 0.55); j.o.copy(o); j.t = horloge; };
-    function majRubans(q, dt) {
-      const d = new T.Vector3(), c = new T.Vector3();
+    const jd = new T.Vector3(), jc = new T.Vector3(), jp = new T.Vector3();
+    function majRubans(dt) {
+      const d = jd, c = jc;
       for (const nom in jets) { const j = jets[nom], J = JETS[nom], vif = horloge - j.t < 0.22 + dt /* même à peu d’images par seconde, le jet ne clignote pas */; d.copy(j.p).sub(j.o); const lg = d.length(), plus = J.envers ? 1 : 1 + (nom === 'flamme' ? 2.4 : 0.9) / Math.max(1, lg); c.set(-d.z, 0, d.x).normalize();
-        for (let i = 0; i < j.b.length; i++) { const m = j.b[i]; m.visible = vif; if (!vif) continue; let u = (i / j.b.length + horloge * J.v) % 1; if (J.envers) u = 1 - u;
+        if (vif) for (let i = 0; i < j.n; i++) { let u = (i / j.n + horloge * J.v) % 1; if (J.envers) u = 1 - u;
           const onde = Math.sin(u * 11 - horloge * 17 + (i % 3)) * J.amp * u, on2 = Math.cos(u * 8 - horloge * 13 + i) * J.amp * 0.6 * u;
-          m.position.copy(j.o).addScaledVector(d, u * plus); m.position.addScaledVector(c, onde); m.position.y += on2 + (nom === 'flamme' ? u * u * 0.45 : nom === 'mousse' ? -u * u * 0.3 : 0);
-          const e = J.envers ? J.b + (J.a - J.b) * u : J.a + (J.b - J.a) * u; m.scale.set(e, e, e); m.quaternion.copy(q); m.rotateZ(i * 2.4 + horloge * (i % 2 ? 5 : -5)); m.material.opacity = u > 0.82 ? (1 - u) / 0.18 : 1; } }
+          jp.copy(j.o).addScaledVector(d, u * plus).addScaledVector(c, onde); jp.y += on2 + (nom === 'flamme' ? u * u * 0.45 : nom === 'mousse' ? -u * u * 0.3 : 0);
+          const e = J.envers ? J.b + (J.a - J.b) * u : J.a + (J.b - J.a) * u; poserVol(J.tex, jp, e, i * 2.4 + horloge * (i % 2 ? 5 : -5), 1, 1, 1, u > 0.82 ? (1 - u) / 0.18 : 1); } }
     }
     /* volutes dessinées, à la place des fumées floues */
     const volute = (x, y, z, o) => brin('volute', x, y, z, { vx: (o && o.vx || 0) * 0.6, vy: (o && o.vy || 0.6) * 0.6, vz: (o && o.vz || 0) * 0.6, taille: Math.min(0.55, (o && o.r || 0.25) * 1.5), fin: Math.min(1.1, (o && o.r || 0.25) * 3), vie: Math.min(1.1, o && o.vie || 0.8), tour: h(-1.2, 1.2) });
     let ajouter0 = null;
     return {
+      /* un tracé à vide de chaque sorte : la carte graphique finit ses programmes sous l'affiche, pas au premier coup */
+      amorcer(oui) { for (const v of [...Object.values(vols), lignes]) { v.m.visible = oui; v.m.geometry.instanceCount = oui ? 1 : 0; } },
       volutes(oui) { const F = s.effets; if (!F) return; s.sansVapeur = !!oui; if (!ajouter0) ajouter0 = F.ajouter; let n = 0, t0 = 0; F.ajouter = oui ? (k, x, y, z, o) => { if (k !== 2 && k !== 3) return ajouter0(k, x, y, z, o); if (horloge - t0 > 0.1) { t0 = horloge; n = 0; } if (n++ < 3) volute(x, y, z, o); return {}; } : ajouter0; },
       /* les traînées du laser restent sur les pièces, et tournent avec le plateau */
-      tourner(da, p) { if (!p) return; const c = Math.cos(da * Math.PI / 180), si = Math.sin(da * Math.PI / 180); for (const t of marques) if (t.m.visible) { const dx = t.m.position.x - p.x, dz = t.m.position.z - p.z; t.m.position.x = p.x + dx * c + dz * si; t.m.position.z = p.z - dx * si + dz * c; } },
+      tourner(da, p) { if (!p) return; const c = Math.cos(da * Math.PI / 180), si = Math.sin(da * Math.PI / 180); for (const t of marques) if (t.vu) { const dx = t.p.x - p.x, dz = t.p.z - p.z; t.p.x = p.x + dx * c + dz * si; t.p.z = p.z - dx * si + dz * c; } },
       vider() {
-        for (const n in jets) { jets[n].t = -9; for (const m of jets[n].b) m.visible = false; } for (const t of marques) t.m.visible = false; if (laser) { laser.t = -9; for (const m of laser.m) m.visible = false; } for (const b of brins) if (b) b.m.visible = false; for (const t of traits) if (t) t.m.visible = false; },
+        for (const n in jets) jets[n].t = -9; for (const t of marques) t.vu = false; for (const k in vols) { vols[k].n = 0; vols[k].fin(); } lignes.n = 0; lignes.fin(); if (laser) { laser.t = -9; for (const m of laser.m) m.visible = false; } for (const b of brins) if (b) b.vu = false; for (const t of traits) if (t) t.vu = false; },
       evenement(e) {
         if (!e.arme && e.type !== 'gobe') return;
         const o = V(e.ox || 0, e.oy || 0, e.oz || 0), p = V(e.x, e.y, e.z);
@@ -115,54 +132,82 @@
         else if (e.type === 'branches') { for (const b of e.br || []) { const a = V(...b[0]), c = V(...b[1]), r = 0.045 - b[2] * 0.008; zigzag(a, c, r, 0.22, 0.34 + b[2] * 0.05); brin('eclat', c.x, c.y, c.z + 0.3, { taille: 0.55, vie: 0.22 }); } }
         else if (e.type === 'foudre') { zigzag(V(p.x + h(-.5, .5), p.y + 7, p.z), p, 0.11, 0.4, 0.3); zigzag(V(p.x + h(-2, 2), p.y + 7, p.z), p, 0.05, 0.5, 0.2); zigzag(o, V(o.x + h(-.4, .4), o.y + 1.4, o.z - .2), 0.025, 0.14); brin('eclat', p.x, p.y + 0.2, p.z, { taille: 1.8, fin: 2.6, vie: 0.16 }); if (s.secouer) s.secouer(0.5); }
         else if (e.type === 'eclair') { const l = e.pts || []; for (let i = 0; i + 1 < l.length; i++) { zigzag(V(...l[i]), V(...l[i + 1]), 0.03, 0.14); brin('eclat', l[i + 1][0], l[i + 1][1], l[i + 1][2], { taille: 0.4, vie: 0.1 }); } }
-        else if (e.type === 'laser') { if (!laser) { laser = { m: [['#ff3050', 0.11], ['#fff0f4', 0.042]].map(([c, r]) => { const m = new T.Mesh(baton, plat(null, c)); m.layers.set(2); m.frustumCulled = false; m.renderOrder = 6; m.userData.r = r; racine.add(m); return m; }) }; } laser.t = horloge; for (const m of laser.m) { m.position.copy(o); m.lookAt(p); m.scale.set(m.userData.r, m.userData.r, o.distanceTo(p)); m.visible = true; } brin('eclat', o.x, o.y, o.z, { taille: 0.6, vie: 0.07 }); for (const q of e.marques || []) { let t = marques.length < 90 ? null : marques.reduce((a, b) => (a.t < b.t ? a : b)); if (!t) { t = { m: new T.Mesh(plan, plat(textures().lueur)) }; t.m.layers.set(2); t.m.frustumCulled = false; t.m.renderOrder = 6; racine.add(t.m); marques.push(t); } t.t = horloge; t.m.position.set(q[0], q[1], q[2]); t.m.visible = true; brin('eclat', q[0], q[1], q[2], { taille: 0.25, vie: 0.05 }); } }
+        else if (e.type === 'laser') { if (!laser) { laser = { m: [['#ff3050', 0.11], ['#fff0f4', 0.042]].map(([c, r]) => { const m = new T.Mesh(baton, plat(null, c)); m.layers.set(2); m.frustumCulled = false; m.renderOrder = 6; m.userData.r = r; racine.add(m); return m; }) }; } laser.t = horloge; for (const m of laser.m) { m.position.copy(o); m.lookAt(p); m.scale.set(m.userData.r, m.userData.r, o.distanceTo(p)); m.visible = true; } brin('eclat', o.x, o.y, o.z, { taille: 0.6, vie: 0.07 }); for (const q of e.marques || []) { let t = marques.length < 90 ? null : marques.reduce((a, b) => (a.t < b.t ? a : b)); if (!t) { t = { p: new T.Vector3() }; marques.push(t); } t.t = horloge; t.p.set(q[0], q[1], q[2]); t.vu = true; brin('eclat', q[0], q[1], q[2], { taille: 0.25, vie: 0.05 }); } }
         else if (e.type === 'aspire') { tenir('aspire', o, p); for (let i = 0; i < 5; i++) { const a = V(p.x + h(-1, 1), p.y + h(-.8, 1), p.z + h(-1, 1)), v = o.clone().sub(a).multiplyScalar(2.6); brin('fumee', a.x, a.y, a.z, { vx: v.x, vy: v.y, vz: v.z, taille: 0.16, fin: 0.06, vie: 0.36 }); } }
         else if (e.type === 'gobe') brin('eclat', p.x, p.y, p.z, { taille: 0.7, fin: 0.1, vie: 0.18 });
       },
       maj(dt) {
-        const q = s.camera3D.quaternion; horloge += dt; majRubans(q, dt);
+        horloge += dt; majRubans(dt);
         if (laser) for (const m of laser.m) { m.visible = horloge - laser.t < 0.12 + dt; m.scale.x = m.scale.y = m.userData.r * (1 + 0.18 * Math.sin(horloge * 46)); }
-        for (const t of marques) { if (!t.m.visible) continue; const age = horloge - t.t; if (age > 1.6) { t.m.visible = false; continue; } const e = 0.34 * (1 - age / 2.2) + 0.03 * Math.sin(horloge * 30 + t.t * 9); t.m.scale.set(e, e, e); t.m.quaternion.copy(q); t.m.material.opacity = 1 - age / 1.6; }
-        for (const b of brins) { if (!b || !b.m.visible) continue; b.t += dt; const k = b.t / b.vie; if (k >= 1) { b.m.visible = false; continue; } b.v.y -= b.g * dt; b.m.position.addScaledVector(b.v, dt); b.v.multiplyScalar(Math.exp(-dt * 2.2)); const e = b.a + (b.b - b.a) * k; b.m.scale.set(e, e, e); b.m.quaternion.copy(q); b.m.rotateZ(b.roule + b.tour * b.t); b.m.material.opacity = k < 0.65 ? 1 : (1 - k) / 0.35; }
-        for (const t of traits) { if (!t || !t.m.visible) continue; t.t += dt; if (t.t >= t.vie) { t.m.visible = false; continue; } const r = t.r * (1 - 0.5 * t.t / t.vie); t.m.scale.x = t.m.scale.y = r; }
+        for (const t of marques) { if (!t.vu) continue; const age = horloge - t.t; if (age > 1.6) { t.vu = false; continue; } const e = 0.34 * (1 - age / 2.2) + 0.03 * Math.sin(horloge * 30 + t.t * 9); poserVol('lueur', t.p, e, 0, 1, 1, 1, 1 - age / 1.6); }
+        for (const b of brins) { if (!b || !b.vu) continue; b.t += dt; const k = b.t / b.vie; if (k >= 1) { b.vu = false; continue; } b.v.y -= b.g * dt; b.p.addScaledVector(b.v, dt); b.v.multiplyScalar(Math.exp(-dt * 2.2)); const e = b.a + (b.b - b.a) * k; poserVol(b.tex, b.p, e, b.roule + b.tour * b.t, b.c.r, b.c.g, b.c.b, k < 0.65 ? 1 : (1 - k) / 0.35); }
+        for (const t of traits) { if (!t || !t.vu) continue; t.t += dt; if (t.t >= t.vie) { t.vu = false; continue; } const n = lignes.n++, { iA, iB, iC } = lignes.t; iA.setXYZW(n, t.a.x, t.a.y, t.a.z, t.r * (1 - 0.5 * t.t / t.vie)); iB.setXYZ(n, t.b.x, t.b.y, t.b.z); iC.setXYZ(n, t.c.r, t.c.g, t.c.b); }
+        for (const k in vols) vols[k].fin(); lignes.fin();
       }
     };
   };
 
   /* ───────── la foule : les pièces « sages » d'un même modèle sont dessinées en une fois ───────── */
-  const CAP = 340;
+  const CAP = 340, SEULS = /^(ampoule|poisson|chaudiere|bouilloire|auge)$/;
   FC.foule = function (s) {
     const lots = new Map(), M = new T.Matrix4(), Q = new T.Quaternion(), Qa = new T.Quaternion(), V3 = new T.Vector3(), UN = new T.Vector3(1, 1, 1);
-    let actif = false;
-    const sage = (o) => !o.projectile && !o.temoin && !o.debris && !o.contenu && !o.role && !o.feu && !o.gele && !o.charge && !o.colle && !(o.mouille > 0.08) && !(o.noir > 0.05) && !o.affaisse && !o.dedans && o.type !== '_platine' && !(FC.estVerre && FC.estVerre(o.type));
-    function lot(o) {
-      const cle = o.type + '|' + o.taille.join() + '|' + o.matiere;
+    let actif = false, tour = 0; const E3 = new T.Vector3();
+    /* un débris est une forme commune, étirée à ses mesures (0,4 × 0,3 × 0,06 rangées par longueur) */
+    const echelle = (o) => { const t = o.taille, a = t[0], b = t[1], c = t[2], r = (x, i) => { let n = 0; for (let j = 0; j < 3; j++) if (t[j] > x || (t[j] === x && j < i)) n++; return x / (n === 0 ? 0.4 : n === 1 ? 0.3 : 0.06); }; return E3.set(r(a, 0), r(b, 1), r(c, 2)); };
+    const marque = (o) => o.feu || o.gele || o.charge || o.colle || o.huile || o.mouille > 0.08 || o.noir > 0.05;
+    const sage = (o) => !o.projectile && !o.temoin && !(o.contenu && o.niveau > 0) && !(o.debris && o.fond > 0 && o.fond < 1) && !o.role && !o.affaisse && !o.dedans && !(FC.estVerre(o.type) && marque(o)) && !(o.meche > 0) && !o.ech && !o.gonfle && !(o.fele > 0.01) && !(o.niveauV != null) && o.type !== '_platine' && !o.type.startsWith('aquarium') && !SEULS.test(o.type);
+    const connus = new WeakMap();   // le lot d'une pièce ne se cherche qu'une fois
+    function lot(o) { let c = connus.get(o); if (!c || c.type !== o.type || c.matiere !== o.matiere || c.taille !== o.taille || c.tour !== tour) connus.set(o, c = { type: o.type, matiere: o.matiere, taille: o.taille, tour, l: chercher(o) }); return c.l; }
+    function chercher(o) {
+      const eclat = o.debris && FC.protoDebris ? FC.protoDebris(o) : null; if (o.debris && !eclat) return null;
+      const cle = eclat ? 'éclat ' + eclat.cle : o.type + '|' + o.taille.join() + '|' + o.matiere;
       let l = lots.get(cle);
       if (l === undefined) {
         l = null;
-        try {
+        if (eclat) { const meshes = []; eclat.p.updateMatrixWorld(true); eclat.p.traverse((x) => { if (x.isMesh) meshes.push(x); }); l = { n: 0, parts: null, e: etats() }; l.parts = meshes.map((x) => instances(x, x.userData.trait, null, l.e)); }
+        else try {
           const def = ((s.niveau && s.niveau.objets) || []).find((q) => q.id === o.id) || {}, it = { taille: o.taille, matiere: o.matiere, forme: o.forme, couleur: def.couleur }, plein = FC.modele(o.type, it), r = FC.modele(o.type, Object.assign({ simple: true }, it)), lourds = [];
-          plein.traverse((x) => { if (x.isMesh && x.visible) lourds.push(x.geometry.attributes.position.count > 1400); });   // l'ombre portée se décide sur la pièce fine : rien ne change à l'œil
+          plein.traverse((x) => { if (x.isMesh && x.visible) lourds.push(x.geometry.attributes.position.count > 1900); });   // l'ombre portée se décide sur la pièce fine : rien ne change à l'œil
           r.updateMatrixWorld(true); const meshes = [];   // une pièce sage ne bouge aucune de ses parties : tout se fige
           r.traverse((x) => { if (x.isMesh && x.visible) meshes.push(x); });
-          if (meshes.length && meshes.length <= 10) l = { n: 0, parts: meshes.map((x, k) => { const i = new T.InstancedMesh(x.geometry, x.material, CAP); i.userData = { etat: x.userData.etat, trait: x.userData.trait, gras: x.userData.gras }; i.onBeforeRender = x.onBeforeRender; i.frustumCulled = false; i.count = 0; i.layers.mask = x.layers.mask; if (x.userData.trait || lourds[k]) i.layers.set(2);   /* les pièces chargées en triangles ne portent pas d’ombre : la carte graphique respire */ i.renderOrder = x.renderOrder; s.scene3D.add(i); return { i, rel: x.matrixWorld.clone() }; }) };
+          if (meshes.length && meshes.length <= 10) { l = { n: 0, parts: null, e: etats() }; l.parts = meshes.map((x, k) => instances(x, x.userData.trait || lourds[k], null, l.e)); }   /* les pièces chargées en triangles ne portent pas d’ombre : la carte graphique respire */
+          if (l && FC.estVerre(o.type)) { const g0 = FC.geo.simple; FC.geo.simple = true; let v; try { v = FC.verreRond(o.type, o.taille); } finally { FC.geo.simple = g0; } const q = instances(v, false, s.voiles); q.i.userData.v = v.userData.v; l.parts.push(q); }
         } catch (e) { console.warn(e); }
         lots.set(cle, l);
       }
       return l;
     }
+    /* l'état de chaque pièce d'un lot (partagé par le corps et le contour) ; envoyé seulement si une pièce au moins en a un */
+    function etats() { const e = {}; for (const [n, w] of [['iE1', 4], ['iE3', 4], ['iGr', 1]]) { e[n] = new T.InstancedBufferAttribute(new Float32Array(CAP * w), w); e[n].setUsage(T.DynamicDrawUsage); } e.vif = e.avant = false; return e; }
+    const vues = new WeakMap(), cap = (x) => (x > 1 ? 1 : x > 0 ? x : 0);
+    /* une pièce marquée : son état glisse vers celui du moteur, et une vue légère sert aux flammes */
+    function vue(o, dt) {
+      let v = vues.get(o); const neuf = !v; if (neuf) vues.set(o, v = { taille: o.taille, s: 1, etat: { graine: Math.random() }, a: new Float32Array(8) });
+      const mm = FC.matieres && FC.matieres[o.matiere], a = v.a, but = [o.mouille || 0, o.feu || 0, o.gele || 0, cap(o.charge), cap(o.huile), mm && mm.brule == null && !mm.fond ? cap(((o.temp || 20) - 180) / 500) : 0, o.noir || 0, cap(o.colle)], vit = [5, 5, 4, 14, 5, 3, 3, 5];
+      let reste = false; for (let i = 0; i < 8; i++) { a[i] = neuf ? but[i] : a[i] + (but[i] - a[i]) * (1 - Math.exp(-vit[i] * dt)); if (a[i] > 0.004) reste = true; else a[i] = 0; }
+      if (!reste && !marque(o)) vues.delete(o); return v;
+    }
+    function instances(x, sansOmbre, ou, e) {
+      let geo = x.geometry; if (e) { geo = new T.BufferGeometry(); for (const n in x.geometry.attributes) geo.setAttribute(n, x.geometry.attributes[n]); geo.setIndex(x.geometry.index); geo.setDrawRange(x.geometry.drawRange.start, x.geometry.drawRange.count); geo.boundingSphere = x.geometry.boundingSphere; for (const n of ['iE1', 'iE3', 'iGr']) geo.setAttribute(n, e[n]); }
+      const i = new T.InstancedMesh(geo, FC.jumeau(x.material), CAP); i.userData = { etat: x.userData.etat, trait: x.userData.trait, gras: x.userData.gras }; i.onBeforeRender = x.onBeforeRender; i.frustumCulled = false; i.matrixAutoUpdate = false; i.count = 0; i.visible = false; i.layers.set(2); if (!sansOmbre && !ou) i.layers.enable(4); /* 2 : l'image ; 4 : l'ombre des pièces en foule */ i.renderOrder = x.renderOrder; i.instanceMatrix.setUsage(T.DynamicDrawUsage);
+      (ou || s.scene3D).add(i); return { i, ou: ou || s.scene3D, rel: x.matrixWorld.clone(), net: x.matrixWorld.equals(UNITE) };
+    }
     return {
-      vider() { for (const l of lots.values()) if (l) for (const p of l.parts) { s.scene3D.remove(p.i); p.i.dispose(); } lots.clear(); actif = false; },
-      activer(b) { actif = !!b; },
-      debut() { for (const l of lots.values()) if (l) l.n = 0; },
-      prendre(o, alpha) {
-        if (!actif || !sage(o)) return false; const l = lot(o); if (!l || l.n >= CAP) return false;
+      vider() { for (const l of lots.values()) if (l) for (const p of l.parts) { p.ou.remove(p.i); if (p.i.geometry.attributes.iE1) p.i.geometry.dispose(); p.i.dispose(); } lots.clear(); actif = false; tour++; },
+      activer(b) { actif = !!b; }, vive: () => actif,
+      debut() { for (const l of lots.values()) if (l) { l.n = 0; if (l.e) { l.e.avant = l.e.vif; l.e.vif = false; } } },
+      /* rend faux (la pièce sera dessinée à part), vrai, ou la vue légère d'une pièce mouillée, en feu… */
+      prendre(o, alpha, dt) {
+        if (!(actif || o.debris) || !sage(o)) return false; const l = lot(o); if (!l || l.n >= CAP) return false;
         const a = o.x0 == null ? 1 : alpha; V3.set(o.x0 == null ? o.x : o.x0 + (o.x - o.x0) * a, o.y0 == null ? o.y : o.y0 + (o.y - o.y0) * a, o.z0 == null ? o.z : o.z0 + (o.z - o.z0) * a);
         Q.set(o.qx, o.qy, o.qz, o.qw); if (o.qw0 != null) { Qa.set(o.qx0, o.qy0, o.qz0, o.qw0); Qa.slerp(Q, a); Q.copy(Qa); }
-        M.compose(V3, Q, UN); for (const p of l.parts) { const m = p.i.instanceMatrix.array; Mtmp.multiplyMatrices(M, p.rel).toArray(m, l.n * 16); } l.n++; return true;
+        M.compose(V3, Q, o.debris ? echelle(o) : UN); for (const p of l.parts) { const m = p.i.instanceMatrix.array; (p.net ? M : Mtmp.multiplyMatrices(M, p.rel)).toArray(m, l.n * 16); } let v = true; const e = l.e, k = l.n * 4;
+        if (e) { if (marque(o) || vues.has(o)) { v = vue(o, dt || 0); v.x = V3.x; v.y = V3.y; v.z = V3.z; for (let i = 0; i < 4; i++) { e.iE1.array[k + i] = v.a[i]; e.iE3.array[k + i] = v.a[4 + i]; } e.iGr.array[l.n] = v.etat.graine; e.vif = true; } else if (e.vif || e.avant) { e.iE1.array.fill(0, k, k + 4); e.iE3.array.fill(0, k, k + 4); } }
+        l.n++; return v;
       },
-      fin() { for (const l of lots.values()) if (l) for (const p of l.parts) { p.i.count = l.n; p.i.instanceMatrix.needsUpdate = true; } }
+      fin() { for (const l of lots.values()) if (l && l.e && l.n && (l.e.vif || l.e.avant)) for (const [n, w] of [['iE1', 4], ['iE3', 4], ['iGr', 1]]) { l.e[n].clearUpdateRanges(); l.e[n].addUpdateRange(0, l.n * w); l.e[n].needsUpdate = true; }
+        for (const l of lots.values()) if (l) for (const p of l.parts) { p.i.count = l.n; p.i.visible = l.n > 0; if (l.n) { const a = p.i.instanceMatrix; a.clearUpdateRanges(); a.addUpdateRange(0, l.n * 16); a.needsUpdate = true; } } }
     };
   };
-  const Mtmp = new T.Matrix4();
+  const Mtmp = new T.Matrix4(), UNITE = new T.Matrix4();
 })(typeof window !== 'undefined' ? window : globalThis);

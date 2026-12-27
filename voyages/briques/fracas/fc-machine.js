@@ -37,14 +37,14 @@
   }
 
   /* ───────── petites formes ───────── */
-  const memoG = new Map();
-  const memo = (k, f) => { let v = memoG.get(k); if (!v) memoG.set(k, (v = f())); return v; };
+  const memoG = new Map(); let pans = (r, n) => n; if (FC.geo && FC.geo.pans) pans = FC.geo.pans;
+  const memo = (k, f) => { k += '/' + (FC.geo.grain || 0); let v = memoG.get(k); if (!v) memoG.set(k, (v = f())); return v; };
   // les tout petits pavés (dents, crans) : douze triangles suffisent sous le trait d'encre
   const brique = (w, h, d) => memo('q' + [w, h, d].join(), () => new (T().BoxGeometry)(w, h, d));
   const boite = (w, h, d, r) => memo('b' + [w, h, d, r].join(), () => FC.geo.boite(w, h, d, r == null ? Math.min(w, h, d) * 0.18 : r));
-  const cyl = (rHaut, rBas, h, n, ouvert) => memo('c' + [rHaut, rBas, h, n, ouvert].join(), () => ouvert ? new (T().CylinderGeometry)(rHaut, rBas, h, n || 24, 1, true) : FC.geo.cylindre(rBas, h, n || 24, Math.min(rBas, h) * 0.12, rHaut));
-  const sph = (r, a, b, th) => memo('s' + [r, a, b, th].join(), () => new (T().SphereGeometry)(r, a || 18, b || 12, 0, TAU, 0, th || Math.PI));
-  const tore = (r, t, a, b, arc) => memo('t' + [r, t, a, b, arc].join(), () => new (T().TorusGeometry)(r, t, a || 10, b || 32, arc || TAU));
+  const cyl = (rHaut, rBas, h, n, ouvert) => memo('c' + [rHaut, rBas, h, n, ouvert].join(), () => ouvert ? new (T().CylinderGeometry)(rHaut, rBas, h, pans(Math.max(rHaut, rBas), n || 24), 1, true) : FC.geo.cylindre(rBas, h, n || 24, Math.min(rBas, h) * 0.12, rHaut));
+  const sph = (r, a, b, th) => memo('s' + [r, a, b, th].join(), () => new (T().SphereGeometry)(r, pans(r, a || 18, 6), Math.min(b || 12, Math.max(4, Math.round(pans(r, a || 18, 6) * 0.6))), 0, TAU, 0, th || Math.PI));
+  const tore = (r, t, a, b, arc) => memo('t' + [r, t, a, b, arc].join(), () => new (T().TorusGeometry)(r, t, pans(t, a || 10, 5), Math.max(3, Math.min(b || 32, Math.ceil(pans(r + t, 999, 8) * (arc || TAU) / TAU))), arc || TAU));
   const tour = (profil, n) => FC.geo.tour(profil, n || 36, 0.012);
   const tube = (pts, r, seg, rad) => FC.geo.tube(pts, r, seg || 40, rad || 10);
   // une roue dentée : module m, n dents ; les dents sont centrées sur les angles k·2π/n
@@ -165,7 +165,7 @@
     let mod = null;
     if (FC.modele && FC.fabriqueMunition && FC.fabriqueMunition(id)) { try { mod = FC.modele(id); } catch (e) { mod = null; } }
     if (mod && mod.isObject3D) {
-      const b = new TH.Box3().setFromObject(mod), t = b.getSize(new TH.Vector3()), c = b.getCenter(new TH.Vector3());
+      mod.updateMatrixWorld(true); const b = new TH.Box3().setFromObject(mod), t = b.getSize(new TH.Vector3()), c = b.getCenter(new TH.Vector3());
       const d = Math.max(t.x, t.y, t.z);
       if (d > 1e-5 && isFinite(d)) {
         const e = rayon * 2.15 / d; const porte = new TH.Group(); mod.position.sub(c); porte.add(mod); porte.scale.setScalar(e); G.add(porte);
@@ -263,9 +263,30 @@
       geo.setAttribute('aC', new TH.BufferAttribute(aC, 4)); geo.setAttribute('aM', new TH.BufferAttribute(aM, 4)); geo.setAttribute('aN', geo.attributes.normal);
       return geo;
     }
+    /* le même tuyau, retordu sur place : ni géométrie ni tampon neufs quand le canon avance (il avance sans cesse sur le rail) */
+    const TS = 18, TR = 8, tq = [0, 1, 2, 3, 4].map(() => new TH.Vector3());
+    function tuyauSouple(geo, p, r) {
+      if (!geo) {
+        const n = (TS + 1) * (TR + 1), I = [], enc = mat(0x8a3a24, { brillant: 0.25 }).userData.encre, aC = new Float32Array(n * 4), aM = new Float32Array(n * 4); geo = new TH.BufferGeometry();
+        for (let i = 0; i < n; i++) { aC.set(enc.c, i * 4); aM.set([enc.m[0], enc.m[1], enc.m[2], 0.47], i * 4); }
+        for (let i = 0; i < TS; i++) for (let j = 0; j < TR; j++) { const a = i * (TR + 1) + j, b = a + TR + 1; I.push(a, a + 1, b, a + 1, b + 1, b); }
+        for (const [nom, w] of [['position', 3], ['normal', 3], ['aH', 2]]) { const t = new TH.BufferAttribute(new Float32Array(n * w), w); t.setUsage(TH.DynamicDrawUsage); geo.setAttribute(nom, t); }
+        geo.setAttribute('aC', new TH.BufferAttribute(aC, 4)); geo.setAttribute('aM', new TH.BufferAttribute(aM, 4)); geo.setAttribute('aN', geo.attributes.normal); geo.setIndex(I); geo.boundingSphere = new TH.Sphere(new TH.Vector3(), 99);
+        geo.courbe = new TH.CatmullRomCurve3(p, false, 'centripetal', 0.5);
+      }
+      const c = geo.courbe, P0 = geo.attributes.position.array, N0 = geo.attributes.normal.array, H0 = geo.attributes.aH.array, [t, n, b, q, av] = tq; c.points = p; let L = 0;
+      for (let i = 0; i <= TS; i++) {
+        c.getPoint(i / TS, q); c.getPoint(Math.min(1, i / TS + 0.004), t); c.getPoint(Math.max(0, i / TS - 0.004), b); t.sub(b).normalize();
+        if (!i) { n.set(0, 1, 0); if (Math.abs(t.y) > 0.9) n.set(1, 0, 0); } else L += q.distanceTo(av);
+        av.copy(q); n.addScaledVector(t, -n.dot(t)).normalize(); b.crossVectors(t, n);
+        for (let j = 0; j <= TR; j++) { const a = j / TR * TAU, co = Math.cos(a), si = Math.sin(a), k = i * (TR + 1) + j, x = n.x * co + b.x * si, y = n.y * co + b.y * si, z = n.z * co + b.z * si; P0[k * 3] = q.x + x * r; P0[k * 3 + 1] = q.y + y * r; P0[k * 3 + 2] = q.z + z * r; N0[k * 3] = x; N0[k * 3 + 1] = y; N0[k * 3 + 2] = z; H0[k * 2] = L; H0[k * 2 + 1] = j / TR * Math.max(1, Math.round(r * 12)) / 2; }
+      }
+      for (const nom of ['position', 'normal', 'aH']) geo.attributes[nom].needsUpdate = true;
+      return geo;
+    }
     function neutre(r, sc, cam, geo, m) {            // les matières sont partagées : aucun état d'un voisin ne doit déteindre
       const u = m.uniforms; if (!u || !u.uE1) return;
-      u.uE1.value.set(0, 0, 0, 0); u.uE2.value.set(0, 0, 0, 0); u.uE3.value.set(0, 0, 0, 0); u.uDem.value.set(1, 1, 1);
+      u.uE1.value.set(0, 0, 0, 0); u.uE2.value.set(0, 0, 0, 0); u.uE3.value.set(0, 0, 0, 0); u.uDem.value.set(1, 1, 1); if (u.uUni) u.uUni.value = 0;
       if (u.uTeinte) u.uTeinte.value.set(1, 1, 1); if (u.uGras) u.uGras.value = 1.75;
       m.uniformsNeedUpdate = true;
     }
@@ -430,9 +451,9 @@
     const NP = 56, PASP = 0.52;
     let points = null, pointsBord = null, fantomes = null, ombres = null, marque = null, viseSale = true, derniereVisee = 0, impact = null;
     function construirePoints() {
-      const boule = new TH.SphereGeometry(1, 12, 8);
+      const boule = new TH.SphereGeometry(1, 10, 6);
       points = new TH.InstancedMesh(boule, plat(0xfff6dc, { instances: true }), NP);
-      pointsBord = new TH.InstancedMesh(new TH.SphereGeometry(1.5, 12, 8), plat(0x17101c, { instances: true, side: TH.BackSide }), NP);
+      pointsBord = new TH.InstancedMesh(new TH.SphereGeometry(1.5, 10, 6), plat(0x17101c, { instances: true, side: TH.BackSide }), NP);
       const pale = plat(0xfff6dc, { instances: true }); pale.fragmentShader = 'uniform vec3 c; void main(){ gl_FragColor = vec4(c, 0.02); if (mod(floor(gl_FragCoord.x) + floor(gl_FragCoord.y), 2.0) < 0.5) discard; }'; pale.depthTest = false; pale.depthWrite = false;
       fantomes = new TH.InstancedMesh(boule, pale, NP);
       const sol = plat(0x3a2530, { instances: true }); sol.fragmentShader = 'uniform vec3 c; void main(){ if (mod(floor(gl_FragCoord.x) + floor(gl_FragCoord.y), 2.0) < 0.5) discard; gl_FragColor = vec4(c, 0.02); }';
@@ -549,7 +570,8 @@
     }
     const piece = (nom, x, y, z, parent) => { const G = pivot(parent || pupitre); G.position.set(x, y, z || 0); P[nom] = G; return G; };
 
-    function construirePupitre() {
+    function construirePupitre() { const g0 = FC.geo.grain; if (FC.allege) FC.geo.grain = FC.allege.pupitre; try { batirPupitre(); } finally { FC.geo.grain = g0; } }
+    function batirPupitre() {
       viderGroupe(pupitre); for (const c in P) delete P[c];
       D = disposition(); zones = [];
       const cx = D.w / 2;
@@ -796,8 +818,10 @@
       P.affiche.visible = !!(M.berceaux[0] && M.berceaux[1]) && !P.cuisson;
     }
     let luP = null, luI = null;
+    let luT = -9;
     function majLectures(force) {
       const v = M.valeurs;
+      if (!force && FC.allege && temps - luT < 0.12) return; luT = temps; /* huit fois par seconde : chaque texte refait est une image renvoyée à la carte */
       if (P.lecture && (force || v.plateau !== luP)) { P.lecture.refaire(v.plateau); luP = v.plateau; }
       if (P.lectureI && (force || v.inclinaison !== luI)) { P.lectureI.refaire(v.inclinaison); luI = v.inclinaison; }
       if (P.cadran && (force || v.puissance !== P.force)) { P.force = v.puissance; P.cadran.refaire(); }
@@ -1138,13 +1162,13 @@
         // il repose sur le bout de la plateforme, puis monte au pupitre : jamais sous le plancher
         const bout = attache.clone(); bout.y += 0.2 * U + monde.position.y;
         const pts2 = [a, a.clone().add(new TH.Vector3(0.24 * U, -0.02, 0.1)), bout.clone().lerp(a, 0.3).setY(bout.y), bout, b];
-        const geo = tuyauGeo(pts2, 0.055 * U);
+        const geo = FC.allege ? tuyauSouple(tuyau && tuyau[0].geometry, pts2, 0.055 * U) : tuyauGeo(pts2, 0.055 * U);
         if (!tuyau) {
           const M3 = FC.materiaux();
           tuyau = [new TH.Mesh(geo, M3[0]), new TH.Mesh(geo, M3[2])];
           for (const o of tuyau) { o.frustumCulled = false; o.onBeforeRender = neutre; monde.add(o); }
           tuyau[1].layers.set(2); tuyau[1].renderOrder = 1;
-        } else { tuyau[0].geometry.dispose(); tuyau[0].geometry = tuyau[1].geometry = geo; }
+        } else if (geo !== tuyau[0].geometry) { tuyau[0].geometry.dispose(); tuyau[0].geometry = tuyau[1].geometry = geo; }
       }
 
       // fumées
@@ -1224,6 +1248,7 @@
     return M;
   };
   FC.machine.encre = mat;
+  FC.machine.aChauffer = () => (FC.imagesJeu ? [memo('matPlanche', () => plat(0xffffff, { map: texturePlanche(), seuil: true }))] : []);   // la vignette d'une boule n'apparaît parfois qu'après le premier tir
   FC.machine.peindre = function (id, ctx, x, y, taille) {
     if (!FC.imagesJeu) return false;
     let i = cases()[id]; if (i == null && id.indexOf('+') > 0) i = cases()[id.split('+')[0]];

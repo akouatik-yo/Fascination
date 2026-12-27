@@ -70,6 +70,10 @@ maj : 27/12/2026 00:28 (Paris)
 - Ce qui donne toujours le même résultat se calcule à la construction, pas à l'ouverture ; sinon dans un travailleur, sinon par tranches.
 - Contrôles (`outils/commun/`, réglés en paysage) : `verif-doigt`, `verif-cadence 33.4`, `verif-eclair`, `verif-son`, `verif-app`.
 
+- Après TOUTE retouche, même d'une ligne de CSS, rouvrir la page construite et la regarder avant de la livrer (27/12 : un fond posé sur `canvas` cachait la scène sous un second calque transparent).
+- Robot à blanc : deux parcours à la fois au plus sur cette machine ; à trois, fausses alertes (délais, retours « bloqués »).
+- Preuve d'image avant tout : juger chaque planche à côté de l'image cible et renvoyer au même agent une liste numérotée ; deux ou trois passes suffisent (vallée des lucioles, phare).
+
 ## 6. APK
 - Seulement quand le commanditaire le demande, à chaque fois. Depuis une copie propre du dernier commit : `outils/app/apk-modules/assembler.sh`. Site et APK séparés : voir `EN-COURS.md`, section 0.
 - APK d'un seul module : `VOYAGES_WWW`, `VOYAGES_APK_OUT`, `VOYAGES_APP_ID=app.voyages.<module>` (Refuge : `app.voyages.refuge.v2`), `VOYAGES_APP_NOM`, `VOYAGES_RES` (icône par `outils/app/icone-module.py`), puis `construire-apk.mjs`.

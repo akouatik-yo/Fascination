@@ -52,7 +52,7 @@ const monter = () => { if (M) return M; M = window.MOTEUR_SON.page({ latence: 0.
 const jouer = S.jouer = (nom, o) => (on && M ? M.jouer(nom, o) : false);
 S.actif = () => on;
 S.mesures = () => (M ? M.mesures() : null);
-S.basculer = () => { if (typeof window === 'undefined' || !window.MOTEUR_SON) return false; const v = !on; if (v) monter(); on = M ? M.allumer(v) : false; if (on) M.preparer(['tic', 'tac']); return on; };
+S.basculer = () => { if (typeof window === 'undefined' || !window.MOTEUR_SON) return false; const v = !on; if (v) monter(); on = M ? M.allumer(v) : false; if (on) { M.preparer(['tic', 'tac']); if (!S.prets) { S.prets = true; /* le reste ensuite, deux par deux, pour que le premier coup de chaque machine s'entende */ const L = Object.keys(recettes).filter((n) => n !== 'tic' && n !== 'tac'); const suite = () => { if (L.length) Promise.resolve(M.preparer(L.splice(0, 2))).then(() => setTimeout(suite, 120), () => {}); }; setTimeout(suite, 600); } } return on; };
 
 /* à quelle distance écoute-t-on ? 1 = l'oreille sur l'échappement */
 const oreille = () => { const Y = RO.voyage; if (!Y || !Y.cam || !Y.meca) return { pres: 0.3, pan: 0 };

@@ -316,6 +316,7 @@ const viser = (dt, net) => { const nom = plan || (S.pousse && S.t < S.pousse.fin
 /* ---- le dessin ajouté ---- */
 const dessinA = (avecGoutte) => (D) => { const t = S.t, G = avecGoutte ? S.goutte : null, lum = S.lum;
   D.ciel([-250, 560, 700, 1]);
+  /* le dessus de la table : noyer sombre, sans le reflet bleu du contre-jour */ D.tracer(Fu.quad, 11, Fu.mat([221, 0, 0], [0, 0, -206], [0, 1, 0], [0, 26.5, 69]), [0.062, 0.026, 0.010, 1]);
   D.tracer(mailles.feuille, 1, null, null, G && G.posee ? [G.o[0], G.o[1], G.o[2], 3.1 * G_ * G.sx] : [0, 0, 0, 0]);
   /* rosée fine sur le serpentin : le givre gagne toute la nuit et fond à l'aube */
   D.fondu(true); D.tracer(mailles.givre, 4, null, [1, 1, 1, (lisse(5, 200, t) * (1 - lisse(300, 355, t)))]); D.fondu(false);

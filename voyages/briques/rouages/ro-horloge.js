@@ -88,30 +88,34 @@ if (typeof module !== 'undefined') module.exports = RO;
     "jubile": [[535,255,608.594003363,302.330462379,640,384],[-178,52]],
     "solaire": [[-860,-60,-984.43979295,-71.821079923,-952,52],[-90,52]],
     "indiction": [[620,-25,644.298348798,56.452994087,788.924348266,124.887782593,756,214],[-24,52]],
-    "eclipses": [[860,-240,991.39438841,-85.259847827,950,56],[-134,52]],
-    "quarts-vus": [[-842,-640,-899.895778482,-831.436879503,-700.185974263,-820.666823842],[-90,-134]],
-    "heures-vues": [[-842,-640,-817.781636782,-873.748734506,-978.068381452,-984.803493444],[-222]],
-    "report": [[-150,-120,-83.719907919,-180.884722171,1.366120562,-210.216748305,87.765394482,-185.014259021,150,-120],[424]],
-    "t-mercure": [[-150,-120,-123.681758333,-135.903227835,0,-120],[440,446]],
+    "eclipses": [[860,-240,985.317481598,-80.298626162,950,56],[-134,52]],
+    "report-g": [[-535,255,-484.397115735,350.411467361,-544.61526427,455.938831523,-619.430145625,533.828070369,-722.846547988,537.98712341,-792.809497557,474.462044209],[52]],
+    "report-d": [[535,255,483.130196693,349.728683644,533.138508829,460.45997424,618.107412312,527.12544837,721.22160575,536.053668325,795.841715692,478.070143146],[52]],
+    "quarts-vus": [[-842,-640,-748.359604092,-816.724294465,-734.377114043,-1016.234920678],[-222,-200]],
+    "heures-vues": [[-842,-640,-997.405754402,-816.278335308,-1029.282922106,-1008.655169098],[-90]],
+    "renvoi-g": [[-1029.282922106,-1008.655169098,-1052.650193772,-906.28832576,-1104.029537989,-809.024956562,-1142.776289731,-722.285754182,-1167.384233945,-625.360787938,-1190.50188287,-512.708338749,-1200.642063159,-403.176714349,-1198.301289295,-308.205556739,-1204.742998906,-208.413250537,-1199.787529341,-113.542584251],[-2]],
+    "renvoi-d": [[926.512817681,-885.03514778,991.483654391,-802.550055932,1082.480064512,-740.746711806,1145.654110998,-669.795743874,1152.78580415,-570.05037329,1174.693079887,-457.156302278,1196.908287022,-349.422906471,1194.416519479,-254.455590544,1206.914955752,-155.23971938,1200.398809361,-60.463457393],[-2]],
+    "report": [[-150,-120,-80.683358133,-177.403860152,5.816097141,-202.260332895,95.153202881,-191.357051829,150,-120],[424]],
+    "t-mercure": [[-150,-120,-123.681758333,-104.096772165,0,-120],[440,446]],
     "t-venus": [[-150,-120,-77.797752083,-74.206055031,0,-120],[452,458]],
-    "t-terre": [[-150,-120,-112.835564852,-139.565397009,-76.14239829,-155.490582334,-63.448985983,-171.746901383,0,-120],[464,470,476]],
-    "t-mars": [[150,-120,77.944079991,-139.887355071,69.00660245,-67.285399207,50.871050315,-61.964520638,0,-120],[488,482,494]],
-    "t-jupiter": [[150,-120,83.204980538,-81.192940397,43.082805218,-9.049239718,13.557930292,-17.089249705,0,-120],[500,506,512]],
-    "t-saturne": [[150,-120,97.68173661,-146.173446771,66.391644525,-110.137273801,51.773368646,-160.040239748,0,-120],[517,522,527,537]],
-    "report2": [[-150,-120,-118.733302055,-171.20931165,-78.514896806,-215.734359423,-59.935320269,-272.785208109,0,-270],[414]],
+    "t-terre": [[-150,-120,-109.42761506,-109.142671588,-78.066406605,-84.313764962,-64.134622431,-69.105345756,0,-120],[464,470,476]],
+    "t-mars": [[150,-120,78.707879039,-142.472115807,35.685086463,-201.632590949,17.966776471,-195.054483998,0,-120],[488,482,494]],
+    "t-jupiter": [[150,-120,88.128531548,-73.74544464,17.57168357,-30.89414707,-9.503475011,-16.635963881,0,-120],[506,500,512]],
+    "t-saturne": [[150,-120,93.70331941,-104.096108825,48.396562812,-89.096994465,8.988796364,-55.170191733,0,-120],[532,527,522,537]],
+    "report2": [[-150,-120,-109.380562495,-164.159498375,-83.586058372,-218.33184886,-23.685835713,-214.873044828,0,-270],[414]],
     "p1": [[0,-270,0,-370],[546]],
     "p2": [[0,-370,0,-270],[553]],
     "p3": [[0,-270,0,-370],[560]],
     "p4": [[0,-370,0,-270],[567]],
     "p5": [[0,-270,0,-370],[574]],
     "p6": [[0,-370,0,-270],[581]],
-    "precession": [[0,-270,-0.073893445,-253.510165563,6.085563719,-235.113940748,9.60508828,-216.035865718,0,-120],[592]] }/*FIN*/;
+    "precession": [[0,-270,-62.748709717,-296.203042359,-133.76858422,-333.029356668,-195.726661438,-383.637623458,0,-120],[589,600]] }/*FIN*/;
   /* --- atelier : pose des arbres et des roues sans qu'aucune n'en traverse une autre --- */
   const COUCHES = [20, -2, -24, -46, -68, -90, -112, -134, -156, -178, -200, -222];
   const FOND = [-300, -324, -348]; // plan arrière : les très grandes roues lentes, derrière le bâti, à demi cachées
   const FACADE = 52; // les belles roues entières de chaque flanc : devant les ponts, derrière les cadrans
   const CADRANS_F = [[0, 0, 425], [-620, -25, 142], [620, -25, 178], [-535, 255, 94], [535, 255, 94], [-455, -305, 100], [450, -305, 100], [-860, -240, 140], [860, -240, 147], [0, -530, 84]];
-  const COLONNES = [[1140, -1182, 560, 44, 76], [1252, -1182, 300, 36, 76], [560, -1182, -430, 30, 76], [1352, -1182, -80, 30, 76], [772, 318, 500, 20, 38]]; // x (des deux côtés), y0, y1, rayon, z
+  const COLONNES = [[1140, -1182, 560, 44, 76], [1252, -1182, 300, 14, 76], [560, -1182, -430, 30, 76], [1352, -1182, -80, 30, 76]]; // x (des deux côtés), y0, y1, rayon, z
   const JEU = 2.5;
   function grande() {
     grande.cherches = 0; grande.plan = {};
@@ -124,12 +128,14 @@ if (typeof module !== 'undefined') module.exports = RO;
     const ext = (p) => (p.type === 'came' ? Math.max.apply(null, p.forme.contour) : p.type === 'interieure' ? p.module * (p.dents / 2 + 3) : p.dents ? p.module * (p.dents / 2 + 1) : p.R || 0);
     function zoneLibre(m, x, y, R, opt) { // enveloppe de la composition (vue de face)
       if (m !== 'z' || opt.libre) return true;
-      if (Math.abs(x) + R > 1350 || y - R < -1135 || y + R > 455) return false;
-      if (!opt.fond && y + R > 416 && Math.abs(x) - R < 470) return false; // place du planétaire
+      if (Math.abs(x) + R > 1350 || y - R < -1135 || y + R > (opt.z > 30 ? 645 : 455)) return false;
+      if (!opt.fond && !(opt.z > 30) && y + R > 416 && Math.abs(x) - R < 470) return false; // place du planétaire
       if (!opt.bas) { if (Math.abs(x) - R < 560 && y - R < -440) return false; }
       if (!opt.fond && !(opt.z > 30)) for (const sx of [-955, 955]) if (Math.hypot(x - sx, y - 385) < R + 100) return false;
-      if (opt.z > 30 && opt.dents >= 24 && !opt.libre) { // en façade, une grande roue reste entière : ni cadran ni colonne devant elle
-        for (const c of CADRANS_F) if (Math.hypot(x - c[0], y - c[1]) < R + c[2]) return false;
+      if (opt.z > 30 && opt.dents >= 14 && !opt.libre) {
+        for (const [x0, x1, y0, y1] of [[860, 1052, 345, 500], [872, 1040, 188, 350], [930, 1140, 505, 625]]) // timbres, marteaux, cols de cygne
+          if (Math.hypot(Math.max(x0 - Math.abs(x), 0, Math.abs(x) - x1), Math.max(y0 - y, 0, y - y1)) < R) return false; // en façade, une grande roue reste entière : ni cadran ni colonne devant elle
+        for (const c of CADRANS_F) if (!(opt.sauf && c[0] === opt.sauf[0] && c[1] === opt.sauf[1]) && Math.hypot(x - c[0], y - c[1]) < R + c[2]) return false;
         for (const c of COLONNES) if (y - R < c[2] && y + R > c[1] && Math.abs(Math.abs(x) - c[0]) < R + c[3]) return false; }
       return true; }
     const chevauche = (a0, a1, b0, b1) => a0 < b1 - 0.01 && b0 < a1 - 0.01;
@@ -370,8 +376,12 @@ if (typeof module !== 'undefined') module.exports = RO;
       ['jubile', 'programme', 'jubile', [640, 384], [[10, 25, 5], [10, 25, 5]], [[600, 300], [640, 384]]],       // 25 ans
       ['solaire', 'an-s', 'cycle-solaire', [-952, 52], [[10, 40, 5], [10, 70, 3.2]], [[-920, -60], [-952, 52]]],
       ['indiction', 'mois', 'cycle-indiction', [756, 214], [[10, 24, 5], [null, 40], [8, 30, 5]], [[660, 80], [800, 100], [756, 214]]],
-      ['eclipses', 'an-z', 'saros', [950, 56], [[14, 44, 7], [19, 109, 2.3]], [[1000, -100], [950, 56]]]]) {
+      ['eclipses', 'an-z', 'saros', [950, 56], [[14, 44, 7], [19, 109, 2.2]], [[1000, -100], [950, 56]]]]) {
       arbre(vers, p, { r: 7 }); train(nom, de, vers, etapes, { coucheFin: [FACADE], via, bruit: 420, essais: 120000, trouves: 6 }); }
+    /* de chaque côté, cinq roues de plus au premier plan : un report pris sur l'arbre du cadran (équation à gauche, calendrier à droite) */
+    for (const [nom, de, sx] of [['report-g', 'equation', -1], ['report-d', 'programme', 1]]) {
+      train(nom, de, nom, [[12, 36, 4.5], [null, 18], [null, 30], [null, 16], [null, 26]],
+        { sauf: A.get(de).p, coucheFin: [FACADE], via: [[sx * 455, 450], [sx * 612, 505], [sx * 745, 480], [sx * 835, 560], [sx * 840, 300]], bruit: 260, essais: 150000, trouves: 8 }); }
     for (const [t, r, sx] of [['rochet', 'tambour', 1], ['rochet-s', 'tambour-s', -1]]) { const c = A.get(r).p; let fait = false;
       for (let k = 0; k < 24 && !fait; k++) { const a = k * TAU / 24; const id = 'cliquet-' + t; const ar = A.get(id) || arbre(id, null, { r: 4 }); ar.p = [c[0] + 74 * Math.cos(a), c[1] + 74 * Math.sin(a)];
         const p = libre(id, id, 'levier', 6, 'acier-bleui', { genre: 'cliquet', longueur: 18, r: 6 }, { z: pieces.find((x) => x.id === t).z, phase: a + Math.PI / 2 });
@@ -388,12 +398,16 @@ if (typeof module !== 'undefined') module.exports = RO;
     for (const [id, f] of [['quarts', (dir) => escalier(64, dir, 4, 92, 11)], ['heures', (dir) => escalier(96, dir, 12, 96, 3.4)]]) {
       const hauteur = id === 'quarts' ? 74 : 78;
       posCame('came-' + id + '-vue', 'limacon-' + id + '-vu', 'rateau-' + id + '-vu', 'bras-' + id + '-vu', f, hauteur, 120, null, 0, { genre: 'rateau', libre: true, couches: [20, FACADE, -2, -24, -46, -68, -90] }); }
+    for (const [nom, de, sx] of [['renvoi-g', 'limacon-heures-vu', -1], ['renvoi-d', 'chevilles', 1]]) {
+      if (!A.get(de)) continue;
+      train(nom, de, nom, [[12, 30, 5], [null, 14], [null, 24], [null, 16], [null, 30], [null, 14], [null, 24], [null, 16], [null, 22]],
+        { via: [[sx * 1080, -760], [sx * 1180, -700], [sx * 1215, -560], [sx * 1200, -420], [sx * 1200, -280], [sx * 1215, -140], [sx * 1200, -20], [sx * 1215, 90], [sx * 1190, 180]], bruit: 90, essais: 90000, trouves: 4, ordonne: true, couches: [20, -2, -24, -46, -68, -90, -112, -134, -156] }); }
     /* un carillon : trois marteaux par timbre, levés à tour de rôle par les chevilles */
     const marteaux = { heures: [], quarts: [] };
-    for (const [nom, vx] of [['heures', 1], ['quarts', -1]]) [[1068, 290, 1], [1074, 346, 2], [1068, 234, 3]].forEach(([x0, y, k]) => {
-      const id = 'marteau-' + nom + (k > 1 ? '-' + k : ''), x = -vx * x0, dx = -vx * 955 - x, dy = 408 - y, L = Math.hypot(dx, dy) - 76; marteaux[nom].push(id);
+    for (const [nom, vx] of [['heures', 1], ['quarts', -1]]) [[955, 196, 1], [898, 204, 2], [1012, 204, 3]].forEach(([x0, y, k]) => {
+      const id = 'marteau-' + nom + (k > 1 ? '-' + k : ''), x = -vx * x0, L = 326 - y; marteaux[nom].push(id);
       arbre('a-' + id, [x, y], { r: 5 });
-      piece(libre(id, 'a-' + id, 'levier', 10, 'laiton', { genre: 'marteau', longueur: L, r: 15, sens: vx }, { phase: Math.atan2(-dx, dy) }), { libre: true }); });
+      piece(libre(id, 'a-' + id, 'levier', 10, 'laiton', { genre: 'marteau', longueur: L, r: 26, sens: vx }, { phase: 0 }), { libre: true, couches: [FACADE] }); });
     liaisons.push({ type: 'sonnerie', minute: 'centre', heures: 'heures', chevilles: 'chevilles', nChevilles: 8, marteauHeures: marteaux.heures, marteauQuarts: marteaux.quarts, volant: 'volant' },
       { type: 'poids', tambour: 'barillet', r: 30, brins: 6, x: -390, y0: -560, z: 34, course: 390, poulie: [-390, -430] },
       { type: 'poids', tambour: 'barillet-s', r: 30, brins: 14, x: 390, y0: -560, z: 34, course: 390, poulie: [390, -430] });
@@ -420,7 +434,7 @@ if (typeof module !== 'undefined') module.exports = RO;
     A.get('vert2').z1 = Math.max(A.get('vert2').z1, 540); // les arbres moteurs montent jusqu'à leur dernier pignon
     for (const [nom, bande, bras, rc, L, rb, l0, etapes] of PLANETES) { A.get(nom).cale = l0 / 360;
       train('t-' + nom, nom === 'mars' || nom === 'jupiter' || nom === 'saturne' ? 'vert2' : 'vert', nom, etapes, { couches: bande, coucheFin: [bande[bande.length - 1]], compact: AXE, bruit: 320, essais: 60000, trouves: 12, r: 2.5 }); }
-    arbre('precession', AXE, { r: 17, canon: 'soleil', monde: 'h' }); A.get('precession').z0 = 591; A.get('precession').z1 = 594;
+    arbre('precession', AXE, { r: 17, canon: 'soleil', monde: 'h' }); A.get('precession').z0 = 598; A.get('precession').z1 = 603;
     /* la précession : un train rentrant entre l'arbre vertical et un second axe à 90 mm (le pas de chaque étage est calculé pour cet entraxe) : une pile compacte et régulière */
     const V3 = [0, -270], L2 = [0, -370];
     train('report2', 'vert', 'vert3', [[20, 20, 3], [null, 20], [null, 20], [null, 20]], { couches: [414], via: [[-110, -170], [-70, -215], [-35, -250], [0, -270]], bruit: 60, essais: 40000, trouves: 4 });
@@ -429,7 +443,8 @@ if (typeof module !== 'undefined') module.exports = RO;
     etages.forEach(([z1, z2], k) => { const id = 'prec-' + (k + 1), surL = k % 2 === 0;
       arbre(id, surL ? L2 : V3, { monde: 'h', r: surL ? 2.4 + k * 0.15 : 3.1 + k * 0.1, canon: surL ? (k ? 'prec-1' : null) : 'vert3' });
       train('p' + (k + 1), amont, id, [[z1, z2, 200 / (z1 + z2)]], { couches: [546 + k * 7], coucheFin: [546 + k * 7], essais: 3, r: 2.5 }); amont = id; });
-    train('precession', amont, 'precession', [[14, 20, 0.97], [null, 20], [null, 20], [null, 179]], { couches: [592], coucheFin: [592], compact: AXE, bruit: 160, essais: 60000, trouves: 8, r: 2.5 });
+    train('precession', amont, 'precession', [[14, 20, 4], [null, 20], [null, 20], [20, 179, 3.3]], { couches: [589], coucheFin: [600], compact: AXE, bruit: 320, essais: 60000, trouves: 8, r: 2.5 });
+    { const c = pieces.filter((q) => q.arbre === 'precession' && q.dents === 179).pop(); c.ep = 16; c.matiere = 'laiton'; c.rayons = 6; } // la grande couronne (rayon 300) coiffe la pile
     for (const [nom, haut, bras, rc, L, rb] of PLANETES) piece(libre('astre-' + nom, nom, 'aiguille', 4, 'laiton', { genre: 'planete', astre: nom, L, longueur: L, r: rb, h: 720 - bras }, { z: bras, etage: -2 }), { fixe: true });
     piece(libre('astre-soleil', 'soleil', 'disque', 6, 'or', { genre: 'soleil', r: 66, h: 0 }, { z: 728, etage: -2 }), { fixe: true });
 
@@ -483,8 +498,8 @@ if (typeof module !== 'undefined') module.exports = RO;
       B({ type: 'colonne', p: [s * 1140, -262], y0: -1182, y1: 500, r: 30, z: -262, ep: 60, style: 'tournee', matiere: 'laiton-vieux' }); }
     /* socle à deux marches moulurées, noyer sombre et filets de laiton, sur pieds en boule */
     const marche = (x, y0, y1, z0, z1, matiere) => B({ type: 'socle', boite: [-x, y0, x, y1], z0, z1, z: (z0 + z1) / 2, ep: z1 - z0, matiere });
-    marche(1406, -1218, -1186, -268, 122, 'noyer'); marche(1412, -1188, -1182, -272, 126, 'laiton');
-    marche(1444, -1262, -1226, -286, 140, 'noyer'); marche(1450, -1227, -1219, -290, 144, 'laiton');
+    marche(1406, -1218, -1186, -268, 122, 'bronze-vert'); marche(1412, -1190, -1182, 118, 126, 'laiton');
+    marche(1444, -1262, -1226, -286, 140, 'bronze-vert'); marche(1450, -1229, -1221, 136, 144, 'laiton');
     for (const x of [-1386, -700, 0, 700, 1386]) B({ type: 'boule', p: [x, -1296], r: 36, z: 90, ep: 72, matiere: 'laiton' });
     const courbe = (de, a, fleche) => { const c = []; for (let i = 0; i <= 12; i++) { const t = i / 12; c.push([de[0] + (a[0] - de[0]) * t, de[1] + (a[1] - de[1]) * t + 4 * fleche * t * (1 - t)]); } return c; };
     const arc = (de, a, fleche, z, l, matiere, rivets, l2) => B({ type: 'arc', chemin: courbe(de, a, fleche), l, l2: l2 || l, z, ep: 14, matiere: matiere || 'laiton', rivets: rivets || 0 });
@@ -492,10 +507,11 @@ if (typeof module !== 'undefined') module.exports = RO;
     arc([-560, -430], [560, -430], 0, -238, 30, 'laiton-vieux');
     for (const s of [-1, 1]) {
       /* l'arche sur chaque timbre, puis l'arc-boutant qui monte de la colonne vers le grand cadran */
-      const q = [[1140, 468], [1122, 560], [1050, 625], [955, 650], [860, 625], [788, 560], [770, 462]].map((v) => [s * v[0], v[1]]);
-      B({ type: 'arc', chemin: q, l: 46, l2: 46, z: 34, ep: 16, matiere: 'laiton', rivets: 7 });
+      const cou = [[1150, 478], [1138, 552], [1102, 600], [1048, 610], [1000, 588], [968, 550], [956, 516]].map((v) => [s * v[0], v[1]]);
+      B({ type: 'arc', chemin: cou, l: 34, l2: 13, z: 0, ep: 16, matiere: 'laiton', rivets: 3 });
+      B({ type: 'arc', chemin: [[s * 1142, 410], [s * 1096, 470], [s * 1076, 530], [s * 1090, 570], [s * 1112, 566], [s * 1112, 546]], l: 14, l2: 7, z: 0, ep: 10, matiere: 'laiton' }); // la volute de renfort
+      B({ type: 'anneau', p: [s * 955, 494], r: 25, r2: 15, z: 0, ep: 12, matiere: 'laiton' });
       arc([s * 1140, 128], [s * 262, 292], 86, 34, 80, null, 11, 50);
-      B({ type: 'colonne', p: [s * 772, 38], y0: 318, y1: 500, r: 18, z: 38, ep: 36, style: 'tournee', matiere: 'laiton' });
       arc([s * 1352, -110], [s * 1252, 150], 40, 34, 34, null, 3); arc([s * 1252, 300], [s * 1140, 430], 30, 34, 34, null, 2);
       arc([s * 560, -640], [s * 410, -440], -46, 34, 34, null, 2);
       for (const y of [300, -240, -860]) arc([s * 1265, y], [s * 560, y], 0, -238, 30, 'laiton-vieux');
@@ -503,9 +519,10 @@ if (typeof module !== 'undefined') module.exports = RO;
       const corniche = (x0, x1, y0, y1, z0, z1) => B({ type: 'socle', boite: [Math.min(s * x0, s * x1), y0, Math.max(s * x0, s * x1), y1], z0, z1, z: (z0 + z1) / 2, ep: z1 - z0, matiere: 'laiton' });
       corniche(1150, 1295, 296, 322, 44, 108); corniche(1232, 1384, -100, -74, 46, 106); corniche(528, 592, -438, -414, 46, 106);
       /* les tringles de la sonnerie montent entre les colonnes jusqu'aux marteaux des timbres */
-      for (const [x, y] of [[1192, 292], [1208, 250], [1222, 210]]) { B({ type: 'arc', chemin: [[s * x, -1080], [s * x, y]], l: 8, l2: 8, z: 34, ep: 8, matiere: 'acier' }); B({ type: 'vis', p: [s * x, -1080], r: 10, z: 42, ep: 8, matiere: 'laiton' }); }
-      B({ type: 'arc', chemin: [[s * 1192, 292], [s * 1104, 290]], l: 12, l2: 12, z: 34, ep: 8, matiere: 'acier' });
+      B({ type: 'arc', chemin: [[s * 1205, -1080], [s * 1205, 222]], l: 6, l2: 6, z: 34, ep: 8, matiere: 'acier' }); B({ type: 'vis', p: [s * 1205, -1080], r: 10, z: 42, ep: 8, matiere: 'laiton' });
+      B({ type: 'arc', chemin: [[s * 1205, 222], [s * 884, 222]], l: 11, l2: 11, z: 34, ep: 8, matiere: 'acier' });
     }
+    for (const [x, z, y0] of [[-216, -4, 352], [216, -4, 352], [0, 132, 420]]) B({ type: 'colonne', p: [x, z], y0, y1: 594, r: 13, z, ep: 26, style: 'tournee', matiere: 'laiton' });
     B({ type: 'socle', boite: [-300, 338, 300, 354], z0: -268, z1: -238, z: -253, ep: 30, matiere: 'laiton' }); // traverse arrière sous le planétaire
     /* consoles d'émail bleu étoilé dans les écoinçons de l'arche et aux pieds des colonnes d'angle, cernées de laiton */
     const etoile = (x, y, r, z) => { const c = []; for (let i = 0; i < 16; i++) { const a = i * TAU / 16, q = i % 2 ? r * 0.28 : i % 4 ? r * 0.55 : r; c.push([x - q * Math.sin(a), y + q * Math.cos(a)]); } B({ type: 'platine', contour: c, z, ep: 3, matiere: 'or' }); };
@@ -546,7 +563,7 @@ if (typeof module !== 'undefined') module.exports = RO;
       } else { points.length = 2; vois.length = 1; liens = [[0, 1, 30 * signe]]; if (pied) { points.push({ p: pied, r: 20, vis: 10 }); liens.push([0, 2, -28 * signe]); } } // en S
       for (const o of [a].concat(vois)) { pris.add(o.id); o.z1 = Math.max(o.z1, z + 3); }
       B({ type: 'pont', points, liens, z, ep: 6, matiere: 'acier', fini: 7 }); nPonts++; }
-    for (const x of [-955, 955]) { B({ type: 'timbre', p: [x, 470], r: 92, z: -90, ep: 160, matiere: 'bronze' }); }
+    for (const x of [-955, 955]) { B({ type: 'timbre', p: [x, 470], r: 92, z: 0, ep: 160, matiere: 'bronze' }); }
     for (const x of [-1, 1]) { const c = [[x * 724, -1182], [x * 724, -1125], [x * 800, -1092], [x * 880, -1110], [x * 960, -1092], [x * 978, -1125], [x * 978, -1182]];
       B({ type: 'platine', contour: c, trous: [{ p: [x * 780, -1142], r: 29 }, { p: [x * 852, -1150], r: 26 }, { p: [x * 924, -1142], r: 29 }], z: 36, ep: 8, matiere: 'laiton' }); }
     for (const [t, x, sx] of [['barillet', -390, -842], ['barillet-s', 390, 842]]) {

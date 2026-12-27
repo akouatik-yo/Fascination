@@ -18,7 +18,7 @@ ok(new Set(meca.pieces.map((p) => p.id)).size === meca.pieces.length && new Set(
 console.log('\n2. Aucune roue n’en traverse une autre, ni un arbre');
 const axe = (a) => a.axe || [0, 0, 1];
 const centre = (p) => { const a = A.get(p.arbre); return a.axe ? [a.p[0], p.z, a.z] : [a.p[0], a.p[1], p.z]; };
-const rayon = (p) => (p.type === 'came' ? Math.max(...p.forme.contour) : p.dents ? p.module * (p.dents / 2 + 1) : ['disque', 'tambour', 'cage'].includes(p.type) && !['volet', 'mois', 'lune', 'soleil'].includes(p.forme.genre) ? p.forme.r : 0);
+const rayon = (p) => (p.type === 'came' ? Math.max(...p.forme.contour) : p.dents ? p.module * (p.dents / 2 + 1) : ['disque', 'tambour', 'cage'].includes(p.type) && !['volet', 'mois', 'lune', 'soleil', 'orbite'].includes(p.forme.genre) ? p.forme.r : 0);
 const racine = (id) => (A.get(id).canon ? racine(A.get(id).canon) : id);
 const maille = new Set(meca.liaisons.filter((l) => l.type === 'engrene').flatMap((l) => [l.a + '|' + l.b, l.b + '|' + l.a]));
 const solides = meca.pieces.filter((p) => rayon(p) > 0 && p.id !== 'satellite'); // le satellite est DANS la cage
@@ -140,6 +140,10 @@ const marches = []; for (let h = 1; h <= 12; h++) { m.regler(new Date(2026, 5, 1
 ok(marches.every((v, i) => !i || v < marches[i - 1] - 1e-4), 'limaçon des heures : douze positions du râteau, une par heure');
 const q4 = []; for (const mn of [7, 22, 37, 52]) { m.regler(new Date(2026, 5, 1, 5, mn, 0)); q4.push(m.tours('bras-quarts')); }
 ok(q4.every((v, i) => !i || v < q4[i - 1] - 1e-4), 'limaçon des quarts : quatre positions du râteau');
+for (const [id, ans_, nom] of [['nombre-or', 19, 'nombre d’or'], ['cycle-solaire', 28, 'cycle solaire'], ['cycle-indiction', 15, 'indiction'], ['noeuds-fond', 18.6134, 'nœuds'], ['metonique', 19, 'cycle de Méton'], ['saros', 18.03001, 'saros des éclipses']]) {
+  const q = m.rapport(id), t = q && Math.abs(q[1] / q[0]) * (q[2] === 'saut' ? 1 / 12 : meca.battement / 86400 / 365.242190) * (q[2] === 'saut' ? 1 : 1);
+  const an_ = q && q[2] === 'saut' ? Math.abs(q[1] / q[0]) / 12 : t; ok(q && Math.abs(an_ - ans_) / ans_ < 1e-4, 'comput, au fond : ' + nom + ', un tour en ' + (an_ || 0).toFixed(4) + ' ans'); }
+for (const [id, h, nom] of [['maree', 24.8412, 'jour lunaire (marées)']]) { const q = m.rapport(id), t = q && Math.abs(q[1] / q[0]) * meca.battement / 3600; ok(q && Math.abs(t - h) / h < 2e-5, nom + ' : un tour en ' + (t || 0).toFixed(5) + ' h'); }
 const rp = m.rapport('precession'); const ans = Math.abs(rp[1] / rp[0]) * meca.battement / 86400 / 365.25636; // en années sidérales (celles de l’arbre de la Terre)
 ok(Math.abs(ans - 25772) < 2, 'précession : un tour en ' + ans.toFixed(3) + ' ans (' + rp[0] + '/' + rp[1] + ' tour par battement)');
 let dv = 0; m.regler(new Date(2026, 1, 11, 0, 0, 0)); let av = null; for (let i = 0; i < 2880; i++) { m.regler(Date.UTC(2026, 1, 11) / 1000 + i * 30); m.pas(0); const x = RO.horloge.lire(m).equation; if (av !== null) dv = Math.max(dv, Math.abs(x - av)); av = x; }

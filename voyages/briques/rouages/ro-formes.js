@@ -4,7 +4,7 @@
 'use strict';
 var RO = (globalThis.RO = globalThis.RO || {});
 if (typeof module !== 'undefined') module.exports = RO;
-{
+(RO.corps = RO.corps || []).push(function (RO) {
 const F = RO.formes = {}, PI = Math.PI, T = 2 * PI;
 F.FINIS = { poli: 0, rond: 1, trait: 2, geneve: 3, perle: 4, soleil: 5, mat: 6, satin: 7, ecailles: 8, tour: 9 };
 F.MATIERES = ['laiton', 'laiton-vieux', 'bronze', 'bronze-vert', 'acier', 'acier-bleui', 'or', 'argent', 'rubis', 'email-blanc', 'email-nuit', 'noyer', 'verre', 'encre', 'huile', 'lune', 'img-cadran', 'img-lune', 'img-zodiaque', 'img-mois'];
@@ -51,7 +51,7 @@ F.tranche = (M, P, z0, z1, c, cd) => { const B = F.bords(P), n = P.length, Q = c
     M.fini = F.FINIS.trait; { const w = z1 - c, v = z0 + cd, u0 = M.s(p[0], p[1], v, a[0], a[1], 0, -0.35, 0, 0, 1), u1 = M.s(q[0], q[1], v, b[0], b[1], 0, -0.35, 0, 0, 1), u2 = M.s(q[0], q[1], w, b[0], b[1], 0, 0, 0, 0, 1), u3 = M.s(p[0], p[1], w, a[0], a[1], 0, 0, 0, 0, 1); M.t(u0, u1, u2); M.t(u0, u2, u3); }
     M.fini = F.FINIS.poli;
     if (c) { const g = 0.8, f = 0.6, u0 = M.s(p[0], p[1], z1 - c, a[0] * g, a[1] * g, f, 1, dx, dy, 0), u1 = M.s(q[0], q[1], z1 - c, b[0] * g, b[1] * g, f, 1, dx, dy, 0), u2 = M.s(Q[j][0], Q[j][1], z1, b[0] * f, b[1] * f, g, 1, dx, dy, 0), u3 = M.s(Q[i][0], Q[i][1], z1, a[0] * f, a[1] * f, g, 1, dx, dy, 0); M.t(u0, u1, u2); M.t(u0, u2, u3); }
-    if (cd) { const g = 0.7071, u0 = M.s(D[i][0], D[i][1], z0, a[0] * g, a[1] * g, -g, 1, dx, dy, 0), u1 = M.s(D[j][0], D[j][1], z0, b[0] * g, b[1] * g, -g, 1, dx, dy, 0), u2 = M.s(q[0], q[1], z0 + cd, b[0] * g, b[1] * g, -g, 1, dx, dy, 0), u3 = M.s(p[0], p[1], z0 + cd, a[0] * g, a[1] * g, -g, 1, dx, dy, 0); M.t(u0, u1, u2); M.t(u0, u2, u3); } }
+    if (cd) { const g = 0.7071, u0 = M.s(D[i][0], D[i][1], z0, a[0] * g, a[1] * g, -g, 1, dx, dy, 0), u1 = M.s(D[j][0], D[j][1], z0, b[0] * g, b[1] * g, -g, 1, dx, dy, 0), u2 = M.s(q[0], q[1], z0 + cd, b[0] * g, b[1] * g, -g, 1, dx, dy, 0), u3 = M.s(p[0], p[1], z0 + cd, a[0] * g, a[1] * g, -g, 1, dx, dy, 0); M.D.push(u0, u1, u2, u0, u2, u3); } }
   M.fini = ff; return { devant: Q, derriere: D }; };
 F.face = (M, boucles, z, s) => { const { V, I } = F.triangler(boucles), d = M.n; for (const p of V) M.s(p[0], p[1], z, 0, 0, s, 0); for (let i = 0; i < I.length; i += 3) M.t(d + I[i], d + I[i + 1], d + I[i + 2], s); };
 F.plaque = (M, boucles, z0, z1, c, cd) => { const A = [], D = []; for (const b of boucles) { const r = F.tranche(M, b, z0, z1, c || 0, cd || 0); A.push(r.devant); D.push(r.derriere); } F.face(M, A, z1, 1); F.face(M, D, z0, -1); };
@@ -90,4 +90,5 @@ F.fenetre = (ri, re, a0, a1, wi, we, fin) => { const P = [], C = [], na = fin > 
   /* sens négatif : on monte le long du bras a1, puis l'arc extérieur en reculant, puis on descend le long de a0 */
   C.push(0); cote(a1, -1, false); C.push(P.length - 1); arc(re, a1 - an(re, we), a0 + an(re, we)); C.push(P.length); cote(a0, 1, true); C.push(P.length - 1); arc(ri, a0 + an(ri, wi), a1 - an(ri, wi));
   const O = fin ? F.conge(P, C, Math.min((re - ri) * 0.3, re * (a1 - a0) * 0.22), fin > 1 ? 16 : 3) : P; return F.aire(O) > 0 ? O.reverse() : O; };
-}
+});
+RO.corps[RO.corps.length - 1](RO); // le même corps est relu par l'ouvrier de ro-metal.js, qui taille les pièces fines à part

@@ -55,6 +55,8 @@
         LUCIOLES('la vallée', null, { repos: 3 }), { s: '#lieux [data-lieu=arbre]', nom: 'l’arbre-phare', g: 'rien', repos: 16 } ] },
       { m: 'phare', titre: 'Le phare', repos: 4, sansBilan: true, sansQuestions: true, scenes: [
         { s: '#ph-ui nav button', t: 'La mer', nom: 'la mer', g: 'rien', repos: 8 }, { s: '#ph-ui nav button', t: 'La lanterne', nom: 'la lanterne', g: 'rien', repos: 8 } ] },
+      { m: 'rouages', titre: 'Le Temps des rouages', repos: 20, sansBilan: true, sansQuestions: true, scenes: [
+        { s: '#ro-ui nav button', t: 'Éclater', nom: 'l’horloge éclatée', g: 'rien', repos: 8 } ] },
       { m: 'asteria', titre: 'Astéria', sansBilan: true, scenes: [
         ASTRE('Soleil de près', 'star-g', 0.4, { repos: 10 }), ASTRE('Saturne et ses anneaux', 'saturn', 1.1), ASTRE('Jupiter', 'jupiter', 0.6, { g: 'rien' }) ] },
       { m: 'fracas', titre: 'Fracas !', scenes: [
@@ -163,6 +165,7 @@
 
     /* aucun relevé tablette de la version 10 pour ceux-là : chacun avec sa scène la plus lourde connue */
     { titre: 'Jamais remesurés (1 sur 2)', modules: [
+      LOURD('rouages', 'Le Temps des rouages', [ { ici: true, nom: 'la grande horloge', g: 'leger', repos: 20 } ]),
       LOURD('cristal', 'Le Cristal', [ { t: 'Pierres', s: ONGLET, nom: 'Pierres' }, { t: 'Jardin', s: ONGLET, nom: 'Jardin' } ]),
       LOURD('sirop', 'La Lettre dans le sirop', [ { t: 'Cuves', nom: 'Cuves', g: 'tout' } ]),
       LOURD('iles', 'Les Îles de la casserole', [ { t: 'La Terre', nom: 'La Terre' } ]),
@@ -219,6 +222,26 @@
       { cible: { xy: [0.5, 0.45], nom: 'un doigt sur l’image' }, nom: 'la main rendue', g: 'rien', repos: 3 },
       { s: '#ph-ui nav button', t: 'Carte postale', avant: [{ s: '#ph-ui nav button', t: 'La mer' }], toujours: true, nom: 'la carte postale', g: 'rien', preuve: '#ph-carte', echec: 'la carte ne s’est pas montrée' },
       { s: '#ph-carte button', t: 'Fermer', nom: 'la carte refermée', g: 'rien', repos: 3 } ] } ] });
+  /* Le Temps des rouages. À l'ouverture, 17 s de film (de la roue à l'horloge entière) : d'où le repos. La galerie se parcourt à sa flèche, qui ne montre que les
+     machines présentes : une machine absente est sautée sans « introuvable » (les noms qui suivent sont alors décalés d'un cran : la photo dit laquelle). */
+  {
+    const NAV = '#ro-ui nav button', SUIV = (nom, plus) => Object.assign({ s: '#ro-d', nom, g: 'rien', repos: 15 }, plus);
+    window.VOYAGES_PARCOURS.push({ titre: 'Le Temps des rouages', siModule: 'rouages', minutes: 12, modules: [
+      { m: 'boutique', titre: 'La boutique', sansBilan: true, scenes: [ { op: 'entree', lieu: 'grande-salle/gs-horloge', point: 'lune', vers: { m: 'rouages' }, nom: 'entrer par la lune du cadran', cle: 'entree-rouages', g: 'rien' } ] },
+      { m: 'rouages', titre: 'Le Temps des rouages', verifAttente: true, repos: 22, son: { s: '#ro-coin button[aria-label=Son]' }, sonApres: true, sonGestes: [], scenes: [
+        { ici: true, nom: 'la vue entière', g: 'rien', repos: 10 },
+        { ici: true, nom: 'la vue en mouvement', g: ['lent', 'vif', 'pince'], repos: 2 },
+        /* des touchers rapprochés valent un double toucher : la caméra va voir la pièce */
+        { ici: true, nom: 'aller voir de près', g: ['rafale'], repos: 1 },
+        { ici: true, nom: 'le gros plan', g: 'rien', repos: 10 },
+        { s: NAV, t: 'Éclater', nom: 'l’éclaté', g: 'leger', repos: 10 },
+        { s: NAV, t: 'Le temps', nom: 'un an par seconde', regler: { s: '#ro-panneau input[aria-label="Vitesse du temps"]', v: 1000 }, g: 'rien', repos: 14 },
+        { s: '#ro-panneau button', t: 'Maintenant', nom: 'retour à l’heure', g: 'rien', repos: 3 },
+        { s: NAV, t: 'Suivre la force', nom: 'suivre la force', g: 'rien', repos: 30 },
+        { s: NAV, t: 'Revenir', deja: true, nom: 'revenir à l’horloge', g: 'rien', repos: 3 },
+        SUIV('la montre à tourbillon'), SUIV('l’automate qui dessine'), SUIV('les serrures et le coffre'), SUIV('la machine à calculer'), SUIV('le calculateur grec'),
+        SUIV('l’Effeuilleuse'), SUIV('la goutte de rosée'), SUIV('la roue qui attend'), SUIV('l’établi', { g: 'leger' }), SUIV('réparer', { g: 'leger' }) ] } ] });
+  }
   window.VOYAGES_PARCOURS.forEach((p, i) => { p.n = i + 1; });
 
   /* l'ancienne valeur connue des mesures attendues : « module|nom de l'étape » (tablette ; dates entre parenthèses) */

@@ -1151,6 +1151,10 @@
      "id": "recoin-gs-horloge",
      "type": "recoin",
      "cible": "gs-horloge",
+     "appel": {
+      "anim": "scintillement",
+      "periode": 24
+     },
      "zone": [
       0.833,
       0.1,
@@ -2754,7 +2758,9 @@
       },
       {
        "id": "lune",
-       "type": "detail",
+       "type": "module",
+       "module": "rouages",
+       "ouvre": "rouages",
        "zone": [
         0.37,
         0.72,
@@ -2765,7 +2771,26 @@
         "anim": "lueur",
         "son": "tintement-verre"
        },
-       "bulle": "La lune du cadran est pleine."
+       "vignette": "grande-salle/gs-recoin-horloge.webp",
+       "appel": {
+        "anim": "scintillement",
+        "periode": 14
+       },
+       "entree": {
+        "etapes": [
+         {"son": "engrenage"},
+         {"zoom": {"echelle": 3.2, "cible": [0.5, 0.5], "duree": 1.4}},
+         {"iris": {"duree": 0.8}},
+         {"ouvrir": true}
+        ],
+        "note": "La caméra entre dans la fenêtre de la lune ; le rond se referme, on est derrière le cadran."
+       },
+       "retour": {
+        "etapes": [
+         {"iris": {"sens": "ouvre", "duree": 0.8}},
+         {"dezoom": {"duree": 0.9}}
+        ]
+       }
       },
       {
        "id": "poisson-g",
@@ -18015,6 +18040,12 @@
    "ouvre": "grenier",
    "lieu": "grenier",
    "nom": "La Compagnie du Grenier",
+   "diorama": false
+  },
+  "rouages": {
+   "ouvre": "rouages",
+   "lieu": "grande-salle",
+   "nom": "Le Temps des rouages",
    "diorama": false
   }
  },

@@ -109,14 +109,14 @@
         if (rea.son) d.reaction.niveau = 0.4;
         switch (p.type) {
           case 'lien': case 'secret': d.action = { type: 'lieu', vers: p.cible, transition: p.transition || 'fondu' }; d.fleche = p.fleche; break;
-          case 'recoin': { const r = (ctx.recoins || []).find((q) => q.id === p.cible); d.action = { type: 'lieu', vers: lieuId + '/' + p.cible, transition: 'travelling', depuis: r ? Z(r.depuis, W, H) : null }; d.recoin = true; break; }
+          case 'recoin': { const r = (ctx.recoins || []).find((q) => q.id === p.cible); d.action = { type: 'lieu', vers: lieuId + '/' + p.cible, transition: 'travelling', depuis: r ? Z(r.depuis, W, H) : null }; d.recoin = true; if (p.appel) ctx.appels.push({ type: 'appel', zone: d.zone, periode: p.appel.periode, anim: p.appel.anim }); break; }
           case 'secret-declencheur': d.drapeau = p.drapeau; break;
           // un détail posé sur un module (le grand ballon de la paillasse) : il réagit, puis il ouvre ce module (`ouvre`)
           case 'detail': { const m = p.ouvre && out.modules.find((q) => q.ouvre === p.ouvre && !q.futur); if (m) d.action = { type: 'module', module: m.id }; break; }
           case 'module': case 'porte': case 'futur': {
             // la porte d'un module (Égide, Lumière, Sillage) a son propre élément du catalogue : on le retrouve par `ouvre` (nimbus#egide…)
             const modId = (out.modules.find((m) => m.ouvre === p.ouvre && !m.futur) || { id: p.module }).id;
-            { const cat = modDe(modId); if (cat && p.objet && p.objet.endormi) { cat.vignette = img(p.objet.endormi); cat.lieu = lieuId.split('/')[0]; } }
+            { const cat = modDe(modId), vg = p.vignette || (p.objet && p.objet.endormi); if (cat && vg) { cat.vignette = img(vg); cat.lieu = lieuId.split('/')[0]; } }
             d.action = { type: 'module', module: modId }; d.objet = p.objet; d.images = p.images ? Object.fromEntries(Object.entries(p.images).map(([k, v]) => [k, img(v)])) : null; d.diorama = !!p.diorama; d.entree = p.entree; d.retourDef = p.retour; d.resteEveille = !!p.resteEveille; d.appel = p.appel; d.sceau = p.sceau; d.futur = !!(modDe(p.module) && modDe(p.module).futur) && p.type === 'futur'; d.z = 2;
             const place = Z((p.placement && (p.placement.tous || p.placement.endormi)) || p.zone, W, H);
             d.zone = place; d.zoneObjet = place;

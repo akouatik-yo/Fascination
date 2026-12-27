@@ -107,6 +107,10 @@
     "ouvre": "maladroits",
     "texte": "Le petit mannequin s'est enfin levé, et il n'est pas tout seul. Un galet, une chaussette, une théière : colle-leur deux yeux et ils essaient de marcher. Ils tombent, recommencent, et leurs petits apprennent un peu mieux qu'eux."
   },
+  "rouages": {
+    "titre": "Le Temps des rouages",
+    "texte": "Passe derrière la petite lune : une horloge haute comme une pièce, des serrures à ouvrir à l'oreille et une machine qui effeuille des marguerites."
+  },
   "futur:ombres": {
     "titre": "Le phare aux trois ombres",
     "ouvre": "phare",

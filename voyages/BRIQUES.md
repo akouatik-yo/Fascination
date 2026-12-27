@@ -651,3 +651,12 @@ Un labo en 3D dessiné au trait, en un seul contexte WebGL. Il remplace dans la 
 - **Volume à plusieurs silhouettes** (`ph-volume.js`, calcul pur) : des dessins au doigt vers une sculpture dont les ombres les redonnent.
 - **Film à l’heure** (`ph-film.js`) : tout l’état se déduit du temps écoulé ; on saute à un instant, un toucher rend la main, on reprend.
 - **Carte postale à plusieurs poses** (`ph-carte.js`) : la même vue rendue trois fois et superposée en gardant le plus clair, bord, timbre et cachet dessinés.
+
+## Le Temps des rouages (`briques/rouages/`, 27/12/2026)
+Format et partage des fichiers : `briques/rouages/CONTRAT.md`. Globale `RO`, WebGL 2 sans bibliothèque.
+- **Moteur de mécanismes** (`ro-moteur.js`, calcul pur, testable dans Node) : arbres, roues, liaisons ; rapports en fractions exactes, blocages, pièces retirées ou changées. **Où le réutiliser** : tout jeu d’engrenages, d’horlogerie ou de machine à manivelle.
+- **Métal et lumière de studio** (`ro-metal.js`, avec la géométrie pure de `ro-formes.js`) : laiton, acier bleui, émail, rubis, reflets brossés, ombres, profondeur de champ. **Où les réutiliser** : bijoux, instruments, tout objet montré seul sur fond sombre.
+- **Horloge astronomique en données** (`ro-horloge.js`) : l’heure, la lune et le ciel sont le résultat des rouages. **Vue éclatée en marche** (`ro-eclate.js`) et **caméra qui ne traverse pas la matière** (`ro-voyage.js`) : utiles pour visiter toute machine.
+- **Automate à cames** (`ro-automate.js`) : un dessin au doigt devient des cames, et la plume ne suit que ce qu’elles lisent. **Où le réutiliser** : boîtes à musique, figurines animées.
+- **Serrures au toucher et à l’oreille** (`ro-serrures.js`, calcul pur séparé) : goupilles, cadenas, gorges, coffre. **Où les réutiliser** : énigmes de la boutique, porte aux sept serrures.
+- **Bac à sable mécanique** (`ro-etabli.js`) : courroies, bielles, cames, échappement, coincements pour de vrai.

@@ -27,6 +27,12 @@
       'les deux bulles': [BEAU('Les sculptures de savon te paraissent-elles vraies ?')],
       'la géante détachée': [{ t: 'choix', q: 'Et la bulle géante ?', r: ['Magique', 'Jolie', 'Peu crédible'] }],
     },
+    rouages: {
+      son: [SON('Le tic-tac et les bruits des rouages ?')],
+      'la vue en mouvement': [{ t: 'choix', q: 'En tournant autour de l’horloge, as-tu vu des saccades ?', r: ['Aucune', 'Quelques-unes', 'Beaucoup'] }],
+      'le gros plan': [BEAU('De près, le métal te paraît-il vrai ?')],
+      'l’Effeuilleuse': [{ t: 'etoiles', q: 'L’Effeuilleuse t’a-t-elle fait sourire ?', gauche: 'pas du tout', droite: 'beaucoup' }],
+    },
     lucioles: {
       'la vallée': [{ t: 'choix', q: 'Sur ton écran, la nuit se voit-elle assez ?', r: ['Oui, bien', 'À peine', 'Non, trop sombre'] }],
       'l’arbre-phare': [{ t: 'etoiles', q: 'Le battement de l’arbre : agréable ou fatigant ?', gauche: 'fatigant', droite: 'agréable' }],

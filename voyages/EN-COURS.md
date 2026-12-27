@@ -4,9 +4,9 @@
 
 maj : 27/12/2026 02:30 (Paris)
 
-## 0. EN CE MOMENT (27/12/2026 04:46) — Le Temps des rouages : onze machines faites, relecture en cours
-**Le Temps des rouages** (`briques/rouages/`, `RO`) : première version complète et commitée ; `NOTES.md` fait foi, choix dans le scratchpad `rouages/CHOIX.md`. Entrée : grande salle, horloge de parquet, fenêtre de la lune. Écran d'attente `at-rouages`, robot parcours 17. Aucun agent en marche. En cours : l'atelier joue les onze machines au doigt simulé (`rouages/moi/lot.sh`, résultats `lot.log`, images `j/`), corrige, puis livre la page autonome à essayer sur tablette. Ensuite : ses essais, puis l'APK v12 à sa demande.
-**Quota** : 95 % à 2 h 32, il veut l'utiliser jusqu'au bout ; remise à zéro attendue dans la journée du 27/12. **`codex logout` le 27/12 avant minuit** (les 14 images du module sont faites).
+## 0. EN CE MOMENT (27/12/2026 15:12) — Le Temps des rouages livré en version 1, relecture en cours
+**Le Temps des rouages** (`briques/rouages/`, `RO`) : onze machines, `NOTES.md` fait foi, choix dans le scratchpad `rouages/CHOIX.md`. Jouées au doigt simulé au format téléphone : aucune erreur. Page `rouages/Le-Temps-des-rouages-1.html` livrée au commanditaire, avec un bouton « Mesurer » (tableau à capturer, attendu). Trois agents Sonnet : R1 et R2 relisent les machines comme des visiteurs (`rouages/RELECTURE.md`, 16 h 45), K finit le sommet et la vie de la grande horloge (`rouages/K/BRIEF.md`, 16 h 30). Ensuite : juger, commiter, page version 2, puis APK v12 à sa demande.
+**Quota** : remis à zéro le 27/12 dans la journée. **`codex logout` le 27/12 avant minuit** (connexion active à 15 h 10).
 Tous les modules prévus sont dans la boutique, aucun agent en cours. APK : scratchpad `apk11/Voyages-v11.apk` (code 633, 296 Mo, même signature que la v10), fait par `apk11/faire.sh`. Contrôles : 42 modules ouverts sans erreur ; les 16 parcours du robot passent à blanc (à jouer deux à la fois au plus, sinon fausses alertes). Il lance d'abord « L'essentiel » (environ 10 min) et renvoie l'export du journal : c'est la suite du travail. Pas de mise en ligne ni de branche temporaire sans sa demande.
 **La murmuration** (`briques/murmuration/`, `MU`) : TERMINÉ, page livrée en version 3 (la 2 était noire : fond CSS posé sur un calque transparent). Avis attendu sur les imitations.
 **Les lucioles** (`briques/lucioles/`, `LU`) : TERMINÉ, page 1 livrée. Vallée, arbre-phare, chemin, longue pose, village.

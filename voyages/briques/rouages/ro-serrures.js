@@ -344,10 +344,15 @@ const sP = (L) => { const Sc = scene(), cx = -180, Rc = P.Rc, m = P.m, phase = (
 /* ================= la vue ================= */
 const BATIR = { goupilles: sG, cadenas: sC, gorges: sH, coffre: sP }, V = S.vue = { n: null, L: null, sc: null, eclate: 0, eclateVers: 0, sale: false, cam: { oeil: [0, 0, 1000], vise: [0, 0, 0], fov: 0.42, studio: { c: [0, 0, 0], e: 300 } } };
 const faux = { angle: () => 0 };
-S.batir = () => { const sc = V.sc = BATIR[V.n](V.L); RO.metal.poser({ pieces: sc.pieces.map((p) => p.donnee), arbres: [], cadrans: [], bati: [] }, faux); V.entrees = sc.pieces.map((p) => { const e = RO.metal.scene.liste.find((q) => q.id === p.id); e.matrice = new Float32Array(12); return [p, e]; }); V.sale = false; V.forme = S.signature(); };
+S.batir = () => { const sc = V.sc = BATIR[V.n](V.L); V.posee = { pieces: sc.pieces.map((p) => p.donnee), arbres: [], cadrans: [], bati: [] }; RO.metal.poser(V.posee, faux); V.entrees = sc.pieces.map((p) => { const e = RO.metal.scene.liste.find((q) => q.id === p.id); e.matrice = new Float32Array(12); return [p, e]; }); V.sale = false; V.forme = S.signature(); };
 S.signature = () => (V.n === 'goupilles' ? V.L.cle + ':' + V.L.cles[4].join() : V.n === 'gorges' ? '' + V.L.cle : '');
-/* ouvrir(n) : n = indice ou nom ; graine = serrure tirée */
-S.ouvrir = (n, g) => { V.n = typeof n === 'number' ? S.liste[n] : n; V.graine = g === undefined ? 1 + Math.floor(Math.random() * 1e6) : g; V.L = Q[V.n](V.graine); S.etat = V.L; V.sc = null; V.eclate = V.eclateVers = 0; V.fige = 0; if (RO.metal && RO.gl) S.batir(); return V.L; };
+/* ouvrir(n) : n = indice ou nom. Chaque serrure garde son état (ouverte, essai en cours) ; une graine donnée, ou la rechoisir une fois ouverte, en tire une neuve. */
+const gardees = {};
+S.ouvrir = (n, g) => { const nom = typeof n === 'number' ? S.liste[n] : n, neuve = g !== undefined || !gardees[nom] || (V.n === nom && V.L && V.L.ouverte); if (neuve) gardees[nom] = Q[nom](g === undefined ? 1 + Math.floor(Math.random() * 1e6) : g);
+  V.n = nom; V.L = gardees[nom]; S.etat = V.L; V.sc = null; V.eclate = V.eclateVers = 0; if (RO.metal && RO.gl) S.batir(); return V.L; };
+/* en partant : les doigts lâchent, les pièces posées sont rendues (le moteur de rendu jette tampons et texture de places quand on pose autre chose) ; il ne reste que les quelques nombres du jeu */
+S.sortir = () => { const L = V.L; if (L) { if (L.lacher) L.lacher(); if (V.n === 'cadenas') L.tirer(false); if (V.n === 'goupilles') L.tourner(L.angle > 1 ? 1 : 0); }
+  prise = null; if (V.posee && RO.metal.scene && RO.metal.scene.meca === V.posee) RO.metal.poser({ pieces: [{ id: 'rien', type: 'boule', r: 1, z: 0, ep: 1 }], arbres: [], cadrans: [], bati: [] }, faux); V.posee = V.sc = V.entrees = null; S.trousseau = null; };
 S.eclater = (v) => { V.eclateVers = v === undefined ? (V.eclateVers ? 0 : 1) : v; };
 S.pas = (dt) => { if (!V.L) return; V.L.pas(dt); V.eclate += (V.eclateVers - V.eclate) * Math.min(1, dt * 2.5); if (V.demo) V.demo(dt); };
 const placer = () => { const ec = V.eclate, pas = V.n === 'coffre' ? 150 : 70; for (const [p, e] of V.entrees) { let m = p.pose ? p.pose() : tr(p.c[0], p.c[1], p.c[2]); if (p.pose && !p.local) m = mul(m, tr(p.c[0], p.c[1], p.c[2])); if (ec) m = mul(tr(0, -(p.bas || 0) * ec, p.couche * ec * pas), m); e.matrice.set(m); e.cx = m[3]; e.cy = m[7]; e.z = m[11]; e.z0 = m[11] - p.donnee.ep; e.z1 = m[11] + p.donnee.ep; } };
@@ -402,6 +407,6 @@ S.doigt = (type, x, y, id) => { if (!V.L || !V.sc) return; const L = V.L, ray = 
       else if (prise.quoi === 'volant' && prise.tire && prise.t < 6) L.ouvrirPorte(1); prise = null; } } };
 S.serrure = () => V.L;
 /* la vue s'inscrit au démarrage, après celles du module : elle ne prend pas la première place */
-if (RO.preparer) RO.preparer(() => { RO.vues.serrures = { entrer: (o) => { if (!V.L) S.ouvrir((o && o.n) || 0, o && o.graine); else { V.sc = null; } }, pas: (dt) => S.pas(dt), rendre: () => S.rendre(), doigt: (t, x, y, id) => S.doigt(t, x, y, id) }; });
+if (RO.preparer) RO.preparer(() => { RO.vues.serrures = { entrer: (o) => { if (o && o.n !== undefined) S.ouvrir(o.n, o.graine); else if (!V.L) S.ouvrir(0); else S.batir(); }, sortir: () => S.sortir(), pas: (dt) => S.pas(dt), rendre: () => S.rendre(), doigt: (t, x, y, id) => S.doigt(t, x, y, id) }; });
 }
 }

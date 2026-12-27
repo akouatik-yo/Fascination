@@ -4,7 +4,15 @@
 
 maj : 27/12/2026 02:30 (Paris)
 
-## 0. EN CE MOMENT (27/12/2026 21:29) — deux chantiers à ouvrir après le compactage : fluidité des rouages, essais de la v11
+## 0. EN CE MOMENT (27/12/2026 21:38) — v12 : fluidité et retours de la v11, quatre agents en marche
+Règles communes : scratchpad `v12/COMMUN.md` ; un dossier par rôle dans `v12/`. Dépouillement des sept rapports : `journal/v11-lecture/PLAN.md` (aucun plantage).
+| rôle | identifiant | modèle | objet |
+|---|---|---|---|
+| phare | a7bbee1dde90331c0 | Opus | 6 à 20 images/s, arrêts |
+| lucioles | af181572d0a929404 | Opus | insectes « pas très vivants », 12 à 20 images/s |
+| fracas | aeeb849e31bb4d0e2 | Sonnet | 8 à 20 images/s, garder la netteté |
+| divers | a03181c29ab2cd302 | Sonnet | murmuration, première image du Mycélium, arrêts d'Astéria et de Paillasse, robot |
+Les rouages : moi. `RO.metal.banc` coupe une passe à la fois ; page d'essai `rouages/fluidite/Rouages-banc-1.html` (tableau à capturer). Attention : la mesure 1 est faussée par la définition qui baissait seule pendant l'essai, « le coût vient des pixels » n'est PAS établi.
 **1. Le Temps des rouages** (`briques/rouages/`, `RO`, `NOTES.md` fait foi) : version 2 essayée sur sa tablette, « peut-être la plus spectaculaire de vos créations », mais elle SACCADE : 6 à 18 images par seconde. **Objectif : 30 images par seconde, en dégradant le moins possible** ; le moyen est laissé à l'atelier. Mesures, lecture et plan : scratchpad `rouages/fluidite/MESURE-1.md`. À retenir : le coût vient sans doute des pixels, pas des triangles (à vérifier par un banc sur sa tablette avant de toucher au rendu).
 **2. Essais de la v11 du 27/12 au matin** : sept rapports du robot NON ENCORE LUS (parcours 1, 14, 15, 16, 2, 3, 4 : l'essentiel, murmuration, lucioles, phare, puis 2 à 4), dans le scratchpad `journal/recus/v11/` (hors dépôt, 0,8 à 4 Mo chacun : un agent Sonnet les dépouille, ne pas les ouvrir entiers). En tirer un plan de correction groupé, comme pour les retours de Noël (`journal/recus/noel/`).
 Rien d'autre n'est lancé, aucun agent en marche. Restes connus des rouages : ornement à poids sous le grand cadran ; ombres de près de l'automate (`ro-metal.js`, `presOm`) ; goutte de rosée petite au format téléphone ; sons pas encore jugés ; relecture scientifique.

@@ -511,3 +511,9 @@ Images générées par l’outil en ligne de commande d’OpenAI (compte du comm
 
 ## La Murmuration (26/12/2026)
 Module parti d’une page reçue d’une comparaison sur arena.ai (nuée, musée, laboratoire, néon), gardée et améliorée. Bibliothèques incluses dans son code, sous licence MIT (textes conservés dans `briques/murmuration/mu-moteur.js`) : three.js r170 (three.js authors), fflate (Arjun Barrett), Tween.js (Tween.js authors, équations de Robert Penner). Images générées par l’outil en ligne de commande d’OpenAI (compte du commanditaire) : voir `IMAGES-GENEREES.md`. Sons calculés par le code.
+
+## Les lucioles (27/12/2026)
+Module recréé à partir d’idées relevées dans des pages reçues d’une comparaison sur arena.ai ; aucun code ni image n’en est repris. Images générées par l’outil en ligne de commande d’OpenAI (compte du commanditaire), détourées, recadrées et mises en nuit par le code : `briques/lucioles/images/` et l’écran d’attente `briques/attente/images/at-lucioles.webp`. Sons calculés par le code (`lu-sons.js`, sur `briques/son/moteur-son.js`) : aucun enregistrement.
+
+## Le phare aux trois ombres (27/12/2026)
+Module parti d’une page reçue d’une comparaison sur arena.ai, dont on garde l’idée et le calcul du volume ; l’image est refaite. Aucune bibliothèque externe. Images générées par l’outil en ligne de commande d’OpenAI (compte du commanditaire) : voir `IMAGES-GENEREES.md`. Sons calculés par le code (moteur commun `briques/son/moteur-son.js`).

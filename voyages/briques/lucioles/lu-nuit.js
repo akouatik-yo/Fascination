@@ -141,13 +141,17 @@ void main(){
   float s = sin(vV.x), k = cos(vV.x); n = vec2(k*n.x - s*n.y, s*n.x + k*n.y);
   float L = 0.0, Lm = 0.0;
   vec2 off = vec2(0.0, uVue.y + uVue.w - 997.0);
+  float posee = step(vV.z, -0.5);   /* la feuille d'une posée : chute plus vive depuis la lanterne */
   for (int i=0;i<6;i++){ if (uF[i].z <= 0.0) continue; vec2 d = uF[i].xy + off - vP; float q = dot(d,d)/(uF[i].w*uF[i].w); if (q >= 1.0) continue;
-    float f = uF[i].z*(1.0-q)*(1.0-q)/(1.0+6.0*q)*1.7; L += f*clamp(1.0 + 4.5*dot(n, d/(length(d)+1.0)), 0.12, 3.0); Lm += f; }
+    float f = uF[i].z*(1.0-q)*(1.0-q)/(1.0+mix(6.0, 17.0, posee)*q)*1.7; L += f*clamp(1.0 + 4.5*dot(n, d/(length(d)+1.0)), 0.12, 3.0); Lm += f; }
   float det = clamp(pow((lum+0.015)/(lm+0.015), 1.6), 0.4, 2.6);
   vec3 c = alb*ambiante(1.0)*(vV.z > 0.5 && vV.z < 1.5 ? 0.14 : (vV.z < -0.5 ? 0.8 : 0.55));
   float haut = clamp(a.a - texture(uA, clamp(vUv - vec2(0.0, 3.0/1024.0), vR.xy, vR.xy+vR.zw)).a, 0.0, 1.0);
   if (vV.z < 0.5 || vV.z > 2.5) c += vec3(0.0006,0.0018,0.006)*haut;
-  if (vV.z < 0.5 || vV.z > 2.5) { c += eclaire(alb)*LUC*L*det*1.5;
+  if (vV.z < 0.5 || vV.z > 2.5) { vec3 lp = eclaire(alb)*LUC*L*det*1.5;
+    /* moitié moins de lumière, les nervures gardées, et un bord du haut qui se perd par places */
+    if (posee > 0.5) lp *= 0.5*clamp(det*det, 0.25, 1.9)*(0.30 + 1.1*bruit(vP*0.055)*bruit(vP*0.021 + 3.0) + 0.45*bruit(vP*0.17));
+    c += lp;
     float sat = (max(a.r,max(a.g,a.b)) - min(a.r,min(a.g,a.b)))/(max(a.r,max(a.g,a.b))+0.01);
     float perle = smoothstep(0.52, 0.82, a.g) * smoothstep(0.62, 0.30, sat) * step(vV.z, 0.5);
     c += (LUC*0.7 + vec3(0.25,0.3,0.25))*perle*(Lm*3.0 + 0.004);

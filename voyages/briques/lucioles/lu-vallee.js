@@ -109,7 +109,7 @@
         /* remplit les lots : rameaux, taches de lumière, points */
         preparer(vueZoom) {
           const d = haie.data;
-          for (let i = 0; i < S.length; i++) { const s = S[i], o = i * 12, [kw, kh] = rH[s.l * 5 + s.c], h0 = s.l ? 416 : 424, y0 = (s.l ? 429 : 2) + h0 * (1 - kh); d[o] = s.u + s.dx; d[o + 1] = s.v + s.dy; d[o + 2] = s.w * kw; d[o + 3] = s.h * kh; d[o + 4] = (s.c * 256 + 125.5 - 125.5 * kw) / 1280; d[o + 5] = y0 / 853; d[o + 6] = 251 * kw / 1280; d[o + 7] = h0 * kh / 853; d[o + 8] = s.a + s.da; d[o + 9] = s.z; d[o + 10] = s.t; d[o + 11] = s.m; }
+          for (let i = 0; i < S.length; i++) { const s = S[i], o = i * 12, rr = rH[s.l * 5 + s.c], kw = rr[0], kh = rr[1], h0 = s.l ? 416 : 424, y0 = (s.l ? 429 : 2) + h0 * (1 - kh); d[o] = s.u + s.dx; d[o + 1] = s.v + s.dy; d[o + 2] = s.w * kw; d[o + 3] = s.h * kh; d[o + 4] = (s.c * 256 + 125.5 - 125.5 * kw) / 1280; d[o + 5] = y0 / 853; d[o + 6] = 251 * kw / 1280; d[o + 7] = h0 * kh / 853; d[o + 8] = s.a + s.da; d[o + 9] = s.z; d[o + 10] = s.t; d[o + 11] = s.m; }
           haie.n = S.length;
           const a = N.taches.data, p = N.points.data; let na = 0, np = 0;
           for (let i = 0; i < NB; i++) {

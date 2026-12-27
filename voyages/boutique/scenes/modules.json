@@ -293,5 +293,17 @@
   "nom": "La Murmuration",
   "chemin": "murmuration",
   "entree": "plongee"
+ },
+ {
+  "id": "phare",
+  "nom": "Le phare aux trois ombres",
+  "chemin": "phare",
+  "entree": "plongee"
+ },
+ {
+  "id": "lucioles",
+  "nom": "Les lucioles",
+  "chemin": "lucioles",
+  "entree": "plongee"
  }
 ]

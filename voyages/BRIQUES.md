@@ -639,3 +639,15 @@ Un labo en 3D dessiné au trait, en un seul contexte WebGL. Il remplace dans la 
 - **Nuée en grains** (`mu-soie.js`) : quatre accompagnateurs par oiseau simulé, 28 000 points lus comme une soie. **Où la réutiliser** : bancs de poissons, essaims.
 - **Voler avec eux et spectacle** (`mu-vol.js`, `mu-journee.js`) : caméra portée par un oiseau (lacet borné, roulis de 12° au plus, escorte), spectacle daté par étapes. **Où le réutiliser** : toute simulation de groupe à visiter de l’intérieur.
 - **Imitations d’étourneau** (`mu-sons.js`, sur `briques/son/moteur-son.js`).
+
+## Les lucioles (`briques/lucioles/`)
+- **Nuit éclairée par des points** (`lu-nuit.js`) : lumière accumulée par plans de profondeur puis multipliée par une matière peinte à la lumière neutre. **Où la réutiliser** : toute scène de nuit à lanternes, bougies, braises.
+- **Chœur synchronisé** (`lu-arbre.js`, `LU.choeur`, testable dans node) : désordre, îlots puis accord ; un toucher trouble une région qui se raccorde de proche en proche. **Où le réutiliser** : grenouilles, applaudissements, guirlandes.
+- **Eau noire et reflets en traînées** (`lu-arbre.js`) : miroir brisé par des rides en perspective, ronds sous le doigt. **Où les réutiliser** : ports, lacs, lanternes flottantes.
+- **Longue pose** (`lu-pose.js`) : moyenne et maximum des images rendues, quel que soit le dessin ; export PNG. **Où la réutiliser** : tout module aux points mobiles (feux d’artifice, étoiles, essaims).
+
+## Le phare aux trois ombres (`briques/phare/`)
+- **Lumière d’une seule lampe avec mémoire** (`ph-lumiere.js`) : faisceau en volume, ombres portées, et une rémanence rangée par direction autour de la lampe, donc accrochée aux surfaces. Réutilisable pour toute scène éclairée par une torche ou une lanterne.
+- **Volume à plusieurs silhouettes** (`ph-volume.js`, calcul pur) : des dessins au doigt vers une sculpture dont les ombres les redonnent.
+- **Film à l’heure** (`ph-film.js`) : tout l’état se déduit du temps écoulé ; on saute à un instant, un toucher rend la main, on reprend.
+- **Carte postale à plusieurs poses** (`ph-carte.js`) : la même vue rendue trois fois et superposée en gardant le plus clair, bord, timbre et cachet dessinés.

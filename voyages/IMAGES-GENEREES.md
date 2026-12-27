@@ -26,3 +26,9 @@ Avec `--sandbox workspace-write`, l'outil peut lancer des commandes dans le doss
 
 ## La Murmuration (26/12/2026)
 Outil en ligne de commande d’OpenAI (compte du commanditaire), consignes résumées : `briques/murmuration/images/` — `marais` (marais au couchant), `plage` (estran au couchant), `pre` et `touffes` (pré d’automne, herbes détourables), `verger`, `cerisier`, `branche`, `feuillage`, `flou` (verger de juin), `objets` (cerises, fleurs, panier), `epouvantail`, `chapeau`, `etourneau` (planche des plumages) ; écran d’attente `briques/attente/images/at-murmuration.webp` (auberge des étourneaux dans un grand arbre, au bord de l’eau).
+
+## Les lucioles (27/12/2026)
+Outil en ligne de commande d’OpenAI (compte du commanditaire), consignes résumées : `briques/lucioles/images/` — `vallee`, `haie`, `herbes`, `feuille`, `proche`, `ciel`, `luciole` (vallée au crépuscule, haie et herbes détourables, feuille de noisetier, ciel étoilé) ; `arbre` (palétuvier à la lumière neutre, sur fond bleu), `arbre-fond` (rive de mangrove), `chemin` (sentier creux, muret, lanterne), `betes` (lampyres, planche sur fond bleu) ; `briques/attente/images/at-lucioles.webp` (le bal des lucioles). Retouches par le code seulement : détourage, recadrage, mise à l’échelle, calques composés.
+
+## Le phare aux trois ombres (27/12/2026)
+Outil en ligne de commande d’OpenAI (compte du commanditaire), consignes résumées : `briques/phare/images/` — `matieres` (douze matières : roche, lichen, herbe, galets, bois, chaux, métaux, toile, algues), `sol` (île vue de haut, raccordée), `mer` (écume, calculée par le code), `ciel` (ciel de nuit), `sprites` (chats en plusieurs poses, objets de port, mouettes, herbes), `f1-chambre` et `table` (chambre de la lanterne) ; écran d’attente `briques/attente/images/at-phare.webp` (phare en coupe habité de chats marins).

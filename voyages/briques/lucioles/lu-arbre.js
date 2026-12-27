@@ -258,13 +258,19 @@ void main(){ if (vP.y < EAU + 3.0) discard; float d = vP.y - EAU; float v = 2100
         const k = Math.min(W / W0, H / 960); vue[2] = W / k; vue[3] = H / k; vue[0] = (W0 - vue[2]) / 2; vue[1] = (H0 - vue[3]) * (vue[3] > H0 ? 0.75 : 0.25); px = k;
       };
       const tx = (i, t) => { gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, t); };
-      const u = (p, o) => { gl.useProgram(p.p); for (const k in o) { const l = p.u[k], v = o[k]; if (!l) continue; if (k === 'uA' || k === 'uF' || k === 'uFD' || k === 'uL' || k === 'uS' || k === 'uCiel') gl.uniform1i(l, v); else if (k === 'uRond') gl.uniform4fv(l, v); else if (k === 'uVue') gl.uniform4fv(l, v); else if (k === 'uRes') gl.uniform2f(l, v[0], v[1]); else if (k === 'uBranche') gl.uniform3fv(l, v); else gl.uniform1f(l, v); } };
+      /* les réglages d'un nuanceur, sans rien allouer */
+      const commun = (p, t) => { const u = p.u; gl.useProgram(p.p);
+        if (u.uVue) gl.uniform4fv(u.uVue, vue); if (u.uRes) gl.uniform2f(u.uRes, W, H); if (u.uT) gl.uniform1f(u.uT, t); if (u.uFondu) gl.uniform1f(u.uFondu, fondu);
+        if (u.uPx) gl.uniform1f(u.uPx, px); if (u.uRond) gl.uniform4fv(u.uRond, ronds); if (u.uChoeur) gl.uniform1f(u.uChoeur, choeur); if (u.uBranche) gl.uniform3fv(u.uBranche, branche); };
+      const unites = (p, noms) => { gl.useProgram(p.p); noms.forEach((n, i) => gl.uniform1i(p.u[n], i)); };
+      unites(P.scene, ['uA', 'uF', 'uFD', 'uL', 'uCiel']); unites(P.ecran, ['uS']);
       const rond = (x, y, force) => { const o = iRond * 4; ronds[o] = x; ronds[o + 1] = y; ronds[o + 2] = 0; ronds[o + 3] = force; iRond = (iRond + 1) % 10; };
       const scene = (ex, ey) => { const k = W / (gl.canvas.clientWidth || W); return [vue[0] + ex * k / px, vue[1] + ey * k / px]; };
 
       return {
         C, vue, taille, scene, rond, lots: [taches, points, reflets],
-        entrer() { fondu = 0; },
+        /* à chaque entrée le chœur est défait : il renaît sous les yeux */
+        entrer() { fondu = 0; C.t = 0; for (let i = 0; i < C.n; i++) { C.ph[i] = C.r(); C.trouble[i] = 0; } ronds.fill(0); branche[2] = 0; },
         sortir() { doigts.clear(); },
         pas(dt) {
           age += dt; fondu = Math.min(1, fondu + dt / 1.2);
@@ -272,6 +278,7 @@ void main(){ if (vP.y < EAU + 3.0) discard; float d = vP.y - EAU; float v = 2100
           let s = 0; for (let i = 0; i < C.n; i++) s += C.I[i] * C.bri[i]; choeur = s / C.n / 0.45;
           for (let i = 0; i < 10; i++) { const o = i * 4; if (ronds[o + 3] <= 0) continue; ronds[o + 2] += dt; if (ronds[o + 2] > 4) ronds[o + 3] = 0; }
           branche[2] *= Math.exp(-dt * 2.2);
+          if (LU.sons) LU.sons.choeur(choeur);
           /* un saut de temps en temps : une goutte, un poisson */
           if (C.r() < dt / 9) rond(150 + C.r() * 1400, 820 + C.r() * 190, 0.22 + 0.2 * C.r());
         },
@@ -288,7 +295,7 @@ void main(){ if (vP.y < EAU + 3.0) discard; float d = vP.y - EAU; float v = 2100
           taches.n = na; points.n = np; reflets.n = nr;
           gl.disable(gl.DEPTH_TEST); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE);
           gl.bindFramebuffer(gl.FRAMEBUFFER, fL); gl.viewport(0, 0, lw, lh); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT);
-          tx(0, null); tx(1, null); u(P.tache, { uVue: vue }); taches.dessiner();
+          tx(0, null); tx(1, null); commun(P.tache, t); taches.dessiner();
           tx(0, tL); gl.generateMipmap(gl.TEXTURE_2D);
           gl.disable(gl.BLEND);
           /* la scène n'est calculée que jusqu'à la ligne d'eau */
@@ -296,16 +303,16 @@ void main(){ if (vP.y < EAU + 3.0) discard; float d = vP.y - EAU; float v = 2100
           const bas = Math.max(0, Math.floor(H * (1 - (EAU + 10 - vue[1]) / vue[3])));
           gl.enable(gl.SCISSOR_TEST); gl.scissor(0, bas, W, H - bas);
           tx(0, tA); tx(1, tF); tx(2, tFD); tx(3, tL); tx(4, tCiel);
-          u(P.scene, { uA: 0, uF: 1, uFD: 2, uL: 3, uCiel: 4, uVue: vue, uRes: [W, H], uChoeur: choeur, uT: t, uBranche: branche });
+          commun(P.scene, t);
           gl.drawArrays(gl.TRIANGLES, 0, 3);
           gl.disable(gl.SCISSOR_TEST);
           tx(0, tS); gl.generateMipmap(gl.TEXTURE_2D);
           gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, W, H);
-          u(P.ecran, { uS: 0, uVue: vue, uRes: [W, H], uFondu: fondu, uT: t, uRond: ronds, uChoeur: choeur });
+          commun(P.ecran, t);
           gl.drawArrays(gl.TRIANGLES, 0, 3);
           gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_COLOR);
-          u(P.reflet, { uVue: vue, uPx: px, uT: t, uRond: ronds, uFondu: fondu }); reflets.dessiner(8);
-          u(P.point, { uVue: vue, uPx: px, uFondu: fondu }); points.dessiner();
+          commun(P.reflet, t); reflets.dessiner(8);
+          commun(P.point, t); points.dessiner();
           gl.disable(gl.BLEND);
         },
         /* le doigt : sur l'eau des rides, dans l'arbre un trouble. Coordonnées CSS de l'écran. */

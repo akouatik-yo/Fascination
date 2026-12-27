@@ -5,7 +5,8 @@ const ICI = path.dirname(fileURLToPath(import.meta.url)), lire = (f) => fs.readF
 const sortie = path.resolve(process.argv[2] || path.join(ICI, 'lucioles-autonome.html'));
 const PREMIERS = ['lu-base.js', 'lu-essaim.js', 'lu-nuit.js'];
 const tous = fs.readdirSync(ICI).filter((f) => /^lu-.*\.js$/.test(f) && !f.includes('preuve'));
-const FIN = ['lu-coquille.js'];
+
+const FIN = ['../son/moteur-son.js', '../socle/exporter.js', 'lu-coquille.js', 'lu-mesure.js'];
 const noms = [...PREMIERS.filter((f) => tous.includes(f)), ...tous.filter((f) => !PREMIERS.includes(f) && !FIN.includes(f)).sort(), ...FIN.filter((f) => fs.existsSync(path.join(ICI, f)))];
 const ecartes = [], scripts = [];
 for (const f of noms) { const s = lire(f); try { new Script(s, { filename: f }); scripts.push('/* ' + f + ' */\n' + s); } catch (e) { ecartes.push(f + ' : ' + e.message); } }

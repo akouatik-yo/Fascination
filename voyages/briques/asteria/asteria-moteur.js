@@ -425,7 +425,51 @@ function creerMoteur(c, t, A) {
       },
     };
   }
+  /* Une scène ouverte par la personne (jamais pendant le Voyage) se prépare avant sa première image : images décodées hors du fil,
+     programmes compilés ensemble sans bloquer, puis une texture envoyée par image. L'ancienne scène reste à l'écran en attendant.
+     À l'ouverture, l'écran d'attente suit cette préparation (VOYAGES_PREPARE). */
+  const trame = () => new Promise(requestAnimationFrame), delai = (ms) => new Promise((ok) => setTimeout(ok, ms));
+  async function chauffer(s, ouverture) {
+    const ct = s.ctrl;
+    if (!ct.scene || !ct.camera || !n.compileAsync || !n.initTexture) return;
+    s.chaud = false;
+    const P = ouverture && !window.VOYAGES_PREPARE ? (window.VOYAGES_PREPARE = { scene: s.id, total: 20, fait: 1 }) : null;
+    try {
+      n.setRenderTarget(s.rt);
+      const pret = n.compileAsync(ct.scene, ct.camera);
+      n.setRenderTarget(null);
+      if (ouverture) n.compileAsync(C, y); // l'assemblage à l'écran
+      await Promise.race([pret, delai(6000)]);
+      P && (P.fait = 6);
+      const textures = () => {
+        const L = new Set();
+        ct.scene.traverse((o) => {
+          for (const m of [].concat(o.material || [])) {
+            for (const v of [m.map, ...Object.values(m.uniforms || {}).map((u) => u && u.value)]) v && v.isTexture && !v.isRenderTargetTexture && L.add(v);
+          }
+        });
+        return [...L];
+      };
+      for (const t0 = performance.now(); textures().some((t) => !t.image) && performance.now() - t0 < 2500; ) await delai(60);
+      const L = textures().filter((t) => t.image && t.version > 0);
+      await Promise.race([Promise.all(L.map((t) => (t.image.decode ? t.image.decode().catch(() => {}) : 0))), delai(5000)]);
+      // une grande texture par image ; les petites groupées (un million et demi de points par image au plus)
+      for (let k = 0; k < L.length && (g === s || d === s); ) {
+        await trame();
+        let points = 0;
+        do { n.initTexture(L[k]); points += (L[k].image.width || 0) * (L[k].image.height || 0); k++; } while (k < L.length && points + (L[k].image.width || 0) * (L[k].image.height || 0) < 1.5e6);
+        P && (P.fait = 8 + (11 * k) / L.length);
+      }
+    } catch (e) {
+      console.warn("Astéria : préparation de", s.id, e);
+    } finally {
+      P && (P.fait = P.total);
+      s.chaud = true;
+      s.dirty = true;
+    }
+  }
   function R(f) {
+    if (f.chaud === false) return;
     f.ctrl.enTransition = !!(d && f === d);
     f.ctrl.enVoyage = O;
     (n.setRenderTarget(f.rt),
@@ -434,7 +478,7 @@ function creerMoteur(c, t, A) {
       n.setRenderTarget(null));
   }
   function Z(f) {
-    d?.id !== f && (d?.dispose(), (d = z(f)), d.ctrl.el && (d.ctrl.el.hidden = true), R(d));
+    d?.id !== f && (d?.dispose(), (d = z(f)), d.ctrl.el && (d.ctrl.el.hidden = true), O || chauffer(d, !g), R(d));
   }
   function D() {
     (g?.dispose(),
@@ -450,7 +494,7 @@ function creerMoteur(c, t, A) {
       (T = 0));
   }
   // une photo pas encore décodée laisserait l’écran noir : l’ancienne scène reste affichée en attendant
-  const scenePrete = (s) => !s?.ctrl.prete || s.ctrl.prete();
+  const scenePrete = (s) => s?.chaud !== false && (!s?.ctrl.prete || s.ctrl.prete());
   function Q(f, ct = false) {
     if (((O = false), (I = true), (b = 1), (W = 0), g?.id === f)) {
       ((T = 0), g.ctrl.onHoldChange(false), d?.dispose(), (d = null), (U = false), (m = 0));
@@ -546,6 +590,7 @@ function creerMoteur(c, t, A) {
       j = 0;
       return;
     }
+    if (g.chaud === false) return; // l'ouverture se prépare : rien à montrer, pas même l'assemblage (il compilerait d'un bloc)
     if (!I && T && !g.dirty && !d?.dirty && f > p) return;
     I && u.sample(ct, performance.now() - dernierGeste > 500 && !g?.ctrl.crossing && !g?.ctrl.tenu) && !d && E();
     let st = I ? Math.min(0.075, ct) * Math.min(b, 3) : 0;

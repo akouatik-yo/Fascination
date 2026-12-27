@@ -2,12 +2,23 @@
    Dedans : three r170, la simulation (qn), les oiseaux en volume (Ua), les décors (Wu), le musée, la plume, le néon. */
 window.MU = window.MU || {};
 MU.lieux = MU.lieux || {};
+MU.attendues = []; /* MU : les textures à envoyer avant la première image */
 MU.url = (nom) => (window.MU_DONNEES && window.MU_DONNEES[nom]) || nom; /* MU */
-MU.image = (nom) =>
-  new Promise((ok, non) => {
-    const i = new Image();
-    ((i.onload = () => ok(i)), (i.onerror = () => non(new Error("image absente : " + nom))), (i.src = MU.url(nom.includes("/") ? nom : "images/" + nom)));
-  });
+/* MU : décodée hors du fil (createImageBitmap), pour que l'envoi à la carte ne décode rien ; `retournee` : pour les textures en flipY.
+   Si le navigateur refuse (fichier local), on retombe sur une image ordinaire : la promesse rend alors un HTMLImageElement. */
+MU.image = (nom, retournee) => {
+  const src = MU.url(nom.includes("/") ? nom : "images/" + nom),
+    ordinaire = () =>
+      new Promise((ok, non) => {
+        const i = new Image();
+        ((i.onload = () => (i.decode ? i.decode().then(() => ok(i), () => ok(i)) : ok(i))), (i.onerror = () => non(new Error("image absente : " + nom))), (i.src = src));
+      });
+  if (!window.createImageBitmap || !window.fetch || (location.protocol === "file:" && !src.startsWith("data:"))) return ordinaire();
+  return fetch(src)
+    .then((r) => r.blob())
+    .then((b) => createImageBitmap(b, { premultiplyAlpha: "none", colorSpaceConversion: "none", imageOrientation: retournee ? "flipY" : "none" }))
+    .catch(ordinaire);
+};
 MU.hasard = (graine) => {
   let a = graine >>> 0 || 1;
   return () => {
@@ -21433,13 +21444,17 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 `;
   function Wu(n, e) {
-    let t = new ys().load(MU.url("images/marais.webp")),
+    let photo = (nom) => { /* MU : décodée hors du fil ; envoyée avant la première image */
+        const tx = new un();
+        return ((tx.pret = MU.image(nom, !0).then((im) => { ((tx.image = im), (tx.flipY = !window.ImageBitmap || !(im instanceof ImageBitmap)), (tx.needsUpdate = !0)); }, () => {})), MU.attendues.push(tx), tx);
+      },
+      t = photo("images/marais.webp"),
       i = new Ft(
         new oi(2, 2),
         new Vt({
           depthWrite: !1,
           depthTest: !1,
-          uniforms: { ...e, photo: { value: t }, beach: { value: new ys().load(MU.url("images/plage.webp")) } },
+          uniforms: { ...e, photo: { value: t }, beach: { value: photo("images/plage.webp") } },
           vertexShader: `
  varying vec2 st;void main(){st=uv;gl_Position=vec4(position.xy,1.,1.);}`,
           fragmentShader: `
@@ -21685,9 +21700,35 @@ THE SOFTWARE.
     ((tt = hi.width = innerWidth),
       (ot = hi.height = innerHeight),
       (Qe.aspect = tt / ot),
-      Ci.setPixelRatio(Math.min(2, devicePixelRatio, Math.sqrt(235e4 / (tt * ot)))),
+      Ci.setPixelRatio(Math.min(2, devicePixelRatio, Math.sqrt(235e4 / (tt * ot))) * MU.echelle()) /* MU */,
       Ci.setSize(tt, ot, !1));
   }
+  /* MU : la définition suit la cadence (au temps) ; un juge par lieu, niveau retenu par appareil. 30 images/s au moins. */
+  const muJuges = {};
+  let muImposee = 0;
+  const muJuge = () => {
+    if (!window.QUALITE) return null;
+    const cle = (MU.lieu === "plage" ? "marais" : MU.lieu) || "marais";
+    return (muJuges[cle] ||= window.QUALITE.creer({
+      niveaux: ["plein"], cle: "voyages-murmuration-" + cle, echelleMin: 0.68, intervalle: 2.5, prudence: !0,
+      seuils: { med: 0.036, lent: 0.055, medHaut: 0.018, lentHaut: 0.023 },
+      surChange: () => muRegler(),
+    }));
+  };
+  MU.echelle = () => muImposee || muJuge()?.echelle || 1;
+  /* MU : un lieu fraîchement construit : ses nuanceurs ensemble, sans bloquer, puis une texture par image */
+  MU.preparer = async (scenes) => {
+    const trame = () => new Promise(requestAnimationFrame), textures = new Set();
+    for (const [sc, cam] of scenes) {
+      await Promise.race([Ci.compileAsync(sc, cam), new Promise((ok) => setTimeout(ok, 4000))]);
+      sc.traverse((o) => { for (const u of Object.values(o.material?.uniforms || {})) u.value?.isTexture && textures.add(u.value); });
+    }
+    for (const t of textures) (await trame(), Ci.initTexture(t));
+  };
+  /* ne redimensionner que si la définition change vraiment : redimensionner efface l'image */
+  const muRegler = () => Math.abs(Ci.getPixelRatio() - Math.min(2, devicePixelRatio, Math.sqrt(235e4 / (tt * ot))) * MU.echelle()) > 1e-3 && nf();
+  MU.definition = (f) => ((muImposee = f || 0), muRegler()); /* le bouton « Mesurer » impose une définition ; 0 rend la main */
+  MU.juger = (n) => { if (!muImposee) { const q = muJuge(); if (q) q.image(n); } };
   onresize = () => {
     (nf(), Ut.resize());
   };
@@ -22644,6 +22685,7 @@ ${Gu}</pre></details>`;
     Na = 0,
     Fa = Mc;
   function Ec(n) {
+    MU.juger(n); /* MU */
     let e = Math.min(0.1, (n - Mc) / 1e3);
     Mc = n;
     if (muLieu) {
@@ -22850,7 +22892,7 @@ ${Gu}</pre></details>`;
         (Is && (Ii(), rr(0)), (sn.hidden = zt.hidden = !0), kn.clear(), N.forces.forEach((f) => (f.end = !0)), be.clearRect(0, 0, tt, ot));
         ((muNom = nom), (muLieu = MU.lieux[nom]), document.body.classList.add("ailleurs"), (Qt.hidden = !1), (re("small").textContent = muLieu.titre || nom), (muT = 0), muLieu.entrer?.());
       }
-      (muBoutons(), Ln(), MU.dire("lieu", { nom }));
+      (muRegler(), muBoutons(), Ln(), MU.dire("lieu", { nom }));
       return muNom;
     },
   });
@@ -22918,7 +22960,22 @@ ${Gu}</pre></details>`;
   }
   addEventListener("load", muBoutons);
   muBoutons();
-  requestAnimationFrame(Ec);
+  /* MU : tout ce qui bloque se fait avant la première image, en morceaux : nuanceurs lancés ensemble et attendus sans bloquer,
+     puis une texture envoyée par image. Les autres fichiers ont ajouté leurs maillages entre-temps (MU.attendues). */
+  MU.pret = (async () => {
+    const trame = () => new Promise(requestAnimationFrame);
+    try {
+      /* les autres scripts d'abord (ils ajoutent leurs maillages et leurs textures) */
+      if (document.readyState !== "complete") await new Promise((ok) => addEventListener("load", ok, { once: !0 }));
+      await Promise.all(MU.attendues.map((t) => t.pret));
+      await Promise.race([Ci.compileAsync(nr, Qe), new Promise((ok) => setTimeout(ok, 4000))]);
+      for (const t of MU.attendues) if (t.image) (await trame(), Ci.initTexture(t));
+    } catch (err) {
+      console.warn(err);
+    }
+    Mc = performance.now();
+    requestAnimationFrame(Ec);
+  })();
 })();
 /*! Bundled license information:
 

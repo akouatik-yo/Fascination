@@ -865,6 +865,23 @@ vec3 solSortie(vec3 c) {
             input = rtB.texture;
         }
     }
+    poserSurLeSysteme() {
+        if (!this.compositeMat.transparent) Object.assign(this.compositeMat, { transparent: true, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendSrcAlpha: THREE.OneFactor, blendDstAlpha: THREE.OneMinusSrcAlphaFactor });
+    }
+    /* le Soleil et ses trois passes de fin, compilés sans bloquer, chacun vers la sorte de cible où il sera dessiné */
+    compiler() {
+        const r = this.renderer;
+        if (!r.compileAsync) return Promise.resolve();
+        const av = r.getRenderTarget(), P = [];
+        if (this.pilote) this.poserSurLeSysteme();
+        P.push(r.compileAsync(this.postScene, this.postCam)); // la passe finale, vers la cible de l'appelant
+        r.setRenderTarget(this.sceneRT);
+        P.push(r.compileAsync(this.scene, this.camera));
+        for (const m of [this.brightMat, this.blurMat]) { this.postQuad.material = m; P.push(r.compileAsync(this.postScene, this.postCam)); }
+        this.postQuad.material = this.compositeMat;
+        r.setRenderTarget(av);
+        return Promise.all(P);
+    }
     renderPostPipeline(out) {
         const r = this.renderer;
         const prevAuto = r.autoClear;
@@ -895,7 +912,7 @@ vec3 solSortie(vec3 c) {
             this.compositeMat.uniforms.uCentre.value.set(0, 0, 0).applyMatrix4(this.camera.matrixWorldInverse);
             const th = Math.tan((this.camera.fov * Math.PI) / 360);
             this.compositeMat.uniforms.uTan.value.set(th * this.camera.aspect, th);
-            if (!this.compositeMat.transparent) Object.assign(this.compositeMat, { transparent: true, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendSrcAlpha: THREE.OneFactor, blendDstAlpha: THREE.OneMinusSrcAlphaFactor });
+            this.poserSurLeSysteme();
         }
         r.setRenderTarget(out);
         r.render(this.postScene, this.postCam);

@@ -51,5 +51,13 @@ Les mesures en navigateur sont faites en rendu logiciel : elles ne disent rien d
   bloc ; une boule qui n'a rien touché file droit. La platine est faite de lames croisées (un cylindre laissait tomber les quilles du bord).
 - **Armageddon** : douze armes (`fc-armes.js` : modèles, jets, foudre ramifiée, traînées du laser), pièces « sages » dessinées par instances,
   300 pièces au plus ; la machine se replie pour laisser voir le rail ; chrono et médailles.
-- **Trajet** : tout le vol jusqu'au premier contact, demandé au moteur physique (écart mesuré : nul). **Netteté** : pleine définition à l'arrêt (2,1 M).
-- **Tiroir** à munitions et arsenal (`fc-tiroir.js`), fusions montrées avant de fondre. Bouton **Mesurer** (`fc-mesure.js`) : à retirer pour la version finale.
+- **Trajet** : tout le vol jusqu'au premier contact, demandé au moteur physique (écart mesuré : nul). **Netteté et cadence (v12)** : voir plus bas.
+- **Tiroir** à munitions et arsenal (`fc-tiroir.js`), fusions montrées avant de fondre. Bouton **Mesurer** (`fc-mesure.js`) : page autonome seulement, absent d'`index.html`.
+
+## Fluidité (v12, 27/12)
+- La toile reste à la taille de l'écran ; la scène est calculée à 1 / 0,87 / 0,76 / 0,68 / 0,60 puis agrandie aux bords raffermis (`FC.remontee`).
+  Plus de retour à la pleine définition « au repos » (il coûtait la cadence, et réallouait toutes les cibles).
+- Juge `QUALITE` : descend au-delà de 36 ms de médiane, toutes les 2 s ; départ à 0,76 sur écran tactile ; muet tant que l'affiche couvre la scène.
+- Foule d'Armageddon : `FC.estVerre` (la forme de verre était refabriquée pour chaque pièce à chaque image) ; boîtes à 44 triangles (`G.simple`),
+  mêmes tirages que les fines.
+- Ombre portée : une image sur trois quand rien ne bouge.

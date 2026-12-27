@@ -502,7 +502,8 @@
     const dt = Math.min(0.25, Math.max(0, (t - avant) / 1000)); avant = t;
     if (!J.m || document.hidden) return;
     // l'affiche couvre tout : la scène n'est retracée que de loin en loin (le monde, lui, attend)
-    if (FC.accueil && FC.accueil.couvert()) { if ((sousAffiche += dt) > 0.4) { sousAffiche = 0; J.s.dessiner(1, dt); } return; }
+    const couvert = !!(FC.accueil && FC.accueil.couvert()); J.s.sansJuge = couvert; /* l'affiche retrace de loin en loin : ces images-là ne disent rien de la tablette */
+    if (couvert) { if ((sousAffiche += dt) > 0.4) { sousAffiche = 0; J.s.dessiner(1, dt); } return; }
     // à minuteur : tant qu'on tient une commande, le monde avance au quart (l'horloge aussi) ; un livre ouvert l'arrête
     const vit = pause || document.querySelector('.fc-voile, .fc-tir-voile') ? 0 : vite ? 8 : grosRalenti > 0 ? 0.3 : Math.min(ralenti ? 0.25 : 1, J.m.minuteur != null && J.M.tenu() ? 0.25 : 1);
     acc += dt * vit; temps += dt;
@@ -515,7 +516,7 @@
     }
     if (acc > PAS * 2) acc = PAS * 2;          // trop lent : le temps du jeu ralentit plutôt que de s'emballer
     if (rearmer && temps >= rearmer) { rearmer = 0; J.M.pret(!plusDeTirs()); }
-    suivre(dt); majRepos(dt); majChrono(); if (J.effetsArmes) { if (J.m.angle != null) { J.effetsArmes.tourner(J.m.angle - angleVu, J.m.plateau); angleVu = J.m.angle; } J.effetsArmes.maj(dt * Math.min(1, vit)); }
+    suivre(dt); majVif(dt); majChrono(); if (J.effetsArmes) { if (J.m.angle != null) { J.effetsArmes.tourner(J.m.angle - angleVu, J.m.plateau); angleVu = J.m.angle; } J.effetsArmes.maj(dt * Math.min(1, vit)); }
     if (grosRalenti > 0) grosRalenti -= dt;
     let fait = false;
     J.s.avantRendu = () => { fait = true; J.M.maj(dt * (ralenti ? 0.35 : 1), temps); };
@@ -558,13 +559,13 @@
     J.m.arme(J.M.arme, { inclinaison: J.M.valeurs.inclinaison });
     if (J.m.e.armes && avant !== J.m.e.armes[J.M.arme]) { J.M.appui = false; J.M.recul(); } // un appui bref tire toujours un coup, même pendant le rechargement
   }
-  /* netteté : tant que rien ne casse, l'image est rendue à la pleine définition ; on ne réduit que pendant les grandes casses */
-  let agite = 0, sage = 1;
-  function majRepos(dt) {
-    if (!J.s.aRepos) return;
-    let n = 0; for (const o of J.m.objets) if (!o.fixe && !o.dort && !o.temoin && Math.hypot(o.vx || 0, o.vy || 0, o.vz || 0) > 0.8 && ++n > 6) break;
-    if (n > 6 || (J.m.substances && J.m.substances.n > 60)) { agite += dt; sage = 0; } else { sage += dt; agite = 0; }
-    if (agite > 0.12) J.s.aRepos(false); else if (sage > 0.7) J.s.aRepos(true);
+  /* quelque chose bouge-t-il pour de bon ? (une commande tenue, des pièces lancées, de la matière en l'air) : sinon l'ombre portée
+     n'est refaite qu'une image sur trois */
+  let sage = 0;
+  function majVif(dt) {
+    let n = J.M.tenu() || J.M.gachette || J.M.appui || (J.m.substances && J.m.substances.n > 0) ? 1 : 0;
+    if (!n) for (const o of J.m.objets) if (!o.fixe && !o.dort && !o.temoin && Math.hypot(o.vx || 0, o.vy || 0, o.vz || 0) > 0.15) { n = 1; break; }
+    sage = n ? 0 : sage + dt; J.s.vif = sage < 0.7;
   }
   let sonAllume = false;
   function allumerSon() { if (sonAllume) return; sonAllume = true; FC.son.allumer(lire('son', true)); }

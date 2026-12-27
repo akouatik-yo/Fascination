@@ -56,12 +56,12 @@
     const sc = new T.Scene(), cam = new T.PerspectiveCamera(34, 1.6, 2, 600);
     cam.position.set(0, HC, 0);
     M = { sc, cam, oiseaux: [], dir: 1, cq: -.15, vague: 1, dispute: 2, alerte: 9, curieux: 2.5, touffes: null };
-    const fond = new T.Mesh(new T.PlaneGeometry(2, 2), new T.ShaderMaterial({ depthWrite: false, depthTest: false,
+    const fond = new T.Mesh(new T.PlaneGeometry(2, 2), new T.ShaderMaterial({ depthWrite: false,
       uniforms: { map: { value: tex(I.pre) }, c: { value: new T.Vector4(0, 0, 1, 1) } },
-      vertexShader: `varying vec2 v; uniform vec4 c; void main(){ v=c.xy+vec2(uv.x,1.-uv.y)*c.zw; gl_Position=vec4(position.xy,0.,1.); }`,
+      vertexShader: `varying vec2 v; uniform vec4 c; void main(){ v=c.xy+vec2(uv.x,1.-uv.y)*c.zw; gl_Position=vec4(position.xy,.999999,1.); }`,
       fragmentShader: `uniform sampler2D map; varying vec2 v; void main(){ gl_FragColor=texture2D(map,v); }` }));
-    fond.frustumCulled = false; fond.renderOrder = -5; sc.add(fond); M.fond = fond;
-    M.troupe = ET.creer(T, tex(I.etourneau), 220); M.troupe.maillages.forEach(m => sc.add(m));
+    fond.frustumCulled = false; fond.renderOrder = 5; sc.add(fond); M.fond = fond;
+    M.troupe = ET.creer(T, tex(I.etourneau), 220); M.troupe.maillages.forEach(m => { m.renderOrder = .5; sc.add(m); });
     const u = M.troupe.uniforms; u.soleil.value.set(.75, .5, .35); u.lumiere.value.set(1.2, 1.05, .88); u.ciel.value.set(.74, .82, 1);
     u.eclat.value = 1; u.brume.value.set(.78, .72, .68); u.brumeL.value = .38; u.lisere.value = .7;
     const touffes = tex(I.touffes);
@@ -69,8 +69,9 @@
     const herbe = lot(sc, touffes, 1500, { ordre: 0, frag: `uniform sampler2D map; varying vec2 v; varying float a;
       void main(){ vec4 t=texture2D(map,v); if(t.a<.4) discard; vec3 c=t.rgb*vec3(.72,.82,.55); c=mix(c,vec3(.45,.48,.3),1.-a); gl_FragColor=vec4(c,smoothstep(.2,.8,t.a)); }` });
     const mh = sc.children[sc.children.length-1].material; mh.transparent = false; mh.depthWrite = true; mh.alphaToCoverage = true;
-    M.herbe = herbe; planter();
+    M.herbe = herbe; M.maillages = { herbe: sc.children[sc.children.length-1], fond }; planter();
     M.ombres = lot(sc, null, 260, { ordre: 1, frag: `varying vec2 v; varying float a; void main(){ float d=length(v*2.-1.); gl_FragColor=vec4(.02,.05,.02,a*(1.-smoothstep(.2,1.,d))); }` });
+    M.maillages.ombres = sc.children[sc.children.length-1];
     const toile = document.createElement('canvas'); toile.width = 96; toile.height = 96;
     const c = toile.getContext('2d'); c.lineCap = 'round';
     for (const [w, col] of [[11, '#8a4a3c'], [8, '#c47a66'], [2.5, '#e3a48f']]) { c.strokeStyle = col; c.lineWidth = w; c.beginPath(); c.moveTo(48, 8); c.bezierCurveTo(20, 30, 78, 52, 44, 86); c.stroke(); }
@@ -86,13 +87,16 @@
     const dans = (x, z) => ((x - f.x)/(f.rx*1.05))**2 + ((z - f.z)/(f.rz*1.05))**2 < 1;
     const brins = [];
     for (let i = 0; i < 850; i++) { const d = 25 + 85*Math.pow(G(), 1.6), x = (G()*2 - 1)*d*.72, z = -d; if (!dans(x, z)) brins.push([x, z, d, G()]); }
-    brins.sort((a, b) => a[1] - b[1]);
+    brins.sort((a, b) => a[1] - b[1]);          // l'ordre des tirages ne change pas
+    const tas = [];
     for (const [x, z, d, q] of brins) {
       const liste = q < .9 ? VERTES : q < .95 ? DOREES : q < .985 ? TREFLE : [FEUILLE];
-      h.debout(liste[Math.floor(G()*liste.length)], x, -.12, z, (q < .9 ? .45 : .6) + G()*G()*.7, (G() - .5)*.2, 1 - doux((d - 45)/80)*.6);
+      tas.push([liste[Math.floor(G()*liste.length)], x, -.12, z, (q < .9 ? .45 : .6) + G()*G()*.7, (G() - .5)*.2, 1 - doux((d - 45)/80)*.6]);
     }
     // au tout premier plan, là où vient le curieux
     for (let i = 0; i < 46; i++) { const d = 14 + G()*1.2, x = (i/45*2 - 1)*d*.72 + (G() - .5); h.debout(VERTES[i % 4], x, HC - (1.06 - ecran.vh)*d/F - .2, -d, .9 + G()*G()*1.5, (G() - .5)*.3, 1); }
+    // du plus proche au plus lointain : ce qui est caché n'est plus peint (même image, la profondeur décide)
+    for (let i = tas.length - 1; i >= 0; i--) h.debout(...tas[i]);
     h.fin(); M.asp = ecran.asp;
   }
   // q : place en largeur, -1..1 à l'écran ; la profondeur est tirée au sort, hors de la flaque
@@ -250,7 +254,7 @@
   }
 
   function rendre(r) {
-    if (!M) return;
+    if (!M || !M.pret) return;
     mesurer();
     const c = M.cam;
     c.aspect = ecran.asp; c.setViewOffset(ecran.l, ecran.h, 0, ecran.h*(.5 - ecran.vh), ecran.l, ecran.h); c.updateProjectionMatrix(); c.updateMatrixWorld();
@@ -259,7 +263,7 @@
     const O = M.ombres, V = M.vers; O.debut(); V.debut(); M.troupe.debut();
     const tout = b => {
       const o = b.o, px = o.taille*2.1*F*ecran.h/-o.z;
-      M.troupe.ecrire(o, px < 95);
+      M.troupe.ecrire(o, px < 58 ? 2 : px < 95 ? 1 : 0);
       if (o.y < 6 && o.y > -.1 && o.z < -16) { const k = 1 - Math.max(0, o.y)/6; O.plat(o.x + .1 - o.y*.5, o.z, 1.25*o.taille, .85*o.taille, .55*k); }
       if (b.ver > 0) { const bx = .97, by = 1.66; V.debout([0,0,96,96], o.x + Math.cos(o.lacet)*bx*o.taille, o.y + by*o.taille - .6, o.z - Math.sin(o.lacet)*bx*o.taille + .25, .75, Math.sin(temps*11 + b.g*9)*.3); }
     };
@@ -303,7 +307,7 @@
   }
   function charger() {
     const noms = ['etourneau','pre','touffes'];
-    return pret || (pret = Promise.all(noms.map(n => MU.image('images/' + n + '.webp'))).then(im => { construire(Object.fromEntries(noms.map((n, i) => [n, im[i]]))); return M; }));
+    return pret || (pret = Promise.all(noms.map(n => MU.image('images/' + n + '.webp'))).then(im => { construire(Object.fromEntries(noms.map((n, i) => [n, im[i]]))); return MU.preparer([[M.sc, M.cam]]).then(() => { M.pret = true; return M; }); }));
   }
   MU.lieux.pre = {
     titre: "Le pré d'automne",

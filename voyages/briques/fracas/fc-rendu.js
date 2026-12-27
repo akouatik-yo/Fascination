@@ -1,5 +1,5 @@
 /* Fracas · la scène : ombre portée → image opaque encrée (4 échantillons) → champ de matières (eau, feu, fumée, vapeur) → tirage à l'écran
-   (traits intérieurs, feu, chaleur qui tremble) → flaques, verres, arcs, onomatopées → eau et fumée par-dessus → papier.
+   (traits intérieurs, feu, chaleur qui tremble) → flaques, verres, arcs, onomatopées → eau et fumée par-dessus → papier → agrandissement net (l’image est calculée à la définition que la tablette tient).
    FC.scene(canvas, { qualite: 0..2, garder }) → s. Aucune réaction n'est décidée ici : on montre l'état du monde. */
 (function (R) {
 'use strict';
@@ -80,7 +80,7 @@ FC.scene = function (canvas, o) {
   const gl = rendu.getContext(); const flottant = !!(gl.getExtension('EXT_color_buffer_float') || gl.getExtension('EXT_color_buffer_half_float')); gl.getExtension('OES_texture_float_linear');
   const s = { rendu, scene3D: new T.Scene(), voiles: new T.Scene(), camera3D: new T.PerspectiveCamera(27, 1.6, 0.4, 60), qualite: o.qualite == null ? 1 : o.qualite, temps: 0 };
   const camQ0 = new T.Camera(), sc = s.scene3D, vo = s.voiles, cam = s.camera3D; for (const c of [sc, vo]) c.matrixWorldAutoUpdate = true;
-  const lissage = FC.lissage(rendu, camQ0); s.lissage = true; let L = 1280, H = 800, dpr = 1, W = 0, h2 = 0, M = null, champ = null, champ2 = null; const marge = { haut: 0, bas: 0, gauche: 0, droite: 0 };
+  const lissage = FC.lissage(rendu, camQ0), remontee = FC.remontee(rendu, camQ0); s.lissage = true; s.essai = {}; /* réglages forcés par la page de mesure */ let L = 1280, H = 800, dpr = 1, W = 0, h2 = 0, M = null, champ = null, champ2 = null; const marge = { haut: 0, bas: 0, gauche: 0, droite: 0 };
   /* ombre */
   const oc = new T.OrthographicCamera(-7.5, 7.5, 6.5, -5.5, 1, 34); let RO = null; const no = s.qualite > 0 ? 1536 : 1024;
   RO = new T.WebGLRenderTarget(no, no, { depthBuffer: true, magFilter: T.NearestFilter, minFilter: T.NearestFilter }); RO.depthTexture = new T.DepthTexture(no, no, T.UnsignedIntType); RO.depthTexture.format = T.DepthFormat; U.uOmb.value = RO.depthTexture; U.uOmbOn.value = 1;
@@ -95,14 +95,18 @@ FC.scene = function (canvas, o) {
 
   let palier = 0; const vPup = new T.Vector3();
   s.taille = function (l, h, d) { L = l || canvas.clientWidth || 1280; H = h || canvas.clientHeight || 800; dpr = d || Math.min(R.devicePixelRatio || 1, [1.25, 2, 2][s.qualite]); const pmax = [1.0e6, o.points || 2.1e6, 3.2e6][s.qualite], a = L * H * dpr * dpr; if (a > pmax) dpr *= Math.sqrt(pmax / a); W = Math.round(L * dpr); h2 = Math.round(H * dpr); s._neuf = true; };
+  /* la toile reste à la taille réelle de l'écran ; seul le calcul se fait plus petit, selon ce que la tablette tient (palier 0 à 4), puis
+     l'image est agrandie aux bords nets (FC.remontee). Aucune remontée en pleine définition « au repos » : c'est elle qui coûtait la cadence. */
+  const KP = [1, 0.87, 0.76, 0.68, 0.60]; let W0 = 0, H0 = 0;
   function tailler() {
-    s._neuf = false; U.uLeger.value = (palier || 0) > 1 ? 1 : 0; const kp = s.repos ? 1 : [1, 0.88, 0.80, 0.70][palier || 0]; /* à l'arrêt (on vise, on réfléchit) : la pleine définition */ W = Math.round(L * dpr * kp); h2 = Math.round(H * dpr * kp); rendu.setPixelRatio(1); rendu.setSize(W, h2, false); if (M) { M.dispose(); champ.dispose(); champ2.dispose(); }
-    M = new T.WebGLRenderTarget(W, h2, { samples: FC.diag.points ? 0 : s.qualite > 0 && (s.repos || (palier || 0) < 2) ? 4 : 2, depthBuffer: true, type: T.UnsignedByteType, generateMipmaps: false, minFilter: T.LinearFilter }); M.depthTexture = new T.DepthTexture(W, h2, T.UnsignedIntType); M.depthTexture.format = T.DepthFormat; UE.uImg.value = M.texture; UE.uProf.value = M.depthTexture;
+    const pa = palier || 0, es = s.essai; s._neuf = false; U.uLeger.value = pa > 2 ? 1 : 0; W0 = Math.round(L * dpr); H0 = Math.round(H * dpr); const kp = es.k || KP[pa];
+    W = Math.round(W0 * kp); h2 = Math.round(H0 * kp); if (canvas.width !== W0 || canvas.height !== H0) { rendu.setPixelRatio(1); rendu.setSize(W0, H0, false); } if (M) { M.dispose(); champ.dispose(); champ2.dispose(); }
+    M = new T.WebGLRenderTarget(W, h2, { samples: FC.diag.points ? 0 : es.ech != null ? es.ech : s.qualite > 0 && pa < 3 ? 4 : 2, depthBuffer: true, type: T.UnsignedByteType, generateMipmaps: false, minFilter: T.LinearFilter }); M.depthTexture = new T.DepthTexture(W, h2, T.UnsignedIntType); M.depthTexture.format = T.DepthFormat; UE.uImg.value = M.texture; UE.uProf.value = M.depthTexture;
     const f = () => new T.WebGLRenderTarget(Math.ceil(W / 2), Math.ceil(h2 / 2), { depthBuffer: false, type: flottant ? T.HalfFloatType : T.UnsignedByteType, minFilter: T.LinearFilter, magFilter: T.LinearFilter }); champ = f(); champ2 = f(); UE.uCh.value = champ.texture; UE.uCh2.value = champ2.texture;
-    U.uRes.value.set(W, h2); U.uPx.value = Math.max(0.5, W / L * Math.min(1.25, Math.max(0.5, Math.min(L / 1280, H / 700)))); s.pixels = [W, h2];
+    if (W === W0) remontee.jeter();
+    U.uRes.value.set(W, h2); U.uPx.value = Math.max(0.5, W / L * Math.min(1.25, Math.max(0.5, Math.min(L / 1280, H / 700)))); s.pixels = [W, h2]; s.toile = [W0, H0];
   }
   s.marge = function (m) { Object.assign(marge, m || {}); };
-  s.repos = false; s.aRepos = function (b) { b = !!b; if (b === s.repos) return; s.repos = b; if (palier) s._neuf = true; };
 
   /* ── caméra : le niveau tient dans la zone libre ; plans doux, secousses ── */
   const vue = { x: 0, y: 1.75, z: 0, l: 9.4, h: 5.0, lacet: 0, tangage: 0.085, zoom: 1 }, but = Object.assign({}, vue), regard = new T.Vector3(); let secousse = 0, coupe = true, derive = 0;
@@ -159,19 +163,22 @@ FC.scene = function (canvas, o) {
     if (s.finPlan && s.temps > s.finPlan) s.revenir(); s.temps += dt; U.uT.value = s.temps % 1000; placer(dt); placerRef(); if (s.avantRendu) s.avantRendu(dt);
     if (s.m && FC.suivreMonde) FC.suivreMonde(s, s.m, alpha == null ? 1 : alpha, dt); if (s.foule) s.foule.fin(); if (s.effets) s.effets.maj(dt, alpha); if (s.fondDecor && s.fondDecor.maj) s.fondDecor.maj(s.temps, dt); eclairer(dt);
     { if (!s.pupitre || !s.pupitre.parent) s.pupitre = sc.getObjectByName('machine-pupitre'); const p = s.pupitre; UE.uAvant.value = p && p.visible ? -vPup.setFromMatrixPosition(p.matrixWorld).applyMatrix4(cam.matrixWorldInverse).z * 1.10 : 0; }
-    if (s.aveugle) return; if (s.juge) s.juge.image(); rendu.info.reset(); const mes = mesurerDebut();
+    if (s.aveugle) return; if (s.juge && !s.sansJuge) s.juge.image(); rendu.info.reset(); const mes = mesurerDebut();
     /* ombre */
     const so = U.uSol.value; oc.position.set(so.x * 16, so.y * 16 + 1, so.z * 16 - 0.5); oc.lookAt(0, 1, -0.5); oc.updateMatrixWorld(true); oc.layers.set(0); cam.layers.enable(2);
     /* la matrice de lecture ne change QU'AVEC la carte : une page qui recadre l'ombre (La Maison Patatras) lisait sinon, une image sur deux en allégé, la carte d'hier avec un autre cadrage, et un tiers de l'image clignotait à 30 Hz */
-    if ((palier < 2 || s.ombreChaque || (s.tour & 1) || ombreNeuve) && !(FC.diag.fige && s.tour > 90)) { ombreNeuve = false; U.uOmbM.value.multiplyMatrices(oc.projectionMatrix, oc.matrixWorldInverse); sc.overrideMaterial = FC.materiauOmbre(); rendu.setRenderTarget(RO); rendu.clear(); rendu.render(sc, oc); sc.overrideMaterial = null; }
+    /* l'ombre n'est refaite à chaque image que si quelque chose bouge pour de bon ; sinon une sur trois (les témoins qui respirent) */
+    const cad = s.vif === false ? 3 : palier > 2 ? 2 : 1;
+    if ((ombreNeuve || s.ombreChaque || s.tour % cad === 0) && !s.essai.sansOmbre && !(FC.diag.fige && s.tour > 90)) { ombreNeuve = false; U.uOmbM.value.multiplyMatrices(oc.projectionMatrix, oc.matrixWorldInverse); sc.overrideMaterial = FC.materiauOmbre(); rendu.setRenderTarget(RO); rendu.clear(); rendu.render(sc, oc); sc.overrideMaterial = null; gl.invalidateFramebuffer(gl.FRAMEBUFFER, [gl.COLOR_ATTACHMENT0]); /* seule la profondeur sert */ }
     /* image opaque */
     rendu.setRenderTarget(M); rendu.setClearColor(0x1a1420, 1); rendu.clear(); rendu.render(sc, cam);
     /* champs */
     rendu.setClearColor(0, 0); rendu.setRenderTarget(champ); rendu.clear(); if (s.effets) s.effets.rendreChamp(rendu, cam, champ, champ2);
     /* écran */
-    const li = s.lissage && !FC.diag.lisse ? lissage.cible(W, h2) : null; rendu.setRenderTarget(li); rendu.setClearColor(0x1a1420, 1); rendu.clear(); rendu.render(tirage, camQ); rendu.render(vo, cam); rendu.render(dessus, camQ); if (s.effets) rendu.render(s.effets.devant, cam);
+    const petit = W !== W0, fin = petit ? remontee.cible(W, h2) : null, li = s.lissage && !FC.diag.lisse && !s.essai.sansLissage ? lissage.cible(W, h2) : null; rendu.setRenderTarget(li || fin); rendu.setClearColor(0x1a1420, 1); rendu.clear(); rendu.render(tirage, camQ); rendu.render(vo, cam); rendu.render(dessus, camQ); if (s.effets) rendu.render(s.effets.devant, cam);
     /* lissage des bords, puis l'écran */
-    if (li) { rendu.setRenderTarget(null); lissage.rendre(); }
+    if (li) { gl.invalidateFramebuffer(gl.FRAMEBUFFER, [gl.DEPTH_ATTACHMENT]); rendu.setRenderTarget(fin); lissage.rendre(); }
+    if (petit) { rendu.setRenderTarget(null); remontee.net.value = s.essai.brut ? 0 : 0.6; remontee.rendre(); }
     mesurerFin(mes); const i = rendu.info.render; s.mesures.gpu = gpuMs; s.mesures.palier = palier; s.mesures.appels = i.calls; s.mesures.triangles = i.triangles; s.mesures.cpu = performance.now() - t0;
   };
   /* compile tout sans figer (KHR_parallel_shader_compile) : promesse. Une petite scène porte un exemplaire de chaque matériau, y compris ceux qui n'apparaissent qu'en cours de partie. */
@@ -181,7 +188,7 @@ FC.scene = function (canvas, o) {
     try {
       if (s.m) s.dessiner(1, 0); if (!M) { if (!W) s.taille(); tailler(); }
       const z = new T.Scene(), geo = new T.PlaneGeometry(0.01, 0.01), mats = [...FC.materiaux(), FC.encre('#ffffff'), ...(FC.materiauxMonde ? FC.materiauxMonde() : []), flaque.material]; for (const m of mats) { const x = new T.Mesh(geo, m); x.frustumCulled = false; z.add(x); }
-      const li = s.lissage ? lissage.cible(W, h2) : null, l = [[sc, cam, M], [sc, cam, RO, FC.materiauOmbre()], [vo, cam, li], [z, cam, M], [tirage, camQ, li], [dessus, camQ, li], [lissage.scene, camQ, null]]; if (s.effets) l.push([s.effets.scChamp, cam, champ], [s.effets.devant, cam, li]);
+      const li = s.lissage ? lissage.cible(W, h2) : null, l = [[sc, cam, M], [sc, cam, RO, FC.materiauOmbre()], [vo, cam, li], [z, cam, M], [tirage, camQ, li], [dessus, camQ, li], [lissage.scene, camQ, null], [remontee.scene, camQ, null]]; if (s.effets) l.push([s.effets.scChamp, cam, champ], [s.effets.devant, cam, li]);
       await FC.chauffer(rendu, l, suivi); geo.dispose();
     } finally { if (!--enChauffe) s.aveugle = aveugleAvant; }
     s.prepare = rendu.info.programs ? rendu.info.programs.length : 0;
@@ -189,20 +196,22 @@ FC.scene = function (canvas, o) {
   /* ── qualité tenue par la charge réelle de la carte graphique (jamais par dt) : requête de durée si elle existe, sinon clôture GL ── */
   const ext = gl.getExtension('EXT_disjoint_timer_query_webgl2'), attentes = []; let gpuMs = 0, nGpu = 0, calme = 0; s.gpu = () => gpuMs;
   function noter(ms) { gpuMs = nGpu++ ? gpuMs + (ms - gpuMs) * 0.12 : ms; }
-  function mesurerDebut() { if (s.tour % 5 || attentes.length > 1) return null; if (ext) { const q = gl.createQuery(); gl.beginQuery(ext.TIME_ELAPSED_EXT, q); return { q }; } return { t: performance.now() }; }
+  function mesurerDebut() { if (Q || s.tour % 5 || attentes.length > 1) return null; /* avec le juge commun, rien à sonder */ if (ext) { const q = gl.createQuery(); gl.beginQuery(ext.TIME_ELAPSED_EXT, q); return { q }; } return { t: performance.now() }; }
   /* sans requête de durée : une clôture sondée toutes les 2 ms, à part des images (l'attendre d'une image à l'autre mesurerait l'écran, pas la carte) */
   function sonder(a) { const e = gl.clientWaitSync(a.f, 0, 0), ms = performance.now() - a.t; if (e === gl.TIMEOUT_EXPIRED && ms < 300) { setTimeout(() => sonder(a), 2); return; } gl.deleteSync(a.f); attentes.splice(attentes.indexOf(a), 1); if (e !== gl.WAIT_FAILED) noter(ms); }
   function mesurerFin(a) { if (a) { attentes.push(a); if (a.q) gl.endQuery(ext.TIME_ELAPSED_EXT); else { a.f = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0); if (a.f) { gl.flush(); setTimeout(() => sonder(a), 2); } else attentes.pop(); } }
     while (attentes.length && attentes[0].q) { const b = attentes[0]; if (!gl.getQueryParameter(b.q, gl.QUERY_RESULT_AVAILABLE)) break; if (!gl.getParameter(ext.GPU_DISJOINT_EXT)) noter(gl.getQueryParameter(b.q, gl.QUERY_RESULT) / 1e6); gl.deleteQuery(b.q); attentes.shift(); }
-    if (Q || s.auto === false || nGpu < 14) return; const seuil = 26; calme = gpuMs > seuil ? Math.min(calme, 0) - 1 : gpuMs < seuil * 0.42 ? Math.max(calme, 0) + 1 : 0; if (calme < -45 && palier < 3) { palier++; calme = 0; nGpu = 0; s._neuf = true; } else if (calme > 900 && palier > 0) { palier--; calme = -400; nGpu = 0; s._neuf = true; } }
+    if (Q || s.auto === false || nGpu < 14) return; const seuil = 26; calme = gpuMs > seuil ? Math.min(calme, 0) - 1 : gpuMs < seuil * 0.42 ? Math.max(calme, 0) + 1 : 0; if (calme < -45 && palier < 4) { palier++; calme = 0; nGpu = 0; s._neuf = true; } else if (calme > 900 && palier > 0) { palier--; calme = -400; nGpu = 0; s._neuf = true; } }
   s.palier = () => palier;
   /* le juge commun (brique `qualite`) quand la page le charge : baisse et remonte, mémoire par appareil. Sinon la mesure ci-dessus. s.qualiteMode('auto' | 'eco' | 'leger' | 'normal' | 'beau') */
-  const NIV = ['eco', 'leger', 'normal', 'beau'], poserPalier = (p) => { p = Math.max(0, Math.min(3, p)); if (p !== palier) { palier = p; s._neuf = true; } }; let mode = 'auto';
-  const Q = R.QUALITE && o.juge !== false ? R.QUALITE.creer({ niveaux: NIV, cle: o.cle || 'voyages-fracas', /* nette d'emblée (0,97 point par point sur la tablette), et deux mesures calmes suffisent pour monter : une ouverture ne doit pas laisser une image floue */ seuils: { medHaut: 0.0115 } /* ne monter que si l'image coule à plus de 45 par seconde, pas à 30 */, depart: 'normal', intervalle: 3, attenteMontee: 6, mode: 'auto', cible: 30, prudence: true, surChange: (n, d) => { if (mode === 'auto') poserPalier(3 - d.index + (d.echelle < 0.8 ? 1 : 0)); } }) : null; if (Q) poserPalier(3 - Q.index); s.juge = Q;
-  s.qualiteMode = function (m) { mode = m || 'auto'; if (Q) Q.mode(mode); s.auto = mode === 'auto'; poserPalier(mode === 'auto' ? (Q ? 3 - Q.index : palier) : 3 - NIV.indexOf(mode)); return mode; };
+  const NIV = ['mini', 'eco', 'leger', 'normal', 'beau'], PAL = NIV.length - 1, poserPalier = (p) => { p = Math.max(0, Math.min(PAL, p)); if (p !== palier) { palier = p; s._neuf = true; } }; let mode = 'auto';
+  /* jugé au temps : au-delà de 36 ms de médiane (ou 48 ms au 86e centile) on descend, toutes les 2 s ; on ne remonte que si l'image coule à plus de 45 par seconde.
+     Départ au milieu (0,76) sur écran tactile, en haut à la souris ; le niveau tenu 30 s est repris à la visite suivante. */
+  const Q = R.QUALITE && o.juge !== false ? R.QUALITE.creer({ niveaux: NIV, cle: o.cle || 'voyages-fracas-2', seuils: { med: 0.019, lent: 0.030, medHaut: 0.0115 }, depart: (R.navigator && R.navigator.maxTouchPoints) > 0 ? 'auto' : 'beau', intervalle: 2, attenteMontee: 8, echelleMin: 1, mode: 'auto', cible: 30, prudence: true, surChange: (n, d) => { if (mode === 'auto') poserPalier(PAL - d.index); } }) : null; if (Q) poserPalier(PAL - Q.index); s.juge = Q;
+  s.qualiteMode = function (m) { mode = m || 'auto'; if (Q) Q.mode(mode); s.auto = mode === 'auto'; poserPalier(mode === 'auto' ? (Q ? PAL - Q.index : palier) : PAL - NIV.indexOf(mode)); return mode; };
   /* fabrique les modèles d'un niveau un par un, en rendant la main entre deux (à appeler avant s.monde) : promesse ; suivi(fait, total) */
-  s.prechauffer = async function (n, suivi) { const l = [], vus = new Set(); const mettre = (type, o) => { const k = type + (o && o.taille ? o.taille.join() : '') + ((o && o.couleur) || ''); if (!vus.has(k)) { vus.add(k); l.push([type, o]); } }; for (const o of n.objets || []) { const f = Object.assign({}, FC.types[o.type], o); mettre(o.type, { taille: f.taille, matiere: f.matiere, forme: f.forme, couleur: o.couleur }); if (f.dedans && f.dedans.type) mettre(f.dedans.type, {}); } for (const t of n.temoins || []) { const id = t.id || t; if (FC.types[id]) mettre(id, { taille: { nain: [0.72, 1.5, 0.72], canard: [0.62, 0.62, 0.68], vautour: [0.85, 1.3, 0.85] }[id] }); } for (const k in n.munitions || {}) mettre(k, {}); let t0 = performance.now(), i = 0; for (const [type, o] of l) { try { FC.modele(type, o); } catch (e) { /* le repli servira */ } i++; if (performance.now() - t0 > 30) { if (suivi) suivi(i, l.length); await new Promise((r) => setTimeout(r, 0)); t0 = performance.now(); } } if (suivi) suivi(l.length, l.length); };
-  s.plein = plein; s.unif = unif; s.vo = vo; s.detruire = () => { lissage.jeter(); rendu.dispose(); };
+  s.prechauffer = async function (n, suivi) { const l = [], vus = new Set(); const mettre = (type, o) => { const k = type + (o && o.taille ? o.taille.join() : '') + ((o && o.couleur) || ''); if (!vus.has(k)) { vus.add(k); l.push([type, o]); } }; for (const o of n.objets || []) { const f = Object.assign({}, FC.types[o.type], o); mettre(o.type, { taille: f.taille, matiere: f.matiere, forme: f.forme, couleur: o.couleur }); if (f.dedans && f.dedans.type) mettre(f.dedans.type, {}); } for (const t of n.temoins || []) { const id = t.id || t; if (FC.types[id]) mettre(id, { taille: { nain: [0.72, 1.5, 0.72], canard: [0.62, 0.62, 0.68], vautour: [0.85, 1.3, 0.85] }[id] }); } for (const k in n.munitions || {}) mettre(k, {}); let t0 = performance.now(), i = 0; for (const [type, o] of l) { try { FC.modele(type, o); } catch (e) { /* le repli servira */ } i++; if (performance.now() - t0 > 12) { if (suivi) suivi(i, l.length); await new Promise((r) => setTimeout(r, 0)); t0 = performance.now(); } } if (suivi) suivi(l.length, l.length); };
+  s.plein = plein; s.unif = unif; s.vo = vo; s.detruire = () => { lissage.jeter(); remontee.jeter(); rendu.dispose(); };
   return s;
 };
 })(typeof window !== 'undefined' ? window : globalThis);

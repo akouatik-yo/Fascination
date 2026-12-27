@@ -465,6 +465,21 @@ ETUVE.monter = async (V, o) => {
   const surveiller = () => { let k = uCuit.value.toFixed(2) + (S.tenu ? S.tenu.id : ''); for (const p of S.liste) if (p !== S.tenu) k += '|' + p.pos.x.toFixed(1) + p.pos.y.toFixed(1) + p.pos.z.toFixed(1) + p.incl.toFixed(2) + p.chaud.value.toFixed(2) + (p.lot ? 1 : 0) + (p.ver || 0); if (k !== trace) { trace = k; V.perdreDecor(); } };
 
   S.scenes = [sc, scP, scB, scD, scV]; ETUVE.portee = 760;
+  /* tous les nuanceurs de l'étuve, et leurs variantes à deux faces du décor gardé, lancés ensemble et attendus sans bloquer : sinon chacun
+     se compilait d'un bloc à sa première apparition, sous les yeux (1,3 s d'arrêt sur la tablette). Les couches de verre avec. */
+  S.compiler = async () => {
+    if (!gl3.compileAsync) return;
+    const scenes = [...S.scenes]; for (const p of S.liste) for (const l of [p.lot, p.lotBas, p.lotHaut]) if (l && l.scene) scenes.push(l.scene);
+    const P = [], lancer = () => { for (const s of scenes) P.push(gl3.compileAsync(s, V.persp)); };
+    const av = gl3.getRenderTarget(); gl3.setRenderTarget((V.decorGarde && V.decorGarde.cible) || null);
+    try {
+      lancer();
+      const R_ = []; for (const s of [sc, scP, ...scenes.slice(S.scenes.length)]) s.traverse((q) => { if (q.isMesh) { R_.push([q, q.material]); q.material = enDouble(q.material); } });
+      try { for (const s of scenes) if (s !== scB && s !== scD && s !== scV) P.push(gl3.compileAsync(s, V.persp)); } finally { for (const [q, m] of R_) q.material = m; }
+      if (PC.verre.compiler) P.push(PC.verre.compiler(gl3));
+    } catch (e) { console.warn('étuve, nuanceurs', e.message); } finally { gl3.setRenderTarget(av); }
+    await Promise.race([Promise.all(P).catch(() => {}), new Promise((ok) => setTimeout(ok, 9000))]);
+  };
   /* vue de loin, pendant que la vue bouge : le contenu vient d'une vignette (PC.allege.vignettes), seules les vitres sont dessinées */
   S.cleLoin = () => (S.tenu || S.porte > .01 ? null : trace);
   S.peindreLoin = () => { const l = V.persp.layers.mask; contenus(() => true, false); gl3.render(scB, V.persp); V.persp.layers.mask = l; };

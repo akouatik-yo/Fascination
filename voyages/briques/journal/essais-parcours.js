@@ -199,7 +199,7 @@
     const MU = (lieu, nom, plus, o) => APPEL('murmuration', nom, Object.assign({ lieu }, o), plus);
     window.VOYAGES_PARCOURS.push({ titre: 'La murmuration', siModule: 'murmuration', modules: [
       { m: 'boutique', titre: 'La boutique', sansBilan: true, scenes: [ { op: 'entree', lieu: 'seuil', point: 'futur-murmurations', vers: { m: 'murmuration' }, nom: 'entrer par l’objet de la murmuration', cle: 'entree-murmuration', g: 'rien' } ] },
-      { m: 'murmuration', titre: 'La murmuration', verifAttente: true, son: true, sonGestes: [], scenes: [
+      { m: 'murmuration', titre: 'La murmuration', verifAttente: true, son: { s: 'button[aria-label=Son]' }, sonGestes: [], scenes: [
         MU('marais', 'le marais au couchant', { g: 'tout', repos: 14, qualites: true }), MU('marais', 'voler avec eux', { g: 'leger', repos: 14 }, { vol: true }),
         MU('plage', 'la plage', { repos: 10 }), MU('verger', 'le verger de juin', { repos: 10 }), MU('pre', 'le pré d’automne', { repos: 10 }),
         MU('marais', 'une journée entière', { g: 'rien', repos: 45 }, { journee: true }) ] } ] });

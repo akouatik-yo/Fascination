@@ -392,7 +392,7 @@
   }
   let voile = null;
   function rendre(r) {
-    if (!M) return;
+    if (!M || !M.pret) return;
     const l = MU.largeur || innerWidth, h = MU.hauteur || innerHeight;
     cadrer(l, h);
     const br = cadrage === 'branche', m = br ? M.branche : M.arbre;
@@ -477,7 +477,7 @@
 
   function charger() {
     const noms = ['etourneau','verger','flou','cerisier','feuillage','branche','objets','epouvantail','chapeau'];
-    return pret || (pret = Promise.all(noms.map(n => MU.image('images/' + n + '.webp'))).then(imgs => { construire(Object.fromEntries(noms.map((n, i) => [n, imgs[i]]))); return M; }));
+    return pret || (pret = Promise.all(noms.map(n => MU.image('images/' + n + '.webp'))).then(imgs => { construire(Object.fromEntries(noms.map((n, i) => [n, imgs[i]]))); return MU.preparer([[M.arbre.sc, M.arbre.cam], [M.branche.sc, M.branche.cam]]).then(() => { M.pret = true; return M; }); }));
   }
   MU.lieux.verger = {
     titre: 'Le verger',

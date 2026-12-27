@@ -3,10 +3,10 @@
 import fs from 'node:fs'; import path from 'node:path'; import { fileURLToPath } from 'node:url'; import { Script } from 'node:vm';
 const ICI = path.dirname(fileURLToPath(import.meta.url)), lire = (f) => fs.readFileSync(path.join(ICI, f), 'utf8');
 const sortie = path.resolve(process.argv[2] || path.join(ICI, 'murmuration-autonome.html'));
-const PREMIERS = ['mu-soie.js', 'mu-moteur.js', 'mu-etourneau.js'];
+const PREMIERS = ['../qualite/qualite.js', 'mu-soie.js', 'mu-moteur.js', 'mu-etourneau.js'];
 const tous = fs.readdirSync(ICI).filter((f) => /^mu-.*\.js$/.test(f) && !f.includes('preuve'));
 const FIN = ['../son/moteur-son.js', 'mu-sons.js', 'mu-vol.js', 'mu-journee.js', 'mu-faucon.js', 'mu-mesure.js'];
-const noms = [...PREMIERS.filter((f) => tous.includes(f)), ...tous.filter((f) => !PREMIERS.includes(f) && !FIN.includes(f)).sort(), ...FIN.filter((f) => fs.existsSync(path.join(ICI, f)))];
+const noms = [...PREMIERS.filter((f) => tous.includes(f) || f.startsWith('../')), ...tous.filter((f) => !PREMIERS.includes(f) && !FIN.includes(f)).sort(), ...FIN.filter((f) => fs.existsSync(path.join(ICI, f)))];
 const ecartes = [], scripts = [];
 for (const f of noms) { const s = lire(f); try { new Script(s, { filename: f }); scripts.push('/* ' + f + ' */\n' + s); } catch (e) { ecartes.push(f + ' : ' + e.message); } }
 const donnees = {};

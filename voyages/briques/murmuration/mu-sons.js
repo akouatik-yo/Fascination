@@ -122,7 +122,12 @@
     const horsLigne = !!o.contexte, alea = o.alea || Math.random;
     const reglage = { latence: 0.08, voix: 10, voixMin: 6, volume: 0.85, reverb: { niveau: 0.28, duree: 0.5, clarte: 0.35, envois: { pres: 0.15, moyen: 0.35, loin: 0.7 }, echos: [] } };
     const m = horsLigne ? racine.MOTEUR_SON.creer(Object.assign(reglage, { contexte: o.contexte })) : racine.MOTEUR_SON.page(reglage);
-    const pret = m.fabriquer(RECETTES);
+    /* fabriqués au premier allumage (muet au départ) : les calculer à l'ouverture arrêtait la page. Hors ligne (essais), tout de suite. */
+    let fabrique = null;
+    /* les bruits du marais d'abord : ce sont eux qu'on attend au premier appui */
+    const DABORD = ['appel', 'passageD', 'passageG', 'babil', 'envolPetit', 'envolMasse'];
+    const fabriquer = () => fabrique || (fabrique = m.fabriquer(Object.assign(Object.fromEntries(DABORD.filter((n) => RECETTES[n]).map((n) => [n, RECETTES[n]])), RECETTES)));
+    if (horsLigne) fabriquer();
     const maintenant = o.maintenant || (() => (horsLigne ? m.contexte().currentTime : racine.performance.now() / 1000));
     const oiseaux = new Map(), memoire = {};
     let allume = false, horloge = 0, lieu = null, vide = -9, imite = -9, reponses = [], attentes = {};
@@ -213,11 +218,12 @@
 
     function activer(oui) {
       allume = m.allumer(oui !== false);
+      if (allume) fabriquer();
       if (allume && !horsLigne && !horloge) horloge = racine.setInterval(battre, 125);
       if (!allume && horloge) { racine.clearInterval(horloge); horloge = 0; }
       return allume;
     }
-    return { moteur: m, pret, activer, basculer: () => activer(!allume), get actif() { return allume; }, entendre, battre, imiter, enveloppe, reste, duree, repertoire, mesures: () => m.mesures() };
+    return { moteur: m, get pret() { return fabriquer(); }, activer, basculer: () => activer(!allume), get actif() { return allume; }, entendre, battre, imiter, enveloppe, reste, duree, repertoire, mesures: () => m.mesures() };
   }
 
   const S = creer() || { activer: () => false, basculer: () => false, actif: false, imiter: () => null, enveloppe: () => 0, reste: () => 0, duree, mesures: () => null };

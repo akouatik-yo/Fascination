@@ -61,7 +61,7 @@ if (fautes.length) { console.error('Assemblage refusé :\n  ' + fautes.join('\n 
 const tete = '<!doctype html>\n<html lang="fr">\n<head>\n<meta charset="utf-8">\n<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">\n<meta name="theme-color" content="#1a1420">\n<title>Fracas</title>\n';
 const corps = '</head>\n<body>\n<canvas id="fc-toile"></canvas>\n';
 const fin = '<script>\'use strict\'; FC.jeu.demarrer();</script>\n</body>\n</html>\n';
-fs.writeFileSync(chemin('index.html'), tete + feuilles.map((f) => `<link rel="stylesheet" href="${f}">`).join('\n') + '\n' + corps + scripts.map((f) => `<script src="${f}"></script>`).join('\n') + '\n' + fin);
+fs.writeFileSync(chemin('index.html'), tete + feuilles.map((f) => `<link rel="stylesheet" href="${f}">`).join('\n') + '\n' + corps + scripts.filter((f) => f !== 'fc-mesure.js' /* la mesure : page autonome seulement, jamais dans l'application */).map((f) => `<script src="${f}"></script>`).join('\n') + '\n' + fin);
 const css = feuilles.map(lire).join('\n');
 const js = scripts.map((f) => '<script>\n' + lire(f).replace(/<\/script/gi, '<\\/script') + '\n</script>').join('\n');
 fs.writeFileSync(chemin('fracas-autonome.html'), tete + '<style>\n' + css + '\n</style>\n' + corps + js + '\n' + fin);

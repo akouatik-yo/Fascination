@@ -10,7 +10,10 @@ if (!T) return;
 
 /* ─── 1. trames : une image de seuils calculée (R hachures, V croisé, B points, A veines) et un bruit doux ─── */
 function hasard(g) { let s = g >>> 0; return () => { s = (s + 0x6D2B79F5) | 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
-FC.hasardRendu = hasard;
+/* les tirages des modèles (teinte d'une planche, variante d'un masque) : on peut les relire, pour refaire le même modèle en plus léger */
+const tirages = [];
+FC.hasardRendu = (g) => { let s = g >>> 0; const f = () => { s = (s + 0x6D2B79F5) | 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; f.lire = () => s; f.poser = (v) => { s = v; }; tirages.push(f); return f; };
+FC.graines = (v) => (v ? tirages.forEach((f, i) => { if (i < v.length) f.poser(v[i]); }) : tirages.map((f) => f.lire()));
 function texDonnees(d, n, mip) {
   const t = new T.DataTexture(d, n, n, T.RGBAFormat, T.UnsignedByteType);
   t.wrapS = t.wrapT = T.RepeatWrapping; t.magFilter = T.LinearFilter; t.minFilter = mip ? T.LinearMipmapLinearFilter : T.LinearFilter; t.generateMipmaps = !!mip; t.anisotropy = 4; t.needsUpdate = true; return t;
@@ -309,6 +312,25 @@ FC.lissage = function (rendu, camQ) {
   return { scene, cible(l, h) { if (!R0 || R0.width !== l || R0.height !== h) { if (R0) R0.dispose(); R0 = new T.WebGLRenderTarget(l, h, { depthBuffer: true, generateMipmaps: false, minFilter: T.LinearFilter, magFilter: T.LinearFilter }); u.uI.value = R0.texture; u.uT1.value.set(1 / l, 1 / h); } return R0; }, rendre() { rendu.render(scene, camQ); }, jeter() { if (R0) R0.dispose(); R0 = null; } };
 };
 
+/* ─── remontée nette : l'image calculée plus petite (définition ajustée à la tablette) est agrandie à la taille réelle de l'écran
+   avec les bords raffermis (bornés par leurs voisins : aucun liseré), au lieu de l'étirement flou du navigateur.
+   const u = FC.remontee(rendu, camQ) ; setRenderTarget(u.cible(l, h)) ; … ; setRenderTarget(null) ; u.rendre() */
+const F_REMONTE = `varying vec2 vU; uniform sampler2D uI; uniform vec2 uT1; uniform float uNet;
+void main(){
+  vec3 c = textureLod(uI, vU, 0.0).rgb;
+  if (uNet > 0.0) {
+    vec2 t = uT1 * 0.75;
+    vec3 n = textureLod(uI, vU + vec2(0.0, t.y), 0.0).rgb, s = textureLod(uI, vU - vec2(0.0, t.y), 0.0).rgb, e = textureLod(uI, vU + vec2(t.x, 0.0), 0.0).rgb, o = textureLod(uI, vU - vec2(t.x, 0.0), 0.0).rgb;
+    vec3 mn = min(c, min(min(n, s), min(e, o))), mx = max(c, max(max(n, s), max(e, o)));
+    c = clamp(c + (4.0 * c - n - s - e - o) * uNet, mn, mx);
+  }
+  gl_FragColor = vec4(c, 1.0);
+}`;
+FC.remontee = function (rendu, camQ) {
+  let R1 = null; const u = { uI: { value: null }, uT1: { value: new T.Vector2() }, uNet: { value: 0.6 } }, geo = new T.BufferGeometry(); geo.setAttribute('position', new T.Float32BufferAttribute([-1, -1, 0, 3, -1, 0, -1, 3, 0], 3));
+  const m = new T.Mesh(geo, new T.ShaderMaterial({ uniforms: u, vertexShader: 'varying vec2 vU; void main(){ vU = position.xy * 0.5 + 0.5; gl_Position = vec4(position.xy, 0.0, 1.0); }', fragmentShader: F_REMONTE, depthTest: false, depthWrite: false })), scene = new T.Scene(); m.frustumCulled = false; scene.add(m);
+  return { scene, net: u.uNet, cible(l, h) { if (!R1 || R1.width !== l || R1.height !== h) { if (R1) R1.dispose(); R1 = new T.WebGLRenderTarget(l, h, { depthBuffer: true, generateMipmaps: false, minFilter: T.LinearFilter, magFilter: T.LinearFilter }); u.uI.value = R1.texture; u.uT1.value.set(1 / l, 1 / h); } return R1; }, rendre() { rendu.render(scene, camQ); }, jeter() { if (R1) R1.dispose(); R1 = null; } };
+};
 /* image collée sur un objet, qui se déforme avec lui : FC.etiquette(texture, l, h) → Mesh (à placer avant FC.encrer) */
 let etiM = new Map(); FC.etiquette = function (tex, l, h, p, r) { let m = etiM.get(tex); if (!m) { m = new T.ShaderMaterial({ uniforms: FC.uniformes(Object.assign(etats(), { uImgE: { value: tex } })), vertexShader: `attribute vec3 aL; varying vec2 vT; varying vec3 vP, vNe; ${GL.deforme} void main(){ vT = uv; vec4 q = modelMatrix * vec4(deforme(position), 1.0); vP = q.xyz; vNe = mat3(modelMatrix) * normal; gl_Position = projectionMatrix * viewMatrix * q; gl_Position.z -= 0.0009 * gl_Position.w; }`, fragmentShader: `varying vec2 vT; varying vec3 vP, vNe; uniform sampler2D uImgE; uniform vec4 uE1, uE3; ${GL.commun} void main(){ vec4 t = texture2D(uImgE, vT); if (t.a < 0.5) discard; vec3 N = normalize(vNe); float om = ombrePortee(vP, N, 0.0), j = smoothstep(-0.03, 0.09, dot(N, uSol)) * om; vec3 lum = mix(uSolA, uCiel, 0.5) + uSolC * j * 0.52 + lueurs(vP, N, 0.5); vec3 c = t.rgb * lum * mix(1.0, 0.72, uE1.x); c = mix(c, vec3(0.08, 0.05, 0.05), max(uE3.z, uE1.y * 0.7)); gl_FragColor = vec4(c, 0.5); }`, side: T.FrontSide }); m.toneMapped = false; etiM.set(tex, m); }
   const g = new T.PlaneGeometry(l, h, 10, 6), P = g.attributes.position, M4 = new T.Matrix4().makeRotationY(r || 0); M4.setPosition(p[0], p[1], p[2]); g.applyMatrix4(M4); const x = new T.Mesh(g, m); x.userData.garder = true; x.onBeforeRender = pousser; x.userData.etat = NEUTRE; return x; };
@@ -386,9 +408,21 @@ function indexer(g) {
 /* ─── 6. formes rondes (FC.geo) : toutes portent aH (hachures le long de la forme, en mètres) et aF (numéro de facette) ─── */
 const G = FC.geo = {};
 function faire(p, n, h, f, i) { const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(p, 3)); g.setAttribute('normal', new T.Float32BufferAttribute(n, 3)); g.setAttribute('aH', new T.Float32BufferAttribute(h, 2)); g.setAttribute('aF', new T.Float32BufferAttribute(f, 1)); if (i) g.setIndex(i); return g; }
+/* la même boîte pour les pièces en foule : six faces, douze chanfreins, huit coins (44 triangles au lieu de 108), mêmes normales aux raccords */
+function chanfrein(l, h, p, r) {
+  const D = [l / 2, h / 2, p / 2], P = [], N = [], H = [], F = [], I = [];
+  const som = (q, axe, sg, face) => { const n = [0, 0, 0]; n[axe] = sg; P.push(q[0], q[1], q[2]); N.push(n[0], n[1], n[2]); const ax = face >> 1, X = ax === 0 ? q[2] : q[0], Y = ax === 1 ? q[2] : q[1]; H.push(l > h || ax === 1 ? X : Y, l > h || ax === 1 ? Y : X); F.push(face + 1); return P.length / 3 - 1; };
+  const pt = (sx, sy, sz, axe) => [sx, sy, sz].map((s, i) => s * (i === axe ? D[i] : D[i] - r));   // sommet du rectangle de la face « axe »
+  const tri = (a, b, c) => { const v = (i) => [P[i * 3], P[i * 3 + 1], P[i * 3 + 2]], A = v(a), B = v(b), C = v(c), u = [0, 1, 2].map((i) => B[i] - A[i]), w = [0, 1, 2].map((i) => C[i] - A[i]), x = u[1] * w[2] - u[2] * w[1], y = u[2] * w[0] - u[0] * w[2], z = u[0] * w[1] - u[1] * w[0]; if (x * (A[0] + B[0] + C[0]) + y * (A[1] + B[1] + C[1]) + z * (A[2] + B[2] + C[2]) >= 0) I.push(a, b, c); else I.push(a, c, b); };
+  const quad = (a, b, c, d) => { tri(a, b, c); tri(a, c, d); };
+  for (let ax = 0; ax < 3; ax++) for (const s of [-1, 1]) { const u = (ax + 1) % 3, v = (ax + 2) % 3, coin = (su, sv) => { const t = [0, 0, 0]; t[ax] = s; t[u] = su; t[v] = sv; return som(pt(t[0], t[1], t[2], ax), ax, s, ax * 2 + (s > 0 ? 1 : 0)); }; quad(coin(-1, -1), coin(1, -1), coin(1, 1), coin(-1, 1)); }
+  for (let ax = 0; ax < 3; ax++) { const u = (ax + 1) % 3, v = (ax + 2) % 3; for (const su of [-1, 1]) for (const sv of [-1, 1]) { const face = u * 2 + (su > 0 ? 1 : 0), coin = (long, axe) => { const t = [0, 0, 0]; t[ax] = long; t[u] = su; t[v] = sv; return som(pt(t[0], t[1], t[2], axe), axe, t[axe], face); }; quad(coin(-1, u), coin(1, u), coin(1, v), coin(-1, v)); } }
+  for (const sx of [-1, 1]) for (const sy of [-1, 1]) for (const sz of [-1, 1]) { const s = [sx, sy, sz]; tri(...[0, 1, 2].map((axe) => som(pt(sx, sy, sz, axe), axe, s[axe], sx > 0 ? 1 : 0))); }
+  return faire(P, N, H, F, I);
+}
 /* boîte aux arêtes arrondies : r = rayon, seg = découpes du plat (pour ce qui se déforme) */
 G.boite = function (l, h, p, r, seg) {
-  r = Math.min(r == null ? 0.03 : r, Math.min(l, h, p) * 0.49); seg = seg || 1; const D = [l / 2, h / 2, p / 2], P = [], N = [], H = [], F = [], I = [];
+  r = Math.min(r == null ? 0.03 : r, Math.min(l, h, p) * 0.49); if (G.simple && r <= 0.045) return chanfrein(l, h, p, r); seg = G.simple ? 1 : seg || 1; const D = [l / 2, h / 2, p / 2], P = [], N = [], H = [], F = [], I = [];
   const pas = (d) => { const a = d - r, fin = r > 0.045, t = fin ? [-d, -a - r * 0.42, -a] : [-d, -a]; for (let i = 1; i < seg; i++) t.push(-a + 2 * a * i / seg); if (fin) t.push(a, a + r * 0.42, d); else t.push(a, d); return t; };
   for (let ax = 0; ax < 3; ax++) for (const s of [-1, 1]) { const u = (ax + 1) % 3, v = (ax + 2) % 3, U1 = pas(D[u]), V1 = pas(D[v]), b = P.length / 3;
     for (const y of V1) for (const x of U1) { const q = [0, 0, 0]; q[ax] = s * D[ax]; q[u] = x; q[v] = y; const c = q.map((e, i) => Math.max(-(D[i] - r), Math.min(D[i] - r, e))); const d = q.map((e, i) => e - c[i]), L = Math.hypot(...d) || 1; for (let i = 0; i < 3; i++) { P.push(c[i] + d[i] / L * r); N.push(d[i] / L); } const X = ax === 1 ? q[0] : ax === 0 ? q[2] : q[0], Y = ax === 1 ? q[2] : q[1]; H.push(l > h || ax === 1 ? X : Y, l > h || ax === 1 ? Y : X); F.push(ax * 2 + (s > 0 ? 1 : 0) + 1); }
@@ -463,7 +497,7 @@ G.engrenage = function (r, d, hd, ep, trou, bras) {
   if (bras) { const r1 = r * 0.36, r2 = r * 0.80; for (let i = 0; i < bras; i++) { const a = i / bras * Math.PI * 2, e = Math.PI / bras; const h = new T.Path(), d1 = e - 0.16 * r / r1 * 0.5, d2 = e - 0.10; h.absarc(0, 0, r2, a - d2, a + d2, false); h.absarc(0, 0, r1, a + d1, a - d1, true); h.closePath(); s.holes.push(h); } }
   return G.plaque(s, ep, Math.min(0.012, ep * 0.2), 10);
 };
-G.rivet = (r) => G.tour([[r, 0], [r * 0.92, r * 0.34], [r * 0.6, r * 0.62], [0, r * 0.74]], 10, 0);
+G.rivet = (r) => G.tour([[r, 0], [r * 0.92, r * 0.34], [r * 0.6, r * 0.62], [0, r * 0.74]], G.simple ? 6 : 10, 0);
 G.boulon = (r, h) => { const s = new T.Shape(); for (let i = 0; i < 6; i++) { const a = i / 6 * 6.283185; if (i) s.lineTo(Math.cos(a) * r, Math.sin(a) * r); else s.moveTo(r, 0); } s.closePath(); const g = G.plaque(s, h || r * 0.8, r * 0.16); g.rotateX(-Math.PI / 2); return g; };
 G.tore = (R1, r, a, b) => { const g = new T.TorusGeometry(R1, r, Math.min(a || 12, b || 32), Math.max(a || 12, b || 32)), uv = g.attributes.uv, H = [], k = Math.max(1, Math.round(r * 12)) / 2; for (let i = 0; i < uv.count; i++) H.push(uv.getX(i) * R1 * 6.28, uv.getY(i) * k); g.setAttribute('aH', new T.Float32BufferAttribute(H, 2)); g.setAttribute('aF', new T.Float32BufferAttribute(new Float32Array(uv.count), 1)); g.deleteAttribute('uv'); return g; };
 

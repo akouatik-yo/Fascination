@@ -15,7 +15,7 @@
   /* ────────── l'escorte ────────── */
   let troupe = null;
   const esc = [];
-  MU.image('images/etourneau.webp').then((im) => {
+  const planche = MU.image('images/etourneau.webp').then((im) => {
     const T = MU.T, tex = new T.Texture(im);
     tex.flipY = false; tex.anisotropy = 4; tex.needsUpdate = true;
     troupe = ET.creer(T, tex, N_ESC);
@@ -23,7 +23,10 @@
     u.soleil.value.set(0.315, 0.22, -0.92); u.ciel.value.set(0.5, 0.42, 0.66); u.lumiere.value.set(0.27, 0.22, 0.28);
     u.brume.value.set(0.5, 0.3, 0.3); u.lisere.value = 0.16;
     for (const m of troupe.maillages) { m.visible = false; m.renderOrder = 2; MU.scene.add(m); }
+    /* nuanceur et planche prêts avant le premier « Voler avec eux » (envoyée avec les autres textures, avant la première image) */
+    MU.attendues.push(tex);
   });
+  MU.attendues.push({ pret: planche.catch(() => {}) });
   /* places dans le repère du vol : z devant, x à droite, y en haut (mètres) */
   for (let i = 0; i < N_ESC; i++) {
     const z = i < 8 ? entre(2.3, 3.8) : entre(3, 9), cote = i % 2 ? 1 : -1;

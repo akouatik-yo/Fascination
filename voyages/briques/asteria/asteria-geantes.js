@@ -213,12 +213,20 @@ const GEANTES = (() => {
   })();
   const materiau = (frag, uniforms) => new T.ShaderMaterial({ glslVersion: T.GLSL3, vertexShader: VPLEIN, fragmentShader: frag, uniforms, depthTest: false, depthWrite: false, blending: T.NoBlending });
 
-  /* les programmes se compilent à côté, avant de servir */
+  /* les programmes se compilent à côté, avant de servir. Le moteur dessine toujours dans une cible : sans en désigner une ici,
+     three préparait la variante « à l'écran », et la bonne se compilait d'un bloc au premier dessin (1,7 s sur la tablette) */
+  let cibleEssai = null;
+  const commeAuDessin = (sc, cam) => {
+    cibleEssai ||= new T.WebGLRenderTarget(4, 4);
+    const av = rendu.getRenderTarget(), face = rendu.getActiveCubeFace();
+    rendu.setRenderTarget(cibleEssai);
+    try { return rendu.compileAsync(sc, cam); } finally { rendu.setRenderTarget(av, face); }
+  };
   const compiler = async (...mats) => {
     if (!rendu.compileAsync) return;
     const sc = new T.Scene(), g = new T.BufferGeometry().setAttribute("position", new T.BufferAttribute(new Float32Array(9), 3));
     for (const m of mats) sc.add(new T.Mesh(g, m));
-    await Promise.race([rendu.compileAsync(sc, new T.Camera()), new Promise((f) => setTimeout(f, 5000))]); g.dispose();
+    await Promise.race([commeAuDessin(sc, new T.Camera()), new Promise((f) => setTimeout(f, 5000))]); g.dispose();
   };
 
   /* ───────────── ressources communes : les deux tuiles de turbulence ───────────── */
@@ -646,12 +654,18 @@ const GEANTES = (() => {
       if (R.carteLoin && R.carteLoin()) { carteAttente = decoder(R.carteLoin(), "image/webp").then((im) => { t.image = im; t.needsUpdate = true; t.userData.pret = true; }); return; }
       // sinon : les bandes de la palette, doucement ondulées
       const w = 256, h = 256, d = new Uint8Array(w * h * 4), { lig } = lesTables(), a = alea(R.graine + 5), on = Array.from({ length: 10 }, () => [1 + Math.floor(a() * 9), a() * 6.28, 4 + a() * 26, a()]), L = taches(R).map((x) => ({ ...x, c: x.couleur ? lin(x.couleur) : null }));
-      for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
-        const lat = 90 - ((y + 0.5) / h) * 180, lon = ((x + 0.5) / w) * 360 - 180; let s = 0; for (const [k, p, q, r] of on) s += Math.sin(k * lon * RAD + p + lat * RAD * q) * (0.3 + r);
-        let lt = lat; if (R.hexagone && lat > 60) { const hh = R.hexagone, sc = PI / hh.cotes, m = ((((lon * RAD) % (2 * sc)) + 2 * sc) % (2 * sc)) - sc, co = 90 - hh.lat, r = 90 - lat, rh = (1 + (Math.cos(sc) / Math.cos(m) - 1) * 0.8) * 1.06; lt = 90 - r / (1 + (rh - 1) * Math.exp(-(((r - co) / (co * 0.45)) ** 2))); }
-        const v = lig[Math.max(0, Math.min(NP - 1, Math.floor(((lt + s * 0.22 * R.turbulence) / 180 + 0.5) * NP)))], f = Math.max(0, Math.min(1, 0.5 + s * 0.055 * R.contraste)); let c = [0, 1, 2].map((k) => v[k + 3] + (v[k] - v[k + 3]) * f);
-        for (const q of L) if (q.c) { let dl = lon - q.lon; dl -= Math.round(dl / 360) * 360; const r = Math.hypot((dl * Math.cos(lat * RAD)) / (q.rayon * (q.allonge || 1.6)), (lat - q.lat) / q.rayon), m = Math.max(0, Math.min(1, (1.1 - r) / 0.35)) * (q.teinte ?? 0.8); c = c.map((z, k) => z + (q.c[k] - z) * m); }
-        for (let k = 0; k < 3; k++) d[(y * w + x) * 4 + k] = Math.pow(Math.min(1, c[k]), 1 / 2.2) * 255; d[(y * w + x) * 4 + 3] = 255;
+      // sans tableau ni objet créé par point, et seules les taches de la bande sont lues : même image, plusieurs fois plus vite
+      for (let y = 0; y < h; y++) {
+        const lat = 90 - ((y + 0.5) / h) * 180, cl = Math.cos(lat * RAD), Ly = L.filter((q) => q.c && Math.abs(lat - q.lat) < 1.1 * q.rayon);
+        for (let x = 0; x < w; x++) {
+          const lon = ((x + 0.5) / w) * 360 - 180; let s = 0; for (let i = 0; i < 10; i++) { const o = on[i]; s += Math.sin(o[0] * lon * RAD + o[1] + lat * RAD * o[2]) * (0.3 + o[3]); }
+          let lt = lat; if (R.hexagone && lat > 60) { const hh = R.hexagone, sc = PI / hh.cotes, m = ((((lon * RAD) % (2 * sc)) + 2 * sc) % (2 * sc)) - sc, co = 90 - hh.lat, r = 90 - lat, rh = (1 + (Math.cos(sc) / Math.cos(m) - 1) * 0.8) * 1.06; lt = 90 - r / (1 + (rh - 1) * Math.exp(-(((r - co) / (co * 0.45)) ** 2))); }
+          const v = lig[Math.max(0, Math.min(NP - 1, Math.floor(((lt + s * 0.22 * R.turbulence) / 180 + 0.5) * NP)))], f = Math.max(0, Math.min(1, 0.5 + s * 0.055 * R.contraste));
+          let c0 = v[3] + (v[0] - v[3]) * f, c1 = v[4] + (v[1] - v[4]) * f, c2 = v[5] + (v[2] - v[5]) * f;
+          for (const q of Ly) { let dl = lon - q.lon; dl -= Math.round(dl / 360) * 360; const ex = (dl * cl) / (q.rayon * (q.allonge || 1.6)), ey = (lat - q.lat) / q.rayon, m = Math.max(0, Math.min(1, (1.1 - Math.sqrt(ex * ex + ey * ey)) / 0.35)) * (q.teinte ?? 0.8); if (m) { c0 += (q.c[0] - c0) * m; c1 += (q.c[1] - c1) * m; c2 += (q.c[2] - c2) * m; } }
+          const i = (y * w + x) * 4;
+          d[i] = Math.pow(Math.min(1, c0), 1 / 2.2) * 255; d[i + 1] = Math.pow(Math.min(1, c1), 1 / 2.2) * 255; d[i + 2] = Math.pow(Math.min(1, c2), 1 / 2.2) * 255; d[i + 3] = 255;
+        }
       }
       const dt = new T.DataTexture(d, w, h, T.RGBAFormat); dt.wrapS = T.RepeatWrapping; dt.magFilter = T.LinearFilter; dt.minFilter = T.LinearMipmapLinearFilter; dt.generateMipmaps = true; dt.anisotropy = 4; dt.needsUpdate = true; dt.userData.pret = true; carteLoin = dt;
     };
@@ -736,7 +750,7 @@ const GEANTES = (() => {
       if (!corps) { corps = maillages(u, FRAG, {}, calotte(160, 256)); objet.add(corps); }
       const fini = () => { etape = 2; };
       // compilation sans figer
-      if (rendu.compileAsync) { const s = new T.Scene(), c = new T.PerspectiveCamera(); objet.remove(corps); s.add(corps); const p = rendu.compileAsync(s, c); Promise.race([p, new Promise((f) => setTimeout(f, 4000))]).then(() => { objet.add(corps); fini(); }); } else fini();
+      if (rendu.compileAsync) { const s = new T.Scene(), c = new T.PerspectiveCamera(); objet.remove(corps); s.add(corps); const p = commeAuDessin(s, c); Promise.race([p, new Promise((f) => setTimeout(f, 4000))]).then(() => { objet.add(corps); fini(); }); } else fini();
     }
     const m = {
       recette: R, objet, preparer, loin, axes: ax,

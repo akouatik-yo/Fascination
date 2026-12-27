@@ -602,7 +602,15 @@
       const depuisDebut = t - t0;
       /* une image sombre est utile dès qu'on y voit des points clairs (Égide, le mycélium) ; un accueil fait de boutons, sans canevas, aussi */
       let clairs = 0; for (let i = 0; i < n; i++) if (lum[i] > 60) clairs++;
-      if (!utile && ((peints > n * 0.2 && ecart > 4 && partNoire < 0.9) || (clairs >= n * 0.004 && depuisDebut > 1500) || (depuisDebut > 1500 && menuSansImage()) || (depuisDebut > 6000 && clairs > 0 && boutons() >= 3))) {
+      /* Des traits fins sur du noir (le mycélium) : moyennés dans des cases de trente points, ils restent sous 60, et l'image ne comptait
+         alors que si les boutons étaient restés ouverts (30 s au lieu de 7). On les cherche sur la vue plus fine (160 de large) : un peu allumé suffit. */
+      let tracesSurNoir = false;
+      if (!utile && partNoire > 0.5 && depuisDebut > 1500) {
+        const f = x.g.getImageData(0, 0, x.c.width, x.c.height).data; let k = 0;
+        for (let j = 0; j < f.length; j += 4) if (f[j + 3] > 128 && ((f[j] * 2 + f[j + 1] * 5 + f[j + 2]) >> 3) > 24) k++;
+        tracesSurNoir = k >= Math.max(10, f.length / 4 * 0.0007) && k < f.length / 8;
+      }
+      if (!utile && ((peints > n * 0.2 && ecart > 4 && partNoire < 0.9) || ((clairs >= n * 0.004 || tracesSurNoir) && depuisDebut > 1500) || (depuisDebut > 1500 && menuSansImage()) || (depuisDebut > 6000 && clairs > 0 && boutons() >= 3))) {
         utile = Math.round(depuisDebut); visite.mesures.premiereImage = utile; setTimeout(garde(() => capturer('debut', 'entrée')), 1500); setTimeout(garde(() => capturer('fin', 'dernière vue')), 2500);
       }
       if (!utile && depuisDebut > 10000 && !visite.mesures.sansImage && x.toile) { visite.mesures.sansImage = true; joindre(noter('sans-image', Object.assign({ apres: Math.round(depuisDebut / 1000) }, situation())), 'sans-image'); }

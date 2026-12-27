@@ -34,7 +34,7 @@
   }
   const demi = (f, s) => anneau(LARGE, f) * Math.pow(Math.max(0, 1 - Math.pow(2*s - 1, 2)), .5);
 
-  function geometrie(T, fin) {
+  function geometrie(T, fin, menu) {   // menu : le troisième détail, pour les oiseaux d'une cinquantaine de points au plus
     const P = [], A = [], B = [], C = [], I = [], idx = [], N = [];
     const v = (p, a, b, c, inf, n) => { P.push(...p); A.push(...a); B.push(...b); C.push(...c); I.push(...inf); N.push(...(n || [0,0,0])); return P.length/3 - 1; };
     const grille = (nu, nv, f, envers) => {
@@ -56,7 +56,7 @@
       };
     };
     // --- corps d'une seule peau
-    const nr = fin ? 46 : 18, nt = fin ? 30 : 12;
+    const nr = fin ? 46 : menu ? 12 : 18, nt = fin ? 30 : menu ? 8 : 12;
     grille(nr, nt, (u, w) => {
       const f = u * 15, th = w * Math.PI * 2;
       const s = (1 - Math.cos(th)) / 2, side = Math.sin(th);
@@ -74,7 +74,7 @@
     const HAUT = [[166,190],[200,169],[238,186],[288,224],[338,294],[386,368],[398,401]];
     const BAS = [[163,196],[176,238],[212,290],[258,330],[308,357],[354,379],[395,403]];
     const ligne = (l, t) => { const n = l.length-1, i = Math.min(n-1, Math.floor(t*n)), k = t*n - i; return [lerp(l[i][0], l[i+1][0], k), lerp(l[i][1], l[i+1][1], k)]; };
-    for (const cote of [1, -1]) grille(fin ? 22 : 9, fin ? 9 : 4, (u, w) => {
+    for (const cote of [1, -1]) grille(fin ? 22 : menu ? 6 : 9, fin ? 9 : menu ? 3 : 4, (u, w) => {
       const h = ligne(HAUT, u), b = ligne(BAS, u), px = lerp(h[0], b[0], w), py = lerp(h[1], b[1], w);
       const [f, s] = situer(px, py);
       const bombe = Math.sin(Math.PI * Math.min(.97, Math.max(.03, w)));
@@ -85,7 +85,7 @@
     // --- ailes ouvertes (vue de dessous de la planche)
     const AV = [[1326,692],[1385,668],[1426,645],[1461,601],[1494,560],[1521,532]];
     const AR = [[1334,806],[1383,830],[1431,808],[1474,765],[1505,690],[1524,540]];
-    for (const cote of [1, -1]) grille(fin ? 24 : 9, fin ? 8 : 3, (s, c) => {
+    for (const cote of [1, -1]) grille(fin ? 24 : menu ? 6 : 9, fin ? 8 : menu ? 2 : 3, (s, c) => {
       const h = ligne(AV, s), b = ligne(AR, s), ix = lerp(h[0], b[0], c), iy = lerp(h[1], b[1], c);
       // [recul du bord d'attaque, recul du bord de fuite, envergure] : bras, avant-bras, main en pointe
       const PL = [[0,.24,-1.12],[.25,.3,-1.06],[.45,.27,-.95],[.65,.08,-.86],[.82,-.24,-.8],[1,-.76,-.79]];
@@ -113,21 +113,21 @@
           [0,0,0,0], [0,0,0,0], [0,0], [part, p[5], cote, w], n);
       });
     };
-    const nb = fin ? 10 : 6;
+    const nb = fin ? 10 : menu ? 4 : 6;
     tube([[108,108,0,9,7.5,0],[94,108.5,0,7.6,5.6,.12],[72,111,0,5,3.6,.45],[50,113.5,0,3.1,2.2,.7],[29,117.5,0,.4,.4,1]], 4, 0, nb);
     tube([[108,117,0,4.6,6,0],[92,117,0,3.4,4.2,.2],[70,117,0,2.2,2.4,.5],[31,118,0,.4,.4,1]], 5, 0, nb);
     for (const cote of [1, -1]) {
       const zc = 31 * cote, dx = cote > 0 ? -20 : 14;
-      tube([[258+dx*.3,352,zc*.8,14,14,1],[250+dx*.5,378,zc,9.5,9.5,.8],[240+dx*.7,398,zc,6.2,5.8,.62],[225+dx,423,zc,5.4,5,.3],[214+dx,446,zc,6,6.2,0]], 3, cote, fin ? 8 : 5);
+      tube([[258+dx*.3,352,zc*.8,14,14,1],[250+dx*.5,378,zc,9.5,9.5,.8],[240+dx*.7,398,zc,6.2,5.8,.62],[225+dx,423,zc,5.4,5,.3],[214+dx,446,zc,6,6.2,0]], 3, cote, fin ? 8 : menu ? 4 : 5);
       for (const [ex, ez, ep] of [[-62, 3, 1], [-44, 34, .92], [-46, -26, .92], [42, 4, 1.05]]) {
         const F = [214+dx, 447, zc], pts = [];
         for (const [t, h, r, k] of [[0,0,5.8,0],[.35,4,4.3,.3],[.7,7,3.6,.65],[.9,7,2.7,.84],[1.02,11,1.9,.9],[1.1,15,.3,1]])
           pts.push([F[0] + ex*t, F[1] + h*ep + (k > .9 ? 0 : 1), F[2] + ez*t, r, r, k]);
-        tube(pts, 7, cote, fin ? 6 : 4);
+        tube(menu ? [pts[0], pts[2], pts[3], pts[5]] : pts, 7, cote, fin ? 6 : menu ? 3 : 4);
       }
       // l'œil
       const [f, s] = situer(127, 111), r = 10, zc2 = (demi(f, s) - 8.5) * cote;
-      grille(fin ? 10 : 5, fin ? 14 : 7, (u, w) => {
+      grille(fin ? 10 : menu ? 3 : 5, fin ? 14 : menu ? 5 : 7, (u, w) => {
         const a = u * Math.PI, b = w * Math.PI * 2, n = [Math.sin(a)*Math.cos(b), Math.sin(a)*Math.sin(b), Math.cos(a)*cote];
         v([X(127) + n[0]*r*K, Y(111) + n[1]*r*K, zc2*K + n[2]*r*K*.8], [0,0,0,0], [0,0,0,0], [0,0], [6, 1, cote, u], n);
       }, cote > 0);
@@ -233,13 +233,16 @@
   }`.replace('attribute vec3 normal2; ', '');
 
   const FS = `
-  uniform sampler2D plan; uniform vec3 soleil, ciel, lumiere, brume; uniform float brumeK, lisere, brumeL, eclat;
+  uniform sampler2D plan; uniform vec3 soleil, ciel, lumiere, brume; uniform float brumeK, lisere, brumeL, eclat, mouche;
   varying vec4 vA, vB, vInfo; varying vec2 vC; varying vec3 vN, vL, vNo, vVue; varying vec3 vVar;
   float h(vec3 p){ return fract(sin(dot(p, vec3(127.1,311.7,74.7)))*43758.5453); }
   float points(vec3 p){
     vec3 g = p*vec3(17.,22.,17.), i = floor(g); float m = 0.;
     for(int a=0;a<2;a++)for(int b=0;b<2;b++)for(int c=0;c<2;c++){
-      vec3 j = i + vec3(a,b,c); vec3 q = j + (vec3(h(j),h(j+7.),h(j+13.))-.5)*.7;
+      vec3 j = i + vec3(a,b,c);
+      // une case dont le point, même au plus près (décalage .35, rayon .30), ne peut pas atteindre ici : ni tirage ni racine
+      vec3 loin = max(abs(g-j) - .35, 0.)*vec3(1.1,.65,1.1); if (dot(loin,loin) >= .09) continue;
+      vec3 q = j + (vec3(h(j),h(j+7.),h(j+13.))-.5)*.7;
       float r = .08 + .22*h(j+3.);
       m = max(m, 1.-smoothstep(r*.55,r,length((g-q)*vec3(1.1,.65,1.1))));
     }
@@ -255,12 +258,13 @@
       vec3 m = normalize(vNo + 1e-6);
       float wf = pow(max(m.x*.9 - m.y*.55,0.),2.5)*1.8, wd = pow(max(-m.x*.6+m.y*.8,0.),3.)*1.4, wc = pow(abs(m.z),3.) + .03;
       if (vInfo.w > 11.5) wf = 0., wd = max(wd, smoothstep(11.5,13.,vInfo.w)*.8);
+      float pt = var > 1.5 && mouche > 0. ? points(vL) : 0.;
       vec3 cote = texture2D(plan, uvS).rgb, face = texture2D(plan, vA.zw).rgb, dos = texture2D(plan, vC).rgb;
       if (var > .5) {                                   // jeunes et automne : la face et le dos repris de l'adulte, reteints
         float lf = dot(face, vec3(.33)), ld = dot(dos, vec3(.33));
         vec3 t = var < 1.5 ? vec3(.36,.29,.22) : vec3(.13,.15,.15);
         face = t*(.55 + 1.7*lf); dos = t*(.55 + 1.4*ld);
-        if (var > 1.5) { float pt = points(vL); face = mix(face, vec3(.8,.73,.6), pt*.85); dos = mix(dos, vec3(.72,.63,.46), pt*.7); }
+        if (var > 1.5) { face = mix(face, vec3(.8,.73,.6), pt*.85); dos = mix(dos, vec3(.72,.63,.46), pt*.7); }
       }
       col = (cote*wc + face*wf + dos*wd) / (wc+wf+wd);
       if (vVar.z > .3) {
@@ -269,7 +273,7 @@
         float msk = smoothstep(150.,185.,q.x) * smoothstep(haut-22., haut+4., q.y) * (1.-smoothstep(bas, bas+26., q.y)) * smoothstep(.3,.5,vVar.z);
         vec3 flanc = texture2D(plan, vec2((576. - vL.z/${K}*.5)/1536., (150. + q.y*.5 + fract(q.x/90.)*14.)/1024.)).rgb;
         if (var > .5) flanc = (var < 1.5 ? vec3(.36,.29,.22) : vec3(.13,.15,.15)) * (.55 + 1.6*dot(flanc, vec3(.33)));
-        if (var > 1.5) flanc = mix(flanc, vec3(.75,.68,.55), points(vL)*.8);
+        if (var > 1.5) flanc = mix(flanc, vec3(.75,.68,.55), pt*.8);
         col = mix(col, flanc, msk);
       }
       if (var > 1.5 && eclat > 0.) {
@@ -339,20 +343,20 @@
      tl (tête lacet), tt (tête tangage), ct (corps tangage), bec, aile (0..1), bat (angle), lag, acc, marche, ampl, gorge, replie } */
   function creer(T, tex, max = 160) {
     const u = { plan: { value: tex }, soleil: { value: new T.Vector3(-.4, .8, .5) }, ciel: { value: new T.Vector3(.72, .8, .95) },
-      lumiere: { value: new T.Vector3(1.04, 1.01, .97) }, brume: { value: new T.Vector3(.7, .75, .7) }, brumeK: { value: 0 }, lisere: { value: 0 }, brumeL: { value: 0 }, eclat: { value: 0 } };
+      lumiere: { value: new T.Vector3(1.04, 1.01, .97) }, brume: { value: new T.Vector3(.7, .75, .7) }, brumeK: { value: 0 }, lisere: { value: 0 }, brumeL: { value: 0 }, eclat: { value: 0 }, mouche: { value: 1 } };
     const mat = new T.ShaderMaterial({ vertexShader: VS, fragmentShader: FS, uniforms: u, side: 2 });
     mat.alphaToCoverage = true;
-    const niveaux = [true, false].map(fin => {
-      const g = geometrie(T, fin), noms = ['iPos','iRot','iA','iB','iC'];
+    const niveaux = [0, 1, 2].map(d => {
+      const g = geometrie(T, d === 0, d === 2), noms = ['iPos','iRot','iA','iB','iC'];
       const tab = noms.map(nom => { const a = new T.InstancedBufferAttribute(new Float32Array(max*4), 4); a.setUsage(35048); g.setAttribute(nom, a); return a; });
       const mesh = new T.Mesh(g, mat); mesh.frustumCulled = false; g.instanceCount = 0;
       return { g, tab, mesh, n: 0 };
     });
     return {
       uniforms: u, maillages: niveaux.map(l => l.mesh),
-      debut() { niveaux[0].n = niveaux[1].n = 0; },
-      ecrire(o, loin) {
-        const l = niveaux[loin ? 1 : 0]; if (l.n >= max) return;
+      debut() { niveaux[0].n = niveaux[1].n = niveaux[2].n = 0; },
+      ecrire(o, loin) {                    // loin : 0 ou faux (de près), 1 ou vrai, 2 (très loin)
+        const l = niveaux[+loin]; if (l.n >= max) return;
         const k = l.n++ * 4, t = l.tab;
         const met = (a, x, y, z, w) => { const d = a.array; d[k] = x; d[k+1] = y; d[k+2] = z; d[k+3] = w; };
         met(t[0], o.x, o.y, o.z, o.taille || 1);

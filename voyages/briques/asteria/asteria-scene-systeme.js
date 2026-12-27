@@ -1340,7 +1340,7 @@ class SceneSysteme {
       this.heliosPret = false;
       const fini = () => (this.heliosPret = true);
       h.coronaMesh.visible = h.photosphereMesh.visible = true;
-      this.renderer.compileAsync ? this.renderer.compileAsync(h.scene, h.camera).then(fini, fini) : fini();
+      h.compiler().then(fini, fini);
     }
     const h = this.helios;
     if (!h) return 0;

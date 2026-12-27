@@ -320,7 +320,7 @@
         if (o.c.avant) await ranger(); r.etats = api.etatsSon(); return r;
       },
       async forcer(o) {
-        const q = api.qualites().length > 0, avant = api.definition();
+        const q = api.qualites().some((x) => x.niveaux.length > 1), avant = api.definition(); // un juge à un seul niveau (la murmuration) ne règle que sa définition : rien à forcer
         if (DENSITE) try { Object.defineProperty(window, 'devicePixelRatio', DENSITE); } catch (e) { /* */ }
         if (q) api.forcerQualite(o.r || null);
         if (o.r && o.r.echelle && o.r.echelle !== 1 && !q && DENSITE) Object.defineProperty(window, 'devicePixelRatio', { configurable: true, enumerable: true, get: () => DPR * o.r.echelle, set() { /* */ } });
@@ -602,7 +602,15 @@ button.fort{background:#eb963c;color:#1a1207;border-color:#eb963c;font-weight:70
       if (e.tir) { const x = await ordonner(e, 'tir', e.tir, 20000); if (x.bim && visee && visee.xy) visee = { xy: x.bim, nom: visee.nom }; }
       if (e.labo) await ordonner(e, 'labo', e.labo, (e.labo.max || 30000) + 20000);
       if (e.cible) {
-        const x = await ordonner(e, 'toucher', { c: e.deja ? Object.assign({ vite: true }, visee) : visee, min: T(2200), max: T(6000), affiner: true }, BLOQUE);
+        const viser = () => ordonner(e, 'toucher', { c: e.deja ? Object.assign({ vite: true }, visee) : visee, min: T(2200), max: T(6000), affiner: true }, BLOQUE);
+        let x = await viser();
+        /* un tiroir de choix refermé entre-temps (la recherche elle-même touche l'image, ce qui le referme : longue pose des lucioles) : rouvert une fois */
+        if (x.absent && e.avant && !e.deja) {
+          const notes = [];
+          for (const c of e.avant) { const y = await ordonner(e, 'toucher', { c, min: 600, max: 2500 }, 20000); notes.push((c.t || c.s) + (y.absent ? ' introuvable' : y.couvert ? ' recouvert par ' + y.couvert : ' touché')); }
+          x = await viser();
+          r.constats.push({ type: 'préparation', texte: 'bouton rouvert avant « ' + e.nom + ' » (' + notes.join(', ') + ')' + (x.absent ? ', sans succès' : '') });
+        }
         for (const c of e.apres || []) await ordonner(e, 'toucher', { c, min: T(600), max: T(2500) }, 20000); // « Quitter cette feuille ? »
         if (x.absent && e.deja) { r.texte = 'la scène était déjà là'; await reposer(e, r); await gestes(e, r); return; }
         if (x.absent || x.interdit) { r.etat = 'introuvable'; r.texte = x.interdit ? 'bouton interdit au robot : ' + x.texte : 'bouton introuvable'; return; }
@@ -664,7 +672,7 @@ button.fort{background:#eb963c;color:#1a1207;border-color:#eb963c;font-weight:70
       try { if (!await Promise.race([recu, attendre(BLOQUE).then(() => null)])) throw new Error('bloquée'); } finally { clearInterval(appel); }
       const cible = { m: e.vers.m, hash: e.vers.hash || '' }; S.ouvert = cible.m + '#' + cible.hash; await ordonner(cible, 'essai', { n: S.n });
       const a = await ordonner(cible, 'attendreImage', { max: 30000, apres: T(1200) }, 30000 + BLOQUE);
-      r.premiere = a.utile ? Math.round(a.origine + a.utile - t) : null; r.texte = 'module ouvert par son objet'; r.phases.push({ nom: 'arrivée', m: a.m });
+      r.premiere = a.utile ? Math.round(a.origine + a.utile - t) : null; r.premierePage = a.utile || null; r.texte = 'module ouvert par son objet'; r.phases.push({ nom: 'arrivée', m: a.m });
       await fermerModule();
     },
     async alterner(e, r) {
@@ -687,7 +695,13 @@ button.fort{background:#eb963c;color:#1a1207;border-color:#eb963c;font-weight:70
   };
   faire.carte.attente = faire.comparer.attente = true;
   function flou(l) { if (!l || l.length < 2) return ''; const f = l[l.length - 1][1]; if (f < 0.8) return ''; let t = 0; for (const [a, v] of l) if (v < f * 0.5) t = a; return t ? 'image nettement plus floue pendant ' + (t / 1000).toFixed(1).replace('.', ',') + ' s, puis affinée' : ''; }
-  async function reposer(e, r) { const z = await ordonner(e, 'zones', {}, 15000); if (z.zones) ui.degager([], z.zones); const x = await ordonner(e, 'mesurer', { ms: T(e.repos * 1000) }, e.repos * 1000 + BLOQUE); r.phases.push({ nom: 'repos', m: x.m }); r.scene = r.scene || x.scene; r.photo = await photographier(e); }
+  async function reposer(e, r) {
+    const z = await ordonner(e, 'zones', {}, 15000); if (z.zones) ui.degager([], z.zones);
+    const mesurer = () => ordonner(e, 'mesurer', { ms: T(e.repos * 1000) }, e.repos * 1000 + BLOQUE);
+    let x = await mesurer();
+    /* un doigt posé pendant la mesure met le robot en pause, qui l'annule : la phase revenait vide (« undefined i/s »). On attend la reprise et on remesure. */
+    for (let k = 0; k < 2 && !arret && (!x.m || !x.m.images); k++) { if (pause) await pause.p; else await attendre(500); if (arret) break; r.remesuree = (r.remesuree || 0) + 1; x = await mesurer(); }
+    r.phases.push({ nom: 'repos', m: x.m }); r.scene = r.scene || x.scene; r.photo = await photographier(e); }
   async function gestes(e, r) { if (S.options.allure < 0.15) return; for (const g of e.gestes || []) { if (pause || arret) return; const x = await ordonner(e, 'gester', { g, xy: e.xy }, BLOQUE); r.phases.push({ nom: x.nom || g, m: x.m }); } if ((e.gestes || []).length > 2) r.photo2 = await photographier(e, e.nom + ', après les gestes'); }
 
   /* ---- une question, avec au besoin le son allumé d'abord, ou une action confiée à la personne */
@@ -918,7 +932,7 @@ button.fort{background:#eb963c;color:#1a1207;border-color:#eb963c;font-weight:70
     const avis = L.filter((r) => r.question && r.etat === 'ok'), avant = (r) => { const l = L.filter((x) => x.m === r.m && !x.question && x.i < r.i && x.phases.length); return r.cle && r.cle !== 'bilan' && l.filter((x) => x.cle === r.cle).pop() || l.pop(); };
     /* à côté de chaque réponse : ce que l'on mesurait du son dans l'étape qui précède, et ce que le moteur en disait à la fin */
     const sonDe = (r, x) => { const l = ((x && x.phases) || []).map((q) => q.m && q.m.son).filter(Boolean), s = l[l.length - 1], o = r.moteurSon || (x && x.moteurSon), n = o && ['retards', 'retardMs', 'recreations', 'reprises', 'allegements', 'niveau', 'voixPic', 'refusees'].filter((k) => o[k] != null).map((k) => k + ' ' + o[k]).join(', '); return (s ? api.sonEnTexte(s) : '') + (n ? '<br><small>moteur : ' + ech(n) + '</small>' : ''); };
-    if (avis.length) { h += '<h2>Tes réponses (' + avis.length + ')</h2><table><tr><th>module<th>étape mesurée juste avant<th>mesure<th>question<th>réponse<th>le son à ce moment<th>gestes relevés</tr>'; for (const r of avis) { const x = avant(r), m = x && phase(x, 'repos'), g = r.gestePersonne; h += '<tr><td>' + ech(r.titre) + '<td>' + ech(x ? x.nom : '') + '<td class="' + (x ? C[x.verdict] : 'g') + '">' + (m ? m.ips + ' i/s, pire ' + m.pire + ' ms' : '–') + '<td>' + ech(r.question) + (r.suite ? '<br>puis : ' + ech(r.suite) : '') + '<td><b>' + ech(enNote(r.reponse)) + (r.suiteReponse ? '<br>' + ech(enNote(r.suiteReponse)) : '') + '</b>' + (r.reponse && r.reponse.prefere ? '<br><small>montré : ' + ech(r.montre.map((q) => q.niveau + ' ×' + nb(q.echelle || 1)).join(' puis ')) + '. Préférée : ' + ech(r.reponse.prefere.niveau + ' ×' + nb(r.reponse.prefere.echelle || 1)) + '</small>' : '') + '<td>' + sonDe(r, x) + '<td>' + (g ? ech(g.touchers + ' touchers, premier à ' + (g.premier == null ? '–' : nb((g.premier / 1000).toFixed(1)) + ' s') + ', ' + g.glisses + ' glissés, ' + g.longs + ' appuis longs, ' + g.doigts + ' doigt(s), ' + g.vitesse + ' px/s au plus') : '') + '</tr>'; } h += '</table>'; }
+    if (avis.length) { h += '<h2>Tes réponses (' + avis.length + ')</h2><table><tr><th>module<th>étape mesurée juste avant<th>mesure<th>question<th>réponse<th>le son à ce moment<th>gestes relevés</tr>'; for (const r of avis) { const x = avant(r), m = x && phase(x, 'repos'), g = r.gestePersonne; h += '<tr><td>' + ech(r.titre) + '<td>' + ech(x ? x.nom : '') + '<td class="' + (x ? C[x.verdict] : 'g') + '">' + (m && m.ips != null ? m.ips + ' i/s, pire ' + m.pire + ' ms' : '–') + '<td>' + ech(r.question) + (r.suite ? '<br>puis : ' + ech(r.suite) : '') + '<td><b>' + ech(enNote(r.reponse)) + (r.suiteReponse ? '<br>' + ech(enNote(r.suiteReponse)) : '') + '</b>' + (r.reponse && r.reponse.prefere ? '<br><small>montré : ' + ech(r.montre.map((q) => q.niveau + ' ×' + nb(q.echelle || 1)).join(' puis ')) + '. Préférée : ' + ech(r.reponse.prefere.niveau + ' ×' + nb(r.reponse.prefere.echelle || 1)) + '</small>' : '') + '<td>' + sonDe(r, x) + '<td>' + (g ? ech(g.touchers + ' touchers, premier à ' + (g.premier == null ? '–' : nb((g.premier / 1000).toFixed(1)) + ' s') + ', ' + g.glisses + ' glissés, ' + g.longs + ' appuis longs, ' + g.doigts + ' doigt(s), ' + g.vitesse + ' px/s au plus') : '') + '</tr>'; } h += '</table>'; }
     const des = []; for (const r of avis) for (const v of [r.reponse, r.suiteReponse]) if (v && v.etoiles) { const x = avant(r); if (x && x.verdict === 1 && v.etoiles <= 2) des.push([r, x, v, 'mesure bonne, note basse']); if (x && x.verdict === 3 && v.etoiles >= 4) des.push([r, x, v, 'mesure mauvaise, note haute']); }
     if (avis.length) { h += '<h2>Désaccords entre la mesure et l’avis</h2>' + (des.length ? '<table><tr><th>module<th>étape<th>désaccord<th>question<th>note</tr>' + des.map(([r, x, v, t]) => '<tr><td>' + ech(r.titre) + '<td>' + ech(x.nom) + '<td>' + t + '<td>' + ech(r.question) + '<td>' + enNote(v) + '</tr>').join('') + '</table>' : '<p>Aucun.</p>'); }
     if (defauts.length) { h += '<h2>Défauts vus en direct (' + defauts.length + ')</h2>'; for (const d of defauts) h += '<div class="d"><b>' + ech(d.m) + ' › ' + ech(d.etape) + '</b> · ' + ech(d.choix.join(', ') || 'sans précision') + ' · ' + heure(d.t) + (d.mot ? '<p style="white-space:pre-wrap">« ' + ech(d.mot) + ' »</p>' : '') + '<div><small>' + ech([d.scene, d.qualite, d.definition].filter(Boolean).join(' · ')) + '</small></div>' + (await figure(d.photo)) + '</div>'; }
@@ -934,7 +948,7 @@ button.fort{background:#eb963c;color:#1a1207;border-color:#eb963c;font-weight:70
     for (const x of mods) {
       h += '<h3>' + ech(x.titre) + '</h3>';
       for (const r of x.l) {
-        if (r.question && r.etat !== 'ok') continue; const infos = [r.a != null ? 'à ' + dureeTexte(r.a * 1000) : '', r.texte, r.scene, r.premiere ? 'première image utile ' + nb((r.premiere / 1000).toFixed(1)) + ' s après le toucher (' + nb((r.premierePage / 1000).toFixed(1)) + ' s dans la page)' : '', r.reaction ? 'première image après le toucher : ' + r.reaction + ' ms' : '', r.attente ? 'attente de la scène : ' + secondes(r.attente) : '', r.qualite ? 'qualité ' + r.qualite : '', r.definition, r.rouvert ? 'module rouvert avant cette étape' : ''].filter(Boolean);
+        if (r.question && r.etat !== 'ok') continue; const infos = [r.a != null ? 'à ' + dureeTexte(r.a * 1000) : '', r.texte, r.scene, r.premiere ? 'première image utile ' + nb((r.premiere / 1000).toFixed(1)) + ' s après le toucher' + (r.premierePage ? ' (' + nb((r.premierePage / 1000).toFixed(1)) + ' s dans la page)' : '') : '', r.reaction ? 'première image après le toucher : ' + r.reaction + ' ms' : '', r.attente ? 'attente de la scène : ' + secondes(r.attente) : '', r.qualite ? 'qualité ' + r.qualite : '', r.definition, r.rouvert ? 'module rouvert avant cette étape' : ''].filter(Boolean);
         h += '<details' + (r.verdict === 3 ? ' open' : '') + '><summary><span class="' + C[r.verdict] + '">&nbsp;' + ech(r.etat) + '&nbsp;</span> <b>' + ech(r.nom) + '</b>' + (r.question ? ' · ' + ech(enNote(r.reponse)) : '') + '</summary><p>' + ech(infos.join(' · ')) + '</p>';
         const ph = r.phases.filter((q) => q.m && q.m.images); if (ph.length) h += '<div class="t"><table><tr><th>phase<th>secondes<th>i/s médiane<th>i/s 5e centile<th>pire (ms)<th>&gt; 50 ms<th>&gt; 100 ms<th>gels<th>compilation<th>textures<th>relectures<th>son<th>tâches longues<th>scripts les plus longs</tr>' + ph.map(({ nom, m }) => { const q = (o) => (o ? o.ms + ' ms (max ' + o.max + ')' : ''); return '<tr><td class="' + C[noteMesure(m, /arrivée|retour/.test(nom))] + '">' + ech(nom) + '<td>' + nb(m.s) + '<td>' + nb(m.ips) + '<td>' + nb(m.ips5) + '<td>' + m.pire + '<td>' + m.acoups50 + '<td>' + m.acoups + '<td>' + m.gels + '<td>' + q(m.compil) + '<td>' + q(m.textures) + '<td>' + q(m.lecture) + '<td' + (malSon(m.son) ? ' class="o"' : '') + '>' + api.sonEnTexte(m.son) + '<td>' + (m.taches ? m.taches.n + ', max ' + m.taches.max : '') + '<td>' + ech((m.scripts || []).map(([k, v]) => k + ' ' + v + ' ms').join(' ; ')) + '</tr>'; }).join('') + '</table></div>';
         if (r.nettete) h += '<p><small>finesse de l’image (ms : valeur) ' + ech(r.nettete.map((q) => q[0] + ' : ' + nb(q[1])).join(' · ')) + '</small></p>';

@@ -153,6 +153,8 @@ const preparerCouches = () => { if (atelier.q) return; const T = R.THREE, g = ne
   atelier.copie = new T.ShaderMaterial({ uniforms: u, vertexShader: VQ, fragmentShader: 'precision highp float; uniform sampler2D t; void main(){ gl_FragColor = texelFetch(t, ivec2(gl_FragCoord.xy), 0); }', depthTest: false, depthWrite: false, blending: T.NoBlending });
   atelier.pose_ = new T.ShaderMaterial(melange({ uniforms: u, vertexShader: VQ, fragmentShader: 'precision highp float; uniform sampler2D t; void main(){ vec4 c = texelFetch(t, ivec2(gl_FragCoord.xy), 0); if (c.a + c.g < .002) discard; gl_FragColor = c; }', depthTest: false })); };
 const plaque = (gl, m, t) => { atelier.q.material = m; atelier.u.t.value = t; gl.render(atelier.sc, atelier.cam); };
+/* les trois nuanceurs des couches, préparés d'avance */
+const compiler = (gl) => { preparerCouches(); const P = []; for (const m of [atelier.prof, atelier.copie, atelier.pose_]) { atelier.q.material = m; P.push(gl.compileAsync(atelier.sc, atelier.cam)); } return Promise.all(P); };
 const couches = new Set(), couche = () => { const pose = new Float64Array(32); let rt = null, vu = null, calme = 0, faite = false; const C = { gardee: false, refaites: 0,
   dessiner(V, cle, fn) { const D = V.decorGarde, E = V.persp.matrixWorld.elements, P = V.persp.projectionMatrix.elements; let b = false; for (let i = 0; i < 16; i++) { if (Math.abs(E[i] - pose[i]) > 1e-5) b = true; if (Math.abs(P[i] - pose[i + 16]) > 1e-5) b = true; } if (b) { pose.set(E); pose.set(P, 16); }
     const peut = PC.verre.garder && cle != null && !b && cle === vu && D && D.mode === 'garde' && D.cible; vu = cle; calme = peut ? calme + 1 : 0; if (!peut || calme < 2) { faite = C.gardee = false; fn(); return; }
@@ -162,6 +164,6 @@ const couches = new Set(), couche = () => { const pose = new Float64Array(32); l
     C.gardee = true; plaque(gl, atelier.pose_, rt.texture); },
   oublier() { faite = false; calme = 0; }, detruire() { if (rt) rt.dispose(); rt = null; faite = false; couches.delete(C); } }; couches.add(C); return C; };
 if (PC.bus) PC.bus.ecouter('contexte:rendu', () => { for (const c of couches) c.oublier(); });
-PC.verre = { EP, mat, pt, dir, inverse, section, rayon, lot, couche, garder: true, uneParImage: true, matiere, melange, U, GLSL: COMMUN, VS, regler(o) { matiere(); if (o.trait) U.uTrait.value = o.trait; if (o.encre) U.uEncre.value.set(...o.encre); }, arrondi };
+PC.verre = { compiler, EP, mat, pt, dir, inverse, section, rayon, lot, couche, garder: true, uneParImage: true, matiere, melange, U, GLSL: COMMUN, VS, regler(o) { matiere(); if (o.trait) U.uTrait.value = o.trait; if (o.encre) U.uEncre.value.set(...o.encre); }, arrondi };
 if (typeof module !== 'undefined') module.exports = PC;
 })(typeof window !== 'undefined' ? window : globalThis);

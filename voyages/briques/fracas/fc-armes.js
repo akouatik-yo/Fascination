@@ -134,17 +134,18 @@
   FC.foule = function (s) {
     const lots = new Map(), M = new T.Matrix4(), Q = new T.Quaternion(), Qa = new T.Quaternion(), V3 = new T.Vector3(), UN = new T.Vector3(1, 1, 1);
     let actif = false;
-    const sage = (o) => !o.projectile && !o.temoin && !o.debris && !o.contenu && !o.role && !o.feu && !o.gele && !o.charge && !o.colle && !(o.mouille > 0.08) && !(o.noir > 0.05) && !o.affaisse && !o.dedans && o.type !== '_platine' && !(FC.formeVerre && FC.formeVerre(o.type, o.taille));
+    const sage = (o) => !o.projectile && !o.temoin && !o.debris && !o.contenu && !o.role && !o.feu && !o.gele && !o.charge && !o.colle && !(o.mouille > 0.08) && !(o.noir > 0.05) && !o.affaisse && !o.dedans && o.type !== '_platine' && !(FC.estVerre && FC.estVerre(o.type));
     function lot(o) {
       const cle = o.type + '|' + o.taille.join() + '|' + o.matiere;
       let l = lots.get(cle);
       if (l === undefined) {
         l = null;
         try {
-          const def = ((s.niveau && s.niveau.objets) || []).find((q) => q.id === o.id) || {}, r = FC.modele(o.type, { taille: o.taille, matiere: o.matiere, forme: o.forme, couleur: def.couleur });
+          const def = ((s.niveau && s.niveau.objets) || []).find((q) => q.id === o.id) || {}, it = { taille: o.taille, matiere: o.matiere, forme: o.forme, couleur: def.couleur }, plein = FC.modele(o.type, it), r = FC.modele(o.type, Object.assign({ simple: true }, it)), lourds = [];
+          plein.traverse((x) => { if (x.isMesh && x.visible) lourds.push(x.geometry.attributes.position.count > 1400); });   // l'ombre portée se décide sur la pièce fine : rien ne change à l'œil
           r.updateMatrixWorld(true); const meshes = [];   // une pièce sage ne bouge aucune de ses parties : tout se fige
           r.traverse((x) => { if (x.isMesh && x.visible) meshes.push(x); });
-          if (meshes.length && meshes.length <= 10) l = { n: 0, parts: meshes.map((x) => { const i = new T.InstancedMesh(x.geometry, x.material, CAP); i.userData = { etat: x.userData.etat, trait: x.userData.trait, gras: x.userData.gras }; i.onBeforeRender = x.onBeforeRender; i.frustumCulled = false; i.count = 0; i.layers.mask = x.layers.mask; if (x.userData.trait || x.geometry.attributes.position.count > 1400) i.layers.set(2);   /* les pièces chargées en triangles ne portent pas d’ombre : la carte graphique respire */ i.renderOrder = x.renderOrder; s.scene3D.add(i); return { i, rel: x.matrixWorld.clone() }; }) };
+          if (meshes.length && meshes.length <= 10) l = { n: 0, parts: meshes.map((x, k) => { const i = new T.InstancedMesh(x.geometry, x.material, CAP); i.userData = { etat: x.userData.etat, trait: x.userData.trait, gras: x.userData.gras }; i.onBeforeRender = x.onBeforeRender; i.frustumCulled = false; i.count = 0; i.layers.mask = x.layers.mask; if (x.userData.trait || lourds[k]) i.layers.set(2);   /* les pièces chargées en triangles ne portent pas d’ombre : la carte graphique respire */ i.renderOrder = x.renderOrder; s.scene3D.add(i); return { i, rel: x.matrixWorld.clone() }; }) };
         } catch (e) { console.warn(e); }
         lots.set(cle, l);
       }

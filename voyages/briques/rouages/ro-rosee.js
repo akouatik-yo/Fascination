@@ -191,7 +191,7 @@ R.feuille = (u, v) => { const p = R.nervure(u), d = V.n(V.sub(FE.pointe, FE.base
 /* le point le plus bas de la nervure : le creux où la goutte s'arrête */
 R.plusBas = () => { let b = 0, y = 1e9; for (let u = 0; u <= 1; u += 0.001) { const h = R.nervure(u)[1]; if (h < y) { y = h; b = u; } } return b; };
 
-const A = Fu.atelier(), mailles = {}, S = R.etat = { t: 34, xm: 0, pousse: null, buee: [], ondes: 0, roule: { u: FE.chute, v: 0, du: 0, dv: 0, choc: 0 }, pret: false, dejaTombe: false, lent: 0 };
+const A = Fu.atelier(), mailles = {}, S = R.etat = { t: 148, vu: 0, elan: 0, xm: 0, /* la première visite arrive peu avant la naissance de la goutte */ pousse: null, buee: [], ondes: 0, roule: { u: FE.chute, v: 0, du: 0, dv: 0, choc: 0 }, pret: false, dejaTombe: false, lent: 0 };
 let famille = null, poseeRef = null, volMax = 0, goutte = null, rouages = null, sc = null, lentille = null, plan = null;
 
 /* ---- le métal ---- */
@@ -302,10 +302,10 @@ const PLANS = R.PLANS = {
   chute: { suit: 1, d: 420, az: 0.04, el: 0.2, fov: 0.4, ouv: 0.8 },
   pres: { suit: 1, d: 156, az: 0.14, el: 0.46, fov: 0.36, ouv: 0.8 } };
 const MONTAGE = ['ensemble', 'serpentin', 'chaine', 'balance', 'alambic', 'rouages', 'feuille', 'ensemble'];
-R.plan = (t) => (t < 30 ? 'ensemble' : t < 278 ? MONTAGE[Math.floor((t - 30) / 24) % MONTAGE.length] : t < 290 ? 'ensemble' : t < 306 ? 'feuille' : t < 329 ? 'bec' : t < 333 ? 'chute' : t < 351 ? 'pres' : t < 355 ? 'feuille' : t < 357 ? 'pres' : 'feuille');
+R.plan = (t) => (t < 30 ? 'ensemble' : t >= C.naissance + 14 && t < C.naissance + 34 ? 'bec' /* la goutte vient de naître : on la montre */ : t < 278 ? MONTAGE[Math.floor((t - 30) / 24) % MONTAGE.length] : t < 290 ? 'ensemble' : t < 306 ? 'feuille' : t < 329 ? 'bec' : t < 333 ? 'chute' : t < 351 ? 'pres' : t < 355 ? 'feuille' : t < 357 ? 'pres' : 'feuille');
 const cam = { oeil: [0, 0, 0], vise: [0, 0, 0], fov: 0.5, net: 1000, ouverture: 1, zone: 520, echelle: 190, studio: { c: [0, 280, 30], e: 420, chaud: 0, froid: 1.4 } };
 let pose = null, posG = [-30, 150, 236];
-const viser = (dt, net) => { const nom = plan || (S.pousse && S.t < S.pousse.fin ? 'pres' : R.plan(S.t)), P = PLANS[nom], v = P.suit ? posG : P.v, proche = P.d < 400;
+const viser = (dt, net) => { const nom = plan || (S.pousse && S.t < S.pousse.fin ? 'pres' : S.vu < 16 && S.t < 278 ? 'ensemble' : R.plan(S.t)), /* en arrivant, d'abord toute la machine */ P = PLANS[nom], v = P.suit ? posG : P.v, proche = P.d < 400;
   const paysage = Math.min(1.15, Math.max(1, 1.6 / Math.max(1.2, (RO.l || 1280) / (RO.h || 800))));
   const but = [v[0], v[1] - (RO.hp < 500 && (nom === 'ensemble' || nom === 'feuille') ? 30 : 0), v[2], Math.log(P.d), P.az + 0.035 * Math.sin(S.t * 0.09), P.el, P.fov * paysage, P.ouv];
   if (!pose || net) pose = but.slice(); else { const k = 1 - Math.exp(-dt * (proche ? 1.5 : 0.8)), kv = P.suit ? 1 - Math.exp(-dt * 7) : k; for (let i = 0; i < 8; i++) pose[i] += (but[i] - pose[i]) * (i < 3 ? kv : k); }
@@ -332,7 +332,7 @@ const surChemin = (d) => { const L = long(CHEMIN); let i = 1; while (i < L.lengt
 const commeAvant = (D, t, G, lum, avecGoutte) => {
   /* ce qui luit : les gouttelettes qui tombent des godets, les reflets, le rayon */
   D.fondu(true, true);
-  const tm = S.xm, tout = long(CHEMIN).at(-1); /* les perles d'eau qui descendent, de haut en bas */ for (let i = 0; i < 22; i++) { const d = mod(tm * 26 + i * tout / 22, tout), p = surChemin(d); D.lueur([p[0], p[1] - 1, p[2] + 6], 3.4, 4.6, [0.55, 0.80, 1.25, 0.8]); }
+  const tm = S.xm, tout = long(CHEMIN).at(-1); /* les perles d'eau qui descendent, de haut en bas */ for (let i = 0; i < 22; i++) { const d = mod(tm * 26 + i * tout / 22, tout), p = surChemin(d); D.lueur([p[0], p[1] - 1, p[2] + 6], 3.4 * (1 + S.ondes * 2), 4.6 * (1 + S.ondes * 2), [0.55, 0.80, 1.25, 0.8]); }
   if (G && (R.nom === 'ensemble' || R.nom === 'feuille')) D.lueur([G.o[0] - 6, G.o[1] + 15, G.o[2] + 12], 14, 14, [0.75, 0.88, 1.3, 0.5 + 0.25 * Math.sin(t * 3)]);
   if (lum.ray > 0.01 && G) { const c = [G.o[0], G.o[1] + G.pts[40][1] * G.sy * 0.55, G.o[2]], d = V.n([-0.45, 0.44, -0.78]) /* il vient de la verrière, derrière */, r = V.n(V.x(d, V.sub(D.E, c))), n = V.n(V.x(r, d));
     /* un seul rayon, de la verrière jusqu'à elle */ D.tracer(Fu.quad, 5, Fu.mat(V.k(r, 30), V.k(d, 330), n, V.add(c, V.k(d, 312))), [1.5, 1.05, 0.62, 0.27 * lum.ray], [0.3, 0, 0, 0]);
@@ -354,7 +354,7 @@ const photographier = (lum) => { const G = S.goutte; if (!G) return;
 
 const faire = () => { gl = RO.gl; lireFamille(); if (!sc || RO.metal.scene !== sc) { construire(); sc = A.poser(); } if (!mailles.feuille) tailler(); S.pret = true; };
 R.pas = (dt) => { if (!S.pret) return; const avant = S.t; S.t += dt * S.vite(); if (S.t >= C.duree) { S.t -= C.duree; S.roule.choc = 0; S.pousse = null; }
-  S.xm += dt * R.allure(S.t); S.ondes *= Math.exp(-dt * 1.6);
+  S.vu += dt; S.xm += dt * (R.allure(S.t) + S.elan); S.ondes *= Math.exp(-dt * 1.6); S.elan *= Math.exp(-dt * 0.8); if (S.elan < 0.02) S.elan = 0;
   for (const b of S.buee) { b.age += dt; } S.buee = S.buee.filter((b) => b.age < 9);
   if (avant < C.chute && S.t >= C.chute) son('goutte', 0.5, 1.5); if (avant < C.pose && S.t >= C.pose) son('goutte', 0.9, 1); if (avant < C.rayon && S.t >= C.rayon) son('timbre', 0.25, 1.6);
   if (Math.floor(avant * R.allure(avant) * 0.6) !== Math.floor(S.t * R.allure(S.t) * 0.6)) son('clic', 0.06, 0.8);
@@ -368,11 +368,11 @@ R.rendre = (o) => { if (!S.pret) return; if (RO.metal.scene !== sc) faire(); pos
   if (S.goutte && R.nom !== 'ensemble' && S.t > C.hesite - 12 && (!lentille || !lentille.pret || Math.abs(S.t - lentille.t0) > (R.nom === 'pres' ? 2.2 : 4))) { photographier(lum); S.lentille = lentille; }
   Fu.rendre(cam, dessinA(true), lum, Object.assign({ flou: R.nom === 'pres' || R.nom === 'bec' ? 1.35 : 1, eclat: S.eclat }, o || {})); };
 /* aller à un instant de la nuit (essais, films) */
-R.aller = (t, nom) => { if (!S.pret) faire(); plan = nom || null; S.t = t; S.pousse = null; S.buee.length = 0; S.xm = Math.min(t, C.fige - 1) + Math.max(0, t - C.evapore); S.goutte = R.etatGoutte(t); if (S.goutte) posG = [S.goutte.o[0], S.goutte.o[1] + 9, S.goutte.o[2]]; else posG = [0, 80, 214]; if (lentille) lentille.pret = false; viser(1, true); };
+R.aller = (t, nom) => { if (!S.pret) faire(); plan = nom || null; S.t = t; S.vu = 99; S.pousse = null; S.buee.length = 0; S.xm = Math.min(t, C.fige - 1) + Math.max(0, t - C.evapore); S.goutte = R.etatGoutte(t); if (S.goutte) posG = [S.goutte.o[0], S.goutte.o[1] + 9, S.goutte.o[2]]; else posG = [0, 80, 214]; if (lentille) lentille.pret = false; viser(1, true); };
 const projeter = (p) => { const E = cam.oeil, f = V.n(V.sub(cam.vise, E)), r = V.n(V.x(f, [0, 1, 0])), u = V.x(r, f), d = V.sub(p, E), z = V.dot(d, f), tn = Math.tan(cam.fov / 2); return z > 1 ? [(V.dot(d, r) / z / tn / (RO.lp / RO.hp) + 1) / 2 * RO.lp, (1 - V.dot(d, u) / z / tn) / 2 * RO.hp] : [-9999, -9999]; };
 R.projeter = projeter;
 R.souffler = (x, y) => { for (let i = 0; i < 6; i++) S.buee.push({ x: x + (Math.random() - 0.5) * 90, y: y + (Math.random() - 0.5) * 60, r: 0.16 + Math.random() * 0.16, a: 0.3, age: -i * 0.05 }); if (S.buee.length > 40) S.buee.splice(0, S.buee.length - 40); };
-R.tinter = () => { S.ondes = 1; son('timbre', 0.45, 1.9); };
+R.tinter = () => { S.ondes = 1; S.elan = 6; /* toute la machine prend son élan et les perles d'eau brillent : le doigt se voit */ son('timbre', 0.45, 1.9); };
 R.toucher = (sens) => { const G = S.goutte; if (!G) return false; if (!G.posee) { S.ondes = 1; son('goutte', 0.3, 1.8); return true; } const q = S.pousse || (S.pousse = Object.assign({ du: 0, dv: 0 }, R.roulis(S.t - C.pose))); q.du += 0.55 * (sens || 1) * (q.u > R.plusBas() ? 1 : -1); q.dv += (Math.random() - 0.5) * 1.6; q.choc = 0.22; q.fin = S.t + 5; son('goutte', 0.4, 1.4); return true; };
 R.retarder = () => { S.t = S.t > 240 ? 170 : Math.max(0, S.t - 60); S.pousse = null; if (lentille) lentille.pret = false; };
 R.versAube = () => { if (S.t < 292) S.t = 292; };
@@ -384,7 +384,7 @@ R.doigt = (type, x, y, id) => { if (!S.pret) return;
     const autres = [...RO.doigts.entries()].filter((e) => e[0] !== id); M.t = S.t; if (autres.length) { const o = autres[0][1], a = Math.hypot(x - dx - o.x, y - dy - o.y), b = Math.hypot(x - o.x, y - o.y); if (b > 12) M.zoom = borne(M.zoom * a / b, 0.45, 1.9); } else { M.az = borne(M.az - dx * 0.004, -0.7, 0.7); M.el = borne(M.el + dy * 0.003, -0.25, 0.5); } return; }
   if (type === 'leve') { const court = Math.hypot(x - prise.x0, y - prise.y0) < 12, long = performance.now() - prise.t > 380; if (court && long) R.souffler(x, y); else if (court) { if (prise.sur) R.toucher(1); else R.tinter(); } prise = null; } };
 
-const vue = { entrer: () => { faire(); S.main = null; pose = null; R.pas(1 / 60);
+const vue = { entrer: () => { faire(); S.vu = 0; S.elan = 0; S.main = null; pose = null; R.pas(1 / 60);
     if (RO.coquille && RO.coquille.bouton) { RO.coquille.bouton('Retarder l’aube', R.retarder); RO.coquille.bouton('Vers l’aube', R.versAube); RO.coquille.bouton('Souffler', () => R.souffler(RO.lp / 2, RO.hp / 2)); } },
   sortir: () => { prise = null; Fu.rendreLampes(); if (lentille) { gl.deleteTexture(lentille.t); lentille = null; S.lentille = null; } if (copie) { RO.jeter(gl, copie); copie = null; } for (const m of Object.values(mailles).flat(2).concat(goutte ? [goutte] : [])) { gl.deleteVertexArray(m.vao); gl.deleteBuffer(m.vb); gl.deleteBuffer(m.ib); } for (const k of Object.keys(mailles)) delete mailles[k]; goutte = null; A.oublier(); sc = null; plan = null; S.buee.length = 0; },
   pas: (dt) => R.pas(dt), rendre: () => R.rendre(), doigt: (t, x, y, id) => R.doigt(t, x, y, id) };

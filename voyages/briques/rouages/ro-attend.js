@@ -131,8 +131,9 @@ const duree = (H) => H.reduce((a, h) => a + h.s, 0);
 let pose = null;
 const viser = (dt, net) => { const H = haltes(); let t = mod(S.t, duree(H)), h = H[0]; for (const q of H) { if (t < q.s) { h = q; break; } t -= q.s; }
   if (S.but) h = S.but; let x = h.x, y = h.y, z = h.z, d = h.d, az = h.az, el = h.el;
-  if (S.libre !== null && S.libre !== undefined) { x = S.libre; y = 100; z = -10; d = 620; az = 0.24; el = 0.22; const f = dern(); if (x > f.x - 200) { const u = lisse(f.x - 200, f.x - 20, x); y = mel(y, f.y + 68, u); z = mel(z, f.z, u); d = mel(d, 400, u); el = mel(el, 0.34, u); az = mel(az, -0.1, u); } }
-  if (RO.hp < 500) y -= h === H[0] ? 44 : 26; /* petit écran : les boutons du bas ne cachent pas les plaques */
+  if (S.libre !== null && S.libre !== undefined) { x = S.libre; y = 100; z = -10; d = 620; az = 0.24; el = 0.22; const f = dern(); if (x > f.x - 200) { const u = lisse(f.x - 200, f.x - 20, x); x = mel(x, f.x + 34, u); /* le compteur, à côté de la tasse, reste entier */ y = mel(y, f.y + 68, u); z = mel(z, f.z, u); d = mel(d, 400, u); el = mel(el, 0.34, u); az = mel(az, -0.1, u); } }
+  /* les boutons du bas ne cachent pas les plaques : on recule et on vise plus bas, surtout sur petit écran */
+  { const petit = RO.hp < 500, libre = S.libre !== null && S.libre !== undefined; if (!libre && h.az < -1) { d *= petit ? 1.3 : 1; y -= petit ? 90 : 0; } else if (x < dern().x - 200) { d *= petit ? 1.15 : 1.08; y -= petit ? 62 : libre ? 44 : 28; } else if (petit) { d *= 1.1; y -= 30; } }
   const but = [x, y, z, Math.log(d * S.zoom), az, el, h.ouv && (S.libre === null || S.libre === undefined) ? h.ouv : 1.5];
   if (!pose || net) pose = but.slice(); else { const k = 1 - Math.exp(-dt * 0.75); for (let i = 0; i < 7; i++) pose[i] += (but[i] - pose[i]) * k; }
   const dd = Math.exp(pose[3]), a = pose[4] + 0.02 * Math.sin(S.t * 0.13), e = pose[5];
@@ -147,7 +148,7 @@ const dessin = (D) => { const d = dern(), a = -R.angle(S.theta0, N), m = mouche(
   { const x0 = XF - 96, x1 = d.x + 150; D.tracer(mailles.plan, 11, Fu.mat([x1 - x0, 0, 0], [0, 0, -256], [0, 1, 0], [(x0 + x1) / 2, -13.2, 10]), [0.062, 0.026, 0.010, 1]); }
   /* les plaques devant chaque station, droites, face à l'œil */
   { const w = 126, h = w / 4, r = D.droite, u = D.haut, n = V.k(D.av, -1); for (let k = 0; k <= N; k++) { const x = k ? R.station(k).x + (k === 1 ? 26 : 0) : XF + 4; D.tracer(mailles.plaque[k], 6, Fu.mat(V.k(r, w), V.k(u, h), n, [x, 2, 132]), [1, 1, 1, 1], null, plaques); } }
-  D.tracer(mailles.plan, 6, Fu.mat(V.k(D.droite, 90), V.k(D.haut, 22.5), V.k(D.av, -1), [d.x + 112, d.y + 66, d.z + 40]), [1.15, 1.15, 1.15, 1], null, texC);
+  { const g = RO.hp < 500 ? 1.25 : 1; D.tracer(mailles.plan, 6, Fu.mat(V.k(D.droite, 90 * g), V.k(D.haut, 22.5 * g), V.k(D.av, -1), [d.x + (g > 1 ? 128 : 112), d.y + 66, d.z + 40]), [1.15, 1.15, 1.15, 1], null, texC); }
   /* la tasse sur sa soucoupe, le thé, le biscuit : sur la dernière roue */
   const y = d.y + 54; D.tracer(mailles.soucoupe, 7, M16(a, [d.x, y, d.z]), [0.52, 0.3, 0, 0]); D.tracer(mailles.tasse, 7, M16(a + 0.35, [d.x, y + 0.2, d.z]), [0.615, 0.143, 0, 0]); D.tracer(mailles.anse, 7, M16(a + 0.35, [d.x, y + 0.2, d.z]), [9, 9, 0, 0]); D.tracer(mailles.the, 8, M16(a, [d.x, y + 0.2, d.z]));
   D.tracer(mailles.biscuit, 9, Fu.mat([0.94, 0.14, 0.3], [-0.17, 0.98, 0.07], [-0.29, -0.11, 0.95], [d.x + 46, y + 14, d.z + 14]));

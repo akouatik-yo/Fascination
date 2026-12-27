@@ -377,6 +377,7 @@ const PLANS = E.PLANS = {
   fleur: { v: [94, 232, 0], d: 610, az: -0.24, el: 0.1, fov: 0.46, ouv: 10, e: 420 },
   coussin: { v: [-192, 40, 60], d: 700, az: 0.3, el: 0.5, fov: 0.46, ouv: 5, e: 450 },
   cames: { v: [-276, 470, -20], d: 760, az: 0.4, el: 0.06, fov: 0.5, ouv: 6, e: 470 },
+  souffle: { v: [-24, 134, 40], d: 980, az: -0.05, el: 0.12, fov: 0.46, ouv: 9, e: 480 },
   nef: { v: [80, 440, -220], d: 1800, az: 0.42, el: -0.14, fov: 0.62, ouv: 14, e: 950, ombre: 0.55 },
   gene: { v: [70, 268, 20], d: 660, az: -0.16, el: 0.08, fov: 0.46, ouv: 9, e: 440 },
   toux: { v: [-40, 390, 30], d: 620, az: 0.12, el: 0.05, fov: 0.46, ouv: 8, e: 420 },
@@ -384,8 +385,9 @@ const PLANS = E.PLANS = {
 };
 const MONTAGE = { effeuille: ['portrait', 'pince', 'ensemble', 'fleur', 'coussin', 'cames', 'portrait', 'nef', 'compteur'], recolle: ['portrait', 'fleur', 'nef', 'pince', 'coussin', 'ensemble'] };
 const viser = (et, dt) => { let nom;
-  if (S.impose) nom = S.impose; else if (et.phase === 'gene') nom = et.g < 4 ? 'portrait' : et.g < 6 ? 'cames' : et.g < 9 ? 'toux' : et.g < 13.5 ? 'gene' : 'portrait'; else if (et.phase === 'repos') nom = et.g < 7 ? 'fleur' : 'portrait'; else { const L = MONTAGE[et.phase]; nom = L[Math.floor(et.t / (E.D * 2)) % L.length]; if (et.phase === 'effeuille' && et.t < 11) nom = et.t < 5 ? 'ensemble' : 'portrait'; }
-  const P = PLANS[nom], v = P.suit ? V.add(S.bout.p, [-34, 6, 0]) : P.v.slice(), but = [v[0], v[1], v[2], Math.log(P.d), P.az, P.el, P.fov, P.ouv, Math.log(P.e), P.ombre || 0.74];
+  if (S.impose) nom = S.impose; else if (S.souffle) nom = 'souffle'; /* un pétale s'envole : on s'approche, c'est le joli moment */ else if (et.phase === 'gene') nom = et.g < 4 ? 'portrait' : et.g < 6 ? 'cames' : et.g < 9 ? 'toux' : et.g < 13.5 ? 'gene' : 'portrait'; else if (et.phase === 'repos') nom = et.g < 7 ? 'fleur' : 'portrait'; else { const L = MONTAGE[et.phase]; nom = L[Math.floor(et.t / (E.D * 2)) % L.length]; if (et.phase === 'effeuille' && et.t < 11) nom = et.t < 5 ? 'ensemble' : 'portrait'; }
+  const P = PLANS[nom], v = P.suit ? V.add(S.bout.p, [-34, 6, 0]) : P.v.slice(), large = nom === 'souffle' && (RO.lp || 1280) / (RO.hp || 800) < 2; if (large) v[0] = 0; /* écran moins large : on recule, pour ne pas couper le compteur */
+  const but = [v[0], v[1], v[2], Math.log(large ? 1110 : P.d), P.az, P.el, P.fov, P.ouv, Math.log(P.e), P.ombre || 0.74];
   if (!S.pose || S.net) S.pose = but.slice(); else { const k = 1 - Math.exp(-dt * 0.9); for (let i = 0; i < 10; i++) S.pose[i] += (but[i] - S.pose[i]) * k; }
   const c = S.cam, q = S.pose, M = S.main; let d = Math.exp(q[3]), az = q[4] + 0.018 * Math.sin(S.t * 0.11), el = q[5];
   if (M) { d *= M.zoom; az += M.az; el = borne(el + M.el, -0.15, 1.1); if (S.t - M.t > 9) { const k = Math.exp(-dt * 0.8); M.az *= k; M.el *= k; M.zoom = 1 + (M.zoom - 1) * k; if (Math.abs(M.az) + Math.abs(M.el) < 0.005) S.main = null; } }
@@ -402,23 +404,31 @@ const evenements = (et, dt) => { const av = S.dit, u = et.u;
   if (et.phase === 'gene') { if (av.g < 4.6 && et.g >= 4.6) son('recul', 0.7, 0.6); if (av.g < 6.4 && et.g >= 6.4) { S.toux = 1; son('toux', 0.8, 1); } }
   if (Math.floor((av.x || 0) * 8) !== Math.floor(et.x * 8)) son('tic', 0.12 + 0.1 * Math.min(1, Math.abs(S.lancee)), et.vitesse < 0 ? 0.8 : 1);
   S.dit = { phase: et.phase, i: et.i, u, g: et.g, x: et.x }; };
-/* le souffle : un pétale s'envole, la pince le cherche, le rapporte et le recolle (la machine attend) */
-const souffler = () => { const et = S.et; if (S.souffle || (et.phase !== 'effeuille' && et.phase !== 'repos')) return false; const L = S.petales.map((p, i) => (p.ou === 'fleur' && i !== et.i ? i : -1)).filter((i) => i >= 0); if (!L.length) return false; const i = L[Math.floor(Math.random() * L.length)]; S.souffle = { i, t: 0, depart: S.petales[i], pose: S.petales[i] }; son('souffle', 0.7, 1); return true; };
-const vol = (dt) => { const s = S.souffle; if (!s) return false; s.t += dt; const t = s.t, d = s.depart, sol = surCoussin(5.1, 122, 6), q = { k: d.k, ou: 'vol', courbe: 0.1 };
-  if (t < 3.2) { const k = lisse(0, 3.2, t); q.B = V.add(V.mel(d.B, sol, k), [Math.sin(t * 3.4) * 46 * (1 - k), 130 * Math.sin(PI * k) * (1 - 0.4 * k), 70 * Math.sin(PI * k)]); const a = t * 3.6 * (1 - k); q.e = V.n(V.mel(V.n([Math.cos(a), Math.sin(a) * 0.7, Math.sin(a * 0.7)]), [1, -0.1, 0.2], lisse(2.4, 3.2, t))); }
-  else if (t < 7.5) { q.B = sol; q.e = V.n([1, -0.1, 0.2]); }
-  else if (t < 10.5) { const k = lisse(7.5, 10.5, t); q.B = V.add(V.mel(sol, d.B, k), [0, 90 * Math.sin(PI * k), 40 * Math.sin(PI * k)]); q.e = V.n(V.mel([1, -0.1, 0.2], d.e, k)); }
-  else { q.B = d.B; q.e = d.e; q.ou = 'fleur'; }
-  q.n = V.n(V.sub(NF, V.k(q.e, V.dot(NF, q.e)))); s.pose = q;
+/* le souffle : un pétale s'envole, la pince le cherche, le rapporte et le recolle (la machine attend). Il part tout de suite ;
+   si la pince tient déjà un pétale, elle finit d'abord son geste (sinon ce pétale-là resterait en l'air). */
+const libre = (et) => et.phase === 'repos' || (et.phase !== 'gene' && (et.u < 0.3 || et.u > 0.9));
+const souffler = () => { const et = S.et; if (S.souffle || et.phase === 'gene') return false; const L = S.petales.map((p, i) => (p.ou === 'fleur' && i !== et.i && !(et.phase === 'effeuille' && i === et.i + 1) ? i : -1)).filter((i) => i >= 0); if (!L.length) return false; const i = L[Math.floor(Math.random() * L.length)]; S.souffle = { i, t: 0, v: 0, fleur: true, cherche: false, depart: S.petales[i], pose: S.petales[i] }; son('souffle', 0.7, 1); return true; };
+const vol = (dt) => { const s = S.souffle; if (!s) return false; const et = S.et, d = s.depart, sol = surCoussin(5.1, 122, 6), q = { k: d.k, ou: 'vol', courbe: 0.1 };
+  s.v += dt; if (s.cherche) s.t += dt; else if (s.v >= 2 && libre(et)) { s.cherche = true; s.t = 1.2; }
+  const t = s.t, v = s.v;
+  /* sa place : sur la fleur (qui a pu tourner pendant le vol), ou sur le coussin d'où on l'a pris */
+  const place = s.fleur ? surFleur(et.phase === 'repos' ? PHI0 + s.i * T / et.n : angleDe(et, s.i), s.i, travers(et, s.i)) : d;
+  if (!s.fleur) { const k = lisse(7.5, 10.5, t); q.B = V.add(d.B, [0, 90 * Math.sin(PI * k), 40 * Math.sin(PI * k)]); q.e = d.e; }
+  else if (t < 7.5) { if (v < 3.2) { const k = lisse(0, 3.2, v); q.B = V.add(V.mel(d.B, sol, k), [Math.sin(v * 3.4) * 46 * (1 - k), 130 * Math.sin(PI * k) * (1 - 0.4 * k), 70 * Math.sin(PI * k)]); const a = v * 3.6 * (1 - k); q.e = V.n(V.mel(V.n([Math.cos(a), Math.sin(a) * 0.8, 0.22 * Math.sin(a * 0.7)]), [1, -0.1, 0.2], lisse(2.4, 3.2, v))); }
+    else { q.B = sol; q.e = V.n([1, -0.1, 0.2]); } }
+  else if (t < 10.5) { const k = lisse(7.5, 10.5, t); q.B = V.add(V.mel(sol, place.B, k), [0, 90 * Math.sin(PI * k), 40 * Math.sin(PI * k)]); q.e = V.n(V.mel([1, -0.1, 0.2], place.e, k)); }
+  else { q.B = place.B; q.e = place.e; q.ou = 'fleur'; }
+  { const vers = [-0.3, 0.5, 0.81]; q.n = V.n(V.sub(vers, V.k(q.e, V.dot(vers, q.e)))); } s.pose = q;
+  if (!s.cherche) return true;
   /* la pince : elle cherche à gauche, à droite, trouve, rapporte */
-  const b = bout(S.et), haut = V.add(sol, [0, 80, 0]); let p; if (t < 3.2) p = V.mel(b.p, [-30, 340, 60], lisse(1.2, 3, t)); else if (t < 5.4) p = V.add(V.mel([-30, 340, 60], haut, lisse(3.2, 5.4, t)), [Math.sin((t - 3.2) * 5.7) * 80 * (1 - lisse(4.4, 5.4, t)), 0, 0]); else if (t < 7.5) p = V.mel(haut, sol, lisse(5.6, 7, t)); else if (t < 10.5) p = q.B; else p = V.mel(q.B, b.p, lisse(10.8, 12, t));
-  S.bout = { p, al: mel(b.al, -1.2, lisse(2, 4, t) * (1 - lisse(9.5, 11.5, t))), ouvert: t > 7 && t < 10.7 ? 0 : 1, g: b.g }; if (s.t - dt < 7 && s.t >= 7) son('prise', 0.4, 1.8); if (s.t - dt < 10.6 && s.t >= 10.6) son('tape', 0.6, 0.9); if (t > 12) S.souffle = null; return true; };
+  const b = bout(et), haut = V.add(sol, [0, 80, 0]); let p; if (!s.fleur && t < 7.5) p = V.mel(b.p, d.B, lisse(6, 7.3, t)); else if (t < 3.2) p = V.mel(b.p, [-30, 340, 60], lisse(1.2, 3, t)); else if (t < 5.4) p = V.add(V.mel([-30, 340, 60], haut, lisse(3.2, 5.4, t)), [Math.sin((t - 3.2) * 5.7) * 80 * (1 - lisse(4.4, 5.4, t)), 0, 0]); else if (t < 7.5) p = V.mel(haut, sol, lisse(5.6, 7, t)); else if (t < 10.5) p = q.B; else p = V.mel(q.B, b.p, lisse(10.8, 12, t));
+  S.bout = { p, al: mel(b.al, -1.2, (s.fleur ? lisse(2, 4, t) : lisse(6, 7.3, t)) * (1 - lisse(9.5, 11.5, t))), ouvert: t > 7 && t < 10.7 ? 0 : 1, g: b.g }; if (t - dt < 7 && t >= 7) son('prise', 0.4, 1.8); if (t - dt < 10.6 && t >= 10.6) son('tape', 0.6, 0.9); if (t > 12) S.souffle = null; return true; };
 S.pas = (dt) => { if (!S.pret) return; S.t += dt; S.lancee *= Math.exp(-dt / 3.5); S.chatouille = Math.max(0, S.chatouille - dt * 0.6); S.toux = Math.max(0, S.toux - dt * 0.55);
-  const et0 = E.etat(S.graine, S.tau); const v = 1 + S.lancee; if (!S.souffle && S.fige === null) S.tau = Math.max(0, S.tau + dt * (et0.phase === 'gene' && S.lancee === 0 ? 1 : v));
+  const et0 = E.etat(S.graine, S.tau); const v = 1 + S.lancee; if (!(S.souffle && S.souffle.cherche) && S.fige === null) S.tau = Math.max(0, S.tau + dt * (et0.phase === 'gene' && S.lancee === 0 ? 1 : v));
   if (Math.abs(S.lancee) < 0.02) S.lancee = 0;
-  S.et = E.etat(S.graine, S.tau); composer(S.et); if (vol(dt)) S.petales[S.souffle ? S.souffle.i : 0] = S.souffle ? S.souffle.pose : S.petales[0]; evenements(S.et, dt); viser(S.et, dt); };
+  S.et = E.etat(S.graine, S.tau); composer(S.et); if (S.souffle) { const i = S.souffle.i; vol(dt); if (S.souffle) S.petales[i] = S.souffle.pose; } evenements(S.et, dt); viser(S.et, dt); };
 /* aller à un instant (essais, films) : tau en secondes, plan facultatif */
-E.aller = (tau, plan) => { if (!S.pret) faire(); S.tau = tau; S.lancee = 0; S.fige = 1; S.impose = plan || null; S.net = true; S.et = E.etat(S.graine, tau); S.dit = {}; S.volet.mot = -1; composer(S.et); evenements(S.et, 1); S.volet.k = 1; if (S.et.phase === 'gene' && S.et.g > 6.4) S.toux = Math.max(0, 1 - (S.et.g - 6.4) * 0.55); viser(S.et, 1); S.net = false; };
+E.aller = (tau, plan) => { if (!S.pret) faire(); S.souffle = null; S.tau = tau; S.lancee = 0; S.fige = 1; S.impose = plan || null; S.net = true; S.et = E.etat(S.graine, tau); S.dit = {}; S.volet.mot = -1; composer(S.et); evenements(S.et, 1); S.volet.k = 1; if (S.et.phase === 'gene' && S.et.g > 6.4) S.toux = Math.max(0, 1 - (S.et.g - 6.4) * 0.55); viser(S.et, 1); S.net = false; };
 S.rendre = (o) => { if (!S.pret) return; if (!RO.metal.scene || RO.metal.scene.meca !== dessin) faire(); if (!S.et) E.aller(S.tau); placer(S.et); S.dessine = true; const X = RO.metal, avant = X.BOITES; /* deux flancs plus vifs et un haut doré : la lumière entre par la tranche, puis tout est remis */
   X.BOITES = avant.map((b, i) => (i === 2 ? Object.assign({}, b, { l: [54, 40, 24] }) : i === 3 ? Object.assign({}, b, { l: [34, 56, 112] }) : i === 4 ? Object.assign({}, b, { l: [34, 27, 17] }) : b));
   try { X.rendre(S.cam, Object.assign({ flou: 1.6, eclat: 0.84 }, o || {})); } finally { X.BOITES = avant; S.dessine = false; } };
@@ -442,9 +452,9 @@ S.doigt = (type, x, y, id) => { if (!S.pret || !S.et) return;
       if (prises.size === 1 && Math.hypot(dx, dy) > 3) { const h = Math.atan2(dy, dx); if (pr.cap !== undefined) { const d = mod(h - pr.cap + PI, T) - PI; pr.tour = Math.abs(d) < 1.2 && (pr.tour || 0) * d >= 0 ? (pr.tour || 0) + d : 0; } pr.cap = h; if (Math.abs(pr.tour || 0) > 2.6) { pr.quoi = 'ronds'; S.lancee = borne(-pr.tour, -9, 9); if (S.main && pr.avant) Object.assign(S.main, pr.avant); return; } }
       const M = S.main || (S.main = { az: 0, el: 0, zoom: 1, t: S.t }); if (!pr.avant) pr.avant = { az: M.az, el: M.el, zoom: M.zoom }; M.t = S.t; if (prises.size > 1) { let o = null; for (const [k, q] of prises) if (k !== id) o = q; const a = Math.hypot(x - dx - o.x, y - dy - o.y), b = Math.hypot(x - o.x, y - o.y); if (b > 10) M.zoom = borne(M.zoom * a / b, 0.3, 2.4); } else { M.az = borne(M.az - dx * 0.005, -1.1, 1.1); M.el = borne(M.el + dy * 0.004, -0.4, 0.9); } } }
   else if (type === 'leve') { prises.delete(id); const court = Math.hypot(x - pr.x0, y - pr.y0) < 12;
-    if (pr.quoi === 'fleur' && court) souffler();
+    if (pr.quoi === 'fleur' && court) { if (!souffler()) { S.chatouille = 1; son('souffle', 0.4, 1.3); } }
     else if (pr.quoi === 'bielle') { S.chatouille = 1; son('corde', 0.6, 1.3); }
-    else if (pr.quoi === 'petale') { const b = projeter(S.bout.p); if (Math.hypot(x - b[0], y - b[1]) < 90 || Math.hypot(x - projeter(FL)[0], y - projeter(FL)[1]) < 80) { S.souffle = { i: pr.i, t: 7.5, depart: couche(S.et, pr.i), pose: couche(S.et, pr.i) }; const d = S.souffle.depart; d.ou = 'coussin'; son('prise', 0.5, 1.5); } else son('pose', 0.3, 1); }
+    else if (pr.quoi === 'petale') { const b = projeter(S.bout.p); if (!S.souffle && libre(S.et) && (Math.hypot(x - b[0], y - b[1]) < 90 || Math.hypot(x - projeter(FL)[0], y - projeter(FL)[1]) < 80)) { const d = couche(S.et, pr.i); d.ou = 'coussin'; S.souffle = { i: pr.i, t: 6, v: 9, fleur: false, cherche: true, depart: d, pose: d }; son('prise', 0.5, 1.5); } else son('pose', 0.3, 1); }
     else if (pr.quoi === 'camera' && court) S.main = null; } };
 E.souffler = souffler;
 var vue = { creer, entrer: (o) => { if (o && o.graine) S.graine = o.graine; if (!S.pret || !RO.metal.scene || RO.metal.scene.meca !== dessin) faire(); S.fige = null; S.impose = null; S.pose = null; if (!S.et) { S.et = E.etat(S.graine, S.tau); composer(S.et); viser(S.et, 1); } }, sortir: () => { prises.clear(); liberer(); }, pas: (dt) => S.pas(dt), rendre: () => S.rendre(), doigt: (t, x, y, id) => S.doigt(t, x, y, id) };

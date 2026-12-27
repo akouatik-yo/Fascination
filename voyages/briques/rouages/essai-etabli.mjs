@@ -71,5 +71,14 @@ R.PANNES.forEach((P, k) => {
   console.log(String(k + 1).padStart(2) + '. ' + P.nom.padEnd(26) + ' panne oui, solutions ' + ok.filter(Boolean).length + '/' + ok.length + ', hasard ' + reussies + '/200');
 });
 console.log('hasard en tout : ' + total + '/2400 ; ' + ((Date.now() - t0) / 1000).toFixed(1) + ' s');
+/* ---- la pièce touchée dans le tiroir : elle va d'elle-même là où il se passe quelque chose ---- */
+{ const zone = [-456, -240, 456, 240];
+  for (const x of C.EXEMPLES) for (const n of [12, 24, 48]) { const et = x.f(), p = C.neuve(et, 'roue', { n }), a = C.accrocher({ p: et.p.filter((q) => q !== p), q: et.q }, p, zone);
+    if (!a) { dit(x.nom === 'Le grand détour' || n > 24, x.nom + ' : roue ' + n + ' sans place'); continue; } p.x = a.x; p.y = a.y; p.c = a.c; const M = vitesse(et, p.i, 6); dit(!M.bloque && Math.abs(M.w) > 0.01, x.nom + ' : roue ' + n + ' touchée, elle tourne aussitôt'); }
+  { const et = C.montage(() => {}), p = C.neuve(et, 'roue', { n: 24 }); dit(C.accrocher(et, p, zone) === null, 'table vide : pas de place imposée'); }
+  { const et = C.montage((n) => { n('roue', { x: 0, y: 0, n: 24 }); }), p = C.neuve(et, 'manivelle'); const a = C.accrocher(et, p, zone); dit(a && a.x === 0 && a.y === 0 && a.c === 1, 'la manivelle touchée se pose sur la roue'); Object.assign(p, a); dit(Math.abs(vitesse(et, 1).w) > 0.5, 'et la roue tourne'); const d = C.neuve(et, 'danseuse'); const b = C.accrocher(et, d, zone); dit(b && b.x === 0 && b.c === 2, 'la danseuse touchée se pose sur l’arbre qui tourne'); }
+  { const et = R.neuf(0), p = C.neuve(et, 'roue', { n: 24, res: 'r0' }), a = C.accrocher(et, p, zone, true); dit(a && a.trace, 'panne 1 : la roue touchée va sur la trace'); Object.assign(p, { x: a.x, y: a.y, c: a.c }); dit(R.juger(0, et), 'panne 1 : toucher la roue de 24 la répare');
+    p.n = 40; dit(!R.juger(0, et), 'panne 1 : la roue de 40 ne la répare pas'); } }
+
 console.log(fautes ? fautes + ' fautes sur ' + essais + ' vérifications' : essais + ' vérifications, aucune faute');
 process.exitCode = fautes ? 1 : 0;

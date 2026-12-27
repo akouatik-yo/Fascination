@@ -4,15 +4,16 @@
 
 maj : 27/12/2026 02:30 (Paris)
 
-## 0. EN CE MOMENT (27/12/2026 21:38) — v12 : fluidité et retours de la v11, quatre agents rendus, mesures sur tablette attendues
+## 0. EN CE MOMENT (27/12/2026 23:50) — v12, seconde passe de fluidité, la nuit, en autonomie (le commanditaire dort)
+Mesures de sa tablette : scratchpad `v12/mesures/MESURES.md`. ATTEINT : murmuration, lucioles (sauf longue pose). RESTE : rouages (14 à 48 images/s à définition 0,5), phare (30 à 0,5 seulement), Fracas (15 à 20). Pas d'APK sans sa demande.
 Règles communes : scratchpad `v12/COMMUN.md` ; un dossier par rôle dans `v12/`. Dépouillement des sept rapports : `journal/v11-lecture/PLAN.md` (aucun plantage).
 | rôle | identifiant | modèle | objet |
 |---|---|---|---|
-| phare | a7bbee1dde90331c0 | Opus | FINI, commité, mesure sur tablette attendue |
-| lucioles | af181572d0a929404 | Opus | FINI, commité, avis et mesure sur tablette attendus |
-| fracas | aeeb849e31bb4d0e2 | Sonnet | FINI, commité, mesure sur tablette attendue ; arrêts de 200 à 470 ms : cause non établie |
-| divers | a03181c29ab2cd302 | Sonnet | FINI, commité ; à remesurer par le robot de la v12 |
-Les rouages : moi. `RO.metal.banc` coupe une passe à la fois ; page d'essai `rouages/fluidite/Rouages-banc-1.html` (tableau à capturer). Attention : la mesure 1 est faussée par la définition qui baissait seule pendant l'essai, « le coût vient des pixels » n'est PAS établi.
+| rouages | a96b74245e0772fea | Opus | brief `v12/rouages/BRIEF.md` : remontée temporelle, nuanceur, processeur, banc 3 |
+| fracas | aa5467e75614fd711 | Opus | brief `v12/fracas2/BRIEF.md` : processeur, carte, arrêts, niveau 32 |
+| phare | a7bbee1dde90331c0 | Opus | seconde passe : lissage, mer, arrêt de 2,1 s, banc 2 |
+| lucioles | af181572d0a929404 | Opus | longue pose à 77 ms, page 3 |
+À chaque rendu : regarder les planches, rouvrir la page au toucher, `node --check`, crible, commit par chemins, puis page en pièce jointe. Première passe commitée (`1b4a565`, `ccdffe6`, `655690e`, rouages `b33cb68`).
 **1. Le Temps des rouages** (`briques/rouages/`, `RO`, `NOTES.md` fait foi) : version 2 essayée sur sa tablette, « peut-être la plus spectaculaire de vos créations », mais elle SACCADE : 6 à 18 images par seconde. **Objectif : 30 images par seconde, en dégradant le moins possible** ; le moyen est laissé à l'atelier. Mesures, lecture et plan : scratchpad `rouages/fluidite/MESURE-1.md`. À retenir : le coût vient sans doute des pixels, pas des triangles (à vérifier par un banc sur sa tablette avant de toucher au rendu).
 **2. Essais de la v11 du 27/12 au matin** : sept rapports du robot NON ENCORE LUS (parcours 1, 14, 15, 16, 2, 3, 4 : l'essentiel, murmuration, lucioles, phare, puis 2 à 4), dans le scratchpad `journal/recus/v11/` (hors dépôt, 0,8 à 4 Mo chacun : un agent Sonnet les dépouille, ne pas les ouvrir entiers). En tirer un plan de correction groupé, comme pour les retours de Noël (`journal/recus/noel/`).
 Rien d'autre n'est lancé, aucun agent en marche. Restes connus des rouages : ornement à poids sous le grand cadran ; ombres de près de l'automate (`ro-metal.js`, `presOm`) ; goutte de rosée petite au format téléphone ; sons pas encore jugés ; relecture scientifique.

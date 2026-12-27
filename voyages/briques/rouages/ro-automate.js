@@ -395,7 +395,25 @@ A.pas = (dt) => {
     if (etat.attente > 3) { etat.mode = 'dessine'; etat.avant0 = etat.avant1; etat.phase = 0; etat.charge = 1; } }
   else if (etat.mode === 'trace') etat.train += dt * v / DUREE * 0.3;
   if (etat.evenements.length > 50) etat.evenements.splice(0, 40);
+  bruits(dt);
 };
+/* les bruits, annoncés à ro-sons : la plume qui gratte, l'encrier, la pile qui monte d'un cran, la fraise, la came posée, la fin de la feuille */
+const bru = { x: 0, y: 0, posee: false, tour: 0, mode: '', c: 0, t: 0, dent: 0, bu: false };
+function bruits(dt) {
+  if (!RO.dire || typeof window === 'undefined') return;
+  const dire = (genre, force, hauteur) => RO.dire('son', { genre, force, hauteur: hauteur || 1 }), E = G.encrier, x = etat.plume[0], y = etat.plume[1];
+  const v = Math.hypot(x - bru.x, y - bru.y) / Math.max(dt, 1e-4); bru.x = x; bru.y = y; bru.t -= dt;
+  if (etat.mode === 'dessine') {
+    if (etat.posee && !bru.posee) dire('plume', 0.4, 0.8);
+    else if (etat.posee && v > 4 && bru.t < 0) { bru.t = 0.13 + 0.05 * Math.sin(etat.t * 7.3); dire('plume', borne(0.12 + v / 260, 0.12, 0.5), borne(0.85 + v / 300, 0.85, 1.35)); }
+    const boit = !etat.posee && Math.hypot(x - E[0], y - E[1]) < 10 && etat.plume[2] < G.hPlume.encre * 0.6; if (boit && !bru.bu) dire('goutte', 0.12, 0.7); bru.bu = boit;
+    if (etat.tour !== bru.tour) dire('accroche', 0.22, 0.8);
+  }
+  if (etat.mode === 'taille' && etat.taille) { const T = etat.taille; if (T.t > 0 && T.i > 0 && T.i < N) dire('frottement', 0.28 + 0.1 * Math.sin(etat.t * 5.1), 1.7); if (T.c !== bru.c) { dire('declic', 0.35); dire('timbre', 0.06, 1.6); } bru.c = T.c; }
+  if (etat.mode === 'admire' && bru.mode === 'dessine') dire('timbre', 0.3, 1.2);
+  const d = Math.floor(etat.train * 56 / 2); if (d !== bru.dent && etat.mode !== 'trace') dire('clic', 0.05, 0.9); bru.dent = d;
+  bru.posee = etat.posee; bru.tour = etat.tour; bru.mode = etat.mode;
+}
 
 /* ---- tracer au doigt (la scène appelle) ---- */
 A.tracer = () => { etat.mode = 'trace'; etat.trace = []; etat.encre.length = 0; etat.effacer = true; const q = inverse(G.encrier[0], G.encrier[1]); etat.q[0] = q[0]; etat.q[1] = q[1]; etat.plume[0] = G.encrier[0]; etat.plume[1] = G.encrier[1]; etat.plume[2] = G.hPlume.haut; etat.phase = 0; etat.posee = false; };

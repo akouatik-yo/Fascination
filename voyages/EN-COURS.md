@@ -4,8 +4,9 @@
 
 maj : 27/12/2026 02:30 (Paris)
 
-## 0. EN CE MOMENT (27/12/2026 02:30) — v11 livrée ; NOUVELLE MISSION annoncée, avec des images
-**Après le compactage, le commanditaire donne une nouvelle mission « qui va probablement nécessiter des images »** : l'écouter, lui poser les questions avant de lancer quoi que ce soit. Images prêtes à lancer : Codex connecté (`codex login status`), lanceur à recopier depuis le scratchpad `codex/images/phare/lancer.py` avec un `FILE-<nom>.md` (toujours `< /dev/null`). **`codex logout` le 27/12 avant minuit**, donc grouper les images tôt dans la mission. Quota hebdomadaire : 92 % à 0 h 02, remise à zéro dans la journée du 27/12, lui demander où il en est.
+## 0. EN CE MOMENT (27/12/2026 02:41) — Le Temps des rouages, vague 1
+**Le Temps des rouages** (`briques/rouages/`, `RO`) : choix dans le scratchpad `rouages/CHOIX.md` (priment), règles `rouages/COMMUN.md`, contrat dans la brique. Vague 1 (preuve) : A = moteur et grande horloge en données (Sonnet), B = métal, formes, lumière (Opus), rendu vers 3 h 50, briefs `rouages/A` et `rouages/B`. Images : `codex/images/rouages/` (14, journal `run.log`) vers `rouages/images/`. Ensuite : juger, preuve sur sa tablette, puis vague 2 (éclaté, voyage, sons, coquille, puis un agent par objet). Entrée : recoin `gs-horloge` de la grande salle, on traverse la fenêtre de la lune.
+**Quota** : 95 % à 2 h 32, il veut l'utiliser jusqu'au bout ; tout enregistrer souvent. S'il coupe, reprendre les mêmes agents après la remise à zéro du 27/12. **`codex logout` le 27/12 avant minuit.**
 Tous les modules prévus sont dans la boutique, aucun agent en cours. APK : scratchpad `apk11/Voyages-v11.apk` (code 633, 296 Mo, même signature que la v10), fait par `apk11/faire.sh`. Contrôles : 42 modules ouverts sans erreur ; les 16 parcours du robot passent à blanc (à jouer deux à la fois au plus, sinon fausses alertes). Il lance d'abord « L'essentiel » (environ 10 min) et renvoie l'export du journal : c'est la suite du travail. Pas de mise en ligne ni de branche temporaire sans sa demande.
 **La murmuration** (`briques/murmuration/`, `MU`) : TERMINÉ, page livrée en version 3 (la 2 était noire : fond CSS posé sur un calque transparent). Avis attendu sur les imitations.
 **Les lucioles** (`briques/lucioles/`, `LU`) : TERMINÉ, page 1 livrée. Vallée, arbre-phare, chemin, longue pose, village.

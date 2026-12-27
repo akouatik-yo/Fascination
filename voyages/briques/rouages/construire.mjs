@@ -3,7 +3,7 @@
 import fs from 'node:fs'; import path from 'node:path'; import { fileURLToPath } from 'node:url'; import { Script } from 'node:vm';
 const ICI = path.dirname(fileURLToPath(import.meta.url)), lire = (f) => fs.readFileSync(path.join(ICI, f), 'utf8');
 const sortie = path.resolve(process.argv[2] || path.join(ICI, 'rouages-autonome.html'));
-const PREMIERS = ['ro-base.js', 'ro-moteur.js', 'ro-horloge.js', 'ro-formes.js', 'ro-pieces.js', 'ro-metal.js'];
+const PREMIERS = ['ro-base.js', 'ro-moteur.js', 'ro-horloge.js', 'ro-formes.js', 'ro-pieces.js', 'ro-vif.js', 'ro-metal.js'];
 const tous = fs.readdirSync(ICI).filter((f) => /^ro-.*\.js$/.test(f) && !f.includes('preuve'));
 const FIN = ['ro-coquille.js'];
 const noms = ['../son/moteur-son.js', ...PREMIERS.filter((f) => tous.includes(f)), ...tous.filter((f) => !PREMIERS.includes(f) && !FIN.includes(f)).sort(), ...FIN.filter((f) => fs.existsSync(path.join(ICI, f)))];

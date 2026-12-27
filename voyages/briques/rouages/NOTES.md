@@ -15,3 +15,10 @@ Page autonome : `node construire.mjs`, puis `node ../attente/autonomes.mjs rouag
 - Goutte de rosée : forme par Young-Laplace, montrée grossie 3,6 fois ; l'image renversée dedans est plaquée, pas tracée.
 ## À surveiller sur tablette (rien n'est mesuré sur appareil)
 Fluidité de la grande horloge (154 000 triangles de face, 178 000 au plus de près), ombres de l'automate (147 000 triangles au pire), image refaite dans la goutte, scintillement des arêtes de colonnes en rotation, sons à l'oreille.
+
+## Métal vif (`ro-vif.js`, 27/12 au soir)
+Mesuré sur la tablette (Mali-G76) : l'ancien métal coûtait 150 ms par image à lui seul. `ro-vif.js` refait le même calcul pour beaucoup moins : lampe principale exacte ; les cinq autres boîtes à lumière lues dans une table (direction du reflet × angle des stries, deux largeurs) pour le métal brossé et dans un cube pour le métal poli, toutes deux peintes par la formule d'origine ; textures à étage choisi à la main ; deux programmes (tout métal, puis émail, pierres, bois, images) ; profondeur d'abord ; finition en deux temps.
+- Une machine qui change `RO.metal.BOITES` obtient ses propres tables (`RO.vif.pour`, six éclairages gardés). Boîtes 1 et 5 : groupe de devant ; 2, 3, 4 : groupe du fond, une couleur par flanc.
+- `RO.metal.qualite` : 1 = vif (défaut), 2 = l'original complet, 0 = l'original allégé. `RO.metal.banc` : coupures pour mesurer.
+- Définition jugée au temps, une valeur par machine (`ro-base.js`, `juger`), cible 30 images par seconde.
+- Essais : écart contre la formule exacte dans Node ; onze machines comparées à l'original en images figées. Vitesse sur tablette : à mesurer (banc 2).

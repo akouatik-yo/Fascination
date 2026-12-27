@@ -42,3 +42,4 @@ html,body{margin:0;height:100%;background:#030304;overflow:hidden;touch-action:n
 #ro-ui .ro-ouvert>.ro-cache{display:inline-flex!important;align-items:center}
 .ro-ailleurs #ro-revoir{display:none!important}
 @media (max-height:480px){#ro-ui{font-size:14px}#ro-ui button{padding:4px 12px}#ro-ui button.icone{padding:0}#ro-fiche b{font-size:16px}#ro-mot{top:12px;font-size:14px}}
+@media (max-height:480px){#ro-nom{top:auto;bottom:66px;left:64px;right:auto;text-align:left;font-size:17px}}

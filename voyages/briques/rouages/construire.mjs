@@ -5,12 +5,13 @@ const ICI = path.dirname(fileURLToPath(import.meta.url)), lire = (f) => fs.readF
 const sortie = path.resolve(process.argv[2] || path.join(ICI, 'rouages-autonome.html'));
 const PREMIERS = ['ro-base.js', 'ro-moteur.js', 'ro-horloge.js', 'ro-formes.js', 'ro-pieces.js', 'ro-metal.js'];
 const tous = fs.readdirSync(ICI).filter((f) => /^ro-.*\.js$/.test(f) && !f.includes('preuve'));
-const FIN = ['ro-vue.js', 'ro-coquille.js'];
-const noms = [...PREMIERS.filter((f) => tous.includes(f)), ...tous.filter((f) => !PREMIERS.includes(f) && !FIN.includes(f)).sort(), ...FIN.filter((f) => fs.existsSync(path.join(ICI, f)))];
+const FIN = ['ro-coquille.js'];
+const noms = ['../son/moteur-son.js', ...PREMIERS.filter((f) => tous.includes(f)), ...tous.filter((f) => !PREMIERS.includes(f) && !FIN.includes(f)).sort(), ...FIN.filter((f) => fs.existsSync(path.join(ICI, f)))];
 const ecartes = [], scripts = [];
 for (const f of noms) { const s = lire(f); try { new Script(s, { filename: f }); scripts.push('/* ' + f + ' */\n' + s); } catch (e) { ecartes.push(f + ' : ' + e.message); } }
 for (const f of process.argv.slice(3)) scripts.push(fs.readFileSync(path.resolve(f), 'utf8'));
-const donnees = {}, IMAGES = ['matieres.webp', 'reflets.webp', 'cadran.webp', 'lune.webp', 'zodiaque.webp', 'mois.webp']; // les autres attendent leur machine
+/* seules les images nommées par un script partent dans la page */
+const donnees = {}, IMAGES = fs.readdirSync(path.join(ICI, 'images')).filter((f) => scripts.some((s) => s.includes("'" + f + "'")));
 for (const f of IMAGES) { const x = path.extname(f).slice(1); if (/^(webp|jpg|jpeg|png)$/.test(x)) donnees['images/' + f] = 'data:image/' + (x === 'jpg' ? 'jpeg' : x) + ';base64,' + fs.readFileSync(path.join(ICI, 'images', f)).toString('base64'); }
 const bloc = (s) => '<script>' + s.replace(/<\/script/gi, '<\\/script') + '</script>';
 let page = lire('index.html');

@@ -1,4 +1,38 @@
 html,body{margin:0;height:100%;background:#030304;overflow:hidden;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
-#scene{position:fixed;inset:0;width:100vw;height:100vh;height:100dvh;display:block;touch-action:none}
+#scene,#ro-axes{position:fixed;inset:0;width:100vw;height:100vh;height:100dvh;display:block;touch-action:none}
+#ro-axes{pointer-events:none;mix-blend-mode:screen}
 #panne{position:fixed;inset:0;margin:auto;height:3em;text-align:center;color:#d9c39a;font:18px/1.5 Georgia,serif}
 #panne[hidden]{display:none}
+#ro-noir{position:fixed;inset:0;background:#030304;opacity:0;pointer-events:none;transition:opacity .25s;z-index:3}
+#ro-noir.vu{opacity:1;pointer-events:auto}
+#ro-ui{position:fixed;inset:0;pointer-events:none;color:#e8d5ab;font:15px/1.35 Georgia,'Times New Roman',serif;z-index:2;transition:opacity .9s}
+.ro-film #ro-ui{opacity:0;visibility:hidden}
+#ro-ui button{pointer-events:auto;font:inherit;color:inherit;background:rgba(14,12,10,.55);border:1px solid rgba(214,178,110,.28);border-radius:999px;padding:7px 15px;min-height:36px;cursor:pointer;letter-spacing:.02em}
+#ro-ui button.ici,#ro-ui button.actif{background:rgba(92,68,30,.72);border-color:rgba(240,206,134,.7);color:#fff2d2}
+#ro-ui button[hidden],#ro-ui [hidden]{display:none!important}
+#ro-ui button.icone{padding:0;width:38px;height:38px;display:inline-flex;align-items:center;justify-content:center}
+#ro-ui svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+#ro-ui button .on{display:none}#ro-ui button.actif .on{display:inline}#ro-ui button.actif .off{display:none}
+#ro-coin{position:absolute;top:calc(10px + env(safe-area-inset-top));right:calc(10px + env(safe-area-inset-right));display:flex;gap:8px}
+#ro-ui nav{position:absolute;left:0;right:0;bottom:calc(10px + env(safe-area-inset-bottom));display:flex;gap:8px;justify-content:center}
+#ro-panneau{position:absolute;left:0;right:0;bottom:calc(56px + env(safe-area-inset-bottom));display:flex;justify-content:center}
+#ro-panneau>div{display:flex;gap:10px;align-items:center}
+#ro-panneau input{pointer-events:auto;width:min(420px,46vw);height:34px;margin:0;background:transparent;-webkit-appearance:none;appearance:none}
+#ro-panneau input::-webkit-slider-runnable-track{height:2px;background:linear-gradient(90deg,rgba(214,178,110,.25),rgba(240,206,134,.75),rgba(214,178,110,.25))}
+#ro-panneau input::-webkit-slider-thumb{-webkit-appearance:none;width:22px;height:22px;margin-top:-10px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fff0c4,#c9983f 55%,#6b4a17);border:0}
+#ro-panneau input::-moz-range-track{height:2px;background:rgba(214,178,110,.6)}
+#ro-panneau input::-moz-range-thumb{width:22px;height:22px;border-radius:50%;background:#c9983f;border:0}
+#ro-fiche{position:absolute;left:calc(14px + env(safe-area-inset-left));bottom:calc(60px + env(safe-area-inset-bottom));max-width:min(460px,70vw);display:flex;flex-direction:column;gap:5px;text-shadow:0 1px 3px #000,0 0 14px #000}
+#ro-fiche b{font-weight:400;font-size:19px}
+#ro-fiche i{font-size:13px;color:#bfae8a}
+#ro-fiche span{display:flex;gap:6px;flex-wrap:wrap}
+#ro-mot,#ro-nom{position:absolute;left:0;right:0;margin:0;text-align:center;text-shadow:0 1px 3px #000,0 0 14px #000;opacity:0;transition:opacity .6s}
+#ro-mot{top:calc(18px + env(safe-area-inset-top));font-size:17px}
+#ro-nom{top:calc(46px + env(safe-area-inset-top));font-size:21px;letter-spacing:.06em}
+#ro-mot.vu,#ro-nom.vu{opacity:1}
+#ro-date{position:absolute;left:calc(14px + env(safe-area-inset-left));top:calc(14px + env(safe-area-inset-top));margin:0;font-size:14px;color:#cdbb94;text-shadow:0 0 10px #000;white-space:pre}
+#ro-g,#ro-d{position:absolute;top:calc(50% - 19px)}
+#ro-g{left:calc(8px + env(safe-area-inset-left))}#ro-d{right:calc(8px + env(safe-area-inset-right))}
+#ro-sous{position:absolute;left:0;right:0;bottom:calc(10px + env(safe-area-inset-bottom));display:flex;gap:6px;justify-content:center;flex-wrap:wrap}
+.ro-ailleurs #ro-revoir{display:none!important}
+@media (max-height:480px){#ro-ui{font-size:13px}#ro-ui button{min-height:31px;padding:4px 11px}#ro-ui button.icone{width:33px;height:33px}#ro-panneau{bottom:46px}#ro-fiche{bottom:48px}#ro-fiche b{font-size:16px}#ro-mot{top:12px;font-size:14px}}

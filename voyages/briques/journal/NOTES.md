@@ -71,6 +71,8 @@ L’export est un HTML autonome : signalements, tableau par module, pires moment
   dans la boutique ; il reste en fin de tableau pour que les numéros ne bougent pas. « Recouvert » sur La Note : fausse alerte, menus au repos (`cy-repos`).
 - **Appels aux modules** (`appel`, ordre du pilote) : bulles (`BU.aller`, puis un essai de `BU.lieux[lieu].mesures`), Astéria (scène du moteur, mêmes vues que la
   page « Mesurer » ; « détail prêt en » relevé), Fracas (`FC.ouvrirNiveau`), labo (`PC.aller`), murmuration (`MU.aller`). Un nom changé côté module → « introuvable ».
+- Les lucioles (`LU.banc` : le robot touche ensuite pour de vrai la haie ou une fenêtre) et le phare (squelette, à ses boutons) sont aussi en `siModule`.
+  Un parcours peut avoir sa durée (`minutes`, 12 pour « L'essentiel »).
 - **Entrée par la boutique** (`entree`) : toucher l'objet du décor puis « Entrer », durée jusqu'à la première image utile. **Écran d'attente** (`verifAttente`) :
   image, prêt, et il doit encore attendre après 4 s sans toucher. **`VOYAGES_REFERENCES`** : ancienne valeur à côté de la nouvelle dans le rapport.
 

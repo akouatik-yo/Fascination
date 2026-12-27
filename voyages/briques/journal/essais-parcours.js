@@ -30,6 +30,7 @@
   /* un lieu ou un essai ouvert par les appels du module */
   const APPEL = (de, nom, o, plus) => Object.assign({ ici: true, nom, cle: nom, appel: Object.assign({ de }, o), echec: 'le lieu ne s’est pas ouvert', g: 'leger' }, plus);
   const BULLES = (lieu, essai, nom, plus) => APPEL('bulles', nom, { lieu, essai }, plus);
+  const LUCIOLES = (nom, faire, plus) => APPEL('lucioles', nom, { faire }, Object.assign({ g: 'rien' }, faire ? { ici: false, cible: { xy: [0.5, 0.5], nom }, delai: 12000, echec: 'la nuit n’a pas répondu au toucher' } : {}, plus));
   const ASTRE = (nom, astre, alt, plus) => APPEL('asteria', nom, { astre, alt, max: 40000 }, plus);
   /* Fracas : un niveau ouvert par son nom, puis un tir avec la charge et les réglages du niveau ; « le tir part » est la preuve */
   const NIVEAU = (id, nom, plus) => APPEL('fracas', nom, { niveau: id, max: 40000 }, Object.assign({ g: 'rien', repos: 5 }, plus));
@@ -43,10 +44,17 @@
   const LABO_M = (scenes, plus) => Object.assign({ m: 'paillasse', hash: 'paillasse', titre: 'Paillasse & Compagnie', max: 60, scenes }, plus);
 
   window.VOYAGES_PARCOURS = [
-    { titre: 'L’essentiel', modules: [
+    { titre: 'L’essentiel', minutes: 12, modules: [
       { m: 'bulles', titre: 'La peau du ciel', son: BULLES_SON, sonGestes: ['rafale'], sansBilan: true, scenes: [
         BULLES('bulle', 'dedans', 'dedans la bulle', { repos: 8 }), BULLES('gel', 'à demi prise', 'le gel', { repos: 8 }),
         BULLES('sculptures', 'le cube, films qui se rééquilibrent', 'le cube de savon'), BULLES('defouloir', 'défouloir : dix doigts', 'le défouloir, dix doigts') ] },
+      /* une minute au plus pour chacun des nouveaux ; un module absent de l'application est noté « absent » et passé */
+      { m: 'murmuration', titre: 'La murmuration', repos: 3, sansBilan: true, sansQuestions: true, scenes: [
+        APPEL('murmuration', 'le marais au couchant', { lieu: 'marais' }, { repos: 12, g: 'rien' }), APPEL('murmuration', 'voler avec eux', { lieu: 'marais', vol: true }, { repos: 10, g: 'rien' }) ] },
+      { m: 'lucioles', titre: 'Les lucioles', repos: 3, sansBilan: true, scenes: [
+        LUCIOLES('la vallée', null, { repos: 3 }), { s: '#lieux [data-lieu=arbre]', nom: 'l’arbre-phare', g: 'rien', repos: 16 } ] },
+      { m: 'phare', titre: 'Le phare', repos: 4, sansBilan: true, sansQuestions: true, scenes: [
+        { s: '#ph-ui nav button', t: 'La mer', nom: 'la mer', g: 'rien', repos: 8 }, { s: '#ph-ui nav button', t: 'La lanterne', nom: 'la lanterne', g: 'rien', repos: 8 } ] },
       { m: 'asteria', titre: 'Astéria', sansBilan: true, scenes: [
         ASTRE('Soleil de près', 'star-g', 0.4, { repos: 10 }), ASTRE('Saturne et ses anneaux', 'saturn', 1.1), ASTRE('Jupiter', 'jupiter', 0.6, { g: 'rien' }) ] },
       { m: 'fracas', titre: 'Fracas !', scenes: [
@@ -193,6 +201,24 @@
         MU('plage', 'la plage', { repos: 10 }), MU('verger', 'le verger de juin', { repos: 10 }), MU('pre', 'le pré d’automne', { repos: 10 }),
         MU('marais', 'une journée entière', { g: 'rien', repos: 45 }, { journee: true }) ] } ] });
   }
+  /* Les lucioles et le phare : comme la murmuration, proposés seulement si le module est dans l'application, et en fin de tableau (numéros stables). */
+  window.VOYAGES_PARCOURS.push({ titre: 'Les lucioles', siModule: 'lucioles', modules: [
+    { m: 'boutique', titre: 'La boutique', sansBilan: true, scenes: [ { op: 'entree', lieu: 'serre', point: 'futur-lucioles', vers: { m: 'lucioles' }, nom: 'entrer par l’objet des lucioles', cle: 'entree-lucioles', g: 'rien' } ] },
+    { m: 'lucioles', titre: 'Les lucioles', verifAttente: true, nomOuverture: 'ouverture sur la feuille', repos: 8, scenes: [
+      LUCIOLES('la vallée', null, { repos: 8, g: 'leger' }), LUCIOLES('la haie écartée', 'haie', { repos: 8 }), LUCIOLES('une lumière du village éteinte', 'lumiere', { repos: 6 }),
+      { s: '#lieux [data-lieu=arbre]', nom: 'l’arbre-phare', g: 'rien', repos: 24 }, { cible: { xy: [0.5, 0.4], nom: 'une branche' }, nom: 'une branche touchée', g: 'rien', repos: 8 },
+      { s: '#lieux [data-lieu=chemin]', nom: 'le chemin', g: 'leger', repos: 12 },
+      { s: '#choix [data-s="8"]', avant: [{ s: '#pose' }], nom: 'longue pose de 8 s', g: 'rien', repos: 4, preuve: '#photo:not([hidden])', delai: 90000, echec: 'la pose n’a pas donné de tirage' },
+      { s: '#retour', nom: 'revenir', g: 'rien', repos: 4, preuve: 'body:not(:has(#photo:not([hidden])))', echec: 'le tirage est resté' } ] } ] });
+  /* le phare : squelette, à compléter quand le module sera fini ; rien ici ne décrit ce qui s'y découvre */
+  window.VOYAGES_PARCOURS.push({ titre: 'Le phare', siModule: 'phare', modules: [
+    { m: 'boutique', titre: 'La boutique', sansBilan: true, scenes: [ { op: 'entree', lieu: 'grenier', point: 'futur-ombres', vers: { m: 'phare' }, nom: 'entrer par le drap du grenier', cle: 'entree-phare', haut: 0.3, g: 'rien' } ] },
+    { m: 'phare', titre: 'Le phare', verifAttente: true, repos: 8, scenes: [
+      { s: '#ph-ui nav button', t: 'La mer', nom: 'la mer', g: 'tout', repos: 10 }, { s: '#ph-ui nav button', t: 'La lanterne', nom: 'la lanterne', g: 'leger', repos: 10 },
+      { s: '#ph-ui nav button', t: 'Le film', nom: 'le film', g: 'rien', repos: 62 },
+      { cible: { xy: [0.5, 0.45], nom: 'un doigt sur l’image' }, nom: 'la main rendue', g: 'rien', repos: 3 },
+      { s: '#ph-ui nav button', t: 'Carte postale', avant: [{ s: '#ph-ui nav button', t: 'La mer' }], toujours: true, nom: 'la carte postale', g: 'rien', preuve: '#ph-carte', echec: 'la carte ne s’est pas montrée' },
+      { s: '#ph-carte button', t: 'Fermer', nom: 'la carte refermée', g: 'rien', repos: 3 } ] } ] });
   window.VOYAGES_PARCOURS.forEach((p, i) => { p.n = i + 1; });
 
   /* l'ancienne valeur connue des mesures attendues : « module|nom de l'étape » (tablette ; dates entre parenthèses) */

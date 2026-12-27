@@ -27,6 +27,10 @@
       'les deux bulles': [BEAU('Les sculptures de savon te paraissent-elles vraies ?')],
       'la géante détachée': [{ t: 'choix', q: 'Et la bulle géante ?', r: ['Magique', 'Jolie', 'Peu crédible'] }],
     },
+    lucioles: {
+      'la vallée': [{ t: 'choix', q: 'Sur ton écran, la nuit se voit-elle assez ?', r: ['Oui, bien', 'À peine', 'Non, trop sombre'] }],
+      'l’arbre-phare': [{ t: 'etoiles', q: 'Le battement de l’arbre : agréable ou fatigant ?', gauche: 'fatigant', droite: 'agréable' }],
+    },
     asteria: {
       son: [SON('L’ambiance sonore d’Astéria ?')],
       'Soleil de près': [{ t: 'choix', q: 'Ce Soleil, depuis la dernière fois ?', r: ['Plus beau', 'Pareil', 'Moins beau', 'Je ne l’avais pas vu'] }],

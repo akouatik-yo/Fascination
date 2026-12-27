@@ -89,7 +89,7 @@ var FS_FOND = TETE + 'uniform sampler2D img,planches;uniform vec4 r;uniform vec2
   'float h(vec2 p){return fract(sin(dot(p,vec2(12.9,78.2)))*43758.5);}' +
   'float br(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+1.),f.x),f.y);}' +
   'void main(){vec2 px=uv*ecr;vec2 q=(px-r.xy)/r.zw;vec3 c=vec3(.02,.014,.012);' +
-  'if(q.y<1.&&aImg>.5){vec3 k=texture(img,q).rgb;float l=dot(k,vec3(.33));' +
+  'if(q.y<1.&&aImg>.5){vec3 k=texture(img,vec2(q.x,abs(q.y))).rgb;float l=dot(k,vec3(.33));' +
   ' float vit=(1.-smoothstep(.025,.07,l))*step(q.y,.2);' +
   ' vec3 ciel=mix(vec3(.025,.05,.11),vec3(.11,.2,.36),smoothstep(0.,.2,q.y));ciel+=step(.9985,h(floor(px/1.5)))*.45;' +
   ' float x=q.x-.5;float f=sin(az);float devant=smoothstep(-.1,.6,cos(az));' +
@@ -397,9 +397,10 @@ function garnir() {
 function mise() {
   var c = gl.canvas;
   W = c.clientWidth || window.innerWidth; H = c.clientHeight || window.innerHeight;
-  var s = Math.max(W * 1.005 / 2172, H * 0.66 / 724);
-  return { s: s, x: (W - 2172 * s) / 2, y: 0, w: 2172 * s, h: 724 * s, sol: 724 * s - 4,
-    cx: W / 2, cy: H * 0.835, k: H / 657 * 3.35 * etat.zoom };
+  var h = Math.min(H, W / 2.08), dy = (H - h) * 0.55;
+  var s = Math.max(W * 1.005 / 2172, h * 0.66 / 724);
+  return { s: s, x: (W - 2172 * s) / 2, y: dy, w: 2172 * s, h: 724 * s, sol: dy + 724 * s - 4,
+    cx: W / 2, cy: dy + h * 0.835, k: h / 657 * 3.35 * etat.zoom };
 }
 function ecran(i, m) { var e = ECRANS[i]; return [m.x + e[0] * m.s, m.y + e[1] * m.s, (e[2] - e[0]) * m.s, (e[3] - e[1]) * m.s]; }
 function projeter3(p, m) {
@@ -700,7 +701,7 @@ function doigt(type, x, y, id) {
 function bouton(texte, parent, f) {
   var b = document.createElement('button'); b.textContent = texte;
   b.style.cssText = 'font:15px/1 Georgia,serif;color:#e9d8ad;background:rgba(24,15,10,.82);border:1px solid #8a6a37;border-radius:22px;padding:11px 18px;margin:0 5px;pointer-events:auto';
-  b.addEventListener('click', f); parent.appendChild(b); return b;
+  PH.appui(b, f); parent.appendChild(b); return b;
 }
 function boutons() {
   if (ui) ui.remove();

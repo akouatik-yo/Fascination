@@ -63,8 +63,8 @@ function suite(s) {
 function vueActuelle() { M.cadrer(); const c = M.cam, x = c.cible[0], y = c.cible[1], z = c.cible[2], k = c.vue, fx = -k[2], fy = -k[6], fz = -k[10], d = Math.max(3, Math.hypot(c.oeil[0] - x, c.oeil[1] - y, c.oeil[2] - z));
   return { az: Math.atan2(-fx, fz), el: Math.asin(borne(-fy, -1, 1)), dist: d, champ: 2 * Math.atan(1 / c.proj[5]), cible: [c.oeil[0] + fx * d, c.oeil[1] + fy * d, c.oeil[2] + fz * d] }; }
 
-/* réglage d'exposition et de netteté, f de 0 à 1 */
-function souvenir(f) { L.gain = mel(L.gain, 0.66, f); if (B.guetteur && B.guetteurVisible !== false) B.guetteur[1] += 0.15;
+/* réglage d'exposition, f de 0 à 1 */
+function souvenir(f) { L.gain = mel(L.gain, 0.50, f); if (B.guetteur && B.guetteurVisible !== false) B.guetteur[1] += 0.15;
 }
 
 /* ---------- le film ---------- */
@@ -83,7 +83,7 @@ const C = [
   /* troisième veillée */
   [208, -0.75, 0.22, 6.2, [0.1, 1.1, 2.4], 0.56], [214, 1.95, 0.42, 4.2, 'proue', 0.46], [219, 1.85, 0.42, 3.8, 'proue', 0.46],
   [224, -1.62, 0.28, 4.4, [0.0, 1.0, 2.5], 0.52], [229, -1.62, 0.28, 4.2, [-0.1, 1.05, 2.45], 0.52], [236, -1.60, 0.35, 3.1, [-0.36, 0.92, 2.4], 0.46], [244, -1.55, 0.33, 2.6, [-0.36, 0.92, 2.42], 0.44],
-  [255, -1.35, 0.34, 3.6, [-0.38, 0.92, 2.5], 0.50], [262, -0.95, 0.40, 4.3, [-0.4, 0.9, 2.7], 0.56], [272, -0.75, 0.42, 4.8, [-0.4, 0.9, 2.8], 0.56],
+  [255, -1.35, 0.34, 3.6, [-0.38, 0.92, 2.5], 0.50], [262, -0.98, 0.43, 5.4, [-0.4, 0.95, 3.0], 0.58], [272, -0.78, 0.46, 6.0, [-0.4, 0.95, 3.1], 0.58],
   [288, Math.PI, 1.569, 30, [0, 0, 0], 0.64], [304, Math.PI, 1.569, 31.5, [0, 0, 0], 0.64]
 ];
 /* le voilier : [t, x, z] */
@@ -180,7 +180,7 @@ let cg = null;
 Fi.fin = () => { if (Fi.actif && cg) { Object.assign(B, cg.b); B.suit = false; } Fi.attente = 0; if (!Fi.actif) return; Fi.actif = false; const k = PH.chat, c = M.cam;
   PH.passe.tete = 0; PH.passe.eteint = 0; L.gain = 1; k.libre = true; B.guetteurVisible = true; B.poseGuetteur = undefined; retirer(); M.calme = 0; M.houle = 1.28; PH.lacher(); c.libre = true;
   if (cg) { if (!Fi.touche) Object.assign(c, cg.cam); c.champ = cg.cam.champ; if (PH.empreinte !== cg.emp) PH.empreinte = { n: cg.emp.n, cases: cg.emp.cases, version: ++version, phare: cg.emp.phare }; ileMise = null; cg = null; } };
-const CF = [[0, -1.25, 0.30, 7.5, [0, 1.0, 2.5], 0.56], [8, -1.6, 0.35, 3.1, [-0.36, 0.92, 2.4], 0.46], [15, -1.55, 0.33, 2.6, [-0.36, 0.92, 2.42], 0.44], [22, -0.95, 0.40, 4.3, [-0.4, 0.9, 2.7], 0.56], [28, -0.75, 0.42, 4.8, [-0.4, 0.9, 2.8], 0.56], [42, Math.PI, 1.569, 30, [0, 0, 0], 0.64]];
+const CF = [[0, -1.25, 0.30, 7.5, [0, 1.0, 2.5], 0.56], [8, -1.6, 0.35, 3.1, [-0.36, 0.92, 2.4], 0.46], [15, -1.55, 0.33, 2.6, [-0.36, 0.92, 2.42], 0.44], [22, -0.98, 0.43, 5.4, [-0.4, 0.95, 3.0], 0.58], [28, -0.78, 0.46, 6.0, [-0.4, 0.95, 3.1], 0.58], [42, Math.PI, 1.569, 30, [0, 0, 0], 0.64]];
 PH.ecouter('pose', () => { if (Fi.actif && !Fi.touche) { Fi.touche = true; M.cam.libre = true; const c = M.cam; if (c.dist < 8) { c.champ = 0.64; c.dist = 16; c.el = Math.max(c.el, 0.4); c.cible = [-0.3, 1.5, 2.5]; } } });
 PH.ecouter('pas', (dt) => {
   if (F.actif || F.demande || PH.vue !== 'mer' || PH.passage) return;

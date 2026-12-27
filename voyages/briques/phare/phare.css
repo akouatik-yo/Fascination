@@ -17,7 +17,6 @@ html,body{margin:0;height:100%;background:#020403;overflow:hidden;color:#efe6d2;
 #ph-mot{position:absolute;left:50%;bottom:62px;transform:translateX(-50%);width:max-content;max-width:min(80vw,620px);margin:0;padding:8px 16px;border-radius:16px;background:rgba(10,9,8,.66);color:#f1e5c6;text-align:center;font-size:15px;opacity:0;transition:opacity .6s}
 #ph-mot.vu{opacity:1}
 body.ph-noir #ph-ui{opacity:0}
-body.ph-noir #ph-ui button{pointer-events:none}
 body.ph-film #ph-ui nav,body.ph-film #ph-bas,body.ph-film #ph-mesurer{display:none}
 body.ph-film #ph-coin{opacity:.35}
 @media (max-width:720px){#ph-ui button{font-size:13px;padding:0 11px}#ph-ui nav{gap:5px}}

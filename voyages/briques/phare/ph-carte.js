@@ -82,7 +82,7 @@ if (typeof document !== 'undefined') {
     boite = document.createElement('div'); boite.id = 'ph-carte';
     toile.setAttribute('aria-label', 'La carte postale'); boite.append(toile);
     const rang = document.createElement('div'); boite.append(rang);
-    for (const [texte, f] of [['Garder la carte', () => garder(toile)], ['Fermer', fermer]]) { const b = document.createElement('button'); b.type = 'button'; b.textContent = texte; b.onclick = f; rang.append(b); }
+    for (const [texte, f] of [['Garder la carte', () => garder(toile)], ['Fermer', fermer]]) { const b = document.createElement('button'); b.type = 'button'; b.textContent = texte; PH.appui(b, f); rang.append(b); }
     document.body.append(boite);
   }
   PH.carte = { faire, composer, garder, fermer };

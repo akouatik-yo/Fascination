@@ -10,7 +10,7 @@ if (typeof document !== 'undefined') {
   };
   const ui = el('div', document.body, { id: 'ph-ui' });
   const nav = el('nav', ui), coin = el('div', ui, { id: 'ph-coin' }), bas = el('div', ui, { id: 'ph-bas' });
-  const bouton = (parent, texte, f, html) => { const b = el('button', parent, { type: 'button' }); if (html) { b.innerHTML = texte; b.className = 'icone'; } else b.textContent = texte; b.addEventListener('click', (e) => { e.preventDefault(); f(b); }); return b; };
+  const bouton = (parent, texte, f, html) => { const b = el('button', parent, { type: 'button' }); if (html) { b.innerHTML = texte; b.className = 'icone'; } else b.textContent = texte; PH.appui(b, f); return b; };
   const mot = el('p', ui, { id: 'ph-mot' }); let tMot = 0;
   const U = PH.ui = {
     mot(texte, secs) { mot.textContent = texte; mot.classList.toggle('vu', !!texte); clearTimeout(tMot); if (texte) tMot = setTimeout(() => mot.classList.remove('vu'), (secs || 4) * 1000); },
@@ -19,10 +19,12 @@ if (typeof document !== 'undefined') {
 
   /* ---- les boutons ---- */
   const quitterFilm = () => { if (PH.film) PH.film.quitter(); };
-  const bMer = bouton(nav, 'La mer', () => { quitterFilm(); if (PH.vue === 'mer') { const c = M.cam; if (PH.guide.actif) { c.az = 1.15; c.el = 0.7; c.dist = 24; c.champ = 0.64; } else { PH.final.fin(); M.ouvrir(); c.champ = 0.64; } } else PH.aller('mer'); });
-  const bLan = bouton(nav, 'La lanterne', () => { quitterFilm(); PH.final.fin(); PH.aller('lanterne'); });
-  const bFilm = bouton(nav, 'Le film', () => { U.mot(''); if (PH.vue !== 'mer') { PH.aller('mer'); PH.film.demander(); } else PH.film.lancer(0); });
-  bouton(nav, 'Carte postale', () => { if (PH.carte) PH.carte.faire(); });
+  let apres = null; const differe = (f) => (b) => { if (PH.passage) apres = () => f(b); else { apres = null; f(b); } };
+  PH.ecouter('arrive', () => { const f = apres; apres = null; if (f) f(); });
+  const bMer = bouton(nav, 'La mer', differe(() => { quitterFilm(); if (PH.vue === 'mer') { const c = M.cam; if (PH.guide.actif) { c.az = 1.15; c.el = 0.7; c.dist = 24; c.champ = 0.64; } else { PH.final.fin(); M.ouvrir(); c.champ = 0.64; } } else PH.aller('mer'); }));
+  const bLan = bouton(nav, 'La lanterne', differe(() => { quitterFilm(); PH.final.fin(); PH.aller('lanterne'); }));
+  const bFilm = bouton(nav, 'Le film', differe(() => { U.mot(''); if (PH.vue !== 'mer') { PH.aller('mer'); PH.film.demander(); } else PH.film.lancer(0); }));
+  bouton(nav, 'Carte postale', differe(() => { if (PH.carte) PH.carte.faire(); }));
   const bReprendre = bouton(bas, 'Reprendre le film', () => PH.film.reprendre()); bReprendre.hidden = true;
   const rallumer = () => { PH.final.fin(); PH.phare.zenith = 0; const v = PH.vues.lanterne, e = v && v.etat; if (e) { e.lampes[2].u = 0.55; e.lampes[2].v = -0.95; e.lampes[2].vise = null; e.zen = 0; e.sale = true; } };
   const bJour = bouton(bas, 'Rallumer le tour', rallumer); bJour.hidden = true;
@@ -101,7 +103,7 @@ if (typeof document !== 'undefined') {
     try { localStorage.setItem('phare-mesures', JSON.stringify({ quand: new Date().toISOString(), tete, res })); } catch (e) { /* stockage fermé */ }
     encours = false; return res;
   }
-  mes.onclick = () => mesurer();
+  PH.appui(mes, () => mesurer());
   tableau.onclick = () => { if (!encours) tableau.hidden = true; };
   PH.mesure = { mesurer };
   PH.ecouter('pret', suivre);

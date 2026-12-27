@@ -276,6 +276,19 @@
         } else if (o.de === 'labo') {
           const PC = window.PC; if (!await attendu(() => PC && PC.coquille && PC.coquille.pret)) return { absent: true };
           await attendu(() => !PC.lieux.enRoute); if (PC.lieux.courant !== o.lieu) PC.aller(o.lieu); fait = await attendu(() => PC.lieux.courant === o.lieu && !PC.lieux.enRoute);
+        } else if (o.de === 'lucioles') {
+          /* les coordonnées de la nuit sont celles du décor : ramenées à l'écran, le robot y touche pour de vrai ; la preuve vient quand la nuit a répondu */
+          if (!await attendu(() => window.LU && LU.banc && window.LU_PRET)) return { absent: true };
+          const B = LU.banc; B.aller('vallee'); B.passer(); await attendre(900);
+          if (!o.faire) fait = true;
+          else {
+            const [vx, vy, k] = B.ech(), ecran = (x, y) => [(x - vx) / k / innerWidth, (y - vy) / k / innerHeight], dedans = ([u, v]) => u > 0.04 && u < 0.96 && v > 0.14 && v < 0.82;
+            let xy, vu;
+            if (o.faire === 'haie') { if (B.V.ouverte) B.V.fermer(); xy = ecran(815, 540); vu = () => B.V.ouverte; }
+            else { const l = LU.village.L.find((q) => q.on && dedans(ecran(q.x, q.y))); if (!l) return { absent: true, texte: 'aucune lumière allumée à l’écran' }; xy = ecran(l.x, l.y); vu = () => !l.on; }
+            const f = perf() + 20000, veille = setInterval(() => { if (vu()) { document.body.dataset.vjLabo = o.cle; clearInterval(veille); } else if (perf() > f) clearInterval(veille); }, 200);
+            return { fait: false, xy };
+          }
         } else if (o.de === 'murmuration') {
           /* marais et plage sont dans le moteur, verger et pré dans MU.lieux ; MU.aller rend le lieu où l'on est (il refuse pendant un passage) */
           if (!await attendu(() => window.MU && MU.aller && (o.lieu === 'marais' || o.lieu === 'plage' || MU.lieux[o.lieu]))) return { absent: true };
@@ -349,7 +362,7 @@
 
   /* ================================================================ le robot */
   const PARCOURS = window.VOYAGES_PARCOURS || [], QUESTIONS = window.VOYAGES_QUESTIONS || {};
-  const MIN = 60000, LIMITE = 10 * MIN, DOUX = 9.25 * MIN, BLOQUE = 40000, QUESTION = 25000; // rien de nouveau après 9 min 15 ; tout est coupé avant 10 min
+  const MIN = 60000, LIMITE = 10 * MIN, limite = (p) => (p && p.minutes ? p.minutes * MIN : LIMITE), BLOQUE = 40000, QUESTION = 25000; // rien de nouveau après 9 min 15 ; tout est coupé avant 10 min
   const DRAPEAU = 'voyages-journal:essais', CLE_QUESTIONS = 'voyages-journal:questions', APPAREIL = Math.min(screen.width, screen.height) < 600 ? 'telephone' : 'tablette', APPAREIL_NOM = { telephone: 'téléphone', tablette: 'tablette' }[APPAREIL];
   const ech = api.ech, dureeTexte = (ms) => { const s = Math.max(0, Math.round(ms / 1000)); return Math.floor(s / 60) + ' min ' + String(s % 60).padStart(2, '0'); };
 
@@ -390,7 +403,7 @@
           continue;
         }
         const g = s.g === 'tout' ? TOUS : Array.isArray(s.g) ? s.g : s.g === 'rien' ? [] : LEGERS, cle = s.cle || s.nom || s.t || s.s;
-        mettre(Object.assign({}, base0, { op: s.op || 'scene', nom: s.nom || s.t || s.s || cle, cle, deja: !!s.deja, toujours: !!s.toujours, cible: s.ici ? null : s.cible || (s.t ? { t: s.t, s: s.dans || s.s } : s.s ? { s: s.s, i: s.i } : null), lieu: s.lieu, point: s.point, avant: s.avant, apres: s.apres, xy: s.xy, repos: s.repos || 6, gestes: g, est: 4.5 + (s.repos || 6) + (s.delai > 30000 ? s.delai / 1000 : 0) + g.reduce((a, k) => a + COUT[k], 0) + (s.avant ? 2 * s.avant.length : 0), bonus: !!s.bonus, regler: s.regler, preuve: s.preuve, texte: s.texte, delai: s.delai, echec: s.echec, attend: s.attend, tir: s.tir, labo: s.labo, appel: s.appel ? Object.assign({ cle: cle.replace(/[^a-z0-9]+/gi, '-') }, s.appel) : null, vers: s.vers }));
+        mettre(Object.assign({}, base0, { op: s.op || 'scene', nom: s.nom || s.t || s.s || cle, cle, deja: !!s.deja, toujours: !!s.toujours, cible: s.ici ? null : s.cible || (s.t ? { t: s.t, s: s.dans || s.s } : s.s ? { s: s.s, i: s.i } : null), lieu: s.lieu, point: s.point, avant: s.avant, apres: s.apres, xy: s.xy, repos: s.repos || 6, gestes: g, est: 4.5 + (s.repos || 6) + (s.attend && s.delai > 30000 ? s.delai / 1000 : 0) + g.reduce((a, k) => a + COUT[k], 0) + (s.avant ? 2 * s.avant.length : 0), bonus: !!s.bonus, regler: s.regler, preuve: s.preuve, texte: s.texte, delai: s.delai, echec: s.echec, attend: s.attend, tir: s.tir, labo: s.labo, appel: s.appel ? Object.assign({ cle: cle.replace(/[^a-z0-9]+/gi, '-') }, s.appel) : null, vers: s.vers, haut: s.haut }));
         if (s.appel) Object.assign(l[l.length - 1], { preuve: 'body[data-vj-labo="' + l[l.length - 1].appel.cle + '"]', delai: 5000 });
         poser(cle, s.nom || s.t || cle); // les avis d'abord : la mesure des qualités est longue, et l'on peut arrêter avant sa fin
         if (s.qualites) for (const r of REGLAGES) mettre(Object.assign({}, base0, { op: 'reglage', nom: (s.nom || s.t || cle) + ' · qualité ' + r.niveau + ' ×' + String(r.echelle).replace('.', ','), scene: s.nom || s.t || cle, cle: null, de: cle, reglage: r, est: 4.5, bonus: r.niveau === 'haute' }));
@@ -403,7 +416,7 @@
     }
     return l;
   }
-  const estimer = (P, avec) => Math.min(LIMITE, 1000 * (12 + etapes(P).reduce((s, e) => s + (!avec && /carte|comparer/.test(e.op) ? 0 : e.est), 0)));
+  const estimer = (P, avec) => Math.min(limite(P), 1000 * (12 + etapes(P).reduce((s, e) => s + (!avec && /carte|comparer/.test(e.op) ? 0 : e.est), 0)));
 
   /* ---------- l'écran : un bandeau, des cartes, la liste (ombre fermée aux styles de la page) */
   const ui = (() => {
@@ -584,8 +597,8 @@ button.fort{background:#eb963c;color:#1a1207;border-color:#eb963c;font-weight:70
     async scene(e, r) {
       const dejaLa = !e.toujours && e.avant && e.cible && !e.cible.xy && (await ordonner(e, 'compter', { c: e.cible }, 20000)).n > 0; // un second appui refermerait le panneau
       if (!dejaLa) for (const c of e.avant || []) await ordonner(e, 'toucher', { c, min: 600, max: 2500 }, 20000);
-      if (e.appel) { const x = await ordonner(e, 'appel', e.appel, (e.appel.max || 30000) + 25000); r.texte = x.texte || ''; if (x.pretMs !== undefined) r.pretMs = x.pretMs; if (x.absent || x.panne) { r.etat = 'introuvable'; r.texte = x.panne || x.texte || 'ce lieu n’est pas dans cette version'; return; } }
       let visee = e.cible;
+      if (e.appel) { const x = await ordonner(e, 'appel', e.appel, (e.appel.max || 30000) + 25000); if (x.xy && visee && visee.xy) visee = { xy: x.xy, nom: visee.nom }; r.texte = x.texte || ''; if (x.pretMs !== undefined) r.pretMs = x.pretMs; if (x.absent || x.panne) { r.etat = 'introuvable'; r.texte = x.panne || x.texte || 'ce lieu n’est pas dans cette version'; return; } }
       if (e.tir) { const x = await ordonner(e, 'tir', e.tir, 20000); if (x.bim && visee && visee.xy) visee = { xy: x.bim, nom: visee.nom }; }
       if (e.labo) await ordonner(e, 'labo', e.labo, (e.labo.max || 30000) + 20000);
       if (e.cible) {
@@ -641,7 +654,8 @@ button.fort{background:#eb963c;color:#1a1207;border-color:#eb963c;font-weight:70
       if (V.lieuId !== e.lieu) { V.aller(e.lieu, { transition: 'travelling', depuisRect: [V.cam.x - 200, V.cam.y - 120, 400, 240] }); await attendre(200); await attendreQue(() => !V.occupe && V.lieuId === e.lieu, 12000); }
       const p = V.points.find((q) => q.id === e.point); if (!p) { r.etat = 'introuvable'; r.texte = 'objet du décor introuvable : ' + e.point; return; }
       V.cam.x = p.cx; V.cam.y = p.cy; V.cam = V.limites(V.cam); V.sale = true; await attendre(T(700)); const q = V.rectEcran(p);
-      await ordonner(e, 'toucher', { c: { xy: [Math.max(0.02, Math.min(0.98, q.cx / innerWidth)), Math.max(0.02, Math.min(0.98, q.cy / innerHeight))], nom: e.nom }, min: 800, max: 3000 }, BLOQUE);
+      const cy = q.cy - (e.haut || 0) * p.rect[3] * V.cam.s; // `haut` : viser au-dessus du centre, quand une autre zone couvre le bas de l'objet
+      await ordonner(e, 'toucher', { c: { xy: [Math.max(0.02, Math.min(0.98, q.cx / innerWidth)), Math.max(0.02, Math.min(0.98, cy / innerHeight))], nom: e.nom }, min: 800, max: 3000 }, BLOQUE);
       if (!await attendreQue(() => document.querySelector('.note-entrer') && !V.occupe, 8000)) { r.etat = 'introuvable'; r.texte = 'l’objet n’a pas ouvert sa note avec « Entrer »'; r.photo = await photographier(e); M.fermerNote(); return; }
       r.photo = await photographier(e, e.nom + ', la note'); for (const k of Object.keys(localStorage)) if (/:qualite:/.test(k)) localStorage.removeItem(k);
       pret = null; const recu = new Promise((ok) => { pret = ok; }), t = performance.timeOrigin + perf();
@@ -724,7 +738,7 @@ button.fort{background:#eb963c;color:#1a1207;border-color:#eb963c;font-weight:70
   document.addEventListener('visibilitychange', () => { if (!enMarche) return; if (document.hidden) { if (!pause) mettreEnPause('arriere-plan'); } else if (pause && pause.pourquoi === 'arriere-plan') setTimeout(() => { if (pause) pause.finir(); }, 2500); });
 
   robot.arreter = () => { arret = true; if (robot.clore) robot.clore(); if (pause) pause.finir(); const f = cadre(); if (f) f.contentWindow.postMessage({ vj: 'ordre', n: 0, q: 'annuler', o: {} }, '*'); pilote.ordres.annuler(); };
-  robot.dire = (t) => { robot.message = t; ui.dire(t + ' · reste ' + dureeTexte(LIMITE - actif())); };
+  robot.dire = (t) => { robot.message = t; ui.dire(t + ' · reste ' + dureeTexte(limite(P) - actif())); };
 
   /* ---------- la boucle */
   async function derouler() {
@@ -734,7 +748,7 @@ button.fort{background:#eb963c;color:#1a1207;border-color:#eb963c;font-weight:70
     clearInterval(horloge); horloge = setInterval(() => {
       if (NATIF) try { NATIF.battre(); const n = NATIF.touchers(); if (n > vusNatif) { vusNatif = n; personne(); } } catch (e) { /* */ }
       if (enMarche && !pause && !carteOuverte) robot.dire(robot.message || '');
-      if (actif() > LIMITE - 6000 && !arret) { arret = true; S.coupe = true; if (robot.clore) robot.clore(); if (abandonEtape) abandonEtape(new Error('temps')); }
+      if (actif() > limite(P) - 6000 && !arret) { arret = true; S.coupe = true; if (robot.clore) robot.clore(); if (abandonEtape) abandonEtape(new Error('temps')); }
     }, 1000);
     try {
       await attendreQue(() => document.body.classList.contains('pret') && window.BT && !window.BT.vue.occupe, 20000);
@@ -753,7 +767,7 @@ button.fort{background:#eb963c;color:#1a1207;border-color:#eb963c;font-weight:70
         const vise = question ? e.cle : e.op === 'reglage' ? e.de : '';
         if (vise && vise !== 'bilan' && vise !== 'fin' && (S.ratees || {})[e.m + '#' + e.hash + '|' + vise]) { r.etat = 'sauté'; r.texte = 'scène non ouverte'; if (question) r.muette = true; await suite(); continue; }
         /* le temps : une étape doit tenir avant la fin douce ; une étape secondaire cède la place si les suivantes en ont besoin */
-        const reste = DOUX - actif(), a = T(e.est * 1000), apres = T(1000 * E.slice(S.i + 1).filter((x) => !x.bonus && present(x) && !(/carte|comparer/.test(x.op) && !S.options.questions)).reduce((s, x) => s + x.est, 0));
+        const reste = limite(P) - 0.75 * MIN - actif(), a = T(e.est * 1000), apres = T(1000 * E.slice(S.i + 1).filter((x) => !x.bonus && present(x) && !(/carte|comparer/.test(x.op) && !S.options.questions)).reduce((s, x) => s + x.est, 0));
         if (e.op !== 'fermer' && (reste < (question ? T(QUESTION) + 3000 : a) || (e.bonus && reste < a + apres))) { r.etat = 'temps'; r.texte = 'pas faite, faute de temps'; if (question || /liberer|quitter/.test(e.op)) r.muette = true; await suite(); continue; }
         S.enCours = { i: S.i, depuis: Date.now(), quoi: e.nom, ops: r }; await sauver();
         robot.dire(P.n + ' · ' + e.titre + ' › ' + (question ? 'ton avis' : e.nom));
@@ -830,7 +844,7 @@ button.fort{background:#eb963c;color:#1a1207;border-color:#eb963c;font-weight:70
   }
   async function liste() {
     if (enMarche) return; ui.monter(); const c = ui.volet(), el = ui.el, bas = el('div', 'r', c); el('h2', '', bas, 'Essais automatiques · ' + APPAREIL_NOM).style.flex = '1'; const f = el('button', '', bas, 'Fermer'); f.addEventListener('click', () => ui.fermer());
-    el('p', '', c, 'Chaque parcours dure dix minutes au plus. Le robot ouvre les modules, touche l’écran, mesure et photographie ; tu regardes. Touche l’écran pour le mettre en pause. Il ne supprime rien et n’utilise jamais le micro.');
+    el('p', '', c, 'Chaque parcours dure dix minutes au plus (douze pour « L’essentiel »). Le robot ouvre les modules, touche l’écran, mesure et photographie ; tu regardes. Touche l’écran pour le mettre en pause. Il ne supprime rien et n’utilise jamais le micro.');
     const a = etatAppareil(); if (a) el('p', '', c, sainPhrase(a));
     el('h3', '', c, 'Conditions (si tu veux)'); const l = el('div', 'r', c); for (const m of CONDITIONS) { const b = el('button', choixMots.has(m) ? 'on' : '', l, m); b.addEventListener('click', () => { if (choixMots.has(m)) choixMots.delete(m); else choixMots.add(m); b.className = choixMots.has(m) ? 'on' : ''; }); }
     const l2 = el('div', 'r', c), i = el('input', '', l2); i.type = 'text'; i.placeholder = 'Autre chose à savoir ?'; i.maxLength = 200; i.value = motLibre; i.addEventListener('input', () => { motLibre = i.value; });

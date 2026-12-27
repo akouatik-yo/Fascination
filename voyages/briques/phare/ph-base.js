@@ -20,6 +20,13 @@ PH.graine = (n) => { let f = n >>> 0; return () => { f = (f + 0x6D2B79F5) | 0; l
   PH.bruit = n2;
   PH.fbm = (x, y, o) => { let s = 0, a = 0.5, t = 0; for (let k = 0; k < (o || 4); k++) { s += a * n2(x, y); t += a; a *= 0.5; const q = x * 1.62 - y * 1.18 + 17.3; y = x * 1.18 + y * 1.62 + 5.1; x = q; } return s / t; };
 }
+/* Un bouton répond au doigt levé, sans attendre le « clic » du navigateur, qui se perd parfois après un tracé ou un fondu. */
+PH.appui = (b, f) => { let pris = false, fait = 0;
+  b.addEventListener('pointerdown', () => { pris = true; });
+  b.addEventListener('pointercancel', () => { pris = false; });
+  b.addEventListener('pointerup', (e) => { if (!pris) return; pris = false; const r = b.getBoundingClientRect(); if (e.clientX < r.left - 8 || e.clientX > r.right + 8 || e.clientY < r.top - 8 || e.clientY > r.bottom + 8) return; fait = performance.now(); e.preventDefault(); f(b); });
+  b.addEventListener('touchend', (e) => { if (e.cancelable) e.preventDefault(); });
+  b.addEventListener('click', () => { if (performance.now() - fait > 700) f(b); }); };
 /* Matrices 4×4 en colonnes ; la sortie est toujours le premier argument, rien n'est alloué. */
 PH.m4 = {
   neuf: () => { const m = new Float32Array(16); m[0] = m[5] = m[10] = m[15] = 1; return m; },
@@ -143,7 +150,7 @@ PH.pas = (dt) => { PH.t += dt; for (const k in PH.vues) { const v = PH.vues[k]; 
   const p = PH.passage; if (p) { p.t += dt / p.duree; if (p.t >= 0.5 && PH.vue !== p.vers) { const a = PH.vues[p.de]; if (a && a.sortir) a.sortir(p.vers); PH.vue = p.vers; const b = PH.vues[p.vers]; if (b.entrer) b.entrer(p.de); } if (p.t >= 1) { PH.passage = null; PH.dire('arrive', PH.vue); } } PH.dire('pas', dt); };
 /* Le passage : la vue de départ s'avance dans la lumière (elle lit PH.passage.t de 0 à 0,5), l'autre en sort (0,5 à 1). PH.voile(gl) pose la clarté chaude qui fait la couture ; la boucle l'appelle après rendre(). */
 PH.passage = null; PH.aller = (nom, duree) => { if (PH.passage || PH.vue === nom || !PH.vues[nom]) return false; PH.passage = { de: PH.vue, vers: nom, t: 0, duree: duree || 2.6 }; PH.dire('part', nom); return true; };
-let pv = null; PH.voile = (gl) => { const p = PH.passage; if (!p) return; const a = Math.pow(1 - Math.abs(p.t - 0.5) * 2, 2.2); if (a < 0.004) return; pv = pv || PH.programme(gl, PH.VS_PLEIN, 'in vec2 v;out vec4 o;uniform float a;void main(){float r=length((v-.5)*vec2(1.5,1.));o=vec4(vec3(1.,.8,.5)*(.9-r*.55),clamp(a*(1.35-r*(1.-a)),0.,1.));}', 'voile');
+let pv = null; PH.voile = (gl) => { const p = PH.passage; if (!p) return; const a = Math.pow(Math.max(0, 1 - Math.abs(p.t - 0.5) * p.duree / 0.25), 1.3); if (a < 0.004) return; pv = pv || PH.programme(gl, PH.VS_PLEIN, 'in vec2 v;out vec4 o;uniform float a;void main(){float r=length((v-.5)*vec2(1.5,1.));o=vec4(vec3(.50,.39,.23)*(.9-r*.6),clamp(a*(1.25-r*(1.-a)),0.,1.));}', 'voile');
   gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, PH.l, PH.h); gl.disable(gl.DEPTH_TEST); gl.disable(gl.CULL_FACE); gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); gl.useProgram(pv.p); gl.uniform1f(pv.u.a, a); gl.bindVertexArray(PH.vaoVide); gl.drawArrays(gl.TRIANGLES, 0, 3); gl.disable(gl.BLEND); };
 PH.peindre = () => { const v = PH.vues[PH.vue]; if (v && v.rendre) { v.rendre(); PH.voile(PH.gl); } PH.dire('peint'); };
 /* ---- doigts : la vue reçoit doigt(type, x, y, id) en points d'écran ; type = 'pose' | 'glisse' | 'leve' ; PH.doigts : les doigts posés ---- */

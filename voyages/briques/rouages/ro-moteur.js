@@ -292,11 +292,13 @@ if (typeof module !== 'undefined') module.exports = RO;
     }
 
     /* ---- sonnerie ---- */
+    const marteaux = (x) => (Array.isArray(x) ? x : x ? [x] : []).filter((id) => P(id)); // un ou plusieurs marteaux par timbre
     function lancerSonnerie(quart) {
       if (!sonnerie || sonnerie.s < 0) return;
       const q = quart === 0 ? 4 : quart; let h = 0;
       if (quart === 0) { const ih = idxA.get(sonnerie.heures); if (ih !== undefined) { h = Math.floor(mod(-T[ih], 1) * 12 + 0.02) % 12; if (h === 0) h = 12; } }
-      son.quarts = P(sonnerie.marteauQuarts) ? q : 0; son.total = son.quarts + (P(sonnerie.marteauHeures) ? h : 0);
+      son.q = marteaux(sonnerie.marteauQuarts); son.h = marteaux(sonnerie.marteauHeures);
+      son.quarts = son.q.length ? q : 0; son.total = son.quarts + (son.h.length ? h : 0);
       son.restants = son.total; son.fait = 0; son.phase = 0;
     }
     function sonner(dt) {
@@ -374,7 +376,7 @@ if (typeof module !== 'undefined') module.exports = RO;
     m.angle = (id) => { const i = idxP.get(id); if (i === undefined) return 0; const p = pieces[i]; let a = TAU * T[idxA.get(p.arbre)] + calage[i];
       if (remontage.t > 0) { if (p.remonte) a += TAU * p.remonte * remontage.t;
         for (let c = 0; c < cliquets.length; c++) if (cliquets[c].c === i) a += 0.22 * mod(remontage.t * 3 * cliquets[c].dents, 1); }
-      if (sonnerie && son.restants > 0 && id === (son.fait < son.quarts ? sonnerie.marteauQuarts : sonnerie.marteauHeures)) a += 0.42 * ((p.forme && p.forme.sens) || 1) * (son.phase < 0.8 ? son.phase / 0.8 : Math.max(0, 1 - (son.phase - 0.8) / 0.04));
+      if (sonnerie && son.restants > 0 && id === (son.fait < son.quarts ? son.q[son.fait % son.q.length] : son.h[(son.fait - son.quarts) % son.h.length])) a += 0.42 * ((p.forme && p.forme.sens) || 1) * (son.phase < 0.8 ? son.phase / 0.8 : Math.max(0, 1 - (son.phase - 0.8) / 0.04));
       for (let c = 0; c < diffs.length; c++) if (diffs[c].sat === i) a = (T[diffs[c].b] - T[diffs[c].a]) * TAU; // rotation propre du satellite
       return a; };
     m.angleArbre = (id) => { const i = idxA.get(id); return i === undefined ? 0 : TAU * T[i]; };

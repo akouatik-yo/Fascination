@@ -140,10 +140,12 @@ const marches = []; for (let h = 1; h <= 12; h++) { m.regler(new Date(2026, 5, 1
 ok(marches.every((v, i) => !i || v < marches[i - 1] - 1e-4), 'limaçon des heures : douze positions du râteau, une par heure');
 const q4 = []; for (const mn of [7, 22, 37, 52]) { m.regler(new Date(2026, 5, 1, 5, mn, 0)); q4.push(m.tours('bras-quarts')); }
 ok(q4.every((v, i) => !i || v < q4[i - 1] - 1e-4), 'limaçon des quarts : quatre positions du râteau');
-for (const [id, ans_, nom] of [['nombre-or', 19, 'nombre d’or'], ['cycle-solaire', 28, 'cycle solaire'], ['cycle-indiction', 15, 'indiction'], ['noeuds-fond', 18.6134, 'nœuds'], ['metonique', 19, 'cycle de Méton'], ['saros', 18.03001, 'saros des éclipses']]) {
+for (const [id, ans_, nom] of [['nombre-or', 19, 'nombre d’or'], ['cycle-solaire', 28, 'cycle solaire'], ['cycle-indiction', 15, 'indiction'], ['noeuds-fond', 18.6134, 'nœuds'], ['metonique', 19, 'cycle de Méton'], ['saros', 18.03001, 'saros des éclipses'], ['octaeteride', 8, 'octaétéride'], ['jubile', 25, 'jubilé']]) {
   const q = m.rapport(id), t = q && Math.abs(q[1] / q[0]) * (q[2] === 'saut' ? 1 / 12 : meca.battement / 86400 / 365.242190) * (q[2] === 'saut' ? 1 : 1);
   const an_ = q && q[2] === 'saut' ? Math.abs(q[1] / q[0]) / 12 : t; ok(q && Math.abs(an_ - ans_) / ans_ < 1e-4, 'comput, au fond : ' + nom + ', un tour en ' + (an_ || 0).toFixed(4) + ' ans'); }
 for (const [id, h, nom] of [['maree', 24.8412, 'jour lunaire (marées)']]) { const q = m.rapport(id), t = q && Math.abs(q[1] / q[0]) * meca.battement / 3600; ok(q && Math.abs(t - h) / h < 2e-5, nom + ' : un tour en ' + (t || 0).toFixed(5) + ' h'); }
+/* les limaçons en vue (en bas à gauche) tournent à l'heure, comme ceux du centre */
+for (const [a, b, nom] of [['limacon-quarts-vu', 'centre', 'des quarts'], ['limacon-heures-vu', 'heures', 'des heures']]) { const u = m.rapport(a), v = m.rapport(b); ok(u && v && u[0] === v[0] && u[1] === v[1], 'limaçon ' + nom + ' en vue : même vitesse et même sens que « ' + b + ' » (' + (u && u.join('/')) + ' contre ' + (v && v.join('/')) + ')'); }
 const rp = m.rapport('precession'); const ans = Math.abs(rp[1] / rp[0]) * meca.battement / 86400 / 365.25636; // en années sidérales (celles de l’arbre de la Terre)
 ok(Math.abs(ans - 25772) < 2, 'précession : un tour en ' + ans.toFixed(3) + ' ans (' + rp[0] + '/' + rp[1] + ' tour par battement)');
 let dv = 0; m.regler(new Date(2026, 1, 11, 0, 0, 0)); let av = null; for (let i = 0; i < 2880; i++) { m.regler(Date.UTC(2026, 1, 11) / 1000 + i * 30); m.pas(0); const x = RO.horloge.lire(m).equation; if (av !== null) dv = Math.max(dv, Math.abs(x - av)); av = x; }

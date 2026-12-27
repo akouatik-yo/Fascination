@@ -95,6 +95,12 @@ if (typeof module !== 'undefined') module.exports = RO;
     "heures-vues": [[-842,-640,-997.405754402,-816.278335308,-1029.282922106,-1008.655169098],[-90]],
     "renvoi-g": [[-1029.282922106,-1008.655169098,-1052.650193772,-906.28832576,-1104.029537989,-809.024956562,-1142.776289731,-722.285754182,-1167.384233945,-625.360787938,-1190.50188287,-512.708338749,-1200.642063159,-403.176714349,-1198.301289295,-308.205556739,-1204.742998906,-208.413250537,-1199.787529341,-113.542584251],[-2]],
     "renvoi-d": [[926.512817681,-885.03514778,991.483654391,-802.550055932,1082.480064512,-740.746711806,1145.654110998,-669.795743874,1152.78580415,-570.05037329,1174.693079887,-457.156302278,1196.908287022,-349.422906471,1194.416519479,-254.455590544,1206.914955752,-155.23971938,1200.398809361,-60.463457393],[-2]],
+    "ailes-g": [[-792.809497557,474.462044209,-847.818890616,514.436619571],[66]],
+    "ailes-d": [[795.841715692,478.070143146,862.430690993,491.850867669],[66]],
+    "remontoir-eg": [[0,-530,-131.802326266,-584.954406473],[20]],
+    "ailettes": [[131.802326266,-584.954406473,191.49678184,-639.999951013],[-68]],
+    "vif-d": [[0,-530,107.189209225,-497.527343415,217.258610554,-419.36260142,294.961772041,-308.96686466,296.44863465,-173.975052909,389.748539145,-76.403910551,501.470261077,-0.619632176,558.001715969,121.973983513,535,255],[-200,-222]],
+    "vif-g": [[389.748539145,-76.403910551,226.205455202,-54.525617787,157.21945639,95.360779087,25.848092233,195.193462511,-118.933437107,116.052393767,-213.593087409,-19.094010567,-360.983782762,55.074600877,-522.135514544,90.502264411,-535,255],[-2]],
     "report": [[-150,-120,-80.683358133,-177.403860152,5.816097141,-202.260332895,95.153202881,-191.357051829,150,-120],[424]],
     "t-mercure": [[-150,-120,-123.681758333,-104.096772165,0,-120],[440,446]],
     "t-venus": [[-150,-120,-77.797752083,-74.206055031,0,-120],[452,458]],
@@ -149,6 +155,7 @@ if (typeof module !== 'undefined') module.exports = RO;
         const d = { x, y, R, z0, z1, ra, id: p.id, lie: p.lie || [] };
         if (R && !zoneLibre(m, x, y, R, Object.assign({ z: p.z, dents: p.dents || (p.forme && p.forme.r > 40 ? 24 : 0) }, opt))) { non('zone ' + p.id); annuler(); return null; }
         const M = mondes[m];
+        if (R && opt.ecart && z1 > opt.ecart.z && z0 < 16 && Math.hypot(x - opt.ecart.x, y - opt.ecart.y) < R + opt.ecart.r) { non('regard ' + p.id); annuler(); return null; } // la place du regard, au début de l'ouverture
         if (R) for (const e of M.disques) { if (!e.R || !chevauche(z0, z1, e.z0, e.z1)) continue; if (e.ra === ra) { non('axe ' + p.id + '~' + e.id); annuler(); return null; } if (e.lie.indexOf(p.id) >= 0 || d.lie.indexOf(e.id) >= 0) continue; if (Math.hypot(x - e.x, y - e.y) < R + e.R + JEU) { non('roue ' + p.id + '~' + e.id); annuler(); return null; } }
         if (R) for (const b of M.axes) { if (!b.p || !chevauche(z0, z1, b.z0, b.z1) || racine(b) === ra) continue; if (Math.hypot(x - b.p[0], y - b.p[1]) < R + b.r + 0.5) { non('tige ' + p.id + '~' + b.id); annuler(); return null; } }
         const bout = m === 'h' ? 0.5 : 2, n0 = Math.min(a.z0, z0 - bout), n1 = Math.max(a.z1, z1 + bout);
@@ -171,7 +178,8 @@ if (typeof module !== 'undefined') module.exports = RO;
 
     /* un train : de l'arbre `de` à l'arbre `vers`. étapes [menante|null (= roue folle), menée, module] */
     function train(nom, de, vers, etapes, opt) {
-      opt = opt || {}; const n = etapes.length, D = A.get(de), F = A.get(vers) || arbre(vers, null, opt.fin);
+      opt = opt || {}; const hasard = opt.graine ? graine(opt.graine) : alea; // les trains ajoutés ont leur propre hasard : les autres gardent leur place
+      const n = etapes.length, D = A.get(de), F = A.get(vers) || arbre(vers, null, opt.fin);
       const modu = []; let courant = 0; for (const e of etapes) { if (e[2]) courant = e[2]; modu.push(courant); }
       const menante = []; for (let i = 0; i < n; i++) menante.push(etapes[i][0] === null ? etapes[i - 1][1] : etapes[i][0]);
       const d = etapes.map((e, i) => modu[i] * (menante[i] + e[1]) / 2);
@@ -215,16 +223,16 @@ if (typeof module !== 'undefined') module.exports = RO;
         const but = fixe ? F.p : (opt.vers || D.p);
         for (let k = 1; k <= n; k++) { const t = k / n, v = opt.via && opt.via[Math.min(k - 1, opt.via.length - 1)];
           const bruit = opt.bruit || 260;
-          P.push(v ? [v[0] + (alea() - 0.5) * bruit, v[1] + (alea() - 0.5) * bruit] : [D.p[0] + (but[0] - D.p[0]) * t + (alea() - 0.5) * bruit * 2, D.p[1] + (but[1] - D.p[1]) * t + (alea() - 0.5) * bruit * 2]); }
+          P.push(v ? [v[0] + (hasard() - 0.5) * bruit, v[1] + (hasard() - 0.5) * bruit] : [D.p[0] + (but[0] - D.p[0]) * t + (hasard() - 0.5) * bruit * 2, D.p[1] + (but[1] - D.p[1]) * t + (hasard() - 0.5) * bruit * 2]); }
         const tendre = (a, b, l) => { const dx = b[0] - a[0], dy = b[1] - a[1], q = Math.hypot(dx, dy) || 1; return [a[0] + dx * l / q, a[1] + dy * l / q]; };
         if (fixe) {
           for (let it = 0; it < 40; it++) { P[n] = F.p.slice(); for (let k = n - 1; k >= 1; k--) P[k] = tendre(P[k + 1], P[k], d[k]); P[0] = D.p.slice(); for (let k = 1; k <= n; k++) P[k] = tendre(P[k - 1], P[k], d[k - 1]); }
           P[n] = F.p.slice();
           if (n === 1) { if (Math.abs(Math.hypot(F.p[0] - D.p[0], F.p[1] - D.p[1]) - d[0]) > 0.02) throw new Error('entraxe ' + nom + ' ' + Math.hypot(F.p[0] - D.p[0], F.p[1] - D.p[1]) + ' / ' + d[0]); }
           else { const retour = n === 2 && Math.hypot(F.p[0] - D.p[0], F.p[1] - D.p[1]) < 0.01; // train rentrant, sur le même axe
-            const th = alea() * TAU, q = retour ? (Math.abs(d[0] - d[1]) < 0.02 ? [D.p[0] + d[0] * Math.cos(th), D.p[1] + d[0] * Math.sin(th)] : null) : inter(P[n - 2], d[n - 2], F.p, d[n - 1], P[n - 1]); if (!q) continue; P[n - 1] = q; }
+            const th = hasard() * TAU, q = retour ? (Math.abs(d[0] - d[1]) < 0.02 ? [D.p[0] + d[0] * Math.cos(th), D.p[1] + d[0] * Math.sin(th)] : null) : inter(P[n - 2], d[n - 2], F.p, d[n - 1], P[n - 1]); if (!q) continue; P[n - 1] = q; }
         } else for (let k = 1; k <= n; k++) P[k] = tendre(P[k - 1], P[k], d[k - 1]);
-        const ordre = couches.map((_, i) => i); if (!opt.ordonne && !opt.fond) for (let i = ordre.length - 1; i > 0; i--) { const j = Math.floor(alea() * (i + 1)); const t = ordre[i]; ordre[i] = ordre[j]; ordre[j] = t; }
+        const ordre = couches.map((_, i) => i); if (!opt.ordonne && !opt.fond) for (let i = ordre.length - 1; i > 0; i--) { const j = Math.floor(hasard() * (i + 1)); const t = ordre[i]; ordre[i] = ordre[j]; ordre[j] = t; }
         const r = poser(P, ordre); if (!r) continue; trouves++;
         let score = 0; for (let k = 1; k <= n; k++) { const g = opt.compact ? [opt.compact] : opt.via, v = g ? g[Math.min(k - 1, g.length - 1)] : null; if (v && (k < n || !fixe)) score += Math.hypot(P[k][0] - v[0], P[k][1] - v[1]); }
         if (!meilleur || score < meilleur.score) meilleur = { score, P: P.map((x) => x.slice()), ordre: ordre.slice() };
@@ -261,7 +269,7 @@ if (typeof module !== 'undefined') module.exports = RO;
     piece({ id: 'roue-echap', arbre: 'echap', type: 'echappement', dents: 40, module: 4, z: -148, ep: 6, matiere: 'laiton', rayons: 5, etage: 7, lie: [] }, { bas: true, fixe: true });
     piece(libre('ancre', 'ancre', 'levier', 8, 'acier', { genre: 'ancre', entraxe: 114 }, { z: -148, etage: 7 }), { bas: true, fixe: true });
     piece(libre('balancier', 'ancre', 'balancier', 24, 'or', { L: 993.6 * BAT * BAT, longueur: 993.6 * BAT * BAT, rLentille: 150, r: 150 }, { z: -262, etage: 11 }), { bas: true, fixe: true });
-    liaisons.push({ type: 'echappement', roue: 'roue-echap', ancre: 'ancre', balancier: 'balancier', sens: -1, amplitude: 3.2 });
+    liaisons.push({ type: 'echappement', roue: 'roue-echap', ancre: 'ancre', balancier: 'balancier', sens: -1, amplitude: 4.8 });
 
     /* ---------- minuterie, 24 heures ---------- */
     train('minuterie', 'centre', 'heures', [[10, 30, 3.5], [8, 32, 3.5]], { libre: true, ordonne: true, couches: [20, -2, -24] });
@@ -378,9 +386,10 @@ if (typeof module !== 'undefined') module.exports = RO;
       ['indiction', 'mois', 'cycle-indiction', [756, 214], [[10, 24, 5], [null, 40], [8, 30, 5]], [[660, 80], [800, 100], [756, 214]]],
       ['eclipses', 'an-z', 'saros', [950, 56], [[14, 44, 7], [19, 109, 2.2]], [[1000, -100], [950, 56]]]]) {
       arbre(vers, p, { r: 7 }); train(nom, de, vers, etapes, { coucheFin: [FACADE], via, bruit: 420, essais: 120000, trouves: 6 }); }
-    /* de chaque côté, cinq roues de plus au premier plan : un report pris sur l'arbre du cadran (équation à gauche, calendrier à droite) */
+    /* de chaque côté, au sommet, cinq roues vives au premier plan : elles partent d'un tube enfilé sur l'arbre du cadran, que l'échappement fait tourner (train « vif » plus bas) */
     for (const [nom, de, sx] of [['report-g', 'equation', -1], ['report-d', 'programme', 1]]) {
-      train(nom, de, nom, [[12, 36, 4.5], [null, 18], [null, 30], [null, 16], [null, 26]],
+      arbre('vif' + nom.slice(6), A.get(de).p, { r: 8, canon: de });
+      train(nom, 'vif' + nom.slice(6), nom, [[12, 36, 4.5], [null, 18], [null, 30], [null, 16], [null, 26]],
         { sauf: A.get(de).p, coucheFin: [FACADE], via: [[sx * 455, 450], [sx * 612, 505], [sx * 745, 480], [sx * 835, 560], [sx * 840, 300]], bruit: 260, essais: 150000, trouves: 8 }); }
     for (const [t, r, sx] of [['rochet', 'tambour', 1], ['rochet-s', 'tambour-s', -1]]) { const c = A.get(r).p; let fait = false;
       for (let k = 0; k < 24 && !fait; k++) { const a = k * TAU / 24; const id = 'cliquet-' + t; const ar = A.get(id) || arbre(id, null, { r: 4 }); ar.p = [c[0] + 74 * Math.cos(a), c[1] + 74 * Math.sin(a)];
@@ -402,15 +411,40 @@ if (typeof module !== 'undefined') module.exports = RO;
       if (!A.get(de)) continue;
       train(nom, de, nom, [[12, 30, 5], [null, 14], [null, 24], [null, 16], [null, 30], [null, 14], [null, 24], [null, 16], [null, 22]],
         { via: [[sx * 1080, -760], [sx * 1180, -700], [sx * 1215, -560], [sx * 1200, -420], [sx * 1200, -280], [sx * 1215, -140], [sx * 1200, -20], [sx * 1215, 90], [sx * 1190, 180]], bruit: 90, essais: 90000, trouves: 4, ordonne: true, couches: [20, -2, -24, -46, -68, -90, -112, -134, -156] }); }
-    /* un carillon : trois marteaux par timbre, levés à tour de rôle par les chevilles */
+    /* un carillon : trois marteaux par timbre, en éventail et de trois tailles, levés à tour de rôle par les chevilles.
+       [pivot, tête au repos (contre le bronze), rayon de tête, sens de la levée] : écarts au timbre de droite ; celui de gauche est son miroir */
     const marteaux = { heures: [], quarts: [] };
-    for (const [nom, vx] of [['heures', 1], ['quarts', -1]]) [[955, 196, 1], [898, 204, 2], [1012, 204, 3]].forEach(([x0, y, k]) => {
-      const id = 'marteau-' + nom + (k > 1 ? '-' + k : ''), x = -vx * x0, L = 326 - y; marteaux[nom].push(id);
-      arbre('a-' + id, [x, y], { r: 5 });
-      piece(libre(id, 'a-' + id, 'levier', 10, 'laiton', { genre: 'marteau', longueur: L, r: 26, sens: vx }, { phase: 0 }), { libre: true, couches: [FACADE] }); });
+    for (const [nom, cote] of [['heures', -1], ['quarts', 1]]) [[-34, 205, -124, 368, 34, 1], [0, 186, -22, 340, 25, 1], [30, 205, 74, 343, 18, -1]].forEach(([px, py, hx, hy, r, sens], k) => {
+      const id = 'marteau-' + nom + (k ? '-' + (k + 1) : ''), x = cote * (955 + px), dx = cote * (hx - px), dy = hy - py; marteaux[nom].push(id);
+      arbre('a-' + id, [x, py], { r: 6 });
+      piece(libre(id, 'a-' + id, 'levier', 15, 'acier', { genre: 'marteau', longueur: Math.hypot(dx, dy), r, sens: cote * sens }, { z: k === 1 ? 90 : FACADE, phase: Math.atan2(-dx, dy) }), { fixe: true, libre: true }); }); // celui du milieu passe devant les deux autres
     liaisons.push({ type: 'sonnerie', minute: 'centre', heures: 'heures', chevilles: 'chevilles', nChevilles: 8, marteauHeures: marteaux.heures, marteauQuarts: marteaux.quarts, volant: 'volant' },
       { type: 'poids', tambour: 'barillet', r: 30, brins: 6, x: -390, y0: -560, z: 34, course: 390, poulie: [-390, -430] },
       { type: 'poids', tambour: 'barillet-s', r: 30, brins: 14, x: 390, y0: -560, z: 34, course: 390, poulie: [390, -430] });
+
+    /* ---------- ce qui remue à vue ---------- */
+    /* au sommet, un régulateur à ailettes au bout de chaque train vif */
+    for (const [c, sx] of [['g', -1], ['d', 1]]) { train('ailes-' + c, 'report-' + c, 'ailes-' + c, [[24, 10, 4]], { graine: 13, via: [[sx * 850, 520]], bruit: 200, essais: 60000, trouves: 6, coucheDebut: [66], sauf: A.get('report-' + c).p });
+      piece(libre('volant-' + c, 'ailes-' + c, 'disque', 5, 'laiton', { genre: 'volant', r: 62 }, { R: 62 }), { couches: [66, FACADE, 80], libre: true }); }
+    /* sous la voûte, à gauche, le remontoir : un limaçon lève un poids pendant dix secondes et le laisse tomber ; à droite, des ailettes toujours en l'air */
+    train('remontoir-eg', 'echap', 'remontoir-eg', [[72, 12, 3.4]], { graine: 14, bas: true, coucheDebut: [20, -2, -24], via: [[-190, -610]], bruit: 160, essais: 60000, trouves: 8 });
+    posCame('limacon-remontoir', 'remontoir-eg', 'poids-remontoir', 'bras-remontoir', (dir) => { const r = []; for (let i = 0; i < 96; i++) { const u = (((dir - i / 96) % 1) + 1) % 1, k = -u - Math.floor(-u); r.push(Math.round((34 + 40 * Math.min(k / 0.94, (1 - k) / 0.06)) * 100) / 100); } return r; }, 36, 120, null, 0, { genre: 'marteau', libre: true, bas: true, couches: [FACADE, 20, -2, -24] });
+    /* le poids du remontoir, sur le même axe que le bras : on le voit remonter d'un coup, puis redescendre lentement */
+    piece(libre('masse-remontoir', 'bras-remontoir', 'levier', 12, 'acier-bleui', { genre: 'marteau', longueur: 165, r: 34, sens: 1 }, { z: pieces.find((q) => q.id === 'limacon-remontoir').z + 14, phase: Math.atan2(0.57, -0.82), etage: -2 }), { fixe: true, libre: true });
+    { const q = A.get('remontoir-eg').p; arbre('ailettes-a', [-q[0], q[1]], { r: 3.5 }); // en miroir, sur la même grande roue
+      piece({ id: 'ailettes-p', arbre: 'ailettes-a', type: 'pignon', dents: 12, module: 3.4, z: pieces.find((w) => w.id === 'remontoir-eg-m0').z, ep: 14, matiere: 'acier', rayons: 0, etage: 0, lie: ['remontoir-eg-m0'] }, { fixe: true, bas: true });
+      liaisons.push({ type: 'engrene', a: 'remontoir-eg-m0', b: 'ailettes-p' }); }
+    train('ailettes', 'ailettes-a', 'ailettes', [[48, 10, 2.8]], { graine: 15, bas: true, couches: [45, 36, -2, -24, -46, -68], via: [[200, -640]], bruit: 160, essais: 90000, trouves: 8 });
+    piece(libre('volant-ailettes', 'ailettes', 'disque', 5, 'laiton', { genre: 'volant', r: 74 }, { R: 74 }), { couches: [72, FACADE, 20], libre: true, bas: true });
+
+
+    /* les trains vifs : une grande roue sur l'arbre d'échappement, derrière lui (l'ouverture le regarde de près), un pignon de 8 (un tour en 7 s),
+       un long train d'intermédiaires, puis le tube enfilé sur l'arbre du cadran de droite */
+    train('vif-d', 'echap', 'vif-d', [[72, 8, 2.8], [30, 30, 4.5], [null, 30], [null, 30], [null, 30], [null, 30], [null, 30], [null, 30]],
+      { graine: 11, bas: true, ecart: { x: -40, y: -500, r: 175, z: -150 }, bruit: 300, essais: 120000, trouves: 4 });
+    /* celui de gauche est mené par celui de droite, à travers tout le fond, derrière le grand cadran */
+    train('vif-g', 'vif-d-5', 'vif-g', [[30, 30, 5.5], [null, 30], [null, 30], [null, 30], [null, 30], [null, 30], [null, 30], [null, 30]],
+      { graine: 12, bruit: 250, essais: 150000, trouves: 4 });
 
     /* ---------- le planétaire horizontal (axes verticaux) ---------- */
     const vert = (id, p, o) => { const a = arbre(id, p, Object.assign({ monde: 'h' }, o)); return a; };
@@ -563,6 +597,17 @@ if (typeof module !== 'undefined') module.exports = RO;
       } else { points.length = 2; vois.length = 1; liens = [[0, 1, 30 * signe]]; if (pied) { points.push({ p: pied, r: 20, vis: 10 }); liens.push([0, 2, -28 * signe]); } } // en S
       for (const o of [a].concat(vois)) { pris.add(o.id); o.z1 = Math.max(o.z1, z + 3); }
       B({ type: 'pont', points, liens, z, ep: 6, matiere: 'acier', fini: 7 }); nPonts++; }
+    /* au sommet : chaque train vif est tenu par un vrai pont à rubis, derrière ses roues, porté par deux colonnettes plantées dans l'arche ;
+       sous les timbres, les trois pivots des marteaux ont leur cavalier ; sous la voûte, le remontoir et les ailettes pendent à l'arc */
+    const AA = new Map(arbres.map((a) => [a.id, a]));
+    const tenir = (ids, z, r, liens, matiere) => { const points = ids.map((id) => { if (typeof id !== 'string') return { p: id, r, vis: 10 }; const a = AA.get(id); a.z0 = Math.min(a.z0, z - 4); return { p: a.p, r, rubis: a.r + 5, vis: 0 }; });
+      B({ type: 'pont', points, liens: liens || points.slice(1).map((_, i) => [i, i + 1, i % 2 ? -14 : 14]), z, ep: 6, matiere: matiere || 'acier', fini: 7 }); };
+    for (const [c, sx] of [['g', -1], ['d', 1]]) {
+      tenir(['vif-' + c, 'report-' + c + '-1', 'report-' + c + '-2', 'report-' + c + '-3', 'report-' + c + '-4', 'report-' + c, 'ailes-' + c], 39, 25);
+      for (const [id, y0] of [['report-' + c + '-3', 292], ['report-' + c, 262]]) { const q = AA.get(id).p; B({ type: 'colonne', p: [q[0], 33], y0, y1: q[1] - 22, r: 10, z: 33, ep: 20, style: 'tournee', matiere: 'laiton' }); }
+      const x = sx * 955; tenir([[x - sx * 34, 205], [x, 186], [x + sx * 30, 205], [x, 226]], 39, 17, [[0, 1, 6], [1, 2, 6], [1, 3, 0]], 'laiton'); }
+    tenir([[-150, -446], 'remontoir-eg', 'bras-remontoir'], 44, 21);
+    tenir([[150, -446], 'ailettes-a', 'ailettes'], 10, 21);
     for (const x of [-955, 955]) { B({ type: 'timbre', p: [x, 470], r: 92, z: 0, ep: 160, matiere: 'bronze' }); }
     for (const x of [-1, 1]) { const c = [[x * 724, -1182], [x * 724, -1125], [x * 800, -1092], [x * 880, -1110], [x * 960, -1092], [x * 978, -1125], [x * 978, -1182]];
       B({ type: 'platine', contour: c, trous: [{ p: [x * 780, -1142], r: 29 }, { p: [x * 852, -1150], r: 26 }, { p: [x * 924, -1142], r: 29 }], z: 36, ep: 8, matiere: 'laiton' }); }

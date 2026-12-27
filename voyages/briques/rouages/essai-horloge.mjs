@@ -48,7 +48,7 @@ ok(!f2.length, cyl.length + ' disques contre ' + tiges.length + ' arbres : ' + f
 const segs = [];
 for (const b of meca.bati) { const z0 = b.z - b.ep / 2, z1 = b.z + b.ep / 2;
   if (b.type === 'arc') for (let i = 1; i < b.chemin.length; i++) segs.push({ id: b.id, u: b.chemin[i - 1], v: b.chemin[i], r: b.l / 2, z0, z1 });
-  else if (b.type === 'pont') segs.push({ id: b.id, u: b.points[0].p, v: b.points[1].p, r: b.points[1].r, z0, z1 });
+  else if (b.type === 'pont') for (const [i, j] of b.liens) segs.push({ id: b.id, u: b.points[i].p, v: b.points[j].p, r: Math.min(b.points[i].r, b.points[j].r), z0, z1 });
   else if (b.type === 'colonne') segs.push({ id: b.id, u: [b.p[0], b.y0], v: [b.p[0], b.y1], r: b.r, z0: b.p[1] - b.r, z1: b.p[1] + b.r });
   else if (b.type === 'socle') segs.push({ id: b.id, u: [b.boite[0], (b.boite[1] + b.boite[3]) / 2], v: [b.boite[2], (b.boite[1] + b.boite[3]) / 2], r: (b.boite[3] - b.boite[1]) / 2, z0: b.z0, z1: b.z1 });
   else if (b.type === 'poids') segs.push({ id: b.id, u: [b.p[0], -1180], v: [b.p[0], -560], r: b.r, z0: b.p[1] - b.r, z1: b.p[1] + b.r }); }
@@ -114,6 +114,27 @@ for (const d of dates) {
 ok(!faux.length, 'jour, quantième, mois, année du siècle : ' + faux.length + ' faute(s) sur ' + dates.length + ' dates ' + faux.slice(0, 5).join(' ; '));
 const limites = { 'heure (s)': 2, 'minute (s)': 2, 'seconde (s)': 1, 'équation du temps, aiguille du temps vrai (min)': 2, 'équation du temps, petit cadran (min)': 2, 'lever du soleil, 45e parallèle (min)': 5, 'coucher du soleil (min)': 5, 'âge de la lune (jours)': 1.2, 'soleil au zodiaque (°)': 3.5, 'lune au zodiaque (°)': 9, 'nœuds de la lune (°)': 1.5, 'apogée de la lune (°)': 3, 'Mercure (°, moyen contre vrai)': 26, 'Vénus (°, moyen contre vrai)': 2, 'Terre (°, moyen contre vrai)': 3.5, 'Mars (°, moyen contre vrai)': 13, 'Jupiter (°, moyen contre vrai)': 7, 'Saturne (°, moyen contre vrai)': 9 };
 for (const k of Object.keys(limites)) ok(pire[k].v <= limites[k], k + ' : écart max ' + pire[k].v.toFixed(2) + ' (le ' + pire[k].ou + ', limite ' + limites[k] + ')');
+
+console.log('\n4 bis. Aujourd’hui, dimanche 27 décembre 2026, recalculé à la main');
+{ const [an, mo, jo, h, mn, sec] = [2026, 12, 27, 15, 20, 40]; m.regler(new Date(an, mo - 1, jo, h, mn, sec)); m.pas(0); const r = RO.horloge.lire(m);
+  /* congruence de Zeller (0 = lundi), sans Date */
+  const Mz = mo < 3 ? mo + 12 : mo, A_ = mo < 3 ? an - 1 : an, zeller = (jo + Math.floor(13 * (Mz + 1) / 5) + A_ % 100 + Math.floor((A_ % 100) / 4) + Math.floor(Math.floor(A_ / 100) / 4) + 5 * Math.floor(A_ / 100) + 5) % 7;
+  const J = jd(Date.UTC(an, mo - 1, jo, h, mn, sec)), moyenne = ((J - 2451550.09766) % 29.530588853 + 29.530588853) % 29.530588853, vraie = luneMeeus(J).age, so = soleilNOAA(J);
+  const hm = (x) => Math.floor(x) + ' h ' + String(Math.round((x % 1) * 60)).padStart(2, '0');
+  ok(Math.abs(r.heures - (3 + 20 / 60 + 40 / 3600)) < 1e-3 && Math.abs(r.minutes - (20 + 40 / 60)) < 0.02 && Math.abs(r.secondes - 40) < 1, 'heure lue ' + r.heures.toFixed(3) + ' h, ' + r.minutes.toFixed(2) + ' min, ' + r.secondes.toFixed(0) + ' s pour 15 h 20 min 40 s');
+  ok(r.quantieme === 27 && r.mois === 12 && r.jour === zeller && zeller === 6 && r.anneeDuSiecle === 26, 'date lue : jour ' + r.jour + ' (Zeller ' + zeller + ', dimanche), ' + r.quantieme + '/' + r.mois + '/' + r.anneeDuSiecle);
+  ok(ecart(r.ageLune, vraie, 29.530589) < 1 && ecart(r.ageLune, moyenne, 29.530589) < 1, 'lune : âge lu ' + r.ageLune.toFixed(2) + ' j ; lunaison moyenne ' + moyenne.toFixed(2) + ' j ; Meeus ' + vraie.toFixed(2) + ' j');
+  ok(Math.abs(r.lever - (12 - so.H)) * 60 < 3 && Math.abs(r.coucher - (12 + so.H)) * 60 < 3, 'soleil au 45e parallèle (heure solaire) : lever lu ' + hm(r.lever) + ' (calcul ' + hm(12 - so.H) + '), coucher lu ' + hm(r.coucher) + ' (calcul ' + hm(12 + so.H) + ')'); }
+
+console.log('\n4 ter. Fins de février et d’année passées en accéléré');
+{ const comme = () => { const d = new Date(Math.round(m.temps() * 1000)), r = RO.horloge.lire(m); return r.quantieme === d.getUTCDate() && r.mois === d.getUTCMonth() + 1 && r.jour === (d.getUTCDay() + 6) % 7 && r.anneeDuSiecle === d.getUTCFullYear() % 100; };
+  const lu = () => { const r = RO.horloge.lire(m); return r.quantieme + '/' + r.mois + '/' + r.anneeDuSiecle; };
+  for (const [nom, debut, attendus] of [['28 février 2027', [2027, 1, 27], ['27/2/27', '28/2/27', '1/3/27']], ['29 février 2028', [2028, 1, 28], ['28/2/28', '29/2/28', '1/3/28']], ['31 décembre 2027', [2027, 11, 30], ['30/12/27', '31/12/27', '1/1/28']]]) {
+    m.vitesse = 1; m.regler(new Date(debut[0], debut[1], debut[2], 12, 0, 0)); m.vitesse = 21600; const vus = [lu()]; let fautes = 0;
+    for (let i = 0; i < 60 * 8; i++) { m.pas(1 / 60); const hj = ((m.temps() % 86400) + 86400) % 86400; if (hj <= 10800) continue; if (!comme()) fautes++; const x = lu(); if (x !== vus[vus.length - 1]) vus.push(x); } // relevé après 3 h : à minuit, l'aiguille du quantième balaie les jours sautés
+    ok(!fautes && attendus.every((x) => vus.includes(x)), nom + ' à 6 h par seconde : ' + vus.slice(0, 3).join(' > ') + (fautes ? ' ; ' + fautes + ' image(s) fausse(s)' : '')); }
+  for (const [nom, v, s_] of [['un mois par seconde', 2592000, 20], ['un an par seconde', 31557600, 8]]) { m.vitesse = 1; m.regler(new Date(2027, 0, 15, 12)); m.vitesse = v; for (let i = 0; i < 60 * s_; i++) m.pas(1 / 60); m.vitesse = 1; for (let i = 0; i < 240; i++) m.pas(1 / 60);
+    ok(comme(), nom + ' pendant ' + s_ + ' s puis retour au temps réel : ' + lu() + ', juste'); } }
 
 console.log('\n5. Le calendrier rejoué jour par jour, de 1896 à 2104 (1900, 2000 et 2100 compris)');
 m.regler(new Date(1896, 0, 1, 12, 0, 0)); let nj = 0, fc = [];
@@ -186,6 +207,26 @@ x = neuf(); x.modifier({ retirer: 'marche-r1' }); a0 = x.poids()[0].y; roule(x, 
 x.modifier({ remettre: 'marche-r1' }); a0 = x.tours('echap'); roule(x, 3); ok(x.etat.marche && Math.abs(x.tours('echap') - a0) > 0.02, 'roue remise : l’échappement repart');
 x = neuf(); x.regler(new Date(2027, 0, 1, 0, 30, 0)); x.vitesse = -3600; roule(x, 1); x.vitesse = 1; roule(x, 1); r = RO.horloge.lire(x);
 ok(r.quantieme === 31 && r.mois === 12 && r.anneeDuSiecle === 26, 'le temps à rebours : du 1er janvier 2027 au ' + r.quantieme + '/' + r.mois + '/' + r.anneeDuSiecle);
+
+console.log('\n7 bis. Ce qui remue à vue, et le carillon');
+{ m.modifier({ tout: true }); m.regler(new Date(2026, 11, 27, 10, 9, 30));
+  /* dix secondes de temps réel : ce qui a tourné d'assez pour se voir (plus de 8 mm au bord) */
+  const suivis = [['balancier', 'balancier', 600], ['trotteuse', 'aig-secondes', 72], ['roue d’échappement', 'roue-echap', 80], ['ailettes du bas', 'volant-ailettes', 74], ['ailettes du sommet, à gauche', 'volant-g', 62], ['ailettes du sommet, à droite', 'volant-d', 62], ['remontoir : le poids', 'masse-remontoir', 165], ['remontoir : le limaçon', 'limacon-remontoir', 70], ['sommet, grande roue gauche', 'report-g-r1', 81], ['sommet, grande roue droite', 'report-d-r1', 81]];
+  const min = new Map(), max = new Map(), course = new Map(), avant = new Map(suivis.map(([, id]) => [id, m.angle(id)]));
+  for (let i = 0; i < 600; i++) { m.pas(1 / 60); for (const [, id] of suivis) { const a = m.angle(id); let d = a - avant.get(id); d = Math.atan2(Math.sin(d), Math.cos(d)); course.set(id, (course.get(id) || 0) + Math.abs(d)); avant.set(id, a); } }
+  const vifs = suivis.filter(([, id, R]) => course.get(id) * R > 8);
+  ok(vifs.length >= 8, vifs.length + ' mouvements de face en 10 s : ' + vifs.map(([n, id, R]) => n + ' (' + Math.round(course.get(id) * R) + ' mm)').join(', '));
+  /* les six marteaux : toute la levée, ni entre eux, ni dans les colonnes */
+  const PM = new Map(meca.pieces.map((p) => [p.id, p])), seg = (id, a) => { const p = PM.get(id), ar = meca.arbres.find((x) => x.id === p.arbre).p, L = p.forme.longueur, th = p.phase + a, c = [ar[0] - L * Math.sin(th), ar[1] + L * Math.cos(th)], w = 1.25 * p.forme.r;
+    return { p, c, z: p.z, R: 0.6 * p.forme.r, tete: [[c[0] - w * Math.cos(th), c[1] - w * Math.sin(th)], [c[0] + w * Math.cos(th), c[1] + w * Math.sin(th)]], manche: [ar, c] }; };
+  const pt = (q, u, v) => { const dx = v[0] - u[0], dy = v[1] - u[1], t = Math.max(0, Math.min(1, ((q[0] - u[0]) * dx + (q[1] - u[1]) * dy) / (dx * dx + dy * dy))); return Math.hypot(q[0] - u[0] - t * dx, q[1] - u[1] - t * dy); };
+  const loin = (s1, s2) => { let d = 1e9; for (let i = 0; i <= 20; i++) d = Math.min(d, pt([s1[0][0] + (s1[1][0] - s1[0][0]) * i / 20, s1[0][1] + (s1[1][1] - s1[0][1]) * i / 20], s2[0], s2[1])); return d; };
+  let fautes = [];
+  for (const n of ['heures', 'quarts']) { const ids = ['marteau-' + n, 'marteau-' + n + '-2', 'marteau-' + n + '-3'];
+    for (const id of ids) for (let k = 0; k <= 10; k++) { const a = seg(id, 0.42 * PM.get(id).forme.sens * k / 10); // un seul marteau levé à la fois
+      for (const o of ids) { if (o === id) continue; const b = seg(o, 0); if (Math.abs(a.z - b.z) >= a.R + b.R) continue; if (loin(a.tete, b.tete) < a.R + b.R || loin(b.manche, a.tete) < a.R + 4 || loin(a.manche, b.tete) < b.R + 4) fautes.push(id + ' / ' + o); }
+      for (const q of a.tete) if ((Math.abs(q[0]) - 1140) ** 2 + (a.z - 76) ** 2 < 44 ** 2) fautes.push(id + ' / colonne'); } }
+  ok(!fautes.length, 'six marteaux, de rayons ' + [1, 2, 3].map((k) => PM.get('marteau-quarts' + (k > 1 ? '-' + k : '')).forme.r).join(', ') + ' : ' + fautes.length + ' heurt(s) sur toute la levée ' + [...new Set(fautes)].slice(0, 4).join(', ')); }
 
 console.log('\n8. Coût');
 m.regler(d0); m.pas(1 / 60); const t1 = process.hrtime.bigint(); for (let i = 0; i < 100000; i++) m.pas(1 / 60); const us = Number(process.hrtime.bigint() - t1) / 1e8;

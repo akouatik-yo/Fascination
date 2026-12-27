@@ -104,7 +104,7 @@ PH.preparer(async (gl) => {
     vec3 passe(vec2 u){vec2 T=vec2(textureSize(h,0)),p=u*T,c=floor(p-.5)+.5,f=p-c,w0=f*(-.5+f*(1.-.5*f)),w1=1.+f*f*(-2.5+1.5*f),w2=f*(.5+f*(2.-1.5*f)),w3=f*f*(-.5+.5*f),w=w1+w2,m=(c+w2/w)/T,a=(c-1.)/T,b=(c+2.)/T;
       float kc=w.x*w.y,kg=w0.x*w.y,kd=w3.x*w.y,kh=w.x*w0.y,kl=w.x*w3.y;return (texture(h,m).rgb*kc+texture(h,vec2(a.x,m.y)).rgb*kg+texture(h,vec2(b.x,m.y)).rgb*kd+texture(h,vec2(m.x,a.y)).rgb*kh+texture(h,vec2(m.x,b.y)).rgb*kl)/(kc+kg+kd+kh+kl);}
     void main(){ivec2 p=ivec2(gl_FragCoord.xy),m=textureSize(s,0)-1;vec4 c0=texelFetch(s,p,0);float d=loinDe(c0.a);V=brume(d);vec3 bl=texture(b2,v).rgb*.05;f=texture(b1,v).rgb;V+=bl+f*.02;f+=bl+f*.02;cc=smoothstep(.0,1.,abs(d-k.z)/(k.z*(d<k.z?.75:3.2))-.12)*k.w;
-      vec3 c=ton(c0.rgb);if(g.y>.5){vec4 n1=texelFetch(s,min(p+ivec2(1,0),m),0),n2=texelFetch(s,max(p-ivec2(1,0),ivec2(0)),0),n3=texelFetch(s,min(p+ivec2(0,1),m),0),n4=texelFetch(s,max(p-ivec2(0,1),ivec2(0)),0);
+      vec3 c=ton(c0.rgb);float sec=c0.a>0.?1.:0.;/* terre et objets : leur grain sera rehaussé, pas celui de l'eau */if(g.y>.5){vec4 n1=texelFetch(s,min(p+ivec2(1,0),m),0),n2=texelFetch(s,max(p-ivec2(1,0),ivec2(0)),0),n3=texelFetch(s,min(p+ivec2(0,1),m),0),n4=texelFetch(s,max(p-ivec2(0,1),ivec2(0)),0);
         /* la surface solide la plus proche, ici ou à côté ; aucune : de l'eau ou du ciel, rien à lisser */
         float a=1e4;vec4 al=vec4(n1.a,n2.a,n3.a,n4.a);bool bat=false;if(c0.a>0.)a=c0.a;for(int i=0;i<4;i++)if(al[i]>0.&&loinDe(al[i])<loinDe(a))a=al[i];
         if(a<9e3){float z=loinDe(a);vec4 q=uInv*vec4(v*2.-1.,1.,1.);vec3 P=uOeil+(q.xyz/q.w-uOeil)*(z/k.y);vec4 av=a>250.?uB*vec4(P,1.):uA*vec4(P,1.);vec2 u=av.xy/av.w*.5+.5;
@@ -112,12 +112,12 @@ PH.preparer(async (gl) => {
             vec3 x=passe(u);x=clamp(x,lo,ha);c=mix(x,c,k.x);}}
         /* une crête devant une eau plus lointaine : pas d'histoire, mais son bord est fondu avec ses voisins */
         else{vec4 e=abs(abs(al)-d)/d;float j=max(max(e.x,e.y),max(e.z,e.w));if(j>.10)c=mix(c,(ton(n1.rgb)+ton(n2.rgb)+ton(n3.rgb)+ton(n4.rgb))*.25,.62*smoothstep(.10,.22,j));}}
-      o=vec4(c,1.);}`, 'réunir');
+      o=vec4(c,sec);}`, 'réunir');
   PG = PH.programme(gl, PH.VS_PLEIN, `in vec2 v;out vec4 o;uniform sampler2D s;uniform vec4 k;/* temps, netteté, agrandir */
     /* agrandissement net : courbe de Catmull-Rom en cinq prises, bornée par les voisins pour ne pas border les traits d'un halo */
     vec3 net(vec2 u){vec2 T=vec2(textureSize(s,0)),p=u*T,c=floor(p-.5)+.5,f=p-c,w0=f*(-.5+f*(1.-.5*f)),w1=1.+f*f*(-2.5+1.5*f),w2=f*(.5+f*(2.-1.5*f)),w3=f*f*(-.5+.5*f),w=w1+w2,m=(c+w2/w)/T,a=(c-1.)/T,b=(c+2.)/T;
-      vec3 C=texture(s,m).rgb,g=texture(s,vec2(a.x,m.y)).rgb,d=texture(s,vec2(b.x,m.y)).rgb,h=texture(s,vec2(m.x,a.y)).rgb,l=texture(s,vec2(m.x,b.y)).rgb;float kc=w.x*w.y,kg=w0.x*w.y,kd=w3.x*w.y,kh=w.x*w0.y,kl=w.x*w3.y;
-      vec3 y=(C*kc+g*kg+d*kd+h*kh+l*kl)/(kc+kg+kd+kh+kl)+(C-(g+d+h+l)*.25)*k.y;return clamp(y,min(C,min(min(g,d),min(h,l))),max(C,max(max(g,d),max(h,l))));}
+      vec4 C4=texture(s,m);vec3 C=C4.rgb,g=texture(s,vec2(a.x,m.y)).rgb,d=texture(s,vec2(b.x,m.y)).rgb,h=texture(s,vec2(m.x,a.y)).rgb,l=texture(s,vec2(m.x,b.y)).rgb;float kc=w.x*w.y,kg=w0.x*w.y,kd=w3.x*w.y,kh=w.x*w0.y,kl=w.x*w3.y;
+      vec3 y=(C*kc+g*kg+d*kd+h*kh+l*kl)/(kc+kg+kd+kh+kl)+(C-(g+d+h+l)*.25)*(k.y+C4.a*k.w);return clamp(y,min(C,min(min(g,d),min(h,l))),max(C,max(max(g,d),max(h,l))));}
     void main(){vec3 c=k.z>.5||k.y>0.?net(v):texture(s,v).rgb;vec2 q=v-.5;c*=pow(1.-dot(q,q)*.62,.4545);
     float n=fract(sin(dot(gl_FragCoord.xy+k.x*17.,vec2(12.9898,78.233)))*43758.5453)+fract(sin(dot(gl_FragCoord.yx+k.x*31.,vec2(39.346,11.135)))*24634.63)-1.;c+=n*(.011+.012*(1.-c));o=vec4(c,1.);}`, 'final');
   PP = PH.programme(gl, PH.VS_PLEIN, L.GLSL + `in vec2 v;out vec4 o;void main(){vec3 p=vec3((v.x-.5)*48.,0.,(v.y-.5)*48.)-uLampe,a=abs(p);float m=max(a.x,max(a.y,a.z));const float n=.4,f=70.;float z=((f+n)/(f-n)-2.*f*n/((f-n)*(m-.08-.009*m)))*.5+.5;
@@ -168,7 +168,7 @@ L.finir = (gl, cam, tb) => { const c = cib; gl.disable(gl.DEPTH_TEST); gl.disabl
   gl.uniform4f(PF.u.k, 0.11, cam.f, cam.net, cam.flou); gl.uniform2f(PF.u.g, L.gain || 1, net || (PH.banc && PH.banc.fil) ? 0 : 1); gl.uniformMatrix4fv(PF.u.uInv, false, cam.inv); gl.uniform3fv(PF.u.uOeil, cam.oeil); gl.uniformMatrix4fv(PF.u.uA, false, vpA); gl.uniformMatrix4fv(PF.u.uB, false, vpB); gl.drawArrays(gl.TRIANGLES, 0, 3);
   vpA.set(cam.vp); mcA.set(mc); oeilA.set(cam.oeil); if (!PH.sansEcran) L.montrer(gl, dst); };
 /* à l'écran : agrandi, vignetté, avec son grain */
-L.montrer = (gl, T) => { T = T || cib['T' + tour]; gl.disable(gl.DEPTH_TEST); gl.disable(gl.BLEND); gl.bindVertexArray(PH.vaoVide); gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, PH.l, PH.h); gl.useProgram(PG.p); lie(gl, PG.u.s, 0, T.t); gl.uniform4f(PG.u.k, PH.t % 61, PH.reglage.net, T.l < PH.l ? 1 : 0, 0); gl.drawArrays(gl.TRIANGLES, 0, 3); gl.activeTexture(gl.TEXTURE0); };
+L.montrer = (gl, T) => { T = T || cib['T' + tour]; gl.disable(gl.DEPTH_TEST); gl.disable(gl.BLEND); gl.bindVertexArray(PH.vaoVide); gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, PH.l, PH.h); gl.useProgram(PG.p); lie(gl, PG.u.s, 0, T.t); gl.uniform4f(PG.u.k, PH.t % 61, PH.reglage.net, T.l < PH.l ? 1 : 0, 0.55); gl.drawArrays(gl.TRIANGLES, 0, 3); gl.activeTexture(gl.TEXTURE0); };
 /* une copie de l'image montrée, pour la remettre telle quelle (carte postale) */
 L.garder = (gl) => { const T = cib['T' + tour]; if (!cib.T2) cib.T2 = PH.cible(gl, cib.l, cib.h, { format: gl.RGB10_A2 }); gl.bindFramebuffer(gl.READ_FRAMEBUFFER, T.f); gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, cib.T2.f); gl.blitFramebuffer(0, 0, T.l, T.h, 0, 0, T.l, T.h, gl.COLOR_BUFFER_BIT, gl.NEAREST); gl.bindFramebuffer(gl.FRAMEBUFFER, null); return cib.T2; };
 L.remettre = (gl) => { const T = cib['T' + tour], G = cib.T2; if (!G) return; gl.bindFramebuffer(gl.READ_FRAMEBUFFER, G.f); gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, T.f); gl.blitFramebuffer(0, 0, T.l, T.h, 0, 0, T.l, T.h, gl.COLOR_BUFFER_BIT, gl.NEAREST); gl.bindFramebuffer(gl.FRAMEBUFFER, null); PH.jeter(gl, G); cib.T2 = null; };

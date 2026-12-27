@@ -456,6 +456,7 @@
   function reagirAnim(type, pt, x, y) {
     if (type === 'aucun') return;
     const k = calqueSous(pt), A = BT.ambiance, cx = pt.cx, cy = pt.cy, r = Math.max(pt.rect[2], pt.rect[3]);
+    if (k && k.def.etats && type === 'etat') return; // un objet à plusieurs images : bt-modules montre sa réaction puis le rendort, il ne se cache jamais
     if (k && (type === 'etat' || k.def.role === 'etat')) { montre(k.id, true); setTimeout(() => montre(k.id, false), 3600); return; }
     if (k && BT.vie && BT.vie.anim(type, k, pt)) return;
     if (k && PRESETS[type]) { joue(k.id, PRESETS[type]); return; }

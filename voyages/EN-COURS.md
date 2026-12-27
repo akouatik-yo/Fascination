@@ -4,9 +4,11 @@
 
 maj : 27/12/2026 02:30 (Paris)
 
-## 0. EN CE MOMENT (27/12/2026 15:12) — Le Temps des rouages livré en version 1, relecture en cours
-**Le Temps des rouages** (`briques/rouages/`, `RO`) : onze machines, `NOTES.md` fait foi, choix dans le scratchpad `rouages/CHOIX.md`. Jouées au doigt simulé au format téléphone : aucune erreur. Page `rouages/Le-Temps-des-rouages-1.html` livrée au commanditaire, avec un bouton « Mesurer » (tableau à capturer, attendu). Trois agents Sonnet : R1 et R2 relisent les machines comme des visiteurs (`rouages/RELECTURE.md`, 16 h 45), K finit le sommet et la vie de la grande horloge (`rouages/K/BRIEF.md`, 16 h 30). Ensuite : juger, commiter, page version 2, puis APK v12 à sa demande.
-**Quota** : remis à zéro le 27/12 dans la journée. **`codex logout` le 27/12 avant minuit** (connexion active à 15 h 10).
+## 0. EN CE MOMENT (27/12/2026 16:28) — Le Temps des rouages livré en version 2, essais attendus
+**Le Temps des rouages** (`briques/rouages/`, `RO`) : TERMINÉ en première version complète, onze machines, `NOTES.md` fait foi, choix dans le scratchpad `rouages/CHOIX.md`. Relu au doigt simulé par deux agents neufs, puis rejoué en entier : aucune erreur. Page `rouages/Le-Temps-des-rouages-2.html` livrée (bouton « Mesurer », tableau à capturer, ATTENDU). Entrée : grande salle, horloge de parquet, fenêtre de la lune ; robot parcours 17. Aucun agent en marche. Pour refaire la page : `construire.mjs`, `attente/autonomes.mjs rouages`, puis ajouter `rouages/moi/mesure.html`.
+Restes connus : ornement à poids sous le grand cadran (n'entraîne rien, dit au commanditaire) ; « Spirales » du calculateur grec change de comportement (la caméra va aux spirales) ; ombres de près de l'automate (`ro-metal.js`, `presOm`) ; goutte de rosée petite au format téléphone ; relecture scientifique.
+**APK v12** (avec les rouages) : à construire à sa demande, par `apk11/faire.sh`, de préférence après sa mesure.
+**Quota** : remis à zéro le 27/12. **Codex fermé** le 27/12 à 16 h 30 (`codex logout`) ; une nouvelle connexion demande un code au commanditaire.
 Tous les modules prévus sont dans la boutique, aucun agent en cours. APK : scratchpad `apk11/Voyages-v11.apk` (code 633, 296 Mo, même signature que la v10), fait par `apk11/faire.sh`. Contrôles : 42 modules ouverts sans erreur ; les 16 parcours du robot passent à blanc (à jouer deux à la fois au plus, sinon fausses alertes). Il lance d'abord « L'essentiel » (environ 10 min) et renvoie l'export du journal : c'est la suite du travail. Pas de mise en ligne ni de branche temporaire sans sa demande.
 **La murmuration** (`briques/murmuration/`, `MU`) : TERMINÉ, page livrée en version 3 (la 2 était noire : fond CSS posé sur un calque transparent). Avis attendu sur les imitations.
 **Les lucioles** (`briques/lucioles/`, `LU`) : TERMINÉ, page 1 livrée. Vallée, arbre-phare, chemin, longue pose, village.

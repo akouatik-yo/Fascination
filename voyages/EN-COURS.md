@@ -2,10 +2,10 @@
 
 À relire à chaque reprise ; tenir sous 12 Ko : ce qui est fini part dans `archives/`, les décisions dans `decisions.md`. Historiques (par grep seulement) : `archives/en-cours-jusqu-au-23-12.md`, `archives/en-cours-23-12-17h.md`, `archives/en-cours-24-12-2h.md`, `archives/en-cours-24-12-10h.md`, `archives/en-cours-24-12-16h.md`, `archives/en-cours-24-12-18h.md`, `archives/en-cours-25-12-18h.md`, `archives/en-cours-27-12-2h.md`.
 
-maj : 27/12/2026 01:39 (Paris)
+maj : 27/12/2026 02:28 (Paris)
 
-## 0. EN CE MOMENT (27/12/2026 01:39) — APK v11 construit, en vérification, à livrer dans la nuit
-Tous les modules prévus sont dans la boutique. APK : scratchpad `apk11/Voyages-v11.apk` (code 630, 296 Mo, même signature que la v10), fait par `apk11/faire.sh`. Déroulé de la nuit : `nuit27/PLAN.md`. Après la livraison : attendre ses essais, il lance d'abord le parcours « L'essentiel » (environ 10 min) et renvoie l'export du journal.
+## 0. EN CE MOMENT (27/12/2026 02:28) — APK v11 LIVRÉ, on attend ses essais
+Tous les modules prévus sont dans la boutique, aucun agent en cours. APK : scratchpad `apk11/Voyages-v11.apk` (code 633, 296 Mo, même signature que la v10), fait par `apk11/faire.sh`. Contrôles : 42 modules ouverts sans erreur ; les 16 parcours du robot passent à blanc (à jouer deux à la fois au plus, sinon fausses alertes). Il lance d'abord « L'essentiel » (environ 10 min) et renvoie l'export du journal : c'est la suite du travail. Pas de mise en ligne ni de branche temporaire sans sa demande.
 **La murmuration** (`briques/murmuration/`, `MU`) : TERMINÉ, page livrée en version 3 (la 2 était noire : fond CSS posé sur un calque transparent). Avis attendu sur les imitations.
 **Les lucioles** (`briques/lucioles/`, `LU`) : TERMINÉ, page 1 livrée. Vallée, arbre-phare, chemin, longue pose, village.
 **Le phare aux trois ombres** (`briques/phare/`, `PH`) : TERMINÉ, page 2 livrée. Mer, lanterne, pièce de la crique, film, dessin des ombres, carte postale. Une surprise est gardée dans le scratchpad `phare/CHOIX.md` : NE PAS la dire ni l'écrire dans le dépôt avant qu'il l'ait vue.
@@ -26,7 +26,7 @@ Images `labo-5-ardoise` et `labo-12-cuisine-objets` encore proposées au command
 
 **REPORTÉ, NE RIEN TRAITER : menus, interfaces, textes, pédagogie, tutoriels** : travail collectif à venir sur tous les modules, à son signal (`REMARQUES-MENUS.md`). Public visé : tous les âges, application gratuite ; relecture scientifique avant diffusion.
 
-**Pas d'APK ni de mise en ligne sans sa demande.** Dernière version livrée : v10 (24/12), site https://fascinations.legeekdesbois.fr et `/telecharger/` servis par Ruth (session_01MS9d5LYojDE5EKb9LL25hk). Marche à suivre pour l'APK, le site et les APK séparés : `archives/en-cours-25-12-18h.md`, section 0, et `outils/app/apk-modules/`. Geste laissé au commanditaire : supprimer la branche `apk-temporaire`.
+**Pas d'APK ni de mise en ligne sans sa demande.** Dernière version livrée : v11 (27/12) en pièce jointe ; en ligne : v10 (24/12), site https://fascinations.legeekdesbois.fr et `/telecharger/` servis par Ruth (session_01MS9d5LYojDE5EKb9LL25hk). Marche à suivre pour l'APK, le site et les APK séparés : `archives/en-cours-25-12-18h.md`, section 0, et `outils/app/apk-modules/`. Geste laissé au commanditaire : supprimer la branche `apk-temporaire`.
 
 **Contenu de la v11** : le labo, toutes les corrections, le robot refait (questions au bon moment, parcours 11, 21, 22) ; bouton « Recharger » quand un script ne se charge pas ; Lumière étirée au doigt (1,90 au lieu de 1,78).
 **Ensuite** : le grenier dans le grenier (sa préférée), le réseau qui vit sans toi, la gare de correspondance (`briques/grenier/IDEES.md`) ; modules restants (section 3). « La Terre sous cloche » (globe en diorama, trafic et météo) : trois prompts écrits pour ses duels sur arena.ai le 25/12, pourra servir ici.

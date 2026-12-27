@@ -8,6 +8,8 @@ Développement filmique, tramage contre les bandes, noirs profonds mais lisibles
 |---|---|
 | `lu-base.js` | WebGL 2, tampons, chargement, hasard, doigts, boucle à pas fixe |
 | `lu-nuit.js` | rendu : plans, lumière, points, brume, ciel, reflet, développement |
+| `lu-bete.js` | insectes articulés : planche découpée, rubans, pattes à appuis, luciole ailée, femelle |
+| `lu-ouverture.js` | la feuille, la première luciole et son envol |
 | `lu-essaim.js` | lucioles : vol, état, horloge, perception des voisines (pur calcul, testable dans node) |
 | `lu-vallee.js`, `lu-arbre.js`, `lu-chemin.js` | les trois nuits : `LU.lieux[nom] = { titre, entrer, sortir, pas(dt,t), plans, doigt(type,x,y,id) }` |
 | `lu-village.js` | lampadaires et ciel de la vallée |
@@ -17,4 +19,4 @@ Développement filmique, tramage contre les bandes, noirs profonds mais lisibles
 ## Le vivant (juste, sans le dire)
 Vallée : *Photinus carolinus*, salves de 5 à 8 éclats rapprochés (~0,5 s) puis ~6 à 8 s de noir, propagation par vagues. Chaque luciole a son identité, sa cadence, son délai ; elle ne réagit qu'aux éclats qu'elle VOIT (distance, haie, lumière ambiante). Aucune horloge commune. Arbre : *Pteroptyx*, battement régulier d'environ 0,5 à 0,6 s, très précis. Chemin : *Lampyris noctiluca*, lueur verte continue de la femelle sans ailes ; mâle volant presque sans lumière.
 ## Budget (tablette, 1333 × 657 points × 1,5)
-60 images par seconde visées, 40 au moins ; un millier de lucioles dans la vallée, trois mille dans l'arbre ; JS sous 5 ms ; pas d'allocation par image. Formats 1280×800 et 844×390, paysage seulement.
+30 images par seconde au moins, 60 visées ; un millier de lucioles dans la vallée, trois mille dans l'arbre ; JS sous 5 ms ; pas d'allocation par image. Formats 1280×800 et 844×390, paysage seulement.

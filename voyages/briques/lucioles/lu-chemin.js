@@ -21,7 +21,7 @@ void main(){
   float net = smoothstep(430.0, 690.0, p.y)*(1.0 - 0.6*smoothstep(860.0, 1000.0, p.y));
   float lod = mix(4.6, 1.3, net);
   vec4 a = textureLod(uA, uv, lod);
-  if (lod > 2.0) a = (a + textureLod(uA, uv+vec2(0.006,0.004), lod) + textureLod(uA, uv-vec2(0.006,0.004), lod) + textureLod(uA, uv+vec2(-0.005,0.007), lod))/4.0;
+  if (lod > 2.0) a = mix(a, (a + textureLod(uA, uv+vec2(0.006,0.004), lod) + textureLod(uA, uv-vec2(0.006,0.004), lod) + textureLod(uA, uv+vec2(-0.005,0.007), lod))/4.0, smoothstep(2.0, 3.0, lod));
   vec3 alb = pow(a.rgb, vec3(2.2));
   vec2 d = (p - uLampe.xy)*vec2(1.0, 1.45);
   float R = 190.0*(0.82 + 0.45*bruit(p*0.012) + 0.2*bruit(p*0.05));
@@ -50,7 +50,7 @@ void main(){
   vec2 e = (p - uVue.xy)/uVue.zw; gl_Position = vec4(e.x*2.0-1.0, 1.0-e.y*2.0, 0.0, 1.0);
 }`;
   const FS_PIECE = COMMUN + `
-uniform sampler2D uA; uniform vec3 uLampe; uniform vec4 uMat; /* profondeur (écart à la lampe), flou, teinte, genre 1 = femelle */ uniform vec4 uUv, uGeo;
+uniform sampler2D uA; uniform vec3 uLampe; uniform vec4 uMat; /* profondeur (écart à la lampe), flou, teinte, 2 : la feuille où elle se tient */ uniform vec4 uUv, uGeo;
 in vec2 vUv; in vec2 vP; out vec4 o;
 void main(){
   vec4 a = texture(uA, vUv, uMat.y); if (a.a < 0.01) discard;
@@ -70,17 +70,6 @@ void main(){
   c += mix(alb, vec3(lm), 0.35)*VERT*f*relief*2.0*uMat.z*devant + VERT*f*bord*0.20;
   float haut = clamp(a.a - texture(uA, clamp(vUv - vec2(0.0, 3.0/ts.y), uUv.xy, uUv.xy+uUv.zw), uMat.y).a, 0.0, 1.0);
   c += vec3(0.003,0.010,0.028)*haut;
-  if (uMat.w > 0.5 && uMat.w < 1.5) {
-    /* la lanterne : sous les derniers anneaux, qui restent dessinés dans la lumière */
-    vec2 q = (vUv - uUv.xy)/uUv.zw; vec2 px = vec2(2.02, 1.0);
-    float l = 0.0;
-    l = max(l, 1.0 - smoothstep(0.05, 0.22, length((q - vec2(0.79,0.76))*px)));
-    l = max(l, 1.0 - smoothstep(0.06, 0.24, length((q - vec2(0.87,0.63))*px)));
-    l = max(l, 1.0 - smoothstep(0.04, 0.20, length((q - vec2(0.935,0.44))*px)));
-    float anneau = 0.55 + 0.9*smoothstep(0.02, 0.22, lm);
-    float I = min(uLampe.z, 1.0);
-    c = mix(c, vec3(0.40,0.80,0.085)*anneau*1.15*I + vec3(0.30,0.40,0.16)*pow(l,4.0)*I, l*smoothstep(0.02,0.3,I)*0.96);
-  }
   o = vec4(developper(c)*a.a, a.a);
 }`;
   /* une goutte : sombre, un point de lampe vif d'un côté, sa lumière rassemblée de l'autre */
@@ -135,24 +124,74 @@ void main(){ vec2 c = vec2(float(gl_VertexID%2), float(gl_VertexID/2))*2.0-1.0; 
 void main(){ float r = length(vq); if (r >= 1.0) discard; float coeur = 1.0 - smoothstep(0.08, 0.22, r); float halo = exp(-r*r*14.0)*0.55 + exp(-r*4.5)*0.12;
   vec3 c = vec3(0.64,0.98,0.20); o = vec4((mix(c, vec3(0.95,1.0,0.78), 0.8)*coeur*uC.y + c*halo*(1.0-r))*uC.x, 1.0); }`;
 
+  /* l'ombre d'une bête : une tache douce, plus sombre sous le ventre */
+  const VS_OMBRE = `
+uniform vec4 uVue, uP; out vec2 vq;
+void main(){ vec2 c = vec2(float(gl_VertexID%2), float(gl_VertexID/2))*2.0-1.0; vq = c; vec2 e = (uP.xy + c*uP.zw - uVue.xy)/uVue.zw; gl_Position = vec4(e.x*2.0-1.0, 1.0-e.y*2.0, 0, 1); }`;
+  const FS_OMBRE = `uniform float uA; in vec2 vq; out vec4 o; void main(){ float q = 1.0 - dot(vq, vq); if (q <= 0.0) discard; o = vec4(0.0, 0.0, 0.0, uA*q*q*(3.0 - 2.0*q)); }`;
+
   /* les femelles le long du chemin : x, y (repère photo), rayon éclairé, taille du point */
   const LOIN = [[398, 668, 34, 36], [566, 598, 20, 23], [905, 634, 27, 29], [655, 558, 13, 15], [1262, 668, 34, 36], [800, 578, 15, 17], [462, 574, 18, 21], [1012, 596, 22, 25], [618, 560, 11, 12], [236, 606, 28, 30], [1120, 652, 27, 28], [752, 556, 9, 10], [318, 512, 22, 24]];
-  /* le vol du mâle : instant, x, y (repère du gros plan) */
-  const VOL = [[5, 1760, 170], [7.5, 1330, 290], [9.5, 1010, 215], [11.5, 640, 250], [13.2, 345, 420], [14.8, 300, 300], [16.3, 520, 215], [18, 880, 330], [19.4, 1080, 430], [20.8, 930, 395], [22, 1050, 540], [23.6, 912, 706]];
+  /* le vol du mâle : instant, x, y (repère du gros plan). Il suit ce fil de loin, avec son élan, ses écarts et ses hésitations. */
+  const VOL = [[5, 1800, 150], [7.2, 1330, 300], [8.6, 1180, 250], [9.7, 1000, 330], [10.6, 960, 260], [12, 640, 270], [13.4, 350, 400], [14.4, 300, 300], [15.2, 420, 235], [16.4, 700, 300], [17.4, 760, 390], [18.2, 890, 330], [19.4, 1130, 400], [20.4, 1010, 480], [21.2, 1090, 420], [22.2, 1030, 500], [23.2, 1066, 540], [23.6, 1068, 560]];
   const cat = (a, b, c, d, u) => 0.5 * (2 * b + (c - a) * u + (2 * a - 5 * b + 4 * c - d) * u * u + (3 * b - a - 3 * c + d) * u * u * u);
   const M = [0, 0];
-  function male(tm) {
+  function fil(tm) {
     let i = 0; while (i < VOL.length - 2 && tm > VOL[i + 1][0]) i++;
     const a = VOL[i > 0 ? i - 1 : 0], b = VOL[i], c = VOL[i + 1], d = VOL[i + 2 < VOL.length ? i + 2 : VOL.length - 1], u = LU.borne((tm - b[0]) / (c[0] - b[0]), 0, 1);
-    M[0] = cat(a[1], b[1], c[1], d[1], u); M[1] = cat(a[2], b[2], c[2], d[2], u); return M;
+    M[0] = cat(a[1], b[1], c[1], d[1], u); M[1] = 335 + (cat(a[2], b[2], c[2], d[2], u) - 150) * 0.62; return M;   /* sur un écran large, il reste dans l'image */
+  }
+  /* le dessus de la feuille ; les pattes de l'autre côté posent un peu plus haut */
+  const sol = (x, i) => 716 + 0.02 * (x - 720) + (x > 930 ? 0.0011 * (x - 930) * (x - 930) : 0) - (i > 2 ? 9 : -5) + 1.6 * Math.sin(x * 0.05);
+  /* le mâle : il vole en se laissant porter, tombe près d'elle, referme ses ailes, et vient à pied */
+  function creerMale() {
+    const m = new LU.Luciole({ graine: 9, k: 0.66, lampyre: true }), r = LU.graine(41); let etat = 'loin', te = 0, ty = 0, but = 0, arret = 0, choc = 0, vc = 0, cap = 1, effroi = 0;
+    const H = 66 * m.k;
+    m.remettre = () => { etat = 'loin'; te = 0; m.x = VOL[0][1]; m.y = VOL[0][2]; m.vx = -160; m.vy = 0; m.vol = 1; m.ouvert = 1; m.ailes = 1; m.dir = cap = -1; m.pi = 0.5; m.rentre = 0; m.tete = 0; m.courbe = 0; m.palpe = 0; choc = vc = 0; arret = 0; effroi = 0; m.pattes.pret = false; };
+    m.pasMale = (dt, tm, pose, femelle, doigts) => {
+      te += dt; const t = m.t, on = LU.onde;
+      if (tm < 5) { m.etat = etat; return; }
+      if (etat === 'loin') { etat = 'vol'; te = 0; }
+      let peur = 0; for (const d of doigts.values()) { const dx = m.x - d.x, dy = m.y - d.y, q = Math.hypot(dx, dy); if (q < 190) { peur = 1; if (etat === 'vol') { m.vx += dx / q * (190 - q) * 22 * dt; m.vy += dy / q * (190 - q) * 22 * dt; } } }
+      effroi += (peur - effroi) * Math.min(1, dt * (peur ? 6 : 0.9));
+      if (etat === 'vol') {
+        const g = fil(tm + 0.25), w = 3.4; let ax = (g[0] - m.x) * w * w - 2 * 0.62 * w * m.vx + 520 * on(t * 0.8, 61) + 420 * on(t * 2.3, 62), ay = (g[1] - m.y) * w * w - 2 * 0.62 * w * m.vy + 420 * on(t * 0.9, 63) + 460 * on(t * 2.6, 64);
+        const l = Math.hypot(ax, ay); if (l > 2600) { ax *= 2600 / l; ay *= 2600 / l; }
+        m.vx += ax * dt; m.vy += ay * dt; m.x += m.vx * dt; m.y += m.vy * dt;
+        if (Math.abs(m.vx) > 34) cap = Math.sign(m.vx); else if (tm > 21) cap = -1;
+        m.dir += LU.borne(cap * 1.02 - m.dir, -dt * 7, dt * 7); m.dir = LU.borne(m.dir, -1, 1);
+        const p = 0.66 - 0.0011 * Math.abs(m.vx) - 0.0006 * m.vy + 0.10 * on(t * 1.4, 65); m.pi += (p - m.pi) * Math.min(1, dt * 5);
+        m.courbe += (0.25 + 0.3 * on(t * 0.8, 66) - m.courbe) * Math.min(1, dt * 3);
+        if (pose > 0) { etat = 'chute'; te = 0; }
+      } else if (etat === 'chute') {
+        /* il coupe tout et se laisse tomber */
+        m.vy += 1500 * dt; m.vx *= 1 - dt * 3; m.vx += (femelle.x + 372 - m.x) * 5 * dt; m.x += m.vx * dt; m.y += m.vy * dt; m.dir += LU.borne(-1 - m.dir, -dt * 7, dt * 7); m.pi += (0.30 - m.pi) * Math.min(1, dt * 7); m.ailes = Math.max(0.55, m.ailes - dt * 1.5);
+        const y = sol(m.x, 0) - H; if (m.y >= y) { m.y = y; vc = Math.min(130, m.vy * 0.34); m.vol = 0; m.vx = 0; m.dir = -1; etat = 'pose'; te = 0; m.pattes.pret = false; if (LU.sons && LU.sons.feuilles) LU.sons.feuilles(0.6); }
+      } else {
+        m.vol = 0;
+        /* le choc s'amortit dans les pattes */
+        vc += (-choc * 420 - vc * 17) * dt; choc += vc * dt;
+        /* les ailes rentrent en deux fois, puis les élytres se referment dessus */
+        const f = LU.lisse(0.12, 0.55, te) - 0.35 * Math.exp(-Math.pow((te - 0.80) / 0.13, 2)); m.ailes = LU.borne(0.55 * (1 - f), 0, 1); m.ouvert = LU.borne(1 - LU.lisse(0.75, 1.35, te) + 0.10 * Math.exp(-Math.pow((te - 1.55) / 0.10, 2)), 0, 1);
+        arret -= dt; const cible = femelle.queue[0] + 92, reste = m.x - cible;
+        if (te > 1.9 && arret < 0) { if (but) { but = 0; arret = 0.35 + r() * 0.9; m.palpe = r() < 0.75 ? 1 : 0; } else { but = 1; arret = 0.5 + r() * 0.9; m.palpe = 0; } }
+        const v = but && effroi < 0.3 ? -LU.borne(reste * 1.6, -26, 58) * (0.75 + 0.5 * on(t * 2.7, 67)) : 0; m.vx += (v - m.vx) * Math.min(1, dt * 9); if (Math.abs(reste) < 3 && Math.abs(m.vx) < 5) m.vx = 0;
+        if (Math.abs(reste) < 14) m.vers = 1;
+        m.x += m.vx * dt; m.y = sol(m.x, 0) - H + choc + 1.1 * Math.sin(t * 17) * Math.min(1, Math.abs(m.vx) / 40);
+        m.pi += (0.13 + 0.05 * on(t * 1.1, 68) + (m.palpe ? 0.05 : 0) - choc * 0.004 - m.pi) * Math.min(1, dt * 6); m.rentre += ((effroi > 0.3 ? 0.9 : 0.15 + 0.15 * on(t * 0.7, 69)) - m.rentre) * Math.min(1, dt * 6); m.tete += (0.22 * on(t * 1.3, 70) - m.tete) * Math.min(1, dt * 5); m.courbe += (0.12 * on(t * 1.0, 71) - 0.06 - m.courbe) * Math.min(1, dt * 3);
+      }
+      m.etat = etat; m.pas(dt, sol);
+    };
+    m.remettre(); return m;
   }
 
   LU.lieux.chemin = {
     titre: 'Le chemin',
-    creer(N, images) {
+    * creer(N, T) {
       const gl = N.gl;
-      const P = { sol: LU.programme(gl, VS_PLEIN, FS_SOL), piece: LU.programme(gl, VS_PIECE, FS_PIECE), goutte: LU.programme(gl, VS_PLEIN, FS_GOUTTE), chemin: LU.programme(gl, VS_PLEIN, FS_CHEMIN), point: LU.programme(gl, VS_POINT, FS_POINT) };
-      const T = { chemin: LU.texture(gl, images.chemin), herbes: LU.texture(gl, images.herbes), proche: LU.texture(gl, images.proche), betes: LU.texture(gl, images.betes) };
+      const P = { sol: LU.programme(gl, VS_PLEIN, FS_SOL), piece: LU.programme(gl, VS_PIECE, FS_PIECE), goutte: LU.programme(gl, VS_PLEIN, FS_GOUTTE), chemin: LU.programme(gl, VS_PLEIN, FS_CHEMIN), point: LU.programme(gl, VS_POINT, FS_POINT), ombre: LU.programme(gl, VS_OMBRE, FS_OMBRE) };
+      yield;
+      const B = N.betes;
       const vao = gl.createVertexArray();
       /* cellules des planches : herbes 1280 x 853 (5 colonnes), proche 1536 x 1024 */
       const H = (col, rang) => { const V = [[2, 330], [345, 653], [672, 1004]][rang]; return [col * 0.2 + 0.006, V[0] / 1024, 0.188, (V[1] - V[0]) / 1024]; };
@@ -166,9 +205,9 @@ void main(){ float r = length(vq); if (r >= 1.0) discard; float coeur = 1.0 - sm
         piece('herbes', H(4, 0), 1390, 760, 420, 560, { dz: 220, flou: 2.6, teinte: 0.7 }),
         piece('proche', ROSEE, 520, 725, 270, 330, { dz: 110, flou: 0.6, m: 1, a: -0.12 })
       ];
-      const sol = [piece('proche', FEUILLE, 772, 748, 700, 255, { anc: 0.5, a: -0.055, dz: 55, souple: 0, teinte: 0.55, femelle: 2 })];
+      const sol_ = [piece('proche', FEUILLE, 806, 752, 770, 262, { anc: 0.5, a: -0.055, dz: 55, souple: 0, teinte: 0.55, femelle: 2 })];
       const devant = [
-        piece('proche', ROSEE, 1310, 1075, 620, 770, { dz: 30, a: -0.2 }),
+        piece('proche', ROSEE, 1436, 1075, 620, 770, { dz: 30, a: -0.2 }),
         piece('proche', ROSEE, 150, 1100, 620, 780, { dz: -35, m: 1, a: 0.1 }),
         piece('herbes', H(1, 2), 215, 1035, 380, 400, { dz: -120, flou: 1.4, teinte: 0.8 }),
         piece('herbes', H(0, 0), 1345, 1060, 440, 620, { dz: -140, flou: 1.8, a: -0.2 }),
@@ -176,16 +215,13 @@ void main(){ float r = length(vq); if (r >= 1.0) discard; float coeur = 1.0 - sm
         piece('herbes', H(4, 0), 70, 1070, 420, 600, { dz: -180, flou: 2.2, a: 0.22 })
       ];
       const herbes = [...derriere, ...devant];
-      const FEM = { x: 720, y: 660, w: 330, h: 163 };
-      const femelle = piece('betes', [0, 0, 0.5, 190 / 576], FEM.x, FEM.y, FEM.w, FEM.h, { anc: 0.5, dz: 40, souple: 0, femelle: 1, flou: -0.6 });
-      const vol = piece('betes', [0.5, 0, 0.5, 238 / 576], 0, 0, 196, 121, { anc: 0.5, dz: -20, souple: 0, teinte: 0.9 });
-      const assis = piece('betes', [0, 256 / 576, 170 / 768, 331 / 576], 905, 712, 92, 178, { anc: 0.5, dz: 30, souple: 0, a: -1.42, teinte: 0.9 });
-      let t = 0, tm = 0, lueur = 0, pose = 0, recul = 0, depuis = 0, lant = 0, lantOn = false, gene = 0, fondu = 0, face = 0;
+      const fem = new LU.Femelle({ x: 694, y: 716, k: 0.94, graine: 3 }), mal = creerMale();
+      const reglage = { vue: null, lampe: new Float32Array(4), ambiante: new Float32Array([0.0085, 0.0165, 0.034]), lumiere: new Float32Array([0.60, 0.93, 0.16]), ciel: new Float32Array([0.0045, 0.0120, 0.0290]), lueur: 0, t: 0, fondu: 1, gain: 1.5 };
+      let t = 0, tm = 0, lueur = 0, pose = 0, recul = 0, depuis = 0, lant = 0, lantOn = false, gene = 0, fondu = 0;
       const lampe = new Float32Array(3), vueM = new Float32Array(4), vueC = new Float32Array(4), L = new Float32Array(56), allume = new Float32Array(14), doigts = new Map();
       const v4 = new Float32Array(4), v3 = new Float32Array(3), v2 = new Float32Array(2);
       let W = 1, H_ = 1;
-      const LX = FEM.x - FEM.w / 2 + 0.875 * FEM.w, LY = FEM.y - FEM.h / 2 + 0.62 * FEM.h;
-      const recommencer = () => { t = 0; tm = 0; lueur = 0; pose = 0; recul = 0; depuis = 0; gene = 0; allume.fill(0); };
+      const recommencer = () => { t = 0; tm = 0; lueur = 0; pose = 0; recul = 0; depuis = 0; gene = 0; allume.fill(0); mal.remettre(); };
       const cadrer = () => {
         W = gl.canvas.width; H_ = gl.canvas.height;
         /* gros plan : 1600 x 1000, la bête au centre */
@@ -209,31 +245,28 @@ void main(){ float r = length(vq); if (r >= 1.0) discard; float coeur = 1.0 - sm
       const point = (vue, x, y, r, I, coeur) => { gl.uniform4fv(P.point.u.uVue, vue); u4(P.point, 'uP', x, y, r, 0); u4(P.point, 'uC', I, coeur, 0, 0); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); };
 
       function grosPlan(tps) {
-        lampe[0] = LX; lampe[1] = LY + 14; lampe[2] = lueur * fondu;
+        lampe[0] = fem.lx; lampe[1] = fem.ly; lampe[2] = lueur * fondu * (0.78 + 0.30 * fem.visible);
         lier(T.chemin); commun(P.sol, vueM, tps); gl.disable(gl.BLEND); gl.drawArrays(gl.TRIANGLES, 0, 3);
         gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
         const pc = P.piece; commun(pc, vueM, tps);
         for (const o of derriere) dessiner(pc, o);
-        for (const o of sol) dessiner(pc, o);
-        /* la femelle, sur sa feuille */
-        femelle.y = FEM.y + 0.8 * Math.sin(tps * 1.3); femelle.a = -0.03 + 0.008 * Math.sin(tps * 0.6); dessiner(pc, femelle);
-        let malo = null;
-        if (tm > 5) {
-          if (pose < 0.02) {
-            const pres = LU.lisse(22.6, 23.6, tm), bat = 1 - pres * 0.6, nx = male(tm + 0.12)[0], m = male(tm), mx = m[0], my = m[1];
-            if (Math.abs(nx - mx) > 3) face += ((nx > mx ? 1 : 0) - face) * 0.12;
-            malo = vol; vol.x = mx + 9 * Math.sin(tps * 5.3) * bat; vol.y = my + 7 * Math.sin(tps * 7.1) * bat; vol.h = 121 * (1 + 0.09 * Math.sin(tps * 47) * bat); vol.m = face > 0.5 ? 1 : 0; vol.a = 0.08 * Math.sin(tps * 2.9) * bat;
-          } else { malo = assis; assis.a = -1.42 + 0.03 * Math.sin(tps * 0.9); }
-          dessiner(pc, malo);
-        }
+        for (const o of sol_) dessiner(pc, o);
+        /* leurs ombres sur la feuille, puis les deux bêtes */
+        gl.useProgram(P.ombre.p); gl.uniform4fv(P.ombre.u.uVue, vueM);
+        const ombre = (x, y, l, h, a) => { u4(P.ombre, 'uP', x, y, l, h); u1(P.ombre, 'uA', a); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); };
+        ombre(fem.x + 10, sol(fem.x, 0) - 2, 165, 19, 0.62); ombre(fem.x - 55, sol(fem.x, 0), 60, 12, 0.4);
+        const la = tm > 5; if (la) { const h = Math.max(0, sol(mal.x, 0) - mal.y - 44); if (h < 260 && mal.x > 480 && mal.x < 1120) ombre(mal.x - 15 * mal.dir, sol(mal.x, 0) - 2, 88 + h * 0.3, 13 + h * 0.05, 0.55 * Math.exp(-h / 90)); }
+        B.vider(); if (la) mal.dessiner(B, 1.4); fem.dessiner(B);
+        reglage.vue = vueM; const l = reglage.lampe; l[0] = lampe[0]; l[1] = lampe[1]; l[2] = lampe[2]; l[3] = 195; reglage.lueur = lueur; reglage.t = tps; reglage.fondu = fondu; if (!N.sans.betes) B.dessiner(reglage);
+        gl.bindVertexArray(vao); commun(pc, vueM, tps);
         for (const o of devant) dessiner(pc, o);
         commun(P.goutte, vueM, tps);
         for (let i = 0; i < 9; i += 3) { gl.uniform3f(P.goutte.u.uG, GOUTTES[i], GOUTTES[i + 1], GOUTTES[i + 2]); gl.drawArrays(gl.TRIANGLES, 0, 3); }
         /* le halo de la lanterne */
         gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_COLOR); gl.useProgram(P.point.p);
-        point(vueM, LX, LY, 150, lueur * fondu * 0.30, 0);
+        point(vueM, fem.lx, fem.ly, 150, lueur * fondu * (0.17 + 0.15 * fem.visible), 0);
         /* le mâle : un presque rien de lueur */
-        if (malo === vol) point(vueM, vol.x + (face > 0.5 ? -52 : 52), vol.y + 16, 16, (LU.enPose ? 0.45 : 0.10) * fondu, 0.6);
+        if (la) point(vueM, mal.lx, mal.ly, 15, (LU.enPose && mal.vol ? 0.45 : 0.10) * fondu, 0.6);
       }
       const GOUTTES = [1010, 768, 19, 574, 752, 12, 1062, 732, 8];
       function chemin(tps, alpha) {
@@ -247,19 +280,20 @@ void main(){ float r = length(vq); if (r >= 1.0) discard; float coeur = 1.0 - sm
 
       return {
         entrer() { recommencer(); lantOn = false; lant = 0; fondu = 0; }, sortir() { doigts.clear(); },
-        get t() { return t; }, get tm() { return tm; }, get lueur() { return lueur; }, get pose() { return pose; }, get recul() { return recul; }, allume, recommencer,
+        get t() { return t; }, fem, mal, get tm() { return tm; }, get lueur() { return lueur; }, get pose() { return pose; }, get recul() { return recul; }, allume, recommencer,
         get lanterne() { return lantOn; },
         pas(dt) {
           t += dt; fondu = Math.min(1, fondu + dt / 1.5);
           /* le doigt trop près de la bête l'inquiète */
           let proche = false;
-          if (recul < 0.5) for (const d of doigts.values()) if (Math.hypot(d.x - LX + 90, d.y - LY + 30) < 180 && t - d.t0 > 0.25) proche = true;
+          if (recul < 0.5) for (const d of doigts.values()) if (Math.hypot(d.x - fem.x - 60, d.y - 670) < 185 && t - d.t0 > 0.25) proche = true;
           gene += ((proche ? 1 : 0) - gene) * Math.min(1, dt * (proche ? 2.5 : 0.6));
-          const eteinte = LU.lisse(2.0, 9.0, pose);
+          const eteinte = LU.lisse(5.0, 10.0, pose);
           if (recul < 1) lueur += (LU.lisse(0.6, 3.6, t) * (1 - 0.8 * gene) * (1 - eteinte) - lueur) * Math.min(1, dt * 3);
           /* le mâle attend que la lueur soit franche */
           if (tm < 23.6) tm += dt * (lueur > 0.6 || tm < 5 ? 1 : 0.12); else pose += dt;
-          if (pose > 9.5) recul = Math.min(1, recul + dt / 3.5);
+          if (recul < 1) { fem.pas(dt, sol, gene, LU.lisse(0.2, 0.8, lueur), pose > 1 ? 1 : 0); mal.pasMale(dt, tm, pose, fem, doigts); }
+          if (pose > 10.5) recul = Math.min(1, recul + dt / 3.5);
           if (recul >= 1) { depuis += dt; lueur += (0 - lueur) * Math.min(1, dt); }
           /* une à une, plus loin le long du chemin */
           for (let i = 1; i < LOIN.length; i++) if (depuis > 0.3 + (i - 1) * 1.9 + (i % 3) * 0.5) allume[i] += (1 - allume[i]) * Math.min(1, dt * 0.9);

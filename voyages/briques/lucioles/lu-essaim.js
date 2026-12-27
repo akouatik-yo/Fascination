@@ -20,9 +20,10 @@ var LU = typeof LU !== 'undefined' ? LU : require('./lu-base.js');
   /* ce que la trouée visible laisse passer en un point de l'écran (repère image) */
   const passage = (trous, x, y) => { let o = 0; for (let i = 0; i < trous.length; i++) { const h = trous[i]; if (h.s <= 0.01) continue; const d = Math.hypot(x - h.x, y - h.y), R = h.r * forme(h, Math.atan2(y - h.y, x - h.x)); if (d < R * 1.1) o = Math.max(o, h.s * (1 - LU.lisse(R * 0.55, R * 1.1, d))); } return o; };
 
-  function creer(graine, n) {
+  /* par tranches : `yield` laisse la page respirer */
+  function* creerParTranches(graine, n) {
     const h = LU.graine(graine), F = () => new Float32Array(n), D = () => new Float64Array(n);
-    const E = { n, T0, u: F(), v: F(), z: F(), X: F(), alt: F(), cote: new Int8Array(n), T: F(), tn: D(), deb: D(), nb: new Uint8Array(n), courage: F(), I: F(), x: F(), y: F(), ox: F(), oy: F(), ph: F(), acc: F(), poids: F(), solo: D(), trous: [], P: 0, traverses: 0 };
+    const E = { n, T0, u: F(), v: F(), z: F(), X: F(), alt: F(), cote: new Int8Array(n), T: F(), tn: D(), deb: D(), nb: new Uint8Array(n), courage: F(), I: F(), x: F(), y: F(), dx: F(), dh: F(), vx: F(), vh: F(), cap: F(), tour: F(), elan: F(), choix: F(), pousse: F(), fuite: F(), ph: F(), acc: F(), poids: F(), solo: D(), trous: [], P: 0, traverses: 0 };
     for (let i = 0; i < n; i++) {
       let u, z, c;
       do { z = Math.exp(Math.log(1.15) + Math.pow(h(), 0.68) * (Math.log(8.8) - Math.log(1.15))); u = 20 + h() * (IW - 40); c = 900 * 0 + (u - 768) * z / 900 - xHaie(z); } while (Math.abs(c) < 0.22);
@@ -34,28 +35,56 @@ var LU = typeof LU !== 'undefined' ? LU : require('./lu-base.js');
       /* départ : chaque pré presque d'accord avec lui-même, les deux à 0,38 période l'un de l'autre ; le réveil va de près en loin */
       E.tn[i] = 6.4 + (E.cote[i] ? 0.38 * T0 : 0) + Math.log(z) * 1.15 + h() * 0.55; E.deb[i] = -100; E.solo[i] = 7 + h() * 34;
     }
+    yield;
     /* qui peut voir qui : 14 voisines du même pré, 6 d'en face (à travers la haie) */
-    const src = [];
+    const SI = [], SJ = [], SW = [], SX = [], SY = [], X = E.X, Z = Float32Array.from(E.z, (z) => z * 0.8), cote = E.cote, km = new Float64Array(n), kf = new Float64Array(n);
+    /* une clef par voisine : la distance, puis son rang (les tableaux typés se trient sans rien allouer) */
     for (let j = 0; j < n; j++) {
-      const meme = [], face = [];
-      for (let i = 0; i < n; i++) { if (i === j) continue; const dx = E.X[i] - E.X[j], dz = (E.z[i] - E.z[j]) * 0.8, d = Math.hypot(dx, dz); if (E.cote[i] === E.cote[j]) { if (d < 2.6) meme.push([d, i]); } else if (d < 3.2) face.push([d, i]); }
-      meme.sort((a, b) => a[0] - b[0]); face.sort((a, b) => a[0] - b[0]);
+      let nm = 0, nf = 0; const xj = X[j], zj = Z[j], cj = cote[j];
+      for (let i = 0; i < n; i++) { if (i === j) continue; const dx = X[i] - xj; if (dx > 3.2 || dx < -3.2) continue; const dz = Z[i] - zj, d = dx * dx + dz * dz; if (cote[i] === cj) { if (d < 6.76) km[nm++] = Math.floor(d * 1e9) * 2048 + i; } else if (d < 10.24) kf[nf++] = Math.floor(d * 1e9) * 2048 + i; }
+      const m = km.subarray(0, nm).sort(), f = kf.subarray(0, nf).sort();
+      const ami = (q) => { const i = q % 2048, d = Math.floor(q / 2048) / 1e9; SI.push(i); SJ.push(j); SW.push(1 / (1 + d * 0.7)); SX.push(-1); SY.push(0); };
       /* quelques regards lointains dans le même pré : sans eux il se fragmente */
-      const choisis = meme.slice(0, 11); for (let k = 0; k < 4 && meme.length > 11; k++) choisis.push(meme[11 + (h() * (meme.length - 11) | 0)]);
-      for (const [d, i] of choisis) src.push([i, j, 1 / (1 + d * d * 0.7), -1, 0]);
-      for (const [d, i] of face.slice(0, 7)) {
-        const a = E.X[i] - xHaie(E.z[i]), b = E.X[j] - xHaie(E.z[j]), t = a / (a - b), z = E.z[i] + (E.z[j] - E.z[i]) * t, H = E.alt[i] + (E.alt[j] - E.alt[i]) * t;
+      for (let k = 0; k < Math.min(11, nm); k++) ami(m[k]); for (let k = 0; k < 4 && nm > 11; k++) ami(m[11 + (h() * (nm - 11) | 0)]);
+      for (let k = 0; k < Math.min(7, nf); k++) {
+        const i = f[k] % 2048, d = Math.floor(f[k] / 2048) / 1e9, a = X[i] - xHaie(E.z[i]), b = xj - xHaie(E.z[j]), t = a / (a - b), z = E.z[i] + (E.z[j] - E.z[i]) * t, H = E.alt[i] + (E.alt[j] - E.alt[i]) * t;
         const cu = uHaie(z), cy = ySol(cu, z) - H * 585 / z;
-        if (z >= HAIE.z0 - 0.3) src.push([i, j, 5.5 / (1 + d * d * 0.35), cu, cy]);
+        if (z >= HAIE.z0 - 0.3) { SI.push(i); SJ.push(j); SW.push(5.5 / (1 + d * 0.35)); SX.push(cu); SY.push(cy); }
       }
+      if (j % 25 === 24) yield;
     }
-    src.sort((a, b) => a[0] - b[0]);
+    const src = SI.map((i, k) => k); src.sort((a, b) => SI[a] - SI[b]); yield;
     E.debutA = new Int32Array(n + 1); E.aQui = new Int32Array(src.length); E.aW = new Float32Array(src.length); E.aX = new Float32Array(src.length); E.aY = new Float32Array(src.length);
-    src.forEach(([i, j, w, x, y], k) => { E.debutA[i + 1]++; E.aQui[k] = j; E.aW[k] = w; E.aX[k] = x; E.aY[k] = y; });
+    src.forEach((q, k) => { E.debutA[SI[q] + 1]++; E.aQui[k] = SJ[q]; E.aW[k] = SW[q]; E.aX[k] = SX[q]; E.aY[k] = SY[q]; });
     for (let i = 0; i < n; i++) E.debutA[i + 1] += E.debutA[i];
-    E.r = h;
+    E.r = h; E.rv = LU.graine(graine + 991);
+    for (let i = 0; i < n; i++) { E.cap[i] = E.rv() * 6.28; E.choix[i] = E.rv() * 2; E.dx[i] = (E.rv() - 0.5) * 0.3; E.dh[i] = (E.rv() - 0.5) * 0.1; }
     return E;
   }
+  const creer = (graine, n) => LU.dUnTrait(creerParTranches(graine, n));
+
+  /* Le vol. Une luciole ne glisse pas : elle s'élance, courbe, s'arrête sur place en battant des ailes, se laisse descendre dans le
+     noir et remonte d'un coup de reins quand elle s'allume. dx, dh : l'écart à son territoire (mètres) ; cap, tour, elan : son humeur. */
+  function voler(E, i, dt, t, I) {
+    const r = E.rv, pres = E.z[i] < 1.2 ? 0.55 : 1;
+    if (t > E.choix[i]) {
+      const q = r(), loin = Math.hypot(E.dx[i], E.dh[i] * 1.6);
+      if (q < 0.38 && E.elan[i] > 0) { E.elan[i] = 0; E.tour[i] = (r() - 0.5) * 2; E.choix[i] = t + 0.35 + r() * r() * 2.4; }                                     /* sur place */
+      else { E.elan[i] = (0.07 + 0.25 * r() * r() + (q > 0.93 ? 0.20 : 0)) * pres; E.cap[i] += (r() + r() - 1) * 1.9; E.tour[i] = (r() + r() - 1) * 3.4; E.choix[i] = t + 0.5 + r() * 1.7;
+        if (loin > 0.30 * pres) E.cap[i] = Math.atan2(-E.dh[i], -E.dx[i]) + (r() - 0.5) * 1.1; }                                                 /* elle revient vers son coin */
+    }
+    E.cap[i] += E.tour[i] * dt; E.fuite[i] *= 1 - 1.4 * dt;
+    /* le coup de reins de l'éclat, puis la lente descente */
+    if (I > 0.5) E.pousse[i] += (0.27 * (0.55 + (E.ph[i] * 3.7) % 0.9) * pres - E.pousse[i]) * Math.min(1, dt * 11); else E.pousse[i] += (-0.03 - 0.34 * E.dh[i] - E.pousse[i]) * Math.min(1, dt * 3.2);
+    const e = E.elan[i], a = E.cap[i], vx = e * Math.cos(a), vh = e * 0.55 * Math.sin(a) + E.pousse[i], k = Math.min(1, dt * (e > 0 ? 3.4 : 6.5));
+    E.vx[i] += (vx - E.vx[i]) * k; E.vh[i] += (vh - E.vh[i]) * k;
+    let x = E.dx[i] + E.vx[i] * dt, y = E.dh[i] + E.vh[i] * dt; const L = 0.52 * pres, haut = 0.30 * pres, bas = -E.alt[i] + 0.05;
+    if (x > L || x < -L) { E.vx[i] -= (x - Math.sign(x) * L) * 9 * dt; if (E.fuite[i] < 0.1) E.cap[i] = x > 0 ? 3.14 : 0; }
+    if (y > haut) E.vh[i] -= (y - haut) * 12 * dt; if (y < bas) { y += (bas - y) * Math.min(1, dt * 8); if (E.vh[i] < 0) E.vh[i] *= 0.8; }
+    E.dx[i] = x; E.dh[i] = y;
+  }
+  /* le doigt : elle s'écarte d'un trait, puis revient d'elle-même */
+  function fuir(E, i, x, y, f) { const k = 585 / E.z[i], q = Math.hypot(x, y) || 1; E.vx[i] += x / q * f / k; E.vh[i] -= y / q * f / k; E.cap[i] = Math.atan2(-y, x); E.elan[i] = 0.4; E.tour[i] = (E.rv() - 0.5) * 3; E.choix[i] = Math.max(E.choix[i] || 0, 0); E.fuite[i] = 1; }
 
   const eclat = (s) => (s < 0 ? 0 : s < 0.09 ? s / 0.09 : Math.exp(-(s - 0.09) / 0.19));
   function pas(E, dt, t) {
@@ -81,10 +110,10 @@ var LU = typeof LU !== 'undefined' ? LU : require('./lu-base.js');
         const so = t - E.solo[i]; if (so > 0) { I = Math.max(I, 0.85 * eclat(so)); if (so > 1.4) E.solo[i] = t + 9 + E.r() * 34; }
       }
       E.I[i] = I;
+      voler(E, i, dt, t, I);
       const a = E.ph[i], k = 585 / E.z[i];
-      E.ox[i] *= 0.985; E.oy[i] *= 0.985;
-      E.x[i] = E.u[i] + (Math.sin(t * 0.31 + a) * 0.11 + Math.sin(t * 0.83 + a * 2.1) * 0.035) * k + E.ox[i];
-      E.y[i] = E.v[i] - (E.alt[i] + Math.sin(t * 0.47 + a * 1.7) * 0.05 + (I > 0.05 ? 0.03 * Math.min(1, (t - E.deb[i]) % 0.55 * 3) : 0)) * k + E.oy[i];
+      E.x[i] = E.u[i] + (E.dx[i] + (Math.sin(t * 9.1 + a) + Math.sin(t * 13.7 + a * 2.3)) * 0.0022) * k;
+      E.y[i] = E.v[i] - (E.alt[i] + E.dh[i] + Math.sin(t * 11.3 + a * 1.7) * 0.0026) * k;
     }
   }
   /* accord de chaque pré (0..1) et écart de phase entre les deux (en secondes) */
@@ -94,6 +123,6 @@ var LU = typeof LU !== 'undefined' ? LU : require('./lu-base.js');
     let d = (Math.atan2(s[1], c[1]) - Math.atan2(s[0], c[0])) / (2 * Math.PI); d -= Math.round(d);
     return { gauche: Math.hypot(c[0], s[0]) / m[0], droite: Math.hypot(c[1], s[1]) / m[1], ecart: d * E.T0 };
   }
-  LU.essaim = { creer, pas, ordre, passage, forme, bas, ySol, HAIE, xHaie, uHaie, T0 };
+  LU.essaim = { creer, creerParTranches, fuir, pas, ordre, passage, forme, bas, ySol, HAIE, xHaie, uHaie, T0 };
 })();
 if (typeof module !== 'undefined') module.exports = LU;

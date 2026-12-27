@@ -11,7 +11,7 @@ if (!LU.lieux) LU.lieux = {};
   const sinT = (c) => SIN[((c - Math.floor(c)) * NS) | 0];          /* c en tours */
   const positions = () => { const b = atob(POS), n = b.length / 4, o = new Float32Array(n * 2); for (let i = 0; i < n * 2; i++) o[i] = (b.charCodeAt(2 * i) | (b.charCodeAt(2 * i + 1) << 8)) / 16; return o; };
 
-  function creer(graine) {
+  function* creerParTranches(graine) {
     const P = positions(), n = P.length / 2, h = LU.graine(graine || 3), F = () => new Float32Array(n);
     const C = { n, x: F(), y: F(), x0: F(), y0: F(), ph: new Float64Array(n), T: F(), off: F(), bri: F(), trouble: F(), derive: F(), I: F(), vol: new Uint8Array(n), a: F(), t: 0, R: 0, psi: 0, ex: F(), voisins: new Int32Array(n * 8) };
     const gauss = () => { let s = 0; for (let k = 0; k < 4; k++) s += h(); return (s - 2) * 1.73; };
@@ -31,10 +31,13 @@ if (!LU.lieux) LU.lieux = {};
       c.sort((a, b) => a[0] - b[0]);
       for (let k = 0; k < 7; k++) C.voisins[i * 8 + k] = c[k][1];
       C.voisins[i * 8 + 7] = h() * n | 0;
+      if (i % 60 === 59) yield;
     }
-    C.r = h;
+    C.r = h; C.rv = LU.graine(77 + (graine || 3)); C.vols = []; C.marches = Array.from({ length: 24 }, () => ({ i: -1, x: 0, y: 0, fin: 0 }));
+    for (let i = 0; i < n; i++) if (C.vol[i]) C.vols.push({ i, cap: C.rv() * 6.28, tour: 0, elan: 0, choix: C.rv() * 2, vx: 0, vy: 0 });
     return C;
   }
+  const creer = (graine) => LU.dUnTrait(creerParTranches(graine));
 
   /* désordre, puis des îlots (voisines seules), puis tout l'arbre : la lueur d'ensemble finit par être vue de chacune */
   function pas(C, dt) {
@@ -60,8 +63,16 @@ if (!LU.lieux) LU.lieux = {};
       let u = ph[i] + C.off[i]; u = (u - Math.floor(u)) * C.T[i];
       /* montée 80 ms, descente douce : jamais un flash sec */
       C.I[i] = u < 0.08 ? LU.lisse(0, 0.08, u) * 0.99 + 0.01 : Math.exp(-(u - 0.08) / 0.105);
-      if (C.vol[i]) { const a = C.a[i]; C.x[i] = C.x0[i] + Math.sin(t * 0.23 + a) * 70 + Math.sin(t * 0.71 + a * 2) * 18; C.y[i] = C.y0[i] + Math.sin(t * 0.31 + a * 1.3) * 34 + Math.sin(t * 0.97 + a) * 8; }
     }
+    /* les mâles en vol : ils s'élancent, courbent, s'arrêtent sur place, reviennent vers leur houppe */
+    for (const v of C.vols) { const i = v.i, r = C.rv;
+      if (t > v.choix) { const dx = C.x[i] - C.x0[i], dy = C.y[i] - C.y0[i];
+        if (v.elan > 0 && r() < 0.4) { v.elan = 0; v.choix = t + 0.3 + r() * 1.8; } else { v.elan = 22 + 62 * r() * r(); v.cap += (r() + r() - 1) * 2; v.tour = (r() + r() - 1) * 3.2; v.choix = t + 0.5 + r() * 1.9; if (Math.hypot(dx, dy * 1.7) > 62) v.cap = Math.atan2(-dy, -dx) + (r() - 0.5) * 1.2; } }
+      v.cap += v.tour * dt; const k = Math.min(1, dt * (v.elan ? 3.2 : 6)); v.vx += (v.elan * Math.cos(v.cap) - v.vx) * k; v.vy += (v.elan * 0.6 * Math.sin(v.cap) - (C.I[i] > 0.6 ? 26 : -5) - v.vy) * k;
+      C.x[i] += v.vx * dt; C.y[i] = Math.min(735, C.y[i] + v.vy * dt); }
+    /* de temps en temps, l'une des posées fait quelques pas sur sa feuille */
+    for (const m of C.marches) { if (m.i < 0) { if (C.rv() < dt * 0.5) { const i = C.rv() * n | 0; if (!C.vol[i]) { m.i = i; m.x = C.x0[i] + (C.rv() - 0.5) * 9; m.y = C.y0[i] + (C.rv() - 0.5) * 6; m.fin = t + 3; } } continue; }
+      const i = m.i, dx = m.x - C.x[i], dy = m.y - C.y[i], q = Math.hypot(dx, dy); if (q < 0.3 || t > m.fin) { m.i = -1; continue; } const u = Math.min(1, 5.5 * dt / q); C.x[i] += dx * u; C.y[i] += dy * u; }
   }
   /* un toucher : les voisines se troublent ; le bord du trouble se raccorde le premier, puis le cœur */
   function troubler(C, x, y, rayon) {
@@ -80,7 +91,7 @@ if (!LU.lieux) LU.lieux = {};
     for (let i = 0; i < C.n; i++) { if (r && Math.hypot(C.x[i] - x, (C.y[i] - y) * 1.25) > r) continue; c += Math.cos(TAU * C.ph[i]); s += Math.sin(TAU * C.ph[i]); m++; }
     return m ? Math.hypot(c, s) / m : 0;
   }
-  LU.choeur = { creer, pas, troubler, ordre, PERIODE };
+  LU.choeur = { creer, creerParTranches, pas, troubler, ordre, PERIODE };
 
   /* ---------- le dessin ---------- */
   const W0 = 1672, H0 = 1045, EAU = 775;
@@ -89,7 +100,8 @@ if (!LU.lieux) LU.lieux = {};
 const float EAU = ${EAU}.0;
 const vec3 LUC = vec3(0.80, 0.93, 0.14);
 float h21(vec2 p){ vec3 q = fract(p.xyx*0.1031); q += dot(q, q.yzx+33.33); return fract((q.x+q.y)*q.z); }
-float bruit(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.0-2.0*f); return mix(mix(h21(i), h21(i+vec2(1,0)), f.x), mix(h21(i+vec2(0,1)), h21(i+vec2(1,1)), f.x), f.y); }
+uniform sampler2D uBruit;
+float bruit(vec2 p){ vec2 i = floor(p), f = p - i; return textureLod(uBruit, (i + f*f*(3.0-2.0*f) + 0.5)/256.0, 0.0).r; }
 `;
   /* l'eau : des rides en perspective (serrées au loin), et les ronds du doigt */
   const RIDES = `
@@ -106,21 +118,33 @@ vec2 rides(vec2 p){
 }
 `;
   const VS_PLEIN = `void main(){ vec2 p = vec2((gl_VertexID<<1)&2, gl_VertexID&2); gl_Position = vec4(p*2.0-1.0, 0.0, 1.0); }`;
-  /* la scène au-dessus de l'eau, en lumière linéaire */
+  /* une fois pour toutes : le relief de l'arbre (rg) et ses arêtes hautes (b) */
+  const FS_CUIT_ARBRE = `uniform sampler2D uA; out vec4 o; void main(){ vec2 ts = vec2(1536.0, 1024.0), u = gl_FragCoord.xy/ts, e = 1.6/ts;
+  vec2 n = -vec2(textureLod(uA, u+vec2(e.x,0.), 0.0).g - textureLod(uA, u-vec2(e.x,0.), 0.0).g, textureLod(uA, u+vec2(0.,e.y), 0.0).g - textureLod(uA, u-vec2(0.,e.y), 0.0).g);
+  o = vec4(n + 0.5, clamp(textureLod(uA, u, 0.0).a - textureLod(uA, u - vec2(0.0, 2.6/1024.0), 0.0).a, 0.0, 1.0), 1.0); }`;
+  /* la scène au-dessus de l'eau, en lumière linéaire ; derrière une feuille opaque, ni ciel ni rideau ne sont calculés */
   const FS_SCENE = COMMUN + `
-uniform sampler2D uA, uF, uFD, uL, uCiel; uniform vec4 uVue; uniform vec2 uRes; uniform float uChoeur, uT, uSec; uniform vec3 uBranche; out vec4 o;
+uniform sampler2D uA, uN, uF, uFD, uL, uCiel; uniform vec4 uVue; uniform vec2 uRes; uniform float uChoeur, uT, uSec; uniform vec3 uBranche; out vec4 o;
 void main(){
   vec2 st = gl_FragCoord.xy/uRes; vec2 p = uVue.xy + vec2(st.x, 1.0-st.y)*uVue.zw;
+  vec3 c = vec3(0.0);
+  /* la lumière des lucioles : tout près, puis le bain diffus */
+  float pres = textureLod(uL, st, 0.0).r, autour = textureLod(uL, st, 2.5).r, large = textureLod(uL, st, 5.0).r;
+  /* l'arbre */
+  vec2 u = (p - vec2(${AX.toFixed(3)}, ${AY.toFixed(3)}))/vec2(${AW.toFixed(3)}, ${AH.toFixed(3)});
+  /* le feuillage frémit sous le doigt */
+  vec2 db = p - uBranche.xy; float sec = uBranche.z*exp(-dot(db,db)/8000.0);
+  if (sec > 0.01) u += vec2(sin(uT*23.0 + p.y*0.09), cos(uT*19.0 + p.x*0.08))*sec*0.0035;
+  vec4 t = u.x > 0.0 && u.x < 1.0 && u.y > 0.0 && u.y < 1.0 ? texture(uA, u, -0.4) : vec4(0.0);
+  if (t.a < 0.995) {
   /* le ciel */
   float h = clamp((EAU - p.y)/EAU, 0.0, 1.0);
-  vec3 c = mix(vec3(0.0030,0.0082,0.020), vec3(0.0005,0.0015,0.0062), smoothstep(0.1, 0.95, h));
+  c = mix(vec3(0.0030,0.0082,0.020), vec3(0.0005,0.0015,0.0062), smoothstep(0.1, 0.95, h));
   vec3 ct = pow(texture(uCiel, vec2(p.x/1672.0, p.y/1000.0 + 0.05)).rgb, vec3(2.2));
   c += max(ct - 0.008, 0.0)*vec3(0.30,0.45,0.75)*0.22*smoothstep(0.1, 0.5, h);
   for (int k=0;k<2;k++){ float g = k==0 ? 23.0 : 9.0; vec2 q = floor(p/g); float r = h21(q + float(k)*31.0);
     if (r > (k==0 ? 0.80 : 0.935)){ vec2 d = p - (q + 0.2 + 0.6*vec2(h21(q+3.1), h21(q+7.7)))*g; float e = pow(h21(q+1.3), 5.0);
       c += vec3(0.6,0.72,1.0)*exp(-dot(d,d)*(k==0 ? 0.55 : 1.1))*(0.015 + (k==0 ? 0.55 : 0.12)*e)*smoothstep(0.02, 0.4, h)*(0.85+0.15*sin(uT*1.7+r*90.0)); } }
-  /* la lumière des lucioles : tout près, puis le bain diffus */
-  float pres = textureLod(uL, st, 0.0).r, autour = textureLod(uL, st, 2.5).r, large = textureLod(uL, st, 5.0).r;
   /* le rideau des palétuviers, dans la brume */
   vec2 uf = vec2((p.x - ${FX}.0)/${FW}.0, p.y/EAU);
   vec4 f = texture(uF, uf, -0.3); float loin = texture(uFD, uf).r;
@@ -139,20 +163,13 @@ void main(){
   float bm = bruit(vec2(p.x*0.0035 - uT*0.012, p.y*0.016))*0.6 + bruit(vec2(p.x*0.011 + uT*0.018, p.y*0.04))*0.4;
   float voile = smoothstep(0.22, 0.85, bm)*exp(-pow((p.y - 610.0 - 34.0*sin(p.x*0.004 + 1.3))/88.0, 2.0))*smoothstep(EAU, EAU - 70.0, p.y);
   c += (vec3(0.0040,0.0098,0.0150) + vec3(0.55,0.75,0.25)*uChoeur*0.0060)*voile*(1.0 + 0.5*exp(-pow((p.x - 720.0)/420.0, 2.0)));
-  /* l'arbre */
-  vec2 u = (p - vec2(${AX.toFixed(3)}, ${AY.toFixed(3)}))/vec2(${AW.toFixed(3)}, ${AH.toFixed(3)});
-  /* le feuillage frémit sous le doigt */
-  vec2 db = p - uBranche.xy; float sec = uBranche.z*exp(-dot(db,db)/8000.0);
-  if (sec > 0.01) u += vec2(sin(uT*23.0 + p.y*0.09), cos(uT*19.0 + p.x*0.08))*sec*0.0035;
-  if (u.x > 0.0 && u.x < 1.0 && u.y > 0.0 && u.y < 1.0) {
-    vec4 t = texture(uA, u, -0.4);
+  }
     if (t.a > 0.01) {
       vec3 a = pow(t.rgb, vec3(2.2)); float lm = dot(a, vec3(0.3,0.6,0.1));
       float feuille = smoothstep(0.02, 0.10, t.g - t.b) * smoothstep(0.98, 1.06, t.g/(t.r + 1e-3));
-      vec2 e = vec2(1.6/1536.0, 1.6/1024.0);
-      vec2 n = -vec2(texture(uA, u+vec2(e.x,0.)).g - texture(uA, u-vec2(e.x,0.)).g, texture(uA, u+vec2(0.,e.y)).g - texture(uA, u-vec2(0.,e.y)).g);
+      vec4 m = texture(uN, u); vec2 n = m.rg - 0.5;
       vec2 es = vec2(6.0)/uRes;
-      vec2 gl = vec2(textureLod(uL, st+vec2(es.x,0.), 1.0).r - textureLod(uL, st-vec2(es.x,0.), 1.0).r, textureLod(uL, st-vec2(0.,es.y), 1.0).r - textureLod(uL, st+vec2(0.,es.y), 1.0).r);
+      float l1 = textureLod(uL, st, 1.0).r; vec2 gl = vec2(textureLod(uL, st+vec2(2.0*es.x,0.), 1.0).r - l1, l1 - textureLod(uL, st+vec2(0.,2.0*es.y), 1.0).r);
       gl /= length(gl) + 0.02;
       float relief = clamp(1.0 + 2.6*dot(n, gl), 0.25, 2.4);
       /* des houppes plus ou moins prises dans la lumière */
@@ -166,11 +183,10 @@ void main(){
       float racine = 1.0 - 0.55*smoothstep(600.0, EAU, p.y);
       tc += (1.0 - feuille) * bois*mix(LUC, vec3(0.90,0.62,0.28), 0.72)*min(autour*0.20 + large*0.25 + uChoeur*0.085, 0.19)*racine*clamp(1.0 + 3.0*(n.x*(p.x < 700.0 ? 0.6 : -0.6) - n.y), 0.3, 2.2);
       /* le ciel accroche les arêtes hautes */
-      float haut = clamp(t.a - texture(uA, u - vec2(0.0, 2.6/1024.0)).a, 0.0, 1.0);
+      float haut = m.b;
       tc += vec3(0.002,0.006,0.016)*haut;
       c = mix(c, tc, t.a);
     }
-  }
   o = vec4(c, 1.0);
 }`;
   /* à l'écran : la scène développée, puis l'eau noire et son miroir brisé */
@@ -234,14 +250,15 @@ void main(){ if (vP.y < EAU + 3.0) discard; float d = vP.y - EAU; float v = 2100
 
   LU.lieux.arbre = {
     titre: 'L’arbre-phare',
-    creer(N, images, graine) {
-      const gl = N.gl, C = creer(graine);
+    * creer(N, T, graine) {
+      const gl = N.gl;
       const prog = (v, f) => LU.programme(gl, v, f);
-      const P = { scene: prog(VS_PLEIN, FS_SCENE), ecran: prog(VS_PLEIN, FS_ECRAN), tache: prog(VS_TACHE, FS_TACHE), point: prog(VS_POINT, FS_POINT), reflet: prog(VS_REFLET, FS_REFLET) };
-      const tA = LU.texture(gl, images.arbre), tF = LU.texture(gl, images.arbreFond), tFD = LU.texture(gl, images.arbreFondD), tCiel = LU.texture(gl, images.ciel);
+      const P = { scene: prog(VS_PLEIN, FS_SCENE), ecran: prog(VS_PLEIN, FS_ECRAN), tache: prog(VS_TACHE, FS_TACHE), point: prog(VS_POINT, FS_POINT), reflet: prog(VS_REFLET, FS_REFLET), relief: prog(VS_PLEIN, FS_CUIT_ARBRE) }; yield;
+      const C = yield* creerParTranches(graine);
+      const tA = T.arbre, tF = T.arbreFond, tFD = T.arbreFondD, tCiel = T.ciel, tN = LU.cuire(gl, P.relief, 1536, 1024, (u) => { gl.bindTexture(gl.TEXTURE_2D, tA); gl.uniform1i(u.uA, 0); }); gl.bindTexture(gl.TEXTURE_2D, tCiel); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.MIRRORED_REPEAT); yield;
       const taches = LU.lot(gl, C.n, 1), points = LU.lot(gl, C.n, 2), reflets = LU.lot(gl, C.n, 2);
       const tex = () => gl.createTexture(), tL = tex(), tS = tex(), fL = gl.createFramebuffer(), fS = gl.createFramebuffer();
-      let W = 0, H = 0, lw = 0, lh = 0, px = 1;
+      let W = 0, H = 0, lw = 0, lh = 0, px = 1, Q = 0, Ws = 0, Hs = 0;
       const vue = new Float32Array(4), ronds = new Float32Array(40), branche = new Float32Array(3), doigts = new Map();
       let iRond = 0, choeur = 0, fondu = 0, age = 0;
       const tampon = (t, f, w, h, niveaux) => {
@@ -252,25 +269,25 @@ void main(){ if (vP.y < EAU + 3.0) discard; float d = vP.y - EAU; float v = 2100
         gl.bindFramebuffer(gl.FRAMEBUFFER, f); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, t, 0);
       };
       const taille = () => {
-        const w = gl.canvas.width, h = gl.canvas.height; if (w === W && h === H) return;
-        W = w; H = h; lw = Math.max(2, W >> 2); lh = Math.max(2, H >> 2);
-        tampon(tL, fL, lw, lh); tampon(tS, fS, W, H);
+        const w = gl.canvas.width, h = gl.canvas.height, q = N.echelle < 0.995 ? N.echelle : 1; if (w === W && h === H && q === Q) return;
+        W = w; H = h; Q = q; Ws = Math.max(2, Math.round(W * q)); Hs = Math.max(2, Math.round(H * q)); lw = Math.max(2, W >> 2); lh = Math.max(2, H >> 2);
+        tampon(tL, fL, lw, lh); tampon(tS, fS, Ws, Hs);
         const k = Math.min(W / W0, H / 960); vue[2] = W / k; vue[3] = H / k; vue[0] = (W0 - vue[2]) / 2; vue[1] = (H0 - vue[3]) * (vue[3] > H0 ? 0.75 : 0.25); px = k;
       };
       const tx = (i, t) => { gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, t); };
       /* les réglages d'un nuanceur, sans rien allouer */
       const commun = (p, t) => { const u = p.u; gl.useProgram(p.p);
-        if (u.uVue) gl.uniform4fv(u.uVue, vue); if (u.uRes) gl.uniform2f(u.uRes, W, H); if (u.uT) gl.uniform1f(u.uT, t); if (u.uFondu) gl.uniform1f(u.uFondu, fondu);
+        if (u.uVue) gl.uniform4fv(u.uVue, vue); if (u.uRes) gl.uniform2f(u.uRes, p === P.scene ? Ws : W, p === P.scene ? Hs : H); if (u.uBruit) gl.uniform1i(u.uBruit, 6); if (u.uT) gl.uniform1f(u.uT, t); if (u.uFondu) gl.uniform1f(u.uFondu, fondu);
         if (u.uPx) gl.uniform1f(u.uPx, px); if (u.uRond) gl.uniform4fv(u.uRond, ronds); if (u.uChoeur) gl.uniform1f(u.uChoeur, choeur); if (u.uBranche) gl.uniform3fv(u.uBranche, branche); };
       const unites = (p, noms) => { gl.useProgram(p.p); noms.forEach((n, i) => gl.uniform1i(p.u[n], i)); };
-      unites(P.scene, ['uA', 'uF', 'uFD', 'uL', 'uCiel']); unites(P.ecran, ['uS']);
+      unites(P.scene, ['uA', 'uF', 'uFD', 'uL', 'uCiel', 'uN']); unites(P.ecran, ['uS']);
       const rond = (x, y, force) => { const o = iRond * 4; ronds[o] = x; ronds[o + 1] = y; ronds[o + 2] = 0; ronds[o + 3] = force; iRond = (iRond + 1) % 10; };
       const scene = (ex, ey) => { const k = W / (gl.canvas.clientWidth || W); return [vue[0] + ex * k / px, vue[1] + ey * k / px]; };
 
       return {
         C, vue, taille, scene, rond, lots: [taches, points, reflets],
         /* à chaque entrée le chœur est défait : il renaît sous les yeux */
-        entrer() { fondu = 0; C.t = 0; for (let i = 0; i < C.n; i++) { C.ph[i] = C.r(); C.trouble[i] = 0; } ronds.fill(0); branche[2] = 0; },
+        entrer() { fondu = 0; C.t = 0; for (const v of C.vols) v.choix = C.rv() * 2; for (const m of C.marches) m.i = -1; for (let i = 0; i < C.n; i++) { C.ph[i] = C.r(); C.trouble[i] = 0; } ronds.fill(0); branche[2] = 0; },
         sortir() { doigts.clear(); },
         pas(dt) {
           age += dt; fondu = Math.min(1, fondu + dt / 1.2);
@@ -295,14 +312,14 @@ void main(){ if (vP.y < EAU + 3.0) discard; float d = vP.y - EAU; float v = 2100
           taches.n = na; points.n = np; reflets.n = nr;
           gl.disable(gl.DEPTH_TEST); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE);
           gl.bindFramebuffer(gl.FRAMEBUFFER, fL); gl.viewport(0, 0, lw, lh); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT);
-          tx(0, null); tx(1, null); commun(P.tache, t); taches.dessiner();
+          tx(0, null); tx(1, null); tx(6, N.tBruit); commun(P.tache, t); taches.dessiner();
           tx(0, tL); gl.generateMipmap(gl.TEXTURE_2D);
           gl.disable(gl.BLEND);
           /* la scène n'est calculée que jusqu'à la ligne d'eau */
-          gl.bindFramebuffer(gl.FRAMEBUFFER, fS); gl.viewport(0, 0, W, H);
-          const bas = Math.max(0, Math.floor(H * (1 - (EAU + 10 - vue[1]) / vue[3])));
-          gl.enable(gl.SCISSOR_TEST); gl.scissor(0, bas, W, H - bas);
-          tx(0, tA); tx(1, tF); tx(2, tFD); tx(3, tL); tx(4, tCiel);
+          gl.bindFramebuffer(gl.FRAMEBUFFER, fS); gl.viewport(0, 0, Ws, Hs);
+          const bas = Math.max(0, Math.floor(Hs * (1 - (EAU + 10 - vue[1]) / vue[3])));
+          gl.enable(gl.SCISSOR_TEST); gl.scissor(0, bas, Ws, Hs - bas);
+          tx(0, tA); tx(1, tF); tx(2, tFD); tx(3, tL); tx(4, tCiel); tx(5, tN);
           commun(P.scene, t);
           gl.drawArrays(gl.TRIANGLES, 0, 3);
           gl.disable(gl.SCISSOR_TEST);

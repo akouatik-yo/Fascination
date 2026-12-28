@@ -19,6 +19,21 @@ Fluidité de la grande horloge (154 000 triangles de face, 178 000 au plus de pr
 ## Métal vif (`ro-vif.js`, 27/12 au soir)
 Mesuré sur la tablette (Mali-G76) : l'ancien métal coûtait 150 ms par image à lui seul. `ro-vif.js` refait le même calcul pour beaucoup moins : lampe principale exacte ; les cinq autres boîtes à lumière lues dans une table (direction du reflet × angle des stries, deux largeurs) pour le métal brossé et dans un cube pour le métal poli, toutes deux peintes par la formule d'origine ; textures à étage choisi à la main ; deux programmes (tout métal, puis émail, pierres, bois, images) ; profondeur d'abord ; finition en deux temps.
 - Une machine qui change `RO.metal.BOITES` obtient ses propres tables (`RO.vif.pour`, six éclairages gardés). Boîtes 1 et 5 : groupe de devant ; 2, 3, 4 : groupe du fond, une couleur par flanc.
-- `RO.metal.qualite` : 1 = vif (défaut), 2 = l'original complet, 0 = l'original allégé. `RO.metal.banc` : coupures pour mesurer.
+- `RO.metal.qualite` : 1 = vif (défaut), 2 = l'original complet, 0 = l'original allégé (compilés seulement si on les demande). `RO.metal.banc` : coupures pour mesurer.
 - Définition jugée au temps, une valeur par machine (`ro-base.js`, `juger`), cible 30 images par seconde.
-- Essais : écart contre la formule exacte dans Node ; onze machines comparées à l'original en images figées. Vitesse sur tablette : à mesurer (banc 2).
+- Essais : écart contre la formule exacte dans Node ; onze machines comparées à l'original en images figées.
+
+## Remontée temporelle (`ro-temps.js`, 28/12, nuit)
+La scène est calculée à 0,42–0,85 de l'écran (départ 0,55 au tactile), décalée d'une fraction de point à chaque image, sans échantillons multiples ; `TEMPS` accumule à la définition de l'écran (à 0,8 de l'écran si le calcul descend sous 0,5).
+- **Brique autonome** : mode d'emploi en tête du fichier. Il faut une sortie 1 en RGBA16F : déplacement, numéro de pièce (0 à 255) + confiance, profondeur. Le numéro permet de jeter l'historique là où une autre pièce apparaît.
+- **Déplacement d'une pièce** : `tex.pa` (les places de l'image d'avant) et `VA` (la vue d'avant). `fier` retire sa confiance à une pièce qui tourne de plus de 11° par image (balancier) : elle reste en calcul simple, contours lissés dans `compo`.
+- **Pièce qui se déforme** : `RO.metal.vivante` (deux tampons à elle ; attribut 4 = forme d'avant). Ne plus écrire dans le grand tampon en marche.
+- **Dessins ajoutés dans l'image du métal** (fleur, goutte, ciel) : `RO.metal.INVITE_VS/FS`, `decaler`, `invites`. Tout nuanceur opaque doit écrire `mv`, y compris avant un `return` ; `invites.fondre(true)` autour des mélanges.
+- **Une vue de plus dans la même image** (photographie de la goutte) : option `aPart: true`.
+- **Finesse des textures** : `PX` (dérivées) et `BI` (étage) ramènent stries et images à l'écran, pas au calcul réduit.
+- Une capture isolée est crantée : peindre une vingtaine d'images d'abord. `RO.metal.temps = false` rend l'ancien chemin.
+- **Nuanceur** : demi-précision (`f1` à `f4`), boîtes en rayons de studio, `H()` + `RO.vif.demi = true` pour voir l'image réellement arrondie. Les triangles sont rangés métal d'abord (`ranger`, ro-pieces) : chaque sorte a son programme, `nA` et `nDA` comptent les autres.
+- Feuille de l'automate : trois textures à elle en tour de rôle (`RO.metal.imPropre`).
+- Cartes d'ombre et de hauteurs : pas refaites si rien n'a bougé.
+- Limites connues : stries adoucies sur ce qui tourne vite ; petits éclats au bord des dents rapides ; perlage un peu moins gravé qu'en pleine définition.
+- Vitesse sur tablette : à mesurer (banc 3).

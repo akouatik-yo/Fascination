@@ -495,7 +495,7 @@ const formeCopeau = (M, o) => { const g = F.graine(o.graine), tours = 1.1 + g() 
 
 /* ---- les images de la feuille ---- */
 const UV = 0.62, FT = 1024;
-let papier = null, cx2 = null, fond = null, sale = null, texFeuille = null, petit = null, mipDu = 0, aRecharger = true;
+let papier = null, cx2 = null, fond = null, sale = null, feuilles = null, rangF = 0, enRetard = false, petit = null, mipDu = 0, aRecharger = true;
 const versImage = (u, v) => [(0.5 + u / (G.feuille.l / 2) * UV * 0.487) * FT, (0.5 - v / (G.feuille.h / 2) * UV * 0.487) * FT];
 const EX = UV * 0.487 * FT / (G.feuille.l / 2), EY = UV * 0.487 * FT / (G.feuille.h / 2); // points par millimètre
 function faireFond() {
@@ -517,13 +517,15 @@ function encrer() {
   for (const s of etat.encre) trait(s[0], s[1], s[2], s[3], s[4], 'rgba(26,17,10,' + s[5].toFixed(2) + ')');
   etat.encre.length = 0;
 }
+/* La feuille a ses trois textures à elle, en tour de rôle : celle qu'on complète n'est jamais celle que la carte est en train de lire (écrire dans le grand paquet d'images obligeait à le recopier en entier à chaque trait). */
 function televerser(force) {
-  const gl = RO.gl; if (!texFeuille) return; mipDu++;
-  if (aRecharger) { sale = [0, 0, FT, FT]; }
-  if (sale) { const x0 = Math.max(0, Math.floor(sale[0])), y0 = Math.max(0, Math.floor(sale[1])), l = Math.min(FT, Math.ceil(sale[2])) - x0, h = Math.min(FT, Math.ceil(sale[3])) - y0; sale = null;
-    if (l > 0 && h > 0) { petit.width = l; petit.height = h; petit.getContext('2d').drawImage(papier, x0, y0, l, h, 0, 0, l, h); gl.activeTexture(gl.TEXTURE4); gl.bindTexture(gl.TEXTURE_2D_ARRAY, texFeuille); gl.texSubImage3D(gl.TEXTURE_2D_ARRAY, 0, x0, y0, 2, l, h, 1, gl.RGBA, gl.UNSIGNED_BYTE, petit); SC.aMip = true; } }
-  if (SC.aMip && (force || aRecharger || mipDu > 24)) { gl.activeTexture(gl.TEXTURE4); gl.bindTexture(gl.TEXTURE_2D_ARRAY, texFeuille); gl.generateMipmap(gl.TEXTURE_2D_ARRAY); SC.aMip = false; mipDu = 0; }
-  aRecharger = false;
+  const gl = RO.gl; if (!papier || !pose) return; mipDu++; const TA = gl.TEXTURE_2D_ARRAY;
+  if (!feuilles) feuilles = [0, 1, 2].map(() => { const t = gl.createTexture(); gl.activeTexture(gl.TEXTURE4); gl.bindTexture(TA, t); gl.texStorage3D(TA, 11, gl.SRGB8_ALPHA8, FT, FT, 1); gl.texParameteri(TA, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); gl.texParameteri(TA, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(TA, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE); if (RO.aniso) gl.texParameterf(TA, RO.aniso, 4); return { t, r: [0, 0, FT, FT] }; }), aRecharger = true;
+  if (sale || aRecharger) { const s = sale || [0, 0, FT, FT]; for (const q of feuilles) q.r = q.r ? [Math.min(q.r[0], s[0]), Math.min(q.r[1], s[1]), Math.max(q.r[2], s[2]), Math.max(q.r[3], s[3])] : s.slice(); sale = null; enRetard = true; }
+  if (!enRetard || !(force || aRecharger || mipDu > 1)) return; mipDu = 0; enRetard = aRecharger = false; rangF = (rangF + 1) % 3; const q = feuilles[rangF], r = q.r;
+  const x0 = Math.max(0, Math.floor(r[0])), y0 = Math.max(0, Math.floor(r[1])), l = Math.min(FT, Math.ceil(r[2])) - x0, h = Math.min(FT, Math.ceil(r[3])) - y0; q.r = null;
+  if (l > 0 && h > 0) { petit.width = l; petit.height = h; petit.getContext('2d').drawImage(papier, x0, y0, l, h, 0, 0, l, h); gl.activeTexture(gl.TEXTURE4); gl.bindTexture(TA, q.t); gl.texSubImage3D(TA, 0, x0, y0, 0, l, h, 1, gl.RGBA, gl.UNSIGNED_BYTE, petit); gl.generateMipmap(TA); }
+  RO.metal.imPropre = q.t;
 }
 
 /* ---- les silhouettes, pour l'ombre et l'occlusion (« Ajouts (B) », fin -1) : les mêmes objets, contours allégés, sans chanfrein, vis ni rubis, peu de côtés ---- */
@@ -794,9 +796,8 @@ A.rendre = (o) => {
   if (!pose) return; const dt = Math.max(0, Math.min(0.08, etat.t - tImage)); tImage = etat.t;
   if (etat.mode === 'taille' && etat.taille) { const t = etat.taille; if (t.c < t.ordre.length) { const [k, j] = t.ordre[t.c]; for (const c of cameObjets) if (c.kk === k && c.jj === j && t.i > 0 && t.i !== c.vu) { c.vu = t.i; rafraichir(c); } } }
   animer(dt); placerVolumes(); regler(dt); encrer();
-  const gl = RO.gl, B = RO.metal.BOITES; televerser(o && o.capture);
+  const B = RO.metal.BOITES; televerser(o && o.capture);
   RO.metal.BOITES = lumieres(); try { RO.metal.rendre(cam, { flou: SC.flou === undefined ? 0.8 : SC.flou, eclat: etat.mode === 'taille' ? 0.85 : 1.05, capture: o && o.capture }); } finally { RO.metal.BOITES = B; }
-  if (!texFeuille) { gl.activeTexture(gl.TEXTURE4); texFeuille = gl.getParameter(gl.TEXTURE_BINDING_2D_ARRAY); aRecharger = true; if (texFeuille) { televerser(true); RO.metal.BOITES = lumieres(); try { RO.metal.rendre(cam, { flou: SC.flou === undefined ? 0.8 : SC.flou, capture: o && o.capture }); } finally { RO.metal.BOITES = B; } } }
 };
 
 /* ---- au doigt ---- */
@@ -837,10 +838,10 @@ SC.preparer = () => {
   F = RO.formes; N_ = F.FINIS; F.au_objet = (M, o, fin) => (o.ombre ? silhouette(o.faireObjet, M) : o.faireObjet(M, fin));
   const revenir = !!papier;
   if (!papier) { papier = document.createElement('canvas'); papier.width = papier.height = FT; cx2 = papier.getContext('2d'); petit = document.createElement('canvas'); faireFond(); cx2.drawImage(fond, 0, 0); }
-  pose = true; texFeuille = null; geste = null; choisi = null; // la feuille garde son encre d'une visite à l'autre
+  pose = true; aRecharger = true; geste = null; choisi = null; // la feuille garde son encre d'une visite à l'autre
   if (!A.programme()) A.creer(); else { const f = !revenir && etat.mode === 'dessine' ? etat.phase / etat.K : null; SC.refaire(); if (f !== null) A.aller(f); }
 };
-SC.quitter = () => { if (!pose) return; pose = false; RO.metal.presMax = 11; if (bande) { bande.remove(); bande = null; } if (texFeuille) { const gl = RO.gl, t = texFeuille; RO.image('zodiaque.webp').then((im) => { if (pose) return; const c = document.createElement('canvas'); c.width = c.height = FT; c.getContext('2d').drawImage(im, 0, 0, FT, FT); gl.activeTexture(gl.TEXTURE4); gl.bindTexture(gl.TEXTURE_2D_ARRAY, t); gl.texSubImage3D(gl.TEXTURE_2D_ARRAY, 0, 0, 0, 2, FT, FT, 1, gl.RGBA, gl.UNSIGNED_BYTE, c); gl.generateMipmap(gl.TEXTURE_2D_ARRAY); }); } };
+SC.quitter = () => { if (!pose) return; pose = false; RO.metal.presMax = 11; if (bande) { bande.remove(); bande = null; } if (feuilles) { const gl = RO.gl; feuilles.forEach((q) => gl.deleteTexture(q.t)); feuilles = null; } RO.metal.imPropre = null; };
 /* les gestes, pour la coquille du module ; en attendant, une petite barre */
 A.actions = [
   { id: 'tracer', nom: 'Tracer', faire: () => { etat.outil = 'voir'; A.tracer(); } },

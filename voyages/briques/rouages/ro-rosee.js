@@ -61,9 +61,9 @@ R.surChaine = (s) => { s = mod(s, CH.L); const H = CH.H, r = CH.r, arc = PI * r;
 /* ================= 2. OUTILS DE DESSIN (partagés) ================= */
 const Fu = RO.futiles = RO.futiles || {};
 let gl = null, prog = null, progG = null, copie = null;
-const VS = `layout(location=0)in vec3 aP;layout(location=1)in vec3 aN;layout(location=2)in vec2 aU;uniform mat4 uVP,uM;uniform int uMode;out vec3 vP,vN;out vec2 vU;out vec3 vL;
-void main(){vU=aU;vL=aP;if(uMode==0){vP=aP;vN=vec3(0.);gl_Position=vec4(aP.xy,.999995,1.);return;}vec4 p=uM*vec4(aP,1.);vP=p.xyz;vN=mat3(uM)*aN;gl_Position=uVP*p;}`;
-const COMMUN = `in vec3 vP,vN,vL;in vec2 vU;out vec4 o;uniform vec3 uO,uAv,uCle,uCleC,uAmb,uSol;uniform vec2 uFo;uniform float uAube,uT;
+const VS = (RO.metal ? RO.metal.INVITE_VS : '') + `uniform mat4 uIV;layout(location=0)in vec3 aP;layout(location=1)in vec3 aN;layout(location=2)in vec2 aU;uniform mat4 uVP,uM;uniform int uMode;out vec3 vP,vN;out vec2 vU;out vec3 vL;
+void main(){vU=aU;vL=aP;if(uMode==0){vP=aP;vN=vec3(0.);gl_Position=vec4(aP.xy,.999995,1.);vec4 w=uIV*vec4(aP.xy,1.,1.);vA=(uVPa*vec4(w.xyz/w.w,1.)).xyw;return;}vec4 p=uM*vec4(aP,1.);vP=p.xyz;vN=mat3(uM)*aN;gl_Position=uVP*p;vA=(uVPa*(uMa*vec4(aP,1.))).xyw;}`;
+const COMMUN = (RO.metal ? RO.metal.INVITE_FS : '') + `in vec3 vP,vN,vL;in vec2 vU;layout(location=0)out vec4 o;uniform int uMode;uniform vec3 uO,uAv,uCle,uCleC,uAmb,uSol;uniform vec2 uFo;uniform float uAube,uT;
 float h(vec3 p){return fract(sin(dot(p,vec3(12.9898,78.233,37.719)))*43758.5453);}
 float br(vec3 p){vec3 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(mix(h(i),h(i+vec3(1,0,0)),f.x),mix(h(i+vec3(0,1,0)),h(i+vec3(1,1,0)),f.x),f.y),mix(mix(h(i+vec3(0,0,1)),h(i+vec3(1,0,1)),f.x),mix(h(i+vec3(0,1,1)),h(i+vec3(1,1,1)),f.x),f.y),f.z);}
 /* le ciel : nuit bleue, étoiles, puis aube rose au ras de l'horizon */
@@ -71,8 +71,8 @@ vec3 ciel(vec3 d){float y=d.y;vec3 nuit=mix(vec3(.007,.019,.066),vec3(.0016,.004
  vec2 q=vec2(atan(d.x,-d.z),asin(clamp(y,-1.,1.)))*95.;vec2 i=floor(q),f=fract(q)-.5;float a=h(vec3(i,1.)),b=h(vec3(i,2.)),e=h(vec3(i,3.));float r=length(f-vec2(a-.5,b-.5)*.7);if(e>.88)c+=mix(vec3(.6,.75,1.3),vec3(1.3,1.,.7),a)*smoothstep(.115,.03,r)*(.35+pow(h(vec3(i,4.)),3.)*7.)*(1.-smoothstep(.1,.8,uAube))*(.8+.2*sin(uT*2.+a*40.));return c;}
 vec4 sortie(vec3 c,float a,bool fondu){float zz=dot(vP-uO,uAv),k=(zz-uFo.x)/max(zz,1e-3);k=clamp(sign(k)*max(0.,abs(k)-.10)*uFo.y,-1.,1.);return vec4(c/(1.+max(c.r,max(c.g,c.b))),fondu?a:k);}
 `;
-const FS = COMMUN + `uniform int uMode;uniform mat4 uIV;uniform vec4 uC,uG;uniform sampler2D uTx;uniform float uFl;
-void main(){
+const FS = COMMUN + `uniform mat4 uIV;uniform vec4 uC,uG;uniform sampler2D uTx;uniform float uFl;
+void main(){mv=mouvement(vA,uId,uMode==0?5.9e4:dot(vP-uO,uAv));
 if(uMode==0){vec4 p=uIV*vec4(vP.xy,1.,1.);vec3 d=normalize(p.xyz/p.w-uO);vec3 c=vec3(.0016,.0019,.0032);
  /* la grande verrière au fond : on voit le ciel entre ses plombs */
  float t=(uG.x-uO.z)/min(d.z,-1e-4);if(d.z<0.&&uG.w>.5){vec2 w=uO.xy+d.xy*t;float L=uG.y,H=uG.z;float dedans=step(abs(w.x),L)*step(w.y,H+sqrt(max(0.,1.-w.x*w.x/(L*L)))*L*.55)*step(-60.,w.y);
@@ -106,7 +106,7 @@ o=sortie(c,a,f);}`;
 const FS_GOUTTE = COMMUN + `uniform mat4 uVP;uniform vec4 uG;uniform sampler2D uTx,uLo;uniform vec3 uLr;uniform float uLt,uOk;
 /* la machine, renversée dans la boule comme dans un objectif : le haut de la goutte montre le bas, la gauche montre la droite */
 vec3 image(vec2 n){float r2=dot(n,n);vec2 m=.5-n*vec2(uLt/uLr.x,uLt)*(.82+.62*r2*r2);vec3 t=texture(uLo,m).rgb;t=t*t;t=t/(1.04-.78*min(t,vec3(.98)))*.72;float bord=smoothstep(.0,.04,min(min(m.x,1.-m.x),min(m.y,1.-m.y)));return mix(vec3(.01,.012,.02),t,bord);}
-void main(){vec3 E=normalize(uO-vP),N=normalize(vN);if(dot(N,E)<0.)N=normalize(N-E*dot(N,E)*2.);float nv=max(dot(N,E),0.);
+void main(){mv=mouvement(vA,uId,uMode==0?5.9e4:dot(vP-uO,uAv));vec3 E=normalize(uO-vP),N=normalize(vN);if(dot(N,E)<0.)N=normalize(N-E*dot(N,E)*2.);float nv=max(dot(N,E),0.);
  vec3 d1=refract(-E,N,.75);vec3 r=vP-uG.xyz;float t=max(0.,-2.*dot(d1,r));vec3 q=vP+d1*t;vec3 n2=normalize(q-uG.xyz);vec3 d2=refract(d1,-n2,1.333);if(dot(d2,d2)<.01)d2=reflect(d1,-n2);
  vec3 dr=normalize(cross(-E,vec3(0.,1.,0.))),ha=cross(dr,-E);vec2 n=vec2(dot(N,dr),dot(N,ha));
  vec3 c=(uOk>.5?image(n):ciel(normalize(d2))*1.3+vec3(.004,.006,.012))*vec3(.92,.98,1.03);
@@ -131,24 +131,24 @@ const VPm = RO.m4 && RO.m4.neuf(), PPm = RO.m4 && RO.m4.neuf(), VVm = RO.m4 && R
 Fu.V = V; Fu.hasard = hasard; Fu.borne = borne; Fu.lisse = lisse; Fu.mel = mel; Fu.mod = mod;
 /* le dessin en cours : posé par la scène, appelé juste avant que le métal ne résolve son image (avant la profondeur de champ) */
 let enCours = null;
-if (RO.resoudre) { const r0 = RO.resoudre; RO.resoudre = (g, c) => { if (enCours && c.fm) dessiner(g, c); r0(g, c); }; }
+if (RO.resoudre) { const r0 = RO.resoudre; RO.resoudre = (g, c) => { if (enCours && (c.fm || c.rz)) dessiner(g, c); r0(g, c); }; }
 const dessiner = (g, cible) => { const { cam, f, lum } = enCours, sc = RO.metal.scene, bo = sc.boite, E = cam.oeil, W = cam.vise, dist = Math.hypot(E[0] - W[0], E[1] - W[1], E[2] - W[2]), av = V.n(V.sub(W, E));
-  RO.m4.perspective(PPm, cam.fov || 0.6, RO.l / RO.h, Math.max(0.5, dist * 0.02), dist + ((bo[5] - bo[2]) + sc.rayon) * 3 + 200); RO.m4.regarder(VVm, E[0], E[1], E[2], W[0], W[1], W[2], 0, 1, 0); RO.m4.mul(VPm, PPm, VVm); RO.m4.inverse(IVm, VPm);
+  RO.m4.perspective(PPm, cam.fov || 0.6, RO.l / RO.h, Math.max(0.5, dist * 0.02), dist + ((bo[5] - bo[2]) + sc.rayon) * 3 + 200); RO.metal.decaler(PPm); const I = RO.metal.invites; RO.m4.regarder(VVm, E[0], E[1], E[2], W[0], W[1], W[2], 0, 1, 0); RO.m4.mul(VPm, PPm, VVm); RO.m4.inverse(IVm, VPm);
   const net = cam.net || dist, fo0 = (cam.ouverture === undefined ? 1 : cam.ouverture) * 0.72 * Math.min(1, Math.pow(300 / net, 1.7));
   const commun = (p) => { gl.useProgram(p.p); const u = p.u; gl.uniformMatrix4fv(u.uVP, false, VPm); gl.uniform3fv(u.uO, E); gl.uniform3fv(u.uAv, av); gl.uniform2f(u.uFo, net, fo0 < 0.05 ? 0 : fo0); gl.uniform3fv(u.uCle, lum.cle); gl.uniform3fv(u.uCleC, lum.cleC); gl.uniform3fv(u.uAmb, lum.amb); gl.uniform3fv(u.uSol, lum.sol || [0, 0, 0]); gl.uniform1f(u.uAube, lum.aube); gl.uniform1f(u.uT, lum.t); };
-  commun(prog); const u = prog.u; gl.uniformMatrix4fv(u.uIV, false, IVm); gl.uniform1f(u.uFl, fo0 < 0.05 || net > 700 ? 0 : Math.min(0.22, fo0 * 0.35)); gl.uniform1i(u.uTx, 0);
+  commun(prog); I.debut(prog); const u = prog.u; gl.uniformMatrix4fv(u.uIV, false, IVm); gl.uniform1f(u.uFl, fo0 < 0.05 || net > 700 ? 0 : Math.min(0.22, fo0 * 0.35)); gl.uniform1i(u.uTx, 0);
   gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); gl.depthMask(true); gl.disable(gl.CULL_FACE); gl.disable(gl.BLEND);
   const D = { cible, l: cible.l, h: cible.h, VP: VPm, E, av, droite: V.n(V.x(av, [0, 1, 0])), haut: null,
-    tracer(m, mode, mat, coul, gg, tex) { gl.uniform1i(u.uMode, mode); gl.uniformMatrix4fv(u.uM, false, mat || Fu.id); gl.uniform4fv(u.uC, coul || [1, 1, 1, 1]); gl.uniform4fv(u.uG, gg || [0, 0, 0, 0]); if (tex) { gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, tex); } gl.bindVertexArray(m.vao); gl.drawElements(gl.TRIANGLES, m.n, gl.UNSIGNED_INT, 0); },
-    fondu(oui, addi) { if (oui) { gl.enable(gl.BLEND); gl.blendFuncSeparate(gl.SRC_ALPHA, addi ? gl.ONE : gl.ONE_MINUS_SRC_ALPHA, gl.ZERO, gl.ONE); gl.depthMask(false); } else { gl.disable(gl.BLEND); gl.depthMask(true); } },
+    tracer(m, mode, mat, coul, gg, tex) { gl.uniform1i(u.uMode, mode); gl.uniformMatrix4fv(u.uM, false, mat || Fu.id); gl.uniform4fv(u.uC, coul || [1, 1, 1, 1]); gl.uniform4fv(u.uG, gg || [0, 0, 0, 0]); if (tex) { gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, tex); } I.place(prog, mat || Fu.id, m); gl.bindVertexArray(m.vao); gl.drawElements(gl.TRIANGLES, m.n, gl.UNSIGNED_INT, 0); },
+    fondu(oui, addi) { I.fondre(!!oui); if (oui) { gl.enable(gl.BLEND); gl.blendFuncSeparate(gl.SRC_ALPHA, addi ? gl.ONE : gl.ONE_MINUS_SRC_ALPHA, gl.ZERO, gl.ONE); gl.depthMask(false); } else { gl.disable(gl.BLEND); gl.depthMask(true); } },
     /* une lueur, face à l'œil */
     lueur(p, rx, ry, coul, grain) { const d = V.n(V.sub(E, p)), r = V.n(V.x([0, 1, 0], d)), h = V.x(d, r); this.tracer(Fu.quad, 5, Fu.mat(V.k(r, rx), V.k(h, ry), d, p), coul, [grain || 0, 0, 0, 0]); },
     ciel(g0) { gl.depthMask(false); this.tracer(Fu.plein, 0, null, null, g0); gl.depthMask(true); },
     /* copie de ce qui est déjà peint, pour voir au travers */
-    copier() { if (!copie || copie.l !== cible.l || copie.h !== cible.h) { if (copie) RO.jeter(gl, copie); copie = RO.cible(gl, cible.l, cible.h); } gl.bindFramebuffer(gl.READ_FRAMEBUFFER, cible.fm); gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, copie.f); gl.blitFramebuffer(0, 0, cible.l, cible.h, 0, 0, cible.l, cible.h, gl.COLOR_BUFFER_BIT, gl.NEAREST); gl.bindFramebuffer(gl.FRAMEBUFFER, cible.fm); return copie.t; },
-    goutte(m, centre, rayon, lentille) { const t = this.copier(); commun(progG); const v = progG.u; gl.uniformMatrix4fv(v.uM, false, Fu.id); gl.uniform1i(v.uMode, 1); gl.uniform4f(v.uG, centre[0], centre[1], centre[2], rayon); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, t); gl.uniform1i(v.uTx, 0); gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, lentille && lentille.pret ? lentille.t : t); gl.uniform1i(v.uLo, 1); gl.uniform1f(v.uOk, lentille && lentille.pret ? 1 : 0); if (lentille) { gl.uniform3fv(v.uLr, lentille.r); gl.uniform1f(v.uLt, lentille.tan); }
-      gl.bindVertexArray(m.vao); gl.drawElements(gl.TRIANGLES, m.n, gl.UNSIGNED_INT, 0); gl.activeTexture(gl.TEXTURE0); commun(prog); } };
-  D.haut = V.x(D.droite, av); f(D); gl.depthMask(true); gl.disable(gl.BLEND); gl.bindVertexArray(null); };
+    copier() { if (!copie || copie.l !== cible.l || copie.h !== cible.h) { if (copie) RO.jeter(gl, copie); copie = RO.cible(gl, cible.l, cible.h); } const f = cible.fm || cible.f; gl.bindFramebuffer(gl.READ_FRAMEBUFFER, f); gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, copie.f); gl.blitFramebuffer(0, 0, cible.l, cible.h, 0, 0, cible.l, cible.h, gl.COLOR_BUFFER_BIT, gl.NEAREST); gl.bindFramebuffer(gl.FRAMEBUFFER, f); return copie.t; },
+    goutte(m, centre, rayon, lentille) { const t = this.copier(); commun(progG); I.regler(progG); const v = progG.u; gl.uniformMatrix4fv(v.uM, false, Fu.id); gl.uniform1i(v.uMode, 1); gl.uniform4f(v.uG, centre[0], centre[1], centre[2], rayon); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, t); gl.uniform1i(v.uTx, 0); gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, lentille && lentille.pret ? lentille.t : t); gl.uniform1i(v.uLo, 1); gl.uniform1f(v.uOk, lentille && lentille.pret ? 1 : 0); if (lentille) { gl.uniform3fv(v.uLr, lentille.r); gl.uniform1f(v.uLt, lentille.tan); }
+      I.place(progG, Fu.id, m); gl.bindVertexArray(m.vao); gl.drawElements(gl.TRIANGLES, m.n, gl.UNSIGNED_INT, 0); gl.activeTexture(gl.TEXTURE0); commun(prog); } };
+  D.haut = V.x(D.droite, av); f(D); gl.depthMask(true); gl.disable(gl.BLEND); I.fondre(false); gl.bindVertexArray(null); };
 /* rendre : la caméra, ce qu'on ajoute au métal, les lumières */
 Fu.rendre = (cam, f, lum, o) => { enCours = { cam, f, lum }; try { RO.metal.rendre(cam, o); } finally { enCours = null; } };
 /* le studio prêté : on change les couleurs des lampes, on les rend en partant */
@@ -347,7 +347,7 @@ const photographier = (lum) => { const G = S.goutte; if (!G) return;
   if (!lentille) { lentille = { t: gl.createTexture(), pret: false, r: [1.6, 0, 0], tan: 0.52 }; }
   const but = [0, 340, -30], p = V.add(but, V.k(V.n(V.sub([G.o[0], 300, G.o[2] + 300], but)), 640)), c = { oeil: p, vise: but, fov: 0.98, net: 640, ouverture: 0, zone: cam.zone, echelle: cam.echelle, studio: cam.studio };
   const e0 = RO.metal.scene.liste.map((e) => [e.niv, e.f]), seuil = RO.metal.scene.seuil;
-  Fu.rendre(c, dessinA(false), lum, { flou: 0, eclat: S.eclat * 1.15 });
+  Fu.rendre(c, dessinA(false), lum, { aPart: true, flou: 0, eclat: S.eclat * 1.15 });
   RO.metal.scene.liste.forEach((e, i) => { e.niv = e0[i][0]; e.f = e0[i][1]; }); RO.metal.scene.seuil = seuil;
   gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, lentille.t); gl.copyTexImage2D(gl.TEXTURE_2D, 0, gl.RGB8, 0, 0, RO.l, RO.h, 0); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
   const asp = RO.l / RO.h; Object.assign(lentille, { r: [asp, 0, 0], tan: 0.52, pret: true, age: 0, t0: S.t }); };

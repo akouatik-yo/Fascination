@@ -53,17 +53,19 @@ RO.m4 = {
 /* ---- images et WebGL ---- */
 RO.image = (nom) => new Promise((ok, non) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => non(new Error('image ' + nom));
   i.src = (typeof window !== 'undefined' && window.RO_DONNEES && window.RO_DONNEES['images/' + nom]) || 'images/' + nom; });
-RO.programme = (gl, vs, fs, nom) => {
-  const p = gl.createProgram();
+/* lancer : compile sans attendre (plusieurs à la fois) ; la fonction rendue lit le résultat. programme : les deux d'un coup */
+RO.programme = (gl, vs, fs, nom) => RO.lancer(gl, vs, fs, nom)();
+RO.lancer = (gl, vs, fs, nom) => {
+  const p = gl.createProgram(), ss = [];
   for (const [t, s] of [[gl.VERTEX_SHADER, vs], [gl.FRAGMENT_SHADER, fs]]) {
-    const o = gl.createShader(t); gl.shaderSource(o, '#version 300 es\nprecision highp float;precision highp int;precision highp sampler2DArray;precision highp samplerCubeShadow;precision highp sampler2DShadow;\n' + s); gl.compileShader(o);
-    if (!gl.getShaderParameter(o, gl.COMPILE_STATUS)) throw new Error((nom || '') + ' ' + gl.getShaderInfoLog(o));
-    gl.attachShader(p, o); }
-  gl.linkProgram(p); if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error((nom || '') + ' ' + gl.getProgramInfoLog(p));
+    const o = gl.createShader(t); gl.shaderSource(o, '#version 300 es\nprecision highp float;precision highp int;precision highp sampler2DArray;precision highp samplerCubeShadow;precision highp sampler2DShadow;\n' + s); gl.compileShader(o); gl.attachShader(p, o); ss.push(o); }
+  gl.linkProgram(p); return () => { if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error((nom || '') + ' ' + gl.getProgramInfoLog(p) + ss.map((o) => gl.getShaderInfoLog(o) || '').join(' ')); ss.forEach((o) => gl.deleteShader(o));
   const u = {}, n = gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS);
   for (let i = 0; i < n; i++) { const a = gl.getActiveUniform(p, i); u[a.name.replace('[0]', '')] = gl.getUniformLocation(p, a.name); }
-  return { p, u };
+  return { p, u }; };
 };
+/* un nuanceur rarement utile n'est compilé qu'à la première demande */
+RO.paresseux = (P, nom, f) => Object.defineProperty(P, nom, { configurable: true, get() { const p = f(); Object.defineProperty(P, nom, { value: p, writable: true, configurable: true }); return p; } });
 RO.texture = (gl, img, o) => { o = o || {}; const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t);
   gl.texImage2D(gl.TEXTURE_2D, 0, o.srgb ? gl.SRGB8_ALROA8 : gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, img); gl.generateMipmap(gl.TEXTURE_2D);
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); const w = o.repete ? gl.REPEAT : gl.CLAMP_TO_EDGE; gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, w); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, w);
@@ -76,13 +78,14 @@ RO.cible = (gl, l, h, o) => { o = o || {}; const c = { l, h, f: gl.createFramebu
   if (o.prof) { c.z = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, c.z); gl.texStorage2D(gl.TEXTURE_2D, 1, gl.DEPTH_COMPONENT24, l, h);
     for (const k of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER]) gl.texParameteri(gl.TEXTURE_2D, k, gl.NEAREST); for (const k of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T]) gl.texParameteri(gl.TEXTURE_2D, k, gl.CLAMP_TO_EDGE);
     gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.TEXTURE_2D, c.z, 0); }
+  if (o.profonde) { c.rz = gl.createRenderbuffer(); gl.bindRenderbuffer(gl.RENDERBUFFER, c.rz); gl.renderbufferStorage(gl.RENDERBUFFER, gl.DEPTH_COMPONENT24, l, h); gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, c.rz); }
   if (o.ech > 1) { c.fm = gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, c.fm); c.rc = gl.createRenderbuffer(); c.rz = gl.createRenderbuffer();
     gl.bindRenderbuffer(gl.RENDERBUFFER, c.rc); gl.renderbufferStorageMultisample(gl.RENDERBUFFER, o.ech, o.format || gl.RGBA16F, l, h); gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.RENDERBUFFER, c.rc);
     gl.bindRenderbuffer(gl.RENDERBUFFER, c.rz); gl.renderbufferStorageMultisample(gl.RENDERBUFFER, o.ech, gl.DEPTH_COMPONENT24, l, h); gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, c.rz); }
   gl.bindFramebuffer(gl.FRAMEBUFFER, null); return c; };
 RO.resoudre = (gl, c) => { if (!c.fm) return; gl.bindFramebuffer(gl.READ_FRAMEBUFFER, c.fm); gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, c.f);
   gl.blitFramebuffer(0, 0, c.l, c.h, 0, 0, c.l, c.h, gl.COLOR_BUFFER_BIT, gl.NEAREST); if (c.z) gl.blitFramebuffer(0, 0, c.l, c.h, 0, 0, c.l, c.h, gl.DEPTH_BUFFER_BIT, gl.NEAREST); };
-RO.jeter = (gl, c) => { if (!c) return; gl.deleteFramebuffer(c.f); gl.deleteTexture(c.t); if (c.z) gl.deleteTexture(c.z); if (c.fm) { gl.deleteFramebuffer(c.fm); gl.deleteRenderbuffer(c.rc); gl.deleteRenderbuffer(c.rz); } };
+RO.jeter = (gl, c) => { if (!c) return; gl.deleteFramebuffer(c.f); gl.deleteTexture(c.t); if (c.z) gl.deleteTexture(c.z); if (c.fm) { gl.deleteFramebuffer(c.fm); gl.deleteRenderbuffer(c.rc); } if (c.rz) gl.deleteRenderbuffer(c.rz); };
 RO.VS_PLEIN = 'out vec2 v;void main(){v=vec2((gl_VertexID<<1)&2,gl_VertexID&2);gl_Position=vec4(v*2.-1.,0.,1.);}'; // triangle plein écran : drawArrays(TRIANGLES,0,3) avec RO.vaoVide
 /* ---- démarrage, tailles, boucle ---- */
 const attentes = []; RO.preparer = (f) => attentes.push(f); // f(gl) peut être asynchrone ; exécutées dans l'ordre des fichiers
@@ -98,16 +101,16 @@ RO.demarrer = async (toile, o) => { o = o || {}; RO.toile = toile;
   RO.pret = true; RO.dire('pret'); if (!o.capture) requestAnimationFrame(tour); };
 const taille = () => { const c = RO.toile, d = Math.min(window.devicePixelRatio || 1, 1.5); RO.dpr = d; RO.lp = c.clientWidth || innerWidth; RO.hp = c.clientHeight || innerHeight;
   const l = Math.max(2, Math.round(RO.lp * d)), h = Math.max(2, Math.round(RO.hp * d)); if (c.width !== l || c.height !== h) { c.width = l; c.height = h; } RO.l = l; RO.h = h; RO.dire('taille'); }
-/* La finesse (0,5 à 1) est le rapport des cibles 3D à l'écran. Elle est jugée AU TEMPS, toutes les 1,2 s, pour tenir 30 images par seconde :
+/* La finesse (0,42 à 0,85) est le rapport du calcul à l'écran ; la remontée temporelle (ro-temps.js) rend le reste. Elle est jugée AU TEMPS, toutes les 1,2 s, pour tenir 30 images par seconde :
    d'un seul coup à la bonne valeur quand ça traîne, prudemment vers le haut quand il y a de la marge ; une montée reperdue double l'attente. La valeur tenue est gardée pour la visite suivante. */
-let avant = 0, reste = 0; const PAS = 1 / 60, J = { t: 0, n: 0, bon: 0, attente: 12, montee: -1e9, passe: 0 }, CLE = 'ro-finesse';
+let avant = 0, reste = 0; const PAS = 1 / 60, J = { t: 0, n: 0, bon: 0, attente: 12, montee: -1e9, passe: 0 }, CLE = 'ro-finesse-4';
 let tenues = {}; try { tenues = JSON.parse(localStorage.getItem(CLE)) || {}; } catch (_) {} // une valeur par machine : elles ne coûtent pas la même chose
 const retenir = () => { tenues[RO.vue] = +RO.finesse.toFixed(2); try { localStorage.setItem(CLE, JSON.stringify(tenues)); } catch (_) {} };
-const tenue = (v) => { const f = tenues[v]; return f >= 0.5 && f <= 1 ? f : 0; };
-RO.finesseDepart = () => tenue('horloge') || (navigator.maxTouchPoints > 0 ? 0.75 : 1);
+const tenue = (v) => { const f = tenues[v]; return f >= 0.4 && f <= 1 ? f : 0; };
+RO.finesseDepart = () => tenue('horloge') || (navigator.maxTouchPoints > 0 ? 0.55 : 0.8);
 RO.menager = () => { J.t = J.n = 0; J.passe = 0.6; }; // après un changement de vue ou de taille : la première demi-seconde ne compte pas
 const juger = (dt) => { if (RO.fixe) return; if (J.passe > 0) { J.passe -= dt; return; } J.t += dt; J.n++; J.bon += dt; if (J.t < 1.2) return; const ms = J.t / J.n * 1000; J.t = J.n = 0; RO.ms = ms;
-  let f = RO.finesse; if (ms > 36 && f > 0.501) { f = Math.max(0.5, f * Math.max(0.7, Math.sqrt(31 / ms))); if (J.bon < 40 && performance.now() - J.montee < 40000) J.attente = Math.min(120, J.attente * 2); J.bon = 0; } else if (ms < 24 && f < 0.999 && J.bon > J.attente) { f = Math.min(1, f + 0.08); J.bon = 0; J.montee = performance.now(); } else return;
+  const bas = RO.finesseMin || 0.5, haut = RO.finesseMax || 1; let f = RO.finesse; if (ms > 36 && f > bas + 0.001) { f = Math.max(bas, f * Math.max(0.7, Math.sqrt(31 / ms))); if (J.bon < 40 && performance.now() - J.montee < 40000) J.attente = Math.min(120, J.attente * 2); J.bon = 0; } else if (ms < 24 && f < haut - 0.001 && J.bon > J.attente) { f = Math.min(haut, f + 0.08); J.bon = 0; J.montee = performance.now(); } else return;
   RO.finesse = f; J.passe = 0.4; retenir(); RO.dire('taille'); };
 const tour = (ms) => { requestAnimationFrame(tour); const brut = (ms - avant) / 1000, dt = Math.min(0.1, brut); avant = ms; if (RO.pause || document.hidden) return;
   if (RO.vue !== J.vue) { J.vue = RO.vue; if (!RO.fixe && tenue(RO.vue)) RO.finesse = tenue(RO.vue); J.bon = 0; RO.menager(); } if (brut < 0.5) juger(brut); else RO.menager();

@@ -37,3 +37,6 @@ La scène est calculée à 0,42–0,85 de l'écran (départ 0,55 au tactile), d�
 - Cartes d'ombre et de hauteurs : pas refaites si rien n'a bougé.
 - Limites connues : stries adoucies sur ce qui tourne vite ; petits éclats au bord des dents rapides ; perlage un peu moins gravé qu'en pleine définition.
 - Vitesse sur tablette : à mesurer (banc 3).
+
+## Fluidité v12 (28/12)
+Flou de profondeur seulement s'il se verrait (`cocMax`) ; pièces noyées dans le flou : métal sans stries (`RO.vif.P.court`) ; Effeuilleuse : bruit lu dans un volume ; cage du tourbillon sans flou (il revient en vue éclatée). Gains NON mesurés sur tablette (page de mesure 4). Élimination des dos essayée et écartée : le boîtier de la montre n'est pas orienté partout.

@@ -90,7 +90,11 @@ uv+=vS.x*vec2(.37,.61);bool raye=fi==9||(fi>=1&&fi<=5);
 N=N+dN;
 #else
 {float gw=max(abs(dFdx(w)),abs(dFdy(w)))*PX;f1 lg=log2(gw*620.+1e-6),oc0=-clamp(lg,-6.,1.3),of=floor(oc0),fo=oc0-of,tu=raye?0.:3.,xl=max(0.,lg-1.3),e0=exp2(of);f2 kx=max(vec2(1.),floor(exp2(vec2(of,of+1.)*.55)+.5));
+#ifdef COURT
+ f1 s=0.;/* pièce noyée dans le flou : ses stries y sont perdues */
+#else
  f1 s=mix(textureLod(uTu,vec3(uv*vec2(kx.x,e0)+of*.37,tu),xl).r,textureLod(uTu,vec3(uv*vec2(kx.y,e0*2.)+(of+1.)*.37,tu),max(0.,.73-fo)+xl).r,fo)-.5;s=raye?s*3.4+(textureLod(uTu,vec3((vL.xy*.022+vL.zz*.02)*(raye?e0:1.),3.),xl).r-.5)*1.5:s*1.4;s=clamp(s,-1.,1.)*(1.-.7*smoothstep(.7,2.6,px));strie=s;
+#endif
  f3 vi=textureLod(uTu,vec3(vL.xy*${(1 / 150).toFixed(6)}+vS.x*.7+vL.z*.01,1.),1.5).rgb;f2 on=textureLod(uTu,vec3(vL.xy*${(1 / 210).toFixed(6)}+vS.x*1.3+vL.z*.013,1.),4.2).rg;
  N=N+dN+(vX*(on.r-.13)+vY*(on.g-.075)*1.6)*(ac?.16:.34)+B*(s*(fi==0?.01:.12-.072*max(0.,us)));
  f1 ta=clamp((vi.r-.12)*2.6,0.,1.);F0*=(1.+((ma==4?.35:.8)*(.22*ta-.14)))*(1.+s*(fi==0?.06:.34));ay*=1.3-.3*ta;ax*=1.5-.5*ta;
@@ -111,7 +115,12 @@ f3 pc=H((vP-uSt.xyz)/uSt.w);f1 oc=1.,br=0.;
 #endif
 f1 om=smoothstep(-.12,.22,dot(Ng,uLd));
 #ifndef SANS_OMBRE
-if(om>0.){vec3 s=mat3(uVL)*(vP+Ng*(uTx*1.6))*.5+uVL[3].xyz*.5+.5;f2 bo=abs(s.xy-.5);if(max(bo.x,bo.y)<.498){s.z-=.0008;vec2 e=vec2(1.9,.76)/uOt;om*=.25*(texture(uOm,s+vec3(e,0.))+texture(uOm,s+vec3(-e.y,e.x,0.))+texture(uOm,s-vec3(e,0.))+texture(uOm,s+vec3(e.y,-e.x,0.)));}}
+if(om>0.){vec3 s=mat3(uVL)*(vP+Ng*(uTx*1.6))*.5+uVL[3].xyz*.5+.5;f2 bo=abs(s.xy-.5);if(max(bo.x,bo.y)<.498){s.z-=.0008;vec2 e=vec2(1.9,.76)/uOt;
+#ifdef COURT
+om*=texture(uOm,s);}}
+#else
+om*=.25*(texture(uOm,s+vec3(e,0.))+texture(uOm,s+vec3(-e.y,e.x,0.))+texture(uOm,s-vec3(e,0.))+texture(uOm,s+vec3(e.y,-e.x,0.)));}}
+#endif
 #endif
 f1 nl=max(0.,dot(N,uLd));
 f1 pf=clamp((uHz.x+1./uHz.y-vP.z)/(uE*.8),0.,1.),fa=1.-.67*smoothstep(.25,1.3,length(pc.xy-vec2(-.22,.16))),kp=fa*(1.-.42*pf);f3 cle=uBl[0]*(.36*kp);
@@ -183,5 +192,5 @@ V.preparer = (gl, X) => { const S = X.SOURCES, F = S.FS_METAL, coupe = (a, b) =>
   for (const [n, f] of [['metal', () => RO.programme(gl, vs, m + src, 'métal vif')], ['autre', () => RO.programme(gl, vs, src, 'émail vif')], ['compo', () => RO.programme(gl, RO.VS_PLEIN, FS_COMPO(S.DEC), 'compo')], ['net', () => RO.programme(gl, RO.VS_PLEIN, FS_NET, 'net')]]) RO.paresseux(P, n, f);
   /* essais : le même métal, une partie en moins (SANS_OMBRE, SANS_OCCLUSION, SANS_STRIES, SANS_LAMPE, SANS_TABLE, PLAT) */
   const variantes = {}; V.variante = (d) => variantes[d] || (variantes[d] = (() => { const [a, b] = deux('#define ' + d + '\n'); return { metalT: a(), autreT: b() }; })());
-  if (globalThis.TEMPS) { const [a, b] = deux(''), c = RO.lancer(gl, RO.VS_PLEIN, t + FS_COMPO(S.DEC), 'compo, temps'), e = RO.lancer(gl, RO.VS_PLEIN, FS_POLI, 'poli'); return () => { P.metalT = a(); P.autreT = b(); P.compoT = c(); P.poli = e(); }; } return () => {}; };
+  if (globalThis.TEMPS) { const [a, b] = deux(''), c = RO.lancer(gl, RO.VS_PLEIN, t + FS_COMPO(S.DEC), 'compo, temps'), k = RO.lancer(gl, t + vs, t + m + '#define COURT\n' + src, 'métal vif, court'), e = RO.lancer(gl, RO.VS_PLEIN, FS_POLI, 'poli'); return () => { P.metalT = a(); P.autreT = b(); P.compoT = c(); P.poli = e(); P.court = k(); }; } return () => {}; };
 }

@@ -2,9 +2,10 @@
      VOYAGES_WWW=/dossier node verif-essais.mjs blanc 1 2 …      chaque étape est ouverte, sans attendre ni jouer les gestes : tous les boutons existent-ils ?
      VOYAGES_WWW=/dossier node verif-essais.mjs jouer 3 [allure]  un parcours entier (allure 0.5 : temps de mesure divisés par deux) ; SORTIE=/dossier garde l'export
      VOYAGES_WWW=/dossier node verif-essais.mjs pannes            gel, page morte, rechargement, pause, arrêt
+     VOYAGES_WWW=/dossier node verif-essais.mjs purge             base remplie comme une version 11, puis ouverture : ce qui est effacé et ce qui reste, clé par clé ; second lancement
      VOYAGES_WWW=/dossier node verif-essais.mjs natif 7 9         avec un faux pont Android (vrais touchers par CDP, au-dessus de l'iframe) : le robot ne touche
                                                                   jamais son bandeau, un vrai doigt l'atteint toujours (ECRAN=944x423, le téléphone)
-   ECRAN=390x844 : autre écran ; DENSITE=1 : densité de pixels (0.5 par défaut, 0.3 à blanc) ; QUESTIONS=1 : les cartes sont posées et reçoivent une réponse. Rendu logiciel : les cadences ne valent rien ici. */
+   MINUTES=14 : la limite des parcours est levée (rendu logiciel, chargements lents) · ECRAN=390x844 : autre écran ; DENSITE=1 : densité de pixels (0.5 par défaut, 0.3 à blanc) ; QUESTIONS=1 : les cartes sont posées et reçoivent une réponse. Rendu logiciel : les cadences ne valent rien ici. */
 import { createRequire } from 'node:module';
 import { execSync } from 'node:child_process';
 import path from 'node:path';
@@ -15,7 +16,7 @@ if (!WWW || !fs.existsSync(path.join(WWW, 'modules/journal/essais.js'))) { conso
 const [quoi = 'blanc', ...reste] = process.argv.slice(2), attendre = (ms) => new Promise((r) => setTimeout(r, ms));
 const b = await pw.chromium.launch({ args: ['--allow-file-access-from-files', '--autoplay-policy=no-user-gesture-required'] });
 const URL0 = 'file://' + path.join(WWW, 'index.html');
-async function ouvrir() { const c = await b.newContext({ viewport: { width: L, height: H }, screen: { width: L, height: H }, deviceScaleFactor: Number(process.env.DENSITE || (quoi === 'blanc' ? 0.3 : 0.5)), hasTouch: true, acceptDownloads: true }), p = await c.newPage(); p.on('pageerror', (e) => { if (/essais|journal/.test(String(e.stack))) console.log('  ! erreur du robot', String(e.stack).slice(0, 300)); }); await p.goto(URL0); await p.waitForFunction(() => window.__VJ && window.BT && document.body.classList.contains('pret'), null, { timeout: 60000, polling: 500 }); return p; }
+async function ouvrir() { const c = await b.newContext({ viewport: { width: L, height: H }, screen: { width: L, height: H }, deviceScaleFactor: Number(process.env.DENSITE || (quoi === 'blanc' ? 0.3 : 0.5)), hasTouch: true, acceptDownloads: true }), p = await c.newPage(); if (process.env.MINUTES) await c.addInitScript((m) => { let v; Object.defineProperty(window, 'VOYAGES_PARCOURS', { get: () => v, set(x) { x.forEach((q) => { q.minutes = m; }); v = x; } }); }, Number(process.env.MINUTES)); p.on('pageerror', (e) => { if (/essais|journal/.test(String(e.stack))) console.log('  ! erreur du robot', String(e.stack).slice(0, 300)); }); await p.goto(URL0); await p.waitForFunction(() => window.__VJ && window.BT && document.body.classList.contains('pret'), null, { timeout: 60000, polling: 500 }); return p; }
 const lancer = async (p, n, o) => { await p.evaluate(() => { for (const s of document.querySelectorAll('nothing')) s.remove(); return new Promise((ok) => { const f = document.createElement('script'); f.src = 'modules/journal/essais-parcours.js'; f.onload = () => { const g = document.createElement('script'); g.src = 'modules/journal/essais-questions.js'; g.onload = () => { const h = document.createElement('script'); h.src = 'modules/journal/essais.js'; h.onload = ok; document.head.appendChild(h); }; document.head.appendChild(g); }; document.head.appendChild(f); }); }); p.evaluate(([n, o]) => window.__VJ.essais.lancer(n, o), [n, o]).catch(() => {}); await attendre(1500); };
 /* le pont des essais, imité : comme dispatchTouchEvent sur la WebView, les touchers arrivent sur la page du dessus. touchers() ne compte que les vrais doigts. */
 async function pontAndroid(c, p, cdp, gestes) {
@@ -52,9 +53,50 @@ if (quoi === 'blanc' || quoi === 'jouer') {
   await Promise.all(numeros.map(async (n) => {
     const p = await ouvrir(); await lancer(p, n, { questions: QUESTIONS, allure, mots: ['essai de contrôle'] }); const t = Date.now(), s = await suivre(p, 860000), l = await p.evaluate((n) => window.__VJ.essais.resultats(n), n);
     console.log(`parcours ${n} : ${s && s.fini ? 'fini' : 'PAS FINI'} en ${Math.round((Date.now() - t) / 1000)} s · ${resume(l)}`);
-    for (const r of l) if (/introuvable|bloquée|plantage|erreur/.test(r.etat) || r.constats && r.constats.some((c) => !/image-|noir|sans-|floue/.test(c.type))) console.log('   ', r.m + (r.hash ? '#' + r.hash : ''), '›', r.nom, ':', r.etat, r.texte || '', (r.constats || []).map((c) => c.type + ' ' + c.texte).join(' | ').slice(0, 260));
+    for (const r of l) if (/introuvable|bloquée|plantage|erreur|temps|sauté|absent/.test(r.etat) || r.constats && r.constats.some((c) => !/image-|noir|sans-|floue/.test(c.type))) console.log('   ', r.m + (r.hash ? '#' + r.hash : ''), '›', r.nom, ':', r.etat, r.texte || '', (r.constats || []).map((c) => c.type + ' ' + c.texte).join(' | ').slice(0, 260));
     await garder(p, n);
   }));
+} else if (quoi === 'purge') {
+  let rate = 0; const dit = (ok, t) => { if (!ok) rate++; console.log((ok ? 'VU    ' : 'RATÉ  ') + t); };
+  const p = await ouvrir(); await attendre(1500);
+  /* comme laissé par la version 11 : carnet du robot, ancien journal, réglages et progressions des modules (localStorage et base à eux) */
+  const remplir = (serie) => p.evaluate(async (serie) => {
+    const ouvre = (n, faire) => new Promise((ok, ko) => { const r = indexedDB.open(n, 1); r.onupgradeneeded = () => faire(r.result); r.onsuccess = () => ok(r.result); r.onerror = () => ko(r.error); });
+    const ecrire = (db, magasin, l) => new Promise((ok) => { const tx = db.transaction(magasin, 'readwrite'); for (const [v, k] of l) k === undefined ? tx.objectStore(magasin).put(v) : tx.objectStore(magasin).put(v, k); tx.oncomplete = ok; });
+    const E = await ouvre('voyages-essais', (d) => { d.createObjectStore('cles'); d.createObjectStore('etapes', { keyPath: 'id' }); d.createObjectStore('img', { keyPath: 'id' }); });
+    await ecrire(E, 'cles', [[{ fin: 1, version: 'v11' }, 'fait:1'], [{ fin: 2, version: 'v11' }, 'fait:16'], [1, 'repondu:v11|bulles||son|x'], [{ n: 3, i: 4, fini: 0 }, 'serie'], [{ 'fracas:progres': 'ancien', 'jeu:reglage': 'ancien' }, 'reglages']]);
+    await ecrire(E, 'etapes', [[{ id: 'p01/000' }]]); await ecrire(E, 'img', [[{ id: 'p01/000-1' }]]); E.close();
+    const J = await ouvre('voyages-journal', (d) => { d.createObjectStore('visites', { keyPath: 'vid' }); d.createObjectStore('ev', { keyPath: 'id' }); d.createObjectStore('img', { keyPath: 'id' }); });
+    await ecrire(J, 'visites', [[{ vid: 'v11-visite', module: 'x', debut: 1, fin: 2, contexte: {}, mesures: {} }]]); await ecrire(J, 'ev', [[{ id: 'v11-ev', at: 1 }]]); await ecrire(J, 'img', [[{ id: 'v11-img', t: 1 }]]); J.close();
+    const M = await ouvre('creations-d-un-module', (d) => d.createObjectStore('o')); await ecrire(M, 'o', [['mon dessin', 'k']]); M.close();
+    localStorage.setItem('fracas:progres', 'niveau 12'); localStorage.setItem('jeu:reglage', 'son coupé'); localStorage.setItem('voyages-journal:pastille', '{"x":1}'); localStorage.setItem('voyages-journal:questions', 'non'); localStorage.setItem('voyages-journal:export', '123');
+    if (serie) localStorage.setItem('voyages-journal:essais', '1'); else localStorage.removeItem('voyages-journal:essais');
+    localStorage.removeItem('voyages-journal:serie');
+  }, serie);
+  const lire = () => p.evaluate(async () => {
+    const tout = (n, magasin) => new Promise((ok) => { const r = indexedDB.open(n); r.onsuccess = () => { const q = r.result.transaction(magasin).objectStore(magasin).getAllKeys(); q.onsuccess = () => { r.result.close(); ok(q.result.map(String)); }; }; });
+    return { cles: await tout('voyages-essais', 'cles'), etapes: await tout('voyages-essais', 'etapes'), img: await tout('voyages-essais', 'img'), jv: await tout('voyages-journal', 'visites'), je: await tout('voyages-journal', 'ev'), ji: await tout('voyages-journal', 'img'), mod: await tout('creations-d-un-module', 'o'), ls: Object.assign({}, localStorage) };
+  });
+  const relancer = async () => { await p.reload(); await p.waitForFunction(() => window.__VJ && window.BT && document.body.classList.contains('pret'), null, { timeout: 60000, polling: 500 }); await attendre(2500); };
+  for (const serie of [false, true]) {
+    console.log(serie ? '--- une série de la version 11 était restée en route' : '--- aucune série en route');
+    await remplir(serie); await relancer(); const e = await lire();
+    for (const k of ['fait:1', 'fait:16', 'repondu:v11|bulles||son|x', 'serie', 'reglages']) dit(!e.cles.includes(k), 'effacé : ' + k);
+    dit(!e.etapes.length, 'effacées : les étapes (' + e.etapes.length + ')'); dit(!e.img.length, 'effacées : les images des parcours (' + e.img.length + ')');
+    dit(!e.jv.includes('v11-visite') && !e.je.includes('v11-ev') && !e.ji.includes('v11-img'), 'effacé : l’ancien journal (restent ' + e.jv.length + ' visite(s) neuves)');
+    dit(!e.ls['voyages-journal:essais'] && !e.ls['voyages-journal:export'], 'effacés : la série en route et la date du dernier export');
+    dit(e.mod.includes('k'), 'gardées : les créations d’un module (sa base)');
+    dit(e.ls['fracas:progres'] === (serie ? 'ancien' : 'niveau 12') && e.ls['jeu:reglage'] === (serie ? 'ancien' : 'son coupé'), serie ? 'réglages rendus tels qu’avant la série (le robot les avait changés)' : 'intacts : progression et réglage des modules');
+    dit(e.ls['voyages-journal:pastille'] === '{"x":1}' && e.ls['voyages-journal:questions'] === 'non', 'intacts : la place de la pastille et « sans questions »');
+    dit(e.ls['voyages-journal:serie'] === '12', 'numéro de série noté : ' + e.ls['voyages-journal:serie']);
+  }
+  /* second lancement : rien ne doit disparaître */
+  await p.evaluate(() => new Promise((ok) => { const r = indexedDB.open('voyages-essais', 1); r.onsuccess = () => { const tx = r.result.transaction(['cles', 'etapes'], 'readwrite'); tx.objectStore('cles').put({ fin: 3 }, 'fait:2'); tx.objectStore('etapes').put({ id: 'p02/000' }); tx.oncomplete = () => { r.result.close(); ok(); }; }; }));
+  const avant = await lire(); await relancer(); const apres = await lire();
+  dit(apres.cles.includes('fait:2') && apres.etapes.includes('p02/000') && avant.jv.every((v) => apres.jv.includes(v)), 'second lancement : rien n’est effacé (' + apres.cles.join(', ') + ')');
+  dit(apres.ls['fracas:progres'] === avant.ls['fracas:progres'], 'second lancement : réglages inchangés');
+  await lancer(p, 1, {}); await attendre(500);
+  console.log(rate ? rate + ' RATÉ' : 'purge : tout est vu'); process.exitCode = rate ? 1 : 0;
 } else if (quoi === 'natif') {
   let rate = 0; const dit = (ok, t) => { if (!ok) rate++; console.log((ok ? 'VU    ' : 'RATÉ  ') + t); };
   for (const n of (reste.length ? reste.map(Number) : [7, 9])) {

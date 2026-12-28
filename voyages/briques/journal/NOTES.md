@@ -53,7 +53,7 @@ L’export est un HTML autonome : signalements, tableau par module, pires moment
 - **Réglages de la personne** : `localStorage` est copié au départ et rendu à la fin ; chaque module démarre sans mémoire de qualité.
 - **Avec / sans** : `{ flou: true }` (sans `backdrop-filter`) et `{ muet: true }` (sans l'analyse du journal) : 4 × 4 s en alternance, qualité figée ; tableaux à part dans le rapport.
 - **Attente** : à l’ouverture ou après un toucher, le robot attend la fin de `window.VOYAGES_PREPARE` (30 s au plus) ; durée au rapport, hors couleurs.
-- **Rapport** : rouge = arrêt > 0,5 s, < 20 i/s, noir, panne ; comparaison au téléphone v7 par `window.VOYAGES_REFERENCE` (fin d'`essais-parcours.js`, tiré des exports, nombres seuls).
+- **Rapport** : rouge = arrêt > 0,5 s, < 20 i/s, noir, panne ; comparaison à la tablette en v11 (sinon v10) par `window.VOYAGES_REFERENCE` (fin d'`essais-parcours.js`, tiré des exports : images/s, pire arrêt, ouverture).
 - **Ce qui n'a pas été vu ne se juge pas** : étape « introuvable », « temps » ou « bloquée » → ses questions et ses mesures de qualité sont sautées.
   Un toucher peut ne rien ouvrir sans que rien ne manque : `preuve` (sélecteur, `texte` au besoin, `delai`) vérifie que la scène est là.
 - **Ordre** : les questions juste après la scène, la qualité ensuite (trois réglages courts).
@@ -66,9 +66,13 @@ L’export est un HTML autonome : signalements, tableau par module, pires moment
 - **Pont Android** : `outils/app/android/essais/PontEssais.java`, compilé seulement avec `VOYAGES_JOURNAL=1` (lignes `//ESSAIS` de `MainActivity.java`).
   Sans lui : touchers de synthèse, captures recomposées, pas d’état de l’appareil ni de veille d’une page morte.
 - Ajouter une scène : une ligne dans `essais-parcours.js`, puis `verif-essais.mjs blanc <n>`. Ajouter une question : la même `cle` dans `essais-questions.js`.
-- **Parcours de la v11** (26/12) : 1 « L'essentiel » (suffit seul), puis du plus utile au moins utile. Ce qui est acquis sur la tablette n'est plus qu'un démarrage
-  (`sansBilan`, `sansQuestions`). Questions : son et beauté seulement. Un parcours `siModule` (la murmuration) n'est proposé que si le module est
-  dans la boutique ; il reste en fin de tableau pour que les numéros ne bougent pas. « Recouvert » sur La Note : fausse alerte, menus au repos (`cy-repos`).
+- **Remise à neuf** (28/12) : `SERIE_ESSAIS`, en tête de `journal.js`. Quand il change, au premier lancement et une seule fois : parcours faits, réponses, série en cours,
+  étapes, images et ancien journal effacés ; réglages, créations et progressions intacts (une série restée en route rend d'abord les réglages). L'augmenter à la
+  prochaine purge. Contrôle clé par clé : `verif-essais.mjs purge`.
+- **Parcours de la v12** (28/12) : 18, dix minutes au plus, numérotés par utilité puis par familles, qui passent dans les 43 modules. 1 « L'essentiel » (lenteurs de la v11,
+  sons neufs), 2 Fracas en douze niveaux d'affilée (arrêt de la page au chapitre 2) avec la fenêtre des munitions, 12 et 13 endurance (dix ouvertures d'affilée).
+  Noms d'étapes repris de la v11 et de la v10 : ne pas les renommer. Questions : sons jamais jugés d'abord ; rien de déjà tranché ; délai 45 s.
+  Plus de `siModule` : tous les modules sont dans l'application.
 - **Appels aux modules** (`appel`, ordre du pilote) : bulles (`BU.aller`, puis un essai de `BU.lieux[lieu].mesures`), Astéria (scène du moteur, mêmes vues que la
   page « Mesurer » ; « détail prêt en » relevé), Fracas (`FC.ouvrirNiveau`), labo (`PC.aller`), murmuration (`MU.aller`). Un nom changé côté module → « introuvable ».
 - Les lucioles (`LU.banc` : le robot touche ensuite pour de vrai la haie ou une fenêtre) et le phare (squelette, à ses boutons) sont aussi en `siModule`.
@@ -84,7 +88,7 @@ monte d’environ 13 %. L’intervalle s’allonge quand la recopie ou les image
 ## Vérifier
 `node verif-essais.mjs natif 7 9` (faux pont : vrais touchers au-dessus de l'iframe ; `DEPUIS=999` : parcours entier).
 `node verif-journal.mjs pannes | sains [modules] | cout [modules]` ; pannes à la main : `banc.html`.
-`VOYAGES_WWW=/dossier node verif-essais.mjs blanc 1 2 … | jouer <n> [allure] | pannes`, sur une application assemblée avec le journal.
+`VOYAGES_WWW=/dossier node verif-essais.mjs blanc 1 2 … | jouer <n> [allure] | pannes | purge` (`MINUTES=14` à blanc : les chargements sont lents en logiciel), sur une application assemblée avec le journal.
 
 ## Non vérifié
 Le pont des essais sur un appareil réel (touchers, PixelCopy, arrêt d’une page figée) ; images de la boutique lisibles (elles ne le sont pas dans un navigateur sans

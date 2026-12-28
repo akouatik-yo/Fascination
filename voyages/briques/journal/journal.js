@@ -4,6 +4,9 @@
    Règle d'or : ne jamais casser un module. Tout est protégé ; au deuxième échec du journal, il se tait. */
 (function () {
   'use strict';
+  /* Numéro de la série d'essais : À AUGMENTER quand on veut tout remettre à zéro. Au premier lancement qui le voit changer, les parcours faits (✓), les réponses,
+     la série en cours, ses étapes et ses images, et l'ancien journal sont effacés. Rien d'autre : ni réglages, ni créations, ni progressions des modules. */
+  const SERIE_ESSAIS = 12;
   if (window.__VJ) return;
   const SCRIPT = document.currentScript;
   const VJ = (window.__VJ = {});
@@ -119,6 +122,27 @@
     return { recevoir, arreter() { clearInterval(veilleur); } };
   }
 
+  /* ---------- remise à neuf d'une série d'essais, une seule fois par numéro (dans la boutique) ---------- */
+  async function purgerSerie(demander) {
+    const MARQUE = 'voyages-journal:serie';
+    if (localStorage.getItem(MARQUE) === String(SERIE_ESSAIS)) return;
+    const vide = demander({ t: 'vider' }, null, 15000); // parti tout de suite : ce qui s'écrit ensuite n'est pas touché
+    const db = await new Promise((ok, ko) => {
+      const r = indexedDB.open('voyages-essais', 1); // le carnet du robot (même forme que dans essais.js)
+      r.onupgradeneeded = () => { const d = r.result; d.createObjectStore('cles'); d.createObjectStore('etapes', { keyPath: 'id' }); d.createObjectStore('img', { keyPath: 'id' }); };
+      r.onsuccess = () => ok(r.result); r.onerror = () => ko(r.error);
+    });
+    /* une série restée en route avait modifié les réglages : ils sont rendus, comme à la fin d'un parcours. Sans série en route, la vieille copie est jetée. */
+    const d = await new Promise((ok) => { const r = db.transaction('cles').objectStore('cles').get('reglages'); r.onsuccess = () => ok(r.result); r.onerror = () => ok(null); });
+    if (d && localStorage.getItem('voyages-journal:essais')) {
+      for (const k of Object.keys(localStorage)) if (!k.startsWith('voyages-journal') && !(k in d)) localStorage.removeItem(k);
+      for (const k in d) if (localStorage.getItem(k) !== d[k]) try { localStorage.setItem(k, d[k]); } catch (e) { /* */ }
+    }
+    await new Promise((ok, ko) => { const tx = db.transaction(['cles', 'etapes', 'img'], 'readwrite'); for (const n of ['cles', 'etapes', 'img']) tx.objectStore(n).clear(); tx.oncomplete = ok; tx.onerror = tx.onabort = () => ko(tx.error); });
+    db.close(); localStorage.removeItem('voyages-journal:essais'); localStorage.removeItem('voyages-journal:export');
+    const r = await vide; if (r && r.t === 'fait') localStorage.setItem(MARQUE, String(SERIE_ESSAIS)); // raté : on recommencera au lancement suivant
+  }
+
   function demarrer() {
     const BASE = (SCRIPT && SCRIPT.src) || location.href;
     const MODULE = (SCRIPT && SCRIPT.dataset.module) || (location.pathname.split('/').slice(-2)[0] || 'page');
@@ -149,6 +173,7 @@
     } catch (e) { magasin = magasinLocal(); }
     const envoyer = (m, t) => { try { magasin(m, t); } catch (e) { erreurInterne(e); } };
     const demander = (m, t, delai) => new Promise((ok) => { m.n = ++numero; reponses.set(m.n, ok); setTimeout(() => { if (reponses.delete(m.n)) ok(null); }, delai || 8000); envoyer(m, t); });
+    const purgee = HAUT ? purgerSerie(demander).catch(() => {}) : Promise.resolve(); // avant tout : la première écriture du journal attend derrière
     envoyer({ t: 'ouvrir' });
     nettoyages.push(() => { if (travailleur) travailleur.terminate(); });
 
@@ -997,6 +1022,7 @@
     let chargement = null;
     function charger() {
       if (!chargement) chargement = (async () => {
+        await purgee;
         for (const f of HAUT ? freres : freres.slice(2)) await new Promise((ok) => { const x = document.createElement('script'); x.src = new URL(f, BASE).href; x.onload = x.onerror = ok; document.head.appendChild(x); });
         return !!VJ.essais;
       })();
@@ -1012,7 +1038,7 @@
       if (!HAUT && d.vj === 'pilote' && e.source === window.parent) charger().then((ok) => window.parent.postMessage({ vj: 'pilote-pret', ok }, '*'));
     });
     /* une série interrompue (rechargement, moteur de rendu tué, application fermée) reprend toute seule */
-    if (HAUT) try { if (localStorage.getItem('voyages-journal:essais')) { const go = () => charger().then((ok) => { if (ok) VJ.essais.reprendre(); }); if (document.readyState === 'complete') setTimeout(go, 0); else addEventListener('load', () => setTimeout(go, 0)); } } catch (e) { /* */ }
+    if (HAUT) purgee.then(() => { try { if (localStorage.getItem('voyages-journal:essais')) { const go = () => charger().then((ok) => { if (ok) VJ.essais.reprendre(); }); if (document.readyState === 'complete') setTimeout(go, 0); else addEventListener('load', () => setTimeout(go, 0)); } } catch (e) { /* */ } });
     /* la finesse de l'image affichée (énergie des petits détails, sur une copie de 480 px) : pour voir une image floue qui s'affine */
     function nettete() {
       const x = composer(Math.min(480, innerWidth), '#000'), l = x.c.width, h = x.c.height, d = x.g.getImageData(0, 0, l, h).data; let s = 0, n = 0;

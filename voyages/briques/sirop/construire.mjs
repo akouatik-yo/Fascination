@@ -10,7 +10,7 @@ import { gzipSync } from 'node:zlib';
 import { cssInline } from '../socle/fabriquer-inline.mjs';
 
 const ICI = path.dirname(new URL(import.meta.url).pathname);
-const BASE = ['../socle/garde-gl.js', '../socle/veille.js', '../socle/retour.js', '../socle/exporter.js', '../coffre/coffre.js', '../son/sortie.js', '../gl/gl.js', '../ecrin/ecrin.js'];
+const BASE = ['../socle/garde-gl.js', '../socle/veille.js', '../socle/retour.js', '../socle/exporter.js', '../qualite/qualite.js', '../coffre/coffre.js', '../son/sortie.js', '../gl/gl.js', '../ecrin/ecrin.js'];
 const PAGES = fs.readdirSync(ICI).filter((f) => /^banc-.*\.html$/.test(f)).sort();
 const scriptsDesPages = (re) => PAGES.flatMap((f) => [...fs.readFileSync(path.join(ICI, f), 'utf8').matchAll(re)].map((m) => m[1]));
 const BRIQUES = [...new Set([...BASE, ...scriptsDesPages(/src="(\.\.\/[^"]+\.js)"/g)])];

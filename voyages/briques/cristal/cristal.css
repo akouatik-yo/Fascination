@@ -5,7 +5,7 @@
   --cr-doux: #a9b4cc;
   --cr-poele: #ffc58a;
   --cr-aube: #8fb4e0;
-  --cr-verre: rgba(10, 15, 34, .66);
+  --cr-verre: rgba(10, 15, 34, .82);
   --cr-bord: rgba(170, 196, 240, .22);
   --cr-sans: var(--v-sans, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif);
   --cr-serif: var(--v-serif, Georgia, serif);
@@ -113,3 +113,6 @@ body.cr-doux .cr-givre.cr-la svg { animation: none; }
 .cr-bouchon b { font: 700 21px var(--cr-serif); }
 .cr-bouchon p { margin: 0; max-width: 300px; color: var(--cr-doux); }
 @keyframes cr-pouls { 0%, 100% { opacity: .65; transform: scale(.96) rotate(0); } 50% { opacity: 1; transform: scale(1.04) rotate(4deg); } }
+
+/* Flou des commandes retiré : il coûtait jusqu'à 10 images par seconde au-dessus d'une image animée (fond un peu plus opaque à la place). */
+*{backdrop-filter:none!important;-webkit-backdrop-filter:none!important}

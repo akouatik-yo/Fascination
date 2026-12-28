@@ -96,3 +96,6 @@ loin de ses régimes (au concert, réglé à la main) la cuve ne montre que de p
 - [23/12] Loin des résonances, des rides de vie sont ajoutées au dessin seulement (`uVie` dans la passe de hauteur) : ronds depuis la paroi et rosace qui tourne, effacées dès que la figure calculée apparaît.
 
 Paysage de téléphone (hauteur ≤ 480, fin de cymatique.css) : pupitre sur un rang, gestes en colonne à droite.
+
+## 28/12 : fluidité
+- 28/12 : flou d'arrière-plan des commandes retiré (fond un peu plus opaque) : il coûtait jusqu'à 10 images par seconde au-dessus d'une image animée.

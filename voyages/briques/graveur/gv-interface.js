@@ -456,7 +456,7 @@
       dernMarges = cle; a.taille(l, h, devicePixelRatio || 1);
     }
     if (globalThis.QUALITE) {
-      Q = QUALITE.creer({ niveaux: ['eco', 'moyenne', 'haute'], cle: 'voyages-graveur', depart: 'auto', mode: 'auto', cible: 30, surChange: () => { if (E.qualite() === 'auto') { qualite.echelle = Q.echelle * (Q.niveau === 'eco' ? 0.6 : Q.niveau === 'moyenne' ? 0.8 : 1); mesurer(); } } });
+      Q = QUALITE.creer({ niveaux: ['eco', 'moyenne', 'haute'], cle: 'voyages-graveur', depart: 'auto', mode: 'auto', cible: 30, echelleMin: 0.8, seuils: { med: 0.038 / 1.9, lent: 0.062 / 1.6, medHaut: 0.0225 / 1.9, lentHaut: 0.036 / 1.9 }, surChange: () => { if (E.qualite() === 'auto') { qualite.echelle = Q.echelle * (Q.niveau === 'eco' ? 0.6 : Q.niveau === 'moyenne' ? 0.8 : 1); mesurer(); } } });
     }
     carnet = GV.carnet ? GV.carnet.creer({ E, ouvrir: reprendre, son }) : { ouvrir() { E.toast('Le carnet manque.'); }, garder: async () => {} };
     const atelier = {

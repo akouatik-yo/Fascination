@@ -34,3 +34,6 @@ Hypothèses de l'hôte : coordonnées et tailles en pixels du canvas (canvas = t
 - Prairie : cinq expériences guidées (naissance, rencontre, arc épargné, sol pauvre, sol riche), effet des anneaux lent à voir : non jugé en détail.
 
 Paysage de téléphone (hauteur ≤ 480) : panneau replié en petite barre à droite, ouvert en volet latéral d'un tiers. Règle dans index.html.
+
+## 28/12 : fluidité
+- 28/12 : flou d'arrière-plan des commandes retiré (fond un peu plus opaque) : il coûtait jusqu'à 10 images par seconde au-dessus d'une image animée.

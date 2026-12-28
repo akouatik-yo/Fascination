@@ -54,3 +54,6 @@ Fichiers : `lo-lenia.js` (moteur), `lo-especes.js` (onze espèces, collection de
 - **Greffon** : disque de cellules, marge d'un rayon comprise, valeurs exactes ; il n'est jamais redimensionné. Mutations : foule idéale et tolérance changées de quelques pour cent, jugées sur 2 000 pas.
 
 Plus de relecture bloquante : copie de secours et points d'historique lus par tampon (moteur.demander) ; la chauffe d'un départ est étalée à 8 pas par image.
+
+## 28/12 : fluidité
+- 28/12 : flou d'arrière-plan des commandes retiré (fond un peu plus opaque) : il coûtait jusqu'à 10 images par seconde au-dessus d'une image animée.

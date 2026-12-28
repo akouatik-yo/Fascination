@@ -38,3 +38,7 @@ Le bal en entier en horloge accélérée (deux images à 30 s d'écart par acte,
 Ouverture (essais téléphone) : photos de matières décodées hors du fil, une couche envoyée par image ; en attendant, aplat de la teinte peint par la carte.
 
 Essais téléphone (suite) : téléphone couché, la machine est approchée, onglets et gestes sur une ligne, panneau au tiers ; presse : le décalage de la scène sous le panneau allait à l'envers (corrigé). Fluidité non changée (processeur 4 à 5 ms par image ralenti 4 fois : le frein est la carte).
+
+## 28/12 : fluidité
+- 28/12 : flou d'arrière-plan des commandes retiré (fond un peu plus opaque) : il coûtait jusqu'à 10 images par seconde au-dessus d'une image animée.
+- 28/12 : juge de qualité : seuils donnés (avec `cible: 30` seule, il ne descendait que sous 14 images/s) ; descente sous 26 images/s, montée au-delà de 44.

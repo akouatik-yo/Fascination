@@ -237,11 +237,24 @@
     /* changer de lieu referme d'abord la feuille ouverte : la liste des cuves ne reste pas par-dessus la Presse ou le Livre */
     for (const o of onglets) { const aller = o.action; o.action = () => { E.fermerFeuille(); aller(); }; }
 
-    let autoNiveau = 'normal';
+    let autoNiveau = 'normal', autoEchelle = 1;
+    /* un juge par cuve (brique qualite) : d'abord le niveau (grille de calcul), puis la définition ; il remonte. */
+    const juges = {};
+    function juger() {
+      if (!window.QUALITE || E.qualite() !== 'auto' || navigator.webdriver) return;
+      const id = courant;
+      if (id === 'presse' || id === 'livre') return;
+      if (!juges[id]) juges[id] = window.QUALITE.creer({ niveaux: ['eco', 'normal'], cle: 'voyages-sirop-' + id, depart: 'normal', cible: 30, echelleMin: 0.8, seuils: { med: 0.038 / 1.9, lent: 0.062 / 1.6, medHaut: 0.0225 / 1.9, lentHaut: 0.036 / 1.9 }, attenteMontee: 25, prudence: true, surChange: () => appliquerQualite() });
+      else juges[id].image();
+      const q = juges[id];
+      if (q.niveau !== autoNiveau || Math.abs(q.echelle - autoEchelle) > 0.001) appliquerQualite();
+    }
     const niveau = () => { const q = E ? E.qualite() : 'auto'; return q === 'haute' ? 'beau' : q === 'eco' ? 'eco' : q === 'moyenne' ? 'normal' : autoNiveau; };
     function appliquerQualite() {
       if (!E) return;
-      const echelle = E.qualite() === 'auto' ? (autoNiveau === 'eco' ? 0.7 : 1) : E.echelle();
+      const q = juges[courant];
+      autoNiveau = q ? q.niveau : 'normal'; autoEchelle = q ? q.echelle : 1;
+      const echelle = E.qualite() === 'auto' ? autoEchelle * (autoNiveau === 'eco' ? 0.85 : 1) : E.echelle();
       qualites.forEach((q) => q.regler(niveau(), echelle)); tailler();
     }
     E = window.ECRIN.creer({
@@ -286,6 +299,7 @@
       if (endormi) return;
       const a = actuel(); if (!a) return;
       try { a.inst.image(t / 1000, dt); } catch (e) { console.warn(e); }
+      juger();
       majPause();
     }
     requestAnimationFrame(boucle);

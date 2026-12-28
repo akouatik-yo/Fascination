@@ -28,3 +28,6 @@ Bouton du son : `aria-pressed` dit s’il est allumé (le robot d’essai le cou
 Ouverture : la composition de première visite est cuite au repos (kc-repos.js ; « node cuire-repos.mjs » après tout changement des pièces ou de la physique) ; une composition reprise n'est plus refaite tomber ; un changement de poignée tombe à part, par tranches (KC.pieces.changer).
 
 Physique : contacts, voisins et vitesses vivent dans des tableaux plats (aucune allocation par pas) et les pièces naissent toutes avec les mêmes propriétés ; résultat identique au bit à l'ancien calcul, 7 à 8 fois moins cher. Une propriété de pièce ajoutée se déclare dans `fabriquer` (kc-pieces.js), sinon la lecture redevient lente.
+
+## 28/12 : fluidité
+- 28/12 : flou d'arrière-plan des commandes retiré (fond un peu plus opaque) : il coûtait jusqu'à 10 images par seconde au-dessus d'une image animée.

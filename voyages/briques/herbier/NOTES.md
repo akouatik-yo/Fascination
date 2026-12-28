@@ -68,3 +68,6 @@ Défaut corrigé : le calcul perdait 15 % de son budget à chaque image de plus 
 - Planche et livre recalculent Julia et Mandelbrot en double précision : vues refusées sous 1e-11.
 - Romanesco : coût par image élevé (rendu logiciel, 390×844 pleine définition : 0,9 à 1,3 s en plongée) ; fluidité sur tablette non mesurée. Des aplats sombres restent visibles au creux de certains bourgeons.
 - Rien mesuré sur tablette. Son non écouté.
+
+## 28/12 : fluidité
+- 28/12 : flou d'arrière-plan des commandes retiré (fond un peu plus opaque) : il coûtait jusqu'à 10 images par seconde au-dessus d'une image animée.

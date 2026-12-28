@@ -87,3 +87,7 @@ body.kc-ouvert .kc-dock, body.kc-ouvert .kc-poignee { display: none; }
   .kc-feuille { max-height: 86vh; }
 }
 @media (prefers-reduced-motion: reduce) { .kc-chrome, .kc-feuille { transition: none; } }
+
+/* Flou des commandes retiré : il coûtait jusqu'à 10 images par seconde au-dessus d'une image animée (fond un peu plus opaque à la place). */
+*{backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
+.ecrin{--e-verre:rgba(20,16,12,.87)}

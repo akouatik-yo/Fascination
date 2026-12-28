@@ -38,3 +38,7 @@ La part de glace se lit sans attendre la carte (`mesurerBientot`) ; `mesurer()` 
 
 Attente d'un lieu (23/12, suite) : au repos, les deux onglets voisins puis la cabane se préparent (`voisins`, au calme seulement) ; un lieu demandé passe devant (`sonTour`, `N.presse`), une autre demande le remplace, ce qui est commencé reste acquis.
 L'onglet s'allume au toucher ; après 0,4 s une étoile de givre pousse au-dessus (`.cr-givre`). Avancement vrai : `window.VOYAGES_PREPARE = { scene, fait, total }` (aussi dans Îles et Refuge).
+
+## 28/12 : fluidité
+- 28/12 : flou d'arrière-plan des commandes retiré (fond un peu plus opaque) : il coûtait jusqu'à 10 images par seconde au-dessus d'une image animée.
+- 28/12 : le juge du Cristal descend sous 26 images/s (au lieu de 22).

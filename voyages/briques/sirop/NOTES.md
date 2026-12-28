@@ -45,3 +45,7 @@ dessus et garde-la dans ton petit livre. »
 Ouverture (essais téléphone) : la presse (vue de la cuve) et le repère de la cuve relisent la carte sans attendre (`SI.noyau.differe`, `K.champDiffere`). Les cuves du solveur (`si-fluide-cuve`) gardent la relecture directe.
 
 Essais téléphone (suite) : la presse relit les cuves du solveur sans attendre (`champDiffere`) ; téléphone couché : onglets en une bande, commandes en colonne à droite, cuve entière.
+
+## 28/12 : fluidité
+- 28/12 : flou d'arrière-plan des commandes retiré (fond un peu plus opaque) : il coûtait jusqu'à 10 images par seconde au-dessus d'une image animée.
+- 28/12 : un juge de qualité par cuve (niveau puis définition, plancher 0,8) ; il n'y en avait aucun.

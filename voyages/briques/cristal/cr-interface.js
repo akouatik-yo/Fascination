@@ -49,7 +49,7 @@
         const med = (t) => t.slice().sort((a, b) => a - b)[t.length >> 1];
         const c = med(calc), d = med(dur);
         calc = []; dur = []; depuis = 0;
-        if ((c > 24 || d > 46) && k > 0) { k--; bonnes = 0; calme = 3; regler(...PALIERS[k]); }
+        if ((c > 24 || d > 38) && k > 0) { k--; bonnes = 0; calme = 3; regler(...PALIERS[k]); }
         else if (c < 7 && d < 36) { if (++bonnes >= 4 && k < PALIERS.length - 1) { k++; bonnes = 0; calme = 3; regler(...PALIERS[k]); } }
         else bonnes = 0;
       },

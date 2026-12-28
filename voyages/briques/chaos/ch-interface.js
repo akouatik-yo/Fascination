@@ -62,7 +62,7 @@
       feuille: (t, n) => (E ? E.feuille(t, n) : null),
       fermerFeuille: () => E && E.fermerFeuille()
     });
-    if (window.QUALITE) juge = window.QUALITE.creer({ niveaux: ['eco', 'normal', 'beau'], cle: 'voyages-chaos', depart: 'auto', cible: 30, surChange: (niveau, q) => ctx.qualite.regler(niveau, q.echelle) });
+    if (window.QUALITE) juge = window.QUALITE.creer({ niveaux: ['eco', 'normal', 'beau'], cle: 'voyages-chaos', depart: 'auto', cible: 30, echelleMin: 0.72, seuils: { med: 0.038 / 1.9, lent: 0.062 / 1.6, medHaut: 0.0225 / 1.9, lentHaut: 0.036 / 1.9 }, surChange: (niveau, q) => ctx.qualite.regler(niveau, q.echelle) });
     E = window.ECRIN.creer({
       hote: document.body, cle: 'chaos', titre: 'Le Tisserand du chaos', peau: 'discrete', delai: o.delai || 9, medaillon: false,
       qualite: { defaut: 'auto', change: (v) => juger(v) },

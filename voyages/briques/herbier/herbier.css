@@ -1,5 +1,5 @@
 /* L'Herbier de l'infini : interface qui s'efface, ateliers, livre. */
-:root { --encre: #f3ecdc; --pale: #f3ecdc99; --verre: rgba(9, 11, 20, .72); --bord: rgba(243, 236, 220, .16); --or: #e6c272; }
+:root { --encre: #f3ecdc; --pale: #f3ecdc99; --verre: rgba(9, 11, 20, .84); --bord: rgba(243, 236, 220, .16); --or: #e6c272; }
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
 html, body { margin: 0; height: 100%; overflow: hidden; background: #05060c; color: var(--encre); overscroll-behavior: none;
   font-family: var(--v-sans, system-ui, sans-serif); font-size: 15px; line-height: 1.45; user-select: none; -webkit-user-select: none; }
@@ -105,3 +105,6 @@ canvas.feuille { display: block; box-shadow: 0 14px 40px #000a; touch-action: no
   .feuille-bas.on { transform: none; }
 }
 @media (prefers-reduced-motion: reduce) { .entre-droite, .entre-gauche { animation: none; } }
+
+/* Flou des commandes retiré : il coûtait jusqu'à 10 images par seconde au-dessus d'une image animée (fond un peu plus opaque à la place). */
+*{backdrop-filter:none!important;-webkit-backdrop-filter:none!important}

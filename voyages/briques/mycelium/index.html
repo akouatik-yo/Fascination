@@ -15,7 +15,7 @@
 <link rel="stylesheet" href="../socle/polices.css">
 <style>
   :root{
-    --bg:#000; --panel:rgba(8,13,9,.76); --panel-border:rgba(190,227,58,.14);
+    --bg:#000; --panel:rgba(8,13,9,.88); --panel-border:rgba(190,227,58,.14);
     --text:#eef3e6; --dim:#9fb097; --faint:#5f6e5a;
     --accent:#bee33a; --accent2:#7fd35a; --danger:#ff8f6b;
     --radius:18px; --safe-b:env(safe-area-inset-bottom,0px);
@@ -132,6 +132,8 @@
     #hint{bottom:calc(68px + var(--safe-b));max-width:60vw}
     body:not(.panel-ferme) #hint{left:32vw}
   }
+  /* Flou des commandes retiré : il coûtait jusqu'à 10 images par seconde au-dessus d'une image animée (fond un peu plus opaque à la place). */
+  *{backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
 </style>
 </head>
 <body class="mode-myc">

@@ -58,7 +58,8 @@ await p.getByRole('button', { name: 'Tracer le trajet' }).click();
 const avant = await p.evaluate(() => { const m = window.__il.instance.modele; return { vx: m.vx, vz: m.vz }; });
 await p.mouse.move(W * 0.6, H * 0.6); await p.mouse.down(); await p.mouse.move(W * 0.25, H * 0.55, { steps: 8 }); await p.mouse.move(W * 0.2, H * 0.3, { steps: 8 });
 await voir('archipel-trace'); await p.mouse.up();
-await dodo(1800);
+/* la plaque n'obéit qu'à son prochain pas de calcul : on l'attend (un rendu lent en fait attendre plusieurs secondes) */
+await p.waitForFunction((a) => { const m = window.__il.instance.modele; return Math.abs(m.vx - a.vx) + Math.abs(m.vz - a.vz) > 10; }, avant, { timeout: 30000 }).catch(() => {});
 const apres = await p.evaluate(() => { const m = window.__il.instance.modele; return { vx: m.vx, vz: m.vz }; });
 dire(Math.abs(apres.vx - avant.vx) + Math.abs(apres.vz - avant.vz) > 10 && apres.vx < -30, 'le trajet dessiné change la route de la plaque');
 await p.evaluate(() => window.__il.instance.outil('arret'));

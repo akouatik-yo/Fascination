@@ -6,7 +6,7 @@
   --lo-eau: #6fe8dd;
   --lo-ambre: #ffc46b;
   --lo-corail: #ff7fa8;
-  --lo-verre: rgba(9, 20, 30, .74);
+  --lo-verre: rgba(9, 20, 30, .86);
   --lo-bord: rgba(150, 225, 225, .2);
   --lo-sans: var(--v-sans, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif);
   --lo-serif: var(--v-serif, Georgia, serif);
@@ -213,3 +213,6 @@ body.repos .lo-cuve-nom { opacity: .0; }
 .lo-spec .lo-destins-voile .lo-invite { display: none; }
 
 .lo-ecrin .e-onglet { font-size: 11.5px; padding: 3px 1px; letter-spacing: -.01em; }
+
+/* Flou des commandes retiré : il coûtait jusqu'à 10 images par seconde au-dessus d'une image animée (fond un peu plus opaque à la place). */
+*{backdrop-filter:none!important;-webkit-backdrop-filter:none!important}

@@ -35,3 +35,5 @@ QUALITE.LIBELLES   // { eco: 'Éco', normal: 'Normal', beau: 'Beau', auto: 'Auto
 D'abord Mycélium, laboratoire, sable, lave, feu (garder leurs niveaux, ne changer que le juge : risque moyen sur l'aspect de lave et feu, avant/après) ; tous les modules à venir (murmurations, livre des biotopes, bassin…). Le réglage commun « Qualité : Éco · Auto · Beau » de la brique `ecrin` s'appuiera dessus.
 
 Option `prudence: true` (23/12) : une montée reperdue en moins de 40 s double l'attente avant la suivante (au lieu d'osciller). Sans l'option, rien ne change.
+
+**`cible: 30` : toujours donner les seuils.** La brique multiplie `med` par 1,9 et `lent` par 1,6 : sans seuils, elle ne descend que sous 14 images par seconde. Descente sous 26, montée au-delà de 44 : `seuils: { med: 0.038 / 1.9, lent: 0.062 / 1.6, medHaut: 0.0225 / 1.9, lentHaut: 0.036 / 1.9 }` (défaut trouvé le 28/12 dans six modules).

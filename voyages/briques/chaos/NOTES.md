@@ -49,3 +49,7 @@ Image étirée contre domaine agrandi ; houle de la nappe en mouvement doux ; es
 Les longs tissages (volière, traversées, couplage) se font par tranches (`CH.noyau.chantier`, générateurs ; `finir()` pour photo, sauvegarde, essais) : plus d'image figée. La nuit du fond est calculée au sixième (`F.nuitDe`) : deux bruits 3D de moins par pixel.
 
 banc.mjs réveille l'interface avant « Quitter » : la barre du défilé s'efface au repos, le bouton marche au doigt (les deux échecs venaient du contrôle).
+
+## 28/12 : fluidité
+- 28/12 : flou d'arrière-plan des commandes retiré (fond un peu plus opaque) : il coûtait jusqu'à 10 images par seconde au-dessus d'une image animée.
+- 28/12 : juge de qualité : seuils donnés (avec `cible: 30` seule, il ne descendait que sous 14 images/s) ; descente sous 26 images/s, montée au-delà de 44.

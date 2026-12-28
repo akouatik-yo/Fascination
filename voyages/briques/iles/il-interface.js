@@ -143,7 +143,7 @@
         toast: (t) => E.toast(t, 3600), feuille: (t, n) => { retenir = true; return E.feuille(t, n); }, fermerFeuille: () => E.fermerFeuille(),
         aller: (autre) => demander(autre)
       });
-      if (window.QUALITE && !juges[id]) juges[id] = window.QUALITE.creer({ niveaux: ['eco', 'normal', 'beau'], cle: 'voyages-iles-' + id, depart: departDe(id), cible: 30, seuils: { lentHaut: 0.028 }, attenteMontee: 25, prudence: true, surChange: () => appliquerQualite() });
+      if (window.QUALITE && !juges[id]) juges[id] = window.QUALITE.creer({ niveaux: ['eco', 'normal', 'beau'], cle: 'voyages-iles-' + id, depart: departDe(id), cible: 30, seuils: { med: 0.038 / 1.9, lent: 0.062 / 1.6, medHaut: 0.0225 / 1.9, lentHaut: 0.036 / 1.9 }, attenteMontee: 25, prudence: true, surChange: () => appliquerQualite() });
       ctx.qualite.regler(niveau(id), echelle(id)); ctx.qualite.id = id;
       qualites.push(ctx.qualite); v.qualite = ctx.qualite;
       try { v.inst = bancs[id].creer(hote, ctx); }

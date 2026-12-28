@@ -44,3 +44,6 @@ suspend (le temps des pièces s’arrête, les gestes restent). Toutes les pièc
 Appareils limités à 4096 : la boîte (L × 9H) n’est jamais envoyée d’un seul tenant (rangée en 3 × 3 sur la carte, codée par tiers) ; octets et image identiques.
 
 Ouverture : images décodées hors du fil principal (ImageBitmap), une matière envoyée par tour, figures taillées par tranches (option figures de m3.moteur) ; lumière et formes identiques à l'octet près.
+
+## 28/12 : fluidité
+- 28/12 : flou d'arrière-plan des commandes retiré (fond un peu plus opaque) : il coûtait jusqu'à 10 images par seconde au-dessus d'une image animée.

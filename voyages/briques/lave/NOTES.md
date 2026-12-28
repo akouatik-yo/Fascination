@@ -101,3 +101,6 @@ Sources : `lave-moteur.js`, `lave-page.js`, `index.html` ; `lampe-a-lave-autonom
 - **A3 — Phase à deux lobes : sans objet** (ni fumée éclairée ni brume dans cette brique).
 
 **Vérification** : `verif.js` (la lampe, la nappe, la boule et Psyché, 390 × 844 et 1280 × 800, photo en marche et en pause) : **zéro erreur console, zéro requête réseau**, l'image enregistrée n'a ni titre, ni barre, ni bulle. Poids : +2 Ko (518 988 → 521 117 octets).
+
+## 28/12 : fluidité
+- 28/12 : flou d'arrière-plan des commandes retiré (fond un peu plus opaque) : il coûtait jusqu'à 10 images par seconde au-dessus d'une image animée.

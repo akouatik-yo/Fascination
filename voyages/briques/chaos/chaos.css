@@ -5,7 +5,7 @@
   --ch-doux: #a8a5b8;
   --ch-or: #f0c479;
   --ch-glace: #6fd8ff;
-  --ch-verre: rgba(12, 13, 26, .72);
+  --ch-verre: rgba(12, 13, 26, .84);
   --ch-bord: rgba(240, 196, 121, .22);
   --ch-sans: var(--v-sans, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif);
   --ch-serif: var(--v-serif, Georgia, serif);
@@ -128,3 +128,6 @@ body:has(.ch-legende.visible) .ch-turing-courbe { opacity: 0; }   /* la légende
 /* mouvement doux : rien ne glisse ni ne palpite dans l'interface */
 body.ch-doux .ch-bas, body.ch-doux .ch-legende, body.ch-doux .ch-bouchon i { transition: none; animation: none; }
 .ch-carnet > .ch-puce { width: 100%; margin-bottom: 12px; border-color: var(--ch-or); }
+
+/* Flou des commandes retiré : il coûtait jusqu'à 10 images par seconde au-dessus d'une image animée (fond un peu plus opaque à la place). */
+*{backdrop-filter:none!important;-webkit-backdrop-filter:none!important}

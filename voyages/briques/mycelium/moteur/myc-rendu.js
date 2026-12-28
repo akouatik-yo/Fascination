@@ -23,7 +23,7 @@ window.MYC = (function () {
   var QUAL = {
     haute: { dpr: 1.5, px: 2.4e6, flou2: true, lite: 0, halo: 2 },
     moyenne: { dpr: 1.25, px: 1.6e6, flou2: true, lite: 0, halo: 2 },
-    basse: { dpr: 1, px: 1.0e6, flou2: false, lite: 1, halo: 3 },
+    basse: { dpr: 1.05, px: 1.2e6, flou2: false, lite: 1, halo: 3 },
   };
   function tailleCss(canvas) {
     var r = canvas.getBoundingClientRect ? canvas.getBoundingClientRect() : null;

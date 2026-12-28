@@ -72,3 +72,6 @@ Fluidité et son à juger sur la tablette.
 - 28/12 : flou d'arrière-plan des commandes retiré (fond un peu plus opaque) : il coûtait jusqu'à 10 images par seconde au-dessus d'une image animée.
 - 28/12 : juge de qualité : seuils donnés (avec `cible: 30` seule, il ne descendait que sous 14 images/s) ; descente sous 26 images/s, montée au-delà de 44.
 - 28/12 : « le trajet dessiné change la route de la plaque » : la fonction marche (vérifiée en 1280×800 et 844×390) ; l'essai n'attendait pas assez, il attend maintenant le pas de calcul.
+
+## 28/12 : définition relevée
+Plancher commun à tous les mondes (`il-noyau.js`, `tailler`) : jamais sous 0,7 de la toile (L’île 941 → 1400 px de large). Casserole non mesurée : à surveiller.

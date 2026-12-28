@@ -37,3 +37,6 @@ Paysage de téléphone (hauteur ≤ 480) : panneau replié en petite barre à dr
 
 ## 28/12 : fluidité
 - 28/12 : flou d'arrière-plan des commandes retiré (fond un peu plus opaque) : il coûtait jusqu'à 10 images par seconde au-dessus d'une image animée.
+
+## 28/12 : définition relevée
+Niveau bas relevé (densité 1,05, 1,2 Mpx) : 1166 → 1400 px. À mesurer.

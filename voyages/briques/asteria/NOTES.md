@@ -156,3 +156,6 @@ Demandes : `CHANTIER-SYSTEME.md` (fait foi). Astéria s'ouvre toujours sur le Sy
 **À régler avant toute diffusion : Cérès** (relief et carte du DLR, dont la page légale indique une licence non commerciale et sans modification) : remplacer par une source du domaine public ou retirer le relief. Phobos : même origine, à relire. Callisto : fiche de l'USGS non lue.
 
 Fluidité (28/12) : flou des menus au-dessus de la scène animée retiré (fond un peu plus opaque) ; rendu inchangé, non mesuré sur tablette depuis.
+
+## 28/12 : définition relevée
+Juge maison aligné sur la politique commune (descente sous 23,5 i/s soutenues, à-coups ignorés, remontée au-delà de 34) ; plancher 0,55 de la toile (1100 points de large sur la tablette, avant 826 ; Économie 0,62). Textures et grand Voyage non touchés. À mesurer sur la tablette.

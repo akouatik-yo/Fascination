@@ -136,6 +136,7 @@
         const budget = ((typeof o.budget === 'function' ? o.budget() : o.budget) || 2.4e6) * (echelle || 1) * (echelle || 1);
         let k = Math.min(dpr || 1, o.dprMax || 2) * (echelle || 1);
         if (l * h * k * k > budget) k = Math.sqrt(budget / (l * h));
+        k = Math.max(k, Math.min(dpr || 1, o.dprMax || 2) * 0.7);   // plancher : sous 0,7 de la toile de l'appareil l'image est floue
         const w = Math.max(2, Math.round(l * k)), ht = Math.max(2, Math.round(h * k));
         if (canvas.width !== w || canvas.height !== ht) { canvas.width = w; canvas.height = ht; }
         return { w, h: ht, k: w / l };

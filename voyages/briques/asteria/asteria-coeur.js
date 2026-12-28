@@ -222,51 +222,58 @@ class QualiteAdaptative {
           : Math.min(t, 1.75);
   }
   setMode(t) {
-    ((this.mode = t), (this.currentDpr = this.computeBaseDpr()), (this.memoire = [0, 0]), (this.plafond = [99, 99]));
+    ((this.mode = t), (this.currentDpr = this.computeBaseDpr()), (this.plafond = 99), (this.durees = []), (this.temps = this.lentes = this.bloque = 0));
   }
   setSceneMultiplier(t) {
     this.sceneMultiplier = t;
   }
   getEffectiveDpr() {
-    return borne(this.currentDpr * this.sceneMultiplier, 0.48, 2);
+    return borne(this.currentDpr * this.sceneMultiplier, Math.min(this.plancher(), this.currentDpr), 2);
   }
   getFps() {
     return this.lastFps;
   }
-  /* Définition selon la cadence. En mouvement on vise 36 images/s ; quand rien n'a été touché depuis une demi-seconde, on
-     remonte par paliers tant que la cadence reste vers 30. Deux définitions retenues, une par état ; un palier qui s'est révélé
-     trop cher est interdit pendant une demi-minute : pas de va-et-vient. */
-  plafond = [99, 99];
-  oubli = [0, 0];
-  memoire = [0, 0];
-  etatRepos = 0;
-  sample(t, repos = false) {
+  /* Définition selon la cadence, même politique que le juge commun (briques/qualite) : 24 images par seconde suffisent. On ne
+     descend que si l'image est lente pour de bon (moyenne sans les extrêmes sur 2 s, deux fois de suite, ou une fois très lente) ;
+     on remonte dès qu'elle coule. Plancher : 0,55 de la toile (1100 points de large sur la tablette ; avant, 826) : Jupiter, Io et Europe étaient déjà à 30 à 826 ; le mode Économie garde 0,62. */
+  durees = [];
+  temps = 0;
+  lentes = 0;
+  horloge = 0;
+  bloque = 0;
+  plafond = 99;
+  plancher() {
+    return this.mode === "auto" ? Math.min(window.devicePixelRatio || 1, 1.85) * 0.55 : this.mode === "tablet" ? 0.62 : 0.48;
+  }
+  sample(t) {
     if (this.mode === "high") return false;
-    const k = repos ? 1 : 0,
-      n = this.mode === "tablet" ? Math.min(window.devicePixelRatio || 1, 1.1) : Math.min(window.devicePixelRatio || 1, 1.85);
-    if (k !== this.etatRepos) {
-      this.memoire[this.etatRepos] = this.currentDpr;
-      this.etatRepos = k;
-      this.frameAccum = this.timeAccum = 0;
-      // en repartant : tout de suite la définition du mouvement (jamais plus haute que l'actuelle)
-      if (!k && this.memoire[0] && this.memoire[0] < this.currentDpr) return ((this.currentDpr = this.memoire[0]), true);
-      return false;
+    this.horloge += Math.min(t, 0.25);
+    if (this.horloge < 2 || !(t > 0 && t < 1)) return false; // l'ouverture et les gels (une seconde et plus) ne comptent pas
+    this.durees.push(Math.min(t, 0.5));
+    this.temps += Math.min(t, 0.5);
+    if (this.temps < 2 || this.durees.length < 12) return false;
+    const s = this.durees.sort((a, b) => a - b),
+      c = s.slice(Math.floor(s.length * 0.1), Math.max(1, Math.ceil(s.length * 0.8))),
+      m = c.reduce((a, b) => a + b, 0) / c.length;
+    this.lastFps = Math.round(1 / m);
+    this.durees = [];
+    this.temps = 0;
+    if (this.horloge > this.bloque + 20) this.plafond = 99; // un palier trop cher reste interdit une demi-minute
+    const n = this.mode === "tablet" ? Math.min(window.devicePixelRatio || 1, 1.1) : Math.min(window.devicePixelRatio || 1, 1.85),
+      bas = Math.min(this.plancher(), n),
+      cur = this.currentDpr;
+    if (m > 0.0425) {
+      if (m < 0.068 && ++this.lentes < 2) return false;
+      this.lentes = 0;
+      if (cur <= bas + 0.001) return false;
+      this.plafond = cur - 0.01;
+      this.bloque = this.horloge + 10;
+      return ((this.currentDpr = Math.max(bas, cur - (m > 0.068 ? 0.2 : 0.1))), true);
     }
-    this.frameAccum++;
-    this.timeAccum += t;
-    for (const i of [0, 1]) if ((this.oubli[i] -= t) <= 0) this.plafond[i] = 99;
-    if (this.timeAccum < 0.75) return false;
-    const A = this.frameAccum / this.timeAccum;
-    this.lastFps = Math.round(A);
-    this.frameAccum = this.timeAccum = 0;
-    const [bas, haut] = repos ? [28.5, 32.5] : [33.5, 42];
-    if (A < bas && this.currentDpr > 0.65) {
-      this.plafond[k] = this.currentDpr - 0.01;
-      this.oubli[k] = 30;
-      return ((this.currentDpr = Math.max(0.62, this.currentDpr - (A < bas * 0.7 ? 0.18 : 0.1))), true);
-    }
-    const suite = Math.min(n, this.currentDpr + (repos ? 0.12 : 0.08));
-    if (A > haut && suite > this.currentDpr + 0.02 && suite <= this.plafond[k]) return ((this.currentDpr = suite), true);
+    this.lentes = 0;
+    const suite = Math.min(n, cur + 0.12);
+    if (m < 0.029 && this.horloge >= this.bloque && suite > cur + 0.02 && suite <= this.plafond)
+      return ((this.currentDpr = suite), true);
     return false;
   }
 }

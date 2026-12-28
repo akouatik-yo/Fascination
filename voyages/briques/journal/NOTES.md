@@ -70,6 +70,7 @@ L’export est un HTML autonome : signalements, tableau par module, pires moment
   étapes, images et ancien journal effacés ; réglages, créations et progressions intacts (une série restée en route rend d'abord les réglages). L'augmenter à la
   prochaine purge. Contrôle clé par clé : `verif-essais.mjs purge`.
 - **Parcours de la v12** (28/12) : 18, dix minutes au plus, numérotés par utilité puis par familles, qui passent dans les 43 modules. 1 « L'essentiel » (lenteurs de la v11,
+- **Trois gestes** (28/12) : la plongée se demande au doigt (image ronde du microscope droit, au repos) ; `insister` : un toucher perdu après des glissés est refait une fois (Saint-Flocon, dépôt du Grenier) ; « conduire » rouvre le dépôt s’il est fermé. Essayé au pont imité seulement.
   sons neufs), 2 Fracas en douze niveaux d'affilée (arrêt de la page au chapitre 2) avec la fenêtre des munitions, 12 et 13 endurance (dix ouvertures d'affilée).
   Noms d'étapes repris de la v11 et de la v10 : ne pas les renommer. Questions : sons jamais jugés d'abord ; rien de déjà tranché ; délai 45 s.
   Plus de `siModule` : tous les modules sont dans l'application.

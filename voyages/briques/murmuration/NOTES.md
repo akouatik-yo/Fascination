@@ -38,3 +38,6 @@ node ../attente/autonomes.mjs murmuration    # pose l'écran d'attente (à relan
 Menus, textes et aide reportés ; à 844 × 390 le titre passe sous la barre des lieux. Vitesse réelle à mesurer sur la tablette.
 
 Fluidité (28/12) : flou des menus au-dessus de la scène animée retiré (fond un peu plus opaque) ; rendu inchangé, non mesuré sur tablette depuis.
+
+## 28/12 : définition relevée
+Plancher 0,75 (1484 px) au lieu de 0,68 ; montée moins exigeante (queue lente 34,5 ms). À mesurer.

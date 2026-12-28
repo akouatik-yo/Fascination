@@ -135,3 +135,6 @@ Réglages de chaque modèle : CONTRAT.md, « Ajouts ».
 - Orage : tracer des cercles = la ronde.
 - Boîte : balayer vite le papier en travers = il se retourne.
 - 28/12 : 24 voix au plus (28 avant ; paliers 24, 18, 14, 10) ; garde de perte de contexte.
+
+## 28/12 : définition relevée
+Budgets de pixels relevés (éco 1,2, normal 1,55, beau 1,9 Mpx) et plancher 0,7 : atelier 1384 → 1607 px. À mesurer.

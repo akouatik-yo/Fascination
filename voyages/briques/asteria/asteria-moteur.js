@@ -592,7 +592,7 @@ function creerMoteur(c, t, A) {
     }
     if (g.chaud === false) return; // l'ouverture se prépare : rien à montrer, pas même l'assemblage (il compilerait d'un bloc)
     if (!I && T && !g.dirty && !d?.dirty && f > p) return;
-    I && u.sample(ct, performance.now() - dernierGeste > 500 && !g?.ctrl.crossing && !g?.ctrl.tenu) && !d && E();
+    I && u.sample(ct) && !d && E();
     let st = I ? Math.min(0.075, ct) * Math.min(b, 3) : 0;
     if (((B += st), O)) {
       (I && (H = Math.min(DUREE_VOYAGE, H + ct * b)), H >= DUREE_VOYAGE && ((I = false), (T = 0)));

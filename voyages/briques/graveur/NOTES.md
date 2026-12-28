@@ -42,3 +42,6 @@ Essais téléphone (suite) : téléphone couché, la machine est approchée, ong
 ## 28/12 : fluidité
 - 28/12 : flou d'arrière-plan des commandes retiré (fond un peu plus opaque) : il coûtait jusqu'à 10 images par seconde au-dessus d'une image animée.
 - 28/12 : juge de qualité : seuils donnés (avec `cible: 30` seule, il ne descendait que sous 14 images/s) ; descente sous 26 images/s, montée au-delà de 44.
+
+## 28/12 : définition relevée
+Facteurs de définition relevés (éco 0,8, moyenne 0,9, plus de baisse en dessous) : Compas 1068 → 1423, Cuivre 1080 → 1414 px. À mesurer.

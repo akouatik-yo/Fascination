@@ -27,7 +27,7 @@ function qualiteAppareil(){
     tactile, telephone, tablette, mobile, niveau, coeurs, memoire,
     raison: telephone ? 'téléphone (écran tactile, petit côté ' + cote + ' px)' : tablette ? 'tablette (écran tactile ' + points + ' points)' : 'ordinateur',
     grille: q => q === 'low' ? 240 : q === 'high' ? (mobile ? 464 : 608) : (mobile ? 336 : 448),
-    pixels: q => q === 'low' ? 430000 : q === 'high' ? 2650000 : telephone ? 760000 : mobile ? 920000 : 1480000,
+    pixels: q => q === 'low' ? 430000 : q === 'high' ? 2650000 : telephone ? 760000 : mobile ? 1300000 : 1480000,
     conseil: ips => ips < 22 ? 'low' : null,
   };
 }

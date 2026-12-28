@@ -18,3 +18,6 @@ Muet à l'ouverture. Chocs d'après la matière qui touche et celle qui est touc
 
 ## Pas vérifié
 Vraie tablette et vrai téléphone (fluidité, chaleur, toucher) ; écoute à l'oreille des sons (seuls les niveaux ont été mesurés).
+
+## 28/12 : définition relevée
+Plancher de définition 0,7 de la toile (`ml-scene.js`) : la fratrie 957 → 1400 px de large. À mesurer.

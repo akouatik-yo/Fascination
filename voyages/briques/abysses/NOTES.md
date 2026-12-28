@@ -164,3 +164,6 @@ Ouverture : aucun état de nuanceur interrogé à la création (contrôle au pre
 
 ## Fluidité (28/12)
 Méduses : le calcul de la cloche (angles, profil, ondes en espace) est préparé une fois, hypot retiré des boucles chaudes : 5,4 -> 1,4 ms par méduse et par image sur la machine de construction, points identiques. La neige marine coûte moins de 1 ms : laissée au processeur.
+
+## 28/12 : définition relevée
+Plancher 0,86 (1146 px, ce qui tenait 30 i/s) au lieu de 0,52 ; descente sous 23,5 i/s deux fois de suite, remontée au-delà de 40. Pas 0,7 de la toile : la mesure ne l’autorise pas.

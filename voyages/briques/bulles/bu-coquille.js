@@ -191,7 +191,7 @@
     scene = $('scene'); papier = BU.papier = $('papier'); voile = $('voile'); colonne = $('outils');
     if (!BU.ouvrir(scene)) { $('panne').hidden = false; $('panne').textContent = 'Il faut WebGL 2.'; return; }
     if (racine.QUALITE) {
-      Q = BU.juge = racine.QUALITE.creer({ niveaux: ['eco', 'normal', 'beau'], cle: 'voyages-bulles', depart: 'auto', mode: 'auto', cible: 30, prudence: true, seuils: { med: 0.038 / 1.9, lent: 0.062 / 1.6, medHaut: 0.0225 / 1.9, lentHaut: 0.036 / 1.9 }, /* sans seuils, la brique ne descend que sous 14 images par seconde */
+      Q = BU.juge = racine.QUALITE.creer({ niveaux: ['eco', 'normal', 'beau'], cle: 'voyages-bulles', depart: 'auto', mode: 'auto', cible: 30, echelleMin: 0.875 /* 0,7 de la toile de la tablette */, prudence: true, seuils: { med: 0.038 / 1.9, lent: 0.062 / 1.6, medHaut: 0.0225 / 1.9, lentHaut: 0.036 / 1.9 }, /* sans seuils, la brique ne descend que sous 14 images par seconde */
         surChange: (n, i) => { BU.qualite.niveau = i.index; BU.qualite.echelle = i.echelle; } });
       BU.qualite.niveau = Q.index; BU.qualite.echelle = Q.echelle;
     }

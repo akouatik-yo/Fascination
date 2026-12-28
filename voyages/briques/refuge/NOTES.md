@@ -125,3 +125,6 @@ Villages préparés d'avance (23/12, suite) : `route(v)` au repos (décor, progr
 La qualité n'est pas jugée pendant une entrée (`RF.enEntree`).
 
 Fluidité (28/12) : flou des menus au-dessus de la scène animée retiré (fond un peu plus opaque) ; rendu inchangé, non mesuré sur tablette depuis.
+
+## 28/12 : définition relevée
+Plancher de définition 0,7 de la toile (`rf-rendu.js`). À mesurer.

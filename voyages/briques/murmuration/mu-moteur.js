@@ -21710,8 +21710,8 @@ THE SOFTWARE.
     if (!window.QUALITE) return null;
     const cle = (MU.lieu === "plage" ? "marais" : MU.lieu) || "marais";
     return (muJuges[cle] ||= window.QUALITE.creer({
-      niveaux: ["plein"], cle: "voyages-murmuration-" + cle, echelleMin: 0.68, intervalle: 2.5, prudence: !0,
-      seuils: { med: 0.036, lent: 0.055, medHaut: 0.018, lentHaut: 0.023 },
+      niveaux: ["plein"], cle: "voyages-murmuration-" + cle, echelleMin: 0.75, intervalle: 2.5, prudence: !0,
+      seuils: { med: 0.036, lent: 0.055, medHaut: 0.018, lentHaut: 0.0345 },
       surChange: () => muRegler(),
     }));
   };

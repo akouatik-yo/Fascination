@@ -218,7 +218,16 @@
           or: async () => { if (!G || !await aller('paillasse')) return false; G.toucher('flacon'); O.versOr(); return attendu(() => G.or.K.total > 0.02); },
           bleu: () => paillasse('exp:bleu_bouteille'), flammes: () => paillasse('exp:tests_flamme'), arbre: () => paillasse('exp:arbre_argent'),
           microscope: async () => aller('microscopes') && attendu(() => PC.optiques.actif && PC.optiques.actif.vif && PC.optiques.actif.O),
-          plongee: async () => { if (!await gestes.microscope()) return false; await attendre(800); await PC.plongee.entrer(); return attendu(() => PC.plongee.etat === 'dedans'); },
+          /* la plongée se demande au doigt, comme la personne : microscope droit au repos (les gestes d'avant peuvent l'avoir laissé ailleurs), puis un toucher
+             au centre de l'image ronde ; la preuve n'est posée que lorsqu'on est dedans */
+          plongee: async () => { if (!await gestes.microscope()) return false; const X = PC.optiques, P = PC.plongee;
+            if (P.etat === 'dedans') P.sortir();
+            if (!await attendu(() => P.etat === 'dehors')) return false;
+            let demande = -1e9; // le droit est redemandé tant qu'un autre appareil tient la vue ou que son image est fermée
+            if (!await attendu(() => { const A = X.actif; if ((A.app !== 'droit' || !A.plan.visible) && perf() - demande > 6000) { demande = perf(); X.ouvrir('droit'); return false; } return !PC.lieux.enRoute && A.app === 'droit' && A.vif && A.O && A.plan.visible && !A.occupe && !(A.S && A.S.pompe) && !!A.disque; })) return false;
+            await attendre(4000);
+            const veille = setInterval(() => { if (P.etat === 'dedans') document.body.dataset.vjLabo = 'plongee'; if (P.etat === 'dedans' || annule) clearInterval(veille); }, 300); setTimeout(() => clearInterval(veille), 120000);
+            point = [X.actif.disque.x / innerWidth, X.actif.disque.y / innerHeight]; return true; },
           console: async () => aller('console') && attendu(() => PC.optiques.actif && /^me/.test(PC.optiques.actif.app) && PC.optiques.actif.vif),
           portes: async () => { if (!S || !await aller('etuve')) return false; S.ouvrir(true); return attendu(() => S.porte > 0.8); },
           pain: async () => { if (!await gestes.portes()) return false; const p = S.objets['et-pain']; if (!p) return false; S.prendre(p); return attendu(() => S.tenu === p); },
@@ -228,9 +237,10 @@
           chaudron: async () => { if (!rep || !await aller('repaire')) return false; const c = rep.parties.chaudron; if (!c) return false; c.jouer(Object.keys(PC.fou.melange.ING).slice(0, 2), 0.6); return attendu(() => c.enCours()); },
           dentifrice: async () => { if (!rep || !await aller('repaire')) return false; const c = rep.parties.experiences; if (!c) return false; await attendu(() => !c.enCours()); c.lancer('dentifrice_geant'); return attendu(() => c.enCours() === 'dentifrice_geant'); },
         };
-        let fait = false; try { fait = !!await gestes[o.faire](); } catch (e) { return { panne: String(e && e.message || e) }; }
-        if (fait) document.body.dataset.vjLabo = o.faire;
-        return { fait };
+        let fait = false, point = null; try { fait = !!await gestes[o.faire](); } catch (e) { return { panne: String(e && e.message || e) }; }
+        if (fait && !point) document.body.dataset.vjLabo = o.faire;
+        const A = o.faire === 'plongee' && !fait && PC.optiques && PC.optiques.actif;
+        return { fait, toucher: point, raison: A ? 'plongée refusée : état ' + PC.plongee.etat + ', appareil ' + A.app + ', image ' + (A.O ? 'prête' : 'absente') + ', disque ' + (A.plan && A.plan.visible ? 'visible' : 'caché') : '' };
       },
       async compter(o) { const l = chercher(o.c); return { n: l.length, noms: l.slice(0, 40).map((x) => x.nom) }; },
       async toucher(o) {
@@ -404,7 +414,7 @@
           continue;
         }
         const g = s.g === 'tout' ? TOUS : Array.isArray(s.g) ? s.g : s.g === 'rien' ? [] : LEGERS, cle = s.cle || s.nom || s.t || s.s;
-        mettre(Object.assign({}, base0, { op: s.op || 'scene', nom: s.nom || s.t || s.s || cle, cle, deja: !!s.deja, toujours: !!s.toujours, cible: s.ici ? null : s.cible || (s.t ? { t: s.t, s: s.dans || s.s } : s.s ? { s: s.s, i: s.i } : null), lieu: s.lieu, point: s.point, avant: s.avant, apres: s.apres, xy: s.xy, repos: s.repos || 6, gestes: g, est: 4.5 + (s.repos || 6) + (s.attend && s.delai > 30000 ? s.delai / 1000 : 0) + g.reduce((a, k) => a + COUT[k], 0) + (s.avant ? 2 * s.avant.length : 0), bonus: !!s.bonus, regler: s.regler, preuve: s.preuve, texte: s.texte, delai: s.delai, echec: s.echec, attend: s.attend, tir: s.tir, labo: s.labo, appel: s.appel ? Object.assign({ cle: cle.replace(/[^a-z0-9]+/gi, '-') }, s.appel) : null, vers: s.vers, haut: s.haut }));
+        mettre(Object.assign({}, base0, { op: s.op || 'scene', nom: s.nom || s.t || s.s || cle, cle, deja: !!s.deja, toujours: !!s.toujours, cible: s.ici ? null : s.cible || (s.t ? { t: s.t, s: s.dans || s.s } : s.s ? { s: s.s, i: s.i } : null), lieu: s.lieu, point: s.point, avant: s.avant, apres: s.apres, xy: s.xy, repos: s.repos || 6, gestes: g, est: 4.5 + (s.repos || 6) + (s.attend && s.delai > 30000 ? s.delai / 1000 : 0) + g.reduce((a, k) => a + COUT[k], 0) + (s.avant ? 2 * s.avant.length : 0), bonus: !!s.bonus, regler: s.regler, preuve: s.preuve, texte: s.texte, delai: s.delai, echec: s.echec, insister: s.insister, attend: s.attend, tir: s.tir, labo: s.labo, appel: s.appel ? Object.assign({ cle: cle.replace(/[^a-z0-9]+/gi, '-') }, s.appel) : null, vers: s.vers, haut: s.haut }));
         if (s.appel) Object.assign(l[l.length - 1], { preuve: 'body[data-vj-labo="' + l[l.length - 1].appel.cle + '"]', delai: 5000 });
         poser(cle, s.nom || s.t || cle); // les avis d'abord : la mesure des qualités est longue, et l'on peut arrêter avant sa fin
         if (s.qualites) for (const r of REGLAGES) mettre(Object.assign({}, base0, { op: 'reglage', nom: (s.nom || s.t || cle) + ' · qualité ' + r.niveau + ' ×' + String(r.echelle).replace('.', ','), scene: s.nom || s.t || cle, cle: null, de: cle, reglage: r, est: 4.5, bonus: r.niveau === 'haute' }));
@@ -601,7 +611,12 @@ button.fort{background:#eb963c;color:#1a1207;border-color:#eb963c;font-weight:70
       let visee = e.cible;
       if (e.appel) { const x = await ordonner(e, 'appel', e.appel, (e.appel.max || 30000) + 25000); if (x.xy && visee && visee.xy) visee = { xy: x.xy, nom: visee.nom }; r.texte = x.texte || ''; if (x.pretMs !== undefined) r.pretMs = x.pretMs; if (x.absent || x.panne) { r.etat = 'introuvable'; r.texte = x.panne || x.texte || 'ce lieu n’est pas dans cette version'; return; } }
       if (e.tir) { const x = await ordonner(e, 'tir', e.tir, 20000); if (x.bim && visee && visee.xy) visee = { xy: x.bim, nom: visee.nom }; }
-      if (e.labo) await ordonner(e, 'labo', e.labo, (e.labo.max || 30000) + 20000);
+      if (e.labo) { const y = await ordonner(e, 'labo', e.labo, (e.labo.max || 30000) + 20000); if (y && y.raison) r.constats.push({ type: 'préparation', texte: y.raison });
+        if (y && y.toucher) { // le geste se finit au doigt ; un toucher perdu est refait une fois
+          const viser = () => ordonner(e, 'toucher', { c: { xy: y.toucher, nom: 'l’image ronde' }, min: T(2200), max: T(6000), affiner: true }, BLOQUE);
+          const x = await viser(); r.texte = x.texte || ''; if (x.m) r.phases.push({ nom: 'arrivée', m: x.m });
+          if (!(await ordonner(e, 'attendreElement', { s: e.preuve, max: 30000 }, 50000)).la) { await viser(); r.constats.push({ type: 'préparation', texte: 'pas encore dedans après 30 s : image ronde touchée de nouveau' }); }
+        } }
       if (e.cible) {
         const viser = () => ordonner(e, 'toucher', { c: e.deja ? Object.assign({ vite: true }, visee) : visee, min: T(2200), max: T(6000), affiner: true }, BLOQUE);
         let x = await viser();
@@ -616,6 +631,8 @@ button.fort{background:#eb963c;color:#1a1207;border-color:#eb963c;font-weight:70
         if (x.absent && e.deja) { r.texte = 'la scène était déjà là'; await reposer(e, r); await gestes(e, r); return; }
         if (x.absent || x.interdit) { r.etat = 'introuvable'; r.texte = x.interdit ? 'bouton interdit au robot : ' + x.texte : 'bouton introuvable'; return; }
         r.texte = x.texte; r.scene = x.scene; r.reaction = x.reaction; if (x.attente) r.attente = x.attente; if (x.couvert) r.constats.push({ type: 'recouvert', texte: 'le bouton « ' + x.texte + ' » n’était pas atteignable au doigt (' + (x.couvert === 'invisible' ? 'invisible' : 'dessus : ' + x.couvert) + ')' });
+        /* un premier toucher peut se perdre juste après des glissés (vu sur la tablette) : si la preuve ne vient pas, on retouche une fois */
+        if (e.insister && e.preuve && !(await ordonner(e, 'attendreElement', { s: e.preuve, max: 4000 }, 24000)).la) { const y = await viser(); r.constats.push({ type: 'préparation', texte: 'premier toucher sans effet sur « ' + e.nom + ' » : touché de nouveau' + (y.absent ? ' (bouton introuvable)' : '') }); }
         r.phases.push({ nom: 'arrivée', m: x.m }); r.nettete = x.nettete; const f = flou(x.nettete); if (f) r.constats.push({ type: 'floue', texte: f });
       }
       if (e.regler) await ordonner(e, 'regler', e.regler, 20000);

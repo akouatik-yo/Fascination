@@ -14,3 +14,6 @@ Une créature, deux aspects (gélatine rêvée, vrai *Physarum*), une bascule. I
 - `bl-monstre-matiere.js` : la gelée calculée fait toujours 260 cm³ ; une échelle la rapporte au bourg, donc même consistance à 40 et à 2 000 cm³. Elle suit une distance au but calculée sur une carte d'une case par centimètre (rues, portes basses, toits). Contre une façade, c'est la vitesse des grains qui est tenue, pas la force. `node essais-monstre.mjs` : portes, rivière, Palace, division, tailles.
 - `banc-monstre.html` (bourg) et `?scene=table` : le bouton « Mesurer » coupe chaque passe à tour de rôle ; le tableau est gardé d'une ouverture à l'autre.
 - 28/12 : garde de perte de contexte (`bl-coquille.js`) : la gelée vit en tampons bruts, la page se rouvre sur la même scène.
+
+## 28/12 : définition relevée
+Largeurs relevées (éco 1400, normal 1600, beau 1800 px), sans baisse en dessous ; la gélatine elle-même n’est pas touchée. À mesurer.

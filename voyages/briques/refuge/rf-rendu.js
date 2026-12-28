@@ -762,7 +762,8 @@
       hauteur = Math.max(1, canvas.clientHeight || canvas.height || 1);
       aspect = largeur / hauteur;
       const q = NIVEAUX[niveau], budget = Math.sqrt(q.budget / (largeur * hauteur));
-      renderer.setPixelRatio(Math.max(0.35, Math.min(window.devicePixelRatio || 1, q.dpr, budget) * echelle));
+      const toile = Math.min(window.devicePixelRatio || 1, 2);
+      renderer.setPixelRatio(Math.max(toile * 0.7 /* plancher : flou en dessous */, Math.min(toile, q.dpr, budget) * echelle));
       renderer.setSize(largeur, hauteur, false);
     }
 

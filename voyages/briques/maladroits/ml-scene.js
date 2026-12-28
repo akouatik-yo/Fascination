@@ -155,7 +155,7 @@
     }
     let dprVoulu = 1;
     // la taille ne change qu'au début d'une image, jamais après le dessin
-    function appliquer() { const [L, H, d] = taille; taille = null; dprVoulu = d; const budget = [0.55e6, 1.0e6, 1.9e6, 3.6e6][niveau]; l = L; h = H; dpr = Math.min(d, [1, 1.5, 2, 3][niveau], Math.sqrt(budget / (L * H))); rendu.setPixelRatio(dpr); rendu.setSize(L, H, false); }
+    function appliquer() { const [L, H, d] = taille; taille = null; dprVoulu = d; const budget = [0.55e6, 1.0e6, 1.9e6, 3.6e6][niveau]; l = L; h = H; dpr = Math.max(Math.min(d, [1, 1.5, 2, 3][niveau], Math.sqrt(budget / (L * H))), 0.7 * Math.min(window.devicePixelRatio || 1, 2)); /* plancher : 0,7 de la toile (flou en dessous) */ rendu.setPixelRatio(dpr); rendu.setSize(L, H, false); }
     return S;
   };
 

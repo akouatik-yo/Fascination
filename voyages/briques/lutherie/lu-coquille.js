@@ -111,7 +111,7 @@
     rendu.shadowMap.enabled = true; rendu.shadowMap.type = THREE.PCFShadowMap;
     let L = 0, H = 0, dpr = 1, aTailler = true;
     /* un seul juge pour les onze (brique qualite) : il baisse ET remonte. Trois niveaux de définition ; en « éco » les ombres se refont une image sur deux */
-    const PIXELS = { eco: 0.72e6, normal: 1.15e6, beau: 1.6e6 };
+    const PIXELS = { eco: 1.2e6, normal: 1.55e6, beau: 1.9e6 };
     const Q = window.QUALITE ? QUALITE.creer({ niveaux: ['eco', 'normal', 'beau'], cle: 'voyages-orchestre', mode: lire('qualite', 'auto'), prudence: true, surChange() { changerQualite(); } }) : { niveau: 'beau', echelle: 1, image() {}, mode() {}, stats: () => ({}) };
     function changerQualite() { aTailler = true; LU.qualite = Q.niveau; for (const k in instances) { const x = instances[k]; if (x.I.qualite) essai(x, () => x.I.qualite(Q.niveau)); } majReglages(); }
     LU.qualite = Q.niveau;
@@ -119,7 +119,7 @@
     function tailler() {
       aTailler = false;
       L = Math.max(2, window.innerWidth); H = Math.max(2, window.innerHeight);
-      dpr = Math.min(window.devicePixelRatio || 1, 2, Math.sqrt(PIXELS[Q.niveau] / (L * H))) * Q.echelle;
+      const toile = Math.min(window.devicePixelRatio || 1, 2); dpr = Math.max(Math.min(toile, Math.sqrt(PIXELS[Q.niveau] / (L * H))) * Q.echelle, toile * 0.7); /* plancher : 0,7 de la toile */
       rendu.setPixelRatio(dpr); rendu.setSize(L, H, false);
       cadrerAtelier();
       for (const k in instances) { const x = instances[k]; x.camera.aspect = L / H; x.camera.updateProjectionMatrix(); if (x.I.taille) x.I.taille(L, H); }

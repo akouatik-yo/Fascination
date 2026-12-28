@@ -36,3 +36,6 @@ Ouvrir un lieu : `?lieu=bulle|etabli|ville|sculptures|gel|defouloir|geantes`. `i
 - `BU.rendu` et `BU.bulles` sont partagés par la bulle, le gel et les géantes : la coquille remet `sansAnneau`, `ajout`, `dedans` à zéro à chaque changement, le lieu bulle garde ses bulles de côté.
 
 28/12 : le bouton « Mesurer » ne se montre qu’à la demande (bulles-autonome.html?mesurer).
+
+## 28/12 : définition relevée
+Sculptures 1333 → 1600 px ; le juge ne descend plus sous 0,875 (0,7 de la toile).

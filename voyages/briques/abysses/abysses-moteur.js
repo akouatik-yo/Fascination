@@ -3,7 +3,7 @@
 // Dépend de : tous les fichiers précédents.
 'use strict';
 
-let broken=false,last=0,avg=0,ns=0,check=0,stable=0,showFPS=0;
+let broken=false,last=0,avg=0,ns=0,check=0,stable=0,lent=0,showFPS=0;
 
 function step(raw){
  if(raw<=0||document.hidden||broken)return;
@@ -13,8 +13,8 @@ function step(raw){
   if(raw<3){avg+=Math.min(.4,raw);ns++}
   if(avg>2){showFPS=ns/avg;
    if(quality==='auto'){
-    if(showFPS<25){rs=Math.max(RSMIN,rs*.83);stable=0}
-    else if(showFPS>48&&++stable>=3){rs=Math.min(rsCap,rs*1.1);stable=0}
+    if(showFPS<23.5){if(++lent>=2||showFPS<15){rs=Math.max(RSMIN,rs*.83);stable=lent=0}}
+    else if((lent=0,showFPS>40)&&++stable>=2){rs=Math.min(rsCap,rs*1.1);stable=0}
    }avg=0;ns=0;
   }
   for(let i=0;i<pas;i++){

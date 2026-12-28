@@ -133,7 +133,7 @@
     { titre: 'Paillasse & Compagnie', modules: [
       LABO_M([
         APPEL('labo', 'la pièce', { lieu: 'piece' }, { repos: 8 }), APPEL('labo', 'la paillasse', { lieu: 'paillasse' }), LABO('goutte', 'la goutte tombe', { repos: 8 }), LABO('or', 'la pluie d’or', { repos: 8 }),
-        LABO('microscope', 'le microscope', { repos: 10, g: 'tout' }), LABO('plongee', 'la plongée dans la lame', { repos: 10 }), LABO('console', 'la console électronique'),
+        LABO('microscope', 'le microscope', { repos: 10, g: 'tout' }), LABO('plongee', 'la plongée dans la lame', { repos: 10, delai: 60000 }), LABO('console', 'la console électronique'),
         LABO('pain', 'le pain sorti de l’étuve'), LABO('horloge', 'l’horloge de l’étuve', { g: 'rien', repos: 8 }),
         APPEL('labo', 'la cuisine', { lieu: 'cuisine' }), LABO('volcan', 'le volcan', { repos: 8 }),
         APPEL('labo', 'le repaire', { lieu: 'repaire' }, { repos: 8 }), LABO('chaudron', 'le chaudron', { g: 'rien', repos: 8 }), LABO('dentifrice', 'le dentifrice géant', { g: 'rien', repos: 8 }) ], { verifAttente: true, son: true, sonGestes: ['lent'] }) ] },
@@ -193,7 +193,7 @@
       { m: 'mycelium', titre: 'Le Mycélium', son: { s: '#tSound', avant: [{ s: '[data-tab=options]' }] }, sansBilan: true, repos: 4, scenes: [ { ici: true, nom: 'la colonie', g: 'tout' }, { s: '[data-lieu=combat]', avant: [{ s: '[data-tab=lieux]' }], nom: 'le combat', g: 'rien' }, { s: '[data-lieu=foret]', avant: [{ s: '[data-tab=lieux]' }], nom: 'la forêt souterraine', g: 'rien' }, { s: '[data-lieu=reverie]', avant: [{ s: '[data-tab=lieux]' }], nom: 'la rêverie' } ] } ] },
 
     { titre: 'Le petit monde vivant', modules: [
-      { m: 'blob', titre: 'Le Blob', sansBilan: true, repos: 4, scenes: [ { ici: true, nom: 'le vivarium', g: 'leger', repos: 8 }, { s: '.bl-scenes button', t: 'Saint-Flocon', nom: 'Saint-Flocon', g: 'rien', repos: 12 } ] },
+      { m: 'blob', titre: 'Le Blob', sansBilan: true, repos: 4, scenes: [ { ici: true, nom: 'le vivarium', g: 'leger', repos: 8 }, { s: '.bl-scenes button', t: 'Saint-Flocon', nom: 'Saint-Flocon', g: 'rien', repos: 12, insister: true, preuve: '.bl[data-scene=saint-flocon]', delai: 30000, echec: 'Saint-Flocon ne s’est pas ouvert' } ] },
       LOURD('fourmiliere', 'La Fourmilière', [ { t: 'Le grand terrain d’Europe', nom: 'Le grand terrain d’Europe', g: 'tout' } ]),
       LOURD('ruche', 'Ruche', [ { t: 'La fleur', nom: 'La fleur', avant: [{ s: '#ru-ecran .ru-btn', vite: true }] } ]),
       LOURD('refuge', 'Le refuge vivant', [ { cible: { s: '#rf-b-village', force: true }, nom: 'le village', repos: 10 } ]),
@@ -229,8 +229,8 @@
       { m: 'patatras', titre: 'La Maison Patatras', sansBilan: true, scenes: [
         { s: '.mp-b', t: 'Entrer', nom: 'la maison en coupe', g: 'rien' }, { s: '.mp-zone.mp-allumee', i: 0, nom: 'une pièce et sa fiche', g: 'rien' }, { s: '.mp-regarder', nom: 'une machine', g: 'rien', repos: 12 } ] },
       { m: 'grenier', titre: 'La Compagnie du Grenier', sansBilan: true, scenes: [
-        { ici: true, nom: 'l’ouverture', g: 'leger', repos: 8 }, { s: '.outil[data-outil=train]', nom: 'le dépôt', g: 'rien' },
-        { s: '#toast button', t: 'Le conduire', avant: [{ s: '#poser-train' }, { s: '#toast button', t: 'La plus longue' }], toujours: true, nom: 'conduire', g: 'rien', repos: 10 },
+        { ici: true, nom: 'l’ouverture', g: 'leger', repos: 8 }, { s: '.outil[data-outil=train]', nom: 'le dépôt', g: 'rien', insister: true, preuve: '#depot.vu', echec: 'le dépôt ne s’est pas ouvert' },
+        { s: '#toast button', t: 'Le conduire', avant: [{ s: 'body:not(.plein-ecran) .outil[data-outil=train]', vite: true }, { s: '#poser-train' }, { s: '#toast button', t: 'La plus longue' }], toujours: true, nom: 'conduire', g: 'rien', repos: 10, preuve: '#conduite.vu', echec: 'le train n’est pas conduit' },
         { s: '#df-btn', avant: [{ s: '#cond-fermer', vite: true }, { xy: [0.5, 0.06] }, { s: '#dc-btn' }], toujours: true, nom: 'les défis', g: 'rien' } ] },
       LOURD('auberge', 'L’Auberge', [ { t: 'Le masque dans la niche', avant: [{ t: 'Les pièces' }], nom: 'Le masque dans la niche' } ]),
       { m: 'aquareve', titre: 'Aquarêve', sansBilan: true, scenes: [ { t: 'Peindre librement', toujours: true, avant: [{ s: '#btn-carnet', vite: true }, { s: '#yesPage', vite: true }], apres: [{ s: '#yesPage', vite: true }], nom: 'peindre', g: 'tout' } ] },

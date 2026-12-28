@@ -793,7 +793,7 @@ const MAXPT=Math.min(96,(gl.getParameter(gl.ALIASED_POINT_SIZE_RANGE)||[1,64])[1
 const ABS=[0.061,0.029,0.021];           // absorption de l'eau par unité (1 unité = 10 cm), rouge ≫ bleu
 // Cibles de rendu, résolution adaptative
 const DPR=Math.min(window.devicePixelRatio||1,2);
-let rs=Math.min(DPR,1.25), rsCap=Math.min(DPR,1.5); const RSMIN=0.52;
+let rs=Math.min(DPR,1.25), rsCap=Math.min(DPR,1.5); const RSMIN=Math.min(DPR,.86); // plancher mesuré : 1148 px de large tenaient 30 images/s sur la tablette
 const T={scene:null,emis:null,b:[],Q:[],U:[],Eh:null,P1:null,P2:null,S:null};
 // LUX : pyramide du halo (Q : réductions, U : remontées), lumière émise et persistances au tiers de la définition
 function luxTargets(w,h){

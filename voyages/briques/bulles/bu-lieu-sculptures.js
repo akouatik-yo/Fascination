@@ -407,7 +407,7 @@
   };
 
   const L = BU.lieux.sculptures = {
-    images: { sculpturesFond: 'images/sculptures.webp' }, kMax: 1.25, lMax: 1333,
+    images: { sculpturesFond: 'images/sculptures.webp' }, kMax: 1.25, lMax: 1600,
     programmes() { R().programmes(); K().programmes(); },
     async preparer() {
       await BU.ciel(); hasard = BU.hasard(41);

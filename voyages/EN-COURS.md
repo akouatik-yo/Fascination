@@ -1,12 +1,12 @@
 # En cours — atelier des briques de Voyages
 
-À relire à chaque reprise ; tenir sous 12 Ko : ce qui est fini part dans `archives/`, les décisions dans `decisions.md`. Historiques (par grep seulement) : `archives/en-cours-jusqu-au-23-12.md`, `archives/en-cours-23-12-17h.md`, `archives/en-cours-24-12-2h.md`, `archives/en-cours-24-12-10h.md`, `archives/en-cours-24-12-16h.md`, `archives/en-cours-24-12-18h.md`, `archives/en-cours-25-12-18h.md`, `archives/en-cours-27-12-2h.md`.
+À relire à chaque reprise ; tenir sous 12 Ko : ce qui est fini se retire (git le garde), les décisions vont dans `decisions.md`.
 
 maj : 27/12/2026 02:30 (Paris)
 
 ## 0. EN CE MOMENT (28/12/2026 14:45) — v12 : fluidité faite, à mesurer ; GRAND MÉNAGE à faire par moi seule, après son GO
 **1. Le grand ménage** : plan complet, liste de ce qu'on garde et méthode dans le scratchpad `menage/PLAN.md`. À faire SANS AGENT (sa demande). Il donnera le « go » après le compactage. Tous les agents sont terminés ; les prochains partent avec un contexte neuf (ne pas rappeler les anciens identifiants).
-**2. Mesures attendues sur sa tablette** (il les fait pendant le ménage) : `v12/rouages/Le-Temps-des-rouages-4.html`, `v12/fracas2/Fracas-banc-2.html`, `v12/phare2/Phare-banc-2.html`, `v12/lucioles/Les-Lucioles-3.html` (scratchpad), une capture par page ; lui demander aussi s'il voit traînées ou scintillements (rouages, phare). Mesures précédentes : `v12/mesures/MESURES.md`. Objectif : 30 images par seconde en dégradant le moins possible.
+**2. Mesures attendues sur sa tablette** (il les fait pendant le ménage) : `livrees/Le-Temps-des-rouages-4.html`, `livrees/Fracas-banc-2.html`, `livrees/Phare-banc-2.html`, `livrees/Les-Lucioles-3.html` (scratchpad), une capture par page ; lui demander aussi s'il voit traînées ou scintillements (rouages, phare). Mesures précédentes : `livrees/mesures-27-12/MESURES.md`. Objectif : 30 images par seconde en dégradant le moins possible.
 | module | mesuré le 27/12 au soir | fait depuis (commité) |
 |---|---|---|
 | murmuration | 30 à 60 : atteint | |
@@ -15,7 +15,7 @@ maj : 27/12/2026 02:30 (Paris)
 | phare | 30 à définition 0,5 | bords au fil des images, mer allégée (`09a92ea`, `795c6e4`) |
 | Fracas | 15 à 20 | envois et triangles divisés par trois à cinq, niveau 32 (`0afc58d`) |
 **3. Ensuite** : lire les mesures, dernières retouches, puis **APK v12 à sa demande** (avec Le Temps des rouages), par le scratchpad `apk11/faire.sh`. Une v12 à blanc servira aussi à vérifier le ménage.
-**Dépouillement de la v11** : scratchpad `journal/v11-lecture/PLAN.md` ; traité, sauf les arrêts d'ouverture à remesurer (Astéria, Paillasse) et ce qui est reporté (menus, textes).
+**Dépouillement de la v11** : scratchpad `rapports/v11/PLAN.md` ; traité, sauf les arrêts d'ouverture à remesurer (Astéria, Paillasse) et ce qui est reporté (menus, textes).
 **À remesurer par le robot de la v12** : Mycélium (délai de 30 s : défaut du journal, corrigé), Astéria et Paillasse (arrêts), sons de murmuration, lucioles, phare et rouages (jamais jugés).
 **Surprise du phare** : écrite seulement dans le scratchpad `phare/CHOIX.md` ; ne pas la dire ni l'écrire dans le dépôt avant qu'il l'ait vue.
 **Terminés, essais ou avis attendus** : bulles (`BU`), Astéria et Fabrique (`CHANTIER-SYSTEME.md` ; ne pas réduire les textures, ne pas toucher au grand Voyage, à reconstruire avec lui), Fracas en chapitres (`CHANTIER-CHAPITRES.md`), Paillasse & Compagnie. La Terre sous cloche (`briques/terre/`) : page seule pour une autre application à lui, licences à contrôler avant diffusion (Köppen-Geiger, Mapzen).
@@ -43,7 +43,7 @@ Liste et accroches : `boutique/scenes/notes.json` et `modules.json` ; décor gel
 ## 4. Construire et contrôler
 - **APK** (journal et robot compris), depuis le dernier COMMIT : scratchpad `apk11/faire.sh <versionCode> <sortie.apk>`, versionCode = `git rev-list --count HEAD`. Il emploie l'arbre de travail `apk7/wt` et copie les fichiers d'images fabriqués et non suivis.
 - Contrôles (`outils/commun/`) : `verif-son.cjs <www> <modules>`, `verif-app.cjs`, `verif-doigt.cjs <page autonome>`, `verif-cadence.cjs 33.4 <module>`, `verif-eclair.cjs <module>`, `verif-limites.cjs`.
-- Robot : `VOYAGES_WWW=<www> SORTIE=<dossier> node briques/journal/verif-essais.mjs blanc 2 3` ou `jouer 6 0.5` (avec `QUESTIONS=1`). Parcours : `briques/journal/essais-parcours.js`. Rapports reçus : scratchpad `journal/`.
+- Robot : `VOYAGES_WWW=<www> SORTIE=<dossier> node briques/journal/verif-essais.mjs blanc 2 3` ou `jouer 6 0.5` (avec `QUESTIONS=1`). Parcours : `briques/journal/essais-parcours.js`. Outils de lecture : scratchpad `livrees/texte.py`, `table.py` ; textes de la v11 : `rapports/v11/`.
 - Navigateurs : agents par scratchpad `decembre/pw.sh` (3 places), mes contrôles par `decembre/pwk.sh` (1 place).
 
 ## 5. Attendu du commanditaire

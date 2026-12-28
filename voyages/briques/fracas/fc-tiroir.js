@@ -74,7 +74,11 @@
       if (voile) { fermer(); return; }
       if (!J.m) return;
       voile = el('div', 'fc-tir-voile', null, document.body);
-      voile.addEventListener('pointerdown', (e) => { if (e.target === voile) fermer(); });
+      /* le tiroir s'ouvre au lever du doigt posé sur la machine : le « click » que le navigateur fabrique ensuite pour ce même toucher
+         tombait sur ce qui vient d'apparaître (une carte, ✕, « au creuset »). Seul compte un click dont le toucher a commencé ici. */
+      let pose = false;
+      voile.addEventListener('pointerdown', (e) => { pose = true; if (e.target === voile) fermer(); }, true);
+      voile.addEventListener('click', (e) => { if (!pose && e.detail) { e.stopPropagation(); e.preventDefault(); } }, true);
       const t = el('div', 'fc-tiroir', null, voile);
       const tete = el('header', null, null, t); el('h2', null, J.niveau.mode === 'armageddon' ? 'L’arsenal' : 'Les munitions', tete);
       const x = el('button', 'fc-btn', '✕', tete); x.type = 'button'; x.setAttribute('aria-label', 'Fermer'); x.onclick = fermer;

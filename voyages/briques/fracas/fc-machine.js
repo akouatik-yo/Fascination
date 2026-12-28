@@ -101,7 +101,7 @@
   function toile(w, h, dessine) {
     const c = document.createElement('canvas'); c.width = w; c.height = h;
     const x = c.getContext('2d'), tex = new (T().CanvasTexture)(c);
-    tex.anisotropy = 4;
+    tex.anisotropy = 4; tex.userData.jetable = true;
     const t = { c, x, tex, refaire(...a) { x.clearRect(0, 0, w, h); dessine(x, w, h, ...a); tex.needsUpdate = true; t.args = a; }, args: [] };
     t.refaire();
     return t;
@@ -299,7 +299,7 @@
       return pts[i].clone().lerp(pts[i + 1], f);
     }
     function construireVoie() {
-      if (voie) { monde.remove(voie); voie.traverse((o) => o.geometry && o.userData.fondu && o.geometry.dispose()); }
+      if (voie) { monde.remove(voie); FC.jeter(voie); }
       voie = new TH.Group(); monde.add(voie);
       const [a, b] = M.bornes.plateau, n = 40; pts = [];
       const demi = enRail() ? mo.rail.demi : 0;
@@ -547,7 +547,7 @@
       if (id && chariot && FC.armeModele) { arme = FC.armeModele(id); arme.scale.setScalar(0.74); arme.traverse((o) => { o.frustumCulled = false; if (o.userData.trait) o.layers.set(2); }); fut.parent.add(arme); arme.rotation.copy(fut.rotation); arme.position.copy(fut.position); }
     }
     M.armer = function (id) { M.arme = id; armer(id); viseSale = true; majCases(); return M; };
-    function viderGroupe(G) { G.traverse((o) => { if (o.userData.fondu && o.geometry) o.geometry.dispose(); }); while (G.children.length) G.remove(G.children[0]); }
+    function viderGroupe(G) { FC.jeter(G); while (G.children.length) G.remove(G.children[0]); }
     function disposition() {
       const nb = Math.max(1, ordre.length), parRang = nb <= 6 ? nb : Math.ceil(nb / 2), rangs = nb <= 6 ? 1 : 2;
       const w = 300, hr = sans.creuset ? 92 : rangs === 1 ? 56 : 92, hc = sans.creuset ? -6 : rangs === 1 ? 88 : 66;
@@ -585,8 +585,8 @@
       panneau(lot, cx, D.yMol, 302, 52, -2, COUL.petroleC);
       if (!sans.creuset) {
       // épine dorsale derrière le creuset et le râtelier
-      lot.ajoute(boite(26, D.hc + D.hr + 20, 16, 6), bleuF, 14, 210 + (D.hc + D.hr) / 2, -34);
-      lot.ajoute(boite(26, D.hc + D.hr + 20, 16, 6), bleuF, 286, 210 + (D.hc + D.hr) / 2, -34);
+      lot.ajoute(boite(26, D.hc + 8, 16, 6), bleuF, 14, 210 + D.hc / 2, -34);
+      lot.ajoute(boite(26, D.hc + 8, 16, 6), bleuF, 286, 210 + D.hc / 2, -34);
       for (let i = 0; i < 2; i++) lot.ajoute(cyl(6, 6, D.hc + 14, 10), cuivre, i ? 286 : 14, D.yCreu, -20);
       lot.ajoute(tube([[14, 205, -22], [10, D.yCreu + 20, -16], [70, D.yCreu - 30, -30], [cx - 30, D.yCreu - 34, -26]], 5, 30), cuivre, 0, 0, 0);
       lot.ajoute(tube([[286, 205, -22], [292, D.yCreu + 24, -16], [240, D.yCreu + 40, -40], [cx + 44, D.yCreu + 6, -30]], 5, 30), cuivre, 0, 0, 0);
@@ -746,14 +746,11 @@
       const re = pancarte(66, 24, 30, P.retour.tex); re.position.set(lx + 2, ly - 8, 30); re.material.depthTest = false; pc.add(re);
       if (!sans.creuset) zones.push({ nom: 'retour', x: lx + 2, y: ly + 20 * e, w: 52, h: 66, z: 14 });
 
-      /* le tiroir : la munition en main, en grand ; un toucher ouvre tout le reste */
+      /* la munition en main, en grand et seule (ni étagère ni coupelle : elle les traversait) ; un toucher ouvre tout le reste */
       {
         P.cases = {};
         const y = D.yRat;
-        lot.ajoute(boite(294, D.hr - 6, 26, 8), mat(COUL.bois), cx, y, -20);
-        lot.ajoute(boite(298, 5, 6, 2), laiton, cx, y - D.hr / 2 + 4, 4); lot.ajoute(boite(298, 5, 6, 2), laiton, cx, y + D.hr / 2 - 4, 4);
         const R = Math.min(30, D.hr * 0.42);
-        lot.ajoute(sph(R + 6, 24, 8, Math.PI / 2), metal(COUL.laiton, { double: true }), 50, y - 4, -2, Math.PI, 0, 0, 1, 0.5, 1);
         P.enMain = pivot(pupitre); P.enMain.position.set(50, y, 14); P.enMainId = null;
         const rayonMain = R;
         P.nomMain = toile(384, 160, (x, w, h, nom, n) => {
@@ -977,7 +974,7 @@
       if (enRail() && (d.nom === 'plateau' || d.nom === 'scene')) mo.lacher();
       if (d.nom === 'bim') M.gachette = false;
       if (!pupitre.visible) return;
-      const p = pos(e), t = zoneSous(p.x, p.y), sur = t && t.z.nom, petit = Math.hypot(p.x - d.x0, p.y - d.y0) < 14;
+      const p = pos(e), t = zoneSous(p.x, p.y), sur = t && t.z.nom, petit = Math.hypot(p.x - d.x0, p.y - d.y0) < 14, glisse = Math.hypot(p.x - d.x0, p.y - d.y0) < 32;   // un doigt qui glisse un peu en se levant ouvre quand même
       if (e.type === 'pointercancel') { P.tenue.visible = false; return; }
       if (d.nom === 'pince') { pince = null; return; }
       if (d.nom === 'scene' && !d.vise && petit) {
@@ -987,8 +984,8 @@
       if (d.nom === 'bim') { if (sur === 'bim' && !M.arme) declencher(); }
       else if (d.nom === 'retour') { if (sur === 'retour') annuler(); }
       else if (d.nom === 'ralenti') { if (sur === 'ralenti') basculerRalenti(); }
-      else if (d.nom === 'creuset') { if (sur === 'creuset') { if (M.berceaux[0] && M.berceaux[1]) fusionner(); else if (M.surTiroir) M.surTiroir(); } }
-      else if (d.nom === 'tiroir') { if (sur === 'tiroir' && M.surTiroir) M.surTiroir(); }
+      else if (d.nom === 'creuset') { if (sur === 'creuset' || glisse) { if (M.berceaux[0] && M.berceaux[1]) fusionner(); else if (M.surTiroir) M.surTiroir(); } }
+      else if (d.nom === 'tiroir') { if ((sur === 'tiroir' || glisse) && M.surTiroir) M.surTiroir(); }
       else if (d.nom === 'berceau0' || d.nom === 'berceau1') {
         const i = d.nom === 'berceau1' ? 1 : 0;
         if (M.berceaux[i]) { M.berceaux[i] = null; son('clac'); } else if (M.charge && dispo(M.charge) > 0) { poser(i, M.charge); }

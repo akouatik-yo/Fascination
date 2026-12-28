@@ -146,7 +146,7 @@ FC.scene = function (canvas, o) {
   s.objets = new Map(); s.effets = FC.effets ? FC.effets(s) : null;
   s.decor = function (nom) { if (s.fondDecor) { sc.remove(s.fondDecor.solide); vo.remove(s.fondDecor.voile); if (s.fondDecor.liberer) s.fondDecor.liberer(); } s.fondDecor = FC.decor ? FC.decor(nom, s) : null; if (s.fondDecor) { sc.add(s.fondDecor.solide); vo.add(s.fondDecor.voile); } };
   s.monde = function (m, niveau) {
-    for (const v of s.objets.values()) FC.retirerObjet(v, s); s.objets.clear(); lueurs.clear(); for (const p of places) { p.id = p.e = null; p.k = p.f = 0; p.part = false; } eveil = 3; ombreNeuve = true; if (s.nappe) s.nappe.laver(); for (const r of (s.liens || new Map()).values()) sc.remove(r); if (s.liens) s.liens.clear(); if (s.effets) s.effets.vider(); s.m = m; niveau = niveau || (m && m.niveau) || {}; s.niveau = niveau;
+    for (const v of s.objets.values()) FC.retirerObjet(v, s); s.objets.clear(); if (FC.libererModeles) FC.libererModeles(); lueurs.clear(); for (const p of places) { p.id = p.e = null; p.k = p.f = 0; p.part = false; } eveil = 3; ombreNeuve = true; if (s.nappe) s.nappe.laver(); for (const r of (s.liens || new Map()).values()) { sc.remove(r); FC.jeter(r); } if (s.liens) s.liens.clear(); if (s.effets) s.effets.vider(); s.m = m; niveau = niveau || (m && m.niveau) || {}; s.niveau = niveau;
     if (FC.foule) { if (!s.foule) s.foule = FC.foule(s); s.foule.vider(); s.foule.activer(niveau.mode === 'armageddon'); }
     s.decor(niveau.decor || 'theatre'); Object.assign(base, { lacet: 0, tangage: 0.105, z: 0 }, cadrer(m, niveau), VUES[niveau.id], niveau.vue); s.camera(Object.assign({ coupe: true, zoom: 1 }, base)); placerRef(); s.faux = []; if (FC.asseoir) FC.asseoir(s, m, niveau);
   };

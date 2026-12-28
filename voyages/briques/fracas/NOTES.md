@@ -87,3 +87,7 @@ dépendaient pas des points : des triangles et des appels de dessin. Tout ce qui
   3,9 → 1,7, 7,4 → 4,5 dont 2,6 de physique, à laquelle on n'a pas touché. **Rien de tout cela n'est mesuré sur la tablette** : c'est le rôle du banc 2.
 - « Mesurer », banc 2 : ms par image, puis processeur en physique + mise à jour + dessin ; « plancher » = presque sans points ; dernière ligne = réglage automatique.
 - Niveau 32 : une fiole déplacée, une fiole ajoutée, première solution recalée ; viser le but ou le centre perd, solutions décalées 40/40.
+
+## Retours après dix niveaux (28/12)
+- Tiroir : il s'ouvre au lever du doigt, et le `click` fabriqué ensuite par le navigateur tombait dessus (il se refermait, ou remettait la même munition). Il est ignoré (`fc-tiroir.js`). Étagère et coupelle de la munition en main supprimées.
+- Mémoire : chaque niveau laissait sur la carte pupitre, voie, décor, cordes et modèles. `FC.jeter` et `FC.libererModeles` les rendent. Carte perdue : la page se relance sur le niveau en cours. La cause du plantage sur tablette n'est pas prouvée.

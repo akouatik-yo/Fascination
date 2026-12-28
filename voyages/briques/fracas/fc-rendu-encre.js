@@ -386,6 +386,14 @@ let etiM = new Map(); FC.etiquette = function (tex, l, h, p, r) { let m = etiM.g
   const g = new T.PlaneGeometry(l, h, 10, 6), P = g.attributes.position, M4 = new T.Matrix4().makeRotationY(r || 0); M4.setPosition(p[0], p[1], p[2]); g.applyMatrix4(M4); const x = new T.Mesh(g, m); x.userData.garder = true; x.onBeforeRender = pousser; x.userData.etat = NEUTRE; if (FC.allege) x.layers.set(2); /* collée à une face qui porte déjà l'ombre */ return x; };
 /* plusieurs étiquettes de la même image sur le même objet : un seul maillage */
 FC.etiquettes = (tex, l) => { const x = l.map((q) => FC.etiquette(tex, ...q)); if (!FC.allege || x.length < 2) return x; const g = new T.BufferGeometry(), I = []; let n = 0; for (const m of x) { for (const i of m.geometry.index.array) I.push(i + n); n += m.geometry.attributes.position.count; } for (const [k, w] of [['position', 3], ['normal', 3], ['uv', 2]]) { const t = []; for (const m of x) t.push(...m.geometry.attributes[k].array); g.setAttribute(k, new T.Float32BufferAttribute(t, w)); } g.setIndex(I); g.computeBoundingSphere(); g.computeBoundingBox(); x[0].geometry = g; return [x[0]]; };
+/* rend à la carte ce qu'un groupe qu'on jette lui avait envoyé. Une géométrie partagée (mémo, modèle) est simplement renvoyée au
+   prochain dessin : on peut tout rendre. Côté textures, seules celles marquées `jetable` (toiles refaites à chaque niveau). */
+FC.jeter = function (racine) {
+  racine.traverse((o) => {
+    if (o.geometry) o.geometry.dispose();
+    const m = o.material; for (const x of Array.isArray(m) ? m : m ? [m] : []) { if (x.map && x.map.userData.jetable) x.map.dispose(); const u = x.uniforms; if (u) for (const k in u) { const v = u[k] && u[k].value; if (v && v.isTexture && v.userData.jetable) v.dispose(); } }
+  });
+};
 /* ─── 5. FC.encrer(racine) : fond toutes les pièces fixes en un maillage + son contour ───
    Une pièce qui doit bouger seule : un Group (ou Object3D) avec userData.mobile = true ; ses enfants sont fondus à part, le pivot reste.
    userData.sansTrait sur un Mesh : pas de contour. userData.id (nombre) : numéro de facette imposé. userData.garder : maillage laissé tel quel. */

@@ -195,6 +195,8 @@ function copier(a) {
   const r = c(a); r.userData.etat = etat; if (FC.reunir) FC.reunir(r, table); return nommer(r);
 }
 FC.copierModele = copier;
+/* les modèles restent fabriqués, mais la carte rend leurs tampons : sinon ils s'y empilaient de niveau en niveau (renvoyés au prochain dessin) */
+FC.libererModeles = () => { if (FC.jeter) for (const p of proto.values()) FC.jeter(p); };
 FC.modele = function (type, o) {
   o = o || {}; const f = (FC.types && FC.types[type]) || {}, t = (o.taille || f.taille || [0.5, 0.5, 0.5]).slice(), cle = type + '|' + t.join() + '|' + (o.matiere || '') + '|' + (o.couleur || '') + (o.simple ? '|s' : '');
   let p = proto.get(cle); if (!p) { const fab = FAB[type] || (FC.fabriqueMunition && FC.fabriqueMunition(type)) || FC.repliModele; const it = Object.assign({}, f, o); /* la version légère repart des mêmes tirages que la fine, et rend ensuite les siens : même variante, mêmes teintes */

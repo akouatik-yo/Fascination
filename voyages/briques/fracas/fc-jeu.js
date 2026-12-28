@@ -346,6 +346,7 @@
     if (i < 0 && !libre) i = 0;
     if (i >= L.length) i = 0;
     const n = libre ? quoi : L[i], rang = ++chargement;
+    if (!libre) { progres.courant = n.id; garder('progression', progres); }   // avant tout chargement : une page qui tombe rouvre au bon niveau
     // les modèles du niveau sont fabriqués un par un, en rendant la main : la première image ne se fige pas
     const neuf = n !== J.niveau; if (neuf && FC.allege) enCharge = true;
     const voile = neuf && J.niveau ? el('div', 'fc-attente', 'Tante Odette range…', racine) : null;
@@ -356,7 +357,7 @@
     }
     fermerFin(); if (J.tiroir) J.tiroir.fermer(); if (J.effetsArmes) { J.effetsArmes.vider(); J.effetsArmes.volutes(n.mode === 'armageddon' || n.mode === 'agilite'); } angleVu = 0; grosses.length = 0; grosRalenti = 0; pile = []; butsCle = ''; acc = 0; calmeDepuis = 0; finDepuis = 0; dernierTir = -1e9; gagneVu = false; enFin = null;
     if (J.m && J.m.liberer) J.m.liberer();
-    J.index = i; J.niveau = n; if (i >= 0) { progres.courant = n.id; garder('progression', progres); }
+    J.index = i; J.niveau = n;
     J.m = FC.monde(n, n.graine || 1);
     J.m.strict = true;
     // (à l'ouverture seulement : le monde, le décor puis la machine, en rendant la main entre deux)
@@ -623,7 +624,8 @@
       J.M.surRalenti = (b) => { ralenti = b; dire(b ? 'Tortue : tout au ralenti.' : 'Lièvre : à vitesse normale.', 1400); };
       tailler();
       prep(2); await souffler();
-      if (!await charger(voulu || progres.courant || 0)) throw new Error('aucun niveau');
+      const salle = voulu && (FC.armageddon || []).find((n) => n.id === voulu);
+      if (!await charger(salle || voulu || progres.courant || 0)) throw new Error('aucun niveau');
       tailler();
       prep(3); await souffler();
       // la machine est posée avant de compiler ; aucune image n'est tracée avant que tout soit prêt
@@ -633,6 +635,13 @@
       console.error(e); attente.style.display = ''; attente.textContent = 'Le canon s’est coincé : ' + (e && e.message); prep(null); return;
     }
     attente.remove(); prep(null);
+    // reprise après une perte : l'adresse portait le niveau, on l'efface pour que la prochaine ouverture repasse par le titre
+    if (voulu && g.history && history.replaceState && lire('reprise', null) === voulu) { garder('reprise', null); history.replaceState(null, '', location.pathname + location.search); }
+    /* la carte graphique reprise par le système (mémoire, veille) : la page se relance sur le niveau en cours */
+    if (g.SOCLE && g.SOCLE.gardeGL) g.SOCLE.gardeGL(toile, {
+      perdu() { enCharge = true; FC.son.taire(); const id = J.niveau && J.niveau.id; if (id) { garder('reprise', id); if (g.history && history.replaceState) history.replaceState(null, '', '#' + id); } },
+      restaure() { location.reload(); }
+    });
     if (FC.accueil) FC.accueil.pret();
     if (lire('son', true)) FC.son.preparer();
     addEventListener('resize', () => { tailler(); });

@@ -1,17 +1,8 @@
 # État — Voyages, atelier des briques (Kaléi Doscope)
 
-maj : 23/12/2026 14:56 CET (lu par `TZ=Europe/Paris date`)
+maj : 28/12/2026 15:11 (Paris)
 
-État court. Le détail est dans `EN-COURS.md` (suivi), `MANIERE-DE-TRAVAILLER.md` (méthode) et `decisions.md` (historique).
-
-## Où j'en suis
-- APK v7 livré le 23/12 à 14 h 47 : 32 modules, robot d'essais automatiques, son des feux d'artifice refait, ouvertures allégées. Aucun agent en cours.
-- Attendu du commanditaire : les fichiers de ses parcours d'essai, puis un nouveau module.
-
-## Suite
-- Lire les parcours, corriger ce qu'ils montrent (son, gels, coût) ; analyser le nouveau module.
-- Fermer la connexion de génération d'images le 24/12 vers 18 h 55, sauf prolongation.
-
-## Périmètre
-- Écriture seulement dans `voyages/`, branche `voyages`. Les `etat.md` et `decisions.md` à la racine appartiennent à Fascinations.
-- Registres : `CREDITS.md` (licences, provenance), `BRIQUES.md` (briques réutilisables).
+- **Livrée** : APK v11 (27/12). En ligne : v10. Le Temps des rouages attend la v12, à la demande du commanditaire.
+- **En cours** : grand ménage (atelier, documents, modules) et bibliothèque d'images. Mesures de fluidité sur tablette attendues.
+- **Détail** : `EN-COURS.md` (suivi), `MANIERE-DE-TRAVAILLER.md` (méthode), `decisions.md` (journal), `BRIQUES.md` (techniques), `CREDITS.md` (licences, provenance), `RESERVES.md` (ce qui reste à reprendre).
+- **Périmètre** : écriture seulement dans `voyages/`, branche `voyages`. Les `etat.md` et `decisions.md` de la racine appartiennent à Fascinations.

@@ -297,14 +297,17 @@ void main(){ vec3 c = texture(uS, vUv).rgb + texture(uB, vUv).rgb * uHalo; c *= 
     }
     function creerCibles() {
       const w = F0.W, h = F0.H; ci = F0.ci;
-      if (ci) { for (const f of [ci.fs, ci.fm, ci.fg]) gl.deleteFramebuffer(f); for (const x of [ci.ts, ...ci.tg]) gl.deleteTexture(x); for (const r of ci.rb) gl.deleteRenderbuffer(r); }
-      const txt = () => { const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t); gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA16F, w, h); for (const k of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER]) gl.texParameteri(gl.TEXTURE_2D, k, gl.LINEAR); for (const k of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T]) gl.texParameteri(gl.TEXTURE_2D, k, gl.CLAMP_TO_EDGE); return t; };
+      if (ci) { for (const f of [ci.fs, ci.fm, ci.fg, ci.fv]) gl.deleteFramebuffer(f); for (const x of [ci.ts, ci.tv, ...ci.tg]) gl.deleteTexture(x); for (const r of ci.rb) gl.deleteRenderbuffer(r); }
+      const txt = (f) => { const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t); gl.texStorage2D(gl.TEXTURE_2D, 1, f || gl.RGBA16F, w, h); for (const k of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER]) gl.texParameteri(gl.TEXTURE_2D, k, gl.LINEAR); for (const k of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T]) gl.texParameteri(gl.TEXTURE_2D, k, gl.CLAMP_TO_EDGE); return t; };
       const rb = (f, n) => { const r = gl.createRenderbuffer(); gl.bindRenderbuffer(gl.RENDERBUFFER, r); if (n) gl.renderbufferStorageMultisample(gl.RENDERBUFFER, n, f, w, h); else gl.renderbufferStorage(gl.RENDERBUFFER, f, w, h); return r; };
-      const n = Math.min(F0.eco ? 2 : 4, gl.getParameter(gl.MAX_SAMPLES)), ts = txt(), tg = [txt(), txt(), txt()], d = rb(gl.DEPTH_COMPONENT24), mc = rb(gl.RGBA16F, n), md = rb(gl.DEPTH_COMPONENT24, n);
+      const n = Math.min(F0.eco ? 2 : 4, gl.getParameter(gl.MAX_SAMPLES)), ts = txt(), tg = [txt(), txt(), txt()], d = rb(gl.DEPTH_COMPONENT24), mc = rb(gl.R11F_G11F_B10F, n), md = rb(gl.DEPTH_COMPONENT24, n);
       const fs = gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, fs); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, ts, 0); gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, d);
       const fm = gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, fm); gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.RENDERBUFFER, mc); gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, md);
       const fg = gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, fg); tg.forEach((t, i) => gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0 + i, gl.TEXTURE_2D, t, 0)); gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, d); gl.drawBuffers([0, 1, 2].map((i) => gl.COLOR_ATTACHMENT0 + i));
-      gl.bindFramebuffer(gl.FRAMEBUFFER, null); ci = F0.ci = { fs, fm, fg, ts, tg, rb: [d, mc, md] };
+      /* l'image en mouvement : 32 bits par échantillon au lieu de 64 (moitié moins à écrire et relire sur la carte) ;
+         l'image posée reste en 16 bits, octet pour octet la même */
+      const tv = txt(gl.R11F_G11F_B10F), fv = gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, fv); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tv, 0);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, null); ci = F0.ci = { fs, fm, fg, fv, ts, tv, tg, rb: [d, mc, md] };
       if (!F0.TI) F0.TI = g.TIRAGE.creer(C, { niveaux: 6 }); F0.TI.taille(w, h);
     }
 
@@ -407,13 +410,19 @@ void main(){ vec3 c = texture(uS, vUv).rgb + texture(uB, vUv).rgb * uHalo; c *= 
         /* accumulation : profondeur d'abord mise à neuf, puis addition */
         gl.clear(gl.DEPTH_BUFFER_BIT); accumuler(j); acc++;
       }
-      if (!repos || acc < 4) {
+      const bouge = !repos || acc < 4;
+      if (bouge) {
         gl.bindFramebuffer(gl.FRAMEBUFFER, ci.fm); gl.viewport(0, 0, W, H); gl.clearColor(0, 0, 0, 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); dessiner(VP, cam.oeil, false, cubeFait);
-        gl.bindFramebuffer(gl.READ_FRAMEBUFFER, ci.fm); gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, ci.fs); gl.blitFramebuffer(0, 0, W, H, 0, 0, W, H, gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT, gl.NEAREST);
-      } else C.passe(P.ass, { _type: 'cible', f: ci.fs, w: W, h: H }, { uG0: ci.tg[0], uG1: ci.tg[1], uG2: ci.tg[2], uPoids: I.poids });
-      gl.bindFramebuffer(gl.FRAMEBUFFER, ci.fs); gl.viewport(0, 0, W, H); nappes(VP, cam.oeil, ms); flammes(VP, cam.oeil, ms, true);
-      const hb = TI.halo({ _type: 'cible', t: ci.ts, w: W, h: H }, {});
-      C.passe(P.fin, null, { uS: ci.ts, uB: hb, uExpo: I.expo * (I.scene.expo || 1), uHalo: I.halo / 6, uT: fige ? 0 : t, uVig: I.vignette, uSat: I.sat, uFondu: I.fondu == null ? 1 : I.fondu });
+        /* flammes et brumes peintes avant la réunion des échantillons : la profondeur n'a pas à sortir de la carte */
+        nappes(VP, cam.oeil, ms); flammes(VP, cam.oeil, ms, true);
+        gl.bindFramebuffer(gl.READ_FRAMEBUFFER, ci.fm); gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, ci.fv); gl.blitFramebuffer(0, 0, W, H, 0, 0, W, H, gl.COLOR_BUFFER_BIT, gl.NEAREST);
+        gl.invalidateFramebuffer(gl.READ_FRAMEBUFFER, [gl.COLOR_ATTACHMENT0, gl.DEPTH_ATTACHMENT]); // les échantillons ne sont pas relus
+      } else {
+        C.passe(P.ass, { _type: 'cible', f: ci.fs, w: W, h: H }, { uG0: ci.tg[0], uG1: ci.tg[1], uG2: ci.tg[2], uPoids: I.poids });
+        gl.bindFramebuffer(gl.FRAMEBUFFER, ci.fs); gl.viewport(0, 0, W, H); nappes(VP, cam.oeil, ms); flammes(VP, cam.oeil, ms, true);
+      }
+      const vue = bouge ? ci.tv : ci.ts, hb = TI.halo({ _type: 'cible', t: vue, w: W, h: H }, {});
+      C.passe(P.fin, null, { uS: vue, uB: hb, uExpo: I.expo * (I.scene.expo || 1), uHalo: I.halo / 6, uT: fige ? 0 : t, uVig: I.vignette, uSat: I.sat, uFondu: I.fondu == null ? 1 : I.fondu });
       I.dureeCpu = performance.now() - debut; return true;
     };
     function accumuler(j) {

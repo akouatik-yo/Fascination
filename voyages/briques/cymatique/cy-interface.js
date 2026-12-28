@@ -244,6 +244,7 @@
     voulu = null; for (const b of onglets.children) b.removeAttribute('aria-busy');
     if (courant && courant.info.id === info.id) return;
     if (courant) { courant.inst.actif(false); courant.hote.classList.remove('on'); noyau.toutRetirer(0.6); }
+    jugerBanc(info.id);                                   // avant de créer : le banc lit la finesse à la naissance
     courant = instances[info.id] || creerBanc(info);
     courant.hote.classList.add('on');
     $('.cy-bandeau h1').textContent = info.titre; $('.cy-bandeau p').textContent = info.phrase;
@@ -315,7 +316,7 @@
       regler(cle, v) {
         if (cle === 'volume') { CY.son.regler({ volume: v / 100 }); volume = v; }
         if (cle === 'oublier') oublier();
-        if (cle === 'qualite' && juge) { juge.mode(v); appliquerQualite(); }
+        if (cle === 'qualite' && juge) { finesse = v; juge.mode(v); appliquerQualite(); }
         if (cle === 'photo') photographier();
         if (cle === 'plein' && window.SOCLE && SOCLE.plein) SOCLE.plein.basculer();
         if (cle === 'voix') { molette.voix = v; }
@@ -571,18 +572,27 @@
   addEventListener('keydown', reveiller, true);
 
   // ───── qualité ─────
-  let juge = null;
+  /* un juge par instrument : les flammes ou le concert, plus lourds, ne font plus baisser la finesse des verres et de la plaque */
+  let juge = null, finesse = 'auto';
+  const juges = {};
+  function poserQualite() { CY.qualite.niveau = juge.niveau; CY.qualite.index = ['eco', 'normal', 'beau'].indexOf(juge.niveau); CY.qualite.echelle = juge.echelle; }
   function appliquerQualite() {
     if (!juge) return;
-    const n = juge.niveau;
-    CY.qualite.niveau = n; CY.qualite.index = ['eco', 'normal', 'beau'].indexOf(n); CY.qualite.echelle = juge.echelle;
+    poserQualite();
     tailler();
   }
-  const manuel = q.has('manuel');
-  if (window.QUALITE && !manuel) {
-    juge = window.QUALITE.creer({ niveaux: ['eco', 'normal', 'beau'], cle: 'voyages-cymatique', surChange: () => appliquerQualite() });
-    CY.qualite.niveau = juge.niveau; CY.qualite.echelle = juge.echelle; CY.qualite.index = ['eco', 'normal', 'beau'].indexOf(juge.niveau);
+  function jugerBanc(id) {
+    if (!window.QUALITE || manuel) return;
+    if (!juges[id]) {
+      /* plancher : sous 0,72 de définition l'image est floue sur la tablette (le concert, aux quatre contextes, garde le sien) */
+      const j = window.QUALITE.creer({ niveaux: ['eco', 'normal', 'beau'], cle: 'voyages-cymatique-' + id, mode: finesse, echelleMin: id === 'concert' ? 0.6 : 0.72, surChange: () => { if (juge === j) appliquerQualite(); } });
+      juges[id] = j;
+    }
+    juge = juges[id];
+    if (juge.mode() !== finesse) juge.mode(finesse);
+    poserQualite();
   }
+  const manuel = q.has('manuel');
 
   // ───── événements du noyau ─────
   noyau.sur('message', (m) => dire(m.texte));

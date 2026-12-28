@@ -21,6 +21,9 @@
     );
     let p = new Float32Array(96);
     const TB = new Float64Array(321 * 8);
+    // Exode : la hauteur de chaque crête, puis le dessus des crêtes placées devant elle
+    const N_C = 88, N_P = 169, NT = N_C * N_P;
+    const EX = new Float64Array(2 * NT);
     return {
       draw({ ctx: A, w: u, h: c, time: o, frame: g, preset: y, intensity: E, history: N }) {
         const L = MIN(0.08, o - h);
@@ -137,27 +140,103 @@
             A.fillRect(O - X, C + S * (G - 0.66), X * 2, (S / 36) * (1 - (k / 72) ** 3 * 0.83) + 0.25);
           }
           A.globalCompositeOperation = "source-over";
-          for (let k = 0; k < 88; k++) {
+          /* Paysage à lignes cachées. Au lieu de 88 aplats opaques empilés (chacun couvrant presque tout le bas de l'image,
+             cause la plus probable des 8 à 10 images par seconde de la tablette), un seul aplat sous l'ensemble, puis de chaque crête la seule
+             partie qu'aucune crête plus proche ne cache. */
+          for (let k = 0; k < N_C; k++) {
             let G = (k + ((M * 7) % 1)) / 88;
             let X = C + c * 0.65 * G * G;
             let H = (w + N.max - 87 + k) % N.max;
-            A.beginPath();
-            A.moveTo(-2, c + 2);
             for (let Y = 0; Y <= 168; Y++) {
               let K = Y / 84 - 1;
               let Z = ABS(K + SIN(M * 0.4 + G * 2) * 0.08);
               let J = N.spectra[H * 96 + Math.floor((Y / 169) * 96)] || 0;
               let oe =
                 f(K * 3.2, M * 0.13 - G * 3) * 0.65 + f(K * 8, M * 0.33 - G * 7) * 0.23 + f(K * 25, M - G * 20) * 0.07;
-              let te =
+              EX[k * N_P + Y] =
                 X -
                 D * (0.12 + Z * 0.35) * (1 + oe + J * 0.72) * MIN(1, Z * 3.7) +
                 D * 0.014 * SIN(K * 18 + G * 11 + M);
-              A.lineTo((u * Y) / 168, te);
             }
-            A.lineTo(u + 2, c + 2);
-            A.fillStyle = "#06071a";
-            A.fill();
+          }
+          // le contour de tous les aplats réunis : le plus haut des segments, avec ses croisements entre deux points
+          A.beginPath();
+          A.moveTo(-2, c + 2);
+          for (let Y = 0; Y < 168; Y++) {
+            let haut = 0;
+            for (let k = 1; k < N_C; k++) {
+              const d = EX[k * N_P + Y] - EX[haut * N_P + Y];
+              if (d < 0 || (d === 0 && EX[k * N_P + Y + 1] < EX[haut * N_P + Y + 1])) haut = k;
+            }
+            if (!Y) A.lineTo(0, EX[haut * N_P]);
+            for (let t = 0; ; ) {
+              const h0 = EX[haut * N_P + Y], h1 = EX[haut * N_P + Y + 1];
+              let suivant = -1, tc = 1;
+              for (let k = 0; k < N_C; k++) {
+                const a = EX[k * N_P + Y] - h0, b = EX[k * N_P + Y + 1] - h1;
+                if (b < 0 && a > b) {
+                  const x = a / (a - b);
+                  if (x > t && x < tc) {
+                    tc = x;
+                    suivant = k;
+                  }
+                }
+              }
+              if (suivant < 0) {
+                A.lineTo((u * (Y + 1)) / 168, h1);
+                break;
+              }
+              A.lineTo((u * (Y + tc)) / 168, h0 + (h1 - h0) * tc);
+              haut = suivant;
+              t = tc;
+            }
+          }
+          A.lineTo(u + 2, c + 2);
+          // pour chaque point, le plus haut des crêtes placées devant : évite l'examen détaillé des segments bien dégagés
+          for (let Y = 0; Y < N_P; Y++) {
+            let devant = 1e9;
+            for (let k = N_C - 1; k >= 0; k--) {
+              EX[NT + k * N_P + Y] = devant;
+              devant = MIN(devant, EX[k * N_P + Y]);
+            }
+          }
+          A.fillStyle = "#06071a";
+          A.fill();
+          for (let k = 0; k < N_C; k++) {
+            let G = (k + ((M * 7) % 1)) / 88;
+            let H = (w + N.max - 87 + k) % N.max;
+            const l0 = k * N_P, d0 = NT + l0;
+            let trace = false;
+            A.beginPath();
+            for (let Y = 0; Y < 168; Y++) {
+              const y0 = EX[l0 + Y], y1 = EX[l0 + Y + 1];
+              let de = 0, a1 = 1; // la partie visible du segment, de « de » à « a1 » : un seul morceau, car chaque crête n'en cache qu'un bout
+              if (y0 >= EX[d0 + Y] || y1 >= EX[d0 + Y + 1])
+                for (let j = k + 1; j < N_C && de < a1; j++) {
+                  const e0 = y0 - EX[j * N_P + Y], e1 = y1 - EX[j * N_P + Y + 1];
+                  if (e0 >= 0) {
+                    if (e1 >= 0) a1 = de;
+                    else de = MAX(de, e0 / (e0 - e1));
+                  } else if (e1 >= 0) a1 = MIN(a1, e0 / (e0 - e1));
+                }
+              if (de >= a1) {
+                trace = false;
+                continue;
+              }
+              const x0 = (u * Y) / 168, x1 = (u * (Y + 1)) / 168;
+              if (de > 0) A.moveTo(x0 + (x1 - x0) * de, y0 + (y1 - y0) * de);
+              else if (!trace) {
+                if (Y) A.moveTo(x0, y0);
+                else {
+                  A.moveTo(-2, c + 2);
+                  A.lineTo(x0, y0);
+                }
+              }
+              trace = a1 === 1;
+              if (trace) A.lineTo(x1, y1);
+              else A.lineTo(x0 + (x1 - x0) * a1, y0 + (y1 - y0) * a1);
+            }
+            if (trace) A.lineTo(u + 2, c + 2);
             A.strokeStyle = F(W + (P - W) * (1 - G), 48 + G * 24, 0.33 + G * 0.5 + (N.flux[H] || 0) * 2);
             A.lineWidth = 0.62 + G * 0.8;
             A.stroke();

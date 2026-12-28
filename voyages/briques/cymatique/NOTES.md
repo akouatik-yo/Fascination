@@ -99,3 +99,4 @@ Paysage de téléphone (hauteur ≤ 480, fin de cymatique.css) : pupitre sur un 
 
 ## 28/12 : fluidité
 - 28/12 : flou d'arrière-plan des commandes retiré (fond un peu plus opaque) : il coûtait jusqu'à 10 images par seconde au-dessus d'une image animée.
+- 28/12 (v13) : un juge de finesse par instrument (`voyages-cymatique-<banc>`), plancher de définition 0,72 (concert 0,6) : les flammes et le concert ne tirent plus les verres en « éco » (816×490). Flammes : rectangle des langues arrêté à la plus haute (image identique au pixel). Non mesuré sur tablette.

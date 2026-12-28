@@ -4098,3 +4098,6 @@
     opacity: 0.5;
   }
 }
+
+/* au-dessus de l'image animée, un flou d'arrière-plan est refait à chaque image : fond un peu plus dense à la place */
+[data-sillage-racine] #stage-view .backdrop-blur-md { -webkit-backdrop-filter: none; backdrop-filter: none; background-color: rgba(6, 9, 8, 0.52); }

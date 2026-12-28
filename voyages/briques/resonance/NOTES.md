@@ -75,3 +75,6 @@ Orbites se calcule dans un travailleur (mêmes échantillons au bit près ; dans
 Nacre : ce qui ne dépend que du rang dans le ruban est calculé une fois par image (même tracé, à 1e-11 pixel).
 
 Fluidité (28/12) : flou des menus au-dessus de la scène animée retiré (fond un peu plus opaque) ; rendu inchangé, non mesuré sur tablette depuis.
+
+## 28/12 (v13)
+- L'analyse du morceau tourne dans un travailleur (résultat identique ; sur le fil, ses tranches duraient jusqu'à une demi-seconde sur la tablette : les à-coups de la première écoute). Exode : un seul aplat au lieu de 88, crêtes tracées là où elles se voient. Pastilles sur la scène de Sillage sans flou d'arrière-plan. Non mesuré sur tablette.

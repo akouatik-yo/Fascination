@@ -330,12 +330,13 @@ void main(){
   // se tordent ensemble et fondent en une nappe là où elles sont hautes.
   const VS_FLAMME = `#version 300 es
 precision highp float;
-uniform vec2 uRes; uniform vec4 uTube, uTable; uniform float uMiroir;
+uniform vec2 uRes; uniform vec4 uTube, uTable; uniform float uMiroir, uCime;
 void main(){
   vec2 q = vec2(float(gl_VertexID & 1), float(gl_VertexID >> 1));
   float base = uTube.z - uTube.w * .9;
   float x = mix(uTube.x - 40., uTube.y + 40., q.x);
-  float y = uMiroir > .5 ? mix(uTable.x, min(uRes.y, uTable.x + uTable.y * .9), q.y) : mix(base - uTable.y * 1.55, base + 6., q.y);
+  // au-dessus de la plus haute langue il n'y a rien à peindre (uCime) : le rectangle s'arrête là
+  float y = uMiroir > .5 ? mix(uTable.x, min(min(uRes.y, uTable.x + uTable.y * .9), uTable.x + .82 * (uCime + uTable.x - base)), q.y) : mix(base - min(uTable.y * 1.55, uCime), base + 6., q.y);
   gl_Position = vec4(x / uRes.x * 2. - 1., 1. - y / uRes.y * 2., 0., 1.);
 }`;
 
@@ -634,7 +635,9 @@ void main(){
       C.versCible(scene);
       C.melange('add');
       gl.bindVertexArray(null);
-      const feu = Object.assign({ uD: D, uTrous: G.n, uBase: st.base, uCorps: st.corps, uCoeur: st.coeur, uBoutF: st.bout }, base);
+      let cime = 0; for (let i = 0; i < G.n; i++) if (hf[i] > cime) cime = hf[i];
+      // 1,08 : la pointe la plus haute ; 47 px : le cône bleu ; 4 px de marge
+      const feu = Object.assign({ uD: D, uTrous: G.n, uBase: st.base, uCorps: st.corps, uCoeur: st.coeur, uBoutF: st.bout, uCime: Math.max(47, cime * 1.08) + 4 }, base);
       for (const miroir of ctx.detoure ? [0] : [1, 0]) {
         C.utiliser(P.flamme, Object.assign({ uMiroir: miroir }, feu));
         gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);

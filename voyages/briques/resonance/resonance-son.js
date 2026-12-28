@@ -205,9 +205,47 @@
   let orbitesPrete = null;
   const genererDemo = (id) => (id === "orbites" ? (orbitesPrete ||= orbites()) : M.demo(id));
 
-  // ----- analyse d'un morceau (hors ligne), sur le fil principal par tranches -----
+  // ----- analyse d'un morceau (hors ligne), dans un travailleur -----
+  /* Sur le fil principal, les tranches de l'analyse commune durent jusqu'à une demi-seconde sur une tablette : autant de trous dans
+     l'image pendant la première écoute. Le même code, repris de son bloc <script> dans la page assemblée, tourne à côté (résultat
+     identique) ; sinon (sources séparées, travailleur refusé), comme avant, sur le fil principal. */
+  function analyseAilleurs(tampon, progression, signal) {
+    const marque = "window.ANALYSE_SON = " + "ANALYSE_SON";
+    const source = Array.from(document.scripts, (s) => s.textContent).find((t) => t.includes(marque));
+    if (!source) return Promise.reject(new Error("code de l'analyse absent"));
+    return new Promise((ok, non) => {
+      const texte = "self.window=self;\n" + source + "\n;onmessage=async(e)=>{const {voies,fe}=e.data,n=voies[0].length,"
+        + "t={sampleRate:fe,length:n,duration:n/fe,numberOfChannels:voies.length,getChannelData:(c)=>voies[c]};"
+        + "try{postMessage({a:await ANALYSE_SON.analyser(t,{progression:(p)=>postMessage({p})})})}catch(x){postMessage({x:String(x)})}}";
+      const url = URL.createObjectURL(new Blob([texte], { type: "text/javascript" }));
+      let w;
+      const fin = () => { w?.terminate(); URL.revokeObjectURL(url); signal?.removeEventListener("abort", stop); };
+      const stop = () => { fin(); non(new Error("analyse interrompue")); };
+      try {
+        w = new Worker(url);
+        w.onmessage = (e) => {
+          if (e.data.a) { fin(); ok(e.data.a); }
+          else if (e.data.x) { fin(); non(new Error(e.data.x)); }
+          else progression?.(e.data.p);
+        };
+        w.onerror = (e) => { e.preventDefault(); fin(); non(new Error("travailleur d'analyse refusé")); };
+        signal?.addEventListener("abort", stop);
+        const voies = [];
+        for (let c = 0; c < Math.min(2, tampon.numberOfChannels); c++) voies.push(new Float32Array(tampon.getChannelData(c)));
+        w.postMessage({ voies, fe: tampon.sampleRate }, voies.map((v) => v.buffer));
+      } catch (e) {
+        fin();
+        non(e);
+      }
+    });
+  }
   function analyserMorceau(tampon, progression, signal) {
-    return A.analyser(tampon, { progression, signal }).then((a) => A.versSillage(a));
+    return analyseAilleurs(tampon, progression, signal)
+      .catch((e) => {
+        if (signal?.aborted) throw e;
+        return A.analyser(tampon, { progression, signal });
+      })
+      .then((a) => A.versSillage(a));
   }
 
   // trame d'analyse la plus proche de l'instant t (s)

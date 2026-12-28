@@ -59,7 +59,7 @@ maj : 28/12/2026 15:11 (Paris). Version longue d'avant le grand ménage : `git s
 - Son : tampons fabriqués d'avance, 16 à 24 voix, un seul contexte, reprise automatique (`briques/son/moteur-son.js`).
 - Une durée jugée en rendu logiciel ne vaut rien. L'instrument de mesure peut être la cause : comparer avec et sans lui. Un contrôle qui échoue : comprendre d'abord si c'est le script. Ne jamais relever un seuil pour le faire passer.
 - Contrôles : `outils/commun/` (`verif-doigt`, `verif-cadence 33.4`, `verif-eclair`, `verif-son`, `verif-app`). Attendre l'ouverture par `VOYAGES_ATTENTE.pret` en boucle `evaluate`.
-- Fracas : ouvrir un niveau par `FC.jeu.charger(id)` ou `charger(objet)` (`FC.armageddon`). `paillasse/construire.mjs` lit des fichiers de `fracas`, `cultures`, `laboratoire` et `microcosmes`.
+- Fracas : ouvrir un niveau par `FC.jeu.charger(id)` ou `charger(objet)` (`FC.armageddon`). Les `banc-<vue>.html` restants servent aux scripts de construction (noms composés, invisibles à grep) : ne pas les supprimer ; après tout ménage, reconstruire chaque module et exiger `git status` vide. `paillasse/construire.mjs` lit des fichiers de `fracas`, `cultures`, `laboratoire` et `microcosmes`.
 
 ## 6. APK
 - Seulement quand il le demande, à chaque fois, depuis une copie propre du dernier commit : voir `EN-COURS.md`, section 0. Avant : ouvrir CHAQUE page assemblée, relever les fichiers manquants, lire un rapport complet du robot.

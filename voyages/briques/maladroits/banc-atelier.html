@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Les maladroits · l’atelier</title>
+<link rel="stylesheet" href="maladroits.css"><link rel="stylesheet" href="ml-atelier.css"></head>
+<body>
+<script src="ml-noyau.js"></script><script src="vendor/planck.min.js"></script>
+<script src="ml-matieres.js"></script><script src="ml-plan.js"></script><script src="ml-monde.js"></script><script src="../travailleur/travailleur.js"></script><script src="ml-lignee.js"></script><script src="ml-pensionnaires.js"></script><script src="ml-acquis.js"></script>
+<script src="../refuge/vendor/three.min.js"></script><script src="ml-images.js"></script>
+<script src="ml-yeux.js"></script><script src="ml-figurines.js"></script><script src="ml-decor-table.js"></script><script src="ml-scene.js"></script>
+<script src="../son/moteur-son.js"></script><script src="ml-son.js"></script>
+<script src="ml-coquille.js"></script><script src="ml-atelier.js"></script>
+<script>
+'use strict';
+/* Banc : l'atelier seul. ?tous : avec la barre des cinq vues (les autres sont des doublures qui notent ce qu'elles reçoivent).
+ * ?garder : le canevas reste lisible pour les captures. */
+const demande = new URLSearchParams(location.search);
+if (demande.has('tous')) {
+  for (const [id, nom] of [['table', 'La table'], ['salon', 'Le salon'], ['cousines', 'Les cousines'], ['cinema', 'Le cinéma']])
+    ML.vues[id] = { id, nom, creer: () => ({ entrer(d) { window.recu = d || null; }, sortir() {}, image() {}, actions: () => [] }) };
+  ML.demarrer({ vue: 'atelier', garder: demande.has('garder') });
+} else ML.seul('atelier', { garder: demande.has('garder') });
+</script></body></html>

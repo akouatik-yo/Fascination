@@ -2,10 +2,10 @@
 
 À relire à chaque reprise ; tenir sous 12 Ko : ce qui est fini se retire (git le garde), les décisions vont dans `decisions.md`.
 
-maj : 27/12/2026 02:30 (Paris)
+maj : 28/12/2026 15:31 (Paris)
 
-## 0. EN CE MOMENT (28/12/2026 14:45) — v12 : fluidité faite, à mesurer ; GRAND MÉNAGE à faire par moi seule, après son GO
-**1. Le grand ménage** : plan complet, liste de ce qu'on garde et méthode dans le scratchpad `menage/PLAN.md`. À faire SANS AGENT (sa demande). Il donnera le « go » après le compactage. Tous les agents sont terminés ; les prochains partent avec un contexte neuf (ne pas rappeler les anciens identifiants).
+## 0. EN CE MOMENT (28/12/2026 15:31) — grand ménage FAIT ; bibliothèque d'images en construction ; v12 à mesurer
+**1. Bibliothèque d'images** : un agent Sonnet range et étiquette toutes les images reçues, générées et détourées, puis publie un artefact privé de recherche (scratchpad `bibliotheque/BRIEF.md`, suivi `ETAT.md`). TOUTES les images sont gardées (sa demande du 28/12). Quand elle est prête : inscrire son adresse au § 2, supprimer `BANQUE-IMAGES.md` (remplacée), puis les archives reçues dont les images sont récoltées et le module fini. L'atelier est rangé : `INDEX.md` du scratchpad.
 **2. Mesures attendues sur sa tablette** (il les fait pendant le ménage) : `livrees/Le-Temps-des-rouages-4.html`, `livrees/Fracas-banc-2.html`, `livrees/Phare-banc-2.html`, `livrees/Les-Lucioles-3.html` (scratchpad), une capture par page ; lui demander aussi s'il voit traînées ou scintillements (rouages, phare). Mesures précédentes : `livrees/mesures-27-12/MESURES.md`. Objectif : 30 images par seconde en dégradant le moins possible.
 | module | mesuré le 27/12 au soir | fait depuis (commité) |
 |---|---|---|
@@ -14,7 +14,7 @@ maj : 27/12/2026 02:30 (Paris)
 | rouages | 14 à 48, définition 0,5 | recomposition au fil des images `ro-temps.js` (`bc6357e`) |
 | phare | 30 à définition 0,5 | bords au fil des images, mer allégée (`09a92ea`, `795c6e4`) |
 | Fracas | 15 à 20 | envois et triangles divisés par trois à cinq, niveau 32 (`0afc58d`) |
-**3. Ensuite** : lire les mesures, dernières retouches, puis **APK v12 à sa demande** (avec Le Temps des rouages), par le scratchpad `apk11/faire.sh`. Une v12 à blanc servira aussi à vérifier le ménage.
+**3. Ensuite** : lire les mesures, dernières retouches, puis **APK v12 à sa demande** (avec Le Temps des rouages), par le scratchpad `apk11/faire.sh`. Ménage vérifié : 43 modules reconstruits à l'identique et rouverts sans erreur.
 **Dépouillement de la v11** : scratchpad `rapports/v11/PLAN.md` ; traité, sauf les arrêts d'ouverture à remesurer (Astéria, Paillasse) et ce qui est reporté (menus, textes).
 **À remesurer par le robot de la v12** : Mycélium (délai de 30 s : défaut du journal, corrigé), Astéria et Paillasse (arrêts), sons de murmuration, lucioles, phare et rouages (jamais jugés).
 **Surprise du phare** : écrite seulement dans le scratchpad `phare/CHOIX.md` ; ne pas la dire ni l'écrire dans le dépôt avant qu'il l'ait vue.

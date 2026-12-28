@@ -2,10 +2,10 @@
 
 À relire à chaque reprise ; tenir sous 12 Ko : ce qui est fini se retire (git le garde), les décisions vont dans `decisions.md`.
 
-maj : 28/12/2026 18:07 (Paris)
+maj : 28/12/2026 20:01 (Paris)
 
-## 0. EN CE MOMENT (28/12/2026 18:07) — APK v12 livré, essais du commanditaire attendus
-**À LIRE EN PREMIER à la reprise** : scratchpad `v12/REPRISE.md` (agents en marche et leurs identifiants, contrôles, étapes jusqu'à l'APK).
+## 0. EN CE MOMENT (28/12/2026 20:01) — APK v12 livré, essais du commanditaire attendus
+**À LIRE EN PREMIER à la reprise** : scratchpad `v12/REPRISE.md` (que chercher dans ses exports, ce qui reste).
 **1. Bibliothèque d'images : FAITE et contrôlée** (28/12) : adresses et mode d'emploi au § 2. TOUTES les images sont gardées (sa demande du 28/12) ; originaux dans le scratchpad `bibliotheque/`. Les fichiers reçus (323 Mo) sont verrouillés par l'environnement : les laisser.
 **2. v12 LIVRÉE** (28/12/2026 18:07) : code 700, commit c6ef38c, 43 modules ; scratchpad `apk12/Voyages-v12.apk`. Série à blanc : 18 parcours sur 18, zéro « introuvable » ; 43 pages ouvertes sans erreur. Détail des retouches : scratchpad `v12/REPRISE.md`. Aucun agent en marche.
 **Mesures du 28/12** : scratchpad `livrees/mesures-28-12/MESURES.md`. Fracas 32 images/s (atteint, était 15 à 20) ; rouages 24 à 43 (tourbillon 24, effeuilleuse 26) ; phare 27 à 0,7, 32 à 0,6 ; jetée « splendide », ne pas la toucher.
@@ -19,8 +19,8 @@ maj : 28/12/2026 18:07 (Paris)
 **Idées gardées** : `IDEES.md`.
 
 ## 1. À corriger (connu)
-- **Fluidité non gagnée** : La Terre et L'île (Îles), Cuves du Sirop, Graveur, Abysses (neige et faune à passer sur la carte), Lave, Mycélium ; L'Eau peu. Suspect commun : le flou des menus. Méthode : `MANIERE` § 5.
-- **Îles** : « le trajet dessiné change la route de la plaque » échoue (ancien). **Nimbus**, salles de la foudre : trait nu tracé en carrés. **Sillage** : gel d'une seconde au changement de vue, non reproduit.
+- **Fluidité à juger sur la v12** : La Terre et L'île (Îles), Cuves du Sirop, Graveur, Abysses, Lave, Mycélium, L'Eau (le 28/12 : flou des menus retiré partout, juges de qualité réparés, méduses des Abysses quatre fois moins chères). Méthode : `MANIERE` § 5.
+- **Nimbus**, salles de la foudre : trait nu tracé en carrés. **Sillage** : gel d'une seconde au changement de vue, non reproduit.
 - **Sons** : seuls Artifice et Les maladroits emploient le moteur commun `briques/son/`. Cristal coupé d'origine.
 - **Téléphone** : languette de retour qui mord une carte dans Résonance ; note de la boutique trop haute pour les microscopes (chantier des interfaces).
 - **Beauté** : tube du Kaléidoscope, dessins très fins du Graveur, arbres du Mycélium, passage orange plat d'« Un hiver », pyrite trop lisse, romanesco sombre, plongée de l'Herbier trop rapide au début.
@@ -42,7 +42,7 @@ Liste et accroches : `boutique/scenes/notes.json` et `modules.json` ; décor gel
 - Navigateurs : agents par scratchpad `decembre/pw.sh` (3 places), mes contrôles par `decembre/pwk.sh` (1 place).
 
 ## 5. Attendu du commanditaire
-- Mesures des quatre pages (section 0), avis sur les sons (rouages, murmuration, lucioles, phare).
+- Exports de la v12 (dix-huit parcours), avis sur les sons (rouages, murmuration, lucioles, phare).
 - Choix sur `prefers-reduced-motion` (Astéria et Nimbus le suivent déjà).
 - Ancienne clé de signature de l'APK présente sur la vieille branche publique `ccr-ba505dc0-e427km` (déclarée compromise et remplacée) : à traiter par lui ou Kurt, pas par l'atelier.
 

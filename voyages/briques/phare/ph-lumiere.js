@@ -140,11 +140,17 @@ L.directVers = (x, z) => { const P = PH.phare, e = Math.abs(PH.angle(Math.atan2(
 /* ---- ombres ---- */
 const DIR = [[1, 0, 0, 0, -1, 0], [-1, 0, 0, 0, -1, 0], [0, 1, 0, 0, 0, 1], [0, -1, 0, 0, 0, -1], [0, 0, 1, 0, -1, 0], [0, 0, -1, 0, -1, 0]];
 L.ombreSale = true; const vpO = PH.m4.neuf();
+const TOUTES = [0, 1, 2, 3, 4, 5], PARTS = [[[0, 1], []], [[3, 4], []], [[5], [0]], [[], [1]]]; let part = -1; // la face du haut (2) reste vide
 L.ombres = (gl, voilier) => { gl.enable(gl.DEPTH_TEST); gl.depthMask(true); gl.disable(gl.BLEND); gl.enable(gl.POLYGON_OFFSET_FILL); gl.polygonOffset(1.5, 2);
-  if (L.ombreSale) { L.ombreSale = false; gl.bindFramebuffer(gl.FRAMEBUFFER, cubeF); gl.viewport(0, 0, TC, TC); const P = PH.phare; PH.m4.perspective(proj, Math.PI / 2, 1, 0.4, 70);
-    for (let i = 0; i < 6; i++) { gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.TEXTURE_CUBE_MAP_POSITIVE_X + i, cube, 0); gl.clear(gl.DEPTH_BUFFER_BIT); if (i === 2) continue; const d = DIR[i]; PH.m4.regarder(vue6, P.x, P.y, P.z, P.x + d[0], P.y + d[1], P.z + d[2], d[3], d[4], d[5]); PH.m4.mul(vpO, proj, vue6);
+  /* L'ombre de l'île : d'un coup à la pose ; pendant une métamorphose (ombreDouce) en quatre images (deux faces, deux faces, une face et le haut du plan, le bas du plan) */
+  let faces = null, bandes = null;
+  if (L.ombreSale && !L.ombreDouce) { L.ombreSale = false; part = -1; faces = TOUTES; bandes = [0, 1]; }
+  else { if (L.ombreSale && part < 0) { L.ombreSale = false; part = 0; } if (part >= 0) { faces = PARTS[part][0]; bandes = PARTS[part][1]; part = part + 1 < PARTS.length ? part + 1 : -1; } }
+  if (faces) { gl.bindFramebuffer(gl.FRAMEBUFFER, cubeF); gl.viewport(0, 0, TC, TC); const P = PH.phare; PH.m4.perspective(proj, Math.PI / 2, 1, 0.4, 70);
+    for (const i of faces) { gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.TEXTURE_CUBE_MAP_POSITIVE_X + i, cube, 0); gl.clear(gl.DEPTH_BUFFER_BIT); if (i === 2) continue; const d = DIR[i]; PH.m4.regarder(vue6, P.x, P.y, P.z, P.x + d[0], P.y + d[1], P.z + d[2], d[3], d[4], d[5]); PH.m4.mul(vpO, proj, vue6);
       for (const f of L.projeteurs) f(gl, vpO, false, PO); }
-    gl.disable(gl.DEPTH_TEST); gl.bindFramebuffer(gl.FRAMEBUFFER, plan.f); gl.viewport(0, 0, plan.l, plan.h); gl.useProgram(PP.p); L.lampe(gl, PP.u, 0); gl.activeTexture(gl.TEXTURE9); gl.bindTexture(gl.TEXTURE_CUBE_MAP, cube); gl.activeTexture(gl.TEXTURE0); gl.bindVertexArray(PH.vaoVide); gl.drawArrays(gl.TRIANGLES, 0, 3); gl.enable(gl.DEPTH_TEST); }
+    if (bandes.length) { gl.disable(gl.DEPTH_TEST); gl.bindFramebuffer(gl.FRAMEBUFFER, plan.f); gl.viewport(0, 0, plan.l, plan.h); gl.useProgram(PP.p); L.lampe(gl, PP.u, 0); gl.activeTexture(gl.TEXTURE9); gl.bindTexture(gl.TEXTURE_CUBE_MAP, cube); gl.activeTexture(gl.TEXTURE0); gl.bindVertexArray(PH.vaoVide);
+      if (bandes.length < 2) { gl.enable(gl.SCISSOR_TEST); gl.scissor(0, bandes[0] * plan.h / 2, plan.l, plan.h / 2); } gl.drawArrays(gl.TRIANGLES, 0, 3); gl.disable(gl.SCISSOR_TEST); gl.enable(gl.DEPTH_TEST); } }
   if (voilier) { const b = PH.bateau, P = PH.phare, dx = b.x - P.x, dy = 1.2 - P.y, dz = b.z - P.z, d = Math.hypot(dx, dy, dz); PH.m4.perspective(proj, 2 * Math.atan(2.5 / d), 1, Math.max(0.5, d - 3.2), d + 45); PH.m4.regarder(vb, P.x, P.y, P.z, b.x, 1.2, b.z, 0, 1, 0); PH.m4.mul(L.mb, proj, vb);
   gl.bindFramebuffer(gl.FRAMEBUFFER, fB); gl.viewport(0, 0, TB, TB); gl.clear(gl.DEPTH_BUFFER_BIT); for (const f of L.projeteurs) f(gl, L.mb, true, PO); }
   gl.disable(gl.POLYGON_OFFSET_FILL); gl.bindFramebuffer(gl.FRAMEBUFFER, null); };

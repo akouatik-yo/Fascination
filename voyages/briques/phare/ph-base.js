@@ -65,11 +65,13 @@ PH.oublier = (nom) => { const p = imagesLues[nom]; delete imagesLues[nom]; if (p
   PH.trame = () => new Promise((ok) => { let fait = false; const f = () => { if (!fait) { fait = true; debut = performance.now(); ok(); } }; requestAnimationFrame(f); setTimeout(f, 60); });
   PH.derouler = async (g) => { let r; while (!(r = g.next()).done) { const s = PH.souffle(); if (s) await s; } return r.value; };
   PH.dUnTrait = (g) => { let r; do r = g.next(); while (!r.done); return r.value; }; }
+/* jalons de l'ouverture, lus par le banc : de quoi nommer l'étape d'un arrêt */
+PH.etapes = []; PH.etape = (nom) => { if (!PH.pret) PH.etapes.push([performance.now(), nom]); };
 /* attendre que la carte ait fini ce qu'on lui a donné : sinon tout s'empile chez elle et la page se fige d'un coup au premier affichage */
 PH.carteLibre = async (gl) => { const s = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0), t = performance.now(); gl.flush(); do await PH.trame(); while (gl.getSyncParameter(s, gl.SYNC_STATUS) !== gl.SIGNALED && performance.now() - t < 4000); gl.deleteSync(s); };
 /* le premier dessin de chaque programme coûte cher à la carte : on joue la vue autant de fois qu'il y a de programmes, en n'en laissant passer qu'un nouveau à chaque fois */
 PH.chauffer = async (gl, peindre) => { const faits = new Set(), noms = ['drawArrays', 'drawElements', 'drawArraysInstanced', 'drawElementsInstanced'], U = gl.useProgram.bind(gl); let courant = null, permis = null; gl.useProgram = (p) => { courant = p; U(p); };
-  for (const n of noms) { const f = gl[n].bind(gl); gl[n] = (...a) => { if (!permis && !faits.has(courant)) permis = courant; if (courant === permis) f(...a); }; }
+  for (const n of noms) { const f = gl[n].bind(gl); gl[n] = (...a) => { if (!permis && !faits.has(courant)) permis = courant; if (courant === permis) { PH.etape('premier dessin « ' + (PH.noms.get(courant) || '?') + ' »'); f(...a); } }; }
   try { for (let k = 0; k < 40; k++) { permis = null; peindre(); if (!permis) break; faits.add(permis); PH.avance(1); await PH.carteLibre(gl); } } finally { delete gl.useProgram; for (const n of noms) delete gl[n]; } };
 /* travaux remis à plus tard : quelques millisecondes par image, dans l'ordre ; un travail du même nom remplace le précédent. vite : douze millisecondes, pour ce que l'on attend. */
 { const file = []; PH.plusTard = (nom, g, vite) => { const i = file.findIndex((t) => t.nom === nom); if (i >= 0) file.splice(i, 1); file.push({ nom, g, vite }); };
@@ -78,12 +80,12 @@ PH.chauffer = async (gl, peindre) => { const faits = new Set(), noms = ['drawArr
   PH.finirTravauxVite = () => { while (file.length) { const t = file[0]; PH.dUnTrait(t.g); if (file[0] === t) file.shift(); } }; // essais
   PH.finirTravaux = async () => { while (file.length) { const t = file[0]; await PH.derouler(t.g); if (file[0] === t) file.shift(); } }; }
 /* Les programmes sont tous lancés d'abord ; leur état et leurs réglages (u) ne sont lus qu'après, par PH.verifier : la carte les prépare en parallèle. */
-const lances = [];
+const lances = []; PH.noms = new Map();
 PH.programme = (gl, vs, fs, nom) => {
   const p = gl.createProgram(), P = { p, u: {}, nom, o: [] };
   for (const [t, s] of [[gl.VERTEX_SHADER, vs], [gl.FRAGMENT_SHADER, fs]]) {
     const o = gl.createShader(t); gl.shaderSource(o, s.startsWith('#version') ? s : '#version 300 es\nprecision highp float;precision highp int;precision highp sampler2DArray;precision highp samplerCubeShadow;precision highp sampler2DShadow;\n' + s); gl.compileShader(o); gl.attachShader(p, o); P.o.push(o); }
-  gl.linkProgram(p); lances.push(P); return P;
+  gl.linkProgram(p); lances.push(P); PH.noms.set(p, nom || 'sans nom'); return P;
 };
 PH.verifier = async (gl) => { const par = gl.getExtension('KHR_parallel_shader_compile');
   while (lances.length) { const P = lances.shift(), p = P.p; if (par) while (!gl.getProgramParameter(p, par.COMPLETION_STATUS_KHR)) await PH.trame(); else await PH.trame();
@@ -131,7 +133,7 @@ PH.chargerMatieres = async (gl) => { if (PH.matieres) return PH.matieres; const 
   const faire = (fmt) => { const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D_ARRAY, t); gl.texStorage3D(gl.TEXTURE_2D_ARRAY, 10, fmt, N, N, 12); gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
     gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_WRAP_S, gl.REPEAT); gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_WRAP_T, gl.REPEAT); biais(gl, gl.TEXTURE_2D_ARRAY, t); return t; };
   const couleur = faire(gl.SRGB8_ALPHA8), relief = faire(gl.RGBA8), cv = document.createElement('canvas'); cv.width = cv.height = N; const x = cv.getContext('2d', { willReadFrequently: true });
-  await PH.verifier(gl); const P = PH.relief;
+  PH.etape('matières : programmes'); await PH.verifier(gl); const P = PH.relief; PH.etape('matières : découpe et relief');
   /* chaque couche est découpée hors du fil principal, puis envoyée seule */
   const couche = async (i) => { if (img.close && typeof createImageBitmap === 'function') return createImageBitmap(img, 0, i * N, N, N); x.drawImage(img, 0, i * N, N, N, 0, 0, N, N); return cv; };
   const src = gl.createTexture(), fb = gl.createFramebuffer(); PH.vaoVide = PH.vaoVide || gl.createVertexArray();
@@ -141,7 +143,7 @@ PH.chargerMatieres = async (gl) => { if (PH.matieres) return PH.matieres; const 
     gl.bindFramebuffer(gl.FRAMEBUFFER, fb); gl.framebufferTextureLayer(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, relief, 0, i); gl.viewport(0, 0, N, N); gl.disable(gl.DEPTH_TEST); gl.disable(gl.BLEND); gl.useProgram(P.p); gl.uniform1i(P.u.s, 0); gl.uniform1f(P.u.f, i === 7 || i === 8 ? 2.2 : 4.5);
     gl.bindVertexArray(PH.vaoVide); gl.drawArrays(gl.TRIANGLES, 0, 3); if (cv.close) cv.close(); PH.avance(1); if (i % 3 === 2) await PH.carteLibre(gl); }
   gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.deleteTexture(src); gl.deleteFramebuffer(fb); gl.deleteProgram(P.p);
-  for (const t of [couleur, relief]) { gl.bindTexture(gl.TEXTURE_2D_ARRAY, t); gl.generateMipmap(gl.TEXTURE_2D_ARRAY); await PH.carteLibre(gl); }
+  PH.etape('matières : réductions'); for (const t of [couleur, relief]) { gl.bindTexture(gl.TEXTURE_2D_ARRAY, t); gl.generateMipmap(gl.TEXTURE_2D_ARRAY); await PH.carteLibre(gl); }
   return (PH.matieres = { couleur, relief }); };
 /* ---- empreinte provisoire (96×96) : remplacée par celle du volume ; site du phare et du port en cases ---- */
 PH.SITE = { phare: { i: 46, j: 82 }, port: { i: 47, j: 59 }, passe: { i: 74, j: 47 } }; PH.CASE = 0.25; // une case = 0,25 unité ; x = (i + 0,5 - 48) * 0,25 ; z pareil avec j
@@ -172,11 +174,12 @@ PH.demarrer = async (toile, o) => { o = o || {}; PH.toile = toile; PH.essai = !!
   toile.addEventListener('webglcontextlost', (e) => { e.preventDefault(); location.reload(); });
   if (!window.VOYAGES_PREPARE) window.VOYAGES_PREPARE = { scene: 'phare', total: 100, fait: 0 };
   toile.style.visibility = 'hidden'; for (const n of IMAGES) PH.image(n).catch(() => {});
+  PH.etape('programmes lancés');
   for (const f of premiers) { f(gl); const s = PH.souffle(); if (s) await s; }
-  for (const f of attentes) { await f(gl); PH.avance(3); await PH.souffle(); }
-  await PH.verifier(gl); await PH.finirTravaux(); for (const n of IMAGES) if (n !== 'table.webp') PH.oublier(n);
+  for (let i = 0; i < attentes.length; i++) { const f = attentes[i]; PH.etape('préparation ' + (i + 1) + '/' + attentes.length); await f(gl); PH.avance(3); await PH.souffle(); }
+  PH.etape('lecture des programmes'); await PH.verifier(gl); PH.etape('travaux restants'); await PH.finirTravaux(); PH.etape('premiers dessins'); for (const n of IMAGES) if (n !== 'table.webp') PH.oublier(n);
   /* chaque vue est peinte une fois derrière l'écran d'attente : ce que la carte ne prépare qu'au premier dessin l'est ici, pas sous les yeux */
-  for (const nom of Object.keys(PH.vues).sort((a, b) => (a === 'mer') - (b === 'mer'))) { const v = PH.vues[nom]; if (v.chauffer) for (const f of v.chauffer()) { if (f.vue) await PH.chauffer(gl, f); f(); PH.avance(1); await PH.carteLibre(gl); } }
+  for (const nom of Object.keys(PH.vues).sort((a, b) => (a === 'mer') - (b === 'mer'))) { const v = PH.vues[nom]; if (v.chauffer) for (const f of v.chauffer()) { if (f.vue) await PH.chauffer(gl, f); /* l'échauffement ne laisse passer qu'un programme : il use la demande d'ombres sans les peindre toutes. On les redemande. */ if (PH.lumiere) PH.lumiere.ombreSale = true; f(); PH.avance(1); await PH.carteLibre(gl); } }
   toile.style.visibility = ''; if (window.VOYAGES_PREPARE.scene === 'phare') window.VOYAGES_PREPARE.fait = window.VOYAGES_PREPARE.total;
   brancher(toile); PH.vue = PH.vue || (PH.vues.mer ? 'mer' : Object.keys(PH.vues)[0]); if (PH.vue && PH.vues[PH.vue].entrer) PH.vues[PH.vue].entrer(null);
   PH.pret = true; PH.dire('pret'); if (!o.capture) requestAnimationFrame(tour); };

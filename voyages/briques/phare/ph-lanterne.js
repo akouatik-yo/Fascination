@@ -232,7 +232,7 @@ function programmes(g) {
   pr.cone = prog(VSC, FSC, 'ecr coul');
   pr.nature = prog(VSN, FSN, 's');
 }
-async function preparer() {
+async function preparer() { PH.etape('lanterne');
   var q = gl.createVertexArray(), b = gl.createBuffer(); gl.bindVertexArray(q); gl.bindBuffer(gl.ARRAY_BUFFER, b);
   gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([0, 0, 1, 0, 0, 1, 1, 1]), gl.STATIC_DRAW);
   gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);

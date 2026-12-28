@@ -21,6 +21,8 @@ if (typeof document !== 'undefined') (function () {
   const LAN = [['au repos, normal', N], ['sculpture qui tourne, entier', P.plein, 1], ['sculpture qui tourne, normal', N, 1], ['sculpture qui tourne, léger', P.leger, 1]];
   const vues = [['mer et phare', () => { const c = M.cam; c.az = 1.2; c.el = 0.3; c.dist = 23.5; c.cible = [-0.6, 2.9, 1]; c.champ = 0.64; }], ['jetée', () => { const c = M.cam; c.az = 0.7; c.el = 0.24; c.dist = 6; c.cible = PH.ile.versMonde([0, 1, -2.6]); c.champ = 0.52; }]];
   const aller = async (nom) => { const a = performance.now(); while (PH.passage && performance.now() - a < 20000) await dodo(50); if (PH.vue !== nom) PH.aller(nom); while ((PH.passage || PH.vue !== nom) && performance.now() - a < 40000) await dodo(50); };
+  /* l'étape en cours au début d'un arrêt, et celles qu'il a traversées */
+  const etapesDe = (a, z) => { const E = PH.etapes; let i = -1; while (i + 1 < E.length && E[i + 1][0] <= a + 1) i++; const l = [i < 0 ? 'avant la préparation' : E[i][1]]; for (let k = i + 1; k < E.length && E[k][0] < z; k++) if (E[k][1] !== l[l.length - 1]) l.push(E[k][1]); return 'pendant ' + (l.length > 4 ? l.slice(0, 2).concat('…', l.slice(-2)) : l).join(' puis '); };
   async function mesurer() {
     b.disabled = true; b.className = ''; ext = PH.gl.getExtension('EXT_disjoint_timer_query_webgl2'); if (PH.film.actif) PH.film.quitter(); PH.final.fin(); if (PH.guide.actif) PH.guide.arreter(); const paliers0 = PH.palier + ' ' + Math.round(PH.finesse * 100) + ' %';
     const R = MER.map(() => []), RL = []; let film = null; const c = M.cam, av = { az: c.az, el: c.el, dist: c.dist, cible: c.cible, champ: c.champ };
@@ -35,8 +37,9 @@ if (typeof document !== 'undefined') (function () {
     let o = 'Le phare, banc 2 — ' + new Date().toLocaleString('fr-FR') + ' · ' + PH.l + ' × ' + PH.h + (ext ? '' : ' · carte estimée') + ' · palier au départ : ' + paliers0 + '\n';
     o += 'ms par image, (carte seule), 95 %'.padEnd(36) + vues.map((v) => v[0].padStart(17).padEnd(27)).join('') + '\n'; MER.forEach((m, i) => { o += ligne(m[0], R[i]); });
     o += '\nlanterne\n'; LAN.forEach((m, i) => { o += ligne(m[0], [RL[i]]); }); o += '\n' + ligne('film, palier libre' + (film ? ' : ' + film.palier : ''), [film]);
-    const avantPret = longues.filter((l) => l[0] < pret), pire = Math.round(Math.max(0, ...avantPret.map((l) => l[1]))), apres = Math.round(Math.max(0, ...longues.filter((l) => l[0] >= pret && l[0] < pret + 8000).map((l) => l[1])));
+    const avantPret = longues.filter((l) => l[0] < pret), long = avantPret.reduce((a, l) => (l[1] > a[1] ? l : a), [0, 0]), pire = Math.round(long[1]), apres = Math.round(Math.max(0, ...longues.filter((l) => l[0] >= pret && l[0] < pret + 8000).map((l) => l[1])));
     o += 'calcul (ms, sans la carte) : mer ' + n1(R[2][0] && R[2][0].js) + ' · jetée ' + n1(R[2][1] && R[2][1].js) + ' · lanterne ' + n1(RL[0] && RL[0].js) + '     ouverture : prête en ' + (pret / 1000).toFixed(1) + ' s, plus long arrêt ' + pire + ' ms, puis ' + apres + ' ms\n';
+    if (pire) o += 'plus long arrêt : à ' + (long[0] / 1000).toFixed(1) + ' s, ' + etapesDe(long[0], long[0] + long[1]) + '\n';
     let g = ''; try { const e = PH.gl.getExtension('WEBGL_debug_renderer_info'); g = PH.gl.getParameter(e ? e.UNMASKED_RENDERER_WEBGL : PH.gl.RENDERER); } catch (e) { /* tu */ }
     o += g + '\nFais une capture de cet écran, puis touche-le pour revenir.'; t.textContent = o; t.hidden = false; b.textContent = 'Mesurer (2 min)'; b.className = 'repos'; b.disabled = false; try { localStorage.setItem('phare-banc2', o); } catch (e) { /* plein */ }
   }

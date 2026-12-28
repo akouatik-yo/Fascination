@@ -37,5 +37,9 @@ node ../attente/autonomes.mjs phare      # pose l'écran d'attente (à relancer 
 - **Lanterne** : décor et objets gardés en deux images, refaits seulement si quelque chose bouge (la sculpture qui tourne : le plateau seul, dans une petite cible) ; au repos, une superposition et le petit carré de la pièce qui luit.
 - **Ouverture et arrêts** : tous les programmes lancés d'abord, lus ensuite (`PH.verifier`) ; images par `createImageBitmap` ; préparations en `function*` (`PH.derouler`, tranches de 9 ms) ; chaque programme est dessiné une première fois derrière l'écran d'attente, un par un, en attendant la carte (`PH.chauffer`, `PH.carteLibre`) ; travaux en marche par `PH.plusTard(nom, générateur)`. Les îles du film se calculent d'avance (`PH.ile.prevoir`). La carte postale se compose en une dizaine d'images.
 
+- **Film régulier** : une île redemandée à l'identique (début et fin du film) n'est plus recalculée ; en métamorphose, les ombres de l'île sont refaites en quatre images (`L.ombreDouce`) et la pose envoie un mégaoctet environ par image (`yield 1`). Le banc nomme l'étape du plus long arrêt (`PH.etape`).
+
 ## Restes
+- À l'ouverture, les ombres de l'île sont incomplètes (`PH.chauffer` ne laisse passer qu'un programme à la première passe, qui consomme `L.ombreSale`) : la mer et la voile ne prennent le faisceau qu'après une métamorphose ou le lancement du film. Non corrigé : cela changerait l'aspect de l'ouverture, à décider.
 Menus, textes et aide reportés. Vitesse, sons à l'oreille et gestes à vérifier sur la tablette et le téléphone (ici : rendu logiciel).
+- 28/12, ouverture : l'échauffement des programmes usait la demande d'ombres de l'île sans la peindre ; le faisceau n'éclairait ni la mer ni la voile avant le film. Redemandée avant le dessin complet (`ph-base.js`).

@@ -72,6 +72,29 @@
   // ---------- toile, qualité, vue ----------
   KC.vue = { w: 1, h: 1, css: { w: 1, h: 1 }, dpr: 1, portrait: true };
   KC.niveau = 'normal';
+  // Bords adoucis dans la passe de tonalité (d'après FXAA, T. Lottes 2009) au lieu des échantillons multiples en 16 bits plein écran (10 à 13 ms),
+  // gardés au seul palier « beau ». Le calcul se fait sur des valeurs comprimées (c / (1 + lumière)) : une vitre très claire ne bave pas.
+  KC.LISSE_GLSL = `
+uniform float uLisse;
+vec3 comprime(vec2 uv, float ex){ vec3 c = max(texture(uHdr, uv).rgb * ex, 0.0); return c / (1.0 + dot(c, vec3(0.299, 0.587, 0.114))); }
+vec3 lisse(vec2 uv, vec3 brut, float ex){
+  if (uLisse < 0.5) return brut;
+  vec2 px = 1.0 / vec2(textureSize(uHdr, 0));
+  const vec3 L = vec3(0.299, 0.587, 0.114);
+  vec3 m = comprime(uv, ex);
+  float lm = dot(m, L), a = dot(comprime(uv + vec2(-0.5, -0.5) * px, ex), L), b = dot(comprime(uv + vec2(0.5, -0.5) * px, ex), L),
+        c = dot(comprime(uv + vec2(-0.5, 0.5) * px, ex), L), d = dot(comprime(uv + vec2(0.5, 0.5) * px, ex), L);
+  float mn = min(lm, min(min(a, b), min(c, d))), mx = max(lm, max(max(a, b), max(c, d)));
+  if (mx - mn < max(0.02, mx * 0.1)) return brut;
+  vec2 dir = vec2((c + d) - (a + b), (a + c) - (b + d));
+  float r = max((a + b + c + d) * 0.03125, 0.0078);
+  dir = clamp(dir / (min(abs(dir.x), abs(dir.y)) + r), -8.0, 8.0) * px;
+  vec3 un = 0.5 * (comprime(uv - dir / 6.0, ex) + comprime(uv + dir / 6.0, ex));
+  vec3 deux = un * 0.5 + 0.25 * (comprime(uv - dir * 0.5, ex) + comprime(uv + dir * 0.5, ex));
+  float l2 = dot(deux, L);
+  vec3 v = l2 < mn || l2 > mx ? un : deux;
+  return v / max(1.0 - dot(v, L), 1e-3) / max(ex, 1e-3);
+}`;
   let echelle = 1, Q = null;
   function mesurer() {
     const c = KC.canvas, w = window.innerWidth || 1, h = window.innerHeight || 1;

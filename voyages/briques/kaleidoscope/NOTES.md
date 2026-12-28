@@ -31,3 +31,4 @@ Physique : contacts, voisins et vitesses vivent dans des tableaux plats (aucune 
 
 ## 28/12 : fluidité
 - 28/12 : flou d'arrière-plan des commandes retiré (fond un peu plus opaque) : il coûtait jusqu'à 10 images par seconde au-dessus d'une image animée.
+- 28/12 : échantillons multiples (16 bits, plein écran) gardés au seul palier « beau » pour la Nef, la Nuit et la Lanterne ; aux autres paliers, bords adoucis dans la passe de tonalité (`KC.LISSE_GLSL`, kc-noyau.js). Les plombs fins des lancettes sont un peu plus crénelés vus de près (×3). Non mesuré sur tablette.

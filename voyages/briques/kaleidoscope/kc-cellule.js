@@ -565,7 +565,7 @@ void main(){
   }
   function libererCibles() {
     if (!cibles) return;
-    for (const c of Object.values(cibles)) { gl.deleteTexture(c.t); if (c.t2) gl.deleteTexture(c.t2); gl.deleteFramebuffer(c.fbo); }
+    for (const c of Object.values(cibles)) { if (!c) continue; /* carte perdue pendant l'allocation */ gl.deleteTexture(c.t); if (c.t2) gl.deleteTexture(c.t2); gl.deleteFramebuffer(c.fbo); }
     cibles = null;
   }
   function allouer(n) {
@@ -805,7 +805,7 @@ void main(){
       rendreDans(E, tout);
       C.stats.n++; if (tout) C.stats.tout++; else C.stats.lampe++;
     },
-    texture: () => (cibles ? cibles.d.t : null),
+    texture: () => (cibles && cibles.d ? cibles.d.t : null),
     /* chambre ouverte, vue de face (vue.R = rayon de la cellule en px) : même état, même instant */
     dessiner(cib, vue) {
       if (!gl || !cibles) return;

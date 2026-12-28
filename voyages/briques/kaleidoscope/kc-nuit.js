@@ -282,9 +282,10 @@ void main(){
 precision highp float;
 in vec2 vUv; out vec4 o;
 uniform sampler2D uHdr; uniform float uExpo, uFondu;
+${KC.LISSE_GLSL}
 vec3 aces(vec3 x){ return clamp((x * (2.51 * x + .03)) / (x * (2.43 * x + .59) + .14), 0., 1.); }
 void main(){
-  vec3 c = texture(uHdr, vUv).rgb * uExpo;
+  vec3 c = lisse(vUv, texture(uHdr, vUv).rgb, uExpo) * uExpo;
   vec3 halo = vec3(0);
   for (int i = 0; i < 8; i++) { float a = float(i) * .785; vec2 q = vUv + vec2(cos(a), sin(a)) * .012; halo += max(texture(uHdr, q).rgb * uExpo - .55, 0.); }
   c += halo * .045;
@@ -433,7 +434,7 @@ void main(){
     KC.vitrail.lumiere();
   }
   function tampon(w, h) {
-    const nb = KC.niveau === 'eco' ? 0 : Math.min(4, OG.capacites(gl).maxEch || 0);
+    const nb = KC.niveau === 'beau' ? Math.min(4, OG.capacites(gl).maxEch || 0) : 0;   // ailleurs : bords adoucis dans la tonalité
     const res = OG.cible(gl, w, h, { format: 'rgba16f' });
     const fmt = res.format === 'rgba16f' ? gl.RGBA16F : gl.RGBA8;
     const fbo = gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, fbo);
@@ -442,7 +443,7 @@ void main(){
       if (nb > 1) gl.renderbufferStorageMultisample(gl.RENDERBUFFER, nb, f, w, h); else gl.renderbufferStorage(gl.RENDERBUFFER, f, w, h);
       gl.framebufferRenderbuffer(gl.FRAMEBUFFER, att, gl.RENDERBUFFER, rb); return rb;
     });
-    return { fbo, res, rbs, w, h };
+    return { fbo, res, rbs, w, h, nb };
   }
   function lacher(t) { if (!t) return; OG.liberer(gl, t.res); gl.deleteFramebuffer(t.fbo); t.rbs.forEach((r) => gl.deleteRenderbuffer(r)); }
   const dim = () => { const k = KC.niveau === 'eco' ? 0.66 : 1; return [Math.max(1, Math.round(KC.vue.w * k)), Math.max(1, Math.round(KC.vue.h * k))]; };
@@ -557,12 +558,12 @@ void main(){
     const p = prog.ton;
     gl.bindFramebuffer(gl.FRAMEBUFFER, sortie); gl.viewport(0, 0, w, h); gl.disable(gl.BLEND);
     gl.useProgram(p); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, tex); gl.uniform1i(p.u('uHdr'), 0);
-    gl.uniform1f(p.u('uExpo'), expo); gl.uniform1f(p.u('uFondu'), fondu);
+    gl.uniform1f(p.u('uExpo'), expo); gl.uniform1f(p.u('uFondu'), fondu); gl.uniform1f(p.u('uLisse'), KC.niveau === 'beau' ? 0 : 1);
     gl.bindVertexArray(vide); gl.drawArrays(gl.TRIANGLES, 0, 3);
   }
   function assurer() {
     const [w, h] = dim();
-    if (!cible || cible.w !== w || cible.h !== h) { lacher(cible); cible = tampon(w, h); }
+    if (!cible || cible.w !== w || cible.h !== h || (cible.nb > 1) !== (KC.niveau === 'beau')) { lacher(cible); cible = tampon(w, h); }
   }
   function rendreScene(sc, fondu) {
     assurer(); sources(sc); ombres(sc.lampe);

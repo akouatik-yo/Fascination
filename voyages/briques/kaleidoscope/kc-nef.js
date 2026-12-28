@@ -563,11 +563,13 @@ void main(){
 precision highp float;
 in vec2 vUv; out vec4 o;
 uniform sampler2D uHdr; uniform float uExpo; uniform vec4 uMasque; uniform vec2 uTaille;
+${KC.LISSE_GLSL}
 vec3 aces(vec3 x){ return clamp((x * (2.51 * x + 0.03)) / (x * (2.43 * x + 0.59) + 0.14), 0.0, 1.0); }
 vec3 srgb(vec3 c){ return mix(c * 12.92, 1.055 * pow(max(c, 0.0), vec3(1.0 / 2.4)) - 0.055, step(0.0031308, c)); }
 float h12(vec2 p){ vec3 p3 = fract(vec3(p.xyx) * .1031); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.x + p3.y) * p3.z); }
 void main(){
   vec4 c = texture(uHdr, vUv);
+  c.rgb = lisse(vUv, c.rgb, 1.0);
   vec3 x = c.rgb * uExpo;
   // courbe douce : épaule qui désature les hautes lumières sans les brûler
   vec3 t = aces(x * 0.8);
@@ -671,7 +673,7 @@ void main(){
     const caps = OG.capacites(gl);
     const ech = KC.niveau === 'eco' ? 0.75 : 1;
     const w = Math.max(1, Math.round(KC.vue.w * ech)), h = Math.max(1, Math.round(KC.vue.h * ech));
-    const nb = KC.niveau === 'eco' ? 0 : Math.min(4, caps.maxEch || 0);
+    const nb = KC.niveau === 'beau' ? Math.min(4, caps.maxEch || 0) : 0;   // ailleurs : bords adoucis dans la tonalité
     const cle = w + 'x' + h + '/' + nb;
     if (cle !== cleHdr) {
       cleHdr = cle;
@@ -876,6 +878,7 @@ void main(){
     gl.useProgram(progTon);
     gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, hdr.res.tex); gl.uniform1i(progTon.u('uHdr'), 0);
     gl.uniform1f(progTon.u('uExpo'), 1.0);
+    gl.uniform1f(progTon.u('uLisse'), KC.niveau === 'beau' && OG.capacites(gl).maxEch > 1 ? 0 : 1);
     const k = 1 / hdr.ech;
     gl.uniform4f(progTon.u('uMasque'), (C.cx || 0) * k, (C.cy || 0) * k, (C.masque || 0) * k, 0);
     gl.bindVertexArray(vaoVide);

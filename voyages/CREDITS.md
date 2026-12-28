@@ -517,3 +517,6 @@ Module recréé à partir d’idées relevées dans des pages reçues d’une co
 
 ## Le phare aux trois ombres (27/12/2026)
 Module parti d’une page reçue d’une comparaison sur arena.ai, dont on garde l’idée et le calcul du volume ; l’image est refaite. Aucune bibliothèque externe. Images générées par l’outil en ligne de commande d’OpenAI (compte du commanditaire) : voir `IMAGES-GENEREES.md`. Sons calculés par le code (moteur commun `briques/son/moteur-son.js`).
+
+## Bords lissés en une passe (28/12/2026)
+D'après l'algorithme FXAA (Timothy Lottes, NVIDIA, 2009), réécrit en version courte pour Ferrofluide, L'Eau, le Kaléidoscope, Fracas, Patatras et Badaboum. Aucun code repris.

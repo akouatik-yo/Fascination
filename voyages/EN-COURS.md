@@ -5,7 +5,7 @@
 maj : 28/12/2026 15:31 (Paris)
 
 ## 0. EN CE MOMENT (28/12/2026 15:31) — grand ménage FAIT ; bibliothèque d'images en construction ; v12 à mesurer
-**1. Bibliothèque d'images** : un agent Sonnet range et étiquette toutes les images reçues, générées et détourées, puis publie un artefact privé de recherche (scratchpad `bibliotheque/BRIEF.md`, suivi `ETAT.md`). TOUTES les images sont gardées (sa demande du 28/12). Quand elle est prête : inscrire son adresse au § 2, supprimer `BANQUE-IMAGES.md` (remplacée), puis les archives reçues dont les images sont récoltées et le module fini. L'atelier est rangé : `INDEX.md` du scratchpad.
+**1. Bibliothèque d'images** : un agent Sonnet range et étiquette toutes les images reçues, générées et détourées, puis publie un artefact privé de recherche (scratchpad `bibliotheque/BRIEF.md`, suivi `ETAT.md`). TOUTES les images sont gardées (sa demande du 28/12). Quand elle est prête : inscrire son adresse au § 2, supprimer `BANQUE-IMAGES.md` (remplacée). Les fichiers reçus (323 Mo) sont verrouillés par l'environnement : les laisser. L'atelier est rangé : `INDEX.md` du scratchpad.
 **2. Mesures attendues sur sa tablette** (il les fait pendant le ménage) : `livrees/Le-Temps-des-rouages-4.html`, `livrees/Fracas-banc-2.html`, `livrees/Phare-banc-2.html`, `livrees/Les-Lucioles-3.html` (scratchpad), une capture par page ; lui demander aussi s'il voit traînées ou scintillements (rouages, phare). Mesures précédentes : `livrees/mesures-27-12/MESURES.md`. Objectif : 30 images par seconde en dégradant le moins possible.
 | module | mesuré le 27/12 au soir | fait depuis (commité) |
 |---|---|---|

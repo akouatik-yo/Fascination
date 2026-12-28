@@ -40,6 +40,5 @@ node ../attente/autonomes.mjs phare      # pose l'écran d'attente (à relancer 
 - **Film régulier** : une île redemandée à l'identique (début et fin du film) n'est plus recalculée ; en métamorphose, les ombres de l'île sont refaites en quatre images (`L.ombreDouce`) et la pose envoie un mégaoctet environ par image (`yield 1`). Le banc nomme l'étape du plus long arrêt (`PH.etape`).
 
 ## Restes
-- À l'ouverture, les ombres de l'île sont incomplètes (`PH.chauffer` ne laisse passer qu'un programme à la première passe, qui consomme `L.ombreSale`) : la mer et la voile ne prennent le faisceau qu'après une métamorphose ou le lancement du film. Non corrigé : cela changerait l'aspect de l'ouverture, à décider.
 Menus, textes et aide reportés. Vitesse, sons à l'oreille et gestes à vérifier sur la tablette et le téléphone (ici : rendu logiciel).
 - 28/12, ouverture : l'échauffement des programmes usait la demande d'ombres de l'île sans la peindre ; le faisceau n'éclairait ni la mer ni la voile avant le film. Redemandée avant le dessin complet (`ph-base.js`).

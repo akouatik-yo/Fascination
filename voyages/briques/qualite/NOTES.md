@@ -37,3 +37,7 @@ D'abord Mycélium, laboratoire, sable, lave, feu (garder leurs niveaux, ne chang
 Option `prudence: true` (23/12) : une montée reperdue en moins de 40 s double l'attente avant la suivante (au lieu d'osciller). Sans l'option, rien ne change.
 
 **`cible: 30` : toujours donner les seuils.** La brique multiplie `med` par 1,9 et `lent` par 1,6 : sans seuils, elle ne descend que sous 14 images par seconde. Descente sous 26, montée au-delà de 44 : `seuils: { med: 0.038 / 1.9, lent: 0.062 / 1.6, medHaut: 0.0225 / 1.9, lentHaut: 0.036 / 1.9 }` (défaut trouvé le 28/12 dans six modules).
+
+## La beauté d'abord (28/12/2026, après les essais de la v12)
+Le commanditaire préfère 24 images par seconde à une image moins belle. Sur sa tablette, beaucoup de modules coulaient à 60 en définition réduite : un à-coup de chargement les faisait descendre, et le 86e centile exigé (21,5 ms) empêchait de remonter. Le juge attend maintenant deux fenêtres lentes de suite (une seule si la médiane dépasse 1,6 fois le seuil), ne compte plus la queue lente quand la médiane est bonne, remonte après 10 s, `prudence` d'office (`prudence: false` pour l'ôter). Clé de mémoire renouvelée (`:qualite2:`). Chaque module fixe son plancher (`echelleMin`, niveau du bas) : en dessous de 0,7 de définition l'image devient floue sur la tablette.
+Le seuil de descente n'est jamais au-dessus de 24 images par seconde (`strict: true` pour garder ses propres seuils), et la « médiane » est une moyenne sans les extrêmes (10 à 80 %) : une alternance 33 / 50 ms compte pour 41.

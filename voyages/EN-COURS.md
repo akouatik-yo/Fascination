@@ -4,7 +4,8 @@
 
 maj : 28/12/2026 20:01 (Paris)
 
-## 0. EN CE MOMENT (28/12/2026 20:01) — APK v12 livré, essais du commanditaire attendus
+## 0. EN CE MOMENT (28/12/2026 20:21) — retouches après les essais de la v12
+**À LIRE EN PREMIER à la reprise** : scratchpad `v13/COMMUN.md` et `v13/<A à E>/BRIEF.md`, puis leurs `ETAT.md`. Cinq agents : A Fracas et Badaboum nets ; B définitions relevées (Astéria, Îles…) et robot ; C L'Eau, Kaléidoscope, Fourmilière, Sirop, Sable ; D Auberge, La Note, Sillage, Résonance ; E Rouages et Paillasse. Juge commun corrigé (`qualite/NOTES.md`). Ensuite : contrôler, commiter, proposer l'APK v13 (pas sans sa demande).
 **À LIRE EN PREMIER à la reprise** : scratchpad `v12/REPRISE.md` (que chercher dans ses exports, ce qui reste).
 **1. Bibliothèque d'images : FAITE et contrôlée** (28/12) : adresses et mode d'emploi au § 2. TOUTES les images sont gardées (sa demande du 28/12) ; originaux dans le scratchpad `bibliotheque/`. Les fichiers reçus (323 Mo) sont verrouillés par l'environnement : les laisser.
 **2. v12 LIVRÉE** (28/12/2026 18:07) : code 700, commit c6ef38c, 43 modules ; scratchpad `apk12/Voyages-v12.apk`. Série à blanc : 18 parcours sur 18, zéro « introuvable » ; 43 pages ouvertes sans erreur. Détail des retouches : scratchpad `v12/REPRISE.md`. Aucun agent en marche.

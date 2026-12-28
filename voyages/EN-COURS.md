@@ -4,12 +4,14 @@
 
 maj : 27/12/2026 02:30 (Paris)
 
-## 0. EN CE MOMENT (27/12/2026 23:50) — v12, seconde passe de fluidité, la nuit, en autonomie (le commanditaire dort)
+## 0. EN CE MOMENT (28/12/2026 01:25) — v12 : seconde passe FINIE et commitée, quatre pages à mesurer sur sa tablette au réveil
+Pages : rouages 4, Fracas banc 2, phare banc 2, lucioles 3 (chemins au tableau). Ensuite : lire les mesures, dernières retouches s'il en faut, puis APK v12 à sa demande. DISQUE PLEIN (environ 1,3 Go libres) : lui demander l'accord pour supprimer les anciens APK de travail (v6 à v9 et essais de la v7, environ 1,3 Go) avant de construire. Plus aucun agent.
+
 Mesures de sa tablette : scratchpad `v12/mesures/MESURES.md`. ATTEINT : murmuration, lucioles (sauf longue pose). RESTE : rouages (14 à 48 images/s à définition 0,5), phare (30 à 0,5 seulement), Fracas (15 à 20). Pas d'APK sans sa demande.
 Règles communes : scratchpad `v12/COMMUN.md` ; un dossier par rôle dans `v12/`. Dépouillement des sept rapports : `journal/v11-lecture/PLAN.md` (aucun plantage).
 | rôle | identifiant | modèle | objet |
 |---|---|---|---|
-| rouages | a96b74245e0772fea | Opus | brief `v12/rouages/BRIEF.md` : remontée temporelle, nuanceur, processeur, banc 3 |
+| rouages | a96b74245e0772fea | Opus | FINI, commité (`ro-temps.js`, brique de recomposition au fil des images) ; page `v12/rouages/Le-Temps-des-rouages-4.html` à mesurer |
 | fracas | aa5467e75614fd711 | Opus | FINI, commité ; page `v12/fracas2/Fracas-banc-2.html` à mesurer |
 | phare | a7bbee1dde90331c0 | Opus | FINI, commité ; page `v12/phare2/Phare-banc-2.html` à mesurer |
 | lucioles | af181572d0a929404 | Opus | FINI, commité ; page `v12/lucioles/Les-Lucioles-3.html` à remesurer (longue pose) |

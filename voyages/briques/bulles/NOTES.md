@@ -34,3 +34,5 @@ Ouvrir un lieu : `?lieu=bulle|etabli|ville|sculptures|gel|defouloir|geantes`. `i
 - Le rectangle de la fenêtre dans le panorama (`bu-film`) et l'ouverture dans `images/fenetre` (`bu-lumiere-vitrail`) sont relevés à l'œil : changer l'image oblige à les reprendre.
 - Les boîtes touchables de l'établi sont en pixels de `h1-etabli` (1586 × 992).
 - `BU.rendu` et `BU.bulles` sont partagés par la bulle, le gel et les géantes : la coquille remet `sansAnneau`, `ajout`, `dedans` à zéro à chaque changement, le lieu bulle garde ses bulles de côté.
+
+28/12 : le bouton « Mesurer » ne se montre qu’à la demande (bulles-autonome.html?mesurer).

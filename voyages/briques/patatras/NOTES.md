@@ -8,3 +8,7 @@
 ## Ombres et lissage (24/12)
 - Au palier « léger » et plus bas, Fracas ne refait l'ombre qu'une image sur deux ; `U.uOmbM` (la matrice de lecture) ne doit changer QU'AVEC la carte. Elle changeait à chaque image alors que `mp-rendu.js` recadre l'ombre : une image sur deux, la carte était lue avec un autre cadrage, et un tiers de l'image clignotait à 30 Hz. Corrigé dans `fc-rendu.js` ; ici `s.ombreChaque` la refait à chaque image (les pièces fixes y sont gardées).
 - Le juge commun de qualité (`qualite.js`) est chargé : clé `voyages-patatras`. Lissage des bords : `FC.lissage`. Essais sur l'appareil : adresse terminée par `?diag`.
+
+## Fluidité (28/12)
+- La scène est créée sans échantillons multiples (`mp-rendu.js`, réglage `bords` de Fracas posé le temps de la création) : bords adoucis en une passe, traits d'au moins un point. Rien à changer dans Fracas.
+- Garde de perte de contexte (`SOCLE.gardeGL`, `mp-jeu.js`). Pas remesuré sur la tablette.

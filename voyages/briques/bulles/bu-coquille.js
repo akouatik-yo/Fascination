@@ -202,6 +202,8 @@
     /* le son : muet au départ, le même bouton au même endroit partout */
     $('son').onclick = () => { if (BU.sons) { BU.sons.muet(); $('son').setAttribute('aria-pressed', !BU.sons.estMuet); } };
     $('mesurer').onclick = () => C.mesurer();
+    /* le banc de mesure ne se montre que sur demande : bulles-autonome.html?mesurer */
+    $('mesurer').hidden = !new URLSearchParams(location.search).has('mesurer');
     $('tableau').onclick = () => { if (!C.mesure) $('tableau').hidden = true; };
     boucle = C.boucle = BU.boucle(simuler, dessiner);
     const demande = new URLSearchParams(location.search).get('lieu') || (location.hash || '').slice(1) || 'bulle';

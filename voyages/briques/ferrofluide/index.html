@@ -32,7 +32,7 @@
 <link rel="stylesheet" href="../socle/polices.css">
 <style>
   :root{
-    --bg:#060708; --panel:rgba(13,15,18,.72); --panel-border:rgba(255,255,255,.09);
+    --bg:#060708; --panel:rgba(13,15,18,.85); --panel-border:rgba(255,255,255,.09);
     --text:#eef1f4; --dim:#9aa4ae; --faint:#626c76;
     --accent:#7fd8ff; --accent2:#ffb35c; --danger:#ff7d6b;
     --radius:18px; --safe-b:env(safe-area-inset-bottom,0px);
@@ -56,14 +56,14 @@
   #brand h1 .thin{font-weight:300;color:var(--dim)}
   #brand p{margin:3px 0 0;font-size:12px;color:var(--dim);letter-spacing:.05em}
   #statusPill{display:inline-flex;align-items:center;gap:7px;margin-top:8px;padding:5px 11px;border-radius:99px;
-    background:var(--panel);border:1px solid var(--panel-border);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);
+    background:var(--panel);border:1px solid var(--panel-border);
     font-size:12px;color:var(--text)}
   #statusPill .dot{width:7px;height:7px;border-radius:50%;background:var(--accent);
     box-shadow:0 0 8px var(--accent);animation:pulse 2.6s ease-in-out infinite}
   @keyframes pulse{0%,100%{opacity:.55}50%{opacity:1}}
   #topButtons{pointer-events:auto;display:flex;gap:8px}
   .iconBtn{width:44px;height:44px;border-radius:50%;border:1px solid var(--panel-border);
-    background:var(--panel);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);
+    background:var(--panel);
     color:var(--text);font-size:19px;display:flex;align-items:center;justify-content:center;cursor:pointer}
   .iconBtn:active{transform:scale(.93)}
   .iconBtn.active{border-color:var(--accent);color:var(--accent);box-shadow:0 0 0 1px var(--accent) inset}
@@ -89,7 +89,7 @@
   /* ── panneau de contrôle ──────────────────────────── */
   #panel{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(12px + var(--safe-b));z-index:10;
     width:min(1060px,calc(100vw - 20px));background:var(--panel);border:1px solid var(--panel-border);
-    border-radius:var(--radius);backdrop-filter:blur(20px) saturate(1.25);-webkit-backdrop-filter:blur(20px) saturate(1.25);
+    border-radius:var(--radius);
     padding:13px 16px 12px;transition:opacity .45s ease, transform .45s ease;max-height:46vh;overflow-y:auto}
   .row{display:flex;flex-wrap:wrap;gap:10px 22px;align-items:center}
   .row + .row{margin-top:11px;padding-top:11px;border-top:1px solid rgba(255,255,255,.06)}
@@ -127,9 +127,9 @@
 
   /* ── divers ───────────────────────────────────────── */
   #hint{position:fixed;left:50%;bottom:calc(150px + var(--safe-b));transform:translateX(-50%);z-index:9;
-    background:rgba(8,10,12,.66);border:1px solid var(--panel-border);color:var(--text);
+    background:rgba(8,10,12,.8);border:1px solid var(--panel-border);color:var(--text);
     padding:9px 16px;border-radius:99px;font-size:13px;pointer-events:none;opacity:0;transition:opacity .5s;
-    backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);white-space:nowrap;max-width:92vw;text-overflow:ellipsis;overflow:hidden}
+    white-space:nowrap;max-width:92vw;text-overflow:ellipsis;overflow:hidden}
   #hint.show{opacity:1}
   .pinMarker{position:fixed;top:0;left:0;z-index:5;width:30px;height:30px;margin:-15px 0 0 -15px;border-radius:50%;
     border:1.5px solid rgba(127,216,255,.85);pointer-events:none;display:flex;align-items:center;justify-content:center;
@@ -141,7 +141,7 @@
   .pinMarker.neg::before{border-color:rgba(255,125,107,.5)}
 
   #help{position:fixed;inset:0;z-index:30;display:none;align-items:center;justify-content:center;
-    background:rgba(3,4,5,.72);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);padding:18px}
+    background:rgba(3,4,5,.86);padding:18px}
   #help.open{display:flex}
   #helpCard{background:#101317;border:1px solid var(--panel-border);border-radius:22px;max-width:640px;width:100%;
     max-height:86vh;overflow-y:auto;padding:26px 28px;line-height:1.55;font-size:14px}
@@ -364,7 +364,7 @@ const MAXM = 12;                  // aimants simultanés max (uniforms shaders)
    2. WEBGL2 — INITIALISATION
 ════════════════════════════════════════════════════════════════════════ */
 const canvas = $("#gl");
-const gl = canvas.getContext("webgl2",{antialias:true,alpha:false,powerPreference:"high-performance",
+const gl = canvas.getContext("webgl2",{antialias:false,alpha:false,powerPreference:"high-performance",
   depth:true,stencil:false,preserveDrawingBuffer:false});
 if(!gl){ $("#fatal").style.display="flex"; throw new Error("WebGL2 indisponible"); }
 const extFloat = gl.getExtension("EXT_color_buffer_float") || gl.getExtension("EXT_color_buffer_half_float");
@@ -828,6 +828,44 @@ void main(){
   frag=vec4(col,1.0);
 }`;
 const dropProg = program(DROP_VS, DROP_FS);
+
+/* Bords lissés en une passe (FXAA) au lieu du lissage à plusieurs échantillons en plein écran (10 à 13 ms sur la tablette) :
+   la scène est peinte dans une cible à un échantillon, puis recopiée à l'écran en adoucissant les seuls bords contrastés. */
+const AA_FS = `#version 300 es
+precision mediump float;
+uniform sampler2D u_img; uniform highp vec2 u_px;
+out vec4 sortie;
+float lum(vec3 c){return dot(c,vec3(0.299,0.587,0.114));}
+void main(){
+  highp vec2 uv=gl_FragCoord.xy*u_px;
+  vec3 m=texture(u_img,uv).rgb;
+  float lm=lum(m),
+        a=lum(texture(u_img,uv+vec2(-0.5,-0.5)*u_px).rgb), b=lum(texture(u_img,uv+vec2(0.5,-0.5)*u_px).rgb),
+        c=lum(texture(u_img,uv+vec2(-0.5,0.5)*u_px).rgb),  d=lum(texture(u_img,uv+vec2(0.5,0.5)*u_px).rgb);
+  float mn=min(lm,min(min(a,b),min(c,d))), mx=max(lm,max(max(a,b),max(c,d)));
+  if(mx-mn<max(0.02,mx*0.1)){sortie=vec4(m,1.0);return;}
+  highp vec2 dir=vec2((c+d)-(a+b),(a+c)-(b+d));
+  float r=max((a+b+c+d)*0.03125,0.0078);
+  dir=clamp(dir/(min(abs(dir.x),abs(dir.y))+r),-8.0,8.0)*u_px;
+  vec3 un=0.5*(texture(u_img,uv-dir/6.0).rgb+texture(u_img,uv+dir/6.0).rgb);
+  vec3 deux=un*0.5+0.25*(texture(u_img,uv-dir*0.5).rgb+texture(u_img,uv+dir*0.5).rgb);
+  float l2=lum(deux);
+  sortie=vec4(l2<mn||l2>mx?un:deux,1.0);
+}`;
+const aaProg = program(QUAD_VS, AA_FS);
+let aa=null;
+function cibleAA(w,h){
+  if(aa && aa.w===w && aa.h===h) return aa;
+  if(aa){ gl.deleteFramebuffer(aa.fbo); gl.deleteTexture(aa.tex); gl.deleteRenderbuffer(aa.prof); }
+  const tex=gl.createTexture(); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D,tex);
+  gl.texStorage2D(gl.TEXTURE_2D,1,gl.RGBA8,w,h);
+  for(const [k,v] of [[gl.TEXTURE_MIN_FILTER,gl.LINEAR],[gl.TEXTURE_MAG_FILTER,gl.LINEAR],[gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE],[gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D,k,v);
+  const prof=gl.createRenderbuffer(); gl.bindRenderbuffer(gl.RENDERBUFFER,prof); gl.renderbufferStorage(gl.RENDERBUFFER,gl.DEPTH_COMPONENT24,w,h);
+  const fbo=gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER,fbo);
+  gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_2D,tex,0);
+  gl.framebufferRenderbuffer(gl.FRAMEBUFFER,gl.DEPTH_ATTACHMENT,gl.RENDERBUFFER,prof);
+  return aa={w,h,tex,prof,fbo};
+}
 const MAXD=220;
 const droplets=[]; const dropData=new Float32Array(MAXD*4);
 const dropGeo=(()=>{
@@ -1382,7 +1420,8 @@ function frame(){
   /* — rendu scène — */
   const asp=canvas.width/Math.max(canvas.height,1);
   const {vp,eye}=viewProj(asp);
-  gl.bindFramebuffer(gl.FRAMEBUFFER,null);
+  const cible=cibleAA(canvas.width,canvas.height);
+  gl.bindFramebuffer(gl.FRAMEBUFFER,cible.fbo);
   gl.viewport(0,0,canvas.width,canvas.height);
   gl.clearColor(0.012,0.014,0.018,1);
   gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
@@ -1425,6 +1464,16 @@ function frame(){
 
   updateDroplets(dtF);
   drawDroplets(vp,eye);
+
+  /* — à l'écran, bords adoucis (la profondeur ne sert plus : la carte n'a pas à l'écrire en mémoire) — */
+  gl.invalidateFramebuffer(gl.FRAMEBUFFER,[gl.DEPTH_ATTACHMENT]);
+  gl.bindFramebuffer(gl.FRAMEBUFFER,null);
+  gl.disable(gl.DEPTH_TEST);
+  gl.useProgram(aaProg.p);
+  gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D,cible.tex);
+  gl.uniform1i(aaProg.u.u_img,0);
+  gl.uniform2f(aaProg.u.u_px,1/cible.w,1/cible.h);
+  gl.drawArrays(gl.TRIANGLES,0,3);
 
   if(capturePending){ capturePending=false;
     canvas.toBlob(b=>{ if(!b) return;

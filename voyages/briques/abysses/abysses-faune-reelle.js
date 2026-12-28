@@ -409,6 +409,24 @@ class Gel extends Animal{
     if(sp.crown){const d=Math.exp(-Math.pow((v-sp.crown.g)/0.035,2));r*=1-0.075*d;h-=0.035*H*d;}
     o[0]=r*(1+0.035*Math.sin(v*6.0+sp.lobes)*v);o[1]=h;o[2]=s;
   }
+  // par angle : cos, sin, cos/sin de la phase des lobes, de 3 angles, de 2 phases ; par point : rangée après découpe des
+  // lappets, profil, onde en vv, vv⁴ et vv³. Constant, sauf pour la nappe de Deepstaria qui s'ouvre et se referme.
+  preparerCloche(){
+    const sp=this.sp,NU=this.NU,NV=this.NV,cr=sp.crown,nl=cr?cr.n:0,g=cr?cr.g:0,dep=cr?cr.dep:0,PS=[0,0,0];
+    const K=this.kt||(this.kt={a:new Float64Array((NU+1)*8),v:new Float64Array((NU+1)*NV*9),fait:false});
+    if(!K.fait){K.fait=true;for(let i=0;i<=NU;i++){const th=i/NU*TAU,f=th*sp.lobes;K.a.set([Math.cos(th),Math.sin(th),Math.cos(f),Math.sin(f),Math.cos(3*th),Math.sin(3*th),Math.cos(f*2),Math.sin(f*2)],i*8);}}
+    for(let j=0;j<NV;j++){
+      const v=j/(NV-1);if(!cr)this.prof(v,PS);
+      for(let i=0;i<=NU;i++){
+        let vv=v;
+        // lappets : entre deux lappets, la marge s'arrête plus haut (découpe en pétales)
+        if(cr){if(v>g){const L=Math.sqrt(Math.abs(Math.cos(nl*(i/NU*TAU)*0.5)));vv=g+(v-g)*(1-dep*(1-L));}this.prof(vv,PS);}
+        const q=(j*(NU+1)+i)*9,V=K.v;
+        V[q]=vv;V[q+1]=PS[0];V[q+2]=PS[1];V[q+3]=Math.sin(vv*11);V[q+4]=Math.cos(vv*11);V[q+5]=vv*vv*vv*vv;V[q+6]=vv*vv*vv;
+      }
+    }
+    return K;
+  }
   spawn(p,d){
     this.pos=p.slice();this.orient(d);this.alive=true;this.leaving=false;this.wander=false;this.path=[];
     this.speed=0.15;this.ph=rnd(0,0.5);this.flashT=0;this.refr=0;this.glow=0;this.cPrev=0;this.sg.t=99;
@@ -456,7 +474,7 @@ class Gel extends Animal{
     return o;
   }
   // éclairement d'un point par les deux phares (faisceau compris) : la lumière renvoyée ne vaut que si elle est reçue
-  lit(p){let s=0;for(let l=0;l<2;l++){const dx=p[0]-lampPos[l*3],dy=p[1]-lampPos[l*3+1],dz=p[2]-lampPos[l*3+2],dl=Math.hypot(dx,dy,dz)||1;
+  lit(p){let s=0;for(let l=0;l<2;l++){const dx=p[0]-lampPos[l*3],dy=p[1]-lampPos[l*3+1],dz=p[2]-lampPos[l*3+2],dl=Math.sqrt(dx*dx+dy*dy+dz*dz)||1;
     const c=(dx*lampAim[0]+dy*lampAim[1]+dz*lampAim[2])/dl;s+=(0.13+0.87*sstep(0.86,0.99,c))/(1+0.041*dl*dl);}return s*0.5*lampEff;}
   update(dt){
     this.t+=dt;const sp=this.sp,P=this.pos,t=this.t,NU=this.NU,NV=this.NV;
@@ -477,22 +495,25 @@ class Gel extends Animal{
     let A=emits?(this.flashT>0?(0.45+0.55*Math.pow(0.5+0.5*Math.sin(this.flashT*8.0),2.0)):(sp.baseGlow+Math.max(c,0)*0.22)):0;
     if(sig)A=sp.baseGlow+Math.max(c,0)*0.05;
     this.glow=A;
-    const d=this.bell.dyn,PS=[0,0,0],cr=sp.crown;
-    const nl=cr?cr.n:0,g=cr?cr.g:0,dep=cr?cr.dep:0;
+    const d=this.bell.dyn,cr=sp.crown,g=cr?cr.g:0,dep=cr?cr.dep:0;
+    // Ce qui ne dépend que du point de la cloche (angle, profil, ondulations en espace) est calculé une fois : la boucle
+    // ne garde que le temps, par les formules d'addition — mêmes points, une dizaine de fonctions de moins par point.
+    const K=this.close===undefined?(this.kc||(this.kc=this.preparerCloche())):this.preparerCloche();
+    const k1=Math.cos(t*.5),k2=Math.sin(t*.5),k3=Math.cos(t*.72),k4=Math.sin(t*.72),k5=Math.cos(t*.54),k6=Math.sin(t*.54),
+      k7=Math.cos(t*.77),k8=Math.sin(t*.77),k9=Math.cos(t*.8),k10=Math.sin(t*.8),p1=Math.cos(t*.08),p2=Math.sin(t*.08);
+    const fleur=sp.shape==='star'||sp.shape==='flower'||sp.shape==='crown',W=this.W,V=K.v,A0=K.a;
     for(let j=0;j<NV;j++){
-      const v=j/(NV-1);if(!cr)this.prof(v,PS);
+      const v=j/(NV-1);
       const e=(mode==='none'||mode==='iridescent'?0:(mode==='rim'?(v>0.72?1.7:0.05):(mode==='canals'?1.0:(mode==='tentacles'?0.05:(mode==='mucus'?0.16:mode==='sig'?0.12:0.35)))))*(0.18+0.82*A);
       for(let i=0;i<=NU;i++){
-        const th=i/NU*TAU,ct=Math.cos(th),st=Math.sin(th),o=(j*(NU+1)+i)*7;
-        let vv=v;
-        // lappets : entre deux lappets, la marge s'arrête plus haut (découpe en pétales)
-        if(cr){if(v>g){const L=Math.sqrt(Math.abs(Math.cos(nl*th*0.5)));vv=g+(v-g)*(1-dep*(1-L));}this.prof(vv,PS);}
-        const flare=vv*vv*vv*vv*0.06*this.W*c*(cr?2.2:1);
-        const r=PS[0]*(1-0.15*c)+0.012*this.W*Math.sin(vv*11+t*0.8),h=PS[1]*(1+0.10*c)+flare;
-        const petals=(sp.shape==='star'||sp.shape==='flower'||sp.shape==='crown')?1+0.13*Math.pow(vv,3)*Math.cos(sp.lobes*th+t*0.08):1;
-        const edge=Math.pow(vv,4),phase=th*sp.lobes;
-        const rr=r*petals*(1+0.039*edge*Math.sin(phase+t*.5)+.011*vv*Math.sin(th*3+t*.72));
-        const H2=h+this.W*edge*(.037*Math.sin(phase+t*.54)+.041*Math.sin(3*th+t*.77)+.013*Math.sin(phase*2+t*.8));
+        const n=j*(NU+1)+i,o=n*7,q=n*9,m=i*8;
+        const vv=V[q],ct=A0[m],st=A0[m+1];
+        const flare=V[q+5]*0.06*W*c*(cr?2.2:1);
+        const r=V[q+1]*(1-0.15*c)+0.012*W*(V[q+3]*k9+V[q+4]*k10),hh=V[q+2]*(1+0.10*c)+flare;
+        const petals=fleur?1+0.13*V[q+6]*(A0[m+2]*p1-A0[m+3]*p2):1;
+        const edge=V[q+5],sf=A0[m+3],cf=A0[m+2],s3=A0[m+5],c3=A0[m+4];
+        const rr=r*petals*(1+0.039*edge*(sf*k1+cf*k2)+.011*vv*(s3*k3+c3*k4));
+        const H2=hh+W*edge*(.037*(sf*k5+cf*k6)+.041*(s3*k7+c3*k8)+.013*(A0[m+7]*k9+A0[m+6]*k10));
         d[o]=P[0]+b[0]*rr*ct+cc[0]*rr*st+a[0]*H2;d[o+1]=P[1]+b[1]*rr*ct+cc[1]*rr*st+a[1]*H2;d[o+2]=P[2]+b[2]*rr*ct+cc[2]*rr*st+a[2]*H2;d[o+6]=e;
       }
     }
@@ -576,8 +597,8 @@ class Gel extends Animal{
     for(let j=0;j<16;j++){
       const u=j/15,jm=Math.max(0,j-1),jp=Math.min(15,j+1);
       for(let k=0;k<3;k++)T[k]=PP[jp*3+k]-PP[jm*3+k];
-      let l=Math.hypot(T[0],T[1],T[2])||1;T[0]/=l;T[1]/=l;T[2]/=l;
-      const x=v3.cross(T,b);l=Math.hypot(x[0],x[1],x[2])||1;n1[0]=x[0]/l;n1[1]=x[1]/l;n1[2]=x[2]/l;const y=v3.cross(T,n1);
+      let l=Math.sqrt(T[0]*T[0]+T[1]*T[1]+T[2]*T[2])||1;T[0]/=l;T[1]/=l;T[2]/=l;
+      const x=v3.cross(T,b);l=Math.sqrt(x[0]*x[0]+x[1]*x[1]+x[2]*x[2])||1;n1[0]=x[0]/l;n1[1]=x[1]/l;n1[2]=x[2]/l;const y=v3.cross(T,n1);
       // section : fine le long de la tige, renflée à la bouche ; une onde lente la parcourt
       const w=this.W*pd.w*(0.55+0.3*(1-u)+0.9*Math.exp(-Math.pow((u-0.93)/0.09,2)))*(1+0.08*Math.sin(t*1.7-u*9));
       for(let i=0;i<9;i++){const q=i/8*TAU,cq=Math.cos(q)*w,sq=Math.sin(q)*w,o=(j*9+i)*7;
@@ -691,12 +712,12 @@ function pieceNormals(m,nPiece){
     const B=p*nu*nv,im=Math.max(0,i-1),ip=Math.min(nu-1,i+1),jm=Math.max(0,j-1),jp=Math.min(nv-1,j+1);
     const a=(B+j*nu+im)*7,b=(B+j*nu+ip)*7,c=(B+jm*nu+i)*7,e=(B+jp*nu+i)*7;
     const ux=d[b]-d[a],uy=d[b+1]-d[a+1],uz=d[b+2]-d[a+2],vx=d[e]-d[c],vy=d[e+1]-d[c+1],vz=d[e+2]-d[c+2];
-    const nx=uy*vz-uz*vy,ny=uz*vx-ux*vz,nz=ux*vy-uy*vx,l=1/(Math.hypot(nx,ny,nz)||1),o=(B+j*nu+i)*7;
+    const nx=uy*vz-uz*vy,ny=uz*vx-ux*vz,nz=ux*vy-uy*vx,l=1/(Math.sqrt(nx*nx+ny*ny+nz*nz)||1),o=(B+j*nu+i)*7;
     d[o+3]=nx*l;d[o+4]=ny*l;d[o+5]=nz*l;
   }
 }
 // éclairement d'un point par les phares (pour les reflets : sans phares, rien)
-function litBy(p){let s=0;for(let l=0;l<2;l++){const dx=p[0]-lampPos[l*3],dy=p[1]-lampPos[l*3+1],dz=p[2]-lampPos[l*3+2],dl=Math.hypot(dx,dy,dz)||1;
+function litBy(p){let s=0;for(let l=0;l<2;l++){const dx=p[0]-lampPos[l*3],dy=p[1]-lampPos[l*3+1],dz=p[2]-lampPos[l*3+2],dl=Math.sqrt(dx*dx+dy*dy+dz*dz)||1;
   const c=(dx*lampAim[0]+dy*lampAim[1]+dz*lampAim[2])/dl;s+=(0.13+0.87*sstep(0.86,0.99,c))/(1+0.041*dl*dl);}return s*0.5*lampEff;}
 
 // ── Praya dubia, siphonophore géant ─────────────────────────────
@@ -749,7 +770,7 @@ class Praya extends Animal{
     for(let c=0;c<3;c++)S[c]=P[c]-f[c]*0.3;
     for(let n=1;n<N;n++){const i=n*3,j=i-3;flow(S[i],S[i+1],S[i+2],time*0.6+n*0.02,FL);
       let x=S[i]-S[j]+FL[0]*dt*1.4-f[0]*0.004,y=S[i+1]-S[j+1]+FL[1]*dt*1.4-0.0025-f[1]*0.004,z=S[i+2]-S[j+2]+FL[2]*dt*1.4-f[2]*0.004;
-      const l=sg/(Math.hypot(x,y,z)||1);S[i]=S[j]+x*l;S[i+1]=S[j+1]+y*l;S[i+2]=S[j+2]+z*l;}
+      const l=sg/(Math.sqrt(x*x+y*y+z*z)||1);S[i]=S[j]+x*l;S[i+1]=S[j+1]+y*l;S[i+2]=S[j+2]+z*l;}
     // ondes lumineuses : spontanées de temps en temps, fortes si on la touche
     this.nextWave-=dt;if(this.nextWave<=0){this.nextWave=rnd(4.5,8);this.waves.push({s:0,v:rnd(6,8),a:rnd(0.5,0.8),t:0});}
     for(const w of this.waves){w.t+=dt;if(w.t>0)w.s=w.t*w.v;}this.waves=this.waves.filter(w=>w.s<this.NC+8);

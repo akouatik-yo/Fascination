@@ -15,7 +15,7 @@ const f32=n=>new Float32Array(n);
 const v3={
   add:(a,b)=>[a[0]+b[0],a[1]+b[1],a[2]+b[2]], sub:(a,b)=>[a[0]-b[0],a[1]-b[1],a[2]-b[2]], mul:(a,s)=>[a[0]*s,a[1]*s,a[2]*s],
   dot:(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2], cross:(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]],
-  len:a=>Math.hypot(a[0],a[1],a[2]), norm:a=>{const l=Math.hypot(a[0],a[1],a[2])||1;return [a[0]/l,a[1]/l,a[2]/l];},
+  len:a=>Math.sqrt(a[0]*a[0]+a[1]*a[1]+a[2]*a[2]), norm:a=>{const l=Math.sqrt(a[0]*a[0]+a[1]*a[1]+a[2]*a[2])||1;return [a[0]/l,a[1]/l,a[2]/l];},
   lerp:(a,b,t)=>[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t,a[2]+(b[2]-a[2])*t], dist:(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1],a[2]-b[2])
 };
 function perspective(o,fovy,asp,n,f){const t=1/Math.tan(fovy/2),nf=1/(n-f);o.fill(0);o[0]=t/asp;o[5]=t;o[10]=(f+n)*nf;o[11]=-1;o[14]=2*f*n*nf;}
@@ -40,12 +40,12 @@ function flow(x,y,z,t,o){
 // avec courant faible et longueur constante. Pas d'inertie libre : les filaments suivent l'eau.
 function chainStep(P,off,count,seg,stiff,bend,flowAmt,t,baseX,baseY,baseZ,ax,ay,az,dt){
   const i0=off*3;P[i0]=ax;P[i0+1]=ay;P[i0+2]=az;
-  let px=ax,py=ay,pz=az,dx=baseX,dy=baseY,dz=baseZ,l=Math.hypot(dx,dy,dz)||1;dx/=l;dy/=l;dz/=l;
+  let px=ax,py=ay,pz=az,dx=baseX,dy=baseY,dz=baseZ,l=Math.sqrt(dx*dx+dy*dy+dz*dz)||1;dx/=l;dy/=l;dz/=l;
   const k=Math.min(1,1-Math.exp(-stiff*dt));
   for(let n=1;n<count;n++){
     // la courbure se détend vers la direction de repos : le filament se redresse sans fouetter
     dx=dx*(1-bend)+baseX*bend;dy=dy*(1-bend)+baseY*bend;dz=dz*(1-bend)+baseZ*bend;
-    l=Math.hypot(dx,dy,dz)||1;dx/=l;dy/=l;dz/=l;
+    l=Math.sqrt(dx*dx+dy*dy+dz*dz)||1;dx/=l;dy/=l;dz/=l;
     const i=(off+n)*3,x=P[i],y=P[i+1],z=P[i+2];
     flow(x,y,z,t,FL);
     let nx=x+(px+dx*seg-x)*k+FL[0]*flowAmt*dt;
@@ -53,14 +53,14 @@ function chainStep(P,off,count,seg,stiff,bend,flowAmt,t,baseX,baseY,baseZ,ax,ay,
     let nz=z+(pz+dz*seg-z)*k+FL[2]*flowAmt*dt;
     // Relaxation angulaire et contrainte d'inextensibilité. Chaque maillon suit la courbe
     // du précédent et le courant local, y compris au retour d'une contraction.
-    let ex=nx-px,ey=ny-py,ez=nz-pz,len=Math.hypot(ex,ey,ez)||1;
+    let ex=nx-px,ey=ny-py,ez=nz-pz,len=Math.sqrt(ex*ex+ey*ey+ez*ez)||1;
     const wave=n/(count-1),q=t*1.54-wave*6.8+off*1.17;
     const tension=count>=14?.48:.35;
     let axx=dx+.11*sin(q)+.055*cos(2*q+1.3),ayy=dy+.054*cos(q),azz=dz+.09*cos(q*.98);
     const dp=(ex*dx+ey*dy+ez*dz)/len;
     const retain=clamp(.24+dp*.31,.06,tension);
     ex=ex/len*retain+axx*(1-retain);ey=ey/len*retain+ayy*(1-retain);ez=ez/len*retain+azz*(1-retain);
-    const ll=seg/(Math.hypot(ex,ey,ez)||1);
+    const ll=seg/(Math.sqrt(ex*ex+ey*ey+ez*ez)||1);
     nx=px+ex*ll;ny=py+ey*ll;nz=pz+ez*ll;
     P[i]=nx;P[i+1]=ny;P[i+2]=nz;
     dx=ex*ll/seg;dy=ey*ll/seg;dz=ez*ll/seg;px=nx;py=ny;pz=nz;

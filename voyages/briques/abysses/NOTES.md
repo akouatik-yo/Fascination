@@ -161,3 +161,6 @@ Le compositeur générique en feuille sous le hublot : piste **Escales** (64 s c
 - Contrôle : les fiches de méduses donnent la même empreinte de pixels avant et après.
 
 Ouverture : aucun état de nuanceur interrogé à la création (contrôle au premier uniforme) ; les trois tableaux du départ sont préparés en ImageBitmap.
+
+## Fluidité (28/12)
+Méduses : le calcul de la cloche (angles, profil, ondes en espace) est préparé une fois, hypot retiré des boucles chaudes : 5,4 -> 1,4 ms par méduse et par image sur la machine de construction, points identiques. La neige marine coûte moins de 1 ms : laissée au processeur.

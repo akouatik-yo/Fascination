@@ -70,7 +70,12 @@ J.toile = () => toile;
 J.racine = () => racine;
 
 /* la scène 3D n'est créée qu'à la première machine */
-J.scene = function () { if (J.s) return J.s; J.s = MP.scene(toile, {}); J.s.taille(innerWidth, innerHeight); return J.s; };
+J.scene = function () {
+  if (J.s) return J.s; J.s = MP.scene(toile, {}); J.s.taille(innerWidth, innerHeight);
+  /* écran éteint, application en arrière-plan : la carte peut tout reprendre. Three recharge ses ressources ; l'ombre gardée et les cibles sont à refaire. */
+  if (R.SOCLE) R.SOCLE.gardeGL(toile, { restaure: () => { J.s.ombreSale = true; J.s.taille(innerWidth, innerHeight); } });
+  return J.s;
+};
 
 let voileAttente = null;
 function attente(on, texte, part) {

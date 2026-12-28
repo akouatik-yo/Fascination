@@ -23,3 +23,6 @@ Modèle hybride : équation d'onde amortie + hauteur cible fonction du champ tot
 - En portrait étroit, le bord de la coupelle reste un peu coupé sur les côtés.
 
 Paysage de téléphone (hauteur ≤ 480) : commandes en colonne à droite, caméra un peu reculée (cadrerCamera) : coupelle entière. Le volet ouvert couvre encore le bord droit de la coupelle.
+
+## Fluidité (28/12)
+Lissage à plusieurs échantillons remplacé par des bords adoucis en une passe (FXAA maison, cible 1 échantillon), flou des panneaux remplacé par un fond plus opaque. Aspect comparé avant/après en rendu logiciel ; rien de mesuré sur tablette depuis.

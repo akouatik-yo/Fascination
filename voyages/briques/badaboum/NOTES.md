@@ -22,3 +22,4 @@
 ## Netteté (v13, 28/12)
 - La toile reste à la taille de l'écran (avant : 1164×699 étiré par le navigateur, personnages compris). Chantier calculé à 0,87 pendant la pose, 0,60 à la première chute au doigt, puis jusqu'à 0,87 selon le juge, puis agrandi (`FC.remontee`).
 - Le juge ne regarde que la chute et ne change la définition qu'à la chute suivante. Coût sur tablette non mesuré.
+- Murs ensoleillés brouillés (tirets carrés) : `vC`, constant par bloc mais interpolé, variait d'un millionième et le tirage `al1(vC.w * 31)` changeait à chaque point. Il est « flat » dans le nuanceur des blocs. Règle : pas de tirage `sin` sur une varying interpolée.

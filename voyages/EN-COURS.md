@@ -4,9 +4,9 @@
 
 maj : 28/12/2026 20:01 (Paris)
 
-## 0. EN CE MOMENT (28/12/2026 20:21) — retouches après les essais de la v12
-**À LIRE EN PREMIER à la reprise** : scratchpad `v13/COMMUN.md` et `v13/<A à E>/BRIEF.md`, puis leurs `ETAT.md`. Cinq agents : A Fracas et Badaboum nets ; B définitions relevées (Astéria, Îles…) et robot ; C L'Eau, Kaléidoscope, Fourmilière, Sirop, Sable ; D Auberge, La Note, Sillage, Résonance ; E Rouages et Paillasse. Juge commun corrigé (`qualite/NOTES.md`). Ensuite : contrôler, commiter, proposer l'APK v13 (pas sans sa demande).
-**À LIRE EN PREMIER à la reprise** : scratchpad `v12/REPRISE.md` (que chercher dans ses exports, ce qui reste).
+## 0. EN CE MOMENT (28/12/2026 21:52) — retouches après les essais de la v12 : cinq lots FAITS et commités
+**À LIRE EN PREMIER à la reprise** : scratchpad `v13/COMMUN.md`, puis `v13/<A à E>/ETAT.md`. Rien n'est mesuré sur la tablette. Fracas et Badaboum envoyés au commanditaire en pages seules (`livrees/Fracas-net.html`, `livrees/Badaboum-net.html`) : son avis décide. Dernier point ouvert : petites taches pointillées de lumière dans les appartements de Badaboum. Ensuite : APK v13, seulement à sa demande.
+**À vérifier sur la tablette** : Astéria (plancher 1100 points), L'île, la fratrie des maladroits, chute de Badaboum (part à 0,60), casse-tête de Fracas, Auberge et flammes de La Note (24 non garantis), Nef du Kaléidoscope, Fourmilière en glissé, arrêt de 1,5 s à l'horloge de l'étuve (non reproduit).
 **1. Bibliothèque d'images : FAITE et contrôlée** (28/12) : adresses et mode d'emploi au § 2. TOUTES les images sont gardées (sa demande du 28/12) ; originaux dans le scratchpad `bibliotheque/`. Les fichiers reçus (323 Mo) sont verrouillés par l'environnement : les laisser.
 **2. v12 LIVRÉE** (28/12/2026 18:07) : code 700, commit c6ef38c, 43 modules ; scratchpad `apk12/Voyages-v12.apk`. Série à blanc : 18 parcours sur 18, zéro « introuvable » ; 43 pages ouvertes sans erreur. Détail des retouches : scratchpad `v12/REPRISE.md`. Aucun agent en marche.
 **Mesures du 28/12** : scratchpad `livrees/mesures-28-12/MESURES.md`. Fracas 32 images/s (atteint, était 15 à 20) ; rouages 24 à 43 (tourbillon 24, effeuilleuse 26) ; phare 27 à 0,7, 32 à 0,6 ; jetée « splendide », ne pas la toucher.

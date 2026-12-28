@@ -58,6 +58,7 @@
     if (cle) { try { memoire = JSON.parse(localStorage.getItem(cle) || 'null'); } catch (e) { memoire = null; } }
     if (o.depart && o.depart !== 'auto' && niveaux.indexOf(o.depart) >= 0) S.index = niveaux.indexOf(o.depart);
     else if (memoire && niveaux.indexOf(memoire.niveau) >= 0) { S.index = niveaux.indexOf(memoire.niveau); S.echelle = Math.max(echelleMin, Math.min(1, memoire.echelle || 1)); }
+    else if (o.premier && niveaux.indexOf(o.premier) >= 0) S.index = niveaux.indexOf(o.premier); /* première visite seulement, la mémoire passe avant */
     else S.index = departPrudent(niveaux);
     if (o.mode && o.mode !== 'auto' && niveaux.indexOf(o.mode) >= 0) { S.mode = o.mode; S.index = niveaux.indexOf(o.mode); S.echelle = 1; }
 

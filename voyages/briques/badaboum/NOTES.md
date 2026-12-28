@@ -18,3 +18,7 @@
 ## Fluidité et réglages (28/12)
 - Plus d'échantillons multiples (la passe `FC.lissage` adoucit seule, traits fins compris) ; en « léger » et plus bas, ombre une image sur deux avec sa matrice ; juge : descente sous 26 images par seconde (avant : sous 14) ; garde de contexte. Pas remesuré sur la tablette.
 - Mission 3 : voisines à 3 m et 2,5 m (avant 5 et 6, `essais-moteur` avait les mêmes positions à un mètre près de 4 et 3) : hasard 2 sur 20. « Le ponton » : `S.duree = 24`, « par les bouts » 10 sur 10.
+
+## Netteté (v13, 28/12)
+- La toile reste à la taille de l'écran (avant : 1164×699 étiré par le navigateur, personnages compris). Chantier calculé à 0,87 pendant la pose, 0,60 à la première chute au doigt, puis jusqu'à 0,87 selon le juge, puis agrandi (`FC.remontee`).
+- Le juge ne regarde que la chute et ne change la définition qu'à la chute suivante. Coût sur tablette non mesuré.

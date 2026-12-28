@@ -96,11 +96,13 @@ FC.scene = function (canvas, o) {
 
   let palier = 0; const vPup = new T.Vector3();
   s.taille = function (l, h, d) { L = l || canvas.clientWidth || 1280; H = h || canvas.clientHeight || 800; dpr = d || Math.min(R.devicePixelRatio || 1, [1.25, 2, 2][s.qualite]); const pmax = [1.0e6, o.points || 2.1e6, 3.2e6][s.qualite], a = L * H * dpr * dpr; if (a > pmax) dpr *= Math.sqrt(pmax / a); W = Math.round(L * dpr); h2 = Math.round(H * dpr); s._neuf = true; };
-  /* la toile reste à la taille réelle de l'écran ; seul le calcul se fait plus petit, selon ce que la tablette tient (palier 0 à 4), puis
+  /* Selon ce que la tablette tient (palier 0 à 4), le calcul se fait plus petit que la toile (et Fracas, au palier 0, monte la toile à l'écran), puis
      l'image est agrandie aux bords nets (FC.remontee). Aucune remontée en pleine définition « au repos » : c'est elle qui coûtait la cadence. */
-  const KP = [1, 0.87, 0.76, 0.68, 0.60]; let W0 = 0, H0 = 0;
+  const KP = AL.kp || [1, 0.87, 0.76, 0.68, 0.60]; let W0 = 0, H0 = 0, change = false;
   function tailler() {
-    const pa = palier || 0, es = s.essai; s._neuf = false; U.uLeger.value = pa > 2 ? 1 : 0; W0 = Math.round(L * dpr); H0 = Math.round(H * dpr); const kp = es.k || KP[pa];
+    const pa = Math.min(palier || 0, AL.plancher != null && !(s.niveau && s.niveau.mode === 'armageddon') ? AL.plancher : 4), es = s.essai; s._neuf = change = false; U.uLeger.value = pa > 2 ? 1 : 0;
+    /* Fracas : au palier du haut, la toile est celle de l'écran (l'agrandissement par le navigateur brouillait les traits) */
+    const d = AL.pointsPlein && pa === 0 ? Math.min(Math.min(R.devicePixelRatio || 1, 2), Math.sqrt(AL.pointsPlein / (L * H))) : dpr; W0 = Math.round(L * d); H0 = Math.round(H * d); const kp = es.k || KP[pa];
     W = Math.round(W0 * kp); h2 = Math.round(H0 * kp); if (canvas.width !== W0 || canvas.height !== H0) { rendu.setPixelRatio(1); rendu.setSize(W0, H0, false); } if (M) { M.dispose(); champ.dispose(); champ2.dispose(); }
     M = new T.WebGLRenderTarget(W, h2, { samples: FC.diag.points ? 0 : es.ech != null ? es.ech : AL.bords != null && pa > AL.bords ? 0 : s.qualite > 0 && pa < 3 ? 4 : 2, depthBuffer: true, type: T.UnsignedByteType, generateMipmaps: false, minFilter: T.LinearFilter }); M.depthTexture = new T.DepthTexture(W, h2, T.UnsignedIntType); M.depthTexture.format = T.DepthFormat; UE.uImg.value = M.texture; UE.uProf.value = M.depthTexture;
     const f = () => new T.WebGLRenderTarget(Math.ceil(W / 2), Math.ceil(h2 / 2), { depthBuffer: false, type: flottant ? T.HalfFloatType : T.UnsignedByteType, minFilter: T.LinearFilter, magFilter: T.LinearFilter }); champ = f(); champ2 = f(); UE.uCh.value = champ.texture; UE.uCh2.value = champ2.texture;
@@ -117,7 +119,7 @@ FC.scene = function (canvas, o) {
     for (const k in but) if (typeof but[k] === 'number') vue[k] = coupe ? but[k] : vers(vue[k], but[k], 3.2, dt); coupe = false; derive += dt; secousse *= Math.exp(-5.5 * dt); if (secousse < 0.002) secousse = 0;
     const lu = Math.max(80, L - marge.gauche - marge.droite), hu = Math.max(80, H - marge.haut - marge.bas); cam.aspect = L / H; const tv = Math.tan(cam.fov * Math.PI / 360);
     // hauteur monde visible sur tout l'écran pour que l × h tienne dans la zone libre
-    const hm = Math.max(vue.h * H / hu, vue.l * (L / lu) / cam.aspect) / vue.zoom, d = hm / 2 / tv, la = vue.lacet + Math.sin(derive * 0.21) * 0.006, ta = vue.tangage + Math.sin(derive * 0.17 + 1) * 0.003;
+    const hm = Math.max(vue.h * H / hu, vue.l * (L / lu) / cam.aspect) / vue.zoom, d = hm / 2 / tv, dv = AL.derive != null ? AL.derive : 1 /* Fracas : caméra posée, les traits fins scintillaient à chaque dérive d'un tiers de point */, la = vue.lacet + Math.sin(derive * 0.21) * 0.006 * dv, ta = vue.tangage + Math.sin(derive * 0.17 + 1) * 0.003 * dv;
     regard.set(vue.x, vue.y, vue.z); cam.position.set(vue.x + Math.sin(la) * Math.cos(ta) * d, vue.y + Math.sin(ta) * d, vue.z + Math.cos(la) * Math.cos(ta) * d);
     if (secousse) { const k = secousse * 0.10, t = derive * 60; cam.position.x += Math.sin(t * 1.9) * k; cam.position.y += Math.sin(t * 2.3 + 1) * k; regard.y += Math.sin(t * 2.1) * k * 0.6; }
     cam.up.set(0, 1, 0); cam.lookAt(regard); { const ab = Math.atan((1 + (marge.bas - marge.haut) / H) * tv), an = Math.max(0.06, ta + ab); cam.near = Math.max(0.3, Math.min(d - 11, (cam.position.y + 0.2) / Math.sin(an) * Math.cos(ab) * 0.93)); } /* le sol reste entier jusqu'au bord bas de l'image */ cam.far = d + 16; cam.updateProjectionMatrix();
@@ -149,6 +151,7 @@ FC.scene = function (canvas, o) {
     for (const v of s.objets.values()) FC.retirerObjet(v, s); s.objets.clear(); if (FC.libererModeles) FC.libererModeles(); lueurs.clear(); for (const p of places) { p.id = p.e = null; p.k = p.f = 0; p.part = false; } eveil = 3; ombreNeuve = true; if (s.nappe) s.nappe.laver(); for (const r of (s.liens || new Map()).values()) { sc.remove(r); FC.jeter(r); } if (s.liens) s.liens.clear(); if (s.effets) s.effets.vider(); s.m = m; niveau = niveau || (m && m.niveau) || {}; s.niveau = niveau;
     if (FC.foule) { if (!s.foule) s.foule = FC.foule(s); s.foule.vider(); s.foule.activer(niveau.mode === 'armageddon'); }
     s.decor(niveau.decor || 'theatre'); Object.assign(base, { lacet: 0, tangage: 0.105, z: 0 }, cadrer(m, niveau), VUES[niveau.id], niveau.vue); s.camera(Object.assign({ coupe: true, zoom: 1 }, base)); placerRef(); s.faux = []; if (FC.asseoir) FC.asseoir(s, m, niveau);
+    if (change || AL.plancher != null) s._neuf = true; /* un changement de définition en attente (ou le plancher d'Armageddon) s'applique avec le niveau */
   };
   /* cadrages choisis pour qu'on comprenne au premier regard (le niveau peut les remplacer : niveau.vue) */
   const VUES = { canard: { tangage: 0.27, h: 4.9, y: 1.35 }, chevalier: { tangage: 0.20 } };
@@ -160,16 +163,16 @@ FC.scene = function (canvas, o) {
 
   let ombreNeuve = true, champVide = null;  s.mesures = { appels: 0, triangles: 0, cpu: 0 };
   s.dessiner = function (alpha, dt) {
-    const t0 = performance.now(); dt = Math.min(0.1, dt == null ? 0.016 : dt); UE.uTraits.value = FC.diag.traits ? 0 : 1; if (FC.diag.neuf) { FC.diag.neuf = 0; s._neuf = true; } if (!M || s._neuf && !s.aveugle /* changer la taille efface la toile : jamais sans dessiner derrière */) { if (!W) s.taille(); tailler(); }
+    const t0 = performance.now(); dt = Math.min(0.1, dt == null ? 0.016 : dt); UE.uTraits.value = FC.diag.traits ? 0 : 1; if (FC.diag.neuf) { FC.diag.neuf = 0; s._neuf = true; } if (change && s.vif !== true && !s.aveugle) s._neuf = true; /* jamais de changement de définition visible en plein tir */ if (!M || s._neuf && !s.aveugle /* changer la taille efface la toile : jamais sans dessiner derrière */) { if (!W) s.taille(); tailler(); }
     if (s.finPlan && s.temps > s.finPlan) s.revenir(); s.temps += dt; U.uT.value = s.temps % 1000; placer(dt); placerRef(); if (s.avantRendu) s.avantRendu(dt);
     if (s.m && FC.suivreMonde) FC.suivreMonde(s, s.m, alpha == null ? 1 : alpha, dt); if (s.foule) s.foule.fin(); if (s.effets) s.effets.maj(dt, alpha); if (s.fondDecor && s.fondDecor.maj) s.fondDecor.maj(s.temps, dt); eclairer(dt);
     { if (!s.pupitre || !s.pupitre.parent) s.pupitre = sc.getObjectByName('machine-pupitre'); const p = s.pupitre; UE.uAvant.value = p && p.visible ? -vPup.setFromMatrixPosition(p.matrixWorld).applyMatrix4(cam.matrixWorldInverse).z * 1.10 : 0; }
-    if (s.aveugle) return; if (s.juge && !s.sansJuge) s.juge.image(); rendu.info.reset(); const mes = mesurerDebut();
+    if (s.aveugle) return; if (s.juge && !s.sansJuge && !change) s.juge.image(); rendu.info.reset(); const mes = mesurerDebut();
     /* ombre */
     const so = U.uSol.value; oc.position.set(so.x * 16, so.y * 16 + 1, so.z * 16 - 0.5); oc.lookAt(0, 1, -0.5); oc.updateMatrixWorld(true); oc.layers.set(0); cam.layers.enable(2);
     /* la matrice de lecture ne change QU'AVEC la carte : une page qui recadre l'ombre (La Maison Patatras) lisait sinon, une image sur deux en allégé, la carte d'hier avec un autre cadrage, et un tiers de l'image clignotait à 30 Hz */
     /* l'ombre n'est refaite à chaque image que si quelque chose bouge pour de bon ; sinon une sur trois (les témoins qui respirent) */
-    const cad = s.vif === false ? 3 : palier > (AL.bords != null ? AL.bords : 2) ? 2 : 1;
+    const cad = s.vif === false ? 3 : palier > (AL.ombre != null ? AL.ombre : AL.bords != null ? AL.bords : 2) ? 2 : 1;
     if (AL.unir) { sc.matrixWorldAutoUpdate = true; sc.updateMatrixWorld(); sc.matrixWorldAutoUpdate = false; } /* une fois par image, et non à chaque passe */
     if ((ombreNeuve || s.ombreChaque || s.tour % cad === 0) && !s.essai.sansOmbre && !(FC.diag.fige && s.tour > 90)) { ombreNeuve = false; U.uOmbM.value.multiplyMatrices(oc.projectionMatrix, oc.matrixWorldInverse); sc.overrideMaterial = FC.materiauOmbre(); rendu.setRenderTarget(RO); rendu.clear(); rendu.render(sc, oc); if (AL.unir && s.foule) { sc.overrideMaterial = FC.jumeau(FC.materiauOmbre()); oc.layers.set(4); rendu.render(sc, oc); oc.layers.set(0); } sc.overrideMaterial = null; gl.invalidateFramebuffer(gl.FRAMEBUFFER, [gl.COLOR_ATTACHMENT0]); /* seule la profondeur sert */ }
     /* image opaque */
@@ -181,7 +184,7 @@ FC.scene = function (canvas, o) {
     const petit = W !== W0, fin = petit ? remontee.cible(W, h2) : null, li = s.lissage && !FC.diag.lisse && !s.essai.sansLissage ? lissage.cible(W, h2) : null; rendu.setRenderTarget(li || fin); rendu.setClearColor(0x1a1420, 1); rendu.clear(); rendu.render(tirage, camQ); rendu.render(vo, cam); if (!rien) { const ct = zone && (li || fin); if (ct) { const x = Math.floor(zone[0] * ct.width), y = Math.floor(zone[1] * ct.height); gl.enable(gl.SCISSOR_TEST); gl.scissor(x, y, Math.ceil(zone[2] * ct.width) - x, Math.ceil(zone[3] * ct.height) - y); } rendu.render(dessus, camQ); if (ct) { gl.disable(gl.SCISSOR_TEST); gl.scissor(0, 0, ct.width, ct.height); } } if (s.effets) rendu.render(s.effets.devant, cam);
     /* lissage des bords, puis l'écran */
     if (li) { gl.invalidateFramebuffer(gl.FRAMEBUFFER, [gl.DEPTH_ATTACHMENT]); rendu.setRenderTarget(fin); if (AL.unir) gl.invalidateFramebuffer(gl.FRAMEBUFFER, fin ? [gl.COLOR_ATTACHMENT0, gl.DEPTH_ATTACHMENT] : [gl.COLOR, gl.DEPTH]); /* tout sera repeint : rien à relire */ lissage.fort.value = M.samples || AL.bords == null ? 0 : s.essai.fort != null ? s.essai.fort : 1; lissage.rendre(); }
-    if (petit) { rendu.setRenderTarget(null); if (AL.unir) gl.invalidateFramebuffer(gl.FRAMEBUFFER, [gl.COLOR, gl.DEPTH]); remontee.net.value = s.essai.brut ? 0 : 0.6; remontee.rendre(); }
+    if (petit) { rendu.setRenderTarget(null); if (AL.unir) gl.invalidateFramebuffer(gl.FRAMEBUFFER, [gl.COLOR, gl.DEPTH]); remontee.net.value = s.essai.brut ? 0 : s.essai.net != null ? s.essai.net : AL.net != null ? AL.net : 0.6; remontee.rendre(); }
     mesurerFin(mes); const i = rendu.info.render; s.mesures.gpu = gpuMs; s.mesures.palier = palier; s.mesures.appels = i.calls; s.mesures.triangles = i.triangles; s.mesures.cpu = performance.now() - t0;
   };
   /* compile tout sans figer (KHR_parallel_shader_compile) : promesse. Une petite scène porte un exemplaire de chaque matériau, y compris ceux qui n'apparaissent qu'en cours de partie. */
@@ -212,10 +215,12 @@ FC.scene = function (canvas, o) {
     if (Q || s.auto === false || nGpu < 14) return; const seuil = 26; calme = gpuMs > seuil ? Math.min(calme, 0) - 1 : gpuMs < seuil * 0.42 ? Math.max(calme, 0) + 1 : 0; if (calme < -45 && palier < 4) { palier++; calme = 0; nGpu = 0; s._neuf = true; } else if (calme > 900 && palier > 0) { palier--; calme = -400; nGpu = 0; s._neuf = true; } }
   s.palier = () => palier;
   /* le juge commun (brique `qualite`) quand la page le charge : baisse et remonte, mémoire par appareil. Sinon la mesure ci-dessus. s.qualiteMode('auto' | 'eco' | 'leger' | 'normal' | 'beau') */
-  const NIV = ['mini', 'eco', 'leger', 'normal', 'beau'], PAL = NIV.length - 1, poserPalier = (p) => { p = Math.max(0, Math.min(PAL, p)); if (p !== palier) { palier = p; s._neuf = true; } }; let mode = 'auto';
-  /* jugé au temps : au-delà de 36 ms de médiane (ou 48 ms au 86e centile) on descend, toutes les 2 s ; on ne remonte que si l'image coule à plus de 45 par seconde.
-     Départ au milieu (0,76) sur écran tactile, en haut à la souris ; le niveau tenu 30 s est repris à la visite suivante. */
-  const Q = R.QUALITE && o.juge !== false ? R.QUALITE.creer({ niveaux: NIV, cle: o.cle || (AL.unir ? 'voyages-fracas-3' : 'voyages-fracas-2'), seuils: { med: 0.019, lent: 0.030, medHaut: 0.0115 }, depart: (R.navigator && R.navigator.maxTouchPoints) > 0 ? 'auto' : 'beau', intervalle: 2, attenteMontee: 8, echelleMin: 1, mode: 'auto', cible: 30, prudence: true, surChange: (n, d) => { if (mode === 'auto') poserPalier(PAL - d.index); } }) : null; if (Q) poserPalier(PAL - Q.index); s.juge = Q;
+  /* Fracas (AL.kp) : quatre niveaux, départ en haut, plancher net ; le changement attend une accalmie (`change`). La Maison Patatras : comme avant. */
+  const NIV = AL.kp ? ['eco', 'leger', 'normal', 'beau'] : ['mini', 'eco', 'leger', 'normal', 'beau'], PAL = NIV.length - 1; let mode = 'auto';
+  const poserPalier = (p) => { p = Math.max(0, Math.min(PAL, p)); if (p !== palier) { palier = p; if (AL.kp) change = true; else s._neuf = true; } };
+  const Q = R.QUALITE && o.juge !== false ? R.QUALITE.creer(Object.assign({ niveaux: NIV, cle: o.cle || (AL.kp ? 'voyages-fracas-4' : 'voyages-fracas-2'), seuils: { med: 0.019, lent: 0.030, medHaut: 0.0115 }, depart: (R.navigator && R.navigator.maxTouchPoints) > 0 ? 'auto' : 'beau', intervalle: 2, attenteMontee: 8, echelleMin: 1, mode: 'auto', cible: 30, prudence: true, surChange: (n, d) => { if (mode === 'auto') poserPalier(PAL - d.index); } },
+    /* 45 ms de médiane avant de descendre (budget de la tablette : 42), moins de 29 pour remonter */
+    AL.kp ? { depart: 'beau', strict: true, cible: 60, seuils: { med: 0.045, lent: 0.072, medHaut: 0.029, lentHaut: 0.0345 }, intervalle: 3, attenteMontee: 10 } : null)) : null; if (Q) poserPalier(PAL - Q.index); s.juge = Q;
   s.qualiteMode = function (m) { mode = m || 'auto'; if (Q) Q.mode(mode); s.auto = mode === 'auto'; poserPalier(mode === 'auto' ? (Q ? PAL - Q.index : palier) : PAL - NIV.indexOf(mode)); return mode; };
   /* fabrique les modèles d'un niveau un par un, en rendant la main entre deux (à appeler avant s.monde) : promesse ; suivi(fait, total) */
   s.prechauffer = async function (n, suivi) { const l = [], vus = new Set(); const mettre = (type, o) => { const k = type + (o && o.taille ? o.taille.join() : '') + ((o && o.couleur) || '') + (AL.unir && o && o.matiere || ''); if (!vus.has(k)) { vus.add(k); l.push([type, o]); } }; for (const o of n.objets || []) { const f = Object.assign({}, FC.types[o.type], o); mettre(o.type, { taille: f.taille, matiere: f.matiere, forme: f.forme, couleur: o.couleur }); if (f.dedans && f.dedans.type) mettre(f.dedans.type, {}); } for (const t of n.temoins || []) { const id = t.id || t; if (FC.types[id]) mettre(id, { taille: { nain: [0.72, 1.5, 0.72], canard: [0.62, 0.62, 0.68], vautour: [0.85, 1.3, 0.85] }[id] }); } for (const k in n.munitions || {}) { mettre(k, {}); const mu = AL.unir && FC.munition && FC.munition(k); if (mu) mettre(k, { matiere: mu.matiere }); /* c'est ainsi que le tir la demandera */ } let t0 = performance.now(), i = 0; for (const [type, o] of l) { try { FC.modele(type, o); if (AL.unir && n.mode === 'armageddon' && o && o.taille) { if (performance.now() - t0 > 12) { await new Promise((r) => setTimeout(r, 0)); t0 = performance.now(); } FC.modele(type, Object.assign({ simple: true }, o)); } } catch (e) { /* le repli servira */ } i++; if (performance.now() - t0 > 12) { if (suivi) suivi(i, l.length); await new Promise((r) => setTimeout(r, 0)); t0 = performance.now(); } } if (suivi) suivi(l.length, l.length); };

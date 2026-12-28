@@ -91,3 +91,8 @@ dépendaient pas des points : des triangles et des appels de dessin. Tout ce qui
 ## Retours après dix niveaux (28/12)
 - Tiroir : il s'ouvre au lever du doigt, et le `click` fabriqué ensuite par le navigateur tombait dessus (il se refermait, ou remettait la même munition). Il est ignoré (`fc-tiroir.js`). Étagère et coupelle de la munition en main supprimées.
 - Mémoire : chaque niveau laissait sur la carte pupitre, voie, décor, cordes et modèles. `FC.jeter` et `FC.libererModeles` les rendent. Carte perdue : la page se relance sur le niveau en cours. La cause du plantage sur tablette n'est pas prouvée.
+
+## Netteté retrouvée (v13, 28/12)
+- Cause du « baveux » et des traits hachés : calcul à 0,76 sans échantillons multiples, agrandi deux fois (remontée raffermie à 0,6, puis le navigateur de 1871 à 2000 points). Au banc (caméra décalée d'un point en 8 pas, référence en définition double), la définition compte bien plus que les échantillons ×4.
+- Palier haut : toile de l'écran (2000×1200), calcul 1,00. Puis 1871×1123, puis 0,87 ; Armageddon seul descend à 0,76. Caméra posée (la dérive faisait scintiller les traits). Réglages dans `fc-allege.js` ; La Maison Patatras garde l'ancien chemin.
+- Pas mesuré sur la tablette : le palier haut est estimé à 47 ms au casse-tête (le juge redescend alors à 1871×1123, 43 ms mesurés).

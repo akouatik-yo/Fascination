@@ -14,3 +14,7 @@
 - Film en retard sur le calcul : on s'arrête jusqu'à 0,8 s d'avance, et le mot d'attente ne vient qu'après une demi-seconde (il pouvait s'allumer et s'éteindre à chaque image).
 - La dentelle des vitres et des bords arrachés s'efface quand elle devient plus fine que quatre points ; une seule lueur qui retombe pour les explosions rapprochées ; la mire de fin s'allume en fondu, neige à 6 images/s.
 - Lissage des bords : `FC.lissage` (Fracas). Essais sur l'appareil : adresse terminée par `?diag`.
+
+## Fluidité et réglages (28/12)
+- Plus d'échantillons multiples (la passe `FC.lissage` adoucit seule, traits fins compris) ; en « léger » et plus bas, ombre une image sur deux avec sa matrice ; juge : descente sous 26 images par seconde (avant : sous 14) ; garde de contexte. Pas remesuré sur la tablette.
+- Mission 3 : voisines à 3 m et 2,5 m (avant 5 et 6, `essais-moteur` avait les mêmes positions à un mètre près de 4 et 3) : hasard 2 sur 20. « Le ponton » : `S.duree = 24`, « par les bouts » 10 sur 10.

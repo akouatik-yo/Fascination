@@ -53,7 +53,7 @@ BF.structures.grue = {
 BF.structures.ponton = {
   nom: 'Le ponton',
   batir() {
-    const S = BF.chantier('Le ponton'), ye = 4, yt = 16, ht = 49, bx = 48; S.trame = { suspendu: true, portee: 90, yt, ye, ht }; S.groupes = { 'pylone-g': {}, 'pylone-d': {}, tablier: {}, cable: {} }; S.filins = []; S.accroches = [];
+    const S = BF.chantier('Le ponton'), ye = 4, yt = 16, ht = 49, bx = 48; S.duree = 24; /* le second pylône peut finir de se coucher après la 18e seconde */ S.trame = { suspendu: true, portee: 90, yt, ye, ht }; S.groupes = { 'pylone-g': {}, 'pylone-d': {}, tablier: {}, cable: {} }; S.filins = []; S.accroches = [];
     S.fixes = [-1, 1].map((s) => ({ id: s < 0 ? 'rive-g' : 'rive-d', genre: 'rive', x: s * (46 + 40), z: 0, l: 80, h: ye, p: 40 })); S.eau = [{ x0: -46, x1: 46, y: ye }];
     for (const [c, s] of [['g', -1], ['d', 1]]) { const g = 'pylone-' + c; for (let k = 0; k < 5; k++) { const id = `pyl-${c}${k}`; S.el({ id, groupe: g, genre: 'pylone', x: s * bx, y: ye + (k + .5) * 9, z: 0, l: 2.6 - k * .12, h: 8.98, p: 9, matiere: 'acier', poids: 16000, etage: k, travee: s, porteur: true, classe: 'M' }); S.no(k ? `pyl-${c}${k - 1}` : 'rive-' + c, id, s * bx, ye + k * 9, 0, Y, X, 2.4, 9, 1, { capM: 1.6e8, capN: 6e7, capT: 5e7, capV: 3e7 }); }
       S.accroches.push({ id: g, nom: 'pied du pylône', element: `pyl-${c}0`, elements: [`pyl-${c}0`], x: s * bx, y: ye + 2, z: 4.8, etage: 0, travee: s, genre: 'pylone', classe: 'M', sens: s, groupe: g });

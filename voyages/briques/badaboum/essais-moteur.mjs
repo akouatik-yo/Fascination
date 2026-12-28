@@ -6,7 +6,7 @@ for (const f of ['bf-moteur', 'bf-charges', 'bf-structures', 'bf-travail', 'bf-r
 const BF = globalThis.BF, motif = (process.argv[2] || '').startsWith('--') ? '' : process.argv[2] || '', long = process.argv.includes('--long');
 export const plan = (s) => s.split(';').flatMap((p) => { const m = p.trim().match(/^(.*?)\s+([A-Z][a-zé]+)(?:\s*\((gauche|droite)\))?\s+([\d.,]+|choc)$/); return m[1].split(/\s+/).map((accroche) => ({ accroche, type: m[2].toLowerCase(), sens: m[3], t: m[4] === 'choc' ? 'choc' : Math.round(parseFloat(m[4].replace(',', '.')) * 1000) })); });
 const V = {
-  hotel: [{ id: 'boulangerie', x: -17.93, l: 7, h: 6, p: 8, fragile: .5 }, { id: 'odette', x: 16.93, l: 7, h: 6, p: 7, fragile: .6 }],
+  hotel: [{ id: 'boulangerie', x: -16.93, l: 7, h: 6, p: 8, fragile: .5 }, { id: 'odette', x: 16.43, l: 7, h: 6, p: 7, fragile: .6 }],
   pluvier: [{ id: 'odette', x: -13.93, l: 7, h: 6, p: 7 }],
   noix: [{ id: 'noix', x: 20.35, l: 3, h: 3, p: 3 }, { id: 'odette', x: 32.35, l: 7, h: 6, p: 7 }, { id: 'voie', x: -9.6, l: 3, h: .4, p: 20 }] };
 const Z = { pluvier: { x0: 8.43, x1: 33.43 } };

@@ -32,7 +32,7 @@
   /* ——————————————— le contexte ——————————————— */
   let ctx = null, noeud = null, port = null, moteur = null, mode = 'aucun', pret = false, naissance = 0, latence = 0, id = 0, volume = 1, sortie = null, muetJusque = 0;
   const vues = new Map(), attente = [], impacts = new Set(), journal = [];
-  let lot = null, reglees = null, photo = { crete: 0, actives: 0, plein: 0, volees: 0, limite: 1 }, charge = 0, maxVoix = 28, allege = 0, sousCharge = 0, calme = 0, pieceEnCours = { nom: 'atelier', dose: 1 }, erreurs = 0, recreations = 0;
+  let lot = null, reglees = null, photo = { crete: 0, actives: 0, plein: 0, volees: 0, limite: 1 }, charge = 0, maxVoix = 24, allege = 0, sousCharge = 0, calme = 0, pieceEnCours = { nom: 'atelier', dose: 1 }, erreurs = 0, recreations = 0;
   const noter = (t) => { journal.push([Math.round(performance.now()), t]); if (journal.length > 40) journal.shift(); };
 
   function poster(m) {
@@ -100,7 +100,7 @@
     if (calme > 120 && allege > 0) { allege--; calme = 0; regime(); }
     if (++tours % 2 === 0) publier();
   }
-  function regime() { maxVoix = [28, 20, 14, 10][allege]; poster({ c: 'max', n: maxVoix }); poster({ c: 'piece', nom: allege > 1 ? 'sec' : pieceEnCours.nom, dose: pieceEnCours.dose }); }
+  function regime() { maxVoix = [24, 18, 14, 10][allege]; poster({ c: 'max', n: maxVoix }); poster({ c: 'piece', nom: allege > 1 ? 'sec' : pieceEnCours.nom, dose: pieceEnCours.dose }); }
   function publier() { g.VOYAGES_SON_MESURES = { etat: ctx ? ctx.state : 'aucun', mode, voix: photo.actives, voixPic: photo.plein, voixMax: maxVoix, volees: photo.volees, charge: Math.round(charge * 1000) / 1000, niveau: allege, latenceMs: ctx ? Math.round(1000 * ((ctx.baseLatency || 0) + (ctx.outputLatency || 0))) : 0, taux: ctx ? ctx.sampleRate : 0, retardMs: Math.round(trousAvant * 1000), creteDb: Math.round(200 * Math.log10(photo.crete + 1e-5)) / 10, recreations, erreurs, journal }; }
   let minuterie = 0;
 

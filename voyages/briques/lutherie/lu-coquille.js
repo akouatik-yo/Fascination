@@ -105,6 +105,8 @@
     catch (e) { el('div', 'lu-panne', racine, 'Cet appareil n’arrive pas à dessiner en 3D. Ferme d’autres applications puis rouvre l’Orchestre.'); window.VOYAGES_PREPARE = null; return; }
     rendu.debug.checkShaderErrors = /[?&]debogue/.test(location.search); /* relire le journal de chaque nuanceur coûte des dizaines de millisecondes par ouverture */
     rendu.outputColorSpace = THREE.SRGBColorSpace;
+    /* écran éteint, application en arrière-plan : three recharge ses ressources ; on retaille et le visiteur est prévenu le temps que l'image revienne */
+    if (window.SOCLE) SOCLE.gardeGL(toile, { restaure: () => { aTailler = true; } });
     rendu.toneMapping = THREE.ACESFilmicToneMapping;
     rendu.shadowMap.enabled = true; rendu.shadowMap.type = THREE.PCFShadowMap;
     let L = 0, H = 0, dpr = 1, aTailler = true;

@@ -54,7 +54,10 @@ J.scene = function () {
   toile = el('canvas'); toile.id = 'bf-toile'; document.body.prepend(toile);
   const q = /[?&]q=(\d)/.exec(location.search), modeste = (navigator.deviceMemory || 8) <= 2;
   try { scene = BF.scene(toile, { qualite: q ? +q[1] : modeste ? 0 : 1, garder: /[?&]garder/.test(location.search) }); } catch (e) { sceneRate = e.stack || String(e); console.error(sceneRate); return null; }
-  scene.taille(innerWidth, innerHeight); return scene;
+  scene.taille(innerWidth, innerHeight);
+  /* écran éteint, application en arrière-plan : la carte peut tout reprendre ; three recharge, on retaille les cibles */
+  if (g.SOCLE) g.SOCLE.gardeGL(toile, { restaure: () => scene.taille(innerWidth, innerHeight) });
+  return scene;
 };
 J.toile = (v) => { if (toile) toile.style.display = v ? 'block' : 'none'; return toile; };
 /* deux images peintes avant le gros travail : l'attente est à l'écran et le compositeur l'anime */

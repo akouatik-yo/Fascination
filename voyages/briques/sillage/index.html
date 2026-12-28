@@ -2,6 +2,14 @@
 <html lang="fr">
   <head>
     <meta charset="UTF-8" />
+<script id="page-cachee">/* page cachée : le son s'arrête avec l'image, et reprend seulement s'il jouait */
+(function () { var A = window.AudioContext || window.webkitAudioContext; if (!A) return; var tous = [], endormis = [];
+  var B = class extends A { constructor(o) { super(o); tous.push(this); } }; window.AudioContext = B; if (window.webkitAudioContext) window.webkitAudioContext = B;
+  document.addEventListener('visibilitychange', function () {
+    if (document.hidden) { endormis = tous.filter(function (c) { return c.state === 'running'; }); endormis.forEach(function (c) { c.suspend().catch(function () {}); }); }
+    else { endormis.forEach(function (c) { if (c.state === 'suspended') c.resume().catch(function () {}); }); endormis = []; } }); })();
+</script>
+
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Sillage · La forme des sons</title>
     <link rel="stylesheet" href="../autorisations/autorisations.css">

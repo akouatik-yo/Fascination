@@ -39,6 +39,8 @@
     droite.append(basc, pile); rac.append(toile, titre, gauche, droite, bas, mot, pan, rideau); document.body.append(rac); let H = {};
     const son = BL.son ? BL.son() : { jouer() {}, allumer() { return Promise.resolve(); }, actif: () => false }; H.son = (n, p) => son.jouer(n, p);
     let scene = null, s = null, outil = 'main', dernier = performance.now(), finMot = 0, Q = null;
+    /* écran éteint, application en arrière-plan : la gelée et le vrai vivent en tampons bruts que rien ne recrée ; on rouvre la page sur la même scène */
+    if (g.SOCLE) g.SOCLE.gardeGL(toile, { restaure: () => { const q = bas.querySelector('.ici'); location.replace(location.pathname + (q ? '?scene=' + q.dataset.s : '')); if (location.search === (q ? '?scene=' + q.dataset.s : '')) location.reload(); } });
     const bouton = (nom, icone, f, cl) => { const b = el('button', 'bl-b' + (cl ? ' ' + cl : '')); b.type = 'button'; b.title = nom; b.setAttribute('aria-label', nom); b.innerHTML = BL.icones[icone] || icone; b.onclick = (e) => { son.jouer('clic', { gain: 0.2 }); f(e, b); }; return b; };
     H.message = (t, sec) => { clearTimeout(finMot); mot.textContent = t || ''; mot.classList.toggle('la', !!t); if (t) finMot = setTimeout(() => mot.classList.remove('la'), (sec || 2.2 + t.length * 0.055) * 1000); };
     H.panneau = (e) => { pan.replaceChildren(); pan.hidden = !e; if (e) { pan.append(bouton('Fermer', 'fermer', () => H.panneau(null), 'bl-x'), e); } };

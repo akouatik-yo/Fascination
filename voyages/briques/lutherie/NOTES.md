@@ -134,3 +134,4 @@ Réglages de chaque modèle : CONTRAT.md, « Ajouts ».
 - Rouleuse : attraper une bille au vol et la relancer.
 - Orage : tracer des cercles = la ronde.
 - Boîte : balayer vite le papier en travers = il se retourne.
+- 28/12 : 24 voix au plus (28 avant ; paliers 24, 18, 14, 10) ; garde de perte de contexte.

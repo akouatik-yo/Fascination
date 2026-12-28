@@ -575,7 +575,8 @@ void main() {
     constructor(canvas, solver) {
       this.canvas = canvas;
       this.solver = solver;
-      const gl = canvas.getContext('webgl2', { antialias: true, alpha: false, preserveDrawingBuffer: true });
+      // plein écran calculé par pixel : un lissage à plusieurs échantillons n'y change rien et coûte 10 à 13 ms
+      const gl = canvas.getContext('webgl2', { antialias: false, alpha: false, preserveDrawingBuffer: true });
       if (!gl) throw new Error('WebGL2 indisponible pour la cuve à ondes.');
       this.gl = gl;
 

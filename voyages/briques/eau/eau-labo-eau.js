@@ -172,7 +172,8 @@ void main(){ vec3 d = normalize(vW-uOeil), oc = uOeil-vC; float b = dot(oc,d), h
   function contexte(nom, sources, surRetour) {
     if (!g.VGL) return null;
     const cv = document.createElement('canvas');
-    const C = g.VGL.creer(cv, { alpha: false, antialias: true, preserve: true, depth: true, nom, restaure: () => { monter(); surRetour && surRetour(); } });
+    // pas d'échantillons multiples : la mer est lissée en une passe, la goutte est un plein écran calculé par pixel
+    const C = g.VGL.creer(cv, { alpha: false, antialias: false, preserve: true, depth: false, nom, restaure: () => { monter(); surRetour && surRetour(); } });
     if (!C) return null;
     const P = {};
     function monter() {
@@ -189,10 +190,10 @@ void main(){ vec3 d = normalize(vW-uOeil), oc = uOeil-vC; float b = dot(oc,d), h
   }
 
   function croisee(champ) {
-    const X = contexte('mer croisée', { ciel: [null, FS_CIEL], mer: [VS_MER, FS_MER], roc: [VS_ROC, FS_ROC], flo: [VS_FLO, FS_FLO] }); if (!X) return null;
+    const X = contexte('mer croisée', { lisse: [null, g.EAU_LISSE.FS], ciel: [null, FS_CIEL], mer: [VS_MER, FS_MER], roc: [VS_ROC, FS_ROC], flo: [VS_FLO, FS_FLO] }, () => { sc = null; }); if (!X) return null;
     const { C, P, cv } = X, gl = C.gl, flo = new Float32Array(40), tei = new Float32Array(30), mu = new Float32Array(10);
     TEINTES.forEach((t, i) => tei.set(t, i * 3));
-    let cam = null;
+    let cam = null, sc = null;   // sc : la cible à un échantillon, lissée en une passe à l'écran
     // trois regards : au ras de l'eau (la mer croisée), penché sur les flotteurs (le piano), à la verticale (le damier vu du ciel)
     function viser(l, h) {
       const p = l / h, piano = champ.mode === 'piano';
@@ -215,16 +216,18 @@ void main(){ vec3 d = normalize(vW-uOeil), oc = uOeil-vC; float b = dot(oc,d), h
         const ordre = champ.floats.slice(0, nf).sort((a, b) => cam.av[2] < -0.05 ? a.z - b.z : 0);
         ordre.forEach((f, i) => { flo[i * 4] = f.x; flo[i * 4 + 1] = f.z; flo[i * 4 + 2] = f.y * RELIEF; flo[i * 4 + 3] = Math.max(0, Math.min(1, f.glow)); tei.set(TEINTES[f.idx], i * 3); mu[i] = f.mutedByDike || (champ.soloIndex >= 0 && champ.soloIndex !== f.idx) ? 1 : 0; });
         const D = champ.dike, U = Object.assign({ uBruit: P.bruit, uT: champ.time % 7200, uCrep: d, uS: S, uW1: onde(champ.w1), uW2: onde(champ.w2), uDigue: [D.x, D.z, D.halfLen, D.angleDeg * Math.PI / 180], uDigue2: [D.enabled ? 1 : 0, champ.layout === 'island' ? 1 : 0, 0], uFlo: flo, uTeinte: tei, uMuet: mu, uNF: nf, uR: RAY, uBrume: champ.view === 'top' ? 0.0004 : champ.mode === 'piano' ? 0.0003 : 0.0055 }, cam.u);
-        gl.disable(gl.BLEND); C.versCible(null); gl.clearDepth(1); gl.clear(gl.DEPTH_BUFFER_BIT);
-        C.passe(P.ciel, null, U);
+        if (!sc || sc.w !== cv.width || sc.h !== cv.height) { if (sc) C.liberer(sc); sc = C.cible(cv.width, cv.height, { format: 'rgba8', profondeur: true }); }
+        gl.disable(gl.BLEND); C.versCible(sc); gl.clearDepth(1); gl.clear(gl.DEPTH_BUFFER_BIT);
+        C.passe(P.ciel, sc, U);
         // (la passe du ciel laisse lié le tableau de sommets vide de `gl` : les grilles se dessinent sans tampon)
         // le haut de la nappe : juste sous l'horizon (ou le haut de l'écran si l'on regarde vers le bas)
         const pente = cam.ht[1], hz = pente > 1e-3 ? -cam.av[1] / (pente * cam.ty) + cam.dec[1] : 9, haut = Math.min(1.12, hz - 0.0035), bas = -1.45, NC = 84, NR = 120;
-        gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); C.versCible(null);
+        gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); C.versCible(sc);
         C.utiliser(P.mer, Object.assign({ uGrille: [NC, NR], uBande: [bas, haut] }, U)); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, (NC + 1) * 2, NR);
         if (D.enabled) { C.utiliser(P.roc, U); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 130, 40); }
         if (nf) { gl.depthMask(false); C.melange('premult'); C.utiliser(P.flo, U); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, nf); gl.disable(gl.BLEND); gl.depthMask(true); }
         gl.disable(gl.DEPTH_TEST); gl.bindVertexArray(null);
+        C.passe(P.lisse, null, { u_img: sc, u_px: [1 / cv.width, 1 / cv.height] });   // à l'écran, bords adoucis
         return true;
       },
       detruire: X.detruire, _C: C

@@ -310,7 +310,8 @@
       this.solver = solver;
 
       const gl = canvas.getContext('webgl2', {
-        antialias: true,
+        antialias: false,                        // bords lissés en une passe (eau-lisse.js)
+        depth: false,
         alpha: false,
         powerPreference: 'high-performance'      // la toile n'est lue (photo, vignette) que juste après un dessin : pas de copie à garder à chaque image
       });
@@ -811,12 +812,15 @@
         poser(Q.boite, Mat4.composeTRS(19.7, -0.45, -8.6, 0, 0, 0, 7.9, 1.55, 3.65), [0.11, 0.13, 0.12], 0.35);
         poser(Q.boite, Mat4.composeTRS(21.2, quayY * 0.62, -11.9, 0, 0, 0, 4.86, quayY * 0.88, 10.16), [0.25, 0.24, 0.21], 0.86);
         poser(Q.boite, Mat4.composeTRS(19.7, quayY * 0.62, -8.6, 0, 0, 0, 7.86, quayY * 0.88, 3.61), [0.26, 0.25, 0.22], 0.86);
+        // Fond de joint, à fleur sous les planches : leurs chants (moins d’un point de haut) cassaient en tirets sans échantillons multiples
+        poser(Q.boite, Mat4.composeTRS(21.2, quayY + 0.112, -13.66, 0, 0, 0, 5.08, 0.05, 6.72), [0.37, 0.22, 0.12], 0.85);
+        poser(Q.boite, Mat4.composeTRS(19.7, quayY + 0.112, -8.67, 0, 0, 0, 8.08, 0.05, 3.26), [0.37, 0.22, 0.12], 0.85);
         // Platelage en planches de chêne vieilli individuelles
         for (let pz = -16.8; pz <= -6.9; pz += 0.56) {
           const shade = 0.90 + 0.16 * Math.sin(pz * 3.7);
           const w = pz < -10.3 ? 5.12 : 8.12;
           const cx = pz < -10.3 ? 21.2 : 19.7;
-          poser(Q.boite, Mat4.composeTRS(cx, quayY + 0.08, pz, 0, 0, 0, w, 0.12, 0.48), [0.24 * shade, 0.16 * shade, 0.10 * shade], 0.80);
+          poser(Q.boite, Mat4.composeTRS(cx, quayY + 0.08, pz, 0, 0, 0, w, 0.12, 0.46), [0.24 * shade, 0.16 * shade, 0.10 * shade], 0.80);
         }
         // Échelle d'embarquement métallique plongeant dans l'eau
         for (const lx of [17.7, 18.25]) {
@@ -1049,8 +1053,9 @@
       gl.viewport(0, 0, this.refractW, this.refractH);
       drawOpaqueScene();
 
-      // ── 3) Scène principale MSAA (ciel + terrain + quai + galets, zéro blit fragile !) ──
-      gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+      // ── 3) Scène principale (ciel + terrain + quai + galets), dans la cible à lisser ──
+      if (!this.lisse) this.lisse = root.EAU_LISSE.creer(gl);
+      this.lisse.debut(this.canvas.width, this.canvas.height);
       gl.viewport(0, 0, this.canvas.width, this.canvas.height);
       drawOpaqueScene();
 
@@ -1098,6 +1103,8 @@
 
       // ── 5) Bouées de mesure B1 / B2 / B3 au-dessus de la surface ──
       this._renderBuoys(sunDir);
+
+      this.lisse.fin();   // à l'écran, bords adoucis
     }
   }
 

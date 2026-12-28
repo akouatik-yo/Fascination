@@ -18,7 +18,7 @@ Trois nuits (la vallée et sa haie, l'arbre-phare, le chemin), une longue pose, 
 - Vallée : cœurs opaques d'abord (du plus près au plus loin), puis le pays là où rien ne le couvre, puis les bords fins. Reliefs, bords, touffes lointaines cuits au départ dans des textures (`LU.cuire`) ; la haie n'est renvoyée à la carte que si elle bouge. Tant que la feuille d'ouverture couvre tout, la vallée n'est pas calculée.
 - Définition du décor : quatre paliers (0,62 à 1), un juge `../qualite` par lieu (vallée, arbre) ; on descend au-delà de 39 ms par image, on remonte sous 20. Points de lumière et insectes restent toujours en pleine définition.
 - Préparation par tranches, annoncée à l'écran d'attente (`VOYAGES_PREPARE`) ; chaque lieu est dessiné une fois derrière lui.
-- « Mesurer » (`lu-mesure.js`) : page autonome seulement ; 22 réglages, une minute et quart, un tableau.
+- « Mesurer » (`lu-mesure.js`) : page autonome seulement ; 22 réglages, une minute et demie, un tableau. Bandeau d'avancement, scène protégée des doigts, tableau gardé jusqu'à « Fermer », partiel en cas d'arrêt (v12).
 
 ## Pour vérifier
 `LU.banc` : `aller(nom)`, `avance(s)`, `rendre()`, `forcer(définition)`, `placer(instant de l'ouverture)`, `commencerPose(s)`, `poser(s, pas par image)`. Dans node : `require('./lu-arbre.js').choeur`, `require('./lu-essaim.js').essaim`.

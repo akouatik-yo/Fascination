@@ -2,11 +2,12 @@
 
 À relire à chaque reprise ; tenir sous 12 Ko : ce qui est fini se retire (git le garde), les décisions vont dans `decisions.md`.
 
-maj : 28/12/2026 16:11 (Paris)
+maj : 28/12/2026 16:12 (Paris)
 
-## 0. EN CE MOMENT (28/12/2026 16:11) — retouches de la v12 en cours, puis APK ; bibliothèque d'images en construction
+## 0. EN CE MOMENT (28/12/2026 16:12) — retouches de la v12 en cours, puis APK ; bibliothèque d'images en construction
+**À LIRE EN PREMIER à la reprise** : scratchpad `v12/REPRISE.md` (agents en marche et leurs identifiants, contrôles, étapes jusqu'à l'APK).
 **1. Bibliothèque d'images** : un agent Sonnet range et étiquette toutes les images reçues, générées et détourées, puis publie un artefact privé de recherche (scratchpad `bibliotheque/BRIEF.md`, suivi `ETAT.md`). TOUTES les images sont gardées (sa demande du 28/12). Quand elle est prête : inscrire son adresse au § 2, supprimer `BANQUE-IMAGES.md` (remplacée). Les fichiers reçus (323 Mo) sont verrouillés par l'environnement : les laisser. L'atelier est rangé : `INDEX.md` du scratchpad.
-**2. v12 en route (28/12, 16 h 20)** : son feu vert est donné pour les retouches PUIS l'APK. Scratchpad `v12/COMMUN.md` (règles, onze techniques), un dossier par agent Sonnet avec `BRIEF.md` et `ETAT.md` : F Fracas (munition qui ne change pas, étagère à supprimer, plantage au chapitre 2), R Rouages, P Phare et Lucioles, O1 et O2 passage en revue des optimisations, J robot et purge des vieux parcours ; O3 (Badaboum, Patatras, Paillasse, Grenier, Blob, Maladroits, Orchestre, Trouvailles, versions d'origine) à lancer dès qu'une place se libère. Je commite ce qui est marqué FINI après contrôle.
+**2. v12 en route (28/12, 16 h 10)** : son feu vert est donné pour les retouches PUIS l'APK. Scratchpad `v12/COMMUN.md` (règles, onze techniques), un dossier par agent Sonnet avec `BRIEF.md` et `ETAT.md` : F Fracas (munition qui ne change pas, étagère à supprimer, plantage au chapitre 2), R Rouages, P Phare et Lucioles, O1 et O2 passage en revue des optimisations, J robot et purge des vieux parcours ; O3 (Badaboum, Patatras, Paillasse, Grenier, Blob, Maladroits, Orchestre, Trouvailles, versions d'origine) à lancer dès qu'une place se libère. Je commite ce qui est marqué FINI après contrôle.
 **Mesures du 28/12** : scratchpad `livrees/mesures-28-12/MESURES.md`. Fracas 32 images/s (atteint, était 15 à 20) ; rouages 24 à 43 (tourbillon 24, effeuilleuse 26) ; phare 27 à 0,7, 32 à 0,6 ; jetée « splendide », ne pas la toucher.
 **3. Ensuite** : contrôler, relancer la série à blanc du robot, ouvrir chaque page, fabriquer l'APK v12 (§ 4), le lui envoyer avec la liste des parcours.
 **Dépouillement de la v11** : scratchpad `rapports/v11/PLAN.md` ; traité, sauf les arrêts d'ouverture à remesurer (Astéria, Paillasse) et ce qui est reporté (menus, textes).

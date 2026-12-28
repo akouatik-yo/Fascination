@@ -154,3 +154,5 @@ Demandes : `CHANTIER-SYSTEME.md` (fait foi). Astéria s'ouvre toujours sur le Sy
 
 **Données (26/12).** Origines et licences : `SOURCES-DONNEES.md`. Outils de cuisson copiés pour mémoire dans `outils/` (chemins absolus vers un ancien dossier de travail, données brutes non gardées). Vénus : bandes sans mesure de Magellan comblées par le voisinage.
 **À régler avant toute diffusion : Cérès** (relief et carte du DLR, dont la page légale indique une licence non commerciale et sans modification) : remplacer par une source du domaine public ou retirer le relief. Phobos : même origine, à relire. Callisto : fiche de l'USGS non lue.
+
+Fluidité (28/12) : flou des menus au-dessus de la scène animée retiré (fond un peu plus opaque) ; rendu inchangé, non mesuré sur tablette depuis.

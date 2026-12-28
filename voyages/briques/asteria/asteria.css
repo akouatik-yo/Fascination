@@ -394,11 +394,10 @@ header {
   align-items: center;
   gap: 2px;
   padding: 2px 6px;
-  background: #08121bb5;
+  background: #08121bda;
   border: 1px solid #dcb87c57;
   border-radius: 30px;
-  -webkit-backdrop-filter: blur(16px);
-  backdrop-filter: blur(16px);
+
 }
 .icone,
 .reveil {
@@ -670,14 +669,12 @@ nav {
 
 /* ── panneaux : atlas, instruments, carnet ───────────────────────────── */
 .ombre {
-  background: #010710a8;
-  -webkit-backdrop-filter: blur(6px);
-  backdrop-filter: blur(6px);
+  background: #010710d3;
+
 }
 .ombre.instruments {
   background: none;
-  -webkit-backdrop-filter: none;
-  backdrop-filter: none;
+
   pointer-events: none; /* la scène reste manipulable pendant qu'on règle */
 }
 article {
@@ -1230,9 +1227,8 @@ article small.geste {
 .etroit .action {
   flex: 1;
   padding: 0 10px;
-  background: #07101bcc;
-  -webkit-backdrop-filter: blur(10px);
-  backdrop-filter: blur(10px);
+  background: #07101be6;
+
 }
 .etroit .action.principale {
   flex: 1.35;

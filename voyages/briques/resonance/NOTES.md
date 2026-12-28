@@ -73,3 +73,5 @@ Le son n'a pas été écouté : la sortie, l'analyse et le pouls sont vérifiés
 ## Fluidité (23/12)
 Orbites se calcule dans un travailleur (mêmes échantillons au bit près ; dans la page seulement s'il refuse de partir) : il occupait l'image une demi-minute sur un téléphone.
 Nacre : ce qui ne dépend que du rang dans le ruban est calculé une fois par image (même tracé, à 1e-11 pixel).
+
+Fluidité (28/12) : flou des menus au-dessus de la scène animée retiré (fond un peu plus opaque) ; rendu inchangé, non mesuré sur tablette depuis.

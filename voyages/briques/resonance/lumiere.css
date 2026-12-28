@@ -866,10 +866,9 @@
   width: 34px;
   height: 34px;
   border-radius: 50%;
-  background: #17122199;
+  background: #171221cc;
   border: 1.5px solid var(--accent);
   box-shadow: 0 0 0 3px #17171a75;
-  backdrop-filter: blur(3px);
 }
 .lumiere-racine .guides i {
   width: 16px;
@@ -883,10 +882,9 @@
   top: 13px;
   left: 50%;
   transform: translateX(-50%);
-  background: #101019e6;
+  background: #101019f2;
   border: 1px solid #ffffff20;
   box-shadow: 0 4px 12px #0007;
-  backdrop-filter: blur(9px);
   border-radius: 10px;
   white-space: nowrap;
   gap: 8px;
@@ -1594,8 +1592,7 @@
   animation: rise 0.23s cubic-bezier(0.17, 0.73, 0.33, 1);
 }
 .lumiere-racine dialog::backdrop {
-  background: #06050add;
-  backdrop-filter: blur(6px);
+  background: #06050aee;
   animation: fade-in 0.22s ease;
 }
 .lumiere-racine dialog.wide {

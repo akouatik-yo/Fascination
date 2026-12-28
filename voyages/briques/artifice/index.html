@@ -8,7 +8,7 @@
 <link rel="stylesheet" href="../socle/polices.css">
 <style>
   :root {
-    --fond: #03050b; --encre: #f3eee6; --doux: rgba(243, 238, 230, .66); --pale: rgba(243, 238, 230, .42); --verre: rgba(9, 12, 22, .66); --verre2: rgba(8, 10, 18, .9);
+    --fond: #03050b; --encre: #f3eee6; --doux: rgba(243, 238, 230, .66); --pale: rgba(243, 238, 230, .42); --verre: rgba(9, 12, 22,0.83); --verre2: rgba(8, 10, 18, .9);
     --bord: rgba(243, 238, 230, .14); --accent: #ffc46b; --accent2: rgba(255, 196, 107, .16);
     --serif: "Voyages Serif", "Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif;
     --sans: "Voyages Sans", system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
@@ -22,7 +22,7 @@
   button:disabled { cursor: default; }
   svg { stroke: currentColor; fill: none; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
   [hidden] { display: none !important; }
-  .verre { background: var(--verre); border: 1px solid var(--bord); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); }
+  .verre { background: var(--verre); border: 1px solid var(--bord);}
   .fondu { transition: opacity .7s; }
   body.calme .fondu { opacity: 0; pointer-events: none; }
 
@@ -51,7 +51,7 @@
   .puce .chev { width: 18px; height: 18px; color: var(--doux); }
 
   /* ── les panneaux (magasin, réglages, informations, compositeur) ── */
-  .feuille { position: fixed; z-index: 6; display: flex; flex-direction: column; overflow: hidden; background: var(--verre2); border: 1px solid var(--bord); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px); }
+  .feuille { position: fixed; z-index: 6; display: flex; flex-direction: column; overflow: hidden; background: var(--verre2); border: 1px solid var(--bord);}
   .feuille header { display: flex; align-items: center; gap: 6px; padding: 12px 10px 6px 16px; flex: none; }
   .feuille h2 { font: 400 20px var(--serif); margin: 0; flex: 1; }
   .feuille .rond { width: 40px; height: 40px; }
@@ -112,7 +112,7 @@
   .note { font-size: 12.5px; color: var(--doux); line-height: 1.5; margin: 8px 0 0; }
   .note a { color: var(--accent); }
   /* le compositeur : la frise en bas, la scène en aperçu au-dessus (la scène est raccourcie, voir artifice-compo.js) */
-  .compo { position: fixed; z-index: 4; left: 0; right: 0; bottom: calc(var(--bas) + 62px); height: min(54vh, 480px); background: rgba(6, 8, 15, .93); border-top: 1px solid var(--bord); border-radius: 18px 18px 0 0; backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); overflow: hidden; }
+  .compo { position: fixed; z-index: 4; left: 0; right: 0; bottom: calc(var(--bas) + 62px); height: min(54vh, 480px); background: rgba(6, 8, 15,0.96); border-top: 1px solid var(--bord); border-radius: 18px 18px 0 0;overflow: hidden; }
   @media (orientation: landscape) and (min-width: 701px) { .compo { left: 8px; right: 8px; height: clamp(280px, 42vh, 400px); border: 1px solid var(--bord); border-bottom: 0; } }
   /* téléphone couché : la frise à droite, la scène à gauche */
   @media (orientation: landscape) and (max-height: 520px) { .compo { left: auto; right: 0; top: 0; bottom: 0; height: auto; width: 60vw; border-radius: 14px 0 0 14px; border: 1px solid var(--bord); }
@@ -162,7 +162,7 @@
   .outil[aria-pressed="true"] svg { color: var(--accent); }
   .outil canvas { width: 26px; height: 26px; border-radius: 50%; }
   .actions-bac { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; max-width: 100%; }
-  .actions-bac .btn { background: var(--verre); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); min-height: 40px; padding: 8px 12px; }
+  .actions-bac .btn { background: var(--verre);min-height: 40px; padding: 8px 12px; }
   .actions-bac .btn.plein { background: var(--accent); color: #1a1208; }
   .actions-bac .btn.fort { background: rgba(120, 40, 20, .55); }
   .menu-flottant { position: fixed; z-index: 7; padding: 8px; border-radius: 16px; display: flex; flex-wrap: wrap; gap: 6px; max-width: min(420px, calc(100vw - 16px)); }

@@ -195,3 +195,5 @@ Trois apports ciblés tirés de l'analyse de Nimbus (liste A, rangs A1 à A3). S
 ## Lot 6, apports d'Astéria (17/12/2026)
 
 Sources touchées : `artifice-glsl.js`, `artifice-moteur.js`, `artifice-page.js`, `ciel-reel.js` (réécrit, identique à celui de `sable`), `index.html` ; nouveaux : `astronomy.min.js` (Astronomy Engine 2.1.19, MIT, 116 Ko), `lune-carte.js` (carte de la Lune, 47 Ko), `LICENCE-astronomy-engine-MIT.txt` ; retirés : `suncalc-2.1.4.js`, `LICENCE-suncalc-BSD-2.txt`. `artifice-autonome.html` reconstruit (outil d'assemblage du lot 4 bis).
+
+Fluidité (28/12) : flou des menus au-dessus de la scène animée retiré (fond un peu plus opaque) ; rendu inchangé, non mesuré sur tablette depuis.

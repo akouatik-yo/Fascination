@@ -123,3 +123,5 @@ Toute boucle longue ajoutée à un décor doit porter un `yield` par rangée (ja
 
 Villages préparés d'avance (23/12, suite) : `route(v)` au repos (décor, programmes, maillages), les trois décors restent en mémoire (10 Mo chacun au plus) ; une entrée ensuite prend 0,2 s. Pendant une attente : 30 images par seconde au plus, tranches de 24 ms qui se suivent, une autre demande remplace la première (`S.suite`).
 La qualité n'est pas jugée pendant une entrée (`RF.enEntree`).
+
+Fluidité (28/12) : flou des menus au-dessus de la scène animée retiré (fond un peu plus opaque) ; rendu inchangé, non mesuré sur tablette depuis.

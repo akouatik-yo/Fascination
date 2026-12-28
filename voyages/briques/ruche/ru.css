@@ -96,7 +96,7 @@ button:focus-visible{outline:2px solid var(--vermillon);outline-offset:2px}
 #ru-barre canvas{width:24px;height:24px}
 #ru-barre .l{display:none}
 /* ── feuilles ── */
-#ru-feuille{position:fixed;inset:0;z-index:50;display:flex;align-items:center;justify-content:center;padding:calc(var(--haut) + 8px) 10px calc(var(--bas) + 8px);background:#3a2a1a66;backdrop-filter:blur(1.5px)}
+#ru-feuille{position:fixed;inset:0;z-index:50;display:flex;align-items:center;justify-content:center;padding:calc(var(--haut) + 8px) 10px calc(var(--bas) + 8px);background:#3a2a1a73;}
 .ru-feuille-carte{width:min(560px,100%);height:min(100%,720px);display:flex;flex-direction:column;background:var(--creme) var(--washi);background-size:200px;border:1px solid #b9a578;border-radius:18px;box-shadow:0 10px 30px #3a2a1a66;padding:10px 12px;animation:ru-glisse .35s both}
 .ru-feuille-tete{display:flex;align-items:center;gap:8px;flex:none}
 .ru-feuille-tete h2{flex:1;margin:0;font:italic 21px var(--serif)}

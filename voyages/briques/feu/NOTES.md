@@ -52,3 +52,5 @@ Sources : `feu-moteur.js`, `feu-page.js`, `index.html` ; `feu-autonome.html` rec
 - **La Boule** : la coquille en volume se calcule aux trois quarts de la définition, avec 10 pas au lieu de 14 et un fondu avec l'image d'avant (45 ms) ; les échantillons presque vides sont sautés. Passe du volume 26,5 → 12,0 ms par image à 390 × 844 (rendu logiciel), même aspect.
 - **Temps réel jusqu'à 300 ms par image** : la simulation rattrape son retard (avant : ralentie au-delà de 70 ms) ; `essaiPas` y renonce si ce sont les pas eux-mêmes qui coûtent.
 - Vérifié à 390 × 844 (intensité 0,15, 0,65 et 1) et 1280 × 800 sur 24 à 60 s simulées : jamais éteint. Non vérifié : la tablette.
+
+Fluidité (28/12) : flou des menus au-dessus de la scène animée retiré (fond un peu plus opaque) ; rendu inchangé, non mesuré sur tablette depuis.

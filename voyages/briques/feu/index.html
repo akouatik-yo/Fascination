@@ -9,7 +9,7 @@
 <link rel="stylesheet" href="../autorisations/autorisations.css">
 <style>
   :root {
-    --fond: #060406; --encre: #f4eadf; --doux: rgba(244, 234, 223, .64); --verre: rgba(20, 13, 11, .6);
+    --fond: #060406; --encre: #f4eadf; --doux: rgba(244, 234, 223, .64); --verre: rgba(20, 13, 11,0.80);
     --bord: rgba(244, 234, 223, .14); --accent: #ffad5c;
     --serif: "Voyages Serif", "Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif;
     --sans: "Voyages Sans", system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
@@ -24,14 +24,14 @@
   .titre b { font-family: var(--serif); font-weight: 400; font-size: 22px; letter-spacing: .01em; display: block; }
   .titre span { display: block; font-size: 12px; letter-spacing: .13em; text-transform: uppercase; color: var(--doux); margin-top: 3px; line-height: 1.35; }
   .haut { position: fixed; top: max(10px, env(safe-area-inset-top)); right: 10px; display: flex; gap: 6px; transition: opacity .8s; }
-  .pilule { display: flex; gap: 2px; padding: 3px; border-radius: 999px; background: var(--verre); border: 1px solid var(--bord); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); }
+  .pilule { display: flex; gap: 2px; padding: 3px; border-radius: 999px; background: var(--verre); border: 1px solid var(--bord);}
   .pilule > button { width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; color: var(--doux); }
   .pilule > button svg { width: 22px; height: 22px; }
   .pilule > button[aria-checked="true"], .pilule > button[aria-pressed="true"], .pilule > button[aria-expanded="true"] { background: rgba(255, 255, 255, .15); color: var(--encre); }
   .pilule > button:focus-visible, .ctx button:focus-visible { outline: 1px solid var(--doux); outline-offset: -3px; }
   .bas { position: fixed; left: 50%; bottom: max(10px, env(safe-area-inset-bottom)); transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; gap: 6px; width: max-content; max-width: calc(100vw - 12px); transition: opacity .8s; }
   .aide { font-size: 12px; color: var(--doux); text-align: center; padding: 0 10px; text-shadow: 0 1px 6px #000; min-height: 15px; max-width: 100%; }
-  .ctx { display: flex; align-items: center; gap: 6px; padding: 4px 6px; border-radius: 999px; background: var(--verre); border: 1px solid var(--bord); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); max-width: 100%; overflow-x: auto; scrollbar-width: none; }
+  .ctx { display: flex; align-items: center; gap: 6px; padding: 4px 6px; border-radius: 999px; background: var(--verre); border: 1px solid var(--bord);max-width: 100%; overflow-x: auto; scrollbar-width: none; }
   .ctx:empty { display: none; }
   .ctx::-webkit-scrollbar { display: none; }
   .ctx .pastille { width: 40px; height: 40px; border-radius: 50%; flex: none; display: grid; place-items: center; font-size: 12px; font-weight: 600; color: #120a08; border: 2px solid transparent; }
@@ -39,14 +39,14 @@
   .ctx .bouton { height: 40px; padding: 0 14px; border-radius: 999px; display: flex; align-items: center; gap: 8px; font-size: 14px; flex: none; background: rgba(255, 255, 255, .06); }
   .ctx .bouton svg { width: 18px; height: 18px; }
   .ctx .bouton[aria-pressed="true"] { background: rgba(255, 173, 92, .28); }
-  .outils { display: flex; gap: 2px; padding: 4px; border-radius: 999px; background: var(--verre); border: 1px solid var(--bord); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); max-width: 100%; overflow-x: auto; scrollbar-width: none; }
+  .outils { display: flex; gap: 2px; padding: 4px; border-radius: 999px; background: var(--verre); border: 1px solid var(--bord);max-width: 100%; overflow-x: auto; scrollbar-width: none; }
   .outils::-webkit-scrollbar { display: none; }
   .outils button { width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; color: var(--doux); flex: none; position: relative; }
   .outils button svg { width: 22px; height: 22px; }
   .outils button[aria-pressed="true"] { background: rgba(255, 255, 255, .15); color: var(--encre); }
   .outils button[aria-pressed="true"]::after { content: ""; position: absolute; bottom: 4px; width: 4px; height: 4px; border-radius: 50%; background: var(--c, var(--accent)); }
   .panneau { position: fixed; right: 10px; top: calc(max(10px, env(safe-area-inset-top)) + 58px); width: min(330px, calc(100vw - 20px)); max-height: calc(100vh - 210px); overflow: auto;
-    padding: 14px 16px; border-radius: 18px; background: rgba(16, 10, 9, .88); border: 1px solid var(--bord); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); font-size: 14px; }
+    padding: 14px 16px; border-radius: 18px; background: rgba(16, 10, 9,0.94); border: 1px solid var(--bord);font-size: 14px; }
   .panneau h2 { font: 400 17px var(--serif); margin: 0 0 8px; }
   .panneau h3 { font-size: 12px; letter-spacing: .13em; text-transform: uppercase; color: var(--doux); font-weight: 500; margin: 14px 0 4px; }
   .ligne { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 9px 0; }

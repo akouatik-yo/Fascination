@@ -4,7 +4,7 @@
   --creme: #f7f0e0;
   --creme-2: #efe3c9;
   --encre: #2b2418;
-  --verre: rgba(22, 34, 25, .74);
+  --verre: rgba(22, 34, 25,0.87);
   --verre-fort: rgba(18, 28, 21, .9);
   --trait: rgba(247, 240, 224, .22);
   --accent: #7d9a46;
@@ -38,7 +38,7 @@ svg.pi { width: 30px; height: 30px; fill: none; stroke: currentColor; stroke-wid
 body.photo .ui { display: none !important; }
 
 /* ---------- boutons communs ---------- */
-.rond { width: var(--cible-2); height: var(--cible-2); border-radius: 50%; display: grid; place-items: center; background: var(--verre); border: 1px solid var(--trait); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); box-shadow: 0 6px 18px rgba(0, 0, 0, .25); transition: transform .15s; }
+.rond { width: var(--cible-2); height: var(--cible-2); border-radius: 50%; display: grid; place-items: center; background: var(--verre); border: 1px solid var(--trait);box-shadow: 0 6px 18px rgba(0, 0, 0, .25); transition: transform .15s; }
 .rond:active, .gros:active, .carte:active { transform: scale(.94); }
 .gros { min-width: var(--cible); min-height: var(--cible); border-radius: var(--rayon); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; padding: 8px 10px; background: var(--verre); border: 1px solid var(--trait); font-size: 15px; font-weight: 650; letter-spacing: .01em; transition: transform .15s, background .2s; }
 .gros svg.pi { width: 32px; height: 32px; }
@@ -61,7 +61,7 @@ body.photo .ui { display: none !important; }
 .barre-haut { position: absolute; top: var(--haut); left: var(--marge); right: max(12px, env(safe-area-inset-right)); display: flex; align-items: flex-start; gap: 10px; z-index: 10; pointer-events: none; z-index: 1; }
 .barre-haut > * { pointer-events: auto; }
 .barre-haut .espace { flex: 1; pointer-events: none; z-index: 1; }
-#rf-cadran { height: var(--cible-2); border-radius: 999px; display: flex; align-items: center; gap: 8px; padding: 0 14px 0 8px; background: var(--verre); border: 1px solid var(--trait); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); font-weight: 750; font-size: 19px; }
+#rf-cadran { height: var(--cible-2); border-radius: 999px; display: flex; align-items: center; gap: 8px; padding: 0 14px 0 8px; background: var(--verre); border: 1px solid var(--trait);font-weight: 750; font-size: 19px; }
 #rf-cadran .astre { width: 38px; height: 38px; position: relative; }
 #rf-cadran .astre svg { width: 38px; height: 38px; }
 #rf-cadran .vitesse svg.pi { width: 26px; height: 26px; opacity: .9; }
@@ -87,7 +87,7 @@ body.reduit #rf-regarde-bouton { animation: none; }
 #rf-outils .rond { width: 60px; height: 60px; }
 #rf-outils #rf-o-fruit { background: var(--creme); color: #c94f3d; }
 .fiche-pense { margin: 8px 2px 0; font-size: 17px; font-weight: 650; opacity: .92; }
-#rf-suivi { cursor: pointer; position: absolute; top: calc(var(--haut) + 62px); left: 50%; transform: translateX(-50%); z-index: 10; display: flex; align-items: center; gap: 10px; height: 52px; padding: 0 6px 0 8px; border-radius: 999px; background: var(--verre); border: 1px solid var(--trait); font-weight: 750; font-size: 18px; backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); }
+#rf-suivi { cursor: pointer; position: absolute; top: calc(var(--haut) + 62px); left: 50%; transform: translateX(-50%); z-index: 10; display: flex; align-items: center; gap: 10px; height: 52px; padding: 0 6px 0 8px; border-radius: 999px; background: var(--verre); border: 1px solid var(--trait); font-weight: 750; font-size: 18px;}
 #rf-suivi[hidden] { display: none; }
 #rf-suivi .rond { width: 42px; height: 42px; box-shadow: none; }
 #rf-suivi svg.pi { width: 24px; height: 24px; }
@@ -99,7 +99,7 @@ body.reduit #rf-regarde-bouton { animation: none; }
 button.pastille { display: inline-block; }
 
 /* ---------- fiche d'une créature ---------- */
-#rf-fiche { position: absolute; left: 50%; bottom: calc(var(--bas) + 86px); transform: translateX(-50%); width: min(calc(100% - 20px), 560px); z-index: 12; background: var(--verre-fort); border: 1px solid var(--trait); border-radius: 28px; padding: 14px; box-shadow: 0 16px 50px rgba(0, 0, 0, .45); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); animation: rf-monte .22s ease-out; }
+#rf-fiche { position: absolute; left: 50%; bottom: calc(var(--bas) + 86px); transform: translateX(-50%); width: min(calc(100% - 20px), 560px); z-index: 12; background: var(--verre-fort); border: 1px solid var(--trait); border-radius: 28px; padding: 14px; box-shadow: 0 16px 50px rgba(0, 0, 0, .45);animation: rf-monte .22s ease-out; }
 #rf-fiche[hidden] { display: none; }
 @keyframes rf-monte { from { transform: translate(-50%, 24px); opacity: 0; } }
 .fiche-tete { display: flex; align-items: center; gap: 12px; }
@@ -122,7 +122,7 @@ button.pastille { display: inline-block; }
 @keyframes rf-fondu { from { opacity: 0; } }
 .carnet-tete { display: flex; align-items: center; gap: 10px; padding: calc(var(--haut) + 4px) 12px 8px; background: linear-gradient(#efe2c3, var(--papier)); border-bottom: 1px solid var(--papier-ombre); }
 .carnet-tete h2 { flex: 1; margin: 0; font-family: var(--titre); font-weight: 400; font-size: 26px; }
-.carnet-tete .rond { background: rgba(43, 36, 24, .08); border-color: rgba(43, 36, 24, .15); box-shadow: none; color: var(--encre); backdrop-filter: none; }
+.carnet-tete .rond { background: rgba(43, 36, 24, .08); border-color: rgba(43, 36, 24, .15); box-shadow: none; color: var(--encre);}
 .onglets { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; padding: 8px 10px; border-bottom: 1px solid var(--papier-ombre); }
 .onglets .gros { background: rgba(43, 36, 24, .06); border-color: rgba(43, 36, 24, .12); color: var(--encre); min-height: 70px; font-size: 14px; }
 .onglets .gros[aria-selected="true"] { background: var(--encre); color: var(--papier); }
@@ -264,7 +264,7 @@ body[data-village]:not([data-village="refuge"]) #rf-lune { display: none; }
 body.reduit .menu-entree, body.reduit .menu-centre { animation: none; }
 
 /* ---------- atelier de pelage ---------- */
-#rf-atelier { position: absolute; left: 0; right: 0; bottom: 0; z-index: 30; height: 34%; max-height: 330px; display: flex; flex-direction: column; background: var(--verre-fort); backdrop-filter: blur(8px); border-top: 1px solid var(--trait); border-radius: 26px 26px 0 0; color: var(--creme); touch-action: pan-y; }
+#rf-atelier { position: absolute; left: 0; right: 0; bottom: 0; z-index: 30; height: 34%; max-height: 330px; display: flex; flex-direction: column; background: var(--verre-fort);border-top: 1px solid var(--trait); border-radius: 26px 26px 0 0; color: var(--creme); touch-action: pan-y; }
 #rf-atelier[hidden] { display: none; }
 .atelier-tete { display: flex; align-items: center; gap: 12px; padding: 12px 14px 8px; }
 .atelier-tete > div { flex: 1; }

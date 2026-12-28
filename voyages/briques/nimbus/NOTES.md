@@ -82,3 +82,5 @@ Un changement de scène attend ses programmes et ses cartes sous le voile de bru
 Une fonction ajoutée au nuanceur du ciel ou des nuages, si elle ne sert qu'à une scène, se déclare dans `PARTS`.
 
 Concerts du ciel (23/12) : traits et méduses sont dessinés par le GPU (`LUM.trait`, `LUM.image` : texture envoyée une fois) ; le calque d'émission 2D ne sert plus qu'au phare, aux lucioles et aux vieux prismes. Planètes et axes de la Lune : repris toutes les 3 s du ciel.
+
+Fluidité (28/12) : flou des menus au-dessus de la scène animée retiré (fond un peu plus opaque) ; rendu inchangé, non mesuré sur tablette depuis.

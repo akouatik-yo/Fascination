@@ -1,5 +1,7 @@
 # Images générées : mode d'emploi de l'atelier
 
+**Avant de générer, chercher dans la bibliothèque** (2 815 images étiquetées ; adresses : `EN-COURS.md` § 2).
+
 Accès propre à l'atelier des briques (décision du commanditaire, 17/12/2026), par l'outil en ligne de commande d'OpenAI (`@openai/codex` 0.167.1), connexion par compte ChatGPT avec code d'appareil.
 
 ## Connexion

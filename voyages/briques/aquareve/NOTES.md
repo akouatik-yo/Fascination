@@ -1,5 +1,7 @@
 # Aquarêve — l'atelier du martin-pêcheur (lot Voyages)
 
+> Allégée le 28/12/2026 : historique, mesures d'époque et provenance détaillée dans `../../archives/notes/aquareve.md` (par recherche).
+
 > Ménage du 28/12/2026 : les bancs, preuves et démonstrations assemblées cités ci-dessous ont été retirés ; `git show 68304dd:voyages/briques/aquareve/<fichier>` les rend.
 
 Simulation d'aquarelle en WebGL 2 écrite à la main (grille MAC, douze pigments réels en trois couches rendues en Kubelka-Munk, trois papiers), avec un peintre automatique qui peint 22 pages en direct sur la vraie simulation, un atelier libre, trois défis guidés, trois chutes de papier, une comparaison A / B humide et le mode Prisme (spectacles de lumière).
@@ -47,57 +49,6 @@ L'ordre est **celui du fichier d'origine** : les tirages de `Math.random` faits 
 
 Les noms sont ceux du fichier reçu (anglais pour le code, français pour l'interface). Le code n'a plus d'enveloppe : les déclarations de premier niveau sont **globales** et partagées. Les noms courts (`$`, `P`, `M`, `state`, `cur`, `mode`, `pid`, `nav`, `ch`, `cc`, `fx`, `fy`, `mark`, `look`, `stroke`, `poly`, `tab`, `step`, `front`, `early`, `answer`, `prism`) sont visibles de tout script de la page : **préfixer les ajouts**, et renommer ces noms avant de charger une brique voisine qui les utiliserait (`../regie`, `../son`, `../pilotage`…). Un nom déclaré deux fois casse la page : `construire.mjs` colle les scripts bout à bout et refuse l'assemblage en cas de doublon.
 
-## Pour les deux agents suivants
-
-- **M (moteur et tableaux)** : `aq-nuanceurs.js`, `aq-moteur.js`, `aq-pigments.js`, `aq-scenes.js`, `aq-etudes.js`, `aq-etudes-donnees.js`, `aq-carnet.js` (peintres), `vignettes.mjs` à écrire (les vignettes de `aq-images.js` sont des rendus du moteur).
-- **I (interface, son, spectacle)** : `index.html`, `aquareve.css`, `aq-accueil.js`, `aq-atelier.js`, `aq-gestes.js`, `aq-prisme.js`, `aq-son.js`, `aq-chutes.js`, `aq-boucle.js`.
-- Le code est dense et peu commenté dans sa seconde moitié (`aq-scenes.js`, `aq-accueil.js`) : lignes très longues, plusieurs instructions par ligne.
-- `IS_MOBILE` (dans `aq-atelier.js`) lisait le user-agent : un iPad récent se déclare « Macintosh » et prenait les grilles de bureau (448 / 608). Corrigé au lot I (voir plus bas).
-- Les compositions de scène sont en coordonnées normalisées 0-1 sans tenir compte du format : en portrait, soleil, lune et héron deviennent des ovales verticaux. Non corrigé en P0.
-- « Enregistrer ce HTML autonome » (`notes-save`) clone `savedDocument` pris avant `boot()` ; depuis `index.html`, il passe par `aq-sources.js` (lot I, voir plus bas) : le fichier est complet dans les deux cas.
-- Les tirages de `Math.random` se font dans l'ordre d'exécution (graines des actions et des peintres) : changer l'ordre des fichiers ou des appels change les tirages donc les images.
-
-## Banc de rendu identique (`banc/`)
-
-Banc déterministe : `Math.random` à graine, faux `requestAnimationFrame`, `performance.now`, `Date.now`, `setTimeout` et `setInterval` à pas fixe (`init.js`), transitions CSS coupées, gestes simulés par événements pointeur horodatés avec l'horloge simulée. Playwright préinstallé (`require('playwright')`, `chromium.launch()` sans option).
-
-- `node banc/run.mjs <ref|new|auto> <m|t> <dossier> [pages|libre|defis|panneaux|long|tout] [k/n]` : `m` = 390×844, `t` = 1280×800. `ref` lit `banc/_ref/aquareve-ref.html` (le fichier reçu, à copier ; ignoré par git), `new` lit `index.html`, `auto` lit l'autonome.
-- `banc/tout.sh <ref|new|auto> <dossier>` : tout, quatre processus en parallèle, deux formats.
-- `python3 -I banc/comparer.py <avant> <après> [sortie.tsv]` : écart de pixels de chaque capture et empreinte du canvas de la feuille.
-- Cas : les 22 pages peintes à 6 s et 20 s du peintre (images simulées à 10 i/s) et, en 1280, 60 s sur quatre pages ; atelier libre (traits, pipette, séchage) ; les six pages du guide et les trois défis pas à pas ; panneaux (onglets de l'accueil, trois tiroirs, Atelier et ses quatre réglages, notes, chutes, pente, A / B, panneaux de Prisme).
-- `node banc/globales.mjs` : liste des déclarations globales (section suivante, générée).
-
-## Globales de premier niveau (générées par `node banc/globales.mjs`)
-
-Les briques (`../…`) sont enveloppées : elles ne posent que leur global (`COMPOSITEUR`, `SORTIE_AUDIO`, `NAPPE`, `ANALYSE_SON`, `MUSIQUES`, `ETATS`, `REGIE`, `INCLINAISON`).
-
-- `aq-simplify.js` : 
-- `aq-images.js` : samples AQ_MOTIFS
-- `aq-nuanceurs.js` : VERT PSRD FS_PAPER FS_BLUR FS_COPY FS_BRUSH FS_VEL FS_ADV FS_WATER SETTLE_TEMPLATE FS_OPTICS FS_PROBE FS_POINT FS_RENDER FS_RUB FS_PSY
-- `aq-pigments.js` : $ STEP_HZ SIM_RATE DT_SIM PIG_RAW s2l l2s hexLin kmReflect fitK PIGMENTS cssLin mixCss PIG_CSS PIG_CSS_DARK KM_MATS PROP OneEuro pfStrokePoints
-- `../artifice/compositeur.js` : 
-- `../son/sortie.js` : 
-- `../son/nappe.js` : 
-- `../son/analyse-son.js` : 
-- `../son/musiques.js` : 
-- `../regie/etats.js` : 
-- `../regie/regie.js` : 
-- `../inclinaison/inclinaison.js` : 
-- `aq-son.js` : Sound Ambience
-- `aq-moteur.js` : qualiteAppareil AQ_APPAREIL Engine
-- `aq-atelier.js` : IS_MOBILE engine sound state clamp vibrate loadNew vecDist unitVec selectWater selectPig wakePan refreshPans wellCss refreshWells refreshTools refreshUI panGrad buildBox interactPan addPartToWell addWaterToWell onWellTap TOOLNAMES setTool syncSlider closeMenus tiltEl updateBead inclin flatTilt stopSensor startSensor interruptForTilt fillPigTable fmt updateDiag openNotes closeNotes nettoyerClone chargerSources enLigneDepuisSources enregistrerAutonome toastTimer toastCb toast ask download stamp headerMeta applyHeader syncSeg chutes chutesEngine openChutes closeChutes
-- `aq-etudes.js` : canvas CYCLE capT captionShow paperOf maxDimFor sheetOptions cellRef ZERO12 combineLoad enq buildLeafMask createBlueStudy createLeavesStudy createFingerStudy startNextCycle interruptStudy startBlank startStudy requestStudy
-- `aq-gestes.js` : pointers mode pid swallowPid deferT deferOrigin cur nav panPt fx fy liftPx brushRadiusCells absorbRadius pipetteRadius absorbCmd startStroke advanceStroke finishStroke startNav onUp OUTILS_NEUFS outilPas moteurOutil outilNeuf frotterGomme
-- `aq-chutes.js` : cc ch chPid chBandGeom chEmit chUp
-- `aq-carnet.js` : CARNET CARNET_WORKS cClose cOpen cSay peintreDit cStatus cProgress updateCarnetUI startWork cGuard pausePainter takeHand toggleProtect makePainter AQ_PAROLES aqParoles AQ_SOMMAIRE cSaveWet cVersion cCompare cSplit cQuitCompare cResume cContemplate startNextCarnet initCarnet
-- `aq-prisme.js` : PSY_CHARGES PSY_NAMES PSY_POST_DEFAULT Psy psyCharge psyOptions psyStatus psyShowStatus psySay psyProgress psyPost psyButtons psyEnq psyStroke psyRect psyDrop psyAbsorb psyTilt buildPsyTableau1 buildPsyTableau2 buildPsyTableau3 psyOpenPanel startPsyShow startPsyAtelier togglePsyPause psyNext psyPrev setPsyCharge togglePsyFx initPsy psyVolet psyReplier psyEnPlace psyRegieObj psyRegieNiveau PSY_ECLAIRAGES PSY_GESTES psyRegie psyRegieActif psyRegieClavier psyMod psyMusique PSY_STYLES initPsyMusique psyMusiqueArreter psyMusiqueSource psyVivant psyGarde
-- `aq-boucle.js` : lastNow lastDiag probeT sleepCount cUiT frame qualiteT qualiteDit qualiteVeille showFallback boot
-- `aq-etudes-donnees.js` : evalCubic makeStrokeAction makeDropAction makeTiltAction makeDryAction STUDIES P M
-- `aq-scenes.js` : colorMask aqFlouAlpha poly pathFill ellipseMask aqPoseSousBois sceneMasks wash stroke makeSpringScene psychedelicMasks hueLoad spiralPoints startPsyScene AQ_FORMAT_REF aqIso aqIsoAt aqTraceurs AQ_ENCRES aqCharge aqPartition AQ_HERON aqHeronPose riverBook aqPolaire aqRond aqMap aqGoutte aqSouleve aqCielRenverse aqFleurDeFeu embellish prism aqRepere aqChemin aqMartin aqAverse aqCourant AQ_PAGES_NEUVES aqMotifImages aqImageMotif aqNuancierCache aqNuancier aqLab aqMelangePour aqNomTeinte aqMotif aqMotifPartition aqEtudeMinutee aqTableau
-- `aq-accueil.js` : album savingPlate rememberPlate grandTour autoStart nature touched rainbow marks hideLater wakeLock PAGES_REPLI PRISME_FX pages look resetScene mark applyShield answer early unveil changePage choose launch pendingPage autoClock task drawerKey readyUI findAll marksSVG ico stopCountdown startCountdown tab toolnames OUTILS_ORDRE how sprite syncDock fold openDrawer cleanupUI helpPages experiments guidePage showHelp step onGesture edition front paroleOn paroleDerniere paroleT parolePeintre syncParole pageTournee majDockH motifRef
-- `aq-seance.js` : seance SEANCE_PISTES SEANCE_MAX seanceCompacter seanceDecompacter seanceMaintenant seanceAjouter seanceDebutGeste seanceNoter seanceFinGeste seanceNouvelle seanceDuree seanceArreterMinuteries seanceJouer seanceAller seanceCreer seanceOuvrir seanceFermer mtMaj initSeance
-- `aq-demarrage.js` : savedDocument
-
 ## Licences des briques open source repérées
 
 Aucune bibliothèque d'affichage, aucune police embarquée (polices système). Les notices sont dans le code et dans la fenêtre « Notes » du module.
@@ -112,17 +63,6 @@ Aucune bibliothèque d'affichage, aucune police embarquée (polices système). L
 | Curtis et coll., SIGGRAPH 1997 | article | modèle à couches, Kubelka-Munk | citer |
 
 `LICENCES.txt` rassemble les textes (MIT du commentaire d'`index.html`, BSD-2 de Simplify.js).
-
-## Contrôle de P0
-
-Avant / après pixel à pixel, ancien fichier reçu (`banc/_ref`) contre `index.html`, puis contre `aquareve-autonome.html` :
-
-- **Découpage seul** (avant les retouches de texte) : 182 captures par format (`m` 390×844 et `t` 1280×800 cumulés : 22 pages peintes à 6 s et 20 s, 4 pages à 60 s, atelier libre, guide, trois défis, panneaux). Empreinte du canvas de la feuille identique partout où elle est lue ; pixels de la page identiques sauf un bruit de rastérisation du navigateur (≤ 0,07 % des pixels, écart ≤ 27 sur 255, bords des éléments arrondis, présent aussi entre deux exécutions du même code, sans lien avec le code).
-- **Après les retouches de texte** : les seuls écarts au-delà de ce bruit sont les zones de texte changées (légende de l'atelier psychédélique, fenêtre des chutes, panneau A / B, note du menu des études) : le canvas de la feuille reste identique.
-- **Fichier autonome** : identique à `index.html` (libre ; 60 s sur isle, trait bleu, Prisme I, héron).
-- Zéro erreur et zéro avertissement console (hors messages du pilote GPU logiciel), zéro requête réseau.
-- Tableaux et captures : scratchpad de la session, `aquareve/p0/` (`t1` = découpage seul, `t2` = après textes, `t3` = autonome).
-
 
 ## Lot I — interface, son, spectacle
 
@@ -172,7 +112,6 @@ Mesuré hors ligne (`node banc/son.mjs`, 14 s, `OfflineAudioContext`) : Isle −
 **Brique générique** : `../aquarelle/` (moteur, pigments, outils et partitions, sans rien du module ; banc et NOTES).
 
 **Fragile** : les tirages de `Math.random` ont changé d’ordre (le rendu identique de P0 ne vaut plus, par construction) ; les masques adoucis (`flou`) coûtent quelques millisecondes à la création d’une passe ; « D’après le motif » analyse l’image au premier pas (une fois l’image décodée) ; le sel n’agit que sur un lavis « humide mat » ; la gomme se frotte sur papier sec.
-
 
 ## Moteur et pigments : la brique `aquarelle` (20/12, vague 3)
 `../aquarelle/aquarelle.js` est chargée avant `aq-nuanceurs.js` (l. de `index.html`) et fournit le moteur de la feuille, les douze nuanceurs de simulation et de rendu, le bruit psrdnoise et les pigments (≈ 34 Ko de code qui étaient recopiés, 36 % de la brique). Ce qui reste ici :

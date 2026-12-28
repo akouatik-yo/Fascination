@@ -1,5 +1,7 @@
 # Abysses — plongée en bathyscaphe (lot Voyages)
 
+> Allégée le 28/12/2026 : historique, mesures d'époque et provenance détaillée dans `../../archives/notes/abysses.md` (par recherche).
+
 > Ménage du 28/12/2026 : les bancs, preuves et démonstrations assemblées cités ci-dessous ont été retirés ; `git show 68304dd:voyages/briques/abysses/<fichier>` les rend.
 
 Ouvrir `abysses-autonome.html` (un seul fichier : feuilles, scripts, polices et images en ligne, `</script` échappé) directement en file:// : aucun accès réseau. `index.html` charge les mêmes sources séparées (scripts classiques, pas de modules ES : ils ne se chargent pas en file://) et marche aussi en file://.
@@ -48,38 +50,6 @@ Les noms sont ceux du fichier reçu (anglais pour le code ancien, français pour
 - Les scripts classiques partagent leurs déclarations de premier niveau : **un nom déclaré deux fois casse la page** (cela est arrivé à `ALIAS` entre le son et la faune). `construire.mjs` colle tous les scripts bout à bout et refuse l'assemblage en cas de doublon. Les noms courts (`map`, `filter`, `range`, `next`, `add`, `full`, `pad`, `texture`, `buffer`, `site`, `time`…) sont visibles de tout script de la page : préfixer les ajouts.
 - **Ordre des tirages de `Math.random` au chargement** (deux Atolla, deux Béroé, `runSeed`, banc `School`, quatre `Fronds`, `Shoal`) : il n'est plus celui de P0 (l'accueil tire ses nombres dans un autre ordre, la faune a changé). Le banc ne compare donc plus au pixel avec P0 ; `banc/tirages.mjs` donne la signature courante.
 - **Sans WebGL** : `fallback()` puis `window.stop()` (diaporama 2D, texte sans jargon) ; l'événement `load` n'a pas lieu.
-
-## Globales de premier niveau (générées par `node banc/globales.mjs`)
-
-- `../pilotage/manettes.js` : 
-- `../pilotage/suivi.js` : 
-- `../regie/etats.js` : 
-- `../regie/regie.js` : 
-- `../son/sortie.js` : 
-- `../son/nappe.js` : 
-- `../son/musiques.js` : 
-- `../artifice/compositeur.js` : 
-- `../trouee/trouee.js` : TROUEE
-- `abysses-images-decors.js` : IMAGES_DECORS TROUEES
-- `abysses-images-cadre.js` : IMAGE_CADRE IMAGES_CADRE
-- `abysses-images-vignettes.js` : IMAGES_VIGNETTES
-- `abysses-amorce.js` : fallback pictures canvas glOpt gl
-- `abysses-outils.js` : perspective lookAt mul4 fail flow chainStep $ PI TAU clamp sstep rnd ease f32 v3 FL
-- `abysses-itineraire.js` : tint planifier sets setByName gardens songs sites score ESCALE planFaune routeDefaut resolu route legInfo routeSet routeAnnexe appointments itinerary annexe
-- `abysses-gl.js` : shader program attribs colorTex makeTarget freeTarget lights giveLight mistPass bindBackdrop cheapPass es3 luxTargets resize depthExtension GL2 LUX FSH PSRD VS_T FS_T VS_P FS_P VS_Q festival ringOrigin swarmForce bioP bioL lightField FS_B HAZE_SRC HAZE_LUX pHaze FS_C FS_DOWN FS_UP FS_EMIS FS_PERS TIRAGE FS_CL LUXP LUMIERE_ABYSSES pT pP pB pC quad MAXPT ABS DPR rs rsCap T
-- `abysses-maillages.js` : Grid Ribbons skipUpload
-- `abysses-etat.js` : follow release headingVec camUpdate project pick rayPoint relBasis relPt relDir seedSnow snowUpdate glow spark pushGlow glowsUpdate sillageUpdate touchWater answer time lampU lampUs lampEff paused cam lampPos lampCol lampAim SUB pool animals MEET dir trim rail routeTime rideStart leg manual scatter heading turn velocity cruise keys stick wrap deltaAng pathAt AIR NS snowP snowBuf snowGL GMAX gbuf glows glowHooks glowGL SPARKC SILLAGE SILC bookmark recall site shot elapsed holdSite auto single cast passage transition speed snowAmount bloom quality clock energy illumManual mutedLamp mode hideTimer doze textures stamp shotLen
-- `abysses-son.js` : sonInit soundSpace sndToggle envoyer voix oscill courbe bruitSource ping haptic cristal soundLine clic chant cachalot noteDuLieu plancton craquement bulles lieuCourant semiDuLieu fixerLieu panDe accordVerre pression declic souffle music AC master sndOn sortieSon conv wetOut bruitBlanc nappe nextCreak nextChime voixActives obscurSince lieu lieuEnd lieuPart EVG VOIX_MAX scheduleMusic vol wetBus nextWake nextVoice phrase lastPart lastEcho PENTA norme LIEU_DEFAUT LIEUX EVT ALIAS_SONS ECART dernier LIEUX_AUTO phareEteint ticChiffre ticVu SON
-- `abysses-faune-reelle.js` : Animal pulse Atolla Beroe Gel getGel cap cap0 frame3 pieces pieceNormals litBy Praya Poisson Vampyro Tomopteris Enypniastes Amphipodes ATOLLA0 gelPool POISSONS profilPoisson
-- `abysses-decor.js` : setOf seaColor whales drawSea texture buffer fields drawWorld model drawPod seeded rockNoise bed biome buildTile safe drawTerrain descentUpdate paletteUpdate noirStages gardenSet backdropUpdate inkFor cellUV stageMesh drawStage heatUpdate runSeed ambience fog psy pSea pod pPod modelPod blue pRock stoneTex chunks SZ setColors descent palette backdrop inkCache stageCache TR OPEN_TOP expo DECOR heat heatT
-- `abysses-rendu.js` : drawMesh drawPoints drawScene blit render luxPass luxPost expoNow chaudNow drawList lastLux persOn persK RENDU
-- `abysses-especes.js` : JSPEC DREAMSPEC bio reflect fant interpret extra catalog ATOLLAS AUTRES documented GROUPES byId origRow
-- `abysses-faune-songe.js` : LanternTree Veil Heart grid xyz send enrich Mirage RibbonFish Urchin actor School Shoal Fronds memo ALIAS REELS fish kelp liveKelp shoal FAUNE
-- `abysses-voyage.js` : pickSite direction known appliquerFaune queueSite board legOf install arrive encounter direct appelDe compte scenario sparkBurst stageZ sonar stimulate choreo liveFigures figure entrances meeting sendGuest gardensAlong lunes FUSIONS firstSet spawnClock serial nearby rideEnd curtain accueil compteA noirTir noirT0 foam ringStart impulse live
-- `abysses-interface.js` : tap add toast toggleSound full display touchUI syncPlay togglePause setPower toggleLamp next panel closePanel map atlas detail slider range resume piloter switchPilot resetInput pads focused pilot photographier options guide hud awake gestes paths icon toastTimer panelMode savedFocus pad metres fmt portraits mapTab rub dureeTexte clean filter query libreDe manettes lastHud lock
-- `abysses-regie.js` : padsSpectacle appliquerSpectacle creerRegie spectacle show regleSpectacle etatFigure css8
-- `abysses-voyage-compose.js` : programmeDeRoute routeDeProgramme appliquerRoute routeOrigine allerA tasser vignetteEscale creerCompo embarquer choisirEscale choisirRendezVous monVoyage compo CLE_ROUTE RDV_AVANT RDV_DUREE nomEscale nomEspece pisteEscales pisteRdv TYPES_REGIE
-- `abysses-moteur.js` : step frame start broken last avg ns check stable showFPS params
 
 ## La lumière et les décors (R)
 
@@ -139,9 +109,7 @@ Le « pire » (tous les évènements en 3 s, volume 100 %, vitesse maximale) tie
 
 La définition automatique descend à 0,52 (203×439 en portrait, 666×416 en paysage) dans les escales chargées de la Traversée (15 à 17, 24) : c'est le plancher du réglage, atteint aussi en P0. Le son : les 17 évènements répondent `true`, aucune exception. Les 55 vignettes (47 fiches, 8 sites) sont recalculées avec la lumière WebGL 2 et la nouvelle Plaine (`vignettes.mjs`, un navigateur par vignette : un navigateur gardé ouvert sur toute la liste se bloque parfois dans le pilote logiciel). Captures, rapports et planches-contact (`planches-m/`, `planches-t/`) : scratchpad `p1/S/final-parcours/` ; ceux d'avant : `p1/S/avant-parcours/`.
 
-
 ## P1 : voyage et interface (V)
-
 
 ### Ordre de chargement ajouté
 
@@ -183,48 +151,6 @@ La brique `regie/` posée sur le voyage : quinze pads = les quinze figures (`fig
 ### Mon voyage (B3) — `abysses-voyage-compose.js`
 
 Le compositeur générique en feuille sous le hublot : piste **Escales** (64 s chacune, bout à bout : on les réordonne, on en retire, on en ajoute — elles se retassent après chaque geste), piste **Rendez-vous** (une espèce qui entre 32 s avant son passage, placé sur la frise), plus les pistes de la régie (États, Actions, Niveau général…) pour une prise. « Embarquer » met le programme à la place de la traversée (`appliquerRoute`, gardé en local seulement s'il diffère de l'origine) et le lit ; l'horloge du compositeur est celle du voyage (`comp.maj(dt)` au début de `direct`) ; les gestes de la régie d'une prise sont rejoués par `regie.jouerElement`. La musique de l'appareil (`son/musiques.js`) vient du menu du compositeur.
-
-### Vérifié
-
-Chromium sans tête, rendu logiciel, `index.html` assemblé à partir des dernières versions validées des autres agents + mes fichiers : 390 × 844, 820 × 1180, 1280 × 800 ; zéro erreur console, zéro requête réseau ; les 22 escales d'origine avant/après, les huit gestes du banc, seize états d'interface du banc, la descente (0, 16, 32, 48, 62 s), le noir habité (2, 6, 9,5, 14, 25, 60 s, et le compte à rebours en temps réel), les quatre nouvelles escales, la régie (figures, noir, prise → programme → relecture), Mon voyage (retirer, réordonner, embarquer, retour à l'origine), la photo, le repli sans WebGL, la brique pilotage et son banc.
-
-**Fragile / non vérifié** : le son (analyse seulement, pas d'écoute) ; un vrai écran tactile (pincement à deux doigts, appui long, disques) ; la cadence sur tablette (rendu logiciel mesuré : 4 à 8 i/s en 390 × 844, sans rapport avec un GPU) ; MIDI ; la régie en paysage à très petite hauteur.
-
-## Vérification d'origine (P0)
-
-### Le banc déterministe (P0), et ce qu'il vaut depuis P1
-
-Le banc ouvre une page neuve par cas dans Chromium sans tête (rendu logiciel SwiftShader), remplace `Math.random` par un générateur à graine, `requestAnimationFrame`, `performance.now`, `Date.now` et les minuteries par une horloge simulée (pas fixe de 1/30 s), désactive les transitions CSS, puis joue un scénario et prend une capture (après un aller-retour de taille de fenêtre qui refait la rastérisation du DOM). Le canvas WebGL de deux exécutions du même code est toujours identique au bit près.
-
-```
-node banc/preparer-ref.mjs <abysses-recu.html>          # le fichier reçu + l'objet window.__ab, dans banc/_ref/
-node banc/run.mjs ref m banc/_sortie/avant-m all        # « avant », 390×844 (t = 1280×800)
-node banc/run.mjs new m banc/_sortie/apres-m all        # « après » : index.html (auto = abysses-autonome.html)
-python3 banc/comparer.py banc/_sortie/avant-m banc/_sortie/apres-m banc/_sortie/ecarts-m.tsv
-node banc/tirages.mjs <url> signature.txt               # ordre des tirages de Math.random au chargement
-node banc/repli.mjs                                      # repli sans WebGL, nuanceur cassé
-node banc/reel.mjs new m                                 # ouverture en temps réel : console, requêtes, démarrage (≈ 1,4 s)
-banc/tout.sh ref banc/_sortie/avant                      # tous les cas, deux tailles, deux tranches en parallèle
-```
-
-Cas joués (73 en 390×844, 68 en 1280×800) : 22 escales de la Traversée (départ à 30 s dans l'escale, 2 s simulées), 8 sites de l'Exploration, 14 fiches de l'atlas (toutes les classes d'animaux : Atolla, Béroé, générateur Gel, arbre-lanterne, voile, cœur, poisson-ruban, oursin, siphonophore…), 16 états d'interface (carte, atlas, recherche, filtre, fiche, réglages, guide, pilotage, vues, phares, sonar, suivant, songe, pause), 8 gestes à la souris (toucher pour suivre, approcher, tourner, appui long, toucher l'eau, molette, étincelles du songe, toucher sur le rail) et, en 390×844 seulement, 5 parcours longs (8 s simulées).
-
-Deux mesures par cas :
-- **canvas WebGL** : empreinte de tous les pixels du dernier tableau (`gl.readPixels` dans la tâche du dernier dessin) ;
-- **page** : capture PNG entière (WebGL + DOM), comparée pixel à pixel.
-
-Résultats de l'assemblage (index.html contre le fichier reçu) :
-
-| Taille | Canvas WebGL identique | Page identique au pixel | Reste de page | Messages de console |
-|---|---|---|---|---|
-| 390×844 | 73 / 73 | 37 / 73 | ≤ 57 pixels (0,017 %), ≤ 6/255 (14 pour la pause) | 0 |
-| 1280×800 | 68 / 68 | 67 / 68 | pause : 7 pixels, 15/255 | 0 |
-
-Le reste de page, ce sont des pixels d'antialiasing du DOM (anneaux des boutons ronds, traits des icônes du dock) : le navigateur rastérise le DOM de façon asynchrone et selon l'historique des couches, et le fichier reçu comparé à lui-même diffère de la même façon (deux passages du banc, sans la normalisation de capture : 23 cas sur 65 en 390×844 et 46 sur 60 en 1280×800, jusqu'à 86 pixels et 56/255). Sur l'escale 12 en 1280×800, les rectangles de tous les éléments à identifiant (4 décimales), l'arbre DOM et les styles calculés sont identiques. `abysses-autonome.html` donne le même canvas (73 / 73 en 390×844). Aucune requête réseau, aucun message de console (les avertissements du pilote graphique « GPU stall due to ReadPixels » viennent des lectures du banc et sont ignorés).
-
-Vérifications statiques : chacune des 322 instructions de premier niveau du fichier reçu se retrouve mot pour mot dans les nouveaux fichiers, sauf les 9 modifiées volontairement (contexte WebGL de l'amorce, les deux `return fallback()`, la déclaration d'état coupée en deux, `portraits`, le guide, la déclaration du son coupée en deux, la boucle de décodage des décors) ; la feuille de style, le balisage du cockpit et le gabarit des licences (moins la ligne d'Ashima Arts) sont identiques.
-
-Les captures et le tableau détaillé de la livraison d'origine sont dans le scratchpad de la session (`abysses/p0/` : `avant/`, `apres/`, `ecarts.md`, `ecarts-m.tsv`, `ecarts-t.tsv`).
 
 ## Poissons et siphonophore refaits (23/12)
 

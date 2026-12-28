@@ -1,5 +1,7 @@
 # Lampe à lave — notes de fusion (lot 1, 07/12/2026)
 
+> Allégée le 28/12/2026 : historique, mesures d'époque et provenance détaillée dans `../../archives/notes/lave.md` (par recherche).
+
 Ouvrir `index.html` directement (file://) : aucune étape de construction, aucun accès réseau, aucune police ni image externe. Les scripts sont classiques (pas de modules ES, refusés en file://) et se chargent dans cet ordre :
 
 | Fichier | Rôle | Taille |
@@ -11,29 +13,6 @@ Ouvrir `index.html` directement (file://) : aucune étape de construction, aucun
 | `lave-moteur.js` | pilotage : worker, mélange des champs, cadrage, doigt (filtre One Euro), palettes, baisse de résolution, repli 2D ; API `LAVE.creer(hote, réglages)` | ~25 Ko |
 | `lave-page.js` | la page : commandes, immersion, son, mémoire des réglages | ~7 Ko |
 | `LICENCE-lava-MIT.txt`, `LICENCE-lueur-MIT.txt` | licences des deux sources MIT réutilisées | |
-
-## Ce qui vient d'où
-
-**De V5 (« Lueur ») et, à travers elle, de `@cesarvenzac/lava` 1.0.0 (MIT, César Venzac)** — c'est le cœur, parce que c'est de loin la meilleure cire :
-- la simulation SPH (relaxation de double densité de Clavet et al. 2005, tension de surface d'Akinci et al. 2013, cols qui s'amincissent puis cèdent en perles, gouttes qui se pressent sans fusionner avant ~30 s de contact, courants lents du liquide, liquide stratifié en température, serpentin sous le fond) ; reprise telle quelle depuis le paquet amont (vérifié identique, hors paramètres, à la copie de V5) ;
-- le worker fabriqué depuis la source (sans fichier séparé), avec repli dans la page par tranches de 6 ms ;
-- l'état chaud compressé (gzip + base64) : la lampe est vivante dès l'ouverture ;
-- le champ 3D (40 × 100 × 40) envoyé 20 fois par seconde de temps-lampe, et le mélange des deux derniers champs à l'affichage ;
-- le rendu de la cire (lancer de rayons, lumière qui monte à travers la cire, bords minces qui s'allument, plis, peau satinée), la profondeur de champ en une passe, le halo (filtre de Jimenez), le film ACES ;
-- la vue « chaleur » (particules colorées par température) ;
-- de V5 en propre : l'idée de projeter la cuve dans un verre effilé, le jeu de paramètres « léger » (2 400 particules nominales, chauffe et poussée rééquilibrées) et son état chaud, le repli 2D par ellipses à rythmes différents, l'ambiance sonore (bruit brun + 55 et 82 Hz).
-
-**De V4** :
-- le profil de la lampe Astro (socle en sablier, verre effilé avec un léger ventre, chapeau conique) et ses cotes ;
-- le filtre One Euro sur le doigt (réécrit ici en quelques lignes) et l'idée d'agir sur la cire « à travers le verre » ;
-- les noms et l'esprit de deux palettes (Braise, Fougère) et le choix d'un métal par palette (laiton, cuivre).
-Non repris de V4 : sa « physique » (22 sphères pilotées par du bruit et des minuteries : moins juste et moins vivante que le SPH), son lancer de rayons de toute la pièce (beaucoup plus coûteux pour un résultat moins riche). Ses scènes « nappe », « boule » et « psyché » sont reprises dans un second temps (voir plus bas), mais pas sa technique.
-
-**De Fascinations (`app/js/machines/s-lave.js`, branche `app-unique` 7baeae4)** :
-- l'idée du reflet de la lampe dans une table vernie par symétrie, et d'un environnement réduit (pièce sombre, fenêtre à gauche, lampe) pour le métal, que `FS_LAMP_HDR` fait déjà bien ;
-- les palettes « orange dans du violet » et « vert dans du bleu » (ici Ambre et Fougère) ;
-- les textes de l'observateur (« plus légère que le liquide : monte »).
-`s-lave.js` reste meilleur sur deux points que cette brique n'a pas : les **scènes Bénard et Soleil**, et l'intégration à la chaîne commune `FKR.cabine` (développement HDR partagé, repli 2D commun, `FKR.veille`). Sa cire, elle, est un champ de phase 2D (Cahn-Hilliard) : juste, mais plate à côté du volume SPH.
 
 ## Ce qui est écrit ici
 - **La lampe et la pièce, sans maillage ni image** (passe `LAMPE`) : chaque pixel résout la face avant de trois surfaces de révolution (socle, verre, chapeau) vues d'un œil à mi-hauteur (les bords supérieurs du socle se voient d'au-dessus, ceux du chapeau d'en dessous) ; métal brossé avec reflets de la pièce et lueur de la lampe ; verre avec Fresnel, liseré réfracté, bulle d'air et ménisque sous le chapeau ; mur éclairé par la lampe ; table en bois verni éclairée au pied, avec le reflet de la lampe. Remplace la photo `salon-1973.jpg` de V5, non reprise (générée par IA, droits incertains).
@@ -47,13 +26,6 @@ Non repris de V4 : sa « physique » (22 sphères pilotées par du bruit et des 
 ## Choix sur la densité et la résolution
 Par défaut : **8 000 particules** (réglage amont, le plus détaillé) et une image de cire jusqu'à 800 000 pixels. « 2 500 particules » reste un choix manuel (Réglages › Particules) pour un appareil qui n'arriverait pas à suivre : c'est une autre lampe, recalibrée par V5, pas une version dégradée en douce. Sur un appareil lent, la lampe **ralentit** au lieu de saccader : le worker fait autant de pas qu'il peut et l'affichage reste fluide en mélangeant les champs. La résolution d'affichage ne baisse que tôt (après ~90 images, si moins de 45 i/s) et au plus deux fois (×0,8), comme dans l'amont ; jamais pendant la contemplation. Désactivée sous automate de test.
 
-## Vérifications faites (Chromium sans tête, rendu GPU logiciel SwiftShader)
-- `index.html` en file:// à 390 × 844 et 1280 × 800 : aucune erreur console, aucune requête réseau, worker actif (pas de repli dans la page).
-- Images par seconde mesurées (SwiftShader, rendu sur processeur) : 8,6 i/s à 390 × 844, 6,6 i/s à 1280 × 800 ; simulation à 0,73–0,86 × le temps réel avec 8 000 particules, 1,0 × avec 2 527. Ces chiffres classent les réglages entre eux ; ils ne disent rien d'une tablette : **aucune mesure sur Android réel**.
-- Convection : dix captures du verre à 10 s d'intervalle (temps-lampe 124 → 217 s) : panaches qui montent du bassin, cols qui cèdent, gouttes rassemblées sous le chapeau, plus sombres, qui redescendent ; aucune boucle.
-- Onglet caché : la simulation s'arrête (temps figé) et reprend au retour. Sans WebGL2 : repli 2D animé, simulation 3D arrêtée, aucune erreur.
-- Doigt : remuer, chauffer, lire (« Cire 47 °C · repose au fond », « Liquide 43 °C… ») sans erreur ; vues chaleur, gros plan, palettes, sans décor, lampe éteinte, 2 500 particules : capturées et regardées.
-
 ## Ce qui reste fragile
 - **Performance réelle sur tablette Android non mesurée.** Le noyau à 8 000 particules a tourné à ~0,8 × le temps réel sur le processeur de la machine d'essai ; une tablette moyenne sera plus lente (la lampe ralentit, l'image reste fluide). La passe `LAMPE` est calculée à pleine définition (jusqu'à 2,4 millions de pixels) : à surveiller sur GPU modeste.
 - La projection de la cuve dans le verre est une approximation artistique (la simulation tourne dans une cuve droite) : la cire du haut est un peu comprimée en largeur.
@@ -61,9 +33,6 @@ Par défaut : **8 000 particules** (réglage amont, le plus détaillé) et une i
 - Le repli 2D est périodique et simple ; il n'est là que si WebGL2 ou les cibles flottantes manquent.
 - Le worker « blob » en file:// fonctionne dans Chromium ; d'autres navigateurs Android peuvent le refuser : le repli dans la page prend alors le relais (plus lent).
 - `prefers-reduced-motion` n'arrête pas la lampe (l'amont l'arrêtait) : le mouvement est lent et sans éclair, mais c'est un choix à confirmer.
-
-## Pour l'adapter plus tard à Fascinations (non fait dans ce lot)
-`LAVE.creer(hote, { externe: true })` puis `m.image(performance.now(), dt)` à chaque `frame(t, dt)` : le moteur règle alors lui-même la vitesse du worker sur le temps donné et l'arrête quand `dt = 0`. Une machine `s-lave3d.js` ferait : `make(env)` → un `<div>` hors écran de la taille de `env.w × env.h` comme hôte, `frame()` → `m.image()` puis `env.ctx.drawImage(m.canvas, …)` dans la même tâche ; `down/move/up` → `m.pointeur('bas'|'bouge'|'haut', x, y)` avec `env.tool` comme outil ; `ui()` → `m.regler(...)` ; `dispose()` → `m.detruire()` ; respecter `env.view` via `regler({ vue_cadre: {x0, x1, y0, y1} })`. Mieux encore : remplacer les passes halo et film par `FKR.cabine` (chaîne commune), brancher `FKR.veille` pour le repli, et charger les cinq scripts dans `app/index.html` avant la machine.
 
 ## Les scènes de la V4 (ajout du 07/12, second passage)
 
@@ -77,20 +46,6 @@ Un sélecteur en haut à droite (quatre boutons de 42–44 px, touches 1 à 4, f
 - **États chauds** : calculés sous Node avec le noyau lui-même (`lampOf`, `step`, `pack`, exposés pour cela), chauffe doublée les 30–40 premières secondes puis 60 à 240 s normales. À recalculer si les paramètres de ces cuves changent.
 - **Optimisation commune** : le noyau envoie avec chaque champ sa « colonne » (le plus plein le long de la profondeur, élargi d'une cellule) ; la passe CIRE ne lance pas de rayon au-dessus d'une colonne vide. Le test est prudent (le rayon n'aurait rien trouvé) : l'image ne change pas, la lampe y gagne aussi. Le champ des nouvelles cuves tait les perles de moins de 12 particules (plein écran, elles se dessinaient en petits losanges).
 
-### Mesures (Chromium sans tête, SwiftShader, `lampe-a-lave-autonome.html` en file://, densité de pixels 1)
-Mesuré : aucune erreur console ni requête réseau, aux deux tailles, pour les quatre scènes (le seul message est l'avertissement « GPU stall due to ReadPixels » du pilote, déjà présent avant). Images par seconde (3–4 s de requestAnimationFrame) :
-
-| | 390 × 844 | 1280 × 800 |
-|---|---|---|
-| Lampe | 11,7–12,7 (avant ce passage : 8,3, même harnais) | 8,2 |
-| Nappe | 7,3–10 | 3,1–4,1 |
-| Boule | 10,0–12,6 | 2,7 |
-| Psyché | 8,7–10,8 | 2,4–2,8 |
-
-Simulation : ×1,0 du temps réel pour Boule, Psyché et la nappe étroite ; ×0,7–0,8 pour la nappe large (6 860 particules) et la lampe `fin`. Geste simulé (doigt par événements tactiles à 390 × 844, souris à 1280 × 800), mesuré dans le dernier champ reçu : tirer la cire de 110 px vers un point vide y amène de la cire (390 × 844 : Nappe −380 → +1 448, Boule 0 → +9 439, Psyché −406 → +2 187 sans/avec geste) ; chauffer 3 s sous le doigt : Nappe 48 → 58 °C, Boule 47 → 62 °C ; Lampe : brassage ×2,2 à ×3,4 du changement naturel. À 1280 × 800, la Boule ne donne pas de différence nette (2,7 i/s : le doigt n'est relu qu'une dizaine de fois pendant le geste). Captures regardées : `captures-bis/` (scratchpad du lot 1).
-
-Supposé, non mesuré : la tenue sur une vraie tablette. Le coût GPU de ces scènes est celui du « gros plan » de la lampe (image de cire plein écran, jusqu'à 800 000 pixels), allégé par le saut des colonnes vides.
-
 ### Ce qui reste fragile (scènes)
 - **Plein écran = coût plein écran.** Nappe, Boule et Psyché calculent la cire sur tout l'écran ; sur SwiftShader à 1280 × 800 elles tombent à 2,4–4 i/s (la lampe entière n'en calcule que 50 000 pixels). Sur GPU modeste, la baisse de résolution « tôt, au plus deux fois » est le seul garde-fou.
 - La boule est vue de face seulement (pas de caméra qui tourne autour comme dans la V4) ; sa profondeur ne se lit que par la lumière et la brume.
@@ -99,15 +54,6 @@ Supposé, non mesuré : la tenue sur une vraie tablette. Le coût GPU de ces sc�
 - Les réglages de ces cuves ont été choisis à l'œil et par quelques mesures sous Node (part de cire au fond, décalage de la boule, nombre de gouttes) sur quelques minutes de simulation, pas sur des heures.
 - Sans WebGL2, le repli 2D dessine la lampe quelle que soit la scène.
 - `lave-chaud-scenes.js` ajoute 170 Ko au fichier autonome (463 Ko au total).
-
-## Retouches du lot rapide (17/12/2026)
-
-Trois petites retouches tirées de `voyages/SOURCES-OUVERTES.md` (section 7, rangs 1 à 3). Sources dans `lave-page.js`, `lave-moteur.js`, `lave-noyau.js`, `lave-rendu.js` ; `lampe-a-lave-autonome.html` reconstruit.
-
-- **Écran gardé allumé** (`lave-page.js`) : `navigator.wakeLock`, comme `feu`, `sable` et `artifice` : demandé à l'affichage et au premier geste, repris au retour sur l'onglet (`visibilitychange`), échec silencieux si l'API manque.
-- **Gestes plus fins** : `lave-page.js` donne au moteur les points groupés du navigateur (`getCoalescedEvents()`) : `m.pointeur('bouge', x, y, { avant: [{ x, y, t }] })`. Le moteur les passe un par un dans le filtre One Euro, à leur heure, puis envoie le dernier ; la cire reçoit `touch.chemin` (x, y, x, y…) et `touchOn` (`lave-noyau.js`, marqué `[Voyages]`) répartit l'effet sur ces points à force totale égale : un geste rapide entraîne la cire tout le long de son tracé au lieu de sauter d'un bout à l'autre. Sans la méthode, rien n'est envoyé : c'est exactement le comportement d'avant. **Les points prévus (`getPredictedEvents`) ne sont pas utilisés** : le doigt agit sur la cire, aucun trait n'est dessiné d'avance, donc rien à prévoir (et une action ne doit jamais reposer sur une prévision).
-- **Hachage PCG** (`lave-rendu.js`) : `hash12` (« Hash without Sine ») remplacé par le hachage entier PCG (Jarzynski et Olano 2020), le même que `fkgl.js` de Fascinations (`alea`), dans les passes `LAMPE`, `VIDE` (psyché) et `FILM` (grain). `precision highp int;` ajouté à ces trois passes (les entiers des fragments sont sinon en précision moyenne). Grain mesuré inchangé (bruit de haute fréquence 1,74 → 1,74 sur le fond noir à 1280 × 800).
-- **Laissé tel quel** : l'opérateur de fin d'image (ACES, ajustement de Stephen Hill) : changer d'opérateur change l'aspect, le commanditaire doit le voir d'abord.
 
 ## Le cœur en WebAssembly (17/12/2026)
 
@@ -155,7 +101,3 @@ Sources : `lave-moteur.js`, `lave-page.js`, `index.html` ; `lampe-a-lave-autonom
 - **A3 — Phase à deux lobes : sans objet** (ni fumée éclairée ni brume dans cette brique).
 
 **Vérification** : `verif.js` (la lampe, la nappe, la boule et Psyché, 390 × 844 et 1280 × 800, photo en marche et en pause) : **zéro erreur console, zéro requête réseau**, l'image enregistrée n'a ni titre, ni barre, ni bulle. Poids : +2 Ko (518 988 → 521 117 octets).
-
-## Images générées (décembre 2026)
-
-Essayé, puis **non retenu** : deux images générées (enduit de mur à la chaux, plateau de noyer verni, raccordables) comme matières du mur et de la table dans la passe `LAMPE`, la lumière restant celle de la lampe (l'image ne modulait que le relief de l'enduit et le veinage du bois). Comparé à la même image de départ (l'état chaud rend la lampe identique d'un essai à l'autre), à 390 × 844 et 1280 × 800 : l'enduit ne se voit pas (le mur est trop sombre, le grain du film le couvre) et le veinage du noyer n'est qu'un peu plus fin que le grain procédural déjà présent sous le pied. Pas de gain évident : la lampe est laissée telle quelle (fichiers inchangés, `lampe-a-lave-autonome.html` identique octet pour octet). La cire, la nappe, la boule et Psyché sont calculées sur un fond noir voulu : aucune image n'y apporterait plus.

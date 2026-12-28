@@ -1,5 +1,7 @@
 # Le son — notes (lot 7, étape P0)
 
+> Allégée le 28/12/2026 : historique, mesures d'époque et provenance détaillée dans `../../archives/notes/son.md` (par recherche).
+
 Trois briques **génériques** en scripts classiques (aucune dépendance, aucune bibliothèque tierce, aucune requête réseau, marchent en file://) :
 
 | Fichier | Rôle | Taille |
@@ -104,29 +106,6 @@ Chaîne : préampli (avec réserve automatique de la moitié de la plus forte re
 
 **Nivellement** : sonie intégrée façon BS.1770 (pondération K par deux biquadratiques, blocs de 400 ms au pas de 100 ms, seuil absolu −70 LUFS, relatif −10 LU).
 
-## Banc d'essai (`son-banc.html`)
-
-Choisir une musique de l'appareil (Orbites, cinq démos, six spectacles), « Préparer et analyser » : la frise montre les sections (couleur par caractère, opacité selon l'énergie, ↺ pour une reprise), l'enveloppe, les temps (bleu, un plus long par mesure), les attaques, les évènements et les retours (arcs) ; à côté, les classes, le tempo, la tonalité, la hauteur, les mesures. « Écouter » passe par la sortie (nivellement à −16 LUFS) avec l'analyse en direct (pouls, sonie momentanée, classe, réduction du limiteur). « Vérifier la sortie » rend la musique dans la sortie **poussée fort** (+12 dB de préampli, égaliseur Club, basses +6, espace 60, écho 30, compresseur 60) et compte les échantillons écrêtés. Clavier de deux octaves à plusieurs doigts, timbre, gamme, Improviser. `window.__son` pour les essais.
-
-### Mesures (Chromium sans tête, SwiftShader, 1280 × 800 ; temps de fabrication et d'analyse sur cette machine, qui variaient de ±40 % d'un passage à l'autre)
-
-| Musique | Durée | Fabrication | Analyse | Sonie | Tempo trouvé (attendu) | Temps | Sections (reprises) | Classe | Sortie poussée : crête, écrêtés |
-|---|---|---|---|---|---|---|---|---|---|
-| Orbites | 96 s | 4,1 s | 4,8 s | −14,3 LUFS | **120** (120) | 180 | 11 (4) | Musique 93 % | −0,55 dBFS, 0 |
-| Aube minérale | 44 s | 6,0 s | 2,3 s | −30,3 | **136** (pouls à 0,44 s ≈ 136) | 78 | 7 (2) | Musique 51 % | −0,55, 0 |
-| Pluie sur le zinc | 30 s | 4,2 s | 2,5 s | −30,7 | aucun (voulu) | 0 | 4 | Ambiance 66 % | −0,75, 0 |
-| Trois matières | 16 s | 0,1 s | 0,8 s | −20,8 | aucun (voulu) | 0 | 4 (1) | Impacts 54 % | −0,55, 0 |
-| Voix témoin | 18 s | 0,5 s | 1,1 s | −22,9 | aucun | 0 | 2 | Voix 48 % | −0,55, 0 |
-| Pièce vide | 20 s | 0,1 s | 0,7 s | −69,6 | aucun (voulu) | 0 | 2 | Silence 81 % | −33, 0 |
-| Émergence | 73 s | 9,6 s | 3,4 s | −29,8 | 94 (96) | 90 | 11 (3) | Musique 37 % | −0,55, 0 |
-| Clair-Obscur | 69 s | 4,6 s | 2,9 s | −30,9 | 149 (74 : le double) | 85 | 4 (2) | Impacts 30 % | −0,55, 0 |
-| Cathédrale Laser | 73 s | 13,5 s | 2,9 s | −28,8 | **aucun** (118) | 0 | 5 (4) | Ambiance 38 % | −0,55, 0 |
-| La Traversée | 73 s | 6,6 s | 2,8 s | −28,9 | **126** (126) | 82 | 7 (5) | Musique 39 % | −0,55, 0 |
-| Pression Basse | 73 s | 10,2 s | 2,0 s | −27,5 | **136,5** (136) | 128 | 5 (1) | Musique 56 % | −0,55, 0 |
-| Nébuleuse | 69 s | 10,1 s | 2,3 s | −28,9 | **112** (112) | 93 | 8 (8) | Musique 54 % | −0,55, 0 |
-
-Aucune valeur non numérique dans les rendus, zéro erreur console, zéro requête réseau, pas de débordement en 390 × 844. Lecture en direct (Émergence, 4 s) : pouls tiré de l'analyse, classes lissées, sonie momentanée ≈ −33 LUFS avant nivellement. Clavier : trois voix simultanées. Captures : bloc-notes `lot7/p0/G/son-*.png`.
-
 ## Limites (à reprendre à l'étape suivante)
 
 - **Tempo** : Cathédrale Laser (arpège continu, grosse caisse noyée) reste sans tempo ; Clair-Obscur est lu au double (74 → 149) ; Émergence à 94 au lieu de 96 (2 %). Les classes restent des heuristiques (Clair-Obscur lu « Impacts »).
@@ -140,16 +119,11 @@ Aucune valeur non numérique dans les rendus, zéro erreur console, zéro requê
 - `sortie.js` sert aux feux d'artifice (détonations et musique du compositeur ensemble) : crête −0,55 dBFS, aucun échantillon écrêté, pour un marron, douze éclats et une musique à 0 dBFS (sans elle : +3,6 dBFS, 241 écrêtés).
 - `analyse-son.js` sert au compositeur (tempo, vrais temps, sections, attaques fortes, enveloppe ; résumé gardé avec la musique en IndexedDB).
 
-
 ## Ajouts (Abysses, étape P1)
 
 - **`sortie.js` : salle `sous-la-mer`** (`SORTIE_AUDIO.reponse(ctx, 'sous-la-mer')`, ou `salle: 'sous-la-mer'` dans les réglages). Trois champs nouveaux dans la description d'une salle, sans effet sur les autres : `predelai` (s, silence avant la traîne), `eclat` (clarté initiale du filtre de traîne, 0,9 par défaut), `chute` (vitesse à laquelle les aigus s'éteignent, fraction de la durée, 0,35 par défaut). Les quatre salles d'origine rendent exactement la même réponse qu'avant.
 - **`nappe.js`** (A9 du plan d'Abysses : la sonorisation de pilotage devient une brique) : `NAPPE.creer(contexte, { destination })` ; `n.regler({ profondeur 0..1, poussee 0..1,3, virage -1..1, note (Hz), creux 0..1, eau, niveau, grave })` à appeler à chaque dixième de seconde ; `n.noeuds`, `n.detruire()`. Constantes de temps, filtres et gains de l'hydrophone d'Abysses, qui l'emploie. Utile à Astéria (vol), Nimbus (vol dans les nuages), au sable (grondement). Mesure hors ligne (banc, 12 s, par la sortie à compresseur 50 et ajustement −3 dB) : crête −3,2 dBFS, aucun échantillon écrêté, −16,2 LUFS (profondeur 0,3, poussée 0,3).
 - Rappel : le son n'a pas été écouté.
-
-## Adoption de `sortie.js` dans les modules à son simple (vague 3)
-Lave, Feu, Astéria, Mycélium et Hérisson passent désormais par `SORTIE_AUDIO.creer(contexte, { reglages: { ajustement: -0.85 } }).entree` à la place de `destination`. Réglages neutres (égaliseur plat, pas d'écho, pas d'espace, compresseur à 0) : la chaîne ajoute seulement le limiteur à −1,5 dBFS et le plafond doux, qui n'agissent que sur les crêtes proches de 0 dBFS. **Le compresseur au repos rend +0,85 dB** (gain de rattrapage automatique du navigateur, mesuré sur sinus et bruit, 0,01 à 0,5 en amplitude) : `ajustement: -0.85` le compense exactement. Niveaux mesurés avant/après (crête et efficace en dBFS, 14 s de son, même scénario, sonde posée sur ce qui part vers `destination`) : lave −29,4 / −16,5 → −29,4 / −17,0 ; feu −30,6 / −18,9 → −30,5 / −18,8 ; Astéria −22,7 / −15,0 → −22,7 / −15,0 ; Mycélium −40,1 / −29,7 → −40,0 / −29,5 ; Hérisson −32,7 / −24,0 → −32,7 / −23,9. Écart ≤ 0,15 dB en efficace ; les crêtes bougent de ±0,5 dB d'une mesure à l'autre d'une même version (bruit tiré au hasard à chaque lancement). Le son n'a pas été écouté.
-
 
 ## `moteur-son.js` — le moteur commun (23/12, retour d'essai sur tablette)
 

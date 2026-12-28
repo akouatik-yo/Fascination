@@ -1,5 +1,7 @@
 # Le sable — notes de fusion (lot 3, puis lot 3 bis : l'Archipel suspendu, 08/12/2026)
 
+> Allégée le 28/12/2026 : historique, mesures d'époque et provenance détaillée dans `../../archives/notes/sable.md` (par recherche).
+
 Ouvrir `index.html` (scripts séparés) ou `sable-autonome.html` (un seul fichier, scripts en ligne, `</script` échappé en `<\/script`) directement en file:// : aucune étape de construction, aucun accès réseau, aucune police ; deux images embarquées en base64 depuis décembre 2026 (voir « Images générées (décembre 2026) »). JavaScript simple (pas de modules ES), dans cet ordre :
 
 | Fichier | Rôle | Taille |
@@ -18,41 +20,6 @@ Ouvrir `index.html` (scripts séparés) ou `sable-autonome.html` (un seul fichie
 | `sable-autonome.html` | tout ce qui précède dans un seul fichier | 522 Ko |
 
 Une seule bibliothèque tierce depuis le lot 6 : Astronomy Engine 2.1.19, pour le Soleil, la Lune et les planètes (MIT, `LICENCE-astronomy-engine-MIT.txt`, voir « Lot 6, apports d'Astéria » ; elle a remplacé SunCalc) ; aucune autre. Pour les essais : `window.__sable` (état, cases du champ, projection à l'écran) et un paramètre de diagnostic `?sans=terrain,halo,air,grains,relief,loin,ciel,compo,envoi,calcul` qui saute des passes pour mesurer leur coût ; `?scene=archipel` et `?lumiere=rasante|lune` ouvrent directement une scène ou une lumière. Crédits et provenance : `voyages/CREDITS.md`, section « Lot 3 — sable ».
-
-## Inventaire des quatre versions (avant fusion)
-
-Lu dans `App.tsx`, `sim/`, `render/`, `scenes/`, `interaction/` de chaque version. Toutes sont en React + three.js + Tailwind, construites par Vite en un seul fichier.
-
-| | v0 | v1 | v2 | v3 |
-|---|---|---|---|---|
-| Scène **Dunes** (couchant) | ✔ (la base) | ✔ | ✔ | ✔ |
-| Scène **Archipel** (nuit) | — | ✔ 9 terrasses dans le même champ | ✔ autre conception : 5 terrasses en champs séparés | ✔ celle de v1 |
-| Outils au doigt | glisser = déplacer le filet | idem | idem (dunes) ; aucun (archipel) | Sculpter (lent = sillon + digues, vif = balayage), Digue, Brèche, Filet ; bouton Avalanche/Cascade |
-| Retour au toucher | — | — | — | vibrations (sillon, balayage, digue, brèche) |
-| Commandes | pause, balade auto, vent (calme/brise/vent), débit (fin/moyen/généreux), infos/crédits, plein écran + Wake Lock, télécharger le HTML | + changer de scène | + changer de scène | + palette d'outils |
-
-**Simulation commune (v0, reprise par v1–v3)** : champ de hauteur 320 × 200 (cases de 4 cm du monde) sur un socle ; hystérésis de l'angle de talus (lâche vers 37° avec un désordre gelé de ±4° qui « respire » sur 97 et 23 s, s'arrête à 31°) ; coulée qui entraîne ses voisines dans la zone bistable ; pente isotrope (différences centrées) ; transport éolien de Werner (paquets, sauts de 4 cases, dépôt 0,6/0,4, ombres à 15°) ; corniche ; déflation gouvernée par le volume total ; apport d'amont si le paysage s'appauvrit ; sable qui sort par les bords ; couleur du filet sur un cycle de 7 min (couches) ; rides qui repoussent en quelques minutes, traces de coulée qui s'effacent (constante 75 s) ; grains : filet en grappes (1 500 grains/s), impacts (restitution 0,12–0,45, éjectas lents à 60°, dépôt 75 % à l'impact), coulées, saltation ; balade automatique ; enveloppe lente du débit (calmes) ; pré-roulage de 500 pas à l'ouverture.
-
-**Rendu commun** : maillage de 64 000 sommets déplacé par texture ; ombres douces par marche dans le champ (44 pas **par pixel**) ; ombre du filet ; rides éoliennes asymétriques procédurales ; stries de coulée ; micro-relief ; éclats de quartz qui se re-tirent quand la surface bouge ; minéraux sombres ; sable remanié plus sombre ; grains en points sphériques avec diffusion avant et flou de profondeur ; bokeh dans le ciel ; ACES, vignetage ; résolution adaptative.
-
-**En propre** :
-- **v1** : la scène Archipel dans le même champ (terrasses superelliptiques de 0,45 à 2,5 de haut, chacune sa teinte ; échancrure dans la corniche de la terrasse haute, par où passe un filet fin ; cône presque critique au départ), ciel étoilé, cône de projecteur, poussières en suspension, halo (UnrealBloomPass), falaises traitées une passe sur deux.
-- **v2** : un Archipel conçu autrement (5 terrasses « nid, passe, fil, grand, bassin », chacune son champ 90 × 60, débordements par les bords vides, grains qui passent d'une terrasse à l'autre, boucle fermée par un réservoir, trois lumières ponctuelles colorées, caméra en orbite lente, grains visibles surtout dans les faisceaux).
-- **v3** : `GestureController` (seuil 1,25 m/s du monde entre sillon et balayage, rayons 0,26–0,45, trait interpolé tous les 4 cm, lissage par perfect-freehand), sillon conservatif (le sable retiré monte en deux digues), digue compacte, balayage (gerbe de 12 à 38 grains, sable poussé de 8 à 24 cm vers l'aval, coulée forcée), brèche avec cascades en chaîne (temps de chute √(2h/g), trois étapes au plus, intensité décroissante), vibrations, anneau du curseur coloré par outil, 18 000 grains.
-
-## Ce qui vient d'où
-
-**Des quatre versions (arena.ai, sans licence : réécrit en JavaScript simple, rien de copié tel quel)** :
-- de **v0** : toute la physique du sable et ses nombres (voir l'inventaire), le pilote automatique, les idées de rendu (rides asymétriques, stries, micro-relief, éclats, minéraux, ombre du filet, diffusion avant des grains), les commandes ;
-- de **v1/v3** : l'Archipel (positions, hauteurs et teintes des neuf terrasses, échancrure, filet fin, cône presque critique), les poussières en suspension, le traitement des falaises une passe sur deux ;
-- de **v2** : l'idée des grains qui s'allument en traversant la lumière, et d'une lumière chaude venue d'en bas ; sa conception en champs séparés n'est **pas** reprise (un seul champ se prête aux gestes et à la brèche) ;
-- de **v3** : les quatre gestes, leurs nombres, la brèche et ses cascades, les vibrations, l'anneau du curseur, le bouton Avalanche/Cascade. Le lissage par perfect-freehand est remplacé par le filtre One Euro (voir plus bas).
-
-**De `briques/lave` (lot 1)** : le worker fabriqué depuis la source d'une fonction, avec repli dans la page par tranches de 8 ms ; le mélange des deux dernières images (le relief glisse de l'une à l'autre : sur un appareil lent, le sable ralentit au lieu de saccader) ; l'état chaud compressé (gzip + base64, `DecompressionStream`) ; le filtre One Euro sur le doigt ; la baisse de définition « tôt, au plus deux fois », désactivée sous automate ; les conventions de page (titre, sélecteur en pilule, panneau, bulle, mémoire des réglages sous `try`).
-
-**De `briques/feu` (lot 2)** : le halo en pyramide (Jimenez, moyenne de Karis, remontée en tente ; premier palier ramené ici à quatre lectures bilinéaires) ; les segments doux des étincelles, appliqués aux grains (profil gaussien ramené à zéro au bord, énergie étalée sur la traînée) ; le détecteur de souffle au micro (`Souffle`, recopié) ; l'architecture du son (nappes + bruitages, coupure quand l'onglet se cache) ; l'interface qui s'efface ; le Wake Lock ; le repli quand WebGL2 manque.
-
-**De Fascinations (`app-unique`, 7baeae4)** : de `s-sable3d.js`, l'idée du sable mouillé qui tient plus raide, sèche et s'effondre, et de son reflet ; le souffle qui fait voler les grains ; le froissement des coulées et le bourdon des dunes (réécrits) ; de `bruits.js`, le filtre de bruit rose de Paul Kellet ; de `fkgl.js`, le hachage sans sinus et le bruit de valeur. Leur rendu (jugé laid) n'est pas repris : `s-sable3d.js` marche 40 pas d'ombre par pixel, sans occlusion, sans air, sans grains filés, sans halo.
 
 ## Ce qui est écrit ici
 
@@ -77,29 +44,6 @@ Lu dans `App.tsx`, `sim/`, `render/`, `scenes/`, `interaction/` de chaque versio
 **Le son** : ruissellement granulaire qui suit le débit, coulée (bruit brun et froissement) qui suit la masse en mouvement, chant des dunes au-delà d'un seuil (bourdon vers 95 Hz qui vibre), vent en rafales, un bruitage par geste. Coupé par défaut ; il démarre sur un geste (case « Son »).
 
 **La page** : deux scènes (touches 1 et 2, flèches), six outils (Sculpter, Digue, Brèche — Archipel —, Mouiller, Souffler, Filet), bouton Avalanche/Cascade, micro dans l'outil Souffler ; réglages : vent (calme, brise, vent), filet (arrêt, fin, moyen, large), lumière des Dunes (couchant, rasante, lune), balade automatique, son, halo, poussière, flou de profondeur, éclats du quartz, pause, plein écran, nouveau paysage (relief neuf, sans état chaud). En portrait, la caméra regarde le champ dans sa longueur (la petite dimension du champ occupe la largeur de l'écran).
-
-## Mesures
-
-Mesuré dans Chromium sans tête avec **rendu GPU logiciel SwiftShader** (4 cœurs), `sable-autonome.html` en file://, densité de pixels 1, baisse automatique de définition désactivée sous automate ; images par seconde comptées par `requestAnimationFrame` pendant 4 s. Bancs dans le bloc-notes de la session (hors dépôt) : `lot3/outils/` (essais, cadence, tenue, repli, son, extensions, endurance sous Node, fabrication des états chauds, assemblage du fichier autonome) ; captures dans `lot3/captures/`.
-
-**Cadence** (mesuré) :
-
-| | 390 × 844 | 1280 × 800 |
-|---|---|---|
-| Dune vivante | 7,4 i/s (6,0 pendant les essais) | 3,7 i/s |
-| Archipel | 5,8 i/s (5,1) | 3,4 i/s |
-
-Où passe le temps à 1280 × 800 (Dunes, en sautant une passe à la fois) : terrain ~115 ms, halo ~27 ms, composition et présentation du canevas ~27 ms, le reste (relief, air, grains, ciel, désert, envois au GPU) ~100 ms. Ce qui a compté : tracer le champ de l'avant vers l'arrière (Archipel 1,8 → 3,6 i/s avec la sortie anticipée dans la brume ; Dunes 2,6 → 3,9) ; ce qui n'a presque rien changé : remplacer les bruits calculés par une texture, compiler une variante par scène. Ces chiffres classent les scènes entre elles et avec les lots 1 et 2 (lave 2,4–12,7 i/s, feu 5,2–12,8 i/s sur le même banc) ; ils ne disent rien d'une tablette.
-
-**Simulation** (mesuré) : 2,7 à 3,6 ms par pas de 1/60 s sous Node (un cœur), ~5 ms avec la reptation ; dans le navigateur, le worker suit le temps réel (300 s de sable pour 300 s réelles) ; il envoie au plus trois images d'avance et la page n'en envoie qu'une au GPU par image affichée.
-
-**Gestes** (mesuré, doigt simulé par événements tactiles à 390 × 844, souris à 1280 × 800, par les vrais boutons ; effet lu dans le dernier champ reçu, sommes de hauteurs sur le trait) : sillon, le centre baisse (−0,34) et les digues montent (+0,72) ; balayage, une gerbe et +20 à +250 déclenchements ; digue, +0,6 à +2,3 le long du trait (+0,97 sur une terrasse de l'Archipel) ; mouiller, humidité 0 → 0,98–1,00 ; souffler, la surface baisse sous le geste (−0,03 à −0,17) et 300 à 600 grains se lèvent ; filet, le point de chute va où le doigt l'emmène ; brèche, la terrasse perd du sable (−0,09 à −0,18) et +70 à +440 déclenchements en cascade ; boutons Avalanche et Cascade, +3 à +98 déclenchements. Certaines mesures dépendent du lieu choisi (un sillon tracé sur une pente fait aussi couler ses bords) : chaque geste a donné un effet du bon signe au moins aux deux tailles ou dans un essai ciblé.
-
-**Tenue** (mesuré) : sous Node, 20 min de sable : volume entre 16,0 et 18,2 (cible 18,3), avalanches dans chaque fenêtre de 30 s, relief qui change dans chaque fenêtre ; Archipel 12 min : volume entre 2,7 et 3,6 (avant les colonnes) puis, dans le navigateur, 1,2 à 1,8 sur 4 min (cible 1,74), des milliers de déclenchements ; Dunes dans le navigateur, 5 min depuis l'état chaud : volume entre 15,0 et 15,7 (cible 16,6), +426 déclenchements, aucune erreur. Le paysage ne se vide ni ne sature.
-
-**Page** (mesuré, aux deux tailles) : aucune erreur console, aucune requête réseau (le seul message est l'avertissement « GPU stall due to ReadPixels » du pilote, déjà présent aux lots 1 et 2) ; worker actif ; pause : le temps du sable s'arrête ; onglet caché : le temps reste figé et repart au retour ; filet « arrêt » : plus de grains émis ; son : actif sans erreur ; micro : aucune demande avant le geste, une seule au toucher, message clair sans périphérique (cas du banc) ; sans WebGL2 : vue de dessus en canevas 2D, sillon mesuré, aucune erreur ; sans `EXT_color_buffer_float` : même repli ; sans `OES_texture_float_linear` : le relief s'interpole à la main, rendu identique à l'œil ; sans worker : la simulation tourne dans la page.
-
-**Supposé, non mesuré** : la tenue et la fluidité sur une vraie tablette. SwiftShader calcule tout sur le processeur ; une carte graphique de tablette est d'un à deux ordres de grandeur plus rapide sur ces passes, mais la définition y est aussi plus grande (densité de pixels plafonnée à 1,6). Le son n'a pas été écouté (banc sans sortie audio) ; les vibrations ne sont pas vérifiables sous automate.
 
 ## Ce qui reste fragile
 
@@ -163,23 +107,6 @@ Grincement du loquet et de l'anse (une dent de scie hachée à 25–60 Hz, comme
 | Grains | 1,6·10⁻⁵ m³ par grain de rideau ; filet ~950 grains/s ; pluie 420 gouttes/s au niveau 1 |
 | Vitrine | 256 × 106 cases ; vidange 6,8 cases/s × enveloppe × niveau ; marche des vides : 11 % à gauche, 11 % à droite par rang |
 
-### Mesures
-
-Mesuré sous Node (un cœur), bancs dans le bloc-notes (`lot3bis/outils/` : `endu.js`, `mouille.js`, `bassin.js`, `chaud.js`), et dans Chromium sans tête avec rendu GPU logiciel **SwiftShader**, comme au lot 3 (`gestes.js`, `tenue.js`, `cadence.js`, `sequence.js`, `repli.js`).
-
-- **Basculements** (Node, 10 min, trois graines, pluie automatique) : 27, 29 et 32 basculements, soit un toutes les 18 à 21 s ; en comptant une chaîne comme un seul épisode, un épisode toutes les ~30 à 35 s (premier intervalle maximal 84 à 137 s, minimal 1 s à l'intérieur d'une chaîne) ; tous les plateaux basculent (par plateau : 10–11, 4, 2–4, 4–7, 1–7) ; chaînes de 3 à 5 plateaux ; P0, sous le filet, reste penché ~22 % du temps, les autres 2 à 7 %.
-- **Eau** (Node, `mouille.js`) : sous l'averse, pentes humides de 62 à 70° contre 29 à 37° au sec ; jusqu'à 106 cases humides tenues à plus de 50°, des tours de 25 à 39 cm d'épaisseur qui montent et s'écroulent plusieurs fois en 3 minutes (le nombre de cases raides passe de 106 à 43, à 0, puis 51…) ; la pluie arrêtée, tout est retombé en 45 s.
-- **Bassin et boucle** (Node) : niveau de la vitrine entre 47 et 52 % sur 10 min ; bilan exact du sable (plateaux, eau chargée, vitrine, réserve, transit, grains en vol) : 0,4 % d'écart en 6 min ; ce qui tombe dans la brume (débord par-dessus les murets) : 0,5 à 0,6 m³ en 10 min contre 0,65 à 0,84 m³ dans la vitrine.
-- **Simulation** : 1,0 à 1,9 ms par pas de 1/60 s sous Node (le noyau des Dunes : 2,7 à 5 ms).
-- **Cadence** (SwiftShader, `sable-autonome.html`, rAF sur 4 s) : Archipel 10,5 i/s à 390 × 844 et 5,1 i/s à 1280 × 800 (l'ancien Archipel : 5,8 et 3,4) ; Dunes, inchangées, 8,9 et 4,1 i/s le même jour. À 1280 × 800, la scène elle-même coûte ~45 ms ; le reste est la composition et la présentation du canevas (en sautant la composition : 60 i/s).
-- **Tenue dans le navigateur** (390 × 844, 5 min réelles depuis l'état chaud, pluie automatique) : 14 basculements, tous les plateaux (6, 2, 2, 2, 2), chaînes jusqu'à 3, vitrine entre 60 et 63 %, réserve entre 0,09 et 0,23 m³, 2 600 à 4 900 grains, 10 i/s du début à la fin, aucune erreur, aucune requête. Captures `lot3bis/captures/tenue390-*.png`. Séquences d'un basculement naturel (`bascule.js`) : en portrait P0 → P2 → P4 (trois plateaux, le dernier verse dans la vitrine), en paysage P0 → P1.
-- **Démarrage** : l'état chaud est pris à l'instant le plus tendu (deux plateaux au-delà de 85 % de leur seuil) : le premier basculement arrive dans les premières secondes.
-- **Dunes intactes** : même banc qu'au lot 3 sur le fichier autonome (sillon, balayage, digue, mouiller, souffler, filet, avalanche, pause, onglet caché) : mêmes effets, aucune erreur ; capture identique à celle d'avant les changements (`lot3bis/captures/dunes-avant-apres.png`).
-- **Gestes** (événements tactiles à 390 × 844, souris à 1280 × 800, par les vrais boutons) : pousser, le plateau plonge à −10/−11° puis, tendu, bascule ; glisser le fait balancer (18 px à l'écran en portrait) ; arroser, le nuage va où le doigt l'emmène (−0,85 → 1,50 pour 1,5 visé) et la pluie passe de 0,55 à 1,05–1,20 ; filet, 0,61 → −0,45 pour −0,45 visé ; mouiller, humidité 0,15 → 0,97–0,98 ; sculpter, le sable baisse sous le trait en portrait (paysage : une cascade arrivait pendant le geste, la somme a monté) ; souffler, des grains se lèvent ; bouton Basculer, +1 basculement ; réglage de la pluie suivi ; aller-retour Dunes ↔ Archipel sans erreur.
-- **Repli** : sans WebGL2, l'Archipel vu de côté en canevas 2D (plateaux inclinés avec le profil de leur sable, chaînes, quilles, vitrine, grains), sans erreur ; sans worker, la simulation tourne dans la page, sans erreur.
-
-**Supposé, non mesuré** : la fluidité sur une vraie tablette (même remarque qu'au lot 3 : SwiftShader calcule tout sur le processeur) ; le son à l'oreille.
-
 ### Fragilités
 
 - **Les réglages sont serrés** : seuil, quille, capacité, prise du loquet, débit de vidange et du filet se répondent ; ils ont été choisis par mesures sous Node sur 10 à 20 minutes et trois graines, pas sur des heures. Un plateau du haut trop arrosé peut rester penché une dizaine de secondes (sable mouillé collé, jusqu'à ce qu'il tremble) ; un plateau qui reçoit des cascades bien centrées (P1) s'alourdit longtemps puis lâche gros, rarement.
@@ -189,89 +116,13 @@ Mesuré sous Node (un cœur), bancs dans le bloc-notes (`lot3bis/outils/` : `end
 - **L'état chaud** ne garde ni les grains en vol ni le sable en transit (quelques centièmes de m³) ; il est à recalculer si `sable-suspendu.js` change de format (`lot3bis/outils/chaud.js`).
 - Les crochets de mesure (`M.debug`, `bilan()`) restent dans le noyau, inactifs hors des bancs.
 
-## Pour l'adapter plus tard à Fascinations (non fait dans ce lot)
-
-`SABLE.creer(hôte, réglages)` rend `{ pointeur(phase, x, y), regler(o), action(nom), detruire() }`. Une machine ferait : `make(env)` → un `<div>` de la taille de `env.w × env.h` comme hôte ; `down/move/up` → `pointeur('bas'|'bouge'|'haut', x, y)` avec `regler({ outil: env.tool })` ; `ui()` → `regler(...)` ; `dispose()` → `detruire()`. Mieux : remplacer halo et ACES par `FKR.cabine`, brancher `FKR.veille`, et porter dans `s-sable3d.js` les briques qui lui manquent (relief à la définition du champ, air, grains filés, désert lointain, gestes, état chaud) plutôt que d'ajouter une machine de plus — voir `voyages/BRIQUES.md`, lot 3.
-
-## Retouches du lot rapide (17/12/2026)
-
-Sources : `sable-page.js`, `sable-moteur.js`, `sable-noyau.js`, `sable-suspendu.js`, `sable-glsl.js`, `sable-suspendu-rendu.js` ; `sable-autonome.html` reconstruit. (Le Wake Lock y était déjà.)
-
-- **Gestes plus fins** : `sable-page.js` donne à `m.pointeur(phase, x, y, ex)` les points groupés du navigateur (`getCoalescedEvents()`, `ex.avant`) et, seulement pour l'anneau du curseur affiché, le dernier point prévu (`getPredictedEvents()`, `ex.predit`). Le moteur passe les points groupés dans le filtre One Euro, dans l'ordre et à leur heure, avant le point d'arrivée, puis les envoie avec le geste (`chemin`). Dans les Dunes, `trait()` (`sable-noyau.js`) suit alors ce chemin au lieu de couper en ligne droite (sillon lent, digue, brèche : mêmes pas de 4 cm, même plafond de 12 points par évènement) ; dans l'Archipel, le sillon lent du `sculpter` fait de même dans le repère du plateau (`sable-suspendu.js`). Les outils qui n'agissent qu'une fois par évènement (balayage, souffle, mouiller) ne reçoivent rien de plus : **leur intensité ne dépend donc pas du nombre de points reçus** (seuils, outils et sens inchangés). Le point prévu ne déplace que le curseur, d'au plus 0,5 m. Sans ces méthodes : exactement l'ancien chemin.
-- **Hachage PCG** (`sable-glsl.js`, partagé avec `sable-suspendu-rendu.js`) : `hash12` et `hash13` remplacés par `alea` et `alea3` (PCG, Jarzynski et Olano 2020, comme `fkgl.js`). `precision highp int` y était déjà. Grain du sable, éclats, bruit des nuages : de même nature (bruit de haute fréquence mesuré 1,29 → 1,37 en bas des Dunes à 390 × 844) ; seul le tirage change.
-- **Laissé tel quel** : ACES (Narkowicz) en fin d'image ; pas de courbes CIE dans cette brique.
-
 ## Lot 5, apports de Nimbus (17/12/2026)
 
 Trois apports ciblés tirés de l'analyse de Nimbus (liste A, rangs A1 à A3). Sources : `sable-glsl.js`, `sable-moteur.js`, `sable-page.js`, `index.html` ; nouveaux : `suncalc-2.1.4.js` et `ciel-reel.js` (chargés en premier par `index.html`), `LICENCE-suncalc-BSD-2.txt` ; `sable-autonome.html` reconstruit (le script d'assemblage du lot 3 redonne octet pour octet le fichier d'avant).
 
-### A1 — Soleil et Lune réels (SunCalc 2.1.4, remplacé au lot 6 par Astronomy Engine : voir « Lot 6, apports d'Astéria »)
-
-**Licence de SunCalc, vérifiée dans le paquet** (`npm pack suncalc@2.1.4`, version publiée le 10/11/2026, vérifiée le 17/12/2026) : le `package.json` du paquet ne porte **pas** de champ `license` ; le fichier `LICENSE` du paquet commence par la ligne « Copyright (c) 2026, Volodymyr Agafonkin » suivie de « All rights reserved. », puis reprend le texte BSD 2 clauses (conserver l'avis dans le code source redistribué, le reproduire dans la documentation en cas de redistribution binaire, exclusion de garantie « THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" … »). Le texte complet est dans `LICENCE-suncalc-BSD-2.txt` et en tête de `suncalc-2.1.4.js` (donc aussi dans le fichier autonome), et un avis figure dans le panneau d'informations de la page.
-
-**Changements d'unités de SunCalc 1.9 → 2.x** (README et notes de la 2.0 lus avant d'écrire une ligne) : les angles sont en **degrés** (radians en 1.9) ; l'azimut est compté **depuis le nord, dans le sens des aiguilles d'une montre** (depuis le sud, vers l'ouest en 1.9) ; la hauteur est **apparente** (réfraction comprise) ; `getMoonIllumination` donne `fraction`, `phase`, `angle` (angle de position du bord éclairé, vers l'est depuis le nord) et `waxing` ; `getMoonPosition` ajoute `parallacticAngle` (le bord éclairé, vu du sol, est à `angle` − `parallacticAngle` du zénith, dans le sens antihoraire). `getTimes` et `getMoonTimes` prennent un `utcOffset` facultatif (jour calendaire local) : on passe celui de l'appareil. Contrôle : le 17/12/2026 à 19 h (heure de Paris), SunCalc donne un premier quartier (fraction 0,55, phase 0,267) à 46° au sud, éclairé du côté ouest, ce qui est bien le ciel de ce soir-là.
-
-**Ce qui est fait.** `ciel-reel.js` (identique à celui d'`artifice`) donne Soleil et Lune pour l'instant de l'appareil (ou `?date=…`) et le **centre de la France** (46,6° N, 2,0° E ; la position de la personne n'est jamais demandée).
-- **Dunes, Lumière « à l'heure »** (nouveau 4ᵉ choix, **choix par défaut** ; `couchant`, `rasante` et `lune` restent tels quels) : la direction, l'éclat, les couleurs du ciel et la brume suivent le Soleil du moment (hauteur, azimut) ; le crépuscule glisse vers la nuit entre −9° et −3° de hauteur du Soleil ; la nuit, la Lune (si elle est levée) éclaire comme l'ancien préréglage `lune`, à l'éclat de sa phase. Le sous-titre dit « sous la lune » la nuit et « en plein jour » au-dessus de 14°.
-- **Archipel, La Lune « réelle »** (nouveau réglage, par défaut ; « d'origine » rend l'image d'avant) : la Lune est **dessinée dans le ciel** avec sa vraie phase (terminateur, mers, lumière cendrée, halo, face tournée de l'angle parallactique) quand elle est levée ; l'éclat de la lumière sur les plateaux suit la phase (55 à 100 % de l'éclat d'origine ; 70 % si elle est couchée, pour que la scène reste lisible). Avant, la Lune de l'Archipel était derrière la caméra, jamais visible.
-- Une note sous le réglage dit ce que montre le ciel (régime, hauteur et direction du Soleil, phase et position de la Lune, lever si elle est couchée).
-
-**Arbitrages beau / réel** (le beau prime) :
-- **Hauteur du Soleil compressée dans [3°, 25°]** (`3 + 22 (1 − e^(−h/22°))`) : un midi de juillet à 62° donnerait un sol plat sans ombre ; ici il garde les ombres longues de la rasante. Sous l'horizon le Soleil descend vers 0,5° pendant le crépuscule, puis c'est la nuit.
-- **Azimut replié** : de −39° (soleil du soir, à gauche, comme l'ancien couchant) à +39° (soleil du matin, à droite), droit devant à midi (`39° × borné((180° − azimut)/60°)`), jamais derrière la caméra. Le ciel n'est pas dans le cadre des Dunes (la caméra regarde le sol, l'horizon est en haut de l'image) : seuls comptent l'ombre, la couleur et l'éclat. Aucun saut à midi (la fonction est continue).
-- **Couleurs** : du couchant (soleil bas) à la rasante (soleil plus haut), sans « midi blanc » inventé : les deux préréglages existent déjà et sont beaux.
-- **Nuit** : Lune levée → hauteur dans [10°, 30°] et éclat de `0,35 + 0,65 × fraction`, atténué près de l'horizon ; **Lune couchée** → le préréglage `lune` d'origine à moitié d'éclat (lumière d'étoiles) : **la scène reste lisible** (capture du 9/12, nouvelle Lune) ; la nouvelle Lune garde 35 % de l'éclat.
-- **Archipel** : la direction de la lumière du décor **n'est pas** celle de la Lune réelle ; la Lune dessinée est placée à l'écran (azimut replié, hauteur compressée au-dessus de l'horizon de l'image ; elle suit le cadre, la caméra ne faisant que dériver doucement autour de la pile : une Lune tenue fixe dans le monde sauterait à chaque recalcul), la lumière garde la direction qui montre le mieux les plateaux (avant gauche). Disque de 1,7° de rayon (le vrai serait trois fois plus petit).
-- **Écarté** : un disque solaire dans les Dunes (jamais dans le cadre) ; l'orientation réelle de la caméra ; la parallaxe au-delà de ce que donne SunCalc.
-
-### A2 — Photo sans les commandes
-
-- **Photo sans les commandes (A2).** Un bouton « appareil photo » est posé **immédiatement avant le bouton Réglages** dans les quatre briques (même icône, même info-bulle « Photo : enregistrer la scène seule, sans les commandes (P) ») et la touche **P** fait la même chose (sans Ctrl ni Cmd). L'image est le canevas de la scène seul : les commandes sont des éléments HTML posés par-dessus, elles n'y sont jamais. La copie est prise **dans la même tâche que le dessin** (le tampon WebGL n'est pas gardé), à la définition du canevas affiché (celle que l'appareil a retenue : densité de pixels plafonnée, baisse automatique de définition comprise). Fichier PNG nommé `voyages-<brique>-<scène>-AAAA-MM-JJ-HHhMM.png` (date et heure de l'appareil, aucune donnée personnelle) par un lien `download` ; message « Image enregistrée » dans la bulle de la page. En pause, la scène est redessinée à l'état courant avant la copie. Comparé à Nimbus : même idée (copie du canevas du ciel et de sa couche d'effets, PNG nommé lieu-date-heure) ; le double toucher de Nimbus qui masque l'interface n'est pas repris, parce que le toucher sert ici aux gestes (les commandes s'effacent déjà seules après quelques secondes de calme). Ici : `SABLE.creer(...).photo()` (promesse, résolue dans `image()` juste après `dessiner`), `bPhoto` dans la pilule de droite ; l'anneau de l'outil est effacé le temps de l'image ; le nom dit la scène (`dunes`, `archipel`). Le `max-width` du titre est resserré pour laisser la place du bouton à 390 px.
-
-### A3 — Phase à deux lobes pour la poussière et la brume : **écartée**
-
-**Essai** : la poussière éclairée (`FS_AIR`) et le voile de perspective aérienne (`voile`) utilisent un Henyey-Greenstein simple (g = 0,72). J'ai remplacé la phase par celle de Nimbus (lobes 0,76 et −0,26 plus un second couple, `p / (p + 0,25)`, d'après `lightest/clouds`, MIT) derrière un uniforme, et comparé **le même instant figé** à trois réglages (avant ; échelle 1 ; échelle 2) avec la poussière à 160 %, au couchant réel à contre-jour (16 h 30) et en lumière rasante (`cmp-ph1.png` et `cmp-ph2.png` du bloc-notes du lot 5). **Résultat** : à contre-jour le lobe avant (0,76 contre 0,72) est quasi identique, et le lobe arrière ne sert qu'avec le Soleil du côté de l'œil, que le cadrage évite ; à l'échelle 1 le lointain devient plus gris et perd le dégradé chaud de l'horizon, à l'échelle 2 un voile blanchâtre couvre tout. Pas visiblement meilleur : **non intégré**, code retiré (`sable-glsl.js` n'a plus que le disque de lune et sa lumière).
-
-### Vérification
-
-`verif.js` (Dunes et Archipel, 390 × 844 et 1280 × 800, photo en marche et en pause) : **zéro erreur console, zéro requête réseau**. Instants essayés : 17/12 à 16 h 30 (couchant), à 12 h, à 8 h 45 (matin) et à 19 h 30 (nuit, premier quartier) ; 9/12 à 20 h (nouvelle Lune couchée) ; 14/07 à 13 h (plein été) ; Archipel les 17/12 (46°), 24/12 (12°, presque pleine) et 9/12 (couchée), en paysage et en portrait. Poids : +35 Ko au fichier autonome (538 603 → 573 985 octets). Les Dunes en `couchant`, `rasante` ou `lune` restent comme avant. **Supposé, non mesuré** : la fluidité sur tablette ; l'orientation de la face lunaire dans l'hémisphère sud.
-
-## Images générées (décembre 2026)
-
-Sources : `sable-images.js` (nouveau, chargé avant `sable-glsl.js` par `index.html`), `sable-glsl.js`, `sable-suspendu-rendu.js`, `sable-moteur.js` ; `sable-autonome.html` reconstruit (script d'assemblage du lot 3). Images faites avec l'outil de génération d'images d'OpenAI (voir `voyages/IMAGES-GENEREES.md`), regardées une à une, puis retravaillées hors du dépôt (scripts du bloc-notes `images-sable-artifice/outils/`).
-
-**Ce qui change (Archipel suspendu seulement)**
-- **La mer de nuages** (`mer`) : une vue de haut d'une mer de nuages sous la lune, horizon au tiers de l'image, trouées à lueur orangée. Elle remplace le bruit de la brume **au fond seulement** (`merFond`, appelée par `ciel(d, true)` : le ciel dessiné derrière tout, et les flaques) : l'azimut est porté en largeur (≈ 162° par largeur, en miroir au-delà), la hauteur sous l'horizon en hauteur ; elle dérive très lentement ; teintée par la couleur de la lumière (`uSunCol`) et un peu de la lueur de l'abîme (`uGlow`). Les reflets sur le bronze et le voile de distance gardent la brume calculée (avec l'image partout : −20 % d'images par seconde). La Lune réelle, les étoiles et le ciel restent calculés.
-- **Le bronze patiné** (`bronze`) : une plaque de bronze au vert-de-gris, rendue raccordable (mélange avec sa copie décalée d'une demi-taille), projetée sur trois plans (`bronzeTex`, une plaque ≈ 0,7 m) pour le mât, les bras, le cadre de la vitrine et les flancs des plateaux, et en plan pour leur fond sous le sable ; la rugosité suit la clarté de la plaque. La quille polie, le fer des chaînes, le sable, les strates de la vitrine, l'eau et les grains restent calculés.
-- `uMerK` et `uBronzeK` valent 0 tant que l'image n'est pas décodée : on retrouve le rendu d'avant.
-
-**Écartées ou laissées en temps réel**
-- **Les Dunes, ciel et horizon** : pas d'image. Le ciel n'est presque jamais dans le cadre et la lumière suit quatre régimes (à l'heure, couchant, rasante, lune) : un horizon photographié serait faux trois fois sur quatre. Une première carte de hauteurs d'erg n'était qu'un réseau de lignes claires sur fond noir (pas un relief) : **écartée** (voir plus bas la seconde, intégrée).
-- **Les strates de la vitrine** et le sable des plateaux : simulés et vivants, gardés.
-
-**Le relief du désert lointain des Dunes** (`erg`, ajouté le même jour, seconde demande) : une carte de hauteurs d'une mer de dunes transverses (pente douce au vent, face d'avalanche courte), en gris, floutée (4 px), ramenée à 512 × 512, WebP 12 Ko. Elle n'est pas rendue raccordable : le mélange avec sa copie décalée doublait les crêtes ; elle couvre 110 m (en miroir au-delà, vers les bords et l'horizon). Elle remplace les cordons calculés dans `loin()` (le maillage du désert lointain, lu dans le nuanceur de sommets ; `uErgK` = 0 tant qu'elle n'est pas décodée), durcie (puissance 1,5, × 2,4) pour que les crêtes se lisent de loin ; l'éclairage reste calculé, donc juste aux quatre lumières. Les quelques crêtes enroulées « en vague » de l'image sont adoucies par le flou et, à cette distance, ne se voient pas. Gain : de longs corps de dunes à faces d'avalanche au lieu des cordons en dents de scie répétées (très visibles sous la lune). Planches : bloc-notes `images-sable-artifice/captures/planche-erg-1280.jpg` et `planche-erg-390.jpg`. Vérifié aux deux tailles, quatre lumières (`?date=2026-12-17T16:30:00+01:00` pour « à l'heure ») : zéro erreur, zéro requête ; cadence des Dunes (390 × 844, au couchant) 7,2–7,3 avant, 6,8–6,9 après (une lecture de texture par sommet, cinq sommets par point).
-
-**Poids** : `sable-autonome.html` 573 835 → 676 802 octets (+103 Ko, +18 %) ; puis, avec le relief de l'erg (et sur la base enrichie entre-temps par Astronomy Engine), 828 859 → 845 835 octets (+17 Ko).
-
-**Vérifié** (Chromium sans tête, SwiftShader, 390 × 844 et 1280 × 800, autonome et `index.html`) : Dunes (couchant, lune) et Archipel, zéro erreur console, zéro requête réseau ; les Dunes sont inchangées (écart moyen 1,7 à 3,7 niveaux sur 255 entre deux captures : l'animation). Cadence de l'Archipel (390 × 844, passages alternés) : 6,8–6,9 avant, 6,2–6,8 après. Captures et planches : bloc-notes `images-sable-artifice/captures/`. **Supposé, non mesuré** : la fluidité sur tablette.
-
 ## Lot 6, apports d'Astéria (17/12/2026)
 
 Sources touchées : `sable-glsl.js`, `sable-moteur.js`, `ciel-reel.js` (réécrit, identique à celui d'`artifice`), `index.html` ; nouveaux : `astronomy.min.js` (Astronomy Engine 2.1.19, MIT), `lune-carte.js` (carte de la Lune), `LICENCE-astronomy-engine-MIT.txt` ; retirés : `suncalc-2.1.4.js`, `LICENCE-suncalc-BSD-2.txt`. `sable-autonome.html` reconstruit (script d'assemblage du lot 3).
-
-### A1 — Astronomy Engine à la place de SunCalc, et les planètes
-- **Une seule bibliothèque d'éphémérides** (détail, écarts mesurés et interface : `artifice/NOTES.md`, « Lot 6, apports d'Astéria »). Le Soleil et la Lune des **Dunes** (lumière « à l'heure ») et la Lune de l'**Archipel** viennent d'Astronomy Engine : écart avec SunCalc ≤ 0,014° dès 1° de hauteur, phase identique à 3 × 10⁻⁵ près. Les Dunes en `couchant`, `rasante` et `lune` restent comme avant. L'avis de SunCalc et son fichier de licence sont retirés ; la page cite Astronomy Engine (MIT).
-- **Planètes dans l'Archipel** : Mercure, Vénus, Mars, Jupiter, Saturne, placées comme la Lune (azimut replié, hauteur compressée dans le ciel du cadre, qui suit la caméra qui dérive), en **points fixes et nets** (ni scintillement ni aigrettes) à la teinte de chacune, plus vifs que les étoiles de l'Archipel sans crier (éclat compressé d'après la magnitude : Vénus 1,9 contre 1,6 pour les plus brillantes étoiles), ternis près de l'horizon ; jamais sur le disque de la Lune (repoussées à 3,4 rayons). Le réglage « La Lune et les planètes : réelle / d'origine » les montre ou les retire.
-- **Dunes la nuit : pas de planète dessinée.** Le ciel n'est pas dans le cadre des Dunes (la caméra regarde le sol ; en haut de l'image il ne reste qu'une bande de brume de quelques degrés, sans étoiles) : y poser Vénus ou Jupiter serait un point dans la poussière, à la hauteur de l'horizon. Les Dunes ne gagnent donc que la bibliothèque unique, et une Lune de la nuit calculée par Astronomy Engine.
-
-### A2 — Lune aux vraies mers
-- La Lune de l'Archipel lit la **carte réelle** `lune-carte.js` (512 × 256, niveaux de gris, mipmaps) au lieu des neuf taches gaussiennes. La matrice qui passe de l'écran (x à droite, y vers le zénith, z vers l'œil) au repère lunaire vient du pôle et du méridien d'origine IAU d'Astronomy Engine (libration et axe exacts) ; la direction du Soleil dans ce repère donne la phase et le bord éclairé (plus d'angle parallactique). Albédo `0,1 + 1,05 t^1,25`.
-- Crédit, mot pour mot : « Cartes des planètes, de la Lune et du Soleil • Solar System Scope, CC BY 4.0 • https://www.solarsystemscope.com/textures/ » ; carte dérivée (réduite, niveaux de gris), ce que dit la page.
-
-### Poids et vérification
-- `sable-autonome.html` : **676 802 → 828 859 octets (+152 Ko)** : Astronomy Engine +116 Ko, carte de la Lune +47 Ko, code +3 Ko, moins SunCalc (19 Ko).
-- Chromium sans tête (SwiftShader), fichier autonome, 390 × 844 et 1280 × 800 : Dunes et Archipel avec `?date=2028-03-28T22:30:00+02:00` (Vénus, Jupiter, croissant) : **zéro erreur ou avertissement console, zéro requête réseau**. Captures avant / après : `apports-asteria/captures/` du bloc-notes (hors dépôt).
-- Non vérifié : la cadence sur tablette ; l'orientation de la face lunaire dans l'hémisphère sud.
 
 ## Plan croisé, vagues 2 et 3 (20/12/2026) : le ciel de Nimbus, la sortie son commune, le juge de qualité commun
 
@@ -292,9 +143,6 @@ Sources touchées : `sable-glsl.js`, `sable-moteur.js`, `sable-son.js`, `sable-p
 
 ### Qualité (vague 3)
 - Le juge d'origine (baisse tôt, au plus deux fois, jamais de remontée) est remplacé par `QUALITE` (baisse **et** remonte, mémoire par appareil). Niveaux du sable : définition 1 (beau), 0,8 (normal), 0,64 (éco), puis la brique baisse encore jusqu'à ×0,8. Départ prudent sur téléphone (normal). Sous automate, pas de jugement (`?qualite=essai` le force) : vu descendre de normal à éco puis ×0,8 sous SwiftShader (11 i/s).
-
-### Vérifié
-- Chromium sans tête (SwiftShader), autonome, 390 × 844 et 1280 × 800 : Dunes aux quatre lumières (`?date=2026-12-20T09:25`, `12:45`, `16:45`, `21:30`), les trois préréglages, Archipel, réglages, photo, geste : 0 erreur, 0 requête réseau ; perte de contexte forcée puis retour : le ciel revient.
 
 ## Réserves de livraison (23/12/2026) : bronze de l'Archipel, midi et nuit des Dunes
 

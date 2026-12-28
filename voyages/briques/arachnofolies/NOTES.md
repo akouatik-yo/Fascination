@@ -1,5 +1,7 @@
 # Arachnofolies — notes du module (18/12/2026)
 
+> Allégée le 28/12/2026 : historique, mesures d'époque et provenance détaillée dans `../../archives/notes/arachnofolies.md` (par recherche).
+
 > Ménage du 28/12/2026 : les bancs, preuves et démonstrations assemblées cités ci-dessous ont été retirés ; `git show 68304dd:voyages/briques/arachnofolies/<fichier>` les rend.
 
 Arachnofolies est le simulateur de toiles d'araignée issu des duels arena.ai (module reçu sous un autre titre), fusionné, refait et complété : treize scènes jouables, un atlas de fiches pédagogiques, une harpe de rosée, une écoute au moyeu, un songe, un voyage. Une seule page, un seul moteur, une seule interface. Les notes détaillées de chaque partie sont dans `NOTES-T.md` (moteur, toile orbiculaire, rosée), `NOTES-N.md` (nappes et terriers), `NOTES-E.md` (espèces et songe), `NOTES-I.md` (interface, fiches, harpe, écoute, références) ; ce fichier est la synthèse et le mode d'emploi de l'assemblage, de l'image et du son.
@@ -56,15 +58,6 @@ Sobre et doux par construction (bruits filtrés très bas, oiseaux à peine perc
 ## Lumière commune (Nimbus) : non adoptée
 
 `nimbus/nimbus-lumiere.js` rend un dessin 2D en deux calques (matière, émission) par un contexte double, avec halo en pyramide, persistance, lumière portée et tirage AgX. Ici les trois rendus ont déjà leur lumière : la soie et la rosée du moteur (WebGL : couverture sous le pixel, éclat de cylindre, diffusion vers l'avant en contre-jour, lentille de la goutte qui relit la scène), les nappes et terriers de N (même principe en 2D, rosée réfractive), les scènes d'E. L'adopter demanderait de réécrire leur sortie sur les deux calques, avec le risque de perdre ce qui est beau (aube, contre-jour, tiges, chantier en 8 étapes, Iris) ; l'essai n'a donc pas été poussé jusqu'au bout et rien n'est branché (`ARI.lumiere` reste nul). Si un lot ultérieur veut l'unifier, le seul point d'entrée raisonnable est la sortie finale de la scène orbiculaire (le moteur écrit déjà un canevas d'avant-plan et un canevas de soie qu'on pourrait confier à `LUMIERE.creer` en mode « ciel »).
-
-### Comparaison faite le 23/12
-
-Quatre scènes (épeire, linyphie, argyronète, Deinopis) passées par la brique `tirage` sur l'image finie : « develop » de Nimbus délave les scènes de jour (soie blanche au lieu de dorée, brume plate, eau laiteuse) et ne change presque rien la nuit ; « épaule » avec halo brûle la rosée et la nappe. La lumière propre au module est gardée. Limite de l'essai : l'image est déjà en 8 bits, sans calque d'émission séparé.
-
-## Vérifications (18/12, Chromium sans tête, rendu logiciel : la cadence est indicative)
-
-- 390 × 844 : accueil, les treize scènes en contemplation, chantier / écoute / harpe des orbes, songe, fiches, réglages, voyage (six tableaux enchaînés par « Suivant »), araignées masquées (onze scènes) ; 1280 × 800 : les treize scènes, leurs modes et leurs fiches ; planche des glandes à 390, 820 et 1280 px ; zéro erreur JavaScript, zéro requête réseau, pas de débordement horizontal ; `index.html` et fichier autonome ouvrables en file://.
-- Planches : `arachno/p1/S/` du bloc-notes de la session (non versionnées).
 
 ## Fragile ou non vérifié
 
@@ -182,12 +175,6 @@ Le chantier en 8 étapes (`builder`) construit toujours la toile du plan : `buil
 ### Masquer les araignées
 
 `AR.reglages.araigneesMasquees = true`. Le moteur le respecte pour l'épeire (et toute araignée créée par `ARAIGNEE.creer`). Toute autre araignée (nappes, terriers) doit consulter `ARAIGNEE.masquee()` et dessiner à la place un point de lumière discret (ou rien), jamais un gros plan.
-
-### Journal des changements
-
-- 18/12 11 h 20 : version 1.
-- 18/12 12 h 10 : demandes de l'agent I : `MOTEUR.pause(on)`, `RESEAU.ajouterCharge/retirerCharge`, `MOTEUR.regler/reglages`, `MOTEUR.chantier`, `MOTEUR.espece`. Les gouttes semées à la création des fils (`populateDrops`) sont désactivées par défaut (la rosée est dans ar-rosee.js) ; `arete.drops` ne contient plus que les gouttes libres. `RESEAU.charge` écrase la charge externe du nœud (la rosée s'y ajoute).
-- 18/12 13 h 10 : retouches demandées. (1) Rosée en macro : perles plus grosses (rayon médian 0,14 + 0,86 × quantité), gouttes d'eau plus fréquentes, anneau lumineux réfracté au bord des gouttes, champ fixe de gouttes hors plan (bokeh) en gros plan. (2) Chantier : à chaque nouveau départ de spirale (`chainBreak`), l'araignée marche le long du rayon, autour de la zone libre et le long du rayon d'arrivée (2,6 s) au lieu de sauter. (3) Uloboride : `horizontale: true` bascule réellement la toile (amarres fixes en anneau, `orbeBasculer`, `inclinaison` 1,2 rad, plan vu en légère plongée ; le cadrage zoome ×1,5) ; soie cribellée bleutée, mate, laineuse ; rosée en fines gouttelettes irrégulières ; `stabilimentum: 'lineaire'`. Les amarres `{ fixe: true }` sont épinglées dans l'espace (pas sur une tige). (4) Chaînettes : tension du treuil relevée, capture plus fine (rayon optique 0,12), poids de la rosée multiplié par 0,18 + 0,82 × lissage(0,55 → 1) : affaissement léger par défaut, marqué au-delà de 0,8.
 
 ## Retouches du 23/12
 

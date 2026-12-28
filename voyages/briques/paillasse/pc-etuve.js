@@ -421,7 +421,7 @@ ETUVE.monter = async (V, o) => {
       for (const q of p.duvets || []) q.geometry.instanceCount = S.tenu === p ? 6 : 4;
       if (p.forme === 'fiole') levures(p);
     }
-    surveiller(); garder(dt);
+    surveiller(dt); garder(dt);
     /* une seule demande de culture à la fois : la boîte tenue une fois sur deux, les autres à tour de rôle */
     depuis += dt; if (depuis > 2) attendu = null;
     if (!attendu && depuis > .09) { let p; tour++; const neuf = S.liste.find((q) => q.neuve && q.couverture < .5); if (S.tenu && tour % 2) p = S.tenu; else if (neuf && tour % 3 === 0) p = neuf; else p = S.liste[(tour >> 1) % S.liste.length]; if (p) { attendu = p.id; depuis = 0; T.vers({ t: 'donne', id: p.id }); } }
@@ -461,8 +461,11 @@ ETUVE.monter = async (V, o) => {
     const q = V.projeter(P.x, 100, P.z + 20), o = V.camera.oeil; if (!q || q.x < -500 || q.x > (S.l || 1280) + 500 || Math.hypot(o.x - P.x, o.y - 100, o.z - P.z) > (ETUVE.portee || 420)) return;
     dedans_ = true; const masque = V.persp.layers.mask; V.persp.layers.set(0); contenus((p) => S.tenu !== p, true); V.persp.layers.mask = masque; dedans_ = false; };
   /* ce qui a changé dans les contenus immobiles depuis l'image précédente */
-  let trace = '';
-  const surveiller = () => { let k = uCuit.value.toFixed(2) + (S.tenu ? S.tenu.id : ''); for (const p of S.liste) if (p !== S.tenu) k += '|' + p.pos.x.toFixed(1) + p.pos.y.toFixed(1) + p.pos.z.toFixed(1) + p.incl.toFixed(2) + p.chaud.value.toFixed(2) + (p.lot ? 1 : 0) + (p.ver || 0); if (k !== trace) { trace = k; V.perdreDecor(); } };
+  /* une pièce qui bouge : tout de suite. Une culture qui a seulement poussé (le travailleur en renvoie une toutes les 100 ms) : les repousses sont groupées,
+     une fois par 0,8 s. Refaire tout le décor gardé à chacune figeait l'horloge de l'étuve sur la tablette, et l'image restait en mode « on remue », moins fine. */
+  let trace = '', lieu = '', depuisTrace = 9;
+  const surveiller = (dt) => { let k = uCuit.value.toFixed(2) + (S.tenu ? S.tenu.id : ''), v = ''; for (const p of S.liste) if (p !== S.tenu) { k += '|' + p.pos.x.toFixed(1) + p.pos.y.toFixed(1) + p.pos.z.toFixed(1) + p.incl.toFixed(2) + p.chaud.value.toFixed(2) + (p.lot ? 1 : 0); v += '|' + (p.ver || 0); } depuisTrace += dt;
+    if (k === lieu && (k + v === trace || depuisTrace < .8)) return; lieu = k; trace = k + v; depuisTrace = 0; V.perdreDecor(); };
 
   S.scenes = [sc, scP, scB, scD, scV]; ETUVE.portee = 760;
   /* tous les nuanceurs de l'étuve, et leurs variantes à deux faces du décor gardé, lancés ensemble et attendus sans bloquer : sinon chacun
@@ -483,7 +486,7 @@ ETUVE.monter = async (V, o) => {
   /* vue de loin, pendant que la vue bouge : le contenu vient d'une vignette (PC.allege.vignettes), seules les vitres sont dessinées */
   S.cleLoin = () => (S.tenu || S.porte > .01 ? null : trace);
   S.peindreLoin = () => { const l = V.persp.layers.mask; contenus(() => true, false); gl3.render(scB, V.persp); V.persp.layers.mask = l; };
-  /* la carte graphique a tout oublié : chaque culture se repeint (elles restaient noires) */ PC.bus.ecouter('contexte:rendu', () => { outils = false; outiller(() => {}).then(() => { for (const p of S.liste) if (p.data) p.sale = true; trace = ''; }).catch((e) => console.warn('étuve', e)); });
+  /* la carte graphique a tout oublié : chaque culture se repeint (elles restaient noires) */ PC.bus.ecouter('contexte:rendu', () => { outils = false; outiller(() => {}).then(() => { for (const p of S.liste) if (p.data) p.sale = true; trace = lieu = ''; }).catch((e) => console.warn('étuve', e)); });
   S.vitrer = () => { const a = outils && S.liste.find((p) => p.sale && p.data); if (a) { a.sale = false; peindre(a); } placerCoton(); gl3.render(scD, V.persp); gl3.render(scV, V.persp); };
   S.dessiner = () => {
     /* une image de culture au plus par image d'écran */

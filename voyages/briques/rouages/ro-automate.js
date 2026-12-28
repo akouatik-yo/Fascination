@@ -495,11 +495,11 @@ const formeCopeau = (M, o) => { const g = F.graine(o.graine), tours = 1.1 + g() 
 
 /* ---- les images de la feuille ---- */
 const UV = 0.62, FT = 1024;
-let papier = null, cx2 = null, fond = null, sale = null, feuilles = null, rangF = 0, enRetard = false, petit = null, mipDu = 0, aRecharger = true;
+let papier = null, cx2 = null, fond = null, sale = null, feuilles = null, rangF = 0, enRetard = false, niveaux = null, mipDu = 0, aRecharger = true;
 const versImage = (u, v) => [(0.5 + u / (G.feuille.l / 2) * UV * 0.487) * FT, (0.5 - v / (G.feuille.h / 2) * UV * 0.487) * FT];
 const EX = UV * 0.487 * FT / (G.feuille.l / 2), EY = UV * 0.487 * FT / (G.feuille.h / 2); // points par millimètre
 function faireFond() {
-  fond = document.createElement('canvas'); fond.width = fond.height = FT; const x = fond.getContext('2d'); x.fillStyle = 'rgb(226,221,209)'; x.fillRect(0, 0, FT, FT);
+  fond = document.createElement('canvas'); fond.width = fond.height = FT; const x = fond.getContext('2d', { willReadFrequently: true }); x.fillStyle = 'rgb(226,221,209)'; x.fillRect(0, 0, FT, FT);
   const g = RO.graine(41);
   for (let i = 0; i < 260; i++) { const a = g() * FT, b = g() * FT, r = 20 + g() * 110, d = x.createRadialGradient(a, b, 0, a, b, r), c = g() < 0.5 ? '200,190,168' : '240,236,226'; d.addColorStop(0, 'rgba(' + c + ',0.13)'); d.addColorStop(1, 'rgba(' + c + ',0)'); x.fillStyle = d; x.fillRect(a - r, b - r, 2 * r, 2 * r); }
   for (let i = 0; i < 14000; i++) { const a = g() * FT, b = g() * FT, l = 1 + g() * 5, t = g() * TAU; x.strokeStyle = g() < 0.6 ? 'rgba(150,138,118,0.22)' : 'rgba(255,252,244,0.5)'; x.lineWidth = 0.6; x.beginPath(); x.moveTo(a, b); x.lineTo(a + Math.cos(t) * l, b + Math.sin(t) * l); x.stroke(); }
@@ -517,14 +517,34 @@ function encrer() {
   for (const s of etat.encre) trait(s[0], s[1], s[2], s[3], s[4], 'rgba(26,17,10,' + s[5].toFixed(2) + ')');
   etat.encre.length = 0;
 }
-/* La feuille a ses trois textures à elle, en tour de rôle : celle qu'on complète n'est jamais celle que la carte est en train de lire (écrire dans le grand paquet d'images obligeait à le recopier en entier à chaque trait). */
+/* La feuille a ses trois textures à elle, en tour de rôle : celle qu'on complète n'est jamais celle que la carte est en train de lire (écrire dans le grand paquet d'images obligeait à le recopier en entier à chaque trait).
+   Ses réductions (mipmaps) sont tenues ici, en mémoire ordinaire, et seule la région touchée part à la carte. Envoyer un dessin « accéléré » puis generateMipmap coûtait 75 ms par image sur la tablette. */
+const LIN = new Float32Array(256), SRGB = new Uint8Array(4097);
+for (let i = 0; i < 256; i++) { const c = i / 255; LIN[i] = c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4); }
+for (let i = 0; i <= 4096; i++) { const c = i / 4096; SRGB[i] = Math.round(255 * (c <= 0.0031308 ? c * 12.92 : 1.055 * Math.pow(c, 1 / 2.4) - 0.055)); }
+/* recopie la région [x0, y0, x1, y1] du dessin dans les onze niveaux (moyenne faite en lumière, comme la carte) */
+function reduire(x0, y0, x1, y1) {
+  if (!niveaux) { niveaux = []; for (let n = FT; n >= 1; n >>= 1) niveaux.push(new Uint8Array(n * n * 4)); x0 = y0 = 0; x1 = y1 = FT; }
+  const d = cx2.getImageData(x0, y0, x1 - x0, y1 - y0).data, l = (x1 - x0) * 4;
+  for (let y = y0; y < y1; y++) niveaux[0].set(d.subarray((y - y0) * l, (y - y0 + 1) * l), (y * FT + x0) * 4);
+  for (let k = 1; k < niveaux.length; k++) { const n = FT >> k, s = niveaux[k - 1], o = niveaux[k]; x0 >>= 1; y0 >>= 1; x1 = Math.min(n, (x1 + 1) >> 1); y1 = Math.min(n, (y1 + 1) >> 1);
+    for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) { const q = (y * n + x) * 4, a = (y * 4 * n + 2 * x) * 4, b = a + 8 * n;
+      for (let c = 0; c < 3; c++) o[q + c] = SRGB[((LIN[s[a + c]] + LIN[s[a + 4 + c]] + LIN[s[b + c]] + LIN[s[b + 4 + c]]) * 1024 + 0.5) | 0];
+      o[q + 3] = 255; } }
+}
 function televerser(force) {
   const gl = RO.gl; if (!papier || !pose) return; mipDu++; const TA = gl.TEXTURE_2D_ARRAY;
   if (!feuilles) feuilles = [0, 1, 2].map(() => { const t = gl.createTexture(); gl.activeTexture(gl.TEXTURE4); gl.bindTexture(TA, t); gl.texStorage3D(TA, 11, gl.SRGB8_ALPHA8, FT, FT, 1); gl.texParameteri(TA, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); gl.texParameteri(TA, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(TA, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE); if (RO.aniso) gl.texParameterf(TA, RO.aniso, 4); return { t, r: [0, 0, FT, FT] }; }), aRecharger = true;
-  if (sale || aRecharger) { const s = sale || [0, 0, FT, FT]; for (const q of feuilles) q.r = q.r ? [Math.min(q.r[0], s[0]), Math.min(q.r[1], s[1]), Math.max(q.r[2], s[2]), Math.max(q.r[3], s[3])] : s.slice(); sale = null; enRetard = true; }
+  if (sale || aRecharger) { const s = sale || [0, 0, FT, FT]; for (const q of feuilles) q.r = q.r ? [Math.min(q.r[0], s[0]), Math.min(q.r[1], s[1]), Math.max(q.r[2], s[2]), Math.max(q.r[3], s[3])] : s.slice(); enRetard = true;
+    const x0 = Math.max(0, Math.floor(s[0])), y0 = Math.max(0, Math.floor(s[1])), x1 = Math.min(FT, Math.ceil(s[2])), y1 = Math.min(FT, Math.ceil(s[3]));
+    if ((sale || !niveaux) && x1 > x0 && y1 > y0) reduire(x0, y0, x1, y1); sale = null; }
   if (!enRetard || !(force || aRecharger || mipDu > 1)) return; mipDu = 0; enRetard = aRecharger = false; rangF = (rangF + 1) % 3; const q = feuilles[rangF], r = q.r;
-  const x0 = Math.max(0, Math.floor(r[0])), y0 = Math.max(0, Math.floor(r[1])), l = Math.min(FT, Math.ceil(r[2])) - x0, h = Math.min(FT, Math.ceil(r[3])) - y0; q.r = null;
-  if (l > 0 && h > 0) { petit.width = l; petit.height = h; petit.getContext('2d').drawImage(papier, x0, y0, l, h, 0, 0, l, h); gl.activeTexture(gl.TEXTURE4); gl.bindTexture(TA, q.t); gl.texSubImage3D(TA, 0, x0, y0, 0, l, h, 1, gl.RGBA, gl.UNSIGNED_BYTE, petit); gl.generateMipmap(TA); }
+  let x0 = Math.max(0, Math.floor(r[0])), y0 = Math.max(0, Math.floor(r[1])), x1 = Math.min(FT, Math.ceil(r[2])), y1 = Math.min(FT, Math.ceil(r[3])); q.r = null;
+  if (x1 > x0 && y1 > y0) { gl.activeTexture(gl.TEXTURE4); gl.bindTexture(TA, q.t);
+    for (let k = 0; k < niveaux.length; k++) { const n = FT >> k; gl.pixelStorei(gl.UNPACK_ROW_LENGTH, n);
+      gl.texSubImage3D(TA, k, x0, y0, 0, x1 - x0, y1 - y0, 1, gl.RGBA, gl.UNSIGNED_BYTE, niveaux[k], (y0 * n + x0) * 4);
+      x0 >>= 1; y0 >>= 1; x1 = Math.min(Math.max(1, n >> 1), (x1 + 1) >> 1); y1 = Math.min(Math.max(1, n >> 1), (y1 + 1) >> 1); }
+    gl.pixelStorei(gl.UNPACK_ROW_LENGTH, 0); }
   RO.metal.imPropre = q.t;
 }
 
@@ -837,7 +857,7 @@ SC.preparer = () => {
   if (pose) { SC.refaire(); return; }
   F = RO.formes; N_ = F.FINIS; F.au_objet = (M, o, fin) => (o.ombre ? silhouette(o.faireObjet, M) : o.faireObjet(M, fin));
   const revenir = !!papier;
-  if (!papier) { papier = document.createElement('canvas'); papier.width = papier.height = FT; cx2 = papier.getContext('2d'); petit = document.createElement('canvas'); faireFond(); cx2.drawImage(fond, 0, 0); }
+  if (!papier) { papier = document.createElement('canvas'); papier.width = papier.height = FT; cx2 = papier.getContext('2d', { willReadFrequently: true }); faireFond(); cx2.drawImage(fond, 0, 0); }
   pose = true; aRecharger = true; geste = null; choisi = null; // la feuille garde son encre d'une visite à l'autre
   if (!A.programme()) A.creer(); else { const f = !revenir && etat.mode === 'dessine' ? etat.phase / etat.K : null; SC.refaire(); if (f !== null) A.aller(f); }
 };

@@ -101,16 +101,16 @@ RO.demarrer = async (toile, o) => { o = o || {}; RO.toile = toile;
   RO.pret = true; RO.dire('pret'); if (!o.capture) requestAnimationFrame(tour); };
 const taille = () => { const c = RO.toile, d = Math.min(window.devicePixelRatio || 1, 1.5); RO.dpr = d; RO.lp = c.clientWidth || innerWidth; RO.hp = c.clientHeight || innerHeight;
   const l = Math.max(2, Math.round(RO.lp * d)), h = Math.max(2, Math.round(RO.hp * d)); if (c.width !== l || c.height !== h) { c.width = l; c.height = h; } RO.l = l; RO.h = h; RO.dire('taille'); }
-/* La finesse (0,42 à 0,85) est le rapport du calcul à l'écran ; la remontée temporelle (ro-temps.js) rend le reste. Elle est jugée AU TEMPS, toutes les 1,2 s, pour tenir 30 images par seconde :
-   d'un seul coup à la bonne valeur quand ça traîne, prudemment vers le haut quand il y a de la marge ; une montée reperdue double l'attente. La valeur tenue est gardée pour la visite suivante. */
-let avant = 0, reste = 0; const PAS = 1 / 60, J = { t: 0, n: 0, bon: 0, attente: 12, montee: -1e9, passe: 0 }, CLE = 'ro-finesse-4';
+/* La finesse (0,42 à 0,85) est le rapport du calcul à l'écran ; la remontée temporelle (ro-temps.js) rend le reste. Elle est jugée AU TEMPS, toutes les 1,2 s. La beauté d'abord : 24 images par seconde suffisent.
+   On ne descend que sous 23 (43 ms), d'un seul coup à la bonne valeur ; on remonte d'un petit cran dès que le coût prévu tient encore dans 40 ms ; une montée reperdue double l'attente. La valeur tenue est gardée pour la visite suivante. */
+let avant = 0, reste = 0; const PAS = 1 / 60, J = { t: 0, n: 0, bon: 0, attente: 12, montee: -1e9, passe: 0 }, CLE = 'ro-finesse-5';
 let tenues = {}; try { tenues = JSON.parse(localStorage.getItem(CLE)) || {}; } catch (_) {} // une valeur par machine : elles ne coûtent pas la même chose
 const retenir = () => { tenues[RO.vue] = +RO.finesse.toFixed(2); try { localStorage.setItem(CLE, JSON.stringify(tenues)); } catch (_) {} };
 const tenue = (v) => { const f = tenues[v]; return f >= 0.4 && f <= 1 ? f : 0; };
 RO.finesseDepart = () => tenue('horloge') || (navigator.maxTouchPoints > 0 ? 0.55 : 0.8);
 RO.menager = () => { J.t = J.n = 0; J.passe = 0.6; }; // après un changement de vue ou de taille : la première demi-seconde ne compte pas
 const juger = (dt) => { if (RO.fixe) return; if (J.passe > 0) { J.passe -= dt; return; } J.t += dt; J.n++; J.bon += dt; if (J.t < 1.2) return; const ms = J.t / J.n * 1000; J.t = J.n = 0; RO.ms = ms;
-  const bas = RO.finesseMin || 0.5, haut = RO.finesseMax || 1; let f = RO.finesse; if (ms > 36 && f > bas + 0.001) { f = Math.max(bas, f * Math.max(0.7, Math.sqrt(31 / ms))); if (J.bon < 40 && performance.now() - J.montee < 40000) J.attente = Math.min(120, J.attente * 2); J.bon = 0; } else if (ms < 24 && f < haut - 0.001 && J.bon > J.attente) { f = Math.min(haut, f + 0.08); J.bon = 0; J.montee = performance.now(); } else return;
+  const bas = RO.finesseMin || 0.5, haut = RO.finesseMax || 1; let f = RO.finesse; if (ms > 43 && f > bas + 0.001) { f = Math.max(bas, f * Math.max(0.7, Math.sqrt(40 / ms))); if (J.bon < 40 && performance.now() - J.montee < 40000) J.attente = Math.min(120, J.attente * 2); J.bon = 0; } else if (ms * ((f + 0.05) / f) ** 2 < 40.5 && f < haut - 0.001 && J.bon > J.attente) { f = Math.min(haut, f + 0.05); J.bon = 0; J.montee = performance.now(); } else return;
   RO.finesse = f; J.passe = 0.4; retenir(); RO.dire('taille'); };
 const tour = (ms) => { requestAnimationFrame(tour); const brut = (ms - avant) / 1000, dt = Math.min(0.1, brut); avant = ms; if (RO.pause || document.hidden) return;
   if (RO.vue !== J.vue) { J.vue = RO.vue; if (!RO.fixe && tenue(RO.vue)) RO.finesse = tenue(RO.vue); J.bon = 0; RO.menager(); } if (brut < 0.5) juger(brut); else RO.menager();

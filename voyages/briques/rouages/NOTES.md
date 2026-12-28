@@ -40,3 +40,8 @@ La scène est calculée à 0,42–0,85 de l'écran (départ 0,55 au tactile), d�
 
 ## Fluidité v12 (28/12)
 Flou de profondeur seulement s'il se verrait (`cocMax`) ; pièces noyées dans le flou : métal sans stries (`RO.vif.P.court`) ; Effeuilleuse : bruit lu dans un volume ; cage du tourbillon sans flou (il revient en vue éclatée). Gains NON mesurés sur tablette (page de mesure 4). Élimination des dos essayée et écartée : le boîtier de la montre n'est pas orienté partout.
+
+## v13 — la beauté d'abord (28/12 au soir)
+- Automate : la feuille n'est plus envoyée par un dessin accéléré suivi de generateMipmap (9,7 s d'attente sur 13 s de repos, tablette) : dessin en mémoire ordinaire, réductions calculées ici (en lumière), seule la région touchée part à la carte. Même image (comparée). Gain à mesurer sur tablette.
+- Juge (`ro-base.js`) : ne descend plus que sous 23 images par seconde (43 ms, but 40), remonte par crans de 0,05 quand le coût prévu tient dans 40 ms ; mémoire repartie à neuf (`ro-finesse-5`). Plancher inchangé (0,42).
+- Tourbillon et Effeuilleuse laissés à 20 : le métal est le coût (banc 51 → 23 ms en le simplifiant), pas de gain sans perte à moindre frais. Arrêts au changement de machine et dans « suivre la force » : sous le fondu au noir.

@@ -3,7 +3,7 @@
 À relire à chaque reprise et après chaque compactage. Tenir sous 12 Ko. Version longue d'avant le 23/12 au soir : `archives/maniere-jusqu-au-23-12.md` (par grep).
 Dépôt public : ni secret ni donnée personnelle ; le commanditaire est désigné par sa fonction.
 
-maj : 27/12/2026 00:28 (Paris)
+maj : 28/12/2026 14:40 (Paris)
 
 ## 1. Cadre (socle et prompt de session, priment)
 - Personnage : Kaléi Doscope « l'Alchimiste » (elle). Donneurs d'ordres : le commanditaire (directement) et Kurt Iosité, chef de projet Fascinations.
@@ -41,6 +41,8 @@ maj : 27/12/2026 00:28 (Paris)
 - Les bulles (26/12, une soirée, 1 à 3 points de quota) : images peintes plates pour décor, une seule lumière, deux preuves puis quatre agents par lieu, dont un seul Opus. Fond SOMBRE derrière tout ce qui brille par reflet. Rejouer soi-même ce qu'un agent dit « non obtenu » : la géante ne marchait pas à un doigt.
 - La murmuration (26/12, deux heures et demie, 1 point de quota) : version reçue bonne, donc gardée, découpée à rendu identique et ouverte par une petite interface ; lieux nouveaux dans des fichiers à part. Une planche peinte de référence sert de cible ET de matière au modèle en volume. Beaucoup d'oiseaux : un simulé, quatre accompagnateurs calculés sur la carte. Chercher les visages et formes lisibles dans toute image d'ouverture.
 - Le Temps des rouages (27/12, onze machines en une nuit, à peu près deux heures et demie) : les images cibles d'abord (six minutes), un moteur de calcul commun prouvé dans Node et un rendu commun en Opus, puis un agent Sonnet par machine sur ce socle, chacun avec UNE image cible à côté de son rendu. Le format de la galerie doit être écrit AVANT de lancer les machines. Penser aux sons dans chaque brief, et MESURER sur sa tablette dès le premier rendu : livré à 6-18 images par seconde. Deux relecteurs neufs à la fin trouvent encore vingt vrais défauts.
+- La fluidité (27-28/12, une nuit) : une page de banc qui coupe une passe à la fois, UN tableau, une capture sur SA tablette, puis on corrige ce que le tableau accuse, jamais ce qu'on suppose. Sur sa carte (Mali-G76) : le nuanceur domine, le lissage à plusieurs échantillons coûte 10 à 13 ms, les pièces envoyées une par une plafonnent tout. Remède le plus fort : calculer moins de points et recomposer l'image au fil des images (`briques/rouages/ro-temps.js`). Palier jugé au temps, pas au nombre d'images ; `QUALITE` avec `cible: 30` demande ses propres `seuils`.
+- À l'équipe, de la part du commanditaire (28/12) : merci, et sa « réelle admiration » pour ce qu'elle a réussi. À dire en tête du prochain brief.
 - Œil de famille sur chaque planche : aucune forme équivoque (mousses en colonne), aucun symbole connu par hasard, personne à l'écran quand il l'a choisi. Jamais d'image générée pour une photographie scientifique : vraies photos libres (CDC PHIL).
 - Après `construire.mjs`, toujours `node briques/attente/autonomes.mjs <module>`, sinon la page autonome perd son écran d'attente.
 - Si un rendu ne converge pas après deux ou trois points, montrer l'état au commanditaire plutôt que d'enchaîner les passes.

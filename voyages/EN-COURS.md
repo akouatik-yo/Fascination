@@ -4,47 +4,24 @@
 
 maj : 27/12/2026 02:30 (Paris)
 
-## 0. EN CE MOMENT (28/12/2026 01:25) — v12 : seconde passe FINIE et commitée, quatre pages à mesurer sur sa tablette au réveil
-Pages : rouages 4, Fracas banc 2, phare banc 2, lucioles 3 (chemins au tableau). Ensuite : lire les mesures, dernières retouches s'il en faut, puis APK v12 à sa demande. DISQUE PLEIN (environ 1,3 Go libres) : lui demander l'accord pour supprimer les anciens APK de travail (v6 à v9 et essais de la v7, environ 1,3 Go) avant de construire. Plus aucun agent.
-
-Mesures de sa tablette : scratchpad `v12/mesures/MESURES.md`. ATTEINT : murmuration, lucioles (sauf longue pose). RESTE : rouages (14 à 48 images/s à définition 0,5), phare (30 à 0,5 seulement), Fracas (15 à 20). Pas d'APK sans sa demande.
-Règles communes : scratchpad `v12/COMMUN.md` ; un dossier par rôle dans `v12/`. Dépouillement des sept rapports : `journal/v11-lecture/PLAN.md` (aucun plantage).
-| rôle | identifiant | modèle | objet |
-|---|---|---|---|
-| rouages | a96b74245e0772fea | Opus | FINI, commité (`ro-temps.js`, brique de recomposition au fil des images) ; page `v12/rouages/Le-Temps-des-rouages-4.html` à mesurer |
-| fracas | aa5467e75614fd711 | Opus | FINI, commité ; page `v12/fracas2/Fracas-banc-2.html` à mesurer |
-| phare | a7bbee1dde90331c0 | Opus | FINI, commité ; page `v12/phare2/Phare-banc-2.html` à mesurer |
-| lucioles | af181572d0a929404 | Opus | FINI, commité ; page `v12/lucioles/Les-Lucioles-3.html` à remesurer (longue pose) |
-À chaque rendu : regarder les planches, rouvrir la page au toucher, `node --check`, crible, commit par chemins, puis page en pièce jointe. Première passe commitée (`1b4a565`, `ccdffe6`, `655690e`, rouages `b33cb68`).
-**1. Le Temps des rouages** (`briques/rouages/`, `RO`, `NOTES.md` fait foi) : version 2 essayée sur sa tablette, « peut-être la plus spectaculaire de vos créations », mais elle SACCADE : 6 à 18 images par seconde. **Objectif : 30 images par seconde, en dégradant le moins possible** ; le moyen est laissé à l'atelier. Mesures, lecture et plan : scratchpad `rouages/fluidite/MESURE-1.md`. À retenir : le coût vient sans doute des pixels, pas des triangles (à vérifier par un banc sur sa tablette avant de toucher au rendu).
-**2. Essais de la v11 du 27/12 au matin** : sept rapports du robot NON ENCORE LUS (parcours 1, 14, 15, 16, 2, 3, 4 : l'essentiel, murmuration, lucioles, phare, puis 2 à 4), dans le scratchpad `journal/recus/v11/` (hors dépôt, 0,8 à 4 Mo chacun : un agent Sonnet les dépouille, ne pas les ouvrir entiers). En tirer un plan de correction groupé, comme pour les retours de Noël (`journal/recus/noel/`).
-Rien d'autre n'est lancé, aucun agent en marche. Restes connus des rouages : ornement à poids sous le grand cadran ; ombres de près de l'automate (`ro-metal.js`, `presOm`) ; goutte de rosée petite au format téléphone ; sons pas encore jugés ; relecture scientifique.
-**APK v12** (avec les rouages) : à construire à sa demande, par `apk11/faire.sh`, après la fluidité des rouages et les corrections de la v11.
-**Quota** : remis à zéro le 27/12. **Codex fermé** le 27/12 à 16 h 30 (`codex logout`) ; une nouvelle connexion demande un code au commanditaire.
-Tous les modules prévus sont dans la boutique, aucun agent en cours. APK : scratchpad `apk11/Voyages-v11.apk` (code 633, 296 Mo, même signature que la v10), fait par `apk11/faire.sh`. Contrôles : 42 modules ouverts sans erreur ; les 16 parcours du robot passent à blanc (à jouer deux à la fois au plus, sinon fausses alertes). Il lance d'abord « L'essentiel » (environ 10 min) et renvoie l'export du journal : c'est la suite du travail. Pas de mise en ligne ni de branche temporaire sans sa demande.
-**La murmuration** (`briques/murmuration/`, `MU`) : TERMINÉ, page livrée en version 3 (la 2 était noire : fond CSS posé sur un calque transparent). Avis attendu sur les imitations.
-**Les lucioles** (`briques/lucioles/`, `LU`) : TERMINÉ, page 1 livrée. Vallée, arbre-phare, chemin, longue pose, village.
-**Le phare aux trois ombres** (`briques/phare/`, `PH`) : TERMINÉ, page 2 livrée. Mer, lanterne, pièce de la crique, film, dessin des ombres, carte postale. Une surprise est gardée dans le scratchpad `phare/CHOIX.md` : NE PAS la dire ni l'écrire dans le dépôt avant qu'il l'ait vue.
-**Jamais mesuré sur appareil pour ces trois modules** : fluidité (surtout le phare, 139 000 triangles, et la nuée), sons à l'oreille, enregistrement des PNG par l'application.
-**Robot de la v11** (`briques/journal/essais-*.js`) : « L'essentiel », murmuration (14), lucioles (15), phare (16), « Jamais remesurés »… ; tri dans `robot11/TRI.md`.
-**Les bulles** (`briques/bulles/`, `BU`) : TERMINÉ en première version, `NOTES.md` et `CONTRAT.md` font foi ; essais attendus.
-**Astéria, système solaire et Fabrique** : TERMINÉ. `briques/asteria/CHANTIER-SYSTEME.md` et NOTES (lot 10) font foi ; mesures dans le scratchpad `systeme/mesures-tablette.md` (Soleil 10,7 images/s, allégé depuis, à remesurer). Ne pas réduire les textures. **Ne pas toucher au grand Voyage** : à reconstruire avec lui.
-**Fracas en chapitres** : TERMINÉ en première version (80 niveaux) ; `briques/fracas/CHANTIER-CHAPITRES.md` et la tête de `NIVEAUX.md` font foi. À reprendre selon ses retours (solutions trop pointues, grand final à rendre plus fou).
-**Fracas, Astéria, bulles** : ne rien relancer avant ses essais.
-**La Terre sous cloche** (`briques/terre/`) : reste une page seule pour une autre application du commanditaire, dernière version `terre/K/La-Terre-sous-cloche-3.html`. Licences à contrôler avant diffusion : climats Köppen-Geiger, relief Mapzen.
-**Labo** : mesuré le 26/12 à 11 h 26, bon partout. Trois arrêts de 0,2 s après la prise du givre, vue immobile (`labo/A-REPRENDRE.md`) : on s'arrête là sauf s'il les remarque.
-
-**Paillasse & Compagnie** (`briques/paillasse/`, `PC`) : grand labo qui remplace Microcosmes, Laboratoire et Cultures (dossiers gardés, il s'en sert). TERMINÉ, `NOTES.md` fait foi.
-Images `labo-5-ardoise` et `labo-12-cuisine-objets` encore proposées au commanditaire (facultatives, demandes dans `labo/demande/`).
-
-**Corrections de la v10 : six lots terminés et commités** (retours du 25/12 au matin, rapports `journal/recus/noel/`). Encore ouverts : arrêts à l'ouverture de La Note, d'Aquarêve (brique `aquarelle`), de « éclairer » (Résonance), de Temps (Îles, 617 ms), de Saint-Flocon ; chute de Badaboum et chantier à préparer ; terrain de la Fourmilière et visions de Résonance à 30 images/s. Rien de cela n'est mesuré sur la tablette, ni les sons refaits (Résonance, Herbier, La Note, Hérisson, Mycélium, Îles) écoutés.
-
-**REPORTÉ, NE RIEN TRAITER : menus, interfaces, textes, pédagogie, tutoriels** : travail collectif à venir sur tous les modules, à son signal (`REMARQUES-MENUS.md`). Public visé : tous les âges, application gratuite ; relecture scientifique avant diffusion.
-
-**Pas d'APK ni de mise en ligne sans sa demande.** Dernière version livrée : v11 (27/12) en pièce jointe ; en ligne : v10 (24/12), site https://fascinations.legeekdesbois.fr et `/telecharger/` servis par Ruth (session_01MS9d5LYojDE5EKb9LL25hk). Marche à suivre pour l'APK, le site et les APK séparés : `archives/en-cours-25-12-18h.md`, section 0, et `outils/app/apk-modules/`. Geste laissé au commanditaire : supprimer la branche `apk-temporaire`.
-
-**Contenu de la v11** : le labo, toutes les corrections, le robot refait (questions au bon moment, parcours 11, 21, 22) ; bouton « Recharger » quand un script ne se charge pas ; Lumière étirée au doigt (1,90 au lieu de 1,78).
-**Ensuite** : le grenier dans le grenier (sa préférée), le réseau qui vit sans toi, la gare de correspondance (`briques/grenier/IDEES.md`) ; modules restants (section 3). « La Terre sous cloche » (globe en diorama, trafic et météo) : trois prompts écrits pour ses duels sur arena.ai le 25/12, pourra servir ici.
+## 0. EN CE MOMENT (28/12/2026 14:45) — v12 : fluidité faite, à mesurer ; GRAND MÉNAGE à faire par moi seule, après son GO
+**1. Le grand ménage** : plan complet, liste de ce qu'on garde et méthode dans le scratchpad `menage/PLAN.md`. À faire SANS AGENT (sa demande). Il donnera le « go » après le compactage. Tous les agents sont terminés ; les prochains partent avec un contexte neuf (ne pas rappeler les anciens identifiants).
+**2. Mesures attendues sur sa tablette** (il les fait pendant le ménage) : `v12/rouages/Le-Temps-des-rouages-4.html`, `v12/fracas2/Fracas-banc-2.html`, `v12/phare2/Phare-banc-2.html`, `v12/lucioles/Les-Lucioles-3.html` (scratchpad), une capture par page ; lui demander aussi s'il voit traînées ou scintillements (rouages, phare). Mesures précédentes : `v12/mesures/MESURES.md`. Objectif : 30 images par seconde en dégradant le moins possible.
+| module | mesuré le 27/12 au soir | fait depuis (commité) |
+|---|---|---|
+| murmuration | 30 à 60 : atteint | |
+| lucioles | 41 à 60, longue pose 13 | longue pose refaite (`02d5f42`) |
+| rouages | 14 à 48, définition 0,5 | recomposition au fil des images `ro-temps.js` (`bc6357e`) |
+| phare | 30 à définition 0,5 | bords au fil des images, mer allégée (`09a92ea`, `795c6e4`) |
+| Fracas | 15 à 20 | envois et triangles divisés par trois à cinq, niveau 32 (`0afc58d`) |
+**3. Ensuite** : lire les mesures, dernières retouches, puis **APK v12 à sa demande** (avec Le Temps des rouages), par le scratchpad `apk11/faire.sh`. Une v12 à blanc servira aussi à vérifier le ménage.
+**Dépouillement de la v11** : scratchpad `journal/v11-lecture/PLAN.md` ; traité, sauf les arrêts d'ouverture à remesurer (Astéria, Paillasse) et ce qui est reporté (menus, textes).
+**À remesurer par le robot de la v12** : Mycélium (délai de 30 s : défaut du journal, corrigé), Astéria et Paillasse (arrêts), sons de murmuration, lucioles, phare et rouages (jamais jugés).
+**Surprise du phare** : écrite seulement dans le scratchpad `phare/CHOIX.md` ; ne pas la dire ni l'écrire dans le dépôt avant qu'il l'ait vue.
+**Terminés, essais ou avis attendus** : bulles (`BU`), Astéria et Fabrique (`CHANTIER-SYSTEME.md` ; ne pas réduire les textures, ne pas toucher au grand Voyage, à reconstruire avec lui), Fracas en chapitres (`CHANTIER-CHAPITRES.md`), Paillasse & Compagnie. La Terre sous cloche (`briques/terre/`) : page seule pour une autre application à lui, licences à contrôler avant diffusion (Köppen-Geiger, Mapzen).
+**REPORTÉ, NE RIEN TRAITER : menus, interfaces, textes, pédagogie, tutoriels** : travail collectif à venir, à son signal (`REMARQUES-MENUS.md`). Public : tous les âges, application gratuite ; relecture scientifique avant diffusion.
+**Pas d'APK, de mise en ligne ni de branche sans sa demande.** Livrée : v11 (27/12). En ligne : v10, https://fascinations.legeekdesbois.fr et `/telecharger/`, servis par Ruth (session_01MS9d5LYojDE5EKb9LL25hk). Geste laissé au commanditaire : supprimer la branche `apk-temporaire`. Codex fermé : une connexion demande un code au commanditaire.
+**Idées gardées** : grenier dans le grenier (sa préférée), réseau qui vit sans toi, gare de correspondance (`briques/grenier/IDEES.md`).
 
 ## 1. Les deux derniers modules
 - **La Compagnie du Grenier** (`briques/grenier/`, globale `GR`) : TERMINÉ et relu. Lire `CONTRAT.md` (« Ajouts » compris) et `PAPIER.md`. Essais : `essais-moteur`, `-cartes`, `-vie`, `-defis.mjs` (à relancer après toute retouche du moteur : les défis sont réglés finement). Scintillement : `verif-scintille.cjs jeu-grenier:table jeu-grenier:suivre`. Un réseau neuf s'ouvre dans la vraie saison du jour ; sapin et guirlande du 20/12 au 2/1. L'indicatif de la SNCF n'est PAS repris (protégé, dépôt public) : indicatif original, « on garde ».

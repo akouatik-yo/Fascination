@@ -1,5 +1,7 @@
 # Flamme — flammes procédurales (WebGL 2)
 
+> Ménage du 28/12/2026 : les bancs, preuves et démonstrations assemblées cités ci-dessous ont été retirés ; `git show 68304dd:voyages/briques/flamme/<fichier>` les rend.
+
 D'après le Feu : suie incandescente (corps noir), cœur bleu des gaz (CH*, C₂*), tourbillons de bruit qui font onduler la pointe, **sels qui teintent la lumière** (tests de flamme du laboratoire : cuivre, potassium, strontium, bore, sodium, lithium, + calcium et baryum). Plusieurs flammes par image (12), canvas transparent (alpha prémultiplié).
 ```html
 <script src="../socle/garde-gl.js"></script><script src="../flamme/flamme.js"></script>

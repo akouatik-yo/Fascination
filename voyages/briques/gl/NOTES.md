@@ -1,5 +1,7 @@
 # Socle WebGL — notes (brique `gl`, vague 1 du plan croisé)
 
+> Ménage du 28/12/2026 : les bancs, preuves et démonstrations assemblées cités ci-dessous ont été retirés ; `git show 68304dd:voyages/briques/gl/<fichier>` les rend.
+
 Le socle WebGL 2 commun : ce que 21 fichiers refaisaient chacun (programmes, textures, cibles, instances, perte de contexte). Script classique, global `VGL`, aucune dépendance, aucune requête réseau, marche en file://.
 
 D'après `fourmiliere/fo-gl.js` (aucun état global, erreurs de nuanceur nommées avec le source numéroté, repli des cibles flottantes, tampon d'instances qui double), complété : table des uniformes **typée** (une passe se règle par un objet `{ nom: valeur }`), paire de cibles à échanger, formats flottants détectés une fois, budget de pixels, boucle en pause onglet caché, garde de perte de contexte (passe par `SOCLE.gardeGL` de `../socle/garde-gl.js` quand il est chargé avant).

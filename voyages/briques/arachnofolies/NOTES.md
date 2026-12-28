@@ -1,5 +1,7 @@
 # Arachnofolies — notes du module (18/12/2026)
 
+> Ménage du 28/12/2026 : les bancs, preuves et démonstrations assemblées cités ci-dessous ont été retirés ; `git show 68304dd:voyages/briques/arachnofolies/<fichier>` les rend.
+
 Arachnofolies est le simulateur de toiles d'araignée issu des duels arena.ai (module reçu sous un autre titre), fusionné, refait et complété : treize scènes jouables, un atlas de fiches pédagogiques, une harpe de rosée, une écoute au moyeu, un songe, un voyage. Une seule page, un seul moteur, une seule interface. Les notes détaillées de chaque partie sont dans `NOTES-T.md` (moteur, toile orbiculaire, rosée), `NOTES-N.md` (nappes et terriers), `NOTES-E.md` (espèces et songe), `NOTES-I.md` (interface, fiches, harpe, écoute, références) ; ce fichier est la synthèse et le mode d'emploi de l'assemblage, de l'image et du son.
 
 ## Ouvrir et reconstruire

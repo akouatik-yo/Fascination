@@ -1,5 +1,7 @@
 # Insectes — dessiner une fourmi ou une araignée à une taille et dans une pose
 
+> Ménage du 28/12/2026 : les bancs, preuves et démonstrations assemblées cités ci-dessous ont été retirés ; `git show 68304dd:voyages/briques/insectes/<fichier>` les rend.
+
 Canvas 2D, sans dépendance. Repère : le corps pointe vers +x avant rotation ; `L` = longueur du corps en pixels ; `phase` = phase de marche (radians).
 
 ```js

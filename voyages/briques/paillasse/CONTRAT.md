@@ -1,4 +1,6 @@
 # Paillasse & Compagnie — contrat entre les fichiers (25/12, 1re livraison)
+
+> Ménage du 28/12/2026 : les bancs, preuves et démonstrations assemblées cités ci-dessous ont été retirés ; `git show 68304dd:voyages/briques/paillasse/<fichier>` les rend.
 Globale unique `PC`, préfixe `pc-`, scripts classiques, hors ligne, `construire.mjs` → `paillasse-autonome.html`. Unités : **centimètres, secondes, radians** ; y vers le haut, x à droite, z vers le spectateur ; origine au sol, au centre de l'îlot. Les choix du commanditaire priment.
 **Hors périmètre** : textes, fiches, explications, tutoriels, menus. On pose seulement des identifiants stables (§ 4.1).
 

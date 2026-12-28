@@ -1,5 +1,7 @@
 # Arachnofolies — notes de l'agent T (moteur, toile orbiculaire, rosée)
 
+> Ménage du 28/12/2026 : les bancs, preuves et démonstrations assemblées cités ci-dessous ont été retirés ; `git show 68304dd:voyages/briques/arachnofolies/<fichier>` les rend.
+
 18/12. Contrat pour les autres modules : `CONTRAT.md` (scratchpad de la session, `arachno/p1/T/`), à recopier dans NOTES.md à l'assemblage. Banc : `banc-moteur.html?fondjs=<script data:>&vue=aube|contre-jour|macro|chantier|nuit|vent&espece=epeire|argiope|zygielle|uloboride|nephile&nu=1`.
 
 ## Fichiers (ordre de chargement)

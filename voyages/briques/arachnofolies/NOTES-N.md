@@ -1,5 +1,7 @@
 # Arachnofolies — toiles non orbiculaires (agent N)
 
+> Ménage du 28/12/2026 : les bancs, preuves et démonstrations assemblées cités ci-dessous ont été retirés ; `git show 68304dd:voyages/briques/arachnofolies/<fichier>` les rend.
+
 Fichiers : `ar-nappes.js` (outils `ARN`, scènes `NAPPES.Agelene`, `NAPPES.Linyphie`, base `NAPPES.Nappe`),
 `ar-terriers.js` (`TERRIERS.Atype`, `TERRIERS.Theridion`, `TERRIERS.Argyronete`), `banc-nappes.html` (banc autonome).
 Ordre : `ar-nappes.js` puis `ar-terriers.js`, après le moteur (rien n'en dépend, sauf `ARAIGNEE.masquee()` lu s'il existe).

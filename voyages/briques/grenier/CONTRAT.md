@@ -1,4 +1,6 @@
 # La Compagnie du Grenier — contrat entre les fichiers
+
+> Ménage du 28/12/2026 : les bancs, preuves et démonstrations assemblées cités ci-dessous ont été retirés ; `git show 68304dd:voyages/briques/grenier/<fichier>` les rend.
 Globale unique `GR`. Scripts classiques, préfixe `gr-`, hors ligne, `construire.mjs` → `grenier-autonome.html`. three.js de `briques/refuge/vendor/`. Unités : **centimètres, secondes, radians** ; y vers le haut, x à droite, z vers le spectateur ; origine au sol, au centre du grenier. Échelle des trains : écartement 2,4 ; un wagon mesure 12 à 16 de long, 4 de large, 5 à 6 de haut ; une maison, 9 à 18 de haut (même échelle que Saint-Flocon, `briques/blob/bl-bourg*.js`, donc réutilisable). Paysage seulement.
 
 ## 1. Qui écrit quoi (vague 1)

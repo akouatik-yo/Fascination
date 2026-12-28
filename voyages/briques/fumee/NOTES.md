@@ -1,5 +1,7 @@
 # Fumée — bouffées éclairées (WebGL 2)
 
+> Ménage du 28/12/2026 : les bancs, preuves et démonstrations assemblées cités ci-dessous ont été retirés ; `git show 68304dd:voyages/briques/fumee/<fichier>` les rend.
+
 D'après la fumée d'Artifice : chaque bouffée est un disque de bruit dont le relief reçoit la lumière de quatre sources (flammes, éclats). Monte (flottabilité), grossit, pâlit, dérive au vent ; tampon d'instances unique ; canvas transparent.
 ```js
 const F = FUMEE.creer(canvas, { max: 600 });

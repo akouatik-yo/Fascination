@@ -1,5 +1,7 @@
 # La peau du ciel (les bulles)
 
+> Ménage du 28/12/2026 : les bancs, preuves et démonstrations assemblées cités ci-dessous ont été retirés ; `git show 68304dd:voyages/briques/bulles/<fichier>` les rend.
+
 Globale `BU`, scripts classiques, hors ligne, un seul contexte WebGL 2. Contrat : `CONTRAT.md`. Paysage seulement.
 
 ## Construire

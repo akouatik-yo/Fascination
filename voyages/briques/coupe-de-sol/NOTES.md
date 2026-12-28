@@ -1,5 +1,7 @@
 # Coupe de sol — la terre vue de côté
 
+> Ménage du 28/12/2026 : les bancs, preuves et démonstrations assemblées cités ci-dessous ont été retirés ; `git show 68304dd:voyages/briques/coupe-de-sol/<fichier>` les rend.
+
 D'après la coupe de la Fourmilière (strates, cavités à parois éclairées d'en haut, racines et cailloux dans la terre, herbe et ciel) et l'Atype d'Arachnofolies (tube de soie en « chaussette »). Canvas 2D ; le sol est calculé une fois (cache) et reconstruit seulement après un creusement. Unités : centimètres, y vers le bas, 0 = surface.
 ```js
 const C = COUPE.creer(canvas, { largeur: 30, profondeur: 44, sol: 'jardin', preset: 'fourmiliere', graine: 7 });   // sol : jardin | prairie | sable | argile | tropical

@@ -1,5 +1,7 @@
 # Arachnofolies — notes de l'agent E (espèces orbitèles et spéciales, songe)
 
+> Ménage du 28/12/2026 : les bancs, preuves et démonstrations assemblées cités ci-dessous ont été retirés ; `git show 68304dd:voyages/briques/arachnofolies/<fichier>` les rend.
+
 18/12/2026. Fichiers : `ar-especes.js`, `ar-songe.js`, `banc-especes.html`, ces notes. Chargés après `ar-moteur.js` (et après les nappes), avant l'interface.
 
 ## ar-especes.js — `ESPECES`

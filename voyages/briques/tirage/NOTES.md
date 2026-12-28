@@ -1,5 +1,7 @@
 # Tirage — notes (brique `tirage`, vague 1 du plan croisé)
 
+> Ménage du 28/12/2026 : les bancs, preuves et démonstrations assemblées cités ci-dessous ont été retirés ; `git show 68304dd:voyages/briques/tirage/<fichier>` les rend.
+
 La fin d'image commune : halo en pyramide, persistance de l'œil, courbe (AgX, « develop » de Nimbus, épaule d'Abysses, ACES), vignette, grain. Global `TIRAGE`, dépend de `gl/gl.js`. Remplace les 10 copies du halo et les 6 copies d'AgX ; **ne s'adopte qu'en A/B** (page d'essai), jamais d'office sur la lave et le feu (ACES leur donne leurs oranges).
 
 | Fichier | Rôle |

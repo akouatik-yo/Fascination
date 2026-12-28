@@ -1,5 +1,7 @@
 # Abysses — plongée en bathyscaphe (lot Voyages)
 
+> Ménage du 28/12/2026 : les bancs, preuves et démonstrations assemblées cités ci-dessous ont été retirés ; `git show 68304dd:voyages/briques/abysses/<fichier>` les rend.
+
 Ouvrir `abysses-autonome.html` (un seul fichier : feuilles, scripts, polices et images en ligne, `</script` échappé) directement en file:// : aucun accès réseau. `index.html` charge les mêmes sources séparées (scripts classiques, pas de modules ES : ils ne se chargent pas en file://) et marche aussi en file://.
 
 Reconstruire le fichier autonome : `node construire.mjs` (depuis n'importe où ; l'ordre des scripts est lu dans `index.html`, qui reste la seule liste). `node construire.mjs --surveiller` reconstruit à chaque modification d'une source (assemblage continu). `abysses-autonome.html` n'est pas versionné (`.gitignore`).

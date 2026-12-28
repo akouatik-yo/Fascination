@@ -1,5 +1,7 @@
 # Résonance — écouter, éclairer, jouer (lot 7)
 
+> Ménage du 28/12/2026 : les bancs, preuves et démonstrations assemblées cités ci-dessous ont été retirés ; `git show 68304dd:voyages/briques/resonance/<fichier>` les rend.
+
 Un seul module son et lumière, fruit de trois modules reçus (Lumière, Sillage, Résonance, issus de duels arena.ai), découpé en P0 puis fondu au second temps. Ouvrir `resonance-autonome.html` (un seul fichier, aucune requête réseau, `</script` échappé, marche en file://) ; `index.html` charge les mêmes sources séparées (scripts classiques) et marche aussi en file://. Reconstruire : `node construire.mjs` (liste et ordre des scripts : ceux de `index.html`).
 
 ## Ce que voit la personne

@@ -1,4 +1,6 @@
 # Le Blob — notes
+
+> Ménage du 28/12/2026 : les bancs, preuves et démonstrations assemblées cités ci-dessous ont été retirés ; `git show 68304dd:voyages/briques/blob/<fichier>` les rend.
 Une créature, deux aspects (gélatine rêvée, vrai *Physarum*), une bascule. Interfaces : `CONTRAT.md`. Assemblage : `node construire.mjs` (→ `index.html`, `blob-autonome.html`, et `bl-photos.js` si le corps ou une scène a changé).
 
 - `bl-vivarium.js` : réunit corps (travailleur), sol et vrai (`bl-vrai`), scène en volume (three), gélatine (`bl-gel`, travailleur ; `bl-gel-rendu`). Ordre d'une image : sol/vrai en lumière linéaire → objets et ombres → gélatine ou mise en ton. En gelée, `bl-vrai` ne repeint que le sol, trois fois par seconde au plus ; en vrai, la gelée est arrêtée.

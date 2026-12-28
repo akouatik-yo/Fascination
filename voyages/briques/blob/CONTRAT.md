@@ -1,4 +1,6 @@
 # Le Blob : contrat
+
+> Ménage du 28/12/2026 : les bancs, preuves et démonstrations assemblées cités ci-dessous ont été retirés ; `git show 68304dd:voyages/briques/blob/<fichier>` les rend.
 Une page, une globale `BL`, scripts classiques `bl-*.js`. Le monde est un plateau horizontal en CENTIMÈTRES : x vers la droite, z vers le spectateur, y vers le haut ; le plateau de base fait 32 × 20, centre en (0, 0, 0).
 
 ## 1. Idée centrale : un seul corps, deux aspects

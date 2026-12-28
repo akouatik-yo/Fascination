@@ -1,5 +1,7 @@
 # Aquarêve — l'atelier du martin-pêcheur (lot Voyages)
 
+> Ménage du 28/12/2026 : les bancs, preuves et démonstrations assemblées cités ci-dessous ont été retirés ; `git show 68304dd:voyages/briques/aquareve/<fichier>` les rend.
+
 Simulation d'aquarelle en WebGL 2 écrite à la main (grille MAC, douze pigments réels en trois couches rendues en Kubelka-Munk, trois papiers), avec un peintre automatique qui peint 22 pages en direct sur la vraie simulation, un atelier libre, trois défis guidés, trois chutes de papier, une comparaison A / B humide et le mode Prisme (spectacles de lumière).
 
 Ouvrir `aquareve-autonome.html` (un seul fichier : feuilles, scripts et images en ligne, `</script` échappé) directement en file:// : aucun accès réseau. `index.html` charge les mêmes sources séparées (scripts classiques, pas de modules ES : ils ne se chargent pas en file://) et marche aussi en file://.

@@ -192,6 +192,7 @@ vec3 developper(vec3 c){
 vec3 srgb(vec3 c){ c = clamp(c, 0., 1.); return mix(c * 12.92, 1.055 * pow(c, vec3(1. / 2.4)) - .055, step(.0031308, c)); }
 void main(){
   vec2 f = gl_FragCoord.xy, d = f - uVue.xy;
+  if (uVue.w > 0. && length(d) >= uVue.w + .5){ o = vec4(0.); return; }   // hors de la lunette : rien à calculer
   float cs = cos(uRot), sn = sin(uRot);
   vec2 p = vec2(cs * d.x + sn * d.y, -sn * d.x + cs * d.y) / uVue.z;   // écran = image tournée de uRot
   vec3 c = kcPlier(p);
@@ -249,6 +250,7 @@ vec3 srgb(vec3 c){ c = clamp(c, 0., 1.); return mix(c * 12.92, 1.055 * pow(c, ve
 void main(){
   vec2 uv = gl_FragCoord.xy / uTaille;
   vec4 b = texture(uT, uv);
+  if (b.a == 0.){ o = vec4(0.); return; }   // hors de la lunette
   vec3 col = b.rgb + texture(uB1, uv).rgb * uK1 + texture(uB2, uv).rgb * uK2;
   col = developper(col) + (hash(gl_FragCoord.xy) - .5) / 255.;
   o = vec4(srgb(col) * b.a, b.a);   // hors de la lunette : noir, alpha 0 (le halo ne déborde pas sur le laiton)
@@ -321,6 +323,13 @@ void main(){
     },
     dessiner(cible, vue) {
       if (!gl) return;
+      // seul le carré de la lunette est peint ; le reste, noir et transparent, est simplement effacé
+      const carre = () => {
+        if (!(vue.rd > 0)) return;
+        gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT);
+        const x = Math.max(0, Math.floor(vue.cx - vue.rd - 2)), y = Math.max(0, Math.floor(vue.cy - vue.rd - 2));
+        gl.enable(gl.SCISSOR_TEST); gl.scissor(x, y, Math.ceil(vue.cx + vue.rd + 2) - x, Math.ceil(vue.cy + vue.rd + 2) - y);
+      };
       if (!prog) {
         prog = programme(gl, FS);
         for (const n of ['uT', 'uVue', 'uRot', 'uPerte', 'uPxCell', 'uExpo', 'uSortie']) loc[n] = gl.getUniformLocation(prog, n);
@@ -331,6 +340,7 @@ void main(){
       gl.bindFramebuffer(gl.FRAMEBUFFER, avecHalo ? halo.F.fbo : cible ? cible.fbo : null);
       gl.viewport(0, 0, W, H);
       gl.disable(gl.BLEND); gl.disable(gl.DEPTH_TEST); gl.disable(gl.SCISSOR_TEST); gl.disable(gl.CULL_FACE);
+      carre();
       gl.useProgram(prog); gl.bindVertexArray(null);
       gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, KC.cellule && KC.cellule.texture ? KC.cellule.texture() : null);
       gl.uniform1i(loc.uT, 0);
@@ -342,6 +352,7 @@ void main(){
       gl.uniform1i(loc.uSortie, avecHalo ? 1 : 0);
       M.uniformes(prog);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
+      gl.disable(gl.SCISSOR_TEST);
       if (!avecHalo) return;
       // halo : ÷4 puis flou (deux fois), ÷8 puis flou ; assemblage, développement
       const passe = (pr, fbo, w, h, tex, set) => {
@@ -366,7 +377,9 @@ void main(){
       gl.uniform2f(pf.u.uTaille, W, H);
       gl.uniform1f(pf.u.uK1, jour ? 0.05 : 0.2); gl.uniform1f(pf.u.uK2, jour ? 0.04 : 0.16);
       gl.uniform1f(pf.u.uExpo, 1);
+      carre();
       gl.drawArrays(gl.TRIANGLES, 0, 3);
+      gl.disable(gl.SCISSOR_TEST);
       gl.activeTexture(gl.TEXTURE0);
     }
   });

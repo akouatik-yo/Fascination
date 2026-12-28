@@ -432,8 +432,14 @@ void main(){
   } else if (vMat == 7) {
     // verre en grisaille éclairé par le ciel : losanges de plomb
     vec2 q = vUv * vec2(4.0, 14.0);
-    vec2 f = abs(fract(vec2(q.x + q.y, q.x - q.y) * 0.5) - 0.5);
+    vec2 g = vec2(q.x + q.y, q.x - q.y) * 0.5;
+    vec2 f = abs(fract(g) - 0.5);
     float pl = smoothstep(0.035, 0.07, min(f.x, f.y));
+    // plomb plus fin qu'un point (lancettes hautes, vues de biais) : sa part de chaque point, au lieu d'un pointillé
+    vec2 h = fwidth(g) * 0.5;
+    vec2 part = clamp((min(vec2(0.0525), f + h) - max(vec2(-0.0525), f - h)) / max(2.0 * h, vec2(1e-5)), 0.0, 1.0);
+    vec2 clair = mix(vec2(smoothstep(0.035, 0.07, f.x), smoothstep(0.035, 0.07, f.y)), 1.0 - part, smoothstep(vec2(0.0175), vec2(0.04), h));
+    pl = min(clair.x, clair.y);
     float bord = smoothstep(0.0, 0.05, min(min(vUv.x, 1.0 - vUv.x), vUv.y));
     emis = vec3(1.55, 1.5, 1.38) * (0.75 + 0.25 * kcBruit(vUv * 23.0)) * pl * bord * uAmb;
     alb = vec3(0.02);

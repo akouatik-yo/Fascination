@@ -32,3 +32,7 @@ Physique : contacts, voisins et vitesses vivent dans des tableaux plats (aucune 
 ## 28/12 : fluidité
 - 28/12 : flou d'arrière-plan des commandes retiré (fond un peu plus opaque) : il coûtait jusqu'à 10 images par seconde au-dessus d'une image animée.
 - 28/12 : échantillons multiples (16 bits, plein écran) gardés au seul palier « beau » pour la Nef, la Nuit et la Lanterne ; aux autres paliers, bords adoucis dans la passe de tonalité (`KC.LISSE_GLSL`, kc-noyau.js). Les plombs fins des lancettes sont un peu plus crénelés vus de près (×3). Non mesuré sur tablette.
+
+## 28/12 au soir : le tube moins cher, à image égale
+- Au tube, la chambre n'est peinte que dans le rectangle que les miroirs lisent (le secteur de 30° pour douze poires), les miroirs et le halo seulement dans le carré de la lunette, la passe des reflets s'arrête dès le reflet connu. Avant/après : identique au point près (quinze vues, tablette et téléphone).
+- Plancher de définition porté de 0,6 à 0,72 ; première visite sur tablette à 0,85. Lancettes hautes : les plombs pointillés sont redevenus des traits (part de couverture par point). Images par seconde non mesurées sur tablette.

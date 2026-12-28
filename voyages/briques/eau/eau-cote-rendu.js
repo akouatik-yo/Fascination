@@ -557,13 +557,6 @@
       this.refractW = Math.max(2, w);
       this.refractH = Math.max(2, h);
       this.texRefract = this._makeDataTex(this.refractW, this.refractH, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, true);
-      this.rbDepth = gl.createRenderbuffer();
-      gl.bindRenderbuffer(gl.RENDERBUFFER, this.rbDepth);
-      gl.renderbufferStorage(gl.RENDERBUFFER, gl.DEPTH_COMPONENT24, this.refractW, this.refractH);
-      this.fboRefract = gl.createFramebuffer();
-      gl.bindFramebuffer(gl.FRAMEBUFFER, this.fboRefract);
-      gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, this.texRefract, 0);
-      gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, this.rbDepth);
       gl.bindFramebuffer(gl.FRAMEBUFFER, null);
     }
 
@@ -584,8 +577,6 @@
         this.refractH = h;
         gl.bindTexture(gl.TEXTURE_2D, this.texRefract);
         gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
-        gl.bindRenderbuffer(gl.RENDERBUFFER, this.rbDepth);
-        gl.renderbufferStorage(gl.RENDERBUFFER, gl.DEPTH_COMPONENT24, w, h);
       }
     }
 
@@ -985,24 +976,11 @@
       gl.bindVertexArray(this.meshCaust.vao);
       gl.drawElements(gl.TRIANGLES, this.meshCaust.count, gl.UNSIGNED_INT, 0);
       gl.disable(gl.BLEND);
+      gl.enable(gl.DEPTH_TEST);
 
       const drawOpaqueScene = () => {
         gl.clearColor(0.6, 0.72, 0.82, 1.0);
         gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
-
-        // Ciel de fond
-        gl.disable(gl.DEPTH_TEST);
-        gl.depthMask(false);
-        gl.useProgram(this.progSky);
-        gl.uniformMatrix4fv(this.uSky.uInvVP, false, this.invVP);
-        gl.uniform3fv(this.uSky.uCameraPos, this.camPos);
-        gl.uniform3fv(this.uSky.uSunDir, sunDir);
-        gl.uniform1f(this.uSky.uHorizonMode, horizonMode);
-        gl.uniform1f(this.uSky.uMaquette, this.maquette ? 1.0 : 0.0);
-        gl.bindVertexArray(this.vaoSky);
-        gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
-        gl.depthMask(true);
-        gl.enable(gl.DEPTH_TEST);
 
         // Terrain & fond marin
         gl.useProgram(this.progTerrain);
@@ -1046,18 +1024,29 @@
 
         // Quai, bollards, lampadaire, galets secs/mouillés, barque & amarre
         this._renderQuayAndProps(sunDir);
+
+        // Ciel de fond, peint en dernier : seuls les points que rien ne couvre le calculent (même image)
+        gl.depthMask(false);
+        gl.useProgram(this.progSky);
+        gl.uniformMatrix4fv(this.uSky.uInvVP, false, this.invVP);
+        gl.uniform3fv(this.uSky.uCameraPos, this.camPos);
+        gl.uniform3fv(this.uSky.uSunDir, sunDir);
+        gl.uniform1f(this.uSky.uHorizonMode, horizonMode);
+        gl.uniform1f(this.uSky.uMaquette, this.maquette ? 1.0 : 0.0);
+        gl.bindVertexArray(this.vaoSky);
+        gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+        gl.depthMask(true);
       };
 
-      // ── 2) Pass Réfraction hors-écran (échantillonné par Snell sous la surface) ──
-      gl.bindFramebuffer(gl.FRAMEBUFFER, this.fboRefract);
-      gl.viewport(0, 0, this.refractW, this.refractH);
-      drawOpaqueScene();
-
-      // ── 3) Scène principale (ciel + terrain + quai + galets), dans la cible à lisser ──
+      // ── 2) Scène opaque (ciel + terrain + quai + galets), une seule fois, dans la cible à lisser ──
       if (!this.lisse) this.lisse = root.EAU_LISSE.creer(gl);
       this.lisse.debut(this.canvas.width, this.canvas.height);
       gl.viewport(0, 0, this.canvas.width, this.canvas.height);
       drawOpaqueScene();
+
+      // ── 3) Sa copie, que la surface de l'eau relit par réfraction (même image que la redessiner, à moitié prix) ──
+      gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, this.texRefract);
+      gl.copyTexSubImage2D(gl.TEXTURE_2D, 0, 0, 0, 0, 0, this.refractW, this.refractH);
 
       // ── 4) Surface d'eau photoréaliste ──
       gl.enable(gl.BLEND);

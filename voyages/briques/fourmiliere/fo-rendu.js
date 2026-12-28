@@ -184,14 +184,15 @@ void main(){
   vec2 uu = w / uTerrain;
   vec4 us = texture(uUsure, uu);
   vec2 du = 2.5 / vec2(textureSize(uUsure, 0));
-  float gx = texture(uUsure, uu + vec2(du.x, 0.0)).g - texture(uUsure, uu - vec2(du.x, 0.0)).g;
-  float gy = texture(uUsure, uu + vec2(0.0, du.y)).g - texture(uUsure, uu - vec2(0.0, du.y)).g;
-  float grains = vbruit(w * 1.7) * 0.6 + vbruit(w * 4.1) * 0.4;
-  float gm = (texture(uUsure, uu + vec2(du.x, 0.0)).g + texture(uUsure, uu - vec2(du.x, 0.0)).g + texture(uUsure, uu + vec2(0.0, du.y)).g + texture(uUsure, uu - vec2(0.0, du.y)).g + us.g * 2.0) / 6.0;
+  float ux1 = texture(uUsure, uu + vec2(du.x, 0.0)).g, ux0 = texture(uUsure, uu - vec2(du.x, 0.0)).g;
+  float uy1 = texture(uUsure, uu + vec2(0.0, du.y)).g, uy0 = texture(uUsure, uu - vec2(0.0, du.y)).g;
+  float gx = ux1 - ux0, gy = uy1 - uy0;
+  float gm = (ux1 + ux0 + uy1 + uy0 + us.g * 2.0) / 6.0;
   float deb = smoothstep(0.03, 0.55, gm);
+  float grains = deb > 0.0 ? vbruit(w * 1.7) * 0.6 + vbruit(w * 4.1) * 0.4 : 0.0;   // le grain des déblais, là où il y en a
   vec3 coulDeb = (alb * 1.04 + vec3(0.012, 0.008, 0.002)) * (0.78 + 0.44 * grains);
   alb = mix(alb, coulDeb, deb * 0.6);
-  n = normalize(n + vec3(-gx * 1.3, -gy * 1.3, 0.0) + vec3((vbruit(w * 2.3) - 0.5), (vbruit(w * 2.3 + 7.0) - 0.5), 0.0) * deb * 0.7);
+  n = normalize(n + vec3(-gx * 1.3, -gy * 1.3, 0.0) + (deb > 0.0 ? vec3((vbruit(w * 2.3) - 0.5), (vbruit(w * 2.3 + 7.0) - 0.5), 0.0) * deb * 0.7 : vec3(0.0)));
   float sent = smoothstep(0.08, 0.7, us.r);
   vec3 lisseA = texture(uSol1, t1, 3.5).rgb * (0.84 + 0.32 * macro);
   alb = mix(alb, lisseA * 0.8, sent * 0.55);
@@ -232,8 +233,10 @@ void main(){
   for (int k = 0; k < 24; k++) {
     if (k >= uNE) break;
     vec4 en = uEntrees[k];
-    vec2 d = w - en.xy; float dl = length(d) + (vbruit(w * 1.3) - 0.5) * en.z * 0.25;
+    vec2 d = w - en.xy;
     float r = en.z * (en.w > 0.5 ? 1.0 : 0.35);
+    if (length(d) > r * 2.4 + en.z * 0.13) continue;   // hors de portée du cratère : ni creux ni bord
+    float dl = length(d) + (vbruit(w * 1.3) - 0.5) * en.z * 0.25;
     float tt = 1.0 - smoothstep(r * 0.45, r, dl);
     trou = max(trou, tt);
     float b = smoothstep(r * 0.6, r, dl) * (1.0 - smoothstep(r, r * 2.4, dl));
@@ -406,7 +409,7 @@ void main(){
     const S = {
       scene: opts.scene || 'jardin', vue: opts.vue || null, ambiance: opts.ambiance || 'jour', outil: 'regarder', graine: opts.graine,
       reglages: { vitesse: 1, pause: false, chimie: false, cycle: true, heure: 17.4, 'duree-jour': 12, evenements: true, taille: 1, population: 1, qualite: opts.qualite != null ? opts.qualite : 'auto', partage: 0.5, masquer: false, etiquettes: true, odeur: 1, branches: 'inegal', retard: false },
-      qualite: 2, acc: 0, tReel: 0, ips: 60, tempsImages: [], dernierStats: 0, pret: false, fondu: 0
+      qualite: FOU.niveauTenu != null ? FOU.niveauTenu : 2, acc: 0, tReel: 0, ips: 60, tempsImages: [], dernierStats: 0, pret: false, fondu: 0
     };
     if (opts.qualite != null && opts.qualite !== 'auto') S.qualite = +opts.qualite;
     let monde = null, api = null;
@@ -568,7 +571,7 @@ void main(){
     function cibler() {
       const w = Math.max(2, Math.round(W * dpr * rs)), h = Math.max(2, Math.round(H * dpr * rs));
       if (cibles && cibles.w === w && cibles.h === h) return;
-      if (cibles) for (const k of ['scene', 'a4', 'b4', 'a8', 'b8']) GLU.libererCible(gl, cibles[k]);
+      if (cibles) for (const k of ['scene', 'sol', 'a4', 'b4', 'a8', 'b8']) GLU.libererCible(gl, cibles[k]);
       const w4 = Math.max(2, w >> 2), h4 = Math.max(2, h >> 2), w8 = Math.max(2, w >> 3), h8 = Math.max(2, h >> 3);
       cibles = { w, h, scene: GLU.cible(gl, w, h, true), a4: GLU.cible(gl, w4, h4, true), b4: GLU.cible(gl, w4, h4, true), a8: GLU.cible(gl, w8, h8, true), b8: GLU.cible(gl, w8, h8, true) };
     }
@@ -1074,7 +1077,7 @@ void main(){
       remplirDessus(alpha, vp);
       gl.viewport(vp.x, vp.y, vp.w, vp.h);
       gl.enable(gl.SCISSOR_TEST); gl.scissor(vp.x, vp.y, vp.w, vp.h);
-      dessinerSol(vp);
+      peindreSol(vp);
       gl.viewport(vp.x, vp.y, vp.w, vp.h);
       uniformesSprite(cam.cx, cam.cy, cam.cz * dpr * rs, vp.w, vp.h);
       gl.enable(gl.BLEND);
@@ -1094,6 +1097,34 @@ void main(){
       tirerPrefixe('volo'); tirerPrefixe('vol');
       tirerPrefixe('pl', true); tirerPrefixe('lu', true);
       gl.disable(gl.SCISSOR_TEST);
+    }
+
+    /* Le sol est de loin la passe la plus chère, et caméra immobile il change à peine (nuages à quelques points par seconde, pistes
+       déjà envoyées à tour de rôle). Il est alors gardé dans sa propre cible et repeint par quarts, un par image : chaque point
+       est refait six fois par seconde au moins, sans à-coup, et recopié sous les fourmis, peintes, elles, à chaque image. Dès que
+       la vue bouge, il est peint directement, comme avant. */
+    const solGarde = { cle: '', prete: false, quart: 0, heure: 0 };
+    function peindreSol(vp) {
+      if (S.vue === 'duo') { solGarde.cle = ''; dessinerSol(vp); return; }
+      const T0 = monde.T0;
+      let ouvertes = 0; for (const co of monde.colonies) if (!co.bivouac) for (const e of co.entrees) ouvertes = (ouvertes * 3 + (e.ouverte ? 2 : 1)) % 1000003;
+      const cle = [monde.graine, S.scene, cam.cx, cam.cy, cam.cz, vp.w, vp.h, lumiere.neon, lumiere.nuit, S.reglages.chimie, ouvertes,
+        sol(T0.sol || 'jardin').bouchon, sol(T0.sol2 || T0.sol || 'jardin').bouchon, decor(monde.sc.fond).ok, attendues, decorVersion].join('|');
+      if (cle !== solGarde.cle) { solGarde.cle = cle; solGarde.prete = false; dessinerSol(vp); return; }
+      if (!cibles.sol) { cibles.sol = GLU.cible(gl, cibles.w, cibles.h, true); solGarde.prete = false; }
+      const entier = !solGarde.prete || Math.abs(monde.heure - solGarde.heure) > 0.3;
+      gl.bindFramebuffer(gl.FRAMEBUFFER, cibles.sol.f);
+      if (entier) { solGarde.prete = true; solGarde.heure = monde.heure; gl.scissor(vp.x, vp.y, vp.w, vp.h); }
+      else {
+        solGarde.quart = (solGarde.quart + 1) % 4; if (!solGarde.quart) solGarde.heure = monde.heure;
+        const y0 = vp.y + Math.floor(vp.h * solGarde.quart / 4), y1 = vp.y + Math.floor(vp.h * (solGarde.quart + 1) / 4);
+        gl.scissor(vp.x, y0, vp.w, y1 - y0);
+      }
+      dessinerSol(vp);
+      gl.scissor(vp.x, vp.y, vp.w, vp.h);
+      gl.bindFramebuffer(gl.READ_FRAMEBUFFER, cibles.sol.f); gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, cibles.scene.f);
+      gl.blitFramebuffer(vp.x, vp.y, vp.x + vp.w, vp.y + vp.h, vp.x, vp.y, vp.x + vp.w, vp.y + vp.h, gl.COLOR_BUFFER_BIT, gl.NEAREST);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, cibles.scene.f);
     }
 
     // ---------- Post-traitement ----------
@@ -1422,7 +1453,7 @@ void main(){
       const r = canvas.getBoundingClientRect();
       W = Math.max(1, r.width || canvas.clientWidth || window.innerWidth); H = Math.max(1, r.height || canvas.clientHeight || window.innerHeight);
       dpr = Math.min(window.devicePixelRatio || 1, 2);
-      rs = S.qualite >= 2 ? 1 : (S.qualite === 1 ? Math.min(1, 1.5 / dpr) * 0.92 : Math.min(1, 1 / dpr) * 0.85);
+      rs = S.qualite >= 2 ? 1 : (S.qualite === 1 ? Math.min(1, 1.5 / dpr) * 0.92 : Math.max(0.72, Math.min(1, 1 / dpr) * 0.85));   // sous 0,7 l'image est floue
       const cw = Math.round(W * dpr), ch = Math.round(H * dpr);
       if (canvas.width !== cw || canvas.height !== ch) { canvas.width = cw; canvas.height = ch; }
       if (monde) bornerCamera();
@@ -1442,7 +1473,7 @@ void main(){
       monde.sur('evenement', (e) => ev.emettre('evenement', e));
       monde.sur('fin', (e) => ev.emettre('fin', e));
       monde.sur('choix', (e) => ev.emettre('choix', e));
-      cam.suivi = -1; approche = null;
+      cam.suivi = -1; approche = null; solGarde.cle = '';
       if (gl) { cuireAtlas(); texturesMonde(); decorVersion = -1; for (const [, l] of lots) l.vider(); for (const k of Object.keys(planches)) void k; feuilles.slots.clear(); feuilles.libre = []; for (let k = 0; k < 16; k++) feuilles.libre.push(k); }
       if (FOU.coupe && FOU.coupe.preparer) FOU.coupe.preparer(R, monde);
       const v = garder && S.vue ? S.vue : (S.vueDemandee || monde.sc.vue || 'dessus');
@@ -1480,10 +1511,12 @@ void main(){
     function qualiteAuto(dt, travail) {
       S.ips = S.ips * 0.95 + (1 / Math.max(1e-3, dt)) * 0.05;
       if (S.reglages.qualite !== 'auto') return;
-      S.tempsImages.push(dt * 1000); if (S.tempsImages.length < 90) return;
-      const tri = S.tempsImages.slice().sort((a, b) => a - b), med = tri[45]; S.tempsImages.length = 0;
-      if (med > 30 && S.qualite > 0) { S.qualite--; redimensionner(); cibles = null; }
-      else if (med < 17.5 && S.qualite < 2 && S.tReel > 6 && (S.montee = (S.montee || 0) + 1) > 3) { S.qualite++; S.montee = 0; redimensionner(); cibles = null; }
+      // fenêtres de 3 s ; on ne descend que sous 24 images par seconde, deux fenêtres de suite
+      S.tempsImages.push(Math.min(dt, 0.5) * 1000); S.duree = (S.duree || 0) + Math.min(dt, 0.5); if (S.duree < 3 || S.tempsImages.length < 20) return;
+      const tri = S.tempsImages.slice().sort((a, b) => a - b), med = tri[tri.length >> 1]; S.tempsImages.length = 0; S.duree = 0;
+      S.lentes = med > 43 ? (S.lentes || 0) + 1 : 0;
+      if (S.lentes >= 2 && S.qualite > 0) { S.lentes = 0; S.qualite--; FOU.niveauTenu = S.qualite; redimensionner(); }
+      else if (med < 17.5 && S.qualite < 2 && S.tReel > 6 && (S.montee = (S.montee || 0) + 1) > 3) { S.qualite++; S.montee = 0; FOU.niveauTenu = S.qualite; redimensionner(); }
     }
 
     // ---------- État ----------

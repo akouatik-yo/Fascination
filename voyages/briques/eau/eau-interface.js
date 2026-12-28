@@ -279,7 +279,9 @@
     EAU.coffre = coffre;
     monterVoyage();
 
-    Q = QUALITE.creer({ niveaux: ['eco', 'normal', 'beau'], cle: 'voyages-eau', depart: 'auto', cible: 30, echelleMin: 0.72, seuils: { med: 0.038 / 1.9, lent: 0.062 / 1.6, medHaut: 0.0225 / 1.9, lentHaut: 0.036 / 1.9 },
+    // première visite sur tablette ou téléphone : partir d'« éco » (la côte y finit de toute façon) au lieu de subir d'abord la pleine définition ; un appareil rapide remonte
+    let petit = false; try { petit = navigator.maxTouchPoints > 0 && Math.min(screen.width, screen.height) < 820 && !localStorage.getItem('voyages-eau:qualite2:' + QUALITE.signatureAppareil()); } catch (x) { /* rien */ }
+    Q = QUALITE.creer({ niveaux: ['eco', 'normal', 'beau'], cle: 'voyages-eau', depart: petit ? 'eco' : 'auto', cible: 30, echelleMin: 0.72, seuils: { med: 0.038 / 1.9, lent: 0.062 / 1.6, medHaut: 0.0225 / 1.9, lentHaut: 0.036 / 1.9 },
       surChange: (niveau, info) => { if (E.qualite() === 'auto') applique({ niveau, echelle: info.echelle }); } });
 
     // l'ouverture : la côte la première fois, puis le dernier espace visité

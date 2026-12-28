@@ -171,6 +171,11 @@ void main(){
   else { float v = 1. - u; h = .4 + .6 * sqrt(max(1. - v * v, 0.)); dh = .8 * v / max(sqrt(max(1. - v * v, 1e-4)), .12); } // arrondi poli
   h *= ep;
   float pente = dh * (obl > .5 ? .55 : 1.) * mix(1., ep, .5) * step(u, .999);
+  if (uLampe > .5 && nat != 6 && !(nat == 7 || nat == 8)){   // passe des reflets seuls, verre : la teinte ne sert pas, on ne la calcule pas
+    float f0 = max(dot(-grad, lum), 0.);
+    vec3 sp0 = vec3(1., .96, .9) * (pow(f0, 24.) * 3. + pow(abs(f0), 6.) * .3) * min(pente, 1.5) * step(u, .99) * (uFond > .5 ? 1. : .8);
+    o = vec4(sp0 * cov / uEchelle, 1.); oA = vec4(0.); return;
+  }
   // verre coulé : la matière de l'image (stries, martelage, petites bulles), tournée et décalée pour chaque pièce
   float ag = graine * 6.2832; vec2 pv = vec2(cos(ag) * p.x - sin(ag) * p.y, sin(ag) * p.x + cos(ag) * p.y) * 2.6 + graine * vec2(7.13, 3.71);
   float gv = texture(uVerre, pv).r, gx = texture(uVerre, pv + vec2(.004, 0.)).r - gv, gy = texture(uVerre, pv + vec2(0., .004)).r - gv;
@@ -529,6 +534,28 @@ void main(){
   const MAXG = 512, LG = 3; let donneesG = null, tamponG = new Float32Array(LG * 4 * MAXG), nG = 0;
   let cleBase = '', cleLampe = '', angleAvant = null, tFixe = 0, tAvant = 0, sEch = 1;
   let cibles = null, N = 0, cleVue = 0, echelleTex = 1, nPlat = 0, nLent = 0, nHuile = 0, Ecour = 1, temps = 0;
+  let margeLent = 0, coupe = null;   // coupe : [x0, y0, x1, y1] en texels de ce que les miroirs lisent au tube (null : toute la cellule)
+
+  /* Au tube, les miroirs ne lisent que leur domaine (pour douze poires : un secteur de 30°, un treizième du carré). On ne peint
+     que ce rectangle ; même image, bien moins de points. Partout ailleurs (ouvert, recul, nuit, nef…) : la cellule entière. */
+  function domaineLu(E, n) {
+    const e = KC.etat || {};
+    if (e.ouvert || e.recul > 0 || e.espace !== 'tube' || (KC.nuit && KC.nuit.actif) || !(KC.miroirs && KC.miroirs.geo)) return null;
+    const g = KC.miroirs.geo();
+    let x0 = 0, y0 = 0, x1 = 0, y1 = 0;
+    if (g.type === 0) { x1 = E * Math.sin(Math.PI / (2 * g.n)); x0 = -x1; y0 = -E; }
+    else if (g.sommets) for (const s of g.sommets) { x0 = Math.min(x0, s[0]); y0 = Math.min(y0, s[1]); x1 = Math.max(x1, s[0]); y1 = Math.max(y1, s[1]); }
+    else return null;
+    const t = (v) => (v / (2 * E) + 0.5) * n;
+    return [Math.floor(t(x0)) - 4, Math.floor(t(y0)) - 4, Math.ceil(t(x1)) + 4, Math.ceil(t(y1)) + 4];
+  }
+  /* limite le dessin (et l'effacement) au domaine lu, élargi de `marge` texels, dans une cible à l'échelle k */
+  function borner(marge, k) {
+    if (!coupe) return;
+    const x = Math.max(0, Math.floor((coupe[0] - marge) * k)), y = Math.max(0, Math.floor((coupe[1] - marge) * k));
+    gl.enable(gl.SCISSOR_TEST);
+    gl.scissor(x, y, Math.max(1, Math.ceil((coupe[2] + marge) * k) - x), Math.max(1, Math.ceil((coupe[3] + marge) * k) - y));
+  }
 
   function programme(vs, fs, nom) {
     const p = KC.programme(gl, vs, fs, nom || 'cellule');
@@ -588,6 +615,8 @@ void main(){
     const plats = [], lents = [], huiles = [];
     for (const p of L) { if (!vis(p)) continue; (p.nature === 9 ? huiles : LENTILLES.has(p.nature) ? lents : plats).push(p); }
     lents.sort((a, b) => a.couche - b.couche);
+    margeLent = 0;   // jusqu'où les billes et cabochons lisent autour d'eux (unités de cellule)
+    for (const p of lents) margeLent = Math.max(margeLent, (p.r || 0.1) * (p.nature === 2 ? 1.8 : p.nature === 5 ? 0.6 : 0));
     const tous = plats.concat(lents, huiles).slice(0, MAXP);
     nPlat = Math.min(plats.length, MAXP); nLent = Math.min(lents.length, tous.length - nPlat); nHuile = tous.length - nPlat - nLent;
     tampon.fill(0);
@@ -663,6 +692,8 @@ void main(){
     if (u.uLum) gl.uniform2f(u.uLum, Math.cos(a), Math.sin(a));
   }
 
+  // ce que la passe d'assemblage lit autour du domaine : billes (réfraction) et gouttes d'huile (décalées de 84 texels au plus)
+  const margeSource = (E) => Math.ceil(Math.max(margeLent * N / (2 * E), nHuile ? 90 : 0)) + 4;
   function rendreDans(E, tout) {
     gl.disable(gl.DEPTH_TEST); gl.disable(gl.CULL_FACE); gl.disable(gl.SCISSOR_TEST); gl.bindVertexArray(null);
     gl.enable(gl.BLEND); gl.blendEquation(gl.FUNC_ADD); gl.blendFunc(gl.ONE, gl.ONE);
@@ -671,6 +702,7 @@ void main(){
       gl.viewport(0, 0, N, N);
       // 1. passe en cache : profondeur optique (cible 0) et lumière ajoutée hors lampe (cible 1), additives ; pièces puis grains
       gl.bindFramebuffer(gl.FRAMEBUFFER, cibles.t1.fbo);
+      borner(margeSource(E), 1);
       gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT);
       gl.useProgram(P.piece.p); communs(P.piece, E); gl.uniform1i(P.piece.u.uBase, 0);
       if (nPlat) gl.drawArraysInstanced(gl.TRIANGLES, 0, 6, nPlat);
@@ -679,6 +711,7 @@ void main(){
     // 1 bis. reflets de la lampe seuls (à demi-définition pendant que le tube tourne, pleine au repos)
     const sN = Math.max(64, Math.round(N * sEch));
     gl.bindFramebuffer(gl.FRAMEBUFFER, cibles.s.fbo); gl.viewport(0, 0, sN, sN);
+    gl.disable(gl.SCISSOR_TEST); borner(4, sN / N);
     gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT);
     gl.useProgram(P.piece.p); communs(P.piece, E); gl.uniform1i(P.piece.u.uBase, 0); gl.uniform1f(P.piece.u.uLampe, 1);
     if (sEch !== 1) gl.uniform1f(P.piece.u.uPx, (2 * E) / sN);
@@ -689,6 +722,7 @@ void main(){
     // 2. huile : champ des gouttes, à demi-définition (il est doux)
     if (nHuile) {
       gl.bindFramebuffer(gl.FRAMEBUFFER, cibles.h.fbo); gl.viewport(0, 0, N >> 1, N >> 1);
+      gl.disable(gl.SCISSOR_TEST); borner(4, 0.5);
       gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT);
       gl.useProgram(P.huile.p); communs(P.huile, E); gl.uniform1i(P.huile.u.uBase, nPlat + nLent);
       gl.drawArraysInstanced(gl.TRIANGLES, 0, 6, nHuile);
@@ -701,6 +735,7 @@ void main(){
     // 3. assemblage
     gl.disable(gl.BLEND); gl.viewport(0, 0, N, N);
     gl.bindFramebuffer(gl.FRAMEBUFFER, cibles.d.fbo);
+    gl.disable(gl.SCISSOR_TEST); borner(0, 1);
     gl.useProgram(P.comp.p); communs(P.comp, E);
     gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, cibles.t1.t); gl.uniform1i(P.comp.u.uT1, 0);
     gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, cibles.t1.t2); gl.uniform1i(P.comp.u.uT2, 1);
@@ -720,6 +755,7 @@ void main(){
       gl.drawArraysInstanced(gl.TRIANGLES, 0, 6, nLent);
       gl.disable(gl.BLEND);
     }
+    gl.disable(gl.SCISSOR_TEST);
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
     gl.activeTexture(gl.TEXTURE0);
   }
@@ -797,11 +833,12 @@ void main(){
       if (angleAvant === null || Math.abs(a - angleAvant) > 1e-5) tFixe = 0; else tFixe += Math.min(0.1, maintenant - tAvant);
       angleAvant = a; tAvant = maintenant;
       sEch = tFixe < 0.4 ? 0.5 : 1;
-      const base = [KC.pieces ? KC.pieces.version : 0, e.fond, e.montage, E.toFixed(5), N, phos ? Math.floor(temps * 20) : 0, atlasOK, cleVue].join('|');
+      const lu = domaineLu(E, N);
+      const base = [KC.pieces ? KC.pieces.version : 0, e.fond, e.montage, E.toFixed(5), N, phos ? Math.floor(temps * 20) : 0, atlasOK, cleVue, lu].join('|');
       const lampe = [Math.round(a * 250), sEch].join('|');
       if (!force && base === cleBase && lampe === cleLampe) return;
       const tout = force || base !== cleBase;
-      cleBase = base; cleLampe = lampe; Ecour = E; C.etendue = E;
+      cleBase = base; cleLampe = lampe; Ecour = E; C.etendue = E; coupe = lu;
       rendreDans(E, tout);
       C.stats.n++; if (tout) C.stats.tout++; else C.stats.lampe++;
     },

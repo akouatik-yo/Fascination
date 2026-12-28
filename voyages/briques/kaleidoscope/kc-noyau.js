@@ -226,8 +226,13 @@ vec3 lisse(vec2 uv, vec3 brut, float ex){
     if (!gl) { d.getElementById('kc-sans-gl').hidden = false; return; }
     const redim = () => chacun('redim');
     if (window.QUALITE) {
+      // première visite sur tablette ou téléphone : partir à 0,85 de la définition au lieu de la pleine, que l'appareil quitte aussitôt
+      try {
+        const k = 'voyages-kaleidoscope:qualite2:' + window.QUALITE.signatureAppareil();
+        if (navigator.maxTouchPoints > 0 && Math.min(screen.width, screen.height) < 820 && !localStorage.getItem(k)) localStorage.setItem(k, JSON.stringify({ niveau: 'normal', echelle: 0.85 }));
+      } catch (e) { /* stockage refusé */ }
       Q = KC.juge = window.QUALITE.creer({
-        niveaux: ['eco', 'normal', 'beau'], cle: 'voyages-kaleidoscope', depart: 'auto',
+        niveaux: ['eco', 'normal', 'beau'], cle: 'voyages-kaleidoscope', depart: 'auto', echelleMin: 0.72,   // sous 0,7 le tube est flou
         surChange(niveau, info) { KC.niveau = niveau; echelle = info.echelle; mesurer(); redim(); KC.bus.emettre('qualite', { niveau }); }
       });
       KC.niveau = Q.niveau; echelle = Q.echelle;

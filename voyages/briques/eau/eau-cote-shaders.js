@@ -303,8 +303,11 @@ void main() {
   float sandMicro = psrdnoise(wp * 2.1, vec2(0.0), 0.2, g1);
   vec2 gm1, gm2, gm3;
   float r1 = psrdnoise(wp * 0.26 + vec2(3.1, 1.7), vec2(0.0), 0.0, gm1);
-  float r2 = psrdnoise(wp * 0.62 + vec2(-1.4, 2.9), vec2(0.0), 0.4, gm2);
-  float r3 = psrdnoise(wp * 1.45 + vec2(0.8, -2.1), vec2(0.0), 0.9, gm3);
+  float r2 = 0.0, r3 = 0.0; gm2 = vec2(0.0); gm3 = vec2(0.0);
+  if (vMat > 0.0) {   // grain de la roche et du quai : sur le sable pur il pèse zéro, on ne le calcule pas
+    r2 = psrdnoise(wp * 0.62 + vec2(-1.4, 2.9), vec2(0.0), 0.4, gm2);
+    r3 = psrdnoise(wp * 1.45 + vec2(0.8, -2.1), vec2(0.0), 0.9, gm3);
+  }
   float rockMacro = r1 * 0.55 + r2 * 0.30 + r3 * 0.15;
   g2 = gm1 * 0.42 + gm2 * 0.32 + gm3 * 0.18;
   float ripples = sin(wp.y * 4.4 + wp.x * 0.65 + r1 * 1.6) * 0.5 + 0.5;
@@ -564,8 +567,11 @@ void main() {
   // ── Écume physique advectée + dentelle procédurale (psrdnoise) qui s'étire et s'éteint ──
   vec2 gf1, gf2;
   vec2 laceCoord = wp * 1.45 - flowVel * 0.20;
-  float fn1 = psrdnoise(laceCoord, vec2(0.0), uTime * 0.30, gf1);
-  float fn2 = psrdnoise(laceCoord * 2.9 + vec2(1.4, -0.9), vec2(0.0), -uTime * 0.38, gf2);
+  float fn1 = 0.0, fn2 = 0.0;   // dentelle : calculée là seulement où il peut y avoir de l'écume
+  if (vFoam > 0.03 || breaking > 0.11 || (vDepth < 0.058 && length(flowVel) > 0.08)) {
+    fn1 = psrdnoise(laceCoord, vec2(0.0), uTime * 0.30, gf1);
+    fn2 = psrdnoise(laceCoord * 2.9 + vec2(1.4, -0.9), vec2(0.0), -uTime * 0.38, gf2);
+  }
   float laceNoise = fn1 * 0.56 + fn2 * 0.44;
   float threads = 1.0 - smoothstep(0.05, 0.29, abs(laceNoise));
   float sheet = smoothstep(0.32, 0.70, vFoam);

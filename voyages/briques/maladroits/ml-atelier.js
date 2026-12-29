@@ -469,13 +469,14 @@ ML.brique('atelier-objets', function (ML) {
       const surTiroir = (py) => mode === 'etabli' && py > hautTiroir() - 4;
       let hauteurBarre = 0, hautBarreY = 0;
       function mesurer() {
-        const bas = document.querySelector('.ml-bas'), h = bas ? bas.offsetHeight : 0;
+        /* la place que prend la rangée du bas du menu commun */
+        const h = Math.max(8, parseFloat(document.documentElement.style.getPropertyValue('--mn-bas')) || 0);
         if (h && h !== hauteurBarre) { hauteurBarre = h; hote.style.setProperty('--ml-barre', h + 'px'); cadrer(); }
-        hautBarreY = dim()[1] - (hauteurBarre || 60);
+        hautBarreY = dim()[1] - (hauteurBarre || 8);
       }
       function cadrer(coupe) {
         const [L, H] = dim(); if (L < 2) return;
-        const etabli = mode === 'etabli', bas = (etabli ? (tiroir.offsetHeight ? H - (hauteurBarre || 60) - tiroir.offsetHeight : H * 0.62) : H - (hauteurBarre || 60) - 24) - (etabli ? (H < 560 ? 34 : 56) : 30);
+        const etabli = mode === 'etabli', bas = (etabli ? (tiroir.offsetHeight ? H - (hauteurBarre || 8) - tiroir.offsetHeight : H * 0.62) : H - (hauteurBarre || 8) - 24) - (etabli ? (H < 560 ? 34 : 56) : 30);
         const b = plan.pieces.length ? P.boite(plan) : { x0: -4, x1: 4, y0: 0, y1: 6 };
         const Hf = Math.max(160, bas - (H < 560 ? 40 : 70)), portrait = L / H < 0.9;
         const k = Math.min(Hf / Math.max(b.y1 + 2, etabli ? 9.5 : 11), L / Math.max(b.x1 - b.x0 + (portrait ? 3.5 : 4.5), portrait ? 11 : etabli ? 23 : 18));
@@ -726,6 +727,7 @@ ML.brique('atelier-objets', function (ML) {
       }
 
       function pointeur(type, e, px, py) {
+        if (type === 'bas') finGeste();
         if (mode === 'vivant') return mainVivante(type, e, px, py);
         if (type === 'bas') {
           doigts.set(e.pointerId, { x: px, y: py });
@@ -828,7 +830,7 @@ ML.brique('atelier-objets', function (ML) {
         if (plan.pieces.length > A.LIMITE) { ctx.message('Il y a trop de pièces pour que la table suive.'); return; }
         if (crayonOuvert()) modeCrayon(false);
         A.asseoir(plan); glisse.x = glisse.y = 0; choisi = null; geste = null; volant = null; doigts.clear();
-        mode = 'vivant'; tiroir.classList.add('parti'); note.hidden = true; hote.classList.add('vif');
+        mode = 'vivant'; if (g.MENU && g.MENU.reussir) g.MENU.reussir('atelier'); tiroir.classList.add('parti'); note.hidden = true; hote.classList.add('vif');
         tomber();
         ctx.message(plan.liens.some((l) => l.type === 'muscle') ? plan.nom + ' découvre qu’elle peut bouger.' : plan.nom + ' regarde autour d’elle. D’un seul morceau, elle ne peut pas faire plus.', 5);
         ctx.actualiser();
@@ -962,8 +964,69 @@ ML.brique('atelier-objets', function (ML) {
         rendu.poser(0, v.m, v.pa, v.reg, 0, fig ? fig.f.couleur : new T.Color(0.4, 0.066, 0.035), 0, 1, 0.2); rendu.nombre(1);
       }
 
+      /* ——— la manette (../manette) : la pièce ou l'œil choisi, par petits pas ; une suite de pas fait un seul « Annuler » ——— */
+      let gesteM = null, finM = 0;
+      function finGeste() {
+        if (!gesteM) return; const q = gesteM; gesteM = null; clearTimeout(finM);
+        if (mode !== 'etabli' || !la) return;
+        /* posée au millimètre : tant qu'elle touche encore sa voisine, elle reste là où on l'a mise (seule la couture suit) */
+        const id = q.deplace;
+        if (id && par(plan, id)) {
+          const ar = P.arbre(plan), lien = ar.parent[id] && plan.liens.find((l) => l.id === ar.parent[id].lien), p = par(plan, id), r = lien && !patteLa(p) && rencontre(par(plan, ar.parent[id].parent), p);
+          if (r && r.d < 0.2) { lien.x = R3(r.n ? r.x : (r.ax + r.bx) / 2); lien.y = R3(r.n ? r.y : (r.ay + r.by) / 2); } else reaccrocher(id);
+        }
+        finir();
+      }
+      const commencer = () => { if (!gesteM) { garder(); gesteM = {}; } clearTimeout(finM); finM = setTimeout(finGeste, 700); };
+      const oeilMonde = (y) => { const p = par(plan, y.piece), [X, Y] = P.monde(p, y.x, y.y); return { p, X, Y }; };
+      function retirerChoisi() { if (!choisi) return; finGeste(); garder(); if (choisi.oeil != null) plan.yeux.splice(choisi.oeil, 1); else A.retirer(plan, choisi.piece); choisi = null; finir(); }
+      function miroirChoisi() { if (!choisi || !choisi.piece) return; finGeste(); garder(); const n = A.miroir(plan, choisi.piece); if (!n) { histoire.pop(); ctx.message('La table est pleine.'); return; } son.poc(0); finir(); }
+      const choisirM = (c) => { choisi = c; marquerPuces(); remarquer(); ctx.actualiser(); };
+      const manette = {
+        actif: () => la && mode === 'etabli' && !crayonOuvert(),
+        choisie() {
+          if (!choisi) return null;
+          if (choisi.oeil != null) { const y = plan.yeux[choisi.oeil]; if (!y) return null; const o = oeilMonde(y); return { id: 'oeil' + choisi.oeil, nom: 'l’œil', x: o.X, y: o.Y, z: devant(o.p) + 0.3, sol: 0, l: y.r * 2, p: y.r * 2 }; }
+          const p = choisi.piece && par(plan, choisi.piece); if (!p) return null;
+          return { id: p.id, x: p.x, y: p.y, z: devant(p), sol: 0, rz: -(p.a || 0) / DEG, l: p.l, p: p.h };
+        },
+        projeter: (x, y, z) => ecran(x, y, z),
+        bouger(v) {
+          if (!manette.choisie() || geste) return false;
+          const dx = v.dx || 0, dy = v.dy || 0;
+          if (choisi.oeil != null) {
+            const y = plan.yeux[choisi.oeil], o = oeilMonde(y);
+            if (v.taille) { const r = R3(borne(y.r * (1 + v.taille), 0.36, 1.8)); if (r === y.r) return false; commencer(); plan.yeux[choisi.oeil].r = r; aRefaire = true; return true; }
+            if (!dx && !dy) return false;
+            const X = o.X + dx, Y = o.Y + dy, sur = plan.pieces.filter((q) => dedans(contourM(q), X, Y)).sort((a, b) => devant(b) - devant(a));
+            const q = sur.includes(o.p) ? o.p : sur[0]; if (!q) return false;
+            commencer(); const [u, w] = P.local(q, X, Y); y.piece = q.id; y.x = R3(u); y.y = R3(w); aRefaire = true; return true;
+          }
+          const p = par(plan, choisi.piece), patte = patteLa(p);
+          if (v.taille) { const avant = p.l; commencer(); A.transformer(plan, p.id, 1 + v.taille, 0); aRefaire = true; return p.l !== avant; }
+          commencer();
+          if (v.drz) A.transformer(plan, p.id, 1, -v.drz * DEG);
+          if (dx || dy) { const bloc = patte ? A.hanche(plan, p.id) : p.id; A.glisser(plan, A.sous(plan, bloc), dx, Math.max(dy, -P.boite(plan).y0 - 2)); gesteM.deplace = bloc; }
+          aRefaire = true; return true;
+        },
+        valider() { finGeste(); choisirM(null); },
+        annuler() { finGeste(); const c = choisi; annuler(); choisirM(c && (c.piece ? par(plan, c.piece) : plan.yeux[c.oeil]) ? c : null); },
+        copier() {
+          if (!choisi) return;
+          if (choisi.oeil == null) return miroirChoisi();
+          if (plan.yeux.length >= 8) { ctx.message('Huit yeux, c’est déjà beaucoup de regard.'); return; }
+          finGeste(); const r = plan.yeux[choisi.oeil].r; garder(); const q = A.placeOeil(plan, r); A.oeil(plan, q.piece, q.X, q.Y, r); colle(plan.yeux.length - 1); choisirM({ oeil: plan.yeux.length - 1 });
+        },
+        jeter: retirerChoisi,
+        voisine(sens) {
+          const l = plan.pieces.map((p) => ({ c: { piece: p.id }, x: ecran(p.x, p.y, devant(p))[0] })).concat(plan.yeux.map((y, i) => { const o = oeilMonde(y); return { c: { oeil: i }, x: ecran(o.X, o.Y, devant(o.p))[0] }; })).sort((a, b) => a.x - b.x);
+          if (!l.length) return; const i = l.findIndex((e) => choisi && e.c.piece === choisi.piece && e.c.oeil === choisi.oeil); finGeste(); choisirM(l[(i + sens + l.length) % l.length].c);
+        },
+      };
+
       let tic = 0;
       return {
+        manette,
         garderBarre: true,
         entrer(donnees) {
           la = true; mode = 'etabli'; tiroir.classList.remove('parti'); hote.classList.remove('vif'); choisi = null; geste = null; volant = null; doigts.clear(); histoire = []; glisse.x = glisse.y = 0; hauteurBarre = 0;
@@ -978,7 +1041,7 @@ ML.brique('atelier-objets', function (ML) {
           setTimeout(() => { if (la) { mesurer(); cadrer(); ctx.actualiser(); } }, 60);
         },
         sortir() {
-          la = false; geste = null; volant = null; doigts.clear(); monde = acteur = null; crayon.hidden = true; trait = null;
+          finGeste(); la = false; geste = null; volant = null; doigts.clear(); monde = acteur = null; crayon.hidden = true; trait = null;
           if (fig) { S.retirer(fig.f); fig = null; }
           if (suivante) { S.retirer(suivante.f); suivante = null; }
           if (rendu) { S.monde.remove(rendu.groupe); rendu.detruire(); rendu = null; }
@@ -1015,7 +1078,7 @@ ML.brique('atelier-objets', function (ML) {
           return [
             { id: 'annuler', nom: 'Annuler', gris: !histoire.length, faire: annuler },
             { id: 'miroir', nom: 'Miroir', gris: !(choisi && choisi.piece), faire: () => { if (!choisi || !choisi.piece) return; garder(); const n = A.miroir(plan, choisi.piece); if (!n) { histoire.pop(); ctx.message('La table est pleine.'); return; } choisi = { piece: n }; son.poc(0); finir(); } },
-            piece ? { id: 'retirer', nom: 'Retirer', faire: () => { garder(); if (choisi.oeil != null) plan.yeux.splice(choisi.oeil, 1); else A.retirer(plan, choisi.piece); choisi = null; finir(); } }
+            piece ? { id: 'retirer', nom: 'Retirer', faire: retirerChoisi }
               : { id: 'vider', nom: 'Tout ôter', gris: !plan.pieces.length, faire: () => { garder(); const n = A.neuf(); plan = n; choisi = null; finir(); ctx.message('La table est libre. « Annuler » la ramène.'); } },
             { id: 'lacher', nom: 'Le lâcher !', actif: true, gris: !plan.pieces.length, faire: lacherLaBete },
           ];

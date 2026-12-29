@@ -50,7 +50,15 @@
         if (v !== vue) { vue = v; depuis = performance.now(); }
         if (!v || v === 'attente') return;
         if (MACHINES.some((m) => m[0] === v)) S.vu(v);
-        if (demande && RO.aller) { const k = +demande.split(':')[1]; demande = ''; S.fini(); if (k) RO.aller('etabli'); return; }
+        if (demande && RO.aller) {
+          const k = +demande.split(':')[1]; demande = ''; S.fini();
+          if (k) {   /* l'établi, puis le montage rangé, une fois l'établi en place (« Annuler » y rend celui d'avant) */
+            RO.aller('etabli');
+            const poser = (n) => { try { if (RO.vue === 'etabli' && RO.etabli && RO.etabli.bac) RO.etabli.bac.charger(lireIci('ro-etabli-' + k)); else if (n < 30) setTimeout(() => poser(n + 1), 700); } catch (e) { /* l'établi tel quel */ } };
+            setTimeout(() => poser(0), 1200);
+          }
+          return;
+        }
         if (v === 'attend' && performance.now() - depuis > 60000) S.medaille('attente');
         const Y = RO.voyage;
         if (v === 'horloge' && Y) {

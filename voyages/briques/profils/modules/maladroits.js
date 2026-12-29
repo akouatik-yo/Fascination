@@ -35,7 +35,7 @@
       { id: 'gen-10', nom: 'Dixième génération', groupe: 'La table', indice: 'On peut en passer dix d’un coup', poids: 1 },
       { id: 'gen-30', nom: 'Trentième génération', groupe: 'La table', indice: 'La patience de toute une famille', poids: 1 },
       { id: 'atelier', nom: 'L’atelier', groupe: 'La maison', indice: 'Là où l’on colle des pattes et des yeux', poids: 1 },
-      { id: 'creature', nom: 'Ma créature', groupe: 'La maison', indice: 'À l’atelier, finis-la et laisse-la tomber', poids: 1 },
+      { id: 'creature', nom: 'Ma créature', groupe: 'La maison', indice: 'À l’atelier : des pattes, « Le lâcher ! », puis « Le laisser apprendre »', poids: 1 },
       { id: 'mienne-apprend', nom: 'Elle apprend à marcher', groupe: 'La maison', indice: 'Ce que tu as fabriqué peut s’entraîner', poids: 1 },
       { id: 'salon', nom: 'Le salon', groupe: 'La maison', indice: 'Un voyage semé d’embûches ménagères', poids: 1 },
       { id: 'parcours', nom: 'Mon parcours', groupe: 'La maison', indice: 'Range le salon à ta façon', poids: 1 },
@@ -80,7 +80,10 @@
           try {
             const c = (m.creatures || []).map((q) => q.plan || q).find((p, i) => 'creature:' + (p.id || i) === d);
             const f = (m.familles || []).find((q) => 'famille:' + q.nom === d);
-            if (c) C.aller('atelier', { plan: c }); else if (f && f.plan) C.aller('table', { plan: f.plan });
+            if (c) C.aller('atelier', { plan: c });
+            /* un pensionnaire se rouvre par son nom de pensionnaire : par son plan, la table le prendrait pour une créature neuve et sa lignée serait perdue */
+            else if (f && PENSIONNAIRES.some((q) => q[0] === f.cle)) C.aller('table', { id: f.cle });
+            else if (f && f.plan) C.aller('table', { plan: f.plan });
           } catch (x) { /* on reste sur la table */ }
           S.fini();
         };

@@ -21,12 +21,12 @@
   body[data-ml-vue=cousines] .ml-titre{display:none}
   .mc-nom.seule{border-color:var(--c);background:#3a1e0ee0}
   .mc-gen{font-size:13px;color:#d9c3a0;padding-left:12px;text-shadow:0 1px 4px #000}
-  .mc-mot{position:absolute;left:50%;transform:translateX(-50%);bottom:132px;width:max-content;max-width:calc(100% - 24px);text-align:center;font-style:italic;padding:6px 14px;border-radius:14px;background:#1d0f07c4;pointer-events:none!important}
-  @media (max-width:600px){.mc-mot{bottom:176px}}
+  .mc-mot{position:absolute;left:50%;transform:translateX(-50%);bottom:80px;width:max-content;max-width:calc(100% - 24px);text-align:center;font-style:italic;padding:6px 14px;border-radius:14px;background:#1d0f07c4;pointer-events:none!important}
+  @media (max-width:600px){.mc-mot{bottom:124px}}
   .mc-mot:empty{display:none}
   .mc-dessus{position:absolute;inset:0;width:100%;height:100%;pointer-events:none!important}
   .mc-feuille{position:absolute;left:8px;right:8px;top:64px;max-height:calc(100% - 200px);overflow:auto;border-radius:18px;background:#1c0f08ee;border:1px solid #d9b98a55;box-shadow:0 14px 40px #000b;padding:10px 12px;z-index:4;overscroll-behavior:contain;touch-action:pan-y}
-  .mc-feuille.bas{top:auto;bottom:128px;max-height:52%}
+  .mc-feuille.bas{top:auto;bottom:max(70px,var(--mn-bas,0px));max-height:52%}
   .mc-feuille.haut{max-height:47%}
   .mc-feuille h2{margin:2px 0 8px;font-size:18px;font-weight:normal;font-style:italic;text-align:center}
   .mc-feuille .mc-ligne{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;align-items:stretch}
@@ -107,7 +107,7 @@
     let cadreur = null, vedettes = [], alterne = -1, depuisPlan = 0, signature = '';
     function zoneLibre(p) {
       let h = 0; const haute = phase === 'rejeu' ? haut : noms; if (haute.offsetHeight) h = haute.offsetTop + haute.offsetHeight;
-      const barre = document.querySelector('.ml-actions'); let y = barre && barre.offsetHeight ? barre.getBoundingClientRect().top : H - 120; if (mot.textContent) y = Math.min(y, mot.offsetTop);
+      let y = H - Math.max(66, parseFloat(document.documentElement.style.getPropertyValue('--mn-bas')) || 0); if (mot.textContent) y = Math.min(y, mot.offsetTop);
       return { g: 0.045, d: 0.045, h: borne(h / H + 0.02, 0.05, 0.55), b: borne(1 - Math.min(y, H - 60) / H + 0.015, 0.05, p ? 0.3 : 0.28) };
     }
     function cadrer(vif, dt) {

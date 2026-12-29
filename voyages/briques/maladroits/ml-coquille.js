@@ -63,10 +63,9 @@
   // ——————————————————————————————— la coquille
   function coquille(options) {
     const o = options || {}, mem = memoire(), reg = mem.reglages;
-    const racine = el('div', 'ml-racine'), canvas = el('canvas', 'ml-scene'), hotes = el('div', 'ml-hotes'), haut = el('div', 'ml-haut'), bas = el('div', 'ml-bas'), acts = el('div', 'ml-actions'), nav = el('nav', 'ml-vues'), mot = el('div', 'ml-message');
-    const titre = el('div', 'ml-titre', 'Les maladroits'), bSon = el('button', 'ml-rond ml-son'), bPlus = el('button', 'ml-rond ml-plus', '⋯'), menu = el('div', 'ml-menu');
-    bSon.type = bPlus.type = 'button'; bPlus.setAttribute('aria-label', 'Réglages et sauvegarde'); menu.hidden = true;
-    haut.append(bSon, bPlus); bas.append(acts, nav); racine.append(canvas, hotes, titre, mot, haut, menu, bas); document.body.append(racine);
+    const racine = el('div', 'ml-racine'), canvas = el('canvas', 'ml-scene'), hotes = el('div', 'ml-hotes'), mot = el('div', 'ml-message');
+    const titre = el('div', 'ml-titre', 'Les maladroits');
+    racine.append(canvas, hotes, titre, mot); document.body.append(racine);
     document.body.classList.add('ml');
 
     const son = ML.son ? ML.son() : muet();
@@ -98,62 +97,41 @@
     }
     function aller(id, donnees) {
       if (!ML.vues[id]) { message('Cette pièce de la maison n’est pas encore ouverte.'); return false; }
-      menu.hidden = true; message('');
+      message('');
       try {
         if (courant) { if (courant.vue.sortir) courant.vue.sortir(); courant.hote.hidden = true; remettre(); }
         courant = instance(id); courant.hote.hidden = false; document.body.dataset.mlVue = id;
         if (courant.vue.taille) courant.vue.taille(L, H);
         if (courant.vue.entrer) courant.vue.entrer(donnees);
       } catch (e) { console.error(e); message('Quelque chose s’est cassé ici : ' + String(e && e.message).slice(0, 80)); }
-      dessinerNav(); dessinerActions(true); toucher();
+      dessinerActions(true);
       return true;
     }
 
-    function dessinerNav() {
-      const l = disponibles(); nav.replaceChildren(); nav.hidden = l.length < 2;
-      for (const id of l) { const b = el('button', courant && courant.id === id ? 'ici' : '', NOMS[id] || ML.vues[id].nom || id); b.type = 'button'; b.dataset.vue = id; b.onclick = () => { son.ui(); if (!courant || courant.id !== id) aller(id); }; nav.append(b); }
-    }
-    let signature = '';
+    // ——— les actions de la vue : le menu commun (ml-menu.js) les affiche ; ici on ne fait que prévenir quand elles changent
+    let signature = '', C = null, pause = false, sonVoulu = false;
+    const actions = () => { try { return (courant && courant.vue.actions && courant.vue.actions()) || []; } catch (e) { console.error(e); return []; } };
     function dessinerActions(force) {
-      let l = []; try { l = (courant && courant.vue.actions && courant.vue.actions()) || []; } catch (e) { console.error(e); }
-      l = l.slice(0, 5);
-      const s = l.map((a) => [a.id, a.nom, a.actif ? 1 : 0, a.gris ? 1 : 0].join(':')).join('|') + (courant ? courant.id : '');
-      if (!force && s === signature) { acts.ml = l; return; } signature = s; acts.ml = l; acts.replaceChildren();
-      l.forEach((a, i) => { const b = el('button', a.actif ? 'actif' : '', a.nom); b.type = 'button'; b.dataset.action = a.id; b.disabled = !!a.gris; b.onclick = () => { son.ui(); toucher(); titre.classList.add('parti'); const q = acts.ml[i]; if (q && q.faire) q.faire(); dessinerActions(true); }; acts.append(b); });
+      const s = actions().map((a) => [a.id, a.nom, a.actif ? 1 : 0, a.gris ? 1 : 0].join(':')).join('|') + (courant ? courant.id : '');
+      if (!force && s === signature) return; signature = s; if (C && C.surActions) C.surActions();
     }
-
-    // ——— tout s'efface après 5 s sans toucher
-    let dernier = performance.now(), efface = false;
-    const toucher = () => { dernier = performance.now(); if (efface) { efface = false; document.body.classList.remove('ml-efface'); } };
-    for (const t of ['pointerdown', 'pointermove', 'keydown', 'wheel']) g.addEventListener(t, (e) => { if (t !== 'pointermove' || e.pointerType === 'mouse' || e.buttons) toucher(); }, { capture: true, passive: true });
 
     // ——— les doigts sur la scène
     const doigts = new Set();
     const passer = (type, e) => { if (!courant || !courant.vue.pointeur) return; const r = canvas.getBoundingClientRect(); try { courant.vue.pointeur(type, e, e.clientX - r.left, e.clientY - r.top); } catch (x) { console.error(x); } };
-    canvas.addEventListener('pointerdown', (e) => { e.preventDefault(); menu.hidden = true; doigts.add(e.pointerId); try { canvas.setPointerCapture(e.pointerId); } catch (x) { /* pointeur synthétique */ } passer('bas', e); });
+    canvas.addEventListener('pointerdown', (e) => { e.preventDefault(); titre.classList.add('parti'); doigts.add(e.pointerId); try { canvas.setPointerCapture(e.pointerId); } catch (x) { /* pointeur synthétique */ } passer('bas', e); });
     canvas.addEventListener('pointermove', (e) => { if (doigts.has(e.pointerId)) passer('bouge', e); });
     canvas.addEventListener('pointerup', (e) => { if (doigts.delete(e.pointerId)) passer('haut', e); });
     canvas.addEventListener('pointercancel', (e) => { if (doigts.delete(e.pointerId)) passer('annule', e); });
     canvas.addEventListener('contextmenu', (e) => e.preventDefault());
 
-    // ——— le son et le menu
-    const icone = (on) => '<svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4z" fill="currentColor"/>' + (on ? '<path d="M16 9c1.6 1.6 1.6 4.4 0 6M18.5 6.5c3 3 3 8 0 11" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>' : '<path d="M16 9l6 6M22 9l-6 6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>') + '</svg>';
-    let sonVoulu = false;
-    const montrerSon = () => { bSon.innerHTML = icone(sonVoulu) + '<span>' + (sonVoulu ? 'Son' : 'Muet') + '</span>'; bSon.setAttribute('aria-pressed', sonVoulu ? 'true' : 'false'); bSon.setAttribute('aria-label', sonVoulu ? 'Couper le son' : 'Mettre le son'); };
-    bSon.onclick = () => { sonVoulu = !sonVoulu; montrerSon(); son.allumer(sonVoulu).then(() => { if (sonVoulu) son.ui(); }, () => {}); }; montrerSon();
-    function dessinerMenu() {
-      menu.replaceChildren();
-      const entree = (nom, faire, coche) => { const b = el('button', coche == null ? '' : 'coche' + (coche ? ' oui' : ''), nom); b.type = 'button'; b.onclick = faire; menu.append(b); };
-      entree('Les petits naissent différents', () => { reg.varier = !reg.varier; mem.sauver(); dessinerMenu(); message(reg.varier ? 'Les prochains petits auront des pattes un peu différentes.' : 'Les prochains petits auront le même corps que leurs parents.'); }, !!reg.varier);
-      entree('Garder mes familles dans un fichier', () => { mem.telecharger(); menu.hidden = true; });
-      entree('Reprendre un fichier gardé', () => { menu.hidden = true; mem.choisirFichier().then(() => { message('Tes familles sont revenues.'); setTimeout(() => location.reload(), 900); }, (e) => { if (e.message !== 'rien') message('Ce fichier ne convient pas.'); }); });
-      if (document.documentElement.requestFullscreen) entree('Plein écran', () => { menu.hidden = true; (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()).catch(() => {}); });
-    }
-    bPlus.onclick = () => { menu.hidden = !menu.hidden; if (!menu.hidden) dessinerMenu(); };
+    // ——— le son
+    const sonner = (v) => { sonVoulu = !!v; son.allumer(sonVoulu).then(() => { if (sonVoulu) son.ui(); }, () => {}); };
 
     // ——— la boucle
     let avant = 0, temps = 0, compte = 0, arret = false;
     function une(dt) {
+      if (pause) dt = 0;
       temps += dt;
       if (courant && courant.vue.image) courant.vue.image(temps, dt);
       scene.image(temps, dt); son.image();
@@ -166,7 +144,6 @@
       if (Q && !g.VOYAGES_PREPARE) Q.image(); /* une préparation n’est pas une charge */
       if (++compte % 15 === 0) {
         dessinerActions(false);
-        if (!efface && performance.now() - dernier > 5000 && menu.hidden && !(courant && courant.vue.garderBarre)) { efface = true; document.body.classList.add('ml-efface'); }
       }
     }
 
@@ -177,7 +154,10 @@
     setTimeout(() => titre.classList.add('parti'), 4200);
     g.requestAnimationFrame(boucle);
 
-    const C = {
+    C = {
+      actions, sonner, sonVoulu: () => sonVoulu, reglages: reg, titre,
+      pause: { lire: () => pause, ecrire: (v) => { pause = !!v; } },
+      photo() { scene.image(temps, 0); const c = el('canvas'); c.width = canvas.width; c.height = canvas.height; c.getContext('2d').drawImage(canvas, 0, 0); return c; },
       aller, scene, son, memoire: mem, canvas, message,
       vue: () => (courant ? courant.id : null), instance: (id) => instances[id] || null,
       voir: (id) => courant && courant.vue.voir && courant.vue.voir(id),

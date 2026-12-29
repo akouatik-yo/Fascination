@@ -382,6 +382,53 @@ E.atelier = (mode) => {
     if (!mode.tiroir) bouton(barre, 'Doubler', () => { garder(); const q = copie(p); q.i = ++V.et.q; V.et.p.push(q); if (q.t !== 'courroie' && q.t !== 'bielle') C.poser(V.et, q, p.x + 70, p.y - 90); V.sel = { i: q.i }; son('clic', 0.5); V.change(); });
     if (!rivee) bouton(barre, mode.tiroir ? 'Ranger' : 'Jeter', () => V.jeter(p));
   };
+  /* ---- la manette (../manette) : la pièce choisie, par petits pas (tout ce qui tient au même arbre suit) ; une suite de pas = un seul « Annuler » ---- */
+  let gM = null, finM = 0;
+  const choisie = () => (V.sim && V.sel && piece(V.et, V.sel.i)) || null;
+  const porte = (p) => p && p.t !== 'bielle' && p.t !== 'courroie';
+  const permis = (p, k) => !mode.permis || (mode.permis.includes(k) && !(mode.fixe && mode.fixe(p) && (k === 'dents' || k === 'couche')));
+  const angle = (p) => (p.t === 'came' ? 'ph' : p.t === 'levier' ? 'a' : null);
+  function finGeste() {
+    if (!gM) return; const q = gM; gM = null; clearTimeout(finM); const p = choisie();
+    if (p && q.bouge && porte(p)) { /* posée : l'engrènement s'accroche s'il est tout près */
+      const pile = V.et.p.filter((o) => porte(o) && o.t !== 'balancier' && cle(o) === cle(p)); if (!pile.includes(p)) pile.push(p);
+      const a = C.aimant({ p: V.et.p.filter((o) => o === p || !pile.includes(o)), q: V.et.q, traces: V.et.traces }, p, p.x, p.y, 7);
+      /* l'aimant n'attire jamais en arrière : un petit pas voulu reste fait */
+      if (a.clic && Math.hypot(a.x - q.x0, a.y - q.y0) >= Math.hypot(p.x - q.x0, p.y - q.y0)) { for (const o of pile) { o.x = a.x; o.y = a.y; } V.flash = { x: a.x, y: a.y, z: zc(p.c), t: 1 }; son('declic', 0.6); }
+    }
+    V.change();
+  }
+  const commencer = () => { if (!gM) { garder(); gM = {}; } clearTimeout(finM); finM = setTimeout(finGeste, 700); };
+  V.manette = {
+    choisie() { const p = choisie(); if (!porte(p)) return null; const o = { id: 'p' + p.i, x: p.x, y: p.y, z: zc(p.c), sol: 0, l: 2 * C.rayon(p), p: 2 * C.rayon(p) }, k = angle(p); if (k) o.rz = -(p[k] || 0) * 180 / PI; return o; },
+    projeter: (x, y, z) => { const s = V.ecran(x, y, z); return [s[0], s[1]]; },
+    bouger(v) {
+      const p = choisie(); if (!porte(p) || gestes.size) return false;
+      if (v.taille) {
+        if (p.t === 'roue' && permis(p, 'dents')) { commencer(); const s = v.taille > 0 ? 1 : -1; p.n = Math.max(8, Math.min(96, p.n + s * (p.n + s > 24 ? 4 : 2))); }
+        else if (p.t === 'balancier') { commencer(); p.L = Math.max(120, p.L + (v.taille > 0 ? 20 : -20)); }
+        else return false;
+        V.refaire(); return true;
+      }
+      if (v.drz) { const k = angle(p); if (!k) return false; commencer(); p[k] = (p[k] || 0) - v.drz * PI / 180; V.refaire(); return true; }
+      if (!v.dx && !v.dy) return false;
+      if (mode.fixe && mode.fixe(p)) { V.dire('Cette pièce est rivée.', 2); return false; }
+      const pile = V.et.p.filter((o) => porte(o) && o.t !== 'balancier' && cle(o) === cle(p)); if (!pile.includes(p)) pile.push(p);
+      commencer(); if (!gM.bouge) { gM.bouge = true; gM.x0 = p.x; gM.y0 = p.y; }
+      const x = Math.max(-492, Math.min(492, p.x + (v.dx || 0))) - p.x, y = Math.max(-276, Math.min(276, p.y + (v.dy || 0))) - p.y;
+      for (const o of pile) { o.x += x; o.y += y; } V.refaire(); return true;
+    },
+    valider() { finGeste(); V.sel = null; barreSel(); },
+    annuler() { finGeste(); const s = V.sel; V.annuler(); if (s && piece(V.et, s.i)) { V.sel = s; barreSel(); } },
+    copier() { finGeste(); const b = [...barre.querySelectorAll('button')].find((e) => e.textContent === 'Doubler'); if (b) b.click(); },
+    jeter() { finGeste(); const p = choisie(); if (p && !(mode.fixe && mode.fixe(p))) V.jeter(p); },
+    voisine(sens) {
+      finGeste(); const l = V.et.p.filter(porte).sort((a, b) => V.ecran(a.x, a.y, 0)[0] - V.ecran(b.x, b.y, 0)[0]); if (!l.length) return;
+      const i = l.findIndex((o) => V.sel && o.i === V.sel.i); V.sel = { i: l[(i + sens + l.length) % l.length].i }; barreSel();
+    },
+    voisins: () => { const p = choisie(); return p ? V.et.p.filter((o) => porte(o) && cle(o) !== cle(p)).map((o) => ({ x: o.x, y: o.y, z: 0, l: 2 * C.rayon(o), p: 2 * C.rayon(o) })) : []; },
+    cadrer: () => { zone = mode.cadre ? mode.cadre(V.et) : null; cadrer(); },
+  };
   /* dessiner une came au doigt : un tour autour du centre */
   const dessiner = (p) => { const fond = el('div', ui, { className: 'et-dessin' }), c = el('canvas', fond), L = Math.min(RO.lp, RO.hp) - 90; c.width = c.height = L * 2; c.style.width = c.style.height = L + 'px'; const x = c.getContext('2d'), k = L / 160; let r = p.r.slice(), bas = false;
     const voir = () => { x.setTransform(2, 0, 0, 2, 0, 0); x.clearRect(0, 0, L, L); x.strokeStyle = '#8a744066'; for (const q of [20, 70]) { x.beginPath(); x.arc(L / 2, L / 2, q * k, 0, T); x.stroke(); } x.beginPath(); for (let i = 0; i <= 36; i++) { const d = dir(T * (i % 36) / 36), q = r[i % 36] * k; x[i ? 'lineTo' : 'moveTo'](L / 2 + d[0] * q, L / 2 - d[1] * q); } x.fillStyle = '#c9a55c'; x.fill(); x.fillStyle = '#111'; x.beginPath(); x.arc(L / 2, L / 2, 6 * k, 0, T); x.fill(); };
@@ -453,7 +500,7 @@ E.atelier = (mode) => {
       const a = C.aimant(V.et, p, p.x, p.y, 14); G.aimant = a.clic ? a : null; return; }
     if (type === 'leve') { gestes.delete(id); V.tenu = null;
       if (!G.bouge) { V.sel = { i: p.i }; son('clic', 0.3); barreSel(); if (G.fixe && mode.fixe && mode.fixe(p)) V.dire('Cette pièce est rivée.', 2); return; }
-      if (sy > RO.hp - 52 && p.t !== 'bielle' && !(mode.fixe && mode.fixe(p))) { const ids = new Set(G.pile.map((q) => q.i)); for (const q of V.et.p) if ((q.t === 'bielle' || q.t === 'courroie') && (ids.has(q.a) || ids.has(q.b))) ids.add(q.i); if (mode.rendu) for (const q of V.et.p) if (ids.has(q.i)) mode.rendu(V, q); V.et.p = V.et.p.filter((q) => !ids.has(q.i)); V.sel = null; son('retombee', 0.4); V.change(); return; }
+      if (sy > RO.hp - 52 - (parseFloat(document.documentElement.style.getPropertyValue('--mn-bas')) || 0) && p.t !== 'bielle' && !(mode.fixe && mode.fixe(p))) { const ids = new Set(G.pile.map((q) => q.i)); for (const q of V.et.p) if ((q.t === 'bielle' || q.t === 'courroie') && (ids.has(q.a) || ids.has(q.b))) ids.add(q.i); if (mode.rendu) for (const q of V.et.p) if (ids.has(q.i)) mode.rendu(V, q); V.et.p = V.et.p.filter((q) => !ids.has(q.i)); V.sel = null; son('retombee', 0.4); V.change(); return; }
       const bas = Math.min(...G.pile.map((q) => q.c)), x = p.x, y = p.y, hauts = G.pile.map((q) => q.c - bas); for (const q of G.pile) q.fixeCache = true;
       const autres = { p: V.et.p.filter((q) => !q.fixeCache || q === p), q: V.et.q, traces: V.et.traces }, a = C.aimant(autres, p, x, y, 16); for (let i = 0; i < G.pile.length; i++) { const q = G.pile[i]; delete q.fixeCache; q.x = a.x; q.y = a.y; q.c = Math.min(6, a.c + (G.pile.length > 1 ? hauts[i] : 0)); if (a.a !== undefined) q.a = a.a; }
       if (a.clic) { son(a.pile ? 'declic' : 'clic', 0.7); V.flash = { x: a.x, y: a.y, z: zc(a.c), t: 1 }; }

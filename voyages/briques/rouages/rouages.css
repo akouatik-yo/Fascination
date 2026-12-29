@@ -43,3 +43,4 @@ html,body{margin:0;height:100%;background:#030304;overflow:hidden;touch-action:n
 .ro-ailleurs #ro-revoir{display:none!important}
 @media (max-height:480px){#ro-ui{font-size:14px}#ro-ui button{padding:4px 12px}#ro-ui button.icone{padding:0}#ro-fiche b{font-size:16px}#ro-mot{top:12px;font-size:14px}}
 @media (max-height:480px){#ro-nom{top:auto;bottom:66px;left:64px;right:auto;text-align:left;font-size:17px}}
+#ro-mot{transform:translateY(max(0px,calc(var(--mn-haut,0px) - 10px)));padding:0 max(80px,var(--mn-droite,0px)) 0 max(80px,var(--mn-gauche,0px))}   /* la consigne descend sous la rangée du haut ouverte */

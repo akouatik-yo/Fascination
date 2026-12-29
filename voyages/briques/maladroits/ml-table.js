@@ -131,6 +131,7 @@
         });
       }
       function suite() {
+        if (g.MENU && g.MENU.reussir) g.MENU.reussir('table');
         if (phase !== 'calme' || !L) return;
         const moi = jeton; phase = 'attente'; ctx.actualiser();
         (promesse || Promise.resolve(null)).then((ind) => {

@@ -45,3 +45,22 @@ Flou de profondeur seulement s'il se verrait (`cocMax`) ; pièces noyées dans l
 - Automate : la feuille n'est plus envoyée par un dessin accéléré suivi de generateMipmap (9,7 s d'attente sur 13 s de repos, tablette) : dessin en mémoire ordinaire, réductions calculées ici (en lumière), seule la région touchée part à la carte. Même image (comparée). Gain à mesurer sur tablette.
 - Juge (`ro-base.js`) : ne descend plus que sous 23 images par seconde (43 ms, but 40), remonte par crans de 0,05 quand le coût prévu tient dans 40 ms ; mémoire repartie à neuf (`ro-finesse-5`). Plancher inchangé (0,42).
 - Tourbillon et Effeuilleuse laissés à 20 : le métal est le coût (banc 51 → 23 ms en le simplifiant), pas de gain sans perte à moindre frais. Arrêts au changement de machine et dans « suivre la force » : sous le fondu au noir.
+
+## Menus communs et manette (ro-menu.js) : ancien → nouveau
+
+| Ancien | Nouveau |
+|---|---|
+| Flèches entre machines | Menu du haut : précédente / suivante ; Plan |
+| Suivre la force, Éclater, Le temps, Tout remettre, Maintenant | Rangée du bas de la grande horloge (éclater et le temps : curseurs) ; pause en haut |
+| Revoir l’ouverture | Réglages |
+| Son, plein écran | Menu du haut |
+| Barres des petites machines et des serrures | Rangée du bas ; ce qui était derrière « Déranger » reste dans « Déranger » |
+| Établi : Annuler, Tout vider | Rangée du bas |
+| Établi : Exemples | Colonne de gauche |
+| Établi : Garder, Ranger 1 à 3, Reprendre | « Garder » (trois emplacements) |
+| Réparer : ‹ ›, compteur | Colonne de gauche « Les pannes » ; « Suivant » en bas une fois la panne réparée |
+| Réparer : Annuler, Recommencer, ? | Rangée du bas |
+
+Restent à l’écran : le tiroir des pièces et la barre de la pièce choisie (outils de l’atelier), la fiche de la pièce touchée, les textes d’information.
+Manette (établi et réparation) : pièce choisie à plat et en hauteur (ce qui tient au même arbre suit), rotation (came, levier), taille (dents, balancier), copier = Doubler.
+Les anciennes barres restent dans la page, cachées : le menu les actionne.

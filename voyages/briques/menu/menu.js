@@ -176,7 +176,7 @@
         if (t.pause) l.push(tps('pause', () => (t.pause.lire() ? 'Lecture' : 'Pause'), () => (t.pause.lire() ? 'lecture' : 'pause'), () => t.pause.ecrire(!t.pause.lire()), { actif: () => !!t.pause.lire(), visible: t.pause.visible }));
         si('reculer', 'Reculer', 'reculer'); si('precedent', 'Chapitre précédent', 'precedent');
         if (t.vitesse) { const V = t.vitesse; l.push({ id: 'vitesse', nom: 'Vitesse', icone: 'vitesse', type: 'choix', famille: 'temps', visible: V.visible, lire: V.lire, ecrire: V.ecrire, choix: () => val(V.choix).map((x) => (typeof x === 'object' ? x : { id: x, nom: '× ' + String(x).replace('.', ',') })), marque: () => { const x = V.lire(); return x === 1 ? '' : '×' + String(x).replace('.', ','); } }); }
-        if (t.chrono === undefined && !t.heure) l.push(depuis); else if (t.chrono || t.heure) l.push({ id: 'chrono', nom: 'Temps', type: 'chrono', famille: 'temps', lire: () => [t.chrono ? mmss(t.chrono()) : '', t.heure ? t.heure() || '' : ''] });
+        if (t.chrono === undefined && !t.heure) l.push(depuis); else if (t.chrono || t.heure) l.push({ id: 'chrono', nom: 'Temps', type: 'chrono', famille: 'temps', lire: () => { const c = t.chrono ? mmss(t.chrono()) : '', h = t.heure ? t.heure() || '' : ''; return [c || h ? c : mmss((Date.now() - arrivee) / 1000), h]; } });
       }
       return l;
     }

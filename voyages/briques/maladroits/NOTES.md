@@ -21,3 +21,20 @@ Vraie tablette et vrai téléphone (fluidité, chaleur, toucher) ; écoute à l'
 
 ## 28/12 : définition relevée
 Plancher de définition 0,7 de la toile (`ml-scene.js`) : la fratrie 957 → 1400 px de large. À mesurer.
+
+## Menus communs et manette (ml-menu.js) : ancien → nouveau
+
+| Ancien | Nouveau |
+|---|---|
+| Barre des cinq pièces | Menu du haut, Plan ; raccourci « L’atelier / La table » à gauche |
+| Rangée d’actions de chaque pièce | Rangée du bas (mêmes noms, mêmes identifiants `data-mn`) |
+| Pause, Ralenti, Vite ×4, Plus vite | Menu du haut : lecture/pause, vitesse |
+| Image −, Image + (rejeu) ; Numéro suivant | Menu du haut : reculer, avancer, suivant |
+| Bouton Son | Menu du haut : son |
+| ⋯ : petits différents | Réglages |
+| ⋯ : garder / reprendre un fichier | Garder (avec les créatures et les salons gardés, désormais rouvrables) |
+| ⋯ : plein écran | Menu du haut |
+| Effacement après 5 s | Menus fermés au repos |
+
+Restent à l’écran : le titre à l’ouverture, le tiroir de l’atelier, le fil du salon, les étiquettes de la table.
+Manette : à l’atelier (pièce ou œil choisi : à plat en x et hauteur, rotation, taille, copier = miroir) et au salon à ranger (gauche/droite, la pièce saute par-dessus sa voisine).

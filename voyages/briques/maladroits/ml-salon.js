@@ -258,7 +258,35 @@
     function fermer() { fiche.hidden = true; podium.hidden = true; fermerTiroir(); if (ecole) { ecole.L.annuler(); ecole = null; } if (mode === 'ranger') { if (bac) bac.activer(false); surface.hidden = true; if (vueRange) { vueRange.detruire(); vueRange = null; } scene.camera({ bas: 0 }); } cote = null; }
     const attendre = () => { // le décor peut arriver après la vue
       if (scene.decorId !== 'salon') { pretDecor = false; const p = scene.decor('salon'); const suite = () => { pretDecor = true; }; Promise.race([p, new Promise((r) => setTimeout(r, 9000))]).then(suite, suite); } else pretDecor = true; };
+    /* la manette (../manette) : les meubles qu'on range glissent le long du salon ; une pièce saute par-dessus sa voisine */
+    let gesteM = 0, finM = 0;
+    const seuls = () => (mode === 'ranger' && bac && bac.selection().length ? bac.objets.filter((o) => bac.selection().includes(o.id)) : []);
+    const zoneM = (o) => o.donnees.sorte === 'courant' || o.donnees.sorte === 'tapis';
+    function poserM() { if (!finM) return; clearTimeout(finM); finM = 0; changer('pose'); }
+    const manette = {
+      actif: () => actif && mode === 'ranger' && !!bac && tiroir.hidden,
+      choisie() { const o = seuls()[0]; return o ? { id: o.id, x: o.x, y: 0, z: 0, sol: 0, l: o.r * 2, p: o.h } : null; },
+      voisins: () => (bac ? bac.objets.filter((o) => !bac.selection().includes(o.id)).map((o) => ({ x: o.x, y: 0, z: 0, l: o.r * 2, p: o.h })) : []),
+      projeter: (x, y) => { const p = projeter(x, y, 0); return [p.x, p.y]; },
+      bouger(v) {
+        const o = seuls()[0]; if (!o || !v.dx) return false;
+        let x = o.x + v.dx;
+        if (!zoneM(o)) for (let i = 0; i < bac.objets.length; i++) { const q = bac.objets.find((z) => z !== o && !zoneM(z) && Math.abs(z.x - x) < z.r + o.r - 0.01); if (!q) break; x = q.x + Math.sign(v.dx) * (q.r + o.r + 0.05); }
+        x = borne(x, o.r + 5.1, fini() - o.r - 4.1); if (Math.abs(x - o.x) < 0.001) return false;
+        if (Date.now() - gesteM > 600) bac.memoriser();
+        gesteM = Date.now(); o.x = x; changer('deplacer'); clearTimeout(finM); finM = setTimeout(poserM, 800);
+        const [L] = ctx.taille(), px = projeter(x, 0, 0).x; if (px < L * 0.2 || px > L * 0.8) xRange = borne(x, 0, fini() + 6);
+        return true;
+      },
+      valider() { poserM(); bac.rien(); ctx.actualiser(); },
+      annuler() { poserM(); const s = bac.selection(); bac.annuler(); bac.selection(s.filter((id) => bac.objets.some((o) => o.id === id))); changer('annuler'); },
+      copier() { poserM(); bac.dupliquer(); changer('double'); },
+      jeter() { poserM(); bac.supprimer(); },
+      voisine(sens) { poserM(); const l = bac.objets.slice().sort((a, b) => a.x - b.x); if (!l.length) return; const i = l.findIndex((o) => o.id === bac.selection()[0]), o = l[(i + sens + l.length) % l.length]; bac.selection([o.id]); xRange = o.x; },
+      cadrer() { const o = seuls()[0]; if (o) xRange = borne(o.x, 0, fini() + 6); },
+    };
     const vue = {
+      manette,
       entrer(d) { actif = true; d = d || {}; attendre(); parcours = d.parcours || reg().parcours || P.decouverte(); if (d.coureurs || d.prix) prix(d.coureurs); else promener(d.plan && d.commande ? { plan: d.plan, commande: d.commande, nom: d.nom || d.plan.nom } : null); if (mode === 'promenade') ctx.message('Sous le fauteuil, tout commence. Le bouton de nacre est à trois mètres cinquante.', 6); },
       sortir() { fermer(); if (H) H.detruire(); H = null; actif = false; fil.replaceChildren(); mode = 'promenade'; },
       taille() { coupe = true; },
@@ -269,7 +297,7 @@
         const lent = fete && fete.t < 2.6 ? 0.35 : 1; if (fete) fete.t += dt;
         if (cote) { cote.t += dt; if (cote.t > cote.duree + 1) cote.t = -1; H.rejouer(cote.e.map((e) => (e == null ? 0 : e + borne(cote.t, -1, cote.duree)))); } else if (H.rejeu) { tRejeu += dt * vite; if (tRejeu > H.duree() + 1.5) tRejeu = 0; H.rejouer(tRejeu); }
         else { if (!H.fini || attente < 3) H.avancer(dt * vite * lent, vite > 1 ? 30 : 22); if (H.fini) { const a = attente; attente += dt; if (mode === 'prix' && a < 2.5 && attente >= 2.5) finir(); if (mode === 'promenade' && !H.vu && attente > 1.5) { H.vu = true; const r = H.coureurs[0].suivi.resume(), f = r.franchis[r.franchis.length - 1]; if (r.arrive == null) ctx.message((H.assiste ? 'Essai aidé. ' : '') + (f ? 'Il a passé « ' + f.nom.toLowerCase() + ' », puis ' + cm(r.au) + '. ' : cm(r.loin) + ' sur trois mètres cinquante. ') + 'Il se repose un peu.', 5); } if (mode === 'promenade' && attente > 8) promener(solo); if (mode === 'ecole' && attente > 1.4 && !ecole.calcul) suivante(); } }
-        const arr = !H.rejeu && !cote && H.coureurs.find((c) => c.suivi.arrive != null && !c.fete); if (arr) { arr.fete = true; if (!H.coureurs.some((c) => c !== arr && c.fete)) { fete = { t: 0, i: arr.i }; const s = arr.suivi; ctx.message((H.assiste ? 'Essai aidé, mais quel voyage. ' : '') + arr.nom + ' touche le bouton de nacre : ' + sec(s.arrive) + ', ' + (s.chutes ? s.chutes + (s.chutes > 1 ? ' chutes' : ' chute') : 'pas une chute') + '.', 7); } }
+        const arr = !H.rejeu && !cote && H.coureurs.find((c) => c.suivi.arrive != null && !c.fete); if (arr) { arr.fete = true; if (g.MENU && g.MENU.reussir) g.MENU.reussir('salon'); if (!H.coureurs.some((c) => c !== arr && c.fete)) { fete = { t: 0, i: arr.i }; const s = arr.suivi; ctx.message((H.assiste ? 'Essai aidé, mais quel voyage. ' : '') + arr.nom + ' touche le bouton de nacre : ' + sec(s.arrive) + ', ' + (s.chutes ? s.chutes + (s.chutes > 1 ? ' chutes' : ' chute') : 'pas une chute') + '.', 7); } }
         if (mode === 'prix' && vue.auto > 0 && !H.rejeu && (vue.auto -= dt) <= 0) { voir = 'suivre'; ctx.actualiser(); }
         // qui suit-on ? celui qu'on a touché, sinon la tête, sans changer d'avis à chaque instant
         if (mode === 'prix' && !choisiParDoigt && !H.rejeu) { vue.tq = (vue.tq || 0) + dt; if (vue.tq > 3) { vue.tq = 0; const l = H.coureurs.filter((c) => !c.fini), b = l.length ? l.reduce((a, c) => (c.suivi.x > a.suivi.x + 4 ? c : a), l.includes(H.coureurs[qui]) ? H.coureurs[qui] : l[0]) : null; if (b) qui = b.i; } }

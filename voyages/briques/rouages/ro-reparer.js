@@ -167,7 +167,7 @@ const A = E.atelier({ permis: ['dents', 'couche'], cadre, depart: () => R.neuf(k
   tiroir: () => R.reserve(k, A.et),
   rendu: (at, q) => { if (q.res !== undefined) return; const o = copie(q); delete o.i; delete o.x; delete o.y; delete o.c; (at.et.rendus = at.et.rendus || []).push(Object.assign(o, { cle: 'x' + q.i, qte: 1 })); },
   haut: (h) => { barreHaut = h; entete(); },
-  change: (at) => { const bon = R.juger(k, at.et); if (bon && !repare) { repare = true; faits[k] = 1; garder(); at.fete = 9; fete(); entete(); at.dire('Réparé.', 5); } else if (!bon && repare) { repare = false; at.fete = 0; entete(); } },
+  change: (at) => { const bon = R.juger(k, at.et); if (bon && !repare) { repare = true; faits[k] = 1; garder(); at.fete = 9; fete(); entete(); at.dire('Réparé.', 5); if (globalThis.MENU && globalThis.MENU.reussir) globalThis.MENU.reussir('reparer'); } else if (!bon && repare) { repare = false; at.fete = 0; entete(); } },
   quitter: () => { barreHaut = null; sons = []; } });
 R.atelier = A;
 const ouvrir = (i) => { k = mod(i, R.PANNES.length); repare = false; A.fete = 0; sons = []; garder(); A.charger(R.neuf(k), true); A.annul.length = 0; entete(); A.dire(R.PANNES[k].dit, 6); };

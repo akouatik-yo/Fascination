@@ -19,10 +19,12 @@ await import('./images-en-js.mjs');
 /* 1. l'ordre des fichiers : la physique, le rendu, le son et la coquille, puis les vues (celles qui existent) */
 const PHYSIQUE = ['ml-noyau.js', 'vendor/planck.min.js', 'ml-matieres.js', 'ml-plan.js', 'ml-monde.js', 'ml-obstacles.js', '../travailleur/travailleur.js', 'ml-lignee.js', 'ml-pensionnaires.js', 'ml-acquis.js'];
 const RENDU = ['../refuge/vendor/three.min.js', 'ml-images.js', 'ml-yeux.js', 'ml-figurines.js', 'ml-decor-table.js', 'ml-scene.js'];
-const COQUILLE = ['../son/moteur-son.js', 'ml-son.js', '../qualite/qualite.js', 'ml-coquille.js', 'ml-table.js'];
+/* les menus communs et la manette (menu.js suit qualite.js et précède tout ce qui fait du son) ; ml-menu.js vient après le démarrage */
+const MENUS = ['../qualite/qualite.js', '../socle/exporter.js', '../menu/mn-icones.js', '../menu/menu.js', '../menu/mn-plan.js', '../manette/manette.js', '../manette/virtuelle.js', '../menu/plan/maladroits.js'];
+const COQUILLE = [...MENUS, '../son/moteur-son.js', 'ml-son.js', 'ml-coquille.js', 'ml-table.js'];
 const VUES = { atelier: ['ml-atelier.js'], salon: ['ml-decor-salon.js', 'ml-salon.js'], cousines: ['ml-arbre.js', 'ml-cousines.js'], cinema: ['ml-cinema.js'] };
 const scripts = [...PHYSIQUE, ...RENDU, ...COQUILLE].filter((f) => f !== 'ml-obstacles.js' || (existe(f) && !sans.includes('salon')));
-const feuilles = ['maladroits.css'];
+const feuilles = ['maladroits.css', '../menu/menu.css', '../menu/mn-plan.css', '../manette/manette.css'];
 const absentes = [];
 for (const [vue, fichiers] of Object.entries(VUES)) {
   const entree = fichiers[fichiers.length - 1];
@@ -59,12 +61,15 @@ if (fautes.length) { console.error('Assemblage refusé :\n  ' + fautes.join('\n 
 
 /* 3. les deux pages */
 const tete = '<!doctype html>\n<html lang="fr">\n<head>\n<meta charset="utf-8">\n<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">\n<meta name="theme-color" content="#140a05">\n<title>Les maladroits</title>\n';
-const fin = '<script>\'use strict\'; ML.demarrer();</script>\n</body>\n</html>\n';
-fs.writeFileSync(chemin('index.html'), tete + feuilles.map((f) => `<link rel="stylesheet" href="${f}">`).join('\n') + '\n</head>\n<body>\n' + scripts.map((f) => `<script src="${f}"></script>`).join('\n') + '\n' + fin);
+const fin = '<script>\'use strict\'; ML.demarrer();</script>\n';
+const queue = '\n</body>\n</html>\n';
+controler('ml-menu.js', lire('ml-menu.js'), true);
+if (fautes.length) { console.error('Assemblage refusé :\n  ' + fautes.join('\n  ')); process.exit(1); }
+fs.writeFileSync(chemin('index.html'), tete + feuilles.map((f) => `<link rel="stylesheet" href="${f}">`).join('\n') + '\n</head>\n<body>\n' + scripts.map((f) => `<script src="${f}"></script>`).join('\n') + '\n' + fin + '<script src="ml-menu.js"></script>' + queue);
 // dans le fichier unique, une image citée par une feuille de style doit voyager avec elle
 const css = feuilles.map((f) => lire(f).replace(/url\(\s*["']?(?!data:)([^"')]+)["']?\s*\)/g, (tout, u) => { const c = path.join(ICI, path.dirname(f), u); if (!fs.existsSync(c)) return tout; const ext = u.split('.').pop().toLowerCase(); return 'url(data:' + ({ webp: 'image/webp', png: 'image/png', jpg: 'image/jpeg', svg: 'image/svg+xml' }[ext] || 'application/octet-stream') + ';base64,' + fs.readFileSync(c).toString('base64') + ')'; })).join('\n');
 const js = scripts.map((f) => '<script>\n' + lire(f).replace(/<\/script/gi, '<\\/script') + '\n</script>').join('\n');
-fs.writeFileSync(chemin('maladroits-autonome.html'), tete + '<style data-ml>\n' + css + '\n</style>\n</head>\n<body>\n' + js + '\n' + fin);
+fs.writeFileSync(chemin('maladroits-autonome.html'), tete + '<style data-ml>\n' + css + '\n</style>\n</head>\n<body>\n' + js + '\n' + fin + '<script>\n' + lire('ml-menu.js').replace(/<\/script/gi, '<\\/script') + '\n</script>' + queue);
 const page = lire('maladroits-autonome.html');
 console.log('index.html : ' + scripts.length + ' scripts' + (absentes.length ? ' ; vues absentes : ' + absentes.join(', ') : ' ; les cinq vues'));
 console.log('maladroits-autonome.html : ' + (page.length / 1024).toFixed(0) + ' Ko (' + (gzipSync(page).length / 1024).toFixed(0) + ' Ko compressés)');

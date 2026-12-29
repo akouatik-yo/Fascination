@@ -4,12 +4,12 @@
 
 maj : 28/12/2026 20:01 (Paris)
 
-## 0 bis. CHANTIERS TRANSVERSAUX 2 ET 3 (29/12/2026 15:20) : MENUS COMMUNS + MANETTES, groupés
-Contrats : `briques/menu/CONTRAT.md`, `briques/manette/CONTRAT.md`. Cinq pilotes des menus VALIDÉS par le commanditaire. Consignes d'une vague : scratchpad `menus/VAGUE.md` (budget par module), pièges `menus/VAGUES.md`, essai commun `menus/outil/essai.cjs`. **Ressources à ménager** : demander le pourcentage de quota après chaque vague.
-ÉTAT (29/12/2026 16:00) : 26 modules sur 43 faits et commités (abysses arachnofolies blob bulles chaos cherche cymatique egide ferrofluide feu fourmiliere fracas grenier herbier kaleidoscope lave lois lucioles murmuration mycelium nimbus phare refuge ruche sable sirop). Manettes faites et commitées (Le Grenier, Fracas, boutique, pont Android) ; pages d'essai envoyées (`livrees/*-manette.html`).
-EN COURS : V2b auberge cristal eau ; V3a patatras badaboum ; V3b maladroits rouages ; V3c paillasse lutherie ; V3d graveur iles artifice ; V4a resonance sillage lumiere. RESTE : asteria, aquareve, puis la boutique (deux ronds, manette), le robot (`journal/essais-parcours.js`, sélecteurs dans les rapports et NOTES), la reconstruction de TOUTES les pages autonomes (le noyau a changé depuis), un essai de l'application assemblée, une passe courte des listes de profils, les découvertes « micro ».
-APRÈS : rendu néon dans tous les modules ; retour en arrière module par module.
-Essais des profils : V2 fini et commité ; V1 (jeux) et V3 (matières, ciel, interface) finissent, leurs fichiers `briques/profils/` ne sont pas encore commités.
+## 0 bis. CHANTIERS TRANSVERSAUX 2 ET 3 (29/12/2026 16:33) : MENUS COMMUNS + MANETTES
+**À LIRE EN PREMIER à la reprise** : scratchpad `menus/REPRISE.md`. Contrats : `briques/menu/CONTRAT.md`, `briques/manette/CONTRAT.md` (et leurs NOTES.md).
+FAIT, relu, commité : les 43 modules et la boutique au menu commun ; plan de toute l'application (liste et carte simple) ; manette virtuelle (Le Grenier, Fracas, Patatras, Badaboum, maladroits, rouages, La Rouleuse, bac d'artifice) ; vraie manette partout, avec pont Android. Application assemblée essayée : 43 modules ouverts à la suite, boutique en 844 et 1333, aucune erreur. Pilotes validés par le commanditaire ; manette virtuelle envoyée (`livrees/*-manette.html`), avis attendu.
+EN COURS : V5r (robot `journal/essais-parcours.js`, sélecteurs des profils, découvertes « micro », parcours « Menus et manettes »).
+ENSUITE : NÉON dans tous les modules (il donne ses consignes après le compactage) ; retour en arrière module par module ; APK v13 seulement à sa demande.
+Profils : essais V1 à V3 finis et commités.
 
 ## 0. EN CE MOMENT (29/12/2026 10:37) — chantier transversal 1 : PROFILS (plusieurs utilisateurs)
 **À LIRE EN PREMIER à la reprise** : scratchpad `profils/REPRISE.md` ; puis `briques/profils/CONTRAT.md` et `NOTES.md`, scratchpad `profils/V.md`. FAIT et commité (29/12/2026 11:54) : noyau, interface, 43 listes (820 découvertes, 145 médailles), images. EN COURS : passe d'essais aux vrais gestes, trois agents V1 à V3 (`profils/V1…V3/ETAT.md`). Ensuite : page d'essai pour le commanditaire, puis chantier transversal suivant. **Pas d'APK v13 tant qu'il ne la demande pas.** À trancher avec l'architecture de la boutique : le carnet (`bt-carnet.js`) fait en partie double emploi.

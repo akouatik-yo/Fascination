@@ -30,7 +30,25 @@
   RF.CLE_ANCIENNE = 'nouk-lumi.branches.v3';
   RF.FORMES = ['boule', 'galette', 'colonne', 'goutte', 'coupe', 'pseudopode', 'arche', 'etoile', 'coeur', 'vague', 'tortillon', 'bourgeon'];
   RF.VILLAGES = ['desert', 'foret', 'refuge'];
+  // Deux horloges. La vie (croissance, faim, naissances, savoirs, oubli) compte en « jours de vie » de 90 s (temps.vie).
+  // La lumière, elle, prend son temps : 600 s de jour (aube et crépuscule compris) puis 120 s de nuit ;
+  // temps.heure (0 → 1) garde son sens, elle avance seulement moins vite le jour ; temps.jour compte les jours de lumière.
   RF.JOUR_SECONDES = 90;
+  RF.LUMIERE = { jour: 600, nuit: 120, leve: .2, couche: .86 };
+  RF.avancerTemps = function (T, dt) {
+    const L = RF.LUMIERE, etendue = L.couche - L.leve;
+    if (!Number.isFinite(T.vie)) T.vie = Number.isFinite(T.jour) ? T.jour : 1;   // ancienne sauvegarde : les deux comptes partent ensemble
+    T.vie += dt / RF.JOUR_SECONDES;
+    let jour = Number.isFinite(T.jour) ? T.jour : 1, reste = dt;
+    while (reste > 1e-9) {
+      const h = ((jour % 1) + 1) % 1, de_jour = h >= L.leve - 1e-9 && h < L.couche - 1e-9;
+      const vitesse = de_jour ? etendue / L.jour : (1 - etendue) / L.nuit;
+      const borne = de_jour ? L.couche - h : h < L.leve ? L.leve - h : 1 + L.leve - h;   // jusqu'au prochain changement d'allure
+      const t = Math.min(reste, Math.max(1e-6, borne / vitesse));
+      jour += t * vitesse; reste -= t;
+    }
+    T.jour = jour; T.heure = ((jour % 1) + 1) % 1;
+  };
 
   // ---------- profils de pelage hérités de l'ancien module (un nom homonyme d'une société a été remplacé par « Sirocco ») ----------
   const NOMS_FONDATEURS = ['Nouk', 'Lumi', 'Plume', 'Silex', 'Châtaigne', 'Brume', 'Pollen', 'Ondine', 'Cassis', 'Sirocco', 'Tilleul', 'Pistache'];

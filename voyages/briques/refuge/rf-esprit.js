@@ -38,8 +38,8 @@
   const dureeJour = () => RF.JOUR_SECONDES || 90;
   function moment(monde) {
     const h = monde.temps ? ((monde.temps.heure ?? (monde.temps.jour % 1)) % 1 + 1) % 1 : .4;
-    // soir : veillée puis retour au nid ; la nuit commence assez tôt pour que chacun ait le temps de rentrer
-    return { h, nuit: h < .18 || h > .8, aube: h >= .18 && h < .26, soir: h >= .6 && h <= .8, midi: h > .42 && h < .58, jour: h >= .18 && h <= .8 };
+    // une longue journée (600 s) puis une courte nuit (120 s) ; le soir : veillée, puis retour au nid
+    return { h, nuit: h < .2 || h > .85, aube: h >= .2 && h < .27, soir: h >= .73 && h <= .85, midi: h > .45 && h < .6, jour: h >= .2 && h <= .85 };
   }
 
   // ---------- relations ----------
@@ -68,7 +68,7 @@
   function auRepos(monde, c) {
     if (!c.fusion || c.derniereNaissance == null) return false;
     const AGE = (RF.societe && RF.societe.AGE_ADULTE) || 20;
-    if (monde.temps.jour - c.derniereNaissance < AGE * .75) return true;
+    if ((Number.isFinite(monde.temps.vie) ? monde.temps.vie : monde.temps.jour) - c.derniereNaissance < AGE * .75) return true;
     return monde.creatures.some((o) => o.parent === c.id && o.stade === 'juvenile' && !o._absent);
   }
   // Deux adultes qui s'aiment d'amour (une seule fois par couple) : la chronique le raconte.
@@ -486,10 +486,12 @@
         if (sc > bs) { bs = sc; best = ag; }
       }
       if (!best) return false;
+      if (best.famille === 'physique') return !!(RF.agres && RF.agres.inscrire(c, best, a));
       a.ag = best; aller(c, x, { agres: best.id }, { proche: .4 });
       return true;
     },
     pas(c, x, a, dt) {
+      if (a.j) { c.besoins.jeu = clamp(c.besoins.jeu + dt * .05); return RF.agres.activite(c, a, dt); }
       if (a.phase === 0) { if (arrive(c) || a.t > 35) { a.phase = 1; a.t = 0; a.duree = 5 + x.g.suivant() * 5; occuper(x, a.ag, c, true); } return false; }
       const fin = RF.culture ? RF.culture.jouerAgres(x.monde, x.decor, c, a.ag, a.t, dt) : a.t > a.duree;
       c.besoins.jeu = clamp(c.besoins.jeu + dt * .045);
@@ -503,7 +505,7 @@
       }
       return false;
     },
-    fin(c, x, a) { if (a.ag) occuper(x, a.ag, c, false); },
+    fin(c, x, a) { if (a.j) return RF.agres.quitter(c, a); if (a.ag) occuper(x, a.ag, c, false); },
   };
   function occuper(x, ag, c, oui) {
     const o = x.S.agres[ag.id] || (x.S.agres[ag.id] = { occupants: [], force: 0, phase: 0 });
@@ -910,7 +912,8 @@
     const j = dt / dureeJour();
     const b = c.besoins, juv = c.stade === 'juvenile';
     b.nourriture = clamp(b.nourriture - j * (juv ? .26 : c.stade === 'ancien' ? .17 : .2), .03, 1);   // un festin tous les 3 jours environ suffit
-    b.repos = clamp(b.repos + j * (c.dort ? 3.2 : -(juv ? 1.1 : .85)), .02, 1);
+    // le repos suit la lumière et non le rythme de vie : on tient toute la longue journée, avec une sieste ou deux
+    b.repos = clamp(b.repos + (c.dort ? j * 3.2 : -dt / (juv ? 380 : c.stade === 'ancien' ? 420 : 520)), .02, 1);
     const dehors = c.dans == null;
     const met = x.monde.meteo && x.monde.meteo.type !== 'beau' && x.monde.temps.t >= x.monde.meteo.debut;
     b.securite = clamp(b.securite + j * (dehors ? (met ? -7 : x.m.nuit ? -1.5 : .3) : 3), .02, 1);

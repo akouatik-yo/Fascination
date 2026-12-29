@@ -21,7 +21,7 @@
   const DECOUVERTES = {
     empiler: ['Empiler pour attraper', 'colonne'], boucher: ["Boucher l'entrée", 'pluie'], 'pierre-chante': ['La pierre qui chante', 'chant'], 'rebond-haut': ['Rebondir très haut', 'rebond'],
     luge: ['La luge', 'danseur'], tourbillon: ['Le tourbillon', 'curieux'], fumee: ['La boule qui fume', 'vent'], plongeon: ['Le plongeon', 'joueur'], 'pont-arche': ['Le pont', 'village'],
-    ombre: ["L'ombre fraîche", 'calme'],
+    ombre: ["L'ombre fraîche", 'calme'], planer: ['Planer comme un écureuil', 'vent'], catapulte: ['La catapulte', 'rebond'], train: ['Le train du toboggan', 'danseur'],
     'pierre-qui-chante': ['La pierre qui chante', 'etoile'], echo: ["L'écho de la cheminée", 'chant'], 'pierre-chaude': ['La pierre qui garde la chaleur', 'soleil'],
     'feuille-luge': ['La feuille qui glisse', 'danseur'], 'galets-empiles': ['Empiler des galets', 'colonne'], 'secouer-arbre': ["Secouer l'arbre", 'fruit'],
     'champignon-rebond': ['Le champignon qui fait rebondir', 'rebond'], 'vesse-de-loup': ['La vesse-de-loup qui fume', 'vent'], lucioles: ['Les lucioles qui suivent le chant', 'etoile'],

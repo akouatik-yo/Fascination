@@ -239,6 +239,24 @@
     return true;
   }
 
+  // ───────────────────────── l'aire de jeux : doux, jamais plus fort que le reste ─────────────────────────
+  const JEUX = {
+    // bois qui claque : un choc sec et court
+    bois(s, at, f) { ton(s, at, 0.09, 310, 150, 0.05 + 0.08 * f, 'triangle', 0.03); souffle(s, at, 0.07, 1500, 0.03 + 0.05 * f, 0.04, 1.4); },
+    // la catapulte : claquement grave, planche qui vibre, petite envolée
+    catapulte(s, at, f) { ton(s, at, 0.16, 210, 80, 0.14 + 0.05 * f, 'triangle', 0.03); souffle(s, at, 0.09, 1200, 0.09, 0.04, 1.2); ton(s, at + 0.05, 0.4, 130, 95, 0.05, 'sine', 0.1); ton(s, at + 0.12, 0.5, 320, 760, 0.025, 'sine', 0.3); },
+    // chaîne qui tinte : trois petits anneaux de métal ou de bois
+    chaine(s, at, f) { for (let i = 0; i < 3; i++) { const t = at + i * entre(0.04, 0.09), n = entre(1500, 2600); ton(s, t, 0.12, n, n * 0.99, 0.01 + 0.014 * f, 'sine', 0.02); ton(s, t, 0.06, n * 2.4, n * 2.38, 0.006 * f, 'sine', 0.02); } },
+    // corde qui grince
+    corde(s, at, f) { const g = souffle(s, at, 0.32, 420, 0.02 + 0.03 * f, 0.4, 9); g.frequency.setValueAtTime(380, at); g.frequency.linearRampToValueAtTime(560, at + 0.28); },
+    glisse(s, at, f) { const g = souffle(s, at, 1.0, 700, 0.035 + 0.035 * f, 0.3, 0.9); g.frequency.setValueAtTime(500, at); g.frequency.exponentialRampToValueAtTime(1500, at + 0.9); },
+    plouf(s, at, f, taille) { const k = Math.pow(taille, -0.4); souffle(s, at, 0.3, 2400 * k, 0.04 + 0.05 * f, 0.08, 0.5); ton(s, at, 0.12, 130 * k, 70 * k, 0.07 * f + 0.02, 'sine', 0.05); },
+    // le souffle du plané
+    plane(s, at) { const g = souffle(s, at, 1.3, 900, 0.028, 0.45, 0.7); g.frequency.setValueAtTime(650, at); g.frequency.linearRampToValueAtTime(1250, at + 0.7); g.frequency.linearRampToValueAtTime(600, at + 1.3); },
+    tube(s, at, f) { ton(s, at, 0.5, 150, 230, 0.03 + 0.02 * f, 'sine', 0.3); },
+    plop(s, at, f) { ton(s, at, 0.09, 240, 820, 0.08 + 0.04 * f, 'sine', 0.12); souffle(s, at, 0.06, 1300, 0.03, 0.1, 1.2); },
+  };
+
   // ───────────────────────── évènements ─────────────────────────
   let ondeRonron = null;
   function ondeRonronDe(C) {
@@ -291,6 +309,7 @@
       apres(at + 2.8, () => { vib.disconnect(); vp.disconnect(); sp.liberer(); });
       return true;
     }
+    if (JEUX[type]) { const sp = spatial(x, z, S.bus.effets); JEUX[type](sp.entree, at, clamp(o.force == null ? 0.5 : o.force), o.taille || 1); apres(at + 1.4, () => sp.liberer()); return true; }
     if (type === 'pierre-chante') {
       const sp = spatial(x, z, S.bus.effets), f = o.note || 523;
       for (const [m, a, d] of [[1, 0.09, 2.6], [2.51, 0.045, 1.8], [4.09, 0.025, 1.1], [6.3, 0.012, 0.6]]) ton(sp.entree, at, d, f * m, f * m * 0.998, a, 'sine', 0.004);

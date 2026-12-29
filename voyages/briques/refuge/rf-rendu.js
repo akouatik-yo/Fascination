@@ -879,6 +879,7 @@
             if (u.agres != null) return { agres: u.agres, sol };
             if (u.bauge) return { sol, bauge: true };
           }
+          const ag = RF.agres && RF.agres.touche && RF.agres.touche(decor, sol); if (ag) return { agres: ag, sol };
           return { sol };
         }
       }

@@ -735,10 +735,9 @@ ${liens.length ? `<div class="fiche-liens">${liens.map(([x, marque]) => `<button
     // convention commune avec rf-societe : jour fractionnaire (1,5 = midi du premier jour), heure = partie décimale
     const jAvant = Math.floor(T.jour);
     T.t += dt;
-    if (T.fige != null) T.heure = T.fige;       // le refuge reste au jour doré (ou à la nuit demandée au bouton lune)
+    if (T.fige != null) { T.heure = T.fige; T.vie = (Number.isFinite(T.vie) ? T.vie : T.jour || 1) + dt / RF.JOUR_SECONDES; }       // le refuge reste au jour doré (ou à la nuit demandée au bouton lune)
     else {
-      T.jour += dt / RF.JOUR_SECONDES;
-      T.heure = ((T.jour % 1) + 1) % 1;
+      RF.avancerTemps(T, dt);
       if (Math.floor(T.jour) > jAvant) RF.emit('temps:jour', { jour: Math.floor(T.jour) });
       for (const [seuil, nom] of [[.25, 'temps:aube'], [.78, 'temps:soir'], [.88, 'temps:nuit']]) if (avant < seuil && T.heure >= seuil) { RF.emit(nom, { jour: Math.floor(T.jour) }); ambiance(); }
     }

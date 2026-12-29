@@ -143,3 +143,12 @@ Plancher de définition 0,7 de la toile (`rf-rendu.js`). À mesurer.
 | enregistrer / ouvrir un fichier | Garder |
 | qualité, mouvements doux, écran allumé | Général |
 | « Regarde ! », fiche, suivi | inchangés, à l'écran |
+
+## L'aire de jeux, les corps et les longues journées (29/12)
+
+- **Deux horloges** (`rf-etat.js`) : la vie (croissance, faim, naissances, savoirs) compte en jours de vie de 90 s (`temps.vie`) ; la lumière dure 600 s de jour puis 120 s de nuit (`RF.avancerTemps`, `temps.heure` et `temps.jour` gardent leur sens). Le repos suit la lumière. Une ancienne sauvegarde part avec `vie = jour`.
+- **Corps** (`rf-mouvement.js`) : poids = taille³, rayon réel ; la position est un état (les chemins sont des lignes qu'on rejoint, jamais des sauts d'image) ; au sol, chemin calculé sur une grille quand la ligne droite est barrée ; arrivée à une place prise = place voisine ; un seul à la fois dans les tubes et les sauts ; chute au lieu de saut brusque vers le sol.
+- **`rf-agres.js`** : physique à 1/120 s, bascule-catapulte (plané), balançoire, toboggan, plateformes suspendues, tube ; au refuge une petite balançoire et une petite bascule. Installé dans chaque décor par enrobage de `creerG`. Un tiers des habitants au plus, jamais la nuit ; à la fin, la créature est rendue à la marche.
+- **Doigt** : toucher un agrès y appelle quelqu'un (la créature suivie d'abord) ; on tire la balançoire ; on pèse sur un bout de la bascule.
+- Les anciens agrès (racine, liane, branche, champignon…) gardent leur ancien jeu guidé.
+- Fragile : en forêt, quelques trajets sont encore abandonnés près de la falaise et du ruisseau ; les jeux ne sont pas mesurés sur une vraie tablette.

@@ -418,7 +418,7 @@
     // ─── dattiers ───
     const sources = []; let troncPenche = null;
     yield; {
-      const DATTIERS = [[-15.8, 1.4, 5.4, [.2, .1]], [-11.4, 7.2, 4.7], [-17.4, 6.4, 4.1], [15.2, 2.6, 5.2, [-1.1, .5]], [17.6, 6.8, 4.8], [10.6, 8.0, 4.2], [-20.5, 2.2, 3.6]];
+      const DATTIERS = [[-15.8, 1.4, 5.4, [.2, .1]], [-18.8, 8.3, 4.7], [-17.4, 6.4, 4.1], [15.2, 2.6, 5.2, [-1.1, .5]], [17.6, 6.8, 4.8], [10.6, 8.0, 4.2], [-20.5, 2.2, 3.6]];
       for (const [k, [x, z, Ht, pen]] of DATTIERS.entries()) {
         const zz = z; const y0 = hauteur(x, zz) - .1;
         const lean = pen || [r.entre(-.35, .35), r.entre(-.2, .35)];
@@ -667,7 +667,7 @@
     // premier plan : touffes hautes, palmes basses et figuier qui débordent du cadre (devant la place, hors des bornes)
     for (const [x, z, sc] of [[-2.2, 2.7, 2.2], [-1.75, 3.0, 1.8], [-2.55, 2.35, 1.6], [2.3, 2.8, 2.3], [1.85, 3.1, 1.7], [2.6, 2.4, 1.5], [-4.6, 3.6, 2], [4.8, 3.4, 2.2], [-7, 5, 2], [7.5, 4.6, 2]])
       touffe(lotSouple, x, hauteur(x, z) - .02, z, sc, 8, .42, ['#8a6a38', '#f2d89c'], .3);
-    for (const [x, z, k] of [[-3.6, 4.4, 0], [3.8, 4.6, 1], [-9.8, 6.2, 2]]) { yield;   // jeunes palmiers nains : couronne de palmes au ras du sol
+    for (const [x, z, k] of [[-3.6, 4.4, 0], [3.8, 4.6, 1], [-7.2, 6.0, 2]]) { yield;   // jeunes palmiers nains : couronne de palmes au ras du sol
       const top = { x, y: hauteur(x, z) + .25, z };
       for (let q = 0; q < 9; q++) { yield; const phi = q * 2.39996 + k; const Lf = 1.4 + r() * .6; const spn = []; let px = top.x, py = top.y, pz = top.z, e = .9 - (q % 3) * .25;
         for (let i = 0; i <= 5; i++) { spn.push([px, py, pz]); const dl = Lf / 5; px += Math.cos(e) * Math.cos(phi) * dl; py += Math.sin(e) * dl; pz += Math.cos(e) * Math.sin(phi) * dl; e -= .28; }

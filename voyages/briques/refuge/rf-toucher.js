@@ -234,6 +234,8 @@
     else if (RF.jouet && RF.jouet.touche(pt.x, pt.y)) p.type = 'fruit';
     else if (choix && (choix.agres || choix.source)) p.type = 'objet';
     P.set(e.pointerId, p);
+    // l'aire de jeux : un doigt sur la balançoire la tire, sur la planche il pèse sur un bout
+    if (p.type === 'objet' && p.choix.agres && RF.agres && P.size === 1) p.jeu = app(RF.agres, 'saisir', RF.monde, S.decor, p.choix.agres, pt) || null;
     if (P.size === 2) {
       const [a, b] = [...P.values()];
       desarmer();
@@ -277,6 +279,8 @@
       else app(RF.esprit, 'toucher', c, 'tiens', {});
     } else if (p.type === 'fruit') {
       RF.jouet.glisser(p, pt, dt, dist);
+    } else if (p.jeu === 'tirer' && p.bouge) {
+      app(RF.agres, 'tirer', S.decor, p.choix.agres, (pt.x - p.x0) / 130);
     } else if (p.bouge && !p.appele && S.vue !== 'refuge') {
       app(S.moteur, 'deplacer', dx, dy);
     }
@@ -286,6 +290,7 @@
     const p = P.get(e.pointerId); if (!p) return;
     P.delete(e.pointerId);
     if (P.size < 2) pince = null;
+    if (p.jeu) app(RF.agres, 'lacher', S.decor, p.choix.agres);
     const enAppui = arme && arme.id === p.id ? arme : null;
     if (enAppui) desarmer();
     try { cv.releasePointerCapture(e.pointerId); } catch (err) { /* ignoré */ }
@@ -325,6 +330,8 @@
         ui.onde(p.x0, p.y0); ui.clic();
         if (ch.source) app(RF.societe, 'action', RF.monde, S.decor, 'secouer', { source: ch.source });
         RF.emit(ch.source ? 'enfant:secouer' : 'enfant:agres', { cible: ch.source || ch.agres });
+        // toucher un agrès y appelle quelqu'un (la créature qu'on suit, si elle veut bien)
+        if (ch.agres && RF.agres) app(RF.agres, 'appeler', RF.monde, S.decor, ch.agres, S.selection);
       }
     }
   }

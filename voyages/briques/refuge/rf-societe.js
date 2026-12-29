@@ -210,7 +210,7 @@
       monde.societe = {
         alea: null, sources: {}, agres: {}, cellules: {}, apport: {}, festin: null, veillee: null, conseil: null, projets: [], mitoses: [], reconciliations: [],
         cueilleurs: 0, enRoute: 0, guetteurs: 0, nFestins: 0, dernierFestin: monde.temps.t, dernierConseil: -1e9, derniereFusion: monde.temps.t, derniereVeillee: -1,
-        prochainVoyage: monde.temps.t + JOUR() * 8, meteoProchaine: monde.temps.t + JOUR() * 1.5, joursSec: 0, dernierePluie: monde.temps.jour,
+        prochainVoyage: monde.temps.t + JOUR() * 8, meteoProchaine: monde.temps.t + JOUR() * 1.5, joursSec: 0, dernierePluie: Number.isFinite(monde.temps.vie) ? monde.temps.vie : monde.temps.jour,
         stats: { paroles: {}, festins: [], alertes: [], fusions: 0, naissances: 0, voyages: 0, infractions: 0, conseils: 0, changementsRegle: 0, rites: 0, decouvertes: 0, apprentissages: 0, festinArrivees: [] },
       };
     }
@@ -258,8 +258,7 @@
     // si personne d'autre n'a avancé l'horloge depuis le dernier pas, c'est nous qui l'avançons
     if (S._tVu === undefined || T.t === S._tVu) {
       T.t = (T.t || 0) + dt;
-      T.jour = (T.jour || 1) + dt / JOUR();
-      T.heure = ((T.jour % 1) + 1) % 1;
+      RF.avancerTemps(T, dt);
     }
     S._tVu = T.t;
   }
@@ -1005,7 +1004,7 @@
   }
   function naissance(monde, f, bebes) {
     const S = monde.societe, k = bebes.length;
-    f.derniereNaissance = Math.round(monde.temps.jour * 10) / 10;
+    f.derniereNaissance = Math.round((Number.isFinite(monde.temps.vie) ? monde.temps.vie : monde.temps.jour) * 10) / 10;
     S.stats.naissances += k;
     noter(monde, 'naissance', [f.id], f.nom + ' se partage en petits : ' + (k === 1 ? bebes[0].nom + ' voit le jour.' : bebes.map((b) => b.nom).join(' et ') + ' voient le jour.'), 3, { petits: bebes.map((b) => b.id), lieu: ou(f), fort: true });
   }
@@ -1127,8 +1126,8 @@
       S.meteoProchaine = t + JOUR() * (2 + g.suivant() * 2.5);
       emettre('meteo', { genre: 'soleil' });
       // au désert, la première pluie depuis longtemps se fête
-      if (pluie && monde.village === 'desert' && monde.temps.jour - S.dernierePluie > 6) S.fetePluie = true;
-      if (pluie) S.dernierePluie = monde.temps.jour;
+      if (pluie && monde.village === 'desert' && monde.temps.vie - S.dernierePluie > 6) S.fetePluie = true;
+      if (pluie) S.dernierePluie = monde.temps.vie;
 
     }
     if (S.fetePluie && !S.festin && !S.veillee && !E().moment(monde).nuit) {

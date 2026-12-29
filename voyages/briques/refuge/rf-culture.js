@@ -266,6 +266,10 @@
     { cle: 'ombre', nom: 'La sieste à l\u2019ombre', objet: ['lieu'], cond: (x) => E().moment(x.monde).midi, texte: 'la sieste est plus douce à l\u2019ombre de la paroi' },
     { cle: 'pierre-chaude', nom: 'La pierre qui garde la chaleur', objet: ['guet', 'lieu'], cond: (x) => { const h = E().moment(x.monde).h; return h > .7 && h < .9; }, texte: 'la pierre garde la chaleur du soleil jusqu\u2019au soir' },
     { cle: 'lucioles', nom: 'Les lucioles qui suivent le chant', objet: ['lieu'], cond: (x) => E().moment(x.monde).nuit, texte: 'les lucioles suivent celui qui chante' },
+    // l'aire de jeux : ces trois-là viennent en jouant (rf-agres.js)
+    { cle: 'planer', nom: 'Planer comme un écureuil', objet: [], texte: 'en s\u2019étalant tout plat, on plane longtemps avant de se poser' },
+    { cle: 'catapulte', nom: 'La catapulte', objet: [], texte: 'quand un gros saute sur la planche, les petits s\u2019envolent' },
+    { cle: 'train', nom: 'Le train du toboggan', objet: [], texte: 'à la queue leu leu, on glisse tous ensemble' },
   ];
   const PAR_CLE = {}; DECOUVERTES.forEach((d) => (PAR_CLE[d.cle] = d));
 
@@ -316,6 +320,14 @@
     const S = monde.societe; if (S) S.stats.decouvertes = (S.stats.decouvertes || 0) + 1;
     rec.nom = d.nom;
     if (RF.societe && RF.societe.noter) RF.societe.noter(monde, 'decouverte', [c.id], (rec.fois > 1 ? c.nom + ' retrouve un savoir oublié : ' + d.texte : c.nom + ' a découvert ' + (/^[aeiouéèêàâîôûy]/i.test(d.texte) ? 'qu\u2019' : 'que ') + d.texte) + '.', 2, { cle: d.cle, nom: d.nom, lieu: { x: c.x, y: c.y, z: c.z }, premiere: rec.fois === 1, fort: rec.fois === 1 });
+  }
+  // Une trouvaille faite en jouant sur un agrès.
+  function trouvaille(monde, c, cle) {
+    const d = PAR_CLE[cle]; if (!d || !c || !monde.societe) return;
+    c.savoirs = c.savoirs || {};
+    if (c.savoirs[cle] > .1) { c.savoirs[cle] = clamp(c.savoirs[cle] + .05); return; }
+    if (connaissent(monde, cle) > 0 || (monde.decouvertes || []).some((x) => x.cle === cle)) { apprendre(monde, c, cle, .5); return; }
+    decouvrir(monde, c, d, true);
   }
   // Pratiquer entretient le savoir, et ceux qui regardent peuvent l'apprendre.
   function pratiquer(monde, c, cle) {
@@ -429,7 +441,7 @@
     else if (fam === 'pousse') { const ang = o.phase; o.x = a0.x + Math.cos(ang) * .35; o.z = a0.z + Math.sin(ang) * .25; o.rx = ang * 2; o.rz = ang; o.souffle = sait('fumee') ? (t % 2.5) / 2.5 : 0; }
     try { if (typeof ag.animer === 'function') ag.animer(monde.temps.t, o); } catch (e) { /* agrès sans animation */ }
     c._formeP = f;
-    if (fini) { c._formeP = null; MV().arreter(c); o.force = 0; o.ecrase = 0; o.souffle = 0; o.chant = 0; o.glisse = 0; o.inclinaison = 0; o.angle = fam === 'balance' ? null : 0; try { if (typeof ag.animer === 'function') ag.animer(monde.temps.t, o); } catch (e) { /* rien */ } }
+    if (fini) { c._formeP = null; MV().arreter(c); if (fam === 'tourne' && an[1]) MV().sauter(c, .8, an[1]); /* du nénuphar à la berge */ o.force = 0; o.ecrase = 0; o.souffle = 0; o.chant = 0; o.glisse = 0; o.inclinaison = 0; o.angle = fam === 'balance' ? null : 0; try { if (typeof ag.animer === 'function') ag.animer(monde.temps.t, o); } catch (e) { /* rien */ } }
     return fini;
   }
 
@@ -460,5 +472,5 @@
     }
   }
 
-  RF.culture = { nombreDecouvertes: () => DECOUVERTES.length, pas, rite, essayer, apprendre, pratiquer, jouerAgres, familleAgres, decrire, versionDe, muter, attrait: (c, ag) => (familleAgres(ag) === 'rebond' && c.savoirs && c.savoirs['rebond-haut'] ? .5 : 0), attraitVersion: attrait, cleVersion, tradition, connaissent, PROTO, ACTIONS, DECOUVERTES, NOMS_RITES };
+  RF.culture = { trouvaille, nombreDecouvertes: () => DECOUVERTES.length, pas, rite, essayer, apprendre, pratiquer, jouerAgres, familleAgres, decrire, versionDe, muter, attrait: (c, ag) => (familleAgres(ag) === 'rebond' && c.savoirs && c.savoirs['rebond-haut'] ? .5 : 0), attraitVersion: attrait, cleVersion, tradition, connaissent, PROTO, ACTIONS, DECOUVERTES, NOMS_RITES };
 })();

@@ -56,7 +56,7 @@
           if (essais === 1 && RF.ui && RF.ui.allerA) RF.ui.allerA(v);
         });
       }
-      const nuit = () => { const m = RF.monde, h = m && m.temps && m.temps.heure; return h != null && (h > 0.82 || h < 0.2); };
+      const nuit = () => { const m = RF.monde, h = m && m.temps && m.temps.heure; return h != null && (h > 0.85 || h < 0.2); };
       RF.on('enfant:caresse', () => { S.vu('caresse'); if (nuit() && RF.monde.village !== 'refuge') S.medaille('insomnie'); });
       RF.on('enfant:chatouille', () => { S.vu('chatouille'); if (++gratte >= 6) S.medaille('fou-rire'); });
       RF.on('enfant:fruit', () => S.vu('fruit'));

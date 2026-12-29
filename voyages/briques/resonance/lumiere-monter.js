@@ -3,8 +3,7 @@
  */
 Lumiere.definir('monter', function (interne) {
 const { h, Fragment } = preact;
-const { Box, ListMusic, BookOpen, CircleHelp, Download, Ellipsis, LayoutGrid, ScanLine, Settings, SlidersVertical, SquarePlay } = interne.icones;
-const { useState } = preactHooks;
+const { Box, ListMusic, BookOpen, CircleHelp, Download, LayoutGrid, ScanLine, Settings, SlidersVertical, SquarePlay } = interne.icones;
 const { useStudio, IconBtn } = interne.interface;
 const { Atelier } = interne.atelier;
 const { LaserStudio } = interne.laser;
@@ -36,7 +35,7 @@ function Header({ studio: s }) {
         h("nav", { "aria-label": "Espaces du studio" }, nav.map(([page, title, Icon]) => (h("button", { type: "button", key: page, "aria-current": s.page === page ? 'page' : undefined, onClick: () => s.navigate(page) },
             h(Icon, null),
             title)))),
-        racine.integre ? h(MenuActions, { studio: s }) : h("div", { className: "header-actions" },
+        racine.integre ? null : h("div", { className: "header-actions" },
             h(IconBtn, { label: "Télécharger et exporter", onClick: () => s.setModal('download') },
                 h(Download, null)),
             h(IconBtn, { label: "Guide d’utilisation", onClick: () => s.setModal('help') },
@@ -44,18 +43,6 @@ function Header({ studio: s }) {
             h("span", { className: "separator" }),
             h(IconBtn, { label: "Réglages", onClick: () => s.setModal('settings'), className: s.options.strobeOn ? 'danger-active' : '' },
                 h(Settings, null)))));
-}
-// Dans Résonance : les trois actions (exporter, guide, réglages) dans un seul menu, la rangée d'onglets garde la place.
-function MenuActions({ studio: s }) {
-    const [ouvert, ouvrir] = useState(false);
-    const choisir = (m) => { ouvrir(false); s.setModal(m); };
-    return (h("div", { className: "header-actions menu-actions" },
-        h(IconBtn, { label: "Exporter, guide et réglages", active: ouvert, onClick: () => ouvrir(!ouvert), className: s.options.strobeOn ? 'danger-active' : '' },
-            h(Ellipsis, null)),
-        ouvert && h("div", { className: "menu-actions-liste", role: "menu" },
-            h("button", { role: "menuitem", onClick: () => choisir('download') }, h(Download, null), "Télécharger et exporter"),
-            h("button", { role: "menuitem", onClick: () => choisir('help') }, h(CircleHelp, null), "Guide d’utilisation"),
-            h("button", { role: "menuitem", onClick: () => choisir('settings') }, h(Settings, null), "Réglages"))));
 }
 function App() {
     const s = useStudio();
@@ -104,6 +91,8 @@ function monter(conteneur, options = {}) {
       for (const l of lieux) conteneur.style.removeProperty('--lumiere-' + l);
     },
     aller(page) { if (racine.s) racine.s.navigate(page); else racine.page = page; },
+    page() { return racine.s ? racine.s.page : racine.page; },
+    ouvrir(dialogue) { if (racine.s) racine.s.setModal(dialogue); }, // 'download', 'help', 'settings' : appelés par les menus de Résonance
     scene: {
       etat() {
         const s = racine.s;

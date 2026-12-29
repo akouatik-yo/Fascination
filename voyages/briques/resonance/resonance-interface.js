@@ -346,13 +346,6 @@
               fin: h(
                 Fragment,
                 null,
-                h("nav", { className: "rs-tiroirs" },
-                  boutonTiroir("Musique", IconeListMusic),
-                  boutonTiroir("Visions", IconeEye),
-                  boutonTiroir("Spectacle", IconeOrbit),
-                  boutonTiroir("Mixage", IconeSlidersHorizontal),
-                  boutonTiroir("Crédits", IconeInfo),
-                ),
                 h(
                   "button",
                   { className: "rs-import", onClick: () => refFichier.current.click(), "aria-label": "Ouvrir un son", title: "Ouvrir un son de ton appareil" },
@@ -424,7 +417,6 @@
                     etat.fusionEcran ? "Sur l'écran" : "En voile",
                   ),
                 ),
-                boutonIcone("Immersion", etat.immersion ? IconeMinimize2 : IconeMaximize2, basculerImmersion),
               ),
             ),
             etat.clavierOuvert && h(Clavier, { engine: moteur }),
@@ -553,33 +545,8 @@
                     },
                     etat.clavierOuvert,
                   ),
-                  boutonIcone(
-                    "Couper ou rétablir le son",
-                    etat.muet || !etat.volumeMemorise ? IconeVolumeX : IconeVolume2,
-                    () => {
-                      ((etat.muet = !etat.muet), moteur.setVolume(etat.muet ? 0 : etat.volumeMemorise));
-                    },
-                  ),
-                  h("input", {
-                    "aria-label": "Volume",
-                    type: "range",
-                    min: "0",
-                    max: "1",
-                    step: ".01",
-                    value: etat.muet ? 0 : etat.volumeMemorise,
-                    onInput: (j) => changerVolume(+j.target.value),
-                  }),
                   boutonIcone("Lecture et minuterie", IconeEllipsis, () => ouvrirTiroir("Lecture")),
                 ),
-              ),
-              h(
-                "nav",
-                { className: "rs-outils" },
-                boutonTiroir("Musique", IconeListMusic),
-                boutonTiroir("Visions", IconeEye),
-                boutonTiroir("Spectacle", IconeOrbit),
-                boutonTiroir("Mixage", IconeSlidersHorizontal),
-                boutonTiroir("Crédits", IconeInfo),
               ),
             ),
             etat.tiroir &&
@@ -1266,24 +1233,6 @@
                           ),
                         ),
                       ),
-                      h("h3", null, "Rendu"),
-                      h(
-                        "div",
-                        { className: "rs-row" },
-                        ["auto", "eco", "fine"].map((j, V) =>
-                          h(
-                            "button",
-                            {
-                              className: j === etat.qualite ? "rs-on" : "",
-                              onClick: () => {
-                                ((etat.qualite = j), ecrireStockage("quality", j), redessiner());
-                              },
-                              key: j,
-                            },
-                            ["Adaptatif", "Économe", "Haute qualité"][V],
-                          ),
-                        ),
-                      ),
                     ),
                   etat.tiroir === "Visions" && h(TiroirVisions, { idVision }),
                   etat.tiroir === "Crédits" &&
@@ -1296,7 +1245,7 @@
                         null,
                         "Espace pour lire ou mettre en pause, flèches pour avancer ou reculer de cinq secondes, F pour l’immersion. En immersion, touche la scène pour retrouver les commandes.",
                       ),
-                      h("button", { onClick: () => ouvrirTiroir("Lecture") }, "Lecture, minuterie et qualité"),
+                      h("button", { onClick: () => ouvrirTiroir("Lecture") }, "Lecture et minuterie"),
                       h("h3", null, "Crédits"),
                       h(
                         "p",

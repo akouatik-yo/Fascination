@@ -1,0 +1,10 @@
+/* Lumière · ce que les menus communs remplacent (le code de la page n'est pas touché), et la place des deux ronds. */
+#root .app-header .header-actions, #root button.screen-btn, #root button[aria-label="Couper le son"], #root button[aria-label="Activer le son"] { display: none !important; }
+body .studio .app-header { padding-right: 68px; }
+body .studio .stage-controls, body .studio .bank { padding-left: 66px; box-sizing: border-box; }
+body .studio .inspector-head { padding-right: 52px; }
+html.lu-nu #root .app-header { visibility: hidden; }
+body .studio .pads, body .studio .mixer .pads { padding-left: 66px !important; box-sizing: border-box; }
+body .studio .timeline, body .studio .patterns, body .studio .device-library { padding-left: 66px !important; box-sizing: border-box; }
+body .studio .inspector-head, body .studio .catalog-page > .editor-bar { padding-right: 56px !important; }
+body .studio .demo-info { padding-left: 62px; box-sizing: border-box; }

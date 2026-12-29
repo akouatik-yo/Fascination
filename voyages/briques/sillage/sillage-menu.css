@@ -1,0 +1,7 @@
+/* Sillage · ce que les menus communs remplacent (le code de la page n'est pas touché), et la place des deux ronds. */
+button.catalog, header nav[aria-label="Navigation principale"] button:last-child, button[aria-label="Ouvrir la notice"], button[aria-label="Notice et crédits"],
+button[aria-label="Passer en plein écran"], button[aria-label="Quitter le plein écran"], button[aria-label="Régler l’intensité visuelle"] { display: none !important; }
+div:has(> input[aria-label="Volume"]) { display: none; }
+body header.sticky { padding-right: 68px; }
+body .layout .controls { padding-left: 62px; }
+html.sg-nu header.sticky, html.sg-nu .layout .controls, html.sg-nu .layout>div:first-child>:not(.controls):not(:first-child) { visibility: hidden; }

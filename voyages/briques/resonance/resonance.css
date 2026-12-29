@@ -1651,3 +1651,15 @@ body {
 /* le témoin « micro ouvert » (briques/autorisations) sous les en-têtes, pour ne couvrir aucun bouton */
 body .au-temoins { top: 118px; }
 @media (max-height: 430px) { body .au-temoin small { display: none; } }
+
+/* Menus communs : les deux ronds ne couvrent aucune commande (haut à droite, bas à gauche) */
+.rs-tete { padding-right: 68px !important; }
+.rs-player > footer { padding-left: 68px !important; }
+.rs-drawer > .rs-head { padding-right: 56px; }
+.rs-jouer, .rs-eclairer { padding-bottom: 60px; }
+html.rs-nu :is(.rs-tete, .rs-player > footer, .rs-hud, .rs-drawer, .rs-regie-barre, .rs-regie-feuille) { visibility: hidden; }
+.rs-jouer, .rs-regie, .rs-atelier, .lumiere-racine.integre .studio { padding-left: 68px; box-sizing: border-box; }
+/* atelier d'écoute : plein écran et notice sont dans les menus communs */
+.rs-atelier button[aria-label="Passer en plein écran"], .rs-atelier button[aria-label="Ouvrir la notice"], .rs-atelier button[aria-label="Notice et crédits"], .rs-atelier nav[aria-label="Navigation principale"] button:last-child { display: none !important; }
+.rs-regie .rs-regie-panneau { padding-left: 68px; }
+.rs-player .rs-drawer { right: var(--mn-droite, 0px) !important; padding-top: var(--mn-haut, 0px); box-sizing: border-box; }

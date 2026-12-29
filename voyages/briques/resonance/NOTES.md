@@ -78,3 +78,18 @@ Fluidité (28/12) : flou des menus au-dessus de la scène animée retiré (fond 
 
 ## 28/12 (v13)
 - L'analyse du morceau tourne dans un travailleur (résultat identique ; sur le fil, ses tranches duraient jusqu'à une demi-seconde sur la tablette : les à-coups de la première écoute). Exode : un seul aplat au lieu de 88, crêtes tracées là où elles se voient. Pastilles sur la scène de Sillage sans flou d'arrière-plan. Non mesuré sur tablette.
+
+## Menus communs (`resonance-menu.js`)
+Le lecteur reste en place (exception décidée). Vérifié au banc commun en 844 × 390 et 1333.
+
+| Ancien | Nouveau |
+|---|---|
+| En-tête et pied : tiroirs Musique, Visions, Spectacle, Mixage | menu du bas gauche |
+| En-tête et pied : Crédits | Réglages › Crédits et licences |
+| Bouton Immersion sur la scène | menu du haut : plein écran, et « cacher les boutons » (cache aussi lecteur et en-tête). En immersion (lancée par « Ta musique en spectacle » ou la touche F) : « Quitter l’immersion », rangée du bas |
+| Muet et volume du lecteur | menu du haut : son (maintenir : volume) |
+| Lecture et minuterie › Rendu (Adaptatif, Économe, Haute qualité) | Général › Images |
+| Éclairer : menu « … » (exporter, guide, réglages) | bas gauche : Exporter, Guide ; Réglages › Réglages de la lumière |
+| Atelier d’écoute : plein écran, Notice & crédits | menu du haut ; bas gauche : Notice |
+
+Les endroits du plan s’ouvrent par `aller()` ; « Ta musique en spectacle » s’arrête sur sa carte (le choix d’un fichier demande un toucher).

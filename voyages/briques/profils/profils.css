@@ -23,8 +23,8 @@
 .pf-ecran .pf-btn:active{transform:translateY(2px);box-shadow:0 1px 0 #6a4510}
 .pf-ecran .pf-btn.or{background:linear-gradient(180deg,#ffe29a,#d89a2a 55%,#a86a14);color:#2e1804;font-weight:600}
 .pf-ecran .pf-btn.rouge{background:linear-gradient(180deg,#b8433a,#7a1f22);border-color:#4a0e10;box-shadow:0 3px 0 #3a0a0c,0 5px 10px rgba(0,0,0,.4);color:#ffeadd}
-.pf-ecran .pf-btn.encre{font-family:'Patrick Hand',cursive;font-size:1.05em;background:linear-gradient(180deg,#6e1f2b,#4a0f1a);color:#f8e8c4;border-color:#d0a04a;box-shadow:0 3px 0 #2a060c,0 4px 8px rgba(60,20,0,.35)}
-.pf-ecran .pf-btn.encre.pale{background:rgba(255,248,228,.5);color:#4a2408;border:2px dashed #8a5a28;box-shadow:none}
+.pf-ecran .pf-btn.pf-encre{font-family:'Patrick Hand',cursive;font-size:1.05em;background:linear-gradient(180deg,#6e1f2b,#4a0f1a);color:#f8e8c4;border-color:#d0a04a;box-shadow:0 3px 0 #2a060c,0 4px 8px rgba(60,20,0,.35)}
+.pf-ecran .pf-btn.pf-encre.pale{background:rgba(255,248,228,.5);color:#4a2408;border:2px dashed #8a5a28;box-shadow:none}
 
 /* ---------- papiers épinglés (menus, questions) ---------- */
 .pf-ecran.pf-carton{z-index:36;display:flex;align-items:center;justify-content:center;background:rgba(8,4,6,.66);padding:14px}
@@ -50,6 +50,7 @@
 .pf-arrachee{display:flex;align-items:center;gap:12px;text-align:left;margin:8px 0}
 .pf-arrachee>div{flex:1;min-width:0;font-size:22px}
 .pf-mot{position:fixed;left:50%;bottom:calc(18px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:39;width:max-content;max-width:min(92vw,520px);padding:10px 18px;border-radius:18px;background:rgba(20,10,8,.92);border:1px solid rgba(233,184,90,.55);color:#f6ead0;font:16px/1.35 'Voyages Serif',Georgia,serif;text-align:center;pointer-events:none;transition:opacity .5s;box-shadow:0 6px 18px rgba(0,0,0,.5)}
+.pf-mot.haut{bottom:auto;top:calc(8px + env(safe-area-inset-top,0px))}
 .pf-mot.part{opacity:0}
 
 /* ---------- le registre ouvert ---------- */
@@ -75,6 +76,7 @@
 .pf-ecran .pf-plus{z-index:2;position:absolute;right:-21px;top:-12px;width:44px;height:44px;border:0;background:none;padding:0;font-size:0}
 .pf-plus::before{content:'⋯';position:absolute;left:8px;top:8px;width:28px;height:28px;border-radius:50%;background:#f4e6c2;border:1.5px solid #7a4a1c;box-shadow:0 2px 4px rgba(60,30,0,.45);font-size:18px;line-height:22px;color:#4a2408}
 .pf-signature .pf-plume{font-size:1.3em;line-height:1.35;color:#22163c;white-space:nowrap;margin-top:2px;max-width:100%;overflow:hidden;text-overflow:ellipsis;padding:0 2px}
+.pf-signature.long .pf-plume{font-size:1.05em;line-height:1.05;white-space:normal;overflow-wrap:anywhere;text-align:center}
 .pf-signature.courant .pf-plume{color:#6a1420;background:linear-gradient(transparent 68%,rgba(216,154,42,.45) 68%,rgba(216,154,42,.45) 92%,transparent 92%);padding:0 8px}
 .pf-signature.courant .pf-zone::after{content:'';position:absolute;left:-7px;bottom:-4px;width:26px;height:26px;border-radius:52% 46% 50% 48%;background:radial-gradient(circle,#e0655a 0 18%,#8a1418 22% 34%,#b02a26 38% 62%,#7a0e12 100%);box-shadow:0 2px 4px rgba(40,0,0,.6);pointer-events:none}
 .pf-ecran .pf-vierge{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;border:2px dashed rgba(122,74,28,.55);border-radius:14px;background:rgba(255,250,232,.28);padding:10px;text-align:center}
@@ -122,6 +124,12 @@
 .pf-teinte canvas{display:block;width:100%;height:100%;transform:scale(1.15)}
 .pf-teinte.choisie span{border:3px solid #7a1420;box-shadow:0 0 0 3px #f8d878,0 3px 6px rgba(60,30,0,.5)}
 .pf-at-pied{display:flex;justify-content:flex-end;gap:12px;flex:none;padding-top:9px}
+
+/* le clavier à l'écran : le surnom (ou le nom à recopier) passe en haut */
+.pf-atelier.clavier .pf-at-nom{position:fixed;left:50%;top:calc(4px + env(safe-area-inset-top,0px));transform:translateX(-50%);z-index:6;width:min(92vw,420px);box-shadow:0 0 0 100vmax rgba(8,3,2,.6),0 6px 16px rgba(0,0,0,.6)}
+.pf-ecran.pf-carton.clavier{align-items:flex-start;padding-top:8px}
+.pf-carton.clavier .pf-papier{padding-top:10px}
+.pf-carton.clavier .pf-titre,.pf-carton.clavier .pf-delai{display:none}
 
 /* ---------- la page d'un visiteur ---------- */
 .pf-ecran.pf-profil{background:radial-gradient(ellipse at 13% 26%,rgba(255,180,90,.28),rgba(0,0,0,0) 46%),linear-gradient(rgba(12,4,4,.28),rgba(8,2,4,.55)),#3a1c10 var(--pf-noyer,none) center/cover;display:flex;gap:10px;padding:calc(8px + env(safe-area-inset-top,0px)) calc(10px + env(safe-area-inset-right,0px)) calc(8px + env(safe-area-inset-bottom,0px)) calc(8px + env(safe-area-inset-left,0px))}

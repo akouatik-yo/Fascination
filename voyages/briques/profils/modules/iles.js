@@ -34,6 +34,9 @@
       { id: 'geologue', nom: 'Pas pressé', texte: 'A regardé la mer manger une île jusqu’au bout.', secret: true },
       { id: 'cadastre', nom: 'Propriétaire foncier', texte: 'Trois îles gardées dans le carnet. Aucune constructible.', secret: true }
     ],
+    async deja(S, lire, coffre) {
+      if ((await coffre.liste('iles')).some((c) => c.id !== 'auto')) S.vu('garde');
+    },
     async creations(lire, coffre) { return fiches(coffre, 'iles', 'image'); },
     suivre(S) {
       const I = window.__il; if (!I) return;

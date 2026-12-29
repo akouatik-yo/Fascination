@@ -31,7 +31,7 @@
       { id: 'piano', nom: 'Le piano des marées', groupe: 'Le laboratoire', indice: 'Des flotteurs qui chantent' },
       { id: 'canal', nom: 'Une vague du bassin', groupe: 'Le bassin', indice: 'Choisis une pente' },
       { id: 'experience', nom: 'Une expérience guidée', groupe: 'Voyages', indice: 'En bas du tiroir Lieux' },
-      { id: 'voyage', nom: 'Le grand voyage de l’eau', groupe: 'Voyages', indice: 'Se laisser porter' },
+      { id: 'voyage', nom: 'Le grand voyage de l’eau', groupe: 'Voyages', indice: 'Au tiroir Écouter, se laisser porter' },
       { id: 'fond', nom: 'Mon fond à moi', groupe: 'Créations', indice: 'Sculpte la côte, puis garde' }
     ],
     medailles: [
@@ -39,7 +39,10 @@
       { id: 'koi', nom: 'Ami des poissons', texte: 'A passé trois minutes à la mare. Les koïs ont demandé à le garder.' },
       { id: 'russell', nom: 'À cheval', texte: 'A regardé l’onde qui ne se déforme pas, comme l’ingénieur sur son cheval.', secret: true }
     ],
-    deja(S, lire) { const d = lire('voyages-eau:dernier'); if (d && d.espace) S.vu(d.espace); },
+    async deja(S, lire, coffre) {
+      const d = lire('voyages-eau:dernier'); if (d && d.espace) S.vu(d.espace);
+      if ((await coffre.liste('eau')).some((c) => c.id !== 'auto')) S.vu('fond');
+    },
     async creations(lire, coffre) { return fiches(coffre, 'eau', 'objet'); },
     suivre(S) {
       const E = window.__EAU__; if (!E) return;
@@ -57,9 +60,13 @@
         for (const [mot, id] of NOMS) if (t.indexOf(mot) === 0 || note.indexOf(mot) === 0) { S.vu(id); break; }
       });
       S.touche('button', (el) => { const t = el.textContent || ''; if (t === 'Lancer le voyage') S.vu('voyage'); if (/tsunami/i.test(t)) S.medaille('tsunami'); });
-      S.touche('.coffre-actions button', (el) => { if (/^Garder/.test(el.textContent)) S.vu('fond'); });
+      /* « Garder mon fond » (au tiroir Façonner) comme la liste des fonds passent par le coffre du module */
+      let guette = false;
+      const guetter = () => { if (!guette && window.EAU && window.EAU.coffre) guette = S.espionner(window.EAU.coffre, 'sauver', () => S.vu('fond')); };
+      guetter();
       let avant = '', depuis = 0, mare = 0;
       S.chaque(1500, () => {
+        guetter();
         const e = E.espace(); depuis = e === avant ? depuis + 1 : 0; avant = e;
         if (depuis >= 2) S.vu(e);
         const d = lireIci('voyages-eau:dernier', {}), V = window.EAU && window.EAU.voyage;

@@ -5,7 +5,7 @@
   PF.module('artifice', {
     nom: 'Les feux d’artifice',
     decouvertes: [
-      { id: 'final', nom: 'Le bouquet final', groupe: 'Sur l’étang', indice: 'Reste jusqu’au bout du spectacle' },
+      { id: 'final', nom: 'Le bouquet final', groupe: 'Sur l’étang', indice: 'Au bout du spectacle, ou dans les réglages si tu es pressé' },
       { id: 'magasin', nom: 'Le magasin', groupe: 'Les lieux', indice: 'Toutes les pièces sont rangées là' },
       { id: 'bac', nom: 'Le bac à sable', groupe: 'Les lieux', indice: 'Une plage pour installer soi-même' },
       { id: 'compositeur', nom: 'Le compositeur', groupe: 'Les lieux', indice: 'Écrire son spectacle' },

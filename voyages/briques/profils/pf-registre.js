@@ -26,6 +26,18 @@
   const duree = (ms) => { const m = Math.round((ms || 0) / 60000); if (m < 1) return ms > 0 ? 'moins d’une minute' : 'pas encore'; if (m < 60) return m + ' min'; return Math.floor(m / 60) + ' h ' + String(m % 60).padStart(2, '0'); };
   const pourcent = (x) => { x = x || 0; if (x <= 0) return 0; if (x >= 1) return 100; return Math.max(1, Math.min(99, Math.floor(x * 100))); };
 
+  /* au toucher, le clavier d'Android recouvre le bas de l'écran (plein écran immersif : la page n'est pas redimensionnée) :
+     le champ en cours de frappe monte en haut ; toucher ailleurs ou « Entrée » le remet à sa place */
+  function auDessusDuClavier(champ, hote) {
+    champ.enterKeyHint = 'done';
+    let t = 0;
+    // (toujours avec un délai : rien ne doit bouger sous le doigt avant que son toucher soit arrivé à destination)
+    champ.addEventListener('focus', () => { clearTimeout(t); if ('ontouchstart' in window) t = setTimeout(() => hote.classList.add('clavier'), 250); });
+    champ.addEventListener('blur', () => { clearTimeout(t); t = setTimeout(() => hote.classList.remove('clavier'), 350); });
+    champ.addEventListener('keydown', (e) => { if (e.key === 'Enter') champ.blur(); });
+    hote.addEventListener('pointerdown', (e) => { if (document.activeElement === champ && e.target !== champ && !e.target.closest('button')) champ.blur(); });
+  }
+
   /* ---------- les écrans, empilés ---------- */
   const pile = [];
   const majPause = () => { if (pile.some((q) => q.opaque)) BT.pause('profils'); else BT.reprise('profils'); document.body.classList.toggle('pf-ouvert', pile.length > 0); };
@@ -58,12 +70,15 @@
     const l = el('div', 'pf-actions', f);
     for (const [t, classe, clic] of boutons || []) bouton('pf-btn ' + (classe || ''), l, t, () => clic(q));
     const ne = performance.now(); // (le toucher qui a ouvert le carton ne le referme pas)
-    q.el.addEventListener('click', (e) => { if (e.target === q.el && performance.now() - ne > 450) q.fermer(); });
+    let dehors = false; // (un toucher commencé sur le carton, qui a bougé entre-temps, ne le referme pas)
+    q.el.addEventListener('pointerdown', (e) => { dehors = e.target === q.el; });
+    q.el.addEventListener('click', (e) => { if (e.target === q.el && dehors && performance.now() - ne > 450) q.fermer(); });
     son('froisse', 0.25);
     return q;
   }
   function dire(texte) {
     const t = el('div', 'pf-mot', document.body, texte); t.setAttribute('role', 'status');
+    if (pile.some((q) => q.el.classList.contains('pf-atelier'))) t.classList.add('haut'); // en bas, il cacherait les boutons
     setTimeout(() => t.classList.add('part'), 2600); setTimeout(() => t.remove(), 3200);
   }
   const erreur = (e) => dire((e && e.message) || 'Quelque chose a coincé.');
@@ -143,7 +158,7 @@
       const hauteurPortrait = (hp) => Math.max(70, Math.min((hp - 4) / lignes - (peu ? 56 : 44), (pl / colonnes) * (peu ? 0.98 : 1.04), 290));
       const ht = Math.min(hauteurPortrait(hg), hauteurPortrait(hd));
       const grille = (page, l2, debut) => {
-        const z = el('div', 'pf-grille', page);
+        const z = el('div', 'pf-grille' + (peu ? '' : ' serre'), page);
         z.style.gridTemplateColumns = `repeat(${Math.max(1, Math.min(colonnes, l2.length))}, ${Math.floor(pl / colonnes)}px)`;
         l2.forEach((p, i) => signature(z, p, ht, debut + i, liste.length));
         return z;
@@ -198,6 +213,8 @@
       b.addEventListener('pointerup', stop); b.addEventListener('pointerleave', stop); b.addEventListener('pointercancel', stop);
       b.addEventListener('contextmenu', (e) => { e.preventDefault(); long(); }); // l'appui long du système
       bouton('pf-plus', zone, '⋯', () => menu(p), 'Autres choix pour le portrait ' + (rang + 1));
+      // un long surnom dans une colonne étroite (deux rangées de trois) : plus petit, sur deux lignes, jamais coupé
+      if (z.classList.contains('serre') && p.nom.length > 9) c.classList.add('long');
       el('div', 'pf-plume', c, p.nom);
     }
 
@@ -233,10 +250,11 @@
         el('p', '', c, 'Pour être sûr, recopie le nom écrit sous le portrait :');
         el('div', 'pf-plume pf-modele', c, p.nom);
         champ = el('input', 'pf-champ', c); champ.type = 'text'; champ.maxLength = 16; champ.autocomplete = 'off'; champ.spellcheck = false; champ.setAttribute('aria-label', 'Recopier le nom');
-        el('p', 'pf-menu-note', c, 'La page reste récupérable trente jours.');
+        el('p', 'pf-menu-note pf-delai', c, 'La page reste récupérable trente jours.');
       }, [['Garder la page', 'or', (k2) => k2.fermer()], ['Arracher', 'rouge', async (k2) => {
         try { if (await PF.jeter(p.id, champ.value)) { k2.fermer(); son('froisse', 0.5); peindreRegistre(); } else { champ.classList.add('faux'); setTimeout(() => champ.classList.remove('faux'), 500); dire('Ce n’est pas tout à fait le même nom.'); } } catch (e) { erreur(e); }
       }]]);
+      auDessusDuClavier(champ, k.el);
     }
 
     const relancer = () => { if (!q.ferme) peindreRegistre(); };
@@ -291,7 +309,7 @@
     const ligne = el('div', 'pf-at-nom', gauche);
     const champ = el('input', 'pf-champ pf-plume', ligne); champ.type = 'text'; champ.maxLength = 16; champ.autocomplete = 'off'; champ.spellcheck = false;
     champ.placeholder = 'Ton surnom'; champ.setAttribute('aria-label', 'Ton surnom'); champ.value = profil && profil.signe ? profil.nom : '';
-    champ.addEventListener('keydown', (e) => { if (e.key === 'Enter') champ.blur(); });
+    champ.autocapitalize = 'words'; auDessusDuClavier(champ, q.el);
     const de = bouton('pf-rond pf-de', ligne, '', () => { const c = av.cadre; av = A.hasard(); if (Math.random() < 0.5) av.cadre = c; son('tintement', 0.25); de.classList.remove('roule'); void de.offsetWidth; de.classList.add('roule'); grand(); tuiles(); }, 'Au hasard');
     de.innerHTML = '<svg viewBox="0 0 32 32"><rect x="4" y="4" width="24" height="24" rx="6" fill="#f6ead0" stroke="#5a3a10" stroke-width="2"/><g fill="#5a1c2a"><circle cx="11" cy="11" r="2.6"/><circle cx="21" cy="11" r="2.6"/><circle cx="16" cy="16" r="2.6"/><circle cx="11" cy="21" r="2.6"/><circle cx="21" cy="21" r="2.6"/></g></svg>';
 

@@ -14,6 +14,17 @@
     catch (e) { console.warn('profils', e); }
     S.fini();
   }
+  /* une suite gardée se range à la console : on l'y remet par les mêmes boutons que la personne */
+  async function reprendreSuite(S) {
+    const d = String(S.demande || '');
+    if (d.indexOf('suite:') !== 0 || !window.COFFRE) return;
+    const appuyer = async (sel, f) => { for (let i = 0; i < 40; i++) { const b = [...document.querySelectorAll(sel)].find(f); if (b) { b.click(); return true; } await new Promise((r) => setTimeout(r, 250)); } return false; };
+    try {
+      const c = await window.COFFRE.creer({ cle: 'cymatique-suites', version: 1 }).lire(d.slice(6));
+      if (c && await appuyer('.cy-rond', (b) => /^Réglages/.test(b.getAttribute('aria-label') || '')) && await appuyer('.cy-bouton', (b) => b.textContent.trim() === 'Console des résonances')) await appuyer('.cy-console button', (b) => b.textContent.trim() === c.nom);
+    } catch (e) { console.warn('profils', e); }
+    S.fini();
+  }
   PF.module('cymatique', {
     nom: 'La Note qu’on peut ramasser',
     decouvertes: [
@@ -36,7 +47,11 @@
       { id: 'herbier', nom: 'Collectionneur de sons', texte: 'Sept figures ramassées. Aucune n’a fondu dans la poche.', secret: true },
       { id: 'aigu', nom: 'Appel aux chauves-souris', texte: 'A monté la note tout en haut. Le chien du voisin a des réclamations.', secret: true }
     ],
-    async creations(lire, coffre) { return [...await fiches(coffre, 'cymatique', 'image'), ...await fiches(coffre, 'cymatique-suites', 'son')]; },
+    async deja(S, lire, coffre) {
+      if ((await coffre.liste('cymatique')).some((c) => c.id !== 'auto')) S.vu('planche');
+      if ((await coffre.liste('cymatique-suites')).some((c) => c.id !== 'auto')) S.vu('suite');
+    },
+    async creations(lire, coffre) { return [...await fiches(coffre, 'cymatique', 'image'), ...(await fiches(coffre, 'cymatique-suites', 'son')).map((c) => Object.assign(c, { cle: 'suite:' + c.cle.slice(7) }))]; },
     suivre(S) {
       const C = window.__cy; if (!C) return;
       for (const n of ['balaie', 'verse', 'frappe']) C.noyau.sur(n, () => S.vu(n));
@@ -57,6 +72,7 @@
         if (b === 'verre' && depuis >= 40) S.medaille('verre');
         const m = C.noyau.molette; if (m.active && m.freq >= 1500) S.medaille('aigu');
       });
+      reprendreSuite(S);
       reprendre(S, 'cymatique', async (d) => { if (car && d.banc) await car.rouvrir(d); });
     }
   });

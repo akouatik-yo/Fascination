@@ -3,7 +3,7 @@
   'use strict';
   const vignette = 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 96"><rect width="96" height="96" fill="#0e1020"/><g stroke="#8fe3d0" stroke-width="6" stroke-linecap="round"><path d="M16 40v16M32 28v40M48 16v64M64 30v36M80 42v12"/></g></svg>');
   /* les listes de lecture, et les scènes et conduites de lumière qui ne sont pas celles livrées */
-  const LIVREES = /^(Nuit électrique|Club azur|Aurore|Jardin de verre|Éclipse|Ondes nocturnes|Exemple )/;
+  const LIVREES = /^(Nuit électrique|Club azur|Aurore|Jardin de verre|Éclipse|Ondes nocturnes|Les marées de lumière|Concert → Club|Exemple )/;
   function oeuvres(lire) {
     const l = [], listes = lire('res.lists'), p = lire('lumiere-studio-v4') || {};
     for (const x of Array.isArray(listes) ? listes : []) l.push({ cle: 'liste:' + x.id, nom: x.name || x.nom || 'Ma liste', genre: 'son', vignette, date: 0 });

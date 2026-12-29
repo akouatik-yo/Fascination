@@ -177,7 +177,7 @@
       salle.appendChild(decor());
       const tete = el('div', 'pf-cab-tete', salle);
       bouton('pf-gris', tete, '‹ Sortir', () => q.fermer(), 'Sortir du cabinet');
-      el('div', 'pf-cab-titre', tete, (visite ? 'Le cabinet de ' : 'Mon cabinet · ') + p.nom);
+      el('div', 'pf-cab-titre', tete, (visite ? 'Le cabinet ' + (/^[aeiouyàâäéèêëîïôöùûü]/i.test(p.nom) ? 'd’' : 'de ') : 'Mon cabinet · ') + p.nom);
       if (!liste) return;
       const mis = cote();
       for (const c of liste) {

@@ -5,6 +5,7 @@
 maj : 28/12/2026 20:01 (Paris)
 
 ## 0 bis. CHANTIERS TRANSVERSAUX 2 ET 3 (29/12/2026 16:33) : MENUS COMMUNS + MANETTES
+- **POINT DE REPRISE (29/12/2026 17:36) : `S/REPRISE.md`** (feu et maladroits en marche, phare fini, néon en pause).
 - **29/12/2026 16:58 : néon EN PAUSE**, essai du Grenier non retenu (retiré ; visible dans le commit 79eaf41). Le commanditaire dira ce qu'il veut, module par module. La brique `briques/songe` reste, chargée nulle part.
 - **29/12/2026 16:58 : petits ajouts et corrections avant la version suivante**, un ou deux agents Sonnet par module. Premier : la salle des trois lampes du phare, FINIE et envoyée (29/12/2026 17:23), avis et fluidité attendus.
 - **29/12/2026 17:21 : Le feu, deuxième vie** (`S/feu2` : PLAN.md, M.md, A.md, B.md). M (Opus) : cheminée, émetteurs, puis cœur des structures ; ensuite A (Sonnet, quarante objets) et B (Sonnet, atelier, seize épreuves, homme de bois). Images : `S/codex/images/feu2`, à découper vers `briques/feu/images/` avec IMAGES.md.

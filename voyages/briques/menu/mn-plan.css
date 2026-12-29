@@ -1,0 +1,81 @@
+/* Voyages · menus · le plan (contrat § 7). Les couleurs viennent de la feuille (currentColor) et de la teinte de chaque module. */
+.mn-pl{display:flex;flex-direction:column;height:100%;min-height:0;font-size:14px;line-height:1.25;text-align:left}
+.mn-pl .mn-pl-corps{flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;touch-action:pan-y}
+.mn-pl.mn-pl-encarte .mn-pl-corps{display:flex;flex-direction:column}
+/* menu.css dessine tous les svg d’un menu en icônes : la carte et les textes s’en écartent */
+.mn-pl svg.mn-pl-svg{width:100%;height:100%;stroke:none}
+.mn-pl svg.mn-pl-svg text{stroke:none}
+.mn-pl svg.mn-pl-ic{width:20px;height:20px}
+.mn-pl *{box-sizing:border-box}
+.mn-pl button,.mn-pl input{font:inherit;color:inherit;touch-action:manipulation}
+.mn-pl .mn-pl-barre{flex:none;display:flex;justify-content:flex-end;gap:10px;align-items:center;padding:0 0 8px}
+.mn-pl .mn-pl-cherche{flex:1;display:flex;align-items:center;gap:8px;min-height:44px;padding:0 14px;border:1.5px solid currentColor;border-radius:22px;background:var(--mn-fond,#17141f)}
+.mn-pl .mn-pl-cherche input{flex:1;min-width:0;border:0;background:none;outline:0;font-size:15px}
+.mn-pl .mn-pl-cherche input::placeholder{color:currentColor;opacity:.6}
+.mn-pl .mn-pl-vues{display:flex;border:1.5px solid currentColor;border-radius:22px;overflow:hidden;background:var(--mn-fond,#17141f)}
+.mn-pl .mn-pl-vues button{display:flex;align-items:center;gap:6px;min-height:41px;padding:0 14px;border:0;background:none;cursor:pointer}
+.mn-pl .mn-pl-vues button[aria-pressed="true"]{background:var(--mn-accent,#e8b04a);color:#1c140c}
+.mn-pl .mn-pl-ic{width:20px;height:20px;flex:none}
+
+.mn-pl .mn-pl-famille{margin:14px 0 6px;font-size:12.5px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;opacity:.7}
+.mn-pl .mn-pl-modules{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:8px;align-items:start}
+.mn-pl .mn-pl-module{min-width:0;border:1px solid rgba(127,127,127,.35);border-radius:14px}
+.mn-pl .mn-pl-module.mn-pl-ouvert{grid-column:1/-1;border-color:var(--mn-teinte);padding-bottom:10px}
+.mn-pl .mn-pl-tete{display:flex;align-items:center;gap:9px;width:100%;min-height:46px;padding:4px 12px;border:0;background:none;text-align:left;cursor:pointer}
+.mn-pl .mn-pl-pastille{flex:none;width:14px;height:14px;border-radius:50%;background:var(--mn-teinte);box-shadow:0 0 0 1px rgba(0,0,0,.35)}
+.mn-pl .mn-pl-titre{flex:1;min-width:0;font-weight:600;font-size:15px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mn-pl .mn-pl-ouvert .mn-pl-titre{flex:0 1 auto}
+.mn-pl .mn-pl-ici{padding:1px 8px;border-radius:9px;background:var(--mn-teinte);color:#1c140c;font-size:12.5px}
+.mn-pl .mn-pl-points{display:flex;gap:3px;flex-wrap:wrap;justify-content:flex-end;max-width:80px}
+.mn-pl .mn-pl-ouvert .mn-pl-points{display:none}
+.mn-pl .mn-pl-points i{width:6px;height:6px;border-radius:50%;border:1px solid currentColor;opacity:.45}
+.mn-pl .mn-pl-points i.mn-pl-p-decouvert{border:1.5px solid var(--mn-teinte);opacity:1}
+.mn-pl .mn-pl-points i.mn-pl-p-pratique{border-color:var(--mn-teinte);background:var(--mn-teinte);opacity:1}
+.mn-pl .mn-pl-compte{flex:none;font-size:12.5px;opacity:.75;font-variant-numeric:tabular-nums}
+.mn-pl .mn-pl-ouvert .mn-pl-compte{margin-left:auto}
+.mn-pl .mn-pl-groupe{margin:8px 12px 4px;font-size:12.5px;font-weight:600;opacity:.7}
+.mn-pl .mn-pl-rang{display:grid;grid-template-columns:repeat(auto-fill,minmax(168px,1fr));gap:8px;padding:0 10px}
+.mn-pl .mn-pl-tete+.mn-pl-rang{margin-top:2px}
+.mn-pl .mn-pl-note{margin:2px 12px 8px;font-size:13px;opacity:.75}
+
+.mn-pl .mn-pl-puce{position:relative;display:flex;align-items:center;gap:9px;min-width:0;min-height:50px;padding:5px 10px 5px 6px;border-radius:25px;border:2px dashed rgba(127,127,127,.6);background:none;text-align:left;cursor:pointer}
+.mn-pl .mn-pl-rond{flex:none;display:flex;align-items:center;justify-content:center;width:34px;height:34px;border-radius:50%;background:rgba(127,127,127,.2)}
+.mn-pl .mn-pl-mots{display:flex;flex-direction:column;min-width:0}
+.mn-pl .mn-pl-nom{font-size:14px;font-weight:600}
+.mn-pl .mn-pl-indice{font-size:12.5px;opacity:.75}
+/* inconnu : une silhouette et un « ? » ; découvert : le contour ; pratiqué : la couleur pleine */
+.mn-pl .mn-pl-inconnu .mn-pl-rond{opacity:.55}
+.mn-pl .mn-pl-inconnu .mn-pl-nom{font-size:17px;line-height:1}
+.mn-pl .mn-pl-decouvert{border:2px solid var(--mn-teinte);box-shadow:0 0 0 1px rgba(0,0,0,.4),inset 0 0 0 1px rgba(0,0,0,.4)}
+.mn-pl .mn-pl-decouvert .mn-pl-rond{background:none}
+.mn-pl .mn-pl-pratique{border:2px solid var(--mn-teinte);background:var(--mn-teinte);color:#1c140c}
+.mn-pl .mn-pl-pratique .mn-pl-rond{background:rgba(255,255,255,.45)}
+.mn-pl .mn-pl-la{box-shadow:0 0 0 2px var(--mn-fond,#17141f),0 0 0 4px var(--mn-teinte)}
+.mn-pl .mn-pl-puce:disabled{cursor:default;opacity:.55}
+.mn-pl .mn-pl-ailleurs .mn-pl-puce{filter:grayscale(1)}
+.mn-pl .mn-pl-puce:active:not(:disabled){transform:scale(.97)}
+.mn-pl button:focus-visible{outline:2px solid var(--mn-accent,#e8b04a);outline-offset:2px}
+
+.mn-pl .mn-pl-carte{flex:1;min-height:200px;border-radius:14px;background:#14121c;color:#f3ecdf;overflow:hidden}
+.mn-pl svg.mn-pl-svg{display:block;touch-action:none;cursor:grab;user-select:none;-webkit-user-select:none}
+.mn-pl .mn-pl-c-famille{fill:#f3ecdf;opacity:.55;font-size:26px}
+.mn-pl .mn-pl-c-trait{stroke:#f3ecdf;stroke-opacity:.16;stroke-width:1.5}
+.mn-pl .mn-pl-c-rond{fill:#221e2e;stroke:var(--mn-teinte);stroke-width:2.5}
+.mn-pl .mn-pl-c-ici{fill:#35303f;stroke-width:6}
+.mn-pl .mn-pl-c-titre{fill:#f3ecdf;text-anchor:middle;font-size:14px;font-weight:600}
+.mn-pl .mn-pl-c-scene{cursor:pointer}
+.mn-pl .mn-pl-c-scene circle{fill:#221e2e;stroke:#8d889a;stroke-width:2;stroke-dasharray:4 3}
+.mn-pl .mn-pl-c-scene.mn-pl-decouvert circle{stroke:var(--mn-teinte);stroke-width:2.5;stroke-dasharray:none}
+.mn-pl .mn-pl-c-scene.mn-pl-pratique circle{fill:var(--mn-teinte);stroke:var(--mn-teinte);stroke-dasharray:none}
+.mn-pl .mn-pl-c-scene.mn-pl-ferme{opacity:.4}
+.mn-pl .mn-pl-c-q{fill:#b9b4c6;text-anchor:middle;font-size:13px;font-weight:700}
+.mn-pl .mn-pl-c-nom{fill:#f3ecdf;font-size:11.5px}
+.mn-pl .mn-pl-c-scene.mn-pl-inconnu .mn-pl-c-nom{opacity:.55;font-style:italic}
+/* les indices : seulement autour du module où l’on est, pour ne pas noyer la carte */
+.mn-pl .mn-pl-c-module:not(.mn-pl-c-la) .mn-pl-inconnu .mn-pl-c-nom{display:none}
+.mn-pl .mn-pl-loin .mn-pl-c-nom{display:none}
+.mn-pl .mn-pl-c-module.mn-pl-ailleurs{filter:grayscale(1);opacity:.6}
+
+@media (prefers-reduced-motion:reduce){.mn-pl-puce:active:not(:disabled){transform:none}}
+
+.mn-pl h3,.mn-pl h4{font-family:system-ui,sans-serif;font-style:normal;line-height:1.3;color:inherit;text-shadow:none}

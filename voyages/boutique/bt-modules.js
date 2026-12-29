@@ -22,6 +22,7 @@
     if (e.key !== 'Escape' || !M.courant) return;
     e.preventDefault(); e.stopImmediatePropagation(); // en capture : le module est interrogé une seule fois, par voyagesBack
     if (e.repeat) return;
+    const u = window.PF && window.PF.ui; if (u && u.pile && u.pile.length) { u.revenir(); return; } // le profil montré par-dessus le module d'abord
     const t = e.target; if (t && t.matches && t.matches('textarea,[contenteditable],input:not([type=range]):not([type=checkbox]):not([type=radio]):not([type=button])')) { t.blur(); return; } // d'abord sortir du champ
     M.retourAndroid();
   };
@@ -50,7 +51,7 @@
     const meta = document.querySelector('meta[name="bt-modules"]'); if (meta) M.racine = meta.content;
     conteneur = $('#module'); racineScene = $('#scene');
     bouton = $('#module-retour'); bouton.addEventListener('click', () => M.retourModule());
-    window.addEventListener('message', (e) => { if (e.data && e.data.voyages === 'ouvrir') M.passer(e.data, e.source); else if (e.data === 'voyages:retour' || (e.data && e.data.voyages === 'retour')) M.fermer(); });
+    window.addEventListener('message', (e) => { const v = e.data && e.data.voyages; if (v === 'ouvrir') M.passer(e.data, e.source); else if (v === 'menu' || v === 'aller' || v === 'profil') pont(e.data, e.source); else if (e.data === 'voyages:retour' || (e.data && e.data.voyages === 'retour')) M.fermer(); });
     window.addEventListener('keydown', (e) => { if (e.key !== 'Escape' || !M.courant) return; if (bureau()) echap(e); else M.fermer(); });
     if (bureau()) { document.body.classList.add('bureau'); bouton.title = 'Retour à la boutique (Échap)'; el('span', 'retour-nom', bouton, 'Retour à la boutique · Échap'); }
   };
@@ -66,6 +67,36 @@
     cymatique: 'gauche-haut', ferrofluide: 'gauche-haut', lumiere: 'gauche-haut', maladroits: 'gauche-haut', mycelium: 'gauche-haut' };
   const place = (m) => PLACE[m.chemin] || m.retour || 'gauche-milieu';
   M.url = (m) => M.racine + m.chemin + '/index.html' + (m.hash ? '#' + m.hash : '');
+
+  /* ---------- le pont avec les menus communs (briques/menu) ----------
+     { voyages:'menu' } : la page a ses deux boutons ronds, dont « Boutique » : la languette disparaît.
+     { voyages:'aller', module, scene } : le plan emmène ailleurs ; on change la page dans le même cadre, sans empiler (le retour ramène à la boutique).
+     { voyages:'profil' } : la page du visiteur par-dessus le module ; tout ce qui change de visiteur ferme d'abord le module (les sauvegardes sont échangées). */
+  function pont(d, source) {
+    const ctx = M.courant; if (!ctx || ctx.ferme || source !== ctx.iframe.contentWindow) return;
+    if (d.voyages === 'menu') { ctx.menu = true; bouton.className = ''; }
+    else if (d.voyages === 'profil') M.profil();
+    else M.aller(d.module, d.scene);
+  }
+  /* la languette ne se montre que pour une page sans menu commun */
+  const languette = (ctx, m) => { bouton.className = ctx.menu ? '' : 'visible ' + place(m); };
+  M.aller = (chemin, scene) => {
+    const ctx = M.courant; if (!ctx || ctx.ferme || !/^[a-z0-9-]+$/.test(String(chemin))) return;
+    const fiches = Array.from(M.catalogue.values()).filter((x) => x.chemin === chemin && !x.futur);
+    const m = fiches.find((x) => !x.hash) || fiches[0]; if (!m) return;
+    ctx.pile = [];
+    changerPage(ctx, m, scene ? 'scene=' + encodeURIComponent(scene) : '');
+  };
+  let gardes = false;
+  function garderProfils() {
+    const PF = window.PF, UI = PF && PF.ui; if (gardes || !UI) return; gardes = true;
+    const dabord = (f) => (...a) => (M.courant ? M.fermerTout().then(() => f(...a)) : f(...a));
+    if (UI.registre) UI.registre = dabord(UI.registre);
+    if (PF.entrer) PF.entrer = dabord(PF.entrer);
+    const rouvrir = PF.rouvrir; // (rend vrai ou faux tout de suite : le module se ferme puis la création s'ouvre)
+    if (rouvrir) PF.rouvrir = (c) => { if (!M.courant) return rouvrir(c); M.fermerTout().then(() => rouvrir(c)); return true; };
+  }
+  M.profil = () => { const PF = window.PF; if (!PF || !PF.ui || !PF.ui.profil) return; garderProfils(); PF.ui.profil(); };
 
   M.ouvrir = async (id, pt, opts) => {
     opts = opts || {};
@@ -97,8 +128,8 @@
     if (hook !== BT.entrees.etapes) ctx.charger();
     try { await hook.entrer(ctx); } catch (e) { console.error(e); ctx.montrer(); }
     ctx.cacherBoutique(); conteneur.classList.add('ouvert'); conteneur.style.clipPath = '';
-    bouton.className = 'visible ' + place(m); bouton.setAttribute('aria-label', 'Retour à la boutique');
-    bouton.classList.add('vif'); setTimeout(() => bouton.classList.remove('vif'), 2800);
+    languette(ctx, ctx.fiche || m); bouton.setAttribute('aria-label', 'Retour à la boutique');
+    if (!ctx.menu) { bouton.classList.add('vif'); setTimeout(() => bouton.classList.remove('vif'), 2800); }
     BT.vue.occupe = false; ctx.ouvertA = performance.now();
     if (window.PF && window.PF.ouvertModule) window.PF.ouvertModule(m.chemin);   // profils : visites, temps passé
     if (BT.surModule) BT.surModule(m, true);
@@ -118,8 +149,11 @@
   function changerPage(ctx, m, ancre) {
     ctx.fiche = m; ctx.ouvertA = performance.now(); ctx.iframe.title = m.nom;
     if (window.PF && window.PF.ouvertModule) window.PF.ouvertModule(m.chemin);
-    ctx.iframe.src = M.racine + m.chemin + '/index.html' + (ancre ? '#' + ancre : '');
-    bouton.className = 'visible ' + place(m);
+    /* replace : rien ne s'ajoute à l'historique ; la languette attend de savoir si la nouvelle page a ses propres menus */
+    const url = new URL(M.racine + m.chemin + '/index.html' + (ancre ? '#' + ancre : ''), document.baseURI).href;
+    ctx.menu = false; bouton.className = '';
+    ctx.iframe.addEventListener('load', () => { if (M.courant === ctx && !ctx.ferme) setTimeout(() => { if (M.courant === ctx && !ctx.ferme && ctx.fiche === m) languette(ctx, m); }, 120); }, { once: true });
+    try { ctx.iframe.contentWindow.location.replace(url); } catch (e) { ctx.iframe.src = url; }
   }
   M.passer = (d, source) => {
     const ctx = M.courant; if (!ctx || ctx.ferme || source !== ctx.iframe.contentWindow) return;
@@ -128,6 +162,9 @@
     (ctx.pile = ctx.pile || []).push(ctx.fiche || ctx.entree);
     changerPage(ctx, m, d.echantillon && ANCRE[d.module] ? ANCRE[d.module](d) : '');
   };
+
+  /* jusqu'à la boutique, même après être passé d'un module à un autre */
+  M.fermerTout = async () => { const ctx = M.courant; if (!ctx) return; ctx.pile = []; await M.fermer(); };
 
   M.fermer = async () => {
     const ctx = M.courant; if (!ctx || ctx.ferme) return;

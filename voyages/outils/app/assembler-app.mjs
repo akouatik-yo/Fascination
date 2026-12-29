@@ -232,6 +232,29 @@ const poserFichier = (de, vers) => { fs.mkdirSync(path.dirname(vers), { recursiv
   console.log(`· profils : ${listes.length} listes (${octets(fs.statSync(path.join(PROF_OUT, 'listes.js')).size)})${sansListe.length ? ' ; sans liste : ' + sansListe.join(', ') : ''}`);
 }
 
+/* ---- le plan des menus communs (briques/menu) : toutes les listes de scènes en un seul fichier, chargé par chaque page qui a le plan
+   (une page seule n'a que les siennes ; dans l'application on voit et l'on atteint tous les modules). ---- */
+{
+  const dPlans = path.join(BRIQ, 'menu', 'plan'), plans = [];
+  for (const f of fs.existsSync(dPlans) ? fs.readdirSync(dPlans).filter((f) => f.endsWith('.js')).sort() : []) {
+    const code = fs.readFileSync(path.join(dPlans, f), 'utf8');
+    try { new Function(code); } catch (e) { console.warn(`  ! menu/plan/${f} illisible, écarté : ${e.message}`); continue; }
+    plans.push(`;(function () {\n${code}\n})();\n`);
+  }
+  const avecPlan = vivants.filter((m) => /<script\b[^>]*src=["']\.\.\/menu\/mn-plan\.js["']/.test(fs.readFileSync(path.join(OUT, 'modules', m, 'index.html'), 'utf8')));
+  if (avecPlan.length) {
+    fs.writeFileSync(path.join(OUT, 'modules', 'menu', 'plans.js'), plans.join(''));
+    for (const m of avecPlan) {
+      const page = path.join(OUT, 'modules', m, 'index.html');
+      let h = fs.readFileSync(page, 'utf8').replace(/<script\b[^>]*src=["']\.\.\/menu\/plan\/[\w-]+\.js["'][^>]*>\s*<\/script>\s*/g, '');
+      h = h.replace(/<script\b[^>]*src=["']\.\.\/menu\/mn-plan\.js["'][^>]*>\s*<\/script>/, (b) => b + '<script src="../menu/plans.js"></script>');
+      fs.writeFileSync(page, h);
+    }
+    fs.rmSync(path.join(OUT, 'modules', 'menu', 'plan'), { recursive: true, force: true });
+    console.log(`· plan des menus : ${plans.length} listes (${octets(fs.statSync(path.join(OUT, 'modules', 'menu', 'plans.js')).size)}) pour ${avecPlan.length} modules : ${avecPlan.join(', ')}`);
+  }
+}
+
 /* ---- écran d'attente (briques/attente) : en tête de la boutique et de chaque module ; leurs scripts partent après la première image ---- */
 if (process.env.VOYAGES_SANS_ATTENTE !== '1') {   // (sans : pour comparer les temps d'ouverture)
   const { fiche, inserer, choix } = await import('../../briques/attente/inserer.mjs');

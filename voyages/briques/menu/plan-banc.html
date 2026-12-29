@@ -1,0 +1,14 @@
+<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Banc du plan</title>
+<link rel="stylesheet" href="menu.css"><link rel="stylesheet" href="mn-plan.css">
+<style>html,body{margin:0;height:100%;overflow:hidden;background:linear-gradient(#31415e,#c98d63 70%,#241a14)}#scene{position:fixed;inset:0}</style></head>
+<body><div id="scene"></div>
+<!-- banc du plan : un faux module dans le vrai noyau. ?module=murmuration  ?peau=verre|laiton|encre|papier|bois -->
+<script src="mn-icones.js"></script><script src="menu.js"></script><script src="mn-plan.js"></script>
+<script src="plan/abysses.js"></script><script src="plan/aquareve.js"></script><script src="plan/arachnofolies.js"></script><script src="plan/artifice.js"></script><script src="plan/asteria.js"></script><script src="plan/auberge.js"></script><script src="plan/badaboum.js"></script><script src="plan/blob.js"></script><script src="plan/bulles.js"></script><script src="plan/chaos.js"></script><script src="plan/cherche.js"></script><script src="plan/cristal.js"></script><script src="plan/cymatique.js"></script><script src="plan/eau.js"></script><script src="plan/egide.js"></script><script src="plan/ferrofluide.js"></script><script src="plan/feu.js"></script><script src="plan/fourmiliere.js"></script><script src="plan/fracas.js"></script><script src="plan/graveur.js"></script><script src="plan/grenier.js"></script><script src="plan/herbier.js"></script><script src="plan/iles.js"></script><script src="plan/kaleidoscope.js"></script><script src="plan/lave.js"></script><script src="plan/lois.js"></script><script src="plan/lucioles.js"></script><script src="plan/lumiere.js"></script><script src="plan/lutherie.js"></script><script src="plan/maladroits.js"></script><script src="plan/murmuration.js"></script><script src="plan/mycelium.js"></script><script src="plan/nimbus.js"></script><script src="plan/paillasse.js"></script><script src="plan/patatras.js"></script><script src="plan/phare.js"></script><script src="plan/refuge.js"></script><script src="plan/resonance.js"></script><script src="plan/rouages.js"></script><script src="plan/ruche.js"></script><script src="plan/sable.js"></script><script src="plan/sillage.js"></script><script src="plan/sirop.js"></script>
+<script>
+(function () {
+  var q = new URLSearchParams(location.search), m = q.get('module') || 'murmuration';
+  var P = MENU.plans[m], B = (window.BANC = { scene: P.scenes[0].id, alles: [] });
+  window.N = MENU.creer({ module: m, nom: P.nom, peau: { matiere: q.get('peau') || 'verre' }, scene: function () { return B.scene; }, aller: function (id) { B.scene = id; B.alles.push(id); N.rafraichir(); } });
+})();
+</script></body></html>

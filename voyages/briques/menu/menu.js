@@ -6,7 +6,7 @@
   const M = (g.MENU = g.MENU || {});
   const d = g.document;
   const CLE = 'voyages:general';
-  const DEFAUT = { volume: 1, qualite: 'auto', taille: 'normale', main: 'droite', calme: false, veille: true };
+  const DEFAUT = { volume: 1, qualite: 'auto', taille: 'normale', main: 'droite', calme: false, veille: true, texte: 0 };
 
   const lit = (k) => { try { return JSON.parse(localStorage.getItem(k) || 'null'); } catch (e) { return null; } };
   const garde = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* stockage refusé */ } };
@@ -268,6 +268,7 @@
       for (const z in Z) dessiner(z);
       if (feuille && feuille.maj) feuille.maj();
       if (bulle && bulle.maj) bulle.maj();
+      if (feuille || bulle) parts();
       mesurer();
       cadence();
     };
@@ -323,6 +324,11 @@
     };
     N.elements = (z) => enListe(z);
 
+    /* la part remplie des curseurs (les nôtres et ceux qu'un module pose dans une feuille) : relue au toucher et quand une feuille s'ouvre */
+    const part = (i) => { const a = +i.min || 0, z = i.max === '' ? 100 : +i.max; const v = Math.round(((+i.value - a) / (z - a || 1)) * 100) + '%'; if (i.style.getPropertyValue('--mn-part') !== v) i.style.setProperty('--mn-part', v); };
+    const parts = () => { for (const i of racine.querySelectorAll('input[type=range]')) part(i); };
+    racine.addEventListener('input', (e) => { if (e.target.type === 'range') part(e.target); }, true);
+
     /* ── bulle ── */
     function montrerNom(b, texte) {
       if (nomBulle) nomBulle.remove();
@@ -349,7 +355,7 @@
       r.type = 'range'; r.min = val(it.min) || 0; r.max = it.max == null ? 1 : val(it.max); r.step = it.pas || 'any'; r.value = it.lire(); r.setAttribute('aria-label', val(it.nom));
       const texte = () => { o.textContent = it.texte ? it.texte(+r.value) : Math.round(+r.value * 100) / 100; };
       r.addEventListener('input', () => { it.ecrire(+r.value); texte(); dire('action', { module: cfg.module, id: it.id }); });
-      texte();
+      texte(); part(r);
       return () => { if (d.activeElement !== r) { if (+r.max !== +val(it.max) && it.max != null) r.max = val(it.max); r.value = it.lire(); texte(); } };
     }
     function ouvrirBulle(ancre, it) {
@@ -399,6 +405,7 @@
       feuille = { el: f, corps, id: o.id, maj: null, alafin: o.fermer };
       const moi = feuille;
       if (typeof o.contenu === 'function') o.contenu(corps); else if (o.contenu) corps.appendChild(o.contenu);
+      g.requestAnimationFrame(parts);
       return { el: f, corps, fermer: () => { if (feuille === moi) N.fermerFeuille(); }, set maj(x) { moi.maj = x; } };
     };
     /* une liste d'éléments dans une feuille */
@@ -465,6 +472,7 @@
         Object.assign({ id: 'general-volume', nom: 'Volume de toute l’application', type: 'curseur', min: 0, max: 1, pas: 0.05, texte: (x) => Math.round(x * 100) + ' %' }, champ('volume')),
         deux('qualite', 'Images', [{ id: 'auto', nom: 'Auto' }, { id: 'beau', nom: 'Beauté' }, { id: 'eco', nom: 'Économie' }]),
         deux('taille', 'Boutons', [{ id: 'normale', nom: 'Normaux' }, { id: 'grande', nom: 'Grands' }]),
+        Object.assign(deux('texte', 'Texte des fiches', [{ id: 0, nom: 'Normal' }, { id: 1, nom: 'Grand' }, { id: 2, nom: 'Très grand' }]), { visible: () => !!cfg.texte }),
         deux('main', 'Main', [{ id: 'droite', nom: 'Droitier' }, { id: 'gauche', nom: 'Gaucher' }]),
         deux('calme', 'Mouvements réduits', [{ id: false, nom: 'Non' }, { id: true, nom: 'Oui' }]),
         deux('veille', 'Écran toujours allumé', [{ id: true, nom: 'Oui' }, { id: false, nom: 'Non' }])

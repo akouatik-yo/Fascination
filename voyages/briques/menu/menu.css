@@ -87,7 +87,13 @@
 .mn button.mn-option:active{background:var(--mn-voile)}
 .mn button.mn-option.mn-actif{background:var(--mn-accent);color:var(--mn-sur)}
 .mn-curseur{display:flex;align-items:center;gap:10px;padding:0 6px;min-width:250px}
-.mn input[type=range]{flex:1;min-width:0;height:44px;margin:0;accent-color:var(--mn-accent);background:none;touch-action:none;width:100%}
+.mn input[type=range]{-webkit-appearance:none;appearance:none;flex:1;min-width:0;height:44px;margin:0;padding:0;border:0;background:none;box-shadow:none;touch-action:none;width:100%;cursor:pointer}
+/* le même curseur partout, y compris pour les réglages venus d'un module */
+.mn.mn input[type=range]::-webkit-slider-runnable-track{height:6px;border:0;border-radius:3px;box-shadow:none;background:linear-gradient(90deg,var(--mn-accent) var(--mn-part,50%),var(--mn-voile) var(--mn-part,50%)),var(--mn-voile)}
+.mn.mn input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:20px;height:20px;margin:-7px 0 0;border:0;border-radius:50%;background:var(--mn-accent);box-shadow:0 1px 4px rgba(0,0,0,.45)}
+.mn.mn input[type=range]::-moz-range-track{height:6px;border:0;border-radius:3px;background:var(--mn-voile)}
+.mn.mn input[type=range]::-moz-range-progress{height:6px;border-radius:3px;background:var(--mn-accent)}
+.mn.mn input[type=range]::-moz-range-thumb{width:20px;height:20px;border:0;border-radius:50%;background:var(--mn-accent)}
 .mn[data-matiere=laiton] input,.mn[data-matiere=papier] input{filter:saturate(.8)}
 .mn-curseur output{float:none;min-width:48px;text-align:right;font-variant-numeric:tabular-nums;color:inherit}
 .mn-titre-curseur{display:block;padding:6px 8px 0;font-size:13.5px}

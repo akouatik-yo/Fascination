@@ -62,7 +62,7 @@ maj : 28/12/2026 15:11 (Paris). Version longue d'avant le grand ménage : `git s
 - Fracas : ouvrir un niveau par `FC.jeu.charger(id)` ou `charger(objet)` (`FC.armageddon`). Les `banc-<vue>.html` restants servent aux scripts de construction (noms composés, invisibles à grep) : ne pas les supprimer ; après tout ménage, reconstruire chaque module et exiger `git status` vide. `paillasse/construire.mjs` lit des fichiers de `fracas`, `cultures`, `laboratoire` et `microcosmes`.
 
 ## 6. APK
-- Seulement quand il le demande, à chaque fois, depuis une copie propre du dernier commit : voir `EN-COURS.md`, section 0. Avant : ouvrir CHAQUE page assemblée, relever les fichiers manquants, lire un rapport complet du robot.
+- Seulement quand il le demande, à chaque fois, depuis une copie propre du dernier commit : voir `EN-COURS.md`, § 4. Avant : ouvrir CHAQUE page assemblée, relever les fichiers manquants, lire un rapport complet du robot.
 - APK d'un seul module : `outils/app/apk-modules/` (`VOYAGES_WWW`, `VOYAGES_APK_OUT`, `VOYAGES_APP_ID=app.voyages.<module>`, `VOYAGES_APP_NOM`, `VOYAGES_RES`).
 - Clé d'essai hors dépôt, jamais lue ni affichée. Journaux et résultats d'essai jamais dans le dépôt ; il ne vide pas le journal : séparer les séances par les dates.
 

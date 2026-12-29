@@ -4,6 +4,9 @@
 
 maj : 28/12/2026 20:01 (Paris)
 
+## 0 bis. CHANTIER TRANSVERSAL 2 (29/12/2026 12:04) : MENUS COMMUNS
+Contrat : `briques/menu/CONTRAT.md` (fait foi) ; briefs et états : scratchpad `menus/` (COMMUN.md, N.md, P.md). EN COURS : N (noyau + La Murmuration) et P (plan de toute l'application + pont boutique). ENSUITE : quatre pilotes en parallèle (Fracas, Nimbus, Le Grenier, Abysses), pages à faire essayer au commanditaire, puis les 38 autres et la boutique par vagues. À reprendre pour chaque module : écouteurs des profils et parcours du robot, qui touchent les anciens boutons. APRÈS les menus : rendu néon dans TOUS les modules ; retour en arrière module par module.
+
 ## 0. EN CE MOMENT (29/12/2026 10:37) — chantier transversal 1 : PROFILS (plusieurs utilisateurs)
 **À LIRE EN PREMIER à la reprise** : scratchpad `profils/REPRISE.md` ; puis `briques/profils/CONTRAT.md` et `NOTES.md`, scratchpad `profils/V.md`. FAIT et commité (29/12/2026 11:54) : noyau, interface, 43 listes (820 découvertes, 145 médailles), images. EN COURS : passe d'essais aux vrais gestes, trois agents V1 à V3 (`profils/V1…V3/ETAT.md`). Ensuite : page d'essai pour le commanditaire, puis chantier transversal suivant. **Pas d'APK v13 tant qu'il ne la demande pas.** À trancher avec l'architecture de la boutique : le carnet (`bt-carnet.js`) fait en partie double emploi.
 **Codex rouvert le 29/12 pour une semaine** (jusqu'au 05/01, à la demande du commanditaire) : ne pas le déconnecter d'ici là ; à refermer ensuite (`codex logout`). Lanceur : scratchpad `codex/lancer.py <file.md>`.

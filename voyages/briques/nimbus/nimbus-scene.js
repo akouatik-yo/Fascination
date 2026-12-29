@@ -6,7 +6,7 @@
    3. Les concerts (harpes, méduses, verger, palais de givre), le phare, le feu de Saint-Elme, les farfadets.
       Tout ce qui brille est dessiné dans l'émission de LUMIERE (halo, persistance, reflets, lumière portée) ;
       ce qui est éclairé (silhouettes) est dessiné dans la matière, aux couleurs du ciel.
-   4. Le catalogue unique de l'onglet Scènes et les salles de la foudre (créations et archive).
+   4. Les noms des salles et les salles de la foudre (créations et archive).
    Écrit pour Voyages (GPL-3.0) à partir de la scène du module reçu (duels arena.ai, voir CREDITS.md). */
 'use strict';
 // la page telle qu'elle a été chargée, pour « Télécharger le HTML » (tous les scripts sont en ligne dans le fichier autonome)
@@ -48,7 +48,7 @@ for (const code in BELLE) {
 }
 // les scènes de foudre ont l'orage allumé d'office
 const ORAGES = ['genesis', 'cb_anvil', 'ile_lastray', 'ile_grele', 'farfadets'];
-function pickScene(id) { fermerSalle(); stopTrip(); applyPreset(id, true); setPlaying(true); toggleDrawer(false); wakeHud(); }
+function pickScene(id) { fermerSalle(); stopTrip(); applyPreset(id, true); setPlaying(true); fermerVolet(); }
 
 let performanceMode = '', stormOn = false, showAge = 0, stormAt = 0, mag = 0, cellAz = 289, cellLift = 1, flashAt = [.5, .4], masterFlash = .6;
 // le vent et l'évolution : la loi de Ciel Vivant (∝ vitesse^0,42). Plus rapide, les nuages en volume perdent
@@ -639,7 +639,7 @@ const stageFX = (() => {
   return { step, trigger, paint, reset, charger(x, y) { charge = { x, y, t0: showAge, n: 0 }; }, lacher() { const c = charge; charge = null; return c; }, get charge() { return charge; }, rgbSilhouette: couleurCiel };
 })();
 
-/* ═════════════ 4. Le catalogue unique (onglet Scènes) ═════════════ */
+/* ═════════════ 4. Les salles : leurs noms (tous les lieux se choisissent sur le plan, ../menu/plan/nimbus.js) ═════════════ */
 // Les salles de la foudre : une par famille (règle de tri du lot 5, détail dans NOTES.md)
 const SALLES = [
   ['fun', 'La nuit des ferrailleurs', 'Pulvérise neuf jouets. Maintiens pour carboniser, balaie pour enchaîner.'],
@@ -651,96 +651,66 @@ const SALLES = [
   ['a6-4', 'Prisme', 'Cristaux, fractures et percussions doriennes.'],
   ['a6-5', 'La régie libre', 'Huit touches, un verrou et sept combinaisons secrètes.'],
 ];
-const CIEL_ORDRE = ['nuages', 'dream', 'clear_dawn', 'story_aubrac', 'bow', 'rose', 'sea', 'lenticular_dusk', 'cb_anvil', 'autumn_rain', 'winter_snow', 'diamond_dust', 'full_moon_eq', 'aurora', 'sylve', 'meteors', 'nebula', 'eclipse_soleil', 'eclipse_lune'];
-const CATALOGUE = {
-  carte(id, nom, desc, img, actif, clic) {
-    const b = document.createElement('button'); b.className = 'carte' + (actif ? ' active' : ''); b.setAttribute('aria-pressed', String(!!actif));
-    b.innerHTML = '<span class="carte-img" style="background-image:url(\'' + img + '\')"></span><b>' + nom + '</b><small>' + desc + '</small>';
-    b.title = desc; b.onclick = clic; return b;
-  },
-  rendre() {
-    const vign = (id) => theatrePics[id] || photos[id] || EGIDE_VIGNETTES[id] || theatrePics['cb_anvil_1'];
-    const rang = (box, items) => { const el = $(box); el.replaceChildren(...items); };
-    const a = app.activePreset;
-    rang('concerts', theatre.map(([id, n, d]) => this.carte(id, n, d.split(' · ')[1] || d, vign(id === 'farfadets' ? 'cb_anvil_2' : id), a === id && !salle, () => pickScene(id))));
-    rang('presetGrid', CIEL_ORDRE.filter((id) => PRESETS.some((q) => q.id === id)).map((id) => { const p = PRESETS.find((q) => q.id === id); return this.carte(id, p.name, p.desc.split(' · ').slice(-1)[0], vign(id), a === id && !salle, () => pickScene(id)); }));
-    rang('islandList', Object.keys(BELLE).map((c) => { const id = 'ile_' + c; return this.carte(id, BELLE_TEXTES[c][0], BELLE_TEXTES[c][1], theatrePics[id] || photos[{ reference: 'rose', both: 'clear_dawn', croissant: 'full_moon_eq', lastray: 'cb_anvil', overcast: 'autumn_rain', grele: 'winter_snow' }[c]], a === id && !salle, () => pickScene(id)); }));
-    rang('sallesFoudre', SALLES.map(([id, n, d]) => this.carte(id, n, d, EGIDE_VIGNETTES[id] || vign('cb_anvil'), salle === id, () => ouvrirSalle(id))));
-  },
-};
-function renderPresets() { CATALOGUE.rendre(); }
-
 /* ═════════════ 5. Les salles de la foudre ═════════════ */
 let salle = null, archive = null;
-const salleBar = document.getElementById('salleBar');
 function ouvrirSalle(id) {
-  fermerSalle(true); stopTrip(); toggleDrawer(false);
+  fermerSalle(); stopTrip(); fermerVolet();
   salle = id; annex = true; // le ciel se met en pause (frame() saute les images quand annex est vrai)
   if (audio.ctx && audio.enabled) audio.ctx.suspend();
-  $('salleTitre').textContent = SALLES.find((s) => s[0] === id)[1];
-  document.body.classList.add('en-salle'); salleBar.hidden = false;
+  document.body.classList.add('en-salle'); $('foudreNote').textContent = '';
   if (!id.includes('-')) { FOUDRE.ouvrir(id, { son: audio.enabled, eclat: masterFlash }); }
   else {
-    archive = document.createElement('iframe'); archive.id = 'archive'; archive.title = $('salleTitre').textContent;
+    archive = document.createElement('iframe'); archive.id = 'archive'; archive.title = SALLES.find((s) => s[0] === id)[1];
     archive.onload = () => {
       try {
         const w = archive.contentWindow, d = archive.contentDocument;
-        d.querySelector('[data-s="' + id.split('-')[1] + '"]')?.click();
+        w.nimbusSalle?.aller(+id.split('-')[1]);
         w.nimbusRegle?.({ son: audio.enabled, eclat: masterFlash / .6 });
         w.focus();
+        window.MENU && MENU.courant && MENU.courant.rafraichir();
       } catch (e) { console.warn(e); }
     };
     archive.srcdoc = NIMBUS_ARCHIVE; document.body.append(archive);
   }
-  CATALOGUE.rendre(); demanderEveil();
 }
-function fermerSalle(silence) {
+function fermerSalle() {
   if (!salle) return;
   if (archive) { try { archive.contentWindow.shut?.(); } catch (e) { /* */ } archive.remove(); archive = null; }
   FOUDRE.fermer();
-  salle = null; annex = null; salleBar.hidden = true; document.body.classList.remove('en-salle');
+  salle = null; annex = null; document.body.classList.remove('en-salle'); app.titre = null;
   lastFrame = performance.now(); if (audio.enabled && audio.ctx) audio.ctx.resume();
-  if (!silence) { wakeHud(); CATALOGUE.rendre(); }
 }
 function reglerSalles() {
   if (!salle) return;
   if (archive) { try { archive.contentWindow.nimbusRegle?.({ son: audio.enabled, eclat: masterFlash / .6 }); } catch (e) { /* */ } }
   else FOUDRE.regler({ son: audio.enabled, eclat: masterFlash });
 }
-$('salleRetour').onclick = () => fermerSalle();
-$('salleSon').onclick = () => { $('btnAudio').click(); };
-$('salleEcran').onclick = () => { $('btnFs').click(); };
-
-/* ═════════════ 6. Boutons, réglages, éveil ═════════════ */
-function updateStorm() { $('boltToggle').classList.toggle('active', stormOn); $('boltToggle').setAttribute('aria-pressed', String(stormOn)); }
-$('boltToggle').onclick = () => {
-  stormOn = !stormOn; updateStorm(); stormAt = showAge + 3;
+/* ═════════════ 6. Son, orage, retour ═════════════ */
+// la foudre du ciel
+function foudre(oui) {
+  stormOn = oui; stormAt = showAge + 3;
   if (stormOn) { stageFX.trigger(.54, .72, true); showToast('Foudre active · touche le sol pour viser, le ciel pour un éclair dans le nuage, maintiens pour charger.'); }
   else showToast('Foudre désactivée');
-};
-$('flashStrength').oninput = (e) => { masterFlash = +e.target.value / 100; $('valFlash').textContent = e.target.value + ' %'; reglerSalles(); };
-$('playShow').onclick = () => { trip = true; leg = route.indexOf('polar_song'); journey = 0; applyPreset(route[leg], true); setPlaying(true); toggleDrawer(false); };
+}
 // son : un seul interrupteur pour tout le module
-$('btnAudio').addEventListener('click', () => setTimeout(() => { $('salleSon').setAttribute('aria-pressed', String(audio.enabled)); $('salleSon').classList.toggle('active', audio.enabled); if (salle && audio.ctx) audio.ctx.suspend(); reglerSalles(); }, 0));
-// garder l'écran allumé pendant qu'on regarde (Wake Lock), le rendre quand la page se cache
-let eveil = null;
-async function demanderEveil() { try { if ('wakeLock' in navigator && !eveil && !document.hidden) { eveil = await navigator.wakeLock.request('screen'); eveil.addEventListener('release', () => { eveil = null; }); } } catch (e) { eveil = null; } }
-document.addEventListener('visibilitychange', () => { if (!document.hidden) demanderEveil(); FOUDRE.pause(document.hidden); });
-addEventListener('pointerdown', demanderEveil, { once: true });
+function sonner(oui) {
+  if (audio.enabled !== oui) audio.toggle();
+  if (salle && audio.ctx) audio.ctx.suspend();
+  reglerSalles();
+}
+document.addEventListener('visibilitychange', () => FOUDRE.pause(document.hidden));
 
+// le second parcours (le premier, grandVoyage, est dans nimbus-ciel.js)
+function traversee() { trip = true; leg = route.indexOf('polar_song'); journey = 0; applyPreset(route[leg], true); setPlaying(true); fermerVolet(); }
 window.returnSky = () => fermerSalle();
-window.nimbusBack = () => {
+// le contrat commun de la boutique (socle/retour.js) : la brique menu passe d'abord (bulle, feuille)
+SOCLE.retour.ajouter(() => {
   if (salle) { fermerSalle(); return true; }
-  if (app.drawerOpen) { toggleDrawer(false); return true; }
-  if (app.uiHidden) { setUiHidden(false); return true; }
-  if (trip) { stopTrip(); wakeHud(); return true; }
+  if (trip) { stopTrip(); return true; }
   return false;
-};
-window.voyagesBack = window.nimbusBack;   // le contrat commun de la boutique (socle/retour.js)
+});
+window.nimbusBack = () => window.voyagesBack();
 window.nimbusSleep = (hidden) => { if (salle) FOUDRE.pause(hidden); else if (audio.enabled && audio.ctx) hidden ? audio.ctx.suspend() : audio.ctx.resume(); };
-if (window.NimbusFiles) $('btnFs').hidden = true;
-window.skyFull = () => { if (!window.NimbusFiles) $('btnFs').click(); };
 boot();
-CATALOGUE.rendre();
 // ouverture directe depuis la boutique de Voyages (nimbus/index.html#egide) : la cour aux éclairs, la salle d'Égide
 if (location.hash === '#egide') ouvrirSalle('a6-1');

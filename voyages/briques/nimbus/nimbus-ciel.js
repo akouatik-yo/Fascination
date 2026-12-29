@@ -4610,10 +4610,6 @@ function fmtHour(h) {
   if (mm === 60) { mm = 0; hh = (hh + 1) % 24; }
   return `${pad2(hh)}:${pad2(mm)}`;
 }
-function dirLabel(deg) {
-  const dirs = ['N','NNE','NE','ENE','E','ESE','SE','SSE','S','SSO','SO','OSO','O','ONO','NO','NNO'];
-  return dirs[Math.round(wrapDeg(deg) / 22.5) % 16];
-}
 function azAltToVec(compassAzDeg, altRad) {
   const az = compassAzDeg * DEG;
   const ca = Math.cos(altRad);
@@ -4642,8 +4638,6 @@ const app = {
   multiLayer: false,
   autoCloud: true,
   showFg: true,
-  uiHidden: false,
-  drawerOpen: false,
   selectedGenus: 'Cb',
   compareSaved: null,
 
@@ -4680,7 +4674,6 @@ const app = {
   realTime: 0,
   cloudTime: 42.0,
   evoTime: 18.0,
-  lastInteract: performance.now(),
   ephem: null,
   firedEvents: new Set(),
   toastTimer: null,
@@ -4727,9 +4720,7 @@ function computeEphemeris() {
     moonPhaseNoon: mi.phase
   };
   const [y,m,d]=app.dateStr.split('-').map(Number);
-  $('hudDate').textContent=`${d} ${MONTHS_FR[m-1]} ${y}`;
-  $('hudSite').textContent=$('siteSelect').selectedOptions[0].textContent;
-  document.querySelector('.brand-sub').textContent=SITES[app.site].label;
+  $('siteNote').textContent=`${SITES[app.site].label} · ${d} ${MONTHS_FR[m-1]} ${y}`;
   $('polarSettings').hidden=!['laponie','tromso'].includes(app.site);
   $('lights').value=Math.round(app.aurora*100);
   $('lightsValue').textContent=`${$('lights').value} %`;
@@ -4854,7 +4845,7 @@ function aimAt(azDeg, altDeg) {
   app.pitchVel = 0;
 }
 
-function showToast(text, aimTarget) {
+function showToast(text, aimTarget, duree) {
   const el = document.getElementById('eventToast');
   const txt = document.getElementById('eventToastText');
   const btn = document.getElementById('eventToastBtn');
@@ -4863,7 +4854,7 @@ function showToast(text, aimTarget) {
   btn.style.display = aimTarget ? 'inline-block' : 'none';
   el.classList.add('show');
   clearTimeout(app.toastTimer);
-  app.toastTimer = setTimeout(() => el.classList.remove('show'), 7000);
+  app.toastTimer = setTimeout(() => el.classList.remove('show'), duree || 7000);
 }
 
 // ---------------------------------------------------------------------------
@@ -4871,7 +4862,8 @@ function showToast(text, aimTarget) {
 // ---------------------------------------------------------------------------
 const $ = id => document.getElementById(id);
 let renderer, fx, audio;
-let compassCtx;
+// le panneau ouvert dans les menus communs (nb-menu.js) : on le referme pour montrer le ciel
+function fermerVolet(){ window.MENU && MENU.courant && MENU.courant.fermerFeuille(); }
 
 function frameCumulus(){
   const aspect=innerWidth/Math.max(1,innerHeight);
@@ -4892,17 +4884,16 @@ function applyPreset(id, instant) {
   if(renderer)renderer.saut=true;
   performanceMode=theatre.some(s=>s[0]===id)?id:'';
   stormOn=ORAGES.includes(id);
-  stageFX.reset();updateStorm();
+  stageFX.reset();
   app.opening=id;
   app.compareSaved = null;
   $('btnCompare').classList.remove('active');
   $('btnCompare').textContent='Comparer avec un ciel clair';
+  app.titre=null;
   app.aurora=id==='aurora'?1:(pr.sky?.aurora||0);
   if(dream!==(id==='dream'))maps.cumulus=null;
   dream=id==='dream';shape=0;
-  $('guess').hidden=!dream;
-  $('clue').textContent='Un indice';
-  $('journey').hidden=!trip;
+  app.indice='';
   
   app.manualDistance=false;
   app.fov=pr.fov||58;
@@ -4962,8 +4953,6 @@ function applyPreset(id, instant) {
   // Pick a relevant selected genus for the cloud panel
   app.selectedGenus = app.sky.low || app.sky.mid || app.sky.high || 'Cu';
   computeEphemeris();
-  syncSpeedButtons();
-  renderPresets();
   renderCloudUI();
   renderPrecipUI();
   refreshClock();
@@ -4976,7 +4965,6 @@ function snapWeather() {
 
 function refreshClock(astro) {
   const label=fmtHour(app.hour);
-  if($('hudTime').textContent!==label)$('hudTime').textContent=label;
   const pos=app.hour.toFixed(3);
   if($('scrubber').getAttribute('aria-valuenow')!==pos){
     $('scrubberThumb').style.left=`${app.hour*100/24}%`;
@@ -4995,10 +4983,8 @@ function refreshClock(astro) {
   }
   if(performanceMode==='genesis')heading=cellLift<.22?'Premier bourgeon':cellLift<.78?'La tour se forme':'Sous l’enclume';
   if(app.compareSaved)heading=app.sky.label;
-  if ($('hudSummary').textContent!==heading) {
-    $('hudSummary').textContent=heading;
-    if (!matchMedia('(prefers-reduced-motion: reduce)').matches) $('hudSummary').animate?.([{opacity:0.46,transform:'translateY(3px)'},{opacity:1,transform:'translateY(0)'}],{duration:360});
-  }
+  // le titre passe un instant quand il change (pas pendant qu'on fait glisser l'heure)
+  if(app.titre!==heading){const neuf=app.titre===null;app.titre=heading;if(neuf||!app.scrubbing)showToast(heading,null,3200);}
 }
 
 function presetThumbnail(index) {
@@ -5029,8 +5015,6 @@ function presetThumbnail(index) {
   return `<span class="preset-pic" aria-hidden="true"><svg viewBox="0 0 80 57" preserveAspectRatio="none"><defs><linearGradient id="${id}" x2="0" y2="1"><stop stop-color="${a}"/><stop offset=".52" stop-color="${b}"/><stop offset=".85" stop-color="${c}"/></linearGradient></defs><path fill="url(#${id})" d="M0 0h80v57H0z"/>${detail}<path d="${land}V57H0Z" fill="${a}" opacity=".78"/><path d="M0 38Q23 47 43 47T80 42V57H0Z" fill="#081625" opacity=".75"/></svg></span>`;
 }
 
-// renderPresets : le catalogue unique est rendu par nimbus-scene.js (CATALOGUE.rendre)
-
 function renderEphemerisCard() {
   const e = app.ephem;
   if (!e) return;
@@ -5054,10 +5038,12 @@ function renderEphemerisCard() {
     <div style="grid-column:1/-1;font-size:12px;color:var(--muted);text-align:center">${moonPhaseName(e.moonPhaseNoon)} à midi · Heures locales</div>
   `;
 
-  // Key moment chips
-  const chips = $('eventChips');
-  chips.innerHTML = '';
-  const items = [];
+}
+
+function momentsDuJour() {
+  const e = app.ephem, items = [];
+  if (!e) return items;
+  const fmt = h => (h === null || h < 0 || h > 24) ? 'Aucun' : fmtHour(h);
   if (e.sunrise !== null) items.push({ lbl: `Lever du Soleil · ${fmt(e.sunrise)}`, h: e.sunrise, aim: 'sun' });
   if (e.moonrise !== null) items.push({ lbl: `Lever de Lune · ${fmt(e.moonrise)}`, h: e.moonrise, aim: 'moon' });
   if (e.goldenHour !== null) items.push({ lbl: `Heure dorée ${fmt(e.goldenHour)}`, h: e.goldenHour, aim: 'sun' });
@@ -5075,14 +5061,7 @@ function renderEphemerisCard() {
     if (asr === 'sun') { ajout('Début de l’éclipse', ec.debut); ajout(`Maximum (${Math.round(ec.obsc * 100)} %)`, ec.pic); ajout('Fin de l’éclipse', ec.fin); }
     else { ajout('Entrée dans l’ombre', ec.partDebut); ajout('Début de la totalité', ec.totDebut); ajout('Maximum', ec.pic); ajout('Fin de la totalité', ec.totFin); ajout('Sortie de l’ombre', ec.partFin); }
   }
-  items.sort((a,b)=>a.h-b.h);
-  for (const it of items) {
-    const c = document.createElement('button');
-    c.className = 'chip';
-    c.textContent = it.lbl;
-    c.addEventListener('click',()=>{jumpToMoment(it.h,it.aim);toggleDrawer(false);});
-    chips.appendChild(c);
-  }
+  return items.filter(it=>it.h>=0&&it.h<24).sort((a,b)=>a.h-b.h);
 }
 
 function jumpToMoment(hour, aim) {
@@ -5147,7 +5126,6 @@ function renderTimelineChrome() {
 function exitStoryMode() {
   if(trip)stopTrip();
   if(app.compareSaved)setPlaying(app.compareSaved.playing);
-  const needsUpdate=app.activePreset!==null;
   app.activePreset=null;
   if (app.story) {
     app.story = false;
@@ -5156,7 +5134,6 @@ function exitStoryMode() {
     renderTimelineChrome();
     renderEphemerisCard();
   }
-  if(needsUpdate) renderPresets();
   app.compareSaved = null;
   $('btnCompare').classList.remove('active');
   $('btnCompare').textContent='Comparer avec un ciel clair';
@@ -5586,7 +5563,7 @@ function renderAtlas() {
     </ul>
 
     <h4>Observation et export</h4>
-    <p>Choisis « Couchant sur la mer », puis « Comparer avec un ciel clair » pour figer et comparer le même instant. L’histogramme mesure l’image produite sur cet appareil. En plein écran, touche le ciel pour rappeler les commandes.</p>
+    <p>Choisis « Couchant sur la mer », puis, dans « Expert », « Comparer avec un ciel clair » pour figer et comparer le même instant. L’histogramme mesure l’image produite sur cet appareil. </p>
     <p>Le fichier HTML (depuis le fichier autonome) contient toutes les scènes, les salles de la foudre, les sources, les générateurs de textures et de sons et les notices. Il s’ouvre hors ligne sur la dernière scène choisie dans « Scènes », à son heure initiale. L’appareil photo enregistre une image PNG sans interface. Les liens de référence nécessitent Internet.</p>
   `;
   $('notices').textContent=notices;
@@ -5595,7 +5572,7 @@ function renderAtlas() {
 // Read the rendered frame only when the observer explicitly opens the meter.
 let lastReading=-1000, sampler;
 function needsMeter(){
-  return app.drawerOpen && app.panel==='atlas' && $('lightMeter').open && performance.now()-lastReading>=550;
+  return $('lightMeter').open && !!$('lightMeter').closest('.mn-feuille') && performance.now()-lastReading>=550;
 }
 function measureLight(now){
   if(!needsMeter())return;
@@ -5625,104 +5602,6 @@ function measureLight(now){
   $('highlights').textContent=(100*high/(w*h)).toFixed(2).replace('.',',')+' %';
 }
 
-function drawCompass(astro) {
-  const c = $('compassCanvas');
-  if (!c || c.offsetWidth === 0) return;
-  const dpr = Math.min(window.devicePixelRatio || 1, 2);
-  const w = c.offsetWidth, h = c.offsetHeight;
-  const stamp=`${app.yaw.toFixed(2)}:${w}:${h}:${dpr}`;
-  if(app.compassStamp===stamp)return;
-  app.compassStamp=stamp;
-  if (c.width !== Math.floor(w * dpr) || c.height !== Math.floor(h * dpr)) {
-    c.width = Math.floor(w * dpr);
-    c.height = Math.floor(h * dpr);
-  }
-  const ctx = compassCtx;
-  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-  ctx.clearRect(0, 0, w, h);
-
-  const spanDeg = 136;
-  const pxPerDeg = w / spanDeg;
-  const yaw = wrapDeg(app.yaw);
-  const cards = { 0:'N', 45:'NE', 90:'E', 135:'SE', 180:'S', 225:'SO', 270:'O', 315:'NO' };
-
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  const center=window.innerWidth<701?13:16;
-  for (let deg = 0; deg < 360; deg += 5) {
-    const diff = shortAngleDiff(yaw, deg);
-    if (Math.abs(diff) > spanDeg * 0.55) continue;
-    const x = w * 0.5 + diff * pxPerDeg;
-    const lbl=cards[deg];
-    const tick=lbl ? 12 : (deg%15===0 ? 8:4);
-    ctx.fillStyle=deg===0?'#90f6d7':(deg%15===0?'#ffffffb5':'#ffffff69');
-    ctx.fillRect(Math.round(x*dpr)/dpr,center-tick*0.5,1,tick);
-    if (lbl) {
-      ctx.font=(deg%90===0?'600 13px ':'500 11px ')+'system-ui,sans-serif';
-      ctx.fillStyle=deg===0?'#a7ffe5':'rgba(240,245,252,0.93)';
-      ctx.fillText(lbl,x,center+19);
-    }
-  }
-
-  $('compassDeg').textContent = `${Math.round(yaw)%360}° ${dirLabel(yaw)}`;
-}
-
-function syncSpeedButtons() {
-  $('rateLabel').textContent=`${app.speed}×`;
-  document.querySelectorAll('#speedGroup .spd-btn').forEach(b => {
-    b.classList.toggle('active', Number(b.dataset.spd) === app.speed);
-  });
-}
-
-function wakeHud() {
-  app.lastInteract = performance.now();
-  $('hud').classList.remove('dimmed');
-}
-
-function setUiHidden(hide) {
-  app.uiHidden = hide;
-  $('hud').classList.toggle('hidden-ui', hide);
-  document.body.classList.toggle('contemplation',hide);
-  $('hud').inert=hide;
-  setRateOpen(false);
-  if (hide && app.drawerOpen) toggleDrawer(false);
-  if (!hide) wakeHud();
-}
-
-function setRateOpen(open) {
-  $('speedGroup').hidden=!open;
-  $('btnRate').setAttribute('aria-expanded',String(open));
-}
-
-function selectPanel(name) {
-  if(name==='atlas' && !app.compareSaved) $('btnCompare').textContent=hasCloudCover()?'Comparer avec un ciel clair':'Comparer avec un ciel nuageux';
-  if (app.story && (name==='clouds'||name==='precip')) {
-    app.selectedGenus=app.sky.low||app.sky.mid||app.sky.high||'Cu';
-    renderCloudUI();renderPrecipUI();
-  }
-  document.querySelectorAll('.tab-btn').forEach(el=>{
-    const selected=el.dataset.tab===name;
-    el.classList.toggle('active',selected);
-    el.setAttribute('aria-selected',String(selected));
-  });
-  document.querySelectorAll('.tab-panel').forEach(el=>el.classList.toggle('active',el.id==='tab-'+name));
-  document.querySelectorAll('[data-open]').forEach(el=>el.classList.toggle('active',el.dataset.open===name));
-  document.querySelector('.drawer-body').scrollTop=0;
-  app.panel=name;
-}
-
-function toggleDrawer(force,name='scenes') {
-  app.drawerOpen = (typeof force === 'boolean') ? force : !app.drawerOpen;
-  setRateOpen(false);
-  if (app.drawerOpen) selectPanel(name);
-  else document.querySelectorAll('[data-open]').forEach(b=>b.classList.remove('active'));
-  $('drawer').classList.toggle('open', app.drawerOpen);
-  $('btnDrawer').classList.toggle('active', app.drawerOpen);
-  $('btnDrawer').setAttribute('aria-expanded', app.drawerOpen ? 'true' : 'false');
-  document.body.classList.toggle('drawer-open', app.drawerOpen);
-  wakeHud();
-}
-
 function saveBlob(blob,name) {
   if(blob&&window.NimbusFiles){const reader=new FileReader();reader.onload=()=>NimbusFiles.exportData(reader.result.split(',')[1],blob.type==='image/png');reader.readAsDataURL(blob);return}
   if(!blob){showToast('Impossible de créer le fichier.');return;}
@@ -5734,7 +5613,7 @@ function exportSky(){
   const source=offlineSource.replace(/data-start="[a-z_]+"/,`data-start="${id}"`);
   const check=new DOMParser().parseFromString(source,'text/html');
   const script=check.getElementById('ciel');
-  const intact=['glCanvas','fxCanvas','scrubber','presetGrid','btnDownload','btnPlay','segQuality','lumCanvas'].every(key=>check.getElementById(key));
+  const intact=['glCanvas','fxCanvas','scrubber','btnDownload','nbCoulisses','lumCanvas'].every(key=>check.getElementById(key));
   if(!script || !intact || !source.endsWith('</'+check.documentElement.localName+'>') ||
      check.querySelector('script[src],link[rel="stylesheet"]') || check.documentElement.dataset.start!==id){
     showToast('La copie n’est possible que depuis le fichier autonome (nimbus-autonome.html).');
@@ -5787,9 +5666,6 @@ function toggleComparison(){
 
 function setPlaying(playing){
   app.playing=playing;
-  $('icoPause').style.display=playing?'':'none';
-  $('icoPlay').style.display=playing?'none':'';
-  $('btnPlay').setAttribute('aria-label',playing?'Pause':'Lecture');
   if(audio?.ctx && audio.enabled) audio.master.gain.setTargetAtTime(playing?audio.volume*0.42:0,audio.ctx.currentTime,0.12);
 }
 
@@ -5797,7 +5673,7 @@ function bindEvents() {
   // Pointer drag + pinch zoom on sky canvas
   const cv = $('glCanvas');
   const ptrs = new Map();
-  let lastX=0,lastY=0,lastPinch=0,lastTap=-1000,downX=0,downY=0,downTime=0;
+  let lastX=0,lastY=0,lastPinch=0,downX=0,downY=0,downTime=0;
   let isTap=false;
   // le doigt filtré « One Euro » (Casiez, Roussel, Vogel 2012), nourri des points groupés et prédits des Pointer Events
   const unEuro=(fc=1.4,beta=.02,dc=1)=>{let x=null,dx=0,t0=0;const a=(c,dt)=>1/(1+1/(2*Math.PI*c*dt));
@@ -5805,9 +5681,6 @@ function bindEvents() {
   const fX=unEuro(),fY=unEuro();
 
   cv.addEventListener('pointerdown', e => {
-    wakeHud();
-    const closing=app.drawerOpen;
-    if (closing) toggleDrawer(false);
     app.dragging=true;
     app.yawVel=app.pitchVel=0;
     cv.setPointerCapture(e.pointerId);
@@ -5816,7 +5689,7 @@ function bindEvents() {
     if (ptrs.size === 1) {
       downX=lastX=e.clientX; downY=lastY=e.clientY;downTime=e.timeStamp;
       fX.reset();fY.reset();fX.f(e.clientX,e.timeStamp);fY.f(e.clientY,e.timeStamp);
-      isTap=!closing;
+      isTap=true;
       if(isTap&&stormOn)stageFX.charger(e.clientX/innerWidth,e.clientY/innerHeight);
       cv.classList.add('dragging');
     } else if (ptrs.size === 2) {
@@ -5871,9 +5744,7 @@ function bindEvents() {
         // maintenu : un super-éclair, d'autant plus fort que la charge a duré
         stageFX.trigger(e.clientX/innerWidth,e.clientY/innerHeight,true,1+(ch?ch.n:0)*.8);
       } else if(isTap && e.type==='pointerup' && now-downTime<480){
-        if(app.uiHidden) {setUiHidden(false);lastTap=-1000;}
-        else if(now-lastTap<340){setUiHidden(true);lastTap=-1000;}
-        else {lastTap=now;if(stormOn||performanceMode)stageFX.trigger(e.clientX/innerWidth,e.clientY/innerHeight,true)}
+        if(stormOn||performanceMode)stageFX.trigger(e.clientX/innerWidth,e.clientY/innerHeight,true);
       }
     }
   };
@@ -5885,20 +5756,12 @@ function bindEvents() {
     app.fov = clamp(app.fov + e.deltaY * 0.03, app.fovMin||38, 76);
   }, { passive: false });
 
-  // Compass click to aim toward clicked azimuth
-  $('compassCanvas').addEventListener('click', e => {
-    const r = e.currentTarget.getBoundingClientRect();
-    const frac = (e.clientX - r.left) / r.width - 0.5;
-    aimAt(app.yaw+frac*136,app.pitch);
-  });
-
   // Timeline scrubber
   const scr = $('scrubber');
   const scrubAt = clientX => {
     const r = scr.getBoundingClientRect();
     const f = clamp((clientX - r.left) / r.width, 0, 0.9999);
     jumpToMoment(Math.min(1439,Math.round(f*1440))/60);
-    wakeHud();
   };
   scr.addEventListener('pointerdown', e => {
     app.scrubbing=true;
@@ -5914,85 +5777,21 @@ function bindEvents() {
     if(e.key in keys){e.preventDefault();e.stopPropagation();jumpToMoment(keys[e.key]);}
   });
 
-  // Play / Pause & speed
-  $('btnPlay').addEventListener('click',()=>setPlaying(!app.playing));
-  $('btnRate').addEventListener('click',()=>setRateOpen($('speedGroup').hidden));
-  document.addEventListener('pointerdown',e=>{
-    if(!e.target.closest('.rate-switch'))setRateOpen(false);
-  });
-  document.querySelectorAll('#speedGroup .spd-btn').forEach(b => {
-    b.addEventListener('click', () => {
-      app.speed = Number(b.dataset.spd);
-      setRateOpen(false);
-      setPlaying(true);
-      syncSpeedButtons();
-    });
-  });
-
-  // Aim buttons
-  $('btnAimSun').addEventListener('click', () => {
-    const a = getAstro(app.hour);
-    toggleDrawer(false);
-    aimAt(a.sunAz,clamp(a.sunAlt*RAD+2,12,72));
-    if (a.sunAlt < -0.04) showToast('Le Soleil est actuellement sous l’horizon.');
-  });
-  $('btnAimMoon').addEventListener('click', () => {
-    const a = getAstro(app.hour);
-    toggleDrawer(false);
-    aimAt(a.moonAz,clamp(a.moonAlt*RAD+2,12,72));
-    if (a.moonAlt < -0.02) showToast('La Lune est actuellement sous l’horizon.');
-  });
-
   // Compare clear vs loaded sky at exact same instant
   $('btnCompare').addEventListener('click',toggleComparison);
 
-  // Top buttons
-  $('btnDrawer').addEventListener('click',()=>toggleDrawer(true,'atlas'));
-  document.querySelectorAll('[data-open]').forEach(b=>b.addEventListener('click',()=>{
-    toggleDrawer(!(app.drawerOpen && app.panel===b.dataset.open),b.dataset.open);
-  }));
-  $('btnCloseDrawer').addEventListener('click', () => toggleDrawer(false));
-  $('clockCard').addEventListener('click',()=>toggleDrawer(true,'atlas'));
-  $('btnHideUi').addEventListener('click', () => setUiHidden(true));
-  $('btnShot').addEventListener('click',()=>{app.capture=true;});
-  $('btnFs').addEventListener('click',async()=>{
-    try{
-      if(document.fullscreenElement) await document.exitFullscreen();
-      else if(document.documentElement.requestFullscreen) await document.documentElement.requestFullscreen();
-      else setUiHidden(true);
-    }catch{ setUiHidden(true); }
-  });
-  document.addEventListener('fullscreenchange',()=>{
-    wakeHud();setUiHidden(false);
-    const full=!!document.fullscreenElement;
-    $('btnFs').title=full?'Quitter le plein écran':'Plein écran';
-    $('btnFs').setAttribute('aria-label',$('btnFs').title);
-    $('btnFs').classList.toggle('active',full);
-  });
-  $('btnAudio').addEventListener('click', () => {
-    const on = audio.toggle();
-    $('btnAudio').setAttribute('aria-pressed',String(on));
-    $('btnAudio').title=on?'Couper le son':'Activer le son';
-    $('btnAudio').classList.toggle('active', on);
-    $('icoSoundOff').style.display = on ? 'none' : '';
-    $('icoSoundOn').style.display = on ? '' : 'none';
-  });
-
-  // Toast action
+  // « Regarder », dans le message d'un évènement du ciel
   $('eventToastBtn').addEventListener('click', () => {
     if (app.toastAim) jumpToMoment(app.hour, app.toastAim);
     $('eventToast').classList.remove('show');
   });
-
-  // Tabs
-  document.querySelectorAll('.tab-btn').forEach(tb=>tb.addEventListener('click',()=>selectPanel(tb.dataset.tab)));
 
   // Scenes controls
   $('chkStory').addEventListener('change', e => {
     if(e.target.checked){
       applyPreset('story_aubrac',false);
       setPlaying(true);
-      toggleDrawer(false);
+      fermerVolet();
     } else {
       exitStoryMode();
       app.sky.label='Ciel personnalisé';
@@ -6012,19 +5811,12 @@ function bindEvents() {
     app.sky.label=GENUS_MAP[app.sky.low||app.sky.mid||app.sky.high]?.name||'Ciel clair';
     computeEphemeris();
   });
-  function updateEV(){
-    app.ev=Number($('ev').value)/10;
-    $('evValue').textContent=`${app.ev>0?'+':''}${app.ev.toFixed(1).replace('.',',')} EV`;
-  }
-  $('ev').addEventListener('input',updateEV);
-  $('resetEv').addEventListener('click',()=>{$('ev').value=0;updateEV();});
   $('lights').addEventListener('input',e=>{
     app.aurora=Number(e.target.value)/100;
     $('lightsValue').textContent=`${e.target.value} %`;
     if(['laponie','tromso'].includes(app.site) && !app.sky.low && !app.sky.mid && !app.sky.high) app.activePreset='aurora';
   });
   $('lights').addEventListener('change',renderEphemerisCard);
-  $('polarAim').addEventListener('click',()=>{toggleDrawer(false);aimAt(0,12.5);});
 
   // Cloud controls
   $('chkMultiLayer').addEventListener('change', e => { app.multiLayer = e.target.checked; });
@@ -6083,36 +5875,17 @@ function bindEvents() {
     fx.clearAccum();
   });
 
-  // Quality, volume & offline download
-  document.querySelectorAll('#segQuality button').forEach(b => {
-    b.addEventListener('click', () => {
-      document.querySelectorAll('#segQuality button').forEach(x => x.classList.remove('active'));
-      b.classList.add('active');
-      renderer.setQuality(b.dataset.val);
-    });
-  });
-  $('slVol').addEventListener('input', e => {
-    const v = Number(e.target.value) / 100;
-    audio.setVolume(v);
-    $('valVol').textContent = `${e.target.value} %`;
-  });
   $('btnDownload').addEventListener('click',exportSky);
 
-  // Wake HUD on any interaction
-  window.addEventListener('pointermove', wakeHud, { passive: true });
-  window.addEventListener('pointerdown', wakeHud, { passive: true });
   window.addEventListener('keydown', e => {
-    wakeHud();
-    if(e.key==='Escape') {setRateOpen(false);setUiHidden(false);toggleDrawer(false);return;}
     if (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT') return;
     if(e.key.startsWith('Arrow'))app.freeView=true;
-    if (e.code==='Space' && e.target.tagName!=='BUTTON'){e.preventDefault();$('btnPlay').click();}
+    if (e.code==='Space' && e.target.tagName!=='BUTTON'){e.preventDefault();setPlaying(!app.playing);}
     else if (e.code === 'ArrowLeft') app.yaw = wrapDeg(app.yaw - 6);
     else if (e.code === 'ArrowRight') app.yaw = wrapDeg(app.yaw + 6);
     else if (e.code === 'ArrowUp') app.pitch = clamp(app.pitch + 4, -4, 76);
     else if (e.code === 'ArrowDown') app.pitch = clamp(app.pitch - 4, -4, 76);
-    else if (e.key === 'h' || e.key === 'H') setUiHidden(!app.uiHidden);
-    else if (e.key === 'c' || e.key === 'C') $('btnCompare').click();
+    else if (e.key === 'c' || e.key === 'C') toggleComparison();
   });
 
   window.addEventListener('resize',()=>{
@@ -6178,7 +5951,7 @@ function frame(now,initial=false) {
   const dt=Math.min(0.10,elapsed);
   lastFrame = now;
   const live=app.playing && !app.scrubbing && !document.hidden;
-  if(live){app.realTime+=elapsed;if(trip&&!app.drawerOpen)advanceTrip(elapsed);}
+  if(live){app.realTime+=elapsed;if(trip)advanceTrip(elapsed);}
 
   // Advance simulated time
   const prevHour = app.hour;
@@ -6259,7 +6032,7 @@ function frame(now,initial=false) {
 
   const renderState = {
     realTime: app.realTime,
-    night, aurora:polar, cotton, fairDay,look:+$('look').value,poem:({meteors:1,nebula:2,aurora:3,bow:4})[app.activePreset]||0,seed,
+    night, aurora:polar, cotton, fairDay,look:app.look||0,poem:({meteors:1,nebula:2,aurora:3,bow:4})[app.activePreset]||0,seed,
     cloudTime: app.cloudTime,
     evoTime: app.evoTime,
     yawRad: app.yaw * DEG,
@@ -6293,12 +6066,12 @@ function frame(now,initial=false) {
   if(live && !initial)renderer.adaptQuality(elapsed);
   let montre=true;
   try {montre=renderer.render(renderState)!==false;} catch(err){
-    if(renderer instanceof SkyRenderer){useSoftware(err);$('look').disabled=true;$('look').value='0';renderer.render(renderState);}
+    if(renderer instanceof SkyRenderer){useSoftware(err);app.look=0;renderer.render(renderState);}
     else throw err;
   }
   voiler(!montre);
   if(!montre)return;
-  $('guess').hidden=!dream||!cotton||trip;
+  app.devinable=dream&&cotton&&!trip;
   const impacts=sk.pDist==='here' && !['none','diamond_dust'].includes(sk.precip);
   const showForeground=app.showFg && !app.compareSaved && (impacts || Math.max(...Object.values(app.ground))>0.03);
   fx.updateAndDraw(live?dt:0,renderState,showForeground);
@@ -6313,14 +6086,10 @@ function frame(now,initial=false) {
   if (uiTick > 0.065) {
     uiTick = 0;
     refreshClock(astro);
-    drawCompass(astro);
-    if(app.drawerOpen && app.panel==='atlas') {
+    if($('fpsReadout').closest('.mn-feuille')) {
       const fps=app.playing?(renderer.fpsAvg?`${Math.round(renderer.fpsAvg)} i/s`:'Mesure'):'Pause';
       const text=`${renderer instanceof SkyRenderer?'WebGL':'Mode 2D'} · ${fps}`;
       if($('fpsReadout').textContent!==text)$('fpsReadout').textContent=text;
-    }
-    if ((trip||document.fullscreenElement) && !app.drawerOpen && $('speedGroup').hidden && !app.uiHidden && now-app.lastInteract>4500) {
-      $('hud').classList.add('dimmed');
     }
   }
 }
@@ -6328,10 +6097,8 @@ function frame(now,initial=false) {
 function boot() {
   try {
     try {renderer = new SkyRenderer($('glCanvas'));} catch(err){useSoftware(err);}
-    if(renderer instanceof SoftwareSky){$('look').disabled=true;$('look').options[0].text='Naturel · 2D'}
     fx = new PrecipFx($('fxCanvas'));
     audio = new SkyAudio();
-    compassCtx = $('compassCanvas').getContext('2d');
     renderAtlas();
     bindEvents();
     applyPreset(openingScene(),true);
@@ -6346,8 +6113,7 @@ function boot() {
       }
       if(l||t){computeEphemeris();snapWeather();}
     } catch(e) { /* adresse illisible */ }
-    window.addEventListener('hashchange',()=>applyPreset(openingScene(),true));
-    drawCompass(getAstro(app.hour));
+    window.addEventListener('hashchange',()=>{if(PRESETS.some(pr=>pr.id===location.hash.slice(1)))applyPreset(openingScene(),true);});
     // Paint once even if the preview has not started its animation clock yet.
     lastFrame = performance.now();
     frame(lastFrame,true);
@@ -6361,7 +6127,7 @@ function boot() {
 const isles=[["reference", "Le ciel de r\u00e9f\u00e9rence", "Stratocumulus \u00b7 lumi\u00e8re de fin de jour"], ["both", "Tout se l\u00e8ve, tout se couche", "Soleil et Lune complets \u00b7 24 h"], ["croissant", "Le croissant dans la trou\u00e9e", "Lune fine \u00b7 altocumulus perlucidus"], ["lastray", "L\u2019averse du dernier rayon", "Cumulonimbus \u00b7 averse \u00b7 derni\u00e8res minutes"], ["clear", "Coucher limpide", "Voile t\u00e9nu \u00b7 r\u00e9f\u00e9rence de comparaison"], ["overcast", "Coucher sous stratus", "Ciel bouch\u00e9 \u00b7 m\u00eame heure que \u00ab limpide \u00bb"], ["neige", "Neige fine du soir", "Nimbostratus \u00b7 neige continue \u00b7 hiver"], ["grele", "L\u2019heure de la gr\u00eale", "Cumulonimbus calvus \u00b7 averse de gr\u00eale"], ["lenticulaire", "Vent de lenticulaire", "Altocumulus lenticularis \u00b7 vent fort"], ["poudrin", "Poudrin de glace", "Stratus hivernal \u00b7 paillettes de glace"]];
 const route=['clear_dawn','diamond_dust','nuages','dream','cb_anvil','bow','rose','sea','sylve','full_moon_eq','meteors','nebula','aurora','polar_song','medusa','orchard','genesis','crystal','farfadets'];
 function stopTrip(){
- trip=false;$('journey').hidden=true;$('fade').style.opacity=0;
+ trip=false;$('fade').style.opacity=0;
 }
 function advanceTrip(dt){
  journey+=dt;
@@ -6370,23 +6136,21 @@ function advanceTrip(dt){
    applyPreset(route[leg],true);
  }
  $('fade').style.opacity=String(Math.max(0,1-Math.min(journey,36-journey)/1.7));
- if(!app.dragging&&!app.targetYaw&&!app.drawerOpen)app.yaw=wrapDeg(app.yaw+dt*.19);
+ if(!app.dragging&&!app.targetYaw)app.yaw=wrapDeg(app.yaw+dt*.19);
 }
-$('travel').onclick=()=>{
- trip=true;leg=0;journey=0;applyPreset(route[0],true);setPlaying(true);toggleDrawer(false);
-};
-$('journey').onclick=stopTrip;
-$('clue').onclick=()=>{
+function grandVoyage(){ trip=true;leg=0;journey=0;applyPreset(route[0],true);setPlaying(true);fermerVolet(); }
+function etape(pas){ journey=0;leg=(leg+pas+route.length)%route.length;applyPreset(route[leg],true); }
+function donnerIndice(){
  const i=Math.round((wrapDeg(app.yaw-270-(app.cloudTime-42)*.08856))/60)%6;
- $('clue').textContent=['Une baleine ?','Un lapin ?','Un voilier ?','Un chat ?','Un papillon ?','Un château ?'][i];shape=i;
-};
+ app.indice=['Une baleine ?','Un lapin ?','Un voilier ?','Un chat ?','Un papillon ?','Un château ?'][i];shape=i;
+}
 function lookFor(){
  app.yawVel=app.pitchVel=0;
  aimAt(wrapDeg(270+60*shape+(app.cloudTime-42)*.08856),18);
- $('clue').textContent='Un indice';
+ app.indice='';
 }
-$('nextForm').onclick=()=>{shape=(shape+1)%6;lookFor()};
-$('anew').onclick=()=>{seed=Math.floor(Math.random()*2147483647);maps.cumulus=null;if(renderer)renderer.saut=true;lookFor()};
+function formeSuivante(){shape=(shape+1)%6;lookFor()}
+function autreCiel(){seed=Math.floor(Math.random()*2147483647);maps.cumulus=null;if(renderer)renderer.saut=true;lookFor()}
 window.exportSky=exportSky;
 function forestTexture(limit){
  const w=Math.min(limit,4096),h=w/8,c=document.createElement('canvas');

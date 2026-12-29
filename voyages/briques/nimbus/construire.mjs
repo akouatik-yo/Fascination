@@ -11,6 +11,7 @@ const archive = lire('egide-archive.html');
 writeFileSync(join(ici, 'nimbus-archive.js'),
   '/* Nimbus — la salle d\'archive (cour aux éclairs, Spectre, Prisme, régie libre), produite par construire.mjs\n   depuis egide-archive.html. Ne pas modifier à la main. */\nconst NIMBUS_ARCHIVE = ' + JSON.stringify(archive).replace(/<\//g, '<\\/') + ';\n');
 let page = lire('index.html');
+page = page.replace(/<link rel="stylesheet" href="(\.\.\/menu\/[^"]+)">/g, (_, f) => '<style>\n' + lire(f).replace(/\/\*[^]*?\*\//g, '') + '\n</style>');
 page = page.replace('<link rel="stylesheet" href="../socle/polices.css">', () => '<style>\n' + cssInline().replace(/\/\*[^]*?\*\//g, '') + '\n</style>');
 page = page.replace(/<script src="([^"]+)"><\/script>/g, (_, f) => {
   const code = lire(f).replace(/<\/script/gi, '<\\/script');

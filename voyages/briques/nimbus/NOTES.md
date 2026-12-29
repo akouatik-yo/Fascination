@@ -2,7 +2,7 @@
 
 > Allégée le 28/12/2026 : historique, mesures d'époque et provenance détaillée dans `../../archives/notes/nimbus.md` (par recherche).
 
-Ouvrir `nimbus-autonome.html` (un seul fichier, scripts en ligne, `</script` échappé en `<\/script`, images en base64) directement en file:// : aucun accès réseau, aucune police. `index.html` charge les mêmes sources séparées (scripts classiques, pas de modules ES) ; il marche aussi en file://, sauf « Télécharger le HTML », qui ne fonctionne que depuis le fichier autonome.
+Interface : les menus communs (voir « Menus communs » plus bas). Ouvrir `nimbus-autonome.html` (un seul fichier, scripts en ligne, `</script` échappé en `<\/script`, images en base64) directement en file:// : aucun accès réseau, aucune police. `index.html` charge les mêmes sources séparées (scripts classiques, pas de modules ES) ; il marche aussi en file://, sauf « Télécharger le HTML », qui ne fonctionne que depuis le fichier autonome.
 
 Reconstruire le fichier autonome : `node construire.mjs` (produit aussi `nimbus-archive.js` depuis `egide-archive.html`).
 
@@ -12,8 +12,9 @@ Module reçu : une fusion de deux modules (un ciel et un théâtre de la foudre)
 
 | Fichier | Rôle | Taille |
 |---|---|---|
-| `index.html` | page, styles, interface (une seule pour le ciel et la foudre) | 59 Ko |
-| `nimbus-images.js` | vignettes des scènes et des salles, décors et jouets des créations, décors des nuits (phare, méduse, glace) (WebP, JPEG en base64) | 0,99 Mo |
+| `index.html` | page, styles, informations à l'écran, contenu des feuilles (`#nbCoulisses`) | |
+| `nb-menu.js` | les menus communs (`../menu`) : rangées, colonnes, temps, scènes | |
+| `nimbus-images.js` | photos du mode de secours 2D, décors et jouets des créations, décors des nuits (phare, méduse, glace) (WebP, JPEG en base64) | 0,99 Mo |
 | `nimbus-archive.js` | la salle d'archive en chaîne JSON (produit par `construire.mjs`, ne pas modifier) | 275 Ko |
 | `egide-archive.html` | la source lisible de la salle d'archive (cour aux éclairs, Spectre, Prisme, régie libre) | 270 Ko |
 | `astronomy.min.js` | Astronomy Engine 2.1.19 (MIT, © Don Cross), seule bibliothèque d'éphémérides depuis le lot 6 (a remplacé SunCalc) | 116 Ko |
@@ -27,7 +28,7 @@ Module reçu : une fusion de deux modules (un ciel et un théâtre de la foudre)
 | `LICENCE-astronomy-engine-MIT.txt` | avis de licence d'Astronomy Engine | 1 Ko |
 | `nimbus-autonome.html` | tout ce qui précède dans un seul fichier | 1,67 Mo |
 
-Ordre de chargement : images, archive, astronomy, lune-carte, ciel, lumière, foudre, scène (`boot()` est appelé à la fin de `nimbus-scene.js`).
+Ordre de chargement : brique menu (icônes, menu, plan, plan de Nimbus), images, archive, astronomy, lune-carte, ciel, lumière, foudre, scène (`boot()` est appelé à la fin de `nimbus-scene.js`, puis `nb-menu.js`).
 
 ## Fragilités
 - **Rien n'est mesuré sur tablette.** En particulier le coût de LUMIERE dans les créations, et la trame des cumulonimbus : elle a disparu à la définition 0,54 sous SwiftShader (voir `captures/planche-avant-apres-1280.png` du premier temps), mais elle dépend du lissage temporel, donc de la cadence et du vent.
@@ -84,3 +85,39 @@ Une fonction ajoutée au nuanceur du ciel ou des nuages, si elle ne sert qu'à u
 Concerts du ciel (23/12) : traits et méduses sont dessinés par le GPU (`LUM.trait`, `LUM.image` : texture envoyée une fois) ; le calque d'émission 2D ne sert plus qu'au phare, aux lucioles et aux vieux prismes. Planètes et axes de la Lune : repris toutes les 3 s du ciel.
 
 Fluidité (28/12) : flou des menus au-dessus de la scène animée retiré (fond un peu plus opaque) ; rendu inchangé, non mesuré sur tablette depuis.
+
+## Menus communs (29/12/2026)
+
+Ancienne interface retirée : titre, boussole, barre Scènes/Nuages/Précipitations, transport, panneau à quatre onglets, barre des salles, commandes des créations, barres de la salle d'archive. Les menus communs (`../menu`, peau verre, accent `#93f1d9`) la remplacent, branchés par `nb-menu.js`.
+Restent à l'écran, comme informations ou comme module : les messages du ciel (`#eventToast`, avec « Regarder »), le carnet d'orage, la consigne des créations (`#foudreNote`), le pupitre de la régie libre (`#synth`) et les textes des salles d'archive. La frise des 24 heures (`#nbFrise`) est une ligne sous la rangée du haut, tant qu'elle est ouverte.
+La salle d'archive est pilotée par `window.nimbusSalle` (dans `egide-archive.html`).
+
+### Ancien → nouveau
+
+| Ancien | Nouveau |
+|---|---|
+| Titre du ciel, étape du cumulonimbus | message bref quand il change |
+| Lieu et date sous le titre | Expert (« Lieu et date ») |
+| Boussole, « Viser le Soleil / la Lune / le nord » | bas : Regarder |
+| Foudre (éclair) | bas : Foudre |
+| Son, plein écran, photo | haut |
+| Volume | haut : maintenir le son |
+| Double toucher du ciel, « Masquer les commandes », touche H | haut : œil (retour par un coin) ; le geste est retiré |
+| Lecture, vitesse, heure | haut : pause, vitesse, chrono et heure |
+| Frise 24 h et ses repères | ligne sous la rangée du haut |
+| Moments clés de la journée | bas : Moments du jour ; haut : chapitre précédent / suivant |
+| (nouveau) | haut : reculer / avancer d'une heure, zoom, recentrer |
+| Onglet Scènes : tous les ciels, Belle-Île et les salles | droite : Plan (`../menu/plan/nimbus.js`, 39 scènes, sans vignette : les images sont en base64, pas en fichiers) |
+| Grand voyage, Traversée électrique | bas : Grand voyage (bulle à deux choix) |
+| Journée évolutive | gauche : Expert |
+| Onglet Nuages | gauche : Nuages |
+| Onglet Précipitations | gauche : Pluie |
+| Atlas, crédits et limites | gauche : Fiches (dix genres illustrés d'un bouton « Voir dans le ciel », puis l'atlas) |
+| Exposition, éclats, rendu des couleurs, qualité | droite : Réglages |
+| Comparer avec un ciel clair, lieu, date, éphémérides, aurore, histogramme, images/s, télécharger | gauche : Expert |
+| Autre ciel, Un indice, forme suivante (bestiaire) | bas |
+| Fin du voyage | bas |
+| Salle : retour, son, plein écran | bas « Le ciel » ; haut |
+| Créations : Frappe/Fournaise/Ricochet, Surcharge, ↻, Démonstration, gaz, Éruption, Pétales, Impulsion, les quatre expériences, Énergie, Oscillo | bas |
+| Cabinet : Ralenti | haut : vitesse |
+| Archive : palette, mode automatique | bas : Palette, Automatique |

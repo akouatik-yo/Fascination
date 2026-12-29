@@ -32,20 +32,24 @@ function rendre(dt){
  L.photo(r&&ph&&ph.naturalWidth?ph:null)
  L.rendre({dt,expo:1.32,halo:.9,amb:.86,portee:.85+zap*.3,persistance:1,photo:r?{rect:r}:null,fond:mode==='iris'?[.03,.025,.09]:[.01,.01,.03]})
 }
-function controls(){
- const c=$('foudreCommandes');c.replaceChildren()
- function key(n,f,on){const b=document.createElement('button');b.textContent=n;b.className=on?'sel':'';b.onclick=()=>{f();controls();wake()};c.append(b)}
- const nextGas=()=>key('◉  '+gases[gas][0],()=>gas=(gas+1)%gases.length)
- const demo=()=>key(auto?'Arrêter':'Démonstration',()=>{auto=!auto;autoAt=t})
- if(mode==='fun'){['Frappe','Fournaise','Ricochet'].forEach((n,i)=>key(n,()=>style=i,style===i));key('Surcharge',()=>overload());key('↻',reset);demo()}
- if(mode==='ball'){nextGas();key('Éruption',()=>{zap=1;boom(.6)});demo()}
- if(mode==='iris'){nextGas();key('Pétales  '+[6,9,12,16][shape],()=>shape=(shape+1)%4);key('Impulsion',()=>zap=1)}
+function commandes(){
+ if(!ouvert)return []
+ const c=[],agir=f=>()=>{f();wake();note()}
+ const key=(id,nom,icone,f,plus)=>c.push(Object.assign({id,nom,icone,type:'action',faire:agir(f)},plus))
+ const choisir=(id,nom,icone,lire,f)=>c.push({id,nom,icone,type:'outil',lire,ecrire:agir(f)})
+ const bascule=(id,nom,icone,lire,f)=>c.push({id,nom,icone,type:'bascule',lire,ecrire:agir(f)})
+ const gaz=()=>c.push({id:'gaz',nom:'Gaz',icone:'nbgaz',type:'choix',choix:gases.map((g,i)=>({id:i,nom:g[0]})),lire:()=>gas,ecrire:agir2(v=>gas=v)})
+ const agir2=f=>v=>{f(v);wake();note()}
+ const demo=()=>bascule('demo','Démonstration','nbdemo',()=>auto,()=>{auto=!auto;autoAt=t})
+ if(mode==='fun'){[['frappe','Frappe','nbeclair'],['fournaise','Fournaise','nbfeu'],['ricochet','Ricochet','nbricochet']].forEach(([id,n,ic],i)=>choisir(id,n,ic,()=>style===i,()=>style=i));key('surcharge','Surcharge','nbenergie',()=>overload());key('refaire','Recommencer','nbauto',reset);demo()}
+ if(mode==='ball'){gaz();key('eruption','Éruption','surprise',()=>{zap=1;boom(.6)});demo()}
+ if(mode==='iris'){gaz();c.push({id:'petales',nom:'Pétales',icone:'nbpetales',type:'choix',choix:[6,9,12,16].map((n,i)=>({id:i,nom:n+' pétales'})),lire:()=>shape,ecrire:agir2(v=>shape=v)});key('impulsion','Impulsion','surprise',()=>zap=1)}
  if(mode==='lab'){
-  ['Étincelle','Champ','Chevelure','Arc ascendant'].forEach((n,i)=>key(n,()=>{lab=i;phase=0;samples=[]},i===lab))
-  let l=document.createElement('label');l.innerHTML='Énergie <input aria-label="Énergie" type="range" min="10" max="100" value="'+energy*100+'">';l.lastChild.oninput=e=>energy=e.target.value/100;c.append(l)
-  key('Ralenti',()=>slow=!slow,slow);nextGas();if(H<=W*1.27)key('Oscillo',()=>scopeOn=!scopeOn,scopeOn)
+  [['etincelle','Étincelle','nbeclair'],['champ','Champ','nbchamp'],['chevelure','Chevelure','nbchevelure'],['arc','Arc ascendant','nbarc']].forEach(([id,n,ic],i)=>choisir(id,n,ic,()=>lab===i,()=>{lab=i;phase=0;samples=[]}))
+  c.push({id:'energie',nom:'Énergie',icone:'nbenergie',type:'curseur',min:.1,max:1,pas:.01,lire:()=>energy,ecrire:v=>energy=v,texte:v=>Math.round(v*100)+' %'})
+  gaz();if(H<=W*1.27)bascule('oscillo','Oscillo','nboscillo',()=>scopeOn,()=>scopeOn=!scopeOn)
  }
- note()
+ return c
 }
 function note(){
  $('foudreNote').textContent=mode==='lab'&&H>W*1.27?'':mode==='fun'?(streak>1?'Enchaînement × '+streak+'   ·   '+['Pluie de boulons','Ça chauffe !','Tonnerre en boîte','Festival de miettes'][streak%4]:'Balaie les jouets. Trois doigts déclenchent la surcharge.') :mode==='ball'?'Pose plusieurs doigts sur le verre, puis rapproche-les.':mode==='iris'?'Glisse pour orienter la corolle. Deux doigts pour l’ouvrir.':['Le canal progresse puis s’illumine. Glisse pour guider le passage.','Deux charges opposées. Déplace la sonde pour lire la direction du champ.','Des filaments se divisent autour des électrodes. Touche pour les réunir.','L’air chaud monte, l’arc s’étire puis se reforme.'][lab]
@@ -376,14 +380,14 @@ function draw(now){
 }
 
 function ouvrir(id,o={}){
- if(!L){L=LUMIERE.creer(cv,{photo:true});if(!L){showToast('Cette salle demande WebGL 2.');return}g=L.ctx;addEventListener('resize',()=>{if(ouvert){taille();if(mode==='fun')reset();if(mode==='lab')controls()}})}
+ if(!L){L=LUMIERE.creer(cv,{photo:true});if(!L){showToast('Cette salle demande WebGL 2.');return}g=L.ctx;addEventListener('resize',()=>{if(ouvert){taille();if(mode==='fun')reset();if(mode==='lab')note()}})}
  // les gaz prennent la couleur de leurs raies (B4) ; Opale reste une invention
  if(typeof SPECTRE!=='undefined'&&!ouvrir.gaz){ouvrir.gaz=true;gases=gases.map(([n,a,b])=>{const c=SPECTRE.GAZ[n];if(!c)return [n,a,b];const h=Math.round(SPECTRE.teinte(c));return [n,h,(h+40)%360]})}
- mode=id;ouvert=true;cv.hidden=false;$('foudreBas').hidden=false;L.effacer()
+ mode=id;ouvert=true;cv.hidden=false;L.effacer()
  held.clear();t=0;prev=-10;paused=auto=slow=false;blastAt=-5;streak=zap=rumble=phase=autoAt=0;parts=[];hits=[];quality=1;avg=.02;focus=null;repos=0
- regler(o);taille();if(mode==='fun')reset();controls();wake();last=performance.now();requestAnimationFrame(draw)
+ regler(o);taille();if(mode==='fun')reset();note();wake();last=performance.now();requestAnimationFrame(draw)
 }
-function fermer(){if(!ouvert)return;ouvert=false;cv.hidden=true;$('foudreBas').hidden=true;held.clear();if(humVol)humVol.gain.setTargetAtTime(0,ac.currentTime,.04);if(ac)ac.suspend();document.body.classList.remove('foudre-calme')}
+function fermer(){if(!ouvert)return;ouvert=false;cv.hidden=true;$('foudreNote').textContent='';held.clear();if(humVol)humVol.gain.setTargetAtTime(0,ac.currentTime,.04);if(ac)ac.suspend();document.body.classList.remove('foudre-calme')}
 function regler(o){
  if('eclat' in o)intensity=o.eclat
  if('son' in o){sound=!!o.son;if(sound&&ouvert)audio();if(bus)bus.gain.setTargetAtTime(sound?.36:0,ac.currentTime,.03)}
@@ -391,5 +395,6 @@ function regler(o){
 function pause(b){held.clear();if(ac){if(b)ac.suspend();else if(sound&&ouvert)ac.resume()}}
 addEventListener('keydown',e=>{if(!ouvert)return;if(e.key==='Escape')fermerSalle();if(e.key===' '&&e.target===document.body){e.preventDefault();if(mode==='fun')overload();else zap=1}})
 addEventListener('pointerdown',()=>{if(ouvert)wake()},true)
-return {ouvrir,fermer,regler,pause}
+return {ouvrir,fermer,regler,pause,commandes,
+ ralenti:{lire:()=>slow,ecrire:v=>{slow=!!v},dispo:()=>ouvert&&mode==='lab'}}
 })();

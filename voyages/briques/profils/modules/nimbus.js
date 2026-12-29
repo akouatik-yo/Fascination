@@ -16,13 +16,13 @@
       { id: 'geant', nom: 'Naissance d’un géant', groupe: 'Les nuits', indice: 'Un nuage qui grandit' },
       { id: 'givre', nom: 'Le palais de givre', groupe: 'Les nuits', indice: 'Des prismes qui tournent' },
       { id: 'loin', nom: 'L’orage lointain', groupe: 'Les nuits', indice: 'Très loin, sur la mer' },
-      { id: 'ile', nom: 'Un tableau de Belle-Île', groupe: 'Voyages', indice: 'Il y a une île dans la liste' },
+      { id: 'ile', nom: 'Un tableau de Belle-Île', groupe: 'Voyages', indice: 'Il y a une île sur le plan' },
       { id: 'voyage', nom: 'Le grand voyage', groupe: 'Voyages', indice: 'Du matin à la nuit, sans toucher' },
       { id: 'fun', nom: 'La nuit des ferrailleurs', groupe: 'La foudre', indice: 'Neuf jouets, un éclair' },
       { id: 'ball', nom: 'La sphère captive', groupe: 'La foudre', indice: 'Le plasma suit les doigts' },
       { id: 'lab', nom: 'Le cabinet des arcs', groupe: 'La foudre', indice: 'Deux électrodes' },
       { id: 'iris', nom: 'L’iris électrique', groupe: 'La foudre', indice: 'Écarte deux doigts' },
-      { id: 'atelier', nom: 'La cour, Spectre, Prisme ou la régie', groupe: 'La foudre', indice: 'Les dernières salles de la liste' },
+      { id: 'atelier', nom: 'La cour, Spectre, Prisme ou la régie', groupe: 'La foudre', indice: 'Les salles, sur le plan' },
       { id: 'foudre', nom: 'La foudre dans le ciel', groupe: 'La foudre', indice: 'Un petit bouton en forme d’éclair' }
     ],
     medailles: [
@@ -35,9 +35,9 @@
       const vu = (id) => { if (connus.has(id)) S.vu(id); };
       const NUITS = { polar_song: 'harpes', medusa: 'meduses', orchard: 'verger', genesis: 'geant', crystal: 'givre', farfadets: 'loin' };
       let avant = '', depuis = 0, devines = 0;
-      S.touche('#clue', () => { vu('indice'); if (++devines >= 3) S.medaille('mouton'); });
-      S.touche('#boltToggle', (el) => { setTimeout(() => { if (el.classList.contains('active')) { vu('foudre'); if (S.compter('foudre') >= 10) S.medaille('paratonnerre'); } }, 50); });
-      S.touche('#travel, #playShow', () => vu('voyage'));
+      S.touche('[data-mn="indice"]', () => { vu('indice'); if (++devines >= 3) S.medaille('mouton'); });
+      S.touche('[data-mn="foudre"]', () => { setTimeout(() => { if (typeof stormOn !== 'undefined' && stormOn) { vu('foudre'); if (S.compter('foudre') >= 10) S.medaille('paratonnerre'); } }, 50); });
+      S.touche('[data-mn^="voyage:"]', () => vu('voyage'));
       S.chaque(1000, () => {
         /* « app » et « salle » sont des globales de la page (const et let de script classique) */
         const s = typeof salle !== 'undefined' ? salle : null;

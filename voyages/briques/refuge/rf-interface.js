@@ -108,6 +108,7 @@
   const ui = (RF.ui = {});
   ui.picto = (nom, cls) => `<svg class="pi${cls ? ' ' + cls : ''}" aria-hidden="true"><use href="#p-${PICTOS[nom] ? nom : 'point'}"/></svg>`;
   ui.existe = (nom) => !!PICTOS[nom];
+  ui.trace = (nom) => PICTOS[nom];
   ui.el = function (tag, attrs, html) {
     const e = document.createElement(tag);
     if (attrs) for (const [k, v] of Object.entries(attrs)) {
@@ -180,49 +181,16 @@
 <div id="rf-anneau" class="ui" hidden><svg viewBox="0 0 64 64" aria-hidden="true"><circle class="fond" cx="32" cy="32" r="26"/><circle class="arc" cx="32" cy="32" r="26" stroke-dasharray="163.4" stroke-dashoffset="163.4"/></svg></div>
 <div id="rf-menu" class="ui" hidden role="menu" aria-label="Menu de la créature"></div>
 
-<button class="rond ui discret" id="rf-lune" aria-label="Passer à la nuit">${ui.picto('lune')}</button>
-
-<div class="barre-haut ui" id="rf-haut" hidden>
-  <button class="rond" id="rf-maison" aria-label="Retour au refuge">${ui.picto('maison')}</button>
-  <button id="rf-cadran" aria-label="Le jour, et la vitesse du temps">
-    <span class="astre"><svg viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="18" fill="rgba(255,255,255,.08)"/><g id="rf-astre"></g></svg></span>
-    <span id="rf-jour">1</span>
-    <span class="vitesse" id="rf-vitesse">${ui.picto('boule')}</span>
-  </button>
-  <span class="espace"></span>
-  <button class="rond" id="rf-plein" aria-label="Plein écran">${ui.picto('plein')}</button>
-  <button class="rond" id="rf-son" aria-label="Le son">${ui.picto('son')}</button>
-  <button class="rond" id="rf-pause" aria-label="Pause">${ui.picto('pause')}</button>
-</div>
-
 <div id="rf-suivi" class="ui" hidden><span class="pastille" id="rf-suivi-pastille"></span><span id="rf-suivi-nom"></span>
   <button class="rond" id="rf-suivi-fin" aria-label="Arrêter de suivre">${ui.picto('fermer')}</button></div>
 
 <div id="rf-regarde" class="ui" hidden>
   <button id="rf-regarde-bouton" hidden aria-label="Regarde ce qui se passe"><span class="oeil">${ui.picto('oeil')}</span><span>Regarde !</span><span class="quoi" id="rf-regarde-quoi"></span></button>
-  <button class="rond" id="rf-realisateur" aria-pressed="false" aria-label="La caméra se promène toute seule">${ui.picto('film')}</button>
 </div>
 
-<div id="rf-outils" class="ui" hidden>
-  <button class="rond" id="rf-o-fruit" hidden aria-label="Déposer un fruit dans la bauge">${ui.picto('fruit')}</button>
-  <button class="rond" id="rf-o-pluie" aria-label="Faire pleuvoir">${ui.picto('pluie')}</button>
-  <button class="rond" id="rf-o-lucioles" hidden aria-label="Des lucioles">${ui.picto('etoile')}</button>
-</div>
 <div id="rf-fiche" class="ui" hidden role="dialog" aria-label="Une créature"></div>
 
-<nav class="barre-bas ui" id="rf-bas" hidden>
-  <button class="gros" id="rf-b-village" data-vue="village">${ui.picto('village')}<span class="etiquette">Village</span></button>
-  <button class="gros" id="rf-b-bauge" data-vue="bauge"><svg id="rf-jarre" viewBox="0 0 24 24" aria-hidden="true">
-     <defs><clipPath id="rf-jarre-creux"><path d="M3 12h18c0 5-4 8-9 8s-9-3-9-8Z"/></clipPath></defs>
-     <rect class="niveau" id="rf-jarre-niveau" x="2" y="8" width="20" height="13" fill="#c94f3d" clip-path="url(#rf-jarre-creux)" style="transform:scaleY(0)"/>
-     <path d="M3 12h18c0 5-4 8-9 8s-9-3-9-8Z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/>
-     <g id="rf-jarre-fruits" fill="none" stroke="currentColor" stroke-width="1.5" opacity=".0"><circle cx="8" cy="9.5" r="2"/><circle cx="12.5" cy="8.5" r="2.2"/><circle cx="16.5" cy="10" r="1.8"/></g>
-   </svg><span class="etiquette">Bauge</span></button>
-  <button class="gros" id="rf-b-carnet">${ui.picto('carnet')}<span class="etiquette">Carnet</span></button>
-</nav>
-
 <section id="rf-carnet" class="ui" hidden></section>
-<section id="rf-reglages" class="ui" hidden></section>
 <section id="rf-atelier" class="ui" hidden></section>
 <div id="rf-voile" class="voile ui" hidden></div>
 <div id="rf-attente" class="ui" hidden aria-label="Ça arrive…"><span class="attente-boule pastille"></span><span class="attente-ombre"></span></div>`;
@@ -241,7 +209,6 @@
   function fermerPanneaux() {
     if (RF.carnet && RF.carnet.estOuvert()) RF.carnet.fermer();
     if (RF.atelier && RF.atelier.estOuvert()) RF.atelier.fermer();
-    if (!$('#rf-reglages').hidden) fermerReglages();
     $('#rf-voile').hidden = true;
   }
 
@@ -378,9 +345,9 @@
     if (v === 'refuge' && decor.remettreJouet) decor.remettreJouet();
     document.body.dataset.village = v;
     const refuge = v === 'refuge';
-    // le refuge s'ouvre nu : une créature, aucun bouton (sauf la lune, discrète) ; les villages ont leurs barres
-    $('#rf-haut').hidden = $('#rf-bas').hidden = $('#rf-regarde').hidden = refuge;
-    $('#rf-lune').hidden = false; majLune();
+    // le refuge s'ouvre nu : une créature, rien que les deux ronds des menus
+    $('#rf-regarde').hidden = refuge;
+    if (RF.ui.quandChange) RF.ui.quandChange();
     S.moments = []; majRegarde();
     S.selection = null; S.cible = null;
     changerVue(refuge ? 'refuge' : 'village');
@@ -415,7 +382,7 @@
     if (t - (S.veilleT || 0) < 1000) return; S.veilleT = t;
     // plus personne à suivre (partie en voyage) : quelques secondes sur place, puis le village
     if ((S.vue === 'suivre' || S.vue === 'famille') && S.cible && RF.monde && RF.monde.village !== 'refuge') { const c = RF.etat.creature(S.cible); if (c && !c._absent) S.perdue = 0; else if ((S.perdue = (S.perdue || 0) + 1) >= 5) { S.perdue = 0; changerVue('village'); return; } }
-    if (S.vue !== 'village' || S.pause || S.realisateur || t - (S.dernierDoigt || 0) < 20000 || t - S.dernierChangement < 9000 || !$('#rf-reglages').hidden || visibles() >= 2) { S.vide = 0; return; }
+    if (S.vue !== 'village' || S.pause || S.realisateur || t - (S.dernierDoigt || 0) < 20000 || t - S.dernierChangement < 9000 || S.menuOuvert || visibles() >= 2) { S.vide = 0; return; }
     if ((S.vide = (S.vide || 0) + 1) >= 5) { S.vide = 0; changerVue('village'); }
   }
   S.veiller = veillerVue;   // essais en temps accéléré
@@ -481,42 +448,17 @@
 
   // ---------------------------------------------------------------- boutons
   function lierBoutons() {
-    $('#rf-maison').addEventListener('click', () => { ui.clic('fermer'); allerA('refuge'); });
-    $('#rf-lune').addEventListener('click', () => { ui.clic(); basculerNuit(); });
-    $('#rf-cadran').addEventListener('click', () => {
-      ui.clic(); const r = reglages(); const suite = { 1: 3, 3: .5, .5: 1 };
-      r.vitesse = suite[r.vitesse] || 1; if (RF.monde) RF.monde.temps.vitesse = r.vitesse; majCadran(true);
-    });
-    $('#rf-son').addEventListener('click', () => {
-      const r = reglages(); r.son = !r.son;
-      if (RF.son && typeof RF.son.activer === 'function') { audioDemarre = r.son; try { RF.son.activer(r.son); } catch (e) { /* rien */ } }
-      majSon(); RF.etat.sauver();
-    });
-    $('#rf-pause').addEventListener('click', () => { ui.clic(); basculerPause(); });
-    $('#rf-b-village').addEventListener('click', () => { ui.clic(); fermerFiche(); changerVue('village'); });
-    $('#rf-b-bauge').addEventListener('click', () => { ui.clic(); fermerFiche(); changerVue('bauge', { position: S.decor && S.decor.bauge && S.decor.bauge.centre }); });
-    $('#rf-b-carnet').addEventListener('click', () => { ui.clic('ouvrir'); fermerFiche(); if (RF.carnet) RF.carnet.ouvrir(); });
     $('#rf-suivi').addEventListener('click', (e) => { if (e.target.closest('#rf-suivi-fin')) return; if (S.cible) { ui.clic(); selectionner(S.cible); } });
     $('#rf-suivi-fin').addEventListener('click', () => { ui.clic('fermer'); changerVue(RF.monde && RF.monde.village === 'refuge' ? 'refuge' : 'village'); });
     $('#rf-regarde-bouton').addEventListener('click', () => { ui.clic('regarde'); const mo = S.momentAffiche; if (mo) allerVoir(mo); });
-    const outil = (id, type, picto) => $(id).addEventListener('click', (e) => {
-      ui.clic(); demarrerAudio();
-      const b = e.currentTarget; if (b.disabled) return;
-      appeler(RF.societe, 'action', RF.monde, S.decor, type, {});
-      RF.emit('enfant:' + type, {});
-      const r = b.getBoundingClientRect(); onde(r.left + r.width / 2, r.top + r.height / 2);
-      if (type !== 'fruit-bauge') { b.disabled = true; b.style.opacity = '.4'; setTimeout(() => { b.disabled = false; b.style.opacity = ''; }, type === 'pluie' ? 60000 : 15000); }
-    });
-    outil('#rf-o-fruit', 'fruit-bauge'); outil('#rf-o-pluie', 'pluie'); outil('#rf-o-lucioles', 'lucioles');
-    $('#rf-realisateur').addEventListener('click', () => { ui.clic(); basculerRealisateur(!S.realisateur); });
-    RF.toucher.lier($('#rf-scene'));
+        RF.toucher.lier($('#rf-scene'));
     for (const n of ['pointerdown', 'pointermove', 'pointerup']) $('#rf-scene').addEventListener(n, (e) => { if (n !== 'pointermove' || e.buttons) S.dernierDoigt = performance.now(); }, { passive: true });
     window.addEventListener('resize', () => appeler(S.moteur, 'redimensionner'));
     window.addEventListener('keydown', (e) => {
       if (e.target && /INPUT|TEXTAREA/.test(e.target.tagName)) return;
       if (e.key === 'p' || e.key === 'P') photo();
       else if (e.key === ' ' && RF.monde) { e.preventDefault(); basculerPause(); }
-      else if (e.key === 'Escape') { if (RF.toucher.fermerMenu()) return; if (!$('#rf-reglages').hidden) fermerReglages(); else if (RF.carnet && RF.carnet.estOuvert()) RF.carnet.fermer(); else fermerFiche(); }
+      else if (e.key === 'Escape') { if (RF.toucher.fermerMenu()) return; if (RF.carnet && RF.carnet.estOuvert()) RF.carnet.fermer(); else fermerFiche(); }
     });
     document.addEventListener('visibilitychange', () => { if (document.hidden) RF.etat.sauver(); });
     window.addEventListener('pagehide', () => RF.etat.sauver());
@@ -526,13 +468,11 @@
   function brancherSocle() {
     const SO = window.SOCLE; if (!SO) return;
     majVeille();
-    SO.plein.bouton($('#rf-plein'));
-    SO.effacer({ cible: document.body, classe: 'repos', delai: 25, garder: () => !!(RF.monde && S.pause) || !$('#rf-reglages').hidden || !$('#rf-atelier').hidden || !$('#rf-fiche').hidden || RF.toucher.menuOuvert() || (RF.carnet && RF.carnet.estOuvert()) });
+    SO.effacer({ cible: document.body, classe: 'repos', delai: 25, garder: () => !!(RF.monde && S.pause) || !$('#rf-atelier').hidden || !$('#rf-fiche').hidden || RF.toucher.menuOuvert() || (RF.carnet && RF.carnet.estOuvert()) });
     SO.retour.ajouter(() => {
       if (RF.toucher.fermerMenu()) return true;
       if (!$('#rf-voile').hidden) { $('#rf-voile').hidden = true; return true; }
       if (RF.atelier && RF.atelier.estOuvert()) { RF.atelier.fermer(); return true; }
-      if (!$('#rf-reglages').hidden) { fermerReglages(); return true; }
       if (RF.carnet && RF.carnet.estOuvert()) { RF.carnet.fermer(); return true; }
       if (!$('#rf-fiche').hidden) { fermerFiche(); return true; }
       if (RF.monde && RF.monde.village !== 'refuge') { allerA('refuge'); return true; }
@@ -541,13 +481,10 @@
   }
   function basculerPause(v) {
     S.pause = v === undefined ? !S.pause : v;
-    $('#rf-pause').innerHTML = ui.picto(S.pause ? 'lecture' : 'pause');
-    $('#rf-pause').setAttribute('aria-label', S.pause ? 'Reprendre' : 'Pause');
     $('#rf-pause-voile').hidden = !S.pause;
     appeler(RF.son, 'pause', S.pause);
     RF.emit('interface:pause', { pause: S.pause });
   }
-  function majSon() { const on = reglages().son; $('#rf-son').innerHTML = ui.picto(on ? 'son' : 'muet'); $('#rf-son').setAttribute('aria-label', on ? 'Couper le son' : 'Remettre le son'); }
   let audioDemarre = false;
   function demarrerAudio() {
     if (audioDemarre || !reglages().son) return;
@@ -559,14 +496,7 @@
   // ---------------------------------------------------------------- toucher la scène : voir rf-toucher.js
   function onde(x, y) { const o = ui.el('div', { class: 'onde', style: `left:${x}px;top:${y}px` }); $('#rf-signes').appendChild(o); setTimeout(() => o.remove(), 900); }
   function vibrer(ms) { if (reglages().mouvementReduit) return; try { navigator.vibrate && navigator.vibrate(ms); } catch (e) { /* ignoré */ } }
-  // La lune : le refuge passe à la nuit (et revient au jour doré) ; dans un village, le temps saute à la nuit ou au matin.
-  function majLune() {
-    const m = RF.monde, b = $('#rf-lune'); if (!b) return;
-    const nuit = !!m && estNuit(m);
-    b.innerHTML = ui.picto(nuit ? 'soleil' : 'lune');
-    b.setAttribute('aria-label', nuit ? 'Revenir au jour' : 'Passer à la nuit');
-    b.hidden = !m || m.village !== 'refuge';
-  }
+  // La nuit : le refuge passe à la nuit (et revient au jour doré) ; dans un village, le temps saute à la nuit ou au matin.
   function basculerNuit() {
     const m = RF.monde; if (!m) return;
     const T = m.temps, nuit = estNuit(m), h = nuit ? (S.heureDoree != null ? S.heureDoree : RF.HEURE_DOREE) : (S.heureNuit != null ? S.heureNuit : .95);
@@ -574,7 +504,7 @@
     T.jour = (nuit && T.heure > .5 ? j + 1 : j) + h; T.heure = h;
     if (m.village === 'refuge') T.fige = h;
     RF.emit(nuit ? 'temps:aube' : 'temps:nuit', { jour: Math.floor(T.jour) });
-    majLune(); majCadran(true); ambiance();
+    ambiance(); if (RF.ui.quandChange) RF.ui.quandChange();
   }
   function majVeille() {
     const SO = window.SOCLE; if (!SO || !SO.veille) return;
@@ -734,7 +664,6 @@ ${liens.length ? `<div class="fiche-liens">${liens.map(([x, marque]) => `<button
   }
   function basculerRealisateur(v) {
     S.realisateur = v; reglages().realisateur = v;
-    $('#rf-realisateur').setAttribute('aria-pressed', v ? 'true' : 'false');
     if (v) { S.dernierChangement = 0; try { navigator.wakeLock && navigator.wakeLock.request('screen').then((l) => (S.verrou = l)).catch(() => {}); } catch (e) { /* rien */ } }
     else if (S.verrou) { try { S.verrou.release(); } catch (e) { /* rien */ } S.verrou = null; }
   }
@@ -772,41 +701,6 @@ ${liens.length ? `<div class="fiche-liens">${liens.map(([x, marque]) => `<button
   }
 
   // ---------------------------------------------------------------- cadran, bauge, repère
-  let cadranDernier = '';
-  function majCadran(force) {
-    const m = RF.monde; if (!m) return;
-    const h = m.temps.heure, nuit = estNuit(m);
-    const cle = Math.floor(m.temps.jour) + ':' + Math.round(h * 48) + ':' + reglages().vitesse;
-    if (!force && cle === cadranDernier) return;
-    cadranDernier = cle;
-    $('#rf-jour').textContent = Math.floor(m.temps.jour);
-    const a = (h - .25) * Math.PI * 2; // midi en haut
-    const x = 20 + Math.cos(a - Math.PI / 2 - Math.PI / 2) * 11, y = 20 + Math.sin(a - Math.PI / 2 - Math.PI / 2) * 11;
-    $('#rf-astre').innerHTML = nuit
-      ? `<circle cx="${40 - x}" cy="${40 - y}" r="6.5" fill="#f4f0dc"/><circle cx="${40 - x + 2.6}" cy="${40 - y - 1.6}" r="5.6" fill="rgba(25,30,50,.95)"/>`
-      : `<circle cx="${x}" cy="${y}" r="7" fill="#ffd36a"/><circle cx="${x}" cy="${y}" r="10" fill="none" stroke="#ffd36a" stroke-opacity=".35" stroke-width="2"/>`;
-    $('#rf-vitesse').innerHTML = ui.picto({ .5: 'tortue', 1: 'boule', 3: 'lievre' }[reglages().vitesse] || 'boule');
-  }
-  let outilsDernier = '';
-  function majOutils() {
-    const m = RF.monde; if (!m) return;
-    const village = m.village !== 'refuge', fiche = !$('#rf-fiche').hidden;
-    const cle = [village, fiche, S.vue, estNuit(m)].join();
-    if (cle === outilsDernier) return; outilsDernier = cle;
-    $('#rf-outils').hidden = !village || fiche;
-    $('#rf-o-fruit').hidden = S.vue !== 'bauge';
-    $('#rf-o-lucioles').hidden = !estNuit(m);
-  }
-  let baugeDernier = -1;
-  function majBauge() {
-    const m = RF.monde; if (!m || m.village === 'refuge') return;
-    const k = clamp(m.bauge.fruits / Math.max(1, m.bauge.capacite));
-    const q = Math.round(k * 40);
-    if (q === baugeDernier) return; baugeDernier = q;
-    $('#rf-jarre-niveau').style.transform = `scaleY(${(.15 + .85 * k) * (k > 0 ? 1 : 0)})`;
-    $('#rf-jarre-fruits').setAttribute('opacity', k >= 1 ? '1' : '0');
-    $('#rf-b-bauge').setAttribute('aria-label', 'La bauge');
-  }
   function majRepere() {
     const r = $('#rf-repere');
     const c = S.selection && RF.etat.creature(S.selection);
@@ -885,89 +779,8 @@ ${liens.length ? `<div class="fiche-liens">${liens.map(([x, marque]) => `<button
     if (S.moteur) { try { S.moteur.image(S.pause ? 0 : dt, m); } catch (e) { if (!S.erreurs.image) console.error('[RF] image', e); S.erreurs.image = (S.erreurs.image || 0) + 1; } }
     if (RF.voix && typeof RF.voix.pas === 'function' && !RF.voix._bouchon) { try { RF.voix.pas(m.creatures); } catch (e) { if (!S.erreurs.voix) console.error('[RF] voix.pas', e); S.erreurs.voix = 1; } }
     if ((S.minuterieSon = (S.minuterieSon || 0) + dt) > .1) { S.minuterieSon = 0; ambiance(); }
-    majCadran(); majBauge(); majRepere(); majParoles(); realisateur(); majOutils(); veillerVue(ts);
+    majRepere(); majParoles(); realisateur(); veillerVue(ts);
     if ((compteurSauvegarde += dt) > 15) { compteurSauvegarde = 0; RF.etat.sauver(); majRegarde(); }
-  }
-
-  // ---------------------------------------------------------------- réglages (entrée « Réglages » du menu radial)
-  const QUALITES = [['auto', 'Auto'], ['fine', 'Fine'], ['equilibree', 'Équilibrée'], ['legere', 'Légère'], ['reduite', 'Réduite']];
-  let confirmer = null;
-  function reglagesPanneau() { return $('#rf-reglages'); }
-  function ouvrirReglages() {
-    const g = reglagesPanneau();
-    g.innerHTML = `<div class="carnet-tete"><h2>Réglages</h2><button class="rond" id="rf-reglages-fermer" aria-label="Fermer">${ui.picto('fermer')}</button></div><div class="carnet-corps"></div>`;
-    g.hidden = false;
-    $('#rf-reglages-fermer').addEventListener('click', () => { ui.clic('fermer'); fermerReglages(); });
-    remplirReglages();
-  }
-  function fermerReglages() {
-    reglagesPanneau().hidden = true; confirmer = null;
-    appeler(S.moteur, 'qualite', reglages().qualite);
-  }
-  function puces(nom, liste, valeur) { return `<div class="rangee">${liste.map(([v, l]) => `<button class="puce" data-${nom}="${v}" aria-pressed="${String(v) === String(valeur)}">${l}</button>`).join('')}</div>`; }
-  function remplirReglages() {
-    const r = RF.etat.racine, re = r.reglages, m = RF.monde;
-    const corps = $('#rf-reglages .carnet-corps');
-    const villages = RF.VILLAGES.filter((v) => r.mondes[v] && v !== 'refuge');
-    const SO = window.SOCLE;
-    corps.innerHTML = `
-<div class="section"><h3>Image</h3>${puces('qualite', QUALITES, re.qualite)}
-  <p>« Auto » s'adapte à l'appareil.${S.moteur && S.moteur.mesures ? ' <span id="rf-mesure"></span>' : ''}</p>
-  <div class="rangee"><button class="puce" id="rf-photo-hd" aria-pressed="${!!re.photoHD}">Photo en haute définition</button>
-  <button class="puce" id="rf-photo">Prendre une photo</button></div></div>
-<div class="section"><h3>Écran et son</h3><div class="rangee">
-  <button class="puce" id="rf-ecran" aria-pressed="${re.ecranAllume !== false}">Garder l'écran allumé</button>
-  <button class="puce" id="rf-son-r" aria-pressed="${!!re.son}">Son</button>
-  ${SO && SO.plein && SO.plein.disponible() ? '<button class="puce" id="rf-plein-r">Plein écran</button>' : ''}</div></div>
-<div class="section"><h3>Temps</h3>${puces('vitesse', [[.5, 'Lente'], [1, 'Normale'], [3, 'Rapide']], re.vitesse)}
-  <p>Dans les villages, à vitesse normale, une journée dure une minute et demie. Le refuge reste au jour doré.</p>
-  <div class="rangee"><button class="puce" id="rf-nuit">${m && estNuit(m) ? 'Revenir au jour' : 'Passer à la nuit'}</button></div></div>
-<div class="section"><h3>Villages</h3>
-  <div class="reglage"><span>Habitants d'un nouveau village</span><b id="rf-hab-val">${re.habitants}</b><input type="range" id="rf-hab" min="10" max="24" step="1" value="${Math.min(24, re.habitants)}"></div>
-  ${villages.map((v) => `<div class="rangee" style="margin-top:8px"><span style="flex:1">${v === 'desert' ? 'Le désert' : 'La forêt'} : ${r.mondes[v].creatures.length} habitants, jour ${Math.floor(r.mondes[v].temps.jour)}</span><button class="puce danger" data-oublier="${v}">Recommencer</button></div>`).join('')}</div>
-<div class="section"><h3>Confort</h3><div class="rangee">
-  <button class="puce" id="rf-reduit" aria-pressed="${!!re.mouvementReduit}">Mouvements doux</button></div></div>
-<div class="section"><h3>Sauvegarde</h3><p>Tout est gardé sur cet appareil, automatiquement.${r.migre ? ' Les créatures de l\'ancien refuge ont été retrouvées.' : ''}</p>
-  <div class="rangee"><button class="puce" id="rf-exporter">Enregistrer un fichier</button><button class="puce" id="rf-importer">Ouvrir un fichier</button>
-  <input type="file" id="rf-fichier" accept=".json,application/json" hidden></div><p id="rf-sauv-etat"></p></div>
-<div class="section"><h3>À propos</h3>
-  <p>Le refuge vivant : des petites boules de poils qui vivent en familles, inventent leurs coutumes et se parlent dans leur propre langue. Écoute-les : il n'y a pas de traduction, c'est en regardant et en écoutant longtemps qu'on finit par les comprendre.</p>
-  <p>Crédits : three.js (licence MIT, © les auteurs de three.js). Tout le reste (créatures, décors, sons, pictogrammes) est fait maison.</p>
-  <p style="opacity:.6">Moteur : ${ui.echapper((S.moteur && S.moteur.nom) || '—')}${RF.manquants.length ? ' · en attente : ' + RF.manquants.join(', ') : ''}</p></div>`;
-    corps.querySelectorAll('[data-qualite]').forEach((b) => b.addEventListener('click', () => { re.qualite = b.dataset.qualite; appeler(S.moteur, 'qualite', re.qualite); RF.etat.sauver(); remplirReglages(); }));
-    corps.querySelectorAll('[data-vitesse]').forEach((b) => b.addEventListener('click', () => { re.vitesse = +b.dataset.vitesse; if (m) m.temps.vitesse = re.vitesse; RF.etat.sauver(); remplirReglages(); }));
-    const hab = $('#rf-hab'); hab.addEventListener('input', () => { re.habitants = +hab.value; $('#rf-hab-val').textContent = hab.value; });
-    hab.addEventListener('change', () => RF.etat.sauver());
-    corps.querySelectorAll('[data-oublier]').forEach((b) => b.addEventListener('click', () => {
-      const v = b.dataset.oublier;
-      if (confirmer !== v) { confirmer = v; b.textContent = 'Vraiment ? Touche encore'; return; }
-      confirmer = null; RF.etat.oublier(v); if (document.body.dataset.village === v) { fermerReglages(); allerA('refuge'); } else remplirReglages();
-    }));
-    $('#rf-reduit').addEventListener('click', () => { re.mouvementReduit = !re.mouvementReduit; document.body.classList.toggle('reduit', re.mouvementReduit); appeler(S.moteur, 'reglages', { mouvementReduit: re.mouvementReduit }); RF.etat.sauver(); remplirReglages(); });
-    $('#rf-photo-hd').addEventListener('click', () => { re.photoHD = !re.photoHD; RF.etat.sauver(); remplirReglages(); });
-    $('#rf-ecran').addEventListener('click', () => { re.ecranAllume = re.ecranAllume === false; majVeille(); RF.etat.sauver(); remplirReglages(); });
-    $('#rf-son-r').addEventListener('click', () => {
-      re.son = !re.son;
-      if (RF.son && typeof RF.son.activer === 'function') { audioDemarre = re.son; try { RF.son.activer(re.son); } catch (e) { /* rien */ } }
-      majSon(); RF.etat.sauver(); remplirReglages();
-    });
-    const pl = $('#rf-plein-r'); if (pl) pl.addEventListener('click', () => SO.plein.basculer());
-    $('#rf-nuit').addEventListener('click', () => { basculerNuit(); remplirReglages(); });
-    $('#rf-photo').addEventListener('click', () => { fermerReglages(); setTimeout(photo, 100); });
-    $('#rf-exporter').addEventListener('click', () => {
-      RF.etat.sauver();
-      if (window.SOCLE && SOCLE.exporter) { SOCLE.exporter(RF.etat.exporter(), 'refuge-vivant.json', 'application/json'); return; }
-      const url = URL.createObjectURL(new Blob([RF.etat.exporter()], { type: 'application/json' }));
-      const a = ui.el('a', { href: url, download: 'refuge-vivant.json' }); document.body.appendChild(a); a.click(); a.remove();
-      setTimeout(() => URL.revokeObjectURL(url), 2000);
-    });
-    $('#rf-importer').addEventListener('click', () => $('#rf-fichier').click());
-    $('#rf-fichier').addEventListener('change', (e) => {
-      const f = e.target.files && e.target.files[0]; if (!f) return;
-      f.text().then((t) => { RF.etat.importer(t); $('#rf-sauv-etat').textContent = 'Fichier ouvert.'; fermerReglages(); allerA('refuge'); })
-        .catch(() => { $('#rf-sauv-etat').textContent = 'Ce fichier ne contient pas de refuge.'; });
-    });
-    if (S.moteur && S.moteur.mesures) { const me = appeler(S.moteur, 'mesures'); if (me && $('#rf-mesure')) $('#rf-mesure').textContent = `(${Math.round(me.ips || 0)} images/s, ${me.qualite || ''})`; }
   }
 
   // ---------------------------------------------------------------- démarrage
@@ -978,12 +791,11 @@ ${liens.length ? `<div class="fiche-liens">${liens.map(([x, marque]) => `<button
     const re = reglages();
     if (r === null && window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches) re.mouvementReduit = true;
     document.body.classList.toggle('reduit', !!re.mouvementReduit);
-    majSon();
     RF.on('*', surEvenement);
     if (re.realisateur) basculerRealisateur(true);
     requestAnimationFrame(boucle);
     // Crochet d'essai : #essai → window.refugeTest
-    if (/essai/.test(location.hash)) window.refugeTest = { RF, S, entrer, changerVue, selectionner, allerVoir, allerA, ouvrirReglages, remplirReglages, basculerNuit, famille, suivre };
+    if (/essai/.test(location.hash)) window.refugeTest = { RF, S, entrer, changerVue, selectionner, allerVoir, allerA, basculerNuit, famille, suivre };
     // Ouverture : pas d'accueil, le refuge et sa créature seule
     entrer('refuge', 1);
     RF.emit('interface:prete', {});
@@ -994,6 +806,21 @@ ${liens.length ? `<div class="fiche-liens">${liens.map(([x, marque]) => `<button
   RF.ui.changerVue = (n, o) => changerVue(n, o);
   RF.ui.famille = (id) => famille(id);
   RF.ui.suivre = (id) => suivre(id);
-  RF.ui.reglages = () => ouvrirReglages();
+  RF.ui.reglages = () => {}; /* remplacé par rf-menu.js */
+  /* ce que les menus (rf-menu.js) actionnent */
+  const repos = {};
+  RF.ui.api = {
+    S, basculerPause, basculerNuit, basculerRealisateur, changerVue, fermerFiche, majVeille, demarrerAudio,
+    nuit: () => !!RF.monde && estNuit(RF.monde),
+    son: (oui) => { const r = reglages(); r.son = oui; if (RF.son && typeof RF.son.activer === 'function') { audioDemarre = oui; try { RF.son.activer(oui); } catch (e) { /* rien */ } } RF.etat.sauver(); },
+    auRepos: (type) => performance.now() < (repos[type] || 0),
+    geste: (type) => {
+      ui.clic(); demarrerAudio();
+      appeler(RF.societe, 'action', RF.monde, S.decor, type, {});
+      RF.emit('enfant:' + type, {});
+      onde(innerWidth / 2, innerHeight - 110);
+      if (type !== 'fruit-bauge') repos[type] = performance.now() + (type === 'pluie' ? 60000 : 15000);
+    }
+  };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', demarrer); else demarrer();
 })();

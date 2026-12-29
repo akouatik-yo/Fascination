@@ -15,7 +15,7 @@
   let W = 0, H = 0, DPR = 1;
   const cam = CT.camera();
   const E = { t: null, img: null, pret: false, i: -1, revue: -1, formes: [], trouvaille: null, ronds: [], confettis: [], zone: null, loupe: { on: false, x: 0, y: 0, r: 100 }, vise: null, pliee: false, feteDue: false, celebre: false, sur: 0, jeton: 0 };
-  let calquePropre = false, dedans = { gauche: 84, droite: 100 };
+  let calquePropre = false, dedans = { gauche: 66, droite: 100 };
   let rafId = 0, dernier = 0, saleImage = true, saleCalque = true, dernierPouls = 0, aRegler = true;
   const cacheImages = new Map(); // deux tableaux décodés au plus
 
@@ -40,15 +40,6 @@
     toile = el('canvas', 'toile', racine); calque = el('canvas', 'toile calque', racine);
     ct1 = toile.getContext('2d'); ct2 = calque.getContext('2d');
     CT.poussieres(racine, 12);
-    const rond = (id, nom, svg) => { const b = el('button', 'rond', racine); b.id = id; b.type = 'button'; b.setAttribute('aria-label', nom); b.innerHTML = svg; return b; };
-    rond('b-livre', 'Retour au livre', CT.ICONES.livre).addEventListener('click', () => CT.ecran.fermer());
-    btLoupe = rond('b-loupe', 'La loupe', CT.ICONES.loupe);
-    btLoupe.addEventListener('click', () => { const L = E.loupe; L.on = !L.on; btLoupe.classList.toggle('actif', L.on); if (L.on) { const a = cam.cadre; L.x = a.x + a.l / 2; L.y = a.y + a.h / 2; } CT.son.jouer('ct-tic'); redessiner(false); });
-    const bSon = rond('b-son', 'Le son', CT.ICONES.son);
-    const peindreSon = () => { bSon.innerHTML = CT.son.muet ? CT.ICONES.muet : CT.ICONES.son; bSon.setAttribute('aria-pressed', String(!CT.son.muet)); };
-    bSon.addEventListener('click', () => { M.d.muet = !M.d.muet; M.ecrire(); CT.son.couper(M.d.muet); peindreSon(); CT.son.jouer('ct-tic'); });
-    peindreSon();
-
     bandeau = el('div', 'bandeau', racine);
     bande = el('div', 'bande', racine);
     const bPrec = el('button', 'fleche', bande); bPrec.type = 'button'; bPrec.setAttribute('aria-label', 'Devinette précédente'); bPrec.innerHTML = CT.ICONES.gauche; bPrec.addEventListener('click', () => changer(-1));
@@ -70,8 +61,9 @@
     calquePropre = false;
     if (!E.t) return;
     const n = E.t.devinettes.length, petit = H < 560, pas = petit ? 46 : 58;
-    const colonnes = Math.ceil(n / Math.max(1, Math.floor((H - 28) / pas)));
-    dedans = { gauche: 84, droite: 24 + colonnes * pas + 8 };
+    const colonnes = Math.ceil(n / Math.max(1, Math.floor((H - 132) / pas)));
+    const colMenu = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--mn-droite')) || 0; // la colonne du menu, quand elle est ouverte
+    dedans = { gauche: 66, droite: 24 + colMenu + colonnes * pas + 8 };
     bandeau.style.gridTemplateColumns = 'repeat(' + colonnes + ',' + pas + 'px)';
     bandeau.style.setProperty('--pas', pas + 'px');
     const largeur = Math.min(900, W - dedans.gauche - dedans.droite);
@@ -96,7 +88,7 @@
     E.formes = t.devinettes.map((d) => CT.formeImage(d, t.l, t.h));
     let i = M.d.courant[id] | 0; if (i >= t.devinettes.length) i = 0;
     E.i = M.suivante(t, i, 1);
-    E.loupe.on = false; btLoupe.classList.remove('actif'); bande.classList.remove('pliee'); fete.hidden = true; mot.className = 'mot';
+    E.loupe.on = false; bande.classList.remove('pliee'); fete.hidden = true; mot.className = 'mot';
     M.d.dernier = id; M.ecrire();
     racine.hidden = false; racine.setAttribute('aria-label', t.nom);
     remplirBandeau(); afficherDevinette(); disposer();
@@ -317,6 +309,7 @@
     saleCalque = true;
   }
   function feter() {
+    if (g.MENU && E.t) g.MENU.reussir(E.t.id);
     const t = E.t; if (!t || !M.fini(t)) return;
     fete.textContent = ''; const c = el('div', 'carte', fete);
     el('div', 'sceau', c).innerHTML = '<span>tout<br>trouvé</span>';
@@ -574,8 +567,17 @@
     calque.addEventListener('wheel', (e) => { if (!E.t) return; e.preventDefault(); cam.molette(e.clientX, e.clientY, Math.exp(borne(-e.deltaY, -240, 240) * 0.0022)); redessiner(true); }, { passive: false });
   }
 
+  /* la loupe : commandée par le menu du bas (ct-menu.js) */
+  function loupe(oui) {
+    const L = E.loupe; if (oui === undefined) return L.on;
+    L.on = !!oui; if (L.on) { const a = cam.cadre; L.x = a.x + a.l / 2; L.y = a.y + a.h / 2; } CT.son.jouer('ct-tic'); redessiner(false);
+  }
+
   CT.ecran = {
-    construire, ouvrir, fermer,
+    construire, ouvrir, fermer, loupe,
+    id: () => (E.t ? E.t.id : null),
+    zoom(f) { if (!E.t) return; const a = cam.cadre; cam.molette(a.x + a.l / 2, a.y + a.h / 2, f); redessiner(true); },
+    entier() { if (!E.t) return; cam.aller(E.t.l / 2, E.t.h / 2, cam.smin, 0.4); redessiner(true); },
     ouvert: () => !!E.t,
     redimensionner() { if (E.t) { aRegler = true; redessiner(true); } },
     retour() { if (!E.t) return false; if (!fete.hidden) fete.hidden = true; else fermer(); return true; },

@@ -1,8 +1,7 @@
 /* Fourmilière — coquille et interface unique (dernier script chargé : il démarre tout).
-   Accueil (menu unique : voyage, atlas, réglages, régie, neuf lieux), médaillon, boutons ronds, dock des modes (Regarder, Outils, Expériences,
-   Écouter, Fiche), tiroir du mode, légende vivante (ce qui se passe, en une phrase), journal du terrain, fiche « Ma fourmi », feuilles (atlas,
-   réglages, à propos), voyage automatique par la brique régie (ETATS.lireSuite : un tableau par lieu, passage au noir), régie en direct,
-   clavier, interface discrète. Le moteur (FOU.creer) dessine tout le monde ; ici, uniquement du chrome et des gestes qui passent par son API.
+   La navigation est celle des menus communs (fo-menu.js, chargé après). Ici : scènes, tiroirs (expérience en cours, écoute),
+   légende vivante, journal du terrain, fiche « Ma fourmi », feuilles (atlas, journal, à propos), voyage automatique par la
+   brique régie (ETATS.lireSuite), régie en direct, clavier, interface discrète. Le moteur (FOU.creer) dessine tout le monde.
    Points d'accroche pour les autres fichiers : FOU.IF = { panneau, ouvrirScene, sceneDisponible, toast, legende, … } (lu par fo-fiches.js).
    Rien n'est copié dans le stockage local hormis les réglages et, si tu le demandes, ta colonie (quelques octets, sous try). */
 (function (FOU) {
@@ -93,6 +92,14 @@
   // ═══════════ Feuille (atlas, journal, réglages, à propos) ═══════════
   let feuilleCle = '', focusAvant = null;
   function panneau(titre, html, cle, sombre) {
+  /* dans les menus communs, la page de papier est le contenu d’une grande feuille du noyau : elle ne passe sous aucune rangée */
+  const M = window.MENU && window.MENU.courant;
+  if (M) {
+   const b = document.createElement('div'); b.className = 'fo-feuille ouverte dans-menu' + (sombre ? ' sombre' : '');
+   b.innerHTML = '<div class="fo-feuille-corps">' + html + '</div>';
+   M.feuille({ id: 'fo-' + (cle || 'feuille'), titre, large: true, cote: 'gauche', contenu: b, fermer: () => { feuilleCle = ''; } });
+   feuilleCle = cle || 'feuille'; return b.firstChild;
+  }
     const f = $('fo-feuille'); if (!f) return null;
     if (!feuilleCle) focusAvant = document.activeElement;
     feuilleCle = cle || 'feuille'; f.classList.toggle('sombre', !!sombre);
@@ -103,7 +110,7 @@
     return c;
   }
   function fermerPanneau() {
-    if (!feuilleCle) return false; feuilleCle = '';
+    if (!feuilleCle) return false; feuilleCle = ''; if (window.MENU && MENU.courant) { MENU.courant.fermerFeuille(); return true; }
     $('fo-feuille').classList.remove('ouverte'); $('fo-cache-feuille').classList.remove('visible');
     if (focusAvant && focusAvant.focus) focusAvant.focus({ preventScroll: true }); return true;
   }
@@ -113,6 +120,8 @@
   const moteurPret = () => typeof FOU.creer === 'function';
   const essayer = (f, m) => { try { return f(); } catch (e) { if (m) console.warn('[' + m + ']', e); return undefined; } };
 
+  let enPause = false;
+  const prevenir = () => { try { document.dispatchEvent(new CustomEvent('fourmiliere:etat')); } catch (e) { /* ancien navigateur */ } };
   function nouveauxCanevas() {
     const hote = $('fo-scene'); hote.innerHTML = '';
     cv = document.createElement('canvas'); cv.id = 'fo-cv'; ov = document.createElement('canvas'); ov.id = 'fo-ov'; ov.className = 'fo-sur';
@@ -124,7 +133,7 @@
     if (cv) essayer(() => { const gl = cv.getContext('webgl2'); const x = gl && gl.getExtension('WEBGL_lose_context'); if (x) x.loseContext(); });
   }
   function brancher() {
-    desabo.push(inst.sur('stats', surStats), inst.sur('evenement', surEvenement), inst.sur('choix', surChoix), inst.sur('vue', (d) => { majVueBoutons(d && d.vue); }), inst.sur('fin', (d) => { if (d && d.experience) toast('Expérience terminée.'); }));
+    desabo.push(inst.sur('stats', surStats), inst.sur('evenement', surEvenement), inst.sur('choix', surChoix), inst.sur('vue', prevenir), inst.sur('fin', (d) => { if (d && d.experience) toast('Expérience terminée.'); }));
   }
   // Android peut reprendre le contexte WebGL : on refait le moteur sur la même scène, avec la colonie telle qu'elle était.
   let garde = null;
@@ -145,7 +154,7 @@
     const s = sceneDe(id);
     nouveauxCanevas();
     inst = FOU.creer({ canvas: cv, overlay: ov }, { scene: id, qualite: R.qualite === 'auto' ? 'auto' : +R.qualite, graine: (Math.random() * 1e9) | 0, ambiance: R.ambiance, vue: vue || (s && s.vue) || 'terrain', pointeurs: true });
-    brancher(); reglagesVersMoteur(true);
+    brancher(); enPause = false; reglagesVersMoteur(true);
     if (R.garder) reprendreColonie(id);
     inst.demarrer && inst.demarrer();
     garderContexte();
@@ -226,73 +235,47 @@
     else if (opts.vue) essayer(() => inst.vue(opts.vue));
     if (!opts.garderAmbiance && R.ambiance !== 'jour' && opts.ambiance == null) { /* l'ambiance choisie reste */ }
     if (opts.ambiance) { R.ambiance = opts.ambiance; essayer(() => inst.regler('ambiance', R.ambiance)); }
-    legende(''); majMedaillon(); construireDock(); fermerPanneau(); fermerAccueil();
-    mode = ''; changerMode(opts.mode || 'regarder', !opts.mode && (innerHeight > innerWidth || basse()));   // en portrait, le tiroir « Regarder » reste fermé au départ
+    legende(''); fermerPanneau();
+    mode = ''; changerMode(opts.mode || 'regarder');
     try { document.dispatchEvent(new CustomEvent('fourmiliere:scene', { detail: { id } })); } catch (e) { /* ancien navigateur */ }
     return true;
   }
-  function majMedaillon() {
-    if (!scene) return; $('fo-nom').textContent = scene.nom; $('fo-latin').textContent = scene.latin || '';
-    const v = $('fo-medaillon').querySelector('.fo-vignette'), u = imageDe(scene); v.style.backgroundImage = u ? 'url("' + u + '")' : 'none'; v.style.backgroundColor = TEINTE_SCENE[scene.id] || '#3a2a14';
-  }
-  function majVueBoutons(v) { const t = $('fo-tiroir'); if (!t) return; t.querySelectorAll('[data-vue]').forEach((b) => b.classList.toggle('on', b.dataset.vue === v)); }
-
-  // ═══════════ Dock et modes ═══════════
-  function construireDock() {
-    const d = $('fo-dock'); d.innerHTML = ''; if (!scene) return;
-    for (const m of ['regarder', 'outils', 'experiences', 'ecouter', 'fiche']) {
-      const b = bouton(ic(m) + '<span>' + NOMS_MODES[m] + '</span>', NOMS_MODES[m], () => { if (V.on) arreterVoyage(); if (m === 'fiche') { ouvrirFiche(); return; } if (mode === m && $('fo-ui').classList.contains('replie')) { replier(false); return; } if (m === 'regarder' && mode === 'regarder') { const ouvert = !!$('fo-tiroir').innerHTML; mode = ''; changerMode('regarder', ouvert); return; } changerMode(mode === m ? 'regarder' : m); });
-      b.dataset.mode = m; d.append(b);
-    }
-  }
+  // ═══════════ Modes (leurs boutons sont dans la rangée du bas des menus) ═══════════
   function ouvrirFiche() { if (!FOU.fiches) return; const f = FOU.fiches.deScene(scene && scene.id) || (scene && FOU.fiches.parId(scene.fiche)); f ? FOU.fiches.fiche(f.id) : FOU.fiches.atlas(); }
   let xp = null; // expérience en cours : { id, i, def, mesureEl }
-  const basse = () => innerHeight <= 480 && innerWidth > innerHeight;   // téléphone couché : les panneaux ne s'imposent pas
-  // toucher la scène replie le panneau (sauf une expérience, qui donne ses consignes) ; le bouton du mode le déplie
-  function replier(oui) { $('fo-ui').classList.toggle('replie', !!oui); }
   function quitterMode() {
-    replier(false);
     if (mode === 'ecouter' && FOU.son) FOU.son.ecoute(false);
     xp = null; const t = $('fo-tiroir'); t.innerHTML = ''; $('fo-ui').classList.remove('tiroir-ouvert');
   }
-  function changerMode(m, ferme) {
+  function changerMode(m) {
     if (!scene || m === mode) return;
     quitterMode(); mode = m;
-    for (const b of $('fo-dock').querySelectorAll('button')) b.classList.toggle('on', b.dataset.mode === m);
     const t = $('fo-tiroir');
-    if (m === 'regarder') { if (!ferme) tiroirRegarder(t); } else if (m === 'outils') tiroirOutils(t); else if (m === 'experiences') tiroirExperiences(t); else if (m === 'ecouter') tiroirEcouter(t);
-    requestAnimationFrame(() => { const h = t.offsetHeight; $('fo-ui').style.setProperty('--h-tiroir', (t.innerHTML ? h + 8 : 0) + 'px'); $('fo-ui').classList.toggle('tiroir-ouvert', !!t.innerHTML); });
+    if (m === 'experiences') tiroirExperiences(t); else if (m === 'ecouter') tiroirEcouter(t);
+    mesurerTiroir(); prevenir();
   }
+  function mesurerTiroir() { requestAnimationFrame(() => { const t = $('fo-tiroir'), h = t.offsetHeight; $('fo-ui').style.setProperty('--h-tiroir', (t.innerHTML ? h + 8 : 0) + 'px'); $('fo-ui').classList.toggle('tiroir-ouvert', !!t.innerHTML); }); }
   const NOMS_VUES = { terrain: 'Terrain', dessus: 'Dessus', coupe: 'Coupe', duo: 'Duo' };
   const NOMS_AMB = { jour: 'Jour doré', nuit: 'Nuit des phéromones', neon: 'Néon' };
-  function tiroirRegarder(t) {
-    const vues = (scene.vues || ['terrain']).map((v) => { const b = bouton(NOMS_VUES[v], 'Vue : ' + NOMS_VUES[v], () => { essayer(() => inst.vue(v)); majVueBoutons(v); }); b.dataset.vue = v; return b; });
-    t.append(rang(...vues)); majVueBoutons(essayer(() => inst.vue()));
-    const amb = Object.keys(NOMS_AMB).map((k) => { const b = bouton(NOMS_AMB[k], NOMS_AMB[k], () => { R.ambiance = k; sauver(); essayer(() => inst.regler('ambiance', k)); amb.forEach((x) => x.classList.toggle('on', x === b)); }); b.classList.toggle('on', R.ambiance === k); return b; });
-    t.append(rang(...amb));
-    const vit = [[.25, '¼×'], [1, '1×'], [3, '3×'], [10, '10×']].map(([v, n]) => { const b = bouton(n, 'Vitesse ' + n, () => { R.vitesse = v; sauver(); essayer(() => inst.regler('vitesse', v)); vit.forEach((x) => x.classList.toggle('on', x === b)); }); b.classList.add('vit'); b.classList.toggle('on', R.vitesse === v); return b; });
-    const pause = bouton(ic('pause'), 'Pause', () => { const on = !pause.classList.contains('on'); pause.classList.toggle('on', on); pause.innerHTML = ic(on ? 'lecture' : 'pause'); essayer(() => inst.regler('pause', on)); }, 'rond');
-    t.append(rang(pause, ...vit));
-    const chim = bouton('Odeurs', 'Voir les odeurs au sol', () => { R.chimie = !R.chimie; sauver(); chim.classList.toggle('on', R.chimie); essayer(() => inst.regler('chimie', R.chimie)); }, 'petit'); chim.classList.toggle('on', R.chimie);
-    const fou = bouton(ic('fourmi') + ' Ma fourmi', 'Suivre une fourmi au hasard', () => { essayer(() => inst.outil('regarder')); choisirFourmi(); }, 'petit');
-    const jr = bouton(ic('journal') + ' Journal', 'Le journal du terrain', ouvrirJournal, 'petit');
-    const ph = bouton(ic('photo') + ' Photo', 'Photographier la scène, sans interface', photo, 'petit');
-    t.append(rang(chim, fou, jr, ph));
-  }
   function photo() {
-    const u = essayer(() => inst.photo()); if (!u) { toast('La photo n’est pas possible ici.'); return; }
-    const nom = 'fourmiliere-' + (scene ? scene.id : 'terrain') + '.png';
-    if (window.SOCLE && SOCLE.exporter) { SOCLE.exporter(u, nom, 'image/png').then(() => toast('Photo enregistrée.')); return; }
-    const a = document.createElement('a'); a.href = u; a.download = nom; document.body.append(a); a.click(); a.remove(); toast('Photo enregistrée.');
+    const u = essayer(() => inst.photo()); if (!u) { toast('La photo n’est pas possible ici.'); return null; }
+    return new Promise((ok, non) => { const im = new Image(); im.onload = () => { const c = document.createElement('canvas'); c.width = im.width; c.height = im.height; c.getContext('2d').drawImage(im, 0, 0); ok(c); }; im.onerror = non; im.src = u; });
   }
-  function majOutilBoutons(id) { $('fo-tiroir').querySelectorAll('[data-outil]').forEach((b) => b.classList.toggle('on', b.dataset.outil === id)); const a = $('fo-tiroir').querySelector('.fo-aide'); if (a && OUTILS[id]) a.textContent = OUTILS[id][1]; }
-  function tiroirOutils(t) {
-    const g = document.createElement('div'); g.className = 'fo-outils';
-    const courant = essayer(() => inst.outil()) || 'regarder';
-    for (const id of scene.outils || ['regarder']) { if (!OUTILS[id]) continue; const b = bouton(ic(id) + '<span>' + OUTILS[id][0] + '</span>', OUTILS[id][0], () => { essayer(() => inst.outil(id)); majOutilBoutons(id); }); b.dataset.outil = id; b.classList.toggle('on', id === courant); g.append(b); }
-    const aide = document.createElement('div'); aide.className = 'fo-aide'; aide.textContent = (OUTILS[courant] || OUTILS.regarder)[1];
-    t.append(g, aide);
+  function zoomer(f) { const e = essayer(() => inst.camera.etat()); if (!e) return; const c = e.vue === 'coupe' && e.coupe ? e.coupe : e; essayer(() => inst.camera.suivre(null)); essayer(() => inst.camera.aller(c.x, c.y, c.zoom * f, 0.3)); }
+  function recentrer() { essayer(() => inst.camera.suivre(null)); surChoix(null); essayer(() => inst.vue(inst.vue())); }
+  function outil(id) { if (id === undefined) return essayer(() => inst.outil()) || 'regarder'; essayer(() => inst.outil(id)); if (OUTILS[id]) legende(OUTILS[id][1]); prevenir(); }
+  function maFourmi() { essayer(() => inst.outil('regarder')); choisirFourmi(); prevenir(); }
+  function regler(cle, v) {
+    R[cle] = v; sauver();
+    if (cle === 'discret') $('fo-ui').classList.toggle('discret', !!v);
+    else if (cle === 'garder') { if (!v) essayer(() => { for (const k of Object.keys(localStorage)) if (k.indexOf(CLE_COLONIE) === 0) localStorage.removeItem(k); }); }
+    else essayer(() => inst.regler(cle === 'dureeJour' ? 'duree-jour' : cle, cle === 'qualite' && v !== 'auto' ? +v : v));
+    prevenir();
   }
+  const temps = {
+    get pause() { return enPause; }, set pause(v) { enPause = !!v; essayer(() => inst.regler('pause', enPause)); prevenir(); },
+    get heure() { return dernierStats ? hhmm(dernierStats.heure || 0) : ''; },
+  };
 
   // ═══════════ Expériences ═══════════
   function tiroirExperiences(t) {
@@ -303,19 +286,19 @@
     if (!ids.length) l.innerHTML = '<small>Pas d’expérience guidée ici : explore avec les outils.</small>';
     t.append(l);
   }
-  function lancerExperience(id) { xp = { id, i: 0 }; etapeExperience(); }
+  const experiences = () => (FOU.experiences && scene ? FOU.experiences.pourScene(scene.id).filter((k) => scene.experiences.includes(k)).map((k) => ({ id: k, nom: FOU.experiences.get(k).nom })) : []);
+  function lancerExperience(id) { if (mode !== 'experiences') { quitterMode(); mode = 'experiences'; } xp = { id, i: 0 }; etapeExperience(); prevenir(); }
   function etapeExperience() {
     const t = $('fo-tiroir'), e = FOU.experiences.get(xp.id), n = e.etapes.length, p = e.etapes[xp.i];
-    FOU.experiences.executerEtape(inst, xp.id, xp.i, { outil: majOutilBoutons, choisirFourmi });
+    FOU.experiences.executerEtape(inst, xp.id, xp.i, { outil: prevenir, choisirFourmi });
     t.innerHTML = '<div class="fo-pas"><span class="nb">' + esc(e.nom) + ' · étape ' + (xp.i + 1) + ' sur ' + n + '</span><h3>' + esc(p.titre) + '</h3><p>' + esc(p.texte) + '</p><div id="fo-mesure"></div></div>';
     const pre = bouton('‹ Avant', 'Étape précédente', () => { xp.i--; etapeExperience(); }, 'petit'); pre.disabled = xp.i === 0;
-    const sui = bouton(xp.i < n - 1 ? 'Suite ›' : 'Terminer', xp.i < n - 1 ? 'Étape suivante' : 'Terminer', () => { if (xp.i < n - 1) { xp.i++; etapeExperience(); } else { const sc = scene; changerModeForce('experiences'); void sc; } }, 'petit'); sui.classList.add('on');
-    const quit = bouton('Quitter', 'Quitter l’expérience', () => changerModeForce('experiences'), 'petit');
+    const sui = bouton(xp.i < n - 1 ? 'Suite ›' : 'Terminer', xp.i < n - 1 ? 'Étape suivante' : 'Terminer', () => { if (xp.i < n - 1) { xp.i++; etapeExperience(); } else { if (window.MENU) MENU.reussir(scene.id); changerMode('regarder'); } }, 'petit'); sui.classList.add('on');
+    const quit = bouton('Quitter', 'Quitter l’expérience', () => changerMode('regarder'), 'petit');
     t.querySelector('.fo-pas').append(rang(pre, sui, quit));
     xp.mesure = p.mesure || null; xp.el = $('fo-mesure'); majMesure();
-    requestAnimationFrame(() => { const h = t.offsetHeight; $('fo-ui').style.setProperty('--h-tiroir', (h + 8) + 'px'); $('fo-ui').classList.add('tiroir-ouvert'); });
+    mesurerTiroir();
   }
-  function changerModeForce(m) { const x = mode; mode = ''; void x; changerMode(m); }
   function majMesure() {
     if (!xp || !xp.mesure || !xp.el) return;
     const m = FOU.experiences.mesure(xp.mesure, inst); if (!m) { xp.el.innerHTML = ''; return; }
@@ -332,73 +315,12 @@
     t.innerHTML = '<div class="fo-pas"><span class="nb">Écoute amplifiée</span><h3>Le bruissement de la colonie</h3><p>Les fourmis ne font presque aucun bruit à nos oreilles. Ce que tu entends est une traduction : le bruissement des pas de toutes celles qui sont dehors, leurs mandibules qui s’entrechoquent, plus dense quand la piste est animée. Ce n’est pas un enregistrement.</p></div>';
   }
 
-  // ═══════════ Accueil (le menu unique) ═══════════
-  function dureeVoyage() { const t = tableauxVoyage(); return G.ETATS ? G.ETATS.dureeSuite(t) : t.reduce((s, q) => s + q.fondu + q.maintien, 0); }
-  function carte(s) {
-    const ok = sceneDisponible(s.id), b = document.createElement('button');
-    b.className = (s.ambiance === 'nuit' ? 'nuit ' : '') + (ok ? '' : 'bientot');
-    b.innerHTML = '<span class="vig" style="' + fond(s) + '"></span><b>' + esc(s.nom) + '</b><i>' + esc(s.latin) + '</i>' + (s.imaginaire ? '<span class="tag imag">imaginaire</span>' : '') + '<span>' + esc(s.accroche) + '</span>';
-    b.onclick = () => ouvrirScene(s.id); return b;
-  }
-  function ouvrirAccueil() {
-    const a = $('fo-accueil'); if (V.on) arreterVoyage();
-    const duree = Math.round(dureeVoyage() / 60);
-    a.innerHTML = '<div class="tete"><div><div class="sous">Des sociétés à l’échelle du millimètre</div><h1 id="fo-titre">La Fourmilière</h1>' +
-      '<p class="intro">Des fourmis noires du jardin aux légionnaires de la forêt tropicale : trois grands terrains où elles cherchent à manger, se croisent et se disputent, six lieux pour regarder de près, le nid en coupe, le sucre qui passe de bouche en bouche. Rien ne finit : quelque chose change toutes les minutes. Pose l’appareil, regarde longtemps.</p></div>' +
-      (scene ? '<button class="rond fermer" id="fo-acc-fermer" aria-label="Revenir à la scène">' + ic('fermer') + '</button>' : '') + '</div>' +
-      '<div class="actions"><button class="fo-cta" id="fo-acc-voyage">' + ic('voyage') + 'Voyage · ' + duree + ' min</button>' +
-      '<button id="fo-acc-atlas">' + ic('fiche') + 'Atlas des fourmis</button><button id="fo-acc-reglages">' + ic('reglages') + 'Réglages</button>' +
-      (G.REGIE && G.ETATS ? '<button id="fo-acc-regie">' + ic('regie') + 'Régie</button>' : '') + '<button id="fo-acc-apropos">' + ic('info') + 'À propos</button></div>' +
-      '<h2>Les grands terrains</h2><p class="groupe-intro">Une vraie pelouse à l’échelle d’une fourmi : on peut agrandir le terrain jusqu’à six fois.</p><div class="fo-cartes" id="fo-cartes-t"></div>' +
-      '<h2>Les lieux à regarder de près</h2><div class="fo-cartes" id="fo-cartes-b"></div>';
-    for (const s of SCENES) $(s.groupe === 'terrain' ? 'fo-cartes-t' : 'fo-cartes-b').append(carte(s));
-    const on = (id, f) => { const e = $(id); if (e) e.onclick = f; };
-    on('fo-acc-fermer', fermerAccueil); on('fo-acc-voyage', () => lancerVoyage()); on('fo-acc-atlas', () => FOU.fiches && FOU.fiches.atlas());
-    on('fo-acc-reglages', ouvrirReglages); on('fo-acc-apropos', ouvrirAPropos); on('fo-acc-regie', ouvrirRegie);
-    a.classList.remove('ferme', 'fo-cache'); a.scrollTop = 0; if (inst) inst.couvert = true;
-    setTimeout(() => { const f = $('fo-acc-voyage'); if (f) f.focus({ preventScroll: true }); }, 50);
-  }
-  function fermerAccueil() { const a = $('fo-accueil'); if (inst) inst.couvert = false; if (a.classList.contains('ferme')) return false; a.classList.add('ferme'); return true; }
-  const accueilOuvert = () => !$('fo-accueil').classList.contains('ferme');
-
-  // ═══════════ Réglages ═══════════
-  function ouvrirReglages() {
-    const curs = (scene && scene.reglages) || [];
-    const val = (k) => (k === 'taille' ? R.taille : k === 'population' ? R.population : k === 'duree-jour' ? R.dureeJour : 1);
-    const c = panneau('Réglages',
-      '<div class="fo-reglage"><label>Ambiance</label><div class="rang" id="fo-r-amb">' + Object.keys(NOMS_AMB).map((k) => '<button data-amb="' + k + '" class="' + (R.ambiance === k ? 'on' : '') + '">' + NOMS_AMB[k] + '</button>').join('') + '</div></div>' +
-      curs.map((r) => '<div class="fo-reglage"><label for="fo-c-' + r.cle + '">' + esc(r.nom) + ' <small id="fo-c-' + r.cle + 'V"></small></label><input id="fo-c-' + r.cle + '" data-cle="' + r.cle + '" type="range" min="' + r.min + '" max="' + r.max + '" step="' + r.pas + '" value="' + val(r.cle) + '"><small>' + esc(r.bouts[0]) + ' — ' + esc(r.bouts[1]) + (r.recree ? ' (recrée le terrain)' : '') + '</small></div>').join('') +
-      '<label class="fo-bascule"><span>Journée et nuit en boucle<small>le jour se lève et se couche tout seul</small></span><input id="fo-r-cycle" type="checkbox"' + (R.cycle ? ' checked' : '') + '></label>' +
-      '<label class="fo-bascule"><span>Évènements tirés au sort<small>averses, proies, vol nuptial</small></span><input id="fo-r-evt" type="checkbox"' + (R.evenements ? ' checked' : '') + '></label>' +
-      '<label class="fo-bascule"><span>Anneau et étiquette de suivi<small>autour de la fourmi suivie</small></span><input id="fo-r-etiq" type="checkbox"' + (R.etiquettes ? ' checked' : '') + '></label>' +
-      '<label class="fo-bascule"><span>Son<small>vent, oiseaux, grillons, pluie</small></span><input id="fo-r-son" type="checkbox"' + (R.son ? ' checked' : '') + '></label>' +
-      '<label class="fo-bascule"><span>Interface discrète<small>elle revient au toucher</small></span><input id="fo-r-discret" type="checkbox"' + (R.discret ? ' checked' : '') + '></label>' +
-      '<label class="fo-bascule"><span>Garder ma colonie<small>reprendre ici, la prochaine fois</small></span><input id="fo-r-garder" type="checkbox"' + (R.garder ? ' checked' : '') + '></label>' +
-      '<div class="fo-reglage"><label>Qualité</label><div class="rang" id="fo-r-qualite">' + [['auto', 'Automatique'], ['0', 'Économie'], ['1', 'Normale'], ['2', 'Détail fin']].map(([k, n]) => '<button data-q="' + k + '" class="' + (String(R.qualite) === k ? 'on' : '') + '">' + n + '</button>').join('') + '</div></div>' +
-      '<div class="rang"><button id="fo-r-plein">' + ic('plein') + ' Plein écran</button></div>', 'reglages', true);
-    const q = (s) => c.querySelector(s);
-    c.querySelectorAll('[data-amb]').forEach((b) => b.onclick = () => { R.ambiance = b.dataset.amb; sauver(); essayer(() => inst.regler('ambiance', R.ambiance)); c.querySelectorAll('[data-amb]').forEach((x) => x.classList.toggle('on', x === b)); });
-    c.querySelectorAll('input[type=range][data-cle]').forEach((el) => {
-      const k = el.dataset.cle, aff = () => { const s = $('fo-c-' + k + 'V'); if (s) s.textContent = (k === 'duree-jour' ? el.value + ' min' : k === 'taille' ? '× ' + el.value : '× ' + (+el.value).toFixed(2).replace(/\.?0+$/, '')); }; aff();
-      el.oninput = aff;
-      el.onchange = () => { const v = +el.value; if (k === 'taille') R.taille = v; else if (k === 'population') R.population = v; else R.dureeJour = v; sauver(); essayer(() => inst.regler(k, v)); };
-    });
-    q('#fo-r-cycle').onchange = (e) => { R.cycle = e.target.checked; sauver(); essayer(() => inst.regler('cycle', R.cycle)); };
-    q('#fo-r-evt').onchange = (e) => { R.evenements = e.target.checked; sauver(); essayer(() => inst.regler('evenements', R.evenements)); };
-    q('#fo-r-etiq').onchange = (e) => { R.etiquettes = e.target.checked; sauver(); essayer(() => inst.regler('etiquettes', R.etiquettes)); };
-    q('#fo-r-son').onchange = (e) => basculerSon(e.target.checked);
-    q('#fo-r-discret').onchange = (e) => { R.discret = e.target.checked; $('fo-ui').classList.toggle('discret', R.discret); sauver(); };
-    q('#fo-r-garder').onchange = (e) => { R.garder = e.target.checked; sauver(); if (!R.garder) essayer(() => { for (const k of Object.keys(localStorage)) if (k.indexOf(CLE_COLONIE) === 0) localStorage.removeItem(k); }); };
-    c.querySelectorAll('[data-q]').forEach((b) => b.onclick = () => { R.qualite = b.dataset.q; c.querySelectorAll('[data-q]').forEach((x) => x.classList.toggle('on', x === b)); sauver(); essayer(() => inst.regler('qualite', R.qualite === 'auto' ? 'auto' : +R.qualite)); });
-    q('#fo-r-plein').onclick = pleinEcran;
-  }
+  // ═══════════ Son ═══════════
   function basculerSon(on, muet) {
-    R.son = on == null ? !R.son : !!on; sauver(); majBoutonsHaut();
-    if (FOU.son) { if (R.son) { const ok = FOU.son.activer(true); if (!ok) { R.son = false; majBoutonsHaut(); if (!muet) toast('Le son n’est pas disponible ici.'); return; } } else { FOU.son.ecoute(false); FOU.son.activer(false); } }
-    if (!muet) toast(R.son ? 'Son activé' : 'Silence');
+    R.son = on == null ? !R.son : !!on; sauver();
+    if (FOU.son) { if (R.son) { const ok = FOU.son.activer(true); if (!ok) { R.son = false; prevenir(); if (!muet) toast('Le son n’est pas disponible ici.'); return; } } else { FOU.son.ecoute(false); FOU.son.activer(false); } }
+    prevenir(); if (!muet) toast(R.son ? 'Son activé' : 'Silence');
   }
-  async function pleinEcran() { try { if (document.fullscreenElement) await document.exitFullscreen(); else await document.documentElement.requestFullscreen({ navigationUI: 'hide' }); } catch (e) { toast('Le plein écran n’est pas permis ici.'); } }
-
   // ═══════════ Ta colonie d'une visite à l'autre (facultatif) ═══════════
   function sauverColonie() { if (!R.garder || !inst || !scene) return; essayer(() => { const o = inst.exporter(); const s = JSON.stringify(o); if (s.length < 400000) localStorage.setItem(CLE_COLONIE + scene.id, s); }); }
   function reprendreColonie(id) { essayer(() => { const s = localStorage.getItem(CLE_COLONIE + id); if (s) inst.importer(JSON.parse(s)); }); }
@@ -433,19 +355,18 @@
     if (!G.ETATS) { toast('Le voyage a besoin de la brique régie.'); return; }
     V.tab = tableauxVoyage(); if (!V.tab.length) { toast('Le voyage n’est pas disponible ici.'); return; }
     V.on = true; V.t = 0; V.idx = -1; V.dernierTitre = -1; V.last = performance.now(); V.ambianceAvant = R.ambiance;
-    document.body.classList.add('voyage'); fermerAccueil(); fermerPanneau(); $('fo-voyage').classList.remove('fo-cache');
+    document.body.classList.add('voyage'); fermerPanneau(); temps.pause = false;
     if (!V.raf) V.raf = requestAnimationFrame(boucleVoyage);
-    toast('Voyage : ' + V.tab.length + ' tableaux, ' + Math.round(G.ETATS.dureeSuite(V.tab) / 60) + ' minutes. Touche l’écran pour les commandes.', 4200);
+    toast('Voyage : ' + V.tab.length + ' tableaux, ' + Math.round(G.ETATS.dureeSuite(V.tab) / 60) + ' minutes.', 4200); prevenir();
   }
   function boucleVoyage(now) {
     V.raf = 0; if (!V.on) return; V.raf = requestAnimationFrame(boucleVoyage);
     const dt = Math.min(1, (now - V.last) / 1000); V.last = now; if (document.hidden) return;
-    V.t += dt; const total = G.ETATS.dureeSuite(V.tab); if (V.t >= total) V.t = 0; // le voyage reboucle
+    if (!enPause) V.t += dt; const total = G.ETATS.dureeSuite(V.tab); if (V.t >= total) V.t = 0; // le voyage reboucle
     const r = G.ETATS.lireSuite(V.tab, V.t, { regles: REGLES_V, depuisNoir: true });
     appliquerEtat(r.etat); if (r.index !== V.idx) V.idx = r.index;
     const q = V.tab[r.index];
     if (r.local > q.fondu * .6 && V.dernierTitre !== r.index) { V.dernierTitre = r.index; titreVoyage(q); }
-    const restant = Math.max(0, Math.round(total - V.t)); $('fo-voyage-etat').textContent = 'Voyage · ' + (r.index + 1) + '/' + V.tab.length + ' · ' + Math.floor(restant / 60) + ' min ' + String(restant % 60).padStart(2, '0');
   }
   let tTitre = 0;
   function titreVoyage(q) {
@@ -454,16 +375,16 @@
     el.classList.add('visible'); clearTimeout(tTitre); tTitre = setTimeout(() => el.classList.remove('visible'), 8000);
   }
   function arreterVoyage() {
-    if (!V.on) return; V.on = false; document.body.classList.remove('voyage'); $('fo-voyage').classList.add('fo-cache'); $('fo-titre-voyage').classList.remove('visible'); $('fo-voile').style.opacity = '0';
+    if (!V.on) return; V.on = false; document.body.classList.remove('voyage'); $('fo-titre-voyage').classList.remove('visible'); $('fo-voile').style.opacity = '0';
     if (V.ambianceAvant) { R.ambiance = V.ambianceAvant; essayer(() => inst.regler('ambiance', R.ambiance)); }
-    toast('Voyage arrêté');
+    toast('Voyage arrêté'); prevenir();
   }
   function voyageSuivant() { if (!V.on) return; let t = 0; for (let i = 0; i <= V.idx; i++) t += G.ETATS.dureeTableau(V.tab[i]); V.t = t + .01; }
 
   // ═══════════ Régie en direct (brique REGIE) ═══════════
   let regie = null;
   function ouvrirRegie() {
-    if (!G.REGIE) return; fermerAccueil(); if (V.on) arreterVoyage();
+    if (!G.REGIE) return; if (V.on) arreterVoyage();
     let hote = $('fo-regie');
     if (hote && regie) { hote.classList.toggle('fo-cache'); regie.activer(!hote.classList.contains('fo-cache')); return; }
     hote = document.createElement('div'); hote.id = 'fo-regie'; document.body.append(hote);
@@ -483,34 +404,24 @@
     });
   }
 
-  // ═══════════ Boutons du haut, interface discrète, clavier ═══════════
-  function majBoutonsHaut() {
-    const h = $('fo-haut'); h.innerHTML = '';
-    h.append(bouton(ic(R.son ? 'son' : 'muet'), R.son ? 'Couper le son' : 'Activer le son', () => basculerSon(), 'rond'));
-    h.append(bouton(ic('reglages'), 'Réglages', ouvrirReglages, 'rond'));
-    h.append(bouton(ic('plein'), 'Plein écran', pleinEcran, 'rond'));
-  }
+  // ═══════════ Interface discrète, clavier ═══════════
   let tReveil = 0;
   function reveil() { const ui = $('fo-ui'); ui.classList.add('reveil'); document.body.classList.add('reveil'); clearTimeout(tReveil); tReveil = setTimeout(() => { ui.classList.remove('reveil'); document.body.classList.remove('reveil'); }, 4200); }
   function clavier(e) {
     if (e.target && /INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) return;
     if (e.ctrlKey || e.metaKey || e.altKey) return;
     const k = e.key.toLowerCase();
-    if (k === 'escape') { if (fermerPanneau() || (scene && fermerAccueil())) e.preventDefault(); else if (V.on) arreterVoyage(); return; }
+    if (k === 'escape') { if (fermerPanneau()) e.preventDefault(); else if (V.on) arreterVoyage(); return; }
     if (regie && $('fo-regie') && !$('fo-regie').classList.contains('fo-cache')) return;
-    const f = { m: () => (accueilOuvert() && scene ? fermerAccueil() : ouvrirAccueil()), a: () => FOU.fiches && FOU.fiches.atlas(), r: ouvrirReglages, v: () => (V.on ? arreterVoyage() : lancerVoyage()), s: () => basculerSon(), j: ouvrirJournal, i: () => { R.discret = !R.discret; $('fo-ui').classList.toggle('discret', R.discret); sauver(); }, f: pleinEcran }[k];
-    if (f) { e.preventDefault(); f(); return; }
-    if (/^[1-5]$/.test(k) && scene) { const b = $('fo-dock').querySelectorAll('button')[+k - 1]; if (b) { e.preventDefault(); b.click(); } }
+    const f = { a: () => FOU.fiches && FOU.fiches.atlas(), v: () => (V.on ? arreterVoyage() : lancerVoyage()), s: () => basculerSon(), j: ouvrirJournal }[k];
+    if (f) { e.preventDefault(); f(); }
   }
 
   // ═══════════ Démarrage ═══════════
   function demarrer() {
     construireScenes();
     $('fo-feuille-fermer').innerHTML = ic('fermer'); $('fo-feuille-fermer').onclick = fermerPanneau; $('fo-cache-feuille').onclick = fermerPanneau;
-    $('fo-medaillon').onclick = ouvrirAccueil;
-    $('fo-scene').addEventListener('pointerdown', () => { if (basse() && mode !== 'experiences' && $('fo-tiroir').innerHTML) replier(true); }, { passive: true });
-    $('fo-voyage-quitter').onclick = arreterVoyage; $('fo-voyage-suivant').onclick = voyageSuivant;
-    majBoutonsHaut(); $('fo-ui').classList.toggle('discret', R.discret);
+    $('fo-ui').classList.toggle('discret', R.discret);
     addEventListener('keydown', clavier);
     addEventListener('pointerdown', reveil, { capture: true, passive: true });
     addEventListener('pointermove', (e) => { if (e.pointerType === 'mouse') reveil(); }, { passive: true });
@@ -522,7 +433,6 @@
       SOCLE.retour.ajouter(() => {
         if (fermerPanneau()) return true;
         if (regie && $('fo-regie') && !$('fo-regie').classList.contains('fo-cache')) { $('fo-regie').classList.add('fo-cache'); essayer(() => regie.activer(false)); return true; }
-        if (scene && fermerAccueil()) return true;
         if (V.on) { arreterVoyage(); return true; }
         return false;
       });
@@ -531,16 +441,17 @@
     if (moteurPret()) {
       const dep = id && sceneDe(id) ? id : 'europe';
       if (q.get('ambiance') && NOMS_AMB[q.get('ambiance')]) R.ambiance = q.get('ambiance');
-      scene = sceneDe(dep); creerInst(dep, q.get('vue') || undefined); majMedaillon(); construireDock(); mode = ''; changerMode(q.get('mode') || 'regarder', !q.get('mode') && (innerHeight > innerWidth || basse()));
+      scene = sceneDe(dep); creerInst(dep, q.get('vue') || undefined); mode = ''; changerMode(q.get('mode') || 'regarder');
     }
-    if (!(id && sceneDe(id))) ouvrirAccueil(); else fermerAccueil();
     if (q.get('voyage')) lancerVoyage();
     if (q.get('atlas') && FOU.fiches) FOU.fiches.atlas(); if (q.get('fiche') && FOU.fiches) FOU.fiches.fiche(q.get('fiche'));
     const voile = $('fo-voile'); requestAnimationFrame(() => { voile.style.opacity = '0'; setTimeout(() => voile.classList.remove('boot'), 1700); });
   }
 
   FOU.IF = {
-    toast, legende, panneau, fermerPanneau, ouvrirScene, sceneDisponible, ouvrirAccueil, fermerAccueil, changerMode, lancerVoyage, arreterVoyage, ouvrirReglages, ouvrirAPropos, ouvrirRegie, ouvrirJournal,
+    toast, legende, panneau, fermerPanneau, ouvrirScene, sceneDisponible, changerMode, lancerVoyage, arreterVoyage, voyageSuivant, ouvrirAPropos, ouvrirRegie, ouvrirJournal, ouvrirFiche,
+    ICONES, OUTILS, NOMS_VUES, NOMS_AMB, outil, maFourmi, experiences, lancerExperience, regler, temps, zoomer, recentrer, photo, basculerSon,
+    get experience() { return xp ? xp.id : ''; },
     get inst() { return inst; }, get scene() { return scene; }, get mode() { return mode; }, get scenes() { return SCENES.slice(); }, get voyage() { return V.on; }, get reglages() { return Object.assign({}, R); }, journal: JOURNAL,
   };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', demarrer); else setTimeout(demarrer, 0);

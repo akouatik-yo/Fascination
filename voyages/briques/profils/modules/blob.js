@@ -41,12 +41,13 @@
       const BL = window.BL; if (!BL) return;
       releve(S, lireIci);
       S.stock(CLE, () => releve(S, lireIci));
-      S.touche('[data-o="sel"]', () => S.vu('sel'));
-      S.touche('[data-o="ciseaux"]', () => S.vu('ciseaux'));
+      S.touche('[data-mn="sel"]', () => S.vu('sel'));
+      S.touche('[data-mn="ciseaux"]', () => S.vu('ciseaux'));
+      S.touche('[data-mn="dessine"]', () => S.vu('dessine'));
       const parfums = new Set(); let but = '', partie = null, rails = 0;
       /* la bête a déjà des choses dans le ventre à l'ouverture : seul compte ce qu'on lui tend */
       S.touche('.bl-choses button', () => S.vu('objet'));
-      S.touche('[aria-label="Qu’il recrache !"]', () => { const s = BL.coquille && BL.coquille.s(); if (s && s.v && s.v.objets().some((o) => o.actif && o.avale > 0.3)) S.medaille('indigestion'); });
+      S.touche('[data-mn="cracher"]', () => { const s = BL.coquille && BL.coquille.s(); if (s && s.v && s.v.objets().some((o) => o.actif && o.avale > 0.3)) S.medaille('indigestion'); });
       S.chaque(1000, () => {
         const C = BL.coquille; if (!C || !C.scene) return;
         const sc = C.scene(); if (!sc) return;
@@ -57,7 +58,6 @@
         if (sc === 'labyrinthe') {
           const h = [...document.querySelectorAll('.bl-mot')].map((e) => e.textContent).join(' ');
           if (/trouvé en /.test(h)) S.vu('trouve');
-          for (const b of document.querySelectorAll('button.oui')) if (/Dessine le tien/.test((b.textContent || '') + (b.getAttribute('aria-label') || '') + b.title)) S.vu('dessine');
         }
         if (sc === 'rails' && ++rails >= 120) S.medaille('urbaniste');
         const j = sc === 'saint-flocon' && BL.partie && BL.partie.j;

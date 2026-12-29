@@ -8,7 +8,9 @@
 .mn.mn-grand{--mn-col:82px;--mn-th:56px;--mn-bh:64px;--mn-r:56px;--mn-ic:28px;--mn-txt:14.5px}
 .mn *{box-sizing:border-box}
 .mn [hidden]{display:none!important}
-.mn :where(button){all:unset;box-sizing:border-box;cursor:pointer;touch-action:manipulation;color:inherit;font:inherit}
+/* un bouton qu'un module pose dans une feuille : remise à plat de poids nul, ses propres styles passent toujours devant */
+:where(.mn .mn-corps button){background:none;border:0;padding:0;margin:0;text-align:inherit;cursor:pointer;color:inherit;font:inherit;touch-action:manipulation}
+.mn :where(button:not(.mn-corps button)){all:unset;box-sizing:border-box;cursor:pointer;touch-action:manipulation;color:inherit;font:inherit}
 /* nos propres boutons : les règles globales d'un module (button:hover, button.on…) ne les repeignent pas ; le contenu posé dans une feuille garde ses styles */
 .mn.mn :where(button.mn-rond,button.mn-b,button.mn-croix,button.mn-option,button.mn-gros,button.mn-jeter){all:unset;box-sizing:border-box;cursor:pointer;touch-action:manipulation;color:inherit;font:inherit}
 .mn button:focus-visible{outline:2px solid var(--mn-accent);outline-offset:1px}

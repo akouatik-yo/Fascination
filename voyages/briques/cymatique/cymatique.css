@@ -215,3 +215,19 @@ body.cy .au-temoins { left: 72px; transform: none; }
 /* Flou des commandes retiré : il coûtait jusqu'à 10 images par seconde au-dessus d'une image animée (fond un peu plus opaque à la place). */
 *{backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
 .ecrin{--e-verre:rgba(20,16,12,.87)}
+
+/* les menus communs (../menu) : le pupitre leur laisse les deux coins et s'écarte quand ils sont ouverts */
+.cy-pupitre{left:var(--mn-gauche,0px);right:var(--mn-droite,0px);bottom:var(--mn-bas,0px);padding-left:66px;padding-right:8px}
+.cy-bandeau{padding-left:64px;padding-right:64px;top:var(--mn-haut,0px)}
+.voy-barre{margin-bottom:var(--mn-bas,0px)}
+.cy-carnet{padding-top:var(--mn-haut,0px);padding-bottom:max(62px,var(--mn-bas,0px));padding-left:var(--mn-gauche,0px);padding-right:var(--mn-droite,0px)}
+.cy-carnet>header{padding-right:64px}
+.cy-cache .cy-ui,.cy-cache .cy-puce,.cy-cache .voy-barre,.cy-cache .cy-tuile-zone{visibility:hidden}
+@media (orientation:portrait) and (max-width:600px){.cy-pupitre{padding-left:8px;padding-bottom:64px}}
+@media (orientation:landscape) and (max-height:500px){
+  .cy-pupitre{grid-template-columns:auto minmax(180px,1fr);grid-template-areas:"lecture molette"}
+}
+.cy-du-banc .cy-pre{display:flex;flex-direction:column;align-items:flex-start;text-align:left;color:inherit}
+.cy-du-banc .cy-pre strong,.cy-du-banc .cy-pre small{display:block}
+.cy-du-banc .cy-bouton,.cy-du-banc .cy-pre{cursor:pointer;color:var(--cy-encre)}
+.cy-du-banc h3{width:100%;margin:14px 0 4px;font:700 12px var(--v-sans,system-ui);letter-spacing:.08em;text-transform:uppercase;color:var(--cy-or)}

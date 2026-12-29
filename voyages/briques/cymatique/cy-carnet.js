@@ -85,8 +85,7 @@
     bouton.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true">' + ICONE_CARNET + '</svg><i></i>';
     const anneau = el('div', 'cy-anneau'); anneau.innerHTML = '<svg viewBox="0 0 44 44" aria-hidden="true"><circle cx="22" cy="22" r="19"/></svg>';
     const vue = el('section', 'cy-carnet'); vue.hidden = true; vue.setAttribute('role', 'dialog'); vue.setAttribute('aria-label', 'Carnet d’empreintes');
-    racine.append(bouton, anneau, vue);
-    bouton.onclick = () => ouvrir();
+    racine.append(anneau, vue);                 // le carnet s'ouvre depuis les menus (cy-menu.js)
 
     async function compter() {
       if (!coffre) return;

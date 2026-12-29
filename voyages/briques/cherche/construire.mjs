@@ -97,11 +97,12 @@ function assembler() {
   const donnees = '/* Fabriqué par construire.mjs d\'après tableaux/*.json : ne pas modifier à la main. */\nwindow.CT_DONNEES = ' + JSON.stringify({ tableaux }) + ';\n';
   fs.writeFileSync(chemin('ct-donnees.js'), donnees);
 
-  const scripts = ['ct-noyau.js', 'ct-camera.js', 'ct-donnees.js', '../son/moteur-son.js', 'ct-son.js', 'ct-tableau.js', 'ct-livre.js', 'ct-demarrage.js'];
-  const feuilles = ['ct.css'];
+  const scripts = ['../socle/exporter.js', '../menu/mn-icones.js', '../menu/menu.js', '../menu/mn-plan.js', '../menu/plan/cherche.js', '../manette/manette.js', 'ct-noyau.js', 'ct-camera.js', 'ct-donnees.js', '../son/moteur-son.js', 'ct-son.js', 'ct-tableau.js', 'ct-livre.js', 'ct-demarrage.js'];
+  const feuilles = ['../menu/menu.css', '../menu/mn-plan.css', '../manette/manette.css', 'ct.css'];
+  const apres = ['ct-menu.js']; /* les menus communs viennent après la mise en route */
   const INTERDITS = new RegExp('\\b(' + ['cla' + 'ude', 'anthro' + 'pic', 'op' + 'us', 'son' + 'net', 'hai' + 'ku', 'g' + 'pt', 'chatg' + 'pt', 'open' + 'ai', 'co' + 'dex', 'gem' + 'ini', 'co' + 'pilot', 'mid' + 'journey', 'dall-e', 'yo' + 'ann', 'ku' + 'rt'].join('|') + ')\\b', 'i');
   const RESEAU = /(?:src|href)\s*=\s*["'](?:https?:)?\/\/|@import|url\(\s*["']?(?:https?:)?\/\/|\bfetch\s*\(|XMLHttpRequest|new\s+WebSocket|importScripts\s*\(\s*["']http|\bimport\s*\(|navigator\.sendBeacon/;
-  for (const f of [...scripts, ...feuilles]) {
+  for (const f of [...scripts, ...apres, ...feuilles]) {
     const s = lire(f);
     if (f.endsWith('.js')) { try { new Script(s, { filename: f }); } catch (e) { fautes.push(f + ' : ' + e.message); } }
     const m = s.match(INTERDITS); if (m) fautes.push(f + ' : mot interdit « ' + m[0] + ' »');
@@ -113,8 +114,8 @@ function assembler() {
 
   const tete = '<!doctype html>\n<html lang="fr">\n<head>\n<meta charset="utf-8">\n<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">\n<meta name="theme-color" content="#160d08">\n<title>Cherche et trouve</title>\n';
   const corps = '<main id="livre" hidden></main>\n<section id="tableau" hidden></section>\n<div class="couche-portrait">Couche l’écran : le livre ne s’ouvre qu’à l’italienne.</div>\n';
-  const fin = '<script>\'use strict\'; CT.demarrer();</script>\n</body>\n</html>\n';
-  fs.writeFileSync(chemin('index.html'), tete + feuilles.map((f) => `<link rel="stylesheet" href="${f}">`).join('\n') + '\n</head>\n<body>\n' + corps + scripts.map((f) => `<script src="${f}"></script>`).join('\n') + '\n' + fin);
+  const lancer = '<script>\'use strict\'; CT.demarrer();</script>\n', clore = '</body>\n</html>\n';
+  fs.writeFileSync(chemin('index.html'), tete + feuilles.map((f) => `<link rel="stylesheet" href="${f}">`).join('\n') + '\n</head>\n<body>\n' + corps + scripts.map((f) => `<script src="${f}"></script>`).join('\n') + '\n' + lancer + apres.map((f) => `<script src="${f}"></script>\n`).join('') + clore);
 
   /* le fichier unique : polices et vignettes incorporées, chaque grande image rangée dans un bloc de texte lu seulement à l'ouverture de son tableau */
   const b64 = (f) => fs.readFileSync(chemin(f)).toString('base64');
@@ -128,7 +129,7 @@ function assembler() {
   const autonomes = tableaux.map((t, i) => Object.assign({}, t, { img: 'bloc:ct-img-' + i, vig: 'data:image/webp;base64,' + b64(t.vig) }, t.mini ? { mini: 'data:image/webp;base64,' + b64(t.mini) } : {}));
   const css = feuilles.map((f) => lire(f).replace(/url\(\s*["']?(?!data:)([^"')]+)["']?\s*\)/g, (tout, u) => { const c = path.join(ICI, path.dirname(f), u); return fs.existsSync(c) ? 'url(data:font/woff2;base64,' + fs.readFileSync(c).toString('base64') + ')' : tout; })).join('\n');
   const js = scripts.map((f) => '<script>\n' + (f === 'ct-donnees.js' ? 'window.CT_DONNEES = ' + JSON.stringify({ tableaux: autonomes }) + ';' : lire(f)).replace(/<\/script/gi, '<\\/script') + '\n</script>').join('\n');
-  fs.writeFileSync(chemin('cherche-autonome.html'), tete + '<style>\n' + css + '\n</style>\n</head>\n<body>\n' + corps + blocs + '\n' + js + '\n' + fin);
+  fs.writeFileSync(chemin('cherche-autonome.html'), tete + '<style>\n' + css + '\n</style>\n</head>\n<body>\n' + corps + blocs + '\n' + js + '\n' + lancer + apres.map((f) => '<script>\n' + lire(f).replace(/<\/script/gi, '<\\/script') + '\n</script>\n').join('') + clore);
 
   const poids = (f) => fs.statSync(chemin(f)).size;
   const d = tableaux.reduce((n, t) => n + t.devinettes.length, 0);

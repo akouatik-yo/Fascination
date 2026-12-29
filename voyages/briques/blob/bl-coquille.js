@@ -1,7 +1,7 @@
-/* Le Blob · la coquille : une toile, des scènes, les outils à gauche, la bascule et les réglages à droite.
+/* Le Blob · la coquille : une toile, des scènes, les outils à gauche, les menus communs par-dessus (bl-menu.js).
  * Une scène : BL.scenes.push({ id, nom, court?, phrase, outils:[ids], ouvrir(hote) → s }) ; s = { pas(dt), dessiner(), pret?(), v? (vivarium), geste?(outil, etat), boutons?:[{ nom, icone, f, oui?, si? }], fermer() }.
  * hote = { toile, vivarium(options), son(nom, options), message(texte, secondes), panneau(element|null), actualiser(), couleur(), outil(id?), reglages, scene(id) }.
- * Si s.v existe, la coquille s'occupe de la bascule, de la couleur, de la vitesse, de la pause et des outils. */
+ * Si s.v existe, la coquille tient la bascule, la couleur, la vitesse, la pause et les outils ; bl-menu.js les présente. */
 (function (g) {
   'use strict';
   const BL = g.BL = g.BL || {}; BL.scenes = BL.scenes || [];
@@ -26,24 +26,21 @@
     son: ico('<path d="M4.5 9.5h3.2L12 5.5v13l-4.3-4H4.5zM15 9c1.5 1.7 1.5 4.3 0 6M17.5 6.7c2.8 3 2.8 7.6 0 10.6"/>'), muet: ico('<path d="M4.5 9.5h3.2L12 5.5v13l-4.3-4H4.5zM15.5 9.5l5 5M20.5 9.5l-5 5"/>'),
     recommencer: ico('<path d="M5 12a7 7 0 1 1 2.2 5.1M5 18.5v-4.2h4.2"/>'), fermer: ico('<path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/>'),
   }, BL.icones);
-  /* les deux portraits de la bascule */
-  const GEL = '<svg viewBox="0 0 56 40" aria-hidden="true"><defs><radialGradient id="blg" cx=".4" cy=".3" r=".85"><stop offset="0" stop-color="#ffc2d8"/><stop offset=".35" stop-color="var(--gel,#ee2d70)"/><stop offset="1" stop-color="#7a0b35"/></radialGradient></defs><ellipse cx="29" cy="34" rx="22" ry="3.5" fill="#0006"/><path d="M7 31C5 19 14 6 27 6c8 0 11 4 15 7 6 4 9 11 8 18-1 3-3 3-5 3H11c-2 0-3.5 0-4-3z" fill="url(#blg)"/><path d="M15 17c2-4 5-6.5 9-7l1.5 3.5c-4 .5-6 2.5-7.5 5.5zM28.5 10.2l4 1-1 2.8-3.2-.6z" fill="#fff" opacity=".85"/><circle cx="35" cy="25" r="2" fill="#fff" opacity=".45"/><circle cx="22" cy="27" r="1.3" fill="#fff" opacity=".5"/></svg>';
-  const VRAI = '<svg viewBox="0 0 56 40" aria-hidden="true"><path d="M5 23c-2-9 4-17 14-19 12-2.5 27 1 31 10 3 7-1 10-6 11 2 4-3 9-8 8-3-.6-3-4-7-3-3 .8-4 5-10 5C11 35 6.5 30 5 23z" fill="#d9ae17"/><path d="M21 24c4 0 7 2 9 0s-1-6 3-7 9 2 8 6-7 3-10 5-10 2-10-4zM13 13c2-3 7-3 8 0s-4 5-7 4-2-2-1-4z" fill="#3a2414"/><g fill="none" stroke="#ffe45c" stroke-linecap="round"><path d="M27 34C27 25 24 20 28 5" stroke-width="2.6"/><path d="M27 21C19 20 13 19 8 24M27 18C34 14 40 13 48 17M26 26c-5 0-9 3-12 7M27.5 12C23 9 19 8 14 9M28 11c4-3 8-4 12-3" stroke-width="1.6"/></g></svg>';
   const OUTILS = { main: ['La main', 'Malaxe, tire, étire. Il n’a pas d’os, tu ne risques rien.', 'Glisse pour te promener sur le bois.'], avoine: ['L’avoine', 'Pose un flocon. Il n’a pas de nez, mais il le saura.'], sel: ['Le sel', 'Trace une ligne : il a horreur de ça.'], lampe: ['La lampe', 'Il fuit la lumière, comme toi le dimanche matin.'], ciseaux: ['Les ciseaux', 'Coupe-le en deux : chaque moitié se croira l’original.'], gomme: ['La gomme', 'Efface un bout de blob, ou une bêtise.'] };
   const CLE = 'voyages-blob';
 
   BL.demarrer = function (o = {}) {
     const reg = Object.assign({ couleur: 'framboise', aspect: 'gelatine' }, (() => { try { return JSON.parse(localStorage.getItem(CLE)) || {}; } catch (e) { return {}; } })()); const garder = () => { try { localStorage.setItem(CLE, JSON.stringify({ couleur: reg.couleur })); } catch (e) { /* mémoire fermée */ } }; reg.aspect = o.aspect || 'gelatine';
-    const rac = el('div', 'bl'), toile = el('canvas', 'bl-toile'), gauche = el('div', 'bl-outils'), droite = el('div', 'bl-droite'), basc = el('button', 'bl-bascule'), pile = el('div', 'bl-pile'), bas = el('nav', 'bl-scenes'), mot = el('div', 'bl-mot'), pan = el('div', 'bl-panneau'), rideau = el('div', 'bl-rideau'), titre = el('div', 'bl-titre');
-    rideau.innerHTML = '<i></i><b>Le Blob</b><span></span>'; pan.hidden = true; mot.setAttribute('role', 'status'); basc.type = 'button'; basc.innerHTML = `<span class="g">${GEL}<em>Gélatine</em></span><span class="v">${VRAI}<em>Vrai blob</em></span>`;
-    droite.append(basc, pile); rac.append(toile, titre, gauche, droite, bas, mot, pan, rideau); document.body.append(rac); let H = {};
+    const rac = el('div', 'bl'), toile = el('canvas', 'bl-toile'), mot = el('div', 'bl-mot'), rideau = el('div', 'bl-rideau'), titre = el('div', 'bl-titre');
+    rideau.innerHTML = '<i></i><b>Le Blob</b><span></span>'; mot.setAttribute('role', 'status');
+    rac.append(toile, titre, mot, rideau); document.body.append(rac); let H = {};
     const son = BL.son ? BL.son() : { jouer() {}, allumer() { return Promise.resolve(); }, actif: () => false }; H.son = (n, p) => son.jouer(n, p);
     let scene = null, s = null, outil = 'main', dernier = performance.now(), finMot = 0, Q = null;
     /* écran éteint, application en arrière-plan : la gelée et le vrai vivent en tampons bruts que rien ne recrée ; on rouvre la page sur la même scène */
-    if (g.SOCLE) g.SOCLE.gardeGL(toile, { restaure: () => { const q = bas.querySelector('.ici'); location.replace(location.pathname + (q ? '?scene=' + q.dataset.s : '')); if (location.search === (q ? '?scene=' + q.dataset.s : '')) location.reload(); } });
-    const bouton = (nom, icone, f, cl) => { const b = el('button', 'bl-b' + (cl ? ' ' + cl : '')); b.type = 'button'; b.title = nom; b.setAttribute('aria-label', nom); b.innerHTML = BL.icones[icone] || icone; b.onclick = (e) => { son.jouer('clic', { gain: 0.2 }); f(e, b); }; return b; };
+    if (g.SOCLE) g.SOCLE.gardeGL(toile, { restaure: () => { const q = scene && scene.id; location.replace(location.pathname + (q ? '?scene=' + q : '')); if (location.search === (q ? '?scene=' + q : '')) location.reload(); } });
     H.message = (t, sec) => { clearTimeout(finMot); mot.textContent = t || ''; mot.classList.toggle('la', !!t); if (t) finMot = setTimeout(() => mot.classList.remove('la'), (sec || 2.2 + t.length * 0.055) * 1000); };
-    H.panneau = (e) => { pan.replaceChildren(); pan.hidden = !e; if (e) { pan.append(bouton('Fermer', 'fermer', () => H.panneau(null), 'bl-x'), e); } };
+    H.panneau = () => {}; /* remplacé par bl-menu.js : les panneaux des scènes sont des feuilles */
+    let change = () => {};
     H.toile = toile; H.reglages = reg; H.couleur = () => reg.couleur; H.scene = (id) => aller(id);
     H.vivarium = (opt) => { const v = BL.vivarium(toile, Object.assign({ aspect: reg.aspect, couleur: reg.couleur }, opt)); qualite(v); return v; };
     const v = () => s && s.v;
@@ -55,37 +52,32 @@
     H.qualite = () => niveau;
 
     /* outils */
-    const choisir = (id, dire) => { outil = id; const w = v(); if (w) w.outil = id; for (const b of gauche.children) b.classList.toggle('oui', b.dataset.o === id); if (dire) { const t = OUTILS[id]; H.message(id === 'main' && w && w.aspect() === 'vrai' ? t[2] : t[1]); } };
+    const choisir = (id, dire) => { outil = id; const w = v(); if (w) w.outil = id; if (dire) { const t = OUTILS[id]; H.message(id === 'main' && w && w.aspect() === 'vrai' ? t[2] : t[1]); } change(); };
     H.outil = (id) => { if (id) choisir(id); return outil; };
-    const outils = () => { gauche.replaceChildren(); const l = (scene && scene.outils) || []; for (const id of l) { const b = bouton(OUTILS[id][0], id, () => choisir(id, true)); b.dataset.o = id; gauche.append(b); } choisir(l.includes(outil) ? outil : l[0] || 'main'); };
-    /* réglages à droite */
-    const VIT = [[0.35, 'lent', 'Au ralenti'], [1, 'normal', 'À son allure'], [2.6, 'vif', 'Pressé']]; let iv = 1;
-    const actualiser = H.actualiser = () => { pile.replaceChildren(); const w = v(); basc.hidden = !w; rac.classList.toggle('vrai', !!w && w.aspect() === 'vrai'); const c = BL.GELS && BL.GELS[reg.couleur]; if (c) rac.style.setProperty('--gel', c.pastille);
-      basc.setAttribute('aria-label', w && w.aspect() === 'vrai' ? 'Repasser en gélatine' : 'Voir le vrai blob');
-      for (const b of (s && s.boutons) || []) { if (b.si && !b.si()) continue; const q = bouton(b.nom, b.icone, b.f); if (b.oui && b.oui()) q.classList.add('oui'); pile.append(q); }
-      if (w) { if (w.aspect() !== 'vrai') pile.append(bouton('La couleur de la gelée', 'couleur', couleurs, 'goutte')); pile.append(bouton('Vitesse : ' + VIT[iv][2].toLowerCase(), VIT[iv][1], () => { iv = (iv + 1) % 3; w.vitesse = VIT[iv][0]; H.message(['Au ralenti : on voit tout.', 'À son allure… accélérée quand même.', 'Pressé : il a senti l’avoine.'][iv]); actualiser(); }), bouton(w.pause ? 'Reprendre' : 'Pause', w.pause ? 'lecture' : 'pause', () => { w.pause = !w.pause; if (w.gelee() && w.aspect() !== 'vrai') w.gelee().marche(!w.pause); actualiser(); })); }
-      pile.append(bouton(son.actif() ? 'Couper le son' : 'Mettre le son', son.actif() ? 'son' : 'muet', () => { son.allumer(!son.actif()).then(actualiser); actualiser(); })); };
-    const couleurs = () => { const d = el('div', 'bl-couleurs'); for (const [k, q] of Object.entries(BL.GELS)) { const b = el('button', k === reg.couleur ? 'oui' : ''); b.type = 'button'; b.style.setProperty('--c', q.pastille); b.innerHTML = '<i></i>' + q.nom.replace(/ (\S)$/, '\u00a0$1'); b.onclick = () => { reg.couleur = k; garder(); if (v()) v().couleur = k; son.jouer('bloup'); H.panneau(null); actualiser(); }; d.append(b); } H.panneau(d); };
-    basc.onclick = () => { const w = v(); if (!w) return; H.panneau(null); const n = w.aspect() === 'vrai' ? 'gelatine' : 'vrai'; w.aspect(n); reg.aspect = n; son.jouer(n === 'vrai' ? 'splosh' : 'leve', { gain: 0.8 }); H.message(n === 'vrai' ? 'Le vrai : un millimètre d’épaisseur, zéro cinéma.' : 'La gélatine : comme on l’imagine, et comme il se rêve.'); actualiser(); choisir(outil); };
+    const outils = () => { const l = (scene && scene.outils) || []; choisir(l.includes(outil) ? outil : l[0] || 'main'); };
+    const VIT = [0.35, 1, 2.6]; let iv = 1;
+    const actualiser = H.actualiser = () => { const w = v(); rac.classList.toggle('vrai', !!w && w.aspect() === 'vrai'); const c = BL.GELS && BL.GELS[reg.couleur]; if (c) rac.style.setProperty('--gel', c.pastille); change(); };
+    const couleur = (k) => { reg.couleur = k; garder(); if (v()) v().couleur = k; son.jouer('bloup'); actualiser(); };
+    const bascule = () => { const w = v(); if (!w) return; H.panneau(null); const n = w.aspect() === 'vrai' ? 'gelatine' : 'vrai'; w.aspect(n); reg.aspect = n; son.jouer(n === 'vrai' ? 'splosh' : 'leve', { gain: 0.8 }); H.message(n === 'vrai' ? 'Le vrai : un millimètre d’épaisseur, zéro cinéma.' : 'La gélatine : comme on l’imagine, et comme il se rêve.'); actualiser(); choisir(outil); };
+    const vitesse = (x) => { if (x === undefined) return VIT[iv]; iv = Math.max(0, VIT.indexOf(x)); if (v()) v().vitesse = VIT[iv]; H.message(['Au ralenti : on voit tout.', 'À son allure… accélérée quand même.', 'Pressé : il a senti l’avoine.'][iv]); };
+    const pause = (oui) => { if (oui === undefined) return v() ? !!v().pause : !!(s && s.pause); const w = v(); if (w) { w.pause = oui; if (w.gelee() && w.aspect() !== 'vrai') w.gelee().marche(!oui); } else if (s && 'pause' in s) { s.pause = oui; if (s.stopper) s.stopper(oui); } actualiser(); };
 
     /* scènes */
     const ordre = ['nourrir', 'labyrinthe', 'rails', 'saint-flocon'], liste = () => BL.scenes.slice().sort((a, b) => ordre.indexOf(a.id) - ordre.indexOf(b.id));
-    const fermer = () => { if (s) { try { s.fermer(); } catch (e) { console.error(e); } } s = null; H.panneau(null); pile.replaceChildren(); basc.hidden = true; };
-    let attente = null; const RIDEAU = 520;
-    function aller(id, vite) { const q = liste().find((x) => x.id === id) || liste()[0]; if (!q || attente) return; rideau.classList.add('la'); rideau.querySelector('span').textContent = q.phrase || ''; attente = q; for (const b of bas.children) b.classList.toggle('ici', b.dataset.s === q.id);
-      setTimeout(() => { fermer(); scene = q; dernier = performance.now(); try { s = q.ouvrir(H); if (s.v) { s.v.vitesse = VIT[iv][0]; s.v.outil = outil; } } catch (e) { console.error(e); H.message('Cette scène boude : ' + e.message, 9); } outils(); actualiser(); rac.dataset.scene = q.id; attente = null; leve = true; debut = performance.now(); }, vite ? 0 : RIDEAU); }
-    let leve = false, debut = 0; const barre = () => { bas.replaceChildren(); for (const q of liste()) { if (q.cache) continue; const b = el('button', '', q.court || q.nom); b.type = 'button'; b.dataset.s = q.id; b.onclick = () => { if (scene !== q) aller(q.id); }; bas.append(b); } bas.hidden = bas.children.length < 2; rac.classList.toggle('seule', bas.hidden); };
-    const bouge = () => { touche = performance.now(); rac.classList.remove('calme'); }; let touche = performance.now(); for (const n of ['pointerdown', 'pointermove', 'keydown']) g.addEventListener(n, bouge, { passive: true });
-    toile.addEventListener('pointerdown', () => { if (!pan.hidden) H.panneau(null); }); addEventListener('keydown', (e) => { if (e.key === 'Escape') H.panneau(null); if (e.key === 'b') basc.click(); });
+    const fermer = () => { if (s) { try { s.fermer(); } catch (e) { console.error(e); } } s = null; H.panneau(null); };
+    let attente = null, pret = false, voulu = null; const RIDEAU = 520;
+    function aller(id, vite) { const q = liste().find((x) => x.id === id) || liste()[0]; if (!q) return; if (!pret) { voulu = q.id; return; } if (attente) return; rideau.classList.add('la'); rideau.querySelector('span').textContent = q.phrase || ''; attente = q;
+      setTimeout(() => { fermer(); scene = q; dernier = performance.now(); try { s = q.ouvrir(H); if (s.v) { s.v.vitesse = VIT[iv]; s.v.outil = outil; } } catch (e) { console.error(e); H.message('Cette scène boude : ' + e.message, 9); } outils(); actualiser(); rac.dataset.scene = q.id; attente = null; leve = true; debut = performance.now(); }, vite ? 0 : RIDEAU); }
+    let leve = false, debut = 0;
+    addEventListener('keydown', (e) => { if (e.key === 'b') bascule(); });
 
     const image = (t) => { if (!o.essai) requestAnimationFrame(image); const dt = Math.min(0.12, Math.max(0, (t - dernier) / 1000)); dernier = t; if (document.hidden || !s) return; if (Q && !leve) Q.image(); let ok = false; try { s.pas(dt); ok = s.dessiner(); } catch (e) { if (!image.dit) { image.dit = 1; console.error(e); H.message('Oups : ' + e.message, 9); } }
-      if (leve && (ok !== false || t - debut > 20000)) { leve = false; rideau.classList.remove('la'); const q = scene; titre.textContent = q.nom; titre.classList.add('la'); setTimeout(() => titre.classList.remove('la'), 3200); g.VOYAGES_PREPARE = null; }
-      if (t - touche > 7000) rac.classList.add('calme'); };
+      if (leve && (ok !== false || t - debut > 20000)) { leve = false; rideau.classList.remove('la'); const q = scene; titre.textContent = q.nom; titre.classList.add('la'); setTimeout(() => titre.classList.remove('la'), 3200); g.VOYAGES_PREPARE = null; } };
     /* page cachée ou rouverte : la gelée calculée à part s'arrête, puis reprend où elle en était */
     document.addEventListener('visibilitychange', () => { if (s && s.veille) return s.veille(document.hidden); const w = v(), ge = w && w.gelee(); if (ge) ge.marche(!document.hidden && !w.pause && w.aspect() !== 'vrai'); });
-    H.image = image; barre(); rideau.classList.add('la'); g.VOYAGES_PREPARE = { scene: 'atelier', fait: 0, total: 7 };
+    H.image = image; rideau.classList.add('la'); g.VOYAGES_PREPARE = { scene: 'atelier', fait: 0, total: 7 };
     /* le gros œuvre, une tranche par image, derrière le rideau */
-    const tr = [() => BL.outilToile && BL.outilToile(toile), ...[0, 1, 2, 3].map(() => () => BL.bruitVrai && BL.bruitVrai()), () => BL.planches && BL.planches.email(), () => BL.planches && BL.planches.noyer()], suite = (i) => { if (i < tr.length) { try { tr[i](); } catch (e) { console.error(e); H.message('Cet écran ne sait pas dessiner le blob : ' + e.message, 20); return; } g.VOYAGES_PREPARE = { scene: 'atelier', fait: i + 1, total: 7 }; setTimeout(() => suite(i + 1), 0); return; } ouvrir(); }, ouvrir = () => aller(o.scene || (new URLSearchParams(location.search)).get('scene') || 'nourrir', true); setTimeout(() => suite(0), 30); if (!o.essai) requestAnimationFrame((t) => { dernier = t; image(t); });
-    BL.coquille = { hote: H, aller, scene: () => scene && scene.id, s: () => s, image, choisir, barre }; return BL.coquille;
+    const tr = [() => BL.outilToile && BL.outilToile(toile), ...[0, 1, 2, 3].map(() => () => BL.bruitVrai && BL.bruitVrai()), () => BL.planches && BL.planches.email(), () => BL.planches && BL.planches.noyer()], suite = (i) => { if (i < tr.length) { try { tr[i](); } catch (e) { console.error(e); H.message('Cet écran ne sait pas dessiner le blob : ' + e.message, 20); return; } g.VOYAGES_PREPARE = { scene: 'atelier', fait: i + 1, total: 7 }; setTimeout(() => suite(i + 1), 0); return; } ouvrir(); }, ouvrir = () => { pret = true; aller(voulu || o.scene || (new URLSearchParams(location.search)).get('scene') || 'nourrir', true); }; setTimeout(() => suite(0), 30); if (!o.essai) requestAnimationFrame((t) => { dernier = t; image(t); });
+    BL.coquille = { hote: H, aller, scene: () => scene && scene.id, s: () => s, image, choisir, son, toile, OUTILS, outils: () => (scene && scene.outils) || [], outil: () => outil, couleur, bascule, vitesse, pause, surChange: (f) => { change = f; } }; if (BL.brancherMenus) BL.brancherMenus(); return BL.coquille;
   };
 })(typeof window !== 'undefined' ? window : globalThis);

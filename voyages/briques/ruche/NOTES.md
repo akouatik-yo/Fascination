@@ -120,3 +120,16 @@ Cible : 2 h 20 actif, environ 3 h en laissant tourner. Résultat : actif 2 h 07 
 Bouton du son de la barre : `aria-pressed` dit s’il est allumé (le robot d’essai le coupait et le laissait coupé).
 
 Fluidité (28/12) : flou des menus au-dessus de la scène animée retiré (fond un peu plus opaque) ; rendu inchangé, non mesuré sur tablette depuis.
+
+## Menus communs (ru-menu.js)
+L’accueil (écran « Éclore ») et les informations de jeu (jour, compteur de froid, monnaies, état, panneau à onglets, journal) restent. La barre du bas et le bouton ☰ sont retirés.
+
+| Ancien | Nouveau |
+|---|---|
+| Barre : Journal | rangée du bas (et toujours la bande du journal) |
+| Barre : Carnet | Carnet (gauche) |
+| Barre : Héritages | Héritages (gauche) ; l’onglet reste |
+| Barre : Son | son (haut) |
+| Barre : Réglages, bouton ☰ : sauvegarde, nouvelle partie | Garder |
+| Rosette, onglets | inchangés ; « La ruche » et « Les fleurs » en bas |
+| (nouveau) | pause (haut) |

@@ -352,7 +352,7 @@ function demarrer() {
  addEventListener('pointerdown', geste, { capture: true, passive: true }); addEventListener('keydown', geste, { capture: true, passive: true });
  // scènes d'E : pas d'évènements publiés ; on accompagne les boutons « un moucheron », « un papillon »… (le battement d'ailes de la proie)
  document.addEventListener('click', e => {
-  const b = e.target && e.target.closest ? e.target.closest('#ar-tiroir button') : null;
+  const b = e.target && e.target.closest ? e.target.closest('[data-mn^="geste-"]') : null;
   if (b && S.on && ['hyptiote', 'bolas', 'deinopis'].includes(S.scene) && /moucheron|papillon/i.test(b.textContent)) evenement({ nom: 'arrivee', type: 'papillon' });
  }, true);
  // onglet caché : on suspend le contexte (rien ne sonne dans le vide), on le relance au retour

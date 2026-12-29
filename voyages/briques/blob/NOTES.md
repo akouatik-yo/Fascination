@@ -17,3 +17,17 @@ Une créature, deux aspects (gélatine rêvée, vrai *Physarum*), une bascule. I
 
 ## 28/12 : définition relevée
 Largeurs relevées (éco 1400, normal 1600, beau 1800 px), sans baisse en dessous ; la gélatine elle-même n’est pas touchée. À mesurer.
+
+## Menus communs (bl-menu.js) : ancien → nouveau
+| Ancien | Nouveau |
+|---|---|
+| bascule Gélatine / Vrai blob (en haut à droite) | bas : « Vrai blob » / « Gélatine » |
+| outils à gauche (main, avoine, sel, lampe, ciseaux, gomme) | bas |
+| boutons de scène à droite | bas ; au-delà de neuf, « Plus » |
+| couleur de la gelée | bas : « Parfum » |
+| carnet | menu gauche : « Carnet » |
+| vitesse, pause, son | rangée du haut |
+| pause de Saint-Flocon | pause du haut |
+| barre des scènes | plan (avec le cinéma, ouvert tant que la partie finie est là) |
+| panneau au centre, fermé en touchant la scène | feuille à croix |
+| qualité | Général |

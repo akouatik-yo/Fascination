@@ -23,8 +23,7 @@ BL.cinemaChoix = function (j) {
 
 const CSS = `
 .fl.cine>:not(.cn){display:none!important}
-.bl:has(.cn)>.bl-droite,.bl:has(.cn)>.bl-scenes{visibility:hidden}
-.bl.seance>.bl-outils,.bl.seance>.bl-droite,.bl.seance>.bl-scenes,.bl.seance>.bl-titre,.bl.seance>.bl-mot{visibility:hidden}
+.bl.seance>.bl-titre,.bl.seance>.bl-mot{visibility:hidden}
 .cn{position:absolute;inset:0;pointer-events:auto;overflow:hidden;z-index:9;touch-action:none}
 .cn>div{position:absolute;inset:0;pointer-events:none}
 .cn-teinte{background:radial-gradient(ellipse at 50% 46%,#ffd99a12 40%,#1a0a14a0 100%)}

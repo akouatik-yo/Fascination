@@ -96,7 +96,7 @@ if (erreurs.length) {
   console.warn('AVERTISSEMENTS (assemblage souple) :\n  ' + erreurs.join('\n  '));
 }
 
-let page = page0.replace(/<link rel="stylesheet" href="kaleidoscope.css" \/>/, () => '<style>\n' + lire('kaleidoscope.css') + '\n</style>');
+let page = page0.replace(/<link rel="stylesheet" href="([^"]+\.css)" \/>/g, (_, f) => '<style>\n' + lire(f) + '\n</style>');
 const enLigne = presents.map((f) => `<script>/* ${f} */\n${lire(f).replace(/<\/script/gi, '<\\/script').replace(/<!--/g, '<\\!--')}\n</script>`).join('\n');
 page = page.replace(/ *<script src="[^"]+"( data-facultatif)?><\/script>\n?/g, '').replace('</body>', () => enLigne + '\n</body>');
 if (/<script[^>]+src=/.test(page) || /<link[^>]+stylesheet/.test(page)) { console.error('Assemblage incomplet : une ressource liée reste.'); process.exit(1); }

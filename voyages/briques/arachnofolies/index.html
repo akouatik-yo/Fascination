@@ -7,21 +7,19 @@
 <title>Arachnofolies · le métier de l’araignée</title>
 <link rel="stylesheet" href="../socle/polices.css">
 <link rel="stylesheet" href="ar.css">
+<link rel="stylesheet" href="../menu/menu.css">
+<link rel="stylesheet" href="../menu/mn-plan.css">
+<link rel="stylesheet" href="../manette/manette.css">
 </head>
 <body>
 <div id="ar-scene"></div>
 <div id="ar-voile" class="boot" style="opacity:1"></div>
 <div id="ar-ui">
-  <button id="ar-medaillon" aria-label="Menu d’Arachnofolies"><canvas width="76" height="76" aria-hidden="true"></canvas><span><small>Arachnofolies ⌄</small><b id="ar-nom">Épeire diadème</b><i id="ar-latin">Araneus diadematus</i></span></button>
-  <div id="ar-haut"></div>
   <div id="ar-legende" aria-live="polite"></div>
   <div id="ar-tiroir"></div>
-  <nav id="ar-dock" aria-label="Modes de la scène"></nav>
   <div id="ar-toast" role="status" aria-live="polite"></div>
 </div>
-<div id="ar-voyage" class="ar-cache"><span id="ar-voyage-etat">Voyage</span><button id="ar-voyage-pause">Pause</button><button id="ar-voyage-suivant">Suivant</button><button id="ar-voyage-quitter">Quitter</button></div>
 <div id="ar-titre-voyage" aria-live="polite"></div>
-<div id="ar-accueil" role="dialog" aria-modal="true" aria-labelledby="ar-titre"></div>
 <div id="ar-cache-feuille"></div>
 <section id="ar-feuille" class="ar-feuille" role="dialog" aria-modal="true" aria-labelledby="ar-feuille-titre"><div class="ar-feuille-tete"><h2 id="ar-feuille-titre"></h2><button id="ar-feuille-fermer" class="rond" aria-label="Fermer"></button></div><div class="ar-feuille-corps" id="ar-feuille-corps"></div></section>
 
@@ -29,6 +27,12 @@
 <script src="../socle/veille.js"></script>
 <script src="../socle/retour.js"></script>
 <script src="../socle/exporter.js"></script>
+<script src="../qualite/qualite.js"></script>
+<script src="../menu/mn-icones.js"></script>
+<script src="../menu/menu.js"></script>
+<script src="../menu/mn-plan.js"></script>
+<script src="../menu/plan/arachnofolies.js"></script>
+<script src="../manette/manette.js"></script>
 <script src="../regie/etats.js"></script>
 <script src="../regie/regie.js"></script>
 <script src="../son/sortie.js"></script>
@@ -64,5 +68,6 @@
 <script src="ar-socle.js"></script>
 <script src="ar-interface.js"></script>
 <script src="ar-son.js"></script>
+<script src="ar-menu.js"></script>
 </body>
 </html>

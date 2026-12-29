@@ -186,3 +186,22 @@ Le chantier en 8 étapes (`builder`) construit toujours la toile du plan : `buil
 **Ouverture** : la toile se rejoue par tranches sous le voile (`builder.rebuild(debut, true)` puis `avancerSaut(ms)`) ; `jumpTo` reste immédiat et annule un rejeu en cours.
 
 Paysage de téléphone (hauteur ≤ 480, fin de ar.css) : accueil en un écran (titre + texte sur un rang, cartes en défilement horizontal) ; tiroirs Écouter et Harpe en bande d'une ligne.
+
+## Menus communs (ar-menu.js)
+Accueil, médaillon, boutons du haut, dock et barre du voyage sont retirés. On arrive sur la toile de l’épeire.
+
+| Ancien | Nouveau |
+|---|---|
+| Accueil, mosaïque des scènes, médaillon | Plan |
+| Atlas, bouton « Fiche » | Fiches (gauche) : la fiche de la scène, et de là l’atlas |
+| Voyage, sa barre (pause, suivant, quitter) | Voyage (gauche) ; pause et suivant en haut ; « Arrêter » en bas |
+| Dock : Contempler, Chantier, Écouter, Harpe | rangée du bas |
+| Songe | Plan |
+| Entrer dans la rosée, Suivre, gestes des scènes | rangée du bas |
+| Recadrer | Recentrer (haut) |
+| Chantier : lecture, vitesses | haut (pause, vitesse, reculer, avancer) ; « Premier fil » en bas |
+| Son, Photo, Plein écran | haut |
+| Rosée, Vent, Heure, Masquer les araignées, Interface discrète (« Textes discrets ») | Réglages |
+| Qualité | Général (Images) |
+| Régie, À propos | Expert |
+| Clavier M, R, 1 à 6, I, F | retirés (menus communs) ; A, V, S, P, Échap gardés |

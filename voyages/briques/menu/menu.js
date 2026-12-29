@@ -507,7 +507,11 @@
 
     /* ── retour d'Android et Échap : la bulle, puis la feuille ── */
     const reculerUnCran = () => (racine.classList.contains('mn-cache') ? (cacher(false), true) : fermerBulle() || N.fermerFeuille());
-    if (g.SOCLE && g.SOCLE.retour) g.SOCLE.retour.ajouter(reculerUnCran);
+    /* les menus répondent au retour avant le module, même si celui-ci s'est inscrit après eux */
+    if (g.SOCLE && g.SOCLE.retour) {
+      const R = g.SOCLE.retour, ajouter = R.ajouter; let oter = ajouter(reculerUnCran);
+      R.ajouter = (fn) => { const o = ajouter(fn); oter(); oter = ajouter(reculerUnCran); return o; };
+    }
     const avantRetour = g.voyagesBack;
     if (!(g.SOCLE && g.SOCLE.retour)) g.voyagesBack = () => reculerUnCran() || (typeof avantRetour === 'function' ? avantRetour() === true : false);
     g.addEventListener('keydown', (e) => { if (e.key === 'Escape' && reculerUnCran()) { e.preventDefault(); e.stopImmediatePropagation(); } }, true);

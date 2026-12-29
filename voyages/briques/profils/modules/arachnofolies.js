@@ -18,17 +18,15 @@
     suivre(S) {
       const vus = new Set();
       let harpe = 0;
-      /* le bouton « Fiche » ouvre la feuille de la tisseuse : son titre est son nom, pas « fiche » */
-      S.touche('#ar-dock button', (b) => { if (/Fiche/.test(b.textContent)) S.vu('atlas'); });
+      /* « Fiches » ouvre la feuille de la tisseuse : son titre est son nom, pas « fiche » */
+      S.touche('[data-mn="fiches"]', () => S.vu('atlas'));
       S.chaque(900, () => {
         if (!window.ARI_PRET) return;
         /* ARI est une constante de script : elle n'est pas sur window */
         const A = typeof ARI !== 'undefined' ? ARI : null;
         if (!A) return;
-        const feuille = document.querySelector('#ar-feuille.ouverte #ar-feuille-titre');
+        const feuille = document.querySelector('.mn-feuille h2');
         if (feuille && /atlas|fiche/i.test(feuille.textContent)) S.vu('atlas');
-        const accueil = document.querySelector('#ar-accueil');
-        if (accueil && !accueil.classList.contains('ferme') && !accueil.classList.contains('ar-cache')) return;
         const s = A.scene;
         if (!s) return;
         S.vu(s.id); vus.add(s.id);

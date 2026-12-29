@@ -24,9 +24,8 @@
   };
   const icone = (n) => '<svg viewBox="0 0 24 24" aria-hidden="true">' + ICONES[n] + '</svg>';
 
-  let halo, couche, lunette, haut, dock, feuille, poignee, barreNef, ouvertBas, contour, toastEl;
-  const boutonEspace = {};
-  let feuilleOuverte = null, minuteurRepos = 0, minuteurToast = 0, souhait = null;
+  let halo, couche, lunette, poignee, contour, toastEl;
+    let feuilleOuverte = null, minuteurRepos = 0, minuteurToast = 0, souhait = null;
 
   function el(tag, classe, html) { const e = d.createElement(tag); if (classe) e.className = classe; if (html != null) e.innerHTML = html; return e; }
   function bouton(classe, html, action, nom) {
@@ -63,18 +62,15 @@
     else if (e.recul === 0 && e.espace === 'nef' && KC.recul.cible === 0) KC.regler({ espace: 'tube' });
   }
 
-  // ---------- feuilles ----------
-  function fermerFeuille() { if (!feuilleOuverte) return false; feuilleOuverte = null; feuille.classList.remove('on'); reveiller(); return true; }
+  // ---------- feuilles : celles des menus (kc-menu.js les montre) ----------
+  function fermerFeuille() { if (!feuilleOuverte) return false; const n = feuilleOuverte; feuilleOuverte = null; if (KC.fermeFeuille) KC.fermeFeuille(n); reveiller(); return true; }
   function ouvrirFeuille(nom, titre, remplir) {
     if (feuilleOuverte === nom) return fermerFeuille();
-    feuilleOuverte = nom;
-    feuille.textContent = '';
-    const tete = el('div', 'kc-tete', '<h2>' + titre + '</h2>');
-    tete.appendChild(bouton('kc-rond', icone('fermer'), fermerFeuille, 'Fermer'));
+    fermerFeuille();
     const corps = el('div', 'kc-corps');
-    feuille.append(tete, corps);
     remplir(corps);
-    feuille.classList.add('on');
+    feuilleOuverte = nom;
+    if (KC.surFeuille) KC.surFeuille(nom, titre, corps, () => { feuilleOuverte = null; });
     reveiller();
   }
   function rangee(parent, titre) {
@@ -159,34 +155,13 @@
     });
   }
   function garder() {
-    KC.capturer((toile) => {
+    return new Promise((fini) => KC.capturer((toile) => {
       const v = d.createElement('canvas'); v.width = v.height = 128;
       const c = Math.min(toile.width, toile.height);
       v.getContext('2d').drawImage(toile, (toile.width - c) / 2, (toile.height - c) / 2, c, c, 0, 0, 128, 128);
-      KC.sauvegarde.garder(v.toDataURL('image/jpeg', 0.75)).then((id) => { toast(id ? 'Composition gardée.' : 'Sauvegarde indisponible ici.'); if (feuilleOuverte === 'plus') { fermerFeuille(); ouvrirPlus(); } });
-    });
+      KC.sauvegarde.garder(v.toDataURL('image/jpeg', 0.75)).then((id) => { toast(id ? 'Composition gardée.' : 'Sauvegarde indisponible ici.'); fini(id); });
+    }));
   }
-  const ouvrirPlus = () => ouvrirFeuille('plus', 'Mes compositions', (c) => {
-    const r = rangee(c);
-    r.appendChild(bouton('kc-choix', '<b>Garder celle-ci</b>', garder));
-    r.appendChild(bouton('kc-choix', '<b>Exporter</b>', () => KC.sauvegarde.exporter()));
-    const fichier = el('input'); fichier.type = 'file'; fichier.accept = '.json,application/json'; fichier.hidden = true;
-    fichier.addEventListener('change', () => { const f = fichier.files[0]; if (f) KC.sauvegarde.importer(f).then(() => { toast('Importé.'); fermerFeuille(); ouvrirPlus(); }, (e) => toast(e.message)); });
-    r.appendChild(bouton('kc-choix', '<b>Importer</b>', () => fichier.click()));
-    c.appendChild(fichier);
-    const liste = el('div', 'kc-liste'); c.appendChild(liste);
-    KC.sauvegarde.liste().then((l) => {
-      if (!l.length) { liste.appendChild(el('p', null, 'Rien pour l’instant. Garde une image qui te plaît : tu la retrouveras ici.')); return; }
-      for (const x of l) {
-        const ligne = el('div', 'kc-ligne');
-        const b = bouton('kc-compo', '<span></span>', () => KC.sauvegarde.charger(x.id).then((ok) => { if (ok) { fermerFeuille(); aller('tube'); } else toast('Composition illisible.'); }));
-        if (x.vignette && /^data:image\//.test(x.vignette)) { const i = el('img'); i.alt = ''; i.src = x.vignette; b.prepend(i); }
-        b.querySelector('span').textContent = x.nom;
-        ligne.append(b, bouton('kc-rond', icone('fermer'), () => KC.sauvegarde.supprimer(x.id).then(() => ligne.remove()), 'Supprimer'));
-        liste.appendChild(ligne);
-      }
-    });
-  });
 
   const aide = (c) => {
     c.appendChild(el('div', 'kc-texte',
@@ -290,7 +265,6 @@
     }
     dernierTap = { t, x: p.x, y: p.y };
     attenteTap = setTimeout(() => {
-      if (feuilleOuverte) { fermerFeuille(); return; }
       reveiller();
       if (!transmettre(geste('tap', p)) && !moduleEspace()) secouerEn(p.x, p.y);
     }, 260);
@@ -396,43 +370,12 @@
     }
     lunette = el('div', 'kc-lunette'); lunette.appendChild(el('i'));
 
-    haut = el('header', 'kc-haut kc-chrome');
-    const nav = el('nav', 'kc-espaces');
-    for (const [id, nom] of [['tube', 'Tube'], ['nef', 'Nef'], ['lanterne', 'Lanterne'], ['nuit', 'Nuit'], ['bain', 'Bain'], ['neon', 'Néon']]) {
-      const b = bouton('', nom, () => {
-        if (id === 'nuit') ouvrirFeuille('nuit', 'La Nuit', nuit);
-        else if (id === 'lanterne' && !KC.lumiere) toast('La lanterne arrive bientôt.');
-        else aller(id);
-      });
-      if ((id === 'neon' && !KC.neon) || (id === 'bain' && !KC.bain)) continue;
-      boutonEspace[id] = b; nav.appendChild(b);
-    }
-    const outils = el('div', 'kc-outils');
-    const son = bouton('kc-rond', icone(KC.son.muet ? 'muet' : 'son'), () => { const m = KC.son.basculer(); son.innerHTML = icone(m ? 'muet' : 'son'); son.setAttribute('aria-pressed', !m); }, 'Son ou silence');
-    son.setAttribute('aria-pressed', !KC.son.muet);   // dit si le son est allumé
-    const fond = bouton('kc-rond', icone('jour'), () => { KC.regler({ fond: KC.etat.fond === 'noir' ? 'jour' : 'noir' }); fond.innerHTML = icone(KC.etat.fond === 'noir' ? 'jour' : 'nuit'); }, 'Fond noir ou lumière du jour');
-    outils.append(son, fond, bouton('kc-rond', icone('photo'), photographier, 'Photographier'), bouton('kc-rond', icone('aide'), () => ouvrirFeuille('aide', 'Gestes et crédits', aide), 'Aide et crédits'));
-    haut.append(nav, outils);
-
-    dock = el('footer', 'kc-dock kc-chrome');
-    const outil = (ic, nom, action) => { const b = bouton('', icone(ic) + '<span>' + nom + '</span>', action); dock.appendChild(b); return b; };
-    outil('verre', 'Verrerie', () => ouvrirFeuille('verre', 'La verrerie', verrerie));
-    outil('miroirs', 'Miroirs', () => ouvrirFeuille('miroirs', 'Les miroirs', miroirs));
-    outil('ouvrir', 'Ouvrir', basculerOuvert);
-    const prom = outil('promenade', 'Promenade', () => { KC.regler({ promenade: !KC.etat.promenade }); prom.classList.toggle('actif', KC.etat.promenade); });
-    prom.classList.toggle('actif', KC.etat.promenade);
-    if (KC.orgue) outil('orgue', 'Orgue', () => { fermerFeuille(); if (KC.orgue.ouvert) KC.orgue.fermer(); else KC.orgue.ouvrir(); });
-    outil('plus', 'Garder', ouvrirPlus);
-
     poignee = bouton('kc-poignee kc-chrome', '<i></i><span>Reculer</span>', () => {}, 'Poignée de cuivre : tirer pour reculer vers la cathédrale');
-    feuille = el('section', 'kc-feuille');
-    barreNef = el('div', 'kc-barre kc-chrome');
-    ouvertBas = el('div', 'kc-barre kc-chrome');
     contour = d.createElementNS(NS, 'svg'); contour.setAttribute('class', 'kc-contour');
     contour.append(d.createElementNS(NS, 'polygon'), d.createElementNS(NS, 'circle'));
     halo = d.createElementNS(NS, 'svg'); halo.setAttribute('class', 'kc-halo');
     toastEl = el('div', 'kc-toast'); toastEl.setAttribute('role', 'status');
-    couche.append(lunette, halo, contour, haut, poignee, barreNef, ouvertBas, dock, feuille, toastEl);
+    couche.append(lunette, halo, contour, poignee, toastEl);
     brancherPoignee();
   }
 
@@ -443,25 +386,14 @@
     const e = KC.etat;
     const nefPrete = e.recul > 0.95 && e.espace !== 'neon' && e.espace !== 'bain';
     const liste = nefPrete && KC.nef && KC.nef.boutons ? KC.nef.boutons() || [] : [];
-    si('nef', nefPrete ? 'oui|' + liste.map((b) => b.id + (b.actif ? '*' : '') + b.nom).join(',') : '', (v) => {
-      barreNef.textContent = '';
-      barreNef.classList.toggle('on', !!v);
-      if (!v) return;
-      barreNef.appendChild(bouton('', 'Revenir au tube', () => aller('tube')));
-      for (const b of liste) barreNef.appendChild(bouton(b.actif ? 'actif' : '', b.nom, () => { b.faire(); }));
-    });
-    si('ouvert', e.ouvert || '', (v) => {
-      ouvertBas.textContent = '';
-      ouvertBas.classList.toggle('on', !!v);
-      d.body.classList.toggle('kc-ouvert', !!v);
-      if (!v) return;
-      ouvertBas.appendChild(bouton('', 'Refermer', () => KC.regler({ ouvert: false })));
-      if (KC.ecorche) for (const [id, nom] of [['chambre', 'Chambre'], ['ecorche', 'Écorché']]) ouvertBas.appendChild(bouton(v === id ? 'actif' : '', nom, () => KC.regler({ ouvert: id })));
-    });
+    const signe = [nefPrete, liste.map((b) => b.id + (b.actif ? '*' : '') + b.nom).join(','), e.ouvert, e.espace, e.charge, e.promenade, !!(KC.orgue && KC.orgue.ouvert), !!(KC.nuit && KC.nuit.actif)].join('|');
+    si('barres', signe, () => { d.body.classList.toggle('kc-ouvert', !!e.ouvert); if (KC.surChange) KC.surChange(); });
   }
 
   KC.interface = {
-    toast, aller, fermerFeuille,
+    toast, aller, fermerFeuille, photographier, garder, basculerOuvert,
+    feuilles: { verrerie: () => ouvrirFeuille('verre', 'La verrerie', verrerie), miroirs: () => ouvrirFeuille('miroirs', 'Les miroirs', miroirs), nuit: () => ouvrirFeuille('nuit', 'La Nuit', nuit), aide: () => ouvrirFeuille('aide', 'Gestes et crédits', aide) },
+    get feuille() { return feuilleOuverte; },
     pas(dt) {
       if (!couche) return;
       const e = KC.etat;
@@ -478,10 +410,7 @@
       si('lunette', vis.toFixed(2), (o) => { lunette.style.opacity = o; });
       si('diametre', Math.round(r), (rr) => { if (rr > 0) lunette.style.setProperty('--r', rr + 'px'); });
       lunette.firstChild.style.transform = 'rotate(' + (-e.angle).toFixed(3) + 'rad)';
-      const courant = e.espace === 'neon' || e.espace === 'bain' ? e.espace : souhait || (KC.recul.cible < 0.5 && e.espace !== 'lanterne' ? 'tube' : e.espace === 'tube' ? 'nef' : e.espace);
-      si('espace', courant, (c) => { for (const id in boutonEspace) boutonEspace[id].classList.toggle('actif', id === c); });
       si('poignee', e.espace === 'neon' || e.espace === 'bain' || !!e.ouvert || e.recul > 0.95, (cache) => poignee.classList.toggle('kc-absent', cache));
-      si('dock', e.recul > 0.05 || e.espace === 'neon' || e.espace === 'bain', (cache) => dock.classList.toggle('kc-absent', cache));
       majBarres();
       majContour();
       majHalo(dt);
@@ -497,6 +426,7 @@
         if (SOCLE.veille) SOCLE.veille.garder();
         if (SOCLE.retour) SOCLE.retour.ajouter(() => {
           const e = KC.etat;
+          if (d.querySelector('.mn-cache')) return false;          // interface cachée : le retour ramène d’abord les menus
           if (fermerFeuille()) return true;
           if (KC.orgue && KC.orgue.ouvert) { KC.orgue.fermer(); return true; }
           if (e.ouvert) { KC.regler({ ouvert: false }); return true; }

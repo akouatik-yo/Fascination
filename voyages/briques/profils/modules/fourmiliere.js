@@ -36,20 +36,19 @@
           if (/pont|branche|raccourci/i.test(q('#fo-tiroir').textContent)) S.medaille('pont');
         }
       }, true);
-      /* le bouton « Fiche » ouvre la feuille de l'espèce : son titre est le nom de la fourmi, pas « fiche » */
-      S.touche('#fo-dock button', (b) => { if (/Fiche/.test(b.textContent)) S.vu('atlas'); });
+      /* « Fiches » ouvre la feuille de l'espèce : son titre est le nom de la fourmi, pas « fiche » */
+      S.touche('[data-mn="fiches"]', () => S.vu('atlas'));
       if (S.demande) { const IF = window.FOU && window.FOU.IF; if (IF) IF.ouvrirScene(S.demande); S.fini(); }
       S.chaque(900, () => {
         const IF = window.FOU && window.FOU.IF;
         if (!IF) return;
-        const accueil = q('#fo-accueil'), dehors = !accueil || accueil.classList.contains('ferme');
-        const feuille = q('#fo-feuille.ouverte #fo-feuille-titre');
+        const feuille = q('.mn-feuille h2');
         if (feuille && /atlas|fiche/i.test(feuille.textContent)) S.vu('atlas');
         const inst = IF.inst, scene = IF.scene;
         if (!inst || !scene) return;
-        if (dehors) S.vu(scene.id);
+        S.vu(scene.id);
         const vue = inst.vue && inst.vue();
-        if (dehors && (vue === 'coupe' || (vue === 'duo' && !IF.voyage))) S.vu('coupe');
+        if ((vue === 'coupe' || (vue === 'duo' && !IF.voyage))) S.vu('coupe');
         const outil = inst.outil && inst.outil();
         if (outil === 'sucre' || outil === 'miel' || outil === 'graines') S.vu('sucre');
         if (outil === 'pluie') { S.vu('pluie'); S.medaille('deluge'); }
@@ -58,7 +57,7 @@
         const f = q('#fo-fourmi:not(.fo-cache) b');
         if (f) { S.vu('ma-fourmi'); suivie = f.textContent === qui ? suivie + 1 : 0; qui = f.textContent; if (suivie >= 66) S.medaille('tour'); } else suivie = 0;
         const h = /(\d+) ouvrières/.exec((q('#fo-horloge') || {}).textContent || '');
-        if (dehors && h && +h[1] > 0) record('colonie', +h[1]);
+        if (h && +h[1] > 0) record('colonie', +h[1]);
       });
     },
     async creations(lire) {

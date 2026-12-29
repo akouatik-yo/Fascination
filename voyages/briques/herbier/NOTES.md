@@ -71,3 +71,22 @@ Défaut corrigé : le calcul perdait 15 % de son budget à chaque image de plus 
 
 ## 28/12 : fluidité
 - 28/12 : flou d'arrière-plan des commandes retiré (fond un peu plus opaque) : il coûtait jusqu'à 10 images par seconde au-dessus d'une image animée.
+
+## Menus communs (`fr-menu.js`) : ancien → nouveau
+| Ancien | Nouveau |
+|---|---|
+| Barre du voyage : Pause / Reprendre | haut : lecture / pause |
+| Explorer, Voyage, Surprends-moi, Julia, Matières, Lieux (devenu « Épingles »), À la planche | bas |
+| Vue entière | haut : recentrer |
+| Photo | haut : photo |
+| Son, volume | haut : son |
+| Ateliers et leurs onglets | gauche « Ateliers », bas « Lieux », plan |
+| Outils d'un atelier, « ‹ Retour » | bas (« Retour » en tête) |
+| Épingler cet endroit, planches du livre | « Garder » (l'épinglage reste aussi dans « Épingles ») |
+| Allure du voyage | haut : vitesse |
+| Voyager sur ma musique | gauche « Ma musique » |
+| Diagnostic | gauche « Expert » |
+| Miroirs, spirale sans fin, Aide | Réglages |
+| Finesse, plein écran | Général, haut |
+
+Manette : stick droit = se déplacer (voyage et exploration).

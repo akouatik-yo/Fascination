@@ -100,3 +100,23 @@ Paysage de téléphone (hauteur ≤ 480, fin de cymatique.css) : pupitre sur un 
 ## 28/12 : fluidité
 - 28/12 : flou d'arrière-plan des commandes retiré (fond un peu plus opaque) : il coûtait jusqu'à 10 images par seconde au-dessus d'une image animée.
 - 28/12 (v13) : un juge de finesse par instrument (`voyages-cymatique-<banc>`), plancher de définition 0,72 (concert 0,6) : les flammes et le concert ne tirent plus les verres en « éco » (816×490). Flammes : rectangle des langues arrêté à la plus haute (image identique au pixel). Non mesuré sur tablette.
+
+## Menus communs (`cy-menu.js`) : ancien → nouveau
+La molette, la fréquence et ses deux flèches restent à l'écran (c'est l'instrument).
+
+| Ancien | Nouveau |
+|---|---|
+| Onglets d'instruments | bas « Instruments » et plan |
+| Marche / arrêt | haut : lecture / pause |
+| Bouton du son, volume | haut : son |
+| Commandes à portée (Balayer, Verser, Frapper, Loupe, Vue, Voir l'onde, Doigt invisible, Tous ensemble) | bas |
+| Ramasser | bas, et « Garder ce moment » |
+| Carnet d'empreintes (bouton rond) | gauche « Carnet » ; les planches aussi dans « Garder » |
+| Tiroir : réglages et préréglages de l'instrument | gauche « Instrument » |
+| Le spectacle, Console | gauche « Spectacle », « Console » |
+| Micro, musique, nature | gauche « Écouter » |
+| Photographier, plein écran | haut |
+| Finesse de l'image | Général |
+| Comment jouer, réglages d'origine | Réglages |
+
+Manette : stick droit = la note.

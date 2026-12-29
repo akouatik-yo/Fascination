@@ -58,36 +58,21 @@ body.photo .ui { display: none !important; }
 .amas circle { stroke: none; }
 
 /* ---------- haut de l'écran ---------- */
-.barre-haut { position: absolute; top: var(--haut); left: var(--marge); right: max(12px, env(safe-area-inset-right)); display: flex; align-items: flex-start; gap: 10px; z-index: 10; pointer-events: none; z-index: 1; }
-.barre-haut > * { pointer-events: auto; }
-.barre-haut .espace { flex: 1; pointer-events: none; z-index: 1; }
-#rf-cadran { height: var(--cible-2); border-radius: 999px; display: flex; align-items: center; gap: 8px; padding: 0 14px 0 8px; background: var(--verre); border: 1px solid var(--trait);font-weight: 750; font-size: 19px; }
-#rf-cadran .astre { width: 38px; height: 38px; position: relative; }
-#rf-cadran .astre svg { width: 38px; height: 38px; }
-#rf-cadran .vitesse svg.pi { width: 26px; height: 26px; opacity: .9; }
 
 /* ---------- bas de l'écran ---------- */
-.barre-bas { position: absolute; left: 50%; transform: translateX(-50%); bottom: var(--bas); display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 8px; width: min(calc(100% - 20px), 560px); z-index: 10; }
-.barre-bas .gros { min-height: 74px; }
-#rf-jarre { position: relative; width: 34px; height: 34px; }
-#rf-jarre .niveau { transition: transform .6s; transform-origin: 50% 100%; }
 
-#rf-regarde { position: absolute; right: max(14px, env(safe-area-inset-right)); bottom: calc(var(--bas) + 96px); z-index: 11; display: flex; gap: 8px; align-items: center; }
+#rf-regarde { position: absolute; right: max(14px, env(safe-area-inset-right)); bottom: calc(var(--bas) + 16px + var(--mn-bas, 0px)); z-index: 11; display: flex; gap: 8px; align-items: center; }
 #rf-regarde-bouton { height: 66px; border-radius: 999px; padding: 0 20px 0 12px; display: flex; align-items: center; gap: 8px; background: var(--creme); color: var(--encre); font-weight: 800; font-size: 19px; box-shadow: 0 8px 26px rgba(0, 0, 0, .35); transform-origin: 100% 50%; animation: rf-pulse 1.6s ease-in-out infinite; }
 #rf-regarde-bouton[hidden] { display: none; }
 #rf-regarde-bouton .oeil { width: 44px; height: 44px; border-radius: 50%; background: var(--accent); color: #fff; display: grid; place-items: center; }
 #rf-regarde-bouton .oeil svg.pi { width: 30px; height: 30px; }
 #rf-regarde-bouton .quoi svg.pi { width: 28px; height: 28px; }
-#rf-realisateur[aria-pressed="true"] { background: var(--creme); color: var(--encre); }
 @keyframes rf-pulse { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.06); } }
 @media (prefers-reduced-motion: reduce) { #rf-regarde-bouton { animation: none; } }
 body.reduit #rf-regarde-bouton { animation: none; }
 
-#rf-outils { position: absolute; left: max(14px, env(safe-area-inset-left)); bottom: calc(var(--bas) + 96px); z-index: 11; display: flex; flex-direction: column-reverse; gap: 10px; }
-#rf-outils .rond { width: 60px; height: 60px; }
-#rf-outils #rf-o-fruit { background: var(--creme); color: #c94f3d; }
 .fiche-pense { margin: 8px 2px 0; font-size: 17px; font-weight: 650; opacity: .92; }
-#rf-suivi { cursor: pointer; position: absolute; top: calc(var(--haut) + 62px); left: 50%; transform: translateX(-50%); z-index: 10; display: flex; align-items: center; gap: 10px; height: 52px; padding: 0 6px 0 8px; border-radius: 999px; background: var(--verre); border: 1px solid var(--trait); font-weight: 750; font-size: 18px;}
+#rf-suivi { cursor: pointer; position: absolute; top: calc(var(--haut) + 8px + var(--mn-haut, 0px)); left: 50%; transform: translateX(-50%); z-index: 10; display: flex; align-items: center; gap: 10px; height: 52px; padding: 0 6px 0 8px; border-radius: 999px; background: var(--verre); border: 1px solid var(--trait); font-weight: 750; font-size: 18px;}
 #rf-suivi[hidden] { display: none; }
 #rf-suivi .rond { width: 42px; height: 42px; box-shadow: none; }
 #rf-suivi svg.pi { width: 24px; height: 24px; }
@@ -99,7 +84,7 @@ body.reduit #rf-regarde-bouton { animation: none; }
 button.pastille { display: inline-block; }
 
 /* ---------- fiche d'une créature ---------- */
-#rf-fiche { position: absolute; left: 50%; bottom: calc(var(--bas) + 86px); transform: translateX(-50%); width: min(calc(100% - 20px), 560px); z-index: 12; background: var(--verre-fort); border: 1px solid var(--trait); border-radius: 28px; padding: 14px; box-shadow: 0 16px 50px rgba(0, 0, 0, .45);animation: rf-monte .22s ease-out; }
+#rf-fiche { position: absolute; left: 50%; bottom: calc(14px + var(--mn-bas, 0px)); transform: translateX(-50%); width: min(calc(100% - 20px), 560px); z-index: 12; background: var(--verre-fort); border: 1px solid var(--trait); border-radius: 28px; padding: 14px; box-shadow: 0 16px 50px rgba(0, 0, 0, .45);animation: rf-monte .22s ease-out; }
 #rf-fiche[hidden] { display: none; }
 @keyframes rf-monte { from { transform: translate(-50%, 24px); opacity: 0; } }
 .fiche-tete { display: flex; align-items: center; gap: 12px; }
@@ -178,11 +163,6 @@ button.pastille { display: inline-block; }
 .decouverte.cachee { opacity: .45; border-style: dashed; }
 
 /* ---------- coin des grands ---------- */
-#rf-reglages { position: absolute; inset: 0; z-index: 35; background: #20251f; color: var(--creme); display: flex; flex-direction: column; touch-action: pan-y; }
-#rf-reglages[hidden] { display: none; }
-#rf-reglages .carnet-tete { background: #20251f; border-color: #3a4136; }
-#rf-reglages .carnet-tete .rond { color: var(--creme); background: rgba(255, 255, 255, .08); border-color: var(--trait); }
-#rf-reglages .carnet-corps { font-size: 16px; }
 .section { border: 1px solid #3a4136; border-radius: 18px; padding: 12px 14px; margin-bottom: 12px; background: #262c25; }
 .section h3 { margin: 0 0 10px; font-size: 17px; font-weight: 700; }
 .section p { margin: 6px 0; line-height: 1.4; opacity: .85; font-size: 15px; }
@@ -215,10 +195,8 @@ input[type="color"] { width: 48px; height: 40px; border: 0; background: none; pa
 
 /* paysage bas : barre du bas plus compacte */
 @media (max-height: 520px) {
-  .barre-bas .gros { min-height: 60px; }
-  .barre-bas .etiquette { display: none; }
-  #rf-fiche { bottom: calc(var(--bas) + 72px); max-height: calc(100% - 140px); overflow-y: auto; }
-  #rf-regarde { bottom: calc(var(--bas) + 80px); }
+  #rf-fiche { bottom: calc(8px + var(--mn-bas, 0px)); max-height: calc(100% - 90px - var(--mn-bas, 0px) - var(--mn-haut, 0px)); overflow-y: auto; }
+  #rf-regarde { bottom: calc(var(--bas) + 16px + var(--mn-bas, 0px)); }
 }
 
 /* écran d'attente pendant la construction d'un village : une boule de poils qui rebondit */
@@ -238,10 +216,6 @@ button.rond { min-width: 40px; min-height: 40px; flex: none; }
 .puce, .gros { min-height: 40px; }
 
 /* ---------- ouverture : un seul bouton discret (la lune), rien d'autre ---------- */
-#rf-lune { position: absolute; top: var(--haut); right: max(12px, env(safe-area-inset-right)); z-index: 6; width: 46px; height: 46px; opacity: .55; transition: opacity .6s; }
-#rf-lune:hover, #rf-lune:active { opacity: 1; }
-#rf-lune svg.pi { width: 24px; height: 24px; }
-body[data-village]:not([data-village="refuge"]) #rf-lune { display: none; }
 
 /* ---------- anneau d'appui (de 0,7 s à 2 s) ---------- */
 #rf-anneau { position: absolute; width: 64px; height: 64px; margin: -32px 0 0 -32px; z-index: 14; pointer-events: none; transition: opacity .12s; }
@@ -281,7 +255,7 @@ body.reduit .menu-entree, body.reduit .menu-centre { animation: none; }
 .champ output { font-size: 13px; opacity: .8; text-align: right; }
 .champ input[type="checkbox"] { width: 26px; height: 26px; accent-color: var(--accent-clair); justify-self: start; }
 .champ input[type="range"] { height: 30px; }
-body.atelier-ouvert #rf-regarde, body.atelier-ouvert #rf-bas, body.atelier-ouvert #rf-outils, body.atelier-ouvert #rf-lune { display: none; }
+body.atelier-ouvert #rf-regarde { display: none; }
 
 /* paysage : l'atelier se range à droite, la créature reste visible à gauche */
 @media (orientation: landscape) and (min-width: 700px) {
@@ -291,3 +265,8 @@ body.atelier-ouvert #rf-regarde, body.atelier-ouvert #rf-bas, body.atelier-ouver
 #rf-atelier .atelier-tete h2 { font-size: 22px; }
 #rf-atelier .atelier-tete .pastille { width: 34px; height: 34px; }
 #rf-atelier .rond { width: 42px; height: 42px; }
+
+/* les menus communs (rf-menu.js) : interface cachée, et la place qu'ils prennent sur les pages du module */
+body.cache .ui { display: none !important; }
+#rf-carnet { padding: var(--mn-haut, 0px) var(--mn-droite, 0px) var(--mn-bas, 0px) 0; box-sizing: border-box; }
+#rf-carnet .carnet-tete, #rf-atelier .atelier-tete { padding-right: 68px; }

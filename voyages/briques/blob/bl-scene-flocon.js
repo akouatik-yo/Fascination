@@ -206,7 +206,10 @@ function ouvrir(hote) {
       for (let i = 0; i < 46; i++) { const a = i === 0 ? Math.PI * .5 : i * 2.4, x = W / 2 + Math.cos(a) * W * (.2 + (i % 7) * .045), y = H / 2 + Math.abs(Math.sin(a)) * H * (.14 + (i % 5) * .07); const d = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); d.setAttribute('viewBox', '0 0 34 74'); d.innerHTML = CUILLERE; d.style.left = x + 'px'; d.style.top = y + 'px'; d.style.translate = (Math.cos(a) * W * .6) + 'px ' + (H * .5) + 'px'; d.style.rotate = (-Math.cos(a) * 40) + 'deg'; eFin.append(d); setTimeout(() => { d.style.opacity = 1; d.style.translate = '0px 0px'; }, i === 0 ? 100 : 2400 + i * 70); }
       setTimeout(() => { if (ferme) return; bulle({ qui: null, texte: TX.gags.cuilleres[1], duree: 4 }); const r = el('button', '', eFin, 'Rejouer'); r.type = 'button'; r.onclick = () => hote.scene('saint-flocon'); }, 4200);
     };
-    if (BL.cinema) { dansCinema = true; BL.cinema({ m, j, bourg: b, hote, bilan, fini: () => { dansCinema = false; rideau(); } }); } else rideau();
+    if (BL.cinema) { dansCinema = true; BL.cinema({ m, j, bourg: b, hote, bilan, fini: () => { dansCinema = false; rideau(); } });
+      /* la séance reste au plan tant que le bourg est là */
+      BL.rejouerSeance = () => { if (dansCinema) return; dansCinema = true; BL.cinema({ m, j, bourg: b, hote, bilan, fini: () => { dansCinema = false; } }); };
+      if (R.MENU) R.MENU.reussir('saint-flocon'); } else rideau();
   };
 
   /* ── chaque image ── */
@@ -229,13 +232,13 @@ function ouvrir(hote) {
     placer(); if (ePan) { const [x, y] = ecran(55.5, 24, -21); ePan.style.left = borne(x - 40, 24, toile.clientWidth - 140) + 'px'; ePan.style.top = borne(y, 66, toile.clientHeight - 90) + 'px'; }
     return ok;
   };
+  s.stopper = (oui) => { if (m && m.stopper) m.stopper(oui); };
   s.boutons = [
     { nom: 'Tout le bourg', icone: '<svg viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.7" d="M3 11l5-5 4 4 3-3 6 5v7H3zM8 19v-4h3v4"/></svg>', oui: () => tout, f: () => { tout = !tout; if (j && !faux) { s.suit = false; m.vue('bourg', 1); } hote.actualiser(); }, si: () => petitEcran() },
-    { nom: 'Pause', icone: 'pause', oui: () => s.pause, f: () => { s.pause = !s.pause; if (m && m.stopper) m.stopper(s.pause); hote.actualiser(); } }
-  ];
+      ];
   /* page cachée : la gelée, qui vit dans son travailleur, doit s'arrêter aussi */
   s.veille = (cache) => { if (m && m.stopper) m.stopper(cache || s.pause); };
-  s.fermer = () => { ferme = true; fl.remove(); for (const [n, f] of ecoutes) toile.removeEventListener(n, f); if (m && m.liberer) m.liberer(); for (const q of jetables) q.dispose(); if (o3) { o3.R.resetState(); o3.R.setPixelRatio(1); } R.VOYAGES_PREPARE = null; };
+  s.fermer = () => { BL.rejouerSeance = null; ferme = true; fl.remove(); for (const [n, f] of ecoutes) toile.removeEventListener(n, f); if (m && m.liberer) m.liberer(); for (const q of jetables) q.dispose(); if (o3) { o3.R.resetState(); o3.R.setPixelRatio(1); } R.VOYAGES_PREPARE = null; };
   monter().catch((e) => { console.error(e); hote.message('Le bourg boude : ' + e.message, 12); });
   return s;
 }

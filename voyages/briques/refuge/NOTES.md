@@ -128,3 +128,18 @@ Fluidité (28/12) : flou des menus au-dessus de la scène animée retiré (fond 
 
 ## 28/12 : définition relevée
 Plancher de définition 0,7 de la toile (`rf-rendu.js`). À mesurer.
+
+## Menus communs (rf-menu.js) : ancien → nouveau
+| Ancien | Nouveau |
+|---|---|
+| menu d'une créature (appui long) | inchangé ; « Réglages » ouvre ceux des menus |
+| lune | bas : « La nuit » / « Le jour » |
+| maison, choix du village | bas : « Villages » ; plan |
+| Village, Bauge, fruit, pluie, lucioles, caméra qui se promène | bas |
+| Carnet | menu gauche |
+| cadran (jour, vitesse) | haut : vitesse, temps et jour |
+| plein écran, son, pause, photo | rangée du haut |
+| habitants, photo haute définition, oublier un village, à propos | Réglages |
+| enregistrer / ouvrir un fichier | Garder |
+| qualité, mouvements doux, écran allumé | Général |
+| « Regarde ! », fiche, suivi | inchangés, à l'écran |

@@ -16,11 +16,13 @@
   const feuilleE = h('section', { class: 'feuille-bas', role: 'dialog' }, h('header', null, titreF, h('button', { 'aria-label': 'Fermer', onclick: () => fermerFeuille() }, '×')), contenuF);
   let surFermeture = null;
   function feuille(titre, corps, fermeture) {
+    if (H.surFeuille) return H.surFeuille(titre, corps, fermeture);
     fermerFeuille();
     titreF.textContent = titre; contenuF.textContent = ''; contenuF.append(corps); contenuF.scrollTop = 0;
     surFermeture = fermeture || null; feuilleE.classList.add('on');
   }
   function fermerFeuille() {
+    if (H.surFeuille) return H.fermeFeuille();
     if (!feuilleE.classList.contains('on')) return false;
     feuilleE.classList.remove('on');
     if (surFermeture) { surFermeture(); surFermeture = null; }
@@ -39,16 +41,17 @@
   }
 
   /* ---------- ateliers ---------- */
-  const onglets = h('div', { class: 'onglets' }), scene = h('div', { class: 'scene' }), noteE = h('div', { class: 'note' }), outilsE = h('div', { class: 'barre' });
-  const btnRetour = h('button', { class: 'retour', onclick: () => reculer() }, '‹ Voyage');
-  const atelierE = h('div', { class: 'atelier', hidden: true }, h('header', null, btnRetour, onglets), scene, noteE, outilsE);
+  const scene = h('div', { class: 'scene' }), noteE = h('div', { class: 'note' }), outilsE = h('div', { class: 'barre' });
+  const atelierE = h('div', { class: 'atelier', hidden: true }, scene, noteE);
   let courant = null, retourVers = null, reprendreVoyage = false;
+  const change = () => { if (H.surChange) H.surChange(); };
 
   const ctxAtelier = () => ({
     scene, toast, feuille, fermerFeuille, cartes, segments, bascule, curseur,
     note: (t) => { noteE.textContent = t; },
     son: (type, n) => H.son.geste(type, n),
-    outils: (l) => { outilsE.textContent = ''; outilsE.append(...barre(l)); },
+    outils: (l) => { outilsE.textContent = ''; outilsE.append(...barre(l)); change(); },
+    /* les outils de l’atelier sont gardés hors de l’écran : la rangée du bas des menus les actionne */
     confier(spec) {
       const l = H.stock.lire('confies', []).filter((s) => JSON.stringify(s.etat) !== JSON.stringify(spec.etat));
       l.unshift(spec); H.stock.ecrire('confies', l.slice(0, 12));
@@ -88,67 +91,33 @@
     }
     demonter();
     retourVers = retour || null;
-    btnRetour.textContent = '‹ ' + (retourVers ? 'Revenir à ' + retourVers.nom : M ? 'Retour' : 'Accueil');
-    [...onglets.children].forEach((b) => b.classList.toggle('actif', b.dataset.id === id));
-    const b = onglets.querySelector('[data-id="' + id + '"]');
-    if (b) b.scrollIntoView({ block: 'nearest', inline: 'nearest' });
     courant = { id, inst: a.monter(ctxAtelier(), etat ? H.copie(etat) : null) };
     H.stock.ecrire('atelier', id);
+    change();
   }
   function fermerAtelier() {
     if (atelierE.hidden) return false;
     demonter(); atelierE.hidden = true; retourVers = null;
     if (M) { M.gestes(true); if (reprendreVoyage) M.voyage.reprendre(); }
     majHabit();
+    change();
     return true;
   }
   function reculer() {
     if (retourVers) { const r = retourVers; retourVers = null; ouvrirAtelier(r.id, r.etat); return true; }
     return fermerAtelier();
   }
-  for (const a of H.ateliers.tous()) if (!a.cache) onglets.append(h('button', { 'data-id': a.id, onclick: () => ouvrirAtelier(a.id) }, a.nom));
-
   /* ---------- habillage du voyage et de l'exploration ---------- */
   const chapitreE = h('div', { class: 'chapitre' });
-  const barreE = h('div', { class: 'barre' }), fil = h('div', { class: 'fil' });
-  const habit = h('div', { class: 'habit' }, h('div', { class: 'tete' }, h('h1', null, 'L’Herbier de l’infini'), chapitreE), barreE, fil);
+  const fil = h('div', { class: 'fil' });
+  const habit = h('div', { class: 'habit' }, h('div', { class: 'tete' }, h('h1', null, 'L’Herbier de l’infini'), chapitreE), fil);
 
   function majHabit() {
-    barreE.textContent = '';
-    if (!M) {
-      chapitreE.textContent = 'Le voyage n’est pas disponible sur cet appareil ; les ateliers, oui.' + (H.panne ? ' (' + H.panne + ')' : '');
-      barreE.append(...barre([{ nom: 'Ateliers', faire: () => ouvrirAtelier(H.stock.lire('atelier', 'fougere')) }, { nom: 'Aide', faire: aide }]));
-      return;
-    }
-    const son = { nom: 'Son', actif: H.son.actif, faire: (b) => { b.classList.toggle('actif', H.son.basculer()); } };
-    const ateliers = { nom: 'Ateliers', faire: () => ouvrirAtelier(H.stock.lire('atelier', 'fougere')) };
-    if (M.mode === 'voyage') {
-      const pause = M.voyage.etat.enPause;
-      barreE.append(...barre([
-        { nom: pause ? 'Reprendre' : 'Pause', faire: () => { M.voyage.basculer(); majHabit(); } },
-        { nom: 'Explorer', faire: () => { M.explorer(); majHabit(); toast('Un doigt déplace, deux doigts plongent, double toucher approche'); } },
-        son, ateliers, { nom: 'Réglages', faire: reglages }, { nom: 'Aide', faire: aide }
-      ]));
-    } else {
-      chapitreE.textContent = 'Exploration libre';
-      barreE.append(...barre([
-        { nom: 'Voyage', faire: () => { M.voyage.demarrer({ a: M.voyage.etat.t || 0 }); majHabit(); } },
-        { nom: 'Surprends-moi', faire: () => M.surprendre() },
-        { nom: 'Vue entière', faire: () => M.remonter({ duree: 3 }) },
-        { nom: 'Julia', faire: carteJulia },
-        { nom: 'Matières', faire: matieres },
-        { nom: 'Lieux', faire: lieux },
-        { nom: 'À la planche', faire: confierVue },
-        { nom: 'Photo', faire: photo },
-        son, ateliers, { nom: 'Réglages', faire: reglages }, { nom: 'Aide', faire: aide }
-      ]));
-    }
+    if (!M) chapitreE.textContent = 'Le voyage n’est pas disponible sur cet appareil ; les ateliers, oui.' + (H.panne ? ' (' + H.panne + ')' : '');
+    else if (M.mode !== 'voyage') chapitreE.textContent = 'Exploration libre';
+    change();
   }
 
-  async function photo() {
-    toast('Je calcule une grande image…');
-    try { const b = await M.photo({ largeur: 3000 }); S.exporter(b, 'herbier.png'); } catch (e) { console.error(e); toast('La photo n’a pas abouti'); }
-  }
   function confierVue() {
     const v = M.vue();
     if (v.h < 1e-11) return toast('Trop profond pour le papier : remonte un peu');
@@ -172,29 +141,6 @@
     const comp = (r.couleurs || defaut).map((c) => '#' + c.map((v) => Math.round(v * 255).toString(16).padStart(2, '0')).join(''));
     corps.append(h('h3', null, 'Composer ma palette'), h('div', { class: 'rang' }, comp.map((c, i) => h('input', { type: 'color', value: c, 'aria-label': 'Couleur ' + (i + 1), oninput: (e) => { comp[i] = e.target.value; M.regler({ couleurs: comp.map(H.hexRgb) }); } }))));
     feuille('Les matières', corps);
-  }
-
-  function reglages() {
-    const r = M ? M.reglages || {} : {}, corps = h('div', null);
-    if (M) {
-      corps.append(
-        curseur('Allure du voyage', r.vitesse || 1, 0.5, 2, (v) => M.regler({ vitesse: v })),
-        h('h3', null, 'Finesse'),
-        segments(['Économe', 'Automatique', 'Belle'], ['eco', 'auto', 'beau'].indexOf(r.qualite || 'auto'), (i) => M.regler({ qualite: ['eco', 'auto', 'beau'][i] })),
-        h('h3', null, 'Effets facultatifs'),
-        h('p', { class: 'petit' }, 'Coupés d’origine : la fractale se suffit.'),
-        segments(['Sans miroir', '2', '3', '4', '6'], [0, 2, 3, 4, 6].indexOf(r.miroir || 0), (i) => M.regler({ miroir: [0, 2, 3, 4, 6][i] })),
-        bascule('Spirale sans fin (effet Drost)', !!r.drost, (v) => M.regler({ drost: v })),
-        bascule('Diagnostic (relevé à lire ou à photographier)', !!r.hud, (v) => M.regler({ hud: v })));
-    }
-    corps.append(h('h3', null, 'Son'), curseur('Volume', H.son.volume, 0, 1, (v) => H.son.regler(v)));
-    if (M) {
-      const f = h('input', { type: 'file', accept: 'audio/*', class: 'cache', onchange: (e) => { if (e.target.files[0]) { if (!H.son.actif) H.son.basculer(); H.son.ecouter(e.target.files[0], M); fermerFeuille(); majHabit(); toast('Le voyage suit ta musique'); } } });
-      corps.append(h('div', { class: 'rang' }, h('button', { onclick: () => f.click() }, 'Voyager sur ma musique'),
-        H.son.musique ? h('button', { onclick: () => { H.son.ecouter(null); fermerFeuille(); } }, 'Arrêter la musique') : null, f));
-    }
-    if (S.plein && S.plein.disponible()) corps.append(h('h3', null, 'Écran'), h('div', { class: 'rang' }, h('button', { onclick: () => S.plein.basculer() }, 'Plein écran')));
-    feuille('Réglages', corps);
   }
 
   /* la carte : Mandelbrot entier, une pointe qu'on promène, Julia change sous le doigt */
@@ -257,9 +203,9 @@
   }
 
   function aide() {
-    const corps = h('div', null);
+    const corps = h('div', { class: 'hb-aide' });
     const bloc = (titre, ...p) => corps.append(h('h3', null, titre), ...p.map((t) => h('p', null, t)));
-    bloc('Le voyage', 'Il part tout seul et dure une vingtaine de minutes, un peu plus si ta tablette calcule lentement : il préfère ralentir que flouter. Glisse un doigt pour le faire dévier, sans l’arrêter. « Pause » le retient, « Explorer » te laisse les commandes à l’endroit exact où tu es.');
+    bloc('Le voyage', 'Il part tout seul et dure une vingtaine de minutes, un peu plus si ta tablette calcule lentement : il préfère ralentir que flouter. Glisse un doigt pour le faire dévier, sans l’arrêter. La pause (menu du haut) le retient, « Explorer » te laisse les commandes à l’endroit exact où tu es.');
     bloc('En exploration', 'Un doigt déplace. Deux doigts pincent et tournent. Double toucher : plonger. Double toucher à deux doigts : remonter. « Julia » ouvre la carte : un point choisi, un monde.');
     bloc('Aux ateliers', 'La fougère, les flammes et la papeterie se manipulent au doigt. « À la planche » dépose ta trouvaille sur la feuille bleue ; « Au livre » la relie, et chaque motif y reste vivant.');
     bloc('Ce qui est calculé', 'Mandelbrot : la suite z → z² + c depuis z = 0 ; un point de l’image est un c. Julia : la même suite, c fixé ; un point de l’image est le départ z.',
@@ -270,7 +216,7 @@
   }
 
   /* ---------- démarrage ---------- */
-  racine.append(habit, atelierE, feuilleE, toastE);
+  racine.append(habit, atelierE, toastE);
 
   if (g.FR && g.FR.creerMoteur) {
     try {
@@ -289,11 +235,12 @@
   }
   majHabit();
 
+  H.commandes = { matieres, carteJulia, lieux, confierVue, aide, reculer, outils: outilsE,
+    get courant() { return atelierE.hidden ? null : courant && courant.id; }, get retourVers() { return retourVers; }, moteur: () => M };
   /* l'habillage s'efface ; un simple glissement (déviation) ne le rappelle pas plus longtemps qu'il faut */
-  if (S.effacer) S.effacer({ cible: document.body, delai: 6, garder: () => feuilleE.classList.contains('on') || !M });
+  if (S.effacer) S.effacer({ cible: document.body, delai: 6, garder: () => !M });
   if (S.veille) S.veille.tout({ racine: null, cbCache: () => H.son.suspendre(), cbVisible: () => H.son.reprendre() });
   if (S.retour) S.retour.ajouter(() => {
-    if (fermerFeuille()) return true;
     if (!atelierE.hidden) return reculer();
     if (retourVers) { const r = retourVers; retourVers = null; ouvrirAtelier(r.id, r.etat); return true; }
     return false;

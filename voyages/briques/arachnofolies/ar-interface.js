@@ -1,7 +1,6 @@
-// Arachnofolies — coquille et interface unique (dernier script chargé : il démarre tout).
-// Accueil (menu unique : mosaïque des scènes, voyage, atlas, réglages, à propos), médaillon, boutons ronds, dock des modes
-// (Contempler, Chantier, Écouter, Harpe, Songe, Fiche), tiroir du mode, légende vivante, toasts, feuilles (atlas et fiches sur
-// papier de carnet, réglages, à propos), voyage automatique par la brique générique de régie (ETATS.lireSuite : une scène par
+// Arachnofolies — coquille et interface (démarre tout). La navigation est celle des menus communs (ar-menu.js, chargé après).
+// Ici : scènes, modes (tiroirs du chantier, de la harpe, de l’écoute, du songe), légende vivante, toasts, feuilles (atlas et
+// fiches sur papier de carnet, à propos), voyage automatique par la brique générique de régie (ETATS.lireSuite : une scène par
 // tableau, passage au noir), régie en direct (REGIE.creer : un pad par scène + actions), clavier, interface discrète.
 //
 // Ordre de chargement (index.html est la seule liste ; construire.mjs la lira) :
@@ -119,6 +118,14 @@ const araigneesVisibles = () => !R.masquer;
 // ═══════════ Feuille (atlas, fiches, réglages, à propos) ═══════════
 let feuilleCle = '', focusAvant = null;
 function panneau(titre, html, cle, sombre) {
+ /* dans les menus communs, la page de papier est le contenu d’une grande feuille du noyau : elle ne passe sous aucune rangée */
+ const M = window.MENU && window.MENU.courant;
+ if (M) {
+  const b = document.createElement('div'); b.className = 'ar-feuille ouverte dans-menu' + (sombre ? ' sombre' : '');
+  b.innerHTML = '<div class="ar-feuille-corps">' + html + '</div>';
+  M.feuille({ id: 'ar-' + (cle || 'feuille'), titre, large: true, cote: 'gauche', contenu: b, fermer: () => { feuilleCle = ''; } });
+  feuilleCle = cle || 'feuille'; return b.firstChild;
+ }
  const f = $('ar-feuille'); if (!f) return null;
  if (!feuilleCle) focusAvant = document.activeElement;
  feuilleCle = cle || 'feuille';
@@ -130,7 +137,7 @@ function panneau(titre, html, cle, sombre) {
  return c;
 }
 function fermerPanneau() {
- if (!feuilleCle) return false; feuilleCle = '';
+ if (!feuilleCle) return false; feuilleCle = ''; if (window.MENU && MENU.courant) { MENU.courant.fermerFeuille(); return true; }
  $('ar-feuille').classList.remove('ouverte'); $('ar-cache-feuille').classList.remove('visible');
  if (focusAvant && focusAvant.focus) focusAvant.focus({ preventScroll: true }); return true;
 }
@@ -195,29 +202,13 @@ function ouvrirScene(id, opts = {}) {
  } catch (e) { console.error('[ouvrir]', s.id, e); toast('Impossible d’ouvrir ' + s.nom + ' pour l’instant.'); }
  if (!opts.garderNuit && !V.on) R.nuit = s.nuit ? 1 : (R.heureJour || 0);
  legende('');
- appliquerReglages(); majMedaillon(); construireDock();
- fermerPanneau(); fermerAccueil();
+ appliquerReglages();
+ fermerPanneau();
  mode = ''; changerMode(opts.mode && s.modes.includes(opts.mode) ? opts.mode : s.modes[0]);
  try { document.dispatchEvent(new CustomEvent('arachno:scene', { detail: { id: s.id } })); } catch (e) {}
  return true;
 }
-function majMedaillon() {
- if (!scene) return; $('ar-nom').textContent = scene.nom; $('ar-latin').textContent = scene.latin || '';
- const cv = $('ar-medaillon').querySelector('canvas'), f = G.FICHES && FICHES.deScene(scene.id);
- const p = G.IMAGES_AR && G.IMAGES_AR.portraits && G.IMAGES_AR.portraits[scene.id];
- if (p) { const im = new Image(); im.onload = () => { const c = cv.getContext('2d'); cv.width = cv.height = 76; c.drawImage(im, 0, 0, 76, 76); }; im.src = p; }
- else if (f) FICHES.planche(f, cv, 38, 38);
-}
-
-// ═══════════ Dock et modes ═══════════
-function construireDock() {
- const d = $('ar-dock'); d.innerHTML = ''; if (!scene) return;
- const modes = scene.modes.filter(m => m === 'contempler' || m === 'chantier' || (m === 'ecouter' && G.ECOUTE) || (m === 'harpe' && G.HARPE) || m === 'songe');
- for (const m of [...modes, 'fiche']) {
-  const b = bouton(ic(m) + '<span>' + NOMS_MODES[m] + '</span>', NOMS_MODES[m], () => { if (V.on) arreterVoyage(); m === 'fiche' ? ouvrirFiche() : changerMode(mode === m && m !== 'contempler' ? 'contempler' : m); });
-  b.dataset.mode = m; d.append(b);
- }
-}
+// ═══════════ Modes (les boutons sont dans la rangée du bas des menus) ═══════════
 function ouvrirFiche() { if (!G.FICHES) return; const f = FICHES.deScene(scene && scene.id); f ? FICHES.fiche(f.id) : FICHES.atlas(); }
 function quitterMode() {
  const t = $('ar-tiroir');
@@ -230,35 +221,41 @@ function quitterMode() {
 function changerMode(m) {
  if (!scene || m === mode) return;
  quitterMode(); mode = m;
- for (const b of $('ar-dock').querySelectorAll('button')) b.classList.toggle('on', b.dataset.mode === m);
  const t = $('ar-tiroir');
- if (m === 'contempler') tiroirContempler(t);
+ if (m === 'contempler') { /* ses gestes sont dans la rangée du bas : voir gestes() */ }
  else if (m === 'chantier') tiroirChantier(t);
  else if (m === 'harpe' && G.HARPE) { try { HARPE.entrer(t, { scene: scene.id }); } catch (e) { console.error('[harpe]', e); toast('La harpe ne peut pas s’ouvrir ici.'); } }
  else if (m === 'ecouter' && G.ECOUTE) { try { ECOUTE.entrer(t, { scene: scene.id }); } catch (e) { console.error('[écoute]', e); toast('L’écoute ne peut pas s’ouvrir ici.'); } }
  else if (m === 'songe') tiroirSonge(t);
+ prevenir();
  requestAnimationFrame(() => { const h = t.offsetHeight; $('ar-ui').style.setProperty('--h-tiroir', (t.innerHTML ? h + 8 : 0) + 'px'); $('ar-ui').classList.toggle('tiroir-ouvert', !!t.innerHTML); });
 }
 function rang(...els) { const r = document.createElement('div'); r.className = 'rang'; r.append(...els); return r; }
-function tiroirContempler(t) {
- if (HN.scene) {
-  const acts = (HN.scene.actions || []).map(a => { const b = bouton(esc(a.nom), a.nom, () => { HN.scene.action(a.id); maj(); }); b.dataset.act = a.id; return b; });
-  const maj = () => acts.forEach(b => b.classList.toggle('on', HN.scene && HN.scene.mode === b.dataset.act));
-  if (acts.length) { t.append(rang(...acts)); maj(); }
-  return;
- }
- if (scene.famille === 'songe') return;
- if (!moteurPret()) return;
- const els = [];
- if (G.ESPECES && typeof ESPECES.actions === 'function') { try { for (const a of ESPECES.actions(scene.id) || []) els.push(bouton(esc(a.nom), a.nom, () => ESPECES.action(scene.id, a.id))); } catch (e) {} }
- const auto = (() => { try { const e = G.ESPECES && ESPECES.get(scene.id); return !!(e && e.moteur === 'autonome'); } catch (x) { return false; } })();
- if (auto) { if (els.length) t.append(rang(...els)); return; }
- els.push(bouton('Recadrer', 'Recadrer la toile', () => MOTEUR.cadrer && MOTEUR.cadrer()));
- if (G.world) els.push(bouton('Entrer dans la rosée', 'Plongée sur les perles', () => { const h = world.plan ? world.plan.hub : { x: 0, y: 0 }; MOTEUR.interaction = true; MOTEUR.viser(h.x + 60, h.y + 50, 0, 6); legende('Touche deux fois pour revenir à la toile entière.'); }));
- const suivi = bouton('Suivre l’araignée', 'La caméra suit l’araignée', () => { MOTEUR.suiviAraignee = !MOTEUR.suiviAraignee; suivi.classList.toggle('on', MOTEUR.suiviAraignee); if (!MOTEUR.suiviAraignee) MOTEUR.cadrer(); });
- suivi.classList.toggle('on', !!MOTEUR.suiviAraignee); if (!R.masquer) els.push(suivi);
- t.append(rang(...els));
+const prevenir = () => { try { document.dispatchEvent(new CustomEvent('arachno:etat')); } catch (e) {} };
+// les gestes de la scène contemplée : { id, nom, faire, actif? }
+function gestes() {
+ if (!scene || mode !== 'contempler') return [];
+ if (HN.scene) return (HN.scene.actions || []).map(a => ({ id: a.id, nom: a.nom, faire: () => { if (HN.scene) HN.scene.action(a.id); }, actif: () => !!HN.scene && HN.scene.mode === a.id }));
+ if (scene.famille === 'songe' || !moteurPret()) return [];
+ const els = [], id = scene.id;
+ if (G.ESPECES && typeof ESPECES.actions === 'function') { try { for (const a of ESPECES.actions(id) || []) els.push({ id: a.id, nom: a.nom, faire: () => ESPECES.action(id, a.id) }); } catch (e) {} }
+ const auto = (() => { try { const e = G.ESPECES && ESPECES.get(id); return !!(e && e.moteur === 'autonome'); } catch (x) { return false; } })();
+ if (auto) return els;
+ if (G.world) els.push({ id: 'plongee', nom: 'Dans la rosée', faire: () => { const h = world.plan ? world.plan.hub : { x: 0, y: 0 }; MOTEUR.interaction = true; MOTEUR.viser(h.x + 60, h.y + 50, 0, 6); legende('Touche deux fois pour revenir à la toile entière.'); } });
+ if (!R.masquer) els.push({ id: 'suivre', nom: 'La suivre', faire: () => { MOTEUR.suiviAraignee = !MOTEUR.suiviAraignee; if (!MOTEUR.suiviAraignee) MOTEUR.cadrer(); }, actif: () => !!MOTEUR.suiviAraignee });
+ return els;
 }
+function recentrer() { if (HN.scene) return; if (moteurPret() && MOTEUR.cadrer) MOTEUR.cadrer(); }
+// le chantier : lecture, vitesse et pas vers l'avant ou l'arrière, commandés par la rangée du haut
+const chantier = {
+ get la() { return mode === 'chantier' && !!G.builder; },
+ get pause() { return !(builder.playing && !builder.done); },
+ jouer(v) { if (v && builder.done) { builder.jumpTo(0); if (G.spider) spider.snapToCue(builder.cue); } builder.playing = !!v; majChantier(true); },
+ get vitesse() { return builder.speed; }, set vitesse(v) { builder.speed = v; },
+ pas(d) { builder.jumpTo(Math.min(1, Math.max(0, builder.progress + d))); if (G.spider) spider.snapToCue(builder.cue); majChantier(true); },
+ debut() { builder.jumpTo(0); builder.playing = true; if (G.spider) spider.snapToCue(builder.cue); majChantier(true); },
+ get fini() { return !!builder.done; },
+};
 // Chantier : frise rembobinable, nom de l'étape (toucher = sa fiche), lecture, vitesses, appuis.
 let chantierUI = null;
 function tiroirChantier(t) {
@@ -273,15 +270,12 @@ function tiroirChantier(t) {
  frise.onpointermove = e => { if (glisse) allerA(e); };
  frise.onpointerup = frise.onpointercancel = () => { glisse = false; };
  frise.onkeydown = e => { if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') { builder.jumpTo(Math.min(1, Math.max(0, builder.progress + (e.key === 'ArrowRight' ? .02 : -.02)))); spider.snapToCue(builder.cue); e.preventDefault(); } };
- const lect = bouton('', 'Lecture / pause', () => { if (builder.done) { builder.jumpTo(0); spider.snapToCue(builder.cue); } builder.playing = !builder.playing; majChantier(true); }, 'rond');
- const debut = bouton(ic('debut'), 'Remonter au premier fil', () => { builder.jumpTo(0); builder.playing = true; spider.snapToCue(builder.cue); majChantier(true); }, 'rond');
- const vit = [.25, 1, 4, 14].map(v => { const b = bouton(String(v).replace('.', ',') + '×', 'Vitesse ' + v, () => { builder.speed = v; vit.forEach(x => x.classList.toggle('on', x === b)); }); b.classList.add('vit'); b.classList.toggle('on', Math.abs(builder.speed - v) < .01); return b; });
  const appuis = bouton('Appuis', 'Déplacer les appuis de la toile', () => { const on = !appuis.classList.contains('on'); appuis.classList.toggle('on', on); const r = MOTEUR.appuis ? MOTEUR.appuis(on) : null; if (on) toast(r && r.msg ? r.msg : 'Fais glisser les appuis dorés sur les tiges.', 3600); else MOTEUR.reconstruire(0); });
  nom.style.flex = '1'; nom.style.textAlign = 'left'; appuis.classList.add('petit');
- t.append(rang(nom, appuis), frise, rang(debut, lect, ...vit));
+ t.append(rang(nom, appuis), frise);
  // repères des étapes
  if (builder.stageStart && builder.actions && builder.actions.length) for (const i of builder.stageStart) { if (!(i > 0)) continue; const m = document.createElement('b'); m.style.left = (100 * i / builder.actions.length) + '%'; frise.append(m); }
- chantierUI = { nom, barre, lect, stades, dernier: -1, lecture: null };
+ chantierUI = { nom, barre, stades, dernier: -1 };
  if (builder.done && !V.on) { builder.jumpTo(0); builder.playing = true; spider.snapToCue(builder.cue); }
  majChantier(true);
 }
@@ -289,94 +283,43 @@ function majChantier(force) {
  const u = chantierUI; if (!u || !G.builder) return;
  u.barre.style.width = (100 * builder.progress).toFixed(2) + '%';
  if (force || u.dernier !== builder.stage) { u.dernier = builder.stage; const st = u.stades[builder.stage]; u.nom.textContent = st ? st.short || st.name : 'Étape ' + (builder.stage + 1); }
- const jouer = builder.playing && !builder.done; if (force || u.lecture !== jouer) { u.lecture = jouer; u.lect.innerHTML = ic(jouer ? 'pause' : 'lecture'); }
 }
 function tiroirSonge(t) {
  if (G.SONGE && typeof SONGE.entrer === 'function') { try { SONGE.entrer(t, { voyage: V.on }); return; } catch (e) { console.error('[songe]', e); } }
  t.innerHTML = '<small>Le songe d’Iris s’ouvre ici.</small>';
 }
 
-// ═══════════ Accueil (le menu unique) ═══════════
-function ouvrirAccueil() {
- const a = $('ar-accueil'); if (V.on) arreterVoyage();
- const dureeV = Math.round(dureeVoyage() / 60);
- a.innerHTML = '<div class="tete"><div><div class="sous">Le métier de l’araignée</div><h1 id="ar-titre">Arachnofolies</h1>' +
-  '<p class="intro">Treize tisseuses et leurs pièges de soie, à taille réelle. Regarde une toile se construire, fais-la vibrer, écoute ce que sent l’araignée, joue de la harpe de rosée, puis ouvre l’atlas.</p></div>' +
-  (scene ? '<button class="rond fermer" id="ar-acc-fermer" aria-label="Revenir à la scène">' + ic('fermer') + '</button>' : '') + '</div>' +
-  '<div class="actions"><button class="ar-cta" id="ar-acc-voyage">' + ic('voyage') + 'Voyage · ' + dureeV + ' min</button>' +
-  '<button id="ar-acc-atlas">' + ic('fiche') + 'Atlas des tisseuses</button><button id="ar-acc-reglages">' + ic('reglages') + 'Réglages</button>' +
-  '<button id="ar-acc-masquer" class="' + (R.masquer ? 'on' : '') + '" aria-pressed="' + R.masquer + '">' + ic('araignee') + 'Masquer les araignées</button>' +
-  (G.REGIE && G.ETATS ? '<button id="ar-acc-regie">' + ic('regie') + 'Régie des scènes</button>' : '') +
-  '<button id="ar-acc-apropos">' + ic('info') + 'À propos</button></div>' +
-  '<h2>Les tisseuses</h2><div class="ar-cartes" id="ar-cartes"></div>';
- const cartes = $('ar-cartes');
- for (const s of SCENES) {
-  const ok = sceneDisponible(s.id), b = document.createElement('button');
-  b.className = (s.nuit ? 'nuit ' : '') + (ok ? '' : 'bientot');
-  b.innerHTML = '<canvas aria-hidden="true"></canvas><b>' + esc(s.nom) + '</b><i>' + esc(s.latin) + (s.nuit ? ' · nuit' : '') + '</i><span>' + esc(ok ? s.accroche : 'Bientôt.') + '</span>';
-  b.onclick = () => ok ? ouvrirScene(s.id) : (G.FICHES && FICHES.deScene(s.id) ? FICHES.fiche(FICHES.deScene(s.id).id) : toast('Bientôt.'));
-  cartes.append(b);
-  const p = G.IMAGES_AR && G.IMAGES_AR.portraits && G.IMAGES_AR.portraits[s.id];
-  requestAnimationFrame(() => { const cv = b.querySelector('canvas'), w = cv.clientWidth || 168; if (p) { const im = new Image(); im.onload = () => { cv.width = w * 2; cv.height = w * 1.5; cv.getContext('2d').drawImage(im, 0, (im.naturalHeight - im.naturalWidth * .75) / 2, im.naturalWidth, im.naturalWidth * .75, 0, 0, cv.width, cv.height); }; im.src = p; } else { const f = G.FICHES && FICHES.deScene(s.id); if (f) FICHES.planche(f, cv, w, Math.round(w * .75)); } });
- }
- const on = (id, f) => { const e = $(id); if (e) e.onclick = f; };
- on('ar-acc-fermer', fermerAccueil); on('ar-acc-voyage', () => lancerVoyage()); on('ar-acc-atlas', () => G.FICHES && FICHES.atlas());
- on('ar-acc-reglages', ouvrirReglages); on('ar-acc-apropos', ouvrirAPropos); on('ar-acc-regie', ouvrirRegie);
- on('ar-acc-masquer', () => { R.masquer = !R.masquer; sauver(); appliquerReglages(); $('ar-acc-masquer').classList.toggle('on', R.masquer); $('ar-acc-masquer').setAttribute('aria-pressed', R.masquer); toast(R.masquer ? 'Araignées masquées : les toiles restent, un point de lumière les remplace.' : 'Araignées visibles, à taille réelle.'); });
- a.classList.remove('ferme', 'ar-cache'); a.scrollTop = 0;
- setTimeout(() => { const f = $('ar-acc-voyage'); if (f) f.focus({ preventScroll: true }); }, 50);
-}
-function fermerAccueil() { const a = $('ar-accueil'); if (a.classList.contains('ferme')) return false; a.classList.add('ferme'); return true; }
-const accueilOuvert = () => !$('ar-accueil').classList.contains('ferme');
-
-// ═══════════ Réglages ═══════════
-function ouvrirReglages() {
- const c = panneau('Réglages',
-  '<div class="ar-reglage"><label for="ar-r-rosee">Rosée <small id="ar-r-roseeV"></small></label><input id="ar-r-rosee" type="range" min="0" max="100" value="' + Math.round(R.rosee * 100) + '">' +
-  '<div class="rang">' + [['Sèche', 0], ['Brume légère', .3], ['Aube', .6], ['Après l’averse', .95]].map(([n, v]) => '<button data-rosee="' + v + '">' + n + '</button>').join('') + '</div></div>' +
-  '<div class="ar-reglage"><label for="ar-r-vent">Vent <small id="ar-r-ventV"></small></label><input id="ar-r-vent" type="range" min="0" max="100" value="' + Math.round(R.vent * 100) + '"></div>' +
-  '<div class="ar-reglage"><label for="ar-r-nuit">Heure <small id="ar-r-nuitV"></small></label><input id="ar-r-nuit" type="range" min="0" max="100" value="' + Math.round(R.nuit * 100) + '"></div>' +
-  '<label class="ar-bascule">Masquer les araignées <small>les toiles restent ; un point de lumière les remplace</small><input id="ar-r-masquer" type="checkbox"' + (R.masquer ? ' checked' : '') + '></label>' +
-  '<label class="ar-bascule">Son <small>vent, grillons, soie pincée</small><input id="ar-r-son" type="checkbox"' + (R.son ? ' checked' : '') + '></label>' +
-  '<label class="ar-bascule">Interface discrète <small>elle revient au toucher</small><input id="ar-r-discret" type="checkbox"' + (R.discret ? ' checked' : '') + '></label>' +
-  '<div class="ar-reglage"><label>Qualité</label><div class="rang" id="ar-r-qualite">' + [['eco', 'Économie'], ['auto', 'Normale'], ['fin', 'Détail fin']].map(([k, n]) => '<button data-q="' + k + '" class="' + (R.qualite === k ? 'on' : '') + '">' + n + '</button>').join('') + '</div></div>' +
-  '<div class="rang"><button id="ar-r-plein">' + ic('plein') + ' Plein écran</button></div>', 'reglages', true);
- const q = s => c.querySelector(s);
- const txt = () => { q('#ar-r-roseeV').textContent = R.rosee < .05 ? 'sèche' : R.rosee < .4 ? 'légère' : R.rosee < .8 ? 'aube' : 'lourde'; q('#ar-r-ventV').textContent = R.vent < .05 ? 'calme' : R.vent < .4 ? 'brise' : R.vent < .75 ? 'vent' : 'coup de vent'; q('#ar-r-nuitV').textContent = R.nuit < .15 ? 'aube' : R.nuit < .5 ? 'matin voilé' : R.nuit < .85 ? 'crépuscule' : 'nuit'; };
- const curseur = (id, cle) => { q(id).oninput = e => { R[cle] = +e.target.value / 100; txt(); appliquerReglages(); sauver(); }; };
- curseur('#ar-r-rosee', 'rosee'); curseur('#ar-r-vent', 'vent'); curseur('#ar-r-nuit', 'nuit'); q('#ar-r-nuit').addEventListener('input', () => { if (scene && !scene.nuit) R.heureJour = R.nuit; }); txt();
- c.querySelectorAll('[data-rosee]').forEach(b => b.onclick = () => { R.rosee = +b.dataset.rosee; q('#ar-r-rosee').value = Math.round(R.rosee * 100); txt(); appliquerReglages(); sauver(); });
- q('#ar-r-masquer').onchange = e => { R.masquer = e.target.checked; appliquerReglages(); sauver(); if (scene && mode === 'contempler') { const t = $('ar-tiroir'); t.innerHTML = ''; tiroirContempler(t); } };
- q('#ar-r-son').onchange = e => basculerSon(e.target.checked);
- q('#ar-r-discret').onchange = e => { R.discret = e.target.checked; $('ar-ui').classList.toggle('discret', R.discret); sauver(); };
- c.querySelectorAll('[data-q]').forEach(b => b.onclick = () => { R.qualite = b.dataset.q; c.querySelectorAll('[data-q]').forEach(x => x.classList.toggle('on', x === b)); appliquerReglages(); hnTaille(); sauver(); });
- q('#ar-r-plein').onclick = pleinEcran;
+// ═══════════ Réglages (la feuille est celle des menus communs) ═══════════
+function regler(cle, v) {
+ R[cle] = v; if (cle === 'nuit' && scene && !scene.nuit) R.heureJour = v;
+ if (cle === 'discret') $('ar-ui').classList.toggle('discret', !!v);
+ appliquerReglages(); if (cle === 'qualite') hnTaille(); sauver(); prevenir();
 }
 const ecouteursSon = [];
 function basculerSon(on) {
- R.son = on == null ? !R.son : !!on; sauver(); majBoutonsHaut();
+ R.son = on == null ? !R.son : !!on; sauver(); prevenir();
  for (const f of ecouteursSon) try { f(R.son); } catch (e) { console.warn(e); }
  if (moteurPret() && MOTEUR.son && typeof MOTEUR.son.activer === 'function') try { MOTEUR.son.activer(R.son); } catch (e) {}
  toast(R.son ? 'Son activé' : 'Silence');
 }
 // Photo de la scène seule (sans l'interface) : les couches de #ar-scene empilées, enregistrées par le socle (SOCLE.exporter)
 function photographier() {
- const racine = $('ar-scene'); if (!racine) return;
+ return new Promise((rendre) => {
+ const racine = $('ar-scene'); if (!racine) return rendre(null);
  let fait = false;
  const prendre = () => {
   if (fait) return; fait = true;
   try {
    const couches = [...racine.querySelectorAll('canvas')].filter(c => { const s = getComputedStyle(c); return c.width > 8 && c.height > 8 && s.display !== 'none' && s.visibility !== 'hidden' && +s.opacity > 0.01; });
-   if (!couches.length) { toast('Pas encore prête : réessaie dans un instant'); return; }
+   if (!couches.length) { toast('Pas encore prête : réessaie dans un instant'); rendre(null); return; }
    const base = couches[couches.length - 1], W = base.width, H = base.height, o = document.createElement('canvas'); o.width = W; o.height = H;
    const q = o.getContext('2d'); q.fillStyle = '#020807'; q.fillRect(0, 0, W, H);
    for (const c of couches) { q.globalAlpha = +getComputedStyle(c).opacity; q.drawImage(c, 0, 0, W, H); } q.globalAlpha = 1;
-   const d = new Date(), z = n => String(n).padStart(2, '0');
-   const nom = 'voyages-arachnofolies-' + (scene ? scene.id : 'scene') + '-' + d.getFullYear() + '-' + z(d.getMonth() + 1) + '-' + z(d.getDate()) + '-' + z(d.getHours()) + 'h' + z(d.getMinutes()) + '.png';
-   o.toBlob(b => { if (!b) { toast('Impossible de créer l’image'); return; } if (window.SOCLE && SOCLE.exporter) SOCLE.exporter(b, nom, 'image/png'); else toast('Photo indisponible ici.'); }, 'image/png');
-  } catch (e) { console.error(e); toast('Impossible de créer l’image'); }
+   o.toBlob(b => { if (!b) toast('Impossible de créer l’image'); rendre(b); }, 'image/png');
+  } catch (e) { console.error(e); toast('Impossible de créer l’image'); rendre(null); }
  };
  if (moteurPret() && MOTEUR.apresRendu) { MOTEUR.apresRendu(prendre); setTimeout(prendre, 800); } else prendre();
+ });
 }
 async function pleinEcran() { try { if (document.fullscreenElement) await document.exitFullscreen(); else await document.documentElement.requestFullscreen({ navigationUI: 'hide' }); } catch (e) { toast('Le plein écran n’est pas permis ici.'); } }
 
@@ -420,9 +363,10 @@ function lancerVoyage() {
  if (!G.ETATS) { toast('Le voyage a besoin de la brique régie.'); return; }
  V.tab = tableauxVoyage(); if (!V.tab.length) return;
  V.on = true; V.pause = false; V.t = 0; V.idx = -1; V.dernierTitre = -1; V.last = performance.now(); V.reglagesAvant = { rosee: R.rosee, vent: R.vent, nuit: R.nuit };
- document.body.classList.add('voyage'); fermerAccueil(); fermerPanneau(); $('ar-voyage').classList.remove('ar-cache'); $('ar-voyage-pause').textContent = 'Pause'; if (mediaV) mediaV.debut();
+ document.body.classList.add('voyage'); fermerPanneau(); if (mediaV) mediaV.debut();
  if (!V.raf) V.raf = requestAnimationFrame(boucleVoyage);
- toast('Voyage : ' + V.tab.length + ' tableaux, ' + Math.round(ETATS.dureeSuite(V.tab) / 60) + ' minutes. Touche l’écran pour les commandes.', 4200);
+ toast('Voyage : ' + V.tab.length + ' tableaux, ' + Math.round(ETATS.dureeSuite(V.tab) / 60) + ' minutes.', 4200);
+ prevenir();
 }
 function boucleVoyage(now) {
  V.raf = 0; if (!V.on) return; V.raf = requestAnimationFrame(boucleVoyage);
@@ -434,7 +378,6 @@ function boucleVoyage(now) {
  if (r.index !== V.idx) V.idx = r.index;
  const q = V.tab[r.index];
  if (r.local > q.fondu * .6 && V.dernierTitre !== r.index) { V.dernierTitre = r.index; titreVoyage(q); }
- const restant = Math.max(0, Math.round(total - V.t)); $('ar-voyage-etat').textContent = 'Voyage · ' + (r.index + 1) + '/' + V.tab.length + ' · ' + Math.floor(restant / 60) + ' min ' + String(restant % 60).padStart(2, '0');
  if (mode === 'chantier') majChantier();
 }
 let tTitre = 0;
@@ -448,18 +391,18 @@ function titreVoyage(q) {
  void f;
 }
 function arreterVoyage() {
- if (!V.on) return; V.on = false; document.body.classList.remove('voyage'); $('ar-voyage').classList.add('ar-cache'); $('ar-titre-voyage').classList.remove('visible'); clearTimeout(tTitre); document.body.classList.remove('titre-voyage');
+ if (!V.on) return; V.on = false; document.body.classList.remove('voyage'); $('ar-titre-voyage').classList.remove('visible'); clearTimeout(tTitre); document.body.classList.remove('titre-voyage');
  $('ar-voile').style.opacity = '0'; if (mediaV) mediaV.fin();
  if (V.reglagesAvant) { Object.assign(R, V.reglagesAvant); appliquerReglages(); }
- toast('Voyage arrêté');
+ toast('Voyage arrêté'); prevenir();
 }
-function pauseVoyage(v) { if (!V.on) return; V.pause = v === undefined ? !V.pause : !!v; $('ar-voyage-pause').textContent = V.pause ? 'Reprendre' : 'Pause'; if (mediaV) mediaV.etat(V.pause ? 'paused' : 'playing'); }
+function pauseVoyage(v) { if (!V.on) return; V.pause = v === undefined ? !V.pause : !!v; if (mediaV) mediaV.etat(V.pause ? 'paused' : 'playing'); }
 function voyageSuivant() { if (!V.on) return; let t = 0; for (let i = 0; i <= V.idx; i++) t += ETATS.dureeTableau(V.tab[i]); V.t = t + .01; }
 
 // ═══════════ Régie en direct (brique REGIE) ═══════════
 let regie = null;
 function ouvrirRegie() {
- if (!G.REGIE) return; fermerAccueil(); if (V.on) arreterVoyage();
+ if (!G.REGIE) return; if (V.on) arreterVoyage();
  let hote = $('ar-regie');
  if (hote && regie) { hote.classList.toggle('ar-cache'); regie.activer(!hote.classList.contains('ar-cache')); return; }
  hote = document.createElement('div'); hote.id = 'ar-regie'; document.body.append(hote);
@@ -480,14 +423,7 @@ function ouvrirRegie() {
  });
 }
 
-// ═══════════ Boutons du haut, interface discrète, clavier ═══════════
-function majBoutonsHaut() {
- const h = $('ar-haut'); h.innerHTML = '';
- h.append(bouton(ic(R.son ? 'son' : 'muet'), R.son ? 'Couper le son' : 'Activer le son', () => basculerSon(), 'rond'));
- h.append(bouton(ic('reglages'), 'Réglages', ouvrirReglages, 'rond'));
- h.append(bouton(ic('photo'), 'Photo de la scène', photographier, 'rond'));
- h.append(bouton(ic('plein'), 'Plein écran', pleinEcran, 'rond'));
-}
+// ═══════════ Interface discrète, clavier ═══════════
 let tReveil = 0;
 function reveil() {
  const ui = $('ar-ui'); ui.classList.add('reveil'); document.body.classList.add('reveil'); clearTimeout(tReveil);
@@ -497,11 +433,10 @@ function clavier(e) {
  if (e.target && /INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) return;
  if (e.ctrlKey || e.metaKey || e.altKey) return;
  const k = e.key.toLowerCase();
- if (k === 'escape') { if (fermerPanneau() || (scene && fermerAccueil())) e.preventDefault(); else if (V.on) arreterVoyage(); return; }
+ if (k === 'escape') { if (fermerPanneau()) e.preventDefault(); else if (V.on) arreterVoyage(); return; }
  if (regie && $('ar-regie') && !$('ar-regie').classList.contains('ar-cache')) return; // la régie a son propre clavier
- const f = { m: () => accueilOuvert() && scene ? fermerAccueil() : ouvrirAccueil(), a: () => G.FICHES && FICHES.atlas(), r: ouvrirReglages, v: () => V.on ? arreterVoyage() : lancerVoyage(), s: () => basculerSon(), i: () => { R.discret = !R.discret; $('ar-ui').classList.toggle('discret', R.discret); sauver(); }, f: pleinEcran, p: photographier }[k];
- if (f) { e.preventDefault(); f(); return; }
- if (/^[1-6]$/.test(k) && scene) { const b = $('ar-dock').querySelectorAll('button')[+k - 1]; if (b) { e.preventDefault(); b.click(); } }
+  const f = { a: () => G.FICHES && FICHES.atlas(), v: () => V.on ? arreterVoyage() : lancerVoyage(), s: () => basculerSon(), p: () => { const m = window.MENU && MENU.courant; if (m) m.actionner('photo'); } }[k];
+ if (f) { e.preventDefault(); f(); }
 }
 
 // ═══════════ Démarrage ═══════════
@@ -509,9 +444,7 @@ function demarrer() {
  construireScenes();
  if (G.FICHES) FICHES.chargerImages();
  $('ar-feuille-fermer').innerHTML = ic('fermer'); $('ar-feuille-fermer').onclick = fermerPanneau; $('ar-cache-feuille').onclick = fermerPanneau;
- $('ar-medaillon').onclick = ouvrirAccueil;
- $('ar-voyage-quitter').onclick = arreterVoyage; $('ar-voyage-suivant').onclick = voyageSuivant; $('ar-voyage-pause').onclick = () => pauseVoyage();
- majBoutonsHaut(); $('ar-ui').classList.toggle('discret', R.discret);
+ $('ar-ui').classList.toggle('discret', R.discret);
  addEventListener('keydown', clavier);
  addEventListener('pointerdown', reveil, { capture: true, passive: true });
  addEventListener('pointermove', e => { if (e.pointerType === 'mouse') reveil(); }, { passive: true });
@@ -527,7 +460,7 @@ function demarrer() {
  appliquerReglages();
  const q = new URLSearchParams(location.search), id = q.get('scene');
  if (id && sceneDe(id)) ouvrirScene(id, { mode: q.get('mode') || undefined });
- else { scene = null; if (moteurPret() || SCENES.some(s => sceneDisponible(s.id))) { scene = sceneDe('epeire'); majMedaillon(); construireDock(); mode = ''; changerMode('contempler'); } ouvrirAccueil(); }
+ else { scene = sceneDe('epeire'); mode = ''; changerMode('contempler'); } // on arrive sur la toile ronde à la rosée
  if (q.get('voyage')) lancerVoyage();
  if (q.get('atlas')) FICHES.atlas(); if (q.get('fiche')) FICHES.fiche(q.get('fiche'));
  const voile = $('ar-voile'), lever = () => requestAnimationFrame(() => { voile.style.opacity = '0'; setTimeout(() => voile.classList.remove('boot'), 1700); });
@@ -535,8 +468,9 @@ function demarrer() {
 }
 
 const api = {
- toast, legende, panneau, fermerPanneau, ouvrirScene, sceneDisponible, araigneesVisibles, ouvrirAccueil, fermerAccueil,
- changerMode, lancerVoyage, arreterVoyage, ouvrirReglages, ouvrirAPropos, ouvrirRegie, appliquerReglages, ic,
+ toast, legende, panneau, fermerPanneau, ouvrirScene, sceneDisponible, araigneesVisibles, ICONES,
+ changerMode, lancerVoyage, arreterVoyage, pauseVoyage, voyageSuivant, ouvrirAPropos, ouvrirRegie, ouvrirFiche, appliquerReglages, regler, gestes, recentrer, chantier, photographier, basculerSon, ic,
+ get voyagePause() { return V.pause; }, get sceneNeuve() { return !!scene && mode !== ''; },
  surSon(f) { ecouteursSon.push(f); }, activerSon: on => basculerSon(on), get son() { return R.son; }, get reglages() { return Object.assign({}, R); },
  get scene() { return scene; }, get mode() { return mode; }, get scenes() { return SCENES.slice(); }, get voyage() { return V.on; },
  get hoteN() { return HN.scene; }, lumiere: null,

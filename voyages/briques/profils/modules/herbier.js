@@ -23,7 +23,7 @@
     suivre(S) {
       const H = window.HERB;
       if (!H) return;
-      document.addEventListener('click', (e) => { const t = e.target && e.target.closest && e.target.closest('#hb-interface button'); if (t && t.textContent === 'Julia') S.vu('julia'); }, true);
+      S.touche('[data-mn="julia"], [data-mn="lieux:julia"]', () => S.vu('julia'));
       let dernier = null, rouvert = false;
       if (S.demande) S.chaque(900, () => {
         if (rouvert || !H.interface) return;
@@ -35,8 +35,8 @@
       });
       S.chaque(1200, () => {
         const M = H.moteur;
-        const at = document.querySelector('.atelier:not([hidden]) .onglets button.actif');
-        if (at) { if (at.dataset.id !== dernier) dernier = at.dataset.id; else S.vu(dernier); } else dernier = null;
+        const at = H.commandes && H.commandes.courant;
+        if (at) { if (at !== dernier) dernier = at; else S.vu(dernier); } else dernier = null;
         if (M && !at) {
           if (M.mode === 'voyage') { if (M.voyage.etat.t > 45) S.vu('voyage'); }
           else {

@@ -37,3 +37,14 @@ Le fichier unique ramène les images à 1672 px.
 
 ## À venir
 `a-venir/patatras.json` et `badaboum.json` : image ×2 prête (`../attente/images/at-*.webp`), sans devinettes, pas lus par `construire.mjs`. Une fois les devinettes écrites, les déplacer dans `tableaux/` (vignette et timbre se font tout seuls).
+
+## Menus communs (ct-menu.js) : ancien → nouveau
+| Ancien | Nouveau |
+|---|---|
+| rond « retour au livre » (tableau) | bas : « Le livre » |
+| rond « loupe » | bas : « La loupe » |
+| rond « son » | son, rangée du haut |
+| zoom aux doigts, double toucher | inchangés, plus zoom et recentrage en haut |
+| onglets et flèches du livre | inchangés (partie du livre), plus « Sommaire », « Six grands », « Reprendre » en bas |
+| devinettes, indice, bandeau des trouvailles | inchangés, à l'écran |
+| liste des tableaux | aussi au plan |

@@ -21,7 +21,8 @@
     const appuyer = async (sel, f) => { for (let i = 0; i < 40; i++) { const b = [...document.querySelectorAll(sel)].find(f); if (b) { b.click(); return true; } await new Promise((r) => setTimeout(r, 250)); } return false; };
     try {
       const c = await window.COFFRE.creer({ cle: 'cymatique-suites', version: 1 }).lire(d.slice(6));
-      if (c && await appuyer('.cy-rond', (b) => /^Réglages/.test(b.getAttribute('aria-label') || '')) && await appuyer('.cy-bouton', (b) => b.textContent.trim() === 'Console des résonances')) await appuyer('.cy-console button', (b) => b.textContent.trim() === c.nom);
+      const N = window.MENU && window.MENU.courant;
+      if (c && N) { N.actionner('console'); if (await appuyer('.cy-console button', (b) => b.textContent.trim() === c.nom)) N.fermer(); }
     } catch (e) { console.warn('profils', e); }
     S.fini();
   }
@@ -36,8 +37,8 @@
       { id: 'balaie', nom: 'Balayer le sable', groupe: 'Gestes', indice: 'Sur la plaque, recommencer proprement' },
       { id: 'verse', nom: 'Verser', groupe: 'Gestes', indice: 'Encore un peu' },
       { id: 'frappe', nom: 'Frapper', groupe: 'Gestes', indice: 'Toc' },
-      { id: 'pluie', nom: 'Écouter la nature', groupe: 'Gestes', indice: 'Pluie, ruisseau, vent : dans les réglages' },
-      { id: 'micro', nom: 'Chanter à l’appareil', groupe: 'Gestes', indice: 'Le bouton du micro' },
+      { id: 'pluie', nom: 'Écouter la nature', groupe: 'Gestes', indice: 'Pluie, ruisseau, vent : avec « Écouter »' },
+      { id: 'micro', nom: 'Chanter à l’appareil', groupe: 'Gestes', indice: 'Avec « Écouter », le micro' },
       { id: 'spectacle', nom: 'Le spectacle', groupe: 'Voyages', indice: 'La note vous emmène' },
       { id: 'planche', nom: 'Ramasser une figure', groupe: 'Créations', indice: 'Appuie longtemps sur la matière' },
       { id: 'suite', nom: 'Une suite de notes', groupe: 'Créations', indice: 'À la console, enregistre et garde' }
@@ -57,14 +58,14 @@
       for (const n of ['balaie', 'verse', 'frappe']) C.noyau.sur(n, () => S.vu(n));
       const car = C.app.carnet;
       if (car && car.coffre) S.espionner(car.coffre, 'sauver', () => { S.vu('planche'); if (S.compter('planches') >= 7) S.medaille('herbier'); });
-      S.touche('.cy-bouton', (el) => {
-        const t = (el.textContent || '').trim(), g = { Balayer: 'balaie', Verser: 'verse', Frapper: 'frappe' }[t];
+      S.touche('[data-mn]', (el) => {
+        const id = el.getAttribute('data-mn'), g = { 'cy-balayer': 'balaie', 'cy-verser': 'verse', 'cy-frapper': 'frappe' }[id];
         if (g) S.vu(g);
-        if (/^(Pluie|Ruisseau|Bois frappé|Pierres|Vent)$/.test(t)) S.vu('pluie');
-        if (t === 'Écouter le micro') S.vu('micro');
-        if (t === 'Le spectacle') S.vu('spectacle');
-        if (t === 'Garder' && el.closest('.cy-console')) S.vu('suite');
+        if (/^nature-/.test(id)) S.vu('pluie');
+        if (id === 'micro') S.vu('micro');
+        if (id === 'spectacle') S.vu('spectacle');
       });
+      S.touche('.cy-bouton', (el) => { if ((el.textContent || '').trim() === 'Garder' && el.closest('.cy-console')) S.vu('suite'); });
       let avant = '', depuis = 0;
       S.chaque(1500, () => {
         const b = C.app.courant; depuis = b === avant ? depuis + 1 : 0; avant = b;

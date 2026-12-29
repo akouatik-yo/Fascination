@@ -125,9 +125,11 @@
   /* ───────── feuilles ───────── */
   function ouvrirFeuille(titre, corps, pied) {
     const f = $('#ru-feuille'); $('#ru-feuille-titre').textContent = titre; const c = $('#ru-feuille-corps'); c.innerHTML = ''; typeof corps === 'function' ? corps(c) : c.appendChild(corps);
-    $('#ru-feuille-pied').innerHTML = ''; if (pied) pied($('#ru-feuille-pied')); f.classList.remove('ru-cache'); feuilleOuverte = titre; RUSON.jouer('ouvre'); RU.pause(true);
+    $('#ru-feuille-pied').innerHTML = ''; if (pied) pied($('#ru-feuille-pied')); f.classList.remove('ru-cache'); feuilleOuverte = titre; RUSON.jouer('ouvre'); RU.pause(true); prevenir();
   }
-  function fermerFeuille() { if (feuilleOuverte == null) return false; $('#ru-feuille').classList.add('ru-cache'); feuilleOuverte = null; if (!ecran) RU.pause(false); return true; }
+  function fermerFeuille() { if (feuilleOuverte == null) return false; $('#ru-feuille').classList.add('ru-cache'); feuilleOuverte = null; if (!ecran) RU.pause(arretVoulu); prevenir(); return true; }
+  let arretVoulu = false;   // la pause demandée dans le menu
+  const prevenir = () => { try { document.dispatchEvent(new CustomEvent('ruche:etat')); } catch (e) { /* ancien navigateur */ } };
   // remplit un conteneur page par page sans le faire défiler
   function paginer(conteneur, pied, items, rendre, vide) {
     let pgs = [], i = 0; const mesurer = () => {
@@ -148,27 +150,22 @@
   }
   function feuilleHeritages() { onglet = 'heritages'; page = 0; sigListe = ''; majPanneau(true); }
   function feuilleReglages() {
-    ouvrirFeuille(T('boutons.reglages', 'Réglages'), (c) => {
-      const r = el('div', 'ru-reg'); const son = RU.reglage('son') !== false;
-      const bs = el('button', 'ru-btn', son ? T('reglages.sonOn', 'Son : oui') : T('reglages.sonOff', 'Son : non')); bs.onclick = () => { const v = RU.reglage('son') === false; RU.reglage('son', v); RUSON.activer(v); bs.textContent = v ? T('reglages.sonOn', 'Son : oui') : T('reglages.sonOff', 'Son : non'); majBarre(); };
+    ouvrirFeuille('Ta partie', (c) => {
+      const r = el('div', 'ru-reg');
       const ta = el('textarea'); ta.placeholder = T('reglages.coller', 'Colle ici une sauvegarde pour l’importer.'); ta.spellcheck = false;
       const rg = el('div', 'r'); const be = el('button', 'ru-btn', T('reglages.exporter', 'Exporter')), bi = el('button', 'ru-btn', T('reglages.importer', 'Importer'));
       be.onclick = () => { const t = RU.exporter(); ta.value = t; ta.select(); try { g.SOCLE && SOCLE.exporter(t, 'ruche-sauvegarde.json', 'application/json'); } catch (x) { /* texte à copier à la main */ } };
       bi.onclick = () => { try { RU.importer(ta.value); fermerFeuille(); toast(T('reglages.importe', 'Sauvegarde reprise.')); sigListe = ''; dernierJournal = ''; } catch (x) { toast(x.message, 4200); } };
       rg.append(be, bi); const bn = el('button', 'ru-btn danger', T('reglages.nouvelle', 'Nouvelle partie')); let sur = 0;
       bn.onclick = () => { if (!sur) { sur = 1; bn.textContent = T('reglages.sur', 'Sûr ? Le carnet des fins reste.'); setTimeout(() => { sur = 0; bn.textContent = T('reglages.nouvelle', 'Nouvelle partie'); }, 3500); return; } fermerFeuille(); recommencer(); };
-      r.append(bs, el('p', '', T('reglages.texteSauve', 'La partie se garde seule. Tu peux aussi l’emporter ailleurs, en texte.')), rg, ta, bn); c.appendChild(r);
+      r.append(el('p', '', T('reglages.texteSauve', 'La partie se garde seule. Tu peux aussi l’emporter ailleurs, en texte.')), rg, ta, bn); c.appendChild(r);
     });
   }
 
-  /* ───────── barre ───────── */
-  function construireBarre() {
-    const b = $('#ru-barre'); b.innerHTML = '';
-    const bt = (id, k, nom, fn) => { const x = el('button', '', ''); x.id = id; x.setAttribute('aria-label', nom); x.appendChild(ic(k, 24)); x.appendChild(el('span', 'l', esc(nom))); x.onclick = fn; b.appendChild(x); return x; };
-    bt('ru-b-j', 'journal', T('boutons.journal', 'Journal'), feuilleJournal); bt('ru-b-c', 'carnet', T('boutons.carnet', 'Carnet'), feuilleCarnet); bt('ru-b-h', 'grue', T('boutons.heritages', 'Héritages'), feuilleHeritages);
-    bt('ru-b-s', 'son', T('boutons.son', 'Son'), () => { const v = RU.reglage('son') === false; RU.reglage('son', v); RUSON.activer(v); majBarre(); }); bt('ru-b-r', 'menu', T('boutons.reglages', 'Réglages'), feuilleReglages);
-  }
-  function majBarre() { const s = $('#ru-b-s'); if (!s) return; const on = RU.reglage('son') !== false; s.setAttribute('aria-pressed', on); const cv = s.querySelector('canvas'); const n = ic(on ? 'son' : 'sonoff', 24); cv.replaceWith(n); }
+  /* ───────── son et pause (commandés par les menus communs) ───────── */
+  const son = (v) => { if (v === undefined) return RU.reglage('son') !== false; RU.reglage('son', v); RUSON.activer(v); prevenir(); };
+  const arret = (v) => { if (v === undefined) return arretVoulu; arretVoulu = !!v; if (!ecran && feuilleOuverte == null) RU.pause(arretVoulu); prevenir(); };
+  const allerOnglet = (k) => { fermerFeuille(); onglet = k; page = 0; sigListe = ''; majPanneau(true); prevenir(); };
 
   /* ───────── ouverture et fin : pliage et dépliage ───────── */
   function planchePliage(cv, i) { const c = cv.getContext('2d'); c.clearRect(0, 0, cv.width, cv.height); RUSP.dessiner(c, 'pliage', i, cv.width / 2, cv.height / 2, cv.height * 0.9); }
@@ -179,11 +176,12 @@
     const bt = el('button', 'ru-btn p', esc(R.bouton || 'Éclore')); bt.style.cssText = 'height:48px;padding:0 28px;font-size:16px;opacity:0;transition:opacity 1s'; ecran.appendChild(bt);
     let k = 0; const dessiner = () => { planchePliage(a, Math.min(11, k)); planchePliage(b, 12 + Math.min(11, Math.max(0, k - 2))); };
     const id = setInterval(() => { k++; dessiner(); RUSON.jouer('pliage'); if (k >= 14) { clearInterval(id); bt.style.opacity = 1; } }, 520); dessiner();
-    bt.onclick = () => { RUSON.activer(RU.reglage('son') !== false); ecran.classList.add('sort'); setTimeout(() => { ecran.classList.add('ru-cache'); ecran = null; RU.pause(false); apres && apres(); }, 1200); };
+    bt.onclick = () => { RUSON.activer(RU.reglage('son') !== false); ecran.classList.add('sort'); setTimeout(() => { ecran.classList.add('ru-cache'); ecran = null; RU.pause(arretVoulu); apres && apres(); prevenir(); }, 1200); };
     RUSP.ecouter(() => dessiner());
+    prevenir();
   }
   function ecranFin(f) {
-    const e = E(); ecran = $('#ru-ecran'); ecran.classList.remove('ru-cache', 'sort'); ecran.innerHTML = ''; RU.pause(true);
+    const e = E(); ecran = $('#ru-ecran'); ecran.classList.remove('ru-cache', 'sort'); ecran.innerHTML = ''; RU.pause(true); fermerFeuille(); RU.pause(true); prevenir();
     const plis = el('div', 'ru-plis'); const a = el('canvas'), b = el('canvas'); a.width = a.height = b.width = b.height = 300; plis.append(a, b); ecran.appendChild(plis);
     const ep = el('div', 'ru-epilogue'); ecran.appendChild(ep);
     const lignes = []; const dr = Object.values(e.drapeaux || {}).map(String); const add = (t) => { const r = RU.resoudre(t); if (r && r.t) lignes.push(r.t); };
@@ -212,10 +210,10 @@
     if (!boucle.p || t - boucle.p > 250) { boucle.p = t; majPanneau(); majJournal(); }
   }
   async function demarrer() {
-    construireCompteurs(); construirePanneau(); construireBarre();
+    construireCompteurs(); construirePanneau();
     if (g.SOCLE && SOCLE.retour) SOCLE.retour.ajouter(() => fermerFeuille());
     $('#ru-feuille-fermer').onclick = fermerFeuille; $('#ru-feuille').addEventListener('pointerdown', (ev) => { if (ev.target.id === 'ru-feuille') fermerFeuille(); });
-    $('#ru-menu').onclick = feuilleReglages; $('#ru-bug').onclick = () => { RU.toucher('bug'); }; $('#ru-jour').onclick = () => RU.toucher('reclamations'); $('#ru-journal').onclick = feuilleJournal;
+    $('#ru-bug').onclick = () => { RU.toucher('bug'); }; $('#ru-jour').onclick = () => RU.toucher('reclamations'); $('#ru-journal').onclick = feuilleJournal;
     const rb = el('button', 'ru-rosette'); rb.id = 'ru-rosette'; rb.setAttribute('aria-label', 'Rosette des fleurs'); rb.style.cssText = 'position:absolute;z-index:6;right:6px;bottom:8px;width:68px;height:68px;border-radius:50%'; rb.onclick = () => { onglet = 'fleurs'; page = 0; sigListe = ''; majPanneau(true); };
     $('#ru-scene').appendChild(rb);
     $('#ru-fleur').addEventListener('pointerdown', (ev) => { ev.preventDefault(); RU.cliquer(); const r = $('#ru-sp').getBoundingClientRect(); if (g.RUSCENE) { RUSCENE.V.clic(ev.clientX - r.left, ev.clientY - r.top); RUSCENE.viser(ev.clientX - r.left, ev.clientY - r.top); } });
@@ -227,12 +225,13 @@
     RU.on('acte', (n) => { sigListe = ''; });
     RU.on('achat', () => { sigListe = ''; });
     if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { dernierJournal = ''; });   // la bande est remesurée avec les vraies polices
-    majBarre();
     const e = E();
     if (e.temps < 1 && !e.journal.length) ecranOuverture(RU.meta.finsVues.length ? 'printemps' : 'ouverture');
     else { RU.pause(false); const h = RU.accueilHorsLigne; if (h) { const m = RU.pool('horsLigne', { duree: h.duree, n: h.n }); toast(m ? m.t : 'Tu t’es absenté ' + h.duree + '.', 6000); RU.accueilHorsLigne = null; } }
     requestAnimationFrame(boucle);
   }
-  g.RUI = { toast, annonce, ouvrirFeuille, fermerFeuille };
+  g.RUI = { toast, annonce, ouvrirFeuille, fermerFeuille, journal: feuilleJournal, carnet: feuilleCarnet, partie: feuilleReglages, onglet: allerOnglet, son, arret,
+    titre: () => !!ecran,
+    lieu: () => (feuilleOuverte === T('boutons.journal', 'Journal') ? 'journal' : onglet === 'fleurs' ? 'rosette' : 'ruche') };
   window.addEventListener('DOMContentLoaded', () => { demarrer().catch((x) => { console.error(x); }); });
 })(window);

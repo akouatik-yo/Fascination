@@ -53,30 +53,20 @@
   app.innerHTML = `
     <div class="cy-scene"></div>
     <div class="cy-bandeau cy-ui"><h1></h1><p></p></div>
-    <button type="button" class="cy-rond cy-plus cy-ui" aria-label="Réglages et préréglages">${svg(ICONES.reglages)}</button>
     <section class="cy-pupitre cy-ui" aria-label="Pupitre">
-      <div class="cy-direct"></div>
       <div class="cy-lecture">
         <button type="button" class="cy-rond cy-petit cy-avant" aria-label="Résonance plus grave">${svg(ICONES.avant)}</button>
         <div class="cy-afficheur" aria-live="off"><div><strong class="cy-hz">440</strong><span class="cy-unite">Hz</span><span class="cy-nom">la</span></div><small class="cy-mention"></small></div>
         <button type="button" class="cy-rond cy-petit cy-apres" aria-label="Résonance plus aiguë">${svg(ICONES.apres)}</button>
       </div>
       <div class="cy-molette"><canvas role="slider" tabindex="0" aria-label="Molette de la note" aria-valuemin="${F_MIN}" aria-valuemax="${F_MAX}"></canvas></div>
-      <nav class="cy-instruments">
-        <button type="button" class="cy-rond cy-marche"></button>
-        <div class="cy-onglets" role="tablist" aria-label="Instruments"></div>
-        <button type="button" class="cy-rond cy-bouton-son"></button>
-      </nav>
     </section>
-    <aside class="cy-tiroir" hidden role="dialog" aria-label="Réglages">
-      <header><div><h2></h2><p></p></div><button type="button" class="cy-rond cy-fermer" aria-label="Fermer">${svg(ICONES.fermer)}</button></header>
-      <div class="cy-contenu"><div class="cy-du-banc"></div><div class="cy-communs"></div></div>
-    </aside>
     <div class="cy-bulle" role="status"></div>`;
   const $ = (s) => app.querySelector(s);
-  const scene = $('.cy-scene'), pupitre = $('.cy-pupitre'), tiroir = $('.cy-tiroir'), bulle = $('.cy-bulle');
-  const hzE = $('.cy-hz'), nomE = $('.cy-nom'), mentionE = $('.cy-mention'), direct = $('.cy-direct');
-  const marche = $('.cy-marche'), boutonSon = $('.cy-bouton-son'), onglets = $('.cy-onglets');
+  const scene = $('.cy-scene'), pupitre = $('.cy-pupitre'), bulle = $('.cy-bulle');
+  const hzE = $('.cy-hz'), nomE = $('.cy-nom'), mentionE = $('.cy-mention');
+  // les réglages de l’instrument : montrés dans une feuille des menus (cy-menu.js)
+  const tiroir = { hidden: true }, duBanc = el('div', 'cy-du-banc');
 
   const marges = { haut: 40, bas: 200, gauche: 0, droite: 0 };
   const instances = {};
@@ -215,7 +205,6 @@
   function choisir(id) {
     if (manuel) return ouvrir(id);
     const liste = (id === 'concert' ? INSTRUMENTS.map((i) => i.id) : [id]).map((i) => preparation(i, true)).filter(Boolean);
-    for (const b of onglets.children) b.setAttribute('aria-busy', String(liste.length > 0 && b.dataset.banc === id));
     voulu = null;
     if (!liste.length) return ouvrir(id);
     const jeton = (voulu = { id });
@@ -241,14 +230,13 @@
   }
   function ouvrir(id) {
     const info = INSTRUMENTS.find((i) => i.id === id) || INSTRUMENTS[0];
-    voulu = null; for (const b of onglets.children) b.removeAttribute('aria-busy');
+    voulu = null;
     if (courant && courant.info.id === info.id) return;
     if (courant) { courant.inst.actif(false); courant.hote.classList.remove('on'); noyau.toutRetirer(0.6); }
     jugerBanc(info.id);                                   // avant de créer : le banc lit la finesse à la naissance
     courant = instances[info.id] || creerBanc(info);
     courant.hote.classList.add('on');
     $('.cy-bandeau h1').textContent = info.titre; $('.cy-bandeau p').textContent = info.phrase;
-    for (const b of onglets.children) b.setAttribute('aria-selected', String(b.dataset.banc === info.id));
     refaireDirect();
     if (premier && !moletteTouchee && courant.inst.noteInitiale) { ouverture = { id: info.id, freq: 0 }; poserNoteOuverture(); }
     glissade = null;
@@ -262,83 +250,26 @@
     reveiller();
   }
 
-  for (const info of INSTRUMENTS) {
-    const b = el('button', 'cy-onglet'); b.type = 'button'; b.dataset.banc = info.id; b.setAttribute('role', 'tab');
-    b.innerHTML = svg(info.icone) + '<span></span>'; b.querySelector('span').textContent = info.nom;
-    b.onclick = () => choisir(info.id);
-    onglets.appendChild(b);
-  }
-
-  // les commandes « à portée » du banc ; le reste est dans le tiroir
-  $('.cy-plus').onclick = () => ouvrirTiroir(tiroir.hidden);
+  // les commandes « à portée » du banc sont dans la rangée du bas des menus
   function refaireDirect() {
-    direct.textContent = '';
     queueMicrotask(() => molette.ajuster());
-    let liste = [];
-    try { liste = courant.inst.reglages().filter((r) => r.acces === 'direct').slice(0, 4); } catch (e) { console.error(e); }
-    for (const r of liste) direct.appendChild(CY.outils.commande(courant.inst, r, () => { if (!tiroir.hidden) remplirTiroir(); }));
-    if (carnet && !courant.inst.bouchon && !(courant.def && courant.def.bouchon)) direct.appendChild(carnet.commande());
+    if (CY.surChange) CY.surChange();
   }
 
   // ───── le tiroir ─────
   function ouvrirTiroir(oui) {
     if (!courant) return;
     tiroir.hidden = !oui;
-    app.classList.toggle('cy-avec-tiroir', oui);      // rien ne doit se lire à travers le panneau
     if (oui) remplirTiroir();
+    if (CY.surTiroir) CY.surTiroir(oui, duBanc, courant.info);
     reveiller();
   }
   function remplirTiroir() {
-    const defile = $('.cy-contenu').scrollTop;
-    $('.cy-tiroir h2').textContent = courant.info.titre; $('.cy-tiroir header p').textContent = courant.info.phrase;
-    CY.outils.panneau($('.cy-du-banc'), courant.inst, (r) => {
+    CY.outils.panneau(duBanc, courant.inst, (r) => {
       refaireDirect(); if (r && r.prereglage) { moletteTouchee = true; laMain(); molette.recoller(); } molette.resonances();
       if (r && r.cle === 'dessiner') ouvrirTiroir(false);              // la main doit être libre pour tracer
     });
-    $('.cy-contenu').scrollTop = defile;
   }
-  function communs() {
-    const c = $('.cy-communs'); c.textContent = '';
-    if (pupitreSuites || ecoute) {
-      const j = el('div', 'cy-groupe'); j.appendChild(el('h3', null, 'Écouter et composer'));
-      const bouton = (nom, fn) => { const b = el('button', 'cy-bouton', nom); b.type = 'button'; b.onclick = () => { ouvrirTiroir(false); fn(); }; j.appendChild(b); };
-      if (pupitreSuites) { bouton('Le spectacle', () => pupitreSuites.spectacle(1)); bouton('Console des résonances', () => pupitreSuites.ouvrir()); }
-      if (ecoute) { bouton('Écouter le micro', () => ecoute.micro()); bouton('Jouer une musique de l’appareil', () => ecoute.choisir()); }
-      c.appendChild(j);
-      if (ecoute && ecoute.NATURE) {
-        const n = el('div', 'cy-groupe'); n.appendChild(el('h3', null, 'Laisser chanter la nature'));
-        for (const id in ecoute.NATURE) { const b = el('button', 'cy-bouton', ecoute.NATURE[id]); b.type = 'button'; b.onclick = () => { ouvrirTiroir(false); ecoute.nature(id); }; n.appendChild(b); }
-        c.appendChild(n);
-      }
-    }
-    const g = el('div', 'cy-groupe'); g.appendChild(el('h3', null, 'Pour tous les instruments'));
-    const faux = {
-      regler(cle, v) {
-        if (cle === 'volume') { CY.son.regler({ volume: v / 100 }); volume = v; }
-        if (cle === 'oublier') oublier();
-        if (cle === 'qualite' && juge) { finesse = v; juge.mode(v); appliquerQualite(); }
-        if (cle === 'photo') photographier();
-        if (cle === 'plein' && window.SOCLE && SOCLE.plein) SOCLE.plein.basculer();
-        if (cle === 'voix') { molette.voix = v; }
-      },
-    };
-    const liste = [
-      { cle: 'photo', nom: 'Photographier la matière', type: 'action' },
-      { cle: 'plein', nom: 'Plein écran', type: 'action' },
-      { cle: 'volume', nom: 'Volume (la vibration ne change pas)', type: 'curseur', min: 0, max: 100, pas: 1, valeur: volume != null ? volume : 60, unite: '%' },
-      { cle: 'qualite', nom: 'Finesse de l’image', type: 'choix', valeur: 'auto', options: [{ id: 'auto', nom: 'Auto' }, { id: 'beau', nom: 'Beau' }, { id: 'normal', nom: 'Normal' }, { id: 'eco', nom: 'Éco' }] },
-    ];
-    for (const r of liste) g.appendChild(CY.outils.commande(faux, r));
-    g.appendChild(CY.outils.commande(faux, { cle: 'oublier', nom: 'Revenir aux réglages d’origine', type: 'action' }));
-    c.appendChild(g);
-    const aide = el('div', 'cy-aide');
-    aide.innerHTML = '<h3>Comment jouer</h3><p>Fais glisser la molette pour changer de note. Les points de laiton marquent les résonances de l’instrument : la molette s’y arrête toute seule.</p>'
-      + '<p>Chaque instrument a ses limites. Quand la note en sort, il l’entend une ou plusieurs octaves plus haut ou plus bas, et c’est écrit sous la fréquence.</p>';
-    c.appendChild(aide);
-  }
-  $('.cy-fermer').onclick = () => ouvrirTiroir(false);
-  if (window.SOCLE && SOCLE.retour) SOCLE.retour.ajouter(() => { if (tiroir.hidden) return false; ouvrirTiroir(false); return true; });
-  addEventListener('keydown', (e) => { if (e.key === 'Escape' && !tiroir.hidden) ouvrirTiroir(false); });
 
   async function photographier() {
     try {
@@ -538,17 +469,7 @@
     const c = $('.cy-molette canvas');
     c.setAttribute('aria-valuenow', String(Math.round(f))); c.setAttribute('aria-valuetext', Math.round(f) + ' hertz, ' + nom.nom);
   }
-  function majBoutons() {
-    marche.innerHTML = svg(noyau.molette.active ? ICONES.pause : ICONES.jouer);
-    marche.setAttribute('aria-label', noyau.molette.active ? 'Arrêter la note' : 'Faire vibrer');
-    marche.setAttribute('aria-pressed', String(noyau.molette.active));
-    boutonSon.innerHTML = svg(CY.son.muet ? ICONES.muet : ICONES.son);
-    boutonSon.setAttribute('aria-label', CY.son.muet ? 'Remettre le son' : 'Couper le son');
-    boutonSon.setAttribute('aria-pressed', String(!CY.son.muet));
-    vuTexte = '';
-  }
-  marche.onclick = () => { noyau.regler({ active: !noyau.molette.active }); noyau.geste(); moletteTouchee = true; majBoutons(); };
-  boutonSon.onclick = () => { CY.son.regler({ muet: !CY.son.muet }); if (!CY.son.muet) noyau.geste(); majBoutons(); dire(CY.son.muet ? 'Son coupé : la vibration continue.' : 'Le son revient au premier geste.', 1600); };
+  function majBoutons() { vuTexte = ''; if (CY.surChange) CY.surChange(); }
 
   // ───── l'interface s'efface ─────
   let dernierGeste = performance.now(), doigtMatiere = null;
@@ -557,7 +478,7 @@
     if (!e.isTrusted) return;                                   // un geste rejoué ne réveille pas l'interface
     CY.son.reveiller();
     const surMatiere = scene.contains(e.target);
-    if (surMatiere) { noyau.geste(); doigtMatiere = { id: e.pointerId, x: e.clientX, y: e.clientY }; if (!tiroir.hidden) ouvrirTiroir(false); }
+    if (surMatiere) { noyau.geste(); doigtMatiere = { id: e.pointerId, x: e.clientX, y: e.clientY }; }
     reveiller();
   }, true);
   addEventListener('pointermove', (e) => {
@@ -683,7 +604,6 @@
   if (CY.carnet) carnet = CY.carnet(api);
   if (CY.ecoute) ecoute = CY.ecoute(api);
   if (CY.console) pupitreSuites = CY.console(api);
-  communs();
   // à la première ouverture aussi : la page reste vivante pendant que la carte travaille ; puis les voisins, au repos
   const premiere = () => { ouvrir(depart); molette.recoller(); if (!manuel) setTimeout(() => { for (const i of INSTRUMENTS) preparation(i.id, false); }, 2500); };
   const pA = manuel ? null : preparation(depart, true);
@@ -693,7 +613,11 @@
   if (!manuel) raf = requestAnimationFrame(boucle);
 
   CY.app = {
-    ouvrir, tiroir: ouvrirTiroir, dire, molette,
+    ouvrir, choisir, tiroir: ouvrirTiroir, dire, molette, instruments: INSTRUMENTS, photographier, oublier,
+    get reglagesOuverts() { return !tiroir.hidden; },
+    fermeReglages() { tiroir.hidden = true; },
+    volume(v) { if (v == null) return volume != null ? volume : 60; volume = v; CY.son.regler({ volume: v / 100 }); },
+    taperNote() { moletteTouchee = true; majBoutons(); },
     get carnet() { return carnet; },
     get ecoute() { return ecoute; },
     get console() { return pupitreSuites; },

@@ -36,3 +36,22 @@ Physique : contacts, voisins et vitesses vivent dans des tableaux plats (aucune 
 ## 28/12 au soir : le tube moins cher, à image égale
 - Au tube, la chambre n'est peinte que dans le rectangle que les miroirs lisent (le secteur de 30° pour douze poires), les miroirs et le halo seulement dans le carré de la lunette, la passe des reflets s'arrête dès le reflet connu. Avant/après : identique au point près (quinze vues, tablette et téléphone).
 - Plancher de définition porté de 0,6 à 0,72 ; première visite sur tablette à 0,85. Lancettes hautes : les plombs pointillés sont redevenus des traits (part de couverture par point). Images par seconde non mesurées sur tablette.
+
+## Menus communs (`kc-menu.js`) : ancien → nouveau
+Restent à l'écran : la poignée de cuivre et les établis propres à un espace (bain, orgue, nuit, cadran des heures).
+
+| Ancien | Nouveau |
+|---|---|
+| Onglets Tube, Nef, Lanterne, Bain | bas « Lieux » et plan (« Reculer » et « Au tube » aussi en bas) |
+| Onglet Nuit | gauche « La Nuit » |
+| Onglet Néon | haut : néon (et « Lieux ») |
+| Son | haut : son |
+| Photographier | haut : photo |
+| Fond noir / lumière du jour, Aide et crédits | Réglages |
+| Verrerie, Miroirs, Ouvrir, Promenade | bas |
+| Orgue | gauche « Orgue » |
+| Garder : liste, Exporter, Importer | « Garder » |
+| Barre de la nef | bas (« Regards » si trop nombreux) |
+| Barre de la chambre ouverte | bas |
+
+Manette : stick droit = tourner le tube.

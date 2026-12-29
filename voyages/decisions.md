@@ -54,3 +54,4 @@ Heures de Paris. Décisions du 07 au 24/12/2026 : `archives/decisions-07-au-24-1
 | 29/12/2026 17:36 CET | Les maladroits : objets qui se comportent en vrais objets (accordéon qui souffle et se plie) ; plus d'objets de base ; plus d'endroits où accrocher objets et membres ; moins de défauts de collision. | commanditaire |
 | 29/12/2026 18:17 CET | Fractales : la caméra choisit d'avance un point intéressant à l'écran, s'y dirige en une courbe lissée, puis en choisit un autre quand il déborde. Fait le jour même. | commanditaire |
 | 29/12/2026 18:39 CET | Refuge (Nouk et Lumi) : aire de jeux (toboggan, balançoire, bascule-catapulte avec plané, plateformes à chaînes, tube), collisions à corriger, journée de 10 min et nuit de 2 min. | commanditaire |
+| 29/12/2026 21:46 CET | APK v13 demandé, avec toutes les retouches et les chantiers transversaux (profils, menus, manettes) : « voir les effets des corrections depuis la précédente version ». | commanditaire |

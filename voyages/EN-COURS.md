@@ -6,6 +6,8 @@ maj : 28/12/2026 20:01 (Paris)
 
 ## 0 bis. CHANTIERS TRANSVERSAUX 2 ET 3 (29/12/2026 16:33) : MENUS COMMUNS + MANETTES
 
+- **29/12/2026 21:46** : APK v13 DEMANDÉE par le commanditaire (21 h 43). En cours : scratchpad `apk13/` (essai assemblé dans `apk13/essai`, `ouvrir.txt`, `log/pN.txt`) ; ensuite `apk13/faire.sh $(git rev-list --count HEAD) apk13/Voyages-v13.apk` après commit, vérifier la signature, livrer.
+
 - **29/12/2026 21:36** : retouches de module toutes livrées (phare, feu complet avec géant, atelier et 16 épreuves, maladroits, fractales, refuge avec aire de jeux). Aucun agent en marche. On attend ses avis, ses corrections suivantes, puis son accord pour l'APK v13. Néon reporté (consignes par module).
 - **POINT DE REPRISE (29/12/2026 17:36) : `S/REPRISE.md`** (feu et maladroits en marche, phare fini, néon en pause).
 - **29/12/2026 16:58 : néon EN PAUSE**, essai du Grenier non retenu (retiré ; visible dans le commit 79eaf41). Le commanditaire dira ce qu'il veut, module par module. La brique `briques/songe` reste, chargée nulle part.

@@ -55,6 +55,16 @@
     { s: '.fc-tir-choix', i: 1, nom: 'une autre munition', g: 'rien', repos: 4, preuve: 'body:not(:has(.fc-tiroir))', echec: 'la fenêtre est restée ouverte' },
     { ici: true, nom: 'changer de munition', g: 'rien', repos: 2 } ];
   window.VOYAGES_PARCOURS = [
+    /* 0 · ce qui a été refait depuis la version 12 */
+    { titre: 'Depuis la version 12 : le feu, les maladroits, le refuge, le phare, les fractales', minutes: 12, modules: [
+      { m: 'feu', titre: 'Le feu', son: SON, sansBilan: true, scenes: [
+        SCENE('foyer', 'le foyer', { g: 'leger', repos: 8 }), SCENE('atelier', 'l’atelier du feu', { g: 'rien', repos: 6 }), SCENE('epreuves', 'les épreuves', { g: 'rien', repos: 5 }),
+        SCENE('geant', 'le géant se lève', { g: 'rien', repos: 38 }), { ici: true, nom: 'le géant brûle', g: 'rien', repos: 45 } ] },
+      { m: 'maladroits', titre: 'Les maladroits', son: SON, sansBilan: true, scenes: [ SCENE('salon', 'le salon', { g: 'rien', repos: 14 }), SCENE('atelier', 'l’atelier des objets', { g: 'rien', repos: 5 }) ] },
+      { m: 'refuge', titre: 'Le refuge vivant', son: SON, sansBilan: true, scenes: [ { mn: 'villages', nom: 'le choix du village', g: 'rien', repos: 2 }, { s: '[data-mn="villages:desert"]', avant: [{ mn: 'villages' }], nom: 'le désert', g: 'rien', repos: 3 },
+        { s: '[data-n="12"]', deja: true, nom: 'douze habitants', g: 'rien', repos: 12 }, { ici: true, nom: 'l’aire de jeux', g: 'leger', repos: 40 } ] },
+      { m: 'phare', titre: 'Le phare', sansBilan: true, scenes: [ PH('lanterne', 'la sculpture et ses ombres', { g: 'tout', repos: 8 }) ] },
+      { m: 'herbier', titre: 'L’Herbier de l’infini', sansBilan: true, scenes: [ { ici: true, nom: 'la plongée au nouveau regard', g: 'rien', repos: 45 } ] } ] },
     /* 1 · ce qui était lent en version 11, et les quatre sons jamais jugés */
     { titre: 'L’essentiel : ce qui était lent, les sons neufs', modules: [
       { m: 'phare', titre: 'Le phare', repos: 4, son: SON, sansBilan: true, scenes: [ PH('mer', 'la mer'), PH('lanterne', 'la lanterne') ] },

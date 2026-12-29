@@ -6,7 +6,7 @@
   'use strict';
   /* Numéro de la série d'essais : À AUGMENTER quand on veut tout remettre à zéro. Au premier lancement qui le voit changer, les parcours faits (✓), les réponses,
      la série en cours, ses étapes et ses images, et l'ancien journal sont effacés. Rien d'autre : ni réglages, ni créations, ni progressions des modules. */
-  const SERIE_ESSAIS = 12;
+  const SERIE_ESSAIS = 13;
   if (window.__VJ) return;
   const SCRIPT = document.currentScript;
   const VJ = (window.__VJ = {});

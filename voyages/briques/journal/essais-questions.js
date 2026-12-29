@@ -33,7 +33,14 @@
       son: [SON('Les sons de la nuit aux lucioles ?')],
       'le chemin': [{ t: 'etoiles', q: 'Les lucioles et les vers luisants te paraissent-ils vivants ?', gauche: 'pas du tout', droite: 'tout à fait' }],
     },
-    phare: { son: [SON('Les sons du phare ?')] },
+    phare: { son: [SON('Les sons du phare ?')], 'la sculpture et ses ombres': [{ t: 'choix', q: 'Les ombres ont-elles vraiment l’air de naître des lampes ?', r: ['Oui', 'À peu près', 'Non'] }] },
+    feu: { son: [SON('Les sons du feu ?')],
+      'le géant brûle': [{ t: 'etoiles', q: 'Le géant en flammes, est-ce le spectacle que tu voulais ?', gauche: 'pas du tout', droite: 'tout à fait' }, { t: 'choix', q: 'Les saccades te gênent-elles pendant qu’il brûle ?', r: ['Non, c’est fluide', 'Un peu', 'Oui'] }],
+      'l’atelier du feu': [{ t: 'action', q: 'Pose deux ou trois pièces, puis mets-y le feu.', duree: 45, puis: { t: 'choix', q: 'Construire et allumer, est-ce facile au doigt ?', r: ['Oui', 'À peu près', 'Non'] } }] },
+    maladroits: { son: [SON('Les bruits des maladroits ?')],
+      'l’atelier des objets': [{ t: 'action', q: 'Assemble deux objets et trois pattes.', duree: 50, puis: { t: 'choix', q: 'Les pièces s’accrochent-elles là où tu veux ?', r: ['Oui', 'Pas toujours', 'Non'] } }] },
+    refuge: { son: [SON('Les sons du refuge ?')],
+      'l’aire de jeux': [{ t: 'choix', q: 'As-tu vu des créatures se traverser ou s’enfoncer dans le décor ?', r: ['Non', 'Une ou deux fois', 'Souvent'] }, { t: 'etoiles', q: 'Les jeux des créatures te plaisent-ils ?', gauche: 'pas du tout', droite: 'beaucoup' }] },
     /* Fracas : le défaut signalé le 28/12 (la fenêtre des munitions ne s'ouvrait pas toujours) */
     fracas: {
       'manette virtuelle chez Fracas': [{ t: 'action', q: 'Dans l’atelier, pose une pièce, choisis-la puis place-la avec la manette virtuelle.', duree: 40, puis: { t: 'choix', q: 'La manette virtuelle est-elle précise ?', r: ['Oui, précise', 'Trop vive', 'Trop lente', 'Elle n’est pas apparue'], plusieurs: true } }],

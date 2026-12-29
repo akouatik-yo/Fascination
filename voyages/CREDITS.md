@@ -522,4 +522,4 @@ Module parti d’une page reçue d’une comparaison sur arena.ai, dont on garde
 D'après l'algorithme FXAA (Timothy Lottes, NVIDIA, 2009), réécrit en version courte pour Ferrofluide, L'Eau, le Kaléidoscope, Fracas, Patatras et Badaboum. Aucun code repris.
 
 ## Profils (29/12/2026)
-Images générées par l'outil en ligne de commande d'OpenAI (compte du commanditaire), consignes résumées : `briques/profils/images/av/` (seize têtes, huit coiffes, huit accessoires de visage, huit habits, peints sur fond uni puis détourés) et `registre.webp` (registre des visiteurs sur son lutrin).
+Images générées par l'outil en ligne de commande d'OpenAI (compte du commanditaire), consignes résumées : `briques/profils/images/av/` (seize têtes, huit coiffes, huit accessoires de visage, huit habits, peints sur fond uni puis détourés), `registre.webp` (registre des visiteurs sur son lutrin), `fond-atelier.webp` (atelier du portraitiste), `fonds/` (six fonds de portrait) et `medailles/` (neuf médailles).

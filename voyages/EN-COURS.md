@@ -4,7 +4,9 @@
 
 maj : 28/12/2026 20:01 (Paris)
 
-## 0. EN CE MOMENT (28/12/2026 21:52) — retouches après les essais de la v12 : cinq lots FAITS et commités
+## 0. EN CE MOMENT (29/12/2026 10:37) — chantier transversal 1 : PROFILS (plusieurs utilisateurs)
+**À LIRE EN PREMIER à la reprise** : `briques/profils/CONTRAT.md`, scratchpad `profils/COMMUN.md` et `profils/<N I M1 M2 M3>/ETAT.md`. Cinq agents : N noyau (échange des sauvegardes, fichier, assembleur), I interface (registre, portrait, profil, cabinet gris), M1 à M3 listes des 43 modules. Images des portraits demandées au commanditaire (`profils/DEMANDE-IMAGES.md`) ; pièces provisoires en attendant. **Pas d'APK v13 tant qu'il ne la demande pas : d'autres chantiers transversaux suivent.**
+**Avant cela : retouches après la v12, faites et commitées** (scratchpad `v13/`).
 **À LIRE EN PREMIER à la reprise** : scratchpad `v13/COMMUN.md`, puis `v13/<A à E>/ETAT.md`. Rien n'est mesuré sur la tablette. Fracas et Badaboum envoyés au commanditaire en pages seules (`livrees/Fracas-net.html`, `livrees/Badaboum-net.html`) : son avis décide. Dernier point ouvert : petites taches pointillées de lumière dans les appartements de Badaboum. Ensuite : APK v13, seulement à sa demande.
 **À vérifier sur la tablette** : Astéria (plancher 1100 points), L'île, la fratrie des maladroits, chute de Badaboum (part à 0,60), casse-tête de Fracas, Auberge et flammes de La Note (24 non garantis), Nef du Kaléidoscope, Fourmilière en glissé, arrêt de 1,5 s à l'horloge de l'étuve (non reproduit).
 **1. Bibliothèque d'images : FAITE et contrôlée** (28/12) : adresses et mode d'emploi au § 2. TOUTES les images sont gardées (sa demande du 28/12) ; originaux dans le scratchpad `bibliotheque/`. Les fichiers reçus (323 Mo) sont verrouillés par l'environnement : les laisser.

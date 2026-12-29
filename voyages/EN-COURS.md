@@ -5,6 +5,7 @@
 maj : 28/12/2026 20:01 (Paris)
 
 ## 0 bis. CHANTIERS TRANSVERSAUX 2 ET 3 (29/12/2026 16:33) : MENUS COMMUNS + MANETTES
+- **29/12/2026 16:47 : chantier néon ouvert.** Brique `briques/songe` (CONTRAT.md) et première version de nuit : Le Grenier (page envoyée, avis attendu avant les autres modules). Essais : `S/songe/voir.cjs` (avant / après), `belle.cjs` (néon seul), `planche.py`. Attention : beaucoup d'`index.html` sont refaits par `construire.mjs` : y ajouter la brique à la source. Robot d'essais remis à jour pour les menus (parcours 19 ajouté), pas encore rejoué dans l'application assemblée.
 **À LIRE EN PREMIER à la reprise** : scratchpad `menus/REPRISE.md`. Contrats : `briques/menu/CONTRAT.md`, `briques/manette/CONTRAT.md` (et leurs NOTES.md).
 FAIT, relu, commité : les 43 modules et la boutique au menu commun ; plan de toute l'application (liste et carte simple) ; manette virtuelle (Le Grenier, Fracas, Patatras, Badaboum, maladroits, rouages, La Rouleuse, bac d'artifice) ; vraie manette partout, avec pont Android. Application assemblée essayée : 43 modules ouverts à la suite, boutique en 844 et 1333, aucune erreur. Pilotes validés par le commanditaire ; manette virtuelle envoyée (`livrees/*-manette.html`), avis attendu.
 EN COURS : V5r (robot `journal/essais-parcours.js`, sélecteurs des profils, découvertes « micro », parcours « Menus et manettes »).

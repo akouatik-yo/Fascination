@@ -37,7 +37,7 @@ void main(){
   c.xy += p * r; gl_Position = projectionMatrix * c;
 }`;
 const FRAG = `precision highp float; precision highp int;
-uniform vec3 uTonJour, uTonOmbre, uTonSoleil, uL; uniform float uNuit, uTemps; uniform sampler2D uMots;
+uniform vec3 uTonJour, uTonOmbre, uTonSoleil, uL; uniform float uNuit, uTemps, uNeon; uniform sampler2D uMots;
 in vec2 vQ; in vec4 vC; flat in int vK; flat in vec2 vS; flat in vec4 vM; out vec4 sortie;
 float plein(float d){ float w = max(fwidth(d), 1e-3); return 1. - smoothstep(-w, w, d); }
 void main(){
@@ -80,7 +80,7 @@ void main(){
   else if (k == ${VOILE}) { vec2 p = q - vec2(0., .28); float dome = max(length(p * vec2(1., 1.45)) - .95, -(p.y + .06 - .09 * abs(sin(q.x * 9.4)))); a = plein(dome);
     float raie = step(.5, fract(asin(clamp(q.x / max(.12, sqrt(max(0., .92 - p.y * p.y * 2.))), -1., 1.)) * 1.6)); c = mix(vC.rgb, vec3(1., .95, .84), raie) * (q.x > .2 ? .82 : 1.) * jour; c = mix(c, encre, smoothstep(-.07, -.035, dome));
     float t = clamp((q.y + .95) / 1.14, 0., 1.), fil = min(min(abs(q.x - mix(0., -.9, t)), abs(q.x - mix(0., .9, t))), abs(q.x - mix(0., .3, t))); float f = plein(fil - .016) * step(q.y, .2) * step(-.95, q.y) * (1. - a); c = mix(c, encre, f); a = max(a, f) * vC.a; }
-  if (a < .012) discard; sortie = vec4(c * a, a);
+  if (a < .012) discard; sortie = vec4(c * a, a); if (uNeon > .5) { float h = max(c.r, max(c.g, c.b)), b = min(c.r, min(c.g, c.b)); vec3 t = mix(mix(vec3(.62, .25, 1.), vec3(.1, .8, 1.), .5 + .5 * sin(s * 40. + uTemps * .4)), (c - b * .8) / max(h - b * .8, .05), smoothstep(.1, .35, h - b)); sortie = k == ${VOLUTE} ? vec4(t * a * .16 * h, a * .12) : vec4(t * a, a * .5); }
 }`;
 
 /* les mots : peints une fois pour toutes dans une seule planche (2 × 12) */
@@ -109,7 +109,7 @@ GR.effets = function (V, opt) {
 
   const uL = { value: new T.Vector3(.3, .8, .5) };
   const mat = new T.RawShaderMaterial({ glslVersion: T.GLSL3, vertexShader: VERT, fragmentShader: FRAG, transparent: true, depthWrite: false, depthTest: true, side: T.DoubleSide, blending: T.CustomBlending, blendSrc: T.OneFactor, blendDst: T.OneMinusSrcAlphaFactor,
-    uniforms: { uTemps: U.uTemps, uTonJour: U.uTonJour, uTonOmbre: U.uTonOmbre, uTonSoleil: U.uTonSoleil, uNuit: U.uNuit, uL, uMots: { value: texMots } } });
+    uniforms: { uNeon: U.uNeon, uTemps: U.uTemps, uTonJour: U.uTonJour, uTonOmbre: U.uTonOmbre, uTonSoleil: U.uTonSoleil, uNuit: U.uNuit, uL, uMots: { value: texMots } } });
   const mesh = new T.Mesh(g, mat); mesh.frustumCulled = false; mesh.renderOrder = 20; mesh.matrixAutoUpdate = false; V.scene.add(mesh);
 
   /* ── naissance ── */

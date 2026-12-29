@@ -36,10 +36,11 @@
       };
       S.stock('sillage-seul.view', (k, v) => vue(v));
       S.touche('[data-v]', (el) => vue(el.getAttribute('data-v')));
+      /* « micro » : seulement quand il est vraiment ouvert (un accès refusé ne compte pas) */
+      S.chaque(700, () => { if (window.__sillage && window.__sillage.micStream) { vu('micro'); S.medaille('chut'); } });
       S.touche('button', (el) => {
         const a = el.getAttribute('aria-label') || el.title || (el.textContent || '').trim();
         if (a === 'Lancer l’écoute' || a === 'Lecture') vu('jouer');
-        if (a === 'Écouter au micro') { vu('micro'); S.medaille('chut'); }
         if (a === 'Ouvrir un fichier audio') vu('fichier');
         if (a === 'Voyage automatique') vu('auto');
       });

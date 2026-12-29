@@ -16,7 +16,7 @@ Une seule navigation dans toute l'application. Globale `MENU`, préfixe `mn-`. F
 - Son : `son` (toucher : muet ou non ; maintenir ou flèche : curseur de volume)
 - Temps : `suivant` chapitre · `avancer` · `pause` lecture/pause · `reculer` · `precedent` chapitre · `vitesse` · `chrono` (toujours affiché s'il y a du temps : temps écoulé dans la scène, et l'heure du monde si le module en a une)
 **Colonne de droite**, de haut en bas : `plan` · `sauver` · `profil` · `reglages` (du module) · `general` (toute l'application) · `boutique` (sortir). La languette de retour de la boutique disparaît pour les modules passés au nouveau menu.
-- `reculer` n'apparaît que là où il marche vraiment. `neon` là où un rendu néon existe (il viendra partout, plus tard).
+- `reculer` n'apparaît que là où il marche vraiment. `neon` là où un rendu néon existe : `{ natif(oui), regles }` avec la brique `../songe` (son contrat), ou `{ lire, ecrire }` si le module fait tout lui-même.
 - `oeil` cache tout, les deux ronds aussi ; toucher l'un des deux coins, ou le retour d'Android, les ramène (dit une fois, en une phrase).
 
 ## 4. Menu du bas gauche : propre au module

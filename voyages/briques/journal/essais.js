@@ -23,7 +23,35 @@
     const nomDe = (e) => api.court(e.getAttribute('aria-label') || e.textContent || e.id, 60);
     const dedans = (e) => { const r = e.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2; return x > 0 && y > 0 && x < innerWidth && y < innerHeight; };
     /* une cible : { t: 'texte' } ou { s: 'sélecteur' }, avec i (rang) au besoin ; ou { xy: [u, v] }, en fraction de l'écran */
+    /* les menus communs (briques/menu) : MN(id) = { mn: id } appelle l'action, SCENE(id) = { sc: id } ouvre la scène du plan, VRAI(id) = { vrai: id }
+       ouvre le bon rond puis touche vraiment le bouton. Rien tant que MENU.courant n'existe pas : trouver() attend. */
+    const menuDe = () => window.MENU && window.MENU.courant;
+    const val = (x) => (typeof x === 'function' ? x() : x);
+    function element(N, id) {
+      const tous = (l) => (val(l) || []).filter((x) => x && (!x.visible || x.visible())).reduce((a, x) => a.concat(x, x.type === 'groupe' || x.type === 'feuille' || x.id === 'sauver' ? tous(x.elements) : []), []);
+      for (const z of ['haut', 'droite', 'gauche', 'bas']) { const it = tous(N.elements(z)).find((x) => x.id === id); if (it) return { it, cote: z === 'haut' || z === 'droite' ? 'haut' : 'bas' }; }
+      return null;
+    }
+    async function lever() { if (window.VOYAGES_ATTENTE && window.VOYAGES_ATTENTE.couvre) { const p = pointLibre(); await jouer([[[0, p[0], p[1]], [60, p[0], p[1]]]]); await attendre(900); } }
+    function parMenu(c) {
+      const N = menuDe(); if (!N) return [];
+      const ordre = (nom, faire) => [{ el: { faire: async () => { await lever(); return (await faire()) || {}; }, getAttribute: () => null, classList: { contains: () => false } }, nom }];
+      if (c.sc) {
+        const d = window.MENU.plans && window.MENU.plans[N.module], sc = d && d.scenes.find((x) => x.id === c.sc);
+        return sc && N.cfg.aller ? ordre(c.nom || sc.nom || c.sc, () => { if (N.fermerFeuille) N.fermerFeuille(); N.cfg.aller(c.sc); }) : [];
+      }
+      const id = c.mn || c.vrai, x = element(N, id); if (!x) return [];
+      const nom = String(val(x.it.nom) || id);
+      if (c.mn) return ordre(nom, () => { N.actionner(id); });
+      return ordre(nom, async () => {
+        if (!N.ouvert[x.cote]) { const rond = N.racine.querySelector('.mn-rond-' + x.cote); if (rond) { await toucherEl(rond); await attendre(600); } }
+        const b = N.racine.querySelector('[data-mn="' + id + '"]'); if (!b || !b.getClientRects().length) { N.actionner(id); return { couvert: 'bouton absent du menu ouvert' }; }
+        return toucherEl(b);
+      });
+    }
+    const auMenu = (c) => !!(c.mn || c.sc || c.vrai);
     function chercher(c, caches) {
+      if (auMenu(c)) return parMenu(c);
       if (c.xy) return [{ xy: [c.xy[0] * innerWidth, c.xy[1] * innerHeight], nom: c.nom || 'point' }];
       let l = (c.rang ? [...document.querySelectorAll('.e-rang')].filter((e) => net(e.textContent).startsWith(net(c.rang))).map((e) => e.querySelector('button')).filter(Boolean) : [...document.querySelectorAll(c.s || CLIQUABLE)]).filter((e) => !e.closest('#vj-hote,#ve-hote') && !e.disabled).map((e) => (e.tagName === 'INPUT' && e.labels && e.labels[0] && (!e.getClientRects().length || +getComputedStyle(e).opacity < 0.05) ? e.labels[0] : e))
         .filter((e) => (caches && c.force) || e.getClientRects().length > 0); // une case à cocher cachée : son étiquette
@@ -34,11 +62,11 @@
     }
     const defilable = (e) => { for (let n = e.parentElement; n; n = n.parentElement) if (n.scrollHeight > n.clientHeight + 4 && /auto|scroll/.test(getComputedStyle(n).overflowY)) return true; return false; };
     /* le meilleur nom l'emporte, même sous le pli : sinon un médaillon qui répète le nom de la scène gagne sur sa carte (l'accueil ne se quittait pas) */
-    const choisir = (c) => { const l = chercher(c); if (c.i != null) return l[c.i] || null; const tete = l.filter((x) => x.r === (l[0] && l[0].r)); return tete.find((x) => x.xy || dedans(x.el)) || (tete[0] && !tete[0].xy && defilable(tete[0].el) ? tete[0] : null) || l.find((x) => x.xy || dedans(x.el)) || l[0] || null; };
+    const choisir = (c) => { const l = chercher(c); if (auMenu(c)) return l[0] || null; if (c.i != null) return l[c.i] || null; const tete = l.filter((x) => x.r === (l[0] && l[0].r)); return tete.find((x) => x.xy || dedans(x.el)) || (tete[0] && !tete[0].xy && defilable(tete[0].el) ? tete[0] : null) || l.find((x) => x.xy || dedans(x.el)) || l[0] || null; };
     async function trouver(c) {
       let x = choisir(c); if (x || c.vite) return x;
       const guetter = async (ms) => { const f = perf() + ms; while (!x && perf() < f && !annule) { await attendre(200); x = choisir(c); } return x; };
-      if (await guetter(c.max || (chercher(c, true).length ? 600 : 3000)) || annule) return x;
+      if (await guetter(c.max || (auMenu(c) ? 8000 : chercher(c, true).length ? 600 : 3000)) || annule) return x;
       const p = pointLibre(); await jouer([[[0, p[0], p[1]], [60, p[0], p[1]]]]); if (await guetter(2200)) return x; // des commandes qui s'effacent toutes seules reviennent au toucher
       if (await ranger() && await guetter(1500)) return x; // une fiche restée ouverte
       return chercher(c, true)[c.i || 0] || null; // là, mais invisible : noté « recouvert », puis ouvert quand même
@@ -138,6 +166,7 @@
       return false;
     }
     async function toucherEl(el, xy) {
+      if (el && el.faire) return el.faire();
       let r, p = xy, couvert = false;
       if (!p) {
         if (!dedans(el)) { el.scrollIntoView({ block: 'center', inline: 'center' }); await attendre(350); }
@@ -413,8 +442,8 @@
           mettre(Object.assign({}, base0, { op: 'alterner', nom: s.nom || (s.flou ? 'sans flou' : 'journal muet'), cle: quoi, quoi, avant: s.avant, apres: s.apres, est: 21 + 2 * (s.avant || []).length })); poser(quoi);
           continue;
         }
-        const g = s.g === 'tout' ? TOUS : Array.isArray(s.g) ? s.g : s.g === 'rien' ? [] : LEGERS, cle = s.cle || s.nom || s.t || s.s;
-        mettre(Object.assign({}, base0, { op: s.op || 'scene', nom: s.nom || s.t || s.s || cle, cle, deja: !!s.deja, toujours: !!s.toujours, cible: s.ici ? null : s.cible || (s.t ? { t: s.t, s: s.dans || s.s } : s.s ? { s: s.s, i: s.i } : null), lieu: s.lieu, point: s.point, avant: s.avant, apres: s.apres, xy: s.xy, repos: s.repos || 6, gestes: g, est: 4.5 + (s.repos || 6) + (s.attend && s.delai > 30000 ? s.delai / 1000 : 0) + g.reduce((a, k) => a + COUT[k], 0) + (s.avant ? 2 * s.avant.length : 0), bonus: !!s.bonus, regler: s.regler, preuve: s.preuve, texte: s.texte, delai: s.delai, echec: s.echec, insister: s.insister, attend: s.attend, tir: s.tir, labo: s.labo, appel: s.appel ? Object.assign({ cle: cle.replace(/[^a-z0-9]+/gi, '-') }, s.appel) : null, vers: s.vers, haut: s.haut }));
+        const g = s.g === 'tout' ? TOUS : Array.isArray(s.g) ? s.g : s.g === 'rien' ? [] : LEGERS, cle = s.cle || s.nom || s.t || s.s || s.mn || s.sc || s.vrai;
+        mettre(Object.assign({}, base0, { op: s.op || 'scene', nom: s.nom || s.t || s.s || cle, cle, deja: !!s.deja, toujours: !!s.toujours, cible: s.ici ? null : s.cible || (s.mn ? { mn: s.mn } : s.sc ? { sc: s.sc } : s.vrai ? { vrai: s.vrai } : s.t ? { t: s.t, s: s.dans || s.s } : s.s ? { s: s.s, i: s.i } : null), lieu: s.lieu, point: s.point, avant: s.avant, apres: s.apres, xy: s.xy, repos: s.repos || 6, gestes: g, est: 4.5 + (s.repos || 6) + (s.attend && s.delai > 30000 ? s.delai / 1000 : 0) + g.reduce((a, k) => a + COUT[k], 0) + (s.avant ? 2 * s.avant.length : 0), bonus: !!s.bonus, regler: s.regler, preuve: s.preuve, texte: s.texte, delai: s.delai, echec: s.echec, insister: s.insister, attend: s.attend, tir: s.tir, labo: s.labo, appel: s.appel ? Object.assign({ cle: cle.replace(/[^a-z0-9]+/gi, '-') }, s.appel) : null, vers: s.vers, haut: s.haut }));
         if (s.appel) Object.assign(l[l.length - 1], { preuve: 'body[data-vj-labo="' + l[l.length - 1].appel.cle + '"]', delai: 5000 });
         poser(cle, s.nom || s.t || cle); // les avis d'abord : la mesure des qualités est longue, et l'on peut arrêter avant sa fin
         if (s.qualites) for (const r of REGLAGES) mettre(Object.assign({}, base0, { op: 'reglage', nom: (s.nom || s.t || cle) + ' · qualité ' + r.niveau + ' ×' + String(r.echelle).replace('.', ','), scene: s.nom || s.t || cle, cle: null, de: cle, reglage: r, est: 4.5, bonus: r.niveau === 'haute' }));
@@ -606,7 +635,7 @@ button.fort{background:#eb963c;color:#1a1207;border-color:#eb963c;font-weight:70
       await reposer(e, r);
     },
     async scene(e, r) {
-      const dejaLa = !e.toujours && e.avant && e.cible && !e.cible.xy && (await ordonner(e, 'compter', { c: e.cible }, 20000)).n > 0; // un second appui refermerait le panneau
+      const dejaLa = !e.toujours && e.avant && e.cible && !e.cible.xy && !e.cible.mn && !e.cible.sc && !e.cible.vrai && (await ordonner(e, 'compter', { c: e.cible }, 20000)).n > 0; // un second appui refermerait le panneau
       if (!dejaLa) for (const c of e.avant || []) await ordonner(e, 'toucher', { c, min: 600, max: 2500 }, 20000);
       let visee = e.cible;
       if (e.appel) { const x = await ordonner(e, 'appel', e.appel, (e.appel.max || 30000) + 25000); if (x.xy && visee && visee.xy) visee = { xy: x.xy, nom: visee.nom }; r.texte = x.texte || ''; if (x.pretMs !== undefined) r.pretMs = x.pretMs; if (x.absent || x.panne) { r.etat = 'introuvable'; r.texte = x.panne || x.texte || 'ce lieu n’est pas dans cette version'; return; } }

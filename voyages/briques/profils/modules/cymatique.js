@@ -58,11 +58,12 @@
       for (const n of ['balaie', 'verse', 'frappe']) C.noyau.sur(n, () => S.vu(n));
       const car = C.app.carnet;
       if (car && car.coffre) S.espionner(car.coffre, 'sauver', () => { S.vu('planche'); if (S.compter('planches') >= 7) S.medaille('herbier'); });
+      /* « micro » : seulement quand il est vraiment ouvert (un accès refusé ne compte pas) */
+      S.chaque(700, () => { const E = C.app.ecoute; if (E && E.source === 'micro') S.vu('micro'); });
       S.touche('[data-mn]', (el) => {
         const id = el.getAttribute('data-mn'), g = { 'cy-balayer': 'balaie', 'cy-verser': 'verse', 'cy-frapper': 'frappe' }[id];
         if (g) S.vu(g);
         if (/^nature-/.test(id)) S.vu('pluie');
-        if (id === 'micro') S.vu('micro');
         if (id === 'spectacle') S.vu('spectacle');
       });
       S.touche('.cy-bouton', (el) => { if ((el.textContent || '').trim() === 'Garder' && el.closest('.cy-console')) S.vu('suite'); });

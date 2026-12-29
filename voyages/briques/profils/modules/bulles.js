@@ -35,7 +35,7 @@
         else if (n === 'trempe') S.vu('trempe');
         else if (n === 'givre') { if (d.avance > 0.9) { S.vu('cristaux'); S.medaille('patient'); } else if (d.avance > 0.5) S.vu('cristaux'); }
       });
-      S.touche('[data-mn="souffle"]', () => S.medaille('micro'));
+      S.chaque(700, () => { if (BU.souffle && BU.souffle.actif) S.medaille('micro'); }); // le micro vraiment ouvert
       if (BU.bulles) S.espionner(BU.bulles, 'rafale', () => S.vu('rafale'));
       let avant = '', depuis = 0;
       S.chaque(1000, () => {

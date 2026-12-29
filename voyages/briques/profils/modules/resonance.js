@@ -42,9 +42,10 @@
       const R = window.Resonance; if (!R || !R.etat) return;
       const mix = () => JSON.stringify(R.etat.mixage || {});
       let depart = null, piste = '', meme = 0;
+      S.chaque(700, () => { if (R.moteur && R.moteur.micStream) S.medaille('micro'); }); // le micro vraiment ouvert
       S.touche('.rs-carte', (el) => {
         const t = (el.textContent || '').toLowerCase();
-        for (const [mot, id] of [['ta musique', 'spectacle'], ['la salle', 'salle'], ['régie', 'regie'], ['clavier', 'clavier'], ['atelier', 'atelier'], ['observatoire', 'observatoire']]) if (t.indexOf(mot) === 0) { S.vu(id); if (id === 'salle') S.medaille('micro'); break; }
+        for (const [mot, id] of [['ta musique', 'spectacle'], ['la salle', 'salle'], ['régie', 'regie'], ['clavier', 'clavier'], ['atelier', 'atelier'], ['observatoire', 'observatoire']]) if (t.indexOf(mot) === 0) { S.vu(id); break; }
       });
       S.chaque(1500, () => {
         const e = R.etat;

@@ -30,10 +30,10 @@ void main(){ vec3 p = vM, n = normalize(vN); vec2 uv = ((p.xz - uCadre.xy) * uCa
   /* la rive, puis la pente qui se dénude */
   c = mix(c, uPal[3] * .94, bord(.5, b.g)); float pente = 1. - n.y; if (vCote == 0) { if (pente > .12 && uBase.y < .5) { vec3 roche = mix(uPal[9], uPal[9] * .82, bord(.5, br(vec2(p.x + p.z, p.y * 2.6) * .42))); c = mix(c, roche, bord(.27 + g2 * .1, pente) * (1. - bord(s, a.b) * .5)); } }
   else { float y = p.y - uBase.x; vec2 q = vec2(p.x + p.z, y); if (uBase.y > .5) { c = tapis(clamp(p.xz, uCadre.xy + .8, uCadre.xy + 1. / uCadre.zw - .8)); } else { vec3 bois = veines(vec3(.76, .48, .27), q); vec3 terre = mix(uPal[4], uPal[4] * .8, bord(.5, fract(y * .23 + g1 * .6))); float f = -1.9; c = mix(bois, terre, bord(f, y)); c = mix(c, bois * .6, joint(y - f, 1e4, .5)); } }
-  vec3 r = eclairer(c, p, n, 0., 0., ombre(p, n)); if (uPinceau.w > 0.) { float d = distance(p.xz, uPinceau.xz), w = fwidth(d); float an = 1. - smoothstep(.45 + w, .45 + w * 2.2, abs(d - uPinceau.w)); r = mix(r, uPinceauC, max(an * .95, .16 * step(d, uPinceau.w))); }
+  vec3 r; if (uNeon > .5) { vec3 t = derive(tube(c), p); float pas = 5., y = p.y - uBase.x, l = vCote == 0 ? joint(y - 1.2, pas, .35) : 0.; float gx = max(joint(p.x, 12., .28), joint(p.z, 12., .28)); float zo = max(max(a.r, a.a), b.r), bz = 1. - smoothstep(0., fwidth(zo) * 2. + .02, abs(zo - .5)); r = t * (.02 + .05 * g2 + .55 * l * onde(p) + .10 * gx + .5 * bz * step(.02, zo)) * recul(p); } else r = eclairer(c, p, n, 0., 0., ombre(p, n)); if (uPinceau.w > 0.) { float d = distance(p.xz, uPinceau.xz), w = fwidth(d); float an = 1. - smoothstep(.45 + w, .45 + w * 2.2, abs(d - uPinceau.w)); r = mix(r, uPinceauC, max(an * .95, .16 * step(d, uPinceau.w))); }
   sortie = vec4(lointain(r, p), 1.);
   #ifdef DOUBLE
-  sortie2 = vec4(lointain(eclairer(c, p, n, 0., 0., 0.), p), 1.);
+  sortie2 = uNeon > .5 ? sortie : vec4(lointain(eclairer(c, p, n, 0., 0., 0.), p), 1.);
   #endif
 }`;
 const VERT_E = `precision highp float; uniform mat4 viewMatrix, projectionMatrix; in vec3 position; in vec4 courant; out vec3 vM; out vec3 vF; void main(){ vM = position; vF = courant.xyz; gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.); }`;
@@ -49,6 +49,7 @@ void main(){ vec3 p = vM; vec2 f = vF.xy; float vit = length(f), prof = vF.z; ve
   /* reflets en aplats : la lumière de la lucarne posée en virgules */ float r = br(vec2(q.x * .13 + uTemps * .03, q.y * .62 + n)); c = mix(c, uEau[3], bord(.74, r) * .7 * loin);
   float bordE = prof + (n - .5) * .5 + .1 * sin(uTemps * 1.1 + q.x * .5 + q.y * .4); c = mix(uEau[3], c, bord(.34, bordE)); c = mix(c, uEau[2], (1. - bord(.72, bordE)) * bord(.34, bordE) * .8);
   if (uGel > 0.) c = mix(c, vec3(.86, .95, 1.) * (1. - .08 * bord(.55, n)), uGel * bord(.35, prof + .3));
+  if (uNeon > .5) { float k = joint(prof + n * 1.6 - uTemps * .16, .7, .09); vec3 t = mix(vec3(.05, .75, 1.), vec3(.55, .3, 1.), n); sortie = vec4((t * (.05 + .85 * k * loin + .9 * bord(.74, r) * loin) + vec3(.5, .95, 1.) * (1. - bord(.3, bordE))) * recul(p), 1.); return; }
   sortie = vec4(lointain(eclairer(c, p, vec3(0., 1., 0.), .35, 0., ombre(p, vec3(0., 1., 0.))), p), 1.); }`;
 const VERT_C = `precision highp float; uniform mat4 viewMatrix, projectionMatrix; in vec3 position; in vec4 courant; out vec3 vM; out vec4 vF; void main(){ vM = position; vF = courant; gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.); }`;
 const FRAG_C = (G) => `${G.COMMUN}
@@ -57,6 +58,7 @@ ${G.LUMIERE}${G.MOTIFS}
 /* vF : u en travers (-1..1), v = cm depuis le haut, longueur, genre (0 nappe, 1 rond d'éclaboussures) */
 void main(){ float T = uTemps * (1. - uGel); vec3 c; if (vF.w > .5) { float d = length(vF.xy), a = atan(vF.y, vF.x); float r = d + .05 * sin(a * 5. + T * 1.7) + .03 * sin(a * 9. - T * 2.3); if (r > 1.) discard; float o = fract(d * 2.2 - T * .55); c = mix(uEau[1], uEau[2], bord(.5, o)); c = mix(c, uEau[3], max(bord(.86, r), 1. - bord(.34, r))); }
   else { float v = vF.y, u = vF.x, l = v / vF.z; float s = br(vec2(u * 2.6 + 3., v * .05 - T * 1.7)), k = br(vec2(u * 5.2 + 9., v * .09 - T * 2.4)); float larg = .82 + .16 * br(vec2(v * .12 - T * 2., 4.)) ; if (abs(u) > larg) discard; if (l > .72 && k < (l - .72) * 1.5) discard; c = mix(uEau[1], uEau[2], bord(.5, s)); c = mix(c, uEau[3], max(bord(.64, k), bord(larg - .14, abs(u)))); c = mix(c, uEau[3], 1. - bord(1.6, v)); }
+  if (uNeon > .5) { sortie = vec4(mix(vec3(.02, .3, .8), vec3(.5, .95, 1.), smoothstep(.55, 1., c.r)) * (.18 + smoothstep(.5, 1., c.r)), 1.); return; }
   vec3 n = vec3(0., 1., 0.); sortie = vec4(lointain(eclairer(c, vM, n, 0., 0., 1.), vM), 1.); }`;
 
 const PALETTES = { /* herbe, herbe foncée, herbe claire, sable, terre, neige, champ a, champ b, pavés, roche */

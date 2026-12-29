@@ -17,6 +17,10 @@
   const SON = (q) => ({ t: 'choix', q, r: ['Il me plaît', 'Il me lasse', 'Il grésille ou se coupe', 'Je n’entends rien'], ecoute: 3 });
 
   window.VOYAGES_QUESTIONS = {
+    grenier: {
+      'les deux menus ouverts': [{ t: 'choix', q: 'Les dessins des deux menus sont-ils clairs ?', r: ['Tous clairs', 'Certains m’échappent'] }, { t: 'choix', q: 'Les deux menus ouverts laissent-ils assez de place ?', r: ['Oui', 'C’est juste', 'Non, ils cachent le jeu'] }],
+      'manette virtuelle au grenier': [{ t: 'action', q: 'Choisis une pièce puis déplace-la avec la manette virtuelle, jusqu’à la poser exactement où tu veux.', duree: 40, puis: { t: 'choix', q: 'La manette virtuelle est-elle précise ?', r: ['Oui, précise', 'Trop vive', 'Trop lente', 'Elle n’est pas apparue'], plusieurs: true } }],
+    },
     /* d'abord les sons jamais jugés */
     rouages: {
       son: [SON('Le tic-tac et les bruits des rouages ?')],
@@ -25,12 +29,14 @@
     },
     murmuration: { son: [SON('Les sons de la murmuration ?')] },
     lucioles: {
+      'les deux menus au calme': [{ t: 'choix', q: 'Ici aussi, les deux menus ouverts laissent-ils assez voir la scène ?', r: ['Oui', 'C’est juste', 'Non'] }],
       son: [SON('Les sons de la nuit aux lucioles ?')],
       'le chemin': [{ t: 'etoiles', q: 'Les lucioles et les vers luisants te paraissent-ils vivants ?', gauche: 'pas du tout', droite: 'tout à fait' }],
     },
     phare: { son: [SON('Les sons du phare ?')] },
     /* Fracas : le défaut signalé le 28/12 (la fenêtre des munitions ne s'ouvrait pas toujours) */
     fracas: {
+      'manette virtuelle chez Fracas': [{ t: 'action', q: 'Dans l’atelier, pose une pièce, choisis-la puis place-la avec la manette virtuelle.', duree: 40, puis: { t: 'choix', q: 'La manette virtuelle est-elle précise ?', r: ['Oui, précise', 'Trop vive', 'Trop lente', 'Elle n’est pas apparue'], plusieurs: true } }],
       'changer de munition': [{ t: 'action', q: 'Change de munition quatre ou cinq fois, en touchant celle qui est en main.', duree: 25, puis: { t: 'choix', q: 'La fenêtre s’est-elle ouverte, et la munition a-t-elle changé à chaque fois ?', r: ['Oui, à chaque fois', 'La fenêtre ne s’est pas toujours ouverte', 'La munition n’a pas toujours changé'], plusieurs: true } }],
     },
     /* sons refaits depuis la version 10, jamais rejugés */

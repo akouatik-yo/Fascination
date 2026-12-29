@@ -150,6 +150,10 @@
     const profil = () => { dessus(true); g.parent.postMessage({ voyages: 'profil' }, '*'); };
 
     /* ── les éléments ── */
+    /* néon : le module dessine lui-même sa version de nuit (`vue.neon.natif(oui)`), la brique ../songe y ajoute halo, traînées et couleurs qui coulent ;
+       ou le module fait tout (`vue.neon.lire / ecrire`) */
+    let songe = null;
+    function neonDe() { const n = cfg.vue && cfg.vue.neon; if (!n || n.lire) return n; if (!g.SONGE || !n.natif) return null; if (!songe) { songe = N.songe = g.SONGE.creer({ module: cfg.module, natif: n.natif, regles: n.regles, toiles: n.toiles, immobile: () => d.documentElement.classList.contains('mn-calme') }); songe.visible = n.visible; } return songe; }
     function itemsHaut() {
       const l = [], v = cfg.vue || {}, s = cfg.son, t = cfg.temps;
       const a = (id, nom, icone, faire, plus) => Object.assign({ id, nom, icone, type: 'action', faire, famille: 'vue' }, plus);
@@ -161,8 +165,8 @@
       const z = de(v.zoom), r = de(v.recentrer), ph = de(v.photo);
       if (z) l.push(a('zoomplus', 'Grossir', 'zoomplus', () => z.faire(1.25), { visible: z.visible }), a('zoommoins', 'Rapetisser', 'zoommoins', () => z.faire(0.8), { visible: z.visible }));
       if (r) l.push(a('recentrer', 'Recentrer', 'recentrer', () => r.faire(), { visible: r.visible }));
-      if (ph) l.push(a('photo', 'Photo', 'photo', () => { Promise.resolve(ph.faire()).then((r) => r && exporter(r, (cfg.module || 'voyages') + '-' + new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-') + '.png', N.toast)).catch((e) => { console.error(e); N.toast('La photo n’a pas marché'); }); }, { visible: ph.visible }));
-      if (v.neon) l.push({ id: 'neon', nom: 'Néon', icone: 'neon', type: 'bascule', famille: 'vue', lire: v.neon.lire, ecrire: v.neon.ecrire, visible: v.neon.visible });
+      if (ph) l.push(a('photo', 'Photo', 'photo', () => { Promise.resolve(songe && songe.lire() ? songe.photo() : ph.faire()).then((r) => r && exporter(r, (cfg.module || 'voyages') + '-' + new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-') + '.png', N.toast)).catch((e) => { console.error(e); N.toast('La photo n’a pas marché'); }); }, { visible: ph.visible }));
+      const ne = neonDe(); if (ne) l.push({ id: 'neon', nom: 'Néon', icone: 'neon', type: 'bascule', famille: 'vue', lire: ne.lire, ecrire: ne.ecrire, visible: ne.visible });
       if (s && s.muet) l.push({ id: 'son', nom: () => (s.muet.lire() ? 'Remettre le son' : 'Couper le son'), icone: () => (s.muet.lire() ? 'muet' : 'son'), type: 'action', famille: 'son', faire: () => s.muet.ecrire(!s.muet.lire()), long: s.volume ? (b) => ouvrirBulle(b, { id: 'son', nom: 'Volume', type: 'curseur', min: 0, max: 1, pas: 0.05, lire: s.volume.lire, ecrire: s.volume.ecrire, texte: (x) => Math.round(x * 100) + ' %' }) : null });
       /* un module sans horloge à lui montre quand même le temps passé depuis l'ouverture */
       const depuis = { id: 'chrono', nom: 'Temps', type: 'chrono', famille: 'temps', lire: () => [mmss((Date.now() - arrivee) / 1000), ''] };

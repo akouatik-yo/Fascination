@@ -7,16 +7,25 @@ PH.vues = PH.vues || {};
 var V = PH.volume, NX = V.NX, NY = V.NY, NZ = V.NZ;
 var CLE = 'phare.dessins';
 var ECRANS = [[177, 195, 735, 522], [809, 196, 1364, 522], [1440, 196, 2003, 522]];
-/* la table est vue de trois quarts : sous cet angle-là, on ne reconnaît rien */
-var PENTE = 0.34, DIST = 620, VUE = 0.72;
+/* la toile de chaque lampe : la lampe 0 (à droite) vise la gauche, la 1 (à gauche) la droite, la 2 (au milieu, qui monte) le centre */
+var TOILE = [0, 2, 1];
+/* taille du volume (celle de l'origine, ou o.taille), taille à l'écran, fenêtre de l'ombre en cases de 96×64×96 */
+var T0 = [NX, NY, NZ], ECH = 0.76, FEN = 80, FENZ = 112, S45 = Math.SQRT1_2;
+/* origine : les deux objets à 90° ; lacet de 45° = les deux à la fois */
+var Q0 = [0, Math.sin(Math.PI / 8), 0, Math.cos(Math.PI / 8)];
+var ORIGINE = { id: 'origine', nom: 'La première', depart: [0.42, -0.2, 0.33, 0.82], objets: [
+  { id: 'chat', nom: 'Le chat', axe: [0, 0, -1], haut: [0, 1, 0] }, { id: 'voilier', nom: 'Le voilier', axe: [1, 0, 0], haut: [0, 1, 0] }] };
+/* la table vue d'un peu plus haut */
+var PENTE = 0.34, DIST = 620;
 
 var gl, pr = {}, tampons = {}, textures = {}, fbos = [], images = {};
 var W = 1333, H = 657, pret = false;
 var elements = {}, nature = null;
 var etat = {
-  yaw: 0, yawVise: null, zoom: 1, t: 0, cran: -1,
+  q: Q0.slice(), elan: [0, 0, 0], yaw: 0, zoom: 1, t: 0,
   lampes: [{ u: 0, v: 0 }, { u: 0, v: 0 }, { u: 0.55, v: -0.95 }],
-  isole: -1, piece: { sortie: false, dx: 0, dy: 0, tenue: false }, sale: true,
+  eteinte: [false, false, false], feu: [1, 1, 1], monte: 0, dore: [0, 0, 0],
+  piece: { sortie: false, dx: 0, dy: 0, tenue: false, q: null }, sale: true,
   batir: 1, demande: false
 };
 var oeuvre = null, travail = null, voxels = null;
@@ -31,24 +40,25 @@ var VS3 = '#version 300 es\nlayout(location=0) in vec3 p;layout(location=1) in v
   'vec2 e=cam.xy+vec2(cam.z*q.x,-cam.z*Y)/w;' +
   'gl_Position=vec4((e.x/vue.z*2.-1.)*w,(1.-e.y/cam.w*2.)*w,-Z/500.*w,w);}';
 var FS3 = '#version 300 es\nprecision highp float;precision highp sampler3D;in vec3 P;in vec3 N;in vec3 L;flat in float mat;in float vis;in float occ;' +
-  'uniform sampler3D vol;uniform sampler2D env;uniform vec3 la[3];uniform float li[3];uniform float t,yaw;out vec4 o;' +
+  'uniform sampler3D vol;uniform sampler2D env,omb;uniform vec3 la[3],ld[3],lc[3],taille;uniform float li[3],t,af,zf,fz;uniform mat3 Rm;out vec4 o;' +
   /* bruit de valeur lu dans une grille de 32³ tirages : une prise au lieu de huit sinus */
   'uniform sampler3D grille;float bruit(vec3 p){vec3 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return textureLod(grille,(i+f+.5)/32.,0.).r;}' +
-  'vec3 decor(vec3 r,float flou){vec2 u=vec2(.5+atan(r.x,r.z)*.155,clamp(.55-r.y*.5,.02,.98));vec3 k=textureLod(env,u,flou).rgb;return k*k*1.7+vec3(.9,.6,.3)*pow(max(dot(r,normalize(vec3(-.5,.6,.6))),0.),24.)+vec3(.25,.35,.6)*smoothstep(.5,.95,r.y)*.35;}' +
+  'vec3 decor(vec3 r,float flou){vec2 u=vec2(.5+atan(r.x,r.z)*.155,clamp(.55-r.y*.5,.02,.98));vec3 k=textureLod(env,u,flou).rgb;return k*k*1.1+vec3(.9,.6,.3)*pow(max(dot(r,normalize(vec3(-.5,.6,.6))),0.),24.)*.6+vec3(.25,.35,.6)*smoothstep(.5,.95,r.y)*.25;}' +
   'void main(){if(vis<=0.)discard;vec3 n=normalize(N);vec3 v=normalize(vec3(0.,.34,1.));int m=int(mat+.5);' +
   'vec3 c;' +
-  /* la sculpture : métal sombre et chaud, une lumière franche, des creux noirs */
-  'if(m<=5){float cy=cos(-yaw),sy=sin(-yaw);mat3 R=mat3(cy,0,-sy,0,1,0,sy,0,cy);vec3 nl=R*n;vec3 q0=L+vec3(48,32,48);' +
-  ' float oc=0.;for(int i=1;i<6;i++){oc+=texture(vol,(q0+nl*float(i)*1.7)/vec3(96,64,96)).r/float(i);}float ao=clamp(1.-oc*.6,.06,1.);' +
-  ' vec3 cle=normalize(vec3(-.65,.6,.45));vec3 cl=R*cle;float om=1.;for(int i=1;i<11;i++){om*=1.-.62*texture(vol,(q0+nl*1.3+cl*float(i)*2.6)/vec3(96,64,96)).r;}' +
-  ' float g=bruit(L*.3),g2=bruit(L*1.6);vec3 alb=m==1?vec3(.3,.2,.13):m==2?vec3(.36,.25,.14):m==3?vec3(.2,.22,.23):m==4?vec3(.42,.31,.17):vec3(1.,.5,.24);' +
-  ' alb*=.78+.4*g;alb=mix(alb,vec3(.07,.17,.14),smoothstep(.55,.82,bruit(L*.11))*(m==5?.1:.75));' +
-  ' float nd=max(dot(n,cle),0.);float sp=pow(max(dot(n,normalize(cle+v)),0.),30.+60.*g2);' +
-  ' c=alb*.05*ao+alb*decor(reflect(-v,n),3.+g2*2.)*.55*ao+vec3(1.,.77,.5)*(alb*nd*1.5+mix(alb,vec3(.6),.3)*sp*1.7)*om;' +
-  ' c+=alb*vec3(.3,.5,1.)*pow(max(dot(n,normalize(vec3(.8,.3,-.45))),0.),2.)*.55*ao;' +
-  ' if(m==5){c+=vec3(1.,.55,.25)*(.1+.08*sin(t*2.2))+vec3(1.,.85,.6)*pow(max(sin(dot(L,vec3(.2,.3,.1))-t*1.6),0.),30.)*.6;}}' +
-  'else if(m==9){c=vec3(1.,.86,.56)*(.25+1.5*li[0])*(.75+.25*pow(max(dot(n,v),0.),2.));}' +
-  'else if(m==10){c=mix(vec3(.35,.17,.05),vec3(1.,.72,.36),occ*occ)*(.2+.95*li[0]);}' +
+  /* la sculpture : métal sombre, liseré chaud du côté de chaque lampe, creux noirs */
+  'if(m<=5){float sc=taille.y/64.;vec3 nl=Rm*n;vec3 q0=L+taille*.5,Lv=L/sc;' +
+  ' float oc=0.;for(int i=1;i<6;i++){oc+=texture(vol,(q0+nl*float(i)*1.7*sc)/taille).r/float(i);}float ao=clamp(1.-oc*.6,.06,1.);' +
+  ' float g=bruit(Lv*.3),g2=bruit(Lv*1.6);vec3 alb=m==1?vec3(.3,.2,.13):m==2?vec3(.36,.25,.14):m==3?vec3(.2,.22,.23):m==4?vec3(.42,.31,.17):vec3(1.,.5,.24);' +
+  ' alb*=.78+.4*g;alb=mix(alb,vec3(.07,.17,.14),smoothstep(.55,.82,bruit(Lv*.11))*(m==5?.1:.75));' +
+  ' c=alb*.035*ao+alb*decor(reflect(-v,n),3.+g2*2.)*.32*ao;float bord=pow(1.-max(dot(n,v),0.),2.);' +
+  ' for(int k=0;k<3;k++){if(li[k]<.01)continue;vec3 d=ld[k],dv=Rm*d;float om=1.;for(int i=1;i<6;i++){om*=1.-.6*texture(vol,(q0+(nl*1.3+dv*float(i)*3.4)*sc)/taille).r;}' +
+  '  float nd=max(dot(n,d),0.),sp=pow(max(dot(n,normalize(d+v)),0.),26.+50.*g2);' +
+  '  c+=li[k]*vec3(1.,.74,.44)*((alb*nd*1.5+mix(alb,vec3(.6),.3)*sp*1.35)*om+(alb*1.3+.07)*bord*smoothstep(-.1,.7,dot(n,lc[k]))*ao*.85);}' +
+  ' c+=alb*vec3(.3,.5,1.)*pow(max(dot(n,normalize(vec3(.3,.9,-.3))),0.),2.)*.25*ao;' +
+  ' if(m==5){c+=vec3(1.,.55,.25)*(.1+.08*sin(t*2.2))+vec3(1.,.85,.6)*pow(max(sin(dot(Lv,vec3(.2,.3,.1))-t*1.6),0.),30.)*.6;}}' +
+  'else if(m==9){c=vec3(1.,.86,.56)*(.1+1.65*af)*(.75+.25*pow(max(dot(n,v),0.),2.));}' +
+  'else if(m==10){c=mix(vec3(.35,.17,.05),vec3(1.,.72,.36),occ*occ)*(.12+1.05*af);}' +
   /* le mobilier : laiton patiné, cuivre, fonte */
   'else{float g=bruit(P*.16),g2=bruit(P*.75),g3=m==6?.5:bruit(P*2.4);' +
   ' vec3 alb=m==6?vec3(.78,.42,.23):m==7?vec3(.66,.47,.21):m==11?vec3(.3,.2,.1):vec3(.13,.11,.1);' +
@@ -56,59 +66,89 @@ var FS3 = '#version 300 es\nprecision highp float;precision highp sampler3D;in v
   ' float arete=smoothstep(1.02,1.1,occ);alb=mix(alb,terni,usure*(1.-arete)*.85);alb*=.82+.36*g3;float poli=1.-usure*.75;' +
   ' if(m==6){float r=length(L.xz),a=atan(L.z,L.x);if(n.y>.9){alb*=.9+.12*sin(r*190.+g*3.);float tk=step(.82,fract(a*36./3.14159));' +
   '  if(r>.83&&r<.95)alb*=1.-.75*tk;if(r>.72&&r<.95&&abs(fract(a*12./6.28318)-.5)>.485)alb*=.25;if(abs(r-.68)<.006||abs(r-.97)<.006)alb*=.4;}}' +
-  ' if(m==6&&n.y<.9)alb*=.5;float ao=clamp(occ,0.,1.);vec3 refl=reflect(-v,n);c=alb*.05*ao+alb*decor(refl,2.+usure*3.5)*(.3+.75*poli)*ao;' +
+  ' if(m==6&&n.y<.9)alb*=.5;float ao=clamp(occ,0.,1.);vec3 refl=reflect(-v,n);c=alb*.04*ao+alb*decor(refl,2.+usure*3.5)*(.22+.5*poli)*ao;' +
   ' for(int i=0;i<3;i++){vec3 d=normalize(la[i]-P);float nd=max(dot(n,d),0.);float sp=pow(max(dot(n,normalize(d+v)),0.),18.+70.*poli);' +
-  '  c+=li[i]*vec3(1.,.74,.42)*(alb*nd*.22+mix(alb,vec3(1),.3)*sp*.75*poli)*ao;}' +
+  '  c+=li[i]*vec3(1.,.74,.42)*(alb*nd*.18+mix(alb,vec3(1),.3)*sp*.6*poli)*ao;}' +
   ' c+=alb*vec3(.25,.4,.8)*pow(1.-max(dot(n,v),0.),3.)*.6+mix(alb,vec3(1.,.8,.5),.5)*arete*.12;' +
-  ' if(m==6&&n.y>.9)c+=alb*.3*exp(-dot(L.xz,L.xz)*2.5);}' +
+  /* le plateau : la lueur de la lévitation, l'ombre douce ; et, la lampe en haut, la vraie ombre qui tombe */
+  ' if(m==6&&n.y>.9){float r=length(L.xz);c*=1.-.6*exp(-r*r*7.)*(1.-zf);c+=vec3(.25,.55,.85)*(.13+.03*sin(t*1.3))*exp(-pow((r-.4)*8.,2.))*(1.-zf);' +
+  '  if(zf>0.){vec2 u=P.xz/fz+.5;float s=texture(omb,vec2(u.x,1.-u.y)).r,lu=smoothstep(1.,.74,r)*(1.15-.35*r*r);' +
+  '   c=mix(c,(vec3(1.25,.93,.55)*lu*(.9+.2*g2)+c*.25)*(1.-.93*s*lu),zf);}}}' +
   'c=c/(1.+c*.4);o=vec4(pow(c,vec3(.9)),1.);}';
 
 var VSQ = '#version 300 es\nlayout(location=0) in vec2 a;uniform vec4 r;uniform vec2 ecr;out vec2 uv;void main(){uv=a;vec2 e=r.xy+a*r.zw;gl_Position=vec4(e.x/ecr.x*2.-1.,1.-e.y/ecr.y*2.,0.,1.);}';
 var TETE = '#version 300 es\nprecision highp float;precision highp sampler3D;in vec2 uv;out vec4 o;';
-/* ombre portée : on traverse le volume le long du rayon qui va de la lampe à la toile */
-var FS_OMBRE = TETE + 'uniform sampler3D vol;uniform vec3 c,ax,v,d;uniform vec2 fen;uniform float yaw,div,pas;' +
-  'void main(){vec3 q=c+ax*(uv.x-.5)*fen.x+v*(.5-uv.y)*fen.y;vec3 dir=normalize(d+(ax*(uv.x-.5)+v*(.5-uv.y))*div);' +
-  'float cs=cos(yaw),sn=sin(yaw);mat3 R=mat3(cs,0,sn, 0,1,0, -sn,0,cs);q=R*q+vec3(48,32,48);dir=R*dir;' +
-  'vec3 inv=1./(dir+vec3(1e-5));vec3 a=(vec3(0)-q)*inv,b=(vec3(96,64,96)-q)*inv;vec3 mn=min(a,b),mx=max(a,b);' +
+/* ombre portée : on traverse le volume le long du rayon qui va de la lampe à la toile (R : de la salle au volume) */
+var FS_OMBRE = TETE + 'uniform sampler3D vol;uniform mat3 R;uniform vec3 c,ax,v,d,off,taille;uniform vec2 fen;uniform float div,pas;' +
+  'void main(){vec3 w=ax*(uv.x-.5)*fen.x+v*(.5-uv.y)*fen.y;vec3 q=c+R*(w+off);vec3 dir=R*normalize(d+w*div);' +
+  'vec3 inv=1./(dir+vec3(1e-5));vec3 a=(vec3(0)-q)*inv,b=(taille-q)*inv;vec3 mn=min(a,b),mx=max(a,b);' +
   'float t0=max(max(mn.x,mn.y),mn.z),t1=min(min(mx.x,mx.y),mx.z),m=0.;' +
-  'for(float t=t0+.5;t<t1;t+=pas){m=max(m,texture(vol,(q+dir*t)/vec3(96,64,96)).r);if(m>.99)break;}o=vec4(m,0,0,1);}';
+  'for(float t=t0+.5;t<t1;t+=pas){m=max(m,texture(vol,(q+dir*t)/taille).r);if(m>.99)break;}o=vec4(m,0,0,1);}';
 var FS_LISSE = TETE + 'uniform sampler2D s;uniform vec2 d;uniform float serre;' +
   'void main(){vec2 p=vec2(uv.x,1.-uv.y);float a=texture(s,p).r;/* onze voisins en sept prises : les voisins vont par paires */a+=1.5360*(texture(s,p+d*1.4174).r+texture(s,p-d*1.4174).r)+.5369*(texture(s,p+d*3.3148).r+texture(s,p-d*3.3148).r)+.0622*(texture(s,p+d*5.).r+texture(s,p-d*5.).r);a/=5.2702;' +
   'o=vec4(mix(a,smoothstep(.45,.56,a),serre),0,0,1);}';
 /* la pénombre de l'ombre, en deux passes dans la petite image et non plus vingt-cinq prises par point d'écran */
 var FS_PENOMBRE = TETE + 'uniform sampler2D s;uniform vec2 d;void main(){vec2 p=vec2(uv.x,1.-uv.y);float a=texture(s,p).r,w1=.70469,w2=.24660;a+=w1*(texture(s,p+d).r+texture(s,p-d).r)+w2*(texture(s,p+d*2.).r+texture(s,p-d*2.).r);o=vec4(a/(1.+2.*(w1+w2)),0,0,1);}';
-var FS_TOILE = TETE + 'uniform sampler2D omb,fond;uniform vec4 src;uniform float lum,aFond;uniform vec2 px;' +
+/* le disque de la lampe sur une toile (s : 0..1 dans la toile), un peu plus haut qu'elle */
+var DISQUE = 'float disque(vec2 s){vec2 q=(s-.5)/vec2(.485,.69);float d=length(q);return smoothstep(1.07,.86,d)*(1.-.42*d*d);}';
+/* le mur de la chambre, sombre, avec le rebond chaud des toiles allumées */
+var MUR = 'uniform sampler2D img;uniform vec4 im;uniform vec3 feu;' +
   'float h(vec2 p){return fract(sin(dot(p,vec2(12.9,78.2)))*43758.5);}' +
-  'void main(){vec2 u=vec2(uv.x,1.-uv.y),k=px*.33;float s=(texture(omb,u+k).r+texture(omb,u-k).r+texture(omb,u+vec2(k.x,-k.y)).r+texture(omb,u+vec2(-k.x,k.y)).r)*.25;' +
-  'vec3 toile=aFond>.5?texture(fond,src.xy+uv*src.zw).rgb:vec3(.9,.86,.75);vec2 q=uv-vec2(.5,.62);' +
-  'float spot=exp(-dot(q*vec2(1.5,1.3),q*vec2(1.5,1.3))*2.1);' +
-  'vec3 lampe=mix(vec3(.1,.13,.22),vec3(.2,.15,.11),.5)+vec3(1.12,.86,.54)*(.22+.88*spot)*lum;' +
-  'float g=.95+.05*h(floor(uv*vec2(260,160)))+.025*sin(uv.x*900.)*sin(uv.y*620.);' +
-  'vec3 c=toile*lampe*g;c*=mix(vec3(1),vec3(.17,.13,.13),s*(.35+.65*min(lum,1.)));' +
-  'vec2 e=min(uv,1.-uv);c*=.72+.28*smoothstep(0.,.05,min(e.x,e.y*.6));o=vec4(c,0);}';
-var FS_FOND = TETE + 'uniform sampler2D img,planches;uniform vec4 r;uniform vec2 ecr;uniform float aImg,sol,aBois;uniform vec4 pose[5];' +
-  'float h(vec2 p){return fract(sin(dot(p,vec2(12.9,78.2)))*43758.5);}' +
-  'float br(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+1.),f.x),f.y);}' +
-  'void main(){vec2 px=uv*ecr;vec2 q=(px-r.xy)/r.zw;vec3 c=vec3(.02,.014,.012);float A=0.;' +
-  'if(q.y<1.&&aImg>.5){vec3 k=texture(img,vec2(q.x,abs(q.y))).rgb;float l=dot(k,vec3(.33));' +
+  'vec4 mur(vec2 px){vec2 q=(px-im.xy)/im.zw;vec3 k=texture(img,vec2(q.x,abs(q.y))).rgb;float l=dot(k,vec3(.33));' +
   ' float vit=(1.-smoothstep(.025,.07,l))*step(q.y,.2);' +
-  ' vec3 ciel=mix(vec3(.025,.05,.11),vec3(.11,.2,.36),smoothstep(0.,.2,q.y));ciel+=step(.9985,h(floor(px/1.5)))*.45;' +
-  ' vec3 mur=k*(vec3(.3,.29,.38)+vec3(.82,.54,.28)*(exp(-length((q-vec2(.04,.3))*vec2(3.,2.))*1.6)+exp(-length((q-vec2(.96,.3))*vec2(3.,2.))*1.6)+.35*exp(-length((q-vec2(.5,.8))*vec2(1.4,2.))*2.)));' +
-  ' A=mix((1.-q.y)*.35,1.,vit);c=mix(mur,ciel,vit);}' +
+  ' vec3 ciel=mix(vec3(.02,.04,.09),vec3(.08,.15,.28),smoothstep(0.,.2,q.y));ciel+=step(.9985,h(floor(px/1.5)))*.4;' +
+  ' float lat=exp(-length((q-vec2(.04,.3))*vec2(3.,2.))*1.6)+exp(-length((q-vec2(.96,.3))*vec2(3.,2.))*1.6);' +
+  ' vec3 e=vec3(0);vec3 cx=vec3(.21,.5,.7925);for(int i=0;i<3;i++){vec2 d=(q-vec2(cx[i],.495))*vec2(2172.,724.)/vec2(400.,330.);e+=vec3(1.,.6,.3)*feu[i]*exp(-dot(d,d)*1.3);}' +
+  ' vec3 m=k*(vec3(.13,.13,.19)+vec3(.62,.4,.2)*lat+e*.75);return vec4(mix(m,ciel,vit),mix((1.-q.y)*.35,1.,vit));}';
+var FS_TOILE = TETE + 'uniform sampler2D omb;uniform vec4 src,R,r;uniform float lum,aFond,dore;uniform vec2 px,ecr;' + MUR + DISQUE +
+  'void main(){vec2 p=r.xy+uv*r.zw,s2=(p-R.xy)/R.zw,u=vec2(s2.x,1.-s2.y),k=px*.33;' +
+  'float s=(texture(omb,u+k).r+texture(omb,u-k).r+texture(omb,u+vec2(k.x,-k.y)).r+texture(omb,u+vec2(-k.x,k.y)).r)*.25;' +
+  'vec2 q=(s2-.5)/vec2(.485,.69);float d=length(q),D=disque(s2);' +
+  'vec3 chaud=vec3(1.16,.92,.62)*(.86+.34*exp(-d*d*3.2));' +
+  'vec3 bague=vec3(exp(-pow((d-1.)*22.,2.)),exp(-pow((d-.965)*22.,2.)),exp(-pow((d-.93)*22.,2.)));' +
+  'vec3 l=(chaud*D+bague*.11+vec3(.55,.35,.2)*.1*exp(-pow((d-1.05)*5.,2.)))*lum;' +
+  'float e=0.;if(dore>0.){float a=texture(omb,u+vec2(px.x*4.,0.)).r,b=texture(omb,u-vec2(px.x*4.,0.)).r,c2=texture(omb,u+vec2(0.,px.y*4.)).r,e2=texture(omb,u-vec2(0.,px.y*4.)).r;e=(max(max(a,b),max(c2,e2))-min(min(a,b),min(c2,e2)))*dore;}' +
+  'vec3 c;if(s2.x>0.&&s2.y>0.&&s2.x<1.&&s2.y<1.){' +
+  ' vec3 toile=aFond>.5?texture(img,src.xy+s2*src.zw).rgb:vec3(.9,.86,.75);float g=.95+.05*h(floor(s2*vec2(260,160)))+.025*sin(s2.x*900.)*sin(s2.y*620.);' +
+  ' c=toile*(vec3(.028,.032,.05)+l*(1.-.955*s))*g;vec2 b=min(s2,1.-s2);c*=.6+.4*smoothstep(0.,.045,min(b.x,b.y*.6));c+=vec3(1.,.74,.25)*e*1.3;}' +
+  'else{vec4 m=mur(p);vec3 k3=texture(img,(p-im.xy)/im.zw).rgb;c=m.rgb+(k3*1.3+.03)*l*.42*(1.-.9*s)+vec3(1.,.74,.25)*e*.5;}' +
+  'o=vec4(c,0);}';
+var FS_FOND = TETE + 'uniform sampler2D planches;uniform vec2 ecr;uniform float aImg,sol,aBois;uniform vec4 pose[5];' + MUR +
+  'void main(){vec2 px=uv*ecr;vec2 q=(px-im.xy)/im.zw;vec3 c=vec3(.012,.008,.008);float A=0.;' +
+  'if(q.y<1.&&aImg>.5){vec4 m=mur(px);c=m.rgb;A=m.a;}' +
   'float d=px.y-sol;if(d>-10.){float e=max(d,0.);float prof=1./(.3+e/ecr.y*1.5);vec2 p=vec2((px.x-ecr.x*.5)/ecr.y*prof*.62,prof*.55);' +
   ' vec3 tx=aBois>.5?texture(planches,p.yx*.8,.4).rgb:vec3(.3);float l=dot(tx,vec3(.4,.45,.15));' +
   ' vec3 bois=mix(vec3(.15,.06,.032),vec3(.36,.165,.082),smoothstep(.02,.8,l));' +
-  ' float lu=.34+.85*exp(-dot((px-vec2(ecr.x*.5,ecr.y*.84))/vec2(ecr.x*.34,ecr.y*.24),(px-vec2(ecr.x*.5,ecr.y*.84))/vec2(ecr.x*.34,ecr.y*.24)));' +
-  ' lu+=.3*(exp(-length((px-vec2(ecr.x*.04,sol))/vec2(ecr.x*.16,ecr.y*.2)))+exp(-length((px-vec2(ecr.x*.96,sol))/vec2(ecr.x*.16,ecr.y*.2))));' +
-  ' vec3 tab=bois*lu+vec3(1.,.6,.3)*pow(max(lu-.6,0.),2.)*.03*(.5+l);' +
+  ' float lu=.2+.3*exp(-dot((px-vec2(ecr.x*.5,ecr.y*.84))/vec2(ecr.x*.34,ecr.y*.24),(px-vec2(ecr.x*.5,ecr.y*.84))/vec2(ecr.x*.34,ecr.y*.24)));' +
+  ' lu+=.22*(exp(-length((px-vec2(ecr.x*.04,sol))/vec2(ecr.x*.16,ecr.y*.2)))+exp(-length((px-vec2(ecr.x*.96,sol))/vec2(ecr.x*.16,ecr.y*.2))));' +
+  ' vec3 tab=bois*lu;vec3 cx=vec3(.21,.5,.7925);for(int i=0;i<3;i++){float dx=(q.x-cx[i])/.12;tab+=bois*vec3(1.,.66,.36)*feu[i]*(1.1+.8*l)*exp(-dx*dx-e/(ecr.y*.12));}' +
   ' for(int i=0;i<5;i++){vec2 q2=(px-pose[i].xy)/pose[i].zw;float om=exp(-pow(dot(q2,q2),1.6));tab*=1.-.82*om;}' +
   ' tab+=vec3(.2,.1,.045)*exp(-pow((d-3.)/2.2,2.))*lu;tab*=1.-.45*exp(-pow((d-12.)/8.,2.));' +
   ' float k=.55+.45*smoothstep(-10.,0.,-d-0.),l2=smoothstep(-9.,5.,d);c=mix(c*k,tab,l2);A*=k*(1.-l2);}' +
   'float vi=1.-.35*pow(length(uv-.5)*1.25,3.);o=vec4(c*vi,A*vi);}';
-/* l'image finale : le décor gardé, le faisceau qui passe dehors, le frémissement des lampes, puis les objets gardés */
-var FS_FINI = TETE + 'uniform sampler2D F,O;uniform vec4 r,e[3];uniform vec2 ecr;uniform float az;uniform vec3 fr;' +
-  'void main(){vec4 c=texture(F,vec2(uv.x,1.-uv.y)),b=texture(O,vec2(uv.x,1.-uv.y));vec2 px=uv*ecr;float x=(px.x-r.x)/r.z-.5,de=smoothstep(-.1,.6,cos(az)),k=(x-sin(az)*.62)*(9.-5.*de);' +
-  'c.rgb+=vec3(.225,.24,.18)*c.a*exp(-k*k)*(.25+.75*de);for(int i=0;i<3;i++){vec2 q=px-e[i].xy;if(q.x>0.&&q.y>0.&&q.x<e[i].z&&q.y<e[i].w)c.rgb*=fr[i];}o=vec4(c.rgb*(1.-b.a)+b.rgb,1);}';
+/* les faisceaux, calculés en petit quand une ombre ou une lampe bouge : rouge, vert, bleu = l'arrière de chaque lampe
+   (des tranches, chacune le masque de lumière de sa toile, de la sculpture jusqu'à la toile), alpha = ce qui passe devant */
+var FS_FAIS = TETE + 'uniform sampler2D m0,m1,m2;uniform vec2 ecr,B[3];uniform vec4 D[3],A[3];uniform vec3 I;uniform float zen;' + DISQUE +
+  'float lampe(sampler2D m,vec2 p,vec2 b,vec4 d,vec4 a,inout float devant,float raide){' +
+  ' vec2 lo=min(d.xy,a.xy)-d.zw*.25,hi=max(d.xy+d.zw,a.xy+a.zw)+d.zw*.25;float r=0.;d=vec4(d.xy+d.zw*.21,d.zw*.58);' +
+  ' if(all(greaterThan(p,lo))&&all(lessThan(p,hi))){for(int i=0;i<30;i++){float s=(float(i)+.5)/30.;vec4 t=mix(d,a,s);vec2 u=(p-t.xy)/t.zw;' +
+  '   float l=disque(u);if(l>0.)r+=l*(.72+.75*smoothstep(.6,.97,length((u-.5)/vec2(.485,.69))))*(1.-smoothstep(.2,.7,textureLod(m,vec2(u.x,1.-u.y),0.).r))*mix(1.35,.6,s)*(.4+.6*smoothstep(0.,.4,s));}r/=30.;}' +
+  ' vec2 c=d.xy+d.zw*.5,ab=c-b;float L2=dot(ab,ab),t=clamp(dot(p-b,ab)/L2,0.,1.);vec2 n=vec2(-ab.y,ab.x)/sqrt(L2);' +
+  ' float larg=mix(5.,min(d.z,d.w)*.6,t),x=dot(p-b-ab*t,n)/larg,f=smoothstep(1.12,.55,abs(x))*(.65+.35*exp(-x*x*5.))*smoothstep(.98,.62,t)*mix(1.9,.8,t)*step(0.,dot(p-b,ab));' +
+  ' devant+=f*raide;return r;}' +
+  'void main(){vec2 p=uv*ecr;float f0=0.,f1=0.,f2=0.;float a=lampe(m0,p,B[0],D[0],A[0],f0,I.x),b=lampe(m1,p,B[1],D[1],A[1],f1,I.y),c=lampe(m2,p,B[2],D[2],A[2],f2,I.z);' +
+  'o=vec4(min(1.,a*I.x*2.7),min(1.,b*I.y*2.7),c*I.z*.7*(1.-zen),clamp(f0+f1+f2+c*I.z*zen*1.5,0.,1.));}';
+/* l'image finale : le décor gardé, les faisceaux (brume et poussière lentes), le faisceau du phare dehors, puis les objets gardés */
+var FS_FINI = TETE + 'uniform sampler2D F,O,B;uniform vec4 r,e[3];uniform vec2 ecr;uniform float az,t;uniform vec3 fr,te;' +
+  'float h(vec2 p){return fract(sin(dot(p,vec2(12.9,78.2)))*43758.5);}' +
+  'float br(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+1.),f.x),f.y);}' +
+  'void main(){vec2 w=vec2(uv.x,1.-uv.y);vec4 c=texture(F,w),b=texture(O,w),f=texture(B,w);vec2 px=uv*ecr;float x=(px.x-r.x)/r.z-.5,de=smoothstep(-.1,.6,cos(az)),k=(x-sin(az)*.62)*(9.-5.*de);' +
+  'c.rgb+=vec3(.225,.24,.18)*c.a*exp(-k*k)*(.25+.75*de);float att=1.;for(int i=0;i<3;i++){vec2 q=px-e[i].xy;if(q.x>0.&&q.y>0.&&q.x<e[i].z&&q.y<e[i].w){c.rgb*=fr[i];att=.36;}}' +
+  'vec3 ray=vec3(1.,.73,.42)*f.r*te.x+vec3(1.,.73,.42)*f.g*te.y+vec3(1.,.73,.42)*f.b*te.z;float dv=f.a;' +
+  'if(f.r+f.g+f.b+f.a>.004){float brume=.45+.75*br(px*.013+vec2(t*.05,t*.13))+.35*br(px*.045+vec2(-t*.11,t*.21));' +
+  ' vec2 g=px+vec2(sin(t*.23+px.y*.011)*9.,t*5.);vec2 ce=floor(g/17.);float hz=h(ce);vec2 po=(fract(g/17.)-.5)*17.-(vec2(h(ce+3.1),h(ce+7.7))-.5)*11.;' +
+  ' float grain=step(.86,hz)*smoothstep(1.7,.4,length(po))*(.6+.4*sin(t*(.6+hz)+hz*40.));ray*=brume+grain*3.5;dv*=brume+grain*3.;}' +
+  'vec3 v=c.rgb*(1.-.12*min(1.,dv))+ray*1.15/(1.+.4*ray.r)*att;v=v*(1.-b.a)+b.rgb+vec3(1.,.74,.44)*dv*.34*(1.-.55*b.a);o=vec4(v,1);}';
 var VSC = '#version 300 es\nlayout(location=0) in vec2 a;layout(location=1) in float f;uniform vec2 ecr;out float k;void main(){k=f;gl_Position=vec4(a.x/ecr.x*2.-1.,1.-a.y/ecr.y*2.,0.,1.);}';
 var FSC = '#version 300 es\nprecision mediump float;in float k;uniform vec4 coul;out vec4 o;void main(){o=vec4(coul.rgb*coul.a*k*k,0);}';
 
@@ -135,13 +175,13 @@ function ordre(x, y, z) {
   var h = Math.abs(Math.sin(i * 12.9 + j * 78.2 + k * 37.7) * 43758.5) % 1;
   return Math.min(0.99, j / 6 * 0.65 + h * 0.35);
 }
-function* avecOrdre(m) {
+function* avecOrdre(m, sc) {
   var nq = m.length / 42, out = new Float32Array(nq * 48), o = 0;
   for (var q = 0; q < nq; q++) {
     if (q % 5000 === 4999) yield;
     var x = 0, y = 0, z = 0, i, k;
     for (i = 0; i < 6; i++) { x += m[q * 42 + i * 7]; y += m[q * 42 + i * 7 + 1]; z += m[q * 42 + i * 7 + 2]; }
-    var r = ordre(x / 6, y / 6, z / 6);
+    var r = ordre(x / 6 / sc, y / 6 / sc, z / 6 / sc);
     for (i = 0; i < 6; i++) { for (k = 0; k < 7; k++) out[o++] = m[q * 42 + i * 7 + k]; out[o++] = r; }
   }
   return out;
@@ -222,13 +262,14 @@ function cibleDecor(l, h) {
 
 function programmes(g) {
   gl = g;
-  pr.s = prog(VS3, FS3, 'M cam vue batir vol grille env la[0] li[0] t yaw');
-  pr.ombre = prog(VSQ, FS_OMBRE, 'r ecr vol c ax v d fen yaw div pas');
+  pr.s = prog(VS3, FS3, 'M cam vue batir vol grille env omb la[0] ld[0] lc[0] li[0] taille t af zf fz Rm');
+  pr.ombre = prog(VSQ, FS_OMBRE, 'r ecr vol R c ax v d off taille fen div pas');
   pr.lisse = prog(VSQ, FS_LISSE, 'r ecr s d serre');
   pr.penombre = prog(VSQ, FS_PENOMBRE, 'r ecr s d');
-  pr.toile = prog(VSQ, FS_TOILE, 'r ecr omb fond src lum aFond px');
-  pr.fini = prog('#version 300 es\nlayout(location=0) in vec2 a;out vec2 uv;void main(){uv=a;gl_Position=vec4(a.x*2.-1.,1.-a.y*2.,0.,1.);}', FS_FINI, 'F O r e[0] ecr az fr');
-  pr.fond = prog('#version 300 es\nlayout(location=0) in vec2 a;out vec2 uv;void main(){uv=a;gl_Position=vec4(a.x*2.-1.,1.-a.y*2.,0.,1.);}', FS_FOND, 'r ecr img planches aImg sol aBois pose[0]');
+  pr.toile = prog(VSQ, FS_TOILE, 'r ecr omb img im feu src R lum aFond dore px');
+  pr.fais = prog(VSN.replace('uv=a;', 'uv=vec2(a.x,a.y);').replace('a.y*2.-1.', '1.-a.y*2.'), FS_FAIS, 'm0 m1 m2 ecr B[0] D[0] A[0] I zen');
+  pr.fini = prog('#version 300 es\nlayout(location=0) in vec2 a;out vec2 uv;void main(){uv=a;gl_Position=vec4(a.x*2.-1.,1.-a.y*2.,0.,1.);}', FS_FINI, 'F O B r e[0] ecr az t fr te');
+  pr.fond = prog('#version 300 es\nlayout(location=0) in vec2 a;out vec2 uv;void main(){uv=a;gl_Position=vec4(a.x*2.-1.,1.-a.y*2.,0.,1.);}', FS_FOND, 'im ecr img feu planches aImg sol aBois pose[0]');
   pr.cone = prog(VSC, FSC, 'ecr coul');
   pr.nature = prog(VSN, FSN, 's');
 }
@@ -274,14 +315,15 @@ async function preparer() { PH.etape('lanterne');
 }
 
 /* le volume tel qu'il est là : pour les ombres */
+function taille(o) { return o.taille || T0; }
 function* volumePas() {
-  var v = oeuvre.vol, n = v.length, b = etat.batir, o = oeuvre, cleC = o.numero + (etat.piece.sortie ? 's' : '');
+  var v = oeuvre.vol, n = v.length, b = etat.batir, o = oeuvre, T = taille(o), cleC = o.numero + (etat.piece.sortie ? 's' : '');
   if (champ.cle !== cleC) { var x = yield* V.champPas(o, v, etat.piece.sortie ? V.PIECE : 0); if (o !== oeuvre) return; champ.v = x; champ.cle = cleC; }
   voxels = b < 1 ? champ.v.slice() : champ.v;
-  if (b < 1) { var seuil = b * 1.2 - 0.09, R = rangs(); for (var i = 0; i < n; i++) if (voxels[i] && R[i] > seuil) voxels[i] = 0; yield; }
+  if (b < 1) { var seuil = b * 1.2 - 0.09, R = rangs(T); for (var i = 0; i < n; i++) if (voxels[i] && R[i] > seuil) voxels[i] = 0; yield; }
   gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_3D, textures.vol);
   gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1); gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
-  gl.texImage3D(gl.TEXTURE_3D, 0, gl.R8, NX, NY, NZ, 0, gl.RED, gl.UNSIGNED_BYTE, voxels);
+  gl.texImage3D(gl.TEXTURE_3D, 0, gl.R8, T[0], T[1], T[2], 0, gl.RED, gl.UNSIGNED_BYTE, voxels);
   gl.pixelStorei(gl.UNPACK_ALIGNMENT, 4);
   gl.texParameteri(gl.TEXTURE_3D, gl.TEXTURE_MIN_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_3D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
   gl.texParameteri(gl.TEXTURE_3D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_3D, gl.TEXTURE_WRAP_R, gl.CLAMP_TO_EDGE);
@@ -289,36 +331,49 @@ function* volumePas() {
 }
 var champ = { cle: '', v: null };
 function majTexture() { PH.plusTard('volume', volumePas(), true); }
-/* le rang d'apparition de chaque case : le même pour tout un bloc de douze */
+/* le rang d'apparition de chaque case : le même pour tout un bloc de douze (en cases de 96×64×96) */
 var rang = null;
-function rangs() { if (rang) return rang; rang = new Float32Array(NX * NY * NZ); var c = {}; for (var i = 0; i < rang.length; i++) { var x = i % NX, y = (i / NX | 0) % NY, z = i / (NX * NY) | 0, k = (x / 12 | 0) + 8 * (y / 12 | 0) + 64 * (z / 12 | 0); rang[i] = c[k] === undefined ? (c[k] = ordre(x - 48, y - 32, z - 48)) : c[k]; } return rang; }
+function rangs(T) {
+  if (rang && rang.cle === T.join()) return rang;
+  var NX = T[0], NY = T[1], sc = T[1] / 64, c = {}; rang = new Float32Array(T[0] * T[1] * T[2]); rang.cle = T.join();
+  for (var i = 0; i < rang.length; i++) { var x = (i % NX) / sc | 0, y = (i / NX | 0) % NY / sc | 0, z = (i / (NX * NY) | 0) / sc | 0, k = (x / 12 | 0) + 8 * (y / 12 | 0) + 64 * (z / 12 | 0); rang[i] = c[k] === undefined ? (c[k] = ordre(x - 48, y - 32, z - 48)) : c[k]; }
+  return rang;
+}
 
 var numero = 0;
 /* la nouvelle sculpture se prépare en tranches ; elle ne prend la place de l'ancienne qu'une fois prête */
 function* montrerPas(o) {
-  var bas = NY, C = V.composantes(o.vol), pieds = C.tailles.map(function () { return null; }); yield;
+  var T = taille(o), NX = T[0], NY = T[1], sc = NY / 64, B0 = [1e9, 1e9, 1e9, -1e9, -1e9, -1e9];
   for (var q = 0; q < o.vol.length; q++) if (o.vol[q]) {
-    var yy = (q / NX | 0) % NY, c0 = C.lab[q] - 1;
-    if (yy < bas) bas = yy;
-    if (!pieds[c0] || yy < pieds[c0][1]) pieds[c0] = [q % NX - 48, yy, (q / (NX * NY) | 0) - 48];
+    var c3 = [q % NX, (q / NX | 0) % NY, q / (NX * NY) | 0];
+    for (var j = 0; j < 3; j++) { if (c3[j] < B0[j]) B0[j] = c3[j]; if (c3[j] >= B0[j + 3]) B0[j + 3] = c3[j] + 1; }
   }
   yield;
-  o.bas = bas;
-  o.tiges = pieds.filter(function (p) { return p && p[1] > bas + 1; });
-  var g = yield* V.maillagePas(o.vol, function (p) { return p > 0 && p !== V.PIECE; }), corps = yield* avecOrdre(g), m = yield* V.maillagePas(o.vol, function (p) { return p === V.PIECE; }), piece = null;
+  /* elle tourne autour du milieu de sa boîte (cm : repère du maillage, centré) */
+  o.cm = [0, 1, 2].map(function (j) { return (B0[j] + B0[j + 3]) / 2 - T[j] / 2; });
+  var g = yield* V.maillagePas(o.vol, function (p) { return p > 0 && p !== V.PIECE; }, T), corps = yield* avecOrdre(g, sc), m = yield* V.maillagePas(o.vol, function (p) { return p === V.PIECE; }, T), piece = null;
   if (m.length) {
     var x = 0, y = 0, z = 0, n = m.length / 7, B = o.boitePiece = [1e9, 1e9, 1e9, -1e9, -1e9, -1e9];
     for (var i = 0; i < m.length; i += 7) { x += m[i]; y += m[i + 1]; z += m[i + 2]; for (var k = 0; k < 3; k++) { B[k] = Math.min(B[k], m[i + k]); B[k + 3] = Math.max(B[k + 3], m[i + k]); } }
     o.centrePiece = [x / n, y / n, z / n];
-    piece = yield* avecOrdre(m);
-  }
+    piece = yield* avecOrdre(m, sc);
+  } else o.centrePiece = null;
   oeuvre = o; o.numero = ++numero;
   jeter(tampons.sculpture); jeter(tampons.piece); tampons.sculpture = filet(corps, 8); tampons.piece = piece ? filet(piece, 8) : null;
-  etat.piece.sortie = false; etat.piece.dx = etat.piece.dy = 0;
+  etat.piece.sortie = false; etat.piece.dx = etat.piece.dy = 0; etat.piece.q = null;
+  /* départ brouillé ; un dessin, lui, se montre tout de suite */
+  o.fiche = o.fiche || (o.original ? ficheDe('origine') : null) || { id: null, objets: [] };
+  etat.q = o.dessin ? Q0.slice() : brouiller(o.fiche.depart || ORIGINE.depart, o.fiche.objets);
+  etat.elan = [0, 0, 0]; etat.dore = [0, 0, 0]; tenu = {};
   yield* volumePas();
 }
-/* f() donne la sculpture ; suite() : ce qu'on fait quand elle est là */
-function montrer(f, suite) { PH.plusTard('sculpture', (function* () { var o = f(); yield; yield* montrerPas(o); if (suite) suite(); })(), true); }
+/* f() donne la sculpture (ou un générateur qui la rend) ; suite() : ce qu'on fait quand elle est là */
+function montrer(f, suite) { PH.plusTard('sculpture', (function* () { var o = f(); if (o && o.next) o = yield* o; yield; yield* montrerPas(o); if (suite) suite(); })(), true); }
+function ficheDe(id) {
+  var S = PH.sculptures, l = S && S.liste;
+  if (l) for (var i = 0; i < l.length; i++) if (l[i].id === id) return l[i];
+  return id === 'origine' ? ORIGINE : null;
+}
 
 /* L'empreinte suit ce que la troisième ombre montre. */
 function publierEmpreinte() {
@@ -335,7 +390,7 @@ function garder(o) { try { localStorage.setItem(CLE, JSON.stringify(o)); } catch
 function* charger() {
   var g = lire();
   if (g.a && g.b) travail = { a: decode(g.a), b: decode(g.b) };
-  var o = g.applique && travail ? V.depuisDessins(travail.a, travail.b) : V.oeuvre(); yield; yield* montrerPas(o);
+  var o = g.applique && travail ? V.depuisDessins(travail.a, travail.b) : V.oeuvre(); if (g.applique && travail) o.dessin = true; yield; yield* montrerPas(o);
 }
 
 /* ---------- la table garnie : peinte une fois par taille d'écran ---------- */
@@ -383,7 +438,7 @@ function garnir() {
   g.strokeStyle = 'rgba(196,152,78,.8)'; g.lineWidth = 1.6 * u; forme([[111, 579], [209, 566], [235, 586], [136, 601]]); g.stroke();
   g.strokeStyle = 'rgba(80,60,35,.6)'; g.lineWidth = 0.7 * u; for (i = 1; i < 4; i++) { g.beginPath(); g.moveTo(X(131), Y(606 + i * 3.1)); g.lineTo(X(249), Y(588 + i * 3)); g.stroke(); }
   var im = elements.table;
-  if (im) {   /* lampe à huile, cordage, compas, longue-vue */
+  if (im) {   /* lampe à huile, cordage, compas */
     var objet2 = function (sx, sy, sw, sh, x, y, w, teinte) {
       var h = w * sh / sw, t = document.createElement('canvas'); t.width = sw; t.height = sh;
       var c = t.getContext('2d'); c.drawImage(im, sx, sy, sw, sh, 0, 0, sw, sh); c.globalCompositeOperation = 'source-atop';
@@ -391,13 +446,12 @@ function garnir() {
       g.drawImage(t, X(x - w / 2), Y(y - h), w * u, h * u);
     };
     var halo = g.createRadialGradient(X(62), Y(486), 0, X(62), Y(486), 90 * u); halo.addColorStop(0, 'rgba(255,170,70,.42)'); halo.addColorStop(1, 'rgba(255,150,60,0)');
-    ombre(64, 548, 58, 16, 0.85); ombre(1276, 512, 72, 26, 0.7); ombre(1100, 612, 62, 24, 0.7); ombre(345, 640, 108, 13, 0.75);
+    ombre(64, 548, 58, 16, 0.85); ombre(1276, 512, 72, 26, 0.7); ombre(1254, 632, 62, 24, 0.7);
     g.fillStyle = halo; g.fillRect(X(-30), Y(396), 184 * u, 180 * u);
     objet2(0, 0, 250, 436, 62, 552, 78, ['rgba(90,45,5,.3)', 'rgba(14,6,0,.5)']);
     var feu = g.createRadialGradient(X(62), Y(494), 0, X(62), Y(494), 17 * u); feu.addColorStop(0, 'rgba(255,230,160,.95)'); feu.addColorStop(1, 'rgba(255,150,40,0)'); g.fillStyle = feu; g.fillRect(X(44), Y(470), 36 * u, 44 * u);
     objet2(256, 0, 320, 197, 1276, 530, 126, ['rgba(60,28,4,.4)', 'rgba(10,4,0,.6)']);
-    objet2(600, 0, 180, 121, 1096, 620, 92, ['rgba(40,18,0,.1)', 'rgba(10,4,0,.4)']);
-    objet2(256, 256, 410, 121, 345, 652, 200, ['rgba(40,18,0,.15)', 'rgba(10,4,0,.45)']);
+    objet2(600, 0, 180, 121, 1250, 640, 92, ['rgba(40,18,0,.1)', 'rgba(10,4,0,.4)']);
   }
   var t = nature ? nature.t : gl.createTexture();
   gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, t);
@@ -423,46 +477,144 @@ function projeter3(p, m) {
   var c = Math.cos(PENTE), s = Math.sin(PENTE), yb = p[1] + 32, Y = yb * c - p[2] * s, Z = yb * s + p[2] * c, w = (DIST - Z) / DIST;
   return [m.cx + m.k * p[0] / w, m.cy - m.k * Y / w];
 }
-function tourne(p, a) { var c = Math.cos(a), s = Math.sin(a); return [c * p[0] + s * p[2], p[1], -s * p[0] + c * p[2]]; }
-function tete(i) {
-  var l = etat.lampes[i];
-  if (i === 0) return [-112 + l.u * 50, 30 + l.v * 40, 6];
-  if (i === 1) return [-82 + l.u * 60, 24 + l.v * 36, -96];
-  var h = Math.max(0, Math.min(1, 1 + l.v / 0.95));  /* 0 = basse, 1 = à la verticale */
-  return [140 + 27 * h + l.u * 14, 28 + 58 * h, 6];
+/* l'inverse : le point de la salle, à la profondeur z, qui se voit en (X, Y) */
+function monde(X, Y, z, m) {
+  var c = Math.cos(PENTE), s = Math.sin(PENTE), yd = (m.cy - Y) / m.k, yb = (yd * (DIST - z * c) + DIST * z * s) / (DIST * c + yd * s), w = (DIST - yb * s - z * c) / DIST;
+  return [(X - m.cx) / m.k * w, yb - 32, z];
 }
-function pied(i) { return i === 0 ? [-122, -34, 4] : i === 1 ? [-100, -34, -104] : [170, -34, 4]; }
+/* quaternions [x, y, z, w] : du volume à la salle */
+function qmul(a, b) { return [a[3] * b[0] + a[0] * b[3] + a[1] * b[2] - a[2] * b[1], a[3] * b[1] - a[0] * b[2] + a[1] * b[3] + a[2] * b[0], a[3] * b[2] + a[0] * b[1] - a[1] * b[0] + a[2] * b[3], a[3] * b[3] - a[0] * b[0] - a[1] * b[1] - a[2] * b[2]]; }
+function qnorme(q) { var l = Math.hypot(q[0], q[1], q[2], q[3]) || 1; return [q[0] / l, q[1] / l, q[2] / l, q[3] / l]; }
+function qaxe(x, y, z, a) { var l = Math.hypot(x, y, z); if (!l) return [0, 0, 0, 1]; var s = Math.sin(a / 2) / l; return [x * s, y * s, z * s, Math.cos(a / 2)]; }
+/* tourner dans la salle d'un vecteur rotation (radians) */
+function pousser(x, y, z) { var a = Math.hypot(x, y, z); if (a > 1e-6) { etat.q = qnorme(qmul(qaxe(x, y, z, a), etat.q)); etat.sale = true; } }
+/* matrice rangée par lignes ; telle quelle dans un uniform mat3, elle va de la salle au volume */
+function qmat(q) {
+  var x = q[0], y = q[1], z = q[2], w = q[3];
+  return [1 - 2 * (y * y + z * z), 2 * (x * y - z * w), 2 * (x * z + y * w), 2 * (x * y + z * w), 1 - 2 * (x * x + z * z), 2 * (y * z - x * w), 2 * (x * z - y * w), 2 * (y * z + x * w), 1 - 2 * (x * x + y * y)];
+}
+function tournerV(R, p) { return [R[0] * p[0] + R[1] * p[1] + R[2] * p[2], R[3] * p[0] + R[4] * p[1] + R[5] * p[2], R[6] * p[0] + R[7] * p[1] + R[8] * p[2]]; }
+function scal(a, b) { return a[0] * b[0] + a[1] * b[1] + a[2] * b[2]; }
+function vec(a, b) { return [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]]; }
+function unit(a) { var l = Math.hypot(a[0], a[1], a[2]) || 1; return [a[0] / l, a[1] / l, a[2] / l]; }
+function melange(a, b, t) { return a.map(function (v, i) { return v + (b[i] - v) * t; }); }
+function doux(a, b, x) { var t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); }
 function zenith() { return Math.max(0, Math.min(1, 1 + etat.lampes[2].v / 0.95)); }
-function ecartLampe(i) {
-  var l = etat.lampes[i], a = ((etat.yaw % (Math.PI / 2)) + Math.PI / 2) % (Math.PI / 2);
-  return Math.hypot(l.u, l.v) + Math.min(a, Math.PI / 2 - a) * 0.7;
+/* le décalage de la lampe i par rapport à son repos (celle du milieu a son repos bas à u = 0,55) */
+function ecart2(i) { var l = etat.lampes[i], z = i === 2 ? zenith() : 0; return i === 2 ? [l.u - 0.55 * (1 - z), Math.max(0, -l.v - 0.95) + Math.min(0, -l.v)] : [l.u, l.v]; }
+/* la lumière de la lampe i : d = sens du rayon, h et v = droite et haut de l'image sur la toile */
+function rayon(i) {
+  var a = i === 2 ? zenith() * Math.PI / 2 : 0, d = i === 0 ? [-S45, 0, -S45] : i === 1 ? [S45, 0, -S45] : [0, -Math.sin(a), -Math.cos(a)];
+  var h = i === 0 ? [S45, 0, -S45] : i === 1 ? [S45, 0, S45] : [1, 0, 0], v = i === 2 ? [0, Math.cos(a), -Math.sin(a)] : [0, 1, 0], e = ecart2(i);
+  d = unit([d[0] - (h[0] * e[0] + v[0] * e[1]) * 0.35, d[1] - (h[1] * e[0] + v[1] * e[1]) * 0.35, d[2] - (h[2] * e[0] + v[2] * e[1]) * 0.35]);
+  return { d: d, h: h, v: v, e: e };
+}
+/* le milieu de la sculpture, qui flotte (et monte quand la lampe passe au-dessus) */
+function milieu() { return [0, 2 + 24 * zenith(), 0]; }
+/* où sont les bouches des lampes : alignées à l'écran avec la sculpture et leur toile */
+function bouche(i, m) {
+  var C = projeter3([0, 4, 0], m), R = ecran(TOILE[i], m), sx = R[0] + R[2] / 2, sy = R[1] + R[3] / 2, l = etat.lampes[i], e = ecart2(i);
+  var k = i === 2 ? 1.1 : 0.9, X = C[0] + (C[0] - sx) * k, Y = C[1] + (C[1] - sy) * k;
+  X = Math.max(W * 0.14, Math.min(W * 0.86, X)); Y = Math.min(H - (i === 2 ? 44 : 62) * Math.min(1, H / 657) - (H < 500 ? 12 : 0), Y);
+  var p = monde(X, Y, i === 2 ? 100 : 72, m);
+  if (i < 2) return [p[0] + l.u * 40, p[1] + l.v * 26, p[2]];
+  var z = zenith(), haut = [0, 84, 14], b = Math.sin(Math.PI * z), q = melange([p[0] + e[0] * 40, p[1], p[2]], haut, z);
+  q[0] += 70 * b + l.u * 30 * z; return q;
+}
+function pied(i, m) {
+  if (i < 2) { var b = bouche(i, m); b = [b[0] - etat.lampes[i].u * 40, b[1], b[2]]; return auSol([b[0] * 1.24, -46, b[2] - 10], m); }
+  var c = projeter3([0, 4, 0], m); return auSol([monde(c[0] + 135 * H / 657, H, 100, m)[0], -40, 96], m);
+}
+
+/* le socle reste dans l'image, même sur un petit écran */
+function auSol(p, m) { var s = projeter3(p, m), bas = H - 20 * H / 657; return s[1] > bas ? monde(s[0], bas, p[2], m) : p; }
+
+/* ---------- ce que les toiles montrent ---------- */
+var tenu = {};
+/* écart (axe, haut) entre l'objet et ce que la lampe i montre, et la rotation qui les accorderait */
+function visee(q, i, obj) {
+  var R = qmat(q), r = rayon(i), d = r.d, a = unit(tournerV(R, obj.axe)), s = scal(a, d) < 0 ? -1 : 1;
+  var axe = Math.acos(Math.min(1, Math.abs(scal(a, d)))), h = tournerV(R, obj.haut), vd = scal(r.v, d), up = unit([r.v[0] - d[0] * vd, r.v[1] - d[1] * vd, r.v[2] - d[2] * vd]);
+  var hd = scal(h, d); h = unit([h[0] - d[0] * hd, h[1] - d[1] * hd, h[2] - d[2] * hd]);
+  var roul = Math.atan2(scal(vec(h, up), d), scal(h, up)), c = vec([a[0] * s, a[1] * s, a[2] * s], d), n = Math.hypot(c[0], c[1], c[2]) || 1;
+  return { axe: axe, haut: Math.abs(roul), rot: [c[0] / n * axe + d[0] * roul, c[1] / n * axe + d[1] * roul, c[2] / n * axe + d[2] * roul] };
+}
+function brouiller(dep, objets) {
+  var q = qnorme(dep.slice()), tout = objets || [];
+  for (var essai = 0; essai < 24; essai++) {
+    var net = tout.some(function (o) { return [0, 1, 2].some(function (i) { return visee(q, i, o).axe < 0.4; }); });
+    if (!net) break;
+    q = qnorme(qmul(qaxe(0.6, 0.3, 0.74, 0.7), q));
+  }
+  return q;
+}
+var noms = [];
+function nommer(ecranI, nom) {
+  var e = noms[ecranI];
+  if (!e) { e = noms[ecranI] = document.createElement('div'); e.style.cssText = 'position:fixed;z-index:5;transform:translateX(-50%);font:italic 17px/1 Georgia,serif;color:#ffe2a0;text-shadow:0 1px 6px #000,0 0 12px #000;pointer-events:none;opacity:0;transition:opacity .5s;white-space:nowrap'; document.body.appendChild(e); }
+  var R = ecran(ecranI, mise()), c = gl.canvas.getBoundingClientRect();
+  e.textContent = nom; e.style.left = c.left + R[0] + R[2] / 2 + 'px'; e.style.top = c.top + R[1] + R[3] + 16 * H / 657 + 'px'; e.style.opacity = '1';
+  clearTimeout(e.fin); e.fin = setTimeout(function () { e.style.opacity = '0'; }, 2000);
+}
+function cacherNoms() { noms.forEach(function (e) { if (e) e.style.opacity = '0'; }); }
+function chercher(dt) {
+  var f = oeuvre && oeuvre.fiche; if (!f || etat.batir < 1) return;
+  var montre = [0, 0, 0];
+  for (var i = 0; i < 3; i++) for (var j = 0; j < f.objets.length; j++) {
+    var o = f.objets[j], k = i + ':' + o.id, v = !etat.eteinte[i] && (i < 2 || zenith() < 0.05 || o.axe[1]) ? visee(etat.q, i, o) : null;
+    if (v && v.axe < 0.07 && v.haut < 0.122) {
+      montre[i] = 1;
+      if (tenu[k] !== true) {
+        tenu[k] = (tenu[k] || 0) + dt;
+        if (tenu[k] >= 0.5) {
+          tenu[k] = true; etat.dore[TOILE[i]] = 1.6; nommer(TOILE[i], o.nom); cran2();
+          if (PH.dire) PH.dire('trouve', { sculpture: f.id, objet: o.id, ecran: TOILE[i] });
+          if (Object.keys(tenu).filter(function (x) { return tenu[x] === true; }).length > 1) etat.monte = 1.4;
+        }
+      }
+    } else if (!v || v.axe > 0.2 || v.haut > 0.3) delete tenu[k];
+  }
+  if (montre[0] + montre[1] + montre[2] < 2) etat.deux = false; else if (!etat.deux) { etat.deux = true; etat.monte = 1.4; }
+}
+/* une note douce */
+function cran2() { if (PH.sons && PH.sons.jouer) PH.sons.jouer('cuivre', { gain: 0.22, vitesse: 1.5 }); if (navigator.vibrate) try { navigator.vibrate(12); } catch (e) { /* sans vibreur */ } }
+/* doigt levé, à moins de 4° d'une solution, elle s'ajuste doucement */
+function aimant(dt) {
+  var f = oeuvre && oeuvre.fiche, m = null; if (!f) return;
+  for (var i = 0; i < 3; i++) if (!etat.eteinte[i]) f.objets.forEach(function (o) { var v = visee(etat.q, i, o); if (v.axe < 0.07 && v.haut < 0.122 && (!m || v.axe + v.haut < m.axe + m.haut)) m = v; });
+  if (m && m.axe + m.haut > 0.004) { var k = Math.min(1, dt * 3.5); pousser(m.rot[0] * k, m.rot[1] * k, m.rot[2] * k); }
 }
 
 /* ---------- pas ---------- */
 function pas(dt, t) {
   if (!pret) return;
   etat.t = t !== undefined ? t : etat.t + dt;
-  var i, l;
-  /* les crans : la sculpture et les lampes tombent juste */
-  var libre = !Object.keys(doigts).length;
+  var i, l, libre = !Object.keys(doigts).length;
+  if (etat.yaw) { pousser(0, etat.yaw, 0); etat.yaw = 0; }
   if (libre) {
-    var q = Math.round(etat.yaw / (Math.PI / 2)) * Math.PI / 2;
-    if (Math.abs(etat.yaw - q) < 0.09 && etat.yaw !== q) {
-      etat.yaw += (q - etat.yaw) * Math.min(1, dt * 9); if (Math.abs(etat.yaw - q) < 0.002) { etat.yaw = q; cran(); }
-      etat.sale = true;
-    }
+    var E = etat.elan, a = Math.hypot(E[0], E[1], E[2]);
+    if (a > 0.03) { pousser(E[0] * dt, E[1] * dt, E[2] * dt); var am = Math.exp(-dt * 3.6); E[0] *= am; E[1] *= am; E[2] *= am; }
+    if (a < 0.5 && etat.batir >= 1) aimant(dt);
     for (i = 0; i < 3; i++) {
       l = etat.lampes[i];
-      var vu = i === 2 && etat.lampes[2].v < -0.82 ? -0.95 : 0, uu = vu ? 0.55 : 0;
+      var vu = i === 2 && l.v < -0.5 ? -0.95 : 0, uu = vu ? 0.55 : 0;
       if (l.vise) { uu = l.vise[0]; vu = l.vise[1]; }
       var d = Math.hypot(l.u - uu, l.v - vu);
-      if (d > 0 && (l.vise || d < 0.12)) {
-        var k = Math.min(1, dt * (l.vise ? 2.4 : 9)); l.u += (uu - l.u) * k; l.v += (vu - l.v) * k;
-        if (Math.hypot(l.u - uu, l.v - vu) < 0.004) { l.u = uu; l.v = vu; l.vise = null; if (!uu && !vu) cran(); }
+      if (d > 0) {
+        var k = Math.min(1, dt * 3); l.u += (uu - l.u) * k; l.v += (vu - l.v) * k;
+        if (Math.hypot(l.u - uu, l.v - vu) < 0.004) { l.u = uu; l.v = vu; l.vise = null; }
         etat.sale = true;
       }
     }
   }
+  /* les lampes s'allument et s'éteignent en douceur */
+  for (i = 0; i < 3; i++) {
+    var veut = etat.eteinte[i] ? 0 : 1, f = etat.feu[i];
+    if (f !== veut) etat.feu[i] = veut > f ? Math.min(1, f + dt * 2.2) : Math.max(0, f - dt * 3);
+    if (etat.dore[i] > 0) { etat.dore[i] = Math.max(0, etat.dore[i] - dt); etat.redore = true; }
+  }
+  if (etat.monte > 0) etat.monte = Math.max(0, etat.monte - dt);
+  chercher(dt);
   if (etat.batir < 1) {
     etat.batir = Math.min(1, etat.batir + dt / 4.5);
     etat.compte = (etat.compte || 0) + dt;
@@ -479,69 +631,95 @@ function pas(dt, t) {
 function cran() { if (PH.dire) PH.dire('cran'); if (navigator.vibrate) try { navigator.vibrate(8); } catch (e) { /* sans vibreur */ } }
 
 /* ---------- rendu ---------- */
-var BASES = [
-  { r: [1, 0, 0], v: [0, 1, 0], d: [0, 0, 1], c: [0, 0, 0], h: 75 },
-  { r: [0, 0, 1], v: [0, 1, 0], d: [1, 0, 0], c: [0, 0, 0], h: 75 },
-  { r: [1, 0, 0], v: [0, 0, -1], d: [0, 1, 0], c: [0, 0, 1], h: 96 }
-];
+/* la lumière utile de chaque toile (0 à 1) et du plateau */
+function lumToile(i) { return i === 2 ? etat.feu[2] * (1 - doux(0, 0.35, zenith())) : etat.feu[i]; }
+function lumPlateau() { return etat.feu[2] * doux(0.55, 1, zenith()); }
+/* la fenêtre de l'ombre de la lampe i, en cases de 96×64×96 : celle de la toile, carrée quand elle tombe sur le plateau */
+function fenetre(i) {
+  var e = ECRANS[TOILE[i]], asp = (e[2] - e[0]) / (e[3] - e[1]), z = i === 2 ? doux(0.1, 0.55, zenith()) : 0;
+  return [FEN * asp + (FENZ - FEN * asp) * z, FEN + (FENZ - FEN) * z];
+}
 function ombres(m, vif) {
   var u = pr.ombre, brute = vif ? 8 : 3; /* pendant un geste : un rayon sur quatre, au pas de 1,6 ; l'adoucissement qui suit rend le même bord */
+  var T = taille(oeuvre), sc = T[1] / 64, R = qmat(etat.q), cm = oeuvre.cm;
   gl.useProgram(u.p); gl.bindVertexArray(tampons.quad); gl.disable(gl.DEPTH_TEST); gl.disable(gl.BLEND);
   gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_3D, textures.vol); gl.uniform1i(u.vol, 1);
+  gl.uniformMatrix3fv(u.R, false, R); gl.uniform3f(u.taille, T[0], T[1], T[2]); gl.uniform3f(u.c, cm[0] + T[0] / 2, cm[1] + T[1] / 2, cm[2] + T[2] / 2);
   for (var i = 0; i < 3; i++) {
-    var B = BASES[i], l = etat.lampes[i], e = ECRANS[i], asp = (e[2] - e[0]) / (e[3] - e[1]);
-    var du = l.u, dv = l.v;
-    gl.useProgram(u.p); gl.bindFramebuffer(gl.FRAMEBUFFER, fbos[brute].f); gl.viewport(0, 0, fbos[brute].w, fbos[brute].h); gl.uniform1f(u.pas, vif ? 1.6 : 1);
+    var B = rayon(i), F = fenetre(i), e = B.e, o = 20 * sc;
+    gl.useProgram(u.p); gl.bindFramebuffer(gl.FRAMEBUFFER, fbos[brute].f); gl.viewport(0, 0, fbos[brute].w, fbos[brute].h); gl.uniform1f(u.pas, vif ? 1.6 * sc : 1);
     gl.uniform4f(u.r, 0, 0, 1, 1); gl.uniform2f(u.ecr, 1, 1);
-    gl.uniform3f(u.c, B.c[0], B.c[1] + (i < 2 ? oeuvre.bas : 0), B.c[2]); gl.uniform3fv(u.ax, B.r);
-    gl.uniform3fv(u.v, B.v);
-    gl.uniform3f(u.d, B.d[0] + B.r[0] * du + B.v[0] * dv, B.d[1] + B.r[1] * du + B.v[1] * dv, B.d[2] + B.r[2] * du + B.v[2] * dv);
-    gl.uniform2f(u.fen, B.h * asp, B.h);
-    gl.uniform1f(u.yaw, etat.yaw);
-    gl.uniform1f(u.div, Math.hypot(du, dv) * 0.004);
+    gl.uniform3fv(u.ax, B.h); gl.uniform3fv(u.v, B.v); gl.uniform3fv(u.d, B.d);
+    gl.uniform3f(u.off, (B.h[0] * e[0] + B.v[0] * e[1]) * o, (B.h[1] * e[0] + B.v[1] * e[1]) * o, (B.h[2] * e[0] + B.v[2] * e[1]) * o);
+    gl.uniform2f(u.fen, F[0] * sc, F[1] * sc);
+    gl.uniform1f(u.div, Math.hypot(e[0], e[1]) * 0.004 / sc);
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
     var L = pr.lisse; gl.useProgram(L.p); gl.uniform4f(L.r, 0, 0, 1, 1); gl.uniform2f(L.ecr, 1, 1); gl.uniform1i(L.s, 2); gl.activeTexture(gl.TEXTURE2);
     var pasX = 0.9 / fbos[i].w, pasY = 0.9 / fbos[i].h;
     gl.bindFramebuffer(gl.FRAMEBUFFER, fbos[4].f); gl.viewport(0, 0, fbos[4].w, fbos[4].h); gl.bindTexture(gl.TEXTURE_2D, fbos[brute].t); gl.uniform2f(L.d, pasX, 0); gl.uniform1f(L.serre, 0); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
     gl.bindFramebuffer(gl.FRAMEBUFFER, fbos[i].f); gl.bindTexture(gl.TEXTURE_2D, fbos[4].t); gl.uniform2f(L.d, 0, pasY); gl.uniform1f(L.serre, 1); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
-    var P = pr.penombre, fl = 0.45 + Math.min(2.2, ecartLampe(i) * 3); gl.useProgram(P.p); gl.uniform4f(P.r, 0, 0, 1, 1); gl.uniform2f(P.ecr, 1, 1); gl.uniform1i(P.s, 2);
+    var P = pr.penombre, fl = 0.45 + Math.min(2.2, Math.hypot(e[0], e[1]) * 3); gl.useProgram(P.p); gl.uniform4f(P.r, 0, 0, 1, 1); gl.uniform2f(P.ecr, 1, 1); gl.uniform1i(P.s, 2);
     gl.bindFramebuffer(gl.FRAMEBUFFER, fbos[4].f); gl.bindTexture(gl.TEXTURE_2D, fbos[i].t); gl.uniform2f(P.d, fl / fbos[i].w, 0); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
     gl.bindFramebuffer(gl.FRAMEBUFFER, fbos[5 + i].f); gl.bindTexture(gl.TEXTURE_2D, fbos[4].t); gl.uniform2f(P.d, 0, fl / fbos[i].h); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
   }
   gl.bindFramebuffer(gl.FRAMEBUFFER, null);
 }
+/* les faisceaux dans une image au tiers : de la bouche à la sculpture, de la sculpture à la toile (ou au plateau) */
+var fais = null, FB = new Float32Array(6), FD = new Float32Array(12), FA = new Float32Array(12);
+function faisceaux(m, l, h) {
+  if (!fais || fais.l !== l || fais.h !== h) { if (fais) { gl.deleteFramebuffer(fais.f); gl.deleteTexture(fais.t); } fais = { l: l, h: h, f: gl.createFramebuffer(), t: gl.createTexture() }; plate(fais, l, h); }
+  var u = pr.fais, z = zenith(), C = projeter3(milieu(), m), i, I = [0, 0, 0];
+  for (i = 0; i < 3; i++) {
+    var b = projeter3(bouche(i, m), m), F = fenetre(i), fh = F[1] * ECH * m.k, fw = F[0] * ECH * m.k, R = ecran(TOILE[i], m);
+    FB[i * 2] = b[0]; FB[i * 2 + 1] = b[1];
+    if (i === 2 && z > 0) {
+      var p = projeter3([0, -33, 0], m), w = FENZ * ECH * m.k, k = doux(0, 1, z);
+      FD.set([C[0] - fw / 2, C[1] - fh / 2 * (1 - 0.6 * k), fw, fh * (1 - 0.6 * k)], 8);
+      FA.set(melange(R, [p[0] - w / 2, p[1] - w * 0.17, w, w * 0.34], k), 8);
+    } else { FD.set([C[0] - fw / 2, C[1] - fh / 2, fw, fh], i * 4); FA.set(R, i * 4); }
+    I[i] = etat.feu[i];
+  }
+  gl.bindFramebuffer(gl.FRAMEBUFFER, fais.f); gl.viewport(0, 0, l, h); gl.disable(gl.DEPTH_TEST); gl.disable(gl.BLEND); gl.useProgram(u.p); gl.bindVertexArray(tampons.quad);
+  [2, 3, 5].forEach(function (unite, j) { gl.activeTexture(gl.TEXTURE0 + unite); gl.bindTexture(gl.TEXTURE_2D, fbos[5 + j].t); });
+  gl.uniform1i(u.m0, 2); gl.uniform1i(u.m1, 3); gl.uniform1i(u.m2, 5);
+  gl.uniform2f(u.ecr, W, H); gl.uniform2fv(u.B, FB); gl.uniform4fv(u.D, FD); gl.uniform4fv(u.A, FA); gl.uniform3fv(u.I, I); gl.uniform1f(u.zen, doux(0.1, 0.7, z));
+  gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+  gl.activeTexture(gl.TEXTURE5); gl.bindTexture(gl.TEXTURE_2D, null);
+}
+var LA = new Float32Array(9), LD = new Float32Array(9), LC = new Float32Array(9), LI = new Float32Array(3), POSE = new Float32Array(20), FEUX = new Float32Array(3);
 function objet(f, M, batir) {
   gl.uniformMatrix4fv(pr.s.M, false, M); gl.uniform1f(pr.s.batir, batir === undefined ? 2 : batir);
   gl.bindVertexArray(f.vao); gl.drawArrays(gl.TRIANGLES, 0, f.n);
 }
-var LA = new Float32Array(9), LI = new Float32Array(3), POSE = new Float32Array(20);
-function lumiere(i) { return etat.isole < 0 || etat.isole === i ? 1 : 0.12; }
-/* le décor : refait en entier si l'écran, l'approche ou une image change ; sinon seules les trois toiles, quand une ombre bouge */
+/* le décor : refait en entier si l'écran, l'approche, une image ou une lampe change ; sinon seules les trois toiles, quand une ombre bouge */
 function peindreDecor(m, D, sales) {
-  var i, u, fond = image('f1-chambre'), bois = image('planches'), nm = garnir(), sig = [m.x, m.y, m.s, m.k, W, H, !!fond, !!bois, nature.cle].join(), tout = sig !== D.sig, sigT = etat.isole + '';
-  if (!tout && !sales && sigT === D.sigT) return;
-  D.sig = sig; D.sigT = sigT;
+  var i, u, fond = image('f1-chambre'), bois = image('planches'), nm = garnir();
+  for (i = 0; i < 3; i++) FEUX[TOILE[i]] = lumToile(i);
+  var sig = [m.x, m.y, m.s, m.k, W, H, !!fond, !!bois, nature.cle, FEUX[0].toFixed(3), FEUX[1].toFixed(3), FEUX[2].toFixed(3)].join(), tout = sig !== D.sig;
+  if (!tout && !sales) return;
+  D.sig = sig;
   gl.bindFramebuffer(gl.FRAMEBUFFER, D.f); gl.viewport(0, 0, D.l, D.h); gl.disable(gl.DEPTH_TEST); gl.disable(gl.BLEND); gl.bindVertexArray(tampons.quad);
   gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, fond);
   if (tout) {
-    u = pr.fond; gl.useProgram(u.p); gl.uniform1i(u.img, 0); gl.uniform4f(u.r, m.x, m.y, m.w, m.h); gl.uniform2f(u.ecr, W, H); gl.uniform1f(u.aImg, fond ? 1 : 0); gl.uniform1f(u.sol, m.sol);
+    u = pr.fond; gl.useProgram(u.p); gl.uniform1i(u.img, 0); gl.uniform4f(u.im, m.x, m.y, m.w, m.h); gl.uniform3fv(u.feu, FEUX); gl.uniform2f(u.ecr, W, H); gl.uniform1f(u.aImg, fond ? 1 : 0); gl.uniform1f(u.sol, m.sol);
     gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D, bois || null); gl.uniform1i(u.planches, 3); gl.uniform1f(u.aBois, bois ? 1 : 0);
     for (i = 0; i < 4; i++) {
-      var pb = i < 3 ? pied(i) : [0, -54, 6], pe = projeter3(pb, m), rx = (i < 3 ? 23 : 92) * m.k;
+      var pb = i < 3 ? pied(i, m) : [0, -54, 6], pe = projeter3(pb, m), rx = (i < 3 ? 23 : 92) * m.k;
       POSE.set([pe[0] + 4 * m.k, pe[1] + (i < 3 ? 1 : 6) * m.k, rx, rx * (i < 3 ? 0.42 : 0.36)], i * 4);
     }
     POSE.set([-999, -999, 1, 1], 16); gl.uniform4fv(u.pose, POSE); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
   }
   for (i = 0; i < 3; i++) {
-    var R = ecran(i, m), e = ECRANS[i], dx = D.l / W, dy = D.h / H; u = pr.toile; gl.useProgram(u.p);
-    gl.uniform4f(u.r, R[0], R[1], R[2], R[3]); gl.uniform2f(u.ecr, W, H);
+    var j = TOILE[i], R = ecran(j, m), e = ECRANS[j], dx = D.l / W, dy = D.h / H, X = [R[0] - R[2] * 0.07, R[1] - R[3] * 0.11, R[2] * 1.14, R[3] * 1.22]; u = pr.toile; gl.useProgram(u.p);
+    gl.uniform4f(u.r, X[0], X[1], X[2], X[3]); gl.uniform4f(u.R, R[0], R[1], R[2], R[3]); gl.uniform2f(u.ecr, W, H);
     gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, fbos[5 + i].t); gl.uniform1i(u.omb, 2);
-    gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, fond); gl.uniform1i(u.fond, 0); gl.uniform1f(u.aFond, fond ? 1 : 0);
+    gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, fond); gl.uniform1i(u.img, 0); gl.uniform1f(u.aFond, fond ? 1 : 0);
+    gl.uniform4f(u.im, m.x, m.y, m.w, m.h); gl.uniform3fv(u.feu, FEUX);
     gl.uniform4f(u.src, e[0] / 2172, e[1] / 724, (e[2] - e[0]) / 2172, (e[3] - e[1]) / 724);
-    gl.uniform1f(u.lum, lumiere(i)); gl.uniform2f(u.px, 1 / fbos[i].w, 1 / fbos[i].h);
+    gl.uniform1f(u.lum, FEUX[j]); gl.uniform1f(u.dore, Math.min(1, etat.dore[j])); gl.uniform2f(u.px, 1 / fbos[i].w, 1 / fbos[i].h);
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
     if (!tout) { /* ce qui déborde de la table sur cette toile */
-      gl.enable(gl.SCISSOR_TEST); gl.scissor(Math.floor(R[0] * dx), Math.floor(D.h - (R[1] + R[3]) * dy), Math.ceil(R[2] * dx) + 1, Math.ceil(R[3] * dy) + 1); garniture(nm); gl.disable(gl.SCISSOR_TEST); gl.disable(gl.BLEND);
+      gl.enable(gl.SCISSOR_TEST); gl.scissor(Math.floor(X[0] * dx), Math.floor(D.h - (X[1] + X[3]) * dy), Math.ceil(X[2] * dx) + 1, Math.ceil(X[3] * dy) + 1); garniture(nm); gl.disable(gl.SCISSOR_TEST); gl.disable(gl.BLEND);
     }
   }
   if (tout) garniture(nm);
@@ -551,17 +729,27 @@ function garniture(nm) {
   gl.enable(gl.BLEND); gl.blendFuncSeparate(gl.ONE, gl.ONE_MINUS_SRC_ALPHA, gl.ZERO, gl.ONE_MINUS_SRC_ALPHA);
   gl.useProgram(pr.nature.p); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, nm); gl.uniform1i(pr.nature.s, 0); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
 }
+/* la matrice du volume dans la salle : tourné autour de son milieu C, à l'échelle 64/ny, plus un décalage */
+function modele(o, q, C, dx, dy) {
+  var R = qmat(q), k = ECH * 64 / taille(o)[1], c = tournerV(R, o.cm);
+  return new Float32Array([R[0] * k, R[3] * k, R[6] * k, 0, R[1] * k, R[4] * k, R[7] * k, 0, R[2] * k, R[5] * k, R[8] * k, 0, C[0] - c[0] * k + dx, C[1] - c[1] * k + dy, C[2] - c[2] * k, 1]);
+}
+function dans(M, p) { return [M[0] * p[0] + M[4] * p[1] + M[8] * p[2] + M[12], M[1] * p[0] + M[5] * p[1] + M[9] * p[2] + M[13], M[2] * p[0] + M[6] * p[1] + M[10] * p[2] + M[14]]; }
+function matPiece(m) {
+  var p = etat.piece;
+  return modele(oeuvre, p.q || etat.q, p.q ? p.C : milieu(), p.dx / m.k, -p.dy / m.k / Math.cos(PENTE));
+}
 /* le carré de l'écran où luit la pièce, en points de la cible (origine en bas) */
 function carrePiece(m, S0) {
-  var B = oeuvre.boitePiece, a = [1e9, 1e9, -1e9, -1e9], k, dx = S0.l / W, dy = S0.h / H;
-  for (k = 0; k < 8; k++) { var p = projeter3(tourne([B[k & 1 ? 3 : 0], B[k & 2 ? 4 : 1], B[k & 4 ? 5 : 2]], etat.yaw + VUE), m), x = p[0] + etat.piece.dx, y = p[1] + etat.piece.dy + oeuvre.bas * m.k; a[0] = Math.min(a[0], x); a[1] = Math.min(a[1], y - oeuvre.bas * m.k); a[2] = Math.max(a[2], x); a[3] = Math.max(a[3], y); }
+  var B = oeuvre.boitePiece, a = [1e9, 1e9, -1e9, -1e9], k, dx = S0.l / W, dy = S0.h / H, M = matPiece(m);
+  for (k = 0; k < 8; k++) { var p = projeter3(dans(M, [B[k & 1 ? 3 : 0], B[k & 2 ? 4 : 1], B[k & 4 ? 5 : 2]]), m); a[0] = Math.min(a[0], p[0]); a[1] = Math.min(a[1], p[1]); a[2] = Math.max(a[2], p[0]); a[3] = Math.max(a[3], p[1]); }
   var x0 = Math.max(0, Math.floor(a[0] * dx) - 14), x1 = Math.min(S0.l, Math.ceil(a[2] * dx) + 14), y0 = Math.max(0, Math.floor(S0.h - a[3] * dy) - 14), y1 = Math.min(S0.h, Math.ceil(S0.h - a[1] * dy) + 14);
   return [x0, y0, Math.max(0, x1 - x0), Math.max(0, y1 - y0)];
 }
 /* le plateau et tout ce qui peut tourner dessus */
 function carrePlateau(m, S0) {
   var a = [1e9, 1e9, -1e9, -1e9], k, dx = S0.l / W, dy = S0.h / H;
-  for (k = 0; k < 48; k++) { var an = k * Math.PI / 12, p = projeter3([Math.cos(an) * 72, k < 24 ? -58 : 36, Math.sin(an) * 72], m); a[0] = Math.min(a[0], p[0]); a[1] = Math.min(a[1], p[1]); a[2] = Math.max(a[2], p[0]); a[3] = Math.max(a[3], p[1]); }
+  for (k = 0; k < 48; k++) { var an = k * Math.PI / 12, p = projeter3([Math.cos(an) * 72, k < 24 ? -58 : 66, Math.sin(an) * 72], m); a[0] = Math.min(a[0], p[0]); a[1] = Math.min(a[1], p[1]); a[2] = Math.max(a[2], p[0]); a[3] = Math.max(a[3], p[1]); }
   var x0 = Math.max(0, Math.floor(a[0] * dx)), x1 = Math.min(S0.l, Math.ceil(a[2] * dx)), y0 = Math.max(0, Math.floor(S0.h - a[3] * dy)), y1 = Math.min(S0.h, Math.ceil(S0.h - a[1] * dy));
   return [x0, y0, Math.max(0, x1 - x0), Math.max(0, y1 - y0)];
 }
@@ -574,12 +762,16 @@ function loupe(m, S0) {
 function rendre() {
   if (!pret) return;
   var m = mise(), c = gl.canvas, i, u, az = PH.phare ? PH.phare.azimut : etat.t * 0.5, sales = false;
+  if (etat.yaw) { pousser(0, etat.yaw, 0); etat.yaw = 0; }
   if (etat.sale) { etat.gestes = (etat.gestes || 0) + 1; sales = true; ombres(m, etat.gestes > 2); etat.sale = false; }
   else if (etat.gestes) { sales = etat.gestes > 2; if (sales) ombres(m, false); etat.gestes = 0; } /* le geste est fini : les ombres au plus fin */
   gl.disable(gl.CULL_FACE); gl.disable(gl.SCISSOR_TEST); gl.colorMask(true, true, true, true); gl.depthMask(true);
-  var D = cibleDecor(c.width, c.height); peindreDecor(m, D, sales);
+  var redore = etat.redore; etat.redore = false;
+  var D = cibleDecor(c.width, c.height); peindreDecor(m, D, sales || redore);
   var f = PH.reglage ? Math.min(1, PH.reglage.finesse / 0.7) : 1, S0 = cible(Math.round(c.width * f), Math.round(c.height * f)), L = etat.lampes, P = etat.piece;
-  var sigL = [m.x, m.y, m.k, W, H, L[0].u, L[0].v, L[1].u, L[1].v, L[2].u, L[2].v, etat.isole, P.dx, P.dy, etat.batir, oeuvre.numero, !!images['f1-chambre']].join(), sig = etat.yaw + '/' + etat.volume, q;
+  var sigL = [m.x, m.y, m.k, W, H, L[0].u, L[0].v, L[1].u, L[1].v, L[2].u, L[2].v, etat.feu.join(), P.dx, P.dy, etat.batir, oeuvre.numero, !!images['f1-chambre']].join(), sig = etat.q.join() + '/' + etat.volume, q;
+  var lf = Math.round(S0.l * 0.4), hf = Math.round(S0.h * 0.4);
+  if (sales || sigL !== etat.sigL || !fais || fais.l !== lf || fais.h !== hf) faisceaux(m, lf, hf);
   if (sigL !== etat.sigL || !etat.sig) objets(m, S0, null); /* une lampe, l'approche ou la pièce bouge : tout */
   else if (sig !== etat.sig) objets(m, S0, carrePlateau(m, S0)); /* la sculpture tourne : le plateau seul */
   else if (tampons.piece) { q = carrePiece(m, S0); if (q[2] && q[3]) objets(m, S0, q); }
@@ -587,11 +779,14 @@ function rendre() {
   gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, c.width, c.height); gl.disable(gl.DEPTH_TEST); gl.disable(gl.BLEND);
   u = pr.fini; gl.useProgram(u.p); gl.bindVertexArray(tampons.quad);
   gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, D.t); gl.uniform1i(u.F, 0); gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, S0.t); gl.uniform1i(u.O, 2);
-  gl.uniform4f(u.r, m.x, m.y, m.w, m.h); gl.uniform2f(u.ecr, W, H); gl.uniform1f(u.az, az);
-  for (i = 0; i < 3; i++) { TOI.set(ecran(i, m), i * 4); FRE[i] = 1 + 0.012 * Math.sin(etat.t * 9 + i * 2); } gl.uniform4fv(u.e, TOI); gl.uniform3fv(u.fr, FRE);
+  gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D, fais.t); gl.uniform1i(u.B, 3);
+  gl.uniform4f(u.r, m.x, m.y, m.w, m.h); gl.uniform2f(u.ecr, W, H); gl.uniform1f(u.az, az); gl.uniform1f(u.t, etat.t % 600);
+  /* deux objets à la fois : leurs faisceaux montent d'un ton */
+  var ton = 1 + 0.6 * Math.sin(Math.PI * Math.min(1, etat.monte / 1.4));
+  for (i = 0; i < 3; i++) { TOI.set(ecran(i, m), i * 4); FRE[i] = 1 + 0.012 * Math.sin(etat.t * 9 + i * 2); TE[i] = i < 2 || etat.monte ? ton : 1; } gl.uniform4fv(u.e, TOI); gl.uniform3fv(u.fr, FRE); gl.uniform3fv(u.te, TE);
   gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); gl.activeTexture(gl.TEXTURE0); gl.bindVertexArray(null);
 }
-var TOI = new Float32Array(12), FRE = new Float32Array(3);
+var TOI = new Float32Array(12), FRE = new Float32Array(3), TE = new Float32Array(3);
 /* les objets, sur fond transparent ; `carre` : seulement ce morceau de l'image */
 function objets(m, S0, carre) {
   var i, u, fond = image('f1-chambre');
@@ -600,25 +795,21 @@ function objets(m, S0, carre) {
   gl.bindFramebuffer(gl.FRAMEBUFFER, O.fm); gl.viewport(carre ? -carre[0] : 0, carre ? -carre[1] : 0, S0.l, S0.h);
   if (carre) { gl.enable(gl.SCISSOR_TEST); gl.scissor(0, 0, carre[2], carre[3]); }
   gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
-  /* pinceaux de lumière */
-  gl.disable(gl.DEPTH_TEST); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE);
-  u = pr.cone; gl.useProgram(u.p); gl.uniform2f(u.ecr, W, H);
-  for (i = 0; i < 3; i++) {
-    var h = projeter3(tete(i), m), S = ecran(i, m), d = tampons.coneData;
-    var x0 = S[0] + S[2] * 0.12, x1 = S[0] + S[2] * 0.88, y = S[1] + S[3] * 0.8;
-    d.set([h[0], h[1], 1, x0, y, 0, (x0 + x1) / 2, y - S[3] * 0.25, 0.55, h[0], h[1], 1, (x0 + x1) / 2, y - S[3] * 0.25, 0.55, x1, y, 0]);
-    gl.bindVertexArray(tampons.cone); gl.bindBuffer(gl.ARRAY_BUFFER, tampons.coneB); gl.bufferSubData(gl.ARRAY_BUFFER, 0, d);
-    gl.uniform4f(u.coul, 1, 0.74, 0.42, 0.2 * lumiere(i));
-    gl.drawArrays(gl.TRIANGLES, 0, 6);
-  }
   gl.disable(gl.BLEND); gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL);
   u = pr.s; gl.useProgram(u.p);
+  var T = taille(oeuvre), R = qmat(etat.q), C = milieu(), zf = lumPlateau(), B = [];
   gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, fond || null); gl.uniform1i(u.env, 0);
   gl.uniform4f(u.cam, m.cx, m.cy, m.k, H); gl.uniform3f(u.vue, PENTE, DIST, W);
   gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_3D, textures.vol); gl.uniform1i(u.vol, 1); gl.activeTexture(gl.TEXTURE4); gl.bindTexture(gl.TEXTURE_3D, textures.grille); gl.uniform1i(u.grille, 4);
-  for (i = 0; i < 3; i++) { var p = tete(i); LA[i * 3] = p[0]; LA[i * 3 + 1] = p[1] + 20; LA[i * 3 + 2] = p[2] + 30; LI[i] = lumiere(i) * (i ? 0.8 : 1.05); }
-  gl.uniform3fv(u.la, LA); gl.uniform1fv(u.li, LI); gl.uniform1f(u.t, etat.t); gl.uniform1f(u.yaw, 0);
-  objet(tampons.disque, pose(0, -33, 0, 66, 0.8, 66, etat.yaw + VUE));
+  gl.activeTexture(gl.TEXTURE5); gl.bindTexture(gl.TEXTURE_2D, fbos[7].t); gl.uniform1i(u.omb, 5);
+  for (i = 0; i < 3; i++) {
+    B[i] = bouche(i, m); var r = rayon(i).d;
+    LA.set([B[i][0], B[i][1] + 14, B[i][2] + 26], i * 3); LD.set([-r[0], -r[1], -r[2]], i * 3); LC.set(unit([B[i][0] - C[0], B[i][1] - C[1] + 12, (B[i][2] - C[2]) * 0.25]), i * 3); LI[i] = etat.feu[i];
+  }
+  gl.uniform3fv(u.la, LA); gl.uniform3fv(u.ld, LD); gl.uniform3fv(u.lc, LC); gl.uniform1fv(u.li, LI); gl.uniform1f(u.t, etat.t); gl.uniformMatrix3fv(u.Rm, false, R); gl.uniform3f(u.taille, T[0], T[1], T[2]);
+  gl.uniform1f(u.zf, zf); gl.uniform1f(u.fz, FENZ * ECH);
+  objet(tampons.disque, pose(0, -33, 0, 66, 0.8, 66, 0));
+  gl.uniform1f(u.zf, 0);
   objet(tampons.pied, pose(0, -33, 0, 62, 0.8, 62, 0));
   for (i = 0; i < 12; i++) {
     var ar = i * Math.PI / 6 + 0.26, rx = Math.cos(ar) * 58, rz = Math.sin(ar) * 58;
@@ -628,20 +819,12 @@ function objets(m, S0, carre) {
       objet(tampons.roue, entre([rx, -42, rz], [rx + Math.cos(ar) * 2, -42, rz + Math.sin(ar) * 2], rr));
     }
   }
-  for (i = 0; i < 3; i++) lampe(i);
+  for (i = 0; i < 3; i++) { gl.uniform1f(u.af, etat.feu[i]); lampe(i, m, B[i], C); }
   gl.activeTexture(gl.TEXTURE0);
-  gl.uniform1f(u.yaw, etat.yaw + VUE);
-  for (i = 0; i < oeuvre.tiges.length; i++) {
-    var pt = tourne(oeuvre.tiges[i], etat.yaw + VUE);
-    if (etat.batir >= 1) objet(tampons.cyl, entre([pt[0], -33, pt[2]], [pt[0], pt[1] - 32 - oeuvre.bas + 1, pt[2]], 0.55));
-  }
-  var M = pose(0, -oeuvre.bas, 0, 1, 1, 1, etat.yaw + VUE);
-  objet(tampons.sculpture, M, etat.batir);
+  objet(tampons.sculpture, modele(oeuvre, etat.q, C, 0, 0), etat.batir);
   if (tampons.piece) {
-    var pc = etat.piece, w = m.k;
-    M = pose(pc.dx / w, -pc.dy / w, 0, 1, 1, 1, etat.yaw + VUE);
-    M[13] = -pc.dy / w / Math.cos(PENTE) - oeuvre.bas;
-    objet(tampons.piece, M, etat.batir);
+    if (etat.piece.q) gl.uniformMatrix3fv(u.Rm, false, qmat(etat.piece.q));
+    objet(tampons.piece, matPiece(m), etat.batir);
   }
   lueurs(m);
   gl.bindVertexArray(null); gl.disable(gl.DEPTH_TEST);
@@ -652,13 +835,12 @@ function objets(m, S0, carre) {
   if (carre) { gl.bindFramebuffer(gl.READ_FRAMEBUFFER, O.f); gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, S0.f); gl.blitFramebuffer(0, 0, w2, h2, carre[0], carre[1], carre[0] + w2, carre[1] + h2, gl.COLOR_BUFFER_BIT, gl.NEAREST); } gl.bindFramebuffer(gl.FRAMEBUFFER, null);
 }
 var bouches = [[0, 0, 0], [0, 0, 0], [0, 0, 0]];
-function lampe(i) {
-  var h = tete(i), p = pied(i), z = zenith();
-  var cible = i === 0 ? [-330, 130, -60] : i === 1 ? [90, 150, -200] : [330 * (1 - z), 130 - 110 * z, -60 * (1 - z)];
-  var dx = cible[0] - h[0], dy = cible[1] - h[1], dz = cible[2] - h[2], l = Math.hypot(dx, dy, dz);
-  dx /= l; dy /= l; dz /= l;
-  var arriere = [h[0] - dx * 5, h[1] - dy * 5, h[2] - dz * 5];
-  var coude = [(p[0] + h[0]) / 2 + (p[0] < -50 ? -13 : p[0] > 50 ? 13 : 11), (p[1] + h[1]) / 2 + 5, (p[2] + h[2]) / 2];
+/* une lampe de laiton : sa bouche en B, tournée vers la sculpture */
+function lampe(i, m, B, C) {
+  var p = pied(i, m), z = i === 2 ? zenith() : 0;
+  var d = unit([C[0] - B[0], C[1] - B[1], C[2] - B[2]]), dx = d[0], dy = d[1], dz = d[2];
+  var arriere = [B[0] - dx * 21, B[1] - dy * 21, B[2] - dz * 21], h = [arriere[0] + dx * 5, arriere[1] + dy * 5, arriere[2] + dz * 5];
+  var coude = [(p[0] + h[0]) / 2 + (i === 0 ? 17 : i === 1 ? -17 : 12 + 26 * z), (p[1] + h[1]) / 2 + 3, (p[2] + h[2]) / 2 + 4];
   var bas = [p[0], p[1] + 11, p[2]];
   objet(tampons.socle, pose(p[0], p[1], p[2], 13.5, 8, 13.5));
   for (var k = 0; k < 4; k++) { var an = k * 1.5708 + 0.5; objet(tampons.boule, pose(p[0] + Math.cos(an) * 11, p[1] + 3.6, p[2] + Math.sin(an) * 11, 1.3, 0.9, 1.3)); }
@@ -674,7 +856,7 @@ function lampe(i) {
   var M = entre(arriere, bout, 9.4);
   objet(tampons.tete, M); objet(tampons.dedans, M); objet(tampons.fente, M);
   objet(tampons.ampoule, pose(arriere[0] + dx * 19, arriere[1] + dy * 19, arriere[2] + dz * 19, 4, 4, 4));
-  bouches[i][0] = arriere[0] + dx * 21; bouches[i][1] = arriere[1] + dy * 21; bouches[i][2] = arriere[2] + dz * 21;
+  bouches[i][0] = B[0]; bouches[i][1] = B[1]; bouches[i][2] = B[2];
 }
 /* la lueur autour de chaque ampoule */
 var FAN = new Float32Array(16 * 9);
@@ -682,14 +864,16 @@ function lueurs(m) {
   var u = pr.cone; gl.useProgram(u.p); gl.uniform2f(u.ecr, W, H); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE); gl.depthMask(false);
   gl.bindVertexArray(tampons.lueur); gl.bindBuffer(gl.ARRAY_BUFFER, tampons.lueurB);
   for (var i = 0; i < 3; i++) {
-    var c = projeter3(bouches[i], m), R = 25 * m.k;
+    var c = projeter3(bouches[i], m), R = 21 * m.k;
     for (var k = 0; k < 16; k++) {
       var a = k * Math.PI / 8, b = (k + 1) * Math.PI / 8;
       FAN.set([c[0], c[1], 1, c[0] + Math.cos(a) * R, c[1] + Math.sin(a) * R, 0, c[0] + Math.cos(b) * R, c[1] + Math.sin(b) * R, 0], k * 9);
     }
     gl.bufferSubData(gl.ARRAY_BUFFER, 0, FAN);
-    gl.uniform4f(u.coul, 1, 0.68, 0.34, 0.55 * lumiere(i));
+    gl.uniform4f(u.coul, 1, 0.74, 0.42, 0.75 * etat.feu[i]);
     gl.drawArrays(gl.TRIANGLES, 0, 48);
+    for (k = 0; k < 16; k++) { a = k * Math.PI / 8; b = a + Math.PI / 8; var r1 = R * (k % 2 ? 0.16 : 0.42), r2 = R * (k % 2 ? 0.42 : 0.16); FAN.set([c[0], c[1], 1, c[0] + Math.cos(a) * r1, c[1] + Math.sin(a) * r1, 0, c[0] + Math.cos(b) * r2, c[1] + Math.sin(b) * r2, 0], k * 9); }
+    gl.bufferSubData(gl.ARRAY_BUFFER, 0, FAN); gl.uniform4f(u.coul, 1, 0.92, 0.75, etat.feu[i]); gl.drawArrays(gl.TRIANGLES, 0, 48);
   }
   gl.disable(gl.BLEND); gl.depthMask(true);
 }
@@ -697,48 +881,56 @@ function lueurs(m) {
 /* ---------- doigts ---------- */
 function surPiece(x, y, m) {
   if (!oeuvre.centrePiece || !tampons.piece) return false;
-  var p = projeter3(tourne(oeuvre.centrePiece, etat.yaw + VUE), m);
-  return Math.hypot(x - p[0] - etat.piece.dx, y - p[1] - etat.piece.dy) < 34 * H / 657 * etat.zoom;
+  var p = projeter3(dans(matPiece(m), oeuvre.centrePiece), m);
+  return Math.hypot(x - p[0], y - p[1]) < 34 * H / 657 * etat.zoom;
 }
 function quelleLampe(x, y, m) {
-  for (var i = 0; i < 3; i++) { var p = projeter3(tete(i), m); if (Math.hypot(x - p[0], y - p[1]) < Math.max(34, 30 * H / 657)) return i; }
-  for (i = 0; i < 3; i++) { var R = ecran(i, m); if (x > R[0] && x < R[0] + R[2] && y > R[1] && y < R[1] + R[3]) return i + 3; }
+  for (var i = 0; i < 3; i++) {
+    var b = projeter3(bouche(i, m), m), c = projeter3(milieu(), m), l = Math.hypot(b[0] - c[0], b[1] - c[1]) || 1, t = 22 * H / 657;
+    if (Math.hypot(x - b[0] - (b[0] - c[0]) / l * t, y - b[1] - (b[1] - c[1]) / l * t) < Math.max(34, 40 * H / 657)) return i;
+  }
   return -1;
 }
+var dernier = 0;
 function doigt(type, x, y, id) {
   if (!pret || panneau) return;
   var m = mise(), d = doigts[id];
   if (/down|debut|start|pose|bas/.test(type)) {
     d = doigts[id] = { x: x, y: y, x0: x, y0: y, quoi: 'tour', long: 0 };
+    etat.elan = [0, 0, 0];
     var n = Object.keys(doigts).length;
     if (n > 1) { for (var k in doigts) doigts[k].quoi = 'pince'; return; }
     var l = quelleLampe(x, y, m);
     if (surPiece(x, y, m)) { d.quoi = 'piece'; etat.piece.tenue = true; d.px = etat.piece.dx; d.py = etat.piece.dy; }
-    else if (l >= 0 && l < 3) { d.quoi = 'lampe'; d.l = l; etat.lampes[l].vise = null; }
-    else if (l >= 3) { d.quoi = 'toile'; d.l = l - 3; }
+    else if (l >= 0) { d.quoi = 'lampe'; d.l = l; etat.lampes[l].vise = null; }
     return;
   }
   if (!d) return;
   if (/move|bouge|glisse/.test(type)) {
     var dx = x - d.x, dy = y - d.y;
     d.long += Math.hypot(dx, dy);
-    if (d.quoi === 'pince') {
+    if (d.quoi === 'pince') {   /* écarter : approcher ; tordre : tourner dans le plan de l'écran */
       for (var o in doigts) if (+o !== +id && doigts[o] !== d) {
-        var av = Math.hypot(d.x - doigts[o].x, d.y - doigts[o].y), ap = Math.hypot(x - doigts[o].x, y - doigts[o].y);
-        if (av > 20) etat.zoom = Math.max(0.8, Math.min(1.55, etat.zoom * ap / av));
+        var ax = d.x - doigts[o].x, ay = d.y - doigts[o].y, bx = x - doigts[o].x, by = y - doigts[o].y, av = Math.hypot(ax, ay);
+        if (av > 20) {
+          etat.zoom = Math.max(0.85, Math.min(1.35, etat.zoom * Math.hypot(bx, by) / av));
+          pousser(0, 0, -Math.atan2(ax * by - ay * bx, ax * bx + ay * by));
+        }
         break;
       }
-    } else if (d.quoi === 'tour' || (d.quoi === 'toile' && d.long > 14)) { etat.yaw += dx * 0.0085; etat.sale = true; }
-    else if (d.quoi === 'lampe' && d.long > 8) {
+    } else if (d.quoi === 'tour') {   /* la boule sous le doigt */
+      var k2 = 0.0085 * 657 / H, maint = performance.now(), dt = Math.max(0.008, Math.min(0.1, (maint - dernier) / 1000));
+      pousser(dy * k2, dx * k2, 0); etat.elan = [dy * k2 / dt * 0.7, dx * k2 / dt * 0.7, 0]; dernier = maint;
+    } else if (d.quoi === 'lampe' && d.long > 8) {
       var L = etat.lampes[d.l];
-      L.u = Math.max(-0.7, Math.min(0.7, L.u + dx * 0.0042)); L.v = Math.max(d.l === 2 ? -1.1 : -0.6, Math.min(d.l === 2 ? 0.2 : 0.6, L.v - dy * 0.0042));
+      L.u = Math.max(-0.7, Math.min(0.7, L.u + dx * 0.0042)); L.v = Math.max(d.l === 2 ? -1.1 : -0.6, Math.min(d.l === 2 ? 0 : 0.6, L.v - dy * 0.0042));
       if (d.l === 1 && PH.phare) PH.phare.azimut += dx * 0.01;
       etat.sale = true;
     } else if (d.quoi === 'piece') {
       var p = etat.piece, gx = d.px + x - d.x0, gy = d.py + y - d.y0, g = Math.hypot(gx, gy);
       if (!p.sortie && g < 70) { p.dx = gx * 0.16; p.dy = gy * 0.16; } /* elle résiste */
       else {
-        if (!p.sortie) { p.sortie = true; majTexture(); cran(); }
+        if (!p.sortie) { p.sortie = true; p.q = etat.q.slice(); p.C = milieu(); majTexture(); cran(); }
         p.dx += (gx - p.dx) * 0.6; p.dy += (gy - p.dy) * 0.6;
       }
     }
@@ -748,19 +940,18 @@ function doigt(type, x, y, id) {
   /* levé */
   delete doigts[id];
   var P = etat.piece, court = d.long < 12;
+  if (d.quoi === 'tour' && performance.now() - dernier > 90) etat.elan = [0, 0, 0];
   if (d.quoi === 'piece') {
     P.tenue = false;
     var loin = Math.hypot(P.dx, P.dy);
-    if (P.sortie && (court || loin < 50)) { P.sortie = false; majTexture(); cran(); }
+    if (P.sortie && (court || loin < 50)) { P.sortie = false; P.q = null; P.dx = P.dy = 0; majTexture(); cran(); }
     else if (P.sortie) {   /* lâchée, elle se pose */
-      P.reposX = P.dx;
-      P.reposY = Math.max(0, oeuvre.centrePiece[1] - oeuvre.bas + 27) * m.k * Math.cos(PENTE);
+      var dx0 = P.dx, dy0 = P.dy; P.dx = P.dy = 0;
+      var ici = projeter3(dans(matPiece(m), oeuvre.centrePiece), m), sol = projeter3([0, -34, 58], m);
+      P.dx = dx0; P.dy = dy0; P.reposX = P.dx; P.reposY = Math.max(0, sol[1] - ici[1]);
     }
     publierEmpreinte();
-  } else if ((d.quoi === 'lampe' || d.quoi === 'toile') && court) {
-    etat.isole = etat.isole === d.l ? -1 : d.l;
-    if (d.l === 2) etat.lampes[2].vise = zenith() < 0.99 ? [0, 0] : etat.isole === 2 ? null : [0.55, -0.95];
-  }
+  } else if (d.quoi === 'lampe' && court) { etat.eteinte[d.l] = !etat.eteinte[d.l]; cran(); }
 }
 
 /* ---------- boutons et dessin au doigt ---------- */
@@ -771,13 +962,26 @@ function bouton(texte, parent, f) {
 }
 /* les commandes de la chambre sont dans les menus communs (ph-menu.js) */
 function boutons() { if (PH.surLanterne) PH.surLanterne(); }
-function reposer() { etat.yaw = 0; etat.isole = -1; etat.lampes.forEach(function (l) { l.u = l.v = 0; l.vise = null; }); }
+function reposer() { etat.yaw = 0; etat.eteinte = [false, false, false]; etat.lampes.forEach(function (l) { l.u = l.v = 0; l.vise = null; }); cacherNoms(); }
+function courante(id) { if (PH.sculptures) PH.sculptures.courante = id; }
 function choisir(mien) {
-  reposer();
+  reposer(); courante('origine');
   if (!mien) etat.lampes[2].u = 0.55, etat.lampes[2].v = -0.95;
-  montrer(function () { return mien ? V.depuisDessins(travail.a, travail.b) : V.oeuvre(); }, function () { etat.batir = 0; publierEmpreinte(); if (PH.vue === 'lanterne') boutons(); });
+  montrer(function () { if (!mien) return V.oeuvre(); var o = V.depuisDessins(travail.a, travail.b); o.dessin = true; return o; }, function () { etat.batir = 0; publierEmpreinte(); if (PH.vue === 'lanterne') boutons(); });
   var g = lire(); g.applique = mien; garder(g);
 }
+/* une sculpture de la galerie, à son orientation de départ (l'île, elle, ne change pas) */
+function sculpture(id) {
+  var S = PH.sculptures, f = ficheDe(id); if (!f) return false;
+  reposer(); courante(id); etat.lampes[2].u = 0.55; etat.lampes[2].v = -0.95;
+  montrer(function () {
+    var o = id === 'origine' ? V.oeuvre() : S.fabriquerPas ? S.fabriquerPas(id) : S.fabriquer(id);
+    if (o.next) return (function* () { var r = yield* o; r.fiche = f; return r; })();
+    o.fiche = f; return o;
+  }, function () { etat.batir = 0; if (id === 'origine') publierEmpreinte(); if (PH.vue === 'lanterne') boutons(); });
+  return true;
+}
+
 
 function dessiner() {
   if (panneau) return;
@@ -831,7 +1035,7 @@ function dessiner() {
   function fermer() { panneau.remove(); panneau = null; boutons(); }
   function batir() {
     garderDessins(); reposer();
-    montrer(function () { return V.depuisDessins(travail.a, travail.b); }, function () { etat.batir = 0; publierEmpreinte(); if (PH.vue === 'lanterne') boutons(); });
+    montrer(function () { var o = V.depuisDessins(travail.a, travail.b); o.dessin = true; return o; }, function () { etat.batir = 0; publierEmpreinte(); if (PH.vue === 'lanterne') boutons(); });
     etat.lampes[2].u = 0; etat.lampes[2].v = 0;
     var g = lire(); g.applique = true; garder(g);
     fermer();
@@ -857,17 +1061,19 @@ function dessiner() {
 
 if (PH.preparer) PH.preparer(function () { return preparer(); }, programmes);
 PH.vues.lanterne = {
-  chauffer: function () { var tout = function () { etat.sale = true; etat.sig = ''; if (decor) decor.sig = ''; rendre(); etat.gestes = 0; }; tout.vue = true; return [function () { mise(); garnir(); }, tout]; },
+  chauffer: function () { var tout = function () { etat.sale = true; etat.sig = ''; etat.sigL = ''; if (decor) decor.sig = ''; rendre(); etat.gestes = 0; }; tout.vue = true; return [function () { mise(); garnir(); }, tout]; },
   entrer: function () { etat.sale = true; doigts = {}; boutons(); },
-  sortir: function () { if (panneau) { panneau.remove(); panneau = null; } doigts = {}; },
+  sortir: function () { if (panneau) { panneau.remove(); panneau = null; } doigts = {}; cacherNoms(); },
   pas: pas, rendre: rendre, doigt: doigt,
   actions: {
-    dessiner: dessiner, choisir: choisir,
+    dessiner: dessiner, choisir: choisir, sculpture: sculpture,
+    /* rotation libre (radians) : autour de la verticale, de l'horizontale, de l'axe de l'écran (manette) */
+    tourner: function (dx, dy, dz) { pousser(dy || 0, dx || 0, dz || 0); },
     original: function () { return !!(oeuvre && oeuvre.original); }, aDessin: function () { return !!travail; }, enDessin: function () { return !!panneau; },
-    descendre: function () { if (oeuvre && !oeuvre.original) publierEmpreinte(); if (PH.aller) PH.aller('mer'); }
+    descendre: function () { if (oeuvre && oeuvre.dessin) publierEmpreinte(); if (PH.aller) PH.aller('mer'); }
   },
   /* pour les vérifications */
-  etat: etat, repere: function () { var m = mise(); return { m: m, tete: [0, 1, 2].map(function (i) { return projeter3(tete(i), m); }), piece: projeter3(tourne(oeuvre.centrePiece || [0, 0, 0], etat.yaw + VUE), m) }; },
+  etat: etat, repere: function () { var m = mise(); return { m: m, tete: [0, 1, 2].map(function (i) { return projeter3(bouche(i, m), m); }), piece: oeuvre.centrePiece ? projeter3(dans(matPiece(m), oeuvre.centrePiece), m) : null }; },
   dessins: function (a, b) { travail = { a: a, b: b }; choisir(true); PH.finirTravauxVite(); etat.batir = 1; etat.lampes[2].u = 0; etat.lampes[2].v = 0; majTexture(); PH.finirTravauxVite(); }
 };
 })();

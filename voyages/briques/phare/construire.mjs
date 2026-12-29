@@ -8,7 +8,7 @@ if (process.argv.includes('--oeuvre')) {
   const o = globalThis.PH.volume.deposer(); fs.writeFileSync(path.join(ICI, 'ph-oeuvre.js'), "/* Le phare — la sculpture d'origine toute calculée (écrit par `node construire.mjs --oeuvre`, ne pas retoucher à la main). */\nvar PH = typeof PH !== 'undefined' ? PH : {};\nPH.OEUVRE = " + JSON.stringify(o) + ';\n'); console.log('ph-oeuvre.js écrit'); process.exit(0);
 }
 const sortie = path.resolve(process.argv[2] || path.join(ICI, 'phare-autonome.html'));
-const PREMIERS = ['ph-base.js', 'ph-oeuvre.js', 'ph-volume.js', 'ph-lumiere.js', 'ph-ile.js', 'ph-mer.js', 'ph-bateau.js', 'ph-lanterne.js'];
+const PREMIERS = ['ph-base.js', 'ph-oeuvre.js', 'ph-volume.js', 'ph-lumiere.js', 'ph-ile.js', 'ph-mer.js', 'ph-bateau.js', 'ph-lanterne.js', 'ph-silhouettes.js', 'ph-sculptures.js'];
 const tous = fs.readdirSync(ICI).filter((f) => /^ph-.*\.js$/.test(f) && !f.includes('preuve'));
 const MENUS = ['../socle/exporter.js', '../menu/mn-icones.js', '../menu/menu.js', '../menu/mn-plan.js', '../menu/plan/phare.js', '../manette/manette.js'];
 const FIN = ['ph-coquille.js', 'ph-banc.js', 'ph-menu.js']; // le banc n'est que dans cette page, jamais dans index.html (donc jamais dans l'application)

@@ -3,7 +3,7 @@
 (function (racine) {
 'use strict';
 var PH = racine.PH = racine.PH || {};
-var NX = 96, NY = 64, NZ = 96;
+var NX = 96, NY = 64, NZ = 96, T0 = [NX, NY, NZ];   /* taille de la sculpture d'origine ; les autres portent la leur (o.taille) */
 /* parties : 1 plaques du premier profil, 2 du second, 3 plaques couchées, 4 tiges, 5 pièce */
 var PIECE = 5;
 function idx(x, y, z) { return x + NX * (y + NY * z); }
@@ -140,7 +140,8 @@ function poser(vol, permis, n, pas, base, voulu, part, ep) {
   return true;
 }
 
-function composantes(vol) {
+function composantes(vol, ta) {
+  ta = ta || T0; var NX = ta[0], NY = ta[1], NZ = ta[2];
   var N = vol.length, lab = new Int32Array(N), file = new Int32Array(N), tailles = [], i;
   var XY = NX * NY;
   for (i = 0; i < N; i++) {
@@ -202,7 +203,8 @@ function unePiece(vol, plein, passe) {
 }
 
 /* Les trois projections d'un volume (sans = partie à ignorer). */
-function projeter(vol, sans) {
+function projeter(vol, sans, ta) {
+  ta = ta || T0; var NX = ta[0], NY = ta[1], NZ = ta[2];
   var a = new Uint8Array(NX * NY), b = new Uint8Array(NZ * NY), t = new Uint8Array(NX * NZ);
   for (var z = 0, i = 0; z < NZ; z++) for (var y = 0; y < NY; y++) for (var x = 0; x < NX; x++, i++) {
     if (vol[i] && vol[i] !== sans) { a[y * NX + x] = 1; b[y * NZ + z] = 1; t[z * NX + x] = 1; }
@@ -380,9 +382,10 @@ function adoucir(k, w, h) {
 /* valeurs 0..255 pour l'ombre : pleines au-dessus de la mi-course, frange de bord en dessous.
    En tranches (function*) pour l'ouverture et les gestes ; champ() et maillage() d'un trait pour les essais. */
 function* champPas(o, vol, sans) {
+  var ta = o.taille || T0, NX = ta[0], NY = ta[1], NZ = ta[2];
   if (!o.cov) {
     if (o.original) o.cov = deposee('cov') || { a: finement(NX, NY, chat), b: finement(NZ, NY, voilier), t: finement(NX, NZ, formeC) };
-    else { o.cov = { a: adoucir(o.a, NX, NY), b: adoucir(o.b, NZ, NY), t: adoucir(o.t, NX, NZ) }; yield; }
+    else { o.cov = o.ombres || { a: adoucir(o.a, NX, NY), b: adoucir(o.b, NZ, NY), t: adoucir(o.t, NX, NZ) }; yield; }
   }
   var C = o.cov, N = vol.length, out = new Uint8Array(N), XY = NX * NY, P = new Uint8Array(N + 2 * XY), i, x, y, z;
   /* le volume à lire, bordé d'une couche vide avant et après */
@@ -415,7 +418,8 @@ var FACES = [
   [-1, 0, 0, [0, 0, 0, 0, 0, 1, 0, 1, 1, 0, 1, 0]], [1, 0, 0, [1, 0, 0, 1, 1, 0, 1, 1, 1, 1, 0, 1]],
   [0, -1, 0, [0, 0, 0, 1, 0, 0, 1, 0, 1, 0, 0, 1]], [0, 1, 0, [0, 1, 0, 0, 1, 1, 1, 1, 1, 1, 1, 0]],
   [0, 0, -1, [0, 0, 0, 0, 1, 0, 1, 1, 0, 1, 0, 0]], [0, 0, 1, [0, 0, 1, 1, 0, 1, 1, 1, 1, 0, 1, 1]]];
-function* maillagePas(vol, filtre) {
+function* maillagePas(vol, filtre, ta) {
+  ta = ta || T0; var NX = ta[0], NY = ta[1], NZ = ta[2];
   var W = NX + 1, H = NY + 1, D = NZ + 1, num = new Int32Array(W * H * D).fill(-1), pos = [], parts = [], S = [], ok = [], XY = NX * NY, i, j, k, d, it;
   for (i = 0; i < 256; i++) ok[i] = !!filtre(i);
   function som(x, y, z) { var k = x + W * (y + H * z); if (num[k] < 0) { num[k] = pos.length / 3; pos.push(x, y, z); } return num[k]; }
@@ -476,7 +480,7 @@ function* maillagePas(vol, filtre) {
   }
   return out;
 }
-function maillage(vol, filtre) { return dUnTrait(maillagePas(vol, filtre)); }
+function maillage(vol, filtre, ta) { return dUnTrait(maillagePas(vol, filtre, ta)); }
 
 /* La sculpture d'origine est déposée toute faite (ph-oeuvre.js, écrit par `node construire.mjs --oeuvre`) : la recalculer prend plus d'une seconde sur une tablette.
    Sans ce fichier, ou s'il ne correspond pas, elle est recalculée. Suites (valeur, longueur sur un ou deux octets) en base 64. */

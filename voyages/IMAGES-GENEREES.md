@@ -37,3 +37,6 @@ Outil en ligne de commande d’OpenAI (compte du commanditaire), consignes résu
 
 ## Le Temps des rouages (27/12/2026)
 Outil en ligne de commande d’OpenAI (compte du commanditaire), consignes résumées : `briques/rouages/images/` — `matieres` (douze matières : laitons, bronze vert, aciers, perlage, côtes de Genève, or, émaux, noyer, velours), `cadran` (émail ivoire, étoiles et poissons dorés), `lune` (disque à deux lunes), `zodiaque` (anneau de douze figures), `mois` (douze médaillons peints), `marguerite-bleu` (fleur, cœur, pétales et vase sur fond bleu) ; `briques/attente/images/at-rouages` (cherche-et-trouve des animaux horlogers). Sept images de conception restent hors du dépôt.
+
+## Le phare, vingt sculptures (29/12/2026)
+Outil en ligne de commande d’OpenAI (compte du commanditaire) : huit planches de six silhouettes noires (renard, corbeau, théière, lapin, dragon, vélo…), découpées et serrées dans `briques/phare/ph-silhouettes.js`. Aucune image livrée telle quelle.

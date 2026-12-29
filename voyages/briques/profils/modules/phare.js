@@ -10,9 +10,12 @@
     nom: 'Le phare aux trois ombres',
     decouvertes: [
       { id: 'barre', nom: 'Mener le voilier', groupe: 'En mer', indice: 'Il suit ta lumière' },
-      { id: 'zenith', nom: 'La lampe au ciel', groupe: 'La lanterne', indice: 'Lève la troisième lampe' },
+      { id: 'zenith', nom: 'La lampe au ciel', groupe: 'La lanterne', indice: 'Lève la lampe du milieu' },
       { id: 'memoire', nom: 'La longue mémoire', groupe: 'En mer', indice: 'La lumière s’attarde' },
       { id: 'lanterne', nom: 'La chambre des ombres', groupe: 'La lanterne', indice: 'Monte voir' },
+      { id: 'ombre1', nom: 'Ah, je vois !', groupe: 'La lanterne', indice: 'Tourne encore un peu' },
+      { id: 'ombre5', nom: 'Œil de lynx', groupe: 'La lanterne', indice: 'Cinq sculptures à élucider' },
+      { id: 'ombres', nom: 'Plus rien à cacher', groupe: 'La lanterne', indice: 'Jusqu’à la dernière plaque' },
       { id: 'piece', nom: 'La pièce ôtée', groupe: 'La lanterne', indice: 'Un morceau se retire' },
       { id: 'abri', nom: 'À l’abri', groupe: 'En mer', indice: 'Franchis la passe' },
       { id: 'dessin', nom: 'Tes propres ombres', groupe: 'La lanterne', indice: 'Deux verres, un crayon' },
@@ -30,6 +33,14 @@
       const PH = window.PH;
       if (!PH || !PH.ecouter) return;
       let midi = 0;
+      const ombres = () => {
+        const G = PH.sculptures; if (!G) return;
+        let un = false, n = 0;
+        G.liste.forEach((s) => { const t = G.trouves(s.id); if (t.size) un = true; if (s.objets.every((o) => t.has(o.id))) n++; });
+        if (un) S.vu('ombre1');
+        if (n >= 5) S.vu('ombre5');
+        if (n >= G.liste.length) S.vu('ombres');
+      };
       /* rouvrir ses ombres : monter à la lanterne, où elles sont projetées */
       if (S.demande) {
         const stop = S.chaque(900, () => { if (!PH.pret || !PH.aller) return; PH.aller('lanterne'); S.fini(); stop(); });
@@ -42,6 +53,7 @@
       S.stock('phare.dessins', () => { let g = null; try { g = JSON.parse(localStorage.getItem('phare.dessins')); } catch (e) { return; } if (g && g.applique) { S.vu('dessin'); S.medaille('architecte'); } });
       S.chaque(900, () => {
         if (!PH.pret || !PH.phare) return;
+        ombres();
         if (PH.vue === 'mer' && PH.phare.guide) S.vu('barre');
         if (PH.vue === 'lanterne') S.vu('lanterne');
         const v = PH.vues && PH.vues.lanterne, e = v && v.etat;

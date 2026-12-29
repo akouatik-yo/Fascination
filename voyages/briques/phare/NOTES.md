@@ -17,6 +17,7 @@ node ../attente/autonomes.mjs phare      # pose l'écran d'attente (à relancer 
 | `ph-mer.js`, `ph-ile.js`, `ph-bateau.js` | mer et caméra ; île, jetée, objets, chat ; voilier |
 | `ph-oeuvre.js` | la sculpture d'origine déjà calculée (34 Ko, illisible exprès) ; `node construire.mjs --oeuvre` si `ph-volume.js` change sa forme |
 | `ph-volume.js`, `ph-lanterne.js` | le volume (calcul pur) et la chambre des ombres, dessin au doigt |
+| `ph-silhouettes.js`, `ph-sculptures.js` | vingt sculptures en plus (128 × 96 × 128) : silhouettes serrées, volume bâti sur l'appareil, objets trouvés |
 | `ph-film.js` | le film (environ cinq minutes, sans paroles) ; tout se déduit de l'heure du film |
 | `ph-guide.js` | `PH.barre` (voilier mené d'ailleurs) et la passe à la lumière |
 | `ph-carte.js` | la carte postale (PNG, `SOCLE.exporter` s'il existe) |
@@ -56,3 +57,10 @@ Menus, textes et aide reportés. Vitesse, sons à l'oreille et gestes à vérifi
 | boutons de la page des deux verres et de la carte | inchangés |
 
 Nouveau : zoom, et stick droit de la manette pour tourner autour de la mer.
+
+## La salle aux trois lampes (29/12/2026)
+- Lampes DEVANT le plateau : lumière horizontale à -45°, 0° et +45° ; les deux objets d'une sculpture peuvent se former ensemble à gauche et à droite. Chaque toile n'est éclairée que par sa lampe. Toucher une lampe l'éteint ; la glisser la déplace ; celle du milieu monte à la verticale et commande `PH.phare.zenith`.
+- Faisceaux (`FS_FAIS`) : trente tranches par lampe entre la sculpture et la toile, chacune portant le masque de l'ombre ; image au tiers, refaite seulement quand une ombre bouge.
+- Orientation = quaternion (`etat.q`) ; `actions.sculpture(id)`, `actions.tourner(dx, dy, dz)`. Objet reconnu à 4° près (haut à 7°), tenu 0,5 s : `PH.dire('trouve', { sculpture, objet, ecran })`. Départ toujours brouillé.
+- La taille du volume est portée par l'objet (`o.taille`) ; absente = 96 × 64 × 96.
+- Galerie : `ph-menu.js` (« Sculptures ») ; ne jamais y nommer un objet non trouvé.

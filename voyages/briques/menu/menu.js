@@ -19,13 +19,14 @@
 
   /* ───────── volume de toute l'application : tout ce qui va à la sortie passe par un gain maître ───────── */
   const maitres = [];
-  const NP = g.AudioNode && g.AudioNode.prototype;
-  if (NP && !NP.__mn) {
+  function brancherSon(w) {
+    const NP = w.AudioNode && w.AudioNode.prototype;
+    if (!NP || NP.__mn) return;
     NP.__mn = true;
     const relier = NP.connect, delier = NP.disconnect;
     const maitreDe = (noeud, dest) => {
       const c = noeud.context;
-      if (!dest || !c || dest !== c.destination || (g.OfflineAudioContext && c instanceof g.OfflineAudioContext)) return null;
+      if (!dest || !c || dest !== c.destination || (w.OfflineAudioContext && c instanceof w.OfflineAudioContext)) return null;
       if (!c.__mnMaitre) { const m = c.createGain(); m.gain.value = general().volume; relier.call(m, dest); c.__mnMaitre = m; maitres.push(m); }
       return c.__mnMaitre === noeud ? null : c.__mnMaitre;
     };
@@ -39,6 +40,19 @@
       return delier.apply(this, arguments);
     };
   }
+  brancherSon(g);
+  /* les cadres d'un module (salles d'archive…) : même volume, et un toucher dedans réveille aussi les ronds. Un cadre d'une autre origine est laissé tel quel. */
+  const cadres = new WeakSet();
+  function brancherCadre(f) {
+    const faire = () => {
+      try {
+        const w = f.contentWindow; if (!w || !w.document || cadres.has(w.document)) return; cadres.add(w.document);
+        brancherSon(w); w.addEventListener('pointerdown', () => { if (M.courant && M.courant._reveiller) M.courant._reveiller(); }, true);
+      } catch (e) { /* autre origine */ }
+    };
+    faire(); f.addEventListener('load', faire);
+  }
+  if (g.MutationObserver && d) new g.MutationObserver((L) => { for (const m of L) for (const n of m.addedNodes) if (n.nodeType === 1) { if (n.tagName === 'IFRAME') brancherCadre(n); else if (n.firstElementChild) for (const f of n.getElementsByTagName('iframe')) brancherCadre(f); } }).observe(d.documentElement, { childList: true, subtree: true });
   /* ───────── beauté / économie : le juge commun obéit au réglage général ───────── */
   const juges = [];
   const imposer = (q) => { const m = general().qualite, n = q.niveaux; q.mode(m === 'eco' ? n[0] : m === 'beau' ? n[n.length - 1] : 'auto'); };
@@ -476,7 +490,7 @@
     function reveiller() { racine.classList.remove('mn-repos'); clearTimeout(tRepos); tRepos = setTimeout(() => racine.classList.add('mn-repos'), 6000); }
 
     /* ── retour d'Android et Échap : la bulle, puis la feuille ── */
-    const reculerUnCran = () => fermerBulle() || N.fermerFeuille();
+    const reculerUnCran = () => (racine.classList.contains('mn-cache') ? (cacher(false), true) : fermerBulle() || N.fermerFeuille());
     if (g.SOCLE && g.SOCLE.retour) g.SOCLE.retour.ajouter(reculerUnCran);
     const avantRetour = g.voyagesBack;
     if (!(g.SOCLE && g.SOCLE.retour)) g.voyagesBack = () => reculerUnCran() || (typeof avantRetour === 'function' ? avantRetour() === true : false);
@@ -496,6 +510,7 @@
       for (const z in Z) if (Z[z].z && ouvert.haut + ouvert.bas) Z[z].sig = null;
       if (ouvert.haut || ouvert.bas) N.rafraichir();
     };
+    N.montrer = () => cacher(false); N._reveiller = reveiller;
     racines.push(N);
     N._habiller();
     reveiller(); veiller();

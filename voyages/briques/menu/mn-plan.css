@@ -79,3 +79,6 @@
 @media (prefers-reduced-motion:reduce){.mn-pl-puce:active:not(:disabled){transform:none}}
 
 .mn-pl h3,.mn-pl h4{font-family:system-ui,sans-serif;font-style:normal;line-height:1.3;color:inherit;text-shadow:none}
+
+.mn-pl .mn-pl-vignette{overflow:hidden;box-shadow:0 0 0 1.5px var(--mn-teinte,rgba(127,127,127,.5))}
+.mn-pl .mn-pl-vignette img{width:100%;height:100%;object-fit:cover;display:block}

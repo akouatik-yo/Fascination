@@ -17,7 +17,7 @@ Une seule navigation dans toute l'application. Globale `MENU`, préfixe `mn-`. F
 - Temps : `suivant` chapitre · `avancer` · `pause` lecture/pause · `reculer` · `precedent` chapitre · `vitesse` · `chrono` (toujours affiché s'il y a du temps : temps écoulé dans la scène, et l'heure du monde si le module en a une)
 **Colonne de droite**, de haut en bas : `plan` · `sauver` · `profil` · `reglages` (du module) · `general` (toute l'application) · `boutique` (sortir). La languette de retour de la boutique disparaît pour les modules passés au nouveau menu.
 - `reculer` n'apparaît que là où il marche vraiment. `neon` là où un rendu néon existe (il viendra partout, plus tard).
-- `oeil` cache tout, les deux ronds aussi ; toucher l'un des deux coins les ramène (dit une fois, en une phrase).
+- `oeil` cache tout, les deux ronds aussi ; toucher l'un des deux coins, ou le retour d'Android, les ramène (dit une fois, en une phrase).
 
 ## 4. Menu du bas gauche : propre au module
 - **Colonne de gauche** (au-dessus du bouton) : les grandes fonctions, qui ouvrent une feuille ou un mode : `fiches` (planches illustrées, anciens atlas, toujours en premier quand il y en a), `carnet`, `atelier`, `expert`… 6 au plus.
@@ -61,6 +61,7 @@ MENU.plan('murmuration', { nom: 'La Murmuration', famille: 'Le vivant', scenes: 
 - `genre` : `lieu`, `experience`, `atelier`, `jeu`, `spectacle`. `decouverte` : la découverte correspondante des profils (`profils/modules/<id>.js`), si elle existe. `ferme: () => bool` : niveaux à gagner.
 - **Deux vues** : la **liste** (recherche, par module, module en cours d'abord) et la **carte**. La carte est **volontairement très simple** : fond uni, modules en gros ronds nommés, scènes en petits ronds reliés, glisser et pincer. Elle sera refaite avec l'architecture de la boutique : rien de peint, code séparé et remplaçable.
 - **Trois états** : *inconnu* (silhouette, « ? » et l'indice, **jamais le nom**), *découvert* (contour, nom), *pratiqué* (couleur pleine). Pratiqué = au moins une minute passée dans la scène avec de vrais touchers, ou un succès. Garde : `localStorage['voyages:plan:<module>']` (suit le profil).
+- `image` : vignette facultative (chemin relatif au dossier du module), montrée seulement quand la scène est connue. Tous les lieux du module sont au plan : pas de seconde liste ailleurs.
 - Toucher une scène y emmène, même inconnue, même dans un autre module : `postMessage({ voyages: 'aller', module, scene })` à la boutique, qui change de module sans empiler ; le module arrive avec `#scene=<id>`. Dans une page seule, les autres modules sont montrés mais grisés.
 - Les données de tous les modules sont réunies par l'assembleur ; une page seule n'a que les siennes.
 

@@ -144,7 +144,7 @@
       possible: m === ici || embarque(),
       scenes: PLANS[m].scenes.map((s) => {
         let ferme = false; try { ferme = !!(s.ferme && s.ferme()); } catch (e) { /* */ }
-        return { id: s.id, nom: s.nom, genre: GENRES[s.genre] ? s.genre : 'lieu', groupe: s.groupe || '', indice: s.indice || '', etat: etatScene(m, s.id), ferme };
+        return { id: s.id, nom: s.nom, genre: GENRES[s.genre] ? s.genre : 'lieu', groupe: s.groupe || '', indice: s.indice || '', image: s.image ? (m === ici ? '' : '../' + m + '/') + s.image : '', etat: etatScene(m, s.id), ferme };
       }),
     }));
   }
@@ -154,7 +154,9 @@
     const b = el('button', 'mn-pl-puce mn-pl-' + s.etat + (s.ferme ? ' mn-pl-ferme' : '') + (o.courante ? ' mn-pl-la' : ''));
     b.type = 'button'; b.dataset.mn = 'plan:' + M.id + '/' + s.id; b.disabled = s.ferme || !M.possible;
     b.style.setProperty('--mn-teinte', M.teinte);
-    el('span', 'mn-pl-rond', b, svg(s.ferme ? CADENAS : GENRES[s.genre][1]));
+    /* une vignette seulement quand la scène est connue : l'inconnu garde sa surprise */
+    const r = el('span', 'mn-pl-rond', b, svg(s.ferme ? CADENAS : GENRES[s.genre][1]));
+    if (s.image && s.etat !== 'inconnu' && !s.ferme) { const im = new Image(); im.alt = ''; im.onload = () => { r.textContent = ''; r.classList.add('mn-pl-vignette'); r.appendChild(im); }; im.src = s.image; }
     const t = el('span', 'mn-pl-mots', b);
     if (s.etat === 'inconnu') { texte('span', 'mn-pl-nom', t, '?'); texte('span', 'mn-pl-indice', t, s.ferme ? 'À gagner' : s.indice); b.setAttribute('aria-label', GENRES[s.genre][0] + ' inconnu : ' + s.indice); }
     else { texte('span', 'mn-pl-nom', t, s.nom); if (o.courante) texte('span', 'mn-pl-indice', t, 'Tu es là'); else if (s.ferme) texte('span', 'mn-pl-indice', t, 'À gagner'); }

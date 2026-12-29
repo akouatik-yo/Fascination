@@ -2,6 +2,15 @@
 
 Des créatures en objets trouvés, à yeux autocollants, qui apprennent vraiment à avancer. `index.html` (scripts à part) ou `maladroits-autonome.html` (un seul fichier, ouvrable tel quel) ; tous deux produits par `node construire.mjs`. L'architecture est dans `CONTRAT.md`, la coquille dans l'en-tête de `ml-coquille.js`.
 
+
+## De vrais objets (29/12)
+- Demande : des objets qui se comportent comme des objets et pas comme des images (l'accordéon), plus d'objets de base, plus de points d'accroche, moins de bugs de collision.
+- `ml-objets2.js` : 38 objets de plus, familles du tiroir, points d'accroche (6 à 14 par objet, 7 par membre), mécanique interne (`interne` : couvercle, lames, roues, bille, peau souple).
+- L'accordéon ventru : deux flasques et trois segments qui coulissent et pivotent ; le soufflet est tiré par ses muscles (`ample`, ml-lignee.js), dessiné d'un seul tenant.
+- Atelier : pièce aimantée, nœud à menu (articulé, ressort, raide, muscle, détacher), greffe d'une patte sur une patte, objet au bout d'une patte.
+- Tous les pensionnaires ont réappris (`moteur: 2` sur la commande) ; bouton « Réapprendre » pour les familles d'avant.
+- `essais-chocs.mjs` mesure les collisions. Au salon, « traversées » compte aussi un pied enfoncé de plus de la moitié d'une enveloppe ou d'une règle (quelques millimètres).
+
 ## La table (`ml-table.js`)
 - À l'ouverture, le galet seul ; « Voir sa fratrie » (ou au bout de 24 s) : huit petits tombent sur huit pistes, même ligne de départ. L'essai dure 12 s (arrêté plus tôt si tous sont immobiles depuis 3 s). On touche un ou plusieurs parents, sinon les suivants naissent au bout de 4 s. Le parent passe devant eux, sur sa propre piste.
 - Étiquettes : la distance au mètre ruban (lue dans la physique), « la plus douée » (la meilleure note, qui n'est pas toujours la plus loin), « aidée » si on l'a attrapée.

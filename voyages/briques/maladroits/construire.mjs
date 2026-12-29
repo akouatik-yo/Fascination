@@ -17,7 +17,7 @@ const sans = (process.argv.includes('--sans') ? process.argv[process.argv.indexO
 await import('./images-en-js.mjs');
 
 /* 1. l'ordre des fichiers : la physique, le rendu, le son et la coquille, puis les vues (celles qui existent) */
-const PHYSIQUE = ['ml-noyau.js', 'vendor/planck.min.js', 'ml-matieres.js', 'ml-plan.js', 'ml-monde.js', 'ml-obstacles.js', '../travailleur/travailleur.js', 'ml-lignee.js', 'ml-pensionnaires.js', 'ml-acquis.js'];
+const PHYSIQUE = ['ml-noyau.js', 'vendor/planck.min.js', 'ml-matieres.js', 'ml-objets2.js', 'ml-plan.js', 'ml-monde.js', 'ml-obstacles.js', '../travailleur/travailleur.js', 'ml-lignee.js', 'ml-pensionnaires.js', 'ml-acquis.js'];
 const RENDU = ['../refuge/vendor/three.min.js', 'ml-images.js', 'ml-yeux.js', 'ml-figurines.js', 'ml-decor-table.js', 'ml-scene.js'];
 /* les menus communs et la manette (menu.js suit qualite.js et précède tout ce qui fait du son) ; ml-menu.js vient après le démarrage */
 const MENUS = ['../qualite/qualite.js', '../socle/exporter.js', '../menu/mn-icones.js', '../menu/menu.js', '../menu/mn-plan.js', '../manette/manette.js', '../manette/virtuelle.js', '../menu/plan/maladroits.js'];

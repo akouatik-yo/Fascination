@@ -50,6 +50,13 @@
     'ml-effort': hmf(0.34, 250, 330, 1.4, 0.55),
     'ml-depit': hmf(0.52, 290, 190, 0.7, 0.9),
     'ml-joie': hmf(0.3, 330, 520, 2, 0.35),
+    'ml-pouet': { duree: 0.28, variantes: 3, calcul(T, taux, i, o) { const d = T[0]; let ph = 0; for (let n = 0; n < d.length; n++) { const t = n / taux, u = t / 0.28; ph += TAU * (520 + 260 * Math.sin(Math.PI * Math.min(1, u * 1.6)) + (i - 1) * 30) / taux; d[n] = 0.34 * (Math.sin(ph) + 0.5 * Math.sin(2 * ph) + 0.35 * Math.sin(3 * ph)) * Math.min(1, t / 0.012) * Math.max(0, 1 - u * u); } } },
+    'ml-cloche': coup(0.7, [[2100, 0.22, 0.22], [2790, 0.18, 0.16], [4480, 0.09, 0.08]], null),
+    'ml-clac': coup(0.12, [[3900, 0.014, 0.25], [5600, 0.008, 0.18]], [0.5, 0.004, 8000, 2500]),
+    'ml-couvercle': coup(0.3, [[1320, 0.06, 0.26], [1970, 0.04, 0.18]], [0.3, 0.004, 5000, 900]),
+    'ml-plop': { duree: 0.16, variantes: 3, calcul(T, taux, i, o) { const d = T[0]; let ph = 0; for (let n = 0; n < d.length; n++) { const t = n / taux; ph += TAU * (140 + 620 * Math.min(1, t / 0.06) + (i - 1) * 20) / taux; d[n] = 0.6 * Math.sin(ph) * Math.min(1, t / 0.004) * Math.exp(-t / 0.04); } } },
+    // le soufflet : deux accords un peu faux
+    'ml-accord': { duree: 0.6, variantes: 2, calcul(T, taux, i, o) { const d = T[0], notes = i % 2 ? [220, 277, 334] : [196, 247, 301]; let b = 0; for (let n = 0; n < d.length; n++) { const t = n / taux, u = t / 0.6; let v = 0; for (const f of notes) { const w = TAU * f * t; v += Math.sin(w) + 0.45 * Math.sin(2.003 * w) + 0.3 * Math.sin(3.01 * w); } b += 0.2 * (o.alea() * 2 - 1 - b); d[n] = (0.07 * v + 0.12 * b) * Math.min(1, t / 0.08) * Math.pow(1 - u, 0.8); } } },
     'ml-poc': coup(0.16, [[520, 0.022, 0.55], [260, 0.03, 0.35]], [0.7, 0.004, 3200, 400]),
     'ml-tic': coup(0.07, [[1400, 0.008, 0.35]], [0.25, 0.004, 2500]),
     'ml-glisse': { duree: 1.4, variantes: 1, boucle: 0.25, calcul(T, taux, i, o) { const d = T[0]; let a = 0, b = 0, m = 1; for (let n = 0; n < d.length; n++) { const w = o.alea() * 2 - 1; a += 0.3 * (w - a); b += 0.05 * (a - b); if (n % 240 === 0) m = 0.6 + 0.4 * o.alea(); d[n] = (a - b) * m * 0.5; } } },
@@ -57,10 +64,13 @@
   const DE = { pierre: 'ml-pierre', bois: 'ml-bois', gomme: 'ml-gomme', tissu: 'ml-tissu', metal: 'ml-metal', nacre: 'ml-nacre', papier: 'ml-papier', brosse: 'ml-tissu', liege: 'ml-gomme', 'pomme-de-pin': 'ml-ecaille' };
   const SOL = { bois: 'ml-sol-bois', tapis: 'ml-sol-tapis', laine: 'ml-sol-tapis', feutre: 'ml-sol-tapis', carton: 'ml-sol-papier' };
 
+  // la voix de certaines trouvailles quand elles touchent quelque chose
+  const VOIX = { canard: 'ml-pouet', poire: 'ml-pouet', reveil: 'ml-cloche', theiere: 'ml-couvercle', ciseaux: 'ml-clac', ventouse: 'ml-plop' };
   ML.son = function () {
     let M = null, on = false, nappe = null, fait = null;
     const recent = []; let dernierSouffle = -10, glisseCible = 0, dernierGlisse = 0;
-    const t = () => performance.now() / 1000;
+    const t = () => performance.now() / 1000, dites = {}, souffles = new WeakMap();
+    const dire = (nom, delai, p) => { const n = t(); if (n - (dites[nom] || 0) < delai) return; dites[nom] = n; jouer(nom, p); };
     const jouer = (nom, p) => { if (!on || !M) return false; return M.jouer(nom, Object.assign({ bus: 'pres', groupe: 0 }, p)); };
     const S = {
       actif: () => on,
@@ -84,8 +94,24 @@
       // tous les contacts d'un pas (ou de plusieurs) : seuls les nouveaux appuis sonnent, les plus forts d'abord
       contacts(liste, pan) {
         if (!on || !liste || !liste.length) return;
-        let glisse = 0; const neufs = [];
+        let glisse = 0; const neufs = [], vus = new Set();
+        // un soufflet en plusieurs pièces : son souffle suit la vitesse à laquelle les flasques s'écartent ou se rapprochent
         for (const c of liste) {
+          const A = c.acteur; if (!A || !A.plan || vus.has(A)) continue; vus.add(A);
+          const i = A.plan.pieces.findIndex((p) => p.id === 'fAR'), j = A.plan.pieces.findIndex((p) => p.id === 'fAV'); if (i < 0 || j < 0) continue;
+          const d = Math.hypot(A.poses[j * 3] - A.poses[i * 3], A.poses[j * 3 + 1] - A.poses[i * 3 + 1]), n = t(), a = souffles.get(A);
+          if (!a) { souffles.set(A, { d, n }); continue; }
+          if (n - a.n < 0.08) continue;
+          const v = (d - a.d) / (n - a.n); a.d = d; a.n = n;
+          if (Math.abs(v) > 1.2) dire('ml-accord', 0.55, { gain: borne(Math.abs(v) * 0.022, 0.04, 0.16), vitesse: (v > 0 ? 1.05 : 0.95) + borne(Math.abs(v) * 0.008, 0, 0.1) });
+        }
+        vus.clear();
+        for (const c of liste) {
+          const A = c.acteur;
+          if (A && A.plan) {
+            if (c.neuf) { const pc = typeof c.piece === 'number' ? A.plan.pieces[c.piece] : A.plan.pieces.find((q) => q.id === c.piece), v = pc && VOIX[pc.objet]; if (v) dire(v, v === 'ml-plop' ? 0.25 : 0.7, { gain: 0.4, pan: pan ? pan(c) : 0 }); }
+            if (A.souffle && !vus.has(A)) { vus.add(A); for (const id in A.souffle) { const v = Math.abs(A.souffle[id]); if (v > 0.12) dire('ml-accord', 0.55, { gain: borne(0.12 + v * 0.5, 0, 0.6), vitesse: A.souffle[id] > 0 ? 1.06 : 0.97 }); } }
+          }
           const masse = (c.acteur && c.acteur.masse) || 0.2, r = c.impulsion / (masse * (ML.gravite || 120) * (ML.pasFixe || 1 / 120));
           if (c.sol && c.glisse > 2) glisse += Math.min(1, (c.glisse - 2) / 22) * Math.min(1, r);
           if (c.neuf && r > 1.6) neufs.push([Math.min(1, Math.log(r / 1.6) / 3.2), c]);

@@ -3,7 +3,7 @@
 nav{position:fixed;left:8px;right:8px;bottom:8px;display:flex;gap:6px;flex-wrap:wrap}button,select{font:inherit;min-height:44px;padding:4px 12px;border:1px solid #b99b78;border-radius:10px;background:#fffaf0;color:inherit}#mot{position:fixed;left:12px;top:8px;right:12px;pointer-events:none}</style>
 <canvas id="c"></canvas><div id="mot"></div>
 <nav><select id="qui"></select><button id="solo">Seul</button><button id="gen">Fratrie suivante</button><button id="auto">Enchaîner</button><button id="champ">Championne</button><button id="lent">Ralenti</button></nav>
-<script src="ml-noyau.js"></script><script src="vendor/planck.min.js"></script><script src="ml-matieres.js"></script><script src="ml-plan.js"></script><script src="ml-monde.js"></script><script src="../travailleur/travailleur.js"></script><script src="ml-lignee.js"></script><script src="ml-pensionnaires.js"></script><script src="ml-acquis.js"></script>
+<script src="ml-noyau.js"></script><script src="vendor/planck.min.js"></script><script src="ml-matieres.js"></script><script src="ml-objets2.js"></script><script src="ml-plan.js"></script><script src="ml-monde.js"></script><script src="../travailleur/travailleur.js"></script><script src="ml-lignee.js"></script><script src="ml-pensionnaires.js"></script><script src="ml-acquis.js"></script>
 <script>
 'use strict';
 const $ = (i) => document.getElementById(i), cv = $('c'), g = cv.getContext('2d'); let W, H, D, monde, acteurs = [], L, P, vue = 'solo', auto = false, lent = 1, reste = 0, avant = 0, prise = null, calcul = false;

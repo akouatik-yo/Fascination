@@ -29,7 +29,7 @@
     brosse: { p: 'brosse', v: 3 }, bobine: { p: 'bobine', v: 1.1 }, 'de-a-coudre': { p: 'de', v: 1, metal: 0.75, rug: 0.42 }, bouton: { p: 'bouton', v: 5, rug: 0.3 }, bouchon: { p: 'bouchon', v: 1.05 },
     noix: { p: 'noix', v: 1, bosse: 0.25 }, pince: { p: 'pince', v: 4 }, gomme: { p: 'gomme', v: 4, plat: 0.19 }, cle: { p: 'cle', v: 2, metal: 0.8, rug: 0.38 }, pinceau: { p: 'pinceau', v: 1.6 },
     escargot: { p: 'escargot', v: 1.2, rug: 0.4 }, theiere: { p: 'theiere', v: 1, metal: 0.8, rug: 0.35 }, pelote: { p: 'pelote', v: 1, bosse: 0.2 }, grelot: { p: 'grelot', v: 1, metal: 0.85, rug: 0.3 },
-    gland: { p: 'gland', v: 1, rug: 0.4 }, pot: { p: 'pot', v: 1 }, moufle: { p: 'moufle', v: 1.5, bosse: 0.2 }, 'tire-bouchon': { p: 'tire-bouchon', v: 1.4 },
+    gland: { p: 'gland', v: 1, rug: 0.4 }, roue: { p: 'roue', v: 1.2, net: 1 }, pot: { p: 'pot', v: 1 }, moufle: { p: 'moufle', v: 1.5, bosse: 0.2 }, 'tire-bouchon': { p: 'tire-bouchon', v: 1.4 },
   };
   const CHAINES = { ressort: 'ressort', 'fil-de-fer': 'fil', 'patte-feutre': 'feutre', tortillon: 'tortillon', chaussette: 'laine', talon: 'laine', accordeon: 'soufflet' };
   const MAT_PAR = { pierre: 'mat-galet-bleu', bois: 'mat-hetre', laine: 'mat-tricot-gris', feutre: 'mat-feutre-creme', metal: 'mat-laiton', nacre: 'mat-nacre', poil: 'mat-tapis', ecaille: 'mat-ecaille', carton: 'mat-carton', liege: 'mat-liege', gomme: 'mat-gomme', tapis: 'mat-tapis' };
@@ -170,6 +170,15 @@
       return { geometrie: G, surface, masque: M };
     }
     A.gonfler = gonfler;
+    function marger(M) {
+      const { W, H, d } = M; let touche = false;
+      for (let i = 0; i < W && !touche; i++) touche = d[i] > 0.5 || d[(H - 1) * W + i] > 0.5;
+      for (let j = 0; j < H && !touche; j++) touche = d[j * W] > 0.5 || d[j * W + W - 1] > 0.5;
+      if (!touche) return M;
+      const m = Math.ceil(Math.max(W, H) * 0.035), W2 = W + 2 * m, H2 = H + 2 * m, d2 = new Float32Array(W2 * H2), px = (M.x1 - M.x0) / W, py = (M.y1 - M.y0) / H;
+      for (let j = 0; j < H; j++) d2.set(d.subarray(j * W, (j + 1) * W), (j + m) * W2 + m);
+      return { x0: M.x0 - m * px, x1: M.x1 + m * px, y0: M.y0 - m * py, y1: M.y1 + m * py, W: W2, H: H2, d: d2 };
+    }
 
     /* ——— une photo d'objet devient un masque et une luminance ——— */
     const photos = new Map();
@@ -280,7 +289,7 @@
       // ——— le reste : silhouette et photo de l'objet
       const ph = PHOTOS[ob] || (sc.aImage('obj-' + ob) ? { p: ob, v: 1.2 } : null);
       if (ph) {
-        const res = { s: ellipse }; const m = propre(matiere('photo' + ob, { photo: true, map: null, rug: ph.rug == null ? 0.72 : ph.rug, metal: ph.metal || 0, relief: 0.03, plat: ph.plat || 0.30, env: ph.metal ? 1.1 : 0.7, duvet: ob === 'moufle' || ob === 'pelote' ? 0.6 : 0 }));
+        const res = { s: ellipse }; const m = propre(matiere('photo' + ob, { photo: !ph.net, map: null, rug: ph.rug == null ? 0.72 : ph.rug, metal: ph.metal || 0, relief: 0.03, plat: ph.plat || 0.30, env: ph.metal ? 1.1 : 0.7, duvet: ob === 'moufle' || ob === 'pelote' ? 0.6 : 0 }));
         F.mats.push([m, p.id]);
         F.attente.push(photo(ph.p).then((f) => {
           const v = forme('r' + cle, () => {
@@ -292,7 +301,7 @@
             const uv = (x, y) => { let a = (x + p.l / 2) / p.l, b = (y + p.h / 2) / p.h; a = borne(a, 0.012, 0.988); b = borne(b, 0.012, 0.988); if (mir < 0) a = 1 - a; if (bas) b *= 0.58; return t2 ? (q < 0 ? [1 - b, a] : [b, 1 - a]) : [a, b]; };
             const mg = 0.03, M = { x0: -p.l / 2, x1: p.l / 2, y0: -p.h / 2, y1: p.h / 2, W, H, d }; void mg;
             const L = (a, b) => l[Math.round(b * (H - 1)) * W + Math.round(a * (W - 1))];
-            return gonfler(M, p.prof, { volume: ph.v, uv, bosse: ph.bosse, lum: L, finesse: p.role === 'pied' ? 24 : ph.bosse ? 68 : 46 });
+            return gonfler(marger(M), p.prof, { volume: ph.v, uv, bosse: ph.bosse, lum: L, finesse: p.role === 'pied' ? 24 : ph.bosse ? 68 : 46 });
           });
           if (!f.map) { f.map = f.t; } m.map = f.t; m.needsUpdate = true; met(v.geometrie, m); res.s = v.surface; return v;
         }).catch(() => { secours(); }));
@@ -319,6 +328,176 @@
       for (let q = 0; q < nb; q++) { const t = Math.floor(h() * nt) * 3, a = ix.getX(t), b = ix.getX(t + 1), c = ix.getX(t + 2); let r = h(), s = h(); if (r + s > 1) { r = 1 - r; s = 1 - s; } const w = 1 - r - s, f = (at, k) => at.array[a * at.itemSize + k] * w + at.array[b * at.itemSize + k] * r + at.array[c * at.itemSize + k] * s; const x = f(p, 0), y = f(p, 1), z = f(p, 2), nx = f(n, 0), ny = f(n, 1), nz = f(n, 2), L = long * (0.4 + h()), dx = (h() - 0.5) * L, dy = (h() - 0.5) * L, i0 = P.length / 3, an = h() * 6.28, cw = Math.cos(an) * 0.008, sw = Math.sin(an) * 0.008;
         P.push(x - cw, y - sw, z, x + cw, y + sw, z, x + nx * L + dx, y + ny * L + dy, z + nz * L); for (let k = 0; k < 3; k++) { N.push(nx, ny, nz); U.push(f(u, 0), f(u, 1)); } I.push(i0, i0 + 1, i0 + 2); }
       const g2 = garde(new T.BufferGeometry()); g2.setAttribute('position', new T.Float32BufferAttribute(P, 3)); g2.setAttribute('normal', new T.Float32BufferAttribute(N, 3)); g2.setAttribute('uv', new T.Float32BufferAttribute(U, 2)); g2.setIndex(I); return g2;
+    }
+
+    /* ——— la mécanique interne : des morceaux qui bougent (couvercle, roues, lames), une peau souple, ou un soufflet continu ——— */
+    function creerMeca(gr, p, i, it, F, z) {
+      const g3 = new T.Group(); gr.add(g3);
+      const K = { p, i, it, gr: g3, z, parts: [], souples: [] };
+      const mir = p.miroir ? -1 : 1;
+      K.rest = it.morceaux.map((m) => [m.x * p.l * mir, m.y * p.h]);
+      K.surf = (x, y) => { const a = p.l / 2, b = p.h / 2, c = p.prof / 2, t = Math.max(0, 1 - (x / a) ** 2 - (y / b) ** 2); return { z: c * Math.sqrt(t), nx: x / a * 0.4, ny: y / b * 0.4, nz: 1 }; };
+      const poser = (q, G, m) => { const w = new T.Mesh(G, m); w.castShadow = w.receiveShadow = true; w.userData.piece = p.id; w.frustumCulled = false; q.add(w); return w; };
+      const matPhoto = (nom, cle) => { const ph = PHOTOS[nom] || {}; const m = propre(matiere('m-' + cle + nom, { photo: !ph.net, map: null, rug: ph.rug == null ? 0.6 : ph.rug, metal: ph.metal || (ML.objets[p.objet].matiere === 'metal' ? 0.5 : 0), relief: 0.025, plat: ph.plat || 0.3, env: 1 })); F.mats.push([m, p.id]); return m; };
+      // relief d'une région [x0..x1]×[y0..y1] (cm) d'une photo étendue sur la boîte B
+      const relief = (f, contour, B, prof, miroir) => {
+        const uv = (x, y) => { let a = borne((x - B[0]) / (B[2] - B[0]), 0.012, 0.988); const b = borne((y - B[1]) / (B[3] - B[1]), 0.012, 0.988); if (miroir) a = 1 - a; return [a, b]; };
+        let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9; for (const [x, y] of contour) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
+        const W = 96, H = Math.max(8, Math.round(96 * (y1 - y0) / (x1 - x0))), d = new Float32Array(W * H);
+        const dans = (x, y) => { let r = false; for (let a = 0, b = contour.length - 1; a < contour.length; b = a++) { const [ax, ay] = contour[a], [bx, by] = contour[b]; if (ay > y !== by > y && x < ((bx - ax) * (y - ay)) / (by - ay) + ax) r = !r; } return r; };
+        for (let j = 1; j < H - 1; j++) for (let k = 1; k < W - 1; k++) { const x = x0 + (x1 - x0) * k / (W - 1), y = y1 - (y1 - y0) * j / (H - 1); if (!dans(x, y)) continue; const [a, b] = uv(x, y); d[j * W + k] = f.d[Math.round((1 - b) * (f.H - 1)) * f.W + Math.round(a * (f.W - 1))]; }
+        return gonfler({ x0, x1, y0, y1, W, H, d }, prof, { volume: 1.2, uv, finesse: 44 });
+      };
+      const pleine = [-p.l / 2, -p.h / 2, p.l / 2, p.h / 2];
+      const nomPhoto = (PHOTOS[p.objet] && PHOTOS[p.objet].p) || p.objet;
+      if (it.soufflet) { soufflet(K, F, poser, matPhoto, relief); return K; }
+      if (it.peau) {
+        const g4 = new T.Group(); g3.add(g4); K.peau = g4;
+        const m = matPhoto(nomPhoto, 'peau');
+        F.attente.push(photo(nomPhoto).then((f) => {
+          const v = relief(f, lisser(ML.plan.contour(p), 70), pleine, p.prof, mir < 0), G = v.geometrie.clone(); garde(G);
+          const pos = G.attributes.position, base = Float32Array.from(pos.array), n = pos.count, poids = new Float32Array(n * K.rest.length);
+          for (let k = 0; k < n; k++) { let s = 0; K.rest.forEach(([x, y], j) => { const d2 = (base[k * 3] - x) ** 2 + (base[k * 3 + 1] - y) ** 2 + 0.25, w = 1 / (d2 * d2); poids[k * K.rest.length + j] = w; s += w; }); for (let j = 0; j < K.rest.length; j++) poids[k * K.rest.length + j] /= s; }
+          m.map = f.t; m.needsUpdate = true; poser(g4, G, m); K.souples.push({ G, base, poids }); K.surf = v.surface;
+          if (it.plat) { // les tiges fines, que le gonflage mangerait
+            const P2 = garde(new T.PlaneGeometry(p.l, p.h, 24, 24)), b2 = Float32Array.from(P2.attributes.position.array), n2 = b2.length / 3, w2 = new Float32Array(n2 * K.rest.length);
+            for (let k = 0; k < n2; k++) { let s = 0; K.rest.forEach(([x, y], j) => { const d2 = (b2[k * 3] - x) ** 2 + (b2[k * 3 + 1] - y) ** 2 + 0.25, w = 1 / (d2 * d2); w2[k * K.rest.length + j] = w; s += w; }); for (let j = 0; j < K.rest.length; j++) w2[k * K.rest.length + j] /= s; }
+            const mp = matPhoto(nomPhoto, 'plat'); decoupe(mp, f); const q = poser(g4, P2, mp); q.castShadow = false; K.souples.push({ G: P2, base: b2, poids: w2 });
+          }
+        }));
+        return K;
+      }
+      it.morceaux.forEach((mo, j) => {
+        const q = new T.Group(); g3.add(q); K.parts.push(q);
+        const [cx, cy] = K.rest[j], cont = mo.contour.map(([x, y]) => [x * p.l * mir - cx, y * p.h - cy]);
+        const prof = mo.rond ? Math.min(0.5, p.prof * 0.2) : mo.img ? Math.max(0.25, p.prof * 0.45) : p.prof;
+        if (mo.devant) q.userData.dz = p.prof * 0.5; if (mo.derriere) q.userData.dz = -p.prof * 0.6;
+        if (mo.bille) { const G = forme('bille' + p.l, () => garde(new T.SphereGeometry(p.l * 0.1, 14, 10))); poser(q, G, matiere('bille', { couleur: 0x6a4a1c, metal: 0.9, rug: 0.25 })); q.userData.dz = p.prof * 0.43; return; }
+        const nom = mo.img || nomPhoto, m = matPhoto(nom, mo.id);
+        if (mo.fin) { // du fil de métal : la photo découpée, à plat, aux arêtes nettes (un gonflage la mangerait)
+          F.attente.push(photo(nom).then((f) => {
+            decoupe(m, f);
+            let x0 = 1e9, x1 = -1e9; for (const [x] of cont) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); }
+            const w = x1 - x0, h = mo.img ? w * f.H / f.W : p.h;
+            const w2 = poser(q, garde(new T.PlaneGeometry(mo.img ? w : p.l, h)), m); w2.castShadow = false; if (!mo.img) w2.position.set(-cx, -cy, 0); w2.rotation.z = (mo.ang || 0) * mir;
+          }));
+          return;
+        }
+        F.attente.push(photo(nom).then((f) => {
+          let v;
+          if (mo.img) { // la photo propre au morceau, à ses proportions, tournée de `ang`
+            let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9; for (const [x, y] of cont) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
+            const w = x1 - x0, h = mo.rond ? y1 - y0 : w * f.H / f.W, B = [-w / 2, -h / 2, w / 2, h / 2];
+            v = relief(f, [[B[0], B[1]], [B[2], B[1]], [B[2], B[3]], [B[0], B[3]]], B, prof, mir < 0);
+          } else v = relief(f, lisser(mo.contour.length > 4 ? cont : cont, Math.max(24, cont.length)), [pleine[0] - cx, pleine[1] - cy, pleine[2] - cx, pleine[3] - cy], p.prof * (j ? 0.7 : 1), mir < 0);
+          m.map = f.t; m.needsUpdate = true; const w2 = poser(q, v.geometrie, m); w2.rotation.z = (mo.ang || 0) * mir;
+        }));
+      });
+      return K;
+    }
+    function decoupe(m, f) {
+      const k = document.createElement('canvas'); k.width = f.W; k.height = f.H; const x = k.getContext('2d'), D = x.createImageData(f.W, f.H);
+      for (let n = 0; n < f.W * f.H; n++) { D.data[n * 4] = D.data[n * 4 + 1] = D.data[n * 4 + 2] = f.d[n] * 255; D.data[n * 4 + 3] = 255; }
+      x.putImageData(D, 0, 0); const al = garde(new T.CanvasTexture(k)); al.generateMipmaps = false; al.minFilter = T.LinearFilter;
+      m.map = f.t; m.alphaMap = al; m.alphaTest = 0.3; m.side = T.DoubleSide; m.needsUpdate = true;
+    }
+    /* ——— un long soufflet fait de plusieurs pièces du plan : une seule peau d'une flasque à l'autre, au ventre en courbe ——— */
+    function creerLong(gr, P, F, zDe) {
+      const segs = P.map((p, i) => [p, i]).filter(([p]) => p.souf === 'flasque' || p.souf === 'pli').sort((a, b) => a[0].x - b[0].x);
+      const p0 = segs[0][0], g3 = new T.Group(); gr.add(g3);
+      const K = { p: { id: p0.id, l: 9, h: 4.8, prof: 4.4 }, i: segs[0][1], gr: g3, segs, z: zDe(p0), ordre: [] };
+      const poser = (q, G, m) => { const w = new T.Mesh(G, m); w.castShadow = w.receiveShadow = true; w.userData.piece = p0.id; w.frustumCulled = false; q.add(w); return w; };
+      const matPhoto = (nom, cle) => { const m = propre(matiere('long-' + cle + nom, { photo: true, map: null, rug: 0.55, metal: 0.15, relief: 0.025, plat: 0.3, env: 1 })); F.mats.push([m, p0.id]); return m; };
+      const reliefPlein = (f, contour, B, prof, miroir) => { const uv = (x, y) => { let a = borne((x - B[0]) / (B[2] - B[0]), 0.012, 0.988); if (miroir) a = 1 - a; return [a, borne((y - B[1]) / (B[3] - B[1]), 0.012, 0.988)]; };
+        const W = 80, H = Math.round(80 * (B[3] - B[1]) / (B[2] - B[0])), d = new Float32Array(W * H);
+        for (let j = 1; j < H - 1; j++) for (let k = 1; k < W - 1; k++) { const [a, b] = uv(B[0] + (B[2] - B[0]) * k / (W - 1), B[3] - (B[3] - B[1]) * j / (H - 1)); d[j * W + k] = f.d[Math.round((1 - b) * (f.H - 1)) * f.W + Math.round(a * (f.W - 1))]; }
+        return gonfler({ x0: B[0], x1: B[2], y0: B[1], y1: B[3], W, H, d }, prof, { volume: 2.5, uv, finesse: 36 }); };
+      soufflet(K, F, poser, matPhoto, reliefPlein, { PL: 27, haut: (u) => 2.05 + 0.38 * Math.sin(Math.PI * u), fond: (u) => 1.85 + 0.3 * Math.sin(Math.PI * u), creux: (pas) => borne(0.2 - (pas - 0.175) * 3.6, 0.05, 0.3), fl: [1.25, 2.3, 4.3], suite: [false, false] });
+      return K;
+    }
+    function majLong(K, etat, X0, Z0) {
+      const pts = [];
+      for (const [p, i] of K.segs) {
+        const x = etat[i * 3], y = etat[i * 3 + 1], a = etat[i * 3 + 2];
+        if (p.souf === 'flasque') pts.push([x, y, a]); else for (const s of [-0.3, 0.3]) pts.push([x + Math.cos(a) * s * p.l, y + Math.sin(a) * s * p.l, a]);
+      }
+      // une courbe qui passe par tous les points : ni marche ni pli cassé
+      const fin = [], n = pts.length, P2 = (k) => pts[borne(k, 0, n - 1)];
+      for (let k = 0; k < n - 1; k++) for (let j = 0; j < 6; j++) {
+        const t = j / 6, A = P2(k - 1), B = P2(k), C = P2(k + 1), D = P2(k + 2), c = (q) => 0.5 * (2 * B[q] + (C[q] - A[q]) * t + (2 * A[q] - 5 * B[q] + 4 * C[q] - D[q]) * t * t + (3 * B[q] - A[q] - 3 * C[q] + D[q]) * t * t * t);
+        fin.push([c(0), c(1), 0]);
+      }
+      fin.push([pts[n - 1][0], pts[n - 1][1], 0]);
+      for (let k = 0; k < fin.length; k++) { const A = fin[Math.max(0, k - 2)], B = fin[Math.min(fin.length - 1, k + 2)]; fin[k][2] = Math.atan2(B[1] - A[1], B[0] - A[0]); }
+      K.gr.position.set(X0, 0, K.z + Z0); K.forme(fin);
+      const bouts = [pts[0], pts[n - 1]]; K.bouts.forEach((b, k) => { b.q.position.set(bouts[k][0], bouts[k][1], 0); b.q.rotation.z = bouts[k][2]; });
+    }
+    function soufflet(K, F, poser, matPhoto, relief, o) {
+      o = o || {};
+      const p = K.p, ordre = K.it ? K.it.morceaux.map((m, j) => [m.x, j]).sort((a, b) => a[0] - b[0]).map((q) => q[1]) : [0, 0]; K.ordre = ordre;
+      const PL = o.PL || 12, NR = PL * 2 + 1, COTES = [[1, 1], [-1, 1], [-1, -1], [1, -1]];
+      const G = garde(new T.BufferGeometry()), pos = new Float32Array(NR * 8 * 3), uv = new Float32Array(NR * 8 * 2), idx = [];
+      for (let r = 0; r < NR; r++) for (let c = 0; c < 4; c++) for (let e = 0; e < 2; e++) { const k = r * 8 + c * 2 + e; uv[k * 2] = r % 2 ? 0.88 : 0.12; uv[k * 2 + 1] = e ? 0.97 : 0.03; }
+      for (let r = 0; r < NR - 1; r++) for (let c = 0; c < 4; c++) { const a = r * 8 + c * 2, b = a + 1, d = a + 8, f = d + 1; idx.push(a, d, b, d, f, b); }
+      G.setAttribute('position', new T.BufferAttribute(pos, 3)); G.setAttribute('uv', new T.BufferAttribute(uv, 2)); G.setIndex(idx);
+      const m = garde(new T.MeshStandardMaterial({ color: 0xffffff, roughness: 0.6, side: T.DoubleSide, flatShading: true }));
+      F.attente.push(photo('pli').then((f) => { m.map = f.t; m.needsUpdate = true; }));
+      const w = poser(K.gr, G, m); void w;
+      // les coins de laiton, sur les arêtes qui sortent
+      const laiton = matiere('coin', { couleur: 0xd6a648, metal: 0.95, rug: 0.3 }), Gc = forme('coin', () => garde(new T.SphereGeometry(0.11, 8, 6))); K.coins = [];
+      for (let r = 2; r < NR - 2; r += 2) for (const s of [-1, 1]) { const c = poser(K.gr, Gc, laiton); K.coins.push({ c, r, s }); }
+      const H0 = p.h * 0.45, D0 = p.prof * 0.46;
+      K.forme = (pts) => {
+        // là où un autre soufflet suit, les plis vont jusqu'à la jointure
+        const e = p.l * 0.2; pts = pts.map((q) => q.slice());
+        if (K.suite && K.suite[0]) { const q = pts[0]; pts.unshift([q[0] - Math.cos(q[2]) * e, q[1] - Math.sin(q[2]) * e, q[2]]); }
+        if (K.suite && K.suite[1]) { const q = pts[pts.length - 1]; pts.push([q[0] + Math.cos(q[2]) * e, q[1] + Math.sin(q[2]) * e, q[2]]); }
+        const cum = [0]; for (let k = 1; k < pts.length; k++) cum.push(cum[k - 1] + Math.hypot(pts[k][0] - pts[k - 1][0], pts[k][1] - pts[k - 1][1]));
+        const L = cum[cum.length - 1] || 1, pas = L / (NR - 1), cretes = [];
+        for (let r = 0; r < NR; r++) {
+          const s = L * r / (NR - 1); let k = 0; while (k < pts.length - 2 && cum[k + 1] < s) k++;
+          const t = (s - cum[k]) / (cum[k + 1] - cum[k] || 1), A = pts[k], B = pts[k + 1], x = mix(A[0], B[0], t), y = mix(A[1], B[1], t), a = A[2] + Math.atan2(Math.sin(B[2] - A[2]), Math.cos(B[2] - A[2])) * t, ux = -Math.sin(a), uy = Math.cos(a);
+          // serré, le pli sort ; étiré, il s'aplatit
+          const creux = o.creux ? o.creux(pas) : borne(0.34 - pas / p.l * 4.2, 0.05, 0.24), k2 = r % 2 ? 1 - creux : 1;
+          const H = o.haut ? o.haut(r / (NR - 1)) : H0, D = o.fond ? o.fond(r / (NR - 1)) : D0;
+          COTES.forEach((_, c) => { for (let e = 0; e < 2; e++) { const q = COTES[(c + e) % 4], o3 = (r * 8 + c * 2 + e) * 3; pos[o3] = x + ux * q[0] * H * k2; pos[o3 + 1] = y + uy * q[0] * H * k2; pos[o3 + 2] = q[1] * D * k2; } });
+          cretes.push([x, y, ux, uy, k2, H, D]);
+        }
+        G.attributes.position.needsUpdate = true; G.computeVertexNormals();
+        for (const q of K.coins) { const [x, y, ux, uy, k2, H, D] = cretes[q.r]; q.c.position.set(x + ux * q.s * H * k2, y + uy * q.s * H * k2, D * k2); }
+      };
+      // les yeux se collent sur la face, devant les flasques
+      K.surf = (x, y) => ({ z: p.prof * 0.54, nx: 0, ny: (y / p.h) * 0.3, nz: 1 });
+      // entre deux soufflets qui se suivent, pas de flasque : un seul long instrument
+      const suite = (n) => (F.plan.liens || []).some((l) => { const o = l.a === p.id ? l.b : l.b === p.id ? l.a : null, q = o && F.plan.pieces.find((z) => z.id === o); if (!q || q.objet !== 'accordeon') return false; const u = (l.x - p.x) * Math.cos(p.a || 0) + (l.y - p.y) * Math.sin(p.a || 0); return n ? u > 0 : u < 0; });
+      K.suite = o.suite || [suite(0), suite(1)];
+      K.bouts = [ordre[0], ordre[ordre.length - 1]].map((j, n) => [j, n]).filter(([, n]) => !K.suite[n]).map(([j, n]) => {
+        const q = new T.Group(); K.gr.add(q); const mm = matPhoto('flasque', 'fl' + n);
+        F.attente.push(photo('flasque').then((f) => { const w2 = o.fl ? o.fl[0] : p.l * 0.34, h2 = o.fl ? o.fl[1] : p.h * 0.54, B = [-w2 / 2, -h2, w2 / 2, h2]; const v = relief(f, [[B[0], B[1]], [B[2], B[1]], [B[2], B[3]], [B[0], B[3]]], B, o.fl ? o.fl[2] : p.prof, n === 0); mm.map = f.t; mm.needsUpdate = true; poser(q, v.geometrie, mm); }));
+        return { q, j };
+      });
+    }
+    // chaque image : la pose de chaque morceau (celle de la physique s'il y en a une, sinon le repos)
+    function majMeca(K, etat, X0, Z0, F) {
+      const p = K.p, i = K.i, x = etat[i * 3], y = etat[i * 3 + 1], a = etat[i * 3 + 2], c = Math.cos(a), s = Math.sin(a);
+      const V = F.vivant, t = V && V.a.internes && V.a.internes[p.id], u = V && V.a.internesPrec && V.a.internesPrec[p.id];
+      const pose = K.rest.map(([rx, ry], j) => {
+        if (t && t.length >= (j + 1) * 3) { const al = V.al, o3 = j * 3; let da = t[o3 + 2] - u[o3 + 2]; da -= Math.round(da / 6.283185307) * 6.283185307; return [mix(u[o3], t[o3], al), mix(u[o3 + 1], t[o3 + 1], al), u[o3 + 2] + da * al]; }
+        return [x + c * rx - s * ry, y + s * rx + c * ry, a];
+      });
+      const z = K.z + Z0; K.gr.position.set(X0, 0, z);
+      K.parts.forEach((q, j) => { q.position.set(pose[j][0], pose[j][1], q.userData.dz || 0); q.rotation.z = pose[j][2]; });
+      if (K.peau) {
+        // la peau est dans le repère de la pièce ; chaque morceau la tire à lui
+        K.peau.position.set(x, y, 0); K.peau.rotation.z = a;
+        const rel = pose.map(([px, py, pa], j) => { const dx = px - x, dy = py - y, d = pa - a; return [c * dx + s * dy, -s * dx + c * dy, Math.cos(d), Math.sin(d), K.rest[j][0], K.rest[j][1]]; });
+        for (const S of K.souples) {
+          const pos = S.G.attributes.position.array, n = rel.length;
+          for (let k = 0; k < pos.length / 3; k++) { let X = 0, Y = 0; const bx = S.base[k * 3], by = S.base[k * 3 + 1]; for (let j = 0; j < n; j++) { const w = S.poids[k * n + j], r = rel[j], dx = bx - r[4], dy = by - r[5]; X += w * (r[0] + r[2] * dx - r[3] * dy); Y += w * (r[1] + r[3] * dx + r[2] * dy); } pos[k * 3] = X; pos[k * 3 + 1] = Y; }
+          S.G.attributes.position.needsUpdate = true;
+        }
+      }
+      if (K.forme) { K.forme(K.ordre.map((j) => pose[j])); for (const b of K.bouts) { b.q.position.set(pose[b.j][0], pose[b.j][1], 0); b.q.rotation.z = pose[b.j][2]; } }
     }
 
     /* ——— une chaîne ——— */
@@ -371,7 +550,8 @@
       const etat = new Float32Array(P.length * 3); P.forEach((p, i) => { etat[i * 3] = p.x; etat[i * 3 + 1] = p.y; etat[i * 3 + 2] = p.a || 0; }); F.etat = etat;
 
       // regrouper les pièces souples qui se suivent
-      const souple = (p) => !p.forme && CHAINES[p.objet], pris = new Set();
+      const interne = (p) => { const o2 = ML.objets && ML.objets[p.objet]; return o2 && o2.interne && !p.forme && !p.rigide ? o2.interne : null; };
+      const souple = (p) => !p.forme && !p.souf && !interne(p) && CHAINES[p.objet], pris = new Set();
       const P2 = (id) => P[ix.get(id)], pere = (p) => liens.find((l) => l.b === p.id);
       const voisins = (p) => liens.filter((l) => l.a === p.id || l.b === p.id).map((l) => [l, P2(l.a === p.id ? l.b : l.a)]).filter(([, q]) => q && souple(q) === souple(p) && q.role !== 'pied');
       const chaine1 = (p) => { // suit la file à partir d'un bout
@@ -391,7 +571,10 @@
         c.pts = pts; F.chaines.push(c);
       }
       // pièces rigides
-      P.forEach((p, i) => { if (pris.has(p.id)) return; const gr = new T.Group(); gr.userData.piece = p.id; F.groupe.add(gr); const surf = pieceRigide(gr, p, F); const s = ML.matieres && ML.matieres[p.matiere] ? ML.matieres[p.matiere].souple || 0 : 0; F.corps.set(i, { gr, p, surf, z: zDe(p), souple: s, e: 0, ev: 0 }); });
+      F.meca = [];
+      F.long = P.some((p) => p.souf) ? creerLong(F.groupe, P, F, zDe) : null;
+      P.forEach((p, i) => { if (!pris.has(p.id) && !p.souf && interne(p)) F.meca.push(creerMeca(F.groupe, p, i, interne(p), F, zDe(p))); });
+      P.forEach((p, i) => { if (pris.has(p.id) || p.souf || interne(p)) return; const gr = new T.Group(); gr.userData.piece = p.id; F.groupe.add(gr); const surf = pieceRigide(gr, p, F); const s = ML.matieres && ML.matieres[p.matiere] ? ML.matieres[p.matiere].souple || 0 : 0; F.corps.set(i, { gr, p, surf, z: zDe(p), souple: s, e: 0, ev: 0 }); });
       // surface des chaînes ventrues (chaussette, soufflet) pour y coller des yeux
       const surfChaine = (p) => (x, y) => { const b = p.h / 2, c = p.prof / 2, t = borne(y / b, -0.96, 0.96), z = c * Math.sqrt(1 - t * t) * (CHAINES[p.objet] === 'soufflet' ? 1.02 : 1), k = [0, t, Math.sqrt(1 - t * t) * b / c], l = Math.hypot(...k); return { z, nx: k[0] / l, ny: k[1] / l, nz: k[2] / l }; };
 
@@ -403,7 +586,7 @@
       ordre.forEach(([k], rangOeil) => { const y = plan.yeux[k], i = ix.get(y.piece); if (i == null) return; const pa = ML.yeux.pastille({ r: y.r, graine: graine + k * 31 + 1 }); pa.graine = h(); F.yeux.push({ y, i, pa, k: rangOeil, tourne: (h() - 0.5) * 0.5, tx: (h() - 0.5) * 0.10, ty: (h() - 0.5) * 0.12, usure: h(), z: null, q: new T.Quaternion(), m: new T.Matrix4() }); });
       F.placerYeux = () => {
         for (const o2 of F.yeux) {
-          const p = P[o2.i], c = F.corps.get(o2.i), s = (c ? c.surf : surfChaine(p))(o2.y.x, o2.y.y); const dos = o2.y.cote === -1 ? -1 : 1;
+          const p = P[o2.i], c = F.corps.get(o2.i), k = !c && F.meca.find((q) => q.i === o2.i), s = (c ? c.surf : k ? k.surf : p.souf ? () => ({ z: p.prof * 0.5 + 0.2, nx: 0, ny: 0.1, nz: 1 }) : surfChaine(p))(o2.y.x, o2.y.y); const dos = o2.y.cote === -1 ? -1 : 1;
           const n = new T.Vector3(s.nx, s.ny, s.nz * dos); n.x *= 0.62; n.y *= 0.62; n.z += 0.42 * dos; n.normalize();
           // un œil plat collé sur une bosse : son bord touche, son centre dépasse un peu
           const creux = Math.min(0.16, o2.y.r * o2.y.r / (2 * Math.max(1.2, p.prof))) * 0.9;
@@ -417,7 +600,7 @@
       F.promesse = Promise.race([Promise.all(F.attente).then(() => Promise.all(Object.values(tex).map((e) => e.p))), new Promise((r) => setTimeout(r, 9000))]).then(() => { F.placerYeux(); F.pret = true; return F; });
 
       /* poses : prec, act → interpolation ; angles par le plus court chemin */
-      F.poses = (pr, ac, al) => { al = al == null ? 1 : al; for (let i = 0; i < P.length * 3; i++) { if (i % 3 === 2) { let d = ac[i] - pr[i]; d -= Math.round(d / 6.283185307) * 6.283185307; etat[i] = pr[i] + d * al; } else etat[i] = pr[i] + (ac[i] - pr[i]) * al; } };
+      F.poses = (pr, ac, al) => { al = al == null ? 1 : al; F.vivant = ac.acteur ? { a: ac.acteur, al } : null; for (let i = 0; i < P.length * 3; i++) { if (i % 3 === 2) { let d = ac[i] - pr[i]; d -= Math.round(d / 6.283185307) * 6.283185307; etat[i] = pr[i] + d * al; } else etat[i] = pr[i] + (ac[i] - pr[i]) * al; } };
       F.humeur = (o2) => { F.hum = o2; F.regard.humeur(o2); };
       F.choc = (piece, imp) => {
         const i = typeof piece === 'number' ? piece : ix.get(piece), c = F.corps.get(i), f = borne((imp || 0) * (o.sensible || 8), 0, 1); if (c) { c.ev -= f * (2 + 9 * c.souple); }
@@ -442,6 +625,8 @@
           ligne(c, pt, X0, Z0);
           let re = Math.min(dt, 0.05); while (re > 0) { const q = Math.min(re, 0.005); c.vibV += (-c.vib * 3200 - c.vibV * 11) * q; c.vib += c.vibV * q; re -= q; } c.vib = borne(c.vib, -0.12, 0.12); c.UL.uVib.value.set(c.vib, c.vib * 0.7);
         }
+        for (const k of F.meca) majMeca(k, etat, X0, Z0, F);
+        if (F.long) majLong(F.long, etat, X0, Z0);
         F.regard.pas(dt);
         for (const o2 of F.yeux) {
           const i = o2.i, x = etat[i * 3], y = etat[i * 3 + 1], a = etat[i * 3 + 2], co = Math.cos(a), si = Math.sin(a);
@@ -494,4 +679,11 @@
     return A;
   }
   ML.figurines = { atelier, TEINTES, ORDRE, PHOTOS, CHAINES };
+  if (ML.monde && !ML.monde.lie) { // les poses portent leur acteur : la figurine y lit les morceaux internes, sans que les vues aient à le faire
+    const base = ML.monde;
+    const lier = (M) => { if (M && M.poser && !M.lie) { M.lie = 1; const poser = M.poser; M.poser = function () { const A = poser.apply(this, arguments); if (A && A.poses) A.poses.acteur = A; return A; }; } return M; };
+    const monde = function () { return lier(base.apply(this, arguments)); };
+    Object.assign(monde, base); monde.lie = 1;
+    ML.monde = monde;
+  }
 })(typeof window !== 'undefined' ? window : globalThis);

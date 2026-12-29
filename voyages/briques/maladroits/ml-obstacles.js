@@ -57,7 +57,7 @@ ML.brique('obstacles', function (ML) {
   O.tapis = { creer(K, q, ob) {
     const x0 = ob.x / S, x1 = (ob.x + ob.l) / S, haut = (ob.y + ob.h + ob.poil) / S, prof = ob.poil / S, V = K.Vec2, vue = { id: ob.id, objet: ob, x: ob.x, y: ob.y, a: 0 };
     return { id: ob.id, corps: null, vue, lire() {}, pas() {
-      for (const A of q.acteurs) for (const b of A.corps) {
+      for (const A of q.acteurs) for (const { b } of A.tous || A.corps.map((b) => ({ b }))) {
         const p = b.getPosition(); if (p.x < x0 - 0.4 || p.x > x1 + 0.4 || p.y > haut + 0.9) continue;
         for (let f = b.getFixtureList(); f; f = f.getNext()) {
           const s = f.getShape(), n = s.m_count || s.m_vertices.length; let bas = 1e9, g = 1e9, d = -1e9;
@@ -117,7 +117,7 @@ ML.brique('obstacles', function (ML) {
     };
     return { id: ob.id, corps: null, vue, lire() {}, pas(dt, t) {
       const k = (vue.souffle = vent(ob, t)); if (k <= 0) return;
-      for (const A of q.acteurs) A.corps.forEach((b, i) => souffler(b, A.plan.pieces[i].prof || 1, k));
+      for (const A of q.acteurs) for (const { b, i } of A.tous || A.corps.map((b, i) => ({ b, i }))) souffler(b, A.plan.pieces[i].prof || 1, k);
       for (const o of q.objets) if (o.corps && o.corps.isDynamic() && o.vue.objet.sorte !== 'regle' && o.vue.objet.sorte !== 'cartes') souffler(o.corps, 1.5, k);
     } };
   } };

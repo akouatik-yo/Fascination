@@ -74,6 +74,39 @@ ML.brique('plan', function (ML) {
     }
     return tri.map((t) => t.map((i) => c[i])).filter((t) => aire(t) > 1e-3);
   };
+  // ——— de combien deux polygones convexes (ou presque) entrent l'un dans l'autre (cm)
+  P.chevauche = (a, b) => {
+    let m = Infinity;
+    for (const q of [a, b]) for (let i = 0; i < q.length; i++) {
+      const u = q[i], v = q[(i + 1) % q.length], x = v[1] - u[1], y = u[0] - v[0], n = Math.sqrt(x * x + y * y); if (n < 1e-9) continue;
+      let a0 = 1e9, a1 = -1e9, b0 = 1e9, b1 = -1e9;
+      for (const s of a) { const d = (s[0] * x + s[1] * y) / n; if (d < a0) a0 = d; if (d > a1) a1 = d; }
+      for (const s of b) { const d = (s[0] * x + s[1] * y) / n; if (d < b0) b0 = d; if (d > b1) b1 = d; }
+      const o = Math.min(a1 - b0, b1 - a0); if (o <= 0) return 0; if (o < m) m = o;
+    }
+    return m;
+  };
+  const dedans = (x, y, c) => { let d = false; for (let i = 0, j = c.length - 1; i < c.length; j = i++) if ((c[i][1] > y) !== (c[j][1] > y) && x < ((c[j][0] - c[i][0]) * (y - c[i][1])) / (c[j][1] - c[i][1]) + c[i][0]) d = !d; return d; };
+  // part (0..1) de la pièce b couverte par la pièce a
+  const couvert = (ca, cb) => {
+    let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9, n = 0, k = 0;
+    for (const [x, y] of cb) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
+    for (let i = 0; i < 7; i++) for (let j = 0; j < 7; j++) { const x = x0 + ((i + 0.5) / 7) * (x1 - x0), y = y0 + ((j + 0.5) / 7) * (y1 - y0); if (dedans(x, y, cb)) { n++; if (dedans(x, y, ca)) k++; } }
+    return n ? k / n : 0;
+  };
+  // butées d'une charnière entre deux voisines du même côté : elle s'arrête avant que l'une passe à travers l'autre (jamais moins de 0,35 rad de chaque côté)
+  P.butees = (pa, pb, l, min, max) => {
+    const ca = P.contour(pa).map(([x, y]) => P.monde(pa, x, y)), cb = P.contour(pb).map(([x, y]) => P.monde(pb, x, y)), repos = couvert(ca, cb);
+    const jusque = (fin) => {
+      const sens = fin < 0 ? -1 : 1;
+      for (let t = 0.35; t < Math.abs(fin); t += 0.15) {
+        const c = cos(sens * (t + 0.15)), s = sin(sens * (t + 0.15)), tourne = cb.map(([x, y]) => [l.x + c * (x - l.x) - s * (y - l.y), l.y + s * (x - l.x) + c * (y - l.y)]);
+        if (couvert(ca, tourne) - repos > 0.3) return sens * t;
+      }
+      return fin;
+    };
+    return [min < -0.35 ? jusque(min) : min, max > 0.35 ? jusque(max) : max];
+  };
   P.masse = (p) => {
     const a = Math.abs(aire(P.contour(p))), m = ML.matieres[p.matiere] || ML.matieres.bois, o = ML.objets[p.objet];
     return { aire: a, kg: Math.max(0.0008, (a * (p.prof || 1) * (p.plein || (o && !p.forme ? o.plein : 0.7)) * m.densite) / 1000) };

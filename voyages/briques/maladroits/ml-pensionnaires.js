@@ -36,16 +36,23 @@ ML.brique('pensionnaires', function (ML) {
     p.yeux.push({ piece: 'corps', x: 1.35, y: 0.75, r: 0.82, cote: 1 }, { piece: 'corps', x: 2.65, y: 0.55, r: 0.64, cote: 1 });
     liste.push({ id: 'galet', nom: 'Le galet', phrase: 'Il pèse plus lourd que ses ambitions.', plan: p });
   }
-  // ——— L'ACCORDÉON VENTRU : trois soufflets qui respirent, deux chaussons trop courts. Le ventre passe avant tout le monde.
+  // ——— L'ACCORDÉON VENTRU : deux flasques de bois, un soufflet en trois segments qui coulissent et se cambrent, deux chaussons trop courts.
   {
     const p = neuf('accordeon', 'L’accordéon ventru', 12); p.rampe = true;
-    p.pieces.push(piece('arriere', 'accordeon', 'corps', -3.7, -0.2, { l: 3.1, h: 3.8, prof: 3.6 }), piece('ventre', 'accordeon', 'corps', 0, 0, { l: 3.9, h: 5, prof: 4.6, principal: true }), piece('avant', 'accordeon', 'corps', 3.7, -0.1, { l: 3.1, h: 4, prof: 3.7 }));
-    p.liens.push({ id: 'souffle1', a: 'ventre', b: 'arriere', x: -1.9, y: 0, type: 'muscle', coulisse: Math.PI, min: -0.7, max: 1.5, force: 0.075, vitesse: 5 }, { id: 'souffle2', a: 'ventre', b: 'avant', x: 1.9, y: 0, type: 'muscle', coulisse: 0, min: -0.7, max: 1.5, force: 0.075, vitesse: 5 });
-    const patte = (par, nom, x, cote) => ML.plan.patte(p, par, x, -1.3, [
-      { objet: 'patte-feutre', l: 1.7, h: 1.1, a: -90, min: -1.2, max: 1.2, force: 0.07 },
-      { objet: 'chausson', l: 2.2, h: 0.9, a: 0, deb: 0.32, dy: -0.3, role: 'pied', type: 'muscle', min: -0.7, max: 0.7, force: 0.05 }], cote, nom);
-    patte('arriere', 'derriere', -3.9, -1); patte('avant', 'devant', 3.7, 1);
-    p.yeux.push({ piece: 'avant', x: 0.15, y: 0.9, r: 0.74, cote: 1 }, { piece: 'avant', x: 1.2, y: 1.1, r: 0.56, cote: 1 });
+    const seg = (id, x, h, o) => piece(id, 'accordeon', 'corps', x, 0, Object.assign({ l: 2.2, h, prof: 4.2, rigide: true, souf: 'pli' }, o));
+    const flasque = (id, x) => piece(id, 'accordeon', 'corps', x, 0, { l: 0.7, h: 4.3, prof: 4.3, matiere: 'bois', plein: 0.45, rigide: true, souf: 'flasque' });
+    // la jointure : une petite âme de métal, cachée dans les plis ; elle coulisse sur un segment et fait pivot sur le suivant
+    const ame = (id, x) => piece(id, 'accordeon', 'corps', x, 0, { l: 0.5, h: 1.5, prof: 3, matiere: 'metal', plein: 0.8, rigide: true, souf: 'ame' });
+    p.pieces.push(flasque('fAR', -4.55), seg('arriere', -3.1, 4.3), ame('a1', -1.5), seg('ventre', 0, 4.8, { principal: true }), ame('a2', 1.5), seg('avant', 3.1, 4.3), flasque('fAV', 4.55));
+    const coulisse = (id, a, b, x, axe) => ({ id, a, b, x, y: 0, type: 'muscle', coulisse: axe, min: -0.75, max: 1.15, force: 0.16, vitesse: 7, ample: 0.75 });
+    const cambre = (id, a, b, x) => ({ id, a, b, x, y: 0, type: 'muscle', min: -0.5, max: 0.5, force: 0.45, ample: 0.4 });
+    const colle = (id, a, b, x) => ({ id, a, b, x, y: 0, type: 'libre', min: 0, max: 0 });
+    p.liens.push(coulisse('souffle1', 'ventre', 'a1', -1.5, Math.PI), cambre('dos1', 'a1', 'arriere', -1.5), coulisse('souffle2', 'ventre', 'a2', 1.5, 0), cambre('dos2', 'a2', 'avant', 1.5), colle('c1', 'arriere', 'fAR', -4.2), colle('c2', 'avant', 'fAV', 4.2));
+    const patte = (par, nom, x, cote) => ML.plan.patte(p, par, x, -1.5, [
+      { objet: 'patte-feutre', l: 1.7, h: 1.1, a: -90, min: -0.55, max: 0.55, force: 0.055 },
+      { objet: 'chausson', l: 2.2, h: 0.9, a: 0, deb: 0.32, dy: -0.3, role: 'pied', type: 'muscle', min: -0.5, max: 0.5, force: 0.05 }], cote, nom);
+    patte('arriere', 'derriere', -3.4, -1); patte('avant', 'devant', 3.2, 1);
+    p.yeux.push({ piece: 'avant', x: -0.15, y: 0.8, r: 0.74, cote: 1 }, { piece: 'avant', x: 0.95, y: 1, r: 0.56, cote: 1 });
     liste.push({ id: 'accordeon', nom: 'L’accordéon ventru', phrase: 'Il doit reprendre son souffle avant chaque décision.', plan: p });
   }
   // ——— L'ÉCHASSIER : une bobine perchée sur une jambe immense et une jambe ridicule, une cuillère pour bec.

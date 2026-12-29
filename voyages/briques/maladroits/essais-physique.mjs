@@ -3,8 +3,9 @@ import fs from 'node:fs'; import vm from 'node:vm'; import path from 'node:path'
 const ici = path.dirname(fileURLToPath(import.meta.url));
 export function charger(fichiers) {
   const g = globalThis;
-  for (const f of fichiers || ['ml-noyau.js', 'vendor/planck.min.js', 'ml-matieres.js', 'ml-plan.js', 'ml-monde.js', '../travailleur/travailleur.js', 'ml-lignee.js', 'ml-pensionnaires.js', 'ml-acquis.js']) {
-    const p = path.join(ici, f); if (fs.existsSync(p)) vm.runInThisContext(fs.readFileSync(p, 'utf8'), { filename: f });
+  for (const f of fichiers || ['ml-noyau.js', 'vendor/planck.min.js', 'ml-matieres.js', 'ml-objets2.js', 'ml-plan.js', 'ml-monde.js', '../travailleur/travailleur.js', 'ml-lignee.js', 'ml-pensionnaires.js', 'ml-acquis.js']) {
+    const p = path.resolve(ici, f); if (f === 'ml-objets2.js' && process.env.SANS2) continue;
+    if (fs.existsSync(p)) vm.runInThisContext(fs.readFileSync(p, 'utf8'), { filename: f });
   }
   return g.ML;
 }
@@ -65,12 +66,12 @@ if (moi && mode === 'ouverture') { // node essais-physique.mjs ouverture 1356/g1
 if (moi && mode === 'cousines') { // node essais-physique.mjs cousines : refait les deux « cousines célèbres » (vraies lignées, parties du premier essai d'ouverture) et les range dans ml-acquis.js
   const ML = charger(), pl = ML.pensionnaire('galet').plan, f = path.join(ici, 'ml-acquis.js'), t = fs.readFileSync(f, 'utf8');
   const deb = t.indexOf('const A = ML.acquis = ') + 22, fin = t.indexOf(';\n  for (const id in A)', deb), A = JSON.parse(t.slice(deb, fin)), origine = A.galet.ouverture.commande;
-  const familles = [['Les Grandes Dames', 7012], ['Les Culbutos', 7006]].map(([nom, graine]) => {
+  const familles = [['Les Grandes Dames', 7005], ['Les Pressées', 7008]].map(([nom, graine]) => {
     const L = ML.lignee(pl, { graine, base: origine, nom }); for (let g = 0; g < 70; g++) L.generationIci();
     const i = L.record, m = ML.essayer(pl, i.commande, { duree: 16 }).mesures; console.log(nom, i.allure.nom, 'note', R1(i.note), '16 s :', R1(m.distance), 'cm, dressée', R1(100 * m.dresse / 16), '%, tours', R1(Math.abs(m.rotation) / 6.283));
     return { nom, graine, generations: 70, distance: R1(m.distance), dressee: R1(m.dresse / 16), tours: R1(Math.abs(m.rotation) / 6.283), lignee: L.exporter() };
   });
-  A.cousines = { id: 'galet', origine, phrase: 'Parties du même premier essai, soixante-dix générations plus tard : l’une marche la tête haute, l’autre a découvert la culbute.', familles };
+  A.cousines = { id: 'galet', origine, phrase: 'Parties du même premier essai, soixante-dix générations plus tard : l’une tient à garder la tête haute, l’autre tient surtout à arriver.', familles };
   fs.writeFileSync(f, t.slice(0, deb) + JSON.stringify(A) + t.slice(fin)); console.log('ml-acquis.js', Math.round(fs.statSync(f).size / 1024), 'Ko');
 }
 if (moi && !mode) { // ————— contrôles

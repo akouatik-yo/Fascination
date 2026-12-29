@@ -62,6 +62,7 @@ ML.brique('lignee', function (ML) {
   const ranger = (c) => { // arrondi : la commande écrite, envoyée et rejouée est exactement la même
     c.h = R4(c.h); for (const k in c.liens) for (const g in c.liens[k]) c.liens[k][g] = R4(c.liens[k][g]);
     const r = c.reflexes; r.vif = R4(r.vif); r.retard = R4(r.retard); if (r.reprise) for (const g in r.reprise) r.reprise[g] = R4(r.reprise[g]);
+    c.moteur = 2;                                                    // apprise avec la physique actuelle ; une commande gardée sans ce repère a été apprise avant : elle se rejoue, mais mérite qu’on réapprenne
     return c;
   };
   C.neuve = (plan, graine) => {
@@ -70,7 +71,7 @@ ML.brique('lignee', function (ML) {
     for (const l of muscles(plan)) {
       const d = demi(l), [a, b] = bornes(l), f = ju[l.id] && c.liens[ju[l.id]];
       if (f && pareil) { c.liens[l.id] = Object.assign({}, f, { phase: (f.phase + decal) % TAU }); continue; }
-      c.liens[l.id] = { repos: borne(r.n() * 0.22 * d, a, b), ampl: d * r.entre(0.12, 0.5), phase: r() * TAU, contact: r.n() * 0.12 * d, pench: r.n() * 0.3, elan: r.n() * 0.2, pli: borne((a + b) / 2 + r.n() * 0.55 * ((b - a) / 2), a, b), dos: plan.rampe ? 0 : r.entre(a, b) };
+      c.liens[l.id] = { repos: borne(r.n() * (l.ample ? 0.1 : 0.22) * d, a, b), ampl: d * r.entre(l.ample || 0.12, l.ample ? 1 : 0.5), phase: r() * TAU, contact: r.n() * 0.12 * d, pench: r.n() * 0.3, elan: r.n() * 0.2, pli: borne((a + b) / 2 + r.n() * 0.55 * ((b - a) / 2), a, b), dos: plan.rampe ? 0 : r.entre(a, b) };
     }
     if (!plan.rampe) c.reflexes.reprise = { souffle: r.entre(0.45, 1), ramasse: r.entre(0.35, 0.8), pousse: r.entre(0.25, 1.1), patience: r.entre(0.35, 1.3) };
     return ranger(c);
@@ -85,7 +86,7 @@ ML.brique('lignee', function (ML) {
       const d = demi(l), [a, b] = bornes(l), g = [c.liens[l.id] || (c.liens[l.id] = { repos: 0, ampl: 0.2 * d, phase: 0, contact: 0, pench: 0, elan: 0, pli: 0 })];
       if (ensemble && ju[l.id] && c.liens[ju[l.id]]) { g.push(c.liens[ju[l.id]]); fait[ju[l.id]] = 1; }
       const bouge = (k, v, mi, ma) => { if (!vrai()) return; const e = v * s * r.n(); for (const q of g) q[k] = borne((q[k] || 0) + e, mi, ma); };
-      bouge('repos', 0.2 * d, a, b); bouge('ampl', 0.17 * d, 0, 1.1 * d); bouge('contact', 0.16 * d, -d, d); bouge('pench', 0.25, -2, 2); bouge('elan', 0.2, -1.6, 1.6); bouge('pli', 0.3 * (b - a) / 2, a, b); if (!plan.rampe) bouge('dos', 0.4 * (b - a) / 2, a, b);
+      bouge('repos', 0.2 * d, l.ample ? -0.25 * d : a, l.ample ? 0.25 * d : b); bouge('ampl', 0.17 * d, (l.ample || 0) * d, 1.1 * d);   // `ample` (facultatif) : un muscle qui doit se voir travailler bouge('contact', 0.16 * d, -d, d); bouge('pench', 0.25, -2, 2); bouge('elan', 0.2, -1.6, 1.6); bouge('pli', 0.3 * (b - a) / 2, a, b); if (!plan.rampe) bouge('dos', 0.4 * (b - a) / 2, a, b);
       if (vrai()) { const e = 0.55 * s * r.n(), q = g[r.entier(g.length)]; for (const z of r() < 0.5 ? [q] : g) z.phase = (((z.phase + e) % TAU) + TAU) % TAU; }
     }
     const f = c.reflexes, e = (k, o, v, mi, ma) => { if (vrai()) o[k] = borne((o[k] || 0) + v * s * r.n(), mi, ma); };

@@ -5,6 +5,7 @@
  *    monde.acteurs · monde.objets (obstacles mobiles de la première piste ; acteur.objets pour chacun) · monde.contacts (dernier pas)
  *    monde.saisir(acteur, piece, x, y) → numero · monde.bouger(x, y, numero) · monde.lacher(numero) · monde.pousser(acteur, piece, jx, jy, X, Y) (assisté : acteur.assiste devient vrai)
  *    monde.photo() → JSON · ML.monde.depuis(photo) rejoue le journal pas à pas (exact, ~0,03 ms par pas et par acteur) · depuis(photo, { vite:true }) repose l'état (à un cheveu près)
+ *  Mécanique interne (ML.objets[id].interne) : un corps par morceau ; acteur.internes[idPiece] / internesPrec (x,y,a par morceau), acteur.souffle[idPiece], acteur.ouverture[idPiece].
  *  acteur : poses et precedentes (Float32Array x,y,a par pièce, dans l'ordre du plan), etat, mesures, humeur(), plan, commande, objets (id, x, y, a), changer(commande)
  *
  *  Chaque acteur a son propre monde planck et sa copie des obstacles : l'entraînement (un seul) et l'écran (huit) donnent donc exactement la même course.
@@ -48,6 +49,8 @@ ML.brique('monde', function (ML) {
         if (b && b[0] === s[2] && b[1] === s[3]) e.setNextVertex(Vec2(b[2] / S, b[3] / S));
         const f = sol.createFixture(e, { friction: s[5].frottement || m.frottement, restitution: m.rebond });
         f.setUserData({ sol: true, matiere: s[4], cote: 0 });
+        // filet enterré : ce qui aurait percé la surface (patte fine sous un gros muscle, doigt qui appuie) est repoussé vers le haut
+        if (s[2] - s[0] > 0.5) sol.createFixture(new K.Polygon([Vec2(s[0] / S, (s[1] - 0.15) / S), Vec2(s[0] / S, (s[1] - 40) / S), Vec2(s[2] / S, (s[3] - 40) / S), Vec2(s[2] / S, (s[3] - 0.15) / S)]), { friction: s[5].frottement || m.frottement }).setUserData({ sol: true, matiere: s[4], cote: 0 });
       });
       for (const ob of terrain.objets || []) if (!ob.sorte || !ML.obstacles[ob.sorte]) q.objets.push(ML.objetSimple(K, q, ob)); else { const r = ML.obstacles[ob.sorte].creer(K, q, ob); if (r) q.objets.push(...[].concat(r)); }
       pistes.push(q);
@@ -70,7 +73,9 @@ ML.brique('monde', function (ML) {
         q.t = M.t;
         for (const ob of q.objets) if (ob.pas) ob.pas(DT, M.t);
         for (const A of q.acteurs) A._nerfs();
-        for (const p of prises) if (p && p.piste === q) p.joint.setTarget(p.cible);
+        for (const p of prises) if (p && p.piste === q) { const a = p.joint.getAnchorB(); let bas = -1e9; for (const s of q.terrain.sol) { const X = p.cible.x * S; if (X >= s.x0 && X <= s.x1) bas = Math.max(bas, s.y0 + ((s.y1 - s.y0) * (X - s.x0)) / (s.x1 - s.x0 || 1)); }
+          const dx = p.cible.x - a.x, cy = Math.max(p.cible.y, (bas + 0.3) / S), dy = cy - a.y, d = Math.sqrt(dx * dx + dy * dy), m = 2.4 / S; p.joint.setTarget(d > m ? Vec2(a.x + (dx * m) / d, a.y + (dy * m) / d) : Vec2(p.cible.x, cy)); }
+        q.w.m_continuousPhysics = prises.some((p) => p && p.piste === q);   // collisions continues seulement quand la main tire (sinon trop cher)
         q.w.step(DT, 8, 3);
         for (const A of q.acteurs) A._remise();
         for (let c = q.w.getContactList(); c; c = c.getNext()) if (c.isTouching()) lire(q, c);
@@ -103,20 +108,21 @@ ML.brique('monde', function (ML) {
     // ——— la main
     M.saisir = (A, piece, x, y) => {
       M.journal.push({ n: M.n, f: 'saisir', a: A.numero, piece, x, y }); A.assiste = true;
-      const i = A.plan.pieces.findIndex((p) => p.id === piece || p === piece), b = A.corps[i < 0 ? A.iRacine : i], q = A.piste;
+      let i = A.plan.pieces.findIndex((p) => p.id === piece || p === piece); if (i < 0) i = A.iRacine;
+      const b = A.procheDe(i, x / S, y / S), q = A.piste; b.setBullet(true);
       const j = q.w.createJoint(new K.MouseJoint({ maxForce: A.masse * (G / S) * 5, frequencyHz: 3.2, dampingRatio: 0.9 }, q.sol, b, Vec2(x / S, y / S)));
       prises.push({ piste: q, joint: j, cible: Vec2(x / S, y / S), a: A }); A.tenu = (A.tenu || 0) + 1;
       return prises.length - 1;
     };
     const derniere = (k) => { if (k != null) return k; for (let i = prises.length - 1; i >= 0; i--) if (prises[i]) return i; return -1; };
     M.bouger = (x, y, k) => { k = derniere(k); if (!prises[k]) return; M.journal.push({ n: M.n, f: 'bouger', x, y, k }); prises[k].cible = Vec2(x / S, y / S); };
-    M.lacher = (k) => { k = derniere(k); const p = prises[k]; if (!p) return; M.journal.push({ n: M.n, f: 'lacher', k }); p.piste.w.destroyJoint(p.joint); p.a.tenu--; prises[k] = null; };
+    M.lacher = (k) => { k = derniere(k); const p = prises[k]; if (!p) return; M.journal.push({ n: M.n, f: 'lacher', k }); p.piste.w.destroyJoint(p.joint); p.joint.getBodyB().setBullet(false); p.a.tenu--; prises[k] = null; };
     M.pousser = (A, piece, jx, jy, X, Y) => {
       M.journal.push({ n: M.n, f: 'pousser', a: A.numero, piece, jx, jy, X, Y }); A.assiste = true;
       const i = A.plan.pieces.findIndex((p) => p.id === piece), b = A.corps[i < 0 ? A.iRacine : i];
       b.applyLinearImpulse(Vec2(jx / S, jy / S), X == null ? b.getWorldCenter() : Vec2(X / S, Y / S), true);
     };
-    M.retirer = (A) => { M.journal.push({ n: M.n, f: 'retirer', a: A.numero }); A.retire = true; A.piste.acteurs = A.piste.acteurs.filter((z) => z !== A); if (!o.ensemble) { const k = pistes.indexOf(A.piste); if (k >= 0) pistes.splice(k, 1); } else for (const b of A.corps) A.piste.w.destroyBody(b); };
+    M.retirer = (A) => { M.journal.push({ n: M.n, f: 'retirer', a: A.numero }); A.retire = true; A.piste.acteurs = A.piste.acteurs.filter((z) => z !== A); if (!o.ensemble) { const k = pistes.indexOf(A.piste); if (k >= 0) pistes.splice(k, 1); } else for (const c of A.tous) A.piste.w.destroyBody(c.b); };
 
     M._rejouer = (e) => {
       if (e.f === 'poser') M.poser(e.plan, e.commande, e.x, e.opt);
@@ -129,12 +135,12 @@ ML.brique('monde', function (ML) {
     };
     M.photo = () => ({
       v: 1, terrain, graine: M.graine, options: M.options, n: M.n, journal: ML.copie(M.journal),
-      etats: M.acteurs.map((A) => ({ corps: A.corps.map(lireCorps), nerfs: A._nerfsEtat() })), objets: pistes.map((q) => q.objets.map((ob) => ob.corps && lireCorps(ob.corps))),
+      etats: M.acteurs.map((A) => ({ corps: A.tous.map((c) => lireCorps(c.b)), nerfs: A._nerfsEtat() })), objets: pistes.map((q) => q.objets.map((ob) => ob.corps && lireCorps(ob.corps))),
     });
     const lireCorps = (b) => { const p = b.getPosition(), v = b.getLinearVelocity(); return [p.x, p.y, b.getAngle(), v.x, v.y, b.getAngularVelocity()]; };
     M._reposer = (ph) => {
       const mettre = (b, e) => { b.setTransform(Vec2(e[0], e[1]), e[2]); b.setLinearVelocity(Vec2(e[3], e[4])); b.setAngularVelocity(e[5]); };
-      ph.etats.forEach((e, i) => { const A = M.acteurs[i]; if (!A || A.retire) return; e.corps.forEach((c, k) => mettre(A.corps[k], c)); A._nerfsMettre(e.nerfs); A._remise(); A.precedentes.set(A.poses); });
+      ph.etats.forEach((e, i) => { const A = M.acteurs[i]; if (!A || A.retire) return; e.corps.forEach((c, k) => mettre(A.tous[k].b, c)); A._nerfsMettre(e.nerfs); A._remise(); A.precedentes.set(A.poses); });
       ph.objets.forEach((l, i) => l.forEach((c, k) => { if (c && pistes[i] && pistes[i].objets[k]) { mettre(pistes[i].objets[k].corps, c); pistes[i].objets[k].lire(); } }));
       M.n = ph.n; M.t = M.n * DT; M.journal = ML.copie(ph.journal);
     };
@@ -163,9 +169,82 @@ ML.brique('monde', function (ML) {
     return { id: ob.id, corps: b, vue, lire() { const p = b.getPosition(); vue.x = p.x * S; vue.y = p.y * S; vue.a = b.getAngle(); } };
   };
 
+  // ————————————————————————————————————————————————————————————————— la mécanique interne (voir ML.objets[id].interne)
+  // Ressorts « implicites » : la vitesse voulue au pas suivant est calculée d'avance, ils ne peuvent pas s'emballer.
+  function fabriquerMeca(K, q, meca, A) {
+    const V = K.Vec2, souples = [], moteurs = [], suivis = [];
+    A.internes = {}; A.internesPrec = {}; A.souffle = {}; A.ouverture = {};
+    const inertie = (b) => { const c = b.getLocalCenter(); return b.getInertia() - b.getMass() * (c.x * c.x + c.y * c.y); };
+    for (const M of meca) {
+      const { p, it, mi, bs, no } = M, c0 = cos(p.a || 0), s0 = sin(p.a || 0), id = p.id, axial = [];
+      A.internes[id] = new Float32Array(3 * bs.length); A.internesPrec[id] = new Float32Array(3 * bs.length); A.souffle[id] = 0; A.ouverture[id] = 1;
+      // repère de l'objet → monde (au moment de la pose)
+      const o = bs[0].getPosition(), lieu = (x, y) => { const X = (x * p.l * mi) / S, Y = (y * p.h) / S; return V(o.x + c0 * X - s0 * Y, o.y + s0 * X + c0 * Y); };
+      for (const l of it.liens) {
+        const a = bs[no[l.a]], b = bs[no[l.b]], P = lieu(l.x || 0, l.y || 0), axe = (p.a || 0) + (mi < 0 ? Math.PI - (l.axe || 0) : l.axe || 0), u = V(cos(axe), sin(axe));
+        const hz = l.raideur || 0, z = l.amorti == null ? 0.5 : l.amorti, Ia = inertie(a), Ib = inertie(b), Ie = 1 / (1 / Ia + 1 / Ib), me = 1 / (1 / a.getMass() + 1 / b.getMass());
+        const long = (v, d) => (v == null ? d : (v * p.l) / S);
+        if (l.sorte === 'souple') {
+          const s = { a, b, la: a.getLocalPoint(P), lb: b.getLocalPoint(P), ax: a.getLocalVector(u), min: long(l.min, -0.3 / S), max: long(l.max, 0.3 / S), angle: l.angle == null ? 0.5 : l.angle, rest: b.getAngle() - a.getAngle(), hz: hz || 5, z, u: 0 };
+          souples.push(s); axial.push(s);
+        } else if (l.sorte === 'cage') {
+          q.w.createJoint(new K.RopeJoint({ maxLength: Math.max(0.02, long(l.max, 0.05)), localAnchorA: a.getLocalPoint(P), localAnchorB: V(0, 0) }, a, b));
+        } else if (l.sorte === 'coulisse') {
+          const min = long(l.min, -0.1), max = long(l.max, 0.1), j = new K.PrismaticJoint({ enableLimit: true, lowerTranslation: min, upperTranslation: max, enableMotor: true }, a, b, P, u);
+          q.w.createJoint(j); const s = { j, cou: true, hz, z, k: me, u: 0 }; moteurs.push(s); axial.push(s);
+        } else {
+          const lim = l.min != null || l.max != null, j = new K.RevoluteJoint({ enableLimit: lim, lowerAngle: l.min == null ? 0 : mi < 0 ? -l.max : l.min, upperAngle: l.max == null ? 0 : mi < 0 ? -l.min : l.max, enableMotor: true }, a, b, P);
+          q.w.createJoint(j); moteurs.push({ j, cou: false, hz, z: lim || hz ? z : l.amorti || 0, k: Ie });
+        }
+      }
+      // un soufflet que des muscles tirent se tient plus ferme (sinon ses plis avalent tout l'effort)
+      const ferme = A.plan.liens.some((l) => l.type === 'muscle' && (l.a === p.id || l.b === p.id)) ? (ML.fermete || 2.5) : 1;
+      for (const s of axial) if (s.la) s.hz *= ferme;
+      suivis.push({ id, M, axial, long: p.l / S, avant: 1 });
+    }
+    const croix = (ax, ay, bx, by) => ax * by - ay * bx;
+    // un ressort sur la direction (nx, ny) entre les deux points d'attache
+    function tirer(s, pa, pb, nx, ny, C, hz, z) {
+      const a = s.a, b = s.b, ca = a.getWorldCenter(), cb = b.getWorldCenter(), va = a.getLinearVelocity(), vb = b.getLinearVelocity(), wa = a.getAngularVelocity(), wb = b.getAngularVelocity();
+      const rax = pa.x - ca.x, ray = pa.y - ca.y, rbx = pb.x - cb.x, rby = pb.y - cb.y;
+      const Cd = (vb.x - wb * rby - va.x + wa * ray) * nx + (vb.y + wb * rbx - va.y - wa * rax) * ny;
+      const w = TAU * hz, d = (Cd - DT * w * w * C) / (1 + 2 * z * w * DT + DT * DT * w * w), xa = croix(rax, ray, nx, ny), xb = croix(rbx, rby, nx, ny);
+      const L = (d - Cd) / (1 / a.getMass() + 1 / b.getMass() + (xa * xa) / inertie(a) + (xb * xb) / inertie(b));
+      a.applyLinearImpulse(V(-L * nx, -L * ny), pa, true); b.applyLinearImpulse(V(L * nx, L * ny), pb, true);
+    }
+    return {
+      pas() {
+        for (let tour = 0; tour < 2; tour++) for (const s of souples) {
+          const pa = s.a.getWorldPoint(s.la), pb = s.b.getWorldPoint(s.lb), n = s.a.getWorldVector(s.ax), dx = pb.x - pa.x, dy = pb.y - pa.y;
+          const u = dx * n.x + dy * n.y, v = -dx * n.y + dy * n.x; s.u = u;
+          // en long : souple, puis de plus en plus ferme (l'air résiste, puis cède) ; au bout de course, dur
+          const bout = u < 0 ? u / (s.min || -1e-6) : u / (s.max || 1e-6), hz = bout > 1 ? Math.max(14, 2 * s.hz) : s.hz * (1 + 0.6 * bout * bout);
+          tirer(s, pa, pb, n.x, n.y, u, tour ? hz * 0.7 : hz, s.z);
+          tirer(s, pa, pb, -n.y, n.x, v, 16, 0.8);
+          const wa = s.a.getAngularVelocity(), wb = s.b.getAngularVelocity(), C = tour_(s.b.getAngle() - s.a.getAngle() - s.rest), w = TAU * (Math.abs(C) > s.angle ? 16 : s.hz * 1.4), Cd = wb - wa;
+          const d = (Cd - DT * w * w * C) / (1 + 2 * s.z * w * DT + DT * DT * w * w), L = (d - Cd) / (1 / inertie(s.a) + 1 / inertie(s.b));
+          s.a.applyAngularImpulse(-L, true); s.b.applyAngularImpulse(L, true);
+        }
+        for (const s of moteurs) {
+          const e = s.cou ? s.j.getJointTranslation() : s.j.getJointAngle(), w = TAU * s.hz; if (s.cou) s.u = e;
+          const v = s.hz ? borne(-e * w * 0.7, -12, 12) : 0, F = s.hz ? s.k * w * w * (Math.abs(e) + (s.cou ? 0.02 : 0.05)) : s.k * s.z * (s.cou ? G / S : 20);
+          if (s.cou) { s.j.setMotorSpeed(v); s.j.setMaxMotorForce(F); } else { s.j.setMotorSpeed(v); s.j.setMaxMotorTorque(F); }
+        }
+      },
+      lire() {
+        for (const z of suivis) {
+          const t = A.internes[z.id];
+          z.M.bs.forEach((b, k) => { const w = k ? b.getPosition() : b.getWorldPoint(z.M.ref[0]); t[3 * k] = w.x * S; t[3 * k + 1] = w.y * S; t[3 * k + 2] = b.getAngle(); });
+          if (z.axial.length) { let u = 0; for (const s of z.axial) u += s.u; const o = 1 + u / z.long; A.souffle[z.id] += ((o - z.avant) / DT - A.souffle[z.id]) * 0.2; z.avant = o; A.ouverture[z.id] = o; }
+        }
+      },
+    };
+  }
+  const tour_ = (a) => a - TAU * Math.floor((a + Math.PI) / TAU);
+
   // ————————————————————————————————————————————————————————————————— l'acteur
   function acteur(M, q, plan, commande, x, opt, K) {
-    const V = K.Vec2, A = { plan, commande, piste: q, corps: [], assiste: false };
+    const V = K.Vec2, Vec2 = K.Vec2, A = { plan, commande, piste: q, corps: [], assiste: false, plops: 0 };
     const n = plan.pieces.length, ar = ML.plan.arbre(plan), idx = {};
     plan.pieces.forEach((p, i) => (idx[p.id] = i));
     const racine = idx[ar.racine], bo = ML.plan.boite(plan), sous = (x0) => { let y = -Infinity; for (const s of M.terrain.sol) { if (s.x1 < x0 + bo.x0 || s.x0 > x0 + bo.x1) continue; y = Math.max(y, s.y0, s.y1); } return y === -Infinity ? 0 : y; };
@@ -178,33 +257,77 @@ ML.brique('monde', function (ML) {
     const filtre = function (that) {
       const a = this.getUserData(), b = that.getUserData();
       if (!a || !b) return true;
-      if (a.acteur === b.acteur && a.acteur) return a.cote === b.cote && !voisin[a.piece + '|' + b.piece];
+      if (a.acteur === b.acteur && a.acteur) {
+        if (a.libre || b.libre) return false;
+        if (a.i === b.i) return a.k !== b.k && !a.lies[b.k];
+        return a.cote === b.cote && !voisin[a.piece + '|' + b.piece] && !deja[a.n][b.n];
+      }
+      if (a.libre || b.libre) return false;
       return true;
     };
-    plan.pieces.forEach((p, i) => {
-      const m = ML.matieres[p.matiere] || ML.matieres.bois, ma = ML.plan.masse(p); masse += ma.kg; kgs.push(ma.kg);
-      const b = q.w.createBody({ type: 'dynamic', position: V((p.x + x) / S, (p.y + dy) / S), angle: p.a || 0, angularDamping: 0.35, linearDamping: 0.02 });
-      const mc = ML.plan.convexes(ML.plan.contour(p)); let air = 0;
-      for (const c of mc) { let s = 0; for (let k = 0, j = c.length - 1; k < c.length; j = k++) s += c[j][0] * c[k][1] - c[k][0] * c[j][1]; air += Math.abs(s / 2); }
-      for (const c of mc) {
-        const f = b.createFixture(new K.Polygon(c.map(([X, Y]) => V(X / S, Y / S))), { density: ma.kg / (air / (S * S)), friction: m.frottement, restitution: m.rebond });
-        f.setUserData({ acteur: A, piece: p.id, i, matiere: p.matiere, cote: p.cote || 0 }); f.shouldCollide = filtre;
+    // un corps par pièce ; une pièce à mécanique interne en a un par morceau (le premier, le principal, garde l'indice de la pièce)
+    const tous = (A.tous = []), meca = [], deja = [];
+    const corps = (p, i, k, poly, ox, oy, kg, matiere, rond, libre, lies) => {
+      const m = ML.matieres[matiere] || ML.matieres.bois, c0 = cos(p.a || 0), s0 = sin(p.a || 0);
+      const b = q.w.createBody({ type: 'dynamic', position: V((p.x + x + c0 * ox - s0 * oy) / S, (p.y + dy + s0 * ox + c0 * oy) / S), angle: p.a || 0, angularDamping: 0.35, linearDamping: 0.02 });
+      const mc = rond ? null : ML.plan.convexes(poly); let air = 0; const formes = [];
+      if (rond) { air = Math.PI * rond * rond; formes.push(new K.Circle(V(poly[0][0] / S, poly[0][1] / S), rond / S)); }
+      else for (const c of mc) { let s = 0; for (let k = 0, j = c.length - 1; k < c.length; j = k++) s += c[j][0] * c[k][1] - c[k][0] * c[j][1]; air += Math.abs(s / 2); formes.push(new K.Polygon(c.map(([X, Y]) => V(X / S, Y / S)))); }
+      const n = tous.length, monde = rond ? null : poly.map(([X, Y]) => [p.x + c0 * (ox + X) - s0 * (oy + Y), p.y + s0 * (ox + X) + c0 * (oy + Y)]);
+      for (const forme of formes) {
+        const f = b.createFixture(forme, { density: kg / (air / (S * S)), friction: m.frottement, restitution: m.rebond });
+        f.setUserData({ acteur: A, piece: p.id, i, k, n, lies, libre, matiere, cote: p.cote || 0 }); f.shouldCollide = filtre;
       }
       // une patte creuse très légère au bout d'un muscle fort rend le calcul nerveux : inertie plancher (un doigt de pâte autour de l'axe)
       const md = { mass: 0, center: V(0, 0), I: 0 }; b.getMassData(md);
-      const Imin = ma.kg * 0.02; if (md.I < Imin) { md.I = Imin; b.setMassData(md); }
-      A.corps.push(b);
+      const Imin = kg * 0.02; if (md.I < Imin) { md.I = Imin; b.setMassData(md); }
+      tous.push({ b, i, kg, monde });
+      return b;
+    };
+    const ventouses = [];
+    plan.pieces.forEach((p, i) => {
+      const ma = ML.plan.masse(p); masse += ma.kg; kgs.push(ma.kg);
+      const o = ML.objets[p.objet], it = o && o.interne && !p.forme && !p.rigide && !plan.liens.some((l) => l.coulisse != null && l.type === 'muscle' && (l.a === p.id || l.b === p.id)) ? o.interne : null;
+      if (!it) {
+        // une roulette, une pièce, une roue : un vrai disque ; une ventouse : elle colle au sol un moment
+        const disque = o && o.roule && !p.forme && Math.abs(p.l - p.h) < 0.25 * Math.max(p.l, p.h) ? Math.min(p.l, p.h) / 2 : 0;
+        A.corps.push(corps(p, i, 0, disque ? [[0, 0]] : ML.plan.contour(p), 0, 0, ma.kg, p.matiere, disque, false, {}));
+        if (o && o.colle && !p.forme) ventouses.push({ i, j: null, t: 0, pause: 0, point: null });
+        return;
+      }
+      const mi = p.miroir ? -1 : 1;
+      const ms = it.morceaux.map((z) => {
+        const ox = z.x * p.l * mi, oy = z.y * p.h; let poly = z.contour.map(([X, Y]) => [X * p.l * mi - ox, Y * p.h - oy]); if (mi < 0) poly.reverse();
+        let x0 = 1e9, x1 = -1e9, a2 = 0; for (let k = 0, j = poly.length - 1; k < poly.length; j = k++) { a2 += poly[j][0] * poly[k][1] - poly[k][0] * poly[j][1]; x0 = Math.min(x0, poly[k][0]); x1 = Math.max(x1, poly[k][0]); }
+        return { z, ox, oy, poly, rond: z.rond ? (x1 - x0) / 2 : 0, poids: z.poids != null ? z.poids : Math.abs(a2 / 2) };
+      });
+      const tot = ms.reduce((s, z) => s + z.poids, 0), no = {}; ms.forEach((z, k) => (no[z.z.id] = k));
+      const lies = ms.map(() => ({})); for (const l of it.liens) { lies[no[l.a]][no[l.b]] = 1; lies[no[l.b]][no[l.a]] = 1; }
+      // le principal garde le repère de la pièce (poses inchangées) : ses formes sont décalées dans ce repère
+      const bs = ms.map((z, k) => corps(p, i, k, z.rond ? [k ? [0, 0] : [z.ox, z.oy]] : k ? z.poly : z.poly.map(([X, Y]) => [X + z.ox, Y + z.oy]), k ? z.ox : 0, k ? z.oy : 0, Math.max(0.0004, (ma.kg * z.poids) / tot), z.z.matiere || p.matiere, z.rond, !!z.z.libre, lies[k]));
+      A.corps.push(bs[0]);
+      meca.push({ p, i, it, mi, ms, bs, no, ref: ms.map((z, k) => (k ? V(0, 0) : V(ms[0].ox / S, ms[0].oy / S))) });
     });
+    // ce qui est déjà l'un sur l'autre dans le dessin y reste (sinon les deux pièces se battent sans fin)
+    for (let n = 0; n < tous.length; n++) deja.push({});
+    for (let n = 0; n < tous.length; n++) for (let m = n + 1; m < tous.length; m++) if (tous[n].i !== tous[m].i && tous[n].monde && tous[m].monde && ML.plan.chevauche(tous[n].monde, tous[m].monde) > 0.12) deja[n][m] = deja[m][n] = 1;
+    A.dejaDessus = (n, m) => !!deja[n][m];
+    const procheDe = (i, X, Y) => { let best = A.corps[i], d = 1e18; for (const c of tous) if (c.i === i) { const w = c.b === A.corps[i] ? c.b.getWorldCenter() : c.b.getPosition(), e = (w.x - X) * (w.x - X) + (w.y - Y) * (w.y - Y); if (e < d) { d = e; best = c.b; } } return best; };
+    A.procheDe = procheDe;
+    const ressorts = fabriquerMeca(K, q, meca, A);
     A.masse = masse;
     // les liens
     const L = plan.liens.filter((l) => idx[l.a] != null && idx[l.b] != null).map((l) => {
-      const a = A.corps[idx[l.a]], b = A.corps[idx[l.b]], piv = V((l.x + x) / S, (l.y + dy) / S), cou = l.coulisse != null;
-      const min = l.min == null ? (cou ? -0.6 : -1.2) : l.min, max = l.max == null ? (cou ? 0.6 : 1.2) : l.max;
+      const piv = V((l.x + x) / S, (l.y + dy) / S), cou = l.coulisse != null, a = procheDe(idx[l.a], piv.x, piv.y), b = procheDe(idx[l.b], piv.x, piv.y);
+      let min = l.min == null ? (cou ? -0.6 : -1.2) : l.min, max = l.max == null ? (cou ? 0.6 : 1.2) : l.max;
+      const pa = plan.pieces[idx[l.a]], pb = plan.pieces[idx[l.b]];
+      if (!cou && (pa.cote || 0) === (pb.cote || 0)) [min, max] = ML.plan.butees(pa, pb, l, min, max);
+      const tourne = !cou && l.type !== 'muscle' && [pa, pb].some((z) => (ML.objets[z.objet] || {}).roule && !z.forme);   // l'axe d'une roue : libre
       const j = cou ? new K.PrismaticJoint({ enableLimit: true, lowerTranslation: min / S, upperTranslation: max / S, enableMotor: l.type !== 'libre' }, a, b, piv, V(cos(l.coulisse), sin(l.coulisse)))
-        : new K.RevoluteJoint({ enableLimit: true, lowerAngle: min, upperAngle: max, enableMotor: true }, a, b, piv);
+        : new K.RevoluteJoint({ enableLimit: !tourne, lowerAngle: min, upperAngle: max, enableMotor: true }, a, b, piv);
       q.w.createJoint(j);
       const force = l.force == null ? masse * 0.6 : l.force;
-      return { id: l.id, l, j, cou, min, max, demi: (max - min) / 2, force, F: cou ? (force * G) / S : (force / S) * (G / S), vmax: l.vitesse || (cou ? 7 : 6.5), muscle: l.type === 'muscle', ressort: l.type === 'ressort', bout: ar.sous[l.id].map((id) => idx[id]), c: null, touche: 0, sat: 0, charge: 0 };
+      return { id: l.id, l, j, cou, tourne, min, max, demi: (max - min) / 2, force, F: cou ? (force * G) / S : (force / S) * (G / S), vmax: l.vitesse || (cou ? 7 : 6.5), muscle: l.type === 'muscle', ressort: l.type === 'ressort', bout: ar.sous[l.id].map((id) => idx[id]), c: null, touche: 0, sat: 0, charge: 0 };
     });
     const muscles = L.filter((l) => l.muscle);
     A.liens = L;
@@ -225,7 +348,7 @@ ML.brique('monde', function (ML) {
     const lisse = (u) => (u <= 0 ? 0 : u >= 1 ? 1 : u * u * (3 - 2 * u));
 
     A._nerfs = () => {
-      A.precedentes.set(poses);
+      A.precedentes.set(poses); for (const id in A.internes) A.internesPrec[id].set(A.internes[id]);
       const th = tour(cr.getAngle() - a0), om = cr.getAngularVelocity(), k = Math.min(1, DT / N.retard);
       N.pench += (borne(th, -2.4, 2.4) - N.pench) * k; N.elan += (borne(om, -6, 6) - N.elan) * k;
       N.envers += ((Math.abs(th) > 1.75 ? 1 : 0) - N.envers) * Math.min(1, DT / 0.2);
@@ -254,12 +377,14 @@ ML.brique('monde', function (ML) {
           if (l.cou) { l.j.setMotorSpeed(v / S); l.j.setMaxMotorForce(F); } else { l.j.setMotorSpeed(v); l.j.setMaxMotorTorque(F); }
           const u = l.F > 0 ? Math.abs(l.cou ? l.j.getMotorForce(1 / DT) : l.j.getMotorTorque(1 / DT)) / l.F : 0;
           l.charge = u; eff += u; if (u > 0.92 && Math.abs(cible - ang) > 0.25 * l.demi) sat++;
+        } else if (l.tourne) { l.j.setMotorSpeed(0); l.j.setMaxMotorTorque(masse * 0.001 * (G / S) / S);
         } else if (l.ressort) {                                             // ressort amorti, borné par sa force
           const v = borne(16 * -ang, -12, 12), F = l.F * Math.min(1, 0.12 + (Math.abs(ang) / (0.6 * l.demi)));
           if (l.cou) { l.j.setMotorSpeed(v / S); l.j.setMaxMotorForce(F); } else { l.j.setMotorSpeed(v); l.j.setMaxMotorTorque(F); }
         } else if (!l.cou) { l.j.setMotorSpeed(0); l.j.setMaxMotorTorque(masse * 0.004 * (G / S) / S); } // un peu de frottement dans l'axe
       }
       const m = muscles.length || 1; eff /= m; E.effort += (eff - E.effort) * 0.12; bloc += (sat / m - bloc) * 0.02;
+      ressorts.pas();
       for (let i = 0; i < n; i++) touche[i] = 0;
       chargeT = 0; chargeG = 0; chargeCorps = 0; chargeRacine = 0;
     };
@@ -271,6 +396,7 @@ ML.brique('monde', function (ML) {
     const m = (A.mesures = { duree: 0, distance: 0, franche: 0, marchee: 0, glissee: 0, fenetres: [], debout: 0, hauteur: 0, air: 0, vol: 0, volMax: 0, tronc: 0, rotation: 0, chutes: 0, releves: 0, endroit: 0, dresse: 0, effort: 0, choc: 0, hautMax: 0, tenueMax: 0 });
     A._touche = (u, v, X, Y, imp, glisse) => {
       touche[u.i] = 1; chargeT += imp;
+      if (v.sol && ventouses.length) for (const s of ventouses) if (s.i === u.i) s.point = [X / S, Y / S];
       const part = borne((glisse - 1.5) / 5, 0, 1); chargeG += imp * part;
       if (plan.pieces[u.i].role === 'corps') chargeCorps += imp;
       if (u.i === racine) chargeRacine += imp;
@@ -280,11 +406,12 @@ ML.brique('monde', function (ML) {
     A._neuf = (i) => !touchait[i];
     let pic = 0, cx = null, cx0 = 0, tAir = 0, tDebout = 0, tTombe = 0, etaitTombe = true, thP = null, sommeH = 0, sommeE = 0, sommeT = 0, nT = 0, prochain = 2;
     const calcul = () => { // centre de masse
-      let X = 0, Y = 0, VX = 0; for (let i = 0; i < n; i++) { const p = A.corps[i].getWorldCenter(); X += p.x * kgs[i]; Y += p.y * kgs[i]; VX += A.corps[i].getLinearVelocity().x * kgs[i]; }
+      let X = 0, Y = 0, VX = 0; for (const c of tous) { const p = c.b.getWorldCenter(); X += p.x * c.kg; Y += p.y * c.kg; VX += c.b.getLinearVelocity().x * c.kg; }
       E.centre[0] = (X / masse) * S; E.centre[1] = (Y / masse) * S; E.vitesse = (VX / masse) * S;
     };
     A._remise = () => {
       for (let i = 0; i < n; i++) { const p = A.corps[i].getPosition(); poses[3 * i] = p.x * S; poses[3 * i + 1] = p.y * S; poses[3 * i + 2] = A.corps[i].getAngle(); }
+      ressorts.lire();
       for (let i = 0; i < n; i++) touchait[i] = touche0[i];
       if (!M.leger) E.appuis = []; pic = 0;
     };
@@ -292,6 +419,12 @@ ML.brique('monde', function (ML) {
     A._bilan = () => {
       for (let i = 0; i < n; i++) touche0[i] = touche[i];
       calcul();
+      for (const s of ventouses) {                                          // colle un peu, puis lâche (A.plops compte les « plop » pour le son)
+        const b = A.corps[s.i];
+        if (s.j) { s.t += DT; const a = s.j.getAnchorB(), c = s.j.getTarget(); if (s.t > 0.8 || (a.x - c.x) * (a.x - c.x) + (a.y - c.y) * (a.y - c.y) > 0.012) { q.w.destroyJoint(s.j); s.j = null; s.pause = 0.45; A.plops++; } }
+        else if ((s.pause -= DT) <= 0 && s.point) { s.j = q.w.createJoint(new K.MouseJoint({ maxForce: masse * (G / S) * 0.7, frequencyHz: 7, dampingRatio: 1 }, q.sol, b, Vec2(s.point[0], s.point[1]))); s.t = 0; }
+        s.point = null;
+      }
       const y = poses[3 * racine + 1], th = tour(poses[3 * racine + 2] - a0), porte = chargeT > 0;
       let bas = Infinity; const X = poses[3 * racine];
       for (const s of M.terrain.sol) if (X >= s.x0 && X <= s.x1) bas = s.y0 + ((s.y1 - s.y0) * (X - s.x0)) / (s.x1 - s.x0 || 1);
@@ -328,7 +461,7 @@ ML.brique('monde', function (ML) {
     A.humeur = () => H;
     A._nerfsEtat = () => ({ N: { ...N }, H: { ...H }, touche: Array.from(touche), t: L.map((l) => l.touche), eff: E.effort });
     A._nerfsMettre = (z) => { Object.assign(N, z.N); Object.assign(H, z.H); z.touche.forEach((v, i) => (touche[i] = v)); z.t.forEach((v, i) => (L[i].touche = v)); E.effort = z.eff; };
-    A._remise(); A.precedentes.set(poses); calcul();
+    A._remise(); A.precedentes.set(poses); for (const id in A.internes) A.internesPrec[id].set(A.internes[id]); calcul();
     return A;
   }
 }, { travail: true });

@@ -48,6 +48,8 @@
       function lignee() {
         const j = M.famille(nomFamille());
         if (j && j.plan && JSON.stringify(j.plan) === JSON.stringify(P.plan)) { try { const l = ML.lignee.depuis(j); recordCm = j.recordCm || 0; return l; } catch (e) { console.error(e); } }
+        // la famille gardée d'un corps qui a changé depuis (l'accordéon) reste dans la mémoire, sous un autre nom
+        if (j && j.plan && P.cle === 'accordeon' && JSON.stringify(j.plan) !== JSON.stringify(P.plan)) { try { M.garder(Object.assign({}, j, { nom: j.nom + ' d’avant', cle: 'accordeon-avant' })); } catch (e) { console.error(e); } }
         recordCm = 0;
         const base = P.etapes && P.etapes.premiere && P.etapes.premiere.map(cmd);
         return ML.lignee(P.plan, { graine: (P.graine || 7) >>> 0, nom: nomFamille(), base: base && base.length ? base : undefined, varier: !!R.varier });
@@ -157,7 +159,21 @@
         const f = el('button', 'ml-fermer', 'Fermer'); f.type = 'button'; f.onclick = () => { tiroir.hidden = true; }; tiroir.append(f);
         tiroir.hidden = false;
       }
+      // une démarche apprise avant la physique actuelle (sans le repère `moteur: 2`) se rejoue, mais mérite qu'on réapprenne
+      let bReapprendre = null;
+      const retirerOffre = () => { if (bReapprendre) { bReapprendre.remove(); bReapprendre = null; } };
+      function proposer() {
+        retirerOffre();
+        if (!L.individus.some((i) => i.commande && i.commande.moteur !== 2)) return;
+        ctx.message('Le monde a changé depuis leur dernière leçon : ils peuvent réapprendre.', 6);
+        const b = (bReapprendre = document.createElement('button')); b.type = 'button'; b.textContent = 'Réapprendre';
+        b.style.cssText = 'position:absolute;left:50%;top:64px;transform:translateX(-50%);min-height:44px;padding:8px 20px;border-radius:22px;border:1px solid #d9b98a88;background:#2b1a0ef2;color:#f6e7c4;font:inherit;pointer-events:auto;z-index:4';
+        b.onclick = () => { son.ui(); retirerOffre(); const base = L.individus.map((i) => i.commande); jeton++; L.annuler(); passer10 = null; L = ML.lignee(P.plan, { graine: (P.graine || 7) >>> 0, nom: nomFamille(), base, varier: !!R.varier }); recordCm = 0; nouvellePortee(); };
+        ctx.hote.append(b);
+      }
+
       function changer(s) {
+        retirerOffre();
         jeton++; if (L) { L.annuler(); garder(); } passer10 = null; L = null; promesse = null;
         P = s; R.dernier = s.cle; M.sauver(); solo(); ctx.message(s.phrase ? s.nom + '. ' + s.phrase : s.nom);
       }
@@ -165,6 +181,7 @@
         if (!L) L = lignee();
         if (L.gen) { // une famille gardée : on la retrouve où elle en était
           promesse = Promise.resolve(L.individus); jeton++; naissance(L.individus, L.gen, L.parents[0] || null); ctx.message('Sa famille t’attendait : génération ' + L.gen + '.');
+          proposer();
         } else nouvellePortee();
       }
 
@@ -297,7 +314,7 @@
           if (!P) { P = sujet('galet'); solo(); return; } // à l'ouverture : toujours le galet
           if (L && L.gen) { promesse = Promise.resolve(L.individus); jeton++; naissance(L.individus, L.gen, L.parents[0] || null); } else solo();
         },
-        sortir() { jeton++; if (L) { L.annuler(); if (L.gen) garder(); } passer10 = null; tiroir.hidden = true; vider(); S.placement(null); S.pistes(0); S.ruban(false); S.craies = true; },
+        sortir() { retirerOffre(); jeton++; if (L) { L.annuler(); if (L.gen) garder(); } passer10 = null; tiroir.hidden = true; vider(); S.placement(null); S.pistes(0); S.ruban(false); S.craies = true; },
         taille() {},
         pointeur,
         voir(id) { changer(sujet(id)); },

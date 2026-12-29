@@ -21,6 +21,7 @@ ML.brique('atelier-objets', function (ML) {
   O('pinceau', 'le pinceau', 'bois', 7, 1.95, 1.1, 0.65, [[-0.491, -0.375], [-0.469, -0.5], [-0.438, -0.5], [0.375, -0.295], [0.453, -0.216], [0.491, -0.091], [0.5, 0.045], [0.459, 0.239], [0.381, 0.33], [-0.456, 0.5], [-0.487, 0.432], [-0.5, 0.205]]);
   O('tire-bouchon', 'le tire-bouchon', 'bois', 4.4, 4.6, 1.6, 0.3, [[-0.479, 0.29], [-0.011, -0.476], [0.014, -0.497], [0.489, 0.311], [0.5, 0.411], [0.475, 0.462], [0.393, 0.49], [0.064, 0.5], [-0.054, 0.5], [-0.425, 0.486], [-0.479, 0.452], [-0.5, 0.383]]);
   O('galet-ocre', 'le galet blond', 'pierre', 7, 3.25, 4, 0.66, [[-0.5, -0.021], [-0.438, -0.261], [-0.328, -0.394], [-0.058, -0.5], [0.201, -0.458], [0.429, -0.289], [0.49, 0.127], [0.425, 0.31], [0.247, 0.458], [-0.032, 0.5], [-0.308, 0.43], [-0.448, 0.282]]);
+  if (ML.ancrer) ML.ancrer();
 }, { travail: true });
 
 (function (g) {
@@ -39,6 +40,9 @@ ML.brique('atelier-objets', function (ML) {
     feutre: { nom: 'feutre', objet: 'patte-feutre', h: 1.1 },
     allumette: { nom: 'allumette', objet: 'allumette', h: 0.5, prof: 0.5 },
     bois: { nom: 'bois', objet: 'membre', h: 0.85 },
+    plume: { nom: 'plume', objet: 'plume', h: 1.2 }, fourchette: { nom: 'fourchette', objet: 'fourchette', h: 0.8 }, crayon: { nom: 'crayon', objet: 'crayon', h: 0.65 },
+    brindille: { nom: 'brindille', objet: 'brindille', h: 1.3 }, chaine: { nom: 'chaîne', objet: 'chaine', h: 0.6 }, cuillere: { nom: 'cuillère', objet: 'petite-cuillere', h: 1 },
+    dents: { nom: 'brosse', objet: 'brosse-dents', h: 1 }, corde: { nom: 'corde', objet: 'corde', h: 0.6 }, metre: { nom: 'mètre', objet: 'metre', h: 0.65 }, vis: { nom: 'vis', objet: 'vis', h: 0.85 },
   };
   A.PIEDS = {
     gomme: { nom: 'gomme', s: { objet: 'gomme', l: 2.3, h: 0.8, a: 0, deb: 0.38, dy: -0.32 } },
@@ -47,6 +51,10 @@ ML.brique('atelier-objets', function (ML) {
     de: { nom: 'dé', s: { objet: 'de-a-coudre', l: 1.6, h: 1.7, prof: 1.6, a: 0, deb: 0.5, dy: -0.7 } },
     bouchon: { nom: 'bouchon', s: { objet: 'bouchon', l: 2, h: 1.3, prof: 1.5, a: 0, deb: 0.45, dy: -0.5 } },
     perle: { nom: 'perle', s: { objet: 'perle', l: 1.3, h: 1.3, prof: 1.3, a: 0, deb: 0.5, dy: -0.35 } },
+    ventouse: { nom: 'ventouse', s: { objet: 'ventouse', l: 2.2, h: 1.3, prof: 2, a: 0, deb: 0.45, dy: -0.5 } },
+    roulette: { nom: 'roulette', s: { objet: 'roulette', l: 1.4, h: 2.2, a: 0, deb: 0.4, dy: -0.9 } },
+    monnaie: { nom: 'sou', s: { objet: 'monnaie', l: 1.8, h: 1.8, a: 0, deb: 0.5, dy: -0.6 } },
+    roue: { nom: 'roue', s: { objet: 'roue', l: 2.3, h: 2.3, a: 0, deb: 0.5, dy: -0.8 } },
     rien: { nom: 'sans pied', s: null },
   };
   A.YEUX = [0.55, 0.8, 1.12];
@@ -93,6 +101,58 @@ ML.brique('atelier-objets', function (ML) {
     } else { x = r.x; y = r.y; }
     plan.liens.push({ id: 'l-' + p.id, a: q.id, b: p.id, x: R3(x), y: R3(y), type: 'muscle', min: -0.9, max: 0.9, force: 0.05, auto: 1 });
     return q.id;
+  };
+
+  /* ——— les accroches : des points sur chaque objet et chaque membre ——— */
+  A.ancres = (plan, ens) => {
+    const r = [];
+    for (const p of plan.pieces) if (!ens || ens.has(p.id)) ML.ancresDe(p).forEach(([x, y, m], i) => { const [X, Y] = P.monde(p, x, y); r.push({ id: p.id, i, X, Y, m }); });
+    return r;
+  };
+  // les couples (une accroche du bloc tenu, une accroche d'ailleurs) à moins de R cm, du plus près au plus loin
+  A.paires = (plan, bloc, R) => {
+    const a = A.ancres(plan, bloc), r = [];
+    for (const q of A.ancres(plan)) if (!bloc.has(q.id)) for (const p of a) { const d = Math.hypot(p.X - q.X, p.Y - q.Y); if (d < R) r.push({ p, q, d }); }
+    return r.sort((u, v) => u.d - v.d);
+  };
+  // retourne les liens d'un groupe pour qu'ils partent de `tete`
+  const enraciner = (plan, tete) => {
+    const vu = new Set([tete]), file = [tete];
+    while (file.length) { const c = file.shift(); for (const l of plan.liens) { const o = l.a === c ? l.b : l.b === c ? l.a : null; if (o && !vu.has(o)) { if (l.b === c) { l.b = l.a; l.a = c; const t = l.min; l.min = -l.max; l.max = -t; } vu.add(o); file.push(o); } } }
+    return vu;
+  };
+  const noeud = (plan, a, b, x, y, mode) => { let id = 'l-' + b; while (plan.liens.some((l) => l.id === id)) id += 'x'; const l = { id, a, b, x: R3(x), y: R3(y), type: 'muscle', min: -0.9, max: 0.9, force: 0.05, auto: 1, noeud: 1 }; plan.liens.push(l); if (mode) A.regler(plan, l, mode); return l; };
+  // accroche le bloc de `id` sur les couples donnés (déjà au contact) : un point = articulé, deux points = raide, deux voisins = entre les deux
+  A.accrocher = (plan, id, paires) => {
+    if (!paires.length) return 0;
+    const ar = P.arbre(plan), bloc = sous(plan, id), { p, q } = paires[0];
+    if (ar.parent[id]) plan.liens = plan.liens.filter((l) => l.id !== ar.parent[id].lien);
+    for (const k of enraciner(plan, p.id)) delete (par(plan, k) || {}).seul;
+    const l = noeud(plan, q.id, p.id, q.X, q.Y);
+    let n = 1;
+    const second = paires.find((z) => z.q.id === q.id && Math.hypot(z.q.X - q.X, z.q.Y - q.Y) > 1 && z.d < 0.07);
+    if (second) { A.regler(plan, l, 'raide'); l.d2 = [R3(second.q.X - q.X), R3(second.q.Y - q.Y)]; n = 2; }
+    const autre = paires.find((z) => z.q.id !== q.id && z.d < 0.14 && !bloc.has(z.q.id));
+    if (autre) {
+      const a2 = P.arbre(plan), k = autre.q.id; let z = q.id, ancetre = false; while (z) { if (z === k) ancetre = true; z = a2.parent[z] && a2.parent[z].parent; }
+      if (!ancetre && a2.parent[k]) { plan.liens = plan.liens.filter((w) => w.id !== a2.parent[k].lien); enraciner(plan, k); noeud(plan, autre.p.id, k, autre.q.X, autre.q.Y); n = 3; }
+    }
+    return n;
+  };
+  A.MODES = { libre: 'articulé', ressort: 'ressort', raide: 'raide', muscle: 'muscle' };
+  A.regler = (plan, l, mode) => {
+    if (!l.m0) l.m0 = [l.min, l.max];
+    l.mode = mode; l.type = mode === 'raide' ? 'libre' : mode;
+    if (mode === 'raide') { l.min = 0; l.max = 0; } else if (mode === 'libre') { l.min = -2.6; l.max = 2.6; } else { [l.min, l.max] = l.m0[0] || l.m0[1] ? l.m0 : [-0.9, 0.9]; delete l.d2; }
+  };
+  A.detacher = (plan, idLien) => {
+    const l = plan.liens.find((z) => z.id === idLien); if (!l) return null;
+    const bloc = sous(plan, l.b), pa = par(plan, l.a), pb = par(plan, l.b);
+    plan.liens = plan.liens.filter((z) => z !== l); pb.seul = 1;
+    const u = pb.x - pa.x, v = pb.y - pa.y, n = Math.hypot(u, v) || 1;
+    for (const p of plan.pieces) if (bloc.has(p.id)) { p.x = R3(p.x + (u / n) * 1.6); p.y = R3(p.y + (v / n) * 1.6); }
+    for (const z of plan.liens) if (bloc.has(z.a) && bloc.has(z.b)) { z.x = R3(z.x + (u / n) * 1.6); z.y = R3(z.y + (v / n) * 1.6); }
+    return l.b;
   };
 
   // un objet du tiroir
@@ -179,19 +239,21 @@ ML.brique('atelier-objets', function (ML) {
   // plus rien ne doit rester seul sur la table
   A.recoudre = (plan) => {
     for (let k = 0; k < plan.pieces.length; k++) {
-      const ar = P.arbre(plan), seule = plan.pieces.find((p) => !ar.ordre.includes(p.id)); if (!seule) break;
+      const vus = new Set(), groupes = [];
+      for (const p of plan.pieces) if (!vus.has(p.id)) { const g2 = groupeDe(plan, p.id); g2.forEach((i) => vus.add(i)); groupes.push(g2); }
+      const poids = (g2) => [...g2].reduce((t, i) => t + P.masse(par(plan, i)).kg * (par(plan, i).role === 'corps' ? 1000 : 1), 0);
+      const tenus = groupes.filter((g2) => !plan.pieces.some((p) => g2.has(p.id) && p.seul)).sort((a, b) => poids(b) - poids(a));
+      if (tenus.length < 2) break;
+      const ens = tenus[1], autres = plan.pieces.filter((p) => tenus[0].has(p.id));
       // on raccroche le groupe détaché par sa pièce la plus lourde
-      const groupe = new Set([seule.id]); let encore = true;
-      while (encore) { encore = false; for (const l of plan.liens) { if (groupe.has(l.a) !== groupe.has(l.b)) { groupe.add(l.a); groupe.add(l.b); encore = true; } } }
-      const tete = plan.pieces.filter((p) => groupe.has(p.id)).sort((a, b) => P.masse(b).kg - P.masse(a).kg)[0];
-      // on retourne les liens du groupe pour qu'ils partent de sa tête
-      const vu = new Set([tete.id]), file = [tete.id];
-      while (file.length) { const c = file.shift(); for (const l of plan.liens) { const o = l.a === c ? l.b : l.b === c ? l.a : null; if (o && !vu.has(o)) { if (l.b === c) { l.b = l.a; l.a = c; const t = l.min; l.min = -l.max; l.max = -t; } vu.add(o); file.push(o); } } }
-      const ens = vu, autres = plan.pieces.filter((p) => !ens.has(p.id));
+      const tete = plan.pieces.filter((p) => ens.has(p.id)).sort((a, b) => P.masse(b).kg - P.masse(a).kg)[0];
+      enraciner(plan, tete.id);
       let choix = null, m = 1e9;
       for (const p of plan.pieces) if (ens.has(p.id)) for (const q of autres) { const r = rencontre(q, p); if (r.d < m) { m = r.d; choix = { q, p, r }; } }
       if (!choix) break;
       const { q, p, r } = choix;
+      // le groupe pend désormais par la pièce qui touche
+      enraciner(plan, p.id);
       if (r.d > 0) glisser2(plan, ens, r.ax - r.bx, r.ay - r.by);
       plan.liens.push({ id: libre(plan, 'r') + '-l', a: q.id, b: p.id, x: R3(r.d > 0 ? r.ax : r.x), y: R3(r.d > 0 ? r.ay : r.y), type: 'muscle', min: -0.9, max: 0.9, force: 0.05, auto: 1 });
     }
@@ -254,6 +316,7 @@ ML.brique('atelier-objets', function (ML) {
     for (const l of plan.liens) {
       const p = par(plan, l.b); if (!p || !l.auto) continue;
       const entreObjets = !patteLa(p);
+      if (l.mode === 'raide' || l.mode === 'libre') { l.force = Math.round(borne(M * 2, 0.012, 60) * 1000) / 1000; continue; }
       if (entreObjets && l.coulisse == null) { const t = sansPatte ? 2.4 : 0.9; l.min = -t; l.max = t; }
       const d = prof(p.id), k = l.type === 'ressort' ? 1.4 : !entreObjets ? [1.9, 1.65, 1.35, 1.1][Math.min(3, Math.max(0, d - 1))] : sansPatte ? 6 : 2;
       l.force = Math.round(borne(M * k, 0.012, 60) * 1000) / 1000;
@@ -345,7 +408,14 @@ ML.brique('atelier-objets', function (ML) {
   };
 
   /* ═════════════════════ 2. la vue ═════════════════════ */
-  const TIROIR = ['theiere', 'galet', 'chaussette', 'pomme-de-pin', 'cuillere', 'brosse', 'bobine', 'moufle', 'escargot', 'pelote', 'pot', 'noix', 'de-a-coudre', 'grelot', 'gland', 'bouton', 'bouchon', 'cle', 'pince', 'pinceau', 'galet-ocre', 'accordeon', 'tire-bouchon', 'boule', 'buste', 'perle', 'talon'];
+  const FAMILLES = [
+    ['Trouvailles', ['theiere', 'galet', 'chaussette', 'accordeon', 'galet-ocre', 'grelot', 'cle']],
+    ['Maison', ['tasse', 'reveil', 'cuillere', 'brosse', 'eponge', 'poire', 'sardines', 'pot', 'bouchon', 'pince', 'tire-bouchon']],
+    ['Jouets', ['canard', 'toupie', 'voiture', 'poupee', 'cavalier', 'de-jeu', 'domino', 'harmonica', 'boule', 'buste', 'perle']],
+    ['Couture', ['bobine', 'champignon', 'ciseaux', 'pelote', 'pompon', 'pelote-epingles', 'noeud-pap', 'gant', 'moufle', 'talon', 'de-a-coudre', 'bouton']],
+    ['Bureau', ['livre', 'lunettes', 'boussole', 'cadenas', 'tube', 'pinceau']],
+    ['Nature', ['patate', 'coquillage', 'pomme-de-pin', 'noix', 'escargot', 'gland']],
+  ];
   // ceux dont le volume 3D n'est pas simplement la photo : on les montre tels qu'ils seront sur la table
   const FABRIQUES = ['chaussette', 'noix', 'accordeon', 'boule', 'buste', 'perle', 'talon'];
   const PHOTO = { 'de-a-coudre': 'de' };
@@ -402,19 +472,26 @@ ML.brique('atelier-objets', function (ML) {
       for (const id in A.PATTES) puce(l1, id, A.PATTES[id].nom, () => choisirPatte(id));
       for (const id in A.PIEDS) puce(l2, id, A.PIEDS[id].nom, () => choisirPied(id));
       pattes.append(l1, l2);
+      for (const li of [l1, l2]) { // les rangées de pattes et de pieds se font glisser
+        let x0 = null, s0 = 0, glisse2 = false;
+        li.addEventListener('pointerdown', (e) => { x0 = e.clientX; s0 = li.scrollLeft; glisse2 = false; });
+        li.addEventListener('pointermove', (e) => { if (x0 == null || !e.buttons) return; if (Math.abs(e.clientX - x0) > 8) { glisse2 = true; li.scrollLeft = s0 - (e.clientX - x0); } });
+        li.addEventListener('click', (e) => { if (glisse2) { e.stopPropagation(); e.preventDefault(); glisse2 = false; } }, true);
+      }
       const bande = el('div', 'ml-at-bande');
       const bDessin = el('button', 'ml-at-objet ml-at-dessin'); bDessin.type = 'button'; bDessin.dataset.objet = 'dessin';
       bDessin.innerHTML = '<svg viewBox="0 0 56 44" width="56" height="44" aria-hidden="true"><path d="M8 30C4 16 20 6 28 14s24-6 22 12-18 14-28 10S10 38 8 30z" fill="#8a9a52" stroke="#f3e2b8" stroke-width="1.6" stroke-dasharray="4 3"/><path d="M38 4l9 7-14 17-10 4 2-11z" fill="#e9b14a"/><path d="M23 32l2-11 8 7z" fill="#f4e3c0"/></svg><span>dessiner</span>';
       bDessin.onclick = () => { son.ui(); modeCrayon(!crayonOuvert()); };
       bande.append(bDessin);
       const vignettes = [];
-      for (const id of TIROIR) {
+      for (const [famille, ids] of FAMILLES) { bande.append(el('b', 'ml-at-famille', famille)); for (const id of ids) {
+        if (!ML.objets[id]) continue;
         const b = el('button', 'ml-at-objet'); b.type = 'button'; b.dataset.objet = id; b.setAttribute('aria-label', ML.objets[id].nom);
         const im = el('img'); im.alt = ''; im.draggable = false;
         if (FABRIQUES.includes(id)) vignettes.push({ id, b }); else im.src = urlImage('obj-' + (PHOTO[id] || id));
         b.append(im); bande.append(b);
         tenir(b, { tap: () => objetTout(id), sortir: (e) => objetNeuf(e, id), tous: false });
-      }
+      } }
       tiroir.append(carton, pattes, bande);
       async function faireVignettes() {
         while (vignettes.length && ML.vignette) {
@@ -612,6 +689,7 @@ ML.brique('atelier-objets', function (ML) {
         if (geste.k === 'nouveau') {
           const p = par(plan, geste.piece); if (!p) return;
           const [x, y] = table(px, py - geste.lever, p.prof * 0.36); p.x = x; p.y = Math.max(y, -1); geste.sur = surTiroir(py);
+          if (!geste.sur) aimanter(new Set([p.id]));
           tiroir.classList.toggle('range', geste.sur);
         } else if (geste.k === 'oeil' && volant) { volant.px = px; volant.py = py - volant.lever; volant.vise = surTiroir(volant.py) ? null : sousLe(volant.px, volant.py, 34); }
       }
@@ -621,7 +699,7 @@ ML.brique('atelier-objets', function (ML) {
         const [px, py] = surCanevas(e);
         if (q.k === 'nouveau') {
           if (annule || surTiroir(py)) { plan = JSON.parse(histoire.pop()); choisi = null; finir(false); return; }
-          const p = par(plan, q.piece); if (plan.pieces.length > 1) A.attacher(plan, p.id);
+          const p = par(plan, q.piece); if (plan.pieces.length > 1 && !accrocher(p.id)) A.attacher(plan, p.id);
           son.poc(borne(p.x / 8, -1, 1)); finir(); conseil();
         } else if (q.k === 'oeil') deposerOeil(annule);
       }
@@ -687,12 +765,57 @@ ML.brique('atelier-objets', function (ML) {
         const [L] = dim();
         return { x: borne(x1 + 26, 26, L - 26), y: Math.max(70, y0 - 22), cx: c[0], cy: c[1], pts };
       }
+      /* ——— les accroches sous le doigt ——— */
+      const aimantR = () => Math.max(0.55, 20 / pxcm());
+      let cleAimant = '';
+      // aimant doux : tout près, le bloc saute sur le point ; un peu plus loin, il penche vers lui
+      function aimanter(bloc) {
+        const R = aimantR(), z = A.paires(plan, bloc, R * 2)[0];
+        if (!z) { cleAimant = ''; return; }
+        const k = z.d <= R ? 1 : (1 - (z.d - R) / R) * 0.5;
+        A.glisser(plan, bloc, (z.q.X - z.p.X) * k, (z.q.Y - z.p.Y) * k);
+        const cle = z.d <= R ? z.p.id + z.p.i + z.q.id + z.q.i : '';
+        if (cle && cle !== cleAimant) { try { navigator.vibrate && navigator.vibrate(8); } catch (x) { /* sans vibreur */ } }
+        cleAimant = cle;
+      }
+      // au lâcher : si des points se touchent, on noue
+      function accrocher(id) {
+        const bloc = A.sous(plan, id), z = A.paires(plan, bloc, 0.4);
+        if (!z.length || z[0].d > 0.12) return 0;
+        const n = A.accrocher(plan, id, z); cleAimant = '';
+        if (n) { ronds.push({ X: z[0].q.X, Y: z[0].q.Y, Z: devant(par(plan, z[0].q.id)), r: 0.45, t: 0 }); try { navigator.vibrate && navigator.vibrate(14); } catch (x) { /* sans vibreur */ } if (n === 2) ctx.message('Deux points : c’est rigide.', 3); else if (n === 3) ctx.message('Accroché entre les deux.', 3); else dire('noeud', 'Touche le nœud : articulé, ressort, raide ou muscle.', 5); }
+        return n;
+      }
+      const noeudZ = (l) => { const a = par(plan, l.a), b = par(plan, l.b); return Math.max(devant(a), devant(b)) + 0.1; };
+      const fiche = el('div', 'ml-at-fiche'); fiche.hidden = true; hote.append(fiche);
+      let lienOuvert = null;
+      function fermerFiche() { fiche.hidden = true; lienOuvert = null; }
+      function ouvrirFiche(idLien) {
+        const l = plan.liens.find((z) => z.id === idLien); if (!l) return;
+        lienOuvert = idLien; choisi = null; fiche.textContent = ''; son.ui();
+        const bouton = (nom, ici, faire) => { const b = el('button', ici ? 'ici' : '', nom); b.type = 'button'; b.onclick = () => { son.ui(); faire(); }; fiche.append(b); };
+        for (const m in A.MODES) bouton(A.MODES[m], (l.mode || l.type) === m, () => { garder(); const z = plan.liens.find((w) => w.id === idLien); if (z) A.regler(plan, z, m); fermerFiche(); finir(); });
+        bouton('détacher', false, () => { garder(); const id = A.detacher(plan, idLien); fermerFiche(); if (id) choisi = { piece: id }; finir(); ctx.message('Détaché. Glisse-le sur un point pour l’accrocher ailleurs.', 4); });
+        fiche.hidden = false;
+        const [x, y] = ecran(l.x, l.y, noeudZ(l)), [L] = dim(), w = fiche.offsetWidth || 300, h = fiche.offsetHeight || 50;
+        fiche.style.left = borne(x - w / 2, 8, L - w - 8) + 'px'; fiche.style.top = borne(y - h - 24, 56, Math.max(56, hautTiroir() - h - 8)) + 'px';
+      }
       function cible(px, py) {
         const h = poignee(); if (h && Math.hypot(px - h.x, py - h.y) < 30) return { k: 'poignee', h };
         const k = pxcm();
         let oeil = null;
         plan.yeux.forEach((y, i) => { const p = par(plan, y.piece), [X, Y] = P.monde(p, y.x, y.y), [a, b] = ecran(X, Y, devant(p) + 0.3), d = Math.hypot(px - a, py - b); if (d < Math.max(y.r * k, 22) && (!oeil || d < oeil.d)) oeil = { k: 'oeil', i, d }; });
         if (oeil) return oeil;
+        { // un nœud se touche dans un rond de 44 px, sauf si le doigt est plus près du milieu de la pièce qu'il recouvre
+          const s = sousLe(px, py, 30); let m = null;
+          for (const l of plan.liens) { const [a, b] = ecran(l.x, l.y, noeudZ(l)), d = Math.hypot(px - a, py - b); if (d < 22 && (!m || d < m.d)) m = { k: 'noeud', lien: l.id, s, d }; }
+          if (m) { if (!s || s.d > 0) return m; const [a, b] = centreEcran(par(plan, s.id)); if (m.d <= Math.hypot(px - a, py - b)) return m; }
+        }
+        if (choisi && choisi.piece && par(plan, choisi.piece)) { // les points de la pièce choisie : on en tire une patte
+          const p = par(plan, choisi.piece), Z = devant(p); let m = null;
+          for (const q of A.ancres(plan, new Set([p.id]))) { if (q.m && !patteLa(p)) continue; const [a, b] = ecran(q.X, q.Y, Z), d = Math.hypot(px - a, py - b); const [cx, cy] = centreEcran(p); if (d < 21 && (patteLa(p) || d < Math.hypot(px - cx, py - cy)) && (!m || d < m.d)) m = { k: 'ancre', d, piece: p.id, X: q.X, Y: q.Y, s: sousLe(px, py, 30) || { id: p.id, d: 0 } }; }
+          if (m) return m;
+        }
         for (const q of points()) { const [a, b] = ecran(q.X, q.Y, q.Z); if (Math.hypot(px - a, py - b) < 26) return { k: 'point', q }; }
         const s = sousLe(px, py, 30); if (s) return { k: 'piece', s };
         return null;
@@ -706,8 +829,11 @@ ML.brique('atelier-objets', function (ML) {
         const q = geste; q.px = px; q.py = py;
         const p = par(JSON.parse(q.base), q.piece), Z = devant(p) - p.prof * 0.2, [X1, Y1] = table(px, py, Z);
         q.X1 = X1; q.Y1 = Y1;
+        q.sur = null;
+        { let m = aimantR(); for (const a of A.ancres(JSON.parse(q.base))) { if (a.id === q.piece) continue; const d = Math.hypot(a.X - X1, a.Y - Y1); if (d < m) { m = d; q.sur = a; } } }
+        const [U, V2] = q.sur ? [q.sur.X, q.sur.Y] : [X1, Y1];
         if (Math.hypot(X1 - q.X, Y1 - q.Y) < 0.9) { plan = JSON.parse(q.base); q.hip = null; aRefaire = true; return; }
-        plan = JSON.parse(q.base); q.hip = A.patte(plan, q.piece, q.X, q.Y, X1, Y1, matPatte, pied); A.desemmeler(plan); aRefaire = true;
+        plan = JSON.parse(q.base); q.hip = A.patte(plan, q.piece, q.X, q.Y, U, V2, matPatte, q.sur ? 'rien' : pied); A.desemmeler(plan); aRefaire = true;
       }
       function debutPince() {
         const [a, b] = Array.from(doigts.values());
@@ -734,6 +860,7 @@ ML.brique('atelier-objets', function (ML) {
           if (doigts.size === 2) { debutPince(); return; }
           if (doigts.size > 2 || geste) return;
           if (!plan.pieces.length) return;
+          fermerFiche();
           const c = cible(px, py);
           geste = { k: 'attente', c, x0: px, y0: py, id: e.pointerId, t0: e.timeStamp, tactile: e.pointerType === 'touch' };
           if (c && c.k === 'poignee') { garder(); geste = { k: 'poignee', piece: choisi.piece || null, oeil: choisi.oeil != null ? choisi.oeil : null, h: c.h, base: JSON.stringify(plan), d0: Math.max(14, Math.hypot(px - c.h.cx, py - c.h.cy)), a0: Math.atan2(py - c.h.cy, px - c.h.cx), id: e.pointerId }; note.hidden = true; }
@@ -748,8 +875,14 @@ ML.brique('atelier-objets', function (ML) {
           if (geste.k === 'poignee') { const h = geste.h; let rot = -(Math.atan2(py - h.cy, px - h.cx) - geste.a0); rot = Math.atan2(Math.sin(rot), Math.cos(rot)); if (Math.abs(rot) < 0.07) rot = 0; transformer(Math.hypot(px - h.cx, py - h.cy) / geste.d0, rot); return; }
           if (geste.k === 'attente') {
             const dx = px - geste.x0, dy = py - geste.y0; if (Math.hypot(dx, dy) < 11) return;
-            const c = geste.c, id = geste.id, tactile = geste.tactile;
+            let c = geste.c; const id = geste.id, tactile = geste.tactile;
             if (!c) { geste = { k: 'rien', id }; return; }
+            if (c.k === 'ancre') { // vers le dehors ou de côté : une patte pousse ; vers le dedans : on déplace
+              const p = par(plan, c.piece), [ex, ey] = centreEcran(p), u = geste.x0 - ex, v = geste.y0 - ey;
+              const travers = patteLa(p) ? Math.abs(Math.cos(p.a || 0) * dx - Math.sin(p.a || 0) * dy) < 0.75 * Math.hypot(dx, dy) : u * dx + v * dy >= -0.35 * Math.hypot(u, v) * Math.hypot(dx, dy);
+              if (travers) c = { k: 'point', q: c };
+              else c = { k: 'piece', s: c.s };
+            } else if (c.k === 'noeud') { if (!c.s) { geste = { k: 'rien', id }; return; } c = { k: 'piece', s: c.s }; }
             if (c.k === 'point') { commencerPatte(c.q.piece, c.q.X, c.q.Y, px, py); if (geste) geste.id = id; }
             else if (c.k === 'oeil') {
               const y = plan.yeux[c.i]; if (!y) return;
@@ -777,8 +910,8 @@ ML.brique('atelier-objets', function (ML) {
             if (!geste) return;
           }
           if (geste.k === 'piece') {
-            plan = JSON.parse(geste.base); const [X, Y] = table(px, py, geste.Z); const dx = X - geste.depart[0], dy = Math.max(Y - geste.depart[1], -P.boite(plan).y0 - 2);
-            A.glisser(plan, A.sous(plan, geste.piece), dx, dy); geste.dx = dx; geste.dy = dy; geste.sur = surTiroir(py); tiroir.classList.toggle('range', geste.sur);
+            plan = JSON.parse(geste.base); const [X, Y] = table(px, py, geste.Z); const dx = X - geste.depart[0], dy = Math.max(Y - geste.depart[1], -P.boite({ pieces: plan.pieces.filter((z) => A.sous(plan, geste.piece).has(z.id)) }).y0 - 2);
+            A.glisser(plan, A.sous(plan, geste.piece), dx, dy); if (!surTiroir(py)) aimanter(A.sous(plan, geste.piece)); geste.dx = dx; geste.dy = dy; geste.sur = surTiroir(py); tiroir.classList.toggle('range', geste.sur);
           } else if (geste.k === 'patte') tirerPatte(px, py);
           else if (geste.k === 'oeil-pris' && volant) { volant.px = px; volant.py = py - volant.lever; volant.vise = surTiroir(volant.py) ? null : sousLe(volant.px, volant.py, 34); tiroir.classList.toggle('range', surTiroir(volant.py)); }
           return;
@@ -793,6 +926,8 @@ ML.brique('atelier-objets', function (ML) {
         if (q.k === 'attente') { // un simple toucher : on choisit
           const c = q.c;
           if (!c) choisi = null;
+          else if (c.k === 'noeud') ouvrirFiche(c.lien);
+          else if (c.k === 'ancre') { if (fig) fig.f.regard.cligne(); }
           else if (c.k === 'oeil') { choisi = { oeil: c.i }; if (fig) fig.f.regard.cligne(); }
           else if (c.k === 'piece') { choisi = { piece: c.s.id }; if (fig) fig.f.regard.cligne(); }
           else if (c.k === 'point') { garder(); const p = par(plan, c.q.piece); A.patte(plan, c.q.piece, c.q.X, c.q.Y, c.q.X + (c.q.X - p.x) * 0.15, c.q.Y - 3.8, matPatte, pied); son.poc(0); finir(); conseil(); }
@@ -801,14 +936,24 @@ ML.brique('atelier-objets', function (ML) {
         else if (q.k === 'piece') {
           if (annule) { plan = JSON.parse(histoire.pop()); finir(false); return; }
           if (surTiroir(py)) { A.retirer(plan, q.piece); choisi = null; finir(); return; }
-          reaccrocher(q.piece); finir();
+          if (!accrocher(q.piece)) reaccrocher(q.piece); finir();
         } else if (q.k === 'patte') {
           if (annule || !q.hip) { plan = JSON.parse(histoire.pop()); finir(false); return; }
-          choisi = { piece: q.hip }; son.poc(0); finir(); conseil();
+          choisi = { piece: q.hip }; if (q.sur) coiffer(q.hip, q.sur); son.poc(0); finir(); conseil();
         } else if (q.k === 'oeil-pris') deposerOeil(annule, true);
       }
       // une pièce déplacée reste à son père si elle le touche encore ; sinon elle se recolle à sa voisine
+      // le bout d'une patte tirée jusqu'au point d'un autre objet : il s'y accroche
+      function coiffer(hip, q) {
+        const ar = P.arbre(plan), bloc = A.sous(plan, hip), bouts = plan.pieces.filter((p) => bloc.has(p.id)), dernier = bouts[bouts.length - 1];
+        let z = hip, ancetre = false; while (z) { if (z === q.id) ancetre = true; z = ar.parent[z] && ar.parent[z].parent; }
+        const o = par(plan, q.id); if (!dernier || !o || ancetre || bloc.has(q.id) || !ar.parent[q.id] || patteLa(o)) return;
+        const [a] = A.ancres(plan, new Set([dernier.id])).sort((u, v) => Math.hypot(u.X - q.X, u.Y - q.Y) - Math.hypot(v.X - q.X, v.Y - q.Y));
+        const sien = A.sous(plan, q.id); A.glisser(plan, sien, a.X - q.X, a.Y - q.Y);
+        A.accrocher(plan, q.id, [{ p: Object.assign({}, q, { X: a.X, Y: a.Y }), q: a, d: 0 }]);
+      }
       function reaccrocher(id) {
+        if (par(plan, id).seul) { const moi = contourM(par(plan, id)); if (plan.pieces.some((z) => z.id !== id && !A.sous(plan, id).has(z.id) && rencontre(z, par(plan, id)).d === 0) && moi) { delete par(plan, id).seul; A.attacher(plan, id); } return; }
         const ar = P.arbre(plan), lien = ar.parent[id] && plan.liens.find((l) => l.id === ar.parent[id].lien); if (!lien) return;
         const p = par(plan, id), pere = par(plan, ar.parent[id].parent), patte = p.role === 'patte' || p.role === 'pied';
         if (patte) {
@@ -829,6 +974,8 @@ ML.brique('atelier-objets', function (ML) {
         if (!plan.pieces.length) return;
         if (plan.pieces.length > A.LIMITE) { ctx.message('Il y a trop de pièces pour que la table suive.'); return; }
         if (crayonOuvert()) modeCrayon(false);
+        fermerFiche();
+        if (plan.pieces.some((p) => p.seul)) { for (const p of plan.pieces) delete p.seul; A.finir(plan); refaire(); }
         A.asseoir(plan); glisse.x = glisse.y = 0; choisi = null; geste = null; volant = null; doigts.clear();
         mode = 'vivant'; if (g.MENU && g.MENU.reussir) g.MENU.reussir('atelier'); tiroir.classList.add('parti'); note.hidden = true; hote.classList.add('vif');
         tomber();
@@ -906,6 +1053,7 @@ ML.brique('atelier-objets', function (ML) {
         c2.setTransform(d, 0, 0, d, 0, 0); c2.clearRect(0, 0, L, H);
         if (mode !== 'etabli') return;
         const k = pxcm(), calme = !glisse.x && !glisse.y;
+        if (calme && !volant) dessinerAccroches(k);
         const fil = (poly, coul, ep, tirets) => { c2.beginPath(); poly.forEach(([x, y], i) => (i ? c2.lineTo(x, y) : c2.moveTo(x, y))); c2.closePath(); c2.setLineDash(tirets || []); c2.lineWidth = ep; c2.strokeStyle = coul; c2.lineJoin = c2.lineCap = 'round'; c2.stroke(); c2.setLineDash([]); };
         if (choisi && calme && (!geste || geste.k === 'poignee' || geste.k === 'pince' || geste.k === 'attente')) {
           const h = poignee();
@@ -931,6 +1079,37 @@ ML.brique('atelier-objets', function (ML) {
         if (crayonOuvert() && trait && trait.pts.length > 1) {
           c2.beginPath(); trait.pts.forEach(([x, y], i) => (i ? c2.lineTo(x, y) : c2.moveTo(x, y))); c2.fillStyle = 'rgba(128,148,72,.35)'; c2.fill();
           c2.lineJoin = c2.lineCap = 'round'; c2.lineWidth = 9; c2.strokeStyle = '#8a9a52'; c2.stroke(); c2.setLineDash([8, 7]); c2.lineWidth = 2; c2.strokeStyle = '#f6e7c0'; c2.stroke(); c2.setLineDash([]);
+        }
+      }
+      const cousu = (x, y, r, coul) => { c2.beginPath(); c2.arc(x, y, r, 0, 7); c2.fillStyle = coul || '#efe4cf'; c2.fill(); c2.lineWidth = 1.2; c2.strokeStyle = '#5a3018'; c2.stroke(); if (r > 4.5) { c2.beginPath(); c2.moveTo(x - r * 0.45, y - r * 0.45); c2.lineTo(x + r * 0.45, y + r * 0.45); c2.moveTo(x + r * 0.45, y - r * 0.45); c2.lineTo(x - r * 0.45, y + r * 0.45); c2.stroke(); } };
+      function dessinerAccroches(k) {
+        // les nœuds de fil ; une punaise quand c'est raide
+        for (const l of plan.liens) {
+          const Z = noeudZ(l);
+          for (const [X, Y] of l.d2 ? [[l.x, l.y], [l.x + l.d2[0], l.y + l.d2[1]]] : [[l.x, l.y]]) {
+            const [x, y] = ecran(X, Y, Z), r = l.noeud ? 7 : 4.5;
+            if (l.mode === 'raide') { c2.beginPath(); c2.arc(x + 1.5, y + 2.5, r, 0, 7); c2.fillStyle = '#0007'; c2.fill(); c2.beginPath(); c2.arc(x, y, r, 0, 7); c2.fillStyle = '#c4452f'; c2.fill(); c2.beginPath(); c2.arc(x - r * 0.3, y - r * 0.35, r * 0.3, 0, 7); c2.fillStyle = '#fff9'; c2.fill(); continue; }
+            const coul = l.mode === 'ressort' ? '#e8b24a' : l.mode === 'libre' ? '#efe4cf' : '#d8735a';
+            c2.lineWidth = 2; c2.strokeStyle = coul; c2.beginPath(); c2.arc(x, y, r * 0.75, 0.4, 5.4); c2.stroke(); c2.beginPath(); c2.moveTo(x - r, y + r * 0.7); c2.quadraticCurveTo(x, y - r * 0.4, x + r, y + r * 0.8); c2.stroke();
+          }
+        }
+        // les points d'accroche : ceux de la pièce choisie ; en tirant, ceux qui approchent grossissent
+        let bloc = null, bout = null;
+        if (geste && (geste.k === 'piece' || geste.k === 'nouveau') && geste.piece && par(plan, geste.piece)) bloc = A.sous(plan, geste.piece);
+        else if (geste && geste.k === 'patte' && geste.X1 != null) bout = { X: geste.sur ? geste.sur.X : geste.X1, Y: geste.sur ? geste.sur.Y : geste.Y1 };
+        else if (gesteM && gesteM.deplace && par(plan, gesteM.deplace)) bloc = A.sous(plan, gesteM.deplace);
+        if (bloc || bout) {
+          const miens = bout ? [bout] : A.ancres(plan, bloc), tous = A.ancres(plan);
+          for (const q of tous) {
+            if (bloc && bloc.has(q.id)) continue;
+            let d = 1e9; for (const p of miens) d = Math.min(d, Math.hypot(p.X - q.X, p.Y - q.Y));
+            const [x, y] = ecran(q.X, q.Y, devant(par(plan, q.id)));
+            cousu(x, y, 2.6 + 6.4 * Math.max(0, 1 - d / 1.4), d < 0.15 ? '#ffd36a' : null);
+          }
+          if (bloc) for (const p of miens) { const [x, y] = ecran(p.X, p.Y, devant(par(plan, p.id))); cousu(x, y, 3.4, '#f2b9a0'); }
+        } else if (choisi && choisi.piece && par(plan, choisi.piece) && (!geste || geste.k === 'attente')) {
+          const p = par(plan, choisi.piece), Z = devant(p);
+          for (const q of A.ancres(plan, new Set([p.id]))) { const [x, y] = ecran(q.X, q.Y, Z); cousu(x, y, q.m ? 3.4 : 5); }
         }
       }
       function dessinerPlanche(dt) {
@@ -972,6 +1151,8 @@ ML.brique('atelier-objets', function (ML) {
         /* posée au millimètre : tant qu'elle touche encore sa voisine, elle reste là où on l'a mise (seule la couture suit) */
         const id = q.deplace;
         if (id && par(plan, id)) {
+          const z = A.paires(plan, A.sous(plan, id), 0.45)[0];
+          if (z) { A.glisser(plan, A.sous(plan, id), z.q.X - z.p.X, z.q.Y - z.p.Y); if (accrocher(id)) { finir(); return; } }
           const ar = P.arbre(plan), lien = ar.parent[id] && plan.liens.find((l) => l.id === ar.parent[id].lien), p = par(plan, id), r = lien && !patteLa(p) && rencontre(par(plan, ar.parent[id].parent), p);
           if (r && r.d < 0.2) { lien.x = R3(r.n ? r.x : (r.ax + r.bx) / 2); lien.y = R3(r.n ? r.y : (r.ay + r.by) / 2); } else reaccrocher(id);
         }
@@ -1006,7 +1187,7 @@ ML.brique('atelier-objets', function (ML) {
           if (v.taille) { const avant = p.l; commencer(); A.transformer(plan, p.id, 1 + v.taille, 0); aRefaire = true; return p.l !== avant; }
           commencer();
           if (v.drz) A.transformer(plan, p.id, 1, -v.drz * DEG);
-          if (dx || dy) { const bloc = patte ? A.hanche(plan, p.id) : p.id; A.glisser(plan, A.sous(plan, bloc), dx, Math.max(dy, -P.boite(plan).y0 - 2)); gesteM.deplace = bloc; }
+          if (dx || dy) { const bloc = patte ? A.hanche(plan, p.id) : p.id; A.glisser(plan, A.sous(plan, bloc), dx, Math.max(dy, -P.boite({ pieces: plan.pieces.filter((z) => A.sous(plan, bloc).has(z.id)) }).y0 - 2)); gesteM.deplace = bloc; }
           aRefaire = true; return true;
         },
         valider() { finGeste(); choisirM(null); },
@@ -1025,6 +1206,8 @@ ML.brique('atelier-objets', function (ML) {
       };
 
       let tic = 0;
+      // pour les essais : où sont, à l'écran, les points et les nœuds
+      A.sonde = () => { const r = toile().getBoundingClientRect(), o = (X, Y, Z) => { const [x, y] = ecran(X, Y, Z); return [Math.round(x + r.left), Math.round(y + r.top)]; }; return { plan, choisi, points: A.ancres(plan).map((q) => Object.assign(q, { px: o(q.X, q.Y, devant(par(plan, q.id))) })), noeuds: plan.liens.map((l) => ({ id: l.id, a: l.a, b: l.b, mode: l.mode || l.type, min: l.min, max: l.max, px: o(l.x, l.y, noeudZ(l)) })), pieces: plan.pieces.map((p) => ({ id: p.id, objet: p.objet, role: p.role, seul: p.seul, px: o(p.x, p.y, devant(p)) })), cousus: points().map((q) => o(q.X, q.Y, q.Z)) }; };
       return {
         manette,
         garderBarre: true,

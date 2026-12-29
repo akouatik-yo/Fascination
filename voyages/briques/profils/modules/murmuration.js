@@ -1,4 +1,4 @@
-/* Profils · La Murmuration : écoute MU (lieux, envols, chants) et regarde les panneaux ouverts. */
+/* Profils · La Murmuration : écoute MU (lieux, envols, chants, commandes) et lit son état (MU.etat). */
 (function () {
   'use strict';
   PF.module('murmuration', {
@@ -25,14 +25,15 @@
     suivre(S) {
       const MU = window.MU;
       if (!MU) return;
-      const q = (s) => document.querySelector(s);
       let appels = 0, pose = 0, avant = '';
       if (MU.ecouter) {
         MU.ecouter('envol', () => { if (!(window.MUJournee && window.MUJournee.actif)) S.vu('envol'); });
         MU.ecouter('clap', () => S.medaille('clap'));
         MU.ecouter('chant', (d) => { if (d && d.quoi === 'telephone') S.medaille('allo'); });
       }
-      S.touche('#hunt', () => { S.vu('faucon'); if (++appels >= 3) S.medaille('faucon'); });
+      /* le faucon se rappelle par les menus : on écoute la commande elle-même */
+      const faucon = MU.$ && MU.$('#hunt');
+      if (faucon) faucon.addEventListener('click', () => { S.vu('faucon'); if (++appels >= 3) S.medaille('faucon'); });
       S.chaque(900, () => {
         const lieu = MU.lieu || 'marais';
         pose = lieu === avant ? pose + 1 : 0; avant = lieu;
@@ -40,10 +41,10 @@
         if (pose >= 3 && !journee) S.vu(lieu === 'coast' ? 'plage' : lieu === 'reeds' ? 'marais' : lieu);
         if (journee && window.MUJournee.t > 230) S.vu('journee');
         if (!journee && window.MUVol && window.MUVol.actif) { S.vu('vol'); S.medaille('rien'); }
-        const vu = (s) => { const e = q(s); return !!e && !e.hidden && e.getClientRects().length > 0; };
-        if (vu('#stage')) S.vu('neon');
-        if (vu('#film')) S.vu('musee');
-        if (vu('#results')) S.vu('labo');
+        const e = MU.etat ? MU.etat() : {};
+        if (e.neon || e.spectacle || document.querySelector('.mn-feuille #stage')) S.vu('neon');
+        if (e.musee) S.vu('musee');
+        if (e.labo && document.querySelector('#labhead') && MU.$('#results') && !MU.$('#results').hidden) S.vu('labo');
       });
     }
   });

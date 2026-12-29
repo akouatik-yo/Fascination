@@ -417,7 +417,7 @@
   barre.style.cssText = 'position:fixed;left:0;right:0;bottom:max(16px,env(safe-area-inset-bottom));display:none;justify-content:center;gap:10px;z-index:6;pointer-events:none';
   bPres.style.pointerEvents = bLoin.style.pointerEvents = 'auto';
   bPres.onclick = () => { calme = 0; pas_de_cadre(1); }; bLoin.onclick = () => { calme = 0; pas_de_cadre(-1); };
-  barre.append(bLoin, bPres); document.body.append(barre);
+  barre.append(bLoin, bPres); MU.coulisses.append(barre);   // commandes des menus (mu-menu.js)
   function boutons() { bLoin.style.display = voulu === 'verger' ? 'none' : ''; bPres.style.display = voulu === 'branche' ? 'none' : ''; }
   const envergure = () => { const [a, b] = [...doigts.values()]; return Math.hypot(a.x - b.x, a.y - b.y); };
   const horloge = () => temps;
@@ -481,6 +481,7 @@
   }
   MU.lieux.verger = {
     titre: 'Le verger',
+    cadrage: () => voulu, approcher: pas_de_cadre,
     entrer() { charger(); calme = 0; barre.style.display = 'flex'; boutons(); }, sortir() { doigts.clear(); barre.style.display = 'none'; },
     pas, rendre, doigt,
     film(s) { for (let i = 0; i < s*30; i++) pas(1/30); rendre(MU.rendu); },

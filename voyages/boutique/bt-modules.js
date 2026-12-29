@@ -96,7 +96,11 @@
     const rouvrir = PF.rouvrir; // (rend vrai ou faux tout de suite : le module se ferme puis la création s'ouvre)
     if (rouvrir) PF.rouvrir = (c) => { if (!M.courant) return rouvrir(c); M.fermerTout().then(() => rouvrir(c)); return true; };
   }
-  M.profil = () => { const PF = window.PF; if (!PF || !PF.ui || !PF.ui.profil) return; garderProfils(); PF.ui.profil(); };
+  M.profil = () => { const PF = window.PF; if (!PF || !PF.ui || !PF.ui.profil) return; garderProfils(); PF.ui.profil();
+    /* sous la page du visiteur, le module se met en pause et se tait (menu.js écoute « dessus ») */
+    const ctx = M.courant, dire = (oui) => { try { if (M.courant === ctx && !ctx.ferme) ctx.iframe.contentWindow.postMessage({ voyages: 'dessus', oui }, '*'); } catch (e) { /* */ } };
+    if (!ctx || ctx.dessus) return; ctx.dessus = true; dire(true);
+    const t = setInterval(() => { if (PF.ui.pile && PF.ui.pile.length && M.courant === ctx) return; clearInterval(t); ctx.dessus = false; dire(false); }, 250); };
 
   M.ouvrir = async (id, pt, opts) => {
     opts = opts || {};

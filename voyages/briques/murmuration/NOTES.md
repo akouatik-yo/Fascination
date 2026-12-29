@@ -41,3 +41,43 @@ Fluidité (28/12) : flou des menus au-dessus de la scène animée retiré (fond 
 
 ## 28/12 : définition relevée
 Plancher 0,75 (1484 px) au lieu de 0,68 ; montée moins exigeante (queue lente 34,5 ms). À mesurer.
+
+## Menus communs (29/12)
+Ancienne interface retirée (titre, barres de lieux et d'outils, panneaux, `◉`) ; les menus communs (`../menu`) la remplacent, branchés par `mu-menu.js`.
+Les commandes du moteur gardent leurs identifiants dans `<template id="mu-coulisses">` (jamais affiché) : `MU.$(sel)` cherche dans la page puis là ; `mu-menu.js` les actionne et sort les panneaux dans des feuilles. `MU.etat()` dit où l'on en est (menus, profils).
+Restent à l'écran (informations de la scène) : la phrase du moment (`#badge`), le bandeau et le volet A/B de La plume, les noms tracés sur les oiseaux, et `Rejouer` / `Rive` à la fin d'« Une journée » (carte de fin).
+
+### Ancien → nouveau
+| Ancien | Nouveau |
+|---|---|
+| titre « La Murmuration », sous-titre du lieu | retirés (le plan et « Lieux » disent où l'on est) |
+| Marais, Plage, Le verger, Le pré d'automne | bas : « Lieux » ; plan |
+| Son | haut : son (maintenir : volume) |
+| Plein écran | haut : plein écran |
+| Masquer, `◉` | haut : cacher les boutons ; toucher un coin pour revenir |
+| Réglages et carnet | gauche : Carnet (la plume, gestes, notes et crédits), Musée (« Visiter un instant »), Expert (rive et vol) |
+| Pause, ⅕ × | haut : pause, vitesse (très lent, lent, normal, rapide ; aussi au verger, au pré, au musée) |
+| Trouée, Guider, Vue, Suivre, Lâche | bas : Trouée, Guider, Tourner, Suivre, Lâcher |
+| Rive (cadrage) | haut : recentrer |
+| Faucon / Cibler / Chasse | bas : même bouton, même nom changeant |
+| ● Prise | bas : Prise |
+| Musée, Entre deux ailes | gauche : Musée (« Revoir ma prise », « Entre deux ailes ») |
+| Une journée | gauche : Spectacle ; bas : Arrêter |
+| Voler avec eux, Horizon stable, Rive (vol) | bas : Voler ; en vol : La rive, Horizon stable (aussi dans Réglages) |
+| La plume | gauche : La plume |
+| Néon (panneau) | gauche : Spectacle (Naturel, Néon libre, Traînées, Intensité, Persistance, les deux spectacles, Musique) ; haut : néon |
+| Rendre la main, Fin du spectacle | bas, pendant un spectacle |
+| Approcher, Reculer (verger) | bas ; haut : grossir / rapetisser |
+| Compteur | Réglages : Compter les oiseaux (et Expert) |
+| Figer l'heure, Au dortoir, Nouvelle soirée, Crépuscule, style, six curseurs, Vider, Arrivées, Quart de tour, Sous la nuée, − / + | Expert |
+| Mesurer (page autonome) | Expert : Mesurer la fluidité |
+| Musée : ▶, −, +, temps | haut : lecture, reculer, avancer, chrono |
+| curseur du temps | bas : Instant |
+| Rive, Profil, Plongée, Travelling, Œil du vent, Fenêtre/Repère | bas : Angles |
+| Verrouiller, Déplacer, Orbite, Approcher | bas : Caméra |
+| Sous les plumes, Triptyque, intervalle, Reprendre ici, Direct | bas : Sous les plumes, Triptyque, Écart, Reprendre ici, Direct |
+| La plume : Mon instant, Bordure, Coude dense, Piqué, ✦ Surprise, Hésitation, Témoin, Calculer, Retour | bas (choix de l'essai) ; Retour devient Quitter |
+| Lecture, −, +, temps | haut : lecture, reculer, avancer, chrono ; bas : Instant |
+| Volet A/B, Estampe, Premier écart, Suivre, Origine, PNG, Retour | bas : Les deux vols, Écart, Suivre, Origine, Image PNG, Quitter |
+| Enquête, Réglages (et leurs boutons : autre passage, voir dans le vol, premier voisin, exporter, recentrer, autre essai) | bas : Enquête, Réglages (feuilles) |
+| vitesse de lecture (liste) | haut : vitesse |

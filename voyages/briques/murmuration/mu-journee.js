@@ -12,16 +12,17 @@
   style.textContent = `#voile,#etoile{position:fixed;pointer-events:none;opacity:0;z-index:4}
    #voile{inset:0;transition:opacity 1.3s ease-in-out;background:linear-gradient(#8d7490,#f0a25f 70%,#4a2c22)}
    #etoile{left:31%;top:17%;width:5px;height:5px;margin:-2px;border-radius:50%;background:#fff8e6;box-shadow:0 0 6px 2px #ffe9bcb0,0 0 22px 7px #ffdca044;transition:opacity 4s}
-   body.spectacle #ui,body.spectacle footer,body.spectacle #volbarre{visibility:hidden}
-   #finj{position:fixed;left:0;right:0;bottom:max(16px,env(safe-area-inset-bottom));display:none;justify-content:center;gap:10px;z-index:6}
-   body.finj #finj{display:flex} body.finj #ui{visibility:hidden} body.review #journee,body.review #voler{display:none}`;
+   body.spectacle #ui{visibility:hidden}
+   #finj{position:fixed;left:0;right:0;bottom:calc(var(--mn-bas,0px) + max(16px,env(safe-area-inset-bottom)));display:none;justify-content:center;gap:10px;z-index:6}
+   body.finj #finj{display:flex} body.finj #ui{visibility:hidden}
+   #finj button{color:#fff4df;background:#211d21d0;border:1px solid #fff3;border-radius:26px;height:46px;padding:0 18px;font:500 14px system-ui}`;
   document.head.append(style);
   const el = (id, parent) => { const d = document.createElement('div'); d.id = id; (parent || document.body).append(d); return d; };
   const voile = el('voile'), etoile = el('etoile'), fin = el('finj');
   const bouton = (id, texte, ou, f) => { const b = document.createElement('button'); b.id = id; b.textContent = texte; b.onclick = f; ou.append(b); return b; };
   bouton('rejouer', 'Rejouer', fin, () => lancer());
   bouton('fin-rive', 'Rive', fin, () => revenir());
-  const bJ = bouton('journee', 'Une journée', document.getElementById('live'), () => lancer());
+  const bJ = bouton('journee', 'Une journée', MU.$('#live'), () => lancer());
 
   let J = null, nuit = false;
   /* la caméra depuis la rive : [t, x, y, z, hauteur visée (part de celle de la nuée), zoom] */
@@ -129,7 +130,7 @@
 
   MU.apresPas((dt) => {
     dt = Math.min(0.05, dt);
-    bJ.style.display = MU.lieu === 'marais' ? '' : 'none';
+    if (MU.etat().pause) return;
     if (nuit) { if (MU.lieu === 'marais') MU.vue(P, R, 1.25); else { nuit = false; etoile.style.opacity = '0'; document.body.classList.remove('finj'); } return; }
     if (!J) return;
     J.t += dt;
@@ -146,7 +147,7 @@
     if (t > FIN) terminer();
   });
   /* un toucher rend la main */
-  addEventListener('pointerdown', (e) => { if (J && J.t > 0) { e.stopPropagation(); e.preventDefault(); arreter(false); } }, true);
+  addEventListener('pointerdown', (e) => { if (e.target.closest && e.target.closest('.mn')) return; if (J && J.t > 0) { e.stopPropagation(); e.preventDefault(); arreter(false); } }, true);
 
   window.MUJournee = { lancer, arreter, revenir, get actif() { return !!J; }, get t() { return J ? J.t : null; }, aller(s) { while (J && J.t < s) return false; return true; } };
 })();

@@ -7,16 +7,15 @@
   if (!MU) return;
   const trame = () => new Promise(requestAnimationFrame), dodo = (ms) => new Promise((f) => setTimeout(f, ms));
   const style = document.createElement('style');
-  style.textContent = `#mesurer{position:fixed;left:8px;bottom:8px;height:30px;padding:0 11px;font-size:11px;opacity:.55;z-index:7}
-   body.vol #mesurer,body.spectacle #mesurer,body.finj #mesurer,body.review #mesurer{display:none}
-   #tableau{position:fixed;inset:2% 6%;overflow:auto;padding:10px 14px;background:#14101af2;color:#fff4df;border-radius:14px;font:12px/1.28 system-ui;z-index:20;text-align:left}
+  style.textContent = `#tableau{position:fixed;inset:2% 6%;overflow:auto;padding:10px 14px;background:#14101af2;color:#fff4df;border-radius:14px;font:12px/1.28 system-ui;z-index:20;text-align:left}
    #tableau table{display:inline-table;vertical-align:top;margin-right:22px;border-collapse:collapse}
    #tableau td,#tableau th{padding:0 8px 0 0;text-align:left;white-space:nowrap}
    #mesure-suivi{position:fixed;left:50%;bottom:8px;transform:translateX(-50%);z-index:21;background:#000a;color:#fff;font:12px system-ui;padding:3px 10px;border-radius:8px}`;
   document.head.append(style);
   const b = document.createElement('button'), z = document.createElement('div'), suivi = document.createElement('div');
   b.id = 'mesurer'; b.textContent = 'Mesurer'; z.id = 'tableau'; z.hidden = true; suivi.id = 'mesure-suivi'; suivi.hidden = true;
-  document.body.append(b, z, suivi);
+  MU.coulisses.append(b);   // commande des menus (feuille « Expert »)
+  document.body.append(z, suivi);
   let encours = false;
   const pre = () => MU.lieux.pre;
   /* un maillage caché par sa matière : le module remet lui-même `visible` à chaque image */

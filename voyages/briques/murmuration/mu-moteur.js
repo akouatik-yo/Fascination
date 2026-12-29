@@ -3,6 +3,12 @@
 window.MU = window.MU || {};
 MU.lieux = MU.lieux || {};
 MU.attendues = []; /* MU : les textures à envoyer avant la première image */
+/* MU : les commandes du moteur gardent leurs identifiants dans des « coulisses » jamais affichées (le <template> de la page) ;
+   les menus communs (mu-menu.js) les actionnent, et en sortent les panneaux quand on les ouvre. */
+MU.coulisses = document.createElement("div");
+MU.coulisses.append(document.getElementById("mu-coulisses").content.cloneNode(true));
+MU.$ = (s) => document.querySelector(s) || MU.coulisses.querySelector(s);
+MU.vitesseChoisie = 1;
 MU.url = (nom) => (window.MU_DONNEES && window.MU_DONNEES[nom]) || nom; /* MU */
 /* MU : décodée hors du fil (createImageBitmap), pour que l'envoi à la carte ne décode rien ; `retournee` : pour les textures en flipY.
    Si le navigateur refuse (fichier local), on retombe sur une image ordinaire : la promesse rend alors un HTMLImageElement. */
@@ -19767,7 +19773,7 @@ void main() {
   }
   var Nu = "/* MU */var muSin=" + window.muSin.toString() + ",muNappeY=" + window.muNappeY.toString() + ",muFoule=" + window.muFoule.toString() + ",nappe=" + MU.nappe.toString() + ",muF=new Float64Array(1944);" + `(()=>{var{sin:nt,cos:ot,hypot:He,max:We,min:st}=Math;function Xe(r){return{x:-22,y:r?21:43,z:-14,u:10,v:0,w:0,bank:0,phase:0,fold:0,fan:0,mode:0,stage:"Guet",next:6,serial:0,path:null}}function Ne(r,e,s,o){let n=r.fal;if(n.path)return!1;let a=++n.serial%3===0,f=He(e-n.x,s-n.y,o-n.z),i=We(1.45,f/24),d=e-n.x,p=o-n.z,M=He(d,p)||1;d/=M,p/=M;let x=e+(a?p*12:0),k=o-(a?d*12:0),C=We(1.65,s+1.1)+(a?9:0);return n.path={start:r.t,miss:a,duration:i,points:[[n.x,n.y,n.z],[n.x+n.u*i/3,n.y+n.v*i/3,n.z+n.w*i/3],[x-d*i*9,C+i*5,k-p*i*9],[x,C,k]],dx:d,dz:p},n.stage="Approche",!0}function Se(r,e,s){let o=1-e;return o*o*o*r[0][s]+3*o*o*e*r[1][s]+3*o*e*e*r[2][s]+e*e*e*r[3][s]}function Ye(r){let e=r.fal,s=r.t,o=r.sea?21:r.soie?78:43;if(e.mode===2&&!e.path&&s>=e.next&&r.air&&r.dusk<0){let f=(e.serial*727+111)%r.n;for(;r.rest[f]&&(f=(f+1)%r.n,!!f););Ne(r,r.x[f]+1.15*r.u[f],r.y[f],r.z[f]+1.15*r.w[f])}let n=e.u,a=e.w;if(e.path){let f=e.path,i=(s-f.start)/f.duration,d=Math.min(1,i),p=Se(f.points,d,0),M=Se(f.points,d,1),x=Se(f.points,d,2);if(i>0&&(e.u=(p-e.x)*30,e.v=(M-e.y)*30,e.w=(x-e.z)*30),e.x=p,e.y=M,e.z=x,e.fold+=((f.back?0:Math.min(1,i*3)*Math.min(1,(1-d)*5))-e.fold)*.28,e.fan+=((f.back?Math.max(0,1-i*2.7):Math.max(0,d*7-6))-e.fan)*.32,e.stage=f.back?i<.32?"Ressource":"Retour":f.miss&&i>.52?"Abandon":i>.31?"Piqu\\xE9":"Approche",i>=1)if(f.back)e.path=null,e.next=s+9+e.serial%5,e.stage="Guet";else{let{dx:k,dz:C}=f;e.path={start:s,back:!0,duration:3.7,points:[[p,M,x],[p+k*31,Math.max(1.3,M-.75),x+C*31],[p+k*29-C*25,o-4,x+C*29+k*25],[p+k*6-C*31,o,x+C*6+k*31]]}}}else{let f=He(e.x,e.z)||1,i=((r.soie?58:31)-f)*.68;e.u+=(-e.z*12/f+i*e.x/f-e.u)*.047,e.w+=(e.x*12/f+i*e.z/f-e.w)*.047,e.v+=((o+nt(s*.72)*2-e.y)*.9-e.v)*.05,e.x+=e.u/30,e.y+=e.v/30,e.z+=e.w/30}e.phase+=.74,e.bank+=(Math.atan((e.u*a-e.w*n)*.13)-e.bank)*.2}var de=9e3,N=1/30,he=(r,e,s)=>Math.max(e,Math.min(r,s)),{sin:D,cos:oe,sqrt:Q,floor:Me,abs:Ze}=Math,lt={coh:1,align:1,sep:1,speed:9,k:7};function Pe(r=!1){let e=()=>new Float32Array(de),s=e(),o=e(),n=e(),a=e(),f=e(),i=e(),d=e(),p=e(),M=e(),x=e(),k=e(),C=e(),P=e(),I=e(),W=e(),S=e(),T=e(),re=new Int32Array(65536),xe=new Int32Array(de),me=new Int32Array(de),_=new Int32Array(de*24),m=new Uint8Array(de),$=new Float32Array(24),l={sea:r,ids:_,count:m,legacy:!1,soie:+!r,fal:Xe(r),ax:d,ay:p,az:M,land:I,resetGrid:()=>m.fill(0),get rng(){return q},set rng(c){q=c},seed:W,x:s,y:o,z:n,u:a,v:f,w:i,phase:x,bank:k,glide:C,rest:S,alarm:P,n:0,air:0,t:0,hour:0,hold:!1,dusk:-1,tick:0,forces:[],center:[8,44,0],...lt,step:ue,add:ae,sleep:ie,auto:!0,arrival:16},q=75471;function F(){return q=Math.imul(q,1664525)+1013904223>>>0,q/4294967296}function ae(c,H,B=!1){for(let G=0;G<c&&l.n<de;G++){let u=l.n++,t,h,z;do t=2*F()-1,h=2*F()-1,z=2*F()-1;while(t*t+h*h+z*z>1);W[u]=F(),x[u]=F()*6.28,S[u]=C[u]=d[u]=p[u]=M[u]=P[u]=k[u]=m[u]=0,I[u]=Me(u%19/2)*2.1+F()*2.2;let y;if(B&&r)s[u]=t*31-10,n[u]=h*8+5*t,y=-.16+h*.3+t*.34,o[u]=.185,f[u]=0,S[u]=1,I[u]=u%26===0?1e6:1.75+1.4*t+W[u]*.68;else if(B){let w=u<4170?0:u<5400?1:2;s[u]=[-6,16,-42][w]+t*[35,20,7][w],n[u]=h*[11,6,3][w]+t*7+w*3,o[u]=[25,22,17][w]+z*[2.4,1.9,1.4][w]+h*5+t*(w===1?-6:6),y=-.45+.69*t+.22*h+w*.32,f[u]=3.5*oe(3*t+w*2)+z;l.soie&&(s[u]=8+68*t,n[u]=38*h,o[u]=muNappeY(s[u],n[u],200)+2.4*z*z*z,y=.35+.8*D(.03*s[u])+.02*n[u],f[u]=0)}else{let w=Math.max(1,Math.cbrt(c/120))*(l.soie?2.6:1);s[u]=H.x+t*6*w,o[u]=Math.max(7,H.y+z*2*w),n[u]=H.z+h*5*w,y=Math.atan2((l.sameCenter||l.center)[2]-H.z,(l.sameCenter||l.center)[0]-H.x)+.15*h,f[u]=z*2}T[u]=y,a[u]=oe(y)*l.speed,i[u]=D(y)*l.speed}l.air=l.n-l.rest.slice(0,l.n).reduce((G,u)=>G+u,0)}function ie(){l.dusk<0&&(l.dusk=l.t)}function se(c){let H=me[c],B=0,G=l.k,u=20;for(let t=-1;t<=1;t++)for(let h=-263;h<=263;h+=263)for(let z=-8191;z<=8191;z+=8191){let y=re[H+t+h+z&65535]-1;for(;y>=0;y=xe[y]){if(y===c)continue;let w=s[y]-s[c],ne=o[y]-o[c],ee=n[y]-n[c],X=w*w+ne*ne+ee*ee;if(X>=u)continue;let U=Math.min(B,G-1);for(;U&&$[U-1]>X;)$[U]=$[U-1],_[c*24+U]=_[c*24+U-1],U--;$[U]=X,_[c*24+U]=y,B<G&&B++,B===G&&(u=$[G-1])}}m[c]=B}function ue(){let c=l.t=l.tick++*N;if(l.sameFal?l.fal=structuredClone(l.sameFal):Ye(l),r){for(let t=0;t<l.n;t++)if(S[t]){let h=W[t],z=h*109+D(c*.63+h*7),y=D(3*c+h*67)>.23;c>I[t]&&l.dusk<0?(S[t]=0,a[t]=l.speed*.86,f[t]=3+2*h,i[t]=2*D(h*37)-1,d[t]=p[t]=M[t]=0,m[t]=0):(a[t]=oe(z)*(y?.52:.001),i[t]=D(z)*(y?.52:.001),f[t]=0,s[t]+=a[t]*N,n[t]+=i[t]*N,x[t]=c*(y?20:5)+h*27,k[t]=0,C[t]=1)}}l.hold||(l.hour=Math.min(1,l.hour+N/300),!r&&l.hour>.87&&ie()),l.auto&&l.n&&l.dusk<0&&c>l.arrival&&l.hour<.75&&(ae(35+Me(F()*65),{x:(F()<.5?-60:60)*(l.soie?1.9:1),y:(14+F()*17)*(l.soie?1.7:1),z:F()*25}),l.arrival=c+15+45*l.hour+F()*9),re.fill(0);for(let t=0;t<l.n;t++)if(!S[t]){let h=me[t]=Me(s[t]/2.25)+263*Me(o[t]/2.25)+8191*Me(n[t]/2.25)&65535;xe[t]=re[h]-1,re[h]=t+1}let H=0,B=0,G=0,u=0;l.soie&&muFoule(l,muF);for(let t=0;t<l.n;t++)if(!S[t]){((t+l.tick)%(l.soie?8:4)===0||l.tick===1)&&se(t);let h=0,z=0,y=0,w=0,ne=0,ee=0,X=0,U=0,be=0,we=0,le=P[t]*.95,Y=s[t],E=o[t],Z=n[t],ye=a[t],te=f[t],ke=i[t],fe=W[t];for(let b=0;b<m[t];b++){let g=_[t*24+b];if(g>=l.n||S[g])continue;let A=s[g]-Y,v=o[g]-E,j=n[g]-Z,R=A*A+v*v+j*j;if(R>22)continue;l.used&&(l.used[t*24+l.numUsed[t]++]=g);let O=he((R-.48)*.84,.045,1);if(h+=A*O,z+=v*O,y+=j*O,w+=a[g]-ye,ne+=f[g]-te,ee+=i[g]-ke,we++,!l.legacy&&R<.54){let J=a[g]-ye,ge=f[g]-te,ze=i[g]-ke,Be=he(-(A*J+v*ge+j*ze)/(.05+J*J+ge*ge+ze*ze),0,.14),Ge=A+Be*J,Ee=v+Be*ge,Re=j+Be*ze,Le=Ge*Ge+Ee*Ee+Re*Re;if(Le<.123){let Ve=Q(Le),De=41*(.351-Ve)/(Ve+.018);X-=Ge*De,U-=Ee*De,be-=Re*De}}if(R<.6){let J=Math.max(0,.66-Q(R))*19/(Q(R)+.03);X-=A*J,U-=v*J,be-=j*J}if(l.soie&&R<6.2){let J=(2.49-Q(R))*1.5;X-=A*J,U-=v*J,be-=j*J}le=Math.max(le,P[g]*.79)}let Ae=l.coh*(l.soie?1.3:4.2)/(we||1),ve=l.align*6.8/(we||1),K=Ae*h+ve*w+X*l.sep,L=Ae*z+ve*ne+U*l.sep,V=Ae*y+ve*ee+be*l.sep,ce=l.speed,je=Y+ye*1.35,Ce=Z+ke*1.35,Ue=Q(je*je+Ce*Ce),Je=l.soie?0:Math.max(0,Ue-29)*.46*ce/9;K-=Je*je/(Ue+.1),V-=Je*Ce/(Ue+.1);let Ke=D(.092*Y+.08*Z+c*.75)+.68*oe(E*.21-c*.53);if(K+=1.55*D(.15*Z+.7*c)+.85*oe(c*2+81*fe),V+=2.35*oe(.1*Y-.45*c)+D(61*fe+c*2),r?(L+=1.55*Ke+1.38*(3.25-E)-1.4*te+Math.max(0,1.3-E-te*.49)*8,K+=1.36*oe(c*1.6+Z*.11),V+=2.9*D(Y*.124-c*1.17)):l.soie?(nappe(Y,E,Z,ye,te,ke,c,fe,fe*57.31%1,muF),K+=muF[0],L+=muF[1]+.8*D(56*fe+c*3),V+=muF[2]):(L+=Ke*2.1+.8*D(56*fe+c*3)-.19*te+.14*(23-E),L+=Math.max(0,10-E-te)*2-Math.max(0,E+te-38)*1.5),l.fal.mode||l.fal.path){let b=l.fal,g=Y-b.x,A=E-b.y,v=Z-b.z,j=g*g+A*A+v*v;if(j<155&&j<100+54*fe){let R=Q(j)+.03,O=39*(1-R/12.5)/R;le=1,K+=g*O,L+=A*O+(r?9:3),V+=v*O}}for(let b of l.forces){let g=Y-b.x,A=E-b.y,v=Z-b.z,j=g*b.nx+A*b.ny+v*b.nz;g-=j*b.nx,A-=j*b.ny,v-=j*b.nz;let R=Q(g*g+A*A+v*v+.02),O=b.strength*Math.max(0,1-R/b.radius)*Math.max(0,1-Ze(j)/(b.radius*3));if(O!==0){le=1;let J=O/R;K+=g*J,L+=A*J,V+=v*J}}if(P[t]=le,L+=le*2*D(fe*36+c*2),r&&(l.dusk>=0&&c-l.dusk>t%11*.78||l.dusk<0&&c>21+t%13*.83&&I[t]<1e5&&c>I[t]+18&&le<.28)){if(K=-ye*1.35,V=-ke*1.35,L=5*(-Math.min(3,.45+E*.8)-te),E<.23){o[t]=.185,S[t]=1,I[t]=c+4.5+2*fe;continue}}else if(!r&&l.dusk>=0&&c-l.dusk>I[t]){let b=c-l.dusk-I[t],g=D(t*18.37)*26,A=9+9*D(t*7.6),v=1-Math.min(1,b/3),j=fe<.12&&b<6&&b>3,R=Math.hypot(g-Y,A-Z)>12&&b<14;if(K=v*K+4*(he((g-Y)*1.6,-ce,ce)-ye),V=v*V+4*(he((A-Z)*1.6,-ce,ce)-ke),L=5*((j?4:R?he((5-E)*.8,-6,2):-Math.min(7,1+E*.6))-te),E<1.6&&!j&&!R){S[t]=1;continue}}let at=Q(K*K+L*L+V*V),Fe=Math.min(1,(14+le*22+ce*.45)/(at+.001)),Ie=.18+fe*.13;d[t]+=(K*Fe-d[t])*Ie,p[t]+=(L*Fe-p[t])*Ie,M[t]+=(V*Fe-M[t])*Ie,H+=Y,B+=E,G+=Z,u++}l.air=u,u&&(l.center=[H/u,B/u,G/u]);for(let t=0;t<l.n;t++)if(!S[t]){let h=a[t]+N*d[t],z=f[t]+N*p[t],y=i[t]+N*M[t],w=W[t];if(t===l.subject&&l.left>0){let X=Q(a[t]*a[t]+f[t]*f[t]+i[t]*i[t]);if(X>.001){let U=Q(h*h+z*z+y*y)/X;h=a[t]*U,z=f[t]*U,y=i[t]*U}l.left--,l.held++}let ne=Q(h*h+z*z+y*y)+.001,ee=r&&(l.dusk>=0||c>Math.max(21+t%13*.83,I[t]+18)&&P[t]<.28)||!r&&l.dusk>=0&&c-l.dusk>I[t]?1:1+.105*(l.speed*(.97+w*.06+P[t]*.16)/ne-1);a[t]=h*ee,f[t]=z*ee,i[t]=y*ee,s[t]+=N*a[t],o[t]=Math.max(r?.221:1.3,o[t]+N*f[t]),n[t]+=N*i[t],r&&o[t]<=.23&&f[t]<0&&c<I[t]+18&&l.dusk<0&&(f[t]=.72),k[t]+=(he((y*d[t]-h*M[t])/ne*(r?.175:.105)+P[t]*.83*D(5*c+.14*s[t]),-1.23,1.23)-k[t])*.21,x[t]+=N*((r?68:39)+13*w+P[t]*10),C[t]+=(+(D(c*2.2+123*w)>(r?.97:.78)&&z<2&&P[t]<.3)-C[t])*.32}for(let t of l.forces)t.end&&(t.strength*=.918,t.x+=t.dx*N,t.y+=t.dy*N,t.z+=t.dz*N);l.forces=l.forces.filter(t=>Ze(t.strength)>.3)}return r&&(l.auto=!1,l.speed=11,l.center=[-10,3,0]),ae(r?2600:5600,null,!0),l}var pe="x y z u v w phase bank glide alarm rest seed land ax ay az".split(" "),Oe="legacy soie n air t tick hour dusk hold auto arrival rng coh align sep speed k".split(" ");function Qe(r,e={}){let s=r.n;(!e.a||e.a.length<s*pe.length)&&(e.a=new Float32Array(pe.length*Math.ceil(s/500)*500));for(let n=0;n<pe.length;n++)e.a.set(r[pe[n]].subarray(0,s),n*s);for(let n of Oe)e[n]=r[n];let o=s;for(let n=0;n<s;n++)o+=r.count[n];(!e.links||e.links.length<o)&&(e.links=new Uint16Array(Math.ceil(o/1024)*1024));for(let n=0,a=0;n<s;n++){let f=e.links[a++]=r.count[n];for(let i=0;i<f;i++)e.links[a++]=r.ids[24*n+i]}return e.fal=structuredClone(r.fal),e.center=r.center.slice(),e.forces=structuredClone(r.forces),e}function Te(r,e,s){s=Math.max(0,Math.min(e.length-1,s));let o=e[Math.floor(s)],n=e[Math.ceil(s)],a=s%1;o.n!==n.n&&(o=a<.5?o:n,n=o,a=0);let f=o.n,i=a>.5?n:o;for(let d of Oe)r[d]=i[d];r.t=o.t+(n.t-o.t)*a;for(let d=0;d<pe.length;d++){let p=pe[d],M=r[p],x=d*f;if(!a||p==="rest"||p==="land"||p==="seed")M.set(i.a.subarray(x,x+f));else for(let k=0;k<f;k++)M[k]=o.a[x+k]+(n.a[x+k]-o.a[x+k])*a}r.center=o.center.map((d,p)=>d+(n.center[p]-d)*a),r.fal=structuredClone(i.fal);for(let d of["x","y","z","u","v","w","bank","phase","fold","fan"])r.fal[d]=o.fal[d]+(n.fal[d]-o.fal[d])*a;r.forces=structuredClone(i.forces),r.resetGrid();for(let d=0,p=0;d<f;d++){let M=r.count[d]=i.links[p++];for(let x=0;x<M;x++)r.ids[24*d+x]=i.links[p++]}}function _e(r,e){e===90&&(r.fal.mode=1,Ne(r,29,2.4,-10)),r.step()}function ft(r){return{state:Qe(r),sea:r.sea,ids:r.ids.slice(0,24*r.n),count:r.count.slice(0,r.n),legacy:r.legacy}}function $e(r){let e=Pe(r.sea);return Te(e,[r.state],0),e.ids.set(r.ids),e.count.set(r.count),e.legacy=r.legacy,e.used=new Uint16Array(24*9e3),e.numUsed=new Uint8Array(9e3),e}function tt(r){let e=Pe(r===2);for(let a=0;a<[68,133,126][r];a++)r===2?_e(e,a):e.step();let s=-1/0,o=0,n=new Uint16Array(e.n);for(let a=0;a<e.n;a++)for(let f=0;f<e.count[a];f++)n[e.ids[a*24+f]]++;for(let a=0;a<e.n;a++)if(!e.rest[a]){let f=Math.hypot(e.x[a]-e.center[0],e.y[a]-e.center[1],e.z[a]-e.center[2]),i=Math.abs(e.bank[a]),d=Math.hypot(e.x[a]-e.fal.x,e.y[a]-e.fal.y,e.z[a]-e.fal.z),p=0;for(let x=0;x<e.count[a];x++){let k=e.ids[a*24+x];p+=Math.hypot(e.x[a]-e.x[k],e.y[a]-e.y[k],e.z[a]-e.z[k])}let M=[f+i*4-n[a]*.32,-p*4+i*8+n[a]*.45,-d+i*3+n[a]*.32][r];M>s&&(s=M,o=a)}return{start:ft(e),id:o}}var it="x y z u v w phase bank glide rest".split(" ");function qe(r){let e=r.n,s=new Float32Array(e*10);for(let o=0;o<10;o++)s.set(r[it[o]].subarray(0,e),o*e);return{a:s,n:e,t:r.t,air:r.air,center:r.center.slice(),fal:structuredClone(r.fal),hour:r.hour,dusk:r.dusk}}function et(r,e){return Array.from(r.used.subarray(24*e,24*e+r.numUsed[e]))}function rt(r,e,s,o=()=>{}){let n=$e(r),a=$e(r);a.subject=e,a.left=s,a.held=0;let f=n.n,i=Math.min(180,Math.floor(74e4/f)),d=new Array(9e3),p=new Uint8Array(9e3),M=[],x=0,k=0,C=0,P=0,I=!0,W=-1,S=0;for(let T=0;T<=i;T++){if(T){if(n.numUsed.fill(0),a.numUsed.fill(0),a.sameCenter=n.center.slice(),n.step(),a.sameFal=n.fal,a.step(),n.n!==a.n)throw Error("Effectifs incompatibles");I&&=n.fal.x===a.fal.x&&n.fal.y===a.fal.y&&n.fal.z===a.fal.z}let re=n.n,xe=new Float32Array(re),me=new Float32Array(re),_=[];for(let m=0;m<re;m++){C++;let $=n.x[m]-a.x[m],l=n.y[m]-a.y[m],q=n.z[m]-a.z[m],F=n.u[m],ae=n.v[m],ie=n.w[m],se=a.u[m],ue=a.v[m],c=a.w[m];if(!s&&n.phase[m]!==a.phase[m]&&S++,!$&&!l&&!q&&F===se&&ae===ue&&ie===c)continue;let H=Math.sqrt($*$+l*l+q*q),B=Math.atan2(Math.hypot(ae*c-ie*ue,ie*se-F*c,F*ue-ae*se),F*se+ae*ue+ie*c)*180/Math.PI;if(xe[m]=H,me[m]=B,x=Math.max(x,H),k=Math.max(k,B),W<0&&(W=T),!d[m]){let G=et(n,m),u=et(a,m),t=[...new Set(G.concat(u))].filter(h=>p[h]);d[m]={t:T,left:G,right:u,prior:t,dist:H,deg:B},_.push(m)}}for(let m of _)p[m]=1;P+=_.length,M.push({A:qe(n),B:qe(a),diff:xe,angle:me}),T%9===0&&o(T/i)}return{history:M,steps:i,first:d,id:e,delay:s,checks:C,maxD:x,maxR:k,phaseError:S,changed:P,sameHawk:I,held:a.held,firstStep:W,sea:n.sea}}self.onmessage=({data:r})=>{try{let{start:e,id:s,delay:o,which:n}=r;e||({start:e,id:s}=tt(n));let a=rt(e,s,o,i=>postMessage({p:i})),f=a.history.flatMap(i=>[i.A.a.buffer,i.B.a.buffer,i.diff.buffer,i.angle.buffer]);postMessage({result:a,start:e},f)}catch(e){postMessage({error:e.message})}};})();
 `;
-  var Se = (n) => document.querySelector(n),
+  var Se = (n) => MU.$(n) /* MU */,
     hc = G,
     zn = (n) => Math.round((n * 1e3) / 30) + " ms";
   function Fu(n, e) {
@@ -20221,14 +20227,7 @@ void main() {
           }));
       }));
     function D(Q) {
-      if (O.hidden) {
-        n.wake();
-        return;
-      }
-      if (!k.hidden || !ne.hidden) {
-        he();
-        return;
-      }
+      /* MU : un toucher sur la scène ne referme aucune feuille */
       let se = Q.clientX,
         ae = Q.clientY;
       if (A === "select") {
@@ -21601,7 +21600,7 @@ THE SOFTWARE.
       return;
     }
     (vt.state !== "running" && vt.resume(), (muFin = 0), kr.gain.setTargetAtTime(0.85, s, 0.12));
-    let a = +document.querySelector("#music").value,
+    let a = +MU.$("#music").value /* MU */,
       o = [0, 0, 0, 0, 0, 0],
       l = [0, 0, 0, 0, 0, 0];
     for (let m = 0; m < n.n; m++)
@@ -21639,7 +21638,7 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 `;
-  var re = (n) => document.querySelector(n),
+  var re = (n) => MU.$(n) /* MU */,
     wt = G,
     nr = new Sa(),
     Qe = new Kt(36, 1, 0.025, 600),
@@ -21856,19 +21855,8 @@ THE SOFTWARE.
       Ut.down(n);
       return;
     }
-    if (!sn.hidden) {
-      sn.hidden = !0;
-      return;
-    }
     if (pn) return;
-    if (Qt.hidden) {
-      Ln();
-      return;
-    }
-    if ((Gn && (Qr = !1), Ln(), !zt.hidden)) {
-      zt.hidden = !0;
-      return;
-    }
+    Gn && (Qr = !1) /* MU */;
     hi.setPointerCapture(n.pointerId);
     let e = n.clientX,
       t = n.clientY,
@@ -22010,17 +21998,9 @@ THE SOFTWARE.
   function mn() {
     ((ze = -1), (Mn = Ot = 0), ($e = 1), (Ct = "Trou\xE9e"), Wn());
   }
-  function lf() {
-    ((Qt.hidden = !0), be.clearRect(0, 0, tt, ot), Ut.resize(), (re("#restore").hidden = !0));
-  }
-  function Ln() {
-    (clearTimeout(Qu),
-      Qt.hidden
-        ? ((Qt.hidden = !1), Ut.resize(), Ln())
-        : (Qu = setTimeout(() => {
-            !Ut.active && !Rt && !pn && !Xt && zt.hidden && sn.hidden && !St && !Zr && ze < 0 && !kn.size ? lf() : Qt.hidden || Ln();
-          }, 17e3)));
-  }
+  /* MU : l'ancienne interface n'existe plus, rien à effacer ni à réveiller */
+  function lf() {}
+  function Ln() {}
   re("#restore").onclick = () => {
     ((Qt.hidden = !1), (re("#restore").hidden = !0), Ln());
   };
@@ -22063,7 +22043,6 @@ ${Gu}</pre></details>`;
     if (muLieu) return; /* MU */
     (re("#coast").classList.toggle("on", N.sea),
       re("#reeds").classList.toggle("on", !N.sea),
-      (re("small").textContent = N.sea ? "Mar\xE9e basse \xB7 L\u2019estran" : "Novembre \xB7 Le marais"),
       (re("#hunt").textContent = ["Faucon", "Cibler", "Chasse"][N.fal.mode]),
       re("#hunt").classList.toggle("on", !!N.fal.mode),
       (re("#sleep").textContent = N.sea ? "Retour au sol" : "Au dortoir !"),
@@ -22696,8 +22675,8 @@ ${Gu}</pre></details>`;
       (Ut.render(e), Na++ % 3 === 0 && dc(N, Qe, !1), requestAnimationFrame(Ec));
       return;
     }
-    if ((qv(), !St && !pn)) for (Dt += e * (Rs ? 0.2 : 1) * (MU.ralenti || 1) /* MU : le ralenti du faucon */; Dt >= Bt && !Rt; ) (N.step(), (Dt -= Bt), Hv());
-    (Rt && tr && Hn((Vn + e * 3) % (_t.frames.length - 1)), muApres(e) /* MU */, rf(e));
+    if ((qv(), !St && !pn)) for (Dt += e * (Rs ? 0.2 : MU.vitesseChoisie) * (MU.ralenti || 1) /* MU : le ralenti du faucon */; Dt >= Bt && !Rt; ) (N.step(), (Dt -= Bt), Hv());
+    (Rt && tr && Hn((Vn + e * 3 * (Rs ? 0.2 : MU.vitesseChoisie)) % (_t.frames.length - 1)), muApres(e) /* MU */, rf(e));
     let t = St ? [N.sea, N.t, N.tick, N.n, N.hour, ze, N.fal.mode, tt, ot, $e, Qe.zoom, ...ct, ...Mt].join("/") : null;
     ((!St || t !== Jr || n - Fa > 750) && Kr(), (Jr = t), $v(n));
   }
@@ -22890,7 +22869,7 @@ ${Gu}</pre></details>`;
         N.sea !== (nom === "plage") && bc(nom === "plage");
       } else {
         (Is && (Ii(), rr(0)), (sn.hidden = zt.hidden = !0), kn.clear(), N.forces.forEach((f) => (f.end = !0)), be.clearRect(0, 0, tt, ot));
-        ((muNom = nom), (muLieu = MU.lieux[nom]), document.body.classList.add("ailleurs"), (Qt.hidden = !1), (re("small").textContent = muLieu.titre || nom), (muT = 0), muLieu.entrer?.());
+        ((muNom = nom), (muLieu = MU.lieux[nom]), document.body.classList.add("ailleurs"), (Qt.hidden = !1), (muT = 0), muLieu.entrer?.());
       }
       (muRegler(), muBoutons(), Ln(), MU.dire("lieu", { nom }));
       return muNom;
@@ -22934,6 +22913,22 @@ ${Gu}</pre></details>`;
     },
     outils: (oui) => (oui ? Ln() : lf()),
   });
+  /* MU : pour les menus communs (mu-menu.js) et les profils */
+  MU.etat = () => ({ pause: St, lent: Rs, outil: Ct, suivi: ze, faucon: N.fal.mode, prise: Xt, prepare: pn, musee: Rt, joue: tr, verrou: Yr, orbite: Sc, approche: Ha, os: Wr,
+    neon: Is, spectacle: Gn, trainees: Ba, rive: Zr, mer: !!N.sea, labo: Ut.active, instant: Vn, film: Rt && _t ? _t.frames.length - 1 : 0, demo: !!_t?.demo, prisegardee: !!_t });
+  MU.zoomer = (f) => ($e = ft($e * f, 0.55, 9));
+  MU.neon = (oui) => (Ii(), rr(oui ? (N.sea ? 1 : 2) : 0));
+  /* l'image à l'écran, peinte à l'instant (le canevas 3D ne se garde pas d'une image à l'autre) */
+  MU.photo = () => {
+    Ut.active ? Ut.render(0) : muLieu ? muLieu.rendre?.(Ci) : Kr();
+    const c = document.createElement("canvas"), x = c.getContext("2d");
+    ((c.width = hi.width), (c.height = hi.height), (x.fillStyle = "#000"), x.fillRect(0, 0, c.width, c.height));
+    for (const id of ["#scene", "#ink", "#hud"]) {
+      const v = document.querySelector(id);
+      v && !v.hidden && v.width && x.drawImage(v, 0, 0, c.width, c.height);
+    }
+    return c;
+  };
   Object.defineProperties(MU, {
     suivi: { get: () => ze },
     temps: { get: () => (muLieu ? muT : N.t + Dt) },
@@ -22942,12 +22937,13 @@ ${Gu}</pre></details>`;
     hauteur: { get: () => ot },
   });
   function muPas(e) {
-    ((muT += e), muLieu.pas?.(e, muT), muLieu && muLieu.rendre?.(Ci), Na++ % 6 === 0 && dc(N, Qe, !1));
+    const v = St ? 0 : Math.min(2, Rs ? 0.2 : MU.vitesseChoisie); /* MU : pause et vitesse des menus */
+    if (v > 0) for (let k = v > 1 ? v : 1, d = v > 1 ? e : e * v; k > 0; k--) ((muT += d), muLieu.pas?.(d, muT));
+    (muLieu && muLieu.rendre?.(Ci), Na++ % 6 === 0 && dc(N, Qe, !1));
   }
   const muDoigt = (type, n) => {
     if (!muLieu) return (type === "bas" && MU.dire("main", { x: n.clientX, y: n.clientY }), !1);
     if (type === "bas") {
-      if ((Qt.hidden && Ln(), !zt.hidden)) return ((zt.hidden = !0), !0);
       (hi.setPointerCapture?.(n.pointerId), muDoigts.add(n.pointerId), Ln());
     } else if (!muDoigts.has(n.pointerId)) return !0;
     type === "haut" && muDoigts.delete(n.pointerId);

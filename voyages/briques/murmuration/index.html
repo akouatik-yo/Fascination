@@ -1,10 +1,15 @@
 <!doctype html><html lang="fr">
 <head><meta charset=utf-8><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><title>La Murmuration</title>
 <link rel="stylesheet" href="murmuration.css">
+<link rel="stylesheet" href="../menu/menu.css"><link rel="stylesheet" href="../menu/mn-plan.css">
 </head>
 <body><canvas id="scene"></canvas><canvas id="ink" hidden></canvas><canvas id="hud"></canvas>
-<div id="ui"><header><small>Novembre · Le marais</small><h1>La Murmuration</h1></header><div id="top"></div><nav id="places"><button id="reeds">Marais</button><button id="coast">Plage</button></nav>
+<div id="ui"><div id="divider" hidden><b>A</b><b>B</b></div><div id="labhead"><small>La plume qui a changé le ciel</small><div id="labinfo"></div><progress id="progress" max="1" hidden></progress></div><div id="badge" hidden></div></div>
+<!-- Les commandes du moteur, avec leurs identifiants : jamais affichées telles quelles. mu-menu.js les actionne et sort les panneaux dans les feuilles. -->
+<template id="mu-coulisses">
+<div id="top"></div><footer></footer><button id="restore" hidden></button><nav id="places"><button id="reeds">Marais</button><button id="coast">Plage</button></nav>
 <section id="live"><button id="hunt">Faucon</button><button id="take">● Prise</button><button id="museum">Musée</button><button id="window">Entre deux ailes</button></section>
+<button id="quill">La plume</button><button id="lights">Néon</button>
 <section id="film" hidden>
 <div class="row"><button id="play">▶</button><button id="back">−</button><input id="scrub" aria-label="Temps du passage" type="range" min="0" step=".005"><button id="next">+</button><span id="stamp"></span></div>
 <div class="rail">
@@ -13,9 +18,8 @@
 <div class="rail">
 <button id="move">Déplacer</button><button id="orbit">Orbite</button><button id="focus">Approcher</button><button id="png">Triptyque</button><select id="interval" aria-label="Intervalle du triptyque"><option value=".01667">17 ms</option><option selected value=".03333">33 ms</option><option value=".06667">67 ms</option><option value=".12">120 ms</option><option value=".25">250 ms</option><option value=".5">500 ms</option></select><button id="branch">Reprendre ici</button><button id="exit">Direct</button>
 </div></section>
-<div id="skyModes"><button id="quill">La plume</button><button id="lights">Néon</button></div>
-<aside id="stage" hidden>
-<button class="close" id="stageClose">×</button><small>Fascinations</small><h2>Le ballet de néon</h2>
+<aside id="stage" class="mu-panneau" hidden>
+<button id="stageClose" hidden></button><h3>Le ballet de néon</h3>
 <button id="natural">Naturel</button><button id="lit">Néon libre</button><button id="trail">Traînées</button>
 <label>Intensité<input type="range" id="light" min=".15" max="1.25" step=".05" value=".72"></label>
 <label>Persistance<input type="range" id="life" min=".15" max="1.5" step=".05" value=".95"></label>
@@ -26,8 +30,6 @@
 <details open><summary>Écoute · active le haut-parleur</summary><label>Musique<input id="music" type="range" min="0" max="1" value=".46" step=".01"></label></details>
 </aside>
 <section id="lab" hidden>
-<div id="labhead"><small>La plume qui a changé le ciel</small><div id="labinfo"></div></div>
-<div id="divider" hidden><b>A</b><b>B</b></div>
 <div id="desk">
 <div class="rail" id="choices"><button id="here">Mon instant</button><button id="edge">Bordure</button><button id="bend">Coude dense</button><button id="stoop">Piqué</button><button id="gift">✦ Surprise</button><button id="retreat">Retour</button></div>
 <div class="row" id="tuning"><label for="lag">Hésitation</label><input id="lag" type="range" min="0" max="15" step="1" value="9"><span id="lagVal">300 ms</span><button id="zero">Témoin</button><button id="compute">Calculer</button></div>
@@ -35,9 +37,8 @@
 <div class="row"><button id="run">Lecture</button><button id="goBack">−</button><input id="clock" aria-label="Temps des deux vols" type="range" min="0" step="1"><button id="goNext">+</button><span id="moment"></span></div>
 <div class="rail"><button id="split">Volet A / B</button><button id="print">Estampe</button><button id="first">Premier écart</button><button id="follow">Suivre</button><button id="source">Origine</button><button id="inspect">Enquête</button><button id="adjust">Réglages</button><button id="saveInk">PNG</button><button id="quit">Retour</button></div>
 </div>
-<progress id="progress" max="1" hidden></progress>
 </div>
-<aside id="options" hidden><button class="close">×</button><h2>Deux trajectoires</h2>
+<aside id="options" class="mu-panneau" hidden>
 <label>Écart de position <output></output><input type="range" id="mm" min="1" max="500" step="1" value="20"></label>
 <label>Écart de direction <output></output><input type="range" id="deg" min=".05" max="12" step=".05" value="1.5"></label>
 <label>Temps de pose <output></output><input type="range" id="exposure" min="3" max="180" value="180"></label>
@@ -47,11 +48,17 @@
 <button id="centerInk">Recentrer</button><button id="another">Autre délai ou essai</button>
 <p>Un seul seuil franchi suffit. Le volet se déplace par sa ligne. Glisse ailleurs pour tourner. Sur la feuille, touche un fil pour remonter au vol. Deux doigts déplacent le cadre. Le cadrage reste fixe lors de la lecture.</p>
 </aside>
-<aside id="facts" hidden><button class="close">×</button><h2>Qui a remarqué quoi ?</h2><div id="ledger"></div><button id="nextHit">Autre passage</button><button id="jump">Voir dans le vol</button><button id="witness">Premier voisin</button><button id="evidence">Exporter les mesures</button></aside>
+<aside id="facts" class="mu-panneau" hidden><div id="ledger"></div><button id="nextHit">Autre passage</button><button id="jump">Voir dans le vol</button><button id="witness">Premier voisin</button><button id="evidence">Exporter les mesures</button></aside>
 </section>
-<footer></footer><div id="badge" hidden></div><aside id="settings" hidden></aside></div><button id="restore" hidden>◉</button>
+<div id="settings" class="mu-panneau" hidden></div>
+</template>
 <!--SCRIPTS-->
 <script src="../qualite/qualite.js"></script>
+<script src="../socle/exporter.js"></script>
+<script src="../menu/mn-icones.js"></script>
+<script src="../menu/menu.js"></script>
+<script src="../menu/mn-plan.js"></script>
+<script src="../menu/plan/murmuration.js"></script>
 <script src="mu-soie.js"></script>
 <script src="mu-moteur.js"></script>
 <script src="mu-etourneau.js"></script>
@@ -62,5 +69,6 @@
 <script src="mu-vol.js"></script>
 <script src="mu-journee.js"></script>
 <script src="mu-faucon.js"></script>
+<script src="mu-menu.js"></script>
 <!--/SCRIPTS-->
 </body></html>

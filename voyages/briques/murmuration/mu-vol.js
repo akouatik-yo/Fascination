@@ -67,17 +67,12 @@
     b.id = id; b.textContent = texte; b.onclick = f; ou.append(b);
     return b;
   }
-  const style = document.createElement('style');
-  style.textContent = `#volbarre{position:fixed;left:0;right:0;bottom:max(16px,env(safe-area-inset-bottom));display:none;justify-content:center;gap:10px;z-index:6}
-   body.vol #volbarre{display:flex} body.vol #ui,body.vol footer,body.vol #hud + #restore{visibility:hidden}
-   #voler,#journee{background:#4a2233d9;border-color:#ffd9a066} body.ailleurs #voler,body.coast #voler{display:none}`;
-  document.head.append(style);
   const barre = document.createElement('div');
   barre.id = 'volbarre';
-  document.body.append(barre);
+  MU.coulisses.append(barre);   // commandes des menus (mu-menu.js)
   bouton('vol-rive', 'Rive', barre, () => sortir());
   const bStable = bouton('vol-stable', 'Horizon stable', barre, () => { horizonStable = !horizonStable; bStable.classList.toggle('on', horizonStable); });
-  const live = document.getElementById('live');
+  const live = MU.$('#live');
   const bVoler = bouton('voler', 'Voler avec eux', live, () => entrer());
 
   function entrer(opt) {
@@ -223,12 +218,12 @@
 
   MU.apresPas((dt) => {
     dt = Math.min(0.05, dt);
-    bVoler.style.display = MU.lieu === 'marais' ? '' : 'none';
+    if (MU.etat().pause) dt = 0;
     if (V) { if (MU.lieu !== 'marais') sortir(); else voler(dt); }
     else if (roulis) { roulis *= Math.exp(-dt / 0.4); if (Math.abs(roulis) < 0.002) roulis = 0; }
     MU.roulis = roulis;
     if (S) { if (MU.lieu !== 'marais') finSurvol(); else passer(dt); }
-    else if (!V && MU.lieu === 'marais' && MU.suivi < 0 && !document.body.classList.contains('spectacle') && MU.nuee().dusk < 0 && document.getElementById('film').hidden && document.getElementById('lab').hidden && document.getElementById('stage').hidden) {
+    else if (!V && MU.lieu === 'marais' && MU.suivi < 0 && !document.body.classList.contains('spectacle') && MU.nuee().dusk < 0 && !MU.etat().musee && !MU.etat().labo && !MU.etat().pause && !document.querySelector('.mn-feuille')) {
       if ((attente -= dt) < 0) { attente = 20; survol(); }
     }
   });
@@ -236,6 +231,7 @@
 
   /* le doigt oriente doucement ; le moteur le reçoit aussi (la troupe s'écarte un peu). Un toucher interrompt le survol. */
   addEventListener('pointerdown', (e) => {
+    if (e.target.closest && e.target.closest('.mn')) return;
     if (e.target.tagName !== 'CANVAS' && V) return;
     finSurvol(); attente = Math.max(attente, 30);
     if (V && !V.montre) { doigt.id = e.pointerId; doigt.ox = e.clientX - doigt.x * innerWidth / 0.9; doigt.oy = e.clientY - doigt.y * innerHeight / 0.45; }
@@ -247,5 +243,5 @@
   }, true);
   for (const n of ['pointerup', 'pointercancel']) addEventListener(n, (e) => { if (e.pointerId === doigt.id) doigt.id = null; }, true);
 
-  window.MUVol = { entrer, sortir, survol, finSurvol, get actif() { return !!V; }, etat: () => ({ V, S, roulis }) };
+  window.MUVol = { entrer, sortir, survol, finSurvol, get actif() { return !!V; }, get stable() { return horizonStable; }, set stable(v) { horizonStable = !!v; }, etat: () => ({ V, S, roulis }) };
 })();

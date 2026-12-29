@@ -758,6 +758,15 @@ function creerMoteur(c, t, A) {
       seek: nt,
       // la scène courante (page d'essai : bouton Mesurer)
       scene: () => g?.ctrl,
+      // les boutons de zoom et la manette : les mêmes gestes que les doigts
+      pince(d, p) {
+        g.ctrl.onPinch(d, p);
+        h();
+      },
+      glisse(dx, dy) {
+        g.ctrl.onDrag(dx, dy);
+        h();
+      },
       // le retour d'Android, un cran à la fois : la scène dit si elle a reculé
       reculer: () => (!O && !!g.ctrl.reculer?.() && ((T = 0), true)),
       play() {

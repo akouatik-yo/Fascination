@@ -49,7 +49,13 @@ export const SCRIPTS = [
   'asteria-scene-fabrique.js',
   'asteria-son.js',
   'asteria-moteur.js',
+  '../menu/mn-icones.js',
+  '../menu/menu.js',
+  '../menu/mn-plan.js',
+  '../menu/plan/asteria.js',
+  '../manette/manette.js',
   'asteria-interface.js',
+  'asteria-menu.js',
 ];
 // chargées après l'ouverture, une par une (l'assembleur de l'application les copie aussi)
 export const DONNEES = readdirSync(ICI).filter((f) => /^asteria-(globe|roches|geantes|fabrique|confins|missions)-donnees.*\.js$/.test(f));
@@ -57,6 +63,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   let page = lire('index.html');
   page = page.replace(/<link rel="stylesheet" href="\.\.\/socle\/polices.css" \/>/, () => '<style>\n' + cssInline().replace(/\/\*[^]*?\*\//g, '') + '\n</style>');
   page = page.replace(/<link rel="stylesheet" href="asteria.css" \/>/, () => '<style>\n' + lire('asteria.css') + '\n</style>');
+  page = page.replace(/<link rel="stylesheet" href="(\.\.\/(?:menu|manette)\/[\w-]+\.css)" \/>/g, (_, f) => '<style>\n' + lire(f) + '\n</style>');
   const option = (nom) => process.argv.find((a) => a.startsWith(nom + '='))?.slice(nom.length + 1);
   const essai = process.argv.includes('--essai');
   if (essai && !option('--sortie')) { console.error('✗ --essai demande aussi --sortie=<fichier.html>, hors du dépôt'); process.exit(1); }

@@ -1,12 +1,9 @@
-/* Astéria — l'interface : en-tête, cadre et cadrans animés, console, atlas, itinéraire, instruments, carnet.
+/* Astéria — la vue : cadre peint et cadrans, titre du lieu, repères des astres ; les panneaux Instruments, l'aide et les
+   sources, que asteria-menu.js place dans les menus communs (boutons, plan, temps : brique ../menu).
    Réécrite sans React ni Tailwind : un petit moteur d'interface (h, rendre) compare l'arbre décrit à chaque mise à jour
    avec le précédent et ne touche qu'aux nœuds qui changent, comme le faisait la bibliothèque du module reçu.
-   Une seule interface : une seule commande par destination (la boussole = l'atlas, l'astrolabe = l'itinéraire, le
-   bouton Instruments = les réglages de la scène, le livre = le carnet : Réglages, Aide, Sources), des classes de sens
-   (puce, ligne, réglage, curseur, cadran…) à la place des classes utilitaires.
-   État (objet `etat`, en bas) : sortie (état du moteur, au plus 8 fois par seconde), panneau ("atlas", "instruments",
-   "carnet"), contemplation, atlas (onglet), carnet (onglet), pleinEcran, sansWebgl, reprise (instant du voyage à
-   reprendre), reglages (mémorisés en local), largeur et hauteur de la fenêtre.
+   État (objet `etat`, en bas) : sortie (état du moteur, au plus 8 fois par seconde), contemplation (interface cachée),
+   sansWebgl, reprise (instant du voyage à reprendre), reglages (mémorisés en local), largeur et hauteur de la fenêtre.
    Le cadre : choisirCadre() prend l'image du catalogue CADRES (asteria-images-cadre.js) dont le format est le plus
    proche de l'écran (12 % près), sinon le cadre léger dessiné en CSS : jamais d'étirement notable. */
 // ── petit moteur d'interface (écrit pour Voyages, remplace React)
@@ -1147,15 +1144,6 @@ function CourbeRotation({ courbe }) {
     ],
   });
 }
-function BoutonIcone({ label: c, click: t, children: A, active: n = false }) {
-  return h("button", {
-    className: "icone " + (n ? "on" : ""),
-    "aria-label": c,
-    title: c,
-    onClick: t,
-    children: A,
-  });
-}
 function PanneauInstruments({ s: c, api: t }) {
   const A = c.telemetry,
     n = A.alt,
@@ -1277,27 +1265,6 @@ function PanneauInstruments({ s: c, api: t }) {
     ],
   });
 }
-function LogoAsteria() {
-  return h("svg", {
-    viewBox: "0 0 64 64",
-    width: "52",
-    height: "52",
-    fill: "none",
-    stroke: "currentColor",
-    "aria-hidden": "true",
-    children: [
-      h("circle", { cx: "32", cy: "32", r: "20", strokeDasharray: "84 6 30 6" }),
-      h("ellipse", { cx: "32", cy: "32", rx: "31", ry: "9", transform: "rotate(-36 32 32)" }),
-      h("path", {
-        fill: "currentColor",
-        stroke: "none",
-        d: "M32 6L35 28 49 32 35 35 32 55 29 35 16 32 29 29Z",
-      }),
-      h("circle", { cx: "50", cy: "12", r: "2", fill: "currentColor" }),
-    ],
-  });
-}
-
 // ── le cadre : l'image dont le format est le plus proche de l'écran (à 12 % près), sinon le cadre léger dessiné en CSS.
 // Jamais d'étirement notable : un cadre qui ne convient pas est remplacé, pas déformé.
 function choisirCadre(l, hh) {
@@ -1327,28 +1294,10 @@ function reperesCadre(cadre, l, hh) {
   return { bas: 78, scene: 78, haut: 28, cote: 22 };
 }
 
-// Photo de la scène seule (sans l'interface), enregistrée par le socle (SOCLE.exporter)
-function photographier(moteur, id) {
-  const c = moteur && moteur.photo && moteur.photo();
-  if (!c) return;
-  const d = new Date(),
-    z = (n) => String(n).padStart(2, "0"),
-    nom = `voyages-asteria-${id}-${d.getFullYear()}-${z(d.getMonth() + 1)}-${z(d.getDate())}-${z(d.getHours())}h${z(d.getMinutes())}.png`;
-  c.toBlob((b) => {
-    if (b && window.SOCLE && SOCLE.exporter) SOCLE.exporter(b, nom, "image/png");
-  }, "image/png");
-}
-
-// ── la console
 function Console() {
   const sortie = etat.sortie,
-    panneau = etat.panneau,
     contemplation = etat.contemplation,
-    atlas = etat.atlas,
-    pleinEcran = etat.pleinEcran,
-    reprise = etat.reprise,
     moteur = etat.moteur,
-    reglages = etat.reglages,
     id = sortie?.id || "solar",
     dest = destination(id),
     rang = DESTINATIONS.indexOf(dest) >= 0 ? DESTINATIONS.indexOf(dest) : DESTINATIONS.findIndex((x) => x.id === dest.parent),
@@ -1357,51 +1306,17 @@ function Console() {
     escale = escaleA(sortie?.time || 0),
     L = etat.largeur,
     HH = etat.hauteur,
-    cadre = choisirCadre(L, HH),
-    rep = reperesCadre(cadre, L, HH);
-  const ouvrir = (nom) => {
-    if (nom === "atlas") changer("atlas")(voyage ? 5 : dest.group);
-    changer("panneau")(panneau === nom ? "" : nom);
-  };
-  const fermer = () => changer("panneau")("");
-  const borneEscale = (v) => Math.max(0, Math.min(ITINERAIRE.length - 1, v));
-  function pas(d) {
-    fermer();
-    voyage
-      ? (moteur.seek(DEBUTS_ESCALES[borneEscale(escale + d)]), sortie.playing || moteur.play())
-      : moteur.go(DESTINATIONS[(rang + d + DESTINATIONS.length) % DESTINATIONS.length].id);
-  }
-  function aller(cible) {
-    fermer();
-    atlas === 5
-      ? (sortie.playing || moteur.play(), moteur.seek(DEBUTS_ESCALES[ITINERAIRE.indexOf(cible)]))
-      : (voyage && changer("reprise")(sortie.time), moteur.go(cible));
-  }
-  function contempler() {
-    changer("contemplation")(!contemplation);
-    fermer();
-  }
-  function regler(cle, valeur) {
-    etat.reglages = { ...etat.reglages, [cle]: valeur };
-    ecrireReglages(etat.reglages);
-    if (cle === "mode") moteur.quality(valeur);
-    if (cle === "eclats") moteur.eclats(valeur);
-    if (cle === "reduit") moteur.mouvementReduit(valeur);
-    if (cle === "luminosite") moteur.exposer(valeur);
-    redessiner();
-  }
-  // raccourcis clavier (Échap, Z, flèches, Espace), actifs une fois le moteur créé
-  etat.clavier = null;
-  if (moteur) {
-    etat.clavier = (Z) => {
-      ["INPUT", "SELECT"].includes(Z.target.tagName) ||
-        (Z.key === "Escape" && (fermer(), changer("contemplation")(false)),
-        Z.key.toLowerCase() === "z" && contempler(),
-        Z.key === "ArrowRight" && pas(1),
-        Z.key === "ArrowLeft" && pas(-1),
-        Z.code === "Space" && Z.target.tagName !== "BUTTON" && (Z.preventDefault(), moteur.play()));
-    };
-  }
+    // téléphone couché, ou cadre ôté dans les réglages : la scène prend tout l'écran
+    nu = HH < 500 || etat.reglages.cadre === false,
+    cadre = nu ? null : choisirCadre(L, HH),
+    rep = nu ? { bas: 0, scene: 0, haut: 16, cote: 16 } : reperesCadre(cadre, L, HH),
+    // où le titre se pose dans le cadre : l'écran vide peint en bas, la plaque du cadre léger, sinon le milieu de la bande
+    ecran = nu ? null : !cadre
+      ? { g: 90, d: 90, b: (rep.bas - 60) / 2, h: 60 }
+      : cadre.nom === "paysage-16-9" ? { g: 0.172 * L, d: 0.172 * L, b: 0.018 * HH, h: 0.08 * HH }
+      : cadre.nom === "paysage-tablette" ? { g: 0.262 * L, d: 0.262 * L, b: 0.04 * HH, h: 0.082 * HH }
+      : cadre.nom === "portrait-tablette" ? { g: 0.24 * L, d: 0.24 * L, b: 0.015 * HH, h: rep.bas * 0.6 }
+      : { g: 16, d: 16, b: rep.bas + 4, h: 64 };
   // les étiquettes cliquables de la scène (sans se chevaucher)
   const candidates = tele?.solar ? tele.solar.labels.filter((l) => tele.solar.view === "system" || !l.selected) : tele?.universe?.showSurveys ? tele.universe.labels : [],
     pins = [];
@@ -1413,7 +1328,6 @@ function Console() {
       !pins.some((Z) => !tele.solar && Math.abs(R.x - Z.x) * L < 130 && Math.abs(R.y - Z.y) * HH < 48) &&
       pins.push(R);
 
-  const suivante = DESTINATIONS[(rang + 1) % DESTINATIONS.length];
   const cap = sortie?.cap ?? 0,
     avance = sortie?.avance ?? -1;
   const titre =
@@ -1431,33 +1345,23 @@ function Console() {
   const imgBoussole = typeof IMG_INSTRUMENT_BOUSSOLE !== "undefined" ? IMG_INSTRUMENT_BOUSSOLE : IMG_CADRAN_BOUSSOLE;
   const imgAstrolabe = typeof IMG_INSTRUMENT_ASTROLABE !== "undefined" ? IMG_INSTRUMENT_ASTROLABE : IMG_CADRAN_ASTROLABE;
   const lunette = typeof IMG_INSTRUMENT_LUNETTE !== "undefined" ? IMG_INSTRUMENT_LUNETTE : null;
-  const posCadran = (c) =>
-    cadre
-      ? { "--cx": c.x * 100 + "%", "--cy": c.y * 100 + "%", "--cd": c.d * 100 + "vw" }
-      : null;
-  const cadran = (nom, etiquette, pos, image, rotation, onClick, arc) =>
-    h("button", {
+  // les deux cadrans peints du cadre : ils suivent le cap et le voyage, sans se toucher
+  const cadran = (nom, c, image, rotation, arc) =>
+    h("div", {
       className: "cadran " + nom + (arc >= 0 ? " avec-arc" : ""),
-      style: { ...(posCadran(pos) || {}), "--avance": arc >= 0 ? arc : 0 },
-      "aria-label": etiquette.long,
-      title: etiquette.long,
-      onClick,
+      style: { "--cx": c.x * 100 + "%", "--cy": c.y * 100 + "%", "--cd": c.d * 100 + "vw", "--avance": arc >= 0 ? arc : 0 },
+      "aria-hidden": "true",
       children: [
         h("span", { className: "cadran-arc" }),
-        h("span", {
-          className: "cadran-disque",
-          style: { backgroundImage: `url(${image})`, transform: `rotate(${rotation}deg)` },
-        }),
+        h("span", { className: "cadran-disque", style: { backgroundImage: `url(${image})`, transform: `rotate(${rotation}deg)` } }),
         h("span", { className: "cadran-lunette", style: lunette ? { backgroundImage: `url(${lunette})` } : null }),
-        h("span", { className: "cadran-legende", children: etiquette.court }),
       ],
     });
   const classes = [
     contemplation ? "quiet" : "",
-    cadre ? "cadre-image" : "cadre-leger",
+    nu ? "sans-cadre" : "encadre " + (cadre ? "cadre-image" : "cadre-leger"),
     voyage ? "en-voyage" : "",
-    tele?.solar && !voyage && !panneau && sortie.repos > 6 ? "au-repos" : "",
-    panneau ? "avec-" + panneau : "",
+    tele?.solar && !voyage && sortie.repos > 6 ? "au-repos" : "",
     L > HH ? "paysage" : "portrait",
     L < 700 ? "etroit" : "large",
   ]
@@ -1471,6 +1375,7 @@ function Console() {
       "--scene": rep.scene + "px",
       "--haut": rep.haut + "px",
       "--cote": rep.cote + "px",
+      ...(ecran ? { "--eg": Math.round(ecran.g) + "px", "--ed": Math.round(ecran.d) + "px", "--eb": Math.round(ecran.b) + "px", "--eh": Math.round(ecran.h) + "px" } : {}),
     },
     children: [
       h("div", { id: "stage" }),
@@ -1481,479 +1386,80 @@ function Console() {
             "Le poste de pilotage a besoin de WebGL 2. Ouvre le fichier avec un navigateur compatible et l’accélération graphique activée.",
         }),
       sortie &&
-        (contemplation
-          ? h("button", {
-              className: "reveil",
-              "aria-label": "Rétablir les commandes",
-              onClick: contempler,
-              children: h(ICONES_UI["eye"], {}),
-            })
-          : h(Fragment, {
+        !contemplation &&
+        h(Fragment, {
+          children: [
+            !voyage &&
+              pins.map((R) =>
+                h("button", {
+                  className: "repere" + (tele.solar ? " astre" : ""),
+                  "data-astre": R.id,
+                  style: { left: R.x * 100 + "%", top: tele.solar ? R.y * (HH - rep.scene) + "px" : R.y * 92 + "%", opacity: R.opacity },
+                  onClick: () => (tele.solar ? moteur.cmd("selectBody", R.id) : window.ASTERIA_INSTRUMENTS?.()),
+                  children: R.name,
+                  key: R.id,
+                }),
+              ),
+            !nu && h("div", { className: "verre" }),
+            nu
+              ? null
+              : cadre
+              ? h("img", { className: "cadre", src: cadre.src, alt: "", draggable: "false" })
+              : h("div", {
+                  className: "cadre cadre-simple",
+                  children: [
+                    h("div", { className: "cadre-fenetre" }),
+                    h("img", { className: "cadre-crete", src: IMG_CRETE, alt: "", draggable: "false" }),
+                    h("div", { className: "cadre-plaque" }),
+                  ],
+                }),
+            cadre && cadran("boussole", cadre.boussole, imgBoussole, (-cap * 180) / Math.PI, -1),
+            cadre && cadran("astrolabe", cadre.astrolabe, imgAstrolabe, Math.max(0, avance) * 360, avance),
+            h("section", {
+              className: "console",
               children: [
-                !voyage &&
-                  !panneau &&
-                  pins.map((R) =>
-                    h("button", {
-                      className: "repere" + (tele.solar ? " astre" : ""),
-                      "data-astre": R.id,
-                      style: { left: R.x * 100 + "%", top: tele.solar ? R.y * (HH - rep.scene) + "px" : R.y * 92 + "%", opacity: R.opacity },
-                      onClick: () => (tele.solar ? moteur.cmd("selectBody", R.id) : ouvrir("instruments")),
-                      children: R.name,
-                      key: R.id,
-                    }),
-                  ),
-                h("div", { className: "verre" }),
-                cadre
-                  ? h("img", { className: "cadre", src: cadre.src, alt: "", draggable: "false" })
-                  : h("div", {
-                      className: "cadre cadre-simple",
-                      children: [
-                        h("div", { className: "cadre-fenetre" }),
-                        h("img", { className: "cadre-crete", src: IMG_CRETE, alt: "", draggable: "false" }),
-                        h("div", { className: "cadre-plaque" }),
-                      ],
-                    }),
-                cadran(
-                  "boussole",
-                  { court: "Atlas", long: "Atlas : choisir une destination" },
-                  cadre ? cadre.boussole : null,
-                  imgBoussole,
-                  (-cap * 180) / Math.PI,
-                  () => {
-                    changer("atlas")(voyage ? 5 : dest.group);
-                    changer("panneau")(panneau === "atlas" ? "" : "atlas");
-                  },
-                  -1,
-                ),
-                cadran(
-                  "astrolabe",
-                  { court: "Itinéraire", long: "Itinéraire : les 40 minutes du voyage" },
-                  cadre ? cadre.astrolabe : null,
-                  imgAstrolabe,
-                  Math.max(0, avance) * 360,
-                  () => {
-                    changer("atlas")(5);
-                    changer("panneau")(panneau === "atlas" && atlas === 5 ? "" : "atlas");
-                  },
-                  avance,
-                ),
-                h("header", {
+                h("div", {
+                  className: "lecture",
+                  style: { opacity: 1 - Math.min(1, sortie.blend * 2) },
                   children: [
-                    h("div", {
-                      className: "marque",
-                      children: [
-                        h(LogoAsteria, {}),
-                        h("div", { children: ["ASTÉRIA", h("small", { children: "VOYAGE DANS LE COSMOS" })] }),
-                      ],
+                    h("small", {
+                      children: voyage
+                        ? "ITINÉRAIRE   /   " + deuxChiffres(escale + 1) + "   —   " + ITINERAIRE.length
+                        : dest.parent
+                          ? FAMILLES[dest.group] + "   /   Plongée"
+                          : FAMILLES[dest.group] + "   /   " + deuxChiffres(rang + 1) + "   —   " + DESTINATIONS.length,
                     }),
-                    h("div", {
-                      className: "outils",
-                      children: [
-                        h(BoutonIcone, {
-                          label: sortie.sound ? "Couper le son" : "Activer le son",
-                          click: moteur.sound,
-                          active: sortie.sound,
-                          children: sortie.sound ? h(ICONES_UI["audio-lines"], {}) : h(ICONES_UI["volume-x"], {}),
-                        }),
-                        h(BoutonIcone, {
-                          label: "Mode contemplation",
-                          click: contempler,
-                          children: h(ICONES_UI["eye-off"], {}),
-                        }),
-                        h(BoutonIcone, {
-                          label: "Photo de la scène",
-                          click: () => photographier(moteur, id),
-                          children: h(ICONES_UI.camera, {}),
-                        }),
-                        document.fullscreenEnabled &&
-                          h(BoutonIcone, {
-                            label: "Plein écran",
-                            click: () =>
-                              pleinEcran ? document.exitFullscreen() : document.documentElement.requestFullscreen(),
-                            children: pleinEcran ? h(ICONES_UI["minimize"], {}) : h(ICONES_UI["maximize"], {}),
-                          }),
-                        h(BoutonIcone, {
-                          label: "Carnet de bord : réglages, aide et sources",
-                          click: () => ouvrir("carnet"),
-                          active: panneau === "carnet",
-                          children: h(ICONES_UI["book-open"], {}),
-                        }),
-                      ],
-                    }),
+                    h("h1", { children: titre }),
+                    h("p", { children: sousTitre }),
                   ],
+                  key: id,
                 }),
-                [0, 1].map((R) =>
-                  h("div", {
-                    className: "repere-bord cote" + R,
-                    children: [h("span", {}), h("i", {}), h("span", {})],
-                    key: R,
-                  }),
-                ),
-                h("section", {
-                  className: "console",
-                  children: [
-                    !voyage &&
-                      !panneau &&
-                      !dest.parent &&
-                      h("button", {
-                        className: "cap-suivant",
-                        onClick: () => pas(1),
-                        children: [
-                          h("div", { children: [h("small", { children: "Cap suivant" }), suivante.title] }),
-                          h("img", { src: VIGNETTES[suivante.id], alt: "" }),
-                          h(ICONES_UI["chevron-right"], {}),
-                        ],
-                      }),
-                    h("div", {
-                      className: "lecture",
-                      style: { opacity: 1 - Math.min(1, sortie.blend * 2) },
-                      children: [
-                        h("small", {
-                          children: voyage
-                            ? "ITINÉRAIRE   /   " + deuxChiffres(escale + 1) + "   —   " + ITINERAIRE.length
-                            : dest.parent
-                              ? FAMILLES[dest.group] + "   /   Plongée"
-                              : FAMILLES[dest.group] + "   /   " + deuxChiffres(rang + 1) + "   —   " + DESTINATIONS.length,
-                        }),
-                        h("h1", { children: titre }),
-                        h("p", { children: sousTitre }),
-                      ],
-                      key: id,
-                    }),
-                    voyage &&
-                      h("div", {
-                        className: "frise",
-                        children: [
-                          h("span", { className: "chiffres", children: minutesSecondes(sortie.time) }),
-                          h("input", {
-                            className: "curseur",
-                            "aria-label": "Position dans le voyage",
-                            type: "range",
-                            min: "0",
-                            max: DUREE_VOYAGE,
-                            step: ".2",
-                            value: sortie.time,
-                            onChange: (R) => moteur.seek(+R.target.value),
-                          }),
-                          h("span", { className: "chiffres", children: "40:00" }),
-                          h("button", {
-                            className: "puce",
-                            "aria-label": "Vitesse du voyage",
-                            onClick: moteur.rate,
-                            children: ["×", sortie.speed],
-                          }),
-                        ],
-                      }),
-                    h("nav", {
-                      "aria-label": "Commandes de navigation",
-                      children: [
-                        h("div", {
-                          className: "pilote",
-                          children: [
-                            h(BoutonIcone, {
-                              label: "Destination précédente",
-                              click: () => pas(-1),
-                              children: h(ICONES_UI["chevron-left"], {}),
-                            }),
-                            h(BoutonIcone, {
-                              label: sortie.playing ? "Pause" : "Lecture",
-                              click: moteur.play,
-                              children: sortie.playing ? h(ICONES_UI["pause"], {}) : h(ICONES_UI["play"], {}),
-                            }),
-                            h(BoutonIcone, {
-                              label: "Destination suivante",
-                              click: () => pas(1),
-                              children: h(ICONES_UI["chevron-right"], {}),
-                            }),
-                          ],
-                        }),
-                        h("div", {
-                          className: "actions",
-                          children: [
-                            h("button", {
-                              className: "action principale",
-                              onClick: () => {
-                                fermer();
-                                voyage
-                                  ? (changer("reprise")(sortie.time), moteur.free())
-                                  : reprise && reprise < DUREE_VOYAGE
-                                    ? (moteur.seek(reprise), sortie.playing || moteur.play())
-                                    : moteur.start();
-                              },
-                              children: [
-                                h(ICONES_UI["navigation"], {}),
-                                voyage ? "Explorer" : reprise && reprise < DUREE_VOYAGE ? "Reprendre" : "Voyage",
-                                !voyage && !reprise && h("span", { children: "40 min" }),
-                              ],
-                            }),
-                            h("button", {
-                              className: "action" + (panneau === "instruments" ? " on" : ""),
-                              onClick: () => ouvrir("instruments"),
-                              "aria-pressed": panneau === "instruments" ? "true" : "false",
-                              children: [h(ICONES_UI["sliders-horizontal"], {}), h("em", { children: "Instruments" })],
-                            }),
-                          ],
-                        }),
-                      ],
-                    }),
-                  ],
-                }),
-                panneau &&
-                  h(Fragment, {
-                    children: [
-                      h("div", { className: "ombre " + panneau, onClick: fermer }),
-                      h("article", {
-                        className: panneau + (panneau === "instruments" && tele.soleil ? " soleil-feuille" : ""),
-                        role: "dialog",
-                        "aria-label":
-                          panneau === "atlas" ? "Atlas de navigation" : panneau === "carnet" ? "Carnet de bord" : dest.title,
-                        children: [
-                          h("div", {
-                            className: "barre",
-                            children: [
-                              h("h2", {
-                                children:
-                                  panneau === "atlas"
-                                    ? "Atlas de navigation"
-                                    : panneau === "carnet"
-                                      ? "Carnet de bord"
-                                      : dest.title,
-                              }),
-                              h(BoutonIcone, { label: "Fermer", click: fermer, children: h(ICONES_UI["x"], {}) }),
-                            ],
-                          }),
-                          panneau === "atlas"
-                            ? h(Fragment, {
-                                children: [
-                                  h("div", {
-                                    className: "onglets",
-                                    role: "tablist",
-                                    children: [...FAMILLES, "Itinéraire"].map((R, Z) =>
-                                      h("button", {
-                                        className: "onglet" + (atlas === Z ? " on" : ""),
-                                        role: "tab",
-                                        "aria-selected": atlas === Z ? "true" : "false",
-                                        onClick: (D) => {
-                                          changer("atlas")(Z);
-                                          D.currentTarget.closest("article").scrollTop = 0;
-                                        },
-                                        children: R,
-                                        key: R,
-                                      }),
-                                    ),
-                                  }),
-                                  atlas === 5 &&
-                                    h("div", {
-                                      className: "legende-itineraire",
-                                      children: [
-                                        h("b", { children: "Du cosmos à la Terre" }),
-                                        " ",
-                                        ITINERAIRE.length,
-                                        " escales · 40 min · Touche une vue pour y commencer le voyage.",
-                                      ],
-                                    }),
-                                  h("div", {
-                                    className: "vignettes",
-                                    children: (atlas === 5
-                                      ? ITINERAIRE.map(destination)
-                                      : DESTINATIONS.filter((R) => R.group === atlas)
-                                    ).map((R, Z) =>
-                                      h("button", {
-                                        className: R.id === id ? "ici" : "",
-                                        onClick: () => aller(R.id),
-                                        children: [
-                                          h("img", { alt: "", src: VIGNETTES[R.id] }),
-                                          h("div", {
-                                            children: [
-                                              h("small", {
-                                                children:
-                                                  atlas === 5
-                                                    ? minutesSecondes(DEBUTS_ESCALES[Z])
-                                                    : deuxChiffres(DESTINATIONS.indexOf(R) + 1),
-                                              }),
-                                              R.title,
-                                            ],
-                                          }),
-                                        ],
-                                        key: R.id,
-                                      }),
-                                    ),
-                                    key: atlas,
-                                  }),
-                                ],
-                              })
-                            : panneau === "instruments"
-                              ? h(PanneauInstruments, {
-                                s: sortie,
-                                api: moteur,
-                              })
-                              : h(Carnet, { sortie, reglages, regler, onglet: etat.carnet, repartir: () => {
-                                  changer("reprise")(0);
-                                  fermer();
-                                  moteur.start();
-                                } }),
-                        ],
-                      }),
-                    ],
-                  }),
               ],
-            })),
+            }),
+          ],
+        }),
     ],
   });
 }
 
-// ── le carnet de bord : Réglages, Aide, Sources
-function Carnet({ sortie, reglages, regler, onglet, repartir }) {
-  const tele = sortie.telemetry;
-  const choisir = (v) => changer("carnet")(v);
-  const R = (cle, defaut) => (reglages[cle] === undefined ? defaut : reglages[cle]);
-  return h(Fragment, {
+// ── l'aide et les sources (le carnet de bord des menus)
+const AideAsteria = () =>
+  h("div", {
+    className: "aide",
     children: [
-      h("div", {
-        className: "onglets",
-        role: "tablist",
-        children: [
-          ["reglages", "Réglages"],
-          ["aide", "Aide"],
-          ["sources", "Sources"],
-        ].map(([cle, nom]) =>
-          h("button", {
-            className: "onglet" + (onglet === cle ? " on" : ""),
-            role: "tab",
-            "aria-selected": onglet === cle ? "true" : "false",
-            onClick: () => choisir(cle),
-            children: nom,
-            key: cle,
-          }),
-        ),
-      }),
-      onglet === "reglages" &&
-        h("div", {
-          className: "reglages-liste",
-          children: [
-            h("section", {
-              children: [
-                h("h3", { children: "Qualité d’image" }),
-                Ligne(
-                  [
-                    ["auto", "Automatique"],
-                    ["tablet", "Économie"],
-                    ["high", "Haute définition"],
-                  ].map(([cle, nom]) =>
-                    h(Puce, { actif: sortie.mode === cle, onClick: () => regler("mode", cle), children: nom, key: cle }),
-                  ),
-                  "groupe",
-                ),
-                h("p", {
-                  className: "note chiffres",
-                  children: ["Rendu : ", tele.fps, " i/s · définition ×", tele.dpr.toFixed(2)],
-                }),
-              ],
-            }),
-            h("section", {
-              children: [
-                h("h3", { children: "Luminosité" }),
-                Ligne([
-                  Mot("Sombre"),
-                  h(Curseur, {
-                    label: "Luminosité de l’image",
-                    min: 0.5,
-                    max: 1.8,
-                    pas: 0.02,
-                    valeur: R("luminosite", 1),
-                    onChange: (v) => regler("luminosite", v),
-                  }),
-                  Mot("Claire", "ambre"),
-                ]),
-              ],
-            }),
-            h("section", {
-              children: [
-                h("h3", { children: "Éclats lumineux" }),
-                Ligne(
-                  [
-                    [0, "Normaux"],
-                    [1, "Limités"],
-                  ].map(([v, nom]) =>
-                    h(Puce, {
-                      actif: (sortie.eclats ? 1 : 0) === v,
-                      onClick: () => regler("eclats", v),
-                      children: nom,
-                      key: nom,
-                    }),
-                  ),
-                  "groupe",
-                ),
-                h("p", { className: "note", children: "Limités : les blancs francs et les sauts de lumière sont adoucis." }),
-              ],
-            }),
-            h("section", {
-              children: [
-                h("h3", { children: "Mouvement" }),
-                Ligne(
-                  [
-                    [false, "Normal"],
-                    [true, "Réduit"],
-                  ].map(([v, nom]) =>
-                    h(Puce, {
-                      actif: !!sortie.reduit === v,
-                      onClick: () => regler("reduit", v),
-                      children: nom,
-                      key: nom,
-                    }),
-                  ),
-                  "groupe",
-                ),
-                h("p", {
-                  className: "note",
-                  children: "Réduit : la transition entre deux destinations ne plonge plus dans l’image. Suit le réglage de ton appareil.",
-                }),
-              ],
-            }),
-            h("section", {
-              children: [
-                h("h3", { children: "Son" }),
-                Ligne(
-                  [
-                    [true, "Activé"],
-                    [false, "Coupé"],
-                  ].map(([v, nom]) =>
-                    h(Puce, {
-                      actif: !!sortie.sound === v,
-                      onClick: () => !!sortie.sound !== v && etat.moteur.sound(),
-                      children: nom,
-                      key: nom,
-                    }),
-                  ),
-                  "groupe",
-                ),
-              ],
-            }),
-            h("section", {
-              children: [
-                h("h3", { children: "Voyage" }),
-                h(Puce, { large: true, onClick: repartir, children: "Repartir du début" }),
-              ],
-            }),
-          ],
-        }),
-      onglet === "aide" &&
-        h("div", {
-          className: "aide",
-          children: [
-            h("h3", { children: "Se déplacer" }),
-            h("p", { children: "Glisse pour orienter le regard. Pince pour changer de distance. Les instruments s’adaptent à chaque destination. Dans le Système solaire, touche un astre ou choisis son nom dans les instruments." }),
-            h("h3", { children: "Naviguer" }),
-            h("p", { children: "La boussole en laiton ouvre l’atlas : toutes les destinations, par famille. L’astrolabe ouvre l’itinéraire : les escales du voyage et l’heure à laquelle elles arrivent. La boussole suit le cap, l’astrolabe tourne avec l’avancée du voyage." }),
-            h("h3", { children: "Le voyage" }),
-            h("p", { children: "Il dure 40 minutes. Explore librement une escale, puis reprends le vol au même instant. Dans l’itinéraire, touche une escale pour y commencer le voyage. L’écran reste allumé pendant que tu voyages." }),
-            h("h3", { children: "Contemplation" }),
-            h("p", { children: "L’œil masque toutes les commandes. Touche une fois la vue pour les retrouver." }),
-            h("h3", { children: "Clavier" }),
-            h("p", { className: "chiffres", children: "← → destination · Espace pause · Z contemplation · Échap fermer" }),
-          ],
-        }),
-      onglet === "sources" &&
+      h("h3", { children: "Se déplacer" }),
+      h("p", { children: "Glisse pour orienter le regard. Pince pour changer de distance. Les instruments s’adaptent à chaque destination. Dans le Système solaire, touche un astre ou choisis son nom dans les instruments." }),
+      h("h3", { children: "Naviguer" }),
+      h("p", { children: "Le bouton en haut à droite ouvre le plan : toutes les destinations, par famille. Les deux flèches du temps passent à la destination voisine." }),
+      h("h3", { children: "Le voyage" }),
+      h("p", { children: "Il dure 40 minutes. Explore librement une escale, puis reprends le vol au même instant. « Escales » montre les étapes : touche-en une pour y aller. L’écran reste allumé pendant que tu voyages." }),
+      h("h3", { children: "Contemplation" }),
+      h("p", { children: "L’œil masque toutes les commandes. Touche un coin de l’écran pour les retrouver." }),
+      h("h3", { children: "Clavier" }),
+      h("p", { className: "chiffres", children: "← → destination · Espace pause · Z contemplation" }),
+    ],
+  });
+const SourcesAsteria = () =>
         h("div", {
           className: "sources",
           children: [
@@ -2002,23 +1508,15 @@ function Carnet({ sortie, reglages, regler, onglet, repartir }) {
               children: [h("summary", { children: "Textes des licences" }), h("pre", { children: TEXTE_LICENCES })],
             }),
           ],
-        }),
-    ],
-  });
-}
+        });
 
 // ── état de la console et démarrage
 const etat = {
   moteur: null,
   sortie: null, // état du moteur, envoyé au plus 8 fois par seconde
-  panneau: "", // "atlas", "instruments" ou "carnet"
   contemplation: false,
-  atlas: 0, // onglet de l'atlas (5 = itinéraire)
-  carnet: "reglages", // onglet du carnet : reglages, aide, sources
-  pleinEcran: false,
   sansWebgl: false,
   reprise: 0, // instant du voyage à reprendre
-  clavier: null,
   reglages: lireReglages(),
   largeur: window.innerWidth,
   hauteur: window.innerHeight,
@@ -2030,6 +1528,7 @@ function redessiner() {
   queueMicrotask(() => {
     redessinPrevu = false;
     rendre(h(Console, {}), document.getElementById("root"));
+    window.ASTERIA_APRES?.(); // les menus relisent l'état (asteria-menu.js)
   });
 }
 function changer(cle) {
@@ -2040,30 +1539,18 @@ function changer(cle) {
 }
 function demarrer() {
   rendre(h(Console, {}), document.getElementById("root"));
-  // le retour (Android, languette de la boutique) ferme d'abord le panneau ouvert, puis sort de la contemplation
-  if (window.SOCLE && window.SOCLE.retour) {
-    window.SOCLE.retour.ajouter(() => {
-      if (etat.panneau) { changer("panneau")(""); return true; }
-      if (etat.contemplation) { changer("contemplation")(false); return true; }
-      // puis la scène recule d'un cran : du sol au globe, de la lune à sa planète, de l'astre au système
-      if (etat.moteur && etat.moteur.reculer()) return true;
-      return false;
-    });
-  }
+  // le retour (Android) : la scène recule d'un cran (du sol au globe, de la lune à sa planète, de l'astre au système)
+  window.SOCLE?.retour?.ajouter(() => !!(etat.moteur && etat.moteur.reculer()));
   try {
-    etat.moteur = creerMoteur(document.querySelector("#stage"), changer("sortie"), () => changer("contemplation")(false));
-    // réglages mémorisés
+    etat.moteur = creerMoteur(document.querySelector("#stage"), changer("sortie"), () => window.ASTERIA_REVENIR?.());
+    // réglages mémorisés (la qualité et le mouvement suivent les réglages généraux : asteria-menu.js)
     const r = etat.reglages;
-    if (r.mode && r.mode !== "auto") etat.moteur.quality(r.mode);
     if (r.eclats !== undefined) etat.moteur.eclats(r.eclats);
-    if (r.reduit !== undefined) etat.moteur.mouvementReduit(r.reduit);
     if (r.luminosite !== undefined) etat.moteur.exposer(r.luminosite);
   } catch (Z) {
     console.error(Z);
     changer("sansWebgl")(true);
   }
-  document.addEventListener("fullscreenchange", () => changer("pleinEcran")(!!document.fullscreenElement));
-  window.addEventListener("keydown", (Z) => etat.clavier && etat.clavier(Z));
   window.addEventListener("resize", () => {
     etat.largeur = window.innerWidth;
     etat.hauteur = window.innerHeight;

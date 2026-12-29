@@ -8,6 +8,26 @@ Reconstruire le fichier autonome : `node construire.mjs` (la liste et l'ordre de
 
 Module reçu : une application assemblée en un seul fichier minifié (React, Tailwind CSS, three.js, Astronomy Engine), préparée par le commanditaire à partir de duels arena.ai. Analyse du premier temps : scratchpad de la session (`lot6/ANALYSE.md`).
 
+## Menus communs (29/12)
+
+`asteria-menu.js` ; en-tête, cadrans cliquables, barre du bas, carte « Cap suivant », atlas et carnet retirés. Cadre peint (cadrans décoratifs) à partir de 500 px de haut, titre dans son écran du bas ; sinon, ou réglage « Cadre de laiton » ôté, scène plein écran et titre en bas à gauche.
+
+| Ancien | Nouveau |
+|---|---|
+| Boussole (atlas) | Plan |
+| Astrolabe (itinéraire), frise du voyage | « Escales » (bas, pendant le voyage) |
+| Voyage / Reprendre / Explorer | bas (`voyage`, `explorer`) |
+| ‹ ⏸ ›, « Cap suivant », ×vitesse | temps du haut (précédent, pause, suivant ; en voyage : ±30 s, vitesse) |
+| Instruments | bas (`instruments`) ; noms, sondes, vue système aussi en bas |
+| La Fabrique | gauche « Atelier » (créateur) ; aussi dans Instruments |
+| (nouveau) | gauche « Fiches » : astres des deux systèmes, familles d'étoiles |
+| Carnet : aide, sources, images par seconde | gauche « Carnet » |
+| Carnet : luminosité, éclats | Réglages du module |
+| Carnet : qualité, mouvement, son | Général (et bouton son) |
+| Repartir du début | « Escales » |
+| Son, contemplation, photo, plein écran | rangée du haut (son, œil, photo, plein) |
+| Clavier ← → Espace Z | inchangé |
+
 ## État final (assemblage du 17/12/2026)
 
 **29 destinations** (37 reçues, 8 fusionnées), plus « La Fabrique » depuis le lot 10, en 5 familles, dans l'ordre de l'atlas :

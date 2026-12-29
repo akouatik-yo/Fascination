@@ -1,0 +1,282 @@
+/* Voyages · profils — registre, atelier, page d'un visiteur, cabinet. Mêmes matières que la boutique : noyer, velours, papier, laiton. */
+.pf-ecran{position:fixed;inset:0;z-index:33;opacity:0;transition:opacity .28s;font-family:'Voyages Serif',Georgia,'Palatino Linotype',serif;color:#3a230c;touch-action:manipulation}
+.pf-ecran.vu{opacity:1}
+.pf-ecran button{font:inherit;color:inherit;cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+.pf-ecran *{box-sizing:border-box}
+.pf-plume{font-family:'Patrick Hand','Comic Sans MS',cursive}
+.pf-rond{position:absolute;width:52px;height:52px;border-radius:50%;border:1px solid rgba(246,234,208,.35);background:rgba(22,12,10,.78);color:#f6ead0;display:grid;place-items:center;padding:0;box-shadow:0 4px 12px rgba(0,0,0,.55);z-index:5}
+.pf-ecran .pf-rond{color:#f6ead0}
+.pf-rond:active{transform:scale(.92)}
+.pf-ecran .pf-rond:disabled{opacity:.3}
+.pf-rond svg{width:64%;height:64%;display:block}
+.pf-ecran .pf-fermer{right:calc(8px + env(safe-area-inset-right,0px));top:calc(8px + env(safe-area-inset-top,0px));color:#f6ead0}
+.pf-fermer::before,.pf-fermer::after{content:'';position:absolute;width:22px;height:2.4px;border-radius:2px;background:currentColor;transform:rotate(45deg)}
+.pf-fermer::after{transform:rotate(-45deg)}
+
+/* ---------- cadres ---------- */
+.pf-cadre{position:relative;display:inline-block;flex:none;vertical-align:top;filter:drop-shadow(0 5px 7px rgba(30,12,4,.55))}
+.pf-cadre canvas{position:absolute;display:block}
+.pf-cadre img{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;-webkit-user-drag:none}
+
+/* ---------- boutons ---------- */
+.pf-ecran .pf-btn{min-height:48px;padding:6px 20px;border-radius:26px;border:2px solid #5a3a1c;background:linear-gradient(180deg,#f7ebc9,#d9c08c);box-shadow:0 3px 0 #6a4510,0 5px 10px rgba(0,0,0,.4);font-size:16px;line-height:1.15;color:#3a2008}
+.pf-ecran .pf-btn:active{transform:translateY(2px);box-shadow:0 1px 0 #6a4510}
+.pf-ecran .pf-btn.or{background:linear-gradient(180deg,#ffe29a,#d89a2a 55%,#a86a14);color:#2e1804;font-weight:600}
+.pf-ecran .pf-btn.rouge{background:linear-gradient(180deg,#b8433a,#7a1f22);border-color:#4a0e10;box-shadow:0 3px 0 #3a0a0c,0 5px 10px rgba(0,0,0,.4);color:#ffeadd}
+.pf-ecran .pf-btn.encre{font-family:'Patrick Hand',cursive;font-size:1.05em;background:linear-gradient(180deg,#6e1f2b,#4a0f1a);color:#f8e8c4;border-color:#d0a04a;box-shadow:0 3px 0 #2a060c,0 4px 8px rgba(60,20,0,.35)}
+.pf-ecran .pf-btn.encre.pale{background:rgba(255,248,228,.5);color:#4a2408;border:2px dashed #8a5a28;box-shadow:none}
+
+/* ---------- papiers épinglés (menus, questions) ---------- */
+.pf-ecran.pf-carton{z-index:36;display:flex;align-items:center;justify-content:center;background:rgba(8,4,6,.66);padding:14px}
+.pf-papier{position:relative;width:min(92vw,480px);max-height:calc(100vh - 28px);display:flex;flex-direction:column;padding:22px 20px 16px;border-radius:4px 10px 5px 12px;background:#f1e2bd var(--pf-papier,none) center/cover;box-shadow:inset 0 0 40px rgba(120,80,30,.35),0 16px 40px rgba(0,0,0,.65);transform:rotate(-.6deg)}
+.pf-epingle{position:absolute;left:50%;top:-8px;width:18px;height:18px;margin-left:-9px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#ff9a8a,#c0281c 55%,#6a0e08);box-shadow:0 3px 4px rgba(0,0,0,.6)}
+.pf-titre{font-size:21px;text-align:center;color:#6a2a10;margin-bottom:6px;font-style:italic}
+.pf-corps{overflow-y:auto;touch-action:pan-y;min-height:0;font-size:16px;line-height:1.35;text-align:center}
+.pf-corps p{margin:6px 0}
+.pf-actions{display:flex;flex-wrap:wrap;justify-content:center;gap:10px 12px;margin-top:14px;flex:none}
+.pf-menu-tete{display:flex;gap:16px;align-items:center;text-align:left;justify-content:center}
+.pf-menu-nom{font-size:30px;line-height:1.1;color:#2a1a40}
+.pf-menu-note{font-size:14px;color:#7a5530;font-style:italic;line-height:1.35}
+.pf-centre{text-align:center}
+.pf-actions.colonne{display:grid;grid-template-columns:1fr 1fr;gap:9px 10px}
+.pf-ecran .pf-actions.colonne .pf-btn{padding:4px 10px;font-size:15px}
+.pf-actions.colonne .pf-btn.or:first-child:nth-last-child(odd){grid-column:1/-1}
+.pf-champ{width:100%;min-height:46px;padding:2px 10px;border:0;border-bottom:2px solid #6a3a10;border-radius:6px 6px 0 0;background:rgba(255,250,235,.6);font-family:'Patrick Hand',cursive;font-size:26px;text-align:center;color:#24143a;outline:none;-webkit-user-select:text;user-select:text;touch-action:manipulation}
+.pf-champ:focus{background:#fffaf0;border-bottom-color:#b06a14}
+.pf-champ::placeholder{color:#a8865a;opacity:1}
+.pf-champ.faux{animation:pf-non .45s}
+@keyframes pf-non{20%,60%{transform:translateX(-7px)}40%,80%{transform:translateX(7px)}}
+.pf-modele{font-size:28px;letter-spacing:.02em;margin:0 0 4px}
+.pf-arrachee{display:flex;align-items:center;gap:12px;text-align:left;margin:8px 0}
+.pf-arrachee>div{flex:1;min-width:0;font-size:22px}
+.pf-mot{position:fixed;left:50%;bottom:calc(18px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:39;width:max-content;max-width:min(92vw,520px);padding:10px 18px;border-radius:18px;background:rgba(20,10,8,.92);border:1px solid rgba(233,184,90,.55);color:#f6ead0;font:16px/1.35 'Voyages Serif',Georgia,serif;text-align:center;pointer-events:none;transition:opacity .5s;box-shadow:0 6px 18px rgba(0,0,0,.5)}
+.pf-mot.part{opacity:0}
+
+/* ---------- le registre ouvert ---------- */
+.pf-ecran.pf-registre{background:#120806;overflow:hidden}
+.pf-livre{position:absolute}
+.pf-livre-img{position:absolute;inset:0;width:100%;height:100%;display:block;pointer-events:none}
+.pf-page{position:absolute;top:50%;height:min(67.5%,calc(100vh - 12px));transform:translateY(-52%);width:33.5%;display:flex;flex-direction:column;align-items:center;min-height:0}
+.pf-page.g{left:13.6%}
+.pf-page.d{left:52.6%}
+.pf-tete{text-align:center;flex:none;padding:0 6px}
+.pf-grand{font-style:italic;font-size:1.5em;line-height:1.15;color:#5a1a14;letter-spacing:.01em}
+.pf-grand::after{content:'';display:block;width:62%;height:9px;margin:2px auto 0;background:linear-gradient(90deg,transparent,#8a4a20 30%,#8a4a20 70%,transparent) center/100% 1px no-repeat,radial-gradient(circle,#8a4a20 0 3px,transparent 3.5px) center/100% 100% no-repeat}
+.pf-sous{font-family:'Patrick Hand',cursive;font-size:1.12em;color:#6a4420;line-height:1.2;margin-top:2px}
+.pf-seul{margin:auto;text-align:center;max-width:80%}
+.pf-grille{display:grid;justify-content:center;align-content:center;justify-items:center;row-gap:4px;width:100%}
+.pf-reg-haut{width:100%;display:flex;align-items:center;justify-content:center;min-height:0}
+.pf-reg-bas{order:2;flex:1;display:flex;align-items:center;justify-content:center;gap:10px;width:100%;min-height:0}
+.pf-ecran .pf-reg-bas .pf-btn{font-size:clamp(14px,1em,19px);padding:2px 14px;min-height:46px;flex:0 1 auto;max-width:52%}
+.pf-signature{display:flex;flex-direction:column;align-items:center;min-width:0;width:100%}
+.pf-zone{position:relative;display:inline-block;transform:rotate(var(--penche,0deg))}
+.pf-ecran .pf-portrait-btn{display:block;border:0;background:none;padding:0;min-width:44px;min-height:44px;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+.pf-portrait-btn:active .pf-cadre{transform:scale(.96)}
+.pf-ecran .pf-plus{z-index:2;position:absolute;right:-21px;top:-12px;width:44px;height:44px;border:0;background:none;padding:0;font-size:0}
+.pf-plus::before{content:'⋯';position:absolute;left:8px;top:8px;width:28px;height:28px;border-radius:50%;background:#f4e6c2;border:1.5px solid #7a4a1c;box-shadow:0 2px 4px rgba(60,30,0,.45);font-size:18px;line-height:22px;color:#4a2408}
+.pf-signature .pf-plume{font-size:1.3em;line-height:1.35;color:#22163c;white-space:nowrap;margin-top:2px;max-width:100%;overflow:hidden;text-overflow:ellipsis;padding:0 2px}
+.pf-signature.courant .pf-plume{color:#6a1420;background:linear-gradient(transparent 68%,rgba(216,154,42,.45) 68%,rgba(216,154,42,.45) 92%,transparent 92%);padding:0 8px}
+.pf-signature.courant .pf-zone::after{content:'';position:absolute;left:-7px;bottom:-4px;width:26px;height:26px;border-radius:52% 46% 50% 48%;background:radial-gradient(circle,#e0655a 0 18%,#8a1418 22% 34%,#b02a26 38% 62%,#7a0e12 100%);box-shadow:0 2px 4px rgba(40,0,0,.6);pointer-events:none}
+.pf-ecran .pf-vierge{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;border:2px dashed rgba(122,74,28,.55);border-radius:14px;background:rgba(255,250,232,.28);padding:10px;text-align:center}
+.pf-vierge-plume{width:34%;max-width:92px;height:auto}
+.pf-vierge-t{font-family:'Patrick Hand',cursive;font-size:1.6em;color:#5a1a14;line-height:1.1}
+.pf-vierge-s{font-style:italic;font-size:.9em;color:#7a5530;line-height:1.3}
+.pf-pages{position:absolute;left:50%;bottom:max(1%,calc((100% - 100vh)/2 + 6px));transform:translateX(-50%);display:flex;align-items:center;gap:10px;z-index:4}
+.pf-ecran .pf-pages .pf-rond{position:static;width:46px;height:46px;font-size:28px;line-height:1}
+.pf-folio{min-width:52px;text-align:center;padding:3px 8px;border-radius:12px;background:rgba(22,12,10,.82);color:#f6ead0;font-size:14px}
+.pf-ecran .pf-coin{position:absolute;bottom:calc(6px + env(safe-area-inset-bottom,0px));min-height:44px;padding:4px 14px;border-radius:22px;background:rgba(22,12,10,.82);border:1px solid rgba(233,184,90,.45);color:#f0dcae;font-size:13px;font-style:italic;z-index:5}
+.pf-ecran .pf-coin.gauche{left:calc(8px + env(safe-area-inset-left,0px))}
+.pf-ecran .pf-coin.droite{right:calc(8px + env(safe-area-inset-right,0px))}
+
+/* ---------- le passage d'un visiteur à l'autre ---------- */
+.pf-ecran.pf-passage{z-index:38;display:flex;align-items:center;justify-content:center;background:radial-gradient(circle at 50% 40%,#3a1c18,#0c0508 75%);color:#f6ead0}
+.pf-passage-corps{display:flex;flex-direction:column;align-items:center;gap:8px;text-align:center}
+.pf-passage-nom{font-size:34px}
+.pf-passage-mot{font-style:italic;color:#e0c890;font-size:16px}
+
+/* ---------- l'atelier du portrait ---------- */
+.pf-ecran.pf-atelier{background:#1c0b06;display:flex;gap:12px;overflow:hidden;padding:calc(8px + env(safe-area-inset-top,0px)) calc(10px + env(safe-area-inset-right,0px)) calc(8px + env(safe-area-inset-bottom,0px)) calc(10px + env(safe-area-inset-left,0px))}
+.pf-at-decor{position:absolute;max-width:none;pointer-events:none}
+.pf-at-ombre{position:absolute;inset:0;pointer-events:none;background:linear-gradient(90deg,rgba(28,11,6,0) 28%,rgba(28,11,6,.82) 37%,#1c0b06 46%,rgba(28,11,6,.9) 100%)}
+.pf-at-g{position:relative;width:34%;display:flex;flex-direction:column;align-items:center;gap:8px;min-height:0}
+.pf-chevalet{flex:none;width:100%;min-height:0;display:flex;align-items:flex-end;justify-content:center}
+.pf-at-nom{display:flex;align-items:center;gap:8px;width:min(100%,340px);flex:none;padding:4px;border-radius:10px;background:#efdfb8 var(--pf-papier,none) center/cover;box-shadow:0 4px 10px rgba(0,0,0,.5),inset 0 0 14px rgba(120,80,30,.35)}
+.pf-at-nom .pf-champ{flex:1;min-width:0;background:transparent}
+.pf-ecran .pf-at-nom .pf-rond{position:static;flex:none;width:48px;height:48px;background:#5a1c2a}
+.pf-de.roule svg{animation:pf-roule .45s ease-out}
+@keyframes pf-roule{from{transform:rotate(-270deg) scale(.6)}to{transform:none}}
+.pf-at-d{position:relative;flex:1;display:flex;flex-direction:column;min-width:0;min-height:0}
+.pf-onglets{display:flex;gap:3px;flex:none;padding:0 8px}
+.pf-ecran .pf-onglet{flex:1;min-width:0;min-height:44px;padding:4px 2px;border:0;border-radius:12px 12px 0 0;background:linear-gradient(180deg,#8a5a2c,#5a3414);color:#f4e2b8;font-size:clamp(13px,1.6vw,18px);box-shadow:inset 0 1px 0 rgba(255,230,180,.35)}
+.pf-ecran .pf-onglet.choisi{background:#ecd9ac;color:#5a1a14;font-weight:700;box-shadow:none}
+.pf-at-feuille{flex:1;min-height:0;display:flex;flex-direction:column;border-radius:14px;background:#ead7ab var(--pf-papier,none) center/cover;box-shadow:inset 0 0 36px rgba(120,80,30,.4),0 8px 22px rgba(0,0,0,.5);padding:8px}
+.pf-tuiles{flex:1;min-height:0;overflow-y:auto;touch-action:pan-y;overscroll-behavior:contain;display:grid;gap:8px;align-content:start;padding:3px}
+.pf-ecran .pf-tuile{position:relative;aspect-ratio:1;min-width:0;padding:3px;border-radius:14px;border:2px solid rgba(122,74,28,.35);background:radial-gradient(circle at 40% 32%,#5a6e66,#26342f);box-shadow:0 2px 5px rgba(70,40,10,.35)}
+.pf-ecran .pf-tuile.choisie{border:3px solid #ffdc78;background:radial-gradient(circle at 40% 32%,#8a3440,#3c0e18);box-shadow:0 0 0 2px #7a1420,0 3px 8px rgba(70,30,0,.5)}
+.pf-tuile canvas,.pf-tuile img{position:absolute;inset:6px;width:calc(100% - 12px);height:calc(100% - 12px);object-fit:contain;border-radius:9px}
+.pf-rien{font-style:italic;color:#e8d8b4;font-size:15px}
+.pf-teintes{display:flex;justify-content:center;flex:none;gap:4px;padding-top:6px;border-top:1px solid rgba(122,74,28,.35);margin-top:6px}
+.pf-teintes[hidden]{display:none}
+.pf-ecran .pf-teinte{width:52px;height:48px;border:0;background:none;padding:0;display:grid;place-items:center;flex:0 1 52px;min-width:0}
+.pf-teinte span{display:block;width:100%;max-width:44px;aspect-ratio:1;border-radius:50%;border:2px solid rgba(60,30,8,.55);background:radial-gradient(circle at 40% 32%,#5a6e66,#26342f);box-shadow:0 2px 4px rgba(60,30,0,.45);overflow:hidden}
+.pf-teinte canvas{display:block;width:100%;height:100%;transform:scale(1.15)}
+.pf-teinte.choisie span{border:3px solid #7a1420;box-shadow:0 0 0 3px #f8d878,0 3px 6px rgba(60,30,0,.5)}
+.pf-at-pied{display:flex;justify-content:flex-end;gap:12px;flex:none;padding-top:9px}
+
+/* ---------- la page d'un visiteur ---------- */
+.pf-ecran.pf-profil{background:radial-gradient(ellipse at 13% 26%,rgba(255,180,90,.28),rgba(0,0,0,0) 46%),linear-gradient(rgba(12,4,4,.28),rgba(8,2,4,.55)),#3a1c10 var(--pf-noyer,none) center/cover;display:flex;gap:10px;padding:calc(8px + env(safe-area-inset-top,0px)) calc(10px + env(safe-area-inset-right,0px)) calc(8px + env(safe-area-inset-bottom,0px)) calc(8px + env(safe-area-inset-left,0px))}
+.pf-colonne{width:clamp(196px,26%,330px);flex:none;display:flex;flex-direction:column;align-items:center;color:#f6ead0;min-height:0;overflow-y:auto;touch-action:pan-y;scrollbar-width:none;text-align:center}
+.pf-colonne::-webkit-scrollbar{display:none}
+.pf-col-tete{flex:none;margin-top:2px}
+.pf-col-nom{font-size:clamp(24px,3vw,38px);line-height:1.1;text-shadow:0 2px 6px #000;flex:none}
+.pf-col-depuis{font-size:clamp(11px,1.2vw,15px);font-style:italic;color:#d8bc88;flex:none}
+.pf-total{display:flex;align-items:center;justify-content:center;gap:10px;margin:auto 0;flex:none;padding:4px 0}
+.pf-cadran{position:relative;width:clamp(60px,9vw,108px);aspect-ratio:1;display:grid;place-items:center;border-radius:50%;background:radial-gradient(circle,#2a1208 0 62%,#1a0a04);box-shadow:0 4px 10px rgba(0,0,0,.6)}
+.pf-cadran b{font-size:clamp(17px,2.4vw,30px);color:#ffe6a8;font-weight:600}
+.pf-total-mot{font-size:clamp(12px,1.4vw,17px);font-style:italic;color:#e8d0a0;line-height:1.25;max-width:8.5em;text-align:left}
+.pf-anneau{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.pf-anneau .fond{fill:none;stroke:rgba(150,104,44,.45);stroke-width:8}
+.pf-anneau .arc{fill:none;stroke:#e8ac34;stroke-width:8;stroke-linecap:round}
+.pf-col-actes{display:flex;flex-direction:column;align-items:center;gap:6px;flex:none;width:100%}
+.pf-ecran .pf-porte{display:flex;align-items:center;gap:12px;min-height:56px;padding:4px 18px 4px 12px;border-radius:14px;border:1px solid #b8b4b0;background:linear-gradient(180deg,#8d8a88,#605d5c);color:#fbfaf7;font-size:17px;box-shadow:0 4px 10px rgba(0,0,0,.55)}
+.pf-porte i{position:relative;width:28px;height:44px;border-radius:14px 14px 2px 2px;background:linear-gradient(90deg,#c9c8c6,#a3a2a0);box-shadow:0 0 0 2px #4a4846}
+.pf-porte i::after{content:'';position:absolute;right:5px;top:24px;width:5px;height:5px;border-radius:50%;background:#3a3836}
+.pf-col-liens{display:flex;gap:6px;justify-content:center}
+.pf-ecran .pf-lien{min-height:44px;padding:2px 12px;border:1px solid rgba(233,184,90,.4);border-radius:22px;background:rgba(14,6,4,.5);color:#f0dcae;font-size:14px}
+.pf-cahier{flex:1;min-width:0;min-height:0;display:flex;flex-direction:column}
+.pf-cahier .pf-onglets{padding:0 66px 0 10px;align-items:flex-end}
+.pf-feuillet{flex:1;min-height:0;overflow-y:auto;touch-action:pan-y;overscroll-behavior:contain;padding:8px 16px 20px;border-radius:14px;background:#ead7ab var(--pf-papier,none) center top/640px repeat;box-shadow:inset 0 0 44px rgba(120,80,30,.45),0 10px 26px rgba(0,0,0,.55)}
+.pf-inter{display:flex;align-items:center;gap:10px;margin:10px 0 8px;font-style:italic;font-size:17px;color:#6a1a14;white-space:nowrap}
+.pf-inter::before,.pf-inter::after{content:'';flex:1;height:1px;background:linear-gradient(90deg,transparent,#9a6a34)}
+.pf-inter::after{background:linear-gradient(90deg,#9a6a34,transparent)}
+.pf-vide{text-align:center;font-style:italic;color:#7a5530;margin:30px 0}
+.pf-modules{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:8px}
+.pf-ecran .pf-module{display:flex;flex-direction:column;align-items:center;gap:3px;border:0;background:none;padding:4px 2px;border-radius:14px;min-width:0}
+.pf-module:active{background:rgba(122,74,28,.16)}
+.pf-ronde{position:relative;display:block;width:78px;height:78px;flex:none;border-radius:50%;background:radial-gradient(circle,#4a2818,#1e0e08);box-shadow:0 3px 7px rgba(50,20,0,.5)}
+.pf-ronde img{position:absolute;left:9%;top:9%;width:82%;height:82%;object-fit:contain;border-radius:50%;filter:drop-shadow(0 2px 2px rgba(0,0,0,.6))}
+.pf-ronde img.plein{object-fit:cover}
+.pf-ronde>b{position:absolute;inset:0;display:grid;place-items:center;font-size:32px;font-style:italic;color:#f0d8a0}
+.pf-module.neuf .pf-ronde img,.pf-module.neuf .pf-ronde>b{filter:brightness(0) invert(.55) sepia(.6);opacity:.6}
+.pf-module-nom{font-size:13px;line-height:1.15;text-align:center;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+.pf-module-part{font-size:13px;font-weight:700;color:#8a4a0c}
+.pf-module.neuf .pf-module-part{font-weight:400;color:#8a7050}
+.pf-module.complet .pf-module-part{color:#fff4d8;background:#8a1c24;border-radius:10px;padding:0 9px}
+.pf-mod-tete{display:flex;align-items:center;gap:14px;margin-top:2px}
+.pf-ecran .pf-mod-tete .pf-rond{position:static;flex:none;width:48px;height:48px;font-size:30px;line-height:1;background:#5a3414}
+.pf-mod-nom{font-size:24px;font-style:italic;color:#5a1a14;line-height:1.15}
+.pf-decouvertes{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:6px 10px}
+.pf-decouverte{display:flex;align-items:center;gap:10px;min-height:48px;padding:5px 10px;border-radius:10px;border:1px dashed rgba(122,74,28,.4)}
+.pf-decouverte i{flex:none;width:30px;height:30px;display:grid;place-items:center;border-radius:50%;font-style:normal;font-size:16px;background:rgba(90,56,20,.16);color:#8a6a40}
+.pf-decouverte>div{display:flex;flex-direction:column;min-width:0;line-height:1.22}
+.pf-decouverte b{font-size:15px;font-weight:600}
+.pf-decouverte b.ombre{display:block;width:62%;min-width:110px;height:10px;margin:3px 0 4px;border-radius:5px;background:rgba(90,56,28,.2)}
+.pf-decouverte span{font-size:13px;font-style:italic;color:#7a5530}
+.pf-decouverte.vue{border-style:solid;background:rgba(255,250,228,.6)}
+.pf-decouverte.vue i{background:radial-gradient(circle at 35% 30%,#ffe9a8,#c8901e);color:#4a2a04;box-shadow:0 2px 4px rgba(80,40,0,.4)}
+.pf-medailles{display:grid;grid-template-columns:repeat(auto-fill,minmax(136px,1fr));gap:10px}
+.pf-med-case{display:flex;flex-direction:column;align-items:center;text-align:center;line-height:1.22;padding:6px 6px 10px;border-radius:12px;gap:2px}
+.pf-med-case.gagnee{background:rgba(255,250,228,.55);box-shadow:0 2px 8px rgba(90,50,10,.22)}
+.pf-medaille{display:block;height:104px}
+.pf-medaille img{height:100%;width:auto;display:block;filter:drop-shadow(0 4px 4px rgba(50,20,0,.45))}
+.pf-medaille.attente img{filter:grayscale(1) contrast(.75) brightness(1.12);opacity:.55}
+.pf-medaille.secret img{opacity:.85}
+.pf-med-case b{font-size:15px}
+.pf-med-texte{font-size:13px;color:#5a3a1c}
+.pf-med-ou{font-size:11.5px;font-style:italic;color:#8a6a40}
+.pf-med-case.attente b,.pf-med-case.attente span{color:#8a765a}
+.pf-med-case.secret{justify-content:center;min-height:96px}
+.pf-temps{display:flex;flex-direction:column;gap:5px}
+.pf-temps-l{display:flex;align-items:center;gap:10px;font-size:14px}
+.pf-temps-l .n{width:34%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:right}
+.pf-temps-l .barre{flex:1;height:11px;border-radius:6px;background:rgba(122,74,28,.16);overflow:hidden}
+.pf-temps-l .barre i{display:block;height:100%;border-radius:6px;background:linear-gradient(180deg,#e8b848,#a86a14)}
+.pf-temps-l .v{width:5.6em;flex:none;font-style:italic;color:#7a5530}
+.pf-jour{font-family:'Patrick Hand',cursive;font-size:19px;color:#2a1a50;margin:10px 0 2px;border-bottom:1px solid rgba(90,60,120,.25)}
+.pf-entree{display:flex;gap:10px;align-items:baseline;font-family:'Patrick Hand',cursive;font-size:18px;line-height:1.3;padding:3px 0 3px 6px}
+.pf-entree i{font-style:normal;width:18px;flex:none;text-align:center;color:#8a1c24;font-size:13px}
+.pf-records{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:8px}
+.pf-record{display:flex;align-items:center;gap:12px;padding:8px 14px 8px 8px;border-radius:14px;background:rgba(255,250,228,.55);box-shadow:0 2px 6px rgba(90,50,10,.2);min-height:60px}
+.pf-record .pf-ronde{width:56px;height:56px}
+.pf-record .t{flex:1;min-width:0;display:flex;flex-direction:column;line-height:1.22}
+.pf-record .t b{font-size:15px}
+.pf-record .t span{font-size:12px;font-style:italic;color:#8a6a40}
+.pf-record .v{display:flex;flex-direction:column;align-items:flex-end;line-height:1.1}
+.pf-record .v b{font-size:26px;color:#7a1420}
+.pf-record .v span{font-size:12px;font-style:italic}
+.pf-record.libre{background:none;box-shadow:none;border-bottom:1px dotted rgba(122,74,28,.55);border-radius:0;min-height:44px;opacity:.7}
+
+/* ---------- le cabinet : une pièce grise, rien d'autre ---------- */
+.pf-ecran.pf-cabinet{background:#777;color:#222;font-family:'Voyages Sans',system-ui,sans-serif;-webkit-user-select:none;user-select:none}
+.pf-salle{position:absolute;inset:0;overflow:hidden}
+.pf-murs{position:absolute;inset:0;width:100%;height:100%}
+.pf-cab-tete{position:absolute;left:8px;top:6px;right:8px;display:flex;align-items:center;gap:12px;z-index:3}
+.pf-cab-titre{flex:1;text-align:center;color:#f2f2f2;font-size:clamp(14px,1.8vw,20px);margin-right:96px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pf-ecran .pf-gris{min-height:44px;min-width:44px;padding:0 16px;border-radius:22px;border:1px solid #d0d0d0;background:rgba(52,52,52,.9);color:#f4f4f4;font-family:'Voyages Sans',system-ui,sans-serif;font-size:15px}
+.pf-ecran .pf-travee{position:absolute;top:42%;padding:0;width:48px;height:56px;font-size:30px;z-index:3}
+.pf-ecran .pf-travee.g{left:4px}
+.pf-ecran .pf-travee.d{right:4px}
+.pf-cab-folio{position:absolute;left:12px;bottom:14px;font-size:14px;color:#eee}
+.pf-ecran .pf-reserve{position:absolute;right:10px;bottom:10px;min-height:56px;border-style:dashed;z-index:3}
+.pf-ecran .pf-salle.en-main .pf-reserve{background:#2a2a2a;border:2px solid #fff;transform:scale(1.14)}
+.pf-cab-vide{position:absolute;left:18%;right:18%;top:34%;text-align:center;color:#2e2e2e;font-size:clamp(14px,1.8vw,20px);line-height:1.4;background:rgba(190,190,190,.94);border-radius:10px;padding:10px 16px}
+.pf-oeuvre{position:absolute;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;touch-action:none;cursor:pointer;z-index:1}
+.pf-oeuvre .v{position:relative;flex:1;min-height:0;width:100%;display:flex;align-items:flex-end;justify-content:center}
+.pf-oeuvre .n{flex:none;max-width:100%;font-size:clamp(10px,1.1vw,13px);line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#1e1e1e;padding:1px 5px;margin-top:3px;background:#d4d4d4;border-radius:2px}
+.pf-oeuvre.image .v{align-items:flex-start}
+.pf-oeuvre.image img,.pf-oeuvre.image .pf-sans{max-width:100%;max-height:100%;min-height:0;padding:4px;background:#e8e8e8;border:1px solid #555;box-shadow:3px 5px 8px rgba(0,0,0,.38);object-fit:contain}
+.pf-oeuvre .fil{position:absolute;left:50%;top:-9%;width:1px;height:9.5%;background:#3c3c3c}
+.pf-oeuvre.objet .v img,.pf-oeuvre.objet .v .pf-sans{max-width:88%;max-height:100%;object-fit:contain;border-radius:4px;box-shadow:2px 2px 5px rgba(0,0,0,.35)}
+.pf-oeuvre.objet .n{margin-top:clamp(12px,2.6vh,22px)}
+.pf-oeuvre.objet{margin-bottom:0}
+.pf-sans{display:grid;place-items:center;height:80%;aspect-ratio:1;background:#cfcfcf;color:#444;font-size:24px;border:1px solid #666}
+.pf-oeuvre .disque{position:relative;height:100%;aspect-ratio:1;max-width:100%;border-radius:50%;background:repeating-radial-gradient(circle,#333 0 2px,#404040 2px 4px);display:grid;place-items:center;box-shadow:0 4px 7px rgba(0,0,0,.45)}
+.pf-oeuvre .disque img,.pf-oeuvre .disque .pf-sans{width:58%;height:58%;border-radius:50%;object-fit:cover;border:0;font-size:18px}
+.pf-oeuvre .disque .trou{position:absolute;width:9%;height:9%;border-radius:50%;background:#999;border:1px solid #222}
+.pf-oeuvre.son .n{position:absolute;top:calc(100% + 10px);max-width:112%}
+.pf-oeuvre.partie{opacity:.25}
+.pf-ecran .pf-oeuvre.fantome{position:fixed;z-index:8;pointer-events:none;transform:scale(1.08);opacity:.94;margin:0}
+.pf-tiroir{position:absolute;left:6%;right:6%;top:58px;bottom:12px;z-index:6;display:flex;flex-direction:column;background:#b4b4b4;border:1px solid #444;border-radius:8px;box-shadow:0 14px 34px rgba(0,0,0,.5);padding:10px}
+.pf-tiroir-tete{display:flex;align-items:center;justify-content:space-between;flex:none;margin-bottom:8px}
+.pf-tiroir-liste{flex:1;min-height:0;overflow-y:auto;touch-action:pan-y;display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:10px;align-content:start}
+.pf-tiroir-liste p{grid-column:1/-1;text-align:center}
+.pf-ecran .pf-range{display:flex;flex-direction:column;align-items:center;gap:3px;padding:6px;border:1px solid #777;border-radius:6px;background:#cacaca;min-width:0;font-size:12px}
+.pf-range .v{height:64px;width:100%;display:flex;align-items:center;justify-content:center}
+.pf-range .v img{max-width:100%;max-height:100%}
+.pf-range .n{max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pf-range .r{text-decoration:underline}
+.pf-carton.gris .pf-papier{background:#c2c2c2;box-shadow:0 16px 40px rgba(0,0,0,.6);transform:none;border-radius:8px;font-family:'Voyages Sans',system-ui,sans-serif;color:#222}
+.pf-carton.gris .pf-epingle{display:none}
+.pf-ecran.pf-carton.gris .pf-btn{background:#4a4a4a;color:#f4f4f4;border-color:#2a2a2a;box-shadow:0 3px 0 #222}
+.pf-carton.gris .pf-menu-nom{color:#222;font-family:'Voyages Sans',system-ui,sans-serif;font-size:20px}
+.pf-carton.gris .pf-menu-note{color:#444}
+.pf-vue-oeuvre{height:min(46vh,340px);display:flex;align-items:center;justify-content:center;margin-bottom:6px}
+.pf-vue-oeuvre img{max-width:100%;max-height:100%;width:auto;height:100%;object-fit:contain;box-shadow:0 4px 12px rgba(0,0,0,.4)}
+.pf-vue-oeuvre .pf-sans{width:160px;height:160px;font-size:60px}
+
+/* ---------- dans la boutique : le petit portrait, le registre sur son lutrin ---------- */
+.b-profil{right:calc(10px + var(--s-droite,0px));top:calc(202px + var(--s-haut,0px))}
+.b-profil canvas{width:48px;height:48px;border-radius:50%;box-shadow:0 0 0 2px #d8a84a,0 1px 5px rgba(0,0,0,.7);pointer-events:none}
+.pf-lutrin{position:absolute;pointer-events:none}
+.pf-lutrin img{display:block;width:100%;height:100%}
+
+@media (max-height:500px){
+  .pf-ecran .pf-btn{min-height:44px;font-size:15px}
+  .pf-papier{padding:16px 16px 12px}
+  .pf-ecran.pf-atelier{gap:8px}
+  .pf-at-g{width:31%}
+  .pf-at-pied{padding-top:6px}
+  .pf-at-feuille{padding:6px}
+  .pf-teintes{padding-top:3px;margin-top:3px}
+  .pf-ecran .pf-teinte{height:44px}
+  .pf-teinte span{max-width:40px}
+  .pf-col-nom{font-size:23px}
+  .pf-total{padding:0}
+  .pf-ecran .pf-porte{min-height:46px}
+  .pf-porte i{height:34px;width:22px}
+  .pf-porte i::after{top:18px}
+  .pf-feuillet{padding:4px 12px 16px}
+  .pf-ronde{width:66px;height:66px}
+  .pf-modules{grid-template-columns:repeat(auto-fill,minmax(94px,1fr))}
+}
+@media (prefers-reduced-motion:reduce){.pf-ecran{transition:none}.pf-champ.faux,.pf-de.roule svg{animation:none}}

@@ -18,7 +18,7 @@
   }
 
   PF.module('lutherie', {
-    nom: 'La Lutherie',
+    nom: 'L’Orchestre impossible',
     decouvertes: [
       ...INSTRUMENTS.map(([id, nom, indice]) => ({ id, nom, groupe: 'Les instruments', indice, poids: 1 })),
       { id: 'perce', nom: 'Ma propre ritournelle', groupe: 'Les instruments', indice: 'Perce le ruban de la boîte à musique', poids: 1 },

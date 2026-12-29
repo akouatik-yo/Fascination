@@ -30,6 +30,10 @@
       const PH = window.PH;
       if (!PH || !PH.ecouter) return;
       let midi = 0;
+      /* rouvrir ses ombres : monter à la lanterne, où elles sont projetées */
+      if (S.demande) {
+        const stop = S.chaque(900, () => { if (!PH.pret || !PH.aller) return; PH.aller('lanterne'); S.fini(); stop(); });
+      }
       PH.ecouter('abri', () => S.vu('abri'));
       PH.ecouter('heurt', () => S.medaille('roche'));
       if (PH.carte && PH.carte.faire) S.espionner(PH.carte, 'faire', () => { S.vu('carte'); S.medaille('facteur'); });

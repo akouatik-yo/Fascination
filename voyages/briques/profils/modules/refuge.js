@@ -45,6 +45,17 @@
       const RF = window.RF;
       if (!RF || !RF.on) return;
       let nourri = 0, gratte = 0, retouches = 0, peuple = 0;
+      /* une création rouverte : aller au village demandé (le module s'ouvre toujours au refuge) */
+      if (S.demande) {
+        const v = String(S.demande);
+        let essais = 0;
+        const stop = S.chaque(800, () => {
+          const m = RF.monde;
+          if (m && m.village === v) { stop(); S.fini(); return; }
+          if (++essais > 8) { stop(); S.fini(); return; }
+          if (essais === 1 && RF.ui && RF.ui.allerA) RF.ui.allerA(v);
+        });
+      }
       const nuit = () => { const m = RF.monde, h = m && m.temps && m.temps.heure; return h != null && (h > 0.82 || h < 0.2); };
       RF.on('enfant:caresse', () => { S.vu('caresse'); if (nuit() && RF.monde.village !== 'refuge') S.medaille('insomnie'); });
       RF.on('enfant:chatouille', () => { S.vu('chatouille'); if (++gratte >= 6) S.medaille('fou-rire'); });

@@ -36,6 +36,8 @@
           if (/pont|branche|raccourci/i.test(q('#fo-tiroir').textContent)) S.medaille('pont');
         }
       }, true);
+      /* le bouton « Fiche » ouvre la feuille de l'espèce : son titre est le nom de la fourmi, pas « fiche » */
+      S.touche('#fo-dock button', (b) => { if (/Fiche/.test(b.textContent)) S.vu('atlas'); });
       if (S.demande) { const IF = window.FOU && window.FOU.IF; if (IF) IF.ouvrirScene(S.demande); S.fini(); }
       S.chaque(900, () => {
         const IF = window.FOU && window.FOU.IF;
@@ -56,7 +58,7 @@
         const f = q('#fo-fourmi:not(.fo-cache) b');
         if (f) { S.vu('ma-fourmi'); suivie = f.textContent === qui ? suivie + 1 : 0; qui = f.textContent; if (suivie >= 66) S.medaille('tour'); } else suivie = 0;
         const h = /(\d+) ouvrières/.exec((q('#fo-horloge') || {}).textContent || '');
-        if (h && +h[1] > 0) record('colonie', +h[1]);
+        if (dehors && h && +h[1] > 0) record('colonie', +h[1]);
       });
     },
     async creations(lire) {

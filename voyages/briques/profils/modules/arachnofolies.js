@@ -18,6 +18,8 @@
     suivre(S) {
       const vus = new Set();
       let harpe = 0;
+      /* le bouton « Fiche » ouvre la feuille de la tisseuse : son titre est son nom, pas « fiche » */
+      S.touche('#ar-dock button', (b) => { if (/Fiche/.test(b.textContent)) S.vu('atlas'); });
       S.chaque(900, () => {
         if (!window.ARI_PRET) return;
         /* ARI est une constante de script : elle n'est pas sur window */

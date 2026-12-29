@@ -42,8 +42,14 @@
     ],
     records: [{ id: 'colonie', nom: 'La plus grande colonie', unite: 'abeilles', sens: 'plus' }],
     deja(S, lire) {
-      const c = lire && lire('coffre:ruche/meta');
-      if (c && c.donnees) { try { meta(S, typeof c.donnees === 'string' ? JSON.parse(c.donnees) : c.donnees); } catch (e) { /* illisible */ } }
+      const fiche = (cle) => { const c = lire && lire('coffre:ruche/' + cle); try { return c && c.donnees ? (typeof c.donnees === 'string' ? JSON.parse(c.donnees) : c.donnees) : null; } catch (e) { return null; } };
+      meta(S, fiche('meta'));
+      /* la partie en cours : les jalons déjà passés, les fleurs signées, les champs trouvés */
+      const E = (fiche('partie') || {}).etat;
+      if (!E) return;
+      for (const [id] of JALONS) if (E.vus && E.vus[id]) S.vu(id);
+      if (Object.keys(E.fleursSignees || {}).length) S.vu('fleur');
+      if ((E.champs || []).length) S.vu('champ');
     },
     suivre(S) {
       let haut = 0, quand = 0;

@@ -28,6 +28,16 @@
     suivre(S) {
       const OUTILS = { salt: 'sel', spray: 'vaporisateur', gum: 'gomme', sponge: 'eponge' };
       let sel = 0, pluie = 0, touche = 0;
+      /* rouvrir un tableau gardé : « Mon tableau », avec ce programme chargé */
+      if (S.demande) {
+        const nom = String(S.demande).slice(String(S.demande).indexOf(':p:') + 3);
+        const stop = S.chaque(900, () => {
+          if (typeof seanceOuvrir !== 'function' || typeof engine === 'undefined' || !engine) return;
+          stop();
+          try { document.querySelector('#c-cover').classList.add('closed'); seanceOuvrir(); if (seance.comp) seance.comp.charger(nom); } catch (e) { /* la feuille reste comme elle est */ }
+          S.fini();
+        });
+      }
       /* l'outil ne compte que si l'on a posé le doigt sur la feuille avec lui */
       document.addEventListener('pointerdown', (e) => {
         if (!e.target || e.target.tagName !== 'CANVAS' || typeof state === 'undefined' || !state.opened) return;

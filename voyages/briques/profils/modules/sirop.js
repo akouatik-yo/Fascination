@@ -27,6 +27,11 @@
       /* le fil des annonces est court : un record au plus toutes les 15 s */
       const record = (id, v) => { if (v > haut && Date.now() - quand > 15000) { haut = v; quand = Date.now(); S.record(id, v); } };
       let spie = false, avant = '', pose = 0, perdu = false;
+      /* la cuve s'ouvre en faisant tourner la lettre toute seule : rien ne compte avant qu'une main ait tourné */
+      let joue = false, depart = null;
+      const tourne = () => { try { const G = window.__si; return G.app.banc() === 'lettre' ? G.instance.etat().cuves[0].phi / (2 * Math.PI) : null; } catch (e) { return null; } };
+      document.addEventListener('pointerdown', () => { depart = tourne(); }, true);
+      for (const n of ['pointerup', 'pointercancel']) document.addEventListener(n, () => { const t = tourne(); if (depart !== null && t !== null && Math.abs(t - depart) > 0.25) joue = true; depart = null; }, true);
       S.chaque(1500, () => {
         const G = window.__si, SI = window.SI;
         if (!G || !G.app) return;
@@ -42,6 +47,7 @@
         if (b === 'lettre' && i && i.etat) {
           const c = i.etat().cuves;
           const tours = c && c[0] ? Math.abs(c[0].phi) / (2 * Math.PI) : 0;
+          if (!joue) return;
           if (tours >= 2.5) { S.vu('perdu'); perdu = true; record('tours', Math.floor(tours)); }
           if (tours >= 8) S.medaille('touille');
           if (perdu && tours < 0.05) { S.vu('retrouve'); S.medaille('magie'); perdu = false; }

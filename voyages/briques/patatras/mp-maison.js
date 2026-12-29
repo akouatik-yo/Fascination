@@ -49,11 +49,6 @@ J.ecrans.maison = function (racine, arg) {
   else { const fen = el('div', 'mp-fenetre', cadre); pose(fen, FENETRES[k]); fen.addEventListener('click', (ev) => { ev.stopPropagation(); if (MP.son) try { MP.son.oie(Math.random() < 0.5 ? 'honk' : 'soupir'); } catch (e) { /* muette */ } o.src = MP.imagesJeu['oie-sourcil']; }); const o = el('img', null, fen); o.src = MP.imagesJeu[k % 2 ? 'oie-the' : 'oie-face']; o.alt = ''; }
   /* la pièce ouverte : la vue plonge, une fiche dit la tâche */
   const fiche = el('div', 'mp-fiche', racine); fiche.hidden = true;
-  const barre = el('div', 'mp-barre-maison', racine);
-  bouton(barre, { icone: 'marteau', texte: 'L’Atelier', classe: 'mp-plaque mp-grande mp-vert', clic: () => J.aller('accueilAtelier') });
-  bouton(barre, { icone: 'lecture', texte: 'Tout regarder', classe: 'mp-plaque mp-grande mp-tout', clic: () => J.aller('maison', { voyage: { L: visite(), i: 0 } }) });
-  bouton(barre, { icone: 'carnet', texte: 'Mes machines', classe: 'mp-plaque mp-grande', clic: () => J.aller('mesMachines') });
-  U.boutonSon(barre);
 
   let base = { x: 0, y: 0, l: 0, h: 0 };
   function placer() {
@@ -128,11 +123,11 @@ J.ecrans.maison = function (racine, arg) {
     const a = sens > 0 ? 66 : 1070, b = sens > 0 ? 1070 : 66, pas = []; for (let i = 0; i <= 10; i++) pas.push({ left: ((a + (b - a) * i / 10) / IW * 100) + '%', transform: 'scaleX(' + sens + ') translateY(' + (i % 2 ? -3 : 0) + 'px)' });
     const an = o.animate(pas, { duration: 4200, easing: 'linear' }); an.onfinish = () => o.remove();
   }
-  racine.addEventListener('click', fermer); fiche.addEventListener('click', (e) => e.stopPropagation()); barre.addEventListener('click', (e) => e.stopPropagation());
+  racine.addEventListener('click', fermer); fiche.addEventListener('click', (e) => e.stopPropagation());
   cadre.style.transition = 'none'; placer(); void cadre.offsetWidth; cadre.style.transition = '';
   if (voyage) voyager();
   if (arg.piece) { const p = PIECES.find((q) => q.id === arg.piece); if (p) setTimeout(() => ouvrir(p), 30); }
-  return { taille: placer, quitter() { tVoyage.forEach(clearTimeout); }, image(dt) { if (tAffiche > 0) { tAffiche -= dt; if (tAffiche <= 0) affiche.hidden = true; } tSouris -= dt; if (tSouris <= 0) { tSouris = 6 + Math.random() * 6; souris(); } } };
+  return { menu: { visite: () => J.aller('maison', { voyage: { L: visite(), i: 0 } }) }, taille: placer, quitter() { tVoyage.forEach(clearTimeout); }, image(dt) { if (tAffiche > 0) { tAffiche -= dt; if (tAffiche <= 0) affiche.hidden = true; } tSouris -= dt; if (tSouris <= 0) { tSouris = 6 + Math.random() * 6; souris(); } } };
 };
 MP.PIECES_MAISON = PIECES;
 })();

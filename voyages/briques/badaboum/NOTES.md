@@ -23,3 +23,18 @@
 - La toile reste à la taille de l'écran (avant : 1164×699 étiré par le navigateur, personnages compris). Chantier calculé à 0,87 pendant la pose, 0,60 à la première chute au doigt, puis jusqu'à 0,87 selon le juge, puis agrandi (`FC.remontee`).
 - Le juge ne regarde que la chute et ne change la définition qu'à la chute suivante. Coût sur tablette non mesuré.
 - Murs ensoleillés brouillés (tirets carrés) : `vC`, constant par bloc mais interpolé, variait d'un millionième et le tirage `al1(vC.w * 31)` changeait à chaque point. Il est « flat » dans le nuanceur des blocs. Règle : pas de tirage `sin` sur une varying interpolée.
+
+## Menus communs (bf-menu.js) : ancien → nouveau
+| Ancien | Nouveau |
+|---|---|
+| Titre : son | haut : son |
+| Bureau : Accueil, Chantier libre | gauche : Accueil, Missions, Chantier libre |
+| Bureau : Juste regarder ; son | bas ; haut |
+| Pose : Retour, Annuler, Refaire, Tout enlever | bas |
+| Chantier libre : Retour, Annuler, Refaire | gauche « Missions » ; bas |
+| Chantier libre : Poser les charges, Souffle dessus | bas |
+| Film : Retour, Revoir, les six caméras | bas : Retour, Revoir, Caméra |
+| Film : lecture/pause, ralenti, son | haut : pause, vitesse, son |
+
+Restent à l'écran : la page de titre, le tableau des missions, la palette, la ligne de temps (avec « Écouter »), le levier, les cadrans, le contrat, la carte de la rue, la fiche de la charge, le panneau et les exemples du chantier libre, la barre du film, le bouton du devis et le devis.
+La manette des ateliers, à la pose : croix gauche = d'une pièce à la voisine ; croix droite = sens de la poussée ; réglette = heure de la charge ; A/B/X/jeter/pièce voisine. Vraie manette : RT tire quand rien n'est choisi ; au chantier libre, la croix ajoute étages et travées.

@@ -173,10 +173,6 @@ BF.ecrans.bureau = function (racine, chapitre) {
   let ch = chapitre || J.lire('chapitre', 1);
   const fond = el('div', 'bf-fond bf-fond-bureau', null, racine); fond.style.backgroundImage = 'url(' + J.image('bureau') + ')';
   const liege = el('div', 'bf-liege', null, racine), onglets = el('div', 'bf-onglets', null, racine);
-  J.bouton(racine, 'bf-rond bf-coin-g', J.icones.retour, () => J.aller('titre'), 'Accueil');
-  J.boutonSon(racine).classList.add('bf-coin');
-  const libre = J.bouton(racine, 'bf-etiquette bf-turquoise', 'Chantier libre', () => J.aller('constructeur'));
-  const voir = J.bouton(racine, 'bf-etiquette bf-creme', 'Juste regarder', () => J.regarder(0));
   const prog = () => J.lire('etoiles', {});
   function remplir() {
     liege.textContent = ''; onglets.textContent = ''; const p = prog();
@@ -196,8 +192,6 @@ BF.ecrans.bureau = function (racine, chapitre) {
     const pose = (n, x0, y0, x1, y1) => Object.assign(n.style, { left: ox + x0 * k + 'px', top: oy + y0 * k + 'px', width: (x1 - x0) * k + 'px', height: (y1 - y0) * k + 'px' });
     pose(liege, 292, 122, 1302, 626);
     onglets.style.left = Math.max(24, ox + 292 * k) + 'px'; onglets.style.width = Math.min(W - 48, 1010 * k) + 'px'; onglets.style.top = Math.min(H - 70, oy + 668 * k) + 'px';
-    libre.style.left = Math.max(24, ox + 40 * k) + 'px'; libre.style.top = Math.min(H - 70, oy + 790 * k) + 'px';
-    voir.style.right = Math.max(24, ox + 70 * k) + 'px'; voir.style.top = Math.min(H - 70, oy + 790 * k) + 'px';
   }
   remplir();
   return { taille: placer };

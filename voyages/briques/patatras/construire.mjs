@@ -22,11 +22,14 @@ const MOTEUR = ['vendor/rapier3d.js', 'fc-matieres.js', 'fc-munitions.js', 'fc-r
 const machines = fs.readdirSync(chemin('machines')).filter((f) => f.endsWith('.js')).sort().map((f) => 'machines/' + f);
 const RENDU = ['../refuge/vendor/three.min.js', '../qualite/qualite.js', '../socle/garde-gl.js', F + 'fc-rendu-encre.js', F + 'fc-rendu.js', F + 'fc-rendu-decor.js', F + 'fc-rendu-monde.js', F + 'fc-objets.js', F + 'fc-objets-suite.js', F + 'fc-effets.js', 'mp-objets.js', 'mp-images.js', 'mp-decor.js', 'mp-betes.js', 'mp-rendu.js'];
 const SON = ['../son/moteur-son.js', F + 'fc-son.js'];
-const JEU = ['mp-images-jeu.js', 'mp-jeu.js', 'mp-maison.js', 'mp-atelier.js'];
+const JEU = ['mp-images-jeu.js', 'mp-jeu.js', 'mp-maison.js', 'mp-atelier.js', 'mp-menu.js'];
+/* les menus communs et la manette : après le juge de qualité, avant le son (volume général) */
+const MENUS = ['../socle/exporter.js', '../menu/mn-icones.js', '../menu/menu.js', '../menu/mn-plan.js', '../menu/plan/patatras.js', '../manette/manette.js', '../manette/virtuelle.js'];
+const FEUILLES = ['../menu/menu.css', '../menu/mn-plan.css', '../manette/manette.css'];
 const PIECES = [...new Set(['mp-moteur.js', 'mp-pieces.js', 'mp-pieces-suite.js', ...fs.readdirSync(ICI).filter((f) => /^mp-pieces-.*\.js$/.test(f)).sort()])]; // les pièces ajoutées : avant les machines
-const connus = new Set([...MOTEUR, ...RENDU, ...SON, ...JEU, ...PIECES]);
+const connus = new Set([...MOTEUR, ...RENDU, ...MENUS, ...SON, ...JEU, ...PIECES]);
 const autres = fs.readdirSync(ICI).filter((f) => /^mp-.*\.js$/.test(f) && !connus.has(f)).sort(); // un fichier ajouté par un autre rôle : avant le jeu
-const scripts = [...MOTEUR, ...PIECES, ...machines, ...RENDU, ...SON, ...autres, ...JEU];
+const scripts = [...MOTEUR, ...PIECES, ...machines, ...RENDU, ...MENUS, ...SON, ...autres, ...JEU];
 
 /* 3. les contrôles (les mots interdits sont écrits en morceaux, pour que ce fichier ne se déclare pas lui-même) */
 const INTERDITS = new RegExp('\\b(' + ['cla' + 'ude', 'anthro' + 'pic', 'op' + 'us', 'son' + 'net', 'hai' + 'ku', 'g' + 'pt', 'chatg' + 'pt', 'open' + 'ai', 'co' + 'dex', 'gem' + 'ini', 'co' + 'pilot', 'mid' + 'journey', 'dall-e', 'yo' + 'ann', 'ku' + 'rt'].join('|') + ')\\b', 'i');
@@ -47,9 +50,9 @@ if (fautes.length) { console.error('Assemblage refusé :\n  ' + fautes.join('\n 
 const polices = lire(F + 'fracas.css').split('\n').filter((l) => l.startsWith('@font-face')).join('\n');
 const tete = '<!doctype html>\n<html lang="fr">\n<head>\n<meta charset="utf-8">\n<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">\n<meta name="theme-color" content="#2b1a12">\n<title>La Maison Patatras</title>\n<style>\n' + polices + '\n</style>\n';
 const fin = '<script>\'use strict\'; MP.jeu.demarrer();</script>\n</body>\n</html>\n';
-fs.writeFileSync(chemin('index.html'), tete + '<link rel="stylesheet" href="patatras.css">\n</head>\n<body>\n' + scripts.map((f) => `<script src="${f}"></script>`).join('\n') + '\n' + fin);
+fs.writeFileSync(chemin('index.html'), tete + FEUILLES.map((f) => `<link rel="stylesheet" href="${f}">\n`).join('') + '<link rel="stylesheet" href="patatras.css">\n</head>\n<body>\n' + scripts.map((f) => `<script src="${f}"></script>`).join('\n') + '\n' + fin);
 const js = scripts.map((f) => '<script>\n' + lire(f).replace(/<\/script/gi, '<\\/script') + '\n</script>').join('\n');
-fs.writeFileSync(chemin('patatras-autonome.html'), tete + '<style>\n' + lire('patatras.css') + '\n</style>\n</head>\n<body>\n' + js + '\n' + fin);
+fs.writeFileSync(chemin('patatras-autonome.html'), tete + '<style>\n' + FEUILLES.map(lire).join('\n') + '\n' + lire('patatras.css') + '\n</style>\n</head>\n<body>\n' + js + '\n' + fin);
 const page = lire('patatras-autonome.html');
 console.log('index.html : ' + scripts.length + ' scripts, ' + machines.length + ' machine(s), ' + imgs.length + ' images de jeu');
 console.log('patatras-autonome.html : ' + (page.length / 1024 / 1024).toFixed(1) + ' Mo (' + (gzipSync(page).length / 1024 / 1024).toFixed(1) + ' Mo compressés)');

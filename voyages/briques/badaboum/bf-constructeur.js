@@ -40,16 +40,9 @@ BF.ecrans.constructeur = function (racine, a, jet) {
   const attente = J.attente('Le camion démarre…');
   const zone = el('div', 'bf-zone', null, racine), calque = el('div', 'bf-calque', null, racine);
   const haut = el('div', 'bf-haut', null, racine);
-  J.bouton(haut, 'bf-rond', J.icones.retour, () => J.aller('bureau'), 'Retour');
   const fiche = el('div', 'bf-contrat', '', haut);
-  const outils = el('div', 'bf-outils', null, haut);
-  const bd = J.bouton(outils, 'bf-rond', J.icones.defaire, () => remonter(-1), 'Annuler'), br = J.bouton(outils, 'bf-rond', J.icones.refaire, () => remonter(1), 'Refaire');
-  J.boutonSon(outils);
   const panneau = el('div', 'bf-panneau', null, racine);
   const exemples = el('div', 'bf-exemples', null, racine);
-  const actions = el('div', 'bf-actions', null, racine);
-  J.bouton(actions, 'bf-gros bf-turquoise', 'Souffle dessus', () => J.aller('tir', { mission: K.mission(e), charges: [{ accroche: 'sol-40', type: 'souffle', t: 0 }], souffle: true, libre: true }));
-  J.bouton(actions, 'bf-gros bf-jaune', 'Poser les charges', () => J.aller('prepa', { libre: true }));
   /* les + et les − collés à la bâtisse */
   const plusH = el('div', 'bf-pm bf-pm-h', null, racine), plusL = el('div', 'bf-pm bf-pm-l', null, racine);
   const changer = (q) => { const n = Object.assign({}, e, q); if (n.genre !== 'cheminee' && n.etages * n.tx * n.tz > 96) { J.bulle('« Il n’y a plus de ciment. »', { qui: 'placide', pose: 'regarde' }); return; } e = n; hist.length = ih + 1; hist.push(JSON.stringify(e)); ih++; noter(); };
@@ -97,8 +90,8 @@ BF.ecrans.constructeur = function (racine, a, jet) {
     plusL.style.left = borne(cote.x + 14, 8, panneau.getBoundingClientRect().left - 60) + 'px'; plusL.style.top = cote.y + 'px'; plusL.style.display = e.genre === 'cheminee' ? 'none' : '';
   }
   function cadre() {
-    const p = J.petit(), rp = panneau.getBoundingClientRect(), ra = actions.getBoundingClientRect();
-    s.libre = null; s.marge({ gauche: p ? 30 : 60, haut: p ? 112 : 160, droite: innerWidth - rp.left + (p ? 58 : 74), bas: innerHeight - ra.top + (p ? 2 : 10) }); s.plan('coupe');
+    const p = J.petit(), rp = panneau.getBoundingClientRect(), mnBas = parseFloat(document.documentElement.style.getPropertyValue('--mn-bas')) || 0;
+    s.libre = null; s.marge({ gauche: p ? 30 : 60, haut: p ? 112 : 160, droite: innerWidth - rp.left + (p ? 58 : 74), bas: Math.max(p ? 56 : 70, mnBas + 4) }); s.plan('coupe');
   }
   function batir() {
     const m = K.mission(e); S = J.structure(m); S0 = J.structure(Object.assign({}, m, { trous: [] }));
@@ -107,11 +100,18 @@ BF.ecrans.constructeur = function (racine, a, jet) {
     const titre = `<b>${e.nom || 'Chantier libre'}</b><span>${e.genre === 'cheminee' ? e.hauteur + ' m de brique' : e.etages + (e.etages > 1 ? ' étages' : ' étage') + ' · ' + e.tx + (e.tx > 1 ? ' travées' : ' travée')}</span>`, ici = S;
     fiche.innerHTML = titre + '<i>Aplomb regarde…</i>';
     J.analyser('libre:' + JSON.stringify([m.structure, m.params, m.trous]), S).then((an) => { if (!J.vivant(jet) || ici !== S) return; s.analyse(an); const max = an.max; fiche.innerHTML = titre + `<i class="${max > .95 ? 'bf-alerte' : ''}">${max > .95 ? 'Ça craque déjà.' : max > .72 ? 'Ça porte beaucoup.' : 'Ça tient.'}</i>`; });
-    dessinerPanneau(); dessinerCalque(); cadre(); s.dessiner(0); suivre(); bd.disabled = ih <= 0; br.disabled = ih >= hist.length - 1;
+    dessinerPanneau(); dessinerCalque(); cadre(); s.dessiner(0); suivre(); { const N = g.MENU && g.MENU.courant; if (N) N.rafraichir(); }
     /* les charges posées sur une bâtisse qui a changé : on garde celles qui ont encore leur pièce */
     J.garder('prep:libre', J.lire('prep:libre', []).filter((c) => BF.accroche(S, c.accroche)));
   }
   (async () => { await J.peint(); if (!J.vivant(jet)) return; s = J.scene(); J.toile(true); s.libre = null; s.avantRendu = () => { for (const q of s.ville ? s.ville.equipe : []) q.visible = false; }; await J.preparerScene(); if (!J.vivant(jet)) return; dessinerPanneau(); pret = true; batir(); attente.fin(); })().catch((err) => { console.error(err); g.erreurBF = err.stack || String(err); attente.texte('Le camion a calé.'); });
-  return { image(dt) { if (!pret) return; retard += dt; if (retard < .031) return; s.dessiner(retard); retard = 0; suivre(); }, taille() { if (pret) { cadre(); s.dessiner(0); } } };
+  /* ── pour les menus communs et la manette (bf-menu.js) ── */
+  const commandes = {
+    pret: () => pret, peutAnnuler: () => ih > 0, peutRefaire: () => ih < hist.length - 1, annuler: () => remonter(-1), refaire: () => remonter(1),
+    souffler: () => J.aller('tir', { mission: K.mission(e), charges: [{ accroche: 'sol-40', type: 'souffle', t: 0 }], souffle: true, libre: true }),
+    charger: () => J.aller('prepa', { libre: true }),
+    etages: (d) => { if (pret) (d > 0 ? haut1 : bas1)(); }, travees: (d) => { if (pret && e.genre !== 'cheminee') large(d); }
+  };
+  return { menu: commandes, image(dt) { if (!pret) return; retard += dt; if (retard < .031) return; s.dessiner(retard); retard = 0; suivre(); }, taille() { if (pret) { cadre(); s.dessiner(0); } } };
 };
 })(typeof window !== 'undefined' ? window : globalThis);

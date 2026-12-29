@@ -27,16 +27,10 @@ BF.ecrans.prepa = function (racine, a, jet) {
   /* ─── le décor de l'écran ─── */
   const zone = el('div', 'bf-zone', null, racine), calque = el('div', 'bf-calque', null, racine);
   const haut = el('div', 'bf-haut', null, racine);
-  J.bouton(haut, 'bf-rond', J.icones.retour, () => libre ? J.aller('constructeur') : J.aller('bureau', m.chapitre), 'Retour');
   const fiche = el('div', 'bf-contrat', `<b>${m.nom}</b><span>${m.phrase || ''}</span><i>${libre ? 'Tout est permis.' : m.etoiles[0].t}</i>`, haut);
   fiche.addEventListener('click', () => { clearTimeout(repli); fiche.classList.toggle('bf-ouverte'); });
   /* au téléphone, la demande se lit d'abord en entier, puis se replie */
   let repli = 0; if (J.petit() && !libre) fiche.classList.add('bf-ouverte');
-  const outils = el('div', 'bf-outils', null, haut);
-  const bd = J.bouton(outils, 'bf-rond', J.icones.defaire, () => remonter(-1), 'Annuler');
-  const br = J.bouton(outils, 'bf-rond', J.icones.refaire, () => remonter(1), 'Refaire');
-  J.bouton(outils, 'bf-rond', J.icones.gomme, () => { if (charges.length) { charges = []; choisi = -1; noter(); } }, 'Tout enlever');
-  J.boutonSon(outils);
   const palette = el('div', 'bf-palette', null, racine);
   const temps = el('div', 'bf-temps', null, racine);
   const bEc = J.bouton(temps, 'bf-rond bf-turquoise', J.icones.oreille, () => ecouter(), 'Écouter le rythme');
@@ -63,10 +57,11 @@ BF.ecrans.prepa = function (racine, a, jet) {
     boudeuses = charges.map((c) => c).sort((p, q) => p.t - q.t).map(sourde);
     s.coupe(S, charges.map((c) => ({ accroche: c.accroche, type: c.type, t: auSignal(c) ? 0 : c.t })), null);
     dessinerPalette(); dessinerCalque(); dessinerTemps(); dessinerCadrans(); dessinerMenu();
-    bd.disabled = ih <= 0; br.disabled = ih >= hist.length - 1; levier.classList.toggle('bf-pret', charges.length > 0);
+    menuMaj(); levier.classList.toggle('bf-pret', charges.length > 0);
     indice.style.display = 'none';
     if (!libre && J.lire('echecs:' + m.id, 0) >= 3 && m.demo && !charges.some((c) => c.accroche === m.demo[0].accroche)) indice.style.display = 'block';
   }
+  const menuMaj = () => { const N = g.MENU && g.MENU.courant; if (N) N.rafraichir(); };
   const items = new Map();
   function dessinerPalette() {
     const types = Object.keys(m.stock).filter((k) => m.stock[k] > 0 && BF.charges[k]);
@@ -303,7 +298,7 @@ BF.ecrans.prepa = function (racine, a, jet) {
     const p = J.petit(), rp = palette.getBoundingClientRect(), rl = poste.getBoundingClientRect(), rt = temps.getBoundingClientRect();
     const r = { x0: rp.right + (p ? 2 : 8), y0: p ? 70 : 108, x1: rl.left - (p ? 2 : 8), y1: rt.top + (p ? 0 : -2) };
     /* une bâtisse étroite monte entre la fiche et les boutons, jusqu'en haut */
-    const b = S.boite, h = b.y1 + 3, l = b.x1 - b.x0, rond = S.trame && S.trame.rond, gauche = fiche.getBoundingClientRect().left + (p ? fiche.querySelector('b').offsetWidth + 26 : fiche.offsetWidth) + 4, droite = outils.getBoundingClientRect().left - 8, ye = p ? 4 : 12, sx = Math.max(r.x0, innerWidth - r.x1), mil = innerWidth / 2, demi = (l + (rond ? 2 : .6)) * Math.min((r.y1 - ye) / h, (innerWidth - 2 * sx) / (l + 15)) / 2;
+    const b = S.boite, h = b.y1 + 3, l = b.x1 - b.x0, rond = S.trame && S.trame.rond, gauche = fiche.getBoundingClientRect().left + (p ? fiche.querySelector('b').offsetWidth + 26 : fiche.offsetWidth) + 4, droite = innerWidth - 70, ye = p ? 4 : 12, sx = Math.max(r.x0, innerWidth - r.x1), mil = innerWidth / 2, demi = (l + (rond ? 2 : .6)) * Math.min((r.y1 - ye) / h, (innerWidth - 2 * sx) / (l + 15)) / 2;
     if (mil - demi > gauche && mil + demi < droite) { r.y0 = ye; r.x0 = sx; r.x1 = innerWidth - sx; }
     libre0 = r; vue.z = 1; vue.x = vue.y = 0; appliquer();
   }
@@ -346,8 +341,56 @@ BF.ecrans.prepa = function (racine, a, jet) {
     else if (ech >= 3) J.bulle('« Maman, page 212. »', { qui: 'placide', pose: 'panique' });
   })().catch((e) => { console.error(e); g.erreurBF = e.stack || String(e); attente.texte('Le camion a calé.'); });
 
+  /* ── pour les menus communs et la manette (bf-menu.js) ── */
+  const choisie = () => { const c = pret && choisi >= 0 ? charges[choisi] : null; return c || null; };
+  let ax = 0, ay = 0, ar = 0, tGeste = 0;
+  const petitGeste = () => { const t = performance.now(), neuf = t - tGeste > 600; tGeste = t; if (neuf) { ax = ay = ar = 0; } return neuf; };
+  /* une suite de petits gestes ne fait qu'un seul « annuler » */
+  const garderGeste = (neuf) => { if (!neuf && ih > 0) { hist[ih] = JSON.stringify(charges); hist.length = ih + 1; noter(true); } else noter(); };
+  const rechoisir = (id) => { choisi = charges.findIndex((c) => c.id === id); tout(); };
+  /* la pièce voisine dans la direction voulue (sx vers la droite, sy vers le haut) */
+  function voisinAccroche(c, sx, sy) {
+    const a = BF.accroche(S, c.accroche); let best = null, score = 1e9;
+    for (const q of S.accroches) {
+      const d = BF.charges[c.type]; if (q.id === a.id || (d.classe && q.classe && !BF.coupe(c.type, q.classe)) || charges.some((o) => o.accroche === q.id)) continue;
+      const dx = q.x - a.x, dy = q.y - a.y, av = dx * sx + dy * sy, cote = Math.abs(dx * sy - dy * sx); if (av < 0.05 || cote > av * 2) continue;
+      if (av + cote * 3 < score) { score = av + cote * 3; best = q; }
+    }
+    return best;
+  }
+  const commandes = {
+    pret: () => pret, libre, mission: m, id: () => (libre ? 'constructeur' : m.id),
+    retour: () => (libre ? J.aller('constructeur') : J.aller('bureau', m.chapitre)),
+    peutAnnuler: () => ih > 0, peutRefaire: () => ih < hist.length - 1, annuler: () => remonter(-1), refaire: () => remonter(1),
+    peutVider: () => !!charges.length, vider: () => { if (charges.length) { charges = []; choisi = -1; noter(); } },
+    ecouter: () => ecouter(), zoomer: (f) => { if (pret) zoomer(borne(vue.z * f, 1, zMax), innerWidth / 2, innerHeight / 2); }, recentrer: () => { if (pret) { vue.z = 1; vue.x = vue.y = 0; appliquer(); } },
+    tirer() { if (!pret) return; finEcoute(); fermerMenu(); if (!charges.length) J.bulle('« Il n’y a rien à faire descendre. »', { qui: 'solange', pose: 'regarde' }); else if (charges.some((c) => c.attendVers)) J.bulle('« La Jumelle cherche sa moitié. »', { qui: 'placide' }); else J.aller('tir', { mission: m, S, charges: charges.map((c) => Object.assign({}, c)), libre }); },
+    fermerCharge() { if (!menu.classList.contains('bf-vu')) return false; choisi = -1; relier = null; fermerMenu(); tout(); return true; },
+    piece: {
+      choisie: () => { const c = choisie(); if (!c) return null; const a = BF.accroche(S, c.accroche); return { id: c.id, nom: BF.charges[c.type].nom, x: a.x, y: a.y, z: S.boite.z1 + .5, sol: 0 }; },
+      fleche: () => { const c = choisie(); return !!c && !!BF.charges[c.type].fleche; },
+      temps: () => { const c = choisie(); return !!c && !auSignal(c); },
+      bouger(v) {
+        const c = choisie(); if (!c) return false; const neuf = petitGeste(); let fait = false;
+        ax += v.dx || 0; ay += v.dy || 0;
+        if (Math.abs(ax) >= .99 || Math.abs(ay) >= .99) { const h = Math.abs(ax) >= Math.abs(ay), q = voisinAccroche(c, h ? Math.sign(ax) : 0, h ? 0 : Math.sign(ay)); ax = ay = 0; if (q) { c.accroche = q.id; fait = true; } else return false; }
+        if (v.dry && BF.charges[c.type].fleche) { const sens = v.dry > 0 ? 'droite' : 'gauche'; if (c.sens !== sens) { c.sens = sens; fait = true; } }
+        if (v.taille && !auSignal(c)) { ar += v.taille; const n = Math.trunc(ar / .0199); if (n) { ar = 0; const t = Math.max(0, Math.round((c.t + n * .02) * 50) / 50); if (t !== c.t) { c.t = t; fait = true; } } }
+        if (fait) { const id = c.id; garderGeste(neuf); rechoisir(id); }
+        return true;
+      },
+      valider() { choisi = -1; fermerMenu(); tout(); },
+      annuler() { const c = choisie(), id = c && c.id; tGeste = 0; remonter(-1); if (id != null) rechoisir(id); },
+      copier() { const c = choisie(); if (!c || reste(c.type) <= 0) return; const q = voisinAccroche(c, 1, 0) || voisinAccroche(c, -1, 0) || voisinAccroche(c, 0, 1); if (!q) return; const n = Object.assign({}, c, { accroche: q.id, id: suite++ }); delete n.vers; delete n.chef; charges.push(n); choisi = charges.length - 1; noter(); },
+      jeter() { if (choisie()) { charges.splice(choisi, 1); choisi = -1; noter(); } },
+      voisine(sens) { if (!pret || !charges.length) return; const l = charges.map((c, i) => ({ i, p: place(i) })).sort((a, b) => a.p.x - b.p.x || a.p.y - b.p.y), k = l.findIndex((o) => o.i === choisi); choisi = l[(k + sens + l.length) % l.length].i; tout(); },
+      projeter: (x, y, z) => { if (!pret) return null; const q = s.ecran(x, y, z == null ? S.boite.z1 + .5 : z); return [q.x, q.y]; }
+    }
+  };
+
   J._prepa = { get charges() { return charges; }, get vue() { return vue; }, ecran: (id) => ou(BF.accroche(S, id)), poser: (type, id, t) => { poser(type, BF.accroche(S, id)); if (t != null) { charges[charges.length - 1].t = t; noter(); } }, pret: () => pret };
   return {
+    menu: commandes,
     quitter() { J._prepa = null; if (s) s.humeurCharge = null; clearTimeout(repli); finEcoute(); },
     image(dt) { if (!pret) return; if (ecoute) battre(dt); retard += dt; if (retard < .031) return; s.dessiner(retard); retard = 0; suivre(); },
     taille() { if (!pret) return; cadre(); oterMain(); if (carte) montrerOuvrage(ouvrage); s.dessiner(0); tout(); },

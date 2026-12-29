@@ -12,3 +12,23 @@
 ## Fluidité (28/12)
 - La scène est créée sans échantillons multiples (`mp-rendu.js`, réglage `bords` de Fracas posé le temps de la création) : bords adoucis en une passe, traits d'au moins un point. Rien à changer dans Fracas.
 - Garde de perte de contexte (`SOCLE.gardeGL`, `mp-jeu.js`). Pas remesuré sur la tablette.
+
+## Menus communs (mp-menu.js) : ancien → nouveau
+| Ancien | Nouveau |
+|---|---|
+| Maison : L'Atelier, Mes machines | gauche : Atelier, Mes machines, La maison |
+| Maison : Tout regarder | bas : Tout regarder |
+| Son (maison, spectacle) | haut : son |
+| Spectacle : Retour, Recommencer, Suivre | bas (Suivre aussi par « recentrer ») |
+| Spectacle : Pause, Ralenti, Suivante | haut : pause, vitesse, suivant |
+| Pages : La maison, Mes machines | gauche |
+| Pages : Ouvrir un fichier, Nouvelle | bas |
+| Atelier : Retour | gauche « La maison » / « Retour » |
+| Atelier : Annuler, Refaire, Ficelle, Tout enlever, Reprendre à zéro | bas |
+| Atelier : Le lieu, Le but | bas : « Lieu et but » |
+| Atelier : Garder, Fichier | droite : Garder (le verdict garde son bouton) |
+| Atelier : Essayer, Juste avant, Continue | bas |
+| Essai : Corriger, Encore ; Ralenti | bas ; haut : vitesse |
+
+Restent à l'écran : la page de titre, la maison et ses fiches, les cartes de panne et de fin, le titre et la barre d'étapes, le bac, la fiche de la pièce choisie, « Une idée ? » et « Et après ? ».
+La manette des ateliers (`MANETTE.atelier`) : au mur, gauche-droite et haut-bas à gauche ; dans une pièce, profondeur à gauche ; hauteur et rotation à droite ; taille pour les pièces à longueur ou à nombre.

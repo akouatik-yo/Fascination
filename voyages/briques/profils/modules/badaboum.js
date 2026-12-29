@@ -60,13 +60,8 @@
       releve(S, lireIci);
       S.stock('badaboum:', () => releve(S, lireIci));
       S.espionner(BF.jeu, 'regarder', () => S.vu('regarder'));
-      S.chaque(1000, () => {
-        const J = BF.jeu;
-        if (J.ecran && J.ecran() === 'tir') {
-          const l = lireIci('badaboum:prep:libre');
-          if (lireIci('badaboum:batiment') && Array.isArray(l) && l.length) S.medaille('proprietaire');
-        }
-      });
+      /* au départ du tir sur le chantier libre (l'écran de tir peut durer moins d'une seconde : un relevé périodique le manquait) */
+      S.espionner(BF.jeu, 'aller', (r, a) => { if (a[0] === 'tir' && a[1] && a[1].libre && lireIci('badaboum:batiment')) S.medaille('proprietaire'); });
       if (S.demande === 'batiment') {
         const aller = () => { if (!BF.jeu.ecran || !BF.jeu.ecran()) return setTimeout(aller, 700); try { BF.jeu.aller('constructeur', {}); } catch (e) { /* on reste à l'écran titre */ } S.fini(); };
         aller();

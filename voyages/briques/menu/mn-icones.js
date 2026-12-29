@@ -85,7 +85,11 @@
     deux: rond(9, 12, 6) + rond(15, 12, 6),
     ecart: p('M4 20C8 20 10 12 12 12s5-6 8-8M12 12c3 0 5 3 8 4'),
     origine: rond(6, 18, 2.6) + p('M8 16L19 5M13 5h6v6'),
-    enquete: rond(10, 10, 6) + p('M14.500 14.500L20.500 20.500M10 7.500v3.500M10 13v.2')
+    enquete: rond(10, 10, 6) + p('M14.500 14.500L20.500 20.500M10 7.500v3.500M10 13v.2'),
+    /* défaire, refaire, repartir du début */
+    annuler: p('M9 4.500L4 9.500l5 5M4.500 9.500H14a5.500 5.500 0 0 1 0 11h-4'),
+    refaire: p('M15 4.500l5 5-5 5M19.500 9.500H10a5.500 5.500 0 0 0 0 11h4'),
+    recommencer: p('M19 12a7 7 0 1 1-2.6-5.45M17 2.8v4.4h-4.4')
   };
   M.ICONES = Object.assign(I, M.ICONES || {});
   M.icone = (nom, trace) => { M.ICONES[nom] = trace.charAt(0) === '<' ? trace : p(trace); return nom; };

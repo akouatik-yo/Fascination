@@ -39,7 +39,7 @@
   function regler(r) { const s = J.s; s.essai = r; FC.U.uOmbOn.value = r.sansOmbre ? 0 : 1; s._neuf = true; }
   async function mesurer(q) {
     const v = typeof q === 'number' ? q : 1, dormir = (ms) => dormir0(ms * v), compter = (d) => compter0(d * v); /* q : pour les essais, tout plus court */
-    if (enCours) return; enCours = true; bt.disabled = true;
+    if (enCours) return; enCours = true; bt.disabled = true; bt.hidden = false;
     const s = J.s, avant = J.niveau, avantIndex = J.index, N = FC.niveaux || [];
     const palier = s.palier(), scenes = [
       ['Casse-tête', N.find((n) => n.id === 'aquarium') || N.find((n) => !n.mode), false],
@@ -76,7 +76,7 @@
     } catch (e) { console.error(e); }
     montrer(scenes, res, toile, palier, seul);
     try { await J.charger(avantIndex >= 0 ? avantIndex : avant); } catch (e) { /* rien */ }
-    bt.textContent = '● Mesurer'; bt.disabled = false; enCours = false;
+    bt.textContent = '● Mesurer'; bt.disabled = false; bt.hidden = true; enCours = false;
   }
   function montrer(scenes, res, toile, palier, seul) {
     const v = el('div', 'fc-mesures', null, document.body), t = el('div', 'fc-mes-boite', null, v);
@@ -91,4 +91,5 @@
   }
   FC.mesurer = mesurer;
   bt = bouton(document.body, 'fc-mesurer', '● Mesurer', mesurer);
+  bt.hidden = true;          // lancé depuis « Expert » (menus) : le bouton ne sert qu'à montrer l'avancement
 })(typeof window !== 'undefined' ? window : globalThis);

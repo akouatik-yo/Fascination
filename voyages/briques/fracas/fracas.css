@@ -13,11 +13,8 @@ body { font-family: "Lilita One", "Arial Black", sans-serif; color: #241a22; -we
 .fc-buts li { display: flex; align-items: center; gap: 7px; margin: 0 0 4px; background: rgba(36, 26, 34, .88); color: #fff3d0; border: 2px solid #120c12; border-radius: 9px; padding: 3px 10px 3px 6px; font-size: 14px; width: fit-content; line-height: 1.15; }
 .fc-buts i { flex: none; width: 15px; height: 15px; border-radius: 50%; border: 2px solid #ffd23c; font-style: normal; font-size: 12px; line-height: 14px; text-align: center; }
 .fc-buts li.fc-fait { background: #2f7a48; } .fc-buts li.fc-fait i { background: #ffd23c; color: #241a22; }
-.fc-barre { position: absolute; top: 14px; right: 24px; display: flex; gap: 10px; pointer-events: auto; }
 .fc-btn { font: inherit; border: 3px solid #241a22; border-radius: 12px; background: #fff3d0; color: #241a22; min-width: 46px; min-height: 46px; box-shadow: 3px 4px 0 rgba(20, 10, 20, .55); cursor: pointer; pointer-events: auto; padding: 0 8px; }
 .fc-btn:active { transform: translate(2px, 3px); box-shadow: 1px 1px 0 rgba(20, 10, 20, .55); }
-.fc-btn svg { width: 26px; height: 26px; fill: #241a22; stroke: #241a22; stroke-linecap: round; stroke-linejoin: round; display: block; margin: auto; }
-.fc-b-niveaux { background: #7fd6cc; } .fc-b-carnet { background: #ffb268; } .fc-b-refaire { background: #ffd23c; }
 .fc-fort { background: #ffd23c; }
 .fc-message { position: absolute; left: calc((100% - var(--pupitre)) / 2); bottom: 34%; transform: translate(-50%, 14px) rotate(-1deg); max-width: min(460px, 56vw); width: max-content; background: #fff3d0; border: 3px solid #241a22; border-radius: 14px; padding: 8px 16px; font-size: 17px; line-height: 1.25; text-align: center; box-shadow: 4px 5px 0 rgba(20, 10, 20, .55); opacity: 0; transition: opacity .2s, transform .2s; }
 .fc-message.fc-vu { opacity: 1; transform: translate(-50%, 0) rotate(-1deg); }
@@ -66,7 +63,6 @@ body { font-family: "Lilita One", "Arial Black", sans-serif; color: #241a22; -we
   .fc-titre { left: 24px; top: 8px; padding: 2px 9px 4px; max-width: 230px; }
   .fc-titre-ligne { font-size: 18px; } .fc-titre b { font-size: 16px; padding: 0 5px; } .fc-titre small { display: none; }
   .fc-buts { top: 58px; left: 24px; max-width: 220px; } .fc-buts li { font-size: 11px; padding: 1px 8px 1px 5px; }
-  .fc-barre { top: 8px; right: calc(var(--pupitre) + 8px); gap: 7px; }
   .fc-btn { min-width: 44px; min-height: 44px; }
   .fc-fin { top: 8px; width: min(380px, 56vw); padding: 4px 12px 10px; } .fc-fin h2 { font-size: 38px; } .fc-etoile { font-size: 34px; } .fc-blague { font-size: 14px; margin: 4px 0 2px; } .fc-petit { display: none; } .fc-large { font-size: 15px; }
   .fc-message { font-size: 14px; bottom: 40%; }
@@ -101,16 +97,13 @@ body { font-family: "Lilita One", "Arial Black", sans-serif; color: #241a22; -we
   .fc-titre.fc-replie { top: 6px; left: 24px; padding: 8px 8px; }
   .fc-buts.fc-replie { top: 6px; left: 78px; }
   .fc-buts.fc-replie li.fc-resume { font-size: 16px; min-height: 34px; }
-  .fc-barre { top: 6px; right: 14px; gap: 8px; }
 }
 /* rien d'important à moins de 24 points d'un bord */
-.fc-titre, .fc-titre.fc-replie, .fc-buts.fc-replie, .fc-barre { top: 24px; }
-.fc-barre { right: 24px; }
+.fc-titre, .fc-titre.fc-replie, .fc-buts.fc-replie { top: 24px; }
 .fc-titre.fc-replie { left: 24px; }
 .fc-buts { top: 112px; }
 @media (max-height: 500px) {
-  .fc-titre, .fc-titre.fc-replie, .fc-buts.fc-replie, .fc-barre { top: 22px; }
-  .fc-barre { right: 24px; }
+  .fc-titre, .fc-titre.fc-replie, .fc-buts.fc-replie { top: 22px; }
   .fc-buts { top: 72px; }
   .fc-buts.fc-replie { left: 78px; }
 }
@@ -126,11 +119,7 @@ body { font-family: "Lilita One", "Arial Black", sans-serif; color: #241a22; -we
 .fc-niveaux, .fc-pages { grid-auto-rows: max-content; min-height: 0; }
 .fc-carte { height: auto; min-height: 104px; }
 .fc-carte span { flex: 1 0 auto; }
-.fc-vite { position: absolute; left: calc((100% - var(--pupitre)) / 2); bottom: 24px; transform: translateX(-50%); display: none; background: #7fd6cc; }
-.fc-vite.fc-vu { display: block; } .fc-vite.fc-fort { background: #ffd23c; }
 .fc-collee { width: 200px; } .fc-collee canvas, .fc-collee canvas.fc-peint { max-width: 118px; } .fc-collee p { font-size: 12px; } .fc-collee b { font-size: 19px; }
-@media (max-height: 500px) { .fc-collee { width: 156px; bottom: 6px; left: 24px; padding: 8px 6px 5px; } .fc-collee canvas, .fc-collee canvas.fc-peint { max-width: 92px; } .fc-collee b { font-size: 15px; } .fc-collee p { font-size: 10px; } .fc-vite { font-size: 15px; } }
-.fc-vite { left: calc((100% - var(--pupitre)) / 2 + 80px); white-space: nowrap; }
 
 /* ───── l'écran titre ───── */
 .fc-accueil { position: fixed; inset: 0; z-index: 5; background: #16506e; }
@@ -280,3 +269,45 @@ body.fc-a-l-affiche .fc-ui { visibility: hidden; }
 .fc-mes-boite td.fc-mal { background: #ffb4a8; }
 .fc-mes-x { min-height: 44px; padding: 0 30px; border: 3px solid #17101c; border-radius: 14px; background: #ffd23c; font: 17px "Lilita One", sans-serif; }
 @media (max-height: 500px) { .fc-mes-boite table { font-size: 13px; } .fc-mes-boite h2 { font-size: 22px; } .fc-mes-boite th, .fc-mes-boite td { padding: 3px 8px; } .fc-mesurer { min-height: 40px; font-size: 14px; bottom: 4px; } }
+@media (max-height: 500px) { .fc-collee { width: 156px; bottom: 6px; left: 24px; padding: 8px 6px 5px; } .fc-collee canvas, .fc-collee canvas.fc-peint { max-width: 92px; } .fc-collee b { font-size: 15px; } .fc-collee p { font-size: 10px; } }
+
+/* ═════ les menus communs (../menu) : la peau bande dessinée, et ce qui leur fait de la place ═════ */
+.mn[data-module="fracas"] { --mn-bord: #1c1320; --mn-voile: rgba(28, 19, 32, .12); }
+.mn[data-module="fracas"] .mn-rond, .mn[data-module="fracas"] .mn-defile, .mn[data-module="fracas"] .mn-bulle, .mn[data-module="fracas"] .mn-feuille, .mn[data-module="fracas"] .mn-nom { border: 3px solid #1c1320; background-image: none; box-shadow: 4px 5px 0 #1c1320; }
+.mn[data-module="fracas"] .mn-rond { background-color: #ffd23c; }
+.mn[data-module="fracas"] .mn-haut .mn-defile, .mn[data-module="fracas"] .mn-bas .mn-defile { margin: 0 5px 5px 0; }
+.mn[data-module="fracas"] .mn-sep { width: 2px; background: #1c1320; }
+
+/* le titre, les buts, le chrono, les dégâts et les fins de partie s'écartent des menus ouverts */
+.fc-titre, .fc-titre.fc-replie { left: max(24px, calc(var(--mn-gauche, 0px) + 8px)); top: max(24px, calc(var(--mn-haut, 0px) + 6px)); }
+.fc-buts { left: max(24px, calc(var(--mn-gauche, 0px) + 8px)); }
+.fc-buts.fc-replie { left: calc(max(24px, var(--mn-gauche, 0px) + 8px) + 62px); top: max(24px, calc(var(--mn-haut, 0px) + 6px)); }
+.fc-z { left: max(24px, calc(var(--mn-gauche, 0px) + 8px)); }
+.fc-chrono { top: max(12px, calc(var(--mn-haut, 0px) + 4px)); }
+.fc-fin.fc-gagne { top: max(14%, calc(var(--mn-haut, 0px) + 18px)); left: max(calc((100vw - 320px) / 2 - 20px), calc(var(--mn-gauche, 0px) + min(215px, 29vw) + 4px)); }
+@media (max-height: 500px) {
+  .fc-titre, .fc-titre.fc-replie { left: max(24px, calc(var(--mn-gauche, 0px) + 6px)); top: max(22px, calc(var(--mn-haut, 0px) + 4px)); }
+  .fc-buts { left: max(24px, calc(var(--mn-gauche, 0px) + 6px)); }
+  .fc-buts.fc-replie { left: calc(max(24px, var(--mn-gauche, 0px) + 6px) + 54px); top: max(22px, calc(var(--mn-haut, 0px) + 4px)); }
+  .fc-z { left: max(24px, calc(var(--mn-gauche, 0px) + 6px)); }
+  .fc-fin.fc-gagne { top: max(22px, calc(var(--mn-haut, 0px) + 16px)); }
+}
+/* les fenêtres du jeu laissent les deux ronds libres (leur croix n'est jamais dessous) */
+.fc-voile { box-sizing: border-box; padding: var(--mn-haut, 0px) max(66px, calc(var(--mn-droite, 0px) + 4px)) var(--mn-bas, 0px) max(66px, calc(var(--mn-gauche, 0px) + 4px)); }
+.fc-voile .fc-livre.fc-livre { max-width: 100%; max-height: min(96vh, 100%); }
+.fc-voile .fc-livre > :not(header) { min-height: 0; overflow-y: auto; }
+.fc-tir-voile { box-sizing: border-box; padding: var(--mn-haut, 0px) var(--mn-droite, 0px) var(--mn-bas, 0px) 0; }
+.fc-tiroir header { padding-right: max(14px, calc(70px - var(--mn-droite, 0px) - var(--mn-haut, 0px))); }
+.fc-chap { padding: max(14px, calc(var(--mn-haut, 0px) + 4px)) max(20px, calc(var(--mn-droite, 0px) + 6px)) max(14px, calc(var(--mn-bas, 0px) + 4px)) max(20px, calc(var(--mn-gauche, 0px) + 6px)); }
+.fc-chap header { padding-right: max(0px, calc(54px - var(--mn-droite, 0px) - var(--mn-haut, 0px))); }
+.fc-chap nav { flex-wrap: nowrap; min-width: 0; }
+.fc-chap-puce, .fc-chap-fleche { flex: 0 1 auto; min-width: 0; }
+.fc-chap-cases { min-height: 0; }
+.fc-case { min-height: 0; overflow: hidden; }
+@media (max-height: 500px) { .fc-chap { padding: max(6px, calc(var(--mn-haut, 0px) + 2px)) max(10px, calc(var(--mn-droite, 0px) + 4px)) max(6px, calc(var(--mn-bas, 0px) + 2px)) max(10px, calc(var(--mn-gauche, 0px) + 4px)); } }
+.fc-entrees { left: max(70px, calc(var(--mn-gauche, 0px) + 8px)); }
+.fc-huile { left: 70px; }
+.fc-mesurer { left: 70px; }
+.fc-mesurer[hidden] { display: none; }
+/* « cacher les boutons » : les habits du jeu aussi */
+body.fc-sans-habits .fc-ui, body.fc-sans-habits .fc-degats, body.fc-sans-habits .fc-at, body.fc-sans-habits .fc-collee, body.fc-sans-habits .fc-carton, body.fc-sans-habits .fc-prendre { visibility: hidden; }

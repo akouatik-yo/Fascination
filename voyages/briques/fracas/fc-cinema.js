@@ -117,7 +117,7 @@
   async function jouerScene() {
     const c = cine; if (!c) return;
     const sc = c.liste[c.i % c.liste.length];
-    c.scene = null; c.chocs.length = 0; clearTimeout(c.depart); J.pause(false);
+    c.scene = null; c.suspendu = false; c.chocs.length = 0; clearTimeout(c.depart); J.pause(false);
     c.titre.textContent = sc.n.nom; c.genre.textContent = sc.genre === 'salle' ? 'Armageddon' : 'La solution';
     c.ecran.classList.remove('fc-vu'); void c.ecran.offsetWidth; c.ecran.classList.add('fc-vu');
     const copie = Object.assign({}, sc.n, { sansJuge: true, fin: () => true });
@@ -126,9 +126,12 @@
     J.M.visible(false); J.s.marge({ haut: 0, bas: 0, gauche: 0, droite: 0 });
     brancher(sc); c.scene = sc; c.depuis = 0;
     // le temps de regarder la scène avant le premier coup : le monde attend, les tirs tombent alors comme aux essais
-    J.pause(true); clearTimeout(c.depart); c.depart = setTimeout(() => { if (cine === c) J.pause(false); }, 1600);
+    J.pause(true); clearTimeout(c.depart); c.depart = setTimeout(() => { if (cine === c && !c.suspendu) J.pause(false); }, 1600);
   }
-  function suivante() { if (!cine) return; cine.i++; jouerScene(); }
+  function aller(d) { if (!cine) return; cine.i = (cine.i + d + cine.liste.length) % cine.liste.length; jouerScene(); }
+  function suivante() { aller(1); }
+  /* la pause des menus : ni le monde, ni la caméra, ni le compte de la scène n'avancent */
+  function pause(b) { if (!cine) return; cine.suspendu = !!b; J.pause(!!b); }
 
   function cesser() {
     const c = cine; if (!c) return null; cine = null;
@@ -156,19 +159,15 @@
     const carton = el('div', 'fc-carton', null, ecran);
     cine = { liste, i: 0, scene: null, chocs: [], t: 0, ralenti: 0, pauseRalenti: 0, ecran, genre: el('small', null, '', carton), titre: el('b', null, '', carton), depuis: 0 };
     el('p', 'fc-prendre', 'Touche l’écran : la scène est à toi', ecran);
-    const sortir = bouton(ecran, 'fc-sortir', '✕', () => { const c = cesser(); if (c) J.charger(lire('progression', {}).courant || 0); });
-    sortir.setAttribute('aria-label', 'Quitter le cinéma');
-    sortir.addEventListener('pointerup', (e) => e.stopPropagation());
-    bouton(ecran, 'fc-passer', '⏭', () => suivante()).setAttribute('aria-label', 'Scène suivante');
-    ecran.addEventListener('click', (e) => { if (e.target.closest('button')) return; prendre(); });
+    ecran.addEventListener('click', () => prendre());
     let avant = performance.now();
     cine.horloge = setInterval(() => {
       const t = performance.now(), dt = Math.min(.3, (t - avant) / 1000); avant = t;
-      if (!cine || document.hidden || !cine.scene) return;
+      if (!cine || document.hidden || !cine.scene || cine.suspendu) return;
       if (cine.ralenti) { cine.ralenti -= dt; if (cine.ralenti <= 0) { cine.ralenti = 0; J.M.surRalenti(false); } }
       filmer(dt);
       cine.depuis += dt;
-      if (cine.scene.d.fini || cine.depuis > 100) { cine.scene = null; suivante(); }
+      if (cine.scene.d.fini || cine.depuis > 100) { cine.scene = null; if (g.MENU && g.MENU.reussir) g.MENU.reussir('cinema'); suivante(); }
     }, 100);
     jouerScene();
   }
@@ -185,6 +184,7 @@
     const a = el('div', 'fc-actions', null, w.b);
     bouton(a, 'fc-large fc-fort', '▶ Que la séance commence', () => { w.fermer(); lancer(tout); });
   }
-  FC.cinema = { ouvrir, lancer, prendre, cesser, actif: () => !!cine, etat: () => cine && { i: cine.i, scene: cine.scene && cine.scene.n.id, tirs: cine.scene && cine.scene.d.i, n: cine.liste.length } };
+  const quitter = () => { if (cesser()) J.charger(lire('progression', {}).courant || 0); };
+  FC.cinema = { ouvrir, lancer, prendre, cesser, aller, pause, quitter, suspendu: () => !!(cine && cine.suspendu), actif: () => !!cine, etat: () => cine && { i: cine.i, scene: cine.scene && cine.scene.n.id, tirs: cine.scene && cine.scene.d.i, n: cine.liste.length } };
   (FC.modes = FC.modes || []).push({ id: 'cinema', nom: 'Cinéma', phrase: 'Les plus belles chaînes, sans lever le petit doigt.', ouvrir });
 })(typeof window !== 'undefined' ? window : globalThis);

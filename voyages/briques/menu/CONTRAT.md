@@ -50,6 +50,7 @@ N.feuille({ titre, contenu: HTMLElement|(hote)=>…, cote: 'gauche'|'droite', la
 N.actionner('neon');       // même effet qu'un toucher (robot d'essais) ; chaque élément porte data-mn="<id>"
 MENU.sur('ouvrir'|'fermer'|'action'|'scene', f);   // écoute, pour les profils et le robot
 ```
+`suivant`, `precedent` : une fonction ou `{ faire, visible, nom }` (« Niveau suivant »). Dessins communs à réutiliser : `annuler`, `refaire`, `recommencer`.
 **Élément** : `{ id, nom, icone, type, … }` : `action` (`faire`), `bascule` (`lire`, `ecrire`), `choix` (`choix: [{id, nom, icone?}]`, `lire`, `ecrire` ; bulle), `curseur` (`min, max, pas, lire, ecrire, texte?` ; bulle), `outil` (exclusif : `lire`, `ecrire`), `feuille` (`titre`, `contenu` ou `elements`), `groupe` (`elements` ; bulle). `visible: () => bool`, `actif: () => bool` facultatifs.
 Les variables `--mn-haut`, `--mn-droite`, `--mn-bas`, `--mn-gauche` (place prise, 0 menu fermé) sont posées sur `:root` pour qu'un module écarte ses informations de jeu. Un toucher sur un menu n'atteint jamais la scène.
 

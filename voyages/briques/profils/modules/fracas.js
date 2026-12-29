@@ -78,6 +78,7 @@
         rate = f;
       });
       S.touche('.fc-fin .fc-btn', (b) => { if (/Annuler/.test(b.textContent || '')) S.medaille('defaire'); });
+      S.touche('.mn [data-mn="reculer"]', () => S.medaille('defaire'));   // « reculer » du menu du haut : le dernier tir annulé
       /* rouvrir un montage gardé : on le remet en brouillon et l'atelier s'ouvre dessus */
       const d = String(S.demande || '');
       if (d.indexOf('montage:') === 0) {

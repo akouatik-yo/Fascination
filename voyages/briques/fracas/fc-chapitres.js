@@ -13,6 +13,9 @@
   const ouvert = (k) => ouverts() || k === 0 || reussis(FC.chapitres[k - 1]) >= (FC.chapitresOuverture || 6);
   const chapitreDe = (id) => FC.chapitres.findIndex((c) => c.niveaux.some((x) => x.id === id));
   FC.decorDuChapitre = (id) => { const k = chapitreDe(id); return k < 0 ? null : FC.chapitres[k].decor; };
+  /* l'identifiant du chapitre dans le plan de l'application (menu/plan/fracas.js) : « bains » pour la salle de bains, « bain » ici */
+  const AU_PLAN = { bain: 'bains' };
+  FC.chapitreId = (id) => { const k = chapitreDe(id); return k < 0 ? null : AU_PLAN[FC.chapitres[k].id] || FC.chapitres[k].id; };
   FC.numeroDansChapitre = (id) => { const k = chapitreDe(id); return k < 0 ? null : (k + 1) + '-' + (FC.chapitres[k].niveaux.findIndex((x) => x.id === id) + 1); };
   FC.suivantDuChapitre = (id) => { let vu = false; for (const c of FC.chapitres) for (const x of c.niveaux) { if (vu && trouver(x.id)) return x.id; if (x.id === id) vu = true; } return null; };
   FC.ouvrirNiveau = (id) => { const t = trouver(id); if (!t) return false; fermer(); return J.charger(t.i >= 0 ? t.i : t.n); };
@@ -36,7 +39,6 @@
     const titre = el('div', 'fc-chap-titre', null, tete);
     el('small', null, 'Chapitre ' + (courant + 1) + ' sur ' + FC.chapitres.length, titre);
     el('h2', null, c.nom, titre); el('p', null, c.phrase || '', titre);
-    bouton(tete, 'fc-chap-ouvrir', ouverts() ? 'Tout ouvert ✔' : 'Tout ouvrir', () => { garder('tout-ouvert', !ouverts()); ouvrir(); });
     if (FC.accueil) bouton(tete, 'fc-chap-accueil', 'Accueil', () => { fermer(); FC.accueil.titre(); });
     bouton(tete, 'fc-chap-x', '✕', fermer).setAttribute('aria-label', 'Fermer');
     const grille = el('div', 'fc-chap-cases', null, livre), libre = ouvert(courant);
@@ -53,5 +55,9 @@
   }
   if (FC.accueil) FC.accueil.maison = ouvrir;
   (FC.surCharge = FC.surCharge || []).push((n) => { const k = chapitreDe(n && n.id); if (k >= 0) courant = k; fermer(); });
-  FC.chapitresEcran = { ouvrir, fermer };
+  /* pour les menus : la première case non réussie d'un chapitre ; la case voisine dans le livre ; le réglage « tout ouvrir » */
+  const cases = () => FC.chapitres.reduce((l, c) => l.concat(c.niveaux), []).filter((x) => trouver(x.id)).map((x) => x.id);
+  FC.chapitresEcran = { ouvrir, fermer, ouverts, toutOuvrir: (b) => { garder('tout-ouvert', !!b); if (voile) ouvrir(); },
+    voisin: (id, d) => { const l = cases(), i = l.indexOf(id); return i < 0 ? null : l[i + d] || null; },
+    premiere: (chap) => { const c = FC.chapitres.find((x) => (AU_PLAN[x.id] || x.id) === chap); if (!c) return null; const l = c.niveaux.filter((x) => trouver(x.id)); const x = l.find((v) => !etoiles(trouver(v.id))) || l[0]; return x ? x.id : null; } };
 })(typeof window !== 'undefined' ? window : globalThis);

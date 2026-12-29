@@ -4,7 +4,7 @@
 'use strict';
 const CASES = ['anniversaire ag-rangee accident pinata ag-pont chat ag-cachette artifice arm-banquet ar-piece-montee','tartine ag-tabouret aquarium balance ag-carillon soupe ag-maneges glacons arm-conserves ar-reserve','canard ag-cage chut bonde ag-cascade rasoir ag-lustre flottille arm-docks ar-lavoir','chevalier ag-pyramide lune manege ag-mobile force ag-butoirs ballons arm-cyclone ar-foraine','curling ag-gel pingouin banquise-pont ag-patinoire igloo ag-pont-glace avalanche arm-glaces ar-glacier','piano ag-pendule corneille circuit ag-contacts robot ag-aimant paratonnerre arm-radio ar-centrale','train ag-banquet pharaon meche ag-etages souris ag-poudriere malle arm-tours ar-demenagement','souffleur ag-liege machiniste orage ag-degel dragon ag-tour odette arm-inventaire ar-final'];
 const lire = (k) => { try { return JSON.parse(localStorage.getItem('voyages.fracas.' + k) || 'null'); } catch (e) { return null; } };
-const ouvert = (k) => { if (lire('tout-ouvert')) return true; const e = (lire('progression') || {}).etoiles || {}, a = lire('armageddon') || {};
+const ouvert = (k) => { if (lire('tout-ouvert') !== false) return true; const e = (lire('progression') || {}).etoiles || {}, a = lire('armageddon') || {};
   return CASES[k - 1].split(' ').filter((id) => e[id] > 0 || (a[id] && a[id].etoiles > 0)).length >= 6; };
 MENU.plan('fracas', { nom: 'Fracas !', famille: 'Jeux et histoires', teinte: '#ffd24a', scenes: [
   { id: 'fete', nom: 'La fête d’Anatole', genre: 'jeu', groupe: 'La maison de la tante', indice: 'Chapitre 1', decouverte: ['anniversaire','ag-rangee','accident','pinata','ag-pont','chat','ag-cachette','artifice','arm-banquet','ar-piece-montee'], succes: true },

@@ -18,7 +18,7 @@ Interfaces : `CONTRAT.md`. Conception des niveaux : `NIVEAUX.md` (les fichiers `
   scène n'est retracée que toutes les 0,4 s.
 - La toute première fois, « La maison » ouvre directement le niveau 1. Aucun texte d'aide : la molette frémit, BIM respire, une main
   dessinée glisse une fois sur la molette. Tout cesse au premier tir (`voyages.fracas.tire`).
-- **Plan de la maison** (bouton maison en jeu) : quatre étages, les décors peints en vignettes, les étoiles. Un livre ouvert arrête le monde.
+- **Le livre des chapitres** (menu de gauche, « Niveaux »). Un livre ou une feuille ouverte arrête le monde.
 - La page de carnet se colle au coin qui cache le moins de choses.
 
 ## Choix à connaître
@@ -96,3 +96,37 @@ dépendaient pas des points : des triangles et des appels de dessin. Tout ce qui
 - Cause du « baveux » et des traits hachés : calcul à 0,76 sans échantillons multiples, agrandi deux fois (remontée raffermie à 0,6, puis le navigateur de 1871 à 2000 points). Au banc (caméra décalée d'un point en 8 pas, référence en définition double), la définition compte bien plus que les échantillons ×4.
 - Palier haut : toile de l'écran (2000×1200), calcul 1,00. Puis 1871×1123, puis 0,87 ; Armageddon seul descend à 0,76. Caméra posée (la dérive faisait scintiller les traits). Réglages dans `fc-allege.js` ; La Maison Patatras garde l'ancien chemin.
 - Pas mesuré sur la tablette : le palier haut est estimé à 47 ms au casse-tête (le juge redescend alors à 1871×1123, 43 ms mesurés).
+
+## Menus communs (`fracas-menu.js`, brique `../menu`)
+Deux ronds ; peau « encre » en bande dessinée (papier jaune, trait noir, ombre pleine : règles en fin de `fracas.css`).
+
+**Restent à l'écran (exceptions au contrat)** : la page de titre ; le pupitre du canon entier (munitions, creuset, molettes, BIM, et ses leviers
+« retour » et « tortue », qui font partie de la machine et doublent « reculer » et « vitesse ») ; le titre, les buts, les « Z », le chrono du rail,
+le compteur de dégâts ; les panneaux de fin et la facture ; à l'atelier, la palette et la barre de l'objet choisi. Menus ouverts, tout cela
+s'écarte (variables `--mn-*` ; le pupitre par `M.ecarter`, sans recadrer la scène).
+
+| ancien | nouveau |
+| --- | --- |
+| bouton « La maison » (haut droite) | gauche « Niveaux » ; chapitres aussi dans le Plan |
+| bouton « Le carnet » | gauche « Carnet » |
+| bouton « Le son » | haut « son » |
+| bouton « Recommencer » | bas « Recommencer » |
+| « Maintiens : avance rapide ▶▶ » | haut « avancer » (paraît quand on attend une sonnerie ; un toucher) |
+| levier « retour » (reste) | aussi haut « reculer » (paraît s'il y a un tir à annuler) |
+| levier « tortue » (reste) | aussi haut « vitesse » (Tortue × 0,25, Lièvre) |
+| « Tout ouvrir » du livre des chapitres | Réglages « Tous les chapitres ouverts » |
+| pincer, double toucher (restent) | aussi haut grossir, rapetisser, recentrer |
+| niveaux voisins (seulement à la fin d'un niveau) | haut précédent, suivant |
+| rien | haut pause, temps passé, photo, cacher |
+| bouton « La facture ! » du compteur | bas « La facture ! » |
+| pupitre « CHANGER » (reste) | aussi bas « Munitions » / « Arsenal » |
+| toucher le titre (reste) | aussi bas « But » |
+| atelier, barre du haut : Essayer, ↶, ↷, Lier, But, Boules, Décor, ✕ | bas : Essayer, Annuler, Refaire, Lier, But, Boules, Décor, Quitter |
+| atelier « Fichier » | gauche « Montages » (la fenêtre d'avant) ; « Garder » liste aussi les montages |
+| « ✎ Retour à l'atelier » (à l'essai) | bas « Retour à l'atelier » |
+| cinéma ✕, ⏭ | bas « Quitter », « À moi » ; haut suivant, précédent, pause, vitesse |
+| « ● Mesurer » (page autonome) | gauche « Expert » → « Mesurer la fluidité » |
+
+Scènes du plan : les huit chapitres (première case non réussie ; `bains` du plan = `bain` de `chapitres.js`), `atelier`, `cinema` (séance lancée
+sans le dialogue). Retour d'Android : bulle, feuille, puis tiroir, carnet, fenêtre, facture, livre des chapitres, séance.
+

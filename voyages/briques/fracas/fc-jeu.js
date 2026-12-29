@@ -28,13 +28,7 @@
     b.addEventListener('click', (e) => { e.preventDefault(); allumerSon(); f(b); });
     return b;
   }
-  const ICONES = {
-    niveaux: '<svg viewBox="0 0 24 24"><path d="M12 3L2 12h3v9h5v-6h4v6h5v-9h3z"/></svg>',
-    carnet: '<svg viewBox="0 0 24 24"><path d="M5 3h13a2 2 0 0 1 2 2v16H7a2 2 0 0 1-2-2zM5 19a2 2 0 0 1 2-2h13M9 7h7M9 11h5" fill="none" stroke-width="2.2"/></svg>',
-    son: '<svg viewBox="0 0 24 24"><path d="M4 9h4l5-5v16l-5-5H4z"/><path d="M16 8c2 2 2 6 0 8M19 5c4 4 4 10 0 14" fill="none" stroke-width="2.2"/></svg>',
-    coupe: '<svg viewBox="0 0 24 24"><path d="M4 9h4l5-5v16l-5-5H4z"/><path d="M16 9l6 6M22 9l-6 6" fill="none" stroke-width="2.4"/></svg>',
-    refaire: '<svg viewBox="0 0 24 24"><path d="M19 12a7 7 0 1 1-2.5-5.4M17 2v5h-5" fill="none" stroke-width="2.6"/></svg>',
-  };
+  /* les commandes d'ensemble (niveaux, carnet, son, recommencer, temps) sont dans les menus communs : fracas-menu.js */
   function habiller() {
     const u = el('div', 'fc-ui', null, racine);
     const titre = el('div', 'fc-titre', null, u);
@@ -45,16 +39,7 @@
     ui.titre = titre;
     titre.addEventListener('pointerdown', (e) => { e.stopPropagation(); deplier(4500); });
     ui.buts.addEventListener('pointerdown', (e) => { e.stopPropagation(); deplier(4500); });
-    const barre = el('div', 'fc-barre', null, u); ui.barre = barre;
-    bouton(barre, 'fc-b-niveaux', 'La maison', ICONES.niveaux, choisirNiveau);
-    bouton(barre, 'fc-b-carnet', 'Le carnet', ICONES.carnet, () => J.C.ouvrir());
-    ui.son = bouton(barre, 'fc-b-son', 'Le son', ICONES.son, () => { const v = !FC.son.voulu(); FC.son.allumer(v); garder('son', v); ui.son.innerHTML = v ? ICONES.son : ICONES.coupe; });
-    bouton(barre, 'fc-b-refaire', 'Recommencer', ICONES.refaire, () => refaire());
     ui.message = el('div', 'fc-message', null, u);
-    ui.vite = el('button', 'fc-btn fc-large fc-vite', 'Maintiens : avance rapide ▶▶', u); ui.vite.type = 'button';
-    const tenirVite = (v) => { vite = v; ui.vite.classList.toggle('fc-fort', v); };
-    ui.vite.addEventListener('pointerdown', (e) => { e.preventDefault(); allumerSon(); tenirVite(true); try { ui.vite.setPointerCapture(e.pointerId); } catch (x) { /* rien */ } });
-    for (const t of ['pointerup', 'pointercancel', 'lostpointercapture']) ui.vite.addEventListener(t, () => tenirVite(false));
     ui.u = u;
     const portrait = el('div', 'fc-portrait', null, racine); el('div', 'fc-tourne', '⟲', portrait); el('p', null, 'Tourne l’écran : le canon a besoin de place.', portrait);
   }
@@ -63,14 +48,10 @@
 
   // après quelques secondes, le titre et les buts se replient en deux petites pastilles (un toucher les rouvre)
   let repli = 0, faits = -1;
-  let vite = false, immobile = 0;
-  function majVite(dt) {
-    const m = J.m, attend = m.minuteur > 0 && m.tirs > 0 && !enFin && !J.M.tenu();
-    if (!attend || !(m.calme || immobiles())) { immobile = 0; vite = false; } else immobile += dt;
-    const montrer = vite || immobile > 3;
-    if (ui.vite.classList.contains('fc-vu') !== montrer) ui.vite.classList.toggle('fc-vu', montrer);
-    if (!vite) ui.vite.classList.remove('fc-fort');
-  }
+  let vite = false;
+  // « avancer » (menu du haut) : avance rapide tant qu'on attend une sonnerie et que rien ne bouge
+  const attente = () => { const m = J.m; return !!m && m.minuteur > 0 && m.tirs > 0 && !enFin && !J.M.tenu() && (m.calme || immobiles()); };
+  function majVite() { if (vite && !attente()) vite = false; }
   function deplier(duree) {
     ui.titre.classList.remove('fc-replie'); ui.buts.classList.remove('fc-replie'); clearTimeout(repli);
     placerButs();
@@ -97,29 +78,7 @@
     }
   }
 
-  function choisirNiveau() {
-    if (FC.accueil) { allumerSon(); FC.accueil.maison(); return; }
-    if (ui.choix) return;
-    const v = el('div', 'fc-voile', null, racine); ui.choix = v;
-    const b = el('div', 'fc-livre', null, v);
-    const t = el('header', null, null, b); el('h2', null, 'Les niveaux', t);
-    el('span', null, Object.values(progres.etoiles).reduce((a, x) => a + x, 0) + ' ★', t);
-    const x = el('button', 'fc-btn', '✕', t); x.setAttribute('aria-label', 'Fermer');
-    const fermer = () => { v.remove(); ui.choix = null; };
-    x.onclick = fermer; v.addEventListener('pointerdown', (e) => { if (e.target === v) fermer(); });
-    const gr = el('div', 'fc-niveaux', null, b);
-    for (const mode of FC.modes || []) {
-      const c = el('button', 'fc-carte fc-mode', null, gr); c.type = 'button';
-      el('b', null, mode.nom, c); el('span', null, mode.phrase || '', c);
-      c.onclick = () => { fermer(); allumerSon(); mode.ouvrir(); };
-    }
-    niveaux().forEach((n, i) => {
-      const c = el('button', 'fc-carte' + (i === J.index ? ' fc-ici' : ''), null, gr); c.type = 'button';
-      el('b', null, String(n.numero != null ? n.numero : i + 1).padStart(2, '0'), c); el('span', null, n.nom || n.id, c);
-      el('em', null, '★★★'.slice(0, progres.etoiles[n.id] || 0) + '☆☆☆'.slice(0, 3 - (progres.etoiles[n.id] || 0)), c);
-      c.onclick = () => { fermer(); charger(i); };
-    });
-  }
+  const choisirNiveau = () => { allumerSon(); FC.accueil.maison(); };
 
   /* ───── la fin d'un niveau ───── */
   function textesEtoiles(n) {
@@ -149,6 +108,7 @@
       else if (J.index >= 0 && J.index + 1 < niveaux().length) act('Suivant ▶', 'fc-fort', () => charger(J.index + 1));
       else act('La maison', 'fc-fort', () => { fermerFin(); choisirNiveau(); });
       FC.son.commande('gagne');
+      if (g.MENU && g.MENU.reussir) g.MENU.reussir(n.atelier ? 'atelier' : FC.chapitreId && FC.chapitreId(n.id));
     } else {
       rangee.remove();
       el('p', 'fc-blague', blague(n, J.m.but), fin);
@@ -318,7 +278,9 @@
   function placerPage(page) {
     if (!J.m || !J.s || !J.s.ecran) return;
     const L = innerWidth, H = innerHeight, l = page.offsetWidth, h = page.offsetHeight, droite = L - J.M.marges().droite;
-    const places = [[24, H - h - 14], [24, Math.round((H - h) / 2) + 20], [Math.max(24, droite - l - 10), H - h - 14], [Math.round((droite - l) / 2), 24], [Math.max(24, droite - l - 10), 84]];
+    const mn = (c) => parseFloat(document.documentElement.style.getPropertyValue('--mn-' + c)) || 0;
+    const g0 = Math.max(24, mn('gauche') + 8), bas = H - h - Math.max(14, mn('bas') + 6), haut = Math.max(24, mn('haut') + 6), x1 = Math.max(g0, droite - l - 10);
+    const places = [[Math.max(70, g0), bas], [g0, Math.round((H - h) / 2) - 6], [x1, bas], [Math.round((droite - l) / 2), haut], [x1, Math.max(84, haut)], [Math.max(g0, L - l - Math.max(8, mn('droite') + 4)), bas]];
     const points = [];
     for (const o of J.m.objets) { if (o.debris || o.projectile || o.decor) continue; const t = o.taille || [1, 1, 1], p = J.s.ecran(o.x, o.y, o.z), q = J.s.ecran(o.x + t[0] / 2, o.y + t[1] / 2, o.z); points.push([p.x, p.y, Math.abs(q.x - p.x), Math.abs(q.y - p.y), o.temoin ? 0.4 : 1]); }
     // le panneau de fin et ses boutons ne se recouvrent jamais
@@ -355,6 +317,7 @@
       prevenir(null);
       if (rang !== chargement) { if (voile) voile.remove(); return false; }
     }
+    pause = false;
     fermerFin(); if (J.tiroir) J.tiroir.fermer(); if (J.effetsArmes) { J.effetsArmes.vider(); J.effetsArmes.volutes(n.mode === 'armageddon' || n.mode === 'agilite'); } angleVu = 0; grosses.length = 0; grosRalenti = 0; pile = []; butsCle = ''; acc = 0; calmeDepuis = 0; finDepuis = 0; dernierTir = -1e9; gagneVu = false; enFin = null;
     if (J.m && J.m.liberer) J.m.liberer();
     J.index = i; J.niveau = n;
@@ -381,7 +344,7 @@
     J.M.annulable(false); J.M.pret(true);
     J.M.indiceCreuset(!!n.creuset || (melangeUtile(n) && !lire('fondu', false)));
     preparerHorloge(n);
-    faits = -1; spectacle = null; attentes = []; vite = false; immobile = 0; ui.vite.classList.remove('fc-vu'); J.M.retrait(0);
+    faits = -1; spectacle = null; attentes = []; vite = false; J.M.retrait(0);
     if (bulle) { bulle.e.remove(); bulle = null; }
     traiter(); majButs(); majHorloge();
     FC.son.taire();
@@ -420,7 +383,7 @@
     const p = instantane();
     const o = J.m.tirer(ordreTir);
     if (o === null) { FC.son.commande('non'); if (plusDeTirs()) dire('C’était le seul tir. « Retour » le rend.', 3200); return false; }
-    empiler(p);
+    empiler(p); pause = false;
     fermerFin(); finDepuis = 0; calmeDepuis = 0; dernierTir = temps; enFin = null;
     J.M.tirer(); J.M.pret(false); rearmer = temps + 0.35; replier(); spectacle = { t: J.m.temps, cible: null, approche: false, bouge: J.m.temps };
     if (coup.z !== 1 || coup.x || coup.y) recadrer();
@@ -431,7 +394,7 @@
   const plusDeTirs = () => !!(J.niveau.tirs && J.m.tirs >= J.niveau.tirs);
   function annuler() {
     const p = pile.pop(); if (!p) return false;
-    fermerFin(); J.m.restaurer(p.photo); spectacle = null; vite = false; immobile = 0;
+    fermerFin(); J.m.restaurer(p.photo); spectacle = null; vite = false;
     const st = J.m.stock; for (const k of Object.keys(st)) if (p.stock[k] == null) delete st[k]; Object.assign(st, p.stock);
     if (J.m.evenements) J.m.evenements.length = 0;
     if (J.s.effets && J.s.effets.vider) J.s.effets.vider();
@@ -516,7 +479,7 @@
     const couvert = !!(FC.accueil && FC.accueil.couvert()); J.s.sansJuge = couvert; /* l'affiche retrace de loin en loin : ces images-là ne disent rien de la tablette */
     if (couvert) { if ((sousAffiche += dt) > 0.4) { sousAffiche = 0; J.s.dessiner(1, dt); } return; }
     // à minuteur : tant qu'on tient une commande, le monde avance au quart (l'horloge aussi) ; un livre ouvert l'arrête
-    const vit = pause || document.querySelector('.fc-voile, .fc-tir-voile') ? 0 : vite ? 8 : grosRalenti > 0 ? 0.3 : Math.min(ralenti ? 0.25 : 1, J.m.minuteur != null && J.M.tenu() ? 0.25 : 1);
+    const vit = pause || document.querySelector('.fc-voile, .fc-tir-voile, .mn-feuille') ? 0 : vite ? 8 : grosRalenti > 0 ? 0.3 : Math.min(ralenti ? 0.25 : 1, J.m.minuteur != null && J.M.tenu() ? 0.25 : 1);
     acc += dt * vit; temps += dt;
     const t0 = performance.now();
     let n = 0;
@@ -535,7 +498,7 @@
     if (!fait) J.M.maj(dt * (ralenti ? 0.35 : 1), temps);
     FC.son.image(J.m, dt);
     placerBulle();
-    majHorloge(); majVite(dt);
+    majHorloge(); majVite();
     if ((vuMonde += dt) > 0.15) { vuMonde = 0; majButs(); juger(); }
   }
 
@@ -603,7 +566,6 @@
     if (affiche) FC.accueil.titre();
     const attente = el('div', 'fc-attente', 'On huile le canon…', racine);
     if (affiche) attente.style.display = 'none';
-    ui.son.innerHTML = lire('son', true) ? ICONES.son : ICONES.coupe;
     J.C = FC.carnet(racine, { connues: lire('carnet', []), surChange: (l) => garder('carnet', l), surPage: placerPage });
     try {
       if (document.fonts && document.fonts.load) await Promise.race([Promise.all([document.fonts.load('32px Bangers'), document.fonts.load('20px "Lilita One"')]), new Promise((f) => setTimeout(f, 1500))]);
@@ -659,6 +621,17 @@
   J.armesDuNiveau = () => { const l = (J.niveau.armes || Object.keys(FC.armes || {})).map((a) => FC.arme(a)).filter((a) => FC.armes[a]); return l.filter((a, i) => l.indexOf(a) === i); };
   J.charger = charger; J.tirer = tirer; J.annuler = annuler; J.fusionner = fusionner;
   J.pause = (b) => { pause = b; };
+  J.enPause = () => !!pause;
+  J.ralenti = () => ralenti;
+  J.ralentir = (b) => { J.M.ralenti(b); J.M.surRalenti(b); };
+  J.peutAvancer = attente;
+  J.avanceRapide = () => { vite = !vite && attente(); };
+  J.zoomer = (k) => approcher(k, 0, 0);
+  J.recadrer = recadrer;
+  J.montrerButs = () => deplier(6000);
+  J.placerButs = () => placerButs();          // le titre a bougé (menus ouverts) : les buts le suivent
+  J.refaire = () => refaire();
+  J.photo = () => { J.s.dessiner(1, 0); return toile; };
   J.etat = () => ({ niveau: J.niveau && J.niveau.id, tirs: J.m && J.m.tirs, stock: J.m && Object.assign({}, J.m.stock), but: J.m && J.m.but, fin: enFin, pile: pile.length, valeurs: J.M && Object.assign({}, J.M.valeurs), charge: J.M && J.M.charge, scene: J.s && J.s.mesures });
   // avancer le monde sans dessiner (essais)
   J.avancer = (s) => { const n = Math.round(s / PAS); for (let i = 0; i < n; i++) { J.m.pas(); traiter(); } temps += s; majButs(); juger(); return J.etat(); };

@@ -826,7 +826,7 @@
 
     /* ——— placement : le pupitre reste collé au coin droit de l'écran, quelle que soit la caméra ——— */
     const cam0 = { cle: '' };
-    let origine = { x: 0, y: 0 }, distance = 5;
+    let origine = { x: 0, y: 0 }, distance = 5, ecart = { droite: 0, bas: 0, haut: 0 };
     let ret = 0, retBut = 0, kPlein = 1.4;          // 0 = tout sous la main ; 1 = la machine s'efface un peu
     function taille(l, h) {
       W = l; H = h;
@@ -836,17 +836,20 @@
     }
     function ajuster() {
       k = kPlein * (1 - 0.2 * ret);
-      origine = { x: W - D.w * k - 22, y: H - 16 + ret * H * 0.02 };          // rien d'important à moins de 24 points d'un bord       // coin bas gauche du dessin, en pixels
+      // place prise à droite et en bas par les menus ouverts : le pupitre glisse (et rapetisse s'il le faut), la scène ne bouge pas
+      if (ecart.bas || ecart.haut) k = Math.min(k, (H - ecart.bas - ecart.haut - 8) / (D.h + (ecart.haut ? 44 : 0)));   // les pancartes dépassent le dessus du pupitre
+      origine = { x: W - D.w * k - 22 - ecart.droite, y: H - 16 - ecart.bas + ret * H * 0.02 };          // rien d'important à moins de 24 points d'un bord ; coin bas gauche du dessin, en pixels
       cam0.cle = ''; marges();
     }
     function marges() {
       const bord = 22;
       // peu de marge en bas : le montage d'abord, le canon peut dépasser un peu (sa bouche et la trajectoire restent)
-      const m = { haut: H < 500 ? 40 : 66, bas: Math.round(H * (H < 500 ? 0.13 : 0.15)), gauche: 0, droite: Math.round(D.w * k + bord) };
+      const m = { haut: H < 500 ? 40 : 66, bas: Math.round(H * (H < 500 ? 0.13 : 0.15)), gauche: 0, droite: Math.round(D.w * kPlein * (1 - 0.2 * ret) + bord) };
       M._marges = m;
       if (s && s.marge) { try { s.marge(m); } catch (e) { /* le rendu garde son cadrage */ } }
       return m;
     }
+    M.ecarter = function (droite, bas, haut) { if (droite === ecart.droite && bas === ecart.bas && haut === ecart.haut) return M; ecart = { droite, bas, haut }; if (D) ajuster(); return M; };
     M.retrait = function (v) { retBut = borne(v, 0, 1); return M; };
     M.retire = () => ret;
     const v1 = () => new TH.Vector3();
@@ -993,7 +996,7 @@
       }
     }
     function touche(e) {
-      if (!pupitre.visible || e.target && /INPUT|TEXTAREA/.test(e.target.tagName)) return;
+      if (!pupitre.visible || e.target && /INPUT|TEXTAREA/.test(e.target.tagName) || g.MENU && g.MENU.dansMenu && g.MENU.dansMenu(e.target)) return;
       const f = e.shiftKey ? 0.5 : 2;
       if (e.key === 'ArrowLeft') regler('plateau', M.valeurs.plateau - f);
       else if (e.key === 'ArrowRight') regler('plateau', M.valeurs.plateau + f);

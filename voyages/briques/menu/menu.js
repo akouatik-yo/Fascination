@@ -167,7 +167,7 @@
         const tps = (id, nom, icone, faire, plus) => Object.assign({ id, nom, icone, type: 'action', faire, famille: 'temps' }, plus);
         /* de la droite vers la gauche : suivant, avancer, pause, reculer, précédent */
         const f = (o) => (typeof o === 'function' ? { faire: o } : o);
-        const si = (cle, nom, icone) => { const o = f(t[cle]); if (o) l.push(tps(cle, nom, icone, o.faire, { visible: o.visible })); };
+        const si = (cle, nom, icone) => { const o = f(t[cle]); if (o) l.push(tps(cle, o.nom || nom, icone, o.faire, { visible: o.visible })); };
         si('suivant', 'Chapitre suivant', 'suivant'); si('avancer', 'Avancer', 'avancer');
         if (t.pause) l.push(tps('pause', () => (t.pause.lire() ? 'Lecture' : 'Pause'), () => (t.pause.lire() ? 'lecture' : 'pause'), () => t.pause.ecrire(!t.pause.lire()), { actif: () => !!t.pause.lire(), visible: t.pause.visible }));
         si('reculer', 'Reculer', 'reculer'); si('precedent', 'Chapitre précédent', 'precedent');

@@ -19,8 +19,6 @@ ic('gr-terrain', 'M2.5 19.500c4-9 7-9 10-3 2.500-5 6-5 9 3zM15 3.500l5 4-4.500 1
 ic('gr-pieces', '<path d="M3.5 10.500h17v10h-17zM3.500 10.500l3-4h11l3 4M9.500 14h5"/><circle cx="8" cy="4.500" r="2.200"/><path d="M13 6l3-4.500L19 6"/>');
 ic('gr-train', '<path d="M3 16h15V11h-6V5H4v11M12 11h-8M17 11V7h3v4M18 12.500l3.500 2.500v3H3v-2"/><circle cx="7" cy="19" r="2.200"/><circle cx="15.500" cy="19" r="2.200"/>');
 ic('gr-gomme', 'M4 16L14 4l7 6-10 12H8zM4 16l4 6M8.500 10.500l7 6M11 22h10');
-ic('gr-annuler', 'M9 4.500L4 9.500l5 5M4.500 9.500H14a5.500 5.500 0 0 1 0 11h-4');
-ic('gr-refaire', 'M15 4.500l5 5-5 5M19.500 9.500H10a5.500 5.500 0 0 0 0 11h4');
 ic('gr-grue', 'M5 21V4h15M5 4l5 5M5 10l6-6M17 4v8M17 12c3 0 3 5 0 5s-2.500-2.500-2.500-2.500M2.500 21h9');
 ic('gr-folie', 'M12 2l2.200 5 5.300-2.500-1.5 5.500 4.5 2.500-5 3 2 5.500-5.5-2.500L11.500 22l-2-4.800-5.500 2 3-5-4.5-3.700 5.5-.8-1-6 4.500 4zM12 9v4M12 16v.200');
 ic('gr-cartes', '<path d="M3.500 6h11v13h-11zM14.500 9l5 1.200-2.500 10-4.5-1.100M6.500 12.500h5M9.500 10l2.500 2.500L9.500 15"/>');
@@ -39,8 +37,8 @@ const fermerPages = () => { for (const s of ['#cn header button.rond', '#bc head
 const outil = (id, nom, icone) => ({ id: 'outil-' + id, nom, icone, type: 'outil', lire: () => pret() && A().outil === id, ecrire: () => { fermerPages(); A().choisirOutil(id); } });
 const agir = (id, nom, icone, faire, plus) => Object.assign({ id, nom, icone, type: 'action', faire }, plus);
 const peut = () => (P().M ? P().M.peut() : { defaire: 0, refaire: 0 });
-const annuler = () => agir('annuler', 'Annuler', 'gr-annuler', () => P().annuler(), { inactif: () => !peut().defaire });
-const refaire = () => agir('refaire', 'Refaire', 'gr-refaire', () => P().refaire(), { inactif: () => !peut().refaire });
+const annuler = () => agir('annuler', 'Annuler', 'annuler', () => P().annuler(), { inactif: () => !peut().defaire });
+const refaire = () => agir('refaire', 'Refaire', 'refaire', () => P().refaire(), { inactif: () => !peut().refaire });
 const lieux = { id: 'lieux', nom: 'Lieux', icone: 'lieux', type: 'choix', choix: [{ id: 'table', nom: 'La table' }, { id: 'tapis', nom: 'Le tapis' }, { id: 'piece', nom: 'Tout le grenier' }], lire: () => A().lieu(), ecrire: (v) => { fermerPages(); A().allerVoir(v); } };
 const etage = () => (GR.cartesPage && GR.cartesPage.niveau ? GR.cartesPage.niveau() : 1);
 const cartes = agir('cartes', 'Cartes', 'gr-cartes', () => GR.cartesPage.panneau(), { visible: () => etage() > 1 });

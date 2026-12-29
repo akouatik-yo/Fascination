@@ -86,8 +86,6 @@ body.fc-cine .fc-ui, body.fc-cine .fc-degats, body.fc-cine .fc-voile-facture { d
 @keyframes fc-carton { from { transform: translateX(-110%) rotate(-6deg); } to { transform: rotate(-1.5deg); } }
 .fc-prendre { position: absolute; right: 24px; bottom: calc(6vh + 14px); margin: 0; color: #fff3d0; font-size: 16px; text-shadow: 0 0 4px #120c12, 0 0 4px #120c12, 2px 2px 0 #120c12; animation: fc-respire 2.4s ease-in-out infinite; }
 @keyframes fc-respire { 50% { opacity: .45; } }
-.fc-sortir, .fc-passer { position: absolute; top: calc(6vh + 10px); right: 24px; font-size: 22px; }
-.fc-passer { right: 84px; }
 .fc-seance .fc-actions { display: flex; justify-content: center; padding: 8px 16px 16px; }
 .fc-coche { display: flex; align-items: center; gap: 12px; margin: 4px 16px 8px; min-height: 44px; font-size: 15px; }
 .fc-coche input { width: 26px; height: 26px; flex: none; accent-color: #d5231c; }
@@ -99,9 +97,6 @@ body.fc-atelier .fc-ui { display: none; }
 .fc-at > * { pointer-events: auto; }
 .fc-at-surface { position: absolute; inset: 0; touch-action: none; }
 .fc-at .fc-at-cadre { position: absolute; display: none; pointer-events: none; border: 3px dashed #ffd23c; border-radius: 10px; box-shadow: 0 0 0 2px #241a22; }
-.fc-at-haut { position: absolute; left: 24px; top: 12px; right: 316px; display: flex; flex-wrap: wrap; gap: 6px; }
-.fc-at-haut .fc-btn { font-size: 16px; padding: 0 10px; }
-.fc-at-haut .fc-btn.fc-large { font-size: 18px; }
 .fc-at .fc-btn.fc-ici, .fc-mien .fc-btn.fc-ici, .fc-compte.fc-ici { background: #ffd23c; }
 .fc-at-pan { position: absolute; right: 24px; top: 12px; bottom: 12px; width: 264px; display: flex; flex-direction: column; gap: 6px; background: #f3dfae; border: 4px solid #241a22; border-radius: 16px; box-shadow: 6px 7px 0 rgba(0, 0, 0, .4); padding: 8px; box-sizing: border-box; }
 .fc-at-fam { display: flex; align-items: center; gap: 6px; }
@@ -115,7 +110,6 @@ body.fc-atelier .fc-ui { display: none; }
 .fc-at-sel .fc-btn { font-size: 14px; padding: 0 7px; min-width: 44px; }
 .fc-at .fc-at-aide { position: absolute; left: calc(50% - 150px); top: 88px; transform: translateX(-50%); max-width: 46vw; background: #241a22; color: #fff3d0; border-radius: 10px; padding: 6px 14px; font-size: 15px; text-align: center; opacity: 0; transition: opacity .25s; pointer-events: none; }
 .fc-at .fc-at-aide.fc-vu { opacity: .96; }
-.fc-at-retour { position: fixed; left: 50%; top: 24px; transform: translateX(-60%); z-index: 4; }
 .fc-petitlivre.fc-livre { width: min(720px, 90vw); }
 .fc-grille { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 9px; padding: 12px 16px 16px; }
 .fc-grille.fc-une { grid-template-columns: 1fr 1fr; }
@@ -134,9 +128,6 @@ body.fc-atelier .fc-ui { display: none; }
 .fc-rang .fc-nom { flex: 1; text-align: left; }
 .fc-liste { display: flex; flex-direction: column; gap: 8px; max-height: 34vh; overflow: auto; }
 @media (max-height: 500px) {
-  .fc-at-haut { left: 24px; top: 6px; right: 244px; gap: 4px; }
-  .fc-at-haut .fc-btn { font-size: 13px; padding: 0 7px; min-width: 44px; min-height: 44px; }
-  .fc-at-haut .fc-btn.fc-large { font-size: 14px; }
   .fc-at-pan { right: 24px; top: 6px; bottom: 6px; width: 208px; padding: 5px; }
   .fc-at-fam .fc-btn { min-width: 44px; min-height: 44px; } .fc-at-fam b { font-size: 16px; }
   .fc-at-objets .fc-btn { min-height: 56px; font-size: 11px; } .fc-at-objets svg { width: 26px; height: 26px; }
@@ -144,7 +135,6 @@ body.fc-atelier .fc-ui { display: none; }
   .fc-at-sel .fc-btn { flex: none; font-size: 13px; min-height: 44px; min-width: 44px; padding: 0 7px; }
   .fc-at-sel b { flex: none; font-size: 12px; }
   .fc-at .fc-at-aide { left: calc(50% - 116px); top: 60px; font-size: 13px; }
-  .fc-at-retour { top: 14px; }
   .fc-petitlivre.fc-livre { max-height: 96vh; }
   .fc-grille { gap: 6px; padding: 8px 10px 10px; }
   .fc-liste { max-height: 20vh; }
@@ -153,3 +143,23 @@ body.fc-atelier .fc-ui { display: none; }
 }
 
 @media (max-height: 500px) { .fc-at-objets canvas { height: 40px; max-width: 78px; } .fc-at-objets .fc-btn { min-height: 62px; font-size: 11px; padding: 3px 1px; } .fc-at-objets { gap: 6px; } }
+/* la palette et la barre d'objet (les outils de l'atelier) s'écartent des deux ronds et des menus ouverts */
+.fc-at-pan { top: max(66px, calc(var(--mn-haut, 0px) + 6px)); right: max(24px, calc(var(--mn-droite, 0px) + 4px)); bottom: max(12px, calc(var(--mn-bas, 0px) + 4px)); }
+.fc-at-sel { left: max(70px, calc(var(--mn-gauche, 0px) + 8px)); right: calc(max(24px, var(--mn-droite, 0px) + 4px) + 270px); bottom: max(12px, calc(var(--mn-bas, 0px) + 6px)); }
+.fc-at .fc-at-aide { top: max(70px, calc(var(--mn-haut, 0px) + 10px)); }
+@media (max-height: 500px) {
+  .fc-at-pan { top: max(62px, calc(var(--mn-haut, 0px) + 4px)); right: max(12px, calc(var(--mn-droite, 0px) + 4px)); bottom: max(6px, calc(var(--mn-bas, 0px) + 4px)); }
+  .fc-at-sel { left: max(64px, calc(var(--mn-gauche, 0px) + 6px)); right: calc(max(12px, var(--mn-droite, 0px) + 4px) + 214px); bottom: max(6px, calc(var(--mn-bas, 0px) + 6px)); }
+  .fc-at .fc-at-aide { top: max(62px, calc(var(--mn-haut, 0px) + 6px)); }
+}
+/* Armageddon et cinéma : les dégâts, la facture et le carton s'écartent des menus ouverts */
+.fc-degats { left: max(24px, calc(var(--mn-gauche, 0px) + 8px)); margin-top: max(0px, calc(var(--mn-haut, 0px) - 10px)); }
+.fc-voile.fc-voile-facture { padding: var(--mn-haut, 0px) max(8px, calc(var(--mn-droite, 0px) + 4px)) var(--mn-bas, 0px) max(62px, calc(var(--mn-gauche, 0px) + 4px)); }
+.fc-facture { max-width: 100%; max-height: 100%; min-width: 0; padding-left: 4px; padding-right: 4px; }
+.fc-facture { height: 100%; box-sizing: border-box; }
+.fc-facture .fc-feuille { min-width: 0; flex: 0 1 auto; max-height: 100%; overflow: auto; }
+.fc-facture .fc-lignes { min-height: 36px; }
+@media (max-height: 500px) { .fc-facture .fc-actions { flex-wrap: nowrap; gap: 5px; } .fc-facture .fc-feuille .fc-btn { font-size: 12px; padding: 0 6px; min-width: 0; } }
+.fc-facture .fc-feuille > :not(.fc-lignes):not(.fc-tampon) { flex: none; }
+.fc-facture .fc-oiseau { min-width: 0; flex: 0 1 auto; }
+.fc-carton { left: max(70px, calc(var(--mn-gauche, 0px) + 8px)); bottom: max(calc(6vh + 14px), calc(var(--mn-bas, 0px) + 6px)); }

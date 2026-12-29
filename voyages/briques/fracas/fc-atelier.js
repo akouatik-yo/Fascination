@@ -248,7 +248,7 @@
   function fichiers() {
     const w = livre('Mes montages', 'fc-petitlivre'), corps = el('div', 'fc-fichiers', null, w.b);
     const ligne = el('div', 'fc-rang', null, corps), nom = el('input', null, null, ligne); nom.type = 'text'; nom.maxLength = 40; nom.value = doc.nom; nom.onchange = () => { doc.nom = nom.value.trim() || 'Mon montage'; sauver(); };
-    bouton(ligne, 'fc-large fc-fort', 'Enregistrer', () => { nom.onchange(); const l = lire('atelier-liste', []).filter((x) => x.nom !== doc.nom); l.unshift({ nom: doc.nom, doc: JSON.parse(cliche()) }); garder('atelier-liste', l.slice(0, 30)); w.fermer(); dire('« ' + doc.nom + ' » est au chaud.'); });
+    bouton(ligne, 'fc-large fc-fort', 'Enregistrer', () => { nom.onchange(); const l = lire('atelier-liste', []).filter((x) => x.nom !== doc.nom); l.unshift({ nom: doc.nom, doc: JSON.parse(cliche()) }); garder('atelier-liste', l.slice(0, 30)); if (g.MENU && g.MENU.reussir) g.MENU.reussir('atelier'); w.fermer(); dire('« ' + doc.nom + ' » est au chaud.'); });
     const liste = el('div', 'fc-liste', null, corps);
     const montrer = () => {
       liste.textContent = '';
@@ -446,12 +446,12 @@
     let fait = null;
     if (o && o.id !== a) fait = lier(type, a, o.id);
     else if (!o && (type === 'corde' || type === 'charniere')) { const p = surPlan(px, py, qa.z); fait = lier(type, a, null, [p.x, Math.max(0, p.y), qa.z]); }
-    if (fait) { etat.depuis = null; etat.lien = null; etat.barre.querySelector('.fc-lien').classList.remove('fc-ici'); choisir(a); dire('Attaché.'); }
+    if (fait) { etat.depuis = null; etat.lien = null; choisir(a); dire('Attaché.'); }
     else dire('Il faut un second objet.');
   }
   function choisirLien() {
     const w = livre('Relier', 'fc-petitlivre'), gr = el('div', 'fc-grille fc-une', null, w.b);
-    for (const [id, nom, txt] of LIENS) { const b = bouton(gr, '', '', () => { w.fermer(); etat.lien = id; etat.depuis = null; etat.pose = null; palette(); choisir(null); etat.barre.querySelector('.fc-lien').classList.add('fc-ici'); dire(txt); }); el('b', null, nom, b); el('span', null, txt, b); }
+    for (const [id, nom, txt] of LIENS) { const b = bouton(gr, '', '', () => { w.fermer(); etat.lien = id; etat.depuis = null; etat.pose = null; palette(); choisir(null); dire(txt); }); el('b', null, nom, b); el('span', null, txt, b); }
   }
 
   function montrerEditeur() {
@@ -459,18 +459,8 @@
     document.body.classList.add('fc-atelier');
     const ui = el('div', 'fc-at', null, document.body);
     const surface = el('div', 'fc-at-surface', null, ui), cadre = el('div', 'fc-at-cadre', null, ui);
-    const barre = el('div', 'fc-at-haut', null, ui), pan = el('div', 'fc-at-pan', null, ui), sel = el('div', 'fc-at-sel', null, ui), aide = el('div', 'fc-at-aide', null, ui);
-    etat = { ui, cadre, barre, pan, sel, aide, choisi: null, lien: null, depuis: null, famille: etat && etat.famille || 0, pose: null, z: -1.2, tire: null };
-    const b = (texte, titre, f, classe) => { const x = bouton(barre, classe || '', texte, f); x.title = titre; x.setAttribute('aria-label', titre); return x; };
-    b('▶ Essayer', 'Essayer le montage', essayer, 'fc-fort fc-large');
-    b('↶', 'Annuler', () => remonter(pile, refaits));
-    b('↷', 'Refaire', () => remonter(refaits, pile));
-    b('Lier', 'Relier deux objets', () => { if (etat.lien) { etat.lien = null; barre.querySelector('.fc-lien').classList.remove('fc-ici'); } else choisirLien(); }, 'fc-lien');
-    b('But', 'Le but du montage', choisirBut);
-    b('Boules', 'Les boules fournies', choisirBoules);
-    b('Décor', 'Le décor', choisirDecorAtelier);
-    b('Fichier', 'Enregistrer, charger, échanger', fichiers);
-    b('✕', 'Quitter l’atelier', quitter);
+    const pan = el('div', 'fc-at-pan', null, ui), sel = el('div', 'fc-at-sel', null, ui), aide = el('div', 'fc-at-aide', null, ui);
+    etat = { ui, cadre, pan, sel, aide, choisi: null, lien: null, depuis: null, famille: etat && etat.famille || 0, pose: null, z: -1.2, tire: null };
     gestes(surface);
     palette(); barreChoix(); marges();
     etat.horloge = setInterval(cadrer, 250);
@@ -488,10 +478,8 @@
   addEventListener('pointercancel', () => { if (etat) etat.tire = null; });
   addEventListener('resize', () => { if (etat) setTimeout(marges, 60); });
 
-  let retourHud = null;
   function retirer() {
     if (etat) { clearInterval(etat.horloge); etat.ui.remove(); }
-    if (retourHud) { retourHud.remove(); retourHud = null; }
     const f = etat && etat.famille; etat = null; if (f) etat0 = f;
     document.body.classList.remove('fc-atelier');
   }
@@ -505,10 +493,6 @@
     const venait = !!etat;
     retirer();
     if (venait || J.enAtelier) { J.pause(false); J.M.visible(true); J.M.taille(innerWidth, innerHeight); J.enAtelier = false; }
-    if (n.atelier === 'test') {
-      retourHud = el('div', 'fc-at-retour', null, document.body);
-      bouton(retourHud, 'fc-large fc-fort', '✎ Retour à l’atelier', revenir);
-    }
   });
 
   function ouvrir() { J.enAtelier = true; return J.charger(niveau(doc, 'plan')); }
@@ -521,6 +505,19 @@
   }
   function quitter() { J.charger(lire('progression', {}).courant || 0); }
 
+  /* les commandes de l'éditeur, pour la rangée du bas des menus communs (fracas-menu.js) */
+  const montages = () => lire('atelier-liste', []);
+  FC.atelier.menu = {
+    edition: () => !!etat,
+    annuler: () => remonter(pile, refaits), refaire: () => remonter(refaits, pile),
+    lien: () => !!(etat && etat.lien),
+    lier: () => { if (etat.lien) { etat.lien = null; etat.depuis = null; } else choisirLien(); },
+    but: choisirBut, boules: choisirBoules, decor: choisirDecorAtelier, fichiers, quitter,
+    liste: () => montages().map((x) => ({ id: x.nom, nom: x.nom })),
+    enregistrer() { const l = montages().filter((x) => x.nom !== doc.nom); l.unshift({ nom: doc.nom, doc: JSON.parse(cliche()) }); garder('atelier-liste', l.slice(0, 30)); if (g.MENU && g.MENU.reussir) g.MENU.reussir('atelier'); dire('« ' + doc.nom + ' » est au chaud.'); },
+    charger(nom) { const x = montages().find((q) => q.nom === nom), d = x && relire(x.doc); if (d) remplacer(d); },
+    jeter(nom) { garder('atelier-liste', montages().filter((x) => x.nom !== nom)); },
+  };
   Object.assign(FC.atelier, { ouvrir, essayer, revenir, poser, lier, supprimer, choisir, importer, exporter: () => cliche(), doc: () => doc });
   (FC.modes = FC.modes || []).push({ id: 'atelier', nom: 'Atelier', phrase: 'Construis ton montage, essaie-le, échange-le.', ouvrir });
 })(typeof window !== 'undefined' ? window : globalThis);

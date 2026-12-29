@@ -240,7 +240,6 @@
     el('small', null, 'Dégâts', hud);
     salle.chiffre = el('b', null, '0 écus', hud);
     const jauge = el('div', 'fc-jauge', null, hud); salle.barre = el('i', null, null, jauge); salle.pourcent = el('em', null, '0 %', jauge);
-    bouton(hud, 'fc-large fc-fort', 'La facture !', () => montrerFacture());
   });
   const resteDe = () => Object.values(J.m.stock || {}).reduce((a, b) => a + (b > 0 ? b : 0), 0);
   setInterval(() => {
@@ -279,6 +278,7 @@
     const etoiles = F.etoiles(f.part, J.m.tirs, n.munitions, n), mention = F.MENTIONS.find((x) => f.part >= x[0])[1];
     const scores = lire('armageddon', {}), ancien = scores[n.id] || { total: 0, etoiles: 0 };
     const record = f.total > ancien.total;
+    if (etoiles && window.MENU && window.MENU.reussir) window.MENU.reussir(FC.chapitreId && FC.chapitreId(n.id));
     if (J.m.tirs) { scores[n.id] = { total: Math.max(f.total, ancien.total), etoiles: Math.max(etoiles, ancien.etoiles) }; garder('armageddon', scores); }
     panneau = el('div', 'fc-voile fc-mien fc-voile-facture', null, document.body);
     const boite = el('div', 'fc-facture', null, panneau);

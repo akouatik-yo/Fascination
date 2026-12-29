@@ -4,9 +4,12 @@
 
 maj : 28/12/2026 20:01 (Paris)
 
-## 0 bis. CHANTIER TRANSVERSAL 2 (29/12/2026 14:48) : MENUS COMMUNS
-Contrat : `briques/menu/CONTRAT.md` (fait foi), `briques/menu/NOTES.md` ; briefs : scratchpad `menus/` (COMMUN.md, W.md modèle pour un module, VAGUES.md à savoir par module, P/SCENES.md). FAIT et commité : noyau, plan, pont boutique, cinq pilotes (La Murmuration, Fracas, Nimbus, Le Grenier, Les abysses) ; parcours entre eux essayé dans l'application assemblée (scratchpad `menus/app/e2e.cjs`), aucune erreur. ENVOYÉ : cinq pages seules (`livrees/*-menus.html`). **ATTEND SON AVIS avant de lancer les 38 autres et la boutique** (par vagues, sept agents Sonnet au plus). Parcours du robot (`journal/essais-parcours.js`) : sélecteurs morts à remplacer pour Nimbus, Le Grenier, Abysses (listes dans les NOTES des modules et les rapports ; `[data-mn=…]`). APRÈS : rendu néon dans tous les modules ; retour en arrière module par module.
-Essais des profils : V2 (vivant) fini et commité ; V1 (jeux) et V3 (matières, ciel, interface) en cours, leurs fichiers `briques/profils/` ne sont pas commités.
+## 0 bis. CHANTIERS TRANSVERSAUX 2 ET 3 (29/12/2026 15:20) : MENUS COMMUNS + MANETTES, groupés
+Contrats : `briques/menu/CONTRAT.md`, `briques/manette/CONTRAT.md`. Cinq pilotes des menus VALIDÉS par le commanditaire. Consignes d'une vague : scratchpad `menus/VAGUE.md` (budget par module), pièges `menus/VAGUES.md`, essai commun `menus/outil/essai.cjs`. **Ressources à ménager** : demander le pourcentage de quota après chaque vague.
+VAGUE 1 en cours : G (manettes, sur Le Grenier et Fracas), V1a chaos sirop lois (+ adaptateur `briques/menu/depuis-ecrin.js`), V1b lave feu sable, V1c bulles lucioles phare.
+VAGUES SUIVANTES : 2 = auberge cristal eau graveur iles (adaptateur écrin) + ferrofluide mycelium egide ; 3 = cymatique herbier kaleidoscope, murmures d'arachnofolies fourmiliere ruche, refuge blob ; 4 (ateliers, manette virtuelle) = patatras badaboum maladroits rouages lutherie paillasse artifice ; 5 = asteria, aquareve, lumiere, resonance, sillage, cherche ; puis la boutique et les parcours du robot.
+APRÈS : rendu néon dans tous les modules ; retour en arrière module par module.
+Essais des profils : V2 fini et commité ; V1 (jeux) et V3 (matières, ciel, interface) finissent, leurs fichiers `briques/profils/` ne sont pas encore commités.
 
 ## 0. EN CE MOMENT (29/12/2026 10:37) — chantier transversal 1 : PROFILS (plusieurs utilisateurs)
 **À LIRE EN PREMIER à la reprise** : scratchpad `profils/REPRISE.md` ; puis `briques/profils/CONTRAT.md` et `NOTES.md`, scratchpad `profils/V.md`. FAIT et commité (29/12/2026 11:54) : noyau, interface, 43 listes (820 découvertes, 145 médailles), images. EN COURS : passe d'essais aux vrais gestes, trois agents V1 à V3 (`profils/V1…V3/ETAT.md`). Ensuite : page d'essai pour le commanditaire, puis chantier transversal suivant. **Pas d'APK v13 tant qu'il ne la demande pas.** À trancher avec l'architecture de la boutique : le carnet (`bt-carnet.js`) fait en partie double emploi.

@@ -6,7 +6,7 @@ maj : 28/12/2026 20:01 (Paris)
 
 ## 0 bis. CHANTIERS TRANSVERSAUX 2 ET 3 (29/12/2026 16:33) : MENUS COMMUNS + MANETTES
 
-- **29/12/2026 21:46** : APK v13 DEMANDÉE par le commanditaire (21 h 43). En cours : scratchpad `apk13/` (essai assemblé dans `apk13/essai`, `ouvrir.txt`, `log/pN.txt`) ; ensuite `apk13/faire.sh $(git rev-list --count HEAD) apk13/Voyages-v13.apk` après commit, vérifier la signature, livrer.
+- **29/12/2026 22:11** : **APK v13 LIVRÉE** (code 772, commit f34f8b6, 295 Mio, 43 modules, même signature) : scratchpad `apk13/Voyages-v13.apk`. 43 pages ouvertes, 20 parcours du robot sans « introuvable ». À reprendre un jour : Le Grenier, deux dessins refusés pendant une image au démarrage (échantillonneur d'ombre sans carte) ; `verif-limites` n'ouvre pas les scènes des menus communs (`sc`, `mn`). On attend ses essais.
 
 - **29/12/2026 21:36** : retouches de module toutes livrées (phare, feu complet avec géant, atelier et 16 épreuves, maladroits, fractales, refuge avec aire de jeux). Aucun agent en marche. On attend ses avis, ses corrections suivantes, puis son accord pour l'APK v13. Néon reporté (consignes par module).
 - **POINT DE REPRISE (29/12/2026 17:36) : `S/REPRISE.md`** (feu et maladroits en marche, phare fini, néon en pause).
@@ -35,7 +35,7 @@ Profils : essais V1 à V3 finis et commités.
 **Surprise du phare** : écrite seulement dans le scratchpad `phare/CHOIX.md` ; ne pas la dire ni l'écrire dans le dépôt avant qu'il l'ait vue.
 **Terminés, essais ou avis attendus** : bulles (`BU`), Astéria et Fabrique (`CHANTIER-SYSTEME.md` ; ne pas réduire les textures, ne pas toucher au grand Voyage, à reconstruire avec lui), Fracas en chapitres (`CHANTIER-CHAPITRES.md`), Paillasse & Compagnie. La Terre sous cloche (`briques/terre/`) : page seule pour une autre application à lui, licences à contrôler avant diffusion (Köppen-Geiger, Mapzen).
 **REPORTÉ, NE RIEN TRAITER : menus, interfaces, textes, pédagogie, tutoriels** : travail collectif à venir, à son signal (`REMARQUES-MENUS.md`). Public : tous les âges, application gratuite ; relecture scientifique avant diffusion.
-**Pas d'APK, de mise en ligne ni de branche sans sa demande.** Livrée : v12 (28/12). En ligne : v10, https://fascinations.legeekdesbois.fr et `/telecharger/`, servis par Ruth (session_01MS9d5LYojDE5EKb9LL25hk). Geste laissé au commanditaire : supprimer la branche `apk-temporaire`. Codex fermé : une connexion demande un code au commanditaire.
+**Pas d'APK, de mise en ligne ni de branche sans sa demande.** Livrée : v13 (29/12). En ligne : v10, https://fascinations.legeekdesbois.fr et `/telecharger/`, servis par Ruth (session_01MS9d5LYojDE5EKb9LL25hk). Geste laissé au commanditaire : supprimer la branche `apk-temporaire`. Codex fermé : une connexion demande un code au commanditaire.
 **Idées gardées** : `IDEES.md`.
 
 ## 1. À corriger (connu)

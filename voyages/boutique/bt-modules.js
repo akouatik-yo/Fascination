@@ -66,6 +66,8 @@
   const PLACE = { arachnofolies: 'droite-milieu', fourmiliere: 'droite-milieu', kaleidoscope: 'droite-milieu', egide: 'droite-haut', cultures: 'droite-coin',
     cymatique: 'gauche-haut', ferrofluide: 'gauche-haut', lumiere: 'gauche-haut', maladroits: 'gauche-haut', mycelium: 'gauche-haut' };
   const place = (m) => PLACE[m.chemin] || m.retour || 'gauche-milieu';
+  /* jamais les deux jeux de ronds : ceux de la boutique se retirent tant qu'un module est là */
+  const menus = (oui) => { document.body.classList.toggle('bt-module', !oui); const I = BT.interface; if (window.MENU && I && I.menu) window.MENU.courant = oui ? I.menu : null; };
   M.url = (m) => M.racine + m.chemin + '/index.html' + (m.hash ? '#' + m.hash : '');
 
   /* ---------- le pont avec les menus communs (briques/menu) ----------
@@ -119,7 +121,7 @@
       get rect() { return BT.vue.rectEcran(pt); },
       voile: (a, ms, c) => BT.vue.voile(a, ms, c), camVers: (c, ms, f) => BT.vue.camVers(c, ms, f), attendre: BT.attendre,
       montrer() { conteneur.classList.add('ouvert'); conteneur.style.clipPath = ''; },
-      cacherBoutique() { racineScene.style.display = 'none'; $('#interface').classList.add('masque'); BT.pause('module'); BT.son.suspendre(true); BT.vue.suspendre(); }, // la boutique libère ses images pendant que le module vit
+      cacherBoutique() { racineScene.style.display = 'none'; $('#interface').classList.add('masque'); menus(false); BT.pause('module'); BT.son.suspendre(true); BT.vue.suspendre(); }, // la boutique libère ses images pendant que le module vit
     };
     conteneur.textContent = ''; conteneur.appendChild(iframe); conteneur.classList.remove('ouvert');
     const hook = ctx.hook = opts.crochet || M.crochet(m, pt);
@@ -128,7 +130,7 @@
     let lance = false, pretOk; ctx.pret = new Promise((r) => (pretOk = r));
     // le module montre d'abord son écran d'attente (briques/attente) : dès qu'il est peint, on peut l'afficher sans attendre ses scripts
     const attente = new Promise((r) => { const f = (e) => { if (e.data && e.data.voyages === 'attente' && e.source === iframe.contentWindow) { window.removeEventListener('message', f); try { iframe.contentWindow.focus(); } catch (x) { /* */ } r(true); } }; window.addEventListener('message', f); pret.then(() => setTimeout(() => window.removeEventListener('message', f), 0)); });
-    ctx.charger = () => { if (lance) return; lance = true; iframe.src = M.url(m); Promise.race([attente, pret, BT.attendre(20000)]).then(pretOk); };
+    ctx.charger = () => { if (lance) return; lance = true; iframe.src = opts.ancre ? M.racine + m.chemin + '/index.html#' + opts.ancre : M.url(m); Promise.race([attente, pret, BT.attendre(20000)]).then(pretOk); };
     if (hook !== BT.entrees.etapes) ctx.charger();
     try { await hook.entrer(ctx); } catch (e) { console.error(e); ctx.montrer(); }
     ctx.cacherBoutique(); conteneur.classList.add('ouvert'); conteneur.style.clipPath = '';
@@ -137,6 +139,16 @@
     BT.vue.occupe = false; ctx.ouvertA = performance.now();
     if (window.PF && window.PF.ouvertModule) window.PF.ouvertModule(m.chemin);   // profils : visites, temps passé
     if (BT.surModule) BT.surModule(m, true);
+  };
+
+  /* depuis le plan des menus, à la boutique : la scène d'un module ; le retour revient ici */
+  M.ouvrirScene = async (chemin, scene) => {
+    const fiches = Array.from(M.catalogue.values()).filter((x) => x.chemin === chemin && !x.futur);
+    const m = fiches.find((x) => !x.hash) || fiches[0], V = BT.vue;
+    if (!m) { if (window.MENU && window.MENU.courant) window.MENU.courant.toast('Ce module dort encore'); return; }
+    if (M.present) await M.fermerNote();
+    const pt = { id: 'plan', cx: V.cam.x, cy: V.cam.y, rect: [V.cam.x - 20, V.cam.y - 20, 40, 40], def: {} };
+    return M.ouvrir(m.id, pt, { crochet: BT.entrees.eclat, ancre: 'scene=' + encodeURIComponent(scene) });
   };
 
   /* la languette : au milieu du bord gauche (m.retour pour un cas particulier) ; comme le retour d'Android, le module referme d'abord son panneau ouvert (voyagesBack), puis la boutique ferme le module */
@@ -176,7 +188,7 @@
     ctx.ferme = true;
     bouton.className = '';
     BT.vue.occupe = true;
-    racineScene.style.display = ''; $('#interface').classList.remove('masque'); BT.vue.mesurer(); await BT.vue.reprendre();
+    racineScene.style.display = ''; $('#interface').classList.remove('masque'); menus(true); BT.vue.mesurer(); await BT.vue.reprendre();
     BT.reprise('module'); BT.son.suspendre(false);
     const hook = ctx.hook;
     try { await hook.sortir(ctx); } catch (e) { console.error(e); }

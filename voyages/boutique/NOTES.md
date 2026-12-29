@@ -2,7 +2,7 @@
 
 ## Fichiers
 `index.html` · `boutique.css` · `bt-noyau.js` (horloge unique, interpolations, mémoire locale) · `bt-scenes.js` (adaptateur SCENES.json) · `bt-son.js` · `bt-ambiance.js` + `bt-effets2.js` (effets Canvas 2D) ·
-`bt-vue.js` (calques, caméra, parallaxe, points chauds, transitions) · `bt-modules.js` (ouverture des modules) · `bt-etapes.js` (étapes d'entrée/retour) · `bt-interface.js` (retour, révéler, plan, son) · `bt-calage.js` ·
+`bt-vue.js` (calques, caméra, parallaxe, points chauds, transitions) · `bt-modules.js` (ouverture des modules) · `bt-etapes.js` (étapes d'entrée/retour) · `bt-interface.js` (menus communs, plan de la boutique) · `bt-calage.js` ·
 `empaqueter.mjs` · `scenes/` · `donnees.js` (produit). Outils : `voyages/outils/app/` (assembler-app.mjs, construire-apk.mjs, alignement.py, android/).
 
 ## Choix
@@ -45,3 +45,24 @@ lues du disque ; le décodage se fait à l'arrivée, derrière le voile.
 ## Attentes sur les appareils (23/12)
 Les gels de 1 à 2 s à l'arrivée dans une pièce (processeur ralenti 4×) viennent des photos du journal d'essai (relecture d'une grande image sur le fil principal) ; sans le journal, 0,3 s au plus.
 Pendant un module, la pièce courante reste décodée (75 Mo au plus) pour un retour immédiat ; aucune voisine ne se prépare tant qu'un module est ouvert.
+
+## Menus communs (29/12)
+La boutique a les deux ronds de `briques/menu` (peau `bois`), construits dans `bt-interface.js`. Rien n'est redessiné ni retiré du décor.
+
+| Ancien | Nouveau |
+|---|---|
+| retour (main, en haut à gauche) | bas : « Retour » (quand il y a où revenir) ; note ouverte : « Reculer » |
+| révéler (lanterne, en bas à droite) | bas : « Révéler » |
+| plan (carte, à droite) | gauche : « La boutique » (la maison de poupée) |
+| carnet (et sa pastille) | gauche : « Carnet » (point sur l'entrée et sur le rond du bas quand il y a du neuf) |
+| son | haut : son (maintenir : volume de toute l'application) |
+| médaillon du portrait | droite : « Profil » (le médaillon reste créé par les profils, caché) |
+| registre (le livre du comptoir) | inchangé, et gauche : « Registre » |
+| pastille « Essais automatiques » | inchangée, et gauche : « Essais » (seulement avec le journal) |
+| (nouveau) | haut : plein écran, œil, recentrer (pièce plus large que l'écran), temps passé ; droite : Plan (tous les modules), Garder, Général ; bas : les portes et coins voisins, « Entrer » |
+
+Absents : zoom (la vue ne se grossit pas au doigt), photo (la scène est faite de calques, pas d'un canevas), réglages propres (la boutique n'a ni réglage de pluie ni d'animations), « Boutique ».
+
+- Plan → scène : `BT.modules.ouvrirScene(module, scene)` (entrée « éclat », `#scene=`) ; le retour revient à la pièce en cours.
+- Jamais deux jeux de ronds : `body.bt-module` (module ouvert), `bt-couvert` (plan, carnet, essais), `pf-ouvert` (profils), `en-calage`.
+- **Fragile** : la brique n'offre « Profil » et les autres modules du plan que dans un cadre. `bt-interface.js` remplace `window.parent` le temps de `MENU.creer` et tant que le plan est affiché, et prend en capture les touchers « plan:module/scène », « Profil » et « Emporter mon profil ». Une option de la brique (« page coquille ») remplacerait cela.

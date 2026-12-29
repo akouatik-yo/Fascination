@@ -81,11 +81,14 @@
   }
 
   /* ---------------------------------------------------------------- aller */
-  const embarque = () => g.parent && g.parent !== g;
+  /* « coquille » : la page qui porte les modules (la boutique) ouvre elle-même ce qu'on touche au plan */
+  const coquille = () => (noyau && noyau.cfg && noyau.cfg.coquille) || null;
+  const embarque = () => !!coquille() || (g.parent && g.parent !== g);
   function allerIci(id) { try { if (options && options.aller) options.aller(id); } catch (e) { console.warn('plan', e); } }
   function aller(m, id) {
     if (noyau && noyau.fermerFeuille) noyau.fermerFeuille();
     if (m === ici) allerIci(id);
+    else if (coquille()) coquille().aller(m, id);
     else if (embarque()) g.parent.postMessage({ voyages: 'aller', module: m, scene: id }, '*');
   }
   const ancre = () => { const x = /(?:^#|&)scene=([^&]+)/.exec(location.hash); try { return x ? decodeURIComponent(x[1]) : null; } catch (e) { return null; } };

@@ -11,7 +11,8 @@
 
   BT.surModule = ((ancien) => (m, ouvre) => { if (ancien) ancien(m, ouvre); if (ouvre && !m.futur && !C.ouverts.has(m.id)) { C.ouverts.add(m.id); BT.stock.ecrire('modules-ouverts', Array.from(C.ouverts)); C.pastille(); } })(BT.surModule);
 
-  C.pastille = () => { const b = $('.b-carnet'); if (b) b.classList.toggle('neuf', total() > C.vu); };
+  C.neuf = () => total() > C.vu;
+  C.pastille = () => { const N = BT.interface && BT.interface.menu; if (N) N.racine.classList.toggle('bt-neuf', C.neuf()); };
 
   C.ouvrir = () => {
     const V = BT.vue; if (V.occupe || C.ouvert || BT.interface.plan) return; C.ouvert = true;

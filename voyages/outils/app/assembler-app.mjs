@@ -250,6 +250,9 @@ const poserFichier = (de, vers) => { fs.mkdirSync(path.dirname(vers), { recursiv
       h = h.replace(/<script\b[^>]*src=["']\.\.\/menu\/mn-plan\.js["'][^>]*>\s*<\/script>/, (b) => b + '<script src="../menu/plans.js"></script>');
       fs.writeFileSync(page, h);
     }
+    // la boutique a le même menu : tout le plan, elle aussi
+    const accueil = path.join(OUT, 'index.html');
+    fs.writeFileSync(accueil, fs.readFileSync(accueil, 'utf8').replace(/<script src="modules\/menu\/mn-plan\.js"><\/script>/, (b) => b + '<script src="modules/menu/plans.js"></script>'));
     fs.rmSync(path.join(OUT, 'modules', 'menu', 'plan'), { recursive: true, force: true });
     console.log(`· plan des menus : ${plans.length} listes (${octets(fs.statSync(path.join(OUT, 'modules', 'menu', 'plans.js')).size)}) pour ${avecPlan.length} modules : ${avecPlan.join(', ')}`);
   }

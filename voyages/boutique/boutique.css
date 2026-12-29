@@ -35,16 +35,12 @@ html,body{margin:0;height:100%;background:var(--nuit);color:var(--creme);overflo
 .bouton{pointer-events:auto;position:absolute;width:56px;height:56px;border-radius:50%;border:1px solid var(--bord);background:var(--verre);color:var(--creme);display:grid;place-items:center;padding:0;cursor:pointer;-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);transition:opacity .25s,transform .2s,background .2s;touch-action:manipulation}
 .bouton:active{transform:scale(.92);background:rgba(60,44,90,.7)}
 .bouton .ico{display:block;width:26px;height:26px}.bouton svg{width:100%;height:100%;display:block}
-.b-retour{left:calc(10px + var(--s-gauche));top:calc(10px + var(--s-haut));opacity:0;pointer-events:none;transform:translateX(-12px)}
-.b-retour.visible{opacity:1;pointer-events:auto;transform:none}
-.b-plan{right:calc(10px + var(--s-droite));top:calc(10px + var(--s-haut))}
-.b-carnet{right:calc(10px + var(--s-droite));top:calc(74px + var(--s-haut))}
-.b-son{right:calc(10px + var(--s-droite));top:calc(138px + var(--s-haut))}
-.b-reveler{right:calc(10px + var(--s-droite));bottom:calc(14px + var(--s-bas))}
+/* les menus communs (briques/menu) remplacent les boutons peints ; le médaillon des profils devient « Profil » dans le menu */
+#interface .b-profil{display:none}
+body.bt-module>.mn,body.bt-couvert>.mn,body.pf-ouvert>.mn,body.en-calage>.mn{display:none}
+.mn [data-mn="boutique"]{display:none!important}
+.mn.bt-neuf:not(.mn-bas-ouvert) .mn-rond-bas::after{content:'';position:absolute;right:2px;top:2px;width:11px;height:11px;border-radius:50%;background:#ffcf6a;box-shadow:0 0 8px #ffcf6a}
 .bouton img.peint{width:76%;height:76%;object-fit:contain;filter:drop-shadow(0 1px 3px rgba(0,0,0,.7));pointer-events:none}
-.b-retour img.peint{width:84%}
-.b-carnet.neuf::after{content:'';position:absolute;right:4px;top:4px;width:11px;height:11px;border-radius:50%;background:#ffcf6a;box-shadow:0 0 8px #ffcf6a}
-.b-son.coupe{opacity:.55}
 #legende{position:fixed;left:70px;right:84px;bottom:calc(26px + var(--s-bas));text-align:center;font-size:clamp(13px,3.6vw,19px);line-height:1.25;letter-spacing:.14em;text-transform:uppercase;color:var(--creme);text-shadow:0 2px 14px #000,0 0 3px #000;opacity:0;transition:opacity .8s;pointer-events:none;z-index:11}
 #legende.visible{opacity:.92}
 #bulle{position:fixed;left:0;top:0;max-width:min(78vw,320px);padding:9px 14px;border-radius:16px;background:rgba(14,10,24,.82);border:1px solid var(--bord);font-size:16px;line-height:1.3;text-align:center;opacity:0;pointer-events:none;transition:opacity .3s;z-index:12;will-change:transform}

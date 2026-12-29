@@ -1,39 +1,93 @@
-/* Voyages · boutique — l'interface : retour, « révéler », plan de la boutique, son. Peu de texte, grandes cibles. */
+/* Voyages · boutique — l'interface : retour, les menus communs, plan de la boutique. Peu de texte, grandes cibles. */
 (function () {
   'use strict';
   const BT = window.BT;
   const { $, el, svg } = BT;
   const I = (BT.interface = { plan: false });
   const IC = {
-    retour: '<svg viewBox="0 0 24 24"><path d="M14.5 5.5 8 12l6.5 6.5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>',
-    oeil: '<svg viewBox="0 0 24 24"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12Z" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"/><circle cx="12" cy="12" r="3.2" fill="currentColor"/></svg>',
-    plan: '<svg viewBox="0 0 24 24"><path d="M9 4 3.5 6v14L9 18l6 2 5.5-2V4L15 6 9 4Zm0 0v14m6-12v14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>',
-    son: '<svg viewBox="0 0 24 24"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z" fill="currentColor"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18 6a8.5 8.5 0 0 1 0 12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>',
-    muet: '<svg viewBox="0 0 24 24"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z" fill="currentColor"/><path d="m16 9.5 5 5m0-5-5 5" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></svg>',
     fermer: '<svg viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>',
   };
   BT.icones = IC;
 
+  /* ---------- les menus communs (briques/menu) : deux ronds à la place des boutons peints. Les anciens boutons → NOTES.md ---------- */
+  const DESSINS = {
+    arriere: '<path d="M14.500 5.500 8 12l6.500 6.500"/>',
+    porte: '<path d="M6 20.500v-13a6 6 0 0 1 12 0v13M4 20.500h16"/><path d="M14.500 12.500h0" stroke-width="2.800"/>',
+    entrer: '<path d="M13 4h5.500v16H13M3.500 12H13m-3.500-4 4 4-4 4"/>',
+    lanterne: '<path d="M9 7h6l1.500 10h-9ZM9.500 7a2.500 2.500 0 0 1 5 0M8 20h8M12 10.500v3"/>',
+    registre: '<path d="M12 6c-2-1.500-5-2-8-1.500v14c3-.500 6 0 8 1.500 2-1.500 5-2 8-1.500v-14c-3-.500-6 0-8 1.500Zm0 0v14"/>',
+    maison: '<path d="M3.500 11 12 4l8.500 7M5.500 9.500V20h13V9.500M5.500 14.500h13M12 14.500V20"/>',
+    robot: '<rect x="5" y="8" width="14" height="11" rx="3"/><path d="M12 8V4.500M9.500 13h0M14.500 13h0" stroke-width="2.800"/>',
+  };
+  const libre = () => !BT.vue.occupe && !(BT.bloque && BT.bloque()) && !BT.modules.courant;
+  /* le nom d'une pièce déjà vue ; sinon ce qu'on en sait : un coin à voir de près, ou une porte */
+  const nomLieu = (id) => { const l = BT.vue.donnees.lieux.find((x) => x.id === id); if (l && BT.vue.visites.has(id)) { const n = l.court || l.nom; return n.charAt(0).toUpperCase() + n.slice(1); } return l && l.vue ? 'De près' : 'Porte'; };
+  /* la rangée du bas : revenir, entrer, les pièces voisines (toucher = toucher la porte peinte), révéler */
+  function bas() {
+    const V = BT.vue, M = BT.modules, l = [];
+    const a = (id, nom, icone, faire) => l.push({ id, nom, icone, type: 'action', faire });
+    if (M.present) {
+      a('retour', 'Reculer', 'arriere', () => M.fermerNote());
+      if (!M.present.m.futur) a('entrer', 'Entrer', 'entrer', () => { BT.son.eveiller(); M.entrer(); });
+      return l;
+    }
+    if (V.recoin || V.histoire.length) a('retour', 'Retour', 'arriere', () => { if (libre()) V.retour(); });
+    const vus = new Set();
+    for (const p of V.lieu ? V.actifs().slice().sort((m, n) => m.cx - n.cx) : []) {   // de gauche à droite, comme à l'écran
+      const x = p.def.action;
+      if (!x || x.type !== 'lieu' || vus.has(x.vers)) continue;
+      vus.add(x.vers);
+      if (vus.size <= 6) a('vers-' + x.vers.replace(/[^\w-]/g, '-'), nomLieu(x.vers), 'porte', () => { if (libre()) { BT.son.eveiller(); V.activer(p); } });
+    }
+    a('reveler', 'Révéler', 'lanterne', () => V.reveler());
+    return l;
+  }
+  const gauche = () => {
+    const PF = window.PF, l = [];
+    const a = (id, nom, icone, faire, plus) => l.push(Object.assign({ id, nom, icone, type: 'action', faire: () => { I.menu.fermerFeuille(); BT.son.eveiller(); faire(); } }, plus));
+    if (PF && PF.ui && PF.ui.registre) a('registre', 'Registre', 'registre', () => { if (libre()) PF.ui.registre(); });
+    a('carnet', 'Carnet', 'fiches', () => BT.carnet && BT.carnet.ouvrir(), { marque: () => (BT.carnet && BT.carnet.neuf() ? '•' : '') });
+    a('pieces', 'La boutique', 'maison', () => { if (!I.ouvrirPlanPeint || !I.ouvrirPlanPeint()) I.ouvrirPlan(); });
+    if (window.__VJ) a('essais-auto', 'Essais', 'robot', () => window.postMessage({ vj: 'ouvrir-essais' }, '*')); // le journal d'essai, seulement s'il est installé
+    return l;
+  };
+  const profil = () => { const PF = window.PF; if (PF && PF.ui && PF.ui.profil && libre()) { I.menu.fermerFeuille(); PF.ui.profil(); } };
+
+  const allerScene = (module, scene) => { I.menu.fermerFeuille(); BT.son.eveiller(); BT.modules.ouvrirScene(module, scene); };
+
+  function creerMenu() {
+    const MN = window.MENU; if (!MN || !MN.creer) return;
+    for (const k in DESSINS) MN.icone(k, DESSINS[k]);
+    const V = BT.vue;
+    I.menu = MN.creer({
+      module: 'boutique', nom: 'La boutique', icone: 'maison', peau: { matiere: 'bois' },
+      vue: {
+        recentrer: { faire: () => { if (libre()) V.camVers(V.limites({ x: V.W / 2, y: V.H / 2, s: V.base }), 500, 'douce'); }, visible: () => !!(V.cam && !V.recoin && (V.W * V.base > V.vw + 2 || V.H * V.base > V.vh + 2)) },
+      },
+      son: {
+        muet: { lire: () => !BT.son.actif, ecrire: (m) => { if (!!m === !!BT.son.actif) BT.son.basculer(); BT.son.eveiller(); } },
+        volume: { lire: () => MN.general.lire().volume, ecrire: (v) => MN.general.ecrire({ volume: v }) },
+      },
+      gauche, bas, scene: () => V.lieuId,
+      /* la page qui porte les modules : elle ouvre elle-même ce qu'on touche au plan */
+      coquille: { aller: allerScene, profil, emporter: () => { const PF = window.PF; if (PF && PF.ui) { I.menu.fermerFeuille(); PF.ui.emporter(PF.courant()); } } },
+    });
+    /* les écrans de la boutique ont leur croix : les ronds s'effacent le temps qu'ils sont là */
+    const ecrans = ['#plan', '#carnet', '#carte', '#essais'];
+    const voir = () => document.body.classList.toggle('bt-couvert', ecrans.some((s) => { const e = $(s); return !!e && e.classList.contains('visible'); }));
+    const obs = new MutationObserver(voir), suivre = (e) => obs.observe(e, { attributes: true, attributeFilter: ['class'] });
+    for (const s of ecrans) if ($(s)) suivre($(s));
+    new MutationObserver((L) => { for (const m of L) for (const n of m.addedNodes) if (n.id === 'essais') { suivre(n); voir(); } }).observe(document.body, { childList: true });
+  }
+
   I.init = () => {
-    const bar = $('#interface'), img = (f) => { const i = document.createElement('img'); i.alt = ''; i.draggable = false; i.src = ((BT.D && BT.D.images) || 'images/') + 'ui/' + f; i.className = 'peint'; return i; };
-    // un bouton : l'image peinte de la conception quand elle existe (sinon le pictogramme), toujours dans un rond de verre d'au moins 56 px
-    const b = (classe, icone, label, clic, peinte) => {
-      const x = el('button', 'bouton ' + classe, bar); x.type = 'button'; x.setAttribute('aria-label', label);
-      const ico = svg(icone); x.appendChild(ico);
-      if (peinte) { const i = img(peinte); i.addEventListener('load', () => { ico.remove(); x.appendChild(i); }); }
-      x.addEventListener('click', (e) => { e.stopPropagation(); BT.son.eveiller(); clic(x); }); return x;
-    };
-    I.retour = b('b-retour', IC.retour, 'Retour', () => BT.vue.retour(), 'ui-main.webp');
-    I.reveler = b('b-reveler', IC.oeil, 'Révéler les objets', () => BT.vue.reveler(), 'ui-lanterne.webp');
-    I.planBtn = b('b-plan', IC.plan, 'Plan de la boutique', () => { if (!BT.interface.ouvrirPlanPeint || !BT.interface.ouvrirPlanPeint()) I.ouvrirPlan(); }, 'ui-carte.webp');
-    I.carnetBtn = b('b-carnet', IC.plan, 'Carnet', () => BT.carnet && BT.carnet.ouvrir(), 'ui-carnet-ferme.webp');
-    I.son = b('b-son', BT.son.actif ? IC.son : IC.muet, 'Son', (x) => { const on = BT.son.basculer(); x.replaceChildren(svg(on ? IC.son : IC.muet)); x.classList.toggle('coupe', !on); });
-    I.son.classList.toggle('coupe', !BT.son.actif);
+    creerMenu();
+    I.son = true;   // le registre des profils attend ce drapeau avant de se brancher (pf-registre.js)
     BT.surNav = I.majNav;
     BT.bloque = () => I.plan || (BT.carnet && BT.carnet.ouvert) || $('#carte').classList.contains('visible');
     I.majNav(); if (BT.carnet) BT.carnet.pastille();
   };
-  I.majNav = () => { const V = BT.vue; I.retour.classList.toggle('visible', !!(V.recoin || V.histoire.length || BT.modules.present)); };
+  I.majNav = () => { if (I.menu && BT.vue.lieu) I.menu.rafraichir(); };
 
   /* le plan : un schéma des lieux déjà visités, reliés par leurs portes ; on touche un lieu pour y aller */
   I.ouvrirPlan = () => {
@@ -68,6 +122,7 @@
   /* le retour d'Android (et la touche Échap) : un seul point d'entrée, appelé par l'application */
   window.voyagesRetour = () => {
     if (BT.modules.retourAndroid()) return true;
+    if (typeof window.voyagesBack === 'function' && window.voyagesBack() === true) return true;   // menus : la bulle, puis la feuille
     if (BT.essais && BT.essais.ouvert) { BT.essais.fermer(); return true; }
     if (BT.modules.present) { BT.modules.fermerNote(); return true; }
     if (BT.carnet && BT.carnet.ouvert) { BT.carnet.fermer(); return true; }

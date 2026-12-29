@@ -184,7 +184,7 @@
       const l = [];
       if (M.ouvrirPlan) l.push({ id: 'plan', nom: 'Plan', icone: 'plan', type: 'action', faire: () => M.ouvrirPlan && M.ouvrirPlan(N) });
       l.push({ id: 'sauver', nom: 'Garder', icone: 'sauver', type: 'action', faire: feuilleSauver, elements: cfg.sauver && cfg.sauver.elements });
-      if (dansApp) l.push({ id: 'profil', nom: 'Profil', icone: 'profil', type: 'action', faire: profil });
+      if (dansApp || cfg.coquille) l.push({ id: 'profil', nom: 'Profil', icone: 'profil', type: 'action', faire: cfg.coquille ? cfg.coquille.profil : profil });
       if (cfg.reglages) l.push({ id: 'reglages', nom: 'Réglages', icone: 'reglages', type: 'feuille', cote: 'droite', titre: 'Réglages · ' + (cfg.nom || ''), elements: cfg.reglages });
       l.push({ id: 'general', nom: 'Général', icone: 'general', type: 'action', faire: feuilleGenerale });
       if (dansApp) l.push({ id: 'boutique', nom: 'Boutique', icone: 'boutique', type: 'action', faire: () => g.parent.postMessage({ voyages: 'retour' }, '*') });
@@ -460,7 +460,7 @@
           relire();
         } else if (!S || !S.elements) el('p', '', c, 'Ici, rien à enregistrer à la main : ce que tu découvres est gardé tout seul.');
         if (S && S.elements) actions = lister(S.elements, el('div', 'mn-actions', c));
-        if (dansApp) { const p = el('button', 'mn-gros mn-discret', c, 'Emporter mon profil'); p.type = 'button'; p.addEventListener('click', profil); }
+        if (dansApp || cfg.coquille) { const p = el('button', 'mn-gros mn-discret', c, 'Emporter mon profil'); p.type = 'button'; p.addEventListener('click', cfg.coquille ? cfg.coquille.emporter : profil); }
       } });
       if (actions && f) f.maj = actions;
     }

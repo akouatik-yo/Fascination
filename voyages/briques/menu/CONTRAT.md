@@ -43,7 +43,8 @@ const N = MENU.creer({
   sauver: { liste: () => [{ id, nom, date, vignette }], enregistrer, ouvrir(id), supprimer(id), elements: [ …actions en plus… ] },   // facultatif : sinon la feuille n'offre que le profil à emporter
   reglages: [ …éléments… ],
   gauche: [ …éléments… ], bas: () => [ …éléments selon l'écran… ],
-  scene: () => 'marais', aller: (idScene) => …
+  scene: () => 'marais', aller: (idScene) => …,
+  coquille: { aller(module, scene), profil(), emporter() }   // seulement la boutique, qui porte les modules
 });
 N.rafraichir();            // relit tout (bas(), états) ; appelé par le module quand sa scène ou son outil change
 N.feuille({ titre, contenu: HTMLElement|(hote)=>…, cote: 'gauche'|'droite', large });  N.fermerFeuille();

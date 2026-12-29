@@ -95,6 +95,8 @@ function barreSelection() {
   b('sel-ranger', 'ranger', () => { if (selection) oterObjet(selection); choisir(null); });
   b('sel-ok', 'fermer', () => choisir(null));
 }
+/* pour la manette (../manette, gr-menu.js) */
+A.choisir = (id) => choisir(id);
 let famille = 'voies';
 /* sur un petit écran couché, la caisse se range sur le côté */
 const basse = G.matchMedia('(max-height:460px)');

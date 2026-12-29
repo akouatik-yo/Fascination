@@ -81,6 +81,58 @@ function bas() {
     annuler(), Object.assign(refaire(), { visible: () => !!peut().refaire }), lieux, cartes, grue];
 }
 
+/* ───────── la manette (../manette) : les petites pièces du décor, et la conduite ───────── */
+let gesteDe = null, gesteA = 0;
+const choisie = () => { if (!pret()) return null; const id = A().etat().selection, o = id && P().M.objets[id]; return o || null; };
+const ecranDe = (o) => P().V.projeter(o.x, o.y, o.z);
+if (G.MANETTE && G.MANETTE.atelier) G.MANETTE.atelier({
+  id: 'grenier', nom: 'Le grenier',
+  actif: () => pret() && !A().etat().conduit && !A().depotOuvert() && !d.querySelector('#cn,#bc,#df-liste'),
+  choisie: () => { const o = choisie(); return o ? { id: o.id, x: o.x, y: o.y, z: o.z, sol: o.y } : null; },
+  axes: { gd: true, prof: true, hb: false, rot: 'y', taille: [0.6, 1.6] }, pas: { move: 1, fin: 0.25, rot: 15, taille: 0.1 }, vitesse: 14,
+  bouger: (v) => {
+    const o = choisie(), M = P().M; if (!o) return false;
+    const c = {};
+    if (v.dx || v.dz) {
+      if (o.lie || o.voie) { P().toast('Cette pièce tient à la voie : elle ne glisse pas seule.'); return false; }
+      const x = o.x + (v.dx || 0), z = o.z + (v.dz || 0);
+      let S = M.supports[o.support];
+      if (!S || !GR.dansSupport(S, x, z)) S = GR.supportSous(M, x, o.y + 2, z);
+      if (!S) return false;
+      Object.assign(c, { x, z, support: S.id, y: GR.hauteurSol(M, S.id, x, z) });
+    }
+    if (v.dry) c.ry = (((o.ry || 0) + v.dry * Math.PI / 180) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2);
+    if (v.taille) { const e = o.ech || 1; if (typeof e !== 'number') return false; c.ech = Math.min(1.6, Math.max(0.6, Math.round((e + v.taille) * 100) / 100)); if (c.ech === e) return false; }
+    if (Date.now() - gesteA > 600) gesteDe = 'mt' + Date.now();
+    gesteA = Date.now();
+    const r = M.faire({ op: 'objet=', id: o.id, champs: c, geste: gesteDe });
+    if (r.ok) P().V.surligner(o.id);
+    return r.ok;
+  },
+  repere: () => { const a = P().V.camera.etat.az; return { droite: [Math.cos(a), -Math.sin(a)], fond: [-Math.sin(a), -Math.cos(a)] }; },
+  projeter: (x, y, z) => { const p = P().V.projeter(x, y, z); return p && [p.x, p.y]; },
+  valider: () => A().choisir(null),
+  annuler: () => P().annuler(),
+  copier: () => $('sel-copier').click(),
+  jeter: () => $('sel-ranger').click(),
+  cadrer: () => { const o = choisie(); if (o) P().V.camera.viser({ x: o.x, y: o.y, z: o.z, dist: 90 }, 0.8); },
+  voisine: (sens) => {
+    const o = choisie(); if (!o) return;
+    const L = Object.values(P().M.objets).map((q) => ({ q, p: ecranDe(q) })).filter((e) => e.p && e.p.x > 0 && e.p.x < G.innerWidth && e.p.y > 0 && e.p.y < G.innerHeight).sort((a, b) => a.p.x - b.p.x || a.p.y - b.p.y);
+    const i = L.findIndex((e) => e.q.id === o.id); if (L.length) A().choisir(L[(i + sens + L.length) % L.length].q.id);
+  }
+});
+/* en conduite : RT accélère, LT freine, X siffle */
+const curseur = (v) => { const m = $('manette'); m.value = v; m.dispatchEvent(new G.Event('input')); };
+let allure = 0, freine = false;
+const tirette = (sens) => (v, dt) => { const m = $('manette'); if (Math.abs(allure - +m.value) > 2) allure = +m.value; allure = Math.max(-100, Math.min(+m.max, allure + sens * v * dt * (sens < 0 ? 160 : 70))); freine = sens < 0; curseur(Math.round(allure)); };
+const siffler = (type) => $('sifflet').dispatchEvent(new G.PointerEvent(type, { bubbles: true, pointerId: 990 }));
+const manette = () => (pret() && A().etat().conduit ? {
+  RT: { nom: 'Accélérer', tenir: tirette(1) },
+  LT: { nom: 'Freiner', tenir: tirette(-1), lacher: () => { if (+$('manette').value < 0) { allure = 0; curseur(0); } } },
+  X: { nom: 'Siffler', tenir: () => {}, faire: () => siffler('pointerdown'), lacher: () => siffler('pointerup') }
+} : {});
+
 /* la colonne de gauche : les grandes fonctions */
 const cran = (n, icone) => ({ id: 'etage-' + n, nom: () => GR.textes.etages[n - 1].nom, icone, type: 'outil', lire: () => etage() === n, ecrire: () => { if (!GR.cartesPage) return; GR.cartesPage.etage(n); P().toast(GR.textes.etages[n - 1].bulle); } });
 const gauche = () => (pret() ? [
@@ -147,7 +199,7 @@ const N = MENU.creer({
     ouvrir: (id) => { if (id !== lu('courant')) P().changerReseau(id); },
     supprimer: (id) => { if (id === lu('courant')) N.toast('Tu es dans ce réseau : ouvre-en un autre avant de le jeter.'); else P().oublier(id); }
   },
-  gauche, bas, scene, aller
+  gauche, bas, scene, aller, manette
 });
 GR.menu = N;
 /* les palettes (pinceaux, caisse de pièces) ne se montrent que menu du bas ouvert : au repos, rien que les deux ronds */

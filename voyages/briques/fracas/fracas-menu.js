@@ -95,6 +95,29 @@
     return l;
   }
 
+  /* ── la manette (../manette) : les pièces de l'atelier, et le canon au tir ── */
+  if (g.MANETTE && g.MANETTE.atelier && FC.atelier) {
+    const A = () => FC.atelier.menu;
+    g.MANETTE.atelier({
+      id: 'fracas', nom: 'L’atelier', eviter: ['.fc-at-pan', '.fc-at-sel'], actif: () => J.pret && edition() && !$('.fc-voile'), choisie: () => A().choisie(),
+      axes: { gd: true, prof: true, hb: true, rot: ['z', 'y'] }, pas: { move: 0.1, fin: 0.02, rot: 15 }, vitesse: 1.6,
+      bouger: (v) => A().bouger(v),
+      repere: () => ({ droite: [1, 0], fond: [0, -1] }),
+      projeter: (x, y, z) => { const p = J.s.ecran(x, y, z); return p && [p.x, p.y]; },
+      valider: () => A().lacher(), annuler: () => A().annuler(), copier: () => A().copier(), jeter: () => A().jeter(), poser: () => A().poserDessus(), voisine: (s) => A().voisine(s)
+    });
+  }
+  const auCanon = () => jeu() && J.M && !J.etat().fin && !$('.fc-voile') && !(J.tiroir && J.tiroir.ouvert()) && !(J.C && J.C.ouvert());
+  let reste = { p: 0, i: 0, f: 0 };
+  /* les réglages du canon avancent par crans : on garde la fraction d'une image à l'autre */
+  const tourner = (cle, nom, d) => { reste[cle] += d; const pas = cle === 'f' ? 0.01 : 0.5, n = Math.trunc(reste[cle] / pas); if (n) { reste[cle] -= n * pas; J.M.regler(nom, J.M.valeurs[nom] + n * pas); } };
+  const manette = () => (auCanon() ? {
+    stickG: { nom: 'Viser', bouger: (x, y, dt) => { if (x) tourner('p', 'plateau', x * 30 * dt); if (y) tourner('i', 'inclinaison', -y * 30 * dt); } },
+    RT: { nom: 'Plus fort', tenir: (v, dt) => tourner('f', 'puissance', v * 0.5 * dt) },
+    LT: { nom: 'Moins fort', tenir: (v, dt) => tourner('f', 'puissance', -v * 0.5 * dt) },
+    A: { nom: 'Tirer', tenir: () => {}, faire: () => { if (J.M.arme) J.M.gachette = J.M.appui = true; else J.M.declencher(); }, lacher: () => { J.M.gachette = false; } }
+  } : {});
+
   /* ── les grandes fonctions, à gauche ── */
   const mode = (id) => (FC.modes || []).find((m) => m.id === id);
   const depuisLeMenu = (f) => () => { if (!J.pret) return; ranger(); f(); };
@@ -135,7 +158,7 @@
       { id: 'tout-ouvert', nom: 'Tous les chapitres ouverts', icone: 'lieux', type: 'bascule', note: 'Sinon, un chapitre s’ouvre quand six cases du précédent sont réussies.', lire: () => FC.chapitresEcran.ouverts(), ecrire: (v) => FC.chapitresEcran.toutOuvrir(v) }
     ],
     get sauver() { return edition() ? montages() : undefined; },
-    gauche, bas, scene, aller
+    gauche, bas, scene, aller, manette
   });
 
   /* le pupitre du canon s'écarte des menus ouverts (la scène, elle, ne bouge pas) */

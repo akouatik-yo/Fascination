@@ -507,10 +507,30 @@
 
   /* les commandes de l'éditeur, pour la rangée du bas des menus communs (fracas-menu.js) */
   const montages = () => lire('atelier-liste', []);
+  let gesteA = 0;
   FC.atelier.menu = {
     edition: () => !!etat,
     annuler: () => remonter(pile, refaits), refaire: () => remonter(refaits, pile),
     lien: () => !!(etat && etat.lien),
+    /* pour la manette (fracas-menu.js) : la pièce choisie, la déplacer, ses voisines */
+    choisie: () => { const q = etat && etat.choisi && objet(etat.choisi); return q ? { id: q.id, x: q.x, y: q.y, z: q.z, ry: q.ry || 0, rz: q.rz || 0 } : null; },
+    bouger(v) {
+      const q = etat && etat.choisi && objet(etat.choisi); if (!q) return false;
+      if (Date.now() - gesteA > 600) noter(); gesteA = Date.now();
+      q.x = cm(borne(q.x + (v.dx || 0), -6.2, 6.2)); q.z = cm(borne(q.z + (v.dz || 0), -3.7, 2.2));
+      if (v.dry) q.ry = (((q.ry || 0) + v.dry) % 180 + 180) % 180;
+      if (v.drz) q.rz = (((q.rz || 0) - v.drz) % 180 + 180) % 180;
+      if (v.dy) q.y = cm(borne(q.y + v.dy, 0, 6)); else if ((v.dx || v.dz) && !fixeDeNature(q)) q.y = appui(q, q.x, q.z, q.y);
+      sauver(); rafraichir(q.id); cadrer(); return true;
+    },
+    poserDessus() { const q = etat && etat.choisi && objet(etat.choisi); if (!q) return; noter(); q.y = appui(q, q.x, q.z, q.y); sauver(); rafraichir(q.id); cadrer(); },
+    copier() { const b = etat && etat.sel.querySelector('[title="Copier"]'); if (b) b.click(); },
+    jeter() { if (etat && etat.choisi) supprimer(etat.choisi); },
+    lacher() { choisir(null); },
+    voisine(sens) {
+      const L = doc.objets.map((q) => ({ q, p: J.s.ecran(q.x, q.y, q.z) })).sort((a, b) => a.p.x - b.p.x || a.p.y - b.p.y), i = L.findIndex((e) => e.q.id === (etat && etat.choisi));
+      if (L.length) choisir(L[(i + sens + L.length) % L.length].q.id);
+    },
     lier: () => { if (etat.lien) { etat.lien = null; etat.depuis = null; } else choisirLien(); },
     but: choisirBut, boules: choisirBoules, decor: choisirDecorAtelier, fichiers, quitter,
     liste: () => montages().map((x) => ({ id: x.nom, nom: x.nom })),

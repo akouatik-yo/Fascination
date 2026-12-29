@@ -6,7 +6,7 @@
   const M = (g.MENU = g.MENU || {});
   const d = g.document;
   const CLE = 'voyages:general';
-  const DEFAUT = { volume: 1, qualite: 'auto', taille: 'normale', main: 'droite', calme: false, veille: true, texte: 0 };
+  const DEFAUT = { vibrations: true, volume: 1, qualite: 'auto', taille: 'normale', main: 'droite', calme: false, veille: true, texte: 0 };
 
   const lit = (k) => { try { return JSON.parse(localStorage.getItem(k) || 'null'); } catch (e) { return null; } };
   const garde = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* stockage refusé */ } };
@@ -474,6 +474,7 @@
         deux('taille', 'Boutons', [{ id: 'normale', nom: 'Normaux' }, { id: 'grande', nom: 'Grands' }]),
         Object.assign(deux('texte', 'Texte des fiches', [{ id: 0, nom: 'Normal' }, { id: 1, nom: 'Grand' }, { id: 2, nom: 'Très grand' }]), { visible: () => !!cfg.texte }),
         deux('main', 'Main', [{ id: 'droite', nom: 'Droitier' }, { id: 'gauche', nom: 'Gaucher' }]),
+        deux('vibrations', 'Vibrations (manette, appareil)', [{ id: true, nom: 'Oui' }, { id: false, nom: 'Non' }]),
         deux('calme', 'Mouvements réduits', [{ id: false, nom: 'Non' }, { id: true, nom: 'Oui' }]),
         deux('veille', 'Écran toujours allumé', [{ id: true, nom: 'Oui' }, { id: false, nom: 'Non' }])
       ];

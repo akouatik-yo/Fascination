@@ -1018,6 +1018,7 @@
       if (M.surChoisir) M.surChoisir(id);
     }
     function apresStock() { majCases(); majBerceaux(); }
+    M.regler = regler; M.declencher = () => declencher();   // pour la manette (fracas-menu.js)
     function declencher() {
       P.enfonce = 1;
       if (!pretTir || !M.charge || !(dispo(M.charge) > 0)) { son('non'); P.secousse = 0.5; return; }

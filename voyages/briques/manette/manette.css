@@ -1,0 +1,46 @@
+/* La manette (virtuelle et vraie), aux couleurs de la peau des menus. */
+.mt-manettes{position:fixed;inset:0;pointer-events:none;z-index:40;font:600 12px/1.15 system-ui,sans-serif;user-select:none;-webkit-user-select:none}
+.mt-el{position:absolute;pointer-events:auto;touch-action:none;transform:translate(-50%,-50%);--mt-u:clamp(44px,7vmin,58px);--mt-s:1}
+.mt-el[hidden]{display:none}
+.mt-croixG,.mt-croixD{width:calc(var(--mt-u)*2.55*var(--mt-s));height:calc(var(--mt-u)*2.55*var(--mt-s))}
+.mt-el svg{width:100%;height:100%;display:block;filter:drop-shadow(0 3px 5px #0005)}
+.mt-el svg circle{fill:var(--mn-fond,#10202c);stroke:var(--mn-trait,#9fd8e8);stroke-width:2;fill-opacity:.82}
+.mt-el svg path{fill:var(--mn-trait,#9fd8e8)}
+.mt-el svg .mt-coeur{fill:var(--mn-accent,#59c7e0);fill-opacity:1}
+.mt-el[data-dir] svg circle:first-child{stroke:var(--mn-accent,#59c7e0);stroke-width:5}
+.mt-taille{width:calc(var(--mt-u)*.9*var(--mt-s));height:calc(var(--mt-u)*2.8*var(--mt-s));border-radius:40px;background:var(--mn-fond,#10202c);border:2px solid var(--mn-trait,#9fd8e8);color:var(--mn-trait,#9fd8e8);box-sizing:border-box}
+.mt-taille i{position:absolute;left:46%;width:8%;top:26%;bottom:26%;background:currentColor;opacity:.5;border-radius:4px}
+.mt-taille b,.mt-taille s{position:absolute;left:0;right:0;text-align:center;font-size:22px;text-decoration:none}
+.mt-taille b{top:5%}.mt-taille s{bottom:5%}
+.mt-bouton{width:calc(var(--mt-u)*var(--mt-s));height:calc(var(--mt-u)*var(--mt-s));border-radius:50%;border:2px solid var(--mn-trait,#9fd8e8);background:var(--mn-fond,#10202c);color:var(--mn-trait,#e8f6fb);padding:0;display:flex;flex-direction:column;align-items:center;justify-content:center;font:inherit;font-size:calc(11px*var(--mt-s));box-shadow:0 3px 6px #0004;touch-action:none}
+.mt-valider .mt-bouton span,.mt-annuler .mt-bouton span{font-size:.9em}
+body.mt-ouverte #selection{display:none!important}
+.mt-bouton b{font-size:1.6em;line-height:1}.mt-bouton b:empty{display:none}
+.mt-bouton.mt-actif{background:var(--mn-accent,#59c7e0);color:var(--mn-sur,#10202c)}
+.mt-bouton:active{filter:brightness(1.2)}
+.mt-valider .mt-bouton{background:#2f8f3e;color:#fff;border-color:#d6ffd9}
+.mt-annuler .mt-bouton{background:#c23a34;color:#fff;border-color:#ffd9d6}
+.mt-copier .mt-bouton{background:#2b6fc4;color:#fff;border-color:#d6e8ff}
+.mt-repere{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.mt-repere line{stroke:var(--mn-accent,#59c7e0);stroke-width:2;stroke-dasharray:4 3}
+.mt-repere ellipse{fill:#0005;stroke:var(--mn-accent,#59c7e0)}
+.mt-repere text{fill:#fff;stroke:#000b;stroke-width:4px;paint-order:stroke;font:700 17px system-ui,sans-serif}
+.mt-mep .mt-el{outline:2px dashed var(--mn-accent,#59c7e0);outline-offset:3px}
+.mt-mep .mt-el::after{content:'';position:absolute;right:-6px;bottom:-6px;width:16px;height:16px;border-radius:50%;background:var(--mn-accent,#59c7e0)}
+.mt-mep .mt-el>*{pointer-events:none}
+.mt-mep .mt-el.mt-pris{outline-style:solid}
+.mt-panneau{position:absolute;left:50%;top:14%;transform:translateX(-50%);pointer-events:auto;max-width:min(92vw,620px);width:max-content;background:var(--mn-fond,#10202c);color:var(--mn-trait,#e8f6fb);border:2px solid var(--mn-trait,#9fd8e8);border-radius:14px;padding:8px 10px;text-align:center;box-shadow:0 6px 20px #0006;z-index:2}
+.mt-ligne{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;align-items:center;margin-top:6px}
+.mt-panneau button,.mt-rendre{font:inherit;min-height:34px;padding:0 10px;border-radius:18px;border:1.5px solid var(--mn-trait,#9fd8e8);background:none;color:inherit}
+.mt-panneau button.mt-ici{background:var(--mn-accent,#59c7e0);color:var(--mn-sur,#10202c)}
+.mt-panneau input{width:110px}
+.mt-rendre{position:fixed;z-index:41;left:50%;top:22%;transform:translateX(-50%);background:#10202cee;color:#fff;font:600 13px system-ui,sans-serif}
+
+.mt-doigt{position:fixed;left:0;top:0;width:0;height:0;z-index:2147483000;pointer-events:none;opacity:0;transition:opacity .3s}
+.mt-doigt::after{content:'';position:absolute;left:-17px;top:-17px;width:34px;height:34px;border-radius:50%;box-sizing:border-box;border:2px solid #fff;background:radial-gradient(circle,#fff 0 4px,#ffe27a66 7px,#ffe27a00 70%);box-shadow:0 0 0 1.5px #0007,0 0 16px 4px #ffd95a88;transition:transform .1s}
+.mt-doigt.mt-vu{opacity:1}
+.mt-doigt.mt-appui::after{transform:scale(.68);border-color:#7dff8e}
+.mt-aide{position:fixed;left:50%;bottom:8px;transform:translateX(-50%);z-index:2147482000;pointer-events:none;display:flex;gap:14px;white-space:nowrap;padding:6px 14px;border-radius:20px;background:#0c1118d9;color:#f2f5f8;font:600 12px system-ui,sans-serif;opacity:0;transition:opacity .5s}
+.mt-aide.mt-vu{opacity:1}
+.mt-b{display:inline-block;min-width:19px;height:19px;line-height:19px;margin-right:5px;padding:0 3px;border-radius:10px;text-align:center;background:#57606c;color:#fff;font-size:11px;box-sizing:border-box}
+.mt-b-A{background:#2f8f3e}.mt-b-B{background:#c23a34}.mt-b-X{background:#2b6fc4}.mt-b-Y{background:#e0b41e;color:#231b00}

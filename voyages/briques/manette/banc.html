@@ -1,0 +1,65 @@
+<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
+<title>Banc de la manette</title>
+<link rel="stylesheet" href="../menu/menu.css"><link rel="stylesheet" href="manette.css">
+<style>html,body{margin:0;height:100%;overflow:hidden;background:#d9c7a4}canvas{position:fixed;inset:0;width:100%;height:100%;touch-action:none}</style></head><body>
+<canvas id="toile"></canvas>
+<script src="../menu/mn-icones.js"></script><script src="../menu/menu.js"></script><script src="manette.js"></script><script src="virtuelle.js"></script>
+<script>
+/* atelier factice : douze petites pièces sur une table, en 3D simple sur un canevas 2D */
+'use strict';
+const c = document.getElementById('toile'), x = c.getContext('2d');
+const cam = { az: 0.35, el: 0.72, d: 17 };
+const COUL = ['#d9483b', '#3f8fd8', '#77c857', '#f2a03c', '#b877d9', '#33a6a0'];
+let pieces = [], choix = null, histo = [], n = 0, aimant = false;
+for (let i = 0; i < 12; i++) pieces.push({ id: 'p' + (++n), nom: 'Cube ' + n, x: (i % 4) * 2 - 3, y: 0, z: Math.floor(i / 4) * 2 - 2, ry: 0, t: 0.8, c: COUL[i % 6] });
+const P = () => pieces.find((p) => p.id === choix);
+const noter = () => { histo.push(JSON.stringify(pieces)); if (histo.length > 60) histo.shift(); };
+function projeter(px, py, pz) {
+  const ca = Math.cos(cam.az), sa = Math.sin(cam.az), ce = Math.cos(cam.el), se = Math.sin(cam.el);
+  const u = px * ca - pz * sa, w = px * sa + pz * ca, v = py * ce - w * se, prof = cam.d - (w * ce + py * se);
+  const f = Math.min(innerWidth, innerHeight * 1.6) * 1.05 / prof;
+  return [innerWidth / 2 + u * f, innerHeight / 2 - v * f, prof];
+}
+const face = (L, coul, ombre) => { x.beginPath(); L.forEach((q, i) => { const p = projeter(...q); i ? x.lineTo(p[0], p[1]) : x.moveTo(p[0], p[1]); }); x.closePath(); x.fillStyle = coul; x.fill(); if (ombre) { x.fillStyle = 'rgba(0,0,0,' + ombre + ')'; x.fill(); } x.stroke(); };
+function dessiner() {
+  const r = devicePixelRatio || 1; if (c.width !== innerWidth * r) { c.width = innerWidth * r; c.height = innerHeight * r; }
+  x.setTransform(r, 0, 0, r, 0, 0); x.clearRect(0, 0, innerWidth, innerHeight); x.strokeStyle = '#3a2a1a88'; x.lineWidth = 1;
+  face([[-6, 0, -4], [6, 0, -4], [6, 0, 4], [-6, 0, 4]], '#b98a58');
+  for (const p of pieces.slice().sort((a, b) => projeter(b.x, b.y, b.z)[2] - projeter(a.x, a.y, a.z)[2])) {
+    const h = p.t / 2, a = p.ry * Math.PI / 180, q = [[-h, -h], [h, -h], [h, h], [-h, h]].map(([i, k]) => [p.x + i * Math.cos(a) + k * Math.sin(a), p.z - i * Math.sin(a) + k * Math.cos(a)]);
+    for (let i = 0; i < 4; i++) { const A = q[i], B = q[(i + 1) % 4], mx = (A[0] + B[0]) / 2 - p.x, mz = (A[1] + B[1]) / 2 - p.z; if (mx * Math.sin(cam.az) + mz * Math.cos(cam.az) > 0) face([[A[0], p.y, A[1]], [B[0], p.y, B[1]], [B[0], p.y + p.t, B[1]], [A[0], p.y + p.t, A[1]]], p.c, i % 2 ? 0.3 : 0.16); }
+    x.lineWidth = p.id === choix ? 3 : 1; x.strokeStyle = p.id === choix ? '#fff' : '#3a2a1a88';
+    face(q.map(([i, k]) => [i, p.y + p.t, k]), p.c); x.lineWidth = 1; x.strokeStyle = '#3a2a1a88';
+  }
+  requestAnimationFrame(dessiner);
+}
+const trouver = (px, py) => pieces.filter((p) => { const q = projeter(p.x, p.y + p.t / 2, p.z); return Math.hypot(q[0] - px, q[1] - py) < 36; }).sort((a, b) => projeter(a.x, a.y, a.z)[2] - projeter(b.x, b.y, b.z)[2])[0];
+let dep = null;
+c.addEventListener('pointerdown', (e) => { dep = { x: e.clientX, y: e.clientY, bouge: false, vue: e.button === 2 }; try { c.setPointerCapture(e.pointerId); } catch (_) {} });
+c.addEventListener('pointermove', (e) => { if (!dep) return; const dx = e.clientX - dep.x, dy = e.clientY - dep.y; if (dep.vue || Math.hypot(dx, dy) > 8) dep.bouge = true; if (dep.bouge) { cam.az -= dx * 0.008; cam.el = Math.max(0.2, Math.min(1.45, cam.el + dy * 0.006)); dep.x = e.clientX; dep.y = e.clientY; } });
+c.addEventListener('pointerup', (e) => { if (dep && !dep.bouge) { const p = trouver(e.clientX, e.clientY); choix = p ? p.id : null; MANETTE.rafraichir(); } dep = null; });
+c.addEventListener('wheel', (e) => { cam.d = Math.max(9, Math.min(30, cam.d * Math.exp(e.deltaY * 0.001))); });
+c.addEventListener('contextmenu', (e) => e.preventDefault());
+let dernierGeste = 0;
+MANETTE.atelier({
+  id: 'banc', nom: 'Banc', actif: () => true, choisie: () => { const p = P(); return p ? { id: p.id, nom: p.nom, x: p.x, y: p.y, z: p.z } : null; },
+  axes: { gd: true, prof: true, hb: true, rot: 'y', taille: [0.4, 1.6] }, pas: { move: 0.5, fin: 0.1, rot: 15, taille: 0.1 }, vitesse: 3,
+  bouger: (o) => {
+    const p = P(); if (!p) return false;
+    const nx = p.x + (o.dx || 0), nz = p.z + (o.dz || 0); if (Math.abs(nx) > 6 || Math.abs(nz) > 4) return false;
+    if (performance.now() - dernierGeste > 400) noter(); dernierGeste = performance.now();
+    p.x = nx; p.z = nz; p.y = Math.max(0, p.y + (o.dy || 0)); p.ry = (p.ry + (o.dry || 0) + 360) % 360; p.t = Math.max(0.4, Math.min(1.6, p.t + (o.taille || 0)));
+    return true;
+  },
+  repere: () => ({ droite: [Math.cos(cam.az), -Math.sin(cam.az)], fond: [-Math.sin(cam.az), -Math.cos(cam.az)] }),
+  projeter: (a, b, d) => projeter(a, b, d),
+  valider: () => { choix = null; }, annuler: () => { if (histo.length) pieces = JSON.parse(histo.pop()); },
+  copier: () => { const p = P(); if (!p) return; noter(); const q = Object.assign({}, p, { id: 'p' + (++n), x: p.x + 1 }); pieces.push(q); choix = q.id; },
+  jeter: () => { noter(); pieces = pieces.filter((p) => p.id !== choix); choix = null; }, poser: () => { const p = P(); if (p) { noter(); p.y = 0; } },
+  cadrer: () => { cam.d = 11; }, voisine: (s) => { const i = pieces.findIndex((p) => p.id === choix); choix = pieces[(i + s + pieces.length) % pieces.length].id; },
+  aimant: { lire: () => aimant, ecrire: (v) => { aimant = v; } }
+});
+window.BANC = { choisir: (id) => { choix = id; MANETTE.rafraichir(); }, piece: () => P(), pieces: () => pieces, ecran: (p) => projeter(p.x, p.y + p.t, p.z), cam };
+MENU.creer({ module: 'banc', nom: 'Banc de la manette', peau: { matiere: 'bois' }, vue: { recentrer: () => { cam.az = 0.35; cam.el = 0.72; cam.d = 17; } }, bas: () => [{ id: 'semer', nom: 'Mélanger', icone: 'plus', type: 'action', faire: () => { noter(); for (const p of pieces) p.ry = Math.random() * 90; } }] });
+dessiner();
+</script></body></html>

@@ -301,6 +301,39 @@ public class MainActivity extends Activity {
         } catch (Exception e) { quitter(); }
     }
 
+    /* La manette (briques/manette) : Android la voit, la page pas toujours, et B vaudrait « retour ». On garde donc ses
+       touches et ses axes pour nous, et la page reçoit l'état complet, dans l'ordre « standard » du navigateur. */
+    private final float[] boutons = new float[16], axes = new float[4];
+    private static final int[] TOUCHES = { 96, 97, 99, 100, 102, 103, 104, 105, 109, 108, 106, 107, 19, 20, 21, 22 };
+
+    @Override
+    public boolean dispatchKeyEvent(android.view.KeyEvent e) {
+        if ((e.getSource() & 0x00000401) == 0x00000401 || (e.getSource() & 0x01000010) == 0x01000010)   // manette ou manche
+            for (int i = 0; i < TOUCHES.length; i++) if (TOUCHES[i] == e.getKeyCode()) {
+                float v = e.getAction() == android.view.KeyEvent.ACTION_UP ? 0 : 1;
+                if (boutons[i] != v) { boutons[i] = v; direManette(); }
+                return true;
+            }
+        return super.dispatchKeyEvent(e);
+    }
+
+    @Override
+    public boolean dispatchGenericMotionEvent(android.view.MotionEvent e) {
+        if ((e.getSource() & 0x01000010) != 0x01000010 || e.getAction() != android.view.MotionEvent.ACTION_MOVE) return super.dispatchGenericMotionEvent(e);
+        axes[0] = e.getAxisValue(0); axes[1] = e.getAxisValue(1); axes[2] = e.getAxisValue(11); axes[3] = e.getAxisValue(14);   // X, Y, Z, RZ
+        float x = e.getAxisValue(15), y = e.getAxisValue(16);                                   // la croix (HAT_X, HAT_Y)
+        boutons[6] = Math.max(e.getAxisValue(17), e.getAxisValue(23)); boutons[7] = Math.max(e.getAxisValue(18), e.getAxisValue(22)); // gâchettes
+        boutons[12] = y < -0.5f ? 1 : 0; boutons[13] = y > 0.5f ? 1 : 0; boutons[14] = x < -0.5f ? 1 : 0; boutons[15] = x > 0.5f ? 1 : 0;
+        direManette();
+        return true;
+    }
+
+    private void direManette() {
+        if (web == null) return;
+        String js = "window.MANETTE&&MANETTE.natif&&MANETTE.natif({b:" + java.util.Arrays.toString(boutons) + ",a:" + java.util.Arrays.toString(axes) + "})";
+        try { web.getClass().getMethod("evaluateJavascript", String.class, ValueCallback.class).invoke(web, js, null); } catch (Exception x) { /* trop ancien */ }
+    }
+
     private void quitter() { finish(); }
 
     @Override

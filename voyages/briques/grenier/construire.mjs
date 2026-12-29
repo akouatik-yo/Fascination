@@ -16,7 +16,7 @@ const la = fs.readdirSync(ICI).filter((f) => /^gr-.*\.js$/.test(f)).sort();
 const nommes = new Set(ORDRE.map((n) => n + '.js'));
 const miens = ORDRE.flatMap((n) => n === '*' ? la.filter((f) => !nommes.has(f) && !f.startsWith('gr-decor-')) : n === 'gr-decor-*' ? la.filter((f) => f.startsWith('gr-decor-')) : la.includes(n + '.js') ? [n + '.js'] : []);
 /* ce que nos fichiers réclament ailleurs dans l'application */
-const EXTERNES = ['../refuge/vendor/three.min.js', '../qualite/qualite.js', '../socle/veille.js', '../socle/retour.js', '../socle/exporter.js', '../menu/mn-icones.js', '../menu/menu.js', '../menu/mn-plan.js', '../menu/plan/grenier.js'];
+const EXTERNES = ['../refuge/vendor/three.min.js', '../qualite/qualite.js', '../socle/veille.js', '../socle/retour.js', '../socle/exporter.js', '../menu/mn-icones.js', '../menu/menu.js', '../menu/mn-plan.js', '../manette/manette.js', '../manette/virtuelle.js', '../menu/plan/grenier.js'];
 if (miens.some((f) => /\bRAPIER\b/.test(lire(f)))) EXTERNES.push('../fracas/vendor/rapier3d.js');
 if (miens.includes('gr-sons.js')) EXTERNES.push('../son/moteur-son.js');
 const scripts = [...EXTERNES, ...miens];
@@ -36,7 +36,7 @@ const BALISES = /<!-- scripts : debut -->[\s\S]*<!-- scripts : fin -->/;
 const page = lire('index.html');
 const avec = (contenu) => page.replace(BALISES, () => '<!-- scripts : debut -->\n' + contenu + '\n<!-- scripts : fin -->');
 fs.writeFileSync(chemin('index.html'), avec(scripts.map((f) => `<script src="${f}"></script>`).join('\n')));
-const styles = ['../menu/menu.css', '../menu/mn-plan.css'].map(lire).join('\n');
+const styles = ['../menu/menu.css', '../menu/mn-plan.css', '../manette/manette.css'].map(lire).join('\n');
 const seul = avec(scripts.map((f) => '<script>\n' + lire(f).replace(/<\/script/gi, '<\\/script') + '\n</script>').join('\n'));
 fs.writeFileSync(chemin('grenier-autonome.html'), seul.replace(/<link rel="stylesheet"[^>]*>\n?/g, '').replace('</head>', () => '<style>' + styles + '</style>\n</head>'));
 try { execFileSync('node', [chemin('../attente/autonomes.mjs'), 'grenier'], { stdio: 'inherit' }); } catch (e) { console.warn('écran d’attente non posé : ' + e.message); }

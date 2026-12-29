@@ -124,3 +124,29 @@ Téléphone couché (`max-height:480px`, paysage) : carnet sur un écran (liste 
 
 ## 28/12 : définition relevée
 Feuille sur tablette : 1,3 Mpx au lieu de 0,92 (1181 → 1458 px). À mesurer.
+
+## Menus communs (`aq-menu.js`, `aq-menu.css`)
+
+On arrive sur la feuille blanche, pinceau chargé. Exception gardée : la palette (`#boite`), ouverte par « Palette » dans la rangée du bas. La couverture, la barre du haut et l'atelier sont dans des coulisses cachées, actionnées par le menu.
+
+| Ancien | Nouveau |
+|---|---|
+| Couverture, carnet, listes de pages, « Contempler en boucle », chutes | Plan (32 lieux) |
+| Boîte (couleurs, pinceaux, outils, mélanges, dosage, rincer) | bas « Palette » (rincer aussi : « Eau claire ») |
+| Annuler, Pause, Sécher | bas « Annuler », « Sécher » ; haut : pause |
+| Pente | bas « Pente » |
+| Papier | bas « Feuille neuve » ; Réglages |
+| Bandeau du peintre (attend, à moi, protéger) | bas, sur une page peinte |
+| Flèches de page | haut : précédent, suivant |
+| Prisme (panneau) | gauche « Lumière » ; bas « Pupitre », « Couleur », « Effets » ; haut : vitesse |
+| Carnet des possibles (A / B) | gauche « A / B » ; en comparaison, bas |
+| Mon tableau | gauche « Mon tableau » |
+| Guide, essais guidés | gauche « Guide » (onglet « Défis ») |
+| Finesse, humecter les godets, notes | gauche « Expert » |
+| .aqm, PNG, pages terminées | « Garder » |
+| Image avec effets, PNG | haut : photo ; « Garder » |
+| Son, plein écran, recentrer, cacher | haut |
+| Décaler la pointe, le peintre parle, la rivière | Réglages |
+| Boîte à droite (gaucher) | Général : main |
+
+Pas de « refaire » : le moteur n'en a pas. Manette : stick gauche et A peignent (doigt de la brique, sans décalage de pointe), RT donne la pression, LB / RB changent de couleur.

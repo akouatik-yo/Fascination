@@ -53,7 +53,7 @@ cleanupUI();$('namework').textContent=CARNET_WORKS[id]?.name||'';
  if(state.pigId<0)selectPig(0);CARNET.active=id;CARNET.protect=true;CARNET.zones=[];CARNET.contemplation=loop;state.study=s;s.log=[];s.name=CARNET_WORKS[id].name;s.resume??=answer;s.progress??=()=>s.done?1:Math.min(1,(s.t||0)/(id.startsWith('p')?210:68));s.start?.();cClose();cStatus('<b>'+s.name+'</b>');$('c-decisions').textContent='Touche le papier pour interrompre le peintre.';updateCarnetUI();refreshUI();Ambience.start(id);captionShow(s.caption||s.name,3300)}
  motifRef(id)
  if(navigator.wakeLock)navigator.wakeLock.request('screen').then(x=>wakeLock=x).catch(()=>{})
- hideLater=setTimeout(()=>{if(!touched&&!state.study?.paused)$('btn-hide').click()},3200)
+ 
 }
 let pendingPage,autoClock,task=null,drawerKey='',readyUI=false
 const findAll=x=>Array.from(document.querySelectorAll(x))
@@ -255,7 +255,6 @@ function front(){
  $('btn-hide').addEventListener('click',()=>{$('c-panel').classList.remove('show');$('psy-close').click()})
  $('btn-carnet').onclick=()=>clearTimeout(hideLater)
  document.addEventListener('pointerdown',()=>clearTimeout(hideLater),true)
- startCountdown()
 }
 
 // ---------- le peintre qui parle (toutes les pages, discret, désactivable dans Atelier → Confort) ----------

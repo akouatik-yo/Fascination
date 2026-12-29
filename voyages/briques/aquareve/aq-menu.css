@@ -1,0 +1,46 @@
+/* Aquarêve avec les menus communs : la palette et les informations du module s'écartent des menus (--mn-*) et des deux ronds. */
+:root{--aq-g:max(var(--mn-gauche,0px) + 8px,66px);--aq-d:max(var(--mn-droite,0px) + 8px,8px);--aq-b:max(var(--mn-bas,0px) + 8px,8px)}
+body:not(.aq-pal) #ui #boite,body.mt-open #ui #boite,#c-compare-ui.show~#ui #boite{display:none}
+#ui #boite{left:var(--aq-g)!important;right:var(--aq-d)!important;bottom:var(--aq-b)!important;top:auto!important;transform:none!important;width:auto!important;max-width:820px!important;margin:0 auto!important}
+#ui #drawer{max-height:calc(100dvh - var(--mn-haut,0px) - var(--mn-bas,0px) - 180px);min-height:90px}
+#shrink{display:none!important}
+#aq-pal-x{min-width:44px;min-height:43px;font-size:24px;border-radius:12px;margin-left:auto}
+body.lefty{--aq-g:max(var(--mn-gauche,0px) + 8px,8px);--aq-d:max(var(--mn-droite,0px) + 8px,66px)}
+body:not(.aq-pente) #ui #tilt{display:none}
+#ui #tilt{right:var(--aq-d)!important;left:auto!important;top:46%!important}
+body.lefty #ui #tilt{left:var(--aq-g)!important;right:auto!important}
+#ui #slope{display:none}
+#ui #c-banner{top:calc(max(var(--mn-haut,0px),8px) + 4px)!important;left:50%;max-width:calc(100vw - 150px)}
+#c-banner .c-act,#c-banner .jump{display:none!important}
+#ui #caption,body.carnet-live #ui #caption{top:calc(max(var(--mn-haut,0px),8px) + 58px)}
+#ui #mission{top:calc(max(var(--mn-haut,0px),8px) + 4px);width:min(560px,calc(100vw - var(--aq-d) - 90px))}
+#ui #parole,body.hide-ui #ui #parole{bottom:var(--aq-b);max-width:min(560px,calc(100vw - 150px))}
+body.aq-pal #ui #parole{display:none}
+#motif-ref{left:var(--aq-g)!important;top:calc(max(var(--mn-haut,0px),8px) + 8px)!important}
+#toast{bottom:calc(var(--aq-b) + 8px)!important}
+body.aq-pal #toast:not(:has(#toast-ok:not([hidden]))){bottom:auto!important;top:calc(max(var(--mn-haut,0px),8px) + 56px)}
+body.aq-cache #ui,body.aq-cache #toast,body.aq-cache #c-compare-ui{visibility:hidden}
+#mon-tableau{left:var(--aq-g);right:var(--aq-d);bottom:var(--mn-bas,0px);height:min(52dvh,440px,calc(100dvh - var(--mn-haut,0px) - var(--mn-bas,0px) - 8px))}
+#mon-tableau header button{display:none}
+#c-compare-ui{display:none!important}
+#chutes-bg{padding:max(var(--mn-haut,0px),62px) var(--aq-d) var(--aq-b) var(--aq-g)}
+#chutes-bg .chutes{max-height:100%}
+#chutes-close{display:none}
+/* « Lumière » et « Deux versions » dans une feuille des menus */
+.mn-feuille #psy-panel,.mn-feuille #c-panel{position:static!important;display:block!important;width:auto!important;max-width:none!important;max-height:none!important;overflow:visible!important;background:none!important;border:0!important;box-shadow:none!important;padding:0!important;opacity:1!important;pointer-events:auto!important;animation:none!important;color:inherit}
+.mn-feuille #psy-panel .psy-tete,.mn-feuille #psy-close,.mn-feuille #c-close-panel,.mn-feuille #c-panel h3{display:none!important}
+.mn-feuille #psy-panel .pgroup,.mn-feuille #c-panel .crow{display:grid;grid-template-columns:repeat(2,1fr);gap:7px;margin:6px 0}
+.mn-feuille #psy-panel .pbtn,.mn-feuille #c-panel .cbtn{min-height:44px;height:auto;font-size:14px}
+.mn-feuille #psy-panel .plabel{min-height:44px;font-size:14px}
+/* tiroir de la palette ouvert : le ruban lui laisse sa place (les godets restent) */
+body:has(#drawer:not([hidden])) #ui #ribbon{display:none}
+body.aq-pente #ui #tilt{visibility:visible!important;padding:7px 9px;border-radius:18px;background:#fffaf0fa;border:1px solid #87684345}
+body.aq-pente #ui #tilt>#tilt-disc{display:block!important}
+body.aq-pente #ui #tilt>.tilt-btns{display:grid!important}
+body:has(#drawer:not([hidden])) #ui #drawer{max-height:calc(100dvh - max(var(--mn-haut,0px),8px) - var(--mn-bas,0px) - 95px);min-height:130px}
+body:has(#drawer:not([hidden])) #ui #caption{visibility:hidden}
+body.aq-pente #ui #tilt{top:calc(max(var(--mn-haut,0px),8px) + 62px)!important;transform:none!important}
+/* les chutes tiennent entre les menus, même en paysage bas */
+#chutes-bg .chutes{padding:8px 10px;gap:5px}
+#chutes-bg #chutes-canvas{aspect-ratio:auto;height:calc(100dvh - 272px);min-height:100px;max-height:54vh}
+@media (max-height:500px){#chutes-bg .chutes-head,#chutes-bg #chutes-hint{display:none}#chutes-bg .chutes-foot{flex-wrap:nowrap;gap:6px;overflow-x:auto}#chutes-bg .chutes-foot .sl{min-width:110px}}

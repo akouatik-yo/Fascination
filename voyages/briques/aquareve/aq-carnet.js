@@ -52,7 +52,7 @@ function pausePainter(v){
   const P = state.study;
   if(!P || !P.active) return;
   P.paused = (v === undefined) ? !P.paused : v;
-  if(!P.paused){fold();cStatus('Le peintre reprend');applyShield();P.resume?.();hideLater=setTimeout(()=>{if(!P.paused)$("btn-hide").click()},4400)}else CARNET.contemplation=false; if(P.paused) cSay('Je m’arrête un instant ; l’eau continue son chemin.');
+  if(!P.paused){fold();cStatus('Le peintre reprend');applyShield();P.resume?.();}else CARNET.contemplation=false; if(P.paused) cSay('Je m’arrête un instant ; l’eau continue son chemin.');
   else cSay('Je reprends, en tenant compte de ce que tu as posé.');
   updateCarnetUI();
 }

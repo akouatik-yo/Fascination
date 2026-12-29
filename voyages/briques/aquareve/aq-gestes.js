@@ -9,7 +9,7 @@ const pointers = new Map();
 let mode = 'idle', pid = null, swallowPid = null, deferT = null, deferOrigin = null;
 let cur = null, nav = { dist: 0, mid: null }, panPt = null;
 const fx = new OneEuro(2.0, 0.02, 1.0), fy = new OneEuro(2.0, 0.02, 1.0);
-function liftPx(type){ return state.offsetOn && type === 'touch' ? 42 : 0; }
+function liftPx(type){ return state.offsetOn && type === 'touch' && !document.documentElement.classList.contains('mt-manette') ? 42 : 0; }
 function brushRadiusCells(kind, press){
   const r = (7 + 22 * state.size) * cellRef();
   if(kind === 1) return r * 0.80 * (0.16 + 0.84 * press);
@@ -83,7 +83,7 @@ function advanceStroke(x, y, tMs, pressure){
   const longD = Math.max(engine.simW, engine.simH);
   const speedNorm = clamp((len / dt) / (longD * 1.08), 0, 1.7);
   const velPress = clamp(1 - Math.pow(Math.min(speedNorm, 1.7) * 0.72, 0.85), 0.12, 1);
-  const target = cur.hasPen ? 0.72 * clamp(pressure || 0.5, 0.05, 1) + 0.28 * velPress : velPress;
+  const target = window.AQ_PRESSION > 0.12 ? window.AQ_PRESSION : cur.hasPen ? 0.72 * clamp(pressure || 0.5, 0.05, 1) + 0.28 * velPress : velPress;
   cur.press += (target - cur.press) * (1 - Math.exp(-dt * 16));
   const nl = len || 1; cur.dirX += (dx / nl - cur.dirX) * 0.4; cur.dirY += (dy / nl - cur.dirY) * 0.4;
   const dl = Math.hypot(cur.dirX, cur.dirY) || 1; cur.dirX /= dl; cur.dirY /= dl;

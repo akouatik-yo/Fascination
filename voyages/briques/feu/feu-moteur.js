@@ -36,11 +36,11 @@
     foyer: { g: 0, sc: 1.18, temps: 1, buoy: 1.7, turb: 0.62, conv: 0.8, suie: 1.1, brule: 1.5, tenue: 0.45, fuite: 0.03, trainee: 0.5 },
     front: { g: 1, sc: 1, temps: 1, buoy: 1.2, turb: 0.5, conv: 0.45, suie: 0.55, brule: 1, tenue: 0.9, fuite: 0, trainee: 0.35 },
     boule: { g: 2, sc: 1, temps: 1, buoy: 1.5, turb: 0.5, conv: 0.9, suie: 0.7, brule: 1, tenue: 0.9, fuite: 0, trainee: 0.35 },
-    atelier: { g: 3, sc: 1.1, temps: 0.9, buoy: 1.9, turb: 0.6, conv: 0.6, suie: 1, brule: 1.3, tenue: 0.22, fuite: 0.05, trainee: 0.4, sol: 0.8, metres: 5 },
-    epreuves: { g: 3, sc: 1.1, temps: 0.9, buoy: 1.9, turb: 0.6, conv: 0.6, suie: 1, brule: 1.3, tenue: 0.22, fuite: 0.05, trainee: 0.4, sol: 0.8, metres: 5 },
-    geant: { g: 3, sc: 1.15, temps: 0.55, fin: 1.7, eclat: 0.4, voile: 0.9, buoy: 1.7, turb: 1.05, conv: 0.55, suie: 1.1, brule: 1.3, tenue: 0.16, fuite: 0.03, trainee: 0.35, sol: 0.86, metres: 34 },
+    atelier: { g: 3, sc: 1.1, temps: 0.9, buoy: 1.9, turb: 0.6, conv: 0.48, suie: 1, brule: 1.3, tenue: 0.22, fuite: 0.09, trainee: 0.4, sol: 0.8, metres: 5 },
+    epreuves: { g: 3, sc: 1.1, temps: 0.9, buoy: 1.9, turb: 0.6, conv: 0.48, suie: 1, brule: 1.3, tenue: 0.22, fuite: 0.09, trainee: 0.4, sol: 0.8, metres: 5 },
+    geant: { g: 3, sc: 1.15, temps: 0.55, fin: 1.7, eclat: 0.36, voile: 1, buoy: 1.35, turb: 1.1, conv: 1.05, suie: 1.1, brule: 1.3, tenue: 0.16, fuite: 0.16, trainee: 0.8, sol: 0.86, metres: 34 },
   };
-  const MAXEM = 600, PAS_EM = 24, MAXGERBE = 14, MAXMUR = 400, LX = 96, LY = 54, VMAX = 2400;
+  const MAXEM = 1000, PAS_EM = 24, MAXGERBE = 14, MAXMUR = 400, LX = 96, LY = 54, VMAX = 2400;
   const OUTILS = ['souffle', 'eau', 'essence', 'petard', 'sels', 'lycopode', 'comete', 'buches'];
   const SORTE = { souffle: 1, eau: 2, essence: 3, petard: 4, sels: 5, lycopode: 6, comete: 7 };
   const MAXI = 8, MAXE = 12;
@@ -414,7 +414,7 @@
     const SC = () => GENRES[cfg.scene];
     let VF = 0, noir = 0.25, debord = 0, tir = 1, nEm = 0, nMur = 0, litT = -1;   // temps du fluide, suie du linteau, débordement de la fumée, tirage du conduit
     const EM = new Float32Array(MAXEM * PAS_EM), EMI = new Float32Array(MAXEM * 4), MU = new Float32Array(MAXMUR * 8), listesEm = new Map(), listesMur = new Map(), listesIm = new Map(), bouffees = [], eclairs = [], IMG = new Map(), DEC = {}, ecoute = {};
-    let murSale = true;
+    let murSale = true, therm = 0;
     const dire = (k, ...a) => { const l = ecoute[k]; if (l) for (const f of l.slice()) { try { f(...a); } catch (e) { console.warn('feu, ' + k + ' : ' + (e && e.stack || e)); } } };
     let sInt = cfg.int, sDraft = cfg.draft, crackT = 0, micLvl = 0, micro = null;
 
@@ -489,7 +489,7 @@
       cfg.scene = SCENES.includes(id) ? id : 'foyer';
       gen++;
       proj = []; effets = []; imps = []; bursts = []; rev = []; drag = null; aim = null; blow = null; selId = -1;
-      E = []; VT = 0; VF = 0; lastAdd = 0; bouffees.length = eclairs.length = 0; listesEm.clear(); listesMur.clear(); listesIm.clear(); murSale = true; debord = 0; noir = 0.25; lull = lullT = 1; nextLull = 6.5;
+      E = []; VT = 0; VF = 0; lastAdd = 0; bouffees.length = eclairs.length = 0; listesEm.clear(); listesMur.clear(); listesIm.clear(); murSale = true; therm = 0; debord = 0; noir = 0.25; lull = lullT = 1; nextLull = 6.5;
       if (cfg.tool === 'buches' && cfg.scene !== 'foyer') cfg.tool = 'souffle';
       layout();
       if (cfg.scene === 'foyer') logsDeDepart();
@@ -681,7 +681,7 @@
           if (!!s.dessus !== devant) continue; const t = textureDe(s.image); if (!t) continue;
           const a = s.angle || 0, uv = s.uv || [0, 0, 1, 1], c = s.teinte;
           pg.spr.use().t('uT', t).f('uRes', W, H).f('uXY', s.x, s.y, s.w, s.h).f('uUV', s.miroir ? uv[2] : uv[0], uv[1], s.miroir ? uv[0] : uv[2], uv[3]).f('uCS', Math.cos(a), Math.sin(a))
-            .f('uK', s.consume || 0, s.noirci || 0, s.fonte || 0, s.braise || 0).f('uK2', s.graine || 0, s.devant == null ? 0.35 : s.devant, s.opacite == null ? 1 : s.opacite, s.gonfle || 0).f('uTeinte', c ? c[0] : 1, c ? c[1] : 1, c ? c[2] : 1, VT % 500);
+            .f('uK', s.consume || 0, s.noirci || 0, s.fonte || 0, s.braise || 0).f('uK2', s.graine || 0, s.devant == null ? 0.35 : s.devant, s.opacite == null ? 1 : s.opacite, s.gonfle || 0).f('uTeinte', c ? c[0] : 1, c ? c[1] : 1, c ? c[2] : 1, VT % 500).f('uTherm', therm);
           gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
         }
       };
@@ -1123,10 +1123,10 @@
         K.run(pg.up, R.Up[i]); small = R.Up[i];
       }
       const Dc = DEC[cfg.scene] || {}, amb = sc === 3 ? (Dc.ambiance == null ? 0.6 : Dc.ambiance) : 0.09, ac = Dc.couleurAmbiante || (sc === 3 ? [0.62, 0.74, 1] : [1, 0.92, 0.85]);
-      domDe(pg.fum.use()).t('uS', R.S.r).t('uF', R.F.r).t('uLt', R.Up[2]).t('uHt', R.ht).t('uVel', R.vel.r).f('uCell', R.GVW / lay.dom.w, R.GVH / lay.dom.h).f('uEch', 800 / U).f('uRes', W, H).f('uGS', R.GSW, R.GSH).f('uTime', VF)
+      domDe(pg.comp.use()); domDe(pg.fum.use()).t('uS', R.S.r).t('uF', R.F.r).t('uLt', R.Up[2]).t('uHt', R.ht).t('uVel', R.vel.r).f('uCell', R.GVW / lay.dom.w, R.GVH / lay.dom.h).f('uEch', 800 / U).f('uRes', W, H).f('uGS', R.GSW, R.GSH).f('uTime', VF)
         .f('uSmoke', cfg.smoke ? 0.65 : 0).f('uLint', lint()).f('uDebord', debord).f('uClair', 1.1).f('uAmbF', ac[0] * (sc === 3 ? amb * 0.3 : 0.02), ac[1] * (sc === 3 ? amb * 0.3 : 0.02), ac[2] * (sc === 3 ? amb * 0.3 : 0.02)).i('uScene', sc);
       K.run(pg.fum, R.Fu);
-      uSolDe(pg.comp.use()).t('uBg', R.bg).t('uHt', R.ht).t('uBark', R.bk).f('uBarkOn', R.bkOn).f('uFond', sc === 1 ? R.fond : 0).t('uFu', R.Fu).t('uLo', R.Up[3]).t('uO0', R.oOn ? R.O0 : R.bg).t('uO1', O1).f('uOOn', R.oOn)
+      uSolDe(pg.comp.use()).t('uBg', R.bg).t('uHt', R.ht).t('uBark', R.bk).f('uBarkOn', R.bkOn).f('uFond', sc === 1 ? R.fond : 0).t('uFu', R.Fu).t('uS', R.S.r).f('uTherm', therm).f('uGain', Dc.clarte || 1).t('uLo', R.Up[3]).t('uO0', R.oOn ? R.O0 : R.bg).t('uO1', O1).f('uOOn', R.oOn)
         .f('uTon', fin).f('uNoir', noir).f('uLint', lint()).f('uPiece', W < H ? 9 : 6).f('uSolY', lay.sol).f('uAtre', lay.ox || 0, lay.oy || 0, (lay.ox || 0) + (lay.ow || 1), lay.yF || 1).f('uBed', lay.bed ? lay.bed.x : 0, lay.bed ? lay.bed.y : 0, lay.bed ? lay.bed.w : 0, lay.bed ? lay.bed.h : 1).t('uE', R.E).t('uBl', R.Up[0]).t('uLt', R.Up[2])
         .f('uRes', W, H).f('uHtx', 1.5 / R.cw, 1.5 / R.ch).f('uTime', VF).f('uAmb', amb).f('uAmbCol', ac[0], ac[1], ac[2])
         .f('uBloom', (sc === 0 ? 0.27 : 0.42) * cfg.glow).f('uExpo', sc === 0 ? 1.15 : sc === 1 ? 1.25 : sc === 3 ? 1.15 : 1.05).f('uDecor', dec).f('uVig', sc === 0 ? 0.5 : 0.25).f('uRelief', 5)
@@ -1134,7 +1134,7 @@
         .i('uN', sc === 0 ? E.length : 0).v4('uEA', uEA).v4('uEB', uEB).v4('uEG', uEG).v4('uEC', uEC);
       K.run(pg.comp, null);
       // second tracé des étincelles, net, à pleine définition (le premier nourrit le halo)
-      if (cfg.sparks) etincelles(null, 0.85, 0.95, 0.025, true);
+      if (cfg.sparks && !therm) etincelles(null, 0.85, 0.95, 0.025, true);
     }
 
     /* ───────── l'interface tracée par-dessus : visée, projectiles, mèches, souffle ───────── */
@@ -1428,7 +1428,7 @@
       aImage: (nom) => IMG.has(nom),
       decor(scene, d) { DEC[scene] = Object.assign(DEC[scene] || {}, d); if (scene === cfg.scene && R) { layout(); fluide(R); peindre(); } },
       eclats: (x, y, n, vitesse, dx, dy, ouverture, teinte, vie) => addBurst(x, y, n, vitesse, dx, dy, ouverture == null ? 1 : ouverture, teinte || null, vie),
-      eclair: eclairer,
+      eclair: eclairer, sonner: (n, a, b) => sonne(n, a, b), thermique(v) { therm = v ? 1 : 0; },
       sur(quoi, f) { (ecoute[quoi] = ecoute[quoi] || []).push(f); return () => { const l = ecoute[quoi], i = l.indexOf(f); if (i >= 0) l.splice(i, 1); }; },
       lire, temperature: (x, y) => lire(x, y).celsius,
       avancer(s, h) { if (!R) return; h = h || 1 / 30; for (let t = 0; t < s - 1e-6; t += h) { monde(h); pack(); step(h); } relire(true); rendu(); },

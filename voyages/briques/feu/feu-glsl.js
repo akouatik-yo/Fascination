@@ -470,7 +470,7 @@ void main(){
         float a = h4 * 6.2831853;
         pos = uBA[i].xy + vec2(cos(a), sin(a)) * h2 * 6.;
         vel = (vec2(cos(a), sin(a)) * uBB[i].z + dir * .85) * sp;
-        tint = uBC[i]; hot = 1. + .25 * h2; lifeK = uBB[i].w; born = true;
+        tint = uBC[i]; hot = .84 + .22 * h2; lifeK = uBB[i].w; born = true;
       }
       acc += pr;
     }
@@ -685,7 +685,7 @@ void main(){
     }
     e = e * (1. - bois * mix(.62, 1., smoothstep(2., .2, dot(e, vec3(.33))))) + br;
   }
-  if (uOOn > .5){ vec4 k = texture(uO1, vUv); e *= 1. - k.a; if (k.z > .004) e += bb(.32 + .62 * k.z) * k.z * (.5 + 1.9 * k.z); }
+  if (uOOn > .5){ vec4 k = texture(uO1, vUv); e *= 1. - k.a; if (k.z > .004) e += bb(.32 + .62 * k.z) * k.z * (.9 + 3.4 * k.z); }
   if (uScene == 0) e *= texture(uHt, vUv).g;   // la flamme est derrière le plan du manteau
   for (int i = 0; i < 4; i++){ vec4 K = uEcl[i]; if (K.w <= .001) continue; vec2 d = (p - K.xy) / K.z; float a = dot(d, d); e += uEclC[i].rgb * K.w * (exp(-a * 7.) + .07 / (1. + a * 6.)) * (uScene == 0 ? texture(uHt, vUv).g : 1.); }
   if (uScene == 1){
@@ -767,7 +767,7 @@ void main(){
 }`,
 
     comp: HEAD + EMIT_DOM + BOIS + `
-uniform sampler2D uBg, uHt, uFu, uE, uBl, uLt, uLo, uBark, uO0, uO1; uniform vec2 uRes, uHtx; uniform float uTime, uAmb, uBloom, uExpo, uDecor, uVig, uRelief, uBarkOn, uFond, uOOn, uTon, uNoir, uLint, uPiece, uSolY;
+uniform sampler2D uBg, uHt, uFu, uE, uBl, uLt, uLo, uBark, uO0, uO1, uS; uniform float uTherm, uGain; uniform vec2 uRes, uHtx; uniform float uTime, uAmb, uBloom, uExpo, uDecor, uVig, uRelief, uBarkOn, uFond, uOOn, uTon, uNoir, uLint, uPiece, uSolY;
 uniform vec3 uAmbCol; uniform vec4 uL[12], uBed, uAtre; uniform int uNL, uSel; uniform float uInt;
 out vec4 o;
 // brins d'herbe sèche en silhouette devant le pied des flammes : q en hauteurs d'écran, y = 0 à la ligne de feu ; renvoie la couverture
@@ -784,6 +784,8 @@ float brins(vec2 q, float pas, float haut, float gr){
 }
 vec3 aces(vec3 x){ return clamp((x * (2.51 * x + .03)) / (x * (2.43 * x + .59) + .14), 0., 1.); }
 // une flamme très vive pâlit vers le jaune paille puis le blanc, sans virer au jaune citron : la teinte est gardée, puis désaturée
+// la caméra infrarouge : noir, violet, rouge, orange, jaune, blanc
+vec3 infra(float t){ t = clamp(t, 0., 1.); return clamp(vec3(smoothstep(.04, .52, t) * 1.02, smoothstep(.36, .92, t), smoothstep(.0, .16, t) * .55 * (1. - smoothstep(.3, .5, t)) + smoothstep(.82, 1., t)), 0., 1.); }
 vec3 ton(vec3 x){ float l = max(x.r, max(x.g, x.b)); if (l < 1e-4) return vec3(0.); vec3 h = x / l; float t = aces(vec3(l)).x;
   h = mix(h, vec3(1., .86, .55), .6 * smoothstep(1.2, 6., l)); h = mix(h, vec3(1., .95, .82), .5 * smoothstep(5., 16., l)); return mix(aces(x), h * t, .7); }
 vec3 bark(float code, float sx, float q, float sd, float r){
@@ -874,6 +876,7 @@ void main(){
   } else if (uDecor > .5 && uScene == 3){
     // plein air : le décor posé (image ou peint), le ciel à peine, le sol et ce qui s'y dresse éclairés par le brasier
     vec3 bg = pow(texture(uBg, vUv).rgb, vec3(2.2));
+    bg *= mix(1., uGain, ht.b);   // une photo de nuit a un sol presque noir : on lui rend sa clarté propre, c'est le feu qui l'éclaire
     float yS = (uSolY - p.y) / uRes.y, sous = max(-yS, 0.);
     float yb = 1. - uSolY / uRes.y;
     vec3 pied = vec3(0.);
@@ -886,9 +889,10 @@ void main(){
         pied += texture(uLo, vec2(vUv.x + d.x, yb + d.y)).rgb * .034 / (.035 + r2);
       }
     }
+    pied *= vec3(1., 1.12, .72);
     float ras = yS < 0. ? 1. / (1. + sous * sous * 60.) : 0.;
     vec3 rec = recu(N, glow);
-    illum = uAmbCol * uAmb + rec * 1.2 + pied * ras * ht.b * (.55 + .75 * clamp(N.y * 1.4 + .5, 0., 1.4));
+    illum = uAmbCol * uAmb + rec * 1.2 + pied * ras * ht.b * 3.4 * (.55 + .75 * clamp(N.y * 1.4 + .5, 0., 1.4));
     col = bg * illum * (.75 + .5 * ht.r) + (glow * .02 + large * .03) * (1. - ht.b);   // un peu de brume chaude dans l'air
   } else if (uFond > .5){
     // la lisière de nuit (image) : à peine visible d'elle-même, éclairée par la lueur du front
@@ -916,6 +920,7 @@ void main(){
   }
   vec3 em = texture(uE, vUv).rgb;
   if (uScene == 0) em *= smoothstep(.35, .65, ht.g);   // bord net de la pierre devant la flamme
+  if (uOOn > .5) em *= 1. - .62 * texture(uO1, vUv).a;   // la charpente se découpe nette devant la flamme (l'émission est à mi-définition)
   vec4 fu = texture(uFu, vUv);
   em *= 1. - fu.a * .6;
   em += texture(uBl, vUv).rgb * uBloom * (uScene == 0 ? mix(.45, 1., ht.g) : 1.);
@@ -929,6 +934,14 @@ void main(){
       vec3 br = col * .5 + em * .16 + vec3(.004, .003, .002);   // à contre-jour : sombres, un peu traversés par la lumière
       vec3 t = mix(col + em, br, m * .82); em = vec3(0.); col = t;
     }
+  }
+  if (uTherm > .5){
+    // le gaz est presque transparent à l'infrarouge : on voit surtout les surfaces, la flamme en voile ; isothermes à 100, 300 et 600 °C
+    vec2 su = dom(p); float ga = texture(uS, clamp(su, 0., 1.)).r * .76 * step(abs(su.x - .5), .5) * step(abs(su.y - .5), .5), bg = .03 + .05 * dot(texture(uBg, vUv).rgb, vec3(.33)) + .1 * min(dot(large, vec3(.33)), 1.);
+    float t = max(bg, ga * .82); if (uOOn > .5){ vec4 k = texture(uO0, vUv); t = mix(t, max(k.r / max(k.a, .01), .045) + .16 * ga, k.a); }
+    vec3 c = infra(pow(t, .72)); float w = fwidth(t) + 1e-4;
+    for (int i = 0; i < 3; i++){ float s = i == 0 ? .08 : i == 1 ? .24 : .48; c = mix(c, i == 0 ? vec3(.35, .8, 1.) : vec3(1.), .5 * (1. - smoothstep(.6, 1.5, abs(t - s) / w))); }
+    c *= .94 + .06 * sin(p.y * 2.1); o = vec4(c + (alea(p * 1.37 + fract(uTime) * 91.) - .5) * .02, 1.); return;
   }
   col = uTon > .5 ? ton((col + em) * uExpo) : aces((col + em) * uExpo);
   if (uVig > 0.){ vec2 d = vUv - .5; col *= clamp(1. - dot(d * vec2(.85, .72), d * vec2(.85, .72)) * uVig, .5, 1.); }
@@ -990,7 +1003,7 @@ void main(){
   vP = p; gl_Position = vec4(p.x / uRes.x * 2. - 1., 1. - p.y / uRes.y * 2., 0., 1.);
 }`;
   const FS_SPR = HEAD.replace('in vec2 vUv;', 'in vec2 vQ; in vec2 vP;') + `
-uniform sampler2D uT; uniform vec4 uXY, uUV, uK, uK2; uniform vec2 uCS; uniform vec4 uTeinte;   // uK : consumé, noirci, fonte, braise · uK2 : graine, devant, opacité, gonflement
+uniform sampler2D uT; uniform vec4 uXY, uUV, uK, uK2; uniform vec2 uCS; uniform vec4 uTeinte; uniform float uTherm;   // uK : consumé, noirci, fonte, braise · uK2 : graine, devant, opacité, gonflement
 layout(location = 0) out vec4 o0; layout(location = 1) out vec4 o1;
 void main(){
   vec2 q = vQ; float gr = uK2.x * 17.;
@@ -1015,6 +1028,7 @@ void main(){
     bord = smoothstep(.055, .0, e) * step(-.012, e) * step(uK.x, .995); braise = max(braise, bord * (.45 + .35 * vnoise(vec2(vP.x * .06, uTeinte.a * 2.))));
   }
   a *= uK2.z;
+  if (uTherm > .5){ o0 = vec4(vec3(.05 + .3 * uK.y + .35 * uK.x + .45 * braise) * a, a); o1 = vec4(0.); return; }
   o0 = vec4(alb * a, a); o1 = vec4((N * .5 + .5) * a, clamp(braise, 0., 1.) * a, uK2.y * a);
 }`;
 

@@ -24,6 +24,7 @@
     lycopode: 'Lycopode · un nuage de spores qui s’embrase en anneau',
     comete: 'Comète · un cœur de magnésium blanc qui sème des étincelles',
     buches: 'Bûches · glisse pour déplacer, touche pour retourner',
+    lancer: 'Lancer · vise puis lâche ; reprends du doigt ce qui est dans le feu',
   };
   if (!SCENES[r.scene]) r.scene = 'foyer';
 
@@ -32,6 +33,9 @@
   const m = window.FEU.creer($('scene'), Object.assign({}, r, { son, quandMicro: (on, msg) => { micActif = on; montrer(); if (msg) dire(msg); } }));
   window.__feu = m; // pour les essais
   setTimeout(() => { $('attente').style.opacity = 0; }, 300);
+  const tiroir = window.FEU_OBJETS ? window.FEU_OBJETS.creer(m, { son, dire: (t, ms) => dire(t, ms) }) : null;
+  window.__tiroir = tiroir;
+  if (tiroir) tiroir.choisir(r.objet);
 
   let micActif = false, bulleT = 0;
   function dire(t, ms) { const b = $('bulle'); b.textContent = t; b.style.opacity = 1; clearTimeout(bulleT); bulleT = setTimeout(() => { b.style.opacity = 0; }, ms || 3800); }
@@ -63,15 +67,18 @@
   const sc = $('scene');
   const pos = (e) => { const b = sc.getBoundingClientRect(); return [e.clientX - b.left, e.clientY - b.top]; };
   let actif = null;
+  /* le doigt va au moteur, sauf avec l'outil « Lancer » : il vise, lâche et reprend les choses du tiroir */
+  let chez = m;
   sc.addEventListener('pointerdown', (e) => {
     if (actif !== null && actif !== e.pointerId) return;   // un seul doigt à la fois
     actif = e.pointerId;
     try { sc.setPointerCapture(e.pointerId); } catch (err) { /* rien */ }
-    const [x, y] = pos(e); m.pointeur('bas', x, y, e.timeStamp);
+    chez = tiroir && r.outil === 'lancer' && tiroir.possible() ? tiroir : m;
+    const [x, y] = pos(e); chez.pointeur('bas', x, y, e.timeStamp);
     veiller();
   });
-  sc.addEventListener('pointermove', (e) => { if (e.pointerId !== actif) return; const [x, y] = pos(e); m.pointeur('bouge', x, y); });
-  const fin = (type) => (e) => { if (e.pointerId !== actif) return; actif = null; const [x, y] = pos(e); m.pointeur(type, x, y, e.timeStamp); };
+  sc.addEventListener('pointermove', (e) => { if (e.pointerId !== actif) return; const [x, y] = pos(e); chez.pointeur('bouge', x, y); });
+  const fin = (type) => (e) => { if (e.pointerId !== actif) return; actif = null; const [x, y] = pos(e); chez.pointeur(type, x, y, e.timeStamp); };
   sc.addEventListener('pointerup', fin('haut'));
   sc.addEventListener('pointercancel', fin('annule'));
 
@@ -96,5 +103,5 @@
     else if (e.key === 'm' || e.key === 'M') act('son');
     else if (/^[1-3]$/.test(e.key)) regler({ scene: ['foyer', 'front', 'boule'][+e.key - 1] });
   });
-  window.FEU_PAGE = { m, r, regler, SCENES, OUT, SP, dire, micro, micActif: () => micActif, rallumer, pause, enPause: () => enPause, sonActif: () => sonActif, majSon };
+  window.FEU_PAGE = { tiroir, m, r, regler, SCENES, OUT, SP, dire, micro, micActif: () => micActif, rallumer, pause, enPause: () => enPause, sonActif: () => sonActif, majSon };
 })();

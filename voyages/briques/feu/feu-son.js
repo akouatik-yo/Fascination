@@ -79,6 +79,27 @@
       if (!on || !c) return;
       switch (n) {
         case 'crepite': crepite(a); break;
+        /* les objets du tiroir */
+        case 'craque': salve(0.1 + 0.2 * (a || 0.5), 1400 + Math.random() * 2600, 0.035, 3); ton(180 + Math.random() * 260, 0.04, 0.05, 90, 'triangle'); break;
+        case 'corde': { const f = a || 330; [1, 2.01, 3.02, 4.05].forEach((h, i) => ton(f * h, 1.5 / (1 + i * 0.7), 0.16 / (1 + i * 1.3), f * h * 0.985, i ? 'sine' : 'triangle')); salve(0.12, 3200, 0.025, 2); break; }
+        case 'tong': ton(a || 82, 2.2, 0.34, (a || 82) * 0.8, 'triangle'); ton((a || 82) * 2.76, 1.3, 0.12, (a || 82) * 2.4); salve(0.22, 700, 0.09, 1.5); break;
+        case 'popcorn': ton(520 + Math.random() * 460, 0.06, 0.2, 140, 'triangle'); salve(0.2, 1900 + Math.random() * 1500, 0.025, 1.5); break;
+        case 'pop': ton(420, 0.1, 0.3, 110); salve(0.2, 1500, 0.05, 1); break;
+        case 'siffle': { const d = Math.max(0.2, a || 2); ton(900, d, 0.06, 2900, 'sawtooth'); ton(907, d, 0.035, 2940); salve(0.09, 2600, d, 4, 'bandpass', 6500); break; }
+        case 'pschit': salve(0.2, 4200, Math.max(0.08, a || 0.5), 0.8, 'highpass', 2600); break;
+        case 'boum': { const f = a || 1; ton(92, 0.6, 0.55 * Math.min(1.2, f), 26, 'triangle'); salve(0.6 * Math.min(1.2, f), 1600, 0.55, 0.4, 'lowpass', 90); salve(0.25, 3400, 0.1, 1, 'highpass'); salve(0.18, 240, 1.3, 0.7, 'lowpass', 80); break; }
+        case 'wouf': { const f = Math.min(2, a || 1); salve(0.2 + 0.14 * f, 180, 0.5 + 0.3 * f, 0.5, 'lowpass', 1300); ton(46, 0.4 + 0.25 * f, 0.1 + 0.1 * f, 34); break; }
+        case 'paf': salve(0.6, 2400, 0.07, 0.5, 'bandpass', 700); ton(230, 0.09, 0.3, 60, 'square'); break;
+        case 'pouf': salve(0.32, 700, 0.3 + 0.12 * (a || 1), 0.5, 'lowpass', 140); ton(70, 0.2, 0.14, 40); break;
+        case 'sable': for (let k = 0; k < 14; k++) setTimeout(() => salve(0.07, 2500 + Math.random() * 3000, 0.03, 1.5), k * 22 + Math.random() * 30); break;
+        case 'implose': ton(1400, 0.09, 0.12, 90); salve(0.45, 260, 0.2, 0.7, 'lowpass'); setTimeout(() => salve(0.4, 3800, 0.09, 1.2, 'highpass'), 60); break;
+        case 'verre': for (let k = 0; k < 9; k++) setTimeout(() => ton(2600 + Math.random() * 3600, 0.08 + Math.random() * 0.2, 0.05, 2200 + Math.random() * 2000), k * 18 + Math.random() * 40); salve(0.2, 6000, 0.12, 1, 'highpass'); break;
+        case 'gresil': { const g = a || 0.6; for (let k = 0; k < 9; k++) setTimeout(() => salve(0.03 + 0.07 * g * Math.random(), 3200 + Math.random() * 4800, 0.008 + Math.random() * 0.03, 2), Math.random() * 420); salve(0.035 * g, 5200, 0.45, 0.8, 'highpass'); break; }
+        case 'chuinte': salve(0.09 * (a || 0.7), 5200, 0.8, 0.7, 'highpass', 3000); break;
+        case 'floc': ton(150 + Math.random() * 90, 0.12, 0.1, 62); salve(0.08 * (a || 0.5) * 2, 500, 0.08, 1, 'lowpass'); break;
+        case 'bulle': ton(380 + Math.random() * 500, 0.06, 0.05, 1100 + Math.random() * 500); break;
+        case 'tic': ton(2400 + Math.random() * 2200, 0.05, 0.05); break;
+        case 'page': salve(0.08, 3600, 0.22, 0.6, 'bandpass', 1400); break;
         case 'eclat': salve(0.32, 900 + Math.random() * 700, 0.05); salve(0.14, 2500, 0.03); break;
         case 'effondre': salve(0.35, 500, 0.8, 0.8, 'lowpass'); for (let k = 0; k < 6; k++) crepite(0.18); break;
         case 'buche': ton(68, 0.4, 0.22, 40); salve(0.25, 420, 0.3, 0.9, 'lowpass'); break;

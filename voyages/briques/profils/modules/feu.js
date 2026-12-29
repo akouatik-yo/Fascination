@@ -17,11 +17,15 @@
       { id: 'comete', nom: 'La comète blanche', groupe: 'Laboratoire', indice: 'Un cœur de magnésium' },
       { id: 'buches', nom: 'Déménager les bûches', groupe: 'Gestes', indice: 'Au foyer, pousse le bois' },
       { id: 'buche', nom: 'Une bûche de plus', groupe: 'Gestes', indice: 'Le panier est plein' },
+      { id: 'lancer', nom: 'Le grand tiroir', groupe: 'Gestes', indice: 'Des choses qu’on ne jette pas au feu' },
+      { id: 'carnet', nom: 'Première bêtise', groupe: 'Laboratoire', indice: 'Regarde une chose brûler jusqu’au bout' },
       { id: 'apesanteur', nom: 'Le feu qui ne sait plus monter', groupe: 'Laboratoire', indice: 'Dans les réglages, retire la pesanteur' }
     ],
     medailles: [
       { id: 'pompier', nom: 'Pompier pyromane', texte: 'A arrosé le feu, puis s’est excusé avec une grande flambée.' },
       { id: 'arcenciel', nom: 'Tous les sels à la fois', texte: 'A salé la cheminée jusqu’à l’arc-en-ciel.', secret: true },
+      { id: 'dechetterie', nom: 'Retour de déchèterie', texte: 'Vingt choses au carnet des choses à ne pas faire.' },
+      { id: 'videgrenier', nom: 'Vide-grenier', texte: 'Tout le tiroir y est passé. La maison est très bien rangée.', secret: true },
       { id: 'bucheron', nom: 'Stère', texte: 'Huit bûches dans la cheminée. Le voisin demande d’où vient le bois.', secret: true }
     ],
     records: [{ id: 'buches', nom: 'Le plus gros tas de bûches', unite: 'bûches', sens: 'plus' }],
@@ -40,6 +44,7 @@
         const e = m.etat; depuis = e.scene === avant ? depuis + 1 : 0; avant = e.scene;
         if (depuis >= 2) S.vu(e.scene);
         if (e.scene === 'foyer') { S.record('buches', e.buches); if (e.buches >= 8) S.medaille('bucheron'); }
+        const n = lireIci('voyages-feu-carnet', []).length; if (n) S.vu('carnet'); if (n >= 20) S.medaille('dechetterie'); if (n >= 49) S.medaille('videgrenier');
         const g = lireIci('voyages-feu', {}).gravite; if (g !== undefined && +g < 0.03) S.vu('apesanteur');
       });
     }

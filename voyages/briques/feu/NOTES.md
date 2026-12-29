@@ -66,3 +66,10 @@ Fluidité (28/12) : flou des menus au-dessus de la scène animée retiré (fond 
 | Ligne d'aide sous les outils | bulle brève au choix de l'outil |
 
 Le titre reste (il s'efface au repos). Pas de clé `manette:` (souffler : le doigt de la manette suffit).
+
+## Le grand tiroir (`feu-objets.js`, 29/12/2026)
+- 49 choses à lancer (données dans `O`, un bloc par objet : chiffres, note du carnet, et `p(o, A)` quand il a un caractère). Tout passe par l'API du moteur ; dix à la fois au plus.
+- Outil « Lancer » (foyer, front, boule, atelier) ; carnet en colonne de gauche, gardé dans `localStorage` `voyages-feu-carnet`. Sels, lycopode et comète sont regroupés dans « Poudres ».
+- Fumée noire : sur fond sombre elle ne se voit pas, d'où les volutes dessinées (`noir`) ; nappe et jets blancs (`blanc`). Les flammes du foyer baissent tant qu'une chose occupe le feu.
+- `construire.mjs` met les images de `images/` en ligne (`FEU_IMAGES2`) ; `index.html` les lit telles quelles.
+- Non vérifié : tablette réelle, sons à l'oreille, vraie manette.

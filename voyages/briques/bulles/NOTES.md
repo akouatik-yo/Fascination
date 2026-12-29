@@ -39,3 +39,12 @@ Ouvrir un lieu : `?lieu=bulle|etabli|ville|sculptures|gel|defouloir|geantes`. `i
 
 ## 28/12 : définition relevée
 Sculptures 1333 → 1600 px ; le juge ne descend plus sous 0,875 (0,7 de la toile).
+
+## Menus communs (`bu-menu.js`) : ancien → nouveau
+| Ancien | Nouveau |
+|---|---|
+| `#son` | menu du haut, `son` |
+| `#retour` (établi) | rangée du bas, « L’établi » (`etabli`) |
+| `#outils` `#o-<id>` | rangée du bas, `data-mn="<id>"` (`o-contenu-*` → `contenu`) |
+| `#mesurer` (`?mesurer`) | colonne de gauche, « Mesurer » (`expert`) |
+| établi : objets peints | inchangés ; en bas « Une bulle » ; les lieux sont au plan |

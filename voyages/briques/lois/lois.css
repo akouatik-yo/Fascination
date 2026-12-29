@@ -216,3 +216,12 @@ body.repos .lo-cuve-nom { opacity: .0; }
 
 /* Flou des commandes retiré : il coûtait jusqu'à 10 images par seconde au-dessus d'une image animée (fond un peu plus opaque à la place). */
 *{backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
+/* menus communs : la ligne du temps se tient au-dessus de la rangée du bas, entre les deux ronds */
+.lo-bas { bottom: calc(max(var(--mn-bas, 0px), 10px) + 8px); padding: 0 66px; }
+/* menus communs : le couvercle se loge entre les rangées ouvertes, et sous le rond du haut quand tout est fermé */
+@media (orientation: landscape) and (min-aspect-ratio: 5/4) {
+  .ecrin.lo-ecrin .lo-loi { right: max(var(--mn-droite, 0px), 10px); bottom: max(var(--mn-bas, 0px), 8px); max-height: calc(100% - max(var(--mn-haut, 0px), 62px) - max(var(--mn-bas, 0px), 8px)); }
+}
+@media not all and (orientation: landscape) and (min-aspect-ratio: 5/4) {
+  .ecrin.lo-ecrin .lo-loi { bottom: max(var(--mn-bas, 0px), 70px); max-height: calc(100% - max(var(--mn-haut, 0px), 62px) - max(var(--mn-bas, 0px), 70px)); }
+}

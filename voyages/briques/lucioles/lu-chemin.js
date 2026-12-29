@@ -231,6 +231,8 @@ void main(){ vec2 c = vec2(float(gl_VertexID%2), float(gl_VertexID/2))*2.0-1.0; 
         const e = LU.borne((recul - 0.25) * 0.47 + LU.lisse(0.5, 9, depuis) * 0.65, 0, 1), zc = 2.1 - 1.1 * e;
         k = Math.max(W / 1536, H_ / 1024) * zc; vueC[2] = W / k; vueC[3] = H_ / k;
         vueC[0] = LU.borne(520 + 248 * e - vueC[2] / 2, 0, 1536 - vueC[2]); vueC[1] = LU.borne(650 - 70 * e - vueC[3] * 0.55, 0, 1024 - vueC[3]);
+        /* écran très large : la lanterne (535, 165) reste à l'écran, sous le doigt */
+        if (vueC[1] > 75) vueC[1] += (75 - vueC[1]) * e;
       };
       const u4 = (p, nom, a, b, c, d) => { const l = p.u[nom]; if (l) gl.uniform4f(l, a, b, c, d); };
       const u1 = (p, nom, a) => { const l = p.u[nom]; if (l) gl.uniform1f(l, a); };

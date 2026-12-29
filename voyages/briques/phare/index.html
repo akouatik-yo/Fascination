@@ -1,11 +1,18 @@
 <!doctype html><html lang="fr">
 <head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><title>Le phare aux trois ombres</title>
 <link rel="stylesheet" href="phare.css">
+<link rel="stylesheet" href="../menu/menu.css"><link rel="stylesheet" href="../menu/mn-plan.css"><link rel="stylesheet" href="../manette/manette.css">
 </head>
 <body><canvas id="scene"></canvas>
 <p id="panne" hidden>Cet appareil ne permet pas d’allumer le phare (WebGL 2 absent).</p>
 <!--SCRIPTS-->
 <script src="../qualite/qualite.js"></script>
+<script src="../socle/exporter.js"></script>
+<script src="../menu/mn-icones.js"></script>
+<script src="../menu/menu.js"></script>
+<script src="../menu/mn-plan.js"></script>
+<script src="../menu/plan/phare.js"></script>
+<script src="../manette/manette.js"></script>
 <script src="ph-base.js"></script>
 <script src="ph-oeuvre.js"></script>
 <script src="ph-volume.js"></script>
@@ -20,6 +27,7 @@
 <script src="../son/moteur-son.js"></script>
 <script src="ph-sons.js"></script>
 <script src="ph-coquille.js"></script>
+<script src="ph-menu.js"></script>
 <!--/SCRIPTS-->
 <script>
 if(!window.PH_CAPTURE)PH.demarrer(document.getElementById('scene')).catch(e=>{console.error(e);document.getElementById('panne').hidden=false});

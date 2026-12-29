@@ -19,11 +19,11 @@
     decouvertes: [
       { id: 'deux-fils', nom: 'Les deux fils de l’orage', groupe: 'Les fils', indice: 'Partis ensemble' },
       { id: 'voliere', nom: 'La volière', groupe: 'Les fils', indice: 'Des trajectoires en cage' },
-      { id: 'traversees', nom: 'Les traversées', groupe: 'Les fils', indice: 'Des points sur une feuille' },
-      { id: 'turing', nom: 'Deux cuves', groupe: 'La feuille', indice: 'Des taches qui s’organisent' },
+      { id: 'dentelle', nom: 'La dentelle des points', groupe: 'Les fils', indice: 'Très fine' },
+      { id: 'traversees', nom: 'Les traversées', groupe: 'La feuille', indice: 'Des points sur une feuille' },
+      { id: 'couplage', nom: 'Le couplage', groupe: 'La feuille', indice: 'Le fil et l’étoffe ensemble' },
       { id: 'tailleur', nom: 'Le tailleur', groupe: 'Les étoffes', indice: 'Coudre ses motifs' },
-      { id: 'couplage', nom: 'Le couplage', groupe: 'Les étoffes', indice: 'Le fil et l’étoffe ensemble' },
-      { id: 'dentelle', nom: 'La dentelle des points', groupe: 'Les étoffes', indice: 'Très fine' },
+      { id: 'turing', nom: 'Deux cuves', groupe: 'Les étoffes', indice: 'Des taches qui s’organisent' },
       { id: 'matiere', nom: 'Changer de matière', groupe: 'Gestes', indice: 'Soie, verre, or' },
       { id: 'carnet', nom: 'Feuilleter le carnet', groupe: 'Voyages', indice: 'Des compositions toutes prêtes' },
       { id: 'defile', nom: 'Le défilé des matières', groupe: 'Voyages', indice: 'En haut à droite' },
@@ -34,12 +34,15 @@
       { id: 'mercerie', nom: 'Mercerie ouverte', texte: 'A gardé cinq étoffes. Il ne reste plus un tiroir.', secret: true },
       { id: 'tout', nom: 'Sept métiers', texte: 'A visité les sept bancs sans s’emmêler les fils. Presque.', secret: true }
     ],
+    async deja(S, lire, coffre) {
+      if ((await coffre.liste('chaos')).some((c) => c.id !== 'auto')) S.vu('garde');
+    },
     async creations(lire, coffre) { return fiches(coffre, 'chaos', 'image'); },
     suivre(S) {
       const C = window.__ch; if (!C) return;
       S.touche('.coffre-actions button', (el) => { if (/^Garder/.test(el.textContent)) { S.vu('garde'); if (S.compter('gardes') >= 5) S.medaille('mercerie'); } });
-      S.touche('[data-id=carnet]', () => S.vu('carnet'));
-      S.touche('[data-id=voyage]', () => S.vu('defile'));
+      S.touche('[data-mn="carnet"]', () => S.vu('carnet'));
+      S.touche('[data-mn="voyage"]', () => S.vu('defile'));
       let avant = '', depuis = 0, matiere = null;
       S.chaque(1500, () => {
         const b = C.id; depuis = b === avant ? depuis + 1 : 0; if (b !== avant) matiere = null; avant = b;

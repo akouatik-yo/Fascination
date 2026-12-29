@@ -7,18 +7,17 @@
      doigt(phase, d)                    'pose' | 'bouge' | 'leve' | 'annule' ; d = { id,x,y,x0,y0,dx,dy,t,duree,vx,vy,cible } (px CSS, px/ms), le même objet du début à la fin
      pince(k, x, y, dx, dy)             si elle existe : au 2e doigt, les doigts en cours reçoivent 'annule' et seule la pince parle (k = écart nouveau / ancien).
                                         Sans pince, les dix doigts passent par doigt(). Rendre 'etabli' = reculer jusqu'à l'établi.
-     outils: [{ id, icone (<svg> ou son contenu, repère 24), action(), actif(), visible(), possible() }]   colonne de droite
+     outils: [{ id, icone (<svg> ou son contenu, repère 24), action(), actif(), visible(), possible() }]   rangée du bas (bu-menu.js)
      mesures: [{ nom, faire() }]        faire() prépare la situation (peut être async) et peut rendre des colonnes en plus
      kMax: 1.25, lMax: 1600             pixels du canevas par pixel CSS au plus, largeur du canevas au plus
      tailler()                          la taille ou la qualité a changé (BU.ecran, BU.qualite sont à jour)
-     bouton: false                      pas de bouton de retour (l'établi)
-   BU.aller(id, { apres: s }) change de lieu (fondu) dès qu'il est prêt, au plus tôt après s secondes. Un lieu absent ou raté ne change rien. */
+    BU.aller(id, { apres: s }) change de lieu (fondu) dès qu'il est prêt, au plus tôt après s secondes. Un lieu absent ou raté ne change rien. */
 (function (racine) {
   'use strict';
   const BU = racine.BU;
   const $ = (i) => document.getElementById(i);
   const C = BU.coquille = { id: null, lieu: null, vers: null, tVrai: 0, mesure: false, erreurs: [] };
-  let scene, papier, voile, colonne, boucle = null, Q = null, prochain = null, image = 0, manuel = false;
+  let scene, papier, voile, boucle = null, Q = null, prochain = null, image = 0, manuel = false;
   const prets = Object.create(null), doigts = new Map();
   let ecart = null, signature = '';
 
@@ -75,8 +74,7 @@
     BU.temps.facteur = 1; if (BU.rendu) Object.assign(BU.rendu, { sansAnneau: false, ajout: null, dedans: 0 }); if (BU.film) { BU.film.tour = 0; BU.film.gain = 1.3; }
     C.id = d.id; C.lieu = L; C.vers = null; signature = '';
     papier.style.display = 'none'; papier.getContext('2d').clearRect(0, 0, papier.width, papier.height);
-    $('retour').hidden = L.bouton === false || !BU.lieux.etabli;
-    remettre(); tailler(); sur(L.entrer, d.o); outils(true);
+    remettre(); tailler(); sur(L.entrer, d.o); outils();
     void voile.offsetWidth;
     requestAnimationFrame(() => { voile.style.transition = 'opacity ' + (d.o.fondu || 0.45) + 's ease'; voile.style.opacity = 0; });
     if (d.fini) d.fini(true);
@@ -87,27 +85,8 @@
     gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false); gl.depthMask(true); gl.colorMask(true, true, true, true); gl.activeTexture(gl.TEXTURE0);
   };
 
-  /* ---- les boutons de laiton ---- */
-  let cles = '';
-  const outils = (tout) => {
-    const liste = (C.lieu && C.lieu.outils) || [], k = C.id + ':' + liste.map((o) => o.id).join(',');
-    if (tout || k !== cles) {
-      cles = k; colonne.textContent = '';
-      for (const o of liste) {
-        const b = document.createElement('button'); b.id = 'o-' + o.id; b.setAttribute('aria-label', o.nom || o.id);
-        const s = String(o.icone || ''); b.innerHTML = s.indexOf('<svg') === 0 ? s : '<svg viewBox="0 0 24 24">' + s + '</svg>';
-        b.onclick = () => { sur(o.action); outils(); };
-        colonne.appendChild(b);
-      }
-    }
-    liste.forEach((o, i) => {
-      const b = colonne.children[i]; if (!b) return;
-      try {
-        b.hidden = o.visible ? !o.visible() : false; b.disabled = o.possible ? !o.possible() : false;
-        if (o.actif) b.setAttribute('aria-pressed', !!o.actif());
-      } catch (e) { noter(e); }
-    });
-  };
+  /* ---- les outils du lieu : montrés par les menus communs (bu-menu.js) ---- */
+  const outils = () => { if (C.surOutils) C.surOutils(); };
 
   /* ---- les doigts ---- */
   const brancher = (z) => {
@@ -152,7 +131,7 @@
     C.tVrai += dt; if (!C.lieu && !prochain) return;
     if (C.lieu) { tailler(); remettre(); sur(C.lieu.dessiner, dt, C.tVrai); }
     if (prochain) { changer(); remettre(); sur(C.lieu.dessiner, 0, C.tVrai); }
-    if (++image % 8 === 0) outils();
+    
     if (Q && !C.mesure && !manuel && !C.vers) Q.image();
   };
 
@@ -188,7 +167,7 @@
   };
 
   const demarrer = () => {
-    scene = $('scene'); papier = BU.papier = $('papier'); voile = $('voile'); colonne = $('outils');
+    scene = $('scene'); papier = BU.papier = $('papier'); voile = $('voile');
     if (!BU.ouvrir(scene)) { $('panne').hidden = false; $('panne').textContent = 'Il faut WebGL 2.'; return; }
     if (racine.QUALITE) {
       Q = BU.juge = racine.QUALITE.creer({ niveaux: ['eco', 'normal', 'beau'], cle: 'voyages-bulles', depart: 'auto', mode: 'auto', cible: 30, echelleMin: 0.875 /* 0,7 de la toile de la tablette */, prudence: true, seuils: { med: 0.038 / 1.9, lent: 0.062 / 1.6, medHaut: 0.0225 / 1.9, lentHaut: 0.036 / 1.9 }, /* sans seuils, la brique ne descend que sous 14 images par seconde */
@@ -198,15 +177,9 @@
     brancher($('toucher'));
     addEventListener('contextmenu', (e) => e.preventDefault());
     document.addEventListener('visibilitychange', () => { if (document.hidden) lacher(); });
-    $('retour').onclick = () => BU.aller('etabli');
-    /* le son : muet au départ, le même bouton au même endroit partout */
-    $('son').onclick = () => { if (BU.sons) { BU.sons.muet(); $('son').setAttribute('aria-pressed', !BU.sons.estMuet); } };
-    $('mesurer').onclick = () => C.mesurer();
-    /* le banc de mesure ne se montre que sur demande : bulles-autonome.html?mesurer */
-    $('mesurer').hidden = !new URLSearchParams(location.search).has('mesurer');
     $('tableau').onclick = () => { if (!C.mesure) $('tableau').hidden = true; };
     boucle = C.boucle = BU.boucle(simuler, dessiner);
-    const demande = new URLSearchParams(location.search).get('lieu') || (location.hash || '').slice(1) || 'bulle';
+    const demande = new URLSearchParams(location.search).get('lieu') || (/^#[a-z]+$/.test(location.hash) ? location.hash.slice(1) : '') || 'bulle';
     BU.aller(demande, { sinon: () => BU.aller('bulle', { sinon: () => BU.aller('etabli') }) });
   };
   /* essais : BU.coquille.manuel(true) puis BU.coquille.pas(n, dt) */

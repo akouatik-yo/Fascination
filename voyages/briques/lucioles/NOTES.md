@@ -27,3 +27,16 @@ Trois nuits (la vallée et sa haie, l'arbre-phare, le chemin), une longue pose, 
 - Mesuré sur la tablette : 48 à 60 images par seconde en pleine définition. La longue pose par tiers n'y a pas encore été mesurée.
 - `R_HAIE`, `R_HERBES` (`lu-vallee.js`) et `CONTOURS` (`lu-nuit.js`) sont relevés sur `haie.webp` et `herbes.webp` : à refaire si ces images changent.
 - Sons muets à l'ouverture, ponctuels seulement, aucun souffle.
+
+## Menus communs (`lu-menu.js`) : ancien → nouveau
+| Ancien | Nouveau |
+|---|---|
+| `#lieux` | plan (`plan:lucioles/<lieu>`) |
+| `#fermer` | rangée du bas, « Refermer la haie » (`refermer`) |
+| `#pose`, `#choix` | rangée du bas, « Longue pose » (`pose:8`, `pose:15`, `pose:30`), « Arrêter » pendant la pose |
+| `#son` | menu du haut, `son` |
+| `#plein` | menu du haut, `plein` |
+| `#mesurer` | colonne de gauche, « Mesurer » (`expert`) |
+| photo : Garder, Refaire, Revenir | inchangés, sur la page de la photo |
+
+Écran très large (844×390) : le cadrage final du chemin remonte pour garder la lanterne à l’écran.

@@ -23,7 +23,7 @@
       { id: 'destins', nom: 'Deux destins', groupe: 'Les aquariums', indice: 'Une seule cellule de différence' },
       { id: 'couvercle', nom: 'Soulever le couvercle', groupe: 'Gestes', indice: 'Voir la loi' },
       { id: 'copier', nom: 'Copier l’aquarium', groupe: 'Gestes', indice: 'Et comparer' },
-      { id: 'remonter', nom: 'Remonter le temps', groupe: 'Gestes', indice: 'La petite horloge à l’envers' },
+      { id: 'remonter', nom: 'Remonter le temps', groupe: 'Gestes', indice: 'En pause, tire la petite réglette vers hier' },
       { id: 'depart', nom: 'Un départ préparé', groupe: 'Le carnet', indice: 'Des mondes tout prêts' },
       { id: 'nuit', nom: 'Le grand aquarium de nuit', groupe: 'Voyages', indice: 'En haut du carnet' },
       { id: 'garder', nom: 'Une découverte gardée', groupe: 'Créations', indice: 'Quand un monde te plaît' },
@@ -35,6 +35,9 @@
       { id: 'naturaliste', nom: 'Filet à papillons', texte: 'A prélevé une bête et l’a rangée dans son carnet. Elle ne mord pas.', secret: true }
     ],
     records: [{ id: 'age', nom: 'Le monde le plus vieux', unite: 'générations', sens: 'plus' }],
+    async deja(S, lire, coffre) {
+      if ((await coffre.liste('lois')).some((c) => c.id !== 'auto')) S.vu('garder');
+    },
     async creations(lire, coffre) { return fiches(coffre, 'lois', 'image'); },
     suivre(S) {
       const A = window.__lo, LO = window.LO; if (!A) return;
@@ -42,13 +45,15 @@
       if (K) S.espionner(K, 'sauver', (r, a) => { const d = a[1] || {}; S.vu('garder'); if (d.greffon) { S.vu('greffon'); S.medaille('naturaliste'); } });
       S.touche('button', (el) => {
         const t = (el.textContent || '').trim(), a = el.getAttribute('aria-label') || el.title || t;
-        if (/soulever le couvercle|le couvercle :/i.test(a)) S.vu('couvercle');
-        if (a === 'Copier l’aquarium') S.vu('copier');
-        if (a === 'Remonter le temps') { S.vu('remonter'); if (S.compter('retours') >= 10) S.medaille('regret'); }
+        if (el.matches('[data-mn="copier"]')) S.vu('copier');
         if (el.classList.contains('lo-depart')) S.vu('depart');
-        if (el.classList.contains('lo-nuit')) S.vu('nuit');
+        if (el.matches('.lo-nuit, [data-mn="spectacle"]')) S.vu('nuit');
         if (el.closest('.lo-loi') && !/fermer/i.test(a)) S.medaille('dieu');
       });
+      /* la petite horloge est une réglette : on la tire en arrière puis on lâche */
+      document.addEventListener('change', (e) => { const c = e.target; if (!c || !c.matches || !c.matches('input[aria-label="Remonter le temps"]') || +c.value >= +c.max) return; S.vu('remonter'); if (S.compter('retours') >= 10) S.medaille('regret'); }, true);
+      /* la poignée du couvercle répond au doigt levé, sans clic : on regarde s'il est ouvert */
+      S.chaque(700, () => { if (document.querySelector('.lo-sous-couvercle')) S.vu('couvercle'); });
       let avant = '', depuis = 0;
       S.chaque(1500, () => {
         const b = A.banc; depuis = b === avant ? depuis + 1 : 0; avant = b;

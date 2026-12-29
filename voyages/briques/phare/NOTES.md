@@ -42,3 +42,17 @@ node ../attente/autonomes.mjs phare      # pose l'écran d'attente (à relancer 
 ## Restes
 Menus, textes et aide reportés. Vitesse, sons à l'oreille et gestes à vérifier sur la tablette et le téléphone (ici : rendu logiciel).
 - 28/12, ouverture : l'échauffement des programmes usait la demande d'ombres de l'île sans la peindre ; le faisceau n'éclairait ni la mer ni la voile avant le film. Redemandée avant le dessin complet (`ph-base.js`).
+
+## Menus communs (`ph-menu.js`) : ancien → nouveau
+| Ancien | Nouveau |
+|---|---|
+| La mer | plan (`plan:phare/mer`), `recentrer` en mer, « Descendre / En mer » depuis la chambre |
+| La lanterne | rangée du bas en mer (`lanterne`) et plan |
+| Le film, Carte postale | colonne de gauche (`film`, `carte`) |
+| Reprendre le film, Rallumer le tour, Longue mémoire | rangée du bas (`reprendre`, `rallumer`, `memoire`) |
+| Dessine tes ombres, L’original, Mon dessin, Descendre | rangée du bas (`dessiner`, `original`, `dessin`, `descendre`) |
+| Son, Plein écran | menu du haut (`son`, `plein`) |
+| `#phb` (Mesurer) | colonne de gauche (`expert`) |
+| boutons de la page des deux verres et de la carte | inchangés |
+
+Nouveau : zoom, et stick droit de la manette pour tourner autour de la mer.

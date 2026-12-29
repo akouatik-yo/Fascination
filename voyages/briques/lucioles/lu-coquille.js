@@ -72,7 +72,6 @@
   const boutons = () => {
     const debut = lieu === 'vallee' && ouv < 10;
     if (classe.contains('debut') !== debut) classe.toggle('debut', debut);
-    const f = !(lieu === 'vallee' && V.ouverte) || !!enCours || !!photo; if ($('fermer').hidden !== f) $('fermer').hidden = f;
   };
   const rendre = () => {
     if (LU.sonde) LU.sonde(1);
@@ -86,7 +85,7 @@
   const passer = () => { if (lieu !== 'vallee' || ouv >= 10) return false; ouv = 10; while (t < 8.2) { t += PAS; V.pas(PAS, t); } classe.remove('debut'); return true; };
   function aller(nom) {
     if (enCours) arreterPose();
-    fermerPhoto(); choix.hidden = true;
+    fermerPhoto();
     if (nom === lieu) return;
     passer();
     dessiner();                               /* la toile n'est lisible que dans la tâche qui l'a peinte */
@@ -99,7 +98,6 @@
     dessiner(); LU.sons.lieu(lieu);
     void voile.offsetWidth; voile.style.transition = 'opacity 1.6s ease-in-out'; voile.style.opacity = '0';
     $('lieu').textContent = TITRES[lieu];
-    for (const b of document.querySelectorAll('#lieux button')) b.setAttribute('aria-pressed', b.dataset.lieu === lieu ? 'true' : 'false');
   }
 
   /* ────────── les doigts ────────── */
@@ -108,14 +106,13 @@
     if (lieu === 'vallee') { const [x, y] = vers(e); V.doigt(type, x, y, e.pointerId, type === 'bouge' ? performance.now() / 1000 : t); }
     else (lieu === 'arbre' ? A : C).doigt(type, e.clientX, e.clientY, e.pointerId);
   };
-  canvas.addEventListener('pointerdown', (e) => { choix.hidden = true; if (passer()) return; try { canvas.setPointerCapture(e.pointerId); } catch (err) { /* */ } tenus.add(e.pointerId); toucher('bas', e); });
+  canvas.addEventListener('pointerdown', (e) => { if (passer()) return; try { canvas.setPointerCapture(e.pointerId); } catch (err) { /* */ } tenus.add(e.pointerId); toucher('bas', e); });
   canvas.addEventListener('pointermove', (e) => { if (tenus.has(e.pointerId)) toucher('bouge', e); });
   for (const n of ['pointerup', 'pointercancel']) canvas.addEventListener(n, (e) => { if (tenus.delete(e.pointerId)) toucher('haut', e); });
 
   /* ────────── la longue pose ────────── */
-  const choix = $('choix');
   function commencerPose(secondes) {
-    choix.hidden = true; passer();
+    passer();
     /* deux fois l'écran si la tablette suit, sinon sa définition courante */
     const max = N.gl.getParameter(N.gl.MAX_TEXTURE_SIZE), dpr = window.devicePixelRatio || 1;
     const fin = m.image < 21 && dpr >= 1.3 && Math.max(innerWidth, innerHeight) * 2 <= Math.min(max, 4096);
@@ -135,19 +132,9 @@
     arreterPose();
   }
   function fermerPhoto() { if (photo && photo.url) URL.revokeObjectURL(photo.url); photo = null; $('photo').hidden = true; avant = 0; }
-  $('pose').onclick = () => { if (enCours) { arreterPose(); return; } choix.hidden = !choix.hidden; };
-  for (const b of choix.querySelectorAll('button[data-s]')) b.onclick = () => commencerPose(+b.dataset.s);
   $('garder').onclick = () => { if (photo && photo.blob && window.SOCLE) window.SOCLE.exporter(photo.blob, photo.nom, 'image/png'); };
   $('refaire').onclick = () => { const s = photo ? photo.secondes : 15; fermerPhoto(); commencerPose(s); };
   $('retour').onclick = fermerPhoto;
-
-  /* ────────── boutons ────────── */
-  for (const b of document.querySelectorAll('#lieux button')) b.onclick = () => aller(b.dataset.lieu);
-  $('fermer').onclick = () => V.fermer();
-  $('son').onclick = () => { const oui = LU.sons.activer(!LU.sons.actif); $('son').setAttribute('aria-pressed', oui ? 'true' : 'false'); $('son').textContent = oui ? 'Son : oui' : 'Son : non'; };
-  const plein = $('plein'), racine = document.documentElement;
-  if (!racine.requestFullscreen) plein.hidden = true;
-  plein.onclick = () => { const p = document.fullscreenElement ? document.exitFullscreen() : racine.requestFullscreen(); if (p && p.catch) p.catch(() => {}); };
 
   const boucle = (ms) => {
     requestAnimationFrame(boucle);
@@ -163,7 +150,7 @@
     if (enCours) { const r = Math.max(0, Math.ceil(enCours.duree - enCours.fait)); if ($('compte').textContent !== r + ' s') $('compte').textContent = r + ' s'; if (enCours.fait >= enCours.duree && pose.images > 0) finirPose(); }
   };
   /* pour les vérifications et « Mesurer » : calculer des images une à une */
-  LU.banc = { V, A, C, N, pose, mesures: m, aller, commencerPose, passer, rendre, forcer(q) { force = q || 0; }, get palier() { return N.echelle; }, juges, placer(x) { ouv = x; },
+  LU.banc = { V, A, C, N, pose, mesures: m, aller, commencerPose, arreterPose, passer, rendre, forcer(q) { force = q || 0; }, get palier() { return N.echelle; }, juges, placer(x) { ouv = x; },
     avance(s) { for (let i = 0; i < Math.round(s / PAS); i++) pas(); },
     /* une pose calculée image par image (ordinateur sans carte graphique) */
     poser(secondes, parImage) { let n = 0; while (enCours && enCours.fait < secondes) { for (let k = 0; k < parImage; k++) { pas(); enCours.fait += PAS; } imagePose(); n++; } pose.montrer(); return n; },

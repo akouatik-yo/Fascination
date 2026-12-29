@@ -57,3 +57,19 @@ Plus de relecture bloquante : copie de secours et points d'historique lus par ta
 
 ## 28/12 : fluidité
 - 28/12 : flou d'arrière-plan des commandes retiré (fond un peu plus opaque) : il coûtait jusqu'à 10 images par seconde au-dessus d'une image animée.
+
+## Menus communs : ancien → nouveau (`lo-menu.js`, `../menu/depuis-ecrin.js`)
+| ancien | nouveau |
+|---|---|
+| onglets Ménagerie, Jardin, Damier, Destins | plan |
+| onglet Carnet | gauche : « Carnet » |
+| le grand aquarium de nuit (Plus) | gauche : « La nuit » |
+| Couvercle et sa poignée au repos | bas : « Couvercle » |
+| Copier, Rejumeler, Dessiner, Greffon, Départs, Réglages du monde | bas |
+| Superposer les deux mondes | bas (Destins) |
+| Pause (et tirer la pause vers la gauche) | haut : pause, reculer (10 générations) ; la réglette du temps reste en pause |
+| Un pas | haut : avancer |
+| son | haut |
+| aide, réglages généraux | « Réglages » ; gaucher : « Général » |
+| plein écran | haut |
+| photo | haut (nouveau) |

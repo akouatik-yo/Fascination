@@ -15,8 +15,9 @@ const ICI = path.dirname(new URL(import.meta.url).pathname);
 const BASE = ['../socle/garde-gl.js', '../socle/veille.js', '../socle/retour.js', '../socle/exporter.js', '../gl/gl.js', '../tirage/tirage.js', '../qualite/qualite.js', '../son/sortie.js', '../regie/etats.js', '../voyage/voyage.js', '../ecrin/ecrin.js', '../coffre/coffre.js'];
 /* les briques que les pages des bancs chargent (banc-*.html) sont reprises d'elles-mêmes */
 const DES_BANCS = fs.readdirSync(ICI).filter((f) => /^banc-.*\.html$/.test(f)).flatMap((f) => [...fs.readFileSync(path.join(ICI, f), 'utf8').matchAll(/src="(\.\.\/[^"]+\.js)"/g)].map((m) => m[1]));
-const BRIQUES = [...new Set([...BASE, ...DES_BANCS])];
-const FEUILLES = ['../socle/polices.css', '../ecrin/ecrin.css', '../coffre/coffre.css', '../voyage/voyage.css', 'chaos.css'];
+const MENUS = ['../menu/mn-icones.js', '../menu/menu.js', '../menu/mn-plan.js', '../menu/plan/chaos.js', '../manette/manette.js', '../menu/depuis-ecrin.js'];
+const BRIQUES = [...new Set([...BASE, ...DES_BANCS, ...MENUS])];
+const FEUILLES = ['../socle/polices.css', '../ecrin/ecrin.css', '../coffre/coffre.css', '../voyage/voyage.css', '../menu/menu.css', '../menu/mn-plan.css', '../manette/manette.css', 'chaos.css'];
 /* ordre : ch-noyau.js, puis celui qu'emploient les pages des bancs (éprouvé par leurs auteurs), puis le reste */
 const tous = fs.readdirSync(ICI).filter((f) => /^ch-.*\.js$/.test(f)).sort();
 const desPages = fs.readdirSync(ICI).filter((f) => /^banc-.*\.html$/.test(f)).sort().flatMap((f) => [...fs.readFileSync(path.join(ICI, f), 'utf8').matchAll(/src="(ch-[^"]+\.js)"/g)].map((m) => m[1]));

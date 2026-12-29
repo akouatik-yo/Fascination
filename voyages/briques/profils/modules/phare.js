@@ -38,7 +38,7 @@
       PH.ecouter('heurt', () => S.medaille('roche'));
       if (PH.carte && PH.carte.faire) S.espionner(PH.carte, 'faire', () => { S.vu('carte'); S.medaille('facteur'); });
       /* le bouton garde sa propre référence : on écoute aussi le bouton */
-      document.addEventListener('pointerup', (e) => { const b = e.target && e.target.closest && e.target.closest('#ph-ui button'); if (b && /Carte postale/.test(b.textContent)) { S.vu('carte'); S.medaille('facteur'); } }, true);
+      document.addEventListener('pointerup', (e) => { const b = e.target && e.target.closest && e.target.closest('[data-mn="carte"]'); if (b) { S.vu('carte'); S.medaille('facteur'); } }, true);
       S.stock('phare.dessins', () => { let g = null; try { g = JSON.parse(localStorage.getItem('phare.dessins')); } catch (e) { return; } if (g && g.applique) { S.vu('dessin'); S.medaille('architecte'); } });
       S.chaque(900, () => {
         if (!PH.pret || !PH.phare) return;

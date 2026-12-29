@@ -13,8 +13,9 @@ const ICI = path.dirname(new URL(import.meta.url).pathname);
 const BASE = ['../socle/garde-gl.js', '../socle/veille.js', '../socle/retour.js', '../socle/exporter.js', '../qualite/qualite.js', '../coffre/coffre.js', '../son/sortie.js', '../gl/gl.js', '../ecrin/ecrin.js'];
 const PAGES = fs.readdirSync(ICI).filter((f) => /^banc-.*\.html$/.test(f)).sort();
 const scriptsDesPages = (re) => PAGES.flatMap((f) => [...fs.readFileSync(path.join(ICI, f), 'utf8').matchAll(re)].map((m) => m[1]));
-const BRIQUES = [...new Set([...BASE, ...scriptsDesPages(/src="(\.\.\/[^"]+\.js)"/g)])];
-const FEUILLES = ['../socle/polices.css', '../ecrin/ecrin.css', 'sirop.css'];
+const MENUS = ['../menu/mn-icones.js', '../menu/menu.js', '../menu/mn-plan.js', '../menu/plan/sirop.js', '../manette/manette.js', '../menu/depuis-ecrin.js'];
+const BRIQUES = [...new Set([...BASE, ...scriptsDesPages(/src="(\.\.\/[^"]+\.js)"/g), ...MENUS])];
+const FEUILLES = ['../socle/polices.css', '../ecrin/ecrin.css', '../menu/menu.css', '../menu/mn-plan.css', '../manette/manette.css', 'sirop.css'];
 const tous = fs.readdirSync(ICI).filter((f) => /^si-.*\.js$/.test(f)).sort();
 const scripts = [...new Set(['si-noyau.js', ...scriptsDesPages(/src="(si-[^"]+\.js)"/g), ...tous])].filter((f) => tous.includes(f));
 

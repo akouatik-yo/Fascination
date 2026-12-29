@@ -6,16 +6,13 @@
 <title>La peau du ciel</title>
 <link rel="stylesheet" href="../autorisations/autorisations.css">
 <link rel="stylesheet" href="bulles.css">
+<link rel="stylesheet" href="../menu/menu.css"><link rel="stylesheet" href="../menu/mn-plan.css"><link rel="stylesheet" href="../manette/manette.css">
 </head>
 <body>
 <canvas id="scene"></canvas>
 <canvas id="papier"></canvas>
 <canvas id="voile"></canvas>
 <div id="toucher"></div>
-<div id="outils"></div>
-<button id="son" aria-label="Son" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M4 9h4l5-4v14l-5-4H4z"/><path class="onde" d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12"/><path class="coupe" d="M16.5 9.5l5 5M21.5 9.5l-5 5"/></svg></button>
-<button id="retour" aria-label="Reculer jusqu'à l'établi" hidden><svg viewBox="0 0 24 24"><path d="M10 6l-6 6 6 6M4 12h16"/></svg></button>
-<button id="mesurer" hidden>Mesurer</button>
 <div id="tableau" hidden></div>
 <div id="panne" hidden></div>
 <!-- Ouvrir un lieu : index.html?lieu=<id>. Par file:// les images par chemin sont refusées par WebGL : lancer le navigateur avec
@@ -35,6 +32,12 @@
 <script src="../son/moteur-son.js"></script>
 <script src="../capteurs/capteurs.js"></script>
 <script src="../autorisations/autorisations.js"></script>
+<script src="../socle/exporter.js"></script>
+<script src="../menu/mn-icones.js"></script>
+<script src="../menu/menu.js"></script>
+<script src="../menu/mn-plan.js"></script>
+<script src="../menu/plan/bulles.js"></script>
+<script src="../manette/manette.js"></script>
 <script src="bu-coquille.js"></script>
 <script src="bu-lumiere-vitrail.js"></script>
 <script src="bu-etabli.js"></script>
@@ -51,6 +54,7 @@
 <script src="bu-sons.js"></script>
 <script src="bu-souffle.js"></script>
 <script src="bu-lieu-defouloir.js"></script>
+<script src="bu-menu.js"></script>
 <!--/SCRIPTS-->
 </body>
 </html>

@@ -49,3 +49,21 @@ Essais téléphone (suite) : la presse relit les cuves du solveur sans attendre 
 ## 28/12 : fluidité
 - 28/12 : flou d'arrière-plan des commandes retiré (fond un peu plus opaque) : il coûtait jusqu'à 10 images par seconde au-dessus d'une image animée.
 - 28/12 : un juge de qualité par cuve (niveau puis définition, plancher 0,8) ; il n'y en avait aucun.
+
+## Menus communs : ancien → nouveau (`si-menu.js`, `../menu/depuis-ecrin.js`)
+| ancien | nouveau |
+|---|---|
+| onglets La lettre, Deux lettres, Cuves (liste) | plan |
+| onglet Presse | plan ; avec l'instant en cours : « Tirer » (bas) |
+| onglet Livre | gauche : « Livre » |
+| le grand spectacle des encres (Plus) | gauche : « Spectacle » |
+| lumière | bas : « Lumière » (liste au lieu du tour) |
+| pause | haut |
+| gestes de la cuve | bas ; au-delà de trois, bulle « Geste » |
+| annuler, tirer, Départs, Réglages de la cuve, Recommencer | bas |
+| son | haut |
+| aide, réglages généraux (qualité, mouvement doux, texte) | « Réglages » ; gaucher : « Général » |
+| plein écran | haut |
+| photo | haut (nouveau) |
+
+Exceptions gardées : presse, livre et spectacle ont leurs commandes ; le menu se cache pendant le spectacle.

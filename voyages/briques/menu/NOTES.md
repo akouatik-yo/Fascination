@@ -30,3 +30,6 @@ const N = MENU.creer({ module, nom, icone /* dessin du rond bas */, peau: { mati
 - Une feuille prend la place restante entre les colonnes et les rangées ouvertes, jamais sur les deux ronds (`--mn-*`).
 - Sous le profil : au toucher de « Profil », et au message `{ voyages: 'dessus', oui }` de la page parente, le module est mis en pause (`temps.pause`) et son son coupé (`son.muet`), puis remis comme avant.
 - L'ancre `#scene=` est traitée par `mn-plan.js` (à charger avant `MENU.creer`).
+
+## Modules à coquille écrin
+`depuis-ecrin.js` (mode d'emploi en tête du fichier) : modèles `../chaos/ch-menu.js`, `../sirop/si-menu.js`, `../lois/lo-menu.js`.

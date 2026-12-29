@@ -1,35 +1,10 @@
 /* L'Aquarium des lois minuscules · la coquille : le monde occupe tout.
-   Au repos, le monde seul et la poignée du couvercle. Au toucher, les onglets et trois actions (Couvercle, Copier, Pause).
-   Les outils de dessin ne sortent qu'avec « Dessiner », la ligne du temps qu'en pause ou quand on tire la pause en arrière.
+   Les commandes sont dans les menus communs (lo-menu.js, ../menu/depuis-ecrin.js).
+   Les outils de dessin ne sortent qu'avec « Dessiner », la ligne du temps qu'en pause.
    Elle ne connaît que le contrat des bancs (CONTRAT.md) : boucle unique, historique, copie, couvercle, veilleur d'image. */
 (function (LO) {
   'use strict';
   const N = LO.noyau, el = N.el, esc = N.esc;
-  const P = (d) => '<svg viewBox="0 0 24 24" aria-hidden="true">' + d + '</svg>';
-  const IC = {
-    pause: P('<path d="M9 5v14M15 5v14"/>'), lecture: P('<path d="M8 5l11 7-11 7z"/>'), pas: P('<path d="M6 5l9 7-9 7zM19 5v14"/>'),
-    departs: P('<path d="M12 3l2.4 5.6L20 11l-5.6 2.4L12 19l-2.4-5.6L4 11l5.6-2.4z"/>'),
-    reglages: P('<path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2.2"/><circle cx="8" cy="17" r="2.2"/>'),
-    copier: P('<rect x="3" y="7" width="11" height="14" rx="3"/><path d="M8 7V6a3 3 0 0 1 3-3h7a3 3 0 0 1 3 3v8a3 3 0 0 1-3 3h-4"/>'),
-    rejumeler: P('<path d="M5 9h14M5 15h14"/>'),
-    couvercle: P('<path d="M3 17c3 3 15 3 18 0M4 12c0-4 16-4 16 0M12 9V5"/><circle cx="12" cy="4" r="1.4"/>'),
-    plus: P('<circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/>'),
-    dessiner: P('<path d="M4 20l1.2-4.6L15.6 5a2.3 2.3 0 0 1 3.3 3.3L8.6 18.8zM13.6 7l3.4 3.4"/>'),
-    fini: P('<path d="M5 12.5l4.5 4.5L19 7.5"/>'),
-    superposer: P('<circle cx="9.5" cy="12" r="6"/><circle cx="14.5" cy="12" r="6"/>'),
-    son: P('<path d="M4 10v4h4l5 4V6L8 10zM16.5 9a4 4 0 0 1 0 6M18.8 6.8a7 7 0 0 1 0 10.4"/>'),
-    muet: P('<path d="M4 10v4h4l5 4V6L8 10zM17 9.5l5 5M22 9.5l-5 5"/>'),
-    nuit: P('<path d="M20 14.5A8.5 8.5 0 0 1 9.5 4 8.5 8.5 0 1 0 20 14.5z"/>'),
-    aide: P('<circle cx="12" cy="12" r="9"/><path d="M9.5 9.2a2.6 2.6 0 1 1 3.6 2.4c-.7.4-1.1.9-1.1 1.7M12 17h.01"/>'),
-    plein: P('<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/>'),
-    outils: P('<circle cx="12" cy="12" r="3"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M18.4 5.6l-2.1 2.1M7.7 16.3l-2.1 2.1"/>'),
-    menagerie: P('<path d="M3 13c3-6 6-7 9-7s6 1 9 7c-3-2-6-1-9 3-3-4-6-5-9-3zM12 16v5"/>'),
-    jardin: P('<rect x="9" y="3" width="6" height="6" rx="1.5"/><rect x="15" y="9" width="6" height="6" rx="1.5"/><rect x="3" y="15" width="6" height="6" rx="1.5"/><rect x="9" y="15" width="6" height="6" rx="1.5"/><rect x="15" y="15" width="6" height="6" rx="1.5"/>'),
-    damier: P('<path d="M3 8h6l4 8h8M3 16h5"/><circle cx="9" cy="8" r="1.8"/><circle cx="17" cy="16" r="1.8"/>'),
-    destins: P('<circle cx="9" cy="12" r="6"/><circle cx="15" cy="12" r="6"/>'),
-    carnet: P('<path d="M5 5a2 2 0 0 1 2-2h12v16H7a2 2 0 0 0-2 2zM5 19V5M9 8h6M9 12h4"/>')
-  };
-  LO.icones = IC;
   const ORDRE = ['menagerie', 'jardin', 'damier', 'destins'];
   const COURTS = { menagerie: 'Ménagerie', jardin: 'Jardin', damier: 'Damier', destins: 'Destins', carnet: 'Carnet' };
   const AIDE = '<p>Une poche d’eau noire. Tout ce qui y bouge obéit à <b>une seule petite règle</b>, la même partout.</p><p><b>Le couvercle</b> montre cette règle à l’endroit même où elle agit. Touche le monde pour l’interroger ailleurs.</p><p><b>Copier</b> fait deux aquariums identiques : change une seule chose dans la copie et regarde l’écart s’éclairer.</p><p><b>Pause</b> ouvre la ligne du temps. Tu peux aussi tirer le bouton vers la gauche pour revenir en arrière.</p><p><b>Carnet</b> garde tes découvertes et les départs préparés.</p><h3>Sources</h3><p><b>Jeu de la vie</b> : John Conway, 1970. <b>HighLife</b> : Nathan Thompson, 1994. <b>WireWorld</b> et <b>Brian’s Brain</b> : Brian Silverman. <b>Lenia</b> : Bert Wang-Chak Chan, 2018.</p><p class="e-note">Polices : Gelasio et Atkinson Hyperlegible (SIL OFL 1.1). Le détail est dans le fichier LICENCES.txt.</p>';
@@ -175,7 +150,7 @@
         }
       }
       const actions = el('div', 'lo-choix');
-      const pas = el('button', 'lo-puce', IC.pas + '<span>Un pas</span>', { type: 'button' });
+      const pas = el('button', 'lo-puce', '<span>Un pas</span>', { type: 'button' });
       pas.addEventListener('click', () => { const i = app.instance(); if (i.moteur && i.moteur.pas) { i.avancer(1); app.historique().suivre(); montrer(true); } });
       actions.appendChild(pas);
       corps.appendChild(actions);
@@ -335,11 +310,6 @@
     /* le clic du même toucher arrive parfois bien après (appareil occupé) : on le retient tant qu'aucun nouveau doigt ne s'est posé */
     window.addEventListener('pointerdown', () => { voileSourd = false; }, true);
     window.addEventListener('click', (e) => { if (voileSourd && e.detail > 0) { voileSourd = false; e.stopPropagation(); e.preventDefault(); } }, true);
-    /* interface endormie : le toucher qui la réveille ne doit rien actionner de ce qui était effacé sous le doigt (le
-       navigateur donne le « clic » au bouton réapparu, alors que le doigt s'est posé sur l'eau) */
-    let pose = null, dormait = false;
-    window.addEventListener('pointerdown', (e) => { pose = e.target; dormait = !!(E && E.racine.classList.contains('repos')); }, true);
-    window.addEventListener('click', (e) => { if (dormait && e.detail > 0 && pose && !e.target.contains(pose) && !pose.contains(e.target)) { e.stopPropagation(); e.preventDefault(); } }, true);
     const vivants = {};   // id → { hote, inst, histo, dessin, veille }
     let courant = null, E = null, C = null, juge = null, boucle = null, son = null, endormi = false;
     const reduit = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
@@ -357,64 +327,24 @@
     const qualites = [];
     const actuel = () => vivants[courant];
 
-    /* ── le bas : la ligne du temps et les trois actions ; à droite, les outils quand on dessine ── */
+    /* ── le bas : la ligne du temps (quand la pause est mise) ── */
     const bas = el('div', 'lo-bas');
     const temps = el('div', 'lo-temps', '<input type="range" min="0" max="1" step="1" value="0" aria-label="Remonter le temps"><span></span>');
-    const barre = el('div', 'lo-barre', '', { role: 'toolbar', 'aria-label': 'Commandes' });
-    const outils = el('div', 'lo-outils', '', { role: 'toolbar', 'aria-label': 'Outils de dessin' });
-    bas.append(outils, temps, barre);
+    bas.append(temps);
     const tIci = temps.querySelector('span'), curseur = temps.querySelector('input');
-    const poignee = el('button', 'lo-puce lo-couvercle-bouton lo-poignee', IC.couvercle + '<span>Soulever le couvercle</span>', { type: 'button' });
-    let glisse = false, pauseAvant = false, btnPause = null, btnCouvercle = null;
+    let glisse = false, pauseAvant = false;
     curseur.addEventListener('pointerdown', () => { const a = actuel(); glisse = true; pauseAvant = a.inst.enPause(); a.inst.pause(true); majPause(); });
     curseur.addEventListener('input', () => { const a = actuel(); if (!a.histo) return; a.histo.aller(+curseur.value, a.inst.moteur.type !== 'lenia'); tIci.textContent = 'gén. ' + a.inst.moteur.generation; });
     const lacher = () => { if (!glisse) return; glisse = false; const a = actuel(); if (a.histo) a.histo.aller(+curseur.value, true); if (!pauseAvant && a.histo.bornes().ici >= a.histo.bornes().max) a.inst.pause(false); majPause(); };
     curseur.addEventListener('change', lacher); curseur.addEventListener('pointerup', lacher); curseur.addEventListener('pointercancel', lacher);
-
-    function bouton(ou, icone, nom, fn, o) {
-      const b = el('button', 'lo-puce' + (o && o.cls ? ' ' + o.cls : ''), icone + (o && o.texte ? '<span>' + esc(o.texte) + '</span>' : ''), { type: 'button', 'aria-label': nom, title: nom });
-      if (fn) b.addEventListener('click', () => fn(b));
-      ou.appendChild(b); return b;
-    }
-    let pausePeinte = null;
-    function majPause(force) {
-      if (!btnPause) return;
-      const p = actuel().inst.enPause();
-      bas.classList.toggle('en-pause', p);
-      if (p === pausePeinte && !force) return;
-      pausePeinte = p;
-      btnPause.innerHTML = (p ? IC.lecture : IC.pause) + '<span>' + (p ? 'Lecture' : 'Pause') + '</span>';
-      btnPause.setAttribute('aria-label', p ? 'Lecture' : 'Pause');
-    }
-    /* la pause se tire vers la gauche pour remonter le temps */
-    function brancherPause(b) {
-      let x0 = 0, g0 = 0, tire = false, appui = false, avant = false;
-      b.addEventListener('pointerdown', (e) => {
-        const a = actuel(); appui = true; tire = false; x0 = e.clientX; avant = a.inst.enPause();
-        g0 = a.histo ? a.histo.bornes().ici : 0;
-        try { b.setPointerCapture(e.pointerId); } catch (x) { /* */ }
-      });
-      b.addEventListener('pointermove', (e) => {
-        const a = actuel();
-        if (!appui || !a.histo) return;
-        const dx = e.clientX - x0;
-        if (!tire && dx > -14) return;
-        if (!tire) { tire = true; glisse = true; a.inst.pause(true); bas.classList.add('tire'); }
-        const bornes = a.histo.bornes();
-        a.histo.aller(g0 + (dx / 220) * Math.max(60, bornes.max - bornes.min), a.inst.moteur.type !== 'lenia');
-        curseur.min = bornes.min; curseur.max = Math.max(bornes.min + 1, bornes.max); curseur.value = a.inst.moteur.generation;
-        tIci.textContent = 'gén. ' + a.inst.moteur.generation;
-      });
-      const fin = (e) => {
-        if (!appui) return;
-        appui = false;
-        const a = actuel();
-        if (tire) { glisse = false; bas.classList.remove('tire'); a.histo.aller(a.inst.moteur.generation, true); }
-        else if (e.type === 'pointerup') a.inst.pause(!avant);
-        tire = false; majPause(true);
-      };
-      b.addEventListener('pointerup', fin); b.addEventListener('pointercancel', fin);
-      b.addEventListener('click', (e) => { if (e.detail === 0) { const a = actuel(); a.inst.pause(!a.inst.enPause()); majPause(true); } });   // clavier
+    function majPause() { bas.classList.toggle('en-pause', !!actuel().inst.enPause()); }
+    /* avancer d'un pas, ou remonter de quelques générations */
+    function pas(sens) {
+      const a = actuel(), i = a.inst;
+      i.pause(true);
+      if (sens > 0) { i.avancer(1); if (a.histo) a.histo.suivre(); }
+      else if (a.histo) { a.histo.suivre(); a.histo.aller(Math.max(a.histo.bornes().min, i.moteur.generation - 10), i.moteur.type !== 'lenia'); }
+      majPause(); majBarre();
     }
 
     const outilDeDessin = (liste) => liste.find((o) => ['pinceau', 'fil', 'matiere'].includes(o.id)) || liste[1] || liste[0];
@@ -423,43 +353,10 @@
       if (!liste.length || courant === 'destins') return;    // les destins n'ont pas d'outil de dessin : le premier bascule la vue
       a.dessin = oui;
       a.inst.outil((oui ? outilDeDessin(liste) : liste[0]).id);
-      E.fermerFeuille(); E.reveiller(); majBarre();
+      E.fermerFeuille(); majBarre();
       if (oui) E.toast('Dessine avec le doigt. « Fini » pour regarder.');
     }
-    function majBarre() {
-      const a = actuel(); if (!a) return;
-      const i = a.inst;
-      barre.innerHTML = ''; outils.innerHTML = '';
-      btnCouvercle = bouton(barre, IC.couvercle, 'Le couvercle : voir la loi', () => C.basculer(), { cls: 'lo-couvercle-bouton', texte: 'Couvercle' });
-      btnCouvercle.setAttribute('aria-pressed', String(!!(C && C.ouvert)));
-      btnCouvercle.disabled = !(i.moteur && i.moteur.loi);
-      const sansMoteur = !(i.moteur && i.moteur.pas);
-      if (courant === 'destins') bouton(barre, IC.rejumeler, 'Rendre les deux mondes identiques', () => { i.outil('jumeler'); majBarre(); }, { texte: 'Rejumeler' }).disabled = sansMoteur;
-      else bouton(barre, IC.copier, 'Copier l’aquarium', () => copier(), { texte: 'Copier' }).disabled = sansMoteur;
-      btnPause = bouton(barre, '', 'Pause', null, { cls: 'lo-pause' }); btnPause.disabled = sansMoteur; brancherPause(btnPause); majPause(true);
-      bouton(barre, IC.plus, 'Plus de commandes', menu);
-      if (a.dessin && courant !== 'destins' && i.outils) {
-        bouton(outils, IC.fini, 'Fini de dessiner', () => dessiner(false), { cls: 'lo-fini', texte: 'Fini' });
-        i.outils().slice(1).forEach((o) => bouton(outils, o.icone || esc(o.nom), o.nom, () => { i.outil(o.id); majBarre(); }).setAttribute('aria-pressed', String(!!o.actif)));
-      }
-    }
-    /* tout le reste tient dans une feuille */
-    function menu() {
-      const a = actuel(), i = a.inst, boite = el('div', 'lo-menu');
-      const item = (icone, nom, fn, o) => { const b = bouton(boite, icone, nom, fn, Object.assign({ cls: 'lo-item', texte: nom }, o)); return b; };
-      if (courant !== 'destins' && i.outils && i.outils().length > 1) item(IC.dessiner, a.dessin ? 'Fini de dessiner' : 'Dessiner', () => dessiner(!a.dessin));
-      if (i.prelever && i.outils().some((o) => o.id === 'greffon')) item(IC.destins, 'Le greffon', () => { a.dessin = true; E.fermerFeuille(); i.outil('greffon'); majBarre(); });
-      if (i.moteur && i.moteur.pas) item(IC.pas, 'Un pas', () => { E.fermerFeuille(); i.pause(true); i.avancer(1); a.histo && a.histo.suivre(); majPause(true); });
-      if (i.prereglages().length) item(IC.departs, 'Départs', () => E.feuille('Départs', N.departs(i, () => { a.histo && a.histo.vider(); patienter(a); E.fermerFeuille(); a.dessin = false; majBarre(); })));
-      if (i.reglages().length) item(IC.reglages, 'Réglages de ce monde', () => E.feuille('Réglages de ce monde', N.panneau(reglant(a, courant), ['temps', 'outil', 'matiere', 'avance'])));
-      if (courant === 'destins' && i.outils) item(IC.superposer, 'Superposer les deux mondes', () => { i.outil('superpose'); E.fermerFeuille(); });
-      if (son) { const s = item(son.actif() ? IC.son : IC.muet, son.actif() ? 'Son : oui' : 'Son : non', () => { son.basculer(); E.fermerFeuille(); E.toast(son.actif() ? 'Le son suit ce qui naît sur la ligne de lecture.' : 'Silence.'); }); s.setAttribute('aria-pressed', String(son.actif())); }
-      if (LO.spectacle) item(IC.nuit, 'Le grand aquarium de nuit', () => { E.fermerFeuille(); LO.spectacle.lancer(app); });
-      item(IC.aide, 'Comment ça marche', () => E.feuille('L’Aquarium', AIDE));
-      if (window.SOCLE && window.SOCLE.plein && window.SOCLE.plein.disponible()) item(IC.plein, 'Plein écran', () => { window.SOCLE.plein.basculer(); E.fermerFeuille(); });
-      item(IC.outils, 'Réglages généraux', () => E.ouvrirReglages());
-      E.feuille('Plus', boite);
-    }
+    function majBarre() { if (E) E.rafraichir(); }
 
     let toilePrete = null;
     function creerBanc(id) {
@@ -534,7 +431,6 @@
       if (!p) { const v = ouvrir(id); if (suite) suite(v); return; }
       if (p.w.fini) { const v = ouvrir(id); if (suite) suite(v); return; }
       p.w.presser();
-      majOnglets(id);
       p.w.promesse.then(() => window.VGL.apres(p.gl, 1500)).then(() => {
         if (attendu !== id) return;
         const v = ouvrir(id); if (suite) suite(v);
@@ -548,7 +444,7 @@
       if (avant) { avant.inst.actif(false); avant.hote.hidden = true; }
       courant = id;
       const v = vivants[id] || creerBanc(id);
-      v.hote.hidden = false; v.inst.actif(true); patienter(v); tailler(); majBarre(); majOnglets();
+      v.hote.hidden = false; v.inst.actif(true); patienter(v); tailler(); majBarre();
       return v;
     }
     /* copier : les destins reçoivent le monde tel qu'il est, avec sa matière et son cadrage, et se dédoublent */
@@ -558,11 +454,11 @@
       if (!etat) return;
       aller('destins', (d) => {
         d.inst.restaurer({ moteur: etat.moteur, style: etat.style, vue: etat.vue, naissance: true });
+        if (window.MENU) window.MENU.reussir('destins');
         if (d.histo) d.histo.vider();
         majBarre(); E.reveiller();
       });
     }
-    const majOnglets = (id) => E.racine.querySelectorAll('.e-onglet').forEach((b, i) => b.setAttribute('aria-selected', String(ORDRE[i] === (id || courant))));
 
     /* un réglage de loi modifie l'histoire : on l'encadre pour que le temps reste exact (les destins le font eux-mêmes) */
     let loiT = 0;
@@ -590,45 +486,35 @@
       tailler();
     }
 
-    const onglets = ORDRE.map((id) => ({ id, nom: COURTS[id], icone: IC[id], action: () => aller(id) }));
-    if (LO.carnet) onglets.push({ id: 'carnet', nom: COURTS.carnet, icone: IC.carnet, action: () => { if (C) C.fermer(); LO.carnet.ouvrir(app); } });
-    E = window.ECRIN.creer({
+    let app = null;
+    E = window.MENU.depuisEcrin({
       hote: document.body, cle: 'lois', titre: 'L’Aquarium des lois minuscules', peau: 'discrete', delai: 12,
-      medaillon: false, plein: false, reglages: false, onglets,
-      qualite: { change: () => appliquerQualite() }
-    });
-    E.racine.classList.add('lo-ecrin');
-    {
-      const panneau = E.racine.querySelector('.e-feuille');
-      let vidage = 0;
-      new MutationObserver(() => {
-        clearTimeout(vidage);
-        if (!panneau.classList.contains('ouvert')) vidage = setTimeout(() => { if (!panneau.classList.contains('ouvert')) panneau.querySelector('.e-corps').textContent = ''; }, 380);
-      }).observe(panneau, { attributes: true, attributeFilter: ['class'] });
-    }
+      qualite: { change: () => appliquerQualite() }, aide: { titre: 'L’Aquarium', html: AIDE }
+    }, LO.menu(() => app, {
+      actuel: () => actuel(), couvercle: () => C, relire: () => { majPause(); majBarre(); }, pas, dessiner, copier: () => copier(), son: () => son,
+      greffon: () => { const a = actuel(); a.dessin = true; a.inst.outil('greffon'); majBarre(); },
+      departs: () => { const a = actuel(), i = a.inst; E.feuille('Départs', N.departs(i, () => { a.histo && a.histo.vider(); patienter(a); E.fermerFeuille(); a.dessin = false; majBarre(); })); },
+      regler: () => E.feuille('Réglages de ce monde', N.panneau(reglant(actuel(), courant), ['temps', 'outil', 'matiere', 'avance'])),
+      carnet: () => { if (C) C.fermer(); LO.carnet.ouvrir(app); },
+      spectacle: () => { E.fermerFeuille(); LO.spectacle.lancer(app); }
+    }));
     E.ui.appendChild(bas);
-    E.racine.insertBefore(poignee, E.racine.querySelector('.e-voile'));
-    const app = {
+    app = {
       E, instance: () => actuel().inst, reglant: () => reglant(actuel(), courant), historique: () => actuel().histo || { geste() {}, noter() {}, suivre() {} }, banc: () => courant, def: (id) => bancs[id],
       ouvrir: (id) => ouvrir(id), aller, copier, toast: (t, ms) => E.toast(t, ms), reduit, majBarre: () => majBarre(),
       /* le spectacle prend tout l'écran : les bancs dorment pendant ce temps */
-      endormir(oui) { endormi = !!oui; const a = actuel(); if (a) { a.inst.actif(!oui); a.hote.hidden = !!oui; if (!oui) tailler(); } if (C) C.fermer(); },
+      endormir(oui) { endormi = !!oui; E.masquer(!!oui); const a = actuel(); if (a) { a.inst.actif(!oui); a.hote.hidden = !!oui; if (!oui) tailler(); } if (C) C.fermer(); },
       decalage: () => parseInt(actuel().hote.style.left, 10) || 0,
       surCouvercle(o) {
         degager(o);
         E.racine.classList.toggle('lo-sous-couvercle', o);
-        if (btnCouvercle) btnCouvercle.setAttribute('aria-pressed', String(o));
-        E.reveiller(); majPause();
+        majPause(); majBarre();
       }
     };
     /* le couvercle vit entre le monde et les commandes */
     const couche = el('div', 'lo-couche'); E.racine.insertBefore(couche, E.ui);
     C = creerCouvercle(couche, app);
     if (LO.son) son = LO.son.creer(app, couche);
-    /* la poignée répond quand le doigt se lève : au toucher l'interface se réveille, la poignée s'efface, et le « clic »
-       qui suit tomberait sur ce qu'il y a dessous (il est retenu). Le clavier, lui, passe par le clic. */
-    poignee.addEventListener('pointerup', (e) => { if (e.button > 0) return; voileSourd = true; E.reveiller(); C.ouvrir(); });
-    poignee.addEventListener('click', (e) => { if (e.detail === 0) { E.reveiller(); C.ouvrir(); } });
     if (window.SOCLE && window.SOCLE.retour) window.SOCLE.retour.ajouter(() => C.fermer());
     document.addEventListener('keydown', (e) => { if (e.key === 'Escape') C.fermer(); });
 
@@ -640,9 +526,6 @@
     const lancer = () => {
     if (!courant) ouvrir('menagerie');
     appliquerQualite();
-    /* à l'ouverture : le monde seul, et une poignée discrète. Le premier toucher réveille l'interface. */
-    E.racine.classList.add('repos');
-
     let majT = 0;
     boucle = (window.SOCLE && window.SOCLE.boucle ? window.SOCLE.boucle : (f) => { let p = 0; const pas = (t) => { f(p ? Math.min(0.5, (t - p) / 1000) : 0.016, t); p = t; requestAnimationFrame(pas); }; return { demarrer: () => requestAnimationFrame(pas) }; })((dt, t) => {
       if (endormi) return;

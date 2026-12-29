@@ -53,3 +53,18 @@ banc.mjs réveille l'interface avant « Quitter » : la barre du défilé s'effa
 ## 28/12 : fluidité
 - 28/12 : flou d'arrière-plan des commandes retiré (fond un peu plus opaque) : il coûtait jusqu'à 10 images par seconde au-dessus d'une image animée.
 - 28/12 : juge de qualité : seuils donnés (avec `cible: 30` seule, il ne descendait que sous 14 images/s) ; descente sous 26 images/s, montée au-delà de 44.
+
+## Menus communs : ancien → nouveau (`ch-menu.js`, `../menu/depuis-ecrin.js`)
+| ancien | nouveau |
+|---|---|
+| onglets des familles, puce « banc ▾ » | plan |
+| ronds du haut : défilé, carnet | gauche : « Défilé », « Carnet » |
+| rond plein écran | haut |
+| rond Réglages (qualité, mouvement doux, texte) | « Réglages » ; mode gaucher : « Général » |
+| son (réglages) | haut : son |
+| aide, crédits | « Réglages » |
+| pause | haut |
+| outils, actions du banc, ↻, Départs, Régler | rangée du bas |
+| photo | haut : photo (nouveau) |
+
+Exception gardée : la légende du banc (information). Le menu se cache pendant le défilé, qui a ses commandes.

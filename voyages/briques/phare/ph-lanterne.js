@@ -20,7 +20,7 @@ var etat = {
   batir: 1, demande: false
 };
 var oeuvre = null, travail = null, voxels = null;
-var doigts = {}, ui = null, panneau = null;
+var doigts = {}, panneau = null;
 
 /* ---------- ombrage ---------- */
 var VS3 = '#version 300 es\nlayout(location=0) in vec3 p;layout(location=1) in vec3 n;layout(location=2) in float m;layout(location=3) in float o;' +
@@ -769,18 +769,8 @@ function bouton(texte, parent, f) {
   b.style.cssText = 'font:15px/1 Georgia,serif;color:#e9d8ad;background:rgba(24,15,10,.82);border:1px solid #8a6a37;border-radius:22px;padding:11px 18px;margin:0 5px;pointer-events:auto';
   PH.appui(b, f); parent.appendChild(b); return b;
 }
-function boutons() {
-  if (ui) ui.remove();
-  ui = document.createElement('div');
-  ui.style.cssText = 'position:fixed;left:10px;right:10px;bottom:10px;display:flex;justify-content:space-between;pointer-events:none;z-index:20';
-  var g = document.createElement('div'), d = document.createElement('div'); ui.appendChild(g); ui.appendChild(d);
-  bouton('Dessine tes ombres', g, dessiner);
-  if (oeuvre && !oeuvre.original) bouton('L’original', g, function () { choisir(false); });
-  else if (travail) bouton('Mon dessin', g, function () { choisir(true); });
-  if (oeuvre && !oeuvre.original) bouton('En mer', d, function () { publierEmpreinte(); if (PH.aller) PH.aller('mer'); });
-  else bouton('Descendre', d, function () { if (PH.aller) PH.aller('mer'); });
-  document.body.appendChild(ui);
-}
+/* les commandes de la chambre sont dans les menus communs (ph-menu.js) */
+function boutons() { if (PH.surLanterne) PH.surLanterne(); }
 function reposer() { etat.yaw = 0; etat.isole = -1; etat.lampes.forEach(function (l) { l.u = l.v = 0; l.vise = null; }); }
 function choisir(mien) {
   reposer();
@@ -792,7 +782,6 @@ function choisir(mien) {
 function dessiner() {
   if (panneau) return;
   doigts = {};
-  if (ui) ui.style.display = 'none';
   var masques = [travail ? travail.a.slice() : new Uint8Array(NX * NY), travail ? travail.b.slice() : new Uint8Array(NZ * NY)];
   var gomme = false, propose = null;
   panneau = document.createElement('div');
@@ -870,8 +859,13 @@ if (PH.preparer) PH.preparer(function () { return preparer(); }, programmes);
 PH.vues.lanterne = {
   chauffer: function () { var tout = function () { etat.sale = true; etat.sig = ''; if (decor) decor.sig = ''; rendre(); etat.gestes = 0; }; tout.vue = true; return [function () { mise(); garnir(); }, tout]; },
   entrer: function () { etat.sale = true; doigts = {}; boutons(); },
-  sortir: function () { if (ui) ui.remove(); ui = null; if (panneau) { panneau.remove(); panneau = null; } doigts = {}; },
+  sortir: function () { if (panneau) { panneau.remove(); panneau = null; } doigts = {}; },
   pas: pas, rendre: rendre, doigt: doigt,
+  actions: {
+    dessiner: dessiner, choisir: choisir,
+    original: function () { return !!(oeuvre && oeuvre.original); }, aDessin: function () { return !!travail; }, enDessin: function () { return !!panneau; },
+    descendre: function () { if (oeuvre && !oeuvre.original) publierEmpreinte(); if (PH.aller) PH.aller('mer'); }
+  },
   /* pour les vérifications */
   etat: etat, repere: function () { var m = mise(); return { m: m, tete: [0, 1, 2].map(function (i) { return projeter3(tete(i), m); }), piece: projeter3(tourne(oeuvre.centrePiece || [0, 0, 0], etat.yaw + VUE), m) }; },
   dessins: function (a, b) { travail = { a: a, b: b }; choisir(true); PH.finirTravauxVite(); etat.batir = 1; etat.lampes[2].u = 0; etat.lampes[2].v = 0; majTexture(); PH.finirTravauxVite(); }

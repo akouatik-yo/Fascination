@@ -110,6 +110,7 @@
 
   /* ═════════ un menu ═════════ */
   M.creer = function (cfg) {
+    const arrivee = Date.now();
     const hote = cfg.hote || d.body;
     const dansApp = g.parent && g.parent !== g;
     const racine = el('div', 'mn', hote);
@@ -163,6 +164,9 @@
       if (ph) l.push(a('photo', 'Photo', 'photo', () => { Promise.resolve(ph.faire()).then((r) => r && exporter(r, (cfg.module || 'voyages') + '-' + new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-') + '.png', N.toast)).catch((e) => { console.error(e); N.toast('La photo n’a pas marché'); }); }, { visible: ph.visible }));
       if (v.neon) l.push({ id: 'neon', nom: 'Néon', icone: 'neon', type: 'bascule', famille: 'vue', lire: v.neon.lire, ecrire: v.neon.ecrire, visible: v.neon.visible });
       if (s && s.muet) l.push({ id: 'son', nom: () => (s.muet.lire() ? 'Remettre le son' : 'Couper le son'), icone: () => (s.muet.lire() ? 'muet' : 'son'), type: 'action', famille: 'son', faire: () => s.muet.ecrire(!s.muet.lire()), long: s.volume ? (b) => ouvrirBulle(b, { id: 'son', nom: 'Volume', type: 'curseur', min: 0, max: 1, pas: 0.05, lire: s.volume.lire, ecrire: s.volume.ecrire, texte: (x) => Math.round(x * 100) + ' %' }) : null });
+      /* un module sans horloge à lui montre quand même le temps passé depuis l'ouverture */
+      const depuis = { id: 'chrono', nom: 'Temps', type: 'chrono', famille: 'temps', lire: () => [mmss((Date.now() - arrivee) / 1000), ''] };
+      if (!t) l.push(depuis);
       if (t) {
         const tps = (id, nom, icone, faire, plus) => Object.assign({ id, nom, icone, type: 'action', faire, famille: 'temps' }, plus);
         /* de la droite vers la gauche : suivant, avancer, pause, reculer, précédent */
@@ -172,7 +176,7 @@
         if (t.pause) l.push(tps('pause', () => (t.pause.lire() ? 'Lecture' : 'Pause'), () => (t.pause.lire() ? 'lecture' : 'pause'), () => t.pause.ecrire(!t.pause.lire()), { actif: () => !!t.pause.lire(), visible: t.pause.visible }));
         si('reculer', 'Reculer', 'reculer'); si('precedent', 'Chapitre précédent', 'precedent');
         if (t.vitesse) { const V = t.vitesse; l.push({ id: 'vitesse', nom: 'Vitesse', icone: 'vitesse', type: 'choix', famille: 'temps', visible: V.visible, lire: V.lire, ecrire: V.ecrire, choix: () => val(V.choix).map((x) => (typeof x === 'object' ? x : { id: x, nom: '× ' + String(x).replace('.', ',') })), marque: () => { const x = V.lire(); return x === 1 ? '' : '×' + String(x).replace('.', ','); } }); }
-        if (t.chrono || t.heure) l.push({ id: 'chrono', nom: 'Temps', type: 'chrono', famille: 'temps', lire: () => [t.chrono ? mmss(t.chrono()) : '', t.heure ? t.heure() || '' : ''] });
+        if (t.chrono === undefined && !t.heure) l.push(depuis); else if (t.chrono || t.heure) l.push({ id: 'chrono', nom: 'Temps', type: 'chrono', famille: 'temps', lire: () => [t.chrono ? mmss(t.chrono()) : '', t.heure ? t.heure() || '' : ''] });
       }
       return l;
     }

@@ -79,6 +79,8 @@ for (const m of new Set(vivants.flatMap((v) => IMAGES_ENTIERES[v] || []))) {
   if (fs.existsSync(d)) for (const f of liste(d)) if (/\.webp$/i.test(f)) GARDER.push(path.join(m, 'images', f));
 }
 
+// les images des profils (pièces du portrait, cadres) sont demandées par script
+{ const d = path.join(BRIQ, 'profils', 'images'); if (fs.existsSync(d)) for (const f of liste(d)) if (/\.(webp|png|jpe?g|svg|json)$/i.test(f)) GARDER.push(path.join('profils', 'images', f)); }
 // Astéria charge ses données lourdes (reliefs, cartes fines) après l'ouverture, depuis un script (chargerDonnees)
 if (vivants.includes('asteria')) for (const f of fs.readdirSync(path.join(BRIQ, 'asteria'))) if (/^asteria-(globe|roches|geantes|fabrique|confins|missions)-donnees.*\.js$/.test(f)) GARDER.push(path.join('asteria', f));
 
@@ -202,6 +204,34 @@ for (const [h, fichiers] of parHash) {
 // dossiers devenus vides
 (function vider(d) { for (const e of fs.readdirSync(d, { withFileTypes: true })) if (e.isDirectory()) { vider(path.join(d, e.name)); if (!fs.readdirSync(path.join(d, e.name)).length) fs.rmdirSync(path.join(d, e.name)); } })(OUT);
 
+/* ---- profils (briques/profils), toujours : la garde en tête de chaque page (plus bas, après tout le reste), le suivi et sa liste en
+   fin de chaque module, et toutes les listes en un fichier pour la boutique. Avant l'écran d'attente, pour que suivi et liste passent
+   après les scripts du module. ---- */
+const PROF = path.join(BRIQ, 'profils'), PROF_OUT = path.join(OUT, 'modules', 'profils');
+const poserFichier = (de, vers) => { fs.mkdirSync(path.dirname(vers), { recursive: true }); fs.copyFileSync(de, vers); };
+{
+  for (const f of ['pf-garde.js', 'pf-suivi.js']) poserFichier(path.join(PROF, f), path.join(PROF_OUT, f));
+  const listes = [], dListes = path.join(PROF, 'modules');
+  for (const f of fs.existsSync(dListes) ? fs.readdirSync(dListes).filter((f) => f.endsWith('.js')).sort() : []) {
+    const code = fs.readFileSync(path.join(dListes, f), 'utf8'), m = f.slice(0, -3);
+    try { new Function(code); } catch (e) { console.warn(`  ! profils/modules/${f} illisible, écarté : ${e.message}`); continue; }
+    listes.push(`/* ${m} */\n;(function () {\n${code}\n})();\n`);
+    if (!vivants.includes(m)) continue;
+    poserFichier(path.join(dListes, f), path.join(PROF_OUT, 'modules', f));
+    const page = path.join(OUT, 'modules', m, 'index.html'), h = fs.readFileSync(page, 'utf8');
+    const balises = `<script src="../profils/pf-suivi.js"></script><script src="../profils/modules/${f}"></script>`;
+    let i = h.lastIndexOf('</body>'); if (i < 0 || i < h.lastIndexOf('</script>')) i = h.length;
+    fs.writeFileSync(page, h.slice(0, i) + balises + h.slice(i));
+  }
+  fs.mkdirSync(PROF_OUT, { recursive: true });
+  fs.writeFileSync(path.join(PROF_OUT, 'listes.js'), listes.join(''));
+  const accueil = path.join(OUT, 'index.html'); let h = fs.readFileSync(accueil, 'utf8');
+  h = h.replace('<script src="modules/profils/pf-noyau.js"></script>', '<script>window.PF_LISTES_GROUPEES=1</script><script src="modules/profils/pf-noyau.js"></script>');
+  fs.writeFileSync(accueil, h);
+  const sansListe = vivants.filter((m) => !fs.existsSync(path.join(dListes, m + '.js')));
+  console.log(`· profils : ${listes.length} listes (${octets(fs.statSync(path.join(PROF_OUT, 'listes.js')).size)})${sansListe.length ? ' ; sans liste : ' + sansListe.join(', ') : ''}`);
+}
+
 /* ---- écran d'attente (briques/attente) : en tête de la boutique et de chaque module ; leurs scripts partent après la première image ---- */
 if (process.env.VOYAGES_SANS_ATTENTE !== '1') {   // (sans : pour comparer les temps d'ouverture)
   const { fiche, inserer, choix } = await import('../../briques/attente/inserer.mjs');
@@ -232,6 +262,13 @@ if (process.env.VOYAGES_JOURNAL === '1') {
   poser('index.html', 'modules/journal/journal.js', 'boutique');
   for (const m of vivants) poser(path.join('modules', m, 'index.html'), path.relative(path.join('modules', m), path.join('modules', 'journal', 'journal.js')).split(path.sep).join('/'), m);
   console.log(`· journal d'essai ajouté à la boutique et à ${vivants.length} modules (${version})`);
+}
+
+/* ---- la garde des profils : la toute première ligne de chaque page (avant le journal) ---- */
+for (const rel of ['index.html', ...liste(path.join(OUT, 'modules')).filter((r) => /\.html$/i.test(r)).map((r) => path.join('modules', r))]) {
+  const f = path.join(OUT, rel), h = fs.readFileSync(f, 'utf8'), m = /<head[^>]*>/i.exec(h) || /<html[^>]*>/i.exec(h) || /<!doctype[^>]*>/i.exec(h);
+  const i = m ? m.index + m[0].length : 0, src = path.relative(path.dirname(f), path.join(PROF_OUT, 'pf-garde.js')).split(path.sep).join('/');
+  fs.writeFileSync(f, h.slice(0, i) + `<script src="${src}"></script>` + h.slice(i));
 }
 
 /* ---- 6. rapport ---- */

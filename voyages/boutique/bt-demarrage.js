@@ -3,6 +3,7 @@
   'use strict';
   const BT = window.BT;
   async function demarrer() {
+    if (window.PF && window.PF.pret) await window.PF.pret;   // profils : un échange coupé se termine avant toute lecture
     const prov = /[?&]provisoire/.test(location.search), calage = /[?&]calage/.test(location.search);
     let source = window.BT_SCENES;
     if (calage) { const m = BT.stock.lire('calage', null); if (m && m.lieux) source = m; } // les corrections du calage survivent au rechargement

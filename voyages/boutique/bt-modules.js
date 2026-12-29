@@ -72,7 +72,7 @@
     const m = M.catalogue.get(id);
     if (!m) { console.warn('module inconnu', id); BT.vue.bulle('…', pt.cx, pt.rect[1]); return; }
     if (m.futur) return endormi(m, pt);
-    if (M.courant || BT.vue.occupe) return;
+    if (M.courant || BT.vue.occupe || (window.PF && window.PF.occupe)) return;   // (pendant un changement de profil, rien ne s'ouvre)
     BT.vue.occupe = true;
     const iframe = el('iframe', 'module-cadre'); iframe.title = m.nom; iframe.setAttribute('allow', 'autoplay *; fullscreen *; accelerometer *; gyroscope *; magnetometer *; microphone *; camera *; midi *; screen-wake-lock *');
     iframe.setAttribute('allowfullscreen', '');
@@ -100,6 +100,7 @@
     bouton.className = 'visible ' + place(m); bouton.setAttribute('aria-label', 'Retour à la boutique');
     bouton.classList.add('vif'); setTimeout(() => bouton.classList.remove('vif'), 2800);
     BT.vue.occupe = false; ctx.ouvertA = performance.now();
+    if (window.PF && window.PF.ouvertModule) window.PF.ouvertModule(m.chemin);   // profils : visites, temps passé
     if (BT.surModule) BT.surModule(m, true);
   };
 
@@ -116,6 +117,7 @@
   const ANCRE = { microcosmes: (d) => (d.appareil || 'droit') + '=' + encodeURIComponent(d.echantillon), cultures: (d) => 'culture=' + encodeURIComponent(d.echantillon) };
   function changerPage(ctx, m, ancre) {
     ctx.fiche = m; ctx.ouvertA = performance.now(); ctx.iframe.title = m.nom;
+    if (window.PF && window.PF.ouvertModule) window.PF.ouvertModule(m.chemin);
     ctx.iframe.src = M.racine + m.chemin + '/index.html' + (ancre ? '#' + ancre : '');
     bouton.className = 'visible ' + place(m);
   }
@@ -141,6 +143,7 @@
     try { ctx.iframe.src = 'about:blank'; } catch (e) { /* */ }
     ctx.iframe.remove(); conteneur.textContent = ''; conteneur.classList.remove('ouvert'); conteneur.style.clipPath = '';
     M.courant = null; BT.vue.occupe = false;
+    if (window.PF && window.PF.fermeModule) window.PF.fermeModule();   // profils : ramasser ce que le module a annoncé
     if (BT.surModule) BT.surModule(ctx.entree, false);
   };
 

@@ -5,6 +5,6 @@ MENU.plan('iles', { nom: 'Les Îles de la casserole', famille: 'Le feu et la mat
   { id: 'archipel', nom: 'L’archipel', genre: 'experience', groupe: 'Les bancs', indice: 'La plaque avance', decouverte: 'archipel' },
   { id: 'terre', nom: 'La Terre ouverte', genre: 'experience', groupe: 'Les bancs', indice: 'Une grosse tranche', decouverte: 'terre' },
   { id: 'casserole', nom: 'La casserole', genre: 'experience', groupe: 'Les bancs', indice: 'Retour à la cuisine', decouverte: 'casserole' },
-  { id: 'benard', nom: 'Les deux plaques', genre: 'experience', groupe: 'Les bancs', indice: 'Sous le bouton « Plus »', decouverte: 'benard' },
+  { id: 'benard', nom: 'Les deux plaques', genre: 'experience', groupe: 'Les bancs', indice: 'Deux plaques de métal', decouverte: 'benard' },
   { id: 'orgues', nom: 'Le palais des orgues', genre: 'lieu', groupe: 'Les bancs', indice: 'Des colonnes de pierre', decouverte: 'orgues' }
 ] });

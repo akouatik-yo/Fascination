@@ -61,7 +61,7 @@
     const actuel = () => vivants[courant];
     let enVoyage = false, ordre = [];
     const gardes = {};          // état des bancs refermés pour ménager la carte graphique
-    const marges = () => (enVoyage ? { haut: 0, bas: 0 } : window.innerHeight < 500 ? { haut: 40, bas: 120 } : { haut: 54, bas: 140 });
+    const marges = () => (enVoyage ? { haut: 0, bas: 0 } : window.innerHeight < 500 ? { haut: 40, bas: 70 } : { haut: 54, bas: 76 });
 
     /* le toucher qui réveille l'interface ne doit rien actionner de ce qui était effacé sous le doigt */
     let pose = null, dormait = false, retenir = false;
@@ -71,14 +71,6 @@
 
     const haut = el('div', 'il-haut'), legende = el('div', 'il-legende', '', { 'aria-live': 'off' });
     haut.appendChild(legende);
-    const bas = el('div', 'il-bas');
-    const outils = el('div', 'il-barre il-outils', '', { role: 'toolbar', 'aria-label': 'Outils' });
-    const barre = el('div', 'il-barre', '', { role: 'toolbar', 'aria-label': 'Commandes' });
-    bas.append(outils, barre);
-    function bouton(ou, icone, nom, fn, texte, cls) {
-      const b = el('button', 'il-puce' + (cls ? ' ' + cls : ''), (icone || '') + (texte ? '<span>' + esc(texte) + '</span>' : ''), { type: 'button', 'aria-label': nom, title: nom });
-      b.addEventListener('click', () => fn(b)); ou.appendChild(b); return b;
-    }
     function reglages() {
       const i = actuel().inst, boite = el('div');
       const groupes = [['principal', null], ['temps', 'Le temps'], ['vue', 'La vue'], ['avance', 'Pour aller plus loin']];
@@ -87,7 +79,7 @@
         if (titre) boite.appendChild(el('h3', 'il-titre', titre));
         boite.appendChild(N.panneau(i, [g]));
       }
-      E.feuille('Réglages', boite);
+      E.feuille('Régler', boite);
     }
     function departs() {
       const i = actuel().inst;
@@ -95,39 +87,8 @@
     }
     function majBarre() {
       const a = actuel(); if (!a) return;
-      const i = a.inst;
-      barreSale = false; barre.innerHTML = ''; outils.innerHTML = '';
-      if (i.prereglages().length) bouton(barre, IC.departs, 'Départs', departs, 'Départs');
-      if (i.reglages().length) bouton(barre, IC.reglages, 'Réglages', reglages, 'Réglages');
-      if (i.pause) {
-        const p = i.enPause();
-        bouton(barre, p ? IC.lecture : IC.pause, p ? 'Lecture' : 'Pause', () => { i.pause(!i.enPause()); majBarre(); });
-        a.pausePeinte = p;
-      }
-      if (IL.spectacle) bouton(barre, IC.voyage, 'Le grand voyage des îles', () => IL.spectacle.lancer(app), window.innerWidth > 600 ? 'Voyage' : '');
-      bouton(barre, IC.plus, 'Plus', menu, window.innerWidth > 500 ? 'Plus' : '');
-      for (const t of i.outils ? i.outils() : []) {
-        bouton(outils, t.icone, t.nom, () => { i.outil(t.id); majBarre(); }, t.actif ? t.nom : '').setAttribute('aria-pressed', String(!!t.actif));
-      }
-    }
-    function menu() {
-      const i = actuel().inst, boite = el('div', 'il-menu');
-      const item = (icone, nom, fn) => bouton(boite, icone, nom, fn, nom, 'il-item');
-      if (IL.spectacle) item(IC.voyage, 'Le grand voyage des îles', () => { E.fermerFeuille(); IL.spectacle.lancer(app); });
-      for (const id of ['benard', 'orgues']) if (IL.bancs[id]) item(IC[id], COURTS[id], () => { E.fermerFeuille(); demander(id); });
-      if (IL.fiches) item(IC.carnet, 'Ce que tu regardes', () => IL.fiches.ouvrir(app));
-      item(IC.aide, 'Comment ça marche, crédits', () => E.feuille('Les Îles de la casserole', AIDE + CREDITS));
-      if (IL.carnet) item(IC.carnet, 'Carnet : garder, rouvrir', () => { E.fermerFeuille(); IL.carnet.ouvrir(app); });
-      item(IC.photo, 'Photo', async () => {
-        E.fermerFeuille();
-        const c = await actuel().inst.photo(2000);
-        const ok = window.SOCLE && window.SOCLE.exporter ? await window.SOCLE.exporter(c, 'iles-' + courant + '.png') : false;
-        E.toast(ok ? 'Photo enregistrée.' : 'La photo n’a pas pu être enregistrée.');
-      });
-      if (son) item(son.actif() ? IC.son : IC.muet, son.actif() ? 'Son : oui' : 'Son : non', () => { son.basculer(); E.fermerFeuille(); E.toast(son.actif() ? 'Mer, souffle et roche : une ambiance inventée.' : 'Silence.'); });
-      if (window.SOCLE && window.SOCLE.plein && window.SOCLE.plein.disponible()) item(IC.plein, 'Plein écran', () => { window.SOCLE.plein.basculer(); E.fermerFeuille(); });
-      item(IC.reglages, 'Qualité et affichage', () => E.ouvrirReglages());
-      E.feuille('Plus', boite);
+      barreSale = false; if (a.inst.pause) a.pausePeinte = a.inst.enPause();
+      E.rafraichir();
     }
 
     /* première visite d'un écran tactile : les mondes les plus lourds commencent léger et montent s'ils le peuvent (le contraire saccade, puis tombe plus bas) */
@@ -192,7 +153,7 @@
       if (visee !== attenteId) { attenteId = visee; attenteT = t; }
       if (c) window.VOYAGES_PREPARE = { scene: visee, fait: c.fini ? c.total : c.donnees + (c.job ? c.total - 1 - c.job.liste.length : 0), total: c.total }; else if (window.VOYAGES_PREPARE) window.VOYAGES_PREPARE.fait = window.VOYAGES_PREPARE.total;
       const oui = !!c && !enVoyage && t - attenteT > 400; if (oui !== souffle.classList.contains('la')) souffle.classList.toggle('la', oui);
-      if (oui) { const b = E.racine.querySelectorAll('.e-onglet')[DOCK.indexOf(visee)], r = b && b.getBoundingClientRect(); souffle.style.left = (r && r.width ? r.left + r.width / 2 : window.innerWidth / 2) + 'px'; souffle.style.top = (r && r.width ? r.top : window.innerHeight - 70) + 'px'; }
+      if (oui) { const r = null; souffle.style.left = (r && r.width ? r.left + r.width / 2 : window.innerWidth / 2) + 'px'; souffle.style.top = (r && r.width ? r.top : window.innerHeight - 70) + 'px'; }
     }
     /* un toucher sur un onglet : le monde présent reste vivant pendant que l'autre se prépare */
     function demander(id) {
@@ -224,22 +185,22 @@
       ordre = ordre.filter((x) => x !== id); ordre.push(id); menager();
       return v;
     }
-    const majOnglets = () => E.racine.querySelectorAll('.e-onglet').forEach((b, i) => b.setAttribute('aria-selected', String(DOCK[i] === (visee || courant))));
+    const majOnglets = () => E.rafraichir();
     const auto = (id) => juges[id] || { niveau: 'normal', echelle: 1 };
     const niveau = (id) => { const q = E ? E.qualite() : 'auto'; return q === 'haute' ? 'beau' : q === 'eco' ? 'eco' : q === 'moyenne' ? 'normal' : auto(id).niveau; };
     const echelle = (id) => (!E || E.qualite() === 'auto' ? Math.max(0.65, auto(id).echelle * (auto(id).niveau === 'eco' ? 0.8 : 1)) : E.echelle());
     function appliquerQualite() { if (!E) return; qualites.forEach((q) => q.regler(niveau(q.id), echelle(q.id))); tailler(); }
 
-    E = window.ECRIN.creer({
+    let app = null;
+    E = window.MENU.depuisEcrin({
       hote: document.body, cle: 'iles', titre: 'Les Îles de la casserole', peau: 'discrete', delai: 14,
-      medaillon: false, plein: false, reglages: false,
-      onglets: DOCK.map((id) => ({ id, nom: COURTS[id], icone: IC[id], action: () => demander(id) })),
-      qualite: { change: () => appliquerQualite() }
-    });
+      qualite: { change: () => appliquerQualite() },
+      aide: { titre: 'Les Îles de la casserole', html: AIDE + CREDITS }
+    }, IL.menu({ app: () => app, demander: (id) => demander(id), departs: () => departs(), regler: () => reglages(), fermer: () => E.fermerFeuille() }));
     E.racine.classList.add('il-ecrin');
-    E.ui.append(haut, bas);
+    E.ui.append(haut);
     if (IL.son) son = IL.son.creer();
-    const app = {
+    app = {
       E, banc: () => courant, def: (id) => bancs[id], instance: () => actuel().inst, ouvrir, appreter, majBarre, toast: (t, ms) => E.toast(t, ms), son,
       spectacle(oui) { enVoyage = !!oui; tailler(); majBarre(); },
       reduit: !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches)

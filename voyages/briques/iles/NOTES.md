@@ -75,3 +75,17 @@ Fluidité et son à juger sur la tablette.
 
 ## 28/12 : définition relevée
 Plancher commun à tous les mondes (`il-noyau.js`, `tailler`) : jamais sous 0,7 de la toile (L’île 941 → 1400 px de large). Casserole non mesurée : à surveiller.
+
+## Menus communs (ancien → nouveau)
+`il-menu.js` (adaptateur `../menu/depuis-ecrin.js`). `construire.mjs` écrit `index.html` : les briques des menus sont dans `BASE` et `FEUILLES`. Gardés à l'écran : la ligne d'état, les commandes du grand voyage.
+
+| ancien | nouveau |
+|---|---|
+| onglets des cinq mondes ; Deux plaques et Les orgues (sous « Plus ») | Plan |
+| Départs, Réglages, outils du banc | rangée du bas (« Départs », « Régler », outils) |
+| Pause, Son, Photo, Plein écran | menu du haut |
+| Grand voyage | gauche « Voyage » |
+| Ce que tu regardes | gauche « Fiches » |
+| Carnet | « Garder » |
+| Comment ça marche, crédits | « Réglages » |
+| Qualité et affichage | « Général » |

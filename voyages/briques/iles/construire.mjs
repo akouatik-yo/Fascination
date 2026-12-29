@@ -12,11 +12,11 @@ import { gzipSync } from 'node:zlib';
 import { cssInline } from '../socle/fabriquer-inline.mjs';
 
 const ICI = path.dirname(new URL(import.meta.url).pathname);
-const BASE = ['../socle/garde-gl.js', '../socle/veille.js', '../socle/retour.js', '../socle/exporter.js', '../qualite/qualite.js', '../ecrin/ecrin.js', '../coffre/coffre.js', '../regie/etats.js', '../voyage/voyage.js'];
+const BASE = ['../socle/garde-gl.js', '../socle/veille.js', '../socle/retour.js', '../socle/exporter.js', '../qualite/qualite.js', '../ecrin/ecrin.js', '../menu/mn-icones.js', '../menu/menu.js', '../menu/mn-plan.js', '../menu/plan/iles.js', '../manette/manette.js', '../menu/depuis-ecrin.js', '../coffre/coffre.js', '../regie/etats.js', '../voyage/voyage.js'];
 /* les briques que les pages des bancs chargent (banc-*.html) sont reprises d'elles-mêmes */
 const DES_BANCS = fs.readdirSync(ICI).filter((f) => /^banc-.*\.html$/.test(f)).flatMap((f) => [...fs.readFileSync(path.join(ICI, f), 'utf8').matchAll(/src="(\.\.\/[^"]+\.js)"/g)].map((m) => m[1]));
 const BRIQUES = [...new Set([...BASE, ...DES_BANCS])];
-const FEUILLES = ['../socle/polices.css', '../ecrin/ecrin.css', '../coffre/coffre.css', '../voyage/voyage.css', 'iles.css'];
+const FEUILLES = ['../socle/polices.css', '../ecrin/ecrin.css', '../coffre/coffre.css', '../voyage/voyage.css', '../menu/menu.css', '../menu/mn-plan.css', '../manette/manette.css', 'iles.css'];
 /* ordre : il-noyau.js, puis celui qu'emploient les pages des bancs (éprouvé par leurs auteurs), puis le reste */
 const tous = fs.readdirSync(ICI).filter((f) => /^il-.*\.js$/.test(f)).sort();
 const desPages = fs.readdirSync(ICI).filter((f) => /^banc-.*\.html$/.test(f)).sort().flatMap((f) => [...fs.readFileSync(path.join(ICI, f), 'utf8').matchAll(/src="(il-[^"]+\.js)"/g)].map((m) => m[1]));

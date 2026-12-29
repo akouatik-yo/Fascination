@@ -158,32 +158,34 @@
     const enSpectacle = () => !!(bal && bal.enCours());
 
     /* ── l'écrin : au repos, l'image seule ── */
-    E = ECRIN.creer({
+    E = MENU.depuisEcrin({
       hote: racine, cle: 'graveur', titre: 'Le Graveur à deux mains', sous: SOUS.pendules, sceau: 'G', delai: DELAI,
       qualite: { defaut: 'auto', change: (v, ech) => { qualite.niveau = v; qualite.echelle = v === 'auto' && Q ? Q.echelle : ech; if (E) mesurer(); } },
       son: son ? { change: (actif) => son.muet(!actif), aide: 'Les bruits de l’atelier : plume, dents, cordes, presse.' } : null,
       reglages: son ? [{ id: 'accord', nom: 'Entendre l’accord', aide: 'Deux notes douces au rapport des deux pendules.', type: 'bascule', valeur: false, change: (v) => son.ecouterAccord(v) }] : [],
-      onglets: BANCS.map(([id, nom]) => ({ id, nom, icone: ICONES[id], action: () => choisir(id) })).concat([
-        { id: 'machine', nom: 'Machine', icone: ICONES.machineP, remplir: () => {}, ouvrir: (t) => { tiroirMachine = t; remplirPanneau(t); setTimeout(() => mesurer(), 0); }, fermer: () => { tiroirMachine = null; setTimeout(() => mesurer(), 0); } },
-        { id: 'carnet', nom: 'Carnet', icone: ICONES.carnet, action: () => { E.tiroir(null); carnet && carnet.ouvrir(); } },
-      ]),
       aide: { html: AIDE + '<h3>Crédits et sources</h3>' + CREDITS },
       cbCache: () => son && son.suspendre(), cbVisible: () => son && son.reprendre(),
-    });
+    }, GV.menu({
+      courant: () => courant, inst: () => inst(), icones: ICONES,
+      rang: () => repartir().rang, relire: () => majOutils(),
+      coffre: () => carnet.coffre, garder: () => garder(),
+      reprendre: (c) => { if (c.donnees && c.donnees.oeuvre) reprendre(GV.noyau.deballer(c.donnees.oeuvre)); },
+      enBal: () => enSpectacle(), enPage: () => !!((carnet && carnet.ouvert && carnet.ouvert()) || (comparer && comparer.ouvert())),
+      panneau: () => ouvrirPanneau(),
+      carnet: () => { fermerPanneau(); if (carnet) carnet.ouvrir(); majOutils(); },
+      /* l'ancre #scene= peut arriver avant que l'atelier soit monté */
+      aller: function va(id) {
+        if (!globalThis.__gv) { setTimeout(() => va(id), 200); return; }
+        if (id === 'bal') { if (bal && !bal.enCours()) bal.demarrer(); return; }
+        if (enSpectacle()) bal.arreter();
+        choisir(id);
+      },
+    }));
     E.racine.classList.add('gv', 'repos');
     /* réveiller doit aussi réarmer le minuteur qui efface les outils (il écoute les gestes sur la fenêtre) */
     const reveiller0 = E.reveiller; E.reveiller = () => { reveiller0(); dispatchEvent(new Event('wheel')); };
     if (son) { son.muet(!E.son()); son.ecouterAccord(!!E.reglage('accord')); }
-    const onglets = {}; E.ui.querySelectorAll('.e-dock .e-onglet').forEach((b, i) => { onglets[i < BANCS.length ? BANCS[i][0] : i === BANCS.length ? 'machine' : 'carnet'] = b; });
-    const sousTitre = E.ui.querySelector('.e-medaillon small');
-    /* le seul bouton visible au repos */
-    const reveil = el('button', 'gv-reveil', ICONES.machineP, { type: 'button', 'aria-label': 'Montrer les outils', title: 'Les outils' });
-    reveil.addEventListener('click', (ev) => { ev.stopPropagation(); E.reveiller(); });
-    E.racine.appendChild(reveil);
-
-    /* ── une seule rangée de gestes : trois au plus, avec leur nom ── */
-    const gestes = el('div', 'gv-gestes', '', { role: 'group', 'aria-label': 'Gestes' });
-    E.ui.append(gestes);
+    const onglets = {};
     const rond = (cls, nom, icone, action, actif) => {
       const b = el('button', cls, (icone || '') + '<span>' + esc(nom) + '</span>', { type: 'button', title: nom });
       if (actif != null) b.setAttribute('aria-pressed', String(!!actif));
@@ -208,15 +210,17 @@
       }
       return { rang, autres };
     }
-    function majOutils() {
-      gestes.textContent = '';
-      if (!inst()) return;
-      repartir().rang.forEach((x) => {
-        const b = rond('gv-geste' + (x.principal && courant === 'cuivre' ? ' principal' : ''), x.nom, x.icone, () => { x.agir(); majOutils(); }, x.actif);
-        b.dataset.id = x.id; gestes.appendChild(b);
-      });
-      gestes.hidden = !gestes.children.length;
+    function majOutils() { E.rafraichir(); }
+    /* le panneau « Machine » : une feuille des menus communs */
+    function ouvrirPanneau() {
+      if (carnet && carnet.ouvert && carnet.ouvert()) carnet.fermer();
+      if (comparer && comparer.ouvert()) comparer.fermer();
+      const t = el('div', '');
+      const fini = () => { if (tiroirMachine === t) tiroirMachine = null; setTimeout(() => mesurer(), 0); };
+      E.feuille('Machine', t, { fermer: fini });
+      tiroirMachine = t; remplirPanneau(t); setTimeout(() => mesurer(), 0);
     }
+    function fermerPanneau() { if (tiroirMachine) { tiroirMachine = null; E.fermerFeuille(); setTimeout(() => mesurer(), 0); } }
     const aUnRendu = (a) => !!(a && courant !== 'cuivre' && (a.rendu || (a.reglages && a.reglages().some((r) => r.cle === 'rendu'))));
     function renduCourant() {
       const oe = inst() && inst().oeuvre && inst().oeuvre();
@@ -245,7 +249,7 @@
     }
     function graver(oe) {
       oe = oe || oeuvreCourante(); if (!oe) { E.toast('Laisse d’abord la plume dessiner un peu.'); return; }
-      derniereOeuvre = nommer(oe); E.tiroir(null); choisir('cuivre');
+      derniereOeuvre = nommer(oe); fermerPanneau(); choisir('cuivre');
     }
     const signature = (oe) => oe.machine + JSON.stringify(oe.parametres) + (oe.jusqua || '');
     /* la planche de cuivre reçoit le dernier dessin, sans recommencer s'il est déjà dessus */
@@ -259,7 +263,7 @@
       if (mode === 'graver') { graver(oe); return; }
       const id = oe.machine === 'train' ? 'compas' : oe.machine;
       aller(id, { charger: oe, fini: true });
-      if (mode === 'variante') { E.reveiller(); E.tiroir('machine'); }
+      if (mode === 'variante') { E.reveiller(); ouvrirPanneau(); }
     }
 
     /* ── les bancs ── */
@@ -297,7 +301,7 @@
           if (courant !== id) return;
           if (nom === 'etat') { majOutils(); }
           else if (nom === 'dire') { if (!enSpectacle()) E.toast(det, 3600); }
-          else if (nom === 'oeuvre') { derniereOeuvre = det || derniereOeuvre; if (!enSpectacle()) E.toast('La feuille est finie : tu peux la garder.', 3600); }
+          else if (nom === 'oeuvre') { derniereOeuvre = det || derniereOeuvre; if (!enSpectacle()) MENU.reussir(id); if (!enSpectacle()) E.toast('La feuille est finie : tu peux la garder.', 3600); }
           else if (nom === 'graver') graver(det);
         },
       };
@@ -320,7 +324,6 @@
       if (neuf) creerBanc(id);
       const a = inst();
       for (const k in onglets) if (k !== 'machine' && k !== 'carnet') onglets[k].setAttribute('aria-selected', String(k === id));
-      sousTitre.textContent = SOUS[id];
       E.racine.dataset.banc = id;
       a.actif && a.actif(true);
       mesurer();
@@ -335,7 +338,7 @@
         }
       }
       majOutils();
-      if (tiroirMachine) E.tiroir(null);
+      fermerPanneau();
       mesurer();
     }
 
@@ -380,11 +383,11 @@
       if (!a) return;
       const relire = () => { majOutils(); if (tiroirMachine) remplirPanneau(t, true); };
       const tete = [];
-      if (bal) tete.push({ nom: 'Le bal des machines · ' + bal.duree(), icone: ICONES.jouer, cls: 'large', agir: () => { E.tiroir(null); bal.demarrer(); } });
-      if (comparer && a.oeuvre && courant !== 'cuivre') tete.push({ nom: 'Comparer deux feuilles', icone: ICONES.feuille, agir: () => { const oe = a.oeuvre(); E.tiroir(null); comparer.ouvrir(oe); } });
+      if (bal) tete.push({ nom: 'Le bal des machines · ' + bal.duree(), icone: ICONES.jouer, cls: 'large', agir: () => { fermerPanneau(); bal.demarrer(); } });
+      if (comparer && a.oeuvre && courant !== 'cuivre') tete.push({ nom: 'Comparer deux feuilles', icone: ICONES.feuille, agir: () => { const oe = a.oeuvre(); fermerPanneau(); comparer.ouvrir(oe); } });
       if (tete.length) t.appendChild(pastilles(tete));
       const V = a.vues ? a.vues() : [];
-      if (V.length) { t.appendChild(el('h3', '', 'Regarder')); t.appendChild(pastilles(V.map((v) => ({ nom: v.nom, icone: ICONES[v.id], actif: a.vue() === v.id, agir: () => { a.vue(v.id); E.tiroir(null); } })))); }
+      if (V.length) { t.appendChild(el('h3', '', 'Regarder')); t.appendChild(pastilles(V.map((v) => ({ nom: v.nom, icone: ICONES[v.id], actif: a.vue() === v.id, agir: () => { a.vue(v.id); fermerPanneau(); } })))); }
       if (aUnRendu(a)) {
         t.appendChild(el('h3', '', 'Encre et papier'));
         const e = el('div', 'gv-encres'), actuel = renduCourant();
@@ -413,7 +416,7 @@
           const b = el('button', image ? 'gv-carte' : '', image ? '<img alt="" width="200" height="200"><b>' + esc(p.nom) + '</b>' : esc(p.nom), { type: 'button', title: p.phrase || p.nom });
           b.addEventListener('click', () => {
             a.appliquer(p.id); if (renduChoisi && a.rendu && tr && tr.r.rendu === 'ivoire') a.rendu(renduChoisi);
-            deux && deux.quitter(); majOutils(); E.tiroir(null); if (p.phrase) E.toast(p.phrase, 4200);
+            deux && deux.quitter(); majOutils(); fermerPanneau(); if (p.phrase) E.toast(p.phrase, 4200);
           });
           g.appendChild(b);
           if (!image) return;
@@ -438,14 +441,12 @@
     let dernMarges = '';
     /* les marges disent au banc ce que la coquille couvre quand elle est là : la feuille se cadre à côté */
     function calculerMarges(l, h) {
-      const paysage = l > h, bas0 = h <= 520 ? 62 : 72, tiroir = !!tiroirMachine;
+      const paysage = l > h, f = tiroirMachine && tiroirMachine.closest('.mn-feuille'), r = f && f.getBoundingClientRect();
       E.racine.classList.toggle('gv-paysage', paysage);
-      E.racine.classList.toggle('gv-tiroir', tiroir);
-      const bas = bas0 + (l > h && h <= 480 ? 0 : 62) + (   // téléphone couché : les gestes sont sur la ligne des onglets
-        E.racine.classList.contains('gv-enprise') ? 132 : 0);
+      const bas = 62 + (E.racine.classList.contains('gv-enprise') ? 132 : 0);
       if (enSpectacle()) Object.assign(marges, { haut: 16, bas: 16, gauche: 8, droite: 8 });
-      else if (paysage) Object.assign(marges, { haut: 58, bas, gauche: 8, droite: tiroir ? tiroirMachine.offsetWidth + 18 : 8 });
-      else Object.assign(marges, { haut: 58, bas: tiroir ? h - tiroirMachine.offsetTop + 6 : bas, gauche: 8, droite: 8 });
+      else if (paysage) Object.assign(marges, { haut: 58, bas, gauche: r ? Math.round(r.right) + 8 : 8, droite: 8 });
+      else Object.assign(marges, { haut: 58, bas: r ? Math.max(bas, Math.round(h - r.top) + 6) : bas, gauche: 8, droite: 8 });
     }
     function mesurer(force) {
       const a = inst(); if (!a || !E) return;

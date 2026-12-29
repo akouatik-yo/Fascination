@@ -71,3 +71,6 @@ body{font:15px/1.45 var(--il-sans)}
 
 /* Flou des commandes retiré : il coûtait jusqu'à 10 images par seconde au-dessus d'une image animée (fond un peu plus opaque à la place). */
 *{backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
+
+/* menus communs : la ligne d’état passe sous la rangée du haut quand elle est ouverte */
+.il-haut{margin-top:var(--mn-haut,0px);margin-right:var(--mn-droite,0px)}

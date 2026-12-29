@@ -45,3 +45,18 @@ Essais téléphone (suite) : téléphone couché, la machine est approchée, ong
 
 ## 28/12 : définition relevée
 Facteurs de définition relevés (éco 0,8, moyenne 0,9, plus de baisse en dessous) : Compas 1068 → 1423, Cuivre 1080 → 1414 px. À mesurer.
+
+## Menus communs (ancien → nouveau)
+`gv-menu.js` (adaptateur `../menu/depuis-ecrin.js`). Exceptions gardées à l'écran : la carte « à deux mains » (frise), le titre et la barre du bal, les pages Carnet et Comparer.
+
+| ancien | nouveau |
+|---|---|
+| onglets Pendules, Compas, Fils, Cuivre ; bal | Plan |
+| onglet Machine (vues, encres, gestes, accord, dessins, réglages fins, comparer, bal) | gauche « Machine » ; en bas « Dessins » / « Tirage » |
+| onglet Carnet | gauche « Carnet » ; les feuilles sont aussi dans « Garder » |
+| rangée de gestes | rangée du bas |
+| Pause (rangée) | menu du haut |
+| son, réglage « Entendre l'accord », aide et crédits | menu du haut, « Réglages » |
+| bouton « Montrer les outils » | les deux ronds |
+
+Manette (table aux fils) : un stick par poignée.

@@ -6,6 +6,9 @@
 <meta name="theme-color" content="#03050b">
 <title>Feu d’artifice</title>
 <link rel="stylesheet" href="../socle/polices.css">
+<link rel="stylesheet" href="../menu/menu.css">
+<link rel="stylesheet" href="../menu/mn-plan.css">
+<link rel="stylesheet" href="../manette/manette.css">
 <style>
   :root {
     --fond: #03050b; --encre: #f3eee6; --doux: rgba(243, 238, 230, .66); --pale: rgba(243, 238, 230, .42); --verre: rgba(9, 12, 22,0.83); --verre2: rgba(8, 10, 18, .9);
@@ -185,31 +188,25 @@
   .seg button, .boutons button, .ligne > button.seg { min-height: 40px; min-width: 40px; }
   .ligne label { min-height: 40px; display: inline-flex; align-items: center; flex: 1 1 auto; }
   input[type="checkbox"] { width: 24px; height: 24px; flex: none; }
+  /* ── menus communs : chacun leur laisse la place ── */
+  .zone-bas { bottom: max(calc(var(--bas) + 4px), calc(var(--mn-bas, 0px) + 4px)); }
+  .magasin { right: max(10px, var(--mn-droite, 0px)); top: max(calc(var(--haut) + 58px), var(--mn-haut, 0px)); bottom: max(calc(var(--bas) + 62px), var(--mn-bas, 0px)); }
+  @media (orientation: portrait), (max-width: 700px) { .magasin { left: max(6px, var(--mn-gauche, 0px)); right: max(6px, var(--mn-droite, 0px)); top: auto; } }
+  .compo { bottom: max(calc(var(--bas) + 62px), var(--mn-bas, 0px)); }
+  @media (orientation: landscape) and (max-height: 520px) { .compo { top: max(62px, var(--mn-haut, 0px)); bottom: 0; right: var(--mn-droite, 0px); } }
+  body.compo-plein .mn { display: none; }
+  .menu-bac { display: flex; flex-wrap: wrap; gap: 6px; }
+  .infos { font-size: 14px; user-select: text; -webkit-user-select: text; }
+  .infos h3 { font-size: 12px; letter-spacing: .13em; text-transform: uppercase; color: var(--pale); font-weight: 500; margin: 16px 0 6px; }
 </style>
 </head>
 <body>
 <div id="scene" role="img" aria-label="Un feu d’artifice de nuit sur un étang"></div>
 <div class="titre fondu"><b id="tTitre">L’étang</b><span id="tSous">Ouverture</span></div>
 
-<div class="outils-haut verre fondu">
-  <button class="rond" id="bSon" title="Son (S)" aria-label="Son"><svg viewBox="0 0 24 24"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/><path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11"/></svg></button>
-  <button class="rond" id="bPhoto" title="Photo : enregistrer la scène seule, sans les commandes (P)" aria-label="Photographier la scène"><svg viewBox="0 0 24 24"><path d="M3.5 8.5h3.4l1.6-2.5h7l1.6 2.5h3.4v10.5h-17z"/><circle cx="12" cy="13.5" r="3.4"/></svg></button>
-  <button class="rond" id="bReglages" title="Réglages" aria-label="Réglages" aria-expanded="false"><svg viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg></button>
-  <button class="rond" id="bInfos" title="Informations" aria-label="Informations" aria-expanded="false"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 11v5.5M12 7.6v.2"/></svg></button>
-</div>
-
-<nav class="nav verre fondu" aria-label="Espaces">
-  <button data-espace="spectacle" aria-current="page" title="Spectacle (1)"><svg viewBox="0 0 24 24"><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M5.6 18.4l2.1-2.1M16.3 7.7l2.1-2.1"/><circle cx="12" cy="12" r="2"/></svg>Spectacle</button>
-  <button data-espace="magasin" title="Magasin (2)"><svg viewBox="0 0 24 24"><path d="M4 9h16l-1.2 10.2a1 1 0 0 1-1 .8H6.2a1 1 0 0 1-1-.8z"/><path d="M8.5 9V7.5a3.5 3.5 0 0 1 7 0V9"/></svg>Magasin</button>
-  <button data-espace="bac" title="Bac à sable (3)"><svg viewBox="0 0 24 24"><path d="M3 19.5h18"/><path d="M5 19.5c1-3 3-4.5 7-4.5s6 1.5 7 4.5"/><path d="M14.5 15V5.5l3-2"/><path d="M9 15l-1.5-4h3z"/></svg>Bac à sable</button>
-  <button data-espace="compositeur" title="Compositeur (4)"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/><circle cx="8" cy="7" r="1.6" fill="currentColor"/><circle cx="14" cy="12" r="1.6" fill="currentColor"/><circle cx="11" cy="17" r="1.6" fill="currentColor"/></svg>Compositeur</button>
-  <button data-espace="regie" title="Régie : joue ton feu au doigt (5)"><svg viewBox="0 0 24 24"><rect x="3.5" y="5" width="7" height="6" rx="1.5"/><rect x="13.5" y="5" width="7" height="6" rx="1.5"/><rect x="3.5" y="13.5" width="7" height="6" rx="1.5"/><rect x="13.5" y="13.5" width="7" height="6" rx="1.5" fill="currentColor"/></svg>Régie</button>
-</nav>
-
 <!-- Spectacle -->
 <div class="zone-bas fondu" id="zSpectacle">
   <div class="aide" id="aide" aria-live="polite"></div>
-  <button class="puce verre" id="bPiece" title="Choisir la pièce dans le magasin"></button>
 </div>
 
 <!-- Magasin -->
@@ -227,43 +224,8 @@
   </div>
 </section>
 
-<!-- Bac à sable -->
-<div class="bac-bas fondu" id="zBac" hidden>
-  <div class="actions-bac" id="actionsBac"></div>
-  <div class="outils verre" id="outilsBac" role="toolbar" aria-label="Outils du bac à sable"></div>
-</div>
-<div class="vue-bac verre fondu" id="vueBac" hidden>
-  <button class="rond" id="bZoomPlus" title="Rapprocher" aria-label="Rapprocher"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6"/><path d="M15.5 15.5L20 20M8.5 11h5M11 8.5v5"/></svg></button>
-  <button class="rond" id="bZoomMoins" title="Voir plus large (pour les bombes)" aria-label="Voir plus large"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6"/><path d="M15.5 15.5L20 20M8.5 11h5"/></svg></button>
-</div>
-<div class="menu-flottant verre" id="menuFlottant" hidden></div>
-
-<!-- Réglages -->
-<section class="feuille panneau" id="panneau" hidden aria-label="Réglages">
-  <header><h2>Réglages</h2><button class="rond" data-fermer="panneau" aria-label="Fermer"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></header>
-  <div class="defile">
-    <div class="ligne"><label for="iSpect">Spectacle automatique</label><input type="checkbox" id="iSpect" checked></div>
-    <div class="ligne"><label for="iSon">Son</label><input type="checkbox" id="iSon"></div>
-    <div class="ligne"><label for="iVol">Volume</label><input type="range" id="iVol" min="0" max="1" step="0.02" value="0.8"></div>
-    <h3>Image</h3>
-    <div class="ligne"><label>Décor</label><div class="seg" id="segDecor"><button data-v="etang">l’étang</button><button data-v="baie">la baie</button></div></div>
-    <div class="ligne"><label for="iNuit">Nuit</label><input type="range" id="iNuit" min="0.2" max="0.9" step="0.02" value="0.42"><output id="oNuit"></output></div>
-    <div class="ligne"><label>La Lune et les planètes</label><div class="seg" id="segLune"><button data-v="reelle">réelle</button><button data-v="origine">d’origine</button></div></div>
-    <p class="note" id="nLune"></p>
-    <div class="ligne"><label for="iTrainee">Traînées</label><input type="range" id="iTrainee" min="0.4" max="2" step="0.05" value="1"><output id="oTrainee"></output></div>
-    <div class="ligne"><label for="iHalo">Halo</label><input type="range" id="iHalo" min="0" max="2" step="0.05" value="1"><output id="oHalo"></output></div>
-    <div class="ligne"><label for="iFumee">Fumée</label><input type="range" id="iFumee" min="0" max="1.6" step="0.05" value="1"><output id="oFumee"></output></div>
-    <div class="ligne"><label>Calcul</label><div class="seg" id="segQ"><button data-v="legere">léger</button><button data-v="normale">normal</button><button data-v="fine">fin</button></div></div>
-    <h3>Spectacle</h3>
-    <div class="actions"><button class="btn" id="bFinal">Aller au final</button><button class="btn" id="bAutre">Autre programme</button><button class="btn" id="bPause">Pause</button><button class="btn" id="bPlein">Plein écran</button></div>
-    <p class="note">Touche le ciel pour tirer la pièce choisie ; garde le doigt pour une salve. Touches : 1, 2, 3 les espaces, espace pause, N final, S son, F plein écran.</p>
-  </div>
-</section>
-
-<!-- Informations -->
-<section class="feuille panneau" id="infos" hidden aria-label="Informations">
-  <header><h2>À propos</h2><button class="rond" data-fermer="infos" aria-label="Fermer"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></header>
-  <div class="defile">
+<!-- Informations : montrées dans une feuille des menus -->
+<template id="infos"><div class="infos">
     <p class="note">Un feu d’artifice calculé sur l’appareil, sans réseau : chaque étoile suit sa trajectoire en mètres, sa couleur vient des raies d’émission des sels (strontium, baryum, cuivre, sodium, calcium) ou du charbon qui luit comme un corps noir ; le bruit arrive avec le retard de la distance.</p>
     <h3>Le décor</h3>
     <p class="note">La photographie de l’étang (forêt, barques, ponton et sa lanterne) est une <b>image générée par IA lors d’un duel sur la plateforme arena.ai</b> — crédit : <b>arena.ai</b>. Ses étoiles ont été remplacées par un ciel animé ; des masques tirés de l’image disent où sont le ciel, les arbres, l’eau et le premier plan, pour que les feux passent derrière la forêt, se reflètent dans l’eau et éclairent la scène.</p>
@@ -272,8 +234,8 @@
     <p class="note"><b>Spectacle</b> : un programme sans fin, jamais le même. <b>Magasin</b> : toutes les pièces, à essayer seules ou ensemble, avec leurs couleurs et leur calibre. <b>Bac à sable</b> : pose les pièces sur la plage, relie-les par des mèches, allume-les ; les étincelles et les souffles allument les voisines. <b>Compositeur</b> : écris ton spectacle sur une frise du temps — chaque pièce à sa place sur l’étang, calée sur son allumage ou sur son éclat ; salves, sections, tempo, musique de l’appareil ; enregistre, exporte, rejoue en plein écran ; ou laisse-le te proposer un feu sur une musique de ton appareil, et envoie-le comme un seul fichier qui se rejoue (« Copie HTML avec mon programme »). <b>Régie</b> : des pads qui tirent des pièces ou des salves, au doigt, au clavier ou avec un contrôleur MIDI ; « Prise » note ce que tu joues et le donne au compositeur : joue ton feu au doigt, puis retouche-le.</p>
     <h3>Crédits</h3>
     <p class="note">Écrit pour Voyages. Idées reprises d’archives de simulateurs produites sur arena.ai (sans code copié). Une seule bibliothèque tierce, pour le Soleil, la Lune et les planètes : <b>Astronomy Engine 2.1.19</b> (© 2019-2023 Don Cross, licence MIT ; texte dans <code>LICENCE-astronomy-engine-MIT.txt</code> et en tête de <code>astronomy.min.js</code>). Carte de la Lune : Cartes des planètes, de la Lune et du Soleil • Solar System Scope, CC BY 4.0 • https://www.solarsystemscope.com/textures/ (réduite à 512 × 256 px et passée en niveaux de gris). Le calcul se fait sur l’appareil, pour un lieu par défaut (centre de la France), sans jamais demander la position. Détail : <code>voyages/CREDITS.md</code>.</p>
-  </div>
-</section>
+    <p class="note">Au clavier : 1 à 5 les espaces, espace pause, N bouquet final, S son, F plein écran.</p>
+</div></template>
 
 <!-- Compositeur : la frise (compositeur.js) et les réglages de la pièce (artifice-compo.js) -->
 <section class="compo" id="compo" hidden aria-label="Le compositeur"></section>
@@ -285,6 +247,12 @@
 
 <script src="../socle/retour.js"></script>
 <script src="../socle/exporter.js"></script>
+<script src="../menu/mn-icones.js"></script>
+<script src="../menu/menu.js"></script>
+<script src="../menu/mn-plan.js"></script>
+<script src="../menu/plan/artifice.js"></script>
+<script src="../manette/manette.js"></script>
+<script src="../manette/virtuelle.js"></script>
 <script src="astronomy.min.js"></script>
 <script src="lune-carte.js"></script>
 <script src="ciel-reel.js"></script>
@@ -309,6 +277,7 @@
 <script src="artifice-compo-exemples.js"></script>
 <script src="artifice-compo.js"></script>
 <script src="artifice-regie.js"></script>
+<script src="artifice-menu.js"></script>
 <script src="artifice-page.js"></script>
 </body>
 </html>

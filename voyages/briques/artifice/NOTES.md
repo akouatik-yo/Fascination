@@ -197,3 +197,20 @@ Trois apports ciblés tirés de l'analyse de Nimbus (liste A, rangs A1 à A3). S
 Sources touchées : `artifice-glsl.js`, `artifice-moteur.js`, `artifice-page.js`, `ciel-reel.js` (réécrit, identique à celui de `sable`), `index.html` ; nouveaux : `astronomy.min.js` (Astronomy Engine 2.1.19, MIT, 116 Ko), `lune-carte.js` (carte de la Lune, 47 Ko), `LICENCE-astronomy-engine-MIT.txt` ; retirés : `suncalc-2.1.4.js`, `LICENCE-suncalc-BSD-2.txt`. `artifice-autonome.html` reconstruit (outil d'assemblage du lot 4 bis).
 
 Fluidité (28/12) : flou des menus au-dessus de la scène animée retiré (fond un peu plus opaque) ; rendu inchangé, non mesuré sur tablette depuis.
+
+## Menus communs (ancien → nouveau)
+`artifice-menu.js` (menus, manette virtuelle du bac, gâchette « Tirer »). Gardés à l'écran : le titre du lieu, la phrase d'aide de l'étang, le magasin, la frise du compositeur, les pads de la régie.
+
+| ancien | nouveau |
+|---|---|
+| barre des cinq espaces | gauche (L'étang, Magasin, Bac à sable, Composer, Régie) et Plan |
+| Son, Photo, Pause, Plein écran, loupes du bac | menu du haut |
+| puce de la pièce | en bas, au nom de la pièce ; « Tirer » à côté |
+| Aller au final, Autre programme | en bas, à l'étang |
+| Réglages (spectacle, décor, nuit, Lune, traînées, halo, fumée) | « Réglages » ; la phrase sur le ciel : « Le ciel en ce moment » |
+| Calcul (léger, normal, fin) | Général, « Images » |
+| Informations | « Réglages » → « À propos, crédits » |
+| outils du bac | en bas ; Forme, Dupliquer, Miroir, Palette, Pivoter, Incliner, Supprimer, Tout choisir, Refaire… : « Actions » |
+| Sauver / Ouvrir un bac | « Garder » |
+
+Manette virtuelle : pièces choisies, au sol (gauche/droite, profondeur), rotation (axe y) et inclinaison (axe x), par `B.deplacer`.

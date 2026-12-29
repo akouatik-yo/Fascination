@@ -26,6 +26,8 @@
   let pieceCour = memo.piece && MAG.PAR_ID[memo.piece] ? memo.piece : 'pivoine';
   let sonVoulu = memo.son !== false;
   let espace = 'spectacle';
+  let N = null;                       // les menus communs (artifice-menu.js)
+  const rel = () => { if (N) N.rafraichir(); };
 
   // ───── réglages d'une pièce (couleurs, calibre, hauteur relative, densité), mémorisés ─────
   const cfg = (id) => Object.assign({ couleurs: MAG.PAR_ID[id].couleurs.slice(), calibre: MAG.PAR_ID[id].calibre || PZ.normaliser(MAG.PAR_ID[id]).calibre, hauteur: 1, densite: 1 }, MAG.PAR_ID[id].texte != null ? { texte: MAG.PAR_ID[id].texte } : {}, memo.cfg[id] || {});
@@ -189,10 +191,8 @@
   let AR = null;      // la régie (créée après le compositeur : la prise devient un programme)
   function allerA(e) {
     const avant = espace; espace = e;
-    for (const b of document.querySelectorAll('.nav button')) b.setAttribute('aria-current', b.dataset.espace === e ? 'page' : 'false');
     fermerTout();
     $('zSpectacle').hidden = e !== 'spectacle';
-    $('zBac').hidden = e !== 'bac'; $('vueBac').hidden = e !== 'bac';
     if (e === 'magasin') ouvrirMagasin();
     if (e === 'bac' && avant !== 'bac') entrerBac();
     if (e !== 'bac' && avant === 'bac') { AB.activer(false); M.regler({ decor: decorVoulu(), spectacle: memo.spectacleAuto !== false && e === 'spectacle' }); }
@@ -202,19 +202,16 @@
     if (e === 'compositeur' && avant !== 'compositeur') { M.regler({ spectacle: false, pause: false }); M.sim.vider(); M.effacerTraces(); AC.activer(true); }
     if (e === 'spectacle') M.regler({ spectacle: memo.spectacleAuto !== false });
     if (e === 'magasin') M.regler({ spectacle: false });
-    majTitre(); reveil();
+    majTitre(); reveil(); rel();
   }
-  for (const b of document.querySelectorAll('.nav button')) b.onclick = () => allerA(b.dataset.espace);
   function majTitre() {
     const T = { spectacle: 'L’étang', magasin: 'Le magasin', bac: 'Le bac à sable', compositeur: 'Le compositeur', regie: 'La régie' };
     $('tTitre').textContent = T[espace] || 'L’étang';
   }
 
   // ───── panneaux ─────
-  const PANNEAUX = ['panneau', 'infos'];
-  function ouvrir(id) { for (const p of PANNEAUX) $(p).hidden = p !== id; $('bReglages').setAttribute('aria-expanded', id === 'panneau'); $('bInfos').setAttribute('aria-expanded', id === 'infos'); fermerMenu(); }
-  function fermerTout() { for (const p of PANNEAUX) $(p).hidden = true; $('bReglages').setAttribute('aria-expanded', 'false'); $('bInfos').setAttribute('aria-expanded', 'false'); if (espace !== 'magasin') fermerMagasin(); fermerMenu(); }
-  for (const b of document.querySelectorAll('[data-fermer]')) b.onclick = () => { $(b.dataset.fermer).hidden = true; $('bReglages').setAttribute('aria-expanded', 'false'); $('bInfos').setAttribute('aria-expanded', 'false'); reveil(); };
+  let feuilleBac = null;
+  function fermerTout() { fermerMenu(); if (espace !== 'magasin' && !$('magasin').hidden) fermerMagasin(); }
   // [Lot 5] photo de la scène seule (sans les commandes), PNG nommé d'après la scène, la date et l'heure de l'appareil
   async function photographier() {
     try {
@@ -226,10 +223,6 @@
       }, 'image/png');
     } catch (e) { bulle('Impossible de créer l’image'); }
   }
-  $('bPhoto').onclick = photographier;
-  $('bReglages').onclick = () => ($('panneau').hidden ? ouvrir('panneau') : fermerTout());
-  $('bInfos').onclick = () => ($('infos').hidden ? ouvrir('infos') : fermerTout());
-
   // ───── le magasin ─────
   let famille = memo.famille || 'pivoines', multi = false, choisis = new Set(), pourBac = false, pourFn = null, ficheId = null;
   // ouvrirMagasin() : le magasin ; ouvrirMagasin(true) : choisir une pièce à poser au bac ; ouvrirMagasin(fn) : la pièce touchée est rendue à fn
@@ -366,17 +359,12 @@
 
   // ───── le spectacle : la pièce choisie, tirée au doigt ─────
   function choisir(id) { pieceCour = id; memo.piece = id; garder(); majPuce(); aide(); }
-  function majPuce() {
-    const p = MAG.PAR_ID[pieceCour];
-    $('bPiece').innerHTML = `<canvas width="80" height="80"></canvas><span>${p.nom}</span><svg class="chev" viewBox="0 0 24 24"><path d="M7 14l5-5 5 5"/></svg>`;
-    V.demander(pieceCour, $('bPiece').querySelector('canvas'));
-  }
+  const majPuce = rel;
   function essai(id) { M.tirerPiece(id, placementDe(id, { u: 0 })); }
   function aide() {
     const p = MAG.PAR_ID[pieceCour];
     $('aide').textContent = aerien(pieceCour) ? 'Touche le ciel : « ' + p.nom + ' » y éclate · garde le doigt pour une salve' : 'Touche l’écran : « ' + p.nom + ' » part de la barque ou de la barge la plus proche';
   }
-  $('bPiece').onclick = () => allerA('magasin');
 
   // ───── le bac à sable : outils et actions ─────
   const ICONES = {
@@ -395,79 +383,39 @@
     forme: 'Trace la forme sur la plage : les pièces choisies s’y rangent, ou la pièce à poser la remplit',
     ordre: 'Touche les pièces dans l’ordre de mise à feu, puis « Allumer dans l’ordre »',
   };
-  function majOutilsBac() {
-    const o = $('outilsBac'); o.innerHTML = '';
-    const cour = AB.bac.outilCour;
-    const ajoute = (nom, html, lab, fn) => { const b = document.createElement('button'); b.className = 'outil'; b.setAttribute('aria-pressed', cour === nom); b.innerHTML = html + lab; b.onclick = fn; o.appendChild(b); return b; };
-    ajoute('choisir', `<svg viewBox="0 0 24 24">${ICONES.choisir}</svg>`, 'Choisir', () => outil('choisir'));
-    const idP = memo.pieceBac && MAG.PAR_ID[memo.pieceBac] ? memo.pieceBac : 'fontaine';
-    const bp = ajoute('poser', '<canvas width="52" height="52"></canvas>', 'Poser', () => { if (AB.bac.outilCour === 'poser') ouvrirMagasin(true); else outil('poser'); });
-    V.demander(idP, bp.querySelector('canvas'));
-    ajoute('meche', `<svg viewBox="0 0 24 24">${ICONES.meche}</svg>`, 'Mèche', () => outil('meche'));
-    ajoute('briquet', `<svg viewBox="0 0 24 24">${ICONES.briquet}</svg>`, 'Briquet', () => outil('briquet'));
-    ajoute('forme', `<svg viewBox="0 0 24 24">${ICONES.forme}</svg>`, (FORMES.find((f) => f[0] === AB.bac.forme) || FORMES[0])[1], (e) => { if (AB.bac.outilCour === 'forme') menuFormes(e.currentTarget); else outil('forme'); });
-    ajoute('ordre', `<svg viewBox="0 0 24 24">${ICONES.ordre}</svg>`, 'Ordre', () => outil('ordre'));
-    aideBac();
-  }
+  function majOutilsBac() { rel(); aideBac(); }
   function aideBac() { bulle(AIDES[AB.bac.outilCour] || ''); }
   function outil(nom) {
     const idP = memo.pieceBac && MAG.PAR_ID[memo.pieceBac] ? memo.pieceBac : 'fontaine';
     AB.bac.outil(nom, nom === 'poser' || nom === 'forme' ? { donnees: donneesBac(idP) } : {});
     majOutilsBac(); majActionsBac(); fermerMenu();
-    if (nom === 'forme') menuFormes(document.querySelector('#outilsBac .outil:nth-child(5)'));
+    if (nom === 'forme') menuFormes();
   }
-  function menuFormes(ancre) {
-    const m = $('menuFlottant'); m.innerHTML = ''; m.hidden = false;
+  function menuFormes() {
+    const m = feuille('Forme');
     for (const [k, nom] of FORMES) { const b = document.createElement('button'); b.className = 'btn'; b.textContent = nom; if (AB.bac.forme === k) b.classList.add('plein'); b.onclick = () => { AB.bac.forme = k; fermerMenu(); majOutilsBac(); bulle('Trace « ' + nom.toLowerCase() + ' » sur la plage'); }; m.appendChild(b); }
     const esp = document.createElement('div'); esp.className = 'ligne'; esp.style.width = '100%';
     esp.innerHTML = `<label>Espacement</label><input type="range" min="0.8" max="4" step="0.2" value="${AB.bac.espacement}"><output>${AB.bac.espacement.toFixed(1)} m</output>`;
     const inp = esp.querySelector('input'); inp.oninput = () => { AB.bac.espacement = +inp.value; esp.querySelector('output').textContent = (+inp.value).toFixed(1).replace('.', ',') + ' m'; };
     m.appendChild(esp);
-    placerMenu(ancre);
   }
-  function placerMenu(ancre) {
-    const m = $('menuFlottant'), r = ancre ? ancre.getBoundingClientRect() : { left: innerWidth / 2, top: innerHeight - 200, width: 0 };
-    const w = Math.min(420, innerWidth - 16); m.style.width = w + 'px';
-    m.style.left = Math.max(8, Math.min(innerWidth - w - 8, r.left + r.width / 2 - w / 2)) + 'px';
-    m.style.top = 'auto'; m.style.bottom = (innerHeight - r.top + 8) + 'px';
+  // une feuille des menus communs : sa croix la referme, comme le retour d’Android
+  function feuille(titre) {
+    const m = document.createElement('div'); m.className = 'menu-bac';
+    feuilleBac = N.feuille({ titre, cote: 'droite', contenu: m });
+    return m;
   }
-  function fermerMenu() { $('menuFlottant').hidden = true; }
-  function majActionsBac() {
-    if (espace !== 'bac') return;
-    const B = AB.bac, a = $('actionsBac'); a.innerHTML = '';
-    const btn = (lab, fn, cls, dis) => { const b = document.createElement('button'); b.className = 'btn' + (cls ? ' ' + cls : ''); b.innerHTML = lab; b.disabled = !!dis; b.onclick = fn; a.appendChild(b); return b; };
-    const n = B.sel.size;
-    if (n) {
-      btn('Allumer', () => { B.allumer(); bulle('La mèche brûle…'); }, 'plein');
-      btn('Dupliquer', () => B.dupliquer());
-      if (n > 1) btn('En tas', () => { B.empiler(); bulle('Un tas : allumes-en une, le reste suivra peut-être'); });
-      btn('Miroir', () => { const nv = B.miroir(); if (nv.length) bulle('Une copie en miroir : ' + nv.length + ' pièce' + (nv.length > 1 ? 's' : '')); });
-      btn('Palette', (e) => menuPalette(e.currentTarget));
-      btn('Pivoter', () => B.pivoter(30));
-      btn('Incliner', (e) => menuIncliner(e.currentTarget));
-      btn('Supprimer', () => B.supprimer());
-      btn('Aucune', () => B.rien());
-    } else {
-      if (B.ordre.length) btn('Allumer dans l’ordre', () => { B.allumerOrdre(memo.intervalleBac || 1.2); bulle('Mise à feu : ' + B.ordre.length + ' pièces, dans l’ordre'); }, 'plein');
-      btn('Tout allumer', () => { B.allumer(B.objets.map((o) => o.id), { intervalle: 0.6 }); }, B.ordre.length ? '' : 'plein', !B.objets.length);
-      btn('Tout faire péter', () => { B.allumerTout({ souffle: 3 }); bulle('Tout part !'); }, 'fort', !B.objets.length);
-      if (B.aRemettre()) btn('Remettre en place', () => { B.remettre(); M.sim.vider(); M.effacerTraces(); bulle('Tout est remis comme avant la mise à feu'); });
-      if (B.objets.length) btn('Tout choisir', () => B.tout());
-    }
-    btn('<svg viewBox="0 0 24 24"><path d="M9 7L4.5 11.5 9 16"/><path d="M5 11.5h9.5a5 5 0 0 1 0 10H11"/></svg>', () => { B.annuler(); M.sim.vider(); }, '', !B.peutAnnuler()).title = 'Annuler';
-    btn('<svg viewBox="0 0 24 24"><path d="M15 7l4.5 4.5L15 16"/><path d="M19 11.5H9.5a5 5 0 0 0 0 10H13"/></svg>', () => B.refaire(), '', !B.peutRefaire()).title = 'Refaire';
-    btn('Plus…', (e) => menuPlus(e.currentTarget));
-  }
-  function menuIncliner(ancre) {
-    const m = $('menuFlottant'); m.innerHTML = ''; m.hidden = false;
+  function fermerMenu() { if (feuilleBac && feuilleBac.el.isConnected) feuilleBac.fermer(); feuilleBac = null; }
+  function majActionsBac() { if (espace === 'bac') rel(); }
+  function menuIncliner() {
+    const m = feuille('Incliner');
     for (const [d, nom] of [[0, 'Droite'], [20, '20°'], [40, '40°'], [65, '65°'], [90, 'Couchée']]) { const b = document.createElement('button'); b.className = 'btn'; b.textContent = nom; b.onclick = () => { AB.bac.incliner(d, 0); fermerMenu(); }; m.appendChild(b); }
     const n = document.createElement('p'); n.className = 'note'; n.style.width = '100%'; n.textContent = 'Ou tire la poignée au-dessus de la pièce. Une pièce couchée tire de travers.'; m.appendChild(n);
-    placerMenu(ancre);
   }
   // les palettes de « Composer » (Lumière), en sels : appliquées à la sélection de gauche à droite
   const PALETTES_BAC = [['Lagune', ['bleu', 'turquoise', 'violet']], ['Brasier', ['rouge', 'orange', 'or']], ['Velours', ['rose', 'pourpre', 'violet']], ['Crépuscule', ['or', 'lilas', 'bleu']], ['Glacier', ['argent', 'bleu', 'turquoise']], ['Prairie', ['vert', 'citron', 'or']]];
-  function menuPalette(ancre) {
-    const m = $('menuFlottant'); m.innerHTML = ''; m.hidden = false;
+  function menuPalette() {
+    const m = feuille('Palette');
     for (const [nom, sels] of PALETTES_BAC) {
       const b = document.createElement('button'); b.className = 'btn';
       b.innerHTML = '<span style="display:inline-flex;gap:3px;margin-right:6px">' + sels.map((k) => '<i style="width:12px;height:12px;border-radius:50%;display:inline-block;background:' + (window.ARTIFICE_COULEURS.SELS[k] || {}).css + '"></i>').join('') + '</span>';
@@ -475,20 +423,16 @@
       b.onclick = () => { AB.bac.palette(sels, (d, v) => { const c = cfg(d.id); const n = Math.max(1, (MAG.PAR_ID[d.id] || {}).choix || 1); const l = (d.couleurs || c.couleurs).slice(0, n); l[0] = v; if (n > 1) l[1] = sels[(sels.indexOf(v) + 1) % sels.length]; d.couleurs = l; return d; }); fermerMenu(); bulle('Palette « ' + nom + ' » sur ' + AB.bac.sel.size + ' pièce' + (AB.bac.sel.size > 1 ? 's' : '')); };
       m.appendChild(b);
     }
-    placerMenu(ancre);
   }
-  function menuPlus(ancre) {
-    const B = AB.bac, m = $('menuFlottant'); m.innerHTML = ''; m.hidden = false;
+  function menuPlus() {
+    const B = AB.bac, m = feuille('Exemples, mèches, vider');
     const btn = (lab, fn, cls) => { const b = document.createElement('button'); b.className = 'btn' + (cls ? ' ' + cls : ''); b.textContent = lab; b.onclick = () => { fn(); fermerMenu(); }; m.appendChild(b); };
-    btn('Sauver ce bac', () => { const l = B.sauvegardes(); const nom = 'Bac ' + (l.length + 1); B.sauver(nom); bulle('Sauvé : ' + nom); });
-    for (const nom of B.sauvegardes().slice(-4)) btn('Ouvrir « ' + nom + ' »', () => { B.charger(nom); M.sim.vider(); bulle('Ouvert : ' + nom); });
     btn('Exemple : un tas', () => exemple('tas'));
     btn('Exemple : une ligne de proche en proche', () => exemple('ligne'));
     btn('Exemple : un petit spectacle', () => exemple('scene'));
     btn('Mèche lente', () => { B.vitesseMeche = 0.5; bulle('Les nouvelles mèches brûlent lentement'); });
     btn('Mèche rapide', () => { B.vitesseMeche = 2.5; bulle('Les nouvelles mèches brûlent vite'); });
     btn('Vider la plage', () => { B.vider(); M.sim.vider(); }, 'fort');
-    placerMenu(ancre);
   }
   // des exemples prêts à allumer
   function exemple(nom) {
@@ -513,11 +457,9 @@
     if (!AB.bac.objets.length && !AB.bac.reprendre()) exemple('scene');
     AB.bac.outil(AB.bac.outilCour || 'choisir'); majOutilsBac(); majActionsBac();
   }
-  $('bZoomPlus').onclick = () => AB.zoom(0.8);
-  $('bZoomMoins').onclick = () => AB.zoom(1.25);
 
   // ───── son : il s'allume au premier geste ─────
-  function majSon() { const on = M.son && M.son.actif() || (M.son && sonVoulu && premierGeste); $('bSon').setAttribute('aria-pressed', !!on); $('iSon').checked = sonVoulu; }
+  function majSon() { rel(); }
   let premierGeste = false, vientDAllumer = false;
   function activer(e) {
     if (e.type === 'pointerdown') vientDAllumer = false; // un nouveau geste commence
@@ -528,62 +470,48 @@
     majSon();
   }
   ['pointerdown', 'pointerup', 'keydown'].forEach((ev) => document.addEventListener(ev, activer, { capture: true }));
-  $('bSon').onclick = () => {
-    if (vientDAllumer) { vientDAllumer = false; majSon(); bulle('Son : le bruit arrive avec le retard de la distance'); return; }
-    premierGeste = true; sonVoulu = !sonVoulu; memo.son = sonVoulu; garder(); if (M.son) M.son.allumer(sonVoulu); majSon(); bulle(sonVoulu ? 'Son : le bruit arrive avec le retard de la distance' : 'Son coupé'); };
-  $('iSon').onchange = () => { sonVoulu = $('iSon').checked; memo.son = sonVoulu; garder(); premierGeste = true; if (M.son) M.son.allumer(sonVoulu); majSon(); };
-  $('iVol').oninput = () => { if (M.son) M.son.volume(+$('iVol').value); };
+  function sonner(oui) { premierGeste = true; vientDAllumer = false; sonVoulu = oui; memo.son = oui; garder(); if (M.son) M.son.allumer(oui); majSon(); bulle(oui ? 'Son : le bruit arrive avec le retard de la distance' : 'Son coupé'); }
+  let volume = memo.volume != null ? memo.volume : 0.8;
+  function volumer(v) { volume = v; memo.volume = v; garder(); if (M.son) M.son.volume(v); }
+  if (M.son && memo.volume != null) M.son.volume(memo.volume);
 
   // ───── réglages ─────
-  $('iSpect').checked = memo.spectacleAuto !== false;
-  $('iSpect').onchange = () => { memo.spectacleAuto = $('iSpect').checked; garder(); if (espace === 'spectacle') M.regler({ spectacle: memo.spectacleAuto }); };
-  $('bFinal').onclick = () => { allerA('spectacle'); M.regler({ spectacle: true }); M.spectacle.final(); bulle('Le bouquet final'); };
-  $('bAutre').onclick = () => { allerA('spectacle'); M.regler({ spectacle: true }); M.spectacle.recommencer(); bulle('Un autre programme'); };
-  const lier = (id, cle, fmt) => { const e = $(id); e.value = M.reglages()[cle]; const o = $(id.replace('i', 'o')); const maj = () => { if (o) o.textContent = fmt(+e.value); }; maj();
-    e.oninput = () => { M.regler({ [cle]: +e.value }); memo[cle] = +e.value; garder(); maj(); }; };
-  lier('iNuit', 'nuit', (v) => (v < 0.32 ? 'profonde' : v < 0.55 ? 'nuit' : 'claire'));
-  lier('iTrainee', 'trainee', (v) => (v < 0.75 ? 'brèves' : v < 1.3 ? 'naturelles' : 'longues'));
-  lier('iHalo', 'halo', (v) => (v < 0.05 ? 'sans' : v < 0.7 ? 'léger' : v < 1.4 ? 'normal' : 'fort'));
-  lier('iFumee', 'fumee', (v) => (v < 0.05 ? 'sans' : v < 0.7 ? 'légère' : v < 1.3 ? 'normale' : 'épaisse'));
+  const final = () => { allerA('spectacle'); M.regler({ spectacle: true }); M.spectacle.final(); bulle('Le bouquet final'); };
+  const autre = () => { allerA('spectacle'); M.regler({ spectacle: true }); M.spectacle.recommencer(); bulle('Un autre programme'); };
+  const reglerImage = (cle, v) => { M.regler({ [cle]: v }); memo[cle] = v; garder(); };
   // [Lot 5] la Lune : réelle (Astronomy Engine, heure de l'appareil) ou d'origine ; la note dit ce que le ciel montre en ce moment (lot 6 : et les planètes)
   const CARD = ['nord', 'nord-est', 'est', 'sud-est', 'sud', 'sud-ouest', 'ouest', 'nord-ouest'];
-  function majLune() {
-    for (const b of $('segLune').children) b.setAttribute('aria-pressed', b.dataset.v === M.reglages().lune);
-    const c = M.ciel(), n = $('nLune'), H = window.CIEL_REEL && window.CIEL_REEL.heure;
-    if (!c || !H) { n.textContent = ''; return; }
+  function texteCiel() {
+    const n = { textContent: '' };
+    const c = M.ciel(), H = window.CIEL_REEL && window.CIEL_REEL.heure;
+    if (!c || !H) return { c: null, texte: 'Ciel indisponible.' };
     const dir = CARD[Math.round(c.az / 45) % 8], hauteur = Math.round(c.alt);
     n.textContent = (M.reglages().lune === 'origine' ? 'Croissant d’origine, fixe. ' : '') + 'Dans le ciel du ' + c.lieu + ' (heure de l’appareil) : ' + c.nom + ', ' + c.pct + ' % éclairée, ' +
       (c.visible ? 'à ' + hauteur + '° au-dessus de l’horizon, vers le ' + dir + '.' : 'sous l’horizon' + (c.leve ? ' ; elle se lève à ' + H(c.leve) + '.' : '.'));
     if (M.reglages().lune !== 'origine' && c.planetes && c.planetes.length) n.textContent += ' Planètes à l’œil nu au-dessus de l’horizon : ' +
       c.planetes.map((q) => q.nom + ' (' + String(q.mag.toFixed(1)).replace('.', ',') + ', ' + Math.round(q.alt) + '°, ' + CARD[Math.round(q.az / 45) % 8] + ')').join(', ') + '.';
-    return c;
+    return { c, texte: n.textContent || 'Ciel indisponible.' };
   }
-  for (const b of $('segLune').children) b.onclick = () => {
-    M.regler({ lune: b.dataset.v }); memo.lune = b.dataset.v; garder();
-    const c = majLune();
-    if (b.dataset.v === 'reelle' && c && !c.visible && espace !== 'compositeur') bulle('La Lune est couchée' + (c.leve ? ' : elle se lèvera à ' + window.CIEL_REEL.heure(c.leve) : ''));
-  };
-  majLune(); setInterval(() => { if (!$('panneau').hidden) majLune(); }, 30000);
+  function choisirLune(v) {
+    M.regler({ lune: v }); memo.lune = v; garder();
+    const c = texteCiel().c;
+    if (v === 'reelle' && c && !c.visible && espace !== 'compositeur') bulle('La Lune est couchée' + (c.leve ? ' : elle se lèvera à ' + window.CIEL_REEL.heure(c.leve) : ''));
+  }
   // [Images générées, déc. 2026] le décor des feux : l'étang ou la baie (le bac à sable garde sa plage)
-  function majDecor() { for (const b of $('segDecor').children) b.setAttribute('aria-pressed', b.dataset.v === decorVoulu()); }
-  for (const b of $('segDecor').children) b.onclick = () => {
-    decorCour = memo.decor = b.dataset.v; garder(); majDecor();
+  function choisirDecor(v) {
+    decorCour = memo.decor = v; garder();
     if (espace !== 'bac') M.regler({ decor: decorVoulu() });
-    bulle(b.dataset.v === 'baie' ? 'La baie : une petite ville de l’autre côté de l’eau' : 'L’étang : la forêt, les barques et le ponton');
-  };
-  majDecor();
-  for (const b of $('segQ').children) b.onclick = () => { M.regler({ qualite: b.dataset.v }); memo.qualite = b.dataset.v; garder(); majQ(); };
-  function majQ() { for (const b of $('segQ').children) b.setAttribute('aria-pressed', b.dataset.v === M.reglages().qualite); }
-  $('bPause').onclick = () => { const p = !M.reglages().pause; M.regler({ pause: p }); $('bPause').textContent = p ? 'Reprendre' : 'Pause'; };
-  $('bPlein').onclick = () => { try { if (document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen(); } catch (e) { /* refusé */ } };
-
+    bulle(v === 'baie' ? 'La baie : une petite ville de l’autre côté de l’eau' : 'L’étang : la forêt, les barques et le ponton');
+  }
+  // la beauté ou l'économie viennent des réglages généraux
+  function appliquerQualite() { const g = window.MENU.general.lire().qualite; M.regler({ qualite: g === 'eco' ? 'legere' : g === 'beau' ? 'fine' : params.get('qualite') || memo.qualite || 'normale' }); }
   // ───── bulle et interface qui s'efface (seulement dans le spectacle) ─────
   let tb = 0;
   function bulle(t) { const b = $('bulle'); if (!t) { b.style.opacity = 0; return; } b.textContent = t; b.style.opacity = 1; clearTimeout(tb); tb = setTimeout(() => { b.style.opacity = 0; }, 3200); }
   let calme = 0;
   function reveil() {
     document.body.classList.remove('calme'); clearTimeout(calme);
-    calme = setTimeout(() => { if (espace === 'spectacle' && PANNEAUX.every((p) => $(p).hidden) && $('magasin').hidden) document.body.classList.add('calme'); }, 6000);
+    calme = setTimeout(() => { if (espace === 'spectacle' && $('magasin').hidden) document.body.classList.add('calme'); }, 6000);
   }
   ['pointerdown', 'keydown'].forEach((e) => document.addEventListener(e, reveil, { capture: true }));
   document.addEventListener('pointermove', (e) => { if (e.pointerType === 'mouse') reveil(); });
@@ -594,7 +522,6 @@
   scene.addEventListener('pointerdown', (e) => {
     if (espace === 'bac' || espace === 'compositeur' || espace === 'regie') { fermerMenu(); if (!$('magasin').hidden && (espace === 'compositeur' || espace === 'regie')) { fermerMagasin(); e.stopImmediatePropagation(); } return; }   // ce toucher ferme le magasin, il ne pose rien
     fermerMenu();
-    if (!PANNEAUX.every((p) => $(p).hidden)) { fermerTout(); return; }
     try { scene.setPointerCapture(e.pointerId); } catch (err) { /* rien */ }
     doigt = { id: e.pointerId, x: e.clientX, y: e.clientY, lx: e.clientX, ly: e.clientY, t: performance.now(), pts: [] };
     const id = espace === 'magasin' && ficheId ? ficheId : pieceCour;
@@ -635,8 +562,8 @@
     const k = e.key.toLowerCase();
     if (espace === 'regie') { if (k === 'escape') { fermerTout(); } return; }      // les touches sont les pads (la brique régie les lit)
     if (k === '1') allerA('spectacle'); else if (k === '2') allerA('magasin'); else if (k === '3') allerA('bac'); else if (k === '4') allerA('compositeur'); else if (k === '5') allerA('regie');
-    else if (k === ' ') { e.preventDefault(); $('bPause').click(); }
-    else if (k === 'p' && !e.ctrlKey && !e.metaKey) photographier(); else if (k === 'f') $('bPlein').click(); else if (k === 's') $('bSon').click(); else if (k === 'n') $('bFinal').click();
+    else if (k === ' ') { e.preventDefault(); M.regler({ pause: !M.reglages().pause }); rel(); }
+    else if (k === 'p' && !e.ctrlKey && !e.metaKey) photographier(); else if (k === 'f') { try { if (document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen(); } catch (x) { /* refusé */ } } else if (k === 's') sonner(!sonVoulu); else if (k === 'n') final();
     else if (k === 'escape') { fermerTout(); if (espace === 'magasin') allerA('spectacle'); }
     else if (espace === 'bac') {
       const B = AB.bac;
@@ -668,17 +595,23 @@
   AC.activer(false);
   AR = window.ARTIFICE_REGIE.creer({ M, AC, scene: $('scene'), panneau: $('regieFeux'), page: { bulle, cfg, ouvrirMagasin, allerA } });
   AR.activer(false);
-  choisir(pieceCour); majQ(); majSon(); majTitre(); reveil();
+  /* le retour d'abord (ci-dessous), puis les menus : une feuille ouverte se ferme avant tout */
+  SOCLE.retour.ajouter(() => { if (espace !== 'spectacle') { allerA('spectacle'); return true; } return false; });
+  N = window.ARTIFICE_MENU({
+    M, AB, icones: ICONES, espace: () => espace, allerA, bulle, photo: photographier, final, autre, plus: menuPlus, palette: menuPalette, incliner: menuIncliner, outil,
+    piece: () => MAG.PAR_ID[pieceCour].nom, nom: (o) => (MAG.PAR_ID[o.donnees.id] || {}).nom || 'Pièce', forme: () => (FORMES.find((f) => f[0] === AB.bac.forme) || FORMES[0])[1],
+    choisirAPoser: () => ouvrirMagasin(true), tirer: (u) => M.tirerPiece(pieceCour, placementDe(pieceCour, { u: u || 0 })), intervalle: () => memo.intervalleBac || 1.2,
+    remettre: () => { AB.bac.remettre(); M.sim.vider(); M.effacerTraces(); bulle('Tout est remis comme avant la mise à feu'); },
+    son: () => sonVoulu, sonner, volume: () => volume, volumer, regler: reglerImage, lune: choisirLune, qualite: appliquerQualite,
+    ciel: () => N.feuille({ titre: 'Le ciel en ce moment', cote: 'droite', contenu: (c) => { const p = document.createElement('p'); p.className = 'note'; p.textContent = texteCiel().texte; c.appendChild(p); } }),
+    apropos: () => N.feuille({ titre: 'À propos', cote: 'droite', contenu: $('infos').content.cloneNode(true).firstElementChild }),
+    decor: { lire: decorVoulu, ecrire: choisirDecor },
+    auto: { lire: () => memo.spectacleAuto !== false, ecrire: (v) => { memo.spectacleAuto = v; garder(); if (espace === 'spectacle') M.regler({ spectacle: v }); } },
+  });
+  majSon(); choisir(pieceCour); majTitre(); reveil();
   const e0 = params.get('espace'); if (e0 === 'magasin' || e0 === 'bac' || e0 === 'compositeur' || e0 === 'regie') allerA(e0);
   // une « copie HTML avec mon programme » : elle s'ouvre sur son programme et le rejoue en plein écran
   if (AC.comp.embarque() && !e0) { allerA('compositeur'); const em = AC.comp.embarque().embarque || {}; if (em.lecture !== false) setTimeout(() => { AC.plein(true); bulle('« ' + AC.comp.programme.titre + ' » — touche l’écran pour les commandes'); }, 400); }
   if (M.etat().mode !== 'gl') bulle('Rendu simplifié : ce navigateur n’offre pas WebGL2');
   window.__artifice = { M, AB, V, AC, AR, allerA, choisir, essai, ouvrirFiche, fermerFiche, exemple, poserAuBac, espace: () => espace, cfg, ouvrirMagasin, remplirGrille };
-  // le retour (Android, languette de la boutique) ferme d'abord ce qui est ouvert, puis revient au spectacle
-  SOCLE.retour.ajouter(() => {
-    if (!PANNEAUX.every((p) => $(p).hidden)) { fermerTout(); return true; }
-    if (!$('menuFlottant').hidden) { fermerMenu(); return true; }
-    if (espace !== 'spectacle') { allerA('spectacle'); return true; }
-    return false;
-  });
 })();

@@ -48,7 +48,7 @@
           const noms = (a.actions ? a.actions() : []).map((x) => x.id);
           if (noms.includes('page') || noms.includes('calque')) S.vu('tirage');
         }
-        if (document.querySelector('[aria-label="Gestes"] [title="Stopper"]')) S.vu('main');
+        if (G.deux && G.deux.mode === 'rejoue') S.vu('main');
         if (G.comparer && G.comparer.ouvert && G.comparer.ouvert()) S.vu('comparer');
         if (oe && oe.support && oe.support.rendu === 'noir') S.medaille('nuit');
       });

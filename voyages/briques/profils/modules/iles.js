@@ -22,12 +22,12 @@
       { id: 'archipel', nom: 'L’archipel', groupe: 'Les bancs', indice: 'La plaque avance' },
       { id: 'terre', nom: 'La Terre ouverte', groupe: 'Les bancs', indice: 'Une grosse tranche' },
       { id: 'casserole', nom: 'La casserole', groupe: 'Les bancs', indice: 'Retour à la cuisine' },
-      { id: 'benard', nom: 'Les deux plaques', groupe: 'Les bancs cachés', indice: 'Sous le bouton « Plus »' },
+      { id: 'benard', nom: 'Les deux plaques', groupe: 'Les bancs cachés', indice: 'Deux plaques de métal' },
       { id: 'orgues', nom: 'Le palais des orgues', groupe: 'Les bancs cachés', indice: 'Des colonnes de pierre' },
       { id: 'doigt', nom: 'Mettre le doigt', groupe: 'Gestes', indice: 'Touche, et regarde' },
-      { id: 'depart', nom: 'Changer de départ', groupe: 'Gestes', indice: 'La puce « Départs »' },
+      { id: 'depart', nom: 'Changer de départ', groupe: 'Gestes', indice: 'Le bouton « Départs »' },
       { id: 'voyage', nom: 'Le grand voyage des îles', groupe: 'Voyages', indice: 'Il porte bien son nom' },
-      { id: 'garde', nom: 'Mon île', groupe: 'Créations', indice: 'Le carnet, sous « Plus »' }
+      { id: 'garde', nom: 'Mon île', groupe: 'Créations', indice: 'Le bouton « Garder »' }
     ],
     medailles: [
       { id: 'cuisine', nom: 'Chef de la soupe primordiale', texte: 'Est resté cinq minutes à la casserole. Ça n’a pas débordé.' },
@@ -40,8 +40,9 @@
     async creations(lire, coffre) { return fiches(coffre, 'iles', 'image'); },
     suivre(S) {
       const I = window.__il; if (!I) return;
-      S.touche('.coffre-actions button', (el) => { if (/^Garder/.test(el.textContent)) { S.vu('garde'); if (S.compter('gardes') >= 3) S.medaille('cadastre'); } });
-      S.touche('.il-puce', (el) => { const t = (el.textContent || el.getAttribute('aria-label') || '').trim(); if (t === 'Départs') S.vu('depart'); if (/grand voyage/i.test(t + ' ' + (el.getAttribute('aria-label') || '') + ' ' + el.title)) S.vu('voyage'); });
+      S.touche('[data-mn="enregistrer"]', () => { S.vu('garde'); if (S.compter('gardes') >= 3) S.medaille('cadastre'); });
+      S.touche('[data-mn="departs"]', () => S.vu('depart'));
+      S.touche('[data-mn="voyage"]', () => S.vu('voyage'));
       document.addEventListener('pointerdown', (e) => { if (e.target && e.target.tagName === 'CANVAS') S.vu('doigt'); }, { capture: true, passive: true });
       let avant = '', depuis = 0;
       S.chaque(1500, () => {

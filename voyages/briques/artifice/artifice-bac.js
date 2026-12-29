@@ -142,7 +142,7 @@
       else { sim.activerGrille(null); M.objets([]); }
     }
     return {
-      bac, activer, camera, zoom, gabarit, piece, FORMES,
+      bac, activer, camera, zoom, gabarit, piece, FORMES, projeter: (x, y, z) => M.projeter(x, y, z),
       poserPiece(id, x, z, d) { return bac.poser(Object.assign({ id }, d || {}), x, z); },
       donnees: (id, d) => Object.assign({ id }, d || {}),
       actif: () => actif,

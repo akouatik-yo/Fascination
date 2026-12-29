@@ -177,3 +177,8 @@ input.gv-titre { border-bottom-color: rgba(90, 60, 25, .35); }
 
 /* Flou des commandes retiré : il coûtait jusqu'à 10 images par seconde au-dessus d'une image animée (fond un peu plus opaque à la place). */
 *{backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
+
+/* menus communs : la carte « à deux mains » et les pages (carnet, comparaison) leur laissent la place */
+.gv .gv-prise, .ecrin.gv.gv-paysage .gv-prise { bottom: max(64px, calc(var(--mn-bas, 0px) + 6px)); left: max(64px, var(--mn-gauche, 0px)); right: max(8px, var(--mn-droite, 0px)); }
+.gv .gv-carnet, .gv .gv-compare { padding: max(10px, var(--mn-haut, 0px)) max(10px, var(--mn-droite, 0px)) max(62px, var(--mn-bas, 0px)) max(10px, var(--mn-gauche, 0px)); }
+.gv .gv-carnet > header, .gv .gv-compare > header { padding-right: 58px; }

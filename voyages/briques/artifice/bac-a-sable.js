@@ -91,6 +91,7 @@
     B.importer = (j) => { memoriser(); restaurer(j); };
     B.sauver = function (nom) { try { localStorage.setItem(cle + ':' + nom, cliche()); const l = B.sauvegardes(); if (!l.includes(nom)) { l.push(nom); localStorage.setItem(cle + ':liste', JSON.stringify(l)); } return true; } catch (e) { return false; } };
     B.charger = function (nom) { try { const s = localStorage.getItem(cle + ':' + nom); if (!s) return false; memoriser(); restaurer(s); return true; } catch (e) { return false; } };
+    B.oublier = function (nom) { try { localStorage.removeItem(cle + ':' + nom); localStorage.setItem(cle + ':liste', JSON.stringify(B.sauvegardes().filter((x) => x !== nom))); } catch (e) { /* stockage refusé */ } };
     B.sauvegardes = () => { try { return JSON.parse(localStorage.getItem(cle + ':liste') || '[]') || []; } catch (e) { return []; } };
     B.reprendre = function () { try { const s = localStorage.getItem(cle + ':auto'); if (s) { restaurer(s); return true; } } catch (e) { /* rien */ } return false; };
 
@@ -161,6 +162,20 @@
       const l = choisis(); if (!l.length) return; if (memo !== false) memoriser();
       for (const o of l) { o.incl = clamp(deg * Math.PI / 180, 0, Math.PI / 2); if (azim != null) o.azim = azim; }
       notifier('incliner');
+    };
+    /* les pièces choisies déplacées d'un cran (manette) : mètres au sol, degrés ; faux si le bord de la plage arrête tout */
+    B.deplacer = function (d, memo) {
+      const l = choisis(); if (!l.length) return false;
+      if (memo !== false) memoriser();
+      let bouge = false;
+      for (const o of l) {
+        const q = dansLimites(o.x + (d.dx || 0), o.z + (d.dz || 0)); if (q.x !== o.x || q.z !== o.z) bouge = true;
+        o.x = q.x; o.z = q.z; if (o.support && !B.sel.has(o.support)) { o.support = 0; o.y = 0; }
+      }
+      if (d.dx || d.dz) notifier('deplacer');
+      if (d.lacet) { B.pivoter(d.lacet, false); bouge = true; }
+      if (d.incl) { for (const o of l) { let a = (o.azim === Math.PI ? -1 : 1) * o.incl + d.incl * Math.PI / 180; a = clamp(a, -Math.PI / 2, Math.PI / 2); o.incl = Math.abs(a); o.azim = a < 0 ? Math.PI : 0; } notifier('incliner'); bouge = true; }
+      return bouge;
     };
     // un tas : les objets choisis rassemblés en couches, les uns sur les autres, un peu de travers
     B.empiler = function () {

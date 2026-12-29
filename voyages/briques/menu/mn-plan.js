@@ -218,7 +218,7 @@
     }
     for (const [M, x, yy] of places) {
       if (M.ici) centre = [x, yy];
-      const N = M.scenes.length, R = N > 22 ? 118 : 96;
+      const N = M.scenes.length, R = Math.min(172, Math.max(96, (N * 27.5) / (2 * Math.PI)));   // assez grand pour que les petits ronds ne se touchent pas
       const g2 = n('g', { transform: 'translate(' + x + ' ' + yy + ')', class: 'mn-pl-c-module' + (M.ici ? ' mn-pl-c-la' : '') + (M.possible ? '' : ' mn-pl-ailleurs') });
       g2.style.setProperty('--mn-teinte', M.teinte);
       M.scenes.forEach((sc, i) => {
@@ -238,7 +238,7 @@
     /* la vue : un décalage et une échelle */
     let k = 1, tx = 0, ty = 0;
     const poser = () => { monde.setAttribute('transform', 'translate(' + tx + ' ' + ty + ') scale(' + k + ')'); s.classList.toggle('mn-pl-loin', k < 0.550); };
-    const centrer = () => { const r = s.getBoundingClientRect(); if (!r.width) return requestAnimationFrame(centrer); k = Math.max(0.450, Math.min(1.300, r.height / 370)); const c = centre || [C, C / 2]; tx = r.width / 2 - c[0] * k; ty = r.height / 2 - c[1] * k; poser(); };
+    const centrer = () => { const r = s.getBoundingClientRect(); if (!r.width) return requestAnimationFrame(centrer); k = Math.max(0.450, Math.min(1.300, r.height / 370)); const c = centre || (places[0] ? [places[0][1], places[0][2]] : [0, 0]); tx = r.width / 2 - c[0] * k; ty = r.height / 2 - c[1] * k; poser(); };
     requestAnimationFrame(centrer);
     const doigts = new Map(); let parti = null, bouge = false, ecart = 0;
     const zoom = (f, x, yy) => { const nk = Math.max(0.200, Math.min(2.200, k * f)); tx = x - ((x - tx) * nk) / k; ty = yy - ((yy - ty) * nk) / k; k = nk; };
@@ -296,6 +296,9 @@
   MENU.ouvrirPlan = function (N) {
     noyau = N || noyau;
     if (!noyau || !noyau.feuille) return;
-    noyau.feuille({ titre: 'Le plan', large: true, contenu: (hote) => { const c = contenu(); if (hote && hote.appendChild) hote.appendChild(c); return c; } });
+    const f = noyau.feuille({ titre: 'Le plan', large: true, contenu: (hote) => { const c = contenu(); if (hote && hote.appendChild) hote.appendChild(c); return c; } });
+    /* en paysage, la recherche et les deux vues tiennent dans la ligne du titre : le téléphone garde la place pour les scènes */
+    const tete = f && f.el && f.el.querySelector('.mn-tete'), barre = f && f.el && f.el.querySelector('.mn-pl-barre');
+    if (tete && barre && f.el.clientWidth >= 560) { const h = document.createElement('div'); h.className = 'mn-pl mn-pl-entete'; h.appendChild(barre); tete.insertBefore(h, tete.lastElementChild); }
   };
 })(typeof window !== 'undefined' ? window : globalThis);

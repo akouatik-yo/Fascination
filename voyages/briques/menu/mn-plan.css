@@ -82,3 +82,8 @@
 
 .mn-pl .mn-pl-vignette{overflow:hidden;box-shadow:0 0 0 1.5px var(--mn-teinte,rgba(127,127,127,.5))}
 .mn-pl .mn-pl-vignette img{width:100%;height:100%;object-fit:cover;display:block}
+.mn-tete>.mn-pl.mn-pl-entete{flex:1;height:auto;min-height:0;display:block}
+.mn-pl-entete .mn-pl-barre{padding:3px 0}
+.mn-pl-entete .mn-pl-cherche{min-height:38px}
+.mn-pl-entete .mn-pl-vues button{min-height:38px}
+@media (orientation:portrait) and (max-width:560px){.mn-pl .mn-pl-barre{flex-wrap:wrap}.mn-pl .mn-pl-cherche{flex:0 0 100%;min-width:0;padding:0 10px}.mn-pl .mn-pl-cherche input{width:100%}.mn-pl.mn-pl-encarte .mn-pl-cherche{display:none}.mn-pl .mn-pl-vues{flex:1}.mn-pl .mn-pl-vues button{flex:1;justify-content:center;padding:0 6px;gap:3px}}

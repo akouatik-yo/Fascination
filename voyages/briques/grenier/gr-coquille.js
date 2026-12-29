@@ -11,21 +11,7 @@ P.hasard = (L) => L[Math.floor(Math.random() * L.length)];
 /* ───────── dessins (traits francs, mêmes partout) ───────── */
 const D = {
   main: '<path d="M14 40V20a4 4 0 0 1 8 0v10V10a4 4 0 0 1 8 0v20V13a4 4 0 0 1 8 0v20-13a3.5 3.5 0 0 1 7 0v18c0 9-6 14-15 14-8 0-11-3-16-10l-8-11c-2-4 3-7 6-3z" fill="#ffd9a8"/>',
-  voie: '<path d="M10 44C10 22 28 30 30 4M24 46C26 30 42 34 44 6" fill="none"/><path d="M8 34l17 4M13 26l16 7M24 19l17 6M29 9l15 3" stroke="#b5622e"/>',
-  terrain: '<path d="M4 40c8-18 14-18 20-6 5-10 12-10 20 6z" fill="#77c857"/><path d="M30 6l10 8-9 3-8-6z" fill="#9fb4c4"/><path d="M27 13L14 26" />',
-  poser: '<path d="M6 20h36v22H6z" fill="#e0913f"/><path d="M6 20l6-8h24l6 8" fill="#f4b366"/><circle cx="16" cy="12" r="6" fill="#e2463b"/><path d="M24 14l7-10 7 10z" fill="#3f8fd8"/><path d="M19 27h10" />',
-  train: '<path d="M6 30h30V20H22V9H8v21z" fill="#e2463b"/><path d="M29 20v-8h6v8" fill="#33465a"/><path d="M36 24l8 6v4H6v-4" fill="#f2c14e"/><circle cx="13" cy="37" r="6" fill="#33465a"/><circle cx="31" cy="37" r="6" fill="#33465a"/><path d="M11 14h7v6h-7z" fill="#bfe6ff"/>',
   gomme: '<path d="M8 32L28 8l14 12-20 22H16z" fill="#ff9db1"/><path d="M8 32l8 10h6l5-6-13-11z" fill="#8fd0ff"/><path d="M16 42h28"/>',
-  annuler: '<path d="M18 10L8 20l10 10M9 20h20c9 0 13 6 13 11s-4 11-12 11h-8" fill="none"/>',
-  refaire: '<path d="M30 10l10 10-10 10M39 20H19c-9 0-13 6-13 11s4 11 12 11h8" fill="none"/>',
-  nimporte: '<path d="M24 3l5 11 11-6-3 12 9 5-10 6 5 12-12-5-5 9-4-10-13 4 7-11-10-8 12-2-2-13 9 7z" fill="#ffd23c"/><path d="M24 17v10M24 33v1" stroke-width="5"/>',
-  grue: '<path d="M12 44V8h28M12 8l10 10M12 18L22 8M34 8v18" fill="none"/><path d="M34 26c5 0 6 8 0 8s-5-3-5-3" fill="none"/><path d="M5 44h18" />',
-  son: '<path d="M8 19h8l11-9v28l-11-9H8z" fill="#ffd9a8"/><path d="M33 16c5 4 5 12 0 16M38 11c9 7 9 19 0 26" fill="none"/>',
-  muet: '<path d="M8 19h8l11-9v28l-11-9H8z" fill="#ffd9a8"/><path d="M32 18l12 12M44 18L32 30"/>',
-  plein: '<path d="M8 18V8h10M30 8h10v10M40 30v10H30M18 40H8V30" fill="none"/>',
-  menu: '<path d="M9 13h30M9 24h30M9 35h30" fill="none" stroke-width="5"/>',
-  carte: '<path d="M8 8h32v32H8z" fill="#fff4da"/><path d="M14 18h14l-4-4M34 30H20l4 4" fill="none"/>',
-  boulier: '<path d="M8 6v36M40 6v36M8 14h32M8 24h32M8 34h32" fill="none"/><circle cx="17" cy="14" r="4" fill="#e2463b"/><circle cx="28" cy="24" r="4" fill="#3f8fd8"/><circle cx="21" cy="34" r="4" fill="#f2c14e"/>',
   fermer: '<path d="M13 13l22 22M35 13L13 35" fill="none" stroke-width="5"/>',
   tourner: '<path d="M38 24a14 14 0 1 1-6-11.5" fill="none"/><path d="M31 3l3 11-11 2" fill="none"/>',
   copier: '<path d="M8 8h22v22H8z" fill="#bfe6ff"/><path d="M18 18h22v22H18z" fill="#fff4da"/>',
@@ -215,7 +201,7 @@ P.qualite = () => { const q = /[?&]q=(eco|normal|beau)/.exec(G.location.search);
 let dernier = 0, anim = 0;
 function image(t) {
   anim = requestAnimationFrame(image); const dt = dernier ? Math.min(.1, Math.max(0, (t - dernier) / 1000)) : 1 / 60; dernier = t;
-  try { if (!P.fige) P.R.pas(dt); if (GR.atelier) GR.atelier.image(dt); if (P.S) P.S.pas(dt); if (!$('depot').classList.contains('vu') && !$('df-liste')) P.V.dessiner(dt); /* le dépôt (ou la liste des défis) couvre tout : on ne peint pas le grenier derrière */ } catch (e) { if (!P.erreur) console.error(e); P.erreur = e; }
+  try { if (!P.fige) { const v = P.vitesse || 1; if (v <= 1) P.R.pas(dt * v); else for (let i = 0; i < v; i++) P.R.pas(dt); P.ecoule = (P.ecoule || 0) + dt * v; } if (GR.atelier) GR.atelier.image(dt); if (P.S) P.S.pas(dt); if (!$('depot').classList.contains('vu') && !$('df-liste')) P.V.dessiner(dt); /* le dépôt (ou la liste des défis) couvre tout : on ne peint pas le grenier derrière */ } catch (e) { if (!P.erreur) console.error(e); P.erreur = e; }
 }
 const marcher = () => { if (!anim && !d.hidden && P.V) { dernier = 0; anim = requestAnimationFrame(image); } };
 const stopper = () => { cancelAnimationFrame(anim); anim = 0; };
@@ -236,63 +222,40 @@ function brancher() {
   if (R.ecouter) R.ecouter((e) => {
     const t = performance.now(), bref = (k, ms) => { if (t - (derniers[k] || 0) < ms) return false; derniers[k] = t; return true; };
     const ono = GR.textes.onomatopees, p = P.V.projeter && e.x != null ? P.V.projeter(e.x, e.y, e.z) : null;
-    if (P.S) { if (ono[e.genre] && e.genre !== 'sifflet' && e.genre !== 'joint' && bref(e.genre, 900)) { if (!GR.effets) P.onomatopee(P.hasard(ono[e.genre]), p && p.x, p && p.y); if (e.genre === 'deraille') $('grue').classList.add('appel'); } }
+    if (P.S) { if (ono[e.genre] && e.genre !== 'sifflet' && e.genre !== 'joint' && bref(e.genre, 900)) { if (!GR.effets) P.onomatopee(P.hasard(ono[e.genre]), p && p.x, p && p.y); if (e.genre === 'deraille') appeler(); } }
     else if (e.genre === 'sifflet') P.jouer('sifflet');
     else if (e.genre === 'gare') P.jouer('cloche');
     else if (e.genre === 'joint') { if (bref('joint', 120)) P.jouer('joint'); }
-    else if (ono[e.genre] && bref(e.genre, 900)) { P.jouer('choc'); P.onomatopee(P.hasard(ono[e.genre]), p && p.x, p && p.y); if (e.genre === 'deraille') $('grue').classList.add('appel'); }
+    else if (ono[e.genre] && bref(e.genre, 900)) { P.jouer('choc'); P.onomatopee(P.hasard(ono[e.genre]), p && p.x, p && p.y); if (e.genre === 'deraille') appeler(); }
   });
-  if (G.SOCLE) {
-    if (SOCLE.veille) SOCLE.veille.garder();
-    if (SOCLE.effacer) SOCLE.effacer({ cible: d.body, delai: 14, classe: 'repos', garder: () => !!(GR.atelier && GR.atelier.occupe()) });
-  }
-  haut();
-  let essais = 0; const ranger = () => { const b = $('dc-btn'); if (!b) return false; const large = innerWidth >= 1000, H = $('haut'); if (large && b.parentNode !== H) H.insertBefore(b, $('annuler')); else if (!large && b.parentNode === H) d.body.appendChild(b); return true; };
-  const guette = setInterval(() => { if (ranger() || ++essais > 30) clearInterval(guette); }, 300);
-  G.addEventListener('resize', ranger);
+  if (G.SOCLE && SOCLE.veille) SOCLE.veille.garder();
+  if (M.reglages) d.body.classList.toggle('folie', !M.reglages.protege);
+  if (G.SOCLE && SOCLE.retour) SOCLE.retour.ajouter(() => !!(GR.atelier && GR.atelier.retour()));
 }
 
-/* ───────── barre du haut ───────── */
+/* ───────── les commandes du grenier (les menus communs les appellent : gr-menu.js) ───────── */
 /* la grue relève tout le monde et rend la main aux mécaniciens */
-function remettre() { P.R.remettre(); for (const id in P.M.trains) P.R.conduire(id, { auto: true }); }
-function haut() {
-  const M = P.M, T = GR.textes;
-  const E = $('etages'); E.innerHTML = '';
-  T.etages.forEach((e, i) => { const b = el('button', i ? 'cran gris' : 'cran actif', '<b>' + e.nom + '</b>' + (i ? '<i>demain</i>' : ''), E); b.onclick = () => P.bulle(innerWidth / 2, 110, i ? '« ' + e.nom + ' » ouvre demain : ' + e.bulle : e.bulle); });
-  const bouton = (id, dessin, texte, f) => { const b = $(id); b.innerHTML = P.dessin(dessin) + (texte ? '<span>' + texte + '</span>' : ''); b.onclick = f; return b; };
-  bouton('annuler', 'annuler', '', () => { const r = M.defaire(); if (!r.ok) P.toast(r.raison); });
-  bouton('refaire', 'refaire', '', () => { const r = M.refaire(); if (!r.ok) P.toast('Rien à refaire.'); });
-  bouton('grue', 'grue', '', () => { remettre(); $('grue').classList.remove('appel'); P.toast('La petite grue remet tout le monde sur les rails.'); });
-  const folie = () => {
-    const f = !M.reglages.protege; d.body.classList.toggle('folie', f);
-    const b = $('folie'); b.innerHTML = P.dessin('nimporte') + '<span>' + (f ? 'Tout est permis !' : 'N’importe quoi') + '</span>'; b.setAttribute('aria-pressed', f);
-  };
-  $('folie').onclick = () => {
-    M.faire({ op: 'reglage', champs: { protege: !M.reglages.protege }, sansTrace: true }); folie();
-    if (M.reglages.protege) { remettre(); $('grue').classList.remove('appel'); P.toast('Retour au calme : le réseau est protégé.'); }
-    else P.toast('N’importe quoi ! Pousse la manette à fond, coupe les virages. La grue répare tout.', null, 4500);
-  };
-  folie();
-  const son = () => { $('son').innerHTML = P.dessin(P.son ? 'son' : 'muet'); };
-  $('son').onclick = () => { P.son = !P.son; son(); if (P.S) P.S.muet(!P.son); if (P.son) P.jouer('sifflet'); }; son();
-  if (G.SOCLE && SOCLE.plein && SOCLE.plein.disponible()) { bouton('plein', 'plein', '', () => SOCLE.plein.basculer()); } else $('plein').hidden = true;
-  bouton('menu', 'menu', '', menu);
-  if (G.SOCLE && SOCLE.retour) SOCLE.retour.ajouter(() => { if (GR.atelier && GR.atelier.retour()) return true; return false; });
-}
-function menu() {
-  const A = GR.atelier; A.ouvrirFeuille('Mes réseaux', (f) => {
-    const M = P.M, L = P.el('div', 'lignes', '', f);
-    for (const r of P.reseaux().sort((a, b) => b.date - a.date)) {
-      const l = el('div', 'ligne', '', L), ici = r.id === courant;
-      const b = el('button', 'gros' + (ici ? ' actif' : ''), r.nom + (ici ? ' (ici)' : ''), l); b.onclick = () => ici ? A.fermerFeuille() : P.changerReseau(r.id);
-      if (!ici) { const x = el('button', 'rond', P.dessin('gomme'), l); x.title = 'Effacer ce réseau'; let sur = false; x.onclick = () => { if (!sur) { sur = true; x.classList.add('danger'); P.toast('Touche encore pour effacer « ' + r.nom + ' ».'); return; } P.oublier(r.id); l.remove(); }; }
-    }
-    const a = el('div', 'actions', '', f);
-    el('button', 'gros', 'Repartir du réseau d’ouverture', a).onclick = () => P.nouveauReseau(null);
-    el('button', 'gros', 'Grenier vide', a).onclick = () => P.nouveauReseau({ version: 1, nom: 'Grenier vide ' + (P.reseaux().length + 1) });
-    el('button', 'gros', 'Exporter', a).onclick = () => { P.sauver(); const j = JSON.stringify(M.enregistrer()); if (G.SOCLE && SOCLE.exporter) SOCLE.exporter(j, 'grenier-' + M.nom.replace(/[^a-z0-9]+/gi, '-').toLowerCase() + '.json', 'application/json'); };
-    const lab = el('label', 'gros', 'Reprendre un fichier', a), inp = el('input', '', null, lab); inp.type = 'file'; inp.accept = '.json,application/json'; inp.hidden = true;
-    inp.onchange = () => { const fi = inp.files[0]; if (!fi) return; const rd = new FileReader(); rd.onload = () => { let j = null; try { j = JSON.parse(rd.result); } catch (e) { /* */ } if (!j || !j.voies) return P.toast('Ce fichier n’est pas un réseau du grenier.'); P.nouveauReseau(j); }; rd.readAsText(fi); };
-  });
-}
+function remettre() { P.R.remettre(); for (const id in P.M.trains) P.R.conduire(id, { auto: true }); P.appel = false; }
+/* un déraillement : la grue se propose (au plus une fois toutes les 20 s) */
+let dernierAppel = -1e9;
+function appeler() { P.appel = true; if (performance.now() - dernierAppel < 20000) return; dernierAppel = performance.now(); P.toast('Patatras ! La grue peut tout remettre.', [['La grue', () => P.grue()]], 6000); }
+P.grue = () => { remettre(); P.toast('La petite grue remet tout le monde sur les rails.'); };
+P.annuler = () => { const r = P.M.defaire(); if (!r.ok) P.toast(r.raison); };
+P.refaire = () => { const r = P.M.refaire(); if (!r.ok) P.toast('Rien à refaire.'); };
+P.enFolie = () => !!(P.M && !P.M.reglages.protege);
+P.folie = (oui) => {
+  const M = P.M; if (oui === P.enFolie()) return;
+  M.faire({ op: 'reglage', champs: { protege: !oui }, sansTrace: true }); d.body.classList.toggle('folie', oui);
+  if (!oui) { remettre(); P.toast('Retour au calme : le réseau est protégé.'); }
+  else P.toast('N’importe quoi ! Pousse la manette à fond, coupe les virages. La grue répare tout.', null, 4500);
+};
+P.sonner = (oui) => { P.son = !!oui; if (P.S) P.S.muet(!P.son); if (P.son) P.jouer('sifflet'); };
+/* garder une copie du réseau tel qu'il est, sans quitter celui-ci */
+P.garder = () => {
+  P.sauver(); const id = 'r' + Date.now().toString(36), L = P.reseaux(), j = P.M.enregistrer(), nom = P.M.nom + ' (copie)'; j.nom = nom;
+  if (!ecrire('r.' + id, j)) return false; L.push({ id, nom, date: Date.now() }); return ecrire('liste', L);
+};
+P.grenierVide = () => P.nouveauReseau({ version: 1, nom: 'Grenier vide ' + (P.reseaux().length + 1) });
+P.exporter = () => { P.sauver(); const M = P.M, j = JSON.stringify(M.enregistrer()); if (G.SOCLE && SOCLE.exporter) SOCLE.exporter(j, 'grenier-' + M.nom.replace(/[^a-z0-9]+/gi, '-').toLowerCase() + '.json', 'application/json'); };
+P.reprendre = (fi) => { const rd = new FileReader(); rd.onload = () => { let j = null; try { j = JSON.parse(rd.result); } catch (e) { /* */ } if (!j || !j.voies) return P.toast('Ce fichier n’est pas un réseau du grenier.'); P.nouveauReseau(j); }; rd.readAsText(fi); };
 })(typeof window !== 'undefined' ? window : globalThis);

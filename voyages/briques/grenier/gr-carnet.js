@@ -159,7 +159,8 @@ const el = (t, c, h, p) => { const e = d.createElement(t); if (c) e.className = 
 let etat = C.etatNeuf(); try { etat = Object.assign(etat, JSON.parse(localStorage.getItem(CLE)) || {}); } catch (e) { /* carnet neuf */ }
 const sauver = () => { try { localStorage.setItem(CLE, JSON.stringify(etat)); } catch (e) { etat.photos.shift(); } };
 C.trouve = (id) => !!etat.r[id]; // l'atelier peut s'en servir
-const css = '#dc-btn{position:fixed;right:max(10px,env(safe-area-inset-right));top:62px;z-index:5;padding:0 12px;white-space:nowrap}#dc-btn.neuf::after{content:"";position:absolute;right:-3px;top:-3px;width:12px;height:12px;border-radius:50%;background:#e2463b;border:2px solid #2a1c2e}#dc-menu{position:fixed;z-index:9;display:none;flex-direction:column;gap:6px;background:#fff4daf5;border:2.5px solid #2a1c2e;border-radius:16px;padding:6px}#dc-menu.vu{display:flex}#dc-menu button{padding:0 14px;min-width:120px}#cn-btn.neuf{background:#ffd23c}body.repos #dc-btn,body.repos #dc-menu,body.repos #dc-menu button{opacity:0;pointer-events:none}body.plein-ecran #dc-btn,body.plein-ecran #dc-menu,body.conduit #dc-btn,body.conduit #dc-menu{display:none}#cn{position:fixed;inset:0;z-index:12;background:#7a4b33;display:flex;flex-direction:column;gap:6px;padding:8px max(10px,env(safe-area-inset-right)) 8px max(10px,env(safe-area-inset-left))}#cn header{display:flex;gap:6px;align-items:center}#cn header b{flex:1;color:#fff4da;font-size:18px}#cn header button{padding:0 12px}#cn-pages{flex:1;overflow:auto;display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:8px;align-content:start}#cn article{background:#fff4da;border:2.5px solid #2a1c2e;border-radius:14px;padding:7px;font-size:12px;display:flex;flex-direction:column;gap:3px;align-items:center;text-align:center}#cn article canvas,#cn article img{width:100%;max-width:220px;height:auto}#cn article b{font-size:14px}#cn article button{padding:0 10px}.cn-lueur{position:fixed;left:0;top:0;width:48px;height:48px;border:0;background:radial-gradient(circle,#fff 0 7%,#ffe27a 12%,transparent 58%);box-shadow:none;border-radius:50%;z-index:3;animation:cn-l 3.6s ease-in-out infinite;min-width:44px}@keyframes cn-l{0%,100%{opacity:.12}50%{opacity:.95}}#cn-boite{position:fixed;inset:0;z-index:13;background:#2a1c2ecc;display:flex;align-items:center;justify-content:center}#cn-boite div{background:#fff4da;border:3px solid #2a1c2e;border-radius:20px;padding:16px;text-align:center;max-width:380px;display:flex;flex-direction:column;gap:8px;align-items:center;animation:cn-o .7s cubic-bezier(.2,1.6,.4,1)}@keyframes cn-o{from{transform:scale(.2) rotate(-12deg);opacity:0}}#cn-boite canvas{width:240px;height:130px}';
+C.neuf = false; // une page pas encore lue : le menu la signale
+const css = '#cn{position:fixed;inset:0;z-index:12;background:#7a4b33;display:flex;flex-direction:column;gap:6px;padding:max(var(--mn-haut,0px),8px) max(10px,var(--mn-droite,0px),env(safe-area-inset-right)) max(var(--mn-bas,0px),8px) max(10px,var(--mn-gauche,0px),env(safe-area-inset-left))}#cn header{display:flex;gap:6px;align-items:center;padding-right:max(0px,54px - var(--mn-droite,0px))}#cn-pages{padding-bottom:max(0px,56px - var(--mn-bas,0px))}body.gr-nu .cn-lueur{display:none}#cn header b{flex:1;color:#fff4da;font-size:18px}#cn header button{padding:0 12px}#cn-pages{flex:1;overflow:auto;display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:8px;align-content:start}#cn article{background:#fff4da;border:2.5px solid #2a1c2e;border-radius:14px;padding:7px;font-size:12px;display:flex;flex-direction:column;gap:3px;align-items:center;text-align:center}#cn article canvas,#cn article img{width:100%;max-width:220px;height:auto}#cn article b{font-size:14px}#cn article button{padding:0 10px}.cn-lueur{position:fixed;left:0;top:0;width:48px;height:48px;border:0;background:radial-gradient(circle,#fff 0 7%,#ffe27a 12%,transparent 58%);box-shadow:none;border-radius:50%;z-index:3;animation:cn-l 3.6s ease-in-out infinite;min-width:44px}@keyframes cn-l{0%,100%{opacity:.12}50%{opacity:.95}}#cn-boite{position:fixed;inset:0;z-index:13;background:#2a1c2ecc;display:flex;align-items:center;justify-content:center;padding:max(var(--mn-haut,0px),8px) max(8px,var(--mn-droite,0px)) max(var(--mn-bas,0px),8px) max(8px,var(--mn-gauche,0px))}#cn-boite>div{max-height:100%;overflow:auto}@media (max-height:460px){#cn-boite div canvas{width:110px;height:60px;flex:none}#cn-boite div{gap:2px;padding:6px 14px}#cn-boite div button{min-height:44px;flex:none}}#cn-boite div{background:#fff4da;border:3px solid #2a1c2e;border-radius:20px;padding:16px;text-align:center;max-width:380px;display:flex;flex-direction:column;gap:8px;align-items:center;animation:cn-o .7s cubic-bezier(.2,1.6,.4,1)}@keyframes cn-o{from{transform:scale(.2) rotate(-12deg);opacity:0}}#cn-boite canvas{width:240px;height:130px}';
 
 const vignette = (P, id, W, H) => { const cv = el('canvas'); cv.width = W; cv.height = H; try { const md = GR.vehicule(id); P.peindre(cv, [{ modele: md, couleurs: md.couleurs }], { yaw: .5, pitch: .3, garder: false }); } catch (e) { console.warn('rareté', id, e.message); } return cv; };
 /* poser la trouvaille sur la plus longue voie */
@@ -192,6 +193,7 @@ C.ouvrir = function (page) {
     else { const a = el('article', '', '', pages); el('b', '', 'Un souvenir ?', a); el('button', 'gros', 'Prendre la photo', a).onclick = () => photo(P).then(() => montrer('p')); for (let i = etat.photos.length - 1; i >= 0; i--) { const b = el('article', '', '', pages), img = el('img', '', '', b); img.src = etat.photos[i]; el('button', 'gros', 'Jeter', b).onclick = () => { etat.photos.splice(i, 1); sauver(); montrer('p'); }; } }
   };
   for (const [k, nom] of [['d', 'Découvertes'], ['r', 'Raretés'], ['p', 'Photos']]) { const b = el('button', 'gros', nom, tete); onglets[k] = b; b.onclick = () => montrer(k); }
+  if (GR.defis) el('button', 'gros', 'Défis', tete).onclick = () => { cancelAnimationFrame(raf); f.remove(); GR.defis.ouvrirListe(); };
   el('button', 'rond', '✕', tete).onclick = () => { cancelAnimationFrame(raf); f.remove(); };
   montrer(page || 'd');
   (function boucle(ms) { if (!f.isConnected) return; const h = pages.clientHeight + 40; for (const a of anims) { const r = a.x.canvas.getBoundingClientRect(); if (r.bottom < 0 || r.top > h) continue; a.x.setTransform(2, 0, 0, 2, 0, 0); a.x.clearRect(0, 0, 200, 110); C.dessin(a.x, a.id, (ms || 0) / 1000); } raf = requestAnimationFrame(boucle); })(0);
@@ -206,31 +208,20 @@ const attendre = setInterval(() => {
   el('style', '', css, d.head);
   /* bouton retour d'Android : la boîte, puis le banc, puis le carnet, un seul à la fois */
   if (G.SOCLE && SOCLE.retour) SOCLE.retour.ajouter(() => {
-    const m = d.getElementById('dc-menu'); if (m && m.classList.contains('vu')) { m.classList.remove('vu'); return true; }
     const boite = d.getElementById('cn-boite'); if (boite) { boite.remove(); return true; }
     const x = d.querySelector('#bc header button') || d.querySelector('#cn header button.rond'); if (x) { x.click(); return true; }
     return false;
   });
-  /* un seul bouton, « Découvrir », qui déplie les trois ; la coquille le range dans la barre du haut quand l'écran est large */
-  const dc = el('button', 'gros', 'Découvrir', d.body); dc.id = 'dc-btn'; const menu = el('div', '', '', d.body); menu.id = 'dc-menu';
-  const plier = () => menu.classList.remove('vu');
-  dc.onclick = () => { if (menu.classList.toggle('vu')) { const r = dc.getBoundingClientRect(); menu.style.top = r.bottom + 6 + 'px'; menu.style.right = Math.max(8, innerWidth - r.right) + 'px'; } };
-  d.addEventListener('pointerdown', (ev) => { if (!menu.contains(ev.target) && !dc.contains(ev.target)) plier(); }, true);
-  const entree = (id, nom, f) => { const b = el('button', 'gros', nom, menu); b.id = id; b.onclick = () => { plier(); f(); }; return b; };
-  if (GR.defis) entree('df-btn', 'Défis', () => GR.defis.ouvrirListe());
-  const btn = entree('cn-btn', 'Carnet', () => C.ouvrir());
-  if (GR.banc) entree('banc-btn', 'Banc', () => GR.banc.ouvrir(P));
-  if (innerWidth >= 1000) { const h = d.getElementById('haut'); if (h) h.insertBefore(dc, d.getElementById('annuler')); }
-  const vu = () => { attente.length = 0; btn.classList.remove('neuf'); dc.classList.remove('neuf'); };
+  const vu = () => { attente.length = 0; C.neuf = false; };
   C.vu = vu;
   /* la découverte s'annonce par une pastille ; un message, rarement : jamais la première minute, jamais pendant qu'on fait autre chose, 90 s d'écart */
   /* ce qui compte : les trains qu'on suit ou qu'on conduit, et ce qu'on a posé soi-même */
   const miens = new Set(); P.M.ecouter((op) => { if ((op.op === 'train+' || op.op === 'voie+') && op.id) miens.add(op.id); });
   const regarde = (train, voie) => { const c = P.V.camera, a = GR.atelier && GR.atelier.etat && GR.atelier.etat(); return (!!train && (c.suivi === train || !!(a && a.conduit === train) || miens.has(train))) || (!!voie && miens.has(voie)); };
-  const O = C.observer(P.M, P.R, etat, (id) => { sauver(); attente.push(id); btn.classList.add('neuf'); dc.classList.add('neuf'); }, () => P.V.camera.mode, regarde);
+  const O = C.observer(P.M, P.R, etat, (id) => { sauver(); attente.push(id); C.neuf = true; }, () => P.V.camera.mode, regarde);
   let dernierMot = -1e9, doigts = 0, lache = 0; const jeu0 = performance.now();
   d.addEventListener('pointerdown', () => doigts++, true); for (const q of ['pointerup', 'pointercancel']) d.addEventListener(q, () => { doigts = Math.max(0, doigts - 1); lache = performance.now(); }, true);
-  const occupe = () => doigts > 0 || performance.now() - lache < 1500 || !!(GR.atelier && GR.atelier.occupe()) || !!d.querySelector('#cn, #bc, #cn-boite, #df-liste, #df-barre, #gc-panneau.vu, #dc-menu.vu, #toast.vu') || d.body.classList.contains('plein-ecran') || d.body.classList.contains('conduit') || !!(P.V.camera && P.V.camera.suivi);
+  const occupe = () => doigts > 0 || performance.now() - lache < 1500 || !!(GR.atelier && GR.atelier.occupe()) || !!d.querySelector('#cn, #bc, #cn-boite, #df-liste, #df-barre, #gc-panneau.vu, .mn-feuille, #toast.vu') || d.body.classList.contains('plein-ecran') || d.body.classList.contains('conduit') || !!(P.V.camera && P.V.camera.suivi);
   setInterval(() => {
     const t = performance.now(); if (!attente.length || d.hidden || t - jeu0 < 60000 || t - dernierMot < 90000 || occupe()) return; dernierMot = t;
     const n = attente.length, seul = n === 1 && C.textes().find(q => q.id === attente[0]); attente.length = 0;

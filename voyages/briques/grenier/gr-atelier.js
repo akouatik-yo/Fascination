@@ -4,6 +4,7 @@
 'use strict';
 const GR = G.GR = G.GR || {}, P = GR.page, A = GR.atelier = {}, d = G.document;
 const $ = P.$, el = P.el, borne = P.borne, hyp = Math.hypot;
+const maj = () => { if (GR.menu) GR.menu.rafraichir(); };
 let M, R, V, toile, nGeste = 0;
 const geste = () => 'g' + Date.now().toString(36) + (++nGeste);
 A.outil = 'main';
@@ -353,29 +354,27 @@ function haut(e) {
 }
 /* déplacer la vue à la main quitte la poursuite d'un train */
 let vue = null;
-function liberer() { if (vue) { vue = null; V.camera.libre(); majVues(); } }
+function liberer() { if (vue) { vue = null; V.camera.libre(); maj(); } }
+let ouLieu = 'table';
+A.lieu = () => ouLieu;
+A.allerVoir = (id) => { conduire(null); liberer(); vue = null; if (id !== 'ouverture') ouLieu = id; else ouLieu = 'table'; V.camera.vue(id, 1.4); };
+A.zoomer = (f) => { liberer(); V.camera.pincer(f, innerWidth / 2, innerHeight / 2); };
+A.recentrer = () => { liberer(); if (GR.defis && GR.defis.jeu) GR.defis.jeu.cadrer(); else if (conduit) V.camera.libre(); else A.allerVoir('ouverture'); };
 
 /* ───────── choix de l'outil ───────── */
 A.choisirOutil = function (o) {
   finArrivee();
-  if (o === 'train') { A.outil = 'train'; marquer(); depot(); return; }
-  abandonner(); A.outil = o; armee = null; aPoser = null; V.apercu(null); if (o !== 'main') conduire(null); if (o !== 'poser' && o !== 'main') choisir(null); marquer();
+  if (o === 'train') { A.outil = 'train'; maj(); depot(); return; }
+  if ($('depot').classList.contains('vu')) { $('depot').classList.remove('vu'); d.body.classList.remove('plein-ecran'); }
+  abandonner(); A.outil = o; armee = null; aPoser = null; V.apercu(null); if (o !== 'main') conduire(null); if (o !== 'poser' && o !== 'main') choisir(null); maj();
   $('caisse').classList.toggle('vu', o === 'poser'); $('brosses').classList.toggle('vu', o === 'terrain');
   if (o === 'poser') remplirCaisse();
   const T = GR.textes.outils.find(q => q[0] === o); if (T) P.toast(T[3], null, 2200);
 };
-function marquer() { for (const b of $('outils').children) b.classList.toggle('actif', b.dataset.outil === A.outil); }
 function barre() {
-  const O = $('outils'); O.innerHTML = '';
-  const NOMS = { main: 'Main', voie: 'Voie', terrain: 'Terrain', poser: 'Pièces', train: 'Trains', gomme: 'Gomme' };
-  for (const [id] of GR.textes.outils) { const b = el('button', 'outil', P.dessin(id === 'main' ? 'main' : id) + '<span>' + NOMS[id] + '</span>', O); b.dataset.outil = id; b.onclick = () => A.choisirOutil(id); }
-  marquer();
   const B = $('brosses-liste'); B.innerHTML = '';
   for (const [id, nom] of BROSSES) { const b = el('button', 'brosse' + (id === brosse ? ' actif' : ''), P.dessin(id) + '<span>' + nom + '</span>', B); b.onclick = () => { brosse = id; for (const q of B.children) q.classList.toggle('actif', q === b); }; }
-  const t = $('taille'); const maj = () => { t.innerHTML = '<i style="width:' + [10, 18, 28][taille] + 'px;height:' + [10, 18, 28][taille] + 'px"></i>'; }; t.onclick = () => { taille = (taille + 1) % 3; maj(); }; maj();
-  /* les lieux : la table, le tapis, tout le grenier */
-  const L = $('lieux'); L.innerHTML = '';
-  for (const [nom, id] of [['Table', 'table'], ['Tapis', 'tapis'], ['Grenier', 'piece']]) { const b = el('button', 'lieu', nom, L); b.onclick = () => { conduire(null); liberer(); vue = null; V.camera.vue(id, 1.4); }; }
+  const t = $('taille'); const dire = () => { t.innerHTML = '<i style="width:' + [10, 18, 28][taille] + 'px;height:' + [10, 18, 28][taille] + 'px"></i>'; }; t.onclick = () => { taille = (taille + 1) % 3; dire(); }; dire();
   barreSelection();
 }
 
@@ -411,7 +410,7 @@ function mettreTrain(t, voie, s) {
   const L = P.longueurTrain(t.wagons.length);
   const r = M.faire({ op: 'train+', train: { nom: t.nom, vehicules: vehicules(t), voie, s: borne(s != null ? s : L + 2, Math.min(L, c.longueur / 2), Math.max(c.longueur / 2, c.longueur - 8)), sens: 1, consigne: .55, conduite: 'auto' } });
   if (!r.ok) { P.toast(r.raison); return; }
-  P.jouer('sifflet'); effet('confettis', c.en(borne(s != null ? s : L + 2, 0, c.longueur), {}), .5); A.outil = 'main'; marquer();
+  P.jouer('sifflet'); effet('confettis', c.en(borne(s != null ? s : L + 2, 0, c.longueur), {}), .5); A.outil = 'main'; maj();
   setTimeout(() => { const q = R.trains[r.id]; if (q && q.pleine) P.toast('Le réseau est plein : allonge les voies et ce train sortira du garage.', null, 5000); }, 500); $('caisse').classList.remove('vu'); $('brosses').classList.remove('vu'); P.toast('En voiture ! Touche le train pour le conduire.', [['Le conduire', () => conduire(r.id)]], 4200);
 }
 function plusLongue() { let m = null; const occ = new Set(Object.values(M.trains).map(t => t.voie)); for (const id in M.voies) { const c = GR.voies.courbe(M, id), l = c.longueur - (occ.has(id) ? 1000 : 0); if (!m || l > m.l) m = { id, l }; } return m && m.id; }
@@ -441,7 +440,7 @@ function depot(t) {
   }
   majDepot();
 }
-function fermerDepot() { $('depot').classList.remove('vu'); d.body.classList.remove('plein-ecran'); if (A.outil === 'train') { A.outil = 'main'; marquer(); } }
+function fermerDepot() { $('depot').classList.remove('vu'); d.body.classList.remove('plein-ecran'); if (A.outil === 'train') { A.outil = 'main'; } maj(); }
 function barres() {
   const q = CAT().calculer(choix.assemblage), v = [['Force', q.force / 170], ['Vitesse', q.vmax / 90], ['Équilibre', 1 - (q.hCG - 1.8) / 3.6]];
   $('barres').innerHTML = v.map(([n, x]) => '<div><span>' + n + '</span><b><i style="width:' + Math.round(100 * borne(x, .08, 1)) + '%"></i></b></div>').join('') + (q.patine ? '<em>Elle va patiner au démarrage.</em>' : '');
@@ -526,8 +525,8 @@ function sortirTrain() {
   if (t.remplace && M.trains[t.remplace]) { mettreTrain(t, M.trains[t.remplace].voie); choix = null; return; }
   delete t.remplace; const v = Object.keys(M.voies);
   if (!v.length) { aPoser = t; A.choisirOutil('voie'); aPoser = t; P.toast('D’abord une voie : dessine-la, le train s’y posera.', null, 5000); return; }
-  A.choisirOutil('main'); A.outil = 'train'; marquer(); aPoser = t;
-  P.toast('Touche la voie où le poser.', [['La plus longue', () => { if (aPoser) { const q = aPoser; aPoser = null; A.outil = 'main'; marquer(); mettreTrain(q, plusLongue()); } }]], 12000);
+  A.choisirOutil('main'); A.outil = 'train'; maj(); aPoser = t;
+  P.toast('Touche la voie où le poser.', [['La plus longue', () => { if (aPoser) { const q = aPoser; aPoser = null; A.outil = 'main'; maj(); mettreTrain(q, plusLongue()); } }]], 12000);
 }
 
 /* ───────── conduire ───────── */
@@ -537,31 +536,31 @@ function conduire(id) {
   if (!id || !M.trains[id]) { if (conduit) { conduit = null; liberer(); } B.classList.remove('vu'); d.body.classList.remove('conduit'); return; }
   abandonner(); choisir(null); $('caisse').classList.remove('vu'); $('brosses').classList.remove('vu'); P.fermerToast();
   conduit = id; B.classList.add('vu'); d.body.classList.add('conduit'); $('cond-nom').textContent = M.trains[id].nom || 'Le train';
-  const rt = R.trains[id], m = $('manette'); m.max = M.reglages.protege ? 100 : 170; m.value = Math.round(100 * borne(rt ? Math.abs(rt.v || 0) / 50 : .5, 0, 1)); majVues();
+  const rt = R.trains[id], m = $('manette'); m.max = M.reglages.protege ? 100 : 170; m.value = Math.round(100 * borne(rt ? Math.abs(rt.v || 0) / 50 : .5, 0, 1)); maj();
 }
 function ordre(o) { if (conduit) R.conduire(conduit, o); }
-function majVues() { for (const b of $('vues').children) b.classList.toggle('actif', b.dataset.vue === vue); }
 function commandes() {
   const m = $('manette');
   m.oninput = () => { let v = +m.value / 100; if (M.reglages.protege) v = Math.min(1, v); ordre(v >= 0 ? { manette: v, frein: 0 } : { manette: 0, frein: -v }); };
   const tenir = (b, on, off) => { b.addEventListener('pointerdown', (e) => { try { b.setPointerCapture(e.pointerId); } catch (x) { /* */ } b.classList.add('actif'); on(); }); const f = () => { if (b.classList.contains('actif')) { b.classList.remove('actif'); off(); } }; b.addEventListener('pointerup', f); b.addEventListener('pointercancel', f); };
   $('frein').innerHTML = P.dessin('frein') + '<span>Frein</span>'; tenir($('frein'), () => { freinTenu = true; ordre({ manette: 0, frein: 1 }); }, () => { freinTenu = false; m.value = 0; ordre({ manette: 0, frein: 0 }); });
   $('sifflet').innerHTML = P.dessin('sifflet') + '<span>Sifflet</span>'; tenir($('sifflet'), () => { ordre({ sifflet: true }); if (!R.ecouter) P.jouer('sifflet'); }, () => ordre({ sifflet: false }));
-  const Vu = $('vues'); Vu.innerHTML = '';
-  for (const [id, nom] of [['cote', 'Côté'], ['cabine', 'Cabine'], ['fenetre', 'Fenêtre'], ['poursuite', 'Poursuite'], ['promenade', 'Promenade']]) { const b = el('button', 'vue', nom, Vu); b.dataset.vue = id; b.onclick = () => { if (vue === id) liberer(); else { vue = id; V.camera.suivre(conduit, id); } majVues(); }; }
-  $('cond-auto').onclick = () => { ordre({ auto: true, frein: 0 }); if (conduit) M.faire({ op: 'train=', id: conduit, champs: { conduite: 'auto' }, sansTrace: true }); P.toast('Le train reprend sa petite vie tout seul.'); conduire(null); };
-  $('cond-atelier').onclick = () => { const id = conduit, t = M.trains[id]; if (!t) return; const v = t.vehicules[0], as = v.assemblage || (CAT().locomotives[0].assemblage); depot({ nom: t.nom, loco: v.loco || null, assemblage: Object.assign({}, as), couleurs: (v.couleurs || ['#d9483b', '#33465a', '#f2c14e']).slice(), numero: v.numero || 1, wagons: t.vehicules.slice(1).map(q => q.modele).filter(Boolean), remplace: id }); };
-  $('cond-ranger').onclick = () => { const id = conduit; conduire(null); M.faire({ op: 'train-', id }); P.toast('Rangé au dépôt. Annuler le fait revenir.'); };
   $('cond-fermer').innerHTML = P.dessin('fermer'); $('cond-fermer').onclick = () => conduire(null);
 }
 
-/* ───────── feuilles, retour, image ───────── */
-A.ouvrirFeuille = (titre, remplir) => { const f = $('feuille-corps'); f.innerHTML = ''; $('feuille-titre').textContent = titre; remplir(f); $('feuille').classList.add('vu'); };
-A.fermerFeuille = () => $('feuille').classList.remove('vu');
-A.occupe = () => !!(action || camera || conduit || $('depot').classList.contains('vu') || $('feuille').classList.contains('vu') || A.outil !== 'main');
+/* les autres ordres de conduite sont dans la rangée du bas */
+A.voir = (id) => { if (!conduit) return; if (id === 'libre') liberer(); else { vue = id; V.camera.suivre(conduit, id); } maj(); };
+A.toutSeul = () => { ordre({ auto: true, frein: 0 }); if (conduit) M.faire({ op: 'train=', id: conduit, champs: { conduite: 'auto' }, sansTrace: true }); P.toast('Le train reprend sa petite vie tout seul.'); conduire(null); maj(); };
+A.atelierTrain = () => { const id = conduit, t = M.trains[id]; if (!t) return; const v = t.vehicules[0], as = v.assemblage || (CAT().locomotives[0].assemblage); depot({ nom: t.nom, loco: v.loco || null, assemblage: Object.assign({}, as), couleurs: (v.couleurs || ['#d9483b', '#33465a', '#f2c14e']).slice(), numero: v.numero || 1, wagons: t.vehicules.slice(1).map(q => q.modele).filter(Boolean), remplace: id }); maj(); };
+A.rangerTrain = () => { const id = conduit; conduire(null); M.faire({ op: 'train-', id }); P.toast('Rangé au dépôt. Annuler le fait revenir.'); maj(); };
+A.quitterConduite = () => { conduire(null); maj(); };
+A.depotOuvert = () => $('depot').classList.contains('vu');
+A.fermerDepot = fermerDepot;
+
+/* ───────── retour, image ───────── */
+A.occupe = () => !!(action || camera || conduit || $('depot').classList.contains('vu') || A.outil !== 'main');
 A.retour = () => {
   if (arrivee) { finArrivee(); return true; }
-  if ($('feuille').classList.contains('vu')) { A.fermerFeuille(); return true; }
   if ($('depot').classList.contains('vu')) { fermerDepot(); return true; }
   if (conduit) { conduire(null); return true; }
   if (selection) { choisir(null); return true; }
@@ -585,7 +584,6 @@ A.brancher = function () {
   toile.addEventListener('wheel', (e) => { e.preventDefault(); liberer(); V.camera.pincer(Math.exp(-borne(e.deltaY, -300, 300) * .0015), e.clientX, e.clientY); }, { passive: false });
   $('depot-fermer').innerHTML = P.dessin('fermer'); $('depot-fermer').onclick = fermerDepot;
   $('poser-train').onclick = sortirTrain;
-  $('feuille-fermer').innerHTML = P.dessin('fermer'); $('feuille-fermer').onclick = A.fermerFeuille;
 };
 /* pour les essais */
 A.etat = () => ({ outil: A.outil, conduit, selection, armee, brosse, vue });

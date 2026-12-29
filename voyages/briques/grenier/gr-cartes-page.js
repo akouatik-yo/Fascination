@@ -54,7 +54,7 @@ svg.gc-d{width:36px;height:36px}
 .gc-badge{position:absolute;transform:translate(-50%,-100%);pointer-events:auto;min-width:44px;min-height:44px;background:none;border:0;box-shadow:none;cursor:pointer;display:flex;align-items:flex-end;justify-content:center;padding:0}
 .gc-badge span{display:block;background:#fff4da;border:2.5px solid #2a1c2e;border-radius:12px 12px 12px 3px;padding:1px 5px;font:800 13px/1.3 system-ui}
 #gc-voile{position:fixed;inset:0;z-index:4;display:none;touch-action:none}
-#gc-panneau{position:fixed;left:50%;transform:translateX(-50%);bottom:max(10px,env(safe-area-inset-bottom));z-index:8;display:none;flex-direction:column;gap:6px;background:#fff4daf5;border:3px solid #2a1c2e;border-radius:20px;padding:8px 12px 10px;max-width:min(760px,calc(100vw - 24px));max-height:min(58vh,440px);overflow:auto;touch-action:pan-y;color:#2a1c2e;font:700 14px/1.25 "Nunito","Trebuchet MS",system-ui,sans-serif}
+#gc-panneau{position:fixed;left:50%;transform:translateX(-50%);bottom:max(calc(var(--mn-bas,0px) + 6px),10px);z-index:8;display:none;flex-direction:column;gap:6px;background:#fff4daf5;border:3px solid #2a1c2e;border-radius:20px;padding:8px 12px 10px;max-width:min(760px,calc(100vw - 140px));max-height:min(58vh,440px,calc(100vh - var(--mn-bas,0px) - var(--mn-haut,0px) - 20px));overflow:auto;touch-action:pan-y;color:#2a1c2e;font:700 14px/1.25 "Nunito","Trebuchet MS",system-ui,sans-serif}
 #gc-panneau.vu{display:flex}
 .gc-rang{display:flex;flex-wrap:wrap;gap:6px;align-items:center;justify-content:center}
 .gc-titre{position:sticky;top:-8px;background:#fff4da;z-index:1;flex:none;display:flex;align-items:center;gap:8px;font-size:15px}
@@ -66,9 +66,9 @@ svg.gc-d{width:36px;height:36px}
 .gc-ex{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:6px;width:min(720px,calc(100vw - 56px))}
 .gc-ex button{flex-direction:column;gap:2px!important;padding:5px}
 .gc-ex small{font-weight:600;font-size:11px;line-height:1.15}
-body.gc-pose #bas,body.gc-pose #brosses,body.gc-pose #caisse,body.gc-pose #lieux,body.gc-pose #selection{display:none!important}
-.gc-bouton{width:auto!important;padding:0 10px 0 6px;gap:3px}
-@media (max-height:460px){#gc-panneau{max-height:64vh;padding:5px 8px}.gc-choix{min-width:64px!important;font-size:10.5px}svg.gc-d{width:30px;height:30px}.gc-bouton span{display:none}}
+body.gc-pose #brosses,body.gc-pose #caisse,body.gc-pose #selection{display:none!important}
+body.gr-nu #gc-panneau,body.gr-nu #gc-badges,body.gr-nu #gc-fils{display:none!important}
+@media (max-height:460px){#gc-panneau{max-height:min(64vh,calc(100vh - var(--mn-bas,0px) - var(--mn-haut,0px) - 20px));padding:5px 8px}.gc-choix{min-width:64px!important;font-size:10.5px}svg.gc-d{width:30px;height:30px}}
 `;
 
 /* ───────── le monde en mots et en points ───────── */
@@ -249,15 +249,14 @@ function departs() {
 X.departs = departs;
 
 /* ───────── les trois étages ───────── */
-function crans() {
-  const E = $('etages'); if (!E) return;
-  [...E.children].forEach((b, i) => { b.classList.toggle('actif', i + 1 === etage); b.classList.remove('gris'); const s = b.querySelector('i'); if (s) s.remove(); b.onclick = () => X.etage(i + 1); });
-}
 X.etage = (n) => {
   etage = n; try { G.localStorage.setItem('voyages.grenier.etage', n); } catch (e) { /* */ }
-  crans(); const b = $('gc-carte'); if (b) b.style.display = n > 1 ? '' : 'none';
   if (n === 1 && !ouverte) fermer(); else if (ouverte) ouvrirCarte(ouverte);
+  if (GR.menu) GR.menu.rafraichir();
 };
+X.niveau = () => etage;
+X.fermer = () => { if (panneau && panneau.classList.contains('vu')) fermer(); };
+X.panneau = () => { if (panneau.classList.contains('vu')) fermer(); else if (M.cartes.length) liste(); else etapeDeclencheur(); };
 X.poser = () => etapeDeclencheur();
 
 /* ───────── badges et ficelles, suivis à l'image ───────── */
@@ -328,8 +327,6 @@ X.brancher = function (o) {
   badges = el('div', '', '', couche); badges.id = 'gc-badges';
   voile = el('div', '', '', couche); voile.id = 'gc-voile';
   panneau = el('div', '', '', couche); panneau.id = 'gc-panneau';
-  const haut = $('haut');
-  if (haut) { const b = el('button', 'gc-bouton', svg('relais', 28) + '<span>Cartes</span>'); b.id = 'gc-carte'; b.setAttribute('aria-label', 'Les cartes'); b.onclick = () => panneau.classList.contains('vu') ? fermer() : M.cartes.length ? liste() : etapeDeclencheur(); haut.insertBefore(b, $('annuler')); b.style.width = 'auto'; }
   gestes();
   let n = 1; try { n = +G.localStorage.getItem('voyages.grenier.etage') || 1; } catch (e) { /* */ }
   X.etage(n); G.requestAnimationFrame(suivre);

@@ -129,13 +129,13 @@ let vu = '';
 function marquer() {
   if (!M) return; const h = h24(H), n = nuitA(h), cle = (n ? 'n' : 'j') + reg().saison + etat().fige + Math.floor(h * 6);
   if (cle === vu) return; vu = cle;
-  const b = $('ciel-btn'); if (b) b.innerHTML = svg(n ? lune : soleil);
   if (!ouvert) return;
   $('tp-heure').textContent = texteHeure(h); $('tp-astre').innerHTML = svg(n ? lune : soleil); if (!tenu) $('tp-regle').value = h;
   for (const s of $('tp-saisons').children) s.classList.toggle('actif', s.dataset.s === reg().saison);
   $('tp-figer').textContent = etat().fige ? 'Figé : laisser filer' : 'Le temps file : figer';
   $('tp-figer').classList.toggle('actif', !!etat().fige);
 }
+X.texte = () => texteHeure(h24(H));
 X.ouvrir = () => { if (!M) return; ouvert = true; $('temps').classList.add('vu'); d.body.classList.add('au-ciel'); vu = ''; marquer(); };
 X.fermer = () => { if (!ouvert) return false; ouvert = false; $('temps').classList.remove('vu'); d.body.classList.remove('au-ciel'); return true; };
 X.aller = (h) => { cible = h24(h); vit = Math.max(2, h24(cible - H) / 4); };
@@ -146,13 +146,13 @@ X.sauter = (h, n) => { cible = null; fondu = null; if (n) { reg().saison = n; br
 X.etat = () => ({ H, affiche, fondu: !!fondu, hiver, saison: M && reg().saison });
 
 function panneau() {
-  const style = el('style', '', '#temps{position:fixed;left:50%;transform:translateX(-50%);bottom:84px;z-index:7;width:min(440px,calc(100vw - 20px));display:none;flex-direction:column;gap:6px;background:#fff4daf2;border:2.5px solid #2a1c2e;border-radius:18px;padding:8px 10px}#temps.vu{display:flex}'
+  const style = el('style', '', '#temps{position:fixed;left:50%;transform:translateX(-50%);bottom:max(calc(var(--mn-bas,0px) + 6px),66px);z-index:7;width:min(440px,calc(100vw - 20px - var(--mn-gauche,0px) - var(--mn-droite,0px)));display:none;flex-direction:column;gap:6px;background:#fff4daf2;border:2.5px solid #2a1c2e;border-radius:18px;padding:8px 10px}#temps.vu{display:flex}'
     + '.tp-r{display:flex;gap:6px;align-items:center}#tp-heure{font-weight:800;min-width:74px;font-size:17px}#tp-regle{-webkit-appearance:none;appearance:none;flex:1;height:44px;background:none;touch-action:none;min-width:0}'
     + '#tp-regle::-webkit-slider-runnable-track{height:16px;border-radius:9px;border:2.5px solid #2a1c2e;background:linear-gradient(90deg,#283066,#283066 20%,#ffc79a 28%,#8fd0ff 40%,#8fd0ff 66%,#ff9e64 80%,#283066 90%)}'
     + '#tp-regle::-webkit-slider-thumb{-webkit-appearance:none;width:36px;height:36px;border-radius:50%;background:#ffd23c;border:3px solid #2a1c2e;margin-top:-13px}'
     + '#tp-saisons button{flex:1;flex-direction:column;gap:0;font-size:11px;height:54px}#tp-saisons svg{width:28px;height:28px}#tp-figer{flex:1;padding:0 8px;font-size:13px}'
-    + 'body.au-ciel #brosses,body.au-ciel #caisse,body.conduit #temps,body.plein-ecran #temps{display:none}'
-    + '@media (max-height:460px){#temps{bottom:70px;gap:4px;padding:6px 8px}#tp-saisons button{height:46px}#tp-saisons svg{width:22px;height:22px}}', d.head);
+    + 'body.au-ciel #brosses,body.au-ciel #caisse,body.conduit #temps,body.plein-ecran #temps,body.gr-nu #temps{display:none}'
+    + '@media (max-height:460px){#temps{gap:4px;padding:6px 8px}#tp-saisons button{height:46px}#tp-saisons svg{width:22px;height:22px}}', d.head);
   void style;
   const p = el('div', '', '<div class="tp-r"><span id="tp-astre"></span><b id="tp-heure"></b><input type="range" id="tp-regle" min="0" max="23.9" step="0.1" aria-label="L’heure"><button class="rond" id="tp-fermer" aria-label="Fermer">' + P.dessin('fermer') + '</button></div><div class="tp-r" id="tp-saisons"></div><div class="tp-r"><button id="tp-figer"></button></div>', d.body); p.id = 'temps';
   for (const s of SAISONS) { const b = el('button', '', svg(DESSINS[s]) + '<span>' + NOMS[s] + '</span>', $('tp-saisons')); b.dataset.s = s; b.onclick = () => { X.saison(s); vu = ''; marquer(); }; }
@@ -163,16 +163,10 @@ function panneau() {
   r.addEventListener('pointerup', lacher); r.addEventListener('pointercancel', lacher); r.addEventListener('change', () => { lacher(); P.salir(); });
   $('tp-fermer').onclick = X.fermer; $('tp-figer').onclick = () => X.figer(!etat().fige);
   if (G.SOCLE && SOCLE.retour) SOCLE.retour.ajouter(X.fermer);
-  /* le cadran : dans la barre s'il y a la place, sinon dans le menu */
-  const b = el('button', '', '', null); b.id = 'ciel-btn'; b.setAttribute('aria-label', 'Le ciel : heure et saison'); b.onclick = () => (ouvert ? X.fermer() : X.ouvrir());
-  const ranger = () => { if (innerWidth >= 1000) { if (!b.parentNode) $('haut').insertBefore(b, $('son')); } else b.remove(); vu = ''; marquer(); };
-  ranger(); G.addEventListener('resize', ranger);
-  const A = GR.atelier, feuille = A.ouvrirFeuille;
-  A.ouvrirFeuille = (titre, remplir) => feuille(titre, (f) => { remplir(f); if (titre === 'Mes réseaux') { const q = el('button', 'gros', svg(nuitA(h24(H)) ? lune : soleil) + 'Le ciel : ' + texteHeure(h24(H)) + ', ' + NOMS[reg().saison].toLowerCase(), null); q.style.width = '100%'; q.style.marginBottom = '8px'; q.onclick = () => { A.fermerFeuille(); X.ouvrir(); }; f.insertBefore(q, f.firstChild); } });
   /* toucher la lucarne ouvre la même chose */
   let dep = null; const toile = $('gr-toile');
   toile.addEventListener('pointerdown', (e) => { dep = e.isPrimary ? { x: e.clientX, y: e.clientY, t: e.timeStamp } : null; });
-  toile.addEventListener('pointerup', (e) => { if (!dep || A.outil !== 'main' || e.timeStamp - dep.t > 450 || Math.hypot(e.clientX - dep.x, e.clientY - dep.y) > 10) return; dep = null; if (surLucarne(e.clientX, e.clientY)) X.ouvrir(); });
+  toile.addEventListener('pointerup', (e) => { if (!dep || GR.atelier.outil !== 'main' || e.timeStamp - dep.t > 450 || Math.hypot(e.clientX - dep.x, e.clientY - dep.y) > 10) return; dep = null; if (surLucarne(e.clientX, e.clientY)) X.ouvrir(); });
 }
 function surLucarne(px, py) {
   const Pc = GR.PIECE, W = Pc.lucarne, B = Pc.bornes, c = toile_(), r = V.rayon(px - c.left, py - c.top), o = r.o, v = r.d, den = v.x - v.y / B.pente; if (Math.abs(den) < 1e-6) return false;

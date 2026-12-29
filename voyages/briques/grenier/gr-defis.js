@@ -261,7 +261,7 @@ if (G.document) (function () {
   const lire = (k) => { try { return JSON.parse(localStorage.getItem(CLE + k)); } catch (e) { return null; } };
   const ecrire = (k, v) => { try { localStorage.setItem(CLE + k, JSON.stringify(v)); } catch (e) { /* */ } };
   DF.etoiles = () => lire('defis') || {};
-  const css = '#df-barre{position:fixed;left:50%;transform:translateX(-50%);top:62px;z-index:7;background:#fff4daf5;border:2.5px solid #2a1c2e;border-radius:16px;padding:5px 8px;display:flex;gap:8px;align-items:center;width:max-content;max-width:min(760px,96vw);font-size:14px}@media (max-height:460px){#df-barre{top:60px;font-size:12.5px;max-width:calc(100vw - 232px);gap:5px}#df-barre button{padding:0 8px}}#df-barre p{flex:1;min-width:150px}#df-barre button{padding:0 12px;white-space:nowrap}#df-barre .va{background:#8fd66b}#df-liste{position:fixed;inset:0;z-index:12;background:#3a231cee;overflow:auto;padding:10px}#df-liste h2{color:#fff4da;margin:0 60px 8px 4px}#df-liste>div{display:grid;grid-template-columns:repeat(auto-fill,minmax(196px,1fr));gap:8px}#df-liste .c{flex-direction:column;min-height:76px;padding:6px;gap:2px}#df-liste canvas{width:100%;height:auto;aspect-ratio:16/9;border-radius:9px;background:#f2dcb0}#df-liste i{font-style:normal;color:#e08a00;letter-spacing:2px}#df-fermer{position:fixed;right:12px;top:8px}.df-bal{position:fixed;left:0;top:0;width:0;height:0;pointer-events:none;z-index:3;transition:opacity .5s;opacity:0}.df-bal.vu{opacity:1}.df-bal span{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);white-space:nowrap;background:#fff4da;border:2px solid #2a1c2e;border-radius:9px;padding:0 7px;font-size:12px}.df-bal.non span{background:#ffd9d0}';
+  const css = '#df-barre{position:fixed;left:50%;transform:translateX(-50%);top:max(calc(var(--mn-haut,0px) + 4px),10px);z-index:7;background:#fff4daf5;border:2.5px solid #2a1c2e;border-radius:16px;padding:6px 12px;width:max-content;max-width:min(620px,calc(100vw - 150px - var(--mn-droite,0px)));font-size:14px;text-align:center;pointer-events:none}@media (max-height:460px){#df-barre{font-size:12.5px;padding:4px 10px}}body.gr-nu #df-barre,body.gr-nu .df-bal{display:none}#df-liste{position:fixed;inset:0;z-index:12;background:#3a231cee;display:flex;flex-direction:column;overflow:hidden;padding:max(var(--mn-haut,0px),10px) max(10px,var(--mn-droite,0px)) max(var(--mn-bas,0px),64px) max(10px,var(--mn-gauche,0px))}#df-liste h2{flex:none;min-height:50px;color:#fff4da;margin:0 0 4px 4px}#df-liste>div{flex:1;min-height:0;overflow:auto;align-content:start;display:grid;grid-auto-rows:max-content;grid-template-columns:repeat(auto-fill,minmax(196px,1fr));gap:8px}#df-liste .c{flex-direction:column;min-height:76px;padding:6px;gap:2px}#df-liste canvas{width:100%;height:auto;aspect-ratio:16/9;border-radius:9px;background:#f2dcb0}#df-liste i{font-style:normal;color:#e08a00;letter-spacing:2px}#df-fermer{position:fixed;right:max(70px,calc(var(--mn-droite,0px) + 4px));top:max(var(--mn-haut,0px),8px)}.df-bal{position:fixed;left:0;top:0;width:0;height:0;pointer-events:none;z-index:3;transition:opacity .5s;opacity:0}.df-bal.vu{opacity:1}.df-bal span{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);white-space:nowrap;background:#fff4da;border:2px solid #2a1c2e;border-radius:9px;padding:0 7px;font-size:12px}.df-bal.non span{background:#ffd9d0}';
   const el = (t, c, h, p) => { const e = d.createElement(t); if (c) e.className = c; if (h != null) e.innerHTML = h; if (p) p.appendChild(e); return e; };
   const etoile = (n) => '★'.repeat(n) + '☆'.repeat(3 - n);
   /* la page se recharge pour changer de plateau : sans repasser par l'écran d'attente */
@@ -332,17 +332,20 @@ if (G.document) (function () {
     for (const k in T) { if (M.trains[T[k].id]) M.faire({ op: 'train-', id: T[k].id, sansTrace: true }); T[k].id = null; outils.train(M, D, k); }
     const J = DF.courant = DF.arbitre(M, R, D);
     const barre = el('div', '', '', d.body); barre.id = 'df-barre'; const txt = el('p', '', '', barre);
-    const va = el('button', 'va', 'Partir !', barre), encore = el('button', '', 'Au départ', barre), aide = el('button', 'rond', '?', barre), sort = el('button', '', 'Quitter', barre);
     const dit = () => { txt.innerHTML = '<b>' + df.nom + '</b> · ' + df.dit; }; dit();
-    va.onclick = () => { if (J.etat !== 'pret') J.recommencer(); J.partir(); dit(); };
-    encore.onclick = () => { J.recommencer(); dit(); };
-    aide.onclick = () => P.toast(df.etoiles.map((e, i) => etoile(i + 1).slice(0, i + 1) + ' ' + e[0]).join('<br>'), null, 6000);
-    sort.onclick = DF.quitter;
+    const cadrer = () => { if (P.V.camera.viser) P.V.camera.viser({ x: 0, y: Y, z: innerHeight < 460 ? -16 : 8, dist: innerWidth < 1000 ? 285 : 265, az: 0, el: .82, champ: 38 }, 0); };
+    /* « Partir ! », « Au départ », les étoiles : dans la rangée du bas (gr-menu.js), ouverte d'emblée */
+    d.body.classList.add('gr-defi');
+    DF.jeu = { arbitre: J, cadrer,
+      partir: () => { if (J.etat !== 'pret') J.recommencer(); J.partir(); dit(); },
+      auDepart: () => { J.recommencer(); dit(); },
+      aide: () => P.toast(df.etoiles.map((e, i) => etoile(i + 1).slice(0, i + 1) + ' ' + e[0]).join('<br>'), null, 6000) };
+    if (GR.menu) GR.menu.ouvrir('bas');
     const marques = []; const marque = (x, y, z, r, cl, nom) => { if (nom) marques.push({ x, y, z, r, jusqua: performance.now() + 3000, e: el('div', 'df-bal ' + cl, '<span>' + nom + '</span>', d.body) }); };
     /* les noms : trois secondes au premier regard, puis quand on touche l'objet */
     d.addEventListener('pointerup', (ev) => { for (const m of marques) if (m.ecran && Math.hypot(ev.clientX - m.ecran.x, ev.clientY - m.ecran.y) < 70) m.jusqua = performance.now() + 3000; }, true);
     /* tout le plateau d'un coup d'œil, vu d'assez haut */
-    if (P.V.camera.viser) P.V.camera.viser({ x: 0, y: Y, z: innerHeight < 460 ? -16 : 8, dist: innerWidth < 1000 ? 285 : 265, az: 0, el: .82, champ: 38 }, 0);
+    cadrer();
     const NOMS = { gare: 'Gare', rive: 'Arrivée', haut: 'Gare perchée', fin: 'Arrivée', gA: 'Quai 1', gB: 'Quai 2', rouge: '1. Rouge', bleue: '2. Bleue', verte: '3. Verte', cloche: 'Cloche', toi: 'Ton arrivée', lui: 'Arrivée du jaune', q1: 'Quai 1', q2: 'Quai 2', tour: 'La tour', lettre: 'La lettre', maison: 'La maison', paillasson: 'Paillasson', table: 'À table', g1: 'Goûter', g2: 'Goûter', g3: 'Goûter' };
     const INTERDITS = { d01: 'Bol de lait', d02: 'Rivière', d08: 'Queue du chat', d17: 'Saladier' };
     for (const b in D.balises) { const B = D.balises[b]; marque(B.x, B.y + 1, B.z, B.r, '', NOMS[b]); }
@@ -350,11 +353,11 @@ if (G.document) (function () {
     if (D.chat) marque(D.chat.x, Y + 1, D.chat.z, D.chat.r, 'non', 'Doucement : chat');
     let avant = performance.now(), etat = 'pret';
     (function image(t) {
-      const dt = Math.min(.1, Math.max(0, (t - avant) / 1000)); avant = t; J.pas(dt);
+      let dt = Math.min(.1, Math.max(0, (t - avant) / 1000)); avant = t; if (P.fige) dt = 0; const v = P.vitesse || 1; if (v > 1) for (let i = 1; i < v; i++) J.pas(dt); J.pas(dt * Math.min(1, v));
       if (J.etat !== etat) {
         etat = J.etat;
         if (etat === 'rate') { txt.innerHTML = '<b>' + J.message + '</b> On recommence !'; setTimeout(() => { if (J.etat === 'rate') J.recommencer(); }, 1800); }
-        if (etat === 'gagne') { const n = J.etoiles.filter(Boolean).length, s = DF.etoiles(); s[id] = Math.max(s[id] || 0, n); ecrire('defis', s); txt.innerHTML = '<b>' + etoile(n) + ' Gagné !</b> ' + df.etoiles.map((e, i) => (J.etoiles[i] ? '✔ ' : '· ') + e[0]).join(' — '); if (P.S && P.son) P.S.jouer('sifflet'); else if (P.jouer) P.jouer('sifflet'); if (GR.defis.surGagne) GR.defis.surGagne(id, n); }
+        if (etat === 'gagne') { const n = J.etoiles.filter(Boolean).length, s = DF.etoiles(); s[id] = Math.max(s[id] || 0, n); ecrire('defis', s); if (G.MENU && G.MENU.reussir) G.MENU.reussir(id); txt.innerHTML = '<b>' + etoile(n) + ' Gagné !</b> ' + df.etoiles.map((e, i) => (J.etoiles[i] ? '✔ ' : '· ') + e[0]).join(' — '); if (P.S && P.son) P.S.jouer('sifflet'); else if (P.jouer) P.jouer('sifflet'); if (GR.defis.surGagne) GR.defis.surGagne(id, n); }
       }
       for (const m of marques) { const c = P.V.projeter && P.V.projeter(m.x, m.y + 7, m.z), e = m.e; m.ecran = c; if (!c) { e.style.display = 'none'; continue; } e.style.display = 'block'; e.style.transform = 'translate(' + c.x + 'px,' + c.y + 'px)'; e.classList.toggle('vu', t < m.jusqua); }
       requestAnimationFrame(image);

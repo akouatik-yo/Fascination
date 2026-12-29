@@ -21,7 +21,8 @@
     if (c.r && c.r.ovni) S.medaille('carton');
     if ((c.photos || []).length) S.vu('photo');
     const reseaux = (lire(P + 'liste') || []).filter((q) => q.id !== 'defi');
-    if (reseaux.length) S.vu('reseau');
+    /* le grenier garde de lui-même son réseau d'ouverture : « Mon réseau » attend une pose (compteur) ou un second réseau */
+    if (reseaux.length >= 2 || (reseaux.length && S.compter('pose', 0))) S.vu('reseau');
     if (reseaux.length >= 3) S.medaille('compagnie');
   }
 
@@ -29,7 +30,7 @@
     nom: 'La Compagnie du Grenier',
     decouvertes: [
       ...DEFIS.map((nom, i) => ({ id: idDefi(i), nom, groupe: 'Les défis', indice: 'Défi numéro ' + (i + 1), poids: 1 })),
-      { id: 'reseau', nom: 'Mon réseau', groupe: 'Le grenier', indice: 'Pose une voie, il se garde tout seul', poids: 1 },
+      { id: 'reseau', nom: 'Mon réseau', groupe: 'Le grenier', indice: 'Pose une voie ou un objet : il se garde tout seul', poids: 1 },
       { id: 'paf', nom: 'Patatrain', groupe: 'Le grenier', indice: 'Trop vite, ou tout droit dans un autre', poids: 1 },
       { id: 'photo', nom: 'Un souvenir', groupe: 'Le grenier', indice: 'Le carnet a un appareil photo', poids: 1 },
       { id: 'carnet-5', nom: 'Cinq secrets du rail', groupe: 'Le carnet', indice: 'Fais rouler, et regarde', poids: 1 },
@@ -57,6 +58,14 @@
       const GR = window.GR; if (!GR) return;
       releve(S, lireIci);
       S.stock(P, () => releve(S, lireIci));
+      /* un geste du joueur = l'historique du grenier s'allonge après l'ouverture (le réseau d'ouverture y laisse déjà les siens) */
+      let base = null, monde = null;
+      S.chaque(900, () => {
+        const pg = GR.page, M = pg && pg.ouvert && pg.M; if (!M || !M.peut || lireIci(P + 'courant') === 'defi') return;
+        const n = M.peut().defaire; if (M !== monde) { monde = M; base = n; return; }
+        if (n !== base && n > 0 && !S.compter('pose', 0)) { S.compter('pose'); releve(S, lireIci); }
+        base = n;
+      });
       const d = String(S.demande || '');
       if (d) {
         const aller = () => {

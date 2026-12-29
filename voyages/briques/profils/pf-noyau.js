@@ -639,6 +639,9 @@
     } catch (e) { throw new Error(ILLISIBLE); }
     const r = await serie(async () => {
       const id = nouvelId(), p = ficheNeuve(id, P.profil.nom, objet(P.profil.avatar) ? P.profil.avatar : null);
+      /* même surnom déjà dans le registre (le fichier revient sur l'appareil d'où il vient) : « Lune 2 », pour ne pas les confondre */
+      const pris = new Set([...etat.profils.values()].filter((q) => !q.jete).map((q) => q.nom.toLowerCase())), base = p.nom;
+      for (let n = 2; pris.has(p.nom.toLowerCase()); n++) { const fin = ' ' + n; p.nom = propre(Array.from(base).slice(0, 16 - fin.length).join('')) + fin; }
       p.signe = !!P.profil.signe; p.cree = +P.profil.cree || p.cree;
       const s = suiviNeuf(id), q = objet(P.suivi) ? P.suivi : {};
       if (objet(q.modules)) for (const [m, f] of Object.entries(q.modules)) if (objet(f)) s.modules[m] = Object.assign({}, f, { vus: objet(f.vus) ? f.vus : {}, records: objet(f.records) ? f.records : {}, temps: +f.temps || 0, visites: +f.visites || 0 });

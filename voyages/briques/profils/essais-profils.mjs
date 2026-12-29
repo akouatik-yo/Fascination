@@ -238,7 +238,9 @@ const ESSAIS = {
     const t1 = await p.evaluate(async () => (await PF.fichier('p1')).text());
     const c = await p.evaluate((t) => PF.accueillir(t), t1);
     const t2 = await p.evaluate(async (i) => (await PF.fichier(i)).text(), c.id);
-    const net = (t) => t.replace(/\n"date": "[^"]*",/, '');
+    const n1 = JSON.parse(t1).profil.nom, n2 = JSON.parse(t2).profil.nom;
+    verifier(n2 === n1 + ' 2', 'surnom déjà pris : un numéro s’ajoute', [n1, n2]);
+    const net = (t) => t.replace(/\n"date": "[^"]*",/, '').replace('"nom":' + JSON.stringify(n2), '"nom":' + JSON.stringify(n1)).replace('"nom": ' + JSON.stringify(n2), '"nom": ' + JSON.stringify(n1));
     verifier(net(t1) === net(t2), 'aller-retour identique octet pour octet', [t1.length, t2.length]);
     verifier(JSON.parse(t1).bases['voyages-coffre'] && !/qualite2|voyages-journal/.test(Object.keys(JSON.parse(t1).cles).join()), 'le fichier a les bases, pas les clés de l’appareil');
     /* les objets reviennent avec leur vraie nature, et les clés octet pour octet */

@@ -42,3 +42,16 @@ L'onglet s'allume au toucher ; après 0,4 s une étoile de givre pousse au-dessu
 ## 28/12 : fluidité
 - 28/12 : flou d'arrière-plan des commandes retiré (fond un peu plus opaque) : il coûtait jusqu'à 10 images par seconde au-dessus d'une image animée.
 - 28/12 : le juge du Cristal descend sous 26 images/s (au lieu de 22).
+
+## Menus communs (cr-menu.js) : ancien → nouveau
+| Ancien | Nouveau |
+|---|---|
+| Onglets des lieux | Plan (« Cabane » reste à gauche) |
+| Boutons ronds Atlas et Cabinet des plaques | Colonne de gauche |
+| Bouton « Un hiver » | Colonne de gauche |
+| Gestes, outil, « En plaque » | Rangée du bas (outils en bulle si la place manque) |
+| Tiroir à curseurs : Départs, Réglages, Recommencer | « Départs », « Régler », « Recommencer » en bas |
+| Tiroir : Photo ; rond Pause | Photo et pause, en haut |
+| Plaques gardées | Aussi dans « Garder » (voir, ouvrir à la lanterne, jeter) |
+| Qualité, mouvement doux, taille du texte | Réglages généraux |
+| Aide, crédits | Réglages |

@@ -177,6 +177,13 @@
       departs: (i) => E.feuille('Départs', N.departs(i, () => { E.fermerFeuille(); majBarre(); })),
       regler: (i) => E.feuille('Réglages de cette cuve', N.panneau(i)),
       aller: (id) => { E.fermerFeuille(); if (id === 'presse') tirer(); else ouvrirDoux(id); },
+      /* les planches du livre : « Garder ce moment » tire une feuille, qu'on garde ensuite */
+      creations: window.COFFRE && SI.livre && {
+        coffre: () => SI.livre.coffre(),
+        liste: () => SI.livre.liste().then((l) => l.reverse().map((p) => ({ id: p.id, nom: p.titre, date: p.date, vignette: p.image }))),
+        garder: () => { E.menu.fermerFeuille(); tirer(); },
+        ouvrir: (c) => SI.livre.reprendre(app, Object.assign({ id: c.id }, c.donnees))
+      },
       son: () => son, livre, spectacle: () => { E.fermerFeuille(); SI.spectacle.lancer(app); },
       enSpectacle: () => !!(E && E.racine.classList.contains('si-en-spectacle'))
     }));

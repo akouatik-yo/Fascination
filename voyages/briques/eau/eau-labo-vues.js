@@ -264,6 +264,7 @@
     let tLect = 0;
     return {
       titreLieux: 'Les vues du laboratoire', lieux: lieuxListe,
+      ou: () => vueId,
       lieu(id) { aller(id); },
       ouvrirLieu(id) { aller(id); E.toast(VUES.find((v) => v[0] === id)[1] + '.'); },
       panneau(onglet, racine, e) { if (vue && vue.panneau) vue.panneau(onglet, racine, e); },

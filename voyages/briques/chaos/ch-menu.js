@@ -33,6 +33,7 @@
         { id: 'carnet', nom: 'Carnet', icone: 'carnet', type: 'action', faire: () => x.carnet() },
         { id: 'voyage', nom: 'Défilé', icone: 'spectacle', type: 'action', faire: () => x.defile() }],
       bas,
+      creations: x.creations,
       cache: () => !!x.enDefile(),
       avant: () => {}
     };

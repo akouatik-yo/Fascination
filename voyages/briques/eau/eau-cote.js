@@ -222,7 +222,7 @@
         u.appendChild(ui.boutons([['Annuler', () => { solver.undo() && renderer.rebuildStaticInstances(); }], ['Rétablir', () => { solver.redo() && renderer.rebuildStaticInstances(); }], ['Fond d’origine', () => { solver.resetTerrainAndWater(); solver.hasRunupA = false; solver.hasRunupB = false; renderer.rebuildStaticInstances(); E.toast('Le fond d’origine est revenu.'); }]]));
         racine.appendChild(u);
         const m = ui.sect('Mon fond', 'Garde ton fond de mer pour le retrouver plus tard.');
-        m.appendChild(ui.boutons([['Garder mon fond', () => garder(), true], ['Mes fonds', () => liste()], ['Exporter', () => exporter()], ['Importer', () => importer()]]));
+        m.appendChild(ui.boutons([['Garder mon fond', () => garder(), true], ['Mes fonds', () => E.garder()], ['Exporter', () => exporter()], ['Importer', () => importer()]]));
         racine.appendChild(m);
       } else if (onglet === 'mesurer') {
         const b = ui.sect('Bouées', 'Trois bouées mesurent la hauteur de l’eau. Déplace-les avec le doigt.');
@@ -289,7 +289,6 @@
     const donneesFond = () => ({ b: Array.from(solver.b, (v) => Math.round(v * 1000) / 1000), mat: Array.from(solver.mat, (v) => Math.round(v * 100) / 100), eta0: solver.eta0 });
     function restaurerFond(o) { solver.pushUndo(); for (let i = 0; i < solver.N; i++) { solver.b[i] = Number(o.b[i]) || 0; if (o.mat && o.mat[i] !== undefined) solver.mat[i] = Number(o.mat[i]) || 0; } solver._syncSurfaceAfterRestSculpt(); solver.kelpClusters = solver._generateKelpSites(); solver.pebbleSites = solver._generatePebbleSites(); renderer.rebuildStaticInstances(); }
     async function garder() { if (!EAU.coffre) { E.toast('La sauvegarde n’est pas disponible ici.'); return; } try { await EAU.coffre.sauver(null, donneesFond(), { nom: 'Mon fond du ' + new Date().toLocaleDateString('fr-FR'), vignette: miniature() }); E.toast('Fond gardé dans « Mes fonds ».'); } catch (x) { E.toast('Le fond n’a pas pu être gardé.'); } }
-    function liste() { EAU.coffre ? EAU.coffre.ouvrirListe(E, { capturer: () => ({ donnees: donneesFond(), nom: 'Mon fond', vignette: miniature() }), ouvrir: (c) => { restaurerFond(c.donnees); E.fermerFeuille(); E.toast('Fond rétabli.'); } }) : E.toast('La sauvegarde n’est pas disponible ici.'); }
     async function exporter() { try { await SOCLE.exporter(solver.serializeTerrainJSON(), 'fond-eau.json'); E.toast('Fond exporté.'); } catch (x) { E.toast('Export impossible.'); } }
     function importer() {
       const i = h('input'); i.type = 'file'; i.accept = '.json,application/json';
@@ -297,12 +296,14 @@
     }
 
     // ───────────────────────── instance ─────────────────────────
-    let tCoupe = 0, tLum = 0, diag = 0;
+    let rivage = 'default', tCoupe = 0, tLum = 0, diag = 0;
     const lieux = AUTRES_RIVAGES.map(([id, nom, note]) => ({ id, nom, note, groupe: 'Trois rivages, la même mer', actif: id === 'default' }));
     return {
       titreLieux: 'Autres rivages',
       lieux,
-      ouvrirLieu(id) { chauffe = 0; solver.buildCoastPreset(id === 'default' ? 'default' : id); solver.resetWaterToRest(); solver.captureInitialVolume(); solver.hasRunupA = solver.hasRunupB = false; renderer.rebuildStaticInstances(); E.toast(AUTRES_RIVAGES.find((r) => r[0] === id)[1] + '.'); },
+      fond: { capturer: () => ({ donnees: donneesFond(), nom: 'Mon fond du ' + new Date().toLocaleDateString('fr-FR'), vignette: miniature() }), restaurer: restaurerFond },
+      ou: () => rivage, pause(v) { S.pause = !!v; }, enPause: () => !!S.pause,
+      ouvrirLieu(id) { rivage = id; chauffe = 0; solver.buildCoastPreset(id === 'default' ? 'default' : id); solver.resetWaterToRest(); solver.captureInitialVolume(); solver.hasRunupA = solver.hasRunupB = false; renderer.rebuildStaticInstances(); E.toast(AUTRES_RIVAGES.find((r) => r[0] === id)[1] + '.'); },
       onglet(id) { S.onglet = id; renderer.decalageCible = id && innerHeight > innerWidth ? 0.42 : id ? 0.16 : 0; renderer.sculptMode = id === 'faconner'; if (id !== 'faconner') renderer.brushPos[2] = 0; renderer.showSlice = S.coupeArm || S.coupeVue; if (id === 'mesurer') lecture.coupe && lecture.coupe(); },
       panneau,
       qualite, lumiere,

@@ -496,6 +496,7 @@
       departs: () => { const a = actuel(), i = a.inst; E.feuille('Départs', N.departs(i, () => { a.histo && a.histo.vider(); patienter(a); E.fermerFeuille(); a.dessin = false; majBarre(); })); },
       regler: () => E.feuille('Réglages de ce monde', N.panneau(reglant(actuel(), courant), ['temps', 'outil', 'matiere', 'avance'])),
       carnet: () => { if (C) C.fermer(); LO.carnet.ouvrir(app); },
+      creations: LO.carnet && window.COFFRE && { coffre: () => LO.carnet.coffre(), garder: () => LO.carnet.garder(app), ouvrir: (c) => { if (C) C.fermer(); LO.carnet.reprendre(app, c.donnees); } },
       spectacle: () => { E.fermerFeuille(); LO.spectacle.lancer(app); }
     }));
     E.ui.appendChild(bas);

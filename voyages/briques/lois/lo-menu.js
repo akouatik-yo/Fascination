@@ -47,6 +47,7 @@
       },
       son: { muet: { lire: () => !(x.son() && x.son().actif()), ecrire: (v) => { const s = x.son(); if (s && s.actif() === v) s.basculer(); } } },
       /* les quatre mondes sont au plan */
+      creations: x.creations,
       onglets: { menagerie: false, jardin: false, damier: false, destins: false, carnet: false },
       gauche: () => [
         { id: 'carnet', nom: 'Carnet', icone: 'carnet', type: 'action', visible: () => !!LO.carnet, faire: () => x.carnet() },

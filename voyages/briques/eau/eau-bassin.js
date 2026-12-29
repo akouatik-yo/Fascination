@@ -122,6 +122,7 @@
     return {
       titreLieux: 'Les bassins', lieux: lieuxListe,
       ouvrirLieu(id) { if (!V) { S.voulu = id; return; } monter(id); E.toast(L.lieu(id).nom + '.'); },
+      ou: () => S.id, pause(v) { S.pause = !!v; }, enPause: () => !!S.pause,
       lieu(id) { if (ids.indexOf(id) < 0) return; if (!V) S.voulu = id; else monter(id); }, camera, evenement(id) { if (V) evenement(id); }, appliquer(a) { if (V) appliquer(a); }, lire,
       maree01() {}, heure() {}, facteurHoule(f) { if (S.bat.H && f && Math.abs(f - 1) > 0.01 && S.bat.type !== 'soulevement') { /* la houle d'un bassin se règle au batteur */ } }, facteurVent() {}, rayons() {},
       panneau,

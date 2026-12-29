@@ -29,6 +29,7 @@
       peau: { matiere: 'verre', accent: '#e9b766', fond: '#2e1c10', trait: '#f8efdc' },
       scene: () => { const a = app(); return (a && a.banc()) || 'lettre'; },
       aller: (id) => { if (app()) x.aller(id); },
+      creations: x.creations,
       photo: () => { const a = app(); return a && a.instance().photo(Math.round(innerWidth * (devicePixelRatio || 1))); },
       temps: { pause: { visible: () => !!cuve(), lire: () => !!(cuve() && cuve().enPause && cuve().enPause()), ecrire: (v) => { const i = cuve(); if (i) i.pause(v); } } },
       son: { muet: { lire: () => !(x.son() && x.son().actif()), ecrire: (v) => { const s = x.son(); if (s && s.actif() === v) s.basculer(); } } },

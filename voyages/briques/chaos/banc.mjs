@@ -99,7 +99,7 @@ if (BANCS.includes('tailleur')) {
   const bouton = (t) => p.waitForFunction((t) => [...document.querySelectorAll('.e-feuille.ouvert button')].some((b) => b.textContent.trim().startsWith(t)), t, { timeout: 60000 }).catch(() => {});
   await bouton('Garder cette création');
   await taper('Garder cette création'); await p.waitForTimeout(800);
-  await p.evaluate(() => { window.__ch.E.fermerFeuille(); window.__ch.instance.appliquer('corail'); window.__ch.ouvrir('turing'); window.__ch.carnet.mesCreations(); });
+  await p.evaluate(() => { window.__ch.E.fermerFeuille(); window.__ch.instance.appliquer('corail'); window.__ch.ouvrir('turing'); window.__ch.E.garder(); });
   await bouton('Ouvrir');
   await taper('Ouvrir'); await p.waitForTimeout(500);
   dire(await p.evaluate((champ) => window.__ch.id === 'tailleur' && window.__ch.instance.moteur.cellule(50, 50).join() !== '' && champ.length > 0, champ), 'carnet : la création gardée rouvre le tailleur');

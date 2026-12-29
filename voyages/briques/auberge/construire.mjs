@@ -21,7 +21,9 @@ const lire = (f) => fs.readFileSync(path.join(ICI, f), 'utf8');
 const pages = fs.readdirSync(ICI).filter((f) => /^banc-.*\.html$/.test(f)).sort();
 const desPages = (re) => pages.flatMap((f) => [...lire(f).matchAll(re)].map((m) => m[1]));
 const BRIQUES = [...new Set(['../socle/garde-gl.js', '../socle/veille.js', '../socle/retour.js', '../socle/exporter.js', '../ecrin/ecrin.js', '../regie/etats.js', '../voyage/voyage.js', ...desPages(/src="(\.\.\/[^"]+\.js)"/g)])];
-const FEUILLES = ['../socle/polices.css', '../ecrin/ecrin.css', '../voyage/voyage.css', 'auberge.css'];
+const FEUILLES = ['../socle/polices.css', '../ecrin/ecrin.css', '../voyage/voyage.css', '../menu/menu.css', '../menu/mn-plan.css', '../manette/manette.css', 'auberge.css'];
+const MENUS = ['../menu/mn-icones.js', '../menu/menu.js', '../menu/mn-plan.js', '../menu/plan/auberge.js', '../manette/manette.js', '../menu/depuis-ecrin.js'];
+BRIQUES.push(...MENUS.filter((f) => !BRIQUES.includes(f)));
 const tous = fs.readdirSync(ICI).filter((f) => /^au-.*\.js$/.test(f)).sort();
 /* noyau, images, moteur 3D, l'ordre des pages de banc, le reste ; la coquille en dernier */
 const scripts = [...new Set(['au-noyau.js', 'au-images.js', ...desPages(/src="(au-3d[^"]*\.js)"/g), ...desPages(/src="(au-[^"]+\.js)"/g), ...tous])].filter((f) => tous.includes(f));

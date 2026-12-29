@@ -190,7 +190,7 @@
       if (dansApp) l.push({ id: 'boutique', nom: 'Boutique', icone: 'boutique', type: 'action', faire: () => g.parent.postMessage({ voyages: 'retour' }, '*') });
       return l;
     }
-    const enListe = (z) => (val(z === 'haut' ? itemsHaut : z === 'droite' ? itemsDroite : z === 'gauche' ? cfg.gauche : cfg.bas) || []).filter((it) => it && (!it.visible || it.visible()));
+    const enListe = (z) => (val(z === 'haut' ? itemsHaut : z === 'droite' ? itemsDroite : z === 'gauche' ? cfg.gauche : cfg.bas) || []).filter((it) => it && (!it.visible || it.visible())).map((it) => (z === 'gauche' && it.id === 'fiches' && it.nom !== 'Fiches' ? Object.assign(Object.create(it), { nom: 'Fiches', icone: 'fiches' }) : it)); // les fiches ont partout le même nom et le même dessin
 
     /* ── dessiner ── */
     const actifDe = (it) => (it.actif ? !!it.actif() : it.type === 'bascule' || it.type === 'outil' ? !!it.lire() : false);

@@ -286,5 +286,7 @@
     changer('diff');
   }
 
-  SI.livre = { ouvrir, fermer, ajouter, superposer, liste: () => ajouts.then(planches), tourner };
+  /* pour la feuille « Garder » des menus communs */
+  const reprendre = (a, pl) => { app = a; return rouvrir(pl); };
+  SI.livre = { coffre: K, reprendre, ouvrir, fermer, ajouter, superposer, liste: () => ajouts.then(planches), tourner };
 })(window.SI);

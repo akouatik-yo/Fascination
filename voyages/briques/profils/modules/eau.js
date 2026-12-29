@@ -46,18 +46,20 @@
     async creations(lire, coffre) { return fiches(coffre, 'eau', 'objet'); },
     suivre(S) {
       const E = window.__EAU__; if (!E) return;
-      const NOMS = [['Dunes', 'dunes'], ['Baie et port', 'baie'], ['Récif', 'recif'], ['Mare', 'mare'], ['Cuve à ondes', 'cuve'], ['Goutte', 'goutte'], ['Mer croisée', 'croisee'], ['Piano', 'piano']];
-      const CANAL = /^(Fond plat|Plongeante|Plage 1:|Récif en marche|Barre|Mur)/;
       S.touche('.eau-lieu', (el) => {
-        const b = el.querySelector('b'), t = (b ? b.textContent : el.textContent) || '', note = el.textContent || '';
-        if (/^(Le récif invisible|Même vague|Fabrique ton tube|L.onde de Russell|Un tsunami|La vague qui grossit)/.test(t)) {
-          S.vu('experience');
-          if (/^Un tsunami/.test(t)) S.medaille('tsunami');
-          if (/Russell/.test(t)) S.medaille('russell');
-          return;
-        }
-        if (CANAL.test(t) && E.espace() === 'bassin') { S.vu('canal'); return; }
-        for (const [mot, id] of NOMS) if (t.indexOf(mot) === 0 || note.indexOf(mot) === 0) { S.vu(id); break; }
+        const t = (el.querySelector('b') || el).textContent || '';
+        S.vu('experience');
+        if (/^Un tsunami/.test(t)) S.medaille('tsunami');
+        if (/Russell/.test(t)) S.medaille('russell');
+      });
+      /* les lieux se choisissent au plan : on lit la scène courante des menus */
+      const RIVAGES = { 'cote-dunes': 'dunes', 'cote-baie': 'baie', 'cote-recif': 'recif' };
+      S.chaque(1500, () => {
+        const id = window.__EAU__ && window.__EAU__.scene && window.__EAU__.scene();
+        if (!id) return;
+        if (RIVAGES[id]) S.vu(RIVAGES[id]);
+        else if (/^labo-/.test(id)) S.vu(id.slice(5));
+        else if (/^bassin-/.test(id)) S.vu('canal');
       });
       S.touche('button', (el) => { const t = el.textContent || ''; if (t === 'Lancer le voyage') S.vu('voyage'); if (/tsunami/i.test(t)) S.medaille('tsunami'); });
       /* « Garder mon fond » (au tiroir Façonner) comme la liste des fonds passent par le coffre du module */

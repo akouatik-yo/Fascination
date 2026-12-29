@@ -33,3 +33,4 @@ const N = MENU.creer({ module, nom, icone /* dessin du rond bas */, peau: { mati
 
 ## Modules à coquille écrin
 `depuis-ecrin.js` (mode d'emploi en tête du fichier) : modèles `../chaos/ch-menu.js`, `../sirop/si-menu.js`, `../lois/lo-menu.js`.
+Qualité, mouvement réduit et taille des fiches viennent des réglages généraux (`texte` : montré seulement aux pages à coquille écrin, `cfg.texte`). Les créations gardées passent par `c.creations` (voir l'en-tête).

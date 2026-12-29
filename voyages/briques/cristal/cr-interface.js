@@ -1,5 +1,4 @@
-/* Le Cristal · la coquille : la matière occupe tout ; au repos elle reste seule. En bas, les lieux (la cabane et les six
-   expériences) ; au-dessus, les gestes du moment ; le reste dans un tiroir. Elle ne connaît que le contrat (CONTRAT.md) :
+/* Le Cristal · la coquille : la matière occupe tout ; les commandes sont dans les menus communs (cr-menu.js). Elle ne connaît que le contrat (CONTRAT.md) :
    boucle unique, un seul banc éveillé, l'image quittée s'efface par-dessus la suivante. */
 (function (CR) {
   'use strict';
@@ -15,12 +14,7 @@
     { id: 'lanterne', nom: 'Lanterne', titre: 'La lanterne', phrase: 'Tes plaques de verre, sur le mur.', icone: P('<path d="M5 9h9v9H5zM14 11l6-3v11l-6-3M8 9V5h3v4M4 21h12"/>') }
   ];
   const LIEU = Object.fromEntries(LIEUX.map((x) => [x.id, x]));
-  const IC = {
-    regler: P('<path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/>'),
-    plaque: P('<rect x="3" y="6" width="18" height="13" rx="2"/><path d="M12 8.5v8M8.5 10.5l7 4M15.500 10.5l-7 4"/>'),
-    pause: P('<path d="M9 6v12M15 6v12"/>'), lire: P('<path d="M8 5l11 7-11 7z"/>')
-  };
-  const AIDE = '<p>Tout est posé près de la même fenêtre. Touche un objet du rebord pour y entrer ; l’onglet « Cabane » te ramène.</p><p>Dans chaque expérience, agis directement sur la matière. Le bouton à curseurs ouvre les réglages et les départs.</p><p><b>En plaque</b> garde la pièce du moment dans ton cabinet ; la lanterne la projette au mur.</p><p class="e-note">Touche l’écran pour faire revenir les commandes.</p>';
+  const AIDE = '<p>Tout est posé près de la même fenêtre. Touche un objet du rebord pour y entrer ; « Cabane », en bas à gauche, te ramène.</p><p>Dans chaque expérience, agis directement sur la matière. « Régler » et « Départs » sont dans le menu du bas.</p><p><b>En plaque</b> garde la pièce du moment dans ton cabinet ; la lanterne la projette au mur.</p>';
   const CREDITS = '<p><b>Croissance du flocon</b> : automate de C. A. Reiter, 2005 ; adaptation snowflake-grower (© Olivier Giulieri, licence MIT). <b>Champ de phase</b> : R. Kobayashi, 1993. <b>Cristaux de neige</b> : U. Nakaya, K. G. Libbrecht.</p><p class="e-note">Images de la cabane composées pour ce module. Polices : Gelasio et Atkinson Hyperlegible (SIL OFL 1.1). Le détail est dans LICENCES.txt.</p>';
 
   function bouchon(id) {
@@ -63,10 +57,10 @@
     document.body.classList.add('cr-page');
     const scene = el('div', 'cr-scene'); document.body.appendChild(scene);
     const vus = {}, dernieresCibles = { vitre: 'fenetre' };
-    let rang = null, id = null, courant = null, E = null, legendeT = 0, demande = null, occupe = false, gele = false, choixOutil = false, mode = 'auto', venuDuRebord = false;
+    let lancer = null, id = null, courant = null, E = null, legendeT = 0, demande = null, occupe = false, gele = false, mode = 'auto', venuDuRebord = false;
     const son = CR.son ? CR.son.creer() : null;
     const ctx = N.creerCtx({
-      marges: () => ({ haut: 60, bas: id === 'rebord' ? 76 : Math.max(122, rang ? 84 + rang.offsetHeight : 0) }),
+      marges: () => ({ haut: 60, bas: 66 }),
       son: son || undefined,
       aller: (vers, cible, donnees) => aller(vers, cible, donnees),
       emettre(type) { if (type === 'reglages' || type === 'neuf') { commandes(); if (type === 'neuf') legende(); } },
@@ -81,17 +75,20 @@
     const cabinet = () => CR.plaques && CR.plaques.ouvrirCabinet(ctx);
     const atlas = () => CR.fiches && CR.fiches.ouvrir(ctx, id);
 
-    E = window.ECRIN.creer({
-      hote: document.body, cle: 'cristal', titre: 'Le Cristal', peau: 'discrete', delai: o.delai || 9, medaillon: false,
+    E = window.MENU.depuisEcrin({
+      hote: document.body, cle: 'cristal', titre: 'Le Cristal', peau: 'discrete', delai: o.delai || 9,
       qualite: { defaut: 'auto', change: (v) => juger(v) },
       son: son ? { defaut: false, change: (v) => son.actif(v), aide: 'Tintements, souffle, craquements. Coupé au départ.' } : undefined,
-      outils: [{ id: 'plaques', icone: IC.plaque, titre: 'Le cabinet des plaques', action: cabinet }, { id: 'atlas', icone: 'livre', titre: 'Petit atlas', action: atlas }],
       cbCache: () => son && son.suspendre(), cbVisible: () => { son && son.reprendre(); J.remettre(); },
-      onglets: LIEUX.map((x) => ({ id: x.id, nom: x.nom, icone: x.icone, action: () => { if (courant && courant.inst.annuler) courant.inst.annuler(); aller(x.id); } })),
       doux: () => apaiser(),
-      aide: { html: AIDE + '<h3>Crédits</h3>' + CREDITS }
-    });
-    E.racine.classList.add('cr-ecrin');
+      aide: { html: AIDE }, credits: { html: CREDITS }
+    }, CR.menu(() => window.__cr, {
+      relire: () => commandes(), toast: (t) => E.toast(t), enPlaque: () => enPlaque(), atlas, cabinet,
+      aller: (vers) => aller(vers), cabane: () => { if (courant && courant.inst.annuler) courant.inst.annuler(); aller('rebord'); },
+      spectacle: () => !!lancer, hiver: () => { E.fermerFeuille(); lancer.click(); },
+      departs: (i) => E.feuille('Départs', N.departs(i, () => { E.fermerFeuille(); commandes(); legende(); })),
+      regler: (i) => E.feuille('Réglages · ' + LIEU[id].titre, N.panneau(i))
+    }));
     Object.defineProperty(ctx, 'reduit', { configurable: true, get: () => !!(E && E.doux()) });
     function apaiser() {
       document.body.classList.toggle('cr-doux', ctx.reduit);
@@ -101,10 +98,9 @@
     new MutationObserver(() => document.body.classList.toggle('cr-repos', E.racine.classList.contains('repos'))).observe(E.racine, { attributes: true, attributeFilter: ['class'] });
     if (son && E.son()) { const premier = () => { son.actif(E.son()); window.removeEventListener('pointerdown', premier); }; window.addEventListener('pointerdown', premier); }
 
-    const bas = el('div', 'cr-bas'); rang = el('nav', 'cr-rang', '', { 'aria-label': 'Commandes' });
+    const bas = el('div', 'cr-bas');
     const leg = el('div', 'cr-legende', '', { 'aria-live': 'polite' });
-    bas.append(rang); E.ui.append(bas); bas.prepend(leg);
-    const bouton = (parent, html, fn, attrs) => { const b = el('button', 'cr-puce', html, Object.assign({ type: 'button' }, attrs)); b.addEventListener('click', (ev) => { ev.stopPropagation(); fn(b); }); parent.appendChild(b); return b; };
+    E.ui.append(bas); bas.append(leg);
     const essayer = (f, d) => { try { return f(); } catch (e) { console.error(e); return d; } };
 
     function legende(titreLibre) {
@@ -123,42 +119,10 @@
       try { p = await i.plaque(); } catch (e) { console.error(e); }
       if (!p || !CR.plaques) { E.toast('Rien à garder pour le moment.'); return; }
       if (i.etat && !p.etat) { const et = essayer(() => i.etat(), null); if (et && JSON.stringify(et).length < 600000) p.etat = et; }
-      CR.plaques.ajouter(p); ctx.son.jouer('plaque', { force: 0.6 });
+      CR.plaques.ajouter(p); ctx.son.jouer('plaque', { force: 0.6 }); window.MENU.reussir(id);
       E.toast('Gardé en plaque : ' + p.nom);
     }
-    async function photo() {
-      const i = courant.inst;
-      try {
-        const c = await i.photo(Math.min(2400, Math.round(window.innerWidth * Math.max(2, window.devicePixelRatio || 1))));
-        if (c && window.SOCLE && SOCLE.exporter) await SOCLE.exporter(c, 'cristal-' + id + '.png');
-      } catch (e) { console.error(e); E.toast('La photo n’a pas pu être faite.'); }
-    }
-    function tiroir() {
-      const i = courant.inst, boite = el('div', 'cr-tiroir'), haut = el('div', 'cr-tiroir-rang'); boite.appendChild(haut);
-      const puis = (f) => () => { E.fermerFeuille(); f(); commandes(); };
-      if (i.plaque && CR.plaques) bouton(haut, 'En plaque', puis(enPlaque));
-      bouton(haut, 'Photo', puis(photo));
-      if (i.recommencer) bouton(haut, 'Recommencer', puis(() => i.recommencer()));
-      if (i.prereglages && i.prereglages().length) { boite.appendChild(el('h3', '', 'Départs')); boite.appendChild(N.departs(i, () => { E.fermerFeuille(); commandes(); legende(); })); }
-      if (i.reglages && i.reglages().length) { boite.appendChild(el('h3', '', 'Réglages')); boite.appendChild(N.panneau(i)); }
-      E.feuille(LIEU[id].titre, boite);
-    }
-    function commandes() {
-      rang.innerHTML = ''; rang.classList.remove('cr-choix-outil');
-      const i = courant && courant.inst; if (!i || i.bouchon || id === 'rebord') return;
-      const outils = (i.outils && essayer(() => i.outils(), [])) || [];
-      if (choixOutil && outils.length) {
-        outils.forEach((t) => bouton(rang, (t.icone || '') + '<span>' + esc(t.nom) + '</span>', () => { i.outil(t.id); choixOutil = false; commandes(); }, { 'aria-pressed': String(!!t.actif), 'aria-label': t.nom }));
-        rang.classList.add('cr-choix-outil'); return;
-      }
-      ((i.actions && essayer(() => i.actions(), [])) || []).forEach((a) => bouton(rang, esc(a.nom), () => { i.action(a.id); commandes(); }, { 'aria-pressed': String(!!a.actif) }));
-      const t = outils.find((x) => x.actif) || outils[0];
-      if (t) bouton(rang, t.icone || esc(t.nom), () => { choixOutil = true; commandes(); }, { 'aria-label': 'Outil : ' + t.nom, title: t.nom }).classList.add('cr-ronde');
-      if (i.plaque && CR.plaques) bouton(rang, IC.plaque, enPlaque, { 'aria-label': 'En plaque', title: 'En plaque' }).classList.add('cr-ronde');
-      bouton(rang, IC.regler, tiroir, { 'aria-label': 'Réglages et départs', title: 'Réglages et départs' }).classList.add('cr-ronde');
-      if (i.pause) { const p = i.enPause(); bouton(rang, p ? IC.lire : IC.pause, () => { i.pause(!i.enPause()); commandes(); }, { 'aria-label': p ? 'Reprendre' : 'Pause' }).classList.add('cr-ronde'); }
-    }
-    function marquer(vise) { E.racine.querySelectorAll('.e-onglet').forEach((b, k) => { b.setAttribute('aria-selected', String(LIEUX[k].id === (vise || id))); b.classList.toggle('cr-attend', LIEUX[k].id === vise); }); }
+    function commandes() { if (E) E.rafraichir(); }
     function tailler(v) { essayer(() => v.inst.taille(v.hote.clientWidth, v.hote.clientHeight, window.devicePixelRatio || 1)); v.l = v.hote.clientWidth; v.h = v.hote.clientHeight; }
 
     function monter(nouveau) {
@@ -214,7 +178,7 @@
     let arriveT = 0;
     function changer(d) {
       const avant = id;
-      E.fermerFeuille(); choixOutil = false;
+      E.fermerFeuille();
       if (courant) {
         if (avant === 'rebord' && courant.inst.memoriser) courant.inst.memoriser();
         essayer(() => courant.inst.actif && courant.inst.actif(false));
@@ -230,35 +194,31 @@
       if (id === 'rebord') { if (avant && i.ouvrirSur) essayer(() => i.ouvrirSur('retour', { banc: avant, cible: dernieresCibles[avant] || avant })); }
       else if (i.ouvrirSur && d.cible) essayer(() => i.ouvrirSur(d.cible, d.donnees));
       if (d.donnees && d.donnees.etat && i.restaurer) essayer(() => i.restaurer(d.donnees.etat));
-      marquer(); commandes(); legende(avant ? undefined : 'Le Cristal'); J.remettre();
-      /* une seconde rangée de gestes a mangé de la place : le banc se recadre (on est encore sous le voile) */
-      if (id !== 'rebord' && rang.offsetHeight > 50) tailler(courant);
+      commandes(); legende(avant ? undefined : 'Le Cristal'); J.remettre();
     }
     function aller(vers, cible, donnees) {
       if (!LIEU[vers]) return;
-      if (vers === id && occupe && vise) { demande = { id, cible, donnees }; marquer(); return; }   // on reste ici, finalement
+      if (vers === id && occupe && vise) { demande = { id, cible, donnees }; return; }   // on reste ici, finalement
       if (vers === id) { const i = courant.inst; if (cible && i.ouvrirSur) { essayer(() => i.ouvrirSur(cible, donnees)); commandes(); } return; }
       demande = { id: vers, cible, donnees };
-      if (!prets(vers)) marquer(vers);   // l'onglet s'allume tout de suite
       if (reveil) { const f = reveil; reveil = null; f(); }
     }
     const prets = (x) => !!vus[x] && (!chantiers[x] || !!vus[x].prete);
     let reveil = null, givreT = 0;
-    /* on attend depuis 0,4 s : une étoile de givre pousse au-dessus de l'onglet demandé */
+    /* on attend depuis 0,4 s : une étoile de givre pousse au bas de l'écran */
     const givre = el('div', 'cr-givre', '<svg viewBox="-50 -50 100 100">' + [0, 60, 120, 180, 240, 300].map((a) => '<g transform="rotate(' + a + ')"><path pathLength="1" d="M0 0V-44"/><path pathLength="1" d="M0 -15L10 -24M0 -15L-10 -24"/><path pathLength="1" d="M0 -27L8 -35M0 -27L-8 -35"/></g>').join('') + '</svg>', { 'aria-hidden': 'true' });
     document.body.appendChild(givre);
     function attendre(x) {
       vise = x; N.presse = !!x; if (x) window.VOYAGES_PREPARE = { scene: x, fait: chantiers[x] ? chantiers[x].tour.fait : 0, total: 1 }; clearTimeout(givreT); if (!x) { givre.classList.remove('cr-la'); return; }
-      const poser = () => { const b = E.racine.querySelectorAll('.e-onglet')[LIEUX.findIndex((l) => l.id === x)], r = b && b.getBoundingClientRect(); if (r && r.width) { givre.style.left = r.left + r.width / 2 + 'px'; givre.style.top = r.top + 'px'; } };
-      poser(); if (givre.classList.contains('cr-la')) return; givreT = setTimeout(() => { poser(); givre.classList.add('cr-la'); }, 400);
+      if (givre.classList.contains('cr-la')) return; givre.style.left = '50%'; givre.style.top = (window.innerHeight - 74) + 'px'; givreT = setTimeout(() => givre.classList.add('cr-la'), 400);
     }
     /* le lieu quitté reste vivant jusqu'à ce que l'autre soit prêt ; sa dernière image s'efface alors par-dessus lui */
     async function passer(d) {
       occupe = true;
       while (!prets(d.id)) {   // une autre demande pendant l'attente prend la place de celle-ci ; ce qui est commencé reste acquis
-        marquer(d.id); attendre(d.id);
+        attendre(d.id);
         await Promise.race([apprete(d.id).catch((e) => { console.error(e); if (vus[d.id]) vus[d.id].prete = true; }), new Promise((ok) => { reveil = ok; })]); reveil = null;
-        if (demande) { if (chantiers[d.id]) chantiers[d.id].tour.force = false; d = demande; demande = null; if (d.id === id) { attendre(null); marquer(); occupe = false; if (d.cible) aller(d.id, d.cible, d.donnees); return; } }
+        if (demande) { if (chantiers[d.id]) chantiers[d.id].tour.force = false; d = demande; demande = null; if (d.id === id) { attendre(null); occupe = false; if (d.cible) aller(d.id, d.cible, d.donnees); return; } }
         else if (!vus[d.id]) break;
       }
       attendre(null);
@@ -300,7 +260,11 @@
     apprete(premier).then(() => { N.presse = !!vise; changer({ id: premier }); });
     requestAnimationFrame(boucle);
     juger(E.qualite());
-    if (CR.spectacle) essayer(() => CR.spectacle.brancher({ E, ctx, aller, apprete, id: () => id, instance: () => courant && courant.inst, occupe: () => occupe || !!demande }));
+    if (CR.spectacle) {
+      essayer(() => CR.spectacle.brancher({ E, ctx, aller, apprete, id: () => id, instance: () => courant && courant.inst, occupe: () => occupe || !!demande }));
+      /* « Un hiver » se lance depuis le menu : son ancien bouton reste hors de la page */
+      lancer = E.ui.querySelector('.cr-sp-lancer'); if (lancer) lancer.remove();
+    }
     window.__cr = {
       aller, ctx, E, get id() { return id; }, get instance() { return courant && courant.inst; }, get occupe() { return occupe || !!demande; },
       geler(v) { gele = !!v; }, dessiner(dt) { if (courant) courant.inst.image(performance.now() / 1000, dt || 0.016); if (demande && !occupe) { const d = demande; demande = null; passer(d); } },

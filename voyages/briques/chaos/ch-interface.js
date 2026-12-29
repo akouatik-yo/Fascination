@@ -61,7 +61,7 @@
       toast: (t) => E.toast(t), avant: () => {},
       departs: (i) => E.feuille('Départs', N.departs(i, () => { E.fermerFeuille(); commandes(); legende(); })),
       regler: (i) => reglages(i),
-      carnet: () => carnet && carnet.ouvrir(), defile: () => { E.fermerFeuille(); spectacle && spectacle.demarrer(); },
+      carnet: () => carnet && carnet.ouvrir(), creations: window.COFFRE && { coffre: () => carnet.coffre, capturer: () => carnet.creations.capturer(), ouvrir: (c) => carnet.creations.ouvrir(c) }, defile: () => { E.fermerFeuille(); spectacle && spectacle.demarrer(); },
       enDefile: () => !!(E && E.racine.classList.contains('voyage'))
     });
     E = window.MENU.depuisEcrin({

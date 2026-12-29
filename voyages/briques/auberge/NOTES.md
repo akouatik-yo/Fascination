@@ -48,3 +48,18 @@ Ouverture : images décodées hors du fil principal (ImageBitmap), une matière 
 ## 28/12 : fluidité
 - 28/12 : flou d'arrière-plan des commandes retiré (fond un peu plus opaque) : il coûtait jusqu'à 10 images par seconde au-dessus d'une image animée.
 - 28/12 (v13) : image en mouvement, échantillons multiples en 32 bits (R11F_G11F_B10F) au lieu de 64, flammes et brumes peintes avant leur réunion (la profondeur ne sort plus de la carte). Image posée inchangée octet pour octet ; en mouvement, écart d’un niveau (tramage), sauf quelques dizaines de points sur les bras du lustre, où les flammes sont désormais découpées par échantillon. Bords en une passe essayés puis écartés : escaliers et scintillement sur les balustres. Pas mesuré sur tablette.
+
+## Menus communs (au-menu.js) : ancien → nouveau
+| Ancien | Nouveau |
+|---|---|
+| Barre du bas : actions de la pièce, Révéler, Instruments, Tous / Départs, Réglages, Recommencer, Pourquoi ? | Rangée du bas (Instruments en bulle, « Tous » → « Tableaux ») |
+| Flèches « Tableau précédent / suivant » | Rangée du haut |
+| Image (garder) | Photo, en haut |
+| Bouton « Entrée » | Colonne de gauche |
+| Atelier : Carnet | Colonne de gauche ; les tours sont aussi dans « Garder » |
+| Le bal des apparences | Colonne de gauche, au vestibule ; et au plan |
+| Liste « Les pièces », titre de la pièce | Plan |
+| Mouvement doux, qualité, taille du texte | Réglages généraux |
+| Aide, crédits | Réglages |
+
+`banc.mjs` vise encore `.au-bas button` : remplacer par `[data-mn="suivant"]`, `precedent`, `reveler`, `instruments`.

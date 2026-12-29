@@ -9,7 +9,7 @@
 
   function releve(S, lire) {
     const c = lire(CLE);
-    if (Array.isArray(c) && c.length) { S.vu('tour'); if (c.length >= 3) S.medaille('faussaire'); }
+    if (Array.isArray(c) && c.length) { S.vu('tour'); S.vu('atelier'); if (c.length >= 3) S.medaille('faussaire'); }
   }
 
   PF.module('auberge', {
@@ -18,7 +18,7 @@
       ...PIECES.map(([id, nom, indice]) => ({ id, nom, groupe: 'Les chambres', indice, poids: 1 })),
       { id: 'tour', nom: 'Mon tour à moi', groupe: 'Les chambres', indice: 'À l’atelier, garde un tour au carnet', poids: 1 },
       { id: 'bal', nom: 'Le bal des apparences', groupe: 'Les chambres', indice: 'Au vestibule, on peut se laisser conduire', poids: 1 },
-      ...TABLEAUX.map(([id, nom]) => ({ id: 'g-' + id, nom, groupe: 'La galerie', indice: 'Dans la galerie, demande « Pourquoi ? » à ses yeux', poids: 1 }))
+      ...TABLEAUX.map(([id, nom]) => ({ id: 'g-' + id, nom, groupe: 'La galerie', indice: 'Dans la galerie, devant un tableau, touche « Révéler »', poids: 1 }))
     ],
     medailles: [
       { id: 'mefiant', nom: 'On ne me la fait pas', texte: 'Cinq témoins confondus. L’aubergiste change ses serrures.' },
@@ -39,14 +39,21 @@
       let demande = String(S.demande || '');
       S.chaque(900, () => {
         const A = window.__au; if (!A) return;
-        if (demande) { demande = ''; try { A.aller('atelier'); } catch (e) { /* au vestibule */ } S.fini(); return; }
+        if (demande) {
+          /* à l'atelier, puis le tour demandé, dès que la pièce est montée */
+          const tour = (lireIci(CLE) || [])[+demande.split(':')[1]]; demande = ''; S.fini();
+          const poser = (n) => { try { if (location.hash === '#atelier' && A.instance && A.instance.restaurer) A.instance.restaurer(tour); else if (n < 20) setTimeout(() => poser(n + 1), 700); } catch (e) { /* à l'atelier */ } };
+          try { A.aller('atelier'); if (tour) poser(0); } catch (e) { /* au vestibule */ }
+          return;
+        }
         let i; try { i = A.instance; } catch (e) { return; }
         /* pendant le bal, c'est lui qui révèle : on ne compte que la soirée */
         if (document.body.classList.contains('au-en-bal')) { S.vu('bal'); return; }
         if (!i) return;
         const e = i.etat ? i.etat() : null, banc = (e && e.banc) || location.hash.slice(1);
         if (banc === 'miroir' && i.actions && i.actions().some((a) => a.id === 'fini')) S.medaille('reflexion');
-        const perce = (i.revele && i.revele()) || (i.legende && i.legende());
+        /* l'atelier n'a ni « Révéler » ni légende : c'est un défi prouvé (ou un tour gardé, vu par releve) qui le coche */
+        const perce = (banc === 'atelier' && e && e.preuve) || (i.revele && i.revele()) || (i.legende && i.legende());
         if (!perce) return;
         const id = banc === 'galerie' ? (e && e.id && 'g-' + e.id) : PIECES.some((p) => p[0] === banc) ? banc : null;
         if (!id || percees.has(id)) return;

@@ -1,4 +1,4 @@
-/* L'Eau — coque du module : écrin (médaillon, dock Regarder / Façonner / Mesurer / Lieux / Écouter), choix de l'espace, qualité, coffre, atlas, photo.
+/* L'Eau — coque du module : écrin, menus communs (eau-menu.js), choix de l'espace, qualité, coffre, atlas, photo.
    Le module est UN : trois espaces (La côte, Le bassin, Le laboratoire) qui partagent la même coque. Ce fichier est chargé EN PREMIER (il pose
    window.EAU) ; il démarre à la fin du chargement de la page, quand tous les espaces se sont inscrits.
 
@@ -86,7 +86,7 @@
   // ───────────────────────── le module ─────────────────────────
   const ORDRE = ['cote', 'bassin', 'labo'];
   const ICONE_MESURE = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 17L17 3l4 4L7 21z"/><path d="M7 13l2 2M10 10l2 2M13 7l2 2"/></svg>';
-  let E = null, atlas = null, coffre = null, Q = null, inst = null, espaceId = null, espaceSous = null, scene = null, boucle = null, tiroirs = {};
+  let E = null, atlas = null, coffre = null, Q = null, inst = null, espaceId = null, espaceSous = null, scene = null, boucle = null, ouvert = null;
   const defs = {};
 
   function inscrits() {
@@ -106,79 +106,59 @@
     catch (x) { console.error(x); scene.innerHTML = '<p class="eau-erreur">Cet espace ne peut pas s’ouvrir ici (WebGL2 est nécessaire).</p>'; inst = null; }
     if (inst) { applique(Q ? { niveau: Q.niveau, echelle: Q.echelle } : { niveau: 'normal', echelle: 1 }); }
     ecrire('dernier', { espace: e.id, sous: espaceSous });
-    Object.keys(tiroirs).forEach((k) => { tiroirs[k].dataset.pret = '0'; });
     E.tiroir(null);
-    majMedaillon(e);
+    E.rafraichir();
     return true;
   }
-  function majMedaillon(e) { const s = d.querySelector('.e-medaillon small'); if (s) s.textContent = e ? (e.court || e.nom) : ''; }
   function applique(q) { if (inst && inst.qualite) { try { inst.qualite(q); } catch (x) { console.error(x); } } }
 
-  function remplirTiroir(onglet, racine) {
-    racine.innerHTML = '';
-    if (onglet === 'lieux') return tiroirLieux(racine);
-    if (onglet === 'ecouter') return tiroirEcouter(racine);
-    const e = def(espaceId);
-    racine.appendChild(h('h3', '', esc(onglet === 'regarder' ? 'Regarder' : onglet === 'faconner' ? 'Façonner' : 'Mesurer') + ' · <small class="eau-ou">' + esc(e ? e.court || e.nom : '') + '</small>'));
-    if (inst && inst.panneau) { try { inst.panneau(onglet, racine, E); } catch (x) { console.error(x); racine.appendChild(ui.note('Ce panneau n’est pas disponible pour le moment.')); } }
-    if (!racine.querySelector('.eau-sect, .eau-rang, .eau-boutons')) racine.appendChild(ui.note(onglet === 'faconner' ? 'Ici, le fond ne se modifie pas : va dans « La côte » pour le sculpter.' : 'Rien à régler ici pour l’instant.'));
+  // les panneaux Regarder / Façonner / Mesurer / Écouter : une feuille chacun ; toucher de nouveau referme
+  function panneau(onglet, titre) {
+    if (ouvert === onglet) { E.fermerFeuille(); return; }
+    const t = h('div', 'eau-tiroir');
+    E.feuille(titre, t, { fermer: () => { ouvert = null; inst && inst.onglet && inst.onglet(null); } });
+    ouvert = onglet;
+    if (onglet === 'ecouter') tiroirEcouter(t);
+    else {
+      if (inst && inst.panneau) { try { inst.panneau(onglet, t, E); } catch (x) { console.error(x); t.appendChild(ui.note('Ce panneau n’est pas disponible pour le moment.')); } }
+      if (!t.querySelector('.eau-sect, .eau-rang, .eau-boutons')) t.appendChild(ui.note('Rien à régler ici pour l’instant.'));
+    }
+    inst && inst.onglet && inst.onglet(onglet);
   }
-
-  // « Lieux » : les espaces, puis ce que propose l'espace courant (vues du laboratoire, bassins, rivages…)
-  function tiroirLieux(racine) {
-    racine.appendChild(h('h3', '', 'Lieux'));
-    const s = ui.sect('Où veux-tu aller ?');
-    const grille = h('div', 'eau-espaces');
-    inscrits().forEach((e) => {
-      const b = h('button', 'eau-espace', '<span class="eau-espace-ico">' + (e.icone || ICONE_MESURE) + '</span><span><b>' + esc(e.nom) + '</b><small>' + esc(e.resume || '') + (e.bouchon ? ' (en préparation)' : '') + '</small></span>', { type: 'button', 'aria-pressed': String(e.id === espaceId) });
-      b.addEventListener('click', () => { if (e.id !== espaceId) ouvrir(e.id); else E.tiroir(null); });
-      grille.appendChild(b);
-    });
-    s.appendChild(grille); racine.appendChild(s);
-    if (inst && inst.lieux && inst.lieux.length) {
-      const l = ui.sect(inst.titreLieux || 'Ici');
-      const groupes = {}; inst.lieux.forEach((x) => { (groupes[x.groupe || ''] = groupes[x.groupe || ''] || []).push(x); });
-      Object.keys(groupes).forEach((gr) => {
-        if (gr) l.appendChild(h('p', 'eau-aide', esc(gr)));
-        const liste = h('div', 'eau-lieux');
-        groupes[gr].forEach((x) => {
-          const b = h('button', 'eau-lieu', '<b>' + esc(x.court || x.nom) + '</b>' + (x.note ? '<small>' + esc(x.note) + '</small>' : ''), { type: 'button', 'aria-pressed': String(!!x.actif) });
-          b.addEventListener('click', () => { inst.ouvrirLieu && inst.ouvrirLieu(x.id); [...liste.children].forEach((c) => c.setAttribute('aria-pressed', 'false')); b.setAttribute('aria-pressed', 'true'); });
-          liste.appendChild(b);
-        });
-        l.appendChild(liste);
-      });
-      racine.appendChild(l);
+  // hors de la côte, un panneau vide n'a pas de bouton (essayé une fois par lieu, à l'écart)
+  const vides = {};
+  function vide(onglet, lieu) {
+    if (espaceId === 'cote') return onglet === 'ecouter';
+    const k = lieu + ':' + onglet;
+    if (vides[k] === undefined) {
+      if (!inst || !inst.panneau || (espaceId === 'bassin' && !(inst.ou && inst.ou()))) return onglet === 'ecouter';
+      const t = h('div'); try { inst.panneau(onglet, t, E); } catch (x) { console.error(x); }
+      vides[k] = !t.querySelector('.eau-sect, .eau-rang, .eau-boutons');
     }
-    if (g.EAU_EXPERIENCES) {
-      const x = ui.sect('Expériences guidées', 'Quelques minutes, un fil à suivre, une chose à comprendre.');
-      const liste = h('div', 'eau-lieux');
-      g.EAU_EXPERIENCES.liste.forEach((ex) => { const b = h('button', 'eau-lieu', '<b>' + esc(ex.titre) + '</b><small>' + esc(ex.duree + ' · ' + ex.resume) + '</small>', { type: 'button' }); b.addEventListener('click', () => lancerExperience(ex.id)); liste.appendChild(b); });
-      x.appendChild(liste); racine.appendChild(x);
-    }
-    const f = ui.sect(); f.appendChild(ui.boutons([['Fiches pour les curieux', () => atlas && atlas.ouvrir()], ...(inst && inst.fiche ? [['La fiche d’ici', () => { const id = inst.fiche(); id && atlas && atlas.fiche(id); }]] : [])]));
-    racine.appendChild(f);
+    return vides[k];
+  }
+  function feuilleExperiences() {
+    const boite = h('div', 'eau-tiroir'), x = ui.sect(null, 'Quelques minutes, un fil à suivre, une chose à comprendre.'), liste = h('div', 'eau-lieux');
+    g.EAU_EXPERIENCES.liste.forEach((ex) => { const b = h('button', 'eau-lieu', '<b>' + esc(ex.titre) + '</b><small>' + esc(ex.duree + ' · ' + ex.resume) + '</small>', { type: 'button' }); b.addEventListener('click', () => lancerExperience(ex.id)); liste.appendChild(b); });
+    x.appendChild(liste); boite.appendChild(x);
+    E.feuille('Expériences guidées', boite);
+  }
+  function feuilleVoyage() {
+    const boite = h('div', 'eau-tiroir'), v = ui.sect(null, 'Un spectacle d’une quinzaine de minutes, en boucle : les lieux défilent, la marée monte et descend, quelques mots s’affichent puis s’effacent.');
+    v.appendChild(ui.bascule('Légendes courtes', EAU.voyage.legendes ? EAU.voyage.legendes() : true, (x) => EAU.voyage.regler && EAU.voyage.regler(x)));
+    v.appendChild(ui.boutons([['Lancer le voyage', () => { E.fermerFeuille(); EAU.voyage.demarrer(); }, true]]));
+    boite.appendChild(v); E.feuille('Le voyage', boite);
   }
 
   function tiroirEcouter(racine) {
-    racine.appendChild(h('h3', '', 'Écouter'));
-    const s = ui.sect(null, 'Rien ne sonne à l’ouverture : le son de la nature (ressac, vent, oiseaux) se lance ici, ou avec le bouton haut-parleur.');
-    s.appendChild(ui.bascule('Son de la nature', E.son(), (v) => { E.son() !== v && basculerSon(v); }, 'Le ressac, le vent, les oiseaux.'));
-    racine.appendChild(s);
     if (inst && inst.panneau) { try { inst.panneau('ecouter', racine, E); } catch (x) { console.error(x); } }
-    if (EAU.voyage && EAU.voyage.demarrer) {
-      const v = ui.sect('Voyage', 'Un spectacle d’une quinzaine de minutes, en boucle : les lieux défilent, la marée monte et descend, quelques mots s’affichent puis s’effacent.');
-      v.appendChild(ui.bascule('Légendes courtes', EAU.voyage.legendes ? EAU.voyage.legendes() : true, (x) => EAU.voyage.regler && EAU.voyage.regler(x)));
-      v.appendChild(ui.boutons([[EAU.voyage.actif && EAU.voyage.actif() ? 'Arrêter le voyage' : 'Lancer le voyage', () => { EAU.voyage.actif && EAU.voyage.actif() ? EAU.voyage.arreter() : EAU.voyage.demarrer(); E.tiroir(null); }, true]]));
-      racine.appendChild(v);
-    }
   }
 
   let sonActif = false;
   function basculerSon(v) {
     sonActif = v === undefined ? !sonActif : !!v;
     try { inst && inst.son && inst.son(sonActif); } catch (x) { console.error(x); }
-    const b = d.querySelector('.e-rond[data-id="son"]'); if (b) b.setAttribute('aria-pressed', String(sonActif));
+    E.rafraichir();
     return sonActif;
   }
 
@@ -255,24 +235,19 @@
     scene = d.getElementById('eau-scene');
     fichesLieux().forEach((f) => { if (!g.EAU_FICHES.some((x) => x.id === f.id)) g.EAU_FICHES.push(f); });
     const listeFiches = (EAU.fiches ? EAU.fiches() : []).concat(g.EAU_FICHES);
-    const onglets = [
-      { id: 'regarder', nom: 'Regarder', icone: 'voir' }, { id: 'faconner', nom: 'Façonner', icone: 'outils' }, { id: 'mesurer', nom: 'Mesurer', icone: ICONE_MESURE },
-      { id: 'lieux', nom: 'Lieux', icone: 'carte' }, { id: 'ecouter', nom: 'Écouter', icone: 'son' }
-    ];
-    E = ECRIN.creer({
-      hote: d.body, cle: 'eau', titre: 'L’Eau', sous: 'La côte', sceau: 'E', peau: 'vitree',
+    let menus = null;
+    E = MENU.depuisEcrin({
+      hote: d.body, cle: 'eau', titre: 'L’Eau', peau: 'vitree',
       qualite: { defaut: 'auto', change: (v, ech) => { if (Q) { if (v === 'auto') Q.mode('auto'); else Q.mode(({ haute: 'beau', moyenne: 'normal', eco: 'eco' })[v] || 'normal'); } applique(v === 'auto' && Q ? { niveau: Q.niveau, echelle: Q.echelle } : { niveau: ({ haute: 'beau', moyenne: 'normal', eco: 'eco' })[v] || 'normal', echelle: ech }); } },
-      onglets: onglets.map((o) => ({ id: o.id, nom: o.nom, icone: o.icone, remplir: (t) => { tiroirs[o.id] = t; t.classList.add('eau-tiroir'); t.dataset.pret = '0'; }, ouvrir: (t) => { remplirTiroir(o.id, t); inst && inst.onglet && inst.onglet(o.id); }, fermer: () => { inst && inst.onglet && inst.onglet(null); } })),
-      aide: { titre: 'Comment ça marche', html: aideHtml() + '<h3 style="margin-top:16px">Crédits et sources</h3>' + creditsHtml() },
+      aide: { titre: 'Comment ça marche', html: aideHtml() }, credits: { html: creditsHtml() },
       delai: 20
-    });
-    // son : muet à l'ouverture, un bouton rond comme dans Abysses
-    E.rond('son', 'son', 'Son de la nature', () => basculerSon(), true);
-    // photo
-    E.rond('photo', 'photo', 'Photo', () => photo());
-    d.querySelector('.e-outils').insertBefore(d.querySelector('.e-rond[data-id="photo"]'), d.querySelector('.e-rond[data-id="plein"]'));
-    d.querySelector('.e-outils').insertBefore(d.querySelector('.e-rond[data-id="son"]'), d.querySelector('.e-rond[data-id="plein"]'));
-
+    }, menus = EAU.menu({
+      inst: () => inst, espace: () => espaceId, allerAuLieu, fermer: () => E.fermerFeuille(), relire: () => E.rafraichir(), toast: (t) => E.toast(t), coffre: () => coffre,
+      ouvert: () => ouvert, panneau, vide, son: () => sonActif, basculerSon, atlas: (id) => { if (atlas) { if (id) atlas.fiche(id); else atlas.ouvrir(); } },
+      experiences: feuilleExperiences, voyage: feuilleVoyage, spectacle: () => !!(E && E.racine.classList.contains('voyage'))
+    }));
+    // façonner, mesurer : les panneaux ferment leur feuille par l'ancien nom
+    E.tiroir = () => E.fermerFeuille();
     atlas = ATLAS.creer({ ecrin: E, titre: 'Fiches pour les curieux', recherche: 'Chercher une vague, un mot…', fiches: listeFiches, refs: g.EAU_REFS, libelles: { taille: 'Ordre de grandeur', ou: 'Où le voir' }, plusTitre: 'Pour aller plus loin', complement: (f, r) => { if (f.danger) r.insertAdjacentHTML('beforeend', '<p class="eau-danger"><b>Danger.</b> ' + esc(f.danger) + '</p>'); } });
     EAU.atlas = atlas; EAU.fichesListe = listeFiches;
     try { coffre = COFFRE.creer({ cle: 'eau', version: 1 }); } catch (x) { coffre = null; }
@@ -292,23 +267,14 @@
     boucle = SOCLE.boucle((dt) => { Q.image(); if (inst && inst.image) { try { inst.image(dt); } catch (x) { console.error(x); inst.image = null; } } });
     boucle.demarrer();
     EAU.surLumiere = () => { inst && inst.lumiere && inst.lumiere(); };
-    // l'interface qui s'efface laisse la mer seule ; un toucher sur la mer la rappelle (géré par l'écrin)
-    g.__EAU__ = { E, ouvrir, allerAuLieu, lancerExperience, Ec, voyage: () => voyage, espace: () => espaceId, instance: () => inst, qualite: Q, atlas, basculerSon, espaces };
-  }
-
-  function photo() {
-    try {
-      const c = inst && inst.photo && inst.photo();
-      if (!c) { E.toast('Pas de photo possible ici.'); return; }
-      SOCLE.exporter(c, 'eau-' + espaceId + '.png').then((m) => E.toast(m ? 'Photo enregistrée.' : 'La photo n’a pas pu être enregistrée.'));
-    } catch (x) { E.toast('La photo n’a pas pu être enregistrée.'); }
+    g.__EAU__ = { E, scene: () => menus.scene(), ouvrir, allerAuLieu, lancerExperience, Ec, voyage: () => voyage, espace: () => espaceId, instance: () => inst, qualite: Q, atlas, basculerSon, espaces };
   }
 
   function aideHtml() {
     return '<p><b>Regarde.</b> Trois endroits où l’eau s’admire : la côte (une maquette dont tu peux changer le fond), le bassin (une vague vue de profil, comme dans un laboratoire) et le laboratoire.</p>' +
       '<p><b>Touche.</b> Un doigt agit sur l’eau, deux doigts déplacent la caméra. Dans « Façonner », ton doigt modèle le fond de la mer : la vague change avec lui.</p>' +
       '<p><b>Compare.</b> Dans « Mesurer », garde un essai, change le fond, relance : les deux courbes se superposent.</p>' +
-      '<p><b>Contemple.</b> Laisse l’écran tranquille : après quelques secondes l’interface s’efface et il ne reste que l’eau.</p>';
+      '<p><b>Contemple.</b> Laisse l’écran tranquille : il ne reste que l’eau et deux boutons discrets.</p>';
   }
   function creditsHtml() {
     return '<p>Les vagues de la côte et du laboratoire viennent du module « L’Eau » reçu de Kaléi (solveur en eau peu profonde, rendu, mare, cuve, goutte, mer croisée, piano), repris et remis dans l’atelier.</p>' +
@@ -316,6 +282,6 @@
       '<p>Le bassin est un canal numérique de laboratoire ; les lois qu’il montre (Green, Synolakis, Iribarren) viennent d’articles publiés.</p>';
   }
 
-  Object.assign(EAU, { ouvrir, demarrer, espaces, esc, lire, ecrire, lumiereSoleil: lum.soleil, photo, basculerSon });
+  Object.assign(EAU, { ouvrir, demarrer, espaces, esc, lire, ecrire, lumiereSoleil: lum.soleil, basculerSon });
   if (d.readyState === 'loading') d.addEventListener('DOMContentLoaded', () => setTimeout(demarrer, 0)); else setTimeout(demarrer, 0);
 })(typeof window !== 'undefined' ? window : globalThis);

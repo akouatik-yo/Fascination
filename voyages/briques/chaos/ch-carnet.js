@@ -30,36 +30,32 @@
       app.relire();
       return true;
     }
-    async function mesCreations() {
-      const inst = app.instance();
-      let pret = null;
-      if (inst && !inst.bouchon) {
-        try {
-          const c = await inst.photo(360), petit = document.createElement('canvas');
-          petit.width = 240; petit.height = 180;
-          const s = Math.max(petit.width / c.width, petit.height / c.height);
-          petit.getContext('2d').drawImage(c, (petit.width - c.width * s) / 2, (petit.height - c.height * s) / 2, c.width * s, c.height * s);
-          const l = inst.legende ? inst.legende() : null;
-          pret = { donnees: { banc: app.banc(), etat: inst.etat() }, nom: l ? l.titre : app.banc(), vignette: petit.toDataURL('image/jpeg', 0.75) };
-        } catch (e) { console.warn('carnet : ' + e.message); }
-      }
-      return K.ouvrirListe(E, {
-        titre: 'Mes créations',
-        capturer: pret ? () => pret : null,
-        ouvrir(c) {
-          const d = c.donnees || {};
-          if (!d.banc || !d.etat) { E.toast('Page illisible'); return; }
-          app.ouvrir(d.banc); app.instance().restaurer(d.etat); app.relire();
+    /* « Mes créations » : la feuille Garder des menus communs (voir depuis-ecrin.js) */
+    const creations = {
+      coffre: () => K,
+      async capturer() {
+        const inst = app.instance();
+        let pret = null;
+        if (inst && !inst.bouchon) {
+          try {
+            const c = await inst.photo(360), petit = document.createElement('canvas');
+            petit.width = 240; petit.height = 180;
+            const s = Math.max(petit.width / c.width, petit.height / c.height);
+            petit.getContext('2d').drawImage(c, (petit.width - c.width * s) / 2, (petit.height - c.height * s) / 2, c.width * s, c.height * s);
+            const l = inst.legende ? inst.legende() : null;
+            pret = { donnees: { banc: app.banc(), etat: inst.etat() }, nom: l ? l.titre : app.banc(), vignette: petit.toDataURL('image/jpeg', 0.75) };
+          } catch (e) { console.warn('carnet : ' + e.message); }
         }
-      });
-    }
+        return pret;
+      },
+      ouvrir(c) {
+        const d = c.donnees || {};
+        if (!d.banc || !d.etat) { E.toast('Page illisible'); return; }
+        app.ouvrir(d.banc); app.instance().restaurer(d.etat); app.relire();
+      }
+    };
     function ouvrir() {
       const boite = N.el('div', 'ch-carnet');
-      if (K) {
-        const b = N.el('button', 'ch-puce', 'Mes créations : garder, reprendre', { type: 'button' });
-        b.addEventListener('click', () => mesCreations());
-        boite.appendChild(b);
-      }
       const g = N.el('div', 'ch-departs');
       for (const c of COMPOSITIONS) {
         const b = N.el('button', 'ch-depart', '<img alt="" src="' + c.image + '"><span><b>' + N.esc(c.nom) + '</b><small>' + N.esc(c.phrase) + '</small></span>', { type: 'button' });
@@ -69,6 +65,6 @@
       boite.appendChild(g);
       E.feuille('Le carnet', boite);
     }
-    return { ouvrir, composer, mesCreations, coffre: K };
+    return { ouvrir, composer, creations, coffre: K };
   };
 })(window.CH);

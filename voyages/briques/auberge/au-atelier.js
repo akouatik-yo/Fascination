@@ -270,6 +270,7 @@
   const CLE = 'auberge:carnet';
   const lireCarnet = () => { try { const l = JSON.parse(localStorage.getItem(CLE) || '[]'); return Array.isArray(l) ? l : []; } catch (e) { return []; } };
   const ecrireCarnet = (l) => { try { localStorage.setItem(CLE, JSON.stringify(l)); } catch (e) { /* stockage refusé : le carnet vit jusqu'à la fermeture */ } };
+  AU.carnetDeTours = { liste: lireCarnet, ecrire: ecrireCarnet };
   /* un tour importé n'est accepté que champ par champ, avec des valeurs du bon genre */
   function valider(tour) {
     const F = tour && Object.prototype.hasOwnProperty.call(FAMILLES, tour.famille) && FAMILLES[tour.famille];
@@ -413,6 +414,9 @@
         },
         recommencer() { p = copie(F().depart); mode = 'creer'; vote = preuve = null; t = 0; change(); },
         legende: () => null,
+        /* la feuille « Garder » des menus communs */
+        garder() { carnet.push({ nom: F().nom + ' ' + (carnet.length + 1), famille, p: copie(p) }); ecrireCarnet(carnet); },
+        relireCarnet() { carnet = lireCarnet(); },
         actif(oui) { actif = oui; if (oui) salir(); else geste = null; },
         etat: () => ({ v: 1, banc: 'atelier', famille, p: copie(p), mode, vote, preuve }),
         restaurer(e) { if (!e || !poser(e)) return; if (e.mode && e.mode !== 'creer') { mode = e.mode; vote = e.vote; preuve = e.preuve; change(); } },

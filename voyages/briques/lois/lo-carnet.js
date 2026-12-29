@@ -166,5 +166,5 @@
     'damier/ville': 'La ville de cuivre', 'damier/add': 'L’additionneur', 'damier/carrousel': 'Le carrousel', 'damier/xou': 'La porte OU exclusif'
   };
 
-  LO.carnet = { ouvrir, garder, greffer, coffre: K, DEPARTS };
+  LO.carnet = { ouvrir, garder, greffer, reprendre, coffre: K, DEPARTS };
 })(window.LO);

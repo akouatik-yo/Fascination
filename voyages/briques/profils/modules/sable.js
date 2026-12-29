@@ -14,8 +14,8 @@
       { id: 'filet', nom: 'Déplacer le filet', groupe: 'La dune', indice: 'Attrape ce qui tombe' },
       { id: 'pousser', nom: 'Appuyer sur un plateau', groupe: 'L’archipel', indice: 'Il penche' },
       { id: 'arroser', nom: 'Faire pleuvoir', groupe: 'L’archipel', indice: 'Un petit nuage à soi' },
-      { id: 'breche', nom: 'La brèche', groupe: 'L’archipel', indice: 'La corniche cède' },
-      { id: 'avalanche', nom: 'Tout dégringole', groupe: 'Patience', indice: 'Le gros bouton' },
+      { id: 'breche', nom: 'La grande cascade', groupe: 'L’archipel', indice: 'Le bouton qui fait basculer un plateau' },
+      { id: 'avalanche', nom: 'Tout dégringole', groupe: 'La dune', indice: 'Le gros bouton' },
       { id: 'lune', nom: 'La dune sous la lune', groupe: 'Patience', indice: 'Dans les réglages, change la lumière' }
     ],
     medailles: [
@@ -29,11 +29,12 @@
       const memo = () => lireIci('voyages-sable', {});
       S.espionner(m, 'pointeur', (r, a) => {
         if (a[0] !== 'bas' || r === false) return;
-        const o = memo().outil || 'sculpter'; S.vu(o);
+        const o = (window.SABLE_PAGE && window.SABLE_PAGE.r.outil) || memo().outil || 'sculpter'; S.vu(o);   // (la mémoire s'écrit avec retard)
         if (o === 'arroser') S.medaille('pluie');
       });
-      S.espionner(m, 'action', (r, a) => { if (a[0] !== 'avalanche') return; S.vu('avalanche'); if (S.compter('avalanches') >= 5) S.medaille('avalanche'); });
-      S.touche('#bNouveau', () => S.medaille('neuf'));
+      S.espionner(m, 'action', (r, a) => { if (a[0] !== 'avalanche') return; S.vu((m.etat().scene || 'dunes') === 'archipel' ? 'breche' : 'avalanche');   // (le même bouton : « Avalanche » ou « Basculer »)
+        if (S.compter('avalanches') >= 5) S.medaille('avalanche'); });
+      S.touche('[data-mn="nouveau"]', () => S.medaille('neuf'));
       S.chaque(1500, () => {
         const c = memo(), sc = m.etat().scene || 'dunes';
         depuis = sc === avant ? depuis + 1 : 0; avant = sc;

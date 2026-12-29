@@ -152,3 +152,15 @@ Sources touchées : `sable-glsl.js`, `sable-moteur.js`, `sable-son.js`, `sable-p
 - **Nuit plate** : la Lune éclairait jusqu'à 40° de hauteur ; elle reste entre 7° et 19°, plus vive, et les ombres sont bleues et profondes. Couchant, rasante et lune (préréglages) gardent leur lumière ; ils reçoivent seulement les ombres du désert lointain.
 
 Fluidité (28/12) : flou des menus au-dessus de la scène animée retiré (fond un peu plus opaque) ; rendu inchangé, non mesuré sur tablette depuis.
+
+## Menus communs (`sable-menu.js`) : ancien → nouveau
+| Ancien | Nouveau |
+|---|---|
+| Sélecteur de scène `#scenes` (touches 1, 2, flèches) | Plan (`plan/sable.js`) ; touches gardées |
+| `#bPause`, case « Son », `#bPhoto`, `#bPlein` | rangée du haut |
+| Barre d'outils, micro, Avalanche/Basculer, « Nouveau paysage » | rangée du bas |
+| Vent, filet, pluie, lumière, Lune, promenade du filet, affichage | Réglages |
+| Textes du panneau, note de la scène, ciel du jour | « Notice » (colonne de gauche) |
+| Ligne d'aide sous les outils | bulle brève au choix de l'outil |
+
+Le titre reste (il s'efface au repos). Pas de clé `manette:`.

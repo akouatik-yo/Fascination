@@ -30,7 +30,8 @@
         S.vu(o === 'observer' ? 'lire' : o);
         if (o === 'refroidir') S.medaille('frileux');
       });
-      S.touche('#iOn', (el) => { if (!el.checked) { eteinte = true; S.vu('noir'); } else if (eteinte) S.medaille('panne'); });
+      // la bascule du menu : l'état n'est changé qu'après ce toucher
+      S.touche('[data-mn="allumee"]', () => setTimeout(() => { if (window.LAVE_PAGE && window.LAVE_PAGE.r.allumee === false) { eteinte = true; S.vu('noir'); } else if (eteinte) S.medaille('panne'); }, 0));
       S.chaque(2000, () => {
         const c = m.reglages, sc = c.scene || 'lampe';
         depuis = sc === avant ? depuis + 1 : 0; avant = sc;

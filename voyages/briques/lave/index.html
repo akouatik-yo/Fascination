@@ -6,6 +6,9 @@
 <meta name="theme-color" content="#07050a">
 <title>Lampe à lave</title>
 <link rel="stylesheet" href="../socle/polices.css">
+<link rel="stylesheet" href="../menu/menu.css">
+<link rel="stylesheet" href="../menu/mn-plan.css">
+<link rel="stylesheet" href="../manette/manette.css">
 <style>
   :root {
     --fond: #07050a; --encre: #f2e9dc; --doux: rgba(242, 233, 220, .62); --verre: rgba(22, 16, 20, .78);
@@ -22,53 +25,16 @@
   .titre span { display: block; font-size: 12px; letter-spacing: .14em; text-transform: uppercase; color: var(--doux); margin-top: 3px; }
   .titre { max-width: calc(100vw - 224px); }
   .titre span { line-height: 1.35; }
-  .barre { position: fixed; left: 50%; bottom: max(14px, env(safe-area-inset-bottom)); transform: translateX(-50%); display: flex; align-items: center; gap: 6px;
-    padding: 6px; border-radius: 999px; background: var(--verre); border: 1px solid var(--bord); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); transition: opacity .8s, transform .8s; max-width: calc(100vw - 20px); }
-  button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; }
-  .rond { width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; flex: none; }
-  .rond:hover, .rond:focus-visible { background: rgba(255, 255, 255, .08); outline: none; }
-  .rond svg { width: 20px; height: 20px; stroke: currentColor; fill: none; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
-  .teintes { display: flex; gap: 0; padding: 0 2px; }
-  .teinte { position: relative; width: 40px; height: 40px; flex: none; }
-  .teinte::before { content: ""; position: absolute; inset: 9px; border-radius: 50%; border: 2px solid transparent; background: var(--sw); transition: inset .2s; }
-  .teinte[aria-pressed="true"]::before { border-color: var(--encre); inset: 7px; }
-  .teinte:focus-visible { outline: 1px solid var(--doux); outline-offset: -4px; border-radius: 50%; }
-  .sep { width: 1px; height: 22px; background: var(--bord); flex: none; }
-  .panneau { position: fixed; right: 12px; bottom: calc(max(14px, env(safe-area-inset-bottom)) + 62px); width: min(320px, calc(100vw - 24px)); max-height: calc(100vh - 110px); overflow: auto;
-    padding: 14px 16px; border-radius: 18px; background: rgba(16, 11, 14, .86); border: 1px solid var(--bord); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); font-size: 14px; }
-  .panneau[hidden] { display: none; }
-  .panneau h2 { font: 400 17px var(--serif); margin: 0 0 10px; }
-  .ligne { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 10px 0; }
-  .ligne label { color: var(--doux); }
-  .seg { display: flex; border: 1px solid var(--bord); border-radius: 999px; overflow: hidden; }
-  .seg button { padding: 6px 10px; font-size: 13px; }
-  .seg button[aria-pressed="true"] { background: rgba(255, 255, 255, .14); }
-  input[type="range"] { width: 130px; accent-color: var(--accent); }
-  input[type="checkbox"] { width: 18px; height: 18px; accent-color: var(--accent); }
-  .note { font-size: 12px; color: var(--doux); line-height: 1.45; margin: 12px 0 0; }
-  .note a { color: var(--doux); }
+  [hidden] { display: none !important; }
   .bulle { position: fixed; pointer-events: none; padding: 7px 10px; border-radius: 10px; background: rgba(10, 7, 9, .8); border: 1px solid var(--bord); font-size: 13px; transform: translate(-50%, calc(-100% - 18px)); white-space: nowrap; transition: opacity .4s; }
   .bulle b { font: italic 400 15px var(--serif); display: block; }
   .attente { position: fixed; inset: 0; display: grid; place-items: center; font: italic 16px var(--serif); color: var(--doux); pointer-events: none; transition: opacity 1.2s; }
-  .scenes { position: fixed; top: max(10px, env(safe-area-inset-top)); right: 10px; display: flex; gap: 2px; padding: 3px; border-radius: 999px;
-    background: var(--verre); border: 1px solid var(--bord); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); transition: opacity .8s; }
-  .scenes button { width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; color: var(--doux); }
-  .scenes button[aria-checked="true"] { background: rgba(255, 255, 255, .14); color: var(--encre); }
-  .scenes button:focus-visible { outline: 1px solid var(--doux); outline-offset: -3px; }
-  .scenes svg { width: 22px; height: 22px; stroke: currentColor; fill: none; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
-  [hidden] { display: none !important; }
-  body.calme .titre, body.calme .barre, body.calme .scenes { opacity: 0; }
-  body.calme .barre, body.calme .scenes { pointer-events: none; }
+  body.calme .titre { opacity: 0; }
   body.vide #scene { background: #000; }
-  @media (max-width: 420px) { .titre b { font-size: 19px; } .titre span { font-size: 12px; letter-spacing: .06em; } .rond { width: 40px; height: 40px; } .barre { flex-wrap: wrap; justify-content: center; border-radius: 26px; width: max-content; } .teintes { order: -1; width: 100%; justify-content: center; } #sepCadre, .sep:first-of-type { display: none; } .barre { gap: 3px; } .scenes button { width: 42px; height: 42px; } .seg button { padding: 6px 7px; font-size: 12px; } .ligne { gap: 8px; } }
-  /* cibles tactiles d'au moins 40 px (le libellé d'une case à cocher en fait partie) */
-  .seg button, .boutons button, .ligne > button.seg { min-height: 40px; min-width: 40px; }
-  .ligne { margin: 4px 0; }
-  .ligne label { min-height: 40px; display: inline-flex; align-items: center; flex: 1 1 auto; }
-  @media (max-width: 520px) { .panneau { bottom: calc(max(14px, env(safe-area-inset-bottom)) + 122px); max-height: calc(100vh - 210px); } }
-
-  input[type="checkbox"] { width: 24px; height: 24px; flex: none; }
-  /* Flou des commandes retiré : il coûtait jusqu'à 10 images par seconde au-dessus d'une image animée (fond un peu plus opaque à la place). */
+  .note { font-size: 13px; color: var(--doux); line-height: 1.45; margin: 12px 0 0; }
+  .note a { color: var(--doux); }
+  @media (max-width: 420px) { .titre b { font-size: 19px; } .titre span { font-size: 12px; letter-spacing: .06em; } }
+  /* Flou retiré : il coûtait jusqu'à 10 images par seconde au-dessus d'une image animée. */
   *{backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
 </style>
 </head>
@@ -76,36 +42,8 @@
 <div id="scene" aria-label="Lampe à lave des années 1970, sa cire qui monte et redescend dans un liquide éclairé par l’ampoule" role="img"></div>
 <div class="attente" id="attente">la lampe s’allume…</div>
 <div class="titre"><b id="tTitre">Lampe à lave</b><span id="tSous">cire simulée en trois dimensions</span></div>
-<div class="scenes" id="scenes" role="radiogroup" aria-label="Scène">
-  <button role="radio" data-v="lampe" title="La lampe (1)" aria-label="La lampe"><svg viewBox="0 0 24 24"><path d="M10 2.5h4l1.6 5.5-1 8.5h-5.2l-1-8.5z"/><path d="M9.4 16.5 7.5 21.5h9l-1.9-5"/></svg></button>
-  <button role="radio" data-v="nappe" title="La nappe : la cire en plein écran (2)" aria-label="La nappe"><svg viewBox="0 0 24 24"><path d="M2.5 18c3-2.2 5.5 1.6 9.5-.4s6.5 2 9.5-.2"/><path d="M2.5 21.5h19"/><circle cx="14" cy="9" r="2.6"/><circle cx="8" cy="5" r="1.3"/></svg></button>
-  <button role="radio" data-v="boule" title="La boule : un cœur chaud (3)" aria-label="La boule"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4.6"/><circle cx="19" cy="5.5" r="1.7"/><circle cx="5" cy="18" r="1.3"/><circle cx="4.5" cy="6.5" r="0.9"/></svg></button>
-  <button role="radio" data-v="psyche" title="Psyché : lumière liquide (4)" aria-label="Psyché"><svg viewBox="0 0 24 24"><path d="M12 12a1 1 0 1 1 2 0 3 3 0 1 1-6 0 5 5 0 1 1 10 0 7 7 0 1 1-14 0"/></svg></button>
-</div>
-
-<div class="barre" id="barre">
-  <button class="rond" id="bPause" title="Pause (espace)" aria-label="Pause"><svg viewBox="0 0 24 24"><path d="M9 6v12M15 6v12"/></svg></button>
-  <div class="sep"></div>
-  <div class="teintes" id="teintes" role="group" aria-label="Couleurs de la lampe"></div>
-  <div class="sep" id="sepCadre"></div>
-  <button class="rond" id="bCadre" title="Lampe entière ou gros plan (C)" aria-label="Changer de cadrage"><svg viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
-  <button class="rond" id="bPhoto" title="Photo : enregistrer la scène seule, sans les commandes (P)" aria-label="Photographier la scène"><svg viewBox="0 0 24 24"><path d="M3.5 8.5h3.4l1.6-2.5h7l1.6 2.5h3.4v10.5h-17z"/><circle cx="12" cy="13.5" r="3.4"/></svg></button>
-  <button class="rond" id="bSon" title="Son (M)" aria-label="Son" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/><path class="ondes" style="display:none" d="M15.5 9a4 4 0 0 1 0 6M18 6.5a8 8 0 0 1 0 11"/><path class="croix" d="M15.5 9.5l5 5M20.5 9.5l-5 5"/></svg></button>
-  <button class="rond" id="bReglages" title="Réglages" aria-label="Réglages" aria-expanded="false"><svg viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg></button>
-</div>
-
-<div class="panneau" id="panneau" hidden>
-  <h2>La lampe</h2>
-  <div class="ligne" id="lOutil"><label>Le doigt</label>
-    <div class="seg" id="segOutil"><button data-v="remuer">remuer</button><button data-v="chauffer">chauffer</button><button data-v="refroidir">refroidir</button><button data-v="observer">lire</button></div></div>
-  <div class="ligne" data-sauf="psyche"><label for="iOn" id="lOn">Allumée</label><input type="checkbox" id="iOn" checked></div>
-  <div class="ligne" data-sauf="psyche"><label for="iPuis" id="lPuis">Ampoule</label><input type="range" id="iPuis" min="0.4" max="1.6" step="0.01" value="1"><output id="oPuis">35 W</output></div>
-  <div class="ligne"><label for="iVit">Vitesse</label><input type="range" id="iVit" min="0.25" max="3" step="0.01" value="1"><output id="oVit">×1</output></div>
-  <div class="ligne" data-pour="lampe"><label>Voir</label><div class="seg" id="segVue"><button data-v="cire">la cire</button><button data-v="chaleur">la chaleur</button></div></div>
-  <div class="ligne" data-pour="lampe"><label>Particules</label><div class="seg" id="segDef"><button data-v="fin">8 000</button><button data-v="leger">2 500</button></div></div>
-  <div class="ligne" data-pour="lampe"><label for="iDecor">Décor</label><input type="checkbox" id="iDecor" checked></div>
-  <div class="ligne"><label for="iSon">Son</label><input type="checkbox" id="iSon"></div>
-  <div class="ligne"><button class="seg" id="bPlein" style="padding:6px 12px">Plein écran</button><button class="seg" id="bRecom" style="padding:6px 12px">Recommencer</button></div>
+<!-- les textes de la feuille « Notice » (lave-menu.js les sort d'ici) -->
+<div id="notes" hidden>
   <p class="note" data-pour="lampe">« La chaleur » montre la température de chaque particule (bleu : froide et lourde ; couleur chaude : légère), une grandeur invisible à l’œil. Une lampe réelle met une à deux heures à démarrer : celle-ci part d’un état déjà chaud.</p>
   <p class="note" data-pour="nappe">La même cire, sans verre, dans une cuve large dont le fond est chauffé par des serpentins qui se promènent : les panaches partent de partout.</p>
   <p class="note" data-pour="boule">Ici la cire chaude ne monte pas : elle s’éloigne d’un cœur chaud, au centre, et la cire refroidie retombe vers lui.</p>
@@ -117,6 +55,11 @@
 <script src="../qualite/qualite.js"></script>
 <script src="../socle/retour.js"></script>
 <script src="../socle/exporter.js"></script>
+<script src="../menu/mn-icones.js"></script>
+<script src="../menu/menu.js"></script>
+<script src="../menu/mn-plan.js"></script>
+<script src="../menu/plan/lave.js"></script>
+<script src="../manette/manette.js"></script>
 <script src="../son/sortie.js"></script>
 <script src="lave-noyau.js"></script>
 <script src="lave-wasm.js"></script>
@@ -125,5 +68,6 @@
 <script src="lave-rendu.js"></script>
 <script src="lave-moteur.js"></script>
 <script src="lave-page.js"></script>
+<script src="lave-menu.js"></script>
 </body>
 </html>

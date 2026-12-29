@@ -104,3 +104,15 @@ Sources : `lave-moteur.js`, `lave-page.js`, `index.html` ; `lampe-a-lave-autonom
 
 ## 28/12 : fluidité
 - 28/12 : flou d'arrière-plan des commandes retiré (fond un peu plus opaque) : il coûtait jusqu'à 10 images par seconde au-dessus d'une image animée.
+
+## Menus communs (`lave-menu.js`) : ancien → nouveau
+| Ancien | Nouveau |
+|---|---|
+| Sélecteur de scène `#scenes` (touches 1 à 4) | Plan (`plan/lave.js`) ; touches gardées |
+| `#bPause`, case « Son »/`#bSon`, `#bPhoto`, `#bPlein`, curseur Vitesse | rangée du haut (vitesse en choix fixes) |
+| `#bCadre` (gros plan) | loupe + et − (lampe seule) ; touche C |
+| Le doigt (remuer, chauffer, refroidir, lire), pastilles de couleur, « Allumée », « Recommencer » | rangée du bas |
+| Ampoule/Chauffe/Cœur, Voir la chaleur, Particules, Décor | Réglages |
+| Textes du panneau | « Notice » (colonne de gauche) |
+
+Le titre reste (il s'efface au repos). Pas de clé `manette:`.

@@ -63,27 +63,15 @@
     } catch (e) { /* rien */ }
   }
 
-  /* la rangée de contexte */
-  function montrerCtx() {
-    const c = $('ctx'); c.innerHTML = '';
-    const bouton = (html, titre, fn, cls) => { const b = document.createElement('button'); b.className = 'bouton' + (cls ? ' ' + cls : ''); b.innerHTML = html; b.title = titre; b.onclick = fn; c.appendChild(b); return b; };
-    if (r.outil === 'souffler') {
-      const b = bouton('<svg viewBox="0 0 24 24"><rect x="9" y="3.5" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5v3"/></svg>' + (microActif ? 'Micro actif' : 'Souffler au micro'),
-        'Souffle vers l’appareil : une rafale soulève le sable. Le navigateur te demande d’abord l’autorisation du micro.', async () => {
-          if (microActif) { arreterMicro(); montrerCtx(); return; }
-          if (!window.SABLE_SON || !window.SABLE_SON.Souffle) return;
-          b.disabled = true;
-          micro = new window.SABLE_SON.Souffle();
-          const res = await micro.demarrer(() => { arreterMicro(); montrerCtx(); });
-          b.disabled = false;
-          microActif = !!res.ok; if (!res.ok) { micro = null; dire(res.erreur, 4500); } else dire('Souffle doucement vers l’appareil.', 2500);
-          montrerCtx();
-        });
-      b.setAttribute('aria-pressed', String(microActif));
-    }
-    bouton('<svg viewBox="0 0 24 24"><path d="M3 20.5h18"/><path d="M4 20c2.5-7 5-11 8-11 1.6 0 2.6 1.2 3.4 3"/><path d="M15 11.5l2 3.5 2.5-1 1 3.5"/></svg>' + (r.scene === 'archipel' ? 'Basculer' : 'Avalanche'),
-      r.scene === 'archipel' ? 'Le plateau le plus chargé lâche : la cascade descend' : 'La pente sous le filet cède d’un coup', () => { m.action('avalanche'); if (son && son.actif) son.geste('breche', 'bas', 0); vibre('breche', 'bas', 0); }, 'fort');
+  async function basculerMicro() {
+    if (microActif) { arreterMicro(); montrer(); return; }
+    if (!window.SABLE_SON || !window.SABLE_SON.Souffle) return;
+    micro = new window.SABLE_SON.Souffle();
+    const res = await micro.demarrer(() => { arreterMicro(); montrer(); });
+    microActif = !!res.ok; if (!res.ok) { micro = null; dire(res.erreur, 4500); } else dire('Souffle doucement vers l’appareil.', 2500);
+    montrer();
   }
+  function avalanche() { m.action('avalanche'); if (son && son.actif) son.geste('breche', 'bas', 0); vibre('breche', 'bas', 0); }
   function arreterMicro() { if (micro) micro.arreter(); micro = null; microActif = false; m.regler({ micro: 0 }); }
 
   // [Lot 5] ce que dit le ciel réel (heure de l'appareil, lieu par défaut) : la note sous le réglage de lumière
@@ -103,68 +91,24 @@
     const C = m.ciel && m.ciel();
     const nuitD = r.lumiere === 'lune' || (r.lumiere === 'reelle' && C && C.regime.startsWith('nuit'));
     $('tSous').textContent = r.scene === 'dunes' && nuitD ? 'un filet de sable sous la lune' : r.scene === 'dunes' && r.lumiere === 'reelle' && C && C.soleil.alt > 14 ? 'un filet de sable en plein jour' : S.sous;
-    $('nCiel').textContent = C ? ciel(C) : '';
     $('scene').setAttribute('aria-label', S.voir);
-    $('nScene').textContent = S.note;
-    for (const b of $('scenes').children) b.setAttribute('aria-checked', String(b.dataset.v === r.scene));
-    for (const b of $('outils').children) { b.hidden = !S.outils.includes(b.dataset.v); b.setAttribute('aria-pressed', String(b.dataset.v === r.outil)); }
-    for (const b of $('segVent').children) b.setAttribute('aria-pressed', String(+b.dataset.v === r.vent));
-    for (const b of $('segDebit').children) b.setAttribute('aria-pressed', String(+b.dataset.v === r.debit));
-    for (const b of $('segLum').children) b.setAttribute('aria-pressed', String(b.dataset.v === r.lumiere));
-    for (const b of $('segLuneA').children) b.setAttribute('aria-pressed', String(b.dataset.v === r.lunea));
-    for (const b of $('segPluie').children) b.setAttribute('aria-pressed', String(b.dataset.v === r.pluie));
-    document.querySelectorAll('[data-pour]').forEach((e) => { e.hidden = e.dataset.pour !== r.scene; });
-    $('iAuto').checked = r.auto; $('iSon').checked = !!(son && son.actif);
-    $('iHalo').value = r.halo; $('oHalo').textContent = Math.round(r.halo * 100) + ' %';
-    $('iPous').value = r.poussiere; $('oPous').textContent = Math.round(r.poussiere * 100) + ' %';
-    $('iProf').value = r.profondeur; $('oProf').textContent = Math.round(r.profondeur * 100) + ' %';
-    $('iEclats').checked = r.eclats > 0;
-    $('aide').textContent = AIDE[r.outil] || '';
-    $('bPause').textContent = r.pause ? 'Reprendre' : 'Pause';
-    montrerCtx();
+    if (window.SABLE_PAGE && window.SABLE_PAGE.quandChange) window.SABLE_PAGE.quandChange();
   }
-
-  /* les commandes */
-  for (const b of $('scenes').children) b.onclick = () => { if (b.dataset.v !== r.scene) { const o = { scene: b.dataset.v }; if (!SCENES[b.dataset.v].outils.includes(r.outil)) o.outil = 'sculpter'; regler(o); dire(SCENES[r.scene].note, 5200); } };
-  for (const b of $('outils').children) b.onclick = () => { regler({ outil: b.dataset.v }); };
-  for (const b of $('segVent').children) b.onclick = () => regler({ vent: +b.dataset.v });
-  for (const b of $('segDebit').children) b.onclick = () => regler({ debit: +b.dataset.v });
-  for (const b of $('segLum').children) b.onclick = () => regler({ lumiere: b.dataset.v });
-  for (const b of $('segLuneA').children) b.onclick = () => regler({ lunea: b.dataset.v });
-  for (const b of $('segPluie').children) b.onclick = () => regler({ pluie: b.dataset.v });
-  $('iAuto').onchange = (e) => regler({ auto: e.target.checked });
-  $('iSon').onchange = (e) => { if (son) son.allumer(e.target.checked); montrer(); };
-  $('iHalo').oninput = (e) => regler({ halo: +e.target.value });
-  $('iPous').oninput = (e) => regler({ poussiere: +e.target.value });
-  $('iProf').oninput = (e) => regler({ profondeur: +e.target.value });
-  $('iEclats').onchange = (e) => regler({ eclats: e.target.checked ? 1 : 0 });
-  $('bPause').onclick = () => regler({ pause: !r.pause });
-  $('bNouveau').onclick = () => { m.regler({ nouveau: true }); dire('Un nouveau paysage se forme…', 2200); };
-  $('bPlein').onclick = async () => {
-    try { if (!document.fullscreenElement) await document.documentElement.requestFullscreen({ navigationUI: 'hide' }); else await document.exitFullscreen(); } catch (e) { /* rien */ }
-    garderEveille();
-  };
-  // [Lot 5] photo de la scène seule (sans les commandes), PNG nommé d'après la scène, la date et l'heure de l'appareil
-  async function photographier() {
-    try {
-      const c = await m.photo(); if (!c) { dire('Pas encore prête : réessaie dans un instant'); return; }
-      const d = new Date(), z = (n) => String(n).padStart(2, '0');
-      const nom = 'voyages-sable-' + r.scene + '-' + d.getFullYear() + '-' + z(d.getMonth() + 1) + '-' + z(d.getDate()) + '-' + z(d.getHours()) + 'h' + z(d.getMinutes()) + '.png';
-      c.toBlob((b) => {
-        if (!b) { dire('Impossible de créer l’image'); return; }
-        SOCLE.exporter(b, nom, 'image/png', { message: false }).then((ok) => { if (ok) dire('Image enregistrée', 2600); });
-      }, 'image/png');
-    } catch (e) { dire('Impossible de créer l’image'); }
+  function aller(id) {
+    if (id === r.scene || !SCENES[id]) return;
+    const o = { scene: id }; if (!SCENES[id].outils.includes(r.outil)) o.outil = 'sculpter';
+    regler(o); dire(SCENES[r.scene].note, 5200);
   }
-  $('bPhoto').onclick = photographier;
-  $('bReglages').onclick = () => { const p = $('panneau'); p.hidden = !p.hidden; $('bReglages').setAttribute('aria-expanded', String(!p.hidden)); };
+  let sonActif = false;
+  const majSon = (on) => { sonActif = on; if (son) son.allumer(on); };
   addEventListener('keydown', (e) => {
     if (e.target && e.target.tagName === 'INPUT') return;
-    if (e.key === '1') regler({ scene: 'dunes' });
-    else if (e.key === '2') regler({ scene: 'archipel' });
-    else if ((e.key === 'p' || e.key === 'P') && !e.ctrlKey && !e.metaKey) photographier();
-    else if (e.key === ' ') { e.preventDefault(); regler({ pause: !r.pause }); }
-    else if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') regler({ scene: r.scene === 'dunes' ? 'archipel' : 'dunes' });
+    const act = (id) => { if (window.SABLE_PAGE.menu) window.SABLE_PAGE.menu.actionner(id); };
+    if (e.key === '1') aller('dunes');
+    else if (e.key === '2') aller('archipel');
+    else if ((e.key === 'p' || e.key === 'P') && !e.ctrlKey && !e.metaKey) act('photo');
+    else if (e.key === ' ') { e.preventDefault(); act('pause'); }
+    else if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') aller(r.scene === 'dunes' ? 'archipel' : 'dunes');
     reveiller();
   });
 
@@ -175,7 +119,6 @@
     if (actif !== null) return;
     reveiller();
     if (son && !son.dejaPropose) son.dejaPropose = true;
-    if (!$('panneau').hidden) { $('panneau').hidden = true; $('bReglages').setAttribute('aria-expanded', 'false'); }
     if (m.pointeur('bas', e.clientX, e.clientY)) { actif = e.pointerId; try { el.setPointerCapture(e.pointerId); } catch (x) { /* rien */ } }
   });
   // les points d'un tracé rapide (évènements groupés) sont donnés au moteur, qui les filtre ; le point prévu ne sert qu'au curseur affiché.
@@ -195,12 +138,12 @@
 
   /* l'interface s'efface, l'écran reste allumé */
   let calmeT = 0;
-  function reveiller() { document.body.classList.remove('calme'); clearTimeout(calmeT); calmeT = setTimeout(() => { if ($('panneau').hidden) document.body.classList.add('calme'); }, 6500); }
+  function reveiller() { document.body.classList.remove('calme'); clearTimeout(calmeT); calmeT = setTimeout(() => { document.body.classList.add('calme'); }, 6500); }
   ['pointerdown', 'pointermove', 'keydown'].forEach((t) => addEventListener(t, (e) => { if (t !== 'pointermove' || e.pointerType !== 'mouse' || e.buttons) reveiller(); }, { passive: true }));
   addEventListener('mousemove', reveiller, { passive: true });
   let verrou = null;
   async function garderEveille() { try { if (navigator.wakeLock && !verrou) { verrou = await navigator.wakeLock.request('screen'); verrou.addEventListener('release', () => { verrou = null; }); } } catch (e) { /* rien */ } }
-  document.addEventListener('visibilitychange', () => { if (!document.hidden) garderEveille(); else if (microActif) { arreterMicro(); montrerCtx(); } });
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) garderEveille(); else if (microActif) { arreterMicro(); montrer(); } });
   addEventListener('pointerdown', garderEveille, { once: true });
 
   /* le souffle au micro, lu à chaque image */
@@ -214,6 +157,5 @@
   if (!m.rendu && !m.repli) dire('Cet appareil ne peut pas afficher le sable.', 8000);
   else if (!m.rendu) dire('Affichage simplifié : WebGL2 manque sur cet appareil.', 5000);
   montrer(); reveiller();
-  // le retour (Android, languette de la boutique) ferme d'abord le panneau ouvert
-  SOCLE.retour.ajouter(() => { const p = $('panneau'); if (p && !p.hidden) { p.hidden = true; $('bReglages').setAttribute('aria-expanded', 'false'); return true; } return false; });
+  window.SABLE_PAGE = { m, r, regler, SCENES, AIDE, dire, aller, ciel, avalanche, micro: basculerMicro, microActif: () => microActif, sonActif: () => sonActif, majSon, eveiller: garderEveille };
 })();

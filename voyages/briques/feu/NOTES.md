@@ -54,3 +54,15 @@ Sources : `feu-moteur.js`, `feu-page.js`, `index.html` ; `feu-autonome.html` rec
 - Vérifié à 390 × 844 (intensité 0,15, 0,65 et 1) et 1280 × 800 sur 24 à 60 s simulées : jamais éteint. Non vérifié : la tablette.
 
 Fluidité (28/12) : flou des menus au-dessus de la scène animée retiré (fond un peu plus opaque) ; rendu inchangé, non mesuré sur tablette depuis.
+
+## Menus communs (`feu-menu.js`) : ancien → nouveau
+| Ancien | Nouveau |
+|---|---|
+| Sélecteur de scène `#scenes` (touches 1 à 3) | Plan (`plan/feu.js`) ; touches gardées |
+| `#bPause`, case « Son », `#bPhoto`, `#bPlein` | rangée du haut |
+| Barre d'outils `#outils`, rangée `#ctx` (micro, sels, bûches) | rangée du bas (sels : bulle « Quel sel » ; bûches : bulle « Le bois ») |
+| Panneau `#panneau` (feu, tirage, entretien, physique, affichage, calcul, Rallumer) | Réglages |
+| Textes du panneau, note de la scène | « Notice » (colonne de gauche) |
+| Ligne d'aide sous les outils | bulle brève au choix de l'outil |
+
+Le titre reste (il s'efface au repos). Pas de clé `manette:` (souffler : le doigt de la manette suffit).

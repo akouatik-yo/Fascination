@@ -1,8 +1,9 @@
 /* L'Herbier de l'infini — fr-voyage.js : le grand voyage, qui démarre seul et boucle sans coupure.
    Un rail de segments (chemins/fr-chemins.js, calculés par chemins/fabriquer.mjs) parcouru par une horloge de progression τ :
    - « plonge » : l'allure (doublements par seconde) monte d'une rampe douce, croise en ondulant (houle), redescend ; la durée du
-     segment en découle. Le centre suit centre(h) = b + (a − b)·(h − hb)/(ha − hb), plus des écarts calculés d'avance (dec) qui
-     tiennent l'intérieur noir sous ~15 % de l'écran ; la destination est toujours atteinte exactement ;
+     segment en découle. Le centre suit centre(h) = b + (a − b)·(h − hb)/(ha − hb), plus des écarts calculés d'avance (dec) :
+     un but est choisi parmi ce qu'on voit de plus beau, la vue s'y dirige en une courbe lisse, le but suivant est choisi quand il
+     déborde de l'écran (chemins/regard.mjs) ; la destination est toujours atteinte exactement ;
    - « morphe » : Julia entière dont c parcourt un chemin (clés vives, voir fr-moteur) ;
    - raccords Mandelbrot ⇄ Julia en des points de Misiurewicz c0 : la vue change de plan (z = c0 + λ (c − c0), Tan Lei 1990)
      sans que l'image change ; les deux familles de clés se recouvrent quelques secondes ;
@@ -149,17 +150,14 @@
     // la longueur de l'écran au lieu d'y flotter (les chemins sont contrôlés dans les deux sens par fabriquer.mjs)
     const pivot = () => (I.H > I.W * 1.15 ? Math.PI / 2 : 0);
     function loi(s, u) { const E = s.e, x = Math.max(0, Math.min(1, u)) * (E.length - 1), i = Math.min(E.length - 2, Math.floor(x)); return E[i] + (E[i + 1] - E[i]) * (x - i); }
-    function ecart(s, l) {                         // écarts calculés d'avance, interpolés en log2 h
-      const d = s.dec; if (!d || !d.length) return [0, 0];
-      const asc = d[d.length - 1][0] > d[0][0];
-      for (let i = 0; i + 1 < d.length; i++) {
-        const a = d[i], b = d[i + 1];
-        if (asc ? (l >= a[0] && l <= b[0]) : (l <= a[0] && l >= b[0])) {
-          const t = doux((l - a[0]) / (b[0] - a[0] || 1));
-          return [a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
-        }
-      }
-      return [0, 0];
+    // écarts de la caméra (chemins/regard.mjs), nœuds réguliers en log2 h. Courbe cubique qui passe par les nœuds sans ralentir :
+    // une interpolation adoucie entre deux nœuds arrêterait la vue à chacun d'eux, environ une fois par seconde.
+    function ecart(s, l) {
+      const d = s.dec, n = d ? d.length : 0; if (n < 2) return [0, 0];
+      const x = (l - d[0][0]) / (d[n - 1][0] - d[0][0]) * (n - 1); if (!(x > 0 && x < n - 1)) return [0, 0];
+      const i = Math.floor(x), t = x - i, a = d[Math.max(0, i - 1)], b = d[i], c = d[i + 1], e = d[Math.min(n - 1, i + 2)];
+      const f = (k) => { const m0 = (c[k] - a[k]) / 2, m1 = (e[k] - b[k]) / 2, q = b[k] - c[k]; return b[k] + t * (m0 + t * (-3 * q - 2 * m0 - m1 + t * (2 * q + m0 + m1))); };
+      return [f(1), f(2)];
     }
     function fois(d, f) {                          // d (BigInt) × f (nombre entre 0 et 1, aussi petit qu'on veut)
       if (!(f > 0)) return 0n;

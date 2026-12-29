@@ -39,9 +39,18 @@ s.liberer();                        // alias arreter
 ```
 La scène pose son canevas dans `#fr-scenes` et règle son opacité selon `fondu`. La définition descend (jusqu'à ×0,35) si les images dépassent 30 ms et remonte sous 19 ms.
 
+## Où va la caméra (29/12)
+- Demande : choisir d'avance un point intéressant à l'écran, s'y diriger, en choisir un autre quand il déborde ; virages lissés et courbes.
+- `chemins/regard.mjs`, `viser` : tous les 5 doublements (une dizaine de secondes), le plus ouvragé de ce qui est visible (sommet du nombre d'itérations comparé aux alentours), jugé sur toute la plongée vers lui (détail, noir, vide), plutôt dans le prolongement du mouvement.
+- `courbe` : la caméra est une seule courbe par plongée, solution de moindres carrés (près du but, vitesse et accélération à l'écran les plus régulières possible). Elle connaît les buts suivants : elle s'incurve avant d'arriver.
+- `ecart` (fr-voyage.js) : cubique passant par les nœuds. L'ancienne interpolation adoucie arrêtait la vue à chaque demi-doublement, d'où les à-coups. Accélération maximale à l'écran : 1,72 → 0,09.
+- Les deux plongées profondes passent près d'une graine miniature (motifs dédoublés, bien plus denses), sans entrer dans ses vallées : il y faudrait vingt fois plus d'itérations. `miniBrot` : il manquait le 1 de β = 1 + Σ, la taille était fausse.
+- À l'ouverture, la vue longe la paroi avant d'entrer dans la vallée : un quart de noir environ pendant quelques secondes, assumés (tout droit : 90 %).
+- Durée du voyage : 18 min 15.
+
 ## Plongée douce et nette (23/12, après essai réel sur tablette)
 Constat : trop rapide au départ (1,2 doublement par seconde à la 8e seconde, 2,1 en pointe), saccades, couches agrandies jusqu'à 9 fois qui devenaient nettes d'un coup. Règles désormais (elles remplacent, plus bas, ce qui concerne les ébauches et l'allure) :
-- **Allure** (fr-voyage.js, `rythmer`) : chaque plongée a une croisière (`allure`, doublements par seconde), deux rampes et deux vitesses de bout, réglées dans `chemins/fabriquer.mjs` ; la durée s'en déduit. Houle de 17 s, la même que pour la lumière et le son. Le voyage dure 19 min 40 sur un appareil qui suit.
+- **Allure** (fr-voyage.js, `rythmer`) : chaque plongée a une croisière (`allure`, doublements par seconde), deux rampes et deux vitesses de bout, réglées dans `chemins/fabriquer.mjs` ; la durée s'en déduit. Houle de 17 s, la même que pour la lumière et le son. Durée : voir ci-dessus.
 - **Une clé par demi-doublement** (`decouper`, `specCreneau`), toutes de la même taille, assez fines pour n'être jamais agrandies plus de 1,46 fois ; 1,9 quand la puce ne suit vraiment pas (`GROS`). Plus d'ébauches dans le voyage.
 - **Retenue** : l'allure est au plus l'avance déjà calculée (en doublements) divisée par 3,4 s. Le calcul traîne : la plongée ralentit avant le flou, et ne s'arrête pas (`FILET`).
 - **Fondu continu** (fr-moteur.js, `couchesVoyage`) : le poids d'une clé ne dépend que de la vue ; une clé en retard monte en 1,2 s ; son bord reste adouci tant qu'il est à l'écran.

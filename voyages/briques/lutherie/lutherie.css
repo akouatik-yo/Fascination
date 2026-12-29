@@ -113,3 +113,13 @@ html, body { margin: 0; padding: 0; height: 100%; overflow: hidden; background: 
 /* pendant qu'un instrument se prépare sous le voile, des notes dansent : l'attente bouge, elle ne ressemble pas à une panne */
 .lu-voile.lu-la:not(.lu-bref)::after { content: '♪ ♫ ♪'; position: absolute; left: 50%; top: 50%; color: #e7b56a; font-size: 34px; letter-spacing: 14px; white-space: nowrap; opacity: 0; transform: translate(-50%, -50%); animation: lu-notes 1.1s ease-in-out .45s infinite; }
 @keyframes lu-notes { 0% { opacity: .25; transform: translate(-50%, -50%); } 50% { opacity: .9; transform: translate(-50%, calc(-50% - 12px)) rotate(-3deg); } 100% { opacity: .25; transform: translate(-50%, -50%); } }
+
+/* menus communs : le titre, les chaises et les outils des instruments laissent leur place aux menus */
+.lu-haut { top: calc(10px + var(--mn-haut, 0px)); right: 70px; }
+.lu-chaises { top: calc(66px + var(--mn-haut, 0px)); right: calc(10px + var(--mn-droite, 0px)); }
+.lu-bas { bottom: calc(70px + var(--mn-bas, 0px)); left: calc(14px + var(--mn-gauche, 0px)); }
+.lu-bas.lu-en-haut { top: calc(64px + var(--mn-haut, 0px)); bottom: auto; }
+.lu-calques { bottom: max(var(--mn-bas, 0px), 46px); right: var(--mn-droite, 0px); }
+.lu-annuler { bottom: calc(24px + var(--mn-bas, 0px)); }
+.lu.lu-nu .lu-haut, .lu.lu-nu .lu-chaises, .lu.lu-nu .lu-bas { visibility: hidden; }
+@media (max-height: 519px) { .lu-bas { bottom: calc(62px + var(--mn-bas, 0px)); } }

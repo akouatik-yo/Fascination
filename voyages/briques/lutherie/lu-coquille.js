@@ -66,14 +66,12 @@
     const etiquettes = el('div', 'lu-etiquettes', racine);
     const calques = el('div', 'lu-calques', racine);
     const haut = el('header', 'lu-haut', racine);
-    const retourB = bouton('lu-b lu-retour', haut, '‹ Atelier', () => revenir());
+    const retourB = bouton('lu-b lu-retour', null, '‹ Atelier', () => revenir());
     const titre = el('div', 'lu-titre', haut);
     const titreN = el('b', null, titre), titreG = el('span', null, titre);
-    const demoB = bouton('lu-b', haut, 'Écoute-le', () => demo());
-    const concertB = bouton('lu-b', haut, 'Petit concert', () => concert());
-    bouton('lu-b', haut, 'Réglages', () => { panneau.hidden = !panneau.hidden; majReglages(); });
-    const chaisesB = bouton('lu-b lu-chaises-b', haut, 'Chaises', () => toucherBouton());
-    bouton('lu-b lu-silence', haut, 'Silence', () => silence());
+    const demoB = bouton('lu-b', null, 'Écoute-le', () => demo());
+    const concertB = bouton('lu-b', null, 'Petit concert', () => concert());
+    const chaisesB = bouton('lu-b lu-chaises-b', null, 'Chaises', () => toucherBouton());
     const chaisesD = el('aside', 'lu-chaises', racine);
     const petit = () => window.innerHeight < 520;
     let ouvertes = false;
@@ -84,7 +82,6 @@
     const annulerB = bouton('lu-b lu-annuler', racine, 'Annuler', () => { orch.annulerVider(); annulerB.hidden = true; });
     annulerB.hidden = true;
     const carte = el('div', 'lu-carte', racine); carte.hidden = true;
-    const panneau = el('div', 'lu-reglages', racine); panneau.hidden = true;
     const voile = el('div', 'lu-voile', racine);
     el('div', 'lu-tourne', racine, 'Couche ta tablette : l’Orchestre impossible se joue en largeur.');
 
@@ -113,7 +110,7 @@
     /* un seul juge pour les onze (brique qualite) : il baisse ET remonte. Trois niveaux de définition ; en « éco » les ombres se refont une image sur deux */
     const PIXELS = { eco: 1.2e6, normal: 1.55e6, beau: 1.9e6 };
     const Q = window.QUALITE ? QUALITE.creer({ niveaux: ['eco', 'normal', 'beau'], cle: 'voyages-orchestre', mode: lire('qualite', 'auto'), prudence: true, surChange() { changerQualite(); } }) : { niveau: 'beau', echelle: 1, image() {}, mode() {}, stats: () => ({}) };
-    function changerQualite() { aTailler = true; LU.qualite = Q.niveau; for (const k in instances) { const x = instances[k]; if (x.I.qualite) essai(x, () => x.I.qualite(Q.niveau)); } majReglages(); }
+    function changerQualite() { aTailler = true; LU.qualite = Q.niveau; for (const k in instances) { const x = instances[k]; if (x.I.qualite) essai(x, () => x.I.qualite(Q.niveau)); } }
     LU.qualite = Q.niveau;
     addEventListener('resize', () => { aTailler = true; setTimeout(() => { if (!petit()) deplier(false); majHaut(); }, 50); });
     function tailler() {
@@ -356,7 +353,7 @@
       const d = fiche(id);
       if (occupe || vue === id || !d) return false;
       if (!parConcert) dernierDoigt = performance.now();
-      panneau.hidden = true;
+
       if (!d.def) { montrerCarte(d); return false; }
       occupe = true; carte.hidden = true;
       window.VOYAGES_PREPARE = { scene: id, fait: 0, total: 2 };
@@ -440,7 +437,7 @@
       LU.son.reveiller();
       if (orch.concert || accord) { accord = false; orch.arreterConcert(); majConcert(); return; }
       if (typeof cle === 'string') { donner(cle); return; }
-      panneau.hidden = true; carte.textContent = ''; carte.hidden = !carte.hidden; if (carte.hidden) return;
+      carte.textContent = ''; carte.hidden = !carte.hidden; if (carte.hidden) return;
       el('h2', null, carte, 'Petit concert');
       el('p', 'lu-note', carte, 'Touche l’instrument d’un musicien pendant qu’il joue : il te laisse la place.');
       for (const q of LU.partitions) { const b = bouton('lu-b lu-morceau', carte, null, () => { carte.hidden = true; donner(q.cle); }); el('b', null, b, q.titre); el('small', null, b, q.dit); }
@@ -571,11 +568,11 @@
     const ETAT_C = { actif: 'actif', muet: 'muet', 'refusé': 'refusé', repli: 'au doigt' };
     /* sur un petit écran la colonne se replie en un seul bouton : l'instrument d'abord */
     let replie = lire('replie', null);
-    const tiroir = bouton('lu-b lu-tiroir', bas, '', () => { replie = !plie(); ecrire('replie', replie); if (plie()) { redresse(); air.cible = 0; } majCapteurs(); });
+    const tiroir = bouton('lu-b lu-tiroir', null, '', () => { replie = !plie(); ecrire('replie', replie); if (plie()) { redresse(); air.cible = 0; } majCapteurs(); });
     /* replié d'office seulement s'il y a le disque : un bouton « Micro » seul ne gêne personne et doit se voir */
     const aDisque = () => { const d = fiche(vue); return !!(d && d.def && d.def.disque !== false && (d.def.capteurs || []).includes('mouvement')); }; /* disque: false = l'instrument se penche déjà au doigt */
     const plie = () => aDisque() && (replie == null ? window.innerHeight < 520 : replie);
-    const barre = el('div', 'lu-capteurs', bas);
+    const barre = el('div', 'lu-capteurs', null);
     const boutonsC = {};
     for (const nom of ['mouvement', 'micro', 'camera']) {
       const b = boutonsC[nom] = bouton('lu-b lu-capteur', barre, '', async () => {
@@ -652,7 +649,7 @@
     const doigts = new Map();
     function envoyer(type, e, x, y) { const i = instances[vue]; if (i && i.I.doigt) essai(i, () => i.I.doigt(type, e.pointerId, x, y, e.timeStamp)); }
     toile.addEventListener('pointerdown', (e) => {
-      e.preventDefault(); panneau.hidden = true; if (ouvertes) deplier(false);
+      e.preventDefault(); if (ouvertes) deplier(false);
       if (vue === 'atelier' || occupe) return;
       dernierDoigt = performance.now();
       try { toile.setPointerCapture(e.pointerId); } catch (x) { /* rien */ }
@@ -676,32 +673,10 @@
     /* ── réglages : la tonalité commune à tous les instruments ── */
     const appliquer = (o) => {
       if (LU.gamme.regler) LU.gamme.regler(o); else Object.assign(LU.gamme, o);
-      ecrire('gamme', { tonique: LU.gamme.tonique, nom: LU.gamme.nom, libre: LU.gamme.libre }); majReglages();
+      ecrire('gamme', { tonique: LU.gamme.tonique, nom: LU.gamme.nom, libre: LU.gamme.libre });
     };
-    function majReglages() {
-      if (panneau.hidden) return;
-      panneau.textContent = '';
-      el('h2', null, panneau, 'Tous accordés ensemble');
-      const t = el('div', 'lu-rangee', panneau); el('span', 'lu-l', t, 'Tonique');
-      const ton = typeof LU.gamme.tonique === 'number' ? LU.gamme.tonique : Math.max(0, NOTES.indexOf(LU.gamme.tonique));
-      const choisirTon = (v) => appliquer({ tonique: typeof LU.gamme.tonique === 'number' ? v : NOTES[v] });
-      bouton('lu-b', t, '−', () => choisirTon((ton + 11) % 12)); el('strong', null, t, NOTES[((ton % 12) + 12) % 12]); bouton('lu-b', t, '+', () => choisirTon((ton + 1) % 12));
-      const g = el('div', 'lu-rangee lu-gammes', panneau);
-      const toutes = LU.gamme.NOMS ? GAMMES.filter((n) => LU.gamme.NOMS[n]) : GAMMES;
-      for (const n of toutes) { const b = bouton('lu-b', g, NOM_GAMME[n], () => appliquer({ nom: n })); if (LU.gamme.nom === n) b.classList.add('lu-choisi'); }
-      const r = el('div', 'lu-rangee', panneau);
-      const lib = bouton('lu-b', r, LU.gamme.libre ? 'Libre : tu chasses la note' : 'Toujours juste', () => appliquer({ libre: !LU.gamme.libre }));
-      lib.classList.toggle('lu-choisi', !!LU.gamme.libre);
-      const ql = el('div', 'lu-rangee', panneau); el('span', 'lu-l', ql, 'Image');
-      const choix = lire('qualite', 'auto');
-      for (const [v, t] of [['auto', 'Auto'], ['eco', 'Légère'], ['normal', 'Normale'], ['beau', 'Belle']]) { const b = bouton('lu-b', ql, t, () => { ecrire('qualite', v); Q.mode(v); changerQualite(); }); if (choix === v) b.classList.add('lu-choisi'); }
-      bouton('lu-b', r, 'Cette position = à plat', () => { LU.capteurs.calibrer(); annoncer('Noté : c’est ton repos.'); });
-    }
-
-    /* ── retour d'Android ── */
     window.voyagesRetour = () => {
       if (window.AUTORISATIONS && AUTORISATIONS.fermer()) return true;
-      if (!panneau.hidden) { panneau.hidden = true; return true; }
       if (!carte.hidden) { carte.hidden = true; return true; }
       if (vue !== 'atelier') { revenir(); return true; }
       return false;
@@ -727,7 +702,7 @@
       for (const k in instances) if (k === vue || joue.has(k)) { const x = instances[k]; if (x.I.dessiner) essai(x, () => x.I.dessiner(dt)); }
       const cc = orch.concert;
       { const spectacle = !!cc && suivre(); if (racine.classList.contains('lu-spectacle') !== spectacle) racine.classList.toggle('lu-spectacle', spectacle); }
-      if (cc && suivre() && !occupe && carte.hidden && panneau.hidden && !(window.AUTORISATIONS && AUTORISATIONS.ouverte)) {
+      if (cc && suivre() && !occupe && carte.hidden && !(window.AUTORISATIONS && AUTORISATIONS.ouverte)) {
         const q = LU.son.maintenant() - cc.debut; let v = null; for (const s of cc.vues) if (q >= s.t - 0.15) v = s.id;
         if (v && v !== vue) passer(v);
       }
@@ -764,6 +739,28 @@
     delai(chauffer({ scene, camera: camA }, (f, t) => { window.VOYAGES_PREPARE = { scene: 'atelier', fait: f, total: t + 1 }; }), 12000)
       .then(() => { atelierPret = true; voiler(false); window.VOYAGES_PREPARE = null; });
     requestAnimationFrame(boucle);
+    /* les menus communs (lu-menu.js) */
+    if (LU.menu) LU.menu({
+      vue: () => vue, instance: () => instances[vue] && instances[vue].I, petit, annoncer, revenir: () => revenir(), demo, silence, appliquer,
+      aDemo: () => !demoB.hidden, concert: (cle) => concert(cle), enConcert: () => !!(orch.concert || accord),
+      chaises: toucherBouton, texteChaises: () => chaisesB.textContent, etatChaises: () => chaisesB.dataset.etat,
+      capteurs: () => { const d = fiche(vue); return (d && d.def && d.def.capteurs) || []; }, capteur: (k) => boutonsC[k].click(), aDisque, plie, replier: () => tiroir.click(),
+      souffle: (v) => { air.cible = v > 0.05 ? Math.max(0.1, v) : 0; },
+      qualite: (v) => { if (lire('qualite', 'auto') === v) return; ecrire('qualite', v); Q.mode(v); changerQualite(); },
+      note(degre) {
+        const x = instances[vue]; if (!x) return;
+        LU.son.reveiller(); dernierDoigt = performance.now();
+        const e = { type: 'note', degre, force: 0.6, duree: 0.45, chaise: 0 };
+        essai(x, () => x.I.jouer(Object.assign({}, e))); orch.noter(vue, Object.assign(e, { t: LU.son.maintenant() }));
+      },
+      aller(id) { if (occupe || !atelierPret) return setTimeout(() => this.aller(id), 400); if (orch.concert || accord) concert(); ouvrir(id); },
+      photo() {
+        const x = instances[vue];
+        if (vue !== 'atelier' && x) { if (x.I.rendre) x.I.rendre(rendu, x.scene, x.camera); else rendu.render(x.scene, x.camera); } else rendu.render(scene, camA);
+        const c = document.createElement('canvas'); c.width = toile.width; c.height = toile.height; c.getContext('2d').drawImage(toile, 0, 0); return c;
+      }
+    });
+    orch.vues(() => { if (vue !== 'atelier' && orch.chaises.some((c) => c.etat === 'joue' && c.id === vue) && window.MENU && MENU.reussir) MENU.reussir(vue); });
     LU.ui = { ouvrir, revenir, silence, concert, qualite: Q, passer, annoncer, instances, rendu, get vue() { return vue; }, mesures: () => ({ appels: rendu.info.render.calls, triangles: rendu.info.render.triangles, pixels: toile.width * toile.height }) };
   };
 })();

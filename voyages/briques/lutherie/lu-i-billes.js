@@ -400,6 +400,23 @@
 
     return {
       doigt, jouer, demo, dessiner, rendre, taille: cadre,
+      /* la pièce choisie, pour la manette virtuelle : la planche est vue de face (x, y), l'angle en radians ; la taille d'une lame accordée est sa note */
+      atelier: {
+        choisie() { const p = S.choix && S.W.M.piece(S.choix); return p ? { id: p.id, x: p.x, y: p.y, z: 0, sol: p.y, rz: (p.a || 0) * 180 / PI, l: p.L } : null; },
+        bouger(v) {
+          const p = S.choix && S.W.M.piece(S.choix); if (!p) return false;
+          const e = { type: 'bouge', id: p.id, x: p.x, y: p.y };
+          if (v.dx || v.dy) { e.x = r3(p.x + (v.dx || 0)); e.y = r3(p.y + (v.dy || 0)); if (!dedans(e.x, e.y)) return false; }
+          if (v.drz) e.a = r3((p.a || 0) + v.drz * PI / 180);
+          if (v.taille) { const s = v.taille > 0 ? 1 : -1; if (p.S.libre) e.l = r3(born(p.L * (1 + .08 * s), .3, 2.4)); else { const n = born(p.n - s, p.S.n0, p.S.n1); if (n === p.n) return false; e.n = n; } }
+          emettre(e); S.sale = true; return true;
+        },
+        jeter() { if (S.choix && S.W.M.piece(S.choix)) { emettre({ type: 'ote', id: S.choix }); S.choix = null; S.sale = true; } },
+        copier() { const p = S.choix && S.W.M.piece(S.choix); if (!p || S.W.M.pieces.length >= 60) return; const id = S.W.M.nid; emettre({ type: 'pose', id, p: { t: p.t, x: r3(born(p.x + .25, -MUR + .05, MUR - .05)), y: r3(born(p.y + .25, .45, 4)), a: p.a, n: p.n, l: p.l } }); S.choix = id; S.sale = true; },
+        voisine(sens) { const L = S.W.M.pieces.slice().sort((a, b) => a.x - b.x || a.y - b.y), i = L.findIndex((p) => p.id === S.choix); if (L.length) { S.choix = L[(i + sens + L.length) % L.length].id; S.sale = true; } },
+        valider() { S.choix = null; S.sale = true; },
+        ecran: (x, y) => ecran(x, y)
+      },
       etat() { const e = S.W.M.photo(); e.billes = null; e.nb = S.W.M.billes.length; e.px = e.py = 0; e.marche = 1; return { v: 1, m: e, rang: S.rang, mien: S.mien }; },
       poser(e) { if (!e || !e.m || !Array.isArray(e.m.pieces)) return; e.m.k = Math.floor((e.m.k || 0) / (TPS * 8)) * TPS * 8 + TPS * 4 - 100; S.W = S.montre = ouvrirMonde(0, e.m, horloge()); S.rang = e.rang || 0; S.mien = e.mien || null; S.choix = null; S.sale = true; titre(); },
       quitter() { arreterDemo(); doigts.clear(); S.doigtP = null; S.neuf = null; S.choix = null; cap.x = cap.y = 0; S.W.M.px = S.W.M.py = 0; for (const b of S.W.M.billes) if (b.m === 6) { b.m = 0; b.d = null; } S.gele = true; oublier(0); rouler(null); },

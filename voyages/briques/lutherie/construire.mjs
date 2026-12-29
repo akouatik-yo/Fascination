@@ -31,14 +31,14 @@ const ajouter = (f) => {
   scripts.push(f);
 };
 const instruments = fs.readdirSync(ICI).filter((f) => /^lu-i-[\w-]+\.js$/.test(f)).sort();
-const SOCLE = ['../refuge/vendor/three.min.js', 'lu-images.js', '../inclinaison/inclinaison.js', '../autorisations/autorisations.js', '../qualite/qualite.js', '../socle/garde-gl.js', 'lu-processeur.js', 'lu-son.js', 'lu-capteurs.js', 'lu-atelier.js', 'lu-maquettes.js'];
+const SOCLE = ['../refuge/vendor/three.min.js', 'lu-images.js', '../inclinaison/inclinaison.js', '../autorisations/autorisations.js', '../qualite/qualite.js', '../socle/exporter.js', '../menu/mn-icones.js', '../menu/menu.js', '../menu/mn-plan.js', '../menu/plan/lutherie.js', '../manette/manette.js', '../manette/virtuelle.js', '../socle/garde-gl.js', 'lu-processeur.js', 'lu-son.js', 'lu-capteurs.js', 'lu-atelier.js', 'lu-maquettes.js'];
 const FIN = ['lu-orchestre.js', 'lu-coquille.js'];
 /* tout autre lu-*.js (modèles, formes…) passe avant les instruments */
 const autres = fs.readdirSync(ICI).filter((f) => /^lu-[\w-]+\.js$/.test(f) && !f.startsWith('lu-i-') && !SOCLE.includes(f) && !FIN.includes(f)).sort();
 const ORDRE = [...SOCLE, ...autres, ...instruments, ...FIN];
 ORDRE.forEach(ajouter);
 const absents = ORDRE.filter((f) => !existe(f));
-const feuilles = ['../autorisations/autorisations.css', 'lutherie.css', ...fs.readdirSync(ICI).filter((f) => /^lu-.*\.css$/.test(f)).sort()];
+const feuilles = ['../autorisations/autorisations.css', '../menu/menu.css', '../menu/mn-plan.css', '../manette/manette.css', 'lutherie.css', ...fs.readdirSync(ICI).filter((f) => /^lu-.*\.css$/.test(f)).sort()];
 
 /* fichiers différés : une ligne « // @differe chemin.js » en tête d'un lu-*.js. La page les transporte sans les lancer
    (type inconnu du navigateur) ; le module les lit quand il en a besoin. Ni contrôle de syntaxe ni de réseau. */

@@ -138,3 +138,19 @@ Réglages de chaque modèle : CONTRAT.md, « Ajouts ».
 
 ## 28/12 : définition relevée
 Budgets de pixels relevés (éco 1,2, normal 1,55, beau 1,9 Mpx) et plancher 0,7 : atelier 1384 → 1607 px. À mesurer.
+
+## Menus communs (lu-menu.js)
+| Ancien | Nouveau |
+|---|---|
+| ‹ Atelier, Écoute-le | bas : « Atelier », « Écoute-le » |
+| Petit concert (et sa carte) | gauche : « Petit concert » (« Arrêter » pendant), en feuille |
+| Réglages : tonique, gamme, « à plat » | Réglages |
+| Réglages : « Toujours juste / Libre » | bas : « Notes justes » |
+| Réglages : Image (auto, légère, normale, belle) | Général, « Images » (économie → légère) |
+| Chaises (petit écran) | bas : « Chaises » ; grand écran : les quatre chaises restent à droite |
+| Silence | bas : « Silence » |
+| Pencher, Micro, Caméra, Ranger | bas : « Pencher », « Micro », « Caméra », « Disque » |
+
+Gardés sur la scène (ce sont les instruments) : disque à pencher, poire « Souffler », boutons propres à chaque instrument, les quatre chaises, l'annulation après une chaise vidée, le titre et son geste.
+Manette virtuelle : La Rouleuse de billes (déplacer, tourner, accorder, copier, jeter). La Boîte à musique perce des trous sur un ruban qui défile : pas de pièce à placer, donc pas de manette virtuelle.
+Vraie manette, dans un instrument : X, Y, LB, RB, RT jouent cinq notes ; stick droit penche ; LT souffle (si l'instrument écoute le micro).

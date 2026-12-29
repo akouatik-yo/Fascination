@@ -23,7 +23,7 @@
   decouvertes.push(
     { id: 'microscope', nom: 'De tout près', groupe: 'Les appareils', indice: 'Glisse un échantillon dans un appareil', poids: 1 },
     { id: 'boite', nom: 'Ma boîte de culture', groupe: 'Les appareils', indice: 'Coton, boîte, puis l’étuve. Et patience.', poids: 1 },
-    { id: 'gags', nom: 'Dix petites bêtises', groupe: 'Les coins', indice: 'Touche ce qui n’a rien de scientifique', poids: 1 }
+    { id: 'gags', nom: 'Cinq petites bêtises', groupe: 'Les coins', indice: 'Touche ce qui n’a rien de scientifique', poids: 1 }
   );
 
   PF.module('paillasse', {
@@ -31,7 +31,7 @@
     decouvertes,
     medailles: [
       { id: 'jardinier', nom: 'La main verte, et un peu bleue', texte: 'Trois boîtes à son nom. Ça pousse, c’est bon signe. Ou pas.' },
-      { id: 'touche-a-tout', nom: 'Ne touche à rien', texte: 'Dix choses du décor touchées. C’était pourtant écrit nulle part.', secret: true },
+      { id: 'touche-a-tout', nom: 'Ne touche à rien', texte: 'Cinq choses du décor touchées. C’était pourtant écrit nulle part.', secret: true },
       { id: 'oeuf', nom: 'Sans coquille', texte: 'A déshabillé un œuf au vinaigre. Il est très gêné.' },
       { id: 'sismographe', nom: 'Sourcils en option', texte: 'Cinq expériences du repaire. La blouse en parle encore.', secret: true }
     ],
@@ -44,7 +44,7 @@
       const PC = window.PC; if (!PC || !PC.bus) return;
       releve(S, lireIci);
       S.stock(BOITES, () => releve(S, lireIci));
-      const gags = new Set(), repaire = new Set(), dansRepaire = EXP[2][1].map((e) => e[0]);
+      const repaire = new Set(), dansRepaire = EXP[2][1].map((e) => e[0]);
       const noter = (id) => {
         const [genre, nom] = String(id || '').split(':');
         if (genre === 'lieu' && LIEUX.some((l) => l[0] === nom)) S.vu('lieu-' + nom);
@@ -53,7 +53,8 @@
           if (nom === 'oeuf_vinaigre') S.medaille('oeuf');
           if (dansRepaire.includes(nom) && !repaire.has(nom)) { repaire.add(nom); if (repaire.size >= 5) S.medaille('sismographe'); }
         } else if (genre === 'suj') S.vu('microscope');
-        else if (genre === 'gag') { gags.add(nom); if (gags.size >= 10) { S.vu('gags'); S.medaille('touche-a-tout'); } }
+        /* gardées d'une visite à l'autre : dix d'un seul coup n'étaient pas à la portée d'une promenade ordinaire (plusieurs sont hors de l'écran) */
+        else if (genre === 'gag') { if (!S.compter('gag-' + nom, 0)) { S.compter('gag-' + nom); S.compter('gags'); } if (S.compter('gags', 0) >= 5) { S.vu('gags'); S.medaille('touche-a-tout'); } }
       };
       PC.bus.ecouter('vu', (d) => noter(d && d.id));
       PC.bus.ecouter('gag', (d) => noter(d && d.id));

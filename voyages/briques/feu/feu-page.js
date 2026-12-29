@@ -13,6 +13,9 @@
   const SCENES = {
     foyer: { titre: 'Le Foyer', sous: 'bûches, braises et pierre', voir: 'Un feu de bois dans une cheminée de pierre, des bûches sur un lit de braises', note: 'Glisse une bûche pour découvrir les braises qui couvaient dessous, touche-la pour la retourner, ajoute du bois frais : il fume, sèche, puis s’enflamme au contact des autres.' },
     front: { titre: 'Front de feu', sous: 'dans l’herbe sèche, la nuit', voir: 'Un front de flammes qui court d’un bord à l’autre dans l’herbe sèche, devant une lisière, la nuit', note: 'Sept foyers mobiles s’intensifient, se creusent et fusionnent d’un bord à l’autre. Chaque outil agit à l’endroit visé.' },
+    atelier: { titre: 'L’atelier', sous: 'construire, allumer, éteindre', voir: 'Une clairière au crépuscule où l’on assemble des pièces de bois, de paille, de pierre ou d’acier pour y mettre le feu', note: 'Choisis une pièce et pose-la, relie-la par des clous ou des cordes, allume, puis éteins. Les matières se comportent comme les vraies : le gros bois se protège par son charbon, l’acier plie, le plâtre tient longtemps.' },
+    epreuves: { titre: 'Les épreuves', sous: 'propager, ralentir, éteindre, tout cramer', voir: 'Seize petits problèmes de feu, chacun avec plusieurs solutions', note: 'Seize situations. Il y a toujours plus d’une façon de s’en tirer ; les étoiles récompensent l’élégance, et personne ne tient le chronomètre.' },
+    geant: { titre: 'L’homme de bois', sous: 'un désert de sel, la nuit', voir: 'Une effigie de bois de vingt-six mètres qui brûle dans un désert de sel, devant une foule', note: 'Regarde, ou prends la torche et allume où tu veux, quand tu veux. L’effigie est une vraie charpente : ce qui brûle casse et tombe.' },
     boule: { titre: 'Boule de feu', sous: 'une coquille de flammes en volume', voir: 'Une boule de feu qui bout et lance des flammes dans toutes les directions, sur fond noir', note: 'Sans pesanteur : l’air chaud fuit le cœur dans toutes les directions. Chaque réaction part dans la direction locale des flammes, même sous la boule.' },
   };
   const OUT = {
@@ -25,6 +28,7 @@
     comete: 'Comète · un cœur de magnésium blanc qui sème des étincelles',
     buches: 'Bûches · glisse pour déplacer, touche pour retourner',
     lancer: 'Lancer · vise puis lâche ; reprends du doigt ce qui est dans le feu',
+    torche: 'Torche · touche ce que tu veux enflammer',
   };
   if (!SCENES[r.scene]) r.scene = 'foyer';
 
@@ -73,7 +77,8 @@
     if (actif !== null && actif !== e.pointerId) return;   // un seul doigt à la fois
     actif = e.pointerId;
     try { sc.setPointerCapture(e.pointerId); } catch (err) { /* rien */ }
-    chez = tiroir && r.outil === 'lancer' && tiroir.possible() ? tiroir : m;
+    const j = jeuActif();
+    chez = tiroir && r.outil === 'lancer' && tiroir.possible() ? tiroir : j && j.prend() ? j : m;
     const [x, y] = pos(e); chez.pointeur('bas', x, y, e.timeStamp);
     veiller();
   });
@@ -103,5 +108,15 @@
     else if (e.key === 'm' || e.key === 'M') act('son');
     else if (/^[1-3]$/.test(e.key)) regler({ scene: ['foyer', 'front', 'boule'][+e.key - 1] });
   });
-  window.FEU_PAGE = { tiroir, m, r, regler, SCENES, OUT, SP, dire, micro, micActif: () => micActif, rallumer, pause, enPause: () => enPause, sonActif: () => sonActif, majSon };
+  /* les scènes à structures (géant, atelier, épreuves) : chacune s'enregistre dans jeux[scène], on entre et on sort avec la scène */
+  const jeux = {}; let jeu = null;
+  const jeuActif = () => jeu;
+  function changerDeJeu(id) {
+    const neuf = jeux[id] || null;
+    if (jeu) { try { jeu.sortir(); } catch (e) { console.warn(e); } }
+    jeu = neuf;
+    if (jeu) { try { jeu.entrer(id); } catch (e) { console.warn(e); } }
+  }
+  m.sur('scene', (id) => changerDeJeu(id));
+  window.FEU_PAGE = { jeux, jeu: jeuActif, demarrerJeu: () => changerDeJeu(r.scene), son, tiroir, m, r, regler, SCENES, OUT, SP, dire, micro, micActif: () => micActif, rallumer, pause, enPause: () => enPause, sonActif: () => sonActif, majSon };
 })();

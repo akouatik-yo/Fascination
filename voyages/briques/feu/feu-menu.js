@@ -99,10 +99,13 @@
       }
     }
   }
+  P.tiroirOuvrir = () => { if (!document.querySelector('.fe-grille')) ouvrirTiroir(); };
   const lancer = () => ({ id: 'lancer', nom: 'Lancer', icone: 'fe-lancer', type: 'outil', lire: () => r.outil === 'lancer', ecrire: () => { regler({ outil: 'lancer' }); ouvrirTiroir(); } });
 
   const bas = () => {
     const l = [];
+    const J = P.jeu();
+    if (J && J.bas) return J.bas(N);
     if (T && T.possible()) l.push(lancer());
     l.push(outil('souffle', 'Souffler'), outil('eau', 'Eau'), outil('essence', 'Essence'), outil('petard', 'Pétard'),
       { id: 'labo', nom: 'Poudres', icone: 'fe-labo', type: 'groupe', elements: [outil('sels', 'Sels'), outil('lycopode', 'Lycopode'), outil('comete', 'Comète')], actif: () => ['sels', 'lycopode', 'comete'].includes(r.outil) });
@@ -121,7 +124,7 @@
   const conduit = (v) => (v < -0.7 ? 'fermé' : v < -0.2 ? 'doux' : v < 0.45 ? 'normal' : 'fort');
   const gravite = (g) => (g < 0.03 ? 'apesanteur' : Math.abs(g - 1) < 0.03 ? '1 g' : Math.abs(g - 0.17) < 0.03 ? 'Lune' : Math.abs(g - 0.38) < 0.03 ? 'Mars' : g.toFixed(2).replace('.', ',') + ' g');
   const oxygene = (v) => String(v).replace('.', ',') + ' %' + (Math.abs(v - 21) < 0.3 ? ' air' : v < 15 ? ' étouffé' : v > 28 ? ' riche' : '');
-  const curseur = (id, nom, icone, cle, min, max, pas, texte, plus) => Object.assign({ id, nom, icone, type: 'curseur', min, max, pas, texte, lire: () => +r[cle], ecrire: (v) => regler({ [cle]: v }) }, plus);
+  const curseur = (id, nom, icone, cle, min, max, pas, texte, plus) => Object.assign({ id, nom, icone, type: 'curseur', min, max, pas, texte, lire: () => +r[cle], ecrire: (v) => { regler({ [cle]: v }); const J = P.jeu(); if (J && J.oxygene && cle === 'oxygene') J.oxygene(v); } }, plus);
   const bascule = (id, nom, icone, cle, plus) => Object.assign({ id, nom, icone, type: 'bascule', lire: () => !!r[cle], ecrire: () => regler({ [cle]: !r[cle] }) }, plus);
 
   function notice(h) {
@@ -148,15 +151,21 @@
       curseur('gravite', 'Gravité', 'fe-comete', 'gravite', 0, 2.5, 0.05, gravite, { visible: () => r.scene !== 'boule' }),
       curseur('oxygene', 'Oxygène', 'fe-souffle', 'oxygene', 12, 35, 0.5, oxygene),
       curseur('halo', 'Halo', 'soleil', 'halo', 0, 2, 0.05, (v) => Math.round(v * 100) + ' %'),
+      { id: 'humidite', nom: 'Humidité', icone: 'fe-eau', type: 'curseur', min: 0, max: 0.5, pas: 0.05, texte: (v) => (v < 0.03 ? 'bois sec' : v < 0.2 ? 'bois frais' : 'bois trempé'), visible: () => !!(P.jeu() && P.jeu().humidite), lire: () => P.jeu().humidite.lire(), ecrire: (v) => P.jeu().humidite.ecrire(v) },
+      { id: 'thermique', nom: 'Vue thermique', icone: 'fe-essence', type: 'bascule', visible: () => !!(P.jeu() && P.jeu().thermique), lire: () => P.jeu().thermique.lire(), ecrire: () => P.jeu().thermique.ecrire() },
       bascule('fumee', 'Fumée', 'fe-souffle', 'fumee'),
       bascule('etincelles', 'Étincelles', 'fe-comete', 'etincelles'),
       { id: 'calcul', nom: 'Calcul', icone: 'calculer', type: 'choix', choix: [{ id: 'auto', nom: 'auto' }, { id: 'legere', nom: 'léger' }, { id: 'normale', nom: 'normal' }, { id: 'haute', nom: 'fin' }],
         lire: () => (m.etat.qualiteAuto ? 'auto' : (m.etat.qualite || r.qualite)), ecrire: (v) => regler({ qualite: v }) },
       { id: 'rallumer', nom: 'Rallumer', icone: 'recommencer', type: 'action', faire: () => P.rallumer() }
     ],
-    gauche: [{ id: 'carnet', nom: 'Carnet', icone: 'fe-carnet', type: 'feuille', titre: 'Carnet des choses à ne pas faire', contenu: contenuCarnet, visible: () => !!T }, { id: 'notice', nom: 'Notice', icone: 'aide', type: 'feuille', titre: 'Notice', contenu: notice }],
+    gauche: [{ id: 'modeles', nom: 'Modèles', icone: 'fe-modeles', type: 'feuille', titre: 'Modèles et constructions', contenu: (h) => window.FEU_ATELIER.feuilleModeles(h), visible: () => r.scene === 'atelier' },
+      { id: 'liste', nom: 'Les seize', icone: 'fe-carnet', type: 'feuille', titre: 'Les épreuves', contenu: (h) => window.FEU_EPREUVES.feuille(h), visible: () => r.scene === 'epreuves' },
+      { id: 'carnet', nom: 'Carnet', icone: 'fe-carnet', type: 'feuille', titre: 'Carnet des choses à ne pas faire', contenu: contenuCarnet, visible: () => !!T }, { id: 'notice', nom: 'Notice', icone: 'aide', type: 'feuille', titre: 'Notice', contenu: notice }],
     bas,
     scene: () => r.scene, aller: (id) => { N.fermerFeuille(); regler({ scene: id }); }
   });
   P.quandChange = () => N.rafraichir();
+  m.sur('scene', () => setTimeout(() => N.rafraichir(), 0));
+  P.demarrerJeu(); N.rafraichir();
 })();

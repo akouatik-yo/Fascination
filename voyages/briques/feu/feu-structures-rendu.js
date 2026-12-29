@@ -19,7 +19,7 @@ void main(){
 }`;
   const tete = () => window.FEU_GLSL.HEAD.replace('in vec2 vUv;', 'in vec2 vL; flat in vec4 vA, vB, vC, vD, vE; precision highp sampler2DArray;');
   const FS = () => tete() + `
-uniform sampler2D uCell, uArbre; uniform sampler2DArray uMat; uniform float uTime, uTherm, uEch, uLig, uDevant;
+uniform sampler2D uCell, uArbre; uniform sampler2DArray uMat; uniform float uTime, uTherm, uEch, uLig, uDevant, uCJ;
 layout(location = 0) out vec4 o0; layout(location = 1) out vec4 o1;
 vec2 morceau(vec2 p){ vec2 n = floor(p), f = fract(p), id = n; float d1 = 8., d2 = 8.; for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++){ vec2 g = vec2(float(i), float(j)); vec2 r = g + vec2(alea(n + g), alea(n + g + 31.7)) - f; float d = dot(r, r); if (d < d1){ d2 = d1; d1 = d; id = n + g; } else if (d < d2) d2 = d; } return vec2(sqrt(d2) - sqrt(d1), alea(id * 1.37 + .5)); }
 void main(){
@@ -80,8 +80,9 @@ void main(){
   if (!arbre && !face) N += vec2(0., forme > .5 && forme < 2.5 ? qn * .85 : sign(qn) * smoothstep(.62, 1., abs(qn)) * .6);
   float ca = cos(vA.z), sa = sin(vA.z); vec2 Ns = arbre ? N : vec2(N.x * ca + N.y * sa, -N.x * sa + N.y * ca);
   a *= cov;
+  alb *= 1. - .6 * uCJ; br *= 1. - .78 * uCJ;                      // à contre-jour : la charpente reste une silhouette sombre dans les flammes
   if (uTherm > .5){ o0 = vec4(vec3(d.r) * a, a); o1 = vec4(0.); return; }
-  o0 = vec4(alb * a, a); o1 = vec4((clamp(Ns, -1., 1.) * .5 + .5) * a, clamp(br, 0., 1.) * a, (arbre ? .55 : uDevant) * a);
+  o0 = vec4(alb * a, a); o1 = vec4((clamp(Ns, -1., 1.) * .5 + .5) * a, clamp(br, 0., 1.) * a, (arbre ? .55 : mix(uDevant, .985, uCJ)) * a);
 }`;
   // le lit de cendres et de braises : une bande au ras du sol, sa hauteur et sa chaleur viennent d'une ligne de 256 valeurs
   const VSL = `#version 300 es
@@ -149,7 +150,7 @@ void main(){
       if (!n) return;
       gl.bindTexture(gl.TEXTURE_2D, tCell); gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, MAXC, lig * 2, gl.RGBA, gl.UNSIGNED_BYTE, cel, 0);
       gl.bindBuffer(gl.ARRAY_BUFFER, buf); gl.bufferSubData(gl.ARRAY_BUFFER, 0, inst, 0, n * FLOTS);
-      pg.use().t('uCell', tCell).t('uArbre', tArb).f('uRes', c.W, c.H).f('uTime', c.temps).f('uTherm', therm ? 1 : 0).f('uEch', k).f('uLig', LIG).f('uDevant', _.GR > 3 ? 0.86 : 0.7).i('uMat', 5); gl.activeTexture(gl.TEXTURE5); gl.bindTexture(gl.TEXTURE_2D_ARRAY, tMat);
+      pg.use().t('uCell', tCell).t('uArbre', tArb).f('uRes', c.W, c.H).f('uTime', c.temps).f('uTherm', therm ? 1 : 0).f('uEch', k).f('uLig', LIG).f('uCJ', _.opt.contrejour || 0).f('uDevant', _.GR > 3 ? 0.86 : 0.7).i('uMat', 5); gl.activeTexture(gl.TEXTURE5); gl.bindTexture(gl.TEXTURE_2D_ARRAY, tMat);
       gl.bindVertexArray(vao); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, n); gl.bindVertexArray(vaoN); gl.activeTexture(gl.TEXTURE0);
     });
 
@@ -167,7 +168,7 @@ void main(){
           const T = Math.max(p.Ta[i], p.Tb[i]), s = p.s0 + (Math.min(i + st / 2, p.n)) * p.dl, X = _.px(o.x + ca * s), Y = _.py(o.y + sa * s), ep = p.e * p.ep;
           if (f > 0.04) {
             const e = em(), g = Math.pow(I / 10, 0.6), fin = p.bois[i] < 0.08 ? 0.35 : 1; e.x = X; e.y = Y - ep * 0.35 * M; e.r = Math.max(ar ? p.e * 0.3 : ep * 0.75, p.dl * st * 0.62, 0.05 * GR) * M; e.graine = (p.graine + i * 0.37) % 1;
-            e.gaz = (0.22 + 0.95 * g) * f * fin * (ar ? 0.7 : 1) * (GR > 3 ? 0.5 : 1) * _.opt.flamme; e.chaleur = 0.5 + 0.35 * f; e.suie = Mt.suie * f; e.fumee = Mt.fumee * f * (0.6 + 0.5 * g); e.teinte = Mt.teinte; e.etincelles = Mt.etinc * f * 0.8 * _.opt.etincelles; e.vy = -(GR > 3 ? 1.1 : 1.1) * (0.4 + 0.6 * _.opt.flamme) * Math.sqrt(GR) * M * (0.5 + g * 0.5); e.vx = vent * M * 1.4 * Math.sqrt(GR); e.prise = 0.22; e.langue = 0.8;
+            e.gaz = (0.22 + 0.95 * g) * f * fin * (ar ? 0.7 : 1) * (GR > 3 ? 0.5 : 1) * _.opt.flamme * (p.flamme == null ? 1 : p.flamme); e.chaleur = 0.5 + 0.35 * f; e.suie = Mt.suie * f; e.fumee = Mt.fumee * f * (0.6 + 0.5 * g); e.teinte = Mt.teinte; e.etincelles = Mt.etinc * f * 0.8 * _.opt.etincelles; if (p.flamme != null) { e.suie *= p.flamme; e.fumee *= p.flamme; e.chaleur *= 0.7 + 0.3 * p.flamme; } e.vy = -(GR > 3 ? 1.1 : 1.1) * (0.4 + 0.6 * _.opt.flamme) * Math.sqrt(GR) * M * (0.5 + g * 0.5); e.vx = vent * M * 1.4 * Math.sqrt(GR); e.prise = 0.22; e.langue = 0.8;
           } else if (T > 130 && (p.bois[i] > 0.1) ) { const e = em(), k = doux(130, 300, T) * (0.3 + Math.min(1, (p.eau[i] + p.film[i]) * 3)); e.x = X; e.y = Y; e.r = Math.max(ep, p.dl * st * 0.6, 0.06 * GR) * M; e.fumee = 2 * k; e.teinte = p.eau[i] + p.film[i] > 0.05 ? [0.8, 0.81, 0.83] : [0.5, 0.47, 0.42]; e.vy = -0.4 * M * Math.sqrt(GR); e.prise = 0.1; e.chaleur = 0.12; }
         }
         if (!Mt.all && p.chauffe && Mt.cede) { let w = 0; for (let i = 0; i < p.n; i++) if (p.eau[i] > 0.03 && Math.max(p.Ta[i], p.Tb[i]) > 90) w++; if (w && nE < 900) { const s = p.s0 + p.n * p.dl / 2, e = em(); e.x = _.px(o.x + ca * s); e.y = _.py(o.y + sa * s); e.r = p.n * p.dl * 0.3 * M; e.vapeur = 0.12 * w / p.n; } }

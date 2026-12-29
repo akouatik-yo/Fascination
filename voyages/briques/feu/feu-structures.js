@@ -46,7 +46,7 @@
   function creer(m, reglages) {
     const P = racine.planck || (typeof require === 'function' ? require('./planck.min.js') : null);
     if (!P) throw new Error('feu-structures : planck.min.js manque');
-    const V = P.Vec2, opt = Object.assign({ graine: 7, rythme: 0, vent: 0, humidite: 0, oxygene: 21, etincelles: 1, flamme: 0 }, reglages || {});
+    const V = P.Vec2, opt = Object.assign({ graine: 7, rythme: 0, vent: 0, humidite: 0, oxygene: 21, etincelles: 1, flamme: 0, usure: 1, contrejour: 0, contact: 1 }, reglages || {});
     let vue = m ? m.vue : { W: opt.W || 1333, H: opt.H || 800, sol: (opt.H || 800) * (opt.sol || 0.8), metre: (opt.H || 800) / (opt.metres || 5), scene: 'atelier' };
     const HM = opt.metres || Math.round(vue.H / vue.metre), D = HM / 52, X0 = -NX * D / 2;   // la grille : 2,4 hauteurs d'écran de large, la même sur tous les appareils
     const rythme = opt.rythme || Math.max(1, Math.pow(HM / 5, 0.72)), GR = HM / 5, ECHF = Math.pow(GR, 1.05);   // GR : grandeur de la scène (1 l'atelier, environ 7 le géant)
@@ -81,7 +81,7 @@
       const p = { id: o.id || ++uid, type: o.type || 'poutre', mat, M: Mt, T, L, e, prof, n, dl: L / n, s0: -L / 2, x: o.x || 0, y: o.y || 0, a: o.angle || 0, fixe: !!o.fixe, plan: o.plan || 0, nom: o.nom, teinte: o.teinte || Mt.teinteP || null, bouts: 0, pli: 0, naissance: t, graine: alea(), force: o.force || 1, donnees: o.donnees || null, mince: o.mince || (o.face ? 0.03 * GR : T.mince ? T.mince * GR : 0) };
       uid = Math.max(uid, p.id);
       const f = (v) => new Float32Array(n).fill(v), h = (Mt.eau || 0) + (Mt.all ? (o.humidite == null ? opt.humidite : o.humidite) : 0);
-      p.Ta = f(20); p.Tb = f(20); p.Tc = f(20); p.eau = f(h); p.film = f(0); p.bois = f(1); p.char = f(0); p.feu = f(0); p.couv = f(0); p.noir = f(0); p.res = f(1); p.mom = f(0); p.axe = f(0); p.Fn = f(0); p.Ft = f(0); p.C = f(0); p.sable = 0; p.cendre = f(0);
+      p.Ta = f(20); p.Tb = f(20); p.Tc = f(20); p.eau = f(h); p.film = f(0); p.bois = f(1); p.char = f(0); p.feu = f(0); p.couv = f(0); p.noir = f(0); p.res = f(1); p.mom = f(0); p.axe = f(0); p.Fn = f(0); p.Ft = f(0); p.C = f(0); p.sable = 0; p.cendre = f(0); p.ct = f(0);
       for (let i = 0; i < n; i++) p.res[i] = 0.86 + 0.28 * alea();
       p.eau0 = h;
       if (p.type === 'bidon' || p.type === 'bac') { p.liquide = o.liquide == null ? 1 : o.liquide; p.pression = 0; p.Tl = 20; p.feuL = 0; }
@@ -169,7 +169,7 @@
         if (pire > 1 && p.n >= 3 && t - p.naissance > 0.25) { if (p.M.mou) plier(p, clamp(ou, 1, p.n - 1)); else casser(p, clamp(ou + (alea() < 0.5 ? 0 : 1), 1, p.n - 1), 'charge'); }
       }
     }
-    const CHAMPS = ['Ta', 'Tb', 'Tc', 'eau', 'film', 'bois', 'char', 'feu', 'couv', 'noir', 'res', 'mom', 'axe', 'Fn', 'Ft', 'C', 'cendre'];
+    const CHAMPS = ['Ta', 'Tb', 'Tc', 'eau', 'film', 'bois', 'char', 'feu', 'couv', 'noir', 'res', 'mom', 'axe', 'Fn', 'Ft', 'C', 'cendre', 'ct'];
     function scinder(p, i) {
       if (pieces.length >= MAXP) return null;
       const c = p.corps, pose = { p: c.getPosition().clone(), a: c.getAngle() }, w = c.getAngularVelocity(), R = [], liens = joints.filter((j) => j.a === p || j.b === p), cs = cordes.filter((j) => j.a === p || j.b === p);
@@ -252,6 +252,18 @@
       for (let i = sources.length - 1; i >= 0; i--) { const s = sources[i]; s.t += dt; if (s.t > s.duree) { sources.splice(i, 1); continue; } const r = Math.max(1, Math.round(s.r / D)), c = caseDe(s.x, s.y); if (c < 0) continue; const ci = c % NX, cj = (c / NX) | 0; for (let b = -r; b <= r; b++) for (let a = -r; a <= r; a++) { const x = ci + a, y = cj + b; if (x < 0 || x >= NX || y < 0 || y >= NY || a * a + b * b > r * r) continue; DEP[y * NX + x] += s.p / (1 + 0.4 * (a * a + b * b)); } }
       // les braises au sol : elles chauffent ce qui les touche, s'usent, laissent de la cendre
       for (let b = 0; b < NB; b++) { const q = braise[b]; if (q < 0.004) { braise[b] = 0; continue; } const g = caseDe(X0 + (b + 0.5) * db, 0); if (g >= 0) DEP[g] += Math.min(1, q) * 0.24; const u = q * 0.0055 * dt * Math.pow(rythme, 0.25) * (0.4 + 0.6 * (g < 0 ? 1 : Math.min(1.3, O2[g]))); braise[b] = q - u; cendre[b] = Math.min(4, cendre[b] + u * 1.1); }
+      // le contact : la flamme passe d'une pièce à celle qui la touche, comme elle court le long d'une seule (vite en montant, lentement à plat)
+      const hc = 0.3 * GR, feux = new Map();
+      if (opt.contact) for (const p of pieces) if (p.vif && p.M.all) { const c = p.corps; for (let i = 0; i < p.n; i++) if (p.feu[i] > 0.35) { const w = c.getWorldPoint(V(p.s0 + (i + 0.5) * p.dl, 0)), k = Math.floor(w.x / hc) * 4096 + Math.floor(w.y / hc); let l = feux.get(k); if (!l) feux.set(k, (l = [])); l.push({ p, i, x: w.x, y: w.y, f: p.feu[i] }); } }
+      if (opt.contact) for (const j of cordes) if (j.vif) { const Q = points(j), bout = { e: 0.05 * GR, dl: j.L / j.n }; for (let i = 0; i < j.n; i++) if (j.feu[i] > 0.35 && j.reste[i] > 0) { const x = (Q[i][0] + Q[i + 1][0]) / 2, y = (Q[i][1] + Q[i + 1][1]) / 2, k = Math.floor(x / hc) * 4096 + Math.floor(y / hc); let l = feux.get(k); if (!l) feux.set(k, (l = [])); l.push({ p: null, c: bout, i: -9, x, y, f: 1 }); } }
+      // (un mur, une plaque entre les deux arrêtent la flamme)
+      const murs = feux.size ? pieces.filter((q) => q.M.plein) : [];
+      const coupe = (p, x1, y1, x2, y2) => murs.some((q) => { if (q === p) return false; for (let u = 0.15; u < 0.9; u += 0.17) { const l = q.corps.getLocalPoint(V(x1 + (x2 - x1) * u, y1 + (y2 - y1) * u)); if (Math.abs(l.y) <= q.e / 2 + 0.01 * GR && l.x >= q.s0 && l.x <= q.s0 + q.n * q.dl) return true; } return false; });
+      const voisin = (p, i, x, y) => {
+        let v = 0; const ix = Math.floor(x / hc), iy = Math.floor(y / hc);
+        for (let a = opt.vent > 0.3 ? -3 : -1; a <= (opt.vent < -0.3 ? 3 : 1); a++) for (let b = -1; b <= 1; b++) { const l = feux.get((ix + a) * 4096 + iy + b); if (!l) continue; for (const q of l) { if (q.p === p && Math.abs(q.i - i) !== 1) continue; const dx = x - q.x, dy = y - q.y, d = Math.hypot(dx, dy); const o = q.p || q.c, vent = Math.max(0, opt.vent * dx) / (d + 1e-6); if (d > 0.3 * (p.e + o.e) + 0.5 * (p.dl + o.dl) + (0.06 + 0.6 * vent) * GR) continue; /* le vent porte la flamme un peu plus loin */ const mont = dy / (d + 1e-6), k = q.f * (mont > 0.35 ? 0.95 : mont < -0.35 ? 0.14 : 0.55); if (k > v && !coupe(p, x, y, q.x, q.y)) v = k; } }
+        return v;
+      };
       for (const p of pieces) {
         const Mt = p.M, c = p.corps, n = p.n, off = p.e * 0.5 * (p.type === 'arbre' ? 0.3 : 1) + D * 1.05; let vif = false, chaud = false; const e = p.mince || p.e, ca = Math.cos(c.getAngle()), sa = Math.sin(c.getAngle()), o = c.getPosition();
         for (let i = 0; i < n; i++) {
@@ -263,6 +275,8 @@
           const f = p.feu[i], o2 = g0 < 0 ? 1 : Math.max(O2[g0], ga < 0 ? 0 : O2[ga] * 0.9, gb < 0 ? 0 : O2[gb] * 0.9);
           // la surface en feu se nourrit elle-même ; sous une croûte de charbon épaisse, de moins en moins (une grosse bûche seule s'éteint)
           if (f > 0.02 && Mt.all) { const cr = clamp((p.char[i] * e * 1000) / (26 * GR), 0, 1), soi = Mt.all + (240 - 440 * cr) * Math.min(1, o2) * f; Xa = Math.max(Xa, soi); Xb = Math.max(Xb, soi); }
+          // … et à ce qu'elle touche, au bout d'un moment qui dépend de la matière
+          if (feux.size && Mt.all && f < 0.2 && p.film[i] < 0.05 && p.eau[i] < 0.2 && cv < 0.4) { const k = voisin(p, i, x, y); p.ct[i] = Math.max(0, p.ct[i] + dr * (k ? k / Mt.tau ** 0.5 : -0.06)); if (p.ct[i] > 0.55) { Xa = Math.max(Xa, Mt.all + 150); Xb = Math.max(Xb, Mt.all + 150); } }
           const ch = Math.max(Xa, Xb), film = p.film[i];
           let kt = dt / (Mt.tau * (Mt.all ? clamp(Math.pow(e / (0.05 * GR), 0.35), 0.5, 1.7) : 1)); kt = 1 - Math.exp(-kt);
           let Ta = p.Ta[i], Tb = p.Tb[i], Tc = p.Tc[i];
@@ -283,11 +297,11 @@
             p.feu[i] = nv < 0.003 ? 0 : nv;
             if (nv > 0.01) {
               vif = true; nf++; feuVu = true; dernierFeu = t;
-              const fin = 1 / (1 + (p.char[i] * e * 1000) / (60 * GR)), dm = Math.min(bo, ((2 * Mt.beta * GR) / (e * 1000)) * (ac / 60) * nv * fin / Math.pow(GR, 1));
+              const fin = 1 / (1 + (p.char[i] * e * 1000) / (60 * GR)), dm = Math.min(bo, ((2 * Mt.beta * GR) / (e * 1000)) * (ac / 60) * nv * fin / Math.pow(GR, 1)) * opt.usure * (p.type === 'botte' ? 0.3 : 1);
               p.bois[i] = bo - dm; p.char[i] += dm * Mt.char;
               const I = dm / dt * Mt.rho * e * Mt.pc / rythme; p.debit = p.debit || new Float32Array(MAXSEG); p.debit[i] = I;   // MW par m² de longueur et de profondeur
               // le charbon finit en braise, puis en cendre
-              const dc = Math.min(p.char[i], dr * 0.03 * p.char[i] * (0.25 + 0.75 * o2) * (bo < 0.12 ? 2.4 : 0.5) * pli3(380, 700, Ts + 200 * nv) * Math.min(3, 0.08 * GR / e + 0.4)); p.char[i] -= dc; p.cendre[i] = Math.min(1, p.cendre[i] + dc * 4); if (alea() < dt * 0.5 * nv) poserBraise(x, dc * e * p.dl * 9 / (GR * GR) + 0.004);
+              const dc = Math.min(p.char[i], opt.usure * dr * 0.03 * p.char[i] * (0.25 + 0.75 * o2) * (bo < 0.12 ? 2.4 : 0.5) * pli3(380, 700, Ts + 200 * nv) * Math.min(3, 0.08 * GR / e + 0.4)); p.char[i] -= dc; p.cendre[i] = Math.min(1, p.cendre[i] + dc * 4); if (alea() < dt * 0.5 * nv) poserBraise(x, dc * e * p.dl * 9 / (GR * GR) + 0.004);
               const dep = (Math.pow(I / 10, 0.7) * 0.46 + 0.14 * p.char[i] + (bo < 0.1 ? 0.1 : 0)) * (p.dl / D) * Math.min(1.3, Math.sqrt(p.prof / (0.12 * GR)));
               if (g0 >= 0) { P0 += dep; if (p.type === 'arbre') { DEP[g0] += dep * 0.4; if (ga >= 0) DEP[ga] += dep * 0.3; if (gb >= 0) DEP[gb] += dep * 0.3; } else if (ECR[g0] > 0.5) { const k = Xa > Xb ? 0.75 : 0.25; if (ga >= 0) DEP[ga] += dep * k; if (gb >= 0) DEP[gb] += dep * (1 - k); } else DEP[g0] += dep; }
             } else if (p.debit) p.debit[i] = 0;
@@ -354,10 +368,12 @@
       for (const j of cordes) {
         const Q = points(j); let coupe = -1, vif = false; const bT = j.T.slice();
         for (let i = 0; i < j.n; i++) {
-          const x = (Q[i][0] + Q[i + 1][0]) / 2, y = (Q[i][1] + Q[i + 1][1]) / 2, X = expo(caseDe(x, y)); let T = j.T[i]; T += (X - T) * (1 - Math.exp(-dt / 0.5));
-          for (const k of [i - 1, i + 1]) if (k >= 0 && k < j.n && j.feu[k] > 0.4 && j.reste[k] > 0) T += (420 - T) * (1 - Math.exp(-dt * (j.lente ? 0.32 : 0.7) * (k < i ? (Q[i][1] > Q[k][1] + 0.02 ? 1.5 : 1) : 1) * Math.sqrt(rythme)));
+          const x = (Q[i][0] + Q[i + 1][0]) / 2, y = (Q[i][1] + Q[i + 1][1]) / 2; let X = expo(caseDe(x, y)), tau = 0.5, T = j.T[i];
+          // le feu court le long de la corde : vite dans la corde vive, à pas comptés dans la mèche lente
+          for (const k of [i - 1, i + 1]) if (k >= 0 && k < j.n && j.feu[k] > 0.4 && j.reste[k] > 0 && X < 420) { X = 420; tau = (j.lente ? 3 : 0.7) / (k < i && Q[i][1] > Q[k][1] + 0.02 ? 1.6 : 1) / Math.sqrt(rythme); }
+          T += (X - T) * (1 - Math.exp(-dt / tau));
           if (j.eau[i] > 0) { if (T > 100) { j.eau[i] -= dt * (T - 100) * 0.002; T = 100; } }
-          const f = j.reste[i] > 0 && T > 230 && j.eau[i] <= 0 ? 1 : 0; j.feu[i] += (f - j.feu[i]) * (1 - Math.exp(-dt * 3)); if (j.feu[i] > 0.05 && j.reste[i] > 0) { vif = true; feuVu = true; dernierFeu = t; T = Math.max(T, 330); j.reste[i] -= dt * 0.42 * j.feu[i] * Math.sqrt(rythme); const g = caseDe(x, y); if (g >= 0) DEP[g] += 0.1 * j.feu[i]; }
+          const f = j.reste[i] > 0 && T > 230 && j.eau[i] <= 0 ? 1 : 0; j.feu[i] += (f - j.feu[i]) * (1 - Math.exp(-dt * 3)); if (j.feu[i] > 0.05 && j.reste[i] > 0) { vif = true; feuVu = true; dernierFeu = t; T = Math.max(T, 330); j.reste[i] -= dt * (j.lente ? 0.2 : 0.42) * j.feu[i] * Math.sqrt(rythme); const g = caseDe(x, y); if (g >= 0) DEP[g] += 0.1 * j.feu[i]; }
           bT[i] = T; if (j.reste[i] <= 0) { j.reste[i] = 0; if (j.j) coupe = i; }
         }
         j.T = bT; j.vif = vif;
@@ -439,7 +455,7 @@
       allumer(x, y, r, o) { demarrer(); o = o || {}; const s = { x, y, r: r || 0.12 * GR, p: (o.puissance || 1) * 0.9, duree: o.duree || 4, t: 0 }; sources.push(s); return s; }, sources: () => sources,
       mousse: (x, y, r, q) => couvrir(x, y, r, q == null ? 0.5 : q, false), sable: (x, y, r, q) => couvrir(x, y, r, q == null ? 0.7 : q, true), etouffer: (x, y, r, q) => couvrir(x, y, r, q == null ? 1 : q, true),
       casser: (p, i) => casser(p, clamp(i == null ? p.n >> 1 : i, 1, p.n - 1), 'main'),
-      regler(o) { for (const k of ['vent', 'humidite', 'oxygene', 'etincelles', 'graine', 'flamme']) if (o[k] != null) opt[k] = o[k]; if (o.vue) S.thermique(o.vue === 'thermique'); },
+      regler(o) { for (const k of ['vent', 'humidite', 'oxygene', 'etincelles', 'graine', 'flamme', 'usure', 'contrejour']) if (o[k] != null) opt[k] = o[k]; if (o.vue) S.thermique(o.vue === 'thermique'); },
       reglages: () => Object.assign({}, opt, { rythme }), cadrer(c) { cadre = c || null; vues = 1; },
       calculer(s, jusqua) { demarrer(); for (let k = 0; k < Math.round(s / HP); k++) { pas(HP + 1e-9); if (jusqua && k % 6 === 0 && jusqua(S)) break; } return etat(); },
       lirePiece(p) { p = typeof p === 'object' ? p : trouver(p); if (!p || p.mort) return null; let T = 0, b = 0, f = 0, w = 0; for (let i = 0; i < p.n; i++) { T = Math.max(T, p.Ta[i], p.Tb[i]); b += p.bois[i]; f = Math.max(f, p.feu[i]); w = Math.max(w, p.eau[i] + p.film[i]); } const q = p.corps.getWorldPoint(V(p.s0 + p.n * p.dl / 2, 0)); return { id: p.id, x: q.x, y: q.y, angle: p.corps.getAngle(), T: Math.round(T), bois: b / p.n * (p.n * p.dl / p.L), feu: f, eau: w, usure: p.usure || 0, longueur: p.n * p.dl }; },

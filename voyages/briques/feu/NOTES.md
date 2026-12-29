@@ -58,7 +58,7 @@ Fluidité (28/12) : flou des menus au-dessus de la scène animée retiré (fond 
 ## Menus communs (`feu-menu.js`) : ancien → nouveau
 | Ancien | Nouveau |
 |---|---|
-| Sélecteur de scène `#scenes` (touches 1 à 3) | Plan (`plan/feu.js`) ; touches gardées |
+| Sélecteur de scène `#scenes` (touches 1 à 3) | Plan (`plan/feu.js`, six scènes) ; touches gardées |
 | `#bPause`, case « Son », `#bPhoto`, `#bPlein` | rangée du haut |
 | Barre d'outils `#outils`, rangée `#ctx` (micro, sels, bûches) | rangée du bas (sels : bulle « Quel sel » ; bûches : bulle « Le bois ») |
 | Panneau `#panneau` (feu, tirage, entretien, physique, affichage, calcul, Rallumer) | Réglages |
@@ -73,3 +73,14 @@ Le titre reste (il s'efface au repos). Pas de clé `manette:` (souffler : le doi
 - Fumée noire : sur fond sombre elle ne se voit pas, d'où les volutes dessinées (`noir`) ; nappe et jets blancs (`blanc`). Les flammes du foyer baissent tant qu'une chose occupe le feu.
 - `construire.mjs` met les images de `images/` en ligne (`FEU_IMAGES2`) ; `index.html` les lit telles quelles.
 - Non vérifié : tablette réelle, sons à l'oreille, vraie manette.
+
+## L'homme de bois, l'atelier, les épreuves (29/12/2026)
+
+- **Fichiers.** `feu-geant.js` (scène `geant` : effigie de 118 pièces, spectacle d'environ quatre minutes, foule, camp, tourbillons, aube), `feu-atelier.js` (scène `atelier`, et la trousse commune : gestes, lance, seau, mousse, sable, couverture, huit modèles, constructions gardées, « Revoir »), `feu-epreuves.js` (seize épreuves : données, jugement, interface). Les gestes et les jugements sont purs : node rejoue les solutions (`jouer(FEU_STRUCT, epreuve, script)`).
+- **Scènes à structures** : chacune s'enregistre dans `FEU_PAGE.jeux[scène]` (`entrer`, `sortir`, `bas`, `pointeur`, `prend`) ; `feu-page.js` entre et sort avec la scène.
+- **Silhouette du géant** : `S.regler({ contrejour })` assombrit les pièces et les fait passer devant les flammes ; `usure` ralentit la consumation pendant l'embrasement ; un brasier d'émetteurs derrière le corps et les bras les détache.
+- **Propagation au contact** (`feu-structures.js`, réglage `contact`) : la flamme passe d'un morceau à celui qui le touche (le long d'une pièce, d'une pièce à l'autre, depuis une corde), vite en montant ; murs et plaques l'arrêtent ; un vent franc la porte un peu plus loin. Avant cela, rien ne courait à l'horizontale. La mèche et la corde courent maintenant d'un bout à l'autre (mèche : environ 5 cm/s, corde : 20 cm/s). Les bottes de paille brûlent trois fois plus lentement qu'avant.
+- **Images** : `construire.mjs` écrit `feu-images2.js` (data URI) ; `index.html` le charge, car en `file://` WebGL refuse les images « à côté ». Les franges vertes de `images/foule.webp` sont retirées.
+- **Moteur** : `m.vider()` (efface les champs d'un feu précédent), `m.ambiance(scène, v, couleur)` ; les éclairs sont d'un tiers moins forts et retombent plus longuement.
+- **Mesures (sans image, machine d'atelier)** : géant en feu, 0,8 à 1,6 ms par pas de 1/60 s (structures). Non mesuré sur tablette ; au palier léger, une lampe, un groupe de spectateurs et une spire sur deux.
+- **Non vérifié** : tablette et téléphone réels, sons (tambours, foule) à l'oreille, manette virtuelle et vraie manette dans l'atelier.

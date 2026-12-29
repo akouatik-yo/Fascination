@@ -38,7 +38,7 @@
     boule: { g: 2, sc: 1, temps: 1, buoy: 1.5, turb: 0.5, conv: 0.9, suie: 0.7, brule: 1, tenue: 0.9, fuite: 0, trainee: 0.35 },
     atelier: { g: 3, sc: 1.1, temps: 0.9, buoy: 1.9, turb: 0.6, conv: 0.48, suie: 1, brule: 1.3, tenue: 0.22, fuite: 0.09, trainee: 0.4, sol: 0.8, metres: 5 },
     epreuves: { g: 3, sc: 1.1, temps: 0.9, buoy: 1.9, turb: 0.6, conv: 0.48, suie: 1, brule: 1.3, tenue: 0.22, fuite: 0.09, trainee: 0.4, sol: 0.8, metres: 5 },
-    geant: { g: 3, sc: 1.15, temps: 0.55, fin: 1.7, eclat: 0.36, voile: 1, buoy: 1.35, turb: 1.1, conv: 1.05, suie: 1.1, brule: 1.3, tenue: 0.16, fuite: 0.16, trainee: 0.8, sol: 0.86, metres: 34 },
+    geant: { g: 3, sc: 1.15, temps: 0.55, fin: 1.7, eclat: 0.36, voile: 1, buoy: 1.3, turb: 1.1, conv: 1.5, suie: 1.1, brule: 1.3, tenue: 0.16, fuite: 0.16, trainee: 0.8, sol: 0.86, metres: 34 },
   };
   const MAXEM = 1000, PAS_EM = 24, MAXGERBE = 14, MAXMUR = 400, LX = 96, LY = 54, VMAX = 2400;
   const OUTILS = ['souffle', 'eau', 'essence', 'petard', 'sels', 'lycopode', 'comete', 'buches'];
@@ -693,7 +693,7 @@
       poser(true);
       gl.disable(gl.BLEND); K.relache(2); R.oOn = 1;
     }
-    function eclairer(x, y, r, force, couleur, duree) { if (eclairs.length >= 4) eclairs.shift(); eclairs.push({ x, y, r, f: Math.min(4, force), c: couleur || [1, 0.8, 0.5], d: Math.max(0.35, duree || 0.8), t: 0 }); }
+    function eclairer(x, y, r, force, couleur, duree) { if (eclairs.length >= 4) eclairs.shift(); eclairs.push({ x, y, r, f: Math.min(2.7, force * 0.67), c: couleur || [1, 0.8, 0.5], d: Math.max(0.5, (duree || 0.8) * 1.4), t: 0 }); }
 
     /* ───────── le caractère du feu : respirations, accalmies, reprises (version v4, réécrite) ───────── */
     function caractere(dt) {
@@ -1430,6 +1430,8 @@
       aImage: (nom) => IMG.has(nom),
       decor(scene, d) { DEC[scene] = Object.assign(DEC[scene] || {}, d); if (scene === cfg.scene && R) { layout(); fluide(R); peindre(); } },
       eclats: (x, y, n, vitesse, dx, dy, ouverture, teinte, vie) => addBurst(x, y, n, vitesse, dx, dy, ouverture == null ? 1 : ouverture, teinte || null, vie),
+      vider() { bouffees.length = eclairs.length = 0; bursts = []; if (R) viderChamps(); },
+      ambiance(scene, v, couleur) { const d = DEC[scene] || (DEC[scene] = {}); d.ambiance = v; if (couleur) d.couleurAmbiante = couleur; },
       eclair: eclairer, sonner: (n, a, b) => sonne(n, a, b), thermique(v) { therm = v ? 1 : 0; },
       sur(quoi, f) { (ecoute[quoi] = ecoute[quoi] || []).push(f); return () => { const l = ecoute[quoi], i = l.indexOf(f); if (i >= 0) l.splice(i, 1); }; },
       lire, temperature: (x, y) => lire(x, y).celsius,

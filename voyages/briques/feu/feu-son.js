@@ -116,6 +116,10 @@
         case 'lycopode': salve(0.05, 2400, 0.2, 1); break;
         case 'lycoFeu': salve(0.45, 260, 0.9, 0.5, 'lowpass', 900); ton(48, 0.8, 0.25, 32); break;
         case 'comete': salve(0.2, 4200, 1.5, 3, 'bandpass', 2600); break;
+        /* l'homme de bois : les tambours du camp et la foule */
+        case 'tambour': { const f = a || 62; ton(f, 0.55, 0.5, f * 0.55, 'sine'); ton(f * 1.55, 0.22, 0.16, f * 0.9, 'triangle'); salve(0.16, 320, 0.09, 0.8, 'lowpass'); break; }
+        case 'foule': { const g = a || 1; for (let k = 0; k < 26; k++) setTimeout(() => { const f = 220 + Math.random() * 520; ton(f, 0.5 + Math.random() * 1.2, 0.012 * g, f * (1.1 + Math.random() * 0.5), 'sawtooth'); if (k % 3 === 0) salve(0.05 * g, 900 + Math.random() * 1400, 0.9, 0.7, 'bandpass'); }, Math.random() * 900); break; }
+        case 'fusee': salve(0.07, 1800, 0.9, 6, 'bandpass', 5200); break;
         default: break;
       }
     }

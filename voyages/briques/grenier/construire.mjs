@@ -16,7 +16,7 @@ const la = fs.readdirSync(ICI).filter((f) => /^gr-.*\.js$/.test(f)).sort();
 const nommes = new Set(ORDRE.map((n) => n + '.js'));
 const miens = ORDRE.flatMap((n) => n === '*' ? la.filter((f) => !nommes.has(f) && !f.startsWith('gr-decor-')) : n === 'gr-decor-*' ? la.filter((f) => f.startsWith('gr-decor-')) : la.includes(n + '.js') ? [n + '.js'] : []);
 /* ce que nos fichiers réclament ailleurs dans l'application */
-const EXTERNES = ['../songe/songe.js', '../refuge/vendor/three.min.js', '../qualite/qualite.js', '../socle/veille.js', '../socle/retour.js', '../socle/exporter.js', '../menu/mn-icones.js', '../menu/menu.js', '../menu/mn-plan.js', '../manette/manette.js', '../manette/virtuelle.js', '../menu/plan/grenier.js'];
+const EXTERNES = ['../refuge/vendor/three.min.js', '../qualite/qualite.js', '../socle/veille.js', '../socle/retour.js', '../socle/exporter.js', '../menu/mn-icones.js', '../menu/menu.js', '../menu/mn-plan.js', '../manette/manette.js', '../manette/virtuelle.js', '../menu/plan/grenier.js'];
 if (miens.some((f) => /\bRAPIER\b/.test(lire(f)))) EXTERNES.push('../fracas/vendor/rapier3d.js');
 if (miens.includes('gr-sons.js')) EXTERNES.push('../son/moteur-son.js');
 const scripts = [...EXTERNES, ...miens];

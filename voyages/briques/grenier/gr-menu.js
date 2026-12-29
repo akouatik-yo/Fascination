@@ -182,8 +182,7 @@ const N = MENU.creer({
       if (!pret()) return null;
       P().V.dessiner(0); const s = $('gr-toile'), c = d.createElement('canvas'); c.width = s.width; c.height = s.height; c.getContext('2d').drawImage(s, 0, 0); return c;
     },
-    oeil: (cache) => d.body.classList.toggle('gr-nu', cache),
-    neon: { visible: pret, natif: (oui) => P().V.neon(oui), regles: { liquide: .55 } }
+    oeil: (cache) => d.body.classList.toggle('gr-nu', cache)
   },
   son: {
     muet: { lire: () => !(P() && P().son), ecrire: (v) => P().sonner(!v) },

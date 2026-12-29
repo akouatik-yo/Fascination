@@ -8,7 +8,7 @@
     nom: 'Les abysses',
     decouvertes: LIEUX.map(([id, nom, indice]) => ({ id, nom, groupe: 'Les profondeurs', indice })).concat([
       { id: 'suivre', nom: 'Un compagnon de route', groupe: 'À bord', indice: 'Touche quelqu’un dans le hublot' },
-      { id: 'fiche', nom: 'Faire les présentations', groupe: 'À bord', indice: 'L’atlas, ou le nom sous le hublot' },
+      { id: 'fiche', nom: 'Faire les présentations', groupe: 'À bord', indice: 'Les fiches, dans le menu du bas' },
       { id: 'noir', nom: 'Phares éteints', groupe: 'À bord', indice: 'On voit mieux sans lumière' },
       { id: 'piloter', nom: 'Aux commandes', groupe: 'À bord', indice: 'Prends le manche' }
     ]),
@@ -24,7 +24,21 @@
       /* le fil des annonces est court : un record au plus toutes les 15 s */
       const record = (id, v) => { if (v > haut && Date.now() - quand > 15000) { haut = v; quand = Date.now(); S.record(id, v); } };
       let sonars = 0, posee = 0;
-      S.touche('#sonar', () => { if (++sonars >= 5) S.medaille('chut'); });
+      /* une création rouverte : le voyage composé (itinéraire ou programme nommé) ou la régie du spectacle */
+      if (S.demande) {
+        const d = String(S.demande), nom = d.includes(':p:') ? d.slice(d.indexOf(':p:') + 3) : null, regie = d.startsWith('voyages-abysses:p:');
+        let fait = false;
+        S.chaque(900, () => {
+          if (fait || typeof monVoyage !== 'function' || typeof site === 'undefined' || !site) return;
+          fait = true;
+          try {
+            if (regie) spectacle(true);
+            else { monVoyage(); if (nom && compo.comp) compo.comp.charger(nom); }
+          } catch (e) { /* le module reste à la surface */ }
+          S.fini();
+        });
+      }
+      S.touche('[data-mn="sonar"]', () => { if (++sonars >= 5) S.medaille('chut'); });
       S.chaque(1000, () => {
         if (typeof site === 'undefined' || !site) return;
         /* le lieu ne compte qu'après quelques secondes passées là */
@@ -38,15 +52,15 @@
         if (cam.follow) S.vu('suivre');
         if (lampU < 0.05) { S.vu('noir'); if (site.i === 3) S.medaille('noir'); }
         if (manual) S.vu('piloter');
-        const titre = document.querySelector('#panel.show #headingText');
-        if (titre && document.querySelector('#plate')) { S.vu('fiche'); if (/vampire/i.test(titre.textContent)) S.medaille('vampire'); }
+        const fiche = document.querySelector('#plate[data-fiche]');
+        if (fiche) { S.vu('fiche'); if (/vampire/i.test(fiche.dataset.fiche)) S.medaille('vampire'); }
         if (single) S.vu('fiche');
       });
     },
     async creations(lire) {
       const l = [];
       if (lire('voyages-abysses:route')) l.push({ cle: 'route', nom: 'Mon itinéraire de plongée', genre: 'objet', vignette: image(), date: null });
-      for (const [cle, quoi] of PROGRAMMES) for (const nom of [].concat(lire(cle + ':liste') || [])) l.push({ cle: cle + ':p:' + nom, nom: quoi + ' · ' + nom, genre: 'objet', vignette: image(), date: null });
+      for (const [cle, quoi] of PROGRAMMES) for (const nom of [].concat(lire(cle + ':liste') || [])) l.push({ cle: cle + ':p:' + nom, nom: nom === quoi ? nom : quoi + ' · ' + nom, genre: 'objet', vignette: image(), date: null });
       return l;
     }
   });

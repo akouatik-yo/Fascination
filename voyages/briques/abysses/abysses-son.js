@@ -47,7 +47,7 @@ function sndToggle(){
     sonInit();
   }
   sndOn=!sndOn;if(AC.state==='suspended')AC.resume();
-  master.gain.setTargetAtTime(sndOn?0.5:0,AC.currentTime,0.8);$('bSnd').classList.toggle('on',sndOn);
+  master.gain.setTargetAtTime(sndOn?0.5:0,AC.currentTime,0.8);
   if(!sndOn)setTimeout(()=>{if(!sndOn&&AC&&AC.state==='running')AC.suspend()},3500); // coupé : le contexte s'endort (batterie) ; le prochain sndToggle le réveille
 }
 

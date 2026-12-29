@@ -13,7 +13,7 @@ function padsSpectacle(){
  const l=gardens.map((nom,m)=>({id:'f'+m,nom,couleur:css8(score[m].a),sous:'figure '+(m+1),etat:()=>etatFigure(m)}));
  const pluie=()=>{const s=score[Math.max(0,Math.min(14,live.etat&&live.etat.figures&&live.etat.figures[0]?live.etat.figures[0].fig:0))];
   for(let n=0;n<90;n++){const d=rnd(2.4,11);spark(rayPoint(innerWidth*rnd(.05,.95),innerHeight*rnd(.08,.8),d),1,.05,v3.lerp(s.a,s.b,Math.random()))}};
- l.push({id:'a-sonar',nom:'Sonar',couleur:'#7fe3ff',declencher:()=>{sonar();$('ring').className='';void $('ring').offsetWidth;$('ring').className='pulse'}});
+ l.push({id:'a-sonar',nom:'Sonar',couleur:'#7fe3ff',declencher:sonarPing});
  l.push({id:'a-pluie',nom:'Pluie d’étincelles',couleur:'#ffd27a',declencher:pluie});
  l.push({id:'a-appel',nom:'Appel d’une créature',couleur:'#ff9bd6',declencher:()=>{encounter();toast('Une créature s’approche')}});
  l.push({id:'a-avant',nom:'Jardin suivant',couleur:'#9fd4ff',declencher:()=>board(wrap(leg+1,route.length))});
@@ -25,7 +25,6 @@ function appliquerSpectacle(etat,info){
  // Le niveau général est celui des phares ; le noir général les éteint.
  illumManual=true;dir.lampAuto=1;
  lampU=info.noir?0:clamp(info.general*(typeof etat.lumiere==='number'?etat.lumiere:1),0,1);
- $('lamp').classList.toggle('on',lampU>.06)
 }
 function creerRegie(){
  if(show.regie)return;

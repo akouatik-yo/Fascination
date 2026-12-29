@@ -167,3 +167,33 @@ Méduses : le calcul de la cloche (angles, profil, ondes en espace) est prépar�
 
 ## 28/12 : définition relevée
 Plancher 0,86 (1146 px, ce qui tenait 30 i/s) au lieu de 0,52 ; descente sous 23,5 i/s deux fois de suite, remontée au-delà de 40. Pas 0,7 de la toile : la mesure ne l’autorise pas.
+
+## Menus communs (29/12)
+Branchés par `ab-menu.js` (`../menu`). L'ancienne interface (titre « Abysses », boutons ronds du haut, dock du bas, précédent/pause/suivant, bouton « Explorer », panneau latéral, `◉` de rappel) est retirée. Les panneaux du bord sont des feuilles des menus.
+Restent à l'écran (informations et décor de la scène) : le cadre peint du hublot, la boussole, le nom du lieu et de l'animal (texte seul), le cadran sonar et la sonde (profondeur, température ; affichage seul), la ligne de progression, le compte à rebours, la visée, les deux manettes en pilotage. La régie « Spectacle des songes » et « Mon voyage » gardent leurs ateliers, qui se serrent quand un menu est ouvert.
+
+### Ancien → nouveau
+| Ancien | Nouveau |
+|---|---|
+| Hydrophone, volume (Réglages), « Son actif » | haut : son (maintenir : volume) |
+| Plein écran | haut : plein écran |
+| Vitesse de la plongée (Réglages) | haut : vitesse (×0,25 à ×2) |
+| Précédent, Pause, Suivant | haut : chapitre précédent, pause, chapitre suivant ; dans la traversée, reculer et avancer de 15 s (nouveau) |
+| Temps « 0:12 / 28:48 » | haut : chrono et total |
+| Vue (atténuer, masquer), « Dégager le hublot » | bas : Vue (Cockpit, Instruments discrets, Hublot seul) ; haut : cacher les boutons (cache aussi les instruments) |
+| Sites : La traversée, embarquer, quinze songes, escales, composer, traversée d'origine | gauche : Voyage |
+| Sites : Plongée libre (huit sites) ; nom du lieu touché | plan |
+| Songe | plan « Les jardins des songes » ; gauche : Voyage, « Les quinze songes » ; guide |
+| Atlas ; « Atlas du vivant » sous le hublot | gauche : Fiches |
+| Nom latin touché | bas : « Qui est-ce ? » |
+| « Reprendre la plongée » (sous le hublot, ou la fiche) | bas : Reprendre la plongée |
+| Phares | bas : Phares |
+| Piloter, « Explorer ce site librement », « Prendre les commandes » | bas : Piloter / Explorer ici / Rendre la main |
+| Cadran sonar touché | bas : Sonar |
+| Sonde touchée (Poste de bord) | gauche : Poste de bord ; « Orienter les phares » aussi en bas : Viser |
+| Recentrer (Poste de bord) | haut : recentrer (et Poste de bord) |
+| Cadence (Réglages) | gauche : Poste de bord |
+| Spectacle (icône ; « Spectacle » dans Sites) | gauche : Spectacle ; bas : Fermer la régie |
+| Réglages : rendu, diffusion, neige, halo, réglages d'origine | droite : Réglages |
+| Guide et crédits ; titre « Abysses » touché | gauche : Guide |
+| (rien) | haut : grossir, rapetisser, photo (aussi la touche P et la régie) |

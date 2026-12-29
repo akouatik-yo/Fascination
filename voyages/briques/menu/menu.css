@@ -9,13 +9,15 @@
 .mn *{box-sizing:border-box}
 .mn [hidden]{display:none!important}
 .mn :where(button){all:unset;box-sizing:border-box;cursor:pointer;touch-action:manipulation;color:inherit;font:inherit}
+/* nos propres boutons : les règles globales d'un module (button:hover, button.on…) ne les repeignent pas ; le contenu posé dans une feuille garde ses styles */
+.mn.mn :where(button.mn-rond,button.mn-b,button.mn-croix,button.mn-option,button.mn-gros,button.mn-jeter){all:unset;box-sizing:border-box;cursor:pointer;touch-action:manipulation;color:inherit;font:inherit}
 .mn button:focus-visible{outline:2px solid var(--mn-accent);outline-offset:1px}
 .mn button:disabled{opacity:.38;cursor:default}
 .mn svg{width:var(--mn-ic);height:var(--mn-ic);display:block;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 .mn svg .mn-plein{fill:currentColor;stroke:none}
 
 /* ── les matières ── */
-.mn-rond,.mn-defile,.mn-bulle,.mn-feuille,.mn-nom{background:var(--mn-fond);background-image:linear-gradient(rgba(255,255,255,.07),rgba(255,255,255,0) 46%);border:1px solid var(--mn-bord);box-shadow:0 4px 16px rgba(0,0,0,.34)}
+.mn.mn .mn-rond,.mn-defile,.mn-bulle,.mn-feuille,.mn-nom{background:var(--mn-fond);background-image:linear-gradient(rgba(255,255,255,.07),rgba(255,255,255,0) 46%);border:1px solid var(--mn-bord);box-shadow:0 4px 16px rgba(0,0,0,.34)}
 .mn[data-matiere=verre] .mn-rond,.mn[data-matiere=verre] .mn-defile,.mn[data-matiere=verre] .mn-nom{opacity:.95}
 .mn[data-matiere=laiton]{--mn-fond:#c49a4e;--mn-trait:#2a1c08;--mn-accent:#3a2a10;--mn-sur:#ffe7ae;--mn-bord:#7a5a22;--mn-voile:rgba(60,38,6,.14)}
 .mn[data-matiere=laiton] .mn-rond,.mn[data-matiere=laiton] .mn-defile,.mn[data-matiere=laiton] .mn-bulle,.mn[data-matiere=laiton] .mn-feuille,.mn[data-matiere=laiton] .mn-nom{background-image:linear-gradient(165deg,rgba(255,244,200,.55),rgba(255,244,200,0) 38%,rgba(90,60,10,.22));box-shadow:inset 0 0 0 1px rgba(255,236,180,.45),0 4px 14px rgba(0,0,0,.4)}

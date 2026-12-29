@@ -40,7 +40,7 @@ const N = MENU.creer({
   vue: { zoom: (f) => …, recentrer, photo: () => canvas|Promise<Blob>, neon: { lire, ecrire }, oeil: (cache) => … },   // plein écran : fait par la brique
   son: { muet: { lire, ecrire }, volume: { lire, ecrire } },
   temps: { pause: { lire, ecrire }, vitesse: { choix: [0.5,1,2], lire, ecrire }, avancer, reculer, suivant, precedent, chrono: () => 'mm:ss'|secondes, heure: () => '18:42' },
-  sauver: { liste: () => [{ id, nom, date, vignette }], enregistrer, ouvrir(id), supprimer(id) },   // facultatif : sinon la feuille n'offre que le profil à emporter
+  sauver: { liste: () => [{ id, nom, date, vignette }], enregistrer, ouvrir(id), supprimer(id), elements: [ …actions en plus… ] },   // facultatif : sinon la feuille n'offre que le profil à emporter
   reglages: [ …éléments… ],
   gauche: [ …éléments… ], bas: () => [ …éléments selon l'écran… ],
   scene: () => 'marais', aller: (idScene) => …

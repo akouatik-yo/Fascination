@@ -179,7 +179,7 @@
     function itemsDroite() {
       const l = [];
       if (M.ouvrirPlan) l.push({ id: 'plan', nom: 'Plan', icone: 'plan', type: 'action', faire: () => M.ouvrirPlan && M.ouvrirPlan(N) });
-      l.push({ id: 'sauver', nom: 'Garder', icone: 'sauver', type: 'action', faire: feuilleSauver });
+      l.push({ id: 'sauver', nom: 'Garder', icone: 'sauver', type: 'action', faire: feuilleSauver, elements: cfg.sauver && cfg.sauver.elements });
       if (dansApp) l.push({ id: 'profil', nom: 'Profil', icone: 'profil', type: 'action', faire: profil });
       if (cfg.reglages) l.push({ id: 'reglages', nom: 'Réglages', icone: 'reglages', type: 'feuille', cote: 'droite', titre: 'Réglages · ' + (cfg.nom || ''), elements: cfg.reglages });
       l.push({ id: 'general', nom: 'Général', icone: 'general', type: 'action', faire: feuilleGenerale });
@@ -306,7 +306,7 @@
       dire('action', { module: cfg.module, id: it.id });
       N.rafraichir();
     }
-    const tous = (l) => l.reduce((a, it) => a.concat(it, it.type === 'groupe' || it.type === 'feuille' ? tous((val(it.elements) || []).filter((x) => x && (!x.visible || x.visible()))) : []), []);
+    const tous = (l) => l.reduce((a, it) => a.concat(it, it.type === 'groupe' || it.type === 'feuille' || it.id === 'sauver' ? tous((val(it.elements) || []).filter((x) => x && (!x.visible || x.visible()))) : []), []);
     N.actionner = function (id, valeur) {
       if (id === 'rond-haut' || id === 'rond-bas') { basculer(id.slice(5)); return true; }
       let it = null;
@@ -427,8 +427,9 @@
     function feuilleSauver() {
       if (feuille && feuille.id === 'sauver') return N.fermerFeuille();
       const S = cfg.sauver;
-      N.feuille({ id: 'sauver', titre: 'Garder', cote: 'droite', contenu: (c) => {
-        if (S) {
+      let actions = null;
+      const f = N.feuille({ id: 'sauver', titre: 'Garder', cote: 'droite', contenu: (c) => {
+        if (S && S.liste) {
           const b = el('button', 'mn-gros', c, 'Garder ce moment'); b.type = 'button'; b.setAttribute('data-mn', 'enregistrer');
           const liste = el('div', 'mn-sauvegardes', c);
           const relire = () => Promise.resolve(S.liste()).then((l) => {
@@ -446,9 +447,11 @@
           });
           b.addEventListener('click', () => Promise.resolve(S.enregistrer()).then(relire));
           relire();
-        } else el('p', '', c, 'Ici, rien à enregistrer à la main : ce que tu découvres est gardé tout seul.');
+        } else if (!S || !S.elements) el('p', '', c, 'Ici, rien à enregistrer à la main : ce que tu découvres est gardé tout seul.');
+        if (S && S.elements) actions = lister(S.elements, el('div', 'mn-actions', c));
         if (dansApp) { const p = el('button', 'mn-gros mn-discret', c, 'Emporter mon profil'); p.type = 'button'; p.addEventListener('click', profil); }
       } });
+      if (actions && f) f.maj = actions;
     }
     function feuilleGenerale() {
       if (feuille && feuille.id === 'general') return N.fermerFeuille();

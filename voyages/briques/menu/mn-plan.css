@@ -14,7 +14,7 @@
 .mn-pl .mn-pl-cherche input::placeholder{color:currentColor;opacity:.6}
 .mn-pl .mn-pl-vues{display:flex;border:1.5px solid currentColor;border-radius:22px;overflow:hidden;background:var(--mn-fond,#17141f)}
 .mn-pl .mn-pl-vues button{display:flex;align-items:center;gap:6px;min-height:41px;padding:0 14px;border:0;background:none;cursor:pointer}
-.mn-pl .mn-pl-vues button[aria-pressed="true"]{background:var(--mn-accent,#e8b04a);color:#1c140c}
+.mn-pl .mn-pl-vues button[aria-pressed="true"]{background:var(--mn-accent,#e8b04a);color:var(--mn-sur,#1c140c)}
 .mn-pl .mn-pl-ic{width:20px;height:20px;flex:none}
 
 .mn-pl .mn-pl-famille{margin:14px 0 6px;font-size:12.5px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;opacity:.7}
@@ -87,3 +87,5 @@
 .mn-pl-entete .mn-pl-cherche{min-height:38px}
 .mn-pl-entete .mn-pl-vues button{min-height:38px}
 @media (orientation:portrait) and (max-width:560px){.mn-pl .mn-pl-barre{flex-wrap:wrap}.mn-pl .mn-pl-cherche{flex:0 0 100%;min-width:0;padding:0 10px}.mn-pl .mn-pl-cherche input{width:100%}.mn-pl.mn-pl-encarte .mn-pl-cherche{display:none}.mn-pl .mn-pl-vues{flex:1}.mn-pl .mn-pl-vues button{flex:1;justify-content:center;padding:0 6px;gap:3px}}
+/* la liste prend la hauteur de ses scènes, pas plus (la carte garde toute la place) */
+@media (min-width:561px){.mn-feuille.mn-large:has(>.mn-corps>.mn-pl:not(.mn-pl-encarte)){bottom:auto;max-height:calc(100% - max(var(--mn-haut,0px) + 4px,8px) - max(var(--mn-bas,0px) + 4px,8px))}}

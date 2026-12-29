@@ -8,7 +8,7 @@ Accès propre à l'atelier des briques (décision du commanditaire, 17/12/2026),
 1. `codex login --device-auth` (en tâche de fond) : affiche un lien et un code à usage unique valable 15 minutes.
 2. Le commanditaire ouvre le lien, se connecte et saisit le code, seulement s'il vient d'être demandé par l'atelier.
 3. `codex login status` doit répondre « Logged in using ChatGPT ».
-4. Fin de série : `codex logout`. À refaire à chaque nouveau conteneur.
+4. Fin de série : `codex logout`, sauf période ouverte par le commanditaire (voir EN-COURS.md). À refaire à chaque nouveau conteneur.
 
 ## Génération
 Dans un dossier isolé du scratchpad (jamais dans le dépôt ni dans le siège), un dossier par série :

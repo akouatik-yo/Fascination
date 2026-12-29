@@ -12,7 +12,7 @@
       { id: 'damier', nom: 'Le damier', groupe: 'Les scènes', indice: 'Des plus, des moins, bien rangés' },
       { id: 'ballet', nom: 'Le ballet', groupe: 'Voyages', indice: 'Les aimants dansent seuls' },
       { id: 'lumiere', nom: 'Changer d’éclairage', groupe: 'Voyages', indice: 'Le labo n’est pas toujours la nuit' },
-      { id: 'camera', nom: 'Faire le tour', groupe: 'Voyages', indice: 'L’œil du haut' },
+      { id: 'camera', nom: 'Faire le tour', groupe: 'Voyages', indice: 'Tourne autour de la coupelle' },
       { id: 'apaiser', nom: 'Le calme revenu', groupe: 'Gestes', indice: 'Un bouton pour la paix' }
     ],
     medailles: [
@@ -20,10 +20,10 @@
       { id: 'six', nom: 'Collection d’épingles', texte: 'Six aimants plantés. Le liquide ne sait plus où regarder.', secret: true }
     ],
     suivre(S) {
-      const SCENES = { 'Dipôle + / −': 'dipole', 'Forêt de pointes': 'foret', 'Hérisson géant': 'herisson', 'Damier + / −': 'damier' };
-      S.touche('.chip', (el) => { const id = SCENES[el.textContent]; if (id) { S.vu(id); if (id === 'herisson') S.medaille('cactus'); } });
-      S.touche('[data-light]', () => S.vu('lumiere'));
-      S.touche('#btnCalm', () => S.vu('apaiser'));
+      const SCENES = ['dipole', 'foret', 'herisson', 'damier'];
+      S.touche('[data-mn^="plan:ferrofluide/"]', (el) => { const id = el.dataset.mn.split('/')[1]; if (SCENES.includes(id)) { S.vu(id); if (id === 'herisson') S.medaille('cactus'); } });
+      S.touche('[data-mn^="lumiere:"]', () => S.vu('lumiere'));
+      S.touche('[data-mn="apaiser"]', () => S.vu('apaiser'));
       const toile = document.querySelector('canvas');
       if (toile) toile.addEventListener('pointerdown', () => { if (typeof P !== 'undefined' && !P.camera) S.vu('aimant'); }, { passive: true });
       let ballet = 0;
@@ -31,8 +31,7 @@
         /* « P » et « pinned » sont les constantes globales de la page */
         if (typeof P === 'undefined') return;
         if (P.camera) S.vu('camera');
-        const b = document.querySelector('#modeBallet');
-        ballet = b && b.classList.contains('active') ? ballet + 1 : 0; if (ballet >= 3) S.vu('ballet');
+        ballet = P.mode === 'ballet' ? ballet + 1 : 0; if (ballet >= 3) S.vu('ballet');
       });
       S.chaque(800, () => {
         if (typeof pinned === 'undefined') return;

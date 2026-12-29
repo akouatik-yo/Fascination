@@ -26,3 +26,19 @@ Paysage de téléphone (hauteur ≤ 480) : commandes en colonne à droite, camé
 
 ## Fluidité (28/12)
 Lissage à plusieurs échantillons remplacé par des bords adoucis en une passe (FXAA maison, cible 1 échantillon), flou des panneaux remplacé par un fond plus opaque. Aspect comparé avant/après en rendu logiciel ; rien de mesuré sur tablette depuis.
+
+## Menus communs (29/12)
+L'ancienne interface (titre, pastille d'état, boutons du haut, panneau à onglets, aide) est retirée ; `fe-menu.js` porte tout. Aucune exception conservée.
+
+| Ancien | Nouveau |
+|---|---|
+| La Table / Le Ballet | bas « Ballet » (bascule) ; chorégraphies : bas « Danses » |
+| Onglet Champ : intensité, distance | Réglages (haut droite) |
+| Onglet Champ : volume, espacement, viscosité ; Qualité | Expert (et « Images » de Général pour la qualité) |
+| Onglet Scènes | Plan |
+| Onglet Lumière ; Inclinaison | Réglages |
+| Voir le champ ; Polarité inverse ; Apaiser ; Retirer les épingles | bas « Champ », « Inverser », « Apaiser », « Retirer » (s'il y a des épingles) |
+| Mode caméra | bas « Aimant » / « Tourner » |
+| Son (deux boutons), Photo, Plein écran, Masquer | rangée du haut (s'ajoutent zoom et recentrer) |
+| Aide « ? » | gauche « Notice » (paragraphe des onglets réécrit) |
+| Effacement après 30 s | celui des deux ronds |

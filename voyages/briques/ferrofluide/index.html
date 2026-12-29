@@ -30,6 +30,9 @@
   ═══════════════════════════════════════════════════════════════════════════
 -->
 <link rel="stylesheet" href="../socle/polices.css">
+<link rel="stylesheet" href="../menu/menu.css">
+<link rel="stylesheet" href="../menu/mn-plan.css">
+<link rel="stylesheet" href="../manette/manette.css">
 <style>
   :root{
     --bg:#060708; --panel:rgba(13,15,18,.85); --panel-border:rgba(255,255,255,.09);
@@ -47,89 +50,11 @@
   #vignette{position:fixed;inset:0;pointer-events:none;z-index:3;
     background:radial-gradient(ellipse 120% 90% at 50% 42%, transparent 55%, rgba(0,0,0,.42) 100%)}
 
-  /* ── barre supérieure ─────────────────────────────── */
-  #topbar{position:fixed;top:0;left:0;right:0;z-index:10;display:flex;align-items:flex-start;
-    justify-content:space-between;padding:calc(10px + env(safe-area-inset-top,0px)) 14px 0;pointer-events:none;
-    transition:opacity .45s ease, transform .45s ease}
-  #brand{pointer-events:auto}
-  #brand h1{margin:0;font-size:19px;font-weight:600;letter-spacing:.14em;text-transform:uppercase}
-  #brand h1 .thin{font-weight:300;color:var(--dim)}
-  #brand p{margin:3px 0 0;font-size:12px;color:var(--dim);letter-spacing:.05em}
-  #statusPill{display:inline-flex;align-items:center;gap:7px;margin-top:8px;padding:5px 11px;border-radius:99px;
-    background:var(--panel);border:1px solid var(--panel-border);
-    font-size:12px;color:var(--text)}
-  #statusPill .dot{width:7px;height:7px;border-radius:50%;background:var(--accent);
-    box-shadow:0 0 8px var(--accent);animation:pulse 2.6s ease-in-out infinite}
-  @keyframes pulse{0%,100%{opacity:.55}50%{opacity:1}}
-  #topButtons{pointer-events:auto;display:flex;gap:8px}
-  .iconBtn{width:44px;height:44px;border-radius:50%;border:1px solid var(--panel-border);
-    background:var(--panel);
-    color:var(--text);font-size:19px;display:flex;align-items:center;justify-content:center;cursor:pointer}
-  .iconBtn:active{transform:scale(.93)}
-  .iconBtn.active{border-color:var(--accent);color:var(--accent);box-shadow:0 0 0 1px var(--accent) inset}
-
-  /* ── modes ────────────────────────────────────────── */
-  #panelHead{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;justify-content:space-between}
-  #modeBar{display:flex;border-radius:99px;overflow:hidden;border:1px solid var(--panel-border);background:rgba(255,255,255,.03)}
-  #modeBar button{border:0;background:transparent;color:var(--dim);padding:10px 16px;font-size:13.5px;
-    font-family:inherit;cursor:pointer;letter-spacing:.03em;min-height:44px}
-  #tabs{display:flex;gap:4px}
-  #tabs button{border:0;background:transparent;color:var(--dim);padding:10px 12px;font-size:13px;font-family:inherit;
-    cursor:pointer;min-height:44px;border-radius:12px;letter-spacing:.02em}
-  #tabs button.active{color:var(--text);background:rgba(255,255,255,.08)}
-  body.panel-ferme #tabs button.active{background:transparent;color:var(--dim)}
-  .tabPage{display:none!important}
-  #panel .tabPage.on{display:flex!important;margin-top:10px;padding-top:10px;border-top:1px solid rgba(255,255,255,.06)}
-  body.panel-ferme #panel .tabPage.on{display:none!important}
-  body:not([data-mode="ballet"]) #choreoRow.on{display:none!important}
-  body.embarque #btnFull, body.embarque #brand{display:none}   /* dans l'application : la boutique a déjà nommé le module, le bouton retour est en haut à gauche */
-  #modeBar button.active{background:rgba(127,216,255,.16);color:var(--text)}
-  #modeBar button:active{transform:scale(.97)}
-
-  /* ── panneau de contrôle ──────────────────────────── */
-  #panel{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(12px + var(--safe-b));z-index:10;
-    width:min(1060px,calc(100vw - 20px));background:var(--panel);border:1px solid var(--panel-border);
-    border-radius:var(--radius);
-    padding:13px 16px 12px;transition:opacity .45s ease, transform .45s ease;max-height:46vh;overflow-y:auto}
-  .row{display:flex;flex-wrap:wrap;gap:10px 22px;align-items:center}
-  .row + .row{margin-top:11px;padding-top:11px;border-top:1px solid rgba(255,255,255,.06)}
-  .ctl{display:flex;flex-direction:column;gap:4px;min-width:128px;flex:1 1 128px;max-width:210px}
-  .ctl label{font-size:12px;text-transform:uppercase;letter-spacing:.13em;color:var(--dim);
-    display:flex;justify-content:space-between}
-  .ctl label output{color:var(--text);letter-spacing:0;text-transform:none;font-size:12px}
-  input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:30px;background:transparent;cursor:pointer;margin:0}
-  input[type=range]::-webkit-slider-runnable-track{height:4px;border-radius:2px;background:linear-gradient(90deg,var(--accent),rgba(255,255,255,.18))}
-  input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:24px;height:24px;border-radius:50%;
-    background:#fff;border:2px solid rgba(0,0,0,.35);margin-top:-10px;box-shadow:0 2px 8px rgba(0,0,0,.5)}
-  input[type=range]::-moz-range-track{height:4px;border-radius:2px;background:rgba(255,255,255,.2)}
-  input[type=range]::-moz-range-thumb{width:22px;height:22px;border-radius:50%;background:#fff;border:2px solid rgba(0,0,0,.35)}
-  .groupLabel{font-size:12px;text-transform:uppercase;letter-spacing:.13em;color:var(--dim);width:100%;margin-bottom:-3px}
-  .chips{display:flex;flex-wrap:wrap;gap:7px}
-  .chip{border:1px solid var(--panel-border);background:rgba(255,255,255,.04);color:var(--dim);
-    border-radius:99px;padding:9px 14px;font-size:12.5px;font-family:inherit;cursor:pointer;min-height:40px}
-  .chip.active{color:#06121a;background:var(--accent);border-color:var(--accent);font-weight:600}
-  .chip.warn.active{background:var(--danger);border-color:var(--danger)}
-  .chip:active{transform:scale(.96)}
-  .tgl{display:flex;align-items:center;gap:9px;cursor:pointer;user-select:none;min-height:44px;padding:4px 2px}
-  .tgl .sw{width:46px;height:26px;border-radius:99px;background:rgba(255,255,255,.13);position:relative;transition:background .2s;flex:none}
-  .tgl .sw::after{content:"";position:absolute;top:3px;left:3px;width:20px;height:20px;border-radius:50%;background:#fff;transition:left .2s}
-  .tgl.on .sw{background:var(--accent)}
-  .tgl.on .sw::after{left:23px}
-  .tgl span{font-size:13px;color:var(--text)}
-  .smallBtn{border:1px solid var(--panel-border);background:rgba(255,255,255,.05);color:var(--text);
-    border-radius:12px;padding:10px 14px;font-size:12.5px;font-family:inherit;cursor:pointer;min-height:44px}
-  .smallBtn:active{transform:scale(.96)}
-  #showPanel{position:fixed;right:14px;bottom:calc(14px + var(--safe-b));z-index:11;display:none}
-  body.ui-hidden #topbar, body.ui-hidden #panel{opacity:0;pointer-events:none}
-  body.ui-hidden #topbar{transform:translateY(-8px)}
-  body.ui-hidden #panel{transform:translate(-50%,12px)}
-  body.ui-hidden #showPanel{display:flex}
-
   /* ── divers ───────────────────────────────────────── */
-  #hint{position:fixed;left:50%;bottom:calc(150px + var(--safe-b));transform:translateX(-50%);z-index:9;
+  #hint{position:fixed;left:50%;top:calc(14px + var(--mn-haut,0px) + env(safe-area-inset-top,0px));transform:translateX(-50%);z-index:9;
     background:rgba(8,10,12,.8);border:1px solid var(--panel-border);color:var(--text);
     padding:9px 16px;border-radius:99px;font-size:13px;pointer-events:none;opacity:0;transition:opacity .5s;
-    white-space:nowrap;max-width:92vw;text-overflow:ellipsis;overflow:hidden}
+    white-space:nowrap;max-width:calc(100vw - 140px);text-overflow:ellipsis;overflow:hidden}
   #hint.show{opacity:1}
   .pinMarker{position:fixed;top:0;left:0;z-index:5;width:30px;height:30px;margin:-15px 0 0 -15px;border-radius:50%;
     border:1.5px solid rgba(127,216,255,.85);pointer-events:none;display:flex;align-items:center;justify-content:center;
@@ -140,45 +65,9 @@
   .pinMarker.neg{border-color:rgba(255,125,107,.9);color:var(--danger)}
   .pinMarker.neg::before{border-color:rgba(255,125,107,.5)}
 
-  #help{position:fixed;inset:0;z-index:30;display:none;align-items:center;justify-content:center;
-    background:rgba(3,4,5,.86);padding:18px}
-  #help.open{display:flex}
-  #helpCard{background:#101317;border:1px solid var(--panel-border);border-radius:22px;max-width:640px;width:100%;
-    max-height:86vh;overflow-y:auto;padding:26px 28px;line-height:1.55;font-size:14px}
-  #helpCard h2{margin:0 0 4px;font-size:20px;letter-spacing:.06em}
-  #helpCard h3{margin:20px 0 6px;font-size:13px;text-transform:uppercase;letter-spacing:.12em;color:var(--accent)}
-  #helpCard p,#helpCard li{color:#c7cfd8}
-  #helpCard ul{margin:6px 0;padding-left:19px}
-  #helpCard .closeRow{display:flex;justify-content:flex-end;margin-top:18px}
+  #notes h3,.mn-feuille h3{margin:16px 0 6px;font-size:13px;text-transform:uppercase;letter-spacing:.12em;color:#7fd8ff}
   #fatal{position:fixed;inset:0;z-index:50;display:none;align-items:center;justify-content:center;text-align:center;
     background:#0a0c0e;color:var(--text);padding:30px;font-size:15px;line-height:1.6}
-  @media (max-width:420px){ #btnFull{display:none} }
-  @media (max-width:760px){
-    #brand h1{font-size:15px} #brand p{display:none}
-    #panel{max-height:44vh;padding:9px 10px}
-    #panelHead{justify-content:center}
-    #tabs button{padding:10px 9px}
-    #statusPill{display:none}
-    .iconBtn{width:42px;height:42px}
-    #topButtons{gap:6px}
-    .ctl{min-width:44vw}
-    #hint{bottom:auto;top:calc(86px + env(safe-area-inset-top,0px))}
-  }
-  /* téléphone couché : les commandes passent sur le côté droit (replié : une colonne étroite ; ouvert : un tiers de l'écran), la coupelle prend toute la hauteur */
-  @media (max-height:480px) and (orientation:landscape){
-    #panel{left:auto;transform:none;right:calc(8px + env(safe-area-inset-right,0px));bottom:calc(8px + var(--safe-b));
-      width:clamp(264px,33vw,340px);max-height:calc(100vh - 68px - var(--safe-b));padding:8px 10px}
-    body.ui-hidden #panel{transform:translateY(12px)}
-    body.panel-ferme #panel{width:108px;padding:6px}
-    #panelHead{justify-content:center;gap:4px}
-    #modeBar button{padding:8px 11px;font-size:12.5px}
-    #tabs{gap:2px}
-    #tabs button{padding:8px 7px;font-size:12.5px}
-    body.panel-ferme #panelHead,body.panel-ferme #modeBar,body.panel-ferme #tabs{flex-direction:column;flex-wrap:nowrap;align-items:stretch}
-    body.panel-ferme #modeBar{border-radius:16px}
-    .ctl{min-width:100%;max-width:none}
-    #hint{bottom:calc(14px + var(--safe-b));max-width:56vw}
-  }
 </style>
 </head>
 <body data-mode="table">
@@ -187,92 +76,10 @@
 <div id="vignette"></div>
 <div id="markers"></div>
 
-<header id="topbar">
-  <div id="brand">
-    <h1>Le Hérisson <span class="thin">liquide</span></h1>
-    <p>Un liquide noir qui obéit aux aimants</p>
-    <div id="statusPill"><span class="dot"></span><span id="statusText">La Table</span></div>
-  </div>
-  <div id="topButtons">
-    <button class="iconBtn" id="btnSon" title="Son" aria-label="Son" aria-pressed="false"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/><path class="ondes" style="display:none" d="M15.5 9a4 4 0 0 1 0 6M18 6.5a8 8 0 0 1 0 11"/><path class="croix" d="M15.5 9.5l5 5M20.5 9.5l-5 5"/></svg></button>
-    <button class="iconBtn" id="btnPhoto" title="Photographier la flaque (PNG)" aria-label="Photographier la flaque"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.8v3M12 18.2v3M2.8 12h3M18.2 12h3M5.5 5.5l2.1 2.1M16.4 16.4l2.1 2.1M18.5 5.5l-2.1 2.1M7.6 16.4l-2.1 2.1" stroke-linecap="round"/></svg></button>
-    <button class="iconBtn" id="btnCam" title="Mode caméra (orbite / zoom)" aria-label="Mode caméra"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><path d="M4 8h3l2-2.5h6L17 8h3a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><circle cx="12" cy="13" r="3.4"/></svg></button>
-    <button class="iconBtn" id="btnHelp" title="Aide" aria-label="Aide">?</button>
-    <button class="iconBtn" id="btnFull" title="Plein écran" aria-label="Plein écran"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
-    <button class="iconBtn" id="btnHide" title="Masquer l'interface (H)" aria-label="Masquer l'interface">—</button>
-  </div>
-</header>
-
 <div id="hint"></div>
 
-<section id="panel" aria-label="Panneau de contrôle">
-  <div id="panelHead">
-    <nav id="modeBar" aria-label="Mode d'expérience">
-      <button id="modeTable" class="active">La Table</button>
-      <button id="modeBallet">Le Ballet</button>
-    </nav>
-    <div id="tabs" role="tablist">
-      <button data-tab="champ" class="active">Champ</button>
-      <button data-tab="scenes">Scènes</button>
-      <button data-tab="lumiere">Lumière</button>
-      <button data-tab="options">Options</button>
-    </div>
-  </div>
-  <div class="row tabPage" data-page="champ" id="slidersRow">
-    <div class="ctl"><label>Intensité du champ <output id="oIntensity">100 %</output></label>
-      <input type="range" id="sIntensity" min="0" max="160" value="100"></div>
-    <div class="ctl"><label>Distance des aimants <output id="oDepth">moyenne</output></label>
-      <input type="range" id="sDepth" min="0" max="100" value="38"></div>
-    <div class="ctl"><label>Volume de liquide <output id="oVolume">100 %</output></label>
-      <input type="range" id="sVolume" min="55" max="150" value="100"></div>
-    <div class="ctl"><label>Espacement des pointes <output id="oSpacing">moyen</output></label>
-      <input type="range" id="sSpacing" min="0" max="100" value="46"></div>
-    <div class="ctl"><label>Viscosité <output id="oVisc">fluide</output></label>
-      <input type="range" id="sVisc" min="0" max="100" value="42"></div>
-  </div>
-
-  <div class="row tabPage" data-page="scenes" id="sceneRow">
-    <div class="groupLabel">Scènes toutes prêtes</div>
-    <div class="chips" id="sceneChips"></div>
-  </div>
-
-  <div class="row tabPage" data-page="scenes" id="choreoRow">
-    <div class="groupLabel">Chorégraphies du Ballet</div>
-    <div class="chips" id="choreoChips"></div>
-  </div>
-
-  <div class="row tabPage" data-page="lumiere">
-    <div class="groupLabel">Éclairage</div>
-    <div class="chips" id="lightChips">
-      <button class="chip active" data-light="4">Le labo, la nuit</button>
-      <button class="chip" data-light="5">Le labo, au matin</button>
-      <button class="chip" data-light="0">Studio noir</button>
-      <button class="chip" data-light="1">Néon irisé</button>
-      <button class="chip" data-light="2">Atelier doré</button>
-      <button class="chip" data-light="3">Aube polaire</button>
-    </div>
-  </div>
-
-  <div class="row tabPage" data-page="options">
-    <div class="tgl" id="tField"><div class="sw"></div><span>Voir le champ</span></div>
-    <div class="tgl" id="tSound"><div class="sw"></div><span>Son du liquide</span></div>
-    <div class="tgl" id="tPolarity"><div class="sw"></div><span>Polarité inverse</span></div>
-    <div class="tgl" id="tTilt"><div class="sw"></div><span>Inclinaison (capteur)</span></div>
-    <div class="chips" id="qualityChips" title="Qualité graphique">
-      <button class="chip" data-q="eco">Éco</button>
-      <button class="chip active" data-q="auto">Qualité auto</button>
-      <button class="chip" data-q="ultra">Ultra</button>
-    </div>
-    <button class="smallBtn" id="btnCalm">Apaiser la surface</button>
-    <button class="smallBtn" id="btnUnpin">Retirer les épingles</button>
-  </div>
-</section>
-
-<button class="iconBtn" id="showPanel" title="Afficher l'interface" aria-label="Afficher l'interface">☰</button>
-
-<div id="help" role="dialog" aria-modal="true" aria-label="Aide">
-  <div id="helpCard">
-    <h2>Le Hérisson liquide</h2>
+<!-- le texte de la feuille « Notice » (fe-menu.js le sort d'ici) -->
+<div id="notes" hidden>
     <p>Une flaque de ferrofluide (une huile chargée de grains de magnétite si fins
        qu'ils restent en suspension) dort dans une coupelle, sur l'établi du labo caché
        de la boutique. Tes doigts déplacent des aimants invisibles sous la coupelle :
@@ -290,14 +97,11 @@
     <p>Huit chorégraphies d'aimants s'enchaînent : Respiration, Floraison, Cathédrale,
        Créature, Onde voyageuse, Mandala, Spirale d'or et Pluie de pointes.
        Touche la nappe pour improviser ; quand tu lâches, le spectacle reprend.</p>
-    <h3>Les onglets</h3>
+    <h3>Les commandes</h3>
     <ul>
-      <li><strong>Champ</strong> : la force des aimants, leur distance, la quantité de liquide, l'écart entre les pointes, l'épaisseur de l'huile.</li>
-      <li><strong>Scènes</strong> : des réglages tout prêts, en un geste.</li>
-      <li><strong>Lumière</strong> : le labo la nuit ou au matin, ou trois éclairages de studio photo.</li>
-      <li><strong>Options</strong> : voir le champ magnétique, le son, la polarité inverse (les aimants repoussent et creusent des cratères), l'inclinaison de la tablette, la qualité.</li>
-      <li>Touche l'onglet ouvert pour replier le panneau.</li>
-      <li><strong>Caméra</strong> (bouton en haut) : glisse pour tourner autour, pince pour plonger entre les pointes.</li>
+      <li>En bas à gauche : l'aimant ou la caméra (glisse pour tourner, pince pour plonger entre les pointes), la Table ou le Ballet, la polarité inverse (les aimants repoussent et creusent des cratères), le champ magnétique.</li>
+      <li>En haut à droite : le plan des scènes, et les réglages (force et distance des aimants, lumière, inclinaison de la tablette).</li>
+      <li><strong>Expert</strong> : quantité de liquide, écart entre les pointes, épaisseur de l'huile, qualité.</li>
     </ul>
     <h3>La physique, en deux mots</h3>
     <p>L'aimant attire le liquide, qui se soulève en dôme. Au-delà d'un champ critique,
@@ -308,8 +112,6 @@
     <h3>Crédits</h3>
     <p>Module né de duels sur arena.ai, repris et enrichi par l'atelier de Voyages. Décor (labo de nuit, labo au matin, plateau de l'établi) généré par IA.
        Références scientifiques : Cowley et Rosensweig (1967) ; Rosensweig, <em>Ferrohydrodynamics</em> (1985).</p>
-    <div class="closeRow"><button class="smallBtn" id="btnCloseHelp">Fermer</button></div>
-  </div>
 </div>
 
 <div id="fatal"><div><strong>Ton appareil ne peut pas afficher le Hérisson liquide.</strong><br>
@@ -320,6 +122,12 @@ Essaie un navigateur récent (Chrome, Edge ou Firefox à jour).</div></div>
 <script src="../socle/veille.js"></script>
 <script src="../socle/retour.js"></script>
 <script src="../socle/exporter.js"></script>
+<script src="../qualite/qualite.js"></script>
+<script src="../menu/mn-icones.js"></script>
+<script src="../menu/menu.js"></script>
+<script src="../menu/mn-plan.js"></script>
+<script src="../menu/plan/ferrofluide.js"></script>
+<script src="../manette/manette.js"></script>
 <script src="../son/sortie.js"></script>
 <script>
 "use strict";
@@ -961,7 +769,8 @@ let hoverMagnet = null;           // souris sans clic : aimant doux
 let lastUserAction = performance.now();
 let balletTouchUntil = 0;         // reprise différée du ballet après toucher
 
-function sliderDepth(){ return lerp(0.16,0.62, $("#sDepth").value/100 ); }
+let distAimants = 38;               // 0 (proches) à 100 (lointains)
+function sliderDepth(){ return lerp(0.16,0.62, distAimants/100 ); }
 
 const CHOREOS = [
  { id:"resp",  name:"Respiration", fn(t){ const b=0.5+0.5*Math.sin(t*0.55);
@@ -1101,88 +910,51 @@ const Sound = {
 let hintTimer=null;
 function showHint(msg,ms=2600){ const h=$("#hint"); h.textContent=msg; h.classList.add("show");
   clearTimeout(hintTimer); hintTimer=setTimeout(()=>h.classList.remove("show"),ms); }
-function updateStatus(){
-  const s=$("#statusText");
-  s.textContent = P.mode==="ballet"
-    ? "Ballet — "+(P.choreo==="auto"?"Auto · "+CHOREOS[choreoIndex].name:CHOREOS.find(c=>c.id===P.choreo)?.name||"")
-    : "La Table"+(pinned.length? " · "+pinned.length+" épingle"+(pinned.length>1?"s":""):"");
-}
-function bindSlider(id,out,fmt,apply){
-  const el=$(id);
-  const upd=()=>{ $(out).textContent=fmt(+el.value); apply(+el.value); };
-  el.addEventListener("input",upd); upd();
-}
-bindSlider("#sIntensity","#oIntensity",v=>v+" %",v=>P.intensity=v/100);
-bindSlider("#sDepth","#oDepth",v=>v<33?"proche":v<66?"moyenne":"lointaine",()=>{});
-bindSlider("#sVolume","#oVolume",v=>v+" %",v=>P.volume=v/100);
-bindSlider("#sSpacing","#oSpacing",v=>v<33?"fin":v<66?"moyen":"large",
-  v=>P.spacing=lerp(0.085,0.21,v/100));
-bindSlider("#sVisc","#oVisc",v=>v<33?"très fluide":v<66?"fluide":"épais",v=>P.viscosity=v/100);
-
-/* — Onglets du panneau : un seul ouvert ; toucher l'onglet ouvert replie le panneau — */
-const EMBARQUE = (()=>{ try{ return window.top!==window; }catch(e){ return true; } })();
-if(EMBARQUE) document.body.classList.add("embarque");
-function ouvrirOnglet(nom){
-  const deja = document.querySelector('#tabs button.active')?.dataset.tab===nom && !document.body.classList.contains("panel-ferme");
-  document.querySelectorAll('#tabs button').forEach(b=>b.classList.toggle("active",b.dataset.tab===nom));
-  document.querySelectorAll('.tabPage').forEach(pg=>pg.classList.toggle("on",pg.dataset.page===nom));
-  document.body.classList.toggle("panel-ferme", deja);
-}
-$("#tabs").addEventListener("click",e=>{ const b=e.target.closest("[data-tab]"); if(b) ouvrirOnglet(b.dataset.tab); });
-ouvrirOnglet("champ");
-if(innerWidth<760 || innerHeight>innerWidth) document.body.classList.add("panel-ferme");
+function updateStatus(){ if(window.FE_MENU) FE_MENU.rafraichir(); }
+/* les grandeurs des curseurs (échelle des anciens curseurs, lue et écrite par fe-menu.js) */
+const CURSEURS={ intensite:100, distance:38, volume:100, espacement:46, viscosite:42 };
+function regler(id,v){ CURSEURS[id]=v;
+  if(id==="intensite") P.intensity=v/100;
+  else if(id==="distance") distAimants=v;
+  else if(id==="volume") P.volume=v/100;
+  else if(id==="espacement") P.spacing=lerp(0.085,0.21,v/100);
+  else P.viscosity=v/100; }
+for(const k in CURSEURS) regler(k,CURSEURS[k]);
 function setMode(m){ P.mode=m; document.body.dataset.mode=m;
-  $("#modeTable").classList.toggle("active",m==="table");
-  $("#modeBallet").classList.toggle("active",m==="ballet");
   if(m==="ballet"){ choreoStart=performance.now()/1000;
     if(P.choreo!=="auto"){ choreoIndex=CHOREOS.findIndex(c=>c.id===P.choreo); }
     showHint("Le Ballet commence : touche pour improviser"); }
   lastUserAction=performance.now(); updateStatus(); }
-$("#modeTable").onclick=()=>setMode("table");
-$("#modeBallet").onclick=()=>setMode("ballet");
-
-const choreoChips=$("#choreoChips");
-function addChip(label,id){ const b=document.createElement("button"); b.className="chip"+(P.choreo===id?" active":"");
-  b.textContent=label; b.onclick=()=>{ P.choreo=id;
-    choreoChips.querySelectorAll(".chip").forEach(c=>c.classList.remove("active")); b.classList.add("active");
-    if(id!=="auto"){ choreoIndex=CHOREOS.findIndex(c=>c.id===id); }
-    choreoStart=performance.now()/1000; setMode("ballet"); };
-  choreoChips.appendChild(b); }
-addChip("✦ Auto (enchaînement)","auto");
-for(const c of CHOREOS) addChip(c.name,c.id);
+function choisirChoreo(id){ P.choreo=id;
+  if(id!=="auto"){ choreoIndex=CHOREOS.findIndex(c=>c.id===id); }
+  choreoStart=performance.now()/1000; setMode("ballet"); }
 
 /* — Scènes de laboratoire : configurations toutes faites — */
-function setSlider(id,v){ const el=$(id); el.value=v; el.dispatchEvent(new Event("input")); }
 const SCENES=[
  ["Mer calme", ()=>{ setMode("table"); pinned.length=0; syncPinMarkers();
-   setSlider("#sIntensity",65); setSlider("#sDepth",72); setSlider("#sVisc",62); resetFluid(); }],
+   regler("intensite",65); regler("distance",72); regler("viscosite",62); resetFluid(); }],
  ["Première pointe", ()=>{ setMode("table"); pinned.length=0; pinned.push({x:0.05,z:-0.02,polarity:1}); syncPinMarkers();
-   setSlider("#sIntensity",95); setSlider("#sDepth",35); setSlider("#sSpacing",46); updateStatus(); }],
+   regler("intensite",95); regler("distance",35); regler("espacement",46); updateStatus(); }],
  ["Forêt de pointes", ()=>{ setMode("table"); pinned.length=0;
    for(const [x,z] of [[0,0],[-0.38,-0.28],[0.38,-0.28],[-0.38,0.30],[0.38,0.30]]) pinned.push({x,z,polarity:1});
-   syncPinMarkers(); setSlider("#sIntensity",135); setSlider("#sDepth",24); setSlider("#sSpacing",28); setSlider("#sVolume",112); updateStatus(); }],
+   syncPinMarkers(); regler("intensite",135); regler("distance",24); regler("espacement",28); regler("volume",112); updateStatus(); }],
  ["Dipôle + / −", ()=>{ setMode("table"); pinned.length=0;
    pinned.push({x:-0.42,z:0,polarity:1},{x:0.42,z:0,polarity:-1}); syncPinMarkers();
-   setSlider("#sIntensity",120); if(!P.showField) $("#tField").click(); updateStatus(); }],
+   regler("intensite",120); P.showField=true; updateStatus(); }],
  ["Couronne", ()=>{ setMode("table"); pinned.length=0;
    for(const m of ringMagnets(7,0.55,0.3,1,0)) pinned.push({x:m.x,z:m.z,polarity:1});
-   syncPinMarkers(); setSlider("#sIntensity",118); setSlider("#sDepth",22); setSlider("#sSpacing",30); updateStatus(); }],
+   syncPinMarkers(); regler("intensite",118); regler("distance",22); regler("espacement",30); updateStatus(); }],
  ["Hérisson géant", ()=>{ setMode("table"); pinned.length=0; pinned.push({x:0,z:0,polarity:1}); syncPinMarkers();
-   setSlider("#sIntensity",160); setSlider("#sDepth",96); setSlider("#sSpacing",62); setSlider("#sVolume",128); updateStatus(); }],
+   regler("intensite",160); regler("distance",96); regler("espacement",62); regler("volume",128); updateStatus(); }],
  ["Damier + / −", ()=>{ setMode("table"); pinned.length=0;
    for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++) pinned.push({x:i*0.46,z:j*0.46,polarity:(i+j)%2===0?1:-1});
-   syncPinMarkers(); setSlider("#sIntensity",130); setSlider("#sDepth",26); setSlider("#sSpacing",34); updateStatus(); }],
+   syncPinMarkers(); regler("intensite",130); regler("distance",26); regler("espacement",34); updateStatus(); }],
  ["Tempête (ballet)", ()=>{ P.choreo="cath";
-   choreoChips.querySelectorAll(".chip").forEach(c=>c.classList.toggle("active",c.textContent==="Cathédrale"));
-   setSlider("#sIntensity",150); setMode("ballet"); }],
+   regler("intensite",150); setMode("ballet"); }],
 ];
-const sceneChips=$("#sceneChips");
-for(const [label,fn] of SCENES){ const b=document.createElement("button"); b.className="chip"; b.textContent=label;
-  b.onclick=()=>{ fn(); showHint("Scène : "+label); }; sceneChips.appendChild(b); }
-
-/* — Photo : capture PNG du rendu courant — */
-let capturePending=false;
-$("#btnPhoto").onclick=()=>{ capturePending=true; };
+/* — Photo : capture PNG du rendu courant, prise à la fin de l'image suivante — */
+let capturePending=null;
+function photographier(){ return new Promise(ok=>{ capturePending=ok; }); }
 
 /* — Inclinaison par le capteur de la tablette — */
 const tiltVec={x:0,z:0}; let tiltSeen=false;
@@ -1190,60 +962,37 @@ function onTilt(e){ if(e.beta==null && e.gamma==null) return; tiltSeen=true;
   let gx=clamp((e.gamma||0)/28,-1,1), gz=clamp(((e.beta||0)-32)/28,-1,1);
   if(innerWidth>innerHeight){ const t=gx; gx=clamp(((e.beta||0)-32)/28,-1,1); gz=-t; }
   tiltVec.x=gx; tiltVec.z=gz; }
-bindToggle("#tTilt",false,async on=>{
+let inclinaison=false;
+async function incliner(on){ inclinaison=on;
   if(on){
     if(window.DeviceOrientationEvent && typeof DeviceOrientationEvent.requestPermission==="function"){
       try{ await DeviceOrientationEvent.requestPermission(); }catch(err){} }
     addEventListener("deviceorientation",onTilt); tiltSeen=false;
     setTimeout(()=>showHint(tiltSeen?"Incline la tablette : le liquide cherche le bas de la pente":"Pas de capteur d'inclinaison ici"),1300);
   } else { removeEventListener("deviceorientation",onTilt); tiltVec.x=0; tiltVec.z=0; }
-});
+}
 
 /* — Qualité graphique — */
 let qualityMode="auto";
-$("#qualityChips").addEventListener("click",e=>{ const b=e.target.closest("[data-q]"); if(!b) return;
-  qualityMode=b.dataset.q;
-  $("#qualityChips").querySelectorAll(".chip").forEach(c=>c.classList.toggle("active",c===b));
-  if(qualityMode==="eco") perfScale=0.55; else perfScale=1;
-  resize(); showHint("Qualité : "+b.textContent); });
+function choisirQualite(q){ qualityMode=q; perfScale = q==="eco"?0.55:1; resize(); }
 
-$("#lightChips").addEventListener("click",e=>{ const b=e.target.closest("[data-light]"); if(!b)return;
-  P.preset=+b.dataset.light;
-  $("#lightChips").querySelectorAll(".chip").forEach(c=>c.classList.toggle("active",c===b)); });
-
-function bindToggle(id,initial,fn){ const el=$(id); el.classList.toggle("on",initial);
-  el.addEventListener("click",()=>{ const on=!el.classList.contains("on");
-    el.classList.toggle("on",on); fn(on); }); }
-bindToggle("#tField",false,on=>{P.showField=on; showHint(on?"Champ magnétique visible":"Champ masqué");});
-bindToggle("#tSound",false,on=>{P.sound=on; Sound.toggle(on); majSon(on);});
-function majSon(on){ const b=$("#btnSon"); b.setAttribute("aria-pressed",on); b.style.color=on?"#ffd9a0":""; b.style.borderColor=on?"#ffd9a0":"";
-  b.querySelector(".ondes").style.display=on?"":"none"; b.querySelector(".croix").style.display=on?"none":""; }
-$("#btnSon").onclick=()=>{ $("#tSound").click(); showHint(P.sound?"Son activé":"Son coupé"); };
-bindToggle("#tPolarity",false,on=>{P.polarity=on?-1:1;
-  showHint(on?"Polarité inverse : le liquide fuit tes doigts":"Les aimants attirent de nouveau");});
-
-$("#btnCalm").onclick=()=>{ resetFluid(); showHint("Surface apaisée"); };
-$("#btnUnpin").onclick=()=>{ pinned.length=0; syncPinMarkers(); updateStatus(); };
-$("#btnHide").onclick=()=>document.body.classList.add("ui-hidden");
-$("#showPanel").onclick=()=>document.body.classList.remove("ui-hidden");
-$("#btnFull").onclick=()=>{ const el=document.documentElement;
-  if(document.fullscreenElement) document.exitFullscreen().catch(()=>{});
-  else if(el.requestFullscreen) el.requestFullscreen().catch(()=>showHint("Plein écran refusé par le navigateur")); };
-$("#btnHelp").onclick=()=>$("#help").classList.add("open");
-$("#btnCloseHelp").onclick=()=>$("#help").classList.remove("open");
-$("#help").addEventListener("click",e=>{ if(e.target.id==="help") $("#help").classList.remove("open"); });
-const btnCam=$("#btnCam");
-function setCameraMode(on){ P.camera=on; if(on) P.cameraUsed=true; if(on) hoverMagnet=null; btnCam.classList.toggle("active",on);
+function eclairer(n){ P.preset=n; }
+function voirChamp(on){ P.showField=on; showHint(on?"Champ magnétique visible":"Champ masqué"); }
+function mettreSon(on){ P.sound=on; Sound.toggle(on); }
+function inverser(on){ P.polarity=on?-1:1;
+  showHint(on?"Polarité inverse : le liquide fuit tes doigts":"Les aimants attirent de nouveau"); }
+function apaiser(){ resetFluid(); showHint("Surface apaisée"); }
+function retirerEpingles(){ pinned.length=0; syncPinMarkers(); updateStatus(); }
+function setCameraMode(on){ P.camera=on; if(on) P.cameraUsed=true; if(on) hoverMagnet=null;
   canvas.style.cursor=on?"grab":"crosshair";
-  if(on) showHint("Caméra : glisse pour tourner, pince pour zoomer"); }
-btnCam.onclick=()=>setCameraMode(!P.camera);
+  if(on) showHint("Caméra : glisse pour tourner, pince pour zoomer"); updateStatus(); }
 
 addEventListener("keydown",e=>{
-  if(e.key==="h"||e.key==="H") document.body.classList.toggle("ui-hidden");
-  else if(e.key==="t"||e.key==="T") setMode("table");
+  if(MENU.dansMenu(e.target)) return;
+  if(e.key==="t"||e.key==="T") setMode("table");
   else if(e.key==="b"||e.key==="B") setMode("ballet");
   else if(e.key==="c"||e.key==="C") setCameraMode(!P.camera);
-  else if(e.key==="f"||e.key==="F") $("#tField").click();
+  else if(e.key==="f"||e.key==="F") voirChamp(!P.showField);
   else if(e.key==="r"||e.key==="R") resetFluid();
 });
 
@@ -1475,13 +1224,8 @@ function frame(){
   gl.uniform2f(aaProg.u.u_px,1/cible.w,1/cible.h);
   gl.drawArrays(gl.TRIANGLES,0,3);
 
-  if(capturePending){ capturePending=false;
-    canvas.toBlob(b=>{ if(!b) return;
-      const nom="herisson-liquide-"+new Date().toISOString().slice(0,19).replace(/[:T]/g,"-")+".png";
-      if(window.SOCLE&&SOCLE.exporter){ SOCLE.exporter(b,nom,"image/png").then(()=>showHint("Photo enregistrée")); return; }
-      const a=document.createElement("a"); a.href=URL.createObjectURL(b); a.download=nom;
-      a.click(); setTimeout(()=>URL.revokeObjectURL(a.href),5000);
-      showHint("Photo enregistrée dans tes téléchargements"); },"image/png"); }
+  if(capturePending){ const rendre=capturePending; capturePending=null;
+    canvas.toBlob(rendre,"image/png"); }
 
   updatePinMarkers();
 
@@ -1504,13 +1248,6 @@ function frame(){
 /* — socle commun : écran gardé allumé, retour, contexte WebGL — */
 if(window.SOCLE){
   SOCLE.veille.garder();
-  /* l'interface s'efface au bout de 30 s sans geste (panneau replié, aide fermée) ; un toucher la ramène */
-  SOCLE.effacer({ cible:document.body, classe:"ui-hidden", delai:30, garder:()=>$("#help").classList.contains("open")||!document.body.classList.contains("panel-ferme") });
-  SOCLE.retour.ajouter(()=>{
-    const aide=$("#help"); if(aide.classList.contains("open")){ aide.classList.remove("open"); return true; }
-    if(document.body.classList.contains("ui-hidden")){ document.body.classList.remove("ui-hidden"); return true; }
-    if(!document.body.classList.contains("panel-ferme")){ document.body.classList.add("panel-ferme"); return true; }
-    return false; });
   /* tout vit dans un seul script : au retour du contexte, on repart d'une page neuve plutôt que de refaire chaque ressource */
   SOCLE.gardeGL(canvas,{ perdu(){}, restaure(){ location.reload(); } });
 }
@@ -1519,5 +1256,6 @@ requestAnimationFrame(frame);
 setTimeout(()=>showHint("Touche la flaque : tes doigts sont des aimants",4200),700);
 updateStatus();
 </script>
+<script src="fe-menu.js"></script>
 </body>
 </html>

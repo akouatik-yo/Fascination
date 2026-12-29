@@ -1,25 +1,31 @@
 <!doctype html><html lang="fr"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>ÉGIDE • Théâtre de la foudre</title>
+<link rel="stylesheet" href="../menu/menu.css"><link rel="stylesheet" href="../menu/mn-plan.css"><link rel="stylesheet" href="../manette/manette.css">
 <style>
-*{box-sizing:border-box;-webkit-tap-highlight-color:transparent;user-select:none}body{margin:0;color:#f6f5ff;font:15px system-ui;background:#020208;overflow:hidden}canvas,iframe,#back,#vignette{position:fixed;inset:0;width:100%;height:100%;touch-action:none;border:none}#back{background-position:center;background-repeat:no-repeat;background-size:100% 100%}#vignette{background:linear-gradient(#05061480,transparent 19%,transparent 76%,#040414bc);pointer-events:none}button,select{cursor:pointer;color:inherit;font:inherit;border:1px solid #bbbfff35;background:#080c1fd9;border-radius:26px;padding:11px 16px;touch-action:manipulation}button:hover,select:hover,button.sel{border-color:#95dcff;background:#183754}button:active{transform:scale(.97)}button:focus-visible{outline:2px solid #feb877}header,#ctrl,#foot{position:fixed;display:flex;align-items:center;gap:7px;transition:opacity .45s}header{left:16px;top:max(env(safe-area-inset-top),14px);z-index:5}#home{font:600 16px Georgia;letter-spacing:.18em;padding:12px 16px;display:flex;gap:10px;align-items:center}#home svg{width:20px;fill:none;stroke:#8be7ff;stroke-width:1.55}#ctrl{top:14px;right:16px;z-index:3}#ctrl button{font-size:14px;min-width:44px;height:44px;padding:0 12px}#foot{inset:auto 0 max(16px,env(safe-area-inset-bottom));flex-direction:column;pointer-events:none}#foot>*{pointer-events:auto}
-#controls{display:flex;justify-content:center;align-items:center;gap:6px;flex-wrap:wrap;max-width:96vw}#controls button,#controls select{font-size:14px;padding:10px 15px}#controls label{display:flex;gap:8px;align-items:center;padding:11px 16px;border:1px solid #ffffff30;background:#070a18d9;border-radius:30px;font-size:13px}input{width:100px;accent-color:#85daff}#note{font-size:14px;text-shadow:0 1px 5px #000;background:#0306159c;border-radius:16px;padding:6px 13px;text-align:center;max-width:94vw;pointer-events:none}#note:empty{display:none}#title{letter-spacing:.09em;text-shadow:0 2px 6px black;font-size:13px;font-weight:600;max-width:32vw}
-#menu{position:fixed;inset:0;z-index:9;background:radial-gradient(ellipse at 86% 0,#30205593,transparent 57%),#060918f7;overflow:auto;overscroll-behavior:contain;touch-action:pan-y}main{max-width:1190px;margin:auto;padding:26px 4vw 50px}h1{font:normal clamp(28px,4vw,48px) Georgia;letter-spacing:-.03em;margin:12px 0 20px}small,.kicker{color:#92dcff;font:600 11px system-ui;letter-spacing:.17em;text-transform:uppercase}#close{float:right;font-size:22px;padding:6px 14px}nav{display:flex;gap:6px;flex-wrap:wrap;margin:15px 0 20px}nav button{font-size:14px}#grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(224px,100%),1fr));gap:15px}#grid button{border-radius:16px;overflow:hidden;padding:0 0 15px;text-align:left;background:#10152c;display:flex;flex-direction:column}#grid img{height:clamp(112px,17vh,180px);width:100%;object-fit:cover}#grid strong{font:22px Georgia;margin:13px 15px 5px}#grid span{font-size:13px;color:#bfd0e8;margin:0 15px;line-height:1.45}p{color:#a7b5cf;line-height:1.6;font-size:14px}a{color:#99e4ff}details{margin-top:20px}summary{cursor:pointer}#load{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);pointer-events:none;z-index:4}
-[hidden]{display:none!important}.idle #ctrl,.idle #foot,.idle #title,.idle #vignette{opacity:0;pointer-events:none}.idle #foot *{pointer-events:none}.idle header{opacity:.24}.old #foot,.old #vignette,.old #ctrl,.old canvas{display:none}.old header{top:10px;left:10px}.old #title{font-size:12px}.old #home{padding:10px 13px}
-@media(max-width:750px){#title{display:none}header{left:8px}#home{padding:10px;font-size:13px}#ctrl{right:7px;gap:4px}#ctrl button{font-size:12px;min-width:38px;padding:0 9px;height:40px}#note{font-size:12px}#controls button,#controls select{font-size:12px;padding:10px}nav button{font-size:12px;padding:9px 10px}#grid{grid-template-columns:1fr 1fr;gap:9px}#grid strong{font-size:17px;margin:9px}#grid span{font-size:12px;margin:0 9px}#grid img{height:100px}#foot{bottom:8px}.old #home{font-size:12px;letter-spacing:.07em}}
-body.valley #title{display:none}#title{padding-left:6px}
-@media(min-width:900px){#grid{grid-template-columns:repeat(4,1fr)}}
-@media(max-width:580px){#ctrl button{padding:0 6px;font-size:11px;min-width:34px}#ctrl{gap:3px}#controls{gap:4px}#controls button{padding:9px 10px}#controls label{padding:7px 12px}#controls input{width:78px}#home{font-size:12px;padding:8px;gap:4px}}
-@media(max-height:460px){#note{display:none}#controls button{font-size:12px;padding:8px}#foot{bottom:6px}}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent;user-select:none}body{margin:0;color:#f6f5ff;font:15px system-ui;background:#020208;overflow:hidden}canvas,iframe,#back,#vignette{position:fixed;inset:0;width:100%;height:100%;touch-action:none;border:none}#back{background-position:center;background-repeat:no-repeat;background-size:100% 100%}#vignette{background:linear-gradient(#05061480,transparent 19%,transparent 76%,#040414bc);pointer-events:none}button,select{cursor:pointer;color:inherit;font:inherit;border:1px solid #bbbfff35;background:#080c1fd9;border-radius:26px;padding:11px 16px;touch-action:manipulation}button:hover,select:hover,button.sel{border-color:#95dcff;background:#183754}button:active{transform:scale(.97)}button:focus-visible{outline:2px solid #feb877}input{width:100px;accent-color:#85daff}#note{font-size:14px;text-shadow:0 1px 5px #000;background:#0306159c;border-radius:16px;padding:6px 13px;text-align:center;max-width:94vw;pointer-events:none}#note:empty{display:none}p{color:#a7b5cf;line-height:1.6;font-size:14px}a{color:#99e4ff}#load{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);pointer-events:none;z-index:4}[hidden]{display:none!important}.idle #vignette{opacity:0;pointer-events:none}.old #vignette,.old canvas{display:none}@media(max-width:750px){#note{font-size:12px}}
+@media(max-height:460px){#note{display:none}}
+
+
+#note{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(var(--mn-bas,0px) + 14px + env(safe-area-inset-bottom,0px));z-index:3;pointer-events:none;transition:opacity .45s}
+.idle #note{opacity:0}.old #note{display:none}
+.eg-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:9px}.eg-grid button{border-radius:14px;overflow:hidden;padding:0 0 9px;text-align:left;background:#10152c;display:flex;flex-direction:column}
+.eg-grid img{height:84px;width:100%;object-fit:cover}.eg-grid strong{font:15px Georgia;margin:8px 9px 3px}.eg-grid span{font-size:12px;color:#bfd0e8;margin:0 9px;line-height:1.35}
 </style>
 <body><div id="back"></div><canvas id="view"></canvas><div id="vignette"></div>
-<header><button id="home" aria-label="Ouvrir les salles"><svg viewBox="0 0 22 22"><path d="M1 4h12M1 11h7M1 18h6M16 1l-6 11h5l-4 9 10-13h-6z"/></svg>ÉGIDE</button><span id="title"></span></header>
-<div id="ctrl"><button id="snd">Son ○</button><button id="light">Éclat 60%</button><button id="pause" aria-label="Lecture ou pause">Ⅱ</button><button id="fs" aria-label="Plein écran">⛶</button></div>
-<div id="foot"><div id="note"></div><div id="controls"></div></div><div id="load"></div>
-<section id="menu" hidden><main><button id="close" aria-label="Retour">×</button><div class="kicker">ÉGIDE &nbsp; / &nbsp; Théâtre de la foudre</div><h1>Choisis ton terrain de jeu</h1><nav id="tabs"></nav><div id="grid"></div>
-<p id="desc"></p><p>Éclats lumineux et sons brusques. La plupart des salles proposent une atténuation des éclats. Touche ÉGIDE pour revenir ici. Dans les créations Arena, touche la scène pour éveiller le son.</p>
+<div id="note"></div><div id="load"></div>
+<!-- les textes de la feuille « Notice » (eg-menu.js les sort d'ici) -->
+<div id="notes" hidden>
+<p>Éclats lumineux et sons brusques. La plupart des salles proposent une atténuation des éclats. Les salles sont au plan, en haut à droite. Dans les créations Arena, touche la scène pour éveiller le son.</p>
 <details><summary>Gestes, conception et crédits</summary><p>Glisse ou touche avec plusieurs doigts. Les commandes des nouvelles scènes s’effacent au repos. Touche l’écran pour les retrouver. En portrait, le laboratoire garde ses proportions et les cibles se répartissent sur deux rangées. Le paysage offre le champ le plus large.</p>
 <p>Sept archives, onze programmes distincts. Les variantes conservent leurs propres réglages et leurs crédits, accessibles via ⓘ ou dans le code intégré. Un seul moteur de scène fonctionne à la fois. Les spectacles historiques utilisent WebGL, sauf le premier croquis et la vallée en Canvas. Le laboratoire, le globe, la fête foraine et l’iris utilisent Canvas 2D et Web Audio.</p>
 <p>Nouveaux décors et jouets créés avec OpenAI ImageGen. Décharges par subdivision, projection sphérique, particules, balistique et synthèse sonore originales. Références étudiées pour le mouvement et les contraintes, sans import de code externe, <a href="https://github.com/subprotocol/verlet-js" target="_blank" rel="noopener">Verlet.js</a> et <a href="https://mandykoh.github.io/parti/reference/" target="_blank" rel="noopener">Parti</a>. Les anciens moteurs citent notamment psrdnoise, webgl-noise, Mulberry32, One Euro Filter, CIE XYZ, ACES, les palettes d’Inigo Quilez et les travaux de Tanner Helland.</p>
-<p>Le laboratoire illustre qualitativement des phénomènes électriques. Le champ est celui de deux charges ponctuelles idéales, les arcs et couleurs sont interprétés. Les tracés et les sons ne constituent ni mesures ni prévisions physiques.</p></details></main></section>
+<p>Le laboratoire illustre qualitativement des phénomènes électriques. Le champ est celui de deux charges ponctuelles idéales, les arcs et couleurs sont interprétés. Les tracés et les sons ne constituent ni mesures ni prévisions physiques.</p></details></div>
+<script src="../socle/retour.js"></script>
+<script src="../socle/exporter.js"></script>
+<script src="../menu/mn-icones.js"></script>
+<script src="../menu/menu.js"></script>
+<script src="../menu/mn-plan.js"></script>
+<script src="../menu/plan/egide.js"></script>
+<script src="../manette/manette.js"></script>
 <script>
 'use strict'
 const $=s=>document.getElementById(s),cv=$('view'),g=cv.getContext('2d'),R=Math.random,pi=Math.PI,tau=2*pi,{sin,cos,hypot,min,max,abs,exp,sqrt}=Math,cl=(a,l=0,h=1)=>max(l,min(a,h)),rand=(a,b)=>a+(b-a)*R(),pick=a=>a[Math.floor(R()*a.length)]
@@ -73,55 +79,25 @@ function size(){
  if(mode==='lab')controls()
 }
 onresize=size
-function menu(i){
- sheet=i;$('menu').hidden=false;$('menu').scrollTop=0;held.clear();wake();if(frame)frame.contentWindow.rest?.(true)
- $('tabs').replaceChildren();$('grid').replaceChildren()
- groups.forEach((v,j)=>{let b=document.createElement('button');b.textContent=v[0];b.className=i===j?'sel':'';b.onclick=()=>menu(j);$('tabs').append(b)})
- $('desc').textContent=groups[i][1]
- for(const [id,n,d] of groups[i].slice(2)){
-  const b=document.createElement('button');b.className=id===mode?'sel':''
-  let pic=thumb[id]||media[id]||thumb['a6-'+id.split('-')[1]]||thumb['a6-3']
-  b.innerHTML='<img alt="" src="'+pic+'"><strong>'+n+'</strong><span>'+d+'</span>'
-  b.onclick=()=>enter(id);$('grid').append(b)
- }
-}
-$('home').onclick=()=>menu(sheet);$('close').onclick=()=>{$('menu').hidden=true;wake();if(frame)frame.contentWindow.rest?.(false)}
 function enter(id){
  if(frame){try{frame.contentWindow.shut?.()}catch{}frame.remove();frame=null}
- const k=++version;mode=id;document.body.classList.toggle('valley',id==='a1-0');const [source,m]=id.split('-');$('menu').hidden=true;wake();$('load').textContent=''
- document.body.classList.toggle('old',!!m);$('title').textContent=groups.flatMap(a=>a.slice(2)).find(x=>x[0]===id)[1]
+ const k=++version;mode=id;depuis=performance.now();muetCadre=false;document.body.classList.toggle('valley',id==='a1-0');const [source,m]=id.split('-');wake();$('load').textContent=''
+ document.body.classList.toggle('old',!!m);const nomSalle=groups.flatMap(a=>a.slice(2)).find(x=>x[0]===id)[1]
  held.clear();t=0;prev=-10;paused=auto=slow=false;blastAt=-5;streak=zap=rumble=phase=autoAt=0;parts=[];hits=[];quality=1;avg=.02;focus=null
  if(humVol)humVol.gain.setTargetAtTime(0,ac.currentTime,.04);if(bus)bus.gain.setTargetAtTime(sound&&!m?.52:0,ac.currentTime,.025)
  $('back').style.backgroundImage=media[id]?'url('+media[id]+')':'radial-gradient(ellipse,#151234,#01020b 76%)'
  if(m){
    $('load').textContent='Ouverture…'
-   frame=document.createElement('iframe');frame.title=$('title').textContent
-   frame.onload=()=>{if(k!==version)return;let d=frame.contentDocument;try{d.querySelector('[data-s="'+m+'"],[data-m="'+m+'"]')?.click();frame.contentWindow.focus()}catch{}$('load').textContent=''}
-   frame.srcdoc=docs[source];document.body.append(frame);return
+   frame=document.createElement('iframe');frame.title=nomSalle
+   frame.onload=()=>{if(k!==version)return;let d=frame.contentDocument;try{const st=d.createElement('style');st.textContent='#bar{right:calc(66px + env(safe-area-inset-right,0px))!important}#synth{width:min(820px,calc(100vw - 144px))!important}';d.head.append(st);d.querySelector('[data-s="'+m+'"],[data-m="'+m+'"]')?.click();frame.contentWindow.focus()}catch{}$('load').textContent=''}
+   frame.srcdoc=docs[source];document.body.append(frame);$('note').textContent='';menuMaj();return
  }
  size();controls()
 }
 function full(){if(document.fullscreenElement)document.exitFullscreen();else document.documentElement.requestFullscreen?.().catch(()=>{})}
-$('fs').onclick=full;window.full=full
-$('light').onclick=()=>{intensity=intensity===.6?.3:intensity===.3?1:.6;controls()}
-$('pause').onclick=()=>{paused=!paused;controls()}
-$('snd').onclick=()=>{sound=!sound;if(sound)audio();if(bus)bus.gain.setTargetAtTime(sound?.52:0,ac.currentTime,.03);controls()}
-function controls(){
- $('pause').textContent=paused?'▶':'Ⅱ';$('snd').textContent=sound?'Son ●':'Son ○';$('light').textContent='Éclat '+Math.round(intensity*100)+'%'
- const c=$('controls');c.replaceChildren()
- function key(n,f,on){const b=document.createElement('button');b.textContent=n;b.className=on?'sel':'';b.onclick=()=>{f();controls();wake()};c.append(b)}
- const nextGas=()=>key('◉  '+gases[gas][0],()=>gas=(gas+1)%gases.length)
- const demo=()=>key(auto?'Arrêter':'Démonstration',()=>{auto=!auto;autoAt=t})
- if(mode==='fun'){['Frappe','Fournaise','Ricochet'].forEach((n,i)=>key(n,()=>style=i,style===i));key('Surcharge',()=>overload());key('↻',reset);demo()}
- if(mode==='ball'){nextGas();key('Éruption',()=>{zap=1;boom(.6)});demo()}
- if(mode==='iris'){nextGas();key('Pétales  '+[6,9,12,16][shape],()=>shape=(shape+1)%4);key('Impulsion',()=>zap=1)}
- if(mode==='lab'){
-  ['Étincelle','Champ','Chevelure','Arc ascendant'].forEach((n,i)=>key(n,()=>{lab=i;phase=0;samples=[]},i===lab))
-  let l=document.createElement('label');l.innerHTML='Énergie <input aria-label="Énergie" type="range" min="10" max="100" value="'+energy*100+'">';l.lastChild.oninput=e=>energy=e.target.value/100;c.append(l)
-  key('Ralenti',()=>slow=!slow,slow);nextGas();if(H<=W*1.27)key('Oscillo',()=>scopeOn=!scopeOn,scopeOn)
- }
- note()
-}
+window.full=full
+let depuis=0,muetCadre=false;const menuMaj=()=>window.EG_MENU&&EG_MENU.rafraichir()
+function controls(){note();menuMaj()}
 function note(){
  $('note').textContent=mode==='fun'?(streak>1?'Enchaînement × '+streak+'   ·   '+['Pluie de boulons','Ça chauffe !','Tonnerre en boîte','Festival de miettes'][streak%4]:'Balaie les jouets. Trois doigts déclenchent la surcharge.') :mode==='ball'?'Pose plusieurs doigts sur le verre, puis rapproche-les.':mode==='iris'?'Glisse pour orienter la corolle. Deux doigts pour l’ouvrir.':['Le canal progresse puis s’illumine. Glisse pour guider le passage.','Deux charges opposées. Déplace la sonde pour lire la direction du champ.','Des filaments se divisent autour des électrodes. Touche pour les réunir.','L’air chaud monte, l’arc s’étire puis se reforme.'][lab]
 }
@@ -403,14 +379,14 @@ cv.onpointerdown=e=>{
 cv.onpointermove=e=>{let p=held.get(e.pointerId);if(!p)return;p.x=e.clientX;p.y=e.clientY;wake()}
 cv.onlostpointercapture=cv.onpointerup=cv.onpointercancel=e=>held.delete(e.pointerId)
 document.addEventListener('pointerdown',wake,true)
-onkeydown=e=>{if(e.key==='Escape')$('menu').hidden?menu(sheet):$('close').click();if(e.key==='f')full();if(e.key===' '&&!frame&&$('menu').hidden&&e.target===document.body){e.preventDefault();if(mode==='fun')overload();else zap=1}}
+onkeydown=e=>{if(window.MENU&&MENU.dansMenu(e.target))return;if(e.key==='f')full();if(e.key===' '&&!frame&&e.target===document.body){e.preventDefault();if(mode==='fun')overload();else zap=1}}
 document.onvisibilitychange=()=>{held.clear();if(ac){if(document.hidden)ac.suspend();else if(sound)ac.resume()}}
 function draw(now){
  requestAnimationFrame(draw)
  let delta=(now-last)/1000;last=now
- if(now-lastTouch>5600&&$('menu').hidden&&!held.size&&!paused)document.body.classList.add('idle')
+ if(now-lastTouch>5600&&!held.size&&!paused)document.body.classList.add('idle')
  if(frame)return
- let active=!paused&&$('menu').hidden&&!document.hidden
+ let active=!paused&&!document.hidden
  if(humVol){humVol.gain.setTargetAtTime(active&&sound&&mode!=='fun'?.034+held.size*.011:0,ac.currentTime,.12);hum.frequency.setTargetAtTime(54+gas*9+held.size*16+zap*60+sin(t)*2,ac.currentTime,.025)}
  if(!active)return
  const dt=min(.055,delta);t+=dt;zap=max(0,zap-dt*1.62);rumble=max(0,rumble-dt*2)
@@ -420,4 +396,13 @@ function draw(now){
  if(mode==='fun')carnival(dt);if(mode==='ball')ball(dt);if(mode==='lab'){cabinet(dt);instrument(dt)}if(mode==='iris')iris(dt)
 }
 enter('ball');requestAnimationFrame(draw)
-</script></body></html>
+window.EG_PAGE={groups,gases,enter,full,boom,overload,reset,controls,
+ vignette:id=>thumb[id]||media[id]||thumb['a6-'+id.split('-')[1]]||thumb['a6-3'],
+ get mode(){return mode},get cadre(){return frame},get t(){return t},get depuis(){return depuis},
+ get paused(){return paused},set paused(v){paused=v},get sound(){return sound},set sound(v){sound=v;if(v)audio();if(bus)bus.gain.setTargetAtTime(v?.52:0,ac.currentTime,.03)},
+ get muetCadre(){return muetCadre},set muetCadre(v){muetCadre=v;frame?.contentWindow.rest?.(v)},
+ get intensity(){return intensity},set intensity(v){intensity=v},get gas(){return gas},set gas(v){gas=v},get auto(){return auto},set auto(v){auto=v;autoAt=t},
+ get slow(){return slow},set slow(v){slow=v},get scope(){return scopeOn},set scope(v){scopeOn=v},get energy(){return energy},set energy(v){energy=v},
+ get style(){return style},set style(v){style=v},get shape(){return shape},set shape(v){shape=v},get lab(){return lab},set lab(v){lab=v;phase=0;samples=[]},impulsion(){zap=1}}
+</script>
+<script src="eg-menu.js"></script></body></html>

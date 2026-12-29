@@ -13,6 +13,9 @@
   Inspiration : la page d'accueil de legeekdesbois.fr pour les hyphes ; Fascinations pour les ronds et la forêt.
 -->
 <link rel="stylesheet" href="../socle/polices.css">
+<link rel="stylesheet" href="../menu/menu.css">
+<link rel="stylesheet" href="../menu/mn-plan.css">
+<link rel="stylesheet" href="../manette/manette.css">
 <style>
   :root{
     --bg:#000; --panel:rgba(8,13,9,.88); --panel-border:rgba(190,227,58,.14);
@@ -41,36 +44,11 @@
   #vitre::after{content:"";position:absolute;inset:0;opacity:.5;
     background:radial-gradient(circle at 70% 78%,rgba(255,255,255,.05) 0 1.5px,transparent 2px),radial-gradient(circle at 32% 64%,rgba(255,255,255,.04) 0 1px,transparent 2px),radial-gradient(ellipse 14% 6% at 80% 85%,rgba(255,255,255,.05),transparent)}
 
-  #topbar{position:fixed;top:0;left:0;right:0;z-index:10;display:flex;align-items:flex-start;justify-content:space-between;
-    padding:calc(10px + env(safe-area-inset-top,0px)) 14px 0;pointer-events:none;transition:opacity .5s,transform .5s}
-  #brand{pointer-events:auto}
-  #brand h1{margin:0;font-size:19px;font-weight:600;letter-spacing:.14em;text-transform:uppercase}
-  #brand h1 .thin{font-weight:300;color:var(--dim)}
-  #brand p{margin:3px 0 0;font-size:12px;color:var(--dim);letter-spacing:.05em}
-  #pill{display:none;align-items:center;gap:8px;margin-top:8px;padding:6px 12px;border-radius:99px;background:var(--panel);
-    border:1px solid var(--panel-border);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);font-size:12px;font-variant-numeric:tabular-nums}
+  #pill{position:fixed;left:calc(12px + env(safe-area-inset-left,0px));top:calc(12px + env(safe-area-inset-top,0px));z-index:8;display:none;align-items:center;gap:8px;padding:6px 12px;border-radius:99px;background:var(--panel);
+    border:1px solid var(--panel-border);font-size:12px;font-variant-numeric:tabular-nums;pointer-events:none}
   body.mode-myc #pill{display:inline-flex}
   #pill .dot{width:7px;height:7px;border-radius:50%;background:var(--accent);box-shadow:0 0 8px var(--accent);animation:pulse 2.6s ease-in-out infinite}
   @keyframes pulse{0%,100%{opacity:.45}50%{opacity:1}}
-  #topRight{pointer-events:auto;display:flex;gap:8px;margin-left:auto}
-  body:not(.embarque) #topLeftSpacer{display:none}
-  .iconBtn{width:44px;height:44px;border-radius:50%;border:1px solid var(--panel-border);background:var(--panel);
-    backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);color:var(--text);font-size:18px;display:flex;align-items:center;justify-content:center;cursor:pointer;font-family:inherit}
-  .iconBtn:active{transform:scale(.93)}
-  body.embarque #btnFull, body.embarque #brand{display:none}
-  body.embarque #topbar{padding-left:64px}  /* le bouton retour de la boutique est en haut à gauche */
-  #topInfo{display:flex;flex-direction:column;align-items:flex-start}
-
-  #panel{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(12px + var(--safe-b));z-index:10;width:min(1060px,calc(100vw - 20px));
-    background:var(--panel);border:1px solid var(--panel-border);border-radius:var(--radius);backdrop-filter:blur(20px) saturate(1.2);-webkit-backdrop-filter:blur(20px) saturate(1.2);
-    padding:10px 14px 12px;transition:opacity .5s,transform .5s;max-height:50vh;overflow-y:auto}
-  #tabs{display:flex;gap:4px;flex-wrap:wrap}
-  #tabs button{border:0;background:transparent;color:var(--dim);padding:10px 14px;font-size:13.5px;font-family:inherit;cursor:pointer;min-height:44px;border-radius:12px;letter-spacing:.02em}
-  #tabs button.active{color:var(--text);background:rgba(190,227,58,.12)}
-  body.panel-ferme #tabs button.active{background:transparent;color:var(--dim)}
-  .tabPage{display:none}
-  .tabPage.on{display:block;margin-top:8px;padding-top:10px;border-top:1px solid rgba(255,255,255,.06)}
-  body.panel-ferme .tabPage.on{display:none}
   .groupLabel{font-size:12px;text-transform:uppercase;letter-spacing:.13em;color:var(--dim);margin:2px 0 7px}
   .chips{display:flex;flex-wrap:wrap;gap:7px;margin-bottom:10px}
   .chip{border:1px solid var(--panel-border);background:rgba(255,255,255,.04);color:var(--dim);border-radius:99px;padding:9px 14px;font-size:12.5px;font-family:inherit;cursor:pointer;min-height:40px}
@@ -98,40 +76,11 @@
   .secLab{font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:var(--accent);margin:8px 0 6px}
   .barUi{margin-bottom:8px}.barUi .h{display:flex;justify-content:space-between;font-size:12px;color:var(--dim);margin-bottom:3px}
   .barUi .tr{height:5px;border-radius:3px;background:rgba(255,255,255,.1);overflow:hidden}.barUi .tr div{height:100%}
-  #lieux{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:9px}
-  .carte{position:relative;border:1px solid var(--panel-border);border-radius:14px;overflow:hidden;min-height:96px;cursor:pointer;background:#000 center/cover;color:var(--text);font-family:inherit;text-align:left;padding:0}
-  .carte::before{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(0,0,0,.05),rgba(0,0,0,.82))}
-  .carte span{position:absolute;left:10px;right:8px;bottom:8px;font-size:13px;font-weight:600;line-height:1.2}
-  .carte small{display:block;font-weight:400;font-size:12px;color:var(--dim);margin-top:2px}
-  .carte.active{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent) inset}
-  #showPanel{position:fixed;right:14px;bottom:calc(14px + var(--safe-b));z-index:11;display:none}
-  body.ui-hidden #topbar, body.ui-hidden #panel{opacity:0;pointer-events:none}
-  body.ui-hidden #showPanel{display:flex;opacity:.35}
-  #hint{position:fixed;left:50%;bottom:calc(170px + var(--safe-b));transform:translateX(-50%);z-index:9;background:rgba(5,9,6,.74);border:1px solid var(--panel-border);color:var(--text);
-    padding:9px 16px;border-radius:99px;font-size:13px;pointer-events:none;opacity:0;transition:opacity .5s;max-width:92vw;text-align:center}
+  #hint{position:fixed;left:50%;top:calc(14px + var(--mn-haut,0px) + env(safe-area-inset-top,0px));transform:translateX(-50%);z-index:9;background:rgba(5,9,6,.74);border:1px solid var(--panel-border);color:var(--text);
+    padding:9px 16px;border-radius:99px;font-size:13px;pointer-events:none;opacity:0;transition:opacity .5s;max-width:calc(100vw - 140px);text-align:center}
   #hint.show{opacity:1}
-  #diag{position:fixed;left:10px;top:70px;z-index:12;font:12px/1.5 ui-monospace,Menlo,monospace;color:#bee33a;background:rgba(0,0,0,.6);padding:6px 9px;border-radius:8px;display:none;white-space:pre-wrap;max-width:90vw}
+  #diag{position:fixed;left:10px;top:52px;z-index:12;font:12px/1.5 ui-monospace,Menlo,monospace;color:#bee33a;background:rgba(0,0,0,.6);padding:6px 9px;border-radius:8px;display:none;white-space:pre-wrap;max-width:90vw}
   body.diag #diag{display:block}
-  #help{position:fixed;inset:0;z-index:30;background:rgba(0,0,0,.72);display:none;align-items:center;justify-content:center;padding:16px}
-  #help.show{display:flex}
-  #helpCard{max-width:640px;max-height:88vh;overflow-y:auto;background:#0a100b;border:1px solid var(--panel-border);border-radius:20px;padding:22px 24px;font-size:14px;line-height:1.55}
-  #helpCard h2{margin:0 0 8px;font-size:20px;letter-spacing:.06em}#helpCard h3{margin:18px 0 4px;font-size:13px;letter-spacing:.12em;text-transform:uppercase;color:var(--accent)}
-  #helpCard ul{margin:4px 0;padding-left:20px}#helpCard p{margin:6px 0}.closeRow{margin-top:16px;text-align:right}
-  @media (max-width:760px){ #panel{padding:8px 10px 10px} .tabPage.on{max-height:none} }
-  /* téléphone couché : replié, une petite barre à droite ; ouvert, un volet sur le côté droit (un tiers), la culture reste visible */
-  @media (max-height:480px) and (orientation:landscape){
-    #panel{left:auto;transform:none;right:calc(10px + env(safe-area-inset-right,0px));bottom:calc(8px + var(--safe-b));width:clamp(264px,33vw,340px);max-height:calc(100vh - 68px - var(--safe-b));padding:4px 8px 8px}
-    body.panel-ferme #panel{width:auto;padding:4px 8px}
-    #tabs{flex-wrap:nowrap;justify-content:space-between;position:sticky;top:-4px;background:#08100a;border-radius:12px;z-index:2}
-    body.panel-ferme #tabs{background:none;position:static}
-    #tabs button{padding:10px 8px}
-    #lieux{grid-template-columns:1fr 1fr;gap:7px}
-    .carte{min-height:76px}
-    .opts2{grid-template-columns:1fr}
-    .tabPage.on{margin-top:4px;padding-top:8px}
-    #hint{bottom:calc(68px + var(--safe-b));max-width:60vw}
-    body:not(.panel-ferme) #hint{left:32vw}
-  }
   /* Flou des commandes retiré : il coûtait jusqu'à 10 images par seconde au-dessus d'une image animée (fond un peu plus opaque à la place). */
   *{backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
 </style>
@@ -143,63 +92,16 @@
 </div>
 <div id="vitre"></div>
 
-<header id="topbar">
-  <div id="topInfo">
-    <div id="brand"><h1>Le <span class="thin">Mycélium</span></h1><p id="lieuNom">La colonisation</p></div>
-    <div id="pill"><i class="dot"></i><span id="pillTxt">0 % · 0 s</span></div>
-  </div>
-  <div id="topRight">
-    <button class="iconBtn" id="btnHelp" title="Aide" aria-label="Aide">?</button>
-    <button class="iconBtn" id="btnFull" title="Plein écran" aria-label="Plein écran"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
-  </div>
-</header>
-
-<section id="panel" aria-label="Panneau de contrôle">
-  <div id="tabs" role="tablist">
-    <button data-tab="colonie" class="active">Colonie</button>
-    <button data-tab="lieux">Lieux</button>
-    <button data-tab="couleurs">Couleurs</button>
-    <button data-tab="options">Options</button>
-  </div>
-  <div class="tabPage" data-page="colonie" id="pgColonie">
-    <div id="outilsBox"><div class="groupLabel">Geste</div><div class="chips" id="outilsChips"></div></div>
-    <div id="especesBox"><div class="groupLabel">Champignon à semer</div><div class="chips" id="especesChips"></div></div>
-    <div class="btnRow" id="actionsRow"></div>
-    <div id="sceneUi"></div>
-  </div>
-  <div class="tabPage" data-page="lieux"><div id="lieux"></div></div>
-  <div class="tabPage" data-page="couleurs" id="pgCouleurs">
-    <div id="ambBox"><div class="groupLabel">Ambiance</div><div class="chips" id="ambChips">
-      <button class="chip" data-amb="foret">Forêt</button><button class="chip" data-amb="naturel">Naturel</button><button class="chip" data-amb="reverie">Rêverie</button></div></div>
-    <div id="tempsBox"><div class="groupLabel">Vitesse du temps</div><div class="chips" id="vitChips">
-      <button class="chip" data-vit="0.5">×½</button><button class="chip active" data-vit="1">×1</button><button class="chip" data-vit="4">×4</button><button class="chip" data-vit="16">×16</button></div>
-    <div class="groupLabel">Durée de la colonisation complète</div><div class="chips" id="durChips">
-      <button class="chip" data-dur="180">3 min</button><button class="chip active" data-dur="600">10 min</button><button class="chip" data-dur="1800">30 min</button></div></div>
-    <button class="tgl" id="tVitre"><span class="sw"></span><span>Vitre d’écran (reflet, poussière)</span></button>
-    <p class="note" id="ambNote"></p>
-  </div>
-  <div class="tabPage" data-page="options">
-    <button class="tgl" id="tSound"><span class="sw"></span><span>Son</span></button>
-    <button class="tgl" id="tVeille"><span class="sw"></span><span>Garder l’écran allumé (veille)</span></button>
-    <div class="groupLabel">Qualité graphique</div>
-    <div class="chips" id="qualChips"><button class="chip active" data-q="auto">Auto</button><button class="chip" data-q="haute">Haute</button><button class="chip" data-q="moyenne">Moyenne</button><button class="chip" data-q="basse">Basse</button></div>
-    <div class="btnRow"><button class="smallBtn" id="btnPhoto">Prendre une photo</button><button class="smallBtn" id="btnFull2">Plein écran</button><button class="smallBtn" id="btnRenaissance">Renaissance</button></div>
-    <button class="tgl" id="tDiag"><span class="sw"></span><span>Diagnostic (cadence, erreurs)</span></button>
-    <p class="note">Le plein écran est fait pour ça : lance-le, pose l’appareil et reviens dix minutes plus tard. L’interface s’efface après quelques secondes ; touche l’écran pour la faire revenir.</p>
-    <button class="smallBtn" id="btnAbout">À propos et crédits</button>
-  </div>
-</section>
-<button class="iconBtn" id="showPanel" title="Afficher l'interface" aria-label="Afficher l'interface">☰</button>
+<div id="pill"><i class="dot"></i><span id="pillTxt">0 %</span></div>
 <div id="hint"></div>
 <div id="diag"></div>
 
-<div id="help" role="dialog" aria-modal="true" aria-label="Aide">
-  <div id="helpCard">
-    <h2>Le Mycélium</h2>
+<!-- textes sortis d'ici par myc-menu.js : la notice, et les commandes propres au lieu (feuille « Ce lieu ») -->
+<div id="notes" hidden>
     <p>Sous nos pieds, des champignons tissent des réseaux de filaments minuscules, les <strong>hyphes</strong>. Leur ensemble s’appelle un <strong>mycélium</strong> : c’est le vrai corps du champignon, le chapeau que l’on cueille n’en est que le fruit. Ici, tu le regardes grandir, se battre, s’associer et vieillir.</p>
     <h3>Les lieux</h3>
     <ul>
-      <li><strong>La colonisation</strong> : une spore germe, les filaments se ramifient, se rejoignent et finissent par couvrir tout l’écran en une dizaine de minutes. Ensuite il reste moisi et continue de vieillir : le vert vire à l’ocre, au brun, avec des taches et de la poudre de spores. Aucune remise à zéro automatique : le bouton « Renaissance » (Options) repart d’une spore.</li>
+      <li><strong>La colonisation</strong> : une spore germe, les filaments se ramifient, se rejoignent et finissent par couvrir tout l’écran en une dizaine de minutes. Ensuite il reste moisi et continue de vieillir : le vert vire à l’ocre, au brun, avec des taches et de la poudre de spores. Aucune remise à zéro automatique : le bouton « Renaissance » (en bas) repart d’une spore.</li>
       <li><strong>Le combat</strong> : quatre champignons se disputent le terrain. Le Mucor s’arrête au contact ; le Laccaria échange avec ses voisins ; le Penicillium fuit et diffuse son antibiotique (c’est ce qui a mené à la pénicilline, Fleming, 1928) ; le Fusarium attaque les autres.</li>
       <li><strong>Les ronds de sorcières</strong> : une prairie vue du ciel, en années accélérées. Le champignon s’étale en cercle depuis une spore, épuise le sol derrière lui et laisse un anneau.</li>
       <li><strong>La forêt souterraine</strong> : des arbres reliés par leur champignon, qui leur apporte phosphore et azote contre du sucre (Simard 1997 ; Kiers 2011 ; Karst 2023).</li>
@@ -209,16 +111,13 @@
     <h3>Les gestes</h3>
     <ul>
       <li><strong>Semer</strong> : touche pour poser une spore. <strong>Nourrir</strong> : une goutte de nourriture. <strong>Tracer</strong> : un sillon que les filaments ne traversent pas. <strong>Gratter</strong> : efface le mycélium sous ton doigt. <strong>Onde</strong> : une impulsion lumineuse qui court le long des filaments.</li>
-      <li>Les autres lieux ont leurs gestes propres, expliqués dans l’onglet Colonie.</li>
-      <li>Touche l’onglet ouvert pour replier le panneau.</li>
+      <li>Les autres lieux ont leurs gestes propres, en bas ; leurs expériences sont dans « Ce lieu », à gauche.</li>
     </ul>
     <h3>Petit glossaire</h3>
     <ul><li><strong>Hyphe</strong> : un filament de champignon, plus fin qu’un cheveu. <strong>Anastomose</strong> : deux hyphes qui se rejoignent et fusionnent. <strong>Sporulation</strong> : la fabrication de spores, les « graines » du champignon.</li></ul>
     <h3>Crédits</h3>
     <p>Hyphes d’après le mycélium de la page d’accueil de legeekdesbois.fr. Ronds de sorcières et forêt souterraine repris du module de Fascinations. Expériences, Souche, Rêverie et images des lieux issues de duels sur arena.ai, reprises et enrichies par l’atelier de Voyages ; texture du bois de la Souche générée par IA.
        Références : Fleming (1928), Simard et coll. (1997), Kiers et coll. (2011), Karst et coll. (2023).</p>
-    <div class="closeRow"><button class="smallBtn" id="btnCloseHelp">Fermer</button></div>
-  </div>
 </div>
 
 <script src="../socle/garde-gl.js"></script>
@@ -226,6 +125,11 @@
 <script src="../qualite/qualite.js"></script>
 <script src="../socle/retour.js"></script>
 <script src="../socle/exporter.js"></script>
+<script src="../menu/mn-icones.js"></script>
+<script src="../menu/menu.js"></script>
+<script src="../menu/mn-plan.js"></script>
+<script src="../menu/plan/mycelium.js"></script>
+<script src="../manette/manette.js"></script>
 <script src="../son/sortie.js"></script>
 <!--MOTEUR-->
 <script src="moteur/myc-glsl.js"></script>
@@ -241,8 +145,6 @@
 (function () {
 'use strict';
 const $ = (s) => document.querySelector(s), $$ = (s) => [...document.querySelectorAll(s)];
-const EMBARQUE = (() => { try { return window.top !== window; } catch (e) { return true; } })();
-if (EMBARQUE) document.body.classList.add('embarque');
 const store = { get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }, set(k, v) { try { localStorage.setItem(k, v); } catch (e) { /* rien */ } } };
 
 /* ───────── les lieux ───────── */
@@ -265,7 +167,7 @@ const img = {}; img.bois = new Image(); img.bois.src = "images/souche-bois.webp"
 img.foretJour = new Image(); img.foretJour.src = "images/foret-jour.webp"; img.foretNuit = new Image(); img.foretNuit.src = "images/foret-nuit.webp"; img.foretSol = new Image(); img.foretSol.src = "images/foret-sol.webp";
 const IMGS = { dentelle: "images/lieu-dentelle.webp", humus: "images/lieu-humus.webp", prairie: "images/lieu-prairie.webp", foret: "images/lieu-foret.webp", bois: "images/lieu-bois.webp", reve: "images/lieu-reve.webp" };
 
-const S = { lieu: null, amb: 'foret', duree: 600, vit: 1, qual: 'auto', esp: 0, outil: 'semer', son: false, diag: false, vitre: false, veille: true, fin: false, premier: 0 };
+const S = { lieu: null, amb: 'foret', duree: 600, vit: 1, qual: 'auto', esp: 0, outil: 'semer', son: false, diag: false, vitre: false, fin: false, premier: 0 };
 const stage = $('#stage'), cDecor = $('#decor'), c2d = $('#s2d');
 const DPR = () => Math.min(window.devicePixelRatio || 1, S.qual === 'basse' ? 1 : 1.5);
 let m = null, mCv = null, K = 1, sim = null, env = null, rev = null, audio = null, sauve = {}, erreurs = [];
@@ -307,9 +209,9 @@ function demarrerMyc(L) {
     m = MYC.creer(mCv, { qualite: S.qual, ambiance: S.amb, mode: L.mode, duree: S.duree, graine: (Math.random() * 1e9) | 0 });
   } catch (e) { erreurs.push('moteur : ' + e.message); hint('Le moteur n’a pas pu démarrer sur cet appareil.', 6000); return; }
   m.regler('vitesse', S.vit); if (m.regler) m.regler('son', S.son);
-  m.sur && m.sur('fin', () => { S.fin = true; hint('Entièrement colonisé. L’écran reste moisi et vieillit ; « Renaissance » (Options) repart d’une spore.', 7000); $('#btnRenaissance').classList.add('hot'); });
+  m.sur && m.sur('fin', () => { S.fin = true; hint('Entièrement colonisé. L’écran reste moisi et vieillit ; « Renaissance » (en bas) repart d’une spore.', 7000); majMenu(); });
   if (sauve[S.lieu]) { try { m.importer(sauve[S.lieu]); } catch (e) { /* rien */ } }
-  S.fin = false; S.premier = 0; $('#btnRenaissance').classList.remove('hot');
+  S.fin = false; S.premier = 0;
 }
 function demarrer2d(L) {
   taille(); const d = DPR();
@@ -330,68 +232,43 @@ function ouvrir(id, premiere) {
   if (L.type === 'myc') { S.amb = L.amb; S.duree = L.duree; demarrerMyc(L); } else demarrer2d(L);
   if (L.decor && !rev) rev = REVERIE.creer();
   S.outil = id === 'foret' ? 'nourrir' : L.outils[0] || 'semer';
-  $('#lieuNom').textContent = L.nom;
-  $$('.carte').forEach((c) => c.classList.toggle('active', c.dataset.lieu === id));
-  try { history.replaceState(null, '', '#' + id); } catch (e) { /* cadre isolé */ }
+  if (!premiere) try { history.replaceState(null, '', '#' + id); } catch (e) { /* cadre isolé */ }
   rebatir();
   ambianceSon();
+  majMenu();
   if (!premiere) hint(L.nom + ' · ' + L.sous, 2500);
 }
 
-/* ───────── panneau ───────── */
+/* ───────── ce que les menus commandent (myc-menu.js) ───────── */
+const majMenu = () => { if (window.MYC_MENU) MYC_MENU.rafraichir(); };
+const boiteUi = document.createElement('div'); boiteUi.id = 'sceneUi';
 function rebatir() {
-  const L = LIEUX[S.lieu], myc = L.type === 'myc';
-  $('#outilsBox').style.display = L.outils.length ? '' : 'none';
-  const oc = $('#outilsChips'); oc.textContent = '';
-  L.outils.forEach((o) => { const b = document.createElement('button'); b.className = 'chip' + (S.outil === o ? ' active' : ''); b.textContent = OUTILS[o]; b.title = AIDE[o]; b.onclick = () => { S.outil = o; $$('#outilsChips .chip').forEach((x) => x.classList.toggle('active', x === b)); hint(AIDE[o], 2800); }; oc.append(b); });
-  $('#especesBox').style.display = L.especes ? '' : 'none';
-  const ec = $('#especesChips'); ec.textContent = '';
-  ESPECES.forEach((e, i) => { const b = document.createElement('button'); b.className = 'chip' + (S.esp === i ? ' active' : ''); b.textContent = e[0] + ' (' + e[1] + ')'; b.onclick = () => { S.esp = i; $$('#especesChips .chip').forEach((x) => x.classList.toggle('active', x === b)); }; ec.append(b); });
-  const ar = $('#actionsRow'); ar.textContent = '';
-  if (L.decor) { const b = document.createElement('button'); b.className = 'smallBtn'; b.id = 'btnShow'; b.onclick = () => { if (rev.spectacle) { rev.arreter(); } else { rev.demarrer(); hint('Le spectacle commence : onze chapitres, 13 min 30.', 4000); } majShow(); }; ar.append(b); majShow(); }
-  $('#ambBox').style.display = myc ? '' : 'none'; $('#tempsBox').style.display = myc ? '' : 'none';
-  $('#btnRenaissance').style.display = myc ? '' : 'none';
-  $('#btnPhoto').style.display = '';
-  majCouleurs();
-  const nt = document.createElement('p'); nt.className = 'note'; nt.textContent = L.texte || ''; nt.style.display = L.texte ? '' : 'none';
-  $('#sceneUi').textContent = ''; $('#sceneUi').append(nt); ui.sig = ''; ui.cur = [];
+  const nt = document.createElement('p'); nt.className = 'note'; nt.textContent = LIEUX[S.lieu].texte || ''; nt.style.display = nt.textContent ? '' : 'none';
+  boiteUi.textContent = ''; boiteUi.append(nt); ui.sig = ''; ui.cur = [];
   rendreUi();
 }
-function majShow() { const b = $('#btnShow'); if (b) b.textContent = rev && rev.spectacle ? 'Arrêter le spectacle' : 'Lancer le spectacle (13 min 30)'; }
-function majCouleurs() {
-  $$('#ambChips .chip').forEach((c) => c.classList.toggle('active', c.dataset.amb === S.amb));
-  $$('#vitChips .chip').forEach((c) => c.classList.toggle('active', +c.dataset.vit === S.vit));
-  $$('#durChips .chip').forEach((c) => c.classList.toggle('active', +c.dataset.dur === S.duree));
-  $('#ambNote').textContent = LIEUX[S.lieu].type === 'myc' ? AMB_NOTE[S.amb] : 'Ces réglages concernent la colonisation, le combat et la rêverie.';
-  $('#tVitre').classList.toggle('on', S.vitre); $('#tSound').classList.toggle('on', S.son); $('#tVeille').classList.toggle('on', S.veille); $('#tDiag').classList.toggle('on', S.diag);
-  $$('#qualChips .chip').forEach((c) => c.classList.toggle('active', c.dataset.q === S.qual));
+function outil(o) { S.outil = o; hint(AIDE[o], 2800); majMenu(); }
+function spectacle() { if (!rev) return; if (rev.spectacle) rev.arreter(); else { rev.demarrer(); hint('Le spectacle commence : onze chapitres, 13 min 30.', 4000); } majMenu(); }
+function ambiance(a) { S.amb = a; if (m) m.regler('ambiance', a); majMenu(); }
+function vitesse(v) { S.vit = v; if (m) m.regler('vitesse', v); }
+function duree(d) { S.duree = d; if (m) m.regler('duree', d); hint('Colonisation complète en ' + Math.round(d / 60) + ' min environ.'); }
+function qualite(q) { if (q === S.qual) return; S.qual = q; ouvrir(S.lieu, true); }
+function vitre() { S.vitre = !S.vitre; document.body.classList.toggle('vitre', S.vitre); }
+function diagnostic() { S.diag = !S.diag; document.body.classList.toggle('diag', S.diag); $('#diag').textContent = ''; }
+function sonner(on) { S.son = on; if (!audio) { try { audio = new FK.SoundKit(); } catch (e) { /* rien */ } } if (audio) audio.setOn(S.son); if (m && m.regler) m.regler('son', S.son); ambianceSon(); }
+function renaissance() { delete sauve[S.lieu]; ouvrir(S.lieu, true); hint('Une nouvelle spore germe.'); }
+async function photographier() {
+  if (!m) return c2d;
+  const c = document.createElement('canvas'); c.width = mCv.width; c.height = mCv.height; const g = c.getContext('2d'); g.fillStyle = '#000'; g.fillRect(0, 0, c.width, c.height); if (LIEUX[S.lieu].decor) g.drawImage(cDecor, 0, 0, c.width, c.height);
+  const b0 = await m.photo(); if (b0) { const bm = await createImageBitmap(b0); g.globalCompositeOperation = 'screen'; g.drawImage(bm, 0, 0, c.width, c.height); }
+  return c;
 }
-$('#ambChips').onclick = (e) => { const b = e.target.closest('[data-amb]'); if (!b) return; S.amb = b.dataset.amb; if (m) m.regler('ambiance', S.amb); majCouleurs(); };
-$('#vitChips').onclick = (e) => { const b = e.target.closest('[data-vit]'); if (!b) return; S.vit = +b.dataset.vit; if (m) m.regler('vitesse', S.vit); majCouleurs(); };
-$('#durChips').onclick = (e) => { const b = e.target.closest('[data-dur]'); if (!b) return; S.duree = +b.dataset.dur; if (m) m.regler('duree', S.duree); majCouleurs(); hint('Colonisation complète en ' + Math.round(S.duree / 60) + ' min environ.'); };
-$('#qualChips').onclick = (e) => { const b = e.target.closest('[data-q]'); if (!b) return; S.qual = b.dataset.q; majCouleurs(); ouvrir(S.lieu, true); };
-const bascule = (id, f) => { $(id).onclick = () => { f(); majCouleurs(); }; };
-bascule('#tVitre', () => { S.vitre = !S.vitre; document.body.classList.toggle('vitre', S.vitre); });
-bascule('#tDiag', () => { S.diag = !S.diag; document.body.classList.toggle('diag', S.diag); });
-bascule('#tVeille', () => { S.veille = !S.veille; veille(); });
-bascule('#tSound', () => { S.son = !S.son; if (!audio) { try { audio = new FK.SoundKit(); } catch (e) { /* rien */ } } if (audio) audio.setOn(S.son); if (m && m.regler) m.regler('son', S.son); ambianceSon(); });
-$('#btnRenaissance').onclick = () => { delete sauve[S.lieu]; ouvrir(S.lieu, true); hint('Une nouvelle spore germe.'); };
-$('#btnPhoto').onclick = async () => {
-  try {
-    let blob;
-    if (m) { const c = document.createElement('canvas'); c.width = mCv.width; c.height = mCv.height; const g = c.getContext('2d'); g.fillStyle = '#000'; g.fillRect(0, 0, c.width, c.height); if (LIEUX[S.lieu].decor) g.drawImage(cDecor, 0, 0, c.width, c.height); const b0 = await m.photo(); if (b0) { const bm = await createImageBitmap(b0); g.globalCompositeOperation = 'screen'; g.drawImage(bm, 0, 0, c.width, c.height); } blob = await new Promise((ok) => c.toBlob(ok, 'image/png')); }
-    else blob = await new Promise((ok) => c2d.toBlob(ok, 'image/png'));
-    if (window.SOCLE && SOCLE.exporter) await SOCLE.exporter(blob, 'mycelium-' + S.lieu + '.png', 'image/png');
-    else { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'mycelium-' + S.lieu + '.png'; document.body.append(a); a.click(); a.remove(); }
-    hint('Photo enregistrée.');
-  } catch (e) { hint('La photo n’a pas pu être enregistrée ici.'); }
-};
 
 /* commandes propres aux scènes 2D (sim.ui) : reconstruites si leur structure change, sinon mises à jour sur place */
 const ui = { sig: '', cur: [], items: [] };
 function mk(tag, cls, txt) { const e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; }
 function rendreUi() {
-  const box = $('#sceneUi'); let list = [];
+  const box = boiteUi; let list = [];
   if (sim && sim.ui) { try { list = sim.ui() || []; } catch (e) { list = []; } }
   const sig = list.map((c) => c.type + (c.options ? ':' + c.options.map((o) => o.id).join(',') : '') + (c.items ? ':' + c.items.length : '')).join('|');
   if (sig !== ui.sig) {
@@ -426,49 +303,10 @@ function construire(c, i) {
     default: return { el: mk('div'), upd() {} };
   }
 }
-/* cartes des lieux */
-(function () {
-  const g = $('#lieux');
-  Object.keys(LIEUX).forEach((id) => { const L = LIEUX[id], b = mk('button', 'carte'); b.dataset.lieu = id; b.style.backgroundImage = 'url("' + IMGS[L.img] + '")'; const s = mk('span', null, L.nom); s.append(mk('small', null, L.sous)); b.append(s); b.onclick = () => { if (id !== S.lieu) ouvrir(id); if (innerWidth < 760) document.body.classList.add('panel-ferme'); }; g.append(b); });
-})();
-
-/* onglets : un seul ouvert ; toucher l'onglet ouvert replie le panneau */
-function ouvrirOnglet(nom) {
-  const deja = $('#tabs button.active')?.dataset.tab === nom && !document.body.classList.contains('panel-ferme');
-  $$('#tabs button').forEach((b) => b.classList.toggle('active', b.dataset.tab === nom));
-  $$('.tabPage').forEach((p) => p.classList.toggle('on', p.dataset.page === nom));
-  document.body.classList.toggle('panel-ferme', deja);
-}
-$('#tabs').onclick = (e) => { const b = e.target.closest('[data-tab]'); if (b) ouvrirOnglet(b.dataset.tab); };
-ouvrirOnglet('colonie'); if (innerWidth < 760 || innerHeight > innerWidth) document.body.classList.add('panel-ferme');
-$('#btnHelp').onclick = () => $('#help').classList.add('show'); $('#btnCloseHelp').onclick = () => $('#help').classList.remove('show');
-$('#btnAbout').onclick = () => { $('#help').classList.add('show'); $('#helpCard').scrollTop = 1e5; };
-$('#showPanel').onclick = () => { document.body.classList.remove('ui-hidden'); reveil(); };
-/* retour (Android, languette de la boutique) : ferme d'abord l'aide, l'interface masquée, puis le panneau ouvert */
-if (window.SOCLE) SOCLE.retour.ajouter(() => {
-  const aide = $('#help'); if (aide.classList.contains('show')) { aide.classList.remove('show'); return true; }
-  if (document.body.classList.contains('ui-hidden')) { document.body.classList.remove('ui-hidden'); reveil(); return true; }
-  if (!document.body.classList.contains('panel-ferme')) { document.body.classList.add('panel-ferme'); return true; }
-  return false;
-});
-
-/* ───────── plein écran, interface qui s'efface, veille ───────── */
-function plein() { const el = document.documentElement; if (document.fullscreenElement) document.exitFullscreen().catch(() => {}); else if (el.requestFullscreen) el.requestFullscreen().catch(() => hint('Plein écran refusé par le navigateur.')); else hint('Le plein écran n’est pas disponible ici.'); }
-$('#btnFull').onclick = plein; $('#btnFull2').onclick = plein;
-document.addEventListener('keydown', (e) => { if (e.key === 'f' || e.key === 'F') plein(); });
-let idleT = 0, lastAct = performance.now();
-const enPlein = () => !!document.fullscreenElement;
-function reveil() { lastAct = performance.now(); if (document.body.classList.contains('ui-hidden') && !enPlein()) document.body.classList.remove('ui-hidden'); }
-document.addEventListener('fullscreenchange', () => { document.body.classList.toggle('fs', enPlein()); if (!enPlein()) document.body.classList.remove('ui-hidden'); lastAct = performance.now(); if (enPlein() && S.veille) veille(); });
-let wl = null;
-async function veille() { try { if (S.veille && 'wakeLock' in navigator) { if (!wl) { wl = await navigator.wakeLock.request('screen'); wl.addEventListener('release', () => { wl = null; }); } } else if (wl) { await wl.release(); wl = null; } } catch (e) { wl = null; } }
-document.addEventListener('visibilitychange', () => { if (!document.hidden && S.veille) veille(); });
-
 /* ───────── entrées ───────── */
 let ptr = null, trace = [];
 const pos = (e) => { const r = stage.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; };
 stage.addEventListener('pointerdown', (e) => {
-  const cachee = document.body.classList.contains('ui-hidden'); reveil(); if (cachee) { return; }
   stage.setPointerCapture(e.pointerId); const p = pos(e); ptr = { x: p.x, y: p.y, id: e.pointerId, d: 0 };
   const L = LIEUX[S.lieu];
   if (L.type === '2d') { if (sim && sim.down) { try { sim.down({ x: p.x, y: p.y, dx: 0, dy: 0, down: true }); } catch (er) { erreurs.push(er.message); } } return; }
@@ -481,7 +319,7 @@ stage.addEventListener('pointerdown', (e) => {
   else if (o === 'gratter') m.gratter(trace.slice());
 });
 stage.addEventListener('pointermove', (e) => {
-  reveil(); if (!ptr || e.pointerId !== ptr.id) return; const p = pos(e), dx = p.x - ptr.x, dy = p.y - ptr.y; ptr.d += Math.hypot(dx, dy); ptr.x = p.x; ptr.y = p.y;
+  if (!ptr || e.pointerId !== ptr.id) return; const p = pos(e), dx = p.x - ptr.x, dy = p.y - ptr.y; ptr.d += Math.hypot(dx, dy); ptr.x = p.x; ptr.y = p.y;
   const L = LIEUX[S.lieu];
   if (L.type === '2d') { if (sim && sim.move) { try { sim.move({ x: p.x, y: p.y, dx, dy, down: true }); } catch (er) { erreurs.push(er.message); } } return; }
   if (!m) return; const q = { x: p.x * K, y: p.y * K };
@@ -516,7 +354,7 @@ function boucle(now) {
       if (L.decor) {
         const d = DPR(); if (cDecor.width !== Math.round(W * 0.6) || cDecor.height !== Math.round(H * 0.6)) { cDecor.width = Math.round(W * 0.6); cDecor.height = Math.round(H * 0.6); }
         const g = cDecor.getContext('2d');
-        rev.frame(g, cDecor.width, cDecor.height, tt, dtr, { semer: (x, y, e) => m && m.semer(x / cDecor.width * mCv.width, y / cDecor.height * mCv.height, e), onde: (x, y) => m && m.onde(x / cDecor.width * mCv.width, y / cDecor.height * mCv.height), chapitre: (t) => hint('Chapitre : ' + t, 4500), fin: () => { hint('Fin du spectacle.'); majShow(); } });
+        rev.frame(g, cDecor.width, cDecor.height, tt, dtr, { semer: (x, y, e) => m && m.semer(x / cDecor.width * mCv.width, y / cDecor.height * mCv.height, e), onde: (x, y) => m && m.onde(x / cDecor.width * mCv.width, y / cDecor.height * mCv.height), chapitre: (t) => hint('Chapitre : ' + t, 4500), fin: () => { hint('Fin du spectacle.'); majMenu(); } });
       }
       if (m) {
         m.pas(dtr); m.dessiner();
@@ -530,10 +368,9 @@ function boucle(now) {
   hudT -= dtr;
   if (hudT <= 0) {
     hudT = 0.3;
-    if (L.type === 'myc' && m) { const e = m.etat(), s = Math.round(e.t), mn = Math.floor(s / 60); $('#pillTxt').textContent = Math.round(e.couverture * 100) + ' % · ' + (mn ? mn + ' min ' : '') + (s % 60) + ' s' + (rev && rev.spectacle ? ' · ' + rev.chapitre : ''); }
+    if (L.type === 'myc' && m) { const e = m.etat(); $('#pillTxt').textContent = Math.round(e.couverture * 100) + ' % colonisé' + (rev && rev.spectacle ? ' · ' + rev.chapitre : ''); }
     if (L.type === '2d') rendreUi();
     if (S.diag) $('#diag').textContent = (m ? JSON.stringify(m.etat()) + '\n' : '') + Math.round(fps) + ' i/s' + (erreurs.length ? '\n' + erreurs.join('\n') : '');
-    if (!document.body.classList.contains('ui-hidden') && !$('#help').classList.contains('show') && performance.now() - lastAct > (enPlein() ? 4000 : (document.body.classList.contains('panel-ferme') ? 30000 : 1e12))) document.body.classList.add('ui-hidden');
   }
 }
 
@@ -542,8 +379,10 @@ taille();
 const h0 = (location.hash || '').slice(1);
 ouvrir(LIEUX[h0] ? h0 : 'colonisation', true);
 requestAnimationFrame(boucle);
+window.MYC_PAGE = { S, LIEUX, AIDE, OUTILS, ESPECES, boiteUi, ui, ouvrir, outil, spectacle, ambiance, vitesse, duree, qualite, vitre, diagnostic, sonner, renaissance, photographier, rendreUi, get m() { return m; }, get rev() { return rev; } };
 window.__MYC = { ouvrir, S, get m() { return m; }, get sim() { return sim; }, erreurs };
 })();
 </script>
+<script src="myc-menu.js"></script>
 </body>
 </html>

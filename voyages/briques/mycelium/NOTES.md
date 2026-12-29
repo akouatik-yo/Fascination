@@ -40,3 +40,20 @@ Paysage de téléphone (hauteur ≤ 480) : panneau replié en petite barre à dr
 
 ## 28/12 : définition relevée
 Niveau bas relevé (densité 1,05, 1,2 Mpx) : 1166 → 1400 px. À mesurer.
+
+## Menus communs (29/12)
+L'ancienne interface (titre, boutons du haut, panneau à onglets, cartes des lieux, aide) est retirée ; `myc-menu.js` porte tout. Reste à l'écran, comme information : la pastille « % colonisé » (haut gauche).
+
+| Ancien | Nouveau |
+|---|---|
+| Onglet Lieux | Plan |
+| Geste | rangée du bas (outils du lieu) |
+| Champignon à semer ; Spectacle ; Renaissance | bas « Espèce » (combat), « Spectacle » (rêverie), « Renaissance » |
+| Commandes propres aux lieux peints (curseurs, expériences, jauges, notes) | gauche « Ce lieu » ; la souche a aussi « Outil » et « Coupe » en bas |
+| Vitesse du temps ; chronomètre de la pastille | rangée du haut |
+| Ambiance ; durée de colonisation ; vitre d'écran | Réglages |
+| Qualité ; diagnostic | Expert (la qualité suit aussi « Images » de Général) |
+| Garder l'écran allumé | Général |
+| Son, photo, plein écran | rangée du haut |
+| Aide « ? », À propos | gauche « Notice » |
+| Effacement de l'interface | celui des deux ronds |

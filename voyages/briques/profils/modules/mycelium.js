@@ -32,14 +32,13 @@
           if (s.outil === 'semer' && s.vitre) S.medaille('vitre');
         }
       }, true);
+      S.touche('[data-mn="spectacle"]', () => S.vu('spectacle'));
       S.chaque(1000, () => {
         const M = window.__MYC;
         if (!M || !M.S.lieu) return;
         const l = M.S.lieu;
         pose = l === avant ? pose + 1 : 0; avant = l;
         if (pose >= 3) S.vu(l);
-        const b = document.querySelector('#btnShow');
-        if (l === 'reverie' && b && /Arrêter/.test(b.textContent)) S.vu('spectacle');
         if (M.S.fin) { S.vu('envahi'); S.medaille('frigo'); }
       });
     }

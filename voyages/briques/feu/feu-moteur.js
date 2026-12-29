@@ -591,10 +591,10 @@
       const o = nEm * PAS_EM, s = e.sel, t = e.teinte, T = 1 / SC().temps; k = k == null ? 1 : k;
       EM[o] = e.x; EM[o + 1] = e.y; EM[o + 2] = e.r; EM[o + 3] = e.langue == null ? 0.7 : e.langue;
       EM[o + 4] = (e.gaz || 0) * 8 * k; EM[o + 5] = (e.suie || 0) * k; EM[o + 6] = (e.vapeur || 0) * k; EM[o + 7] = (e.chaleur || 0) * Math.min(1, k * 1.5);
-      EM[o + 8] = s ? s[0] * k : 0; EM[o + 9] = s ? s[1] * k : 0; EM[o + 10] = s ? s[2] * k : 0; EM[o + 11] = (e.gonfle || 0) * k;
+      EM[o + 8] = s ? s[0] * k : 0; EM[o + 9] = s ? s[1] * k : 0; EM[o + 10] = s ? s[2] * k : 0; EM[o + 11] = (e.gonfle || 0) * k; const gras = t && e.fumee && t[0] + t[1] + t[2] < 0.12 ? 1 : 0; if (gras && !e.gonfle) EM[o + 11] = Math.min(3.5, e.fumee * 0.45) * k;   // la fumée grasse se dilate en gros paquets
       const v = e.vx || e.vy ? (e.prise == null ? 1 : e.prise) * k : 0;
       EM[o + 12] = (e.vx || 0) * T; EM[o + 13] = (e.vy || 0) * T; EM[o + 14] = v; EM[o + 15] = (e.froid || 0) * k;
-      EM[o + 16] = t ? t[0] : 0.03; EM[o + 17] = t ? t[1] : 0.028; EM[o + 18] = t ? t[2] : 0.027; EM[o + 19] = (e.fumee || 0) * k;
+      EM[o + 16] = t ? t[0] : 0.03; EM[o + 17] = t ? t[1] : 0.028; EM[o + 18] = t ? t[2] : 0.027; EM[o + 19] = (e.fumee || 0) * (gras ? 1.7 : 1) * k;
       EM[o + 20] = e.graine == null ? (nEm * 0.618) % 1 : e.graine; EM[o + 21] = e.etire || 1; EM[o + 22] = e.angle || 0; EM[o + 23] = 0;
       EMI[nEm * 4] = e.x; EMI[nEm * 4 + 1] = e.y; EMI[nEm * 4 + 2] = e.r; EMI[nEm * 4 + 3] = (e.etincelles || 0) * k;
       nEm++;
@@ -613,13 +613,15 @@
           }
         }
       }
-      for (const l of listesEm.values()) for (const e of l) poserEm(e);
+      const n0 = nEm; for (const l of listesEm.values()) for (const e of l) poserEm(e);
       for (let i = bouffees.length - 1; i >= 0; i--) {
         const b = bouffees[i]; b._t += dt; const t = b._t / b.duree; if (t >= 1) { bouffees.splice(i, 1); continue; }
         b.x += (b.dx || 0) * dt; b.y += (b.dy || 0) * dt;
         poserEm(b, smooth(0, 0.12, t + 0.03) * (1 - smooth(1 - (b.fondu == null ? 0.6 : b.fondu), 1, t)));
       }
+      if (cfg.scene === 'foyer') { let q = 0; for (let i = n0; i < nEm; i++) q += EM[i * PAS_EM + 19] * EM[i * PAS_EM + 2] * EM[i * PAS_EM + 2]; q /= lay.ow * lay.oh; encombre += (smooth(0.05, 0.28, q) * 0.92 - encombre) * (1 - Math.exp(-dt * 0.7)); } else encombre = 0;
     }
+    let encombre = 0;   // le conduit n'avale qu'un certain débit de fumée : au-delà, elle déborde du manteau
     function deposerEm(dt) {
       const { K, gl, pg } = R, D = lay.dom;
       if (!nEm) { if (R.emN) { K.clear(R.em); K.clear(R.emC); K.clear(R.emV); R.emN = 0; } return; }
@@ -698,7 +700,7 @@
       const k = 1 - Math.exp(-4.5 * dt);
       sInt += (cfg.int - sInt) * k; sDraft += (cfg.draft - sDraft) * k;
       if (cfg.scene === 'foyer') {
-        const d = 1 - tir0(), o = debord; debord += (d - debord) * (1 - Math.exp(-dt * 0.8)); if (debord < 0.002) debord = 0; if (Math.abs(o - debord) > 0.004 || (debord === 0) !== (o === 0)) murSale = true;
+        const d = Math.max(1 - tir0(), encombre), o = debord; debord += (d - debord) * (1 - Math.exp(-dt * 0.8)); if (debord < 0.002) debord = 0; if (Math.abs(o - debord) > 0.004 || (debord === 0) !== (o === 0)) murSale = true;
         const n = clamp(0.2 + 0.85 * smooth(0.62, 1, sInt) + 0.6 * d, 0, 1); noir += (n - noir) * (1 - Math.exp(-dt / (n > noir ? 9 : 60)));   // la suie vient vite, s'use lentement
       }
       ph1 = (ph1 + dt * 0.43) % TAU; ph2 = (ph2 + dt * 0.71) % TAU;
@@ -1032,7 +1034,7 @@
       K.run(pg.curl, R.curl);
       const turb = Z.turb;
       domDe(uSolDe(pg.force.use())).t('uVel', R.vel.r).t('uCurl', R.curl).t('uS', R.S.r).t('uF', R.F.r).t('uObs', R.obs).t('uEmV', R.emV).f('uDebord', debord).f('uLint', lint())
-        .f('uTir', lay.tir ? lay.tir.x : 0, lay.tir ? lay.tir.y : 0, lay.tir ? lay.tir.w : 1, lay.tir ? lay.tir.h : 1).f('uTirK', sc0() ? tir0() * (0.6 + 1.5 * ((sDraft + 1) / 2)) * GVH : 0)
+        .f('uTir', lay.tir ? lay.tir.x : 0, lay.tir ? lay.tir.y : 0, lay.tir ? lay.tir.w : 1, lay.tir ? lay.tir.h : 1).f('uTirK', sc0() ? tir0() * (1 - 0.8 * encombre) * (0.6 + 1.5 * ((sDraft + 1) / 2)) * GVH : 0)
         .f('uVt', vt[0], vt[1]).f('uRes', W, H).f('uCell', GVW / D.w, GVH / D.h)
         .f('uDt', dt).f('uBuoy', gB * Z.buoy * GVH * (sc === 3 ? 1.05 : 0.75 + 0.45 * sInt)).f('uWeight', g * 0.05 * GVH).f('uVort', 3 + 14 * turb).f('uTurb', turb * 0.14 * GVH).f('uTime', VF)
         .f('uDrag', Math.exp(-dt * Z.trainee)).f('uWind', sc === 0 ? 0 : (sc === 3 && Math.abs(sDraft) < 0.09 ? 0 : sDraft) * 0.5 * GVW, 0).f('uJet', 1.1 * GVH * (0.4 + 0.8 * sInt)).f('uVmax', 3 * GVH)
@@ -1105,7 +1107,7 @@
       calque();
       const fin = sc === 2 ? 0 : 1, uEc = new Float32Array(16), uEcC = new Float32Array(16), O1 = R.oOn ? R.O1 : R.bg;
       eclairs.forEach((e, i) => { const a = Math.min(1, e.t / 0.07) * Math.exp(-Math.max(0, e.t - 0.07) / e.d * 2.6); uEc.set([e.x, e.y, e.r, e.f * a], i * 4); uEcC.set(e.c.slice(0, 3), i * 4); });
-      domDe(uSolDe(pg.emit.use())).t('uS', R.S.r).t('uC', R.C.r).t('uBB', R.bb).t('uV', R.V.r).t('uHt', R.ht).t('uO1', O1).t('uVel', R.vel.r).f('uOOn', R.oOn).f('uFin', fin).f('uEch', (800 / U) * (SC().fin || 1)).f('uVoile', SC().voile == null ? [0.4, 0.4, 0, 0.6][sc] : SC().voile).f('uCell', R.GVW / lay.dom.w, R.GVH / lay.dom.h).v4('uEcl', uEc).v4('uEclC', uEcC)
+      domDe(uSolDe(pg.emit.use())).t('uS', R.S.r).t('uC', R.C.r).t('uBB', R.bb).t('uV', R.V.r).t('uHt', R.ht).t('uO1', O1).t('uF', R.F.r).t('uVel', R.vel.r).f('uOOn', R.oOn).f('uFin', fin).f('uEch', (800 / U) * (SC().fin || 1)).f('uVoile', SC().voile == null ? [0.4, 0.4, 0, 0.6][sc] : SC().voile).f('uCell', R.GVW / lay.dom.w, R.GVH / lay.dom.h).v4('uEcl', uEc).v4('uEclC', uEcC)
         .f('uRes', W, H).f('uGS', R.GSW, R.GSH).f('uTime', VF)
         .f('uO2', ox).f('uIgn', 0.3).f('uBurn', BURN * SC().brule).f('uVent', vent).f('uFlame', SC().eclat || [0.42, 0.44, 1, 0.52][sc]).f('uSalt', 2.4).f('uBlue0', (sc === 1 ? 0.025 : sc === 3 ? 0.03 : 0.06) + 0.5 * (1 - clamp(cfg.g, 0, 1))).f('uWob', 1.2).f('uDecor', dec).f('uInt', sInt).f('uDetail', sc === 3 ? 0.8 : 1)
         .i('uScene', sc).f('uSph', sph.x, sph.y, sph.r)
@@ -1436,6 +1438,7 @@
       get buches() { return E; },
       get _R() { return R; }, // pour les essais automatisés
       ajouterBuche: () => ajouterBuche(false), reinitBuches,
+      get _q() { return encombre; },
       get etat() {
         return {
           scene: cfg.scene, outil: cfg.tool, sel: cfg.sel, ips: Math.round(ips), qualite: cfg.q, qualiteAuto: !!juge && juge.mode() === 'auto', juge: juge ? juge.stats() : null, repli: !!repli, pause: cfg.pause,

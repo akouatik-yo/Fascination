@@ -233,7 +233,7 @@ void main(){
     // le tirage : le conduit chaud aspire
     vec2 tq = abs(p - uTir.xy) / uTir.zw; v.y += uTirK * uDt * smoothstep(1., .55, tq.x) * smoothstep(1., .7, tq.y);
     // conduit fermé : la fumée bute sous le linteau, s'y étale, puis déborde lentement sur toute la largeur
-    if (uDebord > 0.){ float bd = smoothstep(uRes.y * .03, 0., abs(p.y - uLint)); v.y *= exp(-uDt * 26. * uDebord * bd); v *= exp(-uDt * 1.6 * uDebord * smoothstep(uLint, uLint - 20., p.y)); }
+    if (uDebord > 0.){ float bd = smoothstep(uRes.y * .03, 0., abs(p.y - uLint)); v.y *= exp(-uDt * 48. * uDebord * bd); v *= exp(-uDt * 1.6 * uDebord * smoothstep(uLint, uLint - 20., p.y)); }
     // les bûches freinent l'air qui les traverse
     for (int i = 0; i < 12; i++){
       if (i >= uN) break;
@@ -605,7 +605,7 @@ void main(){
 }`,
 
     emit: HEAD + BSPLINE + EMIT_DOM + FLOT + BOIS + `
-uniform sampler2D uS, uC, uBB, uV, uHt, uO1; uniform float uFin, uOOn, uVoile; uniform vec4 uEcl[4]; uniform vec4 uEclC[4]; uniform vec2 uRes, uGS; uniform float uO2, uIgn, uBurn, uVent, uFlame, uSalt, uBlue0, uWob, uDecor, uInt, uDetail;
+uniform sampler2D uS, uC, uBB, uV, uHt, uO1, uF; uniform float uFin, uOOn, uVoile; uniform vec4 uEcl[4]; uniform vec4 uEclC[4]; uniform vec2 uRes, uGS; uniform float uO2, uIgn, uBurn, uVent, uFlame, uSalt, uBlue0, uWob, uDecor, uInt, uDetail;
 uniform vec4 uBed, uBedK; uniform vec4 uRev[6];
 out vec4 o;
 vec3 bb(float T){ return texture(uBB, vec2(clamp((T * 1250. - 300.) / 1600., 0., 1.), .5)).rgb; }
@@ -647,6 +647,13 @@ void main(){
     e += c.rgb * smoothstep(.25, .7, T) * uSalt;
   }
   e *= uFlame;
+  if (!vide){
+    // la fumée grasse mange la flamme : il n'en reste que des lueurs rouges dans les déchirures
+    vec4 fg = texture(uF, suv); if (fg.a > .02){
+      float gras = 1. - smoothstep(.04, .2, dot(fg.rgb, vec3(.33)) / fg.a), tr = flot(p + 13., suv, vec2(.045, .026), .7);
+      float k = exp(-fg.a * 7. * smoothstep(.28, .62, tr)); e *= mix(vec3(1.), vec3(k, k * mix(.5, 1., k), k * k) * .94 + vec3(.05, .012, .002), gras);
+    }
+  }
   if (uScene == 2){
     vec4 V = texture(uV, vUv);
     e = e * (1. - V.a * .55) + V.rgb;
@@ -752,12 +759,16 @@ void main(){
     vec2 n = -g / (length(g) + .12);                                 // vers le dehors de la volute
     float vol = flot(p, suv, vec2(.03, .024), 1.3) * .6 + flot(p + 41., suv, vec2(.075, .06), .8) * .4, bosse = smoothstep(.25, .75, vol);
     vec3 L = texture(uLt, vUv + n * .035).rgb * .75 + texture(uLt, vUv + vec2(0., -.07)).rgb * .35;   // la lueur vue par ce côté de la volute
-    float ciel = .55 + .45 * (n.y * .8 + (vol - .5) * 1.1);
     float dvt = uScene == 0 ? 1. - .8 * smoothstep(uLint + 20., uLint - 14., p.y) : 1.;   // devant le manteau, la fumée n'est plus éclairée que de dos
+    float ciel = .55 + .45 * (n.y * .8 + (vol - .5) * 1.1);
     vec3 lum = uAmbF * ciel * (.75 + .5 * bosse) + dvt * L * uClair * (.55 + .7 * bosse);
-    float d = F.a * (.5 + 1. * bosse), aF = 1. - exp(-d * 1.7);
-    vec3 teinte = max(F.rgb / max(F.a, 1e-3), vec3(.03));
-    c = c * (1. - aF) + (teinte * lum + vec3(.006, .005, .005)) * aF; a = a * (1. - aF) + aF;
+    vec3 teinte = max(F.rgb / max(F.a, 1e-3), vec3(.012));
+    float gras = 1. - smoothstep(.04, .2, dot(teinte, vec3(.33)));                          // fumée noire : pneu, plastique, huile
+    float d = F.a * (.5 + 1. * bosse), aF = 1. - exp(-d * mix(1.7, 6.5, gras));
+    // elle est opaque : le feu n'en éclaire que le ventre, brun orangé ; le cœur et le dessus restent noirs
+    vec3 dessous = texture(uLt, vUv + vec2(0., -.055)).rgb * .8 + texture(uLt, vUv + vec2(0., -.12)).rgb * .6 + (texture(uLt, vUv + vec2(.075, -.05)).rgb + texture(uLt, vUv + vec2(-.075, -.05)).rgb + texture(uLt, vUv + vec2(.14, -.1)).rgb + texture(uLt, vUv + vec2(-.14, -.1)).rgb) * .45;
+    vec3 ventre = dessous / (1. + .35 * dessous) * vec3(.28, .125, .05) * gras * dvt * dvt * dvt * smoothstep(.1, .95, -n.y * .55 + (.6 - vol) * 1.1 + .3) * smoothstep(.02, .3, aF);
+    c = c * (1. - aF) + (teinte * lum * mix(1., .6, gras) + ventre + mix(vec3(.006, .005, .005), vec3(.02, .0165, .015) * bosse, gras)) * aF; a = a * (1. - aF) + aF;
     stv = min(.92, stv * (.45 + 1.05 * bosse) * 1.15);   // la vapeur aussi a ses volutes
     vec3 vap = vec3(.62, .64, .68) * (glow * 1. + L * .3 + uAmbF * (.55 + .7 * ciel) + .03);
     c = c * (1. - stv) + vap * stv; a = a * (1. - stv) + stv;
@@ -922,7 +933,7 @@ void main(){
   if (uScene == 0) em *= smoothstep(.35, .65, ht.g);   // bord net de la pierre devant la flamme
   if (uOOn > .5) em *= 1. - .62 * texture(uO1, vUv).a;   // la charpente se découpe nette devant la flamme (l'émission est à mi-définition)
   vec4 fu = texture(uFu, vUv);
-  em *= 1. - fu.a * .6;
+  float cl = dot(fu.rgb, vec3(.33)) / max(fu.a, .02); em *= 1. - fu.a * mix(.96, .55, smoothstep(.05, .25, cl));   // une fumée noire mange la flamme, une blanche la voile
   em += texture(uBl, vUv).rgb * uBloom * (uScene == 0 ? mix(.45, 1., ht.g) : 1.);
   col = col * (1. - fu.a) + fu.rgb;
   if (uFond > .5){

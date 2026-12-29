@@ -90,13 +90,13 @@ precision highp float; uniform vec2 uRes; uniform vec4 uBande; out vec2 vP; void
 uniform sampler2D uLit; uniform vec4 uGeo; uniform float uTime, uEch, uTherm, uHaut; layout(location = 0) out vec4 o0; layout(location = 1) out vec4 o1;
 vec2 morceau(vec2 p){ vec2 n = floor(p), f = fract(p), id = n; float d1 = 8., d2 = 8.; for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++){ vec2 g = vec2(float(i), float(j)); vec2 r = g + vec2(alea(n + g), alea(n + g + 31.7)) - f; float d = dot(r, r); if (d < d1){ d2 = d1; d1 = d; id = n + g; } else if (d < d2) d2 = d; } return vec2(sqrt(d2) - sqrt(d1), alea(id * 1.37 + .5)); }
 void main(){
-  float u = (vP.x - uGeo.x) / uGeo.y; if (u < 0. || u > 1.) discard; vec2 c = texture(uLit, vec2(u, .5)).rg * vec2(2.5, 2.2);
+  float u = (vP.x - uGeo.x) / uGeo.y; if (u < 0. || u > 1.) discard; vec2 c = texture(uLit, vec2(u, .5)).rg * vec2(2.5, 2.2); c.y = 1.35 * sqrt(c.y);
   vec2 q = vP * uEch; float y = uGeo.z - vP.y, h = (1. - exp(-c.x * .9 - c.y * .5)) * uHaut * (.55 + .9 * fbm(vec2(q.x * .06, 3.))) , bas = uHaut * .42 * min(1., c.x * 1.5 + c.y);
   if (h < .6 && bas < .6) discard;
   float a = clamp(h - y + .5, 0., 1.) * smoothstep(-bas - 1.5, -bas * .5, y + (vnoise(q * .2) - .5) * 5.); if (a < .01) discard;
-  vec2 M = morceau(q / vec2(8., 5.5)); float joint = 1. - smoothstep(.03, .24, M.x), chaud = c.y * (.4 + .9 * M.y) * (.7 + .3 * vnoise(vec2(q.x * .04, uTime * .6)));
-  vec3 alb = mix(vec3(.12, .11, .105), vec3(.52, .5, .48), M.y * M.y * smoothstep(1.2, .1, c.y)) * (1. - .5 * joint);
-  float b = clamp((joint * .55 + .15 + .55 * M.y * smoothstep(.5, 1.6, c.y)) * chaud, 0., .95);
+  vec2 M = morceau(q / vec2(6.4, 4.2)); float joint = 1. - smoothstep(.03, .24, M.x), chaud = c.y * (.4 + .9 * M.y) * (.7 + .3 * vnoise(vec2(q.x * .04, uTime * .6)));
+  vec3 alb = mix(vec3(.12, .11, .105), vec3(.4, .385, .37), M.y * M.y * smoothstep(1.2, .1, c.y)) * (.55 + .45 * smoothstep(.1, .6, M.x)) * (1. - .5 * joint);
+  float b = clamp((joint * .75 + .24 + .6 * M.y * smoothstep(.5, 1.6, c.y)) * chaud, 0., .95);
   if (uTherm > .5){ o0 = vec4(vec3(.05 + .5 * min(1., c.y)) * a, a); o1 = vec4(0.); return; }
   o0 = vec4(alb * a, a); o1 = vec4((vec2((M.y - .5) * .6, .35) * .5 + .5) * a, b * a, .35 * a);
 }`;
@@ -144,7 +144,7 @@ void main(){
       if (Rv !== c.R) preparer(c); const gl = c.gl, [n, lig] = remplir(), M = _.ech(), k = Math.min(1.6, 800 / c.H);
       for (let i = 0; i < _.NB; i++) { litD[i * 4] = o8(_.cendre[i] / 2.5); litD[i * 4 + 1] = o8(_.braise[i] / 2.2); litD[i * 4 + 3] = 255; }
       gl.bindTexture(gl.TEXTURE_2D, tLit); gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, _.NB, 1, gl.RGBA, gl.UNSIGNED_BYTE, litD);
-      const hl = Math.max(9, 0.13 * _.GR * M), sol = _.py(0); gl.bindVertexArray(vaoN);
+      const hl = Math.max(9, 0.19 * _.GR * M), sol = _.py(0); gl.bindVertexArray(vaoN);
       pgL.use().t('uLit', tLit).f('uRes', c.W, c.H).f('uBande', 0, sol - hl * 1.8, c.W, hl * 2.8).f('uGeo', _.px(_.X0), _.NB * _.db * M, sol, 0).f('uTime', c.temps).f('uEch', k).f('uTherm', therm ? 1 : 0).f('uHaut', hl); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
       if (!n) return;
       gl.bindTexture(gl.TEXTURE_2D, tCell); gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, MAXC, lig * 2, gl.RGBA, gl.UNSIGNED_BYTE, cel, 0);

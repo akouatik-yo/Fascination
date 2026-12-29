@@ -46,10 +46,11 @@
   function creer(m, reglages) {
     const P = racine.planck || (typeof require === 'function' ? require('./planck.min.js') : null);
     if (!P) throw new Error('feu-structures : planck.min.js manque');
-    const V = P.Vec2, opt = Object.assign({ graine: 7, rythme: 0, vent: 0, humidite: 0, oxygene: 21, etincelles: 1, flamme: 1 }, reglages || {});
+    const V = P.Vec2, opt = Object.assign({ graine: 7, rythme: 0, vent: 0, humidite: 0, oxygene: 21, etincelles: 1, flamme: 0 }, reglages || {});
     let vue = m ? m.vue : { W: opt.W || 1333, H: opt.H || 800, sol: (opt.H || 800) * (opt.sol || 0.8), metre: (opt.H || 800) / (opt.metres || 5), scene: 'atelier' };
     const HM = opt.metres || Math.round(vue.H / vue.metre), D = HM / 52, X0 = -NX * D / 2;   // la grille : 2,4 hauteurs d'écran de large, la même sur tous les appareils
     const rythme = opt.rythme || Math.max(1, Math.pow(HM / 5, 0.72)), GR = HM / 5, ECHF = Math.pow(GR, 1.05);   // GR : grandeur de la scène (1 l'atelier, environ 7 le géant)
+    if (!opt.flamme) opt.flamme = GR > 3 ? 0.72 : 1;
     let cadre = null, alea = hasard(opt.graine);
     const px = (x) => (cadre ? cadre.x : vue.W / 2) + x * ech(), py = (y) => (cadre ? cadre.y : vue.sol) - y * ech(), ech = () => (cadre ? cadre.metre : vue.metre), mx = (X) => (X - (cadre ? cadre.x : vue.W / 2)) / ech(), my = (Y) => ((cadre ? cadre.y : vue.sol) - Y) / ech();
 
@@ -158,6 +159,7 @@
     function ruptures() {
       for (const p of pieces.slice()) {
         if (p.fixe || p.mort || p.type === 'bidon' || p.type === 'bac' || !collision(p)) continue;
+        if (p.chauffe && !p.corps.isAwake()) p.corps.setAwake(true);   // une pièce endormie ne rend plus ses efforts
         let pire = 0, ou = -1; const lim = p.charniere == null ? -1 : p.charniere;
         for (let i = 0; i < p.n; i++) { if (i === lim) continue; const k = tenue(p, i), f = Math.abs(p.mom[i]), c = Math.max(0, -p.axe[i]), u = (f + c * p.e * 0.06) / (k.M + 1e-6) + Math.abs(p.axe[i]) / (k.N + 1e-6); if (u > pire) { pire = u; ou = i; } }
         p.usure = pire;
@@ -249,7 +251,7 @@
       const ac = dt * ACC * rythme, dr = dt * rythme; let nf = 0, P0 = 0; DEP.fill(0);
       for (let i = sources.length - 1; i >= 0; i--) { const s = sources[i]; s.t += dt; if (s.t > s.duree) { sources.splice(i, 1); continue; } const r = Math.max(1, Math.round(s.r / D)), c = caseDe(s.x, s.y); if (c < 0) continue; const ci = c % NX, cj = (c / NX) | 0; for (let b = -r; b <= r; b++) for (let a = -r; a <= r; a++) { const x = ci + a, y = cj + b; if (x < 0 || x >= NX || y < 0 || y >= NY || a * a + b * b > r * r) continue; DEP[y * NX + x] += s.p / (1 + 0.4 * (a * a + b * b)); } }
       // les braises au sol : elles chauffent ce qui les touche, s'usent, laissent de la cendre
-      for (let b = 0; b < NB; b++) { const q = braise[b]; if (q < 0.004) { braise[b] = 0; continue; } const g = caseDe(X0 + (b + 0.5) * db, 0); if (g >= 0) DEP[g] += Math.min(1, q) * 0.24; const u = q * 0.014 * dt * Math.pow(rythme, 0.25) * (0.4 + 0.6 * (g < 0 ? 1 : Math.min(1.3, O2[g]))); braise[b] = q - u; cendre[b] += u * 0.3; }
+      for (let b = 0; b < NB; b++) { const q = braise[b]; if (q < 0.004) { braise[b] = 0; continue; } const g = caseDe(X0 + (b + 0.5) * db, 0); if (g >= 0) DEP[g] += Math.min(1, q) * 0.24; const u = q * 0.0055 * dt * Math.pow(rythme, 0.25) * (0.4 + 0.6 * (g < 0 ? 1 : Math.min(1.3, O2[g]))); braise[b] = q - u; cendre[b] = Math.min(4, cendre[b] + u * 1.1); }
       for (const p of pieces) {
         const Mt = p.M, c = p.corps, n = p.n, off = p.e * 0.5 * (p.type === 'arbre' ? 0.3 : 1) + D * 1.05; let vif = false, chaud = false; const e = p.mince || p.e, ca = Math.cos(c.getAngle()), sa = Math.sin(c.getAngle()), o = c.getPosition();
         for (let i = 0; i < n; i++) {
@@ -346,7 +348,7 @@
         if (k < 0.36 || j.fm > lim) { const q = j.j.getAnchorA().clone(); gerbe(q.x, q.y, 14, 120, k < 0.6 ? 0.6 : 0, 0.05 * GR); rompre(j, k < 0.36 ? 'brule' : 'force'); }
       }
     }
-    function emietter(p, a, b) { for (let i = a; i < b; i++) { const q = p.corps.getWorldPoint(V(p.s0 + (i + 0.5) * p.dl, 0)), k = (p.e * p.dl) / (GR * GR); if (p.M.all) { poserBraise(q.x, 0.1 + 9 * k * (0.3 + p.char[i])); cendre[clamp(((q.x - X0) / db) | 0, 0, NB - 1)] += 0.8 * k; gerbe(q.x, q.y, 10, 90, 0.7, p.e * 0.5); } } }
+    function emietter(p, a, b) { for (let i = a; i < b; i++) { const q = p.corps.getWorldPoint(V(p.s0 + (i + 0.5) * p.dl, 0)), k = (p.e * p.dl) / (GR * GR); if (p.M.all) { poserBraise(q.x, 0.16 + 20 * k * (0.3 + p.char[i])); cendre[clamp(((q.x - X0) / db) | 0, 0, NB - 1)] += 0.8 * k; gerbe(q.x, q.y, 10, 90, 0.7, p.e * 0.5); } } }
 
     function brulerCordes(dt) {
       for (const j of cordes) {
@@ -450,7 +452,9 @@
       detruire() { off.forEach((f) => f()); if (rendu) rendu.detruire(); if (m) { m.emetteurs('struct', null); m.murs('struct', null); } }, thermique(v) { if (rendu) rendu.thermique(v); },
     };
     const off = []; let rendu = null;
-    if (m) { rendu = racine.FEU_STRUCT_RENDU ? racine.FEU_STRUCT_RENDU(S, m, { MAXC, MAXP, MAXSEG, CLES }) : null; off.push(m.sur('pas', (dt) => { pas(dt); if (rendu) rendu.pas(dt); }), m.sur('taille', () => { vue = m.vue; vues = 1; })); }
+    if (m) { rendu = racine.FEU_STRUCT_RENDU ? racine.FEU_STRUCT_RENDU(S, m, { MAXC, MAXP, MAXSEG, CLES }) : null; off.push(m.sur('pas', (dt) => { pas(dt); if (rendu) rendu.pas(dt); }), m.sur('taille', () => { vue = m.vue; vues = 1; }),
+      // les outils du moteur agissent aussi sur les pièces
+      m.sur('impact', (k, X, Y) => { if (!pieces.length || opt.outils === false) return; const x = mx(X), y = my(Y); if (k === 'eau') eau(x, y, 0.35 * GR, 3 * GR * GR); else if (k === 'essence') S.allumer(x, y, 0.3 * GR, { duree: 3, puissance: 1.5 }); else if (k === 'petard') { demarrer(); explosion(x, y, 0.35); } else if (k === 'comete' || k === 'lycopode') S.allumer(x, y, 0.2 * GR, { duree: 1.5 }); })); }
     return S;
   }
   const API = { creer, MAT, TYPES, ACC };

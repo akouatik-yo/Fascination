@@ -40,3 +40,6 @@ Outil en ligne de commande d’OpenAI (compte du commanditaire), consignes résu
 
 ## Le phare, vingt sculptures (29/12/2026)
 Outil en ligne de commande d’OpenAI (compte du commanditaire) : huit planches de six silhouettes noires (renard, corbeau, théière, lapin, dragon, vélo…), découpées et serrées dans `briques/phare/ph-silhouettes.js`. Aucune image livrée telle quelle.
+
+## Le feu et les maladroits (29/12/2026)
+Outil en ligne de commande d’OpenAI (compte du commanditaire), planches sur fond uni détourées par l'atelier. `briques/feu/images/` : `objets` (48 objets à lancer), `arbres` (8), `foule`, `matieres` (12 textures), `desert`, `clairiere`, `hangar`. `briques/maladroits/images/` : 48 objets et morceaux d'objets (canard, tasse, ciseaux, poupée russe, voiture, soufflet d'accordéon…).

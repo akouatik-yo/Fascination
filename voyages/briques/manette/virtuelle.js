@@ -10,7 +10,7 @@ const garde = (k, v) => { try { g.localStorage.setItem(k, JSON.stringify(v)); } 
 const el = (tag, cls, parent, texte) => { const e = d.createElement(tag); if (cls) e.className = cls; if (texte != null) e.textContent = texte; if (parent) parent.appendChild(e); return e; };
 
 const ateliers = [];
-let etat = lit('voyages:manette', { on: false, pas: true, fin: false });
+let etat = lit('voyages:manette', { on: false, pas: true, fin: false, aimant: false, vu: false });
 const noter = () => garde('voyages:manette', etat);
 let racine = null, svg = null, disposer = false, seulementIci = false, choisiMep = null, compte = null, tCompte = 0, axeRot = 0;
 
@@ -54,10 +54,39 @@ function compter(quoi, n, unite) {
   compte.n += n; tCompte = Date.now();
   dessinerAide();
 }
+let guides = [], tGuides = 0;
+/* l'aimant, pour tous les ateliers : le bord ou l'alignement d'une voisine à moins d'un demi-pas, sinon la grille ; tout passe par bouger() */
+function aimanter(a, cote) {
+  const p = etat.aimant && piece(a); if (!p) return;
+  const P = pasDe(a), q = etat.fin ? P.fin : P.move, o = {};
+  if (cote === 'd') {
+    const L = rots(a), pas = etat.fin ? Math.max(1, P.rot / 5) : P.rot;
+    for (const k of L) { const r = p['r' + k]; if (typeof r !== 'number') continue; const d = Math.round(r / pas) * pas - r; if (Math.abs(d) > 0.01) o['dr' + k] = d; }
+  } else {
+    const V = a.voisins ? a.voisins() || [] : [], autre = a.axes.prof ? 'z' : 'y', pris = [];
+    for (const [k, t, k2, t2] of [['x', 'l', autre, 'p'], [autre, 'p', 'x', 'l']]) {
+      if (!(k === 'x' ? a.axes.gd : a.axes.prof || a.axes.hb)) continue;
+      let cible = null, ecart = q / 2 + 1e-6;
+      for (const v of V) {
+        const moi = p[t] || 0, lui = v[t] || 0;
+        if (Math.abs(v[k2] - p[k2]) > ((p[t2] || 0) + (v[t2] || 0)) / 2 + 6 * q) continue;
+        for (const c of [v[k], v[k] - (moi + lui) / 2, v[k] + (moi + lui) / 2]) if (Math.abs(c - p[k]) < ecart) { ecart = Math.abs(c - p[k]); cible = { c, v }; }
+      }
+      const c = cible ? cible.c : Math.round(p[k] / q) * q;
+      if (Math.abs(c - p[k]) > 0.005) o['d' + k] = c - p[k];
+      if (cible) pris.push([k, c, cible.v]);
+    }
+    guides = pris.map(([k, c, v]) => { const moi = Object.assign({}, p, { [k]: c }), lui = Object.assign({}, v, { [k]: c }); return [[moi.x, moi.y, moi.z], [lui.x, lui.y, lui.z]]; });
+    tGuides = Date.now();
+  }
+  if (Object.keys(o).length && bouger(a, o) && M.vibrer) M.vibrer(0.25, 25);
+  dessinerAide();
+}
 function unPas(a, cote, sx, sy) {
   const P = pasDe(a), q = etat.fin ? P.fin : P.move, qr = etat.fin ? Math.max(1, P.rot / 5) : P.rot;
   const o = ordre(a, cote, sx, sy, q, qr, true);
   if (!bouger(a, o)) return;
+  aimanter(a, cote);
   if (cote === 'd' && sx && rots(a).length) compter('rot', sx * qr, '°'); else compter(cote + (Math.abs(sx) > Math.abs(sy) ? 'x' : 'y'), sx + sy > 0 ? 1 : -1, 'pas');
 }
 /* mouvement continu, v ∈ 0..1 */
@@ -71,7 +100,7 @@ function faire(a, quoi) {
   if (quoi === 'jeter') { a.jeter(); rendre(); }
   else if (quoi === 'pas') { etat.pas = !etat.pas; noter(); }
   else if (quoi === 'fin') { etat.fin = !etat.fin; noter(); }
-  else if (quoi === 'aimant') a.aimant.ecrire(!a.aimant.lire());
+  else if (quoi === 'aimant') { etat.aimant = !etat.aimant; noter(); if (a.aimant) a.aimant.ecrire(etat.aimant); if (etat.aimant) aimanter(a, 'g'); }
   else if (quoi === 'prec') a.voisine(-1);
   else if (quoi === 'suiv') a.voisine(1);
   else if (quoi === 'axe') { axeRot++; }
@@ -94,7 +123,7 @@ const ELEMENTS = [
   ['croixD', 'Croix : haut et rotation', (a) => a.axes.hb || rots(a).length],
   ['taille', 'Taille', (a) => !!a.axes.taille],
   ['valider', 'Valider', (a) => !!a.valider], ['annuler', 'Annuler', (a) => !!a.annuler], ['copier', 'Copier', (a) => !!a.copier], ['jeter', 'Jeter', (a) => !!a.jeter],
-  ['pas', 'Libre ou par pas', () => true], ['aimant', 'Aimant', (a) => !!a.aimant], ['fin', 'Fin', () => true],
+  ['pas', 'Libre ou par pas', () => true], ['aimant', 'Aimant', () => true], ['fin', 'Fin', () => true],
   ['prec', 'Pièce précédente', (a) => !!a.voisine], ['suiv', 'Pièce suivante', (a) => !!a.voisine],
   ['cadrer', 'Cadrer', (a) => !!a.cadrer], ['poser', 'Poser', (a) => !!a.poser], ['axe', 'Axe de rotation', (a) => rots(a).length > 1],
   ['disposer', 'Disposer', () => true]
@@ -122,19 +151,53 @@ function enregistrer() {
 function gaucher() { for (const k in places) places[k].x = 1 - places[k].x; }
 
 /* ───────── dessiner ───────── */
-const FLECHES = '<svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="48"/><path d="M50 7l11 15H39zM50 93L39 78h22zM7 50l15-11v22zM93 50L78 61V39z"/><circle class="mt-coeur" cx="50" cy="50" r="12"/></svg>';
+/* une croix ne dessine que les directions que l'atelier sait faire */
+function fleches(a, cote) {
+  const X = a.axes, plein = (t) => '<path d="' + t + '"/>', trait = (t) => '<path class="mt-trait" d="' + t + '"/>';
+  let s = '';
+  if (cote === 'g') {
+    if (X.gd) s += plein('M7 50l15-11v22zM93 50L78 61V39z');
+    /* la profondeur : une petite flèche au loin, une grosse tout près, et les bords d'un chemin qui fuit */
+    if (X.prof) s += plein('M50 11l6 9H44z') + plein('M50 95L31 74h38z') + trait('M36 68l7-42M64 68l-7-42');
+    else if (X.hb) s += plein('M50 7l11 15H39zM50 93L39 78h22z');
+  } else {
+    if (X.hb) s += plein('M50 7l11 15H39zM50 93L39 78h22z') + trait('M50 22v12M50 78V66');
+    if (rots(a).length) s += trait('M22 33C10 41 10 59 22 67M78 33c12 8 12 26 0 34') + plein('M30 72l-15 1 7-13zM70 72l15 1-7-13z');
+  }
+  return '<svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="48"/>' + s + '<circle class="mt-coeur" cx="50" cy="50" r="10"/></svg>';
+}
+const DESSINS = {
+  valider: 'M5 13l4 4L19 7', annuler: 'M9 14L4 9l5-5M4 9h10a6 6 0 0 1 0 12h-3', copier: 'M9 9h11v11H9zM5 15H4V4h11v1',
+  jeter: 'M4 7h16M10 7V4h4v3M6 7l1 13h10l1-13M10 11v5M14 11v5',
+  pas: 'M3 20h5v-5h5v-5h5V5h3', libre: 'M3 16c4-10 7 4 10-4s5-6 8-3',
+  aimant: 'M6 4v8a6 6 0 0 0 12 0V4h-4v8a2 2 0 0 1-4 0V4zM6 8h4M14 8h4',
+  fin: 'M3.500 8.500h17v7h-17zM7 8.500v3.500M10.300 8.500v2.300M13.700 8.500v2.300M17 8.500v3.500',
+  prec: 'M15 5l-7 7 7 7', suiv: 'M9 5l7 7-7 7',
+  cadrer: 'M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5M12 10a2 2 0 1 0 0 4 2 2 0 0 0 0-4z',
+  poser: 'M12 3v11M7 10l5 5 5-5M4 20h16', axe: 'M19 12a7 7 0 1 1-3-5.700M16 2v5h-5',
+  disposer: 'M12 3v18M3 12h18M9 6l3-3 3 3M9 18l3 3 3-3M6 9l-3 3 3 3M18 9l3 3-3 3'
+};
+const dessin = (k) => '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="' + DESSINS[k] + '"/></svg>';
 function etiquette(a, k) {
-  if (k === 'valider') return ['A', 'Valider']; if (k === 'annuler') return ['B', 'Annuler']; if (k === 'copier') return ['X', 'Copier'];
-  if (k === 'jeter') return ['', 'Jeter']; if (k === 'pas') return ['', etat.pas ? 'Par pas' : 'Libre']; if (k === 'aimant') return ['', 'Aimant'];
-  if (k === 'fin') return ['', 'Fin']; if (k === 'prec') return ['‹', 'Pièce']; if (k === 'suiv') return ['›', 'Pièce'];
-  if (k === 'cadrer') return ['', 'Cadrer']; if (k === 'poser') return ['', 'Poser']; if (k === 'axe') { const L = rots(a); return ['', 'Axe ' + L[axeRot % L.length]]; }
-  return ['', 'Disposer'];
+  const L = { valider: 'A', annuler: 'B', copier: 'X' };
+  if (k === 'pas') return ['', etat.pas ? 'Par pas' : 'Libre', etat.pas ? 'pas' : 'libre'];
+  if (k === 'axe') { const R = rots(a); return ['', 'Axe ' + R[axeRot % R.length], 'axe']; }
+  const n = { valider: 'Valider', annuler: 'Annuler', copier: 'Copier', jeter: 'Jeter', aimant: 'Aimant', fin: 'Fin', prec: 'Pièce avant', suiv: 'Pièce après', cadrer: 'Cadrer', poser: 'Poser', disposer: 'Disposer' };
+  return [L[k] || '', n[k], k];
 }
 function fabriquer(a, k) {
   const e = el('div', 'mt-el mt-' + k, racine); e.setAttribute('data-mt', k);
-  if (k === 'croixG' || k === 'croixD') { e.innerHTML = FLECHES; croix(e, k === 'croixG' ? 'g' : 'd'); }
+  if (k === 'croixG' || k === 'croixD') { e.innerHTML = fleches(a, k === 'croixG' ? 'g' : 'd'); croix(e, k === 'croixG' ? 'g' : 'd'); }
   else if (k === 'taille') { e.innerHTML = '<i></i><b>+</b><s>−</s>'; reglette(e); }
-  else { const b = el('button', 'mt-bouton', e); b.type = 'button'; b.innerHTML = '<b></b><span></span>'; b.addEventListener('click', () => { if (!disposer && actif()) faire(actif(), k); }); }
+  else {
+    const b = el('button', 'mt-bouton', e); b.type = 'button'; b.innerHTML = '<b></b><span></span>'; el('em', 'mt-nom', e);
+    /* maintenir montre le nom, sans agir */
+    let t = 0, long = false;
+    b.addEventListener('pointerdown', () => { long = false; t = setTimeout(() => { long = true; e.classList.add('mt-dit'); }, 350); });
+    const lever = () => { clearTimeout(t); setTimeout(() => e.classList.remove('mt-dit'), 900); };
+    b.addEventListener('pointerup', lever); b.addEventListener('pointercancel', lever);
+    b.addEventListener('click', () => { if (!long && !disposer && actif()) faire(actif(), k); long = false; });
+  }
   mise(e, k);
   return e;
 }
@@ -188,7 +251,7 @@ function croix(e, cote) {
     if (!image) image = g.requestAnimationFrame(tour);
   });
   e.addEventListener('pointermove', (ev) => { if (ev.pointerId === pid) viser(ev); });
-  const fin = (ev) => { if (ev.pointerId !== pid) return; pid = null; dir = null; e.removeAttribute('data-dir'); };
+  const fin = (ev) => { if (ev.pointerId !== pid) return; pid = null; dir = null; e.removeAttribute('data-dir'); const a = actif(); if (a) aimanter(a, cote); };
   e.addEventListener('pointerup', fin); e.addEventListener('pointercancel', fin); e.addEventListener('lostpointercapture', fin);
 }
 function reglette(e) {
@@ -263,12 +326,23 @@ function dessinerAide() {
   if (!haut || !bas) { svg.style.display = 'none'; return; }
   svg.style.display = 'block';
   const texte = compte && Date.now() - tCompte < 1500 ? Math.abs(Math.round(compte.n * 10) / 10) + (compte.unite === '°' ? '°' : ' ' + (compte.unite === 'crans' && Math.abs(compte.n) < 2 ? 'cran' : compte.unite)) : '';
-  svg.innerHTML = '<ellipse cx="' + bas[0] + '" cy="' + bas[1] + '" rx="16" ry="6"/>' + '<line x1="' + haut[0] + '" y1="' + haut[1] + '" x2="' + bas[0] + '" y2="' + bas[1] + '"/>' +
+  let fond = '';
+  if (etat.aimant) {
+    const P = pasDe(a), q = etat.fin ? P.fin : P.move, prof = a.axes.prof, y0 = p.sol || 0;
+    const pt = (u, v) => (prof ? a.projeter(u, y0, v) : a.projeter(u, v, p.z));
+    const cx = Math.round(p.x / q) * q, cv = Math.round((prof ? p.z : p.y) / q) * q, o = pt(cx, cv), o1 = pt(cx + q, cv);
+    const g1 = o && o1 ? Math.hypot(o1[0] - o[0], o1[1] - o[1]) : 20, m = g1 < 12 ? Math.ceil(12 / Math.max(1, g1)) : 1, r = q * m;
+    let t = '';
+    for (let i = -3; i <= 3; i++) for (const [A, B] of [[pt(cx + i * r, cv - 3 * r), pt(cx + i * r, cv + 3 * r)], [pt(cx - 3 * r, cv + i * r), pt(cx + 3 * r, cv + i * r)]]) if (A && B) t += 'M' + A[0] + ' ' + A[1] + 'L' + B[0] + ' ' + B[1];
+    fond += '<path class="mt-grille" d="' + t + '"/>';
+    if (Date.now() - tGuides < 1500) for (const [u, v] of guides) { const A = a.projeter(...u), B = a.projeter(...v); if (A && B) fond += '<line class="mt-guide" x1="' + A[0] + '" y1="' + A[1] + '" x2="' + B[0] + '" y2="' + B[1] + '"/>'; }
+  }
+  svg.innerHTML = fond + '<ellipse cx="' + bas[0] + '" cy="' + bas[1] + '" rx="16" ry="6"/>' + '<line x1="' + haut[0] + '" y1="' + haut[1] + '" x2="' + bas[0] + '" y2="' + bas[1] + '"/>' +
     (texte ? '<text x="' + (haut[0] + 18) + '" y="' + (haut[1] - 16) + '">' + texte + '</text>' : '');
 }
 
 /* ───────── montrer ou cacher ───────── */
-let signature = '';
+let signature = '', finNoms = 0;
 const aMontrer = () => { const a = actif(); if (!a || !etat.on || d.documentElement.classList.contains('mt-manette')) return null; if (d.querySelector('.mn .mn-feuille')) return null; return disposer || piece(a) ? a : null; };
 function dessiner() {
   const a = aMontrer();
@@ -288,11 +362,14 @@ function dessiner() {
   }
   if (disposer && !pan) panneau();
   racine.classList.toggle('mt-mep', disposer);
+  /* les noms : en disposant, et les quinze premières secondes de la première fois */
+  if (!etat.vu) { etat.vu = true; noter(); finNoms = Date.now() + 15000; }
+  racine.classList.toggle('mt-noms', disposer || Date.now() < finNoms);
   for (const e of racine.querySelectorAll('.mt-el')) {
     const k = e.getAttribute('data-mt'), b = e.querySelector('.mt-bouton');
     if (b) {
-      const [t, n] = etiquette(a, k); b.firstChild.textContent = t; b.lastChild.textContent = n; b.setAttribute('aria-label', n);
-      b.classList.toggle('mt-actif', (k === 'fin' && etat.fin) || (k === 'pas' && etat.pas) || (k === 'aimant' && !!a.aimant.lire()));
+      const [t, n, ic] = etiquette(a, k); b.firstChild.textContent = t; if (b._ic !== ic) { b._ic = ic; b.lastChild.innerHTML = dessin(ic); } e.querySelector('.mt-nom').textContent = n; b.setAttribute('aria-label', n);
+      b.classList.toggle('mt-actif', (k === 'fin' && etat.fin) || (k === 'pas' && etat.pas) || (k === 'aimant' && etat.aimant));
     }
     placer(e, k);
   }
@@ -323,7 +400,7 @@ if (g.MENU) {
 }
 
 /* ───────── la vraie manette dans un atelier (appelée par manette.js, une fois par image) ───────── */
-let repete = 0, prochain = 0;
+let avaitG = false, avaitD = false;
 M.atelierManette = (a, c) => {
   if (racine) dessiner();
   if (c.presse('A') && a.valider) a.valider();
@@ -333,6 +410,10 @@ M.atelierManette = (a, c) => {
   if (c.presse('RB') && a.voisine) a.voisine(1);
   if (c.presse('Y') && a.poser) a.poser();
   const fin = etat.fin; etat.fin = fin || c.v.LT > 0.3;
+  const gauche = !!(c.g[0] || c.g[1]), droite = c.v.RT <= 0.12 && !!(c.d[0] || c.d[1]);
+  if (avaitG && !gauche) aimanter(a, 'g');
+  if (avaitD && !droite) aimanter(a, 'd');
+  avaitG = gauche; avaitD = droite;
   for (const [k, sx, sy] of [['gauche', -1, 0], ['droite', 1, 0], ['haut', 0, -1], ['bas', 0, 1]]) if (c.presse(k)) unPas(a, 'g', sx, sy);
   const [gx, gy] = c.g;
   if (gx || gy) {

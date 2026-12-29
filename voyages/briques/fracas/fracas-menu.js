@@ -99,7 +99,7 @@
   if (g.MANETTE && g.MANETTE.atelier && FC.atelier) {
     const A = () => FC.atelier.menu;
     g.MANETTE.atelier({
-      id: 'fracas', nom: 'L’atelier', eviter: ['.fc-at-pan', '.fc-at-sel'], actif: () => J.pret && edition() && !$('.fc-voile'), choisie: () => A().choisie(),
+      id: 'fracas', nom: 'L’atelier', eviter: ['.fc-at-pan', '.fc-at-sel'], actif: () => J.pret && edition() && !$('.fc-voile'), choisie: () => A().choisie(), voisins: () => A().voisins(),
       axes: { gd: true, prof: true, hb: true, rot: ['z', 'y'] }, pas: { move: 0.1, fin: 0.02, rot: 15 }, vitesse: 1.6,
       bouger: (v) => A().bouger(v),
       repere: () => ({ droite: [1, 0], fond: [0, -1] }),

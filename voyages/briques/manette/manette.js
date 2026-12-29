@@ -200,8 +200,22 @@ M.aide = () => {
   }
   if (!bande) { bande = d.createElement('div'); bande.className = 'mt-aide'; d.body.appendChild(bande); }
   bande.innerHTML = L.filter((x) => x[1]).map(([k, t]) => '<span><b class="mt-b mt-b-' + (/^[ABXY]$/.test(k) ? k : 'n') + '">' + k + '</b>' + String(t).replace(/</g, '&lt;') + '</span>').join('');
-  bande.classList.add('mt-vu'); clearTimeout(tBande); tBande = setTimeout(() => bande.classList.remove('mt-vu'), 5000);
+  placerBande(); bande.classList.add('mt-vu'); clearTimeout(tBande); tBande = setTimeout(() => bande.classList.remove('mt-vu'), 5000);
 };
+
+/* en haut au centre, sous la rangée du haut ; plus bas tant qu'un panneau ou un bouton est dessous */
+function placerBande() {
+  const haut = parseFloat(d.documentElement.style.getPropertyValue('--mn-haut')) || 0;
+  const pris = (x, y) => { let e = sous(x, y); for (; e && e !== d.body && e !== d.documentElement && e.tagName !== 'CANVAS'; e = e.parentElement) { const r = e.getBoundingClientRect(); if (r.width * r.height > g.innerWidth * g.innerHeight * 0.6) continue; if (/^(BUTTON|INPUT|SELECT)$/.test(e.tagName) || !/rgba\(.*, 0\)$|transparent/.test(g.getComputedStyle(e).backgroundColor) || g.getComputedStyle(e).backgroundImage !== 'none') return true; } return false; };
+  let y = haut + 8;
+  for (; y < g.innerHeight * 0.55; y += 12) {
+    bande.style.top = y + 'px';
+    const r = bande.getBoundingClientRect(); let libre = true;
+    for (let i = 0; i <= 8 && libre; i++) for (const v of [r.top + 2, r.top + r.height / 2, r.bottom - 2]) if (pris(r.left + r.width * i / 8, v)) { libre = false; break; }
+    if (libre) return;
+  }
+  bande.style.top = haut + 8 + 'px';
+}
 
 /* ───────── une image ───────── */
 function lacherTout() {

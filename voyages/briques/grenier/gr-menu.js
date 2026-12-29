@@ -84,11 +84,14 @@ function bas() {
 /* ───────── la manette (../manette) : les petites pièces du décor, et la conduite ───────── */
 let gesteDe = null, gesteA = 0;
 const choisie = () => { if (!pret()) return null; const id = A().etat().selection, o = id && P().M.objets[id]; return o || null; };
+/* l'emprise au sol d'un objet, tourné comme il est */
+const emprise = (o) => { const m = GR.modeles[o.modele], t = m && m.taille, e = typeof o.ech === 'number' ? o.ech : 1; if (!t) return { l: 0, p: 0 }; const c = Math.abs(Math.cos(o.ry || 0)), s = Math.abs(Math.sin(o.ry || 0)), a = t[0] * e, b = (t[2] == null ? t[0] : t[2]) * e; return { l: a * c + b * s, p: a * s + b * c }; };
 const ecranDe = (o) => P().V.projeter(o.x, o.y, o.z);
 if (G.MANETTE && G.MANETTE.atelier) G.MANETTE.atelier({
   id: 'grenier', nom: 'Le grenier',
   actif: () => pret() && !A().etat().conduit && !A().depotOuvert() && !d.querySelector('#cn,#bc,#df-liste'),
-  choisie: () => { const o = choisie(); return o ? { id: o.id, x: o.x, y: o.y, z: o.z, sol: o.y } : null; },
+  choisie: () => { const o = choisie(); return o ? Object.assign({ id: o.id, x: o.x, y: o.y, z: o.z, sol: o.y, ry: (o.ry || 0) * 180 / Math.PI }, emprise(o)) : null; },
+  voisins: () => { const o = choisie(); return o ? Object.values(P().M.objets).filter((q) => q.id !== o.id && q.support === o.support && !q.voie && !q.lie).map((q) => Object.assign({ x: q.x, y: q.y, z: q.z }, emprise(q))) : []; },
   axes: { gd: true, prof: true, hb: false, rot: 'y', taille: [0.6, 1.6] }, pas: { move: 1, fin: 0.25, rot: 15, taille: 0.1 }, vitesse: 14,
   bouger: (v) => {
     const o = choisie(), M = P().M; if (!o) return false;

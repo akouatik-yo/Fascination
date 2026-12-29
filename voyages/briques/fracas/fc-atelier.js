@@ -513,7 +513,8 @@
     annuler: () => remonter(pile, refaits), refaire: () => remonter(refaits, pile),
     lien: () => !!(etat && etat.lien),
     /* pour la manette (fracas-menu.js) : la pièce choisie, la déplacer, ses voisines */
-    choisie: () => { const q = etat && etat.choisi && objet(etat.choisi); return q ? { id: q.id, x: q.x, y: q.y, z: q.z, ry: q.ry || 0, rz: q.rz || 0 } : null; },
+    choisie: () => { const q = etat && etat.choisi && objet(etat.choisi); if (!q) return null; const e = demi(q); return { id: q.id, x: q.x, y: q.y, z: q.z, ry: q.ry || 0, rz: q.rz || 0, l: e[0] * 2, p: e[2] * 2 }; },
+    voisins: () => doc.objets.filter((q) => !etat || q.id !== etat.choisi).map((q) => { const e = demi(q); return { x: q.x, y: q.y, z: q.z, l: e[0] * 2, p: e[2] * 2 }; }),
     bouger(v) {
       const q = etat && etat.choisi && objet(etat.choisi); if (!q) return false;
       if (Date.now() - gesteA > 600) noter(); gesteA = Date.now();

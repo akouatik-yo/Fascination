@@ -12,7 +12,8 @@ Les manches au pouce (`.pad`, `.mn-disque`) sont pris tout seuls par les deux st
 
 ## Atelier
 `MANETTE.atelier({...})` comme au contrat, et en plus : `choisie()` peut donner `sol` (hauteur du sol sous la pièce) ; `eviter: ['.ma-palette']`, les panneaux à ne pas recouvrir ;
-`bouger` peut rendre `'aimant'` (vibration). Une fonction absente = bouton absent. Appeler `MANETTE.rafraichir()` quand la pièce choisie change (sinon relu quatre fois par seconde).
+`bouger` peut rendre `'aimant'` (vibration). Une fonction absente = bouton absent.
+Aimant : fourni par la brique à tous les ateliers (grille de `pas.move`, `pas.rot` si `choisie()` donne `rx/ry/rz` en degrés). En plus, facultatifs : `voisins: () => [{ x, y, z, l, p }]` et `l, p` (emprise) dans `choisie()` : bords et alignements. Appeler `MANETTE.rafraichir()` quand la pièce choisie change (sinon relu quatre fois par seconde).
 
 ## À savoir
 - Le doigt lumineux envoie `pointerdown/move/up` puis `click` : un élément qui n'écoute que `touchstart` ou `mousedown` ne l'entend pas.

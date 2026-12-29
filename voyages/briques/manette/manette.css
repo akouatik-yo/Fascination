@@ -12,12 +12,18 @@
 .mt-taille i{position:absolute;left:46%;width:8%;top:26%;bottom:26%;background:currentColor;opacity:.5;border-radius:4px}
 .mt-taille b,.mt-taille s{position:absolute;left:0;right:0;text-align:center;font-size:22px;text-decoration:none}
 .mt-taille b{top:5%}.mt-taille s{bottom:5%}
-.mt-bouton{width:calc(var(--mt-u)*var(--mt-s));height:calc(var(--mt-u)*var(--mt-s));border-radius:50%;border:2px solid var(--mn-trait,#9fd8e8);background:var(--mn-fond,#10202c);color:var(--mn-trait,#e8f6fb);padding:0;display:flex;flex-direction:column;align-items:center;justify-content:center;font:inherit;font-size:calc(11px*var(--mt-s));box-shadow:0 3px 6px #0004;touch-action:none}
-.mt-valider .mt-bouton span,.mt-annuler .mt-bouton span{font-size:.9em}
-body.mt-ouverte #selection{display:none!important}
-.mt-bouton b{font-size:1.6em;line-height:1}.mt-bouton b:empty{display:none}
+.mt-bouton{width:calc(var(--mt-u)*var(--mt-s));height:calc(var(--mt-u)*var(--mt-s));border-radius:50%;border:2px solid var(--mn-trait,#9fd8e8);background:var(--mn-fond,#10202c);color:var(--mn-trait,#e8f6fb);padding:0;display:flex;flex-direction:column;align-items:center;justify-content:center;font:inherit;box-shadow:0 3px 6px #0004;touch-action:none}
+.mt-bouton span{display:flex;width:56%;height:56%}.mt-bouton svg,.mt-el .mt-bouton svg{width:100%;height:100%;filter:none}
+.mt-el .mt-bouton svg path{fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.mt-bouton b{font-size:calc(var(--mt-u)*var(--mt-s)*.36);line-height:1}.mt-bouton b:empty{display:none}.mt-bouton b:not(:empty)+span{width:36%;height:36%}
 .mt-bouton.mt-actif{background:var(--mn-accent,#59c7e0);color:var(--mn-sur,#10202c)}
 .mt-bouton:active{filter:brightness(1.2)}
+.mt-nom{position:absolute;left:50%;top:calc(100% + 1px);transform:translateX(-50%);display:none;white-space:nowrap;pointer-events:none;font:600 11px/1.2 system-ui,sans-serif;font-style:normal;color:#fff;background:#0c1118cc;border-radius:7px;padding:0 5px;z-index:1}
+.mt-noms .mt-nom,.mt-el.mt-dit .mt-nom{display:block}
+.mt-el svg .mt-trait{fill:none;stroke:var(--mn-trait,#9fd8e8);stroke-width:4;stroke-linecap:round}
+.mt-repere .mt-grille{fill:none;stroke:#fff;stroke-width:1.2;opacity:.75;filter:drop-shadow(0 0 1px #000)}
+body.mt-ouverte #selection{display:none!important}
+.mt-repere .mt-guide{stroke:#fff;stroke-width:1.5;stroke-dasharray:none;filter:drop-shadow(0 0 2px #000)}
 .mt-valider .mt-bouton{background:#2f8f3e;color:#fff;border-color:#d6ffd9}
 .mt-annuler .mt-bouton{background:#c23a34;color:#fff;border-color:#ffd9d6}
 .mt-copier .mt-bouton{background:#2b6fc4;color:#fff;border-color:#d6e8ff}
@@ -40,7 +46,7 @@ body.mt-ouverte #selection{display:none!important}
 .mt-doigt::after{content:'';position:absolute;left:-17px;top:-17px;width:34px;height:34px;border-radius:50%;box-sizing:border-box;border:2px solid #fff;background:radial-gradient(circle,#fff 0 4px,#ffe27a66 7px,#ffe27a00 70%);box-shadow:0 0 0 1.5px #0007,0 0 16px 4px #ffd95a88;transition:transform .1s}
 .mt-doigt.mt-vu{opacity:1}
 .mt-doigt.mt-appui::after{transform:scale(.68);border-color:#7dff8e}
-.mt-aide{position:fixed;left:50%;bottom:8px;transform:translateX(-50%);z-index:2147482000;pointer-events:none;display:flex;gap:14px;white-space:nowrap;padding:6px 14px;border-radius:20px;background:#0c1118d9;color:#f2f5f8;font:600 12px system-ui,sans-serif;opacity:0;transition:opacity .5s}
+.mt-aide{position:fixed;left:50%;top:8px;transform:translateX(-50%);z-index:2147482000;pointer-events:none;display:flex;flex-wrap:wrap;justify-content:center;gap:4px 14px;white-space:nowrap;width:max-content;max-width:calc(100vw - 180px);box-sizing:border-box;padding:6px 14px;border-radius:20px;background:#0c1118d9;color:#f2f5f8;font:600 12px system-ui,sans-serif;opacity:0;transition:opacity .5s}
 .mt-aide.mt-vu{opacity:1}
 .mt-b{display:inline-block;min-width:19px;height:19px;line-height:19px;margin-right:5px;padding:0 3px;border-radius:10px;text-align:center;background:#57606c;color:#fff;font-size:11px;box-sizing:border-box}
 .mt-b-A{background:#2f8f3e}.mt-b-B{background:#c23a34}.mt-b-X{background:#2b6fc4}.mt-b-Y{background:#e0b41e;color:#231b00}

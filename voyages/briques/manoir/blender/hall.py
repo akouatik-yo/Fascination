@@ -1,0 +1,546 @@
+"""Le hall du sablier. `construire(mode='reel', lod=0, argile=False)` bâtit la scène Blender ; `lod=1` : géométrie simplifiée (decor.glb).
+Repère : X est, Y nord, Z haut, mètres, origine au pied du sablier. Faces k : 0 N, 1 NE, 2 E, 3 SE, 4 S, 5 SO, 6 O, 7 NO."""
+import sys, os, math
+import numpy as np
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from forge import Forge, Repere, A, unit, gauchir, rect, coupe, dedans
+
+PI = np.pi; APO = 8.96; DEMI = APO * math.tan(PI / 8); BORD = 6.5; RP = BORD / math.cos(PI / 8); H = 4.2; HAUT = 23.6
+VUES = dict(seuil=dict(pos=(0, -14.5, 1.7), az=0, el=14), entree=dict(pos=(0, -8.2, 1.7), az=0, el=14), galerie=dict(pos=(-7.6, 1.5, 10.2), az=110, el=-14), pied=dict(pos=(2.9, -3.4, 1.1), az=320, el=32))
+
+def face(k, apo=APO):
+    a = k * PI / 4; n = A(math.sin(a), math.cos(a), 0); r = A(math.cos(a), -math.sin(a), 0)
+    return Repere(n * apo, r, A(0, 0, 1), n)
+def pol(az, r, z=0.): a = math.radians(az); return A(r * math.sin(a), r * math.cos(a), z)
+
+# ---------------------------------------------------------------- contours d'ouvertures (base au milieu, origine en bas)
+def ogive(w, h, n=9, p=1.):
+    """Arc brisé ; p = rayon / largeur."""
+    a = w / 2; R = w * p; cx = a - R; y = math.sqrt(R * R - cx * cx); t = np.linspace(0, math.atan2(y, -cx), n)
+    d = np.c_[cx + R * np.cos(t), h - y + R * np.sin(t)]; g = d[::-1][1:] * (-1, 1)
+    return np.vstack([(a, 0), d, g, (-a, 0)])
+def plein(w, h, n=14):
+    t = np.linspace(0, PI, n); return np.vstack([(w / 2, 0), np.c_[w / 2 * np.cos(t), h - w / 2 + w / 2 * np.sin(t)], (-w / 2, 0)])
+def rond(r, n=28): t = np.arange(n) * 2 * PI / n; return np.c_[r * np.cos(t), r + r * np.sin(t)]
+def carre(w, h): return A((w / 2, 0), (w / 2, h), (-w / 2, h), (-w / 2, 0))
+def large(c, e):
+    """Contour élargi de e (normales moyennes)."""
+    c = np.asarray(c, float); d = np.roll(c, -1, 0) - np.roll(c, 1, 0); n = unit(np.c_[d[:, 1], -d[:, 0]])
+    return c + n * e
+
+class Hall:
+    def __init__(s, mode='reel', lod=0):
+        s.mode, s.lod, s.f = mode, lod, Forge(lod); s.trous = {}; s.flammes, s.objets, s.feux, s.rayons = [], [], [], []
+    al = lambda s, a=0., b=1.: s.f.al(a, b)
+    def flamme(s, p, t=.05, g='bougies', w=None, chaud=None): s.flammes.append(dict(p=np.asarray(p, float), t=t, g=g, w=w, chaud=chaud))
+
+    # ------------------------------------------------------------ murs
+    def ouvrir(s, k, c, u, z): c = np.asarray(c) + (u, z); s.trous.setdefault(k, []).append(c); return c
+    def mur(s, k, R=None, e=None, HAUT=HAUT):
+        f = s.f; R = R or face(k); T = s.trous.get(k, []); e = e or DEMI + .1
+        f.plan('mortier', R, [(-e, -.05), (e, -.05), (e, HAUT), (-e, HAUT)], [large(c, .03) for c in T], -.03 if s.lod else .045)
+        if s.lod: return
+        z = 0.
+        while z < HAUT:
+            h = s.al(.27, .50) if z < 9 else s.al(.34, .58); u = -e - s.al(0, .3); nul = z > 13
+            while u < e:
+                l = s.al(.34, .95) * (1.15 if nul else 1); s._taille(R, max(u, -e), min(u + l, e), z, min(z + h, HAUT), T, 0); u += l
+            z += h
+    def _taille(s, R, a, b, c, d, T, n):
+        if b - a < .05 or d - c < .05: return
+        u, z = np.meshgrid(np.linspace(a, b, 4), np.linspace(c, d, 4)); q = np.zeros(u.shape, bool)
+        for t in T:
+            if t[:, 0].min() - .1 > b or t[:, 0].max() + .1 < a or t[:, 1].min() - .1 > d or t[:, 1].max() + .1 < c: continue
+            q |= dedans(large(t, .06), u, z)
+        if q.all(): return
+        if q.any():
+            if n > 3: return
+            m = (a + b) / 2, (c + d) / 2
+            if b - a > d - c: s._taille(R, a, m[0], c, d, T, n + 1); s._taille(R, m[0], b, c, d, T, n + 1)
+            else: s._taille(R, a, b, c, m[1], T, n + 1); s._taille(R, a, b, m[1], d, T, n + 1)
+            return
+        s.f.pierre('pierre', R, a, b, c, d, relief=s.al(.02, .05))
+    def voussoirs(s, R, c, w=.2, pas=.3, v0=-.09, v1=.2, ferme=False, mat='taille'):
+        """Encadrement de pierres taillées autour d'un contour."""
+        c = np.asarray(c, float); cc = np.vstack([c, c[:1]]) if ferme else c
+        L = np.r_[0, np.cumsum(np.linalg.norm(np.diff(cc, axis=0), axis=1))]; n = max(3, int(round(L[-1] / (pas * (2.2 if s.lod else 1))))); t = np.linspace(0, L[-1], n + 1)
+        P = np.c_[np.interp(t, L, cc[:, 0]), np.interp(t, L, cc[:, 1])]; D = np.gradient(P, axis=0)
+        if ferme: D[0] = D[-1] = P[1] - P[-2]
+        N = unit(np.c_[D[:, 1], -D[:, 0]])
+        for i in range(n):
+            g = .012; q = (P[i + 1] - P[i]) * g / max(np.linalg.norm(P[i + 1] - P[i]), .01); e = w * s.al(.88, 1.18)
+            s.f.dalle(mat, R, [P[i] + q - N[i] * .01, P[i + 1] - q - N[i + 1] * .01, P[i + 1] - q + N[i + 1] * e, P[i] + q + N[i] * e], v0 - s.al(0, .03), v1, .018, creux=-.008)
+    def niche(s, k, u, z, w=.95, h=1.75, prof=.5, forme=plein):
+        R = face(k); c = s.ouvrir(k, forme(w, h), u, z); f = s.f
+        f.bande('enduit', R, c, .0, prof, ferme=True); f.plan('enduit', R, c, (), prof); s.voussoirs(R, c, .15, .27, -.05, .12)
+        f.dalle('taille', R, [(u - w / 2 - .16, z - .11), (u + w / 2 + .16, z - .11), (u + w / 2 + .16, z + .015), (u - w / 2 - .16, z + .015)], -.13, .2, .016)
+        return R
+    def fenetre(s, k, u, z, w=.9, h=2.1, rayon=0.):
+        """Lancette à meneaux et vitres plombées ; grande : deux jumelles et une rose."""
+        R = face(k); f = s.f; c = s.ouvrir(k, ogive(w, h), u, z); pr = .34
+        f.bande('taille', R, c, -.02, pr + .1, ferme=True); f.plan('vitre', R, c, (), pr); s.voussoirs(R, c, .17, .3, -.07, .12)
+        f.dalle('taille', R, [(u - w / 2 - .2, z - .14), (u + w / 2 + .2, z - .14), (u + w / 2 + .2, z + .01), (u - w / 2 - .2, z + .01)], -.17, .3, .02)
+        sec = lambda l: rect(l, .11, .03); b = max(.045, w * .042)
+        def barre(P, l=b):
+            if s.lod: return
+            P = np.asarray(P); f.balaye('taille', R(P[:, 0], P[:, 1], pr - .05), *sec(l), haut=R.n, ch=0)
+        barre(c, b * 1.5); y = h - w * .9; q = w / 2
+        for d in (-1, 1): g = ogive(q * .94, y + q * .62) + (u + d * q / 2, z); barre(g)
+        barre([(u, z), (u, z + y * .9)], b * 1.25)
+        r = w * .155; o = rond(r) + (u, z + y + q * .62); barre(np.vstack([o, o[:1]]))
+        if w > 1.5:
+            for zz in np.arange(z + .75, z + y * .85, .75): barre([(u - w / 2, zz), (u + w / 2, zz)], b * .6)
+            for a in np.arange(6) * PI / 3: barre([(u, z + y + q * .62 + r), (u + r * math.cos(a), z + y + q * .62 + r + r * math.sin(a))], b * .5)
+        s.feux.append(dict(type='fenetre', R=R, u=u, z=z + h * .52, w=w, h=h)); 
+        if rayon: s.rayons.append(dict(R=R, u=u, z=z, w=w, h=h, f=rayon))
+
+    # ------------------------------------------------------------ portes
+    def planches(s, mat, R, c, v=.16, l=.19, ep=.06):
+        c = np.asarray(c, float); a, b = c[:, 0].min(), c[:, 0].max(); n = max(2, int(round((b - a) / l)))
+        for i in range(n):
+            q = coupe(coupe(c, (-1, 0), -(a + (b - a) * i / n) - .004), (1, 0), a + (b - a) * (i + 1) / n - .004)
+            if q is not None: s.f.dalle(mat, R, q, v - s.al(0, .008), v + ep, .009, fil=1)
+    def penture(s, R, u, z, l, d=1, v=.13, h=.075):
+        if s.lod: return
+        f = s.f; f.dalle('laiton', R, [(u, z - h / 2), (u + d * l, z - h * .28), (u + d * l, z + h * .28), (u, z + h / 2)], v, v + .03, .008)
+        for g in (-1, 1):
+            t = np.linspace(0, 1.45 * PI, 12); r = h * 1.25 * (1 - t / 7); f.tube('laiton', R(u + d * (l * .86 + r * np.sin(t)), z + g * (h * 1.25 - r * np.cos(t)), v), .013, 6, R.n)
+            f.tube('laiton', R(u + d * (l * .35 + r * .8 * np.sin(t)), z + g * (h * 1. - r * .8 * np.cos(t)), v), .010, 6, R.n)
+        f.boule('laiton', R(u + d * l * 1.07, z, v), h * .42, 8)
+        for q in np.linspace(.08, .8, 4): f.boule('laiton', R(u + d * l * q, z, v), .017, 6)
+    def anneau(s, R, u, z, r=.085, v=.10):
+        t = np.linspace(0, 2 * PI, 20, endpoint=False); f = s.f; f.boule('laiton', R(u, z, v + .02), .045, 10)
+        f.tube('laiton', R(u + r * np.sin(t), z - r + r * np.cos(t), v), .014, 7, R.n, ferme=True)
+    def portes(s):
+        f = s.f
+        # 1. ronde, à vitrail (NO)
+        R, u, r = face(7), 1.55, 1.3; c = s.ouvrir(7, rond(r, 36), u, .0); m = A(u, r)
+        s.voussoirs(R, c, .30, .42, -.13, .2, True); f.bande('taille', R, c, -.02, .3, True); q = rond(r - .02, 36) + (u, .02); s.planches('bois_clair', R, q, .17, .2)
+        t = np.linspace(0, 2 * PI, 41)[:-1]
+        for rr, l, v in ((r - .09, .15, .12), (.66, .14, .09)): f.balaye('bois_clair', R(u + rr * np.cos(t), r + rr * np.sin(t), v), *rect(l, .09, .02), haut=R.n, ferme=True)
+        f.tube('laiton', R(u + .585 * np.cos(t), r + .585 * np.sin(t), .06), .022, 8, R.n, ferme=True)
+        V = lambda a, q: (u + q * math.cos(a), r + q * math.sin(a))
+        for i in range(8):
+            a, b = i * PI / 4 + .2, (i + 1) * PI / 4 + .2; P = [V(a, .22)] + [V(x, .58) for x in np.linspace(a, b, 5)] + [V(b, .22)]
+            f.dalle('vitrail', R, P, .11, .12, .002, teinte=(i * .31 + .05) % 1); f.tube('laiton', R(*np.array([V(a, .2), V(a, .59)]).T, .10), .013, 6, R.n)
+        f.dalle('vitrail', R, [V(x, .21) for x in t[::3]], .10, .12, .002, teinte=.5); f.tube('laiton', R(u + .215 * np.cos(t), r + .215 * np.sin(t), .10), .014, 6, R.n, ferme=True)
+        s.penture(R, u - 1.16, .72, .62); s.penture(R, u - 1.16, 1.88, .62); s.anneau(R, u + .86, 1.35, .11, .05)
+        s.feux.append(dict(type='vitrail', p=R(u, r, -.25), n=-R.n))
+        # 2. minuscule (NE, côté nord)
+        R, u = face(1), -2.75; c = s.ouvrir(1, plein(.92, 1.5), u, 0); s.voussoirs(R, c, .22, .3, -.1, .2); f.bande('taille', R, c, 0, .3); s.planches('pourpre', R, c, .16, .15)
+        for i in range(6): a = i * PI / 3; f.dalle('vitrail', R, [(u, 1.02)] + [(u + .2 * math.cos(x), 1.02 + .2 * math.sin(x)) for x in np.linspace(a + .05, a + PI / 3 - .05, 4)], .13, .15, .002, teinte=.3 if i % 2 else .7)
+        f.tube('laiton', R(u + .215 * np.cos(t), 1.02 + .215 * np.sin(t), .13), .018, 6, R.n, ferme=True); s.anneau(R, u + .3, .68, .05); s.penture(R, u - .44, .4, .3, h=.05)
+        # 3. bien trop haute (NE, coin est) : neuf mètres, et des galeries qui s'écartent pour elle
+        R, u, w, h = face(1), 2.62, 1.5, 9.9; c = s.ouvrir(1, ogive(w, h, 9, 1.15), u, 0); s.voussoirs(R, c, .34, .46, -.16, .2); f.bande('taille', R, c, 0, .3); s.planches('pourpre', R, c, .17, .215)
+        for z in (1.2, 4.2, 7.3): s.penture(R, u - .72, z, .95, 1, .12, .15)
+        s.anneau(R, u - .5, 1.5, .13, .08)
+        # 4. de travers (NE), verte : le chambranle a renoncé
+        R0 = face(1); u = .80; c = carre(.98, 2.05); R = R0.penche(u, .05, -.15); a, b = math.cos(-.15), math.sin(-.15)
+        s.trous.setdefault(1, []).append(np.array([(u + x * a - y * b, .05 + x * b + y * a) for x, y in c]))
+        f.bande('bois', R, c, -.1, .25, True); s.planches('vert', R, c, .10, .25, .05)
+        for x0, x1, z0, z1 in ((-.40, -.05, .2, .88), (.05, .40, .2, .88), (-.40, -.05, 1.08, 1.86), (.05, .40, 1.08, 1.86)):
+            P = A((x0, z0), (x1, z0), (x1, z1), (x0, z1)); f.dalle('vert', R, P, .075, .12, .02); f.balaye('vert', R(P[:, 0], P[:, 1], .07), *rect(.035, .04, .01), haut=R.n, ferme=True)
+        for p, q in (((-.56, -.12), (-.56, 2.12)), ((.56, -.12), (.56, 2.12)), ((-.72, 2.15), (.72, 2.15))): f.poutre('bois_clair', R(*p, -.06), R(*q, -.06), .17, .2, R.n, .02)
+        f.poutre('bois_clair', R(-.6, -.02, -.1), R(.6, -.02, -.1), .1, .25, R.n); f.boule('laiton', R(.38, 1., .02), .042, 12); f.dalle('laiton', R, A((.34, .84), (.42, .84), (.42, 1.1), (.34, 1.1)), .065, .09, .01)
+        # 5. la face sud s'ouvre sur le porche par une arche haute de deux étages ; la porte double est au fond du porche
+        c = ogive(6.7, 8.05, 14, .62); s.ouvrir(4, c, 0, 0); s.ouvrir('dos', c, 0, 0); R = face(4); s.voussoirs(R, c, .42, .55, -.16, .1); f.bande('taille', R, c, 0, .42)
+        s.DOS = Repere(A(0, -APO - .45, 0), A(1, 0, 0), A(0, 0, 1), A(0, 1, 0)); s.voussoirs(s.DOS, c, .42, .55, -.14, .1)
+        R = s.FOND = Repere(A(0, -18, 0), A(-1, 0, 0), A(0, 0, 1), A(0, -1, 0)); c = s.ouvrir('fond', ogive(2.6, 3.9), 0, 0); s.voussoirs(R, c, .32, .45, -.14, .2); f.bande('taille', R, c, 0, .35)
+        for d in (-1, 1): s.planches('bois', R, coupe(c, (-d, 0), -.008), .2, .21); [s.penture(R, d * 1.25, z, .9, -d, .15, .11) for z in (.7, 2.2)]; s.anneau(R, d * .16, 1.45, .12)
+        # 6. basse et large, coupée en deux (O)
+        R = face(6); c = s.ouvrir(6, plein(1.7, 1.75), 1.9, 0); s.voussoirs(R, c, .24, .36); f.bande('taille', R, c, 0, .3)
+        s.planches('bleu', R, coupe(c, (0, 1), .88), .15, .21); s.planches('bleu', R, coupe(c, (0, -1), -.9), .17, .21); s.penture(R, 1.1, .45, .8); s.penture(R, 1.1, 1.2, .7); s.anneau(R, 2.5, .75, .07)
+        # 7. à l'envers, en haut d'une galerie (E, 1er) ; 8. triangulaire (SE, 2e)
+        R = face(2); z = H + 1.05; c = plein(1.05, 2.2) * (1, -1) + (0, 2.2); c = s.ouvrir(2, c[::-1], -.2, z); s.voussoirs(R, c, .2, .32, ferme=True); f.bande('taille', R, c, 0, .3, True); s.planches('ocre', R, c, .15, .2); s.anneau(R, .12, z + 1.1, .06); s.penture(R, -.68, z + .75, .6); s.penture(R, -.68, z + 1.8, .6)
+        R = face(3); z = 2 * H + .05; c = s.ouvrir(3, A((.95, 0), (.08, 2.7), (-.08, 2.7), (-.95, 0)), .1, z); s.voussoirs(R, c, .2, .34); f.bande('taille', R, c, 0, .3); s.planches('bleu', R, c, .15, .2); s.penture(R, -.62, z + .5, .75); s.anneau(R, .45, z + .85, .07)
+
+    # ------------------------------------------------------------ bois
+    PROF = A((0, .026), (.045, .040), (.06, .040), (.075, .026), (.11, .035), (.14, .023), (.24, .036), (.36, .046), (.46, .038), (.60, .021), (.70, .018), (.74, .031), (.77, .019), (.83, .032), (.90, .040), (.93, .025), (1, .030))
+    def barreaux(s, P, h=.86, seg=10):
+        if s.lod:
+            P = np.asarray(P, float); d = A((-.032, -.032), (.032, -.032), (.032, .032), (-.032, .032)); V = np.vstack([np.c_[d, np.zeros(4)], np.c_[d, np.full(4, h)]]); j = np.arange(4); j2 = (j + 1) % 4
+            s.f.ajoute('bois', (P[:, None] + V[None]).reshape(-1, 3), (np.c_[j, j2, 4 + j2, 4 + j][None] + (np.arange(len(P)) * 8)[:, None, None]).reshape(-1, 4)); return
+        p = s.PROF if seg > 7 else s.PROF[[0, 1, 3, 5, 7, 9, 11, 13, 16]]
+        V, Q, loc = s.f._tourne(np.c_[p[:, 1], p[:, 0] * h], seg); s.f.semis('bois_clair', V, Q, loc, P)
+    MAIN = A((-.055, -.035), (-.04, -.05), (.04, -.05), (.055, -.035), (.05, -.012), (.072, .004), (.07, .03), (.045, .052), (0, .060), (-.045, .052), (-.07, .03), (-.072, .004), (-.05, -.012))
+    def garde(s, P, h=1.02, pas=.215, seg=10, bas=.07, ech=1.2):
+        """Garde-corps le long du chemin P (au niveau des pieds)."""
+        P = np.asarray(P, float); f = s.f; up = A(0, 0, 1); m = s.MAIN if not s.lod else A((-.06, -.05), (.06, -.05), (.06, .05), (-.06, .05))
+        L = np.r_[0, np.cumsum(np.linalg.norm(np.diff(P, axis=0), axis=1))]; n = max(2, int(L[-1] / .55)); t = np.linspace(0, L[-1], n + 1); q = np.stack([np.interp(t, L, P[:, i]) for i in range(3)], 1)
+        f.balaye('bois_clair', q + up * h, m * ech, ch=0); f.balaye('bois_clair', q + up * bas, *rect(.10, .07, .012), ch=0)
+        k = max(1, int(L[-1] / pas)); t = (np.arange(k) + .5) * L[-1] / k; s.barreaux(np.stack([np.interp(t, L, P[:, i]) for i in range(3)], 1) + up * (bas + .03), h - bas - .08, seg)
+    def pilastre(s, p, h=1.28, l=.17):
+        """Poteau de départ, tourné, à boule."""
+        p = np.asarray(p, float); f = s.f; d = A(s.f.r.normal(0, .012), s.f.r.normal(0, .012), 1)
+        if s.lod: f.poutre('bois', p, p + d * h * .92, l * .9, l * .9, (0, 1, 0)); f.tourne('bois', p + d * h * .92, A((.03, 0), (.075, .1), (.06, .18), (.001, .235)), 15); return
+        f.poutre('bois_clair', p, p + d * h * .36, l, l, (0, 1, 0), .02); f.poutre('bois_clair', p + d * h * .66, p + d * h * .90, l, l, (0, 1, 0), .02)
+        z = np.linspace(0, 1, 9); f.tourne('bois_clair', p + d * h * .35, np.c_[l * (.33 + .14 * np.sin(z * PI) + .05 * np.sin(z * 5 * PI)), z * h * .33], 14)
+        f.poutre('bois_clair', p + d * h * .90, p + d * (h * .90 + .045), l * 1.35, l * 1.35, (0, 1, 0), .016); f.tourne('bois_clair', p + d * (h * .93), A((.035, 0), (.05, .02), (.03, .04), (.062, .075), (.078, .115), (.07, .155), (.04, .185), (.022, .2), (.026, .215), (.001, .235)) * (l / .17), 16)
+    def console(s, a, b, l=.16, h=.19, creux=.34, mat='bois'):
+        """Aisselier courbe de a (bas, contre le poteau) à b (haut, sous la poutre)."""
+        a, b = np.asarray(a, float), np.asarray(b, float); t = np.linspace(0, 1, 8)[:, None]; c = A(a[0], a[1], b[2]) * (1 - creux) + (a + b) / 2 * creux; c = A(a[0], a[1], a[2] + (b[2] - a[2]) * .78) + (A(b[0], b[1], 0) - A(a[0], a[1], 0)) * .12
+        P = (1 - t) ** 2 * a + 2 * t * (1 - t) * c + t * t * b; d = unit(A(b[0] - a[0], b[1] - a[1], 0)); cote = np.cross(d, (0, 0, 1))
+        s.f.balaye(mat, P, *(rect(h, l, .03) if not s.lod else (rect(h, l, .03)[0][::2], np.zeros(4))), haut=cote, ch=.02, ech=1 + .22 * np.cos(2 * PI * t[:, 0]))
+    def cheville(s, p, n, r=.03):
+        if not s.lod: s.f.tourne('bois_clair', p, A((r, -.02), (r, .018), (r * .7, .03), (.001, .033)), 8, n)
+
+    # intervalles de galerie absents (face, u0, u1 en fraction de la demi-face) pour la porte trop haute
+    VIDE = {1: [(4, -1.01, 1.01), (3, .36, 1.01), (5, -1.01, -.36), (1, .30, 1.01), (2, -1.01, -.52)], 2: [(1, .30, 1.01), (2, -1.01, -.52)]}
+    def galerie(s, n):
+        f, z = s.f, n * H; up = A(0, 0, 1); loin = n > 3; NB = 6
+        vide = s.VIDE.get(n, []); dg = BORD * math.tan(PI / 8)
+        for k in range(8):
+            g = [(-1., 1.)]
+            for kk, a, b in vide:
+                if kk == k: g = [(x, y) for p, q in g for x, y in ((p, min(q, a)), (max(p, b), q)) if y - x > .05]
+            R, Rb = face(k), face(k, BORD)
+            for a, b in g:
+                m = max(1, int(round((b - a) * NB / 2)))
+                P = lambda x, e: Rb(x * (dg + (DEMI - dg) * e), 0, e * (APO - BORD))  # x fraction, e 0 bord .. 1 mur
+                # planches du sol et sous-face
+                np_ = 11
+                for i in range(np_):
+                    e0, e1 = i / np_ + .003, (i + 1) / np_ - .003; w = lambda e: dg + (DEMI - dg) * e; V = e0 * (APO - BORD), e1 * (APO - BORD)
+                    R3 = Repere(Rb.o + up * z, Rb.ex, Rb.n, up); c = [(a * w(e0), V[0]), (b * w(e0), V[0]), (b * w(e1), V[1]), (a * w(e1), V[1])]
+                    if not s.lod: f.dalle('planche', R3, c, 0, -.05, .006); f.dalle('plafond', R3, c, -.10, -.05, .012)
+                if s.lod: R3 = Repere(Rb.o + up * z, Rb.ex, Rb.n, up); w0, w1 = dg, DEMI; c = [(a * w0, 0), (b * w0, 0), (b * w1, APO - BORD), (a * w1, APO - BORD)]; f.dalle('planche', R3, c, 0, -.12, .01)
+                # solives et entretoises : caissons
+                for i in range(m + 1):
+                    x = a + (b - a) * i / m; x = np.clip(x, -.985, .985); f.poutre('bois', P(x, .0) + up * (z - .2), P(x, 1.) + up * (z - .2), .15 if i % 2 else .2, .22, n=2, ch=.022)
+                for e in (.34, .67): f.poutre('bois', P(a, e) + up * (z - .17), P(b, e) + up * (z - .17), .1, .14, ch=.018)
+                f.poutre('bois', P(a, .97) + up * (z - .22), P(b, .97) + up * (z - .22), .18, .26, ch=.02)
+                # poutre de rive moulurée
+                q = P(np.linspace(a, b, 9), 0.) + up * (z - .17); f.balaye('bois', q, *rect(.24, .40, .03), ch=0)
+                if not s.lod:
+                    for dz, l, h in ((.20, .34, .055), (.13, .29, .035), (-.21, .30, .05)): f.balaye('bois_clair', q + up * dz, *rect(l, h, .014), ch=0)
+                # garde-corps
+                q = P(np.linspace(a, b, 9), 0.) + Rb.n * .05 + up * z; s.garde(q, seg=6 if loin else 10, pas=.26 if loin else .215)
+                for x in ((a, -1 / 3, 1 / 3, b) if k != 6 else (a, -.45, .93, b)):   # à l'ouest, rien devant la vue `galerie`
+                    if a - .01 <= x <= b + .01 and abs(x) != 1: s.pilastre(P(x, 0.) + Rb.n * .05 + up * z, l=.15)
+                for x, bout in ((a, a > -1), (b, b < 1)):
+                    if bout: f.poutre('bois', P(x, 0) + up * (z - .17), P(x, 1) + up * (z - .17), .22, .38, ch=.03); s.garde(np.array([P(x, .04) + up * z, P(x, .96) + up * z]))
+                # consoles depuis le mur, sur corbeaux de pierre
+                for x in (-1 / 3, 1 / 3):
+                    if a < x < b and not (n == 1 and k in (1, 7)):
+                        w0, w1 = P(x, .985), P(x, .30); s.console(w0 + up * (z - 1.55), w1 + up * (z - .32), .17, .2); f.poutre('bois', w0 + up * (z - 1.75), w0 + up * (z - .2), .2, .16, Rb.n, .02)
+                        f.dalle('taille', R, A((-.17, 0), (.17, 0), (.21, .2), (-.21, .2)) + (x * DEMI, z - 1.96), -.24, .1, .03)
+    def poteaux(s):
+        f = s.f; up = A(0, 0, 1)
+        for i in range(8):
+            az = 22.5 + 45 * i; d = pol(az, 1); p = d * (RP + .02); t = np.linspace(0, 1, 13); tr = s.f.r.normal(0, .018, (13, 2)); tr[0] = 0
+            bas = 7.25 if i in (3, 4) else 0.; P = p + np.c_[tr, bas + t * (24.4 - bas)]
+            if bas and not s.lod: f.tourne('bois_clair', p + up * (bas - .55), A((.001, 0), (.07, .05), (.13, .13), (.10, .22), (.06, .27), (.17, .36), (.24, .46), (.25, .55)), 20)
+            f.balaye('bois', P, *rect(.36, .36, .045), haut=d, vrille=s.al(-.16, .16) * np.sin(t * 5 + i), ch=.02)
+            if not s.lod:
+                for z0, l, h in ((0, .52, .28), (.28, .46, .07), (2.55, .44, .06)) if not bas else (): f.poutre('bois', p + up * z0, p + up * (z0 + h), l, l, d, .03)
+                for n in range(2 if bas else 1, 6): f.poutre('bois_clair', p + up * (n * H - .52), p + up * (n * H - .44), .47, .47, d, .02); f.poutre('bois_clair', p + up * (n * H + 1.02), p + up * (n * H + 1.1), .45, .45, d, .02)
+            if bas: q = pol(az, APO / math.cos(PI / 8) - .2); s.console(q + up * (2 * H - 1.9), q * .82 + up * (2 * H - .3), .26, .3)
+            for n in range(2 if bas else 1, 6):
+                z = n * H; vide = lambda k, sgn: any(kk == k and a < sgn * .95 < b for kk, a, b in s.VIDE.get(n, []))
+                for k, sgn in ((i, 1), ((i + 1) % 8, -1)):
+                    if vide(k, sgn): continue
+                    e = face(k).ex * -sgn; s.console(p + e * .14 + up * (z - 1.5), p + e * 1.3 + up * (z - .33), .17, .19)
+                    if not s.lod:
+                        for q in (.25, .8): s.cheville(p + e * (.14 + q * .5) + face(k).n * -.10 + up * (z - 1.25 + q * .75), -face(k).n)
+                if not (vide(i, 1) and vide((i + 1) % 8, -1)): s.console(p + d * .14 + up * (z - 1.3), p + d * 1.35 + up * (z - .30), .17, .19)
+            # pilastre de bois contre l'angle du mur
+            q = d * (APO / math.cos(PI / 8) - .12); f.poutre('bois', q, q + up * 24, .34, .3, d, .04, n=6, tremble=.03)
+            # grands arcs brisés de la charpente
+            R_ = 13.4; a = np.linspace(0, 1, 15); r = lambda zz: RP - .1 - R_ + np.sqrt(R_ ** 2 - (zz - 9.7) ** 2); zz = 9.7 + (21.2 - 9.7) * a; P = d * 1. * r(zz)[:, None] + up * zz[:, None]
+            f.balaye('bois', P, *rect(.34, .46, .05), haut=np.cross(d, up), ch=.02, vrille=s.al(-.05, .05))
+            if not s.lod: f.balaye('bois_clair', P - unit(np.c_[np.gradient(P, axis=0)[:, 2:] * d[:2], -np.gradient(P, axis=0)[:, :2] @ d[:2]]) * .25, *rect(.07, .22, .02), haut=np.cross(d, up), ch=0)
+            f.poutre('taille', p - d * .12 + up * 9.42, p - d * .22 + up * 9.8, .42, .5, d, .05)
+            # faux entrait et contrefiche
+            f.poutre('bois', d * 4.1 + up * 17.6, p + up * 17.6, .22, .28, n=2); s.console(d * 6.4 + up * 21.4, d * 4. + up * 23.6, .2, .24)
+        t = np.arange(8) * PI / 4 + PI / 8
+        for r, z, l, h in ((1.25, 21.3, .4, .5), (1.25, 20.95, .5, .14), (4.1, 17.6, .2, .2)): f.balaye('bois', np.c_[r * np.sin(t), r * np.cos(t), np.full(8, z)], *rect(l, h, .05), ferme=True)
+    def porche(s):
+        """Le porche (10 m x 9 m), d'où l'on découvre le hall : deux gros poteaux, des chevilles, deux bougies."""
+        f = s.f; up = A(0, 0, 1); z1 = 8.35
+        O, E = Repere(A(-5, -13.6, 0), A(0, 1, 0), up, A(-1, 0, 0)), Repere(A(5, -13.6, 0), A(0, -1, 0), up, A(1, 0, 0)); s.COTES = dict(ouest=O, est=E)
+        s.mur('dos', s.DOS, 5.1, z1); s.mur('fond', s.FOND, 5.1, z1); s.mur('ouest', O, 4.5, z1); s.mur('est', E, 4.5, z1)
+        for d in (-1, 1):
+            p = A(d * 3.78, -APO - .78, 0); f.poutre('bois', p, p + up * z1, .46, .46, (0, 1, 0), .05, n=9, tremble=.07, vrille=d * .2)
+            for z0, l, h in ((0, .64, .34), (.34, .56, .07), (1.9, .56, .07), (1.97, .62, .13), (2.1, .56, .06), (4.7, .56, .07)): f.poutre('bois_clair', p + up * z0, p + up * (z0 + h), l, l, (0, 1, 0), .03)
+            s.console(p + A(-d * .15, 0, 4.9), p + A(-d * 2.5, 0, 7.6), .28, .34, mat='bois_clair'); s.console(p + A(0, -.15, 5.4), p + A(0, -1.9, 7.9), .24, .3)
+            for z in (2.03, 3.1, 4.3, 5.3): s.cheville(p + A(-d * .12, -.25, z), (0, -1, 0), .055); s.cheville(p + A(-d * .25, .1, z), (-d, 0, 0), .05)
+        for y in np.arange(-17.4, -9, 1.9): f.poutre('bois', A(-5, y, z1 - .25), A(5, y, z1 - .25), .28, .36, n=5, ch=.04)
+        f.poutre('bois', A(-5, -APO - .78, z1 - .5), A(5, -APO - .78, z1 - .5), .42, .5, n=6, ch=.05)
+        R = Repere(A(0, 0, z1 - .05), A(1, 0, 0), A(0, 1, 0), up)
+        for i in range(26): y = -18 + 9 * i / 26; f.dalle('plafond', R, A((-5, y + .005), (5, y + .005), (5, y + .34), (-5, y + .34)), 0, .05, .01)
+
+    # ------------------------------------------------------------ escaliers
+    def volee(s, C, l=1.15, h=.176, mat='bois', casse=False, seg=10):
+        """Volée le long d'une courbe C(t) -> point (pied au bas, t de 0 à 1) ; marches, limons, balustres des deux côtés."""
+        f = s.f; up = A(0, 0, 1); t = np.linspace(0, 1, 41); P = np.array([C(x) for x in t]); n = max(3, int(round(abs(P[-1, 2] - P[0, 2]) / h))); u = np.linspace(0, 1, n + 1)
+        at = lambda x: np.stack([np.interp(x, t, P[:, i]) for i in range(3)], -1)
+        D = np.gradient(P, axis=0); D[:, 2] = 0; D = unit(D); S = np.cross(D, up); cote = lambda x: unit(np.stack([np.interp(x, t, S[:, i]) for i in range(3)], -1))
+        q = at(t[::2]); c = cote(t[::2])
+        for d in (-1, 1):
+            f.balaye('bois', q + c * d * (l / 2 - .035) - up * .06, *(rect(.085, .36, .022) if not s.lod else (rect(.085, .36)[0][::2], np.zeros(4))), ch=.015)
+            if not s.lod: f.balaye('bois_clair', q + c * d * (l / 2 - .03) + up * .12, *rect(.125, .05, .012), ch=0); f.balaye('bois_clair', q + c * d * (l / 2 - .03) - up * .245, *rect(.115, .045, .012), ch=0)
+            s.garde(q + c * d * (l / 2 - .04) + up * .10, h=.98, pas=.235, seg=seg, bas=.04)
+        if s.lod: V = np.vstack([q + c * l / 2, q - c * l / 2]); m = len(q); j = np.arange(m - 1); f.ajoute('bois', V, np.c_[j, j + 1, m + j + 1, m + j]); return
+        for i in range(n):
+            a, b = at(u[i]), at(u[i + 1]); g = cote((u[i] + u[i + 1]) / 2); dr = unit((b - a) * (1, 1, 0)); z = b[2] if P[-1, 2] > P[0, 2] else a[2]; m = (a + b) / 2; L = np.linalg.norm((b - a)[:2])
+            R = Repere(A(m[0], m[1], z), g, dr, up); w = l / 2 - .07; f.dalle('bois_clair', R, A((-w, -L / 2 - .035), (w, -L / 2 - .035), (w, L / 2), (-w, L / 2)), .01, -.045, .012)
+            lo = -1 if P[-1, 2] > P[0, 2] else 1; R = Repere(A(*(m + dr * lo * L / 2)[:2], z - h), g, up, dr * -lo); f.dalle('planche', R, A((-w, -.02), (w, -.02), (w, h - .04), (-w, h - .04)), 0, .03, .004)
+        for x in (0, 1):
+            for d in (-1, 1): s.pilastre(at(x) + cote(x) * d * (l / 2 - .04) + up * (-.1 if not casse else -.15), 1.42, .165)
+    def escaliers(s):
+        def corde(az, e, z0, z1, d, bombe=.25, a=1., b=1.):
+            """Corde de l'octogone à e mètres de l'axe, d'une galerie à l'autre ; d=+1 monte vers la droite (vue de l'axe)."""
+            n, r = pol(az, 1), pol(az + 90, 1)
+            # longueur : rencontre des faces voisines du bord intérieur
+            m1 = (BORD - e * math.cos(PI / 4)) / math.sin(PI / 4); x0, x1 = -d * m1 * a, d * m1 * b
+            return lambda t: n * (e + bombe * math.sin(PI * t)) + r * (x0 + (x1 - x0) * t) + A(0, 0, z0 + (z1 - z0) * (t + .045 * math.sin(2 * PI * t)))
+        V = [corde(0, 4.45, 0, H, -1, .2, .80), corde(0, 4.75, H, 2 * H, 1, -.15), corde(-45, 4.35, 2 * H, 3 * H, -1, .2), corde(90, 4.4, 2 * H, 3 * H, 1, .2), corde(45, 4.5, 3 * H, 4 * H, -1, .2)]
+        for c in V: s.volee(c)
+        # la sixième s'arrête net, au-dessus du vide
+        a, b = A(6.55, -.55, 2 * H), A(3.95, 1.55, 2 * H - 2.15); s.volee(lambda t: a + (b - a) * t + A(.0, .22 * math.sin(PI * t), .05 * math.sin(PI * t)), 1.15, casse=True); s.chemins = V
+
+    # ------------------------------------------------------------ sol, grille, voûte
+    RG = 2.75
+    def sol(s):
+        f = s.f; up = A(0, 0, 1); R = Repere(A(0, 0, 0), A(1, 0, 0), A(0, 1, 0), up); c = .62; q = c / math.sqrt(2)
+        f.plan('joint', R, [pol(22.5 + 45 * i, APO / math.cos(PI / 8) + .2)[:2] for i in range(8)], [[pol(i * 10, s.RG)[:2] for i in range(36)]], -.03)
+        if s.lod: f.plan('joint', R, [(-5, -18), (5, -18), (5, -APO), (-5, -APO)], (), 0.); f.plan('joint', R, [pol(22.5 + 45 * i, APO / math.cos(PI / 8))[:2] for i in range(8)], [], 0.); return
+        for i in range(-24, 25):
+            for j in range(-24, 25):
+                o = A((i - j) * q, (i + j) * q); r = np.hypot(*o)
+                if r > 10.4 or r < s.RG - .5: continue
+                g = .004; p = o + A((q - g, 0), (0, q - g), (-q + g, 0), (0, -q + g))
+                for k in range(8):
+                    if p is not None: p = coupe(p, pol(45 * k, 1)[:2], APO + .05)
+                if p is not None and np.hypot(*p.T).min() < s.RG: d = -o / r; p = coupe(p, d, -s.RG)
+                if p is None: continue
+                n = unit(A(*f.r.normal(0, .0052, 2), 1)); dz = .012 * math.sin(.9 * o[0] + .5 * o[1]) + .012 * math.sin(.8 * o[1] - 1.1 * o[0] + 1) + f.r.normal(0, .0016)
+                T = Repere(A(0, 0, dz + n[:2] @ o), A(1, 0, -n[0]), A(0, 1, -n[1]), n); f.dalle('clair' if (i + j) % 2 else 'sombre', T, p, 0., -.03, .0065, teinte=None)
+        f.plan('joint', R, [(-5, -18), (5, -18), (5, -APO), (-5, -APO)], (), -.03)
+        for i in range(-32, 33):
+            for j in range(-46, 4):
+                o = A((i - j) * q, (i + j) * q); g = .004
+                if abs(o[0]) > 5.4 or o[1] > -APO + .5 or o[1] < -18.4: continue
+                p = o + A((q - g, 0), (0, q - g), (-q + g, 0), (0, -q + g))
+                for n, d in (((1, 0), 5), ((-1, 0), 5), ((0, 1), -APO - .052), ((0, -1), 18)):
+                    if p is not None: p = coupe(p, n, d)
+                if p is not None: dz = f.r.normal(0, .0025) + .008 * math.sin(o[0] + .7 * o[1]); f.dalle('clair' if (i + j) % 2 else 'sombre', Repere(A(0, 0, dz), A(1, 0, 0), A(0, 1, 0), up), p, 0., -.03, .0065)
+        # plinthe
+        for k in range(8):
+            a = [t for t in s.trous.get(k, []) if t[:, 1].min() < .2]; x = sorted([(t[t[:, 1] < .5][:, 0].min() - .25, t[t[:, 1] < .5][:, 0].max() + .25) for t in a]) + [(DEMI, DEMI)]; u = -DEMI
+            for p, q_ in (x if k != 4 else []):
+                if p - u > .15: f.poutre('taille', face(k)(u, .12, -.03), face(k)(p, .12, -.03), .16, .26, ch=.03)
+                u = max(u, q_)
+    def grille(s):
+        f = s.f; up = A(0, 0, 1); t = np.arange(72) * 2 * PI / 72; C = lambda r, z: np.c_[r * np.cos(t), r * np.sin(t), np.full(72, z)]; r0 = s.RG
+        f.balaye('taille', C(r0 + .17, .0), *rect(.42, .10, .025), ferme=True) if not s.lod else None
+        f.balaye('laiton', C(r0 - .09, .055), *rect(.17, .09, .025), ferme=True)
+        if s.lod: return
+        for r, l, h in ((r0 - .24, .045, .05), (r0 * .70, .07, .06), (r0 * .64, .03, .04), (r0 * .36, .06, .06), (r0 * .17, .07, .07)): f.balaye('laiton', C(r, .04), *rect(l, h, .012), ferme=True)
+        n = 32
+        for i in range(n):
+            a = i * 2 * PI / n; d = A(math.cos(a), math.sin(a), 0); e = A(-d[1], d[0], 0); f.poutre('laiton', d * r0 * (.17 if i % 2 == 0 else .36) + up * .035, d * (r0 - .12) + up * .035, .05, .045, ch=.01)
+            b = a + PI / n; d = A(math.cos(b), math.sin(b), 0); e = A(-d[1], d[0], 0); x = np.linspace(0, PI, 9)
+            for g in (-1, 1): f.tube('laiton', d * (r0 * .72 + (r0 * .18) * np.sin(x / 2)[:, None]) + e * (g * r0 * .088 * np.sin(x) * .9)[:, None] + up * .045, .014, 6)
+            f.boule('laiton', d * (r0 - .165) + up * .05, .035, 8); f.boule('laiton', A(math.cos(a), math.sin(a), 0) * r0 * .70 + up * .075, .038, 8)
+        f.tourne('laiton', A(0, 0, .02), A((.30, 0), (.31, .04), (.25, .06), (.16, .05), (.001, .07)), 24)
+        t2 = np.arange(48) * 2 * PI / 48; f.ajoute('puits', np.vstack([np.c_[r0 * np.cos(t2), r0 * np.sin(t2), np.full(48, -.02)], np.c_[r0 * np.cos(t2), r0 * np.sin(t2), np.full(48, -1.3)]]), np.c_[np.arange(48), (np.arange(48) + 1) % 48, 48 + (np.arange(48) + 1) % 48, 48 + np.arange(48)])
+        f.ajoute('fond_dore', np.vstack([np.c_[r0 * np.cos(t2), r0 * np.sin(t2), np.full(48, -.5)], [(0, 0, -.5)]]), None, np.c_[np.arange(48), (np.arange(48) + 1) % 48, np.full(48, 48)])
+    def faisceaux(s):
+        """Lumière froide qui descend des hautes fenêtres : lames à peine visibles, sans bruit de volume."""
+        if s.lod: return
+        for r in s.rayons:
+            R = r['R']; L = 9.5 * r['f'] + 1.5; w, h = r['w'] * .82, r['h'] * .86; d = unit(-R.n * .72 - A(0, 0, .69)) * L; o = R(r['u'], r['z'] + .05, -.05); m = 5
+            for i in range(m):
+                e = (i + .5) / m - .5
+                for a, b, c in ((R.ex * w * e, R.ey * 0, R.ey * h), (R.ey * h * (e + .5) - R.ex * w / 2, R.ex * 0, R.ex * w)):
+                    P = [o + a + b, o + a + c, o + a + c * 1.5 - b + d, o + a * 1.5 - c * .25 + d]; t = len(P)
+                    s.f.ajoute('faisceau', np.array(P), [[0, 1, 2, 3]], None, None, teinte=np.array([0., 0., 1., 1.]))
+    def voute(s):
+        f = s.f; up = A(0, 0, 1); r1, z1 = 2.3, 27.2
+        for k in range(8):
+            R = face(k, 0); m = 16; w = lambda e: (1 - e) * DEMI * 1.02 + e * r1 * math.tan(PI / 8); pt = lambda u, e: R.n * ((1 - e) * APO * 1.01 + e * r1) + R.ex * u + up * (HAUT + (z1 - HAUT) * (e + .12 * math.sin(PI * e)))
+            for i in range(m if not s.lod else 4):
+                mm = m if not s.lod else 4; e0, e1 = i / mm + .003, (i + 1) / mm - .003
+                V = np.array([pt(-w(e0), e0), pt(w(e0), e0), pt(w(e1), e1), pt(-w(e1), e1)]); f.ajoute('plafond', V, [[0, 1, 2, 3]], None, np.c_[[-w(e0), w(e0), w(e1), -w(e1)], [e0 * 6, e0 * 6, e1 * 6, e1 * 6], np.zeros(4)])
+            for x in (-.5, 0, .5): P = np.array([pt(x * 2 * w(e) * (1 if x == 0 else .66), e) - up * .12 for e in np.linspace(0, 1, 6)]); f.balaye('bois', P, *rect(.16, .22, .02), haut=R.n * .5 + up, ch=0)
+            P = np.array([pt(w(e), e) - up * .16 for e in np.linspace(0, 1, 6)]); f.balaye('bois', P, *rect(.28, .34, .04), haut=up, ch=0)
+            f.poutre('bois', R(-DEMI, HAUT - .1, APO - .15), R(DEMI, HAUT - .1, APO - .15), .36, .4, ch=.04)
+            # lanterneau de verre
+            a, b = pol(k * 45 - 22.5, r1 / math.cos(PI / 8), z1), pol(k * 45 + 22.5, r1 / math.cos(PI / 8), z1); c = A(0, 0, z1 + 1.9)
+            f.ajoute('vitre', np.array([a, b, c]), None, [[0, 1, 2]], np.c_[[-1, 1, 0], [0, 0, 2.4], [0, 0, 0]]); f.poutre('bois', a, c, .1, .12); f.poutre('bois', a, b, .2, .22)
+            for e in (.35, .68): f.poutre('bois', a + (c - a) * e, b + (c - b) * e, .05, .06)
+        s.feux.append(dict(type='lanterneau', p=A(0, 0, 26.6)))
+
+    # ------------------------------------------------------------ ce qui peuple les murs
+    def pose(s, nom, p, az=0., tordu=True, **k): s.objets.append((nom, np.asarray(p, float), az, tordu, k))
+    def au_mur(s, nom, k, u, z, v=-.06, **q): s.pose(nom, face(k)(u, z, v), 45 * k, **q)
+    def contre(s, nom, k, u, z=0., v=-.42, da=0., **q): s.pose(nom, face(k)(u, z, v), 45 * k + da, **q)
+    SUJETS = ['renard', 'effraie', 'cerf', 'macareux', 'ours', 'heron', 'pieuvre', 'lievre', 'herisson', 'chat', 'crapaud', 'blaireau']
+    ETAGES = {1: ['FNF', 'FP.', 'F.N', 'NPF', '...', 'FNP', 'PNF', 'PNF'], 2: ['NFN', 'NF.', 'PFN', 'F.P', 'NFN', 'PFN', 'NFP', 'PFN'],
+              3: ['NGN', 'PGN', 'NGP', 'PGN', 'NGN', 'PGN', 'NGP', 'NGP'], 4: ['.G.'] * 8}
+    BIBELOTS = ['armillaire', 'livres', 'longuevue', 'ammonite', 'globe', 'horloge', 'corail', 'cloche', 'bateau', 'plante']
+    def etages(s):
+        suj, bib = 4, 0
+        for n, faces in s.ETAGES.items():
+            for k, mot in enumerate(faces):
+                for u, c in zip((-2.5, 0, 2.5), mot):
+                    z = n * H; u += s.al(-.07, .07)
+                    if c == 'N':
+                        s.niche(k, u, z + .92, .98, 1.72); w = face(k); b = s.BIBELOTS[bib % 10]; bib += 1
+                        s.pose('bougie', w(u - .30, z + .94, .2), 45 * k, hauteur=.2); s.pose(b, w(u + .12, z + .94 + (.25 if b == 'plante' else 0), .2), 45 * k, grand=1.45)
+                    elif c == 'F': s.fenetre(k, u, z + .78, .95, 2.35, .5 if n < 3 else 0)
+                    elif c == 'G': s.fenetre(k, u, z + .62, 2.25, 3.25, 1.)
+                    elif c == 'P':
+                        o = s.al() < .28; s.au_mur('cadre', k, u, z + 1.95, sujet=s.SUJETS[suj % 12], forme='ovale' if o else 'rect', largeur=.82 if o else 1.0, hauteur=1.1 if o else 1.32); suj += 1
+                    if c in 'PF' and n < 4: s.au_mur('applique', k, u + (.83 if u <= 0 else -.83), z + 1.75)
+    def rez(s):
+        w = face
+        # NO : renard, hibou, lampe, meubles à tiroirs
+        s.au_mur('cadre', 7, -2.62, 2.95, sujet='renard', largeur=1.42, hauteur=1.72); s.au_mur('cadre', 7, -.95, 2.75, sujet='effraie', forme='ovale', largeur=.72, hauteur=.98)
+        s.contre('commode', 7, -3.05, taille='moyenne', graine=3); s.contre('commode', 7, -2.0, taille='grande', graine=4, grand=1.05); s.contre('commode', 7, -.78, taille='petite', graine=5)
+        s.pose('cloche', w(7)(-2.15, 1.99, -.40), 300); s.pose('armillaire', w(7)(-1.72, 1.99, -.40), 300, grand=1.3); s.pose('corail', w(7)(-3.0, 1.36, -.42), 300, grand=1.2)
+        s.pose('lampe', w(7)(-.72, .88, -.42), 300, grand=1.25); s.pose('livres', w(7)(-1.02, .88, -.4), 320)
+        s.au_mur('applique', 7, 3.28, 1.85); s.au_mur('applique', 7, -1.55, 2.55)
+        # NE : cerf, macareux
+        s.au_mur('cadre', 1, -1.0, 2.55, sujet='cerf', largeur=1.34, hauteur=1.66); s.au_mur('cadre', 1, 1.02, 3.12, sujet='macareux', forme='ovale', largeur=.66, hauteur=.86)
+        s.contre('commode', 1, -1.45, taille='petite', graine=6); s.contre('commode', 1, -.58, taille='petite', graine=7); s.pose('globe', w(1)(-1.5, .88, -.42), 50, grand=1.2); s.pose('horloge', w(1)(-.6, .88, -.42), 45); s.pose('bougie', w(1)(-1.0, .88, -.35), 45)
+        s.au_mur('applique', 1, -2.02, 1.85); s.au_mur('applique', 1, -.08, 1.85)
+        # N : fenêtres, pieuvre, dressoir
+        s.fenetre(0, -2.45, 1.0, .95, 2.35, .4); s.fenetre(0, 2.45, 1.0, .95, 2.35, .4); s.au_mur('cadre', 0, 0, 2.5, sujet='pieuvre', largeur=1.1, hauteur=1.4); s.contre('commode', 0, -.5, taille='moyenne', graine=8); s.contre('commode', 0, .55, taille='moyenne', graine=9); s.pose('bateau', w(0)(.5, 1.36, -.42), 0, grand=1.3)
+        s.au_mur('applique', 0, -1.35, 1.9); s.au_mur('applique', 0, 1.35, 1.9)
+        # E, SE, SO, O, S
+        s.fenetre(2, -2.3, 1.0, .95, 2.35); s.niche(2, 2.5, .9, 1.0, 1.75); s.pose('ammonite', w(2)(2.5, .93, .2), 90, grand=1.6); s.au_mur('cadre', 2, .5, 2.4, sujet='heron', largeur=1.2, hauteur=1.6); s.contre('commode', 2, .5, taille='moyenne', graine=10); s.pose('bougie', w(2)(.25, 1.36, -.4), 90); s.au_mur('applique', 2, -1.1, 1.9)
+        s.au_mur('cadre', 3, -2.5, 2.4, sujet='ours', largeur=1.3, hauteur=1.6); s.contre('commode', 3, -2.5, taille='petite', graine=11); s.niche(3, 2., .9, 1., 1.75); s.pose('bougie', w(3)(1.8, .93, .2), 135); s.au_mur('applique', 3, .2, 1.9); s.pose('longuevue', w(3)(-2.5, .88, -.42), 140, grand=1.2)
+        s.fenetre(5, 0, .9, .95, 2.4); s.au_mur('cadre', 5, 2.3, 2.3, sujet='chat', largeur=1., hauteur=1.3); s.contre('commode', 5, -2.3, taille='grande', graine=12); s.au_mur('applique', 5, 1.2, 1.9); s.contre('commode', 5, 2.3, taille='petite', graine=13)
+        s.au_mur('cadre', 6, -.1, 2.35, sujet='lievre', largeur=1.05, hauteur=1.35); s.contre('commode', 6, -.1, taille='moyenne', graine=14); s.au_mur('applique', 6, -1.7, 1.9); s.niche(6, -3.0, 1., .85, 1.6); s.pose('bougie', w(6)(-3.0, 1.03, .2), 270)
+        # porche
+        for d in (-1, 1): s.pose('applique', (d * 3.74, -APO - 1.03, 2.12), 180, graine=21, branches=1, grand=1.15); s.pose('applique', (d * 3.53, -APO - .82, 2.75), d * 90, graine=22, grand=1.25, branches=2)
+        w = s.COTES['ouest']; s.pose('cadre', w(1.9, 2.3, -.06), -90, sujet='chat', largeur=1.1, hauteur=1.45); s.pose('applique', w(.6, 1.95, -.06), -90); s.pose('commode', w(1.9, 0, -.42), -90, taille='petite', graine=23); s.pose('plante', w(1.9, .9, -.4), -90, grand=1.2)
+        w = s.COTES['est']; s.pose('cadre', w(-1.9, 2.3, -.06), 90, sujet='blaireau', largeur=1.1, hauteur=1.45); s.pose('applique', w(-.6, 1.95, -.06), 90); s.pose('commode', w(-1.9, 0, -.42), 90, taille='petite', graine=24); s.pose('horloge', w(-1.9, .88, -.4), 90, grand=1.2)
+        # premiers plans de la vue d'entrée
+        s.pose('fauteuil', (-4.55, -3.5, 0), 128 - 180 + 0, grand=1.1); s.pose('gueridon', (-3.45, -2.55, 0), 20, rayon=.52); s.pose('livres', (-3.55, -2.6, .745), 30, grand=1.15); s.pose('bougie', (-3.25, -2.45, .745), 0, hauteur=.16)
+        s.pose('commode', (4.95, -3.1, 0), 62, taille='moyenne', graine=15, grand=1.18); s.pose('ammonite', (4.95, -3.1, 1.60), 20, grand=1.55); s.pose('commode', (3.95, -1.35, 0), 50, taille='petite', graine=16, grand=1.02); s.pose('bateau', (3.95, -1.35, .90), 15, grand=1.5)
+        # suspendus
+        c, d = A(-4.05, -1.45, 3 * H - .28), A(.97, -.24, 0); s.pose('crocodile', c - (0, 0, .14), -14, longueur=4.7, corde=5.2)
+        s.f.poutre('bois', c - d * 2.5, c + d * 1.6, .2, .26, n=4, ch=.03, tremble=.03); s.console(c - d * 2.35 - (0, 0, 1.2), c - d * .9 - (0, 0, .14), .15, .18)
+        for p, c, r in (((-5.0, 1.9, 2 * H - .1), 1.6, .62), ((-3.5, 3.0, 3 * H), 3.3, .55), ((4.5, -1.5, 3 * H - .2), 3.6, .66), ((3.4, 3.1, 4 * H), 6.2, .6)): s.pose('lustre', p, s.al(0, 40), chaine=c, rayon=r)
+        # lumignons des rives : une applique sur un poteau sur deux, à chaque étage
+        for n in range(0, 4):
+            for i in range(8):
+                if i in (3, 4) and n < 2: continue
+                if (i + n) % 2 == 0 or n == 0: d = pol(22.5 + 45 * i, RP - .18, n * H + 1.9); s.pose('applique', d, 22.5 + 45 * i, tordu=True)
+        for n in (1, 2, 3):
+            for k in (7, 0, 6, 3):
+                if (n + k) % 2: s.pose('plante', face(k, BORD - .0)(-.9, n * H + .02, .25), 45 * k, grand=1.25, retombee=1.0)
+
+# ==================================================================== scène Blender
+def construire(mode='reel', lod=0, argile=False, objets=True, lumiere=True):
+    import bpy
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    import matieres, importlib; importlib.reload(matieres)
+    h = Hall(mode, lod); h.portes(); h.porche(); h.rez(); h.etages()
+    for k in range(8): h.mur(k)
+    for n in range(1, 6): h.galerie(n)
+    h.poteaux(); h.escaliers(); h.faisceaux(); h.sol(); h.grille(); h.voute()
+    M = None if lod else (matieres.argile() if argile else matieres.toutes())
+    h.obs = h.f.objets(M); h.M = M
+    for o in h.obs: o.lightgroup = dict(vitre='nuit', vitrail='bougies', cire='bougies', fond_dore='sable', faisceau='nuit').get(o['mat'], '')
+    for o in h.obs:
+        if o['mat'] == 'faisceau': o.visible_shadow = o.visible_diffuse = o.visible_glossy = o.visible_transmission = False
+    if objets: poser(h, lod)
+    if not lod: sablier(h)
+    if lumiere and not lod: lumieres(h)
+    return h
+
+PORTRAITS = os.environ.get('MANOIR_PORTRAITS', '/tmp/claude-0/s/515063359715/scratchpad/codex/images/manoir/portraits')
+def poser(h, lod=0):
+    """Pose les objets de la bibliothèque (objets.py) ; les semblables partagent leurs maillages."""
+    import bpy, objets as O
+    cache = {}; vus = {}
+    for nom, p, az, tordu, k in h.objets:
+        k = dict(k); grand = k.pop('grand', 1.)
+        if 'sujet' in k:
+            im = os.path.join(PORTRAITS, k.pop('sujet') + '.png'); k['image'] = im if os.path.exists(im) else None
+        vus[nom] = vus.get(nom, 0) + 1
+        if 'graine' not in k and nom in ('applique', 'bougie', 'plante', 'livres', 'lustre'): k['graine'] = 20 + vus[nom] % (4 if nom != 'lustre' else 9)
+        cle = (nom, tuple(sorted((a, str(b)) for a, b in k.items()))); q = gauchir(p) if tordu else p; rz = -math.radians(az)
+        try:
+            if cle in cache: r = O.copier(cache[cle], tuple(q), rz, grand)
+            else: r = getattr(O, nom)(**k); cache[cle] = r; r.location = q; r.rotation_euler = (0, 0, rz); r.scale = (grand,) * 3
+        except Exception as e: print('objet', nom, e); continue
+        r['bibelot'] = nom
+    bpy.context.view_layer.update()
+    for o in bpy.context.scene.objects:
+        if o.type == 'EMPTY' and o.name.startswith('flamme'): h.flammes.append(dict(p=np.array(o.matrix_world.translation), t=float(o.get('taille', .05)) * o.matrix_world.to_scale()[2], g=o.get('groupe', 'bougies')))
+
+def profil_sablier():
+    """Ampoules du sablier : r(z), de 0,3 à 13,3 m, col à 6,8 m, ventre de 2,2 m (le bas est le plus large)."""
+    k = A((.30, 1.95), (.55, 2.10), (1.1, 2.2), (1.8, 2.12), (2.7, 1.82), (3.7, 1.36), (4.7, .92), (5.6, .58), (6.3, .36), (6.8, .28), (7.25, .36), (7.9, .68), (8.7, 1.12), (9.6, 1.50), (10.5, 1.70), (11.4, 1.72), (12.3, 1.52), (12.95, 1.15), (13.3, .80))
+    t = np.linspace(0, len(k) - 1, 90); i = np.clip(t.astype(int), 0, len(k) - 2); f = (t - i)[:, None]; g = lambda j: k[np.clip(j, 0, len(k) - 1)]
+    p0, p1, p2, p3 = g(i - 1), g(i), g(i + 1), g(i + 2); return .5 * (2 * p1 + (p2 - p0) * f + (2 * p0 - 5 * p1 + 4 * p2 - p3) * f ** 2 + (3 * p1 - p0 - 3 * p2 + p3) * f ** 3)[:, ::-1]
+def sablier(h):
+    """Doublure du sablier : elle éclaire et se reflète, la caméra ne la voit pas (le vrai vit dans l'appareil)."""
+    import bpy, matieres as m
+    f = Forge(0); p = profil_sablier(); f.tourne('verre', (0, 0, 0), p, 64)
+    haut = p[(p[:, 1] > 6.9) & (p[:, 1] < 10.1)] * (.97, 1); f.tourne('sable', (0, 0, 0), np.vstack([haut, (1.1, 10.0), (.5, 9.75), (.01, 9.6)]), 40)
+    f.tourne('sable', (0, 0, 0), A((1.9, .36), (1.6, .46), (.9, .72), (.3, 1.0), (.01, 1.12)), 40); f.tourne('filet', (0, 0, 0), A((.045, 1.1), (.05, 4), (.06, 6.9)), 10)
+    for z, r in ((.3, 2.05), (6.55, .42), (7.05, .42), (13.3, .95), (13.55, 1.3)): t = np.arange(40) * PI / 20; f.tube('laiton', np.c_[r * np.cos(t), r * np.sin(t), np.full(40, z)], .09 if r > 1 else .06, 8, ferme=True)
+    for i in range(3):
+        a = i * 2 * PI / 3 + PI / 6; d = A(math.cos(a), math.sin(a), 0); z = np.linspace(0, 1, 30); r = np.interp(z, [0, .09, .25, .5, .72, .86, 1], [2.5, 2.42, 2.05, .62, 1.78, 1.92, 1.3]); f.tube('laiton', d * r[:, None] + A(0, 0, 1) * (.1 + 13.4 * z)[:, None], .05, 8, haut=np.cross(d, (0, 0, 1)))
+    M = dict(verre=m.verre_mince(), sable=m.lueur('sable', (1., .40, .055), 1.), filet=m.lueur('filet', (1., .46, .08), 12.), laiton=m.laiton('laiton_s'))
+    h.sablier = f.objets(M, False, 'sablier')
+    for o in h.sablier:
+        o.lightgroup = 'sable' if o['mat'] in ('sable', 'filet') else ''; o.visible_camera = False
+        if o['mat'] == 'verre': o.visible_shadow = False
+    # suspentes : du sommet de la monture à la couronne de charpente
+    f = Forge(0)
+    for i in range(3): a = i * 2 * PI / 3 + PI / 6; d = A(math.cos(a), math.sin(a), 0); f.tube('laiton', np.array([d * 1.28 + (0, 0, 13.6), d * 1.15 + (0, 0, 17), d * 1.1 + (0, 0, 21)]), .035, 8, haut=np.cross(d, (0, 0, 1)))
+    f.objets(dict(laiton=M['laiton']), False, 'suspente')
+
+def lampe(nom, type, p, e, col, groupe, vers=None, **k):
+    import bpy
+    from mathutils import Vector
+    L = bpy.data.lights.new(nom, type); L.energy = e; L.color = col
+    for a, v in k.items(): setattr(L, a, v)
+    o = bpy.data.objects.new(nom, L); bpy.context.scene.collection.objects.link(o); o.location = p; o.lightgroup = groupe
+    if vers is not None: o.rotation_euler = Vector(vers).to_track_quat('-Z', 'Y').to_euler()
+    o.visible_camera = False; return o
+
+# réglages de lumière (watts Blender)
+REG = dict(nuit=17., lanterneau=430., bougie=39., lustre=34., lampe=115., sable=640., monde=.010)
+def lumieres(h, reg=None):
+    import bpy
+    r = dict(REG, **(reg or {})); s = bpy.context.scene; vl = s.view_layers[0]
+    for g in ('nuit', 'bougies', 'sable', 'lampe'): vl.lightgroups.add(name=g)
+    for o in list(s.objects):
+        if o.type == 'LIGHT':       # lampes livrées avec les objets : on garde la place, on règle la force
+            g = o.lightgroup; o.visible_camera = False
+            if g == 'lampe': o.data.energy = r['lampe']
+            else: o.data.energy = r['lustre'] if o.parent and 'lustre' in o.parent.name else r['bougie']; o.data.shadow_soft_size = .035; o.data.color = (1., .47, .13)
+    for f in h.feux:
+        if f['type'] == 'fenetre': R = f['R']; lampe('nuit', 'AREA', gauchir(R(f['u'], f['z'], -.16)), r['nuit'] * f['w'] * f['h'], (.13, .54, .90), 'nuit', -R.n + A(0, 0, -.35), shape='RECTANGLE', size=f['w'] * .8, size_y=f['h'] * .8)
+        elif f['type'] == 'lanterneau': lampe('nuit_haut', 'AREA', f['p'], r['lanterneau'], (.12, .50, .88), 'nuit', (0, 0, -1), shape='DISK', size=4.)
+    lampe('sable_bas', 'AREA', (0, 0, .06), r['sable'] * .5, (1., .50, .12), 'sable', (0, 0, 1), shape='DISK', size=3.2)
+    lampe('sable_col', 'POINT', (0, 0, 6.2), r['sable'] * .6, (1., .52, .14), 'sable', shadow_soft_size=.25); lampe('sable_ventre', 'POINT', (0, 0, 2.2), r['sable'] * .9, (1., .50, .12), 'sable', shadow_soft_size=.4)
+    lampe('sable_haut', 'POINT', (0, 0, 9.), r['sable'] * .7, (1., .52, .14), 'sable', shadow_soft_size=.9)
+    lampe('bougies_croco', 'POINT', (-3.3, -3.0, 6.3), 70., (1., .50, .16), 'bougies', shadow_soft_size=.35); lampe('bougies_arche', 'POINT', (0, -10.6, 5.6), 45., (1., .48, .14), 'bougies', shadow_soft_size=.5)   # deux renforts, sans flamme
+    w = bpy.data.worlds.new('nuit'); s.world = w; w.use_nodes = True; b = w.node_tree.nodes['Background']; b.inputs[0].default_value = (.10, .32, .60, 1); b.inputs[1].default_value = r['monde']; w.lightgroup = 'nuit'
+
+def camera(vue, pano=True, fov=78., pos=None, az=None, el=None):
+    """Caméra d'une vue. Panorama : 150° x 84°, centré sur le regard (sphère inclinée avec la caméra)."""
+    import bpy
+    v = dict(VUES.get(vue, {})); s = bpy.context.scene; c = bpy.data.objects.get('cam') or bpy.data.objects.new('cam', bpy.data.cameras.new('cam'))
+    if not c.users_collection: s.collection.objects.link(c)
+    c.location = pos or v['pos']; az = v['az'] if az is None else az; el = v['el'] if el is None else el
+    c.rotation_mode = 'XYZ'; c.rotation_euler = (math.radians(90 + el), 0, -math.radians(az)); d = c.data; d.clip_start = .02; d.clip_end = 200; s.camera = c
+    if pano:
+        d.type = 'PANO'; d.panorama_type = 'EQUIRECTANGULAR'; d.longitude_min, d.longitude_max = -math.radians(75), math.radians(75); d.latitude_min, d.latitude_max = -math.radians(42), math.radians(42)
+    else: d.type = 'PERSP'; d.sensor_fit = 'HORIZONTAL'; d.angle = math.radians(fov)
+    return c
+
+def projeter(p, vue):
+    """Point (Blender) -> (x, y) dans le panorama, en fraction 0..1 depuis le coin haut gauche."""
+    v = VUES[vue]; d = unit(np.asarray(p, float) - A(*v['pos'])); a, e = math.radians(v['az']), math.radians(v['el'])
+    av = A(math.sin(a) * math.cos(e), math.cos(a) * math.cos(e), math.sin(e)); dr = A(math.cos(a), -math.sin(a), 0); ht = np.cross(dr, av)
+    return (math.degrees(math.atan2(d @ dr, d @ av)) + 75) / 150, (42 - math.degrees(math.asin(d @ ht))) / 84

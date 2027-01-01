@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+    <meta name="theme-color" content="#07090c" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <title>Le manoir · Le hall du sablier</title>
+    <!-- Preuve du hall. Lue par un petit serveur (les scènes sont des fichiers à part) : index.html?scene=scenes/hall&vue=entree
+         La page autonome (tout en clair, sans réseau) se construit par « node construire.mjs <dossier de la scène> [dossier du rêve] ». -->
+    <link rel="stylesheet" href="manoir.css" />
+  </head>
+  <body>
+    <div id="manoir"></div>
+    <script src="mr-base.js"></script>
+    <script src="mr-tas.js"></script>
+    <script src="mr-laiton.js"></script>
+    <script src="mr-sablier.js"></script>
+    <script src="mr-decor.js"></script>
+    <script src="mr-vivant.js"></script>
+    <script src="mr-manoir.js"></script>
+    <script src="mr-banc.js"></script>
+    <script>
+      (() => {
+        const q = new URLSearchParams(location.search), chemin = (n, d) => { const v = q.get(n); return v && /^[\w./-]+$/.test(v) ? v : d; };
+        MANOIR.ouvrir(document.getElementById('manoir'), { scene: chemin('scene', 'scenes/hall'), reve: chemin('reve', 'scenes/hall-reve'), vue: chemin('vue', 'entree'), seul: q.has('seul') })
+          .then(() => { window.MANOIR_PRET = true; })
+          .catch((e) => { console.error(e); const s = document.querySelector('.mr-voile span'); if (s) s.textContent = 'Le hall n’a pas pu s’ouvrir : ' + e.message; });
+      })();
+    </script>
+  </body>
+</html>

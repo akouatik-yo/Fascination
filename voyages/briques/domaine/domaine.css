@@ -30,6 +30,8 @@
 .dm-fiche { position: absolute; left: 50%; bottom: calc(10px + env(safe-area-inset-bottom)); transform: translateX(-50%); z-index: 5; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px; width: max-content; max-width: calc(100% - 16px); box-sizing: border-box; padding: 8px 12px; border-radius: 22px; background: rgba(40, 33, 44, .9); color: #fdf4e2; }
 .dm-fiche[hidden] { display: none; }
 .dm-fiche strong { font-size: 16px; padding: 0 6px; }
+.dm-fiche-nom { display: flex; flex-direction: column; align-items: center; padding: 0 6px; max-width: 100%; text-align: center; }
+.dm-fiche-nom small { font-size: 12px; opacity: .8; }
 .dm-message { position: absolute; left: 50%; bottom: 84px; transform: translateX(-50%); z-index: 7; width: max-content; max-width: 90%; box-sizing: border-box; padding: 8px 16px; border-radius: 14px; background: rgba(40, 33, 44, .92); color: #fdf4e2; text-align: center; opacity: 0; pointer-events: none; transition: opacity .3s; }
 .dm-message.dm-vu { opacity: 1; }
 .dm-voile { position: absolute; inset: 0; z-index: 4; background: #cbbfc0; opacity: 0; pointer-events: none; transition: opacity .24s; }

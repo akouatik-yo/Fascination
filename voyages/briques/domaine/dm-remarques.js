@@ -36,7 +36,7 @@
     const lieu = (groupe && groupe.userData.lieu) || ici.lieu, point = touche ? { x: rond(touche.point.x), y: rond(touche.point.z), h: rond(touche.point.y) } : null;
     const rend = (nom, sorte, plus) => Object.assign({ nom, sorte, lieu, lieuNom: DM.nomLieu(lieu), point }, plus);
     const chezMoi = { lieu: ici.lieu, lieuNom: DM.nomLieu(ici.lieu) };
-    if (module) return rend('le module « ' + DM.nomModule(module) + ' »', 'module', Object.assign({ module }, chezMoi));
+    if (module) { const q = DM.place(module); return rend('le module « ' + (q ? DM.designer(q.m) : module) + ' »', 'module', Object.assign({ module }, chezMoi)); }
     /* une porte est un trou dans un mur : le rayon passe au travers, on regarde s'il frôle le seuil d'un passage */
     for (const p of DM.lieux[ici.lieu].passages) {
       if (p.de && ![].concat(p.de).includes(ici.vue)) continue;
@@ -74,7 +74,6 @@
     return rayon(x, y);
   }
 
-  const deplaces = () => Object.entries(DM.deplacements);
   DM.remarques = {
     ou, viser,
     installer(version) {
@@ -82,8 +81,8 @@
       return R.installer({
         version, ou, viser,
         capturer: () => { DM.redessiner(); const e = DM.etat(); return R.composer({ attendre: !!e && e.mode === 'scene' }); },
-        menu: () => [{ id: 'deplaces', nom: 'Modules déplacés' + (deplaces().length ? ' (' + deplaces().length + ')' : ''), faire: () => DM.carnet() }],
-        joindre: () => (deplaces().length && DM.carnetTexte ? { titre: 'Modules à déplacer', texte: DM.carnetTexte(), deplacements: Object.assign({}, DM.deplacements) } : null),
+        menu: () => { const n = DM.carnetNombre ? DM.carnetNombre() : 0; return [{ id: 'deplaces', nom: 'Tes choix sur les modules' + (n ? ' (' + n + ')' : ''), faire: () => DM.carnet() }]; },
+        joindre: () => (DM.carnetJoint ? DM.carnetJoint() : null),
         /* les notes écrites de l'ancien carnet passent dans le journal */
         anciennes: {
           lire: () => DM.garde.lire('carnet', []).map((n) => ({ genre: 'ecrit', texte: n.texte, t: new Date(n.t || 0).toISOString(), ou: { lieu: n.lieu, nom: DM.nomLieu(n.lieu), vue: n.vue, vueNom: nomVue(n.lieu, n.vue) } })),

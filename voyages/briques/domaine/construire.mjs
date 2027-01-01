@@ -3,6 +3,8 @@
    Dedans : three.js, les lieux, les vignettes des modules en données, l'accueil, le plan, le carnet. Ni scène finie, ni module. */
 import fs from 'node:fs';
 import path from 'node:path';
+import vm from 'node:vm';
+import { spawnSync } from 'node:child_process';
 
 const ICI = path.dirname(new URL(import.meta.url).pathname), VOY = path.resolve(ICI, '..', '..');
 const sortie = process.argv[2];
@@ -10,10 +12,19 @@ if (!sortie) { console.error('usage : node construire.mjs <sortie.html>'); proce
 const lire = (f) => fs.readFileSync(path.resolve(ICI, f), 'utf8');
 const code = (t) => `<script>\n${t.replace(/<\/script/gi, '<\\/script')}\n</script>`;
 
-/* les vignettes : la table des modules est celle du noyau */
-const table = /DM\.MODULES = M\('([^\n]*)'\);/.exec(lire('dm-noyau.js'))[1];
+/* les vignettes de toutes les scènes (on peut en poser une n'importe où), réduites si Python et sa bibliothèque d'images sont là */
+const SC = {}; vm.runInNewContext(lire('dm-scenes.js'), { window: SC });
+const voulues = Object.entries(SC.DM.SCENES).flatMap(([id, l]) => l.map(([sc]) => id + '/' + sc)).filter((k) => fs.existsSync(path.join(VOY, 'briques', 'menu', 'vignettes', k + '.webp')));
+const reduit = spawnSync('python3', ['-I', '-c', `import sys,io,json,base64
+from PIL import Image
+r={}
+for k in sys.argv[2:]:
+    b=io.BytesIO(); Image.open(sys.argv[1]+'/'+k+'.webp').convert('RGB').resize((288,180),Image.LANCZOS).save(b,'WEBP',quality=62,method=6); r[k]=base64.b64encode(b.getvalue()).decode()
+print(json.dumps(r))`, path.join(VOY, 'briques', 'menu', 'vignettes'), ...voulues], { encoding: 'utf8', maxBuffer: 1 << 28 });
+const petites = reduit.status === 0 ? JSON.parse(reduit.stdout) : null;
+if (!petites) console.warn('  ! vignettes non réduites (Python ou PIL absent)');
 const vignettes = {};
-for (const x of table.split(';')) { const [id, , v] = x.split('|'), f = path.join(VOY, 'briques', 'menu', 'vignettes', id, v + '.webp'); if (fs.existsSync(f)) vignettes[id] = 'data:image/webp;base64,' + fs.readFileSync(f).toString('base64'); else console.warn('  ! vignette absente : ' + id + '/' + v); }
+for (const k of voulues) vignettes[k] = 'data:image/webp;base64,' + (petites ? petites[k] : fs.readFileSync(path.join(VOY, 'briques', 'menu', 'vignettes', k + '.webp')).toString('base64'));
 
 const page = `<!DOCTYPE html>
 <html lang="fr">
@@ -33,6 +44,7 @@ ${lire('../remarques/remarques.css')}
 <noscript>Cette maquette a besoin de JavaScript.</noscript>
 ${code(lire('../refuge/vendor/three.min.js'))}
 ${code(lire('dm-volumes.js'))}
+${code(lire('dm-scenes.js'))}
 ${code(lire('dm-ile.js'))}
 ${code(lire('dm-pieces.js'))}
 ${code(lire('../../manoir/plans.js'))}
@@ -50,7 +62,7 @@ ${code(`(function () {
   DM.sansMemoire = true;
   DM.remarques.installer(${JSON.stringify('maquette du ' + new Date().toISOString().slice(0, 16).replace('T', ' '))});
   try {
-    DM.ouvrir(document.getElementById('domaine'), { lieu: 'jetee', surMenu: accueil, surModule: () => DM.annoncer('Dans l’application, ce module s’ouvrira ici.') }).then(accueil).then(() => { window.DM_PRET = true; });
+    DM.ouvrir(document.getElementById('domaine'), { lieu: 'jetee', surMenu: accueil, surModule: (id, scene, m) => DM.annoncer('Dans l’application, « ' + DM.designer(m) + ' » s’ouvrira ici.') }).then(accueil).then(() => { window.DM_PRET = true; });
   } catch (e) { document.getElementById('domaine').textContent = 'Cet appareil ne sait pas dessiner la maquette.'; console.error(e); }
 })();`)}
 </body>

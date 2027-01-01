@@ -55,11 +55,12 @@
   };
   /* un module du domaine est un dossier de briques/ : on cherche sa fiche (plusieurs entrées pour la paillasse : on prend la sienne) */
   D.fiche = (chemin) => { const l = Array.from(M.catalogue.values()).filter((m) => m.chemin === chemin && !m.futur); return l.find((m) => !m.hash) || l.find((m) => m.hash === chemin) || l[0] || null; };
-  function ouvrirModule(chemin) {
+  function ouvrirModule(chemin, scene) {
     const m = D.fiche(chemin), V = BT.vue;
     if (!m || !V.cam) { DM.annoncer('« ' + DM.nomModule(chemin) + ' » n’est pas dans cette version.'); return; }
     BT.son.eveiller();
-    M.ouvrir(m.id, { id: 'domaine', cx: V.cam.x, cy: V.cam.y, rect: [V.cam.x - 20, V.cam.y - 20, 40, 40], def: {} });
+    /* une scène, un lieu : l'ancre ouvre la scène de cet endroit (sans elle, l'entrée normale) */
+    M.ouvrir(m.id, { id: 'domaine', cx: V.cam.x, cy: V.cam.y, rect: [V.cam.x - 20, V.cam.y - 20, 40, 40], def: {} }, scene ? { ancre: 'scene=' + encodeURIComponent(scene) } : undefined);
   }
   D.ouvrirModule = ouvrirModule;
   /* la boutique se croit de retour quand un module se ferme : elle se rendort */

@@ -79,7 +79,7 @@ Chaque module est rangé là où il aurait sa place si le manoir existait ; cinq
 - **Menu de démarrage** : la jetée, la nuit, une barque et une lanterne. « Entrer dans le manoir » ou « Tous les modules et expériences ».
 
 ## 5. Technique : ce que permettent les vues limitées
-- Vraie 3D (three.js), mais **la lumière des décors immobiles est calculée à la construction**, avec une finesse impossible en direct, en deux jeux : réel et rêve. Le direct est réservé à ce qui vit : sable, feu, eau, verre, objets touchés.
+- Vraie 3D, mais **chaque vue est calculée d'avance comme une image de film** (Cycles), en panorama partiel, puis projetée sur la géométrie ; les groupes de lampes restent réglables en direct. Le direct est réservé à ce qui vit : sablier, sable, feu, eau, objets touchés. Détail : `../briques/manoir/CONTRAT.md`. Ordre de grandeur : 1,5 Mio par vue et par mode.
 - Une seule pièce en mémoire, la voisine préparée au repos ; 24 à 30 images par seconde stables sur la tablette de référence.
 - Style : film d'animation en volume, un peu de guingois. Il pardonne mieux que le réalisme et vieillit mieux. Chaque module garde son propre style.
 - Repris tels quels ou adaptés : nef de la Cathédrale de poche, verrière de Paillasse & Compagnie, jetée du phare (validée, ne pas la dégrader), table du Grenier, intérieur des Rouages, vestibule de l'Auberge.

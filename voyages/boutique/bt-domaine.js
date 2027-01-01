@@ -1,0 +1,94 @@
+/* Voyages · boutique — le domaine (briques/domaine) : à l'ouverture de l'application, son accueil couvre l'écran et la boutique attend dessous,
+   en pause. La boutique reste la page hôte : profils, modules dans leur cadre, menus, retour d'Android. « ?ancienne » saute l'accueil. */
+(function () {
+  'use strict';
+  const BT = window.BT, DM = window.DM;
+  if (!BT || !DM || !BT.modules || !window.THREE) return;
+  const M = BT.modules, D = (BT.domaine = { actif: false });
+  const robot = () => { try { return localStorage.getItem('voyages-journal:essais') !== null; } catch (e) { return false; } };   // une série d'essais du journal attend la boutique
+  let hote = null;
+  const pret = () => new Promise((ok) => { const voir = () => (document.body.classList.contains('pret') ? ok() : setTimeout(voir, 60)); voir(); });
+
+  /* ---------- la boutique dort dessous ---------- */
+  const endormir = () => { if (!D.actif || !BT.vue.lieu) return; BT.pause('domaine'); BT.son.suspendre(true); BT.vue.suspendre(); };
+  const reveiller = async () => { BT.vue.mesurer(); await BT.vue.reprendre(); BT.reprise('domaine'); BT.son.suspendre(false); };
+
+  const accueil = () => DM.accueil.montrer({ surListe: liste, surBoutique: () => D.quitter() });
+  D.ouvrir = () => {
+    if (D.actif || M.courant) return;
+    D.actif = true;
+    if (!hote) { hote = document.createElement('div'); hote.id = 'domaine'; document.body.appendChild(hote); }
+    hote.hidden = false; document.body.classList.add('dm-actif');
+    if (BT.vue.lieu) { if (M.present) M.fermerNote(); endormir(); }
+    DM.sansMemoire = true;
+    return DM.ouvrir(hote, { lieu: 'jetee', surModule: ouvrirModule, surMenu: accueil }).then(accueil);
+  };
+  D.quitter = async () => {
+    D.actif = false; DM.accueil.cacher(); DM.fermer(); hote.hidden = true; document.body.classList.remove('dm-actif', 'dm-liste');
+    await pret(); await reveiller(); BT.surNav && BT.surNav();
+  };
+
+  /* ---------- la liste de tous les modules : le plan des menus communs, par-dessus l'accueil ---------- */
+  function liste() {
+    const N = BT.interface && BT.interface.menu;
+    if (!N || !window.MENU || !window.MENU.ouvrirPlan) return;
+    document.body.classList.add('dm-liste'); window.MENU.courant = N; window.MENU.ouvrirPlan(N);
+    const veille = setInterval(() => { if (N.racine.querySelector('.mn-feuille')) return; clearInterval(veille); document.body.classList.remove('dm-liste'); }, 200);
+  }
+
+  /* ---------- les modules : la boutique les ouvre ; le domaine rend son moteur et reprend à la même vue ---------- */
+  const CROCHET = {
+    async entrer(ctx) { await ctx.voile(1, 180, '#fff7e6'); await ctx.pret; ctx.montrer(); DM.liberer(); await ctx.voile(0, 600); },
+    async sortir(ctx) { await ctx.voile(1, 160, '#fff7e6'); ctx.conteneur.classList.remove('ouvert'); if (D.actif) await DM.reprendre(); await ctx.voile(0, 500); },
+  };
+  const ouvrir = M.ouvrir;
+  M.ouvrir = (id, pt, opts) => {
+    if (!D.actif) return ouvrir(id, pt, opts);
+    DM.pause();
+    return ouvrir(id, pt, Object.assign({}, opts, { crochet: CROCHET })).then((r) => { if (!M.courant) DM.reprendre(); return r; });
+  };
+  /* un module du domaine est un dossier de briques/ : on cherche sa fiche (plusieurs entrées pour la paillasse : on prend la sienne) */
+  D.fiche = (chemin) => { const l = Array.from(M.catalogue.values()).filter((m) => m.chemin === chemin && !m.futur); return l.find((m) => !m.hash) || l.find((m) => m.hash === chemin) || l[0] || null; };
+  function ouvrirModule(chemin) {
+    const m = D.fiche(chemin), V = BT.vue;
+    if (!m || !V.cam) { DM.annoncer('« ' + DM.nomModule(chemin) + ' » n’est pas dans cette version.'); return; }
+    BT.son.eveiller();
+    M.ouvrir(m.id, { id: 'domaine', cx: V.cam.x, cy: V.cam.y, rect: [V.cam.x - 20, V.cam.y - 20, 40, 40], def: {} });
+  }
+  D.ouvrirModule = ouvrirModule;
+  /* la boutique se croit de retour quand un module se ferme : elle se rendort */
+  const suivant = BT.surModule;
+  BT.surModule = (m, oui) => { if (suivant) suivant(m, oui); if (!oui && D.actif) { window.MENU && (window.MENU.courant = BT.interface.menu); endormir(); } };
+
+  /* ---------- le retour d'Android : le module, puis le panneau, puis l'accueil ---------- */
+  const retour = window.voyagesRetour;
+  window.voyagesRetour = () => {
+    if (M.courant) return retour();
+    const u = window.PF && window.PF.ui; if (u && u.pile && u.pile.length) return retour();
+    if (!D.actif) { if (retour()) return true; if (/[?&]ancienne\b/.test(location.search)) return false; D.ouvrir(); return true; }
+    if (typeof window.voyagesBack === 'function' && window.voyagesBack() === true) return true;   // la liste des modules
+    if (DM.retour()) return true;
+    if (!DM.accueil.visible()) { accueil(); return true; }
+    return false;
+  };
+
+  /* ---------- la manette : dans le domaine, le stick droit regarde, ☰ l'accueil, ⧉ le plan, X le carnet ---------- */
+  const MT = window.MANETTE;
+  if (MT) {
+    const ecran = MT.ecran, points = MT.points;
+    MT.ecran = () => (D.actif && !M.courant ? {
+      stickD: { nom: 'Regarder', bouger: (x, y, dt) => { if (x || y) DM.tourner(x * 40 * dt, -y * 30 * dt); } },
+      menu: { nom: 'Accueil', faire: accueil }, vue: { nom: 'Plan', faire: () => DM.plan() }, X: { nom: 'Noter', faire: () => DM.carnet() }, Y: { nom: '', faire: () => {} }, LB: { nom: '', faire: () => {} }, RB: { nom: '', faire: () => {} },
+    } : ecran ? ecran() : {});
+    MT.points = () => (D.actif ? [] : points ? points() : []);
+  }
+
+  const lancer = async () => {
+    const saute = /[?&](ancienne|calage)\b/.test(location.search) || robot();
+    if (saute) return;
+    const fait = D.ouvrir();
+    await pret(); endormir();     // la boutique a fini de s'installer : elle peut dormir
+    await fait;
+  };
+  window.addEventListener('DOMContentLoaded', lancer);
+})();

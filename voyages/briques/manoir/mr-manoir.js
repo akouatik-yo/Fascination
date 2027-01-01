@@ -1,6 +1,7 @@
 /* Le manoir · la visite : regard lent, tête qui balance, lumière vivante, déplacements en grains, sablier qu'on retourne.
    MANOIR.ouvrir(hote, { scene, reve, vue }) → promesse ; .aller(vue) ; .retourner() ; .regarder(az, el) en degrés autour du centre de la vue ; .lampe(oui) ; .fermer().
-   scene, reve : dossiers du contrat § 4 (ex. 'scenes/hall', 'scenes/hall-reve'). Essais : .pause(oui), .pas(dt, n), .options, .etat(). */
+   scene, reve : dossiers du contrat § 4 (ex. 'scenes/hall', 'scenes/hall-reve').
+   sorties : [{ vers, nom, pos (repère appareil), de, classe }] : des cercles qui mènent hors de la scène ; on les touche, surSortie(vers) est appelé. Essais : .pause(oui), .pas(dt, n), .options, .etat(). */
 (function (racine) {
   'use strict';
   const MR = racine.MR, { V3, RAD, borne, lisse, bruit1 } = MR, MANOIR = racine.MANOIR = racine.MANOIR || {};
@@ -113,7 +114,7 @@ vec3 x=mix(texture(uS,clamp(q,.001,.999)).rgb,texture(uB,vUv).rgb,k);float s=(1.
     e.cercles.forEach((c, i) => { if (c.dehors) for (let n = 0; n < 5 && e.cercles.some((d, j) => d !== c && (!d.dehors || j < i) && Math.hypot((c.X - d.X) * e.w, (c.Y - d.Y) * e.hh) < 76); n++) c.Y = Math.min(1 - 40 / e.hh, c.Y + 78 / e.hh); });
     for (const c of e.cercles) {
       const { X, Y } = c, D = V3.long(V3.moins(c.pos, C.o)), r0 = c.dehors ? 17 : borne(.42 / D / e.ty / 2 * e.hh, 15, 64); c.sx = X * e.w; c.sy = (1 - Y) * e.hh; const q = e.pointeur, d = q ? Math.hypot(q.x - c.sx, q.y - c.sy) : 1e9, but = c.b === document.activeElement ? 1 : 1 - lisse(r0 * 1.1, r0 * 1.1 + 110, d); c.p += (but - c.p) * .14;
-      const r = r0 * (1 + .45 * c.p), pente = c.dehors ? .8 : borne(Math.abs(c.pos[1] - C.o[1]) / D * 1.1, .34, .9); c.b.style.transform = `translate(${c.sx.toFixed(1)}px,${c.sy.toFixed(1)}px)`; c.b.style.setProperty('--r', Math.max(24, r).toFixed(0) + 'px'); c.b.classList.toggle('gauche', X > .8); c.b.classList.toggle('droite', X < .2); c.b.firstChild.style.opacity = c.dehors ? .66 : ''; /* au bord de l'image, l'étiquette reste lisible : on ne voit pas où l'on ira */
+      const r = r0 * (1 + .45 * c.p), pente = c.dehors ? .8 : borne(Math.abs(c.pos[1] - C.o[1]) / D * 1.1, .34, .9); c.b.style.transform = `translate(${c.sx.toFixed(1)}px,${c.sy.toFixed(1)}px)`; c.b.style.setProperty('--r', Math.max(24, r).toFixed(0) + 'px'); c.b.classList.toggle('gauche', X > .8); c.b.classList.toggle('dehors', c.dehors); c.b.classList.toggle('droite', X < .2); c.b.firstChild.style.opacity = c.dehors ? .66 : ''; /* au bord de l'image, l'étiquette reste lisible : on ne voit pas où l'on ira */
       e.vivants.cercle(C, { x: X * e.L, y: Y * e.H, r: r * e.k, a: pente, p: c.p, f: force * (c.dehors ? .75 : 1) });
     }
     gl.disable(gl.BLEND);
@@ -154,20 +155,20 @@ vec3 x=mix(texture(uS,clamp(q,.001,.999)).rgb,texture(uB,vUv).rgb,k);float s=(1.
   MANOIR.viserTout = () => { const r = E.regard; r.az = r.baz; r.el = r.bel; r.vaz = r.vel = 0; };
 
   /* ---- déplacements ---- */
-  const poserCercles = () => { const e = E; e.pts.textContent = ''; /* un cercle peut dire d'où il se voit (de : une vue ou plusieurs) ; sans rien, de partout */ e.cercles = (e.scene.lieux.cercles || []).filter((c) => c.vers !== e.vue.id && e.scene.vues.has(c.vers) && (!c.de || [].concat(c.de).includes(e.vue.id))).map((c) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'mr-cercle'; b.style.transform = 'translate(-300px,-300px)'; const s = document.createElement('span'); s.textContent = c.etiquette || ETIQUETTES[c.vers] || lieu(c.vers).nom || c.vers; b.append(s); b.onclick = (x) => { x.stopPropagation(); MANOIR.aller(c.vers); }; e.pts.append(b); return { ...c, b, p: 0, sx: 0, sy: 0 }; }); };
+  const poserCercles = () => { const e = E; e.pts.textContent = ''; /* un cercle peut dire d'où il se voit (de : une vue ou plusieurs) ; sans rien, de partout */ const ici = (c) => !c.de || [].concat(c.de).includes(e.vue.id), sorties = (e.o.sorties || []).filter(ici).map((s) => ({ vers: s.vers, pos: s.pos, etiquette: s.nom, classe: s.classe, sortie: true })); e.cercles = (e.scene.lieux.cercles || []).filter((c) => c.vers !== e.vue.id && e.scene.vues.has(c.vers) && ici(c)).concat(sorties).map((c) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'mr-cercle' + (c.sortie ? ' mr-sortie ' + (c.classe || '') : ''); b.style.transform = 'translate(-300px,-300px)'; const s = document.createElement('span'); s.textContent = c.etiquette || ETIQUETTES[c.vers] || lieu(c.vers).nom || c.vers; b.append(s); b.onclick = (x) => { x.stopPropagation(); if (!c.sortie) MANOIR.aller(c.vers); else if (e.o.surSortie) e.o.surSortie(c.vers); }; e.pts.append(b); return { ...c, b, p: 0, sx: 0, sy: 0 }; }); };
   /* au plus quatre vues en mémoire (une fait environ 60 Mo) : celle d'ici, ses voisines, et la même en rêve */
   const precharger = async () => {
     const e = E; if (!e || e.prech) return; e.prech = true;
     try {
       if (e.o.reve && !e.sceneReve && !e.sansReve) { try { e.sceneReve = await e.decor.scene(e.o.reve); } catch (x) { e.sansReve = true; } }
-      const autre = e.reve ? e.sceneReelle : e.sceneReve, file = []; if (autre && autre.vues.has(e.vue.id)) file.push([autre, e.vue.id]); for (const c of e.cercles) file.push([e.scene, c.vers]);
+      const autre = e.reve ? e.sceneReelle : e.sceneReve, file = []; if (autre && autre.vues.has(e.vue.id)) file.push([autre, e.vue.id]); for (const c of e.cercles) if (!c.sortie) file.push([e.scene, c.vers]);
       for (const [s, id] of file.slice(0, 3)) { if (E !== e) return; await e.decor.vue(s, id, true).catch(() => { if (s === e.sceneReve) s.vues.delete(id); }); }
       const garder = new Set([e.vue, ...file.slice(0, 3).map(([s, id]) => s.vues.get(id))]); for (const s of [e.scene, autre]) if (s) for (const v of s.vues.values()) if (v.prete && !garder.has(v) && !(e.passage && e.passage.vue === v)) e.decor.oublier(v);
     } finally { e.prech = false; }
   };
   MANOIR.aller = async (id) => {
     const e = E; if (!e || e.trans || e.sablier.occupe || e.charge || id === e.vue.id) return false; e.charge = true; let v; try { v = await e.decor.vue(e.scene, id, true); } catch (x) { return false; } finally { e.charge = false; } if (E !== e || e.sablier.occupe) return false;
-    const gl = MR.gl; if (!e.anc) e.anc = MR.cible(e.L, e.H, [gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE], { prof: true }); const C = dessiner(e.vue, e.anc); e.couche.oublier(); const c = e.cercles.find((x) => x.vers === id), f = c ? C.ecran(c.pos) : [.5, .5, 1]; e.trans = { p: 0, foyer: f[2] > 0 ? [borne(f[0], 0, 1), borne(f[1], 0, 1)] : [.5, .2] };
+    const gl = MR.gl; if (!e.anc) e.anc = MR.cible(e.L, e.H, [gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE], { prof: true }); const C = dessiner(e.vue, e.anc); e.couche.oublier(); const c = e.cercles.find((x) => !x.sortie && x.vers === id), f = c ? C.ecran(c.pos) : [.5, .5, 1]; e.trans = { p: 0, foyer: f[2] > 0 ? [borne(f[0], 0, 1), borne(f[1], 0, 1)] : [.5, .2] };
     e.vue = v; arriver(); poserCercles(); if (!e.o.seul) setTimeout(precharger, 1000); return true;
   };
   MANOIR.retourner = async () => {

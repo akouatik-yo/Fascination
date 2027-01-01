@@ -15,6 +15,7 @@
     /^[^:]*[-.](mesures?|banc)\d*$/, /^pc-etalon$/,             // mesures et étalonnages
     /^voyages-attente$/, /^bt\.calage$/,                        // réglages d'essai
     /^voyages\.grenier\.vg\d*\./, /^coffre:_t$/,                // caches refabricables
+    /^vy-dm-carnet/,                                            // le carnet de l'architecte (notes sur la maquette du domaine)
   ];
   const deProfil = (k) => !APPAREIL.some((r) => r.test(k));
   const LS = () => g.localStorage;

@@ -92,10 +92,13 @@
   /* ---- fichiers : la page construite porte tout en clair (MR_DONNEES), index.html les lit par leur chemin ---- */
   MR.src = (chemin) => (racine.MR_DONNEES && racine.MR_DONNEES[chemin]) || chemin;
   MR.existe = (chemin) => !racine.MR_DONNEES || chemin in racine.MR_DONNEES;
-  const lire = async (chemin) => { const u = MR.src(chemin); if (u.startsWith('data:')) { const b = atob(u.slice(u.indexOf(',') + 1)), o = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) o[i] = b.charCodeAt(i); return o.buffer; } const r = await fetch(u); if (!r.ok) throw new Error('fichier absent : ' + chemin); return r.arrayBuffer(); };
+  /* en file:// (l'application Android), fetch refuse et une image lue directement ne peut pas aller au GPU : on passe par XMLHttpRequest */
+  const local = (u) => !u.startsWith('data:') && new URL(u, document.baseURI).protocol === 'file:';
+  const charger = (u, type, chemin) => new Promise((ok, non) => { const x = new XMLHttpRequest(), rate = () => non(new Error('fichier absent : ' + chemin)); x.open('GET', u); x.responseType = type; x.onload = () => (x.response && (x.status === 0 || x.status === 200) ? ok(x.response) : rate()); x.onerror = rate; x.send(); });
+  const lire = async (chemin) => { const u = MR.src(chemin); if (local(u)) return charger(u, 'arraybuffer', chemin); if (u.startsWith('data:')) { const b = atob(u.slice(u.indexOf(',') + 1)), o = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) o[i] = b.charCodeAt(i); return o.buffer; } const r = await fetch(u); if (!r.ok) throw new Error('fichier absent : ' + chemin); return r.arrayBuffer(); };
   MR.octets = lire;
   MR.json = async (chemin) => JSON.parse(new TextDecoder().decode(await lire(chemin)));
-  MR.image = async (chemin) => { const i = new Image(); i.decoding = 'async'; i.src = MR.src(chemin); await i.decode(); return i; };
+  MR.image = async (chemin) => { const u = MR.src(chemin), blob = local(u) ? URL.createObjectURL(await charger(u, 'blob', chemin)) : null, i = new Image(); i.decoding = 'async'; i.src = blob || u; try { await i.decode(); } finally { if (blob) URL.revokeObjectURL(blob); } return i; };
   const respirer = () => new Promise((ok) => setTimeout(ok, 0));
   /* téléversement par bandes : aucune image sautée pendant qu'on regarde la vue d'avant */
   MR.televerser = async (im, o = {}) => {

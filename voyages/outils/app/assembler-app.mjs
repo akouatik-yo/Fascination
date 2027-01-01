@@ -6,6 +6,8 @@
                                                           sans cette variable, rien n'est ajouté
      VOYAGES_SANS_ATTENTE=1 node …                        sans l'écran d'attente (briques/attente), pour comparer
      VOYAGES_ASSEMBLER_OUT=/dossier node …                assemble ailleurs que dans voyages/app/www (essais ; le dossier est vidé)
+     VOYAGES_SCENES_MANOIR=/dossier node …                scènes finies du manoir (un sous-dossier par scène : hall/, hall-reve/, salon/…) ;
+                                                          sans elle : briques/manoir/scenes s'il existe. Sans scène, le domaine montre ses volumes
    Méthode (par accessibilité, pas par liste noire) : on part de boutique/index.html et, pour chaque module vivant du catalogue
    (scenes/modules.json), de briques/<module>/index.html. Un fichier n'est copié que si une page le charge (script, feuille de style,
    image, police, y compris dans une feuille de style) ou si la liste GARDER ci-dessous le demande (chargement à la demande depuis un script).
@@ -134,7 +136,14 @@ for (const g of GARDER) { const f = path.join(BRIQ, g); if (fs.existsSync(f)) re
   }
 }
 // la boutique charge aussi des briques communes (../briques/son/sortie.js)
-for (const [f, refs] of boutiquePages) for (const r of refs) if (r.cible.startsWith(BRIQ + path.sep)) retenus.set(r.cible, path.join('modules', path.relative(BRIQ, r.cible)));
+for (const [f, refs] of boutiquePages) for (const r of refs) if (r.cible.startsWith(BRIQ + path.sep)) {
+  retenus.set(r.cible, path.join('modules', path.relative(BRIQ, r.cible)));
+  // (sa page sera réécrite plus bas vers modules/ : un fichier mis en commun doit y être suivi)
+  if (/\.html?$/i.test(f)) refsPages.push({ html: path.relative(BOUT, f), valeur: r.valeur.split('../briques/').join('modules/'), cible: r.cible });
+}
+// le domaine dessine son plan d'après les tracés du dossier du manoir, hors des briques
+const PLANS_MANOIR = path.join(VOY, 'manoir', 'plans.js');
+if ([...boutiquePages.values()].some((refs) => refs.some((r) => r.cible === PLANS_MANOIR))) retenus.set(PLANS_MANOIR, path.join('modules', 'domaine', 'plans.js'));
 
 /* ---- 2. avant : ce que pèsent les sources de ces modules (dossiers entiers, tels qu'ils sont dans briques/) ---- */
 const dossiersSources = new Set(vivants);
@@ -152,7 +161,24 @@ for (const [src, rel] of retenus) {
 {
   const f = path.join(OUT, 'index.html'); let h = fs.readFileSync(f, 'utf8');
   h = h.replace('<meta name="bt-modules" content="../briques/">', '<meta name="bt-modules" content="modules/">').split('../briques/').join('modules/');
+  h = h.split('"../manoir/plans.js"').join('"modules/domaine/plans.js"');
   fs.writeFileSync(f, h);
+}
+
+/* ---- les scènes finies du manoir (montrées par le domaine à la place des volumes) : lues par script, jamais mises en commun ---- */
+{
+  const de = process.env.VOYAGES_SCENES_MANOIR ? path.resolve(process.env.VOYAGES_SCENES_MANOIR) : path.join(BRIQ, 'manoir', 'scenes'), emportees = [];
+  let poids = 0;
+  const accueil = path.join(OUT, 'index.html'), h = fs.readFileSync(accueil, 'utf8'), balise = '<script src="modules/domaine/dm-noyau.js"></script>';
+  if (h.includes(balise)) {
+    for (const nom of ['hall', 'salon', 'bibliotheque'].flatMap((n) => [n, n + '-reve'])) {
+      const d = path.join(de, nom); if (!fs.existsSync(path.join(d, 'lieux.json'))) continue;
+      for (const f of liste(d)) { if (/\.glb$/i.test(f)) continue; const vers = path.join(OUT, 'modules', 'manoir', 'scenes', nom, f); fs.mkdirSync(path.dirname(vers), { recursive: true }); fs.copyFileSync(path.join(d, f), vers); poids += fs.statSync(vers).size; }   // (.glb : sert à construire, pas à montrer)
+      emportees.push(nom);
+    }
+    fs.writeFileSync(accueil, h.replace(balise, `<script>window.DM_SCENES=${JSON.stringify(emportees)}</script>` + balise));
+    console.log(`· domaine : ${emportees.length ? 'scènes finies ' + emportees.join(', ') + ' (' + octets(poids) + ')' : 'aucune scène finie (volumes simples partout)'}`);
+  }
 }
 
 /* ---- 4. licences : un seul exemplaire de chaque texte identique ---- */
@@ -179,7 +205,7 @@ const aLaDemande = new Set([...GARDER, ...imagesDemandees]);
 const parHash = new Map();
 for (const rel of liste(path.join(OUT, 'modules'))) {
   const f = path.join(OUT, 'modules', rel), st = fs.statSync(f); if (st.size < 1024) continue;
-  if (aLaDemande.has(rel)) continue;                       // son adresse est dans un script, qu'on ne réécrit pas
+  if (aLaDemande.has(rel) || rel.startsWith(path.join('manoir', 'scenes') + path.sep)) continue;                       // son adresse est dans un script, qu'on ne réécrit pas
   const h = sha(fs.readFileSync(f)); if (!parHash.has(h)) parHash.set(h, []); parHash.get(h).push(rel);
 }
 let gainDoublons = 0; const deplaces = [];

@@ -228,6 +228,7 @@ class Salon(Hall):
         p('gueridon', (4.15, 1.20, 0), 40, rayon=.50, hauteur=.76, ton='miel'); p('lampe_lave', (4.12, 1.12, .76), 0, tordu=True); p('livres', (4.45, 1.35, .76), 60, graine=12, n=2, grand=.9); m('tasse-envers', (3.90, 1.44, .76), 30, .8, pose=0.)
         p('tapis', (3.55, .55, .004), 78, largeur=4.3, longueur=2.9, image='tapis-rouge.png', tordu=False); p('fauteuil_vert', (4.35, -1.75, .0), 186, grand=1.05)
         p('gueridon', (.55, -3.55, 0), 10, rayon=.48); m('main-echecs', (.55, -3.55, .74), 200, 1., pose=.02); p('chaise', (-.25, -3.25, 0), 105, modele=0); p('chaise', (1.4, -3.75, 0), 282, modele=3)
+        if s.reve: p('baleine_mer', (-3.4, -14.2, -.9), 200, grand=17., tordu=False)
         if s.reve: p('cire_echappee', (4.12, 1.12, .76), 0)
         # la fenêtre
         for x, c, so, gr, l in ((2.75, 1, .62, 1, 1.35), (-6.15, -1, 1.25, 2, 1.7), (-3.45, -1, .75, 3, 1.05)): p('voilage', (x, -6.72, .05), 180, reve=s.reve, graine=gr, cote=c, souffle=so, largeur=l, hauteur=5.35 if gr < 3 else 4.9)
@@ -295,6 +296,15 @@ def trophee(place, ident, largeur, hauteur, avance, entier, graine=1, reve=False
         except Exception as e: print('trophée ignoré', f, ident, repr(e))
     return SO.trophee_attente(sum(map(ord, place)), largeur, hauteur, avance, entier) if os.environ.get('SALON_ATTENTE') else None
 INSTANT = {}      # instant du rêve montré par chaque trophée (fraction de son geste)
+def baleine_mer():
+    """En rêve, la mer monte plus haut que la fenêtre et une baleine passe derrière les vitres : celle des merveilles, sans son village ni son socle."""
+    import bpy
+    R = HL.merveille('p-baleine', .1)
+    for o in list(R.children_recursive):
+        n = ' '.join(m.name for m in o.data.materials if m) if o.type == 'MESH' else ''
+        if o.type == 'MESH' and not ('bal' in n or o.name.startswith(('m-corps_bal', 'm-caudale', 'm-aileron', 'm-astre', 'm-constel'))): bpy.data.objects.remove(o)
+        elif o.type == 'MESH': o.lightgroup = ''
+    return R
 def chouette(reve=False):
     import bpy, mobilier as MB, objets as O
     R = MB.cheminee_chouette()
@@ -326,7 +336,7 @@ def poser(h):
     """Comme hall.poser, avec en plus les objets du salon (salon_outils) et les assises qui gardent la forme de quelqu'un."""
     import bpy, objets as O, mobilier as MB, mobilier2 as MB2, salon_outils as SO
     from mathutils import Vector as V_
-    cache = {}; vus = {}; HC = dict(petite=.86, moyenne=1.32, grande=1.86); locaux = dict(chouette=lambda: chouette(h.reve), trophee=lambda **k: trophee(reve=h.reve, **k), fauteuil_bleu=lambda **k: fauteuil_couleur('bleu'), fauteuil_vert=lambda **k: fauteuil_couleur('vert'))
+    cache = {}; vus = {}; HC = dict(petite=.86, moyenne=1.32, grande=1.86); locaux = dict(baleine_mer=baleine_mer, chouette=lambda: chouette(h.reve), trophee=lambda **k: trophee(reve=h.reve, **k), fauteuil_bleu=lambda **k: fauteuil_couleur('bleu'), fauteuil_vert=lambda **k: fauteuil_couleur('vert'))
     dessus = [(p, p[2] + (HC[k['taille']] if nom == 'commode' else k.get('hauteur', .74)) * k.get('grand', 1.), .62 if nom == 'commode' else k.get('rayon', .46)) for nom, p, az, t, k in h.objets if nom in ('commode', 'gueridon')]
     for nom, p, az, tordu, k in h.objets:
         k = dict(k); grand = k.pop('grand', 1.); vues = k.pop('vues', ''); trace = k.pop('trace', 0); p = p.copy()
@@ -393,6 +403,7 @@ def lumieres(h, reg=None):
     for nom, (k, u, z, l, b) in TABLEAUX.items():
         R = MURS[k]; e = l / 1.5; L('bougies_tableau', 'AREA', gauchir(R(u, z + e * .5 + b + .30, -.85)), r['tableau'] * l, (1., .80, .58), 'bougies', R.n * .55 - A(0, 0, .80), shape='RECTANGLE', size=l * .8, size_y=.14)
     L('bougies_tribune', 'POINT', (7.9, 1.0, 3.2), r['tribune'], (1., .52, .18), 'bougies', shadow_soft_size=.25); L('bougies_tribune2', 'POINT', (7.9, -1.9, 3.2), r['tribune'] * .8, (1., .52, .18), 'bougies', shadow_soft_size=.25)
+    if h.reve: L('nuit_mer', 'AREA', (-3., -12.5, 9.5), 2600., (.16, .55, 1.), 'nuit', (0, -.25, -1), shape='RECTANGLE', size=12., size_y=4.); L('nuit_mer2', 'AREA', (4., -9.2, 2.), 500., (.25, .75, 1.), 'nuit', (-.75, -.6, .15), shape='DISK', size=3.)
     f = img('mer-salon.png')
     if f: m_monde(s, f, math.radians(27) if h.reve else 0.)      # en rêve, la mer est plus haute que la fenêtre
 

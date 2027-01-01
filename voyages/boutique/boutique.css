@@ -38,6 +38,12 @@ html,body{margin:0;height:100%;background:var(--nuit);color:var(--creme);overflo
 /* les menus communs (briques/menu) remplacent les boutons peints ; le médaillon des profils devient « Profil » dans le menu */
 #interface .b-profil{display:none}
 body.bt-module>.mn,body.bt-couvert>.mn,body.pf-ouvert>.mn,body.en-calage>.mn{display:none}
+/* le domaine (bt-domaine.js) couvre la boutique, sous le cadre des modules et sous les écrans du profil */
+#domaine.dm-hote{z-index:15}
+body.dm-actif>.mn{display:none}
+body.dm-actif #interface,body.dm-actif #legende,body.dm-actif #note,body.dm-actif #bulle{visibility:hidden}
+body.dm-actif.dm-liste:not(.bt-module)>.mn{display:block}
+body.dm-liste>.mn>.mn-rond{display:none}
 .mn [data-mn="boutique"]{display:none!important}
 .mn.bt-neuf:not(.mn-bas-ouvert) .mn-rond-bas::after{content:'';position:absolute;right:2px;top:2px;width:11px;height:11px;border-radius:50%;background:#ffcf6a;box-shadow:0 0 8px #ffcf6a}
 .bouton img.peint{width:76%;height:76%;object-fit:contain;filter:drop-shadow(0 1px 3px rgba(0,0,0,.7));pointer-events:none}

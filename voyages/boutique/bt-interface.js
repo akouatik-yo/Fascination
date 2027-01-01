@@ -48,6 +48,7 @@
     if (PF && PF.ui && PF.ui.registre) a('registre', 'Registre', 'registre', () => { if (libre()) PF.ui.registre(); });
     a('carnet', 'Carnet', 'fiches', () => BT.carnet && BT.carnet.ouvrir(), { marque: () => (BT.carnet && BT.carnet.neuf() ? '•' : '') });
     a('pieces', 'La boutique', 'maison', () => { if (!I.ouvrirPlanPeint || !I.ouvrirPlanPeint()) I.ouvrirPlan(); });
+    if (BT.domaine) a('manoir', 'Le manoir', 'porte', () => { if (libre()) BT.domaine.ouvrir(); });
     if (window.__VJ) a('essais-auto', 'Essais', 'robot', () => window.postMessage({ vj: 'ouvrir-essais' }, '*')); // le journal d'essai, seulement s'il est installé
     return l;
   };

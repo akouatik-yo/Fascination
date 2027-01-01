@@ -7,6 +7,7 @@
      VOYAGES_WWW=/dossier node verif-essais.mjs purge             base remplie comme une version 11, puis ouverture : ce qui est effacé et ce qui reste, clé par clé ; second lancement
      VOYAGES_WWW=/dossier node verif-essais.mjs natif 7 9         avec un faux pont Android (vrais touchers par CDP, au-dessus de l'iframe) : le robot ne touche
                                                                   jamais son bandeau, un vrai doigt l'atteint toujours (ECRAN=944x423, le téléphone)
+   QUESTIONS=1 répond aussi aux consignes des étapes « à toi » (sans lui, une séance qui en a attend une réponse).
    MINUTES=14 : la limite des parcours est levée (rendu logiciel, chargements lents) · ECRAN=390x844 : autre écran ; DENSITE=1 : densité de pixels (0.5 par défaut, 0.3 à blanc) ; QUESTIONS=1 : les cartes sont posées et reçoivent une réponse. Rendu logiciel : les cadences ne valent rien ici. */
 import { createRequire } from 'node:module';
 import { execSync } from 'node:child_process';

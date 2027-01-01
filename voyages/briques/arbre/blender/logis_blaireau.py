@@ -205,10 +205,10 @@ def construire(o):
         for k in (.001, .5, 1.):
             for i in range(n):
                 a = TAU * i / n
-                P.append((-.08 + .74 * k * math.cos(a), -.38 + .58 * k * math.sin(a), .012 + .002 * k * math.sin(a * 9)))
+                P.append((-.06 + .74 * k * math.cos(a), -.22 + .50 * k * math.sin(a), .012 + .002 * k * math.sin(a * 9)))
                 uv.append((.5 + .498 * k * math.cos(a), .5 + .498 * k * math.sin(a)))
         Q = [(j * n + i, (j + 1) * n + i, (j + 1) * n + (i + 1) % n, j * n + (i + 1) % n) for j in range(2) for i in range(n)]
-        maillage('tapis', P, Q, m_image('tapis', tp, .95, (1, .9, .82), .62), uv=uv, lisse=False)
+        maillage('tapis', P, Q, m_image('tapis', tp, .95, (1, .86, .74), .50, tissu=False), uv=uv, lisse=False)
 
     # ---- les pendules
     F = []
@@ -218,7 +218,7 @@ def construire(o):
     F.append(dict(pendule(R, -.58, .83, .115, 'coucou', W, g, .24), id='coucou'))
     for x, z, r, s, b in ((-.90, 1.36, .074, 'laiton', .20), (-.33, 1.46, .078, 'baroque', .22), (.05, 1.49, .058, 'laiton', 0), (.28, 1.33, .102, 'baroque', .26), (.62, 1.42, .078, 'bois', .20),
                           (.90, 1.36, .060, 'oeuf', 0), (1.20, 1.30, .056, 'laiton', .15), (-.62, 1.24, .075, 'oeuf', 0), (.14, .62, .050, 'laiton', 0), (-.66, 1.50, .050, 'bois', 0),
-                          (.56, .66, .050, 'bois', 0), (.48, 1.24, .040, 'laiton', .12)):
+                          (.56, .66, .050, 'bois', 0), (.48, 1.24, .046, 'laiton', .12), (-.40, 1.27, .050, 'laiton', .12), (.05, 1.335, .040, 'bois', 0), (.84, 1.20, .044, 'laiton', 0), (-.86, 1.14, .050, 'laiton', .12), (1.34, 1.14, .042, 'bois', 0)):
         F.append(pendule(R, x, z, r, s, W, g, b, g.uniform(-.05, .05)))
     O._boite(R, M.bois('noyer', 'x'), (.28, .13, .022), (.375, W - .065, .895), .005)      # la tablette de la sienne
     # une fleur séchée devant la sienne
@@ -261,12 +261,12 @@ def construire(o):
     fl = [[round(float(v), 4) for v in e.matrix_world.translation] + [round(e.get('taille', .05) * .80, 4)] for e in bg.children_recursive if e.name.startswith('flamme')]
     for e in bg.children_recursive:
         if e.type == 'LIGHT':
-            e.data.energy, e.lightgroup, e.visible_camera = 7., 'bougies', False
+            e.data.energy, e.lightgroup, e.visible_camera = 11., 'bougies', False
 
     # ---- par terre : livres, rouages tombés, une pantoufle
     lv = O.livres(33, 4)
-    lv.parent, lv.location, lv.rotation_euler, lv.scale = R, (-.52, -.97, .0), (0, 0, .35), (.52,) * 3
-    for x, y, r, d in ((-.30, -1.00, .032, 10), (-.25, -.91, .020, 8), (.20, -1.02, .026, 9)):
+    lv.parent, lv.location, lv.rotation_euler, lv.scale = R, (-.60, -.78, .0), (0, 0, .35), (.52,) * 3
+    for x, y, r, d in ((-.38, -.80, .032, 10), (-.33, -.72, .020, 8), (.52, -.80, .026, 9)):
         M2._rouage(R, M.metal('laiton'), (x, y, .016), r, d, .009, (PI / 2, 0, g.random()))
     # lumière d'ambiance : le rebond d'un feu qu'on ne voit pas, très doux, depuis l'avant droit
     aire('foyer', (1.45, -.9, .7), (0, .3, .6), .5, 7., (1., .42, .14), 'lampe')

@@ -10,7 +10,7 @@
       const r = c.createConvolver(), n = c.sampleRate * .55 | 0, b = c.createBuffer(2, n, c.sampleRate); for (let k = 0; k < 2; k++) { const d = b.getChannelData(k); let y = 0; for (let i = 0; i < n; i++) { const a = .25 + .6 * i / n; y += ((al() * 2 - 1) - y) * (1 - a); d[i] = y * Math.exp(-i / n * 6.5); } } r.buffer = b; const h = c.createGain(); h.gain.value = .55; entree.connect(vitre); entree.connect(r); r.connect(h); h.connect(vitre);
       const k = c.createDynamicsCompressor(); k.threshold.value = -16; k.ratio.value = 5; vitre.connect(gain); gain.connect(k); k.connect(c.destination); bruit = c.createBuffer(1, c.sampleRate * 2, c.sampleRate); const d = bruit.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = al() * 2 - 1; s.pret = true; s.vitre(proche, 0);
     };
-    s.vitre = (k, t = .25) => { proche = k; if (!c) return; vitre.frequency.setTargetAtTime(520 * Math.pow(22, k), c.currentTime, t); gain.gain.setTargetAtTime(s.coupe ? 0 : .42 + .68 * k, c.currentTime, t); };
+    s.vitre = (k, t = .25) => { proche = k; if (!c) return; vitre.frequency.setTargetAtTime(900 * Math.pow(13, k), c.currentTime, t); gain.gain.setTargetAtTime(s.coupe ? 0 : 1.1 + 1.3 * k, c.currentTime, t); };
     s.couper = (o) => { s.coupe = o; s.vitre(proche, .05); };
     const pan = (x) => { const p = c.createStereoPanner(); p.pan.value = Math.max(-.8, Math.min(.8, (x || 0) * .5)); p.connect(entree); return p; };
     const env = (g, t, a, d, v) => { g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(v, t + a); g.gain.exponentialRampToValueAtTime(.0004, t + a + d); };
@@ -42,7 +42,7 @@
       siffle: (o, t) => { let u = t; for (const [f, d] of [[1175, .22], [1319, .16], [1480, .30], [1319, .16], [1175, .18], [988, .36]]) { ton(o, u, f * (1 + (al() - .5) * .025), d * 1.1, .035, 'sine'); souffle(o, u, d, .012, f, 9); u += d; } }, rit: (o, t) => { for (let i = 0; i < 4; i++) syl(o, t + i * .13, 170 - i * 9, 140 - i * 8, .09, .45, 'e'); },
       chantonne: (o, t) => { let u = t; for (const [f, d] of [[131, .32], [147, .2], [165, .32], [147, .2], [131, .5]]) { syl(o, u, f, f * .99, d * .92, .42, 'm'); u += d; } },
     };
-    s.voix = (n, x = 0) => { s.journal.push('voix:' + n); if (!s.pret || s.coupe || !H[n]) return; const g = c.createGain(); g.gain.value = .5; g.connect(pan(x)); H[n](g, c.currentTime + .01); };
+    s.voix = (n, x = 0, dans = 0) => { s.journal.push('voix:' + n); if (!s.pret || s.coupe || !H[n]) return; const g = c.createGain(); g.gain.value = .5; g.connect(pan(x)); H[n](g, c.currentTime + .01 + dans); };
     return s;
   };
 })();

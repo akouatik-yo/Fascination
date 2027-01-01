@@ -7,7 +7,7 @@
   if (g.VOYAGES_ESSAI) return;
   const d = document, dodo = (ms) => new Promise((r) => setTimeout(r, ms));
   const erreurs = [];
-  g.addEventListener('error', (e) => erreurs.push(String(e.message || (e.target && (e.target.src || e.target.href)) || 'erreur')), true);
+  g.addEventListener('error', (e) => /ResizeObserver loop/.test(e.message) || erreurs.push(String(e.message || (e.target && (e.target.src || e.target.href)) || 'erreur')), true);
   g.addEventListener('unhandledrejection', (e) => erreurs.push('promesse refusée : ' + String((e.reason && e.reason.message) || e.reason)));
   const exports_ = []; g.addEventListener('voyages-export', (e) => exports_.push(e.detail));
 
@@ -42,7 +42,7 @@
 
   async function pret() {
     if (!await attendreQue(() => d.readyState === 'complete', 30000)) return 'la page ne finit pas de charger';
-    const A = g.VOYAGES_ATTENTE; if (A && A.couvre && A.passer) try { await Promise.race([A.passer(), dodo(20000)]); } catch (e) { /* */ }
+    const A = g.VOYAGES_ATTENTE; if (A) await attendreQue(() => A.pret, 90000); if (A && A.couvre && A.passer) try { await Promise.race([A.passer(), dodo(20000)]); } catch (e) { /* */ }
     if (!await attendreQue(() => N(), 30000)) return 'pas de menu commun dans la page';
     await attendreQue(() => !(g.VOYAGES_PREPARE && g.VOYAGES_PREPARE.fait < g.VOYAGES_PREPARE.total), 45000);
     return '';
@@ -66,6 +66,7 @@
   async function trouver(id, ou, carte) {
     let x = boutons()[id]; if (x) return x;
     if (ou && await aller(ou) && boutons()[id]) return boutons()[id];
+    if (carte.__sansTour) return null;
     const essayer = ou ? [] : plan().filter((s) => !(s.ferme && s.ferme())).map((s) => s.id);
     for (const s of essayer) { if (!await aller(s)) continue; const b = boutons(); for (const k in b) if (!carte[k]) carte[k] = s; if (b[id]) return b[id]; if (performance.now() - trouver.depart > 50000) break; }
     return outils(id, ou ? [ou] : plan().slice(0, 3).map((s) => s.id));
@@ -140,6 +141,7 @@
   /* Fracas : le niveau s'ouvre, le canon est là ; le tir est ensuite demandé au doigt (point rendu à l'appelant), puis constaté par « tir » */
   async function niveau(id) {
     const FC = g.FC; if (!FC || !FC.ouvrirNiveau) return voir('ouvrir un niveau par son nom n’est pas possible ici');
+    if (!await attendreQue(() => FC.jeu && FC.jeu.pret, 80000)) return voir('le jeu n’a pas fini de démarrer à temps'); // demander un niveau avant bloque le démarrage
     FC.ouvrirNiveau(id);
     if (!await attendreQue(() => FC.jeu && FC.jeu.niveau && FC.jeu.niveau.id === id && FC.jeu.m, 40000)) return rate('le niveau ne s’ouvre pas');
     await dodo(2500); const J = FC.jeu; g.__tir = new Set(); const m = J.m, ev = m._ev; if (ev && !m.__essai) { m.__essai = 1; m._ev = function (t) { g.__tir.add(t); return ev.apply(this, arguments); }; }

@@ -264,7 +264,7 @@ def onde(h):
     c = .5 * 0; b = V[-1]; f.tube('or_', b, .022, 7, ferme=True)
     for i in (8, 30, 62, 78): q = P[i] + S[i] * (r[i] * 1.25 * np.cos(a))[:, None] + U[i] * (r[i] * 1.25 * np.sin(a))[:, None]; f.tube('or_', q, .016, 6, ferme=True)
     f.poutre('laiton', A(5.75, 8.63, .0), A(5.75, 8.63, 2.26), .05, .05, (0, 1, 0), .01); f.tourne('laiton', A(5.75, 8.63, 0), A((.26, 0), (.26, .03), (.10, .07), (.05, .2), (.03, .24)), 20)
-    h.onde = []; d = unit(A(-1, -.02, .035))
+    h.onde = []; d = unit(A(-1, -.02, .0)); f = h.vif('resonance')
     for i in range(8):
         s = .62 + .93 * i; c = M + d * s; R0 = 1.22 + .085 * i; n = 120 if not L else 48; a = np.arange(n) * TAU / n; rr = R0 * (1 + .030 * np.sin(9 * a + i * .9)); x = .075 * np.sin(9 * a + i * .9 + 1.2); y_, z_ = np.cross(UP, d), np.cross(d, np.cross(UP, d)); Q = c + rr[:, None] * (np.cos(a)[:, None] * unit(y_) + np.sin(a)[:, None] * unit(z_)) + x[:, None] * d; f.tube('onde' if i % 2 else 'or_', Q, .036 * (1 - .07 * i), 9, haut=d, ferme=True); h.onde.append((c, R0))
         if i % 2 == 0 and not L: Q2 = c + (rr * .93)[:, None] * (np.cos(a)[:, None] * unit(y_) + np.sin(a)[:, None] * unit(z_)) + x[:, None] * d * .8; f.tube('onde', Q2, .010, 6, haut=d, ferme=True)
@@ -285,11 +285,11 @@ def projecteur(h):
     f.tourne('cuivre', B(0, .33, -.55), A((.08, 0), (.08, .16), (.13, .18), (.13, .22), (.06, .30), (.10, .32), (.10, .35), (.001, .40)), 20, UP)        # cheminée : il chauffe
     r = np.linspace(.29, .0, 9); z = .05 + .07 * (1 - (r / .29) ** 2); f.tourne('lentille', PROJ, np.c_[np.maximum(r, .001), z], 40, d)
     for k in (.24, .18, .11): f.tourne('lentille', PROJ, A((k, .05 + .07 * (1 - (k / .29) ** 2) - .002), (k - .012, .05 + .07 * (1 - (k / .29) ** 2) + .012), (k - .02, .05 + .07 * (1 - (k / .29) ** 2))), 40, d)
-    W = B(.40, .28, .16); R = Repere(W, x, y, d); f.tube('laiton', R(.30 * np.cos(t), .30 * np.sin(t), 0), .014, 8, d, ferme=True)      # la roue des couleurs, à côté du rayon
+    f = h.vif('lumiere'); W = B(.40, .28, .16); R = Repere(W, x, y, d); f.tube('laiton', R(.30 * np.cos(t), .30 * np.sin(t), 0), .014, 8, d, ferme=True)      # la roue des couleurs, à côté du rayon
     for k in range(6): a = k * TAU / 6 + .2; c = R(.19 * math.cos(a), .19 * math.sin(a), 0); S = Repere(c, x, y, d); f.tube('laiton', S(.082 * np.cos(t), .082 * np.sin(t), 0), .008, 6, d, ferme=True); f.dalle('gel%d' % k, S, np.c_[.080 * np.cos(t[::2]), .080 * np.sin(t[::2])], -.003, .003, .001); f.poutre('laiton', W, R(.11 * math.cos(a), .11 * math.sin(a), 0), .014, .010, d, .002)
     f.poutre('laiton', W - d * .12, W + d * .04, .04, .04); f.poutre('laiton', W - d * .1, B(.28, .18, .04), .03, .02)
     # le prisme, dans sa griffe de laiton, sur un guéridon
-    p = PRISME; n = 3; a = np.arange(3) * TAU / 3 + .42; T = np.c_[.21 * np.cos(a), .21 * np.sin(a)]; f.dalle('prisme', Repere(p - UP * .30, A(1, 0, 0), A(0, 1, 0), UP), T, 0, .60, .006); b = A(p[0], p[1], 1.05)
+    p = PRISME; n = 3; a = np.arange(3) * TAU / 3 + .42; T = np.c_[.21 * np.cos(a), .21 * np.sin(a)]; h.vif('lumiere').dalle('prisme', Repere(p - UP * .30, A(1, 0, 0), A(0, 1, 0), UP), T, 0, .60, .006); f = h.f; b = A(p[0], p[1], 1.05)
     f.tourne('laiton', b, A((.30, 0), (.30, .03), (.12, .07), (.05, .14), (.035, .5), (.06, .56), (.035, .62), (.035, .95), (.10, 1.02), (.24, 1.10), (.25, 1.13), (.001, 1.13)), 28)
     for i in range(3): e = p + A(.20 * math.cos(a[i]), .20 * math.sin(a[i]), 0); f.tube('laiton', courbe([e - UP * .42 - A(.05 * math.cos(a[i]), .05 * math.sin(a[i]), 0), e - UP * .30 + A(.05 * math.cos(a[i]), .05 * math.sin(a[i]), 0), e - UP * .16 + A(.015 * math.cos(a[i]), .015 * math.sin(a[i]), 0)], 9), .012, 6, haut=(0, .1, 1) if False else (1, .2, 0))
     f.tourne('laiton', p + UP * .30, A((.10, 0), (.11, .02), (.03, .05), (.045, .10), (.001, .16)), 16)
@@ -322,7 +322,7 @@ def vaisseau(h):
         p = R(u, .0, v); q = NAVIRE + (p - NAVIRE) * (.35, .35, 0) + A(0, 0, 4.2); f.tube('corde', np.array([p, q]), .012, 6, haut=(1, 0, 0))
     q = NAVIRE + A(0, 0, 4.2); f.boule('laiton', q, .07, 12); f.tube('corde', np.array([q, q + A(0, 0, 4.6)]), .016, 6, haut=(1, 0, 0))
     # le sillage
-    s = np.linspace(0, 1, 150); P0 = R(-.84, -.05, 0); Y = P0[1] + (20.8 - P0[1]) * s; am = np.minimum(1, s * 4); X = P0[0] + (-1.35 - P0[0]) * s ** .8 + 1.25 * np.sin(s * 9.4 + .2) * am * (1 - .35 * s); Z = P0[2] + 5.6 * s ** 1.15 + .55 * np.sin(s * 13. + 1.) * am; h.sillage = np.c_[X, Y, Z]; T = unit(np.gradient(h.sillage, axis=0)); S = unit(np.cross(T, UP)); inc = .9 * np.sin(s * 7.); N = np.cross(S, T) * np.cos(inc)[:, None] + S * np.sin(inc)[:, None]
+    f = h.vif('sillage'); s = np.linspace(0, 1, 150); P0 = R(-.84, -.05, 0); Y = P0[1] + (20.8 - P0[1]) * s; am = np.minimum(1, s * 4); X = P0[0] + (-1.35 - P0[0]) * s ** .8 + 1.25 * np.sin(s * 9.4 + .2) * am * (1 - .35 * s); Z = P0[2] + 5.6 * s ** 1.15 + .55 * np.sin(s * 13. + 1.) * am; h.sillage = np.c_[X, Y, Z]; T = unit(np.gradient(h.sillage, axis=0)); S = unit(np.cross(T, UP)); inc = .9 * np.sin(s * 7.); N = np.cross(S, T) * np.cos(inc)[:, None] + S * np.sin(inc)[:, None]
     for i in range(5): e = (i - 2) * (.045 + .20 * np.minimum(1, s * 3.2)) * (1 + .12 * np.sin(s * 21 + i)); f.tube('fil_or', h.sillage + N * e[:, None], .012, 6, haut=UP, ech=np.clip(1.25 - .8 * s, .3, 1.2))
     rg = np.random.default_rng(6)
     for j in range(13):      # les notes : de petits oiseaux de papier doré, posés ou qui s'envolent
@@ -338,7 +338,7 @@ def orchestre(h):
     # 1. la harpe-arche : un arc de bois noueux planté comme un arbre, douze cordes d'or, des feuilles
     R = H(-5.0, 20.2, -32); q = courbe([(-1.15, 0, 0), (-1.25, .9, .02), (-1.05, 2.0, .0), (-.35, 2.95, -.02), (.55, 3.02, .0), (1.20, 2.25, .02), (1.35, 1.1, 0), (1.25, 0, 0)], 70); f.tube('bois_clair', R(q[:, 0], q[:, 1], q[:, 2]), .10, 12, R.n, ech=1.45 - .65 * np.sin(np.linspace(0, 1, 70) * PI) + .08 * np.sin(np.linspace(0, 40, 70)))
     f.tourne('bois', R(.05, 0, 0), A((1.55, 0), (1.55, .05), (1.35, .14), (.3, .18), (.001, .18)), 40); q0 = courbe([(-1.2, .25, 0), (-.5, .42, 0), (.4, .40, 0), (1.28, .22, 0)], 30); f.tube('bois', R(q0[:, 0], q0[:, 1], q0[:, 2]), .09, 10, R.n)
-    for i in range(14 if not L else 5): u = -.98 + 2.05 * i / (13 if not L else 4); zt = float(np.interp(u, q[10:60, 0], q[10:60, 1])); zb = float(np.interp(u, q0[:, 0], q0[:, 1])); f.tube('corde_or', R([u, u], [zb, zt], [0, 0]), .006, 5, R.ex); f.boule('or_', R(u, zb + .06, -.02), .018, 8)
+    for i in range(14 if not L else 5): u = -.98 + 2.05 * i / (13 if not L else 4); zt = float(np.interp(u, q[10:60, 0], q[10:60, 1])); zb = float(np.interp(u, q0[:, 0], q0[:, 1])); h.vif('lutherie').tube('corde_or', R([u, u], [zb, zt], [0, 0]), .006, 5, R.ex); f.boule('or_', R(u, zb + .06, -.02), .018, 8)
     for i in range(26 if not L else 0): k = 20 + i * 1.4; p = q[int(k)]; a = i * 2.4; b = R(p[0], p[1], p[2]); dr = unit(R.ex * math.cos(a) + UP * (.5 + .5 * math.sin(a)) + R.n * math.sin(a * 1.7)); t = np.linspace(0, 1, 6)[:, None]; plume(f, 'or_', b + dr * .24 * t + UP * -.05 * t ** 2, .075, R.n)
     # 2. les verres chantants : une table tournante de coupes, chacune son eau
     R = H(-2.35, 21.6, -12); f.dalle('bois_clair', Repere(R(0, .82, 0), R.ex, R.n, UP), np.c_[1.05 * np.cos(np.arange(40) * TAU / 40), .62 * np.sin(np.arange(40) * TAU / 40)], 0, -.07, .02); f.tourne('bois', R(0, 0, 0), A((.42, 0), (.42, .05), (.15, .12), (.07, .25), (.10, .45), (.07, .6), (.22, .76), (.001, .76)), 24)
@@ -353,7 +353,7 @@ def orchestre(h):
         p = A(x, y, z); f.tourne(m, p, A((.001, .22), (r * .45, .26), (r * .82, .42), (r, .68), (r * 1.01, .80), (r * 1.06, .80), (r * 1.06, .84), (r * .98, .85)), 36); f.tourne('peau', p, A((r * .99, .852), (.001, .858)), 36); [f.poutre('laiton', p + A(r * 1.07 * math.cos(a), r * 1.07 * math.sin(a), .5), p + A(r * 1.07 * math.cos(a), r * 1.07 * math.sin(a), .88), .02, .02, (math.cos(a), math.sin(a), 0), .004) for a in np.arange(6) * TAU / 6]; [f.poutre('laiton', p + A(r * .5 * math.cos(a), r * .5 * math.sin(a), .34), p + A(r * 1.05 * math.cos(a), r * 1.05 * math.sin(a), 0), .03, .03, (math.sin(a), -math.cos(a), 0), .006) for a in (.4, 2.5, 4.6)]
     # 5. le xylophone aux lames de bois, d'os et de pierre
     R = H(3.35, 21.1, 28)
-    for i in range(13): l = .62 - .030 * i; u = -.90 + .15 * i; f.poutre(('bois_clair', 'ivoire', 'taille')[i % 3], R(u, .86, -l / 2), R(u, .86, l / 2), .115, .045, UP, .012); f.tourne('laiton', R(u, .82, 0), A((.040, -.45 + .025 * i), (.040, 0), (.036, 0), (.036, -.44 + .025 * i)), 12)
+    for i in range(13): l = .62 - .030 * i; u = -.90 + .15 * i; h.vif('lutherie').poutre(('bois_clair', 'ivoire', 'taille')[i % 3], R(u, .86, -l / 2), R(u, .86, l / 2), .115, .045, UP, .012); f.tourne('laiton', R(u, .82, 0), A((.040, -.45 + .025 * i), (.040, 0), (.036, 0), (.036, -.44 + .025 * i)), 12)
     for d in (-1, 1): f.poutre('bois', R(-1.02, .80, d * .24), R(1.02, .80, d * .14), .05, .06, ch=.012); [f.poutre('bois', R(u, 0, d * .30), R(u * .97, .82, d * .18), .05, .05, R.ex, .01) for u in (-.95, .95)]
     for d, a in ((-1, .5), (1, -.3)): p = R(.15 * d, .93, -.05); q = p + unit(R.ex * math.cos(a) * d + R.n * -.5) * .42; f.tube('bois_clair', np.array([p, q + UP * .01]), .008, 6); f.boule('rideau', p, .032, 10)
     # 6. les galets choristes, sur leur gradin : cinq bouches ouvertes sur un « o »
@@ -363,7 +363,7 @@ def orchestre(h):
     # 7. le carillon en arbre
     p = A(4.75, 20.0, z); f.tourne('bois_clair', p, A((.34, 0), (.34, .04), (.10, .12), (.045, .4), (.035, 2.2), (.05, 2.25), (.001, 2.5)), 18)
     for i in range(12):
-        a = i * 2.4; l = .62 - .030 * i; zz = .95 + .115 * i; d = A(math.cos(a), math.sin(a), 0); f.tube('bois_clair', p + np.array([UP * zz, d * l * .6 + UP * (zz + .12), d * l + UP * (zz + .05)]), .016, 7, ech=[1.3, 1, .6]); c = p + d * l + UP * (zz - .04); r = .085 - .004 * i; f.tourne('or_', c, A((.001, 0), (r * .35, -.005), (r * .5, -.03), (r * .6, -.09), (r * 1.05, -.15), (r, -.155), (r * .5, -.08)), 16); f.boule('or_', c - UP * .155, r * .25, 8)
+        a = i * 2.4; l = .62 - .030 * i; zz = .95 + .115 * i; d = A(math.cos(a), math.sin(a), 0); f.tube('bois_clair', p + np.array([UP * zz, d * l * .6 + UP * (zz + .12), d * l + UP * (zz + .05)]), .016, 7, ech=[1.3, 1, .6]); c = p + d * l + UP * (zz - .04); r = .085 - .004 * i; h.vif('lutherie').tourne('or_', c, A((.001, 0), (r * .35, -.005), (r * .5, -.03), (r * .6, -.09), (r * 1.05, -.15), (r, -.155), (r * .5, -.08)), 16); f.boule('or_', c - UP * .155, r * .25, 8)
     # le pupitre du chef, sa bougie, sa baguette ; l'estrade ronde ; les pupitres des musiciens
     f.tourne('bois', A(C[0], C[1], z), A((.62, 0), (.62, .16), (.58, .19), (.001, .19)), 36); f.tube('or_', A(C[0], C[1], z + .15) + np.c_[.625 * np.cos(np.arange(40) * TAU / 40), .625 * np.sin(np.arange(40) * TAU / 40), np.zeros(40)], .012, 6, ferme=True)
     pupitre(h, A(C[0], C[1] + .85, z), 0, 1.12, grand=1.35, bougie=True, baguette=True)
@@ -371,11 +371,11 @@ def orchestre(h):
 def verre(h, p, r, haut, plein, i=0):
     """Verre à pied, de l'eau dedans."""
     f = h.f; t = np.linspace(0, 1, 9); b = haut * .42; prof = np.vstack([[(r * .8, .0), (r * .8, .006), (r * .18, .014), (r * .10, .04), (r * .10, b)], np.c_[r * (.12 + .88 * np.sin(t[1:] * 1.75) ** .8), b + (haut - b) * t[1:]]]); f.tourne('cristal', p, prof, 22 if not h.lod else 24)
-    if not h.lod: k = prof[:, 1] <= b + (haut - b) * plein; q = prof[k][4:] * (.94, 1); f.tourne('eau%d' % (i % 3), p, np.vstack([q, (.001, q[-1, 1])]), 22)
+    if not h.lod: k = prof[:, 1] <= b + (haut - b) * plein; q = prof[k][4:] * (.94, 1); h.vif('lutherie').tourne('eau%d' % (i % 3), p, np.vstack([q, (.001, q[-1, 1])]), 22)
 def galet(h, p, r, i, az):
     """Un galet choriste : pierre ronde, la bouche en o, les yeux fermés par l'effort."""
     import cochon_dinde_forme as C, trophees as TR
-    f = h.f; k = ('galet', i)
+    f = h.vif('lutherie'); k = ('galet', i)
     if k not in _SC:
         g = np.random.default_rng(i); e = np.array([1.05 + .15 * g.uniform(-1, 1), .85, .95 + .25 * g.uniform(-1, 1)]) * r; ou = g.uniform(.8, 1.3)
         def ch(P):
@@ -403,7 +403,7 @@ def lanterne(h, x, y):
 def souris(h):
     """Le premier rang : neuf chaises de souris, leur tapis, leurs deux chandelles dans des dés à coudre, et la dixième place, renversée."""
     f = h.f; z = .006; R0 = A(-.10, 8.55, 0)
-    U, W = np.meshgrid(np.linspace(-1, 1, 30), np.linspace(-1, 1, 12), indexing='ij'); nappe(f, 'tapis_souris', np.stack([R0[0] + U * .92, R0[1] + W * .24 + .10 * U ** 2 * 0, z + .006 + .004 * np.sin(U * 17) * np.sin(W * 5)], -1))
+    h.pose('tapis', (R0[0], R0[1], .004), 0, False, forme='rect', largeur=1.95, longueur=.62, image='tapis-rouge.png')
     for i in range(9):
         a = (i - 4) * .19; c = A(R0[0] + a, R0[1] + .05 - .20 * (a / .8) ** 2, z + .008); chaisette(h, c, 180 + (i - 4) * -4.5 + (8 if i == 6 else 0), .155 * (1 + .12 * math.sin(i * 2.1)), i)
     for d in (-1, 1): p = A(R0[0] + d * 1.02, R0[1] + .02, z); f.tourne('etain', p, A((.019, 0), (.0175, .018), (.0155, .030), (.008, .034), (.001, .034)), 20); h.cierge(p + UP * .034, .0065, .060, .25)

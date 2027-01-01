@@ -325,7 +325,7 @@ def faire(sortie, fin=1.):
         mar.peau('main' + s_, p, Q if e > 0 else Qm, col, W, 'poil', (.0075 - .006 * np.maximum(paume, griffe)), pe * .7, ao=occlusion(main, P, C.normales(P, Q), (.006, .014, .03)), N=N)
 
     # ---- tricot
-    P, Q = sculpter(tricot, (-.47, -.23, .38), (.47, .23, .85), .0105 * fin)
+    P, Q = sculpter(tricot, (-.47, -.23, .38), (.47, .23, .85), .0112 * fin)
     N = C.normales(P, Q)
     X = P * np.where(P[:, :1] < 0, A(-1, 1, 1), A(1, 1, 1))
     x = X[:, 0]
@@ -354,7 +354,7 @@ def faire(sortie, fin=1.):
     mar.peau('tricot', P, Q, col, W, 'laine', .0045, uv=np.stack([u, v], -1), ao=ao, N=N)
 
     # ---- gilet de tweed
-    P, Q = sculpter(gilet, (-.24, -.23, .25), (.24, .24, .80), .0092 * fin)
+    P, Q = sculpter(gilet, (-.24, -.23, .25), (.24, .24, .80), .0108 * fin)
     N = C.normales(P, Q)
     z = P[:, 2]
     vt, ba = lis(.60, .46, z), lis(.40, .32, z)

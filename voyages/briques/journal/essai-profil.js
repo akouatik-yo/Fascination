@@ -25,7 +25,8 @@
     supprimer: null,
   });
   if (idb) A.supprimer = idb.deleteDatabase;
-  if (!actif) return;
+  /* hors essai : ce qu'une séance aurait laissé (base encore ouverte au moment de la jeter) part au lancement suivant ; seuls les noms préfixés */
+  if (!actif) { if (idb && vrai && g.parent === g) A.jeter().catch(() => {}); return; }
 
   const nom = (k) => { k = String(k); return OUTIL.test(k) || k.startsWith(P) ? k : P + k; };
   const miennes = () => { const l = []; for (let i = 0; i < vrai.length; i++) { const k = vrai.key(i); if (k.startsWith(P)) l.push(k.slice(P.length)); else if (OUTIL.test(k)) l.push(k); } return l; };

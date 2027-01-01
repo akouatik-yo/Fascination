@@ -139,13 +139,15 @@ def cadre(C, graine=3, large=3.0):
     q = np.stack([X * 1.1, Z * 1.1, 0 * X + graine], -1)
     w1, w2 = fbm(q * 1.3, 3, graine), fbm(q * 1.3 + 9.3, 3, graine + 5)
     s = np.arange(m)[:, None] / 46.
-    dist = np.where(d > 0, d, 0)
-    a = dist * 4.3 + w1 * 3.4 + .35 * np.sin(np.linspace(0, TAU, n, endpoint=False) * 3 + graine)[None]
-    b = dist * 11. + w2 * 7. + w1 * 4
+    dist = np.concatenate([[0], np.cumsum(np.hypot(np.diff(prof[:, 0]), np.diff(prof[:, 1])))])[:, None]      # le long du profil : les cordons tournent aussi dans la gorge
+    a = dist * 4.6 + w1 * 3.4 + .35 * np.sin(np.linspace(0, TAU, n, endpoint=False) * 3 + graine)[None]
+    b = dist * 13. + w2 * 7. + w1 * 4
     gros, fin = crete(a), crete(b)
     ecorce = fbm(np.stack([X * 2.2, Z * 2.2, Y * 2.2 + 4], -1) * 3.1, 4, 11)
-    h = .62 * gros + .30 * fin + .25 * ecorce
-    amp = .115 * np.clip((s - .05) * 2.4, 0, 1)
+    fente = np.clip(1 - np.abs(fbm(np.stack([a * 1.9, np.linspace(0, 26, n)[None] + w1 * 2, 0 * X], -1), 3, 21) - .5) * 9, 0, 1)
+    h = .58 * gros + .30 * fin + .34 * ecorce - .30 * fente
+    bas_ = np.clip((.10 - Z) / .12, 0, 1) * (Y > AVANT - .05)                  # là où il marche, c'est plat
+    amp = np.clip(.045 + .11 * np.clip((s - .35) * 2.2, 0, 1), 0, 1) * np.clip(s * 14, 0, 1) * (1 - .8 * bas_)
     nx, ny = np.gradient(P, axis=0), np.gradient(P, axis=1)
     nr = np.cross(nx, ny)
     nr /= np.linalg.norm(nr, axis=-1, keepdims=True) + 1e-9
@@ -233,14 +235,14 @@ def fougere(R, mat, base, sens, lon, g, courbe=.5):
     v, f = [], []
     b, d = Vector(base), Vector(sens).normalized()
     cote = d.cross(Vector((0, -1, .25))).normalized()
-    nb = 19
+    nb = 26
     pts = [b + d * lon * t + Vector((0, -.05 * lon * math.sin(t * 3), -courbe * lon * t * t)) for t in [i / nb for i in range(nb + 1)]]
     for i in range(2, nb + 1):
         t = i / nb
         l = lon * .34 * math.sin(PI * min(1, .18 + .86 * t)) ** .8 * (1 - .55 * t)
         tg = (pts[i] - pts[i - 1]).normalized()
         for s in (-1, 1):
-            M2._feuille(v, f, pts[i], (cote * s + tg * .55).normalized(), Vector((0, -1, .35)), l, l * .30, .2)
+            M2._feuille(v, f, pts[i], (cote * s + tg * .55).normalized(), Vector((0, -1, .35)), l, l * .17, .2)
     O._maille('fronde', v, f, mat, R, angle=80, recalc=False)
     O._tube(R, mat, pts, [.006, .004, .0015], 20, 6, 'tige')
 
@@ -270,8 +272,8 @@ def plancher(R, C, g, mat_=None):
     bois = mat_ or M.bois('noyer', 'y')
     x = -1.7
     while x < 1.7:
-        l = g.uniform(.13, .19)
-        O._boite(R, bois, (l - .006, 2.6, .04), (x + l / 2, -.10 + g.uniform(-.02, .02), -.02 + g.uniform(-.002, .002)), .004, 1, (0, g.uniform(-.006, .006), 0))
+        l = g.uniform(.10, .15)
+        O._boite(R, bois, (l - .005, 1.80, .04), (x + l / 2, .08 + g.uniform(-.03, .03), -.02 + g.uniform(-.002, .002)), .004, 1, (0, g.uniform(-.006, .006), 0))
         x += l
 
 
@@ -321,8 +323,8 @@ def nuit_dehors():
     w.lightgroup = 'nuit'
     for g in ('nuit', 'lampe', 'bougies'):
         s.view_layers[0].lightgroups.add(name=g)
-    aire('soir', (-4.5, -6.0, 5.5), (0, -1.3, 1), 3.5, 260, (.22, .40, 1.0), 'nuit')
-    aire('soir2', (5.0, -4.5, 1.0), (0.6, -1.3, .6), 2.5, 50, (.35, .30, 1.0), 'nuit')
+    aire('soir', (-4.5, -5.0, 5.0), (0, -1.3, .8), 2.2, 520, (.22, .40, 1.0), 'nuit')
+    aire('soir2', (4.6, -3.6, 1.0), (0.8, -1.5, .6), 1.6, 110, (.35, .30, 1.0), 'nuit')
 
 
 def boite_arbre(g=3, racines=(), mousse=12000, fougeres=(), fond=.92):
@@ -347,7 +349,7 @@ def boite_arbre(g=3, racines=(), mousse=12000, fougeres=(), fond=.92):
         i = rg.choice(len(P), mousse, p=w / w.sum())
         brins('mousse', P[i] + rg.normal(0, .007, (mousse, 3)), N[i], mousse, .026, m_mousse(), g)
     R = O._racine('verdure')
-    vert = M.uni('fougere', (.030, .11, .016), .55, 0, 0, 20, Sheen_Weight=.2)
+    vert = M.uni('fougere', (.075, .19, .022), .5, 0, 0, 20, Sheen_Weight=.2)
     for base, sens, lon in fougeres:
         fougere(R, vert, base, sens, lon, g)
     return C
@@ -364,7 +366,7 @@ def pendule(par, x, z, r, sorte, y, g, balancier=0., pench=0.):
     rx = (PI / 2, 0, 0)
     or_, lai, bois, noir = M.metal('vieilor'), M.metal('laiton'), M.bois('acajou' if g.random() < .6 else 'noyer', 'z'), M.uni('tick', (.02, .012, .008), .5)
     ep = .05 + r * .14
-    email = M.uni('cadran%d' % g.randrange(3), g.choice([(.74, .60, .38), (.80, .69, .48), (.66, .50, .29)]), .25, 0, 0, 9, Coat_Weight=.5)
+    email = M.uni('cadran%d' % g.randrange(3), g.choice([(.56, .43, .25), (.62, .50, .32), (.50, .36, .19)]), .25, 0, 0, 9, Coat_Weight=.5)
     O._tour(R, email, [(.001, .010), (r * .95, .002), (r, -.004)], 48, (0, -ep, 0), rot=rx, nom='cadran', fond=False)
     for i in range(12):
         a = TAU * i / 12

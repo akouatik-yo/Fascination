@@ -32,14 +32,14 @@
     persp: (tx, ty, n, f) => new Float32Array([1 / tx, 0, 0, 0, 0, 1 / ty, 0, 0, 0, 0, -(f + n) / (f - n), -1, 0, 0, -2 * f * n / (f - n), 0]),
     pt: (m, p) => { const w = m[3] * p[0] + m[7] * p[1] + m[11] * p[2] + m[15]; return [(m[0] * p[0] + m[4] * p[1] + m[8] * p[2] + m[12]) / w, (m[1] * p[0] + m[5] * p[1] + m[9] * p[2] + m[13]) / w, (m[2] * p[0] + m[6] * p[1] + m[10] * p[2] + m[14]) / w, w]; },
   };
-  function programme(gl, vs, fs, attributs) {
+  function programme(gl, vs, fs, attributs, sorties) {
     const p = gl.createProgram();
     for (const [t, s] of [[gl.VERTEX_SHADER, vs], [gl.FRAGMENT_SHADER, fs]]) {
       const o = gl.createShader(t), src = '#version 300 es\nprecision highp float; precision highp int; precision highp sampler2D; precision highp sampler3D; precision highp sampler2DShadow;\n' + s; gl.shaderSource(o, src); gl.compileShader(o);
       if (!gl.getShaderParameter(o, gl.COMPILE_STATUS) && !gl.isContextLost()) { const j = gl.getShaderInfoLog(o); throw new Error(j + '\n' + src.split('\n').map((l, i) => (i + 1) + ' ' + l).slice(0, 400).join('\n')); }
       gl.attachShader(p, o);
     }
-    (attributs || []).forEach((a, i) => gl.bindAttribLocation(p, i, a)); gl.linkProgram(p);
+    (attributs || []).forEach((a, i) => gl.bindAttribLocation(p, i, a)); if (sorties) gl.transformFeedbackVaryings(p, sorties, gl.INTERLEAVED_ATTRIBS); gl.linkProgram(p);
     if (!gl.getProgramParameter(p, gl.LINK_STATUS) && !gl.isContextLost()) throw new Error(gl.getProgramInfoLog(p));
     const u = {}; for (let i = 0, n = gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS); i < n; i++) { const a = gl.getActiveUniform(p, i); u[a.name.replace(/\[0\]$/, '')] = gl.getUniformLocation(p, a.name); }
     return { p, u };

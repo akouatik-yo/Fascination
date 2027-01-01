@@ -36,7 +36,7 @@
     const lieu = (groupe && groupe.userData.lieu) || ici.lieu, point = touche ? { x: rond(touche.point.x), y: rond(touche.point.z), h: rond(touche.point.y) } : null;
     const rend = (nom, sorte, plus) => Object.assign({ nom, sorte, lieu, lieuNom: DM.nomLieu(lieu), point }, plus);
     const chezMoi = { lieu: ici.lieu, lieuNom: DM.nomLieu(ici.lieu) };
-    if (module) { const q = DM.place(module); return rend('le module « ' + (q ? DM.designer(q.m) : module) + ' »', 'module', Object.assign({ module }, chezMoi)); }
+    if (module) { const q = DM.place(module); return rend('la carte « ' + (q ? DM.designer(q.m) : module) + ' »', 'module', Object.assign({ module }, chezMoi)); }
     /* une porte est un trou dans un mur : le rayon passe au travers, on regarde s'il frôle le seuil d'un passage */
     for (const p of DM.lieux[ici.lieu].passages) {
       if (p.de && ![].concat(p.de).includes(ici.vue)) continue;
@@ -61,8 +61,8 @@
     const c = e.closest('.dm-carte,.dm-cercle,.mr-cercle,.mr-sortie');
     if (c) {
       const t = dit(c.getAttribute('aria-label') || c.textContent);
-      if (c.classList.contains('dm-carte')) return Object.assign(rayon(x, y) || rend('', 'module'), { nom: 'le module « ' + t + ' »', sorte: 'module', module: c.dataset.module });
-      const sorte = c.classList.contains('dm-module') ? 'l’étiquette du module' : c.classList.contains('dm-vue') ? 'le repère de vue' : c.classList.contains('dm-secret') ? 'l’étiquette du passage secret' : 'l’étiquette du passage';
+      if (c.classList.contains('dm-carte')) return Object.assign(rayon(x, y) || rend('', 'module'), { nom: 'la carte « ' + t + ' »', sorte: 'module', module: c.dataset.module });
+      const sorte = c.classList.contains('dm-module') ? 'l’étiquette' : c.classList.contains('dm-vue') ? 'le repère de vue' : c.classList.contains('dm-secret') ? 'l’étiquette du passage secret' : 'l’étiquette du passage';
       return rend(sorte + ' « ' + t + ' »', 'etiquette', { point: (rayon(x, y) || {}).point || null });
     }
     const plan = e.closest('.dm-panneau [data-lieu]');
@@ -70,7 +70,7 @@
     const b = e.closest('button');
     if (b) return rend('le bouton « ' + dit(b.getAttribute('aria-label') || b.textContent) + ' »', 'bouton');
     const z = e.closest('.dm-panneau,.dm-accueil,.dm-fiche,.dm-vues,.dm-titre,.dm-message');
-    if (z) return rend(z.matches('.dm-panneau') ? 'le panneau « ' + dit(z.getAttribute('aria-label')) + ' »' : z.matches('.dm-accueil') ? 'le menu d’accueil' : z.matches('.dm-fiche') ? 'la fiche du module' : z.matches('.dm-vues') ? 'le sélecteur de vues' : 'le texte « ' + dit(z.textContent) + ' »', 'panneau');
+    if (z) return rend(z.matches('.dm-panneau') ? 'le panneau « ' + dit(z.getAttribute('aria-label')) + ' »' : z.matches('.dm-accueil') ? 'le menu d’accueil' : z.matches('.dm-fiche') ? 'la fiche de l’expérience' : z.matches('.dm-vues') ? 'le sélecteur de vues' : 'le texte « ' + dit(z.textContent) + ' »', 'panneau');
     return rayon(x, y);
   }
 

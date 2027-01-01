@@ -100,11 +100,11 @@ def ciel(nom, image, force=1.5):
     """Le dehors peint : n'éclaire pas ; aurore adoucie, ciel plus bleu."""
     n = N(nom); im = bpy.data.images.load(image, check_existing=True); c = n('TexImage', _image=im, _extension='MIRROR', _interpolation='Cubic', Vector=n('TexCoord', 2)); c = n.mele(1., n('HueSaturation', Color=c, Saturation=.80), (1.30, .86, 1.10), 'MULTIPLY'); n.t.links.new(n('Emission', Color=c, Strength=force), n.sortie.inputs[0]); return n.m
 def etain(nom='plomb'): return MT.laiton(nom, (.66, .66, .66), (.20, .20, .21), rug=.34)
-def gres(nom='gres'):
+def gres(nom='gres', poil=.45):
     """Pierre sculptée, usée par les caresses : grain, piqûres, lichen dans les creux."""
     n = N(nom); L = n('TexCoord', 3); g = n.bruit(L, 9., 6., .68); f = n.bruit(L, 110., 4., .7); tr = n.rampe(n('TexVoronoi', Vector=L, Scale=58.), (.05, 0), (.22, 1)); creux = n.rampe(n('NewGeometry', 7), (.44, 1), (.50, 0))
-    po = n('TexWave', Vector=L, Scale=17., Distortion=7., Detail=3., Detail_Scale=1.6); c = n.rampe(g, (.28, (.095, .092, .082)), (.5, (.165, .158, .138)), (.74, (.25, .235, .20))); c = n.mele(n.math('MULTIPLY', creux, .85), c, (.030, .030, .020)); c = n.mele(n.math('MULTIPLY', n.rampe(n.bruit(L, 6., 6., .78), (.53, 0), (.62, 1)), .7), c, (.070, .095, .032)); c = n.mele(n.rampe(n('NewGeometry', 7), (.53, 0), (.60, .6)), c, (.42, .39, .32))
-    h = n.math('ADD', n.math('MULTIPLY', g, .7), n.math('ADD', n.math('MULTIPLY', po, .62), n.math('ADD', n.math('MULTIPLY', f, .35), n.math('MULTIPLY', tr, .55)))); n.p(Base_Color=c, Roughness=.78, Specular_IOR_Level=.35, Normal=n.relief(h, 1., .010)); return n.m
+    po = n('TexWave', Vector=L, Scale=17., Distortion=7., Detail=3., Detail_Scale=1.6); c = n.rampe(g, (.28, (.13, .125, .11)), (.5, (.225, .212, .182)), (.74, (.33, .31, .26))); c = n.mele(n.math('MULTIPLY', creux, .85), c, (.030, .030, .020)); c = n.mele(n.math('MULTIPLY', n.rampe(n.bruit(L, 6., 6., .78), (.53, 0), (.62, 1)), .7), c, (.070, .095, .032)); c = n.mele(n.rampe(n('NewGeometry', 7), (.53, 0), (.60, .6)), c, (.42, .39, .32))
+    h = n.math('ADD', n.math('MULTIPLY', g, .7), n.math('ADD', n.math('MULTIPLY', po, poil), n.math('ADD', n.math('MULTIPLY', f, .35), n.math('MULTIPLY', tr, .55)))); n.p(Base_Color=c, Roughness=.78, Specular_IOR_Level=.35, Normal=n.relief(h, 1., .010)); return n.m
 def velours_use(nom='coussin_rouge'):
     n = N(nom); L = n('TexCoord', 3); g = n.bruit(L, 7., 5., .7); f = n.bruit(L, 260., 2., .7); n.p(Base_Color=n.mele(g, (.085, .006, .010), (.24, .018, .020)), Roughness=.85, Sheen_Weight=.35, Sheen_Tint=(1., .35, .25), Normal=n.relief(n.math('ADD', g, n.math('MULTIPLY', f, .5)), .5, .003)); return n.m
 def eau(nom='eau', vive=False):
@@ -235,7 +235,9 @@ def principal():
             for v in pos[0].split(','):
                 f = f'{d}/{sc}-{v}-{l}-{g:02d}.exr'
                 if os.path.exists(f): continue
-                hall.camera(v, True); choisir(s, v); e = f'{d}/encours-{os.getpid()}.exr'; s.cycles.seed = g * 7919 + 1; passes(s, e); c0 = time.process_time(); c1 = time.time(); bpy.ops.render.render(write_still=True); os.replace(e, f); dit('écrit', f, 'processeur', round(time.process_time() - c0), 's, durée', round(time.time() - c1), 's')
+                hall.camera(v if v != 'env' else 'entree', True); choisir(s, v)
+                if v == 'env': c = s.camera; c.location = (0, 0, 2.6); c.rotation_euler = (math.pi / 2, 0, 0); k = c.data; k.longitude_min, k.longitude_max, k.latitude_min, k.latitude_max = -math.pi, math.pi, -math.pi / 2, math.pi / 2; s.render.resolution_y = l // 2        # tour complet, centre au nord
+                e = f'{d}/encours-{os.getpid()}.exr'; s.cycles.seed = g * 7919 + 1; passes(s, e); c0 = time.process_time(); c1 = time.time(); bpy.ops.render.render(write_still=True); os.replace(e, f); dit('écrit', f, 'processeur', round(time.process_time() - c0), 's, durée', round(time.time() - c1), 's')
                 if time.time() - t0 > duree: return
         dit('complet')
     if 'geometrie' in opt: geometrie(B, hall, opt, dit, reve)

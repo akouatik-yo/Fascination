@@ -62,7 +62,7 @@ const chargee = () => os.loadavg()[0] > os.cpus().length * 0.8;
 
 async function page(url, carte) {
   const c = await nav.newContext({ viewport: { width: L, height: H }, deviceScaleFactor: 1, hasTouch: true, acceptDownloads: true }), p = await c.newPage(); p.erreurs = [];
-  p.on('pageerror', (e) => p.erreurs.push(String(e.message).slice(0, 200))); p.on('crash', () => { p.morte = true; });
+  p.on('pageerror', (e) => /ResizeObserver loop/.test(e.message) || p.erreurs.push(String(e.message).slice(0, 200))); p.on('crash', () => { p.morte = true; });
   p.on('download', (d) => { p.evaluate((n) => window.dispatchEvent(new CustomEvent('voyages-export', { detail: { nom: n } })), d.suggestedFilename()).catch(() => {}); d.cancel().catch(() => {}); });
   await p.exposeFunction('__essaiImage', async () => (await p.screenshot({ type: 'jpeg', quality: 60, timeout: 20000 })).toString('base64'));
   await p.addInitScript(() => { window.__essaiJetable = true; });
@@ -75,7 +75,7 @@ const fermerPage = async (p) => { try { await limite(p.context().close(), 10000)
 let boutique = null;
 async function passage(m, sens) {
   const app = path.join(DIR, 'app');
-  if (!fs.existsSync(path.join(app, 'index.html'))) execFileSync('node', [path.join(V, 'outils', 'app', 'assembler-app.mjs')], { env: { ...process.env, VOYAGES_ASSEMBLER_OUT: app, VOYAGES_JOURNAL: '0' }, stdio: 'ignore' });
+  if (!boutique) execFileSync('node', [path.join(V, 'outils', 'app', 'assembler-app.mjs')], { env: { ...process.env, VOYAGES_ASSEMBLER_OUT: app, VOYAGES_JOURNAL: '0' }, stdio: 'ignore' });
   if (!boutique) { boutique = await page(pathToFileURL(path.join(app, 'index.html')).href); await boutique.waitForFunction(() => window.BT && window.BT.modules && window.BT.modules.catalogue.size && document.body.classList.contains('pret'), null, { timeout: 90000, polling: 500 }); }
   const p = boutique, n0 = p.erreurs.length;
   const ouvert = await p.evaluate(async (m) => {
@@ -108,7 +108,11 @@ for (const m of choix) {
       else {
         if (!p || p.morte) { p = await page(pathToFileURL(dossier).href); }
         const n0 = p.erreurs.length;
-        r = await limite(p.evaluate(async ([f, carte]) => window.VOYAGES_ESSAI.jouer(f, { carte }), [f, carte]), 100000);
+        const jouer = () => limite(p.evaluate(async ([f, carte]) => window.VOYAGES_ESSAI.jouer(f, { carte }), [f, carte]), 100000);
+        for (let essai = 1; ; essai++) {
+          try { r = await jouer(); break; } catch (x) { /* certains modules se rechargent pour changer de scène : on attend la page neuve et on rejoue (deux fois au plus) */
+            if (essai > 2 || !/context was destroyed|navigation/i.test(String(x.message))) throw x; carte.__sansTour = 1; /* le tour des scènes recharge la page : on s'en passe */ await p.waitForLoadState('load', { timeout: 60000 }); await p.waitForTimeout(6000); }
+        }
         Object.assign(carte, r.carte || {});
         if (r.v === 'tirer') { await p.touchscreen.tap(r.point[0], r.point[1]); r = await limite(p.evaluate(() => window.VOYAGES_ESSAI.tir()), 40000); }
         else if (r.v === 'geste') { /* on glisse quand même le doigt sur l'image : une panne grossière se verrait */

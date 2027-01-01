@@ -9,7 +9,9 @@
   const toutes = []; for (const m of ids) for (const f of F[m]) toutes.push({ m, f, id: m + '/' + f[0] });
   const par = new Map(toutes.map((x) => [x.id, x]));
   const titre = (m) => { const p = g.MENU && g.MENU.plans && g.MENU.plans[m]; return p ? p.nom : m === 'application' ? 'La boutique' : m.charAt(0).toUpperCase() + m.slice(1); };
-  const consigne = (x) => { if (!x.f[5]) return x.f[1]; const [ou, geste, preuve] = x.f[5].split('|'); return x.f[1] + '. Où : ' + ou + '. Fais : ' + geste + (preuve ? '. Tu dois voir : ' + preuve : '') + '.'; };
+  const dit = (t) => t.replace(/\bmodule(s?)\b/g, 'expérience$1').replace(/\bun expérience\b/g, 'une expérience'); // à la personne : des lieux et des expériences
+  const consigne = (x) => dit(texteDe(x));
+  const texteDe = (x) => { if (!x.f[5]) return x.f[1]; const [ou, geste, preuve] = x.f[5].split('|'); return x.f[1] + '. Où : ' + ou + '. Fais : ' + geste + (preuve ? '. Tu dois voir : ' + preuve : '') + '.'; };
   const bloc = (m, scenes, plus) => Object.assign({ m: m === 'application' ? 'boutique' : m, hash: m === 'paillasse' ? 'paillasse' : '', titre: titre(m), sansBilan: true, sansQuestions: true, repos: 4, scenes }, plus);
   const AVIS = ['Ça marche', 'Ça ne marche pas', 'Je ne sais pas'];
   /* une fiche jouée par le pilote ; humain : la personne fait le geste et juge */
@@ -33,9 +35,9 @@
 
   /* 1 et 2 · le tour des modules : seuls propriétaires de l'ouverture, du son à l'oreille et de la sortie */
   const moitie = Math.ceil(mods.length / 2);
-  for (const [nom, l] of [['Tour des modules A', mods.slice(0, moitie)], ['Tour des modules B', mods.slice(moitie)]]) theme(nom, 'robot et toi (oreille)', l.map((m) => bloc(m, [
+  for (const [nom, l] of [['Tour des expériences A', mods.slice(0, moitie)], ['Tour des expériences B', mods.slice(moitie)]]) theme(nom, 'robot et toi (oreille)', l.map((m) => bloc(m, [
   ], { son: true, repos: 2, mesures: { ouvrir: ['ouverture:' + m], son: ['son:' + m], fermer: ['sortie:' + m] } })).concat(bloc('application', [
-    dire('avis-son:' + nom, 'Pendant ce tour, un module t’a-t-il paru muet ou gênant à l’oreille ? Si oui, dis lequel avec le bouton orange.', 'son-avis:' + nom, ['Tous bons', 'Au moins un à revoir', 'Je n’ai pas écouté'], 8),
+    dire('avis-son:' + nom, 'Pendant ce tour, un endroit t’a-t-il paru muet ou gênant à l’oreille ? Si oui, dis lequel avec le bouton orange.', 'son-avis:' + nom, ['Tous bons', 'Au moins un à revoir', 'Je n’ai pas écouté'], 8),
   ])));
 
   /* 3 et 4 · la fluidité des scènes lourdes, et nulle part ailleurs */
@@ -49,7 +51,7 @@
   theme('Les gestes au doigt', 'toi', mains(['aquareve/x/peindre-doigt', 'feu/x/tiroir-objets', 'blob/x/malaxer', 'bulles/x/bulle-doigt', 'cymatique/x/balayer-verser-frapper', 'kaleidoscope/x/tourner-tube', 'cristal/x/flocon', 'abysses/x/pincer', 'asteria/x/pincer-zoom', 'eau/x/doigt-vagues'], 'doigt', 38));
   theme('Les ateliers : construire puis essayer', 'toi', mains(['feu/x/structures', 'maladroits/x/greffer', 'fracas/x/atelier-essayer', 'grenier/x/poser-piece', 'patatras/x/atelier-machine', 'artifice/x/compositeur-frise', 'rouages/x/etabli-poser'], 'atelier', 60));
   const capteur = toutes.filter((x) => /^(voix|capteur|caméra|voix\/caméra)$/.test(x.f[2])).map((x) => x.id);
-  theme('Micro, caméra et capteurs', 'toi', [bloc('application', [dire('refus', 'Au premier micro demandé, REFUSE. Le module le dit-il clairement ? Ensuite autorise.', 'capteur:refus', null, 30)])].concat(mains(capteur, 'capteur', 28)));
+  theme('Micro, caméra et capteurs', 'toi', [bloc('application', [dire('refus', 'Au premier micro demandé, REFUSE. Est-ce dit clairement ? Ensuite autorise.', 'capteur:refus', null, 30)])].concat(mains(capteur, 'capteur', 28)));
 
   /* 8 · sauvegardes et profils (dans le profil d'essai) */
   theme('Sauvegardes et profils', 'robot, puis toi', ['fracas', 'grenier', 'rouages', 'maladroits'].map((m) => [m, par.get(m + '/commun/sauver')]).filter((x) => x[1]).map(([m, x]) => bloc(m, [fiche(x, false, 'sauvegarde:' + x.id, 25)]))
@@ -59,8 +61,8 @@
   theme('La manette', 'toi, manette branchée', mains(toutes.filter((x) => x.f[2] === 'manette').map((x) => x.id), 'manette', 45));
   /* 11 · retour et coupures */
   theme('Retour d’Android et coupures', 'toi', [bloc('application', [
-    ['bulle', 'Ouvre un module, puis une petite bulle de réglage. Retour Android : seule la bulle se ferme ?'], ['feuille', 'Ouvre une grande feuille (le carnet, le plan). Retour : on revient à la scène ?'], ['module', 'Depuis la scène, retour Android : on revient dans la boutique, au même endroit ?'],
-    ['accueil', 'Son en marche, va à l’accueil d’Android puis reviens : tout reprend, sans noir ni son fantôme ?'], ['ecran', 'Éteins l’écran vingt secondes puis rallume : tout reprend ?'], ['appel', 'Si tu peux, reçois un appel pendant un module : le son se tait puis revient ?'],
+    ['bulle', 'Entre dans une expérience, puis ouvre une petite bulle de réglage. Retour Android : seule la bulle se ferme ?'], ['feuille', 'Ouvre une grande feuille (le carnet, le plan). Retour : on revient à la scène ?'], ['module', 'Depuis la scène, retour Android : on revient dans la boutique, au même endroit ?'],
+    ['accueil', 'Son en marche, va à l’accueil d’Android puis reviens : tout reprend, sans noir ni son fantôme ?'], ['ecran', 'Éteins l’écran vingt secondes puis rallume : tout reprend ?'], ['appel', 'Si tu peux, reçois un appel pendant une expérience : le son se tait puis revient ?'],
   ].map(([k, t]) => dire('retour:' + k, t, 'retour:' + k, null, 45)))]);
   /* 12 · une seule série de durée et de chaleur */
   const chaud = ['fracas', 'eau', 'lave', 'iles', 'sirop', 'feu', 'abysses', 'rouages', 'refuge'].filter((m) => F[m]);

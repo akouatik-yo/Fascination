@@ -20,6 +20,7 @@ VUES = dict(
     seuil=dict(pos=(6.75, 3.55, 1.62), az=257, el=9, champ=48, nom='Passer la porte basse'),
     tapis=dict(pos=(-.45, -.25, 1.50), az=271, el=13, champ=46, nom='Au milieu du tapis'),
     ras=dict(pos=(-4.45, 1.42, .19), az=255, el=15, champ=47, nom='À hauteur de pantoufles'),
+    foyer=dict(pos=(.27, 0., 2.16), az=270, el=0, champ=40, nom='Devant le feu'),
     chouette=dict(pos=(-4.75, -1.35, 3.60), az=292, el=4, champ=45, nom='Bec à nez avec la chouette'),
     manteau=dict(pos=(-8.10, .95, 6.06), az=99, el=-16, champ=48, nom='Sur la cheminée, entre les bougies'),
     chasse=dict(pos=(-1.2, .5, 1.65), az=356, el=13, champ=48, nom='Devant les grands tableaux'),
@@ -457,10 +458,9 @@ def principal():
     def choisir(s, vue):
         for o in s.objects:
             if 'vues' in o: o.hide_render = vue not in o['vues'].split(',')
-            if vue == 'foyer-feu':
-                r = o
-                while r.parent: r = r.parent
-                if 'buches' in o or o.name.startswith(('feu_apercu', 'ap-', 'salon-laine')) or ('fente_braise' in ' '.join(m.name for m in getattr(o.data, 'materials', ()) if m)) or (r is not o and -6.9 < r.location.x < .5): o.hide_render = True
+            if 'buches' in o or 'fente_braise' in ' '.join(m.name for m in getattr(o.data, 'materials', ()) if m): o.hide_render = True      # ni bûche ni braise peinte : le feu de la pièce les apporte
+            if 'sans-cire' in opt and o.type == 'MESH' and o.parent and o.parent.name.startswith('lampe_lave') and o.name.startswith('cire'): o.hide_render = True
+            if vue == 'foyer-feu' and o.name.startswith(('feu_apercu', 'ap-')): o.hide_render = True
     def temoins(s):
         """Flammes de juge, pour les aperçus."""
         import matieres, salon_outils as SO, bpy
@@ -479,7 +479,8 @@ def principal():
     if 'foyer' in opt:      # module Feu : l'image (toutes lampes, séparées), puis le masque de ce qui laisse voir la flamme
         s = scene(); l = int(opt.get('l', 1536)); h = l * 2 // 3; cycles(s, l, h, int(opt.get('e', 32))); choisir(s, 'foyer-feu'); camera('foyer-feu', False); d = opt['foyer']; os.makedirs(d, exist_ok=True); passes(s, f'{d}/foyer-feu.exr'); bpy.ops.render.render(write_still=True); dit('écrit foyer-feu'); masque_foyer(s, f'{d}/foyer-masque.png'); dit('masque')
     for v in [x for x in opt.get('vue', '').split(',') if x]:      # plusieurs vues : toutes leurs passes, dans un seul lancement
-        s = scene() if v == opt['vue'].split(',')[0] else bpy.context.scene; l = int(opt.get('l', 4096)); n, e = int(opt.get('n', 5)), int(opt.get('e', 8)); cycles(s, l, round(l * 2294 / 4096), e); choisir(s, v); camera(v, True); d = f'{T}/exr'; os.makedirs(d, exist_ok=True); sc = 'salon-reve' if reve else 'salon'
+        s = scene() if v == opt['vue'].split(',')[0] else bpy.context.scene; l = int(opt.get('l', 4096)); n, e = int(opt.get('n', 5)), int(opt.get('e', 8)); cycles(s, l, round(l * 2294 / 4096), e); choisir(s, v); camera(v, True); bord = [float(x) for x in opt['bord'].split(',')] if 'bord' in opt else (fenetre_atre(v) if 'atre' in opt else fenetre_lave(v) if 'sans-cire' in opt else None); s.render.use_border = bool(bord); s.render.use_crop_to_border = False
+        if bord: s.render.border_min_x, s.render.border_max_x, s.render.border_min_y, s.render.border_max_y = bord[0], bord[2], 1 - bord[3], 1 - bord[1]; dit('fenêtre', v, np.round(bord, 4).tolist()); d = f'{T}/exr'; os.makedirs(d, exist_ok=True); sc = ('salon-reve' if reve else 'salon') + ('-atre' if 'atre' in opt else '-sanscire' if 'sans-cire' in opt else '')
         for g in range(n):
             f = f'{d}/{sc}-{v}-{l}-{g:02d}.exr'
             if os.path.exists(f): continue
@@ -488,6 +489,11 @@ def principal():
         else: dit('complet', v)
     if 'geometrie' in opt: geometrie(opt['geometrie'], int(opt.get('tri', 900000)), dit, reve)
 
+def fenetre_atre(v):
+    """Rectangle du panorama (x0, y0, x1, y1, depuis le haut gauche) qui contient l'intérieur de l'âtre et le devant de la sole."""
+    HL.VUES[v] = VUES[v]; P = np.array([HL.projeter((x, y, z), v) for x in (-LX + HD, -LX + HD + .45 * ECH, -LX + HD + .80 * ECH) for y in (-.92 * ECH, .92 * ECH) for z in (.14 * ECH, 1.84 * ECH if x < -LX + HD + .7 else .14 * ECH)]); return [*(P.min(0) - .006), *(P.max(0) + .006)]
+def fenetre_lave(v):
+    HL.VUES[v] = VUES[v]; P = np.array([HL.projeter((4.12 + x, 1.12 + y, .76 + z), v) for x in (-.13, .13) for y in (-.13, .13) for z in (.22, .74)]); return [*(P.min(0) - .004), *(P.max(0) + .004)]
 def masque_foyer(s, f):
     """Blanc là où l'on voit une flamme dressée au milieu de l'âtre ; noir partout où la pierre, le bec ou les chenets passent devant."""
     import bpy, matieres as MA
@@ -507,15 +513,15 @@ def finir_foyer(exr, d, dose):
     Image.fromarray((F.agx((amb + g['sable']) * 2 ** dose['expo'], dose['sat'], dose['puiss']) * 255).clip(0, 255).astype('u1')).save(f'{d}/foyer-apercu.png'); json.dump(J, open(f'{d}/foyer.json', 'w'))
 
 # cercles de sable : où l'on pose le pied ; d'où l'on va où (aller et retour, cinq au plus)
-PIEDS = dict(seuil=(6.75, 3.55, .02), tapis=(-2.05, -.2, .04), ras=(-4.9, 2.1, .04), chouette=(-6.6, -.9, .22), manteau=(-7.9, .75, 4.72), chasse=(-1.2, 4.2, .02), lave=(4.6, 2.3, .02), fenetre=(.9, -5.0, .02), piano=(2.9, -3.6, .02), trophee=(7.9, 5.4, .02), cabinet=(6.2, -.9, .02), tribune=(7.3, 2.3, 3.97))
-LIENS = [('seuil', 'tapis'), ('seuil', 'lave'), ('seuil', 'trophee'), ('seuil', 'chasse'), ('seuil', 'cabinet'), ('tapis', 'ras'), ('tapis', 'chouette'), ('tapis', 'chasse'), ('tapis', 'fenetre'), ('ras', 'chouette'), ('ras', 'chasse'), ('chouette', 'manteau'), ('manteau', 'tribune'), ('manteau', 'fenetre'), ('lave', 'fenetre'), ('lave', 'piano'), ('lave', 'cabinet'), ('fenetre', 'piano'), ('piano', 'cabinet'), ('piano', 'tribune'), ('cabinet', 'trophee'), ('tribune', 'chasse'), ('tribune', 'trophee')]
+PIEDS = dict(seuil=(6.75, 3.55, .02), tapis=(-2.05, -.2, .04), ras=(-4.9, 2.1, .04), foyer=(-2.2, -.9, .04), chouette=(-6.6, -.9, .22), manteau=(-7.9, .75, 4.72), chasse=(-1.2, 4.2, .02), lave=(4.6, 2.3, .02), fenetre=(.9, -5.0, .02), piano=(2.9, -3.6, .02), trophee=(7.9, 5.4, .02), cabinet=(6.2, -.9, .02), tribune=(7.3, 2.3, 3.97))
+LIENS = [('seuil', 'tapis'), ('seuil', 'lave'), ('seuil', 'trophee'), ('seuil', 'chasse'), ('seuil', 'cabinet'), ('tapis', 'ras'), ('tapis', 'foyer'), ('ras', 'foyer'), ('foyer', 'chouette'), ('tapis', 'chasse'), ('tapis', 'fenetre'), ('ras', 'chouette'), ('ras', 'chasse'), ('chouette', 'manteau'), ('manteau', 'tribune'), ('manteau', 'fenetre'), ('lave', 'fenetre'), ('lave', 'piano'), ('lave', 'cabinet'), ('fenetre', 'piano'), ('piano', 'cabinet'), ('piano', 'tribune'), ('cabinet', 'trophee'), ('tribune', 'chasse'), ('tribune', 'trophee')]
 def voisins(v): return [b if a == v else a for a, b in LIENS if v in (a, b)]
 def geometrie(D, total, dit, reve=False):
     """decor.glb (un maillage, positions seules, sans flammes ni bûches qui bougent) et lieux.json, en repère appareil."""
     import bpy, bmesh
     from mathutils import Vector
     os.makedirs(D, exist_ok=True); h = construire(reve, 1, False, False); arch, obj = h.obs, [o for o in bpy.context.scene.objects if o.type in ('MESH', 'CURVES') and o not in h.obs]; parts = []; app = lambda p: [round(float(p[0]), 3), round(float(p[2]), 3), round(-float(p[1]), 3)]
-    obj = [o for o in obj if o.type == 'MESH' and not o.hide_render]; tri = lambda me: (me.calc_loop_triangles(), len(me.loop_triangles))[1]
+    obj = [o for o in obj if o.type == 'MESH' and not o.hide_render and 'buches' not in o]; tri = lambda me: (me.calc_loop_triangles(), len(me.loop_triangles))[1]
     def prendre(o, ratio):
         bm = bmesh.new(); bm.from_mesh(o.data); bm.transform(o.matrix_world); me = bpy.data.meshes.new('p'); bm.to_mesh(me); bm.free()
         for a in list(me.attributes):
@@ -538,7 +544,7 @@ def geometrie(D, total, dit, reve=False):
     vues = {i: v for i, v in VUES.items() if i != 'foyer-feu'}; T = lambda i, c, r, e, **q: dict(id=i, centre=app(c), rayon=r, etiquette=e, **q)
     J = dict(origine=[-18, 0, 2], vues=[dict(id=i, nom=v['nom'], pos=app(v['pos']), az=v['az'], el=v['el'], champ=v['champ']) for i, v in vues.items()], flammes=[dict(p=app(f['p']), t=round(f['t'], 3), g='bougies') for f in h.flammes if not f['feu']],
              foyer=dict(centre=app((-LX + HD + .33 * ECH, 0, .31 * ECH)), largeur=round(1.5 * ECH, 2), hauteur=round(1.4 * ECH, 2), profondeur=round(.5 * ECH, 2), flammes=[dict(p=app(f['p']), t=round(f['t'], 3)) for f in h.flammes if f['feu']]),
-             touches=[T('chouette', (-8.0, 0, 3.15), 1.5, 'La chouette dort'), T('feu', (-8.1, 0, 1.1), 1.2, 'Le feu'), T('plaque', (-8.5, 0, 1.0), .5, 'La plaque a bougé ?', de=['chouette', 'ras']), T('lave', (4.12, 1.12, 1.2), .45, 'La lampe à lave'), T('porte-hall', (LX, 3.9, .9), .95, 'La porte du hall'), T('porte-cathedrale', (-LX, 4.9, 1.6), 1.1, 'La cathédrale'), T('pantoufles', (-6.05, 1.05, .1), .25, 'Encore tièdes'), T('piano', (4.95, -6.5, .9), .8, 'Le piano')] + [T(n, MURS[k](u, z, -.1), round(l * .42, 2), e) for (n, (k, u, z, l, b)), e in zip(TABLEAUX.items(), ('Le déjeuner de chasse', 'La chasse à courre', 'La tonte', 'La pêche miraculeuse', 'La sieste', 'La belote du soir', 'L’affût', 'L’insomnie', 'Le thé de l’épouvantail', 'La poursuite'))] + [T('trophee-' + n, q, .6, 'Il dort, je crois') for n, (q, *_r) in TROPHEES.items()],
+             touches=[T('chouette', (-8.0, 0, 3.15), 1.5, 'La chouette dort'), T('feu', (-8.1, 0, 1.1), 1.2, 'Le feu'), T('plaque', (-8.5, 0, 1.0), .5, 'La plaque a bougé ?', de=['chouette', 'ras', 'foyer']), T('lave', (4.12, 1.12, 1.2), .45, 'La lampe à lave'), T('porte-hall', (LX, 3.9, .9), .95, 'La porte du hall'), T('porte-cathedrale', (-LX, 4.9, 1.6), 1.1, 'La cathédrale'), T('pantoufles', (-6.05, 1.05, .1), .25, 'Encore tièdes'), T('piano', (4.95, -6.5, .9), .8, 'Le piano')] + [T(n, MURS[k](u, z, -.1), round(l * .42, 2), e) for (n, (k, u, z, l, b)), e in zip(TABLEAUX.items(), ('Le déjeuner de chasse', 'La chasse à courre', 'La tonte', 'La pêche miraculeuse', 'La sieste', 'La belote du soir', 'L’affût', 'L’insomnie', 'Le thé de l’épouvantail', 'La poursuite'))] + [T('trophee-' + n, q, .6, 'Il dort, je crois') for n, (q, *_r) in TROPHEES.items()],
              cercles=[dict(vers=i, de=voisins(i), pos=app(q)) for i, q in PIEDS.items()])
     json.dump(J, open(f'{D}/lieux.json', 'w'), ensure_ascii=False, separators=(',', ':')); dit('lieux.json', len(J['flammes']), 'flammes')
 if __name__ == '__main__': principal()

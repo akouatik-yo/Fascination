@@ -20,18 +20,19 @@ VUES = dict(
     nef=dict(pos=(.20, -9.6, 1.78), az=359, el=13, champ=42, nom='Au dernier rang'),
     ras=dict(pos=(-.42, 7.72, .115), az=7, el=12, champ=47, nom='Au rang des souris'),
     scene=dict(pos=(1.75, 19.5, 2.95), az=185, el=3, champ=49, nom='À la place du chef'),
-    orgue=dict(pos=(2.3, 18.95, 3.25), az=111, el=18, champ=49, nom='Devant l’oiseau-lyre'),
+    orgue=dict(pos=(1.35, 19.1, 3.3), az=108, el=17, champ=48, nom='Devant l’oiseau-lyre'),
     hauteurs=dict(pos=(3.3, -8.6, 13.2), az=345, el=-22, champ=48, nom='Dans les palmes de pierre'),
     rosace=dict(pos=(-2.9, 21.7, 8.7), az=24, el=10, champ=47, nom='La galerie du verrier'),
-    onde=dict(pos=(-3.35, 8.35, 2.15), az=86, el=4, champ=45, nom='Dans l’onde'),
+    verre=dict(pos=(0., 17.9, 10.6), az=0, el=0, champ=44, nom='Face à la rosace'),
+    onde=dict(pos=(-3.35, 8.45, 2.24), az=90, el=3, champ=45, nom='Dans l’onde'),
     prisme=dict(pos=(-7.75, 6.05, 2.62), az=42, el=6, champ=46, nom='Le rayon et le prisme'),
     sillage=dict(pos=(4.1, -1.3, 7.1), az=331, el=12, champ=47, nom='Le vaisseau-violon'),
     pupitre=dict(pos=(.9, 16.15, 1.95), az=318, el=5, champ=47, nom='Parmi les instruments'),
-    loge=dict(pos=(-7.72, 12.72, 4.86), az=60, el=1, champ=47, nom='La loge d’avant-scène'))
+    loge=dict(pos=(-8.0, 12.55, 4.74), az=57, el=1, champ=47, nom='La loge d’avant-scène'))
 # matières de la maquette sans Blender (couleurs d'étude)
 COULEURS = dict(pierre=(.55, .53, .48), taille=(.72, .69, .60), mortier=(.35, .34, .32), dalle_sol=(.62, .58, .50), voute=(.22, .28, .46), nervure=(.75, .72, .62), bois=(.36, .18, .09), bois_clair=(.50, .28, .14), planche=(.40, .22, .11), or_=(.95, .68, .22),
                 rosace=(.75, .25, .75), lancette=(.3, .55, .75), verre_f=(.15, .28, .55), velours=(.60, .05, .07), velours_loge=(.5, .05, .06), rideau=(.62, .04, .06), cire=(.95, .85, .6), bronze=(.55, .38, .16), etain=(.78, .76, .70), laiton=(.9, .62, .22), onde=(.4, .9, .9), fil_or=(1., .8, .3), joint=(.15, .13, .12), corde=(.5, .4, .25), vernis=(.62, .22, .06), vernis_clair=(.85, .45, .14), voile=(.85, .8, .65), cuivre=(.85, .42, .20), cor=(.95, .7, .25), bois_dore=(.85, .6, .22), statue=(.75, .72, .63), corde_or=(1., .8, .3), papier=(.9, .85, .7), papier_or=(1., .8, .35), galet=(.5, .5, .48), cristal=(.7, .85, .9), plancher=(.48, .29, .15), drap=(.8, .76, .68), etain_sombre=(.55, .5, .42), tapis_souris=(.5, .1, .1), prisme=(.8, .95, 1.), ivoire=(.9, .85, .7), toile=(.85, .80, .68), pourpre=(.35, .06, .10), noir=(.05, .05, .05), fond_dore=(1., .7, .3))
-BOITES = dict(fauteuil_nef=(.66, .6, 1.12), lustre_pampilles=(1.6, 1.6, 2.1), applique=(.2, .25, .4), bete=(.5, .5, .9), lyre=(1.3, 1.6, 2.6), console=(1.9, 1.3, 1.5))
+BOITES = dict(fauteuil_nef=(.66, .6, 1.12), lustre_pampilles=(1.6, 1.6, 2.1), applique=(.2, .25, .4), bete=(.5, .5, .9), lyre=(1.3, 1.6, 2.6), console=(1.9, 1.3, 1.5), tapis=(1.95, .62, .01), pantoufles=(.3, .3, .1))
 q4 = lambda a, b, c, d: A((a, b), (c, b), (c, d), (a, d))
 lis = lambda a, b, x: (lambda u: u * u * (3 - 2 * u))(np.clip((np.asarray(x, float) - a) / (b - a), 0, 1))
 n_ne, n_no = unit(A(6, 2, 0)), unit(A(-6, 2, 0))
@@ -47,7 +48,10 @@ def voute(x, y):
     return 7.6 + 1.1 * lis(17, 25, y) + 9.9 * np.sqrt(1 - (1 - u) ** 2) * (1 - .36 * lis(XP + .1, LX, np.abs(x)) * (1 - lis(12, 18, y))) 
 
 class Nef(Hall):
-    def __init__(s, reve=False, lod=0): super().__init__('reve' if reve else 'reel', lod); s.reve = reve
+    def __init__(s, reve=False, lod=0): super().__init__('reve' if reve else 'reel', lod); s.reve = reve; s.vifs = {}
+    def vif(s, nom):
+        """Forge à part : ce que l'expérience `nom` anime elle-même. L'image se rend avec ou sans (--sans=<nom>)."""
+        return s.vifs.setdefault(nom, Forge(s.lod, 7 + len(nom)))
     # ------------------------------------------------ murs et baies
     def mur_(s, k, u0, u1, H):
         """Mur de pierres de taille, percé des contours de s.trous[k] ; derrière, le mortier."""
@@ -243,17 +247,18 @@ class Nef(Hall):
             for j in range(4): r = np.array([.918, .99]); b = a + j * w / 4; br(*pol(0 * r + b, r), .05, .12)
         # le verre (image) et la couronne de bronze dentée, sur ses galets
         s.verres.append(('rosace',)); q = rond(RR, 64) - (0, RR); f.plan('rosace', R, q, (), .24) if s.etude or s.lod else None
-        n = 96; t = np.arange(4 * n) * TAU_ / (4 * n); dent = np.tile([5.24, 5.24, 5.40, 5.40], n); i, o = 4.80, dent; V = np.vstack([R(i * np.cos(t), i * np.sin(t), -.24), R(o * np.cos(t), o * np.sin(t), -.24), R(o * np.cos(t), o * np.sin(t), -.05), R(i * np.cos(t), i * np.sin(t), -.05)]); m = 4 * n; j = np.arange(m); j2 = (j + 1) % m; f.ajoute('bronze', V, np.vstack([np.c_[a * m + j, a * m + j2, b * m + j2, b * m + j] for a, b in ((0, 1), (1, 2), (3, 0))]))
+        f = s.vif('kaleidoscope'); n = 96; t = np.arange(4 * n) * TAU_ / (4 * n); dent = np.tile([5.24, 5.24, 5.40, 5.40], n); i, o = 4.80, dent; V = np.vstack([R(i * np.cos(t), i * np.sin(t), -.24), R(o * np.cos(t), o * np.sin(t), -.24), R(o * np.cos(t), o * np.sin(t), -.05), R(i * np.cos(t), i * np.sin(t), -.05)]); m = 4 * n; j = np.arange(m); j2 = (j + 1) % m; f.ajoute('bronze', V, np.vstack([np.c_[a * m + j, a * m + j2, b * m + j2, b * m + j] for a, b in ((0, 1), (1, 2), (3, 0))]))
         t = np.arange(120) * TAU_ / 120
         if not s.lod:
             for r, e in ((4.86, .05), (5.16, .04)): f.tube('bronze', R(r * np.cos(t), r * np.sin(t), -.25), e, 8, R.n, ferme=True)
             for k in range(48): a = k * TAU_ / 48; f.boule('or_' if k % 4 == 0 else 'bronze', R(5.01 * math.cos(a), 5.01 * math.sin(a), -.25), .085 if k % 4 == 0 else .045, 10)
+        f = s.f
         for k in range(8):       # galets de roulement
             a = (k + .5) * PI / 4; f.tourne('laiton', R(5.56 * math.cos(a), 5.56 * math.sin(a), -.02), A((.001, 0), (.05, 0), (.06, .03), (.13, .05), (.14, .22), (.06, .24), (.04, .28), (.001, .28)), 18, -R.n)
         s.feux.append(dict(type='rosace'))
     def roue(s, mat, c, r, n, ep, axe=(0, 1, 0), rayons=5, trou=.62):
-        """Roue dentée à bras."""
-        f = s.f; z = unit(axe); x = unit(np.cross(UP if abs(z[2]) < .9 else A(1, 0, 0), z)); y = np.cross(z, x); R = Repere(np.asarray(c, float), x, y, z); t = np.arange(4 * n) * TAU_ / (4 * n); o = np.tile([r * .90, r * .90, r, r], n); i = r * trou; m = 4 * n; j = np.arange(m); j2 = (j + 1) % m; V = np.vstack([R(a * np.cos(t), a * np.sin(t), v) for a, v in ((i, -ep / 2), (o, -ep / 2), (o, ep / 2), (i, ep / 2))]); f.ajoute(mat, V, np.vstack([np.c_[a * m + j, a * m + j2, b * m + j2, b * m + j] for a, b in ((0, 1), (1, 2), (2, 3), (3, 0))]))
+        """Roue dentée à bras ; elle tourne avec la rosace."""
+        f = s.vif('kaleidoscope'); z = unit(axe); x = unit(np.cross(UP if abs(z[2]) < .9 else A(1, 0, 0), z)); y = np.cross(z, x); R = Repere(np.asarray(c, float), x, y, z); t = np.arange(4 * n) * TAU_ / (4 * n); o = np.tile([r * .90, r * .90, r, r], n); i = r * trou; m = 4 * n; j = np.arange(m); j2 = (j + 1) % m; V = np.vstack([R(a * np.cos(t), a * np.sin(t), v) for a, v in ((i, -ep / 2), (o, -ep / 2), (o, ep / 2), (i, ep / 2))]); f.ajoute(mat, V, np.vstack([np.c_[a * m + j, a * m + j2, b * m + j2, b * m + j] for a, b in ((0, 1), (1, 2), (2, 3), (3, 0))]))
         for k in range(rayons): a = k * TAU_ / rayons; f.poutre(mat, R(r * .08 * math.cos(a), r * .08 * math.sin(a)), R(r * .7 * math.cos(a), r * .7 * math.sin(a)), r * .10, ep * .7, z, .01)
         f.tourne(mat, R(0, 0, -ep), A((.001, 0), (r * .12, 0), (r * .16, ep * .4), (r * .16, ep * 1.6), (r * .12, ep * 2), (.001, ep * 2)), 18, z); return R
     def verrier(s):
@@ -290,10 +295,27 @@ class Nef(Hall):
     def batir(s, etude=False):
         s.etude = etude; s.verres = []; s.murs(); s.troncs(); s.voutes(); s.dallage(); s.plateau(); s.remplage(); s.verrier()
         CO.peupler(s)
+        if s.reve: s.rever()
+    def rever(s):
+        """La nef est dans le tube : deux grands miroirs à soixante degrés, tangents à la rosace, se rejoignent au faîte ; tout s'y replie, six fois.
+        Le verre est sorti du plomb et flotte ; les fauteuils se sont levés, ceux de devant les premiers."""
+        f = s.f; zb, zh = 5.95, 20.15; rg = np.random.default_rng(9); up = UP
+        for d in (-1, 1):
+            a, b = A(d * LX, 0, zb), A(0, 0, zh); ey = unit(b - a); L = np.linalg.norm(b - a); R = Repere(A(d * LX, 0, zb), A(0, 1, 0), ey, np.cross(A(0, 1, 0), ey) * (1 if np.cross(A(0, 1, 0), ey)[0] * d > 0 else -1))
+            for i in range(7): y0 = YS + (YN - .1 - YS) * i / 7; y1 = YS + (YN - .1 - YS) * (i + 1) / 7; P = [R(u, v) for u, v in ((y0 + .01, 0), (y1 - .01, 0), (y1 - .01, L), (y0 + .01, L))]; n = len(P); f.ajoute('miroir_r', np.array(P), np.array([(0, 1, 2, 3)])) ; f.poutre('or_', R(y1, 0), R(y1, L), .07, .05, (0, 1, 0), .01) if i < 6 else None
+            f.poutre('or_', A(d * LX, YS, zb), A(d * LX, YN - .1, zb), .16, .16, ch=.03)
+        f.poutre('or_', A(0, YS, zh), A(0, YN - .1, zh), .16, .16, ch=.03); g = s.vif('kaleidoscope')
+        for i in range(120):
+            y = YN - 1.5 - 27 * rg.uniform() ** 1.6; x = rg.uniform(-5.5, 5.5); z = 10.6 + rg.normal(0, 2.6) - (YN - y) * .22; z = float(np.clip(z, .8, 13.)); k = rg.uniform(.07, .30) * (1.3 if y > 12 else 1)
+            if abs(x) > 8. * (zh - z) / (zh - zb) - .6: continue
+            n = unit(rg.normal(size=3)); ex = unit(np.cross(n, rg.normal(size=3))); R = Repere(A(x, y, z), ex, np.cross(n, ex), n); m = int(rg.integers(4, 8)); a = np.sort(rg.uniform(0, TAU_, m)); a = a + np.linspace(0, .01, m); P = np.c_[k * np.cos(a) * rg.uniform(.7, 1.1), k * np.sin(a) * rg.uniform(.5, 1.)]; g.dalle('eclat%d' % int(rg.integers(0, 6)), R, P, -.02, .02, .012)
+        for i, (nom, p, az, td, k) in enumerate(s.objets):
+            if nom.startswith(('fauteuil_', 'canape_', 'chaise')) and nom != 'fauteuil_chauve_souris':
+                e = float(lis(-11, 6, p[1])); h = max(0., e * 2.6 + rg.normal(0, .5) * (.3 + e)); s.objets[i] = (nom, p + A(rg.normal(0, .25) * e, rg.normal(0, .3) * e, h), az + rg.normal(0, 28) * e, td, dict(k, penche=(round(rg.normal(0, .28) * e, 2), round(rg.normal(0, .28) * e, 2))))
 TAU_ = 2 * PI
 def maquette():
     """Sans Blender : toute l'architecture et la liste des meubles."""
-    h = Nef(False, 0); h.batir(True); return h
+    h = Nef(bool(os.environ.get('REVE')), 0); h.batir(True); return h
 
 # ==================================================================== scène Blender
 def matieres_nef(argile=False, reve=False):
@@ -327,11 +349,13 @@ def matieres_nef(argile=False, reve=False):
              cristal=verre_teinte('cristal_n', (.93, .96, .97)), lentille=verre_teinte('lentille_n', (.80, .95, 1.), .05), prisme=verre_teinte('prisme_n', (.86, .96, 1.), .22), verre_l=verre_teinte('verre_l', (1., .78, .45), .10), verre_f=SO.m_vitre('verre_nef'), onde=MA.lueur('onde', (.16, .85, 1.), 2.2 if not reve else 5.), fil_or=MA.lueur('fil_or', (1., .56, .16), 1.7 if not reve else 4.), rosace=vitrail_('rosace_n', os.path.join(MATD, 'rosace.png'), 2.3, True), lancette=vitrail_('lancette_n', os.path.join(MATD, 'lancette.png'), .95, rep='REPEAT'), lancette_=S_('toile_n', (.10, .12, .16), .6))
     for i, c in enumerate(((.55, .85, 1.), (.75, .6, 1.), (.55, 1., .8))): M['eau%d' % i] = verre_teinte('eau%d' % i, c, .05)
     for i, c in enumerate(((1., .06, .04), (1., .45, .03), (1., .85, .10), (.08, .8, .2), (.05, .35, 1.), (.55, .08, .9))): M['gel%d' % i] = verre_teinte('gel%d' % i, c, .12)
-    M['cire'] = MA.cire('cire', .5)
+    M['cire'] = MA.cire('cire', .5); M['miroir_r'] = S_('miroir_r', (.86, .88, .94), .012, Metallic=1.)
+    for i, c in enumerate(('saphir', 'rubis', 'or_', 'turquoise', 'rose', 'violet')): M['eclat%d' % i] = verre_teinte('eclat%d' % i, tuple(CO.C_[c] * .8 + .15), 1.1)
+    if reve: M['dalle_sol'] = MA.carreau('dalle_reve', (.030, .034, .050), (.070, .078, .105), (.02, .02, .03), .045)
     if argile:
         g = S_('argile', (.34, .33, .31), .75); garde = ('verre_f', 'rosace', 'lancette', 'cire', 'fond_dore', 'onde', 'fil_or', 'vitrail', 'cristal', 'verre_l'); M = {k: (m if k in garde or k.startswith(('eau', 'gel')) else g) for k, m in M.items()}
     return M
-GROUPE = dict(vitrail='bougies', cire='bougies', fond_dore='bougies', onde='lampe', fil_or='lampe', lentille='lampe', prisme='lampe', lancette='sable', corde_or='bougies', verre_l='bougies', **{'gel%d' % i: 'lampe' for i in range(6)}, **{'eau%d' % i: 'bougies' for i in range(3)})
+GROUPE = dict(vitrail='bougies', cire='bougies', fond_dore='bougies', onde='lampe', fil_or='lampe', lentille='lampe', prisme='lampe', lancette='sable', corde_or='bougies', verre_l='bougies', **{'gel%d' % i: 'lampe' for i in range(6)}, **{'eau%d' % i: 'bougies' for i in range(3)}, **{'eclat%d' % i: 'sable' for i in range(6)})
 
 def uvplan(nom, R, c, v, uv, mat, lg):
     """Plaque plane (contour c dans le repère R) avec coordonnées d'image uv(x, z)."""
@@ -343,7 +367,7 @@ def disque_rosace(mat):
     """Le verre de la rosace, gauchi comme son réseau de pierre."""
     import bpy
     na, nr = 144, 24; a = np.arange(na) * TAU_ / na; r_ = np.linspace(0, 1, nr + 1)[1:]; X = np.r_[0, (r_[:, None] * np.cos(a)).ravel()]; Z = np.r_[0, (r_[:, None] * np.sin(a)).ravel()]; P = gauchir(RC + np.c_[X * RR, np.full(len(X), .24), Z * RR]); F = [(0, 1 + i, 1 + (i + 1) % na) for i in range(na)] + [(1 + k * na + i, 1 + (k + 1) * na + i, 1 + (k + 1) * na + (i + 1) % na, 1 + k * na + (i + 1) % na) for k in range(nr - 1) for i in range(na)]
-    me = bpy.data.meshes.new('rosace'); me.from_pydata(P.tolist(), [], F); q = np.array([(.5 + X[i] / 2, .5 + Z[i] / 2) for f in F for i in f], 'f4'); l = me.uv_layers.new(name='uv'); l.data.foreach_set('uv', q.ravel()); me.materials.append(mat); o = bpy.data.objects.new('rosace', me); bpy.context.scene.collection.objects.link(o); o['mat'] = 'rosace'; o.lightgroup = 'sable'; return o
+    me = bpy.data.meshes.new('rosace'); me.from_pydata(P.tolist(), [], F); q = np.array([(.5 + X[i] / 2, .5 + Z[i] / 2) for f in F for i in f], 'f4'); l = me.uv_layers.new(name='uv'); l.data.foreach_set('uv', q.ravel()); me.materials.append(mat); o = bpy.data.objects.new('rosace', me); bpy.context.scene.collection.objects.link(o); o['mat'] = 'rosace'; o['vif'] = 'kaleidoscope'; o.lightgroup = 'sable'; return o
 def vitres(h, M):
     out = []
     for q in h.verres:
@@ -428,9 +452,12 @@ def construire(reve=False, lod=0, argile=False, lumiere=True):
     import bpy
     bpy.ops.wm.read_factory_settings(use_empty=True)
     h = Nef(reve, lod); h.batir(); M = None if lod else matieres_nef(argile, reve); h.M = M; h.obs = h.f.objets(M, prefixe='nef')
+    for nom, g in h.vifs.items():
+        L = g.objets(M, prefixe='vif-' + nom); h.obs += L
+        for o in L: o['vif'] = nom
     for o in h.obs:
         o.lightgroup = GROUPE.get(o['mat'], '')
-        if o['mat'] in ('verre_f', 'cristal', 'lentille', 'verre_l', 'onde', 'fil_or', 'corde_or', 'prisme') or o['mat'].startswith(('eau', 'gel')): o.visible_shadow = False
+        if o['mat'] in ('verre_f', 'cristal', 'lentille', 'verre_l', 'onde', 'fil_or', 'corde_or', 'prisme') or o['mat'].startswith(('eau', 'gel', 'eclat')): o.visible_shadow = False
         if o['mat'] in ('verre_f', 'verre_l', 'cristal'): o.visible_diffuse = False
     if not lod: h.obs += vitres(h, M)
     poser(h)
@@ -441,8 +468,9 @@ def poser(h):
     import bpy, objets as O, mobilier as MB, mobilier2 as MB2, salon_outils as SO
     cache = {}; vus = {}; moi = globals()
     for nom, p, az, tordu, k in h.objets:
-        k = dict(k); grand = k.pop('grand', 1.); vues = k.pop('vues', ''); vus[nom] = vus.get(nom, 0) + 1
+        k = dict(k); grand = k.pop('grand', 1.); vues = k.pop('vues', ''); penche = k.pop('penche', None); vus[nom] = vus.get(nom, 0) + 1
         if 'graine' not in k and nom in ('applique', 'bougie', 'livres', 'lustre_pampilles'): k['graine'] = 20 + vus[nom] % 3
+        if 'image' in k: import salon; k['image'] = salon.img(k['image'])
         cle = (nom, tuple(sorted((a, str(b)) for a, b in k.items()))); q = gauchir(p) if tordu else p; rz = -math.radians(az)
         try:
             if cle in cache: r = O.copier(cache[cle], tuple(q), rz, grand)
@@ -452,6 +480,7 @@ def poser(h):
                 cache[cle] = r; r.location = q; r.rotation_mode = 'XYZ'; r.rotation_euler = (0, 0, rz); r.scale = (grand,) * 3
         except Exception as e: import traceback; print('objet', nom, k, repr(e), traceback.format_exc()[-500:]); continue
         r['bibelot'] = k.get('ident', nom)
+        if penche: r.rotation_mode = 'XYZ'; r.rotation_euler = (penche[0], penche[1], rz)
     bpy.context.view_layer.update()
     for o in bpy.context.scene.objects:
         if o.type == 'EMPTY' and o.name.startswith('flamme'): h.flammes.append(dict(p=np.array(o.matrix_world.translation), t=float(o.get('taille', .05)) * o.matrix_world.to_scale()[2], g=o.get('groupe', 'bougies'), w=None))
@@ -526,10 +555,18 @@ def principal():
         else: bpy.ops.wm.open_mainfile(filepath=b); dit('rouvert')
         return bpy.context.scene
     def cycles(s, l, h, e, t=0, seuil=.04):
-        s.render.engine = 'CYCLES'; c = s.cycles; c.device = 'CPU'; c.samples = e; c.time_limit = t; c.use_adaptive_sampling = bool(t); c.adaptive_threshold = seuil; c.use_denoising = False; c.max_bounces = 6; c.diffuse_bounces = 3; c.glossy_bounces = 3; c.transmission_bounces = 6; c.transparent_max_bounces = 32; c.caustics_reflective = c.caustics_refractive = False
+        s.render.engine = 'CYCLES'; c = s.cycles; c.device = 'CPU'; c.samples = e; c.time_limit = t; c.use_adaptive_sampling = bool(t); c.adaptive_threshold = seuil; c.use_denoising = False; c.max_bounces = 9 if reve else 6; c.diffuse_bounces = 3; c.glossy_bounces = 7 if reve else 3; c.transmission_bounces = 6; c.transparent_max_bounces = 32; c.caustics_reflective = c.caustics_refractive = False
         c.sample_clamp_indirect = 4.; c.sample_clamp_direct = 0.; c.blur_glossy = .6; c.use_light_tree = True; s.render.resolution_x, s.render.resolution_y, s.render.resolution_percentage = l, h, 100; s.render.use_persistent_data = True; s.view_settings.view_transform = 'AgX'
     def passes(s, f):
         v = s.view_layers[0]; v.use_pass_mist = True; v.cycles.denoising_store_passes = True; w = s.world.mist_settings; w.start, w.depth, w.falloff = 0., 40., 'LINEAR'; i = s.render.image_settings; i.media_type = 'MULTI_LAYER_IMAGE'; i.file_format = 'OPEN_EXR_MULTILAYER'; i.color_depth = '16'; i.exr_codec = 'ZIP'; s.render.filepath = f
+    def choisir(s):
+        """--sans=<expérience> (ou `tout`) : ce qu'elle anime disparaît de l'image ; le verre de la rosace continue d'éclairer."""
+        x = opt.get('sans', '').split(',')
+        for o in s.objects:
+            if 'vif' in o:
+                v = not (o['vif'] in x or 'tout' in x)
+                if o.get('mat') == 'rosace': o.visible_camera = o.visible_glossy = v
+                else: o.hide_render = not v
     def temoins(s):
         """Flammes de juge, pour les aperçus (dans l'appareil elles sont vivantes)."""
         import matieres
@@ -538,13 +575,14 @@ def principal():
         for o in f.objets(dict(f=m), False, 'ap'): o.visible_diffuse = o.visible_shadow = False
     if 'apercu' in opt:
         s = scene(); l = int(opt.get('l', 640)); cycles(s, l, int(l * .5625), int(opt.get('e', 24)), float(opt.get('t', 45)))
+        choisir(s)
         if 'nu' not in opt: temoins(s)
         for v in opt['apercu'].split(','):
             if v not in VUES: continue
             camera(v, 'pano' in opt, *[([float(x) for x in opt[k].split(',')] if k == 'pos' else float(opt[k])) if k in opt else None for k in ('fov', 'pos', 'az', 'el')]); passes(s, opt.get('sortie', f'{T}/ap-%s.exr').replace('%s', v)); bpy.ops.render.render(write_still=True); dit('écrit', v)
     L_ = [x for x in opt.get('vue', '').split(',') if x]
     for v in L_:      # toutes les passes de chaque vue, dans un seul lancement ; reprenable
-        s = scene() if v == L_[0] else bpy.context.scene; l = int(opt.get('l', 2048)); n, e = int(opt.get('n', 2)), int(opt.get('e', 8)); cycles(s, l, round(l * 2294 / 4096), e); camera(v, True); d = f'{T}/exr'; os.makedirs(d, exist_ok=True); sc = 'cathedrale-reve' if reve else 'cathedrale'
+        s = scene() if v == L_[0] else bpy.context.scene; l = int(opt.get('l', 2048)); n, e = int(opt.get('n', 2)), int(opt.get('e', 8)); cycles(s, l, round(l * 2294 / 4096), e); camera(v, True); choisir(s); d = f'{T}/exr'; os.makedirs(d, exist_ok=True); sc = ('cathedrale-reve' if reve else 'cathedrale') + ('-sans' if 'sans' in opt else '')
         for g in range(n):
             f = f'{d}/{sc}-{v}-{l}-{g:02d}.exr'
             if os.path.exists(f): continue
@@ -565,8 +603,8 @@ def moules(d, racine):
         if V: np.savez_compressed(f"{d}/{'merveille-' if b in HL._CAT else ''}{b}.npz", t=np.vstack(V).astype('f4'), c=np.vstack(C).astype('f4'))
 
 # cercles de sable : où l'on pose le pied ; d'où l'on va où (aller et retour, cinq au plus)
-PIEDS = dict(seuil=(5.0, 2.6, .02), nef=(.1, -8.6, .02), ras=(-.75, 9.6, .02), scene=(1.75, 18.9, 1.07), orgue=(4.6, 16.4, 1.07), hauteurs=(3.3, -7.2, 11.6), rosace=(-2.7, 24.9, 4.95), onde=(-3.1, 8.2, .02), prisme=(-7.3, 6.9, .02), sillage=(4.0, -.6, 5.6), pupitre=(1.5, 15.75, 1.07), loge=(-7.35, 13.05, 3.4))
-LIENS = [('seuil', 'nef'), ('seuil', 'onde'), ('seuil', 'ras'), ('seuil', 'sillage'), ('nef', 'ras'), ('nef', 'hauteurs'), ('nef', 'prisme'), ('ras', 'onde'), ('ras', 'pupitre'), ('ras', 'prisme'), ('pupitre', 'scene'), ('pupitre', 'orgue'), ('pupitre', 'loge'), ('scene', 'orgue'), ('scene', 'rosace'), ('scene', 'onde'), ('orgue', 'loge'), ('orgue', 'rosace'), ('loge', 'prisme'), ('loge', 'rosace'), ('hauteurs', 'sillage'), ('hauteurs', 'rosace'), ('sillage', 'onde')]
+PIEDS = dict(seuil=(5.0, 2.6, .02), nef=(.1, -8.6, .02), ras=(-.75, 9.6, .02), scene=(1.75, 18.9, 1.07), orgue=(4.6, 16.4, 1.07), hauteurs=(3.3, -7.2, 11.6), rosace=(-2.7, 24.9, 4.95), verre=(0., 24.9, 4.95), onde=(-3.1, 8.2, .02), prisme=(-7.3, 6.9, .02), sillage=(4.0, -.6, 5.6), pupitre=(1.5, 15.75, 1.07), loge=(-7.35, 13.05, 3.4))
+LIENS = [('seuil', 'nef'), ('seuil', 'onde'), ('seuil', 'ras'), ('seuil', 'sillage'), ('nef', 'ras'), ('nef', 'hauteurs'), ('nef', 'prisme'), ('ras', 'onde'), ('ras', 'pupitre'), ('ras', 'prisme'), ('pupitre', 'scene'), ('pupitre', 'orgue'), ('pupitre', 'loge'), ('scene', 'orgue'), ('scene', 'rosace'), ('scene', 'onde'), ('orgue', 'loge'), ('orgue', 'rosace'), ('verre', 'rosace'), ('verre', 'scene'), ('verre', 'nef'), ('loge', 'prisme'), ('loge', 'rosace'), ('hauteurs', 'sillage'), ('hauteurs', 'rosace'), ('sillage', 'onde')]
 # quand l'endroit ne se voit pas, le cercle se pose sur le chemin : (écart d'azimut, hauteur depuis le centre du cadre, distance)
 PASSAGES = {}
 def voisins(v): return [b if a == v else a for a, b in LIENS if v in (a, b)]
@@ -580,7 +618,7 @@ def lieux(D, flammes):
     """lieux.json, en repère appareil ; ne demande pas Blender (flammes : [dict(p, t, g)] en repère Blender)."""
     app = lambda p: [round(float(p[0]), 3), round(float(p[2]), 3), round(-float(p[1]), 3)]; T = lambda i, c, r, e, **q: dict(id=i, centre=app(c), rayon=r, etiquette=e, **q); P, N = CO.PROJ, CO.NAVIRE
     J = dict(origine=[-39.5, 0, 0], vues=[dict(id=i, nom=v['nom'], pos=app(v['pos']), az=v['az'], el=v['el'], champ=v['champ']) for i, v in VUES.items()], flammes=[dict(p=app(f['p']), t=round(f['t'], 3), g=f['g']) for f in flammes],
-             modules=[T('kaleidoscope', RC, 4.7, 'La rosace'), T('resonance', (4.5, 8.6, 2.55), 1.35, 'L’onde arrêtée'), T('lumiere', P, .6, 'Le projecteur et son prisme'), T('sillage', N, 1.8, 'Le vaisseau-violon'), T('lutherie', (-2.6, 20.6, 2.), 2.6, 'L’orchestre impossible')],
+             experiences=[T('kaleidoscope', RC, 4.7, 'La rosace'), T('resonance', (4.5, 8.6, 2.55), 1.35, 'L’onde arrêtée'), T('lumiere', P, .6, 'Le projecteur et son prisme'), T('sillage', N, 1.8, 'Le vaisseau-violon'), T('lutherie', (-2.6, 20.6, 2.), 2.6, 'L’orchestre impossible')],
              touches=[T('oiseau-lyre', (6.9, 16.7, 4.5), 1.3, 'Il a entendu une fausse note'), T('tuyau', (7.5, 19.6, 2.2), .75, 'Un tuyau… avec des livres dedans'), T('manivelle', (-4.3, 24.1, 5.9), .6, 'La manivelle de la rosace'), T('nacelle', (3.35, 24.35, 7.7), .9, 'Le laveur de vitraux est parti goûter'), T('souris', (-.1, 8.5, .1), .9, 'Premier rang, réservé'), T('girafe', (-3.7, -5.9, 2.5), .7, 'Réservé (ne pas s’asseoir devant)'), T('elephant', (3.06, 1.25, .6), 1.1, 'Réservé, et on voit par qui'), T('poisson', (-2.38, 5.5, .65), .4, 'Réservé, avec sa loge'), T('dormeur', (1.7, 5.5, .7), .45, 'Il vient pour dormir'), T('chauve-souris', (-2.3, -3.2, 15.2), .8, 'La meilleure place'), T('pantoufles', (.55, 7.55, .08), .3, 'Encore tièdes'), T('chocolats', (-7.2, 13.4, 4.45), .22, 'Il en manque six', de=['loge']), T('exposition', (-7.1, -8., 1.), 1.5, 'Ouverture prochaine'),
                       T('porte-salon', (LX, 2.9, 1.6), 1.2, 'Le salon du feu'), T('porte-tour', (-LX, -12.7, 1.3), 1., 'L’escalier de la tour'), T('grande-porte', (0, YS, 2.4), 2., 'Le public attend dehors')], cercles=cercles(app))
     json.dump(J, open(f'{D}/lieux.json', 'w'), ensure_ascii=False, separators=(',', ':')); return J

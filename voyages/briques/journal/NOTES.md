@@ -74,6 +74,9 @@ L’export est un HTML autonome : signalements, tableau par module, pires moment
 `VOYAGES_JEU` dans le pilote de fiche.
 
 ### À brancher à la construction
+0. **Manoir sans couture** (`../../manoir/SANS-COUTURE.md`) : pour CHAQUE expérience, jouer le passage lieu → expérience → lieu et relever : temps avant la
+   première image juste, aucune image noire, écran de chargement vu ou non (il ne doit paraître qu'après 1,5 s), vue retrouvée au retour. Dans tout ce que lit
+   la personne : des lieux et des expériences, pas des « modules ».
 1. Tour du manoir et de l'île : poser `window.VOYAGES_LIEUX` (le contenu de `voyages/manoir/lieux.json`, par l'assembleur) ; le parcours se fabrique
    alors si `DM.aller` existe. Écrire les vraies étapes : 28 lieux, portes, passages secrets, plan par étage, carnet, scènes finies, manette dans les volumes.
 2. Les 3 fiches `application/x/manoir-*` : les rattacher à ce tour (aujourd'hui réservées, sans étape).

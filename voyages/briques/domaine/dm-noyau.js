@@ -54,6 +54,9 @@
   DM.titre = (m) => m.nom || (m.scene ? DM.nomScene(m.id, m.scene) : DM.nomModule(m.id));
   DM.sousTitre = (m) => (DM.titre(m) !== DM.nomModule(m.id) && DM.MODULES[m.id] ? DM.nomModule(m.id) : '');
   DM.designer = (m) => DM.titre(m) + (DM.sousTitre(m) ? ' (' + DM.sousTitre(m) + ')' : '');
+  /* comment on y entre (dm-entrees.js) : la façon, écrite sur la carte, et le geste, écrit sur le bouton */
+  const FACONS = { 'sur-place': 'se joue sur place', approche: 'on s’approche', traverse: 'on traverse l’objet' };
+  DM.entree = (m) => { const T = DM.ENTREES || {}, [entree, geste] = T[DM.cle(m)] || T[m.id] || []; return { entree, geste: geste || 'Y aller', facon: FACONS[entree] || '' }; };
   /* toutes les places, où qu'elles soient : celles de la maquette, puis les ajouts */
   DM.places = () => {
     const l = [];
@@ -136,7 +139,9 @@
       x.fillStyle = '#d8cbb2'; x.fillRect(12, 12, 488, 300);
       if (im) x.drawImage(im, 12, 12, 488, 300);
       x.fillStyle = '#3b3128'; x.textAlign = 'center'; x.textBaseline = 'middle';
-      if (sous) { ecrire(DM.titre(m), 344, 44, 24, '600 '); x.fillStyle = '#6d6258'; ecrire(sous, 388, 30, 20, ''); } else ecrire(DM.titre(m), 366, 46, 24, '600 ');
+      const facon = DM.entree(m).facon;
+      if (sous) { ecrire(DM.titre(m), 333, 38, 24, '600 '); x.fillStyle = '#6d6258'; ecrire(sous, 365, 26, 18, ''); } else ecrire(DM.titre(m), facon ? 346 : 366, 46, 24, '600 ');
+      if (facon) { x.fillStyle = '#8a5a2b'; ecrire(facon, sous ? 392 : 386, 25, 18, 'italic '); }
       x.lineWidth = 8;
       if (etat) {
         const [mot, teinte] = ETIQUETTES[etat]; x.strokeStyle = teinte; x.setLineDash([26, 16]); x.strokeRect(6, 6, 500, 408); x.setLineDash([]);
@@ -425,9 +430,9 @@
     const f = E.fiche; f.textContent = ''; f.hidden = false; E.choix.hidden = true;
     const etat = DM.etatModule(m), t = el('div', 'dm-fiche-nom', f);
     el('strong', '', t, DM.titre(m));
-    const sous = [DM.sousTitre(m), etat && ETIQUETTES[etat][0]].filter(Boolean).join(' · '); if (sous) el('small', '', t, sous);
+    const sous = [DM.sousTitre(m), etat && ETIQUETTES[etat][0], !m.sans && DM.entree(m).facon].filter(Boolean).join(' · '); if (sous) el('small', '', t, sous);
     if (!m.sans) {
-      const entrer = bouton('dm-b dm-principal', f, 'Entrer', () => { const s = E.surModule; if (s) s(m.id, m.scene, m); else DM.annoncer('Ici s’ouvrirait « ' + DM.designer(m) + ' ».'); });
+      const entrer = bouton('dm-b dm-principal', f, DM.entree(m).geste, () => { const s = E.surModule; if (s) s(m.id, m.scene, m); else DM.annoncer('« ' + DM.titre(m) + ' » se jouera ici.'); });
       entrer.dataset.dm = 'entrer';
     }
     for (const a of DM.actionsModule) if (!a.si || a.si(m)) bouton('dm-b', f, a.nom, () => a.faire(cle)).dataset.dm = a.id;

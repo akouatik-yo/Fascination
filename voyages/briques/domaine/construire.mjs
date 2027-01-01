@@ -45,6 +45,7 @@ ${lire('../remarques/remarques.css')}
 ${code(lire('../refuge/vendor/three.min.js'))}
 ${code(lire('dm-volumes.js'))}
 ${code(lire('dm-scenes.js'))}
+${code(lire('dm-entrees.js'))}
 ${code(lire('dm-ile.js'))}
 ${code(lire('dm-pieces.js'))}
 ${code(lire('../../manoir/plans.js'))}
@@ -62,7 +63,7 @@ ${code(`(function () {
   DM.sansMemoire = true;
   DM.remarques.installer(${JSON.stringify('maquette du ' + new Date().toISOString().slice(0, 16).replace('T', ' '))});
   try {
-    DM.ouvrir(document.getElementById('domaine'), { lieu: 'jetee', surMenu: accueil, surModule: (id, scene, m) => DM.annoncer('Dans l’application, « ' + DM.designer(m) + ' » s’ouvrira ici.') }).then(accueil).then(() => { window.DM_PRET = true; });
+    DM.ouvrir(document.getElementById('domaine'), { lieu: 'jetee', surMenu: accueil, surModule: (id, scene, m) => DM.annoncer('Dans l’application : « ' + DM.titre(m) + ' », ici même.') }).then(accueil).then(() => { window.DM_PRET = true; });
   } catch (e) { document.getElementById('domaine').textContent = 'Cet appareil ne sait pas dessiner la maquette.'; console.error(e); }
 })();`)}
 </body>

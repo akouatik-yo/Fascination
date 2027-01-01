@@ -1006,24 +1006,24 @@ def lampe_huile(var='palier'):
     if var == 'palier':                # un génie de fumée sort saluer
         extra = _genie(R, Vector((0, 0, zs - 0.012)))
     elif var == 'meteo':              # un petit nuage qui pleut
-        m_n = mat('nuage', (0.72, 0.76, 0.86), 0.9, 0.0, 0.10, (0.5, 0.65, 1.0))
+        m_n = mat('nuage', (0.22, 0.28, 0.46), 0.9, 0.0, 0.10, (0.15, 0.28, 0.9))
         c = O._racine('nuage')
         c.parent = R
         arrondir([boule(None, m_n, r_, (x, 0, zz), seg=20, ann=14) for x, zz, r_ in
                   ((-0.042, 0, 0.024), (-0.012, 0.014, 0.033), (0.024, 0.006, 0.030), (0.048, -0.004, 0.020), (0.004, -0.006, 0.028))], 0.005, 2, m_n, c)
         extra.append(c)
-        m_p = lueur('pluie', (0.45, 0.70, 1.0), 2.5)
+        m_p = lueur('pluie', (0.08, 0.35, 1.0), 1.5)
         for i in range(12):
             d = boule(R, m_p, 0.0030, ech=(0.8, 0.8, 2.6), seg=8, ann=6)
             extra.append(d)
     elif var == 'etabli':             # la flamme éternue des étincelles
-        m_e = lueur('etincelles', (1.0, 0.55, 0.08), 7.0)
+        m_e = lueur('etincelles', (1.0, 0.24, 0.004), 2.2)
         for i in range(46):
             d = boule(R, m_e, g.uniform(0.0015, 0.0036), ech=(0.6, 0.6, 2.2), seg=6, ann=4)
             d['a'], d['b'], d['c'] = g.uniform(-1, 1), g.uniform(-1, 1), g.uniform(0.4, 1.0)
             extra.append(d)
     else:                             # une note verte monte en tire-bouchon
-        m_e = lueur('note_verte', (0.15, 1.0, 0.5), 3.5)
+        m_e = lueur('note_verte', (0.01, 0.70, 0.22), 1.3)
         extra = [note(R, m_e, 0.036) for _ in range(4)]
     # lampe plus trapue : l'objet est grand dans le cadre
     for o in list(R.children):

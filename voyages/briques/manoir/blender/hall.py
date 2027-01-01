@@ -6,7 +6,14 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from forge import Forge, Repere, A, unit, gauchir, rect, coupe, dedans
 
 PI = np.pi; APO = 8.96; DEMI = APO * math.tan(PI / 8); BORD = 6.5; RP = BORD / math.cos(PI / 8); H = 4.2; HAUT = 23.6
-VUES = dict(seuil=dict(pos=(0, -14.5, 1.7), az=0, el=14, champ=39), entree=dict(pos=(0, -8.2, 1.7), az=0, el=14, champ=48), galerie=dict(pos=(-7.6, 1.5, 10.2), az=110, el=-14, champ=43), pied=dict(pos=(2.9, -3.4, 1.1), az=320, el=32, champ=47))
+# les vues : position, regard (azimut depuis le nord vers l'est, hauteur), demi-champ horizontal (degrés)
+VUES = dict(
+    seuil=dict(pos=(0, -14.5, 1.7), az=0, el=14, champ=39), entree=dict(pos=(0, -8.2, 1.7), az=0, el=14, champ=48), pied=dict(pos=(2.9, -3.4, 1.1), az=320, el=32, champ=47),
+    galerie=dict(pos=(-6.62, 1.0, 10.25), az=118, el=-18, champ=45),
+    fauteuil=dict(pos=(-2.9, -5.0, .55), az=335, el=6, champ=46), crocodile=dict(pos=(-4.25, -5.2, 5.75), az=20, el=12, champ=46), ronde=dict(pos=(-3.4, 3.7, 1.3), az=312, el=8, champ=47),
+    volee=dict(pos=(-4.13, -2.25, 12.1), az=100, el=-20, champ=46), merveilles=dict(pos=(-7.9, -3.0, 5.8), az=35, el=2, champ=47), brise=dict(pos=(7.0, -1.3, 10.0), az=292, el=-12, champ=46),
+    lustre=dict(pos=(2.9, 7.9, 9.95), az=203, el=-4, champ=44), oeil=dict(pos=(0, -.01, 20.4), az=0, el=-88, champ=50), charpente=dict(pos=(-4.35, -4.35, 22.5), az=45, el=-56, champ=48),
+    chat=dict(pos=(6.3, 2.4, .25), az=250, el=10, champ=47), globe=dict(pos=(4.9, -7.2, 1.25), az=330, el=10, champ=46), fenetre=dict(pos=(-4.1, -5.2, 14.1), az=262, el=6, champ=47))
 
 def face(k, apo=APO):
     a = k * PI / 4; n = A(math.sin(a), math.cos(a), 0); r = A(math.cos(a), -math.sin(a), 0)

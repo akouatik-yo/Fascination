@@ -272,7 +272,7 @@ def chat():
     for i in range(3):
         boule(patte, rose, 0.0058, (0.052 + (i - 1) * 0.015, -0.050, 0.117 + (0.005 if i == 1 else 0)), (1, 0.5, 1), 12, 10)
     # pièce d'or tenue, et pluie de pièces
-    m_or = mat('piece_chat', (0.90, 0.45, 0.05), 0.32, 1.0, 0.12, (1.0, 0.25, 0.01))
+    m_or = mat('piece_chat', (0.70, 0.30, 0.02), 0.46, 1.0, 0.10, (1.0, 0.25, 0.01))
 
     def piece(par, r=0.022):
         e = _vide(par, nom='piece_or')
@@ -291,8 +291,8 @@ def chat_action(R, n):
 
     def maj(t):
         # trois « viens ! », un clin d'œil, la pluie d'or
-        a = math.sin(TAU * 3 * min(1, t / 0.5)) if t < 0.5 else 0.0
-        patte.rotation_euler.x = 0.62 * max(0.0, a) + 0.10 * a
+        a = math.sin(TAU * 2 * t / 0.5) if t < 0.5 else 0.0
+        patte.rotation_euler.x = 0.85 * max(0.0, a) + 0.22 * a
         grelot.rotation_euler.y = 0.55 * math.sin(TAU * 6 * t)
         tete.rotation_euler = (0, 0.16 * S.courbe(t, [(0.44, 0), (0.54, 1), (0.74, 1), (0.84, 0)]), 0.06 * math.sin(TAU * t))
         clin = 0.52 < t < 0.70
@@ -354,8 +354,8 @@ def manette():
         pts = [Vector((s * 0.016, 0.065, zt + 0.038)), Vector((s * 0.022, 0.065, zt + 0.12)), Vector((s * 0.048, 0.065, zt + 0.25)), Vector((s * 0.068, 0.065, zt + 0.315))]
         tube(R, laiton(), pts, 0.0042, 40, 8)
         boule(R, orpoli(), 0.010, pts[-1], seg=16, ann=12)
-    m_arc = lueur('arc_bleu', (0.04, 0.12, 1.0), 5.0)
-    m_halo = X.voile('arc_halo', (0.25, 0.10, 0.95), (0.20, 0.35, 1.0), 1.6, 0.40, 0.6)
+    m_arc = lueur('arc_bleu', (0.01, 0.07, 1.0), 2.6)
+    m_halo = X.voile('arc_halo', (0.12, 0.02, 0.80), (0.02, 0.20, 1.0), 1.2, 0.40, 0.7)
     arcs = [(X.ruban(R, m_arc, 24, 6, 'arc'), X.ruban(R, m_halo, 24, 8, 'halo')) for _ in range(3)]
     # deux bobines de cuivre et leurs ampoules
     ampoules = []
@@ -395,7 +395,7 @@ def manette_action(R, n):
         jus = S.courbe(t, [(0.22, 0), (0.28, 1), (0.80, 1), (0.88, 0)])
         for i, (m, L) in enumerate(ampoules):
             k = S.courbe(t, [(0.24 + i * 0.07, 0), (0.27 + i * 0.07, 1.6), (0.31 + i * 0.07, 0.7), (0.36 + i * 0.07, 1), (0.80, 1), (0.90, 0)])
-            force_lueur(m, 0.20 + 2.8 * k * (1 + 0.15 * math.sin(TAU * 13 * t + i)))
+            force_lueur(m, 0.20 + 1.6 * k * (1 + 0.15 * math.sin(TAU * 13 * t + i)))
             L.energy = 0.9 * k
         for i, m in enumerate(voyants):
             v = jus * (1 if int(t * 24 + i) % 3 == 0 else 0.12)
@@ -698,7 +698,7 @@ def roue_action(R, n):
         k = int(t * 4) % 4
         u = t * 4 - int(t * 4)
         a = S.courbe(u, [(0.0, 0), (0.28, 1.07), (0.36, 0.97), (0.42, 1.0)])
-        roue_.rotation_euler.y = -(math.pi / 2) * (k + a - 1)
+        roue_.rotation_euler.y = (math.pi / 2) * (k + a - 1)      # le quartier k arrive en haut
         # à l'instant k, le quartier (k) est en haut
         for q, m in enumerate(fonds):
             haut = S.courbe(u, [(0.26, 0), (0.44, 1), (0.96, 1), (1.0, 0.3)]) if q == k else 0.0
@@ -753,6 +753,8 @@ def eau():
     g_ = tour(R, _verre('eprouvette'), [(0.032, 0.018), (0.034, 0.150), (0.037, 0.158)], 48, (xj, yj, z), fond=False, angle=70)
     g_.visible_shadow = False
     tore(R, orpoli(), 0.037, 0.0036, (xj, yj, z + 0.158), seg=48)
+    for i in range(6):
+        tore(R, orpoli(), 0.0338, 0.0006 if i % 2 else 0.0011, (xj, yj, z + 0.040 + i * 0.019), seg=48, cotes=5)
     colonne = tour(R, mat('eau_colonne', (0.10, 0.55, 0.75), 0.03, 0.0, 0.14, (0.01, 0.20, 0.38), Transmission_Weight=0.95, IOR=1.15),
                    [(0.029, 0.0), (0.029, 1.0), (0.001, 1.0)], 48, (xj, yj, z + 0.020))
     colonne.visible_shadow = False

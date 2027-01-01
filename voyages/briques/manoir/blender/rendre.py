@@ -1,6 +1,6 @@
 """Rendus du hall. Par le lanceur bl.sh :
   rendre.py hall <entree|galerie|pied> [--brouillon]      fichiers du contrat (panorama, parts)
-  rendre.py --apercu <vue> [--argile] [--l=640] [--e=32] [--t=55] [--rebatir] [--sortie=f.png] [--az= --el= --pos=x,y,z --fov=]
+  rendre.py hall --apercu=<vue,vue> [--argile] [--l=640] [--e=32] [--t=55] [--rebatir] [--sortie=f.png] [--az= --el= --pos=x,y,z --fov=]
 La scène bâtie est gardée en .blend dans le dossier de travail (MANOIR_TRAVAIL), jamais au dépôt."""
 import sys, os, math, time, json, tempfile
 ICI = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, ICI)
@@ -47,7 +47,7 @@ def passes(s, f):
 if 'apercu' in opt:             # une ou plusieurs vues (a,b) ; --sortie=…/ap-%s.exr
     s = scene('argile' in opt, 'rebatir' in opt); l = int(opt.get('l', 640)); cycles(s, l, int(l * float(opt.get('q', .5625))), int(opt.get('e', 32)), float(opt.get('t', 55)), .04)
     if 'nu' not in opt: flammes_apercu(s)
-    for v in pos[0].split(','):
+    for v in (pos[0] if opt['apercu'] == '1' else opt['apercu']).split(','):
         c = hall.camera(v, False, float(opt.get('fov', 2 * hall.VUES[v]['champ'])), *[([float(x) for x in opt[k].split(',')] if k == 'pos' else float(opt[k])) if k in opt else None for k in ('pos', 'az', 'el')]); c.data.clip_start = float(opt.get('clip', .02))
         f = opt.get('sortie', f'{T}/ap-%s.exr').replace('%s', v); passes(s, f); dit('rendu…'); bpy.ops.render.render(write_still=True); dit('écrit', f)
 

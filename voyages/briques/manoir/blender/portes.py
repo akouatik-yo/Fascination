@@ -680,11 +680,11 @@ class Porte:
                      0, 'fond')
         pan['lueur'] = 1
         uv = pan.data.uv_layers.new(name='uv')
-        lx, lz = self.w, self.h                       # toute la largeur : sinon l'image se répète sur les côtés
+        lx, lz = getattr(self, 'large', x1 - x0), self.h     # `large` : largeur que le monde doit couvrir
         cote = max(lx, lz * 0.667)
         for boucle in pan.data.loops:
             co = pan.data.vertices[boucle.vertex_index].co
-            uv.data[boucle.index].uv = (0.5 + co.x / 1.02 / cote, co.z / (cote * 1.5))
+            uv.data[boucle.index].uv = (0.5 + (co.x / 1.02 - (x0 + x1) / 2) / cote, co.z / (cote * 1.5))
         # poussières en suspension dans la clarté
         g = random.Random(11)
         pous = lumiere(self.R.name + '_poussiere', tuple(0.4 + 0.6 * v for v in c), (0.0, 3.0))

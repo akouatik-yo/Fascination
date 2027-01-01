@@ -92,6 +92,7 @@ def porte_coffre(ouverture=0.0, graine=12):
     c = cercle(r, cz, 120)
     Pt = Porte('porte-coffre', c, (1.0, 0.56, 0.12), graine)
     Pt.pieds = (-0.70, 0.70)
+    Pt.large = Pt.w
     Pt.R['vue'] = 4.15
     acier = martele('acier_bleui', (0.085, 0.13, 0.20), 0.30, 46, 0.08)
     acier2 = lisse('acier_poli', (0.42, 0.46, 0.52), 0.24, 1.0)
@@ -366,6 +367,7 @@ def porte_terrier(ouverture=0.0, graine=14):
     c = cercle(r, cz, 90)
     Pt = Porte('porte-terrier', c, (1.0, 0.62, 0.14), graine)
     Pt.pieds = (-0.38, 0.38)
+    Pt.large = Pt.w
     Pt.R['vue'] = 3.75
     g = Pt.g
     bois = peinture('bois_miel', (0.55, 0.27, 0.075), 0.36, vernis=0.4)
@@ -683,6 +685,7 @@ def porte_hublot(ouverture=0.0, graine=16):
     c = cercle(r, cz, 110)
     Pt = Porte('porte-hublot', c, (0.04, 0.55, 0.80), graine)
     Pt.pieds = (-0.62, 0.62)
+    Pt.large = Pt.w
     Pt.R['vue'] = 4.05
     g = Pt.g
     cuivre = martele('cuivre_hublot', (0.55, 0.17, 0.055), 0.34, 38, 0.2)

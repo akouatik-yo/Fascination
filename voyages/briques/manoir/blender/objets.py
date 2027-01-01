@@ -563,7 +563,7 @@ def lampe(graine=4, energie=14.0):
     z0, z1 = 0.405, 0.665
     nplis, seg, nn = 30, 240, 18
     v, f, col = [], [], []
-    bas = Vector((1.0, 0.235, 0.006))
+    bas = Vector((1.0, 0.29, 0.007))
     haut = Vector((0.36, 0.075, 0.004))
     for j in range(nn + 1):
         u = j / nn

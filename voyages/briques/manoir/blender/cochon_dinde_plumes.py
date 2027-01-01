@@ -98,7 +98,7 @@ def plume(forme, L, W, nb=46, seg=4, courbe=.0, voute=.22, lache=.0, graine=0, r
 
 # type -> (fabrique, matière) ; plusieurs exemplaires de chaque pour que rien ne se répète
 TYPES = {
-    'plumule': [dict(forme='plumule', L=.066, W=.0210, nb=58, seg=6, courbe=.012, lache=.62, graine=i, fentes=4, rachis=.00035) for i in range(4)],
+    'plumule': [dict(forme='plumule', L=.066, W=.0210, nb=84, seg=6, courbe=.014, lache=.55, graine=i, fentes=4, rachis=.00035) for i in range(4)],
     'passage': [dict(forme='couverture', L=.060, W=.0190, nb=44, seg=4, courbe=.007, lache=.28, graine=10 + i, fentes=3, rachis=.0007) for i in range(4)],
     'couverture': [dict(forme='ecaille', L=.082, W=.0265, nb=64, seg=4, courbe=.009, lache=.05, graine=20 + i, fentes=2, rachis=.0009) for i in range(5)],
     'culotte': [dict(forme='couverture', L=.052, W=.0170, nb=38, seg=4, courbe=.004, lache=.35, graine=30 + i, fentes=2, rachis=.0006) for i in range(3)],
@@ -154,19 +154,19 @@ def rangs(graine=4):
             FL.append(flot + A(g.normal(0, .12), 0, -.75 * abs(math.sin(th[i])) ** 1.5 * (.55 + .45 * (lam < .6))))
     ar = A(0, 1, 0)
     dg = math.radians
-    # collerette rose
-    for k, (o, psi, th, e) in enumerate((((0, -.196, .548), 46, 100, .74), ((0, -.180, .530), 43, 112, .86), ((0, -.164, .512), 40, 120, .96),
-                                         ((0, -.148, .495), 35, 122, 1.02), ((0, -.134, .476), 29, 118, 1.06), ((0, -.120, .458), 22, 112, 1.06),
-                                         ((0, -.108, .442), 15, 106, 1.04))):
+    # collerette rose : les rangs avancent régulièrement au sommet du dos comme sur l'épaule
+    for k, (o, psi, th, e) in enumerate((((0, -.225, .530), 30, 104, .78), ((0, -.199, .515), 27, 114, .90), ((0, -.173, .498), 24, 120, 1.0),
+                                         ((0, -.146, .480), 20, 120, 1.05), ((0, -.120, .462), 16, 116, 1.08), ((0, -.093, .447), 12, 110, 1.08),
+                                         ((0, -.068, .438), 8, 106, 1.04))):
         rang(o, dg(psi), 0, .0165, dg(th), 'plumule', e, .0 + .02 * k, 17, k % 2, ar + A(0, 0, -.25), .25)
     # passage : rose cerné de bronze
-    for k, (y, psi, th, te) in enumerate(((-.094, 9, 101, .22), (-.078, 5, 98, .42), (-.061, 2, 96, .62))):
-        rang((0, y, .43), dg(psi), 0, .0190, dg(th), 'passage', 1.05, te, 12, k % 2, ar, .15)
+    for k, (y, psi, th, te) in enumerate(((-.046, 5, 103, .20), (-.027, 3, 101, .40), (-.007, 1, 99, .62))):
+        rang((0, y, .43), dg(psi), 0, .0190, dg(th), 'passage', 1.08, te, 12, k % 2, ar, .15)
     # manteau
-    y = -.042
+    y = .014
     k = 0
     while y < .150:
-        u = (y + .042) / .19
+        u = (y - .014) / .136
         rang((0, y, .425), 0, 0, .0245, dg(97 + 32 * u), 'couverture', .92 + .20 * u, .84 + .25 * u, 10, k % 2, ar, .1)
         y += .0285 + .004 * u
         k += 1
@@ -383,7 +383,9 @@ def duvet(P, Q, plumage, nombre=70000, graine=1, pts=5):
     nc = unit(N[Q].mean(1))
     dedans = or_ & ((nc @ (C.RT @ A(0, -1, 0))) > .25)
     dens[dedans] *= .35
-    dens *= 1 - plumage.couvert(c)
+    co, te = plumage.couvert(c, True)
+    col_ = co * (1 - lis(.10, .22, te))                                    # bourre de duvet entre les plumes roses
+    dens *= np.maximum(1 - co, 1.1 * col_)
     dens *= lis(.040, .050, c[:, 2])
     p = a * dens
     i = g.choice(len(Q), nombre, p=p / p.sum())
@@ -402,18 +404,23 @@ def duvet(P, Q, plumage, nombre=70000, graine=1, pts=5):
     Lt = .0100 + .0190 * joue + .007 * lis(.05, -.06, f) - .0062 * lis(.06, .15, f)
     Lt = np.where(or_[i], np.where(dedans[i], .0075, .0125), Lt)
     L = np.where(t, Lt, L) * g.uniform(.55, 1.25, nombre)
+    bourre = col_[i]
+    L = L * (1 - bourre) + .034 * bourre * g.uniform(.6, 1.2, nombre)
     # sens
     dt = np.stack([np.sign(H[:, 0]) * (.35 + .5 * lis(.0, .1, ax)), np.full(nombre, 1.), -.55 + 0 * z], -1)
     o = np.stack([np.sign(H[:, 0]) * .70, np.full(nombre, .25), np.full(nombre, .68)], -1)
     dt = np.where(or_[i][:, None], o, dt) @ C.RT.T
     dc = np.stack([.25 * np.sign(R[:, 0]), np.full(nombre, .55), np.full(nombre, -.80)], -1)
+    dc = dc + bourre[:, None] * A(0, .9, .35)
     d = np.where(t[:, None], dt, dc) + g.normal(0, .24, (nombre, 3))
     # épis : le poil tourne doucement d'un endroit à l'autre
     k = np.sin(R * A(61, 47, 53) @ A(1, 1, 1))[:, None]
     d = d + np.cross(n, d) * k * .35
     d = unit(d - n * (d * n).sum(1)[:, None])
-    lev = g.uniform(.35, .85, nombre) + .20 * or_[i]
-    return dict(R=R, n=n, d=d, L=L.astype(F), lev=lev.astype(F), pts=pts, h=g.random(nombre).astype(F), t=t)
+    lev = g.uniform(.35, .85, nombre) + .20 * or_[i] + .35 * bourre
+    # couleur : joues et oreilles rosies, museau plus chaud, crinière de paille
+    rose = np.clip(.85 * joue * t + .55 * or_[i] + .45 * lis(.06, .15, f) * t + .55 * bourre + .15, 0, 1)
+    return dict(rose=rose.astype(F), R=R, n=n, d=d, L=L.astype(F), lev=lev.astype(F), pts=pts, h=g.random(nombre).astype(F), t=t)
 
 
 def duvet_pose(U, c):

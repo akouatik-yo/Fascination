@@ -146,6 +146,7 @@ def m_peau():
     nr = n.relief(rides, .45, .0030)
     nr = n.relief(n.borne(craq, 0, .12), .28, .0008, nr)
     nr = n.relief(pores, .55, .0009, nr)
+    nr = n.relief(n.math('MULTIPLY', n.voro(o, 230), hum), .9, .0035, nr)
     rug = n.borne(n.bruit(o, 60, 3), .3, .7, .40, .56)
     n.pose(Base_Color=col, Normal=nr, Roughness=n.math('SUBTRACT', rug, n.math('MULTIPLY', hum, .24)),
            Subsurface_Weight=.34, Subsurface_Scale=.0075, Subsurface_Radius=(1., .30, .18), IOR=1.42,
@@ -187,7 +188,7 @@ def m_corne():
     n.l(o, z.inputs[0])
     col = n.rampe(f, ((.3, (.055, .030, .020)), (.55, (.15, .088, .058)), (.75, (.27, .18, .12))))
     col = n.mix(n.borne(z.outputs[2], .012, .060, 0, .55), col, (.34, .17, .12))
-    n.pose(Base_Color=col, Roughness=.34, Coat_Weight=.35, Coat_Roughness=.18, Normal=n.relief(f, .25, .0015))
+    n.pose(Base_Color=col, Roughness=.50, Coat_Weight=.10, Coat_Roughness=.3, Normal=n.relief(f, .35, .0015))
     return n.m
 
 
@@ -253,10 +254,11 @@ def m_plume(sorte):
         n.l(n.math('MULTIPLY', uv.outputs[0], 7.), v.inputs[0])
         n.l(n.math('MULTIPLY', y, 95. if sorte == 'rectrice' else 70.), v.inputs[1])
         n.l(n.math('MULTIPLY', al, 60.), v.inputs[2])
-        verm = n.borne(n.bruit(v.outputs[0], .55, 3, .6, .5), .44, .56)
+        ond = n.math('ADD', n.math('MULTIPLY', y, 150. if sorte == 'rectrice' else 105.), n.math('ADD', n.math('MULTIPLY', n.bruit(v.outputs[0], .45, 3, .6, .4), 9.), n.math('MULTIPLY', x, -2.)))
+        verm = n.borne(n.math('SINE', ond), -.35, .35)
         larges = n.borne(n.math('SINE', n.math('ADD', n.math('MULTIPLY', y, 46. if sorte == 'rectrice' else 34.), n.math('MULTIPLY', x, -1.2))), -.5, .6)
         rouille = n.mix(x, (.36, .100, .028), (.46, .155, .048))
-        f = n.math('MULTIPLY', verm, n.borne(larges, 0, 1, .25, 1.0))
+        f = n.math('MULTIPLY', verm, n.borne(larges, 0, 1, .45, 1.0))
         col = n.mix(f, (.040, .019, .011), rouille)
         col = n.mix(n.borne(y, .10, .40, .75, 0), col, (.030, .017, .012))
         cu = n.math('MULTIPLY', n.borne(yb, .20, .50), n.borne(yb, .80, .82, 1, 0))
@@ -271,7 +273,7 @@ def m_plume(sorte):
     n.l(grain, g.inputs['Scale'])
     col = n.mix(rach, g.outputs[0], quill)
     n.pose(Base_Color=col, Metallic=n.math('MULTIPLY', metal, n.math('SUBTRACT', 1, rach)) if not isinstance(metal, float) else metal,
-           Roughness=rug, Specular_IOR_Level=.28, Sheen_Weight=.06, Sheen_Roughness=.35)
+           Roughness=rug, Specular_IOR_Level=.10 if sorte in ('rectrice', 'suscaudale') else .25)
     tr = n.n('BsdfTranslucent')
     n.l(col, tr.inputs[0])
     mx = n.n('MixShader')
@@ -288,7 +290,8 @@ def m_poil():
     h = n.n('BsdfHairPrincipled')
     h.parametrization = 'COLOR'
     i = n.n('HairInfo')
-    col = n.mix(i.outputs['Random'], (.84, .55, .42), (.95, .80, .66))
+    col = n.mix(i.outputs['Random'], (.82, .56, .40), (.95, .80, .64))
+    col = n.mix(n.math('MULTIPLY', n.attr('rose'), .85), col, (.90, .42, .34))
     n.l(col, h.inputs['Color'])
     for k, v in (('Roughness', .34), ('Radial Roughness', .42)):
         h.inputs[k].default_value = v
@@ -382,7 +385,7 @@ def couleurs_peau(P, pl):
     H = C.vers_tete(P)
     x, f, z = np.abs(H[:, 0]), -H[:, 1], H[:, 2]
     X = np.stack([x, H[:, 1], z], -1)
-    c = np.tile(A(.70, .300, .235), (len(P), 1))
+    c = np.tile(A(.68, .270, .205), (len(P), 1))
 
     def vers(c, w, t):
         return c + (A(*t) - c) * np.clip(w, 0, 1)[:, None]
@@ -419,7 +422,7 @@ def couleurs_peau(P, pl):
     c = vers(c, .92 * co * lis(.15, .5, te), (.095, .042, .026))
     c = vers(c, .7 * co * (1 - lis(.15, .5, te)), (.60, .215, .175))
     tach = lis(.06, .12, f) * (1 - lis(.17, .18, f)) * lis(-.03, .01, z) + .8 * joue + .25 * (P[:, 2] > .3) * (1 - tete)
-    hum = groin * .9 + .8 * inter + .25 * lis(.046, .036, oe)
+    hum = groin * .55 + .8 * inter + .25 * lis(.046, .036, oe)
     return c.astype(F), hum.astype(F), np.clip(tach, 0, 1).astype(F)
 
 
@@ -485,7 +488,7 @@ class Bete:
             o.parent = R
             te, h = self.pl.couleur[i]
             # zone verte : haut du dos ; cuivre en descendant
-            zone = math.exp(-((base[i][1] - .05) / .11) ** 2) * float(lis(.50, .62, base[i][2])) if i < len(base) else (.35 if t == 'aile' else .1)
+            zone = math.exp(-((base[i][1] - .05) / .11) ** 2) * float(lis(.50, .62, base[i][2])) * .80 if i < len(base) else (.02 if t == 'aile' else .05)
             o.color = (float(te), zone, float(h), 1)
             self.plumes.append(o)
         self.nb_tri = sum(2 * len(o.data.polygons) for o in R.children_recursive if o.type == 'MESH')
@@ -503,6 +506,7 @@ class Bete:
             ra = .00019 * (1 - .85 * t ** 1.5)[None] * (.75 + .5 * self.duvet['h'])[:, None]
             a = h.attributes.get('radius') or h.attributes.new('radius', 'FLOAT', 'POINT')
             a.data.foreach_set('value', ra.astype(F).ravel())
+            h.attributes.new('rose', 'FLOAT', 'CURVE').data.foreach_set('value', self.duvet['rose'])
         print('bête construite', round(time.time() - t0, 1), 's ;', len(self.plumes), 'plumes ;', self.nb_tri, 'triangles', flush=True)
         self.appliquer()
 
@@ -852,7 +856,8 @@ def main(argv):
     nom = opt.get('nom', '')
     vues = (opt.get('vues') or opt.get('vue') or 'portrait').split(',')
     cloche = 'cloche' in vues or 'cloche' in opt
-    studio(s, sol=-vitrine(B) if cloche else 0.)
+    plinthe = vitrine(B) if cloche else 0.
+    sol = studio(s, sol=-plinthe)
     if 'blend' in opt:
         print('actions :', poser_actions(B))
         bpy.ops.wm.save_as_mainfile(filepath=os.path.abspath(opt['blend']))
@@ -876,6 +881,10 @@ def main(argv):
     c.update(eval('dict(' + opt.get('ctrl', '') + ')'))
     B.appliquer(**c)
     for v in vues:
+        if cloche:                                    # la vitrine ne sert qu'à la vue « cloche »
+            for o in bpy.data.objects['vitrine'].children_recursive:
+                o.hide_render = v != 'cloche'
+            sol.location.z = -plinthe if v == 'cloche' else -.001
         camera(s, v, B)
         rendre(s, os.path.join(ou, nom + v + '.png'))
 

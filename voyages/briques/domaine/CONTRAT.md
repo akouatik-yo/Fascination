@@ -19,7 +19,9 @@ La voûte du hall (24,2 m) traverse les combles comme un tambour octogonal de 10
 Galeries du hall à 4,2 / 8,4 / 12,6 / 16,8 / 21. Aux galeries 1 et 2, deux portes étranges : à l'envers (est, 4,2 m) et triangulaire (sud-est, 8,4 m).
 
 ## 3. L'île (centres, en mètres)
-manoir 0,0 · jardins 30,110 · jetée 240,157 · lagon (ponton) 172,52 · dunes 120,−102 · marais 205,−77 · bois −80,−110. Environ 500 m de large, forme de la planche de l'île : bord ouest en falaises, ouverte à l'est sur le lagon. L'entrée (porche, x 0, y 18) regarde le sud, vers les jardins. Les fenêtres nord de la bibliothèque et sud du salon doivent voir la mer VIDE : le bois se tient au nord-ouest, les jardins au sud-est.
+Un arc net entre deux cercles : contour extérieur de centre (150 ; 10), rayon 235, creusé par le lagon, centre (250 ; 15), rayon 180 ; pointes vers (305 ; 186) et (322 ; −150).
+manoir 0,0 · jardins en terrasses 40,105 · bois 0,−115 (creux à −26 au pied de la falaise nord ; la souche voisine la champignonnière) · dunes 165,−165 · marais 255,−180 (pointe nord) · lagon (ponton) 190,30 · jetée 270→346, 200 (pointe sud, vers l'est), phare 354,195.
+Falaises à l'ouest et au nord du plateau ; l'entrée (porche, x 0, y 18) regarde le sud. Le reste du contour est bas (−27) : aux fenêtres du bas de la bibliothèque (nord) et du salon (sud), des parapets au bord des falaises ne laissent voir que la mer. Les vues hautes de la bibliothèque (coursive, galerie) voient l'île au loin. Coupole de l'observatoire sur un tambour, sommet vers 43 m.
 
 ## 4. Fichiers
 | fichier | rôle | qui |

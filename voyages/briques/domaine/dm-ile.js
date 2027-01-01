@@ -55,8 +55,8 @@
   const PARVIS = [[-4, 18], [44, 18], [44, 31], [-4, 31]];
   const QUAI = [[270, 198.5], [346, 193], [347, 199], [271, 205]];
   const PONTON = DM.octogone(190, 30, 9), PLANCHE = DM.rect(70, 28.5, 34, 3), AFFUT = DM.rect(247, -182, 9, 7);
-  const PHARE = DM.cercle(354, 195, 9, 12), HANGAR = DM.rect(287, 205, 26, 16);
-  const PLANCHERS = [[0, PARVIS], [-28, QUAI], [-28, PHARE], [-28, HANGAR], [-29, PONTON], [-28, PLANCHE], [-28, AFFUT]];
+  const PHARE = DM.cercle(354, 195, 9, 12), HANGAR = DM.rect(287, 205, 26, 16), CALE = [[312, 186], [336, 186], [336, 195], [312, 197]];
+  const PLANCHERS = [[0, PARVIS], [-28, QUAI], [-28, PHARE], [-28, HANGAR], [-28, CALE], [-29, PONTON], [-28, PLANCHE], [-28, AFFUT]];
   const sol = DM.sol = (x, y) => { let h = DM.hauteur(x, y); for (const [z, p] of PLANCHERS) if (z > h && dedans(p, x, y)) h = z; return h; };
 
   /* ---------- outils ---------- */
@@ -196,23 +196,24 @@
       plancher(V, -28, HANGAR, 1, { mat: 'sol' }); for (const x of [289, 300, 311]) for (const y of [207, 219]) V.boite(x, y, -34, .6, .6, 5, { mat: 'sombre' });
       V.boite(296, 215.5, -28, 15, 8, 4, { mat: 'bois' }); V.toit(296, 215.5, -24, 16, 9, 3);
       V.boite(300, 209, -28, 18, 2.6, .8, { mat: 'sombre' }); V.boite(300, 209, -27.3, 17, 1.8, .15, { mat: 'eau', aretes: false });
-      /* cale et sous-marin rond */
-      V.boule(326, 205, -29.4, 2, { mat: 'or' }); V.rond(326, 205, -28, .8, 1.1, { mat: 'sombre' });
-      barque(V, 338, 203, -4); barque(V, 318, 190.5, -4);
-      V.personne(331, 196, -28);
+      /* la cale, au nord, et son sous-marin rond */
+      plancher(V, -28, CALE, .4, { mat: 'bois' }); for (const x of [314, 324, 334]) V.boite(x, 188, -34, .5, .5, 5.7, { mat: 'sombre' });
+      V.boule(318, 183.5, -29.4, 2, { mat: 'or' }); V.rond(318, 183.5, -28, .8, 1.1, { mat: 'sombre' });
+      barque(V, 338, 203, -4); barque(V, 340, 188, -4);
+      V.personne(335, 198.5, -28);
     },
     vues: [
       vue('arrivee', 'Au bout de la jetée', [343, 196.2], [30, 60, -20], 28, 3),
       vue('quai', 'Le quai', [320, 198.5], [272, 202, -27], 45),
       vue('hangar', 'Le hangar à bateaux', [309, 200], [295, 214, -26.5], 45, 3),
-      vue('cale', 'La cale du sous-marin', [318, 197.5], [327, 205, -28.6], 45, 2.2),
+      vue('cale', 'La cale du sous-marin', [330, 195], [318, 184, -28.6], 45, 2.2),
       vue('phare', 'Au pied du phare', [336, 196.5], [355, 194, -20], 45),
     ],
     passages: [
       pas('jardins/bas', 'Vers les jardins', 281, 201, ['arrivee', 'quai', 'hangar']),
-      pas('caves', 'Le tunnel de verre', 312, 199, ['cale', 'quai', 'phare'], true),
+      pas('caves', 'Le tunnel de verre', 314, 196, ['cale', 'quai', 'phare'], true),
     ],
-    modules: [mod('phare', 349, 196, [336, 196.5], 2), mod('eau', 301, 206.5, [309, 200], 1.6), mod('abysses', 324, 199.5, [318, 197.5], 1.6)],
+    modules: [mod('phare', 332.5, 192, [343, 196.2], 1.6), mod('eau', 320, 193.6, [343, 196.2], 1.4), mod('abysses', 320, 189, [343, 196.2], 1.6)],
   });
 
   /* ---------- le lagon ---------- */
@@ -226,7 +227,7 @@
       V.boite(185, 34, -29, 2, 1.4, 1, { mat: 'sombre' });
       barque(V, 107, 33, 20); barque(V, 179.5, 30, 90);
       V.rond(112, 6, -31.3, 2.2, .2, { mat: 'verre' }); /* la trappe de verre, au fond */
-      V.personne(73, 29, -28); V.personne(187, 26, -29);
+      V.personne(96, 29.2, -28); V.personne(187, 26, -29);
     },
     vues: [
       vue('rive', 'La rive', [66, 27], [190, 30, -28], 45, 2.2),
@@ -251,17 +252,17 @@
       V.personne(156, -157, sol(156, -157));
     },
     vues: [
-      vue('plage', 'Le bord des dunes', [136, -146], [172, -172, -24], 45, 2),
+      vue('plage', 'Le bord des dunes', [149, -145], [170, -170, -24], 45, 2),
       vue('fauteuils', 'Les fauteuils enfouis', [173, -149], [166, -168, -24], 45, 2),
       vue('crete', 'La crête', [180, -176], [40, -40, -10], 45, 2),
     ],
     passages: [
       pas('bois/greve', 'Le sentier du bois', 128, -150, ['plage']),
       pas('marais/affut', 'Vers le marais', 190, -163, ['fauteuils', 'crete']),
-      pas('lagon/rive', 'La côte, vers le lagon', 143, -143, ['plage']),
+      pas('lagon/rive', 'La côte, vers le lagon', 141, -143, ['plage']),
       pas('chambre-hiver', 'L’armoire', 159, -172, ['fauteuils', 'crete'], true),
     ],
-    modules: [mod('sable', 157, -164, [173, -149], 1.6)],
+    modules: [mod('sable', 160, -158.5, [149, -145], 1.6)],
   });
 
   /* ---------- le marais ---------- */
@@ -297,11 +298,11 @@
       /* le chêne sur sa fourmilière */
       V.rond(0, -115, s, 5, 2, { r2: 2.4, mat: 'sable', cotes: 12 }); V.rond(0, -115, s + 1.6, 1.9, 5, { r2: 1.2, mat: 'sombre', cotes: 9 });
       for (const [dx, dy, h, rr] of [[0, 0, 7.5, 4.5], [-4, 1, 6, 3], [4, -1, 6.4, 3.2], [1, 3, 6.8, 2.8]]) boule(V, dx, -115 + dy, s + h, rr, 'ombre');
-      for (const [x, y] of [[-24, -121], [-21, -128], [-29, -127]]) { V.dome(x, y, s, 2, { mat: 'sombre' }); boule(V, x + 2, y + 1, s + .6, .6, 'rose'); }
-      for (let i = 0; i < 40; i++) V.boite(23 + (hasard() - .5) * 15, -132 + (hasard() - .5) * 13, s + .5 + hasard() * 3, .2, .2, .2, { mat: 'or', aretes: false });
+      for (const [x, y] of [[-3, -94], [0, -101], [-8, -100]]) { V.dome(x, y, s, 2, { mat: 'sombre' }); boule(V, x + 2, y + 1, s + .6, .6, 'rose'); }
+      for (let i = 0; i < 40; i++) V.boite(19 + (hasard() - .5) * 11, -113 + (hasard() - .5) * 10, s + .5 + hasard() * 3, .2, .2, .2, { mat: 'or', aretes: false });
       V.rond(23, -50, s, 1.5, 1.2, { mat: 'bois', cotes: 9 }); /* la souche, sous la champignonnière */
       /* les arbres : loin du chêne, des clairières et des vues */
-      const libre = [[0, -115, 10], [-25, -125, 9], [23, -132, 10], [23, -50, 6], [36, -76, 7], [12, -100, 6], [-10, -111, 6], [10, -119, 5], [31, -62, 8], [31, -86, 6]];
+      const libre = [[0, -115, 10], [-3, -98, 10], [19, -113, 9], [23, -50, 6], [22, -84, 7], [13, -93, 8], [8, -101, 7], [13, -103, 6], [8, -90, 7], [31, -62, 8], [31, -82, 7]];
       let n = 0; for (let i = 0; i < 500 && n < 70; i++) {
         const x = -54 + hasard() * 104, y = -152 + hasard() * 96; if (!dedans(BOIS, x, y) || libre.some(([a, b, rr]) => Math.hypot(x - a, y - b) < rr)) continue;
         n++; const e = 4 + hasard() * 3.5, h = DM.hauteur(x, y); V.rond(x, y, h, e * .04 + .08, e * .45, { mat: 'sombre', cotes: 7, aretes: false }); boule(V, x, y, h + e * .66, e * .34, 'ombre');
@@ -309,19 +310,19 @@
       V.personne(9, -105, s);
     },
     vues: [
-      vue('lisiere', 'La lisière', [37, -74], [0, -115, -21], 45),
-      vue('chene', 'Le grand chêne', [13, -100], [-1, -116, -21], 45, 2.4),
-      vue('terriers', 'Les terriers', [-11, -112], [-26, -126, -25], 45, 2.2),
-      vue('clairiere', 'La clairière', [10, -119], [24, -133, -24], 45),
+      vue('lisiere', 'La lisière', [22, -84], [2, -108, -24], 45),
+      vue('chene', 'Le grand chêne', [13, -103], [-1, -116, -21], 45, 2.4),
+      vue('terriers', 'Les terriers', [8, -90], [-6, -98, -25], 45, 2.2),
+      vue('clairiere', 'La clairière', [13, -100], [21, -115, -24], 45),
       vue('greve', 'Au pied de la falaise', [33, -64], [20, -46, -24], 48, 2.5),
     ],
     passages: [
       pas('jardins/parvis', 'Le sentier en lacets', 42, -60, ['lisiere', 'greve']),
-      pas('dunes/plage', 'Vers les dunes', 40, -88, ['lisiere', 'terriers']),
-      pas('marais/roseaux', 'Vers le marais', 38, -94, ['lisiere', 'clairiere']),
+      pas('dunes/plage', 'Vers les dunes', 31, -80, ['lisiere', 'terriers']),
+      pas('marais/roseaux', 'Vers le marais', 32, -87, ['lisiere', 'clairiere']),
       pas('caves', 'La souche creuse', 23, -52.5, ['greve', 'chene'], true),
     ],
-    modules: [mod('fourmiliere', 3.5, -110, [13, -100], 1.6), mod('refuge', -22, -120, [-11, -112], 1.6), mod('lucioles', 22, -130, [10, -119], 1.6)],
+    modules: [mod('fourmiliere', 4.5, -108.5, [22, -84], 1.6), mod('refuge', 3.5, -97.5, [22, -84], 1.6), mod('lucioles', 17.5, -108, [22, -84], 1.6)],
   });
 
   /* ---------- les jardins et le labyrinthe ---------- */
@@ -342,7 +343,7 @@
       V.rond(cx, cy, -13, 2, .6, { mat: 'pierre' }); V.boule(cx, cy, -11, .7, { mat: 'or' });
       /* ifs, le rucher, le puits */
       for (const [x, y] of [[13, 74], [38, 55], [25, 84], [65, 84], [25, 128], [65, 128], [42, 153]]) V.rond(x, y, DM.hauteur(x, y), 1.1, 4.5, { r2: 0, cotes: 8, mat: 'feuille' });
-      for (let i = 0; i < 4; i++) { const x = 56 + i * 4.2; V.boite(x, 150, -20, 1.4, 1.2, 1.3, { mat: 'or' }); V.toit(x, 150, -18.7, 1.8, 1.6, .6); }
+      for (let i = 0; i < 4; i++) { const y = 60 + i * 3.4; V.boite(12.6, y, -8, 1.2, 1.4, 1.3, { mat: 'or' }); V.toit(12.6, y, -6.7, 1.6, 1.8, .6, { ns: true }); }
       V.rond(40, 24, 0, 1.4, 1.1, { mat: 'pierre', cotes: 12, ouvert: true }); for (const x of [38.8, 41.2]) V.boite(x, 24, 0, .2, .2, 2.6, { mat: 'bois' }); V.toit(40, 24, 2.6, 3.4, 2.4, 1);
       for (const [x, y] of [[-7, 25]]) V.arbre(x, y, 0, 4);
       V.personne(2, 24, 0); V.personne(16.5, 68.5, -8);
@@ -351,17 +352,17 @@
       vue('grille', 'La grille', [21, 74], [3, 24, 2], 42),
       vue('parvis', 'Le parvis', [22, 30], [-6, 13, 9], 52),
       vue('labyrinthe', 'Au bord du labyrinthe', [25, 83], [45, 108, -13], 50, 7),
-      vue('rucher', 'Le rucher', [52, 140], [63, 150, -19.5], 48, 2.5),
+      vue('rucher', 'Le rucher', [20.5, 72], [12.5, 63, -7.2], 48, 2.2),
       vue('bas', 'Les terrasses du bas', [44, 153], [6, 20, 6], 45, 2.5),
       vue('puits', 'Le puits', [33, 28], [41, 23, .8], 45),
     ],
     passages: [
-      pas('hall/seuil', 'Entrer dans le manoir', 0, 19, ['parvis', 'grille']),
-      pas('jetee/quai', 'Vers la jetée', 70, 149, ['bas', 'rucher']),
+      pas('hall/seuil', 'Entrer dans le manoir', 0, 19, ['parvis', 'grille', 'rucher']),
+      pas('jetee/quai', 'Vers la jetée', 70, 149, ['bas', 'labyrinthe']),
       pas('lagon/rive', 'Vers le lagon', 47, 139, ['rucher', 'bas', 'labyrinthe']),
       pas('bois/lisiere', 'Le sentier en lacets, vers le bois', 14, 28, ['parvis', 'puits', 'grille']),
       pas('caves', 'Le puits', 38, 25.5, ['puits', 'parvis'], true),
     ],
-    modules: [mod('arachnofolies', 24, 69, [21, 74], 1.6), mod('ruche', 60, 147, [52, 140], 1.4)],
+    modules: [mod('arachnofolies', 22, 67.4, [21, 74], 1.2), mod('ruche', 16, 69.5, [21, 74], 1.2)],
   });
 })();

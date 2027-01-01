@@ -27,7 +27,7 @@ Source : `VUES`, `PLACES` (où l'on pose le pied) et `LIENS` (d'où l'on va où)
 | `volee` | -5.8, 0.8, 13.6 | 140°, -21° | 46° | marcher au milieu du vide |
 | `lustre` | 5.05, -4.85, 13.95 | 315°, +6° | 44° | doré sur bleu, la couronne du sablier |
 | `fenetre` | -4.1, -5.2, 14.1 | 254°, +5° | 47° | le calme, la mer vide, l'aurore ; jamais de lune ni d'autre île |
-| `oeil` | 0, -3.5, 20.3 | 0°, -74° | 50° | la plongée, le vertige pur |
+| `oeil` | 0, -2.8, 20.4 | 0°, -74° | 50° | la plongée, le vertige pur |
 Regard libre : ±34° d'azimut, −14° / +20° de hauteur autour de ce centre, lent et amorti (constante de temps d'environ 0,5 s, 25°/s au plus). Champ à l'écran : celui de la vue (`champ`).
 
 ## 4. Fichiers d'échange (dossier `scenes/hall/`, et `scenes/hall-reve/`)

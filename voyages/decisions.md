@@ -64,3 +64,4 @@ Heures de Paris. Décisions du 07 au 24/12/2026 : `archives/decisions-07-au-24-1
 | 01/01/2027 14:41 CET | Un COCHON-DINDE (croisement cochon et dinde) quelque part dans le manoir, le plus beau possible, par un agent Opus dédié. Proposition de l'atelier : « empaillé » sous cloche, en réalité vivant et qui retient son souffle. Hall, objets et sablier : « totalement bluffants », « béat », bravo aux agents. | commanditaire |
 | 01/01/2027 14:52 CET | Il s'absente une heure ou deux : ne lui livrer tests et images qu'à son retour, quand il le dira. | commanditaire |
 | 01/01/2027 18:08 CET | Manoir, hall : décors et modèles validés (« sublimes vraiment ») ; quatre points de vue ne suffisent pas, il en faut au moins dix dans cette pièce. | commanditaire |
+| 01/01/2027 18:16 CET | Manoir, hall : mesuré sur la tablette, 26 à 30 images par seconde (6 à 7 avant) ; « Je ne changerai absolument rien ». Définitifs à lancer avec les nouveaux points de vue. | commanditaire |

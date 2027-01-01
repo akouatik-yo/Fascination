@@ -70,7 +70,7 @@ def livre_rouge():
     _extrude(R, b2, fronton, 0.10, 'fronton', 0.012, (0, -0.02, H + 0.10))
     for s in (-1, 1):
         O._tube(R, or_, [(s * x, -0.08, H + 0.10 + z) for x, z in _spirale((0.20, 0.045), 0.045, 1.4, 1, 1.5, 24)], [0.011, 0.003], 40, 8)
-    O._sphere(R, _lueur('gemme', (1.0, 0.25, 0.02), 1.2, (0.3, 0.02, 0)), 0.035, (0, -0.075, H + 0.185), 10, 8, (1, 0.6, 1.2))
+    O._sphere(R, _m('gemme', (0.35, 0.01, 0.005), 0.05, 0.4, Coat_Weight=1.0, Emission_Color=(1.0, 0.12, 0.01, 1), Emission_Strength=0.25), 0.035, (0, -0.075, H + 0.185), 10, 8, (1, 0.6, 1.2))
     # la porte-bibliothèque, qui pivote sur son bord gauche
     P = _vide(R, (-L_ + 0.02, -0.02, 0))
     D = _vide(P, (L_ - 0.02, 0, 0))
@@ -110,8 +110,8 @@ def livre_rouge():
     yeux = _vide(R, (0.36, 0.22, 0.86))
     oe = _lueur('oeil_p', (0.15, 1.0, 0.55), 4)
     for x in (-0.035, 0.035):
-        O._sphere(yeux, oe, 0.022, (x, 0, 0), 14, 10, (1.1, 0.4, 0.75))
-        O._sphere(yeux, _m('pup_y', (0, 0, 0), 0.1), 0.008, (x, -0.012, 0), 8, 6, (0.5, 0.6, 1.6))
+        O._sphere(yeux, oe, 0.032, (x * 1.35, 0, 0), 14, 10, (1.1, 0.4, 0.75))
+        O._sphere(yeux, _m('pup_y', (0, 0, 0), 0.1), 0.012, (x * 1.35, -0.016, 0), 8, 6, (0.5, 0.6, 1.6))
     feu = _lampe(R, (0.15, 0.18, 0.7), 2.0, (1.0, 0.5, 0.1), 0.1)
     _D[R.name] = dict(P=P, liv=liv, eclats=eclats, yeux=yeux, feu=feu, place=place, z=rangs[2])
     return R
@@ -184,7 +184,7 @@ def astrolabe():
     O._anneau(R, or_, 0.05, 0.016, 0.014, C + Vector((0, 0, 0.57)), (math.pi / 2, 0, 0), 32)
     # l'étoile qu'il cherche
     S_ = _vide(R)
-    coeur = _lueur('etoile_c', (1.0, 0.60, 0.05), 3.0)
+    coeur = _lueur('etoile_c', (1.0, 0.45, 0.02), 1.6)
     bleu = _lueur('etoile_b', (0.10, 0.55, 1.0), 2.5)
     _etoile(S_, coeur, 0.085, 4, 0.016)
     e2 = _etoile(S_, bleu, 0.058, 4, 0.010)
@@ -246,6 +246,19 @@ def coquillages():
     R = O._racine('coquillages')
     g = random.Random(19)
     nacre = _m('nacre', (0.85, 0.55, 0.42), 0.18, 0.15, Coat_Weight=0.8)
+    nt = nacre.node_tree
+    tc = nt.nodes.new('ShaderNodeTexCoord')
+    br = nt.nodes.new('ShaderNodeTexNoise')
+    br.inputs['Scale'].default_value, br.inputs['Detail'].default_value, br.inputs['Distortion'].default_value = 5, 6, 1.4
+    nt.links.new(tc.outputs['Object'], br.inputs['Vector'])
+    rp = nt.nodes.new('ShaderNodeValToRGB')
+    el = rp.color_ramp.elements
+    for _ in range(3):
+        el.new(0.5)
+    for e, (pp, c) in zip(el, ((0.36, (0.48, 0.10, 0.045)), (0.45, (0.80, 0.34, 0.14)), (0.51, (0.85, 0.58, 0.36)), (0.57, (0.62, 0.20, 0.28)), (0.66, (0.22, 0.20, 0.48)))):
+        e.position, e.color = pp, (*c, 1)
+    nt.links.new(br.outputs['Fac'], rp.inputs['Fac'])
+    nt.links.new(rp.outputs['Color'], nt.nodes['Principled BSDF'].inputs['Base Color'])
     nacre.node_tree.nodes['Principled BSDF'].inputs['Thin Film Thickness'].default_value = 420
     interieur = _m('nacre_i', (0.85, 0.28, 0.30), 0.06, 0.25, Coat_Weight=1.0, Emission_Color=(1.0, 0.25, 0.30, 1), Emission_Strength=0.16)
     interieur.node_tree.nodes['Principled BSDF'].inputs['Thin Film Thickness'].default_value = 330
@@ -286,7 +299,7 @@ def coquillages():
         O._tube(S_, roux, [coque(0.15 + 0.80 * i / 120, v0, 0.003) for i in range(121)], [0.003, 0.012], 200, 7)
     for i in range(22):
         t = 0.28 + 0.68 * i / 22
-        O._tube(S_, roux, [coque(t, -0.25 + 0.5 * j / 10, 0.002) for j in range(11)], [0.002, 0.010 * t, 0.002], 16, 6)
+        O._tube(S_, roux, [coque(t, -0.36 + 0.72 * j / 12 , 0.003) for j in range(13)], [0.003, 0.024 * t, 0.003], 24, 8)
     # la mer qui déborde de l'ouverture
     bouche = S_.location + coque(1.0, 0.5) .lerp(coque(1.0, 0.0), 0.5)
     eau = _m('eau_c', (0.004, 0.22, 0.38), 0.05, 0, Transmission_Weight=0.65, IOR=1.33, Coat_Weight=0.6, Emission_Color=(0.0, 0.28, 0.48, 1), Emission_Strength=0.28)
@@ -296,10 +309,10 @@ def coquillages():
     def flot(a, b, t):
         flux = _cles(t, ((0.0, 0.25), (0.28, 1.0), (0.80, 1.0), (1.0, 0.25)))
         # a : de la bouche (0) à la flaque (1) ; b : en travers
-        x = B.x - 0.04 + 0.34 * flux * a ** 0.8 + 0.02 * math.sin(a * 9 - TAU * 3 * t)
+        x = B.x - 0.06 + 0.46 * flux * a ** 0.8 + 0.02 * math.sin(a * 9 - TAU * 3 * t)
         z = max(0.07, B.z - (B.z - 0.07) * (a * 1.25) ** 2)
-        larg = (0.07 + 0.22 * a ** 1.5) * (0.6 + 0.4 * flux)
-        y = B.y - 0.16 * a + (b - 0.5) * 2 * larg
+        larg = (0.10 + 0.30 * a ** 1.3) * (0.6 + 0.4 * flux)
+        y = B.y - 0.24 * a + (b - 0.5) * 2 * larg
         z += 0.020 * math.sin(b * 11 + a * 14 - TAU * 4 * t) * (0.3 + a) + 0.03 * math.sin(math.pi * b) * (1 - a)
         return Vector((x, y, z))
     nappe = _grille(R, eau, 48, 30, lambda a, b: flot(a, b, 0), nom='flot', epais=0.012)
@@ -409,6 +422,8 @@ def lettres():
         O._sphere(V, trait, 0.007, (0.125, -0.006, 0.022), 8, 6)
         oiseaux.append((V, ailes))
     plume = _grains(R, _lueur('poussiere_l', (1.0, 0.55, 0.08), 5), g, 60, 0.006, ((-0.3, 0.3), (-0.2, 0.05), (0.25, 0.4)))
+    for o in plume:
+        o['hors_cadre'] = True
     _D[R.name] = dict(pile=pile, N=N_, boucles=boucles, oiseaux=oiseaux, z1=z1, plume=plume)
     return R
 
@@ -420,10 +435,11 @@ def lettres_action(R, n):
     _anim(d['boucles'], n, lambda u: Vector((0.02 + 0.30 * defait(u), -0.10 * defait(u), z1 + 0.012 + 0.30 * math.sin(math.pi * defait(u)) - (z1 - 0.06) * defait(u))))
     _anim(d['boucles'], n, lambda u: Euler((0.3 * defait(u), 0.5 * defait(u), 2.2 * defait(u))), 'rotation_euler')
     _anim(d['N'], n, lambda u: Vector((1, 1, max(0.02, 1 - defait(u) * 1.4))), 'scale')
+    _taille(d['boucles'], n, lambda u: max(1e-3, 1.15 * (1 - 1.25 * defait(u))))
     for i, (V, ailes) in enumerate(d['oiseaux']):
         dep = 0.16 + i * 0.065
         t = lambda u, dep=dep: max(0.0, min(1.0, (u - dep) / (0.90 - dep)))
-        rayon = 0.40 + 0.05 * (i % 2)
+        rayon = 0.31 + 0.04 * (i % 2)
 
         def pos(u, t=t, i=i, rayon=rayon):
             s = t(u)
@@ -432,7 +448,7 @@ def lettres_action(R, n):
                 return bas
             m = _doux(min(s * 3.0, (1 - s) * 3.0, 1))
             a = -1.4 + i * 1.28 + 4.2 * s
-            haut = Vector((rayon * math.cos(a), -0.06 + 0.22 * math.sin(a), 0.54 + i * 0.125 + 0.06 * math.sin(a * 2)))
+            haut = Vector((rayon * math.cos(a), -0.06 + 0.18 * math.sin(a), 0.45 + i * 0.080 + 0.05 * math.sin(a * 2)))
             return bas.lerp(haut, m) + Vector((0, 0, 0.18 * math.sin(math.pi * m) * (1 - m)))
 
         def cap(u, pos=pos):
@@ -452,7 +468,7 @@ def lettres_action(R, n):
             lev = lambda u, k=k: _cloche(u, 0.14, 0.90) ** 0.6 * (k - 4) * 0.045
             _anim(E, n, lambda u, p0=p0, lev=lev, k=k: p0 + Vector((0.03 * math.sin(TAU * u * 2 + k), 0, lev(u))))
             _anim(E, n, lambda u, r0=r0, k=k: Euler((0.10 * math.sin(TAU * u * 3 + k) * _cloche(u, 0.14, 0.9), 0, r0.z + 0.5 * math.sin(k * 2.1) * _cloche(u, 0.14, 0.90))), 'rotation_euler')
-    _monte(d['plume'], n, random.Random(3), 0.75, 0.14, 0.95, 0.08)
+    _monte(d['plume'], n, random.Random(3), 0.45, 0.14, 0.95, 0.08)
 
 
 # ---------------------------------------------------------------- 5. la boussole qui montre la porte
@@ -519,7 +535,7 @@ def boussole():
     O._tube(K, or_, [(x * 0.92, -0.03, 0.03 + zz * 0.93) for x, zz in contour + contour[:1]], 0.012, 200, 8)
     nuit = _lueur('porte_nuit', (0.02, 0.01, 0.05), 1.0)
     porte_c = [(-0.125, 0.0), (0.125, 0.0)] + [(0.125 * math.cos(math.pi * i / 20), 0.30 + 0.125 * math.sin(math.pi * i / 20)) for i in range(21)]
-    chaud = _m('derriere', (0, 0, 0), 0.6, 0, Emission_Strength=1.3)
+    chaud = _m('derriere', (0, 0, 0), 0.6, 0, Emission_Strength=0.75, Specular_IOR_Level=0.0)
     nt = chaud.node_tree
     tc = nt.nodes.new('ShaderNodeTexCoord')
     gr = nt.nodes.new('ShaderNodeTexGradient')
@@ -532,7 +548,7 @@ def boussole():
     rp = nt.nodes.new('ShaderNodeValToRGB')
     el = rp.color_ramp.elements
     el.new(0.5)
-    for e, (p, c) in zip(el, ((0.0, (0.25, 0.01, 0.10)), (0.4, (1.0, 0.25, 0.01)), (0.9, (1.0, 0.62, 0.10)))):
+    for e, (p, c) in zip(el, ((0.0, (0.07, 0.01, 0.16)), (0.35, (0.85, 0.07, 0.02)), (0.9, (1.0, 0.40, 0.01)))):
         e.position, e.color = p, (*c, 1)
     nt.links.new(gr.outputs['Fac'], rp.inputs['Fac'])
     nt.links.new(rp.outputs['Color'], nt.nodes['Principled BSDF'].inputs['Emission Color'])
@@ -565,7 +581,7 @@ def boussole_action(R, n):
     _anim(d['A'], n, lambda u: Euler((0, 0, angle(u) if u < 0.80 else math.pi / 2 - TAU * 2 * _phase(u, 0.80, 1.0) ** 2)), 'rotation_euler')
     ouvre = lambda u: _cles(u, ((0.46, 0), (0.62, 1), (0.84, 1), (0.96, 0)))
     _anim(d['V'], n, lambda u: Euler((0, 0, -2.0 * ouvre(u))), 'rotation_euler')
-    _energie(d['feu'], n, lambda u: 0.5 + 7 * ouvre(u))
+    _energie(d['feu'], n, lambda u: 0.4 + 2.2 * ouvre(u))
     for i, o in enumerate(d['eclats']):
         p0, a = o.location.copy(), i * 2.4
         s = lambda u, i=i: (u - 0.52 - (i % 11) * 0.018) / 0.22
@@ -619,7 +635,7 @@ def voie_lactee():
         astres.append((o, i / 700, g.gauss(0, 0.040), g.gauss(0, 0.032), g.uniform(0, TAU)))
     # une barque de papier qui navigue dessus
     B = _vide(R)
-    pap = _m('barque', (0.75, 0.55, 0.28), 0.7, 0, Emission_Color=(1.0, 0.6, 0.25, 1), Emission_Strength=0.12)
+    pap = _m('barque', (0.55, 0.24, 0.06), 0.7, 0, Emission_Color=(1.0, 0.30, 0.04, 1), Emission_Strength=0.025)
     v = [(-0.16, 0, 0.035), (0.16, 0, 0.035), (0.07, -0.045, -0.035), (-0.07, -0.045, -0.035), (0.07, 0.045, -0.035), (-0.07, 0.045, -0.035)]
     O._maille('coque_p', v, [(0, 1, 2, 3), (1, 0, 5, 4), (3, 2, 4, 5), (1, 4, 2), (0, 3, 5)], pap, B, lisse=False)
     O._maille('voile_p', [(-0.06, 0, 0.035), (0.06, 0, 0.035), (0.005, 0, 0.165)], [(0, 1, 2)], pap, B, lisse=False, recalc=False)
@@ -856,7 +872,7 @@ def lampe_malle():
     # les souvenirs projetés : ballon, voilier, oiseau, poisson en lumière
     def silhouette(pts, col):
         V = _vide(R)
-        _extrude(V, _lueur('proj', col, 1.8), pts, 0.006, 'silhouette', 0.002)
+        _extrude(V, _nuance('proj%d' % len(bpy.data.materials), ((0.0, tuple(c * 0.25 for c in col)), (0.55, col), (1.0, (min(1, col[0] + 0.25), col[1] * 0.8 + 0.15, col[2]))), 'Z', -0.07, 0.08, 1.15), pts, 0.006, 'silhouette', 0.002)
         return V
     ombres = [
         silhouette([(0.062 * math.cos(a), 0.030 + 0.068 * math.sin(a)) for a in [-1.25 + (math.pi + 2.5) * i / 20 for i in range(21)]] + [(-0.014, -0.052), (-0.014, -0.080), (0.014, -0.080), (0.014, -0.052)], (1.0, 0.45, 0.03)),
@@ -877,7 +893,7 @@ def lampe_malle_action(R, n):
     _anim(d['abat'], n, lambda u: Euler((0, 0.07 * math.sin(TAU * 3 * u) * mont(u), TAU / 12 * 6 * _doux(u))), 'rotation_euler')
     _energie(d['feu'], n, lambda u: 1 + 14 * mont(u))
     for m in d['verres']:
-        _lum(m, n, lambda u: 0.20 + 0.75 * mont(u))
+        _lum(m, n, lambda u: 0.12 + 0.52 * mont(u))
     for i, V in enumerate(d['ombres']):
         dep = 0.22 + i * 0.03
         s = lambda u, dep=dep: max(0.0, min(1.0, (u - dep) / (0.92 - dep)))
@@ -917,6 +933,6 @@ _m_('boussole', boussole, boussole_action, 'La boussole tourne, tourne… et se 
 _m_('voie-lactee', voie_lactee, voie_lactee_action, 'La Voie lactée.', 'voyages', 'nappe de carillons',
     'fleuve d\'étoiles et barque de papier', 'lucarne du grenier', az=8, el=12, pose=0.60, marge=1.03)
 _m_('casque', casque, casque_action, 'Un casque d\'aviateur et ses lunettes.', 'voyages', 'petit moteur qui bourdonne',
-    'biplan qui tourne et sillage', 'malle aux souvenirs du grenier', az=14, el=12, pose=0.52, marge=1.02)
+    'biplan qui tourne et sillage', 'malle aux souvenirs du grenier', az=14, el=12, pose=0.52, marge=1.07)
 _m_('lampe-malle', lampe_malle, lampe_malle_action, 'Une lampe qui éclaire la malle.', 'voyages', 'ressort, puis boîte à musique',
     'souvenirs de lumière qui dansent', 'malle aux souvenirs du grenier', az=10, el=16, pose=0.58, marge=1.02)

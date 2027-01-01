@@ -366,7 +366,7 @@ def porte_terrier(ouverture=0.0, graine=14):
     c = cercle(r, cz, 90)
     Pt = Porte('porte-terrier', c, (1.0, 0.62, 0.14), graine)
     Pt.pieds = (-0.38, 0.38)
-    Pt.R['vue'] = 3.60
+    Pt.R['vue'] = 3.75
     g = Pt.g
     bois = peinture('bois_miel', (0.55, 0.27, 0.075), 0.36, vernis=0.4)
     fer = lisse('fer', (0.17, 0.13, 0.09), 0.38, 1.0)
@@ -569,8 +569,22 @@ def porte_livre(ouverture=0.0, graine=15):
                 f.append((a, a + 4, a + 5, a + 1))
         o = O._maille('feuillet', v, f, papier, piv, angle=70)
         lignes = []
+        # une enluminure différente à chaque feuillet : on les voit tourner une à une
+        rouge, bleu_e = lisse('enlum_r', (0.35, 0.02, 0.012), 0.45), lisse('enlum_b', (0.012, 0.07, 0.24), 0.45)
+        xm, zm = larg * 0.52, h * 0.62
+        enl = (rouge, bleu_e, orv)[k % 3]
+        for rr in (0.34, 0.30):
+            lignes.append(brin(piv, orv if rr > 0.32 else enl, [(xm + rr * math.cos(TAU * i / 48),
+                          zm + rr * math.sin(TAU * i / 48)) for i in range(49)], -0.004, [0.008, 0.008], 80, 5))
+        n_ = (8, 5, 12, 6, 16)[k]
+        for i in range(n_):
+            a = TAU * i / n_ + math.pi / 2
+            lignes.append(brin(piv, (enl, orv)[i % 2], [(xm, zm), (xm + 0.13 * math.cos(a + 0.35), zm + 0.13 * math.sin(a + 0.35)),
+                          (xm + 0.28 * math.cos(a), zm + 0.28 * math.sin(a))], -0.005, [0.006, 0.022, 0.001], 24, 6))
         for j in range(22):                       # des lignes d'écriture illisible
             z = h - 0.22 - j * 0.092
+            if abs(z - zm) < 0.40:
+                continue
             x = 0.12
             while x < larg - 0.16:
                 lg = g.uniform(0.03, 0.11)
@@ -639,16 +653,16 @@ def porte_livre(ouverture=0.0, graine=15):
 
     def courbure(x, larg, u):
         k = x / larg
-        return 0.17 * math.sin(math.pi * u) * math.sin(math.pi * k) + 0.05 * math.sin(math.pi * u) * k * k
+        return 0.30 * math.sin(math.pi * u) * math.sin(math.pi * k) + 0.09 * math.sin(math.pi * u) * k * k
 
     def anim(u):
         fermoir.location.x = w / 2 - 0.015 + 0.10 * phase(u, 0.0, 0.18)
         fermoir.rotation_euler.y = math.radians(75) * phase(u, 0.02, 0.22)
         for o in Pt.R.children:
             if o.name.startswith('gond'):
-                o.rotation_euler.z = phase(u, 0.14, 0.62) * math.radians(97)
+                o.rotation_euler.z = phase(u, 0.10, 0.46) * math.radians(97)
         for k, (piv, o, base, lignes) in enumerate(pages):
-            t = phase(u, 0.34 + 0.085 * k, 0.66 + 0.085 * k)
+            t = phase(u, 0.24 + 0.115 * k, 0.52 + 0.115 * k)
             piv.rotation_euler.z = t * math.radians(96)
             larg = w - 0.03 - 0.006 * k
             for ob, b0 in [(o, base)] + lignes:
@@ -669,9 +683,9 @@ def porte_hublot(ouverture=0.0, graine=16):
     c = cercle(r, cz, 110)
     Pt = Porte('porte-hublot', c, (0.04, 0.55, 0.80), graine)
     Pt.pieds = (-0.62, 0.62)
-    Pt.R['vue'] = 3.45
+    Pt.R['vue'] = 4.05
     g = Pt.g
-    cuivre = martele('cuivre_hublot', (0.78, 0.27, 0.085), 0.30, 38, 0.3)
+    cuivre = martele('cuivre_hublot', (0.55, 0.17, 0.055), 0.34, 38, 0.2)
     laiton = lisse('laiton_hublot', (0.74, 0.48, 0.13), 0.24, 1.0)
     vdg = lisse('vert_de_gris', (0.06, 0.36, 0.27), 0.7, 0.35)
     fonte = lisse('fonte_h', (0.055, 0.060, 0.065), 0.42, 1.0)
@@ -1167,7 +1181,7 @@ def porte_paupiere(ouverture=0.0, graine=19):
     c[0], c[-1] = (-0.001, dessous(0)), (0.001, dessous(0))
     Pt = Porte('porte-paupiere', c, (0.55, 0.42, 1.0), graine)
     Pt.pieds = (-0.75, 0.75)
-    Pt.R['vue'] = 3.15
+    Pt.R['vue'] = 3.75
     g = Pt.g
     nacre = lisse('nacre_oeil', (0.62, 0.58, 0.80), 0.18, 0.35, Coat_Weight=1.0, Coat_Roughness=0.05)
     orv = lisse('or_oeil', (0.96, 0.68, 0.24), 0.2, 1.0)
@@ -1179,10 +1193,22 @@ def porte_paupiere(ouverture=0.0, graine=19):
     moulure(Pt.F, nacre, c, [(0.0, 0.08), (0.0, -0.07), (0.025, -0.125), (0.065, -0.14), (0.095, -0.10), (0.105, 0.08)])
     moulure(Pt.F, orv, c, [(-0.004, -0.07), (0.002, -0.125), (0.018, -0.14), (0.026, -0.10)])
     moulure(Pt.F, orv, c, [(0.10, -0.08), (0.105, -0.12), (0.125, -0.12), (0.135, -0.07), (0.135, 0.06)])
-    # pli de la paupière et sourcil : des rubans d'or et de nacre
-    for k, (dz, e, m) in enumerate(((0.20, 0.032, nacre), (0.255, 0.012, orv), (0.36, 0.045, orv))):
-        pts = [(x, dessus(x) + dz * (1 - 0.35 * (x / a_) ** 2)) for x in [-a_ * 1.02 + 2.04 * a_ * i / 30 for i in range(31)]]
-        brin(Pt.F, m, pts, -0.07, [0.002, e, e * 1.2, e, 0.002], 90, 10)
+    # le sourcil : une branche d'orfèvre chargée de feuilles, de perles et de volutes
+    def sourcil(x):
+        return dessus(x) + 0.25 * (1 - 0.30 * (x / a_) ** 2) + 0.03
+    for s in (-1, 1):
+        pts = [(s * x, sourcil(x)) for x in [0.02 + 1.06 * i / 14 for i in range(15)]]
+        brin(Pt.F, orv, pts + volute(s * 1.14, sourcil(1.08) - 0.085, 0.085, -s, math.pi / 2, 1.15, 12)[1:], -0.07,
+             [0.040, 0.034, 0.018, 0.005], 120, 10)
+        for i in range(1, 11):
+            x = 0.095 * i + 0.03
+            ang = math.atan2(sourcil(x + 0.03) - sourcil(x - 0.03), 0.06)
+            l = 0.17 * (1 - 0.35 * x / a_)
+            feuille(Pt.F, orv if i % 2 else nacre, s * x, sourcil(x) + 0.015,
+                    (ang + 0.75) if s > 0 else (math.pi - ang - 0.75), l, -0.085)
+            perle(Pt.F, nacre, (s * (x + 0.045), -0.09, sourcil(x + 0.045) - 0.062), 0.022, 10)
+    etoile(Pt.F, orv, 0, sourcil(0) + 0.12, 0.17, -0.09, 4, 0.2)
+    perle(Pt.F, nacre, (0, -0.12, sourcil(0) + 0.12), 0.05, 20)
     for s in (-1, 1):
         brin(Pt.F, orv, [(s * 1.12, zc), (s * 1.30, zc + 0.02), (s * 1.42, zc + 0.16)]
              + volute(s * 1.33, zc + 0.19, 0.09, s, 0 if s > 0 else math.pi, 1.2, 14), -0.08, [0.040, 0.025, 0.006], 60, 10)
@@ -1197,8 +1223,8 @@ def porte_paupiere(ouverture=0.0, graine=19):
         z0 = dessous(x) - 0.19
         O._tube(Pt.F, orv, [(x, -0.09, z0), (x, -0.09, z0 - l)], 0.006, n=2, cotes=6)
         etoile(Pt.F, orv, x, z0 - l - 0.045, 0.055 if x == 0 else 0.038, -0.09, 4, 0.24)
-    for x, z, r in ((-1.20, 2.20, 0.09), (1.28, 2.05, 0.065), (0.0, 2.72, 0.11), (-0.55, 2.62, 0.05),
-                    (0.66, 2.55, 0.055), (-1.38, 0.72, 0.05), (1.36, 0.62, 0.075)):
+    for x, z, r in ((-1.20, 2.20, 0.09), (1.28, 2.05, 0.065), (-0.62, 2.72, 0.05),
+                    (0.70, 2.66, 0.055), (-1.38, 0.72, 0.05), (1.36, 0.62, 0.075)):
         etoile(Pt.F, orv, x, z, r, -0.06, 4, 0.18)
     # pied : deux volutes qui portent l'œil
     for s in (-1, 1):
@@ -1222,20 +1248,24 @@ def porte_paupiere(ouverture=0.0, graine=19):
     haute_, basse = nappe('paupiere-haute', peau), nappe('paupiere-basse', velours)
     bords = [O._racine(f'bord{k}') for k in range(2)]
     cils = []
-    for i in range(23):                          # longs cils d'or de la paupière haute
-        x = -0.98 + 1.96 * i / 22
-        k = 1 - abs(x) / a_ * 0.55
-        e = pivot(Pt.R, f'cil{i}', x, -0.10, ligne(x))
+    for i in range(29):                          # longs cils d'or de la paupière haute, recourbés
+        x = -0.99 + 1.98 * i / 28
         d = x / a_
-        brin(e, orv, [(0, 0), (d * 0.10 * k, -0.13 * k), (d * 0.22 * k, -0.20 * k), (d * 0.34 * k, -0.17 * k)], 0.0,
-             [0.022 * k + 0.004, 0.015 * k, 0.001], 30, 8)
+        k = (1 - abs(d) * 0.45) * (1.0 if i % 2 == 0 else 0.68) * g.uniform(0.9, 1.1)
+        e = pivot(Pt.R, f'cil{i}', x, -0.115 - 0.012 * (i % 2), ligne(x))
+        brin(e, orv, [(0, 0), (d * 0.07 * k, -0.17 * k), (d * 0.19 * k + 0.01, -0.31 * k),
+                      (d * 0.36 * k + 0.025 * (1 if d >= 0 else -1), -0.35 * k),
+                      (d * 0.48 * k + 0.05 * (1 if d >= 0 else -1), -0.27 * k)], 0.0,
+             [0.026 * k + 0.004, 0.019 * k, 0.012 * k, 0.001], 48, 8)
+        perle(e, nacre, (0, -0.012, 0.004), 0.019 * k, 8)
         cils.append((e, x, 0))
-    for i in range(19):                          # petits cils de la paupière basse
-        x = -0.90 + 1.80 * i / 18
-        k = 1 - abs(x) / a_ * 0.6
-        e = pivot(Pt.R, f'cib{i}', x, -0.085, ligne(x))
+    for i in range(21):                          # petits cils de la paupière basse
+        x = -0.90 + 1.80 * i / 20
         d = x / a_
-        brin(e, nacre, [(0, 0), (d * 0.06 * k, -0.05 * k), (d * 0.14 * k, -0.075 * k)], 0.0, [0.010 * k, 0.001], 16, 6)
+        k = (1 - abs(d) * 0.6) * (1.0 if i % 2 == 0 else 0.65)
+        e = pivot(Pt.R, f'cib{i}', x, -0.085, ligne(x))
+        brin(e, nacre, [(0, 0), (d * 0.08 * k, -0.07 * k), (d * 0.20 * k, -0.10 * k), (d * 0.27 * k, -0.07 * k)], 0.0,
+             [0.012 * k, 0.001], 24, 6)
         cils.append((e, x, 1))
     liseres = []
     for k in range(2):
@@ -1250,6 +1280,31 @@ def porte_paupiere(ouverture=0.0, graine=19):
     fente = O._tube(Pt.R, trait, [(x, -0.015, ligne(x) - 0.012) for x in [-1.02 + 2.04 * i / 40 for i in range(41)]],
                     [0.004, 0.022, 0.004], n=90, cotes=6, nom='fente')
     fente['lueur'] = 1
+    # broderies d'or qui suivent l'étoffe : rinceaux sous le pli, semis d'étoiles, liseré du pli
+    broderies = []
+
+    def broder(motif, haute_ou, e, mat=orv):
+        cu = bpy.data.curves.new('broderie', 'CURVE')
+        cu.dimensions, cu.bevel_depth, cu.bevel_resolution, cu.use_fill_caps = '3D', e, 3, True
+        sp = cu.splines.new('POLY')
+        sp.points.add(len(motif) - 1)
+        for i, pt in enumerate(sp.points):
+            pt.radius = 0.25 + 0.75 * math.sin(math.pi * (i + 0.5) / len(motif)) ** 0.6
+        cu.materials.append(mat)
+        O._attacher(O._lier(bpy.data.objects.new(cu.name, cu)), Pt.R)
+        broderies.append((sp, motif, haute_ou))
+    broder([(-0.99 + 1.98 * i / 60, 0.56) for i in range(61)], 1, 0.011)
+    for s_ in (-1, 1):
+        broder([(s_ * (0.03 + 0.80 * i / 50), 0.30 + 0.13 * math.sin(i / 50 * math.pi * 2.6)) for i in range(51)], 1, 0.010)
+        for x0, k0, sens in ((0.17, 0.33, 1), (0.40, 0.25, -1), (0.62, 0.36, 1)):
+            broder([(s_ * (x0 + 0.085 * (1 - i / 34) * math.cos(sens * (i / 34 * 8.5) + 1.5)),
+                     k0 + 0.14 * (1 - i / 34) * math.sin(sens * (i / 34 * 8.5) + 1.5)) for i in range(35)], 1, 0.007)
+    for x, k, rr in ((0.0, 0.33, 0.085), (0.0, 0.79, 0.055), (-0.34, 0.74, 0.040), (0.34, 0.74, 0.040),
+                     (-0.66, 0.72, 0.030), (0.66, 0.72, 0.030), (-0.52, 0.14, 0.028), (0.52, 0.14, 0.028),
+                     (-0.25, 0.13, 0.022), (0.25, 0.13, 0.022)):
+        for a0 in (0.0, math.pi / 2):
+            broder([(x + rr * (i / 4 - 1) * math.cos(a0) * (1 if a0 == 0 else 0.6),
+                     k + rr * 1.7 * (i / 4 - 1) * math.sin(a0)) for i in range(9)], 1, 0.010 + rr * 0.08, orv)
 
     def forme(u):
         t = doux(u)
@@ -1259,20 +1314,30 @@ def porte_paupiere(ouverture=0.0, graine=19):
 
         def bb(x):
             return ligne(x) - (ligne(x) - dessous(x) - 0.055 * max(0, 1 - (x / a_) ** 2)) * t
-        for ob, haute_ou, bord, loin in ((haute_, 1, bh, dessus), (basse, 0, bb, dessous)):
+        def surface(x, k, haute_ou):              # k : 0 au bord libre, 1 sous le cadre
+            bord, loin = (bh, dessus) if haute_ou else (bb, dessous)
+            z = bord(x) + (loin(x) - bord(x)) * k
+            m_ = max(0, 1 - (x / a_) ** 2)
+            bombe = math.sin(math.pi * min(1, k * 0.85 + 0.12)) * m_ ** 0.5
+            y = -0.015 - (0.095 if haute_ou else 0.06) * bombe
+            # le pli de la paupière, et les drapés qui se serrent à mesure qu'elle se relève
+            if haute_ou:
+                y += 0.050 * math.exp(-((k - 0.56) / 0.055) ** 2) * m_ ** 0.3
+                y -= (0.016 + 0.020 * t) * math.sin(x * 19 + 1.2 * math.sin(k * 3)) * max(0, k - 0.56) * 2.2 * m_ ** 0.4
+            else:
+                y -= 0.016 * math.sin(x * 15 + 2 * k) * k * m_ ** 0.4
+            y -= (0.004 + 0.032 * t) * math.sin(k * math.pi * (6 if haute_ou else 4) + 0.6 * math.sin(x * 4)) * m_
+            return (x, y, z)
+        for ob, haute_ou in ((haute_, 1), (basse, 0)):
             for i in range(nx + 1):
                 x = -a_ * math.cos(math.pi * i / nx) * 0.999
-                z0, z1 = bord(x), loin(x)
                 for j in range(nz + 1):
-                    k = j / nz                    # 0 au bord libre, 1 sous le cadre
-                    z = z0 + (z1 - z0) * k
-                    bombe = math.sin(math.pi * min(1, k * 0.85 + 0.12)) * max(0, 1 - (x / a_) ** 2) ** 0.5
-                    y = -0.015 - (0.085 if haute_ou else 0.055) * bombe
-                    # plis : ils se serrent et se creusent à mesure que la paupière se relève
-                    y -= (0.006 + 0.030 * t) * math.sin(k * math.pi * (5 if haute_ou else 3) + 0.6 * math.sin(x * 4)) \
-                        * max(0, 1 - (x / a_) ** 2)
-                    ob.data.vertices[i * (nz + 1) + j].co = (x, y, z)
+                    ob.data.vertices[i * (nz + 1) + j].co = surface(x, j / nz, haute_ou)
             ob.data.update()
+        for sp, motif, haute_ou in broderies:
+            for pt, (x, k) in zip(sp.points, motif):
+                q = surface(x, k, haute_ou)
+                pt.co = (q[0], q[1] - 0.008, q[2], 1)
         for sp, bord, y in ((liseres[0], bh, -0.075), (liseres[1], bb, -0.055)):
             for i, pt in enumerate(sp.points):
                 x = -1.09 + 2.18 * i / 60

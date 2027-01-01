@@ -155,10 +155,10 @@ def _glace():
         lw = nt.nodes.new('ShaderNodeLayerWeight')
         lw.name = 'bord'
         lw.inputs['Blend'].default_value = 0.5
-        r = X._rampe(nt.nodes.new, [(0.0, (0.004, 0.02, 0.09)), (0.35, (0.01, 0.09, 0.33)), (0.75, (0.10, 0.42, 0.95)), (1.0, (0.55, 0.85, 1.0))])
+        r = X._rampe(nt.nodes.new, [(0.0, (0.004, 0.02, 0.09)), (0.35, (0.01, 0.09, 0.33)), (0.75, (0.04, 0.24, 0.70)), (1.0, (0.35, 0.72, 1.0))])
         nt.links.new(lw.outputs['Facing'], r.inputs['Fac'])
         nt.links.new(r.outputs['Color'], b.inputs['Emission Color'])
-        b.inputs['Emission Strength'].default_value = 1.0
+        b.inputs['Emission Strength'].default_value = 0.75
     return m
 
 def flocon():

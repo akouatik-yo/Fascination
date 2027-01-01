@@ -770,7 +770,7 @@ def poisson():
             return p
         souple(f)
         corps.location = (0, 0, zc + 0.007 * math.sin(TAU * t * 2 - 1))
-        corps.rotation_euler = (0, 0.13 * math.sin(TAU * 2 * t), 0.30 * math.sin(TAU * 2 * t + 1.2))
+        corps.rotation_euler = (0, 0.13 * math.sin(TAU * 2 * t), 0.17 * math.sin(TAU * 2 * t + 1.2))
         o = 0.5 + 0.5 * math.sin(TAU * 3 * t - 1.4)
         for s, b in levres:
             b.location.z = s * (0.004 + 0.008 * o)
@@ -1000,7 +1000,7 @@ def balance():
     def pierre(c):
         k = 0.5 + 0.5 * X.bruit(c, 75) + 0.25 * X.bruit(c, 210)
         veine = max(0.0, 1 - abs(c.x * 1.3 + c.z - 0.006 + 0.020 * X.bruit(c, 45)) / 0.0055)
-        base = (0.035 + 0.11 * k, 0.045 + 0.11 * k, 0.065 + 0.12 * k)
+        base = (0.008 + 0.045 * k, 0.012 + 0.048 * k, 0.022 + 0.060 * k)
         return tuple(b_ + (v_ - b_) * veine for b_, v_ in zip(base, (0.75, 0.62, 0.42)))
     X.colorer(cail, pierre)
     blanc = mat('plume_blanche', (0.86, 0.86, 0.92), 0.45, 0.0, 0.10, (0.8, 0.85, 1.0))
@@ -1086,7 +1086,7 @@ def plume_encrier():
             a = j * (nx + 1) + i
             f.append((a, a + 1, a + nx + 2, a + nx + 1))
     par_ = maille(R, 'parchemin', v, f, m_par, recalc=False)
-    att = par_.data.color_attributes.new('teinte', 'FLOAT_COLOR', 'POINT')
+    att = par_.data.color_attributes.new('couleur_p', 'FLOAT_COLOR', 'POINT')
     for i, c in enumerate(cols):
         att.data[i].color = (*[max(0, q) for q in c], 1)
     for x in (-0.155, 0.155):
@@ -1138,8 +1138,8 @@ def plume_encrier():
               for _ in range(45)]
     # pétales pleins : du cœur orange profond à la pointe d'or pâle
     fc = P(-0.015, 0.125, 0.0016)
-    mp = [X.degrade('petale_%d' % k, [(0.0, (0.55, 0.06, 0.005)), (0.45, (1.0, 0.22, 0.008)), (0.80, (1.0, 0.50, 0.04)), (1.0, (1.0, 0.70, 0.22))],
-                    r_, 0.95) for k, r_ in ((0, 0.068), (1, 0.040))]
+    mp = [X.degrade('petale_%d' % k, [(0.0, (0.30, 0.015, 0.001)), (0.40, (0.80, 0.09, 0.001)), (0.75, (1.0, 0.27, 0.004)), (1.0, (1.0, 0.55, 0.05))],
+                    r_, 0.72) for k, r_ in ((0, 0.068), (1, 0.040))]
     petales = []
     for rang, (nb, lg, lr, ph, h) in enumerate(((5, 0.068, 0.028, 0.0, 0.0), (5, 0.040, 0.015, TAU / 10, 0.0022))):
         for k in range(nb):

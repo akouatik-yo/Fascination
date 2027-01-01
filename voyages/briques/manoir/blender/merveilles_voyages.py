@@ -660,7 +660,7 @@ def cape():
     # le velours reste bleu de nuit même dans l'ombre : on ajoute du bleu à la broderie
     nt = drap.node_tree
     b_ = nt.nodes['Principled BSDF']
-    for nom_, ajout in (('Base Color', (0.004, 0.022, 0.14, 1)), ('Emission Color', (0.012, 0.085, 0.55, 1))):
+    for nom_, ajout in (('Base Color', (0.004, 0.022, 0.14, 1)), ('Emission Color', (0.004, 0.030, 0.22, 1))):
         if b_.inputs[nom_].is_linked:
             src = b_.inputs[nom_].links[0].from_socket
             mx = nt.nodes.new('ShaderNodeMix')
@@ -677,7 +677,7 @@ def cape():
         a = -math.pi / 2 + ouv / 2 + u * (TAU - ouv)
         h = min(1.0, v / 0.86)                                     # la partie qui pend
         sol = max(0.0, (v - 0.86) / 0.14)                          # ce qui traîne par terre
-        r = 0.090 + 0.165 * min(1, h * 6) ** 0.6 + 0.27 * h ** 1.7 + 0.17 * sol * (1 + 0.7 * max(0, math.sin(a)))
+        r = 0.090 + 0.200 * min(1, h * 7) ** 0.6 - 0.085 * math.sin(math.pi * min(1, max(0, h - 0.12) / 0.60)) + 0.30 * h ** 2.6 + 0.17 * sol * (1 + 0.7 * max(0, math.sin(a)))
         s = math.sin(a * 8 + 1.7 * math.sin(a * 2.3))
         pli = (0.012 + 0.095 * h ** 1.2) * math.copysign(abs(s) ** 0.6, s) * min(1, h * 4) * (1 - 0.6 * sol)
         # la bourrasque : un pan se soulève largement
@@ -1346,7 +1346,7 @@ _m_('cadenas', cadenas, cadenas_action, 'Ce livre gronde quand on approche.', 'l
 _m_('herbier', herbier, herbier_action, 'Un herbier : une fougère a bougé.', 'livres', 'froissement de papier, petit tintement',
     'spores vertes', 'rayonnages de la mezzanine', az=0, el=30, pose=0.6)
 _m_('cape', cape, cape_action, "Une cape d'étoiles brodées.", 'malle', 'carillon très doux', 'étoiles qui s\'allument en spirale',
-    'malle aux souvenirs du grenier', az=6, el=11, cadence=12, pose=0.80, contre=2.6, cle=1.25, marge=1.05)
+    'malle aux souvenirs du grenier', az=6, el=11, cadence=12, pose=0.80, contre=2.2, cle=0.85, marge=1.05)
 _m_('carte-tresor', carte, carte_action, 'Une carte au trésor : une croix, là-bas.', 'voyages',
     'petits pas, puis un coffre qui grince et des pièces', "pas d'or et éclats", 'malle aux souvenirs du grenier',
     az=6, el=22, cadence=10, pose=0.78, marge=1.06)

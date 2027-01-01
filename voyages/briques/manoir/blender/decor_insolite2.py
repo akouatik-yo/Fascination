@@ -137,9 +137,9 @@ def paravent():
 def paravent_action(R, n):
     d = _D[R.name]
     vols = (   # déplacement en vol à partir du nid : (x, y, z)
-        ((-0.16, -0.70, 0.30), (0.52, -1.00, 0.14)),
-        ((0.14, -0.62, 0.36), (-0.38, -0.95, 0.44)),
-        ((-0.38, -0.75, 0.12), (0.34, -0.95, -0.02)),
+        ((0.10, -0.52, 0.16), (0.52, -0.60, 0.00)),
+        ((-0.10, -0.46, 0.18), (-0.42, -0.58, 0.26)),
+        ((-0.30, -0.50, 0.16), (0.30, -0.62, 0.04)),
     )
     for k, (V, o, sommet, depart, ang, e, sens, dep) in enumerate(d['oiseaux']):
         A, B = (Vector(v) for v in vols[k])
@@ -829,8 +829,8 @@ def rideau():
         def b(cx, cz, rx, rz):
             q = ((dx - cx) / rx) ** 2 + ((z - cz) / rz) ** 2
             return math.sqrt(max(0, 1 - q))
-        return max(0.20 * b(0, 1.10, 0.115, 0.14), 0.235 * b(0, 0.82, 0.235, 0.25), 0.21 * b(0, 0.55, 0.19, 0.34),
-                   0.13 * b(0.05, 0.25, 0.09, 0.30), 0.13 * b(-0.07, 0.25, 0.09, 0.30), 0.27 * b(0.02, 1.08, 0.030, 0.036))
+        return max(0.21 * b(0, 1.19, 0.105, 0.135), 0.225 * b(0, 0.86, 0.265, 0.185), 0.20 * b(0, 0.60, 0.15, 0.33),
+                   0.13 * b(0.05, 0.25, 0.09, 0.30), 0.13 * b(-0.07, 0.25, 0.09, 0.30), 0.29 * b(0.025, 1.17, 0.030, 0.036))
 
     def drap(s, a, b, o_, xp, t):
         # a : 0 bord extérieur .. 1 bord central ; b : 0 haut .. 1 bas
@@ -1118,13 +1118,13 @@ def tableau_action(R, n):
     sorti = lambda u: _cles(u, ((0.08, 0), (0.22, 1), (0.82, 1), (0.94, 0)))
     _anim(d['T'], n, tete)
     _anim(d['T'], n, lambda u: visee(u).to_track_quat('X', 'Z').to_euler(), 'rotation_euler')
-    _anim(d['T'], n, lambda u: Vector((1, 0.35 + 0.65 * sorti(u), 1)) * (1 + 0.18 * sorti(u)), 'scale')
+    _anim(d['T'], n, lambda u: Vector((1, 0.35 + 0.65 * sorti(u), 1)) * (1.16 + 0.20 * sorti(u)), 'scale')
 
     def cou(u):
         h = tete(u) - visee(u) * 0.055
         s = sorti(u)
-        m1 = base + Vector((0.05 - 0.10 * s, -0.05 - 0.10 * s, 0.13 + 0.05 * s))
-        m2 = base.lerp(h, 0.62) + Vector((-0.085, -0.02 * s, 0.07 + 0.08 * s))
+        m1 = base + Vector((0.08 - 0.06 * s, -0.05 - 0.12 * s, 0.13 + 0.07 * s))
+        m2 = base.lerp(h, 0.58) + Vector((-0.17, -0.02 * s, 0.10 + 0.20 * s))
         return [base + Vector((0, 0.005, -0.09)), base + Vector((0, -0.035, 0.03)), m1, m2, h]
     _tube_anime(R, d['plume'], cou, [0.080, 0.060, 0.042, 0.035, 0.044], n, 18, 'cou')
     _tube_anime(R, d['noir'], lambda u: [p + Vector((0.012, -r, 0)) for p, r in zip(cou(u)[1:], (0.060, 0.046, 0.037, 0.046))], [0.004, 0.012, 0.004], n, 7, 'moucheture')

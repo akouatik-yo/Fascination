@@ -114,8 +114,8 @@ def pendule():
         oe, pr = _oeil(R, (s * 0.044, -0.046, cz + 0.110), 0.025)
         tore(oe, orpoli(), 0.027, 0.0042, (0, -0.002, 0), (math.pi / 2, 0, 0), 48, 8)
         paup = _vide(oe, (0, 0, 0), 'paupiere')
-        cal = X.ruban(paup, mat('paupiere_laiton', (0.78, 0.42, 0.10), 0.24, 1.0), 10, 32, 'calotte')
-        bord = X.ruban(paup, orpoli(), 24, 8, 'cil')
+        cal = X.ruban(paup, bois('acajou'), 10, 32, 'calotte')
+        bord = X.ruban(paup, mat('cil', (0.004, 0.002, 0.002), 0.25), 24, 8, 'cil')
         yeux.append((s, oe, pr, cal, bord))
     # bonnet de nuit à pompon
     m_bon = _velours('bonnet', (0.015, 0.055, 0.24))
@@ -187,8 +187,8 @@ def pendule_action(R, n):
         ha.rotation_euler.y = math.radians(-60) * (1 - bp) + math.radians(-102) * bp
         ma.rotation_euler.y = math.radians(60) * (1 - bp) + math.radians(102) * bp + 0.25 * math.sin(TAU * 5 * t) * bp
         # paupières lourdes, fermées au plus fort, grands yeux de surprise quand la bulle éclate
-        f = S.courbe(t, [(0.0, 0.62), (0.10, 0.80), (0.22, 0.45), (0.34, 0.75), (0.48, 1.0), (0.66, 1.0), (0.74, 0.55), (0.84, 0.55), (0.87, 0.05),
-                         (0.93, 0.05), (1.0, 0.62)])
+        f = S.courbe(t, [(0.0, 0.40), (0.10, 0.68), (0.18, 0.22), (0.34, 0.50), (0.48, 1.0), (0.64, 1.0), (0.74, 0.36), (0.84, 0.46), (0.87, 0.02),
+                         (0.93, 0.02), (1.0, 0.40)])
         for s, oe, pr, cal, bord in yeux:
             r = 0.027
             ang = -0.95 + 1.9 * (1 - f)              # hauteur du bord de la paupière
@@ -305,6 +305,7 @@ def coeur():
     lo = bpy.data.objects.new('coeur_l', L)
     bpy.context.scene.collection.objects.link(lo)
     lo.parent, lo.location = pompe, (0, -0.030, 0.0)
+    lo.visible_camera = lo.visible_transmission = lo.visible_glossy = False
     # aorte : deux tuyaux de laiton bagués
     for x0, x1, h in ((-0.018, -0.075, 0.185), (0.026, 0.080, 0.170)):
         ch = [(x0, 0.01, 0.070), (x0 * 1.2, 0.012, h - 0.040), (x0 * 1.9, 0.012, h - 0.008), (x1, 0.012, h)]
@@ -471,7 +472,8 @@ def oeuf():
     L.energy, L.color, L.shadow_soft_size = 0.5, (1.0, 0.62, 0.25), 0.02
     lo = bpy.data.objects.new('oeuf_l', L)
     bpy.context.scene.collection.objects.link(lo)
-    lo.parent, lo.location = R, (0, -0.06, z0 + 0.20)
+    lo.parent, lo.location = R, (0, -0.09, z0 + 0.25)
+    lo.visible_camera = lo.visible_glossy = False
     eclats = _eclats(R, 10, 0.022)
     oeuf.parties = (petales, ress, oisil, tete, yeux, becs, ailes, chapeau, L, eclats, z0)
     return R
@@ -484,12 +486,13 @@ def oeuf_action(R, n):
         for k, piv in petales:
             d = ((k + 1) % 6) * 0.014
             o = S.courbe(t, [(0.04 + d, 0), (0.24 + d, 1.07), (0.30 + d, 1.0), (0.78, 1.0), (0.92, 0)])
-            piv.rotation_euler.x = 1.85 * o                # bascule vers l'extérieur
+            piv.rotation_euler.x = 1.42 * o                # bascule vers l'extérieur
         monte = S.courbe(t, [(0.16, 0), (0.34, 1.14), (0.40, 0.90), (0.45, 1.02), (0.50, 1.0), (0.70, 1.0), (0.80, 0)])
-        zc = z0 + 0.080 + 0.118 * monte
+        zc = z0 + 0.080 + 0.140 * monte
+        oisil.scale = [1.0 + 0.32 * min(1.0, monte)] * 3
         oisil.location = (0, 0, zc)
         oisil.rotation_euler = (0, 0.07 * math.sin(TAU * 4 * t), 0)
-        pts = [Vector((0.022 * math.cos(TAU * 7 * i / 119), 0.022 * math.sin(TAU * 7 * i / 119), z0 + (zc - 0.040 - z0) * i / 119)) for i in range(120)]
+        pts = [Vector((0.022 * math.cos(TAU * 7 * i / 119), 0.022 * math.sin(TAU * 7 * i / 119), z0 + (zc - 0.048 - z0) * i / 119)) for i in range(120)]
         X.couler(ress, pts, [0.0038] * 120, 8)
         chante = S.courbe(t, [(0.44, 0), (0.47, 1), (0.68, 1), (0.71, 0)])
         bec = chante * abs(math.sin(TAU * 7 * t))
@@ -505,14 +508,14 @@ def oeuf_action(R, n):
         u = S.courbe(t, [(0.34, 0), (0.41, 1), (0.48, 0)])
         chapeau.location = (0.006, 0.004, 0.030 + 0.035 * u)
         chapeau.rotation_euler = (0, 0.25 + 0.5 * u, 0)
-        L.energy = 0.25 + 1.2 * monte
-        _jaillir(eclats, (0, -0.05, z0 + 0.22), t, 0.26, 0.20, 0.17)
+        L.energy = 0.15 + 0.55 * monte
+        _jaillir(eclats, (0, -0.05, z0 + 0.25), t, 0.26, 0.20, 0.15)
     return maj
 
 
 # ================================================================ la main qui joue seule
 
-def _piece(par, sorte, m, h=1.0):
+def _piece(par, sorte, m, h=1.25):
     e = _vide(par, nom='piece')
     base = [(0.016, 0), (0.017, 0.005), (0.012, 0.009), (0.0135, 0.012)]
     if sorte == 'pion':
@@ -614,11 +617,11 @@ def echecs():
 def echecs_action(R, n):
     main, doigts, pions, case, eclats = echecs.parties
     depart, arrivee = case(2, 1), case(2, 3)
-    prise = Vector((0, 0, 0.046))
+    prise = Vector((0, 0, 0.058))
 
     def maj(t):
-        repos = depart + Vector((0.060, -0.02, 0.100))
-        leve = Vector((0, 0, 0.085))
+        repos = depart + Vector((0.085, -0.02, 0.140))
+        leve = Vector((0, 0, 0.125))
         cles = [(0.0, repos), (0.12, depart + prise + leve * 0.7), (0.20, depart + prise), (0.25, depart + prise), (0.33, depart + prise + leve),
                 (0.46, arrivee + prise + leve), (0.53, arrivee + prise), (0.58, arrivee + prise), (0.70, repos), (1.0, repos)]
         p = cles[-1][1]
@@ -719,9 +722,9 @@ def escargot():
     boule(met, orpoli(), 0.011, (0, 0, 0.142), seg=20, ann=14)
     tore(met, orpoli(), 0.007, 0.0022, (0, 0, 0.150), (math.pi / 2, 0, 0), 24, 6)
     aig = _vide(met, (0, -0.030, 0.022), 'tige_m')
-    tube(aig, orpoli(), [(0, 0, -0.005), (0, 0, 0.185)], 0.0032, 2, 10)
+    tube(aig, orpoli(), [(0, 0, -0.005), (0, 0, 0.185)], 0.0044, 2, 10)
     tour(aig, laiton(), [(0.008, -0.011), (0.017, 0.010), (0.008, 0.011)], 4, (0, 0, 0.142), (0, 0, math.pi / 4), (1, 0.6, 1), angle=20)
-    boule(aig, orpoli(), 0.0075, (0, 0, 0.188), seg=16, ann=10)
+    boule(aig, email('rubis', (0.5, 0.005, 0.03), 0.03), 0.0145, (0, 0, 0.190), seg=20, ann=14)
     boule(met, orpoli(), 0.010, (0, -0.032, 0.022), (1, 0.6, 1), 18, 12)
     m_n = X.degrade('note_chaude', [(0, (1.0, 0.62, 0.12)), (1, (0.75, 0.20, 0.01))], 0.04, 1.4)
     notes = [note(R, m_n, 0.030) for _ in range(4)]
@@ -734,12 +737,12 @@ def escargot_action(R, n):
     tiges, aig, notes, eclats, z, mz, bouche = escargot.parties
 
     def maj(t):
-        bat = math.sin(TAU * 3 * t)
-        aig.rotation_euler.y = 0.62 * bat
+        bat = math.cos(TAU * 3 * t)
+        aig.rotation_euler.y = 0.70 * bat
         # le coup : à 0.55 la tige assomme l'œil gauche, qui rentre puis ressort
         choc = S.courbe(t, [(0.60, 0), (0.63, 1), (0.78, 1), (0.88, -0.15), (0.94, 0)])
         for s, ruban_, oe, pr in tiges:
-            retard = math.sin(TAU * (3 * t - 0.22))            # toujours un temps derrière
+            retard = math.cos(TAU * (3 * t - 0.22))            # toujours un temps derrière
             base = Vector((-0.108 + s * 0.022, -0.006, z + 0.178))
             bout = Vector((-0.112 + s * 0.044 + 0.028 * retard, -0.022, z + 0.272 + 0.006 * math.cos(TAU * 6 * t)))
             if s > 0:
@@ -924,6 +927,7 @@ def bocal():
         tube(R, orpoli(), [(xe - 0.027, ye, z0 + 0.052 + i * 0.030), (xe + 0.027, ye, z0 + 0.052 + i * 0.030)], 0.0030, 2, 8)
     # le scaphandrier
     d_ = _vide(R, nom='plongeur')
+    d_.scale = (1.2, 1.2, 1.2)
     toile = mat('toile', (0.72, 0.28, 0.05), 0.5, 0.0, Sheen_Weight=0.5)
     cuivre = mat('cuivre_casque', (0.80, 0.30, 0.10), 0.16, 1.0)
     boule(d_, toile, 0.030, (0, 0, 0), (1.0, 0.85, 1.15), 32, 22)
@@ -978,6 +982,7 @@ def bocal():
     lo2 = bpy.data.objects.new('tresor_l', L2)
     bpy.context.scene.collection.objects.link(lo2)
     lo2.parent, lo2.location = R, (0.052, -0.050, z0 + 0.095)
+    lo2.visible_camera = lo2.visible_transmission = lo2.visible_glossy = False
     eclats = _eclats(R, 8, 0.017)
     bocal.parties = (surf, menisque, algues, couv, d_, tete, membres, tuyau, bulles, poisson, queue, L2, eclats, z0, zeau, rb, xe, ye)
     return R
@@ -1000,7 +1005,7 @@ def bocal_action(R, n):
         bord = [Vector((rb * 0.97 * math.cos(TAU * i / 72), rb * 0.97 * math.sin(TAU * i / 72),
                         onde(rb * math.cos(TAU * i / 72), rb * math.sin(TAU * i / 72), amp))) for i in range(73)]
         X.couler(menisque, bord, [0.0014] * 73, 6)
-        p = Vector((xe, ye - 0.040, z0 + 0.085 + h * 0.235))
+        p = Vector((xe, ye - 0.040, z0 + 0.095 + h * 0.300))
         if t > 0.72:
             u = (t - 0.72) / 0.28
             p += Vector((0.035 * math.sin(math.pi * u), -0.035 * math.sin(math.pi * u), 0))
@@ -1022,9 +1027,9 @@ def bocal_action(R, n):
                 m_.rotation_euler.y = -s * 0.5 * flotte
         tete.rotation_euler.z = 0.5 * math.sin(TAU * 2 * t) * (1 - salut)
         # tuyau d'air : du casque au col du bocal
-        a = p + Vector((0, 0.012, 0.096))
-        b = Vector((0.075, 0.045, z0 + 0.388))
-        c1, c2 = a + Vector((0.02, 0.03, 0.075)), b + Vector((-0.02, -0.01, -0.09))
+        a = p + Vector((0, 0.014, 0.115))
+        b = Vector((0.090, 0.040, z0 + 0.390))
+        c1, c2 = a + Vector((0.02, 0.04, 0.055)), b + Vector((0.015, 0.0, 0.07))
         pts = [a * (1 - u) ** 3 + c1 * 3 * u * (1 - u) ** 2 + c2 * 3 * u * u * (1 - u) + b * u ** 3 for u in (i / 59 for i in range(60))]
         X.couler(tuyau, pts, [0.0040] * 60, 8)
         for i, (o, ph, k) in enumerate(bulles):
@@ -1121,10 +1126,9 @@ def dents_lait():
     tore(couv, orpoli(), 0.021, 0.0042, dome(0, 0.965), seg=32, cotes=8)
     yeux = []
     for s in (-1, 1):
-        a = -math.pi / 2 + s * 0.40
-        p = Vector(dome(a / TAU, 0.50, 1.04))
+        a = -math.pi / 2 + s * 0.36
+        p = Vector(dome(a / TAU, 0.22, 1.10))
         oe, pr = _oeil(couv, p, 0.024, (0.01, 0.10, 0.30))
-        oe.rotation_euler = (-0.62, 0, s * 0.40)
         tore(oe, orpoli(), 0.026, 0.0045, (0, -0.002, 0), (math.pi / 2, 0, 0), 48, 8)
         yeux.append((oe, pr))
     for s in (-1, 1):
@@ -1175,6 +1179,7 @@ def dents_lait_action(R, n):
         piece.location = (0, -0.07, zr + 0.01 + 0.17 * monte)
         piece.rotation_euler.z = TAU * 2 * S.lisse(0.70, 0.90, t)
         for oe, pr in yeux:
+            oe.rotation_euler.x = 1.02 * o * 0.96 - 0.20
             d = S.courbe(t, [(0.18, 0), (0.24, 1), (0.50, 1), (0.56, 0)])
             pr.location = (0.006 * d, 0, 0.006 * d - 0.005 * S.courbe(t, [(0.72, 0), (0.78, 1), (0.95, 1), (1.0, 0)]))
             oe.scale.z = 1 - 0.85 * S.courbe(t, [(0.55, 0), (0.58, 1), (0.68, 1), (0.71, 0)])

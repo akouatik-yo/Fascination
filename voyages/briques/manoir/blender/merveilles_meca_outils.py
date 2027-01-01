@@ -117,12 +117,12 @@ def flamme(par, h, r, pos=(0, 0, 0), nom='or', teintes=None):
     e = O._racine('flamme')
     e.parent = par
     e.location = pos
-    t = teintes or [(0.0, (0.02, 0.10, 1.0)), (0.16, (0.05, 0.12, 0.8)), (0.30, (1.0, 0.20, 0.005)),
-                    (0.65, (1.0, 0.30, 0.01)), (1.0, (0.7, 0.05, 0.0))]
+    t = teintes or [(0.0, (0.01, 0.08, 1.0)), (0.17, (0.02, 0.08, 0.8)), (0.30, (1.0, 0.13, 0.0)),
+                    (0.65, (1.0, 0.16, 0.0)), (1.0, (0.55, 0.02, 0.0))]
     prof = [(0.06, 0.0), (0.55, 0.05), (0.92, 0.15), (1.0, 0.27), (0.82, 0.43), (0.52, 0.60), (0.28, 0.76), (0.10, 0.90), (0.004, 1.0)]
-    tour(e, _m_flamme(nom, t, h, 2.4, 0.85), [(r * x, h * z) for x, z in prof], 32, angle=80, fond=False)
-    coeur = [(0.0, (1.0, 0.35, 0.02)), (0.5, (1.0, 0.60, 0.07)), (1.0, (1.0, 0.33, 0.01))]
-    tour(e, _m_flamme(nom + '_c', coeur, h * 0.6, 3.2, 0.95),
+    tour(e, _m_flamme(nom, t, h, 1.25, 0.88), [(r * x, h * z) for x, z in prof], 32, angle=80, fond=False)
+    coeur = [(0.0, (1.0, 0.25, 0.005)), (0.5, (1.0, 0.48, 0.02)), (1.0, (1.0, 0.22, 0.0))]
+    tour(e, _m_flamme(nom + '_c', coeur, h * 0.6, 1.9, 0.95),
          [(r * 0.5 * x, h * 0.12 + h * 0.5 * z) for x, z in prof], 24, angle=80, fond=False)
     for o in e.children:
         o.visible_shadow = False
@@ -132,7 +132,7 @@ def flamme(par, h, r, pos=(0, 0, 0), nom='or', teintes=None):
 def colorer(o, f):
     """Couleur par point : f(co) -> (r, v, b)."""
     me = o.data
-    a = me.color_attributes.new('teinte', 'FLOAT_COLOR', 'POINT')
+    a = me.color_attributes.new('couleur_p', 'FLOAT_COLOR', 'POINT')
     for i, v in enumerate(me.vertices):
         a.data[i].color = (*f(v.co), 1.0)
 
@@ -147,7 +147,7 @@ def mat_points(nom, rugo=0.4, metal=0.0, emis=0.0, vernis=0.0, relief=0.0):
     nt = m.node_tree
     b = nt.nodes['Principled BSDF']
     at = nt.nodes.new('ShaderNodeAttribute')
-    at.attribute_name = 'teinte'
+    at.attribute_name = 'couleur_p'
     nt.links.new(at.outputs['Color'], b.inputs['Base Color'])
     b.inputs['Roughness'].default_value = rugo
     b.inputs['Metallic'].default_value = metal

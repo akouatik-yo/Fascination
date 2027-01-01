@@ -319,7 +319,7 @@ def _ch_col(x, z, k=1.0):
 
 def _ch_plume(v, f, col, g, bx, bz, ang, long, larg, ep=0.035, lever=0.05, courbe=0.0, k=1.0, dd=0.0, fond=0.04, n=8):
     """Plume de pierre posée sur la façade : de la base (bx, bz) vers l'angle `ang` (plan XZ), nervure et barbes."""
-    prof = ((0, .55), (.20, .90), (.44, 1.0), (.66, .97), (.82, .84), (.93, .62), (1.0, .24))
+    prof = ((0, .55), (.24, .93), (.54, 1.0), (.79, .87), (.92, .64), (1.0, .24))
     sec = ((-1, None, .74), (-.86, .62, .90), (-.15, .58, .78), (0, 1.0, 1.20), (.15, .58, .78), (.86, .62, .90), (1, None, .74))
     larg *= 1.14
     base = len(v)
@@ -332,7 +332,7 @@ def _ch_plume(v, f, col, g, bx, bz, ang, long, larg, ep=0.035, lever=0.05, courb
         a += courbe * (u - u0)
         u0 = u
         lx, lz = -math.sin(a), math.cos(a)
-        w_ = w * larg / 2 * (1 + (.08 if i % 2 else -.05) * (0 < i < 5))
+        w_ = w * larg / 2 * (1 + (.08 if i % 2 else -.05) * (0 < i < 4))
         for s, h, c in sec:
             x, z = px + lx * s * w_, pz + lz * s * w_
             z_ = z
@@ -374,7 +374,7 @@ def _ch_peau(R, mat):
                 k += 1
             r.append(p[k].lerp(p[k + 1], (s - d[k]) / (d[k + 1] - d[k] + 1e-9)))
         return r
-    ni, nj = 64, 34
+    ni, nj = 44, 22
     dedans = [V((.90, 0, 0)), V((.90, 0, .48))] + [V((.90 * math.cos(PI / 2 * i / 20), 0, .95 + .87 * math.sin(PI / 2 * i / 20))) for i in range(21)]
     dedans = chemin([(p.x, p.z) for p in dedans[::2] + dedans[-1:] if True][:-1], ni)
     dehors = chemin(_CH_DEHORS, ni)
@@ -443,7 +443,6 @@ def _ch_oeil(R, g, mat, ombre, s):
                              ('fente', ombre, pts(lambda u: ligne(u) - .040, lambda u: bombe(u) * .53 + .004), [.006, .022, .006], .35),
                              ('levre_basse', mat, pts(lambda u: ligne(u) - .072, lambda u: bombe(u) * .53), [.008, .020, .008], 1.1),
                              ('pli', mat, pts(lambda u: haut(u) + .005, lambda u: .015 + bombe(u) * .06), [.018, .038, .018], 1.05),
-                             ('pli2', mat, pts(lambda u: haut(u) * .45 + ligne(u) * .55 + .03, lambda u: bombe(u) * .93), [.002, .011, .002], .72),
                              ('cerne', mat, pts(lambda u: bas(u) - .012, lambda u: .012), [.012, .027, .012], 1.1)):
         v, f = [], []
         O._tube_data(v, f, O._catmull(p, 30), r, 8)
@@ -1946,8 +1945,10 @@ def _irise():
 
 def _mousse(R, g, coque, L, P):
     """Mousse : une masse d'un seul tenant bosselée de grappes, des coulées par-dessus bord, des bulles fines et quelques grosses."""
-    ecume = M.uni('mousse', (.93, .91, .89), .42, 0, .25, 55, Subsurface_Weight=1.0, Subsurface_Scale=.04,
-                  Emission_Color=(.92, .90, .88, 1), Emission_Strength=.05)
+    ecume, nt_, b_ = M._nouvelle('o_mousse_blanche')
+    if nt_ is not None:
+        M._set(b_, Base_Color=(.90, .89, .88, 1), Roughness=.28, Subsurface_Weight=1.0, Subsurface_Scale=.03,
+               Coat_Weight=.4, Emission_Color=(.85, .88, .95, 1), Emission_Strength=.06)
 
     def boules(n, cx, cy, rx, ry, r0, r1):
         return [(cx + g.uniform(-rx, rx), cy + g.uniform(-ry, ry), r0 + (r1 - r0) * g.random() ** 2) for _ in range(n)]
@@ -1959,19 +1960,30 @@ def _mousse(R, g, coque, L, P):
             if d2 < r * r:
                 h = max(h, math.sqrt(r * r - d2))
         return h
-    gros = boules(46, 0, 0, L * .40, P * .34, .055, .15)
-    moyen = boules(190, 0, 0, L * .44, P * .42, .028, .070)
-    fin = boules(420, 0, 0, L * .45, P * .43, .014, .030)
+    gros = boules(34, 0, 0, L * .38, P * .32, .07, .16)
+    moyen = boules(130, 0, 0, L * .43, P * .41, .04, .085)
+    fin = boules(260, 0, 0, L * .45, P * .43, .022, .040)
 
     def dessus(u, v):
         t = u * TAU
         x, y = math.cos(t) * L / 2 * .935 * v, math.sin(t) * P / 2 * .935 * v
         bord = max(0.0, 1 - v ** 6)
         amas = max(0.0, .55 + 1.6 * noise.noise(V((x * 2.6, y * 2.6, 3.1))))
-        h = bosse(gros, x, y) * .9 * amas + bosse(moyen, x, y) * .75 + bosse(fin, x, y) * .6
+        h = max(bosse(gros, x, y) * (.5 + .8 * amas), bosse(moyen, x, y) * 1.25, bosse(fin, x, y) * 1.1) + bosse(fin, x + .013, y) * .25
         zb = coque(u, 10 / 14)[2]
         return V((x, y, .672 + (h + .03 * amas) * (.25 + .75 * bord) + (zb - .70) * v ** 8))
-    _grille(R, ecume, dessus, 150, 40, 'mousse', 75)
+    _grille(R, ecume, dessus, 110, 30, 'mousse', 75)
+    def bulle(mat, r, pos, sub):
+        bm = bmesh.new()
+        bmesh.ops.create_icosphere(bm, subdivisions=sub, radius=r)
+        bmesh.ops.translate(bm, verts=bm.verts, vec=pos)
+        me = bpy.data.meshes.new('bulle')
+        bm.to_mesh(me)
+        bm.free()
+        me.shade_smooth()
+        me.materials.append(mat)
+        O._teinte(me)
+        return O._attacher(O._lier(bpy.data.objects.new('bulle', me)), R)
     # les coulées : des nappes qui épousent le flanc, épaisses en haut, effilées en bas
     for u0, large, bas, ep in ((.70, .065, 3.0, 1.0), (.80, .035, 4.6, .7), (.615, .030, 5.0, .6)):
         grumeaux = boules(60, 0, .5, 1, .5, .07, .22)
@@ -1992,25 +2004,17 @@ def _mousse(R, g, coque, L, P):
             if k > 8.0:
                 p.z += h * .5
             return p
-        _grille(R, ecume, nappe, 26, 30, 'coulee', 80)
+        _grille(R, ecume, nappe, 18, 24, 'coulee', 80)
+        for _ in range(22):
+            r = g.uniform(.012, .030)
+            bulle(ecume, r, V(nappe(g.uniform(.15, .85), g.random() * .92)), 1)
     # bulles fines posées sur la masse, et quelques grosses bulles irisées qui s'envolent
-    def bulle(mat, r, pos, sub):
-        bm = bmesh.new()
-        bmesh.ops.create_icosphere(bm, subdivisions=sub, radius=r)
-        bmesh.ops.translate(bm, verts=bm.verts, vec=pos)
-        me = bpy.data.meshes.new('bulle')
-        bm.to_mesh(me)
-        bm.free()
-        me.shade_smooth()
-        me.materials.append(mat)
-        O._teinte(me)
-        return O._attacher(O._lier(bpy.data.objects.new('bulle', me)), R)
     eau_ = _irise()
-    for i in range(130):
+    for i in range(190):
         u, v = g.random(), g.random() ** .5 * .97
         p = dessus(u, v)
-        r = .008 + .022 * g.random() ** 2.5
-        bulle(ecume if i % 4 else eau_, r, p + V((0, 0, r * .3)), 1 if r < .022 else 2)
+        r = .012 + .030 * g.random() ** 2.5
+        bulle(ecume if i % 5 else eau_, r, p + V((0, 0, r * .35)), 1)
     for x, y, z, r in ((-.52, -.20, 1.12, .105), (.30, -.34, 1.30, .065), (.62, .02, 1.05, .055), (-.20, -.30, 1.40, .040),
                        (-.72, -.22, 1.48, .032), (.80, -.28, 1.38, .085), (.05, -.10, 1.08, .030), (-.38, -.10, 1.00, .045),
                        (.46, -.22, .98, .028), (.70, -.15, 1.62, .026)):

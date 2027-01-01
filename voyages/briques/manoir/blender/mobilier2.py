@@ -870,17 +870,39 @@ def gloriette(graine=203, rayon=1.25, energie=4.0):
     return R
 
 
+def _rouage(R, mat, c, r, dents, ep, rot):
+    """Roue dentée légère : une couronne dentée d'un seul maillage, cinq rayons, un moyeu."""
+    e = O._racine('engrenage')
+    O._attacher(e, R)
+    e.location = c
+    e.rotation_euler = rot
+    n = dents * 4
+    v, f = [], []
+    for i in range(n):
+        a = TAU * i / n
+        q = r * (1.07 if i % 4 in (1, 2) else .91)
+        for rr, y in ((q, -ep / 2), (q, ep / 2), (r * .70, ep / 2), (r * .70, -ep / 2)):
+            v.append((math.cos(a) * rr, y, math.sin(a) * rr))
+    for i in range(n):
+        for k in range(4):
+            a, b = i * 4 + k, i * 4 + (k + 1) % 4
+            f.append((a, b, ((i + 1) % n) * 4 + (k + 1) % 4, ((i + 1) % n) * 4 + k))
+    O._maille('couronne', v, f, mat, e, angle=30)
+    _lot(e, mat, [([(0, 0, 0), (math.cos(TAU * i / 5) * r * .74, 0, math.sin(TAU * i / 5) * r * .74)], r * .06, 2) for i in range(5)], 5, 'rayons')
+    O._tour(e, mat, [(.001, -ep), (r * .2, -ep * .8), (r * .2, ep * .8), (.001, ep)], 10, rot=(PI / 2, 0, 0), nom='moyeu')
+
+
 # ---------------------------------------------------------------- 4. l'établi d'horloger
 
 def _montre(R, x, y, z, r, g):
     """Montre à gousset face vers -Y."""
-    O._tour(R, _or_use(), [(.001, 0), (r * .9, 0), (r, r * .18), (r * .92, r * .34), (r * .80, r * .30)], 24, (x, y, z), rot=(PI / 2, 0, 0), nom='boitier')
+    O._tour(R, _or_use(), [(.001, 0), (r * .9, 0), (r, r * .18), (r * .92, r * .34), (r * .80, r * .30)], 18, (x, y, z), rot=(PI / 2, 0, 0), nom='boitier')
     O._tour(R, MB._faience(), [(.001, 0), (r * .80, .001)], 24, (x, y - r * .30, z), rot=(PI / 2, 0, 0), nom='cadran')
     noir = M.uni('aiguille', (.012, .01, .01), .4, .5)
     yy = y - r * .34
     for a, l in ((g.uniform(0, TAU), .5), (g.uniform(0, TAU), .68)):
         _t(R, noir, [(x, yy, z), (x + math.cos(a) * r * l, yy, z + math.sin(a) * r * l)], r * .035, 2, 4, 'aiguille')
-    O._anneau(R, _or_use(), r * .16, r * .08, r * .07, (x, y - r * .15, z + r * 1.14), (PI / 2, 0, 0), 14)
+    O._anneau(R, _or_use(), r * .16, r * .08, r * .07, (x, y - r * .15, z + r * 1.14), (PI / 2, 0, 0), 10)
 
 
 def etabli_horloger(graine=204, energie=8.0):
@@ -939,7 +961,7 @@ def etabli_horloger(graine=204, energie=8.0):
         _etoile(R, noir, (math.cos(a) * l * .8, .231, cz + math.sin(a) * l * .8), .022, .006, 4)
     O._sphere(R, ord_, .022, (0, .226, cz), 12, 8)
     for x, z, r, d in ((-.20, H + 1.20, .085, 14), (-.07, H + 1.28, .055, 10), (.21, H + 1.21, .10, 16)):
-        MB._roue(R, ord_, (x, .215, z), r, d, .018, (0, g.random(), 0))
+        _rouage(R, ord_, (x, .215, z), r, d, .018, (0, g.random(), 0))
     # montres pendues et outils accrochés
     for x, l, r in ((-.41, .20, .048), (-.33, .36, .036), (.35, .17, .040), (.42, .34, .052), (.31, .50, .033)):
         z = H + .78 - l
@@ -973,11 +995,11 @@ def etabli_horloger(graine=204, energie=8.0):
     # le mouvement ouvert, les rouages épars, la loupe d'horloger, la soucoupe de vis
     O._tour(R, ord_, [(.001, 0), (.15, 0), (.16, .012), (.15, .02), (.14, .016)], 40, (-.04, -.07, H), nom='platine')
     for dx, dy, dz, r, d in ((-.06, .02, .030, .065, 14), (.05, .03, .040, .048, 11), (.03, -.07, .030, .055, 12), (-.02, -.02, .058, .030, 8)):
-        MB._roue(R, laiton if d % 2 else ord_, (-.04 + dx, -.07 + dy, H + dz), r, d, .009, (PI / 2, g.random(), 0))
+        _rouage(R, laiton if d % 2 else ord_, (-.04 + dx, -.07 + dy, H + dz), r, d, .009, (PI / 2, g.random(), 0))
         _t(R, M.uni('acier', (.45, .45, .48), .25, 1.0), [(-.04 + dx, -.07 + dy, H), (-.04 + dx, -.07 + dy, H + dz + .022)], .006, 2, 6, 'axe')
     O._tour(R, M.emissif('rubis', (.9, .02, .06), .7, base=(.4, .0, .02), rugo=.05), [(.012, 0), (.008, .01), (.001, .012)], 10, (.02, -.04, H + .06))
     for x, y, r, d in ((-.38, -.22, .055, 12), (-.30, -.30, .030, 9), (.22, -.22, .038, 10), (.34, .02, .070, 15)):
-        MB._roue(R, ord_, (x, y, H + .007), r, d, .012, (PI / 2, 0, g.random()))
+        _rouage(R, ord_, (x, y, H + .007), r, d, .012, (PI / 2, 0, g.random()))
     _montre(R, .24, -.28, H + .06, .055, g)
     O._tour(R, noir, [(.032, 0), (.036, .02), (.026, .045), (.030, .075)], 16, (-.50, -.24, H), fond=False)
     O._tour(R, MB._faience(), [(.04, 0), (.065, .025), (.06, .028)], 20, (.46, -.25, H))
@@ -988,10 +1010,12 @@ def etabli_horloger(graine=204, energie=8.0):
         _cailloux(R, ord_, [(x + g.uniform(-.025, .025), y + g.uniform(-.025, .025), H + .012 + g.random() * h * .5, .011) for _ in range(20)], 1, False)
         O._tour(R, blond, [(.001, 0), (.034, 0), (.036, .025), (.001, .028)], 14, (x, y, H + h + .012))
     # le filet de sable doré qui tombe de la roue et s'amasse au sol
-    sable = M.emissif('filet_sable', (1.0, .55, .08), 2.2, base=(.7, .4, .05))
-    _t(R, sable, [(.40, -.38, H - .09), (.41, -.40, .5), (.40, -.39, .06)], [.004, .003, .006], 12, 5, 'filet')
-    O._tour(R, sable, [(.13, 0), (.075, .028), (.02, .065), (.001, .07)], 20, (.40, -.39, 0))
-    MB._roue(R, ord_, (.40, -.33, H - .05), .045, 10, .012, (0, 0, 0))
+    sable = M.emissif('filet_sable', (1.0, .50, .04), .7, base=(.7, .4, .05))
+    _t(R, sable, [(.40, -.38, H - .09), (.41, -.40, .5), (.40, -.39, .06)], [.0022, .0016, .003], 12, 5, 'filet')
+    O._tour(R, sable, [(.085, 0), (.045, .02), (.012, .045), (.001, .048)], 20, (.40, -.39, 0))
+    _cailloux(R, sable, [(.40 + g.gauss(0, .045), -.39 + g.gauss(0, .045), .006 + .5 * max(0, .04 - abs(g.gauss(0, .03))), .004) for _ in range(60)])
+    _cailloux(R, sable, [(.402 + g.gauss(0, .006), -.392, .06 + i * .029, .0035) for i in range(26)])
+    _rouage(R, ord_, (.40, -.33, H - .05), .045, 10, .012, (0, 0, 0))
     # le tabouret haut, un peu tiré
     x, y = -.18, -.72
     vel = MB._velours_rase('cuir_brun', (.16, .045, .010))
@@ -1057,7 +1081,7 @@ def table_cartes(graine=205, energie=5.0):
         u, w = (a * 2 - 1) * .92, (b * 2 - 1) * .90
         onde = .006 * noise.noise(V((u * 3, w * 3, 7))) + .012 * max(0, a - .93) / .07 * max(0, .3 - b) / .3
         return S(u, w, .008 + onde)
-    MB._grille(R, _peint(), carte, 150, 96, 'carte', 80, col=coul)
+    MB._grille(R, _peint(), carte, 124, 78, 'carte', 80, col=coul)
     encre = M.uni('encre_brune', (.07, .03, .012), .6)
     orv = M.emissif('dorure_carte', (.95, .62, .12), .35, base=(.7, .45, .08), rugo=.25)
     traits = []
@@ -1199,13 +1223,14 @@ def colimacon(graine=206, energie=4.0):
         z = .15 + (i + 1) * hm
         a = a0 + i * A
         arc_ = [P(a + A * 1.16 * k / 7, ro + .012 * math.sin(k * PI / 7), 0) for k in range(8)]
-        _dalle(R, blond, [(p.x, p.y) for p in (P(a, ri, 0), *arc_, P(a + A * 1.16, ri, 0))], z - .045, z, .012, 'marche')
+        _dalle(R, blond, [(p.x, p.y) for p in (P(a, ri, 0), *arc_, P(a + A * 1.16, ri, 0))], z - .06, z, .016, 'marche')
         _lot(R, laiton, [([P(a, ri + .02, z - .006), P(a, ro, z - .006)], .011, 2)], 6, 'nez')
         _t(R, bois, [P(a + .04, ri, z - .17), P(a + .06, ro * .45, z - .075), P(a + .06, ro * .9, z - .058)], [.035, .030, .016], 10, 8, 'console')
         am = a + A * .55
         balustres.append(am)
         pb = P(am, ro - .045, z)
-        O._tour(R, noir, [(.016, 0), (.024, .03), (.010, .08), (.018, .40), (.028, .45), (.010, .52), (.011, .80), (.020, .86)], 10, tuple(pb), nom='barreau')
+        O._tour(R, ord_, [(.020, 0), (.032, .03), (.013, .08), (.023, .40), (.038, .45), (.013, .52), (.014, .80), (.026, .86)], 10, tuple(pb), nom='barreau')
+        _etoile(R, ord_, tuple(P(a + A * .58, ro + .035, z - .085)), .048, .014)
         # volute de fer entre deux barreaux
         pts = []
         for k in range(30):
@@ -1219,7 +1244,7 @@ def colimacon(graine=206, energie=4.0):
         # contremarche ajourée
         filets.append(([P(a + .015, ri + .10 + k * .06, z - hm + .02 + .07 * math.sin(k * PI / 3) ** 2) for k in range(12)], .006, 24))
     d = [rampe[0] + V((.10, -.06, -.16))] + rampe + [P(a0 + n * A + .15, ro - .045, ht + .90)]
-    _t(R, bois, d, .034, 140, 10, 'main_courante')
+    _t(R, bois, d, .048, 140, 10, 'main_courante')
     _lot(R, ord_, [([p + V((0, 0, .031)) for p in d], .008, 100)], 5, 'filet')
     pts = []
     c = d[0]
@@ -1229,7 +1254,17 @@ def colimacon(graine=206, energie=4.0):
         rr = .10 * (1 - .6 * u)
         pts.append(c + V((0, 0, -.10)) + P(a0 - PI / 2, rr * math.cos(q), rr * math.sin(q)))
     _t(R, bois, pts, [.034, .028, .015], 40, 10, 'crosse')
-    _lot(R, noir, filets, 5, 'ferronnerie')
+    _lot(R, ord_, filets, 5, 'ferronnerie')
+    # le limon : un ruban de bois qui porte le bout des marches
+
+    def limon(u, v):
+        k = u * n * 1.0
+        a = a0 + k * A
+        z = .15 + k * hm + .015 - .155 * v
+        return P(a, ro + .004 + .012 * math.sin(v * PI), max(.15, z))
+    MB._grille(R, bois, limon, 90, 3, 'limon', 40)
+    for v_ in (0.0, 1.0):
+        _t(R, ord_ if not v_ else bois, [limon(i / 60, v_) for i in range(61)], .016 if v_ else .010, 90, 6, 'bord_limon')
     # le palier, sa rambarde et la lanterne
     a = a0 + n * A
     sect = [P(a + math.radians(105) * k / 14, ro, 0) for k in range(15)]
@@ -1270,15 +1305,15 @@ def colimacon(graine=206, energie=4.0):
             for dz in (.003, e - .003):
                 O._boite(R, m_, (w, p, .007), (x, y, z + dz), .002, 1, rot=(0, 0, rz))
             dos = mx @ V((-w / 2 + .004, 0, 0))
-            O._boite(R, m_, (.012, p, e), (x + dos.x, y + dos.y, z + e / 2), .005, 2, rot=(0, 0, rz))
+            O._boite(R, m_, (.012, p, e), (x + dos.x, y + dos.y, z + e / 2), .005, 1, rot=(0, 0, rz))
             for dy in (-p * .32, p * .32):
                 q = mx @ V((-w / 2 - .003, dy, 0))
                 O._boite(R, ord_, (.004, .008, e), (x + q.x, y + q.y, z + e / 2), .001, 1, rot=(0, 0, rz))
             z += e
-    for i, nb, r in ((0, 4, .52), (1, 2, .34), (3, 5, .42), (4, 2, .62), (6, 3, .30), (8, 4, .50), (10, 2, .38), (11, 3, .55)):
+    for i, nb, r in ((0, 5, .58), (1, 3, .40), (2, 2, .66), (3, 5, .50), (4, 3, .66), (5, 2, .68), (6, 4, .45), (7, 2, .64), (8, 5, .56), (10, 3, .52), (11, 4, .62)):
         p = P(a0 + i * A + A * .62, r, 0)
         pile(p.x, p.y, .15 + (i + 1) * hm, nb, .95)
-    for x, y, nb in ((.35, -.72, 6), (.62, -.55, 3), (-.75, .15, 4)):
+    for x, y, nb in ((.35, -.72, 7), (.62, -.55, 4), (-.75, .15, 5), (-.52, -.62, 3)):
         pile(x, y, .15, nb)
     p = P(a0 + A * 2.6, .55, .15 + 3 * hm)
     papier = M.uni('page', (.72, .60, .38), .75, 0, .3, 120)
@@ -1565,9 +1600,9 @@ def cage_oiseaux(graine=208):
                                 ((.30, -.30, z0 + .13), (.2, -1, -.15)), ((-.42, -.30, .012), (1, .3, 0)), ((.30, -.46, .012), (-.6, -1, 0)), ((-.36, -.18, z0 + .128), (-1, -.4, 0)))):
         p, d = V(p), V(d).normalized()
         n = (0, -.35, 1)
-        lst = [(p, d, n, .17, .055, .22)]
+        lst = [(p, d, n, .11, .034, .22)]
         _feuillage(R, bleus[i % 2], lst, 'plume')
-        _t(R, rachis, [p - d * .025, p + d * .06 + V((0, 0, .014)), p + d * .155], [.0035, .0025, .001], 8, 4, 'rachis')
+        _t(R, rachis, [p - d * .018, p + d * .04 + V((0, 0, .009)), p + d * .10], [.0025, .0018, .0008], 8, 4, 'rachis')
     O._guingois(R, g, .45, 2.3)
     return R
 
@@ -1609,7 +1644,9 @@ def fontaine(graine=209):
     pierre, vdg, ord_ = _pierre_moussue(), _vertdegris(), _or_use()
     claire = _patine('pierre_claire', ((.34, (.20, .16, .11)), (.52, (.48, .40, .30)), (.75, (.66, .57, .43))), 4, rugo=.7, vernis=0, grain=.6)
     eau = _eau()
-    jet = M.emissif('jet_eau', (.55, .85, 1.0), .35, base=(.5, .75, .85), rugo=.02)
+    jet, nt_, b_ = M._nouvelle('o_jet_eau2')
+    if nt_ is not None:
+        M._set(b_, Base_Color=(.5, .8, .9, 1), Roughness=.04, Alpha=.34, Emission_Color=(.45, .80, 1.0, 1), Emission_Strength=.28)
     n8 = [TAU * i / 8 + PI / 8 for i in range(8)]
     ro = 1.10
 
@@ -1681,7 +1718,7 @@ def fontaine(graine=209):
         _feuillage(R, ecaille, [(pts[-2], d * q + up * h + lat * w, d * -.3 + up, .24, .11, .3, True) for q, h, w in ((.9, .5, .7), (1, .6, 0), (.9, .5, -.7))], 'queue')
         # le jet qui sort de la bouche
         b0 = tete + d * .06 - up * .055
-        _sans_ombre(_t(R, jet, [b0, b0 + d * .14 + up * .02, b0 + d * .27 - up * .03, V((*(b0 + d * .34)[:2], .385))], [.013, .010, .009, .016], 22, 8, 'jet'))
+        _sans_ombre(_t(R, jet, [b0, b0 + d * .14 + up * .02, b0 + d * .27 - up * .03, V((*(b0 + d * .34)[:2], .385))], [.018, .013, .011, .019], 22, 8, 'jet'))
         for r_ in (.05, .10, .16):
             c = V((*(b0 + d * .34)[:2], .383))
             _sans_ombre(_t(R, jet, [c + V((math.cos(q) * r_, math.sin(q) * r_, 0)) for q in [TAU * i / 20 for i in range(21)]], .0025, 30, 4, 'ride'))
@@ -1697,8 +1734,8 @@ def fontaine(graine=209):
             up = V((0, 0, 1))
             p = d * (r * 1.02) + up * (z + .225)
             bas = .39 if z < 1.5 else 1.43
-            _sans_ombre(_t(R, jet, [p, p + d * .055 - up * .04, p + d * .085 - up * (p.z - bas) * .5, p + d * .095 - up * (p.z - bas)], [.010, .006, .005, .009], 14, 6, 'filet'))
-    vasque(1.20, .58, 56)
+            _sans_ombre(_t(R, jet, [p, p + d * .055 - up * .04, p + d * .085 - up * (p.z - bas) * .5, p + d * .095 - up * (p.z - bas)], [.007, .0045, .0035, .006], 14, 6, 'filet'))
+    vasque(1.22, .50, 56)
     O._tour(R, claire, [(.13, 1.29), (.09, 1.42), (.065, 1.62), (.09, 1.72), (.11, 1.76)], 20, nom='fut')
     vasque(1.76, .31, 40)
     O._tour(R, vdg, [(.08, 1.85), (.05, 1.96), (.09, 2.02), (.075, 2.08), (.03, 2.12), (.05, 2.17), (.02, 2.22), (.001, 2.36)], 24, module=lambda t, i: 1 + (.10 * abs(math.sin(t * 4)) if 1 < i < 5 else 0))
@@ -1781,7 +1818,7 @@ def estrade_theatre(graine=210, energie=8.0):
             if abs(x - .35) < .06 + .20 * h and vague > .2:
                 c = c.lerp(V((.90, .58, .18)), .8)
         return tuple(c * (1 + .12 * noise.noise(V((x * 15, z * 15, 4)))))
-    MB._grille(R, _peint(), lambda u, v: V(((u - .5) * 2.1, .46, H + v * 2.1)), 110, 110, 'toile', 60, col=toile_c)
+    MB._grille(R, _peint(), lambda u, v: V(((u - .5) * 2.1, .46, H + v * 2.1)), 76, 84, 'toile', 60, col=toile_c)
     orv = M.emissif('astre_toile', (1.0, .75, .30), 2.2, base=(.8, .55, .15))
     for i in range(26):
         x, z = g.uniform(-.80, .80), g.uniform(H + 1.05, H + 1.95)
@@ -1793,8 +1830,10 @@ def estrade_theatre(graine=210, energie=8.0):
         MB._prisme(R, _patine('vague%d' % k, ((.4, tuple(c * .7 for c in coul)), (.65, coul)), 6, rugo=.5), pts, y, y + .03, .006, nom='vague')
         _lot(R, MB._faience(), [([(x, y - .004, z) for x, z in pts[1:-1]], .0095, 2)], 5, 'ecume')
     ile = [(-.80, H + .40), (-.74, H + .62), (-.62, H + .66), (-.58, H + .90), (-.52, H + .92), (-.50, H + 1.08), (-.45, H + 1.12), (-.42, H + .92), (-.33, H + .74), (-.24, H + .70), (-.16, H + .40)]
-    MB._prisme(R, M.uni('ile_peinte', (.012, .020, .035), .7, 0, .6, 12), ile, .37, .40, .008, nom='ile')
-    O._boite(R, orv, (.022, .004, .035), (-.475, .365, H + 1.0), .002, 1)
+    MB._prisme(R, M.uni('ile_peinte', (.055, .045, .085), .7, 0, .6, 12), ile, .37, .40, .008, nom='ile')
+    for x, z in ((-.475, 1.0), (-.48, .92), (-.64, .58), (-.38, .66)):
+        O._boite(R, orv, (.026, .004, .040), (x, .365, H + z), .002, 1)
+    MB._prisme(R, M.uni('toit_peint', (.22, .02, .015), .5), [(-.56, H + 1.07), (-.47, H + 1.25), (-.39, H + 1.07)], .355, .37, .004)
     # les piliers et l'arche sculptée
     xa = 1.05
     for s in (-1, 1):
@@ -1850,7 +1889,7 @@ def estrade_theatre(graine=210, energie=8.0):
             if v < .03:
                 z += .025 * math.sin(u * 31)
             return V((x, y, z))
-        MB._grille(R, vel, f, 90, 50, 'rideau', 80)
+        MB._grille(R, vel, f, 66, 34, 'rideau', 80)
         pts = [f(u, .36) + V((0, -.085, -.02 * math.sin(u * PI))) for u in [i / 10 for i in range(11)]]
         pts.append(V((s * 1.10, -.25, H + .92)))
         _t(R, cordon, pts, .022, 40, 8, 'embrasse')
@@ -1883,7 +1922,7 @@ def estrade_theatre(graine=210, energie=8.0):
             a = PI * (.06 + .88 * u)
             r = .095 * v * (1 + .09 * abs(math.sin(u * PI * 8)))
             return V((x - math.cos(a) * r, -.505 - .045 * math.sin(v * PI * .6), H + .005 + math.sin(a) * r * 1.05))
-        MB._grille(R, ord_, coque, 32, 6, 'coquille', 40)
+        MB._grille(R, M.emissif('coquille_rampe', (1.0, .45, .10), .45, base=(.75, .50, .14), rugo=.3), coque, 32, 6, 'coquille', 40)
         _sans_ombre(O._sphere(R, lum, .022, (x, -.47, H + .04), 10, 6))
         O._vide(R, 'flamme', (x, -.47, H + .045), .05, 'bougies')
         O._lampe_point(R, (x, -.41, H + .10), energie * .18, (1.0, .6, .22), 'bougies', .03)
@@ -1934,27 +1973,27 @@ def metier_tisser(graine=211):
     for x, r in ((0, .085), (-.34, .045), (.36, .05), (-.60, .028), (.62, .03)):
         _etoile(R, ord_, (x, -.07, 2.10 + .07 * math.cos(x / X * PI / 2) ** 2), r, .022)
     # les fils de chaîne, en lumière
-    fil = M.emissif('fil_lumiere', (1.0, .58, .10), 3.2, base=(.8, .5, .1))
-    fil2 = M.emissif('fil_clair', (1.0, .80, .40), 4.5, base=(.9, .7, .3))
+    fil = M.emissif('fil_lumiere', (1.0, .38, .012), 1.7, base=(.5, .25, .02))
+    fil2 = M.emissif('fil_clair', (1.0, .62, .10), 3.0, base=(.7, .45, .1))
     chaine, clairs = [], []
     n = 58
     for i in range(n):
         x = -.74 + 1.48 * i / (n - 1)
         pair = i % 2
         pts = [(x, -.015 - .03 * pair, 1.25), (x * .99, -.065, 1.60), (x, -.075, 1.96)]
-        (clairs if i % 7 == 3 else chaine).append((pts, .0022, 12))
+        (clairs if i % 7 == 3 else chaine).append((pts, .0019, 12))
         if i % 3 == 0:
             chaine.append(([(x, .075, 2.0), (x, .35, 1.65), (x, .62, 1.225)], .0018, 2))
     _sans_ombre(_lot(R, fil, chaine, 4, 'chaine'))
     _sans_ombre(_lot(R, fil2, clairs, 4, 'chaine_claire'))
     # des fils échappés qui s'envolent et retombent
     libres = []
-    for i in range(7):
+    for i in range(4):
         x = g.uniform(-.7, .7)
         pts = [(x, -.06, 1.9 - .4 * g.random())]
         for k in range(1, 6):
             pts.append((x + math.copysign(.06 * k, x) + g.uniform(-.05, .05), -.08 - .06 * k + g.uniform(-.03, .03), pts[0][2] - .09 * k * k * .35 - .04 * k))
-        libres.append((pts, [.003, .002, .0006], 20))
+        libres.append((pts, [.0018, .0013, .0004], 20))
     _sans_ombre(_lot(R, fil, libres, 4, 'fils_libres'))
     O._lampe_point(R, (0, -.25, 1.65), 6.0, (1.0, .62, .18), 'sable', .35)
     # l'étoffe tissée : nuit bleue et constellations, bord du haut effiloché

@@ -118,17 +118,17 @@ def cerf():
         d = ote(d, np.linalg.norm(Q - A(.056, -.066, .020), axis=1) - .0262, .010)
         d = ote(d, ell(Q, (.022, -.205, -.014), (.008, .020, .011), rotz(-.5)), .006)
         # le cou, épais, sort du bois
-        n = cone(P, (0, .010, -.120), (0, -.140, .010), .140, .082)
+        n = cone(P, (0, .012, -.085), (0, -.140, .012), .122, .080)
         n = uni(n, cone(P, (0, -.140, .010), tuple(mon((0, .025, -.015))), .082, .068), .04)
-        n = uni(n, ell(P, (0, -.075, -.115), (.095, .085, .10)), .06)
+        n = uni(n, ell(P, (0, -.085, -.085), (.082, .078, .085)), .05)
         d = uni(d, n, .045)
         return np.maximum(d, P[:, 1] + .030)
     P, Q = sculpter(miroir(champ), (.0, -.50, -.28), (.17, -.02, .25), .0042) if False else sculpter(miroir(champ), (-.18, -.50, -.28), (.18, -.02, .25), .0043)
     q = loc(P)
-    col = unie(P, (.30, .125, .042))
+    col = unie(P, (.27, .100, .028))
     col = teinte(col, lis(.35, .75, bruit(P, 9, 1)) * .6, (.20, .075, .028))
-    col = teinte(col, gs(P, (0, -.16, -.10), (.075, .12, .13)) * 1.4, (.78, .64, .45))            # le plastron
-    col = teinte(col, gs(q, (0, -.14, -.062), (.062, .075, .040)) * 1.5, (.80, .68, .50))         # menton, lèvre
+    col = teinte(col, gs(P, (0, -.17, -.075), (.052, .10, .11)) * 1.3, (.74, .52, .28))            # le plastron
+    col = teinte(col, gs(q, (0, -.14, -.062), (.062, .075, .040)) * 1.3, (.58, .40, .22))         # menton, lèvre
     col = teinte(col, gs(q, (.056, -.066, .022), (.032, .04, .030)) * .9, (.66, .47, .28))        # tour de l'œil
     col = teinte(col, gs(q, (0, -.09, .05), (.022, .08, .05)) * .9, (.13, .055, .025))            # chanfrein
     col = teinte(col, gs(q, (0, -.175, -.025), (.045, .030, .040), False), (.16, .085, .055))
@@ -139,10 +139,10 @@ def cerf():
     nez_ = mon((0, -.205, -.022))
 
     def lon(p):
-        return (.024 - .017 * face(p)) + .030 * poitrail(p)
+        return (.024 - .015 * face(p)) + .028 * poitrail(p)
 
     def dens(p, n):
-        return np.where(np.linalg.norm(p - nez_, axis=1) < .038, 0, 1) * (1 - .9 * (p[:, 1] > -.034))
+        return np.where(np.linalg.norm(p - nez_, axis=1) < .038, 0, 1) * (1 - .9 * (p[:, 1] > -.034)) * (1 + 1.6 * face(p))
     Tr.add(pelage(P, Q, col, 30000, lon, T.peigne_depuis(tuple(nez_), .9, .25), leve=17, touffe=.6, retombe=.22, w=w, dens=dens, rayon=.0005))
     # la truffe
     Pn, Qn = ellipsoide(mon((0, -.196, -.012)), (.028, .019, .020), rotx(math.radians(-14)) @ RT, 30, 20)
@@ -274,7 +274,7 @@ def _flamme(pos, i):
     p = A(*pos)
     ps = p + A(0, 0, .001)
     out = []
-    for nom, r, h, col, force in (('fl', .0078, .040, (1.0, .36, .06), 5.), ('fc', .0040, .019, (1.0, .82, .50), 14.)):
+    for nom, r, h, col, force in (('fl', .0078, .040, (1.0, .24, .02), 3.), ('fc', .0040, .019, (1.0, .66, .25), 9.)):
         P, Q = _tournage(ps, [(.0006, 0), (r * .8, h * .10), (r, h * .26), (r * .68, h * .50), (r * .30, h * .76), (.0002, h)], 10)
 
         def local(V, c, i=i):
@@ -288,7 +288,7 @@ def _flamme(pos, i):
     return out
 
 
-def _fumee(nom, pos, h, r, ctrl, graine, boucles=2.2, col=(.55, .56, .62), monte=True):
+def _fumee(nom, pos, h, r, ctrl, graine, boucles=2.2, col=(.55, .56, .62), w=1.):
     """Un filet de fumée qui monte ; `ctrl` (0..1) le fait paraître."""
     p = A(*pos)
     u = np.linspace(0, 1, 40)
@@ -306,7 +306,7 @@ def _fumee(nom, pos, h, r, ctrl, graine, boucles=2.2, col=(.55, .56, .62), monte
         vis = lis(.0, .25, k - z * .6)[:, None]
         axe = p + (q - p) * A(0, 0, 1)
         return (axe + (q - axe) * vis).astype(F)
-    return Piece(nom, P, Q, ('fumee',), col=col, local=local, ombre=False)
+    return Piece(nom, P, Q, ('fumee',), col=col, local=local, ombre=False, w=w)
 
 
 # ---------------------------------------------------------------- 2. la licorne enrhumée
@@ -333,7 +333,7 @@ def licorne():
         d = ote(d, np.linalg.norm(Q - A(.054, -.060, .020), axis=1) - .029, .008)
         d = ote(d, ell(Q, (.031, -.198, -.076), (.010, .022, .016), rotz(-.6) @ roty(.5)), .007)
         d = ote(d, np.maximum(np.abs(Q[:, 2] + .112 - .006 * np.cos(Q[:, 0] * 30)) - .0012, Q[:, 1] + .125), .004)
-        n = cone(P, (0, .01, -.13), (0, -.115, .00), .118, .074)
+        n = cone(P, (0, .012, -.10), (0, -.115, .005), .104, .072)
         n = uni(n, cone(P, (0, -.115, .00), tuple(mon((0, .02, -.02))), .074, .064), .04)
         d = uni(d, n, .04)
         return np.maximum(d, P[:, 1] + .030)
@@ -380,8 +380,8 @@ def licorne():
         ph = g.uniform(0, TAU)
         for h in range(40):
             t = np.linspace(0, 1, 11, dtype=F)[:, None]
-            rad = (.011 + .004 * g.random()) * np.sin(np.pi * np.clip(t * .85 + .08, 0, 1))
-            a = t * TAU * 2.4 + ph
+            rad = (.014 + .006 * g.random()) * np.sin(np.pi * np.clip(t * .85 + .08, 0, 1))
+            a = t * TAU * 3.0 + ph
             onde = np.concatenate([np.cos(a), np.sin(a) * .7, np.sin(a * .9) * .6], 1) * rad
             ec = g.normal(0, .0048, 3).astype(F)
             meches.append(gu + onde + ec * (1 - .6 * t ** 2))
@@ -423,11 +423,11 @@ def licorne():
         if not e:
             return V
         M = R3((0, 1, 0), 17 * e * k) @ R3((1, 0, 0), 10 * e)
-        return (autour(V, M, (0, -.13, .02)) + A(0, -.012 * e, -.085 * e * k)).astype(F)
+        return (autour(V, M, (0, -.13, .02)) + A(0, -.022 * e, -.115 * e * k)).astype(F)
     for i, (Pa, Qa, ca) in enumerate(parts):
         Tr.add(Piece('echarpe%d' % i, Pa, Qa, ('laine',), col=ca, w=.30 + .2 * i, local=lambda V, c, k=1. - .45 * i: tombe(V, c, k)))
     # le pan qui pend
-    chemin = K.spline([A(.040, -.205, -.045), A(.088, -.222, -.095), A(.100, -.215, -.170), A(.104, -.200, -.255)], 70)
+    chemin = K.spline([A(.046, -.200, -.045), A(.104, -.214, -.095), A(.122, -.205, -.170), A(.128, -.188, -.255)], 70)
     larg = np.linspace(.052, .072, 70)
 
     def pan(cote):
@@ -458,6 +458,24 @@ def licorne():
         return (gp + (V - gp) * A(k, k, k * 1.25)).astype(F)
     Tr.add(Piece('goutte', *ellipsoide(gp, (.0075, .0075, .0085), nu=20, nv=14), ('verre',), local=goutte, ombre=False))
 
+    # les postillons de l'éternuement
+    n = 70
+    g2 = np.random.default_rng(9)
+    dirs = unit(A(0, -1, -.45) + g2.normal(0, .34, (n, 3)).astype(F))
+    loin = g2.uniform(.05, .17, n).astype(F)
+    gros = g2.uniform(.0014, .0036, n).astype(F)
+    grains = [ellipsoide((0, 0, 0), (1, 1, 1), nu=7, nv=5) for _ in range(n)]
+    Pg, Qg = joindre(grains)
+    m_ = len(grains[0][0])
+    bouche_ = mon((0, -.205, -.095))
+
+    def pchit(V, c):
+        k = c.get('pchit', 0.)
+        r = gros * (math.sin(math.pi * min(1, max(0, k))) ** .5 if 0 < k < 1 else 0.)
+        pos = bouche_ + dirs * (loin * (k ** .6))[:, None] + A(0, 0, -.05 * k * k)
+        return (np.repeat(pos, m_, 0) + V * np.repeat(r, m_)[:, None]).astype(F)
+    Tr.add(Piece('postillons', Pg, Qg, ('lueur', .55), col=(.65, .75, .85), local=pchit, w=1, ombre=False))
+
     def etat(t, reve):
         if not reve:
             return dict(lacet=13, tangage=-2, paup_g=.55, paup_d=.30, sourcil=.5, regard_x=-8, regard_z=-6, goutte=.75, t=t)
@@ -469,7 +487,9 @@ def licorne():
         c['goutte'] = max(0., c['goutte'] - .35 * renifle)
         monte = L((.9, 0), (1.4, .55), (1.55, .40), (1.95, 1), (2.05, 0))       # a… a… aaa…
         tchoum = L((1.97, 0), (2.08, 1), (2.35, .8), (2.8, 0))
-        c['tangage'] = -14 * monte + 22 * tchoum
+        c['tangage'] = -16 * monte + 26 * tchoum
+        c['avance'] = .02 * tchoum
+        c['pchit'] = L((2.02, 0), (2.5, 1))
         c['lacet'] += -10 * monte - 6 * tchoum + L((2.9, 0), (3.1, 8), (3.3, -8), (3.5, 5), (3.8, 0))
         c['roulis'] = L((2.6, 0), (3.0, -7), (3.6, -5), (4.2, 0))
         c['bouche'] = .5 * monte + .25 * tchoum
@@ -488,10 +508,644 @@ def licorne():
 
 CONSTRUCTEURS = {'cerf': cerf, 'licorne': licorne}
 
+VUE = dict(cerf=(16, 4), licorne=(30, 6))
+INSTANTS = dict(cerf=(.06, .22, .33, .42, .66, .86), licorne=(.08, .38, .47, .53, .64, .80))
+
+
+# ---------------------------------------------------------------- ce qui se tord (trompe, corps du dragon)
+
+class Serpent:
+    """Un tube le long d'un chemin qui change : tout ce qui y tient (peau, poils, piquants) suit."""
+
+    def __init__(self, chemin, rayons, n=90, cle=None):
+        self.chemin, self.n, self.cle = chemin, n, cle
+        u = np.linspace(0, 1, n)
+        self.r = np.interp(u, np.linspace(0, 1, len(rayons)), rayons).astype(F)
+        self.rep = self._reperes(chemin(T.REPOS))
+
+    def _reperes(self, ctrl):
+        p = K.spline(ctrl, self.n)
+        t = unit(np.gradient(p, axis=0))
+        n = unit(np.cross(t[0], A(0, 1, .05)))
+        N = []
+        for k in t:
+            n = unit(n - k * (n @ k))
+            N.append(n)
+        N = np.array(N, F)
+        return p, t.astype(F), N, np.cross(t, N).astype(F)
+
+    def maille(self, cotes=28, anneaux=0., prof=0.):
+        p, t, N, B = self.rep
+        u = np.linspace(0, 1, self.n)
+        r = self.r * (1 - prof + prof * np.abs(np.sin(u * anneaux * math.pi)) ** .3) if anneaux else self.r
+        a = np.linspace(0, TAU, cotes, endpoint=False)
+        P = p[:, None] + r[:, None, None] * (np.cos(a)[None, :, None] * N[:, None] + np.sin(a)[None, :, None] * B[:, None])
+        return bouchons(P.reshape(-1, 3).astype(F), K.grille_quads(self.n, cotes, True), cotes)
+
+    def accrocher(self, V):
+        """Points au repos -> (anneau le plus proche, coordonnées dans son repère)."""
+        p, t, N, B = self.rep
+        i = np.concatenate([((V[s:s + 5000, None] - p[None]) ** 2).sum(-1).argmin(1) for s in range(0, len(V), 5000)])
+        d = V - p[i]
+        return i, np.stack([(d * t[i]).sum(-1), (d * N[i]).sum(-1), (d * B[i]).sum(-1)], -1)
+
+    def anneaux_de(self, cotes):
+        return np.concatenate([np.repeat(np.arange(self.n), cotes), [0, self.n - 1]])
+
+    def local(self, V0, apres=None, i=None, k=1):
+        """Fonction `local` d'une pièce dont les points au repos sont V0. `i` : l'anneau de chaque point ;
+        `k` : points par poil (tout le poil suit l'anneau de sa racine)."""
+        V0 = V0.reshape(-1, 3)
+        if i is None:
+            i = np.repeat(self.accrocher(V0[::k])[0], k)
+        p, t, N, B = self.rep
+        d = V0 - p[i]
+        q = np.stack([(d * t[i]).sum(-1), (d * N[i]).sum(-1), (d * B[i]).sum(-1)], -1)
+        memo = {}
+
+        def f(V, c):
+            cle = tuple(round(float(c.get(k, 0.)), 4) for k in self.cle)
+            if cle not in memo:
+                p, t, N, B = self._reperes(self.chemin(c))
+                memo.clear()
+                memo[cle] = (p[i] + t[i] * q[:, :1] + N[i] * q[:, 1:2] + B[i] * q[:, 2:]).astype(F)
+            out = memo[cle]
+            return apres(out, c) if apres else out
+        return f
+
+
+def meches_qui_volent(k, ctrl, axe=(1, 0, 0), angle=-150.):
+    """Les poils se relèvent chacun autour de sa racine (un souffle, une frange)."""
+    ax = unit(A(*axe))
+
+    def f(P, c):
+        e = c.get(ctrl, 0.)
+        if not e:
+            return P
+        Q = P.reshape(-1, k, 3)
+        r = Q[:, :1]
+        t = np.linspace(0, 1, k, dtype=F) ** .6
+        n = len(Q)
+        g = np.random.default_rng(6).uniform(.7, 1.15, n).astype(F)
+        ang = (math.radians(angle) * e * g[:, None] * t[None]).ravel()
+        rel = (Q - r).reshape(-1, 3)
+        return (K.tourne(rel, ax, ang, (0, 0, 0)).reshape(n, k, 3) + r).reshape(-1, 3).astype(F)
+    return f
+
+
+def cone_(a, b, r, n=6, cotes=7):
+    t = np.linspace(0, 1, n)[:, None]
+    p = (A(*a) * (1 - t) + A(*b) * t).astype(F)
+    return bouchons(*K.tube(p, r * (1 - .92 * t[:, 0] ** 1.2), cotes), cotes)
+
+
+# ---------------------------------------------------------------- 3. le lièvre à faux col
+
+def lievre():
+    Tr = Trophee('lievre', pivot=(0, -.04, -.01), duree=4.)
+    Tr.add(ecusson('festonne', .31, .39, (0, 0, -.055), 'chene'))
+    H = A(0, -.165, .065)
+    RT = rotx(math.radians(-8))
+
+    def loc(P):
+        return (P - H) @ RT
+
+    def mon(q):
+        return (np.asarray(q, F) @ RT.T + H).astype(F)
+
+    def champ(P):
+        Q = loc(P)
+        d = ell(Q, (0, .004, .010), (.058, .064, .060))
+        d = uni(d, ell(Q, (.022, -.046, -.018), (.033, .036, .029)), .022)
+        d = uni(d, cone(Q, (0, -.01, .018), (0, -.068, -.002), .038, .018), .02)
+        d = uni(d, ell(Q, (0, -.040, -.040), (.028, .030, .020)), .016)
+        d = uni(d, ell(Q, (.034, -.028, .040), (.022, .020, .011), rotz(-.4)), .016)
+        d = ote(d, np.linalg.norm(Q - A(.043, -.038, .016), axis=1) - .0205, .007)
+        d = ote(d, cone(Q, (0, -.084, -.016), (0, -.074, -.036), .0014, .0014), .004)
+        n = cone(P, (0, .012, -.100), (0, -.095, -.055), .074, .047)
+        n = uni(n, cone(P, (0, -.095, -.055), tuple(mon((0, .012, -.012))), .047, .046), .03)
+        d = uni(d, n, .028)
+        return np.maximum(d, P[:, 1] + .028)
+    P, Q = sculpter(miroir(champ), (-.11, -.28, -.20), (.11, -.02, .15), .0030)
+    q = loc(P)
+    col = unie(P, (.20, .135, .085))
+    col = teinte(col, lis(.4, .75, bruit(P, 16, 3)) * .7, (.14, .095, .062))
+    col = teinte(col, gs(q, (.024, -.060, -.024), (.034, .032, .026)) * 1.3, (.76, .68, .56))
+    col = teinte(col, gs(q, (0, -.042, -.05), (.03, .04, .022), False) * 1.2, (.78, .70, .58))
+    col = teinte(col, gs(q, (.046, -.036, .018), (.024, .026, .026)) * .85, (.64, .50, .34))
+    col = teinte(col, gs(P, (0, -.08, -.10), (.05, .09, .08), False), (.70, .62, .50))
+    w = lis(.045, .12, -P[:, 1])
+    Tr.add(Piece('tete', P, Q, ('peau', .6, .35), col=col, w=w))
+    nez_ = mon((0, -.084, -.004))
+    Tr.add(pelage(P, Q, col, 24000, lambda p: .015 - .009 * lis(-.17, -.23, p[:, 1]), T.peigne_depuis(tuple(nez_), .7, .25),
+                  leve=20, touffe=.55, retombe=.15, w=w, rayon=.00034, dens=lambda p, n: (p[:, 1] < -.030) * (np.linalg.norm(p - nez_, axis=1) > .014)))
+    fronce = lambda V, c: (V + A(0, 0, 1) * (.0045 * c['nez'] * math.sin(c['t'] * 34)) * np.ones((len(V), 1), F)).astype(F)
+    Pn, Qn = ellipsoide(mon((0, -.080, -.003)), (.0135, .009, .0085), RT, 24, 16)
+    Pn = Pn.copy()
+    Pn[:, 2] += .35 * np.abs(Pn[:, 0]) * np.sign(Pn[:, 2] - nez_[2])
+    Tr.add(Piece('truffe', Pn, Qn, ('peau', .35, .4, .3), col=(.52, .17, .17), local=fronce))
+    lv = [tube([mon(p) for p in ((0, -.0845, -.009), (0, -.0845, -.022))], [.0012, .0012], 6, 5),
+          *[tube([mon(p) for p in ((0, -.0845, -.022), (s * .012, -.080, -.030), (s * .024, -.069, -.030))], [.0013, .0013, .0004], 14, 5) for s in (1, -1)]]
+    Tr.add(Piece('bouche', *joindre(lv), ('peau', .4, .3), col=(.10, .035, .030), local=fronce))
+    Tr.add(moustaches('moustaches', tuple(mon((.022, -.072, -.020))), (.95, -.45, .05), .085, 11, r=.00042))
+    for s in (1, -1):
+        Tr.add(Oeil(s, mon((s * .0425, -.0375, .0160)), .0182, 46, 2, iris=.70, peau=(.34, .22, .14), cils=.8,
+                    couleurs=((.07, .022, .006), (.42, .18, .030))).pieces())
+    Tr.add(oreille(mon((-.026, .016, .056)), (-.34, .16, .93), (.10, -1, .16), .200, .066, (.25, .17, .105), (.60, .34, .28), -1, 'oreille_g',
+                   lon=.010, graine=31, pointe=.55))
+    Tr.add(oreille(mon((.028, .018, .054)), (.52, .14, .84), (-.20, -1, .20), .190, .064, (.25, .17, .105), (.60, .34, .28), 1, 'oreille_d',
+                   lon=.010, graine=33, pointe=.55, plie=.10))
+    bois = []
+    for s in (1, -1):
+        m = lambda p: mon(A(*p) * A(s, 1, 1))
+        tige = [m((.017, -.016, .062)), m((.027, -.022, .100)), m((.046, -.018, .130)), m((.046, -.022, .165))]
+        bois.append(bouchons(*tube(tige, [.0085, .0068, .0052, .0022], 40, 10, torsade=2, cretes=4, prof=.14), 10))
+        bois.append(bouchons(*tube([tige[1], m((.022, -.045, .120)), m((.022, -.050, .140))], [.0055, .004, .0016], 18, 8), 8))
+        bois.append(bouchons(*tube([tige[2], m((.068, -.018, .143)), m((.076, -.020, .165))], [.0048, .0035, .0015], 18, 8), 8))
+        for a in range(9):
+            bois.append(ellipsoide(m((.017 + .0085 * math.cos(a * .7), -.016 + .0085 * math.sin(a * .7), .064)), (.0032,) * 3, nu=7, nv=5))
+    Tr.add(Piece('bois', *joindre(bois), ('corne', .45), col=(.30, .165, .070)))
+    # le faux col amidonné et le nœud papillon
+    cen = A(0, -.092, -.058)
+    axe = unit(A(0, -.80, .62))
+    e1 = A(1, 0, 0)
+    e2 = unit(np.cross(axe, e1))
+    if e2[2] < 0:
+        e2 = -e2
+
+    def col_(U, V):
+        a = U * TAU - math.pi / 2                      # U = 0 : sous le menton
+        r = .053 + .008 * V
+        h = (V - .5) * (.030 + .010 * np.cos(a + math.pi / 2))
+        return cen + e1 * (np.cos(a) * r)[..., None] + e2 * (np.sin(a) * r)[..., None] + axe * h[..., None]
+    Pc, Qc = grille(90, 8, col_, True)
+    linge = [(Pc, Qc)]
+    devant = cen - e2 * .060
+    for s in (1, -1):
+        def pointe(U, V, s=s):
+            a0 = devant + A(s * .004, -.004, .010)
+            a1 = devant + A(s * .052, .006, .012)
+            b = devant + A(s * .040, -.014, -.030)
+            p = a0[None, None] * (1 - U[..., None]) + a1[None, None] * U[..., None]
+            return p * (1 - V[..., None]) + (b + (p - b) * .06) * V[..., None] + A(0, -.006, 0) * np.sin(V * math.pi)[..., None]
+        linge.append(grille(14, 12, pointe))
+    Tr.add(Piece('faux_col', *joindre(linge), ('tissu', .45), col=(.85, .83, .76), w=.15))
+    nd = devant + A(0, -.016, -.022)
+    noeud = []
+    for s in (1, -1):
+        def aile(U, V, s=s):
+            u = U * TAU
+            x = V
+            haut = .006 + .020 * x ** .8 * (1 - .15 * np.cos(u * 2))
+            ep = .005 + .006 * x * (1 - x * .6) * (1 + .35 * np.cos(u * 3))
+            p = np.stack([s * x * .056, np.sin(u) * ep * np.where(x > .97, .2, 1), np.cos(u) * haut * np.where(x > .97, .75, 1)], -1)
+            return p + nd
+        noeud.append(grille(36, 16, aile, True))
+    noeud.append(ellipsoide(nd + A(0, -.004, 0), (.012, .011, .013), nu=20, nv=14))
+    Tr.add(Piece('noeud', *joindre(noeud), ('tissu', .85), col=(.085, .003, .010), w=.15))
+
+    def etat(t, reve):
+        if not reve:
+            return dict(lacet=14, tangage=-3, paup_g=.48, paup_d=.12, regard_x=-10, regard_z=6, sourcil=-.2, t=t)
+        L = lambda *p: courbe(t, p)
+        c = dict(lacet=14, paup_g=.45, paup_d=.45, sourcil=-.35, regard_x=0, regard_z=0)
+        c['nez'] = L((0, 0), (.15, 1), (.7, 1), (.85, 0), (3.4, 0), (3.5, 1), (3.9, 0))
+        yeux = L((.6, 0), (.8, 1), (1.6, 1), (1.9, 0))                  # coup d'œil au voisin
+        c['regard_x'] += -34 * yeux
+        c['lacet'] += L((.9, 0), (1.3, -30), (2.0, -30), (2.4, 12), (3.2, 12), (3.8, 0))
+        c['sourcil'] += -.4 * L((1.2, 0), (1.5, 1), (2.0, 1), (2.2, 0))
+        moue = L((2.0, 0), (2.4, 1), (3.2, 1), (3.6, 0))                  # le menton haut
+        c['tangage'] = -15 * moue
+        c['paup_g'] = c['paup_d'] = min(1, .45 - .25 * yeux + .55 * moue)
+        c['oreille_g'] = L((1.0, 0), (1.4, -12), (2.2, -6), (2.5, 14), (3.3, 10), (4, 0))
+        c['oreille_d'] = L((1.9, 0), (2.25, 48), (2.4, 38), (2.55, 44), (3.3, 42), (3.7, 0))
+        return c
+    Tr.etat = etat
+    return Tr
+
+
+# ---------------------------------------------------------------- 4. le mammouth à frange
+
+def mammouth():
+    Tr = Trophee('mammouth', pivot=(0, -.05, .0), duree=5.)
+    Tr.add(ecusson('blason', .50, .60, (0, 0, -.085), 'noyer'))
+    H = A(0, -.195, .065)
+
+    def champ(P):
+        Q = P - H
+        d = ell(Q, (0, .010, .000), (.112, .095, .110))
+        d = uni(d, ell(Q, (0, .020, .085), (.085, .080, .072)), .045)
+        d = uni(d, ell(Q, (.050, -.055, -.050), (.048, .050, .050)), .035)
+        d = uni(d, cone(Q, (0, -.062, -.020), (0, -.115, -.070), .052, .040), .025)
+        d = uni(d, ell(Q, (.052, -.074, .040), (.040, .028, .018), rotz(-.35)), .02)
+        d = ote(d, np.linalg.norm(Q - A(.052, -.086, .004), axis=1) - .0275, .008)
+        n = cone(P, (0, .012, -.13), (0, -.13, .02), .150, .10)
+        d = uni(d, n, .05)
+        return np.maximum(d, P[:, 1] + .030)
+    P, Q = sculpter(miroir(champ), (-.18, -.36, -.30), (.18, -.02, .24), .0055)
+    col = unie(P, (.40, .135, .032))
+    col = teinte(col, lis(.4, .75, bruit(P, 10, 5)) * .8, (.23, .070, .020))
+    col = teinte(col, lis(.5, .8, bruit(P, 14, 9)) * .5, (.62, .27, .070))
+    col = teinte(col, gs(P - H, (.052, -.085, .004), (.036, .036, .032)) * .9, (.20, .085, .050))
+    w = lis(.06, .17, -P[:, 1])
+    Tr.add(Piece('tete', P, Q, ('peau', .7, .4), col=col * .8, w=w))
+    flux = lambda p, n: unit((p - (H + A(0, -.02, .20))) + A(0, .25, -.55))
+    yeux_ = [H + A(s * .052, -.084, .004) for s in (1, -1)]
+    nez_ = H + A(0, -.11, -.075)
+    Tr.add(pelage(P, Q, col, 17000, lambda p: (.052 - .022 * lis(-.23, -.30, p[:, 1])) * (.35 + .65 * lis(.05, .11, np.linalg.norm(p - nez_, axis=1))), flux, leve=20, touffe=.7, retombe=.45, k=5, w=w,
+                  rayon=.00065, frise=.05, vari=.22,
+                  dens=lambda p, n: (p[:, 1] < -.036) * np.minimum(1, np.minimum(np.linalg.norm(p - yeux_[0], axis=1), np.linalg.norm(p - yeux_[1], axis=1)) > .038) * (np.linalg.norm((p - nez_) * A(1, .7, 1), axis=1) > .045)))
+    for s in (1, -1):
+        Tr.add(Oeil(s, H + A(s * .051, -.085, .004), .0258, 27, -2, iris=.72, peau=(.30, .12, .055), cils=.9,
+                    couleurs=((.05, .018, .004), (.34, .13, .022))).pieces())
+        Tr.add(oreille(H + A(s * .092, .028, .030), (s * .95, -.06, -.22), (s * .18, -1, .05), .125, .155, (.34, .11, .030), (.46, .24, .16), s,
+                       'oreille_g' if s < 0 else 'oreille_d', creux=.22, pointe=.32, lon=.024, n_poils=1100, graine=41 + s, gain=-1))
+    # la trompe : enroulée, ou dressée pour souffler dans la frange
+    r0 = H + A(0, -.075, -.015)
+    enroule = [A(0, 0, 0), A(0, -.080, -.035), A(0, -.120, -.100), A(.004, -.122, -.168), A(.040, -.124, -.194), A(.072, -.128, -.162),
+               A(.052, -.132, -.132), A(.028, -.134, -.148), A(.038, -.136, -.168)]
+    dresse = [A(0, 0, 0), A(0, -.075, -.045), A(-.012, -.140, -.075), A(-.040, -.188, -.065), A(-.072, -.212, -.030), A(-.096, -.212, .012),
+              A(-.108, -.198, .048), A(-.112, -.182, .074), A(-.108, -.168, .096)]
+
+    def chemin(c):
+        e = c.get('trompe', 0.)
+        bal = c.get('balance', 0.)
+        return np.array([r0 + a + (b - a) * e + A(bal * .03 * (i / 8) ** 2, 0, 0) for i, (a, b) in enumerate(zip(enroule, dresse))], F)
+    Se = Serpent(chemin, [.056, .048, .040, .034, .029, .025, .023, .022, .021], 110, ('trompe', 'balance'))
+    Pt, Qt = Se.maille(32, 30, .07)
+    ct = unie(Pt, (.46, .19, .065))
+    Tr.add(Piece('trompe', Pt, Qt, ('peau', .6, .6), col=ct, w=1, local=Se.local(Pt, i=Se.anneaux_de(32))))
+    pt = pelage(Pt[:-2], Qt[:len(Qt) - 64], unie(Pt[:-2], (.52, .21, .065)), 3000, lambda p: .010, lambda p, n: unit(p - (r0 + A(0, .03, .02))),
+                leve=24, touffe=.4, retombe=0, rayon=.0004, graine=12, nom='poils_trompe')
+    pt.local = Se.local(pt.pts, k=pt.pts.shape[1])
+    Tr.add(pt)
+    ivoire = []
+    for s in (1, -1):
+        pts = [H + A(s * x, y, z) for x, y, z in ((.040, -.060, -.055), (.070, -.115, -.100), (.112, -.138, -.098), (.140, -.135, -.060), (.138, -.128, -.030))]
+        ivoire.append(bouchons(*tube(pts, [.0165, .0155, .0125, .0085, .0025], 44, 14), 14))
+    Tr.add(Piece('defenses', *joindre(ivoire), ('corne', .22), col=(.86, .74, .50)))
+    # la frange : elle tombe sur les yeux ; le toupet dessus
+    g = np.random.default_rng(12)
+    n, k = 1700, 10
+    t = np.linspace(0, 1, k, dtype=F)[None, :, None]
+    x = g.uniform(-1, 1, n)
+    chefs = (np.round(x * 11) + g.normal(0, .12, n)) / 11
+    r = H + np.stack([x * .078, -.050 + .035 * np.abs(x) ** 2 + g.normal(0, .008, n), .128 - .030 * x * x + g.normal(0, .008, n)], -1)
+    bout = H + np.stack([chefs * .100 + g.normal(0, .007, n), -.135 + .040 * np.abs(chefs) ** 2 + g.normal(0, .006, n),
+                         g.uniform(-.015, .045, n) + .03 * np.abs(chefs) ** 2], -1)
+    # une mèche s'est écartée : un œil regarde
+    ec = np.exp(-((chefs - .42) / .16) ** 2)
+    bout[:, 2] += ec * .040
+    bout[:, 0] += ec * np.where(chefs > .42, .022, -.022)
+    mil = (r + bout) / 2 + A(0, -.052, .030) + g.normal(0, .005, (n, 3))
+    fr = (1 - t) ** 2 * r[:, None] + 2 * t * (1 - t) * mil[:, None] + t ** 2 * bout[:, None]
+    cf = A(.38, .125, .026) * g.uniform(.65, 1.35, n)[:, None]
+    ray = .00075 * (1 - .75 * t[0, :, 0] ** 2)[None] * np.ones((n, 1))
+    Tr.add(Poils('frange', fr.astype(F), ray, np.clip(cf, 0, 1), np.ones(n), local=meches_qui_volent(k, 'frange', angle=-140), rug=.32))
+    n = 700
+    r = H + np.stack([g.normal(0, .035, n), g.normal(-.005, .028, n), .150 + g.normal(0, .004, n)], -1)
+    d = unit((r - (H + A(0, .02, .07))) + g.normal(0, .02, (n, 3))).astype(F)
+    t1 = np.linspace(0, 1, 7, dtype=F)[None, :, None]
+    tp = r[:, None] + (g.uniform(.04, .08, n)[:, None, None] * d[:, None]) * t1 + A(0, -.025, -.045) * t1 ** 2.2
+    Tr.add(Poils('toupet', tp.astype(F), ray[0, :7][None] * np.ones((n, 1)), np.clip(A(.40, .14, .03) * g.uniform(.7, 1.3, n)[:, None], 0, 1), np.ones(n),
+                 local=meches_qui_volent(7, 'frange', angle=-35), rug=.32))
+
+    def etat(t, reve):
+        if not reve:
+            return dict(lacet=-9, paup_g=.35, paup_d=.08, paup_bas=.3, regard_x=8, regard_z=2, t=t)
+        L = lambda *p: courbe(t, p)
+        c = dict(lacet=-9, paup_g=.3, paup_d=.3, paup_bas=.2, regard_x=4, regard_z=0)
+        c['trompe'] = L((.4, 0), (1.25, 1), (2.6, 1), (3.6, 0))
+        souffle = L((1.25, 0), (1.4, 1), (1.7, .55), (1.9, 1.05), (2.9, .9), (3.5, 0))
+        c['frange'] = souffle * (1 + .07 * math.sin(t * 23) * (1 if 1.4 < t < 2.9 else 0))
+        c['tangage'] = L((.6, 0), (1.25, 6), (1.45, -7), (2.8, -4), (3.4, 0))
+        c['lacet'] += L((1.9, 0), (2.2, 14), (2.7, 14), (3.4, 0))
+        c['paup_bas'] = .2 + .6 * L((2.2, 0), (2.5, 1), (3.0, 1), (3.3, 0))
+        c['paup_g'] = c['paup_d'] = .25 - .22 * L((1.4, 0), (1.55, 1), (2.6, 1), (2.9, 0)) + .7 * (clin(t, 1.95, .12) + clin(t, 2.25, .1))
+        c['regard_x'] += L((1.7, 0), (2.0, 20), (2.4, -8), (2.9, -8), (3.3, 0))
+        c['sourcil'] = .4 * souffle
+        c['balance'] = math.sin(t * TAU / 2.5) * L((3.5, 0), (3.9, 1), (4.6, 1), (5, 0))
+        c['oreille_g'] = c['oreille_d'] = L((1.3, 0), (1.6, 16), (2.0, -6), (2.4, 14), (2.9, -4), (3.4, 0))
+        return c
+    Tr.etat = etat
+    return Tr
+
+
+# ---------------------------------------------------------------- 5. la truite à fourrure
+
+def truite():
+    Tr = Trophee('truite', pivot=(-.03, -.085, 0), duree=4.)
+    Tr.add(ecusson('ovale', .64, .40, (0, 0, 0), 'acajou'))
+    X = [-.262, -.250, -.228, -.19, -.13, -.05, .03, .10, .15, .19, .215]
+    RZ = [.006, .030, .052, .070, .083, .086, .072, .050, .032, .025, .028]
+    ZC = [-.010, -.006, -.002, .002, .004, .002, .000, .000, .002, .006, .008]
+    Y0 = -.095
+
+    def prof(x):
+        return np.interp(x, X, RZ).astype(F), np.interp(x, X, ZC).astype(F)
+
+    def corps(U, V):
+        x = np.interp(U, np.linspace(0, 1, len(X)), X)
+        x = K.spline(np.stack([X, RZ, ZC], -1), U.shape[1])
+        a = V[:, :1] * 0 + 0
+        a = U * 0 + V * TAU
+        rz, zc = x[None, :, 1], x[None, :, 2]
+        return np.stack([np.broadcast_to(x[None, :, 0], U.shape), Y0 + np.cos(a) * rz * .66, zc + np.sin(a) * rz * (1 + .04 * np.sin(a))], -1)
+    # grille : u le long du poisson, v le tour
+    V_ = np.linspace(0, 1, 64, endpoint=False)
+    sp = K.spline(np.stack([X, RZ, ZC], -1), 110)
+    a = V_ * TAU
+    P = np.stack([np.repeat(sp[:, 0:1], 64, 1), Y0 + np.cos(a)[None] * sp[:, 1:2] * .68, sp[:, 2:3] + np.sin(a)[None] * sp[:, 1:2]], -1).reshape(-1, 3).astype(F)
+    P, Q = bouchons(P, K.grille_quads(110, 64, True), 64)
+    if np.mean(C.normales(P, Q)[:, 1][P[:, 1] < Y0 - .03]) > 0:
+        Q = Q[:, ::-1]
+
+    def queue_(V, c):
+        e = c.get('queue', 0.)
+        if not e:
+            return V
+        k = lis(.04, .28, V[:, 0])
+        return K.tourne(V, (0, 0, 1), k * math.radians(-50 * e), (.06, Y0 + .02, 0)).astype(F)
+    col = unie(P, (.33, .17, .060))
+    col = teinte(col, lis(.02, .07, P[:, 2]), (.14, .075, .032))
+    col = teinte(col, lis(.0, -.055, P[:, 2]) , (.74, .56, .30))
+    g = np.random.default_rng(3)
+    for _ in range(110):
+        x = g.uniform(-.17, .17)
+        rz, zc = prof(x)
+        an = g.uniform(-.25, 1.1)
+        c0 = A(x, Y0 - math.cos(an) * float(rz) * .68, float(zc) + math.sin(an) * float(rz))
+        col = teinte(col, np.exp(-(np.linalg.norm(P - c0, axis=1) / g.uniform(.0045, .0075)) ** 4), (.030, .012, .006))
+    w = 1 - lis(-.16, .02, P[:, 0])
+    Tr.add(Piece('corps', P, Q, ('peau', .55, .4), col=col, w=w, local=queue_))
+    peigne = lambda p, n: unit(A(1, 0, -.18) * np.ones((len(p), 1), F))
+    yeux_ = [A(-.188, -.140, .028), A(-.212, -.062, .058)]
+    Tr.add(pelage(P, Q, col, 27000, lambda p: .019 - .012 * lis(-.18, -.25, p[:, 0]), peigne, leve=17, touffe=.5, retombe=.12, w=w, local=queue_,
+                  rayon=.00040, vari=.12,
+                  dens=lambda p, n: (p[:, 1] < -.040) * (np.linalg.norm(p - yeux_[0], axis=1) > .029) * (p[:, 0] > -.248)))
+
+    def nageoire(nom, base0, base1, bout0, bout1, n_rayons, onde=.0018):
+        b0, b1, t0, t1 = A(*base0), A(*base1), A(*bout0), A(*bout1)
+
+        def f(U, V):
+            bord = b0 + (b1 - b0) * U[..., None]
+            bo = t0 + (t1 - t0) * U[..., None]
+            bo = bo - (bo - bord) * (.16 * np.sin(U * math.pi * n_rayons) ** 2 * .5)[..., None] - (bo - bord) * (.10 * np.sin(U * math.pi))[..., None]
+            p = bord + (bo - bord) * V[..., None]
+            return p + A(0, -1, 0) * (onde * np.cos(U * math.pi * 2 * n_rayons) * (.3 + V) + .006 * V * V * np.sin(U * 3))[..., None]
+        Pf, Qf = grille(n_rayons * 10, 16, f)
+        u = np.tile(np.linspace(0, 1, n_rayons * 10), 16)
+        v = np.repeat(np.linspace(0, 1, 16), n_rayons * 10)
+        cf = unie(Pf, (.34, .19, .065))
+        cf = teinte(cf, np.abs(np.cos(u * math.pi * n_rayons)) ** 8, (.13, .065, .022))
+        cf = teinte(cf, lis(.25, 0, v), (.28, .13, .040))
+        return Piece(nom, Pf, Qf, ('peau', .3, .25, .5), col=cf, w=1 - lis(-.16, .02, Pf[:, 0]), local=queue_)
+    Tr.add(nageoire('caudale', (.207, -.095, .034), (.207, -.095, -.020), (.305, -.115, .105), (.305, -.115, -.082), 9))
+    Tr.add(nageoire('dorsale', (-.085, -.097, .082), (.025, -.097, .070), (-.020, -.100, .152), (.075, -.100, .110), 8))
+    Tr.add(nageoire('adipeuse', (.105, -.095, .045), (.135, -.095, .033), (.140, -.097, .072), (.168, -.097, .050), 4))
+    Tr.add(nageoire('pectorale', (-.135, -.150, -.030), (-.115, -.148, -.058), (-.062, -.188, -.040), (-.072, -.178, -.112), 7))
+    Tr.add(nageoire('ventrale', (-.020, -.140, -.052), (.040, -.130, -.056), (.075, -.158, -.075), (.040, -.140, -.120), 6))
+    Tr.add(nageoire('anale', (.085, -.100, -.044), (.130, -.100, -.026), (.125, -.103, -.105), (.172, -.103, -.062), 6))
+    # la lippe boudeuse
+    charn = A(-.215, Y0, -.022)
+
+    def bas(V, c):
+        if c['bouche']:
+            V = autour(V, R3((0, 1, 0), -22 * c['bouche']), charn)
+        return V.astype(F)
+    haut = [A(-.205, -.122, -.052), A(-.236, -.128, -.026), A(-.262, -.108, -.006), A(-.268, -.095, -.004), A(-.262, -.080, -.006), A(-.236, -.060, -.026)]
+    Tr.add(Piece('levre_h', *bouchons(*tube(haut, [.004, .009, .012, .012, .012, .007], 50, 14), 14), ('peau', .35, .5, .25), col=(.46, .17, .12), w=1))
+    inf = [p + A(.004, .002, -.018) for p in haut]
+    Tr.add(Piece('levre_b', *bouchons(*tube(inf, [.003, .008, .011, .011, .011, .006], 50, 14), 14), ('peau', .35, .5, .25), col=(.40, .14, .10), w=1, local=bas))
+    Tr.add(Oeil(-1, yeux_[0], .027, 16, 4, iris=.50, peau=(.36, .18, .070), penche=-20, ouv=46,
+                couleurs=((.08, .028, .004), (.62, .30, .030))).pieces())
+    Tr.add(Oeil(1, yeux_[1], .020, 35, 24, iris=.50, peau=(.22, .11, .045), ouv=46,
+                couleurs=((.08, .028, .004), (.62, .30, .030))).pieces())
+
+    def etat(t, reve):
+        base = dict(paup_g=.46, paup_d=.46, sourcil=-1.0, regard_x=-6, regard_z=-4, t=t)
+        if not reve:
+            return dict(base, paup_g=.36, regard_x=14, paup_bas=.2)
+        L = lambda *p: courbe(t, p)
+        c = dict(base)
+        toise = L((.2, 0), (.5, 1), (1.0, 1), (1.3, 0))
+        c['regard_x'] += 22 * toise
+        c['paup_g'] = c['paup_d'] = .46 - .1 * toise
+        snob = L((1.1, 0), (1.5, 1), (2.7, 1), (3.1, 0))
+        c['roulis'] = 20 * snob
+        c['lacet'] = 22 * snob
+        c['paup_g'] = c['paup_d'] = min(1, c['paup_g'] + .6 * snob - .75 * L((2.1, 0), (2.25, 1), (2.45, 1), (2.6, 0)))
+        c['queue'] = L((1.6, 0), (1.85, 1), (1.98, -.1), (2.15, .85), (2.3, 0))
+        c['bouche'] = L((.5, 0), (.65, .55), (.8, 0), (.9, .45), (1.05, 0), (3.1, 0), (3.4, .7), (3.6, 0))
+        c['sourcil'] = -1.0 + .3 * L((3.0, 0), (3.4, 1), (3.8, 0))
+        return c
+    Tr.etat = etat
+    return Tr
+
+
+# ---------------------------------------------------------------- 6. le petit dragon sur sa poutre
+
+def dragon():
+    Tr = Trophee('dragon', pivot=(.085, -.13, .06), duree=5.)
+    Tr.add(ecusson('octogone', .40, .46, (-.02, 0, -.015), 'chene', decor=True))
+    yP, zP, rP = -.105, -.045, .052
+    P, Q = tube([A(-.19, yP, zP), A(-.02, yP, zP + .006), A(.15, yP, zP - .002), A(.285, yP, zP + .002)], [rP, rP * .97, rP * 1.02, rP * .95], 70, 40)
+    n = P.reshape(70, 40, 3)
+    a = np.linspace(0, TAU, 40, endpoint=False)
+    ecorce = 1 + .05 * np.sin(a * 13)[None] + .04 * np.sin(a * 7 + np.linspace(0, 9, 70)[:, None])
+    axe_ = n.mean(1, keepdims=True)
+    P = (axe_ + (n - axe_) * ecorce[:, :, None]).reshape(-1, 3).astype(F)
+    Tr.add(Piece('poutre', P, Q, ('bois', 'noyer'), w=0))
+    bout = []
+    for x, s in ((-.19, -1), (.285, 1)):
+        cc = A(x, yP, zP)
+
+        def disque(U, V, x=x, cc=cc):
+            a = U * TAU
+            r = V * rP * .97
+            return cc + np.stack([s * .004 * (1 - V), np.cos(a) * r, np.sin(a) * r], -1)
+        Pd, Qd = grille(40, 14, disque, True)
+        r = np.linalg.norm(Pd - cc, axis=1)
+        cd = unie(Pd, (.36, .21, .095))
+        cd = teinte(cd, (np.sin(r * 620) > .35) * .8, (.17, .085, .035))
+        cd = teinte(cd, lis(rP * .80, rP * .92, r), (.07, .035, .018))
+        Tr.add(Piece('cerne%+d' % s, Pd, Qd, ('peau', .6, .3), col=cd, w=0))
+    Tr.add(Piece('chevilles', *joindre([ellipsoide((-.155, -.052, zP), (.012, .03, .012)), ellipsoide((.14, -.052, zP), (.012, .03, .012))]), ('bois', 'noyer'), w=0))
+
+    # le corps : une seule coulée du cou à la pointe de la queue
+    def chemin(c):
+        e = c.get('queue', 0.)
+        fixe = [(.100, -.128, .070), (.055, -.118, .048), (-.015, -.108, .052), (-.085, -.112, .045), (-.150, -.140, .010)]
+        enr = [(-.172, -.168, -.065), (-.140, -.180, -.122), (-.088, -.182, -.122), (-.074, -.182, -.080), (-.104, -.182, -.066), (-.117, -.182, -.090)]
+        lib = [(-.178, -.170, -.062), (-.172, -.182, -.128), (-.140, -.190, -.170), (-.100, -.195, -.185), (-.062, -.200, -.165), (-.046, -.205, -.128)]
+        s = c.get('souffle', 0.)
+        pts = [A(*p) + A(0, 0, .004 * s * (1 <= i <= 2)) for i, p in enumerate(fixe)]
+        pts += [A(*a) + (A(*b) - A(*a)) * e for a, b in zip(enr, lib)]
+        return np.array(pts, F)
+    Se = Serpent(chemin, [.030, .040, .058, .056, .040, .028, .021, .016, .012, .008, .003], 130, ('queue', 'souffle'))
+    Pc, Qc = Se.maille(40)
+    p, tg, N, B = Se.rep
+    i, _ = Se.accrocher(Pc)
+    vers = unit(Pc - p[i])
+    ventre = lis(.1, .75, (vers @ unit(A(0, -.65, -.75))))
+    vert = unie(Pc, (.060, .215, .055))
+    vert = teinte(vert, lis(.4, .75, bruit(Pc, 13, 2)) * .9, (.035, .125, .055))
+    vert = teinte(vert, lis(.5, .8, bruit(Pc, 19, 4)) * .6, (.16, .30, .050))
+    cv = teinte(vert, ventre, (.62, .50, .22))
+    cv = teinte(cv, ventre * (np.sin(i * 1.25) > .75), (.33, .24, .09))
+    Tr.add(Piece('corps', Pc, Qc, ('ecaille', 105), col=cv, w=0, local=Se.local(Pc, i=Se.anneaux_de(40))))
+    pics, ou_pics = [], []
+    for k in range(3, 118, 5):
+        haut = unit(A(0, .05, 1) - tg[k] * tg[k][2]) if k < 65 else unit(unit(p[k] - A(-.11, -.17, -.07)) + A(0, .1, .1))
+        r = float(Se.r[k])
+        pics.append(cone_(p[k] + haut * r * .88, p[k] + haut * (r + .010 + r * .42) - tg[k] * -.008, .003 + r * .13))
+        ou_pics += [k] * len(pics[-1][0])
+    Pp, Qp = joindre(pics)
+    Tr.add(Piece('crete', Pp, Qp, ('corne', .35), col=(.72, .52, .22), w=0, local=Se.local(Pp, i=np.array(ou_pics))))
+    # la tête, posée au bout de la poutre
+    H = A(.140, -.150, .078)
+    RT = (rotz(math.radians(38)) @ rotx(math.radians(4))).astype(F)
+
+    def loc(V):
+        return (V - H) @ RT
+
+    def mon(q):
+        return (np.asarray(q, F) @ RT.T + H).astype(F)
+
+    def champ(V):
+        q = loc(V)
+        q[:, 0] = np.abs(q[:, 0])
+        d = ell(q, (0, .006, .004), (.047, .050, .041))
+        d = uni(d, ell(q, (.020, -.012, -.016), (.030, .040, .024)), .02)
+        d = uni(d, cone(q, (0, -.02, -.006), (0, -.088, -.014), .030, .022), .016)
+        d = uni(d, ell(q, (.014, -.092, -.002), (.012, .014, .011)), .010)
+        d = uni(d, ell(q, (.029, -.024, .032), (.018, .022, .010), rotz(-.3)), .012)
+        d = ote(d, np.linalg.norm(q - A(.029, -.032, .012), axis=1) - .0172, .005)
+        d = ote(d, ell(q, (.0135, -.100, .000), (.0042, .010, .0050)), .003)
+        d = uni(d, cone(V, (.082, -.126, .068), tuple(mon((0, .02, -.008))), .031, .030), .018)
+        return np.maximum(d, -(q[:, 2] + .026 - .002 * np.cos(q[:, 0] * 90)) + 0 * q[:, 1]) if False else d
+    Pt, Qt = sculpter(champ, (.05, -.28, .00), (.24, -.08, .16), .0028)
+    q = loc(Pt)
+    ct = unie(Pt, (.070, .235, .060))
+    ct = teinte(ct, lis(.4, .75, bruit(Pt, 17, 2)) * .8, (.040, .140, .060))
+    ct = teinte(ct, lis(-.012, -.026, q[:, 2]), (.62, .50, .22))
+    ct = teinte(ct, gs(q, (.014, -.098, .000), (.007, .012, .007)), (.02, .03, .015))
+    w = lis(.075, .115, Pt[:, 0])
+    Tr.add(Piece('tete', Pt, Qt, ('ecaille', 150), col=ct, w=w))
+    charn = mon((0, -.01, -.022))
+    jaw = lambda V, c: autour(V, RT @ R3((1, 0, 0), 30 * c['bouche']) @ RT.T, charn).astype(F) if c['bouche'] else V
+
+    def mach(V):
+        z = loc(V)
+        return cone(z * A(.75, 1, 1.4), (0, -.015, -.036), (0, -.080, -.036), .022, .012)
+    Pm, Qm = sculpter(mach, (.07, -.27, .00), (.24, -.09, .09), .0028)
+    Tr.add(Piece('machoire', Pm, Qm, ('ecaille', 170), col=teinte(unie(Pm, (.58, .46, .20)), lis(-.024, -.018, loc(Pm)[:, 2]), (.30, .05, .04)), local=jaw))
+    dents = [cone_(mon((s * .010, -.080, -.020)), mon((s * .011, -.082, -.036)), .0030) for s in (1, -1)]
+    Tr.add(Piece('dents', *joindre(dents), ('corne', .25), col=(.90, .85, .70)))
+    cornes, ailerons = [], []
+    for s in (1, -1):
+        m = lambda p: mon(A(*p) * A(s, 1, 1))
+        cornes.append(bouchons(*tube([m((.022, .012, .036)), m((.036, .040, .066)), m((.040, .072, .076)), m((.036, .096, .070))],
+                                     [.011, .0085, .0055, .0012], 40, 12, anneaux=11, prof=.16), 12))
+        Tr.add(Oeil(s, m((.0285, -.031, .0120)), .0158, 40, 6, iris=.66, peau=(.07, .19, .05), penche=-3,
+                    couleurs=((.20, .055, .003), (.85, .45, .030))).pieces())
+        ailerons += oreille(m((.040, .022, .006)), (s * .85, .45, .12), (s * .3, -.7, .65), .060, .045, (.06, .20, .06), (.55, .36, .10), s,
+                            'oreille_g' if s < 0 else 'oreille_d', creux=.15, pointe=.9, n_poils=0)
+    Tr.add(Piece('cornes', *joindre(cornes), ('corne', .3), col=(.70, .52, .26)))
+    Tr.add(ailerons)
+    # les pattes, posées sur le devant de la poutre, et leurs griffes
+    ongles = []
+    for nom, epaule, coude, main in (('pa', (.050, -.135, .040), (.085, -.178, .012), (.105, -.165, .000)),
+                                     ('pb', (.000, -.135, .030), (.030, -.184, .004), (.052, -.170, -.006)),
+                                     ('pc', (-.075, -.130, .030), (-.052, -.185, .012), (-.064, -.168, -.010))):
+        pm = [bouchons(*tube([A(*epaule), A(*coude), A(*main)], [.024, .015, .012], 24, 14), 14)]
+        for j in range(3):
+            d = A((j - 1) * .017, -.006, -.020)
+            bt = A(*main) + d
+            pm.append(bouchons(*tube([A(*main), A(*main) + d * .55 + A(0, -.010, .004), bt], [.0095, .0070, .0050], 10, 9), 9))
+            ongles.append(cone_(bt, bt + A((j - 1) * .005, .006, -.015), .0042))
+        Pm_, Qm_ = joindre(pm)
+        Tr.add(Piece(nom, Pm_, Qm_, ('ecaille', 150), col=(.066, .225, .058), w=0))
+    Tr.add(Piece('griffes', *joindre(ongles), ('corne', .22), col=(.85, .74, .48), w=0))
+    # les ailes repliées
+    for nom, y0, k in (('aile_av', -.135, 1.), ('aile_ar', -.075, .85)):
+        ep = A(-.005, y0, .095)
+        doigts = [A(*d) * k for d in ((-.028, -.006, .092), (-.115, -.004, .088), (-.150, .004, .040), (-.130, .008, -.010))]
+        coude = ep + A(-.018, 0, .052) * k
+        bouts = [coude + (d - A(-.018, 0, .052) * k) for d in doigts]
+
+        def vole(V, c, ep=ep):
+            e = c.get('aile', 0.)
+            if not e:
+                return V
+            r = V - ep
+            d = np.linalg.norm(r, axis=1)
+            r = r * (1 + .22 * e * lis(0, .12, d))[:, None]
+            return (r @ (R3((1, 0, 0), -14 * e) @ R3((0, 1, 0), -30 * e)).T + ep).astype(F)
+        os_ = [bouchons(*tube([ep, (ep + coude) / 2 + A(.004, 0, 0), coude], [.011, .008, .007], 12, 9), 9)]
+        for b in bouts:
+            os_.append(bouchons(*tube([coude, (coude + b) / 2 + A(0, 0, .010), b], [.0055, .0036, .0014], 16, 7), 7))
+        os_.append(cone_(coude, coude + A(.012, 0, .018), .005))
+
+        def voile(U, V, coude=coude, bouts=bouts, ep=ep):
+            chefs = np.array(bouts + [ep + A(-.075, 0, -.022)])
+            m = len(chefs) - 1
+            s = np.clip(U * m, 0, m - 1e-4)
+            j = s.astype(int)
+            f = (s - j)[..., None]
+            bord = chefs[j] * (1 - f) + chefs[j + 1] * f
+            bord = bord + (coude - bord) * (.24 * np.sin(f[..., 0] * math.pi))[..., None]       # le feston
+            p = coude + (bord - coude) * V[..., None]
+            return p + A(0, 1, 0) * (.004 + .006 * np.sin(f[..., 0] * math.pi) * V)[..., None]
+        Pv, Qv = grille(80, 14, voile)
+        cvl = teinte(unie(Pv, (.30, .33, .075)), lis(.35, 1.0, np.repeat(np.linspace(0, 1, 14), 80)), (.115, .24, .065))
+        Tr.add(Piece(nom + '_os', *joindre(os_), ('ecaille', 180), col=(.055, .19, .050), w=0, local=vole))
+        Tr.add(Piece(nom, Pv, Qv, ('peau', .45, .4, .2), col=cvl, w=0, local=vole))
+    nar = mon((.0135, -.103, .004))
+    Tr.add(_fumee('fumee', nar, .13, .0045, 'fume', 2, w=1.))
+    # l'anneau de fumée du bâillement
+    a = np.linspace(0, TAU, 41)
+    centre = mon((0, -.125, -.010))
+    ring = [centre + A(math.cos(x), 0, math.sin(x)) * .016 for x in a]
+    Pr, Qr = tube(ring, [.0045] * 2, 60, 8)
+
+    def anneau(V, c):
+        k = c.get('rond', 0.)
+        if k <= 0 or k >= 1:
+            return np.broadcast_to(nar, V.shape).astype(F) * 1.
+        q = (V - centre) * (.35 + 1.15 * k) * (1 if k < .85 else max(.01, (1 - k) / .15))
+        return (centre + q + A(.035 * k, -.02 * k, .13 * k)).astype(F)
+    Tr.add(Piece('rond', Pr, Qr, ('fumee',), col=(.60, .62, .68), w=0, local=anneau, ombre=False))
+
+    def etat(t, reve):
+        if not reve:
+            return dict(paup_g=.62, paup_d=.40, regard_x=10, regard_z=2, fume=.8, t=t)
+        L = lambda *p: courbe(t, p)
+        c = dict(paup_g=.5, paup_d=.5, paup_bas=.2, regard_x=6, regard_z=0)
+        c['souffle'] = math.sin(t * TAU / 2.5)
+        c['fume'] = L((0, .8), (.9, .6), (1.1, 0), (3.6, 0), (4.4, .8))
+        baille = L((.7, 0), (1.5, 1), (2.1, 1), (2.45, 0))
+        c['bouche'] = baille
+        c['tangage'] = -17 * baille
+        c['paup_g'] = c['paup_d'] = min(1, .5 + .55 * baille - .42 * L((2.6, 0), (2.9, 1), (4.0, 1), (4.5, 0)))
+        c['rond'] = L((2.2, 0), (2.25, .04), (3.8, 1.0))
+        c['aile'] = L((1.0, 0), (1.6, 1), (2.0, .75), (2.3, 1), (2.9, 0))
+        c['queue'] = L((1.2, 0), (2.0, 1), (3.4, .8), (4.2, 0))
+        c['lacet'] = L((2.8, 0), (3.2, -22), (4.2, -22), (4.8, 0))
+        c['regard_x'] += L((2.7, 0), (3.0, -22), (4.2, -22), (4.6, 0))
+        c['oreille_g'] = c['oreille_d'] = L((1.2, 0), (1.6, 20), (2.5, -8), (3.0, 0))
+        return c
+    Tr.etat = etat
+    return Tr
+
+
+CONSTRUCTEURS.update(lievre=lievre, mammouth=mammouth, truite=truite, dragon=dragon)
+VUE.update(lievre=(14, 5), mammouth=(22, 5), truite=(-6, 5), dragon=(8, 8))
+INSTANTS.update(lievre=(.09, .35, .45, .58, .72, .86), mammouth=(.12, .23, .32, .45, .55, .8),
+                truite=(.08, .18, .38, .46, .56, .86), dragon=(.14, .30, .40, .52, .66, .82))
+
 
 def construire(nom):
-    if nom not in CONSTRUCTEURS:
-        import trophees3  # noqa
     t0 = time.time()
     Tr = CONSTRUCTEURS[nom]()
     print(nom, 'sculpté', round(time.time() - t0, 1), 's ;', Tr.triangles(), 'triangles, poils compris', flush=True)
@@ -676,10 +1330,6 @@ def rendre(nom, ou, opt):
         dr.text((6, 5), nom + ('  (mur, feu à gauche)' if 'mur' in opt else ''), fill=(255, 220, 150))
         m.save(os.path.join(ou, nom + suff + '-bande.jpg'), quality=91)
     print(nom, 'rendu', round(time.time() - t0, 1), 's ;', Tr.triangles(), 'triangles', flush=True)
-
-
-VUE = dict(cerf=(16, 4), licorne=(30, 6))
-INSTANTS = dict(cerf=(.06, .22, .33, .42, .66, .86), licorne=(.08, .38, .47, .53, .64, .80))
 
 
 def main(argv):

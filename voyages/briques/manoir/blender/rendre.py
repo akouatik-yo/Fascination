@@ -105,29 +105,26 @@ def app(p): return [round(float(p[0]), 3), round(float(p[2]), 3), round(-float(p
 if 'geometrie' in opt:
     """decor.glb (un maillage, positions seules) et lieux.json, en repère appareil."""
     D = opt['geometrie']; os.makedirs(D, exist_ok=True); h = hall.construire(lod=1); fl = h.flammes
-    import bmesh; from mathutils import Vector
-    arch, obj = h.obs, [o for o in bpy.context.scene.objects if o.type == 'MESH' and o not in h.obs]; dg = bpy.context.evaluated_depsgraph_get(); parts = []
+    from mathutils import Vector
+    arch, obj = h.obs, [o for o in bpy.context.scene.objects if o.type == 'MESH' and o not in h.obs]; VV, TT, base = [], [], 0
     tri = lambda me: (me.calc_loop_triangles(), len(me.loop_triangles))[1]
+    banc = bpy.data.scenes.new('banc'); etau = bpy.data.objects.new('etau', bpy.data.meshes.new('vide')); banc.collection.objects.link(etau); mod = etau.modifiers.new('d', 'DECIMATE')     # à part : la grande scène ne se recalcule pas à chaque pièce
     def prendre(o, ratio):
-        bm = bmesh.new(); bm.from_mesh(o.data); bm.transform(o.matrix_world); me = bpy.data.meshes.new('p'); bm.to_mesh(me); bm.free()
-        for a in list(me.attributes):
-            if a.name in ('loc', 'teinte', 'arete', 'col', 'lueur'): me.attributes.remove(a)
-        me.materials.clear(); q = bpy.data.objects.new('p', me); bpy.context.scene.collection.objects.link(q)
-        if ratio < 1: m = q.modifiers.new('d', 'DECIMATE'); m.ratio = ratio
-        parts.append(q)
+        """Sommets et triangles d'une pièce, allégés, versés au tas."""
+        global base
+        me = o.data
+        if ratio < 1: etau.data = me; mod.ratio = ratio; banc.view_layers[0].update(); me = etau.evaluated_get(banc.view_layers[0].depsgraph).data
+        n = tri(me); v = np.empty(len(me.vertices) * 3, 'f4'); me.vertices.foreach_get('co', v); t = np.empty(n * 3, 'i4'); me.loop_triangles.foreach_get('vertices', t); M = np.array(o.matrix_world); VV.append(v.reshape(-1, 3) @ M[:3, :3].T + M[:3, 3]); TT.append(t.reshape(-1, 3) + base); base += len(me.vertices)
     na = sum(tri(o.data) for o in arch if o['mat'] not in ('fond_dore',))
     V = [np.array(v['pos']) for v in hall.VUES.values()]; taille = {}
     for o in obj:                # poids d'un objet : sa taille apparente, vue de la plus proche des vues
         c = np.array([o.matrix_world @ Vector(b) for b in o.bound_box]); m = c.mean(0); taille[o] = np.linalg.norm(np.ptp(c, axis=0)) / max(.5, min(np.linalg.norm(m - v) for v in V))
-    gros = [o for o in obj if taille[o] > .008 and not o.name.startswith(('meche', 'rosace'))]; reste = int(opt.get('tri', 400000)) - na; dit('architecture', na, 'objets', len(gros), 'sur', len(obj), 'triangles', sum(tri(o.data) for o in gros))
-    k = 2e4
-    for _ in range(40): k *= min(1.5, max(.5, reste / sum(min(tri(o.data), max(12, k * taille[o])) for o in gros)))
+    gros = [o for o in obj if taille[o] > .012 and not o.name.startswith(('meche', 'rosace'))]; reste = int(opt.get('tri', 400000)) - na; dit('architecture', na, 'objets', len(gros), 'sur', len(obj), 'triangles', sum(tri(o.data) for o in gros))
+    k = 2e4; nb = np.array([tri(o.data) for o in gros]); ta = np.array([taille[o] for o in gros])
+    for _ in range(40): k *= min(1.5, max(.5, reste / np.minimum(nb, np.maximum(12, k * ta)).sum()))
     for o in arch: prendre(o, 1)
-    for o in gros: n = tri(o.data); prendre(o, min(1, max(12, k * taille[o]) / n))
-    bpy.ops.object.select_all(action='DESELECT')
-    for q in parts: q.select_set(True)
-    bpy.context.view_layer.objects.active = parts[0]; bpy.ops.object.convert(target='MESH'); bpy.ops.object.join(); o = bpy.context.object; o.name = o.data.name = 'decor'; o.parent = None
-    for uv in list(o.data.uv_layers): o.data.uv_layers.remove(uv)
+    for o, n in zip(gros, nb): prendre(o, min(1, max(12, k * taille[o]) / max(n, 1)))
+    me = bpy.data.meshes.new('decor'); me.from_pydata(np.vstack(VV), [], np.vstack(TT)); o = bpy.data.objects.new('decor', me); bpy.context.scene.collection.objects.link(o); bpy.ops.object.select_all(action='DESELECT'); o.select_set(True); bpy.context.view_layer.objects.active = o; dit('réuni')
     bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.select_all(action='SELECT'); bpy.ops.mesh.remove_doubles(threshold=.002); bpy.ops.mesh.quads_convert_to_tris(); bpy.ops.object.mode_set(mode='OBJECT')
     bpy.ops.object.select_all(action='DESELECT'); o.select_set(True); bpy.ops.export_scene.gltf(filepath=f'{D}/decor.glb', use_selection=True, export_normals=False, export_texcoords=False, export_materials='NONE', export_yup=True); dit('decor.glb', tri(o.data), 'triangles', os.path.getsize(f'{D}/decor.glb') // 1024, 'Kio')
     T_ = {n: (q, k) for n, q, az, t_, k in reversed(h.objets)}; to = lambda i, n, r, e, dz=0.: dict(id=i, centre=app(hall.gauchir(T_[n][0]) + hall.A(0, 0, dz)), rayon=r, etiquette=e); w7, w1 = hall.face(7), hall.face(1)
@@ -135,7 +132,7 @@ if 'geometrie' in opt:
              sablier=dict(axe=[0, 0], bas=.3, haut=13.3, col=6.8, rayon=2.2, azimut=60),
              touches=[to('crocodile', 'crocodile', 1.7, 'Le crocodile', -2.8), to('lampe', 'lampe', .45, 'La lampe', .45), to('papillon', 'cloche', .3, 'Le papillon bleu', .25), to('fauteuil', 'fauteuil', .7, 'Le fauteuil', .6), to('bateau', 'bateau', .5, 'Le trois-mâts', .3),
                       dict(id='porte-ronde', centre=app(w7(1.55, 1.3, 0)), rayon=1.35, etiquette='La porte ronde'), dict(id='porte-minuscule', centre=app(w1(-2.75, .75, 0)), rayon=.7, etiquette='La porte minuscule'), dict(id='porte-trop-haute', centre=app(w1(2.62, 2.2, 0)), rayon=1.5, etiquette='La porte trop haute'), dict(id='porte-de-travers', centre=app(w1(.80, 1.05, 0)), rayon=.9, etiquette='La porte de travers')],
-             cercles=[dict(vers=i, de=hall.voisins(i), pos=app(q)) for i, (q, n) in hall.PLACES.items()])
+             cercles=hall.cercles())
     for o in bpy.context.scene.objects:        # les merveilles posées dans le hall disent leur étiquette
         if o.name.startswith('merveille-'): b = [q.matrix_world @ Vector(c) for q in o.children_recursive if q.type == 'MESH' for c in q.bound_box]; lo, hi = np.min(b, 0), np.max(b, 0); J['touches'].append(dict(id=o['bibelot'], centre=app((lo + hi) / 2), rayon=round(float(np.max(hi - lo)) * .45, 2), etiquette=hall._CAT[o['bibelot']]['etiquette'], **(dict(de=next(q['vues'] for q in o.children_recursive if 'vues' in q).split(',')) if any('vues' in q for q in o.children_recursive) else {})))
     json.dump(J, open(f'{D}/lieux.json', 'w'), ensure_ascii=False, separators=(',', ':')); dit('lieux.json', len(fl), 'flammes')

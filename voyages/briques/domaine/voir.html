@@ -1,0 +1,16 @@
+<!doctype html><meta charset="utf-8"><title>Domaine : visionneuse de travail</title>
+<style>body{margin:0;overflow:hidden;background:#cfd3df}#l{position:fixed;left:8px;bottom:8px;font:13px sans-serif;background:#fff9;padding:4px 8px}</style><div id="l"></div>
+<script src="../refuge/vendor/three.min.js"></script><script src="dm-volumes.js"></script><script src="dm-ile.js" onerror="0"></script><script src="dm-pieces.js" onerror="0"></script>
+<script>
+/* voir.html?lieu=salon&vue=seuil  |  ?lieu=tout&de=x,y,h&vers=x,y,h[&coupe=hauteur][&niveau=rdc] : vue libre (coupe : rien au-dessus) ; &seul=1 : sans les voisins */
+const q = new URLSearchParams(location.search), T = THREE, r = new T.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true }); r.setSize(innerWidth, innerHeight); document.body.append(r.domElement);
+const s = new T.Scene(); s.background = new T.Color(0xcfd3df); DM.lumieres(s); const id = q.get('lieu') || 'hall', d = DM.lieux[id], c = new T.PerspectiveCamera(50, innerWidth / innerHeight, .05, 2000);
+const L = id === 'tout' ? Object.keys(DM.lieux) : q.get('seul') ? [id] : [id, ...d.voir]; let n = 0;
+for (const i of L) { const e = DM.lieux[i]; if (!e) { document.title += ' absent:' + i; continue; } const V = new DM.Volumes(); e.batir(V); for (const m of e.modules) { V.boite(m.pos[0], m.pos[1], m.pos[2], .9, .9, .3, { mat: 'or' }); V.boite(m.pos[0], m.pos[1], m.pos[2] + .3, m.taille, .08, m.taille * .7, { mat: 'rose', tour: m.az }); }
+  for (const p of e.passages) V.rond(p.pos[0], p.pos[1], p.pos[2], .45, .05, { mat: p.secret ? 'violet' : 'or' }); const g = V.groupe(); g.traverse((o) => { if (o.isMesh) n += o.geometry.attributes.position.count / 3; }); s.add(g); }
+if (q.get('coupe')) { r.clippingPlanes = [new T.Plane(new T.Vector3(0, -1, 0), +q.get('coupe'))]; }
+const v = d && (d.vues.find((x) => x.id === q.get('vue')) || d.vues[0]);
+if (q.get('de') || !v) { const a = (q.get('de') || '150,260,200').split(',').map(Number), b = (q.get('vers') || '20,0,0').split(',').map(Number); c.position.set(a[0], a[2], a[1]); c.lookAt(b[0], b[2], b[1]); if (Math.abs(a[0] - b[0]) + Math.abs(a[1] - b[1]) < .01) { c.up.set(0, 0, -1); c.lookAt(b[0], b[2], b[1]); } }
+else { const A = v.az * Math.PI / 180, E = (v.el || 0) * Math.PI / 180; c.position.set(v.pos[0], v.pos[2], v.pos[1]); c.lookAt(v.pos[0] + Math.sin(A) * Math.cos(E), v.pos[2] + Math.sin(E), v.pos[1] - Math.cos(A) * Math.cos(E)); c.fov = 2 * Math.atan(Math.tan(v.champ * Math.PI / 180) / c.aspect) * 180 / Math.PI; }
+c.updateProjectionMatrix(); r.render(s, c); l.textContent = `${id} ${v ? v.id : ''} · ${Math.round(n)} triangles`; window.pret = true;
+</script>

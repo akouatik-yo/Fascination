@@ -55,3 +55,6 @@ Le hall : « seulement quatre points de vue, dans cette immense pièce qui est d
 ## Précision du 01/01/2027 20:01 : le ton des cartes
 « Les scènes de la salle du feu sont parfaites, mais certaines cartes ont un aspect un peu trop enfantin je trouve, celle du kraken en particulier »
 Ton retenu : gravure marine ancienne, savante et patinée ; monstres sérieux ; l'humour se cache dans un détail.
+
+## La maquette entière et la prochaine version (01/01/2027 21:15), mot pour mot
+« Pour que je puisse avoir une vue d'ensemble de l'application dans sa nouvelle version, et aussi pour ne pas se tromper au niveau architecture, ça serait peut être une bonne idée de créer l'île et les différentes pièces du manoir de manière très basique en volumes simples, et remplacer au fur et à mesure de la création des différents endroits. Comme ça quand tout ce qui est en cours sera fini, probablement demain, tu pourras construire la nouvelle version de l'application pour que je teste en conditions réelles ce qui existera à ce moment là. Ça permettra aussi qu'on affine certains points avant de passer au vrai développement des environnements et qu'on ajuste la place de chaque module. Si ça te semble pertinent, tu peux lancer la création de cet environnement de jeu complet mais simplifié à l'extrême. »

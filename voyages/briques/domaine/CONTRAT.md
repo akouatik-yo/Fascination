@@ -1,0 +1,54 @@
+# Brique `domaine` — l'île et le manoir entiers, en volumes simples
+
+Demande (01/01/2027, 21 h 15) : tout le lieu « de manière très basique en volumes simples », remplacé au fur et à mesure par les vraies pièces ; pour juger l'ensemble, éviter les erreurs d'architecture, ajuster la place de chaque module. **Simplifié à l'extrême** : on juge les places, les tailles, les trajets, les noms. Aucun décor, aucune texture, aucune image nouvelle.
+Sources : `../../manoir/lieux.json` (lieux, modules), `plans.js` (tracés en mètres), `PLAN.md` ; scènes finies : `../manoir/CONTRAT.md`.
+
+## 1. Repère
+Celui de `plans.js` : mètres, origine au centre du sablier, **x est, y SUD**, h = hauteur absolue (0 = sol du hall). Dans three.js : (x, h, y). Azimut : depuis le nord, vers l'est. Un seul repère pour TOUTE l'île : les pièces se touchent pour de vrai.
+
+## 2. Hauteurs (fixées, elles lèvent les conflits)
+| niveau | sol | pourquoi |
+|---|---|---|
+| rez-de-chaussée | 0 | salon : charpente à 10,6 m ; bibliothèque : voûte à 20,4 m |
+| premier étage | **12,6** | la troisième galerie du hall ; au-dessus du salon |
+| combles, horloge, observatoire, terrasse | **21** | la cinquième galerie ; au-dessus de la bibliothèque |
+| caves, porte aux sept clés | **−8** | |
+| salle du cube | **−24**, plafond à −3 | balcon à −8, de plain-pied avec la porte |
+| mer | **−30** côté ouest (falaises), 0 m d'eau au pied de la plage à l'est ; niveau de la mer à h = −30 : le terrain descend du manoir vers le lagon et la jetée | |
+Galeries du hall à 4,2 / 8,4 / 12,6 / 16,8 / 21. Aux galeries 1 et 2, deux portes étranges : à l'envers (est, 4,2 m) et triangulaire (sud-est, 8,4 m).
+
+## 3. L'île (centres, en mètres)
+manoir 0,0 · jardins 30,110 · jetée 240,157 · lagon (ponton) 172,52 · dunes 120,−102 · marais 205,−77 · bois −80,−110. Environ 500 m de large, forme de la planche de l'île : bord ouest en falaises, ouverte à l'est sur le lagon. L'entrée (porche, x 0, y 18) regarde le sud, vers les jardins. Les fenêtres nord de la bibliothèque et sud du salon doivent voir la mer VIDE : le bois se tient au nord-ouest, les jardins au sud-est.
+
+## 4. Fichiers
+| fichier | rôle | qui |
+|---|---|---|
+| `dm-volumes.js` | les volumes simples (`DM.Volumes`) | atelier |
+| `dm-ile.js` | terrain, mer, dehors du manoir, six lieux de l'île | U |
+| `dm-pieces.js` | les vingt-deux lieux du manoir | W |
+| `dm-noyau.js`, `domaine.css` | caméra, vues, cercles, portes, modules, scènes finies | R |
+| `dm-plan.js` | plan par étage, d'après `plans.js` | R |
+| `dm-architecte.js` | carnet : noter, déplacer un module, copier | R |
+| `dm-accueil.js`, `../../boutique/bt-domaine.js` | menu de démarrage, hôte dans l'application | R |
+| `voir.html` | visionneuse de travail | atelier |
+
+## 5. Un lieu
+```js
+DM.lieu('salon', {
+  sol: 0, ciel: false,            // ciel : vrai dehors
+  voir: ['hall'],                 // lieux dessinés en même temps (à travers les ouvertures) ; 'ile' pour les fenêtres
+  batir(V) { … },                 // volumes, en mètres absolus
+  vues: [{ id: 'seuil', nom: 'À l’entrée', pos: [x, y, h], az: 270, el: 4, champ: 45 }],   // la première est l'arrivée par défaut ; h = œil
+  passages: [{ vers: 'hall/entree', nom: 'Le hall', pos: [x, y, h], de: ['seuil'], secret: false }],  // pos : au sol, devant la porte
+  modules: [{ id: 'feu', pos: [x, y, h], taille: 1.6, az: 90 }],   // l'objet qui ouvre le module ; az : vers où il se montre
+});
+```
+Identifiants des lieux : ceux de `lieux.json`. Autant de vues que `lieux.json` en annonce, au moins ; hall, salon et bibliothèque : reprendre les vues réelles (leurs scènes arrivent). Chaque passage a son RETOUR. Tous les lieux sont atteignables à pied depuis la jetée, sans passage secret. Les dix passages secrets de PLAN.md § 3 existent, en `secret: true`.
+Portes du hall (elles existent dans la scène finie, rien d'autre) : ronde NO → bibliothèque ; basse O → salon ; trop haute NE, coin est → salle à manger ; de travers NE → cuisine ; minuscule NE → caves ; fond du porche S → jardins ; à l'envers, galerie 1, E → chambre qui ment ; triangulaire, galerie 2, SE → tour de l'horloge. Depuis la galerie 3 (vues `volee`, `lustre`, `fenetre`) : couloir des chambres, salle de jeu, galerie des portraits. Depuis `oeil` : combles, observatoire.
+
+## 6. Allure
+Une belle maquette d'architecte en carton : blanc cassé, gris chauds, une teinte douce par niveau, arêtes fines, lumière du soir, ciel uni en dégradé. Ni lune, ni croissant, ni astre. Meubles : deux à six boîtes par pièce, seulement ce qui dit l'usage (lit, table, tuyaux d'orgue…). Une silhouette de 1,70 m en carton dans chaque lieu, pour l'échelle. Module : socle coloré et carte debout portant sa vignette (`../menu/vignettes/`) et son nom.
+Une pièce : moins de 20 000 triangles, un seul maillage par matière. Tablette de référence : 30 images par seconde au moins.
+
+## 7. Remplacer une pièce
+`DM.finies = { hall: { scene: 'hall', vues: {…} } }` : si la scène finie est présente, le noyau la montre à la place des volumes ; sinon, les volumes. Rien d'autre à changer.

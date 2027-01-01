@@ -51,3 +51,7 @@ Le hall : « seulement quatre points de vue, dans cette immense pièce qui est d
 
 ## Le salon du feu et la grande bibliothèque (01/01/2027 19:40), mot pour mot
 « On enchaîne sur la salle de la cheminée (il faudrait que la cheminée principale du module feu soit la même que celle de la pièce). Dans cette pièce, un peu dans le même esprit que le cochon-dinde, il pourrait y avoir des trophées d'animaux extraordinaires qui ne seraient plus tout à fait morts quand on passerait dans la version onirique du manoir, et aux murs il faudrait de grandes scènes de chasse ou champêtres, toujours avec un côté décalé et surprenant ;) Et la grande bibliothèque, qui sera plus tard l'endroit où on pourra aussi retrouver toutes les fiches pédagogiques quand elles seront créées. Je voudrais qu'elle soit décorée comme une salle des cartes, avec des cartes de lieux imaginaires et merveilleux, avec des petits décors, des monstres mythologiques, comme sur les cartes anciennes. Ajoute bien sûr toutes tes idées 🤗 »
+
+## Précision du 01/01/2027 20:01 : le ton des cartes
+« Les scènes de la salle du feu sont parfaites, mais certaines cartes ont un aspect un peu trop enfantin je trouve, celle du kraken en particulier »
+Ton retenu : gravure marine ancienne, savante et patinée ; monstres sérieux ; l'humour se cache dans un détail.

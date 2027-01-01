@@ -190,7 +190,7 @@ def _sans_ombre(o):
 
 def _flacon(R, x, y, z, r, h, teinte, facettes=10, bouchon=True):
     """Flacon de verre teint (lumineux juste ce qu'il faut) à bouchon taillé."""
-    m = M.emissif('flacon%d%d%d' % tuple(int(c * 99) for c in teinte), teinte, .20, base=tuple(c * .7 for c in teinte), rugo=.04)
+    m = M.emissif('flacon%d%d%d' % tuple(int(c * 99) for c in teinte), teinte, .05, base=tuple(c * .5 for c in teinte), rugo=.03)
     o = O._tour(R, m, [(r * .7, 0), (r, h * .16), (r * .96, h * .45), (r * .55, h * .66), (r * .22, h * .74), (r * .22, h * .86)], facettes, (x, y, z),
                 module=lambda t, i: 1 + .07 * (int(t / TAU * facettes + .5) % 2), nom='flacon', angle=25)
     O._tour(R, _or_use(), [(r * .30, 0), (r * .34, h * .03), (r * .24, h * .05)], 12, (x, y, z + h * .84))
@@ -261,7 +261,7 @@ def cabinet_curiosites(graine=201, energie=3.0):
             MB._grille(R, bois, tiroir, 12, 8, 'tiroir', 40)
             tour = [tiroir(i / 10, 0) + V((0, -.028, .012)) for i in range(11)] + [tiroir(1, i / 4) + V((-.012, -.028, 0)) for i in range(1, 4)] + \
                    [tiroir(1 - i / 10, 1) + V((0, -.028, -.012)) for i in range(11)] + [tiroir(0, 1 - i / 4) + V((.012, -.028, 0)) for i in range(1, 5)]
-            _lot(R, ord_, [(tour + tour[:1], .0065, 2)], 5, 'filet')
+            _lot(R, ord_, [(tour + tour[:1], .0065, 2)], 4, 'filet')
             p = tiroir(.5, .5)
             O._tour(R, laiton, [(.030, 0), (.032, .006), (.012, .014), (.012, .022), (.030, .034), (.026, .047), (.001, .052)], 16, (p.x, p.y - .002, p.z), rot=(PI / 2, 0, 0), nom='bouton')
     for z, r in ((.305, .026), (.805, .022), (.865, .034)):
@@ -549,7 +549,7 @@ def coiffeuse(graine=202, tabouret=True):
         halo = M._rampe(nt, M._bruit(nt, vec, 2.2, 6, .7, 1.2), ((.40, (.05, .03, .015)), (.55, (.22, .14, .06)), (.72, (.55, .42, .22))))
         halo.node.name = 'voile'
         nt.links.new(halo, b.inputs['Emission Color'])
-        b.inputs['Emission Strength'].default_value = .45
+        b.inputs['Emission Strength'].default_value = .75
     v = [ov(TAU * i / 48, 1.0, .01) for i in range(48)] + [(0, -.004, zc)]
     O._maille('glace', v, [(i, (i + 1) % 48, 48) for i in range(48)], glace, m, angle=80)
     for k, r, y, mat in ((1.06, .040, .0, bois), (1.015, .010, -.032, ord_), (1.17, .022, .012, bois)):
@@ -688,7 +688,7 @@ def gloriette(graine=203, rayon=1.25, energie=4.0):
         _t(R, fer, [P(TAU * i / 40, ro, z) for i in range(41)], r, 48, 6, 'ceinture')
     volutes = []
 
-    def spir(a, z, r, a0, sens, ep=.012, rr0=ro, tours=1.2, n=13):
+    def spir(a, z, r, a0, sens, ep=.012, rr0=ro, tours=1.2, n=10):
         pts = []
         for i in range(n):
             u = i / (n - 1)
@@ -724,7 +724,7 @@ def gloriette(graine=203, rayon=1.25, energie=4.0):
             a = a0 + d * (k + .5) / nb
             for s in (-1, 1):
                 spir(a + s * .07, 1.16, .075, -PI / 2, s, .008)
-    _lot(R, fer, volutes, 4, 'volutes')
+    _lot(R, fer, volutes, 3, 'volutes')
     _lot(R, fer, arcs, 5, 'arches')
     # la coupole : douze côtes, deux cercles, volutes et fleuron
     ht = .95
@@ -734,15 +734,15 @@ def gloriette(graine=203, rayon=1.25, energie=4.0):
     cotes = []
     for i in range(12):
         a = TAU * i / 12 + math.radians(15)
-        cotes.append(([dome(a, k / 12) for k in range(13)], .022, 24))
+        cotes.append(([dome(a, k / 8) for k in range(9)], .022, 16))
         for s in (-1, 1):
             pts = []
-            for k in range(20):
-                u = k / 19
+            for k in range(14):
+                u = k / 13
                 q = -PI / 2 + s * u * TAU * 1.2
                 e = .10 * (1 - .72 * u)
                 pts.append(dome(a + s * (.15 + e * math.cos(q) / ro * 1.2), .30 + (e * math.sin(q) + .10 * .9) * .75))
-            cotes.append((pts, .010, 20))
+            cotes.append((pts, .010, 14))
     for t in (.30, .66):
         cotes.append(([dome(TAU * i / 36, t) for i in range(37)], .012, 72))
     _lot(R, fer, cotes, 5, 'coupole')
@@ -777,7 +777,7 @@ def gloriette(graine=203, rayon=1.25, energie=4.0):
     for i, a in enumerate((100, 124, 150, 178, 208, 236, 262)):
         c = O._racine('coussin_pose')
         O._attacher(c, R)
-        O._coussin(c, mats[i % 6], 0, 0, 0, .33, .31, .13, g, 9, .65, _or_use())
+        O._coussin(c, mats[i % 6], 0, 0, 0, .34, .32, .14, g, 9, .65)
         a_ = math.radians(a)
         c.location = P(a_, ro - .16, .80)
         c.rotation_euler = (PI / 2 - .20, g.uniform(-.25, .25), a_ + PI + g.uniform(-.15, .15))
@@ -823,13 +823,13 @@ def gloriette(graine=203, rayon=1.25, energie=4.0):
         pts = O._catmull([V(p) for p in pts], 30)
         tiges.append((pts, [.018, .012, .004], 2))
         tiges.append(([p + V((math.sin(i * .9) * .04, math.cos(i * .7) * .04, 0)) for i, p in enumerate(pts)], [.009, .007, .003], 2))
-        for i in range(int(dens)):
+        for i in range(int(dens * .76)):
             p = pts[g.randrange(len(pts))]
             dehors = V((p.x, p.y, .25)).normalized()
             p2 = p + dehors * g.uniform(.01, .09) + V((g.uniform(-.09, .09), g.uniform(-.09, .09), g.uniform(-.10, .08)))
             d = V((g.uniform(-1, 1), g.uniform(-1, 1), g.uniform(-1.2, .4)))
             n = dehors + V((g.uniform(-.5, .5), g.uniform(-.5, .5), g.uniform(-.2, .6)))
-            feuilles[g.randrange(4)].append((p2, d, n, taille * g.uniform(.7, 1.3), taille * g.uniform(.75, 1.15), .2, True))
+            feuilles[g.randrange(4)].append((p2, d, n, taille * 1.1 * g.uniform(.7, 1.3), taille * 1.1 * g.uniform(.75, 1.15), .2, True))
     a = angs[0]
     liane([P(a - .14, ro + .10, .16), P(a + .04, ro + .06, .7), P(a - .12, ro + .04, 1.3), P(a + .02, ro + .06, 1.9), P(a - .08, ro + .05, 2.3), dome(a - .1, .35), dome(a + .2, .6)], 210, .115)
     liane([P(a - .55, ro + .06, .16), P(a - .42, ro + .05, .9), P(a - .60, ro + .06, 1.5), P(a - .35, ro + .04, 2.0), dome(a - .6, .25), dome(a - .2, .45)], 130, .11)
@@ -847,7 +847,7 @@ def gloriette(graine=203, rayon=1.25, energie=4.0):
         u = d.orthogonal().normalized()
         w = d.cross(u)
         lst = []
-        for rang, (n, lg, ouv) in enumerate(((3, .040, .15), (5, .058, .45), (5, .072, .80), (6, .080, 1.15))):
+        for rang, (n, lg, ouv) in enumerate(((3, .042, .18), (4, .062, .52), (5, .078, 1.05))):
             for i in range(n):
                 q = TAU * i / n + rang * .7 + g.uniform(-.2, .2)
                 rad = u * math.cos(q) + w * math.sin(q)
@@ -1011,10 +1011,9 @@ def etabli_horloger(graine=204, energie=8.0):
         O._tour(R, blond, [(.001, 0), (.034, 0), (.036, .025), (.001, .028)], 14, (x, y, H + h + .012))
     # le filet de sable doré qui tombe de la roue et s'amasse au sol
     sable = M.emissif('filet_sable', (1.0, .50, .04), .7, base=(.7, .4, .05))
-    _t(R, sable, [(.40, -.38, H - .09), (.41, -.40, .5), (.40, -.39, .06)], [.0022, .0016, .003], 12, 5, 'filet')
     O._tour(R, sable, [(.085, 0), (.045, .02), (.012, .045), (.001, .048)], 20, (.40, -.39, 0))
     _cailloux(R, sable, [(.40 + g.gauss(0, .045), -.39 + g.gauss(0, .045), .006 + .5 * max(0, .04 - abs(g.gauss(0, .03))), .004) for _ in range(60)])
-    _cailloux(R, sable, [(.402 + g.gauss(0, .006), -.392, .06 + i * .029, .0035) for i in range(26)])
+    _cailloux(R, sable, [(.40 + g.gauss(0, .005), -.39 + g.gauss(0, .005), .05 + g.random() * (H - .14), g.uniform(.0018, .0042)) for i in range(120)])
     _rouage(R, ord_, (.40, -.33, H - .05), .045, 10, .012, (0, 0, 0))
     # le tabouret haut, un peu tiré
     x, y = -.18, -.72
@@ -2016,7 +2015,7 @@ def metier_tisser(graine=211):
         if abs(abs(x) - .635) < .007 or abs(z - .70) < .005:
             c = V((.40, .22, .04))
         return tuple(c * trame)
-    MB._grille(R, _peint(), pos, 150, 90, 'etoffe', 80, col=coul)
+    MB._grille(R, _peint(), pos, 100, 60, 'etoffe', 80, col=coul)
     orv = M.emissif('astre_toile', (1.0, .75, .30), 2.2, base=(.8, .55, .15))
     for x, z, r in semis:
         _etoile(R, orv, (x * .9, pos(.5 + x * .6, (z - .55) / .72).y - .012, max(.74, z)), r, .004, 4, 'astre')
@@ -2077,7 +2076,7 @@ def metier_tisser(graine=211):
             u = ax.orthogonal().normalized()
             w = ax.cross(u)
             tours.append(([c + (u * math.cos(TAU * i / 18) + w * math.sin(TAU * i / 18)) * r * (.92 + .02 * k / 10) for i in range(19)], r * .085, 2))
-        _lot(R, m, tours, 4, 'laine')
+        _lot(R, m, tours, 3, 'laine')
     pelote((cx - .07, cy - .05, .27), .095, (.015, .045, .28))
     pelote((cx + .09, cy, .28), .085, (1.0, .52, .07), 1.2)
     pelote((cx, cy + .10, .27), .080, (.30, .012, .025))

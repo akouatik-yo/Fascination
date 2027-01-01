@@ -45,3 +45,6 @@ Reçue le 01/01/2027 vers 12 h 55. Ce fichier fait foi : il ne se résume pas et
 1. Transcrire tous les détails dans les documents, pour ne rien perdre aux compactages.
 2. « Pour commencer, juste les plans de l'île et du manoir, ainsi que des planches concepts », pour montrer comment je l'interprète.
 3. Plus que jamais : créativité, liberté, « transcender ma vision et y apporter toute ta part ». « **Sois ambitieux.** »
+
+## Précision du 01/01/2027 18:08
+Le hall : « seulement quatre points de vue, dans cette immense pièce qui est déjà un monde à elle toute seule, ça soit trop peu. Dans une pièce si grande et si riche, je pense qu'il en faudrait au moins dix. » Vaut comme ordre de grandeur pour les autres grandes pièces.

@@ -272,7 +272,7 @@ def chat():
     for i in range(3):
         boule(patte, rose, 0.0058, (0.052 + (i - 1) * 0.015, -0.050, 0.117 + (0.005 if i == 1 else 0)), (1, 0.5, 1), 12, 10)
     # pièce d'or tenue, et pluie de pièces
-    m_or = mat('piece', (1.0, 0.55, 0.08), 0.18, 1.0, 0.22, (1.0, 0.30, 0.01))
+    m_or = mat('piece_chat', (0.90, 0.45, 0.05), 0.32, 1.0, 0.12, (1.0, 0.25, 0.01))
 
     def piece(par, r=0.022):
         e = _vide(par, nom='piece_or')
@@ -354,7 +354,7 @@ def manette():
         pts = [Vector((s * 0.016, 0.065, zt + 0.038)), Vector((s * 0.022, 0.065, zt + 0.12)), Vector((s * 0.048, 0.065, zt + 0.25)), Vector((s * 0.068, 0.065, zt + 0.315))]
         tube(R, laiton(), pts, 0.0042, 40, 8)
         boule(R, orpoli(), 0.010, pts[-1], seg=16, ann=12)
-    m_arc = lueur('arc_bleu', (0.10, 0.22, 1.0), 9.0)
+    m_arc = lueur('arc_bleu', (0.04, 0.12, 1.0), 5.0)
     m_halo = X.voile('arc_halo', (0.25, 0.10, 0.95), (0.20, 0.35, 1.0), 1.6, 0.40, 0.6)
     arcs = [(X.ruban(R, m_arc, 24, 6, 'arc'), X.ruban(R, m_halo, 24, 8, 'halo')) for _ in range(3)]
     # deux bobines de cuivre et leurs ampoules
@@ -371,7 +371,7 @@ def manette():
                   (x, 0.030, bz), fond=False, angle=80)
         g_.visible_shadow = False
         coul = (1.0, 0.36, 0.03) if s < 0 else (0.05, 0.85, 0.75)
-        m_f = lueur('filament_%d' % (s > 0), coul, 5.0)
+        m_f = lueur('filament_%d' % (s > 0), coul, 3.0)
         for dx in (-0.010, 0.010):
             tube(R, vieux(), [(x + dx * 0.4, 0.030, bz), (x + dx, 0.030, bz + 0.052)], 0.0016, 2, 5)
         tube(R, m_f, [(x - 0.010 + 0.020 * i / 40, 0.030 + 0.007 * math.sin(i * 1.25), bz + 0.056 + 0.007 * math.cos(i * 1.25) + 0.012 * math.sin(math.pi * i / 40)) for i in range(41)],
@@ -395,7 +395,7 @@ def manette_action(R, n):
         jus = S.courbe(t, [(0.22, 0), (0.28, 1), (0.80, 1), (0.88, 0)])
         for i, (m, L) in enumerate(ampoules):
             k = S.courbe(t, [(0.24 + i * 0.07, 0), (0.27 + i * 0.07, 1.6), (0.31 + i * 0.07, 0.7), (0.36 + i * 0.07, 1), (0.80, 1), (0.90, 0)])
-            force_lueur(m, 0.25 + 5.0 * k * (1 + 0.15 * math.sin(TAU * 13 * t + i)))
+            force_lueur(m, 0.20 + 2.8 * k * (1 + 0.15 * math.sin(TAU * 13 * t + i)))
             L.energy = 0.9 * k
         for i, m in enumerate(voyants):
             v = jus * (1 if int(t * 24 + i) % 3 == 0 else 0.12)
@@ -753,8 +753,9 @@ def eau():
     g_ = tour(R, _verre('eprouvette'), [(0.032, 0.018), (0.034, 0.150), (0.037, 0.158)], 48, (xj, yj, z), fond=False, angle=70)
     g_.visible_shadow = False
     tore(R, orpoli(), 0.037, 0.0036, (xj, yj, z + 0.158), seg=48)
-    colonne = tour(R, mat('eau_colonne', (0.10, 0.55, 0.75), 0.03, 0.0, 0.35, (0.01, 0.20, 0.38), Transmission_Weight=0.8, IOR=1.2),
+    colonne = tour(R, mat('eau_colonne', (0.10, 0.55, 0.75), 0.03, 0.0, 0.14, (0.01, 0.20, 0.38), Transmission_Weight=0.95, IOR=1.15),
                    [(0.029, 0.0), (0.029, 1.0), (0.001, 1.0)], 48, (xj, yj, z + 0.020))
+    colonne.visible_shadow = False
     flot = _vide(R, (xj, yj, z + 0.05), 'flotteur')
     boule(flot, orpoli(), 0.022, (0, 0, 0), (1, 1, 0.45), 24, 14)
     tube(flot, orpoli(), [(0, 0, 0), (0, 0, 0.150)], 0.0026, 2, 6)
@@ -890,9 +891,9 @@ def bocaux():
                         e = _vide(b, p, 'bonbon_oeil')
                         boule(e, mat('dragee', (0.88, 0.80, 0.68), 0.10, 0.0, Coat_Weight=1.0), 0.0165, (0, 0, 0), seg=24, ann=16)
                         iris = g.choice(((0.01, 0.20, 0.55), (0.03, 0.35, 0.08), (0.50, 0.14, 0.01), (0.35, 0.02, 0.35)))
-                        boule(e, _email_lum('iris_%d%d%d' % tuple(int(c * 99) for c in iris), iris, 0.15), 0.0092, (0, -0.0118, 0), (1, 0.45, 1), 18, 12)
-                        boule(e, _noir(), 0.0048, (0, -0.0155, 0), (1, 0.45, 1), 12, 8)
-                        boule(e, lueur('reflet_oeil', (1, 0.95, 0.9), 3), 0.0020, (0.004, -0.0178, 0.004), seg=8, ann=6)
+                        boule(e, _email_lum('iris_%d%d%d' % tuple(int(c * 99) for c in iris), iris, 0.35), 0.0122, (0, -0.0098, 0), (1, 0.62, 1), 18, 12)
+                        boule(e, _noir(), 0.0056, (0, -0.0165, 0), (1, 0.42, 1), 12, 8)
+                        boule(e, lueur('reflet_oeil', (1, 0.95, 0.9), 3), 0.0020, (0.005, -0.0188, 0.005), seg=8, ann=6)
                         yeux.append((e, g.uniform(-1.3, 1.3), g.uniform(-0.8, 0.8)))
                     elif sorte == 'etoiles':
                         e = _vide(b, p, 'bonbon_etoile')
@@ -1092,7 +1093,8 @@ def serrure_action(R, n):
         anneau.rotation_euler.y = -TAU / 7 * 2 * tour_
         for e, a in lames:
             o = max(0.0, ouvre)
-            e.rotation_euler.y = -1.22 * o
+            e.rotation_euler.y = -0.9 * o
+            e.scale = (1 - 0.84 * min(1.0, o),) * 3
         ciel.rotation_euler.y = TAU / 3 * t * 2
         L.energy = 0.8 * max(0, ouvre)
         force_lueur(trou, 1.2 + 2.5 * S.courbe(t, [(0.18, 0), (0.24, 1), (0.40, 1), (0.46, 0)]))
@@ -1106,7 +1108,7 @@ def serrure_action(R, n):
 
 MERVEILLES = {
     'caisse': _f('Le tiroir-caisse s\'ouvre : des boutons, une dent, un ticket de manège.', 'mécaniques', caisse, caisse_action,
-                 'touches, manivelle, « ding », grelots de boutons', 'étincelles', 'comptoir', az=20, el=20, pose=0.72),
+                 'touches, manivelle, « ding », grelots de boutons', 'étincelles', 'comptoir', az=20, el=27, pose=0.72),
     'chat': _f('Le chat porte-bonheur lève la patte. Il pleut des sous.', 'automate', chat, chat_action,
                'grelot, trois « miaou » de porcelaine, pièces', 'pluie de pièces', 'comptoir', az=8, el=9, pose=0.66),
     'manette': _f('Tu tires la grosse manette… tout s\'allume, éclair, petit rire de savant !', 'instruments', manette, manette_action,

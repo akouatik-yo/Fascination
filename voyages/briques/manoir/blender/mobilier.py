@@ -320,7 +320,7 @@ def _ch_col(x, z, k=1.0):
 def _ch_plume(v, f, col, g, bx, bz, ang, long, larg, ep=0.035, lever=0.05, courbe=0.0, k=1.0, dd=0.0, fond=0.04, n=8):
     """Plume de pierre posée sur la façade : de la base (bx, bz) vers l'angle `ang` (plan XZ), nervure et barbes."""
     prof = ((0, .55), (.24, .93), (.54, 1.0), (.79, .87), (.92, .64), (1.0, .24))
-    sec = ((-1, None, .74), (-.86, .62, .90), (-.15, .58, .78), (0, 1.0, 1.20), (.15, .58, .78), (.86, .62, .90), (1, None, .74))
+    sec = ((-1, None, .74), (-.74, .70, .94), (0, 1.0, 1.20), (.74, .70, .94), (1, None, .74))
     larg *= 1.14
     base = len(v)
     px, pz, a = bx, bz, ang
@@ -449,17 +449,26 @@ def _ch_oeil(R, g, mat, ombre, s):
         O._maille(nom, v, f, m_, R, angle=70, col=[_ch_col(q[0], q[2], k) for q in v])
     # cils de pierre qui tombent de la paupière
     v, f, col = [], [], []
-    for i in range(11):
-        u = -.90 + .18 * i
+    for i in range(7):
+        u = -.84 + .28 * i
         x, z = cx + u * W, ligne(u)
-        _ch_plume(v, f, col, g, x, z + .005, -PI / 2 + u * .75 * 1.0, .10 + .035 * (1 - u * u), .038, .018,
-                  .035, 0, .72, bombe(u) * .80, fond=.005)
+        _ch_plume(v, f, col, g, x, z + .004, -PI / 2 + u * .95, .12 + .06 * (1 - u * u), .026, .016,
+                  .040, .55 * u, .80, bombe(u) * .80, fond=.005)
     O._maille('cils', v, f, mat, R, angle=50, col=col)
 
 
 def _ch_volute(cx, cz, r0, a0, tours, sens, n=28):
     return [(cx + math.cos(a0 + sens * i / n * tours * TAU) * r0 * (1 - .82 * i / n),
              cz + math.sin(a0 + sens * i / n * tours * TAU) * r0 * (1 - .82 * i / n)) for i in range(n + 1)]
+
+
+def _ch_brique(R, mat, dim, pos):
+    """Brique vue de face : la face et ses quatre pans (dix triangles)."""
+    x, y, z = pos
+    lx, ly, lz = dim[0] / 2, dim[1] / 2, dim[2] / 2
+    v = [(x + sx * lx, y + ly, z + sz * lz) for sx, sz in ((-1, -1), (1, -1), (1, 1), (-1, 1))]
+    v += [(x + sx * (lx - .010), y - ly, z + sz * (lz - .010)) for sx, sz in ((-1, -1), (1, -1), (1, 1), (-1, 1))]
+    O._maille('brique', v, [(4, 5, 6, 7), (0, 1, 5, 4), (1, 2, 6, 5), (2, 3, 7, 6), (3, 0, 4, 7)], mat, R, angle=30)
 
 
 def _ch_briques(R, g):
@@ -480,7 +489,7 @@ def _ch_briques(R, g):
             x += .22
             if b - a < .03 or z > _ch_arche((a + b) / 2) + .08:
                 continue
-            O._boite(R, ton((a + b) / 2, z), (b - a - .012, .05, h - .012), ((a + b) / 2, -.04 - g.uniform(0, .012), z), .009, 1)
+            _ch_brique(R, ton((a + b) / 2, z), (b - a - .012, .05, h - .012), ((a + b) / 2, -.04 - g.uniform(0, .012), z))
         if z < 1.25:
             for s in (-1, 1):
                 for i in range(2):
@@ -594,7 +603,7 @@ def cheminee_chouette(graine=101, energie=60.0):
 
     def corne(mat, pts, r, ap, n=30):
         v, f = [], []
-        O._tube_data(v, f, O._catmull([V(p) for p in pts], n), r, 20, True, ap)
+        O._tube_data(v, f, O._catmull([V(p) for p in pts], int(n * .7)), r, 14, True, ap)
         o = O._maille('bec', v, f, mat, R, angle=75)
         return o
     y0 = _ch_D(0, 2.3)
@@ -614,7 +623,7 @@ def cheminee_chouette(graine=101, energie=60.0):
                            (_ch_volute(1.05, 1.47, .11, math.radians(-10), 1.4, 1), [.016, .010, .005], 30),
                            (_ch_volute(1.33, 1.86, .13, math.radians(-95), 1.35, 1), [.016, .012, .005], 30)):
             ctrl = [V((s * x, -(_ch_D(s * x, z) + .068), z)) for x, z in pts]
-            O._tube(R, orp, ctrl, [q * .82 for q in r], n_, 6, 'rinceau', aplati=.8)
+            O._tube(R, orp, ctrl, [q * .82 for q in r], n_ * 2 // 3, 5, 'rinceau', aplati=.8)
         v, f, col = [], [], []
         for x, z, ang, long in ((1.19, .72, 55, .17), (1.17, .95, 150, .15), (1.08, 1.12, 40, .19), (1.12, 1.36, 130, .14),
                                 (1.28, 1.52, 30, .18), (1.12, .58, -20, .16), (1.34, 1.64, 150, .13)):
@@ -673,21 +682,22 @@ def cheminee_chouette(graine=101, energie=60.0):
         c = V((cx, y, z))
         pts = O._catmull([c - d, c + V((0, 0, .02)), c + d], 14)
         vv, ff = [], []
-        O._tube_data(vv, ff, pts, r, 18, False)
-        vv = [p + (p - pts[k // 18]).normalized() * .014 * noise.noise(p * 17) + (p - pts[k // 18]).normalized() * (.008 if (k % 18) % 2 else -.006)
+        O._tube_data(vv, ff, pts, r, 14, False)
+        vv = [p + (p - pts[k // 14]).normalized() * .014 * noise.noise(p * 17) + (p - pts[k // 14]).normalized() * (.008 if (k % 14) % 2 else -.006)
               for k, p in enumerate(vv)]
         O._maille('buche', vv, ff, ecorce, R, angle=40)
         for e, p, q in ((-1, pts[0], pts[1]), (1, pts[-1], pts[-2])):
             ax = (p - q).normalized()
             rot = ax.to_track_quat('Z', 'Y').to_euler()
             for k, (rr, m_) in enumerate(((1.0, coupe), (.62, coeur), (.48, coupe), (.17, coeur))):
-                O._tour(R, m_, [(r * rr, 0), (r * rr * .96, .003 + .002 * k)], 18, p + ax * .001 * k, rot=rot, nom='cerne')
+                O._tour(R, m_, [(r * rr, 0), (r * rr * .96, .003 + .002 * k)], 12, p + ax * .001 * k, rot=rot, nom='cerne')
         for k in range(3):
             u = g.randrange(2, 12)
             a = g.uniform(-2.4, -.8)
             n0 = V((0, math.cos(a), math.sin(a)))
             O._tube(R, feu_c, [pts[u] + n0 * r * 1.02, pts[u + 1] + n0 * r * 1.06 + V((0, 0, g.uniform(-.02, .02)))], [.002, .008, .002], 5, 5)
     braises = [_feu('braise_vive', 6.0, (1.0, .30, .03)), _feu('braise', 2.5, (1.0, .12, .01)), _feu('braise_rouge', 1.2, (.8, .06, .0)), suie]
+    icos = {}
     for i in range(110):
         x = g.gauss(0, .30)
         y = g.uniform(-.66, -.10)
@@ -695,7 +705,19 @@ def cheminee_chouette(graine=101, energie=60.0):
             continue
         chaud = math.exp(-(x / .38) ** 2)
         m_ = braises[min(3, int(abs(g.gauss(0, 1.5 - chaud))))]
-        O._sphere(R, m_, g.uniform(.022, .048), (x, y, .165 + .05 * chaud * g.random()), 6, 3, (1, 1, g.uniform(.5, .8)))
+        if m_.name not in icos:
+            bm = bmesh.new()
+            bmesh.ops.create_icosphere(bm, subdivisions=1, radius=1.0)
+            me = bpy.data.meshes.new('braise')
+            bm.to_mesh(me)
+            bm.free()
+            me.materials.append(m_)
+            O._teinte(me)
+            icos[m_.name] = me
+        o_ = O._attacher(O._lier(bpy.data.objects.new('braise', icos[m_.name])), R)
+        r_ = g.uniform(.022, .048)
+        o_.location = (x, y, .165 + .05 * chaud * g.random())
+        o_.scale = (r_, r_, r_ * g.uniform(.5, .8))
     for i in range(9):
         x = (i - 4) * .115 + g.uniform(-.03, .03)
         grand = 1.0 - abs(i - 4) / 6
@@ -1944,80 +1966,70 @@ def _irise():
 
 
 def _mousse(R, g, coque, L, P):
-    """Mousse : une masse d'un seul tenant bosselée de grappes, des coulées par-dessus bord, des bulles fines et quelques grosses."""
-    ecume, nt_, b_ = M._nouvelle('o_mousse_blanche')
-    if nt_ is not None:
-        M._set(b_, Base_Color=(.90, .89, .88, 1), Roughness=.28, Subsurface_Weight=1.0, Subsurface_Scale=.03,
-               Coat_Weight=.4, Emission_Color=(.85, .88, .95, 1), Emission_Strength=.06)
+    """Mousse : un monticule irrégulier de bulles serrées, des coulées de bulles par-dessus bord, quelques grosses irisées."""
+    ecume, nt, b = M._nouvelle('o_mousse_blanche')
+    if nt is not None:
+        M._set(b, Base_Color=(.82, .83, .86, 1), Roughness=.16, Coat_Weight=.6, Subsurface_Weight=.35, Subsurface_Scale=.012,
+               Emission_Color=(.80, .85, .95, 1), Emission_Strength=.025)
+    eau_ = _irise()
+    protos = {}
 
-    def boules(n, cx, cy, rx, ry, r0, r1):
-        return [(cx + g.uniform(-rx, rx), cy + g.uniform(-ry, ry), r0 + (r1 - r0) * g.random() ** 2) for _ in range(n)]
+    def bulle(mat, r, pos, sub):
+        cle = (mat.name, sub)
+        if cle not in protos:
+            bm = bmesh.new()
+            bmesh.ops.create_icosphere(bm, subdivisions=sub, radius=1.0)
+            me = bpy.data.meshes.new('bulle')
+            bm.to_mesh(me)
+            bm.free()
+            me.shade_smooth()
+            me.materials.append(mat)
+            O._teinte(me)
+            protos[cle] = me
+        o = O._attacher(O._lier(bpy.data.objects.new('bulle', protos[cle])), R)
+        o.location = pos
+        o.scale = (r, r, r)
+        return o
+    # les monts : quelques tas de hauteurs très inégales
+    monts = ((-.42, -.02, .22, .30), (-.12, .08, .13, .24), (.22, -.05, .19, .26), (.50, .04, .08, .20), (-.62, .03, .09, .16), (.05, -.16, .07, .18))
 
-    def bosse(liste, x, y):
-        h = 0.0
-        for bx, by, r in liste:
-            d2 = (x - bx) ** 2 + (y - by) ** 2
-            if d2 < r * r:
-                h = max(h, math.sqrt(r * r - d2))
-        return h
-    gros = boules(34, 0, 0, L * .38, P * .32, .07, .16)
-    moyen = boules(130, 0, 0, L * .43, P * .41, .04, .085)
-    fin = boules(260, 0, 0, L * .45, P * .43, .022, .040)
+    def haut(x, y):
+        h = .02
+        for mx, my, mh, mr in monts:
+            h = max(h, mh * math.exp(-(((x - mx) ** 2 + (y - my) ** 2) / (mr * mr * .6))))
+        return h * (1 + .5 * noise.noise(V((x * 7, y * 7, 2.0))))
 
     def dessus(u, v):
         t = u * TAU
-        x, y = math.cos(t) * L / 2 * .935 * v, math.sin(t) * P / 2 * .935 * v
-        bord = max(0.0, 1 - v ** 6)
-        amas = max(0.0, .55 + 1.6 * noise.noise(V((x * 2.6, y * 2.6, 3.1))))
-        h = max(bosse(gros, x, y) * (.5 + .8 * amas), bosse(moyen, x, y) * 1.25, bosse(fin, x, y) * 1.1) + bosse(fin, x + .013, y) * .25
+        x, y = math.cos(t) * L / 2 * .91 * v, math.sin(t) * P / 2 * .91 * v
         zb = coque(u, 10 / 14)[2]
-        return V((x, y, .672 + (h + .03 * amas) * (.25 + .75 * bord) + (zb - .70) * v ** 8))
-    _grille(R, ecume, dessus, 110, 30, 'mousse', 75)
-    def bulle(mat, r, pos, sub):
-        bm = bmesh.new()
-        bmesh.ops.create_icosphere(bm, subdivisions=sub, radius=r)
-        bmesh.ops.translate(bm, verts=bm.verts, vec=pos)
-        me = bpy.data.meshes.new('bulle')
-        bm.to_mesh(me)
-        bm.free()
-        me.shade_smooth()
-        me.materials.append(mat)
-        O._teinte(me)
-        return O._attacher(O._lier(bpy.data.objects.new('bulle', me)), R)
-    # les coulées : des nappes qui épousent le flanc, épaisses en haut, effilées en bas
-    for u0, large, bas, ep in ((.70, .065, 3.0, 1.0), (.80, .035, 4.6, .7), (.615, .030, 5.0, .6)):
-        grumeaux = boules(60, 0, .5, 1, .5, .07, .22)
-
-        def nappe(a, t, u0=u0, large=large, bas=bas, ep=ep, grumeaux=grumeaux):
-            s = a * 2 - 1
-            # du sommet de la lèvre (8,6/14) en descendant
-            fin_ = bas + 1.6 * abs(s) ** 1.5 + .7 * noise.noise(V((s * 3 + u0 * 9, 0, 0)))
-            k = 8.9 - (8.9 - min(7.4, fin_)) * t
-            uu = u0 + s * large * (1 - .45 * t)
-            p = V(coque(uu, k / 14))
-            d = V((p.x / (L / 2) ** 2, p.y / (P / 2) ** 2, 0)).normalized()
-            corps = (max(0.0, 1 - s * s) ** .5) * (1 - .6 * t)
-            h = (.012 + .055 * corps * (.35 + bosse(grumeaux, s, t) * 4.0)) * ep
-            if t > .97 or abs(s) > .98:
-                h = -.01
-            p += d * h
-            if k > 8.0:
-                p.z += h * .5
-            return p
-        _grille(R, ecume, nappe, 18, 24, 'coulee', 80)
-        for _ in range(22):
-            r = g.uniform(.012, .030)
-            bulle(ecume, r, V(nappe(g.uniform(.15, .85), g.random() * .92)), 1)
-    # bulles fines posées sur la masse, et quelques grosses bulles irisées qui s'envolent
-    eau_ = _irise()
-    for i in range(190):
-        u, v = g.random(), g.random() ** .5 * .97
+        return V((x, y, .66 + haut(x, y) * .75 * (1 - v ** 4) + (zb - .68) * v ** 6))
+    _grille(R, ecume, dessus, 56, 12, 'mousse', 75)
+    for i in range(560):
+        u, v = g.random(), g.random() ** .55 * .99
         p = dessus(u, v)
-        r = .012 + .030 * g.random() ** 2.5
-        bulle(ecume if i % 5 else eau_, r, p + V((0, 0, r * .35)), 1)
-    for x, y, z, r in ((-.52, -.20, 1.12, .105), (.30, -.34, 1.30, .065), (.62, .02, 1.05, .055), (-.20, -.30, 1.40, .040),
-                       (-.72, -.22, 1.48, .032), (.80, -.28, 1.38, .085), (.05, -.10, 1.08, .030), (-.38, -.10, 1.00, .045),
-                       (.46, -.22, .98, .028), (.70, -.15, 1.62, .026)):
+        gros = i < 150
+        r = g.uniform(.036, .066) * (1 - .45 * v) if gros else .011 + .026 * g.random() ** 1.8
+        dz = g.uniform(-.4, .35) * r if gros else g.uniform(.1, 1.1) * r + .012
+        bulle(eau_ if (not gros and i % 9 == 0) else ecume, r, p + V((g.uniform(-.02, .02), g.uniform(-.02, .02), dz)), 2 if r > .045 else 1)
+    # les coulées : grappes qui s'amincissent en descendant
+    for u0, large, bas, n in ((.70, .060, 3.4, 150), (.805, .030, 4.8, 60), (.615, .026, 5.4, 45)):
+        for i in range(n):
+            t = g.random() ** 1.4
+            s = g.gauss(0, .45) * (1 - .6 * t)
+            if abs(s) > 1:
+                continue
+            k = 9.6 - (9.6 - bas - 1.2 * abs(s)) * t
+            p = V(coque(u0 + s * large, k / 14))
+            d = V((p.x / (L / 2) ** 2, p.y / (P / 2) ** 2, 0)).normalized()
+            r = (.012 + .030 * g.random() ** 1.5) * (1 - .55 * t)
+            p += d * r * .35
+            if k > 8.2:
+                p.z += r * .7
+            bulle(ecume, r, p, 2 if r > .036 else 1)
+    for x, y, z, r in ((-.52, -.20, 1.16, .105), (.30, -.34, 1.30, .065), (.62, .02, 1.05, .055), (-.20, -.30, 1.40, .040),
+                       (-.72, -.22, 1.48, .032), (.80, -.28, 1.38, .085), (.05, -.10, 1.12, .030), (-.38, -.10, 1.02, .045),
+                       (.46, -.22, 1.02, .028), (.70, -.15, 1.62, .026)):
         bulle(eau_, r, V((x, y, z)), 3).visible_shadow = False
 
 

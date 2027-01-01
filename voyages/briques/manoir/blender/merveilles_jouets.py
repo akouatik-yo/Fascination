@@ -1412,7 +1412,7 @@ def bocal_billes(graine=9):
         x, y = ((-0.16, -0.07), (0.15, -0.10), (0.19, 0.02), (-0.14, -0.13))[i]
         boule(R, mats[(i * 3) % 8], 0.02, (x, y, 0.02), 28)
     S = piece(R, 'sauteuse', (0, 0, 0.2))
-    boule(S, lum('sauteuse', (1.0, 0.75, 0.25), 3.0), 0.022, (0, 0, 0), 28)
+    boule(S, lum('sauteuse', (1.0, 0.55, 0.06), 2.0), 0.022, (0, 0, 0), 28)
     lampe(S, (0, 0, 0), 0.12, (1.0, 0.7, 0.3), 0.02)['piece'] = 'lueur_s'
     for i, (z, c) in enumerate(((0.06, (1.0, 0.5, 0.2)), (0.14, (0.4, 0.6, 1.0)))):
         lampe(R, (0.02 * (i * 2 - 1), 0.02, z), 0.10, c, 0.03)
@@ -1423,7 +1423,7 @@ def bocal_billes_action(R, n):
     p = parties(R)
     for i in range(8):
         m = bpy.data.materials['f_bille%d' % i]
-        anime_val(force_de(m), lambda t, i=i: 0.05 + 3.2 * max(0, math.cos(TAU * (t * 2 - i / 8))) ** 5, n)
+        anime_val(force_de(m), lambda t, i=i: 0.015 + 1.1 * max(0, math.cos(TAU * (t * 2 - i / 8))) ** 7, n)
     pop = lambda t: bosse(0.52, 0.94, t)
     anime(p['bouchon'], 'location', lambda t: (-0.085 * pop(t), 0, 0.252 + 0.13 * pop(t)), n)
     anime(p['bouchon'], 'rotation_euler', lambda t: (0, -1.1 * pop(t), 0), n)
@@ -1465,10 +1465,10 @@ def grande_bille(graine=10):
     o = boule(B, cristal('grande', (0.98, 0.99, 1.0), 0.0, 1.14), 0.128, (0, 0, 0), 96)
     o.visible_shadow = False
     V_ = piece(B, 'tourbillon')
-    orange = pbr('r_orange', (0.95, 0.22, 0.005), 0.18, Emission_Color=(1.0, 0.25, 0.0, 1), Emission_Strength=0.55,
+    orange = pbr('r_orange', (0.75, 0.10, 0.0), 0.18, Emission_Color=(1.0, 0.13, 0.0, 1), Emission_Strength=0.2,
                  Coat_Weight=1.0)
-    blanc = pbr('r_blanc', (0.92, 0.88, 0.80), 0.18, Emission_Color=(1.0, 0.9, 0.75, 1), Emission_Strength=0.25)
-    ambre = pbr('r_ambre', (0.9, 0.55, 0.02), 0.1, Emission_Color=(1.0, 0.55, 0.0, 1), Emission_Strength=0.5)
+    blanc = pbr('r_blanc', (0.92, 0.88, 0.80), 0.18, Emission_Color=(1.0, 0.9, 0.75, 1), Emission_Strength=0.03)
+    ambre = pbr('r_ambre', (0.9, 0.55, 0.02), 0.1, Emission_Color=(1.0, 0.4, 0.0, 1), Emission_Strength=0.15)
     for i in range(3):
         a = TAU * i / 3
         _ruban(V_, orange, a, 0.075, 0.042)
@@ -1484,7 +1484,7 @@ def grande_bille(graine=10):
     for i in range(48):
         o = grains(A, lum('etincelle_or', (1.0, 0.62, 0.18), 7.0), 1, 0.004, lambda g_, k: (0, 0, 0), g, 'gb%02d' % i)[0]
         o['k'] = i
-    lampe(B, (0, 0, 0), 0.25, (1.0, 0.6, 0.25), 0.03)
+    lampe(B, (0, 0, 0), 0.04, (1.0, 0.6, 0.25), 0.03)
     return R
 
 
@@ -1494,7 +1494,7 @@ def grande_bille_action(R, n):
     anime(p['bille'], 'location', lambda t: (0, 0, 0.175 + 0.085 * lev(t) + 0.006 * lev(t) * math.sin(TAU * 6 * t)), n)
     anime(p['tourbillon'], 'rotation_euler', lambda t: (0.22 * math.sin(TAU * t), 0, TAU * (t + 2 * lisse(0.2, 0.85, t))), n)
     anime(p['bulles'], 'rotation_euler', lambda t: (0, 0, -TAU * t), n)
-    anime_val(force_de(bpy.data.materials['f_r_orange']), lambda t: 0.5 + 2.0 * lev(t), n)
+    anime_val(force_de(bpy.data.materials['f_r_orange']), lambda t: 0.15 + 0.7 * lev(t), n)
     anime(p['orbite'], 'location', lambda t: (0, 0, 0.175 + 0.085 * lev(t)), n)
     for o in p['orbite'].children:
         k = o['k']
@@ -1598,7 +1598,7 @@ def robot_action(R, n):
     for s, c in ((-1, 'bras_g'), (1, 'bras_d')):
         anime(p[c], 'rotation_euler', lambda t, s=s: (-1.35 * pop(t) - 0.35 * math.sin(TAU * 2 * t) * s * (1 - pop(t)),
                                                       -s * 0.35 * pop(t), 0), n)
-    anime_val(force_de(bpy.data.materials['f_oeil_robot']), lambda t: 2.0 + 7 * pop(t), n)
+    anime_val(force_de(bpy.data.materials['f_oeil_robot']), lambda t: 1.1 + 3 * pop(t), n)
     anime_val(force_de(bpy.data.materials['f_antenne']), lambda t: 1 + 12 * pop(t) * max(0, math.sin(TAU * 10 * t)) + 2 * bosse(0, 0.45, t), n)
     for i in range(3):
         anime_val(force_de(bpy.data.materials['f_voyant%d' % i]),
@@ -1658,7 +1658,7 @@ def sablier(graine=12):
                             (0.10, 0.014), (0.001, 0.014)], 72, (0, 0, z))
         O._anneau(R, laiton(), 0.04, 0.008, 0.008, (0, 0, z + s * 0.016), seg=40)
     for k in range(3):
-        a = TAU * k / 3 + math.radians(30)
+        a = TAU * k / 3 + math.radians(90)
         x, y = 0.088 * math.cos(a), 0.088 * math.sin(a)
         O._tour(R, laiton(), [(0.009, -0.125), (0.012, -0.112), (0.006, -0.095), (0.011, -0.05), (0.006, -0.018),
                               (0.012, -0.008), (0.006, 0), (0.012, 0.008), (0.006, 0.018), (0.011, 0.05),
@@ -1667,8 +1667,8 @@ def sablier(graine=12):
             boule(R, or_(), 0.011, (x, y, z), 14)
     for z in (zc - 0.006, zc + 0.006):
         O._anneau(R, bronze, 0.0085, 0.004, 0.004, (0, 0, z), seg=24)
-    sable = grenu('sable_or', (0.95, 0.55, 0.08), 0.42, 0.9, 420, Metallic=0.45, Emission_Color=(1.0, 0.48, 0.05, 1),
-                  Emission_Strength=0.28)
+    sable = grenu('sable_or', (0.80, 0.36, 0.015), 0.5, 1.0, 420, Metallic=0.3, Emission_Color=(1.0, 0.35, 0.0, 1),
+                  Emission_Strength=0.06)
     for cle in ('haut', 'bas'):
         o = O._maille('sable_' + cle, [(0, 0, 0), (0.01, 0, 0), (0, 0.01, 0)], [(0, 1, 2)], sable, R, recalc=False)
         o.location.z = zc
@@ -2108,7 +2108,7 @@ def armillaire_action(R, n):
     anime(p['soleil'], 'scale', lambda t: [1 + 0.22 * ali(t)] * 3, n)
     anime(p['soleil'], 'rotation_euler', lambda t: (0, 0, TAU * t), n)
     anime_val(force_de(bpy.data.materials['f_astre_or']) if 'f_astre_or' in bpy.data.materials
-              else force_de(bpy.data.materials['o_f_astre_or']), lambda t: 0.5 + 6 * ali(t), n)
+              else force_de(bpy.data.materials['o_f_astre_or']), lambda t: 0.3 + 3.5 * ali(t), n)
     for o in p['rayons'].children:
         d = Vector(o['d'])
         u = lambda t: min(1, max(0, (t - 0.58) / 0.28))
@@ -2148,14 +2148,14 @@ FICHES = {
                  0.04, 10, 18),
     'bocal-billes': _f('bocal_billes', 'Les billes de verre s\'allument.', 'merveille', 'boucle',
                        'tintements en cascade, puis « pop »', 'vague de couleurs, une bille qui saute', 'la vitrine',
-                       0.66, 8, 14, 36, 12),
+                       0.64, 8, 14, 36, 12, expo=-0.2),
     'grande-bille': _f('grande_bille', 'La grande bille tourbillon.', 'bille', 'boucle', 'sifflement qui monte',
-                       'elle lévite, anneau d\'étincelles', 'le champ de bataille du parquet', 0.52, 0, 12),
+                       'elle lévite, anneau d\'étincelles', 'le champ de bataille du parquet', 0.52, 0, 12, expo=-0.25),
     'robot': _f('robot', 'Le robot remonte sa clé… bip.', 'merveille', 'boucle', 'crans de ressort, « bip bip »',
                 'tête à ressort, ondes du bip', 'l\'étagère des jeux', 0.70, 28, 10, 36, 11),
     'sablier': _f('sablier', 'Le sable coule… puis se ravise, et remonte.', 'merveille', 'boucle',
                   'grésillement de sable, puis le même à l\'envers', 'grains d\'or', 'la table de magie', 0.32, 0, 10,
-                  36, 10),
+                  36, 10, expo=-0.3),
     'globe': _f('globe', 'Le globe doré tourne doucement. Une nef en fait le tour.', 'merveille', 'boucle',
                 'vagues très lointaines', 'villes qui s\'allument, sillage d\'or', 'la vitrine', 0.72, 0, 12, 36, 9),
     'fiole': _f('fiole', 'La fiole bouillonne.', 'merveille', 'boucle', 'glouglous, bouchon qui saute',
@@ -2164,8 +2164,8 @@ FICHES = {
                  'bâillement qui grince, puis « atchi »', 'petite flamme au réveil', 'le champ de bataille du parquet',
                  0.42, -30, 10, 36, 10),
     'armillaire': _f('armillaire', 'Une sphère armillaire. Parfois, tout s\'aligne.', 'armillaire', 'boucle',
-                     'rouages fins, puis une note claire', 'éclat doré du soleil', 'la maison de poupée', 0.66, 10, 12,
-                     36, 10),
+                     'rouages fins, puis une note claire', 'éclat doré du soleil', 'la maison de poupée', 0.25, 10, 12,
+                     36, 10, expo=-0.2),
 }
 
 

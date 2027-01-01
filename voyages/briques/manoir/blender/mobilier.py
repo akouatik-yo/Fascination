@@ -283,6 +283,7 @@ def cheminee_chouette(graine=101, energie=60.0):
                                                                           (-1.30, 2.75), (-1.30, 1.9)], -.40, 0.0, .02)
     # la tête : disques faciaux, yeux clos, bec, aigrettes
     zy = 2.52
+    ombre = M.uni('pierre_ombre', (0.085, 0.066, 0.050), 0.85, 0, 0.9, 14)
     for s in (-1, 1):
         cx = s * .55
         for rang, (r0, long, larg, y, nb) in enumerate(((.46, .30, .15, -.42, 26), (.33, .22, .12, -.47, 22),
@@ -299,13 +300,13 @@ def cheminee_chouette(graine=101, energie=60.0):
         O._sphere(R, pr, .225, (cx, -.54, zy + .01), 32, 16, (1.05, .52, .92), 'paupiere')
         bord = [V((cx + math.cos(a) * .235, -.60 - .06 * math.sin(-a), zy + .02 + math.sin(a) * .11))
                 for a in [PI + PI * i / 14 for i in range(15)]]
-        O._tube(R, pr, bord, [.022, .042, .022], 22, 10, 'cil')
+        O._tube(R, ombre, bord, [.022, .042, .022], 22, 10, 'cil')
         haut = [V((cx + math.cos(a) * .265, -.565 - .04 * math.sin(a), zy + math.sin(a) * .225))
                 for a in [PI * .06 + PI * .88 * i / 14 for i in range(15)]]
         O._tube(R, pr, haut, [.02, .036, .02], 22, 8, 'pli')
         for i in range(2, 13, 2):
             p = bord[i]
-            O._tube(R, pr, [p, p + V((s * .02 + (p.x - cx) * .14, -.012, -.06)), p + V((s * .045 + (p.x - cx) * .3, -.004, -.095))],
+            O._tube(R, ombre, [p, p + V((s * .02 + (p.x - cx) * .14, -.012, -.06)), p + V((s * .045 + (p.x - cx) * .3, -.004, -.095))],
                     [.017, .004], 8, 6, 'cil')
         # aigrettes dressées vers l'extérieur
         for i in range(11):
@@ -425,17 +426,27 @@ def canape(graine=102, couleur=(0.30, 0.055, 0.018), longueur=2.5, courbe=0.55):
     O._tube(R, bois, base, .055, 60, 12, 'ceinture', aplati=1.4)
     _clous(R, [p + V((0, -.012, .045)) for p in base], .011, .036)
     for u in (-.93, -.33, .33, .93):
-        for prof in (-.27, .27):
+        for prof in (-.36, .24):
             p = arc(u, prof)
-            _pied_galbe(R, bois, p.x, p.y, .17, .038, 0, -1 if prof < 0 else 1)
+            _pied_galbe(R, bois, p.x, p.y, .19, .052, 0, -1 if prof < 0 else 1)
+            O._sphere(R, M.metal('vieilor'), .030, (p.x, p.y - .06 if prof < 0 else p.y, .165), 10, 8)
+    for i in range(-6, 7):
+        for k, z in enumerate((.66, .76, .86)):
+            t = (i + .5 * (k % 2)) / 6.5
+            haut = .52 + .13 * abs(math.sin((t + 1) * PI * 1.25)) ** .6 + .10 * (1 - t * t) - .30 * max(0, abs(t) - .82) / .18
+            if z > .34 + haut - .10 or abs(t) > .9:
+                continue
+            c = math.sqrt(max(0, 1 - ((z - .34 - haut / 2) / (haut / 2)) ** 2))
+            p = arc(t, .27 - c * .115 + .13 * (z - .34) + .004)
+            O._sphere(R, vel, .019, (p.x, p.y, z), 8, 6, (1, .6, 1))
     for u, c, rz in ((-.62, (0.02, 0.08, 0.07), .35), (.58, (0.42, 0.22, 0.04), -.3)):
         p = arc(u, .04)
         co = O._racine('coussin_pose')
         O._attacher(co, R)
-        O._coussin(co, _tissu('coussin%d' % int(c[1] * 100), c), 0, 0, 0, .42, .15, .40, g, 14, .5,
+        O._coussin(co, _tissu('coussin%d' % int(c[1] * 100), c), 0, 0, 0, .44, .42, .15, g, 14, .55,
                    M.metal('vieilor'))
-        co.location = (p.x, p.y + .05, .70)
-        co.rotation_euler = (-.22, g.uniform(-.2, .2), rz * .6)
+        co.location = (p.x, p.y - .02, .70)
+        co.rotation_euler = (PI / 2 - .25, g.uniform(-.25, .25), rz * .6)
     return R
 
 
@@ -1021,7 +1032,7 @@ def _porte_fonte(R, x, y, z, l, h, lueur=True):
     _profil(R, laiton, cont, _section(.022, .016, -.012), True, (x, y, z))
     if lueur:
         a = [(-l * .24, -h * .24)] + _ogive(l * .24, h * .02, h * .24, 8) + [(l * .24, -h * .24)]
-        _prisme(R, _feu('lucarne', 3.5), a, -.021, -.014, 0.0, (x, y, z))
+        _prisme(R, _feu('lucarne', 1.6, (1.0, .25, .02)), a, -.021, -.014, 0.0, (x, y, z))
         _profil(R, laiton, a, _section(.012, .012, -.02), True, (x, y, z))
         for dx in (-l * .08, l * .08):
             O._tube(R, fer, [(x + dx, y - .028, z - h * .24), (x + dx, y - .028, z + h * .17)], .006, 2, 6)
@@ -1034,8 +1045,8 @@ def _porte_fonte(R, x, y, z, l, h, lueur=True):
                 a = PI / 2 - s_ * u * TAU * 1.15
                 rr = min(h * .30, l * .16) * (1 - .7 * u)
                 pts.append((x + s_ * l * .14 + rr * math.cos(a) * s_, y - .028, z + rr * math.sin(a)))
-            O._tube(R, vieux, pts, [.009, .004], 30, 6, 'volute')
-        O._sphere(R, vieux, .018, (x, y - .03, z), 10, 8, (1, .7, 1.6))
+            O._tube(R, laiton, pts, [.009, .004], 30, 6, 'volute')
+        O._sphere(R, laiton, .018, (x, y - .03, z), 10, 8, (1, .7, 1.6))
     for dz in (-.12, .12):
         O._tube(R, laiton, [(x + l * .34, y - .012, z + h * dz), (x + l * .34, y - .04, z + h * dz)], .006, 2, 6)
         O._boite(R, laiton, (.07, .008, .022), (x - l * .45, y - .022, z + dz * h * 2), .003)
@@ -1180,7 +1191,7 @@ def poele(graine=118, energie=10.0, tuyau=1.6):
     _plateau(R, vieux, .52, .38, 1.01, .03)
     yf = -.228
     a = [(-.18, .38)] + _ogive(.18, .66, .21, 14) + [(.18, .38)]
-    _prisme(R, _feu('atre', 2.2, (1.0, .30, .03)), a, yf - .004, yf + .01, 0)
+    _prisme(R, _feu('atre', 1.0, (1.0, .22, .012)), a, yf - .004, yf + .01, 0)
     _profil(R, vieux, a, _section(.045, .030, yf), True)
     for x in (-.09, 0, .09):
         _profil(R, fer, [(x, .38), (x, .80 - abs(x) * .9)], _section(.016, .016, yf - .008))
@@ -1260,7 +1271,7 @@ def baignoire(graine=119, orgue=True, mousse=True):
     _grille(R, M.verre('eau', (.70, .90, .90)), lambda u, v: (math.cos(u * TAU) * L / 2 * .90 * v, math.sin(u * TAU) * P / 2 * .90 * v, .66), 48, 3, 'eau')
     if mousse:
         ecume = M.uni('mousse', (.92, .90, .88), .35, 0, 0, 30, Subsurface_Weight=1.0, Subsurface_Scale=.05, Emission_Color=(.9, .88, .85, 1), Emission_Strength=.08)
-        proto = O._sphere(R, ecume, 1.0, (0, 0, -10), 10, 7, nom='bulle')
+        proto = O._sphere(R, ecume, 1.0, (0, 0, -10), 8, 5, nom='bulle')
         for i in range(900):
             bulle = proto.copy()
             O._lier(bulle)
@@ -1336,7 +1347,7 @@ def paillasse(graine=120, longueur=2.2, verrerie=True):
         x = -L / 2 + .16
         k = 0
         while x < L / 2 - .15:
-            r = g.uniform(.055, .095)
+            r = g.uniform(.085, .125)
             y = g.uniform(-.05, .18)
             forme = k % 3
             if forme == 0:      # ballon
@@ -1350,12 +1361,12 @@ def paillasse(graine=120, longueur=2.2, verrerie=True):
             o.visible_shadow = False
             c = couleurs[k % 5]
             liq = [(a * .93, min(z, r * 1.25 if forme < 2 else r * 2.2) + .004) for a, z in prof if z <= (r * 1.35 if forme < 2 else r * 3.4)]
-            lq = O._tour(R, M.emissif('liquide%d' % (k % 5), c, .55, base=c, rugo=.08), liq, 24, (x, y, H))
+            lq = O._tour(R, M.emissif('liquide%d' % (k % 5), c, .8, base=c, rugo=.08), liq, 24, (x, y, H))
             lq.visible_shadow = False
             if forme == 0:
                 O._anneau(R, laiton, r * .75, .008, .012, (x, y, H + r * .3), seg=24)
             O._tour(R, M.uni('liege', (.35, .18, .06), .9, 0, 1.0, 120), [(.001, 0), (prof[-1][0] * .8, .0), (prof[-1][0] * .9, .03), (.001, .032)], 12, (x, y, H + prof[-1][1] - .008))
-            x += r + g.uniform(.10, .17)
+            x += r + g.uniform(.11, .17)
             k += 1
         pts = []
         for i in range(140):

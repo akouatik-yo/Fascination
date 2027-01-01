@@ -16,10 +16,12 @@
     <script src="mr-tas.js"></script>
     <script src="mr-laiton.js"></script>
     <script src="mr-sablier.js"></script>
+    <script src="mr-couche.js"></script>
     <script src="mr-decor.js"></script>
     <script src="mr-vivant.js"></script>
     <script src="mr-manoir.js"></script>
     <script src="mr-banc.js"></script>
+    <script>/* essai : ?ancien charge aussi l'ancien dessin, pour comparer */ if (!window.MR_DONNEES && /[?&]ancien\b/.test(location.search)) document.write('<script src="mr-ancien.js"><\/script>');</script>
     <script>
       (() => {
         const q = new URLSearchParams(location.search), chemin = (n, d) => { const v = q.get(n); return v && /^[\w./-]+$/.test(v) ? v : d; };

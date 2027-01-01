@@ -1,9 +1,11 @@
 /* Le manoir · la monture du sablier : laiton ouvragé, entièrement construit par le calcul (tours, tubes le long de courbes, volutes) et gravé par une image de hauteurs dessinée ici.
-   Repère du verre : axe Y, col à 0 ; les bras et l'axe de rotation sont sur X. MR.laiton() → { tournant, fixe } : tableaux { pos, nor, uv, ind }.
+   Repère du verre : axe Y, col à 0 ; les bras et l'axe de rotation sont sur X. MR.laiton(finesse = 1) → { tournant, fixe } : tableaux { pos, nor, uv, ind }.
+   finesse < 1 : les fils et les volutes ont moins de côtés (un triangle plus petit qu'un point se paie quatre fois) ; les grands tours restent ronds.
    uv : u le long du tour (répété), v dans une bande de la gravure (0 à 1 = bandes superposées) ; v < 0 : laiton lisse. */
 (function (racine) {
   'use strict';
   const MR = racine.MR = racine.MR || {}, V = MR.V3, PI = Math.PI;
+  let FIN = 1; const cotes = (n, m) => Math.max(m, Math.round(n * FIN));
   const neuf = () => ({ pos: [], nor: [], uv: [], ind: [] });
   /* objet de révolution ; profil : [r, y, bande?] ; les normales viennent du profil ; un point doublé fait une arête */
   const tour = (G, profil, n, o = {}) => {
@@ -16,9 +18,10 @@
     for (let i = 0; i < L - 1; i++) { if (profil[i][0] === profil[i + 1][0] && profil[i][1] === profil[i + 1][1]) continue; for (let k = 0; k < n; k++) { const q = base + i * (n + 1) + k, w = q + n + 1; G.ind.push(q, w, q + 1, q + 1, w, w + 1); } }
   };
   /* courbe de Catmull-Rom à travers des points [x, y, z, rayon] */
-  const courbe = (P, pas) => { const o = [], n = P.length; for (let i = 0; i < n - 1; i++) { const a = P[Math.max(0, i - 1)], b = P[i], c = P[i + 1], d = P[Math.min(n - 1, i + 2)]; for (let k = 0; k < pas; k++) { const t = k / pas, t2 = t * t, t3 = t2 * t; o.push(b.map((_, j) => .5 * (2 * b[j] + (c[j] - a[j]) * t + (2 * a[j] - 5 * b[j] + 4 * c[j] - d[j]) * t2 + (3 * b[j] - a[j] - 3 * c[j] + d[j]) * t3))); } } o.push(P[n - 1].slice()); return o; };
+  const courbe = (P, pas) => { pas = cotes(pas, 4); const o = [], n = P.length; for (let i = 0; i < n - 1; i++) { const a = P[Math.max(0, i - 1)], b = P[i], c = P[i + 1], d = P[Math.min(n - 1, i + 2)]; for (let k = 0; k < pas; k++) { const t = k / pas, t2 = t * t, t3 = t2 * t; o.push(b.map((_, j) => .5 * (2 * b[j] + (c[j] - a[j]) * t + (2 * a[j] - 5 * b[j] + 4 * c[j] - d[j]) * t2 + (3 * b[j] - a[j] - 3 * c[j] + d[j]) * t3))); } } o.push(P[n - 1].slice()); return o; };
   /* tube le long d'une courbe, section ronde ou à côtes, bouts fermés */
   const tube = (G, C, n, o = {}) => {
+    n = o.cote ? cotes(n, 12) : cotes(n, 6);
     const base = G.pos.length / 3, L = C.length, cote = o.cote || 0; let h = null;
     for (let i = 0; i < L; i++) {
       const t = V.unite(V.moins(C[Math.min(L - 1, i + 1)], C[Math.max(0, i - 1)])); if (!h) h = V.unite(V.croix(t, Math.abs(t[2]) < .9 ? [0, 0, 1] : [1, 0, 0])); h = V.unite(V.plus(h, t, -V.dot(h, t))); const b = V.croix(t, h), R = Math.max(.001, C[i][3]);
@@ -29,8 +32,9 @@
   };
   /* volute : du point p (plan X-Y), direction a, s'enroule de tours ; finit par une perle */
   const volute = (G, p, a, taille, tours, sens, ep, z = 0) => {
-    const C = []; let x = p[0], y = p[1], t = a; const n = Math.round(22 * tours) + 10, pas = taille * 2.6 / n; for (let i = 0; i <= n; i++) { const u = i / n; C.push([x, y, z, ep * (1 - .55 * u)]); const k = sens * (.9 + 7.5 * Math.pow(u, 1.7) * tours) / taille * pas; t += k; const e = pas * (1.25 - .85 * u); x += Math.cos(t) * e; y += Math.sin(t) * e; }
-    tube(G, C, 9); const f = C[n]; boule(G, [f[0], f[1], f[2]], ep * 1.05, 10);
+    let C = [], x = p[0], y = p[1], t = a; let n = Math.round(22 * tours) + 10; const pas = taille * 2.6 / n; for (let i = 0; i <= n; i++) { const u = i / n; C.push([x, y, z, ep * (1 - .55 * u)]); const k = sens * (.9 + 7.5 * Math.pow(u, 1.7) * tours) / taille * pas; t += k; const e = pas * (1.25 - .85 * u); x += Math.cos(t) * e; y += Math.sin(t) * e; }
+    { const m = cotes(n, 16), D = C; if (m < n) { C = []; for (let i = 0; i <= m; i++) C.push(D[Math.round(i / m * n)]); n = m; } }
+    tube(G, C, 9); const f = C[n]; boule(G, [f[0], f[1], f[2]], ep * 1.05, cotes(10, 6));
   };
   const boule = (G, c, r, n) => { const P = []; for (let i = 0; i <= n / 2; i++) { const a = -PI / 2 + PI * i / (n / 2); P.push([Math.max(1e-4, r * Math.cos(a)), r * Math.sin(a)]); } tour(G, P, n, { m: (p) => V.plus(p, c), mn: (p) => p }); };
   /* recopie un morceau par une isométrie (det < 0 : triangles retournés) */
@@ -39,7 +43,8 @@
 
   /* bandes de gravure (v) : 0–.25 losanges du col, .25–.5 rinceaux, .5–.75 perles, .75–1 godrons */
   const B = (i, t) => (i + .04 + .92 * t) / 4;
-  MR.laiton = () => {
+  MR.laiton = (finesse = 1) => {
+    FIN = finesse;
     const T = neuf(), F = neuf(), R = MR.rayonVerre;
     /* le col : bague large, gorge, deux bourrelets */
     { const p = [[.33, -.62], [.42, -.62], [.42, -.62], [.47, -.595], [.625, -.575], [.66, -.545], [.66, -.505], [.63, -.475], [.63, -.475], [.56, -.46], [.545, -.43], [.545, -.43, B(2, 0)], [.56, -.385, B(2, .5)], [.545, -.34, B(2, 1)], [.545, -.34], [.53, -.325], [.53, -.325, B(0, 0)], [.545, -.16, B(0, .25)], [.55, 0, B(0, .5)], [.545, .16, B(0, .75)], [.53, .325, B(0, 1)], [.53, .325], [.545, .34], [.545, .34, B(2, 0)], [.56, .385, B(2, .5)], [.545, .43, B(2, 1)], [.545, .43], [.56, .46], [.63, .475], [.63, .475], [.66, .505], [.66, .545], [.625, .575], [.47, .595], [.42, .62], [.42, .62], [.33, .62]]; tour(T, p, 96, { rep: 8 }); }

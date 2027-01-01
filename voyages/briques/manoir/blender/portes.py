@@ -294,17 +294,24 @@ def brin(parent, mat, pts, y, rayon, n=40, cotes=8, aplati=0.6, nom='brin'):
 
 def ruban(parent, mat, ctrl, larg, y, ep=0.016, nom='ruban', filet=None):
     """Lame sculptée à plat, de largeur variable le long d'une courbe (flamme, vague, pétale)."""
-    pts = [Vector((p.x, p.z)) for p in O._catmull([(x, 0, z) for x, z in ctrl], 44)]
-    g, d = [], []
+    pts = [Vector((p.x, p.z)) for p in O._catmull([(x, 0, z) for x, z in ctrl], 64)]
+    v, f = [], []
     for i, p in enumerate(pts):
         t = (pts[min(i + 1, len(pts) - 1)] - pts[max(i - 1, 0)]).normalized()
         n = Vector((-t.y, t.x))
         w = O._interp(larg, i / (len(pts) - 1)) / 2
-        g.append(tuple(p + n * w))
-        d.append(tuple(p - n * w))
-    plaque(parent, mat, g + d[::-1], y, y + ep + 0.01, ep * 0.45, nom)
+        # bombé, avec une gorge au milieu, comme une lame taillée à la gouge
+        for k, dy in ((-1, 0.012), (-0.82, -ep * 0.5), (-0.42, -ep), (0, -ep * 0.55), (0.42, -ep), (0.82, -ep * 0.5),
+                      (1, 0.012)):
+            q = p + n * (w * k)
+            v.append((q.x, y + dy, q.y))
+    for i in range(len(pts) - 1):
+        for j in range(6):
+            a = i * 7 + j
+            f.append((a, a + 1, a + 8, a + 7))
+    O._maille(nom, v, f, mat, parent, angle=60)
     if filet:
-        brin(parent, filet, [tuple(p) for p in pts[::4]] + [tuple(pts[-1])], y - 0.002, [0.006, 0.004, 0.001], 40, 6)
+        brin(parent, filet, [tuple(p) for p in pts[::5]] + [tuple(pts[-1])], y - ep * 0.62, [0.0055, 0.004, 0.001], 60, 6)
 
 
 def volute(x, z, r, sens=1, depart=0.0, tours=1.4, n=12):
@@ -769,17 +776,21 @@ def porte_coquille(ouverture=0.0, graine=3):
     P.sculpte(rose_or, pas=0.095)
     P.palmette(nacre, perl)
     P.seuil(cad)
-    # lames de vague nacrées
-    for s_, x0, ht in ((1, -0.47, 1.0), (-1, 0.47, 0.68)):
-        ruban(P.V, nacre, [(x0, 0.06), (x0 + s_ * 0.19, 0.22 * ht + 0.08), (x0 + s_ * 0.20, 0.56 * ht + 0.05),
-                           (x0 + s_ * 0.06, 0.83 * ht)] + volute(x0 + s_ * 0.16, 0.86 * ht, 0.10, -s_,
-                                                                math.pi if s_ > 0 else 0, 1.3, 14),
-              [0.13, 0.105, 0.06, 0.04, 0.004], -0.048, filet=perl)
-        ruban(P.V, rose_or, [(x0 + s_ * 0.03, 0.07), (x0 + s_ * 0.36, 0.14), (x0 + s_ * 0.45, 0.33 * ht)]
-              + volute(x0 + s_ * 0.39, 0.35 * ht, 0.062, s_, 0 if s_ > 0 else math.pi, 1.2, 12),
-              [0.075, 0.055, 0.03, 0.003], -0.042, filet=perl)
-        ruban(P.V, perl, [(x0 + s_ * 0.02, 0.35), (x0 + s_ * 0.08, 0.60 * ht), (x0 - s_ * 0.0, 0.80 * ht),
-                          (x0 + s_ * 0.05, 1.05 * ht)], [0.045, 0.035, 0.002], -0.036)
+    # trois rangs de vagues qui s'enroulent
+    for rang, (z0, mat_, ht, dec) in enumerate(((0.50, rose_or, 0.17, 0.0), (0.31, perl, 0.20, 0.155),
+                                                (0.11, nacre, 0.23, 0.0))):
+        x = -0.50 + dec
+        if dec:
+            ruban(P.V, mat_, [(-0.51, z0 + ht * 0.5), (-0.44, z0 + ht * 0.15), (x, z0)], [0.002, 0.05, 0.03], -0.040)
+        while x < 0.34:
+            r_ = ht * 0.30
+            cx, cz_ = x + 0.22, z0 + ht - r_
+            ruban(P.V, mat_, [(x, z0), (x + 0.10, z0 + ht * 0.22), (x + 0.15, z0 + ht * 0.80)]
+                  + volute(cx, cz_, r_, -1, math.pi / 2, 1.05, 12),
+                  [0.028, 0.064, 0.046, 0.024, 0.002], -0.044 - 0.006 * rang, ep=0.02)
+            brin(P.V, mat_, [(x + 0.05, z0 - 0.015), (x + 0.20, z0 + ht * 0.10), (x + 0.31, z0)], -0.036,
+                 [0.004, 0.014, 0.004], 20, 7)
+            x += 0.31
     # la coquille : éventail côtelé et bombé, charnière à oreilles
     cz, R = 1.52, 0.45
     v, f = [], []
@@ -817,7 +828,7 @@ def porte_coquille(ouverture=0.0, graine=3):
             x, zz = pts[i]
             brin(P.V, rose_or, [(x, zz)] + volute(x + 0.065, zz + 0.055, 0.055, 1, math.pi * 1.25, 1.2, 10), -0.028,
                  [0.009, 0.004], 40, 6)
-    for x, h, s in ((0.06, 0.55, 1),):
+    for x, h, s in ():
         brin(P.V, rose_or, [(x, 0.66), (x + 0.07 * s, 0.66 + h * 0.4), (x - 0.03 * s, 0.66 + h * 0.75)]
              + volute(x + 0.04 * s, 0.66 + h * 0.8, 0.07, -s, math.pi if s > 0 else 0, 1.15, 10), -0.028,
              [0.012, 0.008, 0.003], 60, 7)
@@ -898,9 +909,9 @@ def porte_soleil(ouverture=0.0, graine=4):
                          (0.14, 0.46, 1, 0.024), (0.31, 0.62, -1, 0.032)):
         ruban(P.V, orv, [(x, 0.19), (x + 0.07 * s_, 0.20 + h * 0.28), (x - 0.055 * s_, 0.20 + h * 0.60),
                          (x + 0.025 * s_, 0.20 + h * 0.84), (x - 0.01 * s_, 0.20 + h)],
-              [r_ * 3.2, r_ * 2.8, r_ * 1.5, 0.002], -0.044, filet=orc)
+              [r_ * 2.4, r_ * 2.2, r_ * 1.1, 0.002], -0.040, filet=orc)
         ruban(P.V, orc, [(x + 0.04 * s_, 0.20), (x + 0.125 * s_, 0.20 + h * 0.22), (x + 0.07 * s_, 0.20 + h * 0.46),
-                         (x + 0.115 * s_, 0.20 + h * 0.58)], [r_ * 1.5, r_, 0.002], -0.034)
+                         (x + 0.115 * s_, 0.20 + h * 0.58)], [r_ * 1.0, r_ * 0.7, 0.001], -0.034)
     for s in (-1, 1):
         brin(P.V, orv, [(s * 0.04, 2.02), (s * 0.18, 2.04)] + volute(s * 0.22, 1.98, 0.065, -s, math.pi / 2, 1.2, 10),
              -0.032, [0.012, 0.008, 0.003], 36, 7)

@@ -177,7 +177,8 @@ def _gargouille(nom, graine):
         O._tube(J, oeil, [(s * 0.040, -0.122, 0.0), (s * 0.042, -0.128, 0.028)], [0.009, 0.001], 4, 8)
         O._tube(T, oeil, [(s * 0.026, -0.138, 0.044), (s * 0.026, -0.142, 0.018)], [0.009, 0.001], 4, 8)
     gueule = O._sphere(J, sombre, 0.045, (0, -0.082, 0.014), 16, 10, (1.25, 1.1, 0.25))
-    O._sphere(J, _m('langue_g', (0.30, 0.05, 0.05), 0.45), 0.028, (0, -0.10, 0.018), 14, 8, (1.0, 1.4, 0.3))
+    O._sphere(J, _m('langue_g', (0.30, 0.05, 0.05), 0.45), 0.028, (0, -0.09, 0.008), 14, 8, (1.0, 1.3, 0.25))
+    O._sphere(T, sombre, 0.048, (0, -0.062, 0.002), 18, 12, (1.15, 1.0, 0.8))
     d = dict(T=T, J=J, paup=paup, pup=pup, brasG=brasG, brasD=brasD, ailes=ailes)
     _D[R.name] = d
     return R, d
@@ -194,10 +195,10 @@ def gargouille_baille_action(R, n):
     d = _D[R.name]
     b = lambda u: _phase(u, 0.18, 0.46) * (1 - _phase(u, 0.64, 0.80))
     _anim(d['T'], n, lambda u: Euler((-0.42 * b(u), 0.16 * b(u), 0.05 * math.sin(u * 40) * _cloche(u, 0.8, 0.97))), 'rotation_euler')
-    _anim(d['J'], n, lambda u: Euler((0.80 * b(u) + 0.14 * abs(math.sin(u * 60)) * _cloche(u, 0.80, 0.96), 0, 0)), 'rotation_euler')
+    _anim(d['J'], n, lambda u: Euler((1.15 * b(u) + 0.14 * abs(math.sin(u * 60)) * _cloche(u, 0.80, 0.96), 0, 0)), 'rotation_euler')
     for L in d['paup']:       # lourdes, puis closes pendant le bâillement
-        _anim(L, n, lambda u: Euler((-0.55 - 0.9 * max(b(u), _phase(u, 0.05, 0.2) * (1 - _phase(u, 0.85, 1.0))), 0, 0)), 'rotation_euler')
-    _anim(d['brasD'], n, lambda u: Euler((-2.0 * b(u), 0.55 * b(u), 0)), 'rotation_euler')
+        _anim(L, n, lambda u: Euler((-0.55 + 0.35 * _phase(u, 0.05, 0.18) * (1 - _phase(u, 0.85, 1.0)) + 1.15 * _phase(u, 0.16, 0.34) * (1 - _phase(u, 0.68, 0.80)), 0, 0)), 'rotation_euler')
+    _anim(d['brasD'], n, lambda u: Euler((-1.30 * b(u), 0.40 * b(u), 0)), 'rotation_euler')
     for s, A in zip((-1, 1), d['ailes']):
         _anim(A, n, lambda u, s=s: Euler((0, -s * 0.65 * b(u), s * (0.55 - 0.7 * b(u)))), 'rotation_euler')
         _anim(A, n, lambda u: Vector((1, 1, 1)) * (1 + 0.22 * b(u)), 'scale')
@@ -220,7 +221,7 @@ def gargouille_innocente_action(R, n):
         _anim(P, n, lambda u: Euler((-0.55 * _phase(u, 0.18, 0.24) * (1 - _phase(u, 0.92, 1.0)), 0,
                                      0.4 * _phase(u, 0.18, 0.24) - 1.0 * _phase(u, 0.40, 0.48) + 0.6 * _phase(u, 0.9, 1.0))), 'rotation_euler')
     for L in d['paup']:
-        _anim(L, n, lambda u: Euler((-0.25 - 1.5 * _cloche(u, 0.12, 0.18), 0, 0)), 'rotation_euler')
+        _anim(L, n, lambda u: Euler((-0.45 + 1.25 * _cloche(u, 0.10, 0.20), 0, 0)), 'rotation_euler')
     _anim(d['bouche'], n, lambda u: Vector((1, 1, 1)) * max(0.0003, v(u)), 'scale')
     _anim(d['J'], n, lambda u: Euler((0.06 * v(u), 0, 0)), 'rotation_euler')
     _anim(d['brasG'], n, lambda u: Euler((0, 0, 0.12 * math.sin(u * 40) * v(u))), 'rotation_euler')
@@ -313,7 +314,7 @@ def armure():
     _extrude(H, acier, [(0.01, 1.62), (0.13, 1.56), (0.17, 1.66), (0.13, 1.78), (0.01, 1.73)], 0.012, 'fer', 0.004)
     _extrude(H, acier, [(-0.01, 1.70), (-0.13, 1.66), (-0.01, 1.64)], 0.012, 'croc', 0.004)
     bulle = _m('ronfle', (0.8, 0.9, 1.0), 0.02, 0, Alpha=0.35,
-               Emission_Color=(0.2, 0.4, 1.0, 1), Emission_Strength=0.5)
+               Emission_Color=(0.2, 0.4, 1.0, 1), Emission_Strength=0.18)
     bu = _vide(T, (0.07, -0.17, 0.10))
     O._sphere(bu, bulle, 0.055, (0.03, -0.04, 0), 28, 18)
     _D[R.name] = dict(B=B, T=T, V=V, bu=bu, bras=bras, H=H)
@@ -326,9 +327,9 @@ def armure_action(R, n):
     dodo = lambda u: _phase(u, 0.02, 0.62) * (1 - _phase(u, 0.70, 0.73))
     saut = lambda u: _cloche(u, 0.70, 0.84)
     souffle = lambda u: math.sin(u * TAU * 3) * (1 - _phase(u, 0.6, 0.7))
-    _anim(d['B'], n, lambda u: Euler((0.24 * dodo(u) - 0.08 * saut(u), 0.14 * dodo(u), 0)), 'rotation_euler')
+    _anim(d['B'], n, lambda u: Euler((0.40 * dodo(u) - 0.08 * saut(u), 0.12 * dodo(u), 0)), 'rotation_euler')
     _anim(d['B'], n, lambda u: Vector((0, 0, 1.02 - 0.035 * dodo(u) + 0.012 * souffle(u) + 0.045 * saut(u))))
-    _anim(d['T'], n, lambda u: Euler((0.38 * dodo(u) - 0.2 * saut(u), 0.34 * dodo(u),
+    _anim(d['T'], n, lambda u: Euler((0.50 * dodo(u) - 0.2 * saut(u), 0.48 * dodo(u),
                                       0.6 * math.sin(u * 55) * _cloche(u, 0.74, 0.96))), 'rotation_euler')
     _anim(d['V'], n, lambda u: Euler((0.16 * _cloche(u, 0.40, 0.62) - 0.75 * _phase(u, 0.69, 0.72) * (1 - _phase(u, 0.80, 0.83)), 0, 0)), 'rotation_euler')
     _anim(d['bu'], n, lambda u: Vector((1, 1, 1)) * max(0.0003, _phase(u, 0.08, 0.66) * (1 + 0.16 * souffle(u)) * (u < 0.70)), 'scale')
@@ -393,7 +394,7 @@ def porte_manteau_action(R, n):
     d = _D[R.name]
     s = lambda u: _phase(u, 0.28, 0.52) * (1 - _phase(u, 0.66, 0.86))            # la révérence
     o = lambda u: _phase(u, 0.08, 0.28) * (1 - _phase(u, 0.80, 0.94))            # le chapeau ôté
-    _anim(d['H'], n, lambda u: Euler((0.38 * s(u), 0.48 * s(u) - 0.06 * _cloche(u, 0.06, 0.26), 0)), 'rotation_euler')
+    _anim(d['H'], n, lambda u: Euler((0.12 * s(u), 0.80 * s(u) - 0.06 * _cloche(u, 0.06, 0.26), 0)), 'rotation_euler')
     _anim(d['B'], n, lambda u: Euler((0, -0.55 * o(u) + 0.75 * s(u), -0.35 * s(u))), 'rotation_euler')
     _anim(d['A'], n, lambda u: Euler((0, -0.35 * o(u) + 0.35 * s(u), 0)), 'rotation_euler')
     _anim(d['C'], n, lambda u: Euler((0, -0.35 - 0.35 * o(u) + 0.9 * s(u) + 0.2 * math.sin(u * 45) * _cloche(u, 0.86, 1.0), 0)), 'rotation_euler')
@@ -591,7 +592,7 @@ def dragon():
             O._tube(J, _m('croc', (0.8, 0.7, 0.45), 0.3), [(-0.06 - i * 0.028, s * (0.032 - i * 0.003), 0.004),
                                                              (-0.063 - i * 0.028, s * (0.033 - i * 0.003), 0.028)], [0.006, 0.0005], 3, 6)
     fm = []
-    fumee = _m('fumee', (0.6, 0.62, 0.7), 1.0, 0, Alpha=0.22, Emission_Color=(0.6, 0.65, 0.8, 1), Emission_Strength=0.3)
+    fumee = _m('fumee', (0.6, 0.62, 0.7), 1.0, 0, Alpha=0.07, Emission_Color=(0.6, 0.65, 0.8, 1), Emission_Strength=0.5)
     for i in range(12):
         o = O._sphere(R, fumee, 0.035, (-0.48, -0.08, 0.40), 14, 10, nom='fumee')
         o.data.materials[0] = fumee
@@ -619,7 +620,7 @@ def dragon_action(R, n):
         _anim(A, n, lambda u, s=s: Euler((s * (0.15 - 0.5 * bail(u)), -0.25 * bail(u), -s * 0.15)), 'rotation_euler')
     for i, o in enumerate(d['fumee']):
         t = lambda u, i=i: ((u - 0.60 - i * 0.022) % 1.0) / 0.36
-        _anim(o, n, lambda u: Vector((-0.50 - 0.06 * t(u) + 0.05 * math.sin(t(u) * 7 + i), -0.10, 0.40 + 0.30 * t(u))))
+        _anim(o, n, lambda u: Vector((-0.50 - 0.06 * t(u) + 0.07 * math.sin(t(u) * 7 + i * 2.4), -0.10 + 0.05 * math.cos(i * 1.9), 0.40 + 0.30 * t(u) + 0.04 * math.sin(i * 4.1))))
         _anim(o, n, lambda u: Vector((1, 1, 1)) * (math.sin(math.pi * t(u)) * (0.4 + 1.1 * t(u)) if t(u) < 1 else 0.0003), 'scale')
 
 
@@ -724,11 +725,11 @@ def _m_(ident, faire, action, etiquette, son, effet, lieu, **k):
 
 
 _m_('gargouille-baille', gargouille_baille, gargouille_baille_action, 'La gargouille bâille.', 'long bâillement caverneux',
-    'buée froide', 'palier de la deuxième galerie', az=20, el=8, pose=0.55)
+    'buée froide', 'palier de la deuxième galerie', az=24, el=3, pose=0.55, marge=1.05)
 _m_('gargouille-innocente', gargouille_innocente, gargouille_innocente_action, "Elle n'a rien fait. Rien du tout.",
     'petit air sifflé', "croches d'or", 'en haut du grand escalier', az=-8, el=8, pose=0.62)
 _m_('armure-dort', armure, armure_action, "L'armure dort debout.", 'ronflement de ferraille, puis clac', 'bulle de sommeil',
-    'vestibule', az=40, el=7, pose=0.55)
+    'vestibule', az=-42, el=8, pose=0.58)
 _m_('porte-manteau', porte_manteau, porte_manteau_action, 'Le porte-manteau salue.', 'craquement de bois poli', '',
     "à côté de la porte d'entrée", az=4, el=8, pose=0.52)
 _m_('horloge-penchee', horloge_penchee, horloge_penchee_action, "L'horloge penche. Le temps aussi.", 'tic… tac… boïng',

@@ -64,6 +64,8 @@
     const gl = MR.gl, t = gl.createTexture(), fl = filtre || gl.LINEAR; gl.bindTexture(gl.TEXTURE_2D, t); gl.texImage2D(gl.TEXTURE_2D, 0, f[0], l, h, 0, f[1], f[2], donnees || null);
     for (const k of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER]) gl.texParameteri(gl.TEXTURE_2D, k, fl); for (const k of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T]) gl.texParameteri(gl.TEXTURE_2D, k, gl.CLAMP_TO_EDGE); return t;
   };
+  /* plusieurs textures (déjà faites) réunies en une cible ; pr = tampon de profondeur et de marque, partageable */
+  MR.reunir = (l, h, ts, pr) => { const gl = MR.gl, fb = gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, fb); ts.forEach((t, i) => gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0 + i, gl.TEXTURE_2D, t, 0)); gl.drawBuffers(ts.map((_, i) => gl.COLOR_ATTACHMENT0 + i)); if (pr) gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_STENCIL_ATTACHMENT, gl.RENDERBUFFER, pr); const bon = gl.checkFramebufferStatus(gl.FRAMEBUFFER) === gl.FRAMEBUFFER_COMPLETE; gl.bindFramebuffer(gl.FRAMEBUFFER, null); return { fb, l, h, ts, bon, t: ts[0], viser: () => { gl.bindFramebuffer(gl.FRAMEBUFFER, fb); gl.viewport(0, 0, l, h); }, jeter: () => { ts.forEach((t) => gl.deleteTexture(t)); gl.deleteFramebuffer(fb); } }; };
   /* cible de rendu ; o = { filtre, prof: tampon de profondeur, ech: échantillons (alors tampon, pas texture) } */
   MR.cible = (l, h, f, o = {}) => {
     const gl = MR.gl, fb = gl.createFramebuffer(), C = { fb, l, h }; gl.bindFramebuffer(gl.FRAMEBUFFER, null);
@@ -97,12 +99,12 @@
   const respirer = () => new Promise((ok) => setTimeout(ok, 0));
   /* téléversement par bandes : aucune image sautée pendant qu'on regarde la vue d'avant */
   MR.televerser = async (im, o = {}) => {
-    const gl = MR.gl, l = im.naturalWidth || im.width, h = im.naturalHeight || im.height, t = gl.createTexture(), fmt = o.brut ? gl.RGBA8 : gl.SRGB8_ALPHA8;
+    const gl = MR.gl, l = im.naturalWidth || im.width, h = im.naturalHeight || im.height, t = gl.createTexture(), fmt = o.deux ? gl.RG8 : o.brut ? gl.RGBA8 : gl.SRGB8_ALPHA8, lu = o.deux ? gl.RG : gl.RGBA;
     const source = o.doux && racine.createImageBitmap ? await createImageBitmap(im, { colorSpaceConversion: 'none', premultiplyAlpha: 'none' }) : im;
     gl.bindTexture(gl.TEXTURE_2D, t); gl.texStorage2D(gl.TEXTURE_2D, o.mips ? Math.floor(Math.log2(Math.max(l, h))) + 1 : 1, fmt, l, h);
     const H = o.doux ? 256 : h;
     for (let y = 0; y < h; y += H) {
-      const hh = Math.min(H, h - y); gl.bindTexture(gl.TEXTURE_2D, t); gl.pixelStorei(gl.UNPACK_ROW_LENGTH, l); gl.pixelStorei(gl.UNPACK_SKIP_ROWS, y); gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, y, l, hh, gl.RGBA, gl.UNSIGNED_BYTE, source);
+      const hh = Math.min(H, h - y); gl.bindTexture(gl.TEXTURE_2D, t); gl.pixelStorei(gl.UNPACK_ROW_LENGTH, l); gl.pixelStorei(gl.UNPACK_SKIP_ROWS, y); gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, y, l, hh, lu, gl.UNSIGNED_BYTE, source);
       gl.pixelStorei(gl.UNPACK_ROW_LENGTH, 0); gl.pixelStorei(gl.UNPACK_SKIP_ROWS, 0); if (o.doux) await respirer();
     }
     gl.bindTexture(gl.TEXTURE_2D, t); if (o.mips) gl.generateMipmap(gl.TEXTURE_2D);

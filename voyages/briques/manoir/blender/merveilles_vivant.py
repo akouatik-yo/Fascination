@@ -21,7 +21,8 @@ PI = math.pi
 V3 = Vector
 INFOS = {}
 MERVEILLES = {}
-IMAGES = os.environ.get('MANOIR_IMAGES', '/tmp/claude-0/s/515063359715/scratchpad/manoir/E/images')
+IMAGES = os.environ.get('MANOIR_IMAGES', os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+                                                     'merveilles', '_tex'))
 
 
 def info(nom, etiquette, famille, son, effet, lieu, moment=0.5, boucle='boucle', cadence=12, **k):
@@ -772,7 +773,7 @@ def bateau_bouteille(graine=4):
     v, f = _mer_geo(0, cz)
     O._maille('mer', v, f, _eau_mer(cz), R, angle=75)
     # le ciel d'orage, peint sur la moitié arrière
-    ciel = mat_image('ciel', 'ciel.png', emission=0.55, rugo=1.0, repli=(0.05, 0.04, 0.10))
+    ciel = mat_image('ciel', 'e-ciel.png', emission=0.55, rugo=1.0, repli=(0.05, 0.04, 0.10))
     v, f = grille(30, 20, lambda a, b: V3((_XB[0] + 0.012 + (_XB[1] - _XB[0] - 0.024) * a,
                                            _RB * 0.955 * math.cos(-0.33 + 1.75 * b),
                                            cz + _RB * 0.955 * math.sin(-0.33 + 1.75 * b))))
@@ -1431,7 +1432,7 @@ def oeil(graine=9):
     blanc = mat('opale', (0.80, 0.76, 0.72), 0.12, Coat_Weight=1.0, Coat_Roughness=0.02, Thin_Film_Thickness=480.0,
                 Metallic=0.15, Emission_Color=(0.8, 0.6, 0.5), Emission_Strength=0.05)
     O._sphere(E, blanc, re_, (0, 0, 0), 48, 32)
-    iris = mat_image('iris_m', 'iris.png', emission=0.35, rugo=0.03, repli=(0.35, 0.18, 0.02))
+    iris = mat_image('iris_m', 'e-iris.png', emission=0.35, rugo=0.03, repli=(0.35, 0.18, 0.02))
     iris.node_tree.nodes['Principled BSDF'].inputs['Coat Weight'].default_value = 1.0
 
     def calotte(a_max, ray, m, nom, uv_r=0.485):

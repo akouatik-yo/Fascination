@@ -362,6 +362,11 @@ def corps(cache=None, fin=.0026, gros=.0048):
     Y = axe((-.60, -.14, fin), (-.14, .36, gros))
     Z = axe((.02, .50, gros), (.50, .93, fin))
     P, Q = mailler(champ, X, Y, Z)
+    # les raccords de volumes s'adoucissent sur le tronc ; la tête et les jambes gardent leur détail
+    w = (lis(-.30, -.16, P[:, 1]) * lis(.20, .27, P[:, 2]) * (1 - lis(.52, .60, P[:, 2])))[:, None]
+    w = np.maximum(w, .8 * (lis(.22, .28, P[:, 2]) * (1 - lis(.45, .50, P[:, 2])))[:, None])
+    for _ in range(45):
+        P = P + w * (lisser(P, Q) - P)
     if fi:
         os.makedirs(cache, exist_ok=True)
         np.savez(fi, P=P, Q=Q)

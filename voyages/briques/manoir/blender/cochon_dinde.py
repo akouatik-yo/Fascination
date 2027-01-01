@@ -1,0 +1,629 @@
+"""Le cochon-dinde. « Cochon-dinde. Empaillé. » (Il retient son souffle.)
+
+  M/blender/bl.sh cochon_dinde.py --vues=portrait,tete,cloche --px=480 --spp=32 [--poils=70000]
+                  [--ctrl="roue=1,paup_g=.4"] [--sortie=dossier] [--nom=prefixe]
+  M/blender/bl.sh cochon_dinde.py --action=craque --images=12 --px=300 [--vue=cloche]     (planche-contact)
+  M/blender/bl.sh cochon_dinde.py --blend=f.blend                                          (le fichier animé)
+
+Trois couches : `cochon_dinde_forme` (sculpture), `_pieces` (contrôles, yeux, caroncules, pattes),
+`_plumes` (barbes, rangs, roue, duvet) ; ici les matières, la scène, les actions. Le vide racine porte
+les contrôles en propriétés animables ; `appliquer(B)` les lit et remet tout le monde en place.
+"""
+import math
+import os
+import pickle
+import sys
+import time
+
+ICI = os.path.dirname(os.path.abspath(__file__))
+if ICI not in sys.path:
+    sys.path.insert(0, ICI)
+
+import bpy
+import numpy as np
+from mathutils import Matrix, Vector
+
+import cochon_dinde_forme as C
+import cochon_dinde_pieces as K
+import cochon_dinde_plumes as U
+import studio as S
+from cochon_dinde_forme import A, F, lis
+
+CACHE = os.path.join(os.path.dirname(ICI), 'merveilles', '_cache')
+
+
+# ---------------------------------------------------------------- matières
+
+class N:
+    """Petit constructeur de nœuds."""
+
+    def __init__(self, nom, principal=True):
+        self.m = bpy.data.materials.new('cd_' + nom)
+        self.m.use_nodes = True
+        self.t = self.m.node_tree
+        self.b = self.t.nodes['Principled BSDF']
+        self.out = self.t.nodes['Material Output']
+
+    def n(self, typ, **k):
+        x = self.t.nodes.new('ShaderNode' + typ)
+        for c, v in k.items():
+            setattr(x, c, v)
+        return x
+
+    def l(self, a, b):
+        if isinstance(a, (int, float)):
+            b.default_value = a
+        elif isinstance(a, tuple):
+            b.default_value = (*a, 1) if len(a) == 3 and b.type == 'RGBA' else a
+        else:
+            self.t.links.new(a, b)
+
+    def attr(self, nom, sortie='Fac'):
+        return self.n('Attribute', attribute_name=nom).outputs[sortie]
+
+    def math(self, op, a, b=None, c=None, clamp=False):
+        x = self.n('Math', operation=op, use_clamp=clamp)
+        for i, v in enumerate((a, b, c)):
+            if v is not None:
+                self.l(v, x.inputs[i])
+        return x.outputs[0]
+
+    def borne(self, v, a, b, c=0., d=1., lisse=True):
+        x = self.n('MapRange', interpolation_type='SMOOTHSTEP' if lisse else 'LINEAR')
+        for i, z in zip(('Value', 'From Min', 'From Max', 'To Min', 'To Max'), (v, a, b, c, d)):
+            self.l(z, x.inputs[i])
+        return x.outputs['Result']
+
+    def mix(self, f, a, b, mode='MIX'):
+        x = self.n('Mix', data_type='RGBA', blend_type=mode)
+        self.l(f, x.inputs[0])
+        self.l(a, x.inputs[6])
+        self.l(b, x.inputs[7])
+        return x.outputs[2]
+
+    def rampe(self, f, pts, mode='LINEAR'):
+        x = self.n('ValToRGB')
+        x.color_ramp.interpolation = mode
+        e = x.color_ramp.elements
+        while len(e) < len(pts):
+            e.new(.5)
+        for q, (p, c) in zip(e, pts):
+            q.position = p
+            q.color = (*c, 1)
+        self.l(f, x.inputs[0])
+        return x.outputs[0]
+
+    def vec(self, v, ech):
+        x = self.n('Mapping')
+        self.l(v, x.inputs['Vector'])
+        x.inputs['Scale'].default_value = ech
+        return x.outputs[0]
+
+    def obj(self):
+        return self.n('TexCoord').outputs['Object']
+
+    def bruit(self, v, ech, det=3., rug=.55, dist=0.):
+        x = self.n('TexNoise')
+        self.l(v, x.inputs['Vector'])
+        for k, z in (('Scale', ech), ('Detail', det), ('Roughness', rug), ('Distortion', dist)):
+            x.inputs[k].default_value = z
+        return x.outputs[0]
+
+    def voro(self, v, ech, trait='F1'):
+        x = self.n('TexVoronoi', feature=trait)
+        self.l(v, x.inputs['Vector'])
+        x.inputs['Scale'].default_value = ech
+        return x.outputs['Distance']
+
+    def relief(self, h, force, dist, avant=None):
+        x = self.n('Bump')
+        x.inputs['Strength'].default_value = force
+        x.inputs['Distance'].default_value = dist
+        self.l(h, x.inputs['Height'])
+        if avant:
+            self.l(avant, x.inputs['Normal'])
+        return x.outputs[0]
+
+    def pose(self, **k):
+        for c, v in k.items():
+            self.l(v, self.b.inputs[c.replace('_', ' ')])
+        return self
+
+
+def m_peau():
+    n = N('peau')
+    o = n.obj()
+    col = n.attr('col', 'Color')
+    hum = n.attr('humide')
+    f = n.bruit(o, 26, 4)
+    col = n.mix(.55, col, n.rampe(f, ((.30, (.78, .70, .68)), (.52, (1, 1, 1)), (.72, (1.0, .84, .80)))), 'MULTIPLY')
+    # marbrures fines et taches de son
+    col = n.mix(n.borne(n.bruit(o, 130, 3), .52, .70, 0, .22), col, (.62, .15, .12))
+    tache = n.math('MULTIPLY', n.borne(n.voro(o, 105), .10, .22, 1, 0), n.attr('taches'))
+    col = n.mix(n.math('MULTIPLY', tache, .55), col, (.36, .10, .055))
+    pores = n.voro(o, 520)
+    rides = n.bruit(n.vec(o, (1, 1.8, 1)), 95, 5, .62)
+    nr = n.relief(rides, .30, .0022)
+    nr = n.relief(pores, .32, .0007, nr)
+    rug = n.borne(n.bruit(o, 60, 3), .3, .7, .40, .56)
+    n.pose(Base_Color=col, Normal=nr, Roughness=n.math('SUBTRACT', rug, n.math('MULTIPLY', hum, .24)),
+           Subsurface_Weight=.42, Subsurface_Scale=.0085, Subsurface_Radius=(1., .36, .22), IOR=1.42,
+           Coat_Weight=n.math('MULTIPLY', hum, .55), Coat_Roughness=.16, Sheen_Weight=.12, Sheen_Roughness=.4, Sheen_Tint=(1., .72, .6))
+    return n.m
+
+
+def m_caroncule():
+    n = N('caroncule')
+    o = n.obj()
+    te = n.attr('teinte')
+    creux = n.borne(n.n('NewGeometry').outputs['Pointiness'], .44, .56)
+    rouge = n.mix(creux, (.30, .012, .016), (.70, .050, .040))
+    bleu = n.mix(creux, (.13, .07, .20), (.34, .27, .46))
+    col = n.mix(te, rouge, bleu)
+    col = n.mix(n.borne(n.bruit(o, 210, 3), .5, .72, 0, .35), col, (.86, .30, .25))
+    nr = n.relief(n.voro(o, 420), .35, .0009)
+    n.pose(Base_Color=col, Normal=nr, Roughness=n.borne(n.bruit(o, 120), .3, .7, .24, .46), Subsurface_Weight=.45, Subsurface_Scale=.006,
+           Subsurface_Radius=(1., .22, .14), Coat_Weight=.30, Coat_Roughness=.20)
+    return n.m
+
+
+def m_patte():
+    n = N('patte')
+    o = n.obj()
+    pt = n.borne(n.n('NewGeometry').outputs['Pointiness'], .455, .535)
+    col = n.rampe(n.bruit(o, 34, 4), ((.30, (.34, .135, .080)), (.55, (.50, .235, .145)), (.72, (.60, .31, .20))))
+    col = n.mix(pt, (.085, .030, .020), col)
+    n.pose(Base_Color=col, Roughness=n.borne(n.bruit(o, 90), .3, .7, .30, .5), Normal=n.relief(n.voro(o, 300), .30, .0008),
+           Subsurface_Weight=.15, Subsurface_Scale=.004, Coat_Weight=.15, Coat_Roughness=.25)
+    return n.m
+
+
+def m_corne():
+    n = N('corne')
+    o = n.obj()
+    f = n.bruit(n.vec(o, (1, 1, .18)), 190, 4)
+    z = n.n('SeparateXYZ')
+    n.l(o, z.inputs[0])
+    col = n.rampe(f, ((.3, (.055, .030, .020)), (.55, (.15, .088, .058)), (.75, (.27, .18, .12))))
+    col = n.mix(n.borne(z.outputs[2], .012, .060, 0, .55), col, (.34, .17, .12))
+    n.pose(Base_Color=col, Roughness=.34, Coat_Weight=.35, Coat_Roughness=.18, Normal=n.relief(f, .25, .0015))
+    return n.m
+
+
+def _irise(n, zone, graine):
+    """Couleur de structure : elle glisse du cuivre au vert selon le regard, et selon la plume."""
+    g = n.n('NewGeometry')
+    d = n.n('VectorMath', operation='DOT_PRODUCT')
+    n.l(g.outputs['Incoming'], d.inputs[0])
+    n.l(g.outputs['Normal'], d.inputs[1])
+    f = n.math('ABSOLUTE', d.outputs['Value'])
+    f = n.math('ADD', n.math('MULTIPLY', f, .62), n.math('ADD', n.math('MULTIPLY', graine, .26), n.math('MULTIPLY', zone, .34)))
+    return n.rampe(f, ((.16, (.30, .050, .10)), (.34, (.62, .15, .035)), (.52, (.70, .30, .055)), (.68, (.36, .34, .060)),
+                       (.82, (.050, .34, .12)), (1.0, (.025, .24, .26))))
+
+
+def m_plume(sorte):
+    """sorte : 'manteau' (couvertures, duvet, aile), 'remige', 'rectrice', 'suscaudale'."""
+    n = N('plume_' + sorte)
+    uv = n.n('SeparateXYZ')
+    n.l(n.n('UVMap', uv_map='uv').outputs[0], uv.inputs[0])
+    x = n.math('MULTIPLY', n.math('ABSOLUTE', n.math('SUBTRACT', uv.outputs[0], .5)), 2.)
+    y = uv.outputs[1]
+    brin = n.attr('brin')
+    info = n.n('ObjectInfo')
+    c = n.n('SeparateColor')
+    n.l(info.outputs['Color'], c.inputs[0])
+    te, zone = c.outputs[0], c.outputs[1]
+    al = info.outputs['Random']
+    rach = n.math('LESS_THAN', brin, .02)
+    # bord légèrement irrégulier d'une barbe à l'autre
+    yb = n.math('ADD', y, n.math('MULTIPLY', n.math('SUBTRACT', brin, .5), .020))
+    yb = n.math('SUBTRACT', yb, n.math('MULTIPLY', n.math('MULTIPLY', x, x), -.05 if sorte in ('manteau',) else .0))
+    ir = _irise(n, zone, al)
+    grain = n.borne(brin, 0, 1, .72, 1.22, False)
+    if sorte == 'manteau':
+        sombre = (.020, .012, .009)
+        fond = n.mix(n.borne(yb, .20, .52), (.050, .030, .022), ir)
+        fond = n.mix(n.math('MULTIPLY', n.borne(yb, .74, .80), n.borne(yb, .90, .94, 1, 0)), fond, sombre)
+        fond = n.mix(n.borne(yb, .925, .965), fond, n.mix(al, (.60, .25, .09), (.74, .46, .26)))
+        rose = n.mix(n.borne(y, .15, .95), (.60, .22, .18), (.90, .52, .45))
+        # la bascule se fait par la pointe : plume rose cernée de bronze, puis bronze à pied rose
+        part = n.borne(n.math('ADD', n.math('MULTIPLY', te, 1.9), n.math('MULTIPLY', n.math('SUBTRACT', y, 1.0), .9)), .25, .75)
+        col = n.mix(part, rose, fond)
+        metal = n.math('MULTIPLY', part, n.borne(yb, .25, .55, .10, .72))
+        rug, tl = .36, n.borne(part, 0, 1, .42, .10)
+        quill = n.mix(part, (.88, .55, .46), (.34, .20, .11))
+    elif sorte == 'remige':
+        v = n.n('CombineXYZ')
+        n.l(n.math('MULTIPLY', uv.outputs[0], 3.), v.inputs[0])
+        n.l(n.math('MULTIPLY', y, 9.), v.inputs[1])
+        n.l(n.math('MULTIPLY', al, 40.), v.inputs[2])
+        o = n.math('ADD', n.math('MULTIPLY', y, 62.), n.math('ADD', n.math('MULTIPLY', x, -2.8), n.math('MULTIPLY', n.bruit(v.outputs[0], 1.4, 2), 5.)))
+        b = n.borne(n.math('SINE', o), -.15, .35)
+        col = n.mix(b, (.045, .027, .018), n.mix(x, (.50, .29, .16), (.74, .54, .36)))
+        col = n.mix(.18, col, ir)
+        col = n.mix(n.borne(yb, .955, .985), col, (.82, .64, .46))
+        metal, rug, tl, quill = .12, .42, .16, (.50, .33, .20)
+    else:
+        v = n.n('CombineXYZ')
+        n.l(n.math('MULTIPLY', uv.outputs[0], 7.), v.inputs[0])
+        n.l(n.math('MULTIPLY', y, 95. if sorte == 'rectrice' else 70.), v.inputs[1])
+        n.l(n.math('MULTIPLY', al, 60.), v.inputs[2])
+        verm = n.borne(n.bruit(v.outputs[0], .55, 3, .6, .5), .44, .56)
+        larges = n.borne(n.math('SINE', n.math('ADD', n.math('MULTIPLY', y, 46. if sorte == 'rectrice' else 34.), n.math('MULTIPLY', x, -1.2))), -.5, .6)
+        rouille = n.mix(x, (.42, .135, .040), (.56, .22, .075))
+        f = n.math('MULTIPLY', verm, n.borne(larges, 0, 1, .25, 1.0))
+        col = n.mix(f, (.030, .015, .010), rouille)
+        col = n.mix(n.borne(y, .10, .40, .75, 0), col, (.030, .017, .012))
+        cu = n.math('MULTIPLY', n.borne(yb, .66, .74), n.borne(yb, .775, .80, 1, 0))
+        col = n.mix(n.math('MULTIPLY', cu, .75), col, ir)
+        col = n.mix(n.borne(yb, .775, .80), col, (.014, .009, .008))
+        creme = n.mix(n.borne(yb, .90, .99), (.66, .30, .10), (.95, .78, .58))
+        col = n.mix(n.borne(yb, .885, .905), col, creme)
+        metal = n.math('MULTIPLY', n.borne(yb, .88, .90, 1, 0), .30 if sorte == 'rectrice' else .42)
+        rug, tl, quill = .36, n.borne(yb, .88, .92, .10, .38), (.40, .24, .13)
+    col = n.mix(1., col, n.n('CombineXYZ').outputs[0], 'MULTIPLY') if False else col
+    g = n.n('VectorMath', operation='SCALE')
+    n.l(col, g.inputs[0])
+    n.l(grain, g.inputs['Scale'])
+    col = n.mix(rach, g.outputs[0], quill)
+    n.pose(Base_Color=col, Metallic=n.math('MULTIPLY', metal, n.math('SUBTRACT', 1, rach)) if not isinstance(metal, float) else metal,
+           Roughness=rug, Specular_IOR_Level=.45, Sheen_Weight=.10, Sheen_Roughness=.35)
+    tr = n.n('BsdfTranslucent')
+    n.l(col, tr.inputs[0])
+    mx = n.n('MixShader')
+    n.l(tl, mx.inputs[0])
+    n.l(n.b.outputs[0], mx.inputs[1])
+    n.l(tr.outputs[0], mx.inputs[2])
+    n.l(mx.outputs[0], n.out.inputs[0])
+    return n.m
+
+
+def m_poil():
+    n = N('poil')
+    n.t.nodes.remove(n.b)
+    h = n.n('BsdfHairPrincipled')
+    h.parametrization = 'COLOR'
+    i = n.n('HairInfo')
+    col = n.mix(i.outputs['Random'], (.80, .47, .36), (.93, .72, .58))
+    n.l(col, h.inputs['Color'])
+    for k, v in (('Roughness', .34), ('Radial Roughness', .42), ('Random Color', .08)):
+        h.inputs[k].default_value = v
+    n.l(h.outputs[0], n.out.inputs[0])
+    return n.m
+
+
+def m_oeil():
+    n = N('oeil')
+    o = n.obj()
+    s = n.n('SeparateXYZ')
+    n.l(o, s.inputs[0])
+    u = n.attr('iris')
+    ang = n.math('ARCTAN2', s.outputs[0], s.outputs[2])
+    v = n.n('CombineXYZ')
+    n.l(n.math('MULTIPLY', n.math('SINE', ang), 9.), v.inputs[0])
+    n.l(n.math('MULTIPLY', n.math('COSINE', ang), 9.), v.inputs[1])
+    n.l(n.math('MULTIPLY', u, 1.6), v.inputs[2])
+    fib = n.borne(n.bruit(v.outputs[0], 1.6, 4, .65), .32, .68)
+    iris = n.mix(fib, (.16, .050, .010), (.66, .30, .055))
+    iris = n.mix(n.borne(u, .42, .62, .75, 0), iris, (.80, .46, .11))
+    iris = n.mix(n.borne(u, .78, .98), iris, (.030, .012, .006))
+    col = n.mix(n.borne(u, .385, .41, 1, 0), iris, (.002, .002, .002))
+    vein = n.math('MULTIPLY', n.borne(n.voro(n.vec(o, (1, 1, 1)), 260, 'DISTANCE_TO_EDGE'), 0, .05, 1, 0), n.borne(u, 1.15, 1.9, 0, .30))
+    blanc = n.mix(n.borne(u, 1.0, 2.1), (.86, .80, .74), (.80, .46, .40))
+    blanc = n.mix(vein, blanc, (.62, .08, .06))
+    col = n.mix(n.borne(u, .985, 1.03), col, blanc)
+    n.pose(Base_Color=col, Roughness=.28, Subsurface_Weight=.0, Coat_Weight=.7, Coat_Roughness=.03, Specular_IOR_Level=.5)
+    return n.m
+
+
+def m_cornee():
+    n = N('cornee')
+    n.t.nodes.remove(n.b)
+    tr, gl, lw, mx = n.n('BsdfTransparent'), n.n('BsdfGlossy'), n.n('Fresnel'), n.n('MixShader')
+    gl.inputs['Roughness'].default_value = .012
+    lw.inputs['IOR'].default_value = 1.45
+    n.l(lw.outputs[0], mx.inputs[0])
+    n.l(tr.outputs[0], mx.inputs[1])
+    n.l(gl.outputs[0], mx.inputs[2])
+    n.l(mx.outputs[0], n.out.inputs[0])
+    return n.m
+
+
+def uni_(nom, col, rug=.5, **k):
+    n = N(nom)
+    n.pose(Base_Color=col, Roughness=rug, **k)
+    return n.m
+
+
+# ---------------------------------------------------------------- objets
+
+def maille(nom, P, Q, mat, par, **attrs):
+    me = bpy.data.meshes.new('cd_' + nom)
+    P, Q = np.asarray(P, F), np.asarray(Q, np.int32)
+    me.vertices.add(len(P))
+    me.vertices.foreach_set('co', P.ravel())
+    me.loops.add(Q.size)
+    me.loops.foreach_set('vertex_index', Q.ravel())
+    me.polygons.add(len(Q))
+    me.polygons.foreach_set('loop_start', np.arange(0, Q.size, 4, dtype=np.int32))
+    me.update(calc_edges=True)
+    me.polygons.foreach_set('use_smooth', np.ones(len(Q), bool))
+    for k, v in attrs.items():
+        v = np.asarray(v, F)
+        if k == 'uv':
+            l = me.uv_layers.new(name='uv')
+            l.data.foreach_set('uv', v[Q.ravel()].ravel())
+        elif v.ndim == 2:
+            a = me.attributes.new(k, 'FLOAT_COLOR', 'POINT')
+            a.data.foreach_set('color', np.concatenate([v, np.ones((len(v), 1), F)], 1).ravel())
+        else:
+            a = me.attributes.new(k, 'FLOAT', 'POINT')
+            a.data.foreach_set('value', v)
+    me.materials.append(mat)
+    if par is None:
+        return me
+    o = bpy.data.objects.new('cd_' + nom, me)
+    bpy.context.scene.collection.objects.link(o)
+    o.parent = par
+    return o
+
+
+def bouger(o, P):
+    o.data.vertices.foreach_set('co', np.asarray(P, F).ravel())
+    o.data.update()
+
+
+def couleurs_peau(P, pl):
+    """Couleur, humidité, taches de son par sommet (au repos)."""
+    H = C.vers_tete(P)
+    x, f, z = np.abs(H[:, 0]), -H[:, 1], H[:, 2]
+    X = np.stack([x, H[:, 1], z], -1)
+    c = np.tile(A(.70, .300, .235), (len(P), 1))
+
+    def vers(c, w, t):
+        return c + (A(*t) - c) * np.clip(w, 0, 1)[:, None]
+    c = vers(c, .55 * lis(.30, .20, P[:, 2]), (.66, .25, .19))
+    tete = np.linalg.norm(H, axis=1) < .24
+    joue = K.gs(X, (.085, -.060, -.030), (.045, .05, .038))
+    c = vers(c, .75 * joue, (.74, .170, .140))
+    groin = lis(.165, .190, f) * (z > -.050) * tete
+    c = vers(c, .85 * groin, (.68, .175, .145))
+    or_ = (x > .070) & (z > .075) & tete
+    N = C.normales(P, CORPS_Q[0])
+    ded = np.clip(N @ (C.RT @ A(0, -1, 0)) * 1.6, 0, 1) * lis(.075, .100, z) * lis(.066, .085, x) * tete
+    c = vers(c, .85 * ded, (.64, .165, .130))
+    # lèvres et fond de la bouche
+    bo = np.abs(z - C.levre(x, f)) * (f > .050) + (f <= .050) * 1.
+    c = vers(c, .6 * np.exp(-(bo / .0060) ** 2) * tete, (.50, .105, .090))
+    inter = (bo < .0026) * tete * 1.
+    c = vers(c, inter * .9, (.16, .020, .022))
+    # paupières, tour de l'œil
+    oe = np.linalg.norm(X - C.OEIL, axis=1)
+    c = vers(c, .60 * lis(.058, .036, oe), (.66, .185, .165))
+    # narines
+    q = (X - C.GROIN) @ C.RG
+    nar = np.exp(-(np.hypot(q[:, 0] - .0185, q[:, 2] - .001) / .0095) ** 2) * (q[:, 1] > -.008) * (f > .17)
+    c = vers(c, nar * .9, (.16, .025, .025))
+    # gorge : elle rougit puis bleuit autour des barbillons
+    g = np.exp(-(((np.stack([np.abs(P[:, 0]), P[:, 1], P[:, 2]], -1) - A(.030, -.335, .535)) / A(.075, .06, .060)) ** 2).sum(-1))
+    c = vers(c, .80 * g, (.58, .100, .090))
+    g = np.exp(-(((np.stack([np.abs(P[:, 0]), P[:, 1], P[:, 2]], -1) - A(.088, -.285, .575)) / A(.028, .034, .034)) ** 2).sum(-1))
+    c = vers(c, .65 * g, (.33, .215, .36))
+    # genoux, boulets
+    c = vers(c, .5 * np.exp(-((P[:, 2] - .15) / .025) ** 2) * (P[:, 1] < -.1), (.66, .190, .150))
+    co = pl.couvert(P)
+    c = vers(c, .92 * co, (.095, .042, .026))
+    tach = lis(.06, .12, f) * (1 - lis(.17, .18, f)) * lis(-.03, .01, z) + .8 * joue + .25 * (P[:, 2] > .3) * (1 - tete)
+    hum = groin * .9 + .8 * inter + .25 * lis(.046, .036, oe)
+    return c.astype(F), hum.astype(F), np.clip(tach, 0, 1).astype(F)
+
+
+CORPS_Q = [None]
+
+
+class Bete:
+    def __init__(self, poils=70000, cache=CACHE):
+        t0 = time.time()
+        os.makedirs(cache, exist_ok=True)
+        self.P, self.Q = C.corps(cache)
+        CORPS_Q[0] = self.Q
+        f = os.path.join(cache, 'pieces-%s.pkl' % C.hashlib.sha1(open(K.__file__, 'rb').read() + open(C.__file__, 'rb').read()).hexdigest()[:12])
+        if os.path.exists(f):
+            g = pickle.load(open(f, 'rb'))
+        else:
+            g = dict(g=K.grappes(), s=K.sabots(), p=K.patte())
+            pickle.dump(g, open(f, 'wb'))
+        self.g = g
+        self.R = R = bpy.data.objects.new('cochon_dinde', None)
+        bpy.context.scene.collection.objects.link(R)
+        for k, v in K.REPOS.items():
+            R[k] = float(v)
+        self.pl = U.Plumage()
+        c = K.pose()
+        peau, car, pat, cor = m_peau(), m_caroncule(), m_patte(), m_corne()
+        cil = uni_('cils', (.008, .005, .004), .32)
+        col, hum, tach = couleurs_peau(self.P, self.pl)
+        self.corps = maille('corps', self.P, self.Q, peau, R, col=col, humide=hum, taches=tach)
+        self.grap = {n: maille(n, P, Q, car, R, teinte=te) for n, (P, Q, t, te) in g['g'].items()}
+        self.paire = {}
+        gr = K.griffes()
+        (e, eq, I), (k, kq) = K.globe()
+        mo, mc = m_oeil(), m_cornee()
+        brun = uni_('sous_plume', (.055, .028, .018), .7)
+        for s in (1, -1):
+            d = {}
+            r = (lambda q: q) if s > 0 else (lambda q: q[:, ::-1])
+            d['sabot'] = maille('sabot', g['s'][0] * A(s, 1, 1), r(g['s'][1]), cor, R)
+            d['patte'] = maille('patte', g['p'][0], r(g['p'][1]), pat, R)
+            d['griffes'] = maille('griffes', gr[0], r(gr[1]), cor, R)
+            for h in (True, False):
+                P, Q = K.paupiere(c, s, h)
+                u = np.repeat(np.arange(K.NP), K.NB)
+                cc = np.where((u < 5)[:, None], A(.55, .13, .11), A(.70, .215, .185)) * np.ones((len(P), 3), F)
+                d['lid', h] = maille('paupiere', P, Q, peau, R, col=cc, humide=.25 + .65 * (u < 5), taches=np.zeros(len(P)))
+            d['cils'] = maille('cils', *K.cils(c, s), cil, R)
+            d['oeil'] = maille('oeil', e, eq, mo, R, iris=I)
+            d['cornee'] = maille('cornee', k, kq, mc, R)
+            d['cornee'].visible_shadow = False
+            d['moignon'] = maille('moignon', *self.pl.moignon(c, s), brun, R)
+            self.paire[s] = d
+        P, Q = K.tire_bouchon(c)
+        cq = np.tile(A(.72, .25, .20), (len(P), 1))
+        self.tire = maille('tire_bouchon', P, Q, peau, R, col=cq, humide=np.zeros(len(P)) + .1, taches=np.zeros(len(P)))
+        # plumes : maillages partagés, un objet par plume
+        ma = {k: m_plume(k) for k in ('manteau', 'remige', 'rectrice', 'suscaudale')}
+        self.mailles = {}
+        for t, L in U.TYPES.items():
+            for i, k in enumerate(L):
+                P, Q, uv, b = U.plume(**k)
+                self.mailles[t, i] = maille('plume_%s_%d' % (t, i), P, Q, ma.get(t, ma['suscaudale'] if t == 'croupion' else ma['manteau']), None, uv=uv, brin=b)
+        self.plumes = []
+        base = self.pl.R['P']
+        for i, (t, v) in enumerate(self.pl.liste):
+            o = bpy.data.objects.new('plume', self.mailles[t, v])
+            bpy.context.scene.collection.objects.link(o)
+            o.parent = R
+            te, h = self.pl.couleur[i]
+            # zone verte : haut du dos ; cuivre en descendant
+            zone = math.exp(-((base[i][1] - .05) / .11) ** 2) * float(lis(.50, .62, base[i][2])) if i < len(base) else (.35 if t == 'aile' else .1)
+            o.color = (float(te), zone, float(h), 1)
+            self.plumes.append(o)
+        self.nb_tri = sum(2 * len(o.data.polygons) for o in R.children_recursive if o.type == 'MESH')
+        self.poils = None
+        if poils:
+            self.duvet = U.duvet(self.P, self.Q, self.pl, poils)
+            h = bpy.data.hair_curves.new('cd_duvet')
+            n = self.duvet['pts']
+            h.add_curves([n] * poils)
+            self.poils = bpy.data.objects.new('cd_duvet', h)
+            bpy.context.scene.collection.objects.link(self.poils)
+            self.poils.parent = R
+            h.materials.append(m_poil())
+            t = np.linspace(0, 1, n)
+            ra = .000135 * (1 - .82 * t ** 1.3)[None] * (.75 + .5 * self.duvet['h'])[:, None]
+            a = h.attributes.get('radius') or h.attributes.new('radius', 'FLOAT', 'POINT')
+            a.data.foreach_set('value', ra.astype(F).ravel())
+        print('bête construite', round(time.time() - t0, 1), 's ;', len(self.plumes), 'plumes ;', self.nb_tri, 'triangles', flush=True)
+        self.appliquer()
+
+    def controles(self):
+        return {k: float(self.R[k]) for k in K.REPOS}
+
+    def appliquer(self, **force):
+        c = self.controles()
+        for k, v in force.items():
+            self.R[k] = float(v)
+            c[k] = float(v)
+        bouger(self.corps, K.deformer(self.P, c))
+        for n, (P, Q, t, te) in self.g['g'].items():
+            bouger(self.grap[n], K.caroncule_pose(n, P, t, c))
+        gr = K.griffes()[0]
+        for s, d in self.paire.items():
+            bouger(d['sabot'], K.deformer(self.g['s'][0] * A(s, 1, 1), c))
+            bouger(d['patte'], K.poser_patte(self.g['p'][0], c, s))
+            bouger(d['griffes'], K.poser_patte(gr, c, s))
+            for h in (True, False):
+                bouger(d['lid', h], K.paupiere(c, s, h)[0])
+            bouger(d['cils'], K.cils(c, s)[0])
+            m = Matrix(K.matrice_oeil(c, s).tolist())
+            d['oeil'].matrix_basis = m
+            d['cornee'].matrix_basis = m
+            bouger(d['moignon'], self.pl.moignon(c, s)[0])
+        bouger(self.tire, K.tire_bouchon(c)[0])
+        M = self.pl.matrices(c)
+        for o, m in zip(self.plumes, M):
+            o.matrix_basis = Matrix(m.tolist())
+        if self.poils:
+            h = self.poils.data
+            h.attributes['position'].data.foreach_set('vector', U.duvet_pose(self.duvet, c).ravel())
+            h.update_tag()
+        if getattr(self, 'buee', None):
+            self.buee.default_value = c['buee']
+        return c
+
+
+# ---------------------------------------------------------------- scène et vues
+
+VUES = {  # azimut (vers sa gauche), hauteur, cible, largeur cadrée, focale
+    'portrait': (38, 7, (.02, .0, .490), 1.24, 85),
+    'tete': (33, 2, (.0, -.315, .640), .50, 100),
+    'profil': (90, 4, (0, -.02, .490), 1.24, 85),
+    'face': (0, 4, (0, 0, .490), 1.24, 85),
+    'dos': (205, 14, (0, 0, .490), 1.24, 85),
+    'flanc': (70, 14, (.10, .02, .460), .52, 100),
+    'cloche': (36, 6, (0, 0, .50), 1.62, 85),
+}
+
+
+def scene(px, spp):
+    s = bpy.context.scene
+    S._regler(s)
+    s.render.resolution_x = s.render.resolution_y = px
+    s.cycles.samples = spp
+    s.cycles.max_bounces = 8
+    s.cycles.transparent_max_bounces = 24
+    s.cycles.transmission_bounces = 6
+    s.cycles.use_persistent_data = False
+    try:
+        s.cycles_curves.shape = 'RIBBONS'
+    except Exception as e:
+        print(e)
+    return s
+
+
+def studio(s, R=.62, sol=0., env=1., cle=1., contre=1.):
+    so = S._sol(s, Vector((0, 0, .45)), sol, R) if sol is not None else None
+    S._monde(s, env)
+    S._lampes(s, Vector((0, 0, .47)), R, dict(cle=cle, contre=contre), so)
+    return so
+
+
+def camera(s, vue, B, **k):
+    az, el, cible, l, foc = VUES[vue]
+    for n, v in k.items():
+        az, el, cible, l, foc = [v if n == m else w for m, w in zip(('az', 'el', 'cible', 'l', 'foc'), (az, el, cible, l, foc))]
+    B.R.rotation_euler = (0, 0, -math.radians(az))      # c'est lui qui tourne : la lumière reste
+    c = s.camera
+    if c is None:
+        c = bpy.data.objects.new('cam', bpy.data.cameras.new('cam'))
+        s.collection.objects.link(c)
+        s.camera = c
+    c.data.lens, c.data.sensor_width = foc, 36
+    e = math.radians(el)
+    v = Vector((0, -math.cos(e), math.sin(e)))
+    d = l / 2 / (18 / foc)
+    bpy.context.view_layer.update()
+    c.location = B.R.matrix_world @ Vector(cible) + v * d
+    c.rotation_euler = (-v).to_track_quat('-Z', 'Y').to_euler()
+    c.data.clip_start, c.data.clip_end = .05, 60
+
+
+def rendre(s, f):
+    t = time.time()
+    brut = f + '.brut.png'
+    s.render.filepath = brut
+    bpy.ops.render.render(write_still=True)
+    S._finir(brut, f, s.render.resolution_x)
+    os.remove(brut)
+    print(os.path.basename(f), round(time.time() - t, 1), 's', flush=True)
+
+
+def main(argv):
+    opt = dict((a[2:].split('=', 1) + [''])[:2] for a in argv if a.startswith('--'))
+    px, spp = int(opt.get('px') or 420), int(opt.get('spp') or 24)
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    s = scene(px, spp)
+    B = Bete(int(opt.get('poils') or 70000))
+    studio(s)
+    ou = opt.get('sortie') or os.path.join(os.path.dirname(ICI), 'merveilles', 'cochon-dinde')
+    os.makedirs(ou, exist_ok=True)
+    B.appliquer(**eval('dict(' + opt.get('ctrl', '') + ')'))
+    for v in (opt.get('vues') or 'portrait').split(','):
+        camera(s, v, B)
+        rendre(s, os.path.join(ou, opt.get('nom', '') + v + '.png'))
+
+
+if __name__ == '__main__':
+    a = sys.argv
+    main(a[a.index('--') + 1:] if '--' in a else a[1:])

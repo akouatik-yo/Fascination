@@ -30,6 +30,7 @@
   /* hors du verre, la surface se prolonge : pour chaque case, quatre cases du bord et leurs poids */
   const DEHORS = []; for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const k = j * N + i, R = large - D * 1.6; if (rho[k] <= large - D * .8) continue; const f = R / rho[k], x = (((i + .5) * D - L) * f + L) / D - .5, y = (((j + .5) * D - L) * f + L) / D - .5, a = Math.floor(x), b = Math.floor(y), u = x - a, v = y - b, q = b * N + a; DEHORS.push([k, q, (1 - u) * (1 - v), u * (1 - v), (1 - u) * v, u * v]); }
   const VOIS = [[1, 1], [-1, 1], [N, 1], [-N, 1], [N + 1, Math.SQRT2], [N - 1, Math.SQRT2], [-N + 1, Math.SQRT2], [-N - 1, Math.SQRT2]];
+  const SAUT = new Int32Array(VOIS.map((v) => v[0])), LOIN = new Float64Array(VOIS.map((v) => v[1]));
   MR.Tas = class {
     constructor(mode, hasard) { this.h = new Float32Array(N * N); this.vif = new Float32Array(N * N); this.bouge = new Uint8Array(N * N); this.tex = new Float32Array(N * N * 2); this.hasard = hasard; this.sens = 0; this.poser(mode, 0); }
     poser(mode, niveau, relief) { this.mode = mode; this.g = sol[mode]; for (let k = 0; k < N * N; k++) { const x = (k % N + .5) * D - L, y = (Math.floor(k / N) + .5) * D - L; this.h[k] = Math.max(this.g[k], niveau + (relief ? relief(x, y, rho[k]) : 0)); this.vif[k] = 0; this.bouge[k] = 0; } return this; }
@@ -45,10 +46,10 @@
       const { h, g, bouge, vif } = this, av = (this.sens = (this.sens + 1) & 3), dx = av & 1 ? -1 : 1, dy = av & 2 ? -1 : 1, o = this.sens * 2;
       for (let jj = 1; jj < N - 1; jj++) { const j = dy > 0 ? jj : N - 1 - jj; for (let ii = 1; ii < N - 1; ii++) { const k = j * N + (dx > 0 ? ii : N - 1 - ii); if (!dans[k]) continue; let prof = h[k] - g[k]; if (prof < 1e-4) { bouge[k] = 0; continue; }
         let parti = 0; const seuil = (bouge[k] ? TR : TS) * RUG[k], tr = TR * RUG[k];
-        for (let q = 0; q < 8; q++) { const [dk, l] = VOIS[(q + o) & 7], v = k + dk; if (!dans[v] || rho[v] > large) continue; const e = h[k] - h[v]; if (e > seuil * l) { const m = Math.min(prof, (e - tr * l) * .22); if (m > 2e-5) { h[k] -= m; h[v] += m; prof -= m; parti += m; bouge[v] = 3; vif[v] = Math.min(1, vif[v] + m * 45); } } }
+        for (let q = 0; q < 8; q++) { const s = (q + o) & 7, l = LOIN[s], v = k + SAUT[s]; if (!dans[v] || rho[v] > large) continue; const e = h[k] - h[v]; if (e > seuil * l) { const m = Math.min(prof, (e - tr * l) * .22); if (m > 2e-5) { h[k] -= m; h[v] += m; prof -= m; parti += m; bouge[v] = 3; vif[v] = Math.min(1, vif[v] + m * 45); } } }
         if (parti) { bouge[k] = 3; vif[k] = Math.min(1, vif[k] + parti * 45); } else if (bouge[k]) bouge[k]--; } }
       /* arrondit ce qui vient de bouger : un cône, pas une pyramide */
-      for (let j = 2; j < N - 2; j++) for (let i = 2; i < N - 2; i++) { const k = j * N + i; if (!bouge[k] || rho[k] > large - 2 * D || h[k] - g[k] < .03) continue; let m = 0, n = 0; for (const v of [k - 1, k + 1, k - N, k + N]) if (h[v] - g[v] > .02) { m += h[v]; n++; } if (n === 4) { const c = (m / 4 - h[k]) * .16; h[k] += c; h[k - 1] -= c / 4; h[k + 1] -= c / 4; h[k - N] -= c / 4; h[k + N] -= c / 4; } }
+      for (let j = 2; j < N - 2; j++) for (let i = 2; i < N - 2; i++) { const k = j * N + i; if (!bouge[k] || rho[k] > large - 2 * D || h[k] - g[k] < .03) continue; if (h[k - 1] - g[k - 1] > .02 && h[k + 1] - g[k + 1] > .02 && h[k - N] - g[k - N] > .02 && h[k + N] - g[k + N] > .02) { const c = ((h[k - 1] + h[k + 1] + h[k - N] + h[k + N]) / 4 - h[k]) * .16; h[k] += c; h[k - 1] -= c / 4; h[k + 1] -= c / 4; h[k - N] -= c / 4; h[k + N] -= c / 4; } }
     }
     calmer(dt) { const f = Math.exp(-dt / .45); for (let k = 0; k < N * N; k++) this.vif[k] *= f; }
     /* tire le relief vers un tertre (rêve : le sable aspiré se dresse) */

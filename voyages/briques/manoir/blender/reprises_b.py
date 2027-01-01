@@ -118,10 +118,10 @@ def _cape_pt(u, v, t, dr=0.0):
     recouvre = 0.014 * devant * (1 if u < 0.5 else -0.3)
     souffle = bosse(0.46, 0.94, t)
     vent = max(0.0, math.cos(a + 0.15)) ** 2
-    gonfle = 0.16 * souffle * vent * v ** 2.2 + 0.014 * v ** 1.5 * math.sin(a * 3 - TAU * 2 * t + v * 6) * (1 - devant)
+    gonfle = 0.34 * souffle * vent * v ** 2.0 + 0.014 * v ** 1.5 * math.sin(a * 3 - TAU * 2 * t + v * 6) * (1 - devant)
     respire = 0.007 * math.sin(TAU * 2 * t) * math.exp(-((v - 0.2) / 0.12) ** 2)
     r += pli + recouvre + gonfle + respire + dr
-    z = 1.30 - 1.255 * v + 0.075 * souffle * vent * v ** 3 + 0.018 * pli / 0.05 * lisse(0.9, 1.0, v) + 0.020 * devant * lisse(0.85, 1.0, v)
+    z = 1.30 - 1.255 * v + 0.19 * souffle * vent * v ** 3 + 0.018 * pli / 0.05 * lisse(0.9, 1.0, v) + 0.020 * devant * lisse(0.85, 1.0, v)
     haut = max(0.0, 1 - v / 0.12)
     z -= 0.035 * haut * abs(math.sin(a)) * (1 - haut)
     return V3((r * math.cos(a), r * math.sin(a) * (0.66 + 0.16 * v), z))
@@ -292,10 +292,10 @@ def cape_action(R, n):
         retard = (1 - vv) * 0.30
         allume = lambda t, retard=retard: lisse(0.03 + retard, 0.10 + retard, t) - lisse(0.80 + retard * 0.4, 0.92 + retard * 0.2, t)
         s = m.node_tree.nodes['Principled BSDF'].inputs['Emission Strength']
-        J.anime_val(s, lambda t, a=allume: 0.12 + 2.2 * a(t), n)
+        J.anime_val(s, lambda t, a=allume: 0.0 + 4.0 * a(t), n)
         if o:
             J.anime(o, 'location', lambda t, u=u, vv=vv: _cape_pt(u, vv, t, 0.012), n)
-            J.anime(o, 'scale', lambda t, a=allume: (1 + 0.35 * a(t),) * 3, n)
+            J.anime(o, 'scale', lambda t, a=allume: (0.75 + 0.95 * a(t),) * 3, n)
     ouvert = lambda t: (lisse(0.30, 0.40, t) - lisse(0.80, 0.88, t)) * (1 - bosse(0.62, 0.68, t))
     for i, Y in enumerate(d['yeux']):
         J.anime(Y, 'scale', lambda t, i=i: (1.0, 1.0, max(0.02, ouvert(t) * (1 - (i == 1) * bosse(0.70, 0.78, t)))), n)

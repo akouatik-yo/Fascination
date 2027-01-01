@@ -144,7 +144,7 @@ def _chat(R, bouche):
     # les pattes, tendues en avant
     P = _vide(G, (-0.012, 0, 0.100), nom='chat_pattes')
     for s in (-1, 1):
-        _sculpte(P, peau, [('m', [(0.012, s * 0.030, -0.004), (-0.045, s * 0.036, -0.052), (-0.100, s * 0.040, -0.062)], [0.022, 0.015, 0.014]),
+        _sculpte(P, peau, [('m', [(0.085, s * 0.016, 0.004), (0.020, s * 0.032, -0.012), (-0.040, s * 0.038, -0.052), (-0.100, s * 0.040, -0.062)], [0.030, 0.025, 0.016, 0.014]),
                            ('b', (-0.108, s * 0.040, -0.062), 0.022, (1.25, 1.0, 0.75))], 0.0030, 1, 'patte%d' % (s + 1))
         for k in (-1, 0, 1):
             O._tube(P, pale, [(-0.128, s * 0.040 + k * 0.009, -0.052), (-0.134, s * 0.040 + k * 0.009, -0.064)], 0.0028, 4, 6)
@@ -216,13 +216,13 @@ def _chat(R, bouche):
         G.location = bouche + V3((0, 0, -0.02 * (1 - sort) + 0.008 * math.sin(TAU * 2 * t)))
         for o in G.children_recursive:
             o.hide_render = sort < 0.03
-        B.scale = (1 + 0.12 * etire, 1, 1 - 0.07 * etire)
-        B.rotation_euler = (0, 0.28 * etire, 0)
+        B.scale = (1 + 0.38 * etire, 1, 1 - 0.14 * etire)
+        B.rotation_euler = (0, 0.55 * etire, 0)
         B.location = V3((0.092, 0, 0.095 + 0.030 * etire))
-        P.location = V3((-0.012 - 0.030 * etire, 0, 0.100 - 0.012 * etire))
-        P.rotation_euler = (0, -0.22 * etire, 0)
-        T.location = V3((-0.012, -0.012, 0.185 + 0.018 * etire))
-        T.rotation_euler = (-0.30 * etire, 0.10 * math.sin(TAU * t) + 0.08 * etire, -0.10)
+        P.location = V3((-0.012 - 0.065 * etire, 0, 0.100 - 0.030 * etire))
+        P.rotation_euler = (0, -0.38 * etire, 0)
+        T.location = V3((-0.012 - 0.022 * etire, -0.012, 0.185 + 0.030 * etire))
+        T.rotation_euler = (-0.55 * etire, 0.10 * math.sin(TAU * t) + 0.08 * etire, -0.10)
         yeux.scale = (1 + 0.12 * etire, 1, 1 + 0.5 * etire)
         k = 0.22 + 1.05 * etire
         gueule.scale = (0.45 + 0.75 * etire, 1, k)
@@ -315,7 +315,7 @@ def _lueur_etoile(nom, clair, fonce):
     L(rp.outputs['Color'], b.inputs['Emission Color'])
     b.inputs['Metallic'].default_value = 0.75
     b.inputs['Roughness'].default_value = 0.16
-    b.inputs['Emission Strength'].default_value = 0.50
+    b.inputs['Emission Strength'].default_value = 0.34
     L(b.outputs[0], out.inputs['Surface'])
     return m
 
@@ -334,12 +334,12 @@ def theiere_etoiles():
     etoiles = []
     for groupe, nb in ((p['filet'], 13), (p['ronde'], 9)):
         for i in range(nb):
-            k = (0, 1, 3, 2)[i % 4]
+            k = (0, 1, 0, 3, 2, 3)[i % 6]
             o = bpy.data.objects.new('et', mes[k])
             bpy.context.scene.collection.objects.link(o)
             o.parent = groupe
             o['k'] = i
-            o['t'] = (0.0150, 0.0260, 0.0185, 0.0310, 0.0130)[i % 5] if groupe == p['filet'] else (0.022, 0.033, 0.027)[i % 3]
+            o['t'] = (0.019, 0.032, 0.023, 0.038, 0.016)[i % 5] if groupe == p['filet'] else (0.026, 0.040, 0.032)[i % 3]
     return R
 
 
@@ -411,7 +411,7 @@ def _toile_mat(nom, fichier, lueur=0.40, relief=0.55):
     nt = m.node_tree
     b = nt.nodes['Principled BSDF']
     t = nt.nodes.new('ShaderNodeTexImage')
-    t.image = bpy.data.images.load(os.path.join(IMAGES, fichier), check_existing=True)
+    t.image = bpy.data.images.load(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'merveilles', '_images', fichier), check_existing=True)
     t.extension = 'EXTEND'
     nt.links.new(t.outputs['Color'], b.inputs['Base Color'])
     nt.links.new(t.outputs['Color'], b.inputs['Emission Color'])
@@ -533,14 +533,14 @@ def tableau_action(R, n):
     cou = _anneaux_maille('cou', anneaux(axe, 0.0), peau, R, uvs)
 
     repos = pivot
-    dehors = V3((0.10, -0.55, 1.16))
+    dehors = V3((0.36, -0.72, 1.24))
     boit = V3((0.20, -0.42, 0.82))
     haut = V3((-0.02, -0.40, 1.33))
 
     def pose(u):
         """(position de la nuque, rotation de la tête, sortie de 0 à 1)"""
         cles = ((0.00, repos, (0, 0, 0), 0.0), (0.06, repos, (0, 0, 0), 0.0),
-                (0.22, dehors, (0, -0.06, -0.38), 1.0), (0.32, dehors, (0.06, 0.10, -0.42), 1.0),
+                (0.22, dehors, (0, -0.04, -0.12), 1.0), (0.34, dehors, (0.04, 0.14, -0.30), 1.0),
                 (0.47, boit, (0, 1.02, -0.08), 1.0), (0.60, boit, (0, 1.12, -0.08), 1.0),
                 (0.73, haut, (0, -0.55, -0.25), 1.0), (0.80, haut, (0, -0.45, -0.20), 1.0),
                 (0.95, repos, (0, 0, 0), 0.0), (1.0, repos, (0, 0, 0), 0.0))
@@ -579,7 +579,7 @@ def tableau_action(R, n):
     _formes(cou, n, lambda i: [p for an in anneaux(chemin(i / n), pose(i / n)[2]) for p in an])
     _anim(T, n, lambda u: pose(u)[0])
     _anim(T, n, lambda u: Euler(pose(u)[1]), 'rotation_euler')
-    _anim(T, n, lambda u: Vector((1, 0.55 + 0.45 * pose(u)[2], 1)), 'scale')
+    _anim(T, n, lambda u: Vector((1, 0.55 + 0.45 * pose(u)[2], 1)) * (1 + 0.22 * pose(u)[2] * (1 - _cloche(u, 0.40, 0.72))), 'scale')
     # la tasse tinte, des gouttes dorées sautent
     _anim(d['tasse'], n, lambda u: d['G'] + Vector((0, 0, d['zt'] + 0.012 * abs(math.sin(TAU * 10 * u)) * (0.48 < u < 0.60))))
     for i, o in enumerate(d['gouttes']):
@@ -784,16 +784,16 @@ def statue():
         t = 0.030 if i != 8 else 0.0
         if t:
             O._tube(H, or_, [p, p + V3((s * 0.012, -0.004, 0.016)), p + V3((s * 0.022, -0.003, 0.028))], [0.0015, 0.0075, 0.0003], 12, 7, aplati=0.3)
-    O._sphere(H, _lueur('gemme_s', (0.15, 0.55, 1.0), 1.4, (0.0, 0.05, 0.2)), 0.015, arc(0) + V3((0, -0.006, 0.006)), 14, 10, (1, 0.6, 1.3))
+    O._sphere(H, _lueur('gemme_s', (0.15, 0.55, 1.0), 1.4, (0.0, 0.05, 0.2)), 0.0095, arc(0) + V3((0, -0.006, 0.004)), 14, 10, (1, 0.6, 1.3))
 
     # les bras : de l'épaule au coude, puis la main aux doigts déliés
     def bras(par, s, coude, main, doigts, paume_r=0.021):
         E = V3((s * 0.150, 0.004, 0.565))
         C, H_ = V3(coude), V3(main)
-        _sculpte(par, ma, [('m', [E, E.lerp(C, 0.5), C], [0.038, 0.029, 0.022]), ('m', [C, C.lerp(H_, 0.55), H_], [0.022, 0.018, 0.012]),
+        _sculpte(par, ma, [('m', [E, E.lerp(C, 0.5), C], [0.044, 0.035, 0.027]), ('m', [C, C.lerp(H_, 0.55), H_], [0.027, 0.023, 0.015]),
                            ('b', H_, paume_r, (0.9, 0.6, 1.1))], 0.0028, 2, 'bras')
         for base, mi, fin in doigts:
-            O._tube(par, ma, [H_ + V3(base), H_ + V3(mi), H_ + V3(fin)], [0.0092, 0.0072, 0.0048], 20, 10)
+            O._tube(par, ma, [H_ + V3(base), H_ + V3(mi), H_ + V3(fin)], [0.0112, 0.0092, 0.0064], 20, 10)
     poses = [_vide(R, nom='pose%d' % i) for i in range(3)]
     bouche_p = V3((0, -0.014 - 0.47 * h, 0.850 - 0.262 * h))
     # A : « chut », l'index dressé devant les lèvres, les autres repliés
@@ -881,5 +881,5 @@ REPRISES = {
                         pose=0.58, marge=1.06, az=6, el=9),
     'f-theiere-etoiles': dict(J.MERVEILLES['f-theiere-etoiles'], faire=theiere_etoiles, action=theiere_etoiles_action),
     'tableau': dict(D2.MERVEILLES['tableau'], faire=tableau, action=tableau_action, pose=0.24, az=20),
-    'statue': dict(D2.MERVEILLES['statue'], faire=statue, action=statue_action, az=10, el=5, pose=0.10, marge=1.05, cle=0.75, sol=0.16),
+    'statue': dict(D2.MERVEILLES['statue'], faire=statue, action=statue_action, az=10, el=5, pose=0.10, marge=1.05, cle=0.62, contre=1.2, expo=-0.15),
 }

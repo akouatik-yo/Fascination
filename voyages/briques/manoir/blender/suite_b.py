@@ -295,7 +295,8 @@ def lit():
         if math.sin(co.x * 380 + 4 * noise.noise(co * 40)) > 0.6 and co.z > 0.006:
             c = V3((0.12, 0.055, 0.02))
         return c.lerp(V3((0.90, 0.80, 0.62)), lisse(0.001, -0.014, co.z) * lisse(0.0, -0.02, co.y))
-    T = vide(R, (-0.082, -0.040, 0.188), 'tete_c')
+    T = vide(R, (-0.070, -0.050, 0.200), 'tete_c')
+    T.scale = (1.70,) * 3
     sculpte(T, poil, [('b', (0, 0, 0), 0.032, (1.05, 0.95, 0.92)), ('b', (-0.012, -0.024, -0.010), 0.012), ('b', (0.012, -0.024, -0.010), 0.012),
                       ('m', [(-0.019, 0.002, 0.018), (-0.030, 0.002, 0.044)], [0.014, 0.002]), ('m', [(0.019, 0.002, 0.018), (0.030, 0.002, 0.044)], [0.014, 0.002])],
             0.0022, 2, tigre)
@@ -307,7 +308,8 @@ def lit():
         tube(T, rose, [(s * 0.021, -0.006, 0.027), (s * 0.028, -0.004, 0.040)], [0.0048, 0.0006], 6, 6)
         for k in (-1, 0, 1):
             tube(T, drap, [(s * 0.010, -0.034, -0.008), (s * 0.045, -0.032, -0.008 + k * 0.007), (s * 0.060, -0.018, -0.012 + k * 0.012)], [0.0006, 0.0001], 10, 4)
-    P = vide(R, (-0.056, -0.072, 0.166), 'patte_c')
+    P = vide(R, (-0.040, -0.078, 0.170), 'patte_c')
+    P.scale = (1.5,) * 3
     sculpte(P, poil, [('m', [(0.025, 0.008, -0.004), (-0.004, -0.004, 0)], [0.012, 0.011]), ('b', (-0.008, -0.006, 0), 0.012)], 0.0022, 1, tigre)
     # le baldaquin et ses rideaux noués
     def ciel(u, v):
@@ -333,7 +335,7 @@ def lit():
         def rid(t, x=x, y=y, sx=sx):
             def f_(u, v):
                 noue = math.exp(-((v - 0.48) / 0.12) ** 2)
-                larg = (0.080 if y > 0 else 0.040) * (1 - 0.72 * noue - 0.15 * v)
+                larg = (0.080 if y > 0 else 0.026) * (1 - 0.72 * noue - 0.15 * v)
                 xx = x - sx * larg * u + 0.004 * math.sin(TAU * t + v * 5) * u
                 yy = y + 0.011 * math.sin(u * 20 + v * 2) * (1 - 0.5 * noue) + (0.006 if y > 0 else -0.012)
                 return V3((xx, yy, 0.322 - 0.225 * v))
@@ -377,15 +379,15 @@ def lit_action(R, n):
     d = D[R.name]
     souffle = lambda t: 0.007 * math.sin(TAU * 3 * t)
     cle_forme(d['cou'], lambda t: grille(70, 60, lambda u, v: d['couette'](u, v, souffle(t)))[0], n)
-    anime(d['T'], 'location', lambda t: (-0.082, -0.040, 0.188 + 0.25 * souffle(t)), n)
+    anime(d['T'], 'location', lambda t: (-0.070, -0.050, 0.200 + 0.25 * souffle(t)), n)
     anime(d['T'], 'rotation_euler', lambda t: (0, 0.06 * math.sin(TAU * t) + 0.16 * bosse(0.80, 0.90, t), 0.12 * bosse(0.80, 0.92, t)), n)
-    anime(d['P'], 'location', lambda t: (-0.056, -0.072 - 0.008 * abs(math.sin(TAU * 9 * t)) * bosse(0.40, 0.70, t), 0.163 + 0.012 * abs(math.sin(TAU * 9 * t)) * bosse(0.40, 0.70, t)), n)
+    anime(d['P'], 'location', lambda t: (-0.040, -0.078 - 0.008 * abs(math.sin(TAU * 9 * t)) * bosse(0.40, 0.70, t), 0.170 + 0.012 * abs(math.sin(TAU * 9 * t)) * bosse(0.40, 0.70, t)), n)
     for o, rid in d['rideaux']:
         cle_forme(o, lambda t, rid=rid: rid(t)[0], n)
     nait = lambda t: lisse(0.10, 0.36, t) - lisse(0.80, 0.84, t)
     ou = lambda t: V3((-0.085 + 0.095 * lisse(0.18, 0.75, t), -0.095, 0.270 + 0.185 * lisse(0.10, 0.62, t) + 0.010 * math.sin(TAU * 2 * t)))
     anime(d['B'], 'location', ou, n)
-    anime(d['B'], 'scale', lambda t: [max(0.001, nait(t) * (1 + 0.04 * math.sin(TAU * 7 * t)))] * 3, n)
+    anime(d['B'], 'scale', lambda t: [max(0.001, nait(t) * (1.25 + 0.05 * math.sin(TAU * 7 * t)))] * 3, n)
     voir(d['B'], lambda t: nait(t) > 0.04, n)
     anime(d['Po'], 'location', lambda t: (0.020 * math.sin(TAU * 3 * t), -0.004, 0.012 * math.sin(TAU * 4 * t)), n)
     anime(d['Po'], 'rotation_euler', lambda t: (0, 0.18 * math.cos(TAU * 4 * t), PI * lisse(0.46, 0.54, t) - PI * lisse(0.68, 0.76, t)), n)
@@ -406,7 +408,7 @@ def lit_action(R, n):
 
 entree('p-lit', lit, lit_action, 'Chut. Le chat rêve qu\'un poisson vole.',
        'ronron, une bulle qui enfle, puis « plop » en clochettes', 'la bulle du rêve monte et éclate en étoiles', 'la chambre des poupées',
-       pose=0.62, az=8, el=12, marge=1.04)
+       pose=0.62, az=26, el=13, marge=1.04)
 
 
 # ================================================================ 7. les gobelets de la grenouille
@@ -636,9 +638,9 @@ def champignons():
     yeux = []
     for s in (-1, 1):
         E = vide(T0, (s * 0.0075, -0.0125, 0.112), 'oeil_ch%d' % (s + 1))
-        boule(E, pbr('blanc_ch', (0.85, 0.9, 0.75), 0.1, 0, 0.35), 0.0085, (0, 0, 0), (1, 0.6, 1.1))
-        boule(E, pbr('pup_ch', (0.002, 0.004, 0.003), 0.03), 0.0046, (0, -0.0055, -0.001), (1, 0.5, 1))
-        boule(E, lum('gl_ch', (1, 1, 1), 5), 0.0015, (-0.0022, -0.0082, 0.0022), seg=8)
+        boule(E, pbr('blanc_ch', (0.85, 0.9, 0.75), 0.1, 0, 0.7), 0.0115, (0, 0, 0), (1, 0.6, 1.1))
+        boule(E, pbr('pup_ch', (0.002, 0.004, 0.003), 0.03), 0.0064, (0, -0.0074, -0.001), (1, 0.5, 1))
+        boule(E, lum('gl_ch', (1, 1, 1), 5), 0.0022, (-0.0030, -0.0112, 0.0030), seg=8)
         yeux.append((E, s))
     # cloche de verre
     verre = J.verre_lisible('p_cloche', (0.98, 1.0, 1.0), (0.55, 0.75, 1.0), 0.9, 1.0)
@@ -665,7 +667,7 @@ def champignons_action(R, n):
         a = 0.10 + rang * 0.065
         # tous éteints d'un coup quand le grand ouvre les yeux, puis ils se rallument un à un
         allume = lambda t, a=a, i=i: 0.12 + 0.88 * (lisse(a, a + 0.06, t) * (1 - lisse(0.70, 0.73, t)) + (1 if t < 0.04 else 0) * 0)
-        J.anime_val(mc.node_tree.nodes['Principled BSDF'].inputs['Emission Strength'], lambda t, al=allume: 0.04 + 0.62 * al(t), n)
+        J.anime_val(mc.node_tree.nodes['Principled BSDF'].inputs['Emission Strength'], lambda t, al=allume: 0.66 * al(t), n)
         J.anime_val(J.force_de(lam), lambda t, al=allume: 0.15 + 2.4 * al(t), n)
         J.anime_val(pied.node_tree.nodes['Principled BSDF'].inputs['Emission Strength'], lambda t, al=allume: 0.02 + 0.22 * al(t), n)
         saut = lambda t, a=a: bosse(a, a + 0.10, t)
@@ -681,7 +683,7 @@ def champignons_action(R, n):
     regard = lambda t: lisse(0.78, 0.81, t) - 2 * lisse(0.84, 0.87, t) + lisse(0.90, 0.93, t)
     for E, s in d['yeux']:
         anime(E, 'scale', lambda t: [max(0.001, min(1, ouvre(t) * 3)) * 1.25, 1, max(0.001, ouvre(t)) * 1.25], n)
-        anime(E, 'location', lambda t, s=s: (s * 0.0095 + 0.005 * regard(t), -0.0150, 0.112), n)
+        anime(E, 'location', lambda t, s=s: (s * 0.0128 + 0.006 * regard(t), -0.0170, 0.112), n)
         voir(E, lambda t: ouvre(t) > 0.05, n)
     g = random.Random(4)
     for i, o in enumerate(d['spores']):
@@ -691,4 +693,4 @@ def champignons_action(R, n):
 
 
 entree('p-champignons', champignons, champignons_action, 'Les champignons se racontent tout. Quand le grand ouvre les yeux, plus un mot.',
-       'petites voix de verre, puis silence', 'ils s\'allument un à un, le grand ouvre les yeux', 'la serre', pose=0.62, az=6, el=12)
+       'petites voix de verre, puis silence', 'ils s\'allument un à un, le grand ouvre les yeux', 'la serre', pose=0.86, az=6, el=12, cle=0.40, contre=0.7, env=0.7)

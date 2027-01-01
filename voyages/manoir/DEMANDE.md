@@ -48,3 +48,6 @@ Reçue le 01/01/2027 vers 12 h 55. Ce fichier fait foi : il ne se résume pas et
 
 ## Précision du 01/01/2027 18:08
 Le hall : « seulement quatre points de vue, dans cette immense pièce qui est déjà un monde à elle toute seule, ça soit trop peu. Dans une pièce si grande et si riche, je pense qu'il en faudrait au moins dix. » Vaut comme ordre de grandeur pour les autres grandes pièces.
+
+## Le salon du feu et la grande bibliothèque (01/01/2027 19:40), mot pour mot
+« On enchaîne sur la salle de la cheminée (il faudrait que la cheminée principale du module feu soit la même que celle de la pièce). Dans cette pièce, un peu dans le même esprit que le cochon-dinde, il pourrait y avoir des trophées d'animaux extraordinaires qui ne seraient plus tout à fait morts quand on passerait dans la version onirique du manoir, et aux murs il faudrait de grandes scènes de chasse ou champêtres, toujours avec un côté décalé et surprenant ;) Et la grande bibliothèque, qui sera plus tard l'endroit où on pourra aussi retrouver toutes les fiches pédagogiques quand elles seront créées. Je voudrais qu'elle soit décorée comme une salle des cartes, avec des cartes de lieux imaginaires et merveilleux, avec des petits décors, des monstres mythologiques, comme sur les cartes anciennes. Ajoute bien sûr toutes tes idées 🤗 »

@@ -14,13 +14,13 @@ def _vague_verre(par, nom, coul_bas, coul_haut):
     L(col.outputs['Color'], gl.inputs['Base Color'])
     L(col.outputs['Color'], gl.inputs['Emission Color'])
     gl.inputs['Roughness'].default_value = 0.05
-    gl.inputs['Emission Strength'].default_value = 0.45
+    gl.inputs['Emission Strength'].default_value = 0.28
     gl.inputs['Coat Weight'].default_value = 1.0
     lw = N('ShaderNodeLayerWeight')
     lw.inputs['Blend'].default_value = 0.4
     tr = N('ShaderNodeBsdfTransparent')
     mix = N('ShaderNodeMixShader')
-    L(_maths(nt, 'ADD', 0.62, _maths(nt, 'MULTIPLY', lw.outputs['Facing'], 0.38)), mix.inputs[0])
+    L(_maths(nt, 'ADD', 0.50, _maths(nt, 'MULTIPLY', lw.outputs['Facing'], 0.45)), mix.inputs[0])
     L(tr.outputs[0], mix.inputs[1])
     L(gl.outputs[0], mix.inputs[2])
     L(mix.outputs[0], out.inputs['Surface'])
@@ -34,13 +34,13 @@ def _lame(par, mat, centre, angle, largeur, haut, enroule, ph=0.0, nom='lame'):
 
     def geo(t):
         def f(u, s):
-            a = s * (1.0 + enroule) * PI * 0.92
-            r = haut * (1 - 0.48 * s ** 2)
-            w = (u - 0.5) * largeur * (1 - 0.25 * s)
-            prof = math.sin(PI * min(0.98, u * 0.94 + 0.03)) ** 0.6
-            x = (1 - math.cos(a)) * r * 0.5 * prof
-            z = math.sin(a) * r * 0.62 * prof + 0.004 * math.sin(u * 19 + t * TAU * 2 + ph) * s
-            x *= 1 + 0.12 * math.sin(TAU * t + ph)
+            a = s * (0.50 + 0.75 * enroule) * PI
+            r = haut * (1 - 0.22 * s)
+            w = (u - 0.5) * largeur * (1 - 0.55 * s)
+            prof = math.sin(PI * min(0.98, u * 0.94 + 0.03)) ** 1.3
+            dent = 1 + 0.16 * math.sin(u * 31 + ph * 3) * s ** 3
+            x = (1 - math.cos(a)) * r * 0.55 * prof * (1 + 0.12 * math.sin(TAU * t + ph))
+            z = math.sin(a) * r * 0.80 * prof * dent + 0.004 * math.sin(u * 19 + t * TAU * 2 + ph) * s
             ca, sa = math.cos(angle), math.sin(angle)
             return V3((cx + x * ca - w * sa, cy + x * sa + w * ca, cz + max(0.0, z)))
         return grille(22, 30, f)
@@ -71,9 +71,13 @@ def narval():
                                            zt + 0.004 + 0.022 * (1 - s ** 4) * (0.5 + 0.5 * math.sin(s * 17 + 2 * math.sin(TAU * u * 3))))), boucle=True)
     maille('mer', v, f, eau, R, col=[V3((0.002, 0.05, 0.18)).lerp(V3((0.015, 0.40, 0.52)), lisse(zt + 0.01, zt + 0.026, p.z)).lerp(V3((0.8, 0.95, 1.0)), lisse(zt + 0.022, zt + 0.027, p.z)) for p in v])
     lames = []
-    for i, (c, a, lg, h, e, ph) in enumerate((((-0.135, 0.01, 0), 0.0, 0.13, 0.130, 0.55, 0.0), ((-0.075, 0.06, 0), 0.25, 0.14, 0.100, 0.45, 2.0),
-                                              ((0.135, 0.02, 0), PI, 0.11, 0.105, 0.50, 4.0), ((0.07, 0.07, 0), PI - 0.3, 0.12, 0.080, 0.4, 1.0),
-                                              ((-0.08, -0.075, 0), -0.2, 0.09, 0.055, 0.5, 3.0), ((0.09, -0.07, 0), PI + 0.25, 0.09, 0.050, 0.45, 5.0))):
+    anneau = []
+    for i in range(11):          # une couronne de petites déferlantes, ouverte devant, plus hautes sur les côtés
+        q = PI * (-0.36) + i / 10 * PI * 1.72
+        cote = abs(math.cos(q))
+        h = 0.040 + 0.085 * cote ** 2 * (1 if math.sin(q) > -0.5 else 0.4) + g.uniform(-0.008, 0.008)
+        anneau.append(((0.132 * math.cos(q), 0.120 * math.sin(q), 0), q + PI / 2 + 0.55, 0.080, h, 0.55, i * 1.7))
+    for i, (c, a, lg, h, e, ph) in enumerate(anneau):
         o, geo = _lame(R, eau, (c[0], c[1], zt + 0.006), a, lg, h, e, ph, 'lame%d' % i)
         lames.append((o, geo))
     for i in range(50):
@@ -81,6 +85,7 @@ def narval():
         boule(R, lum('ecume_n', (0.65, 0.88, 1.0), 0.9), g.uniform(0.0016, 0.0050), (r * math.cos(a), r * math.sin(a) * 0.8, zt + 0.018 + g.uniform(0, 0.012)), seg=8)
     # le narval de nacre, museau vers +x
     N_ = vide(R, (0, 0, zt + 0.17), 'narval')
+    N_.scale = (1.30,) * 3
 
     def nacre(pt, u, t):
         s = math.sin(t)
@@ -116,7 +121,7 @@ def narval():
                   * (0.0105 * (1 - s) + 0.0006) * (1 + 0.28 * math.sin(TAU * u * 2 + s * 46)), boucle=True)
     maille('corne', v, f, corne, N_)
     pointe = vide(N_, bout, 'pointe')
-    ast = lum('astre', (1.0, 0.80, 0.30), 5.0)
+    ast = lum('astre', (1.0, 0.62, 0.10), 2.2)
     etoile(pointe, ast, 0.030, (0, 0, 0), 0.22, 4)
     etoile(pointe, ast, 0.015, (0, -0.002, 0), 0.4, 4).rotation_euler = (0, PI / 4, 0)
     Lp = lampe(pointe, (0, -0.02, 0), 0.04, (1.0, 0.7, 0.25))
@@ -149,7 +154,7 @@ def narval_action(R, n):
     def bout(t):
         p, ta, ro = pose(t)
         rz = -0.30 + 0.16 * math.sin(TAU * t)
-        return p + Euler((ro, ta, rz)).to_matrix() @ V3((0.278, 0, 0.082))
+        return p + Euler((ro, ta, rz)).to_matrix() @ (V3((0.278, 0, 0.082)) * 1.30)
     prise = bout(0.50)
     depart = prise + V3((-0.17, 0, 0.16))
 

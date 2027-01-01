@@ -194,7 +194,7 @@ def theatre():
     for a in range(-6, 7):
         q = a / 6 * 1.35
         tube(R, dore, [(0, -0.048, z1 + 0.024), (0.052 * math.sin(q) * 0.7, -0.050, z1 + 0.024 + 0.040 * math.cos(q)), (0.066 * math.sin(q), -0.052, z1 + 0.024 + 0.058 * math.cos(q))], [0.007, 0.0095, 0.002], 14, 8)
-    boule(R, lum('joyau_th', (0.9, 0.05, 0.08), 1.2), 0.012, (0, -0.062, z1 + 0.028), (1, 0.5, 1))
+    boule(R, pbr('joyau_th', (0.5, 0.005, 0.02), 0.03, 0.4, 0.3, (0.8, 0.01, 0.04), Coat_Weight=1.0), 0.011, (0, -0.062, z1 + 0.028), (1, 0.5, 1))
     for s in (-1, 1):
         tube(R, ov, [(s * 0.04, -0.050, z1 + 0.034), (s * 0.10, -0.050, z1 + 0.048), (s * 0.150, -0.050, z1 + 0.030), (s * 0.135, -0.050, z1 + 0.042)], [0.0075, 0.004, 0.0012], 40, 7)
     # le décor peint, trois plans
@@ -230,8 +230,8 @@ def theatre():
     yeux = []
     for s in (-1, 1):
         E = vide(R, (s * 0.032 + 0.004, 0.068, z0 + 0.150), 'oeil_th%d' % (s + 1))
-        boule(E, lum('yeux_th', (1.0, 0.72, 0.08), 3.0), 0.020, (0, 0, 0), (1.0, 0.25, 0.72), 24)
-        boule(E, pbr('fente_th', (0.002, 0.001, 0.0), 0.2), 0.011, (0, -0.006, 0), (0.35, 0.3, 1.0), 16)
+        boule(E, lum('yeux_th', (1.0, 0.62, 0.04), 2.2), 0.015, (0, 0, 0), (1.0, 0.25, 0.72), 24)
+        boule(E, pbr('fente_th', (0.002, 0.001, 0.0), 0.2), 0.0085, (0, -0.0048, 0), (0.35, 0.3, 1.0), 16)
         yeux.append(E)
     # les étoiles au bout de leurs fils
     etoiles = []
@@ -581,8 +581,8 @@ def serpent():
         boule(E, lum('gl_s', (1, 1, 1), 5), 0.0024, (-0.0036, -0.0115, 0.0048), seg=8)
         # la spirale qui hypnotise
         Sp = vide(T, (s * 0.0225, -0.0300, 0.0150), 'spirale%d' % (s + 1))
-        boule(Sp, lum('fond_spi', (0.95, 0.80, 0.10), 1.4), 0.0118, (0, 0.002, 0), (1, 0.25, 1))
-        tube(Sp, lum('trait_spi', (0.35, 0.01, 0.30), 1.0), [(0.0108 * (i / 60) * math.cos(i / 60 * TAU * 2.6), -0.002, 0.0108 * (i / 60) * math.sin(i / 60 * TAU * 2.6)) for i in range(61)],
+        boule(Sp, lum('fond_spi', (0.95, 0.62, 0.02), 1.0), 0.0108, (0, 0.002, 0), (1, 0.25, 1))
+        tube(Sp, lum('trait_spi', (0.35, 0.01, 0.30), 1.0), [(0.0100 * (i / 60) * math.cos(i / 60 * TAU * 2.6), -0.002, 0.0100 * (i / 60) * math.sin(i / 60 * TAU * 2.6)) for i in range(61)],
              0.0017, 80, 5)
         yeux.append((E, Sp, s))
         boule(T, pbr('narine_s', (0.005, 0.02, 0.008), 0.5), 0.0028, (s * 0.0075, -0.054, 0.004))
@@ -600,7 +600,7 @@ def serpent():
         boule(petit, pbr('petit_i', (1.0, 0.6, 0.02), 0.05, 0.2, 0.6), 0.0062, (s * 0.0090, -0.0235, 0.0405))
         boule(petit, pbr('petit_p', (0, 0, 0), 0.03), 0.0038, (s * 0.0095, -0.0290, 0.0405))
         boule(petit, lum('petit_g', (1, 1, 1), 5), 0.0012, (s * 0.0095 - 0.002, -0.0325, 0.0425), seg=8)
-    et = grains(R, lum('charme_s', (0.80, 0.35, 1.0), 4), 24, 0.0042)
+    et = grains(R, lum('charme_s', (0.60, 0.16, 1.0), 2.2), 24, 0.0024)
     D[R.name] = dict(S=S, geo=geo, T=T, yeux=yeux, langue=langue, petit=petit, et=et, zt=zt, HP=HP)
     return R
 

@@ -126,7 +126,7 @@ def train():
             c = c.lerp(V3((0.10, 0.22, 0.022)), lisse(0.60, 0.80, pente))
         neige = lisse(0.165, 0.195, z + 0.030 * (pente - 0.4) + 0.018 * noise.noise(co * 55))
         return c.lerp(V3((0.82, 0.86, 0.95)), neige)
-    nr, na = 110, 300
+    nr, na = 90, 240
     v, f = [], []
     for j in range(nr + 1):
         r = 0.004 + 0.250 * j / nr
@@ -239,11 +239,28 @@ def train():
         O._boite(R, lum('fenetre_ch', (1.0, 0.55, 0.08), 5), (0.009, 0.002, 0.011), (chx + dx, chy - 0.0175, 0.020), 0.0008)
     # la vapeur : des bouffées cotonneuses, éclairées par-dessus
     effacer([o for B in p['fumee'].children for o in B.children])
-    vap = J.volume('vapeur2', lambda nt, vec: (
-        M._rampe(nt, J._maths(nt, 'ADD', J._maths(nt, 'MULTIPLY', J.xyz(nt, vec)[2], 0.55), 0.5),
-                 ((0.15, (0.30, 0.28, 0.33)), (0.55, (0.80, 0.76, 0.74)), (0.9, (1.0, 0.95, 0.86)))),
-        J._maths(nt, 'MULTIPLY', J._maths(nt, 'POWER', J._maths(nt, 'MAXIMUM', J._maths(nt, 'SUBTRACT', 1.0, J._maths(
-            nt, 'ADD', _longueur(nt, vec), J._maths(nt, 'MULTIPLY', J._maths(nt, 'SUBTRACT', M._bruit(nt, vec, 2.6, 4, 0.6), 0.5), 1.5))), 0.0), 0.5), 85.0)))
+    vap, nt, out = _nv('vapeur3')             # pas de volume : une peau de coton, éclairée par-dessus
+    N, L = nt.nodes.new, nt.links.new
+    geo = N('ShaderNodeNewGeometry')
+    sz = N('ShaderNodeSeparateXYZ')
+    L(geo.outputs['Normal'], sz.inputs[0])
+    rp = N('ShaderNodeValToRGB')
+    el = rp.color_ramp.elements
+    el.new(0.5)
+    for e, (pos, c) in zip(el, ((0.15, (0.28, 0.27, 0.32)), (0.55, (0.66, 0.62, 0.62)), (0.95, (1.0, 0.93, 0.82)))):
+        e.position, e.color = pos, (*c, 1)
+    L(_maths(nt, 'ADD', _maths(nt, 'MULTIPLY', sz.outputs['Z'], 0.5), 0.5), rp.inputs['Fac'])
+    em = N('ShaderNodeEmission')
+    L(rp.outputs['Color'], em.inputs['Color'])
+    lw = N('ShaderNodeLayerWeight')
+    lw.inputs['Blend'].default_value = 0.5
+    tr = N('ShaderNodeBsdfTransparent')
+    mix = N('ShaderNodeMixShader')
+    L(_maths(nt, 'MULTIPLY', _maths(nt, 'POWER', _maths(nt, 'SUBTRACT', 1.0, lw.outputs['Facing']), 1.4), 0.9), mix.inputs[0])
+    L(tr.outputs[0], mix.inputs[1])
+    L(em.outputs[0], mix.inputs[2])
+    L(mix.outputs[0], out.inputs['Surface'])
+    bpy.context.scene.cycles.transparent_max_bounces = 32
     ico = O._sphere(R, vap, 1.0, (0, 0, 0), 20, 14)
     me = ico.data
     bpy.data.objects.remove(ico)
@@ -285,12 +302,12 @@ def _feuille_sculptee(parent, base, bout, normale, larg, mat, nervure, epais=0.0
         h = 0.002 + epais * math.sin(PI * min(0.95, a * 0.9 + 0.05)) * (0.45 + 0.55 * abs(math.sin(PI * s * 0.9)))
         h += 0.0028 * abs(s) ** 2 + plus
         return base + d * a + c * (s * w * dent) + nz * h
-    v, f = grille(30, 12, lambda a, b: pt(a, 2 * b - 1))
+    v, f = grille(20, 8, lambda a, b: pt(a, 2 * b - 1))
     maille(nom, v, f, mat, parent)
-    v, f = grille(30, 12, lambda a, b: pt(a, 2 * b - 1, -0.0035))
+    v, f = grille(20, 8, lambda a, b: pt(a, 2 * b - 1, -0.0035))
     maille(nom, v, f, mat, parent)
     for s in (-1, 1):
-        O._tube(parent, mat, [pt(i / 30, s, -0.0017) for i in range(31)], 0.0021, 60, 6)
+        O._tube(parent, mat, [pt(i / 20, s, -0.0017) for i in range(21)], 0.0021, 36, 5)
     O._tube(parent, nervure, [pt(i / 12, 0, 0.0012) for i in range(13)], [0.0036, 0.0022, 0.0006], 30, 8)
     for i in range(1, 6):
         a = 0.10 + 0.13 * i
@@ -451,10 +468,10 @@ def _mer_geo(t):
             def vague(kx, ky, w, ph, amp, pointe=2.6):
                 s = math.sin(kx * x + ky * y - TAU * w * t + ph)
                 return amp * (((s + 1) / 2) ** pointe - 0.35)
-            z = 0.062 + vague(52, 18, 2, 0.0, 0.040) + vague(-30, 68, 3, 1.7, 0.020, 2.0) + vague(110, -70, 4, 0.5, 0.008, 1.6)
+            z = 0.052 + vague(52, 18, 2, 0.0, 0.030) + vague(-30, 68, 3, 1.7, 0.015, 2.0) + vague(110, -70, 4, 0.5, 0.008, 1.6)
             # la lame de fond qui se dresse à gauche
             cx, cy = -0.055 + 0.020 * math.sin(TAU * t), 0.015
-            z += 0.062 * math.exp(-((x - cx) / 0.034) ** 2 - ((y - cy) / 0.075) ** 2)
+            z += 0.055 * math.exp(-((x - cx) / 0.034) ** 2 - ((y - cy) / 0.075) ** 2)
             z += 0.004 * noise.noise(V3((x * 90, y * 90, math.sin(TAU * t) * 1.5)))
             v.append(V3((x, y, z)))
             fr = noise.noise(V3((x * 150, y * 150, math.cos(TAU * t) * 2))) + 0.6 * noise.noise(V3((x * 60, y * 60, math.sin(TAU * t))))
@@ -482,8 +499,8 @@ def _mer_geo(t):
 def _z_mer(x, y, t):
     s = lambda kx, ky, w, ph, amp, p=2.6: amp * (((math.sin(kx * x + ky * y - TAU * w * t + ph) + 1) / 2) ** p - 0.35)
     cx, cy = -0.055 + 0.020 * math.sin(TAU * t), 0.015
-    return (0.062 + s(52, 18, 2, 0.0, 0.040) + s(-30, 68, 3, 1.7, 0.020, 2.0) + s(110, -70, 4, 0.5, 0.008, 1.6)
-            + 0.062 * math.exp(-((x - cx) / 0.034) ** 2 - ((y - cy) / 0.075) ** 2))
+    return (0.052 + s(52, 18, 2, 0.0, 0.030) + s(-30, 68, 3, 1.7, 0.015, 2.0) + s(110, -70, 4, 0.5, 0.008, 1.6)
+            + 0.055 * math.exp(-((x - cx) / 0.034) ** 2 - ((y - cy) / 0.075) ** 2))
 
 
 def bocal_orage():
@@ -527,8 +544,8 @@ def bocal_orage():
             v.co += v.normal * (0.0045 * abs(noise.noise(v.co * 130 + V3((k, 0, 0)))))
         o.data.update()
         lum_ = V3((-0.6, -0.35, 0.72)).normalized()
-        peindre(o, lambda co, no, rr=rr: V3((0.045, 0.040, 0.105)).lerp(V3((0.36, 0.30, 0.62)), lisse(-0.6, 0.6, no.dot(lum_))).lerp(
-            V3((0.95, 0.88, 1.0)), lisse(0.35, 1.0, no.dot(lum_)) * lisse(-0.2, 0.6, co.z / rr)))
+        peindre(o, lambda co, no, rr=rr: V3((0.018, 0.016, 0.050)).lerp(V3((0.15, 0.12, 0.32)), lisse(-0.6, 0.6, no.dot(lum_))).lerp(
+            V3((0.50, 0.42, 0.75)), lisse(0.45, 1.0, no.dot(lum_)) * lisse(-0.2, 0.6, co.z / rr)))
         o.visible_shadow = False
         nuages.append(o)
     mer = mat_col('mer_or', 0.12, 0.30, 0.0, 0.0025, 130, Coat_Weight=0.5)
@@ -564,7 +581,7 @@ def bocal_orage_action(R, n):
     p = J.parties(R)
     coups = (0.17, 0.48, 0.79)
     coup = lambda t: max(math.exp(-((t - c) / 0.028) ** 2) + 0.75 * math.exp(-((t - c - 0.06) / 0.016) ** 2) for c in coups)
-    J.anime_val(d['gain'].outputs[0], lambda t: 0.9 + 1.5 * coup(t), n)
+    J.anime_val(d['gain'].outputs[0], lambda t: 0.62 + 3.4 * coup(t), n)
     for k, o in enumerate(d['nuages']):
         p0 = o.location.copy()
         J.anime(o, 'location', lambda t, p0=p0, k=k: (p0.x + 0.008 * math.sin(TAU * t + k * 2), p0.y, p0.z + 0.004 * math.sin(TAU * 2 * t + k)), n)
@@ -577,8 +594,8 @@ def bocal_orage_action(R, n):
         z = _z_mer(x, y, t)
         pente = (_z_mer(x + 0.022, y, t) - _z_mer(x - 0.022, y, t)) / 0.044
         B = p['barque']
-        B.location = (x, y, max(z, 0.060) + 0.008)
-        B.scale = (1.35, 1.35, 1.35)
+        B.location = (x, y, max(z, 0.050) + 0.008)
+        B.scale = (1.1, 1.1, 1.1)
         B.rotation_euler = (0.18 * math.sin(TAU * 3 * t), -math.atan(pente) * 0.8, 0.30 * math.sin(TAU * t))
         cx = -0.055 + 0.020 * math.sin(TAU * t)
         d['volute'].location = (cx + 0.014, 0.008, _z_mer(cx, 0.015, t) - 0.012)

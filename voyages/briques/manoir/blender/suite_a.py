@@ -482,7 +482,7 @@ def valise():
     for x in (-L_ / 2 + 0.009, L_ / 2 - 0.009):
         boite(R, cuir, (0.018, P_ - 0.02, H_), (x, 0, 0.022 + H_ / 2), 0.007)
     coins(R, 0.028, H_ + 0.012, -P_ / 2 + 0.008, P_ / 2 - 0.008)
-    boite(R, doublure, (L_ - 0.036, P_ - 0.036, 0.004), (0, 0, 0.034), 0.0)
+    boite(R, doublure, (L_ - 0.036, P_ - 0.036, 0.066), (0, 0, 0.065), 0.0)
     for x in (-0.125, 0.125):
         boite(R, orr, (0.045, 0.006, 0.040), (x, -P_ / 2 - 0.002, 0.082), 0.004)
         boule(R, pbr('trou_v', (0.002, 0.001, 0.0), 0.9), 0.0055, (x, -P_ / 2 - 0.006, 0.078), (1, 0.4, 1.5), 12)
@@ -512,12 +512,12 @@ def valise():
     def papier(nom, fichier, lueur, teinte):
         return image_mat(nom, fichier, lueur, 0.8, True, teinte)
     rangs = []
-    specs = ((0.078, 'p-ville.png', 0.41, 0.285, (0.0, 1.0), (0.0, 1.0), 0.20, (1.0, 0.74, 0.40)),
-             (0.028, 'p-ville.png', 0.38, 0.165, (0.95, 0.05), (0.0, 0.62), 0.36, (1.0, 0.86, 0.60)),
-             (-0.032, 'p-arbres.png', 0.40, 0.125, (0.0, 1.0), (0.17, 0.83), 0.22, (1.0, 0.90, 0.70)),
-             (-0.082, 'p-arbres.png', 0.40, 0.068, (1.0, 0.0), (0.17, 0.58), 0.40, (1.0, 0.92, 0.75)))
+    specs = ((0.078, 'p-ville.png', 0.41, 0.285, (0.0, 1.0), (0.0, 1.0), 0.16, (0.95, 0.42, 0.14)),
+             (0.028, 'p-ville.png', 0.36, 0.150, (0.95, 0.05), (0.0, 0.62), 0.38, (1.0, 0.86, 0.58)),
+             (-0.032, 'p-arbres.png', 0.40, 0.115, (0.0, 1.0), (0.17, 0.83), 0.20, (0.22, 0.52, 0.50)),
+             (-0.082, 'p-arbres.png', 0.40, 0.070, (1.0, 0.0), (0.17, 0.58), 0.42, (1.0, 0.70, 0.62)))
     for i, (y, fich, larg, haut, u, vv, lu, teinte) in enumerate(specs):
-        P = vide(R, (0, y, 0.040), 'rang%d' % i)
+        P = vide(R, (0, y, (0.098, 0.100, 0.100, 0.103)[i]), 'rang%d' % i)
         panneau(P, papier('papier%d' % i, fich, lu, teinte), larg, haut, u, vv, 'decoupe', 0.012)
         tube(P, pbr('pli%d' % i, (0.85, 0.70, 0.45), 0.8, 0, 0.35), [(-larg / 2, 0.012, 0), (0, 0, 0), (larg / 2, 0.012, 0)], 0.0028, 24, 6)
         rangs.append(P)
@@ -570,4 +570,4 @@ def valise_action(R, n):
 
 entree('p-valise', valise, valise_action, 'La valise n\'a jamais voyagé : il y a une ville dedans.',
        'fermoirs, papier qui se déplie, cloches minuscules', 'la ville de papier se relève et s\'éclaire, des oiseaux s\'envolent', 'la malle du grenier',
-       pose=0.60, az=12, el=20, marge=1.03)
+       pose=0.60, az=14, el=24, marge=1.05)

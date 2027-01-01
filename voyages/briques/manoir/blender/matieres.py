@@ -130,8 +130,8 @@ def vitre_claire(nom='vitre_claire'):
     u = n.math('MULTIPLY', n.math('ADD', x, n.math('MULTIPLY', y, .62)), 3.1); w = n.math('MULTIPLY', n.math('SUBTRACT', x, n.math('MULTIPLY', y, .62)), 3.1)
     fu, fw = (n.math('ABSOLUTE', n.math('SUBTRACT', n.math('FRACT', q), .5)) for q in (u, w)); verre = n.rampe(n.math('MAXIMUM', fu, fw), (.462, 1), (.476, 0))
     al = n('TexWhiteNoise', 0, Vector=n('CombineXYZ', X=n.math('FLOOR', u), Y=n.math('FLOOR', w)))
-    n.p(Base_Color=(.05, .05, .045), Metallic=.7, Roughness=.55); g = n('BsdfGlossy', Color=(.9, .95, 1.), Roughness=.05, Normal=n.relief(n.bruit(L, 7., 2.), .12, .01)); t = n('BsdfTransparent', Color=n.rampe(al, (0, (.66, .80, .84)), (1, (.95, .98, .97)))); f = n.math('ADD', .035, n.math('MULTIPLY', n.math('POWER', n('LayerWeight', 1, Blend=.5), 3.), .6))
-    n.t.links.new(n('MixShader', i0=verre, i1=n.bsdf.outputs[0], i2=n('MixShader', i0=f, i1=t, i2=g)), n.sortie.inputs[0]); return n.m
+    n.p(Base_Color=(.05, .05, .045), Metallic=.7, Roughness=.55); t = n('BsdfTransparent', Color=n.rampe(al, (0, (.66, .80, .84)), (1, (.95, .98, .97))))
+    n.t.links.new(n('MixShader', i0=verre, i1=n.bsdf.outputs[0], i2=t), n.sortie.inputs[0]); return n.m
 
 def ciel(nom, chemin, force=5.):
     """Peinture du dehors : n'éclaire pas, se voit seulement."""

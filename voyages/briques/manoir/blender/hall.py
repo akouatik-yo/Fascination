@@ -11,7 +11,7 @@ VUES = dict(
     seuil=dict(pos=(0, -14.5, 1.7), az=0, el=14, champ=39), entree=dict(pos=(0, -8.2, 1.7), az=0, el=14, champ=48), pied=dict(pos=(2.9, -3.4, 1.1), az=320, el=32, champ=47),
     galerie=dict(pos=(-6.72, 1.1, 10.25), az=114, el=-16, champ=44),
     fauteuil=dict(pos=(-3.5, -5.3, .58), az=343, el=7, champ=47), ronde=dict(pos=(-3.4, 3.7, 1.25), az=312, el=8, champ=47), globe=dict(pos=(4.9, -7.2, 1.25), az=330, el=10, champ=46),
-    chat=dict(pos=(6.3, 2.4, .25), az=250, el=10, champ=47), crocodile=dict(pos=(-2.2, -4.05, 6.6), az=350, el=4, champ=46), merveilles=dict(pos=(-6.64, -1.75, 5.75), az=322, el=-2, champ=47),
+    chat=dict(pos=(6.3, 2.4, .25), az=250, el=10, champ=47), crocodile=dict(pos=(-2.2, -4.05, 6.6), az=346, el=4, champ=46), merveilles=dict(pos=(-6.64, -1.75, 5.75), az=322, el=-2, champ=47),
     volee=dict(pos=(-5.8, .8, 13.6), az=140, el=-21, champ=46), lustre=dict(pos=(5.05, -4.85, 13.95), az=315, el=6, champ=44), fenetre=dict(pos=(-4.1, -5.2, 14.1), az=254, el=5, champ=47), oeil=dict(pos=(0, -.01, 20.4), az=0, el=-88, champ=50))
 
 # l'endroit où l'on posera le pied (cercle de sable), et ce qu'en dit l'étiquette ; LIENS : d'où l'on va où, toujours aller et retour, cinq cercles au plus
@@ -433,7 +433,7 @@ class Hall:
                     elif c == 'F': s.fenetre(k, u, z + .78, .95, 2.35, .5 if n < 3 else 0)
                     elif c == 'G': s.fenetre(k, u, z + .62, 2.25, 3.25, 1., claire=(n, k) == (3, 5))
                     elif c == 'P':
-                        o = s.al() < .28; s.au_mur('cadre', k, u, z + 1.95, sujet=s.SUJETS[suj % 12], forme='ovale' if o else 'rect', largeur=.82 if o else 1.0, hauteur=1.1 if o else 1.32); suj += 1
+                        o = s.al() < .28; s.au_mur('cadre', k, u, z + 1.95, v=-.115, sujet=s.SUJETS[suj % 12], forme='ovale' if o else 'rect', largeur=.82 if o else 1.0, hauteur=1.1 if o else 1.32); suj += 1
                     if c in 'PF' and n < 4: s.au_mur('applique', k, u + (.83 if u <= 0 else -.83), z + 1.75)
     def rez(s):
         w = face
@@ -486,7 +486,7 @@ class Hall:
         w, m = face, s.merveille; z1, z2, z3 = H, 2 * H, 3 * H
         # le coin du fauteuil rouge
         s.pose('tapis', (-4.3, -3.35, .030), 20, forme='rond', largeur=3.75)
-        m('dragon-chauffe', (-4.12, -4.42, .045), -44, .60); m('herbier', (-2.98, -4.62, .012), 32, .55); m('theiere-nuage', (-3.62, -2.98, .775), -40, .85, pose=.02)
+        m('dragon-chauffe', (-4.12, -4.42, .045), -44, .60); m('herbier', (-4.52, -4.78, .045), -62, .52, pose=.03); m('theiere-nuage', (-3.62, -2.98, .775), -40, .85, pose=.02)
         # devant la porte ronde : le mur des portraits
         for u, z, suj, l, h, f in ((-1.63, 3.40, 'crapaud', .38, .50, 'rect'), (-.24, 3.28, 'taupe', .50, .68, 'ovale'), (-.33, 2.16, 'herisson', .36, .48, 'rect'), (3.17, 2.98, 'loutre', .74, .98, 'rect'), (1.56, 3.42, 'absent', .44, .58, 'rect')): s.au_mur('cadre', 7, u, z, sujet=suj, largeur=l, hauteur=h, forme=f, bord=.075)
         s.pose('tapis', w(7)(1.5, .030, -.72), 315 + 4, largeur=1.25, longueur=.72, graine=128); m('porte-manteau', w(7)(3.3, 0, -.50), 315 + 10); m('escargot-maison', w(7)(-.10, .0, -.42), 315 - 30, 1.15); m('f-soulier', w(7)(.42, .0, -.60), 315 + 35, .8, pose=.0)
@@ -497,7 +497,6 @@ class Hall:
         s.pose('tapis', (-7.72, .1, z1 + .016), 90, largeur=5.8, longueur=1.15, image='chemin-h.png', graine=2, souple=True)
         s.contre('cabinet_curiosites', 6, 1.27, z1, -.34)
         s.contre('commode', 6, -1.10, z1, taille='petite', graine=41); m('meduse', w(6)(-1.28, z1 + .88, -.42), 270 + 20, 1.05); m('cristaux', w(6)(-.90, z1 + .88, -.36), 270 - 15, 1.)
-        m('mandragore', w(6)(.02, z1 + .935, .08), 270, 1.1)
         m('cochon-dinde', (-7.98, 2.86, z1 + .48), -17, 1., vues='merveilles'); s.pose('cage_oiseaux', w(7)(-.95, z1, -.52), 300, grand=.9)
         m('f-lanterne-meduse', w(7)(.0, z1 + .935, .12), 315, 1.2); m('pots', w(6)(2.55, z1 + .79, .10), 270, .9)
         # l'escalier interrompu (E, 2e)
@@ -509,7 +508,7 @@ class Hall:
         # derrière le globe
         m('f-singe', (5.0, -4.72, .92), 200, 1.)
         # la fenêtre ogivale (SO, 3e)
-        m('longue-vue', w(5)(1.52, z3, -.78), 225 + 180 - 20, 1.25, pose=.02); s.pose('bougie', w(5)(-.72, z3 + .635, .10), 225, hauteur=.17, graine=23); s.pose('livres', w(5)(.52, z3 + .47, -.30), 215, n=3, graine=62); m('tasse-envers', w(5)(.05, z3 + .47, -.34), 225, .8, pose=.0)
+        m('longue-vue', w(5)(1.52, z3, -.78), 150, 1.25, pose=.02); s.pose('bougie', w(5)(.80, z3 + .635, .10), 225, hauteur=.17, graine=23); s.pose('livres', w(5)(.46, z3 + .47, -.30), 215, n=3, graine=62); m('tasse-envers', w(5)(.05, z3 + .47, -.34), 225, .8, pose=.0)
         s.pose('plante', w(5)(-1.55, z3 + .55, -.25), 225, grand=1.3, retombee=.55)
     def toile_araignee(s, o, ex, ey, r, n=9, tours=11):
         """Un quart de toile tendu dans un angle : o le coin, ex et ey les deux bords."""
@@ -525,6 +524,8 @@ class Hall:
     def desordre(s):
         """Un peu de désordre vivant : pelote, rubans, coussins, toiles d'araignée, sorcière au mur, cordages."""
         f = s.f; up = A(0, 0, 1); z1, z3 = H, 3 * H; rg = np.random.default_rng(5)
+        # le piédouche de la cloche (palier des merveilles)
+        f.tourne('bois_clair', A(-7.98, 2.86, z1 - .01), A((.001, 0), (.74, 0), (.76, .05), (.70, .08), (.62, .11), (.60, .19), (.66, .23), (.75, .27), (.76, .318), (.001, .318)), 64)
         # pelote et son fil, sous l'escalier
         c = A(5.15, 1.72, .125); t = np.linspace(0, 2 * PI, 25)[:-1]
         for i in range(46 if not s.lod else 5):
@@ -719,6 +720,7 @@ def lumieres(h, reg=None):
     for nom, p, az, tordu, k in h.objets:
         if nom == 'cadre': n = pol(az, 1); lampe('bougies_cadre', 'AREA', gauchir(p) - n * .55 + A(0, 0, k['hauteur'] * .5 + .35), r['cadre'] * k['hauteur'], (1., .58, .26), 'bougies', n * .62 - A(0, 0, .78), shape='RECTANGLE', size=k['largeur'] * .8, size_y=.12)
     lampe('bougies_tapis', 'POINT', (-3.9, -4.3, 2.5), 45., (1., .52, .18), 'bougies', shadow_soft_size=.3); lampe('bougies_droite', 'POINT', (4.1, -4.9, 2.6), 45., (1., .52, .18), 'bougies', shadow_soft_size=.3)
+    lampe('bougies_cloche', 'AREA', (-7.35, 1.75, H + 2.75), 11., (1., .60, .28), 'bougies', (-.55, 1.1, -1.75), shape='DISK', size=.35)   # le cochon-dinde sous sa cloche
     w = bpy.data.worlds.new('nuit'); s.world = w; w.use_nodes = True; b = w.node_tree.nodes['Background']; b.inputs[0].default_value = (.10, .32, .60, 1); b.inputs[1].default_value = r['monde']; w.lightgroup = 'nuit'
 
 def camera(vue, pano=True, fov=78., pos=None, az=None, el=None):

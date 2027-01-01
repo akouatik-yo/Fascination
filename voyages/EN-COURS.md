@@ -4,6 +4,10 @@
 
 maj : 29/12/2026 22:14 (Paris)
 
+## 00. NOUVEAU GRAND CHANTIER (01/01/2027 12:57) : LE MANOIR
+Lire `manoir/DEMANDE.md` (sa demande complète, fait foi), puis `manoir/PLAN.md` s'il existe. Étape en cours : plans de l'île et du manoir, planches concepts. Pas de 3D avant son avis.
+En parallèle : plan de la version actuelle (défilement du contenu des modules, captures d'écran par item).
+
 ## 0. EN CE MOMENT (29/12/2026 22:14) : v13 livrée, on attend ses essais. Aucun agent en marche.
 **À la reprise, lire seulement** : ce fichier, puis le scratchpad `REPRISE.md`. Le reste à la demande.
 

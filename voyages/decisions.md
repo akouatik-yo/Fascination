@@ -56,3 +56,5 @@ Heures de Paris. Décisions du 07 au 24/12/2026 : `archives/decisions-07-au-24-1
 | 29/12/2026 18:39 CET | Refuge (Nouk et Lumi) : aire de jeux (toboggan, balançoire, bascule-catapulte avec plané, plateformes à chaînes, tube), collisions à corriger, journée de 10 min et nuit de 2 min. | commanditaire |
 | 29/12/2026 21:46 CET | APK v13 demandé, avec toutes les retouches et les chantiers transversaux (profils, menus, manettes) : « voir les effets des corrections depuis la précédente version ». | commanditaire |
 | 29/12/2026 22:11 CET | APK v13 livré (code 772, commit f34f8b6). | atelier, à la demande du commanditaire |
+| 01/01/2027 12:57 CET | **Le manoir** remplace la boutique : manoir sur une île, tout en 3D, téléportation entre vues choisies, mode réalité et mode rêve. Demande complète : `manoir/DEMANDE.md`. D'abord plans et planches concepts. Récit noté pour plus tard. | commanditaire |
+| 01/01/2027 12:57 CET | Pour TOUT l'outil : vues limitées et belles, caméra lente, beauté avant cadence (24 images par seconde suffisent). Plan : captures d'écran par item, défilement à réparer. Menu de démarrage aventure / liste. | commanditaire |

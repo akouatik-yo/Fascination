@@ -15,14 +15,14 @@ maj : 28/12/2026 15:11 (Paris). Version longue d'avant le grand ménage : `git s
 
 ## 2. Règles de contenu
 - **PAYSAGE SEULEMENT** : l'application s'affiche en paysage même si l'appareil est tenu en portrait. Contrôles à **1280×800** et **844×390**. Rien de nouveau en portrait ; ne pas supprimer le code portrait existant.
-- Priorité au beau, au spectaculaire et au fluide (objectif : 30 images par seconde en dégradant le moins possible). Fascinations, elle, exige la justesse scientifique.
+- **Trois consignes du 01/01/2027, pour TOUT l'outil** : (1) déplacement par téléportation entre un nombre limité de vues, toutes belles ; (2) caméra et vue LENTES, modules compris, pour des calculs plus fins ; (3) la beauté avant la cadence : 24 à 30 images par seconde stables suffisent, jamais 60 au prix de l'image. Fascinations, elle, exige la justesse scientifique.
 - Une seule variante, celle qui réunit le meilleur ; ce qui est jugé beau doit le rester : toute retouche montre un avant/après. Ne pas réduire les textures d'Astéria ni toucher à son grand Voyage.
 - Tutoiement. Public : tous les âges ; textes clairs, courts, sans jargon. Menus, interfaces, textes, pédagogie et tutoriels : travail collectif REPORTÉ, à son signal (`REMARQUES-MENUS.md`).
 - Lieux : rien de plus précis que « le Périgord ». La roche noire et La roche blanche (Le Cristal) : aucune origine, aucune allusion.
 - Duels : créditer seulement arena.ai dans l'application ; leurs images générées sont réutilisables.
 - Poids : pas d'objectif chiffré ; on n'allège que sans perte visible.
 - Bac à sable et compositeur : briques génériques, à réutiliser partout.
-- Décor de la boutique gelé ; un module entre par les données (`boutique/scenes/notes.json`, `"ouvre"`), puis `node boutique/empaqueter.mjs`.
+- **La boutique devient un manoir en 3D** : `manoir/DEMANDE.md` fait foi, à relire avant d'y toucher. Décor de l'ancienne boutique gelé ; un module entre par les données (`boutique/scenes/notes.json`, `"ouvre"`), puis `node boutique/empaqueter.mjs`.
 - Un seul lieu, un seul zoom : un module dans un module (page posée sur une autre, doubles menus, porte et attente entre les deux) est refusé. Avant de relier deux modules, décrire en deux lignes ce que le doigt fera.
 - Œil d'une famille à table sur chaque image : aucune forme équivoque, aucun visage ou symbole par hasard. Jamais d'image générée pour une photographie scientifique : vraies photos libres.
 

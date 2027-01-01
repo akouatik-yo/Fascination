@@ -1,0 +1,47 @@
+# Le manoir — la demande du commanditaire (01/01/2027), sans rien en perdre
+
+Reçue le 01/01/2027 vers 12 h 55. Ce fichier fait foi : il ne se résume pas et ne se corrige pas ; ses précisions s'ajoutent en bas, datées. Mes interprétations vont dans `PLAN.md`, jamais ici.
+
+## 1. Le constat
+- Modules « vraiment extraordinaires » : plusieurs minutes passées à seulement observer, fasciné.
+- La boutique actuelle « n'est plus l'écrin qui peut mettre le mieux en valeur » ce travail. Très gros chantier : le nouveau réceptacle des modules. Il permettra ensuite une vraie aventure pour découvrir tout ce qui a été créé.
+- **La boutique devient un MANOIR SUR UNE ÎLE.**
+
+## 2. Le récit (À NOTER POUR PLUS TARD : « on ne s'en occupe pas pour l'instant »)
+- Ce manoir est celui du **marchand de sable**. Il y fabrique la base des rêves, et des cauchemars, qui seront ensuite faits par les vivants, **animaux compris**.
+- Ce n'est PAS une évidence au départ : on le découvre au fil de l'aventure.
+- Les personnages rencontrés, pris d'abord pour des **fantômes**, sont en fait **des gens en train de rêver**. On le découvre aussi.
+- Au fil du temps, l'aventure donne accès au **synthétiseur de rêves** : une machine fantastique, **au sous-sol**, qui crée des rêves entiers **en fusionnant nos modules**.
+- Son accès est **la grande porte aux sept clés**. Mais on doit pouvoir **voir quand même la machine et les rêves qu'elle est en train de créer, dans un immense cube transparent**.
+- Tout cela est dit pour faire comprendre ce que le lieu devra permettre.
+
+## 3. Le lieu : ce qui reste, ce qui inspire
+- **On garde** le côté cabinet de curiosités, endroits mystérieux à fouiller pour découvrir « 1001 merveilles ».
+- **Les merveilles à étiquettes** de la boutique étaient « géniales » : les remettre, TOUTES, mais **absolument animées, et faisant ce qui est écrit sur leur étiquette**.
+- **Maison hantée des parcs Disney** (chercher images et descriptions) : fait un peu peur, mais pas trop ; attraction familiale.
+- **Univers de Tim Burton**, même esprit : réalité, rêves et cauchemars s'entrelacent au point qu'on ne sait plus où l'un commence et où l'autre finit.
+- **Poudlard** : le côté magique, les escaliers qui se déplacent, les passages secrets, le plan qui se modifie, les chambres qui cachent chacune une nouvelle merveille, le grandiose, le médiéval.
+- **Deux états : mode réalité et mode rêve.** Exemples donnés : couloirs qui s'allongent, escaliers impossibles, tableaux qui changent d'aspect, l'île qui flotte dans le ciel.
+
+## 4. Tout en 3D
+- L'environnement est **complètement créé en 3D**.
+- **Reprendre les environnements déjà faits** : la **cathédrale** devient salle de spectacle, d'exposition, de célébrations ; le **laboratoire dans sa verrière** ; la **jetée avec son phare** ; etc.
+- Il faut : une **salle de jeu**, un **observatoire**, une **grande bibliothèque**, une **serre**, des **jardins**, la **chambre du joueur**, d'autres **chambres avec des modules**.
+- **Retravailler complètement la répartition des modules entre les salles** : « certains sont côte à côte de manière plutôt surprenante ».
+
+## 5. Trois consignes valables POUR TOUT L'OUTIL, base de notre manière de travailler
+1. **Déplacement par téléportation** (le mode de déplacement, pas un effet à la Star Trek) : comme dans certains jeux en réalité virtuelle, on pointe l'endroit où l'on veut aller et on s'y retrouve. Pas de déplacement libre façon jeu de tir. Chaque pièce a un **nombre limité de vues, toutes belles**.
+2. **Vue et caméra lentes**, y compris dans les modules : inutile de pouvoir tourner à toute vitesse ; des mouvements plus lents laissent le temps à des calculs plus fins.
+3. **La beauté avant la cadence** : ne pas chercher 60 images par seconde ; l'œil voit un mouvement fluide à partir de 24. Application de fascination et de contemplation : priorité à la beauté des images.
+
+## 6. Menu de démarrage (future version)
+- Choix entre le **mode aventure**, qui donne accès au manoir, et **la liste de tous les modules et expériences**, pour y accéder directement.
+
+## 7. Le plan (version actuelle, puis future)
+- **Défaut** : dans le plan, impossible de faire défiler le contenu des modules.
+- **Chaque item montré par une capture d'écran appropriée : grisée si non découverte, colorée une fois vue, encadrée une fois complète.**
+
+## 8. Ordre de travail demandé
+1. Transcrire tous les détails dans les documents, pour ne rien perdre aux compactages.
+2. « Pour commencer, juste les plans de l'île et du manoir, ainsi que des planches concepts », pour montrer comment je l'interprète.
+3. Plus que jamais : créativité, liberté, « transcender ma vision et y apporter toute ta part ». « **Sois ambitieux.** »

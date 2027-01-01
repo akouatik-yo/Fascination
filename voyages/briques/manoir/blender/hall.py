@@ -9,11 +9,19 @@ PI = np.pi; APO = 8.96; DEMI = APO * math.tan(PI / 8); BORD = 6.5; RP = BORD / m
 # les vues : position, regard (azimut depuis le nord vers l'est, hauteur), demi-champ horizontal (degrés)
 VUES = dict(
     seuil=dict(pos=(0, -14.5, 1.7), az=0, el=14, champ=39), entree=dict(pos=(0, -8.2, 1.7), az=0, el=14, champ=48), pied=dict(pos=(2.9, -3.4, 1.1), az=320, el=32, champ=47),
-    galerie=dict(pos=(-6.62, 1.0, 10.25), az=118, el=-18, champ=45),
-    fauteuil=dict(pos=(-2.9, -5.0, .55), az=335, el=6, champ=46), crocodile=dict(pos=(-4.25, -5.2, 5.75), az=20, el=12, champ=46), ronde=dict(pos=(-3.4, 3.7, 1.3), az=312, el=8, champ=47),
-    volee=dict(pos=(-4.13, -2.25, 12.1), az=100, el=-20, champ=46), merveilles=dict(pos=(-7.9, -3.0, 5.8), az=35, el=2, champ=47), brise=dict(pos=(7.0, -1.3, 10.0), az=292, el=-12, champ=46),
-    lustre=dict(pos=(2.9, 7.9, 9.95), az=203, el=-4, champ=44), oeil=dict(pos=(0, -.01, 20.4), az=0, el=-88, champ=50), charpente=dict(pos=(-4.35, -4.35, 22.5), az=45, el=-56, champ=48),
-    chat=dict(pos=(6.3, 2.4, .25), az=250, el=10, champ=47), globe=dict(pos=(4.9, -7.2, 1.25), az=330, el=10, champ=46), fenetre=dict(pos=(-4.1, -5.2, 14.1), az=262, el=6, champ=47))
+    galerie=dict(pos=(-6.72, 1.1, 10.25), az=114, el=-16, champ=44),
+    fauteuil=dict(pos=(-3.5, -5.3, .58), az=343, el=7, champ=47), ronde=dict(pos=(-3.4, 3.7, 1.25), az=312, el=8, champ=47), globe=dict(pos=(4.9, -7.2, 1.25), az=330, el=10, champ=46),
+    chat=dict(pos=(6.3, 2.4, .25), az=250, el=10, champ=47), crocodile=dict(pos=(-2.2, -4.05, 6.6), az=350, el=4, champ=46), merveilles=dict(pos=(-6.64, -1.75, 5.75), az=322, el=-2, champ=47),
+    volee=dict(pos=(-5.8, .8, 13.6), az=140, el=-21, champ=46), lustre=dict(pos=(5.05, -4.85, 13.95), az=315, el=6, champ=44), fenetre=dict(pos=(-4.1, -5.2, 14.1), az=254, el=5, champ=47), oeil=dict(pos=(0, -.01, 20.4), az=0, el=-88, champ=50))
+
+# l'endroit où l'on posera le pied (cercle de sable), et ce qu'en dit l'étiquette ; LIENS : d'où l'on va où, toujours aller et retour, cinq cercles au plus
+PLACES = dict(seuil=((0, -13.2, .02), 'Reculer sur le seuil'), entree=((0, -7.6, .02), 'Vers l’entrée'), pied=((2.9, -3.4, .02), 'Au pied du sablier'), galerie=((-6.95, 1.1, 8.42), 'Monter à la galerie'),
+              fauteuil=((-3.4, -5.1, .05), 'Le coin du fauteuil rouge'), ronde=((-3.6, 4., .02), 'Devant la porte ronde'), globe=((4.7, -7., .02), 'Derrière le globe'), chat=((6.2, 2.4, .02), 'Sous l’escalier, comme un chat'),
+              crocodile=((-3.2, -2.55, 7.1), 'Nez à nez avec le crocodile'), merveilles=((-7.2, -1.6, 4.22), 'Le palier des merveilles'), volee=((-5.8, .8, 12.1), 'Au milieu du grand escalier'), lustre=((4.9, -4.7, 12.62), 'Derrière le lustre'),
+              fenetre=((-4.6, -5.6, 12.62), 'La grande fenêtre'), oeil=((0, 0, 21.), 'Tout en haut de la charpente'))
+LIENS = [('seuil', 'entree'), ('seuil', 'globe'), ('seuil', 'fauteuil'), ('entree', 'pied'), ('entree', 'fauteuil'), ('entree', 'crocodile'), ('entree', 'chat'), ('globe', 'pied'), ('globe', 'chat'), ('pied', 'ronde'), ('pied', 'galerie'), ('pied', 'chat'), ('chat', 'ronde'),
+         ('ronde', 'fauteuil'), ('ronde', 'merveilles'), ('fauteuil', 'merveilles'), ('merveilles', 'crocodile'), ('crocodile', 'galerie'), ('crocodile', 'volee'), ('galerie', 'lustre'), ('galerie', 'fenetre'), ('volee', 'lustre'), ('volee', 'fenetre'), ('volee', 'oeil'), ('lustre', 'fenetre'), ('lustre', 'oeil'), ('fenetre', 'oeil')]
+def voisins(v): return [b if a == v else a for a, b in LIENS if v in (a, b)]
 
 def face(k, apo=APO):
     a = k * PI / 4; n = A(math.sin(a), math.cos(a), 0); r = A(math.cos(a), -math.sin(a), 0)
@@ -82,10 +90,10 @@ class Hall:
         f.bande('enduit', R, c, .0, prof, ferme=True); f.plan('enduit', R, c, (), prof); s.voussoirs(R, c, .15, .27, -.05, .12)
         f.dalle('taille', R, [(u - w / 2 - .16, z - .11), (u + w / 2 + .16, z - .11), (u + w / 2 + .16, z + .015), (u - w / 2 - .16, z + .015)], -.13, .2, .016)
         return R
-    def fenetre(s, k, u, z, w=.9, h=2.1, rayon=0.):
+    def fenetre(s, k, u, z, w=.9, h=2.1, rayon=0., claire=False):
         """Lancette à meneaux et vitres plombées ; grande : deux jumelles et une rose."""
         R = face(k); f = s.f; c = s.ouvrir(k, ogive(w, h), u, z); pr = .34
-        f.bande('taille', R, c, -.02, pr + .1, ferme=True); f.plan('vitre', R, c, (), pr); s.voussoirs(R, c, .17, .3, -.07, .12)
+        f.bande('taille', R, c, -.02, pr + .1, ferme=True); f.plan('vitre_claire' if claire and not s.lod else 'vitre', R, c, (), pr); s.voussoirs(R, c, .17, .3, -.07, .12)
         f.dalle('taille', R, [(u - w / 2 - .2, z - .14), (u + w / 2 + .2, z - .14), (u + w / 2 + .2, z + .01), (u - w / 2 - .2, z + .01)], -.17, .3, .02)
         sec = lambda l: rect(l, .11, .03); b = max(.045, w * .042)
         def barre(P, l=b):
@@ -423,7 +431,7 @@ class Hall:
                         s.niche(k, u, z + .92, .98, 1.72); w = face(k); b = s.BIBELOTS[bib % 10]; bib += 1
                         s.pose('bougie', w(u - .30, z + .94, .2), 45 * k, hauteur=.2); s.pose(b, w(u + .12, z + .94 + (.25 if b == 'plante' else 0), .2), 45 * k, grand=1.45)
                     elif c == 'F': s.fenetre(k, u, z + .78, .95, 2.35, .5 if n < 3 else 0)
-                    elif c == 'G': s.fenetre(k, u, z + .62, 2.25, 3.25, 1.)
+                    elif c == 'G': s.fenetre(k, u, z + .62, 2.25, 3.25, 1., claire=(n, k) == (3, 5))
                     elif c == 'P':
                         o = s.al() < .28; s.au_mur('cadre', k, u, z + 1.95, sujet=s.SUJETS[suj % 12], forme='ovale' if o else 'rect', largeur=.82 if o else 1.0, hauteur=1.1 if o else 1.32); suj += 1
                     if c in 'PF' and n < 4: s.au_mur('applique', k, u + (.83 if u <= 0 else -.83), z + 1.75)
@@ -448,7 +456,7 @@ class Hall:
         s.fenetre(5, 0, .9, .95, 2.4); s.au_mur('cadre', 5, 2.3, 2.3, sujet='chat', largeur=1., hauteur=1.3); s.contre('commode', 5, -2.3, taille='grande', graine=12); s.au_mur('applique', 5, 1.2, 1.9); s.contre('commode', 5, 2.3, taille='petite', graine=13)
         s.au_mur('cadre', 6, -.1, 2.35, sujet='lievre', largeur=1.05, hauteur=1.35); s.contre('commode', 6, -.1, taille='moyenne', graine=14); s.au_mur('applique', 6, -1.7, 1.9); s.niche(6, -3.0, 1., .85, 1.6); s.pose('bougie', w(6)(-3.0, 1.03, .2), 270)
         # porche
-        for d in (-1, 1): s.pose('applique', (d * 3.74, -APO - 1.03, 2.12), 180, graine=21, branches=1, grand=1.15); s.pose('applique', (d * 3.53, -APO - .82, 2.75), d * 90, graine=22, grand=1.25, branches=2)
+        for d in (-1, 1): s.pose('applique', (d * 3.74, -APO - 1.03, 2.42), 0, graine=21, branches=1, grand=1.15); s.pose('applique', (d * 3.53, -APO - .82, 2.75), d * 90, graine=22, grand=1.25, branches=2)
         w = s.COTES['ouest']; s.pose('cadre', w(1.9, 2.3, -.06), -90, sujet='chat', largeur=1.1, hauteur=1.45); s.pose('applique', w(.6, 1.95, -.06), -90); s.pose('commode', w(1.9, 0, -.42), -90, taille='petite', graine=23); s.pose('plante', w(1.9, .9, -.4), -90, grand=1.2)
         w = s.COTES['est']; s.pose('cadre', w(-1.9, 2.3, -.06), 90, sujet='blaireau', largeur=1.1, hauteur=1.45); s.pose('applique', w(-.6, 1.95, -.06), 90); s.pose('commode', w(-1.9, 0, -.42), 90, taille='petite', graine=24); s.pose('horloge', w(-1.9, .88, -.4), 90, grand=1.2)
         # premiers plans de la vue d'entrée
@@ -471,6 +479,81 @@ class Hall:
             for k in (7, 0, 6, 3):
                 if (n + k) % 2: s.pose('plante', s.rail(n, k, -.34) + face(k).n * .25 + A(0, 0, .02), 45 * k, grand=1.25, retombee=1.0)
 
+    # ------------------------------------------------------------ autour des nouvelles vues
+    def merveille(s, ident, p, az=0., grand=1., **k): s.pose('merveille', p, az, ident=ident, grand=grand, **k)
+    def etoffer(s):
+        """Ce que l'on découvre en s'approchant : meubles, merveilles, portraits. Rien n'est tiré au hasard du plan : les quatre premières vues ne bougent pas."""
+        w, m = face, s.merveille; z1, z2, z3 = H, 2 * H, 3 * H
+        # le coin du fauteuil rouge
+        s.pose('tapis', (-4.3, -3.35, .030), 20, forme='rond', largeur=3.75)
+        m('dragon-chauffe', (-4.12, -4.42, .045), -44, .60); m('herbier', (-2.98, -4.62, .012), 32, .55); m('theiere-nuage', (-3.62, -2.98, .775), -40, .85, pose=.02)
+        # devant la porte ronde : le mur des portraits
+        for u, z, suj, l, h, f in ((-1.63, 3.40, 'crapaud', .38, .50, 'rect'), (-.24, 3.28, 'taupe', .50, .68, 'ovale'), (-.33, 2.16, 'herisson', .36, .48, 'rect'), (3.17, 2.98, 'loutre', .74, .98, 'rect'), (1.56, 3.42, 'absent', .44, .58, 'rect')): s.au_mur('cadre', 7, u, z, sujet=suj, largeur=l, hauteur=h, forme=f, bord=.075)
+        s.pose('tapis', w(7)(1.5, .030, -.72), 315 + 4, largeur=1.25, longueur=.72, graine=128); m('porte-manteau', w(7)(3.3, 0, -.50), 315 + 10); m('escargot-maison', w(7)(-.10, .0, -.42), 315 - 30, 1.15); m('f-soulier', w(7)(.42, .0, -.60), 315 + 35, .8, pose=.0)
+        m('oeil-bocal', w(7)(-.50, .88, -.36), 315, .95); m('tentacule', w(7)(-3.32, 1.36, -.40), 315 - 10, .95)
+        # nez à nez avec le crocodile : quelqu'un s'est posé sur son dos
+        m('oiseau', (-3.72, -2.55, 7.03), 60, .8)
+        # le palier des merveilles (O, 1er)
+        s.pose('tapis', (-7.72, .1, z1 + .016), 90, largeur=5.8, longueur=1.15, image='chemin-h.png', graine=2, souple=True)
+        s.contre('cabinet_curiosites', 6, 1.27, z1, -.34)
+        s.contre('commode', 6, -1.10, z1, taille='petite', graine=41); m('meduse', w(6)(-1.28, z1 + .88, -.42), 270 + 20, 1.05); m('cristaux', w(6)(-.90, z1 + .88, -.36), 270 - 15, 1.)
+        m('mandragore', w(6)(.02, z1 + .935, .08), 270, 1.1)
+        m('cochon-dinde', (-7.98, 2.86, z1 + .48), -17, 1., vues='merveilles'); s.pose('cage_oiseaux', w(7)(-.95, z1, -.52), 300, grand=.9)
+        m('f-lanterne-meduse', w(7)(.0, z1 + .935, .12), 315, 1.2); m('pots', w(6)(2.55, z1 + .79, .10), 270, .9)
+        # l'escalier interrompu (E, 2e)
+        m('gargouille-innocente', (4.62, 1.07, z2 - 1.64), 128, .78); m('f-plumes-paon', w(2)(2.55, z2 + .935, .12), 90, 1.); m('orrery', w(1)(2.5, z2 + .935, .12), 45, 1.)
+        # sous la charpente : un trois-mâts a jeté l'ancre
+        s.pose('bateau', (-3.79, .0, 15.35), 78, grand=3.1, graine=51)
+        # sous l'escalier : le monde d'un chat
+        m('f-train', (4.72, 2.75, .005), 60, 1.25); m('f-toupie', (4.05, 1.18, .005), 20, .9); m('f-robot', (3.35, 2.75, .005), 105, .95); s.pose('livres', (5.35, .95, .0), 200, n=3, graine=61)
+        # derrière le globe
+        m('f-singe', (5.0, -4.72, .92), 200, 1.)
+        # la fenêtre ogivale (SO, 3e)
+        m('longue-vue', w(5)(1.52, z3, -.78), 225 + 180 - 20, 1.25, pose=.02); s.pose('bougie', w(5)(-.72, z3 + .635, .10), 225, hauteur=.17, graine=23); s.pose('livres', w(5)(.52, z3 + .47, -.30), 215, n=3, graine=62); m('tasse-envers', w(5)(.05, z3 + .47, -.34), 225, .8, pose=.0)
+        s.pose('plante', w(5)(-1.55, z3 + .55, -.25), 225, grand=1.3, retombee=.55)
+    def toile_araignee(s, o, ex, ey, r, n=9, tours=11):
+        """Un quart de toile tendu dans un angle : o le coin, ex et ey les deux bords."""
+        if s.lod: return
+        f = s.f; rg = f.alea(o); ex, ey = unit(ex), unit(ey); a = np.linspace(0, PI / 2, n); R_ = r * rg.uniform(.82, 1.08, n); D = np.cos(a)[:, None] * ex + np.sin(a)[:, None] * ey; creux = np.cross(ex, ey) * .03
+        for d, q in zip(D, R_): f.tube('soie', np.array([o, o + d * q * .5 + creux, o + d * q]), .0011, 4)
+        for i in range(1, tours + 1):
+            t = (i / (tours + .5)) ** .85; P = []
+            for j in range(n):
+                P.append(o + D[j] * R_[j] * t + creux * math.sin(PI * t))
+                if j < n - 1: q = (D[j] * R_[j] + D[j + 1] * R_[j + 1]) / 2; P.append(o + q * t * .955 + creux * math.sin(PI * t) - A(0, 0, .006 * t))
+            f.tube('soie', np.array(P), .0008, 4)
+    def desordre(s):
+        """Un peu de désordre vivant : pelote, rubans, coussins, toiles d'araignée, sorcière au mur, cordages."""
+        f = s.f; up = A(0, 0, 1); z1, z3 = H, 3 * H; rg = np.random.default_rng(5)
+        # pelote et son fil, sous l'escalier
+        c = A(5.15, 1.72, .125); t = np.linspace(0, 2 * PI, 25)[:-1]
+        for i in range(46 if not s.lod else 5):
+            n = unit(rg.normal(size=3)); x = unit(np.cross(n, (.3, .2, .9))); y = np.cross(n, x); f.tube('laine', c + .112 * (np.cos(t)[:, None] * x + np.sin(t)[:, None] * y) + n * rg.uniform(-.045, .045), .0075, 5, n, ferme=True)
+        if not s.lod: q = np.linspace(0, 1, 40); f.tube('laine', np.c_[5.15 - 1.55 * q + .16 * np.sin(q * 9), 1.72 + .55 * q + .28 * np.sin(q * 6.5), np.full(40, .010)], .006, 5)
+        # la sorcière : miroir bombé parmi les portraits, le sablier y brille
+        R = face(7); o = (.52, 3.30); r = .185; a = np.linspace(0, .62, 9); q = r * np.sin(a) / math.sin(.62); h = r * (np.cos(a) - math.cos(.62)) / math.sin(.62)
+        V, Q, loc = f._tourne(np.c_[np.maximum(q, 1e-4), h], 48 if not s.lod else 12); f.ajoute('miroir', R(o[0] + V[:, 0], o[1] + V[:, 1], -.055 - V[:, 2]), Q, None, loc)
+        t = np.linspace(0, 2 * PI, 41)[:-1]
+        for rr, e in ((r + .022, .026), (r + .062, .014)): f.tube('cadre', R(o[0] + rr * np.cos(t), o[1] + rr * np.sin(t), -.05), e, 8, R.n, ferme=True)
+        for i in range(12 if not s.lod else 0): b = i * PI / 6; f.boule('cadre', R(o[0] + (r + .062) * math.cos(b), o[1] + (r + .062) * math.sin(b), -.055), .024, 10)
+        # banc de la grande fenêtre, et ses coussins
+        R = face(5); f.dalle('bois_clair', R, A((-1.24, z3 + .42), (1.24, z3 + .42), (1.24, z3 + .47), (-1.24, z3 + .47)), -.60, .0, .012); f.dalle('planche', R, A((-1.18, z3), (1.18, z3), (1.18, z3 + .42), (-1.18, z3 + .42)), -.52, -.47, .01)
+        for u, v, l, e, mat, pen, tr in ((-.66, -.33, .25, .085, 'coussin', 0., .15), (-.98, -.10, .24, .095, 'velours_bleu', 1.15, -.16), (.99, -.12, .22, .09, 'coussin', 1.2, .2)):   # un à plat, deux appuyés à la fenêtre
+            n_ = 20 if not s.lod else 8; x = np.linspace(-1, 1, n_); X, Y = np.meshgrid(x, x, indexing='ij'); g = np.clip((1 - X ** 4) * (1 - Y ** 4), 0, 1) ** .42; P = []
+            for sg in (-1, 1): P.append(np.stack([X * l * (1 - .09 * (1 - Y ** 2)), Y * l * (1 - .09 * (1 - X ** 2)), sg * e * g], -1).reshape(-1, 3))
+            i, j = np.meshgrid(np.arange(n_ - 1), np.arange(n_ - 1), indexing='ij'); Q = np.stack([i * n_ + j, (i + 1) * n_ + j, (i + 1) * n_ + j + 1, i * n_ + j + 1], -1).reshape(-1, 4); V = np.vstack(P); Q = np.vstack([Q[:, ::-1], Q + n_ * n_])
+            X, Y = V[:, 0] * math.cos(tr) - V[:, 1] * math.sin(tr), V[:, 0] * math.sin(tr) + V[:, 1] * math.cos(tr); ca, sa = math.cos(pen), math.sin(pen); f.ajoute(mat, R(u + X, z3 + .47 + (e if not pen else l * 1.02) + Y * sa + V[:, 2] * ca, v + Y * ca - V[:, 2] * sa), Q, None, V)
+        # le ciel peint, loin derrière la vitre claire
+        if not s.lod: L, h_ = 42., 42. * 941 / 1672; zc = 14.2 - .11 * h_; s.ciel = [R(x * L / 2 + 5., zc + y * h_ / 2, 9.) for x, y in ((-1, -1), (1, -1), (1, 1), (-1, 1))]
+        # cordages du trois-mâts
+        if not s.lod:
+            for y in (-.62, .62):
+                for x in (-.16, .16): f.tube('corde', np.array([A(-3.79 + x, y, 15.40), A(-3.79 + x * .5, y, 16.6), A(-3.79, y * .9, 17.55)]), .014, 6)
+        # toiles d'araignée, dans des angles où l'on passe peu
+        R = face(7); s.toile_araignee(R(3.62, 3.95, -.10), -R.ex, -up, .62); R = face(5); s.toile_araignee(R(3.40, z3 + 3.72, -.25), -R.ex, -up, .85); R = face(6); s.toile_araignee(R(-.52 + .03, z1 + .94 + 1.10, .34), R.ex, -up, .30, 7, 7)
+        # ruban oublié sur la rambarde du palier
+        if not s.lod: q = np.linspace(0, 1, 30); P = s.rail(1, 6, -.02) + A(.07, 0, 1.085); f.balaye('ruban', np.c_[P[0] + .02 * np.sin(q * 11), P[1] + .10 * np.sin(q * 5) * q, P[2] - .95 * q ** 1.15 + .03 * np.sin(q * 3)], *rect(.045, .0025, .0005), haut=(0, 1, 0), ch=0)
+
 # ==================================================================== scène Blender
 def construire(mode='reel', lod=0, argile=False, objets=True, lumiere=True):
     import bpy
@@ -479,40 +562,106 @@ def construire(mode='reel', lod=0, argile=False, objets=True, lumiere=True):
     h = Hall(mode, lod); h.portes(); h.porche(); h.rez(); h.etages()
     for k in range(8): h.mur(k)
     for n in range(1, 6): h.galerie(n)
-    h.poteaux(); h.escaliers(); h.faisceaux(); h.sol(); h.tapis(); h.grille(); h.voute()
+    h.poteaux(); h.escaliers(); h.faisceaux(); h.sol(); h.grille(); h.voute(); h.etoffer(); h.desordre()
     M = None if lod else (matieres.argile() if argile else matieres.toutes())
     h.obs = h.f.objets(M); h.M = M
-    for o in h.obs: o.lightgroup = dict(vitre='nuit', vitrail='bougies', cire='bougies', fond_dore='sable', faisceau='nuit').get(o['mat'], '')
+    for o in h.obs: o.lightgroup = dict(vitre='nuit', vitre_claire='nuit', ciel='nuit', vitrail='bougies', cire='bougies', fond_dore='sable', faisceau='nuit').get(o['mat'], '')
     for o in h.obs:
         if o['mat'] == 'faisceau': o.visible_shadow = o.visible_diffuse = o.visible_glossy = o.visible_transmission = False
-    if objets: poser(h, lod)
+    if objets: poser(h, lod); papiers(h, lod)
     if not lod: sablier(h)
     if lumiere and not lod: lumieres(h)
     return h
 
 PORTRAITS = os.environ.get('MANOIR_PORTRAITS', '')     # dossier des portraits (<sujet>.png) ; absent : toile sombre
+DECOR = os.environ.get('MANOIR_DECOR', '')             # dossier des autres peintures du hall (nuit-mer, lettres, chemin-h, portraits de plus)
+_CAT = {}
+def peinture(nom):
+    for d in (PORTRAITS, DECOR):
+        if d and os.path.exists(os.path.join(d, nom)): return os.path.join(d, nom)
+def merveille(ident, pose=None):
+    """Une merveille de la fabrique (merveilles_*.py), figée à l'instant `pose` : plus de clés, plus de lampes, maillages calculés."""
+    import bpy, glob, importlib
+    from mathutils import Matrix
+    if not _CAT:
+        for f in sorted(glob.glob(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'merveilles_*.py'))):
+            try: _CAT.update(getattr(importlib.import_module(os.path.basename(f)[:-3]), 'MERVEILLES', {}))
+            except Exception as e: print('merveilles ignorées', f, repr(e))
+    e = _CAT[ident]; s = bpy.context.scene; n = e.get('images', 32); avant = set(bpy.data.objects); r = e['faire'](**e.get('k', {})); maj = e['action'](r, n) if e.get('action') else None
+    t = e.get('pose', 0.) if pose is None else pose; i = 1 + t * (n if e.get('boucle', 'boucle') == 'boucle' else n - 1); s.frame_set(int(i), subframe=i - int(i))
+    if maj: maj(t)
+    bpy.context.view_layer.update(); dg = bpy.context.evaluated_depsgraph_get(); R = bpy.data.objects.new('merveille-' + ident, None); s.collection.objects.link(R); inv = r.matrix_world.inverted(); mats = set(); garde = {R}
+    for o in list(r.children_recursive):
+        if o.type not in ('MESH', 'CURVE', 'FONT', 'CURVES', 'SURFACE') or o.hide_render or o.get('hors_cadre'): continue
+        v = o.evaluated_get(dg); W = inv @ v.matrix_world
+        if max(abs(x) for x in W.to_scale()) < 1e-3: continue
+        d = o.data if o.type == 'CURVES' or (o.type == 'MESH' and not o.modifiers and not o.data.shape_keys) else bpy.data.meshes.new_from_object(v, preserve_all_data_layers=True, depsgraph=dg)
+        if hasattr(d, 'vertices') and not len(d.vertices): continue
+        q = bpy.data.objects.new('m-' + o.name, d); s.collection.objects.link(q); q.parent = R; q.matrix_basis = W; garde.add(q)
+        for a in ('visible_camera', 'visible_diffuse', 'visible_glossy', 'visible_transmission', 'visible_shadow'): setattr(q, a, getattr(o, a))
+        ms = [x for x in d.materials if x]; mats |= set(ms)
+        if any(brille(x) for x in ms): q.lightgroup = 'bougies'
+    bpy.data.batch_remove(ids=set(bpy.data.objects) - avant - garde)
+    for x in mats:
+        for y in (x, x.node_tree):
+            if y and y.animation_data: y.animation_data_clear()
+    s.frame_set(1); return R
+def brille(m):
+    for x in (m.node_tree.nodes if m.node_tree else ()):
+        if x.type == 'EMISSION': return True
+        if x.type == 'BSDF_PRINCIPLED' and (x.inputs['Emission Strength'].is_linked or x.inputs['Emission Strength'].default_value > 0) and (x.inputs['Emission Color'].is_linked or max(x.inputs['Emission Color'].default_value[:3]) > 0): return True
+    return False
+
 def poser(h, lod=0):
-    """Pose les objets de la bibliothèque (objets.py) ; les semblables partagent leurs maillages."""
-    import bpy, objets as O
-    cache = {}; vus = {}; import mobilier as MB
+    """Pose les objets de la bibliothèque (objets.py, mobilier*.py, merveilles) ; les semblables partagent leurs maillages."""
+    import bpy, objets as O, mobilier as MB, mobilier2 as MB2
+    cache = {}; vus = {}
     HAUT_C = dict(petite=.86, moyenne=1.32, grande=1.86); MURAUX = ('cadre', 'applique', 'lustre', 'crocodile')
-    DESSUS = np.array([(*p[:2], p[2] + (HAUT_C[k['taille']] if nom == 'commode' else .74) * k.get('grand', 1.)) for nom, p, az, t, k in h.objets if nom in ('commode', 'gueridon')])
+    M_ = [(p, p[2] + (HAUT_C[k['taille']] if nom == 'commode' else .74) * k.get('grand', 1.)) for nom, p, az, t, k in h.objets if nom in ('commode', 'gueridon')]; DESSUS = np.array([(*p[:2], z) for p, z in M_])
     for nom, p, az, tordu, k in h.objets:
-        k = dict(k); grand = k.pop('grand', 1.); p = p.copy(); ecart = np.hypot(*(DESSUS[:, :2] - p[:2]).T) if len(DESSUS) else np.array([])
-        if nom not in MURAUX and p[2] > .5 and len(ecart) and ecart.min() < .62 and abs(DESSUS[ecart.argmin(), 2] - p[2]) < .30: p[2] = DESSUS[ecart.argmin(), 2]   # posé exactement sur le meuble
-        if 'sujet' in k:
-            im = os.path.join(PORTRAITS, k.pop('sujet') + '.png'); k['image'] = im if os.path.exists(im) else None
+        k = dict(k); grand = k.pop('grand', 1.); vues = k.pop('vues', ''); souple = k.pop('souple', False); p = p.copy(); ecart = np.hypot(*(DESSUS[:, :2] - p[:2]).T) + 9. * (np.abs(DESSUS[:, 2] - p[2]) > .30) if len(DESSUS) else np.array([]); q = None
+        if nom not in MURAUX and p[2] > .5 and len(ecart) and ecart.min() < .62:   # posé exactement sur le meuble
+            i = ecart.argmin(); p[2] = DESSUS[i, 2]
+            if p[2] > 3.: b = M_[i][0]; q = gauchir(b) + p - b
+        if 'sujet' in k: k['image'] = peinture(k.pop('sujet') + '.png')
+        elif 'image' in k: k['image'] = peinture(k['image'])
         vus[nom] = vus.get(nom, 0) + 1
         if 'graine' not in k and nom in ('applique', 'bougie', 'plante', 'livres', 'lustre'): k['graine'] = 20 + vus[nom] % (4 if nom != 'lustre' else 9)
-        cle = (nom, tuple(sorted((a, str(b)) for a, b in k.items()))); q = gauchir(p) if tordu else p; rz = -math.radians(az)
+        cle = (nom, tuple(sorted((a, str(b)) for a, b in k.items()))); q = q if q is not None else gauchir(p) if tordu else p; rz = -math.radians(az)
         try:
             if cle in cache: r = O.copier(cache[cle], tuple(q), rz, grand)
-            else: r = getattr(O if hasattr(O, nom) else MB, nom)(**k); cache[cle] = r; r.location = q; r.rotation_euler = (0, 0, rz); r.scale = (grand,) * 3
-        except Exception as e: print('objet', nom, e); continue
-        r['bibelot'] = nom
+            else: r = merveille(**k) if nom == 'merveille' else getattr(next(m for m in (O, MB, MB2) if hasattr(m, nom)), nom)(**k); cache[cle] = r; r.location = q; r.rotation_euler = (0, 0, rz); r.scale = (grand,) * 3
+        except Exception as e: print('objet', nom, k, repr(e)); continue
+        r['bibelot'] = k.get('ident', nom)
+        for o in r.children_recursive if vues else (): o['vues'] = vues
+        if souple:      # un tapis suit le plancher gauchi
+            r.location = p; bpy.context.view_layer.update()
+            for o in r.children_recursive:
+                if o.type == 'MESH': W = np.array(o.matrix_world); I_ = np.linalg.inv(W); c = np.empty(len(o.data.vertices) * 3, 'f4'); o.data.vertices.foreach_get('co', c); c = gauchir(c.reshape(-1, 3) @ W[:3, :3].T + W[:3, 3]); o.data.vertices.foreach_set('co', (c @ I_[:3, :3].T + I_[:3, 3]).astype('f4').ravel()); o.data.update()
     bpy.context.view_layer.update()
     for o in bpy.context.scene.objects:
         if o.type == 'EMPTY' and o.name.startswith('flamme'): h.flammes.append(dict(p=np.array(o.matrix_world.translation), t=float(o.get('taille', .05)) * o.matrix_world.to_scale()[2], g=o.get('groupe', 'bougies')))
+        elif o.type == 'MESH' and not o.lightgroup and not lod and o not in h.obs and any(m and brille(m) for m in o.data.materials): o.lightgroup = 'bougies'
+
+# lettres et enveloppes : (x, y, z, azimut, taille, morceau de la peinture) ; morceaux : (u0, v0, u1, v1), v vers le haut
+MORCEAUX = dict(feuille=(.27, .34, .60, .72), pli=(.035, .03, .225, .30), cachet=(.72, .36, .90, .60), timbre=(.745, .70, .99, .97))
+LETTRES = [(-3.45, -4.72, .052, 20, .20, 'feuille'), (-3.25, -4.45, .052, 75, .15, 'cachet'), (-4.95, -5.1, .050, -30, .19, 'pli'),
+           *[(*face(7)(u, z, v), a, t, m) for u, z, v, a, t, m in ((1.1, .050, -.55, 30, .17, 'timbre'), (1.5, .052, -.95, -20, .20, 'feuille'), (2.0, .052, -.62, 80, .16, 'cachet'), (2.35, .018, -1.05, 10, .17, 'pli'), (.7, .018, -1.25, 130, .2, 'feuille'))],
+           (4.35, .30, .016, 40, .18, 'timbre'), (4.6, .55, .018, 110, .2, 'feuille'), (4.25, -6.35, .018, 70, .2, 'feuille'), (4.0, -6.75, .016, 15, .17, 'pli'), (-7.4, -1.35, 4.24, 20, .2, 'feuille'), (-7.1, -.75, 4.24, 100, .17, 'cachet')]
+def papiers(h, lod=0):
+    """Courrier tombé çà et là, et le ciel peint derrière la grande fenêtre."""
+    import bpy, matieres as m
+    if lod or not peinture('lettres.png'): return
+    V, F, UV = [], [], []; n = 7
+    for x, y, z, az, t, mo in LETTRES:
+        a = math.radians(-az); u0, v0, u1, v1 = MORCEAUX[mo]; r = (v1 - v0) * 1024 / ((u1 - u0) * 1536); g = Forge.alea((x, y, t)); k = g.uniform(.2, 1.); b = len(V); i, j = np.meshgrid(np.linspace(-1, 1, n), np.linspace(-1, 1, n), indexing='ij')
+        X, Y = i * t / 2, j * t / 2 * r; Z = .004 + .10 * t * k * np.clip(i * .8 + j * .5 - .35, 0, 2) ** 2 + .003 * np.cos(i * 4 + j * 3)
+        V += gauchir(np.stack([x + X * math.cos(a) - Y * math.sin(a), y + X * math.sin(a) + Y * math.cos(a), z + Z], -1).reshape(-1, 3)).tolist(); UV += np.stack([u0 + (i + 1) / 2 * (u1 - u0), v0 + (j + 1) / 2 * (v1 - v0)], -1).reshape(-1, 2).tolist()
+        F += [(b + p * n + q, b + (p + 1) * n + q, b + (p + 1) * n + q + 1, b + p * n + q + 1) for p in range(n - 1) for q in range(n - 1)]
+    def pose(nom, V, F, UV, mat, lg=''):
+        me = bpy.data.meshes.new(nom); me.from_pydata(V, [], F); uv = me.uv_layers.new(name='uv'); uv.data.foreach_set('uv', np.array([UV[i] for f in F for i in f], 'f4').ravel()); me.polygons.foreach_set('use_smooth', [True] * len(F)); me.materials.append(mat); o = bpy.data.objects.new(nom, me); bpy.context.scene.collection.objects.link(o); o.lightgroup = lg; return o
+    p = m.image('lettres', peinture('lettres.png'), .8); p.node_tree.nodes['Principled BSDF'].inputs['Coat Weight'].default_value = 0.; pose('lettres', V, F, UV, p)
+    if peinture('nuit-mer.png'): o = pose('ciel', [tuple(v) for v in h.ciel], [(0, 1, 2, 3)], [(0, 0), (1, 0), (1, 1), (0, 1)], m.ciel('ciel', peinture('nuit-mer.png')), 'nuit'); o.visible_shadow = o.visible_diffuse = False
 
 def donnees_sablier():
     """Le sablier de l'appareil, calculé par ses propres fichiers (mr-tas.js, mr-laiton.js) : verre, sable de départ, monture."""

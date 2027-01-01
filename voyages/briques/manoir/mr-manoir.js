@@ -4,9 +4,10 @@
 (function (racine) {
   'use strict';
   const MR = racine.MR, { V3, RAD, borne, lisse, bruit1 } = MR, MANOIR = racine.MANOIR = racine.MANOIR || {};
-  /* champ horizontal (demi-angle, degrés) et regard d'arrivée de chaque vue : l'entrée embrasse presque tout le sablier, comme l'image cible */
+  /* champ horizontal (demi-angle, degrés) et regard d'arrivée des quatre premières vues (les suivantes les portent dans lieux.json : champ, arrivee) ; l'entrée embrasse presque tout le sablier, comme l'image cible */
   const CHAMPS = { entree: [48, 0, 6], galerie: [43, 0, 0], pied: [47, 0, 0], seuil: [43, 0, 1] };
   const ETIQUETTES = { entree: 'Vers l’entrée', galerie: 'Monter à la galerie', pied: 'Au pied du sablier', seuil: 'Reculer sur le seuil' };
+  const lieu = (id, S = E && E.scene) => (S && S.lieux.vues.find((v) => v.id === id)) || {}, cadre = (id) => { const l = lieu(id); return CHAMPS[id] || [l.champ || T.champ, ...(l.arrivee || [0, 0])]; };
   const ICONE = '<svg viewBox="0 0 32 32" aria-hidden="true"><path d="M8 3h16M8 29h16M10 4c0 7 5 8 5 12s-5 5-5 12M22 4c0 7-5 8-5 12s5 5 5 12" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/><path d="M12 9.5h8c-1 2.500-4 3.600-4 6.500 0-2.900-3-4-4-6.500zM11.500 27c.5-3 3-4.500 4.500-5.500 1.500 1 4 2.500 4.500 5.500z" fill="currentColor"/></svg>';
   /* ---- nuanceurs d'image ---- */
   const TON = MR.BRUIT + `vec3 ton(vec3 c){float m=max(c.r,max(c.g,c.b));if(m>.75){float k=.75+.25*(1.-exp(-(m-.75)/.45));c*=k/m;c=mix(c,vec3(k),.32*smoothstep(1.2,5.,m));}return c;}
@@ -51,13 +52,13 @@ vec3 x=mix(texture(uS,clamp(q,.001,.999)).rgb,texture(uB,vUv).rgb,k);float s=(1.
     e.decor.tailler(L, H); e.couche.tailler(Math.max(8, Math.round(L * q)), Math.max(8, Math.round(H * q)), L, H);
     cadrer();
   };
-  const cadrer = MANOIR.cadrer = () => { const e = E, a = e.w / e.hh, c = T.force ? T.force : e.vue ? e.vue.champ || (CHAMPS[e.vue.id] || [T.champ])[0] : T.champ; e.ty = Math.min(Math.tan(c * RAD) / a, .6); e.tx = e.ty * a; if (e.vue) borner();
+  const cadrer = MANOIR.cadrer = () => { const e = E, a = e.w / e.hh, c = T.force ? T.force : e.vue ? cadre(e.vue.id)[0] : T.champ; e.ty = Math.min(Math.tan(c * RAD) / a, .6); e.tx = e.ty * a; if (e.vue) borner();
   };
   MANOIR.palier = (i) => { if (E) { E.niv = borne(i, 0, PALIERS.length - 1); tailler(); } };
 
   /* ---- regard ---- */
   const dansLeRendu = (v, az, el) => { const B = MR.base(v.az + az, v.el + el); for (const [x, y] of [[-1, -1], [1, -1], [-1, 1], [1, 1], [0, 1], [0, -1], [1, 0], [-1, 0]]) { const d = V3.unite(V3.plus(V3.plus(B.f, B.d, x * E.tx * 1.01), B.h, y * E.ty * 1.01)), a = Math.atan2(V3.dot(d, v.B.d), V3.dot(d, v.B.f)), b = Math.asin(borne(V3.dot(d, v.B.h), -1, 1)); if (Math.abs(a) > 74.4 * RAD || Math.abs(b) > 41.5 * RAD) return false; } return true; };
-  const arriver = () => { const e = E, c = CHAMPS[e.vue.id] || [0, 0, 0]; cadrer(); Object.assign(e.regard, { baz: c[1] * RAD, bel: c[2] * RAD, vaz: 0, vel: 0 }); borner(); e.regard.az = e.regard.baz; e.regard.el = e.regard.bel; e.tete = [0, 0, 0]; };
+  const arriver = () => { const e = E, c = cadre(e.vue.id); cadrer(); Object.assign(e.regard, { baz: c[1] * RAD, bel: c[2] * RAD, vaz: 0, vel: 0 }); borner(); e.regard.az = e.regard.baz; e.regard.el = e.regard.bel; e.tete = [0, 0, 0]; };
   const borner = () => { const r = E.regard, v = E.vue; r.baz = borne(r.baz, -34 * RAD, 34 * RAD); r.bel = borne(r.bel, -14 * RAD, 20 * RAD); if (dansLeRendu(v, r.baz, r.bel)) return; let a = 0, b = 1; for (let i = 0; i < 9; i++) { const c = (a + b) / 2; dansLeRendu(v, r.baz, r.bel * c) ? a = c : b = c; } if (a > 0) { r.bel *= a; return; } a = 0; b = 1; for (let i = 0; i < 9; i++) { const c = (a + b) / 2; dansLeRendu(v, r.baz * c, 0) ? a = c : b = c; } r.baz *= a; r.bel = 0; };
   MANOIR.regarder = (az, el) => { if (!E) return; E.regard.baz = az * RAD; E.regard.bel = el * RAD; borner(); };
   MANOIR.tourner = (daz, del) => { if (!E) return; E.regard.baz += daz * RAD; E.regard.bel += del * RAD; borner(); };
@@ -106,9 +107,13 @@ vec3 x=mix(texture(uS,clamp(q,.001,.999)).rgb,texture(uB,vUv).rgb,k);float s=(1.
   const cercles = (C, force) => {
     const e = E, gl = MR.gl; gl.enable(gl.BLEND); gl.blendFuncSeparate(gl.ONE, gl.ONE_MINUS_SRC_COLOR, gl.ZERO, gl.ONE);
     for (const c of e.cercles) {
-      let [x, y, w] = C.ecran(c.pos); if (w <= .05) { x = x > .5 ? -.2 : 1.2; y = -.1; } const mx = 46 / e.w, my = 40 / e.hh, bas = 96 / e.hh, coin = 132 / e.w, X = borne(x, mx, 1 - mx), Y = borne(y, X < coin || X > 1 - coin ? bas : my, 1 - my); /* jamais sous les deux boutons du bas */ c.dehors = X !== x || Y !== y;
-      const D = V3.long(V3.moins(c.pos, C.o)), r0 = c.dehors ? 17 : borne(.42 / D / e.ty / 2 * e.hh, 15, 64); c.sx = X * e.w; c.sy = (1 - Y) * e.hh; const q = e.pointeur, d = q ? Math.hypot(q.x - c.sx, q.y - c.sy) : 1e9, but = c.b === document.activeElement ? 1 : 1 - lisse(r0 * 1.1, r0 * 1.1 + 110, d); c.p += (but - c.p) * .14;
-      const r = r0 * (1 + .45 * c.p), pente = c.dehors ? .8 : borne(Math.abs(c.pos[1] - C.o[1]) / D * 1.1, .34, .9); c.b.style.transform = `translate(${c.sx.toFixed(1)}px,${c.sy.toFixed(1)}px)`; c.b.style.setProperty('--r', Math.max(24, r).toFixed(0) + 'px'); c.b.classList.toggle('gauche', X > .8); c.b.classList.toggle('droite', X < .2);
+      let [x, y, w] = C.ecran(c.pos); if (w <= .05) { x = x > .5 ? -.2 : 1.2; y = -.1; } const mx = 46 / e.w, my = 40 / e.hh, bas = 96 / e.hh, coin = 132 / e.w, X = borne(x, mx, 1 - mx), Y = borne(y, X < coin || X > 1 - coin ? bas : my, 1 - my); /* jamais sous les deux boutons du bas */ c.dehors = X !== x || Y !== y; c.X = X; c.Y = Y;
+    }
+    /* hors du cadre, deux cercles ne se posent jamais au même endroit du bord : le second remonte */
+    e.cercles.forEach((c, i) => { if (c.dehors) for (let n = 0; n < 5 && e.cercles.some((d, j) => d !== c && (!d.dehors || j < i) && Math.hypot((c.X - d.X) * e.w, (c.Y - d.Y) * e.hh) < 76); n++) c.Y = Math.min(1 - 40 / e.hh, c.Y + 78 / e.hh); });
+    for (const c of e.cercles) {
+      const { X, Y } = c, D = V3.long(V3.moins(c.pos, C.o)), r0 = c.dehors ? 17 : borne(.42 / D / e.ty / 2 * e.hh, 15, 64); c.sx = X * e.w; c.sy = (1 - Y) * e.hh; const q = e.pointeur, d = q ? Math.hypot(q.x - c.sx, q.y - c.sy) : 1e9, but = c.b === document.activeElement ? 1 : 1 - lisse(r0 * 1.1, r0 * 1.1 + 110, d); c.p += (but - c.p) * .14;
+      const r = r0 * (1 + .45 * c.p), pente = c.dehors ? .8 : borne(Math.abs(c.pos[1] - C.o[1]) / D * 1.1, .34, .9); c.b.style.transform = `translate(${c.sx.toFixed(1)}px,${c.sy.toFixed(1)}px)`; c.b.style.setProperty('--r', Math.max(24, r).toFixed(0) + 'px'); c.b.classList.toggle('gauche', X > .8); c.b.classList.toggle('droite', X < .2); c.b.firstChild.style.opacity = c.dehors ? .66 : ''; /* au bord de l'image, l'étiquette reste lisible : on ne voit pas où l'on ira */
       e.vivants.cercle(C, { x: X * e.L, y: Y * e.H, r: r * e.k, a: pente, p: c.p, f: force * (c.dehors ? .75 : 1) });
     }
     gl.disable(gl.BLEND);
@@ -149,7 +154,7 @@ vec3 x=mix(texture(uS,clamp(q,.001,.999)).rgb,texture(uB,vUv).rgb,k);float s=(1.
   MANOIR.viserTout = () => { const r = E.regard; r.az = r.baz; r.el = r.bel; r.vaz = r.vel = 0; };
 
   /* ---- déplacements ---- */
-  const poserCercles = () => { const e = E; e.pts.textContent = ''; e.cercles = (e.scene.lieux.cercles || []).filter((c) => c.vers !== e.vue.id && e.scene.vues.has(c.vers)).map((c) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'mr-cercle'; b.style.transform = 'translate(-300px,-300px)'; const s = document.createElement('span'); s.textContent = c.etiquette || ETIQUETTES[c.vers] || c.vers; b.append(s); b.onclick = (x) => { x.stopPropagation(); MANOIR.aller(c.vers); }; e.pts.append(b); return { ...c, b, p: 0, sx: 0, sy: 0 }; }); };
+  const poserCercles = () => { const e = E; e.pts.textContent = ''; /* un cercle peut dire d'où il se voit (de : une vue ou plusieurs) ; sans rien, de partout */ e.cercles = (e.scene.lieux.cercles || []).filter((c) => c.vers !== e.vue.id && e.scene.vues.has(c.vers) && (!c.de || [].concat(c.de).includes(e.vue.id))).map((c) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'mr-cercle'; b.style.transform = 'translate(-300px,-300px)'; const s = document.createElement('span'); s.textContent = c.etiquette || ETIQUETTES[c.vers] || lieu(c.vers).nom || c.vers; b.append(s); b.onclick = (x) => { x.stopPropagation(); MANOIR.aller(c.vers); }; e.pts.append(b); return { ...c, b, p: 0, sx: 0, sy: 0 }; }); };
   /* au plus quatre vues en mémoire (une fait environ 60 Mo) : celle d'ici, ses voisines, et la même en rêve */
   const precharger = async () => {
     const e = E; if (!e || e.prech) return; e.prech = true;
@@ -172,7 +177,7 @@ vec3 x=mix(texture(uS,clamp(q,.001,.999)).rgb,texture(uB,vUv).rgb,k);float s=(1.
   };
   MANOIR.lampe = (oui) => { if (E) E.blampe = (oui === undefined ? E.blampe < .5 : oui) ? 1 : 0; };
   /* ce qu'on touche dans la pièce (lieux.json, touches) */
-  const toucher = (x, y) => { const e = E, C = e.C, nx = x / e.w * 2 - 1, ny = 1 - y / e.hh * 2, d = V3.unite(V3.plus(V3.plus(C.f, C.d, nx * e.tx), C.h3, ny * e.ty)); let m = null; for (const t of e.scene.lieux.touches || []) { const q = V3.moins(t.centre, C.o), k = V3.dot(q, d), l = V3.long(V3.moins(q, d.map((v) => v * k))); if (k > 0 && l < t.rayon + k * .02 && (!m || k < m.k)) m = { t, k }; } if (!m) return null; if (/^lampe/.test(m.t.id)) MANOIR.lampe(); e.hote.dispatchEvent(new CustomEvent('manoir-touche', { detail: m.t })); return m.t; };
+  const toucher = (x, y) => { const e = E, C = e.C, nx = x / e.w * 2 - 1, ny = 1 - y / e.hh * 2, d = V3.unite(V3.plus(V3.plus(C.f, C.d, nx * e.tx), C.h3, ny * e.ty)); let m = null; for (const t of (e.scene.lieux.touches || []).filter((t) => !t.de || t.de.includes(e.vue.id))) { const q = V3.moins(t.centre, C.o), k = V3.dot(q, d), l = V3.long(V3.moins(q, d.map((v) => v * k))); if (k > 0 && l < t.rayon + k * .02 && (!m || k < m.k)) m = { t, k }; } if (!m) return null; if (/^lampe/.test(m.t.id)) MANOIR.lampe(); e.hote.dispatchEvent(new CustomEvent('manoir-touche', { detail: m.t })); return m.t; };
 
   const ecouter = () => {
     const e = E, c = e.toile, sur = (q, n, f, o) => { q.addEventListener(n, f, o); e.fenetres.push(() => q.removeEventListener(n, f, o)); }; e.calme = racine.matchMedia && matchMedia('(prefers-reduced-motion:reduce)').matches; let pris = null;

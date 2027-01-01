@@ -546,7 +546,7 @@ def coiffeuse(graine=202, tabouret=True):
         nt = glace.node_tree
         b = nt.nodes['Principled BSDF']
         vec = M._coord(nt)
-        halo = M._rampe(nt, M._bruit(nt, vec, 2.2, 6, .7, 1.2), ((.40, (.05, .03, .015)), (.55, (.22, .14, .06)), (.72, (.55, .42, .22))))
+        halo = M._rampe(nt, M._bruit(nt, vec, 1.5, 4, .6, .25), ((.38, (.09, .06, .04)), (.55, (.17, .12, .07)), (.72, (.40, .29, .15))))
         halo.node.name = 'voile'
         nt.links.new(halo, b.inputs['Emission Color'])
         b.inputs['Emission Strength'].default_value = .75
@@ -823,7 +823,7 @@ def gloriette(graine=203, rayon=1.25, energie=4.0):
         pts = O._catmull([V(p) for p in pts], 30)
         tiges.append((pts, [.018, .012, .004], 2))
         tiges.append(([p + V((math.sin(i * .9) * .04, math.cos(i * .7) * .04, 0)) for i, p in enumerate(pts)], [.009, .007, .003], 2))
-        for i in range(int(dens * .76)):
+        for i in range(int(dens * .68)):
             p = pts[g.randrange(len(pts))]
             dehors = V((p.x, p.y, .25)).normalized()
             p2 = p + dehors * g.uniform(.01, .09) + V((g.uniform(-.09, .09), g.uniform(-.09, .09), g.uniform(-.10, .08)))
@@ -1011,8 +1011,7 @@ def etabli_horloger(graine=204, energie=8.0):
         O._tour(R, blond, [(.001, 0), (.034, 0), (.036, .025), (.001, .028)], 14, (x, y, H + h + .012))
     # le filet de sable doré qui tombe de la roue et s'amasse au sol
     sable = M.emissif('filet_sable', (1.0, .50, .04), .7, base=(.7, .4, .05))
-    O._tour(R, sable, [(.085, 0), (.045, .02), (.012, .045), (.001, .048)], 20, (.40, -.39, 0))
-    _cailloux(R, sable, [(.40 + g.gauss(0, .045), -.39 + g.gauss(0, .045), .006 + .5 * max(0, .04 - abs(g.gauss(0, .03))), .004) for _ in range(60)])
+    _cailloux(R, sable, [(.40 + a, -.39 + b_, .004 + max(0, .035 - math.hypot(a, b_) * .7) * g.random(), .0035) for a, b_ in [(g.gauss(0, .032), g.gauss(0, .032)) for _ in range(130)]])
     _cailloux(R, sable, [(.40 + g.gauss(0, .005), -.39 + g.gauss(0, .005), .05 + g.random() * (H - .14), g.uniform(.0018, .0042)) for i in range(120)])
     _rouage(R, ord_, (.40, -.33, H - .05), .045, 10, .012, (0, 0, 0))
     # le tabouret haut, un peu tiré

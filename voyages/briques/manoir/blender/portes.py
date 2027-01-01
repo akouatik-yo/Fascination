@@ -29,8 +29,8 @@ import objets_matieres as M
 TAU = math.tau
 HAUTEUR_VUE, CENTRE_Z = 3.45, 1.37          # cadre commun à toutes les portes (3 x 4)
 DISTANCE, OEIL = 7.5, CENTRE_Z + 0.55       # place de la caméra de l'écran de chargement
-TRAVAIL = os.environ.get('PORTES_TRAVAIL', '/tmp/claude-0/s/515063359715/scratchpad/manoir/G/r')
-IMAGES = os.environ.get('PORTES_IMAGES', '/tmp/claude-0/s/515063359715/scratchpad/manoir/G/images')
+TRAVAIL = os.environ.get('PORTES_TRAVAIL', os.path.join(os.path.dirname(os.path.abspath(__file__)), '_travail'))
+IMAGES = os.environ.get('PORTES_IMAGES', os.path.join(os.path.dirname(os.path.abspath(__file__)), '_images'))
 
 
 # ---------------------------------------------------------------- matières

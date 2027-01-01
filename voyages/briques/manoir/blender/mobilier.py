@@ -39,7 +39,7 @@ def _tissu(nom, c):
     return m
 
 
-IMAGES = os.environ.get('MANOIR_IMAGES', '/tmp/claude-0/s/515063359715/scratchpad/manoir/C/images')
+IMAGES = os.environ.get('MANOIR_IMAGES', os.path.join(os.path.dirname(os.path.abspath(__file__)), '_images'))
 
 
 def _image_defaut(image, nom):
@@ -291,7 +291,7 @@ def _ch_pierre(nom, k=1.0):
     m, nt, b = M._nouvelle(nom)
     vec = M._coord(nt)
     f = M._bruit(nt, vec, 2.3, 8, 0.68, 0.6)
-    base = M._rampe(nt, f, ((0.32, (.155 * k, .112 * k, .092 * k)), (0.50, (.30 * k, .235 * k, .19 * k)), (0.70, (.43 * k, .35 * k, .28 * k))))
+    base = M._rampe(nt, f, ((0.32, (.120 * k, .086 * k, .078 * k)), (0.50, (.240 * k, .180 * k, .155 * k)), (0.70, (.37 * k, .29 * k, .245 * k))))
     a = M._n(nt, 'ShaderNodeAttribute', attribute_name='col')
     m1 = M._n(nt, 'ShaderNodeVectorMath', operation='MULTIPLY')
     nt.links.new(base, m1.inputs[0])
@@ -319,8 +319,8 @@ def _ch_col(x, z, k=1.0):
 
 def _ch_plume(v, f, col, g, bx, bz, ang, long, larg, ep=0.035, lever=0.05, courbe=0.0, k=1.0, dd=0.0, fond=0.04, n=8):
     """Plume de pierre posée sur la façade : de la base (bx, bz) vers l'angle `ang` (plan XZ), nervure et barbes."""
-    prof = ((0, .55), (.24, .93), (.54, 1.0), (.79, .87), (.92, .64), (1.0, .24))
-    sec = ((-1, None, .74), (-.74, .70, .94), (0, 1.0, 1.20), (.74, .70, .94), (1, None, .74))
+    prof = ((0, .55), (.24, .93), (.52, 1.0), (.75, .84), (.90, .52), (1.0, .08))
+    sec = ((-1, None, .50), (-.62, .78, .74), (0, .52, 1.34), (.62, .78, .74), (1, None, .50))
     larg *= 1.14
     base = len(v)
     px, pz, a = bx, bz, ang
@@ -1916,9 +1916,9 @@ def _patte_lion(R, mat, pos, dirx, diry):
         a = math.atan2(d.y, d.x) + i * .38
         o = p + V((math.cos(a) * .085, math.sin(a) * .085, .030))
         O._sphere(R, mat, .030 if abs(i) < 2 else .025, o, 8, 5, (1, 1, .95))
-    O._sphere(R, mat, .075, p + d * .035 + V((0, 0, .055)), 14, 10, (1, 1, .65))
+    O._sphere(R, mat, .075, p + d * .035 + V((0, 0, .055)), 12, 7, (1, 1, .65))
     m = p + d * .045 + V((0, 0, .255))
-    O._sphere(R, mat, .052, m, 14, 10, (1, 1, 1.1))
+    O._sphere(R, mat, .052, m, 12, 7, (1, 1, 1.1))
     lat = V((-d.y, d.x, 0))
     for i in range(12):
         a = TAU * i / 12
@@ -1972,6 +1972,16 @@ def _mousse(R, g, coque, L, P):
         M._set(b, Base_Color=(.82, .83, .86, 1), Roughness=.16, Coat_Weight=.6, Subsurface_Weight=.35, Subsurface_Scale=.012,
                Emission_Color=(.80, .85, .95, 1), Emission_Strength=.025)
     eau_ = _irise()
+    voile, nt, b = M._nouvelle('o_mousse_voile')      # bulle laiteuse : claire au bord, on voit à travers au milieu
+    if nt is not None:
+        M._set(b, Base_Color=(.92, .93, .97, 1), Roughness=.06, Coat_Weight=1.0, Emission_Color=(.82, .88, 1.0, 1), Emission_Strength=.07)
+        lw = M._n(nt, 'ShaderNodeLayerWeight')
+        lw.inputs['Blend'].default_value = .45
+        k = M._n(nt, 'ShaderNodeMapRange')
+        k.inputs['To Min'].default_value = .30
+        k.inputs['To Max'].default_value = 1.0
+        nt.links.new(lw.outputs['Facing'], k.inputs['Value'])
+        nt.links.new(k.outputs['Result'], b.inputs['Alpha'])
     protos = {}
 
     def bulle(mat, r, pos, sub):
@@ -1991,7 +2001,7 @@ def _mousse(R, g, coque, L, P):
         o.scale = (r, r, r)
         return o
     # les monts : quelques tas de hauteurs très inégales
-    monts = ((-.42, -.02, .22, .30), (-.12, .08, .13, .24), (.22, -.05, .19, .26), (.50, .04, .08, .20), (-.62, .03, .09, .16), (.05, -.16, .07, .18))
+    monts = ((-.42, -.02, .36, .28), (-.12, .08, .20, .22), (.22, -.05, .30, .24), (.50, .04, .13, .18), (-.62, .03, .14, .16), (.05, -.16, .10, .18))
 
     def haut(x, y):
         h = .02
@@ -2004,14 +2014,14 @@ def _mousse(R, g, coque, L, P):
         x, y = math.cos(t) * L / 2 * .91 * v, math.sin(t) * P / 2 * .91 * v
         zb = coque(u, 10 / 14)[2]
         return V((x, y, .66 + haut(x, y) * .75 * (1 - v ** 4) + (zb - .68) * v ** 6))
-    _grille(R, ecume, dessus, 56, 12, 'mousse', 75)
-    for i in range(560):
+    _grille(R, ecume, dessus, 64, 18, 'mousse', 75)
+    for i in range(420):
         u, v = g.random(), g.random() ** .55 * .99
         p = dessus(u, v)
         gros = i < 150
-        r = g.uniform(.036, .066) * (1 - .45 * v) if gros else .011 + .026 * g.random() ** 1.8
+        r = g.uniform(.045, .085) * (1 - .45 * v) if gros else .011 + .026 * g.random() ** 1.8
         dz = g.uniform(-.4, .35) * r if gros else g.uniform(.1, 1.1) * r + .012
-        bulle(eau_ if (not gros and i % 9 == 0) else ecume, r, p + V((g.uniform(-.02, .02), g.uniform(-.02, .02), dz)), 2 if r > .045 else 1)
+        bulle(eau_ if (not gros and i % 9 == 0) else voile, r, p + V((g.uniform(-.02, .02), g.uniform(-.02, .02), dz)), 2 if r > .068 else 1)
     # les coulées : grappes qui s'amincissent en descendant
     for u0, large, bas, n in ((.70, .060, 3.4, 150), (.805, .030, 4.8, 60), (.615, .026, 5.4, 45)):
         for i in range(n):
@@ -2026,11 +2036,11 @@ def _mousse(R, g, coque, L, P):
             p += d * r * .35
             if k > 8.2:
                 p.z += r * .7
-            bulle(ecume, r, p, 2 if r > .036 else 1)
+            bulle(voile if i % 3 else ecume, r * 1.15, p, 2 if r > .040 else 1)
     for x, y, z, r in ((-.52, -.20, 1.16, .105), (.30, -.34, 1.30, .065), (.62, .02, 1.05, .055), (-.20, -.30, 1.40, .040),
                        (-.72, -.22, 1.48, .032), (.80, -.28, 1.38, .085), (.05, -.10, 1.12, .030), (-.38, -.10, 1.02, .045),
                        (.46, -.22, 1.02, .028), (.70, -.15, 1.62, .026)):
-        bulle(eau_, r, V((x, y, z)), 3).visible_shadow = False
+        bulle(eau_, r, V((x, y, z)), 3 if r > .06 else 2).visible_shadow = False
 
 
 def baignoire(graine=119, orgue=True, mousse=True):
@@ -2055,7 +2065,7 @@ def baignoire(graine=119, orgue=True, mousse=True):
         leve = .17 * max(0, c) ** 3 + .06 * max(0, -c) ** 3
         z += leve * max(0, (z - .45) / .35)
         return (cx * L / 2 * r, sy * P / 2 * r, z)
-    _grille(R, cu, coque, 80, 28, 'cuve', 60)
+    _grille(R, cu, coque, 64, 28, 'cuve', 60)
     for sx in (-1, 1):
         for sy in (-1, 1):
             _patte_lion(R, vieux, (sx * L * .31, sy * P * .33), sx * .55, sy)

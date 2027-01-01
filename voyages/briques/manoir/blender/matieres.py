@@ -124,6 +124,19 @@ def vitre_nuit(nom='vitre_nuit', force=2.2):
     n.p(Base_Color=(.01, .012, .014), Metallic=0., Roughness=n.math('ADD', .10, n.math('MULTIPLY', al, .25)), Emission_Color=c, Emission_Strength=f)
     return n.m
 
+def vitre_claire(nom='vitre_claire'):
+    """La même résille de plomb, mais l'on voit au travers : la nuit peinte est dehors."""
+    n = N(nom); L = n.attr('loc', 1); x = n('SeparateXYZ', 0, Vector=L); y = n('SeparateXYZ', 1, Vector=L)
+    u = n.math('MULTIPLY', n.math('ADD', x, n.math('MULTIPLY', y, .62)), 3.1); w = n.math('MULTIPLY', n.math('SUBTRACT', x, n.math('MULTIPLY', y, .62)), 3.1)
+    fu, fw = (n.math('ABSOLUTE', n.math('SUBTRACT', n.math('FRACT', q), .5)) for q in (u, w)); verre = n.rampe(n.math('MAXIMUM', fu, fw), (.462, 1), (.476, 0))
+    al = n('TexWhiteNoise', 0, Vector=n('CombineXYZ', X=n.math('FLOOR', u), Y=n.math('FLOOR', w)))
+    n.p(Base_Color=(.05, .05, .045), Metallic=.7, Roughness=.55); g = n('BsdfGlossy', Color=(.9, .95, 1.), Roughness=.05, Normal=n.relief(n.bruit(L, 7., 2.), .12, .01)); t = n('BsdfTransparent', Color=n.rampe(al, (0, (.66, .80, .84)), (1, (.95, .98, .97)))); f = n.math('ADD', .035, n.math('MULTIPLY', n.math('POWER', n('LayerWeight', 1, Blend=.5), 3.), .6))
+    n.t.links.new(n('MixShader', i0=verre, i1=n.bsdf.outputs[0], i2=n('MixShader', i0=f, i1=t, i2=g)), n.sortie.inputs[0]); return n.m
+
+def ciel(nom, chemin, force=5.):
+    """Peinture du dehors : n'éclaire pas, se voit seulement."""
+    n = N(nom); im = bpy.data.images.load(chemin, check_existing=True); t = n('TexImage', _image=im, _extension='EXTEND', Vector=n('TexCoord', 2)); n.t.links.new(n('Emission', Color=t, Strength=force), n.sortie.inputs[0]); return n.m
+
 def vitrail(nom='vitrail', force=.8):
     """Vitrail rond : chaque verre a sa couleur (attribut teinte)."""
     n = N(nom); L = n.attr('loc', 1); c = n.rampe(n.attr('teinte'), (0, (.80, .25, .02)), (.34, (.95, .48, .08)), (.36, (.03, .26, .38)), (.50, (.05, .36, .30)), (.52, (1., .55, .12)), (1, (.78, .18, .025)))
@@ -155,6 +168,8 @@ def toutes():
              ocre=peinte('ocre', (.36, .17, .035)), vitre=vitre_nuit(), vitrail=vitrail(), toile=toile(), cire=cire(), braise=lueur('braise', (1., .50, .10), 5.),
              feuille=simple('feuille', (.045, .11, .028), .45), velours=simple('velours', (.20, .008, .014), .8, Sheen_Weight=1., Sheen_Tint=(.9, .2, .2)), corde=simple('corde', (.35, .24, .12), .9))
     M['tapis'] = tapis(); M['faisceau'] = faisceau(); M['puits'] = simple('puits', (.02, .015, .01), .8); M['fond_dore'] = lueur('fond_dore', (1., .38, .05), 5.)
+    M['vitre_claire'] = vitre_claire(); M['miroir'] = simple('miroir', (.92, .90, .84), .035, Metallic=1.); M['soie'] = simple('soie', (.60, .64, .68), .5); M['laine'] = simple('laine', (.42, .030, .028), .95, Sheen_Weight=.6)
+    M['coussin'] = simple('coussin', (.17, .010, .012), .85, Sheen_Weight=.15, Sheen_Tint=(.8, .2, .15)); M['velours_bleu'] = simple('velours_bleu', (.018, .060, .13), .8, Sheen_Weight=.25, Sheen_Tint=(.3, .6, .9)); M['ruban'] = simple('ruban', (.38, .018, .030), .38, Sheen_Weight=.5)
     M['cadre'] = laiton('cadre', (.62, .34, .095), (.12, .05, .018), rug=.36)
     return M
 

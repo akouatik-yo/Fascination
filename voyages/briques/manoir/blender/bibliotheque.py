@@ -29,7 +29,7 @@ CARTES = {(0, 3): ('tortue', 3.0, 2.0), (0, 4): ('encre', 3.1, 2.07), (0, 8): ('
           (1, 4): ('serpent', 2.6, 1.73), (1, 8): ('horloges', 2.7, 1.8), (1, 9): ('foret', 2.1, 2.1), (1, 11): ('labyrinthe', 1.72, 2.58), (1, 12): ('abysses', 2.85, 1.9), (1, 13): ('iles', 2.85, 1.9), (2, 7): ('chat', 1.5, 2.25), (2, 14): ('nuages', 1.95, 1.3)}
 VOILES = [('ville', 209., 8.02, 1.85, 2.78), ('serpent', 329., 8.02, 2.7, 1.8), ('dormeurs', 101., 8.02, 2.7, 1.8)]
 NEUVES = ('kraken', 'iles', 'vents', 'encre', 'labyrinthe', 'foret', 'abysses')       # déjà patinées ; les autres le sont par la matière
-REVES = ('iles', 'serpent', 'kraken', 'tortue', 'dormeurs')        # cartes qui ont une variante de rêve : carte-<nom>-reve.png
+REVES = ('iles', 'abysses', 'kraken', 'labyrinthe', 'dormeurs')        # cartes qui peuvent avoir une variante de rêve : carte-<nom>-reve.png
 MODULES = ('phare eau abysses artifice sable murmuration refuge fourmiliere lucioles ruche arachnofolies feu lave cymatique iles sirop cherche herbier graveur kaleidoscope resonance lumiere sillage lutherie '
            'aquareve lois paillasse blob ferrofluide cristal chaos auberge bulles fracas badaboum patatras maladroits grenier rouages asteria nimbus egide mycelium - - - - -').split()
 

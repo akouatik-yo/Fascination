@@ -21,9 +21,11 @@ float front(vec2 f){vec2 p=(f-uCs)/uRes.y;return clamp(length(p*vec2(.62,.8))*.6
 `;
   const FS_GARDER = (f) => MR.BRUIT + (f ? FRONT : '') + `in vec2 vA,vG;in float vK,vN;uniform sampler2D uPano,uParts,uLoin,uPres,uDevant;uniform float uBalai;layout(location=0)out vec4 o0;layout(location=1)out vec4 o1;
 ${f ? 'in vec2 vA2,vG2;in float vK2;uniform sampler2D uPano2,uParts2,uLoin2,uPres2,uDevant2;' : ''}
-/* où lire ? on part du relief le plus proche des environs et on corrige trois fois ; au ras d'un bord qui découvre, les deux dernières réponses diffèrent : la plus proche des deux montre le fond juste à côté du bord */
+/* où lire ? on part du relief le plus proche des environs et on corrige trois fois ; au ras d'un bord qui découvre, les deux dernières réponses diffèrent */
 vec2 lire(sampler2D L,sampler2D M,vec2 u,vec2 g,float k,out float w){if(dot(g,g)<1e-9){w=texture(L,u).r;return u;}
-float a=texture(M,u).r;a=texture(L,u+g*a).r;a*=1.+a*k;float b=texture(L,u+g*a).r;b*=1.+b*k;float c=texture(L,u+g*b).r;c*=1.+c*k;w=min(b,c);return u+g*max(b,c);}
+float a=texture(M,u).r;a=texture(L,u+g*a).r;a*=1.+a*k;float b=texture(L,u+g*a).r;b*=1.+b*k;float c=texture(L,u+g*b).r;c*=1.+c*k;w=min(b,c);float h=max(b,c);vec2 q=u+g*w,p=u+g*h;if(h-w<.04*h||dot(p-q,p-q)<1e-7)return p;
+/* découvert : le vrai point (q) est caché derrière le bord, p est déjà du fond. On cherche le bord entre les deux et on prolonge le fond en miroir : aucune couture */
+float m=(w+h)*.5;vec2 s=p,f=q;for(int i=0;i<4;i++){vec2 e=(s+f)*.5;if(texture(L,e).r<m)s=e;else f=e;}vec2 r=s+(s-q);return texture(L,r).r<m?r:s;}
 float masque(vec2 m){return uBalai>0.&&ha(floor(gl_FragCoord.xy/2.)+1.)<uBalai?m.g:m.r;}
 void main(){float w;vec2 u;${f ? `vec2 gr=floor(gl_FragCoord.xy/2.);float e=front(gl_FragCoord.xy),k=uFo*1.36-.08;if(e>=k){u=lire(uLoin2,uPres2,vA2,vG2,vK2,w);/* la scène qui s'en va monte en grains */float f=clamp((k-e+.20)*5.,0.,1.);u+=f*f*vec2(.02*(ha(gr+8.)-.5),-uMonte*.0478*ha(gr+3.));
 u=clamp(u,.0008,.9992);o0=vec4(textureLod(uPano2,u,0.).rgb,masque(textureLod(uDevant2,u,0.).rg));o1=vec4(textureLod(uParts2,u,0.).rgb,clamp(vN/max(w,.01)/40.,0.,1.));return;}` : ''}
@@ -31,10 +33,11 @@ u=lire(uLoin,uPres,vA,vG,vK,w);vec2 b=smoothstep(vec2(0.),vec2(.004),u)*smoothst
 o0=vec4(textureLod(uPano,u,0.).rgb*(.25+.75*b.x*b.y),masque(textureLod(uDevant,u,0.).rg));o1=vec4(textureLod(uParts,u,0.).rgb,clamp(vN/max(w,.01)/40.,0.,1.));}`;
   /* la lumière vivante ; fond : pour le verre, avec la distance */
   const VS_ECLAIRER = PANO + GRILLE + `uniform mat3 uBase;out vec2 vA;void main(){vec2 p=grille();vA=pano(rayon(p),uBase);gl_Position=vec4(p*2.-1.,0.,1.);}`;
-  const FS_ECLAIRER = (fond) => MR.BRUIT + FRONT + `in vec2 vA;uniform sampler2D uA,uB,uZones;uniform vec4 uFlammes;uniform vec3 uMods;uniform float uModule,uGrain;uniform vec2 uDec;out vec4 o;
-void main(){${fond ? 'vec2 f=(gl_FragCoord.xy-uDec)/uRes;vec4 a=texture(uA,f),p=texture(uB,f);' : 'ivec2 i=ivec2(gl_FragCoord.xy);vec4 a=texelFetch(uA,i,0),p=texelFetch(uB,i,0);'}vec3 x=a.rgb;
+  const FS_ECLAIRER = (fond) => MR.BRUIT + FRONT + `in vec2 vA;uniform sampler2D uA,uB,uZones;uniform vec4 uFlammes;uniform vec3 uMods;uniform float uModule,uGrain;uniform vec2 uDec,uPetit;out vec4 o;
+void main(){${fond ? 'vec2 f=(gl_FragCoord.xy-uDec)/uPetit;vec4 a=texture(uA,f),p=texture(uB,f);f*=uRes;' : 'vec2 f=gl_FragCoord.xy;ivec2 i=ivec2(f);vec4 a=texelFetch(uA,i,0),p=texelFetch(uB,i,0);'}vec3 x=a.rgb;
 if(uModule>.5){float z=dot(texture(uZones,vA),uFlammes)+1.;/* les bougies font presque toute la lumière chaude : chacune sa zone */x*=p.r*uMods.r*z+p.g*uMods.g+p.b*uMods.b+max(1.-p.r-p.g-p.b,0.);}
-${fond ? '/* ce qui passe devant le sablier sera reposé à pleine définition par-dessus : ici, il ne doit ni trouer le verre ni s\'y refléter de près */o=vec4(x,a.a>.5?40.:p.a*40.);' : `if(uFo>=0.&&uFo<1.){vec2 gr=floor(gl_FragCoord.xy/2.);float e=front(gl_FragCoord.xy),k=uFo*1.36-.08,d=abs(k-e),n=ha(gr+floor(uT*14.)),c=smoothstep(.070,0.,d);x+=vec3(1.,.57,.17)*(c*c*.40+c*c*step(.72,n)*1.9)*smoothstep(0.,.06,uFo)*smoothstep(1.,.9,uFo);}
+/* le front de grains, entre les deux scènes */if(uFo>=0.&&uFo<1.){vec2 gr=floor(f/2.);float e=front(f),k=uFo*1.36-.08,d=abs(k-e),n=ha(gr+floor(uT*14.)),c=smoothstep(.070,0.,d);x+=vec3(1.,.57,.17)*(c*c*.40+c*c*step(.72,n)*1.9)*smoothstep(0.,.06,uFo)*smoothstep(1.,.9,uFo);}
+${fond ? '/* ce qui passe devant le sablier sera reposé à pleine définition par-dessus : ici, il ne doit ni trouer le verre ni s\'y refléter de près */o=vec4(x,a.a>.5?40.:p.a*40.);' : `
 /* toile mince (six et cinq chiffres binaires) : un grain d'un demi-pas évite les marches */x*=1.+(ha(gl_FragCoord.xy+.5)-.5)*uGrain*vec3(1./64.,1./64.,1./32.);o=vec4(x,1.);`}}`;
   /* un filet de sable qui court au sol */
   const VS_RUISSEAU = `uniform mat4 uVP;uniform vec3 uO,uF;out vec3 vP;out float vD;void main(){int k=gl_VertexID;vec2 c=vec2((k&1)==1?1.:0.,(k&2)==2?1.:0.);vP=vec3(mix(-2.3,0.,c.x),.004,mix(3.2,8.6,c.y));vD=dot(vP-uO,uF);gl_Position=uVP*vec4(vP,1.);}`;
@@ -98,7 +101,7 @@ o=vec4(vec3(.95,.58,.17)*(.35+1.2*dot(x,vec3(.4))+.55*g*g)*f*.9+vec3(1.,.75,.35)
     lumiere(P, C, v, o) { return this.regard(P, C).m3('uBase', v.b3).v('uFlammes', o.flammes).v('uMods', o.mods).f('uModule', o.module ? 1 : 0).tex('uA', 0, this.T.ts[0]).tex('uB', 1, this.T.ts[1]).tex('uZones', 2, v.zones); }
     eclairer(C, v, o) { this.fondu(this.lumiere(this.pEclairer.utiliser(), C, v, o), C, o).f('uJit', 0, 0).f('uGrain', o.grain ? 1 : 0); this.grille(); }
     /* la même chose, en petit et décalée d'une fraction de point (C : contexte de la petite image) ; alpha = distance */
-    fond(C, v, o) { this.lumiere(this.pFond.utiliser(), C, v, o).f('uJit', 2 * C.jx / C.l, 2 * C.jy / C.h).f('uDec', C.jx, C.jy).f('uRes', C.l, C.h); this.grille(); }
+    fond(C, v, o) { this.fondu(this.lumiere(this.pFond.utiliser(), C, v, o), C, o).f('uJit', 2 * C.jx / C.l, 2 * C.jy / C.h).f('uDec', C.jx, C.jy).f('uPetit', C.l, C.h); this.grille(); }
     /* mélange (UN, UN − ALPHA) déjà posé */
     ruisseau(C, force) { const gl = MR.gl; this.pRuisseau.utiliser().m4('uVP', C.VP).v('uO', C.o).v('uF', C.f).f('uT', C.t % 600).f('uForce', force).tex('uA', 0, this.T.ts[0]).tex('uB', 1, this.T.ts[1]); gl.bindVertexArray(MR.vide); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); }
   };

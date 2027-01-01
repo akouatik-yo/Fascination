@@ -297,7 +297,7 @@ def cheminee_chouette(graine=101, energie=60.0):
                 _plume(R, pr, base, (d[0] + s * .12, d[1]), long * (1 + g.uniform(-.1, .1)), larg, .055)
         O._sphere(R, pr, .30, (cx, -.43, zy), 36, 18, (1, .55, 1))
         # paupière close : gros bombé, bord épais, cils en éventail
-        O._sphere(R, pr, .225, (cx, -.54, zy + .01), 32, 16, (1.05, .52, .92), 'paupiere')
+        O._sphere(R, pr, .25, (cx, -.54, zy), 32, 16, (1.05, .55, .88), 'paupiere')
         bord = [V((cx + math.cos(a) * .235, -.60 - .06 * math.sin(-a), zy + .02 + math.sin(a) * .11))
                 for a in [PI + PI * i / 14 for i in range(15)]]
         O._tube(R, ombre, bord, [.022, .042, .022], 22, 10, 'cil')
@@ -308,6 +308,14 @@ def cheminee_chouette(graine=101, energie=60.0):
             p = bord[i]
             O._tube(R, ombre, [p, p + V((s * .02 + (p.x - cx) * .14, -.012, -.06)), p + V((s * .045 + (p.x - cx) * .3, -.004, -.095))],
                     [.017, .004], 8, 6, 'cil')
+        # sourcils : bourrelet de plumes qui part du bec et s'envole vers les tempes
+        arc_ = [V((s * .06, -.62, zy + .10)), V((s * .30, -.70, zy + .31)), V((s * .66, -.69, zy + .36)), V((s * .98, -.60, zy + .50)),
+                V((s * 1.28, -.50, zy + .74))]
+        O._tube(R, pr, arc_, [.05, .085, .075, .05, .01], 30, 12, 'sourcil', aplati=.8)
+        pts_ = O._catmull(arc_, 12)
+        for i in range(1, 11):
+            p_, d_ = pts_[i], (pts_[i + 1] - pts_[i - 1]).normalized()
+            _plume(R, pr, (p_.x, p_.y + .02, p_.z + .02), (d_.x + s * .1, d_.z + .45), .24 + .012 * i, .10, .055)
         # aigrettes dressées vers l'extérieur
         for i in range(11):
             u = i / 10

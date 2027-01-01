@@ -26,6 +26,8 @@ import objets as O
 import objets_matieres as M
 
 TAU = math.tau
+HAUTEUR_VUE, CENTRE_Z = 3.45, 1.37          # cadre commun à toutes les portes (3 x 4)
+DISTANCE, OEIL = 7.5, CENTRE_Z + 0.55       # place de la caméra de l'écran de chargement
 TRAVAIL = os.environ.get('PORTES_TRAVAIL', '/tmp/claude-0/s/515063359715/scratchpad/manoir/G/r')
 IMAGES = os.environ.get('PORTES_IMAGES', '/tmp/claude-0/s/515063359715/scratchpad/manoir/G/images')
 
@@ -214,6 +216,29 @@ def lumiere(nom, couleur, force, tex=None, boite=None):
 
 
 # ---------------------------------------------------------------- formes
+
+def clarte(nom, couleur, force, z0, largeur):
+    """Le fond lumineux : cœur presque blanc, couleur franche vers les bords, avec des volutes."""
+    m, nt, b = M._nouvelle('p_lum_' + nom)
+    nt.nodes.remove(b)
+    em = M._n(nt, 'ShaderNodeEmission', name='em')
+    tc = M._n(nt, 'ShaderNodeTexCoord')
+    mp = M._n(nt, 'ShaderNodeMapping')
+    mp.inputs['Location'].default_value = (0, 0, -z0 * 0.62 / largeur)
+    mp.inputs['Scale'].default_value = (1 / largeur, 0, 0.62 / largeur)
+    nt.links.new(tc.outputs['Object'], mp.inputs['Vector'])
+    d = M._n(nt, 'ShaderNodeVectorMath', operation='LENGTH')
+    nt.links.new(mp.outputs[0], d.inputs[0])
+    t = _math(nt, 'ADD', d.outputs['Value'],
+              _math(nt, 'MULTIPLY', _math(nt, 'SUBTRACT', M._bruit(nt, M._coord(nt), 2.6, 4, 0.6, 1.6), 0.5), 0.9))
+    blanc = tuple(0.8 + 0.2 * v for v in couleur)
+    moyen = tuple(0.22 + 0.78 * v for v in couleur)
+    bord = tuple(v * 0.55 for v in couleur)
+    nt.links.new(M._rampe(nt, t, ((0.05, blanc), (0.34, moyen), (0.80, bord))), em.inputs['Color'])
+    nt.links.new(em.outputs[0], nt.nodes['Material Output'].inputs['Surface'])
+    m['f0'], m['f1'] = 0.0, force
+    return m
+
 
 def ogive(w, h, zs, n=24):
     """Contour d'une porte en arc brisé, du pied gauche au pied droit en passant par le haut."""
@@ -522,10 +547,13 @@ class Porte:
         """Panneau de lumière, trait dans le jeu du vantail, et lampes rasantes qui lèchent le sol et le cadre."""
         c = self.lum
         x0, x1 = self.c[0][0], self.c[-1][0]
-        pale = tuple(0.35 + 0.65 * v for v in c)
-        pan = plaque(self.R, lumiere(self.R.name + '_fond', pale, (0.0, 3.0 * force)),
-                     [(x0 * 1.02, 0), (x1 * 1.02, 0)] + [(x * 1.02, z + 0.04) for x, z in reversed(self.c[1:-1])],
-                     0.115, 0.125, 0, 'fond')
+        # loin derrière (le vantail s'ouvre devant), agrandi selon la perspective pour rester caché par le cadre
+        yf = 1.25
+        k = (DISTANCE + yf) / (DISTANCE + 0.1) * 1.015
+        pts = [(x * k, OEIL + (z - OEIL) * k) for x, z in self.c]
+        pts[0], pts[-1] = (pts[0][0], 0.0), (pts[-1][0], 0.0)
+        pan = plaque(self.R, clarte(self.R.name + '_fond', c, 1.15 * force, self.h * 0.45, self.w), pts, yf, yf + 0.01,
+                     0, 'fond')
         pan['lueur'] = 1
         trait = lumiere(self.R.name + '_trait', c, (0.0, 2.2 * force))
         t = O._tube(self.R, trait, [(x0 + 0.01, 0.03, 0.012), (0, 0.03, 0.012), (x1 - 0.01, 0.03, 0.012)], 0.011,
@@ -1072,7 +1100,6 @@ PORTES = {
 
 # ---------------------------------------------------------------- studio, éclairage, rendus
 
-HAUTEUR_VUE, CENTRE_Z = 3.45, 1.37          # cadre commun à toutes les portes (3 x 4)
 
 
 def studio(porte):
@@ -1104,7 +1131,7 @@ def studio(porte):
     nt.links.new(b.outputs[0], mix.inputs[1])
     nt.links.new(noir.outputs[0], mix.inputs[2])
     nt.links.new(mix.outputs[0], nt.nodes['Material Output'].inputs['Surface'])
-    plaque(None, m, [(-4, 0), (4, 0), (4, 0.01), (-4, 0.01)], -4, 0.115, 0, 'sol').location.z = -0.05
+    plaque(None, m, [(-4, 0), (4, 0), (4, 0.01), (-4, 0.01)], -4, 1.25, 0, 'sol').location.z = -0.05
     o = bpy.context.scene.objects['sol']
     o.location.z = -0.046
 
@@ -1126,7 +1153,7 @@ def studio(porte):
     cam = bpy.data.cameras.new('cam')
     c = O._lier(bpy.data.objects.new('cam', cam))
     s.camera = c
-    D = 7.5
+    D = DISTANCE
     c.location = (0, -D, CENTRE_Z)
     c.rotation_euler = (math.pi / 2, 0, 0)
     cam.sensor_fit = 'VERTICAL'
@@ -1159,7 +1186,7 @@ def eclairer(allume, jour=1.0, plein=0.0):
         if 'f1' in m:
             f = m['f1'] if allume else m['f0']
             if allume:
-                f *= 1 + plein * (3.0 if '_fond' in m.name else 0.6)
+                f *= 1 + plein * (0.9 if '_fond' in m.name else 0.6)
             m.node_tree.nodes['em'].inputs['Strength'].default_value = f
     for o in bpy.context.scene.objects:
         if o.type == 'LIGHT' and 'e' in o:

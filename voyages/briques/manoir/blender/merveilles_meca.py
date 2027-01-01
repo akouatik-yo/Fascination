@@ -194,21 +194,19 @@ def oiseau_action(R, n):
 def molle():
     R = O._racine('molle')
     # un vieux livre épais posé sur un coin de meuble : l'horloge s'y avachit
-    boite(R, bois('acajou'), (0.44, 0.20, 0.20), (0, 0.10, 0.10), 0.012)
-    boite(R, bois('noyer'), (0.47, 0.23, 0.028), (0, 0.10, 0.214), 0.008)
-    boite(R, laiton(), (0.45, 0.004, 0.006), (0, -0.002, 0.193), 0.0015)
-    for x in (-0.205, 0.205):
+    boite(R, bois('acajou'), (0.40, 0.20, 0.32), (0, 0.10, 0.16), 0.012)
+    boite(R, bois('noyer'), (0.43, 0.23, 0.028), (0, 0.10, 0.334), 0.008)
+    boite(R, laiton(), (0.41, 0.004, 0.006), (0, -0.002, 0.312), 0.0015)
+    for x in (-0.185, 0.185):
         for y in (0.022, 0.178):
             boule(R, orpoli(), 0.022, (x, y, -0.012), (1, 1, 0.75), 20, 14)
     for x in (-0.155, 0.155):
-        rinceau(R, orpoli(), (x, -0.004, 0.095), 0.052)
-    boite(R, bois('noyer'), (0.47, 0.23, 0.026), (0, 0.10, 0.012), 0.006)
-    tore(R, orpoli(), 0.030, 0.006, (0, -0.006, 0.085), (math.pi / 2, 0, 0))
-    boule(R, orpoli(), 0.012, (0, -0.004, 0.116), seg=16, ann=10)
+        rinceau(R, orpoli(), (x * 0.95, -0.004, 0.115), 0.045)
+    boite(R, bois('noyer'), (0.43, 0.23, 0.026), (0, 0.10, 0.012), 0.006)
     m_cadran = peinture('cadran_ivoire', 'cadran-ivoire.png', (0.72, 0.62, 0.42), 0.18)
     m_or = orpoli()
     rho = 0.150          # rayon
-    bord_z = 0.240       # dessus du livre (+ demi-épaisseur)
+    bord_z = 0.360       # dessus du livre (+ demi-épaisseur)
     cz = 0.012           # où le centre du cadran tombe par rapport à l'arête (abscisse déroulée)
 
     def place(u, v, t, dy):
@@ -218,8 +216,8 @@ def molle():
         rc = 0.028
         lon = rc * math.pi / 2
         bas = np.clip((-v) / rho, 0, 1)
-        coul = 0.30 + t
-        etire = coul * 0.13 * bas ** 3 * np.exp(-((u - 0.040) / 0.034) ** 2) + 0.075 * bas ** 2 * np.exp(-((u + 0.062) / 0.026) ** 2)
+        coul = 0.25 + t
+        etire = coul * 0.16 * bas ** 3 * np.exp(-((u - 0.040) / 0.034) ** 2) + (0.04 + 0.08 * coul) * bas ** 2 * np.exp(-((u + 0.062) / 0.026) ** 2)
         sp = s + etire * (s > 0)
         x = u * (1 + 0.10 * np.clip(s / rho, 0, 1) - 0.16 * np.exp(-((s - 0.15) / 0.07) ** 2))
         ang = np.clip(sp / rc, 0, math.pi / 2)
@@ -304,7 +302,7 @@ def molle():
 
     def maj(t):
         # l'étirement monte, la goutte tombe (0,62), la pâte remonte d'un coup
-        coul = S.courbe(t, [(0.0, 0.0), (0.62, 0.40), (0.70, -0.06), (0.80, 0.05), (1.0, 0.0)])
+        coul = S.courbe(t, [(0.0, 0.0), (0.62, 0.85), (0.70, -0.12), (0.80, 0.12), (0.88, -0.03), (1.0, 0.0)])
         pose(dessus, place(uv_plat[:, 0], uv_plat[:, 1], coul, 0.009))
         pose(dessous, place(uv_plat[:, 0], uv_plat[:, 1], coul, -0.009))
         pose(tourd, bord(coul))
@@ -318,13 +316,13 @@ def molle():
         bas = c[np.argmin(c[:, 2])]
         tombe = t >= 0.62 and t < 0.80
         if t < 0.62:
-            pend = 0.005 + 0.05 * S.lisse(0.1, 0.62, t)
+            pend = 0.005 + 0.07 * S.lisse(0.1, 0.62, t)
             g = Vector((bas[0], bas[1] - 0.004, bas[2] - pend))
             gros = 0.4 + 0.75 * S.lisse(0.05, 0.6, t)
             g.z = max(g.z, 0.018)
         elif tombe:
             u = (t - 0.62) / 0.18
-            g = Vector((bas[0], bas[1] - 0.006, max(0.008, 0.085 * (1 - u * u * 2.2))))
+            g = Vector((bas[0], bas[1] - 0.006, max(0.008, 0.11 * (1 - u * u * 2.2))))
             gros = 1.1 * (1 - S.lisse(0.6, 1.0, u))
         else:
             g = Vector((bas[0], bas[1] - 0.004, bas[2] - 0.004))
@@ -1123,7 +1121,7 @@ MERVEILLES = {
                    lieu='vitrine des automates', az=30, el=11, pose=0.43),
     'molle': dict(etiquette='L\'horloge molle dégouline.', famille='horloges',
                   faire=molle, action=molle_action, images=32, cadence=10, boucle='boucle',
-                  son='tic-tac qui ralentit puis « ploc »', effet='goutte d\'or', lieu='mur des horloges', az=17, el=25, pose=0.45),
+                  son='tic-tac qui ralentit puis « ploc »', effet='goutte d\'or', lieu='mur des horloges', az=17, el=22, pose=0.52),
     'orrery': dict(etiquette='Un petit système solaire tourne dans l\'horloge.', famille='horloges',
                    faire=orrery, action=orrery_action, images=36, cadence=10, boucle='boucle',
                    son='carillon très doux, rouages', effet='comète', lieu='horloge de parquet', az=10, el=8, pose=0.55),

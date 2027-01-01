@@ -1,6 +1,6 @@
 /* Le manoir · le sablier vivant : verre soufflé (épaisseur, réfraction, reflets de la salle, franges, bulles), sable qui coule et s'éboule, filet, grains, monture, retournement.
    S = new MR.Sablier() ; S.avancer(dt) ; C = contexte d'image (voir mr-manoir.js).
-   Dans la petite image (mr-couche.js) : S.laiton(C), S.sable(C), S.dos(C) (fond du verre, en lumière ajoutée), S.verre(C). À pleine définition : S.grains(C, o) (filet et grains, qui bougent trop vite pour être recomposés).
+   Dans la petite image (mr-couche.js) : S.laiton(C), S.sable(C), S.dos(C) (fond du verre, en lumière ajoutée), S.verre(C). À pleine définition : S.pluie(C, o) (filet et grains, qui bougent trop vite pour être recomposés).
    La masse « source » et la masse « reçue » gardent toujours leur bulbe : au réel la source est en haut et s'écoule ; retourné (rêve), elle repose en bas et monte. */
 (function (racine) {
   'use strict';
@@ -27,8 +27,8 @@ vec3 franges(float c,float y){float e=1.1+.5*br(vec2(y*.8,2.))+.25*y*.1;vec3 f=.
 `;
   const FS_VERRE_ARRIERE = VERRE + `out vec4 o;void main(){float b;vec3 n=-souffle(normalize(vN),b),v=normalize(vP-uO);float c=abs(dot(n,v)),F=.04+.96*pow(1.-c,5.);vec3 r=reflect(v,n);
 o=vec4(salle(vP,r,.6)*F*1.5*franges(c,vG.y)+b*.05*vec3(1.,.8,.5)+vec3(.9,.5,.16)*pow(1.-c,4.)*.10*(.5+uFlux),0.);}`;
-  /* codage de la lumière sur huit chiffres : réversible jusqu'à cinq fois le blanc */
-  MR.CODE = `vec3 coder(vec3 c){c=max(c,0.);return sqrt(c/(1.+max(c.r,max(c.g,c.b))));}vec3 decoder(vec3 e){e*=e;return e/max(1.-max(e.r,max(e.g,e.b)),.04);}
+  /* codage de la lumière sur huit chiffres, jusqu'à quatre fois le blanc ; une racine et rien de plus : les éclats gardent leur force quand on réunit les images */
+  MR.CODE = `vec3 coder(vec3 c){return sqrt(clamp(c*.25,0.,1.));}vec3 decoder(vec3 e){return e*e*4.;}
 `;
   const FS_VERRE = VERRE + MR.CODE + `uniform sampler2D uS;uniform vec2 uR;uniform mat4 uVP;uniform vec3 uF;uniform float uK;out vec4 o;
 void main(){vec2 uv=gl_FragCoord.xy*uR;vec4 s=texelFetch(uS,ivec2(gl_FragCoord.xy),0);vec3 V=vP-uO;float D=dot(V,uF),dd=length(V);V/=dd;
@@ -94,11 +94,12 @@ o=vec4(x,dot(vP-uO,uF));}`;
 
   /* ---- filet et grains ---- */
   const VS_FILET = `uniform mat4 uVP;uniform vec3 uO;uniform vec2 uY;uniform float uTirer;out vec3 vP;out float vX,vS;void main(){int i=gl_VertexID%6;vec2 c=vec2(i==1||i==2||i==4?1.:-1.,i==2||i==4||i==5?1.:0.);float y=mix(uY.x,uY.y,c.y);vec3 d=normalize(vec3(-uO.z,0.,uO.x));vX=c.x*1.1;vS=abs(y-uY.x);vP=vec3(0.,y,0.)+d*vX-normalize(vec3(uO.x,0.,uO.z))*-.12;gl_Position=uVP*vec4(vP,1.);}`;
-  /* posés à pleine définition sur l'image finie : uOp = distances de la petite image (le sable et le laiton cachent), uA = ce qui passe devant le sablier (alpha) ; le verre en retient un dixième */
-  const CACHE = `uniform sampler2D uOp,uA;uniform vec3 uF;uniform vec2 uEcr;float cache(vec2 f,float d){return smoothstep(d-.12,d-.02,textureLod(uOp,f*uEcr,0.).a)*(1.-texelFetch(uA,ivec2(f),0).a)*.9;}
+  /* posés à pleine définition sur l'image finie (uLoupe = 0) : uOp = distances de la petite image (le sable et le laiton cachent), uA = ce qui passe devant le sablier (alpha) ; le verre en retient un dixième.
+     Près du col, le verre épais et serré fait loupe : là, ils sont dessinés dans la petite image (uLoupe = 1) et vus au travers */
+  const CACHE = `uniform sampler2D uOp,uA;uniform vec3 uF;uniform vec2 uEcr;uniform float uLoupe,uCol;float pres(float y){return smoothstep(1.5,.7,abs(y-${COL.toFixed(1)}));}float cache(vec2 f,float d,float y){float l=pres(y);if(uLoupe>.5)return l;return (1.-l*uCol)*smoothstep(d-.12,d-.02,textureLod(uOp,f*uEcr,0.).a)*(1.-texelFetch(uA,ivec2(f),0).a)*.9;}
 `;
-  const FS_FILET = MR.BRUIT + CACHE + `in vec3 vP;in float vX,vS;uniform float uT,uFlux,uPx,uLong;uniform vec3 uO;out vec4 o;void main(){float visible=cache(gl_FragCoord.xy,dot(vP-uO,uF));if(visible<.004)discard;float ch=sqrt(.5+2.*5.2*vS),t=ch/5.2;/* temps de chute : les paquets de grains s'étirent en accélérant */
-float px=length(vP-uO)*uPx;float w=.052+.020*exp(-vS*3.)+.012*sin(vS*2.3-uT*1.1)*smoothstep(0.,4.,vS);w*=.82+.3*br(vec2((t-uT)*9.,1.));w=max(w,px*.9);
+  const FS_FILET = MR.BRUIT + CACHE + `in vec3 vP;in float vX,vS;uniform float uT,uFlux,uPx,uLong;uniform vec3 uO;out vec4 o;void main(){float visible=cache(gl_FragCoord.xy,dot(vP-uO,uF),vP.y);if(visible<.004)discard;float ch=sqrt(.5+2.*5.2*vS),t=ch/5.2;/* temps de chute : les paquets de grains s'étirent en accélérant */
+float px=length(vP-uO)*uPx;float w=.052+.020*exp(-vS*3.)+.012*sin(vS*2.3-uT*1.1)*smoothstep(0.,4.,vS);w*=.82+.3*br(vec2((t-uT)*9.,1.));w=max(w,px*.9);if(uLoupe<.5)w*=1.+1.4*pres(vP.y);/* au col : une colonne de lumière diffuse, à travers la loupe */
 float r=vX/w,g=br(vec2(vX/max(.011,px*1.1),(t-uT)*46.)),g2=br(vec2(vX/max(.03,px)+9.,(t-uT)*19.));
 float c=exp(-r*r*1.35)*(.85+.7*g*g2+.25*g2),v=exp(-abs(vX)*5.2)*.16+exp(-abs(vX)*17.)*.34;/* voile de poussière */v*=.55+.7*br(vec2(vX*7.,(t-uT*.8)*5.));
 float bout=smoothstep(0.,.10,vS)*smoothstep(uLong+.02,uLong-.1,vS),z=exp(-pow((uLong-vS)*1.7,2.))*exp(-vX*vX*7.)*.5+exp(-vS*1.6)*exp(-vX*vX*14.)*.35;
@@ -113,7 +114,7 @@ if(t<tc){float y=.707*t+2.6*t*t;p=vec3(cos(a),0.,sin(a))*(.03+.03*h.w+vr*t*1.6);
 float y=H*(1.-(1.-t)*(1.-t)),r=R*pow(t/1.62,1.55)*1.05+.03+abs(s)*.10;r=min(r,dedans(y)-.09);p=vec3(cos(c)*r,${COL.toFixed(1)}+max(y,.03),sin(c)*r);e=1.9*smoothstep(1.62,1.2,t)*(1.-.45*smoothstep(.2,1.3,t));
 }else{/* nuée sous le ciel du verre */float y=5.95-1.9*h.y*h.y,r=sqrt(h.z)*(dedans(y)-.12);a+=uT*.05*(.5+h.w);p=vec3(cos(a)*r,${COL.toFixed(1)}+y+.1*sin(uT*.4+h.x*30.),sin(a)*r);e=1.2;}
 float s=.5+.5*sin(uT*(2.+7.*h.y)+h.z*40.);e*=(.35+1.5*s*s*s)*uFlux;vC=mix(vec3(1.,.52,.12),vec3(1.,.82,.45),h.z)*e;vec4 w=uVP*vec4(p,1.);gl_Position=e<=.001?vec4(2.,2.,2.,1.):w;float m=(.008+.012*h.w*h.w)*ta*uHp/w.w;gl_PointSize=max(m*uTaille,1.6);vC*=min(1.,m/1.6)*1.9;
-/* caché par le sable ou par ce qui passe devant ; et près du bord, le verre ne laisse plus voir dedans */vec2 f=(w.xy/w.w*.5+.5)/uEcr;if(e>.001)vC*=w.w>.1&&all(greaterThan(f,vec2(1.)))&&all(lessThan(f*uEcr,vec2(1.)))?cache(f,dot(p-uO,uF)):0.;vec2 lo=normalize(uO.xz);float bo=abs(p.x*lo.y-p.z*lo.x)/max(dedans(p.y-${COL.toFixed(1)})+${MR.EPAIS.toFixed(2)},.01);vC*=smoothstep(1.,.95,bo);}`;
+/* caché par le sable ou par ce qui passe devant ; et près du bord, le verre ne laisse plus voir dedans */vec2 f=(w.xy/w.w*.5+.5)/uEcr;if(e>.001)vC*=w.w>.1&&all(greaterThan(f,vec2(1.)))&&all(lessThan(f*uEcr,vec2(1.)))?cache(f,dot(p-uO,uF),p.y):0.;if(uLoupe>.5)return;vec2 lo=normalize(uO.xz);float bo=abs(p.x*lo.y-p.z*lo.x)/max(dedans(p.y-${COL.toFixed(1)})+${MR.EPAIS.toFixed(2)},.01);vC*=smoothstep(1.,.95,bo);}`;
   const FS_GRAINS = `in vec3 vC;out vec4 o;void main(){vec2 p=gl_PointCoord*2.-1.;float r=dot(p*vec2(1.25,1.),p*vec2(1.25,1.));o=vec4(vC*smoothstep(1.,.1,r),0.);}`;
 
   /* ---- laiton ---- */
@@ -198,11 +199,12 @@ x*=1.-.72*cr;x+=F0*.018;o=vec4(x,dot(vP-uO,uF));}`;
     dos(C) { const gl = MR.gl; gl.enable(gl.CULL_FACE); gl.cullFace(gl.FRONT); this.commun(this.pArriere, C).m4('uM', this.M).f('uRentre', MR.EPAIS); this.mVerre.dessiner(); gl.disable(gl.CULL_FACE); }
     /* C.op = la petite image avant le verre (alpha = distance) ; sortie codée et multipliée par la couverture */
     verre(C) { const gl = MR.gl; gl.enable(gl.CULL_FACE); gl.cullFace(gl.BACK); this.commun(this.pVerre, C).m4('uM', this.M).f('uRentre', 0).f('uK', MR.EPAIS).f('uR', 1 / C.l, 1 / C.h).tex('uS', 2, C.op); this.mVerre.dessiner(); gl.disable(gl.CULL_FACE); }
-    /* mélange additif, à pleine définition ; o : { filet, op, devant } */
-    grains(C, o) {
+    /* mélange additif ; o : { op, devant } à pleine définition, nul dans la petite image (la profondeur y cache déjà) */
+    pluie(C, o) {
       if (this.flux < .01) return; const gl = MR.gl, re = this.reve, sol = COL - MR.BOUT + this.tasR.centre(), dep = COL - MR.BOUT + (re ? this.tasS.centre() : 0), y0 = re ? dep - .05 : COL - .05, y1 = re ? COL + .6 : sol - .03; gl.bindVertexArray(MR.vide);
-      this.commun(this.pFilet, C).f('uY', y0, y1).f('uLong', Math.abs(y1 - y0)).f('uEcr', 1 / C.L, 1 / C.Hc).tex('uOp', 2, o.op).tex('uA', 5, o.devant); gl.drawArrays(gl.TRIANGLES, 0, 6);
-      this.commun(this.pGrains, C).f('uReve', re ? 1 : 0).f('uHp', C.Hc / C.ty / 2).f('uSol', sol).f('uDepart', dep).f('uTaille', re ? 2.7 : 2.2).f('uEcr', 1 / C.L, 1 / C.Hc).tex('uOp', 2, o.op).tex('uProfil', 3, this.tProfil).tex('uA', 5, o.devant); gl.drawArrays(gl.POINTS, 0, re ? 15000 : 2600);
+      const lier = (P) => { P.f('uLoupe', o ? 0 : 1).f('uEcr', 1 / C.L, 1 / C.Hc).tex('uProfil', 3, this.tProfil); if (o) P.tex('uOp', 2, o.op).tex('uA', 5, o.devant); else P.f('uEcr', 1 / C.l, 1 / C.h).tex('uOp', 2, this.tProfil).tex('uA', 5, this.tProfil); return P; };
+      lier(this.commun(this.pFilet, C)).f('uCol', .8).f('uY', y0, y1).f('uLong', Math.abs(y1 - y0)); gl.drawArrays(gl.TRIANGLES, 0, 6);
+      lier(this.commun(this.pGrains, C)).f('uCol', 1).f('uReve', re ? 1 : 0).f('uHp', (o ? C.Hc : C.h) / C.ty / 2).f('uSol', sol).f('uDepart', dep).f('uTaille', re ? 2.7 : 2.2); gl.drawArrays(gl.POINTS, 0, re ? 15000 : 2600);
     }
   };
 })(typeof window !== 'undefined' ? window : globalThis);

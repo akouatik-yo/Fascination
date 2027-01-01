@@ -11,7 +11,6 @@ les contrôles en propriétés animables ; `appliquer(B)` les lit et remet tout 
 """
 import math
 import os
-import pickle
 import sys
 import time
 
@@ -262,7 +261,6 @@ def m_plume(sorte):
         col = n.mix(n.borne(yb, .885, .905), col, creme)
         metal = n.math('MULTIPLY', n.borne(yb, .88, .90, 1, 0), .30 if sorte == 'rectrice' else .42)
         rug, tl, quill = .36, n.borne(yb, .88, .92, .10, .38), (.40, .24, .13)
-    col = n.mix(1., col, n.n('CombineXYZ').outputs[0], 'MULTIPLY') if False else col
     g = n.n('VectorMath', operation='SCALE')
     n.l(col, g.inputs[0])
     n.l(grain, g.inputs['Scale'])
@@ -353,7 +351,7 @@ def maille(nom, P, Q, mat, par, **attrs):
         v = np.asarray(v, F)
         if k == 'uv':
             l = me.uv_layers.new(name='uv')
-            l.data.foreach_set('uv', v[Q.ravel()].ravel())
+            l.uv.foreach_set('vector', v[Q.ravel()].ravel())
         elif v.ndim == 2:
             a = me.attributes.new(k, 'FLOAT_COLOR', 'POINT')
             a.data.foreach_set('color', np.concatenate([v, np.ones((len(v), 1), F)], 1).ravel())
@@ -428,12 +426,7 @@ class Bete:
         os.makedirs(cache, exist_ok=True)
         self.P, self.Q = C.corps(cache)
         CORPS_Q[0] = self.Q
-        f = os.path.join(cache, 'pieces-%s.pkl' % C.hashlib.sha1(open(K.__file__, 'rb').read() + open(C.__file__, 'rb').read()).hexdigest()[:12])
-        if os.path.exists(f):
-            g = pickle.load(open(f, 'rb'))
-        else:
-            g = dict(g=K.grappes(), s=K.sabots(), p=K.patte())
-            pickle.dump(g, open(f, 'wb'))
+        g = K.sculptures(cache)
         self.g = g
         self.R = R = bpy.data.objects.new('cochon_dinde', None)
         bpy.context.scene.collection.objects.link(R)
@@ -543,6 +536,229 @@ class Bete:
         return c
 
 
+# ---------------------------------------------------------------- la vitrine
+
+AZ_PLAQUE = 36
+
+
+def vitrine(B, rayon=.660, haut=1.190, plinthe=.165):
+    avance = .055                                   # il se tient un peu en avant : sa roue a besoin de place
+    """Socle d'acajou, cloche, plaque gravée ; la buée est un contrôle du cochon-dinde."""
+    import merveilles_outils as O
+    par = bpy.data.objects.new('vitrine', None)
+    bpy.context.scene.collection.objects.link(par)
+    par.parent = B.R
+    par.location = (0, avance, 0)
+    boi, lai = O.bois('acajou'), O.laiton()
+    r = rayon
+    O.tour(par, boi, [(r + .075, -plinthe), (r + .078, -plinthe + .012), (r + .078, -plinthe + .040), (r + .066, -plinthe + .050), (r + .070, -plinthe + .058),
+                      (r + .058, -plinthe + .072), (r + .040, -plinthe + .092), (r + .030, -plinthe + .115), (r + .030, -.040), (r + .044, -.031), (r + .046, -.020),
+                      (r + .036, -.010), (r + .020, -.006), (r + .018, -.0035), (r - .012, -.0030), (r - .016, -.0005), (0, -.0005)], 160)
+    O.tore(par, lai, r + .004, .0045, (0, 0, .001), seg=160)
+    zc = haut - r * .74
+    prof = [(r, .0)] + [(r, zc * k / 8) for k in range(1, 9)] + [(r * math.cos(a), zc + (haut - zc) * math.sin(a)) for a in np.linspace(.06, math.pi / 2, 26)]
+    prof[-1] = (0, haut)
+    v = O.tour(par, O.verre(), prof, 128, fond=False)
+    v.visible_shadow = False
+    # la buée : une peau à l'intérieur du verre
+    n = N('buee')
+    o = n.obj()
+    d = n.n('VectorMath', operation='DISTANCE')
+    n.l(o, d.inputs[0])
+    d.inputs[1].default_value = (.02, -r + .02, .700)
+    val = n.n('Value')
+    B.buee = val.outputs[0]
+    val.outputs[0].default_value = 0
+    tache = n.math('SUBTRACT', n.math('MULTIPLY', val.outputs[0], 1.25), n.math('ADD', n.math('MULTIPLY', d.outputs['Value'], 3.0), n.math('MULTIPLY', n.bruit(o, 7, 4), .55)))
+    f = n.borne(tache, -.25, .45, 0, .62)
+    f = n.math('MULTIPLY', f, n.borne(n.voro(o, 150), .0, .5, 1, .78))
+    tr, mx = n.n('BsdfTransparent'), n.n('MixShader')
+    n.pose(Base_Color=(.80, .84, .88), Roughness=.9, Subsurface_Weight=0.)
+    tl, m2 = n.n('BsdfTranslucent'), n.n('MixShader')
+    tl.inputs[0].default_value = (.85, .88, .92, 1)
+    m2.inputs[0].default_value = .5
+    n.l(n.b.outputs[0], m2.inputs[1])
+    n.l(tl.outputs[0], m2.inputs[2])
+    n.l(f, mx.inputs[0])
+    n.l(tr.outputs[0], mx.inputs[1])
+    n.l(m2.outputs[0], mx.inputs[2])
+    n.l(mx.outputs[0], n.out.inputs[0])
+    w = O.tour(par, n.m, [(a * .992, b * .995) for a, b in prof], 128, fond=False)
+    w.visible_shadow = False
+    # la plaque
+    a = math.radians(AZ_PLAQUE)
+    e = bpy.data.objects.new('plaque', None)
+    bpy.context.scene.collection.objects.link(e)
+    e.parent = par
+    e.rotation_euler = (math.radians(-7), 0, a)
+    e.location = (math.sin(a) * (r + .046), -math.cos(a) * (r + .046), -.079)
+    O.boite(e, lai, (.300, .010, .062), (0, 0, 0), .003)
+    for x in (-.136, .136):
+        O.boule(e, O.vieux(), .0042, (x, -.006, 0), (1, .6, 1))
+    grave = uni_('grave', (.030, .014, .006), .6)
+    for t, z, c in (('Cochon-dinde', .0065, .0250), ('Empaillé.', -.0195, .0150)):
+        cu = bpy.data.curves.new('texte', 'FONT')
+        cu.body, cu.size, cu.extrude, cu.align_x, cu.align_y = t, c, .0006, 'CENTER', 'CENTER'
+        x = bpy.data.objects.new('texte', cu)
+        bpy.context.scene.collection.objects.link(x)
+        x.parent = e
+        x.location = (0, -.0056, z)
+        x.rotation_euler = (math.pi / 2, 0, 0)
+        cu.materials.append(grave)
+    return plinthe
+
+
+# ---------------------------------------------------------------- les actions
+
+IPS = 24
+EMPAILLE = dict(roue=.58, lacet=-7, tangage=5, regard_x=-16, regard_z=5, paup_g=.30, paup_d=.30, souffle=.45, sourire=.3, oreille_g=0, oreille_d=0)
+REFIGE = dict(EMPAILLE, roue=.70, lacet=2, tangage=1, roulis=5, oreille_g=24, sourire=.8, regard_x=-10, regard_z=10, paup_g=.18, paup_d=.30, souffle=.55, buee=.30, gland=-10)
+
+
+def _lit(c, t):
+    """Suite de (instant, valeur) amortie."""
+    return S.courbe(t, c)
+
+
+def _retient(t):
+    c = dict(EMPAILLE)
+    w = 2 * math.pi * t / 6
+    c['souffle'] = .45 + .015 * math.sin(w) + .02 * _lit([(4.5, 0), (4.8, 1), (5.4, 0)], t)
+    c['caroncule'] = 2.2 * _lit([(2.0, 0), (2.1, 1), (2.9, 0)], t) * math.sin(t * 26)
+    c['frisson'] = .22 * _lit([(3.9, 0), (4.0, 1), (4.5, 0)], t)
+    c['gland'] = 1.5 * math.sin(w * 2) * _lit([(0, 0), (1, 1), (5, 1), (6, 0)], t)
+    c['groin'] = .25 * _lit([(5.0, 0), (5.08, 1), (5.2, 0), (5.28, .8), (5.45, 0)], t)
+    c['t'] = t
+    return c
+
+
+def _coup_oeil(t):
+    c = dict(EMPAILLE)
+    a = _lit([(.10, 0), (.28, 1), (.95, 1), (1.12, 0)], t)
+    c['regard_x'] = -16 + 52 * a
+    c['regard_z'] = 5 - 9 * a
+    c['paup_g'] = .30 + .14 * a + .5 * _lit([(1.16, 0), (1.22, 1), (1.32, 0)], t)
+    c['paup_d'] = .30 + .14 * a + .5 * _lit([(1.16, 0), (1.22, 1), (1.32, 0)], t)
+    c['sourcil'] = .5 * _lit([(.3, 0), (.5, 1), (.9, 1), (1.1, 0)], t)
+    c['sourire'] = .3 + .25 * a
+    c['caroncule'] = 2.0 * _lit([(.95, 0), (1.05, 1), (1.45, 0)], t) * math.sin(t * 30)
+    c['t'] = t
+    return c
+
+
+def _craque(t):
+    a, b = EMPAILLE, REFIGE
+    c = {}
+    for k in set(a) | set(b):                     # fond : de la pose de départ à la pose d'arrivée
+        c[k] = a.get(k, K.REPOS[k]) + (b.get(k, K.REPOS[k]) - a.get(k, K.REPOS[k])) * lis(3.3, 4.3, np.float64(t))
+    L = lambda *p: float(_lit(list(p), t))
+    # il se retient…
+    c['regard_x'] += L((0, 0), (.12, 50), (.55, 50), (.95, 46), (1.3, 20), (2.9, 10), (3.02, 46), (3.45, 46), (3.75, 0))
+    c['regard_z'] += L((0, 0), (.12, -9), (3.0, -9), (3.05, -6), (3.5, -6), (3.8, 0))
+    c['joues'] = L((.15, 0), (.55, 1), (1.00, 1.15), (1.16, 0), (1.7, .25), (3.0, .1), (3.2, .55), (3.6, .45), (4.2, 0))
+    c['souffle'] += L((.1, 0), (.6, .4), (1.0, .5), (1.18, -.4), (1.6, .55), (3.0, .2), (3.15, .5), (4.2, 0))
+    c['frisson'] = L((.35, 0), (.9, .7), (1.0, .8), (1.5, 1.), (2.6, .6), (3.02, 0), (3.5, 0), (3.7, .5), (4.3, 0))
+    # il cligne deux fois, puis lâche tout
+    cli = L((.58, 0), (.64, 1), (.72, 0), (.80, 1), (.90, 0))
+    large = L((1.0, 0), (1.15, 1), (1.6, .2), (2.9, .1), (3.02, 1.15), (3.5, 1.15), (3.9, 0))
+    yeux = L((1.55, 0), (1.75, .42), (2.75, .42), (2.95, 0))
+    for k in ('paup_g', 'paup_d'):
+        c[k] = min(1, max(-.12, c[k] + cli * .75 - large * .40 + yeux))
+    c['sourcil'] = L((.1, 0), (.3, .5), (1.0, .4), (1.2, 1), (2.8, .7), (3.0, 1.4), (3.5, 1.3), (3.9, 0))
+    c['gonfle'] = L((.9, 0), (1.45, 1.05), (2.8, .95), (3.05, .85), (3.3, .8), (4.1, 0))
+    c['roue'] += L((.45, 0), (.98, -.12), (1.55, .46), (1.75, .42), (3.1, .42), (3.35, .28), (4.3, 0))
+    c['aile'] = L((1.0, 0), (1.5, 1), (2.9, .9), (3.3, .8), (4.15, 0))
+    c['tire'] = L((1.0, 1), (1.3, .62), (1.9, 1.08), (3.0, 1), (3.1, .8), (3.4, 1))
+    c['corps_z'] = L((.3, 0), (.95, -.006), (1.3, .010), (1.8, .004), (3.2, .002), (4.2, 0))
+    c['corps_tangage'] = L((.9, 0), (1.35, 3.5), (2.8, 3), (3.2, 2), (4.2, 0))
+    # glouglou-groin
+    g = L((1.55, 0), (1.72, 1), (2.75, 1), (2.95, 0))
+    o = math.sin((t - 1.55) * 2 * math.pi * 5.2)
+    c['machoire'] = L((1.05, 0), (1.15, .5), (1.4, .1), (3.0, 0)) + g * (.50 + .42 * o)
+    c['tangage'] += L((.3, 0), (.95, -5), (1.3, 10), (2.8, 8), (3.05, -2), (3.6, 0)) + g * 2.6 * o
+    c['lacet'] += L((1.0, 0), (1.5, 8), (2.8, 10), (3.05, 24), (3.5, 24), (4.1, 0))
+    c['roulis'] = c.get('roulis', 0) + g * 4 * math.sin((t - 1.55) * 2 * math.pi * 2.6)
+    am = L((1.05, 0), (1.3, 1), (2.9, 1), (3.5, 0))
+    c['caroncule'] = L((.35, 0), (.9, 1), (1.1, 0)) * 2.5 * math.sin(t * 50) + am * 15 * math.sin((t - 1.55) * 2 * math.pi * 5.2 - .9)
+    c['caroncule_x'] = am * 11 * math.sin((t - 1.55) * 2 * math.pi * 2.6 - .7)
+    c['gland'] += am * 12 * math.sin((t - 1.55) * 2 * math.pi * 5.2 - 1.3)
+    c['groin'] = g * .8 * math.sin((t - 1.55) * 2 * math.pi * 5.2 + 1.2) + L((.5, 0), (.6, .8), (.7, 0), (.8, .8), (.95, 0))
+    for k, s in (('oreille_g', 1), ('oreille_d', -1)):
+        c[k] += L((.2, 0), (.9, -10), (1.25, 16), (1.7, 4), (2.9, 0), (3.02, -20), (3.5, -18), (4.0, 0)) + g * 7 * math.sin((t - 1.55) * 2 * math.pi * 2.6 + s)
+    c['sourire'] += L((1.3, 0), (1.7, .7), (2.8, .7), (3.05, -.3), (4.2, 0))
+    c['buee'] = max(c.get('buee', 0), 0) * 0 + L((1.05, 0), (1.3, .35), (1.6, .30), (2.8, 1.0), (3.4, .95), (5, .30 / .3 * .55))
+    c['t'] = t
+    return c
+
+
+def _promenade(t):
+    T = 1.2
+    p = t / T
+    w = 2 * math.pi * p
+    c = dict(roue=.10, souffle=.3 + .15 * math.sin(w), regard_x=8 * math.sin(w), regard_z=0, paup_g=.30, paup_d=.30, sourire=.5)
+    st = .60                                              # part du pas au sol
+    for k, ph, pas, lv in (('avg', 0., .115, .042), ('ard', .04, .125, .062), ('avd', .5, .115, .042), ('arg', .54, .125, .062)):
+        u = (p + ph) % 1
+        if u < st:
+            y, z = -pas / 2 + pas * u / st, 0
+        else:
+            v = (u - st) / (1 - st)
+            y = pas / 2 - pas * (v * v * (3 - 2 * v))
+            z = lv * math.sin(math.pi * v) ** .9
+        c[k + '_y'], c[k + '_z'] = y, z
+    c['corps_z'] = -.004 + .0065 * math.cos(2 * w + .5)
+    c['corps_roulis'] = 4.5 * math.sin(w + .5)             # le dandinement
+    c['corps_x'] = -.010 * math.sin(w + .5)
+    c['corps_lacet'] = 3.5 * math.cos(w + .3)
+    c['corps_tangage'] = 1.0 * math.sin(2 * w)
+    c['tangage'] = -3 + 6.5 * math.cos(2 * w + 1.0)         # le cou du dindon bat la mesure
+    c['lacet'] = -3.0 * math.cos(w + .3)
+    c['roulis'] = -4.0 * math.sin(w + .5)
+    c['caroncule'] = 9 * math.cos(2 * w - .2)
+    c['caroncule_x'] = -9 * math.sin(w - .2)
+    c['gland'] = 7 * math.cos(2 * w - .5)
+    c['oreille_g'] = 7 * math.sin(2 * w + .4)
+    c['oreille_d'] = 7 * math.sin(2 * w + .9)
+    c['aile'] = .06 + .05 * math.cos(2 * w)
+    c['tire'] = .95 + .10 * math.sin(2 * w)
+    c['gonfle'] = .05
+    c['t'] = t
+    return c
+
+
+ACTIONS = {'retient': (_retient, 6., True), 'coup_oeil': (_coup_oeil, 1.5, False), 'craque': (_craque, 5., False), 'promenade': (_promenade, 1.2, True)}
+
+
+def etat(nom, t):
+    c = dict(K.REPOS)
+    c.update({k: float(v) for k, v in ACTIONS[nom][0](t).items()})
+    return c
+
+
+def poser_actions(B):
+    """Les quatre actions en images clés sur les propriétés du vide racine (24 i/s)."""
+    R = B.R
+    R.animation_data_create()
+    for nom, (f, duree, boucle) in ACTIONS.items():
+        a = bpy.data.actions.new(nom)
+        a.use_fake_user = True
+        R.animation_data.action = a
+        n = round(duree * IPS)
+        for i in range(n + 1):
+            c = etat(nom, (i % n if boucle else i) / IPS)
+            for k, v in c.items():
+                R[k] = v
+                R.keyframe_insert('["%s"]' % k, frame=i + 1)
+    return list(ACTIONS)
+
+
+def brancher(B):
+    """Chaque changement d'image rejoue la pose (aperçu comme rendu)."""
+    def suit(scene, dg=None):
+        B.appliquer()
+    bpy.app.handlers.frame_change_post.append(suit)
+
+
 # ---------------------------------------------------------------- scène et vues
 
 VUES = {  # azimut (vers sa gauche), hauteur, cible, largeur cadrée, focale
@@ -552,7 +768,7 @@ VUES = {  # azimut (vers sa gauche), hauteur, cible, largeur cadrée, focale
     'face': (0, 4, (0, 0, .490), 1.24, 85),
     'dos': (205, 14, (0, 0, .490), 1.24, 85),
     'flanc': (70, 14, (.10, .02, .460), .52, 100),
-    'cloche': (36, 6, (0, 0, .50), 1.62, 85),
+    'cloche': (36, 7, (0, .055, .510), 1.68, 85),
 }
 
 
@@ -564,7 +780,7 @@ def scene(px, spp):
     s.cycles.max_bounces = 8
     s.cycles.transparent_max_bounces = 24
     s.cycles.transmission_bounces = 6
-    s.cycles.use_persistent_data = False
+    s.render.use_persistent_data = False
     try:
         s.cycles_curves.shape = 'RIBBONS'
     except Exception as e:
@@ -609,19 +825,53 @@ def rendre(s, f):
     print(os.path.basename(f), round(time.time() - t, 1), 's', flush=True)
 
 
+def mosaique(fs, sortie, col):
+    from PIL import Image
+    ims = [Image.open(f).convert('RGB') for f in fs]
+    w = ims[0].width
+    m = Image.new('RGB', (col * w, w * ((len(ims) + col - 1) // col)))
+    for i, im in enumerate(ims):
+        m.paste(im, ((i % col) * w, (i // col) * w))
+    m.save(sortie, quality=90)
+
+
 def main(argv):
     opt = dict((a[2:].split('=', 1) + [''])[:2] for a in argv if a.startswith('--'))
     px, spp = int(opt.get('px') or 420), int(opt.get('spp') or 24)
     bpy.ops.wm.read_factory_settings(use_empty=True)
     s = scene(px, spp)
     B = Bete(int(opt.get('poils') or 70000))
-    studio(s)
     ou = opt.get('sortie') or os.path.join(os.path.dirname(ICI), 'merveilles', 'cochon-dinde')
     os.makedirs(ou, exist_ok=True)
-    B.appliquer(**eval('dict(' + opt.get('ctrl', '') + ')'))
-    for v in (opt.get('vues') or 'portrait').split(','):
+    nom = opt.get('nom', '')
+    vues = (opt.get('vues') or opt.get('vue') or 'portrait').split(',')
+    cloche = 'cloche' in vues or 'cloche' in opt
+    studio(s, sol=-vitrine(B) if cloche else 0.)
+    if 'blend' in opt:
+        print('actions :', poser_actions(B))
+        bpy.ops.wm.save_as_mainfile(filepath=os.path.abspath(opt['blend']))
+        return
+    if opt.get('action'):
+        f, duree, boucle = ACTIONS[opt['action']]
+        n = int(opt.get('images') or 12)
+        fs = []
+        ts = eval('[' + opt['instants'] + ']') if opt.get('instants') else [duree * i / (n if boucle else n - 1) for i in range(n)]
+        for i, t in enumerate(ts):
+            g = os.path.join(ou, '%s%s-%02d.png' % (nom, opt['action'], i))
+            fs.append(g)
+            if 'reprise' in opt and os.path.exists(g):
+                continue
+            B.appliquer(**etat(opt['action'], t))
+            camera(s, vues[0], B)
+            rendre(s, g)
+        mosaique(fs, os.path.join(ou, nom + opt['action'] + '.jpg'), int(opt.get('col') or 4))
+        return
+    c = dict(EMPAILLE) if 'empaille' in opt else {}
+    c.update(eval('dict(' + opt.get('ctrl', '') + ')'))
+    B.appliquer(**c)
+    for v in vues:
         camera(s, v, B)
-        rendre(s, os.path.join(ou, opt.get('nom', '') + v + '.png'))
+        rendre(s, os.path.join(ou, nom + v + '.png'))
 
 
 if __name__ == '__main__':

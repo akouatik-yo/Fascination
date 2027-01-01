@@ -154,7 +154,7 @@ def toutes():
              joint=simple('joint', (.018, .014, .012), .9), laiton=laiton(), fer=simple('fer', (.035, .03, .028), .5, Metallic=.8), vert=peinte('vert', (.030, .085, .062)), bleu=peinte('bleu', (.030, .070, .125)),
              ocre=peinte('ocre', (.36, .17, .035)), vitre=vitre_nuit(), vitrail=vitrail(), toile=toile(), cire=cire(), braise=lueur('braise', (1., .50, .10), 5.),
              feuille=simple('feuille', (.045, .11, .028), .45), velours=simple('velours', (.20, .008, .014), .8, Sheen_Weight=1., Sheen_Tint=(.9, .2, .2)), corde=simple('corde', (.35, .24, .12), .9))
-    M['tapis'] = tapis(); M['faisceau'] = faisceau(); M['puits'] = simple('puits', (.02, .015, .01), .8); M['fond_dore'] = lueur('fond_dore', (1., .40, .06), 9.)
+    M['tapis'] = tapis(); M['faisceau'] = faisceau(); M['puits'] = simple('puits', (.02, .015, .01), .8); M['fond_dore'] = lueur('fond_dore', (1., .38, .05), 5.)
     M['cadre'] = laiton('cadre', (.62, .34, .095), (.12, .05, .018), rug=.36)
     return M
 

@@ -179,8 +179,8 @@ def rangs(graine=4):
     # culottes : manchons de plumes sur les cuisses
     o2, d2, t2, e2, te2, pi2, f2 = [], [], [], [], [], [], []
     for s in (1, -1):
-        for k, z in enumerate((.345, .325, .305, .285, .265, .246, .228, .213)):
-            n = 15 - k
+        for k, z in enumerate((.345, .325, .305, .285, .265, .246, .230, .216, .204)):
+            n = 16 - k
             c = A(s * (.092 + .011 * k / 7), .125 + .022 * k / 7, z)
             for i in range(n):
                 a = 2 * math.pi * (i + .5 * (k % 2)) / n + g.normal(0, .05)
@@ -258,7 +258,7 @@ def queue(c):
         for i in range(n):
             u = (i + .5) / n * 2 - 1
             o = lis(0, 1, np.float64(r * 1.22 - .22 * (1 - abs(u))))
-            el = math.radians(-34 + (34 + 74) * lis(0, .85, np.float64(r)) + inc * (.4 + .6 * r))
+            el = math.radians(-56 + (56 + 74) * lis(0, .85, np.float64(r)) + inc * (.4 + .6 * r))
             ouv = math.radians(13 + (104 - 13) * o) * rel
             phi = u * ouv
             up = A(0, math.cos(el), math.sin(el))

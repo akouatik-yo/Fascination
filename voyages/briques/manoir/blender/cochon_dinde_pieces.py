@@ -4,6 +4,8 @@ Une pose = un dictionnaire de contrôles (voir REPOS). `deformer(P, c)` s'appliq
 point du repos : peau, racine d'un poil, pied d'une plume. Tout le reste en découle.
 """
 import math
+import os
+import pickle
 
 import numpy as np
 
@@ -78,8 +80,10 @@ def deformer(P, c, rigide=False, pieds=True):
                 D += np.stack([.010 * c['groin_x'] * g, -.003 * abs(c['groin']) * g, .010 * c['groin'] * g], -1)
             if c['machoire']:
                 g = (z < C.levre(x, f)) * lis(.052, .115, f + .0 * x) * lis(-.150, -.085, z)
-                q = tourne(Q, (1, 0, 0), g * math.radians(13) * c['machoire'], (0, -.02, -.030))
+                q = tourne(Q, (1, 0, 0), g * math.radians(19) * c['machoire'], (0, -.02, -.030))
                 D += q - Q
+                fond = np.exp(-((z - C.levre(x, f)) / .0013) ** 2) * lis(.06, .09, f) * c['machoire']
+                D[:, 1] += .022 * fond
             for s, n in ((1, 'oreille_g'), (-1, 'oreille_d')):
                 if c[n]:
                     o = OREILLE * A(s, 1, 1)
@@ -114,6 +118,10 @@ def deformer(P, c, rigide=False, pieds=True):
                               tourne(pv, (1, 0, 0), (1 - lis(.05, .11, R0[:, 2])) * min(leve * 14, .7), piv), pv)
             B = B + (pv - B) * wf[:, None]
             B[:, 1] += genou * pate
+        for s, n in ((1, 'arg'), (-1, 'ard')):          # les cuisses suivent un peu leur pied
+            if c[n + '_y'] or c[n + '_z']:
+                g = (R0[:, 0] * s > .02) * lis(.0, .08, R0[:, 1]) * (1 - lis(.17, .36, R0[:, 2])) * .42
+                B = B + g[:, None] * A(0, c[n + '_y'], c[n + '_z'] * .6)
     return B.reshape(forme)
 
 
@@ -238,7 +246,7 @@ def cils(c, s):
     M = repere_oeil(s)
     L = []
     g = np.random.default_rng(5)
-    for haut, n, lg in ((True, 34, .0215), (False, 16, .0075)):
+    for haut, n, lg in ((True, 28, .0210), (False, 11, .0062)):
         beta, e = bord(c, s, haut)
         sg = 1 if haut else -1
         for i in range(n):
@@ -346,11 +354,11 @@ def _champ_grappe(c, r, k=.0016):
 
 # barbillons (repère monde, au repos) : (ligne, rayons, grosseur des grains)
 BARBILLONS = [
-    ([(.003, -.366, .552), (.002, -.384, .510), (.004, -.394, .450), (.008, -.392, .385), (.010, -.386, .362)], (.011, .0115, .0140, .0240, .0170), .0080),
-    ([(.022, -.360, .552), (.031, -.376, .505), (.037, -.380, .460), (.040, -.374, .425)], (.009, .0110, .0180, .0150), .0072),
-    ([(-.020, -.360, .552), (-.026, -.380, .500), (-.032, -.386, .440), (-.034, -.380, .402)], (.010, .0115, .0155, .0205), .0076),
-    ([(.050, -.330, .566), (.060, -.341, .530), (.066, -.336, .490), (.066, -.328, .468)], (.009, .0120, .0165, .0120), .0070),
-    ([(-.048, -.332, .566), (-.058, -.344, .528), (-.061, -.342, .486)], (.009, .0130, .0160), .0070),
+    ([(.003, -.356, .574), (.002, -.384, .510), (.004, -.394, .450), (.008, -.392, .385), (.010, -.386, .362)], (.011, .0115, .0140, .0240, .0170), .0080),
+    ([(.022, -.350, .574), (.031, -.376, .505), (.037, -.380, .460), (.040, -.374, .425)], (.009, .0110, .0180, .0150), .0072),
+    ([(-.020, -.350, .574), (-.026, -.380, .500), (-.032, -.386, .440), (-.034, -.380, .402)], (.010, .0115, .0155, .0205), .0076),
+    ([(.046, -.296, .622), (.060, -.330, .562), (.062, -.339, .530), (.066, -.336, .490), (.066, -.328, .468)], (.009, .0120, .0165, .0120), .0070),
+    ([(-.044, -.296, .622), (-.057, -.332, .562), (-.060, -.342, .530), (-.061, -.342, .486)], (.009, .0130, .0160), .0070),
     ([(.014, -.350, .535), (.018, -.358, .470), (.014, -.352, .415)], (.012, .0140, .0110), .0066),
     ([(-.012, -.350, .535), (-.014, -.358, .470), (-.014, -.352, .400)], (.012, .0145, .0115), .0066),
     # la peau grumeleuse remonte vers les bajoues
@@ -520,9 +528,10 @@ def poser_patte(P, c, s):
     q = (P - J0) @ T2.T + j
     r = P - F0 + f
     if lv > 1e-4:
-        r = tourne(r, (1, 0, 0), np.full(len(P), min(lv * 16, .9)), f)
+        r = tourne(r, (1, 0, 0), np.full(len(P), min(lv * 12, .62)), f)
         loin = np.linalg.norm((P - F0)[:, :2], axis=1)
-        r[:, 2] -= lis(.02, .11, loin) * min(lv * .9, .030)
+        r[:, 2] -= lis(.02, .11, loin) * min(lv * .7, .024)
+        r[:, 2] = np.maximum(r[:, 2], .0015)
     return (r * (1 - wp) + q * wp) * (1 - wj) + a * wj
 
 
@@ -546,3 +555,17 @@ def tire_bouchon(c, n=90):
     P, Q = tube(p, r, 14)
     M, T = corps_rigide(c)
     return ((P - A(0, 0, .38)) @ M.T + A(0, 0, .38) + T), Q
+
+
+def sculptures(cache):
+    """Caroncules, sabots, patte : calculés une fois, gardés en cache."""
+    cle = C.empreinte(spline, _grappe, _champ_grappe, grappes, champ_sabot, sabots, champ_patte, patte, C.mailler, C.coller, C.ell, C.cone, C.uni,
+                      BARBILLONS, GLAND, HANCHE, JARRET, PIED, DOIGTS, C.TETE, C.TANGAGE, C.ET)
+    f = os.path.join(cache, 'pieces-%s.pkl' % cle)
+    if os.path.exists(f):
+        return pickle.load(open(f, 'rb'))
+    os.makedirs(cache, exist_ok=True)
+    g = dict(g=grappes(), s=sabots(), p=patte())
+    pickle.dump(g, open(f + '.t', 'wb'))
+    os.replace(f + '.t', f)
+    return g

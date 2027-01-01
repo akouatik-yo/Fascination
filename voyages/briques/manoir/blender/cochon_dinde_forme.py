@@ -5,6 +5,7 @@ Repère : face vers -Y, Z haut, sol en 0, mètres (0,80 m au garrot du crâne). 
 Rien ici ne dépend de Blender : on sculpte et on regarde sans la file d'attente (voir `apercu`).
 """
 import hashlib
+import inspect
 import math
 import os
 
@@ -168,7 +169,7 @@ def tete(Q, sans_oreille=False):
     d = uni(d, mus, .035)                                                 # museau
     d = uni(d, ell(Q, (0, -.095, -.064), (.056, .072, .034)), .030)       # menton
     d = uni(d, ell(Q, (.050, -.066, .078), (.034, .026, .014), rotz(-.25) @ roty(.34)), .034)    # arcade, haute et étonnée
-    d = uni(d, ell(Q, (.066, -.088, -.012), (.028, .026, .016)), .022)    # pommette
+    d = uni(d, ell(Q, (.068, -.080, -.022), (.028, .024, .016)), .026)    # pommette
     # plis au-dessus du museau
     pl = np.exp(-((z - .048) / .022) ** 2) * np.exp(-(x / .038) ** 2) * lis(.100, .120, f) * (1 - lis(.160, .175, f))
     d = d + .0012 * pl * np.sin(f * 2 * math.pi / .0155)
@@ -190,7 +191,7 @@ def tete(Q, sans_oreille=False):
     d = ote(d, bouche, .0035)
     # orbite
     o = np.linalg.norm(Q - OEIL, axis=1)
-    d = ote(d, o - (R_OEIL + .0037), .009)
+    d = ote(d, o - (R_OEIL + .0036), .005 + .011 * lis(.030, .008, z))
     if not sans_oreille:
         d = uni(d, oreille(Q), .016)
     return d
@@ -349,10 +350,15 @@ def normales(P, Q):
     return unit(r)
 
 
+def empreinte(*choses):
+    """Clé de cache : le source des fonctions et la valeur des constantes qui comptent."""
+    t = ''.join(inspect.getsource(x) if callable(x) else repr(x) for x in choses)
+    return hashlib.sha1(t.encode()).hexdigest()[:12]
+
+
 def corps(cache=None, fin=.0026, gros=.0048):
     """Maillage du corps (sommets, quads). `cache` : dossier où garder le résultat."""
-    cle = hashlib.sha1(open(__file__, 'rb').read() + repr((fin, gros)).encode()).hexdigest()[:12]
-    # seule la partie « champ » compte : le fichier entier fait foi, c'est plus simple et sûr
+    cle = empreinte(vers_tete, levre, oreille_feuille, oreille, tete, champ, mailler, lisser, coller, corps, TETE, TANGAGE, ET, OEIL, GROIN, RG, fin, gros)
     fi = cache and os.path.join(cache, f'corps-{cle}.npz')
     if fi and os.path.exists(fi):
         z = np.load(fi)

@@ -22,12 +22,13 @@ vec2 q=sign(f)*smoothstep(.2,.8,abs(f));vec4 s=texture(uS,(p-f+mix(f,q,.3+.7*smo
 vec2 e=f*uL.xy*uT.zw;float dn=max(exp(-1.1*dot(e,e)),.06),al=dn/(n+dn);if(n<.5)al=max(al,1.-n*2.);vec4 r=mix(K,s,al);r.rgb=deY(r.rgb);o=clamp(r+(ha(gl_FragCoord.xy+uG*17.)-.5)/255.*step(.002,r.a),0.,1.);}`;
   /* reposée sur l'image finie */
   const VS_POSER = `uniform vec4 uRect;uniform vec3 uRd,uRh,uF,uO;uniform mat4 uVPh;uniform float uAxe;out vec3 vQ;void main(){vec2 c=vec2((gl_VertexID&1)==1?uRect.z:uRect.x,(gl_VertexID&2)==2?uRect.w:uRect.y);vec2 p=c*2.-1.;vQ=(uVPh*vec4(uO+(uF+uRd*p.x+uRh*p.y)*uAxe,1.)).xyw;gl_Position=vec4(p,0.,1.);}`;
-  const FS_POSER = MR.BRUIT + MR.CODE + `in vec3 vQ;uniform sampler2D uH,uA;uniform float uGrain,uNet;out vec4 o;void main(){vec4 e=uNet>.5?texelFetch(uH,ivec2(gl_FragCoord.xy),0):texture(uH,vQ.xy/vQ.z*.5+.5);if(e.a<.004)discard;float a=e.a*(1.-texelFetch(uA,ivec2(gl_FragCoord.xy),0).a);
-o=vec4(decoder(min(e.rgb/e.a,1.))*a*(1.+(ha(gl_FragCoord.xy+.5)-.5)*uGrain*vec3(1./64.,1./64.,1./32.)),a);}`;
+  const FS_POSER = MR.BRUIT + MR.CODE + `in vec3 vQ;uniform sampler2D uH,uA;uniform float uGrain,uNet,uVif;uniform vec2 uPas;out vec4 o;void main(){vec2 c=gl_FragCoord.xy*uPas-.5;vec4 e=uNet>.5?texelFetch(uH,ivec2(gl_FragCoord.xy),0):texture(uH,vQ.xy/vQ.z*.5+.5);if(e.a<.004)discard;if(uVif>0.){/* le piqué du laiton et des grains, adouci par la recomposition */vec2 u=uNet>.5?gl_FragCoord.xy*uPas:vQ.xy/vQ.z*.5+.5;vec4 s=texture(uH,u+vec2(uPas.x,0.))+texture(uH,u-vec2(uPas.x,0.))+texture(uH,u+vec2(0.,uPas.y))+texture(uH,u-vec2(0.,uPas.y));if(s.a>3.9)e.rgb=clamp(e.rgb+(e.rgb-s.rgb*.25)*uVif,e.rgb*.6,e.rgb*1.5);}float a=e.a*(1.-texelFetch(uA,ivec2(gl_FragCoord.xy),0).a);
+/* le sablier ne s'assombrit pas vers les bords de l'écran */o=vec4(decoder(min(e.rgb/e.a,1.))*a/(1.-.34*dot(c,c))*(1.+(ha(gl_FragCoord.xy+.5)-.5)*uGrain*vec3(1./64.,1./64.,1./32.)),a);}`;
   const halton = (i, b) => { let f = 1, r = 0; while (i > 0) { f /= b; r += f * (i % b); i = Math.floor(i / b); } return r; };
   /* volume du sablier : anneaux [hauteur, rayon] de ce qui tourne (repère du verre) et de ce qui reste (sol = 0) */
   const TOURNE = [[-6.8, 1.9], [-6.3, 2.2], [-4.5, 3.1], [-1.5, 1.4], [1.5, 1.4], [4.5, 3.1], [6.3, 2.2], [6.8, 1.9]], RESTE = [[0, 3.45], [1, 3.5], [3.5, 3.5], [5.5, 2.3], [7.1, 1.6]];
 
+  MR.VIF = .7;
   MR.Couche = class {
     constructor() { this.pRendre = MR.programme('laiton et sable codés', null, FS_RENDRE); this.pBornes = MR.programme('bornes', null, FS_BORNES); this.pSuivre = MR.programme('recomposition', null, FS_SUIVRE); this.pPoser = MR.programme('couche posée', VS_POSER, FS_POSER); this.n = 0; this.reunies = 0; this.k = 0; this.attente = null; this.pose = null; }
     jeter() { const gl = MR.gl; for (const n of ['op', 'co', 'bo']) if (this[n]) { this[n].jeter(); this[n] = null; } for (const h of this.hist || []) h.jeter(); this.hist = null; if (this.pr) gl.deleteRenderbuffer(this.pr); this.pr = null; this.l = 0; this.oublier(); }
@@ -43,7 +44,7 @@ o=vec4(decoder(min(e.rgb/e.a,1.))*a*(1.+(ha(gl_FragCoord.xy+.5)-.5)*uGrain*vec3(
       const mx = .004 + 4 / this.l, my = .006 + 4 / this.h; a = borne(a - mx, 0, 1); c = borne(c + mx, 0, 1); b = borne(b - my, 0, 1); d = borne(d + my, 0, 1); return c - a < .002 || d - b < .002 ? null : [a, b, c, d];
     }
     ciseaux(r, l, h) { const gl = MR.gl, x = Math.floor(r[0] * l), y = Math.floor(r[1] * h); gl.enable(gl.SCISSOR_TEST); gl.scissor(x, y, Math.ceil(r[2] * l) - x, Math.ceil(r[3] * h) - y); }
-    /* o : { tranches, verre, sable, monture, recomposition } ; fond(c) peint le décor vu au travers */
+    /* o : { tranches, verre, sable, monture, grains, recomposition } ; fond(c) peint le décor vu au travers */
     avancer(C, S, fond, o) {
       if (this.attente) { const a = this.attente; this.attente = null; this.finir(a, S, o); return; }
       const r = this.rectangle(C, S); this.rect = r; if (!r) return; this.n = this.n % 32 + 1; const jx = o.recomposition ? halton(this.n, 2) - .5 : 0, jy = o.recomposition ? halton(this.n, 3) - .5 : 0, VP = C.VP.slice();
@@ -54,7 +55,7 @@ o=vec4(decoder(min(e.rgb/e.a,1.))*a*(1.+(ha(gl_FragCoord.xy+.5)-.5)*uGrain*vec3(
       const gl = MR.gl; this.op.viser(); gl.disable(gl.SCISSOR_TEST); gl.depthMask(true); gl.stencilMask(255); gl.clearColor(0, 0, 0, 40); gl.clearDepth(1); gl.clearStencil(0); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT | gl.STENCIL_BUFFER_BIT); this.ciseaux(c.rect, this.l, this.h);
       gl.disable(gl.DEPTH_TEST); gl.disable(gl.BLEND); gl.disable(gl.CULL_FACE); fond(c);
       gl.disable(gl.BLEND); gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); gl.enable(gl.STENCIL_TEST); gl.stencilFunc(gl.ALWAYS, 1, 255); gl.stencilOp(gl.KEEP, gl.KEEP, gl.REPLACE); if (o.monture) S.laiton(c); if (o.sable) S.sable(c); gl.disable(gl.STENCIL_TEST);
-      if (o.verre) { gl.enable(gl.BLEND); gl.blendFuncSeparate(gl.ONE, gl.ONE, gl.ZERO, gl.ONE); gl.depthMask(false); S.dos(c); gl.depthMask(true); gl.disable(gl.BLEND); }
+      if (o.verre) { gl.enable(gl.BLEND); gl.blendFuncSeparate(gl.ONE, gl.ONE, gl.ZERO, gl.ONE); gl.depthMask(false); S.dos(c); if (o.grains) S.pluie(c, null); gl.depthMask(true); gl.disable(gl.BLEND); }
       gl.disable(gl.DEPTH_TEST); gl.disable(gl.SCISSOR_TEST);
     }
     finir(c, S, o) {
@@ -73,7 +74,7 @@ o=vec4(decoder(min(e.rgb/e.a,1.))*a*(1.+(ha(gl_FragCoord.xy+.5)-.5)*uGrain*vec3(
     get distances() { return this.op.t; }
     /* mélange (UN, UN − ALPHA) */
     poser(C, devant, grain) {
-      const p = this.pose, r = this.rect; if (!p || !r) return; const gl = MR.gl, m = .01; this.pPoser.utiliser().f('uRect', Math.max(0, r[0] - m), Math.max(0, r[1] - m), Math.min(1, r[2] + m), Math.min(1, r[3] + m)).v('uRd', C.d.map((x) => x * C.tx)).v('uRh', C.h3.map((x) => x * C.ty)).v('uF', C.f).v('uO', C.o).m4('uVPh', p.VP).f('uAxe', this.axe(C)).f('uNet', p.pose === C.pose ? 1 : 0).f('uGrain', grain).tex('uH', 0, this.hist[this.k].t).tex('uA', 1, devant); gl.bindVertexArray(MR.vide); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+      const p = this.pose, r = this.rect; if (!p || !r) return; const gl = MR.gl, m = .01; this.pPoser.utiliser().f('uRect', Math.max(0, r[0] - m), Math.max(0, r[1] - m), Math.min(1, r[2] + m), Math.min(1, r[3] + m)).v('uRd', C.d.map((x) => x * C.tx)).v('uRh', C.h3.map((x) => x * C.ty)).v('uF', C.f).v('uO', C.o).m4('uVPh', p.VP).f('uAxe', this.axe(C)).f('uNet', p.pose === C.pose ? 1 : 0).f('uGrain', grain).f('uVif', grain ? MR.VIF : 0).f('uPas', 1 / this.L, 1 / this.H).tex('uH', 0, this.hist[this.k].t).tex('uA', 1, devant); gl.bindVertexArray(MR.vide); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
     }
   };
 })(typeof window !== 'undefined' ? window : globalThis);

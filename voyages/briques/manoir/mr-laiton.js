@@ -21,7 +21,7 @@
   const courbe = (P, pas) => { pas = cotes(pas, 4); const o = [], n = P.length; for (let i = 0; i < n - 1; i++) { const a = P[Math.max(0, i - 1)], b = P[i], c = P[i + 1], d = P[Math.min(n - 1, i + 2)]; for (let k = 0; k < pas; k++) { const t = k / pas, t2 = t * t, t3 = t2 * t; o.push(b.map((_, j) => .5 * (2 * b[j] + (c[j] - a[j]) * t + (2 * a[j] - 5 * b[j] + 4 * c[j] - d[j]) * t2 + (3 * b[j] - a[j] - 3 * c[j] + d[j]) * t3))); } } o.push(P[n - 1].slice()); return o; };
   /* tube le long d'une courbe, section ronde ou à côtes, bouts fermés */
   const tube = (G, C, n, o = {}) => {
-    n = o.cote ? cotes(n, 12) : cotes(n, 6);
+    n = o.cote ? n : cotes(n, 6);
     const base = G.pos.length / 3, L = C.length, cote = o.cote || 0; let h = null;
     for (let i = 0; i < L; i++) {
       const t = V.unite(V.moins(C[Math.min(L - 1, i + 1)], C[Math.max(0, i - 1)])); if (!h) h = V.unite(V.croix(t, Math.abs(t[2]) < .9 ? [0, 0, 1] : [1, 0, 0])); h = V.unite(V.plus(h, t, -V.dot(h, t))); const b = V.croix(t, h), R = Math.max(.001, C[i][3]);

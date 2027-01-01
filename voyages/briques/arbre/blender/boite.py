@@ -568,18 +568,28 @@ def volume(s, f, lo, hi, n, groupe_sep=True):
     s.cycles.samples = 200
     s.cycles.use_adaptive_sampling = False
     s.render.bake.margin = 0
-    out = []
-    for quoi in ({'DIRECT'}, {'INDIRECT'}):
+    def cuit(quoi, allumees):
+        for L in s.objects:
+            if L.type == 'LIGHT':
+                L.hide_render = not allumees(L)
         bpy.ops.object.bake(type='DIFFUSE', pass_filter=quoi, margin=0, use_clear=True)
         a = np.array(im.pixels[:], 'f4').reshape(H * K, W * K, 4)[..., :3]
         a = a.reshape(H, K, W, K, 3).mean((1, 3)).reshape(nz, ny, nx, 6, 3)
-        out.append(a)
         print('volume', quoi, a.mean(), a.max(), flush=True)
+        return a
+    la = lambda L: L.name == 'lampe'
+    fond = s.world.node_tree.nodes['Background'].inputs[1]
+    f0, fond.default_value = fond.default_value, 0.
+    B = cuit({'DIRECT'}, la)                                    # bloc 0 : la lampe seule
+    fond.default_value = f0
+    out = [B, cuit({'DIRECT'}, lambda L: not la(L)) + cuit({'INDIRECT'}, lambda L: True)]
+    for L in s.objects:
+        L.hide_render = False
     bpy.data.objects.remove(o)
     V = np.stack(out)                                           # (2, nz, ny, nx, 6, 3)
     mx = float(np.percentile(V, 99.7))
     q = (np.sqrt(np.clip(V / mx, 0, 1)) * 255 + .5).astype('u1')
-    q.tofile(f)
+    q.transpose(0, 1, 2, 4, 3, 5).tofile(f)                     # (bloc, z, y, face, x, rvb)
     return dict(n=[nx, ny, nz], lo=lo, hi=hi, max=mx)
 
 

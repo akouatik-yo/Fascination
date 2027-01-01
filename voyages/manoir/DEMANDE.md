@@ -76,3 +76,6 @@ Ton retenu : gravure marine ancienne, savante et patinée ; monstres sérieux ; 
 
 ## Salle de jeu et grande verrière (01/01/2027 23:49), mot pour mot
 « Je te le dis pour plus tard, mais dans la salle de jeu, Fracas, badaboum et patatras se joueront sur des bornes d'arcade, pour justifier de leurs graphismes complètement différent du reste. Pour la grande verrière, pense que tu as déjà énormément travaillé sur celle du labo original. À mon avis, le mieux et le moins consommateur de ressources, serait de reprendre ce travail et de l'adapter à nos besoins. »
+
+## Aucun chantier nouveau avant la prochaine version (01/01/2027 23:56), mot pour mot
+« Ne lance pas d'autres chantiers que ceux qui sont en cours, afin de pouvoir construire l'apk quand tous ces environnements et ce qui les accompagne sera terminé »

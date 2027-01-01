@@ -45,7 +45,7 @@ Chaque module est rangé là où il aurait sa place si le manoir existait ; cinq
 | **La chambre du tisserand** | chaos | 2 | Un métier à tisser dont les fils sont de la lumière. | On marche sur le fil. | Le fil qui dépasse descend jusqu'au cube. |
 | **La chambre qui ment** | auberge | 3 | La porte est plus petite de près que de loin. Le reste est à l'avenant. | La chambre dit la vérité, et c'est pire. | La chambre a une fenêtre qui n'existe pas dehors. |
 | **La salle de bains** | bulles:etabli | 3 | Une baignoire à pattes de lion qui déborde de bulles immenses. | La baignoire est une mer et l'on entre dans les bulles. | Le siphon mène au lagon. |
-| **La salle de jeu** | fracas, badaboum, patatras, grenier | 5 | Une maison de poupée grande comme une armoire, un canon qui a déjà servi, un coffre d'où l'on s'échappe. | On est à l'échelle des jouets. | La maison de poupée est le manoir. Avec toi dedans. |
+| **La salle de jeu** | fracas, badaboum, patatras, grenier | 5 | Une maison de poupée grande comme une armoire, un canon qui a déjà servi, un coffre d'où l'on s'échappe. Trois bornes d'arcade pour Fracas, Badaboum et Patatras, et le petit train sur sa table. | On est à l'échelle des jouets. | La maison de poupée est le manoir. Avec toi dedans. |
 
 ### Combles et tours
 

@@ -151,12 +151,29 @@
     if (DM.vignettes) { const im = new Image(); if (!DM.vignettes[f]) return Promise.reject(new Error('sans vignette')); im.src = DM.vignettes[f]; return im.decode().then(() => im); }
     return lireBlob(new URL('../menu/vignettes/' + f + '.webp', ICI).href).then(createImageBitmap);
   }
+  /* une borne d'arcade : caisson, écran penché qui porte la carte, pupitre, enseigne lumineuse */
+  function poserBorne(g, m, ou, mat) {
+    const [x, y, h] = ou.pos, a = (180 - ou.az) * RAD, l = m.taille || .95, ht = l * 420 / 512, axe = new T.Vector3(Math.sin(a), 0, Math.cos(a)), au = (v, haut) => new T.Vector3(x, h + haut, y).addScaledVector(axe, v);
+    const bloc = (lx, ly, lz, v, haut, couleur, penche = 0) => { const b = new T.Mesh(new T.BoxGeometry(lx, ly, lz), couleur.isMaterial ? couleur : new T.MeshLambertMaterial({ color: couleur })); b.rotation.set(penche, a, 0, 'YXZ'); b.position.copy(au(v, haut)); g.add(b); };
+    bloc(l + .16, .95, .74, 0, .475, 0x4a4152);                                   // le caisson
+    bloc(l + .16, ht + .14, .12, -.16, .95 + ht / 2, 0x2f2a38, -.2);              // le dos de l'écran, penché
+    for (const s of [-1, 1]) { const q = au(-.02, 1.2); q.addScaledVector(new T.Vector3(axe.z, 0, -axe.x), s * (l / 2 + .1)); const f = new T.Mesh(new T.BoxGeometry(.05, 1.9, .6), new T.MeshLambertMaterial({ color: 0x4a4152 })); f.rotation.y = a; f.position.set(q.x, h + .95, q.z); g.add(f); }
+    bloc(l + .1, .07, .34, .32, .98, 0xd8cbb2, .22);                              // le pupitre
+    for (const [dx, c] of [[-.2, 0xd05a4e], [.06, 0xd9a441], [.22, 0x6f9bd1]]) { const b = new T.Mesh(new T.CylinderGeometry(.045, .045, .07, 10), new T.MeshBasicMaterial({ color: c })); b.position.copy(au(.34, 1.04)).addScaledVector(new T.Vector3(axe.z, 0, -axe.x), dx); g.add(b); }
+    bloc(l + .18, .24, .42, -.14, 1.07 + ht, new T.MeshBasicMaterial({ color: { rouge: 0xff6b57, bleu: 0x5fc4ff, vert: 0x8fe06a }[m.borne] || 0xffc94d }));   // l'enseigne
+    const e = new T.Mesh(new T.PlaneGeometry(l, ht), mat); e.rotation.set(-.2, a, 0, 'YXZ'); e.position.copy(au(-.085, .95 + ht / 2)); g.add(e);
+    return e.position.clone();
+  }
   function poserCarte(m, ou) {
     const g = new T.Group(); g.userData.module = m.cle; const taille = m.taille || 1.6, ht = taille * 420 / 512, pos = ou.pos, az = ou.az;
-    const socle = new T.Mesh(new T.CylinderGeometry(.5, .58, .34, 20), new T.MeshLambertMaterial({ color: 0xd9a441 })); socle.position.set(pos[0], pos[2] + .17, pos[1]); g.add(socle);
     const { c, peindre } = toileCarte(m), tex = new T.CanvasTexture(c); tex.colorSpace = T.SRGBColorSpace; tex.anisotropy = 4;
-    const mat = new T.MeshBasicMaterial({ map: tex }), centre = new T.Vector3(pos[0], pos[2] + .36 + ht / 2, pos[1]);
-    for (const k of [0, 180]) { const p = new T.Mesh(new T.PlaneGeometry(taille, ht), mat); const a = (180 - az + k) * RAD; p.rotation.y = a; p.position.copy(centre).add(new T.Vector3(Math.sin(a) * .006, 0, Math.cos(a) * .006)); g.add(p); }
+    const mat = new T.MeshBasicMaterial({ map: tex });
+    let centre = new T.Vector3(pos[0], pos[2] + .36 + ht / 2, pos[1]);
+    if (m.borne) centre = poserBorne(g, m, ou, mat);
+    else {
+      const socle = new T.Mesh(new T.CylinderGeometry(.5, .58, .34, 20), new T.MeshLambertMaterial({ color: 0xd9a441 })); socle.position.set(pos[0], pos[2] + .17, pos[1]); g.add(socle);
+      for (const k of [0, 180]) { const p = new T.Mesh(new T.PlaneGeometry(taille, ht), mat); const a = (180 - az + k) * RAD; p.rotation.y = a; p.position.copy(centre).add(new T.Vector3(Math.sin(a) * .006, 0, Math.cos(a) * .006)); g.add(p); }
+    }
     E.modules.add(g);
     if (DM.MODULES[m.id]) vignette(m).then((im) => { if (!E || !g.parent) return; peindre(im); tex.needsUpdate = true; salir(); }).catch(() => {});
     return { id: m.cle, m, centre, taille, ht, az, g };

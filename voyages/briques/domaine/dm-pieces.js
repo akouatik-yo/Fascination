@@ -398,11 +398,16 @@
     V.boite(-13, 6.8, E, 2.4, 1.4, 1.1, { mat: 'bois' }); V.boite(-13, 7.55, E + 1.1, 2.4, .15, 1, { mat: 'or' });
     for (const [x, y, h, c] of [[-14.2, -3.4, 0, 'rouge'], [-13.2, -3.4, 0, 'bleu'], [-13.7, -3.4, 1, 'or'], [-12, -3.6, 0, 'vert']]) V.boite(x, y, E + h, .95, .95, .95, { mat: c });
     V.rond(-18, 2, E + .02, 3.2, .03, { mat: 'rose' }); V.personne(-18.5, 2.5, E);
+    /* la table du petit train : un ovale de voie, trois wagons */
+    table(V, -15.2, 4.5, E, 3, 2, .75);
+    const voie = Array.from({ length: 16 }, (_, i) => [-15.2 + 1.3 * Math.cos(i * PI / 8), 4.5 + .8 * Math.sin(i * PI / 8)]); voie.forEach((a, i) => poutre(V, [...a, E + .77], [...voie[(i + 1) % 16], E + .77], .06, 'sombre'));
+    for (const [i, c] of [[3, 'rouge'], [4, 'bleu'], [5, 'vert']]) V.boite(...voie[i], E + .8, .36, .22, i === 3 ? .34 : .24, { mat: c, tour: i * 22.5 + 90 });
   }, {
     vues: [vp('seuil', 'En entrant', -11, 2, 180, E), vp('canon', 'Côté canon', -25, 7, -40, E), vp('poupee', 'Depuis la maison', -25, -3, 35, E), vp('coffre', 'Côté coffre', -18, 7.6, -90, E), vp('cubes', 'Côté cubes', -12, -2.5, 140, E)],
     passages: [va('hall/volee', 'Le hall', -9.8, 2, E, ['seuil', 'canon']), va('couloir/seuil', 'Les chambres, par le hall', -10, 4, E, ['seuil']),
       va('salon/tribune', 'L’escalier de souris', -9.7, -3, E, ['seuil', 'cubes'], true)],
-    modules: [M('grenier', -23, -1.9, E, 135, 1.3), M('fracas', -22, 3.6, E, 60, 1.3), M('patatras', -14.6, 5, E, 300, 1.3), M('badaboum', -15, -1.8, E, 240, 1.3)],
+    /* les trois jeux se jouent sur des bornes d'arcade (leurs dessins diffèrent du reste : la borne le justifie) ; borne : couleur de l'enseigne */
+    modules: [M('grenier', -15.2, 4.5, E + .75, 75, 1), M('fracas', -20.1, -4.15, E, 180, .95, { borne: 'rouge' }), M('badaboum', -18.6, -4.15, E, 180, .95, { borne: 'bleu' }), M('patatras', -17.1, -4.15, E, 180, .95, { borne: 'vert' })],
   }));
 
   /* ============================================================ COMBLES ET TOURS (sol 21) */

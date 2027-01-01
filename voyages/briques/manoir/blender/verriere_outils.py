@@ -25,7 +25,7 @@ def peindre_ciel(f, mer=None, W=6144):
     R = [(-.25, .55, .30, .6, 1.25), (.95, .70, .34, 2.4, 1.0), (2.6, .9, .5, 4.4, .8), (-1.9, .6, .4, 1.9, .55)]; aur = np.zeros((h, w, 3), 'f4'); rg = np.random.default_rng(8)
     fil = lambda n, a, p: (np.interp(np.arange(8192) / 8192 * n, np.arange(n + 1), np.r_[(v := rg.uniform(a, 1., n) ** p), v[0]])).astype('f4'); strie = fil(620, .05, 1.6) * .65 + fil(150, .1, 1.2) * .35; larg = fil(34, .0, 1.5); alea = rg.uniform(-.5, .5, (h, w)).astype('f4'); N_ = 56
     for z0 in np.linspace(1., 3.4, N_):
-        z = z0 + alea * 2.4 / N_; q = np.where(ok, z / np.maximum(up, .012), 0); X, Y = dx * q, dy * q; u = (z - 1.) / 2.4
+        z = z0 + alea * 2.4 / N_; q = np.where(ok, z / np.maximum(up, .012), 0); X, Y = dx * q, dy * q; u = np.clip((z - 1.) / 2.4, 0, 1)
         for c, a, b, ph, force in R:
             # le rideau court du nord au sud, à l'est de la pièce ; il ondule, se replie, et tout son rayonnement monte
             s_, d = Y * .94 - X * .34, X * .94 + Y * .34; g = c + a * np.sin(.9 * s_ + ph) + b * .6 * np.sin(2.3 * s_ + 2 * ph) + .13 * np.sin(6.1 * s_ + ph * 3) + .05 * np.sin(14. * s_ + ph); p = 1 + np.abs(a * .9 * np.cos(.9 * s_ + ph) + b * 1.38 * np.cos(2.3 * s_ + 2 * ph) + .8 * np.cos(6.1 * s_ + ph * 3)) * .8

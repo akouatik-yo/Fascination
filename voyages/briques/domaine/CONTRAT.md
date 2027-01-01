@@ -31,7 +31,8 @@ Falaises à l'ouest et au nord du plateau ; l'entrée (porche, x 0, y 18) regard
 | `dm-pieces.js` | les vingt-deux lieux du manoir | W |
 | `dm-noyau.js`, `domaine.css` | caméra, vues, cercles, portes, modules, scènes finies | R |
 | `dm-plan.js` | plan par étage, d'après `plans.js` | R |
-| `dm-architecte.js` | carnet : noter, déplacer un module, copier | R |
+| `dm-architecte.js` | déplacer un module, liste des déplacements | R |
+| `dm-remarques.js` | le bouton orange dans la visite (brique `../remarques`) : où, quoi, image | C |
 | `dm-accueil.js`, `../../boutique/bt-domaine.js` | menu de démarrage, hôte dans l'application | R |
 | `voir.html` | visionneuse de travail | atelier |
 

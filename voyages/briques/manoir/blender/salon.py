@@ -304,14 +304,12 @@ def trophee(place, ident, largeur, hauteur, avance, entier, graine=1, reve=False
             X = importlib.import_module(os.path.basename(f)[:-3]); C = getattr(X, 'CONSTRUCTEURS', {})
             if not ident or ident not in C: continue
             import trophees as TR
-            avant = set(bpy.data.objects); Tr = C[ident](); m = TR.Montage(Tr); m.appliquer(Tr.controles(Tr.duree * INSTANT.get(ident, .5), True) if reve else Tr.controles(0., False)); R = bpy.data.objects.new('trophee-' + ident, None); bpy.context.scene.collection.objects.link(R); bpy.context.view_layer.update()
-            for o in [o for o in bpy.data.objects if o not in avant and o is not R]:
-                if o.type in ('LIGHT', 'CAMERA'): bpy.data.objects.remove(o)
-                elif o.parent is None: o.parent = R
-            return R
+            Tr = C[ident](); R = bpy.data.objects.new('trophee-' + ident, None); bpy.context.scene.collection.objects.link(R); m = TR.Montage(Tr, parent=R); m.appliquer(Tr.controles(Tr.duree * INSTANT.get(ident, .5), True) if reve else Tr.controles(0., False)); bpy.context.view_layer.update(); return R
         except Exception as e: print('trophée ignoré', f, ident, repr(e))
     return SO.trophee_attente(sum(map(ord, place)), largeur, hauteur, avance, entier) if os.environ.get('SALON_ATTENTE') else None
-INSTANT = {}      # instant du rêve montré par chaque trophée (fraction de son geste)
+INSTANT = dict(cerf=.14, licorne=.42, lievre=.45, mammouth=.55, truite=.45, dragon=.40)      # instant du rêve montré par chaque trophée (fraction de sa boucle)
+COTES = dict(cerf=(.77, .95), licorne=(.42, 1.05), lievre=(.37, .60), mammouth=(.52, .81), truite=(.64, .45), dragon=(.51, .51))      # largeur, hauteur, mouvement compris (M/T/LISTE.md)
+PENCHE = dict(honneur=24, hautg=12, hautd=12, coin=12, cathedrale=14, pilastre1=7, pilastre2=7, pilastre3=7, fenetre=7, intime=0)      # accrochés haut, ils se penchent vers la pièce (degrés)
 def baleine_mer():
     """En rêve, la mer monte plus haut que la fenêtre et une baleine passe derrière les vitres : celle des merveilles, sans son village ni son socle."""
     import bpy
@@ -339,7 +337,7 @@ def chouette(reve=False):
 def construire(reve=False, lod=0, argile=False, lumiere=True):
     import bpy, importlib
     bpy.ops.wm.read_factory_settings(use_empty=True)
-    h = Salon(reve, lod); h.murs(); h.fenetre_mer(); h.hotte(); h.dallage(); h.charpente(); h.tribune(); h.peupler(); h.desordre_feu()
+    h = Salon(reve, lod); h.sombres = []; h.murs(); h.fenetre_mer(); h.hotte(); h.dallage(); h.charpente(); h.tribune(); h.peupler(); h.desordre_feu()
     M = None if lod else matieres_salon(argile, reve); h.M = M; h.obs = h.f.objets(M, prefixe='salon')
     for o in h.obs:
         o.lightgroup = dict(vitrail='bougies', cire='bougies', fond_dore='sable', sable_or='sable').get(o['mat'], '')
@@ -377,7 +375,8 @@ def poser(h):
         except Exception as e: import traceback; print('objet', nom, k, repr(e), traceback.format_exc()[-400:]); continue
         r['bibelot'] = k.get('ident', nom) or nom
         if nom == 'trophee' and r.name.startswith('trophee-') and not r.get('ajuste'):     # ramené à la taille de sa place
-            bpy.context.view_layer.update(); I = r.matrix_world.inverted(); P = np.array([tuple(I @ o.matrix_world @ V_(c)) for o in r.children_recursive if o.type in ('MESH', 'CURVES') for c in o.bound_box]); d = np.ptp(P, axis=0); e = min(k['largeur'] / d[0], k['hauteur'] / d[2], 3.2); r.scale = (e,) * 3; r['ajuste'] = 1; print('trophée', k['ident'], np.round(d, 2).tolist(), 'x', round(e, 2))
+            bpy.context.view_layer.update(); I = r.matrix_world.inverted(); P = np.array([tuple(I @ o.matrix_world @ V_(c)) for o in r.children_recursive if o.type in ('MESH', 'CURVES') for c in o.bound_box]); d = np.ptp(P, axis=0); l_, h_ = COTES.get(r.name[8:].split('.')[0], (d[0], d[2])); e = min(k['largeur'] / l_, k['hauteur'] / h_, 3.2); r.scale = (e,) * 3; r['ajuste'] = 1; print('trophée', k['ident'], np.round(d, 2).tolist(), 'x', round(e, 2))
+            b = math.radians(PENCHE.get(k['place'], 0)); n_ = A(math.sin(math.radians(az)), math.cos(math.radians(az)), 0); r.rotation_euler = (b, 0, rz); r.location = V_(tuple(np.array(q) - n_ * math.sin(b) * .45 * h_ * e)); h.sombres.append((np.array(r.location), n_, e * h_))
         for o in r.children_recursive if vues else (): o['vues'] = vues
     bpy.context.view_layer.update()
     for o in bpy.context.scene.objects:
@@ -394,7 +393,7 @@ def fauteuil_couleur(c):
     return R
 
 # réglages de lumière (watts Blender)
-REG = dict(feu=430., feu_sol=340., feu_haut=190., baie=15., baie_haut=6., bougie=15., lustre=17., lampe=34., lave=1., tableau=12., dehors=1.15, tribune=26.)
+REG = dict(feu=430., feu_sol=340., feu_haut=190., baie=15., baie_haut=6., bougie=15., lustre=17., lampe=34., lave=1., tableau=12., dehors=1.15, tribune=26., trophee=15.)
 def lumieres(h, reg=None):
     import bpy
     r = dict(REG, **(reg or {})); s = bpy.context.scene; vl = s.view_layers[0]; L = HL.lampe
@@ -404,6 +403,7 @@ def lumieres(h, reg=None):
             o.visible_camera = False; racine = o
             while racine.parent: racine = racine.parent
             b = racine.get('bibelot', '')
+            if 'flamme' in o.name and b in COTES: o.lightgroup = 'bougies'; o.data.energy *= 6.; continue
             if b == 'lampe_lave': o.lightgroup = 'lampe'; o.data.energy *= r['lave']; continue
             if o.lightgroup == 'lampe': o.data.energy = r['lampe'] if b == 'lampe' else min(o.data.energy, 12.); continue
             o.data.energy = r['lustre'] if 'lustre' in b else r['bougie']; o.data.shadow_soft_size = .035; o.data.color = (1., .47, .13); o.lightgroup = 'bougies'
@@ -418,6 +418,8 @@ def lumieres(h, reg=None):
         elif f['type'] == 'vitrail': L('bougies_vitrail', 'AREA', f['p'], 9., (1., .5, .2), 'bougies', f['n'], shape='DISK', size=.7)
     for nom, (k, u, z, l, b) in TABLEAUX.items():
         R = MURS[k]; e = l / 1.5; L('bougies_tableau', 'AREA', gauchir(R(u, z + e * .5 + b + .30, -.85)), r['tableau'] * l, (1., .80, .58), 'bougies', R.n * .55 - A(0, 0, .80), shape='RECTANGLE', size=l * .8, size_y=.14)
+    for q, n, e in h.sombres:      # bougies de trophée : une lueur par-devant et de côté, sinon le poil se perd dans l'ombre
+        d = np.cross(n, (0, 0, 1)); L('bougies_trophee', 'AREA', q - n * (.75 + .55 * e) + d * .55 * e + A(0, 0, .35 * e), r['trophee'] * e ** 1.6, (1., .70, .42), 'bougies', n * 1. - d * .45 - A(0, 0, .25), shape='DISK', size=.35 * e)
     L('bougies_tribune', 'POINT', (7.9, 1.0, 3.2), r['tribune'], (1., .52, .18), 'bougies', shadow_soft_size=.25); L('bougies_tribune2', 'POINT', (7.9, -1.9, 3.2), r['tribune'] * .8, (1., .52, .18), 'bougies', shadow_soft_size=.25)
     if h.reve: L('nuit_mer', 'AREA', (-3., -12.5, 9.5), 2600., (.16, .55, 1.), 'nuit', (0, -.25, -1), shape='RECTANGLE', size=12., size_y=4.); L('nuit_mer2', 'AREA', (4., -9.2, 2.), 500., (.25, .75, 1.), 'nuit', (-.75, -.6, .15), shape='DISK', size=3.)
     f = img('mer-salon.png')

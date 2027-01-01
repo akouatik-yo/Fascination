@@ -268,16 +268,30 @@ class Oeil:
     """Un œil de verre avec ses deux paupières. s : +1 celui de droite pour qui regarde (x > 0)."""
 
     def __init__(self, s, pos, R, az, el=0., iris=.52, peau=(.3, .18, .12), couleurs=((.10, .035, .008), (.60, .28, .05)),
-                 local=None, w=1., cils=0., penche=0., ouv=50., pupille='ronde'):
+                 local=None, w=1., cils=0., penche=0., ouv=50., pupille='ronde', tete=None, poil=0, mat=None):
         self.s, self.pos, self.R, self.az, self.el, self.peau = s, A(*pos), R, az, el, peau
         self.local, self.w, self.cils, self.penche, self.ouv = local, w, cils, penche, ouv
         self.iris, self.couleurs, self.pupille = iris, couleurs, pupille
+        self.poil, self.mat, self.cils = poil, mat or ('peau', .55, .45), max(cils, .6)
+        if tete is not None:                                  # le ton de la tête tout autour de l'œil
+            P, col = tete
+            d = np.linalg.norm(P - self.pos, axis=1)
+            m = (d > R * .9) & (d < R * 1.7)
+            if m.sum() > 8:
+                self.peau = tuple(float(v) for v in col[m].mean(0))
 
     def base(self):
         """Colonnes : côté (x), arrière (y), haut (z) : l'œil regarde vers son -Y."""
         return (rotz(math.radians(self.az * self.s)) @ rotx(math.radians(-self.el)) @ roty(math.radians(-self.penche * self.s))).astype(F)
 
-    def _monde(self, q):
+    def _ferme(self, c):
+        return min(1., max(0., c['paup_g' if self.s < 0 else 'paup_d']))
+
+    def _monde(self, q, c=REPOS):
+        """Repère de l'œil -> monde ; il s'aplatit d'un quart en se fermant."""
+        q = q.copy()
+        k = 1 - .25 * self._ferme(c)
+        q[:, 1] = np.where(q[:, 1] < 0, q[:, 1] * k, q[:, 1])
         return (q @ self.base().T + self.pos).astype(F)
 
     def pieces(self):
@@ -286,7 +300,7 @@ class Oeil:
 
         def regard(V, c, m=None):
             M = rotz(math.radians(c['regard_x'])) @ rotx(math.radians(-c['regard_z']))
-            V = self._monde(V @ M.T * R)
+            V = self._monde(V @ M.T * R, c)
             return self.local(V, c) if self.local else V
         nom = 'oeil%+d' % self.s
         out = [Piece(nom, P, Q, ('oeil', self.couleurs, self.iris), w=self.w, local=regard, iris=I, uvw=P.copy()),
@@ -298,8 +312,18 @@ class Oeil:
                 V = self._paupiere(c, haut)[0]
                 return self.local(V, c) if self.local else V
             col = unie(P0, self.peau)
-            col[:K.NB * 4] *= .45                                 # le bord du cil
-            out.append(Piece(nom + ('h' if haut else 'b'), P0, Q0, ('peau', .45, .25), col=col, w=self.w, local=loc))
+            col[:K.NB * 3] *= .30                                 # le bord, net et sombre
+            u = np.repeat(np.arange(K.NP), K.NB)
+            col[u == 11] *= .55                                   # le pli
+            out.append(Piece(nom + ('h' if haut else 'b'), P0, Q0, self.mat, col=col, w=self.w, local=loc))
+            if self.poil:
+                out.append(self._duvet(haut, nom))
+        P0, Q0 = self._trait(REPOS)
+
+        def lt(V, c):
+            V = self._trait(c)[0]
+            return self.local(V, c) if self.local else V
+        out.append(Piece(nom + 't', P0, Q0, ('uni', (.012, .005, .004), .45), w=self.w, local=lt))
         if self.cils:
             P0, Q0 = self._cils(REPOS)
 
@@ -326,15 +350,15 @@ class Oeil:
         beta, e = self._bord(c, haut)
         R = self.R
         sg = 1 if haut else -1
-        prof = [(.30, 1.012), (.08, 1.012), (0, 1.03), (-.028, 1.07), (-.02, 1.11), (.03, 1.14), (.10, 1.15)]
+        prof = [(.30, 1.010), (.08, 1.010), (0, 1.022), (-.022, 1.045), (-.014, 1.068), (.03, 1.080), (.10, 1.085)]
         n = K.NP - len(prof)
         P = [(e + sg * de, h) for de, h in prof]
         fin = math.radians(118 if haut else 105)
         for k in range(n):
             u = (k + 1) / n
             phi = e + sg * .10 + (sg * fin - e - sg * .10) * u
-            pli = .03 * math.exp(-((u - .25) / .09) ** 2)
-            P.append((phi, 1.15 + .13 * lis(.05, .5, np.float64(u)) * (1 - .7 * lis(.7, 1, np.float64(u))) + pli))
+            pli = -.035 * math.exp(-((u - .30) / .07) ** 2)
+            P.append((phi, 1.088 + .085 * lis(.20, .75, np.float64(u)) + pli))
         out = []
         for phi, h in P:
             r = R * h
@@ -344,23 +368,60 @@ class Oeil:
         Q = K.grille_quads(K.NP, K.NB)
         if haut:
             Q = Q[:, ::-1]
-        return self._monde(q), Q
+        return self._monde(q, c), Q
+
+    def _trait(self, c):
+        """Le trait sombre au bord de la paupière du haut : fin ouvert, franc fermé."""
+        beta, e = self._bord(c, True)
+        R = self.R
+        r = R * 1.075
+        q = np.stack([np.cos(beta) * r, -np.sin(beta) * np.cos(e) * r, np.sin(beta) * np.sin(e) * r], -1).astype(F)
+        u = np.linspace(0, 1, len(beta))
+        return K.tube(self._monde(q, c), R * (.022 + .045 * self._ferme(c)) * np.sin(math.pi * (u * .9 + .05)) ** .6, 6)
+
+    def _duvet(self, haut, nom):
+        """Poil ras sur la paupière : il la suit."""
+        g = np.random.default_rng(17 + haut + 3 * (self.s > 0))
+        n = self.poil if haut else self.poil // 2
+        a = g.integers(5, K.NP - 2, n)
+        b = g.integers(1, K.NB - 2, n)
+        f = g.random((n, 2)).astype(F)
+        bruit_ = g.normal(0, .18, (n, 3)).astype(F)
+        L = self.R * .22 * g.uniform(.7, 1.3, n).astype(F)
+        t = np.linspace(0, 1, 3, dtype=F)[None, :, None]
+        R = self.R
+
+        def pts(c):
+            V = self._paupiere(c, haut)[0].reshape(K.NP, K.NB, 3)
+            r = (V[a, b] * (1 - f[:, :1]) + V[a + 1, b] * f[:, :1]) * (1 - f[:, 1:]) + (V[a, b + 1] * (1 - f[:, :1]) + V[a + 1, b + 1] * f[:, :1]) * f[:, 1:]
+            nr = unit(r - self.pos)
+            d = unit(nr * .35 + A(self.s * .6, .2, .5 if haut else -.6) + bruit_)
+            d = unit(d - nr * np.minimum((d * nr).sum(-1), 0)[:, None])
+            return (r[:, None] + d[:, None] * (L[:, None, None] * t)).reshape(-1, 3).astype(F)
+
+        def loc(V, c):
+            V = pts(c)
+            return self.local(V, c) if self.local else V
+        col = np.clip(np.tile(A(*self.peau), (n, 1)) * g.uniform(.82, 1.18, n)[:, None], 0, 1)
+        ray = R * .011 * (1 - .9 * t[0, :, 0])[None] * np.ones((n, 1), F)
+        return Poils(nom + ('vh' if haut else 'vb'), pts(REPOS).reshape(n, 3, 3), ray, col, np.broadcast_to(self.w, n), local=loc)
 
     def _cils(self, c):
         beta, e = self._bord(c, True)
         g = np.random.default_rng(3)
         L = []
         R = self.R
-        for i in range(15):
-            u = (i + .5) / 15
+        for i in range(13):
+            u = (i + .5) / 13
             b = .25 + (math.pi - .5) * u
             ee = np.interp(b, beta, e)
             base = A(math.cos(b), -math.sin(b) * math.cos(ee), math.sin(b) * math.sin(ee))
             ext = math.cos(b) * self.s
             lg = R * self.cils * (.55 + .45 * max(0, ext + .5)) * g.uniform(.85, 1.1)
             t = np.linspace(0, 1, 6, dtype=F)[:, None]
-            q = base * R * 1.10 + lg * (t * (base * .8 + A(.6 * math.cos(b), 0, 0)) + A(0, 0, 1) * (-.2 * t + .8 * t ** 2.2))
-            L.append(K.tube(self._monde(q.astype(F)), R * .035 * (1 - .92 * t[:, 0]), 4))
+            courbe_ = 1 - 2.0 * self._ferme(c) ** 2              # fermé, le cil retombe
+            q = base * R * 1.085 + lg * (t * (base * .8 + A(.6 * math.cos(b), 0, 0)) + A(0, 0, 1) * (-.2 * t + .8 * t ** 2.2) * courbe_)
+            L.append(K.tube(self._monde(q.astype(F), c), R * .032 * (1 - .92 * t[:, 0]), 4))
         return joindre(L)
 
 

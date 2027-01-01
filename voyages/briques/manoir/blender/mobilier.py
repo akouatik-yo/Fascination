@@ -23,15 +23,33 @@ V = Vector
 # ---------------------------------------------------------------- matières propres au mobilier
 
 def _tissu(nom, c):
-    m = M.uni('tissu_' + nom, c, 0.85, 0.0, 0.35, 180, Sheen_Weight=0.5, Sheen_Roughness=0.35,
-              Sheen_Tint=(min(1, c[0] * 2.5 + .05), min(1, c[1] * 2.5 + .05), min(1, c[2] * 2.5 + .05), 1),
-              Specular_IOR_Level=0.2)
+    """Velours et laines : grandes marbrures du poil, lustre en rasance, grain."""
+    nom = 'o_tissu_' + nom
+    m = bpy.data.materials.get(nom)
+    if m:
+        return m
+    m, nt, b = M._nouvelle(nom)
+    vec = M._coord(nt)
+    f = M._bruit(nt, vec, 6.5, 6, 0.65, 0.4)
+    col = M._rampe(nt, f, ((0.34, tuple(x * .45 for x in c)), (0.52, c), (0.70, tuple(min(1, x * 1.6 + .012) for x in c))))
+    nt.links.new(col, b.inputs['Base Color'])
+    M._set(b, Roughness=0.82, Sheen_Weight=0.5, Sheen_Roughness=0.35, Specular_IOR_Level=0.2,
+           Sheen_Tint=(min(1, c[0] * 2.2 + .08), min(1, c[1] * 2.2 + .08), min(1, c[2] * 2.2 + .08), 1))
+    M._relief(nt, b, M._bruit(nt, vec, 240, 2), 0.3, 0.002)
     return m
+
+
+IMAGES = os.environ.get('MANOIR_IMAGES', '/tmp/claude-0/s/515063359715/scratchpad/manoir/C/images')
+
+
+def _image_defaut(image, nom):
+    """Image donnée, sinon celle de l'atelier si elle existe ('' pour forcer la matière de secours)."""
+    return os.path.join(IMAGES, nom) if image is None else image
 
 
 def _pierre():
     if M.HALL is not None:
-        m = M._du_hall('o_hall_pierre', lambda n: M.HALL.pierre(n, (.21, .20, .165), (.36, .33, .25), (.16, .165, .14), coord='objet'))
+        m = M._du_hall('o_hall_pierre', lambda n: M.HALL.pierre(n, (.13, .122, .11), (.24, .215, .175), (.095, .10, .095), coord='objet'))
         if m:
             return m
     return M.uni('pierre', (0.30, 0.27, 0.21), 0.85, 0, 0.9, 14)
@@ -306,6 +324,8 @@ def cheminee_chouette(graine=101, energie=60.0):
     # bec crochu
     O._tube(R, pr, [(0, -.46, zy + .22), (0, -.66, zy + .04), (0, -.76, zy - .16), (0, -.71, zy - .34), (0, -.62, zy - .38)],
             [.085, .125, .09, .045, .008], 26, 16, 'bec', aplati=.72)
+    O._tube(R, M.uni('pierre_bec', (.52, .32, .10), .55, .25, .7, 25), [(0, -.50, zy + .20), (0, -.71, zy + .03), (0, -.82, zy - .18), (0, -.76, zy - .38), (0, -.65, zy - .43)],
+            [.07, .13, .095, .05, .006], 26, 16, 'bec', aplati=.7)
     for i in range(9):   # front
         x = (i - 4) * .085
         _plume(R, pr, (x, -.47, zy + .20 + .012 * abs(i - 4)), (x * 1.2, 1), .30 - .02 * abs(i - 4), .11, .06)
@@ -380,7 +400,7 @@ def canape(graine=102, couleur=(0.30, 0.055, 0.018), longueur=2.5, courbe=0.55):
     def dos(u, v):
         t = u * 2 - 1
         feston = .13 * abs(math.sin((t + 1) * PI * 2.5 / 2 + .0)) ** .6
-        haut = .40 + feston + .10 * (1 - t * t) - .30 * max(0, abs(t) - .82) / .18
+        haut = .52 + feston + .10 * (1 - t * t) - .30 * max(0, abs(t) - .82) / .18
         a = v * TAU
         c, s = math.cos(a), math.sin(a)
         z = .34 + haut / 2 + s * haut / 2
@@ -402,7 +422,7 @@ def canape(graine=102, couleur=(0.30, 0.055, 0.018), longueur=2.5, courbe=0.55):
         O._sphere(R, vel, .112, (c.x, c.y, .52), 20, 10, (1, .35, 1))
         O._sphere(R, M.metal('vieilor'), .026, (c.x, c.y - .045, .52), 12, 8, (1, .6, 1))
     base = [arc(-1 + i / 20, -.365) + V((0, 0, .17)) for i in range(41)]
-    O._tube(R, bois, base, .032, 60, 10, 'ceinture')
+    O._tube(R, bois, base, .055, 60, 12, 'ceinture', aplati=1.4)
     _clous(R, [p + V((0, -.012, .045)) for p in base], .011, .036)
     for u in (-.93, -.33, .33, .93):
         for prof in (-.27, .27):
@@ -419,7 +439,7 @@ def canape(graine=102, couleur=(0.30, 0.055, 0.018), longueur=2.5, courbe=0.55):
     return R
 
 
-def bergere(graine=103, couleur=(0.022, 0.075, 0.020)):
+def bergere(graine=103, couleur=(0.050, 0.072, 0.012)):
     """Bergère à oreilles, velours vert, clous de laiton, pieds tournés."""
     g = random.Random(graine)
     R = O._racine('bergere')
@@ -457,8 +477,8 @@ def bergere(graine=103, couleur=(0.022, 0.075, 0.020)):
         cx = x + s * .05
         O._sphere(R, vel, .083, (cx, -.36, .60), 22, 10, (1, .3, 1))
         _clous(R, [(cx + .072 * math.cos(a), -.388, .60 + .072 * math.sin(a)) for a in [TAU * i / 24 for i in range(25)]], .01, .028)
-        _clous(R, [(cx - .05, -.37, .52), (cx - .05, -.37, .22)], .01, .028)
-        _clous(R, [(cx + .05, -.37, .52), (cx + .05, -.37, .22)], .01, .028)
+        _clous(R, [(cx - .05, -.345, .52), (cx - .05, -.345, .22)], .01, .028)
+        _clous(R, [(cx + .05, -.345, .52), (cx + .05, -.345, .22)], .01, .028)
         for y in (-.29, .29):
             _balustre(R, bois, (s * .33, y, 0), .21, .036, 12, 'pied')
     _clous(R, [(-.37, -.355, .215), (.37, -.355, .215)], .01, .028)
@@ -676,7 +696,7 @@ def paravent(graine=108, feuilles=3, image=None):
     R = O._racine('paravent')
     b, or_ = M.bois('noyer', 'z'), M.metal('vieilor')
     l, H = .58, 1.75
-    fond = _image_ou(image, M.uni('paravent_uni', (.015, .055, .040), .45, 0, .2, 12))
+    fond = _image_ou(_image_defaut(image, 'paravent.png'), M.uni('paravent_uni', (.015, .055, .040), .45, 0, .2, 12))
     x = -feuilles * l * .94 / 2
     for k in range(feuilles):
         a = math.radians(20) * (1 if k % 2 else -1)
@@ -753,8 +773,8 @@ def malle(graine=109, ouverte=True):
         def capiton(u, v):
             x, y = (u - .5) * (L - .08), -P + .04 + v * (P - .08)
             q = math.sin((x + y) * PI / .11) * math.sin((x - y) * PI / .11)
-            return (x, y, .030 - .030 * abs(q) ** .5 + arc_(y + P / 2) * .35)
-        _grille(couv, doublure, capiton, 60, 40, 'capiton')
+            return (x, y, .016 - .011 * abs(q) ** .5 + arc_(y + P / 2) * .35)
+        _grille(couv, doublure, capiton, 90, 56, 'capiton')
         for i, (c, z) in enumerate((((.62, .50, .32), H * .60), ((.015, .075, .095), H * .80), ((.50, .36, .18), H * .93))):
             O._coussin(R, _tissu('linge%d' % i, c), g.uniform(-.1, .1), g.uniform(-.04, .02), z, .74 - i * .13, .42 - i * .05, .13, g, 16, .3)
         O._tube(R, _tissu('linge_pend', (.62, .50, .32)), [(-.22, -.05, H), (-.24, -.24, H + .04), (-.25, -.31, H - .04), (-.26, -.32, H - .2)],
@@ -783,6 +803,8 @@ def lutrin(graine=110, image=None):
     O._tube(pu, or_, [(-.44, -.33, .06), (.44, -.33, .06)], .011, 2, 8)
     cuir = M.uni('reliure1', (.16, .045, .012), .45, 0, .6, 90)
     O._boite(pu, cuir, (.80, .52, .025), (0, .01, .032), .008)
+    image = _image_defaut(image, 'pages-fougeres.png')
+    image = image if image and os.path.exists(image) else None
     page = _image_ou(image, M.uni('pages', (0.75, 0.58, 0.32), 0.8, 0, 0.5, 500))
     feuille = M.uni('fougere', (.035, .12, .02), .6)
     for s in (-1, 1):
@@ -1770,6 +1792,7 @@ def tapis(graine=126, forme='rect', largeur=2.4, longueur=1.7, image=None):
     g = random.Random(graine)
     R = O._racine('tapis')
     laine = M.uni('laine', (.22, .02, .02), .95, 0, 1.0, 160)
+    image = _image_defaut(image, 'tapis-rond.png' if forme == 'rond' else ('tapis-bleu.png' if graine % 2 else 'tapis-rouge.png'))
     mat = _image_ou(image, laine)
     if image and os.path.exists(image) and mat.node_tree.nodes['Principled BSDF'].inputs['Specular IOR Level'].default_value > .1:
         mat.node_tree.nodes['Principled BSDF'].inputs['Specular IOR Level'].default_value = .06

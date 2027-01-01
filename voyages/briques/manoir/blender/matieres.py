@@ -61,12 +61,13 @@ def bois(nom='bois', sombre=(.030, .011, .006), moyen=(.088, .034, .016), clair=
         Normal=n.relief(n.math('ADD', n.math('MULTIPLY', fil, .55), n.math('MULTIPLY', cernes, .45)), .42, .006))
     return n.m
 
-def pierre(nom='pierre', a=(.088, .118, .100), b=(.205, .205, .152), c=(.050, .090, .086), coord='loc', rug=.86):
+def pierre(nom='pierre', a=(.108, .116, .104), b=(.215, .200, .155), c=(.062, .084, .084), chaud=(.185, .158, .122), coord='loc', rug=.86):
     n = N(nom); L = n.loc(coord); t = n.attr('teinte')
-    base = n.rampe(t, (0, c), (.35, a), (.75, b), (1, a))
+    base = n.rampe(t, (0, c), (.22, a), (.45, tuple(x * .72 for x in chaud)), (.68, b), (.86, chaud), (1, a))
     gros = n.bruit(L, 5., 5., .62); fin = n.bruit(L, 42., 4., .65)
     col = n.mele(.85, base, n.rampe(gros, (.28, .38), (.7, 1.45)), 'MULTIPLY')
-    col = n.mele(n.rampe(n.bruit(L, 1.7, 4.), (.5, 0), (.72, .55)), col, (.07, .088, .055))   # un peu de mousse sombre
+    ou = n('TexCoord', 3); tache = n.math('MULTIPLY', n.rampe(n.bruit(ou, .34, 3.), (.46, 0), (.66, 1)), n.rampe(n.bruit(ou, 5.5, 6., .7), (.40, 0), (.60, 1)))   # la mousse court d'une pierre à l'autre
+    col = n.mele(n.math('MULTIPLY', tache, .75), col, (.042, .070, .030)); col = n.mele(n.rampe(n.bruit(ou, .9, 4.), (.42, .5), (.62, 0)), col, n.mele(1., col, (.62, .58, .55), 'MULTIPLY'))   # et la suie
     col = n.mele(n.math('MULTIPLY', n.attr('arete'), .3), col, (.33, .31, .24))
     trous = n.rampe(n('TexVoronoi', Vector=L, Scale=26.), (.08, 0), (.3, 1))
     h = n.math('ADD', n.math('MULTIPLY', gros, .9), n.math('ADD', n.math('MULTIPLY', fin, .28), n.math('MULTIPLY', trous, .22)))
@@ -116,9 +117,9 @@ def vitre_nuit(nom='vitre_nuit', force=2.2):
     plomb = n.rampe(n.math('MAXIMUM', fu, fw), (.440, 1), (.462, 0))
     cel = n('CombineXYZ', X=n.math('FLOOR', u), Y=n.math('FLOOR', w)); al = n('TexWhiteNoise', 0, Vector=cel)
     nue = n.bruit(L, 1.1, 5., .6, .6)
-    ciel = n.rampe(nue, (.25, (.012, .085, .17)), (.52, (.035, .24, .40)), (.8, (.15, .50, .66)))
+    ciel = n.rampe(nue, (.25, (.004, .022, .070)), (.52, (.010, .070, .175)), (.8, (.035, .175, .33)))
     c = n.mele(.8, ciel, n.rampe(al, (0, .45), (1, 1.5)), 'MULTIPLY')
-    et = n.rampe(n('TexVoronoi', Vector=L, Scale=13.), (.02, 1), (.055, 0)); c = n.mele(et, c, (2.6, 3., 3.2), 'ADD')
+    et = n.math('MULTIPLY', n.rampe(n('TexVoronoi', Vector=L, Scale=5.5), (.030, 1), (.085, 0)), n.rampe(n('TexWhiteNoise', 0, Vector=n('TexVoronoi', 2, Vector=L, Scale=5.5)), (.45, 0), (.95, 1))); c = n.mele(et, c, (1.9, 2.3, 2.6), 'ADD')   # quelques étoiles
     f = n.math('MULTIPLY', plomb, force); lp = n('LightPath', 0)
     n.p(Base_Color=(.01, .012, .014), Metallic=0., Roughness=n.math('ADD', .10, n.math('MULTIPLY', al, .25)), Emission_Color=c, Emission_Strength=f)
     return n.m
@@ -153,7 +154,7 @@ def toutes():
              joint=simple('joint', (.018, .014, .012), .9), laiton=laiton(), fer=simple('fer', (.035, .03, .028), .5, Metallic=.8), vert=peinte('vert', (.030, .085, .062)), bleu=peinte('bleu', (.030, .070, .125)),
              ocre=peinte('ocre', (.36, .17, .035)), vitre=vitre_nuit(), vitrail=vitrail(), toile=toile(), cire=cire(), braise=lueur('braise', (1., .50, .10), 5.),
              feuille=simple('feuille', (.045, .11, .028), .45), velours=simple('velours', (.20, .008, .014), .8, Sheen_Weight=1., Sheen_Tint=(.9, .2, .2)), corde=simple('corde', (.35, .24, .12), .9))
-    M['faisceau'] = faisceau(); M['puits'] = simple('puits', (.02, .015, .01), .8); M['fond_dore'] = lueur('fond_dore', (1., .40, .06), 9.)
+    M['tapis'] = tapis(); M['faisceau'] = faisceau(); M['puits'] = simple('puits', (.02, .015, .01), .8); M['fond_dore'] = lueur('fond_dore', (1., .40, .06), 9.)
     M['cadre'] = laiton('cadre', (.62, .34, .095), (.12, .05, .018), rug=.36)
     return M
 
@@ -161,6 +162,16 @@ def faisceau(nom='faisceau', force=.008):
     """Lame de lumière : transparente, un souffle d'émission qui s'éteint avec la distance."""
     n = N(nom); g = n.attr('teinte'); v = n.math('SUBTRACT', 1., g)
     e = n('Emission', Color=(.20, .58, 1.), Strength=n.math('MULTIPLY', n.math('POWER', v, 1.6), force)); n.t.links.new(n('AddShader', i0=n('BsdfTransparent'), i1=e), n.sortie.inputs[0]); return n.m
+
+def tapis(nom='tapis'):
+    """Tapis rond tissé : loc = (rayon, angle). Bandes, festons, rosace."""
+    n = N(nom); L = n.attr('loc', 1); r_, a = n('SeparateXYZ', 0, Vector=L), n('SeparateXYZ', 1, Vector=L); S = lambda x: n.math('SINE', x)
+    fest = n.math('ADD', r_, n.math('MULTIPLY', S(n.math('MULTIPLY', a, 24.)), .030)); ros = n.math('ADD', r_, n.math('MULTIPLY', S(n.math('MULTIPLY', a, 8.)), .10))
+    R, N_, O, B, I = (.20, .012, .016), (.018, .016, .030), (.42, .22, .055), (.020, .060, .085), (.46, .36, .22)
+    dur = lambda f, *p: (lambda o: o)(n.rampe(f, *p)); c1 = n.rampe(n.math('DIVIDE', ros, 1.72), (0, O), (.07, N_), (.10, R), (.26, I), (.285, B), (.42, O), (.44, R)); c2 = n.rampe(n.math('DIVIDE', fest, 1.72), (.60, O), (.63, N_), (.72, I), (.74, R), (.86, O), (.88, B), (.95, N_))
+    for s_ in (c1, c2): s_.node.color_ramp.interpolation = 'CONSTANT'
+    c = n.mele(n.rampe(n.math('DIVIDE', r_, 1.72), (.57, 0), (.58, 1)), c1, c2); g = n.bruit(L, 90., 3., .7); c = n.mele(.7, c, n.rampe(g, (.25, .55), (.75, 1.35)), 'MULTIPLY')
+    fils = n.math('ADD', S(n.math('MULTIPLY', r_, 420.)), S(n.math('MULTIPLY', a, 420.))); n.p(Base_Color=c, Roughness=.95, Sheen_Weight=.5, Normal=n.relief(n.math('ADD', fils, g), .4, .004)); return n.m
 
 def verre_mince(nom='verre_mince'):
     """Coque de verre sans réfraction : des reflets, pas de caustiques."""

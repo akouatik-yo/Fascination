@@ -14,6 +14,10 @@ def scene(argile=False, rebatir=False):
     b = os.path.join(T, 'hall-argile.blend' if argile else 'hall.blend')
     if rebatir or not os.path.exists(b):
         h = hall.construire('reel', 0, argile); dit('bâti', {k: v for k, v in h.f.compte().items()}, 'total', sum(h.f.compte().values()))
+        P = []; dg = bpy.context.evaluated_depsgraph_get()
+        for o in bpy.context.scene.objects:
+            if o.type == 'MESH' and not o.name.startswith('sablier-') and o.get('mat') != 'faisceau': c = np.empty(len(o.data.vertices) * 3, 'f4'); o.data.vertices.foreach_get('co', c); c = c.reshape(-1, 3) @ np.array(o.matrix_world)[:3, :3].T + np.array(o.matrix_world)[:3, 3]; q = c[hall.balaye_par_le_sablier(c, h.verre)]; P += [(len(q), o.name, np.round(q.mean(0), 2).tolist(), np.round(q.min(0), 2).tolist(), np.round(q.max(0), 2).tolist())] if len(q) else []
+        dit('heurte le retournement :', sorted(P, reverse=True)[:12] or 'rien')
         s = bpy.context.scene; s['flammes'] = json.dumps([dict(p=[round(float(x), 4) for x in f['p']], t=round(f['t'], 4), g=f['g']) for f in h.flammes])
         bpy.ops.wm.save_as_mainfile(filepath=b, compress=False); dit('enregistré', len(h.flammes), 'flammes')
     else: bpy.ops.wm.open_mainfile(filepath=b); dit('rouvert')
@@ -40,11 +44,12 @@ def passes(s, f):
     v = s.view_layers[0]; v.use_pass_mist = True; v.cycles.denoising_store_passes = True; w = s.world.mist_settings; w.start, w.depth, w.falloff = 0., 40., 'LINEAR'
     i = s.render.image_settings; i.media_type = 'MULTI_LAYER_IMAGE'; i.file_format = 'OPEN_EXR_MULTILAYER'; i.color_depth = '16'; i.exr_codec = 'ZIP'; s.render.filepath = f
 
-if 'apercu' in opt:
+if 'apercu' in opt:             # une ou plusieurs vues (a,b) ; --sortie=…/ap-%s.exr
     s = scene('argile' in opt, 'rebatir' in opt); l = int(opt.get('l', 640)); cycles(s, l, int(l * float(opt.get('q', .5625))), int(opt.get('e', 32)), float(opt.get('t', 55)), .04)
-    c = hall.camera(pos[0], False, float(opt.get('fov', 78)), *[([float(x) for x in opt[k].split(',')] if k == 'pos' else float(opt[k])) if k in opt else None for k in ('pos', 'az', 'el')]); c.data.clip_start = float(opt.get('clip', .02))
     if 'nu' not in opt: flammes_apercu(s)
-    f = opt.get('sortie', f'{T}/ap-{pos[0]}.exr'); passes(s, f); dit('rendu…'); bpy.ops.render.render(write_still=True); dit('écrit', f)
+    for v in pos[0].split(','):
+        c = hall.camera(v, False, float(opt.get('fov', 2 * hall.VUES[v]['champ'])), *[([float(x) for x in opt[k].split(',')] if k == 'pos' else float(opt[k])) if k in opt else None for k in ('pos', 'az', 'el')]); c.data.clip_start = float(opt.get('clip', .02))
+        f = opt.get('sortie', f'{T}/ap-%s.exr').replace('%s', v); passes(s, f); dit('rendu…'); bpy.ops.render.render(write_still=True); dit('écrit', f)
 
 def graines(s, sc, vue, l, n, e):
     """Passes courtes et indépendantes (une graine chacune) : reprenable, et la file d'attente respire."""
@@ -56,7 +61,7 @@ def graines(s, sc, vue, l, n, e):
     for g in range(n):
         f = f'{d}/{sc}-{vue}-{l}-{g:02d}.exr'
         if os.path.exists(f): continue
-        s.cycles.seed = g * 7919 + 1; passes(s, f + '.tmp.exr'); dit('passe', g, 'de', n); c0 = time.process_time(); bpy.ops.render.render(write_still=True); os.replace(f + '.tmp.exr', f); dit('écrit', f, 'processeur', round(time.process_time() - c0), 's'); return
+        s.cycles.seed = g * 7919 + 1; passes(s, f'{d}/encours-{os.getpid()}.exr'); dit('passe', g, 'de', n); c0 = time.process_time(); bpy.ops.render.render(write_still=True); os.replace(f'{d}/encours-{os.getpid()}.exr', f); dit('écrit', f, 'processeur', round(time.process_time() - c0), 's'); return
     dit('complet')
 
 if pos[:1] == ['hall'] and len(pos) > 1:       # une passe par appel ; A/serie.sh enchaîne puis finit
@@ -66,7 +71,7 @@ def app(p): return [round(float(p[0]), 3), round(float(p[2]), 3), round(-float(p
 if 'geometrie' in opt:
     """decor.glb (un maillage, positions seules) et lieux.json, en repère appareil."""
     D = opt['geometrie']; os.makedirs(D, exist_ok=True); h = hall.construire(lod=1); fl = h.flammes
-    import bmesh
+    import bmesh; from mathutils import Vector
     arch, obj = h.obs, [o for o in bpy.context.scene.objects if o.type == 'MESH' and o not in h.obs]; dg = bpy.context.evaluated_depsgraph_get(); parts = []
     tri = lambda me: (me.calc_loop_triangles(), len(me.loop_triangles))[1]
     def prendre(o, ratio):
@@ -77,12 +82,14 @@ if 'geometrie' in opt:
         if ratio < 1: m = q.modifiers.new('d', 'DECIMATE'); m.ratio = ratio
         parts.append(q)
     na = sum(tri(o.data) for o in arch if o['mat'] not in ('fond_dore',))
-    gros = [o for o in obj if max(o.dimensions) > .09 and not o.name.startswith(('chaine', 'meche', 'bouton', 'rosace'))]; no = sum(tri(o.data) for o in gros); reste = 142000 - na; dit('architecture', na, 'objets', no)
-    def cout(k): return sum(min(tri(o.data), max(24, tri(o.data) * k)) for o in gros)
-    k = .5
-    for _ in range(30): k *= min(1.5, max(.5, reste / cout(k)))
+    V = [np.array(v['pos']) for v in hall.VUES.values()]; taille = {}
+    for o in obj:                # poids d'un objet : sa taille apparente, vue de la plus proche des vues
+        c = np.array([o.matrix_world @ Vector(b) for b in o.bound_box]); m = c.mean(0); taille[o] = np.linalg.norm(np.ptp(c, axis=0)) / max(.5, min(np.linalg.norm(m - v) for v in V))
+    gros = [o for o in obj if taille[o] > .022 and not o.name.startswith(('chaine', 'meche', 'bouton', 'rosace', 'volute'))]; reste = 146000 - na; dit('architecture', na, 'objets', len(gros), 'sur', len(obj), 'triangles', sum(tri(o.data) for o in gros))
+    k = 2e4
+    for _ in range(40): k *= min(1.5, max(.5, reste / sum(min(tri(o.data), max(12, k * taille[o])) for o in gros)))
     for o in arch: prendre(o, 1)
-    for o in gros: n = tri(o.data); prendre(o, min(1, max(24, n * k) / n))
+    for o in gros: n = tri(o.data); prendre(o, min(1, max(12, k * taille[o]) / n))
     bpy.ops.object.select_all(action='DESELECT')
     for q in parts: q.select_set(True)
     bpy.context.view_layer.objects.active = parts[0]; bpy.ops.object.convert(target='MESH'); bpy.ops.object.join(); o = bpy.context.object; o.name = o.data.name = 'decor'; o.parent = None
@@ -91,9 +98,9 @@ if 'geometrie' in opt:
     bpy.ops.object.select_all(action='DESELECT'); o.select_set(True); bpy.ops.export_scene.gltf(filepath=f'{D}/decor.glb', use_selection=True, export_normals=False, export_texcoords=False, export_materials='NONE', export_yup=True); dit('decor.glb', tri(o.data), 'triangles', os.path.getsize(f'{D}/decor.glb') // 1024, 'Kio')
     C = lambda *p: [p[0], .02, -p[1]]
     T_ = {n: (q, k) for n, q, az, t_, k in reversed(h.objets)}; to = lambda i, n, r, e, dz=0.: dict(id=i, centre=app(hall.gauchir(T_[n][0]) + hall.A(0, 0, dz)), rayon=r, etiquette=e); w7, w1 = hall.face(7), hall.face(1)
-    J = dict(vues=[dict(id=i, pos=app(v['pos']), az=v['az'], el=v['el']) for i, v in hall.VUES.items()], flammes=[dict(p=app(f['p']), t=round(f['t'], 3), g=f['g']) for f in fl],
-             sablier=dict(axe=[0, 0], bas=.3, haut=13.3, col=6.8, rayon=2.2, profil=[[round(float(a), 3), round(float(b), 3)] for a, b in hall.profil_sablier()[::3]]),
-             touches=[to('crocodile', 'crocodile', 1.7, 'Le crocodile', -5.3), to('lampe', 'lampe', .45, 'La lampe', .45), to('papillon', 'cloche', .3, 'Le papillon bleu', .25), to('fauteuil', 'fauteuil', .7, 'Le fauteuil', .6), to('bateau', 'bateau', .5, 'Le trois-mâts', .3),
+    J = dict(vues=[dict(id=i, pos=app(v['pos']), az=v['az'], el=v['el'], champ=v['champ']) for i, v in hall.VUES.items()], flammes=[dict(p=app(f['p']), t=round(f['t'], 3), g=f['g']) for f in fl],
+             sablier=dict(axe=[0, 0], bas=.3, haut=13.3, col=6.8, rayon=2.2, azimut=60),
+             touches=[to('crocodile', 'crocodile', 1.7, 'Le crocodile', -2.8), to('lampe', 'lampe', .45, 'La lampe', .45), to('papillon', 'cloche', .3, 'Le papillon bleu', .25), to('fauteuil', 'fauteuil', .7, 'Le fauteuil', .6), to('bateau', 'bateau', .5, 'Le trois-mâts', .3),
                       dict(id='porte-ronde', centre=app(w7(1.55, 1.3, 0)), rayon=1.35, etiquette='La porte ronde'), dict(id='porte-minuscule', centre=app(w1(-2.75, .75, 0)), rayon=.7, etiquette='La porte minuscule'), dict(id='porte-trop-haute', centre=app(w1(2.62, 2.2, 0)), rayon=1.5, etiquette='La porte trop haute'), dict(id='porte-de-travers', centre=app(w1(.80, 1.05, 0)), rayon=.9, etiquette='La porte de travers')],
              cercles=[dict(vers='seuil', pos=C(0, -13.2)), dict(vers='entree', pos=C(0, -7.6)), dict(vers='pied', pos=C(2.9, -3.4)), dict(vers='galerie', pos=[-7.6, 2 * hall.H + .02, -1.5])])
     json.dump(J, open(f'{D}/lieux.json', 'w'), ensure_ascii=False, separators=(',', ':')); dit('lieux.json', len(fl), 'flammes')

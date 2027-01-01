@@ -11,6 +11,7 @@ Lire `manoir/DEMANDE.md` (sa demande complète, fait foi), puis `manoir/PLAN.md`
 Règle des images du manoir : jamais de lune au-dessus de l'île, jamais d'autre île au château par une fenêtre.
 **MERVEILLES, MOBILIER, PORTES** (01/01/2027 14:24, neuf agents au plus, Sonnet sauf A et B) : règles `manoir/OBJETS.md` du scratchpad ; D mécaniques et `studio.py`, E vivant, F jouets, H livres, voyages et décor, G portes et chargements, C objets puis mobilier. Code : `briques/manoir/blender/`. Images demandées par les agents dans `<lettre>/images/IMAGES.md`, fabriquées par la veille `manoir/images.sh` (à relancer si l'environnement redémarre). Rendus définitifs (`studio.py --final <id>`, reprenables) : lancés par l'atelier, en file. Chargements : objets ou portes seuls sur fond noir, la lumière qui filtre = la progression.
 **Plan de la version actuelle FINI** (01/01/2027 14:31), pour la prochaine APK : défilement, 440 captures (`briques/menu/vignettes/`, refaites par `outils/vignettes.cjs`), trois états. Vignettes faibles à refaire un jour : Sillage (sombres), egide/a1-0, fracas/atelier, mycelium/colonisation. Pages d'un seul fichier : `outils/vignettes-pages.mjs <page>`.
+**Cochon-dinde** : agent I (Opus), scratchpad `manoir/I/BRIEF.md`.
 **Hall** : brique et sablier vivant FINIS (agent B) ; page d'essai envoyée pour mesure sur sa tablette (scratchpad `manoir/Sablier-essai.html`, décor provisoire). Attendus : rendus de A, ses mesures.
 
 ## 0. EN CE MOMENT (29/12/2026 22:14) : v13 livrée, on attend ses essais. Aucun agent en marche.

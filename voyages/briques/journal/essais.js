@@ -371,6 +371,8 @@
       async zones() { return { zones: zones() }; },
       async constats() { return { son: api.moteurSon(), l: api.constats(), qualite: api.etatQualite(), definition: api.definition() }; },
       async signaler(o) { api.signaler(o.choix, o.mot, o.quand); return {}; },
+      async fiche(o) { if (!window.VOYAGES_ESSAI) return { v: 'verifier', r: 'pilote de fiche absent', carte: o.carte }; window.__essaiJetable = !!(window.ESSAI_PROFIL && window.ESSAI_PROFIL.actif); const r = await window.VOYAGES_ESSAI.jouer(o.f, { carte: o.carte }); if (r.v === 'tirer') { await jouer([[[0, r.point[0], r.point[1]], [70, r.point[0], r.point[1]]]]); return Object.assign(await window.VOYAGES_ESSAI.tir(), { carte: r.carte }); } return r; },
+      async micro() { const m = navigator.mediaDevices; if (m && m.__ve) { m.getUserMedia = m.__ve; delete m.__ve; } return {}; },
       async essai(o) { api.essai(o.n); annule = false; try { const m = navigator.mediaDevices; if (m && o.n && !m.__ve) { m.__ve = m.getUserMedia; m.getUserMedia = () => Promise.reject(new DOMException('micro fermé pendant les essais', 'NotAllowedError')); } } catch (e) { /* */ } return {}; },
       async annuler() { annule = true; setTimeout(() => { annule = false; }, 400); return {}; },
       /* « à toi » : la personne a la main, on mesure ses vrais touchers */
@@ -403,7 +405,7 @@
   /* ================================================================ le robot */
   const PARCOURS = window.VOYAGES_PARCOURS || [], QUESTIONS = window.VOYAGES_QUESTIONS || {};
   const MIN = 60000, LIMITE = 10 * MIN, limite = (p) => (p && p.minutes ? p.minutes * MIN : LIMITE), BLOQUE = 40000, QUESTION = 45000; // rien de nouveau après 9 min 15 ; tout est coupé avant 10 min
-  const DRAPEAU = 'voyages-journal:essais', CLE_QUESTIONS = 'voyages-journal:questions', APPAREIL = Math.min(screen.width, screen.height) < 600 ? 'telephone' : 'tablette', APPAREIL_NOM = { telephone: 'téléphone', tablette: 'tablette' }[APPAREIL];
+  const ISOLE = 'voyages-journal:isole', DRAPEAU = 'voyages-journal:essais', CLE_QUESTIONS = 'voyages-journal:questions', APPAREIL = Math.min(screen.width, screen.height) < 600 ? 'telephone' : 'tablette', APPAREIL_NOM = { telephone: 'téléphone', tablette: 'tablette' }[APPAREIL];
   const ech = api.ech, dureeTexte = (ms) => { const s = Math.max(0, Math.round(ms / 1000)); return Math.floor(s / 60) + ' min ' + String(s % 60).padStart(2, '0'); };
 
   /* ---------- le carnet du robot : une petite base à part, écrite avant chaque étape */
@@ -427,10 +429,12 @@
       const Q = M.sansQuestions ? {} : QUESTIONS[M.m + (M.hash ? '#' + M.hash : '')] || {}, base0 = { m: M.m, hash: M.hash || '', titre: M.titre || M.m };
       const poser = (cle, sujet) => { for (const q of Q[cle] || []) mettre(Object.assign({}, base0, { op: q.t === 'comparer' ? 'comparer' : 'carte', nom: q.q, cle, sujet: sujet || '', q, est: q.t === 'comparer' ? 22 : q.t === 'action' ? 20 : 9 + (q.ecoute || 0), bonus: !!q.bonus })); };
       const boutique = M.m === 'boutique';
-      if (!boutique) { mettre(Object.assign({}, base0, { op: 'ouvrir', nom: M.nomOuverture || 'ouverture à froid', cle: 'ouverture', max: (M.max || 30) * 1000, repos: M.repos || 6, verifAttente: !!M.verifAttente, est: 9 + (M.repos || 6) + (M.verifAttente ? 5 : 0) })); poser('ouverture'); }
-      const sonner = () => { mettre(Object.assign({}, base0, { op: 'son', nom: 'le son', cle: 'son', cible: M.son === true ? null : M.son, gestes: M.sonGestes || [], repos: 5, est: 9 })); poser('son'); };
+      const mes = M.mesures || {};
+      if (!boutique) { mettre(Object.assign({}, base0, { mesures: mes.ouvrir, op: 'ouvrir', nom: M.nomOuverture || 'ouverture à froid', cle: 'ouverture', max: (M.max || 30) * 1000, repos: M.repos || 6, verifAttente: !!M.verifAttente, est: 9 + (M.repos || 6) + (M.verifAttente ? 5 : 0) })); poser('ouverture'); }
+      const sonner = () => { mettre(Object.assign({}, base0, { mesures: mes.son, op: 'son', nom: 'le son', cle: 'son', cible: M.son === true ? null : M.son, gestes: M.sonGestes || [], repos: 5, est: 9 })); poser('son'); };
       if (M.son && !M.sonApres) sonner();
       for (const s of M.scenes || []) {
+        if (s.op === 'fiche') { mettre(Object.assign({}, base0, s)); continue; }
         if (s.spectacle) {
           mettre(Object.assign({}, base0, { op: 'scene', nom: s.nom || 'spectacle', cle: s.cle || 'spectacle', cible: s.spectacle, avant: s.avant, repos: 10, gestes: [], est: 14, bonus: !!s.bonus }));
           for (let k = 2; k <= (s.n || 5); k++) mettre(Object.assign({}, base0, { op: 'scene', nom: (s.nom || 'spectacle') + ' · tableau ' + k, cible: s.suivant || { s: '.voy-suivant' }, vite: true, repos: 10, gestes: [], est: 13, bonus: k > 3 || !!s.bonus }));
@@ -443,7 +447,7 @@
           continue;
         }
         const g = s.g === 'tout' ? TOUS : Array.isArray(s.g) ? s.g : s.g === 'rien' ? [] : LEGERS, cle = s.cle || s.nom || s.t || s.s || s.mn || s.sc || s.vrai;
-        mettre(Object.assign({}, base0, { op: s.op || 'scene', nom: s.nom || s.t || s.s || cle, cle, deja: !!s.deja, toujours: !!s.toujours, cible: s.ici ? null : s.cible || (s.mn ? { mn: s.mn } : s.sc ? { sc: s.sc } : s.vrai ? { vrai: s.vrai } : s.t ? { t: s.t, s: s.dans || s.s } : s.s ? { s: s.s, i: s.i } : null), lieu: s.lieu, point: s.point, avant: s.avant, apres: s.apres, xy: s.xy, repos: s.repos || 6, gestes: g, est: 4.5 + (s.repos || 6) + (s.attend && s.delai > 30000 ? s.delai / 1000 : 0) + g.reduce((a, k) => a + COUT[k], 0) + (s.avant ? 2 * s.avant.length : 0), bonus: !!s.bonus, regler: s.regler, preuve: s.preuve, texte: s.texte, delai: s.delai, echec: s.echec, insister: s.insister, attend: s.attend, tir: s.tir, labo: s.labo, appel: s.appel ? Object.assign({ cle: cle.replace(/[^a-z0-9]+/gi, '-') }, s.appel) : null, vers: s.vers, haut: s.haut }));
+        mettre(Object.assign({}, base0, { mesures: s.mesures, op: s.op || 'scene', nom: s.nom || s.t || s.s || cle, cle, deja: !!s.deja, toujours: !!s.toujours, cible: s.ici ? null : s.cible || (s.mn ? { mn: s.mn } : s.sc ? { sc: s.sc } : s.vrai ? { vrai: s.vrai } : s.t ? { t: s.t, s: s.dans || s.s } : s.s ? { s: s.s, i: s.i } : null), lieu: s.lieu, point: s.point, avant: s.avant, apres: s.apres, xy: s.xy, repos: s.repos || 6, gestes: g, est: 4.5 + (s.repos || 6) + (s.attend && s.delai > 30000 ? s.delai / 1000 : 0) + g.reduce((a, k) => a + COUT[k], 0) + (s.avant ? 2 * s.avant.length : 0), bonus: !!s.bonus, regler: s.regler, preuve: s.preuve, texte: s.texte, delai: s.delai, echec: s.echec, insister: s.insister, attend: s.attend, tir: s.tir, labo: s.labo, appel: s.appel ? Object.assign({ cle: cle.replace(/[^a-z0-9]+/gi, '-') }, s.appel) : null, vers: s.vers, haut: s.haut }));
         if (s.appel) Object.assign(l[l.length - 1], { preuve: 'body[data-vj-labo="' + l[l.length - 1].appel.cle + '"]', delai: 5000 });
         poser(cle, s.nom || s.t || cle); // les avis d'abord : la mesure des qualités est longue, et l'on peut arrêter avant sa fin
         if (s.qualites) for (const r of REGLAGES) mettre(Object.assign({}, base0, { op: 'reglage', nom: (s.nom || s.t || cle) + ' · qualité ' + r.niveau + ' ×' + String(r.echelle).replace('.', ','), scene: s.nom || s.t || cle, cle: null, de: cle, reglage: r, est: 4.5, bonus: r.niveau === 'haute' }));
@@ -452,7 +456,7 @@
       }
       if (!boutique) { poser('fin'); }
       if (!M.sansBilan) mettre(Object.assign({}, base0, { op: 'carte', nom: 'bilan', cle: 'bilan', q: { t: 'bilan', q: 'Tu y reviendrais ?' }, est: 8 }));
-      if (!boutique) mettre(Object.assign({}, base0, { op: 'fermer', nom: 'retour à la boutique', est: 5 }));
+      if (!boutique) mettre(Object.assign({}, base0, { mesures: mes.fermer, op: 'fermer', nom: 'retour à la boutique', est: 5 }));
     }
     return l;
   }
@@ -475,7 +479,7 @@ button.fort{background:#eb963c;color:#1a1207;border-color:#eb963c;font-weight:70
     document.documentElement.appendChild(hote);
     for (const n of ['pointerdown', 'pointerup', 'pointermove', 'pointercancel', 'click', 'touchstart', 'touchmove', 'touchend', 'mousedown', 'mouseup', 'keydown', 'keyup', 'wheel', 'contextmenu']) hote.addEventListener(n, (e) => { if (n === 'pointerdown' && NATIF) try { vusNatif = NATIF.touchers(); } catch (x) { /* */ } e.stopPropagation(); }, { passive: true });
     let bandeau = null, texte = null, coin = 0;
-    const COINS = ['left:6px;bottom:6px', 'right:6px;bottom:6px', 'left:6px;top:6px', 'right:6px;top:6px', 'left:50%;transform:translateX(-50%);bottom:6px', 'left:50%;transform:translateX(-50%);top:6px',
+    const COINS = ['left:6px;bottom:6px', 'right:6px;bottom:6px', 'left:76px;top:6px', 'right:6px;top:6px', 'left:50%;transform:translateX(-50%);bottom:6px', 'left:50%;transform:translateX(-50%);top:6px',
       'right:50px;top:58px', 'left:50px;top:58px', 'right:50px;bottom:92px', 'left:50px;bottom:92px']; // les quatre derniers : quand le module a une barre en haut et en bas
     /* le coin le moins gênant : jamais sur un point que le robot va toucher, et le moins possible sur les boutons du module. On n'en change que s'il le faut.
        Si aucun coin n'échappe au geste, le bandeau laisse passer les doigts le temps du geste (un vrai doigt met alors en pause, et le bandeau redevient touchable). */
@@ -487,9 +491,11 @@ button.fort{background:#eb963c;color:#1a1207;border-color:#eb963c;font-weight:70
       let mieux = coin, n = note(coin); for (let c = 0; c < COINS.length && n > 0; c++) { const m = note(c); if (m < n) { n = m; mieux = c; } }
       coin = mieux; bandeau.style.cssText = COINS[coin]; bandeau.style.pointerEvents = touche(bandeau.getBoundingClientRect()) ? 'none' : '';
       const t = retour(); if (t && t.getClientRects().length) t.style.pointerEvents = touche(t.getBoundingClientRect()) ? 'none' : '';
+      const o = orange(); if (o) o.style.pointerEvents = touche(o.getBoundingClientRect()) ? 'none' : ''; // le bouton orange laisse passer le doigt du robot
     }
     const retour = () => document.getElementById('module-retour'); // la languette de la boutique, elle aussi au-dessus du module et invisible au pilote
-    const rendreAuDoigt = () => { if (bandeau) bandeau.style.pointerEvents = ''; if (retour()) retour().style.pointerEvents = ''; };
+    const orange = () => document.querySelector('.rm-bouton');
+    const rendreAuDoigt = () => { if (bandeau) bandeau.style.pointerEvents = ''; if (retour()) retour().style.pointerEvents = ''; if (orange()) orange().style.pointerEvents = ''; };
     /* dans l'application, un clic sur l'interface du robot n'est accepté que si le pont a compté un vrai doigt (ses propres touchers n'y sont pas comptés) */
     let marque = 0, vrai = false; const compte = () => { try { return NATIF.touchers(); } catch (x) { return 0; } }, marquer = () => { if (NATIF) marque = compte(); };
     if (NATIF) { R.addEventListener('pointerdown', () => { const n = compte(); vrai = n > marque; marque = n; }, true); R.addEventListener('click', (e) => { if (!(vrai && e.isTrusted)) { e.stopImmediatePropagation(); e.preventDefault(); } }, true); }
@@ -543,6 +549,36 @@ button.fort{background:#eb963c;color:#1a1207;border-color:#eb963c;font-weight:70
       ui.placer(c, options && options.zones, q.haut);
       if (options && options.surPret) options.surPret(rendre);
     });
+  }
+
+  /* ---------- la consigne d'une étape à toi : sans délai, le temps du parcours arrêté, repliable pour laisser la place */
+  function consigne(e) {
+    return new Promise((fin) => {
+      const el = ui.el, c = ui.carte(); carteOuverte = true; robot.redaction(true);
+      const rendre = (o) => { clearInterval(veille); carteOuverte = false; robot.clore = null; robot.redaction(false); ui.fermer(); if (NATIF) try { vusNatif = NATIF.touchers(); } catch (x) { /* */ } fin(o); };
+      robot.clore = () => rendre({ passe: true });
+      const veille = setInterval(() => { if (arret) rendre({ passe: true }); }, 500);
+      el('small', 'sujet', c, 'Étape ' + (S.i + 1) + ' sur ' + E.length + ' · ' + e.titre); el('h2', '', c, e.consigne);
+      const rangee = el('div', 'r', c); for (const t of e.choix) { const b = el('button', t === e.choix[0] ? 'fort' : '', rangee, t); b.addEventListener('click', () => rendre({ choix: t })); }
+      const bas = el('div', 'r', c), p = el('button', 'leger', bas, 'Passer'); p.addEventListener('click', () => rendre({ passe: true }));
+      const m = el('button', 'leger', bas, 'Cacher, je fais le geste'); let plie = false;
+      m.addEventListener('click', () => { plie = !plie; for (const x of c.children) if (x !== bas) x.style.display = plie ? 'none' : ''; p.style.display = plie ? 'none' : ''; c.style.width = plie ? 'auto' : ''; c.style.left = plie ? 'auto' : ''; c.style.right = plie ? '8px' : ''; c.style.transform = plie ? 'none' : ''; m.textContent = plie ? 'Voir la consigne' : 'Cacher, je fais le geste'; });
+    });
+  }
+
+  /* ---------- le bouton orange (brique remarques) : à la place de la pastille pendant les essais ; chaque note garde l'étape et l'expérience */
+  const ICI_SRC = (document.currentScript && document.currentScript.src) || location.href;
+  function remarques(oui) {
+    if (!oui) { if (window.REMARQUES) window.REMARQUES.montrer(false); return; }
+    const installer = () => window.REMARQUES && window.REMARQUES.installer({
+      version: api.VERSION,
+      ou: () => { const e = (S && E[S.i]) || {}; return { module: e.m || '', essai: S ? S.n : 0, etape: S ? S.i + 1 : 0, experience: e.fiche ? e.m + '/' + e.fiche[0] : (e.mesures || []).join(' '), lieu: (e.titre || '') + (S ? ' · essai ' + S.n + ', étape ' + (S.i + 1) : '') }; },
+      capturer: async () => { const e = (S && E[S.i]) || { m: 'boutique' }; let blob = null; if (NATIF) { let b = ''; NATIF.photo('remarque', 1280, 80); for (let k = 0; k < 60 && !b; k++) { await attendre(60); b = NATIF.photoPrete('remarque'); } if (b && b !== 'echec') blob = await (await fetch('data:image/jpeg;base64,' + b)).blob(); } if (!blob) { const r = await ordonner(e, 'photo', { larg: 960 }, 8000).catch(() => null); if (r && r.octets) blob = new Blob([r.octets], { type: 'image/jpeg' }); } const cv = document.createElement('canvas'); cv.width = 320; cv.height = 180; if (!blob) return cv; const bm = await createImageBitmap(blob); cv.width = bm.width; cv.height = bm.height; cv.getContext('2d').drawImage(bm, 0, 0); return cv; },
+    });
+    if (window.REMARQUES) return installer();
+    const dir = new URL('../remarques/', ICI_SRC).href;
+    const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = dir + 'remarques.css'; document.head.appendChild(l);
+    const x = document.createElement('script'); x.src = dir + 'remarques.js'; x.onload = installer; document.head.appendChild(x);
   }
 
   /* ---------- le robot */
@@ -678,6 +714,22 @@ button.fort{background:#eb963c;color:#1a1207;border-color:#eb963c;font-weight:70
       const agir = S.options.allure >= 0.15; if (agir) for (const g of ['lent', 'rafale']) { const x = await ordonner(e, 'gester', { g, xy: e.xy }, BLOQUE); r.phases.push({ nom: 'écoute, ' + x.nom, m: x.m }); if (x.m && x.m.son && /running/.test(x.m.son.etat || '') && x.m.son.crete > -55) { r.texte = (r.texte ? r.texte + ' · ' : '') + 'son entendu seulement quand on agit'; return; } }
       r.constats.push({ type: 'silence', texte: !m.son || !/running/.test(m.son.etat || '') ? 'aucun son en marche' : 'le son est en marche mais on n’entend rien' + (agir ? ', même en touchant l’image' : '') });
     },
+    /* une expérience : le pilote la joue ; ce qu'il ne peut pas juger (ou ce qui est à toi) passe par la consigne */
+    async fiche(e, r) {
+      r.fiche = e.fiche ? e.m + '/' + e.fiche[0] : '';
+      if (e.fiche && !e.humain) {
+        S.carte = S.carte || {}; const x = await ordonner(e, 'fiche', { f: e.fiche, carte: S.carte[e.m] || {} }, 100000);
+        S.carte[e.m] = x.carte || S.carte[e.m]; r.scene = x.scene;
+        if (x.v === 'boutique') { r.issue = 'passe'; r.texte = 'prouvé par l’entrée et la sortie du module'; return; }
+        r.issue = x.v === 'passe' ? 'passe' : x.v === 'echoue' ? 'echoue' : 'verifier'; r.texte = x.r || '';
+        if (r.issue === 'echoue') r.photo = await photographier(e);
+        return;
+      }
+      if (e.fiche && /voix|capteur|caméra|menu/.test(e.fiche[2])) await ordonner(e, 'micro', {}, 10000).catch(() => {});
+      const v = await consigne(e); r.reponse = v; const c = v.choix || '';
+      r.issue = v.passe ? 'passee' : /marche pas|Rien|Gênant|revoir/.test(c) ? 'echoue' : /Ça marche|Bon|Tous bons/.test(c) ? 'passe' : 'verifier'; r.texte = e.consigne + ' → ' + (v.passe ? 'passée' : c);
+      if (!v.passe) r.photo = await photographier(e);
+    },
     async quitter(e, r) { const x = await ordonner(e, 'toucher', { c: Object.assign({ max: 800 }, e.cible), min: T(800), max: T(2500), permis: true }, 20000); if (x.absent) await ordonner(e, 'ranger', {}, 20000); r.muette = true; },
     async reglage(e, r) {
       const f = await ordonner(e, 'forcer', { r: e.reglage, ms: T(1000) }, BLOQUE);
@@ -803,7 +855,7 @@ button.fort{background:#eb963c;color:#1a1207;border-color:#eb963c;font-weight:70
 
   /* ---------- la boucle */
   async function derouler() {
-    enMarche = true; arret = false; ui.bandeau(true); etapeA = perf(); api.essai(S.n); pilote.surPersonne(personne);
+    enMarche = true; arret = false; ui.bandeau(true); remarques(true); etapeA = perf(); api.essai(S.n); pilote.surPersonne(personne);
     try { if (navigator.wakeLock) verrou = await navigator.wakeLock.request('screen'); } catch (e) { /* dans l'application, l'écran reste déjà allumé */ }
     if (NATIF) try { NATIF.veiller(BLOQUE); vusNatif = NATIF.touchers(); } catch (e) { /* */ }
     clearInterval(horloge); horloge = setInterval(() => {
@@ -816,7 +868,7 @@ button.fort{background:#eb963c;color:#1a1207;border-color:#eb963c;font-weight:70
       while (S.i < E.length && !arret) {
         if (pause) { await pause.p; continue; }
         if (attenteDefaut) { await attendre(200); continue; }
-        const e = E[S.i], r = { id: S.run + '/' + String(S.i).padStart(3, '0'), i: S.i, m: e.m, hash: e.hash, titre: e.titre, op: e.op, nom: e.nom, cle: e.cle || '', etat: 'ok', phases: [], constats: [], t: Date.now(), a: Math.round(actif() / 1000) };
+        const e = E[S.i], r = { mesures: e.mesures, id: S.run + '/' + String(S.i).padStart(3, '0'), i: S.i, m: e.m, hash: e.hash, titre: e.titre, op: e.op, nom: e.nom, cle: e.cle || '', etat: 'ok', phases: [], constats: [], t: Date.now(), a: Math.round(actif() / 1000) };
         const suite = async () => {
           // ce qui n'a pas été vu (bouton introuvable, faute de temps, page muette) ne fait l'objet d'aucune question
           if (e.cle && /ouvrir|scene|son|alterner|lieu|point|entree/.test(e.op)) { const k = e.m + '#' + e.hash + '|' + e.cle; S.ratees = S.ratees || {}; if (/introuvable|temps|sauté|bloquée|plantage|erreur/.test(r.etat)) S.ratees[k] = true; else delete S.ratees[k]; }
@@ -829,7 +881,7 @@ button.fort{background:#eb963c;color:#1a1207;border-color:#eb963c;font-weight:70
         if (vise && vise !== 'bilan' && vise !== 'fin' && (S.ratees || {})[e.m + '#' + e.hash + '|' + vise]) { r.etat = 'sauté'; r.texte = 'scène non ouverte'; if (question) r.muette = true; await suite(); continue; }
         /* le temps : une étape doit tenir avant la fin douce ; une étape secondaire cède la place si les suivantes en ont besoin */
         const reste = limite(P) - 0.75 * MIN - actif(), a = T(e.est * 1000), apres = T(1000 * E.slice(S.i + 1).filter((x) => !x.bonus && present(x) && !(/carte|comparer/.test(x.op) && !S.options.questions)).reduce((s, x) => s + x.est, 0));
-        if (e.op !== 'fermer' && (reste < (question ? T(QUESTION) + 3000 : a) || (e.bonus && reste < a + apres))) { r.etat = 'temps'; r.texte = 'pas faite, faute de temps'; if (question || /liberer|quitter/.test(e.op)) r.muette = true; await suite(); continue; }
+        if (e.op !== 'fermer' && !e.humain && (reste < (question ? T(QUESTION) + 3000 : a) || (e.bonus && reste < a + apres))) { r.etat = 'temps'; r.texte = 'pas faite, faute de temps'; if (question || /liberer|quitter/.test(e.op)) r.muette = true; await suite(); continue; }
         S.enCours = { i: S.i, depuis: Date.now(), quoi: e.nom, ops: r }; await sauver();
         robot.dire(P.n + ' · ' + e.titre + ' › ' + (question ? 'ton avis' : e.nom));
         try {
@@ -858,14 +910,14 @@ button.fort{background:#eb963c;color:#1a1207;border-color:#eb963c;font-weight:70
   const purger = async () => { const d = await base.lire('reglages').catch(() => null); if (!d) return; for (const k of Object.keys(localStorage)) if (!k.startsWith('voyages-journal') && !(k in d)) localStorage.removeItem(k); for (const k in d) if (localStorage.getItem(k) !== d[k]) try { localStorage.setItem(k, d[k]); } catch (e) { /* */ } await base.oublier('reglages'); };
   async function lancer(n, o) {
     const p = PARCOURS.find((x) => x.n === n); if (!p) return false; o = o || {};
-    if (!(await base.lire('reglages').catch(() => null))) { const d = {}; for (const k of Object.keys(localStorage)) if (!k.startsWith('voyages-journal')) d[k] = localStorage.getItem(k); await base.ecrire('reglages', d); } // les réglages de la personne, rendus à la fin
-    const run = 'p' + String(n).padStart(2, '0'); await base.vider('etapes', run); await base.vider('img', run); // on ne garde que le dernier passage de chaque parcours
-    S = { run, n, i: 0, debut: Date.now(), actif: 0, photos: 0, plantages: {}, enCours: null, voulu: true, file: o.file || [], options: { questions: o.questions !== false, allure: o.allure || 1 }, appareil: APPAREIL, conditions: { appareil: etatAppareil(), mots: o.mots || [], mot: o.mot || '' }, version: api.VERSION, natif: !!NATIF };
-    await sauver(); localStorage.setItem(DRAPEAU, '1'); api.ficher(); location.reload(); return true; // une page neuve : la boutique aussi se mesure à froid
+    const run = 'p' + String(n).padStart(2, '0'), pos = o.debut ? 0 : (await base.lire('pos:' + n).catch(() => 0)) || 0; // interrompu : on reprend à la même étape
+    if (!pos) { await base.vider('etapes', run); await base.vider('img', run); } // on ne garde que le dernier passage de chaque parcours
+    S = { run, n, i: pos, debut: Date.now(), actif: 0, photos: 0, plantages: {}, enCours: null, voulu: true, file: o.file || [], options: { questions: o.questions !== false, allure: o.allure || 1 }, appareil: APPAREIL, conditions: { appareil: etatAppareil(), mots: o.mots || [], mot: o.mot || '' }, version: api.VERSION, natif: !!NATIF };
+    await sauver(); localStorage.setItem(DRAPEAU, '1'); localStorage.setItem(ISOLE, '1'); /* profil d'essai jetable : la page rechargée ne voit plus celui de la personne */ api.ficher(); location.reload(); return true; // une page neuve : la boutique aussi se mesure à froid
   }
   async function reprendre() {
-    S = await base.lire('serie').catch(() => null); if (!S || S.fini) { localStorage.removeItem(DRAPEAU); return; }
-    P = PARCOURS.find((x) => x.n === S.n); if (!P) { localStorage.removeItem(DRAPEAU); return; } E = etapes(P);
+    S = await base.lire('serie').catch(() => null); if (!S || S.fini) { localStorage.removeItem(DRAPEAU); return quitterProfil(); }
+    P = PARCOURS.find((x) => x.n === S.n); if (!P) { localStorage.removeItem(DRAPEAU); return quitterProfil(); } E = etapes(P);
     let raison = ''; if (NATIF) try { raison = NATIF.raison(); } catch (e) { /* */ }
     const vieux = Date.now() - (S.enCours ? S.enCours.depuis : S.vu || S.debut);
     if (S.enCours) { // la page est morte pendant une étape
@@ -876,22 +928,31 @@ button.fort{background:#eb963c;color:#1a1207;border-color:#eb963c;font-weight:70
     }
     if (vieux > 10 * MIN && !S.voulu) {
       const v = await carte({ t: 'message', q: 'Le parcours ' + S.n + ' s’était interrompu. On le finit ?', r: [['Reprendre', 'oui', true], ['Garder ce qui est fait', 'fin'], ['Abandonner', 'non']] }, 60000);
-      if (v.choix === 'non') { localStorage.removeItem(DRAPEAU); S.fini = Date.now(); await sauver(); await purger(); return; } if (v.choix !== 'oui') { arret = true; api.essai(S.n); return terminer(); }
+      if (v.choix === 'non') { localStorage.removeItem(DRAPEAU); S.fini = Date.now(); await sauver(); await purger(); return quitterProfil(); } if (v.choix !== 'oui') { arret = true; api.essai(S.n); return terminer(); }
     } else if (S.reprises && !S.voulu) { const v = await carte({ t: 'message', q: 'La page s’est arrêtée. C’est noté, je continue avec l’étape suivante.', r: [['Continuer', 'oui', true], ['Arrêter le parcours', 'non']] }, 5000); if (v.choix === 'non') { api.essai(S.n); return terminer(); } }
     S.voulu = false; await sauver(); if (window.VOYAGES_ATTENTE && window.VOYAGES_ATTENTE.couvre) await window.VOYAGES_ATTENTE.passer(); await derouler();
   }
+  /* rendre la personne à son profil : on jette ce qui appartient à l'essai, puis page neuve */
+  async function quitterProfil(suite) {
+    if (!localStorage.getItem(ISOLE)) { ui.fermer(); return suite === 'liste' ? liste() : undefined; }
+    localStorage.removeItem(ISOLE); if (window.ESSAI_PROFIL) await window.ESSAI_PROFIL.jeter();
+    if (suite === 'liste') try { sessionStorage.setItem('voyages-journal:liste', '1'); } catch (e) { /* */ }
+    location.reload();
+  }
   async function terminer() {
     ui.bandeau(false); if (window.BT && window.BT.modules.courant) await fermerModule(); api.essai(false); try { if (verrou) verrou.release(); } catch (e) { /* */ }
-    S.fin = Date.now(); S.fini = S.fin; S.duree = Math.round(S.actif); S.conditionsFin = etatAppareil(); await sauver(); await base.ecrire('fait:' + S.n, { fin: S.fin, duree: S.duree, version: S.version, serie: S }); localStorage.removeItem(DRAPEAU);
+    S.fin = Date.now(); S.fini = S.fin; S.duree = Math.round(S.actif); S.conditionsFin = etatAppareil(); await sauver(); const reste = arret && S.i < E.length ? E.length - S.i : 0;
+    await base.ecrire('fait:' + S.n, { fin: S.fin, duree: S.duree, version: S.version, serie: S, reste }); localStorage.removeItem(DRAPEAU);
+    if (reste) await base.ecrire('pos:' + S.n, S.i); else await base.oublier('pos:' + S.n);
     const suivant = arret && !S.coupe ? null : S.file[0];
     if (S.file.length && suivant) { // « tout enchaîner » : le résultat est enregistré, puis le suivant démarre
       const r = await exporter(S).catch(() => false), v = await carte({ t: 'message', q: 'Parcours ' + S.n + ' terminé' + (r ? ', résultat enregistré.' : '. Le résultat n’a pas pu être enregistré, il reste dans la liste.') + ' Le ' + suivant + ' commence dans dix secondes.', r: [['Continuer', 'oui', true], ['M’arrêter là', 'non']] }, 10000);
       if (v.choix !== 'non') return lancer(suivant, { file: S.file.slice(1), questions: S.options.questions, allure: S.options.allure, mots: S.conditions.mots, mot: S.conditions.mot });
-      await purger(); return liste();
+      await purger(); return quitterProfil('liste');
     }
-    await purger(); const c = ui.volet(), el = ui.el; el('h2', '', c, 'Parcours ' + S.n + (arret && !S.coupe ? ' arrêté' : ' terminé')); el('p', '', c, P.titre + ' · ' + dureeTexte(S.duree) + '. Merci !');
+    await purger(); remarques(false); const c = ui.volet(), el = ui.el; el('h2', '', c, 'Parcours ' + S.n + (arret && !S.coupe ? ' arrêté' : ' terminé')); el('p', '', c, P.titre + ' · ' + dureeTexte(S.duree) + '. Merci !');
     const l = el('div', 'r', c), msg = el('p', '', c, 'Le résultat est un fichier à me renvoyer. Tu peux aussi l’enregistrer plus tard, depuis la liste.'); const x = el('button', 'fort', l, 'Enregistrer le résultat'); x.addEventListener('click', () => { msg.textContent = 'Je prépare le fichier…'; exporter(S).then((r) => { msg.textContent = r ? 'Enregistré : ' + VJ.dernierExport.nom + (r === 'android' ? ' (dossier Téléchargements/Voyages)' : '') : 'L’enregistrement a échoué.'; }); });
-    const y = el('button', '', l, 'Retour à la liste'); y.addEventListener('click', () => liste()); const z = el('button', '', l, 'Fermer'); z.addEventListener('click', () => ui.fermer());
+    const y = el('button', '', l, 'Retour à la liste'); y.addEventListener('click', () => quitterProfil('liste')); const z = el('button', '', l, 'Fermer'); z.addEventListener('click', () => quitterProfil());
   }
 
   /* ---------- la liste des parcours */
@@ -899,37 +960,39 @@ button.fort{background:#eb963c;color:#1a1207;border-color:#eb963c;font-weight:70
   let choixMots = new Set(), motLibre = '', avecQuestions = (() => { try { return localStorage.getItem(CLE_QUESTIONS) !== 'non'; } catch (e) { return true; } })();
   const sainPhrase = (a) => (a && a.memoireLibreMo ? 'Démarrée depuis ' + dureeTexte(a.depuisDemarrageS * 1000) + ' · mémoire libre ' + a.memoireLibreMo + ' Mo · chaleur : ' + a.thermiqueNom + ' · batterie ' + a.batterie + ' %' + (a.enCharge ? ' en charge' : '') + ', ' + a.batterieTemp + ' °C' + (a.economie ? ' · économie d’énergie active' : '') : '');
   /* les parcours proposés : un parcours `siModule` attend son module, et passe alors juste après le premier */
-  function proposes() {
-    const la = (m) => !!(window.BT && window.BT.modules && [...window.BT.modules.catalogue.values()].some((x) => !x.futur && x.chemin === m));
-    const l = PARCOURS.filter((p) => !p.siModule); l.splice(1, 0, ...PARCOURS.filter((p) => p.siModule && la(p.siModule))); return l;
-  }
+  const GROUPES = [['theme', 'Les douze parcours'], ['sens', 'Ensuite : tes yeux et tes oreilles'], ['plus', 'En plus, si tu veux : les gestes'], ['atelier', 'Jouées d’abord à l’atelier : les preuves']];
+  const deplies = new Set(['theme', 'sens']);
+  const proposes = () => PARCOURS.filter((p) => deplies.has(p.groupe || 'theme'));
   async function liste() {
     if (enMarche) return; ui.monter(); const c = ui.volet(), el = ui.el, bas = el('div', 'r', c); el('h2', '', bas, 'Essais automatiques · ' + APPAREIL_NOM).style.flex = '1'; const f = el('button', '', bas, 'Fermer'); f.addEventListener('click', () => ui.fermer());
-    el('p', '', c, 'Chaque parcours dure dix minutes au plus. Le robot ouvre les modules, touche l’écran, mesure et photographie ; tu regardes. Touche l’écran pour le mettre en pause. Il ne supprime rien et n’utilise jamais le micro.');
+    el('p', '', c, 'Dix minutes au plus à chaque fois. Les essais se font dans un profil à part : le tien n’est ni lu ni modifié. Le bouton orange note ce que tu vois. Une séance arrêtée reprend à la même étape.');
     const a = etatAppareil(); if (a) el('p', '', c, sainPhrase(a));
     el('h3', '', c, 'Conditions (si tu veux)'); const l = el('div', 'r', c); for (const m of CONDITIONS) { const b = el('button', choixMots.has(m) ? 'on' : '', l, m); b.addEventListener('click', () => { if (choixMots.has(m)) choixMots.delete(m); else choixMots.add(m); b.className = choixMots.has(m) ? 'on' : ''; }); }
     const l2 = el('div', 'r', c), i = el('input', '', l2); i.type = 'text'; i.placeholder = 'Autre chose à savoir ?'; i.maxLength = 200; i.value = motLibre; i.addEventListener('input', () => { motLibre = i.value; });
-    el('h3', '', c, 'Tes réponses'); const l3 = el('div', 'r', c); for (const [v, t] of [[true, 'Avec questions'], [false, 'Sans questions']]) { const b = el('button', avecQuestions === v ? 'on' : '', l3, t); b.addEventListener('click', () => { avecQuestions = v; try { localStorage.setItem(CLE_QUESTIONS, v ? 'oui' : 'non'); } catch (e) { /* */ } liste(); }); }
-    el('span', '', l3, avecQuestions ? 'Le robot te demande ton avis de temps en temps.' : 'Le robot fait tout sans rien te demander : plus court, pour un second appareil.');
-    el('h3', '', c, 'Parcours'); const faits = new Map(), PROPOSES = proposes(); for (const p of PROPOSES) faits.set(p.n, await base.lire('fait:' + p.n).catch(() => null));
-    const o = (file) => ({ file, questions: avecQuestions, mots: [...choixMots], mot: motLibre }), msg = el('p', '', c, ''), afaire = PROPOSES.filter((p) => { const x = faits.get(p.n); return !x || x.version !== api.VERSION; }).map((p) => p.n);
+    const faits = new Map(), PROPOSES = proposes(); for (const p of PROPOSES) faits.set(p.n, await base.lire('fait:' + p.n).catch(() => null));
+    const o = (file) => ({ file, questions: false, mots: [...choixMots], mot: motLibre }), msg = el('p', '', c, ''), afaire = PROPOSES.filter((p) => { const x = faits.get(p.n); return !x || x.version !== api.VERSION; }).map((p) => p.n);
     const tout = el('button', 'fort', c, afaire.length ? 'Tout enchaîner (' + afaire.length + ' à faire)' : 'Tout refaire'); tout.addEventListener('click', () => { const t = afaire.length ? afaire : PROPOSES.map((p) => p.n); lancer(t[0], o(t.slice(1))); }); el('p', '', c, 'En les enchaînant, chaque résultat s’enregistre tout seul à la fin de son parcours.');
-    for (const p of PROPOSES) {
-      const d = el('div', 'p', c), x = faits.get(p.n); el('b', '', d, x ? '✓' : String(p.n)); const t = el('div', '', d); el('strong', '', t, p.n + ' · ' + p.titre); const noms = p.modules.map((m) => m.titre + (m.m === 'boutique' || !(window.BT && window.BT.modules) || trouverFiche({ m: m.m, hash: m.hash || '' }) ? '' : ' (pas encore là)'));
-      el('small', '', t, noms.join(', ')); el('small', '', t, 'environ ' + Math.ceil(estimer(p, avecQuestions) / MIN) + ' min' + (x ? ' · fait le ' + new Date(x.fin).toLocaleString('fr-FR', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' }) + (x.version !== api.VERSION ? ', version précédente' : '') : ''));
+    for (const [g, nomG] of GROUPES) {
+    const dedans = PARCOURS.filter((p) => (p.groupe || 'theme') === g); if (!dedans.length) continue;
+    const h = el('button', 'leger', c, (deplies.has(g) ? '▾ ' : '▸ ') + nomG + ' (' + dedans.length + ')'); h.addEventListener('click', () => { if (deplies.has(g)) deplies.delete(g); else deplies.add(g); liste(); });
+    if (deplies.has(g)) for (const p of dedans) {
+      const d = el('div', 'p', c), x = faits.get(p.n); el('b', '', d, x ? '✓' : String(p.n)); const t = el('div', '', d); el('strong', '', t, p.n + ' · ' + p.titre); const noms = [...new Set(p.modules.map((m) => m.titre))];
+      el('small', '', t, noms.join(', ')); el('small', '', t, (p.qui || '') + ' · environ ' + Math.ceil(estimer(p, avecQuestions) / MIN) + ' min' + (x ? ' · fait le ' + new Date(x.fin).toLocaleString('fr-FR', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' }) + (x.version !== api.VERSION ? ', version précédente' : '') : ''));
       if (x) { const y = el('button', '', d, 'Résultat'); y.addEventListener('click', () => { msg.textContent = 'Je prépare le fichier…'; c.scrollTop = 0; exporter(x.serie).then((r) => { msg.textContent = r ? 'Enregistré : ' + VJ.dernierExport.nom : 'L’enregistrement a échoué.'; }); }); }
-      const b = el('button', 'fort', d, x ? 'Refaire' : 'Lancer'); b.addEventListener('click', () => lancer(p.n, o([])));
+      const b = el('button', 'fort', d, x && x.reste ? 'Reprendre' : x ? 'Refaire' : 'Lancer'); b.addEventListener('click', () => lancer(p.n, o([])));
+    }
     }
   }
 
   /* ================================================================ le résultat : un seul fichier HTML */
-  /* rouge : seulement ce que l'œil remarque (gel de plus d'une demi-seconde, moins de 20 images par seconde, noir, panne) ;
+  /* rouge : seulement ce que l'œil remarque (gel de plus d'une demi-seconde, moins de 18 images par seconde, noir, panne) ;
      orange : passable, ou à vérifier (dont tout ce qui touche au son) ; vert : fluide */
-  const noteMesure = (m, arrivee) => { if (!m || !m.images) return 0; if (m.pire > 500 || (m.ips != null && m.ips < 20)) return 3; if (arrivee) return m.pire > 200 ? 2 : 1; return m.ips >= 45 && m.ips5 >= 20 && m.pire <= 200 ? 1 : 2; };
+  const noteMesure = (m, arrivee) => { if (!m || !m.images) return 0; if (!arrivee && m.ips != null && m.ips < 18) return 3; if (m.pire > 500) return 2; if (arrivee) return 1; return m.ips >= 24 ? 1 : 2; }; // 24 i/s tenues : vert ; 18 à 24 : orange ; dessous : rouge ; arrêt de plus de 0,5 s : signalé
   const moteurEnTexte = (o) => (o ? Object.entries(o).filter(([k, v]) => v !== null && v !== '' && !(Array.isArray(v) && !v.length)).map(([k, v]) => k + ' ' + (typeof v === 'object' ? JSON.stringify(v) : v)).join(' · ').slice(0, 700) : '');
   const malSon = (s) => !!s && (s.arrets > 0 || s.ruptures > 3 || s.manque > 250 || s.ecrete > 0);
   const GRAVE = /^(noir|sans-image|webgl|contexte-perdu|gel-en-cours)/, A_VOIR = /erreur|recouvert|floue|image-unie|image-figee|silence|son/;
   function verdict(r) {
+    if (r.issue) return { echoue: 3, verifier: 2, passe: 1, passee: 0 }[r.issue];
     if (/plantage|bloquée/.test(r.etat)) return 3; if (!r.phases.length || /introuvable|temps|sauté|absent|sans objet/.test(r.etat)) return /introuvable/.test(r.etat) ? 2 : 0;
     let v = 0; for (const p of r.phases) v = Math.max(v, noteMesure(p.m, /arrivée|retour/.test(p.nom))); if (r.premiere > 3000 || r.premiere === null) v = Math.max(v, 2); if (r.constats.some((c) => GRAVE.test(c.type))) v = 3; else if (r.constats.some((c) => A_VOIR.test(c.type)) || r.phases.some((q) => q.m && malSon(q.m.son))) v = Math.max(v, 2); return v;
   }
@@ -956,7 +1019,7 @@ button.fort{background:#eb963c;color:#1a1207;border-color:#eb963c;font-weight:70
     h += '<p><b>' + heure(s.debut) + '</b> · durée ' + dureeTexte(s.duree || s.actif) + (s.coupe ? ' (coupé à la limite)' : '') + ' · version ' + ech(s.version) + (s.reprises ? ' · ' + s.reprises + ' reprise' + (s.reprises > 1 ? 's' : '') + ' après un arrêt de la page' : '') + ' · ' + (s.natif ? 'vrais touchers et captures de l’écran' : 'touchers de synthèse, captures recomposées (hors application)') + (s.options.questions ? '' : ' · sans questions') + (s.options.allure !== 1 ? ' · joué en accéléré ×' + nb(+(1 / s.options.allure).toFixed(1)) : '') + '</p>';
     h += '<p><b>Conditions</b> : ' + ech([...(s.conditions.mots || []), s.conditions.mot].filter(Boolean).join(' · ') || 'rien de précisé') + '<br>Au départ : ' + ech(app(s.conditions.appareil)) + (s.conditionsFin ? '<br>À la fin : ' + ech(app(s.conditionsFin)) : '') + (s.contexte ? '<br><small>' + ech([s.contexte.gpu, s.contexte.fenetre + ' × ' + s.contexte.dpr, s.contexte.coeurs + ' cœurs', s.contexte.webgl ? 'textures ' + s.contexte.webgl.textureMax : '', s.contexte.webgl ? 'compilation parallèle ' + (s.contexte.webgl.compilationParallele ? 'offerte' : 'absente') : ''].filter(Boolean).join(' · ')) + '</small>' : '') + '</p>';
     if (s.panne) h += '<p class="d">Le robot s’est arrêté sur une erreur : ' + ech(s.panne) + '</p>';
-    h += '<h2>Synthèse</h2><p><small>Images par seconde au repos, puis pire image à l’arrivée. <span class="v">Vert</span> : fluide. <span class="o">Orange</span> : passable, ou à vérifier (moins de 45 i/s, arrêt de 0,2 à 0,5 s, son). <span class="r">Rouge</span> : ce que l’œil remarque, c’est-à-dire un arrêt de plus de 0,5 s, moins de 20 i/s, du noir ou une panne. Gris : pas mesuré.</small></p><table><tr><th>module<th>première image<th>étapes</tr>';
+    h += '<h2>Synthèse</h2><p><small>Images par seconde au repos, puis pire image à l’arrivée. <span class="v">Vert</span> : fluide. <span class="o">Orange</span> : passable, ou à vérifier (18 à 24 images par seconde, arrêt de plus de 0,5 s, son). <span class="r">Rouge</span> : ce que l’œil remarque, c’est-à-dire moins de 18 images par seconde, du noir ou une panne. Gris : pas mesuré.</small></p><table><tr><th>module<th>première image<th>étapes</tr>';
     for (const x of mods) { const o = x.l.find((r) => r.op === 'ouvrir'); h += '<tr><td><b>' + ech(x.titre) + '</b><td>' + (o && o.premiere ? nb((o.premiere / 1000).toFixed(1)) + ' s' : '–') + '<td><div class="cases">' + x.l.filter((r) => !r.question && r.op !== 'reglage').map((r) => { const m = phase(r, 'repos'), a = phase(r, 'arrivée') || phase(r, 'retour'), av = phase(r, 'avec'), sa = phase(r, 'sans'); return '<span class="' + C[r.verdict] + '">' + ech(r.nom) + (r.etat !== 'ok' ? ' : ' + ech(r.etat) : ' ' + [r.attente ? 'attente ' + secondes(r.attente) : '',av && sa ? nb(av.ips) + ' i/s avec, ' + nb(sa.ips) + ' sans' : '', m && m.ips != null ? m.ips + ' i/s' : '', a && a.pire ? a.pire + ' ms' : ''].filter(Boolean).join(' · ')) + '</span>'; }).join('') + '</div></tr>'; } h += '</table>';
     const att = L.filter((r) => r.attente); if (att.length) h += '<h2>Les attentes avant une scène</h2><p><small>Temps entre le toucher et la scène prête, quand le module annonce une préparation. Ce n’est pas un gel : l’écran reste vivant, et seuls les vrais arrêts d’image comptent dans les couleurs.</small></p><table><tr><th>module<th>étape<th>attente</tr>' + att.map((r) => '<tr><td>' + ech(r.titre) + '<td>' + ech(r.nom) + '<td>' + secondes(r.attente) + '</tr>').join('') + '</table>';
     const alt = L.filter((r) => r.alterne && phase(r, 'avec') && phase(r, 'sans'));

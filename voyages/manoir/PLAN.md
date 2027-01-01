@@ -75,7 +75,7 @@ Chaque module est rangé là où il aurait sa place si le manoir existait ; cinq
 ## 4. Se déplacer, regarder
 - **Téléportation** : des cercles de sable pâle au sol marquent les vues où l'on peut aller. On touche ; l'image se défait en grains et se recompose dans la nouvelle vue (une demi-seconde environ). Aussi à la manette (viser, A).
 - Chaque vue est composée comme une planche : position fixe, regard libre dans un cône limité, lent et amorti. À l'arrêt, l'image **s'affine** au lieu de se répéter : c'est l'usage que je propose de la consigne « beauté avant cadence ».
-- **Entrer dans un module** : toucher l'objet, la caméra s'en approche, le module s'ouvre. Sortir ramène à la même vue.
+- **Sans couture** (prime) : on est dans le lieu, les expériences s'y jouent ; voir SANS-COUTURE.md. Repartir ramène à la même vue, qui garde la trace de ce qu'on a fait.
 - **Menu de démarrage** : la jetée, la nuit, une barque et une lanterne. « Entrer dans le manoir » ou « Tous les modules et expériences ».
 
 ## 5. Technique : ce que permettent les vues limitées

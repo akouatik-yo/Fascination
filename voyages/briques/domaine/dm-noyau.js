@@ -180,18 +180,21 @@
   }
   /* une place libre pour un module arrivé d'ailleurs : devant la première vue, sur le sol, sans mur entre, loin des autres */
   function placeLibre(id, pris) {
-    const d = DM.lieux[id], rc = new T.Raycaster(), g = E.cache.get(id), solide = g.children.filter((o) => o.isMesh);
+    const d = DM.lieux[id], rc = new T.Raycaster();
+    /* dehors, le sol est celui de l'île (un autre lieu dessiné) : on prend tout ce qui est montré avec le lieu */
+    const solide = [id, ...d.voir].map((k) => E.cache.get(k)).filter(Boolean).flatMap((g) => g.children.filter((o) => o.isMesh));
     let secours = null;
-    for (const v of d.vues) for (const dist of [4.5, 3.2, 6, 8]) for (const e of [0, -22, 22, -40, 40, -60, 60]) {
+    for (const ecart of [.45, 1.3]) for (const v of d.vues) for (const dist of [4.5, 3.2, 6, 8]) for (const e of [0, -22, 22, -40, 40, -60, 60]) {
       const a = (v.az + e) * RAD, x = v.pos[0] + Math.sin(a) * dist, y = v.pos[1] - Math.cos(a) * dist, az = (v.az + e + 180) % 360;
       rc.set(new T.Vector3(x, v.pos[2], y), new T.Vector3(0, -1, 0)); rc.far = 5;
       const sol = rc.intersectObjects(solide, false)[0];
       const h = sol ? sol.point.y : v.pos[2] - 1.65, place = { pos: [x, y, h], az };
       secours = secours || place;
-      if (!sol || Math.abs(h - (v.pos[2] - 1.65)) > .45 || pris.some((p) => Math.hypot(p[0] - x, p[1] - y) < 2.2 && Math.abs(p[2] - h) < 2)) continue;
-      const o = new T.Vector3(v.pos[0], v.pos[2], v.pos[1]), c = new T.Vector3(x, h + 1.1, y), dir = c.clone().sub(o);
-      rc.set(o, dir.clone().normalize()); rc.far = dir.length() - .3;
-      if (rc.intersectObjects(solide, false).length) continue;
+      if (!sol || Math.abs(h - (v.pos[2] - 1.65)) > ecart || pris.some((p) => Math.hypot(p[0] - x, p[1] - y) < 2.2 && Math.abs(p[2] - h) < 2)) continue;
+      /* le haut et le bas de la carte, depuis la vue puis de près (d'où on la regardera) : ni mur ni butte devant */
+      const bouche = (de, vers) => { const dir = vers.clone().sub(de); rc.set(de, dir.clone().normalize()); rc.far = dir.length() - .3; return rc.intersectObjects(solide, false).length > 0; };
+      const o = new T.Vector3(v.pos[0], v.pos[2], v.pos[1]), pres = new T.Vector3(x - Math.sin(a) * 3.8, h + 1.1, y + Math.cos(a) * 3.8);
+      if ([.4, 1.4].some((k) => bouche(o, new T.Vector3(x, h + k, y)) || bouche(pres, new T.Vector3(x, h + k, y)))) continue;
       return place;
     }
     return secours || { pos: [d.vues[0].pos[0], d.vues[0].pos[1] - 3, d.sol], az: 180 };
@@ -323,6 +326,8 @@
       const c = m.carte, p = ecran(c.centre), d = E.cam.position.distanceTo(c.centre), px = c.taille / d / tv * h / 2;
       const la = Math.max(44, px), ha = Math.max(44, px * c.ht / c.taille), vu = p.devant && p.x > 0 && p.x < w && p.y > 0 && p.y < h && !E.approche;
       m.b.hidden = !vu;
+      /* une carte passée sous un bouton (sélecteur de vues, menu) ne se touche plus : son signal reste */
+      const boutons = boutonsPoses(); c.atteignable = vu && !boutons.some(([bx, by, bl, bh]) => p.x > bx && p.x < bx + bl && p.y > by && p.y < by + bh);
       if (vu) { m.b.style.transform = `translate(${(p.x - la / 2).toFixed(1)}px,${(p.y - ha / 2).toFixed(1)}px)`; m.b.style.width = la + 'px'; m.b.style.height = ha + 'px'; prises.push([p.x - la / 2, p.y - ha / 2, la, ha]); }
     }
     const rang = (m) => (m.module ? 1 : m.passage ? 0 : 2);
@@ -338,7 +343,8 @@
         x = w / 2 + dx * k; y = borne(h / 2 + dy * k, haut, bas);
       }
       /* pas de signal au bord pour un secret ; un module à l'image n'a pas besoin de son signal */
-      m.b.hidden = (dehors && m.secret) || (!dehors && m.module);
+      const carte = m.module && E.cartes.find((c) => 'module:' + c.id === m.vers);
+      m.b.hidden = (dehors && m.secret) || (!dehors && m.module && (!carte || carte.atteignable));
       if (m.b.hidden) continue;
       const d = E.cam.position.distanceTo(m.point), r = dehors ? 11 : borne(.5 / d / tv * h / 2, 15, 30), pente = dehors ? 1 : borne((E.cam.position.y - m.point.y) / d * 1.6, .32, .85);
       const la = Math.max(28, 2 * r), ha = Math.max(28, 2 * r * pente), place = caser(x - la / 2, y - ha / 2, la, ha, prises, 160);

@@ -2,12 +2,13 @@
 
 À relire à chaque reprise ; tenir sous 12 Ko : ce qui est fini se retire (git le garde), les décisions vont dans `decisions.md`.
 
-maj : 01/01/2027 14:52 (Paris)
+maj : 02/01/2027 00:18 (Paris)
 
-**Consigne en cours** : il s'absente ; NE RIEN LIVRER (fichier, image, test, question) avant qu'il dise être revenu ; tout préparer, liste dans le scratchpad `manoir/A-LIVRER/`.
+**Consigne en cours (01/01 23:56)** : aucun chantier nouveau ; finir les sept du manoir et les parcours d'essai, puis l'application à son go.
 
 ## 00. GRAND CHANTIER : LE MANOIR (point du 01/01/2027 23:50)
 **Lire d'abord** : scratchpad `REPRISE.md` (agents en marche, chaîne de rendus, outils, suite). Demande qui fait foi : `manoir/DEMANDE.md` ; plan : `manoir/PLAN.md` ; lieux : `manoir/lieux.json`, `plans.js` ; contrat de la brique : `briques/manoir/CONTRAT.md`. Dossier montré : https://claude.ai/artifact/6h1oGymcWzjap9DBRaXE2W
+**ARCHITECTURE SANS COUTURE (02/01 00:16, prime)** : `manoir/SANS-COUTURE.md`. On est dans un lieu où l'on touche à tout, pas dans des modules : l'expérience se joue dans le décor, chargement seulement si indispensable. Première preuve : le feu joué dans le salon.
 **Principe** : décor modélisé par programmes Blender, rendu par Cycles depuis chaque point de vue, affiché en une passe plein écran ; sablier, sable, flammes et poussières vivants par-dessus.
 **Validé par le commanditaire (01/01)** : le décor du hall (« je ne changerai absolument rien »), les vingt portes, les merveilles, le cochon-dinde, les meubles. Fluidité prouvée sur sa tablette : 26 à 30 images par seconde.
 **Priorité (23 h 40)** : créer toutes les pièces au niveau actuel (2048) ; la double finesse est notée pour plus tard. **Le hall a ses quatorze vues, « incroyablement beau »** : https://claude.ai/artifact/U6cVBML7hnxmxXcLT98ETg. **L'Arbre-Monde** : conception `manoir/ARBRE-MONDE.md`, images validées, preuve de trois logis en cours (`briques/arbre/`). **En cours** : salon du feu, grande bibliothèque, cathédrale, grande verrière (reprise du labo), trophées, maquette corrigée. **Règles neuves** : une scène, un lieu ; bornes d'arcade pour Fracas, Badaboum et Patatras.

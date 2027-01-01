@@ -31,7 +31,7 @@ def porte(R, x, y, r=.50):
         u0, u1 = -1 + 2 * i / n, -1 + 2 * (i + 1) / n
         xs = [u0 + (u1 - u0) * k / 8 for k in range(9)]
         haut = [(u * r, math.sqrt(max(0, 1 - u * u)) * r) for u in xs]
-        M2._dalle(P, b1, [(a + (.003 if k == 0 else -.003 if k == 8 else 0), max(b, .002)) for k, (a, b) in enumerate(haut)][::-1] + [(a + (.003 if k == 0 else -.003 if k == 8 else 0), -max(b, .002)) for k, (a, b) in enumerate(haut)], .0, .03, .004, 'planche').rotation_euler = rx
+        MB._prisme(P, b1, [(a + (.003 if k == 0 else -.003 if k == 8 else 0), max(b, .002)) for k, (a, b) in enumerate(haut)][::-1] + [(a + (.003 if k == 0 else -.003 if k == 8 else 0), -max(b, .002)) for k, (a, b) in enumerate(haut)], -.03, 0., .004, nom='planche')
     c = (0, -.031, .20)                                             # la petite vitre
     O._tour(P, M.emissif('nuit_vitre', (.030, .085, .26), .55, base=(.01, .02, .05), rugo=.1), [(.001, 0), (.125, 0)], 36, c, rot=rx, nom='vitre')
     O._tour(P, or_, [(.118, 0), (.122, .018), (.145, .022), (.155, .0)], 40, c, rot=rx, fond=False)
@@ -156,15 +156,15 @@ def construire(o):
     bpy.ops.wm.read_factory_settings(use_empty=True)
     nuit_dehors()
     racines = [
-        ([(-3.3, -1.45, 2.9), (-2.35, -1.66, 2.35), (-2.12, -1.70, 1.3), (-2.25, -1.72, .25), (-1.75, -1.78, -.42), (-.9, -1.72, -.9)], [.30, .24, .20, .22, .24, .30]),
-        ([(3.4, -1.45, 2.6), (2.5, -1.62, 2.2), (2.13, -1.68, 1.35), (2.22, -1.72, .45), (2.5, -1.70, -.25), (2.3, -1.66, -.9)], [.26, .22, .19, .20, .26, .32]),
-        ([(-2.6, -1.50, 2.75), (-1.4, -1.66, 2.30), (-.2, -1.72, 2.37), (1.1, -1.66, 2.26), (2.3, -1.55, 2.62), (3.2, -1.45, 2.5)], [.20, .17, .15, .15, .18, .24]),
-        ([(-2.9, -1.50, -.15), (-1.6, -1.68, -.36), (-.3, -1.72, -.30), (1.0, -1.70, -.39), (2.0, -1.66, -.28), (3.2, -1.50, -.55)], [.20, .16, .145, .15, .17, .22]),
-        ([(.4, -1.62, 3.1), (.75, -1.74, 2.5), (1.5, -1.78, 2.22), (2.05, -1.82, 1.72), (2.45, -1.72, 1.0), (3.3, -1.55, .6)], [.16, .12, .10, .09, .10, .13]),
+        ([(-2.64, -1.45, 2.38), (-1.88, -1.66, 1.93), (-1.70, -1.70, 1.07), (-1.80, -1.72, 0.20), (-1.40, -1.78, -0.34), (-0.72, -1.72, -0.74)], [.30, .24, .20, .22, .24, .30]),
+        ([(2.72, -1.45, 2.13), (2.00, -1.62, 1.80), (1.70, -1.68, 1.11), (1.78, -1.72, 0.37), (2.00, -1.70, -0.20), (1.84, -1.66, -0.74)], [.26, .22, .19, .20, .26, .32]),
+        ([(-2.08, -1.50, 2.25), (-1.12, -1.66, 1.89), (-0.16, -1.72, 1.94), (0.88, -1.66, 1.85), (1.84, -1.55, 2.15), (2.56, -1.45, 2.05)], [.20, .17, .15, .15, .18, .24]),
+        ([(-2.32, -1.50, -0.12), (-1.28, -1.68, -0.30), (-0.24, -1.72, -0.25), (0.80, -1.70, -0.32), (1.60, -1.66, -0.23), (2.56, -1.50, -0.45)], [.20, .16, .145, .15, .17, .22]),
+        ([(0.32, -1.62, 2.54), (0.60, -1.74, 2.05), (1.20, -1.78, 1.82), (1.64, -1.82, 1.41), (1.96, -1.72, 0.82), (2.64, -1.55, 0.49)], [.16, .12, .10, .09, .10, .13]),
     ]
-    foug = [((-1.55, -1.70, 2.20), (.5, -.35, -.10), .50), ((-1.60, -1.68, 2.24), (-.25, -.5, -.25), .46), ((-1.50, -1.70, 2.26), (.9, -.3, .25), .42),
-            ((2.02, -1.80, -.12), (.2, -.5, .7), .44), ((2.00, -1.80, -.14), (-.6, -.45, .45), .40), ((2.08, -1.78, -.10), (.8, -.3, .4), .46),
-            ((-2.2, -1.85, -.05), (-.6, -.4, .55), .42), ((-2.15, -1.85, -.05), (.25, -.5, .8), .36)]
+    foug = [((-1.24, -1.70, 1.80), (.5, -.35, -.10), .50), ((-1.28, -1.68, 1.84), (-.25, -.5, -.25), .46), ((-1.20, -1.70, 1.85), (.9, -.3, .25), .42),
+            ((1.62, -1.80, -0.10), (.2, -.5, .7), .44), ((1.60, -1.80, -0.11), (-.6, -.45, .45), .40), ((1.66, -1.78, -0.08), (.8, -.3, .4), .46),
+            ((-1.76, -1.85, -0.04), (-.6, -.4, .55), .42), ((-1.72, -1.85, -0.04), (.25, -.5, .8), .36)]
     C = boite_arbre(3, racines, int(o.get('mousse', 30000)), foug)
     R = O._racine('logis')
     coque(C, m_ecorce('coque', .0))
@@ -173,63 +173,64 @@ def construire(o):
     # le mur de velours, tendu entre deux montants
     br = os.path.join(IMAGES, 'brocart.png')
     mur = m_image('tenture', br, .9, (1., .55, .50), .36) if os.path.exists(br) else M.velours('rouge')
-    nu, nv = 120, 24
+    nu, nv = 100, 20
     P, uv = [], []
     for j in range(nv):
         for i in range(nu):
             u, v = i / (nu - 1), j / (nv - 1)
-            x, z = -2.0 + 4.0 * u, .34 + 1.9 * v
+            x, z = -1.6 + 3.2 * u, .34 + 1.5 * v
             P.append((x, FOND + .006 * math.sin(x * 23 + math.sin(z * 2)) + .004 * math.sin(x * 51), z))
             uv.append((x / .62, z / .62))
     Q = [(j * nu + i, j * nu + i + 1, (j + 1) * nu + i + 1, (j + 1) * nu + i) for j in range(nv - 1) for i in range(nu - 1)]
     maillage('tenture', P, Q, mur, uv=uv)
     lam = M.bois('noyer', 'z')
-    x = -2.0
-    while x < 2.0:                                                  # le lambris
+    x = -1.6
+    while x < 1.6:                                                  # le lambris
         O._boite(R, lam, (.118, .03, .36), (x, FOND + .002, .17), .008)
         x += .124
-    O._boite(R, M.bois('acajou', 'x'), (4.0, .055, .035), (0, FOND - .01, .365), .008)
-    O._boite(R, M.bois('acajou', 'x'), (4.0, .045, .05), (0, FOND - .01, .03), .008)
-    for x, t in ((-1.56, .05), (1.66, -.04)):                       # montants et poutres
-        O._tube(R, M.bois('noyer', 'z'), [(x, FOND - .04, 0), (x + t, FOND - .05, 1.0), (x, FOND - .04, 2.1)], [.07, .060, .07], 20, 12, 'montant')
+    O._boite(R, M.bois('acajou', 'x'), (3.2, .055, .035), (0, FOND - .01, .365), .008)
+    O._boite(R, M.bois('acajou', 'x'), (3.2, .045, .05), (0, FOND - .01, .03), .008)
+    for x, t in ((-1.30, .05), (1.50, -.04)):                       # montants et poutres
+        O._tube(R, M.bois('noyer', 'z'), [(x, FOND - .04, 0), (x + t, FOND - .05, .9), (x, FOND - .04, 1.75)], [.07, .060, .07], 20, 12, 'montant')
     for y in (.45, -.35):
-        O._tube(R, M.bois('noyer', 'x'), [(-2.0, y, 1.84), (-.6, y, 1.955), (.7, y, 1.96), (2.0, y, 1.85)], [.075, .065, .075], 30, 12, 'poutre')
+        O._tube(R, M.bois('noyer', 'x'), [(-1.6, y, 1.50), (-.5, y, 1.605), (.55, y, 1.61), (1.6, y, 1.51)], [.065, .055, .065], 30, 12, 'poutre')
 
-    porte(R, 1.16, FOND)
+    porte(R, 1.07, FOND, .43)
     # paillasson et tapis
-    O._boite(R, M.uni('paillasson', (.30, .19, .08), .95, 0, .8, 200), (.60, .30, .018), (1.14, .50, .010), .006)
+    O._boite(R, M.uni('paillasson', (.30, .19, .08), .95, 0, .8, 200), (.54, .28, .018), (1.02, .50, .010), .006)
     tp = os.path.join(IMAGES, 'tapis-rond.png')
     if os.path.exists(tp):
         n = 72
-        P, uv = [(.02, -.38, .012)], [(.5, .5)]
-        for i in range(n):
-            a = TAU * i / n
-            P.append((.02 + .92 * math.cos(a), -.38 + .62 * math.sin(a), .012 + .002 * math.sin(a * 9)))
-            uv.append((.5 + .498 * math.cos(a), .5 + .498 * math.sin(a)))
-        maillage('tapis', P, [(0, 1 + i, 1 + (i + 1) % n, 1 + (i + 1) % n) for i in range(n)], m_image('tapis', tp, .95, (1, .9, .82), .62), uv=uv, lisse=False)
+        P, uv = [], []
+        for k in (.001, .5, 1.):
+            for i in range(n):
+                a = TAU * i / n
+                P.append((-.08 + .74 * k * math.cos(a), -.38 + .58 * k * math.sin(a), .012 + .002 * k * math.sin(a * 9)))
+                uv.append((.5 + .498 * k * math.cos(a), .5 + .498 * k * math.sin(a)))
+        Q = [(j * n + i, (j + 1) * n + i, (j + 1) * n + (i + 1) % n, j * n + (i + 1) % n) for j in range(2) for i in range(n)]
+        maillage('tapis', P, Q, m_image('tapis', tp, .95, (1, .9, .82), .62), uv=uv, lisse=False)
 
     # ---- les pendules
     F = []
     W = FOND - .006
-    F.append(dict(pendule(R, -.10, 1.10, .190, 'baroque', W, g, .46), id='grande'))
-    F.append(dict(pendule(R, .60, 1.045, .088, 'bois', W, g), id='sienne'))
-    F.append(dict(pendule(R, -.66, 1.28, .115, 'coucou', W, g, .30), id='coucou'))
-    for x, z, r, s, b in ((-.98, 1.56, .088, 'laiton', .24), (-.36, 1.66, .100, 'baroque', .30), (.06, 1.70, .070, 'laiton', 0), (.36, 1.52, .125, 'baroque', .34),
-                          (.76, 1.62, .090, 'bois', .25), (-.68, 1.76, .060, 'laiton', 0), (1.12, 1.60, .078, 'oeuf', 0), (-1.28, 1.52, .070, 'bois', .20),
-                          (.34, 1.02, .075, 'portique', .17), (-.99, 1.16, .082, 'portique', .18), (.86, 1.30, .060, 'laiton', .17), (-.50, .70, .070, 'oeuf', 0),
-                          (.30, .58, .062, 'laiton', 0), (1.42, 1.40, .060, 'bois', 0)):
+    F.append(dict(pendule(R, -.12, 1.08, .178, 'baroque', W, g, .44), id='grande'))
+    F.append(dict(pendule(R, .375, 1.03, .082, 'bois', W, g), id='sienne'))
+    F.append(dict(pendule(R, -.58, .83, .115, 'coucou', W, g, .24), id='coucou'))
+    for x, z, r, s, b in ((-.90, 1.36, .074, 'laiton', .20), (-.33, 1.46, .078, 'baroque', .22), (.05, 1.49, .058, 'laiton', 0), (.28, 1.33, .102, 'baroque', .26), (.62, 1.42, .078, 'bois', .20),
+                          (.90, 1.36, .060, 'oeuf', 0), (1.20, 1.30, .056, 'laiton', .15), (-.62, 1.24, .075, 'oeuf', 0), (.14, .62, .050, 'laiton', 0), (-.66, 1.50, .050, 'bois', 0),
+                          (.56, .66, .050, 'bois', 0), (.48, 1.24, .040, 'laiton', .12)):
         F.append(pendule(R, x, z, r, s, W, g, b, g.uniform(-.05, .05)))
-    O._boite(R, M.bois('noyer', 'x'), (.30, .13, .022), (.60, W - .065, .90), .005)      # la tablette de la sienne
+    O._boite(R, M.bois('noyer', 'x'), (.28, .13, .022), (.375, W - .065, .895), .005)      # la tablette de la sienne
     # une fleur séchée devant la sienne
     for k, (dx, l) in enumerate(((.085, .13), (.10, .10), (.07, .09))):
-        O._tube(R, M.uni('tige', (.16, .15, .05), .8), [(.60 + dx, W - .08, .915), (.60 + dx + .02, W - .085, .915 + l * .6), (.60 + dx + .03 * (k - .5), W - .09, .915 + l)], .002, 10, 5, 'tige')
-        O._sphere(R, M.uni('fleur_seche', (.60, .30, .22), .9, 0, .5), .013, (.60 + dx + .03 * (k - .5), W - .09, .915 + l + .006), 10, 7)
-    O._tour(R, M.uni('fiole', (.10, .18, .16), .15, 0, 0, 9, Coat_Weight=.7), [(.014, 0), (.02, .012), (.016, .03), (.008, .042), (.011, .046)], 18, (.685, W - .082, .911), fond=False)
+        O._tube(R, M.uni('tige', (.16, .15, .05), .8), [(.375 + dx, W - .08, .910), (.375 + dx + .02, W - .085, .915 + l * .6), (.375 + dx + .03 * (k - .5), W - .09, .915 + l)], .002, 10, 5, 'tige')
+        O._sphere(R, M.uni('fleur_seche', (.60, .30, .22), .9, 0, .5), .013, (.375 + dx + .03 * (k - .5), W - .09, .915 + l + .006), 10, 7)
+    O._tour(R, M.uni('fiole', (.10, .18, .16), .15, 0, 0, 9, Coat_Weight=.7), [(.014, 0), (.02, .012), (.016, .03), (.008, .042), (.011, .046)], 18, (.455, W - .082, .906), fond=False)
 
     # ---- le coin du fauteuil
     b = MB.bergere(103, (.16, .050, .010))
     b.parent = R
-    b.location, b.rotation_euler, b.scale = (-1.36, -.50, 0), (0, 0, math.radians(38)), (.80,) * 3
+    b.location, b.rotation_euler, b.scale = (-1.10, -.46, 0), (0, 0, math.radians(40)), (.72,) * 3
     # un plaid jeté sur l'accoudoir
     def plaid(u, v):
         s = u * 1.0 - .5
@@ -239,40 +240,40 @@ def construire(o):
         return (x + .008 * math.sin(v * 21), y + .012 * math.sin(u * 9), z + .012)
     plm = M.uni('plaid', (.055, .10, .13), .95, 0, .6, 160, Sheen_Weight=.6)
     pl = MB._grille(b, plm, plaid, 40, 30, 'plaid', 80)
-    suspension(R, -1.02, -.58, 1.56, 1.95, 62.)
+    suspension(R, -.84, -.52, 1.33, 1.63, 46.)
 
     # ---- l'établi, derrière, et l'étagère
-    etabli(R, -1.02, .50, g)
-    etagere(R, -1.50, -1.16, 1.27, W)
+    etabli(R, -1.05, .52, g, .62, .56)
+    etagere(R, -1.24, -.93, 1.03, W)
     bl = O.livres(21, 3)
-    bl.parent, bl.location, bl.scale = R, (-1.33, W - .10, 1.27), (.55,) * 3
-    dessous_verre(R, 1.42, W - .12, 1.12, g)
+    bl.parent, bl.location, bl.scale = R, (-1.12, W - .10, 1.03), (.50,) * 3
+    dessous_verre(R, -.86, .62, .56, g)
     etagere(R, 1.26, 1.60, 1.12, W, .22) if False else None
 
     # ---- la table du thé
-    TX, TY = .86, -.50
-    zt = table_the(R, TX, TY)
-    s1 = tabouret(R, .36, -.42, .36, M.uni('coussin_lui', (.050, .075, .035), .9, 0, .4, 90, Sheen_Weight=.5))
-    s2 = tabouret(R, 1.38, -.44, .36, M.uni('coussin_invite', (.40, .075, .040), .9, 0, .4, 90, Sheen_Weight=.5), True)
+    TX, TY = .70, -.50
+    zt = table_the(R, TX, TY, .31)
+    s1 = tabouret(R, .18, -.43, .36, M.uni('coussin_lui', (.050, .075, .035), .9, 0, .4, 90, Sheen_Weight=.5))
+    s2 = tabouret(R, 1.17, -.45, .36, M.uni('coussin_invite', (.40, .075, .040), .9, 0, .4, 90, Sheen_Weight=.5), True)
     bg = O.bougie(5, .13, 5., True)
-    bg.parent, bg.location, bg.scale = R, (TX + .03, TY + .22, zt), (.85,) * 3
+    bg.parent, bg.location, bg.scale = R, (TX - .245, TY - .13, zt), (.80,) * 3
     bpy.context.view_layer.update()
-    fl = [[round(float(v), 4) for v in e.matrix_world.translation] + [round(e.get('taille', .05) * .85, 4)] for e in bg.children_recursive if e.name.startswith('flamme')]
+    fl = [[round(float(v), 4) for v in e.matrix_world.translation] + [round(e.get('taille', .05) * .80, 4)] for e in bg.children_recursive if e.name.startswith('flamme')]
     for e in bg.children_recursive:
         if e.type == 'LIGHT':
             e.data.energy, e.lightgroup, e.visible_camera = 7., 'bougies', False
 
     # ---- par terre : livres, rouages tombés, une pantoufle
     lv = O.livres(33, 4)
-    lv.parent, lv.location, lv.rotation_euler, lv.scale = R, (-.62, -.98, .0), (0, 0, .35), (.62,) * 3
-    for x, y, r, d in ((-.36, -1.00, .035, 10), (-.30, -.90, .022, 8), (.22, -1.04, .028, 9)):
+    lv.parent, lv.location, lv.rotation_euler, lv.scale = R, (-.52, -.97, .0), (0, 0, .35), (.52,) * 3
+    for x, y, r, d in ((-.30, -1.00, .032, 10), (-.25, -.91, .020, 8), (.20, -1.02, .026, 9)):
         M2._rouage(R, M.metal('laiton'), (x, y, .016), r, d, .009, (PI / 2, 0, g.random()))
     # lumière d'ambiance : le rebond d'un feu qu'on ne voit pas, très doux, depuis l'avant droit
-    aire('foyer', (1.9, -1.0, .8), (0, .3, .7), .5, 9., (1., .42, .14), 'lampe')
+    aire('foyer', (1.45, -.9, .7), (0, .3, .6), .5, 7., (1., .42, .14), 'lampe')
 
-    fiche = dict(pendules=F, flammes=fl, table=dict(p=[TX, TY, round(zt, 4)], r=.33), tabourets=[[.36, -.42, round(s1, 4)], [1.38, -.44, round(s2, 4)]],
-                 porte=[1.16, FOND, .57, .50], lampe=[-1.02, -.58, 1.57], bougie=fl[0][:3], fauteuil=[-1.36, -.50, 38.],
-                 bornes=[[-1.7, -1.25, 0.], [1.7, .75, 1.8]], fond=FOND)
+    fiche = dict(pendules=F, flammes=fl, table=dict(p=[TX, TY, round(zt, 4)], r=.31), tabourets=[[.18, -.43, round(s1, 4)], [1.17, -.45, round(s2, 4)]],
+                 porte=[1.07, FOND, .50, .43], lampe=[-.84, -.52, 1.34], bougie=fl[0][:3], fauteuil=[-1.10, -.46, 40.],
+                 bornes=[[-1.4, -1.25, 0.], [1.4, .75, 1.55]], fond=FOND)
     return fiche
 
 

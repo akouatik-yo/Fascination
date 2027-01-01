@@ -44,8 +44,9 @@ uniform int uLaine;
 float maille(vec2 u){ vec2 p = u/vec2(.0150,.0118); float x = fract(p.x)-.5, ax = abs(x)*2.; float y = fract(p.y + ax*.62); float b = 1.-pow(abs(ax-.5)*2., 2.4), r = 1.-pow(abs(y*2.-1.),2.); return clamp(b,0.,1.)*mix(.35,1.,pow(r,.6)); }
 float tweed(vec2 u){ vec2 p = u/vec2(.0165,.0054); float z = abs(fract(p.x)-.5)*2.; return smoothstep(.25,.75,abs(fract(p.y*.5+z*1.5)-.5)*2.); }
 void main(){ vec4 t = texture(uPoil, vUv*7.), g = texture(uPoil, vUv*1.3+.3); vec3 c = vCol; float al = 1., h;
-  if (uLaine==1) { h = maille(vUv); c *= mix(.34,1.14,h)*mix(.90,1.10,t.g); }
-  else { h = tweed(vUv); c = mix(c*.50, c*1.25+vec3(.02,.016,.008), h)*mix(.75,1.25,t.g); c = mix(c, vec3(.42,.27,.10), step(.965,g.g)*.6); c = mix(c, vec3(.05,.10,.11), step(.96,1.-g.g)*.5); }
+  vec2 w = fwidth(vUv); float flo = uLaine==1 ? clamp(w.y/.0118*1.6-.35,0.,1.) : clamp(w.y/.0054*1.1-.15,0.,1.);
+  if (uLaine==1) { h = mix(maille(vUv), .62, flo); c *= mix(.34,1.14,h)*mix(.90,1.10,t.g); }
+  else { h = mix(tweed(vUv), .5, flo); c = mix(c*.50, c*1.25+vec3(.02,.016,.008), h)*mix(.75,1.25,t.g); c = mix(c, vec3(.42,.27,.10), step(.965,g.g)*.6); c = mix(c, vec3(.05,.10,.11), step(.96,1.-g.g)*.5); }
   vec3 N = normalize(vN), dx = dFdx(vP), dy = dFdy(vP); float k = uLaine==1 ? .0036 : .0012, hx = dFdx(h)*k, hy = dFdy(h)*k; vec3 r1 = cross(dy,N), r2 = cross(N,dx); float d = dot(dx,r1); vec3 G = sign(d)*(hx*r1+hy*r2); N = normalize(abs(d)*N - G);
   vec3 L = normalize(uLampe-vP); float rel = clamp(1. + .9*(dot(N,L)-dot(normalize(vN),L)) + .35*(N.z-normalize(vN).z), .35, 1.7);
   if (uBase==0) { vec4 s = texture(uPoil, vUv*9.); float e = s.r*.9 - vH; al = clamp(e*9.+.5, 0., 1.)*.75; if (al < .06) discard; c *= mix(.9,1.25,vH); }

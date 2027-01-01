@@ -30,7 +30,9 @@
   const noter = () => DM.noterCarnet();
   function placer(cle, vers) {
     const p = DM.place(cle); if (!p) return;
-    if (vers === p.origine) delete C().places[cle]; else C().places[cle] = vers;
+    const a = p.m.ajout && C().ajouts.find((q) => DM.cle(q) === cle);
+    if (a) { a.lieu = vers; delete C().places[cle]; }     // un ajout déplacé reste un ajout, à sa nouvelle place
+    else if (vers === p.origine) delete C().places[cle]; else C().places[cle] = vers;
     noter();
   }
   const retirerAjout = (cle) => { C().ajouts = C().ajouts.filter((a) => DM.cle(a) !== cle); delete C().places[cle]; noter(); };

@@ -9,18 +9,19 @@ EP, CO, PO = A(.158, .012, .685), A(.300, .030, .545), A(.415, .000, .400)     #
 HA, GE, CH = A(.098, .012, .290), A(.112, -.012, .165), A(.112, .008, .060)     # hanche, genou, cheville
 OE = T0 + A(.0655, -.118, .030)
 RO = .0285
+OR0 = A(.117, .034, .088)               # centre de l'oreille (repère tête)
 
 for nom, par, p in (('racine', None, (0, 0, 0)), ('bassin', 'racine', (0, .01, .32)), ('ventre', 'bassin', (0, .01, .42)), ('torse', 'ventre', (0, .012, .56)),
                     ('cou', 'torse', (0, .005, .76)), ('tete', 'cou', (0, -.005, .835)), ('machoire', 'tete', T0 + A(0, -.06, -.062)), ('museau', 'tete', T0 + A(0, -.20, -.02))):
     SQ.os(nom, par, p)
 for s, e in (('p', 1), ('m', -1)):
     k = A(e, 1, 1)
-    SQ.os('oreille' + s, 'tete', (T0 + A(.100, .030, .085)) * k)
+    SQ.os('oreille' + s, 'tete', (T0 + A(.102, .038, .066)) * k)
     SQ.os('bras' + s, 'torse', EP * k)
     SQ.os('avant' + s, 'bras' + s, CO * k)
     SQ.os('main' + s, 'avant' + s, PO * k)
-    SQ.os('doigts' + s, 'main' + s, (PO + unit(PO - CO) * .062) * k)
-    SQ.os('pouce' + s, 'main' + s, (PO + unit(PO - CO) * .028 + A(-.012, -.026, .008)) * k)
+    SQ.os('doigts' + s, 'main' + s, (PO + unit(PO - CO) * .076) * k)
+    SQ.os('pouce' + s, 'main' + s, (PO + unit(PO - CO) * .034 + A(-.014, -.032, .010)) * k)
     SQ.os('cuisse' + s, 'bassin', HA * k)
     SQ.os('tibia' + s, 'cuisse' + s, GE * k)
     SQ.os('pied' + s, 'tibia' + s, CH * k)
@@ -36,16 +37,16 @@ SQ.os('queue', 'bassin', (0, .17, .30))
 def oreille(Q):
     """Petite oreille ronde en coquille (x replié)."""
     R = rotz(-.35) @ roty(.42)
-    d = ell(Q, (.118, .022, .112), (.042, .022, .044), R)
-    return ote(d, ell(Q, (.122, -.004, .116), (.029, .020, .031), R), .008)
+    d = ell(Q, OR0, (.033, .020, .035), R)
+    return ote(d, ell(Q, OR0 + A(.003, -.024, .003), (.022, .018, .024), R), .007)
 
 
 def tete(P):
     Q = P - T0
     Q[:, 0] = np.abs(Q[:, 0])
-    d = ell(Q, (0, .010, .012), (.138, .142, .118))
-    d = uni(d, ell(Q, (.072, -.030, -.045), (.074, .090, .066)), .05)                # joues
-    mus = cone(Q * A(1, 1, 1.02), (0, -.070, -.012), (0, -.236, -.030), .086, .0385)
+    d = ell(Q, (0, .010, .010), (.134, .146, .114))
+    d = uni(d, ell(Q, (.074, -.016, -.045), (.074, .094, .066)), .05)                # joues
+    mus = cone(Q * A(1, 1, 1.02), (0, -.070, -.010), (0, -.246, -.030), .084, .0375)
     d = uni(d, mus, .050)
     d = uni(d, ell(Q, (.020, -.222, -.040), (.030, .034, .024)), .020)               # babines
     d = uni(d, ell(Q, (.056, -.090, .066), (.034, .030, .018)), .030)                # arcade
@@ -102,16 +103,20 @@ def main_loc(u, t, n):
     return PO + MU * u + MT * t + MN * n
 
 
+GM = 1.22                              # de grandes mains : ce sont elles qui jouent
+
+
 def main(P):
     Q = P.copy()
     Q[:, 0] = np.abs(Q[:, 0])
+    Q = PO + (Q - PO) / F(GM)
     R = np.stack([MU, MT, MN], 1)
     d = cone(Q, main_loc(-.05, 0, 0), main_loc(.01, 0, 0), .040, .034)
     d = uni(d, ell(Q, main_loc(.034, 0, .002), (.042, .040, .024), R), .020)
     for i, (t, l) in enumerate(((.026, .044), (.000, .052), (-.025, .044))):
         d = uni(d, cone(Q, main_loc(.058, t, .002), main_loc(.058 + l, t * 1.12, .008), .0160, .0125), .007)
     d = uni(d, cone(Q, main_loc(.020, .034, .006), main_loc(.054, .060, .016), .0165, .0125), .012)
-    return d
+    return d * F(GM)
 
 
 def tricot(P):
@@ -140,7 +145,7 @@ def gilet(P):
     Q = P.copy()
     Q[:, 0] = np.abs(Q[:, 0])
     x, y, z = Q.T
-    d = np.abs(tronc(P) - .0165) - .0062
+    d = np.abs(tronc(P) - .0165) - .0074
     ourlet = .300 + .030 * np.clip(y / .15, -1, 1) - .030 * np.exp(-((x - .045) / .05) ** 2) * (y < 0)
     d = -uni(-d, -(ourlet - z), .004)
     cou = np.hypot(x, y * 1.05) - (.098 + .0 * z)
@@ -154,7 +159,7 @@ def gilet(P):
 
 # ---------------------------------------------------------------- couleurs (linéaire)
 
-BLANC, NOIR, GRIS, CREME = A(.80, .74, .64), A(.016, .013, .012), A(.155, .125, .100), A(.66, .56, .42)
+BLANC, NOIR, GRIS, CREME = A(.82, .77, .68), A(.016, .013, .012), A(.165, .135, .110), A(.72, .62, .47)
 
 
 def teinte_tete(P):
@@ -162,23 +167,23 @@ def teinte_tete(P):
     x, y, z = np.abs(Q[:, 0]), Q[:, 1], Q[:, 2]
     a = np.degrees(np.arctan2(x, z + .028 - .05 * np.clip(-y - .1, 0, .2)))            # 0 au sommet, 90 sur le côté
     flou = 2.2
-    c0 = np.interp(-y, [-.15, .0, .10, .20, .26], [17., 15., 17., 24., 32.])
-    c1 = np.interp(-y, [-.15, .0, .10, .20, .26], [66., 62., 66., 72., 66.])
+    c0 = np.interp(-y, [-.15, .0, .10, .20, .26], [16., 17., 21., 27., 34.])
+    c1 = np.interp(-y, [-.15, .0, .10, .20, .26], [54., 53., 60., 64., 56.])
     raie = lis(c0 - flou, c0 + flou, a) * (1 - lis(c1 - flou, c1 + flou, a)) * (1 - lis(.243, .258, -y))
     col = BLANC + (NOIR - BLANC) * raie[:, None]
-    gorge = lis(128, 142, a) * (1 - lis(.15, .22, -y))
-    col = col + (A(.050, .042, .036) - col) * gorge[:, None]
+    gorge = lis(140, 160, a) * (1 - lis(.05, .12, -y))
+    col = col + (A(.16, .13, .105) - col) * gorge[:, None]
     nuque = lis(.085, .150, y)
     col = col + (GRIS - col) * nuque[:, None] * .9
     # les oreilles : noires, liseré blanc
-    o = np.linalg.norm(Q * A(1, 1, 1) * np.where(Q[:, :1] < 0, A(-1, 1, 1), A(1, 1, 1)) - A(.118, .022, .112), axis=1)
-    m = (z > .070) & (x > .070) & (o < .060)
-    dh = (np.hypot(x - .121, z - .114) - .030) / .010
+    o = np.linalg.norm(Q * A(1, 1, 1) * np.where(Q[:, :1] < 0, A(-1, 1, 1), A(1, 1, 1)) - OR0, axis=1)
+    m = (z > .060) & (x > .070) & (o < .048)
+    dh = lis(.004, .024, (z - OR0[2]) + .35 * (x - OR0[0])) * lis(.017, .025, np.hypot(x - OR0[0] - .003, z - OR0[2] - .002))
     col[m] = (NOIR * 1.6 + (BLANC - NOIR * 1.6) * np.clip(dh, 0, 1)[:, None])[m]
     # autour de l'œil, un cerne un peu plus clair : on lit le regard dans la bande noire
     d = np.linalg.norm(np.stack([x, y, z], -1) - (OE - T0), axis=1)
     col = col + (A(.060, .046, .038) - col) * (.75 * np.exp(-((d - RO) / .010) ** 2) * (d < .06))[:, None]
-    bout = lis(.225, .262, -y)
+    bout = lis(.240, .275, -y)
     return col * (1 - .25 * bout)[:, None]
 
 
@@ -196,13 +201,13 @@ def faire(sortie, fin=1.):
     N = C.normales(P, Q)
     q = P - T0
     x, y, z = np.abs(q[:, 0]), q[:, 1], q[:, 2]
-    do = np.linalg.norm(np.stack([x, y, z], -1) - A(.118, .022, .112), axis=1)
-    wo = lis(.062, .036, do) * lis(.060, .082, z)
+    do = np.linalg.norm(np.stack([x, y, z], -1) - OR0, axis=1)
+    wo = lis(.050, .030, do) * lis(.052, .070, z)
     op, om = cote(wo, P)
     wm = lis(.19, .235, -y) * lis(-.075, -.05, z)
     W = poids(len(P), SQ, tete=(1 - wo) * (1 - wm), oreillep=op, oreillem=om, museau=wm)
     lon = .0065 + .014 * lis(.20, .05, -y) + .018 * lis(.02, .12, x) * lis(.01, -.06, z) * lis(.16, .0, -y) + .012 * lis(.0, .12, y)
-    lon = np.where(wo > .2, .0075, lon)
+    lon = np.where(wo > .2, .0060, lon)
     dd = np.linalg.norm(np.stack([x, y, z], -1) - (OE - T0), axis=1)
     lon = lon * np.clip(.18 + .82 * lis(RO + .002, RO + .024, dd), 0, 1)
     pe = unit(q - A(0, -.30, .03)) + A(0, .25, -.18)
@@ -214,7 +219,7 @@ def faire(sortie, fin=1.):
     P, Q = sculpter(machoire, (-.08, -.26, .78), (.08, .02, .92), .0062 * fin)
     N = C.normales(P, Q)
     q = P - T0
-    col = BLANC + (A(.07, .058, .05) - BLANC) * lis(.17, .10, -q[:, 1])[:, None]
+    col = np.tile(BLANC * .92, (len(P), 1))
     dedans = lis(-.056, -.050, q[:, 2])[:, None]
     col = col * (1 - dedans) + A(.11, .018, .016) * dedans
     pe = unit(A(0, .9, -.3) - N * (N @ A(0, .9, -.3))[:, None]) * .7
@@ -222,8 +227,8 @@ def faire(sortie, fin=1.):
     P, Q = boule(T0 + A(0, -.155, -.049), (.022, .050, .009), 16, 10)
     mar.peau('langue', P, Q, (.42, .070, .062), poids(len(P), SQ, machoire=np.ones(len(P), F)), 'luisant', ao=.55)
     # truffe
-    P, Q = boule(T0 + A(0, -.279, -.016), (.0285, .0200, .0205), 26, 18)
-    q = P - (T0 + A(0, -.279, -.016))
+    P, Q = boule(T0 + A(0, -.288, -.016), (.0285, .0200, .0205), 26, 18)
+    q = P - (T0 + A(0, -.288, -.016))
     P = P + A(0, 1, 0) * (.006 * np.exp(-((np.abs(q[:, 0]) - .013) / .006) ** 2 - ((q[:, 2] + .004) / .006) ** 2))[:, None] * (q[:, 1] < 0)[:, None]
     mar.peau('truffe', P, Q, (.010, .008, .008), poids(len(P), SQ, museau=np.ones(len(P), F)), 'luisant', rug=.22)
 
@@ -298,15 +303,16 @@ def faire(sortie, fin=1.):
     mar.peau('bas', P, Q, col, W, 'poil', lon, pe, ao=np.clip(occlusion(bas, P, N) * lis(-.02, .10, z) ** .3, 0, 1), N=N)
 
     # ---- mains
-    P, Q = sculpter(lambda P: main(P), (.34, -.11, .22), (.53, .10, .46), .0052 * fin)
+    P, Q = sculpter(main, (.34, -.13, .19), (.55, .12, .47), .0066 * fin)
     l = (P - PO) @ MU
     P, Q, _ = garder(P, Q, l > -.022)
     Qm = Q[:, ::-1]
     for s_, e in (('p', 1), ('m', -1)):
         p = P * A(e, 1, 1)
         N = C.normales(p, Q if e > 0 else Qm)
-        l, t, n = (P - PO) @ MU, (P - PO) @ MT, (P - PO) @ MN
-        po = lis(.006, .018, cone(P, main_loc(.058, .026, .002), main_loc(.10, .03, .008), .016, .0125) - cone(P, main_loc(.022, .036, .006), main_loc(.054, .060, .016), .016, .0125)) * lis(.022, .034, t)
+        Pg = PO + (P - PO) / F(GM)
+        l, t, n = (Pg - PO) @ MU, (Pg - PO) @ MT, (Pg - PO) @ MN
+        po = lis(.006, .018, cone(Pg, main_loc(.058, .026, .002), main_loc(.10, .03, .008), .016, .0125) - cone(Pg, main_loc(.022, .036, .006), main_loc(.054, .060, .016), .016, .0125)) * lis(.022, .034, t)
         do_ = lis(.048, .066, l) * (1 - po)
         av = lis(.004, -.022, l)
         W = poids(len(P), SQ, **{'pouce' + s_: po, 'doigts' + s_: do_, 'avant' + s_: av * (1 - po), 'main' + s_: (1 - po) * (1 - do_) * (1 - av)})
@@ -319,7 +325,7 @@ def faire(sortie, fin=1.):
         mar.peau('main' + s_, p, Q if e > 0 else Qm, col, W, 'poil', (.0075 - .006 * np.maximum(paume, griffe)), pe * .7, ao=occlusion(main, P, C.normales(P, Q), (.006, .014, .03)), N=N)
 
     # ---- tricot
-    P, Q = sculpter(tricot, (-.47, -.23, .38), (.47, .23, .85), .0088 * fin)
+    P, Q = sculpter(tricot, (-.47, -.23, .38), (.47, .23, .85), .0105 * fin)
     N = C.normales(P, Q)
     X = P * np.where(P[:, :1] < 0, A(-1, 1, 1), A(1, 1, 1))
     x = X[:, 0]
@@ -348,12 +354,12 @@ def faire(sortie, fin=1.):
     mar.peau('tricot', P, Q, col, W, 'laine', .0045, uv=np.stack([u, v], -1), ao=ao, N=N)
 
     # ---- gilet de tweed
-    P, Q = sculpter(gilet, (-.24, -.23, .25), (.24, .24, .80), .0068 * fin)
+    P, Q = sculpter(gilet, (-.24, -.23, .25), (.24, .24, .80), .0092 * fin)
     N = C.normales(P, Q)
     z = P[:, 2]
     vt, ba = lis(.60, .46, z), lis(.40, .32, z)
     W = poids(len(P), SQ, torse=1 - vt, ventre=vt * (1 - ba), bassin=vt * ba)
-    col = np.tile(A(.215, .070, .030), (len(P), 1))
+    col = np.tile(A(.140, .085, .052), (len(P), 1))
     dedans = lis(.017, .012, tronc(P))
     col = col * (1 - .6 * dedans)[:, None]
     uv = np.stack([np.arctan2(P[:, 0], -P[:, 1]) * .17, z], -1)

@@ -1,0 +1,70 @@
+/* Arbre-Monde — am-scene.js : un logis à l'écran. Le décor cuit (image, distances, parts des lampes) est relu en une passe qui écrit
+   aussi la profondeur ; les vivants et les objets tenus viennent par-dessus, cachés par les meubles, avec leur ombre sur le décor.
+   const s = await AM.Scene(gl, 'dossier/') ; s.cadrer(w, h) ; s.image({ corps:[…], objets, … }) */
+(function () {
+  'use strict';
+  const AM = window.AM, { V, R, M4, borne, mele } = AM;
+  const VS_PLEIN = `out vec2 q; void main(){ q = vec2(float((gl_VertexID&1)<<2)-1., float((gl_VertexID&2)<<1)-1.); gl_Position = vec4(q,0.,1.); }`;
+  const FS_DECOR = `
+in vec2 q; out vec4 f; uniform sampler2D uImg, uLoin, uParts; uniform vec4 uCadre; uniform vec2 uTan; uniform vec3 uBouge, uOeil; uniform mat3 uAxes; uniform mat4 uVP; uniform vec3 uFeux, uOeilM; uniform vec4 uOcc[10]; uniform vec2 uTaille; uniform float uNuit;
+` + AM.GL_OMBRE + `
+float loin(vec2 u){ vec2 h = texture(uLoin,u).rg*255.; return 1./((h.x*256.+h.y)/65535.*(.5-.0625)+.0625); }
+void main(){ vec2 e = uCadre.xy + q*uCadre.zw;               // point du plan image (−1..1) vu par l'œil déplacé
+  vec2 k = e; float d = 5.; for (int i=0;i<4;i++){ d = loin(vec2(k.x*.5+.5,.5-k.y*.5)); vec3 P = vec3(e*uTan, 1.)*d + uBouge*vec3(1.,1.,0.)*(1.-0.); k = (P.xy)/(d*uTan); }
+  vec2 u = vec2(k.x*.5+.5,.5-k.y*.5); vec3 c = texture(uImg,u).rgb; vec3 l = vec3(k*uTan,1.)*d, P = uOeil + uAxes*l;
+  vec3 pa = texture(uParts,u).rgb; float om = ombre(P, .012), cta = 1.;
+  for (int i=0;i<10;i++){ vec3 w = uOcc[i].xyz-P; float r = uOcc[i].w, x = dot(w,w); if (r>0.) cta *= 1.-.55*clamp(r*r/max(x,r*r*.5),0.,2.)*.5*exp(-x/(r*r*5.)); }
+  float kk = pa.r*uFeux.x*mix(.16,1.,om) + pa.g*uFeux.y + pa.b*uNuit; kk += max(0.,1.-pa.r-pa.g-pa.b); kk *= cta;
+  c = pow(pow(c,vec3(2.2))*kk, vec3(1./2.2)); 
+  f = vec4(c,1.); vec4 h = uVP*vec4(P + uAxes*vec3(0.,0.,.004),1.); gl_FragDepth = clamp(h.z/h.w*.5+.5,0.,1.); }`;
+  // objets simples (aiguilles, tasses, biscuits…) : un seul lot par image
+  const VS_OBJ = `in vec3 aP, aN; in vec4 aC; uniform mat4 uVP; uniform vec3 uOeilM, uLampe;` + AM.GL_VOLUME + `
+out vec3 vC, vL, vD, vN, vP; out float vS; void main(){ vec3 N = normalize(aN), A, B; volume(aP+N*.03, N, A, B); vL = A*uFeux.y; vD = B*uFeux.x; vC = aC.rgb*aC.rgb; vS = aC.a; vN = N; vP = aP; gl_Position = uVP*vec4(aP,1.); }`;
+  const FS_OBJ = `in vec3 vC, vL, vD, vN, vP; in float vS; out vec4 f; uniform vec3 uOeilM, uLampe;` + AM.GL_TON + AM.GL_OMBRE + `
+void main(){ vec3 N = normalize(vN), D = vD*ombre(vP+N*.008, vS<.01 ? .004 : .006), E = vL + D, W = normalize(uOeilM-vP), L = normalize(uLampe-vP), H = normalize(L+W), R = reflect(-W,N); float metal = step(.75,vS), b = fract(vS*4.)/.96; vec3 e = vec3(.05,.022,.012)+vec3(.9,.42,.12)*(.3*pow(max(dot(R,L),0.),3.)+2.*pow(max(dot(R,L),0.),36.))+vec3(.05,.12,.34)*smoothstep(.2,1.,-R.y)*.7+vec3(.3,.12,.04)*smoothstep(0.,1.,R.z)*.35;
+  float fr = .04+.96*pow(1.-max(dot(N,W),0.),5.); vec3 c = metal>.5 ? vC*(e*2.2+E*.35) : vC*E + D*pow(max(dot(N,H),0.),mix(8.,120.,b))*b*.9 + e*fr*b*.8; f = vec4(ton(c),1.); }`;
+  // lueurs : flamme, vapeur, poussière (points orientés vers l'œil)
+  const VS_LUE = `in vec4 aQ; in vec4 aT; in vec4 aK; uniform mat4 uVP; uniform vec2 uAsp; out vec2 q; out vec4 k; out float s; void main(){ vec4 h = uVP*vec4(aQ.xyz,1.); q = aT.xy; h.xy += aT.xy*vec2(aQ.w*aT.z,aQ.w)*uAsp; gl_Position = h; k = aK; s = aT.w; }`;
+  const FS_LUE = `in vec2 q; in vec4 k; in float s; out vec4 f; void main(){ float r = length(q), a; if (s<.5) a = exp(-r*r*3.2)-.04; else if (s<1.5) { vec2 p = q; p.y += .35; float w = .48*(1.-smoothstep(-.9,1.25,p.y))+.0; w *= smoothstep(-1.,-.45,p.y)*1.15; a = smoothstep(w,w*.35,abs(p.x)); a *= step(.01,w); } else a = smoothstep(1.,.2,r)*.5; a = max(a,0.)*k.a; f = vec4(k.rgb*a, s>1.5?a:0.); }`;
+
+  async function Scene(gl, doss) {
+    const J = async (n) => JSON.parse(new TextDecoder().decode(await AM.fichier(doss + n))); const F = await J('logis.json'), [im, lo, pa, vo] = await Promise.all([AM.image(doss + 'image.webp'), AM.image(doss + 'loin.webp'), AM.image(doss + 'parts.webp'), AM.fichier(doss + 'volume.bin')]);
+    const tImg = AM.texture(gl, im, { mip: true }), tLoin = AM.texture(gl, lo, { pres: true }), tParts = AM.texture(gl, pa); const taille = [im.width, im.height]; im.close(); lo.close(); pa.close();
+    const [nx, ny, nz] = F.volume.n, tVol = gl.createTexture(); { const o = new Uint8Array(vo), d = new Uint8Array(o.length / 3 * 4); for (let i = 0, j = 0; i < o.length; i += 3, j += 4) { d[j] = o[i]; d[j + 1] = o[i + 1]; d[j + 2] = o[i + 2]; d[j + 3] = 255; } gl.bindTexture(gl.TEXTURE_3D, tVol); gl.texImage3D(gl.TEXTURE_3D, 0, gl.RGBA8, nx * 6, ny, nz * 2, 0, gl.RGBA, gl.UNSIGNED_BYTE, d); for (const [a, b] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_R, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_3D, a, b); }
+    const pD = AM.programme(gl, VS_PLEIN, FS_DECOR), pO = AM.programme(gl, VS_OBJ, FS_OBJ, ['aP', 'aN', 'aC']), pS = AM.programme(gl, 'in vec3 aP; uniform mat4 uVP; void main(){ gl_Position = uVP*vec4(aP,1.); }', 'void main(){}', ['aP']), pL = AM.programme(gl, VS_LUE, FS_LUE, ['aQ', 'aT', 'aK']);
+    const vide = gl.createVertexArray(), TO = 1024, tOmb = gl.createTexture(), fOmb = gl.createFramebuffer(); gl.bindTexture(gl.TEXTURE_2D, tOmb); gl.texImage2D(gl.TEXTURE_2D, 0, gl.DEPTH_COMPONENT24, TO, TO, 0, gl.DEPTH_COMPONENT, gl.UNSIGNED_INT, null); for (const [a, b] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE], [gl.TEXTURE_COMPARE_MODE, gl.COMPARE_REF_TO_TEXTURE], [gl.TEXTURE_COMPARE_FUNC, gl.LEQUAL]]) gl.texParameteri(gl.TEXTURE_2D, a, b); gl.bindFramebuffer(gl.FRAMEBUFFER, fOmb); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.TEXTURE_2D, tOmb, 0); gl.drawBuffers([gl.NONE]); gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    const lot = (n, attrs, pas) => { const va = gl.createVertexArray(), vb = gl.createBuffer(), d = new Float32Array(n * pas); gl.bindVertexArray(va); gl.bindBuffer(gl.ARRAY_BUFFER, vb); gl.bufferData(gl.ARRAY_BUFFER, d.byteLength, gl.DYNAMIC_DRAW); let o = 0; attrs.forEach((k, i) => { gl.enableVertexAttribArray(i); gl.vertexAttribPointer(i, k, gl.FLOAT, false, pas * 4, o * 4); o += k; }); gl.bindVertexArray(null); return { va, vb, d, pas, n: 0, max: n }; };
+    const objs = lot(60000, [3, 3, 4], 10), lueurs = lot(2400, [4, 4, 4], 12);
+    const oeil = F.oeil.p, vise = F.oeil.v, tx = Math.tan(F.oeil.champ * Math.PI / 360), ty = tx / F.oeil.rapport; const av = V.unit(V.moins(vise, oeil)), dr = V.unit(V.vec(av, [0, 0, 1])), ha = V.vec(dr, av);
+    const s = { F, gl, oeil, cadre: { x: 0, y: 0, k: 1 }, vue: { x: 0, y: 0, zoom: 1 }, bouge: [0, 0], feux: [1, 1, 1], expo: Math.pow(2, .55), lampe: F.lampe, lueurs, objs, axes: { av, dr, ha }, tx, ty, qualite: 16, nuit: 1 };
+    // cadrage : la fenêtre visible du plan image. zoom 1 = l'ouverture entière tient dans l'écran ; x, y = centre (−1..1)
+    s.cadrer = (w, h) => { s.w = w; s.h = h; }; const LO = .735, HO = .74;     // demi-largeur et demi-hauteur utiles (ouverture et son cadre)
+    const calc = () => { const a = s.w / s.h, r = F.oeil.rapport, z = s.vue.zoom; let ky = Math.min(HO, LO * r / a < HO ? HO : LO * r / a); if (a * ky / r < LO * .98 && a >= 1) ky = Math.min(1, LO * r / a); if (a < 1) ky = Math.min(1.6, .60 * r / a); ky /= z; const kx = ky * a / r; const cx = borne(s.vue.x, -Math.max(0, .97 - kx), Math.max(0, .97 - kx)), my = Math.max(0, .96 - ky), cy = borne(s.vue.y, -my, my); s.vue.x = cx; s.vue.y = cy; s.cadre = { x: cx, y: cy, kx, ky }; };
+    s.matrice = () => { calc(); const c = s.cadre, o = V.plus(oeil, V.plus(V.fois(dr, s.bouge[0]), V.fois(ha, s.bouge[1]))), vu = M4.regard(o, V.plus(o, av)), P = M4.persp(tx, ty, 1.5, 14), A = new Float32Array([1 / c.kx, 0, 0, 0, 0, 1 / c.ky, 0, 0, 0, 0, 1, 0, -c.x / c.kx, -c.y / c.ky, 0, 1]); s.o = o; s.VP = M4.fois(M4.fois(A, P), vu); return s.VP; };
+    s.versEcran = (p) => { const h = M4.pt(s.VP, p); return [(h[0] * .5 + .5) * s.w, (.5 - h[1] * .5) * s.h, h[3]]; };
+    // un point de l'écran (0..1) → rayon
+    s.rayon = (u, v) => { const c = s.cadre, e = [(c.x + (u * 2 - 1) * c.kx) * tx, (c.y + (1 - v * 2) * c.ky) * ty]; return { o: s.o, d: V.unit(V.plus(av, V.plus(V.fois(dr, e[0]), V.fois(ha, e[1])))) }; };
+    const commun = (u) => {
+      gl.uniformMatrix4fv(u.uVP, false, s.VP); if (u.uOeilM) gl.uniform3fv(u.uOeilM, s.o); if (u.uLampe) gl.uniform3fv(u.uLampe, s.lampe); if (u.uFeux) gl.uniform3fv(u.uFeux, s.feux); if (u.uExpo) gl.uniform1f(u.uExpo, s.expo);
+      if (u.uVol) { gl.activeTexture(gl.TEXTURE4); gl.bindTexture(gl.TEXTURE_3D, tVol); gl.uniform1i(u.uVol, 4); gl.uniform3fv(u.uVlo, F.volume.lo); gl.uniform3fv(u.uVhi, F.volume.hi); gl.uniform3f(u.uVn, nx, ny, nz); gl.uniform1f(u.uVmax, F.volume.max); }
+      if (u.uOmb) { gl.activeTexture(gl.TEXTURE5); gl.bindTexture(gl.TEXTURE_2D, tOmb); gl.uniform1i(u.uOmb, 5); gl.uniformMatrix4fv(u.uOmbM, false, s.OM); gl.uniform1f(u.uOmbOn, s.ombres === false ? 0 : 1); }
+    }; s.commun = commun;
+    s.image = (o) => {
+      s.matrice(); const C = o.corps || [], n = objs.n = o.objets ? o.objets(objs) : 0; if (n) { gl.bindBuffer(gl.ARRAY_BUFFER, objs.vb); gl.bufferSubData(gl.ARRAY_BUFFER, 0, objs.d, 0, n * 10); }
+      // l'ombre : un cône serré autour de l'habitant, depuis la lampe
+      const ce = o.centre || [0, 0, .6], dL = V.n(V.moins(ce, s.lampe)), ou = Math.min(1.5, .80 / Math.max(.3, dL * .92)); s.OM = M4.fois(M4.persp(ou, ou, .12, 6), M4.regard(s.lampe, ce, Math.abs(ce[2] - s.lampe[2]) > dL * .95 ? [0, 1, 0] : [0, 0, 1]));
+      gl.bindFramebuffer(gl.FRAMEBUFFER, fOmb); gl.viewport(0, 0, TO, TO); gl.enable(gl.DEPTH_TEST); gl.depthMask(true); gl.depthFunc(gl.LEQUAL); gl.clear(gl.DEPTH_BUFFER_BIT); gl.disable(gl.CULL_FACE); gl.disable(gl.BLEND); gl.enable(gl.POLYGON_OFFSET_FILL); gl.polygonOffset(1.5, 3); for (const c of C) c.ombrer(s.OM); if (o.ombres) { gl.useProgram(pS.p); gl.uniformMatrix4fv(pS.u.uVP, false, s.OM); gl.bindVertexArray(objs.va); gl.drawArrays(gl.TRIANGLES, 0, o.ombres); } gl.disable(gl.POLYGON_OFFSET_FILL);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, o.cible || null); gl.viewport(0, 0, s.w, s.h); gl.colorMask(true, true, true, true); gl.depthFunc(gl.ALWAYS); gl.clearColor(0, 0, 0, 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+      const u = pD.u; gl.useProgram(pD.p); commun(u); const T = (i, t, k) => { gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, t); gl.uniform1i(k, i); }; T(0, tImg, u.uImg); T(1, tLoin, u.uLoin); T(2, tParts, u.uParts); const c = s.cadre; gl.uniform4f(u.uCadre, c.x, c.y, c.kx, c.ky); gl.uniform2f(u.uTan, tx, ty); gl.uniform3f(u.uBouge, s.bouge[0], s.bouge[1], 0); gl.uniform3fv(u.uOeil, oeil); gl.uniformMatrix3fv(u.uAxes, false, [...dr, ...ha, ...av]); gl.uniform1f(u.uNuit, s.nuit); const oc = new Float32Array(40); (o.occ || []).slice(0, 10).forEach((q, i) => oc.set(q, i * 4)); gl.uniform4fv(u.uOcc, oc); gl.bindVertexArray(vide); gl.drawArrays(gl.TRIANGLES, 0, 3);
+      gl.depthFunc(gl.LEQUAL); if (n) { gl.useProgram(pO.p); commun(pO.u); gl.bindVertexArray(objs.va); gl.drawArrays(gl.TRIANGLES, 0, n); }
+      gl.enable(gl.CULL_FACE); gl.cullFace(gl.BACK); for (const q of C) q.dessiner(s, s.qualite); gl.disable(gl.CULL_FACE); if (o.apres) o.apres(s);
+      if (o.lueurs) { const m = o.lueurs(lueurs); if (m) { gl.useProgram(pL.p); gl.uniformMatrix4fv(pL.u.uVP, false, s.VP); gl.uniform2f(pL.u.uAsp, 1 / (tx * c.kx), 1 / (ty * c.ky)); gl.bindBuffer(gl.ARRAY_BUFFER, lueurs.vb); gl.bufferSubData(gl.ARRAY_BUFFER, 0, lueurs.d, 0, m * 12); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false); gl.bindVertexArray(lueurs.va); gl.drawArrays(gl.TRIANGLES, 0, m); gl.depthMask(true); gl.disable(gl.BLEND); } }
+      gl.bindVertexArray(null);
+    };
+    return s;
+  }
+  // un carré de lueur : centre, demi-hauteur (m), sorte (0 halo, 1 flamme, 2 vapeur), couleur, largeur relative
+  const COINS = [[-1, -1], [1, -1], [1, 1], [-1, -1], [1, 1], [-1, 1]];
+  AM.lueur = (L, n, p, r, sorte, c, larg = 1) => { for (const q of COINS) { L.d.set([p[0], p[1], p[2], r, q[0], q[1], larg, sorte, c[0], c[1], c[2], c[3]], n * 12); n++; } return n; };
+  AM.Scene = Scene;
+})();

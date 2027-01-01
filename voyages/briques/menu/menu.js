@@ -268,6 +268,7 @@
     }
     N.rafraichir = function () {
       const s = cfg.scene ? cfg.scene() : undefined;
+      if (typeof s === 'string' && d.body) d.body.dataset.scene = s;   // la scène lisible dans la page (essais)
       if (s !== sceneVue) { sceneVue = s; if (bulle && bulle.zone === 'bas') fermerBulle(); dire('scene', { module: cfg.module, scene: s }); }
       for (const z in Z) dessiner(z);
       if (feuille && feuille.maj) feuille.maj();

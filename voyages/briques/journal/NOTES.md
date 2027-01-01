@@ -1,8 +1,7 @@
 # Journal d’essai (brique `journal`)
 
 Relevé de ce qui se passe quand on essaie l’application, pour le lire ensuite sans l’appareil : `journal.js`.
-Et les essais automatiques, qui jouent l’application à la place de la personne : `essais.js` (robot et pilote), `essais-parcours.js` et
-`essais-questions.js` (données).
+Et les essais, automatiques ou guidés : `essais.js` (robot), `essai-*.js` et `essais-parcours.js` (fiches, pilote, parcours), `essai-atelier.mjs` (ici, sans personne).
 
 ## Mise en place
 `VOYAGES_JOURNAL=1 node voyages/outils/app/assembler-app.mjs`, puis construire l’APK comme d’habitude. Le script est posé en tête de la boutique
@@ -45,42 +44,43 @@ L’export est un HTML autonome : signalements, tableau par module, pires moment
   carte contre processeur) est recopié dans `visite.mesures.visage` dès qu'une lecture a eu lieu, et s'affiche avec les mesures de la visite.
 
 ## Essais automatiques
-- Le **robot** vit dans la boutique, le **pilote** dans la page affichée ; ils se parlent par messages (`postMessage`). Le journal charge ces fichiers seulement
-  quand on ouvre la liste, ou pour reprendre une série.
-- **Position** : base `voyages-essais`, écrite avant chaque étape. Page rechargée, moteur de rendu tué, application fermée : l’étape est notée « plantage »,
-  la suivante démarre. Page muette 40 s : « bloquée », puis page neuve. Deux arrêts dans un module : le reste du module est sauté.
-- **Dix minutes au plus** : rien de neuf après 9 min 15, coupure avant 10 min ; les étapes `bonus` cèdent la place. Les pauses ne comptent pas.
-- **Réglages de la personne** : `localStorage` est copié au départ et rendu à la fin ; chaque module démarre sans mémoire de qualité.
-- **Avec / sans** : `{ flou: true }` (sans `backdrop-filter`) et `{ muet: true }` (sans l'analyse du journal) : 4 × 4 s en alternance, qualité figée ; tableaux à part dans le rapport.
-- **Attente** : à l’ouverture ou après un toucher, le robot attend la fin de `window.VOYAGES_PREPARE` (30 s au plus) ; durée au rapport, hors couleurs.
-- **Rapport** : rouge = arrêt > 0,5 s, < 20 i/s, noir, panne ; comparaison à la tablette en v11 (sinon v10) par `window.VOYAGES_REFERENCE` (fin d'`essais-parcours.js`, tiré des exports : images/s, pire arrêt, ouverture).
-- **Ce qui n'a pas été vu ne se juge pas** : étape « introuvable », « temps » ou « bloquée » → ses questions et ses mesures de qualité sont sautées.
-  Un toucher peut ne rien ouvrir sans que rien ne manque : `preuve` (sélecteur, `texte` au besoin, `delai`) vérifie que la scène est là.
-- **Ordre** : les questions juste après la scène, la qualité ensuite (trois réglages courts).
-- **Cartes** : le titre dit le module et la scène ; la carte se met du côté qui cache le moins de boutons. Un mot (600 signes) arrête le temps et
-  n'est jamais coupé par le délai.
-- **Doigts de synthèse** : si l'élément touché est remplacé, la suite va à ce qui est sous le doigt (sinon le module n'a jamais le lever).
-- **Jamais** : boutons supprimer, exporter, enregistrer, photographier, importer, micro (`INTERDIT`) ; `getUserMedia` est refusé pendant l’essai.
-- **Qualité imposée** : par la brique `qualite` quand le module l’emploie, sinon par la densité de pixels annoncée ; la définition obtenue est relevée.
-- **Le robot ne se touche plus** : le bandeau et la languette de retour sont au-dessus du module, que le pilote (dans l'iframe) ne voit pas ; avant chaque geste il demande la place (coin libre), et un clic sur l'interface du robot n'est accepté que si le pont a compté un vrai doigt. « Un défaut » met en pause (60 s).
-- **Pont Android** : `outils/app/android/essais/PontEssais.java`, compilé seulement avec `VOYAGES_JOURNAL=1` (lignes `//ESSAIS` de `MainActivity.java`).
-  Sans lui : touchers de synthèse, captures recomposées, pas d’état de l’appareil ni de veille d’une page morte.
-- Ajouter une scène : une ligne dans `essais-parcours.js`, puis `verif-essais.mjs blanc <n>`. Ajouter une question : la même `cle` dans `essais-questions.js`.
-- **Remise à neuf** (28/12) : `SERIE_ESSAIS`, en tête de `journal.js`. Quand il change, au premier lancement et une seule fois : parcours faits, réponses, série en cours,
-  étapes, images et ancien journal effacés ; réglages, créations et progressions intacts (une série restée en route rend d'abord les réglages). L'augmenter à la
-  prochaine purge. Contrôle clé par clé : `verif-essais.mjs purge`.
-- **Parcours de la v12** (28/12) : 18, dix minutes au plus, numérotés par utilité puis par familles, qui passent dans les 43 modules. 1 « L'essentiel » (lenteurs de la v11,
-- **v13** (29/12) : parcours 1 « Depuis la version 12 » ajouté en tête (feu et géant, maladroits, refuge, phare, fractales) ; les autres décalés d'un rang (20 en tout). `SERIE_ESSAIS` = 13.
-- **Trois gestes** (28/12) : la plongée se demande au doigt (image ronde du microscope droit, au repos) ; `insister` : un toucher perdu après des glissés est refait une fois (Saint-Flocon, dépôt du Grenier) ; « conduire » rouvre le dépôt s’il est fermé. Essayé au pont imité seulement.
-  sons neufs), 2 Fracas en douze niveaux d'affilée (arrêt de la page au chapitre 2) avec la fenêtre des munitions, 12 et 13 endurance (dix ouvertures d'affilée).
-  Noms d'étapes repris de la v11 et de la v10 : ne pas les renommer. Questions : sons jamais jugés d'abord ; rien de déjà tranché ; délai 45 s.
-  Plus de `siModule` : tous les modules sont dans l'application.
-- **Appels aux modules** (`appel`, ordre du pilote) : bulles (`BU.aller`, puis un essai de `BU.lieux[lieu].mesures`), Astéria (scène du moteur, mêmes vues que la
-  page « Mesurer » ; « détail prêt en » relevé), Fracas (`FC.ouvrirNiveau`), labo (`PC.aller`), murmuration (`MU.aller`). Un nom changé côté module → « introuvable ».
-- Les lucioles (`LU.banc` : le robot touche ensuite pour de vrai la haie ou une fenêtre) et le phare (squelette, à ses boutons) sont aussi en `siModule`.
-  Un parcours peut avoir sa durée (`minutes`, 12 pour « L'essentiel »).
-- **Entrée par la boutique** (`entree`) : toucher l'objet du décor puis « Entrer », durée jusqu'à la première image utile. **Écran d'attente** (`verifAttente`) :
-  image, prêt, et il doit encore attendre après 4 s sans toucher. **`VOYAGES_REFERENCES`** : ancienne valeur à côté de la nouvelle dans le rapport.
+
+### Les expériences et leurs étapes
+- Source : `plan/experiences.json` (1 690). Ajouts de dernière minute : `plan/ajouts.json`, même forme. **Aucune liste d'étapes à la main.**
+- `essai-fiches.mjs` (le lecteur) → `essai-fiches.js`, compact, fabriqué par l'assembleur. Fiche : `[clé, nom, type, juge, lourd, consigne?]`.
+- `essais-parcours.js` fabrique quatre groupes : les **douze parcours**, « yeux et oreilles », « en plus » (gestes), et les **preuves**
+  (toutes les expériences, une fois chacune ; repliées dans l'application). Chaque étape porte `mesures` : un seul propriétaire par mesure.
+- `node essai-controle.mjs [liste]` : doublons, expériences sans étape, durées. À lancer après tout changement.
+- `essai-pilote.js` : joue UNE fiche par les menus communs et rend passe / échoue / à vérifier (le même à l'atelier et sur la tablette).
+  `window.VOYAGES_JEU` y est lu dans les modules sans les toucher.
+- **À l'atelier** : `node briques/journal/essai-atelier.mjs <module>|tout [--types] [--secondes 60]`, puis `bilan`. Reprend où il s'est arrêté ;
+  état, photos et rapport.html dans `VOYAGES_ESSAIS_DIR` (défaut `~/voyages-essais-atelier`). Les gestes propres à un module (fiches `x/`) y restent « à vérifier ».
+
+### Sur l'appareil
+- Le **robot** vit dans la boutique, le **pilote** dans la page affichée (`postMessage`). Position écrite avant chaque étape : page morte = « plantage », on continue ;
+  séance arrêtée = reprise à la même étape. Dix minutes au plus (les consignes à la personne ne comptent pas).
+- **Profil d'essai jetable** (`essai-profil.js`, en tête de chaque page) : tant que l'essai court, `localStorage`, IndexedDB et caches portent le préfixe
+  `essai~`, aucun fichier n'est écrit. Le profil de la personne n'est ni lu ni modifié ; à la fin seul le préfixe est jeté. Les Workers qui ouvriraient
+  eux-mêmes une base échapperaient au préfixe (aucun module ne le fait aujourd'hui).
+- **Bouton orange** (`../remarques`) à la place de la pastille pendant les essais : `ou` reçoit module, essai, étape, expérience.
+- **Seuils** : 24 i/s tenues = vert ; 18 à 24 = orange ; dessous = rouge ; arrêt de plus de 0,5 s = signalé (orange).
+- **Doigts de synthèse** : si l'élément touché est remplacé, la suite va à ce qui est sous le doigt.
+- **Micro** : refusé pendant les étapes du robot, rendu pour les étapes à la personne qui en ont besoin.
+- **Pont Android** : `outils/app/android/essais/PontEssais.java`. Sans lui : touchers de synthèse, captures recomposées.
+- **Remise à neuf** : `SERIE_ESSAIS` (14), en tête de `journal.js`.
+
+### Crochets posés
+`body[data-scene]` (`menu.js`, `mn-plan.js`) ; évènement `voyages-export` (`socle/exporter.js`, qui n'écrit rien en profil d'essai) ; preuve par variable et
+`VOYAGES_JEU` dans le pilote de fiche.
+
+### À brancher à la construction
+1. Tour du manoir et de l'île : poser `window.VOYAGES_LIEUX` (le contenu de `voyages/manoir/lieux.json`, par l'assembleur) ; le parcours se fabrique
+   alors si `DM.aller` existe. Écrire les vraies étapes : 28 lieux, portes, passages secrets, plan par étage, carnet, scènes finies, manette dans les volumes.
+2. Les 3 fiches `application/x/manoir-*` : les rattacher à ce tour (aujourd'hui réservées, sans étape).
+3. Entrée par l'objet de la boutique et retour d'Android : à revoir quand le manoir porte les modules (rien n'est écrit en dur, on ouvre par le dossier).
+4. Bouton orange : si le domaine l'a déjà installé avant l'essai, la note ne porte pas l'étape (il faudrait que la brique permette de changer d'hôte).
+5. Nouvelles expériences des derniers ajouts : `plan/ajouts.json`, puis `essai-controle.mjs`.
+6. Vérifier `VOYAGES_JEU` sur Badaboum, Patatras, Grenier, Cherche (noms lus dans le code, jamais essayés) ; Feu n'a pas d'objet de jeu connu.
 
 ## Coût (rendu logiciel, avec et sans en alternance)
 Durée moyenne d’image : écart dans le bruit sur chaos, lave, nimbus, herbier. Temps de script : + 0,4 à + 1,8 ms par image, presque tout dans la
@@ -88,9 +88,9 @@ recopie du canevas (elle attend la fin du rendu). Sur les îles (1 image/s en lo
 monte d’environ 13 %. L’intervalle s’allonge quand la recopie ou les images sont lentes. Sur l’appareil, chaque visite note `relectureMs`.
 
 ## Vérifier
-`node verif-essais.mjs natif 7 9` (faux pont : vrais touchers au-dessus de l'iframe ; `DEPUIS=999` : parcours entier).
-`node verif-journal.mjs pannes | sains [modules] | cout [modules]` ; pannes à la main : `banc.html`.
-`VOYAGES_WWW=/dossier node verif-essais.mjs blanc 1 2 … | jouer <n> [allure] | pannes | purge` (`MINUTES=14` à blanc : les chargements sont lents en logiciel), sur une application assemblée avec le journal.
+`VOYAGES_JOURNAL=1 VOYAGES_ASSEMBLER_OUT=/dossier node outils/app/assembler-app.mjs`, puis `VOYAGES_WWW=/dossier node verif-essais.mjs`
+`isole` (profil d'essai, bouton orange, reprise) | `captures` | `blanc 3 …` | `jouer <n> [allure]` | `natif 5 9` | `pannes` | `purge`.
+`node essai-controle.mjs` (sans navigateur). `node verif-journal.mjs pannes | sains [modules] | cout [modules]` ; pannes à la main : `banc.html`.
 
 ## Non vérifié
 Le pont des essais sur un appareil réel (touchers, PixelCopy, arrêt d’une page figée) ; images de la boutique lisibles (elles ne le sont pas dans un navigateur sans

@@ -24,9 +24,9 @@ import objets_matieres as M                                                # noq
 
 TAU, PI = math.tau, math.pi
 AVANT = -1.30
-OEIL = (0., -6.20, 1.22)
-VISE = (0., 0., 1.0)
-CHAMP = 54.0                     # degrés, horizontal
+OEIL = (0., -6.20, 1.08)
+VISE = (0., 0., .84)
+CHAMP = 42.5                     # degrés, horizontal
 RAPPORT = 1.6                    # largeur / hauteur
 
 
@@ -102,7 +102,7 @@ def m_image(nom, chemin, rug=.8, teinte=(1, 1, 1), sombre=1., relief=.0, tissu=T
 
 # ---------------------------------------------------------------- l'ouverture
 
-def contour(n=720, demi=1.78, bas=-.03, haut=2.02, p=3.1, g=3):
+def contour(n=720, demi=1.42, bas=-.03, haut=1.66, p=3.1, g=3):
     """Bord de l'ouverture (x, z) : super-ellipse un peu de guingois, fond presque plat."""
     t = np.linspace(0, TAU, n, endpoint=False)
     c, s = np.cos(t), np.sin(t)
@@ -113,7 +113,7 @@ def contour(n=720, demi=1.78, bas=-.03, haut=2.02, p=3.1, g=3):
     return np.stack([c * r * demi, cz + s * r * rz], -1)
 
 
-def cadre(C, graine=3, large=3.6):
+def cadre(C, graine=3, large=3.0):
     """Le bourrelet d'écorce autour de l'ouverture, puis l'écorce jusqu'au bord de l'image."""
     n = len(C)
     T = np.roll(C, -1, 0) - np.roll(C, 1, 0)
@@ -123,7 +123,7 @@ def cadre(C, graine=3, large=3.6):
         N = (N + .5 * (np.roll(N, 1, 0) + np.roll(N, -1, 0))) / 2
         N /= np.linalg.norm(N, axis=1, keepdims=True)
     # profil : (écart vers l'extérieur, profondeur y)
-    R = .25
+    R = .22
     prof = [(-.02, .62), (-.012, .35)] + [(R - R * math.cos(a), .10 - R * 1.35 * math.sin(a)) for a in np.linspace(0, PI * .80, 46)]
     d0, y0 = prof[-1]
     for u in np.linspace(0, 1, 130)[1:]:
@@ -221,7 +221,7 @@ def m_mousse():
     import matieres as H
     n = H.N('mousse_brins')
     L = n.loc('objet')
-    al = n('HairInfo', 4)
+    al = n('HairInfo', 'Random')
     c = n.mele(n.bruit(L, 7., 3.), (.050, .075, .006), (.21, .22, .022))
     c = n.mele(n.math('MULTIPLY', al, .5), c, (.30, .30, .05))
     n.p(Base_Color=c, Roughness=.75, Sheen_Weight=.3)
@@ -268,8 +268,8 @@ def coque(C, mat, fond=.92, recul=.06):
 
 def plancher(R, C, g, mat_=None):
     bois = mat_ or M.bois('noyer', 'y')
-    x = -2.1
-    while x < 2.1:
+    x = -1.7
+    while x < 1.7:
         l = g.uniform(.13, .19)
         O._boite(R, bois, (l - .006, 2.6, .04), (x + l / 2, -.10 + g.uniform(-.02, .02), -.02 + g.uniform(-.002, .002)), .004, 1, (0, g.uniform(-.006, .006), 0))
         x += l
@@ -342,7 +342,7 @@ def boite_arbre(g=3, racines=(), mousse=12000, fougeres=(), fond=.92):
     # la mousse pousse sur ce qui regarde le ciel, par plaques
     rg = np.random.default_rng(g)
     pl = fbm(P * 2.1, 3, 40 + g)
-    w = np.clip(N[:, 2] * 1.2 + .15, 0, 1) * np.clip((pl - .50) * 9, 0, 1) * (P[:, 1] < AVANT + .10) * (np.abs(P[:, 0]) < 3) * (P[:, 2] > -.7) * (P[:, 2] < 2.9)
+    w = np.clip(N[:, 2] * 1.2 + .15, 0, 1) * np.clip((pl - .50) * 9, 0, 1) * (P[:, 1] < AVANT + .10) * (np.abs(P[:, 0]) < 3) * (P[:, 2] > -.7) * (P[:, 2] < 2.5)
     if mousse and w.sum() > 0:
         i = rg.choice(len(P), mousse, p=w / w.sum())
         brins('mousse', P[i] + rg.normal(0, .007, (mousse, 3)), N[i], mousse, .026, m_mousse(), g)

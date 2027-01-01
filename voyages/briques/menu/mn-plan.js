@@ -83,6 +83,7 @@
   function battre() {
     if (document.hidden || !ici || !options || typeof options.scene !== 'function') return;
     let id = null; try { id = options.scene(); } catch (e) { return; }
+    if (typeof id === 'string' && document.body) document.body.dataset.scene = id;
     if (id !== avant) { if (sale) { ecrire(ici); sale = 0; } avant = id; depuis = 0; touches = 0; return; }
     if (!id || !scene(ici, id)) return;
     const A = g.VOYAGES_ATTENTE; if (A && A.couvre) return;

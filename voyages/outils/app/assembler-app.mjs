@@ -310,13 +310,15 @@ if (process.env.VOYAGES_SANS_ATTENTE !== '1') {   // (sans : pour comparer les t
 
 /* ---- journal d'essai (facultatif) : en tête de la boutique et de chaque module, avant tout autre script ---- */
 if (process.env.VOYAGES_JOURNAL === '1') {
-  for (const f of ['journal/journal.js', 'journal/essais.js', 'journal/essais-parcours.js', 'journal/essais-questions.js', 'socle/exporter.js']) { const d = path.join(OUT, 'modules', f); fs.mkdirSync(path.dirname(d), { recursive: true }); fs.copyFileSync(path.join(BRIQ, f), d); }
+  for (const f of ['journal/journal.js', 'journal/essai-profil.js', 'journal/essais.js', 'journal/essais-parcours.js', 'journal/essai-pilote.js', 'socle/exporter.js', 'remarques/remarques.js', 'remarques/remarques.css']) { const d = path.join(OUT, 'modules', f); fs.mkdirSync(path.dirname(d), { recursive: true }); fs.copyFileSync(path.join(BRIQ, f), d); }
+  (await import('../../briques/journal/essai-fiches.mjs')).ecrire(path.join(OUT, 'modules', 'journal', 'essai-fiches.js')); // la liste des expériences, compacte
   let rev = ''; try { rev = execFileSync('git', ['-C', ROOT, 'rev-parse', '--short', 'HEAD']).toString().trim(); } catch (e) { /* sans git */ }
   const version = new Date().toISOString().slice(0, 16) + 'Z' + (rev ? ' ' + rev : '');
   const poser = (rel, src, module) => {
     const f = path.join(OUT, rel), h = fs.readFileSync(f, 'utf8'), m = /<head[^>]*>/i.exec(h) || /<html[^>]*>/i.exec(h) || /<!doctype[^>]*>/i.exec(h);
     const i = m ? m.index + m[0].length : 0;
-    fs.writeFileSync(f, h.slice(0, i) + `<script src="${src}" data-module="${module}" data-version="${version}"></script>` + h.slice(i));
+    const profil = src.replace(/journal\.js$/, 'essai-profil.js');
+    fs.writeFileSync(f, h.slice(0, i) + `<script src="${profil}"></script><script src="${src}" data-module="${module}" data-version="${version}"></script>` + h.slice(i));
   };
   poser('index.html', 'modules/journal/journal.js', 'boutique');
   for (const m of vivants) poser(path.join('modules', m, 'index.html'), path.relative(path.join('modules', m), path.join('modules', 'journal', 'journal.js')).split(path.sep).join('/'), m);

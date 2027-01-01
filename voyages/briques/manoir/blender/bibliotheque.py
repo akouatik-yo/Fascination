@@ -602,7 +602,7 @@ def chat(h, f, R):
     o = A(-.205, -.165, z + .165); ax = unit(A(-.20, -.98, 0)); g_ = np.cross(UP, ax); pt = lambda a, d, h_: tuple(o + ax * a + g_ * d + UP * h_)          # devant de la tête, et sa droite
     tete = [('b', tuple(o), .118, (1.10, 1.0, .92)), ('b', pt(.088, .030, -.034), .044, (1, 1, .8)), ('b', pt(.088, -.030, -.034), .044, (1, 1, .8)), ('b', pt(.080, 0, -.062), .034, (1.2, 1, .7)), ('b', pt(.090, 0, .004), .030, (.8, 1, 1.1)), ('b', pt(.045, .078, -.030), .050), ('b', pt(.045, -.078, -.030), .050)]
     for s_ in (-1, 1): tete += [('m', [pt(-.005, s_ * .072, .062), pt(-.004, s_ * .088, .104), pt(-.006, s_ * .096, .158)], [.056, .036, .009])]
-    for n_, fo, vx in (('chat-corps', corps, .0085), ('chat-tete', tete, .0060)): D._ebreche(D._sculpte(R, m, fo, vx, 4, n_), .0035, .085)
+    for n_, fo, vx in (('chat-corps', corps, .0085), ('chat-tete', tete, .0060)): D._ebreche(D._sculpte(R, m, fo, vx, 3, n_), .0055, .060)
     for s_ in (-1, 1):       # paupières closes, sourire, moustaches gravées
         if h.reve and s_ > 0: f.boule('oeil_ambre', pt(.098, .052, .006), .021, 16); f.boule('trait', pt(.1165, .052, .006), .0065, 10, 2.); continue
         q = np.linspace(-1, 1, 9); f.tube('trait', np.array([pt(.107 - .010 * x * x - .006 * s_ * x, s_ * .052 + x * .026, .010 - .012 * (1 - x * x)) for x in q]), .0034, 6)

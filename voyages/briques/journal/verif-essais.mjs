@@ -1,6 +1,8 @@
 /* Vérifie les essais automatiques dans une application assemblée AVEC le journal (VOYAGES_JOURNAL=1, VOYAGES_ASSEMBLER_OUT=/dossier).
      VOYAGES_WWW=/dossier node verif-essais.mjs blanc 1 2 …      chaque étape est ouverte, sans attendre ni jouer les gestes : tous les boutons existent-ils ?
      VOYAGES_WWW=/dossier node verif-essais.mjs jouer 3 [allure]  un parcours entier (allure 0.5 : temps de mesure divisés par deux) ; SORTIE=/dossier garde l'export
+     VOYAGES_WWW=/dossier node verif-essais.mjs isole             profil d'essai jetable : les données de la personne ne sont ni lues, ni changées, ni supprimées ; bouton orange
+     VOYAGES_WWW=/dossier node verif-essais.mjs captures          l'écran des essais en 1333×657 et 844×390 (SORTIE=/dossier)
      VOYAGES_WWW=/dossier node verif-essais.mjs pannes            gel, page morte, rechargement, pause, arrêt
      VOYAGES_WWW=/dossier node verif-essais.mjs purge             base remplie comme une version 11, puis ouverture : ce qui est effacé et ce qui reste, clé par clé ; second lancement
      VOYAGES_WWW=/dossier node verif-essais.mjs natif 7 9         avec un faux pont Android (vrais touchers par CDP, au-dessus de l'iframe) : le robot ne touche
@@ -17,7 +19,8 @@ const [quoi = 'blanc', ...reste] = process.argv.slice(2), attendre = (ms) => new
 const b = await pw.chromium.launch({ args: ['--allow-file-access-from-files', '--autoplay-policy=no-user-gesture-required'] });
 const URL0 = 'file://' + path.join(WWW, 'index.html');
 async function ouvrir() { const c = await b.newContext({ viewport: { width: L, height: H }, screen: { width: L, height: H }, deviceScaleFactor: Number(process.env.DENSITE || (quoi === 'blanc' ? 0.3 : 0.5)), hasTouch: true, acceptDownloads: true }), p = await c.newPage(); if (process.env.MINUTES) await c.addInitScript((m) => { let v; Object.defineProperty(window, 'VOYAGES_PARCOURS', { get: () => v, set(x) { x.forEach((q) => { q.minutes = m; }); v = x; } }); }, Number(process.env.MINUTES)); p.on('pageerror', (e) => { if (/essais|journal/.test(String(e.stack))) console.log('  ! erreur du robot', String(e.stack).slice(0, 300)); }); await p.goto(URL0); await p.waitForFunction(() => window.__VJ && window.BT && document.body.classList.contains('pret'), null, { timeout: 60000, polling: 500 }); return p; }
-const lancer = async (p, n, o) => { await p.evaluate(() => { for (const s of document.querySelectorAll('nothing')) s.remove(); return new Promise((ok) => { const f = document.createElement('script'); f.src = 'modules/journal/essais-parcours.js'; f.onload = () => { const g = document.createElement('script'); g.src = 'modules/journal/essais-questions.js'; g.onload = () => { const h = document.createElement('script'); h.src = 'modules/journal/essais.js'; h.onload = ok; document.head.appendChild(h); }; document.head.appendChild(g); }; document.head.appendChild(f); }); }); p.evaluate(([n, o]) => window.__VJ.essais.lancer(n, o), [n, o]).catch(() => {}); await attendre(1500); };
+const charger = (p) => p.evaluate(async () => { if (window.__VJ.essais) return; for (const n of ['essai-fiches', 'essais-parcours', 'essai-pilote', 'essais']) await new Promise((ok) => { const f = document.createElement('script'); f.src = 'modules/journal/' + n + '.js'; f.onload = ok; document.head.appendChild(f); }); });
+const lancer = async (p, n, o) => { await charger(p); p.evaluate(([n, o]) => window.__VJ.essais.lancer(n, o), [n, o]).catch(() => {}); await attendre(1500); };
 /* le pont des essais, imité : comme dispatchTouchEvent sur la WebView, les touchers arrivent sur la page du dessus. touchers() ne compte que les vrais doigts. */
 async function pontAndroid(c, p, cdp, gestes) {
   await c.exposeBinding('__geste', (_s, txt) => p.unSeul(async () => {
@@ -48,7 +51,53 @@ async function suivre(p, max, chaque) { const f = Date.now() + max; let vu = '',
 const resume = (l) => { const t = {}; for (const r of l) t[r.etat || r.genre] = (t[r.etat || r.genre] || 0) + 1; return JSON.stringify(t); };
 async function garder(p, n) { const h = await p.evaluate((n) => window.__VJ.essais.rapport(n), n); if (SORTIE) { fs.mkdirSync(SORTIE, { recursive: true }); const f = path.join(SORTIE, `parcours-${String(n).padStart(2, '0')}-${quoi}.html`); fs.writeFileSync(f, h); console.log('  export', f, (h.length / 1048576).toFixed(2) + ' Mo'); } return h; }
 
-if (quoi === 'blanc' || quoi === 'jouer') {
+const pretApp = (p) => p.waitForFunction(() => window.__VJ && window.BT && document.body.classList.contains('pret'), null, { timeout: 120000, polling: 500 });
+if (quoi === 'isole') {
+  let rate = 0; const dit = (ok, t) => { if (!ok) rate++; console.log((ok ? 'VU    ' : 'RATÉ  ') + t); };
+  const p = await ouvrir(); await attendre(1500);
+  const deposer = () => p.evaluate(async () => { localStorage.setItem('fracas:progres', 'le mien'); localStorage.setItem('voyages:general', '{"volume":0.4}');
+    const r = indexedDB.open('voyages-coffre'); await new Promise((ok) => { r.onupgradeneeded = () => r.result.createObjectStore('temoin'); r.onsuccess = ok; });
+    const db = r.result; if (db.objectStoreNames.contains('temoin')) await new Promise((ok) => { const tx = db.transaction('temoin', 'readwrite'); tx.objectStore('temoin').put('mon dessin', 'k'); tx.oncomplete = ok; }); const ok = db.objectStoreNames.contains('temoin'); db.close(); return ok; });
+  dit(await deposer(), 'données de la personne posées');
+  /* tout ce que la page de la personne garde, moins les outils d'essai (et les compteurs que la boutique met à jour toute seule) */
+  const photo = () => p.evaluate(async () => { const ls = {}; for (const k of Object.keys(localStorage)) if (!/^(voyages-journal|vy-|essai~)/.test(k)) ls[k] = localStorage.getItem(k); const r = indexedDB.open('voyages-coffre'); await new Promise((ok) => { r.onsuccess = ok; }); const v = r.result.objectStoreNames.contains('temoin') ? await new Promise((ok) => { const q = r.result.transaction('temoin').objectStore('temoin').get('k'); q.onsuccess = () => ok(q.result); }) : null; r.result.close(); return { ls, coffre: v, prefixes: Object.keys(localStorage).filter((k) => k.startsWith('essai~')).length, bases: (await indexedDB.databases()).map((d) => d.name) }; });
+  const avant = await photo();
+  const n = await (async () => { await charger(p); return p.evaluate(() => window.VOYAGES_PARCOURS.find((x) => /Retour/.test(x.titre)).n); })();
+  await lancer(p, n, { debut: true }); await attendre(2000); await pretApp(p);
+  await p.waitForFunction(() => { const h = document.getElementById('ve-hote'); return h && h.shadowRoot.querySelector('.c h2'); }, null, { timeout: 60000, polling: 500 });
+  const dedans = await p.evaluate(async () => { const lu = [localStorage.getItem('fracas:progres'), localStorage.getItem('voyages:general')]; const liste = Object.keys(localStorage);
+    localStorage.setItem('fracas:progres', 'essai'); localStorage.clear(); localStorage.setItem('fracas:progres', 'essai'); const r = indexedDB.open('voyages-coffre'); await new Promise((ok) => { r.onsuccess = ok; }); const vide = !r.result.objectStoreNames.contains('temoin'); r.result.close(); await new Promise((ok) => { const d = indexedDB.deleteDatabase('voyages-coffre'); d.onsuccess = d.onerror = d.onblocked = ok; });
+    return { actif: window.ESSAI_PROFIL.actif, panne: window.ESSAI_PROFIL.panne, lu, liste, vide }; });
+  dit(dedans.actif && !dedans.panne, 'la boutique rechargée travaille dans le profil d’essai');
+  dit(dedans.lu.every((x) => x === null) && !dedans.liste.includes('fracas:progres') && dedans.vide, 'elle ne lit ni les réglages ni les créations de la personne');
+  /* un module, dans son cadre */
+  const cadre = await p.evaluate(async () => { const M = window.BT.modules, m = [...M.catalogue.values()].find((x) => x.chemin === 'feu'), V = window.BT.vue, c = V.cam, r = 60 / c.s; M.ouvrir(m.id, { id: 'essais', cx: c.x, cy: c.y, rect: [c.x - r, c.y - r, 2 * r, 2 * r], def: {}, plan: 0 }, { crochet: window.BT.entrees.zoom }).catch(() => {}); for (let k = 0; k < 300; k++) { await new Promise((x) => setTimeout(x, 200)); const f = M.courant && M.courant.iframe, w = f && f.contentWindow; if (w && w.ESSAI_PROFIL && w.MENU && w.MENU.courant) { const a = w.localStorage.getItem('voyages:general'); w.localStorage.setItem('voyages:general', '{"volume":1}'); w.localStorage.clear(); M.fermer(); return { actif: w.ESSAI_PROFIL.actif, a }; } } return null; });
+  dit(!!cadre && cadre.actif && cadre.a === null, 'le module aussi (Le feu) : il ne voit pas le réglage de la personne');
+  const bouton = await p.waitForFunction(() => window.REMARQUES && window.REMARQUES.etat && document.documentElement.classList.contains('rm-present'), null, { timeout: 20000, polling: 500 }).then(() => true).catch(() => false);
+  dit(bouton && await p.evaluate(() => { const h = document.getElementById('vj-hote'); return !h || h.style.display === 'none'; }), 'le bouton orange est là, la pastille du journal est cachée');
+  const note = await p.evaluate(() => window.__VJ.essais.etat());
+  dit(note && note.enMarche !== false, 'le parcours « retour et coupures » montre sa première consigne');
+  await p.evaluate(() => { const h = document.getElementById('ve-hote'); [...h.shadowRoot.querySelectorAll('.c button')].find((b) => b.textContent === 'Ça marche').click(); }); await attendre(2500);
+  /* arrêter, puis revenir chez soi */
+  await p.evaluate(() => { const h = document.getElementById('ve-hote'); [...h.shadowRoot.querySelectorAll('.b button')].find((b) => b.textContent === 'Arrêter').click(); });
+  await p.waitForFunction(() => { const h = document.getElementById('ve-hote'); return h && h.shadowRoot.querySelector('.v h2'); }, null, { timeout: 60000, polling: 500 });
+  await Promise.all([p.waitForNavigation({ timeout: 60000 }), p.evaluate(() => { const h = document.getElementById('ve-hote'); [...h.shadowRoot.querySelectorAll('.v button')].find((b) => b.textContent === 'Fermer').click(); })]); await pretApp(p); await attendre(2000);
+  const apres = await photo();
+  dit(apres.coffre === 'mon dessin', 'après l’essai : la création de la personne est là');
+  const change = Object.keys(avant.ls).filter((k) => apres.ls[k] !== avant.ls[k]); dit(!change.length, 'après l’essai : ses réglages et progressions sont inchangés' + (change.length ? ' (' + change.join(', ') + ')' : ''));
+  dit(!apres.prefixes && !apres.bases.some((b) => b.startsWith('essai~')), 'le profil d’essai est jeté (restent ' + apres.prefixes + ' clés, ' + apres.bases.filter((b) => b.startsWith('essai~')).join(', ') + ')');
+  await charger(p); await lancer(p, n, { questions: false }); await attendre(2000); await pretApp(p);
+  await p.waitForFunction(() => { const h = document.getElementById('ve-hote'); return h && h.shadowRoot.querySelector('.c h2'); }, null, { timeout: 60000, polling: 500 });
+  const ou = await p.evaluate(() => ({ i: window.__VJ.essais.etat().i, titre: document.getElementById('ve-hote').shadowRoot.querySelector('.c small').textContent }));
+  dit(/Étape 2 sur/.test(ou.titre), 'reprise à l’étape exacte : ' + ou.titre);
+  console.log(rate ? rate + ' RATÉ' : 'isolement : tout est vu'); process.exitCode = rate ? 1 : 0;
+} else if (quoi === 'captures') {
+  for (const [l, h] of [[1333, 657], [844, 390]]) {
+    const c = await b.newContext({ viewport: { width: l, height: h }, deviceScaleFactor: 1, hasTouch: true }), p = await c.newPage(); await p.goto(URL0); await pretApp(p);
+    await charger(p); await p.evaluate(async () => { if (window.VOYAGES_ATTENTE && window.VOYAGES_ATTENTE.couvre) await window.VOYAGES_ATTENTE.passer(); await window.__VJ.essais.ouvrir(); }); await attendre(2500);
+    const f = path.join(SORTIE || '.', `essais-${l}x${h}.png`); await p.screenshot({ path: f }); console.log(f); await c.close();
+  }
+} else if (quoi === 'blanc' || quoi === 'jouer') {
   const numeros = quoi === 'blanc' ? reste.map(Number) : [Number(reste[0])], allure = quoi === 'blanc' ? 0.06 : Number(reste[1] || 1);
   await Promise.all(numeros.map(async (n) => {
     const p = await ouvrir(); await lancer(p, n, { questions: QUESTIONS, allure, mots: ['essai de contrôle'] }); const t = Date.now(), s = await suivre(p, 860000), l = await p.evaluate((n) => window.__VJ.essais.resultats(n), n);
@@ -88,7 +137,7 @@ if (quoi === 'blanc' || quoi === 'jouer') {
     dit(e.mod.includes('k'), 'gardées : les créations d’un module (sa base)');
     dit(e.ls['fracas:progres'] === (serie ? 'ancien' : 'niveau 12') && e.ls['jeu:reglage'] === (serie ? 'ancien' : 'son coupé'), serie ? 'réglages rendus tels qu’avant la série (le robot les avait changés)' : 'intacts : progression et réglage des modules');
     dit(e.ls['voyages-journal:pastille'] === '{"x":1}' && e.ls['voyages-journal:questions'] === 'non', 'intacts : la place de la pastille et « sans questions »');
-    dit(e.ls['voyages-journal:serie'] === '12', 'numéro de série noté : ' + e.ls['voyages-journal:serie']);
+    dit(e.ls['voyages-journal:serie'] === '14', 'numéro de série noté : ' + e.ls['voyages-journal:serie']);
   }
   /* second lancement : rien ne doit disparaître */
   await p.evaluate(() => new Promise((ok) => { const r = indexedDB.open('voyages-essais', 1); r.onsuccess = () => { const tx = r.result.transaction(['cles', 'etapes'], 'readwrite'); tx.objectStore('cles').put({ fin: 3 }, 'fait:2'); tx.objectStore('etapes').put({ id: 'p02/000' }); tx.oncomplete = () => { r.result.close(); ok(); }; }; }));

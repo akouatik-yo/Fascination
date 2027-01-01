@@ -407,7 +407,7 @@
     passages: [va('hall/volee', 'Le hall', -9.8, 2, E, ['seuil', 'canon']), va('couloir/seuil', 'Les chambres, par le hall', -10, 4, E, ['seuil']),
       va('salon/tribune', 'L’escalier de souris', -9.7, -3, E, ['seuil', 'cubes'], true)],
     /* les trois jeux se jouent sur des bornes d'arcade (leurs dessins diffèrent du reste : la borne le justifie) ; borne : couleur de l'enseigne */
-    modules: [M('grenier', -15.2, 4.5, E + .75, 75, 1), M('fracas', -20.1, -4.15, E, 180, .95, { borne: 'rouge' }), M('badaboum', -18.6, -4.15, E, 180, .95, { borne: 'bleu' }), M('patatras', -17.1, -4.15, E, 180, .95, { borne: 'vert' })],
+    modules: [M('grenier', -13.2, 3.4, E, 60, 1.1), M('fracas', -20.1, -4.15, E, 180, .95, { borne: 'rouge' }), M('badaboum', -18.6, -4.15, E, 180, .95, { borne: 'bleu' }), M('patatras', -17.1, -4.15, E, 180, .95, { borne: 'vert' })],
   }));
 
   /* ============================================================ COMBLES ET TOURS (sol 21) */

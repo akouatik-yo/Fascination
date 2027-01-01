@@ -1,0 +1,31 @@
+/* Arbre-Monde — am-arbre.js : la page. Un logis ouvert, l'œil du joueur (glisser, s'approcher, toquer), la boucle, la qualité, les boutons.
+   const a = await AM.ouvrir(hote, { dossier }) */
+(function () {
+  'use strict';
+  const AM = window.AM, { borne, mele, lis } = AM;
+  AM.ouvrir = async (hote, o = {}) => {
+    const cv = hote.querySelector('canvas') || hote.appendChild(document.createElement('canvas')), gl = cv.getContext('webgl2', { antialias: true, alpha: false, powerPreference: 'high-performance', preserveDrawingBuffer: false }); if (!gl) throw new Error('WebGL 2 absent');
+    const ec = o.ecran || ((t) => {}); ec(.1); const sc = await AM.Scene(gl, (o.dossier || 'logis/blaireau/')); ec(.6); const corps = AM.Corps.charger(gl, await AM.fichier((o.dossier || 'logis/blaireau/') + 'blaireau.bin')); ec(.9); const son = AM.Son(), vie = AM.Blaireau(sc, corps, son);
+    const a = { sc, vie, son, corps, zoom: 1, zoomC: 1, x: 0, y: 0, xC: 0, yC: 0, suivi: 1, palier: 0, ips: 60, n: 0, arret: false }; const PAL = [[1.5, 18], [1.5, 13], [1.25, 12], [1, 10], [.8, 8]]; a.PAL = PAL;
+    const taille = () => { const r = Math.min(window.devicePixelRatio || 1, PAL[a.palier][0]), w = Math.max(2, Math.round(hote.clientWidth * r)), h = Math.max(2, Math.round(hote.clientHeight * r)); if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; } sc.cadrer(w, h); sc.qualite = PAL[a.palier][1]; }; taille(); window.addEventListener('resize', taille); window.addEventListener('orientationchange', () => setTimeout(taille, 300));
+    // ---- l'œil
+    const doigts = new Map(); let pince = 0, glisse = 0, tap = null, dernier = 0, toque = null; const u = (e) => { const r = cv.getBoundingClientRect(); return [(e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height]; };
+    const plan = (q) => { const c = sc.cadre; return [c.x + (q[0] * 2 - 1) * c.kx, c.y + (1 - q[1] * 2) * c.ky]; }; const zMax = 2.5;
+    cv.addEventListener('pointerdown', (e) => { cv.setPointerCapture(e.pointerId); son.ouvrir(); doigts.set(e.pointerId, u(e)); if (doigts.size === 1) { tap = { t: e.timeStamp, q: u(e), loin: 0 }; } else { tap = null; const [p, q] = [...doigts.values()]; pince = Math.hypot(p[0] - q[0], (p[1] - q[1]) * cv.height / cv.width); } });
+    cv.addEventListener('pointermove', (e) => { const q = u(e); vie.doigt = [(q[0] * 2 - 1), (1 - q[1] * 2)]; const p = doigts.get(e.pointerId); if (!p) return; doigts.set(e.pointerId, q); if (doigts.size === 1) { const d = [(q[0] - p[0]), (q[1] - p[1])]; if (tap) { tap.loin += Math.hypot(d[0], d[1]); if (tap.loin < .015) return; } a.suivi = 0; a.repos = 0; a.xC -= d[0] * 2 * sc.cadre.kx; a.yC += d[1] * 2 * sc.cadre.ky; } else if (doigts.size === 2) { const [m, n] = [...doigts.values()], l = Math.hypot(m[0] - n[0], (m[1] - n[1]) * cv.height / cv.width); if (pince > 0) { const k = borne(a.zoomC * l / pince, .92, zMax) / a.zoomC; const mi = plan([(m[0] + n[0]) / 2, (m[1] + n[1]) / 2]); a.zoomC *= k; a.xC = mi[0] + (a.xC - mi[0]) / k; a.yC = mi[1] + (a.yC - mi[1]) / k; a.suivi = 0; a.repos = 0; } pince = l; } });
+    const coller = (q) => { if (a.zoomC > 1.35) { a.zoomC = 1; a.suivi = 1; } else { const m = plan(q); a.zoomC = 2; a.xC = m[0]; a.yC = m[1]; a.suivi = .6; } };
+    const fin = (e) => { const q = u(e); doigts.delete(e.pointerId); pince = 0; if (tap && e.type === 'pointerup' && tap.loin < .015 && e.timeStamp - tap.t < 450) { if (e.timeStamp - dernier < 330) { clearTimeout(toque); coller(q); dernier = 0; } else { dernier = e.timeStamp; toque = setTimeout(() => { vie.touche('vitre'); a.toc = 1; if (a.surToc) a.surToc(); }, 335); } } tap = null; }; cv.addEventListener('pointerup', fin); cv.addEventListener('pointercancel', fin);
+    cv.addEventListener('wheel', (e) => { e.preventDefault(); const q = plan(u(e)), k = borne(a.zoomC * Math.exp(-e.deltaY * .0012), .92, zMax) / a.zoomC; a.zoomC *= k; a.xC = q[0] + (a.xC - q[0]) / k; a.yC = q[1] + (a.yC - q[1]) / k; a.suivi = 0; a.repos = 0; }, { passive: false }); cv.addEventListener('contextmenu', (e) => e.preventDefault());
+    // ---- la boucle
+    a.dessiner = () => { sc.matrice(); sc.image({ corps: vie.nuit > .995 ? [] : [corps], centre: vie.centre(), objets: vie.objets, get ombres() { return vie.ombres; }, lueurs: vie.lueurs, occ: vie.occ() }); };
+    a.pas = (dt) => {
+      vie.pas(dt); a.repos = (a.repos || 0) + dt; if (a.repos > 12 && !a.suivi) a.suivi = a.zoomC > 1.3 ? .6 : 1;
+      if (a.suivi) { const t = vie.P.os('torse').p, e = sc.VP ? AM.M4.pt(sc.VP, [t[0], t[1], t[2] + .12]) : [0, 0, 0], c = sc.cadre, px = c.x + e[0] * c.kx, py = c.y + e[1] * c.ky, k = a.zoomC > 1.3 ? 1 : .38; a.xC = mele(a.xC, px * k, 1 - Math.exp(-dt * .9)); a.yC = mele(a.yC, a.zoomC > 1.3 ? py + .05 : 0, 1 - Math.exp(-dt * .9)); }
+      const w = 1 - Math.exp(-dt * 6); a.zoom = mele(a.zoom, a.zoomC, w); a.x = mele(a.x, a.xC, w); a.y = mele(a.y, a.yC, w); sc.vue = { x: a.x, y: a.y, zoom: a.zoom }; const q = sc.vue; if (sc.w) { sc.matrice(); a.xC = borne(a.xC, -1, 1); a.yC = borne(a.yC, -1, 1); if (Math.abs(q.x - a.x) > 1e-4) { a.x = q.x; a.xC = mele(a.xC, q.x, .3); } if (Math.abs(q.y - a.y) > 1e-4) { a.y = q.y; a.yC = mele(a.yC, q.y, .3); } }
+      sc.bouge = [a.x * .16 + Math.sin(vie.T * .23) * .012, a.y * .08 + Math.sin(vie.T * .31) * .006]; son.vitre(lis(1, 1.9, a.zoom)); if (a.surImage) a.surImage(dt);
+    };
+    let av = 0, cum = 0, im = 0; a.cadence = []; const tour = (t) => { if (a.arret) return; requestAnimationFrame(tour); if (a.enPause || document.hidden || gl.isContextLost()) { av = 0; return; } const dt = av ? Math.min(.1, (t - av) / 1000) : 1 / 60; if (av && dt < .0285 && a.limite !== 0) return; av = t; a.pas(dt); a.dessiner(); a.n++; if (a.n > 30) { cum += dt; im++; if (cum > 2.5) { a.ips = im / cum; a.cadence.push(Math.round(a.ips)); cum = im = 0; if (!a.fige) { if (a.ips < 22.5 && a.palier < PAL.length - 1) { a.palier++; taille(); } else if (a.ips > 32 && a.palier > 0 && a.limite === 0) { a.palier--; taille(); } } } } };
+    // 30 images par seconde visées : régulier sur tablette, et le pantin y gagne un air d'image par image
+    a.lancer = () => requestAnimationFrame(tour); a.taille = taille; a.etat = () => ({ acte: vie.acte, heure: vie.heure, zoom: a.zoom, palier: a.palier, ips: a.ips }); ec(1); return a;
+  };
+})();

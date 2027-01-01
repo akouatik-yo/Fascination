@@ -13,10 +13,10 @@ const garder = (cle, s, couleurs) => { if (cache.has(cle)) return; cache.set(cle
   modeles.push({ cle, n, t: G.index.length / 3, p: verser(G.position), c: verser(c), m: verser(G.matiere), i: verser(G.index), boite: s.boite }); };
 const poser = (p, cle, M) => poses.push({ id: p.id, modele: p.modele, lot: p.lot, cle, M, v: p.v || 0 });
 { const f = GR.forme(); PL.enveloppe(f); garder('enveloppe', f.fin()); poses.push({ id: 'enveloppe', modele: 'enveloppe', lot: 'enveloppe', cle: 'enveloppe', M: GR.matrice({}), v: 0 }); }
-const verres = [];
+const verres = [], MACHINE = { 'm-droit': 'pc-droit', 'm-inverse': 'pc-inverse', 'm-loupe': 'pc-loupe', 'm-meb': 'pc-meb', 'm-met': 'pc-met', 'm-etuve': 'pc-etuve' };      // les vraies machines (celles que l'on manipule), pas leurs doublures
 const passe = (L) => { for (const p of L) { const m = PL.modeles[p.modele] || { forme: '', couleurs: ['#ffffff'] }; if (/^verre/.test(m.forme)) { verres.push({ id: p.id, lot: p.lot, forme: p.modele.slice(2), profil: PL.profilVerre(p.modele.slice(2)), x: p.x, y: p.y, z: p.z, ry: p.ry || 0, ech: p.ech || 1, v: p.v || 0 }); continue; }
-  const M4 = GR.matrice({ x: p.x, y: p.y, z: p.z, ry: p.ry, rx: p.rx, rz: p.rz, ech: p.ech }), id = GR.modeles['pc-' + p.modele] ? 'pc-' + p.modele : GR.modeles[p.modele] ? p.modele : null;
-  if (!(PC.decor && PC.decor[p.modele]) && id) { const d = GR.modeles[id], co = d.couleurs && Array.isArray(d.couleurs[0]) ? d.couleurs[(p.v || 0) % d.couleurs.length] : d.couleurs; garder(id, GR.solide(id), co); poser(p, id, M4);
+  const M4 = GR.matrice({ x: p.x, y: p.y, z: p.z, ry: p.ry, rx: p.rx, rz: p.rz, ech: p.ech }), id = MACHINE[p.modele] || (GR.modeles['pc-' + p.modele] ? 'pc-' + p.modele : GR.modeles[p.modele] ? p.modele : null);
+  if ((MACHINE[p.modele] || !(PC.decor && PC.decor[p.modele])) && id) { const d = GR.modeles[id], co = d.couleurs && Array.isArray(d.couleurs[0]) ? d.couleurs[(p.v || 0) % d.couleurs.length] : d.couleurs; garder(id, GR.solide(id), co); poser(p, id, M4);
     for (const n in d.parties || {}) (d.parties[n].poses || [{}]).forEach((q) => { const k = id + '/' + n; garder(k, GR.solide(id, n), co); poser(p, k, GR.composer(M4, GR.matrice(q))); }); continue; }
   const v = (PC.decor[p.modele] ? p.v : p.v % Math.max(1, m.couleurs.length)) || 0, cle = p.modele + '|' + v; if (!cache.has(cle)) { const f = GR.forme(); try { if (PC.decor[p.modele]) PC.decor[p.modele](f, v); else PL.ebauche(f, p.modele, v); } catch (e) { console.log('manque', p.modele, e.message); continue; } garder(cle, f.fin()); } poser(p, cle, M4); } };
 passe(PL.poses.filter((p) => !/^peint/.test(p.lot)));

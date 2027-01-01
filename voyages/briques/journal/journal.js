@@ -6,7 +6,7 @@
   'use strict';
   /* Numéro de la série d'essais : À AUGMENTER quand on veut tout remettre à zéro. Au premier lancement qui le voit changer, les parcours faits (✓), les réponses,
      la série en cours, ses étapes et ses images, et l'ancien journal sont effacés. Rien d'autre : ni réglages, ni créations, ni progressions des modules. */
-  const SERIE_ESSAIS = 13;
+  const SERIE_ESSAIS = 14;
   if (window.__VJ) return;
   const SCRIPT = document.currentScript;
   const VJ = (window.__VJ = {});
@@ -1018,12 +1018,12 @@
 
     /* ---------- essais automatiques (essais.js, chargé seulement quand on s'en sert) ----------
        Le robot vit dans la boutique ; dans la page d'un module, le même fichier joue le pilote qui touche, mesure et photographie. */
-    const freres = ['essais-parcours.js', 'essais-questions.js', 'essais.js'];
+    const freres = ['essai-fiches.js', 'essais-parcours.js', 'essai-pilote.js', 'essais.js'];
     let chargement = null;
     function charger() {
       if (!chargement) chargement = (async () => {
         await purgee;
-        for (const f of HAUT ? freres : freres.slice(2)) await new Promise((ok) => { const x = document.createElement('script'); x.src = new URL(f, BASE).href; x.onload = x.onerror = ok; document.head.appendChild(x); });
+        for (const f of HAUT ? freres : freres.slice(2)) /* un module : le pilote de fiche et le pilote des gestes */ await new Promise((ok) => { const x = document.createElement('script'); x.src = new URL(f, BASE).href; x.onload = x.onerror = ok; document.head.appendChild(x); });
         return !!VJ.essais;
       })();
       return chargement;
@@ -1038,7 +1038,7 @@
       if (!HAUT && d.vj === 'pilote' && e.source === window.parent) charger().then((ok) => window.parent.postMessage({ vj: 'pilote-pret', ok }, '*'));
     });
     /* une série interrompue (rechargement, moteur de rendu tué, application fermée) reprend toute seule */
-    if (HAUT) purgee.then(() => { try { if (localStorage.getItem('voyages-journal:essais')) { const go = () => charger().then((ok) => { if (ok) VJ.essais.reprendre(); }); if (document.readyState === 'complete') setTimeout(go, 0); else addEventListener('load', () => setTimeout(go, 0)); } } catch (e) { /* */ } });
+    if (HAUT) purgee.then(() => { try { if (sessionStorage.getItem('voyages-journal:liste')) { sessionStorage.removeItem('voyages-journal:liste'); const go = () => ouvrirEssais(); if (document.readyState === 'complete') setTimeout(go, 600); else addEventListener('load', () => setTimeout(go, 600)); } if (!localStorage.getItem('voyages-journal:essais') && localStorage.getItem('voyages-journal:isole') !== null) { localStorage.removeItem('voyages-journal:isole'); location.reload(); } /* jamais de profil d'essai sans essai en cours */ if (localStorage.getItem('voyages-journal:essais')) { const go = () => charger().then((ok) => { if (ok) VJ.essais.reprendre(); }); if (document.readyState === 'complete') setTimeout(go, 0); else addEventListener('load', () => setTimeout(go, 0)); } } catch (e) { /* */ } });
     /* la finesse de l'image affichée (énergie des petits détails, sur une copie de 480 px) : pour voir une image floue qui s'affine */
     function nettete() {
       const x = composer(Math.min(480, innerWidth), '#000'), l = x.c.width, h = x.c.height, d = x.g.getImageData(0, 0, l, h).data; let s = 0, n = 0;

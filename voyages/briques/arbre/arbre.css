@@ -1,0 +1,13 @@
+/* Arbre-Monde — la page : rien que l'écorce et la vitre */
+#arbre { position: fixed; inset: 0; background: #05060b; overflow: hidden; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; font: 15px/1.4 Georgia, 'Noto Serif', serif; color: #f3e2c0; }
+#arbre canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
+#arbre .oeil { position: absolute; inset: 0; pointer-events: none; background: radial-gradient(ellipse 72% 78% at 50% 50%, rgba(3, 5, 14, 0) 62%, rgba(3, 5, 14, .55) 100%); }
+#arbre .buee { position: absolute; inset: 0; pointer-events: none; opacity: 0; background: radial-gradient(ellipse 46% 44% at 50% 84%, rgba(196, 208, 226, .30), rgba(196, 208, 226, .10) 55%, rgba(196, 208, 226, 0) 75%); filter: blur(6px); }
+#arbre .aide { position: absolute; left: 50%; bottom: max(22px, env(safe-area-inset-bottom)); transform: translateX(-50%); padding: 9px 18px; border-radius: 20px; background: rgba(10, 8, 12, .62); text-align: center; white-space: nowrap; transition: opacity .9s; pointer-events: none; }
+#arbre .coins { position: absolute; top: max(14px, env(safe-area-inset-top)); right: max(14px, env(safe-area-inset-right)); display: flex; gap: 10px; }
+#arbre .coins button { width: 46px; height: 46px; border-radius: 50%; border: 1px solid rgba(243, 226, 192, .28); background: rgba(14, 10, 14, .55); padding: 10px; color: inherit; opacity: .72; }
+#arbre .coins button:active { opacity: 1; transform: scale(.94); }
+#arbre .coins svg { width: 100%; height: 100%; display: block; }
+#arbre .ouvre { position: absolute; inset: 0; display: grid; place-items: center; background: #05060b; transition: opacity 1.1s; }
+#arbre .ouvre i { display: block; width: 92px; height: 92px; border-radius: 50%; background: radial-gradient(circle, rgba(255, 190, 96, .95) 0 12%, rgba(255, 150, 50, .30) 34%, rgba(255, 140, 40, 0) 66%); transform: scale(var(--k, .2)); transition: transform .4s; }
+@media (max-width: 520px) { #arbre .aide { white-space: normal; width: 78%; } }

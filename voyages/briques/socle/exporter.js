@@ -35,6 +35,8 @@
     nom = nom || 'voyages'; type = type || typeDe(nom); opt = opt || {};
     const blob = await enBlob(donnee, type); if (!blob) return false;
     const typeFinal = blob.type && blob.type !== 'application/octet-stream' ? blob.type : type;
+    if (g.ESSAI_PROFIL && g.ESSAI_PROFIL.actif) { g.ESSAI_PROFIL.noter(nom, blob.size); return 'essai'; } // profil d'essai : rien n'est écrit chez la personne
+    try { g.dispatchEvent(new CustomEvent('voyages-export', { detail: { nom, taille: blob.size, t: Date.now() } })); } catch (e) { /* */ }
     const A = pont();
     if (A) {
       try {

@@ -2292,6 +2292,19 @@ def alambic(graine=14):
     e = lueur(G, 0.0015, (1.0, 0.55, 0.05), 2.0, 11, 0.5, 'eclat_goutte')
     for i in range(6):
         v, f = _volute_geo(0, i % 3, xp, 0.3, 1 if i < 3 else -1)
+        vm_ = _halo_m((0.62, 0.72, 1.0), 0.085, 'vapeur_douce', 2.6)
+        if not vm_.get('flou'):
+            vm_['flou'] = True
+            nt_ = vm_.node_tree
+            mu_ = nt_.nodes.new('ShaderNodeMath')
+            mu_.operation = 'MULTIPLY'
+            mr_ = nt_.nodes.new('ShaderNodeMapRange')
+            mr_.inputs['From Min'].default_value, mr_.inputs['From Max'].default_value = 0.38, 0.66
+            mr_.inputs['To Max'].default_value = 0.17
+            nt_.links.new(M._bruit(nt_, nt_.nodes.new('ShaderNodeNewGeometry').outputs['Position'], 55.0, 4.0, 0.65, 1.5), mr_.inputs['Value'])
+            nt_.links.new(mr_.outputs['Result'], mu_.inputs[0])
+            mu_.inputs[1].default_value = 1.0
+            nt_.links.new(mu_.outputs[0], [x for x in nt_.nodes if x.type == 'MATH' and x.operation == 'MULTIPLY' and x != mu_][0].inputs[1])
         o = O._maille('volute%d' % i, v, f, _halo_m((0.62, 0.72, 1.0), 0.085, 'vapeur_douce', 2.6), R, angle=80)
         o.visible_shadow = False
     point(R, (xp, -0.01, 0.035), 0.12, (0.15, 0.35, 1.0), 0.01)
@@ -2630,8 +2643,9 @@ def _col_geo(dz, xp, xs):
 
 def _volute_geo(u, k, x0, z0, sens):
     """Une volute de vapeur : ruban rond qui monte, s'enroule en crosse et s'effile."""
-    age = (u * 2 + k / 3) % 1
-    long_ = 0.06 + 0.16 * doux(0, 0.8, age)
+    age = (u * 2 + k / 3 + (0.17 if sens < 0 else 0.0)) % 1
+    long_ = (0.06 + 0.16 * doux(0, 0.8, age)) * (1.0 if sens > 0 else 0.68) * (1 - 0.12 * k)
+    x0 += 0.012 * math.sin(k * 5 + sens)
     pts = []
     for i in range(40):
         s = i / 39

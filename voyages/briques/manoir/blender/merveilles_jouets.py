@@ -1090,7 +1090,7 @@ def boule_cristal(graine=4):
 
 def boule_cristal_action(R, n):
     p = parties(R)
-    anime(p['fumee'], 'rotation_euler', lambda t: (0, -TAU * t / 3, 0), n)
+    anime(p['fumee'], 'rotation_euler', lambda t: (0, -TAU * t, 0), n)
     for o in p['paillettes'].children:
         k = o['k']
         anime(o, 'scale', lambda t, k=k: [0.15 + 1.3 * max(0, math.sin(TAU * (2 * t + k * 0.618))) ** 3] * 3, n)
@@ -1897,7 +1897,7 @@ def toupie(graine=8):
 def toupie_action(R, n):
     p = parties(R)
     vac = lambda t: 0.07 + 0.34 * (lisse(0.15, 0.55, t) - lisse(0.60, 0.70, t))
-    prec = lambda t: TAU * (2 * t + 0.5 * lisse(0.2, 0.6, t)) + 2.2
+    prec = lambda t: TAU * (2 * t + lisse(0.2, 0.6, t)) + 2.2
     saut = lambda t: bosse(0.60, 0.90, t)
     anime(p['penche'], 'location', lambda t: (0, 0, 0.08 * saut(t)), n)
     anime(p['penche'], 'rotation_euler', lambda t: (vac(t) * math.cos(prec(t)), vac(t) * math.sin(prec(t)), 0), n)
@@ -2063,8 +2063,8 @@ def grande_bille(graine=10):
     B = piece(R, 'bille', (0, 0, 0.178))
     boule(B, cristal('grande', (0.98, 0.99, 1.0), 0.0, 1.12), 0.130, (0, 0, 0), 96).visible_shadow = False
     V_ = piece(B, 'tourbillon')
-    teintes = [(0.002, 0.025, 0.75), (0.0, 0.36, 0.40), (0.85, 0.36, 0.004), (0.55, 0.0, 0.03)]
-    mats = [pbr('r_c%d' % i, c, 0.28, 0.1, Alpha=0.80, Emission_Color=(*c, 1), Emission_Strength=0.18,
+    teintes = [(0.0, 0.008, 0.55), (0.0, 0.22, 0.20), (0.75, 0.24, 0.0), (0.32, 0.0, 0.006)]
+    mats = [pbr('r_c%d' % i, c, 0.28, 0.1, Alpha=0.88, Emission_Color=(*c, 1), Emission_Strength=0.09,
                 Coat_Weight=0.15, Specular_IOR_Level=0.2) for i, c in enumerate(teintes)]
     for i in range(22):
         _ruban(V_, mats[i % 4], TAU * i / 22 * 3 + g.uniform(-0.2, 0.2), g.uniform(0.004, 0.016),
@@ -2106,7 +2106,7 @@ def grande_bille_action(R, n):
                                                         -TAU * (t + 2 * lisse(0.2, 0.85, t))), n)
     anime(p['bulles'], 'rotation_euler', lambda t: (0, 0, -TAU * t), n)
     for i in range(4):
-        anime_val(force_de(bpy.data.materials['f_r_c%d' % i]), lambda t, i=i: 0.18 + 0.55 * lev(t), n)
+        anime_val(force_de(bpy.data.materials['f_r_c%d' % i]), lambda t, i=i: 0.09 + 0.30 * lev(t), n)
     anime(p['orbite'], 'location', lambda t: (0, 0, z(t)), n)
     for o in p['orbite'].children:
         k = o['k']
@@ -2496,14 +2496,14 @@ def _potion(nt, vec):
     col = M._rampe(nt, h, ((0.02, (0.85, 1.0, 0.04)), (0.28, (0.28, 0.85, 0.0)), (0.62, (0.03, 0.30, 0.0)),
                            (0.95, (0.0, 0.08, 0.015))))
     veines = _maths(nt, 'POWER', _maths(nt, 'MULTIPLY', br, 1.7), 3)
-    return col, _maths(nt, 'MULTIPLY', veines, 2.6)
+    return col, _maths(nt, 'MULTIPLY', veines, 1.5)
 
 
 def _anneau_fumee(nt, vec):
     br = M._bruit(nt, vec, 55, 4, 0.65, 1.6)
     d = _maths(nt, 'POWER', _maths(nt, 'MAXIMUM', _maths(nt, 'SUBTRACT', br, 0.42), 0), 1.4)
     col = M._rampe(nt, br, ((0.4, (0.16, 0.75, 0.30)), (0.68, (0.75, 1.0, 0.55))))
-    return col, _maths(nt, 'MULTIPLY', d, 120.0)
+    return col, _maths(nt, 'MULTIPLY', d, 520.0)
 
 
 def fiole(graine=14):
@@ -2536,14 +2536,14 @@ def fiole(graine=14):
     surf = lp[-1]
     tube(R, lum('menisque', (0.45, 1.0, 0.05), 1.1),
          [(surf[0] * math.cos(TAU * i / 24), surf[0] * math.sin(TAU * i / 24), surf[1]) for i in range(25)], 0.0016, 80, 6)
-    perle = verre_couleur('mousse', (0.35, 1.0, 0.03), 0.05, 0.9, 1.6)
+    perle = verre_couleur('mousse', (0.22, 0.85, 0.0), 0.03, 0.55, 0.9)
     E = piece(R, 'ecume', (0, 0, surf[1]))
     for i in range(110):
         a, q = g.uniform(0, TAU), math.sqrt(g.random()) * surf[0] * 0.94
         o = boule(E, perle, g.uniform(0.0028, 0.0095), (q * math.cos(a), q * math.sin(a), g.uniform(-.003, .005)), 12)
         o['k'] = i
     B = piece(R, 'bulles')
-    bulle = verre_couleur('bulle_v', (0.75, 1.0, 0.25), 0.03, 1.7, 2.6)
+    bulle = verre_couleur('bulle_v', (0.55, 1.0, 0.08), 0.02, 1.0, 1.6)
     for i in range(26):
         o = boule(B, bulle, g.uniform(0.005, 0.0135), (0, 0, 0), 20)
         o['a'], o['q'], o['d'] = g.uniform(-2.6, -0.5), g.uniform(0.75, 1.0), g.random()
@@ -4013,13 +4013,13 @@ def coffre_jungle(graine=24):
     g = random.Random(graine)
     R = O._racine('coffre_jungle')
     ch = tex_de('coffre-jungle', 'jungle.webp')
-    sculpt = tex_mat('jungle', ch, 0.30, relief=0.6, emit=0.06, Coat_Weight=0.4, Coat_Roughness=0.15)
+    sculpt = tex_mat('jungle', ch, 0.26, relief=0.9, emit=0.025, Coat_Weight=0.4, Coat_Roughness=0.15)
     rel = _relief(ch)
     cadre = bois_vrai('cadre_jungle', (0.012, 0.004, 0.0015), (0.11, 0.036, 0.010), 'x', 7, 0.28, 0.4)
     lt, orr = M.metal('vieilor', 0.24), or_()
     LX, LY, Z0, H = 0.36, 0.22, 0.028, 0.150
 
-    def panneau(parent, origine, U, V, N_, lu, lv, uv0, nu, nv, prof=0.016):
+    def panneau(parent, origine, U, V, N_, lu, lv, uv0, nu, nv, prof=0.024):
         origine, U, V, N_ = Vector(origine), Vector(U), Vector(V), Vector(N_)
         uv = lambda u, v: (uv0[0] + uv0[2] * u, uv0[1] + uv0[3] * v)
 
@@ -4041,7 +4041,7 @@ def coffre_jungle(graine=24):
         for s in (-1, 1):
             O._boite(R, cadre, (0.010, LY + 0.006, 0.012), (s * (LX / 2 + 0.003), 0, z), 0.003)
     panneau(R, (0, -LY / 2 - 0.001, Z0 + H / 2 + 0.008), (1, 0, 0), (0, 0, 1), (0, -1, 0), LX - 0.034, H - 0.046,
-            (0.0, 0.18, 1.0, 0.52), 240, 110)
+            (0.12, 0.30, 0.76, 0.40), 220, 100)
     for s in (-1, 1):
         panneau(R, (s * (LX / 2 + 0.001), 0, Z0 + H / 2 + 0.008), (0, s, 0), (0, 0, 1), (s, 0, 0), LY - 0.034, H - 0.046,
                 (0.2, 0.45, 0.6, 0.52), 130, 100)
@@ -4092,11 +4092,13 @@ def coffre_jungle(graine=24):
     oeil = lum('oeil_fauve', (1.0, 0.30, 0.0), 1.25)
     pupille = pbr('pupille_f', (0.0, 0.0, 0.0), 0.05)
     for s in (-1, 1):
-        E_ = piece(Y_, 'oeil%d' % (s > 0), (s * 0.036, 0, 0))
-        boule(E_, oeil, 0.018, (0, 0, 0), 32, (1.0, 0.5, 0.74))
-        boule(E_, pupille, 0.0115, (0, -0.0078, 0), 20, (0.30, 0.35, 1.0))
-        boule(E_, lum('reflet_oeil', (1.0, 0.95, 0.85), 2.5), 0.0026, (-0.006, -0.0102, 0.0048), 8)
-        tube(E_, noir, [(s * -0.022, -0.012, 0.004), (0, -0.014, 0.016), (s * 0.022, -0.010, 0.012)], [0.001, 0.0045, 0.001], 20, 8)
+        E_ = piece(Y_, 'oeil%d' % (s > 0), (s * 0.046, 0, 0))
+        G_ = pivot(E_, (0, 0, 0))
+        G_.scale = (1.55, 1.2, 1.55)
+        boule(G_, oeil, 0.018, (0, 0, 0), 32, (1.0, 0.5, 0.74))
+        boule(G_, pupille, 0.0115, (0, -0.0078, 0), 20, (0.30, 0.35, 1.0))
+        boule(G_, lum('reflet_oeil', (1.0, 0.95, 0.85), 2.5), 0.0026, (-0.006, -0.0102, 0.0048), 8)
+        tube(G_, noir, [(s * -0.022, -0.012, 0.004), (0, -0.014, 0.016), (s * 0.022, -0.010, 0.012)], [0.001, 0.0045, 0.001], 20, 8)
     lampe(R, (0, -0.06, zc + 0.004), 0.03, (1.0, 0.6, 0.1), 0.01)['piece'] = 'lueur_y'
     # les tambours
     peau = grenu('peau_tambour', (0.62, 0.47, 0.26), 0.55, 0.3, 140)
@@ -4130,11 +4132,11 @@ def coffre_jungle_action(R, n):
     p = parties(R)
     LX, LY, zc = 0.36, 0.22, 0.178
     ouv = lambda t: 0.08 * bosse(0.06, 0.20, t) + (lisse(0.24, 0.40, t) - lisse(0.80, 0.90, t))
-    anime(p['couvercle'], 'rotation_euler', lambda t: (-0.38 * ouv(t), 0, 0), n)
+    anime(p['couvercle'], 'rotation_euler', lambda t: (-0.58 * ouv(t), 0, 0), n)
     ouvert = lambda t: lisse(0.36, 0.44, t) - lisse(0.76, 0.82, t)
     clin = lambda t: max(bosse(0.52, 0.57, t), bosse(0.66, 0.71, t))
     regard = lambda t: 0.010 * (lisse(0.57, 0.60, t) - lisse(0.63, 0.66, t)) - 0.010 * (lisse(0.71, 0.73, t) - lisse(0.75, 0.77, t))
-    anime(p['yeux'], 'location', lambda t: (regard(t), -LY / 2 + 0.032, zc - 0.012 + 0.022 * ouvert(t)), n)
+    anime(p['yeux'], 'location', lambda t: (regard(t), -LY / 2 + 0.032, zc - 0.004 + 0.032 * ouvert(t)), n)
     for i in range(2):
         anime(p['oeil%d' % i], 'scale', lambda t: (1, 1, max(0.04, ouvert(t) * (1 - clin(t)))), n)
     anime(p['lueur_y'].data, 'energy', lambda t: 0.001 + 0.035 * ouvert(t), n)
@@ -4316,7 +4318,7 @@ def bocal_orage_action(R, n):
         at = M._n(nt, 'ShaderNodeAttribute', attribute_name='col')
         nt.links.new(at.outputs['Color'], b.inputs['Base Color'])
         nt.links.new(at.outputs['Color'], b.inputs['Emission Color'])
-        M._set(b, Roughness=0.10, Emission_Strength=0.09, Coat_Weight=0.3)
+        M._set(b, Roughness=0.22, Emission_Strength=0.10, Specular_IOR_Level=0.2)
         M._relief(nt, b, M._bruit(nt, M._coord(nt), 70, 4, 0.6), 0.4, 0.004)
     mer = p['mer']
 
@@ -4331,7 +4333,7 @@ def bocal_orage_action(R, n):
                 z = houle(x, y, t)
                 v.append((x, y, z))
                 ec = lisse(0.084, 0.100, z + 0.004 * math.sin(230 * x + 170 * y))
-                c = Vector((0.003, 0.028, 0.068)).lerp(Vector((0.015, 0.22, 0.28)), lisse(0.054, 0.088, z))
+                c = Vector((0.001, 0.008, 0.032)).lerp(Vector((0.004, 0.085, 0.135)), lisse(0.058, 0.090, z))
                 col.append(c.lerp(Vector((0.45, 0.62, 0.85)), ec))
         for j in range(nr):
             for i in range(na):
@@ -4563,21 +4565,21 @@ def cage_nuage(graine=27):
         a = TAU * k / 4 + math.pi / 4
         boule(R, lt, 0.016, (0.120 * math.cos(a), 0.120 * math.sin(a), -0.006), 16)
     Z1 = 0.305
-    for i in range(20):
-        a = TAU * (i + 0.5) / 20
+    for i in range(16):
+        a = TAU * (i + 0.5) / 16
         d = Vector((math.cos(a), math.sin(a), 0))
         pts = [d * RC + Vector((0, 0, z)) for z in (0.044, 0.12, 0.22, Z1)]
         pts += [d * RC * math.cos(q) + Vector((0, 0, Z1 + 0.100 * math.sin(q))) for q in
                 [math.pi / 2 * k / 8 for k in range(1, 9)]]
         tube(R, lt, pts, 0.0027, 48, 8)
-    for z, e in ((0.075, 0.0036), (Z1, 0.0050), (0.280, 0.0030)):
+    for z, e in ((0.075, 0.0036), (Z1, 0.0050), (0.288, 0.0028)):
         tube(R, lt, [(RC * math.cos(TAU * i / 32), RC * math.sin(TAU * i / 32), z) for i in range(33)], e, 128, 8)
-    for i in range(20):         # arceaux ouvragés sous la coupole
-        a, b = TAU * (i + 0.5) / 20, TAU * (i + 1.5) / 20
+    for i in range(16):         # arceaux ouvragés sous la coupole
+        a, b = TAU * (i + 0.5) / 16, TAU * (i + 1.5) / 16
         m_ = (a + b) / 2
-        tube(R, orr, [(RC * math.cos(a), RC * math.sin(a), 0.281), (RC * math.cos(m_), RC * math.sin(m_), 0.302),
-                      (RC * math.cos(b), RC * math.sin(b), 0.281)], 0.0017, 14, 6)
-        boule(R, orr, 0.0042, (RC * math.cos(m_), RC * math.sin(m_), 0.292), 8)
+        tube(R, orr, [(RC * math.cos(a), RC * math.sin(a), 0.289), (RC * math.cos(m_), RC * math.sin(m_), 0.303),
+                      (RC * math.cos(b), RC * math.sin(b), 0.289)], 0.0017, 14, 6)
+        boule(R, orr, 0.0042, (RC * math.cos(m_), RC * math.sin(m_), 0.297), 8)
     O._tour(R, vo, [(0.026, 0.398), (0.028, 0.408), (0.012, 0.416), (0.016, 0.426), (0.001, 0.434)], 40)
     O._anneau(R, orr, 0.022, 0.006, 0.006, (0, 0, 0.456), (math.pi / 2, 0, 0), 48)
     # la vasque
@@ -4594,7 +4596,7 @@ def cage_nuage(graine=27):
     for i in range(8):
         o = O._anneau(E, ronds, 0.016, 0.0009, 0.0009, (0, 0, 0.0865), seg=40)
         o['k'] = i
-    N_ = piece(R, 'nuage', (0, 0, 0.275))
+    N_ = piece(R, 'nuage', (0, 0, 0.232))
     o = boule(N_, volume('nuage', _nuage), 0.108, (0, 0, 0), 32, (1.0, 0.72, 0.68))
     o.data.transform(Matrix.Diagonal((1.0, 0.72, 0.68, 1.0)))
     o.scale = (1, 1, 1)
@@ -4615,7 +4617,7 @@ def cage_nuage(graine=27):
     F = piece(R, 'foudre')
     ecl = lum('eclair_c', (1.0, 0.80, 0.25), 5.0)
     for x0 in (-0.03, 0.035):
-        pts = [(x0, -0.03, 0.245), (x0 + 0.012, -0.034, 0.222), (x0 - 0.004, -0.036, 0.214), (x0 + 0.010, -0.038, 0.180)]
+        pts = [(x0, -0.03, 0.200), (x0 + 0.012, -0.034, 0.177), (x0 - 0.004, -0.036, 0.169), (x0 + 0.010, -0.038, 0.135)]
         for i, (a, b) in enumerate(zip(pts, pts[1:])):
             tube(F, ecl, [a, b], [0.0028 - 0.0008 * i, 0.002 - 0.0007 * i], 2, 5)
     lampe(R, (0, -0.06, 0.27), 0.2, (0.8, 0.85, 1.0), 0.03)['piece'] = 'flash_n'
@@ -4642,7 +4644,7 @@ def cage_nuage_action(R, n):
     gronde = lambda t: lisse(0.30, 0.40, t) - lisse(0.52, 0.60, t)
     flash = lambda t: max(math.exp(-((t - c) / 0.016) ** 2) for c in (0.43, 0.49))
     pluie = lambda t: 1 - (lisse(0.56, 0.66, t) - lisse(0.90, 0.99, t))
-    anime(p['nuage'], 'location', lambda t: (0.012 * math.sin(TAU * t), 0, 0.275 + 0.008 * math.sin(TAU * 2 * t)), n)
+    anime(p['nuage'], 'location', lambda t: (0.012 * math.sin(TAU * t), 0, 0.232 + 0.007 * math.sin(TAU * 2 * t)), n)
     anime(p['nuage'], 'scale', lambda t: (1 + 0.09 * gronde(t), 1 + 0.09 * gronde(t), 1 + 0.09 * gronde(t)
                                           + 0.03 * math.sin(TAU * 12 * t) * gronde(t)), n)
     anime_val(gain_de(bpy.data.materials['f_vol_nuage']), lambda t: 1 - 0.45 * gronde(t) + 2.0 * flash(t), n)
@@ -4650,7 +4652,7 @@ def cage_nuage_action(R, n):
     anime(p['flash_n'].data, 'energy', lambda t: 0.001 + 0.25 * flash(t), n)
     for o in p['pluie'].children:
         x, y, d = o['x'], o['y'], o['d']
-        anime(o, 'location', lambda t, x=x, y=y, d=d: (x, y, 0.250 - 0.160 * ((5 * t + d) % 1) ** 1.3), n)
+        anime(o, 'location', lambda t, x=x, y=y, d=d: (x, y, 0.205 - 0.115 * ((5 * t + d) % 1) ** 1.3), n)
         anime(o, 'scale', lambda t, d=d: [max(0.001, 0.68 * pluie(t) * (1 + 0.5 * gronde(t)))] * 3, n)
     for o in p['ronds'].children:
         k = o['k']
@@ -4665,13 +4667,13 @@ def cage_nuage_action(R, n):
         u = arc(t)
         fin = lisse(0.60, 0.76, t)
         for i, o in enumerate(bandes):
-            r0 = 0.104 - 0.0068 * i
+            r0 = 0.092 - 0.0062 * i
             v, f = [], []
             na = 48
             for k in range(na + 1):
                 a = math.pi - math.pi * fin * k / na
-                for r in (r0, r0 - 0.0062):
-                    v.append((r * math.cos(a), -0.055, 0.115 + r * math.sin(a)))
+                for r in (r0, r0 - 0.0056):
+                    v.append((r * math.cos(a), -0.055, 0.094 + r * math.sin(a)))
             for k in range(na):
                 q = k * 2
                 f.append((q, q + 1, q + 3, q + 2))
@@ -5033,7 +5035,7 @@ def lanterne_meduse_action(R, n):
         z = 0.228 + 0.016 * math.sin(TAU * 3 * t - 0.9) + 0.006 * math.sin(TAU * t)
         J = p['med_grande']
         J.location = (0.008 * math.sin(TAU * t) - 0.008 * ne(t), 0, z)
-        J.rotation_euler = (0.06 * math.sin(TAU * t), 0.20 * math.sin(TAU * t + 1.3), TAU * t / 5)
+        J.rotation_euler = (0.06 * math.sin(TAU * t), 0.20 * math.sin(TAU * t + 1.3), TAU * t)
         meduse('petite', t, 0.42, 2.0)
         s = max(0.001, ne(t))
         a = TAU * lisse(0.6, 0.95, t) - 2.4
@@ -5186,7 +5188,7 @@ def parapluie_neige(graine=30):
 
 def parapluie_neige_action(R, n):
     p = parties(R)
-    anime(p['toile'], 'rotation_euler', lambda t: (0.03 * math.sin(TAU * t), -0.05 + 0.03 * math.cos(TAU * t), TAU / 8 * 2 * t), n)
+    anime(p['toile'], 'rotation_euler', lambda t: (0.03 * math.sin(TAU * t), -0.05 + 0.03 * math.cos(TAU * t), TAU * t), n)
     for o in p['flocons'].children:
         x, y, d, s = o['x'], o['y'], o['d'], o['s']
 
@@ -5527,7 +5529,7 @@ FICHES.update({
                0.52, 0, 24, 36, 11, expo=-0.2),
     'lampe-huile': _f('lampe_huile', "La lampe à huile vacille… quelque chose s'y réveille.", 'lampe', 'boucle',
                       'flamme qui souffle, cri d\'oiseau lointain', 'oiseau de feu et braises', 'la table de magie',
-                      0.56, 0, 10, 36, 11, expo=-0.3),
+                      0.56, 0, 10, 36, 11, expo=-0.3, marge=1.04),
     'coffre-jungle': _f('coffre_jungle', 'Une boîte de jungle sculptée, avec ses tambours. Quelqu\'un y habite.',
                         'insolite', 'boucle', 'deux tambours, un feulement doux', 'yeux dans les feuilles, lucioles',
                         'le mur de tiroirs', 0.48, 16, 20, 36, 10, expo=-0.1),

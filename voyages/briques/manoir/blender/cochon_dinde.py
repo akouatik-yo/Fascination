@@ -146,7 +146,7 @@ def m_peau():
     nr = n.relief(rides, .45, .0030)
     nr = n.relief(n.borne(craq, 0, .12), .28, .0008, nr)
     nr = n.relief(pores, .55, .0009, nr)
-    nr = n.relief(n.math('MULTIPLY', n.voro(o, 230), hum), .9, .0035, nr)
+    nr = n.relief(n.math('MULTIPLY', n.voro(o, 230), hum), .42, .0030, nr)
     rug = n.borne(n.bruit(o, 60, 3), .3, .7, .40, .56)
     n.pose(Base_Color=col, Normal=nr, Roughness=n.math('SUBTRACT', rug, n.math('MULTIPLY', hum, .24)),
            Subsurface_Weight=.34, Subsurface_Scale=.0075, Subsurface_Radius=(1., .30, .18), IOR=1.42,
@@ -200,7 +200,7 @@ def _irise(n, zone, graine):
     n.l(g.outputs['Normal'], d.inputs[1])
     f = n.math('ABSOLUTE', d.outputs['Value'])
     f = n.math('ADD', n.math('MULTIPLY', f, .44), n.math('ADD', n.math('MULTIPLY', graine, .16), n.math('MULTIPLY', zone, .42)))
-    return n.rampe(f, ((.06, (.16, .030, .060)), (.20, (.34, .070, .022)), (.38, (.50, .150, .030)), (.56, (.46, .215, .040)), (.70, (.22, .24, .045)),
+    return n.rampe(f, ((.06, (.16, .030, .060)), (.20, (.34, .070, .022)), (.38, (.44, .120, .027)), (.56, (.37, .140, .030)), (.70, (.165, .175, .042)),
                        (.83, (.040, .25, .085)), (1.0, (.020, .17, .18))))
 
 
@@ -243,11 +243,11 @@ def m_plume(sorte):
         n.l(n.math('MULTIPLY', uv.outputs[0], 3.), v.inputs[0])
         n.l(n.math('MULTIPLY', y, 9.), v.inputs[1])
         n.l(n.math('MULTIPLY', al, 40.), v.inputs[2])
-        o = n.math('ADD', n.math('MULTIPLY', y, 62.), n.math('ADD', n.math('MULTIPLY', x, -2.8), n.math('MULTIPLY', n.bruit(v.outputs[0], 1.4, 2), 5.)))
+        o = n.math('ADD', n.math('MULTIPLY', y, 44.), n.math('ADD', n.math('MULTIPLY', x, -2.8), n.math('MULTIPLY', n.bruit(v.outputs[0], 1.4, 2), 5.)))
         b = n.borne(n.math('SINE', o), -.15, .35)
-        col = n.mix(b, (.045, .027, .018), n.mix(x, (.36, .19, .095), (.60, .40, .24)))
+        col = n.mix(b, (.045, .027, .018), n.mix(x, (.27, .130, .060), (.44, .265, .145)))
         col = n.mix(.18, col, ir)
-        col = n.mix(n.borne(yb, .955, .985), col, (.82, .64, .46))
+        col = n.mix(n.borne(yb, .955, .985), col, (.60, .42, .27))
         metal, rug, tl, quill = .05, .52, .16, (.42, .26, .15)
     else:
         v = n.n('CombineXYZ')
@@ -255,9 +255,9 @@ def m_plume(sorte):
         n.l(n.math('MULTIPLY', y, 95. if sorte == 'rectrice' else 70.), v.inputs[1])
         n.l(n.math('MULTIPLY', al, 60.), v.inputs[2])
         ond = n.math('ADD', n.math('MULTIPLY', y, 150. if sorte == 'rectrice' else 105.), n.math('ADD', n.math('MULTIPLY', n.bruit(v.outputs[0], .45, 3, .6, .4), 9.), n.math('MULTIPLY', x, -2.)))
-        verm = n.borne(n.math('SINE', ond), -.35, .35)
+        verm = n.borne(n.math('SINE', ond), -.15, .50)
         larges = n.borne(n.math('SINE', n.math('ADD', n.math('MULTIPLY', y, 46. if sorte == 'rectrice' else 34.), n.math('MULTIPLY', x, -1.2))), -.5, .6)
-        rouille = n.mix(x, (.36, .100, .028), (.46, .155, .048))
+        rouille = n.mix(x, (.235, .066, .022), (.33, .112, .042))
         f = n.math('MULTIPLY', verm, n.borne(larges, 0, 1, .45, 1.0))
         col = n.mix(f, (.040, .019, .011), rouille)
         col = n.mix(n.borne(y, .10, .40, .75, 0), col, (.030, .017, .012))
@@ -551,15 +551,21 @@ class Bete:
 AZ_PLAQUE = 36
 
 
-def vitrine(B, rayon=.660, haut=1.190, plinthe=.165):
-    avance = .055                                   # il se tient un peu en avant : sa roue a besoin de place
+def vitrine(B, rayon=.650, haut=1.085, plinthe=.165):
+    avance = .050                                   # il se tient un peu en avant : sa roue a besoin de place
     """Socle d'acajou, cloche, plaque gravée ; la buée est un contrôle du cochon-dinde."""
     import merveilles_outils as O
     par = bpy.data.objects.new('vitrine', None)
     bpy.context.scene.collection.objects.link(par)
     par.parent = B.R
     par.location = (0, avance, 0)
-    boi, lai = O.bois('acajou'), O.laiton()
+    lai = O.laiton()
+    b = N('acajou')                                  # acajou verni au tampon, sombre et rouge
+    v = b.vec(b.obj(), (2.2, 15, 15))
+    f = b.bruit(v, 2.0, 7, .62, 1.1)
+    b.pose(Base_Color=b.rampe(f, ((.32, (.020, .0045, .0025)), (.50, (.070, .0145, .0060)), (.70, (.150, .038, .0135)))),
+           Roughness=.36, Coat_Weight=.65, Coat_Roughness=.07, Normal=b.relief(f, .10, .002))
+    boi = b.m
     r = rayon
     O.tour(par, boi, [(r + .075, -plinthe), (r + .078, -plinthe + .012), (r + .078, -plinthe + .040), (r + .066, -plinthe + .050), (r + .070, -plinthe + .058),
                       (r + .058, -plinthe + .072), (r + .040, -plinthe + .092), (r + .030, -plinthe + .115), (r + .030, -.040), (r + .044, -.031), (r + .046, -.020),
@@ -575,12 +581,12 @@ def vitrine(B, rayon=.660, haut=1.190, plinthe=.165):
     o = n.obj()
     d = n.n('VectorMath', operation='DISTANCE')
     n.l(o, d.inputs[0])
-    d.inputs[1].default_value = (.02, -r + .02, .700)
+    d.inputs[1].default_value = (-.06, -r + .03, .690)
     val = n.n('Value')
     B.buee = val.outputs[0]
     val.outputs[0].default_value = 0
-    tache = n.math('SUBTRACT', n.math('MULTIPLY', val.outputs[0], 1.25), n.math('ADD', n.math('MULTIPLY', d.outputs['Value'], 3.0), n.math('MULTIPLY', n.bruit(o, 7, 4), .55)))
-    f = n.borne(tache, -.25, .45, 0, .62)
+    tache = n.math('SUBTRACT', n.math('MULTIPLY', val.outputs[0], 1.25), n.math('ADD', n.math('MULTIPLY', d.outputs['Value'], 4.3), n.math('MULTIPLY', n.bruit(o, 7, 4), .55)))
+    f = n.borne(tache, .0, .75, 0, .42)
     f = n.math('MULTIPLY', f, n.borne(n.voro(o, 150), .0, .5, 1, .78))
     tr, mx = n.n('BsdfTransparent'), n.n('MixShader')
     n.pose(Base_Color=(.80, .84, .88), Roughness=.9, Subsurface_Weight=0.)
@@ -600,8 +606,8 @@ def vitrine(B, rayon=.660, haut=1.190, plinthe=.165):
     e = bpy.data.objects.new('plaque', None)
     bpy.context.scene.collection.objects.link(e)
     e.parent = par
-    e.rotation_euler = (math.radians(-7), 0, a)
-    e.location = (math.sin(a) * (r + .046), -math.cos(a) * (r + .046), -.079)
+    e.rotation_euler = (math.radians(-9), 0, a)
+    e.location = (math.sin(a) * (r + .070), -math.cos(a) * (r + .070), -.084)
     O.boite(e, lai, (.300, .010, .062), (0, 0, 0), .003)
     for x in (-.136, .136):
         O.boule(e, O.vieux(), .0042, (x, -.006, 0), (1, .6, 1))
@@ -615,6 +621,9 @@ def vitrine(B, rayon=.660, haut=1.190, plinthe=.165):
         x.location = (0, -.0056, z)
         x.rotation_euler = (math.pi / 2, 0, 0)
         cu.materials.append(grave)
+    for o, (t, _) in zip(B.plumes, B.pl.liste):       # pas de roue fantôme dans la voûte du verre
+        if t in ('rectrice', 'suscaudale', 'croupion'):
+            o.visible_glossy = False
     return plinthe
 
 
@@ -776,9 +785,10 @@ VUES = {  # azimut (vers sa gauche), hauteur, cible, largeur cadrée, focale
     'tete': (33, 2, (.0, -.315, .640), .50, 100),
     'profil': (90, 4, (0, -.02, .490), 1.24, 85),
     'face': (0, 4, (0, 0, .490), 1.24, 85),
+    'marche': (58, 7, (0, .03, .455), 1.30, 85),
     'dos': (205, 14, (0, 0, .490), 1.24, 85),
     'flanc': (70, 14, (.10, .02, .460), .52, 100),
-    'cloche': (36, 7, (0, .055, .510), 1.68, 85),
+    'cloche': (36, 6, (0, .050, .455), 1.62, 85),
 }
 
 
@@ -798,7 +808,7 @@ def scene(px, spp):
     return s
 
 
-def studio(s, R=.62, sol=0., env=1., cle=1., contre=1.):
+def studio(s, R=.62, sol=0., env=1., cle=1.05, contre=.68):
     so = S._sol(s, Vector((0, 0, .45)), sol, R) if sol is not None else None
     S._monde(s, env)
     S._lampes(s, Vector((0, 0, .47)), R, dict(cle=cle, contre=contre), so)
@@ -877,10 +887,9 @@ def main(argv):
             rendre(s, g)
         mosaique(fs, os.path.join(ou, nom + opt['action'] + '.jpg'), int(opt.get('col') or 4))
         return
-    c = dict(EMPAILLE) if 'empaille' in opt else {}
-    c.update(eval('dict(' + opt.get('ctrl', '') + ')'))
-    B.appliquer(**c)
+    c = eval('dict(' + opt.get('ctrl', '') + ')')
     for v in vues:
+        B.appliquer(**dict(K.REPOS, **dict(EMPAILLE if v == 'cloche' or 'empaille' in opt else {}, **c)))
         if cloche:                                    # la vitrine ne sert qu'à la vue « cloche »
             for o in bpy.data.objects['vitrine'].children_recursive:
                 o.hide_render = v != 'cloche'

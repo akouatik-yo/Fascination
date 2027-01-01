@@ -67,7 +67,7 @@ def graines(s, sc, vue, l, n, e):
 def devant(s, sc, vue, l):
     """Ce qui passe devant le sablier : couverture pure (émissions), trois paires d'images ; finir.py --devant les divise. Demande de l'atelier J."""
     d = f'{T}/exr'; h = round(l * 2294 / 4096); cycles(s, l, h, int(opt.get('e', 16))); s.cycles.use_adaptive_sampling = False; s.cycles.max_bounces = 0; hall.camera(vue, True); P = math.pi
-    import matieres as m; noir = m.lueur('noir', (0, 0, 0), 0.); blanc = m.lueur('blanc', (1, 1, 1), 1.); n = m.N('clair_'); n.t.links.new(n('BsdfTransparent'), n.sortie.inputs[0]); decor = []
+    import matieres as m; k = m.N('noir'); k.t.links.new(k('Emission', Color=(0, 0, 0), Strength=0.), k.sortie.inputs[0]); noir = k.m; blanc = m.lueur('blanc', (1, 1, 1), 1.); n = m.N('clair_'); n.t.links.new(n('BsdfTransparent'), n.sortie.inputs[0]); decor = []
     for o in list(s.objects):
         if o.type == 'LIGHT': bpy.data.objects.remove(o)
         elif o.type == 'MESH':

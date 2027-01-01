@@ -343,7 +343,7 @@ class Hall:
                 p = o + A((q - g, 0), (0, q - g), (-q + g, 0), (0, -q + g))
                 for n, d in (((1, 0), 5), ((-1, 0), 5), ((0, 1), -APO - .052), ((0, -1), 18)):
                     if p is not None: p = coupe(p, n, d)
-                if p is not None: dz = f.r.normal(0, .0025) + .008 * math.sin(o[0] + .7 * o[1]); f.dalle('clair' if (i + j) % 2 else 'sombre', Repere(A(0, 0, dz), A(1, 0, 0), A(0, 1, 0), up), p, 0., -.03, .0065)
+                if p is not None: dz = .012 * math.sin(.9 * o[0] + .5 * o[1]) + .012 * math.sin(.8 * o[1] - 1.1 * o[0] + 1) + f.r.normal(0, .0016); f.dalle('clair' if (i + j) % 2 else 'sombre', Repere(A(0, 0, dz), A(1, 0, 0), A(0, 1, 0), up), p, 0., -.03, .0065)
         # plinthe
         for k in range(8):
             a = [t for t in s.trous.get(k, []) if t[:, 1].min() < .2]; x = sorted([(t[t[:, 1] < .5][:, 0].min() - .25, t[t[:, 1] < .5][:, 0].max() + .25) for t in a]) + [(DEMI, DEMI)]; u = -DEMI
@@ -352,7 +352,7 @@ class Hall:
                 u = max(u, q_)
     def tapis(s):
         """Tapis rond sous le fauteuil : anneaux tissés, un peu ondulé, frange."""
-        f = s.f; c = A(-4.3, -3.35, .012); nr, na = (22, 72) if not s.lod else (2, 24); r = np.linspace(0, 1.72, nr); a = np.arange(na) * 2 * PI / na; Rr, Aa = np.meshgrid(r, a, indexing='ij'); z = .006 + .010 * np.sin(Aa * 5 + Rr * 3) * (Rr / 1.7) ** 3
+        f = s.f; c = A(-4.3, -3.35, .034); nr, na = (22, 72) if not s.lod else (2, 24); r = np.linspace(0, 1.72, nr); a = np.arange(na) * 2 * PI / na; Rr, Aa = np.meshgrid(r, a, indexing='ij'); z = .006 + .010 * np.sin(Aa * 5 + Rr * 3) * (Rr / 1.7) ** 3 * .6
         V = np.stack([Rr * np.cos(Aa) * 1.12, Rr * np.sin(Aa), z], -1).reshape(-1, 3) + c; i, j = np.meshgrid(np.arange(nr - 1), np.arange(na), indexing='ij'); j2 = (j + 1) % na
         f.ajoute('tapis', V, np.stack([i * na + j, i * na + j2, (i + 1) * na + j2, (i + 1) * na + j], -1).reshape(-1, 4), None, np.stack([Rr, Aa, 0 * Rr], -1).reshape(-1, 3)); f.m['tapis']['loc'][-1] = np.stack([Rr, Aa, 0 * Rr], -1).reshape(-1, 3)
         if not s.lod:
@@ -434,7 +434,7 @@ class Hall:
         s.au_mur('applique', 1, -2.02, 1.85); s.au_mur('applique', 1, -.08, 1.85)
         # N : fenêtres, pieuvre, dressoir
         s.fenetre(0, -2.45, 1.0, .95, 2.35, .4); s.fenetre(0, 2.45, 1.0, .95, 2.35, .4); s.au_mur('cadre', 0, 0, 2.5, sujet='pieuvre', largeur=1.1, hauteur=1.4); s.contre('commode', 0, -.5, taille='moyenne', graine=8); s.contre('commode', 0, .55, taille='moyenne', graine=9); s.pose('bateau', w(0)(.5, 1.36, -.42), 0, grand=1.3)
-        s.au_mur('applique', 0, -1.35, 1.9); s.au_mur('applique', 0, 1.35, 1.9)
+        s.au_mur('applique', 0, 1.35, 1.9)
         # E, SE, SO, O, S
         s.fenetre(2, -2.3, 1.0, .95, 2.35); s.niche(2, 2.5, .9, 1.0, 1.75); s.pose('ammonite', w(2)(2.5, .93, .2), 90, grand=1.6); s.au_mur('cadre', 2, .5, 2.4, sujet='heron', largeur=1.2, hauteur=1.6); s.contre('commode', 2, .5, taille='moyenne', graine=10); s.pose('bougie', w(2)(.25, 1.36, -.4), 90); s.au_mur('applique', 2, -1.1, 1.9)
         s.au_mur('cadre', 3, -2.5, 2.4, sujet='ours', largeur=1.3, hauteur=1.6); s.contre('commode', 3, -2.5, taille='petite', graine=11); s.niche(3, 2., .9, 1., 1.75); s.pose('bougie', w(3)(1.8, .93, .2), 135); s.au_mur('applique', 3, .2, 1.9); s.pose('longuevue', w(3)(-2.5, .88, -.42), 140, grand=1.2)
@@ -445,10 +445,11 @@ class Hall:
         w = s.COTES['ouest']; s.pose('cadre', w(1.9, 2.3, -.06), -90, sujet='chat', largeur=1.1, hauteur=1.45); s.pose('applique', w(.6, 1.95, -.06), -90); s.pose('commode', w(1.9, 0, -.42), -90, taille='petite', graine=23); s.pose('plante', w(1.9, .9, -.4), -90, grand=1.2)
         w = s.COTES['est']; s.pose('cadre', w(-1.9, 2.3, -.06), 90, sujet='blaireau', largeur=1.1, hauteur=1.45); s.pose('applique', w(-.6, 1.95, -.06), 90); s.pose('commode', w(-1.9, 0, -.42), 90, taille='petite', graine=24); s.pose('horloge', w(-1.9, .88, -.4), 90, grand=1.2)
         # premiers plans de la vue d'entrée
-        s.pose('fauteuil', (-4.75, -3.7, .012), 128 - 180, grand=1.1); s.pose('gueridon', (-3.75, -2.75, .012), 20, rayon=.52); s.pose('livres', (-3.85, -2.8, .757), 30, grand=1.15); s.pose('bougie', (-3.55, -2.65, .757), 0, hauteur=.16)
+        s.pose('fauteuil', (-4.75, -3.7, .040), 128 - 180, grand=1.1); s.pose('gueridon', (-3.75, -2.75, .040), 20, rayon=.52); s.pose('livres', (-3.85, -2.8, .78), 30, grand=1.15); s.pose('bougie', (-3.55, -2.65, .78), 0, hauteur=.16)
         s.pose('commode', (-5.35, -5.55, 0), 250, taille='grande', graine=17); s.pose('armillaire', (-5.35, -5.55, 1.90), 200, grand=1.9); s.pose('corail', (-5.1, -5.95, 1.90), 200, grand=1.2); s.pose('commode', (-4.35, -6.15, 0), 238, taille='petite', graine=18); s.pose('lampe', (-4.35, -6.15, .88), 200, grand=1.3)
-        s.pose('livres', (-3.35, -4.35, .012), 60, grand=1.3, n=6, graine=31); s.pose('longuevue', (-6.15, -1.1, 0), 105, grand=2.2)
+        s.pose('livres', (-3.35, -4.35, .040), 60, grand=1.3, n=6, graine=31); s.pose('longuevue', (-6.15, -1.1, 0), 105, grand=2.2)
         s.pose('commode', (5.55, -3.55, 0), 72, taille='moyenne', graine=15, grand=1.18); s.pose('ammonite', (5.55, -3.55, 1.60), 20, grand=1.7); s.pose('commode', (4.85, -4.95, 0), 98, taille='petite', graine=16, grand=1.05); s.pose('bateau', (4.85, -4.95, .92), 20, grand=1.7)
+        s.pose('horloge_parquet', face(0)(-1.42, 0, -.36), 0); s.pose('lutrin', (6.5, -1.3, 0), 60)
         s.pose('globe', (3.75, -5.9, 0), 20, grand=2.7); s.pose('commode', (5.35, -6.25, 0), 118, taille='grande', graine=19); s.pose('cloche', (5.35, -6.25, 1.90), 160, grand=1.35); s.pose('livres', (5.15, -5.75, 1.90), 140, graine=32); s.pose('plante', (5.6, -6.75, 1.95), 160, grand=1.5, retombee=1.1)
         # suspendus
         c, d = A(-4.55, -2.55, 9.72), A(1, 0, 0); s.pose('crocodile', c - (0, 0, .1), 0, longueur=4.0, corde=2.75)
@@ -486,9 +487,12 @@ PORTRAITS = os.environ.get('MANOIR_PORTRAITS', '')     # dossier des portraits (
 def poser(h, lod=0):
     """Pose les objets de la bibliothèque (objets.py) ; les semblables partagent leurs maillages."""
     import bpy, objets as O
-    cache = {}; vus = {}
+    cache = {}; vus = {}; import mobilier as MB
+    HAUT_C = dict(petite=.86, moyenne=1.32, grande=1.86); MURAUX = ('cadre', 'applique', 'lustre', 'crocodile')
+    DESSUS = np.array([(*p[:2], p[2] + (HAUT_C[k['taille']] if nom == 'commode' else .74) * k.get('grand', 1.)) for nom, p, az, t, k in h.objets if nom in ('commode', 'gueridon')])
     for nom, p, az, tordu, k in h.objets:
-        k = dict(k); grand = k.pop('grand', 1.)
+        k = dict(k); grand = k.pop('grand', 1.); p = p.copy(); ecart = np.hypot(*(DESSUS[:, :2] - p[:2]).T) if len(DESSUS) else np.array([])
+        if nom not in MURAUX and p[2] > .5 and len(ecart) and ecart.min() < .62 and abs(DESSUS[ecart.argmin(), 2] - p[2]) < .30: p[2] = DESSUS[ecart.argmin(), 2]   # posé exactement sur le meuble
         if 'sujet' in k:
             im = os.path.join(PORTRAITS, k.pop('sujet') + '.png'); k['image'] = im if os.path.exists(im) else None
         vus[nom] = vus.get(nom, 0) + 1
@@ -496,7 +500,7 @@ def poser(h, lod=0):
         cle = (nom, tuple(sorted((a, str(b)) for a, b in k.items()))); q = gauchir(p) if tordu else p; rz = -math.radians(az)
         try:
             if cle in cache: r = O.copier(cache[cle], tuple(q), rz, grand)
-            else: r = getattr(O, nom)(**k); cache[cle] = r; r.location = q; r.rotation_euler = (0, 0, rz); r.scale = (grand,) * 3
+            else: r = getattr(O if hasattr(O, nom) else MB, nom)(**k); cache[cle] = r; r.location = q; r.rotation_euler = (0, 0, rz); r.scale = (grand,) * 3
         except Exception as e: print('objet', nom, e); continue
         r['bibelot'] = nom
     bpy.context.view_layer.update()

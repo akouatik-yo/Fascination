@@ -97,7 +97,13 @@ def force_de(mat):
 
 
 def grenu(nom, couleur, rugo=0.6, relief=0.4, ech=120.0, **k):
-    return M.uni('f_' + nom, couleur, rugo, 0.0, relief, ech, **k)
+    return M.uni('f_' + nom, couleur, rugo, k.pop('Metallic', 0.0), relief, ech, **k)
+
+
+def velours_profond(nom='rouge'):
+    c = {'rouge': (0.16, 0.004, 0.012), 'vert': (0.004, 0.06, 0.04)}[nom]
+    return grenu('vel_' + nom, c, 0.9, 0.5, 260, Sheen_Weight=0.35, Specular_IOR_Level=0.05,
+                 Sheen_Tint=(0.8, 0.08, 0.1, 1) if nom == 'rouge' else (0.1, 0.6, 0.4, 1))
 
 
 def or_():
@@ -236,10 +242,10 @@ def soulier(graine=1):
     cuir = grenu('cuir', (0.20, 0.048, 0.016), 0.33, 0.25, 160, Coat_Weight=0.4, Coat_Roughness=0.2)
     cuir2 = grenu('cuir_sombre', (0.055, 0.016, 0.008), 0.45, 0.3, 160)
     # coussin capitonné en potiron, cerclé de laiton sur trois pieds
-    O._tour(R, M.velours('rouge'), [(0.006, 0.052), (0.05, 0.074), (0.105, 0.078), (0.142, 0.062), (0.153, 0.042),
+    O._tour(R, velours_profond('rouge'), [(0.006, 0.052), (0.05, 0.074), (0.105, 0.078), (0.142, 0.062), (0.153, 0.042),
                                     (0.14, 0.03), (0.001, 0.03)], 96, fond=False,
             module=lambda t, i: 1 + 0.07 * (abs(math.sin(t * 6)) ** 0.35 - 0.8))
-    boule(R, M.velours('rouge'), 0.013, (0, 0, 0.058), 20, (1, 1, 0.6))
+    boule(R, velours_profond('rouge'), 0.013, (0, 0, 0.058), 20, (1, 1, 0.6))
     O._anneau(R, laiton(), 0.15, 0.028, 0.012, (0, 0, 0.026), seg=72)
     for i in range(24):
         a = TAU * i / 24
@@ -521,7 +527,7 @@ def boite_musique(graine=3):
         boule(R, or_(), 0.009 if i == 2 else 0.006,
               ((i - 2) * 0.022, -ly / 2 - 0.006, z0 + h / 2), 12, (1, 0.4, 1.4 if i == 2 else 1))
     # intérieur : miroir à l'arrière, cylindre à picots à l'avant
-    O._boite(R, M.velours('rouge'), (lx - 0.045, ly - 0.045, 0.008), (0, 0, haut - 0.048), 0.002)
+    O._boite(R, velours_profond('rouge'), (lx - 0.045, ly - 0.045, 0.008), (0, 0, haut - 0.048), 0.002)
     O._tour(R, pbr('miroir', (0.75, 0.80, 0.85), 0.02, 1.0), [(0.001, 0), (0.074, 0), (0.074, 0.004), (0.001, 0.004)],
             48, (-0.02, 0.018, haut - 0.012))
     O._anneau(R, laiton(), 0.076, 0.012, 0.007, (-0.02, 0.018, haut - 0.01), seg=56)
@@ -543,7 +549,7 @@ def boite_musique(graine=3):
     # couvercle ouvert
     V = piece(R, 'couvercle', (0, ly / 2, haut + 0.006))
     O._boite(V, bois, (lx + 0.012, ly + 0.008, 0.022), (0, -ly / 2, 0.011), 0.008)
-    O._boite(V, M.velours('rouge'), (lx - 0.05, ly - 0.05, 0.006), (0, -ly / 2, -0.002), 0.002)
+    O._boite(V, velours_profond('rouge'), (lx - 0.05, ly - 0.05, 0.006), (0, -ly / 2, -0.002), 0.002)
     for x in (-1, 1):
         tube(V, laiton(), [(x * 0.122, -0.022, -0.006), (x * 0.122, -ly + 0.022, -0.006)], 0.004, 2, 8)
     for y in (-0.022, -ly + 0.022):
@@ -636,7 +642,7 @@ def boule_cristal(graine=4):
     mat = _fumee('lueur_turquoise', (0.02, 0.75, 0.62), 12.0)
     boule(F, mat, r * 0.92, (0, 0, 0), 48)
     S = piece(R, 'spirale', c)
-    fils = [lum('fil_t', (0.04, 1.0, 0.78), 3.0), lum('fil_c', (0.55, 1.0, 0.95), 5.0), lum('fil_b', (0.03, 0.45, 0.9), 3.0)]
+    fils = [lum('fil_t', (0.01, 0.85, 0.60), 1.1), lum('fil_c', (0.30, 1.0, 0.90), 1.8), lum('fil_b', (0.01, 0.30, 0.75), 1.4)]
     for i in range(30):
         a0 = TAU * (i % 5) / 5 + g.uniform(-0.35, 0.35)
         dz, e = g.uniform(-0.022, 0.022), g.uniform(0.8, 1.15)
@@ -646,9 +652,9 @@ def boule_cristal(graine=4):
             rr = (0.008 + 0.088 * u ** 0.85) * e
             a = a0 + 3.4 * u
             pts.append((rr * math.cos(a), dz * u + 0.012 * math.sin(a * 2 + i), rr * math.sin(a)))
-        ep = g.uniform(0.0007, 0.0022)
+        ep = g.uniform(0.0004, 0.0018)
         tube(S, fils[i % 3], pts, [ep * 0.4, ep, ep * 0.1], 40, 5)
-    boule(S, lum('coeur_t', (0.6, 1.0, 0.92), 7), 0.011, (0, 0, 0), 16)
+    boule(S, lum('coeur_t', (0.5, 1.0, 0.9), 4), 0.008, (0, 0, 0), 16)
     E = piece(R, 'paillettes', c)
     for i in range(90):
         d = Vector((g.gauss(0, 1), g.gauss(0, 1), g.gauss(0, 1))).normalized() * g.random() ** 0.5 * r * 0.82
@@ -884,7 +890,7 @@ def singe(graine=6):
     R = O._racine('singe')
     poil = grenu('peluche', (0.17, 0.062, 0.020), 0.75, 0.6, 300, Sheen_Weight=0.8, Sheen_Tint=(1.0, 0.6, 0.3, 1))
     peau = grenu('museau', (0.72, 0.42, 0.20), 0.6, 0.25, 220, Sheen_Weight=0.5)
-    rouge = M.velours('rouge')
+    rouge = velours_profond('rouge')
     noir = pbr('oeil_singe', (0.006, 0.003, 0.002), 0.04, Coat_Weight=1.0)
     # tambour
     O._tour(R, pbr('fut', (0.78, 0.62, 0.38), 0.3, Coat_Weight=0.6), [(0.001, 0.008), (0.138, 0.008), (0.138, 0.082),
@@ -895,7 +901,7 @@ def singe(graine=6):
         a, b = TAU * i / 12, TAU * (i + 0.5) / 12
         v = [(0.1392 * math.cos(a + (TAU / 12) * k / 6), 0.1392 * math.sin(a + (TAU / 12) * k / 6), 0.018) for k in range(7)]
         v += [(0.1392 * math.cos(b), 0.1392 * math.sin(b), 0.076)]
-        O._maille('fanions', v, [(k, k + 1, 7) for k in range(6)], M.velours('rouge'), R, recalc=False)
+        O._maille('fanions', v, [(k, k + 1, 7) for k in range(6)], velours_profond('rouge'), R, recalc=False)
         for c in (a, TAU * (i + 1) / 12):
             tube(R, or_(), [(0.141 * math.cos(c), 0.141 * math.sin(c), 0.076),
                  (0.142 * math.cos(b), 0.142 * math.sin(b), 0.018)], 0.0022, 2, 6)
@@ -1219,12 +1225,12 @@ def maison(graine=7):
         nt.nodes.remove(b)
         vol = M._n(nt, 'ShaderNodeVolumePrincipled')
         vol.inputs['Color'].default_value = (0.8, 0.82, 0.9, 1)
-        vol.inputs['Density'].default_value = 22
+        vol.inputs['Density'].default_value = 9
         vol.inputs['Emission Color'].default_value = (0.5, 0.55, 0.7, 1)
         vol.inputs['Emission Strength'].default_value = 0.5
         nt.links.new(vol.outputs[0], nt.nodes['Material Output'].inputs['Volume'])
-    for i in range(6):
-        o = boule(R, fm, 0.018, (0, 0, 0), 12)
+    for i in range(16):
+        o = boule(R, fm, 0.014, (0, 0, 0), 12, (1.2, 1, 0.9))
         o['piece'] = 'fumee%d' % i
     # le chat qui n'est pas là
     C = piece(R, 'chat', (px + 0.004, -0.076, z0 + 0.012))
@@ -1251,13 +1257,14 @@ def maison_action(R, n):
     anime(p['chat'], 'location', lambda t: (-0.044, -0.052 - 0.043 * sort(t), 0.057), n)
     anime(p['chat'], 'scale', lambda t: [max(0.001, lisse(0.47, 0.54, t) - lisse(0.80, 0.86, t)) * 1.15] * 3, n)
     anime(p['chat'], 'rotation_euler', lambda t: (0, 0, 0.5 * math.sin(TAU * 3 * t) * sort(t)), n)
-    for i in range(6):
+    for i in range(16):
         def pos(t, i=i):
-            u = (t * 2 + i / 6) % 1
-            return (0.055 + 0.07 * u * u + 0.012 * math.sin(u * 9), 0.03, 0.385 + 0.15 * u)
+            u = (t * 2 + i / 16) % 1
+            return (0.055 + 0.07 * u * u + 0.014 * math.sin(u * 11 + i * 2.4), 0.03 + 0.008 * math.cos(i * 1.7),
+                    0.375 + 0.15 * u)
         anime(p['fumee%d' % i], 'location', pos, n)
-        anime(p['fumee%d' % i], 'scale', lambda t, i=i: [max(0.05, math.sin(math.pi * ((t * 2 + i / 6) % 1)) ** 0.5)
-                                                         * (0.45 + 1.0 * ((t * 2 + i / 6) % 1))] * 3, n)
+        anime(p['fumee%d' % i], 'scale', lambda t, i=i: [max(0.05, math.sin(math.pi * ((t * 2 + i / 16) % 1)) ** 0.5)
+                                                         * (0.4 + 0.95 * ((t * 2 + i / 16) % 1))] * 3, n)
     anime_val(p['lanterne'].data, lambda t: 0.12 * (1 + 0.25 * math.sin(TAU * 7 * t) + 0.15 * math.sin(TAU * 13 * t)),
               n, 'energy')
     anime_val(p['seuil'].data, lambda t: 0.003 + 0.14 * ouv(t), n, 'energy')
@@ -1746,9 +1753,9 @@ def globe(graine=13):
             v.append(d * rr)
             if terre:
                 k = min(1, (h - 0.12) * 1.5)
-                col.append(Vector((1.0, 0.70, 0.22)).lerp(Vector((0.50, 0.27, 0.07)), k))
+                col.append(Vector((1.0, 0.76, 0.30)).lerp(Vector((0.62, 0.36, 0.09)), k))
             else:
-                col.append(Vector((0.24, 0.11, 0.022)) * (1.9 if h > 0.06 else 1.0))
+                col.append(Vector((0.10, 0.062, 0.022)) * (2.4 if h > 0.06 else 1.0))
     for i in range(nlat):
         for j in range(nlon):
             a, b = i * nlon + j, i * nlon + (j + 1) % nlon
@@ -1757,7 +1764,7 @@ def globe(graine=13):
     if nt is not None:
         at = M._n(nt, 'ShaderNodeAttribute', attribute_name='col')
         nt.links.new(at.outputs['Color'], b.inputs['Base Color'])
-        M._set(b, Metallic=1.0, Roughness=0.3, Coat_Weight=0.3)
+        M._set(b, Metallic=1.0, Roughness=0.46)
         M._relief(nt, b, M._bruit(nt, M._coord(nt), 130, 3), 0.25, 0.002)
     O._maille('terre', v, f, m, G, angle=35, col=col)
     for lat in (0.0, 0.42, -0.42):
@@ -1771,7 +1778,8 @@ def globe(graine=13):
             boule(G, villes[nb % 5], 0.0024, v[k] * 1.012, 8)
             nb += 1
     N = piece(A, 'nef')
-    B = pivot(N, (r * 1.14, 0, 0))
+    B = pivot(N, (r * 1.18, 0, 0))
+    B.scale = (1.7, 1.7, 1.7)
     B.rotation_euler = (0, math.pi / 2, 0)
     coque = pbr('coque_nef', (0.14, 0.04, 0.01), 0.35)
     voile = pbr('voile_nef', (0.9, 0.85, 0.72), 0.5, Emission_Color=(1, 0.85, 0.6, 1), Emission_Strength=0.35)
@@ -1929,7 +1937,7 @@ def dragon(graine=15):
 
     def cheville(par, p, r=0.012):
         boule(par, laiton(), r, p, 14, (1, 0.55, 1))
-    O._tour(R, M.velours('vert'), [(0.001, 0), (0.19, 0), (0.205, 0.014), (0.19, 0.028), (0.001, 0.034)], 64,
+    O._tour(R, velours_profond('vert'), [(0.001, 0), (0.19, 0), (0.205, 0.014), (0.19, 0.028), (0.001, 0.034)], 64,
             ech=(1.2, 0.92, 1))
     O._anneau(R, laiton(), 0.20, 0.007, 0.007, (0, 0, 0.010), seg=96).scale = (1.2, 0.92, 1)
     z0 = 0.03
@@ -2111,22 +2119,22 @@ def armillaire_action(R, n):
 
 # ---------------------------------------------------------------- fiches
 
-def _f(fonction, etiquette, famille, boucle, son, effet, lieu, t, az=18, el=14, images=30, cadence=12):
-    return dict(fonction=fonction, etiquette=etiquette, famille=famille, boucle=boucle, son=son, effet=effet,
+def _f(fonction, etiquette, famille, boucle, son, effet, lieu, t, az=18, el=14, images=30, cadence=12, **opt):
+    return dict(opt, fonction=fonction, etiquette=etiquette, famille=famille, boucle=boucle, son=son, effet=effet,
                 lieu=lieu, t=t, az=az, el=el, images=images, cadence=cadence)
 
 
 FICHES = {
     'soulier': _f('soulier', 'La chaussure ailée bat des ailes.', 'merveille', 'boucle',
-                  'froissement de plumes, grelots', 'sillage d\'étincelles dorées', 'la vitrine', 0.03, 8, 12),
+                  'froissement de plumes, grelots', 'sillage d\'étincelles dorées', 'la vitrine', 0.03, 8, 12, expo=-0.25),
     'tiroir-galaxie': _f('tiroir_galaxie', 'Le tiroir du bas contient la nuit entière. Refermez doucement.',
                          'insolite', 'boucle', 'bois qui glisse, souffle cristallin', 'étoile filante',
-                         'le mur de tiroirs', 0.52, 22, 34),
+                         'le mur de tiroirs', 0.52, 20, 47, expo=-0.15),
     'boite-musique-cygne': _f('boite_musique', 'Trois notes de boîte à musique.', 'boite-musique', 'boucle',
-                              'trois notes de peigne d\'acier', 'notes lumineuses', 'la vitrine', 0.70, 20, 24),
+                              'trois notes de peigne d\'acier', 'notes lumineuses', 'la vitrine', 0.70, 20, 24, expo=-0.25),
     'boule-cristal': _f('boule_cristal', 'Dans la boule de verre, une lueur turquoise.', 'merveille', 'boucle',
                         'bourdon grave et verre frotté', 'lueur turquoise, poisson d\'or', 'l\'étagère des jeux',
-                        0.46, 0, 10),
+                        0.46, 0, 10, expo=-0.35),
     'manege': _f('manege', 'Le petit manège de chevaux tourne.', 'merveille', 'boucle',
                  'orgue de Barbarie lointain', 'poussière d\'or du cheval qui s\'échappe', 'l\'étagère des jeux',
                  0.53, 14, 10, 36, 10),
@@ -2151,7 +2159,7 @@ FICHES = {
     'globe': _f('globe', 'Le globe doré tourne doucement. Une nef en fait le tour.', 'merveille', 'boucle',
                 'vagues très lointaines', 'villes qui s\'allument, sillage d\'or', 'la vitrine', 0.72, 0, 12, 36, 9),
     'fiole': _f('fiole', 'La fiole bouillonne.', 'merveille', 'boucle', 'glouglous, bouchon qui saute',
-                'bulles, rond de fumée verte', 'le grenier-laboratoire de la maison de poupée', 0.70, 0, 10),
+                'bulles, rond de fumée verte', 'le grenier-laboratoire de la maison de poupée', 0.47, 0, 10, 36, 11),
     'dragon': _f('dragon', 'Le dragon de bois bâille.', 'merveille', 'boucle',
                  'bâillement qui grince, puis « atchi »', 'petite flamme au réveil', 'le champ de bataille du parquet',
                  0.42, -30, 10, 36, 10),

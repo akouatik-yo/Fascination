@@ -385,3 +385,32 @@ class Souple:
         for o, p in self.l:
             o.data.vertices.foreach_set('co', np.asarray(f(p.copy()), np.float32).ravel())
             o.data.update()
+
+
+def rinceau(par, m, pos, t, rot=(0, 0, 0), ep=None):
+    """Fleuron symétrique (deux volutes et une palmette), face à -Y, largeur ~ 2 t."""
+    e = O._racine('rinceau')
+    e.parent = par
+    e.location, e.rotation_euler = pos, rot
+    ep = ep or t * 0.085
+    for s in (-1, 1):
+        pts = [(s * t * x, 0, t * z) for x, z in ((0.08, -0.08), (0.40, 0.14), (0.78, 0.12), (1.0, -0.08),
+                                                   (0.86, -0.25), (0.70, -0.14), (0.78, -0.04))]
+        tube(e, m, pts, [ep, ep * 0.8, ep * 0.35], 28, 7)
+        tube(e, m, [(s * t * 0.30, 0, t * 0.08), (s * t * 0.44, 0, t * 0.34), (s * t * 0.62, 0, t * 0.36), (s * t * 0.62, 0, t * 0.24)],
+             [ep * 0.7, ep * 0.25], 14, 6)
+    for i in (-2, -1, 0, 1, 2):
+        a = i * 0.42
+        l = t * (0.48 - 0.07 * abs(i))
+        boule(e, m, t * 0.075, (math.sin(a) * l * 0.62, 0, math.cos(a) * l * 0.62 - t * 0.04), (0.9, 0.6, 2.3), 10, 8)
+        e.children[-1].rotation_euler.y = a
+    boule(e, m, t * 0.12, (0, 0, -t * 0.08), (1, 0.7, 1), 14, 10)
+    return e
+
+
+def pieds(par, m, r, n=3, z=0.0, t=0.016, ph=-math.pi / 2):
+    """Pieds boules sous un socle (l'objet repose à z, le socle commence à z + t * 1.6)."""
+    for k in range(n):
+        a = ph + TAU * k / n + math.pi / n
+        boule(par, m, t, (r * math.cos(a), r * math.sin(a), z + t * 0.8), (1, 1, 0.8), 20, 14)
+        tore(par, m, t * 0.62, t * 0.22, (r * math.cos(a), r * math.sin(a), z + t * 1.5), seg=24, cotes=6)

@@ -31,17 +31,18 @@ def _sculpte(parent, mat, formes, voxel=0.007, lisse=2, nom='pierre'):
             O._tube_data(v, f, pts, x[2], 14)
             for p, r in ((pts[0], x[2][0]), (pts[-1], x[2][-1])):
                 bmesh.ops.create_icosphere(bm, subdivisions=2, radius=r * 0.99, matrix=Matrix.Translation(p))
+    if v:
+        tube = bpy.data.meshes.new('t')
+        tube.from_pydata([tuple(p) for p in v], [], f)
+        bm.from_mesh(tube)
+        bpy.data.meshes.remove(tube)
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
     me = bpy.data.meshes.new(nom)
     bm.to_mesh(me)
     bm.free()
-    o = O._maille(nom, v, f, mat, parent, recalc=True)
-    tmp = O._lier(bpy.data.objects.new('b', me))
-    bm = bmesh.new()
-    bm.from_mesh(o.data)
-    bm.from_mesh(me)
-    bm.to_mesh(o.data)
-    bm.free()
-    bpy.data.objects.remove(tmp)
+    me.materials.append(mat)
+    o = O._lier(bpy.data.objects.new(nom, me))
+    o.parent = parent
     r = o.modifiers.new('r', 'REMESH')
     r.mode, r.voxel_size, r.use_smooth_shade = 'VOXEL', voxel, True
     if lisse:
@@ -134,15 +135,15 @@ def _gargouille(nom, graine):
     brasG, brasD = bras(-1, (-0.165, 0.0, 0.50)), bras(1, (0.165, 0.0, 0.50))
     ailes = []
     for s in (-1, 1):
-        A = _vide(R, (s * 0.09, 0.13, 0.50), (0, 0, s * 0.25))
+        A = _vide(R, (s * 0.08, 0.14, 0.48), (0, 0, s * 0.55))
         doigts = [(0.20, 0.30), (0.40, 0.18), (0.42, -0.03), (0.30, -0.20), (0.12, -0.24)]
         bord = [(0.0, 0.0), (0.08, 0.20)]
         for (a, b), (c, d) in zip(doigts, doigts[1:]):
             bord += [(a, b), ((a + c) / 2 * 0.80, (b + d) / 2 * 0.86)]
         bord += [doigts[-1], (0.02, -0.10)]
-        _extrude(A, p, [(s * a, b) for a, b in bord], 0.012, 'voile', 0.004)
+        _extrude(A, p, [(s * a * 0.82, b * 0.82) for a, b in bord], 0.012, 'voile', 0.004)
         for a, b in doigts:
-            O._tube(A, p, [(0, -0.006, 0), (s * a * 0.5, -0.010, b * 0.5 + 0.06), (s * a, -0.006, b)], [0.024, 0.006], 12, 8)
+            O._tube(A, p, [(0, -0.006, 0), (s * a * 0.41, -0.010, b * 0.41 + 0.05), (s * a * 0.82, -0.006, b * 0.82)], [0.024, 0.006], 12, 8)
         ailes.append(A)
     # la tête
     T = _vide(R, (0, -0.02, 0.66))
@@ -198,7 +199,7 @@ def gargouille_baille_action(R, n):
         _anim(L, n, lambda u: Euler((-0.55 - 0.9 * max(b(u), _phase(u, 0.05, 0.2) * (1 - _phase(u, 0.85, 1.0))), 0, 0)), 'rotation_euler')
     _anim(d['brasD'], n, lambda u: Euler((-2.0 * b(u), 0.55 * b(u), 0)), 'rotation_euler')
     for s, A in zip((-1, 1), d['ailes']):
-        _anim(A, n, lambda u, s=s: Euler((0, -s * 0.65 * b(u), s * (0.25 - 0.4 * b(u)))), 'rotation_euler')
+        _anim(A, n, lambda u, s=s: Euler((0, -s * 0.65 * b(u), s * (0.55 - 0.7 * b(u)))), 'rotation_euler')
         _anim(A, n, lambda u: Vector((1, 1, 1)) * (1 + 0.22 * b(u)), 'scale')
     _monte(d['air'], n, random.Random(2), 0.30, 0.45, 0.9, 0.05)
 
@@ -311,10 +312,10 @@ def armure():
     O._tube(H, acier, [(0, 0, 1.68), (0, 0, 1.80), (0, 0, 1.96)], [0.020, 0.030, 0.001], 20, 4, aplati=0.3)
     _extrude(H, acier, [(0.01, 1.62), (0.13, 1.56), (0.17, 1.66), (0.13, 1.78), (0.01, 1.73)], 0.012, 'fer', 0.004)
     _extrude(H, acier, [(-0.01, 1.70), (-0.13, 1.66), (-0.01, 1.64)], 0.012, 'croc', 0.004)
-    bulle = _m('ronfle', (0.8, 0.9, 1.0), 0.02, 0, Transmission_Weight=1.0, IOR=1.15,
-               Emission_Color=(0.35, 0.55, 1.0, 1), Emission_Strength=0.25)
+    bulle = _m('ronfle', (0.8, 0.9, 1.0), 0.02, 0, Alpha=0.35,
+               Emission_Color=(0.2, 0.4, 1.0, 1), Emission_Strength=0.5)
     bu = _vide(T, (0.07, -0.17, 0.10))
-    O._sphere(bu, bulle, 0.07, (0.03, -0.04, 0), 28, 18)
+    O._sphere(bu, bulle, 0.055, (0.03, -0.04, 0), 28, 18)
     _D[R.name] = dict(B=B, T=T, V=V, bu=bu, bras=bras, H=H)
     return R
 
@@ -607,8 +608,8 @@ def dragon_action(R, n):
     souf = lambda u: math.sin(math.pi * u * 2) ** 2                                   # deux respirations
     bail = lambda u: _phase(u, 0.50, 0.64) * (1 - _phase(u, 0.76, 0.86))
     _anim(d['D'], n, lambda u: Vector((1 + 0.04 * souf(u), 1 + 0.07 * souf(u), 1 + 0.15 * souf(u))), 'scale')
-    _lum(d['braise'], n, lambda u: 1.6 + 7 * souf(u) + 0.8 * math.sin(u * 90))
-    _energie(d['feu'], n, lambda u: 1.2 + 4.5 * souf(u))
+    _lum(d['braise'], n, lambda u: 0.5 + 2.2 * souf(u) + 0.25 * math.sin(u * 90))
+    _energie(d['feu'], n, lambda u: 0.4 + 1.8 * souf(u))
     _anim(d['Cou'], n, lambda u: Euler((0, 0.30 * bail(u) - 0.03 * souf(u), 0)), 'rotation_euler')
     _anim(d['T'], n, lambda u: Euler((0, 0.25 * bail(u), 0.45 + 0.1 * math.sin(TAU * u))), 'rotation_euler')
     _anim(d['J'], n, lambda u: Euler((0, -0.70 * bail(u), 0)), 'rotation_euler')
@@ -700,7 +701,7 @@ def campanule_action(R, n):
             O._tube_data(v, f, [petale(a, k / 16, ouv(i / n)) for k in range(17)], e, 6)
             return v
         _formes(o, n, forme)
-    _lum(d['abat'], n, lambda u: 0.8 + 1.2 * ouv(u))
+    _lum(d['abat'], n, lambda u: 0.35 + 0.65 * ouv(u))
     _energie(d['feu'], n, lambda u: 2.5 + 7 * ouv(u))
     for o in d['pollen']:
         p0 = o.location.copy()
@@ -727,7 +728,7 @@ _m_('gargouille-baille', gargouille_baille, gargouille_baille_action, 'La gargou
 _m_('gargouille-innocente', gargouille_innocente, gargouille_innocente_action, "Elle n'a rien fait. Rien du tout.",
     'petit air sifflé', "croches d'or", 'en haut du grand escalier', az=-8, el=8, pose=0.62)
 _m_('armure-dort', armure, armure_action, "L'armure dort debout.", 'ronflement de ferraille, puis clac', 'bulle de sommeil',
-    'vestibule', az=18, el=6, pose=0.5)
+    'vestibule', az=40, el=7, pose=0.55)
 _m_('porte-manteau', porte_manteau, porte_manteau_action, 'Le porte-manteau salue.', 'craquement de bois poli', '',
     "à côté de la porte d'entrée", az=4, el=8, pose=0.52)
 _m_('horloge-penchee', horloge_penchee, horloge_penchee_action, "L'horloge penche. Le temps aussi.", 'tic… tac… boïng',

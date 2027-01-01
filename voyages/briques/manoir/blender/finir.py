@@ -4,7 +4,7 @@ Dépendances : numpy, Pillow, OpenEXR, oidn (1.4) ; hors de Blender."""
 import sys, math, numpy as np
 from PIL import Image, ImageFilter
 G = ('nuit', 'bougies', 'sable', 'lampe')
-DOSE = dict(nuit=1., bougies=1., sable=1., lampe=1., brume=.4, expo=.9, sat=1.02, halo=.7, puiss=1.9, air=5.)
+DOSE = dict(nuit=1.3, bougies=1.05, sable=1., lampe=1., brume=.4, expo=.98, sat=.98, halo=.42, puiss=1.95, air=6.)
 
 def lire(f):
     """Un fichier, ou plusieurs passes de graines différentes (séparées par des virgules ou un motif *) : moyenne."""
@@ -44,13 +44,15 @@ def agx(c, sat=1.15, puiss=1.3):
     v = np.log2(np.maximum(c @ M, 1e-10)); v = np.clip((v + 12.47393) / (4.026069 + 12.47393), 0, 1); x2 = v * v; x4 = x2 * x2
     v = 15.5 * x4 * x2 - 40.14 * x4 * v + 31.96 * x4 - 6.868 * x2 * v + .4298 * x2 + .1191 * v - .00232
     v = np.maximum(v, 0) ** puiss; l = (v @ np.array([.2126, .7152, .0722]))[..., None]; v = l + (v - l) * sat
-    return np.clip(v @ I, 0, 1)            # déjà codé pour l'écran (gamma 2,2 implicite)
+    v = np.clip(v @ I, 0, 1); return v + (1 - v) ** 3 * np.array([.016, .030, .038])   # noirs jamais bouchés : un fond bleu pétrole
+    #           # déjà codé pour l'écran (gamma 2,2 implicite)
 
 def composer(f, r):
     d, im = lire(f); g = {k: im('Combined_' + k) for k in G}
     if not r.get('brut'): al, no = im('Denoising Albedo'), im('Denoising Normal'); g = {k: debruite(v, al, no) for k, v in g.items()}
     m = d['Mist']; m = m[[*m][0]]; m = np.clip(m, 0, 1) * 40.; h, w = m.shape
     for k in G: g[k] = g[k] * r[k]
+    g['nuit'] = g['nuit'] * np.array([.50, 1.08, .86], 'f4')        # bleu pétrole, jamais violet sur le bois rouge
     # brume : chaque lampe se diffuse dans l'air, d'autant plus que l'on voit loin ; éclat autour des flammes
     a = (1 - np.exp(-np.maximum(m - 3, 0) / 60. * r['brume']))[..., None]; tot = sum(g.values())
     for k in G:

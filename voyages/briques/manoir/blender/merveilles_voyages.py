@@ -326,7 +326,7 @@ def respire():
 
 def _souffle(u):
     # deux respirations ; à la seconde, un grand soupir
-    return 0.65 * _cloche(u, 0.02, 0.42) + 1.0 * _cloche(u, 0.48, 0.96)
+    return 1.1 * _cloche(u, 0.02, 0.42) + 1.7 * _cloche(u, 0.48, 0.96)
 
 
 def respire_action(R, n):
@@ -445,7 +445,7 @@ def cadenas_action(R, n):
     _anim(d['langue'], n, lambda u: Euler((0, 0.25 * math.sin(u * 30) * _ouvre(u), 0)), 'rotation_euler')
     for s, p in zip((-1, 1), d['paup']):
         _anim(p, n, lambda u: Vector((1, 1, 0.12 + 0.88 * (1 - _phase(u, 0.1, 0.28) * (1 - _phase(u, 0.9, 1.0))))), 'scale')
-    _lum(d['oeil'], n, lambda u: 0.5 + 1.2 * _ouvre(u) + 0.8 * tremble(u))
+    _lum(d['oeil'], n, lambda u: 0.3 + 0.35 * _ouvre(u) + 0.25 * tremble(u))
     _energie(d['feu'], n, lambda u: 0.15 + 5 * _ouvre(u))
     _monte(d['grains'], n, random.Random(6), 0.35, 0.42, 1.0, 0.04)
 
@@ -944,7 +944,7 @@ def scaphandre():
         O._sphere(R, cuivre, 0.020, a_ + Vector((s_ * 0.03, -0.052, -0.006)), 12, 8)
     # le poisson (dans le hublot), les bulles
     poisson = _vide(P, (0, -0.056, 0))
-    rouge = _lueur('poisson', (1.0, 0.22, 0.0), 1.3, (0.6, 0.14, 0.0))
+    rouge = _lueur('poisson', (1.0, 0.10, 0.0), 0.55, (0.5, 0.05, 0.0))
     O._sphere(poisson, rouge, 0.036, (0, 0, 0), 18, 12, (1.6, 0.25, 1.05))
     queue = _vide(poisson, (-0.036, 0, 0))
     _extrude(queue, rouge, [(0, 0), (-0.032, 0.026), (-0.022, 0), (-0.032, -0.026)], 0.004, 'queue', 0.0)

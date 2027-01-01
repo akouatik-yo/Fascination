@@ -2,7 +2,9 @@
 
 À relire à chaque reprise ; tenir sous 12 Ko : ce qui est fini se retire (git le garde), les décisions vont dans `decisions.md`.
 
-maj : 29/12/2026 22:14 (Paris)
+maj : 01/01/2027 14:52 (Paris)
+
+**Consigne en cours** : il s'absente ; NE RIEN LIVRER (fichier, image, test, question) avant qu'il dise être revenu ; tout préparer, liste dans le scratchpad `manoir/A-LIVRER/`.
 
 ## 00. NOUVEAU GRAND CHANTIER (01/01/2027 13:16) : LE MANOIR
 Lire `manoir/DEMANDE.md` (sa demande complète, fait foi), puis `manoir/PLAN.md` (mon interprétation, à valider). Lieux et modules : `manoir/lieux.py` → `lieux.json` ; plans en mètres : `manoir/plans.js` ; 283 étiquettes : `manoir/MERVEILLES.md`.
@@ -14,11 +16,8 @@ Règle des images du manoir : jamais de lune au-dessus de l'île, jamais d'autre
 **Cochon-dinde** : agent I (Opus), scratchpad `manoir/I/BRIEF.md`.
 **Hall** (01/01/2027 14:48) : brique et sablier vivant finis, mais 1re mesure sur sa tablette ≈ 100 ms par image (10 images/s ; décor 67, sablier 31 ; la colonne img/s du banc était fausse) : scratchpad `manoir/J/mesure-1.txt`. Agent J (Opus) : décor en passe plein écran, sablier borné, banc juste ; but 40 ms. Attendus : rendus de A, nouvelle page d'essai.
 
-## 0. EN CE MOMENT (29/12/2026 22:14) : v13 livrée, on attend ses essais. Aucun agent en marche.
-**À la reprise, lire seulement** : ce fichier, puis le scratchpad `REPRISE.md`. Le reste à la demande.
-
-**APK v13 LIVRÉE le 29/12 à 22 h 11** : code 772, commit f34f8b6, 295 Mio, 43 modules, même signature ; scratchpad `apk13/Voyages-v13.apk`. 43 pages ouvertes, 20 parcours du robot sans « introuvable ». Le parcours 1, « Depuis la version 12 », passe par ce qui a été retouché.
-**Dedans depuis la v12** : profils et succès (`briques/profils`), deux menus communs et plan (`briques/menu`), manette virtuelle et vraie manette (`briques/manette`), douze modules plus nets, phare (22 sculptures), feu (48 objets, atelier, 16 épreuves, géant), maladroits (vrais objets), fractales (regard choisi, validé par lui), refuge (aire de jeux, collisions, journées de 10 min).
+## 0. VERSION LIVRÉE : v13 (29/12/2026, code 772, commit f34f8b6, 43 modules ; scratchpad `apk13/Voyages-v13.apk`). Essais faits par lui : modules « vraiment extraordinaires », aucun défaut signalé hors du plan (réparé).
+**À la reprise, lire seulement** : ce fichier, puis le scratchpad `REPRISE.md`.
 
 **ENSUITE, dans l'ordre**
 1. Lire ses exports de la v13 (outils : scratchpad `livrees/texte.py`, `table.py` ; références v11 et v12 : `rapports/`), corriger ce que les mesures accusent.

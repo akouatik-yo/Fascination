@@ -220,7 +220,7 @@ class Hall:
                 bouts = [a, b]; morceaux = [(a, b)]
                 for c0, c1 in s.PASSE.get((n, k), []): morceaux = [(x, y) for p, q in morceaux for x, y in ((p, min(q, c0)), (max(p, c1), q)) if y - x > .04]; bouts += [c0, c1]
                 for c0, c1 in morceaux: s.garde(P(np.linspace(c0, c1, 13 if courbe else 7)) + dehors * .05, seg=6 if loin else 10, pas=.26 if loin else .215)
-                for x in [*bouts, *((-1 / 3, 1 / 3) if k != 6 else (-.45, .30))]:   # à l'ouest, rien devant la vue `galerie`
+                for x in [*bouts, *((-1 / 3, 1 / 3) if k != 6 else (-.52, .88))]:   # à l'ouest, rien devant la vue `galerie`
                     if a - .01 <= x <= b + .01 and abs(x) != 1 and not any(c0 < x < c1 for c0, c1 in s.PASSE.get((n, k), [])): s.pilastre(P(x) + dehors * .05, l=.15)
                 for x, bout in ((a, a > -1), (b, b < 1)):
                     if bout: f.poutre('bois', P(x, 0) - up * .17, P(x, 1) - up * .17, .22, .38, ch=.03); s.garde(np.array([P(x, .04), P(x, .96)]))
@@ -435,13 +435,13 @@ class Hall:
         # premiers plans de la vue d'entrée
         s.pose('fauteuil', (-4.75, -3.7, .012), 128 - 180, grand=1.1); s.pose('gueridon', (-3.75, -2.75, .012), 20, rayon=.52); s.pose('livres', (-3.85, -2.8, .757), 30, grand=1.15); s.pose('bougie', (-3.55, -2.65, .757), 0, hauteur=.16)
         s.pose('commode', (-5.35, -5.55, 0), 250, taille='grande', graine=17); s.pose('armillaire', (-5.35, -5.55, 1.90), 200, grand=1.9); s.pose('corail', (-5.1, -5.95, 1.90), 200, grand=1.2); s.pose('commode', (-4.35, -6.15, 0), 238, taille='petite', graine=18); s.pose('lampe', (-4.35, -6.15, .88), 200, grand=1.3)
-        s.pose('livres', (-3.35, -4.35, .012), 60, grand=1.3, n=6, graine=31); s.pose('longuevue', (-3.5, -6.3, 0), 150, grand=2.2)
+        s.pose('livres', (-3.35, -4.35, .012), 60, grand=1.3, n=6, graine=31); s.pose('longuevue', (-6.15, -1.1, 0), 105, grand=2.2)
         s.pose('commode', (5.55, -3.55, 0), 72, taille='moyenne', graine=15, grand=1.18); s.pose('ammonite', (5.55, -3.55, 1.60), 20, grand=1.7); s.pose('commode', (4.85, -4.95, 0), 98, taille='petite', graine=16, grand=1.05); s.pose('bateau', (4.85, -4.95, .92), 20, grand=1.7)
         s.pose('globe', (3.75, -5.9, 0), 20, grand=2.7); s.pose('commode', (5.35, -6.25, 0), 118, taille='grande', graine=19); s.pose('cloche', (5.35, -6.25, 1.90), 160, grand=1.35); s.pose('livres', (5.15, -5.75, 1.90), 140, graine=32); s.pose('plante', (5.6, -6.75, 1.95), 160, grand=1.5, retombee=1.1)
         # suspendus
         c, d = A(-4.55, -2.55, 9.72), A(1, 0, 0); s.pose('crocodile', c - (0, 0, .1), 0, longueur=4.0, corde=2.75)
         s.f.poutre('bois', c - d * 1.5, c + d * 1.5, .17, .2, n=4, ch=.03, tremble=.03)
-        for p, c, q in (((-5.35, .25, 3 * H - .3), 5.6, .56), ((2.3, 5.25, 4 * H - .2), 7.3, .6), ((5.45, -5.35, 2 * H - .3), 1.5, .62), ((-5.45, -5.35, 2 * H - .3), 1.5, .62), ((2.6, -3.0, 21.2), 5.8, .7)): s.pose('lustre', p, s.al(0, 40), chaine=c, rayon=q)
+        for p, c, q in (((-6.9, -.6, 2 * H - .3), 1.5, .56), ((2.3, 5.25, 4 * H - .2), 7.3, .6), ((5.45, -5.35, 2 * H - .3), 1.5, .62), ((-5.45, -5.35, 2 * H - .3), 1.5, .62), ((2.6, -3.0, 21.2), 5.8, .7)): s.pose('lustre', p, s.al(0, 40), chaine=c, rayon=q)
         # lumignons des rives : une applique sur un poteau sur deux, à chaque étage
         for n in range(0, 4):
             for i in range(8):

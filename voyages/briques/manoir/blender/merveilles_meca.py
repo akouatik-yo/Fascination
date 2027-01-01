@@ -11,7 +11,14 @@ import studio as S
 from merveilles_outils import *
 
 
-def _socle(R, r, h=0.035, ton='noyer', z=0.0, filet=True):
+def _socle(R, r, h=0.035, ton='noyer', z=0.0, filet=True, orne=True):
+    if orne:
+        pieds(R, orpoli(), r * 0.84, 4, z, r * 0.085)
+        z += r * 0.11
+        for i in range(3):
+            a = math.radians(-90 + 42 * (i - 1))
+            rinceau(R, orpoli(), (r * 1.01 * math.cos(a), r * 1.01 * math.sin(a), z + h * 0.45), min(h * 1.1, r * 0.25) * (1 if i == 1 else 0.75),
+                    (0, 0, a + math.pi / 2))
     tour(R, bois(ton), [(r * 0.98, 0), (r * 1.06, h * 0.18), (r * 1.02, h * 0.36), (r * 0.94, h * 0.5),
                         (r * 0.94, h * 0.78), (r * 0.86, h), (0.001, h)], 64, (0, 0, z))
     if filet:
@@ -32,7 +39,7 @@ def oiseau(ouvert=False):
     tour(R, turq, [(0.118, 0), (0.121, 0.025), (0.118, 0.05)], 72, (0, 0, z + 0.018), fond=False)
     tour(R, laiton(), [(0.120, 0), (0.132, 0.008), (0.122, 0.018), (0.085, 0.030), (0.03, 0.036), (0.001, 0.037)],
          72, (0, 0, z + 0.068))
-    for i in range(20):
+    for i in range(0):
         a = TAU * i / 20
         c = (0.121 * math.cos(a), 0.121 * math.sin(a), z + 0.043)
         tore(R, orpoli(), 0.012, 0.0022, c, (math.pi / 2, 0, a + math.pi / 2), 24, 6)
@@ -58,6 +65,7 @@ def oiseau(ouvert=False):
     corps = O._racine('corps')
     corps.parent = R
     corps.location = (0, 0, zp + 0.097)
+    corps.rotation_euler.z = math.radians(-42)
     parts = [boule(None, turq, 0.055, (0, 0.006, -0.004), (1.0, 1.18, 0.98), 48, 32),
              boule(None, turq, 0.040, (0, -0.030, 0.030), (1, 1, 1.05), 32, 24),
              boule(None, turq, 0.034, (0, 0.050, -0.006), (0.8, 1.4, 0.7), 32, 24)]
@@ -98,17 +106,17 @@ def oiseau(ouvert=False):
         boule(tete, c, 0.0068, (dx * 1.8, 0.022, 0.035 + h), seg=12, ann=10)
     # ailes : trois rangs de plumes d'émail
     ailes = []
-    teintes = [(turq, 7, 0.115, 0.0), (bleu, 6, 0.090, -0.010), (orpoli(), 5, 0.052, -0.018)]
+    teintes = [(laiton(), 8, 0.155, 0.0), (turq, 7, 0.112, -0.010), (orpoli(), 5, 0.062, -0.018)]
     for s in (-1, 1):
         a = O._racine('aile')
         a.parent = corps
-        a.location = (s * 0.048, 0.008, 0.012)
+        a.location = (s * 0.046, 0.012, 0.014)
         for r, (m, n, L, dy) in enumerate(teintes):
             for i in range(n):
                 u = i / (n - 1)
-                ang = math.radians(72 - 118 * u)
-                l = L * (1.0 - 0.38 * u)
-                w = l * 0.17
+                ang = math.radians(64 - 86 * u)
+                l = L * (1.0 - 0.52 * u)
+                w = l * 0.13
                 c = [(0, -w * 0.4), (l * 0.35, -w), (l * 0.75, -w * 0.85), (l, -w * 0.1), (l * 0.92, w * 0.55),
                      (l * 0.6, w * 0.8), (0, w * 0.4)]
                 ca, sa = math.cos(ang), math.sin(ang)
@@ -119,6 +127,19 @@ def oiseau(ouvert=False):
                          [0.0015, 0.0004], 3, 6)
         boule(a, orpoli(), 0.012, (0, -0.022, 0), (1, 0.6, 1), 20, 14)
         ailes.append((s, a))
+    rouage = engrenage(corps, orpoli(), 0.021, 16, 0.005, (0.046, -0.034, -0.014), (0, 0, math.radians(52)))
+    rouage2 = engrenage(corps, laiton(), 0.012, 10, 0.005, (0.053, -0.018, -0.032), (0, 0, math.radians(66)))
+    for i in range(5):
+        a = math.radians(-90 + 34 * (i - 2))
+        c = Vector((0.123 * math.cos(a), 0.123 * math.sin(a), z + 0.043))
+        f = O._racine('fleur')
+        f.parent, f.location = R, c
+        f.rotation_euler.z = a + math.pi / 2
+        for k in range(5):
+            q = TAU * k / 5
+            boule(f, email('ivoire_fleur', (0.9, 0.82, 0.66)), 0.006, (0.0075 * math.cos(q), -0.004, 0.0075 * math.sin(q)), (1, 0.45, 1), 10, 8)
+        boule(f, orpoli(), 0.0045, (0, -0.008, 0), seg=10, ann=8)
+        rinceau(f, orpoli(), (0, -0.002, -0.004), 0.027)
     # queue
     queue = O._racine('queue')
     queue.parent = corps
@@ -135,20 +156,22 @@ def oiseau(ouvert=False):
         notes.append(note(R, mn, 0.030, (0, -0.1, zp + 0.17)))
     R['_d'] = 1
     R.__setitem__('zp', zp)
-    oiseau.parties = (cle, corps, tete, becs, ailes, queue, notes)
+    oiseau.parties = (cle, corps, tete, becs, ailes, queue, notes, rouage, rouage2)
     return R
 
 
 def oiseau_action(R, n):
-    cle, corps, tete, becs, ailes, queue, notes = oiseau.parties
+    cle, corps, tete, becs, ailes, queue, notes, rouage, rouage2 = oiseau.parties
     zp = R['zp']
 
     def maj(t):
         chant = S.courbe(t, [(0.10, 0), (0.18, 1), (0.74, 1), (0.82, 0)])
+        rouage.rotation_euler.y = TAU * 2 * t
+        rouage2.rotation_euler.y = -TAU * 3.2 * t
         cle.rotation_euler.x = -TAU * 2 * S.lisse(0, 0.9, t)
         bat = S.courbe(t, [(0.18, 0), (0.25, 1), (0.34, -0.4), (0.43, 1), (0.52, -0.4), (0.61, 1), (0.74, 0)])
         for s, a in ailes:
-            a.rotation_euler = (0, -s * (bat * 0.50 - 0.05), s * (0.28 + 0.20 * bat))
+            a.rotation_euler = (0, -s * (bat * 0.55 - 0.18), s * (0.12 + 0.25 * bat))
         ouvre = chant * (0.5 + 0.5 * math.sin(TAU * 5 * t - 1.2))
         becs[0].rotation_euler.x = -0.38 * ouvre
         becs[1].rotation_euler.x = 0.30 * ouvre
@@ -174,6 +197,11 @@ def molle():
     boite(R, bois('acajou'), (0.44, 0.20, 0.20), (0, 0.10, 0.10), 0.012)
     boite(R, bois('noyer'), (0.47, 0.23, 0.028), (0, 0.10, 0.214), 0.008)
     boite(R, laiton(), (0.45, 0.004, 0.006), (0, -0.002, 0.193), 0.0015)
+    for x in (-0.205, 0.205):
+        for y in (0.022, 0.178):
+            boule(R, orpoli(), 0.022, (x, y, -0.012), (1, 1, 0.75), 20, 14)
+    for x in (-0.155, 0.155):
+        rinceau(R, orpoli(), (x, -0.004, 0.095), 0.052)
     boite(R, bois('noyer'), (0.47, 0.23, 0.026), (0, 0.10, 0.012), 0.006)
     tore(R, orpoli(), 0.030, 0.006, (0, -0.006, 0.085), (math.pi / 2, 0, 0))
     boule(R, orpoli(), 0.012, (0, -0.004, 0.116), seg=16, ann=10)
@@ -349,6 +377,16 @@ def orrery():
     for s in (-1, 1):
         tube(R, laiton(), [(s * 0.02, 0.0, 0.118), (s * 0.085, -0.01, 0.075), (s * 0.125, -0.01, 0.060), (s * 0.115, -0.015, 0.100),
                            (s * 0.095, -0.012, 0.088)], [0.010, 0.007, 0.003], 40, 10)
+    # étriers latéraux et rouages du pied
+    for s in (-1, 1):
+        tube(R, laiton(), [(s * 0.035, 0.02, 0.085), (s * 0.17, 0.02, 0.13), (s * 0.235, 0.02, 0.24), (s * 0.233, 0.02, cz)], [0.011, 0.007], 48, 12)
+        boule(R, orpoli(), 0.019, (s * 0.231, 0.015, cz), seg=20, ann=14)
+        boule(R, orpoli(), 0.011, (s * 0.235, 0.02, cz + 0.032), (0.7, 0.7, 1.4), 14, 10)
+        tube(R, orpoli(), [(s * 0.16, 0.02, 0.122), (s * 0.19, 0.02, 0.095), (s * 0.165, 0.02, 0.085), (s * 0.155, 0.02, 0.102)], [0.006, 0.002], 24, 8)
+    rinceau(R, orpoli(), (0, -0.046, cz + r + 0.058), 0.065)
+    roues = [engrenage(R, laiton(), 0.034, 22, 0.006, (0.032, -0.012, cz - 0.122)),
+             engrenage(R, orpoli(), 0.023, 15, 0.006, (-0.022, -0.016, cz - 0.128)),
+             engrenage(R, vieux(), 0.017, 11, 0.006, (-0.052, -0.012, cz - 0.108))]
     # soleil
     soleil = O._racine('soleil')
     soleil.parent = R
@@ -387,15 +425,18 @@ def orrery():
     # verre bombé
     v = disque(R, verre(), r, (0, -0.062, cz), bombe=0.022)
     v['hors_cadre'] = True
-    orrery.parties = (soleil, planetes, com, m_sol, cz)
+    orrery.parties = (soleil, planetes, com, m_sol, cz, roues)
     return R
 
 
 def orrery_action(R, n):
-    soleil, planetes, com, m_sol, cz = orrery.parties
+    soleil, planetes, com, m_sol, cz, roues = orrery.parties
 
     def maj(t):
         soleil.rotation_euler.y = TAU * t / 8
+        roues[0].rotation_euler.y = TAU * t
+        roues[1].rotation_euler.y = -TAU * t * 22 / 15
+        roues[2].rotation_euler.y = TAU * t * 2
         force_lueur(m_sol, 1.4 + 0.5 * math.sin(TAU * 2 * t))
         for p, k, ph in planetes:
             p.rotation_euler.y = ph + TAU * k * t
@@ -413,7 +454,19 @@ def sablier():
     R = O._racine('sablier')
     H, rb = 0.20, 0.088           # demi-hauteur des ampoules, rayon max
     zc = 0.05 + H                 # col
-    m_sable = mat('sable', (0.80, 0.40, 0.045), 0.55, 0.45, 0.22, (1.0, 0.44, 0.04))
+    m_sable = mat('sable', (0.80, 0.40, 0.045), 0.42, 0.55, 0.22, (1.0, 0.44, 0.04))
+    nt = m_sable.node_tree
+    vo = nt.nodes.new('ShaderNodeTexVoronoi')
+    vo.inputs['Scale'].default_value = 420
+    nt.links.new(nt.nodes.new('ShaderNodeTexCoord').outputs['Object'], vo.inputs['Vector'])
+    sep = nt.nodes.new('ShaderNodeSeparateColor')
+    nt.links.new(vo.outputs['Color'], sep.inputs[0])
+    mr = nt.nodes.new('ShaderNodeMapRange')
+    mr.inputs['From Min'].default_value = 0.8
+    mr.inputs['To Min'].default_value = 0.08
+    mr.inputs['To Max'].default_value = 3.5
+    nt.links.new(sep.outputs['Red'], mr.inputs['Value'])
+    nt.links.new(mr.outputs['Result'], nt.nodes['Principled BSDF'].inputs['Emission Strength'])
     m_grain = lueur('grain_sable', (1.0, 0.55, 0.10), 2.4)
     tout = O._racine('tout')
     tout.parent = R
@@ -425,7 +478,7 @@ def sablier():
         return 0.0085 + (rb - 0.0085) * math.sin(math.pi / 2 * min(1, u / 0.62)) ** 1.6 * (1 - 0.22 * S.lisse(0.72, 1.0, u))
 
     prof = [(rayon(abs(i / 24 - 1)), (i / 24 - 1) * H) for i in range(49)]
-    v = tour(tout, cristal(), prof, 72, fond=False, angle=80)
+    v = tour(tout, verre(), prof, 72, fond=False, angle=80)
     for s in (-1, 1):
         z = s * (H + 0.022)
         disqp = [(0.001, -0.024), (0.108, -0.024), (0.122, -0.012), (0.118, 0.002), (0.110, 0.008), (0.112, 0.020), (0.001, 0.022)]
@@ -495,6 +548,9 @@ def sablier():
         a = g.uniform(-1.4, 1.4)
         eclats.append((e, Vector((0.14 * math.sin(a), -0.10, zc + g.uniform(-0.15, 0.22))), g.random()))
 
+    paillettes = [(boule(tout, m_grain, g.uniform(0.0012, 0.0024), seg=6, ann=4), g.random(), g.uniform(0, TAU), g.random(), g.choice((-1, 1)))
+                  for _ in range(160)]
+
     def maj(t):
         q = min(1.0, t / 0.76)                   # part montée
         tourne = S.lisse(0.78, 0.98, t)
@@ -510,6 +566,14 @@ def sablier():
             r = (0.0028 + 0.012 * k * (abs(z) / H) ** 2) * (1 if abs(z) > 0.03 else 0.4)
             o.location = (r * math.cos(a + u * 9), r * math.sin(a + u * 9), z)
             montrer(o, coule)
+        for o, u, a, k, sg in paillettes:
+            part = (1 - q) if sg < 0 else q
+            niveau = (0.985 - 0.52 * max(0.002, part ** 0.7)) * H
+            z = niveau - 0.002 - 0.05 * u * u * min(1, part * 3)
+            rr = (rayon(z / H) - 0.006) * math.sqrt(k)
+            o.location = (rr * math.cos(a), rr * math.sin(a), sg * z)
+            o.scale = [0.3 + 1.2 * abs(math.sin(TAU * (3 * t + u * 7 + k)))] * 3
+            montrer(o, part > 0.02 and 0.015 < z < H * 0.97)
         for e, p, ph in eclats:
             u = (ph + t * 2) % 1.0
             e.location = p + Vector((0, 0, 0.05 * u))
@@ -828,6 +892,11 @@ def balance():
     R = O._racine('balance')
     z = _socle(R, 0.14, 0.04, 'acajou')
     zf = 0.42
+    for i in range(18):
+        a = TAU * i / 18
+        boule(R, email('rubis', (0.5, 0.005, 0.03), 0.03) if i % 3 == 0 else email('ivoire_fleur', (0.9, 0.82, 0.66)), 0.0065,
+              (0.047 * math.cos(a), 0.047 * math.sin(a), z + 0.018), seg=12, ann=8)
+    rinceau(R, orpoli(), (0, -0.018, z + 0.115), 0.04)
     tour(R, laiton(), [(0.062, 0), (0.060, 0.012), (0.030, 0.022), (0.016, 0.045), (0.024, 0.062), (0.012, 0.085), (0.010, 0.20),
                        (0.018, 0.215), (0.009, 0.235), (0.008, zf - z - 0.035), (0.020, zf - z - 0.012), (0.010, zf - z + 0.012)],
          40, (0, 0, z))
@@ -912,7 +981,7 @@ def balance_action(R, n):
 def plume_encrier():
     R = O._racine('plume-encrier')
     pente = math.radians(38)          # pupitre incliné vers la caméra
-    m_par = mat('parchemin', (0.47, 0.30, 0.135), 0.7, 0.0)
+    m_par = mat('parchemin', (0.19, 0.105, 0.040), 0.75, 0.0)
     base = Vector((-0.04, -0.07, 0.045))
     ux = Vector((1, 0, 0))
     uy = Vector((0, math.cos(pente), math.sin(pente)))
@@ -934,8 +1003,8 @@ def plume_encrier():
     v, f = [], []
     for j in range(ny + 1):
         for i in range(nx + 1):
-            x = -0.140 + 0.28 * i / nx + 0.004 * math.sin(j * 1.7)
-            y = 0.012 + 0.195 * j / ny + 0.003 * math.sin(i * 1.3)
+            x = -0.140 + 0.28 * i / nx + 0.0015 * math.sin(j * 0.6)
+            y = 0.012 + 0.195 * j / ny + 0.0012 * math.sin(i * 0.5)
             bord = max(abs(i / nx * 2 - 1), abs(j / ny * 2 - 1))
             h = -0.005 + 0.020 * max(0, bord - 0.86) / 0.14 * (1 if (i / nx - 0.5) * (j / ny - 0.5) < 0 else 0.25)
             v.append(P(x, y, h))
@@ -964,7 +1033,7 @@ def plume_encrier():
         u = k / 40
         chemin.append((x0 + 0.075 * u + 0.012 * math.sin(u * 5), y0 - 0.005 - 0.052 * u ** 0.6))
     # reprise sur une feuille
-    m_trait = lueur('trait_or', (1.0, 0.45, 0.04), 3.4)
+    m_trait = lueur('trait_or', (1.0, 0.36, 0.015), 2.4)
     pts = [P(x, y, 0.001) for x, y in chemin]
     N = len(pts)
     nc = 6
@@ -1002,7 +1071,7 @@ def plume_encrier():
         for i in range(N):
             j = min(i, k)
             tg, a, b = reps[j]
-            w = (0.0027 + 0.0012 * math.sin(i * 0.11)) * (1 - fin) * (1 if prog > 0 else 0) * (0.3 if i >= k else 1) + 1e-6
+            w = (0.0018 + 0.0009 * math.sin(i * 0.11)) * (1 - fin) * (1 if prog > 0 else 0) * (0.3 if i >= k else 1) + 1e-6
             if i > k:
                 w = 1e-6
             for q in range(nc):
@@ -1051,7 +1120,7 @@ MERVEILLES = {
     'oiseau': dict(etiquette='L\'oiseau mécanique chante et bat des ailes.', famille='automate',
                    faire=oiseau, action=oiseau_action, images=32, cadence=12, boucle='boucle',
                    son='ressort que l\'on remonte puis trilles de boîte à musique', effet='notes dorées',
-                   lieu='vitrine des automates', az=14, el=13, pose=0.43),
+                   lieu='vitrine des automates', az=30, el=11, pose=0.43),
     'molle': dict(etiquette='L\'horloge molle dégouline.', famille='horloges',
                   faire=molle, action=molle_action, images=32, cadence=10, boucle='boucle',
                   son='tic-tac qui ralentit puis « ploc »', effet='goutte d\'or', lieu='mur des horloges', az=17, el=25, pose=0.45),

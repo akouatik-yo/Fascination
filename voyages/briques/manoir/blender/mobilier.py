@@ -60,7 +60,7 @@ def _cuivre():
 
 
 def _fonte():
-    return M.uni('fonte', (0.030, 0.027, 0.025), 0.42, 0.85, 0.35, 70)
+    return M.uni('fonte', (0.105, 0.072, 0.048), 0.36, 0.9, 0.5, 26)
 
 
 def _faience():
@@ -500,8 +500,9 @@ def fauteuil_theatre(graine=104, couleur=(0.20, 0.008, 0.012)):
     O._boite(R, bois, (.56, .46, .07), (0, .01, .34), .02)
     for s in (-1, 1):
         x = s * .31
-        _prisme(R, bois, [(-.26, 0), (-.18, 0), (-.16, .34), (-.20, .58), (.24, .62), (.22, .30), (.28, 0), (.20, 0), (.14, .20), (-.16, .20)],
-                -.028, .028, .012, (x, 0, 0), (0, 0, PI / 2), 'joue')
+        O._boite(R, bois, (.05, .40, .36), (x, .0, .40), .02)
+        O._tube(R, bois, [(x, -.20, .58), (x, -.225, .40), (x, -.19, .22), (x, -.25, .02)], [.032, .024, .022, .032], 16, 10, 'console')
+        O._tube(R, bois, [(x, .16, .30), (x, .22, .15), (x, .28, .02)], [.032, .024, .028], 12, 10, 'pied')
         O._tube(R, vel, [(x, -.22, .615), (x, .0, .63), (x, .22, .65)], .048, 10, 12, 'manchette')
         O._sphere(R, bois, .036, (x, -.245, .595), 12, 8)
     O._guingois(R, g, .4, 1.0)
@@ -1025,6 +1026,16 @@ def _porte_fonte(R, x, y, z, l, h, lueur=True):
         for dx in (-l * .08, l * .08):
             O._tube(R, fer, [(x + dx, y - .028, z - h * .24), (x + dx, y - .028, z + h * .17)], .006, 2, 6)
     O._tube(R, laiton, [(x + l * .34, y - .04, z - h * .12), (x + l * .34, y - .04, z + h * .12)], .008, 2, 8)
+    if not lueur and l > .15:
+        for s_ in (-1, 1):
+            pts = []
+            for i in range(30):
+                u = i / 29
+                a = PI / 2 - s_ * u * TAU * 1.15
+                rr = min(h * .30, l * .16) * (1 - .7 * u)
+                pts.append((x + s_ * l * .14 + rr * math.cos(a) * s_, y - .028, z + rr * math.sin(a)))
+            O._tube(R, vieux, pts, [.009, .004], 30, 6, 'volute')
+        O._sphere(R, vieux, .018, (x, y - .03, z), 10, 8, (1, .7, 1.6))
     for dz in (-.12, .12):
         O._tube(R, laiton, [(x + l * .34, y - .012, z + h * dz), (x + l * .34, y - .04, z + h * dz)], .006, 2, 6)
         O._boite(R, laiton, (.07, .008, .022), (x - l * .45, y - .022, z + dz * h * 2), .003)
@@ -1076,15 +1087,14 @@ def fourneau(graine=115, largeur=1.6):
     return R
 
 
-def _casserole(R, pos, r, h, manche_haut=True):
+def _casserole(R, pos, r, h):
     cu, laiton = _cuivre(), M.metal('vieilor')
     x, y, z = pos
     O._tour(R, cu, [(r * .75, 0), (r * .93, h * .08), (r, h * .3), (r, h), (r * 1.08, h * 1.03), (r * 1.02, h * 1.07), (r * .93, h * 1.02),
                     (r * .93, h * .18), (.001, h * .14)], 28, (x, y, z), fond=True)
-    if manche_haut:
-        O._tube(R, laiton, [(x + r * .95, y, z + h * .85), (x + r * 1.35, y, z + h * 1.1), (x + r * 1.5, y, z + h * 2.1)], [.014, .011, .013], 14, 8, 'manche', aplati=.55)
-        O._anneau(R, laiton, .022, .008, .008, (x + r * 1.51, y, z + h * 2.1 + .02), (PI / 2, 0, 0), 16)
-    return V((x + r * 1.51, y, z + h * 2.1 + .04)) if manche_haut else V((x, y, z + h))
+    O._tube(R, laiton, [(x + r, y, z + h * .85), (x + r * 1.35, y, z + h * .95), (x + r * 1.95, y, z + h * .85)], [.018, .012, .018], 14, 8, 'manche', aplati=.45)
+    O._anneau(R, laiton, .026, .009, .009, (x + r * 1.95 + .03, y, z + h * .85), seg=16)
+    return V((x + r * 1.95 + .052, y, z + h * .85))
 
 
 def batterie_cuivre(graine=116, longueur=1.5, chaine=0.7):
@@ -1105,14 +1115,14 @@ def batterie_cuivre(graine=116, longueur=1.5, chaine=0.7):
     for i in range(n):
         t = TAU * (i + .5) / n
         p = V((a * math.cos(t), b * math.sin(t), zc))
-        r, h = g.uniform(.085, .15), g.uniform(.07, .13)
+        r, h = g.uniform(.10, .165), g.uniform(.06, .12)
         long = g.uniform(.05, .11)
         O._tube(R, laiton, [p, p + V((0, -.012, -long * .5)), p + V((0, 0, -long))], .006, 10, 6, 'crochet')
         e = O._racine('ustensile')
         O._attacher(e, R)
         haut = _casserole(e, (0, 0, 0), r, h)
         # pendue par la queue : le fond tourné vers le visiteur
-        rx = Euler((0, math.radians(-26), g.uniform(-.6, .6))).to_matrix()
+        rx = Euler((0, 0, -PI / 2 + g.uniform(-.5, .5))).to_matrix() @ Euler((0, -PI / 2, 0)).to_matrix()
         e.rotation_euler = rx.to_euler()
         e.location = p + V((0, 0, -long)) - rx @ haut
     return R
@@ -1251,20 +1261,20 @@ def baignoire(graine=119, orgue=True, mousse=True):
     if mousse:
         ecume = M.uni('mousse', (.92, .90, .88), .35, 0, 0, 30, Subsurface_Weight=1.0, Subsurface_Scale=.05, Emission_Color=(.9, .88, .85, 1), Emission_Strength=.08)
         proto = O._sphere(R, ecume, 1.0, (0, 0, -10), 10, 7, nom='bulle')
-        for i in range(520):
+        for i in range(900):
             bulle = proto.copy()
             O._lier(bulle)
             bulle.parent = R
-            if i < 420:
+            if i < 700:
                 a, r = g.uniform(0, TAU), g.random() ** .5
                 x, y = math.cos(a) * r * L * .44, math.sin(a) * r * P * .43
-                z = .69 + (1 - r ** 3) * .07 * g.random() + .05 * noise.noise(V((x * 6, y * 6, 0)))
+                z = .70 + (1 - r ** 3) * .24 * g.random() * max(0, .35 + noise.noise(V((x * 3.5, y * 3.5, 1.7))) * 1.8) + .04 * noise.noise(V((x * 9, y * 9, 0)))
             else:   # la mousse déborde
-                x = -.22 + g.gauss(0, .09)
+                x = (-.28 if i % 3 else .34) + g.gauss(0, .07 if i % 3 else .045)
                 u = g.random()
                 y, z = -P / 2 * (.99 + .10 * math.sin(u * PI)) - g.uniform(0, .025), .82 - u * .45
                 x += g.gauss(0, .02)
-            s = g.uniform(.022, .055) * (.7 if i >= 420 else 1)
+            s = (.014 + .062 * g.random() ** 2.2) * (.75 if i >= 700 else 1)
             bulle.location = (x, y, z)
             bulle.scale = (s, s, s)
         bpy.data.objects.remove(proto)
@@ -1445,12 +1455,12 @@ def orgue(graine=122, largeur=2.8):
             x = xc + s * demi
             _balustre(R, bz, (x, yc - .04, zb - .06), h0 + .22, .05, 12)
             O._tour(R, b, [(.07, 0), (.08, .03), (.05, .06), (.035, .10), (.055, .13), (.001, .45)], 8, (x, yc - .04, zb + h0 + .16))
-        _profil(R, b, _ogive(demi, zb + h1 + .02, demi * 1.15, 14), _section(.09, .07, yc - .05))
-        _profil(R, or_, _ogive(demi * .82, zb + h1 + .06, demi * .9, 14), _section(.025, .02, yc - .11))
+        _profil(R, b, _ogive(demi, zb + h1 + .02, demi * 1.15, 14), _section(.09, .07, yc - .05), pos=(xc, 0, 0))
+        _profil(R, or_, _ogive(demi * .82, zb + h1 + .06, demi * .9, 14), _section(.025, .02, yc - .11), pos=(xc, 0, 0))
         top = zb + h1 + .02 + demi * 1.15
         O._tour(R, or_, [(.04, 0), (.06, .04), (.02, .08), (.035, .12), (.001, .24)], 12, (xc, yc - .08, top))
         _prisme(R, bz, [(-demi, zb - .04), (demi, zb - .04), (demi, zb + h1 + .02)] + _ogive(demi, zb + h1 + .02, demi * 1.15, 14)[::-1][1:-1] + [(-demi, zb + h1 + .02)],
-                yc + .10, yc + .16, .01)
+                yc + .10, yc + .16, .01, (xc, 0, 0))
     tourelle(0, 7, .115, 1.55, 2.15, .18, 1.44)
     for s in (-1, 1):
         tourelle(s * .93, 7, .098, 1.15, 1.70, .22, 1.44)

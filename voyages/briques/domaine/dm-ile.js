@@ -14,7 +14,8 @@
     if (g < 0) return Math.max(FOND, MER + g * .5);                     /* la mer */
     return c > -30 ? Math.max(-31.6, MER + c * .5) : FOND; };           /* le lagon : un fond clair le long de la côte */
   /* plate-forme : [hauteur, pente des bords, contour] ; rampe : [pente, demi-largeur, [x, y, h], [x, y, h]] */
-  const BOIS = [[-48, -68], [-10, -60], [36, -64], [52, -90], [44, -142], [0, -156], [-40, -136], [-56, -100]];
+  /* le bois, élargi à l'ouest pour porter l'Arbre-Monde (ARBRE : son centre) */
+  const BOIS = [[-38, -56], [-10, -60], [36, -64], [52, -90], [44, -142], [0, -156], [-40, -136], [-70, -104], [-84, -80], [-74, -56], [-56, -50]], ARBRE = [-62, -78];
   const ZONES = [
     /* plateau du manoir : falaises à l'ouest, au nord et au sud-ouest */
     [-.4, 4, [[-65, -33], [-46, -38], [40, -38], [58, -24], [63, -6], [62, 12], [56, 22], [44, 30], [-2, 30], [-8, 24], [-60, 24], [-65, 10]]],
@@ -54,9 +55,10 @@
   /* les planchers posés sur le terrain ou sur l'eau : [dessus, contour] */
   const PARVIS = [[-4, 18], [44, 18], [44, 31], [-4, 31]];
   const QUAI = [[270, 198.5], [346, 193], [347, 199], [271, 205]];
+  const GREVE = DM.octogone(70, 23, 4);     /* un banc de sable devant la rive, où attend le module Eau */
   const PONTON = DM.octogone(190, 30, 9), PLANCHE = DM.rect(70, 28.5, 34, 3), AFFUT = DM.rect(247, -182, 9, 7);
   const PHARE = DM.cercle(354, 195, 9, 12), HANGAR = DM.rect(287, 205, 26, 16), CALE = [[312, 186], [336, 186], [336, 195], [312, 197]];
-  const PLANCHERS = [[0, PARVIS], [-28, QUAI], [-28, PHARE], [-28, HANGAR], [-28, CALE], [-29, PONTON], [-28, PLANCHE], [-28, AFFUT]];
+  const PLANCHERS = [[0, PARVIS], [-29.5, GREVE], [-28, QUAI], [-28, PHARE], [-28, HANGAR], [-28, CALE], [-29, PONTON], [-28, PLANCHE], [-28, AFFUT]];
   const sol = DM.sol = (x, y) => { let h = DM.hauteur(x, y); for (const [z, p] of PLANCHERS) if (z > h && dedans(p, x, y)) h = z; return h; };
 
   /* ---------- outils ---------- */
@@ -64,7 +66,9 @@
   /* vue : posée à 1,70 m du sol, tournée vers une cible [x, y, h] */
   const vue = (id, nom, [x, y], c, champ = 42, haut = 1.7) => { const h = sol(x, y) + haut; return { id, nom, pos: [x, y, h], az: Math.round(az([x, y], c)), el: Math.round(Math.atan2(c[2] - h, Math.hypot(c[0] - x, c[1] - y)) * 180 / Math.PI), champ }; };
   const pas = (vers, nom, x, y, de, secret = false) => ({ vers, nom, pos: [x, y, sol(x, y)], de, secret });
-  const mod = (id, x, y, vers, taille = 1.6, h) => ({ id, pos: [x, y, h === undefined ? sol(x, y) : h], taille, az: Math.round(az([x, y], vers)) });
+  /* « module » ou « module:scene » (une scène, un lieu) ; plus : { etat: 'proposition' | 'a-creer', nom } */
+  const mod = (cle, x, y, vers, taille = 1.6, h, plus) => { const [id, scene] = cle.split(':'); return Object.assign({ id, pos: [x, y, h === undefined ? sol(x, y) : h], taille, az: Math.round(az([x, y], vers)) }, scene ? { scene } : {}, plus); };
+  const PROPOSE = { etat: 'proposition' };
   DM.MATIERES.ombre = 0x5f7058;
   const ILE = ['jetee', 'lagon', 'dunes', 'marais', 'bois', 'jardins'];
   const dehors = (id, d) => DM.lieu(id, Object.assign({ ciel: true, voir: ['ile', 'dehors', ...ILE.filter((i) => i !== id)] }, d));
@@ -213,7 +217,7 @@
       pas('jardins/bas', 'Vers les jardins', 281, 201, ['arrivee', 'quai', 'hangar']),
       pas('caves', 'Le tunnel de verre', 314, 196, ['cale', 'quai', 'phare'], true),
     ],
-    modules: [mod('phare', 332.5, 192, [343, 196.2], 1.6), mod('eau', 320, 193.6, [343, 196.2], 1.4), mod('abysses', 320, 189, [343, 196.2], 1.6)],
+    modules: [mod('phare', 332.5, 192, [343, 196.2], 1.6), mod('eau:cote-baie', 320, 193.6, [343, 196.2], 1.4, undefined, PROPOSE)],
   });
 
   /* ---------- le lagon ---------- */
@@ -221,7 +225,7 @@
     sol: -29,
     batir(V) {
       plancher(V, -29, PONTON, .6, { mat: 'bois' }); V.rond(190, 30, -33, .8, 3.4, { mat: 'sombre' });
-      plancher(V, -28, PLANCHE, .25, { mat: 'bois' });
+      plancher(V, -28, PLANCHE, .25, { mat: 'bois' }); plancher(V, -29.5, GREVE, 2.5, { mat: 'sable' });
       for (const x of [80, 91, 102]) V.boite(x, 30, -33, .4, 3, 5, { mat: 'sombre' });
       for (const [x, y] of [[194, 25], [196, 28], [195, 33]]) V.rond(x, y, -29, .5, 1.6, { mat: 'rouge', cotes: 10 });
       V.boite(185, 34, -29, 2, 1.4, 1, { mat: 'sombre' });
@@ -239,7 +243,7 @@
       pas('dunes/plage', 'Vers les dunes', 65, 15, ['rive', 'ponton']),
       pas('salle-de-bains', 'Le siphon', 101, 30, ['barque'], true),
     ],
-    modules: [mod('artifice', 192, 29, [184, 27], 1.6)],
+    modules: [mod('artifice', 192, 29, [184, 27], 1.6), mod('eau:cote', 71.5, 22.5, [66, 27], 1.6)],
   });
 
   /* ---------- les dunes ---------- */
@@ -250,6 +254,9 @@
       V.boite(158, -174, DM.hauteur(158, -174) - .3, 2.4, 1, 2.6, { mat: 'bois', tour: 25 }); /* l'armoire */
       for (let i = 0; i < 24; i++) { const x = 140 + hasard() * 58, y = -184 + hasard() * 36; V.rond(x, y, DM.hauteur(x, y), .5, .9, { r2: 0, cotes: 5, mat: 'feuille', aretes: false }); }
       V.personne(156, -157, sol(156, -157));
+      /* le village des grès : des cubes percés d'une porte */
+      for (const [x, y, c, e] of [[176, -162, 1.6, 1.3], [178.5, -160, 1.2, 1], [177.5, -164.5, 1.3, 1.8], [180, -163, 1.5, 1.2], [174.5, -165.5, 1, .9]]) { const h = DM.hauteur(x, y) - .2; V.boite(x, y, h, c, c, e, { mat: 'pierre' }); V.boite(x - c * .2, y + c / 2, h + .15, .3, .06, .5, { mat: 'sombre' }); V.boite(x, y, h + e, c + .15, c + .15, .12, { mat: 'sable' }); }
+      for (const [x, y] of [[175.5, -160.5], [179, -158.5]]) V.boule(x, y, DM.hauteur(x, y) + .22, .25, { mat: 'rose' });
     },
     vues: [
       vue('plage', 'Le bord des dunes', [149, -145], [170, -170, -24], 45, 2),
@@ -262,7 +269,7 @@
       pas('lagon/rive', 'La côte, vers le lagon', 141, -143, ['plage']),
       pas('chambre-hiver', 'L’armoire', 159, -172, ['fauteuils', 'crete'], true),
     ],
-    modules: [mod('sable', 160, -158.5, [149, -145], 1.6)],
+    modules: [mod('sable', 160, -158.5, [149, -145], 1.6), mod('refuge:desert', 173, -158.5, [173, -149], 1.4), mod('murmuration:plage', 150.5, -158, [149, -145], 1.3, undefined, PROPOSE)],
   });
 
   /* ---------- le marais ---------- */
@@ -286,8 +293,47 @@
       pas('bois/greve', 'Le sentier du bois', 222, -185, ['roseaux']),
       pas('dunes/crete', 'La passée vers les dunes', 248, -180.5, ['affut']),
     ],
-    modules: [mod('murmuration', 254.5, -180.5, [249, -179], 1.4)],
+    modules: [mod('murmuration:marais', 254.5, -180.5, [249, -179], 1.4), mod('lucioles:arbre', 237, -174.5, [227, -179], 1.4, undefined, PROPOSE), mod('arachnofolies:argyronete', 238.5, -184, [227, -179], 1.4, undefined, PROPOSE)],
   });
+
+  /* ---------- l'Arbre-Monde : la deuxième silhouette de l'île. Racines dans la falaise, tronc de 12 m (creux en bas), cime à 44 m ---------- */
+  const poutre = (V, a, b, e, mat = 'bois', f = e) => {
+    const A = new T.Vector3(a[0], a[2], a[1]), d = new T.Vector3(b[0], b[2], b[1]).sub(A), g = new T.CylinderGeometry(f / 2, e / 2, d.length(), 7);
+    g.applyQuaternion(new T.Quaternion().setFromUnitVectors(new T.Vector3(0, 1, 0), d.normalize()));
+    return V.pose(g, (a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2, { mat, aretes: false });
+  };
+  function arbreMonde(V) {
+    const [X, Y] = ARBRE, s = -26, au = (az, r) => [X + r * Math.sin(az * Math.PI / 180), Y - r * Math.cos(az * Math.PI / 180)], rayon = (h) => (h < -16 ? 6 : 6 - (h + 16) * .064);
+    /* le creux : un anneau de bois ouvert vers l'est, puis le fût */
+    V.rond(X, Y, s - .3, 5.6, .35, { mat: 'sombre', cotes: 16 });
+    for (let i = 0; i < 16; i++) { const a = i * 22.5; if (a >= 67 && a <= 113) continue; const [x, y] = au(a, 5.55); V.boite(x, y, s, 2.4, .9, 10, { mat: 'bois', tour: a, aretes: false }); }
+    V.rond(X, Y, -16, 6, 36, { r2: rayon(20), mat: 'bois', cotes: 16 });
+    /* les racines, qui tiennent la falaise jusqu'au plateau */
+    for (const [a, b, e] of [[au(150, 4), [-52, -38, -.8], 3], [au(185, 4), [-63, -36, -1.5], 2.6], [au(120, 4), [-41, -40, -5], 2.4], [au(215, 4), [-70, -52, -24], 2], [au(75, 5), [-50, -82, -26.5], 1.8], [au(300, 5), [-76, -72, -27], 1.8], [au(20, 5), [-57, -92, -26.5], 1.6]]) poutre(V, [...a, -17], b, e, 'bois', e * .45);
+    /* les maîtresses branches et la couronne */
+    const masse = (x, y, h, r, k, mat = 'feuille') => V.pose(new T.SphereGeometry(r, 11, 7).scale(1, k, 1), x, y, h, { mat, aretes: false });
+    for (let i = 0; i < 6; i++) { const [x, y] = au(i * 60 + 15, 13); poutre(V, [X, Y, 16], [x, y, 27], 2.4, 'bois', .9); masse(x, y, 27 + (i % 2) * 2, 9, .7, i % 2 ? 'feuille' : 'herbe'); }
+    for (let i = 0; i < 3; i++) { const [x, y] = au(i * 120 + 70, 7); masse(x, y, 35.5, 9, .75); }
+    masse(X, Y, 37.5, 8.5, .76, 'herbe');
+    /* cinquante fenêtres et portes allumées dans l'écorce */
+    for (let i = 0, n = 0; n < 50 && i < 200; i++) {
+      const a = (i * 137.5) % 360, h = -24 + ((i * 7.9) % 42), porte = i % 6 === 0; if (h < -15.5 && a > 45 && a < 135) continue;
+      const [x, y] = au(a, rayon(h) * .995 + (h < -16 ? .03 : 0)); V.boite(x, y, h, porte ? .9 : .65, .22, porte ? 1.5 : .85, { mat: i % 5 ? 'or' : 'feu', tour: a }); n++;
+    }
+    /* la passerelle qui monte en spirale, les balcons, quelques silhouettes minuscules */
+    for (let i = 0; i < 64; i++) { const a = 130 + i * 13, h = -20 + i * .39, [x, y] = au(a, rayon(h) + .75); V.boite(x, y, h, 1.5, 1.2, .15, { mat: 'carton', tour: a, aretes: false }); if (i % 4 === 0) V.boite(...au(a, rayon(h) + 1.3), h + .15, .08, .08, .7, { mat: 'sombre', tour: a, aretes: false }); }
+    for (const [a, h] of [[60, -8], [115, 2], [95, 10], [200, -6], [145, 14], [40, 0]]) {
+      const r = rayon(h); V.boite(...au(a, r + 1), h, 2.6, 2, .25, { mat: 'carton', tour: a }); V.boite(...au(a, r + 1.95), h + .25, 2.6, .08, .55, { mat: 'sombre', tour: a });
+      for (const d of [-6, 5]) V.boite(...au(a + d, r + 1.2), h + .25, .22, .22, .55, { mat: d < 0 ? 'rouge' : 'bleu', tour: a, aretes: false });
+    }
+    /* la grande branche, où l'on marche ; la longue, qui va toucher la terrasse de l'orage */
+    V.dalle([[-59.5, -75.5], [-56.8, -78], [-42.2, -68.6], [-43.4, -65.4]], 4.3, .7, { mat: 'bois' }); poutre(V, [X, Y, -4], [-46, -69, 4.2], 2.2, 'bois', .8);
+    for (const [a, b, e] of [[[-43, -66, 4.6], [-30, -52, 14], 1.4], [[-30, -52, 14], [-16, -36, 21], 1.1], [[-16, -36, 21], [-6, -20.8, 20.8], .9]]) poutre(V, a, b, e, 'bois', e * .8);
+    for (const [x, y, h, r] of [[-33, -55, 13, 2.4], [-17, -36, 20, 1.6], [-50, -73, 8, 2]]) masse(x, y, h, r, .6);
+    /* tout en haut : un nid de pie au-dessus de la couronne */
+    poutre(V, [X, Y, 40], [X, Y, 45], .7); V.rond(X, Y, 45, 3, .35, { mat: 'carton', cotes: 12 });
+    for (let i = 0; i < 8; i++) V.boite(...au(i * 45, 2.85), 45.35, .1, .1, .8, { mat: 'sombre' });
+  }
 
   /* ---------- le bois tordu : au pied de la falaise nord, à son ombre ---------- */
   dehors('bois', {
@@ -295,34 +341,42 @@
     batir(V) {
       const s = -26;
       V.marches([45, -43, -8.9], [60, -26, 0], 2.4, { mat: 'pierre' }); V.marches([61, -48, -17.9], [45, -43, -9], 2.4, { mat: 'pierre' }); V.marches([42, -60, -25.9], [61, -48, -18], 2.4, { mat: 'pierre' });
-      /* le chêne sur sa fourmilière */
-      V.rond(0, -115, s, 5, 2, { r2: 2.4, mat: 'sable', cotes: 12 }); V.rond(0, -115, s + 1.6, 1.9, 5, { r2: 1.2, mat: 'sombre', cotes: 9 });
-      for (const [dx, dy, h, rr] of [[0, 0, 7.5, 4.5], [-4, 1, 6, 3], [4, -1, 6.4, 3.2], [1, 3, 6.8, 2.8]]) boule(V, dx, -115 + dy, s + h, rr, 'ombre');
+      arbreMonde(V);
+      V.dome(-52.5, -66.5, s, 2.6, { mat: 'sable' }); for (let i = 0; i < 14; i++) V.boite(-52 + (hasard() - .5) * 8, -63 + (hasard() - .5) * 7, s + .02, .2, .1, .1, { mat: 'sombre', aretes: false });
+      for (let i = 0; i < 11; i++) { const a = i * 2 * Math.PI / 11, x = 14 + 2.2 * Math.cos(a), y = -96 + 2.2 * Math.sin(a); V.rond(x, y, s, .12, .3, { mat: 'carton', cotes: 6, aretes: false }); V.rond(x, y, s + .3, .35, .25, { r2: .05, mat: 'rouge', cotes: 8, aretes: false }); }
       for (const [x, y] of [[-3, -94], [0, -101], [-8, -100]]) { V.dome(x, y, s, 2, { mat: 'sombre' }); boule(V, x + 2, y + 1, s + .6, .6, 'rose'); }
       for (let i = 0; i < 40; i++) V.boite(19 + (hasard() - .5) * 11, -113 + (hasard() - .5) * 10, s + .5 + hasard() * 3, .2, .2, .2, { mat: 'or', aretes: false });
       V.rond(23, -50, s, 1.5, 1.2, { mat: 'bois', cotes: 9 }); /* la souche, sous la champignonnière */
       /* les arbres : loin du chêne, des clairières et des vues */
-      const libre = [[0, -115, 10], [-3, -98, 10], [19, -113, 9], [23, -50, 6], [22, -84, 7], [13, -93, 8], [8, -101, 7], [13, -103, 6], [8, -90, 7], [31, -62, 8], [31, -82, 7]];
-      let n = 0; for (let i = 0; i < 500 && n < 70; i++) {
-        const x = -54 + hasard() * 104, y = -152 + hasard() * 96; if (!dedans(BOIS, x, y) || libre.some(([a, b, rr]) => Math.hypot(x - a, y - b) < rr)) continue;
+      const libre = [[...ARBRE, 24], [-44, -63, 12], [-45, -88, 8], [14, -96, 5], [-3, -98, 10], [19, -113, 9], [23, -50, 6], [22, -84, 7], [13, -93, 8], [8, -101, 7], [13, -103, 6], [8, -90, 7], [31, -62, 8], [31, -82, 7]];
+      let n = 0; for (let i = 0; i < 500 && n < 55; i++) {
+        const x = -66 + hasard() * 116, y = -152 + hasard() * 96; if (!dedans(BOIS, x, y) || libre.some(([a, b, rr]) => Math.hypot(x - a, y - b) < rr)) continue;
         n++; const e = 4 + hasard() * 3.5, h = DM.hauteur(x, y); V.rond(x, y, h, e * .04 + .08, e * .45, { mat: 'sombre', cotes: 7, aretes: false }); boule(V, x, y, h + e * .66, e * .34, 'ombre');
       }
       V.personne(9, -105, s);
     },
     vues: [
       vue('lisiere', 'La lisière', [22, -84], [2, -108, -24], 45),
-      vue('chene', 'Le grand chêne', [13, -103], [-1, -116, -21], 45, 2.4),
+      vue('chene', 'Vers l’Arbre-Monde', [13, -103], [-62, -78, 4], 45, 2.4),
       vue('terriers', 'Les terriers', [8, -90], [-6, -98, -25], 45, 2.2),
       vue('clairiere', 'La clairière', [13, -100], [21, -115, -24], 45),
       vue('greve', 'Au pied de la falaise', [33, -64], [20, -46, -24], 48, 2.5),
+      vue('pied', 'Au pied de l’Arbre-Monde', [-43, -90], [-62, -78, 6], 48),
+      vue('racines', 'Dans les racines', [-37, -60], [-56, -60, -19], 48),
+      vue('creux', 'Le creux du tronc', [-64.5, -78], [-40, -78, -22], 50),
+      vue('branche', 'La grande branche', [-44.5, -68.2], [0, 0, 8], 46, 6.7 - sol(-44.5, -68.2)),
+      vue('sommet', 'Tout en haut', [-60.4, -76.4], [0, 0, 6], 48, 47.1 - sol(-60.4, -76.4)),
     ],
     passages: [
       pas('jardins/parvis', 'Le sentier en lacets', 42, -60, ['lisiere', 'greve']),
-      pas('dunes/plage', 'Vers les dunes', 31, -80, ['lisiere', 'terriers']),
-      pas('marais/roseaux', 'Vers le marais', 32, -87, ['lisiere', 'clairiere']),
+      pas('dunes/plage', 'Vers les dunes', 31, -80, ['lisiere', 'terriers', 'racines', 'pied']),
+      pas('marais/roseaux', 'Vers le marais', 32, -87, ['lisiere', 'clairiere', 'creux']),
       pas('caves', 'La souche creuse', 23, -52.5, ['greve', 'chene'], true),
+      /* la branche qui touche la terrasse de l'orage (le pied est perché) */
+      { vers: 'observatoire/terrasse', nom: 'La branche de la terrasse', pos: [-43, -66.5, 5], de: ['branche', 'sommet'], secret: true, perche: true },
     ],
-    modules: [mod('fourmiliere', 4.5, -108.5, [22, -84], 1.6), mod('refuge', 3.5, -97.5, [22, -84], 1.6), mod('lucioles', 17.5, -108, [22, -84], 1.6)],
+    modules: [mod('fourmiliere', -50, -64, [-37, -60], 1.6), mod('refuge:foret', 3.5, -97.5, [22, -84], 1.6), mod('lucioles:chemin', 17.5, -108, [22, -84], 1.6), mod('mycelium:prairie', 14, -96, [22, -84], 1.4),
+      mod('arbre-monde', -50.5, -86, [-43, -90], 1.8, undefined, { sans: true, etat: 'a-creer', nom: 'L’Arbre-Monde' })],
   });
 
   /* ---------- les jardins et le labyrinthe ---------- */
@@ -363,6 +417,7 @@
       pas('bois/lisiere', 'Le sentier en lacets, vers le bois', 14, 28, ['parvis', 'puits', 'grille']),
       pas('caves', 'Le puits', 38, 25.5, ['puits', 'parvis'], true),
     ],
-    modules: [mod('arachnofolies', 22, 67.4, [21, 74], 1.2), mod('ruche', 16, 69.5, [21, 74], 1.2)],
+    modules: [mod('arachnofolies', 22, 67.4, [21, 74], 1.2), mod('ruche', 16, 69.5, [21, 74], 1.2),
+      mod('bulles:geantes', 10, 25, [22, 30], 1.4, undefined, PROPOSE), mod('lucioles:vallee', 43.5, 144.5, [44, 153], 1.4, undefined, PROPOSE), mod('murmuration:verger', 31, 87.5, [25, 83], 1.4, undefined, PROPOSE)],
   });
 })();

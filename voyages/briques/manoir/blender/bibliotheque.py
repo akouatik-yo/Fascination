@@ -257,6 +257,16 @@ class Biblio(hall.Hall):
         for k, (cx, cy, h_, r_) in enumerate(((-.9, -2.7, .75, .19), (.45, -2.35, .95, .21), (1.75, -3.0, .6, .16), (2.75, -3.1, .35, .11))):       # anneaux du serpent
             q = np.linspace(-.15, PI + .15, 26); P = np.c_[cx + .62 * np.cos(q), cy + .10 * np.cos(q), h_ * np.sin(q) - .1]; f.tube('ecailles', P, r_, 20, (0, 1, 0), ech=1 - .12 * np.cos(q))
             for m in range(3, 23, 2): d = unit(A(math.cos(q[m]), 0, math.sin(q[m]) * h_ / .62)); p = P[m] + d * r_ * .9; f.dalle('ecailles', Repere(p, unit(P[m + 1] - P[m - 1]), d, np.cross(unit(P[m + 1] - P[m - 1]), d)), A((-.07, 0), (.07, 0), (.03, .16)), -.008, .008, .004)
+    def livre_monde(s, c, vers, h_, ga, dr, fam=0, flotte=0.):
+        """Rêve : un grand livre ouvert, debout ; chaque page est une pièce où l'on pourrait entrer. `vers` : le point qu'il regarde."""
+        f = s.f; c = A(*c); d = A(vers[0] - c[0], vers[1] - c[1], 0); n = unit(d); ex = A(-n[1], n[0], 0); l = h_ * .66; up = unit(UP + n * flotte * .2 + ex * flotte * .12)
+        for g, im in ((-1, ga), (1, dr)):
+            pr = lambda p: (.20 * (p * 1.0) ** 1.1 + .09 * np.sin(PI * p ** .6)) * l            # les pages s'ouvrent vers celui qui regarde
+            V, F, UV = T.grille(lambda p, q: c + (g * p * l * .97)[..., None] * ex + pr(p)[..., None] * n + (q * h_ * .97 + .02 * h_)[..., None] * up, 18, 10); UV = np.c_[UV[:, 0] if g > 0 else 1 - UV[:, 0], UV[:, 1]]; s.toile('monde-' + im, 'monde-' + im + '.png', V, F if g > 0 else F[:, ::-1], UV, lum=.85, rug=.9)
+            q_ = np.linspace(0, 1, 10)
+            for z0, z1, e, m in ((.0, 1., -.030, 'livre'), (.012, .988, -.012, 'pages')):
+                x = q_ * (1.03 if m == 'livre' else .985); P0 = c + np.outer(g * x * l, ex) + np.outer(pr(np.minimum(q_, 1)) + e * l * 1.2, n); V = np.vstack([P0 + up * h_ * z0, P0 + up * h_ * z1]); j = np.arange(9); f.ajoute(m, V, np.c_[j, j + 1, 11 + j, 10 + j], teinte=(fam + .5) / 12)
+                if m == 'livre': f.m[m]['loc'][-1] = np.tile(A(.2, .22, .31), (20, 1))
     def debordement(s):
         """Rêve : le kraken a quitté sa carte ; l'eau passe par-dessus les cadres et coule au mur."""
         f = s.f; l, h_ = 5.1, 3.4; az0, zc = 279., 2.95
@@ -264,6 +274,8 @@ class Biblio(hall.Hall):
         V, F, UV = T.grille(fn, 60, 40); s.toile('kraken-sorti', 'kraken-sorti.png', V, F, UV, decoupe=True)
         for im, c, az, l, r_, on, tg in (('bete-cachalot', (-1.6, 3.2, 6.35), 322, 5.2, 548 / 183, .34, .10), ('bete-raie', (1.9, -2.0, 11.6), 300, 4.0, 438 / 210, .55, -.9), ('bete-raie', (-3.3, 4.6, 14.1), 40, 2.6, 438 / 210, .5, -.6), ('bete-crabe', (-4.7, -2.55, .42), 300, 1.15, 393 / 186, .10, .0), ('bete-crabe', (-6.9, -4.6, 5.62), 200, .8, 393 / 186, .10, .0)):       # les bêtes des abysses nagent dans l'air de la pièce
             a = -math.radians(az); ex, ey = A(math.cos(a), math.sin(a), 0), A(-math.sin(a), math.cos(a), 0); hz = l / r_; c = A(*c); V, F, UV = T.grille(lambda p, q: c + ((p - .5) * l)[..., None] * ex + ((q - .5) * hz)[..., None] * (UP * math.cos(tg) + ey * math.sin(tg)) + (l * .12 * np.sin(p * 2 * PI * .9 + .4) * on * 2 - .10 * l * np.cos(PI * (q - .5)) * .6)[..., None] * (ey * math.cos(tg) - UP * math.sin(tg)), 40, 16); s.toile(im, im + '.png', V, F, UV, decoupe=True)
+        V_ = VUES; cam = lambda v: V_[v]['pos']
+        for c, v, h_, ga, dr, fam, fl in ((pol(229, 7.9, .03), (-1., -1.), 2.1, 'livre', 'haute', 0, 0), (pol(329, 8.15, .03), (-3.6, 3.6), 1.9, 'eau', 'mousse', 2, 0), (pol(285, 8.15, Z[1] + .03), cam('coursive'), 1.75, 'paupiere', 'terrier', 7, 0), ((.35, -3.6, 13.35), cam('nid'), 1.7, 'givre', 'soleil', 1, 1), (pol(141, 7.9, .03), (-2., 4.), 2.0, 'ronde', 'travers', 9, 0), ((.9, 4.6, 3.1), cam('entree'), 1.9, 'hublot', 'minuscule', 4, 1)): s.livre_monde(c, v, h_, ga, dr, fam, fl)
         for k, n, u0, u1, z1 in ((12, 0, -1.55, 1.5, 1.36), (13, 1, -1.35, .4, Z[1] + 1.02), (8, 0, -1.2, 1.25, 1.10)):       # nappes d'eau sous les cartes
             R = face(k); V, F, _ = T.grille(lambda p, q: R(u0 + (u1 - u0) * p + .10 * np.sin(q * 6 + p * 3) * (1 - q), Z[n] + .01 + (z1 - Z[n]) * q, -.11 - .10 * np.sin(PI * q) ** .5 - .015 * np.sin(p * 40 + np.sin(q * 9) * 2) - .9 * np.clip(.10 - q, 0, 1) * 6), 70, 40); f.ajoute('eau_vive', V, F)
             t = np.linspace(0, 2 * PI, 49)[:-1]; rr = 1 + .12 * np.sin(t * 3 + k) + .07 * np.sin(t * 7); c = R((u0 + u1) / 2, 0, -.55) + UP * (Z[n] + .012); f.ajoute('eau', np.vstack([c[None], c + (rr * (u1 - u0) * .62 * np.cos(t))[:, None] * R.ex + (rr * .62 * np.sin(t))[:, None] * R.n]), None, [(0, i + 1, (i + 1) % 48 + 1) for i in range(48)])

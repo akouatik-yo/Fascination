@@ -68,7 +68,9 @@
   /* d'après plans.js : angle 0 = est, 90 = sud */
   const vp = (id, nom, x, y, angle, sol, el = -5, champ = 48) => vue(id, nom, x, y, sol + 1.6, angle + 90, el, champ);
   const va = (vers, nom, x, y, h, de, secret = false) => ({ vers, nom, pos: [x, y, h], de, secret });
-  const M = (id, x, y, h, az, taille = 1.2) => ({ id, pos: [x, y, h], az, taille });
+  /* « module » ou « module:scene » (une scène, un lieu) ; plus : { etat: 'proposition' | 'a-creer', nom } */
+  const M = (cle, x, y, h, az, taille = 1.2, plus) => { const [id, scene] = cle.split(':'); return Object.assign({ id, pos: [x, y, h], az, taille }, scene ? { scene } : {}, plus); };
+  const PROPOSE = { etat: 'proposition' };
 
   /* ============================================================ REZ-DE-CHAUSSÉE */
 
@@ -201,7 +203,7 @@
     },
     vues: [vp('seuil', 'En entrant', 11, -7, -40, 0), vp('four', 'Près de la table', 25, -7, -140, 0), vp('fourneau', 'Le fourneau', 25, -19, 140, 0), vp('coin', 'Le vaisselier', 12, -19, 50, 0)],
     passages: [va('hall/chat', 'Le hall', 9.6, -8, 0, ['seuil', 'coin']), va('salle-a-manger/seuil', 'La salle à manger', 14, -5.8, 0, ['seuil', 'four'])],
-    modules: [M('iles', 18, -18.6, 0, 180, 1.4), M('sirop', 19.6, -10, .95, 180, 1)],
+    modules: [M('iles', 18, -18.6, 0, 180, 1.4), M('sirop', 19.6, -10, .95, 180, 1), M('paillasse:cuisine', 12, -12.4, 0, 170, 1.2, PROPOSE)],
   });
 
   /* ---- la grande bibliothèque : tour ronde à seize travées (choix de la scène finie) */
@@ -284,7 +286,7 @@
     },
     vues: [vp('seuil', 'En entrant', 29, -1.5, 0, 0), vp('serre', 'Côté serre', 36, 6, -60, 0), vp('labo', 'Côté laboratoire', 36, -7.5, 60, 0), vp('palmiers', 'Sous les palmiers', 47, 6, -130, 0), vp('etagere', 'Près de l’étagère', 47, -8.5, 130, 0), vp('fond', 'Le fond de la serre', 55, -1.5, 180, 0)],
     passages: [va('salle-a-manger/seuil', 'La salle à manger', 27.8, 2, 0, ['seuil', 'serre']), va('bibliotheque/passage', 'Derrière l’étagère', 40.5, -11, 0, ['labo', 'etagere'], true)],
-    modules: [M('aquareve', 49, -6, .7, 225, 1.6), M('lois', 38.5, -6, 0, 250, 1.2), M('paillasse', 31.5, -9.5, .95, 160, 1.2), M('blob', 48.5, 3.8, 0, 290, 1.2), M('ferrofluide', 38, 3.6, 0, 280, 1.2)],
+    modules: [M('aquareve', 49, -6, .7, 225, 1.6), M('lois', 38.5, -6, 0, 250, 1.2), M('paillasse', 31.5, -9.5, .95, 160, 1.2), M('blob', 48.5, 3.8, 0, 290, 1.2), M('ferrofluide', 38, 3.6, 0, 280, 1.2), M('maladroits', 31.5, 5.8, 0, 50, 1.2)],
   });
 
   /* ============================================================ PREMIER ÉTAGE (sol 12,6) */
@@ -322,10 +324,17 @@
     lit(V, 37.8, 4.2, E, 2.6, 3.4); for (const [i, c] of ['or', 'or', 'or'].entries()) V.boule(36.6 + i * 1.1, 3.4 + (i % 2), E + 4.6, .14, { mat: c });
     V.boite(20.9, 4.5, E, 1.1, 3.6, 2.6, { mat: 'bois' }); for (const x of [23.4, 25.6, 27.8]) V.boite(x, -1.65, E + 1.8, 1.6, .1, 1.2, { mat: 'or' }); V.rond(30, 5, E + .02, 2.6, .03, { mat: 'rose' });
     fauteuil(V, 28, 13.5, E, 'bleu', 20); table(V, 33, 13, E, 1.8, 1.2);
+    /* la cage à tubes des nouks : 2,5 m de long, plateformes, tube, toboggan, roue */
+    table(V, 25.2, 6.6, E, 2.7, 1.4, .6); V.boite(25.2, 6.6, E + .6, 2.5, 1.2, 1.4, { mat: 'verre' });
+    for (const i of [-1.25, 1.25]) for (const j of [-.6, .6]) V.boite(25.2 + i, 6.6 + j, E + .6, .07, .07, 1.4, { mat: 'or' }); for (const j of [-.6, .6]) V.boite(25.2, 6.6 + j, E + 2, 2.57, .07, .07, { mat: 'or' }); for (const i of [-1.25, 1.25]) V.boite(25.2 + i, 6.6, E + 2, .07, 1.2, .07, { mat: 'or' });
+    V.boite(24.35, 6.6, E + 1.25, .7, 1.1, .06, { mat: 'bois' }); V.boite(25.9, 6.9, E + 1.6, .9, .5, .06, { mat: 'bois' }); poutre(V, [24.7, 6.4, E + 1.25], [25.7, 6.4, E + .65], .22, 'rouge');
+    poutre(V, [24.2, 7, E + 1.75], [25.5, 7, E + 1.75], .24, 'violet'); V.pose(new T.TorusGeometry(.32, .06, 6, 16), 26.05, 6.5, E + 1.02, { mat: 'bleu', aretes: false });
+    V.boule(24.3, 6.5, E + .8, .17, { mat: 'rose' }); V.boule(25.9, 6.9, E + 1.8, .15, { mat: 'rose' });
     V.personne(34, 5.5, E);
   }, {
     vues: [vp('seuil', 'En entrant', 21.5, -.5, 30, E), vp('baie', 'Dans la rotonde', 30, 14.5, -90, E), vp('lit', 'Près du lit', 38.5, 7.8, -150, E), vp('coin', 'Le coin fenêtre', 38.5, -.6, 150, E)],
     passages: [va('couloir/milieu', 'Le couloir', 30, -1.2, E, ['seuil', 'baie', 'coin'])],
+    modules: [M('refuge:refuge', 28.2, 5.4, E, 300, 1.2, { etat: 'a-creer', nom: 'La cage à tubes' })],
   }));
 
   const HIVER = R(9, -21, 11, 14);
@@ -339,7 +348,7 @@
   }, {
     vues: [vp('seuil', 'En entrant', 10.5, -8.5, -50, E), vp('poele', 'Près du poêle', 18.5, -8.5, -130, E), vp('armoire', 'Devant l’armoire', 14.5, -19, 90, E)],
     passages: [va('couloir/milieu', 'Le couloir', 14.5, -7.8, E, ['seuil', 'poele', 'armoire']), va('dunes', 'L’armoire', 15, -20.2, E, ['seuil', 'poele'], true)],
-    modules: [M('cristal', 14.5, -14.5, E, 180, 1.4)],
+    modules: [M('cristal', 14.5, -14.5, E, 180, 1.4), M('bulles:gel', 10.8, -14.2, E, 160, 1.2, PROPOSE)],
   }));
 
   const TISS = R(20, -21, 9, 14);
@@ -376,7 +385,7 @@
   }, {
     vues: [vp('seuil', 'En entrant', 10.5, -.5, 45, E, -10), vp('bain', 'Près du bain', 18.5, 7.5, -140, E, -10), vp('fenetre', 'Côté fenêtre', 10.5, 7.5, -45, E, -10)],
     passages: [va('couloir/milieu', 'Le couloir', 14.5, -1.2, E, ['seuil', 'bain', 'fenetre']), va('lagon', 'Le siphon', 13, 5.8, E, ['fenetre', 'bain'], true)],
-    modules: [M('bulles', 16.8, .8, E, 220, 1.2)],
+    modules: [M('bulles:etabli', 16.8, .8, E, 220, 1.2)],
   }));
 
   const JEU = R(-27, -5, 18, 14);
@@ -393,7 +402,7 @@
     vues: [vp('seuil', 'En entrant', -11, 2, 180, E), vp('canon', 'Côté canon', -25, 7, -40, E), vp('poupee', 'Depuis la maison', -25, -3, 35, E), vp('coffre', 'Côté coffre', -18, 7.6, -90, E), vp('cubes', 'Côté cubes', -12, -2.5, 140, E)],
     passages: [va('hall/volee', 'Le hall', -9.8, 2, E, ['seuil', 'canon']), va('couloir/seuil', 'Les chambres, par le hall', -10, 4, E, ['seuil']),
       va('salon/tribune', 'L’escalier de souris', -9.7, -3, E, ['seuil', 'cubes'], true)],
-    modules: [M('maladroits', -23, -1.9, E, 135, 1.3), M('fracas', -22, 3.6, E, 60, 1.3), M('patatras', -14.6, 5, E, 300, 1.3), M('badaboum', -15, -1.8, E, 240, 1.3)],
+    modules: [M('grenier', -23, -1.9, E, 135, 1.3), M('fracas', -22, 3.6, E, 60, 1.3), M('patatras', -14.6, 5, E, 300, 1.3), M('badaboum', -15, -1.8, E, 240, 1.3)],
   }));
 
   /* ============================================================ COMBLES ET TOURS (sol 21) */
@@ -420,7 +429,7 @@
     passages: [va('hall/oeil', 'Le hall, vu d’en haut', 0, -9.9, C, ['ronde']),
       va('horloge/seuil', 'La tour de l’horloge', 5.5, 8.5, C, ['montecharge', 'fond']), va('observatoire/seuil', 'L’observatoire', -18, -4.2, C, ['ouest', 'hall']),
       va('foudre/seuil', 'La passerelle', -26.2, 5.5, C, ['ouest', 'hall']), va('salle-a-manger/buffet', 'Le monte-plat', 24, 8, C, ['montecharge', 'fond'], true)],
-    modules: [M('grenier', 24, 1.5, C + .8, 270, 1.6)],
+    modules: [M('grenier:d18', 24, 1.5, C + .8, 270, 1.6, PROPOSE)],
   });
 
   const HORL = R(-6, 9.42, 12, 10.98);
@@ -442,7 +451,7 @@
 
   const OBS = DM.cercle(-18, -16, 10.6, 24), TERR = R(-7, -21, 12, 8.4), SASO = R(-7.6, -17, .7, 2.4);
   DM.lieu('observatoire', {
-    sol: C, voir: ['ile'],
+    sol: C, voir: ['ile', 'bois'],
     emprise: [[OBS, C - .2, C + 11], [TERR, C - .2, C + 5], [SASO, C - .2, C + 3]],
     batir(V) {
       piece(V, OBS, C, 4.2, [porte(-18, -5.4, 1.6, 2.2), porte(-7.4, -15.8, 1.8, 2.6, 'bleu'), fen(...pol(-18, -16, 0, 10.6), 1.8, 2), fen(...pol(-18, -16, 270, 10.6), 1.8, 2), fen(...pol(-18, -16, 225, 10.6), 1.8, 2)], { sol: SOLS.combles, plafond: false });
@@ -456,7 +465,7 @@
       V.personne(-14, -12, C); V.personne(2.6, -14.6, C);
     },
     vues: [vp('seuil', 'Sous la coupole', -18, -7.2, -90, C, 8), vp('telescope', 'Le télescope', -26, -16, 0, C, 10), vp('cartes', 'Côté cartes', -12, -22, 135, C), vp('porte', 'Vers la terrasse', -15, -14, -5, C), vp('terrasse', 'La terrasse de l’orage', -5.5, -13.8, -30, C, 6)],
-    passages: [va('combles/hall', 'Les combles', -18, -6.4, C, ['seuil', 'telescope']), va('hall/oeil', 'Le hall', -12, -8.8, C, ['seuil']), va('galerie/est', 'La porte peinte', -4, -19.8, C, ['terrasse'], true)],
+    passages: [va('combles/hall', 'Les combles', -18, -6.4, C, ['seuil', 'telescope']), va('hall/oeil', 'Le hall', -12, -8.8, C, ['seuil']), va('galerie/est', 'La porte peinte', -4, -19.8, C, ['terrasse'], true), va('bois/branche', 'La branche de l’Arbre-Monde', -6, -19.6, C, ['terrasse'], true)],
     modules: [M('asteria', -15.6, -11.6, C, 250, 1.6), M('nimbus', -.5, -16.5, C, 240, 1.4)],
   });
 
@@ -489,13 +498,17 @@
       for (const x of [35, 45]) for (const y of [-14, -6, 2]) V.rond(x, y, S, .5, 4.8, { mat: 'pierre', cotes: 8 }); for (const y of [-14, -6, 2]) { poutre(V, [30.4, y, S + 3], [35, y, S + 4.6], .4, 'pierre'); poutre(V, [35, y, S + 4.6], [45, y, S + 4.6], .4, 'pierre'); poutre(V, [45, y, S + 4.6], [49.6, y, S + 3], .4, 'pierre'); }
       for (const y of [-10, -8, -2]) disque(V, 48.6, y, S + .85, .85, 'bois', 90, 1.8, 12); for (const x of [40.5, 43.5, 46.5]) disque(V, x, 7.6, S + .85, .85, 'bois', 0, 1.8, 12);
       for (const [x, y, r] of [[20, -30, .9], [22, -24, .7], [26, -30.5, 1.1], [31, -27, .6], [19, -27, .45]]) { V.rond(x, y, S, r * .3, r, { mat: 'carton', cotes: 8 }); V.rond(x, y, S + r, r, r * .5, { r2: .1, mat: 'violet', cotes: 10 }); }
-      for (const [a, b] of [[[31, -18], [40, -12]], [[40, -12], [48, -18]], [[40, -12], [42, -2]], [[42, -2], [34, 4]], [[40, -12], [26, -28]]]) poutre(V, [...a, S + .1], [...b, S + .1], .18, 'vert');
+      for (const [a, b] of [[[24, -26], [31, -22]], [[31, -22], [34, -14]], [[34, -14], [31, -4]], [[34, -14], [38, -2]], [[38, -2], [34, 4]], [[24, -26], [22, -31]], [[24, -26], [30, -28]]]) poutre(V, [...a, S + .1], [...b, S + .1], .18, 'vert');
+      /* le puits de plongée : margelle ronde, eau noire, échelle, scaphandre */
+      V.rond(41.5, -12, S, 1.8, .7, { mat: 'pierre', cotes: 16, ouvert: true }); V.rond(41.5, -12, S + .08, 1.75, .3, { mat: 'nuit', cotes: 16 });
+      for (const d of [-.3, .3]) poutre(V, [40.1, -12 + d, S + .35], [39.5, -12 + d, S + 1.5], .09, 'or'); for (let i = 0; i < 4; i++) poutre(V, [40.05 - i * .15, -12.3, S + .45 + i * .28], [40.05 - i * .15, -11.7, S + .45 + i * .28], .07, 'or');
+      V.rond(44.2, -10.4, S, .34, 1.15, { mat: 'sombre', cotes: 10 }); V.boule(44.2, -10.4, S + 1.5, .36, { mat: 'or' }); disque(V, 43.85, -10.4, S + 1.5, .17, 'verre', 90);
       V.personne(38, -2, S);
     },
     vues: [vp('escalier', 'Au milieu des voûtes', 32, 7, -60, S), vp('champignons', 'La champignonnière', 20, -30, 20, S), vp('tonneaux', 'Les tonneaux', 47, -18, 120, S), vp('cheminee', 'Le pied de la cheminée', 31.5, -23.5, 195, S)],
     passages: [va('porte/seuil', 'La porte aux sept clés', 30.8, 0, S, ['escalier', 'tonneaux']), va('hall/pied', 'L’escalier du hall', 40, -20.2, S, ['escalier', 'tonneaux', 'champignons']),
       va('salon/ras', 'La cheminée', 17.8, -27, S, ['champignons', 'cheminee'], true), va('bois', 'La souche', 23, -32.2, S, ['champignons'], true), va('jardins', 'Le puits', 40, 8.2, S, ['tonneaux', 'escalier'], true), va('jetee', 'Le tunnel de verre', 49.2, 4, S, ['escalier'], true)],
-    modules: [M('mycelium', 40, -12, S, 200, 1.6)],
+    modules: [M('mycelium:foret', 24, -26, S, 315, 1.4), M('abysses:l10', 40.5, -8.6, S, 220, 1.5)],
   });
 
   const PORTE = R(17, -3.5, 13, 7);

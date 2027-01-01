@@ -1869,8 +1869,8 @@ def grenouille():
     pts = r0[:, None] + dd * L * t + A(0, 0, -1) * (.55 * L) * t ** 2.2
     pts = pts + (np.sin(t * 7 + g.uniform(0, TAU, 170)[att][:, None, None]) * .007 * t) * A(1, 1, 0)
     pts[..., 2] = np.maximum(pts[..., 2], .154)
-    base_ = np.where(u[:, 2:3] < -.1, A(.42, .11, .018), A(.54, .19, .032))
-    cc = np.clip(base_ * g.uniform(.6, 1.5, 170)[att][:, None] * g.uniform(.85, 1.15, n)[:, None], 0, 1)
+    base_ = np.where(u[:, 2:3] < -.1, A(.20, .042, .006), A(.33, .095, .012))
+    cc = np.clip(base_ * g.uniform(.55, 1.45, 170)[att][:, None] * g.uniform(.85, 1.15, n)[:, None], 0, 1)
     ray = .00055 * (1 - .82 * t[0, :, 0] ** 1.5)[None] * np.ones((n, 1), F)
 
     def crin(V, c):
@@ -1894,13 +1894,14 @@ def grenouille():
     Tr.add(v)
     bouton = [ellipsoide((0, 0, .498), (.022, .022, .019)), tube([A(0, 0, .476), A(0, 0, .488)], [.014, .009], 4, 16)]
     Tr.add(Piece('bouton', *joindre(bouton), ('verre',), w=0, ombre=False))
-    bc = A(-.02, -.160, .285)
-    buees = [ellipsoide(bc + A(dx, dy, dz), (r, .002, r * .75), nu=16, nv=10) for dx, dy, dz, r in ((0, 0, 0, .028), (.026, .002, .012, .019), (-.022, .004, -.012, .017))]
-
-    def buee(V, c):
-        k = c.get('buee', 0.)
-        return (bc + (V - bc) * k).astype(F) if k > .02 else np.broadcast_to(A(0, 0, .12), V.shape).astype(F) * 1.
-    Tr.add(Piece('buee', *joindre(buees), ('fumee',), col=(.75, .80, .88), w=0, local=buee, ombre=False))
+    def voile(U, V):
+        an = -math.pi / 2 - .15 + (U - .5) * 1.1
+        return np.stack([np.cos(an) * .1655, np.sin(an) * .1655, .215 + V * .135], -1)
+    Pv, Qv = grille(30, 24, voile)
+    u_, v_ = np.tile(np.linspace(0, 1, 30), 24), np.repeat(np.linspace(0, 1, 24), 30)
+    force = np.clip(1 - np.hypot((u_ - .5) * 2.1, (v_ - .45) * 2.2), 0, 1) ** 1.3
+    loin = lambda V, c: V if c.get('buee', 0.) > .02 else (V * 0 + A(0, 0, .12)).astype(F)
+    Tr.add(Piece('buee', Pv, Qv, ('buee',), col=np.stack([force] * 3, -1), w=0, local=loin, ombre=False))
 
     def etat(t, reve):
         if not reve:

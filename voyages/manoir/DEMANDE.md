@@ -69,3 +69,6 @@ Ton retenu : gravure marine ancienne, savante et patinée ; monstres sérieux ; 
 - **Jetée** : « Le module eau devra aller sur la plage »
 - **Déplacements** : abysses → caves ; mycélium → bois tordu (et caves, ci-dessus) ; refuge → dunes (et bois, chambre) ; Compagnie du Grenier → salle de jeu ; maladroits → grande verrière.
 - **Qui vit dans l'Arbre-Monde** (23 h 30) : « Le mélange, avec quelques nouks en pension » (animaux habillés, petits êtres inventés, nouks).
+
+## Création d'abord, finesse plus tard (01/01/2027 23:40), mot pour mot
+« Le hall est incroyablement beau. Et c'est déjà très fin à l'œil, je ne me serais jamais attendu à ça sur tablette. Ne dépensez pas trop de ressources à essayer de le rendre deux fois plus net pour l'instant. Tu peux le noter pour plus tard, mais dans l'immédiat, je préfère qu'on avance dans le fait de créer tout ce qu'il y a à faire. À ce niveau de qualité, c'est déjà génial ! »

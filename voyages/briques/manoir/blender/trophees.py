@@ -634,6 +634,17 @@ def matiere(cle):
         n.l(tr.outputs[0], mx.inputs[1])
         n.l(em.outputs[0], mx.inputs[2])
         n.l(mx.outputs[0], n.out.inputs[0])
+    elif sorte == 'buee':                   # un voile sur le verre ; « col » dit où
+        sep = n.n('SeparateColor')
+        n.l(col, sep.inputs[0])
+        f = n.math('MULTIPLY', sep.outputs[0], n.borne(n.bruit(o, 38, 5), .35, .7, .15, 1.))
+        tr, em, mx = n.n('BsdfTransparent'), n.n('Emission'), n.n('MixShader')
+        em.inputs[0].default_value = (.62, .68, .80, 1)
+        em.inputs[1].default_value = .55
+        n.l(n.math('MULTIPLY', f, .42), mx.inputs[0])
+        n.l(tr.outputs[0], mx.inputs[1])
+        n.l(em.outputs[0], mx.inputs[2])
+        n.l(mx.outputs[0], n.out.inputs[0])
     elif sorte == 'verre':
         n.pose(Base_Color=(.92, .95, .98), Roughness=.04, Transmission_Weight=1., IOR=1.5)
     elif sorte == 'lueur':                  # ('lueur', force)

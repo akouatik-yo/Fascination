@@ -35,6 +35,12 @@ _T = {
     'mammouth': ('Mammouth nain. Coiffé de frais.', 5., 'barrissement de poche, souffle', '', 22, 5),
     'truite': ('Truite à fourrure. Vexée.', 4., 'deux claques de queue sur le bois', '', -6, 5),
     'dragon': ('Dragon de cheminée. Tirage médiocre.', 5., 'bâillement, petit pouf de fumée', 'anneau de fumée', 8, 8),
+    'ecusson': ('Parti sans laisser d’adresse.', 5., 'grattements, un petit « oh », bois qui fait plouf', 'ronds dans le bois', 18, 5),
+    'autruche': ('Autruche-zèbre. La tête n’a pas été retrouvée.', 4.5, 'deux pattes qui pédalent, un « couac »', '', 34, 6),
+    'morse': ('Morse. Moustaches certifiées.', 5., 'reniflements, monocle qui tinte', '', 18, 4),
+    'phacochere': ('Phacochère-papillon. Très content.', 4.5, 'battement d’ailes, grognement ravi', '', 16, 5),
+    'grenouille': ('Grenouille-lion. Ne rugit qu’en privé.', 5., 'un très petit croa, buée', 'buée sur la cloche', 16, 10),
+    'globe': ('Poisson-globe. Retient son souffle depuis longtemps.', 5., 'long soupir de ballon, ailes', '', 18, 5),
 }
 
 MERVEILLES = {}

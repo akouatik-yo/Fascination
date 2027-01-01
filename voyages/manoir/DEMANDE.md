@@ -73,3 +73,6 @@ Ton retenu : gravure marine ancienne, savante et patinée ; monstres sérieux ; 
 ## Création d'abord, finesse plus tard (01/01/2027 23:40), mot pour mot
 « Le hall est incroyablement beau. Et c'est déjà très fin à l'œil, je ne me serais jamais attendu à ça sur tablette. Ne dépensez pas trop de ressources à essayer de le rendre deux fois plus net pour l'instant. Tu peux le noter pour plus tard, mais dans l'immédiat, je préfère qu'on avance dans le fait de créer tout ce qu'il y a à faire. À ce niveau de qualité, c'est déjà génial ! »
 - **Images de l'Arbre-Monde** (23 h 42) : « Oui, c'est lui, tu peux commencer les trois logis ».
+
+## Salle de jeu et grande verrière (01/01/2027 23:49), mot pour mot
+« Je te le dis pour plus tard, mais dans la salle de jeu, Fracas, badaboum et patatras se joueront sur des bornes d'arcade, pour justifier de leurs graphismes complètement différent du reste. Pour la grande verrière, pense que tu as déjà énormément travaillé sur celle du labo original. À mon avis, le mieux et le moins consommateur de ressources, serait de reprendre ce travail et de l'adapter à nos besoins. »

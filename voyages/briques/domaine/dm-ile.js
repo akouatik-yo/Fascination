@@ -15,7 +15,7 @@
     return c > -30 ? Math.max(-31.6, MER + c * .5) : FOND; };           /* le lagon : un fond clair le long de la côte */
   /* plate-forme : [hauteur, pente des bords, contour] ; rampe : [pente, demi-largeur, [x, y, h], [x, y, h]] */
   /* le bois, élargi à l'ouest pour porter l'Arbre-Monde (ARBRE : son centre) */
-  const BOIS = [[-38, -56], [-10, -60], [36, -64], [52, -90], [44, -142], [0, -156], [-40, -136], [-70, -104], [-84, -80], [-74, -56], [-56, -50]], ARBRE = [-62, -78];
+  const BOIS = [[-38, -56], [-10, -60], [36, -64], [52, -90], [44, -142], [0, -156], [-40, -136], [-68, -122], [-90, -100], [-82, -68], [-56, -50]], ARBRE = [-64, -94];
   const ZONES = [
     /* plateau du manoir : falaises à l'ouest, au nord et au sud-ouest */
     [-.4, 4, [[-65, -33], [-46, -38], [40, -38], [58, -24], [63, -6], [62, 12], [56, 22], [44, 30], [-2, 30], [-8, 24], [-60, 24], [-65, 10]]],
@@ -308,8 +308,8 @@
     V.rond(X, Y, s - .3, 5.6, .35, { mat: 'sombre', cotes: 16 });
     for (let i = 0; i < 16; i++) { const a = i * 22.5; if (a >= 67 && a <= 113) continue; const [x, y] = au(a, 5.55); V.boite(x, y, s, 2.4, .9, 10, { mat: 'bois', tour: a, aretes: false }); }
     V.rond(X, Y, -16, 6, 36, { r2: rayon(20), mat: 'bois', cotes: 16 });
-    /* les racines, qui tiennent la falaise jusqu'au plateau */
-    for (const [a, b, e] of [[au(150, 4), [-52, -38, -.8], 3], [au(185, 4), [-63, -36, -1.5], 2.6], [au(120, 4), [-41, -40, -5], 2.4], [au(215, 4), [-70, -52, -24], 2], [au(75, 5), [-50, -82, -26.5], 1.8], [au(300, 5), [-76, -72, -27], 1.8], [au(20, 5), [-57, -92, -26.5], 1.6]]) poutre(V, [...a, -17], b, e, 'bois', e * .45);
+    /* les racines, qui tiennent la falaise jusqu'au plateau (aucune devant l'ouverture du creux, à l'est) */
+    for (const [a, b, e] of [[150, [-52, -38, -.8], 3], [185, [-63, -36, -1.5], 2.6], [135, [-42, -40, -5], 2.4], [215, [-72, -58, -25], 2], [40, [-52, -108, -26.5], 1.8], [300, [-78, -88, -27], 1.8], [10, [-60, -108, -26.5], 1.6]]) poutre(V, [...au(a, 5.8), -17], b, e, 'bois', e * .45);
     /* les maîtresses branches et la couronne */
     const masse = (x, y, h, r, k, mat = 'feuille') => V.pose(new T.SphereGeometry(r, 11, 7).scale(1, k, 1), x, y, h, { mat, aretes: false });
     for (let i = 0; i < 6; i++) { const [x, y] = au(i * 60 + 15, 13); poutre(V, [X, Y, 16], [x, y, 27], 2.4, 'bois', .9); masse(x, y, 27 + (i % 2) * 2, 9, .7, i % 2 ? 'feuille' : 'herbe'); }
@@ -327,9 +327,9 @@
       for (const d of [-6, 5]) V.boite(...au(a + d, r + 1.2), h + .25, .22, .22, .55, { mat: d < 0 ? 'rouge' : 'bleu', tour: a, aretes: false });
     }
     /* la grande branche, où l'on marche ; la longue, qui va toucher la terrasse de l'orage */
-    V.dalle([[-59.5, -75.5], [-56.8, -78], [-42.2, -68.6], [-43.4, -65.4]], 4.3, .7, { mat: 'bois' }); poutre(V, [X, Y, -4], [-46, -69, 4.2], 2.2, 'bois', .8);
-    for (const [a, b, e] of [[[-43, -66, 4.6], [-30, -52, 14], 1.4], [[-30, -52, 14], [-16, -36, 21], 1.1], [[-16, -36, 21], [-6, -20.8, 20.8], .9]]) poutre(V, a, b, e, 'bois', e * .8);
-    for (const [x, y, h, r] of [[-33, -55, 13, 2.4], [-17, -36, 20, 1.6], [-50, -73, 8, 2]]) masse(x, y, h, r, .6);
+    V.dalle([[-61.5, -91.5], [-58.8, -94], [-44.2, -84.6], [-45.4, -81.4]], 4.3, .7, { mat: 'bois' }); poutre(V, [X, Y, -4], [-48, -85, 4.2], 2.2, 'bois', .8);
+    for (const [a, b, e] of [[[-45, -82, 4.6], [-31, -60, 14], 1.4], [[-31, -60, 14], [-16, -36, 21], 1.1], [[-16, -36, 21], [-6, -20.8, 20.8], .9]]) poutre(V, a, b, e, 'bois', e * .8);
+    for (const [x, y, h, r] of [[-34, -64, 13, 2.4], [-17, -36, 20, 1.6], [-52, -89, 8, 2]]) masse(x, y, h, r, .6);
     /* tout en haut : un nid de pie au-dessus de la couronne */
     poutre(V, [X, Y, 40], [X, Y, 45], .7); V.rond(X, Y, 45, 3, .35, { mat: 'carton', cotes: 12 });
     for (let i = 0; i < 8; i++) V.boite(...au(i * 45, 2.85), 45.35, .1, .1, .8, { mat: 'sombre' });
@@ -342,15 +342,15 @@
       const s = -26;
       V.marches([45, -43, -8.9], [60, -26, 0], 2.4, { mat: 'pierre' }); V.marches([61, -48, -17.9], [45, -43, -9], 2.4, { mat: 'pierre' }); V.marches([42, -60, -25.9], [61, -48, -18], 2.4, { mat: 'pierre' });
       arbreMonde(V);
-      V.dome(-52.5, -66.5, s, 2.6, { mat: 'sable' }); for (let i = 0; i < 14; i++) V.boite(-52 + (hasard() - .5) * 8, -63 + (hasard() - .5) * 7, s + .02, .2, .1, .1, { mat: 'sombre', aretes: false });
+      V.dome(-52.5, -80, s, 2.6, { mat: 'sable' }); for (let i = 0; i < 14; i++) V.boite(-52 + (hasard() - .5) * 8, -76 + (hasard() - .5) * 7, s + .02, .2, .1, .1, { mat: 'sombre', aretes: false });
       for (let i = 0; i < 11; i++) { const a = i * 2 * Math.PI / 11, x = 14 + 2.2 * Math.cos(a), y = -96 + 2.2 * Math.sin(a); V.rond(x, y, s, .12, .3, { mat: 'carton', cotes: 6, aretes: false }); V.rond(x, y, s + .3, .35, .25, { r2: .05, mat: 'rouge', cotes: 8, aretes: false }); }
       for (const [x, y] of [[-3, -94], [0, -101], [-8, -100]]) { V.dome(x, y, s, 2, { mat: 'sombre' }); boule(V, x + 2, y + 1, s + .6, .6, 'rose'); }
       for (let i = 0; i < 40; i++) V.boite(19 + (hasard() - .5) * 11, -113 + (hasard() - .5) * 10, s + .5 + hasard() * 3, .2, .2, .2, { mat: 'or', aretes: false });
       V.rond(23, -50, s, 1.5, 1.2, { mat: 'bois', cotes: 9 }); /* la souche, sous la champignonnière */
       /* les arbres : loin du chêne, des clairières et des vues */
-      const libre = [[...ARBRE, 24], [-44, -63, 12], [-45, -88, 8], [14, -96, 5], [-3, -98, 10], [19, -113, 9], [23, -50, 6], [22, -84, 7], [13, -93, 8], [8, -101, 7], [13, -103, 6], [8, -90, 7], [31, -62, 8], [31, -82, 7]];
+      const libre = [[...ARBRE, 24], [-44, -76, 14], [-46, -104, 8], [14, -96, 5], [-3, -98, 10], [19, -113, 9], [23, -50, 6], [22, -84, 7], [13, -93, 8], [8, -101, 7], [13, -103, 6], [8, -90, 7], [31, -62, 8], [31, -82, 7]];
       let n = 0; for (let i = 0; i < 500 && n < 55; i++) {
-        const x = -66 + hasard() * 116, y = -152 + hasard() * 96; if (!dedans(BOIS, x, y) || libre.some(([a, b, rr]) => Math.hypot(x - a, y - b) < rr)) continue;
+        const x = -76 + hasard() * 126, y = -152 + hasard() * 96; if (!dedans(BOIS, x, y) || libre.some(([a, b, rr]) => Math.hypot(x - a, y - b) < rr)) continue;
         n++; const e = 4 + hasard() * 3.5, h = DM.hauteur(x, y); V.rond(x, y, h, e * .04 + .08, e * .45, { mat: 'sombre', cotes: 7, aretes: false }); boule(V, x, y, h + e * .66, e * .34, 'ombre');
       }
       V.personne(9, -105, s);
@@ -361,11 +361,11 @@
       vue('terriers', 'Les terriers', [8, -90], [-6, -98, -25], 45, 2.2),
       vue('clairiere', 'La clairière', [13, -100], [21, -115, -24], 45),
       vue('greve', 'Au pied de la falaise', [33, -64], [20, -46, -24], 48, 2.5),
-      vue('pied', 'Au pied de l’Arbre-Monde', [-43, -90], [-62, -78, 6], 48),
-      vue('racines', 'Dans les racines', [-37, -60], [-56, -60, -19], 48),
-      vue('creux', 'Le creux du tronc', [-64.5, -78], [-40, -78, -22], 50),
-      vue('branche', 'La grande branche', [-44.5, -68.2], [0, 0, 8], 46, 6.7 - sol(-44.5, -68.2)),
-      vue('sommet', 'Tout en haut', [-60.4, -76.4], [0, 0, 6], 48, 47.1 - sol(-60.4, -76.4)),
+      vue('pied', 'Au pied de l’Arbre-Monde', [-45, -106], [-64, -94, 6], 48),
+      vue('racines', 'Dans les racines', [-36, -72], [-60, -74, -19], 48),
+      vue('creux', 'Le creux du tronc', [-66.5, -94], [-40, -94, -22], 50),
+      vue('branche', 'La grande branche', [-46.5, -84.2], [0, 0, 8], 46, 6.7 - sol(-46.5, -84.2)),
+      vue('sommet', 'Tout en haut', [-62.4, -92.4], [0, 0, 6], 48, 47.1 - sol(-62.4, -92.4)),
     ],
     passages: [
       pas('jardins/parvis', 'Le sentier en lacets', 42, -60, ['lisiere', 'greve']),
@@ -373,10 +373,10 @@
       pas('marais/roseaux', 'Vers le marais', 32, -87, ['lisiere', 'clairiere', 'creux']),
       pas('caves', 'La souche creuse', 23, -52.5, ['greve', 'chene'], true),
       /* la branche qui touche la terrasse de l'orage (le pied est perché) */
-      { vers: 'observatoire/terrasse', nom: 'La branche de la terrasse', pos: [-43, -66.5, 5], de: ['branche', 'sommet'], secret: true, perche: true },
+      { vers: 'observatoire/terrasse', nom: 'La branche de la terrasse', pos: [-45, -82.5, 5], de: ['branche', 'sommet'], secret: true, perche: true },
     ],
-    modules: [mod('fourmiliere', -50, -64, [-37, -60], 1.6), mod('refuge:foret', 3.5, -97.5, [22, -84], 1.6), mod('lucioles:chemin', 17.5, -108, [22, -84], 1.6), mod('mycelium:prairie', 14, -96, [22, -84], 1.4),
-      mod('arbre-monde', -50.5, -86, [-43, -90], 1.8, undefined, { sans: true, etat: 'a-creer', nom: 'L’Arbre-Monde' })],
+    modules: [mod('fourmiliere', -50, -77, [-36, -72], 1.6), mod('refuge:foret', 3.5, -97.5, [22, -84], 1.6), mod('lucioles:chemin', 17.5, -108, [22, -84], 1.6), mod('mycelium:prairie', 14, -96, [22, -84], 1.4),
+      mod('arbre-monde', -52.5, -102, [-45, -106], 1.8, undefined, { sans: true, etat: 'a-creer', nom: 'L’Arbre-Monde' })],
   });
 
   /* ---------- les jardins et le labyrinthe ---------- */

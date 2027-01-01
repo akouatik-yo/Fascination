@@ -243,32 +243,34 @@ def respire():
     R = O._racine('respire')
     g = random.Random(3)
     cuir = M.uni('cuir_r', (0.22, 0.008, 0.010), 0.36, 0, 0.55, 110, Coat_Weight=0.35)
+    peau = M.uni('cuir_visage', (0.33, 0.018, 0.016), 0.38, 0, 0.35, 160, Coat_Weight=0.4)
     or_ = _m('or', (0.85, 0.55, 0.14), 0.24, 1)
     pages = M.uni('pages_h', (0.80, 0.62, 0.36), 0.75, 0, 0.5, 600)
     velours = M.velours('rouge')
-    # coussin
+    coussin_m = _m('coussin_n', (0.012, 0.018, 0.085), 0.6, 0, Sheen_Weight=0.8, Sheen_Tint=(0.25, 0.4, 1.0, 1))
+
     def coussin(u, v, s):
         x, y = (u * 2 - 1), (v * 2 - 1)
         h = (1 - abs(x) ** 4) ** 0.5 * (1 - abs(y) ** 4) ** 0.5
         pince = 1 - 0.07 * (1 - abs(x) ** 2) * abs(y) ** 3
         pince2 = 1 - 0.07 * (1 - abs(y) ** 2) * abs(x) ** 3
-        return (x * 0.36 * pince2, y * 0.29 * pince - 0.0, 0.075 + s * 0.073 * h)
+        return (x * 0.35 * pince2, y * 0.28 * pince, 0.07 + s * 0.068 * h)
+    cous = []
     for s in (1, -1):
-        _grille(R, velours, 36, 36, lambda u, v: coussin(u, v, s), nom='coussin')
+        cous.append(_grille(R, coussin_m, 36, 36, lambda u, v: coussin(u, v, s), nom='coussin'))
     bord = [coussin(u / 24, 0, 1) for u in range(25)] + [coussin(1, v / 24, 1) for v in range(1, 25)]
     bord += [coussin(u / 24, 1, 1) for u in range(23, -1, -1)] + [coussin(0, v / 24, 1) for v in range(23, -1, -1)]
     O._tube(R, or_, bord, 0.008, 120, 10, 'passepoil')
     for sx in (-1, 1):
         for sy in (-1, 1):
-            c = Vector((sx * 0.36, sy * 0.29, 0.075))
+            c = Vector((sx * 0.35, sy * 0.28, 0.07))
             O._sphere(R, or_, 0.022, c, 14, 10)
             for k in range(22):
                 a = TAU * k / 22
                 O._tube(R, or_, [c, c + Vector((sx * 0.03 + math.cos(a) * 0.014, sy * 0.03 + math.sin(a) * 0.014, -0.06))],
                         0.0022, 4, 5, 'gland')
-    # livre : plat du bas, pages, plat du haut sur charnière au dos (y = +0.2)
-    L = _vide(R, (0, 0, 0.150), (0, 0, -0.16), 'livre')
-    lx, ly = 0.54, 0.40
+    L = _vide(R, (0, 0, 0.135), (0, 0, -0.10), 'livre')
+    lx, ly = 0.56, 0.46
     D = _vide(L, (0, ly / 2, 0))
     _plat(D, cuir, lx, ly, 0.012, 0.022, 'bas')
     bloc = _vide(D, (0, -0.008, 0.023))
@@ -284,61 +286,118 @@ def respire():
     dessus = _vide(D, (0, 0, 0.115))
     P = _vide(dessus, (0, 0, 0))
     _plat(P, cuir, lx, ly, 0.013, 0.024, 'haut')
-    face = _peinture('cuir.png', (0.20, 0.008, 0.010), 0.36, 0, 0.9, seuil=(0.22, 0.5))
-    couv = _grille(P, face, 40, 30, lambda u, v: ((u - .5) * (lx - .012), -ly + .006 + v * (ly - .012),
-                   0.0262 + 0.024 * (math.sin(math.pi * u) * math.sin(math.pi * v)) ** 0.5), nom='couverture')
-    def hz(x, y):
+
+    cy = -ly / 2
+
+    def relief(x, y):
+        """Le visage endormi modelé dans le cuir."""
+        def b(x0, y0, rx, ry, h):
+            q = ((x - x0) / rx) ** 2 + ((y - y0) / ry) ** 2
+            return h * math.exp(-q)
         u, v = x / (lx - .012) + .5, (y + ly - .006) / (ly - .012)
-        return 0.0272 + 0.024 * max(0, math.sin(math.pi * u) * math.sin(math.pi * v)) ** 0.5
+        bord_ = max(0, math.sin(math.pi * u) * math.sin(math.pi * v)) ** 0.5
+        h = 0.020 * bord_ + b(0, cy - 0.005, 0.135, 0.165, 0.030)                 # le visage
+        h += b(0, cy - 0.005, 0.019, 0.065, 0.026) + b(0, cy - 0.050, 0.030, 0.022, 0.014)   # nez
+        for s in (-1, 1):
+            h += b(s * 0.070, cy + 0.040, 0.048, 0.026, 0.017)                    # paupières
+            h += b(s * 0.072, cy + 0.082, 0.062, 0.014, 0.012)                    # arcades
+            h += b(s * 0.090, cy - 0.045, 0.045, 0.038, 0.010)                    # joues
+        h += b(0, cy - 0.093, 0.050, 0.012, 0.015) + b(0, cy - 0.118, 0.038, 0.013, 0.015)   # lèvres
+        return h
+
+    def hz(x, y):
+        return 0.0262 + relief(x, y)
+    face = _grille(P, peau, 90, 80, lambda u, v: ((u - .5) * (lx - .012), -ly + .006 + v * (ly - .012),
+                   hz((u - .5) * (lx - .012), -ly + .006 + v * (ly - .012))), nom='couverture')
     orn = _vide(P)
-    _rinceaux(orn, or_, lx, ly, -ly / 2, hz)
-    for rr, e in ((0.060, 0.007), (0.040, 0.004)):
-        O._anneau(orn, or_, rr, 0.006, e, (0, -ly / 2, hz(0, -ly / 2) + 0.001), seg=40)
-    O._sphere(orn, _m('rubis', (0.35, 0.0, 0.02), 0.06, 0.3, Coat_Weight=1.0), 0.030,
-              (0, -ly / 2, hz(0, -ly / 2)), 10, 8, (1, 1, 0.55))
-    # dos arrondi
+
+    def trait(pts, e, mat=or_, par=orn):
+        v_, f_ = [], []
+        O._tube_data(v_, f_, O._catmull([Vector((x, y, hz(x, y) + e * 0.6)) for x, y in pts], 30), e, 7)
+        return O._maille('trait', v_, f_, mat, par, angle=60)
+    noir_c = _m('cil', (0.012, 0.002, 0.002), 0.35)
+    levre = _m('levre', (0.10, 0.0, 0.008), 0.12, 0, Coat_Weight=1.0)
+    for s in (-1, 1):
+        arc = [(s * (0.070 + 0.042 * k), cy + 0.040 - 0.014 * (1 - k * k)) for k in (-1, -0.5, 0, 0.5, 1)]
+        trait(arc, 0.0075)
+        trait([(s * (0.070 + 0.046 * k), cy + 0.054 - 0.008 * (1 - k * k)) for k in (-1, -0.5, 0, 0.5, 1)], 0.0055, noir_c)
+        for k in (-0.8, -0.35, 0.1, 0.55, 0.95):
+            x0, y0 = s * (0.070 + 0.042 * k), cy + 0.040 - 0.014 * (1 - k * k)
+            trait([(x0, y0), (x0 + s * 0.005 * (k + 0.6), y0 - 0.017), (x0 + s * 0.012 * (k + 0.6), y0 - 0.027)], 0.0025)
+        trait([(s * 0.022, cy + 0.078), (s * 0.065, cy + 0.096), (s * 0.122, cy + 0.078)], 0.0050)
+        trait([(s * 0.052, cy - 0.104), (s * 0.018, cy - 0.089), (0, cy - 0.097)], 0.0085, levre)
+        trait([(s * 0.050, cy - 0.105), (s * 0.020, cy - 0.108), (0, cy - 0.109)], 0.0050, noir_c)
+        # rinceaux autour du visage
+        for c, rad, a0, se in (((0.210, cy + 0.145), 0.036, 2.2, 1), ((0.212, cy - 0.145), 0.036, -2.2, -1)):
+            trait([(s * x, y) for x, y in _spirale(c, rad, a0, se, 1.35, 26)], 0.0042)
+        trait([(s * 0.012, cy + 0.185), (s * 0.085, cy + 0.165), (s * 0.150, cy + 0.185), (s * 0.235, cy + 0.17)], 0.0046)
+        trait([(s * 0.232, cy + 0.10), (s * 0.214, cy), (s * 0.232, cy - 0.10)], 0.0046)
+        trait([(s * 0.012, cy - 0.180), (s * 0.085, cy - 0.160), (s * 0.150, cy - 0.185), (s * 0.235, cy - 0.17)], 0.0046)
+    trait([(-0.046, cy - 0.110), (-0.018, cy - 0.126), (0.018, cy - 0.126), (0.046, cy - 0.110)], 0.0095, levre)
+    rubis = _m('rubis', (0.35, 0.0, 0.02), 0.06, 0.3, Coat_Weight=1.0, Emission_Color=(1, 0.02, 0.02, 1), Emission_Strength=0.4)
+    O._sphere(orn, rubis, 0.024, (0, cy + 0.15, hz(0, cy + 0.15) + 0.004), 10, 8, (1, 1, 0.6))
+    # l'œil droit s'entrouvre sur le grand soupir
+    oeil = _vide(orn, (0.070, cy + 0.032, hz(0.070, cy + 0.032) + 0.002))
+    O._sphere(oeil, _lueur('blanc_oeil', (1.0, 0.75, 0.35), 0.9, (0.8, 0.6, 0.3)), 0.028, (0, 0, 0), 20, 12, (1.35, 0.75, 0.4))
+    O._sphere(oeil, _lueur('iris', (1.0, 0.30, 0.0), 1.2, (0.3, 0.1, 0.0)), 0.014, (0, -0.002, 0.009), 14, 10, (1, 1, 0.45))
+    O._sphere(oeil, noir_c, 0.0065, (0, -0.002, 0.015), 10, 8, (0.6, 1.1, 0.5))
+    oeil.scale = (1e-3, 1e-3, 1e-3)
+
     def dos(u, v):
         a = math.pi * (v - 0.5)
         return ((u - .5) * lx, -0.012 + 0.048 * math.cos(a), 0.0745 + 0.073 * math.sin(a))
-    d = _grille(D, cuir, 4, 20, dos, epais=0.008, nom='dos')
+    _grille(D, cuir, 4, 20, dos, epais=0.008, nom='dos')
     for x in (-0.19, -0.11, 0.11, 0.19):
         O._tube(D, or_, [(x, -0.012 + 0.052 * math.cos(a), 0.0745 + 0.077 * math.sin(a))
                          for a in [math.pi * (i / 10 - 0.5) for i in range(11)]], 0.006, 30, 8, 'nerf')
-    # coins et fermoir
     for sx in (-1, 1):
         for par, z in ((P, 0.028), (D, 0.001)):
             for y0, sy in ((-ly, 1), (-0.035, -1)):
                 x0 = sx * lx / 2
                 v = [(x0, y0, z), (x0 - sx * 0.075, y0, z), (x0 - sx * 0.03, y0 + sy * 0.03, z), (x0, y0 + sy * 0.075, z)]
-                o = O._maille('coin', v + [(a, b, c + 0.006) for a, b, c in v],
-                              [(0, 1, 2, 3), (7, 6, 5, 4)] + [(i, (i + 1) % 4, (i + 1) % 4 + 4, i + 4) for i in range(4)],
-                              or_, par)
-                O._sphere(par, or_, 0.007, (x0 - sx * 0.018, y0 + sy * 0.018, z + 0.007), 10, 6)
-    ruban = _m('ruban', (0.45, 0.005, 0.02), 0.4, 0, Sheen_Weight=0.5)
-    rb = _grille(D, ruban, 2, 30, lambda u, v: (0.08 + (u - .5) * 0.035 + 0.03 * v * v,
-                 -ly + 0.02 - 0.12 * math.sin(v * 1.5) - 0.02 * v,
-                 0.068 - 0.19 * v ** 1.6 + (0.008 * abs(u - .5) * 2 if v > .95 else 0)), epais=0.002, nom='ruban')
-    poussiere = _grains(R, _lueur('poussiere', (1.0, 0.62, 0.18), 9), g, 46, 0.0042,
-                        ((-0.3, 0.3), (-0.3, -0.12), (0.2, 0.27)))
-    _D[R.name] = dict(P=P, dessus=dessus, corps=corps, ruban=rb, grains=poussiere, couv=couv, orn=orn)
+                O._maille('coin', v + [(a, b, c + 0.006) for a, b, c in v],
+                          [(0, 1, 2, 3), (7, 6, 5, 4)] + [(i, (i + 1) % 4, (i + 1) % 4 + 4, i + 4) for i in range(4)],
+                          or_, par)
+                O._sphere(par, or_, 0.008, (x0 - sx * 0.018, y0 + sy * 0.018, z + 0.007), 10, 6)
+    ruban = _m('ruban', (0.75, 0.45, 0.08), 0.4, 0, Sheen_Weight=0.5)
+    rb = _grille(D, ruban, 2, 30, lambda u, v: (0.14 + (u - .5) * 0.045 + 0.03 * v * v,
+                 -ly + 0.02 - 0.11 * math.sin(v * 1.5) - 0.02 * v,
+                 0.068 - 0.17 * v ** 1.6 + (0.014 * abs(u - .5) * 2 if v > .95 else 0)), epais=0.002, nom='ruban')
+    poussiere = _grains(R, _lueur('poussiere', (1.0, 0.55, 0.12), 6), g, 60, 0.0055,
+                        ((-0.18, 0.18), (-0.30, -0.22), (0.24, 0.30)))
+    _D[R.name] = dict(P=P, dessus=dessus, corps=corps, ruban=rb, grains=poussiere, face=face, orn=orn, L=L, cous=cous, oeil=oeil)
     return R
 
 
 def _souffle(u):
-    # deux respirations ; à la seconde, un grand soupir
-    return 0.8 * _cloche(u, 0.02, 0.42) + 1.2 * _cloche(u, 0.48, 0.96)
+    pts = ((0, 0.0), (0.12, 0.45), (0.31, 1.15), (0.38, 1.15), (0.50, -0.06), (0.65, 1.55), (0.72, 1.55), (1.0, 0.0))
+    for (a, x), (b, y) in zip(pts, pts[1:]):
+        if u <= b:
+            return x + (y - x) * _doux((u - a) / (b - a))
+    return 0.0
 
 
 def respire_action(R, n):
     d = _D[R.name]
-    _anim(d['P'], n, lambda u: Euler((-0.22 * _souffle(u), 0, 0)), 'rotation_euler')
-    _anim(d['dessus'], n, lambda u: Vector((0, 0, 0.115 + 0.012 * _souffle(u))))
-    _deforme(d['corps'], n, lambda p, u: (p.x, p.y, p.z * (1 + (0.16 + 0.80 * (-p.y / 0.37)) * _souffle(u))))
-    _deforme(d['couv'], n, lambda p, u: (p.x, p.y, p.z + max(0, p.z - 0.027) * 1.1 * _souffle(u)))
-    _anim(d['orn'], n, lambda u: Vector((1, 1, 1 + 0.9 * _souffle(u))), 'scale')
-    _anim(d['orn'], n, lambda u: Vector((0, 0, -0.0272 * 0.9 * _souffle(u))))
-    _deforme(d['ruban'], n, lambda p, u: (p.x + 0.035 * _cloche(u, 0.6, 1.0) * (p.y + .38) / -.14, p.y, p.z))
-    _monte(d['grains'], n, random.Random(5), 0.30, 0.5, 1.0)
+    s = _souffle
+    _anim(d['P'], n, lambda u: Euler((-0.13 * s(u), 0, 0)), 'rotation_euler')
+    _anim(d['dessus'], n, lambda u: Vector((0, 0, 0.115 + 0.022 * s(u))))
+    _deforme(d['corps'], n, lambda p, u: (p.x, p.y, p.z * (1 + (0.35 + 0.80 * (-p.y / 0.43)) * s(u))))
+    gonfle = lambda p, u: (p.x, p.y, p.z + max(0, p.z - 0.027) * 0.55 * s(u))
+    _deforme(d['face'], n, gonfle)
+    for o in d['orn'].children:
+        if o.type == 'MESH' and o.name.startswith('trait'):
+            _deforme(o, n, gonfle)
+        else:
+            z0 = o.location.z
+            _anim(o, n, lambda u, z0=z0, o=o, x=o.location.x, y=o.location.y: Vector((x, y, z0 + max(0, z0 - 0.027) * 0.55 * s(u))))
+    _anim(d['oeil'], n, lambda u: Vector((1, _cloche(u, 0.60, 0.94) ** 0.5 if 0.6 < u < 0.94 else 1e-3, 1)) *
+          (1 if 0.6 < u < 0.94 else 1e-3), 'scale')
+    _anim(d['L'], n, lambda u: Vector((1 + 0.07 * s(u), 1 + 0.05 * s(u), 1)), 'scale')
+    _deforme(d['cous'][0], n, lambda p, u: (p.x * (1 + 0.035 * s(u)), p.y * (1 + 0.035 * s(u)),
+                                            p.z - 0.028 * s(u) * max(0, 1 - (p.x / 0.30) ** 2 - (p.y / 0.25) ** 2)))
+    _deforme(d['ruban'], n, lambda p, u: (p.x + 0.07 * max(0, s(u)) * max(0, -(p.y + .42)) / .11, p.y - 0.03 * max(0, s(u)), p.z))
+    _monte(d['grains'], n, random.Random(5), 0.36, 0.34, 1.0, 0.05)
 
 
 # ---------------------------------------------------------------- 2. le livre qui gronde
@@ -588,92 +647,140 @@ def cape():
     bois, or_ = M.bois('acajou', 'z'), M.metal('laiton')
     lin = M.uni('lin', (0.55, 0.40, 0.22), 0.85, 0, 0.6, 300)
     for i in range(3):
-        a = TAU * i / 3 + math.pi / 2 + 0.5
+        a = TAU * i / 3 - math.pi / 2
         d = Vector((math.cos(a), math.sin(a), 0))
         O._tube(R, bois, [Vector((0, 0, 0.30)), d * 0.13 + Vector((0, 0, 0.10)), d * 0.24 + Vector((0, 0, 0.025)),
                           d * 0.29 + Vector((0, 0, 0.055))], [0.028, 0.02, 0.018, 0.012], 20, 10)
-    O._tour(R, bois, [(0.035, 0.28), (0.022, 0.34), (0.030, 0.50), (0.018, 0.58), (0.026, 0.9), (0.020, 0.95)], 20)
+    O._tour(R, bois, [(0.035, 0.28), (0.022, 0.34), (0.034, 0.50), (0.018, 0.58), (0.030, 0.9), (0.020, 0.95)], 20)
     O._tour(R, lin, [(0.05, 0.93), (0.12, 0.96), (0.105, 1.08), (0.13, 1.22), (0.17, 1.33), (0.15, 1.40),
                      (0.07, 1.445), (0.045, 1.46), (0.043, 1.52), (0.001, 1.525)], 32, ech=(1, 0.65, 1))
-    O._tour(R, bois, [(0.05, 1.52), (0.052, 1.535), (0.018, 1.55), (0.014, 1.58), (0.034, 1.61), (0.001, 1.645)], 20)
-    drap = _peinture('broderie.png', (0.012, 0.018, 0.085), 0.55, 0, 0.35, 0.09, (0.16, 0.5),
-                     Sheen_Weight=0.35, Sheen_Tint=(0.25, 0.4, 1.0, 1))
-    doublure = _m('doublure', (0.10, 0.004, 0.02), 0.5, 0, Sheen_Weight=0.5)
+    O._tour(R, bois, [(0.05, 1.52), (0.052, 1.535), (0.018, 1.55), (0.014, 1.58), (0.038, 1.615), (0.001, 1.655)], 20)
+    drap = _peinture('broderie.png', (0.012, 0.018, 0.085), 0.55, 0, 0.5, 0.28, (0.16, 0.5),
+                     Sheen_Weight=1.0, Sheen_Tint=(0.18, 0.34, 1.0, 1), Sheen_Roughness=0.35)
+    doublure = _m('doublure', (0.23, 0.006, 0.035), 0.38, 0, Sheen_Weight=0.8, Sheen_Tint=(1.0, 0.3, 0.35, 1))
 
     def point(u, v, t, dr=0.0):
-        """u : tour (ouvert devant), v : 0 aux épaules, 1 au sol ; t : temps."""
-        ouv = 0.30 + 0.65 * math.sin(v * 1.8) * 0.9
+        """u : tour (ouvert devant), v : 0 aux épaules, 1 au bout de la traîne ; t : temps."""
+        ouv = 0.10 + 0.50 * _doux(v * 1.15) ** 1.5
         a = -math.pi / 2 + ouv / 2 + u * (TAU - ouv)
-        rx = 0.075 + 0.16 * min(1, v * 7) ** 0.6 + 0.30 * v ** 1.6
-        pli = (0.014 + 0.075 * v) * math.sin(a * 11 + 1.6 * math.sin(a * 3)) * min(1, v * 4)
-        onde = 0.065 * v ** 1.4 * math.sin(a * 3 - TAU * 2 * t + v * 4)
-        r = rx + pli + onde + dr
-        z = 1.43 - 1.41 * v ** 1.05 - 0.035 * (1 - min(1, v * 7)) * 0 + 0.05 * v ** 3 * max(0, math.sin(a * 3 - TAU * 2 * t))
-        return Vector((r * math.cos(a), r * math.sin(a) * (0.62 + 0.28 * v), z))
-    nu, nv = 150, 60
-    ext = _grille(R, drap, nu, nv, lambda u, v: point(u, v, 0), lambda u, v: (u * 2.6, (1 - v) * 1.5), 'cape')
-    int_ = _grille(R, doublure, nu, nv, lambda u, v: point(u, v, 0, -0.008), nom='doublure')
-    petit = _grille(R, drap, 80, 14, lambda u, v: point(u, v * 0.24, 0, 0.022 + 0.012 * math.sin(u * 70) * v),
-                    lambda u, v: (u * 2.6, v * 0.4), 'pelerine', 0.006)
+        h = min(1.0, v / 0.86)                                     # la partie qui pend
+        sol = max(0.0, (v - 0.86) / 0.14)                          # ce qui traîne par terre
+        r = 0.090 + 0.165 * min(1, h * 6) ** 0.6 + 0.27 * h ** 1.7 + 0.17 * sol * (1 + 0.7 * max(0, math.sin(a)))
+        s = math.sin(a * 8 + 1.7 * math.sin(a * 2.3))
+        pli = (0.012 + 0.095 * h ** 1.2) * math.copysign(abs(s) ** 0.6, s) * min(1, h * 4) * (1 - 0.6 * sol)
+        # la bourrasque : un pan se soulève largement
+        souffle = _cloche(t, 0.08, 0.92)
+        cote = max(0.0, math.cos(a + 0.35)) ** 2                   # côté droit vu de face
+        gonfle = 0.34 * souffle * cote * h ** 2
+        onde = 0.030 * h ** 1.4 * math.sin(a * 3 - TAU * 2 * t + h * 5)
+        r += pli + onde + gonfle + dr
+        z = 1.43 - 1.41 * h ** 1.04 + 0.012 * max(0, s) * sol + 0.30 * souffle * cote * h ** 3 * (1 + 0.25 * math.sin(TAU * 3 * t))
+        return Vector((r * math.cos(a), r * math.sin(a) * (0.62 + 0.26 * h), max(0.012, z)))
+    nu, nv = 150, 64
+    ext = _grille(R, drap, nu, nv, lambda u, v: point(u, v, 0), lambda u, v: (u * 2.4, (1 - v) * 1.45), 'cape')
+    int_ = _grille(R, doublure, nu, nv, lambda u, v: point(u, v, 0, -0.009), nom='doublure')
+
+    def revers(s, k, v, t):
+        """Le devant retourné : il montre la doublure."""
+        u = 0.002 if s < 0 else 0.998
+        p = point(u, v, t, 0.006)
+        q = point(u + (-s) * 0.040 * k, v, t, 0.006 + 0.028 * math.sin(math.pi * min(1, k * 0.9)))
+        larg = min(1.0, v * 3.0)
+        return p.lerp(q, larg) + Vector((0, -0.012 * k, 0))
+    rev = []
+    for s in (-1, 1):
+        o = _grille(R, doublure, 8, 60, lambda k, v, s=s: revers(s, k, v * 0.9, 0), nom='revers', epais=0.004)
+        rev.append((o, s))
     galons = []
-    for nom, f, n_ in (('g0', lambda k, t: point(0.002, k, t, 0.004), 40), ('g1', lambda k, t: point(0.998, k, t, 0.004), 40),
-                       ('ourlet', lambda k, t: point(k, 0.995, t, 0.004), 150)):
-        o = O._tube(R, or_, [f(i / (n_ - 1), 0) for i in range(n_)], 0.011, n_, 8, nom)
-        galons.append((o, f, n_))
-    O._tube(R, or_, [point(i / 60, 0.235, 0, 0.032) for i in range(61)], 0.007, 120, 8, 'galon')
-    O._tube(R, or_, [point(i / 60, 0.005, 0, 0.026) for i in range(61)], 0.016, 100, 10, 'col')
-    # capuche rabattue
-    _grille(R, drap, 40, 12, lambda u, v: (math.cos(math.pi * u) * (0.17 - 0.06 * v),
-            0.06 + math.sin(math.pi * u) * (0.10 + 0.07 * math.sin(math.pi * v)), 1.47 - 0.20 * v * math.sin(math.pi * u) - 0.04 * (1 - math.sin(math.pi * u))),
-            lambda u, v: (u, v * 0.4), 'capuche', 0.01)
-    ag = Vector((0, -0.125, 1.375))
+    for nom, f, n_, e in (('g0', lambda k, t: point(0.002, k, t, 0.012), 60, 0.012),
+                          ('g1', lambda k, t: point(0.998, k, t, 0.012), 60, 0.012),
+                          ('r0', lambda k, t: revers(-1, 1.0, k * 0.9, t), 50, 0.009),
+                          ('r1', lambda k, t: revers(1, 1.0, k * 0.9, t), 50, 0.009),
+                          ('ourlet', lambda k, t: point(k, 0.998, t, 0.004), 180, 0.013),
+                          ('frise', lambda k, t: point(k, 0.90, t, 0.014) + Vector((0, 0, 0.012 * abs(math.sin(k * 90)))), 240, 0.005)):
+        o = O._tube(R, or_, [f(i / (n_ - 1), 0) for i in range(n_)], e, n_, 8, nom)
+        galons.append((o, f, n_, e))
+    # pèlerine à bord festonné
+    def pel(u, v, dr=0.0):
+        return point(u, v * (0.22 + 0.025 * abs(math.sin(u * 28))), 0, 0.026 + 0.016 * math.sin(u * 60) * v + dr)
+    _grille(R, drap, 120, 14, pel, lambda u, v: (u * 2.4, v * 0.4), 'pelerine', 0.006)
+    O._tube(R, or_, [pel(i / 160, 1.0, 0.004) for i in range(161)], 0.010, 240, 8, 'galon')
+    O._tube(R, or_, [point(i / 60, 0.005, 0, 0.030) for i in range(61)], 0.018, 100, 10, 'col')
+    _grille(R, drap, 40, 12, lambda u, v: (math.cos(math.pi * u) * (0.18 - 0.06 * v),
+            0.07 + math.sin(math.pi * u) * (0.10 + 0.08 * math.sin(math.pi * v)), 1.48 - 0.22 * v * math.sin(math.pi * u) - 0.04 * (1 - math.sin(math.pi * u))),
+            lambda u, v: (u, v * 0.4), 'capuche', 0.012)
+    O._tube(R, or_, [(math.cos(math.pi * i / 30) * 0.182, 0.07 + math.sin(math.pi * i / 30) * 0.10,
+                      1.485 - 0.04 * (1 - math.sin(math.pi * i / 30))) for i in range(31)], 0.010, 60, 8)
+    ag = Vector((0, -0.135, 1.375))
     for s_ in (-1, 1):
-        O._anneau(R, or_, 0.034, 0.012, 0.010, ag + Vector((s_ * 0.040, 0, 0)), (math.pi / 2, 0, 0), 24)
+        O._anneau(R, or_, 0.036, 0.012, 0.011, ag + Vector((s_ * 0.042, 0, 0)), (math.pi / 2, 0, 0), 24)
     saphir = _lueur('saphir', (0.1, 0.35, 1.0), 2.0, (0.0, 0.02, 0.2))
-    O._sphere(R, saphir, 0.030, ag + Vector((0, -0.012, 0)), 10, 8, (1, 0.6, 1.2))
-    O._tube(R, or_, [ag + Vector((-0.06, 0, -0.01)), ag + Vector((0, -0.04, -0.11)), ag + Vector((0.06, 0, -0.01))], 0.004, 30, 6)
-    # étoiles en relief, qui s'allument l'une après l'autre
-    etoiles = []
-    for i in range(46):
-        u = (i * 0.6180339) % 1.0
-        u = 0.04 + 0.92 * u
-        v = 0.25 + 0.70 * ((i * 0.4142135) % 1.0)
-        r = g.uniform(0.016, 0.036)
-        m = _lueur('etoile%d' % i, (1.0, 0.70, 0.25), 0.4, (0.7, 0.45, 0.1))
-        pts = [((r if k % 2 == 0 else r * 0.22) * math.sin(TAU * k / 16) * (1 if k % 4 == 0 else 0.62 if k % 2 == 0 else 1),
-                (r if k % 2 == 0 else r * 0.22) * math.cos(TAU * k / 16) * (1 if k % 4 == 0 else 0.62 if k % 2 == 0 else 1))
+    O._sphere(R, saphir, 0.032, ag + Vector((0, -0.012, 0)), 10, 8, (1, 0.6, 1.2))
+    O._tube(R, or_, [ag + Vector((-0.07, 0, -0.01)), ag + Vector((0, -0.05, -0.13)), ag + Vector((0.07, 0, -0.01))], 0.005, 30, 6)
+
+    # cinq constellations brodées qui s'allument l'une après l'autre
+    def etoile(m, r):
+        pts = [((r if k % 2 == 0 else r * 0.25) * (1 if k % 4 == 0 else 0.6 if k % 2 == 0 else 1) * math.sin(TAU * k / 16),
+                (r if k % 2 == 0 else r * 0.25) * (1 if k % 4 == 0 else 0.6 if k % 2 == 0 else 1) * math.cos(TAU * k / 16))
                for k in range(16)]
-        e = _extrude(R, m, pts, 0.004, 'etoile', 0.0)
-        etoiles.append((e, m, u, v))
-    _D[R.name] = dict(ext=ext, int=int_, petit=petit, et=etoiles, point=point, galons=galons, nu=nu, nv=nv,
-                      poudre=_grains(R, _lueur('poudre', (1.0, 0.75, 0.35), 9), g, 40, 0.005,
-                                     ((-0.45, 0.45), (-0.45, -0.25), (0.15, 1.1))))
+        return _extrude(R, m, pts, 0.006, 'etoile', 0.0)
+    plans = (
+        [(0.045, 0.34), (0.085, 0.43), (0.055, 0.53), (0.115, 0.60)],
+        [(0.955, 0.36), (0.905, 0.45), (0.950, 0.55), (0.890, 0.60)],
+        [(0.085, 0.70), (0.150, 0.66), (0.170, 0.78), (0.100, 0.81), (0.055, 0.74)],
+        [(0.915, 0.70), (0.855, 0.74), (0.890, 0.82), (0.945, 0.80)],
+        [(0.120, 0.26), (0.170, 0.37), (0.205, 0.50), (0.185, 0.88)],
+    )
+    consts = []
+    for k, pl in enumerate(plans):
+        m = _lueur('const%d' % k, (0.12, 0.55, 1.0) if k % 2 else (1.0, 0.55, 0.06), 0.4, (0.5, 0.33, 0.08))
+        ml = _lueur('fil%d' % k, (0.12, 0.55, 1.0) if k % 2 else (1.0, 0.50, 0.04), 0.2, (0.3, 0.2, 0.05))
+        et = [(etoile(m, 0.072 if i % 2 == 0 else 0.050), u, v) for i, (u, v) in enumerate(pl)]
+        fils = []
+        for (u0, v0), (u1, v1) in zip(pl, pl[1:]):
+            chemin = lambda t, u0=u0, v0=v0, u1=u1, v1=v1: [point(u0 + (u1 - u0) * i / 12, v0 + (v1 - v0) * i / 12, t, 0.018) for i in range(13)]
+            fils.append((O._tube(R, ml, chemin(0), 0.0065, 13, 6, 'fil'), chemin))
+        consts.append((m, ml, et, fils))
+    _D[R.name] = dict(ext=ext, int=int_, rev=rev, revers=revers, consts=consts, point=point, galons=galons, nu=nu, nv=nv,
+                      poudre=_grains(R, _lueur('poudre', (1.0, 0.70, 0.22), 7), g, 60, 0.0055,
+                                     ((-0.5, 0.5), (-0.45, -0.28), (0.1, 1.2))))
     return R
 
 
 def cape_action(R, n):
     d = _D[R.name]
-    point = d['point']
+    point, revers = d['point'], d['revers']
     nu, nv = d['nu'], d['nv']
-    for o, dr in ((d['ext'], 0.0), (d['int'], -0.008)):
+    for o, dr in ((d['ext'], 0.0), (d['int'], -0.009)):
         _formes(o, n, lambda i: [point(a / nu, b / nv, i / n, dr) for b in range(nv + 1) for a in range(nu + 1)])
-    for o, f, n_ in d['galons']:
+    for o, s in d['rev']:
+        _formes(o, n, lambda i: [revers(s, a / 8, b / 60 * 0.9, i / n) for b in range(61) for a in range(9)])
+    for o, f, n_, e in d['galons']:
         def forme(i):
             v, fa = [], []
-            O._tube_data(v, fa, [f(k / (n_ - 1), i / n) for k in range(n_)], 0.011, 8)
+            O._tube_data(v, fa, [f(k / (n_ - 1), i / n) for k in range(n_)], e, 8)
             return v
         _formes(o, n, forme)
-    for k, (e, m, u, v) in enumerate(d['et']):
-        def pos(t):
-            return point(u, v, t, 0.012)
-        _anim(e, n, pos)
-        _anim(e, n, lambda t: (lambda c: Vector((c.x, c.y * 1.4, 0)).to_track_quat('-Y', 'Z').to_euler())(pos(t)),
-              'rotation_euler')
-        ph = (u * 0.5 + v * 0.5)                    # la vague de lumière descend en spirale
-        eclat = lambda t, ph=ph: max(0, math.cos(TAU * (t - ph))) ** 10
-        _lum(m, n, lambda t: 0.35 + 9 * eclat(t))
-        _anim(e, n, lambda t: Vector((1, 1, 1)) * (0.8 + 0.7 * eclat(t)), 'scale')
-    _monte(d['poudre'], n, random.Random(12), 0.25, 0.0, 1.0)
+    for k, (m, ml, et, fils) in enumerate(d['consts']):
+        a = 0.02 + k * 0.165
+        allume = lambda t, a=a: _phase(t, a, a + 0.10) * (1 - _phase(t, 0.93, 1.0))
+        eclat = lambda t, a=a: _cloche(t, a, a + 0.22)
+        _lum(m, n, lambda t: 0.10 + 2.0 * allume(t) + 2.5 * eclat(t))
+        _lum(ml, n, lambda t: 0.05 + 2.2 * allume(t))
+        for e, u, v in et:
+            def pos(t, u=u, v=v):
+                return point(u, v, t, 0.022)
+            _anim(e, n, pos)
+            _anim(e, n, lambda t: (lambda c: Vector((c.x, c.y * 1.4, 0)).to_track_quat('-Y', 'Z').to_euler())(pos(t)),
+                  'rotation_euler')
+            _anim(e, n, lambda t: Vector((1, 1, 1)) * (0.55 + 0.45 * allume(t) + 0.7 * eclat(t)), 'scale')
+        for o, chemin in fils:
+            def forme(i):
+                v, fa = [], []
+                O._tube_data(v, fa, chemin(i / n), 0.0065, 6)
+                return v
+            _formes(o, n, forme)
+    _monte(d['poudre'], n, random.Random(12), 0.30, 0.0, 1.0)
 
 
 # ---------------------------------------------------------------- 5. la carte au trésor
@@ -932,7 +1039,7 @@ def scaphandre():
     rp.color_ramp.elements[1].position, rp.color_ramp.elements[1].color = 0.68, (0.04, 0.85, 0.30, 1)
     L_(br.outputs['Fac'], rp.inputs['Fac'])
     L_(rp.outputs['Color'], nt.nodes['Principled BSDF'].inputs['Emission Color'])
-    P = hublot((0, -1, 0.08), 0.112, vert, False)
+    P = hublot((0, -1, 0.08), 0.128, vert, False)
     petit = _lueur('vert2', (0.0, 0.5, 0.25), 0.35, (0.0, 0.06, 0.04))
     for s_ in (-1, 1):
         hublot((s_ * 0.92, -0.40, 0.05), 0.062, petit, True)
@@ -942,14 +1049,34 @@ def scaphandre():
         a_ = C + Vector((s_ * 0.17, -0.16, -0.075))
         O._tube(R, laiton, [a_, a_ + Vector((s_ * 0.025, -0.045, -0.005))], [0.028, 0.028], 2, 14)
         O._sphere(R, cuivre, 0.020, a_ + Vector((s_ * 0.03, -0.052, -0.006)), 12, 8)
-    # le poisson (dans le hublot), les bulles
-    poisson = _vide(P, (0, -0.056, 0))
-    rouge = _lueur('poisson', (1.0, 0.10, 0.0), 0.55, (0.5, 0.05, 0.0))
-    O._sphere(poisson, rouge, 0.036, (0, 0, 0), 18, 12, (1.6, 0.25, 1.05))
-    queue = _vide(poisson, (-0.036, 0, 0))
-    _extrude(queue, rouge, [(0, 0), (-0.032, 0.026), (-0.022, 0), (-0.032, -0.026)], 0.004, 'queue', 0.0)
-    _extrude(poisson, rouge, [(-0.014, 0.020), (0.012, 0.022), (-0.018, 0.044)], 0.003, 'nageoire', 0.0)
-    O._sphere(poisson, _m('oe', (0, 0, 0), 0.1), 0.0055, (0.022, -0.008, 0.006), 10, 8)
+    # le poisson-clown (orange, trois bandes blanches, nageoires bordées), les bulles
+    poisson = _vide(P, (0, -0.062, 0))
+    orange = _lueur('poisson', (1.0, 0.17, 0.0), 0.75, (0.6, 0.10, 0.0))
+    blanc = _lueur('bande', (0.75, 0.85, 1.0), 0.55, (0.8, 0.85, 0.9))
+    noir = _m('liser', (0.004, 0.002, 0.002), 0.25)
+    rx, rz = 0.070, 0.046
+
+    def corps_p(u, v):
+        x = (u * 2 - 1) * rx
+        h = math.sin(math.pi * u) ** 0.65 * (0.75 + 0.25 * u)
+        a = TAU * v
+        return Vector((x, 0.016 * h * math.sin(a), rz * h * math.cos(a)))
+    for i0, i1, m_ in ((0, 7, orange), (7, 10, blanc), (10, 16, orange), (16, 20, blanc), (20, 27, orange), (27, 30, blanc), (30, 32, orange)):
+        _grille(poisson, m_, i1 - i0, 24, lambda u, v, i0=i0, i1=i1: corps_p((i0 + (i1 - i0) * u) / 32, v), nom='corps_poisson')
+    for i in (7, 10, 16, 20, 27, 30):
+        O._tube(poisson, noir, [corps_p(i / 32, k / 24) for k in range(25)], 0.0022, 30, 6)
+    queue = _vide(poisson, (-rx + 0.004, 0, 0))
+
+    def nageoire(par, contour, pos=(0, 0, 0)):
+        _extrude(par, orange, contour, 0.004, 'nageoire', 0.0, pos)
+        O._tube(par, noir, [Vector((x, 0, z)) + Vector(pos) for x, z in contour[1:]], 0.0028, 24, 6)
+    nageoire(queue, [(0.006, 0.006), (-0.030, 0.040), (-0.048, 0.022), (-0.046, -0.022), (-0.030, -0.040), (0.006, -0.006)])
+    nageoire(poisson, [(-0.028, 0.030), (-0.040, 0.066), (-0.010, 0.068), (0.018, 0.043)])
+    nageoire(poisson, [(-0.026, -0.030), (-0.038, -0.060), (-0.004, -0.056), (0.006, -0.038)])
+    nageoire(poisson, [(0.004, -0.006), (-0.026, -0.022), (-0.020, 0.004), (0.006, 0.008)], (0.012, -0.018, -0.006))
+    O._sphere(poisson, blanc, 0.012, (0.046, -0.013, 0.010), 14, 10, (1, 0.5, 1))
+    O._sphere(poisson, noir, 0.007, (0.049, -0.020, 0.010), 10, 8, (1, 0.6, 1))
+    O._tube(poisson, noir, [(0.066, -0.008, -0.008), (0.056, -0.013, -0.014), (0.046, -0.015, -0.012)], 0.0022, 8, 5)
     bulle = _m('bulle', (0.8, 1.0, 0.95), 0.02, 0, Transmission_Weight=1.0, IOR=1.25,
                Emission_Color=(0.3, 1.0, 0.7, 1), Emission_Strength=0.35)
     bulles = _grains(R, bulle, g, 22, 0.014, ((-0.16, 0.16), (-0.33, -0.27), (0.50, 0.62)), 'bulle')
@@ -965,7 +1092,7 @@ def scaphandre_action(R, n):
     # le poisson traverse de gauche à droite, s'arrête au milieu pour nous regarder, repart
     x = lambda u: -0.20 + 0.20 * _phase(u, 0.14, 0.38) + 0.20 * _phase(u, 0.62, 0.82)
     vu = lambda u: 1 if 0.2 < u < 0.78 else 0.0003
-    _anim(d['poisson'], n, lambda u: Vector((x(u), -0.056, 0.012 * math.sin(u * 19))))
+    _anim(d['poisson'], n, lambda u: Vector((x(u), -0.066, 0.012 * math.sin(u * 19))))
     _anim(d['poisson'], n, lambda u: Vector((1, 1, 1)) * (vu(u) * (1 - 0.35 * min(1, (abs(x(u)) / 0.09) ** 2))), 'scale')
     _anim(d['poisson'], n, lambda u: Euler((0, 0, -0.35 * _cloche(u, 0.40, 0.60))), 'rotation_euler')
     _anim(d['queue'], n, lambda u: Euler((0, 0, 0.6 * math.sin(u * 75))), 'rotation_euler')
@@ -1136,10 +1263,33 @@ def patte():
         O._tube(D, ongle, [d * 0.100 + Vector((0, 0, -0.038)), d * 0.148 + Vector((0, 0, -0.045)), d * 0.162 + Vector((0, 0, -0.083))],
                 [0.023, 0.014, 0.001], 14, 10)
         doigts.append((D, d))
-    # la poussière qu'elle soulève et les traces qu'elle a laissées
+    # le meuble au-dessus : un coin de commode galbée, avec son tiroir
+    acajou = M.bois('acajou', 'x')
+    K = _vide(J, (0.20, 0.07, 0.945 - 0.16))
+    O._boite(K, bois, (0.66, 0.36, 0.24), (0, 0, 0.14), 0.035, 3)
+    O._boite(K, creux, (0.72, 0.42, 0.045), (0, 0, 0.285), 0.018, 3)
+    O._boite(K, bois, (0.70, 0.40, 0.030), (0, 0, 0.016), 0.012, 3)
+    O._boite(K, _m('dedans', (0.006, 0.003, 0.002), 0.9), (0.50, 0.012, 0.14), (0.02, -0.178, 0.14), 0.004)
+    T = _vide(K, (0.02, -0.188, 0.14))                              # le tiroir
+    O._boite(T, acajou, (0.52, 0.028, 0.15), (0, 0, 0), 0.012, 3)
+    for x in (-0.18, 0.18):
+        O._anneau(T, laiton, 0.030, 0.008, 0.008, (x, -0.022, 0), (math.pi / 2, 0, 0), 24)
+        O._sphere(T, laiton, 0.012, (x, -0.024, 0.028), 10, 8)
+    O._sphere(T, laiton, 0.017, (0, -0.022, 0), 12, 8, (1, 0.6, 1.4))
+    for s_ in (-1, 1):
+        for cx, cz in ((0.085, 0.0),):
+            pts = _spirale((s_ * cx, cz), 0.038, 0.0 if s_ < 0 else math.pi, -s_, 1.3, 22)
+            O._tube(T, laiton, [(x, -0.018, z) for x, z in pts], [0.005, 0.0015], 30, 6)
+    O._tube(K, laiton, [(x, -0.184, 0.035 + 0.022 * math.sin(x * 22) ** 2) for x in [-0.30 + i * 0.02 for i in range(31)]], 0.006, 90, 8)
+    yeux = _vide(K, (0.02, -0.190, 0.233))
+    oe = _lueur('oeil_t', (1.0, 0.62, 0.05), 3.0)
+    for x in (-0.055, 0.055):
+        O._sphere(yeux, oe, 0.022, (x, -0.008, 0), 16, 10, (1.3, 0.4, 0.8))
+        O._sphere(yeux, _m('pup_t', (0, 0, 0), 0.1), 0.008, (x, -0.018, 0), 10, 8, (0.5, 0.6, 1.5))
+    # la poussière qu'elle soulève
     poussiere = _grains(R, _lueur('pouss', (0.9, 0.65, 0.35), 2.5), random.Random(2), 30, 0.006,
                         ((-0.16, 0.14), (-0.18, 0.04), (0.012, 0.03)))
-    _D[R.name] = dict(P=P, J=J, doigts=doigts, grains=poussiere)
+    _D[R.name] = dict(P=P, J=J, doigts=doigts, grains=poussiere, T=T, yeux=yeux)
     return R
 
 
@@ -1159,6 +1309,10 @@ def patte_action(R, n):
         D.rotation_mode = 'AXIS_ANGLE'
         _anim(D, n, lambda u: (0.65 * tape(u) - 0.35 * saut(u), axe.x, axe.y, 0), 'rotation_axis_angle')
     _monte(d['grains'], n, random.Random(3), 0.10, 0.58, 0.80, 0.06)
+    # au premier bond, le tiroir s'entrouvre : deux yeux
+    ouvre = lambda u: _phase(u, 0.46, 0.60) * (1 - _phase(u, 0.88, 0.96))
+    _anim(d['T'], n, lambda u: Vector((0.02, -0.188 - 0.07 * ouvre(u), 0.14 - 0.075 * ouvre(u))))
+    _anim(d['yeux'], n, lambda u: Vector((1, 1, ouvre(u) * (1 - _cloche(u, 0.70, 0.76)) + 0.001)) * (1 if ouvre(u) > 0.2 else 1e-3), 'scale')
 
 
 # ---------------------------------------------------------------- catalogue
@@ -1174,13 +1328,13 @@ def _m_(ident, faire, action, etiquette, famille, son, effet, lieu, **k):
 
 
 _m_('respire', respire, respire_action, 'Ce livre rouge respire. Il dort.', 'livres', 'deux souffles lents de dormeur',
-    'poussière dorée au second soupir', 'rayonnages de la mezzanine', az=24, el=40, cadence=10, pose=0.7)
+    'poussière dorée au second soupir', 'rayonnages de la mezzanine', az=5, el=55, cadence=10, pose=0.76, marge=1.12)
 _m_('cadenas', cadenas, cadenas_action, 'Ce livre gronde quand on approche.', 'livres', 'grondement sourd puis claquement',
     'étincelles rouges', 'rayonnages de la mezzanine', az=-14, el=30, cadence=14, pose=0.66, marge=1.06)
 _m_('herbier', herbier, herbier_action, 'Un herbier : une fougère a bougé.', 'livres', 'froissement de papier, petit tintement',
     'spores vertes', 'rayonnages de la mezzanine', az=0, el=30, pose=0.6)
 _m_('cape', cape, cape_action, "Une cape d'étoiles brodées.", 'malle', 'carillon très doux', 'étoiles qui s\'allument en spirale',
-    'malle aux souvenirs du grenier', az=8, el=10, cadence=12, pose=0.2)
+    'malle aux souvenirs du grenier', az=6, el=11, cadence=12, pose=0.80, contre=2.6, cle=1.25, marge=1.05)
 _m_('carte-tresor', carte, carte_action, 'Une carte au trésor : une croix, là-bas.', 'voyages',
     'petits pas, puis un coffre qui grince et des pièces', "pas d'or et éclats", 'malle aux souvenirs du grenier',
     az=6, el=22, cadence=10, pose=0.78, marge=1.06)
@@ -1192,4 +1346,4 @@ _m_('scaphandre', scaphandre, scaphandre_action, 'Un casque de scaphandre, au hu
 _m_('voilier', voilier, voilier_action, 'Le petit voilier tangue.', 'voyages', 'bois qui craque, clapotis',
     'vague, poisson volant', 'malle aux souvenirs du grenier', az=12, el=14, cadence=12, pose=0.74)
 _m_('patte', patte, patte_action, 'Une patte de meuble… elle a bougé ?', 'arrière-boutique', 'griffes qui tapotent, puis « toc »',
-    'poussière', "caisses de l'arrière-boutique", az=-6, el=12, cadence=12, pose=0.52)
+    'poussière', "caisses de l'arrière-boutique", az=-12, el=10, cadence=12, pose=0.8, marge=1.06)

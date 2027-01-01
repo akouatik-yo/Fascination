@@ -267,7 +267,9 @@ def queue(c):
             d = unit(d + nr * (.05 - .10 * abs(u) * r))
             pi = nr * (av + .0011 * (n / 2 - abs(u) * n / 2)) + A(1, 0, 0) * (.030 * u) + up * .012
             fr = c['frisson'] * .035 * math.sin(c['t'] * 2 * math.pi * 9 + i * 1.3)
-            nn = unit(nr + A(1, 0, 0) * (.16 * u + fr))
+            toit = 1 - lis(.10, .60, np.float64(r))             # repliée, la queue fait le toit
+            nn = unit(nr + A(1, 0, 0) * (.16 * u + fr + 1.25 * u * toit))
+            pi = pi - nr * (.040 * u * u * toit)
             nn = unit(nn - d * (nn @ d))
             out.append((typ, i, np.stack([np.cross(d, nn), d, nn], -1), pi, e * (1 - .05 * u * u + .010 * math.sin(i * 7.3)), i * 5 + n))
     return out

@@ -234,148 +234,513 @@ def _tiroir(parent, x, y, z, l, h, bois='acajou', bouton=True):
 
 
 # ---------------------------------------------------------------- la cheminée-chouette
+# La façade est un bas-relief : une profondeur analytique D(x, z) (dôme de la tête, disques des yeux, bourrelets des
+# sourcils, bords arrondis) ; la peau, les plumes, les paupières et les moulures s'y posent toutes (y = -D).
 
-def _plume(parent, mat, base, direction, long, larg, ep):
-    """Plume de pierre : feuille bombée à nervure, du point `base` vers `direction` (dans le plan XZ)."""
-    d = V((direction[0], 0, direction[1])).normalized()
-    lat = V((-d.z, 0, d.x))
-    v, f = [], []
-    prof = [(0, .45), (.22, .92), (.5, 1.0), (.75, .72), (.92, .38), (1.0, .05)]
-    for u, w in prof:
-        c = V(base) + d * u * long + V((0, -ep * (.25 + .75 * u), 0))
-        for s, h in ((-1, 0), (-.55, .75), (0, .55), (.55, .75), (1, 0)):
-            v.append(c + lat * s * w * larg / 2 + V((0, -h * ep * w, 0)))
+def _lisse(a, b, x):
+    t = max(0.0, min(1.0, (x - a) / (b - a)))
+    return t * t * (3 - 2 * t)
+
+
+_CH_SOURCIL = [(0.06, 2.46), (0.28, 2.70), (0.62, 2.82), (1.02, 2.88), (1.36, 3.02), (1.62, 3.24)]
+_CH_DEHORS = [(1.58, 0.0), (1.52, 0.75), (1.47, 1.40), (1.62, 2.05), (1.72, 2.55), (1.60, 2.95), (1.15, 3.08), (0.55, 3.22), (0.0, 3.14)]
+_CH_OEIL = (0.57, 2.22)
+
+
+def _ch_demi(z):
+    p = _CH_DEHORS[:6]
+    for (x0, z0), (x1, z1) in zip(p, p[1:]):
+        if z <= z1:
+            return x0 + (x1 - x0) * max(0.0, (z - z0) / (z1 - z0))
+    return p[-1][0]
+
+
+def _ch_dist(pts, x, z):
+    d = 9.0
+    for (ax, az), (bx, bz) in zip(pts, pts[1:]):
+        ux, uz = bx - ax, bz - az
+        t = max(0.0, min(1.0, ((x - ax) * ux + (z - az) * uz) / (ux * ux + uz * uz)))
+        d = min(d, math.hypot(x - ax - ux * t, z - az - uz * t))
+    return d
+
+
+def _ch_D(x, z):
+    ax = abs(x)
+    d = 0.42 + 0.22 * math.exp(-((ax / 1.35) ** 2 + ((z - 2.40) / 0.80) ** 2) ** 2)
+    r = math.hypot((ax - _CH_OEIL[0]) / 0.56, (z - _CH_OEIL[1]) / 0.44)
+    d += -0.085 * math.exp(-(r / 0.80) ** 4) + 0.045 * math.exp(-((r - 1.05) / 0.16) ** 2)
+    db = _ch_dist(_CH_SOURCIL, ax, z)
+    d += 0.17 * math.exp(-(db / 0.13) ** 2) * (1 - 0.5 * _lisse(1.1, 1.7, ax))
+    d += 0.07 * math.exp(-(ax / 0.12) ** 2) * _lisse(1.9, 2.4, z) * (1 - _lisse(2.7, 3.0, z))
+    bord = min(_ch_demi(z) - ax, 3.16 - z)
+    d -= 0.17 * (1 - max(0.0, min(1.0, bord / 0.32))) ** 2
+    return max(0.10, d)
+
+
+def _ch_arche(x):
+    """Hauteur de l'ouverture à l'abscisse x (0 hors de l'ouverture)."""
+    return 0.95 + 0.85 * math.sqrt(max(0.0, 1 - (x / 0.88) ** 2)) if abs(x) < 0.88 else 0.0
+
+
+def _ch_pierre(nom, k=1.0):
+    """Pierre grise rosée taillée : nuance par sommet (col), crasse dans les creux (occlusion), grain et piqûres."""
+    nom = 'o_chouette_' + nom
+    m = bpy.data.materials.get(nom)
+    if m:
+        return m
+    m, nt, b = M._nouvelle(nom)
+    vec = M._coord(nt)
+    f = M._bruit(nt, vec, 2.3, 8, 0.68, 0.6)
+    base = M._rampe(nt, f, ((0.32, (.155 * k, .112 * k, .092 * k)), (0.50, (.30 * k, .235 * k, .19 * k)), (0.70, (.43 * k, .35 * k, .28 * k))))
+    a = M._n(nt, 'ShaderNodeAttribute', attribute_name='col')
+    m1 = M._n(nt, 'ShaderNodeVectorMath', operation='MULTIPLY')
+    nt.links.new(base, m1.inputs[0])
+    nt.links.new(a.outputs['Color'], m1.inputs[1])
+    ao = M._n(nt, 'ShaderNodeAmbientOcclusion')
+    ao.inputs['Distance'].default_value = 0.09
+    ao.samples = 6
+    cr = M._rampe(nt, ao.outputs['AO'], ((0.25, (.24, .19, .16)), (0.62, (.72, .68, .64)), (0.92, (1.12, 1.1, 1.08))))
+    m2 = M._n(nt, 'ShaderNodeVectorMath', operation='MULTIPLY')
+    nt.links.new(m1.outputs[0], m2.inputs[0])
+    nt.links.new(cr, m2.inputs[1])
+    nt.links.new(m2.outputs[0], b.inputs['Base Color'])
+    M._set(b, Roughness=0.72, Specular_IOR_Level=0.35)
+    M._relief(nt, b, M._bruit(nt, vec, 38, 8, 0.72), 0.55, 0.014)
+    return m
+
+
+def _ch_col(x, z, k=1.0):
+    """Nuance d'un point de la façade : suie au-dessus du foyer, pied plus sale, marbrures."""
+    s = math.exp(-((x / 0.75) ** 2 + ((z - 1.85) / 0.30) ** 2))
+    n = noise.noise(V((x * 3.1, z * 3.1, 7.3)))
+    v = k * (1 + .16 * n) * (1 - .50 * s) * (0.80 + 0.20 * _lisse(0.1, 0.6, z))
+    return (v * (1 + .04 * n), v, v * (1 - .05 * n - .04 * s))
+
+
+def _ch_plume(v, f, col, g, bx, bz, ang, long, larg, ep=0.035, lever=0.05, courbe=0.0, k=1.0, dd=0.0, fond=0.04, n=8):
+    """Plume de pierre posée sur la façade : de la base (bx, bz) vers l'angle `ang` (plan XZ), nervure et barbes."""
+    prof = ((0, .50), (.12, .80), (.30, .99), (.48, 1.0), (.66, .88), (.80, .70), (.92, .44), (1.0, .07))
+    sec = ((-1, None, .74), (-.90, .50, .86), (-.52, .92, 1.08), (-.10, .45, .70), (0, 1.0, 1.22), (.10, .45, .70),
+           (.52, .92, 1.08), (.90, .50, .86), (1, None, .74))
+    base = len(v)
+    px, pz, a = bx, bz, ang
+    u0 = 0.0
+    teinte = k * g.uniform(.86, 1.14)
+    for i, (u, w) in enumerate(prof):
+        px += math.cos(a) * (u - u0) * long
+        pz += math.sin(a) * (u - u0) * long
+        a += courbe * (u - u0)
+        u0 = u
+        lx, lz = -math.sin(a), math.cos(a)
+        w_ = w * larg / 2 * (1 + (.09 if i % 2 else -.07) * (0 < i < 7))
+        for s, h, c in sec:
+            x, z = px + lx * s * w_, pz + lz * s * w_
+            z_ = z
+            d = _ch_D(x, z) + dd
+            if h is None:
+                y = -(d - fond)
+            else:
+                y = -(d + lever * u ** 1.6 + ep * h * (.35 + .65 * min(1.0, w * 1.3)))
+            v.append((x, y, z_))
+            col.append(_ch_col(x, z, teinte * c * (.80 + .32 * u)))
+    m = len(sec)
     for i in range(len(prof) - 1):
-        for k in range(4):
-            a = i * 5 + k
-            f.append((a, a + 1, a + 6, a + 5))
-        f.append((i * 5 + 4, i * 5, i * 5 + 5, i * 5 + 9))
-    f.append((0, 1, 2, 3, 4))
-    n = (len(prof) - 1) * 5
-    f.append((n + 4, n + 3, n + 2, n + 1, n))
-    O._maille('plume', v, f, mat, parent, angle=50)
+        for j in range(m - 1):
+            p = base + i * m + j
+            f.append((p, p + 1, p + m + 1, p + m))
+    f.append(tuple(base + j for j in range(m)))
+    f.append(tuple(base + (len(prof) - 1) * m + j for j in range(m - 1, -1, -1)))
+
+
+def _ch_cordon(parent, mat, pts, rayon, dd=0.0, n=24, cotes=10, k=1.0, nom='cordon', aplati=1.0):
+    """Bourrelet posé sur la façade le long de points (x, z) ; dd = saillie au-dessus de la peau."""
+    ctrl = [V((x, -(_ch_D(x, z) + dd), z)) for x, z in pts]
+    v, f = [], []
+    O._tube_data(v, f, O._catmull(ctrl, n), rayon, cotes, True, aplati)
+    O._maille(nom, v, f, mat, parent, angle=70, col=[_ch_col(p[0], p[2], k) for p in v])
+
+
+def _ch_peau(R, mat):
+    """La façade entre l'arche et la silhouette, en bandes propres, et ses chants jusqu'au mur."""
+    def chemin(pts, n):
+        p = O._catmull([V((x, 0, z)) for x, z in pts], 200)
+        d = [0.0]
+        for a, b in zip(p, p[1:]):
+            d.append(d[-1] + (b - a).length)
+        r, k = [], 0
+        for i in range(n):
+            s = d[-1] * i / (n - 1)
+            while k < len(d) - 2 and d[k + 1] < s:
+                k += 1
+            r.append(p[k].lerp(p[k + 1], (s - d[k]) / (d[k + 1] - d[k] + 1e-9)))
+        return r
+    ni, nj = 64, 34
+    dedans = [V((.90, 0, 0)), V((.90, 0, .48))] + [V((.90 * math.cos(PI / 2 * i / 20), 0, .95 + .87 * math.sin(PI / 2 * i / 20))) for i in range(21)]
+    dedans = chemin([(p.x, p.z) for p in dedans[::2] + dedans[-1:] if True][:-1], ni)
+    dehors = chemin(_CH_DEHORS, ni)
+    for s in (-1, 1):
+        v, f, col = [], [], []
+        for i in range(ni):
+            for j in range(nj + 1):
+                p = dedans[i].lerp(dehors[i], j / nj)
+                x = s * max(0.0, p.x)
+                v.append((x, -_ch_D(x, p.z), p.z))
+                col.append(_ch_col(x, p.z, .93))
+        for i in range(ni):
+            p = dehors[i]
+            v.append((s * p.x, 0.0, p.z))
+            col.append((.5, .5, .5))
+        for i in range(ni - 1):
+            for j in range(nj):
+                a = i * (nj + 1) + j
+                q = (a, a + 1, a + nj + 2, a + nj + 1)
+                f.append(q if s > 0 else q[::-1])
+            a, b, c = i * (nj + 1) + nj, (i + 1) * (nj + 1) + nj, ni * (nj + 1) + i
+            q = (a, c, c + 1, b)
+            f.append(q if s > 0 else q[::-1])
+        O._maille('facade', v, f, mat, R, angle=75, col=col, recalc=False)
+
+
+def _ch_oeil(R, g, mat, ombre, s):
+    """Œil clos : lourde paupière du haut bombée, fente sombre, paupière du bas, pli, cils."""
+    cx, cz = s * _CH_OEIL[0], _CH_OEIL[1]
+    W, HT, HB = 0.43, 0.26, 0.25
+
+    def ligne(u):
+        return cz - 0.015 - 0.125 * max(0.0, 1 - u * u) ** .8
+
+    def haut(u):
+        return cz + HT * max(0.0, 1 - u * u) ** .5 - .015
+
+    def bas(u):
+        return cz - HB * max(0.0, 1 - u * u) ** .55 - .02
+
+    def bombe(u):
+        return 0.19 * max(0.0, 1 - u * u) ** .5
+    nu, nv = 40, 16
+
+    def nappe(f_z, f_d, k, nv_, nom):
+        v, f, col = [], [], []
+        for j in range(nv_ + 1):
+            t = j / nv_
+            for i in range(nu + 1):
+                u = math.sin((i / nu - .5) * PI)
+                x, z = cx + u * W, f_z(u, t)
+                v.append((x, -(_ch_D(x, z) + f_d(u, t)), z))
+                col.append(_ch_col(x, z, k * (1 + .10 * math.sin(t * 9 + u * 2) * .5)))
+        for j in range(nv_):
+            for i in range(nu):
+                a = j * (nu + 1) + i
+                f.append((a, a + nu + 1, a + nu + 2, a + 1))
+        O._maille(nom, v, f, mat, R, angle=70, col=col, recalc=False)
+    nappe(lambda u, t: haut(u) + (ligne(u) - haut(u)) * t,
+          lambda u, t: bombe(u) * math.sin(t * PI * .70) ** .8 + .012 * math.sin(t * PI * 3) * (t < .5), 1.08, nv, 'paupiere')
+    nappe(lambda u, t: ligne(u) - .012 + (bas(u) - ligne(u) + .012) * t,
+          lambda u, t: bombe(u) * .48 * (1 - t * t) + .012, .98, 10, 'paupiere_basse')
+    us = [math.sin((i / 16 - .5) * PI) for i in range(17)]
+    pts = lambda fz, fd: [V((cx + u * W, -(_ch_D(cx + u * W, fz(u)) + fd(u)), fz(u))) for u in us]
+    for nom, m_, p, r, k in (('levre', mat, pts(ligne, lambda u: bombe(u) * .80 + .004), [.016, .038, .016], 1.22),
+                             ('fente', ombre, pts(lambda u: ligne(u) - .040, lambda u: bombe(u) * .53 + .004), [.006, .022, .006], .35),
+                             ('levre_basse', mat, pts(lambda u: ligne(u) - .072, lambda u: bombe(u) * .53), [.008, .020, .008], 1.1),
+                             ('pli', mat, pts(lambda u: haut(u) + .005, lambda u: .015 + bombe(u) * .06), [.018, .038, .018], 1.05),
+                             ('pli2', mat, pts(lambda u: haut(u) * .45 + ligne(u) * .55 + .03, lambda u: bombe(u) * .93), [.002, .011, .002], .72),
+                             ('cerne', mat, pts(lambda u: bas(u) - .012, lambda u: .012), [.012, .027, .012], 1.1)):
+        v, f = [], []
+        O._tube_data(v, f, O._catmull(p, 30), r, 8)
+        O._maille(nom, v, f, m_, R, angle=70, col=[_ch_col(q[0], q[2], k) for q in v])
+    # cils de pierre qui tombent de la paupière
+    v, f, col = [], [], []
+    for i in range(11):
+        u = -.90 + .18 * i
+        x, z = cx + u * W, ligne(u)
+        _ch_plume(v, f, col, g, x, z + .005, -PI / 2 + u * .75 * 1.0, .10 + .035 * (1 - u * u), .038, .018,
+                  .035, 0, .72, bombe(u) * .80, fond=.005)
+    O._maille('cils', v, f, mat, R, angle=50, col=col)
+
+
+def _ch_volute(cx, cz, r0, a0, tours, sens, n=28):
+    return [(cx + math.cos(a0 + sens * i / n * tours * TAU) * r0 * (1 - .82 * i / n),
+             cz + math.sin(a0 + sens * i / n * tours * TAU) * r0 * (1 - .82 * i / n)) for i in range(n + 1)]
+
+
+def _ch_briques(R, g):
+    """Le cœur du foyer : fond et joues de briques noircies, une à une."""
+    tons = [M.uni('brique%d' % i, c, 0.85, 0, 1.0, 26) for i, c in
+            enumerate(((.30, .13, .060), (.22, .095, .048), (.36, .18, .080), (.10, .05, .030), (.045, .028, .020)))]
+
+    def ton(x, z):
+        s = math.exp(-(x / .45) ** 2) * _lisse(.55, 1.5, z)
+        return tons[4 if g.random() < s * .85 else (3 if g.random() < s + .08 else g.randrange(3))]
+    O._boite(R, tons[4], (1.86, .05, 1.90), (0, .0, .95), .004)
+    h = .122
+    for r in range(15):
+        z = .15 + h * (r + .5)
+        x = -.90 + (.11 if r % 2 else 0) - .22
+        while x < .90:
+            a, b = max(-.90, x), min(.90, x + .22)
+            x += .22
+            if b - a < .03 or z > _ch_arche((a + b) / 2) + .08:
+                continue
+            O._boite(R, ton((a + b) / 2, z), (b - a - .012, .05, h - .012), ((a + b) / 2, -.04 - g.uniform(0, .012), z), .009, 1)
+        if z < 1.25:
+            for s in (-1, 1):
+                for i in range(2):
+                    O._boite(R, ton(s * .7, z), (.05, .19, h - .012), (s * (.885 - g.uniform(0, .01)), -.17 - .20 * i + (.05 if r % 2 else 0), z), .009, 1)
+    # voûte intérieure, sous l'arche
+    def voute(u, v):
+        a = PI * u
+        return V((-.885 * math.cos(a), -v * .46, .95 + .85 * math.sin(a)))
+    _grille(R, tons[3], voute, 30, 2, 'voute', 40)
 
 
 def cheminee_chouette(graine=101, energie=60.0):
-    """Cheminée de pierre en chouette endormie (l 3,2 m, h 3,7 m). Dos en y = 0, âtre allumé (groupe 'bougies')."""
+    """Cheminée de pierre en chouette endormie (l 3,5 m, h 3,8 m). Dos en y = 0, âtre allumé (groupe 'bougies')."""
     g = random.Random(graine)
     R = O._racine('cheminee_chouette')
-    pr, noir = _pierre(), M.uni('suie', (0.018, 0.011, 0.008), 0.95, 0, 0.8, 18)
-    demi, za = 0.88, 0.95            # ouverture
-    arche = [(-demi, 0.22)] + _arc(0, za, demi, 0.82, PI, 0, 28) + [(demi, 0.22)]
-    # fond noirci et joues
-    _prisme(R, noir, arche, -0.10, -0.02, 0.0)
+    pr, ombre = _ch_pierre('claire'), _ch_pierre('ombre', .34)
+    laiton, fer = M.metal('vieilor'), _fonte()
+    _ch_peau(R, pr)
+    _ch_briques(R, g)
+    # l'arche : deux moulures et des joints
+    for r_, sect, y in ((.945, _section(.19, .15), -.40), (.885, _section(.07, .05), -.46)):
+        ch = [(-r_, .14)] + _arc(0, .95, r_, r_ - .025, PI, 0, 40) + [(r_, .14)]
+        _profil(R, _ch_pierre('moulure', 1.12), ch, sect, pos=(0, y, 0))
+    for m_ in [o for o in R.children if o.name.startswith('moulure')]:
+        a = m_.data.color_attributes.new('col', 'FLOAT_COLOR', 'POINT')
+        a.data.foreach_set('color', [c for p in m_.data.vertices for c in (*_ch_col(p.co.x, p.co.z, 1.0), 1.0)])
+    # socles des piédroits
     for s in (-1, 1):
-        _prisme(R, pr, [(s * demi, 0), (s * 1.42, 0), (s * 1.36, 1.6), (s * 1.24, 2.0), (s * demi, 2.0)][::s], -0.50, 0.0, 0.03)
-        for z, l, h in ((0.22, .46, .22), (1.60, .42, .16)):
-            O._boite(R, pr, (l, .64, h), (s * 1.16, -.32, z), .035)
-    # claveaux
-    n = 11
-    for i in range(n):
-        a0, a1 = PI - PI * i / n - .008, PI - PI * (i + 1) / n + .008
-        sortie = -.60 - g.uniform(0, .035) - (.05 if i == n // 2 else 0)
-        ext = _arc(0, za, demi + .30, 1.12, a0, a1, 4)
-        _prisme(R, pr, _arc(0, za, demi, .82, a0, a1, 4) + ext[::-1], sortie, -.45, 0.018)
+        for z, l, p, h in ((.17, .70, .66, .20), (.31, .62, .58, .09), (.42, .56, .54, .07)):
+            b_ = (l, p, h)
+            o = O._boite(R, pr, b_, (s * 1.24, -p / 2 + .02, z), .028, 2)
+            a = o.data.color_attributes.new('col', 'FLOAT_COLOR', 'POINT')
+            a.data.foreach_set('color', [c for _ in o.data.vertices for c in (.85, .82, .80, 1.0)])
+    # ---- plumage
+    v, f, col = [], [], []
+
+    def pl(s, x, z, ang, long, larg, **kw):
+        """ang en degrés pour le côté droit ; le côté gauche est son miroir."""
+        a = math.radians(ang if s > 0 else 180 - ang)
+        j = g.uniform
+        if 'courbe' in kw:
+            kw['courbe'] *= s
+        _ch_plume(v, f, col, g, s * x + j(-.008, .008), z + j(-.008, .008), a + j(-.05, .05), long * j(.93, 1.07), larg, **kw)
+    ex, ez = _CH_OEIL
     for s in (-1, 1):
-        for k in range(4):
-            O._boite(R, pr, (.29, .17, .172), (s * (demi + .145), -.525 - g.uniform(0, .03), .33 + k * .178), .022)
-    _prisme(R, pr, [(-demi - .30, 1.0)] + _arc(0, za, demi + .28, 1.10, PI, 0, 24) + [(demi + .30, 1.0), (1.30, 1.9), (1.30, 2.75),
-                                                                          (-1.30, 2.75), (-1.30, 1.9)], -.40, 0.0, .02)
-    # la tête : disques faciaux, yeux clos, bec, aigrettes
-    zy = 2.52
-    ombre = M.uni('pierre_ombre', (0.085, 0.066, 0.050), 0.85, 0, 0.9, 14)
-    for s in (-1, 1):
-        cx = s * .55
-        for rang, (r0, long, larg, y, nb) in enumerate(((.46, .30, .15, -.42, 26), (.33, .22, .12, -.47, 22),
-                                                       (.22, .17, .09, -.52, 18))):
+        # collerette des disques : deux couronnes rayonnantes
+        for rx, rz, long, larg, nb, lever, dd, dec in ((.47, .37, .30, .125, 30, .035, 0, 0), (.44, .33, .17, .085, 30, .040, .012, .5)):
             for i in range(nb):
-                a = TAU * (i + .5 * rang) / nb
-                d = (math.cos(a), math.sin(a))
-                base = (cx + d[0] * r0 * .88, y, zy + d[1] * r0 * .88)
-                if s * (cx + d[0] * (r0 + long * .5)) < .02:
+                t = TAU * (i + dec) / nb
+                c, sn = math.cos(t), math.sin(t)
+                x, z = ex + c * rx, ez + sn * rz
+                if x < .12 or z > 2.52:
                     continue
-                _plume(R, pr, base, (d[0] + s * .12, d[1]), long * (1 + g.uniform(-.1, .1)), larg, .055)
-        O._sphere(R, pr, .30, (cx, -.43, zy), 36, 18, (1, .55, 1))
-        # paupière close : gros bombé, bord épais, cils en éventail
-        O._sphere(R, pr, .25, (cx, -.54, zy), 32, 16, (1.05, .55, .88), 'paupiere')
-        bord = [V((cx + math.cos(a) * .235, -.60 - .06 * math.sin(-a), zy + .02 + math.sin(a) * .11))
-                for a in [PI + PI * i / 14 for i in range(15)]]
-        O._tube(R, ombre, bord, [.022, .042, .022], 22, 10, 'cil')
-        haut = [V((cx + math.cos(a) * .265, -.565 - .04 * math.sin(a), zy + math.sin(a) * .225))
-                for a in [PI * .06 + PI * .88 * i / 14 for i in range(15)]]
-        O._tube(R, pr, haut, [.02, .036, .02], 22, 8, 'pli')
-        for i in range(2, 13, 2):
-            p = bord[i]
-            O._tube(R, ombre, [p, p + V((s * .02 + (p.x - cx) * .14, -.012, -.06)), p + V((s * .045 + (p.x - cx) * .3, -.004, -.095))],
-                    [.017, .004], 8, 6, 'cil')
-        # sourcils : bourrelet de plumes qui part du bec et s'envole vers les tempes
-        arc_ = [V((s * .06, -.62, zy + .10)), V((s * .30, -.70, zy + .31)), V((s * .66, -.69, zy + .36)), V((s * .98, -.60, zy + .50)),
-                V((s * 1.28, -.50, zy + .74))]
-        O._tube(R, pr, arc_, [.05, .085, .075, .05, .01], 30, 12, 'sourcil', aplati=.8)
-        pts_ = O._catmull(arc_, 12)
-        for i in range(1, 11):
-            p_, d_ = pts_[i], (pts_[i + 1] - pts_[i - 1]).normalized()
-            _plume(R, pr, (p_.x, p_.y + .02, p_.z + .02), (d_.x + s * .1, d_.z + .45), .24 + .012 * i, .10, .055)
-        # aigrettes dressées vers l'extérieur
-        for i in range(11):
-            u = i / 10
-            base = (s * (.10 + .92 * u), -.50 + .10 * u, zy + .24 + .27 * u ** .8)
-            _plume(R, pr, base, (s * (.55 + .5 * u), .62), .30 + .36 * u, .15, .07)
-            if i % 2 == 0:
-                _plume(R, pr, (base[0], base[1] + .08, base[2] + .12), (s * (.35 + .6 * u), .9), .26 + .30 * u, .13, .05)
-        # joues et plumage des épaules
-        for rang in range(5):
-            for i in range(3):
-                x = s * (1.02 + i * .16 + .07 * (rang % 2))
-                if abs(x) > 1.40:
+                lg = long
+                while lg > .07 and z + sn * lg < _ch_arche(x + c * lg) + .10:
+                    lg -= .03
+                pl(s, x, z, math.degrees(math.atan2(sn, c * .9)), lg, larg, lever=lever, dd=dd, ep=.028)
+        # sourcils : trois rangs de longues plumes qui s'envolent vers les tempes
+        arc_ = O._catmull([V((x, 0, z)) for x, z in _CH_SOURCIL], 60)
+        for rang, (dz, tilt, lon0, lon1, larg, lever, nb, ku) in enumerate(
+                ((.115, 50, .20, .40, .105, .055, 11, .96), (.045, 30, .24, .46, .12, .075, 11, 1.02), (-.045, 7, .22, .42, .11, .065, 12, 1.14))):
+            for i in range(nb - 1, -1, -1):
+                u = (i + .35 * rang) / nb
+                p = arc_[int(u * 59)]
+                d = arc_[min(59, int(u * 59) + 3)] - arc_[max(0, int(u * 59) - 3)]
+                ang = math.degrees(math.atan2(d.z, d.x))
+                nx, nz = -d.z, d.x
+                L = math.hypot(nx, nz)
+                pl(s, p.x + nx / L * dz, p.z + nz / L * dz, ang + tilt * (.45 + .55 * u) - (8 if rang == 2 else 0),
+                   lon0 + (lon1 - lon0) * u, larg, lever=lever, dd=.008 * (2 - rang) if rang < 2 else .03, ep=.045, k=ku,
+                   courbe=-.30 if rang < 2 else .25)
+        # aigrettes : grandes rémiges dressées au-delà de la tête
+        for x, z, ang, long, larg, lever, dd in ((1.00, 2.96, 52, .52, .16, .06, 0), (1.18, 2.94, 42, .62, .17, .07, .015),
+                                                  (1.34, 2.90, 31, .60, .17, .07, .03), (1.44, 2.82, 18, .52, .16, .06, .02),
+                                                  (1.47, 2.68, 6, .40, .14, .05, .01)):
+            pl(s, x, z, ang, long, larg, lever=lever, dd=dd, ep=.05, courbe=.35, fond=.10, k=1.04)
+        # joues et épaules : rangs qui descendent, du plus bas au plus haut
+        for rang in range(8, -1, -1):
+            z = 2.38 - rang * .135
+            bord = _ch_demi(z) - .10
+            x = bord - (.04 if rang % 2 else .0)
+            while x > .62:
+                if math.hypot((x - ex) / .56, (z - .06 - ez) / .45) > 1.08 and z - .22 > _ch_arche(x) + .06:
+                    pl(s, x, z, -70 - 14 * max(0, 1.5 - x), .25 + .012 * rang, .13, lever=.045, ep=.032, courbe=-.25)
+                x -= .135
+        # ailes repliées sur les piédroits : longues rémiges jusqu'au socle
+        for x, z, long, larg, dd in ((1.41, 1.22, .74, .17, 0), (1.31, 1.34, .84, .17, .012), (1.20, 1.38, .82, .15, .022),
+                                     (1.09, 1.36, .58, .13, .03)):
+            pl(s, x, z, -92, long, larg, lever=.035, dd=dd, ep=.036, courbe=-.06, k=.96)
+        for i in range(4):
+            pl(s, 1.42 - i * .14, 1.33 + .02 * i, -84, .30, .15, lever=.05, dd=.028, ep=.03)
+        # sommet du crâne
+        for rang, (z, n_, x1) in enumerate(((3.00, 7, .98), (2.90, 6, .70), (2.76, 4, .40), (2.62, 3, .22))):
+            for i in range(n_):
+                x = .04 + (x1 - .04) * (i + .5 * (rang % 2)) / n_
+                if _ch_dist(_CH_SOURCIL, x, z) < .10 and rang > 0:
                     continue
-                _plume(R, pr, (x, -.38 - .012 * rang, 2.42 - rang * .17), (s * .22, -1), .30, .17, .05)
-    # bec crochu
-    O._tube(R, pr, [(0, -.46, zy + .22), (0, -.66, zy + .04), (0, -.76, zy - .16), (0, -.71, zy - .34), (0, -.62, zy - .38)],
-            [.085, .125, .09, .045, .008], 26, 16, 'bec', aplati=.72)
-    O._tube(R, M.uni('pierre_bec', (.52, .32, .10), .55, .25, .7, 25), [(0, -.50, zy + .20), (0, -.71, zy + .03), (0, -.82, zy - .18), (0, -.76, zy - .38), (0, -.65, zy - .43)],
-            [.07, .13, .095, .05, .006], 26, 16, 'bec', aplati=.7)
-    for i in range(9):   # front
-        x = (i - 4) * .085
-        _plume(R, pr, (x, -.47, zy + .20 + .012 * abs(i - 4)), (x * 1.2, 1), .30 - .02 * abs(i - 4), .11, .06)
-    for i in range(13):  # collerette sous la tête
-        x = (i - 6) * .17
-        if abs(x) > .12:
-            _plume(R, pr, (x, -.46, 2.08 + .02 * abs(i - 6)), (x * .35, -1), .22, .16, .055)
-    for z, l, p, h in ((3.02, 2.35, .52, .09), (3.11, 2.55, .58, .07), (3.5, 1.55, .36, .10)):
-        O._boite(R, pr, (l, p, h), (0, -p / 2, z), .03)
-    _prisme(R, pr, [(-1.0, 3.14), (1.0, 3.14), (.72, 3.46), (-.72, 3.46)], -.34, 0, .03)
-    # sole, chenets, bûches, feu
-    for i in range(7):
-        x = -1.5 + (i + .5) * 3.0 / 7
-        O._boite(R, pr, (3.0 / 7 - .014, .95 + g.uniform(-.03, .03), .14), (x, -.46, .07), .03)
-    O._boite(R, noir, (1.74, .50, .03), (0, -.30, .155), .008)
-    fer, laiton = _fonte(), M.metal('vieilor')
+                pl(s, x, z - .06, 90 - x * 38, .22 - .012 * rang, .105, lever=.04, ep=.03, dd=.004 * rang)
+        # entre les yeux, la crête du nez
+        pl(s, .05, 2.42, 80, .24, .075, lever=.05, dd=.03, k=1.12)
+        pl(s, .10, 2.20, 103, .25, .065, lever=.03, dd=.012, k=1.08)
+        # autour du bec et sur la clef de l'arche : petite barbe
+        for x, z, ang, long in ((.13, 2.10, -96, .22), (.22, 2.16, -72, .25), (.31, 2.22, -55, .22), (.12, 2.28, -80, .20)):
+            pl(s, x, z, ang, long, .09, lever=.04, dd=.015, ep=.028)
+    pl(1, 0, 2.52, 90, .34, .13, lever=.07, dd=.04, k=1.1)
+    O._maille('plumage', v, f, pr, R, angle=48, col=col)
+    # ---- yeux, bec
     for s in (-1, 1):
-        x = s * .58
-        _balustre(R, laiton, (x, -.70, .14), .62, .062)
-        O._sphere(R, laiton, .075, (x, -.70, .81), 18, 10)
-        O._tube(R, fer, [(x, -.70, .30), (x, -.15, .30)], .028, 2, 8)
-    ecorce = M.uni('ecorce', (0.09, 0.04, 0.018), 0.9, 0, 1.0, 35)
-    braise = _feu('braise', 6.0)
-    for i, (x, y, z, rz, ry) in enumerate(((-.05, -.28, .38, .10, .06), (.08, -.48, .37, -.16, -.05),
-                                           (-.12, -.38, .50, .32, -.14), (.16, -.35, .52, -.40, .18))):
-        d = Euler((0, ry, rz)).to_matrix() @ V((.52, 0, 0))
-        c = V((x, y, z))
-        O._tube(R, ecorce, [c - d, c + V((0, 0, .012)), c + d], [.075, .088, .07], 10, 12, 'buche')
-        for e in (-1, 1):
-            O._sphere(R, _feu('coeur_buche', 1.6, (1.0, 0.45, 0.10)), .062, c + d * e, 12, 6,
-                      (.25, 1, 1))
-    for i in range(70):
-        O._sphere(R, braise if g.random() < .45 else noir, g.uniform(.018, .045),
-                  (g.uniform(-.6, .6), g.uniform(-.6, -.15), .175), 7, 4, (1, 1, .6))
-    for i in range(7):
-        x = (i - 3) * .13 + g.uniform(-.03, .03)
-        O._vide(R, 'flamme', (x, -.38 + g.uniform(-.08, .08), .52 + g.uniform(-.03, .05)),
-                (.55 if i == 3 else .38) * g.uniform(.8, 1.15), 'bougies')
+        _ch_oeil(R, g, pr, ombre, s)
+    bec_or = M.uni('bec_or', (.70, .44, .13), .30, .85, .35, 16)
+
+    def corne(mat, pts, r, ap, n=30):
+        v, f = [], []
+        O._tube_data(v, f, O._catmull([V(p) for p in pts], n), r, 20, True, ap)
+        o = O._maille('bec', v, f, mat, R, angle=75)
+        return o
+    y0 = _ch_D(0, 2.3)
+    corne(bec_or, [(0, -y0 + .04, 2.47), (0, -y0 - .14, 2.38), (0, -y0 - .27, 2.17), (0, -y0 - .27, 1.94), (0, -y0 - .20, 1.76), (0, -y0 - .12, 1.69)],
+          [.075, .125, .112, .066, .030, .004], .82)
+    corne(M.uni('bec_dessous', (.24, .13, .04), .45, .7, .4, 20),
+          [(0, -y0 + .02, 2.20), (0, -y0 - .11, 2.08), (0, -y0 - .17, 1.93), (0, -y0 - .14, 1.84)], [.07, .075, .04, .008], .8, 16)
+    for s in (-1, 1):       # narines et arête
+        corne(bec_or, [(s * .02, -y0 - .05, 2.47), (s * .085, -y0 - .17, 2.36), (s * .11, -y0 - .17, 2.23)], [.018, .030, .012], 1, 14)
+    # ---- rinceaux dorés passés sur les ailes
+    orp = M.uni('or_passe', (.52, .33, .115), .48, .65, .6, 14)
+    for s in (-1, 1):
+        tige = [(1.02, .50), (1.20, .70), (1.17, .95), (1.06, 1.12), (1.12, 1.36), (1.28, 1.52), (1.42, 1.72)]
+        for pts, r, n_ in ((tige, [.012, .026, .018, .008], 34),
+                           (_ch_volute(1.27, .64, .13, math.radians(200), 1.45, 1), [.020, .012, .006], 34),
+                           (_ch_volute(1.24, 1.12, .17, math.radians(185), 1.5, -1), [.022, .014, .006], 38),
+                           (_ch_volute(1.05, 1.47, .11, math.radians(-10), 1.4, 1), [.016, .010, .005], 30),
+                           (_ch_volute(1.33, 1.86, .13, math.radians(-95), 1.35, 1), [.016, .012, .005], 30)):
+            ctrl = [V((s * x, -(_ch_D(s * x, z) + .078), z)) for x, z in pts]
+            O._tube(R, orp, ctrl, r, n_, 8, 'rinceau', aplati=.8)
+        v, f, col = [], [], []
+        for x, z, ang, long in ((1.19, .72, 55, .17), (1.17, .95, 150, .15), (1.08, 1.12, 40, .19), (1.12, 1.36, 130, .14),
+                                (1.28, 1.52, 30, .18), (1.12, .58, -20, .16), (1.34, 1.64, 150, .13)):
+            a = math.radians(ang if s > 0 else 180 - ang)
+            _ch_plume(v, f, col, g, s * x, z, a, long, .065, .018, .02, 1.6 * s, 1.0, .062, fond=-.03)
+        O._maille('feuilles', v, f, orp, R, angle=60)
+    # ---- le dessus : corniche de pierre, petit cabinet de bois et sa pendule
+    for z, l, p, h in ((3.20, 2.05, .40, .10), (3.28, 2.25, .48, .07)):
+        o = O._boite(R, pr, (l, p, h), (0, -p / 2, z), .028)
+        a = o.data.color_attributes.new('col', 'FLOAT_COLOR', 'POINT')
+        a.data.foreach_set('color', [c for _ in o.data.vertices for c in (.9, .86, .84, 1.0)])
+    noyer = M.bois('noyer', 'x')
+    O._boite(R, noyer, (.78, .24, .44), (0, -.17, 3.535), .012)
+    for s in (-1, 1):
+        for z in (3.43, 3.62):
+            _tiroir(R, s * .26, -.29, z, .20, .15, 'acajou')
+        _balustre(R, noyer, (s * .41, -.30, 3.31), .45, .036)
+        x = s * .82
+        _balustre(R, laiton, (x, -.28, 3.31), .22, .045)
+        O._cierge(R, (x, -.28, 3.535), .030, .14 + .05 * (s > 0), g, 1.6)
+    ch = [(-.20, 3.33)] + _arc(0, 3.56, .20, .19, PI, 0, 16) + [(.20, 3.33)]
+    _prisme(R, M.bois('acajou', 'z'), ch, -.34, -.24, .012)
+    _profil(R, laiton, ch, _section(.035, .03), pos=(0, -.34, 0))
+    O._tour(R, _faience(), [(.002, 0), (.125, .002), (.13, .014), (.002, .016)], 28, (0, -.345, 3.54), rot=(PI / 2, 0, 0), nom='cadran')
+    O._anneau(R, laiton, .135, .022, .02, (0, -.362, 3.54), (PI / 2, 0, 0), 32)
+    for a, l in ((2.4, .065), (.7, .095)):
+        O._tube(R, fer, [(0, -.366, 3.54), (math.cos(a) * l, -.366, 3.54 + math.sin(a) * l)], .007, 2, 6)
+    O._tube(R, laiton, [(0, -.29, 3.75), (0, -.29, 3.80), (.02, -.29, 3.86)], [.03, .018, .004], 8, 8)
+    # ---- sole de dalles, chenets, grille, bûches, braises
+    x = -1.68
+    for i, l in enumerate((.46, .55, .40, .62, .48, .40, .45)):
+        o = O._boite(R, pr, (l - .016, 1.12 + g.uniform(-.04, .03), .14), (x + l / 2, -.545, .07), .028)
+        a = o.data.color_attributes.new('col', 'FLOAT_COLOR', 'POINT')
+        k = g.uniform(.62, .9)
+        a.data.foreach_set('color', [c for _ in o.data.vertices for c in (k, k * .95, k * .92, 1.0)])
+        x += l
+    suie = M.uni('suie', (0.018, 0.011, 0.008), 0.95, 0, 0.8, 18)
+    O._boite(R, suie, (1.76, .62, .02), (0, -.33, .148), .006, 1)
+    for s in (-1, 1):
+        x = s * .70
+        O._tour(R, laiton, [(.115, 0), (.12, .022), (.07, .04), (.045, .075), (.068, .10), (.032, .14), (.030, .34), (.055, .37), (.028, .40),
+                            (.022, .50), (.046, .52), (.046, .535), (.018, .55)], 20, (x, -.76, .14), nom='chenet')
+        O._sphere(R, laiton, .068, (x, -.76, .755), 20, 12)
+        O._tour(R, laiton, [(.02, 0), (.028, .012), (.008, .028), (.012, .045), (.002, .07)], 12, (x, -.76, .815))
+        O._tube(R, fer, [(x, -.74, .30), (x * .86, -.50, .25), (x * .80, -.14, .25)], .024, 10, 8)
+        O._tube(R, fer, [(s * .52, -.60, .148), (s * .52, -.62, .34), (s * .52, -.66, .43), (s * .55, -.70, .40)], [.02, .018, .012], 14, 8)
+    for y, z in ((-.58, .285), (-.22, .255)):
+        O._tube(R, fer, [(-.60, y, z), (.60, y, z)], .022, 2, 8)
+    ecorce = M.uni('ecorce', (0.075, 0.032, 0.014), 0.92, 0, 1.4, 44)
+    coupe = M.uni('bois_coupe', (.45, .24, .09), .8, 0, .6, 60)
+    coeur = M.uni('cerne_bois', (.16, .07, .028), .8, 0, .4, 40)
+    feu_c = M.emissif('fente_braise', (1.0, .22, .02), 7.0, base=(.03, .008, .002))
+    for i, (cx, y, z, rz, ry, lg, r) in enumerate(((.02, -.24, .385, .08, .03, .52, .095), (-.10, -.53, .375, -.14, -.05, .44, .085),
+                                                  (-.14, -.38, .525, .42, -.20, .44, .078), (.20, -.40, .545, -.48, .24, .42, .072))):
+        d = Euler((0, ry, rz)).to_matrix() @ V((lg, 0, 0))
+        c = V((cx, y, z))
+        pts = O._catmull([c - d, c + V((0, 0, .02)), c + d], 14)
+        vv, ff = [], []
+        O._tube_data(vv, ff, pts, r, 18, False)
+        vv = [p + (p - pts[k // 18]).normalized() * .014 * noise.noise(p * 17) + (p - pts[k // 18]).normalized() * (.008 if (k % 18) % 2 else -.006)
+              for k, p in enumerate(vv)]
+        O._maille('buche', vv, ff, ecorce, R, angle=40)
+        for e, p, q in ((-1, pts[0], pts[1]), (1, pts[-1], pts[-2])):
+            ax = (p - q).normalized()
+            rot = ax.to_track_quat('Z', 'Y').to_euler()
+            for k, (rr, m_) in enumerate(((1.0, coupe), (.62, coeur), (.48, coupe), (.17, coeur))):
+                O._tour(R, m_, [(r * rr, 0), (r * rr * .96, .003 + .002 * k)], 18, p + ax * .001 * k, rot=rot, nom='cerne')
+        for k in range(3):
+            u = g.randrange(2, 12)
+            a = g.uniform(-2.4, -.8)
+            n0 = V((0, math.cos(a), math.sin(a)))
+            O._tube(R, feu_c, [pts[u] + n0 * r * 1.02, pts[u + 1] + n0 * r * 1.06 + V((0, 0, g.uniform(-.02, .02)))], [.002, .008, .002], 5, 5)
+    braises = [_feu('braise_vive', 11.0, (1.0, .36, .04)), _feu('braise', 4.0, (1.0, .16, .01)), _feu('braise_rouge', 1.2, (.8, .06, .0)), suie]
+    for i in range(190):
+        x = g.gauss(0, .30)
+        y = g.uniform(-.66, -.10)
+        if abs(x) > .68:
+            continue
+        chaud = math.exp(-(x / .38) ** 2)
+        m_ = braises[min(3, int(abs(g.gauss(0, 1.5 - chaud))))]
+        O._sphere(R, m_, g.uniform(.016, .040), (x, y, .165 + .05 * chaud * g.random()), 7, 4, (1, 1, g.uniform(.5, .8)))
+    for i in range(9):
+        x = (i - 4) * .115 + g.uniform(-.03, .03)
+        grand = 1.0 - abs(i - 4) / 6
+        O._vide(R, 'flamme', (x, -.38 + g.uniform(-.09, .09), .38 + .18 * grand + g.uniform(-.03, .05)),
+                .62 * grand * g.uniform(.8, 1.15), 'bougies')
     for x in (-.35, .35):
-        O._lampe_point(R, (x, -.48, .72), energie / 2, (1.0, 0.40, 0.10), 'bougies', .18)
-    O._guingois(R, g, .35, 3.6)
+        O._lampe_point(R, (x, -.52, .80), energie * .55, (1.0, 0.42, 0.11), 'bougies', .20)
+    O._lampe_point(R, (0, -.20, .55), energie * .25, (1.0, 0.30, 0.05), 'bougies', .10)
+    # ---- le serviteur de foyer à gauche, le panier à bûches à droite
+    x0, y0 = -1.36, -.88
+    O._tour(R, laiton, [(.16, 0), (.165, .02), (.08, .05), (.025, .08)], 20, (x0, y0, .14))
+    O._tube(R, laiton, [(x0, y0, .18), (x0, y0, .98)], .016, 2, 10)
+    O._sphere(R, laiton, .036, (x0, y0, 1.01), 14, 8)
+    O._anneau(R, laiton, .10, .016, .016, (x0, y0, .78), seg=28)
+    for i, (dx, dy) in enumerate(((-.10, 0), (-.035, -.095), (.06, -.08), (.10, .01))):
+        p = V((x0 + dx, y0 + dy, .79))
+        bas = p + V((dx * .35, dy * .35, -.52))
+        O._tube(R, fer, [p, bas], .010, 2, 8)
+        O._tube(R, laiton, [p, p + V((0, 0, .07)), p + V((dx * .1, 0, .13))], [.016, .022, .012], 8, 8)
+        O._sphere(R, laiton, .024, p + V((dx * .12, 0, .15)), 10, 6)
+        if i == 0:
+            _prisme(R, fer, [(-.06, 0), (.06, 0), (.045, -.13), (-.045, -.13)], -.008, .008, .004, pos=tuple(bas + V((0, 0, .02))))
+        elif i == 1:
+            for k in range(-3, 4):
+                O._tube(R, M.uni('crin', (.10, .055, .02), .9), [bas, bas + V((k * .018, 0, -.11))], [.008, .012], 3, 5)
+        elif i == 2:
+            O._tube(R, fer, [bas, bas + V((-.04, 0, -.06)), bas + V((-.075, 0, -.035))], .010, 8, 8)
+        else:
+            for k in (-1, 1):
+                O._tube(R, fer, [bas + V((0, 0, .10)), bas + V((k * .045, 0, -.04)), bas + V((k * .012, 0, -.11))], .008, 10, 6)
+    x0 = 1.40
+    O._anneau(R, laiton, .19, .03, .022, (x0, -.86, .17), seg=30)
+    O._anneau(R, laiton, .22, .03, .022, (x0, -.86, .36), seg=30)
+    for i in range(10):
+        a = TAU * i / 10
+        O._tube(R, fer, [(x0 + math.cos(a) * .19, -.86 + math.sin(a) * .19, .16), (x0 + math.cos(a) * .22, -.86 + math.sin(a) * .22, .36)], .010, 2, 6)
+    for i in range(6):
+        a, rr = i * 2.4, .11 if i else 0
+        p = V((x0 + math.cos(a) * rr, -.86 + math.sin(a) * rr, .17))
+        q = p + V((g.uniform(-.06, .06), g.uniform(-.05, .05), .36 + g.uniform(0, .14)))
+        O._tube(R, ecorce, [p, q], .055, 2, 12)
+        ax = (q - p).normalized()
+        O._tour(R, coupe, [(.053, 0), (.05, .004)], 12, q, rot=ax.to_track_quat('Z', 'Y').to_euler())
+    O._guingois(R, g, .30, 3.6)
     return R
 
 

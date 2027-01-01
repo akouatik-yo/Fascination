@@ -200,8 +200,8 @@ def _irise(n, zone, graine):
     n.l(g.outputs['Normal'], d.inputs[1])
     f = n.math('ABSOLUTE', d.outputs['Value'])
     f = n.math('ADD', n.math('MULTIPLY', f, .44), n.math('ADD', n.math('MULTIPLY', graine, .16), n.math('MULTIPLY', zone, .42)))
-    return n.rampe(f, ((.06, (.16, .030, .060)), (.20, (.34, .070, .022)), (.38, (.44, .120, .027)), (.56, (.37, .140, .030)), (.70, (.165, .175, .042)),
-                       (.83, (.040, .25, .085)), (1.0, (.020, .17, .18))))
+    return n.rampe(f, ((.06, (.16, .030, .060)), (.20, (.34, .070, .022)), (.36, (.58, .150, .030)), (.54, (.47, .175, .034)), (.69, (.190, .215, .045)),
+                       (.82, (.035, .30, .095)), (1.0, (.018, .20, .21))))
 
 
 def m_plume(sorte):
@@ -231,12 +231,12 @@ def m_plume(sorte):
         fond = n.mix(n.math('MULTIPLY', n.borne(n.math('SUBTRACT', 1., x), .55, .0, 0, .55), 1.), fond, (.075, .034, .018))
         fond = n.mix(n.math('MULTIPLY', n.borne(ro, .875, .915), n.borne(ro, .965, .985, 1, 0)), fond, sombre)
         fond = n.mix(n.borne(ro, .975, 1.01, 0, .75), fond, n.mix(al, (.42, .17, .065), (.60, .34, .17)))
-        rose = n.mix(n.borne(y, .05, .80), (.74, .34, .285), (.93, .62, .54))
+        rose = n.mix(n.borne(y, .05, .80), (.86, .45, .38), (.96, .68, .60))
         # la bascule se fait par la pointe : plume rose cernée de bronze, puis bronze à pied rose
         part = n.borne(n.math('ADD', n.math('MULTIPLY', te, 1.9), n.math('MULTIPLY', n.math('SUBTRACT', y, 1.0), .9)), .25, .75)
         col = n.mix(part, rose, fond)
         metal = n.math('MULTIPLY', part, n.borne(yb, .25, .55, .05, .50))
-        rug, tl = n.borne(part, 0, 1, .60, .40), n.borne(part, 0, 1, .50, .10)
+        rug, tl = n.borne(part, 0, 1, .60, .40), n.borne(part, 0, 1, .58, .10)
         quill = n.mix(part, (.90, .58, .50), (.20, .105, .055))
     elif sorte == 'remige':
         v = n.n('CombineXYZ')
@@ -402,8 +402,8 @@ def couleurs_peau(P, pl):
     # lèvres et fond de la bouche
     bo = np.abs(z - C.levre(x, f)) * (f > .050) + (f <= .050) * 1.
     c = vers(c, .75 * np.exp(-(bo / .0070) ** 2) * tete, (.50, .105, .090))
-    inter = (bo < .0015) * tete * 1.
-    c = vers(c, inter * .9, (.20, .022, .024))
+    inter = np.clip(1.6 - bo / .0016, 0, 1) * tete
+    c = vers(c, inter * .9, (.27, .034, .034))
     # paupières, tour de l'œil
     oe = np.linalg.norm(X - C.OEIL, axis=1)
     c = vers(c, .60 * lis(.058, .036, oe), (.66, .185, .165))
@@ -446,7 +446,10 @@ class Bete:
         peau, car, pat, cor = m_peau(), m_caroncule(), m_patte(), m_corne()
         cil = uni_('cils', (.008, .005, .004), .32)
         col, hum, tach = couleurs_peau(self.P, self.pl)
-        self.corps = maille('corps', self.P, self.Q, peau, R, col=col, humide=hum, taches=tach)
+        self.corps = maille('corps', self.P, K.fendre(self.P, self.Q), peau, R, col=col, humide=hum, taches=tach)
+        a, l = K.bouche(c)
+        self.bouche = [maille('palais', *a, uni_('palais', (.085, .008, .010), .30, Coat_Weight=.4), R),
+                       maille('langue', *l, uni_('langue', (.48, .085, .080), .30, Subsurface_Weight=.3, Subsurface_Scale=.005, Coat_Weight=.5, Coat_Roughness=.15), R)]
         self.grap = {n: maille(n, P, Q, car, R, teinte=te) for n, (P, Q, t, te) in g['g'].items()}
         self.paire = {}
         gr = K.griffes()
@@ -488,7 +491,7 @@ class Bete:
             o.parent = R
             te, h = self.pl.couleur[i]
             # zone verte : haut du dos ; cuivre en descendant
-            zone = math.exp(-((base[i][1] - .05) / .11) ** 2) * float(lis(.50, .62, base[i][2])) * .80 if i < len(base) else (.02 if t == 'aile' else .05)
+            zone = math.exp(-((base[i][1] - .05) / .11) ** 2) * float(lis(.50, .62, base[i][2])) * .95 if i < len(base) else (.02 + .22 * float(h) ** 3 if t == 'aile' else .05)
             o.color = (float(te), zone, float(h), 1)
             self.plumes.append(o)
         self.nb_tri = sum(2 * len(o.data.polygons) for o in R.children_recursive if o.type == 'MESH')
@@ -521,6 +524,8 @@ class Bete:
         bouger(self.corps, K.deformer(self.P, c))
         for n, (P, Q, t, te) in self.g['g'].items():
             bouger(self.grap[n], K.caroncule_pose(n, P, t, c))
+        for o, (p, _) in zip(self.bouche, K.bouche(c)):
+            bouger(o, p)
         gr = K.griffes()[0]
         for s, d in self.paire.items():
             bouger(d['sabot'], K.deformer(self.g['s'][0] * A(s, 1, 1), c))
@@ -607,12 +612,12 @@ def vitrine(B, rayon=.650, haut=1.085, plinthe=.165):
     bpy.context.scene.collection.objects.link(e)
     e.parent = par
     e.rotation_euler = (math.radians(-9), 0, a)
-    e.location = (math.sin(a) * (r + .070), -math.cos(a) * (r + .070), -.084)
-    O.boite(e, lai, (.300, .010, .062), (0, 0, 0), .003)
+    e.location = (math.sin(a) * (r + .078), -math.cos(a) * (r + .078), -.080)
+    O.boite(e, lai, (.300, .010, .078), (0, 0, 0), .003)
     for x in (-.136, .136):
         O.boule(e, O.vieux(), .0042, (x, -.006, 0), (1, .6, 1))
     grave = uni_('grave', (.030, .014, .006), .6)
-    for t, z, c in (('Cochon-dinde', .0065, .0250), ('Empaillé.', -.0195, .0150)):
+    for t, z, c in (('Cochon-dinde', .0140, .0270), ('Empaillé.', -.0165, .0200)):
         cu = bpy.data.curves.new('texte', 'FONT')
         cu.body, cu.size, cu.extrude, cu.align_x, cu.align_y = t, c, .0006, 'CENTER', 'CENTER'
         x = bpy.data.objects.new('texte', cu)
@@ -714,7 +719,7 @@ def _promenade(t):
     T = 1.2
     p = t / T
     w = 2 * math.pi * p
-    c = dict(roue=.10, souffle=.3 + .15 * math.sin(w), regard_x=8 * math.sin(w), regard_z=0, paup_g=.30, paup_d=.30, sourire=.5)
+    c = dict(roue=.24 + .03 * math.sin(w), souffle=.3 + .15 * math.sin(w), regard_x=8 * math.sin(w), regard_z=0, paup_g=.30, paup_d=.30, sourire=.5)
     st = .60                                              # part du pas au sol
     for k, ph, pas, lv in (('avg', 0., .115, .042), ('ard', .04, .125, .062), ('avd', .5, .115, .042), ('arg', .54, .125, .062)):
         u = (p + ph) % 1
@@ -781,7 +786,7 @@ def brancher(B):
 # ---------------------------------------------------------------- scène et vues
 
 VUES = {  # azimut (vers sa gauche), hauteur, cible, largeur cadrée, focale
-    'portrait': (38, 7, (.02, .0, .490), 1.24, 85),
+    'portrait': (38, 7, (.025, .0, .478), 1.11, 85),
     'tete': (33, 2, (.0, -.315, .640), .50, 100),
     'profil': (90, 4, (0, -.02, .490), 1.24, 85),
     'face': (0, 4, (0, 0, .490), 1.24, 85),
@@ -808,7 +813,7 @@ def scene(px, spp):
     return s
 
 
-def studio(s, R=.62, sol=0., env=1., cle=1.05, contre=.68):
+def studio(s, R=.62, sol=0., env=1., cle=1.05, contre=.56):
     so = S._sol(s, Vector((0, 0, .45)), sol, R) if sol is not None else None
     S._monde(s, env)
     S._lampes(s, Vector((0, 0, .47)), R, dict(cle=cle, contre=contre), so)

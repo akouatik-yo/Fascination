@@ -82,8 +82,6 @@ def deformer(P, c, rigide=False, pieds=True):
                 g = (z < C.levre(x, f)) * lis(.052, .115, f + .0 * x) * lis(-.150, -.085, z)
                 q = tourne(Q, (1, 0, 0), g * math.radians(19) * c['machoire'], (0, -.02, -.030))
                 D += q - Q
-                fond = np.exp(-((z - C.levre(x, f)) / .0013) ** 2) * lis(.06, .09, f) * c['machoire']
-                D[:, 1] += .022 * fond
             for s, n in ((1, 'oreille_g'), (-1, 'oreille_d')):
                 if c[n]:
                     o = OREILLE * A(s, 1, 1)
@@ -307,6 +305,39 @@ def globe(R=C.R_OEIL, iris=.0150, n=56, m=64):
         h = R * 1.004 + .0026 * (1 - u * u) ** 1.5
         K.append(np.stack([h * math.sin(t) * np.cos(b), np.full(m, -h * math.cos(t)), h * math.sin(t) * np.sin(b)], -1))
     return (P, grille_quads(len(a), m, True)[:, ::-1], np.array(I, F).ravel()), (np.array(K, F).reshape(-1, 3), grille_quads(18, m, True)[:, ::-1])
+
+
+# ---------------------------------------------------------------- la bouche
+
+def fendre(P, Q):
+    """Retire les faces qui relient la lèvre du haut à celle du bas : la bouche s'ouvre pour de vrai."""
+    H = C.vers_tete(P)
+    x, f, z = H[:, 0], -H[:, 1], H[:, 2]
+    e = z - C.levre(x, f)
+    pres = (f > .053) & (np.abs(e) < .012) & (np.abs(x) < .11)
+    a = np.where(pres, e, np.nan)[Q]
+    with np.errstate(invalid='ignore'):
+        pont = (a.min(1) < 0) & (a.max(1) >= 0)
+    return Q[~pont]
+
+
+def bouche(c):
+    """Le fond du palais et la langue, derrière les lèvres. Rend ((P, Q), (P, Q))."""
+    def oeuf(ct, r, creux=0.):
+        u, v = np.linspace(0, math.pi, 18), np.linspace(0, 2 * math.pi, 28, endpoint=False)
+        q = np.stack([np.sin(u)[:, None] * np.cos(v), -np.cos(u)[:, None] * np.ones(28), np.sin(u)[:, None] * np.sin(v)], -1).reshape(-1, 3)
+        p = q * A(*r) + A(*ct)
+        p[:, 2] -= creux * np.exp(-(q[:, 0] / .22) ** 2) * (q[:, 2] > 0)
+        return p.astype(F)
+    Q = grille_quads(18, 28, True)
+    a = oeuf((0, -.078, -.050), (.066, .074, .024))
+    l = oeuf((0, -.112, -.0655), (.027, .050, .0095), .0025)
+    ouv = math.radians(19) * c['machoire']
+    bas = lis(0, -.020, a[:, 2] + .050) * ouv
+    a = tourne(a, (1, 0, 0), bas, (0, -.02, -.030))
+    l = tourne(l, (1, 0, 0), np.full(len(l), ouv * .88), (0, -.02, -.030))
+    l[:, 2] += .006 * c['machoire'] * lis(.10, .16, -l[:, 1])
+    return tuple((deformer(C.de_tete(p), c, rigide=True), Q) for p in (a, l))
 
 
 # ---------------------------------------------------------------- caroncules

@@ -9,6 +9,7 @@ from mathutils import Euler, Matrix, Vector
 import objets as O
 import studio as S
 from merveilles_outils import *
+import merveilles_meca_outils as X
 
 
 def _socle(R, r, h=0.035, ton='noyer', z=0.0, filet=True, orne=True):
@@ -200,10 +201,32 @@ def molle():
     for x in (-0.185, 0.185):
         for y in (0.022, 0.178):
             boule(R, orpoli(), 0.022, (x, y, -0.012), (1, 1, 0.75), 20, 14)
-    for x in (-0.155, 0.155):
-        rinceau(R, orpoli(), (x * 0.95, -0.004, 0.115), 0.045)
+    # deux tiroirs moulurés sous le cadran, colonnes d'angle, tablier festonné
+    for zt, ton in ((0.060, 'noyer'), (0.135, 'miel')):
+        boite(R, bois(ton), (0.335, 0.012, 0.062), (0, -0.004, zt), 0.004)
+        for dz, dx in ((0.026, 0.158), (-0.026, 0.158)):
+            tube(R, orpoli(), [(-dx, -0.011, zt + dz), (dx, -0.011, zt + dz)], 0.0024, 2, 8)
+        for x in (-0.158, 0.158):
+            tube(R, orpoli(), [(x, -0.011, zt - 0.026), (x, -0.011, zt + 0.026)], 0.0024, 2, 8)
+        for x in (-0.095, 0.095):
+            rinceau(R, orpoli(), (x, -0.014, zt + 0.004), 0.030)
+            tore(R, laiton(), 0.011, 0.0028, (x, -0.020, zt - 0.014), (math.pi / 2, 0, 0), 24, 8)
+    for x in (-0.188, 0.188):
+        tour(R, bois('miel'), [(0.016, 0), (0.019, 0.012), (0.012, 0.022), (0.015, 0.09), (0.011, 0.24), (0.014, 0.262), (0.019, 0.275), (0.019, 0.29)],
+             32, (x, -0.012, 0.024), module=lambda t, i: 1.0 + (0.07 * math.cos(t * 10) if 2 < i < 5 else 0))
+        for zz in (0.046, 0.286, 0.314):
+            tore(R, orpoli(), 0.016, 0.0038, (x, -0.012, zz), seg=32, cotes=8)
+        boule(R, orpoli(), 0.012, (x, -0.020, 0.318), seg=20, ann=14)
+    tube(R, orpoli(), [(-0.17, -0.020, 0.026), (-0.12, -0.020, 0.012), (-0.06, -0.020, 0.024), (0, -0.020, 0.006),
+                       (0.06, -0.020, 0.024), (0.12, -0.020, 0.012), (0.17, -0.020, 0.026)], 0.0048, 80, 10)
+    nacre_ = nacre('incrust', (0.55, 0.75, 0.75), 420, 0.18, 0.5)
+    for i in range(15):
+        boule(R, nacre_ if i % 2 else orpoli(), 0.0048, (-0.161 + i * 0.023, -0.004, 0.314), (1, 0.6, 1), 12, 8)
+    for x in (-0.202, 0.202):
+        rinceau(R, orpoli(), (x, 0.10, 0.22), 0.06, (0, 0, math.copysign(math.pi / 2, x)))
+        rinceau(R, orpoli(), (x, 0.10, 0.09), 0.045, (0, math.pi, math.copysign(math.pi / 2, x)))
     boite(R, bois('noyer'), (0.43, 0.23, 0.026), (0, 0.10, 0.012), 0.006)
-    m_cadran = peinture('cadran_ivoire', 'cadran-ivoire.png', (0.72, 0.62, 0.42), 0.18)
+    m_cadran = peinture('cadran_molle', 'cadran-ivoire.png', (0.72, 0.62, 0.42), 0.07, 0.0, 1.0)
     m_or = orpoli()
     rho = 0.150          # rayon
     bord_z = 0.360       # dessus du livre (+ demi-épaisseur)
@@ -296,6 +319,10 @@ def molle():
     flaque = tour(R, m_or, [(0.030, 0), (0.026, 0.003), (0.012, 0.005), (0.001, 0.0055)], 48, (0.035, -0.03, 0))
     flaque.parent = R
 
+    eclats = [boule(R, m_or, 0.0045, seg=10, ann=8) for _ in range(9)]
+    sol = -0.028
+    flaque.location = (0.035, -0.06, sol)
+
     def pose(o, p):
         o.data.vertices.foreach_set('co', np.asarray(p, np.float32).ravel())
         o.data.update()
@@ -314,33 +341,57 @@ def molle():
         # point le plus bas du bord
         c = place(rho * np.cos(ang), rho * np.sin(ang), coul, 0)
         bas = c[np.argmin(c[:, 2])]
-        tombe = t >= 0.62 and t < 0.80
+        tombe = t >= 0.62 and t < 0.92
+        xg, yg = bas[0], min(bas[1] - 0.012, -0.062)
         if t < 0.62:
-            pend = 0.005 + 0.07 * S.lisse(0.1, 0.62, t)
-            g = Vector((bas[0], bas[1] - 0.004, bas[2] - pend))
-            gros = 0.4 + 0.75 * S.lisse(0.05, 0.6, t)
-            g.z = max(g.z, 0.018)
+            pend = 0.005 + 0.105 * S.lisse(0.08, 0.62, t)
+            g = Vector((bas[0], bas[1] - 0.006, max(sol + 0.02, bas[2] - pend)))
+            gros = 0.4 + 0.85 * S.lisse(0.05, 0.6, t)
+            ech = (0.9, 0.9, 1.3)
         elif tombe:
-            u = (t - 0.62) / 0.18
-            g = Vector((bas[0], bas[1] - 0.006, max(0.008, 0.11 * (1 - u * u * 2.2))))
-            gros = 1.1 * (1 - S.lisse(0.6, 1.0, u))
+            h0 = max(0.02, bas[2] - 0.105 - sol)
+            if t < 0.68:                       # chute
+                u = (t - 0.62) / 0.06
+                z, ech = sol + h0 * (1 - u * u), (0.8, 0.8, 1.7)
+            elif t < 0.79:                     # premier rebond
+                u = (t - 0.68) / 0.11
+                z = sol + 0.085 * 4 * u * (1 - u)
+                ech = (1.5, 1.5, 0.55) if u < 0.12 else (1.0, 1.0, 1.1)
+            elif t < 0.86:                     # second rebond
+                u = (t - 0.79) / 0.07
+                z = sol + 0.030 * 4 * u * (1 - u)
+                ech = (1.35, 1.35, 0.6) if u < 0.18 else (1.0, 1.0, 1.0)
+            else:
+                z, ech = sol, (1.6, 1.6, 0.4)
+            v = S.lisse(0.62, 0.68, t)
+            g = Vector((xg, bas[1] - 0.006 + (yg - bas[1] + 0.006) * v, z + 0.012))
+            gros = 1.15 * (1 - S.lisse(0.86, 0.92, t))
         else:
             g = Vector((bas[0], bas[1] - 0.004, bas[2] - 0.004))
-            gros = 0.4 * S.lisse(0.8, 1.0, t)
+            gros = 0.4 * S.lisse(0.92, 1.0, t)
+            ech = (0.9, 0.9, 1.15)
         goutte.location = g
-        goutte.scale = (gros * 0.9, gros * 0.9, gros * (1.35 if tombe else 1.15))
+        goutte.scale = [max(0.02, gros * e) for e in ech]
+        for i, e in enumerate(eclats):
+            u = (t - 0.68 - (i % 3) * 0.006) / 0.16
+            montrer(e, 0 < u < 1)
+            u = min(1, max(0, u))
+            an = TAU * i / 9
+            d = 0.085 * u * (0.7 + 0.3 * (i % 2))
+            e.location = (xg + d * math.cos(an), yg + d * math.sin(an) * 0.6, sol + 0.004 + (0.08 + 0.02 * (i % 3)) * u * (1 - u) * 4 * 0.6)
+            e.scale = [max(0.05, 1 - u * 0.8)] * 3
         haut = Vector((bas[0], bas[1], bas[2]))
         pts = []
         for i in range(5):
             u = i / 4
             p = haut.lerp(g, u)
-            r = 0.0075 * (1 - 0.75 * math.sin(math.pi * u * 0.9)) * (0 if t >= 0.62 else 1) + 0.00001
+            r = 0.009 * (1 - 0.72 * math.sin(math.pi * u * 0.9)) * (0 if t >= 0.62 else 1) + 0.00001
             for j in range(8):
                 q = TAU * j / 8
                 pts.append((p.x + r * math.cos(q), p.y + r * math.sin(q), p.z))
         pose(fil, pts)
-        k = S.courbe(t, [(0.0, 0.8), (0.68, 0.8), (0.76, 1.5), (1.0, 0.8)])
-        flaque.location = (bas[0], bas[1] - 0.006, 0)
+        k = S.courbe(t, [(0.0, 0.9), (0.67, 0.9), (0.72, 1.9), (0.90, 2.0), (1.0, 0.9)])
+        flaque.location = (xg, yg, sol)
         flaque.scale = (k, k, 1)
     maj(0)
     return_fn = maj
@@ -698,6 +749,9 @@ def poisson():
         bouts = [m + Vector((0.075, s * 0.040, 0.010)), m + Vector((0.062, s * 0.035, -0.052))]
         nageoire([base[0], m, base[1]], [bouts[0], m + Vector((0.085, s * 0.045, -0.022)), bouts[1]], flanc)
     objs = list(corps.children)
+    for s, b in levres:
+        b.parent = corps
+        b.location = (-L / 2 + 0.010, 0, s * 0.004)
     corps.location = (0, 0, zc)
     souple = Souple(objs)          # repos dans le repère du corps (museau à -x)
     bulles = []
@@ -709,16 +763,17 @@ def poisson():
     def maj(t):
         def f(p):
             u = np.clip((p[:, 0] + L / 2) / L, 0, 1.5)
-            p[:, 1] += 0.052 * u ** 2 * np.sin(TAU * (2 * t - u * 0.75))
-            p[:, 0] -= 0.014 * u ** 3 * np.abs(np.sin(TAU * (2 * t - u * 0.75)))
+            p[:, 1] += 0.095 * u ** 2 * np.sin(TAU * (2 * t - u * 0.75))
+            p[:, 2] += 0.062 * np.clip(u - 0.15, 0, None) ** 2 * np.cos(TAU * (2 * t - u * 0.75))
+            p[:, 0] -= 0.030 * u ** 3 * np.abs(np.sin(TAU * (2 * t - u * 0.75)))
             p[:, 2] += 0.010 * np.clip(np.abs(p[:, 1]) - 0.05, 0, 1) / 0.05 * math.sin(TAU * 4 * t)
             return p
         souple(f)
         corps.location = (0, 0, zc + 0.007 * math.sin(TAU * t * 2 - 1))
-        corps.rotation_euler = (0, 0.05 * math.sin(TAU * t), 0)
+        corps.rotation_euler = (0, 0.13 * math.sin(TAU * 2 * t), 0.30 * math.sin(TAU * 2 * t + 1.2))
         o = 0.5 + 0.5 * math.sin(TAU * 3 * t - 1.4)
         for s, b in levres:
-            b.location.z = zc + s * (0.004 + 0.008 * o)
+            b.location.z = s * (0.004 + 0.008 * o)
         for b, ph, k in bulles:
             u = (t + ph) % 1.0
             b.location = (-L / 2 - 0.045 - 0.035 * math.sin(TAU * u + k) - 0.02 * u, -0.01 + 0.02 * k, zc + 0.01 + 0.17 * u)
@@ -938,28 +993,35 @@ def balance():
                 o.rotation_euler.rotate_axis('X', math.pi / 2 * (i % 2))
         plateaux.append((s, p))
     # à gauche un caillou, à droite une plume
-    cail = boule(plateaux[0][1], mat('caillou', (0.075, 0.068, 0.062), 0.75), 0.040, (0, 0, -drop + 0.022), (1.15, 1.0, 0.75), 32, 20)
-    from mathutils import noise
+    cail = boule(plateaux[0][1], X.mat_points('caillou', 0.38, 0.0, 0.0, 0.35, 0.6), 0.053, (0, 0, -drop + 0.036), (1.1, 1.0, 0.82), 64, 44)
     for v in cail.data.vertices:
-        v.co *= 1 + 0.16 * noise.noise(v.co * 55) + 0.07 * noise.noise(v.co * 130)
+        v.co *= 1 + 0.17 * X.bruit(v.co, 40) + 0.06 * X.bruit(v.co, 110)
+
+    def pierre(c):
+        k = 0.5 + 0.5 * X.bruit(c, 75) + 0.25 * X.bruit(c, 210)
+        veine = max(0.0, 1 - abs(c.x * 1.3 + c.z - 0.006 + 0.020 * X.bruit(c, 45)) / 0.0055)
+        base = (0.035 + 0.11 * k, 0.045 + 0.11 * k, 0.065 + 0.12 * k)
+        return tuple(b_ + (v_ - b_) * veine for b_, v_ in zip(base, (0.75, 0.62, 0.42)))
+    X.colorer(cail, pierre)
     blanc = mat('plume_blanche', (0.86, 0.86, 0.92), 0.45, 0.0, 0.10, (0.8, 0.85, 1.0))
     creme = mat('plume_creme', (0.92, 0.84, 0.72), 0.45, 0.0, 0.08, (1.0, 0.85, 0.6))
     pl = plume(plateaux[1][1], 0.175, 0.036, [creme, blanc, blanc], (-0.035, -0.01, -drop + 0.028), 0.18, 70, 4)
     pl.rotation_euler = (0, math.radians(52), 0)
     bx = plateaux[1][1]
-    eclats = [etincelle(R, lueur('eclat_blanc', (0.85, 0.9, 1.0), 5), 0.016) for _ in range(6)]
+    eclats = [etincelle(R, X.degrade('eclat_plume', [(0, (1.0, 0.8, 0.35)), (0.35, (1.0, 0.45, 0.06)), (1, (0.35, 0.10, 0.02))], 0.018, 2.0), 0.022) for _ in range(6)]
 
     def maj(t):
         # équilibre, hésite vers le caillou, puis la plume l'emporte d'un coup ; retour
-        a = S.courbe(t, [(0.0, 0.0), (0.10, -0.10), (0.20, 0.07), (0.28, -0.05), (0.36, 0.0), (0.48, 0.30), (0.55, 0.23),
-                         (0.62, 0.27), (0.82, 0.27), (0.97, -0.03), (1.0, 0.0)])
+        # le caillou triomphe trop tôt ; puis la plume s'enfonce, lentement, sans un tremblement
+        a = S.courbe(t, [(0.0, 0.0), (0.08, -0.30), (0.13, -0.24), (0.18, -0.28), (0.30, -0.27), (0.46, -0.08), (0.62, 0.14),
+                         (0.76, 0.33), (0.88, 0.33), (1.0, 0.0)])
         fleau.rotation_euler.y = a                       # +a : le côté droit (+x) descend
         for s, p in plateaux:
             p.location = (s * L * math.cos(a), -0.022, zf - s * L * math.sin(a))
-            p.rotation_euler.y = -s * 0.05 * math.sin(TAU * 4 * t) * S.courbe(t, [(0.4, 0), (0.5, 1), (0.8, 0.2), (0.9, 0)])
+            p.rotation_euler.y = -s * 0.05 * math.sin(TAU * 4 * t) * S.courbe(t, [(0.05, 0), (0.10, 1), (0.24, 0.1), (0.3, 0)])
         pl.rotation_euler.y = math.radians(52) + 0.05 * math.sin(TAU * 2 * t)
         for i, e in enumerate(eclats):
-            u = (t - 0.47 - i * 0.04) / 0.22
+            u = (t - 0.74 - i * 0.025) / 0.18
             montrer(e, 0 < u < 1)
             p = plateaux[1][1].location
             ph = i * 2.4
@@ -979,7 +1041,7 @@ def balance_action(R, n):
 def plume_encrier():
     R = O._racine('plume-encrier')
     pente = math.radians(38)          # pupitre incliné vers la caméra
-    m_par = mat('parchemin', (0.19, 0.105, 0.040), 0.75, 0.0)
+    m_par = X.mat_points('parchemin', 0.72, 0.0, 0.0, 0.0, 0.5)
     base = Vector((-0.04, -0.07, 0.045))
     ux = Vector((1, 0, 0))
     uy = Vector((0, math.cos(pente), math.sin(pente)))
@@ -997,20 +1059,36 @@ def plume_encrier():
     boite(R, bois('noyer'), (0.34, 0.04, 0.16), (0, 0.105, 0.06), 0.005)
     boite(R, bois('acajou'), (0.38, 0.25, 0.022), (-0.0, 0.03, 0.011), 0.006)
     # parchemin gondolé aux bords
-    nx, ny = 40, 30
-    v, f = [], []
+    nx, ny = 150, 110
+    v, f, cols = [], [], []
     for j in range(ny + 1):
         for i in range(nx + 1):
-            x = -0.140 + 0.28 * i / nx + 0.0015 * math.sin(j * 0.6)
-            y = 0.012 + 0.195 * j / ny + 0.0012 * math.sin(i * 0.5)
-            bord = max(abs(i / nx * 2 - 1), abs(j / ny * 2 - 1))
-            h = -0.005 + 0.020 * max(0, bord - 0.86) / 0.14 * (1 if (i / nx - 0.5) * (j / ny - 0.5) < 0 else 0.25)
+            a_, b_ = i / nx, j / ny
+            bx, by = a_ * 2 - 1, b_ * 2 - 1
+            bord = max(abs(bx), abs(by))
+            dec = 1 - 0.045 * max(0, bord - 0.80) / 0.20 * max(0, 0.5 + 1.6 * X.bruit((a_, b_, 0), 9) + 0.8 * X.bruit((a_, b_, 3), 31))
+            x = 0.142 * bx * dec
+            y = 0.110 + 0.100 * by * dec
+            h = -0.005 + 0.022 * max(0, bord - 0.86) / 0.14 * (1 if bx * by < 0 else 0.25)
             v.append(P(x, y, h))
+            # fibres, taches, bords brûlés
+            fib = X.bruit((a_ * 2.5, b_ * 30, 0), 3.0) * 0.55 + X.bruit((a_ * 40, b_ * 6, 1), 2.0) * 0.40 + X.bruit((a_, b_, 5), 7) * 0.6
+            k = 1 + 0.55 * fib
+            c = [0.36 * k, 0.205 * k, 0.078 * k]
+            rb = bord + 0.07 * X.bruit((a_, b_, 7), 11) + 0.035 * X.bruit((a_, b_, 9), 37)
+            br = S.lisse(0.76, 0.93, rb)
+            nr_ = S.lisse(0.92, 1.0, rb)
+            c = [c[q] + ((0.085, 0.028, 0.006)[q] - c[q]) * br for q in range(3)]
+            c = [c[q] + ((0.006, 0.003, 0.002)[q] - c[q]) * nr_ for q in range(3)]
+            cols.append(c)
     for j in range(ny):
         for i in range(nx):
             a = j * (nx + 1) + i
             f.append((a, a + 1, a + nx + 2, a + nx + 1))
-    maille(R, 'parchemin', v, f, m_par, recalc=False)
+    par_ = maille(R, 'parchemin', v, f, m_par, recalc=False)
+    att = par_.data.color_attributes.new('teinte', 'FLOAT_COLOR', 'POINT')
+    for i, c in enumerate(cols):
+        att.data[i].color = (*[max(0, q) for q in c], 1)
     for x in (-0.155, 0.155):
         for y in (0.01, 0.20):
             boule(R, orpoli(), 0.009, P(x, y, -0.004), (1, 1, 0.8), 16, 10)
@@ -1058,7 +1136,35 @@ def plume_encrier():
     g = random.Random(3)
     poudre = [(boule(R, lueur('poudre_or', (1.0, 0.6, 0.12), 4), g.uniform(0.0012, 0.0028), seg=6, ann=4), g.random(), g.uniform(-1, 1), g.uniform(0, 1))
               for _ in range(45)]
+    # pétales pleins : du cœur orange profond à la pointe d'or pâle
+    fc = P(-0.015, 0.125, 0.0016)
+    mp = [X.degrade('petale_%d' % k, [(0.0, (0.55, 0.06, 0.005)), (0.45, (1.0, 0.22, 0.008)), (0.80, (1.0, 0.50, 0.04)), (1.0, (1.0, 0.70, 0.22))],
+                    r_, 0.95) for k, r_ in ((0, 0.068), (1, 0.040))]
     petales = []
+    for rang, (nb, lg, lr, ph, h) in enumerate(((5, 0.068, 0.028, 0.0, 0.0), (5, 0.040, 0.015, TAU / 10, 0.0022))):
+        for k in range(nb):
+            e = O._racine('petale_f')
+            e.parent = R
+            e.location = fc + nz * h
+            e.rotation_euler.x = pente
+            ang_ = TAU * k / nb + ph - math.pi / 2 - 0.16
+
+            def pf(u, v_, a=ang_, lg=lg, lr=lr):
+                w = lr * math.sin(math.pi * min(1.0, u ** 0.75 * 0.94)) ** 0.8 * (v_ * 2 - 1)
+                d = 0.006 + lg * u - (0.16 * lg * max(0, u - 0.8) / 0.2 * (1 - abs(v_ * 2 - 1)) ** 2)
+                return (d * math.cos(a) - w * math.sin(a), d * math.sin(a) + w * math.cos(a), 0.004 * u * (v_ * 2 - 1) ** 2 + 0.001 * u)
+            X.grille(e, 16, 10, pf, mp[rang])
+            for v_ in (0.0, 1.0):
+                tube(e, mp[rang], [pf(u / 10, v_) for u in range(11)], 0.0009, 24, 5)
+            tube(e, orpoli(), [pf(u / 8 * 0.7, 0.5) for u in range(9)], [0.0011, 0.0002], 16, 5)
+            petales.append((e, rang, k))
+    coeur_f = O._racine('coeur_fleur')
+    coeur_f.parent = R
+    coeur_f.location = fc + nz * 0.005
+    boule(coeur_f, X.or_vivant('coeur_fleur', 0.5), 0.011, (0, 0, 0), (1, 1, 0.55), 24, 16)
+    for k in range(10):
+        a = TAU * k / 10
+        boule(coeur_f, orpoli(), 0.0030, (0.0135 * math.cos(a), 0.0135 * math.sin(a), 0), seg=10, ann=8)
 
     def maj(t):
         d0, d1 = 0.14, 0.76
@@ -1077,6 +1183,14 @@ def plume_encrier():
                 co += list(pts[j] + a * (w * math.cos(an)) + b * (w * math.sin(an)))
         trait.data.vertices.foreach_set('co', co)
         trait.data.update()
+        for e, rang, i in petales:
+            deb = 0.24 + i * 0.075 + rang * 0.28
+            o = S.courbe(t, [(deb, 0), (deb + 0.11, 1.15), (deb + 0.15, 1.0), (0.87, 1.0), (0.96, 0)])
+            montrer(e, o > 0.02)
+            e.scale = (max(0.01, o), max(0.01, o), max(0.01, o))
+        o = S.courbe(t, [(0.66, 0), (0.74, 1.3), (0.78, 1.0), (0.87, 1.0), (0.96, 0)])
+        montrer(coeur_f, o > 0.02)
+        coeur_f.scale = (max(0.01, o),) * 3
         pointe = pts[k]
         trempe = Vector((ix, iy, 0.062))
         # trempe, vole, dessine, salue, retourne
@@ -1131,15 +1245,15 @@ MERVEILLES = {
                     lieu='palier des horloges', el=9, pose=0.45, expo=-0.1),
     'poisson': dict(etiquette='Le poisson de laiton nage sur place.', famille='automate',
                     faire=poisson, action=poisson_action, images=32, cadence=14, boucle='boucle',
-                    son='bulles et petits cliquetis', effet='bulles', lieu='vitrine des automates', az=16, el=8, pose=0.08),
+                    son='bulles et petits cliquetis', effet='bulles', lieu='vitrine des automates', az=28, el=13, pose=0.08),
     'elephant': dict(etiquette='L\'éléphant lève la trompe, l\'horloge sonne.', famille='automate',
                      faire=elephant, action=elephant_action, images=32, cadence=12, boucle='boucle',
                      son='barrissement de jouet puis trois coups de cloche', effet='ondes dorées', lieu='vitrine des automates',
                      az=-8, el=11, pose=0.64),
     'balance': dict(etiquette='La balance pèse une plume contre un caillou. La plume gagne.', famille='instruments',
                     faire=balance, action=balance_action, images=32, cadence=12, boucle='boucle',
-                    son='tintements de plateaux, puis un « cling » surpris', effet='éclats blancs', lieu='comptoir', el=10, pose=0.66),
+                    son='tintements de plateaux, puis un « cling » surpris', effet='éclats dorés', lieu='comptoir', el=10, pose=0.80),
     'plume-encrier': dict(etiquette='La plume chatouille l\'air, puis dessine toute seule.', famille='écriture',
                           faire=plume_encrier, action=plume_action, images=36, cadence=10, boucle='boucle',
-                          son='grattement de plume et carillon', effet='poussière d\'or', lieu='comptoir', az=-6, el=20, pose=0.66),
+                          son='grattement de plume et carillon', effet='poussière d\'or', lieu='comptoir', az=-6, el=24, pose=0.80),
 }

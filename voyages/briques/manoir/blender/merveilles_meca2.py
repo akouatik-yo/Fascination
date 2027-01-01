@@ -11,6 +11,7 @@ import objets as O
 import studio as S
 from merveilles_outils import *
 from merveilles_meca import _socle
+import merveilles_meca_outils as X
 
 
 def _ivoire():
@@ -33,10 +34,9 @@ def _cloche(R, r, h, z):
 
 # ================================================================ le manège sous cloche
 
-def _cheval():
-    """Petit cheval de bois, vers +x, barre au centre (origine)."""
+def _cheval(m, selle, crin):
+    """Petit cheval de bois peint, vers +x, barre au centre (origine)."""
     e = O._racine('cheval')
-    m = _ivoire()
     parts = [boule(None, m, 0.020, (0, 0, 0), (1.55, 0.85, 1.0), 24, 16),
              boule(None, m, 0.017, (0.018, 0, 0.002), (1, 0.85, 1.1), 20, 12),
              boule(None, m, 0.017, (-0.018, 0, 0.002), (1, 0.85, 1.05), 20, 12),
@@ -52,10 +52,14 @@ def _cheval():
         boule(e, orpoli(), 0.0044, (-0.047, y, -0.033), seg=10, ann=8)
         tube(e, m, [(0.038, y * 0.6, 0.043), (0.036, y * 0.8, 0.052)], [0.003, 0.0006], 4, 6)
         boule(e, fer(), 0.0017, (0.047, s * 0.0068, 0.040), seg=8, ann=6)
-    tube(e, orpoli(), [(0.037, 0, 0.048), (0.028, 0, 0.040), (0.021, 0, 0.022), (0.012, 0, 0.012)], [0.004, 0.0065, 0.002], 20, 8)
-    tube(e, orpoli(), [(-0.030, 0, 0.006), (-0.052, 0, 0.008), (-0.058, 0, -0.018)], [0.005, 0.008, 0.001], 20, 10)
-    boite(e, _rouge(), (0.026, 0.036, 0.014), (-0.002, 0, 0.015), 0.006)
-    tore(e, orpoli(), 0.0165, 0.0022, (0.015, 0, 0.002), (0, math.radians(62), 0), 32, 6)
+    tube(e, crin, [(0.037, 0, 0.048), (0.028, 0, 0.040), (0.021, 0, 0.022), (0.012, 0, 0.012)], [0.004, 0.0065, 0.002], 20, 8)
+    tube(e, crin, [(-0.030, 0, 0.006), (-0.052, 0, 0.008), (-0.058, 0, -0.018)], [0.005, 0.008, 0.001], 20, 10)
+    boite(e, selle, (0.028, 0.038, 0.016), (-0.002, 0, 0.014), 0.007)
+    for s in (-1, 1):
+        plaque(e, selle, [(-0.017, 0.016), (0.015, 0.016), (0.012, -0.008), (-0.002, -0.017), (-0.015, -0.007)], 0.003, (0, s * 0.0185, 0))
+        tube(e, orpoli(), [(-0.017, s * 0.021, 0.014), (-0.014, s * 0.021, -0.006), (-0.002, s * 0.021, -0.016), (0.011, s * 0.021, -0.007), (0.014, s * 0.021, 0.014)], 0.0014, 30, 6)
+        boule(e, orpoli(), 0.0040, (-0.002, s * 0.022, -0.001), seg=10, ann=8)
+    tore(e, selle, 0.0165, 0.0026, (0.015, 0, 0.002), (0, math.radians(62), 0), 32, 6)
     return e
 
 
@@ -108,14 +112,18 @@ def manege():
     bpy.context.scene.collection.objects.link(lo)
     lo.parent, lo.location = plat, (0, -0.07, 0.17)
     chevaux = []
-    base = _cheval()
-    for k in range(5):
-        c = base if k == 0 else O.copier(base)
+    robes = [(_ivoire(), email('selle_bleue', (0.006, 0.07, 0.36)), orpoli()),
+             (email('robe_turq', (0.004, 0.25, 0.26)), email('selle_safran', (0.80, 0.33, 0.01)), orpoli()),
+             (mat('robe_noire', (0.008, 0.006, 0.014), 0.14, 0.0, Coat_Weight=1.0), _rouge(), orpoli()),
+             (email('robe_rose', (0.72, 0.17, 0.20)), email('selle_verte', (0.01, 0.16, 0.07)), _ivoire()),
+             (mat('robe_or', (0.80, 0.42, 0.06), 0.26, 1.0), email('selle_violette', (0.10, 0.012, 0.26)), _ivoire())]
+    for k, (robe, selle, crin) in enumerate(robes):
+        c = _cheval(robe, selle, crin)
         c.parent = plat
         a = TAU * k / 5
-        x, y = r * 0.66 * math.cos(a), r * 0.66 * math.sin(a)
+        x, y = r * 0.68 * math.cos(a), r * 0.68 * math.sin(a)
         c.rotation_euler = (0, 0, a + math.pi / 2)
-        c.scale = (1.15, 1.15, 1.15)
+        c.scale = (1.08, 1.08, 1.08)
         tube(plat, laiton(), [(x, y, 0.02), (x, y, H)], 0.0032, 2, 10)
         chevaux.append((c, x, y, k))
     v = _cloche(R, r * 1.04, 0.40, z)
@@ -127,7 +135,7 @@ def manege_action(R, n):
     plat, chevaux, ampoules = manege.parties
 
     def maj(t):
-        plat.rotation_euler.z = TAU * 2 / 5 * t                    # deux chevaux d'avance : boucle parfaite
+        plat.rotation_euler.z = TAU * t                            # un tour entier : chaque robe revient à sa place
         for c, x, y, k in chevaux:
             u = math.sin(TAU * (2 * t + k / 5))
             c.location = (x, y, 0.096 + 0.026 * u)
@@ -138,36 +146,60 @@ def manege_action(R, n):
 
 # ================================================================ le flocon sous cloche
 
+def _glace():
+    """Glace claire qui ne s'allume que sur ses bords."""
+    m = mat('glace_vive', (0.62, 0.82, 1.0), 0.03, 0.0, Transmission_Weight=1.0, IOR=1.31, Coat_Weight=0.4)
+    nt = m.node_tree
+    if not nt.nodes.get('bord'):
+        b = nt.nodes['Principled BSDF']
+        lw = nt.nodes.new('ShaderNodeLayerWeight')
+        lw.name = 'bord'
+        lw.inputs['Blend'].default_value = 0.5
+        r = X._rampe(nt.nodes.new, [(0.0, (0.004, 0.02, 0.09)), (0.35, (0.01, 0.09, 0.33)), (0.75, (0.10, 0.42, 0.95)), (1.0, (0.55, 0.85, 1.0))])
+        nt.links.new(lw.outputs['Facing'], r.inputs['Fac'])
+        nt.links.new(r.outputs['Color'], b.inputs['Emission Color'])
+        b.inputs['Emission Strength'].default_value = 1.0
+    return m
+
 def flocon():
     R = O._racine('cloche-flocon')
     r = 0.15
     z = _socle(R, r * 1.15, 0.04, 'noyer')
     tour(R, orpoli(), [(r * 1.08, 0), (r * 1.10, 0.014), (r * 1.02, 0.030), (0.001, 0.030)], 72, (0, 0, z))
     z += 0.030
-    glace = mat('glace', (0.55, 0.78, 1.0), 0.04, 0.0, 0.55, (0.16, 0.42, 1.0), Transmission_Weight=0.5, IOR=1.31)
-    coeur = lueur('coeur_glace', (0.70, 0.88, 1.0), 3.0)
+    glace = _glace()
+    coeur = lueur('coeur_glace', (0.16, 0.45, 1.0), 1.5)
     cz = z + 0.20
     fl = O._racine('flocon')
     fl.parent = R
     fl.location = (0, 0, cz)
-    rr = r * 0.74
+    rr = r * 0.76
+
+    def br(p0, p1, w, arete=True):
+        X.aiguille_cristal(fl, glace, p0, p1, w)
+        if arete:
+            p0, p1 = Vector(p0), Vector(p1)
+            tube(fl, coeur, [p0.lerp(p1, 0.16) + Vector((0, -w * 0.8, 0)), p0.lerp(p1, 0.72) + Vector((0, -w * 0.58, 0)), p1],
+                 [0.0009, 0.0007, 0.0002], 10, 4)
     for k in range(6):
         a = TAU * k / 6 + math.pi / 2
         d = Vector((math.cos(a), 0, math.sin(a)))
-        tube(fl, glace, [(0, 0, 0), d * rr], [0.0062, 0.0016], 12, 6)
-        tube(fl, coeur, [(0, -0.005, 0), d * rr * 0.9 + Vector((0, -0.003, 0))], [0.0016, 0.0005], 8, 5)
-        for u, l in ((0.32, 0.27), (0.55, 0.30), (0.76, 0.18)):
+        br(d * 0.010, d * rr, 0.0115)
+        for u, l in ((0.30, 0.30), (0.52, 0.32), (0.74, 0.19)):
             for s in (-1, 1):
                 b = a + s * math.pi / 3
                 e = d * rr * u + Vector((math.cos(b), 0, math.sin(b))) * rr * l
-                tube(fl, glace, [d * rr * u, e], [0.0042, 0.0006], 6, 6)
-                m = d * rr * u + (e - d * rr * u) * 0.5
-                c = a + s * 0.0
-                tube(fl, glace, [m, m + d * rr * l * 0.32], [0.0026, 0.0004], 4, 6)
-        plaque(fl, glace, [(0.012 * math.cos(TAU * i / 6), 0.012 * math.sin(TAU * i / 6)) for i in range(6)], 0.006,
-               d * rr)
-    plaque(fl, glace, [(0.032 * math.cos(TAU * i / 6), 0.032 * math.sin(TAU * i / 6)) for i in range(6)], 0.010)
-    boule(fl, coeur, 0.010, (0, -0.007, 0), seg=16, ann=10)
+                br(d * rr * u, e, 0.0068)
+        X.aiguille_cristal(fl, glace, d * rr * 0.90, d * rr * 1.13, 0.012)
+        b = a + math.pi / 6
+        br(Vector((math.cos(b), 0, math.sin(b))) * 0.014, Vector((math.cos(b), 0, math.sin(b))) * rr * 0.34, 0.0075, False)
+    for ri, ep, dy in ((0.040, 0.008, 0.0), (0.022, 0.014, -0.004)):
+        for i in range(6):
+            a = TAU * (i + 0.5) / 6 + math.pi / 2
+            b = TAU * (i + 1.5) / 6 + math.pi / 2
+            br((ri * math.cos(a), dy, ri * math.sin(a)), (ri * math.cos(b), dy, ri * math.sin(b)), ep * 0.55)
+    X.etoile_taillee(fl, glace, 0.022, 0.012, 0.014, 6, (0, -0.010, 0))
+    boule(fl, coeur, 0.0055, (0, -0.024, 0), seg=16, ann=10)
     L = bpy.data.lights.new('flocon', 'POINT')
     L.energy, L.color, L.shadow_soft_size = 1.2, (0.4, 0.65, 1.0), 0.05
     lo = bpy.data.objects.new('flocon', L)
@@ -175,9 +207,9 @@ def flocon():
     lo.parent, lo.location = R, (0, -0.03, cz)
     g = random.Random(11)
     neige = []
-    m_n = lueur('neige', (0.6, 0.82, 1.0), 5.0)
-    for i in range(190):
-        o = boule(R, m_n, g.uniform(0.0011, 0.0030), seg=6, ann=4)
+    m_n = [lueur('neige_%d' % q, c, f) for q, (c, f) in enumerate((((0.18, 0.45, 1.0), 1.6), ((0.35, 0.75, 1.0), 2.2), ((0.65, 0.85, 1.0), 2.6)))]
+    for i in range(520):
+        o = boule(R, m_n[i % 3], g.uniform(0.0005, 0.0018), seg=6, ann=4)
         a, u = g.uniform(0, TAU), g.random()
         neige.append((o, Vector((rr * u * math.cos(a), g.uniform(-0.04, 0.04), rr * u * math.sin(a))),
                       Vector((g.uniform(-1, 1) * r * 0.85, g.uniform(-1, 1) * r * 0.6, 0)), g.random(), g.uniform(0, TAU)))
@@ -209,7 +241,7 @@ def flocon_action(R, n):
                 p = Vector((r_o * math.cos(a), r_o * math.sin(a), 0)) if False else Vector(
                     (0.125 * h * math.cos(a), 0.125 * h * math.sin(a), z0 + ((h * 7 + ph - t) % 1.0) * 0.28 + 0.01))
             o.location = p
-            montrer(o, (not ambiante) or ph < 1.6)
+            montrer(o, (not ambiante) or ph < 0.9)
     return maj
 
 
@@ -290,7 +322,7 @@ def magicien():
     R = O._racine('magicien')
     velours = mat('velours_violet', (0.085, 0.010, 0.17), 0.75, 0.0, Sheen_Weight=0.7, Sheen_Tint=(0.6, 0.25, 0.9, 1), Sheen_Roughness=0.35)
     noir = mat('soie_noire', (0.006, 0.005, 0.012), 0.25, 0.0, Coat_Weight=0.5)
-    peau = mat('porcelaine', (0.80, 0.50, 0.36), 0.25, 0.0, Subsurface_Weight=0.5, Subsurface_Scale=0.012, Coat_Weight=0.6)
+    peau = mat('bois_peint', (0.72, 0.37, 0.20), 0.24, 0.0, Coat_Weight=0.7, Coat_Roughness=0.05)
     blanc = _ivoire()
     z = _socle(R, 0.12, 0.05, 'acajou')
     corps = O._racine('corps')
@@ -304,6 +336,18 @@ def magicien():
     ouvre = lambda t, i: 1.0
     tour(corps, velours, [(0.066, -0.035), (0.046, 0.005), (0.033, 0.040), (0.037, 0.075), (0.045, 0.108), (0.040, 0.128), (0.016, 0.142)], 48,
          ech=(1, 0.74, 1), fond=False, module=lambda t, i: 1.0 - (0.09 if i < 2 else 0) * max(0, math.cos(t * 7)))
+    prof_h = [(-0.035, 0.066), (0.005, 0.046), (0.040, 0.033), (0.075, 0.037), (0.108, 0.045), (0.128, 0.040)]
+    m_brod = mat('broderie', (0.95, 0.60, 0.14), 0.24, 1.0)
+    for j in range(9):
+        zz = -0.026 + j * 0.018
+        rr = float(np.interp(zz, [a for a, _ in prof_h], [b for _, b in prof_h]))
+        for i in range(18):
+            a = TAU * (i + 0.5 * (j % 2)) / 18
+            if abs(math.atan2(math.sin(a + math.pi / 2), math.cos(a + math.pi / 2))) < 0.52:
+                continue
+            p = (rr * 1.01 * math.cos(a), rr * 0.75 * math.sin(a), zz)
+            o = plaque(corps, m_brod, etoile_pts(4, 0.0062, 0.0017), 0.0012, p, (0, 0, a + math.pi / 2), ch=0)
+    tore(corps, m_brod, 0.066, 0.0026, (0, 0, -0.035), seg=72).scale = (1, 0.74, 1)
     plaque(corps, mat('gilet', (0.70, 0.36, 0.05), 0.35, 0.7), [(-0.019, 0.02), (0, 0.005), (0.019, 0.02), (0.016, 0.085), (0.026, 0.128), (-0.026, 0.128), (-0.016, 0.085)],
            0.006, (0, -0.033, 0))
     for i in range(4):
@@ -316,19 +360,38 @@ def magicien():
     boule(corps, _rouge(), 0.0065, (0, -0.040, 0.138), seg=12, ann=8)
     tete = O._racine('tete')
     tete.parent = corps
-    tete.location = (0, 0, 0.178)
-    boule(tete, peau, 0.034, (0, 0, 0), (1, 0.92, 1.05), 40, 28)
-    boule(tete, peau, 0.0075, (0, -0.033, -0.003), seg=16, ann=12)
+    tete.location = (0, 0, 0.190)
+    tete.scale = (1.42, 1.42, 1.42)
+    boule(tete, peau, 0.034, (0, 0, 0), (1, 0.90, 1.06), 48, 32)
+    tube(tete, peau, [(0, -0.028, 0.006), (0, -0.036, -0.003), (0, -0.041, -0.007)], [0.0035, 0.0052], 10, 12)
+    cheveux = mat('cheveux', (0.030, 0.009, 0.004), 0.22, 0.0, Coat_Weight=0.8)
+    blanc_o = mat('oeil_peint', (0.85, 0.78, 0.66), 0.08, 0.0, Coat_Weight=1.0)
+    sourcils, yeux = [], []
     for s in (-1, 1):
-        boule(tete, mat('oeil', (0.004, 0.002, 0.002), 0.03, 0.0, Coat_Weight=1.0), 0.0048, (s * 0.012, -0.0295, 0.007), (1, 0.6, 1.15), 12, 10)
-        boule(tete, mat('joue', (0.80, 0.20, 0.17), 0.35), 0.0065, (s * 0.021, -0.025, -0.008), (1, 0.4, 0.8), 14, 10)
-        cheveux = mat('cheveux', (0.10, 0.030, 0.008), 0.35)
-        tube(tete, cheveux, [(0, -0.034, -0.012), (s * 0.012, -0.033, -0.015), (s * 0.024, -0.028, -0.007), (s * 0.027, -0.027, -0.001)],
-             [0.0036, 0.0006], 20, 8)
-        for k in range(9):
-            a = math.radians(45 + k * 16) * s
-            boule(tete, cheveux, 0.0115, (math.sin(a) * 0.031, -math.cos(a) * 0.027 + 0.004, 0.013 - (k % 3) * 0.009 - k * 0.001), seg=12, ann=8)
-    tube(tete, mat('levre', (0.35, 0.02, 0.02), 0.3), [(-0.009, -0.0315, -0.019), (0, -0.032, -0.022), (0.009, -0.0315, -0.019)], 0.0017, 10, 6)
+        x = s * 0.0125
+        boule(tete, blanc_o, 0.0084, (x, -0.0272, 0.0058), (1.1, 0.55, 1.0), 24, 16)
+        boule(tete, mat('iris_bleu', (0.004, 0.07, 0.30), 0.05, 0.0, Coat_Weight=1.0), 0.0050, (x, -0.0317, 0.0052), (1, 0.4, 1), 20, 14)
+        boule(tete, mat('oeil', (0.004, 0.002, 0.002), 0.03, 0.0, Coat_Weight=1.0), 0.0028, (x, -0.0334, 0.0052), (1, 0.4, 1), 14, 10)
+        boule(tete, lueur('reflet_oeil', (1, 0.95, 0.9), 3), 0.0011, (x + 0.0022, -0.0348, 0.0076), seg=8, ann=6)
+        tube(tete, cheveux, [(x - 0.0095, -0.0305, 0.009), (x, -0.0325, 0.0135), (x + 0.0095, -0.0305, 0.009)], 0.0009, 14, 6)
+        b = O._racine('sourcil')
+        b.parent = tete
+        b.location = (x, -0.0300, 0.0185)
+        tube(b, cheveux, [(-s * 0.0095, 0, -0.003), (0, -0.002, 0.0028), (s * 0.012, 0.002, 0.0012)], [0.0026, 0.0026, 0.0007], 16, 8)
+        sourcils.append((s, b))
+        boule(tete, mat('joue', (0.75, 0.07, 0.05), 0.3, 0.0, Coat_Weight=0.6), 0.0070, (s * 0.022, -0.0242, -0.0068), (1, 0.45, 0.85), 20, 12)
+        tube(tete, cheveux, [(0, -0.0365, -0.0118), (s * 0.010, -0.036, -0.0145), (s * 0.020, -0.031, -0.0125),
+                             (s * 0.027, -0.0275, -0.0045), (s * 0.023, -0.029, -0.0028)], [0.0030, 0.0028, 0.0011, 0.0004], 30, 8)
+        boule(tete, peau, 0.0065, (s * 0.034, 0.001, 0.0), (0.6, 0.8, 1.2), 16, 12)
+        boule(tete, orpoli(), 0.0028, (s * 0.036, -0.001, -0.009), seg=10, ann=8)
+        # favoris et mèches lisses
+        for k in range(7):
+            tube(tete, cheveux, [(s * 0.020, -0.012 + k * 0.007, 0.032 - k * 0.002), (s * 0.035, -0.006 + k * 0.007, 0.018),
+                                 (s * 0.037, -0.002 + k * 0.007, 0.002), (s * 0.044, 0.002 + k * 0.007, -0.008)], [0.0052, 0.0050, 0.0008], 16, 8)
+    boule(tete, cheveux, 0.0340, (0, 0.007, 0.007), (1.02, 0.92, 0.98), 32, 20)
+    tube(tete, mat('levre', (0.40, 0.012, 0.012), 0.2, 0.0, Coat_Weight=1.0),
+         [(-0.0115, -0.0295, -0.0185), (-0.005, -0.0318, -0.0215), (0.005, -0.0318, -0.0215), (0.0115, -0.0295, -0.0185)], [0.0009, 0.0024, 0.0009], 20, 8)
+    boule(tete, cheveux, 0.0038, (0, -0.0300, -0.0275), (0.8, 0.6, 1.5), 12, 10)
     # bras : gauche tendu, droit au chapeau
 
     def bras(s):
@@ -337,7 +400,14 @@ def magicien():
         e.location = (s * 0.043, 0, 0.116)
         tube(e, velours, [(0, 0, 0), (s * 0.040, -0.004, -0.012), (s * 0.078, -0.008, -0.002)], [0.017, 0.010], 16, 14)
         tore(e, blanc, 0.011, 0.005, (s * 0.080, -0.008, -0.001), (0, math.pi / 2, 0), 24, 8)
-        boule(e, blanc, 0.0125, (s * 0.094, -0.009, 0.001), (1.25, 0.9, 0.8), 16, 12)
+        gant = mat('gant', (0.90, 0.86, 0.78), 0.35, 0.0, Sheen_Weight=0.5)
+        tour(e, orpoli(), [(0.0125, 0), (0.0145, 0.005), (0.0125, 0.009)], 24, (s * 0.080, -0.008, -0.001), (0, s * math.pi / 2, 0), fond=False)
+        boule(e, gant, 0.0115, (s * 0.097, -0.009, 0.001), (1.25, 0.65, 1.0), 20, 14)
+        for k, (a, l) in enumerate(((0.50, 0.018), (0.17, 0.021), (-0.14, 0.020), (-0.46, 0.016))):
+            d = Vector((s * math.cos(a), 0, math.sin(a)))
+            p0 = Vector((s * 0.102, -0.010, 0.001)) + Vector((0, 0, math.sin(a) * 0.008))
+            tube(e, gant, [p0, p0 + d * l * 0.6, p0 + d * l + Vector((0, -0.003, 0))], [0.0038, 0.0032], 8, 8)
+        tube(e, gant, [(s * 0.093, -0.012, 0.008), (s * 0.100, -0.017, 0.019), (s * 0.106, -0.018, 0.024)], [0.0046, 0.0030], 10, 8)
         return e
     bg, bd = bras(-1), bras(1)
     chapeau = O._racine('chapeau')
@@ -355,35 +425,39 @@ def magicien():
         tore(cle, orpoli(), 0.012, 0.0035, (0.036, 0.036, s * 0.013), (math.pi / 2, 0, math.radians(45)), 24, 8)
     etoile = O._racine('etoile')
     etoile.parent = R
-    m_et = mat('etoile_or', (1.0, 0.62, 0.10), 0.18, 0.8, 1.4, (1.0, 0.50, 0.05))
-    plaque(etoile, m_et, etoile_pts(5, 0.042, 0.018), 0.014, ch=0.006)
+    X.etoile_taillee(etoile, X.or_vivant('etoile_or', 0.22), 0.052, 0.022, 0.018)
+    for k in range(5):
+        a = math.pi / 2 + TAU * k / 5
+        boule(etoile, orpoli(), 0.0045, (0.052 * math.cos(a), 0, 0.052 * math.sin(a)), seg=12, ann=8)
     L = bpy.data.lights.new('etoile', 'POINT')
     L.energy, L.color, L.shadow_soft_size = 1.0, (1.0, 0.65, 0.2), 0.03
     lo = bpy.data.objects.new('etoile', L)
     bpy.context.scene.collection.objects.link(lo)
     lo.parent, lo.location = etoile, (0, -0.04, 0)
     g = random.Random(4)
-    pous = [(boule(R, lueur('poudre_or', (1.0, 0.6, 0.12), 4), g.uniform(0.0012, 0.003), seg=6, ann=4), g.random(), g.uniform(-1, 1), g.uniform(-1, 1))
+    pous = [(boule(R, lueur('poudre_or2', (1.0, 0.36, 0.02), 2.2), g.uniform(0.0012, 0.003), seg=6, ann=4), g.random(), g.uniform(-1, 1), g.uniform(-1, 1))
             for _ in range(60)]
-    magicien.parties = (corps, tete, bg, bd, chapeau, cle, etoile, L, pous, z)
+    magicien.parties = (corps, tete, bg, bd, chapeau, cle, etoile, L, pous, z, sourcils)
     return R
 
 
 def magicien_action(R, n):
-    corps, tete, bg, bd, chapeau, cle, etoile, L, pous, z = magicien.parties
+    corps, tete, bg, bd, chapeau, cle, etoile, L, pous, z, sourcils = magicien.parties
 
     def maj(t):
         leve = S.courbe(t, [(0.12, 0), (0.28, 1), (0.76, 1), (0.92, 0)])
         salut = S.courbe(t, [(0.0, 0), (0.10, 1), (0.16, 0)])
         corps.rotation_euler.x = 0.20 * salut
         tete.rotation_euler = (0.12 * salut - 0.16 * leve, 0, 0.30 * leve)
+        for s_, b in sourcils:
+            b.location.z = 0.0185 + 0.0055 * S.courbe(t, [(0.30, 0), (0.40, 1), (0.72, 1), (0.80, 0)])
         cle.rotation_euler = Euler((0, 0, 0))
         cle.rotation_euler.rotate_axis('X', TAU * 2 * t)
         bg.rotation_euler.y = 0.55 - 0.65 * leve          # bras gauche : baissé puis offert
         a = -S.courbe(t, [(0.0, -0.9), (0.12, -0.9), (0.28, 0.40), (0.76, 0.40), (0.92, -0.9)])
         bd.rotation_euler.y = a
-        main = Vector((0.043, 0, z + 0.115 + 0.116)) + Euler((0, a, 0)).to_matrix() @ Vector((0.094, -0.009, 0.001))
-        sur = Vector((0.0, 0.004, z + 0.115 + 0.211))
+        main = Vector((0.043, 0, z + 0.115 + 0.116)) + Euler((0, a, 0)).to_matrix() @ Vector((0.108, -0.012, 0.001))
+        sur = Vector((0.0, 0.006, z + 0.115 + 0.238))
         u = S.lisse(0.14, 0.30, t) - S.lisse(0.76, 0.92, t)
         p = sur.lerp(main + Vector((0.004, -0.008, -0.006)), u)
         p.z += 0.05 * math.sin(math.pi * u)
@@ -432,34 +506,74 @@ def serrure_oeil():
     for i in range(4):
         a = i * math.pi / 2
         rinceau(R, orpoli(), (math.sin(a) * -r * 0.54, -0.027, math.cos(a) * r * 0.54), 0.058, (0, math.pi - a if i % 2 == 0 else -a + math.pi, 0))
-    # trou de serrure : lumière, encadrée d'or
+    # grand trou de serrure : lumière dorée à dégradé, encadrée d'or
+    cr, cz0 = 0.066, 0.026
     contour = []
-    cr, cz0 = 0.030, 0.018
-    for k in range(25):
-        a = math.radians(-58 + 296 * k / 24)
+    for k in range(41):
+        a = math.radians(-60 + 300 * k / 40)
         contour.append((cr * math.cos(a), cz0 + cr * math.sin(a)))
-    contour += [(-0.028, -0.062), (0.028, -0.062)]
-    m_lum = lueur('trou', (1.0, 0.56, 0.12), 3.0)
+    contour += [(-0.052, -0.108), (0.052, -0.108)]
+    m_lum = X.degrade('trou', [(0.0, (1.0, 0.55, 0.10)), (0.45, (0.75, 0.24, 0.012)), (1.0, (0.16, 0.025, 0.002))], 0.125, 1.5, (0, 0, cz0))
     plaque(R, m_lum, contour, 0.004, (0, -0.024, 0), ch=0)
-    tube(R, orpoli(), [(x * 1.06, -0.028, z * 1.03 + 0.0005) for x, z in contour + contour[:2]], 0.0085, 160, 10)
+    tube(R, orpoli(), [(x * 1.05, -0.030, (z - cz0) * 1.05 + cz0) for x, z in contour + contour[:2]], 0.0085, 200, 12)
     # l'oeil derrière
     oeil = O._racine('iris')
     oeil.parent = R
-    oeil.location = (0, -0.029, cz0)
-    plaque(oeil, mat('iris', (0.02, 0.30, 0.22), 0.1, 0.0, 0.9, (0.05, 0.55, 0.35)),
-           [(0.019 * math.cos(TAU * i / 32), 0.019 * math.sin(TAU * i / 32)) for i in range(32)], 0.002, ch=0)
-    boule(oeil, mat('pupille', (0.001, 0.001, 0.001), 0.02, 0.0, Coat_Weight=1.0), 0.0095, (0, -0.002, 0), (0.55, 0.35, 1.35), 24, 16)
-    boule(oeil, lueur('reflet_oeil', (1, 0.95, 0.9), 5), 0.0032, (0.007, -0.007, 0.007), seg=10, ann=8)
-    paupieres = [plaque(R, mat('ombre', (0.012, 0.004, 0.002), 0.6), [(-0.026, 0), (0.026, 0), (0.026, 0.028), (-0.026, 0.028)], 0.001,
-                        (0, -0.0325 - 0.0002 * i, cz0), ch=0) for i in range(2)]
+    oeil.location = (0, -0.030, cz0)
+    ro = cr * 0.95
+    blanc = mat('sclere', (0.55, 0.40, 0.31), 0.12, 0.0, Coat_Weight=1.0, Coat_Roughness=0.02, Subsurface_Weight=0.3, Subsurface_Scale=0.01)
+    boule(oeil, blanc, ro, (0, 0, 0), (1, 0.20, 1), 64, 40)
+    globe = O._racine('globe')
+    globe.parent = oeil
+    ri = 0.040
+    m_iris = X.mat_points('iris_vrai', 0.05, 0.0, 0.55, 1.0)
+
+    def pt_iris(u, v):
+        a = TAU * u
+        k = 0.02 + 0.98 * v
+        return (ri * k * math.cos(a), -0.0135 - 0.0085 * (1 - k * k), ri * k * math.sin(a))
+    ir = X.grille(globe, 160, 40, pt_iris, m_iris, 'iris_v', True)
+
+    def peindre(c):
+        d = math.hypot(c.x, c.z) / ri
+        a = math.atan2(c.z, c.x)
+        f1 = X.bruit((math.cos(a) * 9, math.sin(a) * 9, d * 1.2), 1.6)
+        f2 = X.bruit((math.cos(a) * 22, math.sin(a) * 22, d * 2.5 + 4), 1.4)
+        ambre, vert, fonce = (0.95, 0.34, 0.008), (0.015, 0.33, 0.17), (0.001, 0.018, 0.016)
+        m = S.lisse(0.36, 0.62, d + 0.25 * f1)
+        col = [x + (y - x) * m for x, y in zip(ambre, vert)]
+        k = max(0.05, 1 + 1.3 * f1 + 1.0 * f2)
+        col = [x * k for x in col]
+        bo = S.lisse(0.80, 1.0, d)
+        return tuple(x + (y - x) * bo for x, y in zip(col, fonce))
+    X.colorer(ir, peindre)
+    boule(globe, mat('pupille', (0.0008, 0.0008, 0.001), 0.02, 0.0, Coat_Weight=1.0), 0.0165, (0, -0.0225, 0), (1, 0.22, 1), 40, 24)
+    tore(globe, mat('limbe', (0.001, 0.006, 0.006), 0.1), ri, 0.0016, (0, -0.0135, 0), (math.pi / 2, 0, 0), 80, 8)
+    boule(oeil, lueur('reflet_oeil', (1, 0.95, 0.9), 2.5), 0.0052, (0.016, -0.027, 0.017), (1.2, 0.4, 1), 14, 10)
+    boule(oeil, lueur('reflet_oeil', (1, 0.95, 0.9), 2.5), 0.0022, (-0.011, -0.027, -0.012), seg=10, ann=8)
+    # paupières : deux peaux qui se rejoignent, ourlées de cils
+    peau = mat('paupiere', (0.075, 0.028, 0.012), 0.34, 0.75, Coat_Weight=0.5)
+    paupieres = []
+    for s in (1, -1):
+        e = O._racine('paupiere')
+        e.parent = R
+        e.location = (0, -0.030, cz0)
+        peau_o = X.grille(e, 48, 12, lambda u, v: (0, 0, 0), peau)
+        lisere = X.ruban(e, orpoli(), 49, 8)
+        cils = []
+        for i in range(17 if s > 0 else 0):
+            c = tube(e, mat('cil', (0.004, 0.002, 0.002), 0.25), [(0, 0, 0), (0, -0.005, 0.006), (0, -0.007, 0.013)], [0.0018, 0.0002], 8, 5)
+            cils.append(c)
+        paupieres.append((s, e, peau_o, lisere, cils))
     # cache-serrure qui pivote
     cache = O._racine('cache')
     cache.parent = R
-    cache.location = (0, -0.045, 0.082)
-    gout = [(0.044 * math.cos(a), -0.068 + 0.052 * math.sin(a)) for a in np.linspace(math.radians(150), math.radians(390), 24)] + [(0.012, 0.004), (0, 0.012), (-0.012, 0.004)]
+    cache.location = (0, -0.064, 0.118)
+    gout = [(0.084 * math.cos(a), -0.110 + 0.105 * math.sin(a)) for a in np.linspace(math.radians(148), math.radians(392), 36)] + [(0.016, 0.004), (0, 0.014), (-0.016, 0.004)]
     plaque(cache, laiton(), gout, 0.008)
     tube(cache, orpoli(), [(x * 0.92, -0.006, z * 0.96) for x, z in gout + gout[:2]], 0.003, 90, 6)
-    rinceau(cache, orpoli(), (0, -0.007, -0.075), 0.026)
+    rinceau(cache, orpoli(), (0, -0.007, -0.080), 0.040)
+    rinceau(cache, orpoli(), (0, -0.007, -0.150), 0.032, (0, math.pi, 0))
     boule(cache, orpoli(), 0.009, (0, -0.007, 0), seg=16, ann=12)
     # rais de lumière
     rais = []
@@ -476,7 +590,7 @@ def serrure_oeil():
     at.attribute_name = 'lueur'
     mu = N('ShaderNodeMath')
     mu.operation = 'MULTIPLY'
-    mu.inputs[1].default_value = 0.22
+    mu.inputs[1].default_value = 0.14
     Lk(at.outputs['Fac'], mu.inputs[0])
     Lk(mu.outputs[0], em.inputs['Strength'])
     Lk(em.outputs[0], add.inputs[0])
@@ -496,36 +610,54 @@ def serrure_oeil():
         o.visible_shadow = False
         rais.append((o, g.uniform(0, TAU)))
     L = bpy.data.lights.new('trou', 'AREA')
-    L.size, L.energy, L.color = 0.04, 0.8, (1.0, 0.55, 0.15)
+    L.size, L.energy, L.color = 0.07, 0.35, (1.0, 0.55, 0.15)
     lo = bpy.data.objects.new('trou', L)
     bpy.context.scene.collection.objects.link(lo)
     lo.parent, lo.location, lo.rotation_euler = R, (0, -0.075, -0.01), (math.pi / 2, 0, 0)
     lo.visible_camera = False
-    serrure_oeil.parties = (cache, oeil, paupieres, rais, m_lum, L)
+    serrure_oeil.parties = (cache, oeil, paupieres, rais, m_lum, L, globe)
     return R
 
 
 def serrure_action(R, n):
-    cache, oeil, paupieres, rais, m_lum, L = serrure_oeil.parties
+    cache, oeil, paupieres, rais, m_lum, L, globe = serrure_oeil.parties
+    cr = 0.064
 
     def maj(t):
-        a = S.courbe(t, [(0.04, 0), (0.22, 2.25), (0.27, 2.05), (0.31, 2.15), (0.84, 2.15), (0.95, 0.0)])
+        a = S.courbe(t, [(0.04, 0), (0.22, 2.35), (0.27, 2.15), (0.31, 2.25), (0.86, 2.25), (0.97, 0.0)])
         cache.rotation_euler.y = a
         ouvert = min(1.0, a / 1.6)
-        vu = S.courbe(t, [(0.36, 0), (0.46, 1), (0.80, 1), (0.84, 0)])
-        clin = 1 - S.courbe(t, [(0.58, 0), (0.62, 1), (0.66, 0)]) - S.courbe(t, [(0.69, 0), (0.72, 1), (0.75, 0)])
-        o = max(0.0, vu * clin)
-        montrer(oeil, o > 0.02)
-        for i, p in enumerate(paupieres):
-            s = -1 if i else 1
-            montrer(p, vu > 0.02)
-            p.location.z = 0.018 + (o * 0.020 if s > 0 else -o * 0.020 - 0.028)
-            montrer(p, 0.02 < vu and o < 0.98)
-        oeil.location.x = 0.008 * S.courbe(t, [(0.46, 0), (0.50, -1), (0.54, 1), (0.58, 0)])
-        force_lueur(m_lum, 0.5 + 2.8 * ouvert)
-        L.energy = 1.4 * ouvert * (1 - 0.5 * vu)
+        # l'oeil arrive paupières closes, s'ouvre, regarde de côté, cligne deux fois, vous fixe
+        vu = S.courbe(t, [(0.28, 0), (0.32, 1), (0.88, 1), (0.9, 0)])
+        o = S.courbe(t, [(0.34, 0), (0.44, 1.0), (0.64, 1.0), (0.67, 0.0), (0.70, 1.0), (0.74, 0.0), (0.78, 1.0), (0.82, 1.0), (0.87, 0)])
+        montrer(oeil, vu > 0.5)
+        for s, e, peau_o, lisere, cils in paupieres:
+            montrer(e, vu > 0.5)
+
+            def bord(u, s=s):
+                x = cr * (u * 2 - 1)
+                h = math.sqrt(max(0.0, cr * cr - x * x))
+                z = s * h * o * 0.80 - (0.10 * h if o < 0.5 else 0) * (1 - 2 * o)
+                return x, h, z
+
+            def pt(u, v, s=s):
+                x, h, z = bord(u)
+                zz = z + (s * h - z) * v
+                y = -0.021 - 0.012 * math.sqrt(max(0.0, 1 - (x / cr) ** 2 - (zz / cr) ** 2)) - 0.0025 * math.exp(-v * 8)
+                return Vector((x, y, zz))
+            reformer = X.reformer
+            reformer(peau_o, [pt(i / 48, j / 12) for j in range(13) for i in range(49)])
+            X.couler(lisere, [pt(i / 48, 0.0) + Vector((0, -0.002, 0)) for i in range(49)], [0.0030] * 49, 8)
+            for i, c in enumerate(cils):
+                u = 0.14 + 0.72 * i / 16
+                c.location = pt(u, 0.0) + Vector((0, -0.002, 0))
+                c.rotation_euler = (0, (u - 0.5) * 1.5, 0)
+                c.scale = (1, 1, 1 if o > 0.45 else -1)
+        globe.location.x = 0.015 * S.courbe(t, [(0.46, 0), (0.50, -1), (0.55, -1), (0.59, 1), (0.62, 0)])
+        force_lueur(m_lum, 0.25 + 1.3 * ouvert)
+        L.energy = 0.5 * ouvert * (1 - 0.5 * vu)
         for r, ph in rais:
-            r.scale = [max(0.001, ouvert * (1 - 0.7 * vu) * (0.8 + 0.2 * math.sin(TAU * 3 * t + ph)))] * 3
+            r.scale = [max(0.001, ouvert * (1 - 0.75 * vu) * (0.8 + 0.2 * math.sin(TAU * 3 * t + ph)))] * 3
             montrer(r, ouvert > 0.1)
     return maj
 
@@ -719,12 +851,127 @@ def poisson_horloge_action(R, n):
 
 # ================================================================ les lampes à huile (famille)
 
+def _genie(R, bouche):
+    """Petit génie de fumée : turban, barbiche, bras croisés ; sa queue sort de la cheminée."""
+    peau = X.voile('genie', (0.05, 0.16, 0.75), (0.20, 0.85, 1.0), 1.15, 0.50, 0.96)
+    queue_m = X.voile('genie_queue', (0.20, 0.04, 0.60), (0.22, 0.70, 1.0), 1.0, 0.28, 0.85)
+    volute_m = X.voile('genie_volute', (0.40, 0.10, 0.75), (0.75, 0.55, 1.0), 0.9, 0.12, 0.55)
+    orr = X.or_vivant('genie_or', 0.5)
+    trait = lueur('genie_trait', (1.0, 0.62, 0.10), 2.2)
+    g = O._racine('genie')
+    g.parent = R
+    # torse (de la taille aux épaules), origine à la taille
+    tour(g, peau, [(0.012, 0.0), (0.022, 0.018), (0.040, 0.048), (0.052, 0.074), (0.048, 0.090), (0.022, 0.100), (0.015, 0.110)], 48,
+         ech=(1, 0.65, 1), angle=80, fond=False)
+    tore(g, orr, 0.019, 0.0045, (0, 0, 0.012))
+    tore(g, orr, 0.016, 0.0028, (0, 0, 0.108))
+    boule(g, orr, 0.0075, (0, -0.031, 0.072), (1, 0.5, 1), 14, 10)
+    tete = O._racine('tete_g')
+    tete.parent = g
+    tete.location = (0, 0, 0.145)
+    boule(tete, peau, 0.035, (0, 0, 0), (1, 0.88, 1.05), 40, 28)
+    for s in (-1, 1):
+        boule(tete, lueur('genie_oeil', (1.0, 0.85, 0.45), 2.0), 0.0050, (s * 0.0125, -0.031, 0.004), (1.15, 0.5, 0.85), 14, 10)
+        boule(tete, mat('oeil', (0.004, 0.002, 0.002), 0.03, 0.0, Coat_Weight=1.0), 0.0025, (s * 0.0118, -0.0338, 0.0036), seg=10, ann=8)
+        tube(tete, trait, [(s * 0.004, -0.0325, 0.012), (s * 0.014, -0.033, 0.0175), (s * 0.025, -0.027, 0.011)], [0.0015, 0.0022, 0.0006], 12, 6)
+        tube(tete, trait, [(0, -0.034, -0.009), (s * 0.014, -0.033, -0.010), (s * 0.028, -0.027, -0.004), (s * 0.027, -0.027, 0.002)], [0.0026, 0.0017, 0.0004], 20, 6)
+        tore(tete, orr, 0.0085, 0.0018, (s * 0.036, 0, -0.013), (math.pi / 2, 0, 0), 24, 6)
+        boule(tete, peau, 0.009, (s * 0.034, 0.002, 0.0), (0.5, 0.7, 1.5), 14, 10)
+    tube(tete, trait, [(-0.010, -0.031, -0.018), (0, -0.033, -0.021), (0.010, -0.031, -0.018)], 0.0014, 12, 6)
+    tube(tete, peau, [(0, -0.020, -0.028), (0, -0.030, -0.046), (0.006, -0.028, -0.066)], [0.012, 0.0008], 12, 10)
+    turban = O._racine('turban')
+    turban.parent = tete
+    turban.location = (0, 0.002, 0.030)
+    m_t = email('turban', (0.40, 0.02, 0.12))
+    boule(turban, m_t, 0.038, (0, 0, 0), (1.05, 0.9, 0.55), 40, 24)
+    for a, dz in ((0.38, -0.003), (-0.38, 0.004), (0.0, 0.012)):
+        tore(turban, _ivoire(), 0.0355 - abs(dz) * 0.5, 0.0062, (0, 0, dz), (0.14, a * 0.6, 0), 56, 10)
+    boule(turban, orr, 0.0095, (0, -0.036, 0.008), (1, 0.6, 1.2), 12, 8)
+    tube(turban, orr, [(0, -0.036, 0.016), (0.003, -0.034, 0.040), (0.018, -0.028, 0.054)], [0.004, 0.0006], 16, 8)
+    # bras : le droit salue, le gauche repose sur le ventre
+    bras = []
+    for s in (-1, 1):
+        b = O._racine('bras_g')
+        b.parent = g
+        b.location = (s * 0.044, 0, 0.082)
+        if s < 0:
+            chemin = [(0, 0, 0), (-0.026, -0.014, -0.038), (0.006, -0.040, -0.036), (0.032, -0.042, -0.028)]
+        else:
+            chemin = [(0, 0, 0), (0.038, -0.008, -0.014), (0.058, -0.016, 0.018), (0.054, -0.020, 0.056)]
+        tube(b, peau, chemin, [0.016, 0.009, 0.0075], 24, 12)
+        main = Vector(chemin[-1])
+        boule(b, peau, 0.012, main, (1, 0.6, 1.1), 16, 12)
+        if s > 0:
+            for k in range(4):
+                a = math.radians(55 + k * 24)
+                tube(b, peau, [main, main + Vector((math.cos(a) * 0.022, -0.002, math.sin(a) * 0.022))], [0.0040, 0.0028], 5, 8)
+        tore(b, orr, 0.0092, 0.0026, Vector(chemin[-2]).lerp(main, 0.72), (main - Vector(chemin[-2])).to_track_quat('Z', 'Y').to_euler(), 24, 6)
+        bras.append(b)
+    queue = X.ruban(R, queue_m, 48, 20, 'queue_g')
+    volutes = [X.ruban(R, volute_m, 60, 8, 'volute_g') for _ in range(3)]
+    coeur = O._racine('coeur')
+    coeur.parent = R
+    pts = []
+    for k in range(49):
+        a = TAU * k / 48
+        pts.append((0.0021 * 16 * math.sin(a) ** 3, 0, 0.0021 * (13 * math.cos(a) - 5 * math.cos(2 * a) - 2 * math.cos(3 * a) - math.cos(4 * a))))
+    tube(coeur, lueur('coeur_rose', (1.0, 0.10, 0.22), 2.4), pts, 0.0048, 96, 8)
+    for o in list(g.children_recursive) + [queue] + volutes:
+        o.visible_shadow = False
+
+    def maj(t):
+        v = S.courbe(t, [(0.14, 0), (0.34, 1.08), (0.40, 1.0), (0.80, 1.0), (0.94, 0)])
+        vis = v > 0.015
+        for o in [g, queue] + volutes:
+            montrer(o, vis)
+        balance = math.sin(TAU * 2 * t)
+        base = Vector((0.170, -0.01, bouche.z - 0.135 + 0.012 * balance))
+        pos = bouche.lerp(base, S.lisse(0, 1, min(1, v)))
+        salut = S.courbe(t, [(0.44, 0), (0.54, 1), (0.60, 1), (0.68, 0)])
+        g.location = pos
+        g.scale = [max(0.05, v) * 1.25] * 3
+        g.rotation_euler = (0.38 * salut, -0.16 * (1 - salut) - 0.07 * balance, -0.35 + 0.2 * salut)
+        tete.rotation_euler = (0.18 * salut, 0.14 * math.sin(TAU * 3 * t), 0)
+        bras[1].rotation_euler = (0, 0.40 * math.sin(TAU * 7 * t) * S.courbe(t, [(0.34, 0), (0.40, 1), (0.48, 1), (0.54, 0)]) + 0.9 * salut, 0)
+        # la queue : de la bouche de la cheminée à la taille
+        a, d = bouche, pos
+        c1, c2 = a + Vector((0, 0, 0.09 * v)), d + Vector((-0.09 * v, 0, -0.085 * v))
+        pts, rs = [], []
+        for i in range(48):
+            u = i / 47
+            p = a * (1 - u) ** 3 + c1 * 3 * u * (1 - u) ** 2 + c2 * 3 * u * u * (1 - u) + d * u ** 3
+            amp = 0.022 * math.sin(math.pi * u) * v
+            p = p + Vector((math.sin(TAU * (2.0 * u - 3 * t)) * amp, math.cos(TAU * (2.0 * u - 3 * t)) * amp, 0))
+            pts.append(p)
+            rs.append((0.008 + 0.012 * u * u + 0.007 * math.sin(math.pi * u)) * max(0.05, v) * (1 + 0.18 * math.sin(TAU * (5 * u - 4 * t))) if u < 0.97 else 0.016 * max(0.05, v))
+        X.couler(queue, pts, rs, 20)
+        for k, o in enumerate(volutes):
+            q, r2 = [], []
+            for i in range(60):
+                u = i / 59
+                j = u * 47
+                p = pts[int(j)].lerp(pts[min(47, int(j) + 1)], j - int(j))
+                an = TAU * (1.6 * u + k / 3 - 2 * t)
+                amp = (0.018 + 0.040 * math.sin(math.pi * u)) * v
+                q.append(p + Vector((math.cos(an) * amp, math.sin(an) * amp * 0.7, 0.012 * math.sin(an * 1.7))))
+                r2.append(0.0008 + 0.0050 * math.sin(math.pi * u) * v)
+            X.couler(o, q, r2, 8)
+        w = (t - 0.58) / 0.30
+        montrer(coeur, 0 < w < 1)
+        w = min(1, max(0, w))
+        coeur.location = base + Vector((0.015 * math.sin(TAU * w), -0.06, 0.15 + 0.08 * w))
+        coeur.scale = [max(0.03, math.sin(math.pi * w) ** 0.5)] * 3
+    maj(0.6)
+    return maj
+
+
 def lampe_huile(var='palier'):
     R = O._racine('lampe-huile')
     ambre = O.M.verre('verre_lampe_' + var, {'palier': (1.0, 0.78, 0.45), 'meteo': (0.66, 0.84, 1.0), 'etabli': (1.0, 0.86, 0.62),
                                             'console': (0.62, 1.0, 0.82)}[var])
     email_c = email('lampe_' + var, {'palier': (0.16, 0.006, 0.02), 'meteo': (0.01, 0.06, 0.22), 'etabli': (0.05, 0.10, 0.03), 'console': (0.005, 0.14, 0.13)}[var])
-    z = _socle(R, 0.10, 0.032, 'noyer')
+    z = _socle(R, 0.12, 0.032, 'noyer')
+    socle = set(R.children)
     tour(R, email_c, [(0.060, 0), (0.084, 0.022), (0.090, 0.050), (0.070, 0.082), (0.036, 0.100), (0.030, 0.112)], 72, (0, 0, z))
     tore(R, orpoli(), 0.089, 0.0048, (0, 0, z + 0.048))
     tore(R, orpoli(), 0.062, 0.005, (0, 0, z + 0.004))
@@ -739,38 +986,25 @@ def lampe_huile(var='palier'):
     tube(R, laiton(), [(0.040, -0.006, zb + 0.022), (0.082, -0.006, zb + 0.022)], 0.004, 2, 8)
     molette = engrenage(R, orpoli(), 0.018, 18, 0.007, (0.086, -0.006, zb + 0.022), rayons=4)
     zv = zb + 0.044
-    tour(R, ambre, [(0.040, 0), (0.055, 0.020), (0.068, 0.055), (0.060, 0.090), (0.036, 0.125), (0.028, 0.155), (0.029, 0.200), (0.036, 0.222)], 72, (0, 0, zv), fond=False, angle=80)
-    tore(R, orpoli(), 0.036, 0.0026, (0, 0, zv + 0.222))
-    zf = zb + 0.066
-    coul = {'palier': ((1.0, 0.42, 0.04), (1.0, 0.85, 0.45)), 'meteo': ((1.0, 0.50, 0.10), (0.85, 0.92, 1.0)),
-            'etabli': ((1.0, 0.36, 0.02), (1.0, 0.80, 0.35)), 'console': ((0.05, 1.0, 0.45), (0.75, 1.0, 0.85))}[var]
-    flamme = O._racine('flamme_l')
-    flamme.parent = R
-    flamme.location = (0, 0, zf)
-    m_out = mat('flamme_ext_' + var, (0, 0, 0), 0.5, 0.0, 5.0, coul[0], Alpha=0.6)
-    tour(flamme, m_out, [(0.001, 0), (0.019, 0.010), (0.024, 0.029), (0.017, 0.056), (0.008, 0.082), (0.0004, 0.106)], 32, angle=80)
-    tour(flamme, lueur('flamme_int_' + var, coul[1], 14.0), [(0.001, 0.004), (0.009, 0.015), (0.011, 0.029), (0.005, 0.047), (0.0004, 0.064)], 24, (0, -0.019, 0), angle=80)
+    tour(R, ambre, [(0.040, 0), (0.055, 0.020), (0.068, 0.055), (0.060, 0.090), (0.036, 0.125), (0.028, 0.155), (0.028, 0.175), (0.036, 0.195)], 72, (0, 0, zv), fond=False, angle=80)
+    tore(R, orpoli(), 0.036, 0.0026, (0, 0, zv + 0.195))
+    zf = zb + 0.058
+    coul = {'palier': (1.0, 0.42, 0.04), 'meteo': (1.0, 0.50, 0.10), 'etabli': (1.0, 0.36, 0.02), 'console': (0.05, 1.0, 0.45)}[var]
+    teintes = None
+    if var == 'console':
+        teintes = [(0.0, (0.02, 0.15, 0.8)), (0.22, (0.0, 0.35, 0.4)), (0.4, (0.01, 0.75, 0.22)), (0.7, (0.10, 0.85, 0.25)), (1.0, (0.0, 0.35, 0.15))]
+    flamme = X.flamme(R, 0.118, 0.027, (0, 0, zf), 'lampe_' + var, teintes)
     L = bpy.data.lights.new('flamme', 'POINT')
-    L.energy, L.color, L.shadow_soft_size = 2.2, coul[0], 0.018
+    L.energy, L.color, L.shadow_soft_size = 1.3, coul, 0.018
     lo = bpy.data.objects.new('flamme', L)
     bpy.context.scene.collection.objects.link(lo)
     lo.parent, lo.location = R, (0, -0.02, zf + 0.035)
     # surprise : ce qui sort de la cheminée
-    zs = zv + 0.235
+    zs = zv + 0.200
     g = random.Random(9)
     extra = []
-    if var == 'palier':                # ronds de fumée lumineux, le dernier en coeur
-        m_f = mat('fumee_or', (0.02, 0.01, 0.0), 1.0, 0.0, 1.1, (1.0, 0.62, 0.28), Alpha=0.75)
-        for i in range(2):
-            extra.append(tore(R, m_f, 0.030, 0.0048, (0, 0, zs), (0, 0, 0), 64, 8))
-        coeur = []
-        for k in range(49):
-            a = TAU * k / 48
-            coeur.append((0.0030 * 16 * math.sin(a) ** 3, 0, 0.0030 * (13 * math.cos(a) - 5 * math.cos(2 * a) - 2 * math.cos(3 * a) - math.cos(4 * a))))
-        c = O._racine('coeur')
-        c.parent = R
-        tube(c, m_f, coeur, 0.0055, 96, 8)
-        extra.append(c)
+    if var == 'palier':                # un génie de fumée sort saluer
+        extra = _genie(R, Vector((0, 0, zs - 0.012)))
     elif var == 'meteo':              # un petit nuage qui pleut
         m_n = mat('nuage', (0.72, 0.76, 0.86), 0.9, 0.0, 0.10, (0.5, 0.65, 1.0))
         c = O._racine('nuage')
@@ -791,6 +1025,13 @@ def lampe_huile(var='palier'):
     else:                             # une note verte monte en tire-bouchon
         m_e = lueur('note_verte', (0.15, 1.0, 0.5), 3.5)
         extra = [note(R, m_e, 0.036) for _ in range(4)]
+    # lampe plus trapue : l'objet est grand dans le cadre
+    for o in list(R.children):
+        if o in socle or o.type == 'LIGHT' or o.name.startswith(('genie', 'queue', 'volute', 'coeur', 'nuage', 'note')):
+            continue
+        o.location.x *= 1.25
+        o.location.y *= 1.25
+        o.scale = (o.scale.x * 1.25, o.scale.y * 1.25, o.scale.z)
     lampe_huile.parties = (var, molette, flamme, L, extra, zs, zf)
     return R
 
@@ -803,19 +1044,12 @@ def lampe_action(R, n):
         # la mèche baisse (la molette tourne), la lampe manque de s'éteindre, puis reprend d'un coup
         k = S.courbe(t, [(0.18, 1.0), (0.38, 0.30), (0.46, 0.26), (0.52, 1.55), (0.62, 1.0)])
         molette.rotation_euler.y = -2.5 * S.courbe(t, [(0.15, 0), (0.40, 1), (0.48, 1), (0.56, 0)])
-        flamme.scale = (0.5 + 0.5 * k, 0.5 + 0.5 * k, k * (1 + v))
+        flamme.scale = ((0.5 + 0.5 * k) * 1.25, (0.5 + 0.5 * k) * 1.25, k * (1 + v))
         flamme.rotation_euler = (0, 0.12 * math.sin(TAU * 3 * t) + v * 0.6, 0)
-        L.energy = 2.2 * k * (1 + v)
+        L.energy = 1.3 * k * (1 + v)
         u = (t - 0.52) / 0.44
         if var == 'palier':
-            for i, o in enumerate(extra):
-                w = (t - 0.52 - i * 0.10) / 0.28
-                montrer(o, 0 < w < 1)
-                o.location = (0.035 * math.sin(3 * w + i), 0, zs + 0.075 * max(0, w))
-                s = (0.7 + 1.0 * max(0, w)) * (1 - S.lisse(0.8, 1.0, w)) + 0.01
-                o.scale = (s, s, s)
-                if i < 2:
-                    o.rotation_euler = (0.35 + 0.2 * math.sin(6 * w), 0.25 * math.sin(4 * w), 0)
+            extra(t)
         elif var == 'meteo':
             c = extra[0]
             montrer(c, 0 < u < 1)
@@ -877,7 +1111,7 @@ MERVEILLES = {
     'poisson-horloge': dict(etiquette='Un poisson de cuivre qui donne l\'heure. Son petit la répète.', famille='horloges',
                             faire=poisson_horloge, action=poisson_horloge_action, images=32, cadence=12, boucle='boucle',
                             son='tic-tac, puis « blou-coucou » trois fois', effet='notes dorées', lieu='mur des horloges', az=6, el=8, pose=0.6),
-    'lampe-huile': _lampe('palier', 'La lampe à huile s\'assoupit, puis souffle un cœur.', 'palier des horloges', 'ronds de fumée', 'souffle et « pouf »'),
+    'lampe-huile': _lampe('palier', 'La lampe à huile vacille ; quelqu\'un sort la saluer.', 'palier des horloges', 'génie de fumée et cœur', 'souffle, petit rire et « pouf »'),
     'lampe-meteo': _lampe('meteo', 'La lampe à huile vacille : il pleut au-dessus.', 'table de météo', 'petit nuage et pluie', 'gouttes'),
     'lampe-etabli': _lampe('etabli', 'La lampe de l\'établi éternue des étincelles.', 'établi du restaurateur', 'étincelles', 'atchoum de flamme'),
     'lampe-console': _lampe('console', 'La lampe de la console brûle vert et chantonne.', 'laboratoire caché', 'notes vertes', 'fredonnement'),

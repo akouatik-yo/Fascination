@@ -103,8 +103,8 @@ def etain(nom='plomb'): return MT.laiton(nom, (.66, .66, .66), (.20, .20, .21), 
 def gres(nom='gres'):
     """Pierre sculptée, usée par les caresses : grain, piqûres, lichen dans les creux."""
     n = N(nom); L = n('TexCoord', 3); g = n.bruit(L, 9., 6., .68); f = n.bruit(L, 110., 4., .7); tr = n.rampe(n('TexVoronoi', Vector=L, Scale=58.), (.05, 0), (.22, 1)); creux = n.rampe(n('NewGeometry', 7), (.44, 1), (.50, 0))
-    c = n.rampe(g, (.28, (.20, .18, .145)), (.5, (.33, .30, .24)), (.74, (.46, .42, .34))); c = n.mele(n.math('MULTIPLY', creux, .8), c, (.07, .065, .045)); c = n.mele(n.math('MULTIPLY', n.rampe(n.bruit(L, 5., 6., .75), (.56, 0), (.66, 1)), .5), c, (.16, .17, .07))
-    h = n.math('ADD', n.math('MULTIPLY', g, .8), n.math('ADD', n.math('MULTIPLY', f, .35), n.math('MULTIPLY', tr, .4))); n.p(Base_Color=c, Roughness=.72, Specular_IOR_Level=.4, Normal=n.relief(h, .8, .006)); return n.m
+    po = n('TexWave', Vector=L, Scale=13., Distortion=9., Detail=3., Detail_Scale=1.6); c = n.rampe(g, (.28, (.085, .080, .068)), (.5, (.165, .152, .125)), (.74, (.27, .25, .205))); c = n.mele(n.math('MULTIPLY', creux, .85), c, (.030, .030, .020)); c = n.mele(n.math('MULTIPLY', n.rampe(n.bruit(L, 6., 6., .78), (.52, 0), (.62, 1)), .75), c, (.060, .085, .028)); c = n.mele(n.rampe(n('NewGeometry', 7), (.53, 0), (.60, .6)), c, (.42, .39, .32))
+    h = n.math('ADD', n.math('MULTIPLY', g, .7), n.math('ADD', n.math('MULTIPLY', po, .55), n.math('ADD', n.math('MULTIPLY', f, .35), n.math('MULTIPLY', tr, .55)))); n.p(Base_Color=c, Roughness=.78, Specular_IOR_Level=.35, Normal=n.relief(h, .9, .008)); return n.m
 def velours_use(nom='coussin_rouge'):
     n = N(nom); L = n('TexCoord', 3); g = n.bruit(L, 7., 5., .7); f = n.bruit(L, 260., 2., .7); n.p(Base_Color=n.mele(g, (.085, .006, .010), (.24, .018, .020)), Roughness=.85, Sheen_Weight=.35, Sheen_Tint=(1., .35, .25), Normal=n.relief(n.math('ADD', g, n.math('MULTIPLY', f, .5)), .5, .003)); return n.m
 def eau(nom='eau', vive=False):

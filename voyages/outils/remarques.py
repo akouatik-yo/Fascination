@@ -5,7 +5,7 @@
    Écrit <sortie>/REMARQUES.md (à lire), <sortie>/<n>.{jpg,webp,ogg…} et rend la liste à l'écran."""
 import argparse, base64, json, os, re, sys
 
-MOTS = ("Visite du manoir et de l'île : hall, sablier, salon du feu, cheminée, bibliothèque, cathédrale, verrière, galerie des portraits, chambre du tisserand, "
+MOTS = ("Bonjour Kaléi. Visite du manoir et de l'île : hall, sablier, salon du feu, cheminée, bibliothèque, cathédrale, verrière, galerie des portraits, chambre du tisserand, "
         "combles, tour de l'horloge, observatoire, tour de la foudre, caves, champignonnière, salle du cube, jetée, phare, lagon, dunes, marais, bois tordu, jardins, labyrinthe. "
         "Modules : Astéria, Nimbus, Fracas, Patatras, Badaboum, Aquarêve, Arachnofolies, Égide, Nouk et Lumi, Paillasse et Compagnie, Le Temps des rouages, murmuration, lucioles.")
 

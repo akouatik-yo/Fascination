@@ -2,8 +2,21 @@
 (function () {
   'use strict';
   const DM = window.DM, el = DM.el, NS = 'http://www.w3.org/2000/svg';
-  /* centres des lieux de l'île (contrat § 3) et du manoir vu d'en haut */
-  const ILE = { jetee: [240, 157], lagon: [172, 52], dunes: [120, -102], marais: [205, -77], bois: [-80, -110], jardins: [30, 110], manoir: [0, 0] };
+  /* les lieux de l'île et le manoir vu d'en haut ; chaque centre est tiré des modules et des vues du lieu : le plan suit le terrain */
+  const ILE = ['jetee', 'lagon', 'dunes', 'marais', 'bois', 'jardins'];
+  function centre(id) {
+    const d = DM.lieux[id], P = d.modules.length ? d.modules.map((m) => m.pos) : d.vues.map((v) => v.pos);
+    return [0, 1].map((k) => P.reduce((n, p) => n + p[k], 0) / P.length);
+  }
+  /* le cadre : tout ce qui sort de l'eau */
+  let cadre = null;
+  function cadreIle() {
+    if (cadre) return cadre;
+    let a = -60, b = -40, c = 60, d = 40;
+    if (DM.hauteur) for (let x = -400; x <= 600; x += 8) for (let y = -450; y <= 450; y += 8) if (DM.hauteur(x, y) > -30) { a = Math.min(a, x); c = Math.max(c, x); b = Math.min(b, y); d = Math.max(d, y); }
+    for (const id of ILE) if (DM.visitable(id)) { const [x, y] = centre(id); a = Math.min(a, x - 24); c = Math.max(c, x + 24); b = Math.min(b, y); d = Math.max(d, y); }   // (la jetée est sur pilotis, hors du relief)
+    return (cadre = [a - 24, b - 24, c - a + 48, d - b + 64]);
+  }
   const svg = (tag, attrs, parent) => { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); if (parent) parent.appendChild(e); return e; };
   const couper = (t, max) => { const l = ['']; for (const m of t.split(' ')) { const d = l[l.length - 1]; if (!d) l[l.length - 1] = m; else if ((d + ' ' + m).length <= max) l[l.length - 1] = d + ' ' + m; else l.push(m); } return l; };
   function ecrire(s, x, y, texte, taille, max, cls) {
@@ -33,16 +46,16 @@
     g.addEventListener('click', () => { DM.fermerPanneau(); DM.aller(id); });
   }
   function dessinIle(boite) {
-    const x0 = -140, y0 = -170, l = 420, p = 370;
+    const [x0, y0, l, p] = cadreIle();
     const s = svg('svg', { viewBox: `${x0} ${y0} ${l} ${p}`, class: 'dm-pl-svg' }, boite);
     const r = s.getBoundingClientRect(), t = Math.max(13, Math.min(26, 11 / (Math.min(r.width / l, r.height / p) || 1)));   // des noms d'au moins 11 px
     svg('image', { x: x0, y: y0, width: l, height: p, href: imageIle(x0, y0, l, p), preserveAspectRatio: 'none' }, s);
     const m = svg('g', {}, s); svg('path', { d: 'M-52 -30H58V12H6V24H-6V12H-52Z', class: 'dm-pl-sol' }, m);
     ecrire(m, 0, -2, 'Le manoir', t, 14);
     toucher(m, 'hall');
-    for (const id in ILE) {
-      if (id === 'manoir') continue;
-      const [x, y] = ILE[id], g = svg('g', {}, s);
+    for (const id of ILE) {
+      if (!DM.visitable(id)) continue;
+      const [x, y] = centre(id), g = svg('g', {}, s);
       svg('circle', { cx: x, cy: y, r: 17, class: 'dm-pl-sol' }, g);
       ecrire(g, x, y + 17 + t, DM.nomLieu(id).replace(' et le labyrinthe', '').replace(' et le phare', ''), t, 16);
       if (finis[id]) ecrire(g, x, y + 5, '★', 16, 2);

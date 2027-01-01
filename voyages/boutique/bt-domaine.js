@@ -80,7 +80,7 @@
     const ecran = MT.ecran, points = MT.points;
     MT.ecran = () => (D.actif && !M.courant ? {
       stickD: { nom: 'Regarder', bouger: (x, y, dt) => { if (x || y) DM.tourner(x * 40 * dt, -y * 30 * dt); } },
-      menu: { nom: 'Accueil', faire: accueil }, vue: { nom: 'Plan', faire: () => DM.plan() }, X: { nom: 'Noter', faire: () => DM.carnet() }, Y: { nom: '', faire: () => {} }, LB: { nom: '', faire: () => {} }, RB: { nom: '', faire: () => {} },
+      menu: { nom: 'Accueil', faire: accueil }, vue: { nom: 'Plan', faire: () => DM.plan() }, X: { nom: 'Noter', faire: () => DM.carnet() }, Y: { nom: '', faire: () => {} }, LB: { nom: 'Vue précédente', faire: () => DM.vueSuivante(-1) }, RB: { nom: 'Vue suivante', faire: () => DM.vueSuivante(1) },
     } : ecran ? ecran() : {});
     MT.points = () => (D.actif ? [] : points ? points() : []);
   }

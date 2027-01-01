@@ -108,7 +108,7 @@ vec3 x=mix(texture(uS,clamp(q,.001,.999)).rgb,texture(uB,vUv).rgb,k);float s=(1.
   const cercles = (C, force) => {
     const e = E, gl = MR.gl; gl.enable(gl.BLEND); gl.blendFuncSeparate(gl.ONE, gl.ONE_MINUS_SRC_COLOR, gl.ZERO, gl.ONE);
     for (const c of e.cercles) {
-      let [x, y, w] = C.ecran(c.pos); if (w <= .05) { x = x > .5 ? -.2 : 1.2; y = -.1; } const mx = 46 / e.w, my = 40 / e.hh, bas = 96 / e.hh, coin = 132 / e.w, X = borne(x, mx, 1 - mx), Y = borne(y, X < coin || X > 1 - coin ? bas : my, 1 - my); /* jamais sous les deux boutons du bas */ c.dehors = X !== x || Y !== y; c.X = X; c.Y = Y;
+      let [x, y, w] = C.ecran(c.pos); if (w <= .05) { x = x > .5 ? -.2 : 1.2; y = -.1; } const mx = 46 / e.w, my = 40 / e.hh, bas = 96 / e.hh, pied = Math.max(40, (e.o.marges && e.o.marges.bas) || 0) / e.hh /* des boutons de la page hôte en bas au centre */, coin = 132 / e.w, X = borne(x, mx, 1 - mx), Y = borne(y, X < coin || X > 1 - coin ? bas : pied, 1 - my); /* jamais sous les deux boutons du bas */ c.dehors = X !== x || Y !== y; c.X = X; c.Y = Y;
     }
     /* hors du cadre, deux cercles ne se posent jamais au même endroit du bord : le second remonte */
     e.cercles.forEach((c, i) => { if (c.dehors) for (let n = 0; n < 5 && e.cercles.some((d, j) => d !== c && (!d.dehors || j < i) && Math.hypot((c.X - d.X) * e.w, (c.Y - d.Y) * e.hh) < 76); n++) c.Y = Math.min(1 - 40 / e.hh, c.Y + 78 / e.hh); });

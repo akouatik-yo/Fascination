@@ -7,7 +7,7 @@
   DM.lieux = DM.lieux || {}; DM.finies = DM.finies || {};
   /* les pièces dont la vraie scène peut exister (brique manoir) : montrée à la place des volumes si ses fichiers sont là */
   for (const id of ['hall', 'salon', 'bibliotheque']) if (DM.finies[id] === undefined) DM.finies[id] = { scene: id };
-  const ICI = new URL('.', (document.currentScript && document.currentScript.src) || location.href).href;
+  let ICI; try { ICI = new URL('.', (document.currentScript && document.currentScript.src) || location.href).href; } catch (e) { ICI = 'file:///'; }   // (page unique : rien à lire à côté)
   const q = new URLSearchParams(location.search);
   DM.cheminScenes = DM.cheminScenes || new URL(q.get('scenes') && /^[\w./-]+$/.test(q.get('scenes')) ? q.get('scenes').replace(/\/?$/, '/') : '../manoir/scenes/', ICI).href;
 
@@ -114,6 +114,11 @@
     };
     peindre(null); return { c, peindre };
   }
+  /* la page autonome porte ses vignettes en données (DM.vignettes) ; sinon on lit le fichier de la brique des menus */
+  function vignette(id, v) {
+    if (DM.vignettes) { const im = new Image(); if (!DM.vignettes[id]) return Promise.reject(new Error('sans vignette')); im.src = DM.vignettes[id]; return im.decode().then(() => im); }
+    return lireBlob(new URL('../menu/vignettes/' + id + '/' + v.vignette + '.webp', ICI).href).then(createImageBitmap);
+  }
   function poserCarte(m, ou) {
     const g = new T.Group(), taille = m.taille || 1.6, ht = taille * 420 / 512, pos = ou.pos, az = ou.az;
     const socle = new T.Mesh(new T.CylinderGeometry(.5, .58, .34, 20), new T.MeshLambertMaterial({ color: 0xd9a441 })); socle.position.set(pos[0], pos[2] + .17, pos[1]); g.add(socle);
@@ -122,7 +127,7 @@
     for (const k of [0, 180]) { const p = new T.Mesh(new T.PlaneGeometry(taille, ht), mat); const a = (180 - az + k) * RAD; p.rotation.y = a; p.position.copy(centre).add(new T.Vector3(Math.sin(a) * .006, 0, Math.cos(a) * .006)); g.add(p); }
     E.modules.add(g);
     const v = DM.MODULES[m.id];
-    if (v) lireBlob(new URL('../menu/vignettes/' + m.id + '/' + v.vignette + '.webp', ICI).href).then(createImageBitmap).then((im) => { if (!E || !g.parent) return; peindre(im); tex.needsUpdate = true; salir(); }).catch(() => {});
+    if (v) vignette(m.id, v).then((im) => { if (!E || !g.parent) return; peindre(im); tex.needsUpdate = true; salir(); }).catch(() => {});
     return { id: m.id, centre, taille, ht, az, g };
   }
   /* une place libre pour un module arrivé d'ailleurs : devant la première vue, sur le sol, sans mur entre, loin des autres */
@@ -218,8 +223,9 @@
       const b = bouton('dm-cercle ' + cls, E.reperes, null, faire); b.setAttribute('aria-label', nom); const i = el('i', '', b); const s = el('span', '', b, nom);
       E.marques.push(Object.assign({ b, i, s, point, largeur: 0 }, plus));
     };
+    const proches = DM.voisines(E.lieu)[v.id];
     for (const w of d.vues) {
-      if (w === v) continue;
+      if (!proches.includes(w.id)) continue;
       let x = w.pos[0], y = w.pos[1], h = w.pos[2] - 1.65;
       if (Math.hypot(x - v.pos[0], y - v.pos[1]) < 1.2) { x = v.pos[0] + Math.sin(w.az * RAD) * 2.2; y = v.pos[1] - Math.cos(w.az * RAD) * 2.2; h = v.pos[2] - 1.65; }
       marque('dm-vue', w.nom || w.id, new T.Vector3(x, h, y), () => DM.aller(E.lieu + '/' + w.id), { vers: E.lieu + '/' + w.id });
@@ -242,19 +248,36 @@
     P.applyMatrix4(E.cam.projectionMatrix);
     return { devant, cx, cy, x: (P.x + 1) / 2 * E.w, y: (1 - P.y) / 2 * E.h };
   }
+  /* tout est posé sans jamais se recouvrir, ni recouvrir un bouton : cercles d'abord, puis les noms (les passages sont toujours nommés,
+     les autres vues seulement s'il reste de la place) */
+  const croise = (a, b) => a[0] < b[0] + b[2] && a[0] + a[2] > b[0] && a[1] < b[1] + b[3] && a[1] + a[3] > b[1];
+  function boutonsPoses() {
+    const h = E.hote.getBoundingClientRect(), l = [];
+    for (const e of [E.haut, E.choix, E.fiche, ...E.hote.querySelectorAll('.mr-tourner')]) { if (!e || e.hidden) continue; const r = e.getBoundingClientRect(); if (r.width) l.push([r.left - h.left - 4, r.top - h.top - 4, r.width + 8, r.height + 8]); }
+    return l;
+  }
+  /* la place libre la plus proche du point voulu, dans l'écran */
+  function caser(x, y, l, h, prises, loin) {
+    const W = E.w, H = E.h;
+    for (let r = 0; r <= loin; r += 12) for (let n = 0, N = r ? Math.max(8, Math.round(r / 5)) : 1; n < N; n++) {
+      const a = -Math.PI / 2 + n * 2 * Math.PI / N, b = [borne(x + r * Math.cos(a) * 1.4, 4, W - l - 4), borne(y + r * Math.sin(a), 4, H - h - 4), l, h];
+      if (!prises.some((q) => croise(b, q))) return b;
+    }
+    return null;
+  }
   function placerReperes() {
-    const w = E.w, h = E.h, tv = Math.tan(E.cam.fov * RAD / 2), places = [], haut = 66, cote = 30, bas = h - 30;
-    const cartes = [];
+    const w = E.w, h = E.h, tv = Math.tan(E.cam.fov * RAD / 2), haut = 66, cote = 30, bas = h - 30;
+    const prises = boutonsPoses(), liste = [];
     for (const m of E.marques) {
       if (!m.carte) continue;
       const c = m.carte, p = ecran(c.centre), d = E.cam.position.distanceTo(c.centre), px = c.taille / d / tv * h / 2;
       const la = Math.max(44, px), ha = Math.max(44, px * c.ht / c.taille), vu = p.devant && p.x > 0 && p.x < w && p.y > 0 && p.y < h && !E.approche;
       m.b.hidden = !vu;
-      if (vu) { m.b.style.transform = `translate(${(p.x - la / 2).toFixed(1)}px,${(p.y - ha / 2).toFixed(1)}px)`; m.b.style.width = la + 'px'; m.b.style.height = ha + 'px'; cartes.push([p.x - la / 2, p.y - ha / 2, la, ha]); }
+      if (vu) { m.b.style.transform = `translate(${(p.x - la / 2).toFixed(1)}px,${(p.y - ha / 2).toFixed(1)}px)`; m.b.style.width = la + 'px'; m.b.style.height = ha + 'px'; prises.push([p.x - la / 2, p.y - ha / 2, la, ha]); }
     }
-    /* d'abord les passages, puis les vues ; ce qui est hors champ se signale au bord */
-    for (const m of E.marques) {
-      if (m.carte) continue;
+    const rang = (m) => (m.module ? 1 : m.passage ? 0 : 2);
+    /* les cercles */
+    for (const m of E.marques.filter((m) => !m.carte).sort((a, b) => rang(a) - rang(b))) {
       if (E.approche) { m.b.hidden = true; continue; }
       const p = ecran(m.point);
       let x = p.x, y = p.y, dehors = !p.devant || x < cote || x > w - cote || y < haut - 20 || y > bas;
@@ -264,33 +287,75 @@
         const k = Math.min((w / 2 - cote) / (Math.abs(dx) || 1e-6), (h / 2 - haut) / (Math.abs(dy) || 1e-6));
         x = w / 2 + dx * k; y = borne(h / 2 + dy * k, haut, bas);
       }
-      /* pas de signal au bord pour un secret ni pour une simple vue hors champ derrière soi */
+      /* pas de signal au bord pour un secret ; un module à l'image n'a pas besoin de son signal */
       m.b.hidden = (dehors && m.secret) || (!dehors && m.module);
       if (m.b.hidden) continue;
-      const d = E.cam.position.distanceTo(m.point), r = dehors ? 11 : borne(.5 / d / tv * h / 2, 15, 46), pente = dehors ? 1 : borne((E.cam.position.y - m.point.y) / d * 1.6, .32, .85);
-      /* deux repères jamais l'un sur l'autre */
-      for (let n = 0; n < 6 && places.some((q) => Math.hypot(q[0] - x, q[1] - y) < 44); n++) y += y > h / 2 ? -46 : 46;
-      places.push([x, y]);
+      const d = E.cam.position.distanceTo(m.point), r = dehors ? 11 : borne(.5 / d / tv * h / 2, 15, 30), pente = dehors ? 1 : borne((E.cam.position.y - m.point.y) / d * 1.6, .32, .85);
+      const la = Math.max(28, 2 * r), ha = Math.max(28, 2 * r * pente), place = caser(x - la / 2, y - ha / 2, la, ha, prises, 160);
+      if (!place) { m.b.hidden = true; continue; }
+      x = place[0] + la / 2; y = place[1] + ha / 2; prises.push(place);
       m.b.style.transform = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px)`;
       m.b.classList.toggle('dm-dehors', dehors);
-      m.b.classList.toggle('dm-agauche', dehors && x < w * .25); m.b.classList.toggle('dm-adroite', dehors && x > w * .75);
       m.i.style.width = 2 * r + 'px'; m.i.style.height = 2 * r * pente + 'px';
-      m.x = x; m.y = y; m.r = r; m.pente = pente; m.dehors = dehors;
+      Object.assign(m, { x, y, r, pente, dehors }); liste.push(m);
     }
-    /* les étiquettes : lisibles, sans chevauchement */
-    const prises = cartes.slice();
-    for (const m of E.marques) if (!m.carte && !m.b.hidden && !E.approche) { const ry = Math.max(7, m.r * m.pente), rx = Math.max(11, m.r); prises.push([m.x - rx, m.y - ry, 2 * rx, 2 * ry]); }
-    for (const m of E.marques) {
-      if (m.carte || m.b.hidden || E.approche) continue;
-      const vu = !(m.dehors && !m.passage);
+    /* les noms */
+    for (const m of liste) {
+      const vu = m.passage || !m.dehors;
       m.s.hidden = !vu; if (!vu) continue;
       if (!m.largeur) { m.largeur = m.s.offsetWidth || 90; m.hauteur = m.s.offsetHeight || 22; }
-      const la = m.largeur, ha = m.hauteur;
-      const lx = borne(m.x - la / 2, 6, w - la - 6); let ly = m.y - m.r * m.pente - ha - 4;
-      const libre = (yy) => yy > 52 && yy + ha < h - 4 && !prises.some((q) => lx < q[0] + q[2] && lx + la > q[0] && yy < q[1] + q[3] && yy + ha > q[1]);
-      if (!libre(ly)) { const essais = [m.y + m.r * m.pente + 4]; for (let n = 1; n < 6; n++) essais.push(ly - n * (ha + 3), m.y + m.r * m.pente + 4 + n * (ha + 3)); ly = essais.find(libre) ?? borne(ly, 54, h - ha - 4); }
-      prises.push([lx, ly, la, ha]);
-      m.s.style.transform = `translate(${(lx - m.x).toFixed(1)}px,${(ly - m.y).toFixed(1)}px)`;
+      const la = m.largeur, ha = m.hauteur, ry = Math.max(14, m.r * m.pente), rx = Math.max(14, m.r);
+      const pres = [[m.x - la / 2, m.y - ry - ha - 2], [m.x - la / 2, m.y + ry + 2], [m.x + rx + 2, m.y - ha / 2], [m.x - rx - 2 - la, m.y - ha / 2]]
+        .map(([x, y]) => [borne(x, 4, w - la - 4), borne(y, 4, h - ha - 4), la, ha]);
+      let b = pres.find((q) => !prises.some((o) => croise(q, o)));
+      if (!b && m.passage) b = caser(pres[0][0], pres[0][1], la, ha, prises, Math.max(w, h)) || pres[0];
+      m.s.hidden = !b; if (!b) continue;
+      prises.push(b);
+      m.s.style.transform = `translate(${(b[0] - m.x).toFixed(1)}px,${(b[1] - m.y).toFixed(1)}px)`;
+    }
+  }
+
+  /* ---------- les vues d'un lieu : quatre voisines au plus en cercles, toutes par le sélecteur du bas ---------- */
+  /* un arbre des plus courts liens (jamais plus de quatre par vue), complété par les plus proches : d'une vue, on arrive partout */
+  const liens = new Map();
+  DM.voisines = (id) => {
+    if (liens.has(id)) return liens.get(id);
+    const V = DM.lieux[id].vues, g = Object.fromEntries(V.map((v) => [v.id, []])), groupe = V.map((_, i) => i), paires = [];
+    const chef = (i) => (groupe[i] === i ? i : (groupe[i] = chef(groupe[i])));
+    for (let i = 0; i < V.length; i++) for (let j = i + 1; j < V.length; j++) paires.push([Math.hypot(V[i].pos[0] - V[j].pos[0], V[i].pos[1] - V[j].pos[1], (V[i].pos[2] - V[j].pos[2]) * 2), i, j]);
+    paires.sort((a, b) => a[0] - b[0]);
+    const lier = (i, j) => { g[V[i].id].push(V[j].id); g[V[j].id].push(V[i].id); };
+    const libre = (i, j) => g[V[i].id].length < 4 && g[V[j].id].length < 4;
+    for (const [, i, j] of paires) if (chef(i) !== chef(j) && libre(i, j)) { groupe[chef(i)] = chef(j); lier(i, j); }
+    for (const [, i, j] of paires) if (libre(i, j) && !g[V[i].id].includes(V[j].id)) lier(i, j);
+    liens.set(id, g); return g;
+  };
+  const vuesIci = () => (E.mode === 'scene' ? E.vuesScene : DM.lieux[E.lieu].vues.map((v) => ({ id: v.id, nom: v.nom || v.id }))) || [];
+  const vueIci = () => { if (E.mode === 'scene') { const s = window.MANOIR.etat(); return s && s.vue; } return E.vue && E.vue.id; };
+  function majChoix() {
+    if (!E || !E.lieu) return;
+    const L = vuesIci(), i = Math.max(0, L.findIndex((v) => v.id === vueIci()));
+    E.choix.hidden = L.length < 2 || !E.fiche.hidden;
+    if (L[i]) E.choixTexte.textContent = L[i].nom + ' · ' + (i + 1) + '/' + L.length;
+  }
+  DM.vueSuivante = (pas) => {
+    if (!E || !E.lieu || E.occupe || (E.mode === 'scene' && window.MANOIR.etat().occupe)) return Promise.resolve(false);
+    const L = vuesIci(); if (L.length < 2) return Promise.resolve(false);
+    const i = Math.max(0, L.findIndex((v) => v.id === vueIci()));
+    return DM.aller(E.lieu + '/' + L[(i + pas + L.length) % L.length].id);
+  };
+  /* dans une scène finie, les noms des sorties ne se recouvrent pas et ne couvrent aucun bouton */
+  function etiqueter() {
+    if (!E || E.mode !== 'scene' || E.enPause) return;
+    majChoix();
+    const h = E.hote.getBoundingClientRect(), prises = boutonsPoses(), L = [...E.hote.querySelectorAll('.mr-sortie span')];
+    for (const s of L) {
+      const avant = s.style.translate.split(' ').map((v) => parseFloat(v) || 0), r = s.getBoundingClientRect();
+      const b = caser(r.left - h.left - avant[0], r.top - h.top - (avant[1] || 0), r.width, r.height, prises, 220);
+      if (!b) continue;
+      prises.push(b);
+      const t = `${Math.round(b[0] - (r.left - h.left - avant[0]))}px ${Math.round(b[1] - (r.top - h.top - (avant[1] || 0)))}px`;
+      if (s.style.translate !== t) s.style.translate = t;
     }
   }
 
@@ -300,7 +365,7 @@
     const c = E.cartes.find((x) => x.id === id);
     E.choisi = id;
     if (c && E.mode === 'volumes') { E.approche = { k: 0, cible: null, recule: false }; E.approche.cible = poseModule(c); salir(); }
-    const f = E.fiche; f.textContent = ''; f.hidden = false;
+    const f = E.fiche; f.textContent = ''; f.hidden = false; E.choix.hidden = true;
     el('strong', '', f, DM.nomModule(id));
     const entrer = bouton('dm-b dm-principal', f, 'Entrer', () => { const s = E.surModule; if (s) s(id); else DM.annoncer('Ici s’ouvrirait « ' + DM.nomModule(id) + ' ».'); });
     entrer.dataset.dm = 'entrer';
@@ -311,7 +376,7 @@
   }
   function lacher() {
     if (!E || !E.choisi) return false;
-    E.choisi = null; E.fiche.hidden = true;
+    E.choisi = null; E.fiche.hidden = true; majChoix();
     if (E.approche) { E.approche.recule = true; salir(); }
     return true;
   }
@@ -330,7 +395,7 @@
     if (!f || !window.MANOIR) return Promise.resolve(null);
     /* l'application sait d'avance quelles scènes elle emporte (DM_SCENES, écrit par l'assembleur) : on ne cherche pas les autres */
     if (window.DM_SCENES && !window.DM_SCENES.includes(f.scene)) return Promise.resolve(null);
-    if (!presentes.has(id)) presentes.set(id, lireBlob(DM.cheminScenes + f.scene + '/lieux.json').then((b) => b.text()).then((t) => ({ f, vues: JSON.parse(t).vues.map((v) => v.id) })).catch(() => null));
+    if (!presentes.has(id)) presentes.set(id, lireBlob(DM.cheminScenes + f.scene + '/lieux.json').then((b) => b.text()).then((t) => { const L = JSON.parse(t).vues; return { f, vues: L.map((v) => v.id), noms: Object.fromEntries(L.map((v) => [v.id, v.nom])) }; }).catch(() => null));
     return presentes.get(id);
   }
   DM.sceneFinie = sceneFinie;
@@ -339,18 +404,21 @@
     libererMoteur();
     const d = DM.lieux[id], hote = el('div', 'dm-scene'); E.hote.insertBefore(hote, E.hote.firstChild);
     /* les passages et les modules deviennent les sorties de la scène ; notre repère (x, y, h) → celui de l'appareil (x, h, y) */
-    const dans = (de) => { if (!de) return undefined; const l = [].concat(de).map((x) => (S.f.vues && S.f.vues[x]) || x).filter((x) => S.vues.includes(x)); return l.length ? l : [S.vues[0]]; };   // (vues pas encore rendues : la sortie reste à l'arrivée)
+    const dans = (de) => { if (!de) return undefined; const l = [].concat(de).map((x) => (S.f.vues && S.f.vues[x]) || x).filter((x) => S.vues.includes(x)); return l; };   // (une sortie n'est montrée que des vues de sa liste ; les autres trajets passent par le plan)
     const sorties = d.passages.map((p) => ({ vers: p.vers, nom: p.nom, pos: [p.pos[0], p.pos[2], p.pos[1]], de: dans(p.de), classe: p.secret ? 'dm-secret' : 'dm-passage' }));
     for (const m of DM.modulesDe(id)) {
       const v = d.vues[0], pos = m.libre ? [v.pos[0] + Math.sin(v.az * RAD) * 4, v.pos[1] - Math.cos(v.az * RAD) * 4, d.sol] : m.pos;
       sorties.push({ vers: 'module:' + m.id, nom: DM.nomModule(m.id), pos: [pos[0], pos[2] + .9, pos[1]], classe: 'dm-module' });
     }
     E.sceneHote = hote;
+    /* le sélecteur : les vues de la scène, dans l'ordre du lieu, avec nos noms */
+    const noms = new Map(d.vues.map((v) => [versScene(S, v.id) === ((S.f.vues && S.f.vues[v.id]) || v.id) ? versScene(S, v.id) : null, v.nom]));
+    E.vuesScene = [...noms.keys()].filter(Boolean).concat(S.vues.filter((x) => !noms.has(x))).map((x) => ({ id: x, nom: noms.get(x) || S.noms[x] || x }));
     try {
       await window.MANOIR.ouvrir(hote, { scene: DM.cheminScenes + S.f.scene, reve: window.DM_SCENES && !window.DM_SCENES.includes(S.f.scene + '-reve') ? undefined : DM.cheminScenes + S.f.scene + '-reve', vue: versScene(S, vid), sorties,
-        surSortie: (vers) => (vers.startsWith('module:') ? choisir(vers.slice(7)) : DM.aller(vers)) });
+        surSortie: (vers) => (vers.startsWith('module:') ? choisir(vers.slice(7)) : DM.aller(vers)), marges: { bas: 104 } });
     } catch (e) { console.warn('scène finie ' + id + ' : ' + e.message); fermerScene(); presentes.set(id, Promise.resolve(null)); return false; }
-    E.suivi = setInterval(memoriser, 900);
+    E.suivi = setInterval(() => { memoriser(); etiqueter(); }, 350);
     return true;
   }
   function fermerScene() {
@@ -378,7 +446,7 @@
       lacher(); e.approche = null;
       const change = id !== e.lieu || opts.force;
       /* d'une vue à l'autre d'une scène finie : c'est elle qui voyage */
-      if (!change && e.mode === 'scene') { const S = await sceneFinie(id); await window.MANOIR.aller(versScene(S, vid)); memoriser(); return true; }
+      if (!change && e.mode === 'scene') { const S = await sceneFinie(id); await window.MANOIR.aller(versScene(S, vid)); memoriser(); majChoix(); return true; }
       if (e.vue && !opts.sansVoile) await voile(true);
       if (e !== E) return false;
       const S = await sceneFinie(id);
@@ -386,7 +454,8 @@
       e.vue = vueDe(id, vid); Object.assign(e.regard, { az: 0, el: 0, baz: 0, bel: 0 });
       e.reperes.textContent = ''; e.marques = [];
       if (e.mode === 'scene') { const ok = await ouvrirScene(id, e.vue.id, S); if (e !== E) return false; if (!ok) e.mode = 'volumes'; }
-      if (e.mode === 'volumes') { monterMoteur(); montrerLieux(id); poserModules(id); tailler(); poserReperes(); dessiner(); e.images++; }
+      if (e.mode === 'volumes') { monterMoteur(); montrerLieux(id); poserModules(id); majChoix(); tailler(); poserReperes(); dessiner(); e.images++; }
+      else majChoix();
       e.hote.dataset.mode = e.mode;
       const vus = DM.garde.lire('vus', {}); if (!vus[id] && !DM.sansMemoire) { vus[id] = 1; DM.garde.ecrire('vus', vus); }
       if (change) annoncerLieu(DM.nomLieu(id), (DM.NIVEAUX.find((n) => n[0] === DM.niveauLieu(id)) || [])[1]);
@@ -405,7 +474,7 @@
   function ecouter() {
     const h = E.hote, sur = (c, n, f, o) => { c.addEventListener(n, f, o); E.fin.push(() => c.removeEventListener(n, f, o)); };
     let pris = null, glisse = 0;
-    sur(h, 'pointerdown', (ev) => { glisse = 0; if (ev.target.closest('.dm-haut,.dm-fiche,.dm-panneau,.dm-scene') || E.mode !== 'volumes') return; pris = { id: ev.pointerId, x: ev.clientX, y: ev.clientY, x0: ev.clientX, y0: ev.clientY }; });
+    sur(h, 'pointerdown', (ev) => { glisse = 0; if (ev.target.closest('.dm-haut,.dm-fiche,.dm-panneau,.dm-scene,.dm-vues') || E.mode !== 'volumes') return; pris = { id: ev.pointerId, x: ev.clientX, y: ev.clientY, x0: ev.clientX, y0: ev.clientY }; });
     sur(window, 'pointermove', (ev) => {
       if (!pris || pris.id !== ev.pointerId) return;
       glisse = Math.max(glisse, Math.hypot(ev.clientX - pris.x0, ev.clientY - pris.y0));
@@ -434,6 +503,10 @@
     for (const t of DM.outils) bouton('dm-b', haut, t.nom, () => t.faire()).dataset.dm = t.id;
     if (o.surMenu) bouton('dm-b', haut, 'Menu', () => { lacher(); E.surMenu(); }).dataset.dm = 'menu';
     E.fiche = el('div', 'dm-fiche', hote); E.fiche.hidden = true;
+    const c = E.choix = el('div', 'dm-vues', hote); c.hidden = true;
+    const av = bouton('dm-b', c, '‹', () => DM.vueSuivante(-1)); av.setAttribute('aria-label', 'Vue précédente'); av.dataset.dm = 'vue-avant';
+    E.choixTexte = el('span', '', c); E.choixTexte.setAttribute('aria-live', 'polite');
+    const ap = bouton('dm-b', c, '›', () => DM.vueSuivante(1)); ap.setAttribute('aria-label', 'Vue suivante'); ap.dataset.dm = 'vue-apres';
     E.message = el('div', 'dm-message', hote); E.message.setAttribute('role', 'status');
     E.voile = el('div', 'dm-voile', hote);
     ecouter();

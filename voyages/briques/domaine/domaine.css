@@ -37,6 +37,14 @@
 [data-mode=scene] .dm-voile { background: #07090c; }
 .dm-pause { visibility: hidden; }
 
+/* en bas au centre : toutes les vues du lieu, l'une après l'autre */
+.dm-vues { position: absolute; left: 50%; bottom: calc(8px + env(safe-area-inset-bottom)); transform: translateX(-50%); z-index: 5; display: flex; align-items: center; gap: 4px; max-width: calc(100% - 16px); padding: 2px; border-radius: 99px; background: rgba(40, 33, 44, .82); color: #fdf4e2; white-space: nowrap; }
+.dm-vues[hidden] { display: none; }
+.dm-vues span { min-width: 120px; max-width: 250px; overflow: hidden; text-overflow: ellipsis; text-align: center; font-size: 13px; }
+.dm-vues .dm-b { flex: none; border: 0; background: none; font-size: 22px; padding: 0; }
+@media (orientation: portrait) { [data-mode=scene] .dm-vues { bottom: calc(62px + env(safe-area-inset-bottom)); } }
+.dm-hote .mr-cercle span { font: 600 13px/1.3 system-ui, sans-serif; }
+
 /* dans une scène finie : les sorties de la brique manoir, étiquette toujours lisible quand le cercle est à l'image */
 .mr-sortie span { opacity: 1; transform: translate(-50%, 0); font-size: 13px; }
 .mr-sortie.gauche span, .mr-sortie.droite span { transform: none; }
@@ -87,7 +95,7 @@
 .dm-grille { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 6px; }
 .dm-grille .dm-b { border-radius: 12px; }
 
-.dm-accueillant .dm-reperes, .dm-accueillant .dm-haut, .dm-accueillant .dm-titre { visibility: hidden; }
+.dm-accueillant .dm-vues, .dm-accueillant .dm-reperes, .dm-accueillant .dm-haut, .dm-accueillant .dm-titre { visibility: hidden; }
 .dm-accueil { position: absolute; inset: 0; z-index: 6; display: flex; align-items: center; justify-content: flex-start; padding: max(12px, env(safe-area-inset-top)) max(4vw, 12px); box-sizing: border-box; overflow: auto; background: linear-gradient(90deg, rgba(30, 24, 38, .55), rgba(30, 24, 38, 0) 65%); }
 .dm-accueil-carte { display: flex; flex-direction: column; gap: 8px; width: min(320px, 100%); margin: auto 0; padding: 16px 18px; border-radius: 20px; background: rgba(40, 33, 44, .88); color: #fdf4e2; }
 .dm-accueil-carte h1 { margin: 0; font-size: 24px; font-weight: 600; }

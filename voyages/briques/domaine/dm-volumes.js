@@ -51,7 +51,7 @@
       for (let i = 0; i < n; i++) { const k = (i + .5) / n; this.boite(a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * (i + 1) / n - .2, d / n + .05, l, .2, Object.assign({ tour: t, mat: 'bois' }, o)); } return this; }
     arbre(x, y, h, e = 7, o = {}) { this.rond(x, y, h, e * .04 + .08, e * .45, { mat: 'bois', cotes: 7, aretes: false }); return this.boule(x, y, h + e * .66, e * .34, Object.assign({ mat: 'feuille' }, o)); }
     /* silhouette de 1,70 m, pour l'échelle */
-    personne(x, y, h) { this.rond(x, y, h, .24, 1.35, { r2: .13, cotes: 10, mat: 'rouge', aretes: false }); return this.boule(x, y, h + 1.54, .16, { mat: 'rouge' }); }
+    personne(x, y, h) { (this.gens = this.gens || []).push([x, y, h]); this.rond(x, y, h, .24, 1.35, { r2: .13, cotes: 10, mat: 'rouge', aretes: false }); return this.boule(x, y, h + 1.54, .16, { mat: 'rouge' }); }
     groupe() {
       const G = new T.Group(), joindre = (L) => { const r = new Float32Array(L.reduce((n, x) => n + x.length, 0)); let k = 0; for (const x of L) { r.set(x, k); k += x.length; } return r; };
       for (const n in this.g) { const b = new T.BufferGeometry(), L = this.g[n]; b.setAttribute('position', new T.BufferAttribute(joindre(L.filter((_, i) => i % 2 === 0)), 3)); b.setAttribute('normal', new T.BufferAttribute(joindre(L.filter((_, i) => i % 2)), 3)); const m = new T.Mesh(b, matiere(n)); m.name = n; G.add(m); }

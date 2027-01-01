@@ -275,12 +275,12 @@
       if (!U.carte.hidden) { fermerCarte(); return; }
       try { b.setPointerCapture(e.pointerId); } catch (x) { /* */ }
       const r = b.getBoundingClientRect();
-      G = { id: e.pointerId, x0: e.clientX, y0: e.clientY, x: e.clientX, y: e.clientY, cx: r.left + r.width / 2, cy: r.top + r.height / 2, t0: performance.now(), phase: 'pose' };
+      G = { id: e.pointerId, x0: e.clientX, y0: e.clientY, x: e.clientX, y: e.clientY, cx: r.left + r.width / 2, cy: r.top + r.height / 2, t0: e.timeStamp, phase: 'pose' };
       U.bouclier.hidden = false; U.toast.hidden = true;
       b.classList.add('rm-pose'); anneau(0);
-      G.capture = U.menu.hidden ? prendre() : null;
+      G.capture = U.menu.hidden ? new Promise((ok) => setTimeout(() => ok(prendre()), 30)) : null;   // le bouton répond d'abord
       regarderMicro();
-      G.t1 = setTimeout(lever, T_LEVE); G.t2 = setTimeout(parler, T_VOIX);
+      G.t1 = setTimeout(lever, T_LEVE - (performance.now() - G.t0)); G.t2 = setTimeout(parler, T_VOIX - (performance.now() - G.t0));
       const g = G, avancer = () => { if (G !== g || (g.phase !== 'pose' && g.phase !== 'leve')) return; const t = performance.now() - g.t0; if (t > 180) anneau(t / T_VOIX); requestAnimationFrame(avancer); };
       requestAnimationFrame(avancer);
     });
@@ -292,7 +292,7 @@
       else if (G.phase === 'leve' && d > GLISSE) viser();
       else if (G.phase === 'viseur') suivre();
     });
-    b.addEventListener('pointerup', (e) => { if (!G || e.pointerId !== G.id) return; e.stopPropagation(); G.x = e.clientX; G.y = e.clientY; lacher(false); });
+    b.addEventListener('pointerup', (e) => { if (!G || e.pointerId !== G.id) return; e.stopPropagation(); G.x = e.clientX; G.y = e.clientY; lacher(false, e.timeStamp); });
     b.addEventListener('pointercancel', (e) => { if (!G || e.pointerId !== G.id) return; lacher(true); });
     document.addEventListener('visibilitychange', () => { if (document.hidden && G) lacher(true); });
     addEventListener('blur', () => { if (G) lacher(true); });
@@ -301,7 +301,7 @@
   const vibrer = (ms) => { try { if (navigator.vibrate) navigator.vibrate(ms); } catch (e) { /* */ } };
   function lever() {
     if (!G || G.phase !== 'pose') return;
-    G.phase = 'leve'; U.b.classList.add('rm-leve'); vibrer(18);
+    G.phase = 'leve'; if (!G.capture) { U.menu.hidden = true; G.capture = prendre(); } U.b.classList.add('rm-leve'); vibrer(18);
     if (direct()) { const g = G; g.flux = ouvrirMicro(); g.flux.catch(() => {}); }   // prêt à 2 s ; jamais de demande d'autorisation au milieu du geste
   }
   function lacherFlux(g) { if (g.flux && !g.rec) g.flux.then(couper, () => {}); }
@@ -332,11 +332,11 @@
     const b = U.b; b.classList.remove('rm-pose', 'rm-leve', 'rm-enreg', 'rm-bientot', 'rm-viseur'); b.style.transform = ''; U.voix.style.transform = ''; anneau(0);
     U.direct.hidden = true; U.viseNom.hidden = true;
   }
-  function lacher(coupe) {
+  function lacher(coupe, quand) {
     const g = G; if (!g) return;
     G = null; clearTimeout(g.t1); clearTimeout(g.t2); U.bouclier.hidden = true;
     try { U.b.releasePointerCapture(g.id); } catch (e) { /* */ }
-    const duree = performance.now() - g.t0, phase = g.phase;
+    const duree = (quand || performance.now()) - g.t0, phase = g.phase;   // l'heure du lever, même si l'appareil était occupé
     if (phase === 'voix') {
       if (g.rec) { const rec = g.rec; g.rec = null; reposer(); vibrer(15); rec.fini().then((v) => garderVoix(v, g.capture, null)); }
       else { g.phase = 'annule'; lacherFlux(g); reposer(); dire('Le micro n’était pas encore prêt. Recommence.'); }
@@ -345,7 +345,7 @@
     const surLeCoin = Math.hypot(g.x - g.cx, g.y - g.cy) < 48;
     g.phase = 'fini'; lacherFlux(g); reposer();
     if (coupe) return;
-    if (phase === 'pose' && duree < T_BREF) { ouvrirMenu(g.capture); return; }
+    if ((phase === 'pose' || phase === 'leve') && duree < T_BREF) { if (!fermerMenu()) ouvrirMenu(g.capture); return; }
     if (phase === 'viseur') { if (surLeCoin) dire('Visée annulée.'); else poser(g.x, g.y); return; }
     if ((phase === 'pose' || phase === 'leve') && !lire('aide')) { ecrire('aide', '1'); dire('Touche : le menu. Garde 2 s : parler. Garde 1 s puis glisse : viser.', { ms: 6000 }); }
   }

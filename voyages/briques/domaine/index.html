@@ -7,6 +7,7 @@
 <!-- Page d'essai seule : index.html[?scenes=dossier/des/scenes/finies/]. Dans l'application, c'est la boutique qui porte le domaine (bt-domaine.js). -->
 <link rel="stylesheet" href="../manoir/manoir.css">
 <link rel="stylesheet" href="domaine.css">
+<link rel="stylesheet" href="../remarques/remarques.css">
 <link rel="stylesheet" href="../manette/manette.css">
 <style>html,body{margin:0;height:100%;overflow:hidden}</style>
 </head>
@@ -29,13 +30,16 @@
 <script src="dm-plan.js"></script>
 <script src="dm-architecte.js"></script>
 <script src="dm-accueil.js"></script>
+<script src="../remarques/remarques.js"></script>
+<script src="dm-remarques.js"></script>
 <script src="../manette/manette.js"></script>
 <script>
 (function () {
   const accueil = () => DM.accueil.montrer({});
-  window.voyagesRetour = () => { if (DM.retour()) return true; if (!DM.accueil.visible()) { accueil(); return true; } return false; };
+  window.voyagesRetour = () => { if (REMARQUES.retour() || DM.retour()) return true; if (!DM.accueil.visible()) { accueil(); return true; } return false; };
   addEventListener('keydown', (e) => { if (e.key === 'Escape') window.voyagesRetour(); });
   DM.sansMemoire = true;
+  DM.remarques.installer('page d’essai');
   DM.ouvrir(document.getElementById('domaine'), { lieu: 'jetee', surMenu: accueil }).then(accueil).then(() => { window.DM_PRET = true; });
 })();
 </script>

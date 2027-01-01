@@ -25,6 +25,7 @@ const page = `<!DOCTYPE html>
 <style>
 html,body{margin:0;height:100%;overflow:hidden;background:#8e9bc0}
 ${lire('domaine.css')}
+${lire('../remarques/remarques.css')}
 </style>
 </head>
 <body>
@@ -40,11 +41,14 @@ ${code(lire('dm-noyau.js'))}
 ${code(lire('dm-plan.js'))}
 ${code(lire('dm-architecte.js'))}
 ${code(lire('dm-accueil.js'))}
+${code(lire('../remarques/remarques.js'))}
+${code(lire('dm-remarques.js'))}
 ${code(`(function () {
   const accueil = () => DM.accueil.montrer({ surListe: () => DM.annoncer('Dans l’application, la liste des modules s’ouvrira ici.') });
-  window.voyagesRetour = () => { if (DM.retour()) return true; if (!DM.accueil.visible()) { accueil(); return true; } return false; };
+  window.voyagesRetour = () => { if (window.REMARQUES.retour() || DM.retour()) return true; if (!DM.accueil.visible()) { accueil(); return true; } return false; };
   addEventListener('keydown', (e) => { if (e.key === 'Escape') window.voyagesRetour(); });
   DM.sansMemoire = true;
+  DM.remarques.installer(${JSON.stringify('maquette du ' + new Date().toISOString().slice(0, 16).replace('T', ' '))});
   try {
     DM.ouvrir(document.getElementById('domaine'), { lieu: 'jetee', surMenu: accueil, surModule: () => DM.annoncer('Dans l’application, ce module s’ouvrira ici.') }).then(accueil).then(() => { window.DM_PRET = true; });
   } catch (e) { document.getElementById('domaine').textContent = 'Cet appareil ne sait pas dessiner la maquette.'; console.error(e); }

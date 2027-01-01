@@ -108,3 +108,9 @@
 .dm-tete h2 { flex: 1; min-width: 0; }
 .dm-tete .dm-b { flex: none; }
 @media (orientation: portrait) { .dm-message { bottom: auto; top: calc(116px + env(safe-area-inset-top)); } .dm-tete h2 { font-size: 16px; } }
+
+/* le bouton orange (briques/remarques) occupe le coin en haut à gauche : rien ne passe dessous */
+.rm-present .dm-panneau .dm-tete { min-height: 54px; padding-left: calc(56px + env(safe-area-inset-left)); }
+.rm-present .dm-accueil { padding-left: max(4vw, calc(82px + env(safe-area-inset-left))); }
+@media (orientation: portrait) { .rm-present .dm-accueil { padding-left: 12px; padding-top: calc(82px + env(safe-area-inset-top)); } }
+@media (max-width: 760px) { .rm-present .dm-titre { top: calc(76px + env(safe-area-inset-top)); } }

@@ -9,6 +9,9 @@
   let hote = null;
   const pret = () => new Promise((ok) => { const voir = () => (document.body.classList.contains('pret') ? ok() : setTimeout(voir, 60)); voir(); });
 
+  /* le bouton orange (briques/remarques) : seulement tant que le domaine est à l'écran (ni dans les modules, ni dans la boutique) */
+  const remarques = (oui) => { const R = window.REMARQUES; if (!R || !DM.remarques) return; if (oui) DM.remarques.installer('application'); else R.montrer(false); };
+
   /* ---------- la boutique dort dessous ---------- */
   /* tant que le domaine couvre la boutique, le menu de celle-ci n'est pas « courant » : la manette va de bouton en bouton dans le domaine */
   const menuBoutique = (oui) => { if (window.MENU && BT.interface && BT.interface.menu) window.MENU.courant = oui ? BT.interface.menu : null; };
@@ -23,10 +26,11 @@
     hote.hidden = false; document.body.classList.add('dm-actif');
     if (BT.vue.lieu) { if (M.present) M.fermerNote(); endormir(); }
     DM.sansMemoire = true;
+    remarques(true);
     return DM.ouvrir(hote, { lieu: 'jetee', surModule: ouvrirModule, surMenu: accueil }).then(accueil);
   };
   D.quitter = async () => {
-    D.actif = false; menuBoutique(true); DM.fermer(); DM.accueil.cacher(); hote.hidden = true; document.body.classList.remove('dm-actif', 'dm-liste');
+    D.actif = false; remarques(false); menuBoutique(true); DM.fermer(); DM.accueil.cacher(); hote.hidden = true; document.body.classList.remove('dm-actif', 'dm-liste');
     await pret(); await reveiller(); BT.surNav && BT.surNav();
   };
 
@@ -40,14 +44,14 @@
 
   /* ---------- les modules : la boutique les ouvre ; le domaine rend son moteur et reprend à la même vue ---------- */
   const CROCHET = {
-    async entrer(ctx) { await ctx.voile(1, 180, '#fff7e6'); await ctx.pret; ctx.montrer(); DM.liberer(); await ctx.voile(0, 600); },
-    async sortir(ctx) { await ctx.voile(1, 160, '#fff7e6'); ctx.conteneur.classList.remove('ouvert'); if (D.actif) await DM.reprendre(); await ctx.voile(0, 500); },
+    async entrer(ctx) { await ctx.voile(1, 180, '#fff7e6'); await ctx.pret; ctx.montrer(); remarques(false); DM.liberer(); await ctx.voile(0, 600); },
+    async sortir(ctx) { await ctx.voile(1, 160, '#fff7e6'); ctx.conteneur.classList.remove('ouvert'); if (D.actif) { remarques(true); await DM.reprendre(); } await ctx.voile(0, 500); },
   };
   const ouvrir = M.ouvrir;
   M.ouvrir = (id, pt, opts) => {
     if (!D.actif) return ouvrir(id, pt, opts);
     DM.pause();
-    return ouvrir(id, pt, Object.assign({}, opts, { crochet: CROCHET })).then((r) => { if (!M.courant) DM.reprendre(); return r; });
+    return ouvrir(id, pt, Object.assign({}, opts, { crochet: CROCHET })).then((r) => { if (!M.courant) { remarques(true); DM.reprendre(); } return r; });
   };
   /* un module du domaine est un dossier de briques/ : on cherche sa fiche (plusieurs entrées pour la paillasse : on prend la sienne) */
   D.fiche = (chemin) => { const l = Array.from(M.catalogue.values()).filter((m) => m.chemin === chemin && !m.futur); return l.find((m) => !m.hash) || l.find((m) => m.hash === chemin) || l[0] || null; };
@@ -67,6 +71,7 @@
   window.voyagesRetour = () => {
     if (M.courant) return retour();
     const u = window.PF && window.PF.ui; if (u && u.pile && u.pile.length) return retour();
+    if (D.actif && window.REMARQUES && window.REMARQUES.retour()) return true;
     if (!D.actif) { if (retour()) return true; if (/[?&]ancienne\b/.test(location.search)) return false; D.ouvrir(); return true; }
     if (typeof window.voyagesBack === 'function' && window.voyagesBack() === true) return true;   // la liste des modules
     if (DM.retour()) return true;
@@ -74,13 +79,13 @@
     return false;
   };
 
-  /* ---------- la manette : dans le domaine, le stick droit regarde, ☰ l'accueil, ⧉ le plan, X le carnet ---------- */
+  /* ---------- la manette : dans le domaine, le stick droit regarde, ☰ l'accueil, ⧉ le plan, X les remarques ---------- */
   const MT = window.MANETTE;
   if (MT) {
     const ecran = MT.ecran, points = MT.points;
     MT.ecran = () => (D.actif && !M.courant ? {
       stickD: { nom: 'Regarder', bouger: (x, y, dt) => { if (x || y) DM.tourner(x * 40 * dt, -y * 30 * dt); } },
-      menu: { nom: 'Accueil', faire: accueil }, vue: { nom: 'Plan', faire: () => DM.plan() }, X: { nom: 'Noter', faire: () => DM.carnet() }, Y: { nom: '', faire: () => {} }, LB: { nom: 'Vue précédente', faire: () => DM.vueSuivante(-1) }, RB: { nom: 'Vue suivante', faire: () => DM.vueSuivante(1) },
+      menu: { nom: 'Accueil', faire: accueil }, vue: { nom: 'Plan', faire: () => DM.plan() }, X: { nom: 'Noter', faire: () => (window.REMARQUES ? window.REMARQUES.ouvrirMenu() : DM.carnet()) }, Y: { nom: '', faire: () => {} }, LB: { nom: 'Vue précédente', faire: () => DM.vueSuivante(-1) }, RB: { nom: 'Vue suivante', faire: () => DM.vueSuivante(1) },
     } : ecran ? ecran() : {});
     MT.points = () => (D.actif ? [] : points ? points() : []);
   }

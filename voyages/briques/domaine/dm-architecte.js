@@ -1,16 +1,10 @@
-/* Le domaine · le carnet de l'architecte : noter ce qu'on voit, déplacer un module, tout copier. Gardé sur l'appareil (vy-dm-carnet…). */
+/* Le domaine · le carnet de l'architecte : déplacer un module, tout copier. Gardé sur l'appareil (vy-dm-carnet-places).
+   Les notes, elles, passent par le bouton orange (briques/remarques, dm-remarques.js). */
 (function () {
   'use strict';
   const DM = window.DM, el = DM.el;
-  const notes = () => DM.garde.lire('carnet', []);
-  const nomVue = (lieu, vue) => { const d = DM.lieux[lieu], v = d && d.vues.find((x) => x.id === vue); return (v && v.nom) || vue; };
-  const ou = (n) => DM.nomLieu(n.lieu) + ' · ' + nomVue(n.lieu, n.vue);
   function texte() {
-    const l = ['Carnet de l’architecte (maquette du domaine)', ''];
-    const N = notes(), D = Object.entries(DM.deplacements);
-    l.push('Notes (' + N.length + ') :');
-    N.forEach((n, i) => l.push((i + 1) + '. [' + ou(n) + '] (' + n.lieu + '/' + n.vue + ') ' + n.texte));
-    l.push('', 'Modules à déplacer (' + D.length + ') :');
+    const D = Object.entries(DM.deplacements), l = ['Modules à déplacer (' + D.length + ') :'];
     for (const [m, vers] of D) { const de = DM.origineModule(m); l.push('- ' + DM.nomModule(m) + ' (' + m + ') : de « ' + DM.nomLieu(de) + ' » vers « ' + DM.nomLieu(vers) + ' » (' + vers + ')'); }
     return l.join('\n');
   }
@@ -29,32 +23,17 @@
     DM.annoncer(fait ? 'Copié. Tu peux le coller où tu veux.' : 'Sélectionne le texte, puis copie-le.');
   }
   DM.carnet = () => {
-    const ici = DM.ou();
-    const P = DM.panneau('Carnet de l’architecte', 'carnet'); if (!P) return;
+    const P = DM.panneau('Modules déplacés', 'carnet'); if (!P) return;
     const b = DM.bouton('dm-b', null, 'Tout copier', () => copier(P)); b.dataset.dm = 'copier'; P.tete.insertBefore(b, P.croix);
-    const saisie = el('form', 'dm-saisie'); P.p.insertBefore(saisie, P.corps);
-    el('label', '', saisie, ici ? 'Ici : ' + ou(ici) : '');
-    const champ = el('input', '', saisie); champ.type = 'text'; champ.maxLength = 300; champ.placeholder = 'Écris une phrase'; champ.setAttribute('aria-label', 'Ta note'); champ.enterKeyHint = 'done';
-    const ok = DM.bouton('dm-b dm-principal', saisie, 'Noter'); ok.type = 'submit'; ok.dataset.dm = 'ajouter';
-    saisie.addEventListener('submit', (ev) => {
-      ev.preventDefault(); const t = champ.value.trim(); if (!t || !ici) return;
-      DM.garde.ecrire('carnet', notes().concat({ lieu: ici.lieu, vue: ici.vue, texte: t, t: Date.now() }));
-      champ.value = ''; champ.blur(); lister(); DM.annoncer('Noté.');
-    });
     const liste = el('div', '', P.corps);
-    function ligne(titre, corps, aller, oter) {
-      const l = el('div', 'dm-ligne', liste), t = el('div', '', l); el('b', '', t, titre); el('span', '', t, corps);
-      DM.bouton('dm-b', l, 'Voir', aller);
-      const s = DM.bouton('dm-b', l, 'Supprimer', oter); s.dataset.dm = 'supprimer';
-    }
     function lister() {
       liste.textContent = '';
-      el('h3', '', liste, 'Notes');
-      const N = notes(); if (!N.length) el('p', '', liste, 'Rien pour l’instant.');
-      N.forEach((n, i) => ligne(ou(n), n.texte, () => { DM.fermerPanneau(); DM.aller(n.lieu + '/' + n.vue); }, () => { const l = notes(); l.splice(i, 1); DM.garde.ecrire('carnet', l); lister(); }));
-      el('h3', '', liste, 'Modules déplacés');
       const D = Object.entries(DM.deplacements); if (!D.length) el('p', '', liste, 'Aucun. Touche un module, puis « Déplacer ce module ».');
-      for (const [m, vers] of D) ligne(DM.nomModule(m), DM.nomLieu(DM.origineModule(m)) + ' → ' + DM.nomLieu(vers), async () => { DM.fermerPanneau(); if (await DM.aller(vers)) DM.choisirModule(m); }, () => { delete DM.deplacements[m]; DM.garde.ecrire('carnet-places', DM.deplacements); lister(); DM.rafraichir(); DM.annoncer('Remis à sa place.'); });
+      for (const [m, vers] of D) {
+        const l = el('div', 'dm-ligne', liste), t = el('div', '', l); el('b', '', t, DM.nomModule(m)); el('span', '', t, DM.nomLieu(DM.origineModule(m)) + ' → ' + DM.nomLieu(vers));
+        DM.bouton('dm-b', l, 'Voir', async () => { DM.fermerPanneau(); if (await DM.aller(vers)) DM.choisirModule(m); });
+        DM.bouton('dm-b', l, 'Supprimer', () => { delete DM.deplacements[m]; DM.garde.ecrire('carnet-places', DM.deplacements); lister(); DM.rafraichir(); DM.annoncer('Remis à sa place.'); }).dataset.dm = 'supprimer';
+      }
     }
     lister();
   };
@@ -71,6 +50,5 @@
     }
   };
   DM.actionsModule.push({ id: 'deplacer', nom: 'Déplacer ce module', faire: (id) => DM.deplacer(id) });
-  DM.outils.push({ id: 'noter', nom: 'Noter', faire: () => DM.carnet() });
   DM.carnetTexte = texte;
 })();

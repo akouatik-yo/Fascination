@@ -85,7 +85,7 @@
     const d = DM.lieux[id]; if (!d) return null;
     const V = new DM.Volumes();
     try { d.batir(V); g = V.groupe(); } catch (e) { console.error('lieu ' + id, e); return null; }
-    g.visible = false; E.cache.set(id, g); E.scene.add(g); g.updateMatrixWorld(true);
+    g.visible = false; g.userData.lieu = id; g.userData.gens = V.gens; E.cache.set(id, g); E.scene.add(g); g.updateMatrixWorld(true);
     return g;
   }
   /* on montre le lieu et ceux qu'on voit par les ouvertures ; on n'en garde que quelques-uns en mémoire */
@@ -120,7 +120,7 @@
     return lireBlob(new URL('../menu/vignettes/' + id + '/' + v.vignette + '.webp', ICI).href).then(createImageBitmap);
   }
   function poserCarte(m, ou) {
-    const g = new T.Group(), taille = m.taille || 1.6, ht = taille * 420 / 512, pos = ou.pos, az = ou.az;
+    const g = new T.Group(); g.userData.module = m.id; const taille = m.taille || 1.6, ht = taille * 420 / 512, pos = ou.pos, az = ou.az;
     const socle = new T.Mesh(new T.CylinderGeometry(.5, .58, .34, 20), new T.MeshLambertMaterial({ color: 0xd9a441 })); socle.position.set(pos[0], pos[2] + .17, pos[1]); g.add(socle);
     const { c, peindre } = toileCarte(m.id), tex = new T.CanvasTexture(c); tex.colorSpace = T.SRGBColorSpace; tex.anisotropy = 4;
     const mat = new T.MeshBasicMaterial({ map: tex }), centre = new T.Vector3(pos[0], pos[2] + .36 + ht / 2, pos[1]);
@@ -254,6 +254,8 @@
   function boutonsPoses() {
     const h = E.hote.getBoundingClientRect(), l = [];
     for (const e of [E.haut, E.choix, E.fiche, ...E.hote.querySelectorAll('.mr-tourner')]) { if (!e || e.hidden) continue; const r = e.getBoundingClientRect(); if (r.width) l.push([r.left - h.left - 4, r.top - h.top - 4, r.width + 8, r.height + 8]); }
+    const rm = document.querySelector('.rm-racine:not([hidden]) .rm-bouton');   // le bouton orange (briques/remarques), en haut à gauche
+    if (rm) { const r = rm.getBoundingClientRect(); l.push([r.left - h.left - 10, r.top - h.top - 10, r.width + 20, r.height + 20]); }
     return l;
   }
   /* la place libre la plus proche du point voulu, dans l'écran */
@@ -555,6 +557,9 @@
     cartes: E.cartes.map((c) => c.id),
     memoire: E.r ? { lieux: [...E.cache.keys()], geometries: E.r.info.memory.geometries, textures: E.r.info.memory.textures, triangles: E.r.info.render.triangles, appels: E.r.info.render.calls } : null,
   };
+  /* pour les remarques : redessiner tout de suite (le canevas se relit dans la même tâche), et ce qu'il faut pour viser */
+  DM.redessiner = () => { if (E && E.r && E.vue && E.mode === 'volumes' && !E.enPause) dessiner(); };
+  DM.scene3d = () => (E && E.r && E.vue && E.mode === 'volumes' ? { scene: E.scene, camera: E.cam, toile: E.r.domElement } : null);
   /* pour les mesures : redessine n fois, rend les millisecondes par image */
   DM.mesurer = (n = 60) => { if (!E || !E.r) return null; const gl = E.r.getContext(), px = new Uint8Array(4), t0 = performance.now(); for (let i = 0; i < n; i++) { E.r.render(E.scene, E.cam); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); } return (performance.now() - t0) / n; };
 })();

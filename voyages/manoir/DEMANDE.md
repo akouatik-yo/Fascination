@@ -68,3 +68,4 @@ Ton retenu : gravure marine ancienne, savante et patinée ; monstres sérieux ; 
 - **Champignonnière** : « Le mycélium pourrait être ici aussi. Si un module est à plusieurs endroits, il ne doit pas s'ouvrir partout sur la même scène »
 - **Jetée** : « Le module eau devra aller sur la plage »
 - **Déplacements** : abysses → caves ; mycélium → bois tordu (et caves, ci-dessus) ; refuge → dunes (et bois, chambre) ; Compagnie du Grenier → salle de jeu ; maladroits → grande verrière.
+- **Qui vit dans l'Arbre-Monde** (23 h 30) : « Le mélange, avec quelques nouks en pension » (animaux habillés, petits êtres inventés, nouks).

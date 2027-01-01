@@ -6,6 +6,22 @@
   "combles": "Combles et tours",
   "sous-sol": "Sous-sol"
  },
+ "propositions": [
+  "arachnofolies:argyronete",
+  "bulles:geantes",
+  "bulles:gel",
+  "eau:cote-baie",
+  "grenier:d18",
+  "lucioles:arbre",
+  "lucioles:vallee",
+  "murmuration:plage",
+  "murmuration:verger",
+  "paillasse:cuisine"
+ ],
+ "a_creer": {
+  "refuge:refuge": "La cage à tubes",
+  "arbre-monde": "L'Arbre-Monde"
+ },
  "lieux": [
   {
    "id": "jetee",
@@ -13,8 +29,7 @@
    "niveau": "ile",
    "modules": [
     "phare",
-    "eau",
-    "abysses"
+    "eau:cote-baie"
    ],
    "vues": 5,
    "realite": "On arrive ici, en barque. Un phare, un hangar à bateaux avec son long bassin d'essai, une cale où dort un petit sous-marin rond.",
@@ -26,7 +41,8 @@
    "nom": "Le lagon",
    "niveau": "ile",
    "modules": [
-    "artifice"
+    "artifice",
+    "eau:cote"
    ],
    "vues": 3,
    "realite": "Une eau claire et sans vague, et au milieu le ponton rond d'un artificier.",
@@ -38,10 +54,12 @@
    "nom": "Les dunes",
    "niveau": "ile",
    "modules": [
-    "sable"
+    "sable",
+    "refuge:desert",
+    "murmuration:plage"
    ],
    "vues": 3,
-   "realite": "Du sable doré, trop doré. Quelques fauteuils à demi enfouis, tournés vers la mer.",
+   "realite": "Du sable doré, trop doré. Quelques fauteuils à demi enfouis, tournés vers la mer, et le village des grès des nouks.",
    "reve": "Le sable remonte les pentes.",
    "secret": "C'est le même sable que dans le grand sablier. Personne ne le dit."
   },
@@ -50,7 +68,9 @@
    "nom": "Le marais",
    "niveau": "ile",
    "modules": [
-    "murmuration"
+    "murmuration:marais",
+    "lucioles:arbre",
+    "arachnofolies:argyronete"
    ],
    "vues": 2,
    "realite": "Un affût de bois, des roseaux, des milliers d'étourneaux le soir.",
@@ -62,14 +82,15 @@
    "nom": "Le bois tordu",
    "niveau": "ile",
    "modules": [
-    "refuge",
+    "refuge:foret",
     "fourmiliere",
-    "lucioles"
+    "lucioles:chemin",
+    "mycelium:prairie"
    ],
-   "vues": 5,
-   "realite": "Un chêne énorme sur une fourmilière, des terriers de boules de poils, une clairière où la nuit clignote.",
+   "vues": 10,
+   "realite": "L'Arbre-Monde, géant au bord de la falaise, ses cinquante fenêtres allumées et la fourmilière dans ses racines ; les terriers des nouks, une clairière où la nuit clignote.",
    "reve": "Les arbres ont changé de place dès qu'on les quitte des yeux.",
-   "secret": "Une souche sonne creux : escalier vers la champignonnière."
+   "secret": "Une souche sonne creux : escalier vers la champignonnière. Une branche de l'Arbre-Monde touche la terrasse de l'orage."
   },
   {
    "id": "jardins",
@@ -77,7 +98,10 @@
    "niveau": "ile",
    "modules": [
     "ruche",
-    "arachnofolies"
+    "arachnofolies",
+    "lucioles:vallee",
+    "bulles:geantes",
+    "murmuration:verger"
    ],
    "vues": 5,
    "realite": "Terrasses, rucher, grille rouillée tenue fermée par une seule toile d'araignée, statues, labyrinthe de haies.",
@@ -125,7 +149,8 @@
    "niveau": "rdc",
    "modules": [
     "iles",
-    "sirop"
+    "sirop",
+    "paillasse:cuisine"
    ],
    "vues": 4,
    "realite": "Un fourneau énorme, et une casserole de verre où une île est en train de naître.",
@@ -171,7 +196,8 @@
     "lois",
     "paillasse",
     "blob",
-    "ferrofluide"
+    "ferrofluide",
+    "maladroits"
    ],
    "vues": 6,
    "realite": "Une serre et un laboratoire sous le même toit de verre : palmiers d'un côté, ballons fumants de l'autre.",
@@ -202,9 +228,11 @@
    "id": "chambre-joueur",
    "nom": "Ta chambre",
    "niveau": "etage",
-   "modules": [],
+   "modules": [
+    "refuge:refuge"
+   ],
    "vues": 4,
-   "realite": "Un lit sous un vrai petit ciel, des étagères et des cadres vides qui attendent tes créations.",
+   "realite": "Un lit sous un vrai petit ciel, des étagères et des cadres vides qui attendent tes créations, et la cage à tubes d'un ou deux nouks.",
    "reve": "Le lit navigue.",
    "secret": "Ce qui dort sous le lit est gentil."
   },
@@ -213,7 +241,8 @@
    "nom": "La chambre d'hiver",
    "niveau": "etage",
    "modules": [
-    "cristal"
+    "cristal",
+    "bulles:gel"
    ],
    "vues": 3,
    "realite": "Il y neige, doucement, depuis le plafond. Le poêle a fondu un rond parfait, avec un fauteuil dedans.",
@@ -249,7 +278,7 @@
    "nom": "La salle de bains",
    "niveau": "etage",
    "modules": [
-    "bulles"
+    "bulles:etabli"
    ],
    "vues": 3,
    "realite": "Une baignoire à pattes de lion qui déborde de bulles immenses.",
@@ -264,7 +293,7 @@
     "fracas",
     "badaboum",
     "patatras",
-    "maladroits"
+    "grenier"
    ],
    "vues": 5,
    "realite": "Une maison de poupée grande comme une armoire, un canon qui a déjà servi, un coffre d'où l'on s'échappe.",
@@ -276,7 +305,7 @@
    "nom": "Les combles",
    "niveau": "combles",
    "modules": [
-    "grenier"
+    "grenier:d18"
    ],
    "vues": 4,
    "realite": "Une charpente comme une coque renversée et un chemin de fer qui passe partout.",
@@ -325,10 +354,11 @@
    "nom": "Les caves et la champignonnière",
    "niveau": "sous-sol",
    "modules": [
-    "mycelium"
+    "mycelium:foret",
+    "abysses:l10"
    ],
    "vues": 4,
-   "realite": "Des voûtes, des tonneaux, et dans le noir un réseau qui luit et relie tout.",
+   "realite": "Des voûtes, des tonneaux, un puits de plongée à l'eau noire, et dans le noir un réseau qui luit et relie tout.",
    "reve": "Les racines battent, lentement.",
    "secret": "Par les soupiraux, on voit déjà la lumière du cube."
   },

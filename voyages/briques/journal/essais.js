@@ -214,7 +214,7 @@
         return { avec: avec.fin(), sans: sans.fin(), vitre: vitre.length ? Math.min(...vitre) : null, tours, scene: api.nomEtape(api.ouEstOn()) };
       },
       async info() { return { module: api.MODULE, version: api.VERSION, utile: api.utile(), maintenant: Math.round(perf()), origine: performance.timeOrigin, scene: api.nomEtape(api.ouEstOn()), qualites: api.qualites(), qualite: api.etatQualite(), definition: api.definition(), contexte: api.contexte() }; },
-      async attendreImage(o) { const t = perf(), f = t + o.max; while (!api.utile() && perf() < f && !annule) await attendre(150); const p = await preparation(t, null); await attendre(o.apres || 1200); return Object.assign(await ordres.info(), { m: api.depart(), attente: p }); },
+      async attendreImage(o) { const t = perf(), f = t + o.max; while (!api.utile() && perf() < f && !annule) await attendre(150); const p = await preparation(t, null); if (window.VOYAGES_ESSAI && window.MENU && window.MENU.courant) await Promise.race([window.VOYAGES_ESSAI.pret(), attendre(30000)]); await attendre(o.apres || 1200); return Object.assign(await ordres.info(), { m: api.depart(), attente: p }); },
       async mesurer(o) { const s = api.sonde(), f = perf() + o.ms; while (perf() < f && !annule) await attendre(Math.min(100, Math.max(5, f - perf()))); return { m: s.fin(), scene: api.nomEtape(api.ouEstOn()) }; },
       /* la preuve qu'une scène est vraiment là (un toucher peut ne rien ouvrir sans que rien ne manque dans la page) */
       async attendreElement(o) { const f = perf() + o.max; for (;;) { const e = document.querySelector(o.s); if (e && (e === document.body || (o.t ? net(e.textContent).includes(net(o.t)) : api.visibleEl(e)))) return { la: true }; if (perf() > f || annule) return { la: false }; await attendre(200); } },
@@ -387,7 +387,7 @@
     };
     /* un toucher de la personne (et non du robot). Dans l'application, c'est le pont qui compte : un toucher du robot peut arriver en retard, après un gel */
     let surPersonne = null;
-    if (!NATIF) addEventListener('pointerdown', (e) => { if (e.isTrusted && !geste && surPersonne && !(e.target && e.target.id === 've-hote')) surPersonne(); }, { capture: true, passive: true });
+    if (!NATIF) addEventListener('pointerdown', (e) => { if (e.isTrusted && !geste && surPersonne && !(e.target && (e.target.id === 've-hote' || (e.target.closest && e.target.closest('[data-rm]'))))) surPersonne(); }, { capture: true, passive: true });
     return { ordres, accorder, surPersonne(f) { surPersonne = f; } };
   })();
 
@@ -399,6 +399,7 @@
       dire({ vj: 'rendu', n: d.n, r }, r && r.octets ? [r.octets] : []);
     });
     pilote.surPersonne(() => dire({ vj: 'personne' }));
+    addEventListener('pagehide', () => dire({ vj: 'parti' })); // la page se recharge (certains modules le font pour changer de scène) : le robot n'attend pas
     VJ.essais = { pilote }; return;
   }
 
@@ -568,10 +569,13 @@ button.fort{background:#eb963c;color:#1a1207;border-color:#eb963c;font-weight:70
 
   /* ---------- le bouton orange (brique remarques) : à la place de la pastille pendant les essais ; chaque note garde l'étape et l'expérience */
   const ICI_SRC = (document.currentScript && document.currentScript.src) || location.href;
+  let noteDevant = false; // pendant la carte ou le menu d'une note, l'écran du robot s'efface : il passait devant
+  setInterval(() => { const R = window.REMARQUES, e = R && R.etat && R.etat(), v = !!(e && (e.carte || e.menu)); if (v !== noteDevant) { noteDevant = v; ui.cacher(v); } }, 250);
   function remarques(oui) {
     if (!oui) { if (window.REMARQUES) window.REMARQUES.montrer(false); return; }
     const installer = () => window.REMARQUES && window.REMARQUES.installer({
       version: api.VERSION,
+      pause: (oui) => { if (enMarche && !carteOuverte) robot.redaction(oui); },
       ou: () => { const e = (S && E[S.i]) || {}; return { module: e.m || '', essai: S ? S.n : 0, etape: S ? S.i + 1 : 0, experience: e.fiche ? e.m + '/' + e.fiche[0] : (e.mesures || []).join(' '), lieu: (e.titre || '') + (S ? ' · essai ' + S.n + ', étape ' + (S.i + 1) : '') }; },
       capturer: async () => { const e = (S && E[S.i]) || { m: 'boutique' }; let blob = null; if (NATIF) { let b = ''; NATIF.photo('remarque', 1280, 80); for (let k = 0; k < 60 && !b; k++) { await attendre(60); b = NATIF.photoPrete('remarque'); } if (b && b !== 'echec') blob = await (await fetch('data:image/jpeg;base64,' + b)).blob(); } if (!blob) { const r = await ordonner(e, 'photo', { larg: 960 }, 8000).catch(() => null); if (r && r.octets) blob = new Blob([r.octets], { type: 'image/jpeg' }); } const cv = document.createElement('canvas'); cv.width = 320; cv.height = 180; if (!blob) return cv; const bm = await createImageBitmap(blob); cv.width = bm.width; cv.height = bm.height; cv.getContext('2d').drawImage(bm, 0, 0); return cv; },
     });
@@ -580,6 +584,9 @@ button.fort{background:#eb963c;color:#1a1207;border-color:#eb963c;font-weight:70
     const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = dir + 'remarques.css'; document.head.appendChild(l);
     const x = document.createElement('script'); x.src = dir + 'remarques.js'; x.onload = installer; document.head.appendChild(x);
   }
+
+  /* une note en cours (geste, carte, menu) : le robot ne touche plus à rien */
+  const noteEnCours = () => { const R = window.REMARQUES; if (!R || !R.etat) return false; const e = R.etat(); return !!(e.phase || e.carte || e.menu); };
 
   /* ---------- le robot */
   const robot = {};
@@ -593,7 +600,7 @@ button.fort{background:#eb963c;color:#1a1207;border-color:#eb963c;font-weight:70
   /* un geste du pilote : il attend la fin d'une pause, d'un défaut ou d'une carte, et le bandeau s'ôte de son chemin */
   VJ.garde = {
     async ouvrir(pts, zones) {
-      while (enMarche && !arret && (arrete() || carteOuverte)) await attendre(200);
+      while (enMarche && !arret && (arrete() || carteOuverte || noteEnCours())) await attendre(200);
       if (arret) return false;
       clearTimeout(gesteFin); ui.marquer(); ui.degager(pts, zones); await image(); await image(); return true;
     },
@@ -603,12 +610,13 @@ button.fort{background:#eb963c;color:#1a1207;border-color:#eb963c;font-weight:70
 
   /* parler au pilote : ici (la boutique) ou dans la page du module */
   const cadre = () => { const c = window.BT && window.BT.modules && window.BT.modules.courant; return c ? c.iframe : null; };
-  let nOrdre = 0; const attentes = new Map(); let pret = null;
+  let nOrdre = 0, parti = false; const attentes = new Map(); let pret = null; // parti : la page du module s'est rechargée, son pilote n'est plus là
   addEventListener('message', (e) => {
     const d = e.data, f = cadre(); if (!d || !f || e.source !== f.contentWindow) return;
     if (d.vj === 'rendu') { const r = attentes.get(d.n); if (r) { attentes.delete(d.n); r(d.r); } }
     else if (d.vj === 'pilote-pret') { if (pret) pret(d.ok); }
     else if (d.vj === 'personne') personne();
+    else if (d.vj === 'parti') { parti = true; if (S) S.ouvert = null; for (const [n, r] of attentes) { attentes.delete(n); r({ recharge: true }); } } // l'étape en cours s'arrête là, la suivante rouvre le module
     else if (d.vj === 'geste') { const b = f.getBoundingClientRect(), pts = d.pts.map(([x, y]) => [x + b.left, y + b.top]), z = d.zones.map(([x, y, w, h]) => [x + b.left, y + b.top, w, h]); VJ.garde.ouvrir(pts, z).then((ok) => { if (f.contentWindow) f.contentWindow.postMessage({ vj: 'geste-ok', n: d.n, ok }, '*'); }); }
     else if (d.vj === 'geste-fin') VJ.garde.fermer();
   });
@@ -616,7 +624,8 @@ button.fort{background:#eb963c;color:#1a1207;border-color:#eb963c;font-weight:70
   function ordonner(e, q, o, delai) {
     if (ici(e)) return new Promise((ok, ko) => { const fin = chien(delai || BLOQUE, () => ko(new Error('bloquée'))); pilote.ordres[q](o || {}).then((x) => { fin(); ok(x); }, (x) => { fin(); ok({ panne: String(x) }); }); });
     const f = cadre(); if (!f) return Promise.reject(new Error('module fermé'));
-    return new Promise((ok, ko) => { const n = ++nOrdre; const fin = chien(delai || BLOQUE, () => { if (attentes.delete(n)) ko(new Error('bloquée')); }); attentes.set(n, (x) => { fin(); ok(x); }); f.contentWindow.postMessage({ vj: 'ordre', n, q, o: o || {} }, '*'); });
+    if (parti) return Promise.reject(new Error('rechargée'));
+    return new Promise((ok, ko) => { const n = ++nOrdre; const fin = chien(delai || BLOQUE, () => { if (attentes.delete(n)) ko(new Error('bloquée')); }); attentes.set(n, (x) => { fin(); if (x && x.recharge) ko(new Error('rechargée')); else ok(x); }); f.contentWindow.postMessage({ vj: 'ordre', n, q, o: o || {} }, '*'); });
   }
   const T = (ms) => ms * (S && S.options.allure || 1); // « allure » : les vérifications jouent un parcours en accéléré
 
@@ -640,12 +649,13 @@ button.fort{background:#eb963c;color:#1a1207;border-color:#eb963c;font-weight:70
   const present = (e) => ici(e) || !!(window.BT && window.BT.modules && trouverFiche(e));
   async function attendreQue(f, max) { const t = perf(); while (!f()) { if (perf() - t > max) return false; await attendre(80); } return true; }
   async function fermerModule() {
+    parti = false;
     const M = window.BT.modules; if (M.present) { M.fermerNote(); await attendreQue(() => !M.present, 4000); }
     if (!M.courant) return true; M.fermer(); return attendreQue(() => !M.courant && !window.BT.vue.occupe, BLOQUE);
   }
   async function ouvrirModule(e) {
     const V = window.BT.vue, M = window.BT.modules, m = trouverFiche(e);
-    await fermerModule(); await attendreQue(() => !V.occupe, 8000);
+    await fermerModule(); parti = false; await attendreQue(() => !V.occupe, 8000);
     for (const k of Object.keys(localStorage)) if (/:qualite:/.test(k)) localStorage.removeItem(k); // chaque module part de sa qualité de départ (les réglages sont rendus à la fin)
     const t = performance.timeOrigin + perf(), c = V.cam, r = 60 / c.s;
     pret = null; const recu = new Promise((ok) => { pret = ok; });
@@ -840,7 +850,7 @@ button.fort{background:#eb963c;color:#1a1207;border-color:#eb963c;font-weight:70
   };
 
   /* ---- pause : un toucher de la personne, ou l'application en arrière-plan */
-  function personne() { if (!enMarche || pause || carteOuverte || arret || defautEnCours) return; mettreEnPause('toucher'); }
+  function personne() { if (!enMarche || pause || carteOuverte || arret || defautEnCours || noteEnCours()) return; mettreEnPause('toucher'); }
   function mettreEnPause(pourquoi) {
     compter(); if (E[S.i]) E[S.i].derange = true; let finir; pause = { pourquoi, p: new Promise((r) => { finir = r; }), finir: () => { pause = null; etapeA = perf(); finir(); } };
     const f = cadre(); if (f) f.contentWindow.postMessage({ vj: 'ordre', n: 0, q: 'annuler', o: {} }, '*'); pilote.ordres.annuler(); if (NATIF) try { NATIF.lacher(); } catch (e) { /* */ }
@@ -868,6 +878,7 @@ button.fort{background:#eb963c;color:#1a1207;border-color:#eb963c;font-weight:70
       while (S.i < E.length && !arret) {
         if (pause) { await pause.p; continue; }
         if (attenteDefaut) { await attendre(200); continue; }
+        if (window.REMARQUES) remarques(true); // l'hôte de l'essai est reposé à chaque étape : le domaine a pu prendre la main
         const e = E[S.i], r = { mesures: e.mesures, id: S.run + '/' + String(S.i).padStart(3, '0'), i: S.i, m: e.m, hash: e.hash, titre: e.titre, op: e.op, nom: e.nom, cle: e.cle || '', etat: 'ok', phases: [], constats: [], t: Date.now(), a: Math.round(actif() / 1000) };
         const suite = async () => {
           // ce qui n'a pas été vu (bouton introuvable, faute de temps, page muette) ne fait l'objet d'aucune question
@@ -895,6 +906,7 @@ button.fort{background:#eb963c;color:#1a1207;border-color:#eb963c;font-weight:70
         } catch (x) {
           abandonEtape = null; const mot = String(x && x.message || x);
           if (mot === 'temps') { r.etat = 'temps'; r.texte = 'coupée par la limite des dix minutes'; }
+          else if (mot === 'rechargée') { r.etat = 'rechargée'; r.texte = 'la page s’est rechargée pendant l’étape : on passe à la suivante'; if (e.op === 'fiche') { r.issue = 'verifier'; S.carte = S.carte || {}; (S.carte[e.m] = S.carte[e.m] || {}).__sansTour = 1; } S.ouvert = null; S.rechargees = (S.rechargees || 0) + 1; await attendre(T(4000)); }
           else if (/bloquée|fermé|absent/.test(mot)) { // la page ne répond plus : l'étape est notée, puis tout repart d'une page neuve
             r.etat = 'bloquée'; r.texte = 'la page n’a plus répondu pendant ' + BLOQUE / 1000 + ' s'; S.plantages[e.m] = (S.plantages[e.m] || 0) + 1; S.voulu = true; r.appareil = resumeAppareil(); await suite(); location.reload(); await new Promise(() => {});
           } else { r.etat = 'erreur du robot'; r.texte = mot; }
@@ -951,7 +963,7 @@ button.fort{background:#eb963c;color:#1a1207;border-color:#eb963c;font-weight:70
       await purger(); return quitterProfil('liste');
     }
     await purger(); remarques(false); const c = ui.volet(), el = ui.el; el('h2', '', c, 'Parcours ' + S.n + (arret && !S.coupe ? ' arrêté' : ' terminé')); el('p', '', c, P.titre + ' · ' + dureeTexte(S.duree) + '. Merci !');
-    const l = el('div', 'r', c), msg = el('p', '', c, 'Le résultat est un fichier à me renvoyer. Tu peux aussi l’enregistrer plus tard, depuis la liste.'); const x = el('button', 'fort', l, 'Enregistrer le résultat'); x.addEventListener('click', () => { msg.textContent = 'Je prépare le fichier…'; exporter(S).then((r) => { msg.textContent = r ? 'Enregistré : ' + VJ.dernierExport.nom + (r === 'android' ? ' (dossier Téléchargements/Voyages)' : '') : 'L’enregistrement a échoué.'; }); });
+    const l = el('div', 'r', c), msg = el('p', '', c, 'Le résultat est un fichier à me renvoyer. Tu peux aussi l’enregistrer plus tard, depuis la liste.'); const x = el('button', 'fort', l, 'Enregistrer le résultat'); x.addEventListener('click', () => { msg.textContent = 'Je prépare le fichier…'; exporter(S).then(async (r) => { const R = window.REMARQUES; if (R && R.etat().nouvelles) await R.enregistrer(); msg.textContent = r ? 'Enregistré : ' + VJ.dernierExport.nom + (r === 'android' ? ' (dossier Téléchargements/Voyages)' : '') : 'L’enregistrement a échoué.'; }); });
     const y = el('button', '', l, 'Retour à la liste'); y.addEventListener('click', () => quitterProfil('liste')); const z = el('button', '', l, 'Fermer'); z.addEventListener('click', () => quitterProfil());
   }
 
@@ -964,7 +976,7 @@ button.fort{background:#eb963c;color:#1a1207;border-color:#eb963c;font-weight:70
   const deplies = new Set(['theme', 'sens']);
   const proposes = () => PARCOURS.filter((p) => deplies.has(p.groupe || 'theme'));
   async function liste() {
-    if (enMarche) return; ui.monter(); const c = ui.volet(), el = ui.el, bas = el('div', 'r', c); el('h2', '', bas, 'Essais automatiques · ' + APPAREIL_NOM).style.flex = '1'; const f = el('button', '', bas, 'Fermer'); f.addEventListener('click', () => ui.fermer());
+    if (enMarche) return; ui.monter(); const c = ui.volet(), el = ui.el, bas = el('div', 'r', c); el('h2', '', bas, 'Essais automatiques · ' + APPAREIL_NOM).style.flex = '1'; const nb = el('button', '', bas, 'Mes notes (bouton orange)'); nb.addEventListener('click', () => { ui.fermer(); remarques(true); }); const f = el('button', '', bas, 'Fermer'); f.addEventListener('click', () => ui.fermer());
     el('p', '', c, 'Dix minutes au plus à chaque fois. Les essais se font dans un profil à part : le tien n’est ni lu ni modifié. Le bouton orange note ce que tu vois. Une séance arrêtée reprend à la même étape.');
     const a = etatAppareil(); if (a) el('p', '', c, sainPhrase(a));
     el('h3', '', c, 'Conditions (si tu veux)'); const l = el('div', 'r', c); for (const m of CONDITIONS) { const b = el('button', choixMots.has(m) ? 'on' : '', l, m); b.addEventListener('click', () => { if (choixMots.has(m)) choixMots.delete(m); else choixMots.add(m); b.className = choixMots.has(m) ? 'on' : ''; }); }

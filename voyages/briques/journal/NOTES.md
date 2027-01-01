@@ -60,8 +60,9 @@ L’export est un HTML autonome : signalements, tableau par module, pires moment
 - Le **robot** vit dans la boutique, le **pilote** dans la page affichée (`postMessage`). Position écrite avant chaque étape : page morte = « plantage », on continue ;
   séance arrêtée = reprise à la même étape. Dix minutes au plus (les consignes à la personne ne comptent pas).
 - **Profil d'essai jetable** (`essai-profil.js`, en tête de chaque page) : tant que l'essai court, `localStorage`, IndexedDB et caches portent le préfixe
-  `essai~`, aucun fichier n'est écrit. Le profil de la personne n'est ni lu ni modifié ; à la fin seul le préfixe est jeté. Les Workers qui ouvriraient
+  `essai~`, aucun fichier n'est écrit, sauf ceux des outils d'essai (`voyages-essais-…`, `voyages-journal-…`, `remarques-…`). Le profil de la personne n'est ni lu ni modifié ; à la fin seul le préfixe est jeté. Les Workers qui ouvriraient
   eux-mêmes une base échapperaient au préfixe (aucun module ne le fait aujourd'hui).
+- **Page rechargée** pendant une étape (Grenier : changer de réseau) : le pilote annonce son départ, l'étape est notée « rechargée », la suivante rouvre le module.
 - **Bouton orange** (`../remarques`) à la place de la pastille pendant les essais : `ou` reçoit module, essai, étape, expérience.
 - **Seuils** : 24 i/s tenues = vert ; 18 à 24 = orange ; dessous = rouge ; arrêt de plus de 0,5 s = signalé (orange).
 - **Doigts de synthèse** : si l'élément touché est remplacé, la suite va à ce qui est sous le doigt.
@@ -81,7 +82,7 @@ L’export est un HTML autonome : signalements, tableau par module, pires moment
    alors si `DM.aller` existe. Écrire les vraies étapes : 28 lieux, portes, passages secrets, plan par étage, carnet, scènes finies, manette dans les volumes.
 2. Les 3 fiches `application/x/manoir-*` : les rattacher à ce tour (aujourd'hui réservées, sans étape).
 3. Entrée par l'objet de la boutique et retour d'Android : à revoir quand le manoir porte les modules (rien n'est écrit en dur, on ouvre par le dossier).
-4. Bouton orange : si le domaine l'a déjà installé avant l'essai, la note ne porte pas l'étape (il faudrait que la brique permette de changer d'hôte).
+4. Bouton orange : `REMARQUES.installer` change d'hôte à chaque appel ; le robot le repose à chaque étape. Rien à changer dans la brique.
 5. Nouvelles expériences des derniers ajouts : `plan/ajouts.json`, puis `essai-controle.mjs`.
 6. Vérifier `VOYAGES_JEU` sur Badaboum, Patatras, Grenier, Cherche (noms lus dans le code, jamais essayés) ; Feu n'a pas d'objet de jeu connu.
 

@@ -12,8 +12,10 @@
   try { vrai = g.localStorage; idb = g.indexedDB; } catch (e) { /* stockage interdit */ }
   const actif = (() => { try { return !!vrai && vrai.getItem(DRAPEAU) !== null; } catch (e) { return false; } })();
   const exportes = [];
+  /* les fichiers des outils d'essai (résultats, journal, notes du bouton orange) sont pour la personne : eux sortent vraiment */
+  const FICHIER_OUTIL = /^(voyages-(essais|journal)-|remarques-)/;
   const A = (g.ESSAI_PROFIL = {
-    actif, prefixe: P, drapeau: DRAPEAU, exportes,
+    actif, prefixe: P, drapeau: DRAPEAU, exportes, outil: (n) => FICHIER_OUTIL.test(String(n || '')),
     noter(nom, taille) { const x = { nom: String(nom || ''), taille: taille || 0, t: Date.now() }; exportes.push(x); try { g.dispatchEvent(new CustomEvent('voyages-export', { detail: x })); } catch (e) { /* */ } },
     /* à appeler depuis une page qui n'est plus isolée ou qui va se recharger : seuls les noms préfixés sont touchés */
     async jeter() {
@@ -56,11 +58,11 @@
   try { if (g.caches) { const o = g.caches.delete.bind(g.caches); g.caches.delete = (n) => o(nom(n)); const p = g.caches.open.bind(g.caches); g.caches.open = (n) => p(nom(n)); } } catch (e) { /* */ }
   /* aucun fichier écrit dans les dossiers de la personne */
   const pont = g.VoyagesAndroid;
-  if (pont) try { g.VoyagesAndroid = new Proxy({}, { get: (_, k) => (k === 'enregistrer' || k === 'partager' ? (b64, n) => { A.noter(n, Math.round(String(b64).length * 0.75)); return true; } : typeof pont[k] === 'function' ? pont[k].bind(pont) : pont[k]), has: (_, k) => k in pont }); } catch (e) { /* */ }
+  if (pont) try { g.VoyagesAndroid = new Proxy({}, { get: (_, k) => (k === 'enregistrer' || k === 'partager' ? (b64, n, ...r) => { if (A.outil(n)) return pont[k](b64, n, ...r); A.noter(n, Math.round(String(b64).length * 0.75)); return true; } : typeof pont[k] === 'function' ? pont[k].bind(pont) : pont[k]), has: (_, k) => k in pont }); } catch (e) { /* */ }
   if (g.HTMLAnchorElement) {
     const clic = g.HTMLAnchorElement.prototype.click;
-    g.HTMLAnchorElement.prototype.click = function () { if (this.hasAttribute('download')) { A.noter(this.download, 0); return; } return clic.apply(this, arguments); };
-    g.addEventListener('click', (e) => { const a = e.target && e.target.closest && e.target.closest('a[download]'); if (a) { e.preventDefault(); A.noter(a.download, 0); } }, true);
+    g.HTMLAnchorElement.prototype.click = function () { if (this.hasAttribute('download') && !A.outil(this.download)) { A.noter(this.download, 0); return; } return clic.apply(this, arguments); };
+    g.addEventListener('click', (e) => { const a = e.target && e.target.closest && e.target.closest('a[download]'); if (a && !A.outil(a.download)) { e.preventDefault(); A.noter(a.download, 0); } }, true);
   }
-  if (g.navigator && g.navigator.share) try { g.navigator.share = async (x) => { A.noter((x && x.files && x.files[0] && x.files[0].name) || 'partage', 0); }; } catch (e) { /* */ }
+  if (g.navigator && g.navigator.share) try { const s = g.navigator.share.bind(g.navigator); g.navigator.share = async (x) => { const n = (x && x.files && x.files[0] && x.files[0].name) || 'partage'; if (A.outil(n)) return s(x); A.noter(n, 0); }; } catch (e) { /* */ }
 })(typeof window !== 'undefined' ? window : globalThis);

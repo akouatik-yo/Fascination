@@ -40,11 +40,14 @@
   const panneau = () => [...d.querySelectorAll('.mn-feuille,.mn-bulle,[role=dialog],dialog[open]')].some((e) => e.getClientRects().length && e.textContent.trim().length + e.querySelectorAll('canvas,img,svg,input,button').length > 2);
   const ranger = () => { try { const n = N(); if (n && n.fermerFeuille) n.fermerFeuille(); if (typeof g.voyagesBack === 'function') g.voyagesBack(); } catch (e) { /* */ } };
 
+  /* Fracas et le Grenier : leurs menus sont là avant leur jeu ; un niveau demandé trop tôt bloque le démarrage */
+  const jeuPret = () => { if (g.FC && g.FC.jeu && g.FC.ouvrirNiveau) return !!g.FC.jeu.pret; const n = N(); if (n && n.module === 'grenier') return !!(g.GR && g.GR.page && g.GR.page.ouvert && g.GR.atelier && g.GR.defis); return true; };
   async function pret() {
     if (!await attendreQue(() => d.readyState === 'complete', 30000)) return 'la page ne finit pas de charger';
     const A = g.VOYAGES_ATTENTE; if (A) await attendreQue(() => A.pret, 90000); if (A && A.couvre && A.passer) try { await Promise.race([A.passer(), dodo(20000)]); } catch (e) { /* */ }
     if (!await attendreQue(() => N(), 30000)) return 'pas de menu commun dans la page';
     await attendreQue(() => !(g.VOYAGES_PREPARE && g.VOYAGES_PREPARE.fait < g.VOYAGES_PREPARE.total), 45000);
+    if (!await attendreQue(jeuPret, 80000)) return 'le jeu ne finit pas de démarrer';
     return '';
   }
   async function aller(id) {

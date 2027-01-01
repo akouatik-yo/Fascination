@@ -174,7 +174,7 @@ class Verriere(Hall):
             h = rg.uniform(.55, .95); x = XN + .1 - rg.uniform(0, .5)
             while x < XC + RA:
                 l = rg.uniform(.60, 1.30); j = lambda: rg.uniform(-.03, .03); g = .016; p = A((max(x, XN + .05) + g, y + g + j()), (x + l - g + j(), y + g + j()), (x + l - g + j(), y + h - g + j()), (max(x, XN + .05) + g, y + h - g + j())); o = p.mean(0); x += l
-                if x - XN < .3 or any(dans_bassin(e, .10) for e in p) or s.platebande(o) > .15 or pres_chemin(o, C) < .35: continue
+                if x - XN < .3 or any(dans_bassin(e, .10) for e in p) or s.platebande(o) > .15 or pres_chemin(o, C) < .35 or (o[0] > XC and np.hypot(o[0] - XC, o[1]) > 10.2): continue
                 n = unit(A(*rg.normal(0, .005, 2), 1)); dz = rg.normal(0, .002); f.dalle('dalle_v', Repere(A(0, 0, dz - .002 + n[:2] @ o), A(1, 0, -n[0]), A(0, 1, -n[1]), n), p, 0., -.03, .014)
             y += h
         # bassin : margelle, paroi, fond
@@ -207,7 +207,7 @@ class Verriere(Hall):
         L('bocaux', A(-8.52, -6.55, 2.68), 270, L=4.3, rangs=4, h=.36, lum=1.5); L('bocaux', A(-5.2, -1.34, 2.68), 0, L=4.6, rangs=4, h=.36, graine=3, lum=1.3); L('bocaux', A(-4.35, -1.34, 1.35), 0, L=1.5, rangs=2, h=.34, graine=8, lum=1.2, livres=.1)
         m('mandragore', (-2.62, -1.72, .93), 20, 1.0); m('livre-molecules', VO.vers_monde(-178, 82, 204), 250, .75)
         # blob, ferrofluide : le comptoir de faïence devant l'arche
-        L('comptoir', (.02, 1.05, 0), 262, longueur=2.7); L('blob_sous_cloche', (.05, .26, .935), 150, grand=.92, reve=s.reve); L('ferrofluide', (-.02, 1.66, .935), 200, grand=.82, reve=s.reve); m('lampe-etabli', (-.06, 2.26, .93), 280, .9)
+        L('comptoir', (.02, 1.05, 0), 262, longueur=2.7); L('blob_sous_cloche', (.05, .26, .935), 150, grand=.92, reve=s.reve); L('ferrofluide', (-.02, 1.66, .935), 200, grand=.82, reve=s.reve); m('f-boussole-muette', (-.10, 2.18, .935), 250, .8); m('serpentin', (.02, 1.02, .935), 262, .62)
         L('piste_des_maladroits', (1.55, -8.12, 0), 180, reve=s.reve); m('pots', (4.15, -8.5, 0), 200, 1.25)
         # lois : la sphère, l'onde de pendules derrière
         L('sphere_des_lois', (3.55, 5.55, .0), 0); L('onde_de_pendules', (2.55, 8.15, 4.05), -12)
@@ -248,6 +248,9 @@ class Verriere(Hall):
         # le coin du hamac
         L('hamac', None, a=(10.45, 2.55, 1.95), b=(13.75, 1.75, 2.0)); p('fauteuil', (10.75, 5.15, .03), 48, grand=1.1); p('gueridon', (9.85, 4.45, .03), 20, rayon=.42); m('tasse-envers', (9.72, 4.36, .76), 30, .8, pose=0.); p('livres', (10.05, 4.50, .77), 30, n=3, graine=9); m('lampe-serre', (9.78, 4.66, .77), 250, 1.05); p('tapis', (10.5, 4.4, .022), 20, forme='rond', largeur=2.9, tordu=False); m('lotus', (12.0, .9, .03), 0, 1.1)
         L('parapluie', (3.05, 2.55, 3.55), 20); s.f.tube('corde', A((3.05, 2.55, 3.60), (3.07, 2.56, 9.), (3.05, 2.5, 15.9)), .008, 6); m('tasse-envers', (3.17, 2.55, .0), 0, .01) if False else L('tasse', (3.17, 2.55, .0), 0)
+        # la guirlande de la passerelle, les pots, le désordre du jardinier
+        L('guirlande', None, P=s.bord + A(0, 0, -.16))
+        for q, x, y, r, mt, k, e, a in (('monstera', -1.25, .35, .24, 'porcelaine', dict(graine=1), .85, 0), ('fougere', -1.3, 1.55, .20, 'pot', dict(graine=2), .9, 50), ('touffe', -.95, 2.25, .16, 'pot', dict(graine=1), .9, 0), ('bananier', -1.15, 5.75, .30, 'pot', dict(graine=2), .8, 30), ('fougere', 2.15, -3.9, .22, 'pot', dict(graine=1), .95, 20), ('touffe', 2.55, -4.35, .17, 'porcelaine', dict(graine=2), 1., 0), ('monstera', 3.35, -6.35, .25, 'pot', dict(graine=2), .9, 100), ('fougere', 1.9, 1.2, .21, 'porcelaine', dict(graine=3), .9, 70), ('touffe', 6.7, 3.35, .18, 'pot', dict(graine=3), .95, 0), ('bananier', 8.2, 4.3, .30, 'porcelaine', dict(graine=3), .85, 160), ('fougere', 8.75, 3.35, .20, 'pot', dict(graine=1), .8, 10), ('fougere', 12.15, -.55, .22, 'pot', dict(graine=2), .9, 0), ('touffe', -1.1, -1.75, .17, 'pot', dict(graine=2), .9, 0), ('monstera', 11.55, 7.0, .24, 'pot', dict(graine=1), .8, 200), ('orchidee_lampion', 1.15, 4.35, .17, 'porcelaine', dict(graine=7, h=.95, mats=('tigre', 'rose')), 1., 0), ('orchidee_lampion', 7.45, 3.25, .17, 'pot', dict(graine=8, h=1.05, mats=('blanc', 'rose')), 1., 0)): L('en_pot', (x, y, .0), a, quoi=q, r=r, mat=mt, k=k, e=e)
         # lumières
         for x, y, h in ((1.35, -4.85, 3.3), (6.1, 2.75, 3.4), (10.45, 2.55, 3.2), (10.9, -7.0, 3.1), (-1.15, 4.45, 3.2)): L('reverbere', (x, y, 0), x * 40, h=h)
         for x, y, z, c, r in ((-5.95, -7.75, 4.55, 1.95, .30), (-5.15, -6.35, 4.55, 1.9, .30), (-4.1, -9.35, 3.9, 1.55, .24), (-3.4, -3.5, 4.6, 1.5, .26), (.55, -8.2, 5.5, 3.3, .28), (2.55, -8.2, 5.5, 3.25, .28)): L('suspension', (x, y, z), 0, chaine=c, r=r)
@@ -370,7 +373,7 @@ def vivants(s):
 def remonter(o):
     while o: yield o; o = o.parent
 # réglages (watts Blender)
-REG = dict(ciel=1500., aurore=1250., aurore_s=520., labo_ciel=150., reverbere=46., suspension=42., bougie=15., lit=26., repaire=14., eau=190., etuve=34., ecran=3., labo=70., dehors=1.)
+REG = dict(ciel=1250., aurore=560., aurore_s=620., labo_ciel=170., reverbere=120., suspension=120., guirlande=34., bougie=18., lit=40., repaire=8., eau=150., etuve=60., ecran=4., labo=210., horloge=90., palme=70., dehors=1.)
 def lumieres(h, reg=None):
     import bpy, verriere_outils as VO
     r = dict(REG, **(reg or {})); s = bpy.context.scene; vl = s.view_layers[0]; L = HL.lampe
@@ -381,10 +384,10 @@ def lumieres(h, reg=None):
         while racine.parent: racine = racine.parent
         b = racine.get('bibelot', '')
         if o.get('regle'): continue
-        o.data.energy = r['reverbere'] if b == 'reverbere' else r['suspension'] if b == 'suspension' else r['bougie'] if o.lightgroup != 'lampe' else min(o.data.energy, 12.); o.data.shadow_soft_size = max(.04, o.data.shadow_soft_size); o.data.color = (1., .50, .16) if o.lightgroup != 'lampe' else o.data.color; o.lightgroup = o.lightgroup or 'bougies'
+        o.data.energy = r['reverbere'] if b == 'reverbere' else r['suspension'] if b == 'suspension' else r['guirlande'] if b == 'guirlande' else r['bougie'] if o.lightgroup != 'lampe' else min(o.data.energy, 12.); o.data.shadow_soft_size = max(.04, o.data.shadow_soft_size); o.data.color = (1., .50, .16) if o.lightgroup != 'lampe' else o.data.color; o.lightgroup = o.lightgroup or 'bougies'
         if b in ('blob_sous_cloche',): o.lightgroup = 'lampe'
     # la nuit : le zénith bleu, l'aurore verte à l'est et au nord-est, un bleu froid au sud pour le laboratoire
-    L('nuit_zenith', 'AREA', (5., 0, 16.4), r['ciel'], (.14, .40, .95), 'nuit', (-.12, 0, -1), shape='DISK', size=9.); L('nuit_aurore', 'AREA', (13.6, 3.6, 9.2), r['aurore'], (.10, .80, .48), 'nuit', (-.86, -.25, -.48), shape='RECTANGLE', size=9., size_y=6.); L('nuit_sud', 'AREA', (8.0, -9.3, 9.6), r['aurore_s'], (.18, .42, 1.), 'nuit', (-.35, .75, -.55), shape='RECTANGLE', size=8., size_y=5.)
+    L('nuit_zenith', 'AREA', (5., 0, 16.4), r['ciel'], (.20, .36, 1.1), 'nuit', (-.12, 0, -1), shape='DISK', size=9.); L('nuit_aurore', 'AREA', (13.6, 3.6, 9.2), r['aurore'], (.12, .72, .55), 'nuit', (-.86, -.25, -.48), shape='RECTANGLE', size=9., size_y=6.); L('nuit_sud', 'AREA', (8.0, -9.3, 9.6), r['aurore_s'], (.18, .42, 1.), 'nuit', (-.35, .75, -.55), shape='RECTANGLE', size=8., size_y=5.)
     L('nuit_labo', 'AREA', (-5.3, -9.85, 3.55), r['labo_ciel'], (.16, .48, .95), 'nuit', (.05, .72, -.55), shape='RECTANGLE', size=5.4, size_y=2.2); L('nuit_labo2', 'AREA', (-5.3, -10.35, 1.75), r['labo_ciel'] * .5, (.14, .50, .85), 'nuit', (0, 1, -.1), shape='RECTANGLE', size=5.4, size_y=1.4)
     for f in h.feux:
         if f['type'] == 'lit': L('bougies_lit', 'AREA', f['p'], r['lit'], (1., .55, .2), 'bougies', f['n'] + A(0, 0, -.4), shape='DISK', size=.7)
@@ -392,11 +395,17 @@ def lumieres(h, reg=None):
     L('sable_eau', 'AREA', (7.2, -3.6, -.9), r['eau'], (.08, .80, .78), 'sable', (0, 0, 1), shape='DISK', size=4.4)
     E = VO.vers_monde(99, 110, -224); L('lampe_etuve', 'AREA', E + A(.30, 0, .1), r['etuve'], (1., .56, .18), 'lampe', (1, 0, -.1), shape='RECTANGLE', size=1.1, size_y=1.5); L('lampe_etuve_d', 'POINT', E + A(.05, 0, .25), r['etuve'] * .35, (1., .60, .22), 'lampe', shadow_soft_size=.2); L('lampe_ecran', 'POINT', VO.vers_monde(-196, 128, -170), r['ecran'], (.15, 1., .30), 'lampe', shadow_soft_size=.1)
     L('bougies_labo', 'POINT', (-5.4, -6.8, 4.3), r['labo'], (1., .56, .22), 'bougies', shadow_soft_size=.5); L('bougies_labo2', 'POINT', (-3.6, -3.3, 2.1), r['labo'] * .35, (1., .54, .20), 'bougies', shadow_soft_size=.3)
+    L('bougies_horloge', 'AREA', (1.3, 2.6, 7.2), r['horloge'], (1., .62, .28), 'bougies', (-2.6, 1.3, 1.9), shape='DISK', size=.6); L('bougies_pignon', 'AREA', (.6, .6, 3.6), r['horloge'] * .8, (1., .55, .2), 'bougies', (-1.9, .6, 2.6), shape='DISK', size=.5)
+    for x, y in ((6.6, 7.6), (4.6, -8.0), (11.6, -3.9), (1.6, 8.9), (9.0, -7.6), (12.2, 6.3)): L('bougies_palme', 'AREA', (x, y, .5), r['palme'], (1., .66, .26), 'bougies', (0, 0, 1), shape='DISK', size=.5)
+    for p, d, sx, sy, e, c, g in (((-.9, 1.1, 2.15), (.75, .45, -1.), .9, .30, 7., (1., .62, .28), 'bougies'), ((1.05, 1.0, 1.75), (-1., .6, -.65), .7, .5, 3.2, (.25, .6, 1.), 'nuit'), ((.15, 2.75, 1.55), (-.1, -1., -.45), .45, .12, 1.2, (1., .75, .45), 'bougies')): L(g + '_aimant', 'AREA', p, e, c, g, d, shape='RECTANGLE', size=sx, size_y=sy)
     monde(s, r['dehors'])
+    for o in s.objects:
+        if o.type == 'LIGHT': o.visible_transmission = False
+        if o.type == 'LIGHT' and o.name.startswith(('sable_eau', 'bougies_palme', 'bougies_horloge', 'bougies_pignon', 'nuit_sud', 'nuit_aurore')): o.visible_glossy = False
 def monde(s, force):
     """Le ciel peint (tour complet) : vu directement, dans les reflets et au travers des verres ; il n'éclaire pas, les lampes de nuit s'en chargent."""
     import bpy, matieres as MA, verriere_outils as VO
-    w = bpy.data.worlds.new('dehors'); s.world = w; w.use_nodes = True; t = w.node_tree; n = MA.N.__new__(MA.N); n.t = t; n.m = None; d = n('TexCoord', 0); X, Y, Z = (n('SeparateXYZ', i, Vector=d) for i in range(3)); u = n.math('FRACT', n.math('DIVIDE', n.math('ARCTAN2', X, Y), TAU)); v = n.math('ADD', .5, n.math('DIVIDE', n.math('ARCSINE', Z), PI)); im = bpy.data.images.load(VO.image('ciel.png'), check_existing=True); c = n('TexImage', _image=im, _extension='EXTEND', _interpolation='Linear', Vector=n('CombineXYZ', X=u, Y=v))
+    w = bpy.data.worlds.new('dehors'); s.world = w; w.use_nodes = True; t = w.node_tree; n = MA.N.__new__(MA.N); n.t = t; n.m = None; d = n('TexCoord', 0); X, Y, Z = (n('SeparateXYZ', i, Vector=d) for i in range(3)); u = n.math('FRACT', n.math('DIVIDE', n.math('ARCTAN2', X, Y), TAU)); v = n.math('ADD', .5, n.math('DIVIDE', n.math('ARCSINE', Z), PI)); im = bpy.data.images.load(VO.image('ciel.png'), check_existing=True); c = n('TexImage', _image=im, _extension='EXTEND', _interpolation='Linear', Vector=n('CombineXYZ', X=u, Y=v)); c = n.mele(1., c, (1.55, .80, 1.22), 'MULTIPLY')
     f = n.math('MAXIMUM', n.math('MAXIMUM', n('LightPath', 0), n.math('MULTIPLY', n('LightPath', 3), .8)), n('LightPath', 6)); f = n.math('ADD', n.math('MULTIPLY', f, force), .0); t.links.new(n('Background', Color=c, Strength=f), t.nodes['World Output'].inputs[0]); w.lightgroup = 'nuit'; w.cycles.sampling_method = 'NONE'
 
 def camera(vue, pano=True, fov=None, pos=None, az=None, el=None):

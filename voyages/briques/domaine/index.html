@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Le domaine : page d’essai</title>
+<!-- Page d'essai seule : index.html[?scenes=dossier/des/scenes/finies/]. Dans l'application, c'est la boutique qui porte le domaine (bt-domaine.js). -->
+<link rel="stylesheet" href="../manoir/manoir.css">
+<link rel="stylesheet" href="domaine.css">
+<link rel="stylesheet" href="../manette/manette.css">
+<style>html,body{margin:0;height:100%;overflow:hidden}</style>
+</head>
+<body>
+<div id="domaine"></div>
+<script src="../refuge/vendor/three.min.js"></script>
+<script src="dm-volumes.js"></script>
+<script src="dm-ile.js"></script>
+<script src="dm-pieces.js"></script>
+<script src="../manoir/mr-base.js"></script>
+<script src="../manoir/mr-tas.js"></script>
+<script src="../manoir/mr-laiton.js"></script>
+<script src="../manoir/mr-sablier.js"></script>
+<script src="../manoir/mr-couche.js"></script>
+<script src="../manoir/mr-decor.js"></script>
+<script src="../manoir/mr-vivant.js"></script>
+<script src="../manoir/mr-manoir.js"></script>
+<script src="../../manoir/plans.js"></script>
+<script src="dm-noyau.js"></script>
+<script src="dm-plan.js"></script>
+<script src="dm-architecte.js"></script>
+<script src="dm-accueil.js"></script>
+<script src="../manette/manette.js"></script>
+<script>
+(function () {
+  const accueil = () => DM.accueil.montrer({});
+  window.voyagesRetour = () => { if (DM.retour()) return true; if (!DM.accueil.visible()) { accueil(); return true; } return false; };
+  addEventListener('keydown', (e) => { if (e.key === 'Escape') window.voyagesRetour(); });
+  DM.sansMemoire = true;
+  DM.ouvrir(document.getElementById('domaine'), { lieu: 'jetee', surMenu: accueil }).then(accueil).then(() => { window.DM_PRET = true; });
+})();
+</script>
+</body>
+</html>

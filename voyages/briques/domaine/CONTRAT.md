@@ -15,6 +15,7 @@ Celui de `plans.js` : mètres, origine au centre du sablier, **x est, y SUD**, h
 | caves, porte aux sept clés | **−8** | |
 | salle du cube | **−24**, plafond à −3 | balcon à −8, de plain-pied avec la porte |
 | mer | **−30** côté ouest (falaises), 0 m d'eau au pied de la plage à l'est ; niveau de la mer à h = −30 : le terrain descend du manoir vers le lagon et la jetée | |
+La voûte du hall (24,2 m) traverse les combles comme un tambour octogonal de 10,2 m de rayon ; les combles en font le tour.
 Galeries du hall à 4,2 / 8,4 / 12,6 / 16,8 / 21. Aux galeries 1 et 2, deux portes étranges : à l'envers (est, 4,2 m) et triangulaire (sud-est, 8,4 m).
 
 ## 3. L'île (centres, en mètres)
@@ -43,7 +44,7 @@ DM.lieu('salon', {
   modules: [{ id: 'feu', pos: [x, y, h], taille: 1.6, az: 90 }],   // l'objet qui ouvre le module ; az : vers où il se montre
 });
 ```
-Identifiants des lieux : ceux de `lieux.json`. Autant de vues que `lieux.json` en annonce, au moins ; hall, salon et bibliothèque : reprendre les vues réelles (leurs scènes arrivent). Chaque passage a son RETOUR. Tous les lieux sont atteignables à pied depuis la jetée, sans passage secret. Les dix passages secrets de PLAN.md § 3 existent, en `secret: true`.
+Identifiants des lieux : ceux de `lieux.json`. Autant de vues que `lieux.json` en annonce, au moins ; hall, salon et bibliothèque : reprendre les vues réelles (leurs scènes arrivent). Chaque passage a son RETOUR. `emprise: [[contour, dessous, dessus]]` : volume occupé, pour le contrôle des chevauchements. Tous les lieux sont atteignables à pied depuis la jetée, sans passage secret. Les dix passages secrets de PLAN.md § 3 existent, en `secret: true`.
 Portes du hall (elles existent dans la scène finie, rien d'autre) : ronde NO → bibliothèque ; basse O → salon ; trop haute NE, coin est → salle à manger ; de travers NE → cuisine ; minuscule NE → caves ; fond du porche S → jardins ; à l'envers, galerie 1, E → chambre qui ment ; triangulaire, galerie 2, SE → tour de l'horloge. Depuis la galerie 3 (vues `volee`, `lustre`, `fenetre`) : couloir des chambres, salle de jeu, galerie des portraits. Depuis `oeil` : combles, observatoire.
 
 ## 6. Allure

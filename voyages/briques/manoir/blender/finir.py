@@ -1,4 +1,5 @@
 """Finition d'un rendu (EXR multicouche de rendre.py) : débruite chaque groupe de lampes, dose les groupes, ajoute la brume, met au ton.
+  finir.py --devant <base> <sortie.webp>      masque de ce qui passe devant le sablier
   finir.py <f.exr> <sortie.webp|png> [--parts=<f.webp>] [--nuit=1 --bougies=1 --sable=1 --lampe=1 --brume=1 --expo=0 --brut]
 Dépendances : numpy, Pillow, OpenEXR, oidn (1.4) ; hors de Blender."""
 import sys, math, numpy as np
@@ -61,7 +62,14 @@ def composer(f, r):
     g['nuit'] = g['nuit'] + a ** 1.4 * np.array([.0010, .0100, .0125]) * r['air']
     return g
 
+def devant(base, sortie):
+    """R : ce qui cache le sablier au repos ; V : pendant le retournement (voir rendre.py --devant)."""
+    import OpenEXR
+    def im(n): c = OpenEXR.File(f'{base}-{n}.exr', separate_channels=True).parts[0].channels; return np.asarray(c[[k for k in c if k.endswith('R')][0]].pixels, 'f4')
+    q = [np.where(b > 1e-3, 1 - a / np.maximum(b, 1e-3), 0) for a, b in ((im('r1'), im('r2')), (im('v1'), im('v2')))]; a = np.stack([*q, 0 * q[0]], -1); Image.fromarray((np.clip(a, 0, 1) * 255 + .5).astype('u1')).save(sortie, quality=95, method=6); print('devant', sortie, [round(float(x.mean()), 4) for x in q])
+
 def main():
+    if '--devant' in sys.argv: return devant(*[a for a in sys.argv[1:] if not a.startswith('--')])
     o = dict(DOSE); o.update({a[2:].split('=')[0]: (float(a.split('=')[1]) if '=' in a else 1.) for a in sys.argv[1:] if a.startswith('--') and not a.startswith('--parts')}); p = [a for a in sys.argv[1:] if not a.startswith('--')]
     g = composer(p[0], o); tot = sum(g.values()); im = agx(tot * 2. ** o['expo'], o['sat'], o['puiss']); I = Image.fromarray((im * 255 + np.random.default_rng(1).uniform(0, 1, im.shape)).clip(0, 255).astype('u1'))
     I.save(p[1], quality=92, method=6) if p[1].endswith('webp') else I.save(p[1])

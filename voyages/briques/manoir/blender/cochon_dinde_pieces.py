@@ -228,7 +228,8 @@ def paupiere(c, s, haut):
         phi = e + sg * .09 + (sg * fin - e - sg * .09) * u
         # un pli de peau court au milieu de la paupière du haut
         pli = .0009 * math.exp(-((u - .22) / .07) ** 2) if haut else .0006 * math.exp(-((u - .30) / .08) ** 2)
-        P.append((phi, np.full(NB, R + .0037 - .0006 * u + pli)))
+        # la paupière s'épaissit en s'éloignant du bord : elle entre dans la joue sans laisser de fossé
+        P.append((phi, np.full(NB, R + .0037 + (.0014 if haut else .0030) * lis(.05, .45, np.float64(u)) + pli)))
     M = repere_oeil(s)
     out = []
     for phi, r in P:
@@ -260,7 +261,7 @@ def cils(c, s):
             t = np.linspace(0, 1, 7)[:, None]
             haut3 = A(0, 0, 1) * sg
             q = base * (C.R_OEIL + .0016) + l * (t * (base * .85 + lat * .55) + haut3 * (-.16 * t + .82 * t ** 2.1) + lat * .25 * t * t)
-            P, Q = tube(C.de_tete((q @ M.T + C.OEIL * A(s, 1, 1)).astype(F)), .00062 * (1 - t[:, 0] * .93), 4)
+            P, Q = tube(C.de_tete((q @ M.T + C.OEIL * A(s, 1, 1)).astype(F)), .00062 * (1 - t[:, 0] * .93) * (1.35 if haut else 1), 4)
             L.append((P, Q))
     P, Q = assembler(L)
     return deformer(P, c, rigide=True), Q
@@ -354,9 +355,9 @@ def _champ_grappe(c, r, k=.0016):
 
 # barbillons (repère monde, au repos) : (ligne, rayons, grosseur des grains)
 BARBILLONS = [
-    ([(.003, -.356, .574), (.002, -.384, .510), (.004, -.394, .450), (.008, -.392, .385), (.010, -.386, .362)], (.011, .0115, .0140, .0240, .0170), .0080),
-    ([(.022, -.350, .574), (.031, -.376, .505), (.037, -.380, .460), (.040, -.374, .425)], (.009, .0110, .0180, .0150), .0072),
-    ([(-.020, -.350, .574), (-.026, -.380, .500), (-.032, -.386, .440), (-.034, -.380, .402)], (.010, .0115, .0155, .0205), .0076),
+    ([(.003, -.356, .574), (.002, -.384, .510), (.004, -.394, .450), (.008, -.392, .385), (.010, -.386, .362)], (.006, .0105, .0140, .0240, .0170), .0078),
+    ([(.022, -.350, .574), (.031, -.376, .505), (.037, -.380, .460), (.040, -.374, .425)], (.005, .0100, .0180, .0150), .0068),
+    ([(-.020, -.350, .574), (-.026, -.380, .500), (-.032, -.386, .440), (-.034, -.380, .402)], (.005, .0105, .0155, .0205), .0072),
     ([(.046, -.296, .622), (.060, -.330, .562), (.062, -.339, .530), (.066, -.336, .490), (.066, -.328, .468)], (.009, .0120, .0165, .0120), .0070),
     ([(-.044, -.296, .622), (-.057, -.332, .562), (-.060, -.342, .530), (-.061, -.342, .486)], (.009, .0130, .0160), .0070),
     ([(.014, -.350, .535), (.018, -.358, .470), (.014, -.352, .415)], (.012, .0140, .0110), .0066),
@@ -367,7 +368,7 @@ BARBILLONS = [
 ]
 GLAND = [  # l'appendice du front (repère tête) : il monte, puis retombe avec panache
     ([(0, -.118, .066), (0, -.100, .088), (.001, -.085, .112), (.003, -.085, .136), (.008, -.103, .150), (.014, -.123, .143), (.017, -.134, .124), (.018, -.136, .108)],
-     (.0060, .0120, .0140, .0125, .0110, .0100, .0098, .0075), .0056),
+     (.0050, .0115, .0145, .0125, .0108, .0098, .0098, .0070), .0044),
     ([(.006, -.100, .078), (.012, -.088, .094)], (.008, .006), .0050),
     ([(-.006, -.100, .078), (-.013, -.086, .096)], (.008, .006), .0050)]
 
@@ -377,6 +378,18 @@ def grappes(fin=.0016):
     R = {}
     for nom, br, gr in (('barbillons', BARBILLONS, 3), ('gland', GLAND, 7)):
         c, r, t, n = _grappe(br, gr)
+        if nom == 'barbillons':                       # semis de grains sur la gorge : la peau devient caroncule
+            g = np.random.default_rng(11)
+            k = 150
+            p = np.stack([g.normal(0, .046, k), g.normal(-.335, .030, k), g.normal(.545, .030, k)], -1).astype(F)
+            p = C.coller(C.champ, C.coller(C.champ, p, 6), 6)
+            loin = np.linalg.norm((p - A(0, -.345, .548)) / A(.095, .07, .065), axis=1)
+            ok = (loin < 1) & (np.abs(C.champ(p)) < .001) & (C.vers_tete(p)[:, 2] < -.060)
+            p, loin = p[ok], loin[ok]
+            c = np.concatenate([c, p])
+            r = np.concatenate([r, (.0062 - .0038 * loin) * g.uniform(.7, 1.2, len(p)).astype(F)])
+            t = np.concatenate([t, np.zeros(len(p), F)])
+            n = np.concatenate([n, np.full(len(p), len(br))])
         if nom == 'gland':
             c = C.de_tete(c)
             r = r * C.ET
@@ -384,7 +397,7 @@ def grappes(fin=.0016):
         lo, hi = c.min(0) - r.max() - .004, c.max(0) + r.max() + .004
         P, Q = C.mailler(f, *[np.arange(lo[i], hi[i], fin, F) for i in range(3)], recolle=2)
         tt, te = np.empty(len(P), F), np.empty(len(P), F)
-        bleu = A(.10, .55, .12, 1.0, .85, .95, .80, 1.0, 1.0) if nom == 'barbillons' else A(.10, .5, .5)
+        bleu = A(.10, .55, .12, 1.0, .85, .95, .80, 1.0, 1.0, .45) if nom == 'barbillons' else A(.10, .5, .5)
         g = np.random.default_rng(2)
         gr_ = g.uniform(-.28, .28, len(c)).astype(F)
         for i in range(0, len(P), 3000):

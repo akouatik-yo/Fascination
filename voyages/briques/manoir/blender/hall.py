@@ -157,12 +157,24 @@ class Hall:
     # ------------------------------------------------------------ bois
     PROF = A((0, .026), (.045, .040), (.06, .040), (.075, .026), (.11, .035), (.14, .023), (.24, .036), (.36, .046), (.46, .038), (.60, .021), (.70, .018), (.74, .031), (.77, .019), (.83, .032), (.90, .040), (.93, .025), (1, .030))
     def barreaux(s, P, h=.86, seg=10):
-        if s.lod:
-            P = np.asarray(P, float); d = A((-.032, -.032), (.032, -.032), (.032, .032), (-.032, .032)); V = np.vstack([np.c_[d, np.zeros(4)], np.c_[d, np.full(4, h)]]); j = np.arange(4); j2 = (j + 1) % 4
-            s.f.ajoute('bois', (P[:, None] + V[None]).reshape(-1, 3), (np.c_[j, j2, 4 + j2, 4 + j][None] + (np.arange(len(P)) * 8)[:, None, None]).reshape(-1, 4)); return
+        if s.lod: seg = 5
         p = s.PROF if seg > 7 else s.PROF[[0, 1, 3, 5, 7, 9, 11, 13, 16]]
         V, Q, loc = s.f._tourne(np.c_[p[:, 1], p[:, 0] * h], seg); s.f.semis('bois_clair', V, Q, loc, P)
     MAIN = A((-.055, -.035), (-.04, -.05), (.04, -.05), (.055, -.035), (.05, -.012), (.072, .004), (.07, .03), (.045, .052), (0, .060), (-.045, .052), (-.07, .03), (-.072, .004), (-.05, -.012))
+    def parapet(s, P, R, h=1.02):
+        """Garde-corps plein, à panneaux sculptés : là où des barreaux passeraient trop près de l'œil (vue `galerie`)."""
+        f = s.f; up = A(0, 0, 1); m = s.MAIN if not s.lod else A((-.06, -.05), (.06, -.05), (.06, .05), (-.06, .05)); f.balaye('bois_clair', P + up * h, m * 1.2, ch=0); L = np.linalg.norm(P[-1] - P[0]); n = max(1, int(round(L / .66)))
+        for i in range(n):
+            o = P[0] + (P[-1] - P[0]) * (i + .5) / n; w = L / n / 2; T = Repere(o, R.ex, up, R.n); q = lambda a, b, c, d: A((a, b), (c, b), (c, d), (a, d)); f.dalle('planche', T, q(-w, .03, w, h - .03), -.022, .022, .004)
+            if s.lod: continue
+            for z in (.09, h - .1): f.poutre('bois_clair', T(-w, z), T(w, z), .10, .11, ch=.016)
+            f.poutre('bois_clair', T(-w, .05), T(-w, h - .05), .10, .085, R.ex, .016); z = h / 2 - .01
+            for d in (-1, 1):
+                v = lambda a: d * a; b = w - .05; f.dalle('bois', T, q(-b + .035, .18, b - .035, h - .19), v(.045), v(.01), .022); f.dalle('bois_clair', T, A((0, z - .25), (b * .68, z), (0, z + .25), (-b * .68, z)), v(.066), v(.03), .02); f.dalle('bois', T, A((0, z - .15), (b * .40, z), (0, z + .15), (-b * .40, z)), v(.078), v(.05), .014)
+                f.boule('laiton', T(0, z, v(.082)), .026, 12)
+                for sx in (-1, 1):
+                    for sz in (-1, 1): f.boule('bois_clair', T(sx * b * .68, z + sz * .24, v(.047)), .024, 10)
+        f.poutre('bois_clair', P[-1] + up * .05, P[-1] + up * (h - .05), .10, .085, R.ex, .016)
     def garde(s, P, h=1.02, pas=.215, seg=10, bas=.07, ech=1.2):
         """Garde-corps le long du chemin P (au niveau des pieds)."""
         P = np.asarray(P, float); f = s.f; up = A(0, 0, 1); m = s.MAIN if not s.lod else A((-.06, -.05), (.06, -.05), (.06, .05), (-.06, .05))
@@ -219,7 +231,7 @@ class Hall:
                 # garde-corps, interrompu où une volée arrive
                 bouts = [a, b]; morceaux = [(a, b)]
                 for c0, c1 in s.PASSE.get((n, k), []): morceaux = [(x, y) for p, q in morceaux for x, y in ((p, min(q, c0)), (max(p, c1), q)) if y - x > .04]; bouts += [c0, c1]
-                for c0, c1 in morceaux: s.garde(P(np.linspace(c0, c1, 13 if courbe else 7)) + dehors * .05, seg=6 if loin else 10, pas=.26 if loin else .215)
+                for c0, c1 in morceaux: s.parapet(P(np.linspace(c0, c1, 9)) + dehors * .05, Rb) if (n, k) == (2, 6) else s.garde(P(np.linspace(c0, c1, 13 if courbe else 7)) + dehors * .05, seg=6 if loin else 10, pas=.26 if loin else .215)
                 for x in [*bouts, *((-1 / 3, 1 / 3) if k != 6 else (-.52, .88))]:   # à l'ouest, rien devant la vue `galerie`
                     if a - .01 <= x <= b + .01 and abs(x) != 1 and not any(c0 < x < c1 for c0, c1 in s.PASSE.get((n, k), [])): s.pilastre(P(x) + dehors * .05, l=.15)
                 for x, bout in ((a, a > -1), (b, b < 1)):

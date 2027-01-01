@@ -144,8 +144,8 @@ def flocon():
     z = _socle(R, r * 1.15, 0.04, 'noyer')
     tour(R, orpoli(), [(r * 1.08, 0), (r * 1.10, 0.014), (r * 1.02, 0.030), (0.001, 0.030)], 72, (0, 0, z))
     z += 0.030
-    glace = mat('glace', (0.55, 0.78, 1.0), 0.04, 0.0, 1.6, (0.28, 0.55, 1.0), Transmission_Weight=0.6, IOR=1.31)
-    coeur = lueur('coeur_glace', (0.75, 0.90, 1.0), 6.0)
+    glace = mat('glace', (0.55, 0.78, 1.0), 0.04, 0.0, 0.55, (0.16, 0.42, 1.0), Transmission_Weight=0.5, IOR=1.31)
+    coeur = lueur('coeur_glace', (0.70, 0.88, 1.0), 3.0)
     cz = z + 0.20
     fl = O._racine('flocon')
     fl.parent = R
@@ -383,7 +383,7 @@ def magicien_action(R, n):
         a = -S.courbe(t, [(0.0, -0.9), (0.12, -0.9), (0.28, 0.40), (0.76, 0.40), (0.92, -0.9)])
         bd.rotation_euler.y = a
         main = Vector((0.043, 0, z + 0.115 + 0.116)) + Euler((0, a, 0)).to_matrix() @ Vector((0.094, -0.009, 0.001))
-        sur = Vector((0.0, -0.002, z + 0.115 + 0.201))
+        sur = Vector((0.0, 0.004, z + 0.115 + 0.211))
         u = S.lisse(0.14, 0.30, t) - S.lisse(0.76, 0.92, t)
         p = sur.lerp(main + Vector((0.004, -0.008, -0.006)), u)
         p.z += 0.05 * math.sin(math.pi * u)
@@ -721,8 +721,8 @@ def poisson_horloge_action(R, n):
 
 def lampe_huile(var='palier'):
     R = O._racine('lampe-huile')
-    ambre = mat('verre_' + var, {'palier': (1.0, 0.62, 0.22), 'meteo': (0.55, 0.80, 1.0), 'etabli': (1.0, 0.72, 0.42), 'console': (0.45, 1.0, 0.75)}[var],
-                0.03, 0.0, Transmission_Weight=1.0, IOR=1.06)
+    ambre = O.M.verre('verre_lampe_' + var, {'palier': (1.0, 0.78, 0.45), 'meteo': (0.66, 0.84, 1.0), 'etabli': (1.0, 0.86, 0.62),
+                                            'console': (0.62, 1.0, 0.82)}[var])
     email_c = email('lampe_' + var, {'palier': (0.16, 0.006, 0.02), 'meteo': (0.01, 0.06, 0.22), 'etabli': (0.05, 0.10, 0.03), 'console': (0.005, 0.14, 0.13)}[var])
     z = _socle(R, 0.10, 0.032, 'noyer')
     tour(R, email_c, [(0.060, 0), (0.084, 0.022), (0.090, 0.050), (0.070, 0.082), (0.036, 0.100), (0.030, 0.112)], 72, (0, 0, z))
@@ -748,8 +748,8 @@ def lampe_huile(var='palier'):
     flamme.parent = R
     flamme.location = (0, 0, zf)
     m_out = mat('flamme_ext_' + var, (0, 0, 0), 0.5, 0.0, 5.0, coul[0], Alpha=0.6)
-    tour(flamme, m_out, [(0.001, 0), (0.014, 0.008), (0.018, 0.022), (0.013, 0.043), (0.006, 0.063), (0.0004, 0.082)], 32, angle=80)
-    tour(flamme, lueur('flamme_int_' + var, coul[1], 14.0), [(0.001, 0.004), (0.007, 0.012), (0.008, 0.022), (0.004, 0.036), (0.0004, 0.048)], 24, (0, -0.014, 0), angle=80)
+    tour(flamme, m_out, [(0.001, 0), (0.019, 0.010), (0.024, 0.029), (0.017, 0.056), (0.008, 0.082), (0.0004, 0.106)], 32, angle=80)
+    tour(flamme, lueur('flamme_int_' + var, coul[1], 14.0), [(0.001, 0.004), (0.009, 0.015), (0.011, 0.029), (0.005, 0.047), (0.0004, 0.064)], 24, (0, -0.019, 0), angle=80)
     L = bpy.data.lights.new('flamme', 'POINT')
     L.energy, L.color, L.shadow_soft_size = 2.2, coul[0], 0.018
     lo = bpy.data.objects.new('flamme', L)
@@ -803,7 +803,7 @@ def lampe_action(R, n):
         # la mèche baisse (la molette tourne), la lampe manque de s'éteindre, puis reprend d'un coup
         k = S.courbe(t, [(0.18, 1.0), (0.38, 0.30), (0.46, 0.26), (0.52, 1.55), (0.62, 1.0)])
         molette.rotation_euler.y = -2.5 * S.courbe(t, [(0.15, 0), (0.40, 1), (0.48, 1), (0.56, 0)])
-        flamme.scale = (0.8 + 0.2 * k, 0.8 + 0.2 * k, k * (1 + v))
+        flamme.scale = (0.5 + 0.5 * k, 0.5 + 0.5 * k, k * (1 + v))
         flamme.rotation_euler = (0, 0.12 * math.sin(TAU * 3 * t) + v * 0.6, 0)
         L.energy = 2.2 * k * (1 + v)
         u = (t - 0.52) / 0.44
@@ -811,8 +811,8 @@ def lampe_action(R, n):
             for i, o in enumerate(extra):
                 w = (t - 0.52 - i * 0.10) / 0.28
                 montrer(o, 0 < w < 1)
-                o.location = (0.025 * math.sin(3 * w + i), 0, zs + 0.13 * max(0, w))
-                s = (0.45 + 0.9 * max(0, w)) * (1 - S.lisse(0.8, 1.0, w)) + 0.01
+                o.location = (0.035 * math.sin(3 * w + i), 0, zs + 0.075 * max(0, w))
+                s = (0.7 + 1.0 * max(0, w)) * (1 - S.lisse(0.8, 1.0, w)) + 0.01
                 o.scale = (s, s, s)
                 if i < 2:
                     o.rotation_euler = (0.35 + 0.2 * math.sin(6 * w), 0.25 * math.sin(4 * w), 0)

@@ -729,7 +729,7 @@ _m_('gargouille-baille', gargouille_baille, gargouille_baille_action, 'La gargou
 _m_('gargouille-innocente', gargouille_innocente, gargouille_innocente_action, "Elle n'a rien fait. Rien du tout.",
     'petit air sifflé', "croches d'or", 'en haut du grand escalier', az=-8, el=8, pose=0.62)
 _m_('armure-dort', armure, armure_action, "L'armure dort debout.", 'ronflement de ferraille, puis clac', 'bulle de sommeil',
-    'vestibule', az=-42, el=8, pose=0.58)
+    'vestibule', az=-26, el=8, pose=0.58)
 _m_('porte-manteau', porte_manteau, porte_manteau_action, 'Le porte-manteau salue.', 'craquement de bois poli', '',
     "à côté de la porte d'entrée", az=4, el=8, pose=0.52)
 _m_('horloge-penchee', horloge_penchee, horloge_penchee_action, "L'horloge penche. Le temps aussi.", 'tic… tac… boïng',

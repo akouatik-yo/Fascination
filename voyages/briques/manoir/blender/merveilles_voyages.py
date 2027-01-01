@@ -326,14 +326,14 @@ def respire():
 
 def _souffle(u):
     # deux respirations ; à la seconde, un grand soupir
-    return 1.1 * _cloche(u, 0.02, 0.42) + 1.7 * _cloche(u, 0.48, 0.96)
+    return 0.8 * _cloche(u, 0.02, 0.42) + 1.2 * _cloche(u, 0.48, 0.96)
 
 
 def respire_action(R, n):
     d = _D[R.name]
     _anim(d['P'], n, lambda u: Euler((-0.22 * _souffle(u), 0, 0)), 'rotation_euler')
     _anim(d['dessus'], n, lambda u: Vector((0, 0, 0.115 + 0.012 * _souffle(u))))
-    _deforme(d['corps'], n, lambda p, u: (p.x, p.y, p.z * (1 + (0.12 + 0.75 * (-p.y / 0.37)) * _souffle(u))))
+    _deforme(d['corps'], n, lambda p, u: (p.x, p.y, p.z * (1 + (0.16 + 0.80 * (-p.y / 0.37)) * _souffle(u))))
     _deforme(d['couv'], n, lambda p, u: (p.x, p.y, p.z + max(0, p.z - 0.027) * 1.1 * _souffle(u)))
     _anim(d['orn'], n, lambda u: Vector((1, 1, 1 + 0.9 * _souffle(u))), 'scale')
     _anim(d['orn'], n, lambda u: Vector((0, 0, -0.0272 * 0.9 * _souffle(u))))

@@ -12,7 +12,7 @@ import objets as O
 
 TAU = math.tau
 V = Vector
-IMAGES = '/tmp/claude-0/s/515063359715/scratchpad/manoir/D/images'
+IMAGES = os.environ.get('MERVEILLES_IMAGES', '')     # dossier des images générées (hors dépôt)
 TEXTURES = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'merveilles', '_textures')
 
 

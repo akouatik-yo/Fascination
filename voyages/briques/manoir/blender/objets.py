@@ -563,7 +563,7 @@ def lampe(graine=4, energie=14.0):
     z0, z1 = 0.405, 0.665
     nplis, seg, nn = 30, 240, 18
     v, f, col = [], [], []
-    bas = Vector((1.0, 0.33, 0.016))
+    bas = Vector((1.0, 0.235, 0.006))
     haut = Vector((0.36, 0.075, 0.004))
     for j in range(nn + 1):
         u = j / nn
@@ -578,7 +578,7 @@ def lampe(graine=4, energie=14.0):
             chaud = math.exp(-((u - 0.28) / 0.38) ** 2)
             c = haut.lerp(bas, chaud) * (0.50 + 0.50 * pli ** 0.6) * (0.9 + 0.35 * noise.noise(Vector(v[-1]) * 25))
             foyer = math.exp(-((u - 0.30) / 0.24) ** 2)
-            c = c * (0.70 + 0.65 * foyer) + Vector((0.0, 0.07, 0.008)) * foyer
+            c = c * (0.70 + 0.65 * foyer) + Vector((0.0, 0.025, 0.0)) * foyer
             if i % (seg // 8) < 3 or u > 0.93 or u < 0.06:
                 c = c * 0.28
             col.append(c)

@@ -230,8 +230,8 @@ def abatjour():
     lw = _n(nt, 'ShaderNodeLayerWeight')
     lw.inputs['Blend'].default_value = 0.5
     face = _n(nt, 'ShaderNodeMapRange')
-    face.inputs['To Min'].default_value = 0.80
-    face.inputs['To Max'].default_value = 0.30
+    face.inputs['To Min'].default_value = 1.75
+    face.inputs['To Max'].default_value = 0.55
     nt.links.new(lw.outputs['Facing'], face.inputs['Value'])
     trame = _n(nt, 'ShaderNodeMapRange')
     trame.inputs['From Min'].default_value = 0.3

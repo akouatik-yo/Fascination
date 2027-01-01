@@ -64,7 +64,29 @@ def graines(s, sc, vue, l, n, e):
         s.cycles.seed = g * 7919 + 1; passes(s, f'{d}/encours-{os.getpid()}.exr'); dit('passe', g, 'de', n); c0 = time.process_time(); bpy.ops.render.render(write_still=True); os.replace(f'{d}/encours-{os.getpid()}.exr', f); dit('écrit', f, 'processeur', round(time.process_time() - c0), 's'); return
     dit('complet')
 
-if pos[:1] == ['hall'] and len(pos) > 1:       # une passe par appel ; A/serie.sh enchaîne puis finit
+def devant(s, sc, vue, l):
+    """Ce qui passe devant le sablier : couverture pure (émissions), trois paires d'images ; finir.py --devant les divise. Demande de l'atelier J."""
+    d = f'{T}/exr'; h = round(l * 2294 / 4096); cycles(s, l, h, int(opt.get('e', 16))); s.cycles.use_adaptive_sampling = False; s.cycles.max_bounces = 0; hall.camera(vue, True); P = math.pi
+    import matieres as m; noir = m.lueur('noir', (0, 0, 0), 0.); blanc = m.lueur('blanc', (1, 1, 1), 1.); n = m.N('clair_'); n.t.links.new(n('BsdfTransparent'), n.sortie.inputs[0]); decor = []
+    for o in list(s.objects):
+        if o.type == 'LIGHT': bpy.data.objects.remove(o)
+        elif o.type == 'MESH':
+            if o.name.startswith('sablier-') or o.get('mat') == 'faisceau': o.hide_render = True; continue
+            decor.append(o)
+    for me in {o.data for o in decor}:
+        for i, x in enumerate(me.materials): me.materials[i] = n.m if x and x.name.startswith('verre') else noir
+    s.world = None
+    bpy.ops.mesh.primitive_cylinder_add(vertices=192, radius=3.7, depth=13.65, location=(0, 0, 6.875)); A_ = bpy.context.object
+    bpy.ops.mesh.primitive_cylinder_add(vertices=192, radius=7.1, depth=6.9, location=(0, 0, 6.8), rotation=(0, P / 2, P / 6)); B_ = bpy.context.object
+    for o in (A_, B_): o.data.materials.append(blanc); o.visible_shadow = False
+    i = s.render.image_settings; i.file_format = 'OPEN_EXR'; i.color_depth = '16'; i.exr_codec = 'ZIP'
+    for nom, b, dec in (('r1', 0, 1), ('r2', 0, 0), ('v1', 1, 1), ('v2', 1, 0)):
+        B_.hide_render = not b
+        for o in decor: o.hide_render = not dec
+        s.render.filepath = f'{d}/devant-{sc}-{vue}-{l}-{nom}.exr'; bpy.ops.render.render(write_still=True); dit('devant', vue, nom)
+
+if pos[:1] == ['hall'] and len(pos) > 1 and 'devant' in opt: devant(scene(), 'hall', pos[1], int(opt.get('l', 4096)))
+elif pos[:1] == ['hall'] and len(pos) > 1:       # une passe par appel ; A/serie.sh enchaîne puis finit
     b = 'brouillon' in opt; graines(scene(rebatir='rebatir' in opt), 'hall', pos[1], int(opt.get('l', 2048 if b else 4096)), int(opt.get('n', 3 if b else 8)), int(opt.get('e', 12 if b else 16)))
 
 def app(p): return [round(float(p[0]), 3), round(float(p[2]), 3), round(-float(p[1]), 3)]
@@ -85,7 +107,7 @@ if 'geometrie' in opt:
     V = [np.array(v['pos']) for v in hall.VUES.values()]; taille = {}
     for o in obj:                # poids d'un objet : sa taille apparente, vue de la plus proche des vues
         c = np.array([o.matrix_world @ Vector(b) for b in o.bound_box]); m = c.mean(0); taille[o] = np.linalg.norm(np.ptp(c, axis=0)) / max(.5, min(np.linalg.norm(m - v) for v in V))
-    gros = [o for o in obj if taille[o] > .022 and not o.name.startswith(('chaine', 'meche', 'bouton', 'rosace', 'volute'))]; reste = 146000 - na; dit('architecture', na, 'objets', len(gros), 'sur', len(obj), 'triangles', sum(tri(o.data) for o in gros))
+    gros = [o for o in obj if taille[o] > .008 and not o.name.startswith(('meche', 'rosace'))]; reste = int(opt.get('tri', 400000)) - na; dit('architecture', na, 'objets', len(gros), 'sur', len(obj), 'triangles', sum(tri(o.data) for o in gros))
     k = 2e4
     for _ in range(40): k *= min(1.5, max(.5, reste / sum(min(tri(o.data), max(12, k * taille[o])) for o in gros)))
     for o in arch: prendre(o, 1)

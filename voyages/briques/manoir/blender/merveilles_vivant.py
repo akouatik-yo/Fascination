@@ -403,30 +403,37 @@ def bulle_nette(nom='bulle_nette', couleur=(0.65, 1.0, 0.95), force=1.1, puiss=3
 # ================================================================ 1. tentacule
 
 def _tentacule_geo(u, z0=0.035):
-    deroule = bosse(0.06, 0.36, 0.80, 0.97, u)
-    salut = bosse(0.36, 0.44, 0.70, 0.80, u)
-    fond_ = [V3((0.035, 0.035, z0)), V3((-0.050, 0.030, z0 + 0.004)), V3((-0.068, -0.018, z0 + 0.040)),
-             V3((-0.028, -0.040, z0 + 0.088)), V3((0.030, -0.016, z0 + 0.112)), V3((0.036, 0.004, z0 + 0.165)),
-             V3((0.018, 0.0, z0 + 0.212))]
+    deroule = bosse(0.08, 0.34, 0.80, 0.98, u)
+    salut = bosse(0.34, 0.42, 0.72, 0.82, u)
+    fond_ = [V3((0.040, 0.038, z0)), V3((-0.052, 0.034, z0 + 0.004)), V3((-0.072, -0.018, z0 + 0.034)),
+             V3((-0.030, -0.046, z0 + 0.070)), V3((0.034, -0.024, z0 + 0.088)), V3((0.040, 0.012, z0 + 0.130)),
+             V3((0.012, 0.0, z0 + 0.185 + 0.035 * deroule))]
     pts = O._catmull(fond_, 34)
-    L, N = 0.31, 46
-    ds = L / (N - 1) * (0.52 + 0.62 * deroule)
+    L, N = 0.37, 50
+    ds = L / (N - 1) * (0.40 + 0.66 * deroule)
     p = pts[-1].copy()
     d0 = (pts[-1] - pts[-2]).normalized()
     a0 = math.atan2(d0.x, d0.z)
     for i in range(1, N):
         s = i / (N - 1)
-        roule = a0 + 0.5 * s + 10.0 * s ** 1.5
-        droit = a0 * (1 - s) + 1.55 * math.sin(PI * s * 0.85) * s + 5.8 * s ** 4.5
-        phi = roule + (droit - roule) * deroule
-        phi += salut * 1.15 * math.sin(TAU * (u - 0.36) / 0.12) * doux(0.25, 0.8, s)
+        roule = a0 + 2.2 * s + 13.0 * s ** 1.4           # lové dans le bocal
+        droit = a0 * (1 - s) + 0.55 * math.sin(PI * s * 0.9) + 5.4 * s ** 5
+        phi = roule + (droit - roule) * deroule ** 0.8
+        coucou = math.sin(TAU * (u - 0.34) / 0.16)
+        phi += salut * 1.25 * coucou * doux(0.10, 0.75, s) + salut * 0.5 * math.sin(TAU * (u - 0.34) / 0.16 - 1.2) * s * s * 2
         phi += 0.08 * math.sin(TAU * (u * 2 - s * 1.5)) * s
-        p += V3((math.sin(phi), -0.25 * math.sin(PI * s), math.cos(phi))).normalized() * ds
+        p += V3((math.sin(phi), -0.22 * math.sin(PI * s) * (1 - deroule * 0.6), math.cos(phi))).normalized() * ds
+        if p.z < 0.28:                                     # dans le bocal : on ne traverse pas le verre
+            r = math.hypot(p.x, p.y)
+            if r > 0.084:
+                p.x *= 0.084 / r
+                p.y *= 0.084 / r
+            p.z = max(p.z, z0 + 0.01)
         pts.append(p.copy())
     N = len(pts)
     ts = [(pts[min(i + 1, N - 1)] - pts[max(i - 1, 0)]).normalized() for i in range(N)]
     ds = 0.0078
-    ray = [0.040 * (1 - s) ** 0.85 + 0.0042 for s in (i / (N - 1) for i in range(N))]
+    ray = [0.041 * (1 - s) ** 0.80 + 0.0045 for s in (i / (N - 1) for i in range(N))]
     v, f, col = [], [], []
     cotes = 16
     devant = V3((0, -1, 0))
@@ -478,16 +485,22 @@ info('tentacule', 'Le tentacule se déroule et te fait coucou.', 'bocaux', 'glou
 def tentacule(graine=1):
     R = O._racine('tentacule')
     z = socle(R, 0.15, 0.035)
-    V = verre()
+    V = lisere(verre(), 0.5)
     paroi(R, V, [(0.100, z), (0.122, z + 0.012), (0.128, z + 0.05), (0.128, z + 0.17), (0.118, z + 0.20),
                  (0.098, z + 0.218), (0.098, z + 0.245), (0.106, z + 0.252)], 0.005)
     for h, e in ((0.226, 0.012), (0.244, 0.005)):
         O._anneau(R, laiton(), 0.102, e, 0.006, (0, 0, z + h))
-    eau = verre('eau_tentacule', (0.55, 0.93, 0.88), 1.08, 0.02)
-    O._tour(R, eau, [(0.001, z + 0.006), (0.100, z + 0.008), (0.1215, z + 0.03), (0.1215, z + 0.145),
-                     (0.118, z + 0.149), (0.001, z + 0.147)], 48, nom='eau', fond=False)
+    eau = verre('eau_tentacule', (0.48, 0.90, 0.84), 1.08, 0.02)
+    b_ = eau.node_tree.nodes['Principled BSDF']
+    b_.inputs['Emission Color'].default_value = (0.02, 0.30, 0.24, 1)
+    b_.inputs['Emission Strength'].default_value = 0.10
+    O._tour(R, eau, [(0.001, z + 0.006), (0.100, z + 0.008), (0.1215, z + 0.03), (0.1215, z + 0.142),
+                     (0.117, z + 0.138), (0.001, z + 0.137)], 48, nom='eau', fond=False)
+    O._anneau(R, lumiere('menisque', (0.25, 0.85, 0.75), 0.8), 0.1213, 0.0028, 0.0022, (0, 0, z + 0.141))
+    reflet(R, 0.1295, z + 0.045, z + 0.165, -50, 17, 0.6)
+    reflet(R, 0.1295, z + 0.05, z + 0.16, 58, 6, 0.5, (0.35, 0.55, 1.0), 1)
     g = random.Random(graine)
-    for i in range(34):       # galets au fond et bulles
+    for i in range(34):       # galets au fond
         a, d = g.uniform(0, TAU), g.uniform(0.02, 0.095)
         boule((d * math.cos(a), d * math.sin(a), z + 0.014), g.uniform(0.008, 0.016), R,
               mat('galet%d' % (i % 3), [(0.05, 0.09, 0.10), (0.18, 0.11, 0.06), (0.02, 0.15, 0.13)][i % 3], 0.25),
@@ -497,7 +510,6 @@ def tentacule(graine=1):
     v, f, col = _tentacule_geo(0)
     t = O._maille('bras', v, f, m, R, col=col, angle=70)
     t.location.z = z - 0.02
-    # couvercle à charnière, ouvert
     ch = O._racine('charniere')
     ch.parent = R
     ch.location = (-0.108, 0.01, z + 0.253)
@@ -513,25 +525,24 @@ def tentacule_action(R, n):
     z = R['z']
     objets = {o.name.split('.')[0]: o for o in R.children_recursive}
     cle_forme(objets['bras'], lambda u: _tentacule_geo(u)[0], n)
-    # le couvercle s'ouvre, puis claque presque à la fin
     cle(objets['charniere'], 'rotation_euler',
-        lambda u: -(0.28 + 0.75 * bosse(0.02, 0.22, 0.86, 0.93, u) + 0.12 * math.sin((u - .93) * 60) * (u > .93)), n, 1)
+        lambda u: -(0.02 + 1.25 * bosse(0.04, 0.18, 0.90, 0.96, u) + 0.10 * math.sin((u - .96) * 90) * (u > .96)), n, 1)
     g = random.Random(7)
-    V = verre('goutte', (0.8, 0.97, 1.0), 1.33)
-    for i in range(16):
-        a, d = g.uniform(0, TAU), g.uniform(0.02, 0.08)
-        vx, vy, t0, h = d * math.cos(a), d * math.sin(a), g.uniform(0.36, 0.66), g.uniform(0.09, 0.19)
-        o = hors(boule((0, 0, 0), g.uniform(0.0045, 0.009), R, V, 10))
+    for i in range(12):       # gouttes arrachées par le coucou
+        a, d = g.uniform(0, TAU), g.uniform(0.03, 0.10)
+        vx, vy, t0, h = d * math.cos(a) * 1.4, d * math.sin(a), g.uniform(0.34, 0.66), g.uniform(0.04, 0.12)
+        o = hors(goutte(R, g.uniform(0.0035, 0.0065), (0.25, 0.85, 0.85), 0.55, 'goutte%02d' % i))
+
         def pos(u, vx=vx, vy=vy, t0=t0, h=h):
             p = (u - t0) / 0.2
-            return V3((0.03 + vx * (1 + p * 1.6), vy * (1 + p), z + 0.2 + h * 4 * p * (1 - p) * 1.2))
+            return V3((0.03 + vx * (0.6 + p * 1.4), vy * (1 + p), z + 0.30 + h * 4 * p * (1 - p) - 0.05 * p * p))
         cle(o, 'location', pos, n)
         cle_cache(o, lambda u, t0=t0: t0 <= u < t0 + 0.2, n)
     for i in range(22):       # bulles dans l'eau
-        x, y, ph = g.uniform(-0.09, 0.09), g.uniform(-0.08, 0.06), g.random()
-        o = boule((0, 0, 0), g.uniform(0.0025, 0.006), R, verre('bulle', (1, 1, 1), 0.75), 8)
+        x, y, ph = g.uniform(-0.09, 0.09), g.uniform(-0.09, 0.02), g.random()
+        o = boule((0, 0, 0), g.uniform(0.0028, 0.007), R, bulle_nette('bulle_eau', (0.6, 1.0, 0.92), 0.9), 10)
         cle(o, 'location', lambda u, x=x, y=y, ph=ph: V3((x + 0.006 * math.sin(TAU * (u * 3 + ph)), y,
-                                                          z + 0.02 + 0.115 * ((u * 2 + ph) % 1))), n)
+                                                          z + 0.02 + 0.112 * ((u * 2 + ph) % 1))), n)
 
 
 # ================================================================ 2. méduse
@@ -585,16 +596,29 @@ def _gelee(nom, couleur, bord, force):
 
 def _une_meduse(R, nom, R0, H, z0, long_, teinte, bord, n_fil=22):
     gl = _gelee('gelee_' + nom, teinte, bord, 1.0)
+    gl.node_tree.nodes['Principled BSDF'].inputs['Roughness'].default_value = 0.30
+    gl.node_tree.nodes['Principled BSDF'].inputs['Specular IOR Level'].default_value = 0.15
     v, f = _cloche_geo(0, R0, H, z0)
     dome = O._maille(nom + '_dome', v, f, gl, R, angle=80)
-    coeur = lumiere('coeur_' + nom, (1.0, 0.45, 0.75), 3.0)
+    coeur = lumiere('coeur_' + nom, (1.0, 0.30, 0.55), 3.0)
     valeur(coeur, 'force', 3.0, 'Emission Strength')
     petits = []
     for i in range(4):      # les quatre anneaux du cœur
         a = TAU * i / 4 + 0.4
         pts = [V3((R0 * .30 * math.cos(a) + R0 * .2 * math.cos(q), R0 * .30 * math.sin(a) + R0 * .2 * math.sin(q),
                    z0 + H * 0.52 - 0.004 * math.sin(q))) for q in [TAU * j / 20 for j in range(21)]]
-        petits.append(O._tube(R, coeur, pts, R0 * 0.03, 24, 6, nom=nom + '_coeur'))
+        petits.append(O._tube(R, coeur, pts, R0 * 0.045, 24, 6, nom=nom + '_coeur'))
+    canal = lumiere('canal_' + nom, tuple(0.35 * a + 0.65 * b for a, b in zip((1.0, 0.75, 0.9), bord)), 1.4)
+    valeur(canal, 'force', 1.4, 'Emission Strength')
+    canaux = []
+    for k in range(16):
+        v, f = _canal_geo(k, 0, R0, H, z0)
+        canaux.append(O._maille(nom + '_canal', v, f, canal, R, angle=70))
+    v, f = _cloche_geo(0, R0, H, z0)
+    ourlet = [v[i * 20 + 19] for i in range(96)]
+    v_, f_ = [], []
+    O._tube_data(v_, f_, ourlet + ourlet[:1], R0 * 0.022, 6, False)
+    bordure = O._maille(nom + '_ourlet', v_, f_, canal, R, angle=70)
     fil = lumiere('fil_' + nom, bord, 1.4)
     valeur(fil, 'force', 1.4, 'Emission Strength')
     fils, bras = [], []
@@ -605,9 +629,9 @@ def _une_meduse(R, nom, R0, H, z0, long_, teinte, bord, n_fil=22):
     for i in range(4):
         v, f = _filament_geo(0, i / 4 + 0.1, R0 * 0.22, z0 + H * 0.4, long_ * 0.8, R0 * 0.14, 0, 8, 0.5, R0 * 0.075)
         bras.append(O._maille(nom + '_bras', v, f, br, R, angle=70))
-    lum = point(R, (0, 0, z0 + H * 0.35), 0.4, (0.55, 0.65, 1.0), 0.03)
-    return dict(dome=dome, fils=fils, bras=bras, lum=lum, mats=(gl, coeur, fil, br), R0=R0, H=H, z0=z0, long_=long_,
-                petits=petits)
+    lum = point(R, (0, 0, z0 + H * 0.35), 0.4, (0.55, 0.65, 1.0) if nom == 'grande' else (1.0, 0.4, 0.7), 0.03)
+    return dict(dome=dome, fils=fils, bras=bras, lum=lum, mats=(gl, coeur, fil, br, canal), R0=R0, H=H, z0=z0, long_=long_,
+                petits=petits, canaux=canaux, bordure=bordure)
 
 
 info('meduse', 'La méduse s’illumine.', 'bocaux', 'souffle d’eau et carillon grave qui enfle', 'lumière qui pulse, paillettes bleues',
@@ -619,23 +643,23 @@ def meduse(graine=2):
     z = socle(R, 0.16, 0.05)
     O._tour(R, mat('velours_noir', (0.006, 0.005, 0.012), 1.0, Specular_IOR_Level=0.03), [(0.144, z), (0.144, z + 0.016), (0.001, z + 0.017)], 48, angle=30)
     O._anneau(R, laiton(), 0.150, 0.016, 0.012, (0, 0, z + 0.008))
-    v = verre('cloche_meduse', (0.97, 0.99, 1.0), 1.2)
+    v = lisere(verre('cloche_meduse', (0.97, 0.99, 1.0), 1.2), 0.5)
     prof = [(0.140, z + 0.015), (0.138, z + 0.24)]
     prof += [(0.138 * math.cos(a), z + 0.24 + 0.138 * math.sin(a)) for a in [PI / 2 * i / 10 for i in range(1, 10)]]
     prof += [(0.012, z + 0.379), (0.018, z + 0.395), (0.001, z + 0.402)]
     O._tour(R, v, prof, 56, fond=False, angle=70)
     O._anneau(R, laiton(), 0.140, 0.012, 0.006, (0, 0, z + 0.022))
+    reflet(R, 0.1405, z + 0.05, z + 0.245, -55, 13, 0.4)
     R['z'] = z
-    _MED[R.name] = [_une_meduse(R, 'grande', 0.088, 0.058, z + 0.245, 0.20, (0.25, 0.40, 1.0), (0.12, 0.55, 1.0)),
-                    _une_meduse(R, 'petite', 0.030, 0.022, z + 0.085, 0.06, (0.9, 0.4, 0.8), (1.0, 0.45, 0.8), 10)]
-    _MED[R.name][1]['decal'] = V3((0.078, -0.04, 0))
-    for o in [_MED[R.name][1]['dome'], _MED[R.name][1]['lum'], *_MED[R.name][1]['fils'], *_MED[R.name][1]['bras'], *_MED[R.name][1]['petits']]:
-        o.location += V3((0.078, -0.04, 0))
+    _MED[R.name] = [_une_meduse(R, 'grande', 0.090, 0.060, z + 0.250, 0.20, (0.18, 0.34, 1.0), (0.08, 0.48, 1.0)),
+                    _une_meduse(R, 'petite', 0.040, 0.029, z + 0.095, 0.065, (1.0, 0.30, 0.65), (1.0, 0.22, 0.55), 12)]
+    q = _MED[R.name][1]
+    for o in [q['dome'], q['lum'], q['bordure'], *q['canaux'], *q['fils'], *q['bras'], *q['petits']]:
+        o.location += V3((0.074, -0.045, 0))
     g = random.Random(graine)
-    pm = lumiere('plancton', (0.5, 0.8, 1.0), 2.5)
-    for i in range(45):
+    for i in range(30):
         a, d = g.uniform(0, TAU), g.uniform(0.01, 0.12)
-        boule((d * math.cos(a), d * math.sin(a), z + g.uniform(0.04, 0.32)), g.uniform(0.0008, 0.002), R, pm, 6, nom='pl')
+        lueur(R, g.uniform(0.0008, 0.0016), (0.2, 0.55, 1.0), 2.2, 3.5, 0.5, 'pl%02d' % i).location = (d * math.cos(a), d * math.sin(a), z + g.uniform(0.04, 0.32))
     return R
 
 
@@ -646,8 +670,19 @@ def meduse_action(R, n):
     for i, m in enumerate(_MED[R.name]):
         ph = 0.0 if i == 0 else 0.22
         bat = lambda u, ph=ph: max(0.0, math.sin(TAU * (u * 2 - ph))) ** 1.5
-        haut = lambda u, ph=ph, i=i: (0.016 if i == 0 else 0.012) * math.sin(TAU * (u * 2 - ph) - 1.2)
+        haut = lambda u, ph=ph, i=i: (0.016 if i == 0 else 0.014) * math.sin(TAU * (u * 2 - ph) - 1.2) + (
+            0.045 * bosse(0.62, 0.76, 0.86, 1.0, u) if i == 1 else 0.0)        # la petite répond : elle monte
         cle_forme(m['dome'], lambda u: [p + V3((0, 0, haut(u))) for p in _cloche_geo(bat(u), m['R0'], m['H'], m['z0'])[0]], n)
+        for k, o in enumerate(m['canaux']):
+            cle_forme(o, lambda u, k=k: _canal_geo(k, bat(u), m['R0'], m['H'], m['z0'], haut(u))[0], n)
+
+        def bord(u):
+            v = _cloche_geo(bat(u), m['R0'], m['H'], m['z0'])[0]
+            v_, f_ = [], []
+            pts = [v[j * 20 + 19] + V3((0, 0, haut(u))) for j in range(96)]
+            O._tube_data(v_, f_, pts + pts[:1], m['R0'] * 0.022, 6, False)
+            return v_
+        cle_forme(m['bordure'], bord, n)
         nf = len(m['fils'])
         for j, o in enumerate(m['fils']):
             lg = m['long_'] * (0.65 + 0.35 * ((j * 7) % 5) / 4)
@@ -657,14 +692,18 @@ def meduse_action(R, n):
             cle_forme(o, lambda u, j=j: [p + V3((0, 0, haut(u))) for p in _filament_geo(
                 u, j / 4 + 0.1, m['R0'] * 0.22, m['z0'] + m['H'] * 0.4, m['long_'] * 0.8, m['R0'] * 0.14, bat(u), 8, 0.5,
                 m['R0'] * 0.075)[0]], n)
-        t = 0.52 if i == 0 else 0.72
-        eclat = lambda u, t=t: math.exp(-((u - t) / 0.13) ** 2)
-        gl, coeur, fil, br = m['mats']
-        cle_val(gl, 'force', lambda u: 0.07 + 1.25 * eclat(u), n)
-        cle_val(coeur, 'force', lambda u: 0.5 + 3.5 * eclat(u), n)
-        cle_val(fil, 'force', lambda u: 0.08 + 1.7 * eclat(u - 0.04), n)
-        cle_val(br, 'force', lambda u: 0.18 + 0.6 * eclat(u - 0.02), n)
-        cle(m['lum'].data, 'energy', lambda u, i=i: (0.06 + 0.9 * eclat(u)) * (1 if i == 0 else 0.3), n)
+        for o in m['petits']:
+            p0 = o.location.copy()
+            cle(o, 'location', lambda u, p0=p0: p0 + V3((0, 0, haut(u))), n)
+        t = 0.42 if i == 0 else 0.76
+        eclat = lambda u, t=t: math.exp(-((u - t) / 0.12) ** 2)
+        gl, coeur, fil, br, canal = m['mats']
+        cle_val(gl, 'force', lambda u: 0.04 + (1.05 if i == 0 else 1.5) * eclat(u), n)
+        cle_val(coeur, 'force', lambda u: 0.25 + 3.5 * eclat(u), n)
+        cle_val(canal, 'force', lambda u: 0.10 + 2.0 * eclat(u - 0.02), n)
+        cle_val(fil, 'force', lambda u: 0.07 + 1.7 * eclat(u - 0.04), n)
+        cle_val(br, 'force', lambda u: 0.12 + 0.7 * eclat(u - 0.02), n)
+        cle(m['lum'].data, 'energy', lambda u, i=i: (0.04 + (0.9 if i == 0 else 0.45) * eclat(u)), n)
 
 
 # ================================================================ 3. nautile
@@ -720,6 +759,21 @@ def _coquille(R, cz):
     return o
 
 
+def _frange_geo(k, cz):
+    """Écume : un chapelet de perles sur les deux bords de la lame."""
+    v0, _ = _vague_geo(k, cz)
+    base = _sphere_data(1.0, 6, 4)
+    v, f = [], []
+    g = random.Random(12)
+    for i in range(3, 70):
+        for j in (0, 8):
+            for m_ in range(2):
+                p = v0[i * 17 + j] + V3((g.gauss(0, 0.0018), g.gauss(0, 0.002), g.gauss(0, 0.0018)))
+                r = g.uniform(0.0006, 0.0022) * (0.3 + doux(0.2, 0.9, i / 70)) * min(1, k * 4 + 0.05)
+                ajoute(v, f, [p + q * r for q in base[0]], base[1])
+    return v, f
+
+
 def _vague_geo(k, cz):
     """Ruban d'eau qui sort de la coquille et s'enroule ; k = longueur déployée."""
     c, r = _spirale(1.5 * PI)
@@ -735,9 +789,9 @@ def _vague_geo(k, cz):
         p = pts[i0].lerp(pts[i0 + 1], i - i0)
         t = (pts[i0 + 1] - pts[i0]).normalized()
         nor = V3((-t.z, 0, t.x))
-        w = (0.052 * (1 - a) ** 0.7 + 0.002) * (0.5 + 0.5 * doux(0, 0.25, a))
+        w = (0.036 * (1 - a) ** 0.6 + 0.002) * (0.5 + 0.5 * doux(0, 0.25, a)) * (1 + 0.18 * math.sin(a * 31))
         q = TAU * b
-        e = 0.0045 * (1 - a) + 0.0012 + 0.0025 * math.sin(a * 40 - q)
+        e = 0.0022 * (1 - a) + 0.0006 + 0.0010 * math.sin(a * 40 - q)
         return p + V3((0, 1, 0)) * w * math.cos(q) + nor * (e * math.sin(q) + 0.005 * math.sin(a * 22 + b * 7) * a)
     v, faces = grille(70, 17, f)
     return v, faces
@@ -760,12 +814,15 @@ def nautile(graine=3):
             boule((0.085 * s, y * 1.3, z + 0.006), 0.009, R, lt, 10)
         O._tube(R, lt, [(0.048 * s, -0.052, z + 0.046), (0.048 * s, 0, z + 0.040), (0.048 * s, 0.052, z + 0.046)], 0.005, 12, 8)
     _coquille(R, cz)
-    eau = verre('eau_vague', (0.50, 0.88, 0.96), 1.33, 0.02)
+    eau = verre('eau_vague', (0.72, 0.96, 1.0), 1.15, 0.02)
     b_ = eau.node_tree.nodes['Principled BSDF']
-    b_.inputs['Emission Color'].default_value = (0.03, 0.22, 0.38, 1)
-    b_.inputs['Emission Strength'].default_value = 0.25
+    b_.inputs['Emission Color'].default_value = (0.02, 0.30, 0.42, 1)
+    b_.inputs['Emission Strength'].default_value = 0.10
+    lisere(eau, 0.9, (0.45, 0.85, 1.0), 2.0)
     v, f = _vague_geo(1, cz)
     O._maille('vague', v, f, eau, R, angle=70)
+    v, f = _frange_geo(1, cz)
+    O._maille('frange', v, f, mat('ecume_vague', (0.85, 0.95, 1.0), 0.5, Emission_Color=(0.55, 0.85, 1.0), Emission_Strength=0.35), R, recalc=False)
     R['cz'] = cz
     point(R, (0.12, -0.03, cz - 0.05), 0.25, (0.5, 0.85, 1.0))
     point(R, (-0.02, -0.12, cz + 0.05), 0.15, (1.0, 0.75, 0.5))
@@ -779,13 +836,14 @@ def nautile_action(R, n):
     cle_forme(objets['vague'], lambda u: _vague_geo(k(u), cz)[0], n)
     cle_cache(objets['vague'], lambda u: k(u) > 0.03, n)
     g = random.Random(5)
-    ec = lumiere('ecume', (0.75, 0.92, 1.0), 1.1)
+    cle_forme(objets['frange'], lambda u: _frange_geo(k(u), cz)[0], n)
+    cle_cache(objets['frange'], lambda u: k(u) > 0.03, n)
     c, r = _spirale(1.5 * PI)
-    for i in range(45):
+    for i in range(34):
         t0 = g.uniform(0.28, 0.68)
         org = c + V3((g.uniform(0.07, 0.16), g.uniform(-0.035, 0.035), cz + g.uniform(0.01, 0.14)))
         vit = V3((g.uniform(-0.03, 0.06), g.uniform(-0.04, 0.04), g.uniform(0.0, 0.07)))
-        o = hors(boule((0, 0, 0), g.uniform(0.0012, 0.0045), R, ec, 6))
+        o = hors(goutte(R, g.uniform(0.0016, 0.0042), (0.35, 0.80, 0.95), 0.5, 'perle%02d' % i))
         cle(o, 'location', lambda u, t0=t0, org=org, vit=vit: org + vit * ((u - t0) / .2) + V3((0, 0, -0.07 * ((u - t0) / .2) ** 2)), n)
         cle_cache(o, lambda u, t0=t0: t0 <= u < t0 + 0.2, n)
     # un petit poisson saute de la vague
@@ -795,13 +853,21 @@ def nautile_action(R, n):
     O._sphere(P, orange, 0.022, (0, 0, 0), 16, 10, (1.35, 0.55, 0.78))
     for s in (-1, 1):
         O._maille('queue', [V3((-0.026, 0, 0)), V3((-0.052, 0, 0.022 * s)), V3((-0.043, 0, 0.002 * s))], [(0, 1, 2)], orange, P)
-        boule((0.016, -0.0105 * s, 0.005), 0.0045, P, mat('noir', (0.005, 0.005, 0.005), 0.05), 8)
-    saut = lambda u: min(1, max(0, (u - 0.45) / 0.35))
-    cle(P, 'location', lambda u: V3((0.10 + 0.13 * saut(u), -0.03, cz + 0.04 + 0.13 * 4 * saut(u) * (1 - saut(u)))), n)
+        boule((0.016, -0.0100 * s, 0.005), 0.0050, P, mat('blanc_poisson', (0.9, 0.9, 0.85), 0.1), 12)
+        boule((0.0175, -0.0135 * s, 0.005), 0.0027, P, mat('noir', (0.005, 0.005, 0.005), 0.05), 8)
+        voile_p = mat('voile_poisson', (1.0, 0.45, 0.08), 0.3, Transmission_Weight=0.5, IOR=1.05, Emission_Color=(1.0, 0.35, 0.03), Emission_Strength=0.45)
+        v, f = grille(10, 7, lambda a, b: V3((-0.026 - 0.032 * a * (1 - 0.35 * math.sin(PI * b)), 0.004 * math.sin(a * 7 + b * 9) * a,
+                                              (2 * b - 1) * (0.004 + 0.022 * a))))
+        O._maille('caudale', v, f, voile_p, P, recalc=False)
+        O._maille('dorsale', [V3((0.012, 0, 0.015)), V3((-0.006, 0, 0.032)), V3((-0.022, 0, 0.026)), V3((-0.016, 0, 0.011))], [(0, 1, 2, 3)], voile_p, P, recalc=False)
+        O._maille('pect', [V3((0.004, -0.012 * s, -0.004)), V3((-0.016, -0.024 * s, -0.018)), V3((-0.010, -0.014 * s, -0.004))], [(0, 1, 2)], voile_p, P, recalc=False)
+        for k in range(4):
+            O._tube(P, orange, [(0.004 - 0.008 * k, -0.0121 * s * (1 - 0.1 * k), 0.012), (-0.001 - 0.008 * k, -0.0125 * s * (1 - 0.1 * k), 0.0), (0.004 - 0.008 * k, -0.0121 * s * (1 - 0.1 * k), -0.012)], 0.0009, 10, 5)
+    saut = lambda u: min(1, max(0, (u - 0.40) / 0.45))
+    cle(P, 'location', lambda u: V3((0.055 + 0.080 * saut(u), -0.045, cz + 0.02 + 0.10 * 4 * saut(u) * (1 - saut(u)))), n)
     cle(P, 'rotation_euler', lambda u: -1.1 + 2.3 * saut(u), n, 1)
     for o in P.children_recursive:
-        hors(o)
-        cle_cache(o, lambda u: 0.45 < u < 0.8, n)
+        cle_cache(o, lambda u: 0.40 < u < 0.85, n)
     cle(objets['coquille'], 'rotation_euler', lambda u: 0.0, n, 1)
 
 
@@ -812,15 +878,19 @@ _XB = (-0.20, 0.145)  # longueur utile
 
 
 def _houle(x, y, u):
-    return 1.35 * (0.017 * math.sin(x * 38 - TAU * u * 2 + y * 9) + 0.010 * math.sin(x * 75 + TAU * u * 3 - y * 31)
-            + 0.005 * math.sin(x * 140 - TAU * u * 4 + y * 60)
-            + 0.014 * max(0, math.sin(x * 27 - TAU * u + 1.0)) ** 4)
+    h = 1.6 * (0.015 * math.sin(x * 40 - TAU * u * 2 + y * 11) + 0.007 * math.sin(x * 82 + TAU * u * 3 - y * 37)
+               + 0.0030 * math.sin(x * 160 - TAU * u * 4 + y * 74)
+               + 0.012 * max(0, math.sin(x * 29 - TAU * u + 1.0 + y * 8)) ** 5)
+    # la grande lame qui se dresse à gauche
+    c = -0.140 + 0.016 * math.sin(TAU * u)
+    d = (x - c) / (0.034 if x < c else 0.017)
+    return h + (0.058 + 0.020 * math.sin(TAU * u - 0.6)) * math.exp(-d * d) * (1 - 2.5 * y * y / 0.118 ** 2 * 0.3)
 
 
 def _mer_geo(u, cz):
-    NX, NS, NA = 90, 30, 14
+    NX, NS, NA = 110, 30, 14
     rm = _RB * 0.975
-    niv = -0.038
+    niv = -0.040
     v, f = [], []
     for i in range(NX):
         x = _XB[0] + 0.004 + (_XB[1] - _XB[0] - 0.008) * i / (NX - 1)
@@ -828,10 +898,10 @@ def _mer_geo(u, cz):
         bords = []
         for j in range(NS):
             y = -w + 2 * w * j / (NS - 1)
-            att = math.sin(PI * j / (NS - 1)) ** 0.35
-            h = niv + _houle(x, y, u) * att
+            att = 0.62 + 0.38 * math.sin(PI * j / (NS - 1))
+            h = min(niv + _houle(x, y, u) * att, rm * 0.62)
             yy = max(-1, min(1, y / w)) * math.sqrt(max(1e-6, rm * rm - h * h)) if j in (0, NS - 1) else y
-            bords.append(V3((x, yy, cz + h)))
+            bords.append(V3((min(_XB[1] - 0.004, x + _deferle(x, y, u) * att), yy, cz + h)))
         v += bords
         a0, a1 = math.atan2(bords[-1].z - cz, bords[-1].y), math.atan2(bords[0].z - cz, bords[0].y)
         if a1 > a0:
@@ -850,31 +920,11 @@ def _mer_geo(u, cz):
 
 
 def _eau_mer(cz):
-    m = mat('mer', (0.002, 0.045, 0.075), 0.05, Transmission_Weight=0.15, IOR=1.33,
-            Emission_Color=(0.0, 0.05, 0.08), Emission_Strength=0.08)
+    m = mat('mer', (0.06, 0.38, 0.42), 0.03, Transmission_Weight=0.92, IOR=1.22, Emission_Color=(0.0, 0.14, 0.17), Emission_Strength=0.18)
     nt = m.node_tree
     b = nt.nodes['Principled BSDF']
     tc = nt.nodes.new('ShaderNodeTexCoord')
-    sx = nt.nodes.new('ShaderNodeSeparateXYZ')
-    nt.links.new(tc.outputs['Object'], sx.inputs[0])
-    nz = M._bruit(nt, tc.outputs['Object'], 55.0, 6.0, 0.7)
-    ad = nt.nodes.new('ShaderNodeMath')
-    ad.operation = 'MULTIPLY_ADD'
-    nt.links.new(nz, ad.inputs[0])
-    ad.inputs[1].default_value = 0.075
-    nt.links.new(sx.outputs['Z'], ad.inputs[2])
-    mr = nt.nodes.new('ShaderNodeMapRange')
-    mr.interpolation_type = 'SMOOTHSTEP'
-    mr.inputs['From Min'].default_value = cz + 0.026
-    mr.inputs['From Max'].default_value = cz + 0.050
-    nt.links.new(ad.outputs[0], mr.inputs['Value'])
-    mix = nt.nodes.new('ShaderNodeBsdfDiffuse')
-    mix.inputs['Color'].default_value = (0.85, 0.93, 0.95, 1)
-    ms = nt.nodes.new('ShaderNodeMixShader')
-    nt.links.new(mr.outputs['Result'], ms.inputs['Fac'])
-    nt.links.new(b.outputs[0], ms.inputs[1])
-    nt.links.new(mix.outputs[0], ms.inputs[2])
-    nt.links.new(ms.outputs[0], nt.nodes['Material Output'].inputs['Surface'])
+    M._relief(nt, b, M._bruit(nt, tc.outputs['Object'], 70.0, 4.0, 0.65), 0.8, 0.006)
     return m
 
 
@@ -882,40 +932,58 @@ def _navire(parent):
     N = O._racine('navire')
     N.parent = parent
     coque, pont = M.bois('acajou', 'x'), M.bois('miel', 'x')
+    lt = laiton()
+    corde = mat('corde', (0.035, 0.022, 0.012), 0.8)
 
     def sec(a, b):
         x = -0.075 + 0.15 * a
         w = 0.030 * math.sin(PI * min(0.97, a * 0.80 + 0.12)) + 0.002
-        h = 0.024 + 0.022 * max(0, 0.3 - a) + 0.012 * max(0, a - 0.75)
+        h = 0.024 + 0.026 * max(0, 0.3 - a) + 0.016 * max(0, a - 0.75)
         q = PI * (b - 0.5)
         return V3((x + 0.01 * max(0, a - 0.7) * abs(math.cos(q)), w * math.sin(q), h - (h + 0.016) * math.cos(q) ** 0.7
                    if abs(math.cos(q)) > 1e-6 else h))
     v, f = grille(24, 16, sec)
     O._maille('coque', v, f, coque, N, angle=60)
     for b in (0.0, 1.0):
-        O._tube(N, laiton(), [sec(i / 10, b) for i in range(11)], 0.0022, 20, 6)
+        O._tube(N, lt, [sec(i / 10, b) for i in range(11)], 0.0022, 20, 6)
+    for b in (0.09, 0.17, 0.83, 0.91):      # bordés et préceinte
+        O._tube(N, lt if b in (0.17, 0.83) else corde, [sec(i / 10, b) for i in range(11)], 0.0009, 24, 5)
     v, f = grille(24, 2, lambda a, b: sec(a, b) + V3((0, 0, -0.004)))
     O._maille('pont', v, f, pont, N)
-    voile = mat('voile', (0.86, 0.74, 0.50), 0.8, Emission_Color=(0.5, 0.35, 0.15), Emission_Strength=0.12)
-    for x, h, lv in ((-0.040, 0.105, 0.036), (0.004, 0.130, 0.044), (0.046, 0.100, 0.034)):
-        O._tube(N, coque, [(x, 0, 0.015), (x, 0, h)], [0.0028, 0.0015], 4, 6)
+    for b, s in ((0.125, -1), (0.875, 1)):
+        for i in range(7):                    # sabords éclairés
+            p = sec(0.16 + 0.11 * i, b)
+            O._boite(N, lumiere('sabord', (1.0, 0.45, 0.06), 3.0), (0.0055, 0.0015, 0.0042), tuple(p + V3((0, s * 0.0006, 0))), 0.0004)
+    O._boite(N, coque, (0.030, 0.044, 0.018), (-0.062, 0, 0.040), 0.003)
+    for y in (-0.012, 0.0, 0.012):
+        boule((-0.079, y, 0.042), 0.0030, N, lumiere('sabord', (1.0, 0.45, 0.06), 3.0), 8)
+    voile = mat('voile', (0.86, 0.74, 0.50), 0.8, Emission_Color=(0.5, 0.35, 0.15), Emission_Strength=0.14)
+    mats_ = ((-0.040, 0.105, 0.036), (0.004, 0.135, 0.044), (0.046, 0.102, 0.034))
+    for x, h, lv in mats_:
+        O._tube(N, coque, [(x, 0, 0.015), (x, 0, h + 0.006)], [0.0028, 0.0012], 4, 6)
         etages = 2 if h < 0.12 else 3
         for e in range(etages):
             zt = h - 0.006 - e * (h - 0.038) / etages
             zb = zt - (h - 0.038) / etages + 0.006
             w = lv * (0.62 + 0.38 * e / max(1, etages - 1))
             v, f = grille(8, 8, lambda a, b, zt=zt, zb=zb, w=w, x=x: V3((
-                x + 0.017 * math.sin(PI * b) * (1 - 0.3 * (2 * a - 1) ** 2) + 0.003,
-                (2 * a - 1) * w * (0.9 + 0.1 * b), zb + (zt - zb) * (1 - b))))
+                x + 0.019 * math.sin(PI * b) * (1 - 0.3 * (2 * a - 1) ** 2) + 0.003,
+                (2 * a - 1) * w * (0.9 + 0.1 * b), zb + (zt - zb) * (1 - b) + 0.004 * math.sin(PI * a) * b)))
             O._maille('voile', v, f, voile, N, angle=80)
             O._tube(N, coque, [(x, -w, zt), (x, w, zt)], 0.0014, 2, 5)
-    O._maille('fanion', [V3((0.004, 0, 0.130)), V3((-0.030, 0, 0.124)), V3((0.004, 0, 0.118))], [(0, 1, 2)],
-              mat('rouge_vif', (0.6, 0.02, 0.01), 0.4), N)
-    O._tube(N, coque, [(0.07, 0, 0.026), (0.115, 0, 0.048)], 0.0018, 3, 5)
-    for x in (-0.066, -0.052):
-        boule((x, -0.027, 0.028), 0.0028, N, lumiere('hublot', (1.0, 0.55, 0.12), 12), 8)
-    N.scale = (1.15, 1.15, 1.15)
+        for bx, by in ((x - 0.022, -0.028), (x - 0.022, 0.028), (x + 0.004, -0.030), (x + 0.004, 0.030)):
+            O._tube(N, corde, [(x, 0, h), (bx, by, 0.027)], 0.0005, 2, 4)
+    for a, b in (((0.125, 0, 0.052), (0.046, 0, 0.102)), ((0.046, 0, 0.102), (0.004, 0, 0.135)), ((0.004, 0, 0.135), (-0.040, 0, 0.105)),
+                 ((-0.040, 0, 0.105), (-0.078, 0, 0.055)), ((0.115, 0, 0.048), (0.046, 0, 0.065))):
+        O._tube(N, corde, [a, b], 0.0005, 2, 4)
+    O._maille('foc', [V3((0.118, 0, 0.052)), V3((0.052, 0.002, 0.092)), V3((0.056, 0.006, 0.040))], [(0, 1, 2)], voile, N)
+    O._maille('fanion', [V3((0.004, 0, 0.150)), V3((-0.034, 0, 0.143)), V3((0.004, 0, 0.136))], [(0, 1, 2)],
+              mat('rouge_vif', (0.6, 0.02, 0.01), 0.4, Emission_Color=(0.6, 0.02, 0.01), Emission_Strength=0.4), N)
+    O._tube(N, coque, [(0.004, 0, 0.135), (0.004, 0, 0.152)], 0.001, 2, 5)
+    O._tube(N, coque, [(0.07, 0, 0.026), (0.125, 0, 0.052)], 0.0018, 3, 5)
+    N.scale = (1.22, 1.22, 1.22)
     point(N, (-0.07, -0.04, 0.06), 0.06, (1.0, 0.6, 0.2), 0.008)
+    point(N, (0.03, -0.08, 0.09), 0.05, (1.0, 0.8, 0.55), 0.008)
     return N
 
 
@@ -936,7 +1004,7 @@ def bateau_bouteille(graine=4):
             boule((x, y * 1.08, 0.032 + 0.066), 0.009, R, lt, 10)
         O._tube(R, lt, [(x, 0.074 * math.sin(a), cz - 0.125 * math.cos(a)) for a in [-0.66 + 1.32 * i / 8 for i in range(9)]],
                 0.005, 16, 8)
-    V = verre('bouteille', (0.88, 0.98, 0.97), 1.20)
+    V = lisere(verre('bouteille', (0.88, 0.98, 0.97), 1.14), 0.7, (0.35, 0.65, 1.0))
     r = _RB
     prof = [(0.001, _XB[0] - 0.022), (r * 0.6, _XB[0] - 0.02), (r * 0.94, _XB[0] - 0.008), (r + 0.004, _XB[0] + 0.015),
             (r + 0.004, _XB[1] - 0.03), (r * 0.92, _XB[1]), (r * 0.62, _XB[1] + 0.028), (0.036, _XB[1] + 0.052),
@@ -945,10 +1013,29 @@ def bateau_bouteille(graine=4):
     liege = mat('liege', (0.38, 0.21, 0.09), 0.9)
     O._tour(R, liege, [(0.031, 0), (0.034, 0.055), (0.001, 0.056)], 20, (_XB[1] + 0.105, 0, cz), rot=(0, PI / 2, 0))
     O._tour(R, lt, [(0.036, 0), (0.038, 0.012), (0.035, 0.016)], 32, (_XB[1] + 0.07, 0, cz), rot=(0, PI / 2, 0), fond=False)
+    # deux longs reflets le long de la bouteille
+    for haut_, force, larg in ((0.80, 0.35, 0.012), (-0.86, 0.18, 0.006)):
+        L_ = _XB[1] - _XB[0] - 0.06
+        zz = (r + 0.005) * math.sin(haut_)
+        v_, f_ = grille(24, 6, lambda a, b: V3((_XB[0] + 0.02 + L_ * a, -math.sqrt(max(0, (r + 0.005) ** 2 - (zz + larg * (b - .5)) ** 2)), cz + zz + larg * (b - .5))))
+        col = [(0.75 * k, 0.82 * k, 1.0 * k) for i in range(24) for j in range(6) for k in [force * math.sin(PI * i / 23) ** 0.5 * math.sin(PI * j / 5)]]
+        reflet(R, 0.001, 0, 0.001, nom='amorce', force=0.0).hide_render = True
+        o = O._maille('reflet_long', v_, f_, bpy.data.materials['reflet_m'], R, col=col, recalc=False)
+        o.visible_shadow = False
     v, f = _mer_geo(0, cz)
     O._maille('mer', v, f, _eau_mer(cz), R, angle=75)
-    # le ciel d'orage, peint sur la moitié arrière
-    ciel = mat_image('ciel', 'e-ciel.png', emission=0.55, rugo=1.0, repli=(0.05, 0.04, 0.10))
+    g = random.Random(graine)
+    germes = []
+    for i in range(900):
+        x = g.uniform(_XB[0] + 0.015, _XB[1] - 0.015) if i % 3 else g.gauss(-0.138, 0.018)
+        x = max(_XB[0] + 0.01, x)
+        germes.append((x, g.uniform(-0.95, 0.95), g.uniform(0.0012, 0.0036), g.gauss(0, 0.003), g.uniform(-0.002, 0.004), False))
+    for i in range(160):
+        germes.append((g.uniform(_XB[0] + 0.01, _XB[1] - 0.01), 0, g.uniform(0.0008, 0.0022), 0, g.uniform(-0.004, 0.002), True))
+    R['germes'] = repr(germes)
+    v, f = _ecume_geo(0, cz, germes)
+    O._maille('ecume', v, f, mat('ecume_mer', (0.80, 0.92, 0.95), 0.6, Emission_Color=(0.55, 0.80, 0.90), Emission_Strength=0.28), R, recalc=False)
+    ciel = mat_image('ciel', 'e-ciel.png', emission=0.45, rugo=1.0, repli=(0.05, 0.04, 0.10))
     v, f = grille(30, 20, lambda a, b: V3((_XB[0] + 0.012 + (_XB[1] - _XB[0] - 0.024) * a,
                                            _RB * 0.955 * math.cos(-0.33 + 1.75 * b),
                                            cz + _RB * 0.955 * math.sin(-0.33 + 1.75 * b))))
@@ -966,35 +1053,28 @@ def bateau_bouteille(graine=4):
 
 def bateau_bouteille_action(R, n):
     cz = R['cz']
+    germes = eval(R['germes'])
     objets = {o.name.split('.')[0]: o for o in R.children_recursive}
     cle_forme(objets['mer'], lambda u: _mer_geo(u, cz)[0], n)
+    cle_forme(objets['ecume'], lambda u: _ecume_geo(u, cz, germes)[0], n)
     N = objets['navire']
-    x0 = -0.045
+    x0 = -0.030
     h = lambda x, u: _houle(x, -0.015, u)
-    cle(N, 'location', lambda u: V3((x0 + 0.012 * math.sin(TAU * u), -0.015, cz - 0.034 + (h(x0, u) + h(x0 + .04, u) + h(x0 - .04, u)) / 3)), n)
-    cle(N, 'rotation_euler', lambda u: V3((0.20 * math.sin(TAU * u * 2 + 1), -math.atan2(h(x0 + .05, u) - h(x0 - .05, u), 0.1) * 0.9, -0.62)), n)
-    # éclairs
-    g = random.Random(9)
-    ec = lumiere('eclair', (0.55, 0.42, 1.0), 9)
-    quand = [(lambda u: 0.30 <= u < 0.38), (lambda u: 0.66 <= u < 0.70)]
-    for k, x in enumerate((0.06, -0.12)):
-        pts = [V3((x, 0.068, cz + 0.093))]
-        for i in range(1, 11):
-            pts.append(V3((x + g.uniform(-0.018, 0.018) + 0.002 * i, 0.068, cz + 0.093 - 0.0125 * i)))
-        v, f = [], []
-        O._tube_data(v, f, pts, [0.0017, 0.0006], 5)
-        O._tube_data(v, f, [pts[4], pts[5] + V3((0.025, 0, 0)), pts[7] + V3((0.04, 0, 0))], [0.0015, 0.0005], 5)
-        o = O._maille('eclair%d' % k, v, f, ec, R)
-        cle_cache(o, quand[k], n)
+    cle(N, 'location', lambda u: V3((x0 + 0.012 * math.sin(TAU * u), -0.020, cz - 0.030 + (h(x0, u) + h(x0 + .04, u) + h(x0 - .04, u)) / 3 * 0.8)), n)
+    cle(N, 'rotation_euler', lambda u: V3((0.22 * math.sin(TAU * u * 2 + 1), -math.atan2(h(x0 + .05, u) - h(x0 - .05, u), 0.1) * 0.75, -0.42)), n)
+    ec = lumiere('eclair', (0.55, 0.42, 1.0), 7)
+    quand = [(lambda u: 0.28 <= u < 0.40), (lambda u: 0.62 <= u < 0.72)]
+    for k, x in enumerate((0.075, -0.075)):
+        br = _eclair_geo(V3((x, 0.066, cz + 0.098)), 9 + k, 0.13)
+        v, f, vh, fh = [], [], [], []
+        for pts, ray in br:
+            O._tube_data(v, f, pts, [ray, ray * 0.4], 5)
+            O._tube_data(vh, fh, pts, [ray * 7, ray * 4], 8)
+        for nom, vv, ff, mm in (('eclair%d' % k, v, f, ec), ('halo_eclair%d' % k, vh, fh, _halo_m((0.45, 0.30, 1.0), 0.45, 'halo_eclair', 2.0))):
+            o = O._maille(nom, vv, ff, mm, R)
+            cle_cache(o, quand[k], n)
         l = point(R, (x, 0.0, cz + 0.05), 0.0, (0.7, 0.65, 1.0), 0.03)
         cle(l.data, 'energy', lambda u, k=k: 1.3 if quand[k](u) else 0.0, n)
-    ecm = lumiere('embrun', (0.8, 0.92, 1.0), 0.8)
-    for i in range(70):       # embruns à l'étrave
-        ph, y = g.random(), g.uniform(-0.06, 0.05)
-        x, z = g.uniform(-0.16, 0.11), g.uniform(0.01, 0.045)
-        o = boule((0, 0, 0), g.uniform(0.0009, 0.0028), R, ecm, 6)
-        cle(o, 'location', lambda u, x=x, y=y, z=z, ph=ph: V3((x + 0.02 * ((u * 3 + ph) % 1), y,
-              cz - 0.04 + _houle(x, y, u) + z * math.sin(PI * ((u * 3 + ph) % 1)))), n)
 
 
 # ================================================================ 5. salamandre
@@ -1744,30 +1824,49 @@ def fiole_turquoise(graine=10):
     R = O._racine('fiole_turquoise')
     r = 0.100
     cz = r * 1.75
-    V = verre('fiole_v', (0.95, 0.99, 0.99), 1.15)
-    liq = _liquide('liq_turquoise', (0.0, 0.36, 0.36), 0.30, 1.05)
+    V = lisere(verre('fiole_v', (0.95, 0.99, 0.99), 1.15), 0.5, (0.35, 0.8, 1.0))
+    liq = mat('liq_turquoise', (0.0, 0.40, 0.40), 0.02, Transmission_Weight=0.9, IOR=1.05, Emission_Color=(0.0, 0.5, 0.45), Emission_Strength=0.3)
+    nt = liq.node_tree
+    tc = nt.nodes.new('ShaderNodeTexCoord')
+    sx = nt.nodes.new('ShaderNodeSeparateXYZ')
+    nt.links.new(tc.outputs['Object'], sx.inputs[0])
+    mr = nt.nodes.new('ShaderNodeMapRange')
+    mr.inputs['From Min'].default_value, mr.inputs['From Max'].default_value = cz - r, cz + r * 0.4
+    mr.inputs['To Min'].default_value, mr.inputs['To Max'].default_value = 0.85, 0.08
+    nt.links.new(sx.outputs['Z'], mr.inputs['Value'])
+    nt.links.new(mr.outputs['Result'], nt.nodes['Principled BSDF'].inputs['Emission Strength'])
     haut = _ballon_fiole(R, cz, r, 0.38, V, liq)
     _trepied(R, cz, r, 0.0)
     for h, e in ((haut - 0.002, 0.008), (haut - 0.075, 0.012)):
         O._anneau(R, laiton(), 0.026, e, 0.006, (0, 0, h))
+    reflet(R, r * 1.015, cz - r * 0.35, cz + r * 0.72, -48, 20, 0.75)
+    reflet(R, r * 1.015, cz - r * 0.3, cz + r * 0.5, 62, 7, 0.6, (0.4, 0.7, 1.0), 1)
     L = O._racine('bouchon')
     L.parent = R
     L.location = (0, 0, haut - 0.008)
     O._tour(L, mat('liege', (0.38, 0.21, 0.09), 0.9), [(0.019, 0), (0.027, 0.040), (0.025, 0.043), (0.001, 0.044)], 20)
     g = random.Random(graine)
     niv = cz + r * 0.975 * 0.38
-
-    def zone(g):
-        x, y = g.uniform(-0.055, 0.055), g.uniform(-0.075, 0.0)
-        return x, y, cz - math.sqrt(max(0, (r * 0.85) ** 2 - x * x - y * y)), niv
-    _MEM[R.name] = _bulles(R, 46, g, zone, (0.0025, 0.0095))
-    for i in range(70):       # mousse à la surface
-        a, d = g.uniform(0, TAU), math.sqrt(g.random()) * r * 0.86
-        boule((d * math.cos(a), d * math.sin(a), niv + 0.002), g.uniform(0.003, 0.0075), R, verre('mousse_v', (0.7, 1.0, 0.97), 1.25), 10)
+    # bulles bien dessinées, devant le liquide
+    bm_ = bulle_nette('bulle_fiole', (0.70, 1.0, 0.95), 1.6, 2.4)
+    _MEM[R.name] = []
+    for i in range(30):
+        ray = g.choice((0.004, 0.0055, 0.007, 0.009, 0.013, 0.017))
+        a = g.uniform(-1.25, 1.25)
+        x = r * 0.74 * math.sin(a) * g.uniform(0.25, 1.0)
+        bas = cz - math.sqrt(max(0, (r * 0.86) ** 2 - x * x))
+        o = boule((0, 0, 0), ray, R, bm_, 18)
+        o.name = 'bulle%02d' % i
+        ec = boule((-ray * 0.35, -ray * 0.88, ray * 0.38), ray * 0.16, o, lumiere('eclat_bulle', (0.8, 1.0, 1.0), 2.0), 8)
+        _MEM[R.name].append((o, x, bas, niv - ray, g.random()))
+    for i in range(34):       # collier de mousse au bord
+        a = TAU * i / 34
+        d = math.sqrt(r * r * 0.90 - (niv - cz) ** 2)
+        boule((d * g.uniform(0.82, 1.0) * math.cos(a), d * g.uniform(0.82, 1.0) * math.sin(a), niv + g.uniform(-0.006, 0.004)), g.uniform(0.002, 0.0062), R, bm_, 10)
     _MEM[R.name + 'jet'] = []
-    for i in range(18):
-        o = hors(boule((0, 0, 0), g.uniform(0.003, 0.008), R, verre('bulle_air', (0.6, 1.0, 0.95), 1.3), 10))
-        _MEM[R.name + 'jet'].append((o, g.uniform(0.34, 0.62), g.uniform(-0.05, 0.05), g.uniform(0.04, 0.11)))
+    for i in range(16):
+        o = hors(boule((0, 0, 0), g.uniform(0.004, 0.010), R, bm_, 14))
+        _MEM[R.name + 'jet'].append((o, g.uniform(0.34, 0.62), g.uniform(-0.07, 0.07), g.uniform(0.04, 0.13)))
     point(R, (0, 0.02, cz - 0.02), 0.4, (0.1, 1.0, 0.85), 0.04)
     R['haut'], R['niv'] = haut, niv
     return R
@@ -1775,7 +1874,14 @@ def fiole_turquoise(graine=10):
 
 def fiole_turquoise_action(R, n):
     haut = R['haut']
-    _monter(_MEM[R.name], n, 2)
+    for o, x, z0, z1, ph in _MEM[R.name]:
+        prof = math.sqrt(max(0.0, 0.097 ** 2 - x * x))
+        def pos(u, x=x, z0=z0, z1=z1, ph=ph):
+            k = (u * 2 + ph) % 1
+            zz = z0 + (z1 - z0) * k
+            y = -math.sqrt(max(0.0, 0.094 ** 2 - x * x - (zz - (z1 - 0.035)) ** 2 * 0.0 - (zz - 0.175) ** 2))
+            return V3((x + 0.004 * math.sin(TAU * (u * 3 + ph)), y, zz))
+        cle(o, 'location', pos, n)
     B = [o for o in R.children if o.name.startswith('bouchon')][0]
     saut = lambda u: min(1, max(0, (u - 0.48) / 0.34))
     cle(B, 'location', lambda u: V3((0.045 * math.sin(PI * saut(u)), 0, haut - 0.008 + 0.115 * math.sin(PI * saut(u))
@@ -2002,54 +2108,78 @@ def meteorite_action(R, n):
 
 # ================================================================ 13. cristaux (famille)
 
-def _prisme(parent, m, L, r, nom):
+def _prisme(parent, m, L, r, nom, graine=0):
+    """Cristal : six pans inégaux, pointe de travers au bout usé, arêtes adoucies."""
+    g = random.Random(graine * 31 + int(L * 1000))
+    ir = [g.uniform(0.78, 1.18) for _ in range(6)]
     v, f = [], []
-    anneaux = [(0.0, r * 0.80), (L * 0.72, r), (L * 0.76, r * 0.93)]
-    for z, ray in anneaux:
-        v += [V3((ray * math.cos(TAU * j / 6), ray * math.sin(TAU * j / 6), z)) for j in range(6)]
-    v.append(V3((r * 0.18, -r * 0.1, L)))
-    for i in range(2):
+    anneaux = [(0.0, r * 0.82), (L * 0.35, r * 0.94), (L * 0.70, r), (L * 0.73, r * 0.96)]
+    for k, (z, ray) in enumerate(anneaux):
+        for j in range(6):
+            zz = z + (g.uniform(-0.045, 0.045) * L if k >= 2 else 0)
+            v.append(V3((ray * ir[j] * math.cos(TAU * j / 6), ray * ir[j] * math.sin(TAU * j / 6), zz)))
+    dx, dy = g.uniform(-0.25, 0.25) * r, g.uniform(-0.25, 0.25) * r
+    for j in range(6):              # bout usé : un petit pan coupé
+        a = TAU * j / 6
+        v.append(V3((dx + r * 0.16 * math.cos(a), dy + r * 0.16 * math.sin(a), L - 0.10 * r * math.cos(a))))
+    nb = len(anneaux) + 1
+    for i in range(nb - 1):
         for j in range(6):
             a, b = i * 6 + j, i * 6 + (j + 1) % 6
             f.append((a, b, b + 6, a + 6))
-    f += [(12 + j, 12 + (j + 1) % 6, 18) for j in range(6)]
+    f.append(tuple(range((nb - 1) * 6, nb * 6)))
     f.append(tuple(range(6))[::-1])
-    return O._maille(nom, v, f, m, parent, lisse=False)
+    o = O._maille(nom, v, f, m, parent, lisse=False)
+    mod = o.modifiers.new('biseau', 'BEVEL')
+    mod.width = r * 0.07
+    mod.segments = 2
+    return o
 
 
-def _cristaux(teinte, lueur_, nom, graine):
+def _cristaux(teinte, pale, lueur_, nom, graine):
     R = O._racine(nom)
     z = socle(R, 0.130, 0.040)
     O._anneau(R, nacre_m(), 0.1275, 0.015, 0.006, (0, 0, 0.019))
     g = random.Random(graine)
-    roche = mat('roche_cristal', (0.22, 0.17, 0.12), 0.8)
-    for i in range(70):
-        a, d = g.uniform(0, TAU), math.sqrt(g.random()) * 0.105
-        o = boule((d * math.cos(a), d * math.sin(a), z + 0.006 + 0.016 * (1 - d / 0.11)), g.uniform(0.010, 0.022), R, roche, 5,
-                  (1, 1, 0.7))
-        o.rotation_euler = (g.uniform(-1, 1), g.uniform(-1, 1), g.uniform(0, 3))
+    roche = mat('gangue', (0.15, 0.105, 0.070), 0.85)
+    if not roche.get('fait'):
+        roche['fait'] = True
+        nt = roche.node_tree
+        tc = nt.nodes.new('ShaderNodeTexCoord').outputs['Object']
+        bs = nt.nodes['Principled BSDF']
+        nt.links.new(M._rampe(nt, M._bruit(nt, tc, 45.0, 8.0, 0.75), [(0.32, (0.030, 0.022, 0.018)), (0.50, (0.17, 0.115, 0.07)), (0.70, (0.48, 0.38, 0.26))]),
+                     bs.inputs['Base Color'])
+        M._relief(nt, bs, M._bruit(nt, tc, 130.0, 6.0, 0.7), 1.0, 0.006)
+    _roche_geo(R, roche, (0, 0, z + 0.004), 0.100, 0.085, 0.032, graine)
+    for i in range(26):
+        a = g.uniform(0, TAU)
+        d = g.uniform(0.065, 0.104)
+        o = _roche_geo(R, roche, (0, 0, 0), g.uniform(0.010, 0.022), g.uniform(0.009, 0.018), g.uniform(0.008, 0.017), graine * 50 + i, nom='eclat_r')
+        o.location = (d * math.cos(a), d * math.sin(a), z + 0.008 + 0.012 * (1 - d / 0.105))
+        o.rotation_euler = (g.uniform(-.6, .6), g.uniform(-.6, .6), g.uniform(0, 3))
     places = [(0.005, 0.015, 0.215, 0.032, 0.02, 0.05), (-0.045, 0.0, 0.150, 0.025, -0.38, 0.0), (0.050, 0.005, 0.160, 0.024, 0.40, 0.0),
               (-0.075, -0.015, 0.085, 0.019, -0.85, 0.15), (0.078, -0.01, 0.095, 0.020, 0.82, 0.1), (-0.020, -0.045, 0.095, 0.021, -0.25, 0.55),
               (0.035, -0.050, 0.070, 0.017, 0.35, 0.70), (-0.052, 0.045, 0.110, 0.018, -0.30, -0.50), (0.040, 0.050, 0.125, 0.020, 0.25, -0.45)]
     for i, (x, y, L, r, ry, rx) in enumerate(places):
-        m = verre('%s_%d' % (nom, i), teinte, 1.52, 0.06)
-        b = m.node_tree.nodes['Principled BSDF']
-        b.inputs['Emission Color'].default_value = (*lueur_, 1)
-        valeur(m, 'force', 0.3, 'Emission Strength')
-        o = _prisme(R, m, L, r, 'prisme%d' % i)
-        o.location = (x, y, z + 0.008)
+        m = _quartz('%s_%d' % (nom, i), teinte, pale)
+        o = _prisme(R, m, L, r, 'prisme%d' % i, i)
+        o.location = (x, y, z + 0.014)
         o.rotation_euler = (rx, ry, g.uniform(0, 1))
-        am = lumiere('%s_ame%d' % (nom, i), lueur_, 1.0)
-        valeur(am, 'force', 1.0, 'Emission Strength')
-        c = _prisme(R, am, L * 0.70, r * 0.24, 'ame%d' % i)
+        # l'âme : une lueur floue au pied, jamais un bâton
+        am = _halo_m(lueur_, 0.3, '%s_ame%d' % (nom, i), 1.6)
+        v_, f_ = _sphere_data(r * 0.62, 14, 10, (1, 1, L * 0.34 / (r * 0.62)), (0, 0, L * 0.36))
+        c = O._maille('ame%d' % i, v_, f_, am, R, angle=80)
         c.location, c.rotation_euler = o.location, o.rotation_euler
-    point(R, (0, -0.02, z + 0.07), 0.15, lueur_, 0.04)
-    ec = lumiere(nom + '_etoile', (1, 1, 1), 10)
+        for k in range(3):          # petites aiguilles à la racine
+            p = _prisme(R, m, L * g.uniform(0.18, 0.32), r * g.uniform(0.28, 0.45), 'aiguille', i * 5 + k)
+            p.location = (x + g.uniform(-0.022, 0.022), y + g.uniform(-0.022, 0.012), z + 0.018)
+            p.rotation_euler = (rx + g.uniform(-.6, .6), ry + g.uniform(-.6, .6), g.uniform(0, 3))
+    point(R, (0, -0.02, z + 0.07), 0.12, lueur_, 0.04)
+    point(R, (0.02, 0.10, z + 0.12), 0.35, lueur_, 0.04)
     for i in range(7):
-        o = hors(boule((0, 0, 0), 0.0035, R, ec, 6, (0.18, 0.18, 2.8)))
+        o = hors(boule((0, 0, 0), 0.0035, R, lumiere(nom + '_etoile', tuple(0.5 + 0.5 * c for c in lueur_), 6), 6, (0.18, 0.18, 2.8)))
         o.name = 'etoile%d' % i
-        h = boule((0, 0, 0), 0.0035, o, ec, 6, (15, 1, 0.065))
-        hors(h)
+        hors(boule((0, 0, 0), 0.0035, o, lumiere(nom + '_etoile', (1, 1, 1), 6), 6, (15, 1, 0.065)))
     R['nom'] = nom
     return R
 
@@ -2057,11 +2187,11 @@ def _cristaux(teinte, lueur_, nom, graine):
 def _cristaux_action(R, n):
     nom, z = R['nom'], 0.040
     ordre = (3, 1, 5, 7, 0, 8, 6, 2, 4)
-    eclat = lambda u, i: math.exp(-((((u - 0.12 - 0.074 * ordre.index(i)) + 0.5) % 1 - 0.5) / 0.055) ** 2)
-    tout = lambda u: math.exp(-((u - 0.86) / 0.055) ** 2)
+    eclat = lambda u, i: math.exp(-((((u - 0.12 - 0.074 * ordre.index(i)) + 0.5) % 1 - 0.5) / 0.065) ** 2)
+    tout = lambda u: math.exp(-((u - 0.86) / 0.06) ** 2)
     for i in range(9):
-        cle_val(bpy.data.materials['%s_%d' % (nom, i)], 'force', lambda u, i=i: 0.012 + 0.75 * eclat(u, i) + 0.22 * tout(u), n)
-        cle_val(bpy.data.materials['%s_ame%d' % (nom, i)], 'force', lambda u, i=i: 0.08 + 6 * eclat(u, i) + 1.6 * tout(u), n)
+        cle_val(bpy.data.materials['%s_%d' % (nom, i)], 'force', lambda u, i=i: 0.008 + 0.16 * eclat(u, i) + 0.06 * tout(u), n)
+        cle_val(bpy.data.materials['%s_ame%d' % (nom, i)], 'force', lambda u, i=i: 0.03 + 1.5 * eclat(u, i) + 0.5 * tout(u), n)
     pr = {o.name.split('.')[0]: o for o in R.children}
     for k in range(7):
         i = ordre[(k * 2) % 9] if k < 6 else 0
@@ -2079,11 +2209,11 @@ info('cristaux', 'Des cristaux roses.', 'cristaux', 'carillon aigu, puis accord'
 
 
 def cristal():
-    return _cristaux((0.28, 0.88, 0.84), (0.0, 0.75, 0.62), 'cristal_t', 13)
+    return _cristaux((0.07, 0.62, 0.60), (0.55, 0.94, 0.90), (0.0, 0.70, 0.58), 'cristal_t', 13)
 
 
 def cristaux():
-    return _cristaux((1.0, 0.62, 0.80), (1.0, 0.10, 0.42), 'cristal_r', 31)
+    return _cristaux((0.88, 0.22, 0.48), (1.0, 0.70, 0.84), (1.0, 0.08, 0.38), 'cristal_r', 31)
 
 
 cristal_action = cristaux_action = _cristaux_action
@@ -2162,7 +2292,7 @@ def alambic(graine=14):
     e = lueur(G, 0.0015, (1.0, 0.55, 0.05), 2.0, 11, 0.5, 'eclat_goutte')
     for i in range(6):
         v, f = _volute_geo(0, i % 3, xp, 0.3, 1 if i < 3 else -1)
-        o = hors(O._maille('volute%d' % i, v, f, _halo_m((0.72, 0.80, 1.0), 0.20, 'vapeur_douce', 1.6), R, angle=80))
+        o = O._maille('volute%d' % i, v, f, _halo_m((0.62, 0.72, 1.0), 0.085, 'vapeur_douce', 2.6), R, angle=80)
         o.visible_shadow = False
     point(R, (xp, -0.01, 0.035), 0.12, (0.15, 0.35, 1.0), 0.01)
     point(R, (xs - 0.05, -0.08, 0.13), 0.08, (1.0, 0.7, 0.3), 0.01)
@@ -2204,7 +2334,11 @@ def _coque_oeuf(parent, m, haut, dent, nom):
         for j in range(NQ):
             a, b = i * NQ + j, i * NQ + (j + 1) % NQ
             f.append((a, a + NQ, b + NQ, b))
-    return O._maille(nom, v, f, m, parent, angle=60, recalc=False)
+    o = O._maille(nom, v, f, m, parent, angle=35, recalc=True)
+    mod = o.modifiers.new('epais', 'SOLIDIFY')
+    mod.thickness = 0.0045
+    mod.offset = -1
+    return o
 
 
 info('oeuf', 'Un œuf moucheté sous cloche.', 'vivant', 'toc toc, petit craquement, « piou »', 'lueur dorée par la fêlure',
@@ -2255,7 +2389,25 @@ def oeuf(graine=15):
         boule((0, 0, 0), 0.0135, Y, mat('blanc_oeil', (0.9, 0.86, 0.75), 0.15, Emission_Color=(0.9, 0.8, 0.6), Emission_Strength=0.2), 20)
         boule((-0.002 * s_, -0.011, 0.001), 0.0068, Y, mat('noir', (0.005, 0.005, 0.005), 0.05), 16, (1, 0.6, 1))
         boule((-0.004 * s_ - 0.003, -0.0165, 0.005), 0.0022, Y, lumiere('eclat', (1, 1, 1), 6), 8)
-    V = verre('cloche_oeuf', (0.97, 0.99, 1.0), 1.16)
+    duv = mat('duvet', (0.95, 0.66, 0.10), 0.9, Emission_Color=(0.9, 0.55, 0.05), Emission_Strength=0.35)
+    D = O._racine('duvet_o')
+    D.parent = E
+    v, f = [], []
+    for s_ in (-1, 1):
+        for i in range(150):
+            a = g.uniform(0, TAU)
+            d = g.uniform(0.0125, 0.021)
+            p = V3((0.017 * s_ + d * math.cos(a), -0.036 + 0.006 * g.random(), 0.100 + d * math.sin(a) * 0.9))
+            q = p + V3((math.cos(a) * 0.006 + g.gauss(0, 0.002), -g.uniform(0.001, 0.006), math.sin(a) * 0.006 + g.gauss(0, 0.002)))
+            O._tube_data(v, f, [p, q], [0.0007, 0.0002], 4)
+    for i in range(60):           # la houppe
+        p = V3((g.gauss(0, 0.006), -0.036 + g.gauss(0, 0.004), 0.117 + g.gauss(0, 0.002)))
+        O._tube_data(v, f, [p, p + V3((g.gauss(0, 0.006), g.gauss(0, 0.004), g.uniform(0.006, 0.016)))], [0.0008, 0.0002], 4)
+    O._maille('plumes', v, f, duv, D)
+    bec = mat('bec', (0.9, 0.35, 0.01), 0.35, Emission_Color=(0.8, 0.3, 0.0), Emission_Strength=0.2)
+    O._tube(D, bec, [(0, -0.038, 0.088), (0, -0.050, 0.086), (0, -0.056, 0.083)], [0.0062, 0.0035, 0.0004], 10, 10)
+    reflet(R, 0.1045, z + 0.035, z + 0.135, -50, 20, 0.55)
+    V = lisere(verre('cloche_oeuf', (0.97, 0.99, 1.0), 1.16), 0.5)
     prof = [(0.104, z), (0.103, z + 0.135)]
     prof += [(0.103 * math.cos(t), z + 0.135 + 0.085 * math.sin(t)) for t in [PI / 2 * i / 10 for i in range(1, 10)]]
     prof += [(0.014, z + 0.221), (0.012, z + 0.232), (0.022, z + 0.245), (0.018, z + 0.260), (0.001, z + 0.264)]
@@ -2283,6 +2435,10 @@ def oeuf_action(R, n):
             cle(Y, 'scale', lambda u: V3((1, 1, 0.08 if 0.66 <= u < 0.70 else 1)), n)
             for o in Y.children:
                 cle_cache(o, lambda u: sort(u) > 0.15, n)
+    D = [o for o in E.children if o.name.startswith('duvet')][0]
+    cle(D, 'location', lambda u: V3((0.006 * math.sin(TAU * doux(.56, .76, u)), 0, 0.012 * sort(u) - 0.012)), n)
+    for o in D.children:
+        cle_cache(o, lambda u: sort(u) > 0.15, n)
 
 
 # ================================================================ 16. la mandragore
@@ -2295,7 +2451,7 @@ def mandragore(graine=16):
     R = O._racine('mandragore')
     z = socle(R, 0.150, 0.022, m=laiton())
     V = lisere(verre('bocal_mandragore', (0.96, 0.99, 0.98), 1.10), 0.55)
-    _bocal(R, z, 0.136, 0.285, V)
+    _bocal(R, z, 0.136, 0.295, V)
     _ornements(R, 0.136, z)
     reflet(R, 0.1375, z + 0.055, z + 0.215, -52, 17, 0.55)
     reflet(R, 0.1375, z + 0.07, z + 0.20, 60, 5, 0.6, (0.35, 0.55, 1.0), 1)
@@ -2307,9 +2463,9 @@ def mandragore(graine=16):
         q = TAU * a
         r = 0.122 * max(0.004, b)
         p = V3((r * math.cos(q), r * math.sin(q), 0))
-        p.z = z + 0.012 + 0.030 * (1 - b ** 2) * (1 - 0.3 * math.sin(q) * -1) + 0.010 * noise.noise(p * 45) + 0.004 * noise.noise(p * 160)
+        p.z = z + 0.028 + 0.028 * (1 - b ** 2) * (1 - 0.3 * math.sin(q) * -1) + 0.010 * noise.noise(p * 45) + 0.004 * noise.noise(p * 160)
         if b > 0.98:
-            p.z = z + 0.008
+            p.z = z + 0.006
         return p
     v, f = grille(72, 20, sol, True)
     O._maille('terre', v, f, terre, R, angle=30, recalc=False)
@@ -2331,7 +2487,7 @@ def mandragore(graine=16):
     peau = mat('ecorce_m', col=True, rugo=0.52, Subsurface_Weight=0.15, Subsurface_Scale=0.008, Coat_Weight=0.15, Emission_Strength=0.035)
     C = O._racine('corps_m')
     C.parent = R
-    C.location = (0, 0.006, z + 0.030)
+    C.location = (0, 0.006, z + 0.040)
     v, f = [], []
     ajoute(v, f, *_sphere_data(0.050, 28, 20, (1.0, 0.85, 1.10), (0.0, 0.016, 0.045)))
     for s_ in (-1, 1):
@@ -2413,8 +2569,8 @@ def mandragore(graine=16):
         m2 = m1 + V3((s_ * g.uniform(-0.004, 0.016), g.gauss(0, 0.008), g.uniform(-0.050, -0.018)))
         O._tube(T, peau, [dep, m1, m2], [0.0028, 0.0014, 0.0003], 18, 5, col=(0.40, 0.25, 0.11))
     vert = mat('feuille_mandra', col=True, rugo=0.34, Coat_Weight=0.25, Emission_Strength=0.09, Subsurface_Weight=0.2, Subsurface_Scale=0.008)
-    for i, (incl, L, courbe_, dy) in enumerate(((-1.38, 0.108, -0.9, -0.012), (-0.70, 0.100, -0.45, 0.012), (-0.08, 0.072, 0.25, 0.018),
-                                               (0.55, 0.092, 0.45, 0.004), (1.22, 0.112, 0.9, -0.014))):
+    for i, (incl, L, courbe_, dy) in enumerate(((-1.42, 0.088, -0.9, -0.012), (-0.74, 0.078, -0.45, 0.012), (-0.08, 0.052, 0.25, 0.018),
+                                               (0.58, 0.072, 0.45, 0.004), (1.28, 0.090, 0.9, -0.014))):
         F = O._racine('pousse%d' % i)
         F.parent = T
         F.location = c + V3((0.012 * math.sin(incl), dy, 0.046))
@@ -2593,6 +2749,119 @@ def _oeil_sal_pose(v, j):
     t = (sum((v[3 * 20 + q] for q in range(20)), V3()) / 20 - centre).normalized()    # vers le museau
     regard = (nor + t * 0.25 + V3((0, -0.10, 0))).normalized()
     return centre + nor * ((p - centre).length - 0.0050), regard.to_track_quat('-Y', 'Z').to_euler()
+
+
+def _roche_geo(R, m, pos, rx, ry, rz, graine, sub=4, nom='roc', plat=False):
+    """Roche brute anguleuse : boule bosselée par des plans de cassure."""
+    g = random.Random(graine)
+    v, f = _sphere_data(1.0, 40, 28)
+    plans = []
+    for _ in range(26):
+        d = V3((g.gauss(0, 1), g.gauss(0, 1), g.gauss(0, 1))).normalized()
+        plans.append((d, g.uniform(0.72, 1.02)))
+    out = []
+    for p in v:
+        d = p.normalized()
+        r = 1.15
+        for n_, h in plans:
+            c = d.dot(n_)
+            if c > 0.2:
+                r = min(r, h / c)
+        r *= 1 + 0.10 * noise.noise(d * 3.5 + V3((graine, 0, 0))) + 0.06 * noise.noise(d * 9)
+        out.append(V3((d.x * r * rx, d.y * r * ry, d.z * r * rz)) + V3(pos))
+    return O._maille(nom, out, f, m, R, lisse=False)
+
+
+def _quartz(nom, teinte, pale):
+    """Verre teinté à inclusions : voiles laiteux, stries, coeur plus sombre."""
+    m = bpy.data.materials.get(nom)
+    if m:
+        return m
+    m = verre(nom, teinte, 1.54, 0.01)
+    nt = m.node_tree
+    N, L = nt.nodes.new, nt.links.new
+    b = nt.nodes['Principled BSDF']
+    tc = N('ShaderNodeTexCoord').outputs['Object']
+    voile = M._bruit(nt, tc, 34.0, 6.0, 0.72, 1.6)
+    L(M._rampe(nt, voile, [(0.34, [c * 0.55 for c in teinte]), (0.52, teinte), (0.68, pale)]), b.inputs['Base Color'])
+    mr = N('ShaderNodeMapRange')
+    mr.inputs['From Min'].default_value, mr.inputs['From Max'].default_value = 0.52, 0.70
+    mr.inputs['To Min'].default_value, mr.inputs['To Max'].default_value = 0.0, 0.16
+    L(voile, mr.inputs['Value'])
+    L(mr.outputs['Result'], b.inputs['Roughness'])
+    mp = N('ShaderNodeMapping')
+    mp.inputs['Scale'].default_value = (0.15, 0.15, 1.0)
+    L(tc, mp.inputs['Vector'])
+    M._relief(nt, b, M._bruit(nt, mp.outputs['Vector'], 420.0, 2.0), 0.35, 0.0012)
+    mu = N('ShaderNodeMath')
+    mu.operation = 'MULTIPLY'
+    inc = N('ShaderNodeMapRange')
+    inc.inputs['From Min'].default_value, inc.inputs['From Max'].default_value = 0.42, 0.72
+    inc.inputs['To Min'].default_value, inc.inputs['To Max'].default_value = 0.08, 2.0
+    L(M._bruit(nt, tc, 60.0, 4.0, 0.65, 2.0), inc.inputs['Value'])
+    L(inc.outputs['Result'], mu.inputs[0])
+    L(valeur(m, 'force', 0.15), mu.inputs[1])
+    L(mu.outputs[0], b.inputs['Emission Strength'])
+    return m
+
+
+def _canal_geo(k, bat, R0, H, z0, haut=0.0, n=16):
+    """Canal radiaire : suit l'ombrelle, se ramifie près du bord."""
+    def sur(a, b):
+        q = TAU * a
+        t = b * 1.72
+        r = R0 * math.sin(min(t, 1.62)) * (1 - 0.22 * bat * doux(0.4, 1.0, b)) * (1 + 0.07 * math.cos(q * 12) * doux(0.65, 1.0, b)) * 1.018
+        z = z0 + H * math.cos(t) * (1 + 0.22 * bat) - H * 0.09 * abs(math.sin(q * 6)) * doux(0.75, 1.0, b) + 0.0008
+        return V3((r * math.cos(q), r * math.sin(q), z + haut))
+    v, f = [], []
+    a0 = k / n
+    O._tube_data(v, f, [sur(a0 + 0.004 * math.sin(i * 1.7 + k), 0.12 + 0.86 * i / 14) for i in range(15)], [R0 * 0.006, R0 * 0.016, R0 * 0.010], 5)
+    for s in (-1, 1):
+        O._tube_data(v, f, [sur(a0 + s * 0.028 * (i / 6) ** 0.8, 0.55 + 0.43 * i / 6) for i in range(7)], [R0 * 0.008, R0 * 0.005], 4)
+    return v, f
+
+
+def _deferle(x, y, u):
+    """Décalage en x des crêtes : la lame s'enroule vers le bateau."""
+    c = -0.140 + 0.016 * math.sin(TAU * u)
+    h = _houle(x, y, u) - 0.022
+    return 0.75 * max(0.0, h) if abs(x - c) < 0.05 else 0.0
+
+
+def _ecume_geo(u, cz, germes):
+    """Écume : des paquets de perles qui ne vivent que sur les crêtes et la ligne de flottaison."""
+    v, f = [], []
+    base = _sphere_data(1.0, 6, 4)
+    rm = _RB * 0.975
+    w = math.sqrt(rm * rm - 0.04 ** 2)
+    for x, yk, r, dx, dz, front in germes:
+        y = -w * 0.97 if front else yk * w
+        att = 0.62 if front else 0.62 + 0.38 * math.sin(PI * (yk + 1) / 2)
+        h = _houle(x, y if not front else -w, u)
+        k = 1.0 if front else doux(0.012, 0.030, h + 0.004 * math.sin(x * 400))
+        if front:
+            k = 0.45 + 0.55 * doux(-0.01, 0.03, h)
+        c = V3((x + dx + _deferle(x, y, u) * att, y + (-0.006 if front else 0), cz + min(-0.040 + h * att, rm * 0.62) + dz))
+        ajoute(v, f, [c + p * (r * max(0.02, k)) for p in base[0]], base[1])
+    return v, f
+
+
+def _eclair_geo(depart, graine, long_=0.13):
+    """Éclair ramifié : déplacement du milieu, trois branches."""
+    g = random.Random(graine)
+
+    def brise(a, b, ecart, niv):
+        if niv == 0:
+            return [a, b]
+        m = (a + b) / 2 + V3((g.uniform(-ecart, ecart), 0, g.uniform(-ecart, ecart) * 0.5))
+        return brise(a, m, ecart * 0.55, niv - 1)[:-1] + brise(m, b, ecart * 0.55, niv - 1)
+    tronc = brise(depart, depart + V3((g.uniform(-0.03, 0.03), 0, -long_)), 0.022, 4)
+    branches = [(tronc, 0.0012)]
+    for i in (4, 7, 11):
+        a = tronc[i]
+        s = g.choice((-1, 1))
+        branches.append((brise(a, a + V3((s * g.uniform(0.025, 0.05), 0, -g.uniform(0.02, 0.045))), 0.010, 3), 0.0007))
+    return branches
 
 
 # ---------------------------------------------------------------- registre pour studio.py

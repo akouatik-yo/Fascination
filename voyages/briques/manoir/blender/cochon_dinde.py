@@ -137,16 +137,18 @@ def m_peau():
     f = n.bruit(o, 26, 4)
     col = n.mix(.55, col, n.rampe(f, ((.30, (.78, .70, .68)), (.52, (1, 1, 1)), (.72, (1.0, .84, .80)))), 'MULTIPLY')
     # marbrures fines et taches de son
-    col = n.mix(n.borne(n.bruit(o, 130, 3), .52, .70, 0, .22), col, (.62, .15, .12))
-    tache = n.math('MULTIPLY', n.borne(n.voro(o, 105), .10, .22, 1, 0), n.attr('taches'))
-    col = n.mix(n.math('MULTIPLY', tache, .55), col, (.36, .10, .055))
-    pores = n.voro(o, 520)
-    rides = n.bruit(n.vec(o, (1, 1.8, 1)), 95, 5, .62)
-    nr = n.relief(rides, .30, .0022)
-    nr = n.relief(pores, .32, .0007, nr)
+    col = n.mix(n.borne(n.bruit(o, 130, 4, .65), .48, .70, 0, .38), col, (.56, .105, .085))
+    tache = n.math('MULTIPLY', n.borne(n.voro(o, 125), .12, .26, 1, 0), n.attr('taches'))
+    col = n.mix(n.math('MULTIPLY', tache, .75), col, (.30, .080, .042))
+    pores = n.voro(o, 430)
+    rides = n.bruit(n.vec(o, (1, 1.8, 1)), 95, 6, .66)
+    craq = n.voro(n.vec(o, (1, 1.5, 1)), 210, 'DISTANCE_TO_EDGE')
+    nr = n.relief(rides, .45, .0030)
+    nr = n.relief(n.borne(craq, 0, .12), .28, .0008, nr)
+    nr = n.relief(pores, .55, .0009, nr)
     rug = n.borne(n.bruit(o, 60, 3), .3, .7, .40, .56)
     n.pose(Base_Color=col, Normal=nr, Roughness=n.math('SUBTRACT', rug, n.math('MULTIPLY', hum, .24)),
-           Subsurface_Weight=.42, Subsurface_Scale=.0085, Subsurface_Radius=(1., .36, .22), IOR=1.42,
+           Subsurface_Weight=.34, Subsurface_Scale=.0075, Subsurface_Radius=(1., .30, .18), IOR=1.42,
            Coat_Weight=n.math('MULTIPLY', hum, .55), Coat_Roughness=.16, Sheen_Weight=.12, Sheen_Roughness=.4, Sheen_Tint=(1., .72, .6))
     return n.m
 
@@ -196,9 +198,9 @@ def _irise(n, zone, graine):
     n.l(g.outputs['Incoming'], d.inputs[0])
     n.l(g.outputs['Normal'], d.inputs[1])
     f = n.math('ABSOLUTE', d.outputs['Value'])
-    f = n.math('ADD', n.math('MULTIPLY', f, .62), n.math('ADD', n.math('MULTIPLY', graine, .26), n.math('MULTIPLY', zone, .34)))
-    return n.rampe(f, ((.16, (.30, .050, .10)), (.34, (.62, .15, .035)), (.52, (.70, .30, .055)), (.68, (.36, .34, .060)),
-                       (.82, (.050, .34, .12)), (1.0, (.025, .24, .26))))
+    f = n.math('ADD', n.math('MULTIPLY', f, .44), n.math('ADD', n.math('MULTIPLY', graine, .16), n.math('MULTIPLY', zone, .42)))
+    return n.rampe(f, ((.06, (.16, .030, .060)), (.20, (.34, .070, .022)), (.38, (.50, .150, .030)), (.56, (.46, .215, .040)), (.70, (.22, .24, .045)),
+                       (.83, (.040, .25, .085)), (1.0, (.020, .17, .18))))
 
 
 def m_plume(sorte):
@@ -223,15 +225,18 @@ def m_plume(sorte):
     if sorte == 'manteau':
         sombre = (.020, .012, .009)
         fond = n.mix(n.borne(yb, .20, .52), (.050, .030, .022), ir)
-        fond = n.mix(n.math('MULTIPLY', n.borne(yb, .74, .80), n.borne(yb, .90, .94, 1, 0)), fond, sombre)
-        fond = n.mix(n.borne(yb, .925, .965), fond, n.mix(al, (.60, .25, .09), (.74, .46, .26)))
-        rose = n.mix(n.borne(y, .15, .95), (.60, .22, .18), (.90, .52, .45))
+        # cœur irisé, ourlet noir de velours qui suit l'arrondi, mince liseré clair
+        ro = n.math('ADD', yb, n.math('MULTIPLY', n.math('MULTIPLY', x, x), .10))
+        fond = n.mix(n.math('MULTIPLY', n.borne(n.math('SUBTRACT', 1., x), .55, .0, 0, .55), 1.), fond, (.075, .034, .018))
+        fond = n.mix(n.math('MULTIPLY', n.borne(ro, .875, .915), n.borne(ro, .965, .985, 1, 0)), fond, sombre)
+        fond = n.mix(n.borne(ro, .975, 1.01, 0, .75), fond, n.mix(al, (.42, .17, .065), (.60, .34, .17)))
+        rose = n.mix(n.borne(y, .05, .80), (.74, .34, .285), (.93, .62, .54))
         # la bascule se fait par la pointe : plume rose cernée de bronze, puis bronze à pied rose
         part = n.borne(n.math('ADD', n.math('MULTIPLY', te, 1.9), n.math('MULTIPLY', n.math('SUBTRACT', y, 1.0), .9)), .25, .75)
         col = n.mix(part, rose, fond)
-        metal = n.math('MULTIPLY', part, n.borne(yb, .25, .55, .10, .72))
-        rug, tl = .36, n.borne(part, 0, 1, .42, .10)
-        quill = n.mix(part, (.88, .55, .46), (.34, .20, .11))
+        metal = n.math('MULTIPLY', part, n.borne(yb, .25, .55, .05, .50))
+        rug, tl = n.borne(part, 0, 1, .60, .40), n.borne(part, 0, 1, .50, .10)
+        quill = n.mix(part, (.90, .58, .50), (.20, .105, .055))
     elif sorte == 'remige':
         v = n.n('CombineXYZ')
         n.l(n.math('MULTIPLY', uv.outputs[0], 3.), v.inputs[0])
@@ -239,10 +244,10 @@ def m_plume(sorte):
         n.l(n.math('MULTIPLY', al, 40.), v.inputs[2])
         o = n.math('ADD', n.math('MULTIPLY', y, 62.), n.math('ADD', n.math('MULTIPLY', x, -2.8), n.math('MULTIPLY', n.bruit(v.outputs[0], 1.4, 2), 5.)))
         b = n.borne(n.math('SINE', o), -.15, .35)
-        col = n.mix(b, (.045, .027, .018), n.mix(x, (.50, .29, .16), (.74, .54, .36)))
+        col = n.mix(b, (.045, .027, .018), n.mix(x, (.36, .19, .095), (.60, .40, .24)))
         col = n.mix(.18, col, ir)
         col = n.mix(n.borne(yb, .955, .985), col, (.82, .64, .46))
-        metal, rug, tl, quill = .12, .42, .16, (.50, .33, .20)
+        metal, rug, tl, quill = .05, .52, .16, (.42, .26, .15)
     else:
         v = n.n('CombineXYZ')
         n.l(n.math('MULTIPLY', uv.outputs[0], 7.), v.inputs[0])
@@ -250,23 +255,23 @@ def m_plume(sorte):
         n.l(n.math('MULTIPLY', al, 60.), v.inputs[2])
         verm = n.borne(n.bruit(v.outputs[0], .55, 3, .6, .5), .44, .56)
         larges = n.borne(n.math('SINE', n.math('ADD', n.math('MULTIPLY', y, 46. if sorte == 'rectrice' else 34.), n.math('MULTIPLY', x, -1.2))), -.5, .6)
-        rouille = n.mix(x, (.42, .135, .040), (.56, .22, .075))
+        rouille = n.mix(x, (.36, .100, .028), (.46, .155, .048))
         f = n.math('MULTIPLY', verm, n.borne(larges, 0, 1, .25, 1.0))
-        col = n.mix(f, (.030, .015, .010), rouille)
+        col = n.mix(f, (.040, .019, .011), rouille)
         col = n.mix(n.borne(y, .10, .40, .75, 0), col, (.030, .017, .012))
-        cu = n.math('MULTIPLY', n.borne(yb, .66, .74), n.borne(yb, .775, .80, 1, 0))
-        col = n.mix(n.math('MULTIPLY', cu, .75), col, ir)
-        col = n.mix(n.borne(yb, .775, .80), col, (.014, .009, .008))
-        creme = n.mix(n.borne(yb, .90, .99), (.66, .30, .10), (.95, .78, .58))
-        col = n.mix(n.borne(yb, .885, .905), col, creme)
-        metal = n.math('MULTIPLY', n.borne(yb, .88, .90, 1, 0), .30 if sorte == 'rectrice' else .42)
-        rug, tl, quill = .36, n.borne(yb, .88, .92, .10, .38), (.40, .24, .13)
+        cu = n.math('MULTIPLY', n.borne(yb, .20, .50), n.borne(yb, .80, .82, 1, 0))
+        col = n.mix(n.math('MULTIPLY', cu, .22 if sorte == 'rectrice' else .45), col, ir)
+        col = n.mix(n.borne(yb, .805, .825), col, (.012, .008, .007))
+        creme = n.mix(n.borne(yb, .90, .99), (.52, .215, .065), (.84, .60, .38))
+        col = n.mix(n.borne(yb, .895, .915), col, creme)
+        metal = n.math('MULTIPLY', cu, .12 if sorte == 'rectrice' else .28)
+        rug, tl, quill = .52, n.borne(yb, .88, .92, .06, .34), (.34, .19, .095)
     g = n.n('VectorMath', operation='SCALE')
     n.l(col, g.inputs[0])
     n.l(grain, g.inputs['Scale'])
     col = n.mix(rach, g.outputs[0], quill)
     n.pose(Base_Color=col, Metallic=n.math('MULTIPLY', metal, n.math('SUBTRACT', 1, rach)) if not isinstance(metal, float) else metal,
-           Roughness=rug, Specular_IOR_Level=.45, Sheen_Weight=.10, Sheen_Roughness=.35)
+           Roughness=rug, Specular_IOR_Level=.28, Sheen_Weight=.06, Sheen_Roughness=.35)
     tr = n.n('BsdfTranslucent')
     n.l(col, tr.inputs[0])
     mx = n.n('MixShader')
@@ -283,9 +288,9 @@ def m_poil():
     h = n.n('BsdfHairPrincipled')
     h.parametrization = 'COLOR'
     i = n.n('HairInfo')
-    col = n.mix(i.outputs['Random'], (.80, .47, .36), (.93, .72, .58))
+    col = n.mix(i.outputs['Random'], (.84, .55, .42), (.95, .80, .66))
     n.l(col, h.inputs['Color'])
-    for k, v in (('Roughness', .34), ('Radial Roughness', .42), ('Random Color', .08)):
+    for k, v in (('Roughness', .34), ('Radial Roughness', .42)):
         h.inputs[k].default_value = v
     n.l(h.outputs[0], n.out.inputs[0])
     return n.m
@@ -393,9 +398,9 @@ def couleurs_peau(P, pl):
     c = vers(c, .85 * ded, (.64, .165, .130))
     # lèvres et fond de la bouche
     bo = np.abs(z - C.levre(x, f)) * (f > .050) + (f <= .050) * 1.
-    c = vers(c, .6 * np.exp(-(bo / .0060) ** 2) * tete, (.50, .105, .090))
-    inter = (bo < .0026) * tete * 1.
-    c = vers(c, inter * .9, (.16, .020, .022))
+    c = vers(c, .75 * np.exp(-(bo / .0070) ** 2) * tete, (.50, .105, .090))
+    inter = (bo < .0015) * tete * 1.
+    c = vers(c, inter * .9, (.20, .022, .024))
     # paupières, tour de l'œil
     oe = np.linalg.norm(X - C.OEIL, axis=1)
     c = vers(c, .60 * lis(.058, .036, oe), (.66, .185, .165))
@@ -410,8 +415,9 @@ def couleurs_peau(P, pl):
     c = vers(c, .65 * g, (.33, .215, .36))
     # genoux, boulets
     c = vers(c, .5 * np.exp(-((P[:, 2] - .15) / .025) ** 2) * (P[:, 1] < -.1), (.66, .190, .150))
-    co = pl.couvert(P)
-    c = vers(c, .92 * co, (.095, .042, .026))
+    co, te = pl.couvert(P, True)
+    c = vers(c, .92 * co * lis(.15, .5, te), (.095, .042, .026))
+    c = vers(c, .7 * co * (1 - lis(.15, .5, te)), (.60, .215, .175))
     tach = lis(.06, .12, f) * (1 - lis(.17, .18, f)) * lis(-.03, .01, z) + .8 * joue + .25 * (P[:, 2] > .3) * (1 - tete)
     hum = groin * .9 + .8 * inter + .25 * lis(.046, .036, oe)
     return c.astype(F), hum.astype(F), np.clip(tach, 0, 1).astype(F)
@@ -494,7 +500,7 @@ class Bete:
             self.poils.parent = R
             h.materials.append(m_poil())
             t = np.linspace(0, 1, n)
-            ra = .000135 * (1 - .82 * t ** 1.3)[None] * (.75 + .5 * self.duvet['h'])[:, None]
+            ra = .00019 * (1 - .85 * t ** 1.5)[None] * (.75 + .5 * self.duvet['h'])[:, None]
             a = h.attributes.get('radius') or h.attributes.new('radius', 'FLOAT', 'POINT')
             a.data.foreach_set('value', ra.astype(F).ravel())
         print('bête construite', round(time.time() - t0, 1), 's ;', len(self.plumes), 'plumes ;', self.nb_tri, 'triangles', flush=True)

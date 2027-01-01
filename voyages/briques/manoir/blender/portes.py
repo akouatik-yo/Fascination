@@ -1,6 +1,7 @@
 """Les portes du manoir (Blender, module bpy) et leurs images d'écran de chargement.
 
 Chaque `porte_x(ouverture=0..1)` rend un VIDE racine : origine au sol au milieu du seuil, face vers -Y, mètres.
+Posée dans un décor : appeler `eclairer(True)` (la lumière de derrière est éteinte par défaut).
 Le chambranle est fixe ; chaque vantail pend à un vide « gond-* » (rotation Z) ; `ouvrir(racine, u)` anime.
 La lumière de derrière est un ensemble à part (objets à propriété `lueur`), réglé par `eclairer()`.
 
@@ -547,12 +548,9 @@ class Porte:
         """Panneau de lumière, trait dans le jeu du vantail, et lampes rasantes qui lèchent le sol et le cadre."""
         c = self.lum
         x0, x1 = self.c[0][0], self.c[-1][0]
-        # loin derrière (le vantail s'ouvre devant), agrandi selon la perspective pour rester caché par le cadre
-        yf = 1.25
-        k = (DISTANCE + yf) / (DISTANCE + 0.1) * 1.015
-        pts = [(x * k, OEIL + (z - OEIL) * k) for x, z in self.c]
-        pts[0], pts[-1] = (pts[0][0], 0.0), (pts[-1][0], 0.0)
-        pan = plaque(self.R, clarte(self.R.name + '_fond', c, 1.15 * force, self.h * 0.45, self.w), pts, yf, yf + 0.01,
+        # au ras du chambranle pour les décors ; `reculer` l'éloigne quand le vantail doit s'ouvrir devant
+        x_ = [(x * 1.02, z) for x, z in self.c]
+        pan = plaque(self.R, clarte(self.R.name + '_fond', c, 1.3 * force, self.h * 0.45, self.w), x_, 0.115, 0.125,
                      0, 'fond')
         pan['lueur'] = 1
         trait = lumiere(self.R.name + '_trait', c, (0.0, 2.2 * force))
@@ -584,7 +582,21 @@ def contour_de(racine):
     return c[:-1:pas] + [c[-1]]
 
 
+def reculer(racine, yf=1.25):
+    """Éloigne le fond lumineux (le vantail le traverserait), agrandi selon la perspective de l'écran de
+    chargement pour rester caché par le chambranle. Sans effet s'il est déjà reculé."""
+    for o in racine.children:
+        if o.type == 'MESH' and o.name.startswith('fond') and not o.get('recule'):
+            k = (DISTANCE + yf) / (DISTANCE + 0.1) * 1.015 / 1.02
+            for v in o.data.vertices:
+                x, y, z = v.co
+                v.co = (x * k, yf + (y - 0.115), 0.0 if z < 0.05 else OEIL + (z - OEIL) * k)
+            o['recule'] = 1
+
+
 def ouvrir(racine, u):
+    if u > 0:
+        reculer(racine)
     for o in racine.children:
         if o.name.startswith('gond'):
             o.rotation_euler.z = o.get('sens', 1.0) * u * math.radians(108)
@@ -1016,7 +1028,7 @@ def porte_vitrail(ouverture=0.0, graine=6):
                       (0.20, 2.56)], 48)
     contour += courbe([(0.20, 2.56), (0.28, 2.28), (0.52, 2.02), (0.59, 1.55), (0.54, 0.9), (0.58, 0.4),
                        (0.55, 0)], 48)[1:]
-    P = Porte('porte-vitrail', contour, (0.55, 0.80, 1.0), graine)
+    P = Porte('porte-vitrail', contour, (1.0, 0.48, 0.80), graine)
     g = P.g
     bois = acajou('liane_bois', (0.48, 0.17, 0.050))
     cad = acajou('cadre_vitrail', (0.36, 0.105, 0.034))
@@ -1226,6 +1238,7 @@ def produire(cle, final=False, quoi=('fermee', 'ouvre'), sortie=None, refaire=Fa
     bpy.ops.wm.read_factory_settings(use_empty=True)
     t0 = time.time()
     R = fab()
+    reculer(R)
     studio(R)
     tri = O.triangles(R)
     dest = sortie or os.path.join(ICI, '..', 'portes', cle)

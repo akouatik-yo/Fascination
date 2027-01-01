@@ -72,3 +72,4 @@ Ton retenu : gravure marine ancienne, savante et patinée ; monstres sérieux ; 
 
 ## Création d'abord, finesse plus tard (01/01/2027 23:40), mot pour mot
 « Le hall est incroyablement beau. Et c'est déjà très fin à l'œil, je ne me serais jamais attendu à ça sur tablette. Ne dépensez pas trop de ressources à essayer de le rendre deux fois plus net pour l'instant. Tu peux le noter pour plus tard, mais dans l'immédiat, je préfère qu'on avance dans le fait de créer tout ce qu'il y a à faire. À ce niveau de qualité, c'est déjà génial ! »
+- **Images de l'Arbre-Monde** (23 h 42) : « Oui, c'est lui, tu peux commencer les trois logis ».

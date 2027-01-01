@@ -1,4 +1,4 @@
-# L'Arbre-Monde — conception (à valider par le commanditaire avant toute construction)
+# L’Arbre-Monde — conception (images validées le 01/01/2027 : « Oui, c’est lui » ; preuve des trois logis en cours)
 
 Demande : « un véritable Yggdrasil, où on aurait un plaisir presque voyeur à observer la vie dans tous les petits endroits », avec « un mini jeu inspiré de beholder, pour vraiment découvrir cet arbre et tous ses habitants à fond » ; habitants : « le mélange, avec quelques nouks en pension ». L'esprit d'un jeu d'observation, rien de reconnaissable d'une œuvre existante.
 
@@ -37,3 +37,10 @@ Certains sont des rêveurs de passage (pyjama, un seul chausson) : indice du gra
 - Étapes : 1. preuve avec trois logis (le blaireau, la cloison, les nouks) et la coupe de l'arbre ; son avis ; 2. douze logis et quatre histoires ; 3. quarante logis, quinze histoires.
 - Nouks : mêmes corps et mêmes caractères que le module du refuge.
 - Ouvre : bois tordu (pied de l'arbre), et la loge du concierge comme entrée du jeu.
+
+## 6. La preuve : trois logis (brique `briques/arbre/`)
+But unique : vérifier que **le plaisir d'épier est là**. On doit avoir envie de rester, de revenir voir ce que fait l'autre, et de rire tout seul.
+- **Contenu** : l'arbre vu de loin puis de près (image cible : arbre-monde) ; trois logis : le blaireau horloger, la cloison (la loutre et l'être de mousse, deux pièces en même temps), la grande chambre des trois nouks ; la coupe (doigt appuyé : l'écorce devient transparente et l'on voit les trois vies ensemble) ; une journée de dix minutes, qu'on peut avancer ; une seule histoire, celle de la cloison, avec trois interventions possibles et trois suites.
+- **Chaque habitant** : une dizaine d'activités reliées par une vraie logique (humeur, heure, bruit du voisin, regard du joueur), des hésitations, des micro-gestes, jamais deux fois la même suite. Il sent qu'on le regarde.
+- **Son** : étouffé derrière la vitre, net quand on colle l'œil ; les bruits d'un logis s'entendent chez le voisin et le font réagir.
+- **Léger** : tablette de référence Mali-G76, 24 images par seconde tenues ; la preuve entière sous 30 Mo.

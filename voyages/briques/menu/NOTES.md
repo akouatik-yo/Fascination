@@ -34,3 +34,13 @@ const N = MENU.creer({ module, nom, icone /* dessin du rond bas */, peau: { mati
 ## Modules à coquille écrin
 `depuis-ecrin.js` (mode d'emploi en tête du fichier) : modèles `../chaos/ch-menu.js`, `../sirop/si-menu.js`, `../lois/lo-menu.js`.
 Qualité, mouvement réduit et taille des fiches viennent des réglages généraux (`texte` : montré seulement aux pages à coquille écrin, `cfg.texte`). Les créations gardées passent par `c.creations` (voir l'en-tête).
+
+## Le plan : un seul défileur
+La feuille qui porte le plan ne défile pas (`.mn-pl-hote`) : c'est la liste, bornée, qui défile. Avant, la liste prenait toute sa hauteur et restait un défileur `overscroll-behavior: contain` sans rien à défiler : le doigt ne passait pas à la feuille. Ne jamais remettre deux défileurs `contain` l'un dans l'autre. Les essais de défilement se font avec de vrais touchers (CDP `Input.dispatchTouchEvent` ; `synthesizeScrollGesture` ne produit pas de `touchmove` sans écran).
+
+## Le plan : les vignettes
+- `vignettes/<module>/<id>.webp` (384×240) : de vraies captures, faites par `voyages/outils/vignettes.cjs` (réglages : `vignettes-reglages.cjs`). Une scène nouvelle : la lancer avec `node voyages/outils/vignettes.cjs <module>:<id>`, puis la regarder.
+- Trois états. **Inconnu** : la capture grise, assombrie, voilée (nom caché, indice affiché). **Vu** (`decouvert` ou `pratique`) : en couleurs. **Complet** : cadre doré.
+- **La règle du « complet »** (`MENU.sceneComplete`) : plusieurs découvertes déclarées : toutes faites. Une seule ou aucune : la scène est `pratique` (une minute et un geste, ou un succès) ; la simple visite ne donne jamais le cadre.
+- Phare : la vignette de la chambre des ombres ne montre ni les ombres de la sculpture d'origine ni la fin du film.
+- L'application emporte les fichiers (`assembler-app.mjs`). Une page d'un seul fichier n'a que les dessins de genre tant qu'on ne lui a pas ajouté ses vignettes : `node voyages/outils/vignettes-pages.mjs <page>` après son `construire.mjs`.

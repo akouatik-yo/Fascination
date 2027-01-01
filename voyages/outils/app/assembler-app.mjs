@@ -81,6 +81,8 @@ for (const m of new Set(vivants.flatMap((v) => IMAGES_ENTIERES[v] || []))) {
 
 // les images des profils (pièces du portrait, cadres) sont demandées par script
 { const d = path.join(BRIQ, 'profils', 'images'); if (fs.existsSync(d)) for (const f of liste(d)) if (/\.(webp|png|jpe?g|svg|json)$/i.test(f)) GARDER.push(path.join('profils', 'images', f)); }
+// les vignettes du plan des menus communs sont demandées par script (briques/menu/mn-plan.js) : celles de tous les modules vivants
+for (const m of vivants) { const d = path.join(BRIQ, 'menu', 'vignettes', m); if (fs.existsSync(d)) for (const f of liste(d)) if (/\.webp$/i.test(f)) GARDER.push(path.join('menu', 'vignettes', m, f)); }
 // Astéria charge ses données lourdes (reliefs, cartes fines) après l'ouverture, depuis un script (chargerDonnees)
 if (vivants.includes('asteria')) for (const f of fs.readdirSync(path.join(BRIQ, 'asteria'))) if (/^asteria-(globe|roches|geantes|fabrique|confins|missions)-donnees.*\.js$/.test(f)) GARDER.push(path.join('asteria', f));
 

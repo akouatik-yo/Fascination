@@ -3,6 +3,8 @@
      MENU.ouvrirPlan(N)       la feuille (liste avec recherche, carte)
      MENU.reussir(scene)      un succès dans le module courant : la scène est « pratiquée »
      MENU.etatScene(module, scene) → 'inconnu' | 'decouvert' | 'pratique'
+     MENU.sceneComplete(module, scene) → bool (le cadre doré ; la règle : NOTES.md)
+     MENU.vignette(module, scene) → adresse de la capture (menu/vignettes/, ou MENU.vignettes['module/scene'] dans une page d'un seul fichier)
      MENU.planCarte(hote, modules, o)   la carte, très simple et séparée : remplaçable telle quelle
    Il enveloppe MENU.creer pour suivre la scène courante (o.scene), recevoir #scene=<id> (o.aller) et prévenir la boutique. */
 (function (g) {
@@ -11,6 +13,9 @@
   if (MENU.plans) return;
   const PLANS = (MENU.plans = {});
   MENU.plan = (module, def) => { PLANS[module] = def; };
+  /* les captures : à côté de ce script (application, sources) ; une page d'un seul fichier les porte dans MENU.vignettes */
+  const ADRESSE = (g.document && document.currentScript && document.currentScript.src) || '';
+  MENU.vignette = (m, id) => { const V = MENU.vignettes; return (V && V[m + '/' + id]) || (ADRESSE ? new URL('vignettes/' + m + '/' + id + '.webp', ADRESSE).href : ''); };
 
   const CLE = 'voyages:plan:', MINUTE = 60, REPOS = 45000;
   const lsJSON = (k, d) => { try { const v = JSON.parse(localStorage.getItem(k)); return v == null ? d : v; } catch (e) { return d; } };
@@ -57,6 +62,15 @@
     return e || deja ? 'decouvert' : 'inconnu';
   }
   MENU.etatScene = etatScene;
+  /* complet : toutes les découvertes de la scène sont faites (un chapitre et ses épreuves) ; avec une seule découverte, ou aucune, la visite
+     ne suffit pas : il faut l'avoir pratiquée (une minute et un geste, ou un succès) */
+  function sceneComplete(m, id) {
+    if (etatScene(m, id) === 'inconnu') return false;
+    const s = scene(m, id), decs = s && s.decouverte ? [].concat(s.decouverte) : [], vus = (suivi[m] && suivi[m].vus) || {};
+    if (decs.length < 2) return etatScene(m, id) === 'pratique';
+    return decs.every((d) => vus[d]);
+  }
+  MENU.sceneComplete = sceneComplete;
   MENU.reussir = (id) => { if (!ici || robot()) return; const e = garde(ici)[id] || (garde(ici)[id] = { t: 0, n: 0 }); e.ok = 1; ecrire(ici); };
 
   /* une seconde compte quand la page est visible et qu'on a touché la scène depuis moins de 45 s (vrais touchers, hors des menus) */
@@ -147,22 +161,24 @@
       possible: m === ici || embarque(),
       scenes: PLANS[m].scenes.map((s) => {
         let ferme = false; try { ferme = !!(s.ferme && s.ferme()); } catch (e) { /* */ }
-        return { id: s.id, nom: s.nom, genre: GENRES[s.genre] ? s.genre : 'lieu', groupe: s.groupe || '', indice: s.indice || '', image: s.image ? (m === ici ? '' : '../' + m + '/') + s.image : '', etat: etatScene(m, s.id), ferme };
+        return { id: s.id, nom: s.nom, genre: GENRES[s.genre] ? s.genre : 'lieu', groupe: s.groupe || '', indice: s.indice || '', image: s.image ? (m === ici ? '' : '../' + m + '/') + s.image : MENU.vignette(m, s.id), etat: etatScene(m, s.id), complet: sceneComplete(m, s.id), ferme };
       }),
     }));
   }
 
   /* ---------------------------------------------------------------- la liste */
   function puce(M, s, o) {
-    const b = el('button', 'mn-pl-puce mn-pl-' + s.etat + (s.ferme ? ' mn-pl-ferme' : '') + (o.courante ? ' mn-pl-la' : ''));
+    const b = el('button', 'mn-pl-puce mn-pl-' + s.etat + (s.complet ? ' mn-pl-complet' : '') + (s.ferme ? ' mn-pl-ferme' : '') + (o.courante ? ' mn-pl-la' : ''));
     b.type = 'button'; b.dataset.mn = 'plan:' + M.id + '/' + s.id; b.disabled = s.ferme || !M.possible;
     b.style.setProperty('--mn-teinte', M.teinte);
-    /* une vignette seulement quand la scène est connue : l'inconnu garde sa surprise */
-    const r = el('span', 'mn-pl-rond', b, svg(s.ferme ? CADENAS : GENRES[s.genre][1]));
-    if (s.image && s.etat !== 'inconnu' && !s.ferme) { const im = new Image(); im.alt = ''; im.onload = () => { r.textContent = ''; r.classList.add('mn-pl-vignette'); r.appendChild(im); }; im.src = s.image; }
+    /* la capture : grise et voilée tant que la scène est inconnue ; sans capture, le dessin du genre */
+    const r = el('span', 'mn-pl-vue', b, svg(GENRES[s.genre][1]));
+    if (s.image) { const im = document.createElement('img'); im.alt = ''; im.width = 384; im.height = 240; im.loading = 'lazy'; im.decoding = 'async'; im.draggable = false; im.onerror = () => im.remove(); im.src = s.image; r.appendChild(im); }
+    if (s.ferme) el('span', 'mn-pl-verrou', r, svg(CADENAS));
     const t = el('span', 'mn-pl-mots', b);
     if (s.etat === 'inconnu') { texte('span', 'mn-pl-nom', t, '?'); texte('span', 'mn-pl-indice', t, s.ferme ? 'À gagner' : s.indice); b.setAttribute('aria-label', GENRES[s.genre][0] + ' inconnu : ' + s.indice); }
     else { texte('span', 'mn-pl-nom', t, s.nom); if (o.courante) texte('span', 'mn-pl-indice', t, 'Tu es là'); else if (s.ferme) texte('span', 'mn-pl-indice', t, 'À gagner'); }
+    if (s.complet) b.setAttribute('aria-description', 'Complet');
     b.addEventListener('click', () => aller(M.id, s.id));
     return b;
   }
@@ -187,7 +203,7 @@
       el('i', 'mn-pl-pastille', tete);
       texte('span', 'mn-pl-titre', tete, M.nom);
       if (M.ici) texte('span', 'mn-pl-ici', tete, 'ici');
-      const points = el('span', 'mn-pl-points', tete); for (const s of M.scenes) el('i', 'mn-pl-p-' + s.etat, points);
+      const points = el('span', 'mn-pl-points', tete); for (const s of M.scenes) el('i', 'mn-pl-p-' + (s.complet ? 'complet' : s.etat), points);
       const n = M.scenes.filter((s) => s.etat !== 'inconnu').length;
       texte('span', 'mn-pl-compte', tete, n + ' / ' + M.scenes.length);
       tete.addEventListener('click', () => { if (M.ici || q) return; if (ouverts.has(M.id)) ouverts.delete(M.id); else ouverts.add(M.id); const h = defilant(hote), y = h ? h.scrollTop : 0; liste(hote, L, filtre, ouverts); if (h) h.scrollTop = y; });
@@ -204,6 +220,7 @@
   const defilant = (e) => { for (; e && e !== document.body; e = e.parentElement) { const o = getComputedStyle(e).overflowY; if ((o === 'auto' || o === 'scroll') && e.scrollHeight > e.clientHeight) return e; } return null; };
 
   /* ---------------------------------------------------------------- la carte : des ronds, des traits, glisser et pincer. Rien d'autre. */
+  let cartes = 0;
   MENU.planCarte = function (hote, L, o) {
     const NS = 'http://www.w3.org/2000/svg', C = 380, COL = 6;
     const s = document.createElementNS(NS, 'svg'); s.setAttribute('class', 'mn-pl-svg'); hote.appendChild(s);
@@ -212,6 +229,13 @@
     const couper = (t, max) => { const lignes = ['']; for (const mot of t.split(' ')) { const d = lignes[lignes.length - 1]; if (!d) lignes[lignes.length - 1] = mot; else if ((d + ' ' + mot).length <= max) lignes[lignes.length - 1] = d + ' ' + mot; else lignes.push(mot); } return lignes; };
     /* les familles en bandes, dans un ordre fixe : la carte ne bouge pas d'un module à l'autre */
     const familles = []; for (const M of Object.keys(PLANS)) if (!familles.includes(PLANS[M].famille)) familles.push(PLANS[M].famille);
+    /* les captures en rond : un découpage et un voile gris communs ; elles ne se chargent qu'en entrant dans la vue */
+    const defs = n('defs', {}, s), suite = ++cartes, ROND = 'mn-pl-rond-' + suite, GRIS = 'mn-pl-gris-' + suite, attente = [];
+    n('circle', { cx: 0.5, cy: 0.5, r: 0.5 }, n('clipPath', { id: ROND, clipPathUnits: 'objectBoundingBox' }, defs));
+    const filtre = n('filter', { id: GRIS, 'color-interpolation-filters': 'sRGB' }, defs);
+    n('feColorMatrix', { type: 'saturate', values: 0 }, filtre);
+    const pente = n('feComponentTransfer', {}, filtre);
+    for (const c of ['feFuncR', 'feFuncG', 'feFuncB']) n(c, { type: 'linear', slope: 0.38, intercept: 0.07 }, pente);
     let y = 0, centre = null; const places = [];
     for (const f of familles.sort((a, b) => a.localeCompare(b, 'fr'))) {
       const ms = L.filter((M) => M.famille === f).sort((a, b) => a.nom.localeCompare(b.nom, 'fr'));
@@ -221,16 +245,23 @@
     }
     for (const [M, x, yy] of places) {
       if (M.ici) centre = [x, yy];
-      const N = M.scenes.length, R = Math.min(172, Math.max(96, (N * 27.5) / (2 * Math.PI)));   // assez grand pour que les petits ronds ne se touchent pas
+      const N = M.scenes.length, r = N > 26 ? 13 : N > 18 ? 16 : 19, R = Math.min(172, Math.max(100, (N * (2 * r + 2)) / (2 * Math.PI)));   // assez grand pour que les petits ronds ne se touchent pas
       const g2 = n('g', { transform: 'translate(' + x + ' ' + yy + ')', class: 'mn-pl-c-module' + (M.ici ? ' mn-pl-c-la' : '') + (M.possible ? '' : ' mn-pl-ailleurs') });
       g2.style.setProperty('--mn-teinte', M.teinte);
       M.scenes.forEach((sc, i) => {
         const a = (i / N) * Math.PI * 2 - Math.PI / 2 + 0.11, px = Math.cos(a) * R, py = Math.sin(a) * R;
         n('line', { x1: 0, y1: 0, x2: px, y2: py, class: 'mn-pl-c-trait' }, g2);
-        const p = n('g', { class: 'mn-pl-c-scene mn-pl-' + sc.etat + (sc.ferme ? ' mn-pl-ferme' : ''), 'data-mn': 'plan:' + M.id + '/' + sc.id }, g2);
-        n('circle', { cx: px, cy: py, r: 13 }, p);
+        const p = n('g', { class: 'mn-pl-c-scene mn-pl-' + sc.etat + (sc.complet ? ' mn-pl-complet' : '') + (sc.ferme ? ' mn-pl-ferme' : ''), 'data-mn': 'plan:' + M.id + '/' + sc.id }, g2);
+        n('circle', { cx: px, cy: py, r, class: 'mn-pl-c-fond' }, p);
+        if (sc.image) {
+          const im = n('image', { x: px - r, y: py - r, width: 2 * r, height: 2 * r, preserveAspectRatio: 'xMidYMid slice', 'clip-path': 'url(#' + ROND + ')' }, p);
+          if (sc.etat === 'inconnu') im.setAttribute('filter', 'url(#' + GRIS + ')');
+          im.addEventListener('error', () => im.remove());
+          attente.push([im, x + px, yy + py, sc.image]);
+        }
+        n('circle', { cx: px, cy: py, r, class: 'mn-pl-c-anneau' }, p);
         if (sc.etat === 'inconnu') n('text', { x: px, y: py + 4.500, class: 'mn-pl-c-q' }, p).textContent = '?';
-        const droite = Math.cos(a) >= 0, t = n('text', { class: 'mn-pl-c-nom', 'text-anchor': droite ? 'start' : 'end', transform: 'translate(' + px + ' ' + py + ') rotate(' + ((a * 180) / Math.PI + (droite ? 0 : 180)) + ') translate(' + (droite ? 17 : -17) + ' 4)' }, p);
+        const droite = Math.cos(a) >= 0, t = n('text', { class: 'mn-pl-c-nom', 'text-anchor': droite ? 'start' : 'end', transform: 'translate(' + px + ' ' + py + ') rotate(' + ((a * 180) / Math.PI + (droite ? 0 : 180)) + ') translate(' + (droite ? r + 5 : -r - 5) + ' 4)' }, p);
         const mot = sc.etat === 'inconnu' ? sc.indice : sc.nom; t.textContent = mot.length > 17 ? mot.slice(0, 16) + '…' : mot;
         p.__aller = M.possible && !sc.ferme ? () => o.choisir(M.id, sc.id) : null;
       });
@@ -240,7 +271,15 @@
     }
     /* la vue : un décalage et une échelle */
     let k = 1, tx = 0, ty = 0;
-    const poser = () => { monde.setAttribute('transform', 'translate(' + tx + ' ' + ty + ') scale(' + k + ')'); s.classList.toggle('mn-pl-loin', k < 0.550); };
+    const charger = () => {
+      if (k < 0.45 || !attente.length) return;                    // de très loin, des ronds suffisent
+      const W = s.clientWidth || s.getBoundingClientRect().width, H = s.clientHeight || s.getBoundingClientRect().height;
+      for (let i = attente.length - 1; i >= 0; i--) {
+        const [im, x, yy, src] = attente[i], ex = tx + x * k, ey = ty + yy * k;
+        if (ex > -150 && ex < W + 150 && ey > -150 && ey < H + 150) { im.setAttribute('href', src); attente.splice(i, 1); }
+      }
+    };
+    const poser = () => { monde.setAttribute('transform', 'translate(' + tx + ' ' + ty + ') scale(' + k + ')'); s.classList.toggle('mn-pl-loin', k < 0.550); charger(); };
     const centrer = () => { const r = s.getBoundingClientRect(); if (!r.width) return requestAnimationFrame(centrer); k = Math.max(0.450, Math.min(1.300, r.height / 370)); const c = centre || (places[0] ? [places[0][1], places[0][2]] : [0, 0]); tx = r.width / 2 - c[0] * k; ty = r.height / 2 - c[1] * k; poser(); };
     requestAnimationFrame(centrer);
     const doigts = new Map(); let parti = null, bouge = false, ecart = 0;
@@ -293,13 +332,13 @@
     bl.addEventListener('click', () => { vue = 'liste'; peindre(); });
     bc.addEventListener('click', () => { vue = 'carte'; peindre(); });
     peindre();
-    amorce().then(() => { if (!racine.isConnected) return; const neuf = modules(); if (neuf.map((M) => M.scenes.map((s) => s.etat)).join() !== L.map((M) => M.scenes.map((s) => s.etat)).join()) { L = neuf; peindre(); } });
+    amorce().then(() => { if (!racine.isConnected) return; const neuf = modules(), marque = (l) => l.map((M) => M.scenes.map((s) => s.etat + s.complet)).join(); if (marque(neuf) !== marque(L)) { L = neuf; peindre(); } });
     return racine;
   }
   MENU.ouvrirPlan = function (N) {
     noyau = N || noyau;
     if (!noyau || !noyau.feuille) return;
-    const f = noyau.feuille({ titre: 'Le plan', large: true, contenu: (hote) => { const c = contenu(); if (hote && hote.appendChild) hote.appendChild(c); return c; } });
+    const f = noyau.feuille({ titre: 'Le plan', large: true, contenu: (hote) => { const c = contenu(); if (hote && hote.appendChild) { hote.classList.add('mn-pl-hote'); hote.appendChild(c); } return c; } });
     /* en paysage, la recherche et les deux vues tiennent dans la ligne du titre : le téléphone garde la place pour les scènes */
     const tete = f && f.el && f.el.querySelector('.mn-tete'), barre = f && f.el && f.el.querySelector('.mn-pl-barre');
     if (tete && barre && f.el.clientWidth >= 560) { const h = document.createElement('div'); h.className = 'mn-pl mn-pl-entete'; h.appendChild(barre); tete.insertBefore(h, tete.lastElementChild); }

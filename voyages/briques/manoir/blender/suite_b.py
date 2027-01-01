@@ -668,6 +668,17 @@ def champignons_action(R, n):
         # tous éteints d'un coup quand le grand ouvre les yeux, puis ils se rallument un à un
         allume = lambda t, a=a, i=i: 0.12 + 0.88 * (lisse(a, a + 0.06, t) * (1 - lisse(0.70, 0.73, t)) + (1 if t < 0.04 else 0) * 0)
         J.anime_val(mc.node_tree.nodes['Principled BSDF'].inputs['Emission Strength'], lambda t, al=allume: 0.66 * al(t), n)
+        # éteint, le chapeau s'assombrit vraiment (sinon les lumières du studio le laissent clair)
+        nt = mc.node_tree
+        at = next(x for x in nt.nodes if x.type == 'ATTRIBUTE')
+        sc = nt.nodes.new('ShaderNodeVectorMath')
+        sc.operation = 'SCALE'
+        nt.links.new(at.outputs['Color'], sc.inputs[0])
+        nt.links.new(sc.outputs[0], nt.nodes['Principled BSDF'].inputs['Base Color'])
+        J.anime_val(sc.inputs['Scale'], lambda t, al=allume: 0.06 + 0.94 * al(t), n)
+        J.anime_val(nt.nodes['Principled BSDF'].inputs['Coat Weight'], lambda t, al=allume: 0.8 * al(t), n)
+        bp = pied.node_tree.nodes['Principled BSDF'].inputs['Base Color']
+        J.anime_val(bp, lambda t, al=allume: tuple(v * (0.10 + 0.90 * al(t)) for v in (0.72, 0.68, 0.52)) + (1.0,), n)
         J.anime_val(J.force_de(lam), lambda t, al=allume: 0.15 + 2.4 * al(t), n)
         J.anime_val(pied.node_tree.nodes['Principled BSDF'].inputs['Emission Strength'], lambda t, al=allume: 0.02 + 0.22 * al(t), n)
         saut = lambda t, a=a: bosse(a, a + 0.10, t)

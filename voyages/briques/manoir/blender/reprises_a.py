@@ -533,7 +533,7 @@ def tableau_action(R, n):
     cou = _anneaux_maille('cou', anneaux(axe, 0.0), peau, R, uvs)
 
     repos = pivot
-    dehors = V3((0.36, -0.72, 1.24))
+    dehors = V3((0.52, -0.80, 1.23))
     boit = V3((0.20, -0.42, 0.82))
     haut = V3((-0.02, -0.40, 1.33))
 

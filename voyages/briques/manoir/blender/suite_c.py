@@ -75,7 +75,7 @@ def narval():
     for i in range(11):          # une couronne de petites déferlantes, ouverte devant, plus hautes sur les côtés
         q = PI * (-0.36) + i / 10 * PI * 1.72
         cote = abs(math.cos(q))
-        h = 0.040 + 0.085 * cote ** 2 * (1 if math.sin(q) > -0.5 else 0.4) + g.uniform(-0.008, 0.008)
+        h = 0.065 + 0.105 * cote ** 2 * (1 if math.sin(q) > -0.5 else 0.4) + g.uniform(-0.008, 0.008)
         anneau.append(((0.132 * math.cos(q), 0.120 * math.sin(q), 0), q + PI / 2 + 0.55, 0.080, h, 0.55, i * 1.7))
     for i, (c, a, lg, h, e, ph) in enumerate(anneau):
         o, geo = _lame(R, eau, (c[0], c[1], zt + 0.006), a, lg, h, e, ph, 'lame%d' % i)

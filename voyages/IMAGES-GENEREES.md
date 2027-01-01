@@ -43,3 +43,6 @@ Outil en ligne de commande d’OpenAI (compte du commanditaire) : huit planches 
 
 ## Le feu et les maladroits (29/12/2026)
 Outil en ligne de commande d’OpenAI (compte du commanditaire), planches sur fond uni détourées par l'atelier. `briques/feu/images/` : `objets` (48 objets à lancer), `arbres` (8), `foule`, `matieres` (12 textures), `desert`, `clairiere`, `hangar`. `briques/maladroits/images/` : 48 objets et morceaux d'objets (canard, tasse, ciseaux, poupée russe, voiture, soufflet d'accordéon…).
+
+## Le manoir (01/01/2027)
+28 planches concepts et une carte de l'île, images d'intention générées, non employées dans l'application. Consignes et originaux hors dépôt ; versions webp dans l'artefact « Le manoir ».

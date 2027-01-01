@@ -4,9 +4,12 @@
 
 maj : 29/12/2026 22:14 (Paris)
 
-## 00. NOUVEAU GRAND CHANTIER (01/01/2027 12:57) : LE MANOIR
-Lire `manoir/DEMANDE.md` (sa demande complète, fait foi), puis `manoir/PLAN.md` s'il existe. Étape en cours : plans de l'île et du manoir, planches concepts. Pas de 3D avant son avis.
-En parallèle : plan de la version actuelle (défilement du contenu des modules, captures d'écran par item).
+## 00. NOUVEAU GRAND CHANTIER (01/01/2027 13:16) : LE MANOIR
+Lire `manoir/DEMANDE.md` (sa demande complète, fait foi), puis `manoir/PLAN.md` (mon interprétation, à valider). Lieux et modules : `manoir/lieux.py` → `lieux.json` ; plans en mètres : `manoir/plans.js` ; 283 étiquettes : `manoir/MERVEILLES.md`.
+**Dossier montré au commanditaire** : artefact privé https://claude.ai/artifact/6h1oGymcWzjap9DBRaXE2W (visite par cercles de sable, réel et rêve, carte, plans, 28 planches). Source : scratchpad `manoir/page/`, construit par `manoir/construire.py`, essayé par `manoir/voir.cjs`. Originaux des planches : scratchpad `codex/images/manoir/` (`ref.py` = image faite d'après une autre).
+**ÉTAPE** : attendre ses choix. Ensuite la preuve : le hall seul en 3D, trois vues, sablier retourné, mesuré sur sa tablette. Pas de 3D avant son accord.
+Règle des images du manoir : jamais de lune au-dessus de l'île, jamais d'autre île au château par une fenêtre.
+**En parallèle** : plan de la version actuelle (défilement du contenu des modules, une capture d'écran par item) : agent Sonnet, scratchpad `plan14/BRIEF.md` et `ETAT.md`. Ses fichiers `briques/menu/` ne sont pas commités tant qu'il n'a pas fini.
 
 ## 0. EN CE MOMENT (29/12/2026 22:14) : v13 livrée, on attend ses essais. Aucun agent en marche.
 **À la reprise, lire seulement** : ce fichier, puis le scratchpad `REPRISE.md`. Le reste à la demande.

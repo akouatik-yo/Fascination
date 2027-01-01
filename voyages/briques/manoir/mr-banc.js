@@ -8,9 +8,9 @@
   /* mesure pendant ms : intervalle entre images, calcul du processeur, temps de la puce graphique (chronomètre si l'appareil l'offre, sinon attente de la fin du dessin une image sur quatre) */
   const mesurer = (ms) => new Promise((ok) => {
     const gl = MR.gl, x = MR.sait.chrono, I = [], P = [], G = [], file = []; let avant = 0, n = 0; const t0 = performance.now(), px = new Uint8Array(4);
-    MANOIR.sonder((image) => {
+    MANOIR.sonder((image, sable) => {
       const t = performance.now(); if (avant && n > 3) I.push(t - avant); avant = t; n++; let q = null; if (x && file.length < 6) { q = gl.createQuery(); gl.beginQuery(x.TIME_ELAPSED_EXT, q); }
-      image(); if (q) { gl.endQuery(x.TIME_ELAPSED_EXT); file.push(q); } if (n > 3) P.push(performance.now() - t);
+      image(); if (q) { gl.endQuery(x.TIME_ELAPSED_EXT); file.push(q); } if (n > 3) P.push(performance.now() - t + sable);
       if (!x && n % 4 === 0) { gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); if (n > 3) G.push(performance.now() - t); avant = 0; }
       while (file.length && gl.getQueryParameter(file[0], gl.QUERY_RESULT_AVAILABLE)) { const f = file.shift(); if (!gl.getParameter(x.GPU_DISJOINT_EXT) && n > 4) G.push(gl.getQueryParameter(f, gl.QUERY_RESULT) / 1e6); gl.deleteQuery(f); }
       if (performance.now() - t0 > ms && I.length > 2) { MANOIR.sonder(null); ok({ ips: 1000 / med(I), pire: haut(I), cpu: med(P), gpu: med(G), n }); }
@@ -21,7 +21,8 @@
     const b = document.createElement('div'); b.className = 'mr-banc court'; b.setAttribute('role', 'status'); b.innerHTML = '<h2>Mesure…</h2>'; hote.append(b); const titre = b.firstChild, lignes = []; R.cadence = 0; MANOIR.fixe = true; const L = [], ids = MANOIR.etat().toutes, n = ids.length * CAS.length, duree = o.duree || Math.min(3100, (limite - 2500 * ids.length) / n - 150);
     try {
       for (const id of ids) {
-        if (MANOIR.etat().vue !== id) { await MANOIR.aller(id); for (let i = 0; i < 100 && (MANOIR.etat().occupe || MANOIR.etat().vue !== id); i++) await dans(100); if (MANOIR.etat().vue !== id) { lignes.push([id, 'vue absente']); continue; } }
+        if (MANOIR.etat().vue !== id && limite - (performance.now() - debut) > 2500) { await MANOIR.aller(id); for (let i = 0; i < 100 && (MANOIR.etat().occupe || MANOIR.etat().vue !== id); i++) await dans(100); }
+        if (MANOIR.etat().vue !== id) { lignes.push([id, 'vue non ouverte']); continue; }
         for (const [nom, sans, q] of CAS) { const reste = limite - (performance.now() - debut); if (reste < 1200) { lignes.push([id, nom, null]); continue; } titre.textContent = `Mesure : ${id}, ${nom}`; Object.assign(MANOIR.options, garde.o, sans); MANOIR.echelle(q); await dans(120); const m = await mesurer(Math.min(duree, reste)); lignes.push([id, nom, m]); }
         Object.assign(MANOIR.options, garde.o); MANOIR.echelle(garde.e);
       }

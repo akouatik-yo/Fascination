@@ -30,8 +30,8 @@ def large(c, e):
 
 class Hall:
     def __init__(s, mode='reel', lod=0):
-        s.mode, s.lod, s.f = mode, lod, Forge(lod); s.trous = {}; s.flammes, s.objets, s.feux, s.rayons = [], [], [], []
-    al = lambda s, a=0., b=1.: s.f.al(a, b)
+        s.mode, s.lod, s.f = mode, lod, Forge(lod); s.rg = np.random.default_rng(11); s.trous = {}; s.flammes, s.objets, s.feux, s.rayons = [], [], [], []
+    def al(s, a=0., b=1.): return s.rg.uniform(a, b)      # hasard du PLAN : le même en détaillé et en simplifié
     def flamme(s, p, t=.05, g='bougies', w=None, chaud=None): s.flammes.append(dict(p=np.asarray(p, float), t=t, g=g, w=w, chaud=chaud))
 
     # ------------------------------------------------------------ murs
@@ -42,9 +42,9 @@ class Hall:
         if s.lod: return
         z = 0.
         while z < HAUT:
-            h = s.al(.27, .50) if z < 9 else s.al(.34, .58); u = -e - s.al(0, .3); nul = z > 13
+            h = s.f.al(.27, .50) if z < 9 else s.f.al(.34, .58); u = -e - s.f.al(0, .3); nul = z > 13
             while u < e:
-                l = s.al(.34, .95) * (1.15 if nul else 1); s._taille(R, max(u, -e), min(u + l, e), z, min(z + h, HAUT), T, 0); u += l
+                l = s.f.al(.34, .95) * (1.15 if nul else 1); s._taille(R, max(u, -e), min(u + l, e), z, min(z + h, HAUT), T, 0); u += l
             z += h
     def _taille(s, R, a, b, c, d, T, n):
         if b - a < .05 or d - c < .05: return
@@ -59,7 +59,7 @@ class Hall:
             if b - a > d - c: s._taille(R, a, m[0], c, d, T, n + 1); s._taille(R, m[0], b, c, d, T, n + 1)
             else: s._taille(R, a, b, c, m[1], T, n + 1); s._taille(R, a, b, m[1], d, T, n + 1)
             return
-        s.f.pierre('pierre', R, a, b, c, d, relief=s.al(.02, .05))
+        s.f.pierre('pierre', R, a, b, c, d, relief=s.f.al(.02, .05))
     def voussoirs(s, R, c, w=.2, pas=.3, v0=-.09, v1=.2, ferme=False, mat='taille'):
         """Encadrement de pierres taillées autour d'un contour."""
         c = np.asarray(c, float); cc = np.vstack([c, c[:1]]) if ferme else c
@@ -68,8 +68,8 @@ class Hall:
         if ferme: D[0] = D[-1] = P[1] - P[-2]
         N = unit(np.c_[D[:, 1], -D[:, 0]])
         for i in range(n):
-            g = .012; q = (P[i + 1] - P[i]) * g / max(np.linalg.norm(P[i + 1] - P[i]), .01); e = w * s.al(.88, 1.18)
-            s.f.dalle(mat, R, [P[i] + q - N[i] * .01, P[i + 1] - q - N[i + 1] * .01, P[i + 1] - q + N[i + 1] * e, P[i] + q + N[i] * e], v0 - s.al(0, .03), v1, .018, creux=-.008)
+            g = .012; q = (P[i + 1] - P[i]) * g / max(np.linalg.norm(P[i + 1] - P[i]), .01); e = w * s.f.al(.88, 1.18)
+            s.f.dalle(mat, R, [P[i] + q - N[i] * .01, P[i + 1] - q - N[i + 1] * .01, P[i + 1] - q + N[i + 1] * e, P[i] + q + N[i] * e], v0 - s.f.al(0, .03), v1, .018, creux=-.008)
     def niche(s, k, u, z, w=.95, h=1.75, prof=.5, forme=plein):
         R = face(k); c = s.ouvrir(k, forme(w, h), u, z); f = s.f
         f.bande('enduit', R, c, .0, prof, ferme=True); f.plan('enduit', R, c, (), prof); s.voussoirs(R, c, .15, .27, -.05, .12)
@@ -99,7 +99,7 @@ class Hall:
         c = np.asarray(c, float); a, b = c[:, 0].min(), c[:, 0].max(); n = max(2, int(round((b - a) / l)))
         for i in range(n):
             q = coupe(coupe(c, (-1, 0), -(a + (b - a) * i / n) - .004), (1, 0), a + (b - a) * (i + 1) / n - .004)
-            if q is not None: s.f.dalle(mat, R, q, v - s.al(0, .008), v + ep, .009, fil=1)
+            if q is not None: s.f.dalle(mat, R, q, v - s.f.al(0, .008), v + ep, .009, fil=1)
     def penture(s, R, u, z, l, d=1, v=.13, h=.075):
         if s.lod: return
         f = s.f; f.dalle('laiton', R, [(u, z - h / 2), (u + d * l, z - h * .28), (u + d * l, z + h * .28), (u, z + h / 2)], v, v + .03, .008)
@@ -171,7 +171,7 @@ class Hall:
         k = max(1, int(L[-1] / pas)); t = (np.arange(k) + .5) * L[-1] / k; s.barreaux(np.stack([np.interp(t, L, P[:, i]) for i in range(3)], 1) + up * (bas + .03), h - bas - .08, seg)
     def pilastre(s, p, h=1.28, l=.17):
         """Poteau de départ, tourné, à boule."""
-        p = np.asarray(p, float); f = s.f; d = A(s.f.r.normal(0, .012), s.f.r.normal(0, .012), 1)
+        p = np.asarray(p, float); f = s.f; d = A(*s.f.alea(p).normal(0, .012, 2), 1)
         if s.lod: f.poutre('bois', p, p + d * h * .92, l * .9, l * .9, (0, 1, 0)); f.tourne('bois', p + d * h * .92, A((.03, 0), (.075, .1), (.06, .18), (.001, .235)), 15); return
         f.poutre('bois_clair', p, p + d * h * .36, l, l, (0, 1, 0), .02); f.poutre('bois_clair', p + d * h * .66, p + d * h * .90, l, l, (0, 1, 0), .02)
         z = np.linspace(0, 1, 9); f.tourne('bois_clair', p + d * h * .35, np.c_[l * (.33 + .14 * np.sin(z * PI) + .05 * np.sin(z * 5 * PI)), z * h * .33], 14)
@@ -227,7 +227,7 @@ class Hall:
     def poteaux(s):
         f = s.f; up = A(0, 0, 1)
         for i in range(8):
-            az = 22.5 + 45 * i; d = pol(az, 1); p = d * (RP + .02); t = np.linspace(0, 1, 13); tr = s.f.r.normal(0, .018, (13, 2)); tr[0] = 0
+            az = 22.5 + 45 * i; d = pol(az, 1); p = d * (RP + .02); t = np.linspace(0, 1, 13); tr = s.rg.normal(0, .018, (13, 2)); tr[0] = 0
             bas = 7.25 if i in (3, 4) else 0.; P = p + np.c_[tr, bas + t * (24.4 - bas)]
             if bas and not s.lod: f.tourne('bois_clair', p + up * (bas - .55), A((.001, 0), (.07, .05), (.13, .13), (.10, .22), (.06, .27), (.17, .36), (.24, .46), (.25, .55)), 20)
             f.balaye('bois', P, *rect(.36, .36, .045), haut=d, vrille=s.al(-.16, .16) * np.sin(t * 5 + i), ch=.02)
@@ -453,7 +453,7 @@ def construire(mode='reel', lod=0, argile=False, objets=True, lumiere=True):
     if lumiere and not lod: lumieres(h)
     return h
 
-PORTRAITS = os.environ.get('MANOIR_PORTRAITS', '/tmp/claude-0/s/515063359715/scratchpad/codex/images/manoir/portraits')
+PORTRAITS = os.environ.get('MANOIR_PORTRAITS', '')     # dossier des portraits (<sujet>.png) ; absent : toile sombre
 def poser(h, lod=0):
     """Pose les objets de la bibliothèque (objets.py) ; les semblables partagent leurs maillages."""
     import bpy, objets as O

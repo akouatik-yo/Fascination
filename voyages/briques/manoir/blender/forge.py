@@ -54,6 +54,8 @@ class Repere:
 class Forge:
     def __init__(s, lod=0, graine=7): s.lod, s.r, s.m = lod, np.random.default_rng(graine), {}
     def al(s, a=0., b=1.): return s.r.uniform(a, b)
+    @staticmethod
+    def alea(p): return np.random.default_rng(np.abs(np.round(np.asarray(p, float) * 100)).astype(int).tolist())   # hasard attaché à un lieu
 
     def ajoute(s, mat, V, Q=None, T=None, loc=None, arete=(None, None), teinte=None, lisse=True):
         V = np.asarray(V, float); n = len(V)
@@ -104,7 +106,7 @@ class Forge:
     def poutre(s, mat, a, b, l, h, haut=(0, 0, 1), ch=.014, n=1, vrille=0., tremble=0., ech=None, teinte=None):
         a, b = np.asarray(a, float), np.asarray(b, float); t = np.linspace(0, 1, n + 1)[:, None]; P = a + (b - a) * t
         if tremble and n > 1:
-            f, g = s.r.uniform(0, 6.3, 2); q = np.sin(np.pi * t[:, 0]); d = unit(b - a); x = unit(np.cross(d, haut)); y = np.cross(x, d)
+            f, g = s.alea(a).uniform(0, 6.3, 2); q = np.sin(np.pi * t[:, 0]); d = unit(b - a); x = unit(np.cross(d, haut)); y = np.cross(x, d)
             P = P + x * (q * np.sin(4 * t[:, 0] + f) * tremble)[:, None] + y * (q * np.sin(5 * t[:, 0] + g) * tremble)[:, None]
         if s.lod: sec, ar = A((-l / 2, -h / 2), (l / 2, -h / 2), (l / 2, h / 2), (-l / 2, h / 2)), np.zeros(4)
         else: sec, ar = rect(l, h, ch)

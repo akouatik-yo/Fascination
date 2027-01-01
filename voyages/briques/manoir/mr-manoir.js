@@ -17,8 +17,8 @@ vec3 ecr(vec3 c){return mix(12.92*c,1.055*pow(max(c,0.),vec3(1./2.4))-.055,step(
   const FS_HAUT = 'in vec2 vUv;uniform sampler2D uS,uA;uniform vec2 uPas;uniform float uF;out vec4 o;void main(){vec3 c=vec3(0.);for(int i=0;i<4;i++){vec2 d=vec2(i<2?-1.:1.,(i&1)==0?-1.:1.);c+=texture(uS,vUv+d*uPas).rgb*2.+texture(uS,vUv+vec2(i==0?2.:i==1?-2.:0.,i==2?2.:i==3?-2.:0.)*uPas).rgb;}o=vec4(c/12.*uF+texture(uA,vUv).rgb,1.);}';
   /* fondu en grains d'une vue à l'autre ; l'ancienne avance d'un mètre vers le cercle touché, selon sa vraie profondeur */
   const FS_GRAINS = MR.BRUIT + `in vec2 vUv;uniform sampler2D uS,uB;uniform vec2 uR,uFoyer;uniform float uP,uT,uH;out vec4 o;void main(){vec2 u=vUv;vec2 gf=gl_FragCoord.xy/uH/1.5,g=floor(gf);float rond=smoothstep(.62,.25,length(gf-g-.5-.25*(vec2(ha(g+5.),ha(g+7.))-.5)));float e=br(u*uR/uH/90.)*.45+br(u*uR/uH/22.)*.2+ha(g)*.2+u.y*.15;float k=smoothstep(e-.03,e+.03,uP*1.1-.05),f=clamp((uP*1.25-e)*4.,0.,1.);
-float av=smoothstep(0.,1.,uP*.5+.5*uP*uP)*1.;float d=max(texture(uS,uFoyer+(u-uFoyer)*.9).a*40.,1.6);vec2 q=uFoyer+(u-uFoyer)*(d-min(av,d*.6))/d;q.y+=f*f*.05*ha(g+3.);vec2 w=vUv;w=uFoyer+(w-uFoyer)*(1.-.0*(1.-uP));
-vec3 x=mix(texture(uS,clamp(q,.001,.999)).rgb,texture(uB,w).rgb,k);float s=(1.-smoothstep(0.,.09,abs(uP*1.1-.05-e)))*step(.35,ha(g+floor(uT*12.)))*step(.001,uP)*step(uP,.999);o=vec4(x+s*rond*vec3(1.,.74,.30)*1.05,1.);}`;
+float av=smoothstep(0.,1.,uP*.5+.5*uP*uP);float d=max(texture(uS,uFoyer+(u-uFoyer)*.9).a*40.,1.6);vec2 q=uFoyer+(u-uFoyer)*(d-min(av,d*.6))/d;q.y+=f*f*.05*ha(g+3.);
+vec3 x=mix(texture(uS,clamp(q,.001,.999)).rgb,texture(uB,vUv).rgb,k);float s=(1.-smoothstep(0.,.09,abs(uP*1.1-.05-e)))*step(.35,ha(g+floor(uT*12.)))*step(.001,uP)*step(uP,.999);o=vec4(x+s*rond*vec3(1.,.74,.30)*1.05,1.);}`;
 
   const T = MANOIR.reglages = { champ: 39, cadence: 30, points: 2.0e6, echelle: 1, vitesse: 25, tau: .5 };
   let E = null;
@@ -104,7 +104,7 @@ vec3 x=mix(texture(uS,clamp(q,.001,.999)).rgb,texture(uB,w).rgb,k);float s=(1.-s
   const cercles = (C, force) => {
     const e = E, gl = MR.gl; gl.enable(gl.BLEND); gl.blendFuncSeparate(gl.ONE, gl.ONE_MINUS_SRC_COLOR, gl.ZERO, gl.ONE);
     for (const c of e.cercles) {
-      let [x, y, w] = C.ecran(c.pos); if (w <= .05) { x = x > .5 ? -.2 : 1.2; y = -.1; } const mx = 46 / e.w, my = 40 / e.hh, bas = 96 / e.hh, coin = 132 / e.w, X = borne(x, mx, 1 - mx), Y = borne(y, X < coin || X > 1 - coin || y < my ? bas : my, 1 - my); /* jamais sous les deux boutons du bas */ c.dehors = X !== x || Y !== y;
+      let [x, y, w] = C.ecran(c.pos); if (w <= .05) { x = x > .5 ? -.2 : 1.2; y = -.1; } const mx = 46 / e.w, my = 40 / e.hh, bas = 96 / e.hh, coin = 132 / e.w, X = borne(x, mx, 1 - mx), Y = borne(y, X < coin || X > 1 - coin ? bas : my, 1 - my); /* jamais sous les deux boutons du bas */ c.dehors = X !== x || Y !== y;
       const D = V3.long(V3.moins(c.pos, C.o)), r0 = c.dehors ? 17 : borne(.42 / D / e.ty / 2 * e.hh, 15, 64); c.sx = X * e.w; c.sy = (1 - Y) * e.hh; const q = e.pointeur, d = q ? Math.hypot(q.x - c.sx, q.y - c.sy) : 1e9, but = c.b === document.activeElement ? 1 : 1 - lisse(r0 * 1.1, r0 * 1.1 + 110, d); c.p += (but - c.p) * .14;
       const r = r0 * (1 + .45 * c.p), pente = c.dehors ? .8 : borne(Math.abs(c.pos[1] - C.o[1]) / D * 1.1, .34, .9); c.b.style.transform = `translate(${c.sx.toFixed(1)}px,${c.sy.toFixed(1)}px)`; c.b.style.setProperty('--r', Math.max(24, r).toFixed(0) + 'px'); c.b.classList.toggle('gauche', X > .8); c.b.classList.toggle('droite', X < .2);
       e.vivants.cercle(C, { x: X * e.L, y: Y * e.H, r: r * e.k, a: pente, p: c.p, f: force * (c.dehors ? .75 : 1) });
@@ -127,7 +127,7 @@ vec3 x=mix(texture(uS,clamp(q,.001,.999)).rgb,texture(uB,w).rgb,k);float s=(1.-s
   const boucle = (h) => {
     const e = E; if (!e || !e.vivant) return; requestAnimationFrame(boucle); if (e.perdu || e.manuel || document.hidden) { e.avant = 0; return; }
     if (e.avant && T.cadence && h - e.avant < 1000 / T.cadence - 5) return; const dt = e.avant ? Math.min(.1, (h - e.avant) / 1000) : 1 / 30; if (e.avant) e.cadence += ((h - e.avant) - e.cadence) * .06; e.avant = h;
-    const c0 = performance.now(); avancer(dt); if (e.sonde) e.sonde(image); else image(); e.calcul += (performance.now() - c0 - e.calcul) * .1;
+    const c0 = performance.now(); avancer(dt); if (e.sonde) e.sonde(image, performance.now() - c0); else image(); e.calcul += (performance.now() - c0 - e.calcul) * .1;
     /* la beauté d'abord ; mais si l'appareil tombe sous 22 images par seconde, la scène seule est calculée un peu plus petite */
     if (!e.sonde && !MANOIR.fixe) { e.lent = e.cadence > 46 ? (e.lent || 0) + dt : 0; if (e.lent > 3 && e.ech > .7) { e.ech = Math.max(.7, e.ech - .12); e.lent = -4; tailler(); } }
   };

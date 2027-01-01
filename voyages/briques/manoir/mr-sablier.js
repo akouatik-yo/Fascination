@@ -26,7 +26,7 @@ vec3 franges(float c,float y){float e=1.1+.5*br(vec2(y*.8,2.))+.25*y*.1;vec3 f=.
 `;
   const FS_VERRE_ARRIERE = VERRE + `out vec4 o;void main(){float b;vec3 n=-souffle(normalize(vN),b),v=normalize(vP-uO);float c=abs(dot(n,v)),F=.04+.96*pow(1.-c,5.);vec3 r=reflect(v,n);
 o=vec4(salle(vP,r,.6)*F*1.5*franges(c,vG.y)+b*.05*vec3(1.,.8,.5)+vec3(.9,.5,.16)*pow(1.-c,4.)*.10*(.5+uFlux),0.);}`;
-  const FS_VERRE = VERRE + `uniform sampler2D uS,uB;uniform vec2 uR;uniform mat4 uVP;uniform vec3 uF;uniform float uK;out vec4 o;` + `
+  const FS_VERRE = VERRE + `uniform sampler2D uS,uB;uniform vec2 uR;uniform mat4 uVP;uniform vec3 uF;uniform float uK;out vec4 o;
 vec3 ton(vec3 c){float m=max(c.r,max(c.g,c.b));if(m>.75){float k=.75+.25*(1.-exp(-(m-.75)/.45));c*=k/m;c=mix(c,vec3(k),.32*smoothstep(1.2,5.,m));}return c;}
 vec3 ecr(vec3 c){return mix(12.92*c,1.055*pow(max(c,0.),vec3(1./2.4))-.055,step(.0031308,c));}
 void main(){vec2 uv=gl_FragCoord.xy*uR;vec4 s=texture(uS,uv);vec3 V=vP-uO;float D=dot(V,uF),dd=length(V);V/=dd;
@@ -46,13 +46,13 @@ float tr=asin(min(sn/1.5,1.)),t2=asin(min(sn,1.))-2.*(asin(min(sn,1.))-tr);vec3 
 vec3 epais=salle(vP,v3,2.)*.85+lueur(vP,-n)*vec3(.20,.17,.15);
 float chemin=2.*uK/max(sqrt(1.-sn*sn/2.25*k*k*.98),.12);fond*=exp(-chemin*vec3(.62,.66,.58));
 vec3 x=mix(fond,epais,bord*.82);
-float F=.04+.96*pow(1.-c,5.);F=min(2.*F/(1.+F),.9);vec3 r=reflect(V,n);float dx;
+float F=.04+.96*pow(1.-c,5.);F=min(2.*F/(1.+F),.9);vec3 r=reflect(V,n);
 vec3 re=salle(vP,r,.4)*.72+salle(vP,normalize(reflect(V,normalize(n+t*.05+vec3(0.,.02,0.)))),1.2)*.4;
 x=x*(1.-F)+re*F*1.35*franges(c,vG.y);
 /* la lueur du sable court dans l'épaisseur et sort par les bords */
 float pr=pow(sn,10.)*(1.-bord*.35);x+=vec3(1.,.55,.15)*pr*(.10+.5*exp(-abs(vG.y)*.9)+.30*exp(-(vP.y-.3)*.7))*(.5+.5*uFlux);
 x+=vec3(.50,.42,.62)*pow(sn,6.)*.035;x+=bu*(re*.3+vec3(.10,.07,.04));
-x+=texture(uB,uv).rgb*(1.);float al=smoothstep(0.,max(fwidth(c)*1.2,.004),c)*devant;o=vec4(ecr(ton(x))+(ha(gl_FragCoord.xy+fract(uT)*61.)-.5)/255.,al);}`;
+x+=texture(uB,uv).rgb;float al=smoothstep(0.,max(fwidth(c)*1.2,.004),c)*devant;o=vec4(ecr(ton(x))+(ha(gl_FragCoord.xy+fract(uT)*61.)-.5)/255.,al);}`;
 
   /* ---- sable : la même matière pour le flanc (contre le verre) et la surface ---- */
   const SABLE_COMMUN = `uniform sampler2D uTas,uProfil;uniform vec3 uN,uE2;uniform float uD,uA,uCote;
@@ -61,7 +61,7 @@ float dedans(float y){return texture(uProfil,vec2(y/${(2 * MR.BOUT).toFixed(2)}+
 `;
   const VS_FLANC = VS_VERRE;
   const VS_SURFACE = SABLE_COMMUN + `uniform mat4 uVP,uM;uniform vec2 uH;out vec3 vP,vN,vG;out vec2 vQ;void main(){const int K=112;int c=gl_VertexID/6,k=gl_VertexID%6;ivec2 i=ivec2(c%K,c/K)+ivec2(k==1||k==2||k==4?1:0,k==2||k==4||k==5?1:0);vec2 g=vec2(i)/float(K)*2.-1.;
-g=sign(g)*pow(abs(g),vec2(1.));vQ=vec2(g.x*uH.x,uE2.y*3.2*uCote+g.y*uH.y);vec3 G=vec3(1.,0.,0.)*vQ.x+uE2*vQ.y+uN*(uD+uA*tas(vQ).x);vG=G;vN=uN;vec4 w=uM*vec4(G,1.);vP=w.xyz;gl_Position=uVP*w;}`;
+vQ=vec2(g.x*uH.x,uE2.y*3.2*uCote+g.y*uH.y);vec3 G=vec3(1.,0.,0.)*vQ.x+uE2*vQ.y+uN*(uD+uA*tas(vQ).x);vG=G;vN=uN;vec4 w=uM*vec4(G,1.);vP=w.xyz;gl_Position=uVP*w;}`;
   const SABLE = SALLE + SABLE_COMMUN + `in vec3 vP,vN,vG;uniform vec3 uO,uF;uniform mat4 uM;uniform float uT,uPx;uniform sampler2D uGrains;out vec4 o;
 /* grains : une case par grain à l'échelle du point d'écran ; éclats qui s'allument quand l'œil ou le temps bougent */
 float eclat(vec2 p,float px,vec3 v){float l=log2(max(px*2.6,.004)),f=fract(l),s=0.;for(int i=0;i<2;i++){float t=exp2(floor(l)+float(i));vec2 q=p/t,c=floor(q);float h=ha(c+float(i)*19.+floor(l)*7.),h2=ha(c+5.);vec2 d=fract(q)-.5-.3*(vec2(h2,ha(c+8.))-.5);
@@ -77,7 +77,7 @@ vec3 lum=salle(vP,normalize(n+vec3(0.,.25,0.)),7.)*1.5+salle(vP,N,5.)*.5;
 /* il luit : du cœur, du col, et de ce qui bouge */
 float col=exp(-max(abs(g.y)-.5,0.)*.62);vec3 in_=vec3(1.,.68,.26)*(.40+.72*col+.8*vif)+lueur(vP,n)*.38;
 vec3 x=al*(lum+in_);vec3 dem=normalize(-v+vec3(0.,.6,0.));x+=al*pow(max(dot(N,dem),0.),8.)*.55*(.4+lum);
-float e=eclat(p*1.+coule*.3,px,v);x+=vec3(1.,.83,.47)*e*(3.2+2.6*vif+1.2*col)*(.6+.4*flanc);
+float e=eclat(p+coule*.3,px,v);x+=vec3(1.,.83,.47)*e*(3.2+2.6*vif+1.2*col)*(.6+.4*flanc);
 return x;}
 `;
   const FS_FLANC = SABLE + `void main(){vec2 q=vec2(vG.x,dot(vG,uE2));if(vG.y*uCote<0.)discard;vec2 t=tas(q);float r=uD+uA*t.x-dot(vG,uN);float gr=textureLod(uGrains,vG.xy*3.+vG.z,0.).r;if(r<(gr-.5)*.018)discard;
@@ -87,7 +87,7 @@ o=vec4(x,dot(vP-uO,uF));}`;
   const FS_SURFACE = SABLE + `in vec2 vQ;void main(){if(vG.y*uCote<0.||abs(vG.y)>${MR.BOUT.toFixed(1)}||length(vG.xz)>dedans(vG.y)-.004)discard;const float e=.07;vec2 t=tas(vQ);vec2 gr=vec2(tas(vQ+vec2(e,0.)).x-tas(vQ-vec2(e,0.)).x,tas(vQ+vec2(0.,e)).x-tas(vQ-vec2(0.,e)).x)*uA/(2.*e);
 vec3 ng=normalize(uN-gr.x*vec3(1.,0.,0.)-gr.y*uE2),n=mat3(uM)*ng;vec2 bas=gr/max(length(gr),.05);/* l'éboulement : des traînées qui descendent la pente */
 float s=dot(vQ,bas),l=dot(vQ,vec2(-bas.y,bas.x));float tr=br(vec2(l*34.,s*5.+uT*3.2))*br(vec2(l*13.+4.,s*2.2+uT*2.1));float vif=t.y*smoothstep(.12,.55,tr);
-vec3 x=matiere(n,vG,abs(ng)+vec3(0.,.3,0.),vif,bas*uT*.0,0.);x*=.82+.5*br(vQ*3.1)+.12*sin(vQ.y*7.+br(vQ*2.)*5.)*(1.-t.y);x*=1.+vif*.5;
+vec3 x=matiere(n,vG,abs(ng)+vec3(0.,.3,0.),vif,vec2(0.),0.);x*=.82+.5*br(vQ*3.1)+.12*sin(vQ.y*7.+br(vQ*2.)*5.)*(1.-t.y);x*=1.+vif*.5;
 o=vec4(x,dot(vP-uO,uF));}`;
 
   /* ---- filet et grains ---- */

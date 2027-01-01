@@ -18,7 +18,7 @@ vec4 w=uVP*vec4(p,1.);float d=dot(p-uO,uF);bool devant=d<uPlan;if(d<.35||(uCote>
 float ax=length(p.xz);float dore=exp(-ax*.33)*1.1+.18;vC=mix(vec3(1.,.62,.24),vec3(.55,.72,.9),step(.86,h.y)*.7)*dore*(.18+s*s*s)*min(1.,(m*m)/2.)/(1.+vFl*vFl*1.3)*.8*smoothstep(.35,.9,d);}`;
   const FS_POUSSIERE = `in vec3 vC;in float vFl;out vec4 o;void main(){vec2 p=gl_PointCoord*2.-1.;float r=dot(p,p);float a=mix(smoothstep(1.,0.,r),smoothstep(1.,.78,r)*(.75+.35*r),clamp(vFl*.5,0.,1.));o=vec4(vC*a,0.);}`;
   /* cercle de sable : anneau de grains pâles, vu couché au sol ; c = centre (points du canevas, y vers le haut), r = rayon, a = aplatissement, p = approche du doigt, f = force */
-  const VS_CERCLE = QUAD + `uniform vec4 uCe;uniform vec2 uR;out vec2 vQ;void main(){vec2 c=coin()*1.9;vQ=c;vec2 p=uCe.xy+c*vec2(uCe.z,uCe.z*uCe.w)+vec2(0.,c.y*0.);gl_Position=vec4(p*uR*2.-1.,0.,1.);}`;
+  const VS_CERCLE = QUAD + `uniform vec4 uCe;uniform vec2 uR;out vec2 vQ;void main(){vec2 c=coin()*1.9;vQ=c;vec2 p=uCe.xy+c*vec2(uCe.z,uCe.z*uCe.w);gl_Position=vec4(p*uR*2.-1.,0.,1.);}`;
   const FS_CERCLE = MR.BRUIT + `in vec2 vQ;uniform float uT,uP,uForce,uRay;out vec4 o;void main(){float r=length(vQ),a=atan(vQ.y,vQ.x),n=br(vec2(a*3.2+uT*.25,r*3.))*.5+br(vec2(a*9.-uT*.4,r*7.+3.))*.5;
 float e=max(1.6/uRay,.018);vec2 g=floor(vec2(a*(9.+uRay*.22)+uT*(.55+.6*uP)+floor(r/e)*1.7,r/e));float h=ha(g),an=exp(-pow((r-.86-.10*(n-.5))/(.105+.05*uP),2.)),c=exp(-r*r*(5.-2.*uP))*(.16+.5*uP),d=exp(-pow((r-.52)/.05,2.))*.18;
 float gr=smoothstep(.30,.95,h)*(.55+.45*sin(uT*2.+h*40.));float v=an*(.28+1.05*gr)+c*(.5+.6*gr)+d*gr+exp(-abs(r-.86)*4.5)*.13;v*=smoothstep(1.85,1.2,r);vec3 x=mix(vec3(1.,.70,.34),vec3(1.,.93,.76),clamp(an*gr+.25,0.,1.));o=vec4(x*v*uForce*(.85+.35*uP),0.);}`;

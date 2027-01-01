@@ -2,10 +2,10 @@
   rendre.py hall <entree|galerie|pied> [--brouillon]      fichiers du contrat (panorama, parts)
   rendre.py --apercu <vue> [--argile] [--l=640] [--e=32] [--t=55] [--rebatir] [--sortie=f.png] [--az= --el= --pos=x,y,z --fov=]
 La scène bâtie est gardée en .blend dans le dossier de travail (MANOIR_TRAVAIL), jamais au dépôt."""
-import sys, os, math, time, json
+import sys, os, math, time, json, tempfile
 ICI = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, ICI)
 import numpy as np, bpy
-T = os.environ.get('MANOIR_TRAVAIL', '/tmp/claude-0/s/515063359715/scratchpad/manoir/A'); t0 = time.time()
+T = os.environ.get('MANOIR_TRAVAIL', os.path.join(tempfile.gettempdir(), 'manoir')); t0 = time.time(); os.makedirs(T, exist_ok=True)
 opt = dict((a[2:].split('=') + ['1'])[:2] for a in sys.argv[1:] if a.startswith('--')); pos = [a for a in sys.argv[1:] if not a.startswith('--')]
 dit = lambda *a: print(f'[{time.time() - t0:6.1f}s]', *a, flush=True)
 import hall
@@ -22,7 +22,7 @@ def scene(argile=False, rebatir=False):
 def cycles(s, l, h, e, t=0, seuil=.02):
     s.render.engine = 'CYCLES'; c = s.cycles; c.device = 'CPU'; c.samples = e; c.time_limit = t; c.use_adaptive_sampling = True; c.adaptive_threshold = seuil
     c.use_denoising = False
-    c.max_bounces = 7; c.diffuse_bounces = 4; c.glossy_bounces = 3; c.transmission_bounces = 6; c.transparent_max_bounces = 48; c.caustics_reflective = False; c.caustics_refractive = False
+    c.max_bounces = 6; c.diffuse_bounces = 3; c.glossy_bounces = 3; c.transmission_bounces = 6; c.transparent_max_bounces = 48; c.caustics_reflective = False; c.caustics_refractive = False
     c.sample_clamp_indirect = 4.; c.sample_clamp_direct = 0.; c.blur_glossy = .6; c.use_light_tree = True
     s.render.resolution_x, s.render.resolution_y, s.render.resolution_percentage = l, h, 100; s.render.use_persistent_data = True; s.render.threads_mode = 'AUTO'
     s.view_settings.view_transform = 'AgX'; s.view_settings.look = opt.get('look', 'AgX - Medium High Contrast'); s.view_settings.exposure = float(opt.get('expo', 0))
@@ -56,7 +56,7 @@ def graines(s, sc, vue, l, n, e):
     for g in range(n):
         f = f'{d}/{sc}-{vue}-{l}-{g:02d}.exr'
         if os.path.exists(f): continue
-        s.cycles.seed = g * 7919 + 1; passes(s, f + '.tmp.exr'); dit('passe', g, 'de', n); bpy.ops.render.render(write_still=True); os.replace(f + '.tmp.exr', f); dit('écrit', f); return
+        s.cycles.seed = g * 7919 + 1; passes(s, f + '.tmp.exr'); dit('passe', g, 'de', n); c0 = time.process_time(); bpy.ops.render.render(write_still=True); os.replace(f + '.tmp.exr', f); dit('écrit', f, 'processeur', round(time.process_time() - c0), 's'); return
     dit('complet')
 
 if pos[:1] == ['hall'] and len(pos) > 1:       # une passe par appel ; A/serie.sh enchaîne puis finit

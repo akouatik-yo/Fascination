@@ -11,7 +11,7 @@
 /* fondu en grains, parti du sablier */
 float front(vec2 f){vec2 p=(f-uCs)/uRes.y;return clamp(length(p*vec2(.62,.8))*.62+(br(f/uRes.y*9.)*.26+br(f/uRes.y*34.)*.13)+ha(floor(f/2.))*.16,0.,1.2);}
 /* un filet de sable qui court au sol */
-float ruisseau(vec2 p){float a=p.y*.55+uT*.0;float s=p.x-(.55*sin(p.y*.72+.6)+.22*sin(p.y*1.9+uT*.05)-1.15),l=.020+.022*br(vec2(p.y*1.7,uT*.07))+.02*smoothstep(4.,1.5,p.y);float d=abs(s)/l,g=ha(floor(p*vec2(150.,110.)+vec2(0.,-uT*26.)));return smoothstep(1.35,.55,d+.55*(g-.5))*smoothstep(3.2,3.45,p.y)*smoothstep(8.6,6.8,p.y);}
+float ruisseau(vec2 p){float s=p.x-(.55*sin(p.y*.72+.6)+.22*sin(p.y*1.9+uT*.05)-1.15),l=.020+.022*br(vec2(p.y*1.7,uT*.07))+.02*smoothstep(4.,1.5,p.y);float d=abs(s)/l,g=ha(floor(p*vec2(150.,110.)+vec2(0.,-uT*26.)));return smoothstep(1.35,.55,d+.55*(g-.5))*smoothstep(3.2,3.45,p.y)*smoothstep(8.6,6.8,p.y);}
 void main(){vec3 d=vP-uC;float e=0.,k=0.;vec2 gr=floor(gl_FragCoord.xy/2.);
 /* le sablier pivote : ce qui est dans son passage lui cède la place (l'image reste la même, portée par ce qu'il y a derrière) */
 if(uBalai>0.){vec3 q=vP-vec3(0.,6.8,0.);if(dot(q,q)<50.&&abs(dot(q,vec3(.866,0.,-.5)))<3.1&&ha(gr+1.)<uBalai)discard;}

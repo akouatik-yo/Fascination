@@ -224,8 +224,32 @@ def abatjour():
     nt.links.new(a.outputs['Color'], sombre.inputs[0])
     nt.links.new(sombre.outputs[0], b.inputs['Base Color'])
     nt.links.new(a.outputs['Color'], b.inputs['Emission Color'])
-    _set(b, Roughness=0.7, Emission_Strength=1.1, Specular_IOR_Level=0.2)
+    _set(b, Roughness=0.7, Specular_IOR_Level=0.2)
     _relief(nt, b, _bruit(nt, _coord(nt), 120, 3), 0.25)
+    # la soie laisse voir l'ampoule : plus vive vue de face, trame visible
+    lw = _n(nt, 'ShaderNodeLayerWeight')
+    lw.inputs['Blend'].default_value = 0.5
+    face = _n(nt, 'ShaderNodeMapRange')
+    face.inputs['To Min'].default_value = 1.75
+    face.inputs['To Max'].default_value = 0.35
+    nt.links.new(lw.outputs['Facing'], face.inputs['Value'])
+    trame = _n(nt, 'ShaderNodeMapRange')
+    trame.inputs['From Min'].default_value = 0.3
+    trame.inputs['From Max'].default_value = 0.7
+    trame.inputs['To Min'].default_value = 0.7
+    trame.inputs['To Max'].default_value = 1.25
+    nt.links.new(_bruit(nt, _coord(nt), 55, 5, 0.7), trame.inputs['Value'])
+    force = _n(nt, 'ShaderNodeMath', operation='MULTIPLY')
+    nt.links.new(face.outputs['Result'], force.inputs[0])
+    nt.links.new(trame.outputs['Result'], force.inputs[1])
+    nt.links.new(force.outputs[0], b.inputs['Emission Strength'])
+    tl = _n(nt, 'ShaderNodeBsdfTranslucent')
+    nt.links.new(a.outputs['Color'], tl.inputs['Color'])
+    add = _n(nt, 'ShaderNodeMixShader')
+    add.inputs['Fac'].default_value = 0.3
+    nt.links.new(b.outputs['BSDF'], add.inputs[1])
+    nt.links.new(tl.outputs['BSDF'], add.inputs[2])
+    nt.links.new(add.outputs[0], nt.nodes['Material Output'].inputs['Surface'])
     return m
 
 
@@ -240,7 +264,9 @@ def cire():
     nt.links.new(a.outputs['Color'], em.inputs[0])
     nt.links.new(e.outputs['Fac'], em.inputs['Scale'])
     nt.links.new(em.outputs[0], b.inputs['Emission Color'])
-    _set(b, Roughness=0.42, Emission_Strength=1.0)
+    _set(b, Roughness=0.36, Emission_Strength=1.0, Subsurface_Weight=1.0, Subsurface_Scale=0.018,
+         Subsurface_Radius=(1.0, 0.55, 0.28), IOR=1.42, Specular_IOR_Level=0.5, Coat_Weight=0.2, Coat_Roughness=0.2)
+    _relief(nt, b, _bruit(nt, _coord(nt), 90, 3), 0.18, 0.002)
     return m
 
 

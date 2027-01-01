@@ -577,6 +577,8 @@ def lampe(graine=4, energie=14.0):
             v.append((rr * math.cos(t), rr * math.sin(t), z))
             chaud = math.exp(-((u - 0.28) / 0.38) ** 2)
             c = haut.lerp(bas, chaud) * (0.50 + 0.50 * pli ** 0.6) * (0.9 + 0.35 * noise.noise(Vector(v[-1]) * 25))
+            foyer = math.exp(-((u - 0.30) / 0.24) ** 2)
+            c = c * (0.72 + 0.75 * foyer) + Vector((0.0, 0.16, 0.035)) * foyer
             if i % (seg // 8) < 3 or u > 0.93 or u < 0.06:
                 c = c * 0.28
             col.append(c)
@@ -639,6 +641,25 @@ def _cierge(parent, pos, r, h, g, energie, groupe='bougies'):
     f.append(tuple(range((n - 1) * seg, n * seg)))
     f.append(tuple(range(seg - 1, -1, -1)))
     o = _maille('cire', v, f, M.cire(), parent, angle=55, col=col, lueur=lueur)
+    o.lightgroup = groupe
+    # coulures : larmes figées le long du fût, et la flaque au pied
+    vv, ff = [], []
+    for k in range(5):
+        t = g.uniform(0, TAU) if k > 1 else -math.pi / 2 + (k - 0.5) * 1.3 + g.uniform(-0.3, 0.3)
+        d = Vector((math.cos(t), math.sin(t), 0))
+        bas_ = g.uniform(0.28, 0.78)
+        e = r * g.uniform(0.11, 0.17)
+        pts = []
+        for i in range(9):
+            u = 1.0 - (1.0 - bas_) * i / 8
+            q = t + 0.07 * math.sin(u * 17 + k)
+            rr = r * (1.06 - 0.04 * u) + e * 0.35
+            pts.append(Vector((x0 + rr * math.cos(q), y0 + rr * math.sin(q), z0 + h * u - 0.002)))
+        _tube_data(vv, ff, pts, [e * 0.55, e * 0.7, e * 0.75, e * 1.25, e * 1.55, e * 0.35], 7)
+    _tube_data(vv, ff, [Vector((x0, y0, z0 + dz)) for dz in (0.0, 0.003, 0.007)], [r * 1.42, r * 1.36, r * 1.05], 20)
+    haut_ = [max(0.0, (p.z - z0) / h) for p in vv]
+    o = _maille('coulure', vv, ff, M.cire(), parent, angle=70, col=[(0.70, 0.40, 0.12)] * len(vv),
+                lueur=[0.05 + 0.9 * max(0.0, (u - 0.35) / 0.65) ** 2 for u in haut_])
     o.lightgroup = groupe
     _tube(parent, M.uni('meche', (0.02, 0.012, 0.008), 0.9), [(x0, y0, z0 + h - 0.012), (x0 + 0.002, y0, z0 + h + 0.006),
                                                               (x0 + 0.007, y0, z0 + h + 0.014)], 0.0016, 6, 5, 'meche')

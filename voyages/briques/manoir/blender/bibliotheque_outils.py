@@ -90,32 +90,32 @@ def verre_vert(nom='verre_vert', force=1.6):
 def ardoise(nom='ardoise'): return MT.carreau(nom, (.030, .034, .040), (.085, .088, .092), (.17, .13, .08), .17)
 def damas(nom='tenture', a=(.012, .050, .052), b=(.022, .085, .080)):
     """Tenture de mur : velours frappé, ramages à peine visibles."""
-    n = N(nom); L = n.attr('loc', 1); w = n.math('MULTIPLY', n.math('SINE', n('SeparateXYZ', 0, Vector=n.fois(L, (17, 1, 1)))), n.math('SINE', n.math('ADD', n('SeparateXYZ', 1, Vector=n.fois(L, (1, 11, 1))), n.math('SINE', n('SeparateXYZ', 0, Vector=n.fois(L, (8.5, 1, 1)))))))
+    n = N(nom); L = n.attr('loc', 1); w = n.math('MULTIPLY', n.math('SINE', n('SeparateXYZ', 0, Vector=n.fois(L, (44, 1, 1)))), n.math('SINE', n.math('ADD', n('SeparateXYZ', 1, Vector=n.fois(L, (1, 27, 1))), n.math('SINE', n('SeparateXYZ', 0, Vector=n.fois(L, (22, 1, 1)))))))
     m = n.rampe(w, (.12, 0), (.2, 1)); n.p(Base_Color=n.mele(m, a, b), Roughness=n.math('SUBTRACT', .9, n.math('MULTIPLY', m, .3)), Sheen_Weight=.4, Sheen_Tint=(.4, .9, .8), Normal=n.relief(m, .2, .003)); return n.m
 
 def sable(nom='sable_or', force=2.2):
-    n = N(nom); O_ = n('TexCoord', 3); g = n.bruit(O_, 120., 3., .7); n.p(Base_Color=(.85, .52, .12), Roughness=.45, Metallic=.3, Emission_Color=n.mele(g, (1., .36, .04), (1., .62, .18)), Emission_Strength=force, Normal=n.relief(g, .6, .003)); return n.m
+    n = N(nom); O_ = n('TexCoord', 3); g = n.bruit(O_, 75., 4., .75); n.p(Base_Color=(.85, .52, .12), Roughness=.45, Metallic=.3, Emission_Color=n.mele(n.rampe(g, (.35, 0), (.65, 1)), (.75, .20, .015), (1., .58, .15)), Emission_Strength=force, Normal=n.relief(g, .6, .003)); return n.m
 
 def ciel(nom, image, force=1.5):
     """Le dehors peint : n'éclaire pas ; aurore adoucie, ciel plus bleu."""
-    n = N(nom); im = bpy.data.images.load(image, check_existing=True); c = n('TexImage', _image=im, _extension='EXTEND', _interpolation='Cubic', Vector=n('TexCoord', 2)); c = n.mele(1., n('HueSaturation', Color=c, Saturation=.80), (1.30, .86, 1.10), 'MULTIPLY'); n.t.links.new(n('Emission', Color=c, Strength=force), n.sortie.inputs[0]); return n.m
+    n = N(nom); im = bpy.data.images.load(image, check_existing=True); c = n('TexImage', _image=im, _extension='MIRROR', _interpolation='Cubic', Vector=n('TexCoord', 2)); c = n.mele(1., n('HueSaturation', Color=c, Saturation=.80), (1.30, .86, 1.10), 'MULTIPLY'); n.t.links.new(n('Emission', Color=c, Strength=force), n.sortie.inputs[0]); return n.m
 def etain(nom='plomb'): return MT.laiton(nom, (.66, .66, .66), (.20, .20, .21), rug=.34)
 def gres(nom='gres'):
     """Pierre sculptée, usée par les caresses : grain, piqûres, lichen dans les creux."""
     n = N(nom); L = n('TexCoord', 3); g = n.bruit(L, 9., 6., .68); f = n.bruit(L, 110., 4., .7); tr = n.rampe(n('TexVoronoi', Vector=L, Scale=58.), (.05, 0), (.22, 1)); creux = n.rampe(n('NewGeometry', 7), (.44, 1), (.50, 0))
-    po = n('TexWave', Vector=L, Scale=13., Distortion=9., Detail=3., Detail_Scale=1.6); c = n.rampe(g, (.28, (.085, .080, .068)), (.5, (.165, .152, .125)), (.74, (.27, .25, .205))); c = n.mele(n.math('MULTIPLY', creux, .85), c, (.030, .030, .020)); c = n.mele(n.math('MULTIPLY', n.rampe(n.bruit(L, 6., 6., .78), (.52, 0), (.62, 1)), .75), c, (.060, .085, .028)); c = n.mele(n.rampe(n('NewGeometry', 7), (.53, 0), (.60, .6)), c, (.42, .39, .32))
-    h = n.math('ADD', n.math('MULTIPLY', g, .7), n.math('ADD', n.math('MULTIPLY', po, .55), n.math('ADD', n.math('MULTIPLY', f, .35), n.math('MULTIPLY', tr, .55)))); n.p(Base_Color=c, Roughness=.78, Specular_IOR_Level=.35, Normal=n.relief(h, .9, .008)); return n.m
+    po = n('TexWave', Vector=L, Scale=13., Distortion=9., Detail=3., Detail_Scale=1.6); c = n.rampe(g, (.28, (.15, .14, .118)), (.5, (.26, .24, .195)), (.74, (.38, .35, .285))); c = n.mele(n.math('MULTIPLY', creux, .85), c, (.030, .030, .020)); c = n.mele(n.math('MULTIPLY', n.rampe(n.bruit(L, 6., 6., .78), (.56, 0), (.66, 1)), .55), c, (.085, .105, .040)); c = n.mele(n.rampe(n('NewGeometry', 7), (.53, 0), (.60, .6)), c, (.42, .39, .32))
+    h = n.math('ADD', n.math('MULTIPLY', g, .7), n.math('ADD', n.math('MULTIPLY', po, .28), n.math('ADD', n.math('MULTIPLY', f, .35), n.math('MULTIPLY', tr, .55)))); n.p(Base_Color=c, Roughness=.78, Specular_IOR_Level=.35, Normal=n.relief(h, .9, .008)); return n.m
 def velours_use(nom='coussin_rouge'):
     n = N(nom); L = n('TexCoord', 3); g = n.bruit(L, 7., 5., .7); f = n.bruit(L, 260., 2., .7); n.p(Base_Color=n.mele(g, (.085, .006, .010), (.24, .018, .020)), Roughness=.85, Sheen_Weight=.35, Sheen_Tint=(1., .35, .25), Normal=n.relief(n.math('ADD', g, n.math('MULTIPLY', f, .5)), .5, .003)); return n.m
 def eau(nom='eau', vive=False):
     """Eau : bleue, claire, ridée ; vive : une nappe qui coule, filets d'écume."""
     n = N(nom); O_ = n('TexCoord', 3); g = n.bruit(n.fois(O_, (1, 1, 1) if not vive else (9, 9, 1.1)), 2.4 if not vive else 1.6, 5., .6, .8)
-    ec = n.rampe(g, (.60, 0), (.72, 1)) if vive else n.rampe(g, (.70, 0), (.80, .5)); n.p(Base_Color=n.mele(ec, (.05, .32, .36) if not vive else (.10, .42, .46), (.85, .92, .90)), Roughness=n.math('ADD', .03, n.math('MULTIPLY', ec, .5)), Transmission_Weight=n.math('SUBTRACT', .92 if not vive else .75, n.math('MULTIPLY', ec, .8)), IOR=1.2, Normal=n.relief(g, .5, .03)); return n.m
+    ec = n.rampe(g, (.60, 0), (.72, 1)) if vive else n.rampe(g, (.70, 0), (.80, .5)); n.p(Base_Color=n.mele(ec, (.10, .46, .50) if not vive else (.25, .60, .62), (.85, .92, .90)), Roughness=n.math('ADD', .03, n.math('MULTIPLY', ec, .5)), Transmission_Weight=n.math('SUBTRACT', .92 if not vive else .88, n.math('MULTIPLY', ec, .8)), IOR=1.2, Normal=n.relief(g, .5, .03)); return n.m
 def ecailles(nom='ecailles'):
     n = N(nom); L = n('TexCoord', 3); v = n('TexVoronoi', Vector=L, Scale=26.); n.p(Base_Color=n.rampe(v, (.0, (.05, .16, .09)), (.6, (.015, .05, .035)), (.9, (.35, .24, .07))), Roughness=.28, Coat_Weight=.5, Normal=n.relief(n.math('SUBTRACT', 1., v), .8, .02)); return n.m
 def decoupe(nom, image):
     """Un monstre sorti de sa carte : papier peint, découpé par sa transparence."""
-    m = carte(nom, image, rug=.55); t = m.node_tree; im = next(x for x in t.nodes if x.type == 'TEX_IMAGE'); t.links.new(im.outputs['Alpha'], t.nodes['Principled BSDF'].inputs['Alpha']); return m
+    m = carte(nom, image, rug=.55, lum=.10); t = m.node_tree; im = next(x for x in t.nodes if x.type == 'TEX_IMAGE'); t.links.new(im.outputs['Alpha'], t.nodes['Principled BSDF'].inputs['Alpha']); return m
 
 # ---------------------------------------------------------------- maillages à image
 def uvmaille(nom, V, F, UV, mat, lg='', gauche=True, parent=None):
@@ -185,7 +185,7 @@ def rosace(fichier, n=2048, graine=1):
     x = (1 - b) * np.cos(w1 * t) * a + b * np.cos(w2 * t) * a; y = (1 - b) * np.sin(w1 * t) * a + b * np.sin(w2 * t) * a; X = ((x * .46 + .5) * W).astype(int); Y = ((y * .46 + .5) * W).astype(int)
     for dx in (-1, 0, 1):
         for dy in (-1, 0, 1): im[np.clip(Y + dy, 0, W - 1), np.clip(X + dx, 0, W - 1)] = 1
-    im = im.reshape(n, K, n, K).mean((1, 3)); pap = A(.93, .86, .70)[None, None] * (1 - .05 * rg.normal(size=(n // 32, n // 32)).repeat(32, 0).repeat(32, 1)[..., None] * .5); enc = A(.07, .08, .24) if graine % 2 else A(.30, .05, .06); c = pap * (1 - im[..., None]) + enc * im[..., None]
+    im = im.reshape(n, K, n, K).mean((1, 3)); gg = np.linspace(0, 24, n); gr = rg.normal(size=(26, 26)); ii = gg.astype(int); fr = gg - ii; fr = fr * fr * (3 - 2 * fr); L1 = gr[ii] * (1 - fr[:, None]) + gr[ii + 1] * fr[:, None]; br = L1[:, ii] * (1 - fr) + L1[:, ii + 1] * fr; pap = A(.93, .86, .70)[None, None] * (1 - .035 * br[..., None] - .012 * rg.normal(size=(n, n))[..., None]); enc = A(.07, .08, .24) if graine % 2 else A(.30, .05, .06); c = pap * (1 - im[..., None]) + enc * im[..., None]
     q = bpy.data.images.new('rosace', n, n); q.pixels.foreach_set(np.concatenate([np.clip(c, 0, 1), np.ones((n, n, 1))], -1).astype('f4').ravel()); q.filepath_raw = fichier; q.file_format = 'PNG'; q.save(); bpy.data.images.remove(q); return fichier
 
 # ================================================================ rendus

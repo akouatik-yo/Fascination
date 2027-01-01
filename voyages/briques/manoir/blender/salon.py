@@ -26,7 +26,7 @@ VUES = dict(
     lave=dict(pos=(4.75, 2.15, 1.22), az=214, el=3, champ=45, nom='Près de la lampe à lave'),
     fenetre=dict(pos=(1.05, -5.15, 1.45), az=238, el=8, champ=47, nom='Le banc de la fenêtre'),
     piano=dict(pos=(2.35, -2.75, 1.50), az=141, el=9, champ=47, nom='Le coin du piano'),
-    trophee=dict(pos=(7.12, 5.05, 1.74), az=71, el=6, champ=45, nom='Nez à nez'),
+    trophee=dict(pos=(7.12, 5.05, 1.74), az=71, el=3, champ=45, nom='Nez à nez'),
     cabinet=dict(pos=(5.15, -.9, 1.45), az=88, el=5, champ=47, nom='Sous la tribune'),
     tribune=dict(pos=(7.02, 2.35, 5.55), az=252, el=-13, champ=48, nom='Monter à la tribune'))
 VUES['foyer-feu'] = dict(pos=(.27, 0., 2.16), az=270, el=0, champ=26.3, nom='')   # réservée au module Feu : 3:2, de face, sans flammes ni bûches
@@ -38,7 +38,8 @@ TABLEAUX = dict(dejeuner=('N', -6.85, 3.30, 3.0, .24), chasse=('N', -2.25, 3.62,
 TROPHEES = dict(honneur=((-8.42, 0., 7.55), 270, 3.0, 2.3, 1.5, 0, 'mammouth'), cathedrale=((-8.90, 4.9, 4.35), 270, 1.8, 1.5, 1., 0, 'morse'), coin=((-8.90, -5.05, 5.35), 270, 1.8, 1.3, .9, 0, 'autruche'),
                 pilastre1=((-4.95, 6.72, 3.30), 0, 1., 1.7, 1.1, 0, 'lievre'), pilastre2=((.45, 6.72, 3.30), 0, 1., 1.7, 1.1, 0, 'cerf'), pilastre3=((4.65, 6.72, 3.30), 0, 1., 1.7, 1.1, 0, 'phacochere'),
                 hautg=((-6.85, 6.85, 5.45), 0, 2.2, 1.3, 1., 0, 'ecusson'), hautd=((6.75, 6.85, 5.45), 0, 2.2, 1.3, 1., 0, 'truite'), fenetre=((2.70, -6.80, 3.35), 180, .9, 1.5, 1., 0, ''), intime=((8.90, 5.90, 2.02), 90, 1.2, 1.55, 1., 0, 'licorne'),
-                tribune=((7.05, -.30, 4.0), 90, 3.4, 1.3, .9, 0, 'dragon'), entiere=((5.6, 5.7, 0.), 20, 1.5, 1.8, 0, 1, ''))
+                tribune=((7.05, -.30, 4.0), 90, 3.4, 1.3, .9, 0, 'dragon'), entiere=((5.6, 5.7, 0.), 20, 1.5, 1.8, 0, 1, ''),
+                cloche=((8.56, -2.18, .875), 90, .62, .80, 0, 0, 'grenouille'), suspendu=((-2.2, -5.0, 3.95), 215, 1.05, 1.25, 0, 0, 'globe'))
 
 MURS = dict(N=Repere(A(0, LY, 0), A(1, 0, 0), A(0, 0, 1), A(0, 1, 0)), S=Repere(A(0, -LY, 0), A(-1, 0, 0), A(0, 0, 1), A(0, -1, 0)), E=Repere(A(LX, 0, 0), A(0, -1, 0), A(0, 0, 1), A(1, 0, 0)), O=Repere(A(-LX, 0, 0), A(0, 1, 0), A(0, 0, 1), A(-1, 0, 0)))
 AZ = dict(N=0, E=90, S=180, O=270); FX = (-4.95, .45, 4.65); ECH, HD = 1.60, .55       # fermes de la charpente ; échelle de la cheminée, saillie de la hotte
@@ -174,8 +175,7 @@ class Salon(Hall):
             o = A(0, d * LY, ZC + .55); ey = unit(A(0, -d * LY, ZF - ZC - .5)); L = math.hypot(LY, ZF - ZC - .5); R = Repere(o, A(1, 0, 0), ey, unit(np.cross(A(1, 0, 0), ey)) * -d * -1); R.n = R.n if R.n[2] > 0 else -R.n
             for i in range(n if not s.lod else 2):
                 m = n if not s.lod else 2; z0, z1 = L * i / m + .004, L * (i + 1) / m - .004
-                for a, b in ((-LX - .2, -4.95), (-4.95, .45), (.45, 4.65), (4.65, LX + .2)): f.dalle('nuit_peinte', R, A((a, z0), (b, z0), (b, z1), (a, z1)), 0, .05, .010)
-            f.dalle('puits', R, A((-LX - .3, -.2), (LX + .3, -.2), (LX + .3, L + .1), (-LX - .3, L + .1)), .056, .09, .004)      # voligeage : aucun jour entre les planches
+                for a, b in ((-LX - .2, -4.95), (-4.95, .45), (.45, 4.65), (4.65, LX + .2)): (f.dalle('nuit_peinte', R, A((a, z0), (b, z0), (b, z1), (a, z1)), 0, .05, .010), f.dalle('puits', R, A((a, z0 - .1), (b, z0 - .1), (b, z0 + .1), (a, z0 + .1)), .052, .075, .004))
             for z in (L * .26, L * .52, L * .78): f.poutre('bois', R(-LX, z, -.10), R(LX, z, -.10), .17, .2, R.n, .025, n=6)
         f.poutre('bois', A(-LX, 0, ZF - .12), A(LX, 0, ZF - .12), .3, .34, ch=.04, n=6)
         for x in FX:
@@ -239,7 +239,7 @@ class Salon(Hall):
         p('piano', (4.95, -6.50, 0), 180, grand=1.06); p('bouquet', (5.45, -6.62, 1.36), 20, graine=3, grand=.85); p('chandelier', (4.45, -6.62, 1.36), 180, grand=.9); m('gramophone-petales', (6.75, -6.2, 0), 205, 1.0); m('chat', (4.95, -6.62, 1.36), 190, .9, pose=0.)
         # sous la tribune
         p('cabinet_curiosites', MURS['E'](.55, 0, -.36), 90, grand=1.0); p('commode', MURS['E'](-1.55, 0, -.44), 90, taille='petite', graine=7, grand=1.0); p('commode', MURS['E'](2.15, 0, -.44), 90, taille='petite', graine=9); p('commode', MURS['E'](3.15, 0, -.44), 90, taille='petite', graine=10)
-        m('oeil-bocal', MURS['E'](-1.35, .88, -.42), 90, .9); p('bougie', MURS['E'](-1.85, .88, -.4), 90); m('meduse', MURS['E'](3.3, .88, -.42), 90, .95); p('bougie', MURS['E'](2.0, .88, -.4), 90); m('porte-manteau', (8.35, 2.55, 0), 100, 1.); p('commode', MURS['E'](-5.93, 0, -.40), 90, taille='petite', graine=12, grand=.92); m('theiere-nuage', MURS['E'](-6.12, .8, -.42), 120, .8, pose=.3); p('livres', MURS['E'](-5.72, .8, -.40), 80, graine=17, n=2, grand=.8); p('bougie', MURS['E'](-6.28, .8, -.3), 90, hauteur=.13)
+        m('oeil-bocal', MURS['E'](-1.35, .88, -.42), 90, .9); p('bougie', MURS['E'](-1.85, .88, -.4), 90); m('meduse', MURS['E'](3.3, .88, -.42), 90, .95); m('porte-manteau', (8.35, 2.55, 0), 100, 1.); p('commode', MURS['E'](-5.93, 0, -.40), 90, taille='petite', graine=12, grand=.92); m('theiere-nuage', MURS['E'](-6.12, .8, -.42), 120, .8, pose=.3); p('livres', MURS['E'](-5.72, .8, -.40), 80, graine=17, n=2, grand=.8); p('bougie', MURS['E'](-6.28, .8, -.3), 90, hauteur=.13)
         p('colimacon', (7.62, -5.45, 0), 200, grand=1.60)
         p('globe_sur_pied', (5.15, -3.3, 0), 30, grand=1.05); p('chaise', (6.35, 2.9, 0), 110, modele=5); m('escargot-maison', (2.2, 6.1, 0), 200, 1.1); p('malle', (1.5, 5.95, 0), 12, grand=1.0); p('commode', (-2.3, 6.5, 0), 0, taille='petite', graine=21, grand=1.05); p('commode', (-6.9, 6.5, 0), 0, taille='petite', graine=22); m('cristaux', (-6.9, 6.5, .88), 0, 1.); p('lampe', (-2.3, 6.5, .9), 10, grand=1.15); p('bateau', (-1.75, 6.5, .9), 10, grand=.9); p('commode', (6.9, 6.5, 0), 0, taille='petite', graine=23); p('ammonite', (6.9, 6.5, .88), 0, grand=1.3)
         # lumières de bougie
@@ -248,22 +248,23 @@ class Salon(Hall):
         for u in (-5.2, 2.4): p('applique', MURS['E'](u, 5.7, -.06), 90)
         p('lustre_bois', (-1.9, 0., 8.9), 15, rayon=1.15, chaine=2.35, tordu=False); p('lustre_bois', (4.65, .4, 8.25), 50, rayon=.72, chaine=2.6, bois=7, graine=4, tordu=False)
         p('chouette', (-LX + HD, 0, 0), 270, grand=ECH, tordu=False)
-        for nom, (q, az, l, h, a, ent, ident) in TROPHEES.items(): p('trophee', q, az, place=nom, ident=ident, largeur=l, hauteur=h, avance=a, entier=bool(ent), tordu=False)
+        for nom, (q, az, l, h, a, ent, ident) in TROPHEES.items(): p('trophee', q, az, place=nom, ident=ident, largeur=l, hauteur=h, avance=a, entier=bool(ent), tordu=nom == 'suspendu')
     def desordre_feu(s):
         """Pelote échappée d'un tricot, rubans, toiles d'araignée, cendres, bûches."""
         f = s.f; rg = np.random.default_rng(5); up = A(0, 0, 1); c = A(-5.95, 2.05, .115); t = np.linspace(0, 2 * PI, 25)[:-1]
         for i in range(46 if not s.lod else 5): n = unit(rg.normal(size=3)); x = unit(np.cross(n, (.3, .2, .9))); y = np.cross(n, x); f.tube('laine', c + .100 * (np.cos(t)[:, None] * x + np.sin(t)[:, None] * y) + n * rg.uniform(-.04, .04), .007, 5, n, ferme=True)
         if s.lod: return
         q = np.linspace(0, 1, 60); f.tube('laine', np.c_[-5.95 - .9 * q + .22 * np.sin(q * 9) * q, 2.05 - 1.5 * q + .25 * np.sin(q * 7), .022 + .006 * np.sin(q * 30)], .006, 5)
+        f.tube('corde', np.array([(-2.2, -5.0, 3.93), (-2.19, -4.99, 5.9), (-2.2, -5.0, 8.1)]), .011, 7)      # le poisson-globe pend de la charpente
         # des pas de sable doré, pieds nus, des pantoufles jusqu'à la porte du hall : quelqu'un est sorti sans elles
         P = np.array([(-5.35, 1.35), (-3.9, 1.75), (-1.2, 1.15), (1.6, 2.55), (4.6, 3.55), (8.2, 3.85)]); u = np.linspace(0, 1, len(P)); tt = np.linspace(0, 1, 400); C = np.stack([np.interp(tt, u, np.convolve(np.pad(np.interp(tt, u, P[:, i]), 30, 'edge'), np.ones(61) / 61, 'valid')[np.linspace(0, 399, len(P)).astype(int)]) if False else np.convolve(np.pad(np.interp(tt, u, P[:, i]), 30, 'edge'), np.ones(61) / 61, 'valid') for i in range(2)], 1); Lg = np.r_[0, np.cumsum(np.linalg.norm(np.diff(C, axis=0), axis=1))]; m = int(Lg[-1] / .58); V, T = [], []
         orteils = [(-.030, .128, .017), (-.008, .140, .013), (.011, .137, .012), (.028, .128, .011), (.042, .113, .010)]
         for i in range(m):
-            l = (i + .5) * .58; c = A(np.interp(l, Lg, C[:, 0]), np.interp(l, Lg, C[:, 1])); d = unit(A(np.interp(l + .2, Lg, C[:, 0]) - c[0], np.interp(l + .2, Lg, C[:, 1]) - c[1])); g = A(-d[1], d[0]); sg = 1 if i % 2 else -1; c = c + g * sg * .085; n = int(260 * (1 - .55 * i / m)); q = rg.uniform((-.055, -.135), (.055, .155), (n * 5, 2)); x, y = q[:, 0] * sg * -1, q[:, 1]
+            l = (i + .5) * .58; c = A(np.interp(l, Lg, C[:, 0]), np.interp(l, Lg, C[:, 1])); d = unit(A(np.interp(l + .2, Lg, C[:, 0]) - c[0], np.interp(l + .2, Lg, C[:, 1]) - c[1])); g = A(-d[1], d[0]); sg = 1 if i % 2 else -1; c = c + g * sg * .085; n = int(330 * (1 - .55 * i / m)); q = rg.uniform((-.055, -.135), (.055, .155), (n * 5, 2)); x, y = q[:, 0] * sg * -1, q[:, 1]
             k = ((x / .038) ** 2 + ((y + .092) / .042) ** 2 < 1) | (((x - .018) / .026) ** 2 + ((y + .01) / .075) ** 2 < 1) | (((x - .002) / .050) ** 2 + ((y - .070) / .042) ** 2 < 1)
             for a, b, r_ in orteils: k |= (x - a) ** 2 + (y - b) ** 2 < r_ ** 2
             k |= rg.uniform(size=len(x)) < .012; q = q[k][:n]; z = .030 if np.hypot(c[0] + 3.55, c[1]) < 3. else .017
-            for a, b in q: e = rg.uniform(.0022, .0046); o = A(*(c + g * a + d * b), z + rg.uniform(0, .002)); h_ = rg.uniform(0, 6.3); b0 = len(V); V += [o + A(e * math.cos(h_ + j * 2.094), e * math.sin(h_ + j * 2.094), -.001) for j in range(3)] + [o + A(0, 0, e * .8)]; T += [(b0, b0 + 1, b0 + 3), (b0 + 1, b0 + 2, b0 + 3), (b0 + 2, b0, b0 + 3)]
+            for a, b in q: e = rg.uniform(.0035, .0070); o = A(*(c + g * a + d * b), z + rg.uniform(0, .002)); h_ = rg.uniform(0, 6.3); b0 = len(V); V += [o + A(e * math.cos(h_ + j * 2.094), e * math.sin(h_ + j * 2.094), -.001) for j in range(3)] + [o + A(0, 0, e * .8)]; T += [(b0, b0 + 1, b0 + 3), (b0 + 1, b0 + 2, b0 + 3), (b0 + 2, b0, b0 + 3)]
         f.ajoute('sable_pas', np.array(V), None, np.array(T))
         N, W, E = MURS['N'], MURS['O'], MURS['E']; s.toile_araignee(W(-LY + .05, ZC - .1, -.05), W.ex, -up, .9); s.toile_araignee(E(LY - .05, 3.5, -.05), -E.ex, -up, .7); s.toile_araignee(N(-LX + .45, ZC - .1, -.3), N.ex, -up, .7)
 
@@ -282,7 +283,7 @@ def matieres_salon(argile=False, reve=False):
         n.p(Base_Color=n.mele(e, c, (.85, .52, .14)), Metallic=n.math('MULTIPLY', e, .8), Roughness=n.math('SUBTRACT', .62, n.math('MULTIPLY', e, .32)), Emission_Color=(1., .66, .26), Emission_Strength=n.math('MULTIPLY', e, 2.2 if reve else .10), Normal=n.relief(fil, .35, .006)); return n.m
     gris = MA.simple('gris_s', (.34, .33, .31), .75) if argile else None
     M['tenture'] = gris or tenture(); M['nuit_peinte'] = gris or nuit_peinte(); M['dalle_sol'] = gris or MA.carreau('dalle_sol', (.060, .047, .042), (.150, .112, .088), (.030, .022, .018), .24); M['fonte'] = gris or MA.simple('fonte_plaque', (.022, .018, .017), .46, Metallic=.6)
-    M['sable_or'] = MA.simple('sable_or', (.75, .48, .14), .55) if argile else MA.lueur('sable_or', (1., .50, .09), .75); M['sable_pas'] = MA.simple('sable_pas', (.80, .50, .15), .38, Metallic=.35); M['verre_f'] = SO._mat('verre_f', SO.m_vitre); return M
+    M['sable_or'] = MA.simple('sable_or', (.75, .48, .14), .55) if argile else MA.lueur('sable_or', (1., .50, .09), .75); M['sable_pas'] = MA.simple('sable_pas', (.95, .62, .20), .45, Metallic=.15); M['verre_f'] = SO._mat('verre_f', SO.m_vitre); return M
 
 def m_monde(s, chemin, maree=0.):
     """Le dehors : la peinture de mer tendue sur l'horizon sud (130° de large), étoiles nettes ajoutées. N'éclaire pas : les lampes de la baie le font."""

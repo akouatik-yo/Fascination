@@ -1250,7 +1250,7 @@ def ecusson_vide():
     m.local = sorti
     Tr.add(m)
     for s in (1, -1):
-        Tr.add(Oeil(s, H + A(s * .028, -.046, .011), .0192, 24, 2, iris=.76, cils=.7, local=sorti, tete=(P, col), poil=260,
+        Tr.add(Oeil(s, H + A(s * .028, -.046, .011), .0175, 24, 2, iris=.76, cils=.7, local=sorti, tete=(P, col), poil=260,
                     mat=('peau', .6, .35), couleurs=((.03, .012, .004), (.30, .12, .02))).pieces())
         for p in oreille(H + A(s * .040, .004, .040), (s * .58, .05, .82), (s * .1, -1, .12), .085, .062, (.50, .11, .014), (.75, .45, .34), s,
                          'oreille_g' if s < 0 else 'oreille_d', pointe=.9, lon=.012, n_poils=600, graine=51 + s):
@@ -1441,7 +1441,7 @@ def autruche():
         if k <= .02:
             return np.broadcast_to(S0 + A(0, .05, 0), V.shape).astype(F) * 1.
         sh = (S0 - H) * (1 - min(1, k))
-        q = (V - H) * min(1., k * 1.4)
+        q = (V - H) * min(1., k * 1.4) * 1.45
         if c.get('penche', 0.):
             q = q @ R3((0, 1, 0), c['penche']).T
         return (H + q + sh).astype(F)
@@ -1577,7 +1577,7 @@ def morse():
         if not k:
             return V
         att = H + A(.105, -.06, .035)
-        V = autour(V, R3((0, 1, 0), 78 * k + 10 * math.sin(c['t'] * 11) * k), tuple(att))
+        V = autour(V, R3((0, 1, 0), -(72 * k + 10 * math.sin(c['t'] * 11) * k)), tuple(att))
         return (V + A(0, -.025 * min(1, k), 0)).astype(F)
     Tr.add(Piece('monocle', *_tore(mc, .029, .0034, incl, 48, 10), ('laiton', .16), w=1, local=tombe))
 

@@ -12,7 +12,7 @@ VUES = dict(
     galerie=dict(pos=(-6.72, 1.1, 10.25), az=114, el=-16, champ=44),
     fauteuil=dict(pos=(-3.5, -5.3, .58), az=343, el=7, champ=47), ronde=dict(pos=(-3.4, 3.7, 1.25), az=312, el=8, champ=47), globe=dict(pos=(4.9, -7.2, 1.25), az=330, el=10, champ=46),
     chat=dict(pos=(6.3, 2.4, .25), az=250, el=10, champ=47), crocodile=dict(pos=(-2.2, -4.05, 6.6), az=346, el=4, champ=46), merveilles=dict(pos=(-6.64, -1.75, 5.75), az=322, el=-2, champ=47),
-    volee=dict(pos=(-5.8, .8, 13.6), az=140, el=-21, champ=46), lustre=dict(pos=(5.05, -4.85, 13.95), az=315, el=6, champ=44), fenetre=dict(pos=(-4.1, -5.2, 14.1), az=254, el=5, champ=47), oeil=dict(pos=(0, -2.8, 20.4), az=0, el=-74, champ=50))
+    volee=dict(pos=(-5.8, .8, 13.6), az=140, el=-21, champ=46), lustre=dict(pos=(5.05, -4.85, 13.95), az=315, el=6, champ=44), fenetre=dict(pos=(-4.1, -5.2, 14.1), az=254, el=5, champ=47), oeil=dict(pos=(0, -2.8, 20.4), az=0, el=-74, champ=41))
 
 # l'endroit où l'on posera le pied (cercle de sable), et ce qu'en dit l'étiquette ; LIENS : d'où l'on va où, toujours aller et retour, cinq cercles au plus
 PLACES = dict(seuil=((0, -13.2, .02), 'Reculer sur le seuil'), entree=((0, -7.6, .02), 'Vers l’entrée'), pied=((2.9, -3.4, .02), 'Au pied du sablier'), galerie=((-6.95, 1.1, 8.42), 'Monter à la galerie'),
@@ -24,9 +24,9 @@ LIENS = [('seuil', 'entree'), ('seuil', 'globe'), ('seuil', 'fauteuil'), ('entre
 def voisins(v): return [b if a == v else a for a, b in LIENS if v in (a, b)]
 # quand l'endroit ne se voit pas de la vue (derrière un mur, hors du cadre), le cercle se pose sur le chemin : (écart d'azimut, hauteur depuis le centre du cadre, distance)
 PASSAGES = {('seuil', 'entree'): (0, -19, 7.), ('seuil', 'globe'): (29, -16, 9.), ('seuil', 'fauteuil'): (-20, -17, 9.), ('entree', 'fauteuil'): (-38, -9, 6.), ('entree', 'pied'): (22, -12, 6.), ('entree', 'chat'): (33, -9, 10.), ('pied', 'ronde'): (-3, -20, 9.),
-            ('galerie', 'pied'): (1, -20, 12.), ('galerie', 'lustre'): (3, 18, 11.), ('galerie', 'fenetre'): (35, 13, 6.), ('fauteuil', 'merveilles'): (-27, 17, 6.), ('ronde', 'merveilles'): (-36, 18, 5.), ('globe', 'pied'): (-20, -19, 4.5), ('chat', 'pied'): (-22, -7, 5.),
+            ('galerie', 'pied'): (1, -20, 12.), ('galerie', 'lustre'): (3, 18, 11.), ('galerie', 'fenetre'): (35, 13, 6.), ('fauteuil', 'merveilles'): (-27, 17, 6.), ('ronde', 'merveilles'): (-36, 18, 5.), ('globe', 'pied'): (-29, -15, 6.), ('globe', 'chat'): (22, -17, 6.), ('chat', 'pied'): (-22, -7, 5.),
             ('crocodile', 'merveilles'): (-32, -17, 6.), ('crocodile', 'volee'): (-18, 18, 7.), ('merveilles', 'ronde'): (17, -17, 4.4), ('merveilles', 'crocodile'): (38, 3, 2.6), ('merveilles', 'fauteuil'): (35, -16, 2.4), ('volee', 'crocodile'): (4, -17, 5.), ('volee', 'oeil'): (-9, 20, 9.),
-            ('lustre', 'galerie'): (-20, -17, 11.), ('lustre', 'oeil'): (14, 18, 9.), ('lustre', 'fenetre'): (-38, -12, 9.), ('fenetre', 'volee'): (38, -10, 5.), ('fenetre', 'galerie'): (28, -20, 3.5), ('fenetre', 'oeil'): (34, 16, 5.), ('oeil', 'lustre'): (33, -19, 9.), ('oeil', 'fenetre'): (-34, -19, 10.)}
+            ('lustre', 'galerie'): (-20, -17, 11.), ('lustre', 'oeil'): (14, 18, 9.), ('lustre', 'fenetre'): (-38, -12, 9.), ('fenetre', 'volee'): (38, -10, 5.), ('fenetre', 'galerie'): (28, -20, 3.5), ('fenetre', 'oeil'): (34, 16, 5.), ('oeil', 'lustre'): (26, -14, 9.), ('oeil', 'fenetre'): (-27, -15, 10.), ('oeil', 'volee'): (-27, 5, 9.)}
 def viser(vue, da, e, d):
     """Point (Blender) à d mètres de la vue, dans la direction (azimut, hauteur) du cadre : l'inverse de `projeter`."""
     v = VUES[vue]; a, h = math.radians(v['az']), math.radians(v['el']); av = A(math.sin(a) * math.cos(h), math.cos(a) * math.cos(h), math.sin(h)); dr = A(math.cos(a), -math.sin(a), 0); ht = np.cross(dr, av); da, e = math.radians(da), math.radians(e)

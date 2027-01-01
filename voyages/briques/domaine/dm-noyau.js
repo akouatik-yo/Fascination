@@ -1,5 +1,5 @@
 /* Le domaine · la visite : caméra fixe par vue, regard libre et lent, déplacement d'un toucher, modules, scènes finies.
-   DM.ouvrir(hote, { lieu, vue, surModule(id), surMenu() }) ; .aller('lieu/vue') ; .pause() ; .reprendre() ; .fermer() ; .etat() ; .retour().
+   DM.ouvrir(hote, { lieu, vue, surModule(id, scene, m), surMenu() }) ; .aller('lieu/vue') ; .pause() ; .reprendre() ; .fermer() ; .etat() ; .retour().
    Les lieux viennent de dm-ile.js et dm-pieces.js (DM.lieu) ; three.js reçoit (x, h, y). Rien ne se dessine tant que rien ne bouge. */
 (function () {
   'use strict';
@@ -24,25 +24,50 @@
   DM.nomLieu = (id) => (DM.lieux[id] && DM.lieux[id].nom) || (DM.NOMS[id] && DM.NOMS[id].nom) || id;
   DM.niveauLieu = (id) => (DM.lieux[id] && DM.lieux[id].niveau) || (DM.NOMS[id] && DM.NOMS[id].niveau) || 'rdc';
   DM.visitable = (id) => !!(DM.lieux[id] && DM.lieux[id].vues.length);
-  DM.nomModule = (id) => (DM.MODULES[id] ? DM.MODULES[id].nom : id);
 
   /* ---------- mémoire de l'appareil ---------- */
   DM.garde = {
     lire(k, d) { try { const v = JSON.parse(localStorage.getItem('vy-dm-' + k)); return v == null ? d : v; } catch (e) { return d; } },
     ecrire(k, v) { try { localStorage.setItem('vy-dm-' + k, JSON.stringify(v)); } catch (e) { /* refusé : tant pis */ } },
   };
-  DM.deplacements = DM.garde.lire('carnet-places', {});   // module → lieu choisi par l'architecte
-  /* où sont les modules : ceux du lieu, moins les partis, plus les arrivés (sans place : « libre ») */
-  DM.modulesDe = (id) => {
+  /* ---------- une scène, un lieu ----------
+     Un module peut être à plusieurs endroits, jamais deux fois sur la même scène. Une « place » a pour clé « module » (entrée normale) ou « module:scene ».
+     Le carnet (DM.carnetEtat) : places = { clé: lieu } (déplacées), ajouts = [{ id, scene, lieu }], avis = { clé: 'garder' | 'retirer' } (propositions). */
+  DM.DISPOSITION = 2;     // numéro de la disposition bâtie dans la maquette : les choix faits sur une version ancienne sont archivés, jamais rejoués
+  const NEUF = () => ({ v: DM.DISPOSITION, places: {}, ajouts: [], avis: {} });
+  (function archiver() {
+    try {
+      const vieux = localStorage.getItem('vy-dm-carnet-places');
+      if (vieux) { localStorage.setItem('vy-dm-carnet-places-v1', vieux); localStorage.removeItem('vy-dm-carnet-places'); }
+      const c = localStorage.getItem('vy-dm-carnet-choix');
+      if (c && JSON.parse(c).v !== DM.DISPOSITION) { localStorage.setItem('vy-dm-carnet-choix-v' + JSON.parse(c).v, c); localStorage.removeItem('vy-dm-carnet-choix'); }
+    } catch (e) { /* mémoire refusée */ }
+  })();
+  DM.carnetEtat = Object.assign(NEUF(), DM.garde.lire('carnet-choix', {}));
+  DM.noterCarnet = () => DM.garde.ecrire('carnet-choix', DM.carnetEtat);
+  DM.cle = (m) => (m.scene ? m.id + ':' + m.scene : m.id);
+  /* la scène qu'ouvre l'entrée normale : celle de la vignette du module */
+  DM.sceneDe = (m) => m.scene || (DM.MODULES[m.id] && DM.MODULES[m.id].vignette) || '';
+  DM.nomModule = (id) => (DM.MODULES[id] ? DM.MODULES[id].nom : id);
+  DM.nomScene = (id, sc) => { const x = ((DM.SCENES && DM.SCENES[id]) || []).find((q) => q[0] === sc); return x ? x[1] : sc; };
+  /* ce qu'on écrit sur la carte : le nom de la scène (ou le nom propre du lieu), et dessous celui du module */
+  DM.titre = (m) => m.nom || (m.scene ? DM.nomScene(m.id, m.scene) : DM.nomModule(m.id));
+  DM.sousTitre = (m) => (DM.titre(m) !== DM.nomModule(m.id) && DM.MODULES[m.id] ? DM.nomModule(m.id) : '');
+  DM.designer = (m) => DM.titre(m) + (DM.sousTitre(m) ? ' (' + DM.sousTitre(m) + ')' : '');
+  /* toutes les places, où qu'elles soient : celles de la maquette, puis les ajouts */
+  DM.places = () => {
     const l = [];
-    for (const k in DM.lieux) for (const m of DM.lieux[k].modules) {
-      const ou = DM.deplacements[m.id] || k;
-      if (ou !== id) continue;
-      l.push(k === id ? m : Object.assign({}, m, { libre: true }));
-    }
-    return l;
+    for (const k in DM.lieux) for (const m of DM.lieux[k].modules) l.push({ m, origine: k, cle: DM.cle(m) });
+    for (const a of DM.carnetEtat.ajouts) if (DM.MODULES[a.id]) { const m = { id: a.id, scene: a.scene, ajout: true, taille: 1.4 }; l.push({ m, origine: a.lieu, cle: DM.cle(m) }); }
+    const C = DM.carnetEtat;
+    return l.map((p) => Object.assign(p, { lieu: C.places[p.cle] || p.origine, avis: C.avis[p.cle] }));
   };
-  DM.origineModule = (mid) => Object.keys(DM.lieux).find((k) => DM.lieux[k].modules.some((m) => m.id === mid));
+  DM.place = (cle) => DM.places().find((p) => p.cle === cle);
+  /* « proposition » tant qu'elle n'est pas gardée */
+  DM.etatModule = (m) => (m.etat === 'proposition' && DM.carnetEtat.avis[DM.cle(m)] === 'garder' ? undefined : m.etat);
+  /* les modules d'un lieu : ceux du lieu, moins les partis et les retirés, plus les arrivés (sans place : « libre ») */
+  DM.modulesDe = (id) => DM.places().filter((p) => p.lieu === id && p.avis !== 'retirer')
+    .map((p) => Object.assign({}, p.m, { cle: p.cle, libre: p.m.ajout || p.origine !== id }));
 
   /* ---------- outils ---------- */
   const RAD = Math.PI / 180, borne = (x, a, b) => (x < a ? a : x > b ? b : x);
@@ -102,33 +127,39 @@
     for (const o of [...E.modules.children]) { E.modules.remove(o); o.traverse((m) => { if (m.geometry) m.geometry.dispose(); if (m.material) { if (m.material.map) m.material.map.dispose(); m.material.dispose(); } }); }
     E.cartes = [];
   }
-  function toileCarte(id) {
-    const c = document.createElement('canvas'); c.width = 512; c.height = 420; const x = c.getContext('2d');
+  const ETIQUETTES = { proposition: ['proposition', '#7a4fb0'], 'a-creer': ['à créer', '#b4532f'] };
+  function toileCarte(m) {
+    const c = document.createElement('canvas'); c.width = 512; c.height = 420; const x = c.getContext('2d'), etat = DM.etatModule(m), sous = DM.sousTitre(m);
+    const ecrire = (texte, y, grand, petit, gras) => { let t = grand; do { x.font = gras + t + 'px system-ui, sans-serif'; t -= 2; } while (x.measureText(texte).width > 480 && t > petit); x.fillText(texte, 256, y); };
     const peindre = (im) => {
       x.fillStyle = '#fbf6ec'; x.fillRect(0, 0, 512, 420);
       x.fillStyle = '#d8cbb2'; x.fillRect(12, 12, 488, 300);
       if (im) x.drawImage(im, 12, 12, 488, 300);
       x.fillStyle = '#3b3128'; x.textAlign = 'center'; x.textBaseline = 'middle';
-      let t = 46; const nom = DM.nomModule(id); do { x.font = '600 ' + t + 'px system-ui, sans-serif'; t -= 2; } while (x.measureText(nom).width > 484 && t > 24);
-      x.fillText(nom, 256, 366); x.strokeStyle = '#8a7960'; x.lineWidth = 8; x.strokeRect(4, 4, 504, 412);
+      if (sous) { ecrire(DM.titre(m), 344, 44, 24, '600 '); x.fillStyle = '#6d6258'; ecrire(sous, 388, 30, 20, ''); } else ecrire(DM.titre(m), 366, 46, 24, '600 ');
+      x.lineWidth = 8;
+      if (etat) {
+        const [mot, teinte] = ETIQUETTES[etat]; x.strokeStyle = teinte; x.setLineDash([26, 16]); x.strokeRect(6, 6, 500, 408); x.setLineDash([]);
+        x.font = '700 34px system-ui, sans-serif'; const l = x.measureText(mot).width + 36; x.fillStyle = teinte; x.fillRect(12, 12, l, 54); x.fillStyle = '#fff'; x.fillText(mot, 12 + l / 2, 40);
+      } else { x.strokeStyle = '#8a7960'; x.strokeRect(4, 4, 504, 412); }
     };
     peindre(null); return { c, peindre };
   }
-  /* la page autonome porte ses vignettes en données (DM.vignettes) ; sinon on lit le fichier de la brique des menus */
-  function vignette(id, v) {
-    if (DM.vignettes) { const im = new Image(); if (!DM.vignettes[id]) return Promise.reject(new Error('sans vignette')); im.src = DM.vignettes[id]; return im.decode().then(() => im); }
-    return lireBlob(new URL('../menu/vignettes/' + id + '/' + v.vignette + '.webp', ICI).href).then(createImageBitmap);
+  /* la page autonome porte ses vignettes en données (DM.vignettes, « module/scène ») ; sinon on lit le fichier de la brique des menus */
+  function vignette(m) {
+    const f = m.id + '/' + DM.sceneDe(m);
+    if (DM.vignettes) { const im = new Image(); if (!DM.vignettes[f]) return Promise.reject(new Error('sans vignette')); im.src = DM.vignettes[f]; return im.decode().then(() => im); }
+    return lireBlob(new URL('../menu/vignettes/' + f + '.webp', ICI).href).then(createImageBitmap);
   }
   function poserCarte(m, ou) {
-    const g = new T.Group(); g.userData.module = m.id; const taille = m.taille || 1.6, ht = taille * 420 / 512, pos = ou.pos, az = ou.az;
+    const g = new T.Group(); g.userData.module = m.cle; const taille = m.taille || 1.6, ht = taille * 420 / 512, pos = ou.pos, az = ou.az;
     const socle = new T.Mesh(new T.CylinderGeometry(.5, .58, .34, 20), new T.MeshLambertMaterial({ color: 0xd9a441 })); socle.position.set(pos[0], pos[2] + .17, pos[1]); g.add(socle);
-    const { c, peindre } = toileCarte(m.id), tex = new T.CanvasTexture(c); tex.colorSpace = T.SRGBColorSpace; tex.anisotropy = 4;
+    const { c, peindre } = toileCarte(m), tex = new T.CanvasTexture(c); tex.colorSpace = T.SRGBColorSpace; tex.anisotropy = 4;
     const mat = new T.MeshBasicMaterial({ map: tex }), centre = new T.Vector3(pos[0], pos[2] + .36 + ht / 2, pos[1]);
     for (const k of [0, 180]) { const p = new T.Mesh(new T.PlaneGeometry(taille, ht), mat); const a = (180 - az + k) * RAD; p.rotation.y = a; p.position.copy(centre).add(new T.Vector3(Math.sin(a) * .006, 0, Math.cos(a) * .006)); g.add(p); }
     E.modules.add(g);
-    const v = DM.MODULES[m.id];
-    if (v) vignette(m.id, v).then((im) => { if (!E || !g.parent) return; peindre(im); tex.needsUpdate = true; salir(); }).catch(() => {});
-    return { id: m.id, centre, taille, ht, az, g };
+    if (DM.MODULES[m.id]) vignette(m).then((im) => { if (!E || !g.parent) return; peindre(im); tex.needsUpdate = true; salir(); }).catch(() => {});
+    return { id: m.cle, m, centre, taille, ht, az, g };
   }
   /* une place libre pour un module arrivé d'ailleurs : devant la première vue, sur le sol, sans mur entre, loin des autres */
   function placeLibre(id, pris) {
@@ -235,9 +266,9 @@
       marque('dm-passage' + (p.secret ? ' dm-secret' : ''), p.nom, pos3(p.pos), () => DM.aller(p.vers), { vers: p.vers, passage: true, secret: !!p.secret });
     }
     /* un module du lieu hors champ se signale au bord, lui aussi */
-    for (const c of E.cartes) marque('dm-module', DM.nomModule(c.id), c.centre, () => choisir(c.id), { vers: 'module:' + c.id, module: true, passage: true });
+    for (const c of E.cartes) marque('dm-module', DM.titre(c.m), c.centre, () => choisir(c.id), { vers: 'module:' + c.id, module: true, passage: true });
     for (const c of E.cartes) {
-      const b = bouton('dm-carte', E.reperes, null, () => choisir(c.id)); b.setAttribute('aria-label', DM.nomModule(c.id)); b.dataset.module = c.id;
+      const b = bouton('dm-carte', E.reperes, null, () => choisir(c.id)); b.setAttribute('aria-label', DM.titre(c.m)); b.dataset.module = c.id;
       E.marques.push({ b, carte: c });
     }
   }
@@ -362,19 +393,24 @@
   }
 
   /* ---------- la fiche d'un module ---------- */
-  function choisir(id) {
+  function choisir(cle) {
     if (!E || E.occupe) return;
-    const c = E.cartes.find((x) => x.id === id);
-    E.choisi = id;
+    const c = E.cartes.find((x) => x.id === cle), p = DM.place(cle), m = c ? c.m : p && Object.assign({}, p.m, { cle });
+    if (!m) return;
+    E.choisi = cle;
     if (c && E.mode === 'volumes') { E.approche = { k: 0, cible: null, recule: false }; E.approche.cible = poseModule(c); salir(); }
     const f = E.fiche; f.textContent = ''; f.hidden = false; E.choix.hidden = true;
-    el('strong', '', f, DM.nomModule(id));
-    const entrer = bouton('dm-b dm-principal', f, 'Entrer', () => { const s = E.surModule; if (s) s(id); else DM.annoncer('Ici s’ouvrirait « ' + DM.nomModule(id) + ' ».'); });
-    entrer.dataset.dm = 'entrer';
-    for (const a of DM.actionsModule) bouton('dm-b', f, a.nom, () => a.faire(id)).dataset.dm = a.id;
+    const etat = DM.etatModule(m), t = el('div', 'dm-fiche-nom', f);
+    el('strong', '', t, DM.titre(m));
+    const sous = [DM.sousTitre(m), etat && ETIQUETTES[etat][0]].filter(Boolean).join(' · '); if (sous) el('small', '', t, sous);
+    if (!m.sans) {
+      const entrer = bouton('dm-b dm-principal', f, 'Entrer', () => { const s = E.surModule; if (s) s(m.id, m.scene, m); else DM.annoncer('Ici s’ouvrirait « ' + DM.designer(m) + ' ».'); });
+      entrer.dataset.dm = 'entrer';
+    }
+    for (const a of DM.actionsModule) if (!a.si || a.si(m)) bouton('dm-b', f, a.nom, () => a.faire(cle)).dataset.dm = a.id;
     bouton('dm-b', f, 'Reculer', () => lacher()).dataset.dm = 'reculer';
-    entrer.focus({ preventScroll: true });
-    dire('module', id);
+    const premier = f.querySelector('button'); if (premier) premier.focus({ preventScroll: true });
+    dire('module', cle);
   }
   function lacher() {
     if (!E || !E.choisi) return false;
@@ -410,7 +446,7 @@
     const sorties = d.passages.map((p) => ({ vers: p.vers, nom: p.nom, pos: [p.pos[0], p.pos[2], p.pos[1]], de: dans(p.de), classe: p.secret ? 'dm-secret' : 'dm-passage' }));
     for (const m of DM.modulesDe(id)) {
       const v = d.vues[0], pos = m.libre ? [v.pos[0] + Math.sin(v.az * RAD) * 4, v.pos[1] - Math.cos(v.az * RAD) * 4, d.sol] : m.pos;
-      sorties.push({ vers: 'module:' + m.id, nom: DM.nomModule(m.id), pos: [pos[0], pos[2] + .9, pos[1]], classe: 'dm-module' });
+      sorties.push({ vers: 'module:' + m.cle, nom: DM.titre(m), pos: [pos[0], pos[2] + .9, pos[1]], classe: 'dm-module' });
     }
     E.sceneHote = hote;
     /* le sélecteur : les vues de la scène, dans l'ordre du lieu, avec nos noms */

@@ -290,7 +290,7 @@ class Oeil:
     def _monde(self, q, c=REPOS):
         """Repère de l'œil -> monde ; il s'aplatit d'un quart en se fermant."""
         q = q.copy()
-        k = 1 - .25 * self._ferme(c)
+        k = 1 - .34 * self._ferme(c)
         q[:, 1] = np.where(q[:, 1] < 0, q[:, 1] * k, q[:, 1])
         return (q @ self.base().T + self.pos).astype(F)
 
@@ -338,6 +338,7 @@ class Oeil:
         beta = np.linspace(.06, math.pi - .06, K.NB)
         k = np.sin(beta) ** .55
         bas = math.radians(-40 + 30 * c['paup_bas'])
+        bas += (math.radians(-9) - bas) * min(1., max(0., f)) ** 3     # fermé, les bords se rejoignent au milieu
         if not haut:
             return beta, bas * k
         ouv = math.radians(self.ouv)
@@ -350,7 +351,7 @@ class Oeil:
         beta, e = self._bord(c, haut)
         R = self.R
         sg = 1 if haut else -1
-        prof = [(.30, 1.010), (.08, 1.010), (0, 1.022), (-.022, 1.045), (-.014, 1.068), (.03, 1.080), (.10, 1.085)]
+        prof = [(.30, 1.010), (.08, 1.010), (0, 1.022), (-.022, 1.045), (-.014, 1.068), (.03, 1.072), (.10, 1.070)]
         n = K.NP - len(prof)
         P = [(e + sg * de, h) for de, h in prof]
         fin = math.radians(118 if haut else 105)
@@ -358,7 +359,7 @@ class Oeil:
             u = (k + 1) / n
             phi = e + sg * .10 + (sg * fin - e - sg * .10) * u
             pli = -.035 * math.exp(-((u - .30) / .07) ** 2)
-            P.append((phi, 1.088 + .085 * lis(.20, .75, np.float64(u)) + pli))
+            P.append((phi, 1.072 + .075 * lis(.25, .80, np.float64(u)) + pli))
         out = []
         for phi, h in P:
             r = R * h
@@ -374,16 +375,16 @@ class Oeil:
         """Le trait sombre au bord de la paupière du haut : fin ouvert, franc fermé."""
         beta, e = self._bord(c, True)
         R = self.R
-        r = R * 1.075
+        r = R * 1.092
         q = np.stack([np.cos(beta) * r, -np.sin(beta) * np.cos(e) * r, np.sin(beta) * np.sin(e) * r], -1).astype(F)
         u = np.linspace(0, 1, len(beta))
-        return K.tube(self._monde(q, c), R * (.022 + .045 * self._ferme(c)) * np.sin(math.pi * (u * .9 + .05)) ** .6, 6)
+        return K.tube(self._monde(q, c), R * (.022 + .065 * self._ferme(c)) * np.sin(math.pi * (u * .9 + .05)) ** .6, 6)
 
     def _duvet(self, haut, nom):
         """Poil ras sur la paupière : il la suit."""
         g = np.random.default_rng(17 + haut + 3 * (self.s > 0))
         n = self.poil if haut else self.poil // 2
-        a = g.integers(5, K.NP - 2, n)
+        a = g.integers(7, K.NP - 2, n)
         b = g.integers(1, K.NB - 2, n)
         f = g.random((n, 2)).astype(F)
         bruit_ = g.normal(0, .18, (n, 3)).astype(F)
@@ -420,8 +421,8 @@ class Oeil:
             lg = R * self.cils * (.55 + .45 * max(0, ext + .5)) * g.uniform(.85, 1.1)
             t = np.linspace(0, 1, 6, dtype=F)[:, None]
             courbe_ = 1 - 2.0 * self._ferme(c) ** 2              # fermé, le cil retombe
-            q = base * R * 1.085 + lg * (t * (base * .8 + A(.6 * math.cos(b), 0, 0)) + A(0, 0, 1) * (-.2 * t + .8 * t ** 2.2) * courbe_)
-            L.append(K.tube(self._monde(q.astype(F), c), R * .032 * (1 - .92 * t[:, 0]), 4))
+            q = base * R * 1.095 + lg * (t * (base * .8 + A(.6 * math.cos(b), 0, 0)) + A(0, 0, 1) * (-.2 * t + .8 * t ** 2.2) * courbe_)
+            L.append(K.tube(self._monde(q.astype(F), c), R * .048 * (1 - .92 * t[:, 0]), 4))
         return joindre(L)
 
 

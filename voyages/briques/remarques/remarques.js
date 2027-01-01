@@ -167,11 +167,11 @@
   }
 
   /* ---------- le micro ---------- */
-  let micro = null, microPret = false;   // 'granted' | 'denied' | 'prompt' | 'absent' | null (inconnu)
+  let micro = null, microPret = false, refuse = false;   // 'granted' | 'denied' | 'prompt' | 'absent' | null (inconnu)
   async function regarderMicro() {
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || !window.MediaRecorder) return (micro = 'absent');
     if (micro === 'absent') return micro;
-    try { const p = await navigator.permissions.query({ name: 'microphone' }); micro = p.state; p.onchange = () => { micro = p.state; }; } catch (e) { /* appareil qui ne sait pas répondre */ }
+    try { const p = await navigator.permissions.query({ name: 'microphone' }), lu = () => { if (p.state === 'granted') refuse = false; micro = refuse ? 'denied' : p.state; }; lu(); p.onchange = lu; } catch (e) { /* appareil qui ne sait pas répondre */ }
     return micro;
   }
   /* peut-on enregistrer sans qu'une demande d'autorisation vienne couper le geste ? */
@@ -179,8 +179,8 @@
   function ouvrirMicro() {
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) return Promise.reject(Object.assign(new Error('absent'), { name: 'NotFoundError' }));
     return navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true, autoGainControl: true } }).then(
-      (f) => { microPret = true; ecrire('micro', 'ok'); return f; },
-      (e) => { if (e.name === 'NotAllowedError' || e.name === 'SecurityError') { micro = 'denied'; ecrire('micro', ''); } else if (e.name === 'NotFoundError') micro = 'absent'; microPret = false; throw e; });
+      (f) => { microPret = true; refuse = false; if (micro === 'denied') micro = null; ecrire('micro', 'ok'); return f; },
+      (e) => { if (e.name === 'NotFoundError') micro = 'absent'; else if (e.name !== 'NotReadableError') { micro = 'denied'; refuse = true; ecrire('micro', ''); } microPret = false; throw e; });   // (NotReadable : micro pris ailleurs, on pourra réessayer)
   }
   const couper = (flux) => { if (flux) for (const t of flux.getTracks()) t.stop(); };
   /* enregistre un flux ; niveau(0 à 1, secondes) à chaque image ; fini() rend { audio, duree, muet } et ferme le micro */

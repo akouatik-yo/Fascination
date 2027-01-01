@@ -175,6 +175,7 @@ class Salon(Hall):
             for i in range(n if not s.lod else 2):
                 m = n if not s.lod else 2; z0, z1 = L * i / m + .004, L * (i + 1) / m - .004
                 for a, b in ((-LX - .2, -4.95), (-4.95, .45), (.45, 4.65), (4.65, LX + .2)): f.dalle('nuit_peinte', R, A((a, z0), (b, z0), (b, z1), (a, z1)), 0, .05, .010)
+            f.dalle('puits', R, A((-LX - .3, -.2), (LX + .3, -.2), (LX + .3, L + .1), (-LX - .3, L + .1)), .056, .09, .004)      # voligeage : aucun jour entre les planches
             for z in (L * .26, L * .52, L * .78): f.poutre('bois', R(-LX, z, -.10), R(LX, z, -.10), .17, .2, R.n, .025, n=6)
         f.poutre('bois', A(-LX, 0, ZF - .12), A(LX, 0, ZF - .12), .3, .34, ch=.04, n=6)
         for x in FX:
@@ -254,6 +255,16 @@ class Salon(Hall):
         for i in range(46 if not s.lod else 5): n = unit(rg.normal(size=3)); x = unit(np.cross(n, (.3, .2, .9))); y = np.cross(n, x); f.tube('laine', c + .100 * (np.cos(t)[:, None] * x + np.sin(t)[:, None] * y) + n * rg.uniform(-.04, .04), .007, 5, n, ferme=True)
         if s.lod: return
         q = np.linspace(0, 1, 60); f.tube('laine', np.c_[-5.95 - .9 * q + .22 * np.sin(q * 9) * q, 2.05 - 1.5 * q + .25 * np.sin(q * 7), .022 + .006 * np.sin(q * 30)], .006, 5)
+        # des pas de sable doré, pieds nus, des pantoufles jusqu'à la porte du hall : quelqu'un est sorti sans elles
+        P = np.array([(-5.35, 1.35), (-3.9, 1.75), (-1.2, 1.15), (1.6, 2.55), (4.6, 3.55), (8.2, 3.85)]); u = np.linspace(0, 1, len(P)); tt = np.linspace(0, 1, 400); C = np.stack([np.interp(tt, u, np.convolve(np.pad(np.interp(tt, u, P[:, i]), 30, 'edge'), np.ones(61) / 61, 'valid')[np.linspace(0, 399, len(P)).astype(int)]) if False else np.convolve(np.pad(np.interp(tt, u, P[:, i]), 30, 'edge'), np.ones(61) / 61, 'valid') for i in range(2)], 1); Lg = np.r_[0, np.cumsum(np.linalg.norm(np.diff(C, axis=0), axis=1))]; m = int(Lg[-1] / .58); V, T = [], []
+        orteils = [(-.030, .128, .017), (-.008, .140, .013), (.011, .137, .012), (.028, .128, .011), (.042, .113, .010)]
+        for i in range(m):
+            l = (i + .5) * .58; c = A(np.interp(l, Lg, C[:, 0]), np.interp(l, Lg, C[:, 1])); d = unit(A(np.interp(l + .2, Lg, C[:, 0]) - c[0], np.interp(l + .2, Lg, C[:, 1]) - c[1])); g = A(-d[1], d[0]); sg = 1 if i % 2 else -1; c = c + g * sg * .085; n = int(260 * (1 - .55 * i / m)); q = rg.uniform((-.055, -.135), (.055, .155), (n * 5, 2)); x, y = q[:, 0] * sg * -1, q[:, 1]
+            k = ((x / .038) ** 2 + ((y + .092) / .042) ** 2 < 1) | (((x - .018) / .026) ** 2 + ((y + .01) / .075) ** 2 < 1) | (((x - .002) / .050) ** 2 + ((y - .070) / .042) ** 2 < 1)
+            for a, b, r_ in orteils: k |= (x - a) ** 2 + (y - b) ** 2 < r_ ** 2
+            k |= rg.uniform(size=len(x)) < .012; q = q[k][:n]; z = .030 if np.hypot(c[0] + 3.55, c[1]) < 3. else .017
+            for a, b in q: e = rg.uniform(.0022, .0046); o = A(*(c + g * a + d * b), z + rg.uniform(0, .002)); h_ = rg.uniform(0, 6.3); b0 = len(V); V += [o + A(e * math.cos(h_ + j * 2.094), e * math.sin(h_ + j * 2.094), -.001) for j in range(3)] + [o + A(0, 0, e * .8)]; T += [(b0, b0 + 1, b0 + 3), (b0 + 1, b0 + 2, b0 + 3), (b0 + 2, b0, b0 + 3)]
+        f.ajoute('sable_pas', np.array(V), None, np.array(T))
         N, W, E = MURS['N'], MURS['O'], MURS['E']; s.toile_araignee(W(-LY + .05, ZC - .1, -.05), W.ex, -up, .9); s.toile_araignee(E(LY - .05, 3.5, -.05), -E.ex, -up, .7); s.toile_araignee(N(-LX + .45, ZC - .1, -.3), N.ex, -up, .7)
 
 # ==================================================================== scène Blender
@@ -271,7 +282,7 @@ def matieres_salon(argile=False, reve=False):
         n.p(Base_Color=n.mele(e, c, (.85, .52, .14)), Metallic=n.math('MULTIPLY', e, .8), Roughness=n.math('SUBTRACT', .62, n.math('MULTIPLY', e, .32)), Emission_Color=(1., .66, .26), Emission_Strength=n.math('MULTIPLY', e, 2.2 if reve else .10), Normal=n.relief(fil, .35, .006)); return n.m
     gris = MA.simple('gris_s', (.34, .33, .31), .75) if argile else None
     M['tenture'] = gris or tenture(); M['nuit_peinte'] = gris or nuit_peinte(); M['dalle_sol'] = gris or MA.carreau('dalle_sol', (.060, .047, .042), (.150, .112, .088), (.030, .022, .018), .24); M['fonte'] = gris or MA.simple('fonte_plaque', (.022, .018, .017), .46, Metallic=.6)
-    M['sable_or'] = MA.simple('sable_or', (.75, .48, .14), .55) if argile else MA.lueur('sable_or', (1., .50, .09), .75); M['verre_f'] = SO._mat('verre_f', SO.m_vitre); return M
+    M['sable_or'] = MA.simple('sable_or', (.75, .48, .14), .55) if argile else MA.lueur('sable_or', (1., .50, .09), .75); M['sable_pas'] = MA.simple('sable_pas', (.80, .50, .15), .38, Metallic=.35); M['verre_f'] = SO._mat('verre_f', SO.m_vitre); return M
 
 def m_monde(s, chemin, maree=0.):
     """Le dehors : la peinture de mer tendue sur l'horizon sud (130° de large), étoiles nettes ajoutées. N'éclaire pas : les lampes de la baie le font."""

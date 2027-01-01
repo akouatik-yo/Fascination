@@ -98,8 +98,15 @@ def sable(nom='sable_or', force=2.2):
 
 def ciel(nom, image, force=1.5):
     """Le dehors peint : n'éclaire pas ; aurore adoucie, ciel plus bleu."""
-    n = N(nom); im = bpy.data.images.load(image, check_existing=True); c = n('TexImage', _image=im, _extension='EXTEND', _interpolation='Cubic', Vector=n('TexCoord', 2)); c = n.mele(1., n('HueSaturation', Color=c, Saturation=.72, Hue=.52), (1.5, .78, 1.25), 'MULTIPLY'); n.t.links.new(n('Emission', Color=c, Strength=force), n.sortie.inputs[0]); return n.m
-def etain(nom='plomb'): return MT.laiton(nom, (.42, .43, .45), (.09, .095, .10), rug=.38)
+    n = N(nom); im = bpy.data.images.load(image, check_existing=True); c = n('TexImage', _image=im, _extension='EXTEND', _interpolation='Cubic', Vector=n('TexCoord', 2)); c = n.mele(1., n('HueSaturation', Color=c, Saturation=.80), (1.30, .86, 1.10), 'MULTIPLY'); n.t.links.new(n('Emission', Color=c, Strength=force), n.sortie.inputs[0]); return n.m
+def etain(nom='plomb'): return MT.laiton(nom, (.66, .66, .66), (.20, .20, .21), rug=.34)
+def gres(nom='gres'):
+    """Pierre sculptée, usée par les caresses : grain, piqûres, lichen dans les creux."""
+    n = N(nom); L = n('TexCoord', 3); g = n.bruit(L, 9., 6., .68); f = n.bruit(L, 110., 4., .7); tr = n.rampe(n('TexVoronoi', Vector=L, Scale=58.), (.05, 0), (.22, 1)); creux = n.rampe(n('NewGeometry', 7), (.44, 1), (.50, 0))
+    c = n.rampe(g, (.28, (.20, .18, .145)), (.5, (.33, .30, .24)), (.74, (.46, .42, .34))); c = n.mele(n.math('MULTIPLY', creux, .8), c, (.07, .065, .045)); c = n.mele(n.math('MULTIPLY', n.rampe(n.bruit(L, 5., 6., .75), (.56, 0), (.66, 1)), .5), c, (.16, .17, .07))
+    h = n.math('ADD', n.math('MULTIPLY', g, .8), n.math('ADD', n.math('MULTIPLY', f, .35), n.math('MULTIPLY', tr, .4))); n.p(Base_Color=c, Roughness=.72, Specular_IOR_Level=.4, Normal=n.relief(h, .8, .006)); return n.m
+def velours_use(nom='coussin_rouge'):
+    n = N(nom); L = n('TexCoord', 3); g = n.bruit(L, 7., 5., .7); f = n.bruit(L, 260., 2., .7); n.p(Base_Color=n.mele(g, (.085, .006, .010), (.24, .018, .020)), Roughness=.85, Sheen_Weight=.35, Sheen_Tint=(1., .35, .25), Normal=n.relief(n.math('ADD', g, n.math('MULTIPLY', f, .5)), .5, .003)); return n.m
 def eau(nom='eau', vive=False):
     """Eau : bleue, claire, ridée ; vive : une nappe qui coule, filets d'écume."""
     n = N(nom); O_ = n('TexCoord', 3); g = n.bruit(n.fois(O_, (1, 1, 1) if not vive else (9, 9, 1.1)), 2.4 if not vive else 1.6, 5., .6, .8)

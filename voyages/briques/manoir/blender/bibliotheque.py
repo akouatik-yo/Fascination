@@ -16,10 +16,10 @@ VUES = dict(
     entree=dict(pos=(5.95, -5.55, 1.7), az=312, el=13, champ=48), cartes=dict(pos=(-3.05, .45, 1.95), az=280, el=-1, champ=49), blanche=dict(pos=(-4.95, 2.05, 1.5), az=292.5, el=6, champ=46),
     fichier=dict(pos=(-5.25, -2.17, 1.5), az=247.5, el=7, champ=42), herbier=dict(pos=(-1.15, -3.55, 1.35), az=212, el=-2, champ=47), graveur=dict(pos=(3.55, 3.05, 1.55), az=46, el=2, champ=47),
     cherche=dict(pos=(1.35, -5.75, 1.62), az=168, el=-9, champ=45), chat=dict(pos=(-3.50, 5.42, .36), az=151, el=9, champ=48), passage=dict(pos=(-4.45, 4.75, 1.45), az=318, el=3, champ=46),
-    galerie=dict(pos=(4.45, -5.65, 13.55), az=322, el=-57, champ=50), nid=dict(pos=(3.75, 6.5, 15.72), az=294, el=12, champ=49), coursive=dict(pos=(-6.05, -5.25, 6.2), az=325, el=2, champ=49))
+    galerie=dict(pos=(4.45, -5.65, 13.55), az=322, el=-57, champ=50), nid=dict(pos=(3.25, -8.10, 13.32), az=337, el=9, champ=50), coursive=dict(pos=(-6.05, -5.25, 6.2), az=325, el=2, champ=49))
 PLACES = dict(entree=((5.6, -5.2, .02), 'Revenir vers la porte'), cartes=((-3.05, .45, .02), 'La salle des cartes'), blanche=((-4.95, 2.05, .02), 'Devant la carte blanche'), fichier=((-5.25, -2.17, .02), 'Le fichier des savoirs'),
     herbier=((-1.15, -3.55, .02), 'L’herbier géant'), graveur=((3.55, 3.05, .02), 'La machine à rosaces'), cherche=((1.35, -5.75, .02), 'Le pupitre à la loupe'), chat=((-3.5, 5.42, .02), 'À hauteur de chat'),
-    passage=((-4.45, 4.75, .02), 'Derrière les livres'), galerie=((6.3, -6.0, 11.82), 'Tout en haut'), nid=((4.3, 7.6, 11.82), 'Sous la voûte'), coursive=((-6.3, -5.5, 4.52), 'La première galerie'))
+    passage=((-4.45, 4.75, .02), 'Derrière les livres'), galerie=((6.3, -6.0, 11.82), 'Tout en haut'), nid=((3.35, -8.35, 11.82), 'Sous la voûte'), coursive=((-6.3, -5.5, 4.52), 'La première galerie'))
 LIENS = [('entree', 'cartes'), ('entree', 'graveur'), ('entree', 'cherche'), ('entree', 'chat'), ('cartes', 'blanche'), ('cartes', 'fichier'), ('cartes', 'passage'), ('blanche', 'passage'), ('blanche', 'coursive'), ('fichier', 'herbier'), ('fichier', 'coursive'), ('herbier', 'cherche'),
          ('graveur', 'chat'), ('graveur', 'herbier'), ('chat', 'passage'), ('coursive', 'galerie'), ('coursive', 'nid'), ('galerie', 'nid'), ('entree', 'galerie')]
 def voisins(v): return [b if a == v else a for a, b in LIENS if v in (a, b)]
@@ -262,6 +262,8 @@ class Biblio(hall.Hall):
         f = s.f; l, h_ = 5.1, 3.4; az0, zc = 279., 2.95
         def fn(p, q): a = np.radians(az0 + np.degrees((p - .5) * l / 8.8)); rr = 9.06 - .30 - .50 * np.sin(PI * p) * np.sin(PI * q) ** .8 - .10 * np.sin(p * 9) * np.cos(q * 5); return np.stack([rr * np.sin(a), rr * np.cos(a), zc + (q - .5) * h_], -1)
         V, F, UV = T.grille(fn, 60, 40); s.toile('kraken-sorti', 'kraken-sorti.png', V, F, UV, decoupe=True)
+        for im, c, az, l, r_, on, tg in (('bete-cachalot', (-1.6, 3.2, 6.35), 322, 5.2, 548 / 183, .34, .10), ('bete-raie', (1.9, -2.0, 11.6), 300, 4.0, 438 / 210, .55, -.9), ('bete-raie', (-3.3, 4.6, 14.1), 40, 2.6, 438 / 210, .5, -.6), ('bete-crabe', (-4.7, -2.55, .42), 300, 1.15, 393 / 186, .10, .0), ('bete-crabe', (-6.9, -4.6, 5.62), 200, .8, 393 / 186, .10, .0)):       # les bêtes des abysses nagent dans l'air de la pièce
+            a = -math.radians(az); ex, ey = A(math.cos(a), math.sin(a), 0), A(-math.sin(a), math.cos(a), 0); hz = l / r_; c = A(*c); V, F, UV = T.grille(lambda p, q: c + ((p - .5) * l)[..., None] * ex + ((q - .5) * hz)[..., None] * (UP * math.cos(tg) + ey * math.sin(tg)) + (l * .12 * np.sin(p * 2 * PI * .9 + .4) * on * 2 - .10 * l * np.cos(PI * (q - .5)) * .6)[..., None] * (ey * math.cos(tg) - UP * math.sin(tg)), 40, 16); s.toile(im, im + '.png', V, F, UV, decoupe=True)
         for k, n, u0, u1, z1 in ((12, 0, -1.55, 1.5, 1.36), (13, 1, -1.35, .4, Z[1] + 1.02), (8, 0, -1.2, 1.25, 1.10)):       # nappes d'eau sous les cartes
             R = face(k); V, F, _ = T.grille(lambda p, q: R(u0 + (u1 - u0) * p + .10 * np.sin(q * 6 + p * 3) * (1 - q), Z[n] + .01 + (z1 - Z[n]) * q, -.11 - .10 * np.sin(PI * q) ** .5 - .015 * np.sin(p * 40 + np.sin(q * 9) * 2) - .9 * np.clip(.10 - q, 0, 1) * 6), 70, 40); f.ajoute('eau_vive', V, F)
             t = np.linspace(0, 2 * PI, 49)[:-1]; rr = 1 + .12 * np.sin(t * 3 + k) + .07 * np.sin(t * 7); c = R((u0 + u1) / 2, 0, -.55) + UP * (Z[n] + .012); f.ajoute('eau', np.vstack([c[None], c + (rr * (u1 - u0) * .62 * np.cos(t))[:, None] * R.ex + (rr * .62 * np.sin(t))[:, None] * R.n]), None, [(0, i + 1, (i + 1) % 48 + 1) for i in range(48)])
@@ -314,7 +316,8 @@ class Biblio(hall.Hall):
             for d in (-1, 1):
                 v = .5 + f.alea((z, d)).uniform(0, .3)
                 while v < 4.3 and z < 2.2: l = f.alea((z, d, v)).uniform(.35, .7); W_ = Repere(R(d * .94, 0, 0), R.n, UP, R.ex * d); s.f.pierre('pierre', W_, v, v + l, z - .3, z + .04, .0, .03) if not s.lod else None; v += l
-        f.dalle('fond_dore', R, boite(-.95, -2., .95, .2), 4.5, 4.6, .01)
+        f.plan('taille', R, boite(-1., -2.2, 1., 3.05), (), 4.55); f.plan('taille', Repere(R.o - UP * 1.45, R.ex, R.n, UP), boite(-1., 3.5, 1., 4.6), (), 0)
+        for d in (-1, 1): f.plan('taille', Repere(R(d * .945, 0, 0), R.n, UP, R.ex * d), boite(1.7, -2.2, 4.6, .02), (), 0)
         rg = f.alea((1, 2, 3))
         for i in range(260 if not s.lod else 0): v = rg.uniform(-1.3, 1.7); u = rg.normal(0, .16) + .10 * math.sin(v * 3); f.boule('sable_or', R(u, .004, v), rg.uniform(.003, .007), 4)
     
@@ -512,7 +515,7 @@ def table_marine(h, f, R):
         for y in (-1, 1): pied_tourne(f, (x * (L - .15), y * (D - .15), 0), H - .17, .095)
     f.dalle('planche', table(.30), boite(-L + .12, -D + .12, L - .12, D - .12), 0, -.035, .01); [f.boule('laiton', (x, -D + .035, H - .12), .018, 10) for x in (-.6, 0, .6)]
     ca, sa = math.cos(.06), math.sin(.06); fn = lambda p, q: (lambda x, y, z: np.stack([x * ca - y * sa - .03, x * sa + y * ca - .02, H + z], -1))((p - .5) * 1.86, (q - .5) * 1.24, .004 + 1.5 * np.clip(p - .86, 0, 1) ** 1.3 * np.clip(q - .6, 0, 1) + .003 * np.sin(p * 9) * np.sin(q * 7)); V, Fa, UV = T.grille(fn, 30, 22); T.uvmaille('carte-table', V, Fa, UV, h.M and h.M['carte-table'], parent=R, gauche=False)
-    for x, y, a, l in ((-.42, -.18, 70, .23), (-.16, -.33, 82, .17), (.12, -.12, 60, .26), (.38, .14, 75, .18), (-.62, .22, 110, .19), (.02, .27, 95, .15), (.52, -.34, 40, .16)): navire(f, (x, y, H + .008), a - 90, l)
+    for x, y, a, l in ((-.42, -.18, 70, .23), (-.16, -.33, 82, .17), (.12, -.12, 60, .26), (.38, .14, 75, .18), (-.62, .22, 110, .19), (.02, .27, 95, .15), (.52, -.34, 40, .16)): navire(f, (x, y, H + .008), a - 90, l * 1.2)
     t0 = A(.60, .02, H + .25); f.boule('laiton', t0, .020, 12); f.tourne('laiton', t0, A((.012, 0), (.008, .03), (.012, .05), (.001, .06)), 10)
     for p in (A(.50, -.10, H + .008), A(.72, .12, H + .008)): f.tube('laiton', np.array([t0, t0 + (p - t0) * .55, p]), .008, 8, ech=A(1.2, 1., .25))
     loupe_(f, (-.72, -.44, H + .020), .105, (-.98, -.60, H + .018)); f.poutre('bois_clair', (.20, -.56, H + .012), (.78, -.50, H + .012), .05, .010, ch=.002)
@@ -569,7 +572,7 @@ def planetaire(h, f, R):
 def chat(h, f, R):
     """Chat de pierre, endormi en rond sur son coussin rouge."""
     import decor_insolite as D
-    f.tourne('velours', (0, 0, 0), A((.001, 0), (.42, .0), (.50, .035), (.53, .085), (.50, .135), (.40, .158), (.001, .150)), 48); t = np.linspace(0, 2 * PI, 65)[:-1]; f.tube('corde_or', np.c_[.528 * np.cos(t), .528 * np.sin(t), np.full(64, .086)], .012, 7, ferme=True)
+    pr = A((.001, 0), (.40, .0), (.49, .030), (.53, .085), (.505, .130), (.44, .156), (.36, .166), (.24, .162), (.12, .160), (.001, .158)); tt = np.arange(96) * 2 * PI / 96; V = np.array([(q_ * (1 - .035 * (abs(math.sin(x * 9)) ** 3) * (q_ > .3)) * math.cos(x), q_ * (1 - .035 * (abs(math.sin(x * 9)) ** 3) * (q_ > .3)) * math.sin(x), z_ - .012 * (abs(math.sin(x * 9)) ** 4) * (.15 < q_ < .5) * (z_ > .1)) for q_, z_ in pr for x in tt]); i, j = np.meshgrid(np.arange(len(pr) - 1), np.arange(96), indexing='ij'); j2 = (j + 1) % 96; f.ajoute('coussin_rouge', V, np.stack([i * 96 + j, i * 96 + j2, (i + 1) * 96 + j2, (i + 1) * 96 + j], -1).reshape(-1, 4)); t = np.linspace(0, 2 * PI, 65)[:-1]; f.tube('corde_or', np.c_[.528 * np.cos(t), .528 * np.sin(t), np.full(64, .086)], .012, 7, ferme=True)
     for i in range(4): a = i * PI / 2 + .6; c = A(.545 * math.cos(a), .545 * math.sin(a), .08); f.boule('corde_or', c, .024, 10); f.tourne('corde_or', c, A((.016, 0), (.026, -.02), (.034, -.075), (.001, -.078)), 12)
     m = h.M['gres'] if h.M else None; z = .155
     corps = [('m', [(-.20, .12, z + .10), (-.26, -.04, z + .11), (-.16, -.19, z + .11), (.02, -.235, z + .105), (.18, -.16, z + .11), (.25, .01, z + .125), (.19, .16, z + .13), (.04, .21, z + .125), (-.10, .18, z + .12)], [.085, .105, .118, .122, .135, .150, .152, .138, .105]), ('b', (.16, .12, z + .13), .155, (1, 1, .95)), ('b', (-.02, .0, z + .06), .20, (1, 1, .45)),
@@ -606,14 +609,14 @@ def meubler(h):
 def implanter(h):
     """Place des meubles, des objets et du désordre. Repères : azimut depuis le nord, rayon."""
     m = lambda nom, p, az, grand=1., vues='': h.meubles.append((nom, tuple(p), az, grand, vues)); w = h.merveille; P = lambda a, r, z=.012: pol(a, r, z)
-    m('fichier', P(247.5, 9.42, 0), 247.5); m('herbier_geant', P(207, 6.05), 207); m('graveur', P(46, 6.55), 46); m('pupitre', P(165, 7.25), 165); m('table_marine', P(271, 5.75), 268); m('globe_geant', P(111, 5.75), 80); m('planetaire', (0, 0, 8.35), 0); m('chat_pierre', P(326, 5.25), 142)
+    m('fichier', P(247.5, 9.42, 0), 247.5); m('herbier_geant', P(207, 6.05), 207); m('graveur', P(46, 6.55), 46); m('pupitre', P(165, 7.25), 165); m('table_marine', P(271, 5.75), 268); m('globe_geant', P(111, 5.75), 80); m('planetaire', (0, 0, 8.35), 0); m('chat_pierre', P(326, 5.25), 134)
     # lampes vertes
     T_ = lambda nom, az, r, x, y, z: pol(az, r, z) + A(math.cos(math.radians(az)), -math.sin(math.radians(az)), 0) * x + A(math.sin(math.radians(az)), math.cos(math.radians(az)), 0) * y
     for p, a in ((T_('', 46, 6.55, 1.04, -.30, .84), 20), (T_('', 247.5, 9.42, -1.35, -.30, 2.42), 0), (T_('', 268, 5.75, 1.02, .44, .872), 0), (P(17, 7.15, .755), 0)): m('lampe_verte', p, a)
     m('lampe_verte', T_('', 165, 7.25, -1.15, .05, .755), 0)
     for n, L in ((0, (78.75, 191.25, 258.75, 281.25)), (1, (78.75, 146.25, 213.75, 258.75, 326.25)), (2, (11.25, 56.25, 123.75, 191.25, 258.75, 303.75, 348.75)), (3, (33.75, 101.25, 168.75, 236.25, 281.25, 326.25))):
         for a in L: m('applique_verte', pol(a, 9.25, Z[n] + 2.25), a)
-    for n, L in ((0, (56.25, 101.25, 123.75, 146.25, 168.75, 213.75, 236.25, 303.75, 326.25, 348.75)), (1, (56.25, 101.25, 123.75, 168.75, 191.25, 236.25, 281.25, 303.75, 348.75)), (2, (33.75, 78.75, 101.25, 146.25, 168.75, 213.75, 236.25, 281.25, 326.25)), (3, (11.25, 56.25, 78.75, 123.75, 146.25, 191.25, 213.75, 258.75, 303.75, 348.75))):
+    for n, L in ((0, (56.25, 101.25, 123.75, 146.25, 168.75, 213.75, 236.25, 303.75, 326.25, 348.75)), (1, (56.25, 101.25, 123.75, 168.75, 191.25, 281.25, 303.75, 348.75)), (2, (33.75, 78.75, 101.25, 146.25, 168.75, 213.75, 236.25, 281.25, 326.25)), (3, (11.25, 56.25, 78.75, 123.75, 146.25, 191.25, 213.75, 258.75, 303.75, 348.75))):
         for a in L: h.pose('applique', pol(a, 9.27, Z[n] + 2.05), a, branches=2 if n == 0 else 1)
     for a in (11.25, 33.75): h.pose('applique', pol(a, 9.20, 2.5), a, branches=2, grand=1.15)
     # coin de lecture, sous les grandes fenêtres
@@ -645,8 +648,9 @@ def desordre(h):
     for p in c if not h.lod else (): f.boule('sable_or', p + A(g.normal(0, .035), g.normal(0, .035), 0), g.uniform(.0015, .0045), 4) if g.uniform() < .8 else None
     # livres perchés et nids sous la voûte
     for a, r, z, pt in ((338, 8.83, CORN + .29, 3), (352.5, 8.86, CORN + .29, 2), (11, 8.84, CORN + .29, 2), (30, 8.84, CORN + .29, 3), (305, 8.84, CORN + .29, 2), (281, 8.84, CORN + .29, 2), (250, 8.84, CORN + .29, 3), (55, 8.84, CORN + .29, 2)): h.nid(pol(a, r, z), g.uniform(.30, .40), 80, pt)
+    h.nid(pol(163.6, 7.66, Z[3] + 1.10), .27, 150, 3); h.nid(pol(151.5, 7.66, Z[3] + 1.10), .24, 130, 2); h.livre_ouvert(pol(148.2, 7.70, Z[3] + 1.28), 300, .62, .1, -.25, .17, .25, 0)        # ceux que l'on voit de près, sur la rambarde
     for a in (345, 2, 20, 38, 321, 294, 262, 229, 75, 140): h.livre_ouvert(pol(a + g.uniform(-2, 2), 8.72, CORN + .32), a + 180 + g.uniform(-40, 40), g.uniform(.35, .8), g.uniform(-.15, .15), g.uniform(-.3, .1), .15, .22, int(g.integers(0, 12)))
-    V = [((-1.9, 2.6, 5.6), 40, .55, .35, -.2, 0), ((2.3, 1.5, 6.7), 300, .7, -.35, -.15, 6), ((1.2, -2.6, 14.0), 20, .5, .3, -.1, 2), ((-1.8, -.9, 15.2), 110, .65, -.3, -.25, 3), ((3.6, -3.9, 15.0), 330, .45, .25, -.1, 0)]
+    V = [((-1.9, 2.6, 5.6), 40, .55, .35, -.2, 0), ((2.3, 1.5, 6.7), 300, .7, -.35, -.15, 6), ((1.15, -4.3, 14.15), 25, .5, .3, -.1, 2), ((-1.8, -.9, 15.4), 110, .65, -.3, -.25, 3), ((3.4, -3.2, 14.9), 330, .45, .25, -.1, 0)]
     if h.reve: V += [((lambda a, r, z: tuple(pol(a, r, z)))(i * 23. + 9 * math.sin(i), 2.3 + 2.6 * abs(math.sin(i * 1.7)), 3.4 + 10.5 * i / 46), g.uniform(0, 360), g.uniform(.2, .9), g.uniform(-.6, .6), g.uniform(-.4, .2), int(g.integers(0, 12))) for i in range(46)]
     for c_, az, o, ro, ta, fam in V: h.livre_ouvert(c_, az, o, ro, ta, .30, .44, fam)
     # toiles d'araignée où l'on passe peu
@@ -672,7 +676,7 @@ def matieres_():
              ampoule=MT.lueur('ampoule', (1., .62, .27), 9.), sable_or=T.sable(), filet_or=MT.lueur('filet_or', (1., .46, .08), 9.), lueur_or=MT.lueur('lueur_or', (1., .46, .09), 4.5), encre=s('encre', (.004, .006, .030), .06, Coat_Weight=1.), email_noir=s('email_noir', (.010, .010, .013), .12, Coat_Weight=1.), email_bleu=T.N and MT.carreau('email_bleu', (.010, .045, .16), (.03, .13, .30), (.5, .38, .12), .10),
              email_vert=MT.carreau('email_vert', (.010, .085, .050), (.03, .20, .11), (.5, .38, .12), .10), email_ocre=MT.carreau('email_ocre', (.42, .17, .03), (.62, .32, .08), (.16, .05, .02), .12), porphyre_lisse=s('porphyre_lisse', (.28, .030, .028), .14, Coat_Weight=.8), ivoire=s('ivoire', (.66, .56, .38), .28, Coat_Weight=.4), porcelaine=s('porcelaine', (.78, .75, .68), .10, Coat_Weight=1.), cuivre=MT.laiton('cuivre', (.72, .26, .11), (.10, .035, .02), rug=.24),
              terre=s('terre', (.24, .10, .05), .75), creux=s('creux', (.012, .006, .004), .9), cuir_rouge=s('cuir_rouge', (.13, .014, .012), .42, Coat_Weight=.25), livre_rouge=s('livre_rouge', (.55, .010, .012), .30, Coat_Weight=.7, Emission_Color=(1., .03, .02, 1), Emission_Strength=.06), etoile_or=MT.lueur('etoile_or', (1., .58, .10), 1.6), corde_or=s('corde_or', (.55, .33, .09), .6), crayon=s('crayon', (.55, .06, .03), .4, Coat_Weight=.5), crayon2=s('crayon2', (.05, .20, .32), .4, Coat_Weight=.5),
-             gres=MT.pierre('gres', (.20, .185, .155), (.34, .31, .255), (.155, .15, .135), (.28, .24, .19), coord='objet', rug=.74), trait=s('trait', (.022, .018, .014), .9), eau=T.eau(), herbier=im('herbier-pages.png', rug=.8), globe=im('globe-monde.png', rug=.35, vernis=.6), cherche=im('cherche.png', rug=.5), loupe=im('cherche.png', rug=.25, vernis=1., lum=.12), **{'carte-table': im('carte-encre.png')})
+             gres=T.gres(), coussin_rouge=T.velours_use(), trait=s('trait', (.022, .018, .014), .9), eau=T.eau(), herbier=im('herbier-pages.png', rug=.8), globe=im('globe-monde.png', rug=.35, vernis=.6), cherche=im('cherche.png', rug=.5), loupe=im('cherche.png', rug=.25, vernis=1., lum=.12), **{'carte-table': im('carte-encre.png')})
     M.update(eau_vive=T.eau('eau_vive', True), bois_navire=M['bois_clair'], ecailles=T.ecailles(), tige=s('tige', (.10, .16, .03), .5), fronde=s('fronde', (.05, .24, .045), .45, Sheen_Weight=.3, Emission_Color=(.15, .8, .2, 1), Emission_Strength=.10), oeil_ambre=MT.lueur('oeil_ambre', (1., .48, .05), 2.2))
     E = [(.02, .07, .17), (.14, .016, .018), (.018, .095, .055), (.24, .105, .018), (.07, .022, .10), (.020, .11, .12), (.018, .018, .024), (.17, .045, .05)]
     for i, l in enumerate('abcd'): c = T.chemin(f'symboles-{l}.png'); M[f'symboles-{i}'] = T.medaille(f'symboles-{i}', c, E) if c else M['laiton']
@@ -720,7 +724,7 @@ def construire(reve=False, lod=0, argile=False):
         o = T.uvmaille('ciel', V, F, UV, T.ciel('ciel', c, 1.5) if c else matieres.lueur('ciel', (.02, .10, .2), 1.), 'nuit', gauche=False); o.visible_shadow = o.visible_diffuse = False; lumieres(h)
     return h
 
-REG = dict(nuit=24., bougie=34., lampe=1., carte=1., sable=1., monde=.012)
+REG = dict(nuit=24., bougie=42., lampe=1., carte=1., sable=1., monde=.012)
 def lumieres(h, reg=None):
     """Groupes : nuit (fenêtres, voûte), bougies (appliques, planétaire), lampe (opalines vertes, lampes des cartes), sable (filet, tiroir, passage)."""
     import bpy
@@ -740,9 +744,9 @@ def lumieres(h, reg=None):
     for q in h.spots: L('carte', 'AREA', G(q['p']), q['e'] * r['carte'], q['c'], 'lampe', q['vers'], shape='RECTANGLE', size=q['w'], size_y=.10, spread=math.radians(150))
     M = lambda nom, p: np.array(h.faits[nom].matrix_world) @ np.r_[p, 1.]; L('sable', 'POINT', M('herbier_geant', h.sable + A(0, -.10, .34))[:3], 34. * r['sable'], (1., .52, .12), 'sable', shadow_soft_size=.16); L('sable_page', 'POINT', M('herbier_geant', h.sable + A(0, -.05, 1.25))[:3], 9. * r['sable'], (1., .55, .15), 'sable', shadow_soft_size=.06)
     L('tiroir', 'POINT', M('fichier', h.tiroir_or)[:3], 3.4 * r['sable'], (1., .52, .13), 'sable', shadow_soft_size=.06)
-    R = face(14); L('passage', 'POINT', G(R(-.2, .6, 3.4)), 75. * r['sable'], (1., .50, .12), 'sable', shadow_soft_size=.2); L('passage_bas', 'POINT', G(R(-.45, .25, 1.3)), 10. * r['sable'], (1., .50, .12), 'sable', shadow_soft_size=.15)
+    R = face(14); L('passage', 'POINT', G(R(-.25, -.75, 4.05)), 120. * r['sable'], (1., .50, .12), 'sable', shadow_soft_size=.12); L('passage_bas', 'POINT', G(R(-.45, .25, 1.3)), 10. * r['sable'], (1., .50, .12), 'sable', shadow_soft_size=.15)
     for a in range(0, 360, 45): L('corniche', 'AREA', pol(a + 8, 8.5, CORN + .5), 26., (1., .56, .22), 'bougies', -pol(a + 8, .55) + UP, shape='DISK', size=.5, spread=math.radians(140))     # la voûte, éclairée d'en bas
-    L('mosaique', 'AREA', (0, 0, 7.6), 330., (1., .60, .28), 'bougies', (0, 0, -1), shape='DISK', size=1.2, spread=math.radians(110)); L('renfort_centre', 'POINT', (0, 0, 5.4), 50., (1., .54, .20), 'bougies', shadow_soft_size=.5); L('renfort_haut', 'POINT', (1.5, 1.5, 12.4), 90., (1., .54, .20), 'bougies', shadow_soft_size=.6)
+    L('mosaique', 'AREA', (0, 0, 7.6), 330., (1., .60, .28), 'bougies', (0, 0, -1), shape='DISK', size=1.2, spread=math.radians(110)); L('renfort_centre', 'POINT', (0, 0, 5.4), 50., (1., .54, .20), 'bougies', shadow_soft_size=.5); L('nids', 'AREA', pol(159, 9.0, 14.7), 14., (1., .60, .27), 'bougies', pol(159, -1.4) - UP * 1.5, shape='DISK', size=.4); L('chat', 'AREA', (-5.0, 4.9, 2.0), 30., (1., .62, .30), 'bougies', (2.05, -.6, -1.75), shape='DISK', size=.45); L('renfort_haut', 'POINT', (1.5, 1.5, 12.4), 110., (1., .54, .20), 'bougies', shadow_soft_size=.6)
     w = bpy.data.worlds.new('nuit'); s.world = w; w.use_nodes = True; b = w.node_tree.nodes['Background']; b.inputs[0].default_value = (.10, .32, .60, 1); b.inputs[1].default_value = r['monde']; w.lightgroup = 'nuit'
 
 def tiroirs(h):

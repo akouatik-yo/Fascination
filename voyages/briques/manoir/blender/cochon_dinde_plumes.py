@@ -225,10 +225,10 @@ def aile_plumes(graine=8):
             q = -hq + 2 * hq * min(u, 1)
             p = p0 + .022 * math.sin(math.pi * min(u, 1)) + g.normal(0, .0015)
             L.append(('aile', p, q, float(h(p, q)) + .007 + .0020 * k, a0 + (a1 - a0) * u + g.normal(0, 2), e * g.uniform(.95, 1.06), .95 - .07 * k, 7))
-    for k, (p0, n, hq) in enumerate(((-.046, 6, .050), (-.058, 5, .040), (-.066, 4, .026))):       # duvet rose de l'épaule
+    for k, (p0, n, hq) in enumerate(((-.024, 7, .056), (-.042, 6, .050), (-.056, 5, .040), (-.066, 4, .026))):       # duvet rose de l'épaule
         for i in range(n):
             u = (i + .5 * (k % 2)) / (n - .5)
-            L.append(('plumule', p0 + g.normal(0, .002), -hq + 2 * hq * u, .020 + .004 * k, -40 + 62 * u, .92, .16 - .06 * k, 16))
+            L.append(('plumule', p0 + g.normal(0, .002), -hq + 2 * hq * u, .014 + .0035 * k, -34 + 44 * u, .92, .16 - .06 * k, 8))
     return L
 
 
@@ -340,7 +340,7 @@ class Plumage:
         """Corps de l'aile, sous les plumes (ellipsoïde aplati)."""
         u = np.linspace(0, math.pi, 14)
         v = np.linspace(0, 2 * math.pi, 24, endpoint=False)
-        q = np.stack([(np.cos(u)[:, None] * np.ones(24)) * .080 + .050, np.sin(u)[:, None] * np.cos(v) * .052, np.sin(u)[:, None] * np.sin(v) * .016 + .004], -1).reshape(-1, 3)
+        q = np.stack([(np.cos(u)[:, None] * np.ones(24)) * .066 + .068, np.sin(u)[:, None] * np.cos(v) * .046, np.sin(u)[:, None] * np.sin(v) * .010 + .002], -1).reshape(-1, 3)
         B, o = repere_aile(c)
         M, T = K.corps_rigide(c)
         S = np.diag([s, 1., 1.])

@@ -297,7 +297,7 @@ def respire():
         u, v = x / (lx - .012) + .5, (y + ly - .006) / (ly - .012)
         bord_ = max(0, math.sin(math.pi * u) * math.sin(math.pi * v)) ** 0.5
         h = 0.020 * bord_ + b(0, cy - 0.005, 0.135, 0.165, 0.030)                 # le visage
-        h += b(0, cy - 0.005, 0.019, 0.065, 0.026) + b(0, cy - 0.050, 0.030, 0.022, 0.014)   # nez
+        h += b(0, cy - 0.005, 0.022, 0.065, 0.019) + b(0, cy - 0.050, 0.032, 0.022, 0.010)   # nez
         for s in (-1, 1):
             h += b(s * 0.070, cy + 0.040, 0.048, 0.026, 0.017)                    # paupières
             h += b(s * 0.072, cy + 0.082, 0.062, 0.014, 0.012)                    # arcades
@@ -657,6 +657,18 @@ def cape():
     O._tour(R, bois, [(0.05, 1.52), (0.052, 1.535), (0.018, 1.55), (0.014, 1.58), (0.038, 1.615), (0.001, 1.655)], 20)
     drap = _peinture('broderie.png', (0.012, 0.018, 0.085), 0.55, 0, 0.5, 0.28, (0.16, 0.5),
                      Sheen_Weight=1.0, Sheen_Tint=(0.18, 0.34, 1.0, 1), Sheen_Roughness=0.35)
+    # le velours reste bleu de nuit même dans l'ombre : on ajoute du bleu à la broderie
+    nt = drap.node_tree
+    b_ = nt.nodes['Principled BSDF']
+    for nom_, ajout in (('Base Color', (0.004, 0.022, 0.14, 1)), ('Emission Color', (0.012, 0.085, 0.55, 1))):
+        if b_.inputs[nom_].is_linked:
+            src = b_.inputs[nom_].links[0].from_socket
+            mx = nt.nodes.new('ShaderNodeMix')
+            mx.data_type, mx.blend_type = 'RGBA', 'ADD'
+            mx.inputs[0].default_value = 1.0
+            nt.links.new(src, mx.inputs[6])
+            mx.inputs[7].default_value = ajout
+            nt.links.new(mx.outputs[2], b_.inputs[nom_])
     doublure = _m('doublure', (0.23, 0.006, 0.035), 0.38, 0, Sheen_Weight=0.8, Sheen_Tint=(1.0, 0.3, 0.35, 1))
 
     def point(u, v, t, dr=0.0):

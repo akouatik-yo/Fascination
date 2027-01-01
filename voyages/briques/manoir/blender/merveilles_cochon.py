@@ -27,7 +27,7 @@ def _joue(nom):
 MERVEILLES = {
     'cochon-dinde': dict(
         etiquette='Cochon-dinde. Empaillé.', famille='cochon-dinde', faire=_faire, action=_joue('craque'),
-        images=60, cadence=12, boucle='une fois', el=7, poussiere=False,
+        images=60, cadence=12, boucle='une fois', el=7, marge=.90, poussiere=False,
         son='souffle retenu, bruissement de la roue, glouglou-groin étouffé par le verre', effet='buée sur la cloche', lieu='palier du premier étage'),
     'cochon-dinde-promenade': dict(
         etiquette='Cloche vide. (Il est sorti.)', famille='cochon-dinde', faire=_faire, action=_joue('promenade'), k=dict(cloche=False, az=62),

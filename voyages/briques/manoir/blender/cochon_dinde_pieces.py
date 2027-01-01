@@ -329,7 +329,7 @@ def bouche(c):
         p = q * A(*r) + A(*ct)
         p[:, 2] -= creux * np.exp(-(q[:, 0] / .22) ** 2) * (q[:, 2] > 0)
         return p.astype(F)
-    Q = grille_quads(18, 28, True)
+    Q = grille_quads(18, 28, True)[:, ::-1]
     a = oeuf((0, -.078, -.050), (.066, .074, .024))
     l = oeuf((0, -.112, -.0655), (.027, .050, .0095), .0025)
     ouv = math.radians(19) * c['machoire']

@@ -290,7 +290,7 @@ def m_poil():
     h = n.n('BsdfHairPrincipled')
     h.parametrization = 'COLOR'
     i = n.n('HairInfo')
-    col = n.mix(i.outputs['Random'], (.82, .56, .40), (.95, .80, .64))
+    col = n.mix(i.outputs['Random'], (.80, .53, .38), (.91, .74, .58))
     col = n.mix(n.math('MULTIPLY', n.attr('rose'), .85), col, (.90, .42, .34))
     n.l(col, h.inputs['Color'])
     for k, v in (('Roughness', .34), ('Radial Roughness', .42)):
@@ -455,7 +455,7 @@ class Bete:
         gr = K.griffes()
         (e, eq, I), (k, kq) = K.globe()
         mo, mc = m_oeil(), m_cornee()
-        brun = uni_('sous_plume', (.055, .028, .018), .7)
+        brun = uni_('sous_plume', (.16, .062, .038), .8)
         for s in (1, -1):
             d = {}
             r = (lambda q: q) if s > 0 else (lambda q: q[:, ::-1])
@@ -617,8 +617,9 @@ def vitrine(B, rayon=.650, haut=1.085, plinthe=.165):
     for x in (-.136, .136):
         O.boule(e, O.vieux(), .0042, (x, -.006, 0), (1, .6, 1))
     grave = uni_('grave', (.030, .014, .006), .6)
-    for t, z, c in (('Cochon-dinde', .0140, .0270), ('Empaillé.', -.0165, .0200)):
+    for t, z, c in (('Cochon-dinde', .0140, .0270), ('Empaillé.', -.0170, .0225)):
         cu = bpy.data.curves.new('texte', 'FONT')
+        cu.offset = .0003
         cu.body, cu.size, cu.extrude, cu.align_x, cu.align_y = t, c, .0006, 'CENTER', 'CENTER'
         x = bpy.data.objects.new('texte', cu)
         bpy.context.scene.collection.objects.link(x)
@@ -719,7 +720,7 @@ def _promenade(t):
     T = 1.2
     p = t / T
     w = 2 * math.pi * p
-    c = dict(roue=.24 + .03 * math.sin(w), souffle=.3 + .15 * math.sin(w), regard_x=8 * math.sin(w), regard_z=0, paup_g=.30, paup_d=.30, sourire=.5)
+    c = dict(roue=.62 + .035 * math.sin(w), souffle=.3 + .15 * math.sin(w), regard_x=8 * math.sin(w), regard_z=0, paup_g=.30, paup_d=.30, sourire=.5)
     st = .60                                              # part du pas au sol
     for k, ph, pas, lv in (('avg', 0., .115, .042), ('ard', .04, .125, .062), ('avd', .5, .115, .042), ('arg', .54, .125, .062)):
         u = (p + ph) % 1

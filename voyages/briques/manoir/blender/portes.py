@@ -137,6 +137,19 @@ def lisse(nom, couleur, rugo=0.4, metal=0.0, **k):
     return m
 
 
+def martele(nom, couleur, rugo=0.24, grain=20.0, force=1.0):
+    """Métal battu au marteau : facettes rondes qui accrochent la lumière."""
+    m, nt, b = M._nouvelle('p_' + nom)
+    if nt is None:
+        return m
+    M._set(b, Base_Color=(*couleur, 1), Roughness=rugo, Metallic=1.0)
+    vo = M._n(nt, 'ShaderNodeTexVoronoi', feature='SMOOTH_F1')
+    vo.inputs['Scale'].default_value = grain
+    nt.links.new(M._coord(nt), vo.inputs['Vector'])
+    M._relief(nt, b, vo.outputs['Distance'], force, 0.022)
+    return m
+
+
 def neige():
     m = lisse('neige', (0.78, 0.85, 0.95), 0.55, Subsurface_Weight=1.0, Subsurface_Scale=0.03,
               Coat_Weight=0.3, Coat_Roughness=0.08)
@@ -232,7 +245,14 @@ def lumiere(nom, couleur, force, tex=None, boite=None):
 
 # ---------------------------------------------------------------- formes
 
-def clarte(nom, couleur, force, monde):
+def fichier_monde(cle):
+    for f in (f'monde-{cle}.png', f'peint-{cle}.png'):
+        if os.path.exists(os.path.join(IMAGES, f)):
+            return f
+    return f'monde-{cle}.png'
+
+
+def clarte(nom, couleur, force, monde, coeur_k=1.0):
     """Le monde derrière la porte : cœur lumineux, bords sombres. Image `monde-<id>.png` si elle existe, sinon
     une nuée de la couleur de la porte."""
     m, nt, b = M._nouvelle('p_lum_' + nom)
@@ -258,7 +278,7 @@ def clarte(nom, couleur, force, monde):
         nt.links.new(img, gam.inputs[0])
         bord = M._rampe(nt, t, ((0.30, (1.15, 1.15, 1.15)), (1.15, (0.16, 0.16, 0.16))))
         col = _mix(nt, 1.0, gam.outputs[0], bord, 'MULTIPLY')
-        coeur = M._rampe(nt, t, ((0.0, tuple(0.30 + 0.25 * v for v in couleur)), (0.48, (0, 0, 0))))
+        coeur = M._rampe(nt, t, ((0.0, tuple((0.30 + 0.25 * v) * coeur_k for v in couleur)), (0.48, (0, 0, 0))))
         nt.links.new(_mix(nt, 1.0, col, coeur, 'ADD'), em.inputs['Color'])
     nt.links.new(em.outputs[0], nt.nodes['Material Output'].inputs['Surface'])
     m['f0'], m['f1'], m['plein'] = 0.0, force, 0.35
@@ -494,6 +514,7 @@ class Porte:
         self.g = random.Random(graine)
         self.lum = couleur_lum
         self.F = O._attacher(O._racine('chambranle'), self.R)
+        self.pieds = (contour[0][0], contour[-1][0])    # où la lumière passe sous la porte
         hx = min(x for x, z in contour) + 0.01
         gond = O._attacher(O._racine('gond-g'), self.R)
         gond.location.x = hx
@@ -651,11 +672,11 @@ class Porte:
     def derriere(self, force=1.0):
         """Panneau de lumière, trait dans le jeu du vantail, et lampes rasantes qui lèchent le sol et le cadre."""
         c = self.lum
-        x0, x1 = self.c[0][0], self.c[-1][0]
+        x0, x1 = self.pieds
         # au ras du chambranle pour les décors ; `reculer` l'éloigne quand le vantail doit s'ouvrir devant
         x_ = [(x * 1.02, z) for x, z in self.c]
-        cle = self.R.name.split('-', 1)[1].replace('cles', 'vitrail')
-        pan = plaque(self.R, clarte(self.R.name + '_fond', c, 1.15 * force, f'monde-{cle}.png'), x_, 0.115, 0.125,
+        cle = self.R.name.split('-', 1)[1]
+        pan = plaque(self.R, clarte(self.R.name + '_fond', c, 1.15 * force, fichier_monde(cle), COEUR.get(cle, 1.0)), x_, 0.115, 0.125,
                      0, 'fond')
         pan['lueur'] = 1
         uv = pan.data.uv_layers.new(name='uv')
@@ -707,6 +728,7 @@ class Porte:
 
 
 CONTOURS = {}
+COEUR = {'cles': 0.12}     # force de l'éblouissement central (faible quand le monde doit rester lisible)
 
 
 def contour_de(racine):
@@ -764,12 +786,17 @@ def fendre(P):
     return V2
 
 
+ANIMS = {}          # portes qui ne pivotent pas sur des gonds : nom de la racine -> fonction(u)
+
+
 def ouvrir(racine, u):
     if u > 0:
         reculer(racine)
     for o in racine.children:
         if o.name.startswith('gond'):
             o.rotation_euler.z = o.get('sens', 1.0) * u * math.radians(95)
+    if racine.name in ANIMS:
+        ANIMS[racine.name](u)
     bpy.context.view_layer.update()
 
 
@@ -1112,6 +1139,27 @@ def porte_coquille(ouverture=0.0, graine=3):
     return P.R
 
 
+def flamme(parent, mat, x, z, h, l, s_, y, ep=0.028):
+    """Langue de feu découpée dans la tôle : ventre large, col tordu, pointe qui se recourbe, deux mèches."""
+    def lame(ctrl, larg, y_):
+        pts = [Vector((p.x, p.z)) for p in O._catmull([(a, 0, b) for a, b in ctrl], 40)]
+        g, d = [], []
+        for i, p in enumerate(pts):
+            t = (pts[min(i + 1, len(pts) - 1)] - pts[max(i - 1, 0)]).normalized()
+            n = Vector((-t.y, t.x))
+            w = O._interp(larg, i / (len(pts) - 1)) / 2
+            g.append(tuple(p + n * w))
+            d.append(tuple(p - n * w))
+        if (Vector(g[-1]) - Vector(d[-1])).length < 0.003:
+            d = d[:-1]
+        plaque(parent, mat, g + d[::-1], y_, y_ + ep, 0.009, 'flamme')
+    lame([(x, z), (x - 0.22 * l * s_, z + h * 0.22), (x + 0.18 * l * s_, z + h * 0.52), (x - 0.06 * l * s_, z + h * 0.78),
+          (x + 0.26 * l * s_, z + h)], [l * 0.75, l, l * 0.52, l * 0.28, 0.004], y)
+    for c, hc, k in ((s_, 0.64, 1.0), (-s_, 0.46, 0.8)):
+        lame([(x, z + 0.02), (x + 0.46 * l * c, z + h * hc * 0.45), (x + 0.38 * l * c, z + h * hc * 0.75),
+              (x + 0.62 * l * c, z + h * hc)], [l * 0.5, l * 0.42 * k, l * 0.2, 0.003], y + 0.006 + 0.001 * k)
+
+
 def porte_soleil(ouverture=0.0, graine=4):
     """La porte du soleil : un astre d'or aux rayons droits et flammés, sur bois orange."""
     arc = [(-0.78 * math.cos(math.pi * i / 48), 1.45 + 0.78 * math.sin(math.pi * i / 48)) for i in range(49)]
@@ -1161,7 +1209,7 @@ def porte_soleil(ouverture=0.0, graine=4):
         a = TAU * i / 28
         perle(P.V, orc, (pol(a, 0.17)[0], -0.056, pol(a, 0.17)[1]), 0.009, 8)
     # bandes ciselées et soleils secondaires
-    for z in (0.17, 0.84):
+    for z in (0.17, 0.90):
         plaque(P.V, orv, [(-0.75, z - 0.035), (0.75, z - 0.035), (0.75, z + 0.035), (-0.75, z + 0.035)], -0.038,
                -0.02, 0.006, 'bande')
         for i in range(15):
@@ -1170,13 +1218,14 @@ def porte_soleil(ouverture=0.0, graine=4):
                 etoile(P.V, orc, x, z, 0.028, -0.034, 4, 0.4)
             else:
                 perle(P.V, orc, (x, -0.038, z), 0.016)
-    for x, h, s_, r_ in ((-0.58, 0.46, 1, 0.026), (0.56, 0.50, -1, 0.028), (-0.36, 0.60, 1, 0.030), (-0.20, 0.44, -1, 0.022), (-0.03, 0.66, 1, 0.034),
-                         (0.14, 0.46, 1, 0.024), (0.31, 0.62, -1, 0.032)):
-        ruban(P.V, orv, [(x, 0.19), (x + 0.07 * s_, 0.20 + h * 0.28), (x - 0.055 * s_, 0.20 + h * 0.60),
-                         (x + 0.025 * s_, 0.20 + h * 0.84), (x - 0.01 * s_, 0.20 + h)],
-              [r_ * 2.4, r_ * 2.2, r_ * 1.1, 0.002], -0.040, filet=orc)
-        ruban(P.V, orc, [(x + 0.04 * s_, 0.20), (x + 0.125 * s_, 0.20 + h * 0.22), (x + 0.07 * s_, 0.20 + h * 0.46),
-                         (x + 0.115 * s_, 0.20 + h * 0.58)], [r_ * 1.0, r_ * 0.7, 0.001], -0.034)
+    cuivre = martele('flamme_cuivre', (0.78, 0.16, 0.022), 0.32, 15, 0.4)
+    orm = martele('flamme_or', (1.0, 0.52, 0.07), 0.24, 17, 0.35)
+    ore = martele('flamme_coeur', (1.0, 0.78, 0.32), 0.18, 20, 0.3)
+    for x, h, s_, l in ((-0.575, 0.52, 1, 0.24), (-0.29, 0.62, -1, 0.25), (0.0, 0.70, 1, 0.27), (0.29, 0.62, 1, 0.25),
+                        (0.575, 0.52, -1, 0.24)):
+        for k, (mat, hk, lk, y) in enumerate(((cuivre, 1.0, 1.0, -0.042), (orm, 0.70, 0.62, -0.064),
+                                              (ore, 0.40, 0.30, -0.082))):
+            flamme(P.V, mat, x, 0.185, h * hk, l * lk, s_, y - 0.002 * (x > 0))
     for s in (-1, 1):
         brin(P.V, orv, [(s * 0.04, 2.02), (s * 0.18, 2.04)] + volute(s * 0.22, 1.98, 0.065, -s, math.pi / 2, 1.2, 10),
              -0.032, [0.012, 0.008, 0.003], 36, 7)
@@ -1557,50 +1606,73 @@ def porte_cles(ouverture=0.0, graine=11):
     P.seuil(st)
     moulure(P.V, laiton, cercle(1.24, 1.24), [(-0.035, -0.02), (-0.035, -0.045), (-0.012, -0.056), (0.035, -0.045),
                                               (0.035, -0.02)])
-    cz, R = 1.24, 0.80
-    emaux = dict(etoile=(0.72, 0.38, 0.01), vide=(0.015, 0.02, 0.13), goutte=(0.0, 0.17, 0.22), flamme=(0.33, 0.006, 0.01),
-                 feuille=(0.012, 0.17, 0.022), spirale=(0.14, 0.008, 0.22), oeil=(0.22, 0.007, 0.055))
+    cz, R = 1.24, 0.82
+    emaux = dict(etoile=(0.55, 0.22, 0.004), vide=(0.006, 0.008, 0.055), goutte=(0.0, 0.10, 0.16),
+                 flamme=(0.20, 0.003, 0.006), feuille=(0.005, 0.095, 0.012), spirale=(0.085, 0.004, 0.14),
+                 oeil=(0.14, 0.004, 0.035))
+    clair = lisse('signe', (1.0, 0.86, 0.50), 0.22, 0.85, Emission_Color=(1.0, 0.66, 0.24, 1), Emission_Strength=0.55)
     for k, (nom, c) in enumerate(emaux.items()):
         a = math.pi / 2 - TAU * k / 7
         x, z = R * math.cos(a), cz + R * math.sin(a)
-        em = lisse('email_' + nom, c, 0.1, 0.35, Coat_Weight=1.0, Coat_Roughness=0.03,
-                   Emission_Color=(*c, 1), Emission_Strength=0.9 if nom == 'etoile' else 0.12)
+        em = lisse('email_' + nom, c, 0.12, 0.3, Coat_Weight=1.0, Coat_Roughness=0.03,
+                   Emission_Color=(*c, 1), Emission_Strength=0.35 if nom == 'etoile' else 0.15)
         brin(P.V, laiton, [(0.25 * math.cos(a), cz + 0.25 * math.sin(a)), (x, z)], -0.045, 0.022, 4, 10)
-        perle(P.V, laiton, (0.48 * math.cos(a), -0.055, cz + 0.48 * math.sin(a)), 0.036, 16)
-        O._tour(P.V, em, [(0.235, 0), (0.225, 0.018), (0.16, 0.034), (0.001, 0.042)], 56, (x, -0.035, z),
+        perle(P.V, laiton, (0.45 * math.cos(a), -0.055, cz + 0.45 * math.sin(a)), 0.036, 16)
+        O._tour(P.V, em, [(0.275, 0), (0.262, 0.018), (0.19, 0.03), (0.001, 0.034)], 56, (x, -0.035, z),
                 rot=(math.pi / 2, 0, 0), nom='email', fond=False)
-        for r_, e in ((0.238, 0.028), (0.195, 0.012)):
-            O._anneau(P.V, laiton, r_, e * 1.4, e, (x, -0.062 - (0.008 if r_ < 0.2 else 0), z), (math.pi / 2, 0, 0), 64)
-        y = -0.085
-        s_ = 0.115
+        for r_, e in ((0.278, 0.030), (0.238, 0.011)):
+            O._anneau(P.V, laiton, r_, e * 1.4, e, (x, -0.062 - (0.006 if r_ < 0.25 else 0), z), (math.pi / 2, 0, 0), 64)
+        y = -0.088
+        zc = z + 0.04                               # le signe au-dessus, la serrure dessous
+
+        def signe(pts, x=x, zc=zc, mat=clair, dy=0.0, ch=0.008):
+            plaque(P.V, mat, [(x + a_, zc + b_) for a_, b_ in pts], y + dy, y + dy + 0.022, ch, 'signe')
+
+        def trait(pts, r_, x=x, zc=zc, mat=clair, n=80):
+            brin(P.V, mat, [(x + a_, zc + b_) for a_, b_ in pts], y, r_, n, 10)
         if nom == 'etoile':
-            etoile(P.V, orc, x, z + 0.015, s_ * 1.2, y, 5, 0.45)
+            signe([((0.17 if i % 2 == 0 else 0.072) * math.cos(math.pi / 2 + i * math.pi / 5),
+                    (0.17 if i % 2 == 0 else 0.072) * math.sin(math.pi / 2 + i * math.pi / 5) - 0.01)
+                   for i in range(10)])
         elif nom == 'goutte':
-            pts = [(x + s_ * 0.62 * math.cos(t), z - 0.02 + s_ * 0.62 * math.sin(t)) for t in
-                   [math.pi * 0.85 + math.pi * 1.3 * i / 14 for i in range(15)]]
-            brin(P.V, orc, [(x, z + s_)] + pts[::-1][::-1] + [(x, z + s_)], y, 0.014, 60, 8)
+            signe([(0, 0.17)] + [(0.095 * math.cos(t), -0.035 + 0.095 * math.sin(t)) for t in
+                                 [math.pi * 0.85 + math.pi * 1.3 * i / 18 for i in range(19)]])
+            trait([(-0.055, -0.035), (-0.043, -0.072), (-0.012, -0.092)], [0.004, 0.011, 0.004], mat=em, n=20)
         elif nom == 'flamme':
-            for d, h in ((0.0, 1.25), (-0.06, 0.75), (0.06, 0.85)):
-                ruban(P.V, orc, [(x + d * 0.4, z - 0.085), (x + d, z - 0.02), (x + d * 0.6 + 0.025, z + s_ * h * 0.5),
-                                 (x + d * 1.3, z + s_ * h)], [0.06, 0.055, 0.03, 0.002], y + 0.004, ep=0.022)
+            signe([(0.012, 0.18), (0.045, 0.105), (0.092, 0.05), (0.108, -0.02), (0.088, -0.078), (0.045, -0.112),
+                   (-0.04, -0.115), (-0.09, -0.08), (-0.11, -0.022), (-0.10, 0.04), (-0.118, 0.115), (-0.062, 0.062),
+                   (-0.045, 0.10), (-0.052, 0.14), (-0.012, 0.09)])
+            signe([(0.012, 0.045), (0.05, -0.025), (0.045, -0.07), (0.0, -0.095), (-0.045, -0.07), (-0.045, -0.025),
+                   (-0.018, -0.04)], mat=em, dy=-0.006, ch=0.003)
         elif nom == 'feuille':
-            feuille(P.V, orc, x - 0.06, z - 0.06, math.pi * 0.27, s_ * 1.55, y + 0.016)
+            signe([(-0.10, -0.10), (-0.125, 0.0), (-0.07, 0.085), (0.02, 0.12), (0.135, 0.14), (0.125, 0.04),
+                   (0.085, -0.05), (0.01, -0.095)])
+            trait([(-0.135, -0.135), (-0.05, -0.052), (0.035, 0.035), (0.10, 0.108)], [0.016, 0.009, 0.004], mat=em)
+            for d in (-0.035, 0.03):
+                trait([(d, d), (d + 0.065, d - 0.004)], [0.006, 0.002], mat=em, n=8)
+                trait([(d, d), (d - 0.004, d + 0.065)], [0.006, 0.002], mat=em, n=8)
         elif nom == 'spirale':
-            brin(P.V, orc, [(x + (0.012 + 0.11 * i / 60) * math.cos(TAU * 2.6 * i / 60),
-                             z + (0.012 + 0.11 * i / 60) * math.sin(TAU * 2.6 * i / 60)) for i in range(61)], y, 0.012,
-                 200, 7)
+            trait([((0.008 + 0.145 * i / 90) * math.cos(TAU * 2.25 * i / 90),
+                    (0.008 + 0.145 * i / 90) * math.sin(TAU * 2.25 * i / 90)) for i in range(91)], 0.019, n=240)
         elif nom == 'oeil':
-            brin(P.V, orc, [(x - 0.11 + 0.22 * i / 12, z + 0.05 - 0.07 * math.sin(math.pi * i / 12)) for i in range(13)], y,
-                 [0.006, 0.017, 0.006], 40, 8)
-            for i in range(1, 6):
-                px, pz = x - 0.11 + 0.22 * i / 6, z + 0.05 - 0.07 * math.sin(math.pi * i / 6)
-                brin(P.V, orc, [(px, pz), (px + (px - x) * 0.35, pz - 0.055)], y, [0.009, 0.002], 4, 6)
-        if nom != 'etoile':                     # la serrure, sous le signe (la clé absente n'a qu'elle)
-            zz = z - (0.14 if nom != 'vide' else 0.0)
-            perle(P.V, noir, (x, -0.083, zz), 0.022 if nom != 'vide' else 0.04)
-            f_ = 1 if nom != 'vide' else 1.8
-            plaque(P.V, noir, [(x - 0.01 * f_, zz), (x + 0.01 * f_, zz), (x + 0.02 * f_, zz - 0.055 * f_),
-                               (x - 0.02 * f_, zz - 0.055 * f_)], -0.09, -0.07, 0, 'fente')
+            haut_ = [(-0.17 + 0.34 * i / 16, 0.095 * math.sin(math.pi * i / 16)) for i in range(17)]
+            bas_ = [(a_, -b_) for a_, b_ in haut_]
+            trait(haut_, [0.008, 0.022, 0.008])
+            trait(bas_, [0.008, 0.016, 0.008])
+            O._anneau(P.V, clair, 0.054, 0.028, 0.018, (x, y, zc), (math.pi / 2, 0, 0), 40)
+            perle(P.V, clair, (x, y - 0.004, zc), 0.025, 16)
+            for i in (3, 5.5, 8, 10.5, 13):
+                a_, b_ = -0.17 + 0.34 * i / 16, 0.095 * math.sin(math.pi * i / 16)
+                trait([(a_, b_), (a_ * 1.28, b_ + 0.058)], [0.012, 0.003], n=8)
+        big = 1.9 if nom == 'vide' else 1.0         # la clé absente : sa serrure seule, en grand, ourlée d'or
+        zz = z - (0.155 if nom != 'vide' else -0.035)
+        if nom == 'vide':
+            O._anneau(P.V, clair, 0.062, 0.020, 0.012, (x, y, zz), (math.pi / 2, 0, 0), 40)
+            plaque(P.V, clair, [(x - 0.035, zz - 0.04), (x + 0.035, zz - 0.04), (x + 0.062, zz - 0.15),
+                                (x - 0.062, zz - 0.15)], -0.082, -0.07, 0.006, 'ecusson')
+        perle(P.V, noir, (x, -0.083, zz), 0.022 * big)
+        plaque(P.V, noir, [(x - 0.01 * big, zz), (x + 0.01 * big, zz), (x + 0.02 * big, zz - 0.055 * big),
+                           (x - 0.02 * big, zz - 0.055 * big)], -0.092, -0.07, 0, 'fente')
     # la rosace : six pétales ajourés sur des roues dentées
     for i in range(6):
         a = TAU * i / 6
@@ -1770,6 +1842,17 @@ def rendre(f, larg, haut_, ech):
     print(f'{os.path.basename(f)} {time.time() - t:.0f}s', flush=True)
 
 
+def ecrire(img, f, **k):
+    img.save(f'{f}.{os.getpid()}.tmp', 'WEBP', **k)
+    os.replace(f'{f}.{os.getpid()}.tmp', f)
+
+
+def ecrire_texte(f, t):
+    with open(f'{f}.{os.getpid()}.tmp', 'w') as o:
+        o.write(t)
+    os.replace(f'{f}.{os.getpid()}.tmp', f)
+
+
 def seuil_ecran(R, larg, haut_):
     """Repères à l'écran (fractions, origine en haut à gauche) pour la progression."""
     from bpy_extras.object_utils import world_to_camera_view as w2c
@@ -1783,6 +1866,31 @@ def seuil_ecran(R, larg, haut_):
     return p
 
 
+def cache_arriere(R):
+    """Mur noir vu de la seule caméra, juste derrière le chambranle, percé à la forme de la porte : le bout du
+    vantail ouvert ne dépasse plus au-dessus du cadre. Posé pour le studio seulement, jamais dans les décors."""
+    bas = 0.30
+    c = CONTOURS[R.name]
+    trou = [(x, z) for x, z in c if z > bas]
+    pts = [(-6, bas), (trou[0][0], bas)] + trou + [(trou[-1][0], bas), (6, bas), (6, 7), (-6, 7)]
+    propre = [pts[0]]
+    for p in pts[1:]:
+        if math.dist(p, propre[-1]) > 1e-4:
+            propre.append(p)
+    m, nt, b = M._nouvelle('p_cache')
+    nt.nodes.remove(b)
+    em = M._n(nt, 'ShaderNodeEmission')
+    em.inputs['Color'].default_value = (0, 0, 0, 1)
+    nt.links.new(em.outputs[0], nt.nodes['Material Output'].inputs['Surface'])
+    me = bpy.data.meshes.new('cache')
+    me.from_pydata([(x, 0.135, z) for x, z in propre], [], [tuple(range(len(propre)))])
+    me.materials.append(m)
+    o = O._lier(bpy.data.objects.new('cache', me))
+    o.parent = R
+    o.visible_diffuse = o.visible_glossy = o.visible_shadow = o.visible_transmission = False
+    o.visible_volume_scatter = False
+
+
 def produire(cle, final=False, quoi=('fermee', 'ouvre'), sortie=None, refaire=False):
     from PIL import Image, ImageChops
     fab, titre = PORTES[cle]
@@ -1794,6 +1902,8 @@ def produire(cle, final=False, quoi=('fermee', 'ouvre'), sortie=None, refaire=Fa
     studio(R)
     bpy.context.view_layer.update()
     tri = O.triangles(R)
+    if R.get('cache', 1):
+        cache_arriere(R)
     dest = sortie or os.path.join(ICI, '..', 'portes', cle)
     tmp = os.path.join(TRAVAIL, cle + ('-final' if final else ''))
     os.makedirs(dest, exist_ok=True)
@@ -1813,8 +1923,8 @@ def produire(cle, final=False, quoi=('fermee', 'ouvre'), sortie=None, refaire=Fa
             eclairer(True)
             rendre(ab, L, H, 96 if final else 40)
         A, B = Image.open(a).convert('RGB'), Image.open(ab).convert('RGB')
-        A.save(f'{dest}/fermee.webp', quality=92, method=6)
-        ImageChops.subtract(B, A).save(f'{dest}/lueur.webp', quality=92, method=6)
+        ecrire(A, f'{dest}/fermee.webp', quality=92, method=6)
+        ecrire(ImageChops.subtract(B, A), f'{dest}/lueur.webp', quality=92, method=6)
     if 'ouvre' in quoi:
         mos = Image.new('RGB', (lo * col, ho * ((n_ouv + col - 1) // col)))
         for i in range(n_ouv):
@@ -1826,22 +1936,30 @@ def produire(cle, final=False, quoi=('fermee', 'ouvre'), sortie=None, refaire=Fa
                 eclairer(True, 1.0, e ** 2)
                 rendre(f, lo, ho, 48 if final else 16)
             mos.paste(Image.open(f).convert('RGB'), ((i % col) * lo, (i // col) * ho))
-        mos.save(f'{dest}/ouvre.webp', quality=88, method=6)
+        ecrire(mos, f'{dest}/ouvre.webp', quality=88, method=6)
         ouvrir(R, 0)
     p = seuil_ecran(R, L, H)
     w, c = R['largeur'], list(R['lumiere'])
-    monde = os.path.join(IMAGES, f'monde-{cle}.png')
+    monde = os.path.join(IMAGES, fichier_monde(cle))
     if os.path.exists(monde):
-        Image.open(monde).convert('RGB').resize((L, H)).save(f'{dest}/monde.webp', quality=82)
+        ecrire(Image.open(monde).convert('RGB').resize((L, H)), f'{dest}/monde.webp', quality=82)
     fiche = dict(monde=os.path.exists(monde), id=cle, titre=titre, couleur=[round(255 * v ** (1 / 2.2)) for v in c], triangles=tri,
                  images=n_ouv, colonnes=col, duree=0.9, l=L, h=H, lo=lo, ho=ho,
                  sol=p(0, 0.01), contour=[p(*q) for q in contour_de(R)])
     json.dump(fiche, open(f'{dest}/fiche.json', 'w'), ensure_ascii=False)
     base = os.path.dirname(os.path.normpath(dest))
     tout = [json.load(open(f'{base}/{d}/fiche.json')) for d in PORTES if os.path.exists(f'{base}/{d}/fiche.json')]
-    open(f'{base}/fiches.js', 'w').write('window.FICHES=' + json.dumps(tout, ensure_ascii=False) + ';\n')
+    ecrire_texte(f'{base}/fiches.js', 'window.FICHES=' + json.dumps(tout, ensure_ascii=False) + ';\n')
     print(cle, 'fait en', round(time.time() - t0), 's,', tri, 'triangles', flush=True)
 
+
+sys.modules.setdefault('portes', sys.modules[__name__])          # portes2 partage ce module-ci
+try:
+    from portes2 import PORTES2
+    PORTES.update(PORTES2)
+except ModuleNotFoundError as e:
+    if e.name != 'portes2':
+        raise
 
 if __name__ == '__main__':
     opt = dict((a[2:].split('=') + ['1'])[:2] for a in sys.argv[1:] if a.startswith('--'))

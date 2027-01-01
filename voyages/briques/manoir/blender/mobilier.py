@@ -242,9 +242,9 @@ def _lisse(a, b, x):
     return t * t * (3 - 2 * t)
 
 
-_CH_SOURCIL = [(0.06, 2.46), (0.28, 2.70), (0.62, 2.82), (1.02, 2.88), (1.36, 3.02), (1.62, 3.24)]
-_CH_DEHORS = [(1.58, 0.0), (1.52, 0.75), (1.47, 1.40), (1.62, 2.05), (1.72, 2.55), (1.60, 2.95), (1.15, 3.08), (0.55, 3.22), (0.0, 3.14)]
-_CH_OEIL = (0.57, 2.22)
+_CH_SOURCIL = [(0.06, 2.50), (0.28, 2.77), (0.64, 2.91), (1.04, 2.96), (1.38, 3.09), (1.66, 3.34)]
+_CH_DEHORS = [(1.58, 0.0), (1.52, 0.75), (1.47, 1.40), (1.63, 2.05), (1.74, 2.55), (1.66, 2.98), (1.30, 3.24), (0.66, 3.38), (0.0, 3.42)]
+_CH_OEIL = (0.61, 2.23)
 
 
 def _ch_demi(z):
@@ -267,12 +267,12 @@ def _ch_dist(pts, x, z):
 def _ch_D(x, z):
     ax = abs(x)
     d = 0.42 + 0.22 * math.exp(-((ax / 1.35) ** 2 + ((z - 2.40) / 0.80) ** 2) ** 2)
-    r = math.hypot((ax - _CH_OEIL[0]) / 0.56, (z - _CH_OEIL[1]) / 0.44)
+    r = math.hypot((ax - _CH_OEIL[0]) / 0.63, (z - _CH_OEIL[1]) / 0.49)
     d += -0.085 * math.exp(-(r / 0.80) ** 4) + 0.045 * math.exp(-((r - 1.05) / 0.16) ** 2)
     db = _ch_dist(_CH_SOURCIL, ax, z)
     d += 0.17 * math.exp(-(db / 0.13) ** 2) * (1 - 0.5 * _lisse(1.1, 1.7, ax))
     d += 0.07 * math.exp(-(ax / 0.12) ** 2) * _lisse(1.9, 2.4, z) * (1 - _lisse(2.7, 3.0, z))
-    bord = min(_ch_demi(z) - ax, 3.16 - z)
+    bord = min(_ch_demi(z) - ax, 3.42 - .10 * (ax / 1.3) ** 2 - z)
     d -= 0.17 * (1 - max(0.0, min(1.0, bord / 0.32))) ** 2
     return max(0.10, d)
 
@@ -319,9 +319,9 @@ def _ch_col(x, z, k=1.0):
 
 def _ch_plume(v, f, col, g, bx, bz, ang, long, larg, ep=0.035, lever=0.05, courbe=0.0, k=1.0, dd=0.0, fond=0.04, n=8):
     """Plume de pierre posée sur la façade : de la base (bx, bz) vers l'angle `ang` (plan XZ), nervure et barbes."""
-    prof = ((0, .50), (.12, .80), (.30, .99), (.48, 1.0), (.66, .88), (.80, .70), (.92, .44), (1.0, .07))
-    sec = ((-1, None, .74), (-.90, .50, .86), (-.52, .92, 1.08), (-.10, .45, .70), (0, 1.0, 1.22), (.10, .45, .70),
-           (.52, .92, 1.08), (.90, .50, .86), (1, None, .74))
+    prof = ((0, .55), (.20, .90), (.44, 1.0), (.66, .97), (.82, .84), (.93, .62), (1.0, .24))
+    sec = ((-1, None, .74), (-.86, .62, .90), (-.15, .58, .78), (0, 1.0, 1.20), (.15, .58, .78), (.86, .62, .90), (1, None, .74))
+    larg *= 1.14
     base = len(v)
     px, pz, a = bx, bz, ang
     u0 = 0.0
@@ -332,7 +332,7 @@ def _ch_plume(v, f, col, g, bx, bz, ang, long, larg, ep=0.035, lever=0.05, courb
         a += courbe * (u - u0)
         u0 = u
         lx, lz = -math.sin(a), math.cos(a)
-        w_ = w * larg / 2 * (1 + (.09 if i % 2 else -.07) * (0 < i < 7))
+        w_ = w * larg / 2 * (1 + (.08 if i % 2 else -.05) * (0 < i < 5))
         for s, h, c in sec:
             x, z = px + lx * s * w_, pz + lz * s * w_
             z_ = z
@@ -404,7 +404,7 @@ def _ch_peau(R, mat):
 def _ch_oeil(R, g, mat, ombre, s):
     """Œil clos : lourde paupière du haut bombée, fente sombre, paupière du bas, pli, cils."""
     cx, cz = s * _CH_OEIL[0], _CH_OEIL[1]
-    W, HT, HB = 0.43, 0.26, 0.25
+    W, HT, HB = 0.50, 0.31, 0.28
 
     def ligne(u):
         return cz - 0.015 - 0.125 * max(0.0, 1 - u * u) ** .8
@@ -416,7 +416,7 @@ def _ch_oeil(R, g, mat, ombre, s):
         return cz - HB * max(0.0, 1 - u * u) ** .55 - .02
 
     def bombe(u):
-        return 0.19 * max(0.0, 1 - u * u) ** .5
+        return 0.23 * max(0.0, 1 - u * u) ** .5
     nu, nv = 40, 16
 
     def nappe(f_z, f_d, k, nv_, nom):
@@ -528,12 +528,12 @@ def cheminee_chouette(graine=101, energie=60.0):
     ex, ez = _CH_OEIL
     for s in (-1, 1):
         # collerette des disques : deux couronnes rayonnantes
-        for rx, rz, long, larg, nb, lever, dd, dec in ((.47, .37, .30, .125, 30, .035, 0, 0), (.44, .33, .17, .085, 30, .040, .012, .5)):
+        for rx, rz, long, larg, nb, lever, dd, dec in ((.54, .42, .30, .14, 28, .040, 0, 0), (.50, .37, .17, .095, 28, .045, .012, .5)):
             for i in range(nb):
                 t = TAU * (i + dec) / nb
                 c, sn = math.cos(t), math.sin(t)
                 x, z = ex + c * rx, ez + sn * rz
-                if x < .12 or z > 2.52:
+                if x < .12 or z > 2.56:
                     continue
                 lg = long
                 while lg > .07 and z + sn * lg < _ch_arche(x + c * lg) + .10:
@@ -554,8 +554,8 @@ def cheminee_chouette(graine=101, energie=60.0):
                    lon0 + (lon1 - lon0) * u, larg, lever=lever, dd=.008 * (2 - rang) if rang < 2 else .03, ep=.045, k=ku,
                    courbe=-.30 if rang < 2 else .25)
         # aigrettes : grandes rémiges dressées au-delà de la tête
-        for x, z, ang, long, larg, lever, dd in ((1.00, 2.96, 52, .52, .16, .06, 0), (1.18, 2.94, 42, .62, .17, .07, .015),
-                                                  (1.34, 2.90, 31, .60, .17, .07, .03), (1.44, 2.82, 18, .52, .16, .06, .02),
+        for x, z, ang, long, larg, lever, dd in ((1.00, 3.06, 52, .52, .16, .06, 0), (1.18, 3.04, 42, .62, .17, .07, .015),
+                                                  (1.36, 2.99, 31, .60, .17, .07, .03), (1.47, 2.88, 18, .52, .16, .06, .02),
                                                   (1.47, 2.68, 6, .40, .14, .05, .01)):
             pl(s, x, z, ang, long, larg, lever=lever, dd=dd, ep=.05, courbe=.35, fond=.10, k=1.04)
         # joues et épaules : rangs qui descendent, du plus bas au plus haut
@@ -564,7 +564,7 @@ def cheminee_chouette(graine=101, energie=60.0):
             bord = _ch_demi(z) - .10
             x = bord - (.04 if rang % 2 else .0)
             while x > .62:
-                if math.hypot((x - ex) / .56, (z - .06 - ez) / .45) > 1.08 and z - .22 > _ch_arche(x) + .06:
+                if math.hypot((x - ex) / .63, (z - .07 - ez) / .50) > 1.08 and z - .22 > _ch_arche(x) + .06:
                     pl(s, x, z, -70 - 14 * max(0, 1.5 - x), .25 + .012 * rang, .13, lever=.045, ep=.032, courbe=-.25)
                 x -= .135
         # ailes repliées sur les piédroits : longues rémiges jusqu'au socle
@@ -574,7 +574,7 @@ def cheminee_chouette(graine=101, energie=60.0):
         for i in range(4):
             pl(s, 1.42 - i * .14, 1.33 + .02 * i, -84, .30, .15, lever=.05, dd=.028, ep=.03)
         # sommet du crâne
-        for rang, (z, n_, x1) in enumerate(((3.00, 7, .98), (2.90, 6, .70), (2.76, 4, .40), (2.62, 3, .22))):
+        for rang, (z, n_, x1) in enumerate(((3.20, 8, 1.06), (3.08, 6, .76), (2.92, 4, .44), (2.72, 3, .24))):
             for i in range(n_):
                 x = .04 + (x1 - .04) * (i + .5 * (rang % 2)) / n_
                 if _ch_dist(_CH_SOURCIL, x, z) < .10 and rang > 0:
@@ -600,13 +600,13 @@ def cheminee_chouette(graine=101, energie=60.0):
         return o
     y0 = _ch_D(0, 2.3)
     corne(bec_or, [(0, -y0 + .04, 2.47), (0, -y0 - .14, 2.38), (0, -y0 - .27, 2.17), (0, -y0 - .27, 1.94), (0, -y0 - .20, 1.76), (0, -y0 - .12, 1.69)],
-          [.075, .125, .112, .066, .030, .004], .82)
+          [.095, .160, .140, .082, .036, .004], .82)
     corne(M.uni('bec_dessous', (.24, .13, .04), .45, .7, .4, 20),
-          [(0, -y0 + .02, 2.20), (0, -y0 - .11, 2.08), (0, -y0 - .17, 1.93), (0, -y0 - .14, 1.84)], [.07, .075, .04, .008], .8, 16)
+          [(0, -y0 + .02, 2.20), (0, -y0 - .11, 2.08), (0, -y0 - .17, 1.93), (0, -y0 - .14, 1.84)], [.085, .092, .05, .008], .8, 16)
     for s in (-1, 1):       # narines et arête
         corne(bec_or, [(s * .02, -y0 - .05, 2.47), (s * .085, -y0 - .17, 2.36), (s * .11, -y0 - .17, 2.23)], [.018, .030, .012], 1, 14)
     # ---- rinceaux dorés passés sur les ailes
-    orp = M.uni('or_passe', (.52, .33, .115), .48, .65, .6, 14)
+    orp = M.uni('or_passe', (.40, .27, .135), .55, .35, .8, 14)
     for s in (-1, 1):
         tige = [(1.02, .50), (1.20, .70), (1.17, .95), (1.06, 1.12), (1.12, 1.36), (1.28, 1.52), (1.42, 1.72)]
         for pts, r, n_ in ((tige, [.012, .026, .018, .008], 34),
@@ -614,36 +614,36 @@ def cheminee_chouette(graine=101, energie=60.0):
                            (_ch_volute(1.24, 1.12, .17, math.radians(185), 1.5, -1), [.022, .014, .006], 38),
                            (_ch_volute(1.05, 1.47, .11, math.radians(-10), 1.4, 1), [.016, .010, .005], 30),
                            (_ch_volute(1.33, 1.86, .13, math.radians(-95), 1.35, 1), [.016, .012, .005], 30)):
-            ctrl = [V((s * x, -(_ch_D(s * x, z) + .078), z)) for x, z in pts]
-            O._tube(R, orp, ctrl, r, n_, 8, 'rinceau', aplati=.8)
+            ctrl = [V((s * x, -(_ch_D(s * x, z) + .068), z)) for x, z in pts]
+            O._tube(R, orp, ctrl, [q * .82 for q in r], n_, 6, 'rinceau', aplati=.8)
         v, f, col = [], [], []
         for x, z, ang, long in ((1.19, .72, 55, .17), (1.17, .95, 150, .15), (1.08, 1.12, 40, .19), (1.12, 1.36, 130, .14),
                                 (1.28, 1.52, 30, .18), (1.12, .58, -20, .16), (1.34, 1.64, 150, .13)):
             a = math.radians(ang if s > 0 else 180 - ang)
             _ch_plume(v, f, col, g, s * x, z, a, long, .065, .018, .02, 1.6 * s, 1.0, .062, fond=-.03)
         O._maille('feuilles', v, f, orp, R, angle=60)
-    # ---- le dessus : corniche de pierre, petit cabinet de bois et sa pendule
-    for z, l, p, h in ((3.20, 2.05, .40, .10), (3.28, 2.25, .48, .07)):
+    # ---- le dessus : tablette de pierre, petit cabinet de bois et sa pendule
+    for z, l, p, h in ((3.40, 1.45, .40, .08), (3.47, 1.80, .46, .06)):
         o = O._boite(R, pr, (l, p, h), (0, -p / 2, z), .028)
         a = o.data.color_attributes.new('col', 'FLOAT_COLOR', 'POINT')
         a.data.foreach_set('color', [c for _ in o.data.vertices for c in (.9, .86, .84, 1.0)])
     noyer = M.bois('noyer', 'x')
-    O._boite(R, noyer, (.78, .24, .44), (0, -.17, 3.535), .012)
+    O._boite(R, noyer, (.78, .24, .44), (0, -.17, 3.725), .012)
     for s in (-1, 1):
-        for z in (3.43, 3.62):
+        for z in (3.62, 3.81):
             _tiroir(R, s * .26, -.29, z, .20, .15, 'acajou')
-        _balustre(R, noyer, (s * .41, -.30, 3.31), .45, .036)
-        x = s * .82
-        _balustre(R, laiton, (x, -.28, 3.31), .22, .045)
-        O._cierge(R, (x, -.28, 3.535), .030, .14 + .05 * (s > 0), g, 1.6)
-    ch = [(-.20, 3.33)] + _arc(0, 3.56, .20, .19, PI, 0, 16) + [(.20, 3.33)]
+        _balustre(R, noyer, (s * .41, -.30, 3.50), .45, .036)
+        x = s * .74
+        _balustre(R, laiton, (x, -.28, 3.50), .22, .045)
+        O._cierge(R, (x, -.28, 3.725), .030, .14 + .05 * (s > 0), g, 1.6)
+    ch = [(-.20, 3.52)] + _arc(0, 3.75, .20, .19, PI, 0, 16) + [(.20, 3.52)]
     _prisme(R, M.bois('acajou', 'z'), ch, -.34, -.24, .012)
     _profil(R, laiton, ch, _section(.035, .03), pos=(0, -.34, 0))
-    O._tour(R, _faience(), [(.002, 0), (.125, .002), (.13, .014), (.002, .016)], 28, (0, -.345, 3.54), rot=(PI / 2, 0, 0), nom='cadran')
-    O._anneau(R, laiton, .135, .022, .02, (0, -.362, 3.54), (PI / 2, 0, 0), 32)
+    O._tour(R, _faience(), [(.002, 0), (.125, .002), (.13, .014), (.002, .016)], 28, (0, -.345, 3.73), rot=(PI / 2, 0, 0), nom='cadran')
+    O._anneau(R, laiton, .135, .022, .02, (0, -.362, 3.73), (PI / 2, 0, 0), 32)
     for a, l in ((2.4, .065), (.7, .095)):
-        O._tube(R, fer, [(0, -.366, 3.54), (math.cos(a) * l, -.366, 3.54 + math.sin(a) * l)], .007, 2, 6)
-    O._tube(R, laiton, [(0, -.29, 3.75), (0, -.29, 3.80), (.02, -.29, 3.86)], [.03, .018, .004], 8, 8)
+        O._tube(R, fer, [(0, -.366, 3.73), (math.cos(a) * l, -.366, 3.73 + math.sin(a) * l)], .007, 2, 6)
+    O._tube(R, laiton, [(0, -.29, 3.94), (0, -.29, 3.99), (.02, -.29, 4.05)], [.03, .018, .004], 8, 8)
     # ---- sole de dalles, chenets, grille, bûches, braises
     x = -1.68
     for i, l in enumerate((.46, .55, .40, .62, .48, .40, .45)):
@@ -688,20 +688,20 @@ def cheminee_chouette(graine=101, energie=60.0):
             a = g.uniform(-2.4, -.8)
             n0 = V((0, math.cos(a), math.sin(a)))
             O._tube(R, feu_c, [pts[u] + n0 * r * 1.02, pts[u + 1] + n0 * r * 1.06 + V((0, 0, g.uniform(-.02, .02)))], [.002, .008, .002], 5, 5)
-    braises = [_feu('braise_vive', 11.0, (1.0, .36, .04)), _feu('braise', 4.0, (1.0, .16, .01)), _feu('braise_rouge', 1.2, (.8, .06, .0)), suie]
-    for i in range(190):
+    braises = [_feu('braise_vive', 6.0, (1.0, .30, .03)), _feu('braise', 2.5, (1.0, .12, .01)), _feu('braise_rouge', 1.2, (.8, .06, .0)), suie]
+    for i in range(110):
         x = g.gauss(0, .30)
         y = g.uniform(-.66, -.10)
         if abs(x) > .68:
             continue
         chaud = math.exp(-(x / .38) ** 2)
         m_ = braises[min(3, int(abs(g.gauss(0, 1.5 - chaud))))]
-        O._sphere(R, m_, g.uniform(.016, .040), (x, y, .165 + .05 * chaud * g.random()), 7, 4, (1, 1, g.uniform(.5, .8)))
+        O._sphere(R, m_, g.uniform(.022, .048), (x, y, .165 + .05 * chaud * g.random()), 6, 3, (1, 1, g.uniform(.5, .8)))
     for i in range(9):
         x = (i - 4) * .115 + g.uniform(-.03, .03)
         grand = 1.0 - abs(i - 4) / 6
         O._vide(R, 'flamme', (x, -.38 + g.uniform(-.09, .09), .38 + .18 * grand + g.uniform(-.03, .05)),
-                .62 * grand * g.uniform(.8, 1.15), 'bougies')
+                .92 * grand * g.uniform(.8, 1.15), 'bougies')
     for x in (-.35, .35):
         O._lampe_point(R, (x, -.52, .80), energie * .55, (1.0, 0.42, 0.11), 'bougies', .20)
     O._lampe_point(R, (0, -.20, .55), energie * .25, (1.0, 0.30, 0.05), 'bougies', .10)
@@ -746,80 +746,172 @@ def cheminee_chouette(graine=101, energie=60.0):
 
 # ---------------------------------------------------------------- sièges
 
-def canape(graine=102, couleur=(0.30, 0.055, 0.018), longueur=2.5, courbe=0.55):
-    """Canapé courbe à dossier festonné (velours roux), ouverture vers -Y."""
+def _velours_rase(nom, c, clair=2.6):
+    """Velours qui accroche la lumière : sombre de face, vif en rasance, marbrures du poil couché."""
+    nom = 'o_velours_rase_' + nom
+    m = bpy.data.materials.get(nom)
+    if m:
+        return m
+    m, nt, b = M._nouvelle(nom)
+    vec = M._coord(nt)
+    f = M._bruit(nt, vec, 5.0, 6, 0.68, 0.8)
+    col = M._rampe(nt, f, ((0.34, tuple(x * .55 for x in c)), (0.50, c), (0.68, tuple(min(1, x * 1.55) for x in c))))
+    lw = M._n(nt, 'ShaderNodeLayerWeight')
+    lw.inputs['Blend'].default_value = 0.35
+    p = M._n(nt, 'ShaderNodeMath', operation='POWER')
+    p.inputs[1].default_value = 2.2
+    nt.links.new(lw.outputs['Facing'], p.inputs[0])
+    k = M._n(nt, 'ShaderNodeMapRange')
+    k.inputs['To Min'].default_value = 0.72
+    k.inputs['To Max'].default_value = clair
+    nt.links.new(p.outputs[0], k.inputs['Value'])
+    mul = M._n(nt, 'ShaderNodeVectorMath', operation='SCALE')
+    nt.links.new(col, mul.inputs[0])
+    nt.links.new(k.outputs['Result'], mul.inputs['Scale'])
+    nt.links.new(mul.outputs[0], b.inputs['Base Color'])
+    M._set(b, Roughness=0.72, Sheen_Weight=1.0, Sheen_Roughness=0.28, Specular_IOR_Level=0.15,
+           Sheen_Tint=(min(1, c[0] * 2.5 + .10), min(1, c[1] * 2.5 + .08), min(1, c[2] * 2.5 + .06), 1))
+    M._relief(nt, b, M._bruit(nt, vec, 260, 2), 0.35, 0.002)
+    return m
+
+
+def canape(graine=102, couleur=(0.27, 0.045, 0.014), longueur=2.5, courbe=0.55):
+    """Canapé en coquille (velours roux à grosses côtes), assise courbe à coussins gonflés, ouverture vers -Y."""
     g = random.Random(graine)
     R = O._racine('canape')
-    vel, bois = _tissu('roux%d' % int(couleur[0] * 100), couleur), M.bois('noyer', 'z')
-    L = longueur
+    vel = _velours_rase('roux%d' % int(couleur[0] * 100), couleur)
+    bois = M.bois('noyer', 'z')
+    or_ = M.metal('vieilor')
+    k = longueur / 2.5
 
-    def arc(u, prof):        # u : -1..1 le long ; prof : vers l'arrière
-        a = u * courbe
-        r = L / 2 / math.sin(courbe)
-        return V(((r - prof) * math.sin(a), -(1 - math.cos(a)) * r + prof * math.cos(a), 0))
+    def spline(pts, n):
+        return O._catmull([V((x * k, y, z)) for x, y, z in pts], n)
+    # le chemin du dossier (en plan) et sa hauteur : de l'accoudoir gauche à l'accoudoir droit
+    n = 240
+    plan = [(-1.14, -.44, 0), (-1.27, -.18, 0), (-1.24, .14, 0), (-.94, .34, 0), (-.46, .38, 0), (0, .35, 0), (.46, .38, 0),
+            (.94, .34, 0), (1.24, .14, 0), (1.27, -.18, 0), (1.14, -.44, 0)]
+    ch = spline(plan, n)
+    hauts = [(0, .66), (.08, .69), (.17, .74), (.26, .94), (.34, 1.08), (.42, 1.04), (.50, .93), (.58, 1.04), (.66, 1.08),
+             (.74, .94), (.83, .74), (.92, .69), (1, .66)]
+    d = [0.0]
+    for a, b_ in zip(ch, ch[1:]):
+        d.append(d[-1] + (b_ - a).length)
+    L = d[-1]
 
-    def boudin(z, prof, ry, rz, mat, bosse=0.0, nb=0):
+    def en(s):
+        i = 0
+        t = s * L
+        while i < n - 2 and d[i + 1] < t:
+            i += 1
+        p = ch[i].lerp(ch[i + 1], (t - d[i]) / (d[i + 1] - d[i] + 1e-9))
+        tg = (ch[min(i + 2, n - 1)] - ch[max(i - 1, 0)]).normalized()
+        return p, V((tg.y, -tg.x, 0))          # point, normale vers l'intérieur du canapé
+    nc = 23   # côtes
+
+    def cote(s):
+        return abs(math.sin(PI * s * nc)) ** .45
+
+    def dossier(u, v):
+        s = u
+        p, nor = en(s)
+        h = O._interp(hauts, s)
+        bout = max(0.0, min(1.0, min(s, 1 - s) * 40)) ** .5
+        gonfle = .45 + .55 * cote(s)
+        # section fermée (n vers l'intérieur, z) : face intérieure capitonnée, gros boudin roulé en haut, dos lisse
+        sec = [(.085, .36), (.105, .50), (.115, .40 * h + .30), (.095, h - .17), (.075, h - .10), (.085, h - .045), (.045, h),
+               (-.035, h + .012), (-.115, h - .03), (-.14, h - .10), (-.11, h - .17), (-.085, h - .22), (-.09, .36), (0, .33), (.085, .36)]
+        t = v * (len(sec) - 1)
+        i = min(int(t), len(sec) - 2)
+        f = t - i
+        a, b_, c, e = sec[i - 1 if i else len(sec) - 2], sec[i], sec[i + 1], sec[i + 2 if i + 2 < len(sec) else 1]
+        cr = lambda q: .5 * (2 * b_[q] + (-a[q] + c[q]) * f + (2 * a[q] - 5 * b_[q] + 4 * c[q] - e[q]) * f * f + (-a[q] + 3 * b_[q] - 3 * c[q] + e[q]) * f ** 3)
+        nn, z = cr(0), cr(1)
+        if 0 < t < 7.5:                      # les côtes ne marquent que l'intérieur et le dessus
+            force = min(1.0, t, (7.5 - t) / 1.5)
+            nn = nn * (1 - force) + (nn * gonfle + .030 * (cote(s) - .6)) * force
+            if t > 3:
+                z += .022 * (cote(s) - .7) * force
+        nn *= bout
+        q = p + nor * nn
+        return V((q.x, q.y, .36 + (z - .36) * (.55 + .45 * bout)))
+    _grille(R, vel, dossier, 190, 42, 'dossier', 80)
+    for s in (0.0, 1.0):       # les bouts roulés des accoudoirs : rosace de velours et bouton
+        p, nor = en(s * .996 + .002)
+        tg = V((-nor.y, nor.x, 0)) * (1 if s else -1)
+        c = V((p.x, p.y, .58))
+        O._sphere(R, vel, .095, c, 24, 12, (1, .45, 1.05))
+        av = V((0, -1, 0))
+        for i in range(12):
+            a = TAU * i / 12
+            r_ = V((math.cos(a), 0, math.sin(a)))
+            O._tube(R, vel, [c + av * .048 + r_ * .012, c + av * .052 + r_ * .05, c + av * .03 + r_ * .088], [.007, .014, .006], 7, 6, 'plis')
+        O._sphere(R, or_, .024, c + av * .055, 12, 8, (1, .6, 1))
+        O._tube(R, bois, [c + V((0, -.02, -.11)), c + V((0, -.035, -.22)), V((c.x, c.y - .02, .24))], [.05, .035, .055], 10, 10, 'console')
+
+    # ---- l'assise : socle rond en façade, puis trois coussins gonflés
+    devant = spline([(-1.17, -.42, 0), (-.80, -.47, 0), (-.40, -.49, 0), (0, -.53, 0), (.40, -.49, 0), (.80, -.47, 0), (1.17, -.42, 0)], 121)
+    fond = spline([(-1.17, -.10, 0), (-.90, .24, 0), (-.46, .30, 0), (0, .27, 0), (.46, .30, 0), (.90, .24, 0), (1.17, -.10, 0)], 121)
+
+    def pt(u, w):
+        t = u * 120
+        i = min(int(t), 119)
+        a = devant[i].lerp(devant[i + 1], t - i)
+        b_ = fond[i].lerp(fond[i + 1], t - i)
+        return a.lerp(b_, w)
+
+    def pave(u0, u1, z0, z1, gonfle, mat, nom, nu=40, nv=24, avant=0.0, passepoil=True):
         def f(u, v):
-            t = u * 2 - 1
-            bout = max(0.0, 1 - abs(t) ** 14) ** .4
-            k = 1 + bosse * (abs(math.sin((t + 1) * PI * nb / 2)) ** .35 - .6) if nb else 1
             a = v * TAU
-            p = arc(t, prof + math.cos(a) * ry * bout * k)
-            p.z = z + math.sin(a) * rz * bout * k
+            c, s = math.cos(a), math.sin(a)
+            cw, sz = math.copysign(abs(c) ** .42, c), math.copysign(abs(s) ** .55, s)
+            uu = u * 2 - 1
+            bout = max(0.0, 1 - abs(uu) ** 10) ** .35
+            w = .5 - .5 * cw * (.72 + .28 * bout)
+            p = pt(u0 + (u1 - u0) * u, w)
+            p.y -= avant * (1 - w)
+            mil = (z0 + z1) / 2
+            dh = (z1 - z0) / 2
+            bombe = gonfle * (1 - uu * uu) ** .6 * max(0.0, s) * (1 - c * c) ** .5
+            p.z = mil + sz * dh * (.35 + .65 * bout) + bombe + noise.noise(V((p.x * 7, p.y * 7, s))) * .006
             return p
-        _grille(R, mat, f, 72, 20, 'boudin')
-    boudin(.26, 0, .36, .11, vel)
-    boudin(.43, -.06, .31, .10, vel, .06, 3)
-
-    def dos(u, v):
-        t = u * 2 - 1
-        feston = .13 * abs(math.sin((t + 1) * PI * 2.5 / 2 + .0)) ** .6
-        haut = .52 + feston + .10 * (1 - t * t) - .30 * max(0, abs(t) - .82) / .18
-        a = v * TAU
-        c, s = math.cos(a), math.sin(a)
-        z = .34 + haut / 2 + s * haut / 2
-        prof = .27 + c * .115 * (max(0.0, 1 - abs(t) ** 16) ** .4) + .13 * (z - .34)
-        if c < 0:      # piqûres
-            prof += .045 * math.exp(-((math.sin(t * PI * 6.5) ** 2 + math.sin((z - .5) * PI * 5.0) ** 2) / .16))
-        p = arc(t, prof)
-        p.z = z
-        return p
-    _grille(R, vel, dos, 110, 36, 'dossier', 75)
-    for s in (-1, 1):
-        pts = []
-        for prof, z in ((-.34, .52), (-.10, .56), (.18, .60), (.36, .64)):
-            p = arc(s * .985, prof)
-            p.z = z
-            pts.append(p)
-        O._tube(R, vel, pts, [.115, .11, .10, .06], 16, 18, 'accoudoir')
-        c = arc(s * .985, -.35)
-        O._sphere(R, vel, .112, (c.x, c.y, .52), 20, 10, (1, .35, 1))
-        O._sphere(R, M.metal('vieilor'), .026, (c.x, c.y - .045, .52), 12, 8, (1, .6, 1))
-    base = [arc(-1 + i / 20, -.365) + V((0, 0, .17)) for i in range(41)]
-    O._tube(R, bois, base, .055, 60, 12, 'ceinture', aplati=1.4)
-    _clous(R, [p + V((0, -.012, .045)) for p in base], .011, .036)
-    for u in (-.93, -.33, .33, .93):
-        for prof in (-.36, .24):
-            p = arc(u, prof)
-            _pied_galbe(R, bois, p.x, p.y, .19, .052, 0, -1 if prof < 0 else 1)
-            O._sphere(R, M.metal('vieilor'), .030, (p.x, p.y - .06 if prof < 0 else p.y, .165), 10, 8)
-    for i in range(-6, 7):
-        for k, z in enumerate((.66, .76, .86)):
-            t = (i + .5 * (k % 2)) / 6.5
-            haut = .52 + .13 * abs(math.sin((t + 1) * PI * 1.25)) ** .6 + .10 * (1 - t * t) - .30 * max(0, abs(t) - .82) / .18
-            if z > .34 + haut - .10 or abs(t) > .9:
-                continue
-            c = math.sqrt(max(0, 1 - ((z - .34 - haut / 2) / (haut / 2)) ** 2))
-            p = arc(t, .27 - c * .115 + .13 * (z - .34) + .004)
-            O._sphere(R, vel, .019, (p.x, p.y, z), 8, 6, (1, .6, 1))
-    for u, c, rz in ((-.62, (0.02, 0.08, 0.07), .35), (.58, (0.42, 0.22, 0.04), -.3)):
-        p = arc(u, .04)
+        _grille(R, mat, f, nu, nv, nom, 80)
+        if passepoil:
+            for v in (.125, .875, .375) if nom == 'coussin' else (.375,):
+                pts = [f(.015 + .97 * i / 40, v) for i in range(41)]
+                vv, ff = [], []
+                O._tube_data(vv, ff, pts, .0085, 6, True)
+                O._maille('passepoil', vv, ff, vel, R, angle=70)
+    pave(0, 1, .20, .35, 0, vel, 'socle', 90, 24, .015)
+    for u0, u1 in ((.015, .335), (.338, .662), (.665, .985)):
+        pave(u0, u1, .335, .505, .055, vel, 'coussin', 38, 28)
+    # ---- ceinture de bois, clous, pieds tournés
+    base = [V((p.x, p.y - .005, .185)) for p in devant[::3]]
+    O._tube(R, bois, base, .040, 60, 12, 'ceinture', aplati=1.3)
+    _clous(R, [p + V((0, -.042, .052)) for p in base], .0105, .034)
+    for i in range(1, 40, 2):
+        a = base[i]
+        O._sphere(R, bois, .021, (a.x, a.y - .018, .15), 10, 6, (1.5, 1, .8))
+    for u, w in ((.04, .04), (.35, .02), (.65, .02), (.96, .04), (.08, .95), (.50, .98), (.92, .95)):
+        p = pt(u, w)
+        O._tour(R, bois, [(.020, 0), (.034, .014), (.022, .030), (.030, .045), (.048, .085), (.052, .115), (.030, .135), (.046, .155), (.050, .175)], 18, (p.x, p.y, 0), nom='pied')
+        O._anneau(R, or_, .030, .012, .010, (p.x, p.y, .034), seg=18)
+    # ---- coussins jetés : étoile brodée et brocart
+    brod = _image_ou(_image_defaut(None, 'brocart.png'), _velours_rase('ocre', (.42, .22, .04)))
+    for x, y, rz, penche, mat, ech in ((-.66, .02, .42, .30, _velours_rase('canard', (.012, .085, .075)), 1.0),
+                                       (.60, .05, -.35, .36, _velours_rase('ocre', (.42, .22, .030)), 1.05)):
         co = O._racine('coussin_pose')
         O._attacher(co, R)
-        O._coussin(co, _tissu('coussin%d' % int(c[1] * 100), c), 0, 0, 0, .44, .42, .15, g, 14, .55,
-                   M.metal('vieilor'))
-        co.location = (p.x, p.y - .02, .70)
-        co.rotation_euler = (PI / 2 - .25, g.uniform(-.25, .25), rz * .6)
+        O._coussin(co, mat, 0, 0, 0, .40 * ech, .38 * ech, .15, g, 15, .65, or_)
+        co.location = (x * k, y, .70)
+        co.rotation_euler = (PI / 2 - penche, g.uniform(-.2, .2), rz)
+        et = []
+        for i in range(16):
+            a = TAU * i / 16 + PI / 2
+            r_ = .115 if i % 4 == 0 else (.070 if i % 2 == 0 else .030)
+            et.append((math.cos(a) * r_, math.sin(a) * r_))
+        v = [(px, py, .15 * .5 * (1 + .65 * (1 - (px / .2) ** 2) * (1 - (py / .19) ** 2)) + .006) for px, py in et] + [(0, 0, .15 * .5 * 1.65 + .016)]
+        O._maille('etoile', v, [(i, (i + 1) % 16, 16) for i in range(16)], or_, co, lisse=False)
+    O._guingois(R, g, .25, 1.2)
     return R
 
 
@@ -1262,34 +1354,126 @@ def rayonnage_courbe(graine=111, rayon=3.0, angle=60.0, hauteur=2.6, remplissage
     teintes = [(.22, .018, .012), (.018, .085, .062), (.025, .040, .13), (.20, .085, .018), (.095, .015, .055), (.28, .17, .05), (.05, .028, .016)]
     dore = (.62, .40, .09)
 
-    def livre(a, z, ep, h, p, c, pen):
-        rr = rayon - prof + .03 + g.uniform(0, .03)
-        bandes = ((0, c), (.12, c), (.125, dore), (.16, dore), (.165, c), (.74, c), (.745, dore), (.80, dore), (.805, c), (1, c))
+    teintes += [(.52, .40, .22), (.32, .012, .03), (.012, .13, .16), (.15, .19, .035), (.36, .13, .012), (.018, .012, .012)]
+
+    def livre(a, z, ep, h, p, c, pen, couche=False):
+        rr = rayon - prof + .025 + g.uniform(0, .05)
+        k0 = .06 + g.random() * .10
+        motif = g.randrange(4)
+        etiq = tuple(x * .35 for x in c) if g.random() < .5 else (.45, .30, .13)
+        bandes = [(0, c), (k0, c), (k0 + .008, dore), (k0 + .040, dore), (k0 + .048, c)]
+        if motif < 2:
+            bandes += [(.56, c), (.565, etiq), (.74, etiq), (.745, c)]
+        if motif != 1:
+            bandes += [(.86 - k0 / 2, c), (.866 - k0 / 2, dore), (.89 - k0 / 2, dore), (.896 - k0 / 2, c)]
+        bandes += [(1, c)]
         k = len(v)
+        bombe = g.uniform(.006, .016)
         for u, cc in bandes:
-            zz = z + u * h
-            for da, r in ((-ep / 2, rr + p), (-ep / 2, rr + .012), (-ep * .28, rr), (ep * .28, rr), (ep / 2, rr + .012), (ep / 2, rr + p)):
-                v.append(P(a + (da + pen * u * h) / rayon, r, zz))
+            for da, r in ((-ep / 2, rr + p), (-ep / 2, rr + bombe), (-ep * .30, rr), (ep * .30, rr), (ep / 2, rr + bombe), (ep / 2, rr + p)):
+                if couche:       # à plat : l'épaisseur est en hauteur, le dos se lit de gauche à droite
+                    v.append(P(a + (u - .5) * h / rayon, r, z + da + ep / 2))
+                else:
+                    zz = z + u * h
+                    v.append(P(a + (da + pen * u * h) / rayon, r, zz))
                 col.append(cc)
         for i in range(len(bandes) - 1):
             for j in range(6):
                 x, y = k + i * 6 + j, k + i * 6 + (j + 1) % 6
-                f.append((x, y, y + 6, x + 6))
+                q = (x, y, y + 6, x + 6)
+                f.append(q[::-1] if couche else q)
         f.append(tuple(k + (len(bandes) - 1) * 6 + j for j in range(6)))
+        f.append(tuple(k + j for j in range(5, -1, -1)))
+
+    laiton, vieux = M.metal('laiton'), M.metal('vieilor')
+
+    def bibelot(sorte, a, z):
+        c = P(a, rayon - prof / 2 - .03, z)
+        e = O._racine('bibelot_pose')
+        O._attacher(e, R)
+        e.location = c
+        e.rotation_euler = (0, 0, -a)
+        if sorte == 0:       # sablier
+            for zz in (0, .19):
+                O._tour(e, vieux, [(.001, 0), (.058, 0), (.062, .012), (.001, .02)], 16, (0, 0, zz))
+            for i in range(3):
+                q = TAU * i / 3 + .3
+                O._tube(e, vieux, [(math.cos(q) * .048, math.sin(q) * .048, .015), (math.cos(q) * .048, math.sin(q) * .048, .195)], .005, 2, 6)
+            O._tour(e, M.verre(), [(.004, .02), (.038, .04), (.034, .07), (.006, .105), (.034, .14), (.038, .17), (.004, .19)], 16, fond=False).visible_shadow = False
+            O._tour(e, M.uni('sable', (.90, .55, .14), .7, .2, 1.0, 200), [(.001, .022), (.033, .038), (.001, .075)], 16)
+        elif sorte == 1:     # vase à col étroit et trois tiges sèches
+            ton = ((.015, .10, .13), (.25, .02, .015), (.35, .22, .06))[g.randrange(3)]
+            O._tour(e, M.uni('email%d' % int(ton[0] * 100), ton, .12, 0, .1, 8, Coat_Weight=.7), [(.03, 0), (.062, .04), (.068, .09), (.045, .15), (.02, .18), (.018, .21), (.03, .225), (.022, .225)], 24, module=lambda t, i: 1 + .04 * abs(math.sin(t * 5)))
+            for i in range(4):
+                q = g.uniform(-1, 1)
+                tip = V((q * .07, g.uniform(-.03, .02), g.uniform(.31, .37)))
+                O._tube(e, M.uni('tige', (.20, .13, .04), .8), [(0, 0, .2), (q * .02, 0, .27), tuple(tip)], .0028, 6, 4)
+                for j in range(6):
+                    O._sphere(e, M.uni('graine', (.55, .33, .10), .7), .007, tuple(tip + V((g.uniform(-.015, .015), g.uniform(-.015, .015), g.uniform(-.03, .012)))), 5, 3)
+        elif sorte == 2:     # globe sur son pied
+            O._tour(e, vieux, [(.001, 0), (.055, 0), (.050, .014), (.012, .025), (.012, .06)], 16)
+            O._sphere(e, M.uni('globe_p', (.07, .20, .20), .25, 0, 1.0, 14, Coat_Weight=.6), .078, (0, 0, .135), 20, 12)
+            O._anneau(e, laiton, .090, .010, .007, (0, 0, .135), (PI / 2, .4, 0), 32)
+        elif sorte == 3:     # cristaux lumineux
+            lum = M.emissif('cristal_bib', (.12, .75, .85), 1.4, base=(.10, .40, .45), rugo=.08)
+            O._sphere(e, _pierre(), .07, (0, 0, .012), 12, 6, (1.3, 1, .45))
+            for i in range(6):
+                h_ = g.uniform(.07, .17) if i else .19
+                r_ = h_ * .14
+                O._tour(e, lum, [(r_ * .8, 0), (r_, h_ * .8), (.001, h_)], 6, (g.uniform(-.05, .05) if i else 0, g.uniform(-.03, .03), .02), rot=(g.uniform(-.4, .4), g.uniform(-.5, .5), 0))
+        elif sorte == 4:     # bougie
+            O._tour(e, vieux, [(.001, 0), (.055, 0), (.058, .01), (.02, .02), (.016, .05), (.034, .062), (.001, .066)], 16)
+            O._cierge(e, (0, 0, .064), .020, .09, g, .5)
+        else:                # coquillage enroulé
+            mat = M.uni('nacre', (.72, .52, .36), .2, 0, .4, 40, Coat_Weight=.8)
+            pts = []
+            for i in range(60):
+                t = i / 59 * TAU * 2.4
+                r_ = .008 * math.exp(t * .15)
+                pts.append((r_ * math.cos(t) * 1.6, 0, .085 + r_ * math.sin(t) * 1.6))
+            O._tube(e, mat, pts, [.004, .012, .022, .034, .046], 60, 10, 'coquille')
+    nb_baies = len(montants) - 1
+    k_obj = g.randrange(6)
     for j in range(ny):
         z = .10 + j * hz + .002
-        for a0, a1 in zip(montants, montants[1:]):
+        for bi, (a0, a1) in enumerate(zip(montants, montants[1:])):
             s, fin = a0 * rayon + .055, a1 * rayon - .055
+            place = None
+            if 0 < j and (j * 2 + bi) % 3 != 1:
+                place = g.uniform(s + .10, fin - .14)
+            pile = g.uniform(s + .15, fin - .20) if (j * 2 + bi) % 4 == 0 else None
             while s < fin - .02:
-                ep = g.uniform(.026, .062)
-                if g.random() > remplissage:
-                    s += ep * 2.5
+                if place is not None and s > place - .10:
+                    bibelot(k_obj % 6, (s + .11) / rayon, z)
+                    k_obj += 1
+                    s += .23
+                    place = None
                     continue
-                h = g.uniform(.58, .86) * (hz - .05)
-                pen = .22 if g.random() < .07 else g.uniform(-.015, .015)
+                if pile is not None and s > pile - .08:
+                    zz = z
+                    for i in range(g.randrange(3, 6)):
+                        ep = g.uniform(.030, .052)
+                        c = teintes[g.randrange(len(teintes))]
+                        livre((s + .12 + g.uniform(-.015, .015)) / rayon, zz, ep, g.uniform(.17, .23), g.uniform(.15, .2), c, 0, True)
+                        zz += ep + .001
+                    s += .25
+                    pile = None
+                    continue
+                ep = g.uniform(.022, .070)
+                if g.random() > remplissage:
+                    s += ep * 2.2
+                    continue
+                serie = g.random() < .14
+                h = g.uniform(.46, .93) * (hz - .05)
                 c = teintes[g.randrange(len(teintes))]
-                livre((s + ep / 2) / rayon, z, ep - .003, h, g.uniform(.17, .22), tuple(x * g.uniform(.75, 1.25) for x in c), pen)
-                s += ep + (abs(pen) * h if pen > .1 else .001)
+                c = tuple(x * g.uniform(.7, 1.3) for x in c)
+                for _ in range(g.randrange(3, 6) if serie else 1):
+                    if s > fin - .02:
+                        break
+                    pen = .26 if (not serie and g.random() < .08) else g.uniform(-.015, .015)
+                    ep_ = min(ep, fin - s)
+                    livre((s + ep_ / 2) / rayon, z, ep_ - .003, h, g.uniform(.15, .22), c, pen)
+                    s += ep_ + (abs(pen) * h if pen > .1 else .001)
     O._maille('livres', v, f, M.peint('livres', .45, .35, 140, .15), R, angle=45, col=col)
     return R
 
@@ -1398,75 +1582,153 @@ def chandelier(graine=114, branches=3, hauteur=0.62, energie=2.0):
     return R
 
 
+def _spirale(R, mat, x, y, z, r, a0, sens, ep=.007, tours=1.25, n=22):
+    """Volute plate dans le plan de face, du bord vers l'œil."""
+    pts = []
+    for i in range(n):
+        u = i / (n - 1)
+        a = a0 + sens * u * tours * TAU
+        rr = r * (1 - .78 * u)
+        pts.append(V((x + rr * math.cos(a), y, z + rr * math.sin(a))))
+    v, f = [], []
+    O._tube_data(v, f, pts, [ep * .6, ep * 1.15, ep * .45], 6)
+    O._maille('volute', v, f, mat, R, angle=70)
+    O._sphere(R, mat, ep * 1.05, tuple(pts[-1]), 8, 5)
+
+
+def _rosace(R, mat, x, y, z, r, petales=8):
+    v, f = [], []
+    for i in range(petales):
+        a = TAU * i / petales
+        d = V((math.cos(a), 0, math.sin(a)))
+        c = V((x, y, z))
+        O._tube_data(v, f, [c + d * r * .22, c + d * r * .55 + V((0, -r * .14, 0)), c + d * r * .85 + V((0, -r * .06, 0)), c + d * r],
+                     [r * .06, r * .20, r * .17, r * .02], 7, True, .55)
+    O._maille('rosace', v, f, mat, R, angle=70)
+    O._sphere(R, mat, r * .24, (x, y - r * .10, z), 10, 6, (1, .7, 1))
+
+
+def _grille_feu(R, g, x, y, z, l, h):
+    """Bouche de foyer en ogive : braises au fond, barreaux de fonte, cadre de laiton."""
+    fer, vieux = _fonte(), M.metal('vieilor')
+    a = [(-l / 2, -h / 2)] + _ogive(l / 2, h * .08, h * .42, 10) + [(l / 2, -h / 2)]
+    _prisme(R, _feu('atre', 1.0, (1.0, .16, .008)), a, -.006, .004, 0, (x, y, z))
+    vives = _feu('braise_vive', 6.0, (1.0, .30, .03))
+    for i in range(14):
+        O._sphere(R, vives, g.uniform(.012, .024), (x + g.uniform(-l * .4, l * .4), y - .008, z - h * .40 + g.uniform(0, h * .16)), 6, 4, (1, .5, .8))
+    for i in range(-2, 3):
+        dx = i * l * .17
+        O._tube(R, fer, [(x + dx, y - .022, z - h / 2), (x + dx, y - .022, z + h * (.48 - abs(i) * .11))], .0065, 2, 6)
+    O._tube(R, fer, [(x - l / 2, y - .024, z - h * .08), (x + l / 2, y - .024, z - h * .08)], .007, 2, 6)
+    _profil(R, vieux, a, _section(.030, .030, -.004), True, (x, y, z))
+
+
 def _porte_fonte(R, x, y, z, l, h, lueur=True):
+    """Porte ouvragée : double moulure, rosace en relief, volutes d'angle, gonds à fleurons, poignée, rivets."""
     fer, laiton = _fonte(), M.metal('vieilor')
     cont = [(-l / 2, -h / 2), (l / 2, -h / 2), (l / 2, h / 2), (-l / 2, h / 2)]
-    _prisme(R, fer, cont, -.018, .012, .008, (x, y, z))
-    _profil(R, laiton, cont, _section(.022, .016, -.012), True, (x, y, z))
-    if lueur:
-        a = [(-l * .24, -h * .24)] + _ogive(l * .24, h * .02, h * .24, 8) + [(l * .24, -h * .24)]
-        _prisme(R, _feu('lucarne', 1.6, (1.0, .25, .02)), a, -.021, -.014, 0.0, (x, y, z))
-        _profil(R, laiton, a, _section(.012, .012, -.02), True, (x, y, z))
-        for dx in (-l * .08, l * .08):
-            O._tube(R, fer, [(x + dx, y - .028, z - h * .24), (x + dx, y - .028, z + h * .17)], .006, 2, 6)
-    O._tube(R, laiton, [(x + l * .34, y - .04, z - h * .12), (x + l * .34, y - .04, z + h * .12)], .008, 2, 8)
-    if not lueur and l > .15:
-        for s_ in (-1, 1):
-            pts = []
-            for i in range(30):
-                u = i / 29
-                a = PI / 2 - s_ * u * TAU * 1.15
-                rr = min(h * .30, l * .16) * (1 - .7 * u)
-                pts.append((x + s_ * l * .14 + rr * math.cos(a) * s_, y - .028, z + rr * math.sin(a)))
-            O._tube(R, laiton, pts, [.009, .004], 30, 6, 'volute')
-        O._sphere(R, laiton, .018, (x, y - .03, z), 10, 8, (1, .7, 1.6))
-    for dz in (-.12, .12):
-        O._tube(R, laiton, [(x + l * .34, y - .012, z + h * dz), (x + l * .34, y - .04, z + h * dz)], .006, 2, 6)
-        O._boite(R, laiton, (.07, .008, .022), (x - l * .45, y - .022, z + dz * h * 2), .003)
+    _prisme(R, fer, cont, -.020, .012, .008, (x, y, z))
+    _profil(R, laiton, cont, _section(.024, .020, -.016), True, (x, y, z))
+    li, hi = l / 2 - .038, h / 2 - .036
+    if hi > .02:
+        _profil(R, fer, [(-li, -hi), (li, -hi), (li, hi), (-li, hi)], _section(.014, .014, -.020), True, (x, y, z))
+    yv = y - .030
+    r = min(h * .19, l * .11)
+    if h > .25:
+        _rosace(R, laiton, x, yv, z - h * .16, min(l, h) * .17)
+        a = [(-li * .62, z * 0 + h * .06)] + _ogive(li * .62, h * .16, h * .19, 10)[1:-1] + [(li * .62, h * .06)]
+        _profil(R, laiton, a, _section(.012, .014, -.020), True, (x, y, z))
+        for i in (-1, 0, 1):
+            _rosace(R, laiton, x + i * li * .30, yv, z + h * .16 + (.03 if not i else 0), .020, 5)
+        for sx in (-1, 1):
+            _spirale(R, laiton, x + sx * li * .55, yv, z - h * .34, r * .75, PI / 2 + sx * .6, -sx, .0055)
+    else:
+        _rosace(R, laiton, x, yv, z, min(h * .26, .040), 6)
+        for sx in (-1, 1):
+            cx = x + sx * l * .24
+            _spirale(R, laiton, cx, yv, z + .004, min(r, h * .22), PI / 2 + sx * PI / 2, sx, .0055)
+            O._tube(R, laiton, [(x + sx * .045, yv, z - .004), (x + sx * l * .17, yv, z - h * .17), (cx + sx * l * .07, yv, z - h * .12)], [.003, .007, .002], 8, 6)
+    for sx in (-1, 1):
+        for sz in (-1, 1):
+            O._sphere(R, laiton, .0095, (x + sx * (l / 2 - .020), y - .022, z + sz * (h / 2 - .020)), 8, 4)
+    for sz in (-1, 1):
+        zz = z + sz * h * .27
+        O._tube(R, laiton, [(x - l / 2 - .008, y - .025, zz), (x - l * .30, y - .027, zz)], [.010, .006], 2, 7)
+        O._sphere(R, laiton, .011, (x - l * .30 + .006, y - .027, zz), 8, 5, (1.6, .8, 1))
+        O._tube(R, laiton, [(x - l / 2 - .012, y - .018, zz - .022), (x - l / 2 - .012, y - .018, zz + .022)], .009, 2, 8)
+    O._tube(R, laiton, [(x + l * .36, y - .018, z - h * .12), (x + l * .36, y - .052, z - h * .08), (x + l * .36, y - .052, z + h * .08),
+                        (x + l * .36, y - .018, z + h * .12)], .0085, 14, 8)
 
 
 def fourneau(graine=115, largeur=1.6):
-    """Fourneau de fonte à portes ajourées, barre de laiton, foyers et crédence."""
+    """Fourneau de fonte ouvragée : portes à rosaces et volutes, foyer à braises, barre et rampes de laiton, crédence."""
     g = random.Random(graine)
     R = O._racine('fourneau')
     fer, laiton, vieux = _fonte(), M.metal('laiton'), M.metal('vieilor')
     L, P, H = largeur, .70, .90
     for sx in (-1, 1):
         for sy in (-1, 1):
-            _pied_galbe(R, vieux, sx * (L / 2 - .07), sy * (P / 2 - .07), .17, .048, sx * .5, sy)
+            x, y = sx * (L / 2 - .07), sy * (P / 2 - .07)
+            _pied_galbe(R, vieux, x, y, .19, .052, sx * .5, sy)
+            if sy < 0:
+                for s2 in (-1, 1):
+                    _spirale(R, vieux, x + s2 * .085, y - .035, .135, .045, PI / 2 - s2 * PI / 2, -s2, .009)
     O._boite(R, fer, (L, P, H - .21), (0, 0, .16 + (H - .21) / 2), .02, 3)
-    for z, e, h in ((.17, .03, .035), (H - .06, .02, .02), (H - .035, .05, .03)):
+    for z, e, h in ((.17, .035, .035), (.215, .018, .016), (H - .075, .016, .016), (H - .035, .05, .03)):
         O._boite(R, vieux if h < .03 else fer, (L + e * 2, P + e * 2, h), (0, 0, z), .010)
     _plateau(R, fer, L + .14, P + .10, H + .025, .045)
     yf = -P / 2 - .006
-    _porte_fonte(R, -L * .30, yf, .56, L * .30, .28)
-    _porte_fonte(R, -L * .30, yf, .30, L * .30, .17, False)
-    _porte_fonte(R, .02, yf, .46, L * .24, .46)
+    # tablier découpé sous la caisse
+    bas = [(-L / 2 + .12, .17)] + [(-L / 2 + .12 + (L - .24) * i / 60, .115 - .035 * abs(math.sin(i * PI / 12)) ** .6 + .03 * (1 - abs(i - 30) / 30)) for i in range(61)] + [(L / 2 - .12, .17)]
+    _prisme(R, fer, bas, yf - .012, yf + .03, .006)
+    _porte_fonte(R, -L * .305, yf, .645, L * .29, .17, False)
+    for dx in (-.105, .105):
+        _grille_feu(R, g, -L * .305 + dx, yf - .004, .385, .17, .25)
+    _porte_fonte(R, .015, yf, .52, L * .25, .50)
     for j in range(3):
-        _porte_fonte(R, L * .31, yf, .62 - j * .17, L * .28, .14, False)
-    O._tube(R, laiton, [(-L / 2 - .04, -P / 2 - .09, H - .10), (L / 2 + .04, -P / 2 - .09, H - .10)], .016, 2, 12, 'barre')
-    for x in (-L / 2 + .02, -L * .15, L * .15, L / 2 - .02):
-        O._tube(R, vieux, [(x, -P / 2, H - .10), (x, -P / 2 - .09, H - .10)], .012, 2, 8)
+        _porte_fonte(R, L * .318, yf, .69 - j * .175, L * .27, .15, False)
+    for x in (-L * .135, L * .165, -L * .475, L * .478):     # pilastres
+        _balustre(R, vieux, (x, yf - .012, .23), H - .31, .022, 10, 'pilastre')
+        O._sphere(R, vieux, .022, (x, yf - .012, H - .075), 10, 6)
+    # frise de volutes sous la table
+    for i in range(12):
+        x = -L / 2 + (i + .5) * L / 12
+        s2 = 1 if i % 2 else -1
+        _spirale(R, vieux, x, yf - .010, H - .128, .030, PI / 2 + s2 * PI / 2, s2, .0048, 1.1, 16)
+    O._tube(R, laiton, [(-L / 2 - .05, -P / 2 - .095, H - .045), (L / 2 + .05, -P / 2 - .095, H - .045)], .017, 2, 12, 'barre')
+    for x in (-L / 2 + .02, -L * .15, L * .17, L / 2 - .02):
+        O._tube(R, vieux, [(x, -P / 2, H - .10), (x, -P / 2 - .05, H - .10), (x, -P / 2 - .095, H - .05)], .012, 10, 8)
     for s in (-1, 1):
-        O._sphere(R, laiton, .028, (s * (L / 2 + .045), -P / 2 - .09, H - .10), 12, 8)
+        O._sphere(R, laiton, .030, (s * (L / 2 + .06), -P / 2 - .095, H - .045), 12, 8)
         for z in (.30, .50, .70):
             O._sphere(R, vieux, .016, (s * (L / 2 - .025), yf - .012, z), 8, 5)
     for x in (-L * .30, L * .04):
         for r in (.17, .12, .07):
-            O._anneau(R, fer, r, .018, .022, (x, -.03, H + .032), seg=40)
-        O._anneau(R, _feu('flamme_bleue', 6.0, (.10, .35, 1.0)), .15, .006, .012, (x, -.03, H + .028), seg=40)
+            O._anneau(R, fer, r, .018, .022, (x, -.03, H + .032), seg=28)
+        O._anneau(R, _feu('flamme_bleue', 6.0, (.10, .35, 1.0)), .15, .006, .012, (x, -.03, H + .028), seg=28)
+    # crédence à arcades, corniche et galerie
     O._boite(R, fer, (L + .10, .05, .42), (0, P / 2 + .02, H + .23), .012)
     _plateau(R, fer, L + .18, .18, H + .47, .04, (0, P / 2 - .03))
-    for i in range(9):
-        x = -L / 2 + (i + .5) * L / 9
-        _profil(R, vieux, [(x - .06, H + .10)] + _ogive(.06, H + .24, .10, 6) + [(x + .06, H + .10)] if False else
-                [(x + a, z) for a, z in [(-.06, H + .10)] + _ogive(.06, H + .25, .10, 6) + [(.06, H + .10)]],
-                _section(.016, .014, P / 2 - .006))
+    yc = P / 2 - .008
+    for i in range(7):
+        x = -L / 2 + (i + .5) * L / 7
+        a = [(x - .085, H + .08)] + [(x + a_, z) for a_, z in _ogive(.085, H + .24, .12, 8)] + [(x + .085, H + .08)]
+        _profil(R, vieux, a, _section(.018, .018, yc))
+        _rosace(R, vieux, x, yc - .016, H + .19, .050, 6)
+    for i in range(17):
+        x = -L / 2 - .05 + i * (L + .10) / 16
+        _balustre(R, laiton, (x, P / 2 - .09, H + .47), .075, .012, 8, 'balustre')
+    O._tube(R, laiton, [(-L / 2 - .07, P / 2 - .09, H + .553), (L / 2 + .07, P / 2 - .09, H + .553)], .012, 2, 10)
     O._tour(R, fer, [(.13, 0), (.13, .03), (.10, .04), (.10, 1.4)], 24, (L * .32, P / 2 - .16, H + .02))
-    for z in (H + .5, H + 1.1):
-        O._anneau(R, vieux, .105, .05, .014, (L * .32, P / 2 - .16, z), seg=32)
+    for z in (H + .62, H + 1.1):
+        O._anneau(R, vieux, .105, .05, .014, (L * .32, P / 2 - .16, z), seg=28)
+    # la bouilloire de cuivre sur le feu
+    cu, x = _cuivre(), L * .04
+    O._tour(R, cu, [(.06, 0), (.125, .02), (.135, .07), (.115, .13), (.06, .165), (.05, .175), (.018, .185), (.028, .205), (.002, .222)], 28, (x, -.03, H + .042), nom='bouilloire')
+    O._tube(R, cu, [(x - .11, -.03, H + .09), (x - .19, -.03, H + .13), (x - .21, -.03, H + .19), (x - .25, -.03, H + .21)], [.028, .016, .012], 14, 10)
+    O._tube(R, vieux, [(x - .07, -.03, H + .19), (x - .03, -.03, H + .29), (x + .06, -.03, H + .29), (x + .11, -.03, H + .14)], .012, 20, 8)
     for x in (-L * .3, L * .3):
-        O._lampe_point(R, (x, -P / 2 - .12, .55), 2.0, (1.0, .35, .08), 'bougies', .06)
+        O._lampe_point(R, (x, -P / 2 - .14, .45), 2.5, (1.0, .35, .08), 'bougies', .06)
     O._guingois(R, g, .25, 1.4)
     return R
 
@@ -1551,40 +1813,72 @@ def evier(graine=117):
 
 
 def poele(graine=118, energie=10.0, tuyau=1.6):
-    """Poêle de fonte gothique, vitre rougeoyante, tuyau coudé."""
+    """Poêle de fonte gothique : foyer creux où brûlent des bûches, réseau de vitrail, pinacles, flancs ouvragés, tuyau coudé."""
     g = random.Random(graine)
     R = O._racine('poele')
     fer, vieux = _fonte(), M.metal('vieilor')
     for sx in (-1, 1):
         for sy in (-1, 1):
-            _pied_galbe(R, fer, sx * .25, sy * .18, .22, .045, sx, sy)
-    _plateau(R, fer, .70, .54, .26, .05)
-    O._boite(R, fer, (.58, .44, .66), (0, 0, .59), .03, 3)
-    _plateau(R, fer, .68, .52, .97, .055)
-    _plateau(R, vieux, .52, .38, 1.01, .03)
-    yf = -.228
-    a = [(-.18, .38)] + _ogive(.18, .66, .21, 14) + [(.18, .38)]
-    _prisme(R, _feu('atre', 1.0, (1.0, .22, .012)), a, yf - .004, yf + .01, 0)
-    _profil(R, vieux, a, _section(.045, .030, yf), True)
-    for x in (-.09, 0, .09):
-        _profil(R, fer, [(x, .38), (x, .80 - abs(x) * .9)], _section(.016, .016, yf - .008))
-    _profil(R, fer, _ogive(.09, .66, .11, 8), _section(.014, .014, yf - .008))
-    ecorce = M.uni('ecorce', (0.09, 0.04, 0.018), 0.9, 0, 1.0, 35)
-    for i in range(3):
-        O._tube(R, ecorce, [(-.13 + i * .03, yf - .008, .42 + i * .035), (.12 - i * .02, yf - .008, .44 + i * .03)], .022, 2, 8, 'buche')
+            _pied_galbe(R, vieux, sx * .27, sy * .19, .24, .050, sx, sy)
+        _spirale(R, vieux, sx * .15, -.245, .19, .055, PI / 2 - sx * PI / 2, -sx, .010)
+    _plateau(R, fer, .74, .58, .27, .055)
+    # caisse creuse : fond, joues, sole et linteau autour du foyer
+    O._boite(R, fer, (.60, .10, .68), (0, .17, .60), .012)
     for s in (-1, 1):
-        _balustre(R, fer, (s * .26, -.215, .27), .66, .032, 10)
-        O._sphere(R, vieux, .030, (s * .29, -.20, 1.03), 10, 8, (1, 1, 1.4))
-        O._boite(R, vieux, (.02, .05, .10), (s * .215, yf - .01, .58), .006)
-    pts = [(0, .06, 1.0), (0, .06, 1.0 + tuyau * .6), (0, .11, 1.0 + tuyau * .72), (0, .27, 1.0 + tuyau * .75), (0, .42, 1.0 + tuyau * .75)]
+        O._boite(R, fer, (.09, .38, .68), (s * .255, -.04, .60), .014)
+    O._boite(R, fer, (.46, .38, .11), (0, -.04, .315), .01)
+    O._boite(R, fer, (.46, .38, .07), (0, -.04, .91), .01)
+    noir = M.uni('suie', (0.018, 0.011, 0.008), 0.95, 0, 0.8, 18)
+    for s in (-1, 1):       # écoinçons de l'ogive
+        pts = [(s * .22, .66)] + [(x, z) for x, z in _ogive(.18, .66, .21, 14) if x * s >= -1e-6][::(1 if s < 0 else -1)] + [(0, .89), (s * .22, .89)]
+        _prisme(R, fer, pts, -.228, -.19, .004)
+    ecorce = M.uni('ecorce', (0.075, 0.032, 0.014), 0.92, 0, 1.4, 44)
+    braises = [_feu('braise_vive', 6.0, (1.0, .30, .03)), _feu('braise', 2.5, (1.0, .12, .01)), noir]
+    for p, q in (((-.16, -.06, .40), (.15, -.12, .43)), ((-.13, -.14, .41), (.16, -.02, .46)), ((-.15, -.05, .47), (.11, -.10, .52))):
+        O._tube(R, ecorce, [p, q], .034, 2, 10, 'buche')
+        O._tube(R, braises[0], [V(p).lerp(V(q), .3) + V((0, -.034, 0)), V(p).lerp(V(q), .7) + V((0, -.034, 0))], [.002, .008, .002], 6, 5)
+    for i in range(55):
+        O._sphere(R, braises[min(2, int(abs(g.gauss(0, 1.0))))], g.uniform(.014, .030), (g.uniform(-.19, .19), g.uniform(-.17, .03), .375 + g.uniform(0, .02)), 6, 3)
+    O._boite(R, _feu('atre', 1.0, (1.0, .10, .004)), (.40, .004, .48), (0, .115, .62), 0)
+    yf = -.232
+    _plateau(R, fer, .70, .54, .995, .06)
+    _plateau(R, vieux, .54, .40, 1.035, .03)
+    a = [(-.18, .38)] + _ogive(.18, .66, .21, 14) + [(.18, .38)]
+    _profil(R, vieux, a, _section(.046, .034, yf), True)
+    for x in (-.06, .06):
+        _profil(R, fer, [(x, .38), (x, .70)], _section(.014, .014, yf - .002))
+        _profil(R, fer, [(x + a_, z) for a_, z in _ogive(.06, .70, .085, 7)], _section(.012, .012, yf - .002))
+    for x in (-.12, .12):
+        _profil(R, fer, [(x + a_, z) for a_, z in _ogive(.06, .70, .085, 7)], _section(.012, .012, yf - .002))
+    _profil(R, fer, [(-.18, .50), (.18, .50)], _section(.012, .012, yf - .004))
+    _rosace(R, fer, 0, yf - .012, .80, .042, 6)
+    _rosace(R, vieux, 0, yf - .012, .935, .040, 8)
+    for s in (-1, 1):
+        _spirale(R, vieux, s * .13, yf - .006, .935, .036, PI / 2 + s * PI / 2, s, .0055)
+        _spirale(R, vieux, s * .09, yf - .006, .315, .040, PI / 2 + s * PI / 2, -s, .006)
+        _balustre(R, fer, (s * .28, -.22, .29), .68, .034, 10)
+        O._tour(R, vieux, [(.036, 0), (.042, .02), (.020, .04), (.030, .065), (.022, .09), (.006, .15), (.001, .17)], 12, (s * .285, -.215, 1.02), nom='pinacle')
+        O._sphere(R, vieux, .020, (s * .285, -.215, 1.195), 10, 6)
+        O._boite(R, vieux, (.022, .05, .10), (s * .212, yf - .012, .58), .006)
+        # flancs : cadre en ogive, rosace et volutes
+        e = O._racine('flanc')
+        O._attacher(e, R)
+        e.location = (s * .301, -.02, 0)
+        e.rotation_euler = (0, 0, s * PI / 2)
+        _profil(e, vieux, [(-.14, .40)] + _ogive(.14, .70, .17, 10) + [(.14, .40)], _section(.024, .020, 0), True)
+        _rosace(e, vieux, 0, -.012, .66, .075, 8)
+        for s2 in (-1, 1):
+            _spirale(e, vieux, s2 * .06, -.008, .48, .052, PI / 2 + s2 * PI / 2, -s2, .007)
+    pts = [(0, .06, 1.03), (0, .06, 1.0 + tuyau * .6), (0, .11, 1.0 + tuyau * .72), (0, .27, 1.0 + tuyau * .75), (0, .42, 1.0 + tuyau * .75)]
     v, f = [], []
-    O._tube_data(v, f, [V((0, .06, 1.0 + tuyau * .6 * i / 6)) for i in range(6)] + O._catmull(pts[1:], 20), .085, 20)
+    O._tube_data(v, f, [V((0, .06, 1.03 + (tuyau * .6 - .03) * i / 6)) for i in range(6)] + O._catmull(pts[1:], 20), .085, 20)
     O._maille('tuyau', v, f, fer, R, angle=60)
-    for z in (1.06, 1.0 + tuyau * .3, 1.0 + tuyau * .58):
-        O._anneau(R, vieux, .090, .04, .013, (0, .06, z), seg=32)
-    for x in (-.08, .08):
-        O._vide(R, 'flamme', (x, yf - .02, .47), .14, 'bougies')
-    O._lampe_point(R, (0, yf - .10, .60), energie, (1.0, .38, .09), 'bougies', .10)
+    O._tour(R, fer, [(.13, 0), (.13, .02), (.095, .05), (.092, .09)], 24, (0, .06, 1.035))
+    for z in (1.16, 1.0 + tuyau * .3, 1.0 + tuyau * .58):
+        O._anneau(R, vieux, .090, .04, .013, (0, .06, z), seg=28)
+    for x in (-.07, .08):
+        O._vide(R, 'flamme', (x, -.10, .46), .24, 'bougies')
+    O._lampe_point(R, (0, -.16, .62), energie, (1.0, .38, .09), 'bougies', .07)
     O._guingois(R, g, .4, 1.2)
     return R
 
@@ -1600,7 +1894,7 @@ def _patte_lion(R, mat, pos, dirx, diry):
     for i in range(-2, 3):
         a = math.atan2(d.y, d.x) + i * .38
         o = p + V((math.cos(a) * .085, math.sin(a) * .085, .030))
-        O._sphere(R, mat, .030 if abs(i) < 2 else .025, o, 10, 8, (1, 1, .95))
+        O._sphere(R, mat, .030 if abs(i) < 2 else .025, o, 8, 5, (1, 1, .95))
     O._sphere(R, mat, .075, p + d * .035 + V((0, 0, .055)), 14, 10, (1, 1, .65))
     m = p + d * .045 + V((0, 0, .255))
     O._sphere(R, mat, .052, m, 14, 10, (1, 1, 1.1))
@@ -1608,10 +1902,119 @@ def _patte_lion(R, mat, pos, dirx, diry):
     for i in range(12):
         a = TAU * i / 12
         v_ = lat * math.cos(a) + V((0, 0, math.sin(a)))
-        O._tube(R, mat, [m + v_ * .04, m + v_ * .085 - d * .005, m + v_ * .10 + d * .0 + V((0, 0, -.025))], [.022, .014, .003], 7, 6, 'criniere')
+        O._tube(R, mat, [m + v_ * .04, m + v_ * .085 - d * .005, m + v_ * .10 + d * .0 + V((0, 0, -.025))], [.022, .014, .003], 5, 5, 'criniere')
     O._sphere(R, mat, .024, m + d * .052 + V((0, 0, -.012)), 8, 6)
     for s in (-1, 1):
         O._sphere(R, mat, .016, m + d * .038 + lat * s * .024 + V((0, 0, .022)), 8, 6)
+
+
+def _irise():
+    """Peau de bulle : presque rien de face, reflets aux couleurs changeantes en rasance."""
+    m, nt, b = M._nouvelle('o_bulle_irisee')
+    if nt is None:
+        return m
+    nt.nodes.remove(b)
+    vec = M._coord(nt)
+    lw = M._n(nt, 'ShaderNodeLayerWeight')
+    lw.inputs['Blend'].default_value = 0.4
+    som = M._n(nt, 'ShaderNodeMath', operation='ADD')
+    nt.links.new(lw.outputs['Facing'], som.inputs[0])
+    nt.links.new(M._bruit(nt, vec, 7, 3, 0.5, 1.5), som.inputs[1])
+    teinte = M._rampe(nt, som.outputs[0], ((0.45, (.25, .65, 1.0)), (0.65, (1.0, .35, .80)), (0.82, (1.0, .80, .30)), (1.0, (.35, 1.0, .65)), (1.2, (.55, .45, 1.0))))
+    gl = M._n(nt, 'ShaderNodeBsdfGlossy')
+    gl.inputs['Roughness'].default_value = 0.015
+    nt.links.new(teinte, gl.inputs['Color'])
+    em = M._n(nt, 'ShaderNodeEmission')
+    nt.links.new(teinte, em.inputs['Color'])
+    em.inputs['Strength'].default_value = 0.35
+    add = M._n(nt, 'ShaderNodeAddShader')
+    nt.links.new(gl.outputs[0], add.inputs[0])
+    nt.links.new(em.outputs[0], add.inputs[1])
+    tr = M._n(nt, 'ShaderNodeBsdfTransparent')
+    k = M._n(nt, 'ShaderNodeMapRange')
+    nt.links.new(lw.outputs['Facing'], k.inputs['Value'])
+    k.inputs['From Min'].default_value = 0.15
+    k.inputs['To Min'].default_value = 0.05
+    k.inputs['To Max'].default_value = 0.85
+    mix = M._n(nt, 'ShaderNodeMixShader')
+    nt.links.new(k.outputs['Result'], mix.inputs['Fac'])
+    nt.links.new(tr.outputs[0], mix.inputs[1])
+    nt.links.new(add.outputs[0], mix.inputs[2])
+    nt.links.new(mix.outputs[0], nt.nodes['Material Output'].inputs['Surface'])
+    return m
+
+
+def _mousse(R, g, coque, L, P):
+    """Mousse : une masse d'un seul tenant bosselée de grappes, des coulées par-dessus bord, des bulles fines et quelques grosses."""
+    ecume = M.uni('mousse', (.93, .91, .89), .42, 0, .25, 55, Subsurface_Weight=1.0, Subsurface_Scale=.04,
+                  Emission_Color=(.92, .90, .88, 1), Emission_Strength=.05)
+
+    def boules(n, cx, cy, rx, ry, r0, r1):
+        return [(cx + g.uniform(-rx, rx), cy + g.uniform(-ry, ry), r0 + (r1 - r0) * g.random() ** 2) for _ in range(n)]
+
+    def bosse(liste, x, y):
+        h = 0.0
+        for bx, by, r in liste:
+            d2 = (x - bx) ** 2 + (y - by) ** 2
+            if d2 < r * r:
+                h = max(h, math.sqrt(r * r - d2))
+        return h
+    gros = boules(46, 0, 0, L * .40, P * .34, .055, .15)
+    moyen = boules(190, 0, 0, L * .44, P * .42, .028, .070)
+    fin = boules(420, 0, 0, L * .45, P * .43, .014, .030)
+
+    def dessus(u, v):
+        t = u * TAU
+        x, y = math.cos(t) * L / 2 * .935 * v, math.sin(t) * P / 2 * .935 * v
+        bord = max(0.0, 1 - v ** 6)
+        amas = max(0.0, .55 + 1.6 * noise.noise(V((x * 2.6, y * 2.6, 3.1))))
+        h = bosse(gros, x, y) * .9 * amas + bosse(moyen, x, y) * .75 + bosse(fin, x, y) * .6
+        zb = coque(u, 10 / 14)[2]
+        return V((x, y, .672 + (h + .03 * amas) * (.25 + .75 * bord) + (zb - .70) * v ** 8))
+    _grille(R, ecume, dessus, 150, 40, 'mousse', 75)
+    # les coulées : des nappes qui épousent le flanc, épaisses en haut, effilées en bas
+    for u0, large, bas, ep in ((.70, .065, 3.0, 1.0), (.80, .035, 4.6, .7), (.615, .030, 5.0, .6)):
+        grumeaux = boules(60, 0, .5, 1, .5, .07, .22)
+
+        def nappe(a, t, u0=u0, large=large, bas=bas, ep=ep, grumeaux=grumeaux):
+            s = a * 2 - 1
+            # du sommet de la lèvre (8,6/14) en descendant
+            fin_ = bas + 1.6 * abs(s) ** 1.5 + .7 * noise.noise(V((s * 3 + u0 * 9, 0, 0)))
+            k = 8.9 - (8.9 - min(7.4, fin_)) * t
+            uu = u0 + s * large * (1 - .45 * t)
+            p = V(coque(uu, k / 14))
+            d = V((p.x / (L / 2) ** 2, p.y / (P / 2) ** 2, 0)).normalized()
+            corps = (max(0.0, 1 - s * s) ** .5) * (1 - .6 * t)
+            h = (.012 + .055 * corps * (.35 + bosse(grumeaux, s, t) * 4.0)) * ep
+            if t > .97 or abs(s) > .98:
+                h = -.01
+            p += d * h
+            if k > 8.0:
+                p.z += h * .5
+            return p
+        _grille(R, ecume, nappe, 26, 30, 'coulee', 80)
+    # bulles fines posées sur la masse, et quelques grosses bulles irisées qui s'envolent
+    def bulle(mat, r, pos, sub):
+        bm = bmesh.new()
+        bmesh.ops.create_icosphere(bm, subdivisions=sub, radius=r)
+        bmesh.ops.translate(bm, verts=bm.verts, vec=pos)
+        me = bpy.data.meshes.new('bulle')
+        bm.to_mesh(me)
+        bm.free()
+        me.shade_smooth()
+        me.materials.append(mat)
+        O._teinte(me)
+        return O._attacher(O._lier(bpy.data.objects.new('bulle', me)), R)
+    eau_ = _irise()
+    for i in range(130):
+        u, v = g.random(), g.random() ** .5 * .97
+        p = dessus(u, v)
+        r = .008 + .022 * g.random() ** 2.5
+        bulle(ecume if i % 4 else eau_, r, p + V((0, 0, r * .3)), 1 if r < .022 else 2)
+    for x, y, z, r in ((-.52, -.20, 1.12, .105), (.30, -.34, 1.30, .065), (.62, .02, 1.05, .055), (-.20, -.30, 1.40, .040),
+                       (-.72, -.22, 1.48, .032), (.80, -.28, 1.38, .085), (.05, -.10, 1.08, .030), (-.38, -.10, 1.00, .045),
+                       (.46, -.22, .98, .028), (.70, -.15, 1.62, .026)):
+        bulle(eau_, r, V((x, y, z)), 3).visible_shadow = False
 
 
 def baignoire(graine=119, orgue=True, mousse=True):
@@ -1636,32 +2039,14 @@ def baignoire(graine=119, orgue=True, mousse=True):
         leve = .17 * max(0, c) ** 3 + .06 * max(0, -c) ** 3
         z += leve * max(0, (z - .45) / .35)
         return (cx * L / 2 * r, sy * P / 2 * r, z)
-    _grille(R, cu, coque, 96, 28, 'cuve', 60)
+    _grille(R, cu, coque, 80, 28, 'cuve', 60)
     for sx in (-1, 1):
         for sy in (-1, 1):
             _patte_lion(R, vieux, (sx * L * .31, sy * P * .33), sx * .55, sy)
     O._tube(R, vieux, [coque(i / 96, 7.6 / 14) for i in range(97)], .020, 120, 8, 'levre')
     _grille(R, M.verre('eau', (.70, .90, .90)), lambda u, v: (math.cos(u * TAU) * L / 2 * .90 * v, math.sin(u * TAU) * P / 2 * .90 * v, .66), 48, 3, 'eau')
     if mousse:
-        ecume = M.uni('mousse', (.92, .90, .88), .35, 0, 0, 30, Subsurface_Weight=1.0, Subsurface_Scale=.05, Emission_Color=(.9, .88, .85, 1), Emission_Strength=.08)
-        proto = O._sphere(R, ecume, 1.0, (0, 0, -10), 8, 5, nom='bulle')
-        for i in range(900):
-            bulle = proto.copy()
-            O._lier(bulle)
-            bulle.parent = R
-            if i < 700:
-                a, r = g.uniform(0, TAU), g.random() ** .5
-                x, y = math.cos(a) * r * L * .44, math.sin(a) * r * P * .43
-                z = .70 + (1 - r ** 3) * .24 * g.random() * max(0, .35 + noise.noise(V((x * 3.5, y * 3.5, 1.7))) * 1.8) + .04 * noise.noise(V((x * 9, y * 9, 0)))
-            else:   # la mousse déborde
-                x = (-.28 if i % 3 else .34) + g.gauss(0, .07 if i % 3 else .045)
-                u = g.random()
-                y, z = -P / 2 * (.99 + .10 * math.sin(u * PI)) - g.uniform(0, .025), .82 - u * .45
-                x += g.gauss(0, .02)
-            s = (.014 + .062 * g.random() ** 2.2) * (.75 if i >= 700 else 1)
-            bulle.location = (x, y, z)
-            bulle.scale = (s, s, s)
-        bpy.data.objects.remove(proto)
+        _mousse(R, g, coque, L, P)
     if orgue:
         y = P / 2 + .24
         b = M.bois('noyer', 'x')
@@ -1689,20 +2074,28 @@ def baignoire(graine=119, orgue=True, mousse=True):
 
 
 def paillasse(graine=120, longueur=2.2, verrerie=True):
-    """Paillasse de laboratoire carrelée de faïence, meuble à tiroirs, verrerie et liquides."""
+    """Paillasse de faïence : tiroirs à poignées coquilles, ballons, colonnes à serpentin, cloche, aimant, réseau de tubes."""
     g = random.Random(graine)
     R = O._racine('paillasse')
     b, bz = M.bois('acajou', 'x'), M.bois('acajou', 'z')
     L, P, H = longueur, .68, .92
+    laiton, vieux = M.metal('laiton'), M.metal('vieilor')
     O._boite(R, M.bois('noyer', 'x'), (L - .06, P - .10, .10), (0, .02, .05), .012)
     O._boite(R, bz, (L - .05, P - .08, H - .19), (0, .02, .10 + (H - .19) / 2), .014)
     n = int(round(L / .55))
     w = (L - .10) / n
+
+    def coquille(x, y, z):
+        prof = [(.040, 0), (.038, .010), (.028, .022), (.012, .030), (.001, .032)]
+        O._tour(R, laiton, prof, 14, (x, y, z), ech=(1.15, 1, .75), rot=(PI / 2, 0, 0), nom='coquille')
     for i in range(n):
         x = -L / 2 + .05 + (i + .5) * w
-        _tiroir(R, x, -P / 2 + .045, H - .19, w - .06, .13)
+        _tiroir(R, x, -P / 2 + .045, H - .19, w - .06, .13, bouton=False)
+        coquille(x, -P / 2 + .012, H - .185)
         _tiroir(R, x, -P / 2 + .045, .40, w - .06, .46, bouton=False)
-        O._bouton(R, (x + w * .28, -P / 2 + .02, .44), .018, M.metal('laiton'))
+        _profil(R, bz, [(-w * .30, .23), (w * .30, .23)] + _ogive(w * .30, .50, w * .18, 8)[::-1], _section(.030, .022, 0), True,
+                (x, -P / 2 + .022, 0))
+        O._bouton(R, (x + w * .28, -P / 2 + .02, .44), .018, laiton)
         _balustre(R, bz, (x - w / 2, -P / 2 + .03, .10), H - .22, .028, 10)
     _balustre(R, bz, (L / 2 - .05, -P / 2 + .03, .10), H - .22, .028, 10)
     _plateau(R, b, L + .02, P + .01, H - .025, .05)
@@ -1710,44 +2103,141 @@ def paillasse(graine=120, longueur=2.2, verrerie=True):
     nx, ny = int(L / .145), 4
     for i in range(nx):
         for j in range(ny):
-            O._boite(R, fa, (L / nx - .006, P / ny - .006, .018), (-L / 2 + (i + .5) * L / nx, -P / 2 + (j + .5) * P / ny, H - .011 + g.uniform(-.0015, .0015)), .005)
+            O._boite(R, fa, (L / nx - .006, P / ny - .006, .018), (-L / 2 + (i + .5) * L / nx, -P / 2 + (j + .5) * P / ny, H - .011 + g.uniform(-.0015, .0015)), .005, 1)
     for i in range(nx):
-        O._boite(R, fa, (L / nx - .006, .022, .075), (-L / 2 + (i + .5) * L / nx, -P / 2 - .012, H - .04), .006)
+        O._boite(R, fa, (L / nx - .006, .022, .075), (-L / 2 + (i + .5) * L / nx, -P / 2 - .012, H - .04), .006, 1)
     if verrerie:
         verre = M.verre()
-        laiton = M.metal('laiton')
-        couleurs = [(.45, .03, .65), (.05, .65, .18), (.95, .32, .03), (.04, .42, .80), (.85, .05, .18)]
-        x = -L / 2 + .16
-        k = 0
-        while x < L / 2 - .15:
-            r = g.uniform(.085, .125)
-            y = g.uniform(-.05, .18)
-            forme = k % 3
-            if forme == 0:      # ballon
-                prof = [(r * .35, 0)] + [(r * math.sin(PI * (.12 + .76 * i / 10)), r - r * math.cos(PI * (.12 + .76 * i / 10))) for i in range(11)] + [(r * .26, r * 2.0), (r * .26, r * 3.0), (r * .34, r * 3.08)]
-            elif forme == 1:    # erlenmeyer
-                prof = [(r * .9, 0), (r, r * .12), (r * .28, r * 1.75), (r * .26, r * 2.5), (r * .34, r * 2.6)]
-            else:
-                r *= .6
-                prof = [(r * .8, 0), (r, r * .3), (r, r * 3.4), (r * 1.1, r * 3.5)]
-            o = O._tour(R, verre, prof, 24, (x, y, H), fond=False)
+        liq = {}
+        for nom, c in (('violet', (.38, .02, .75)), ('vert', (.07, .60, .04)), ('ambre', (.90, .30, .01)), ('bleu', (.01, .30, .80)),
+                       ('rose', (.90, .04, .20))):
+            liq[nom] = M.emissif('liq_' + nom, c, .45, base=tuple(x * .6 for x in c), rugo=.04)
+        liege = M.uni('liege', (.35, .18, .06), .9, 0, 1.0, 120)
+
+        def sans_ombre(o):
             o.visible_shadow = False
-            c = couleurs[k % 5]
-            liq = [(a * .93, min(z, r * 1.25 if forme < 2 else r * 2.2) + .004) for a, z in prof if z <= (r * 1.35 if forme < 2 else r * 3.4)]
-            lq = O._tour(R, M.emissif('liquide%d' % (k % 5), c, .8, base=c, rugo=.08), liq, 24, (x, y, H))
-            lq.visible_shadow = False
-            if forme == 0:
-                O._anneau(R, laiton, r * .75, .008, .012, (x, y, H + r * .3), seg=24)
-            O._tour(R, M.uni('liege', (.35, .18, .06), .9, 0, 1.0, 120), [(.001, 0), (prof[-1][0] * .8, .0), (prof[-1][0] * .9, .03), (.001, .032)], 12, (x, y, H + prof[-1][1] - .008))
-            x += r + g.uniform(.11, .17)
-            k += 1
-        pts = []
-        for i in range(140):
-            u = i / 139
-            a = u * TAU * 7
-            pts.append(V((L * .18 + .05 * math.cos(a), .22 + .05 * math.sin(a), H + .08 + .30 * u)))
-        O._tube(R, verre, pts, .009, 160, 6, 'serpentin')
-        O._tube(R, laiton, [(L * .18, .22, H), (L * .18, .22, H + .45)], .008, 2, 8)
+            return o
+
+        def tube(pts, r=.008, mat=None, n=40):
+            v, f = [], []
+            O._tube_data(v, f, O._catmull([V(p) for p in pts], n), r, 7)
+            sans_ombre(O._maille('tube', v, f, mat or verre, R, angle=70))
+
+        def reflet(x, y, z0, z1, r):
+            # un filet clair sur le verre : ce qui le fait voir
+            tube([(x - r * .72, y - r * .72, z0), (x - r * .76, y - r * .76, (z0 + z1) / 2), (x - r * .72, y - r * .72, z1)], .0022, M.emissif('reflet', (.75, .85, 1.0), .6), 8)
+
+        def ballon(x, y, z, r, coul, col=2.4):
+            pr = [(max(.001, r * math.sin(PI * (.06 + .83 * i / 14))), r - r * math.cos(PI * (.06 + .83 * i / 14))) for i in range(15)]
+            ht = pr[-1][1]
+            sans_ombre(O._tour(R, verre, pr + [(r * .26, ht + r * .4), (r * .24, ht + r * col * .55), (r * .34, ht + r * col * .6)], 24, (x, y, z), fond=False))
+            ql = [p for p in pr if p[1] <= r * 1.02]
+            zl = ql[-1][1]
+            sans_ombre(O._tour(R, liq[coul], [(a * .95, zz + .004) for a, zz in ql] + [(.001, zl + .006)], 24, (x, y, z)))
+            O._anneau(R, verre, ql[-1][0] * .97, .006, .006, (x, y, z + zl), seg=24)
+            reflet(x, y, z + r * .55, z + r * 1.5, r)
+            for i in range(9):
+                sans_ombre(O._sphere(R, M.emissif('bulle_liq', (1, .95, .9), .8), g.uniform(.004, .009), (x + g.uniform(-r, r) * .5, y - r * .80, z + g.uniform(.25, .9) * r), 6, 4))
+            top = z + ht + r * col * .6
+            O._tour(R, liege, [(.001, 0), (r * .27, 0), (r * .31, .03), (.001, .032)], 12, (x, y, top - .012))
+            return top
+
+        def trepied(x, y, h, r):
+            O._anneau(R, vieux, r, .012, .014, (x, y, H + h), seg=24)
+            for i in range(3):
+                a = TAU * i / 3 + .5
+                O._tube(R, vieux, [(x + math.cos(a) * r, y + math.sin(a) * r, H + h), (x + math.cos(a) * r * 1.35, y + math.sin(a) * r * 1.35, H)], .008, 2, 6)
+            O._tour(R, laiton, [(.035, 0), (.04, .02), (.012, .03), (.012, .065), (.018, .075), (.001, .076)], 12, (x, y, H))
+            O._vide(R, 'flamme', (x, y, H + .082), .06, 'bougies')
+            O._lampe_point(R, (x, y - .02, H + .11), .25, (.35, .55, 1.0), 'bougies', .02)
+        # grands ballons au fond, sur trépied
+        trepied(-.86, .13, .15, .07)
+        t1 = ballon(-.86, .13, H + .11, .125, 'violet')
+        t2 = ballon(-.40, .19, H + .015, .105, 'vert', 3.4)
+        trepied(.30, .17, .17, .06)
+        t3 = ballon(.30, .17, H + .13, .10, 'ambre', 2.0)
+        # colonnes à serpentin
+        for x, y, h, coul in ((-.62, .22, .52, 'bleu'), (.62, .22, .44, 'rose')):
+            O._tour(R, vieux, [(.07, 0), (.07, .02), (.02, .04)], 20, (x, y, H))
+            sans_ombre(O._tour(R, verre, [(.028, .04), (.055, .07), (.055, h), (.022, h + .04), (.022, h + .09)], 24, (x, y, H), fond=False))
+            for z in (.07, h):
+                O._anneau(R, laiton, .058, .022, .012, (x, y, H + z), seg=24)
+            pts = [V((x + .033 * math.cos(u * TAU * 7), y + .033 * math.sin(u * TAU * 7), H + .09 + (h - .11) * u)) for u in [i / 140 for i in range(141)]]
+            v, f = [], []
+            O._tube_data(v, f, pts, .0085, 5)
+            sans_ombre(O._maille('serpentin', v, f, liq[coul], R, angle=60))
+            reflet(x, y, H + .1, H + h - .03, .055)
+        # le réseau : tubes qui relient les cols
+        tube([(-.86, .13, t1 - .02), (-.84, .15, t1 + .14), (-.72, .21, H + .70), (-.62, .22, H + .61)], .009)
+        tube([(-.62, .22, H + .10), (-.54, .10, H + .08), (-.46, .12, H + .30), (-.40, .19, t2 - .02)], .007, liq['bleu'])
+        tube([(-.40, .19, t2 - .02), (-.36, .20, t2 + .10), (-.18, .24, t2 + .08), (-.04, .26, H + .33), (.12, .22, H + .52), (.30, .17, t3 - .01)], .008)
+        tube([(.30, .17, t3 - .01), (.38, .19, t3 + .09), (.52, .22, H + .64), (.62, .22, H + .52)], .007, liq['ambre'])
+        tube([(.62, .22, H + .08), (.74, .14, H + .16), (.80, .10, H + .34), (.88, .08, H + .22), (.90, .06, H + .09)], .007, liq['rose'])
+        # potence à pinces
+        x = -.16
+        O._boite(R, fa := M.uni('marbre_noir', (.03, .025, .03), .2), (.20, .14, .03), (x, .27, H + .015), .006)
+        O._tube(R, vieux, [(x, .27, H), (x, .27, H + .78)], .010, 2, 10)
+        O._sphere(R, laiton, .024, (x, .27, H + .80), 12, 8)
+        for z, dx in ((.44, -.14), (.66, .13)):
+            O._tube(R, laiton, [(x, .27, H + z), (x + dx, .22, H + z)], .007, 2, 8)
+            O._anneau(R, laiton, .035, .014, .008, (x + dx, .22, H + z), seg=20)
+            ballon(x + dx, .22, H + z - .10, .055, 'vert' if dx < 0 else 'violet', 1.8)
+        # la cloche à la gelée rose
+        x, y = -.56, -.12
+        O._tour(R, laiton, [(.15, 0), (.155, .02), (.135, .035), (.001, .036)], 40, (x, y, H + .012))
+        for i in range(3):
+            a = TAU * i / 3
+            O._sphere(R, laiton, .018, (x + math.cos(a) * .13, y + math.sin(a) * .13, H + .012), 10, 6)
+        gel = M.emissif('gelee', (.95, .10, .25), .55, base=(.75, .04, .14), rugo=.08)
+        O._tour(R, gel, [(.090, 0), (.092, .02), (.078, .045), (.070, .085), (.052, .11), (.02, .125), (.001, .127)], 48, (x, y, H + .048),
+                module=lambda t, i: 1 + .10 * abs(math.sin(t * 6)) * (i > 0))
+        sans_ombre(O._tour(R, verre, [(.130, 0), (.130, .14), (.118, .19), (.085, .23), (.04, .252), (.012, .256)], 36, (x, y, H + .045), fond=False))
+        O._anneau(R, verre, .130, .012, .010, (x, y, H + .052), seg=40)
+        O._sphere(R, laiton, .024, (x, y, H + .325), 14, 8)
+        reflet(x, y, H + .08, H + .21, .128)
+        # l'aimant en fer à cheval et sa coupelle de ferrofluide hérissé
+        x = -.16
+        sans_ombre(O._tour(R, verre, [(.13, 0), (.135, .05), (.138, .055)], 36, (x, -.13, H + .03), fond=False))
+        O._tour(R, laiton, [(.14, 0), (.145, .018), (.13, .03), (.001, .03)], 36, (x, -.13, H + .002))
+        noir = M.uni('ferro', (.008, .006, .012), .08, .7, Coat_Weight=1.0)
+        O._tour(R, noir, [(.12, 0), (.11, .014), (.001, .02)], 30, (x, -.13, H + .03))
+        for i in range(46):
+            a, rr = i * 2.399, .105 * math.sqrt(i / 46)
+            h = .095 * (1 - rr / .13) + .015
+            O._tour(R, noir, [(.019 * (1 - rr / .2), 0), (.006, h * .55), (.0008, h)], 7, (x + rr * math.cos(a), -.13 + rr * math.sin(a), H + .042))
+        rouge, blanc = M.uni('aimant', (.55, .012, .008), .22, 0, Coat_Weight=.8), M.metal('laiton', .18)
+        arc_ = [V((x - .075, -.10, H + .25))] + [V((x + .075 * math.cos(a), -.10, H + .33 + .085 * math.sin(a))) for a in [PI - PI * i / 12 for i in range(13)]] + [V((x + .075, -.10, H + .25))]
+        v, f = [], []
+        O._tube_data(v, f, arc_, .028, 12)
+        O._maille('aimant', v, f, rouge, R, angle=60)
+        for s in (-1, 1):
+            O._tube(R, M.uni('acier', (.6, .6, .62), .2, 1.0), [(x + s * .075, -.10, H + .25), (x + s * .075, -.10, H + .19)], .029, 2, 12)
+        O._tube(R, vieux, [(x, -.10, H + .44), (x, .10, H + .52), (x, .26, H + .50)], .008, 20, 8)
+        # portoir d'éprouvettes
+        x0 = .18
+        for z in (.025, .13):
+            O._boite(R, b, (.36, .085, .022), (x0 + .18, -.15, H + z), .006)
+        for s in (0, .36):
+            O._tube(R, b, [(x0 + s, -.15, H), (x0 + s, -.15, H + .15)], .012, 2, 8)
+        for i, coul in enumerate(('rose', 'ambre', 'vert', 'bleu', 'violet', 'ambre')):
+            x = x0 + .035 + i * .058
+            sans_ombre(O._tour(R, verre, [(.004, 0), (.017, .012), (.018, .20), (.022, .207)], 12, (x, -.15, H + .03), fond=False))
+            sans_ombre(O._tour(R, liq[coul], [(.003, .003), (.0155, .014), (.016, .06 + .09 * g.random()), (.001, .065 + .07)], 12, (x, -.15, H + .03)))
+        # le microscope de laiton
+        x, y = .74, -.07
+        _prisme(R, laiton, [(-.08, 0), (.08, 0), (.065, .03), (-.065, .03)], -.06, .07, .008, (x, y, H))
+        O._tube(R, laiton, [(x, y + .05, H + .02), (x + .02, y + .07, H + .14), (x, y + .03, H + .25)], [.022, .020, .016], 16, 10)
+        O._boite(R, vieux, (.11, .10, .016), (x, y - .01, H + .115), .004)
+        O._tube(R, laiton, [(x, y + .04, H + .36), (x, y - .04, H + .16)], [.030, .022], 2, 16)
+        O._tube(R, vieux, [(x, y + .052, H + .385), (x, y + .037, H + .355)], .036, 2, 16)
+        for s in (-1, 1):
+            O._tour(R, vieux, [(.001, 0), (.028, 0), (.028, .02), (.001, .022)], 14, (x + s * .045, y + .055, H + .17), rot=(0, s * PI / 2, 0))
+        # fioles et bocaux à l'extrémité droite
+        for x, y, r, coul in ((.94, .13, .060, 'bleu'), (1.0, -.10, .040, 'violet'), (-1.0, -.13, .045, 'ambre'), (.90, -.18, .032, 'vert')):
+            sans_ombre(O._tour(R, verre, [(r * .9, 0), (r, r * .15), (r * .30, r * 1.8), (r * .28, r * 2.5), (r * .38, r * 2.6)], 24, (x, y, H), fond=False))
+            sans_ombre(O._tour(R, liq[coul], [(r * .85, .004), (r * .93, r * .15), (r * .53, r * 1.1), (.001, r * 1.11)], 24, (x, y, H)))
+            O._tour(R, liege, [(.001, 0), (r * .3, 0), (r * .34, .03), (.001, .032)], 12, (x, y, H + r * 2.55))
+            reflet(x, y, H + r * .3, H + r * 1.3, r * .6)
     O._guingois(R, g, .2, H)
     return R
 

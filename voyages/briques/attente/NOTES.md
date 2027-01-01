@@ -1,5 +1,13 @@
-# Attente (écrans de chargement) — branchée le 24/12
+# Attente (écrans de chargement) — branchée le 24/12, portes le 01/01
 
+## Les portes (mode actuel)
+Une porte fermée sur fond noir ; la lumière filtre dessous puis autour selon l'avancement VRAI ; prête, elle s'ouvre seule (plus de toucher), on traverse la lumière, fondu vers le module vivant. Affichée 1,2 s au moins ; tout prêt en moins de 0,3 s : ouverture abrégée. Un toucher pendant le chargement : la porte tremble, un rai. « Moins de mouvement » : simple fondu. Rien n'atteint le blanc pur.
+- Quelle porte : `portes.json` (listes par ordre de préférence ; les portes à venir y sont déjà). `"mode": "image"` rend l'ancien écran partout, `"images": [modules]` pour quelques-uns.
+- Fichiers : `portes/<id>/{fermee,lueur,ouvre,monde}.webp` + `portes/fiches.json`, TIRÉS de `../manoir/portes/` : après chaque nouveau calcul, `python3 -I voyages/briques/attente/outils/portes.py` (réduit aux plafonds écrits en tête, ne supprime rien), puis `autonomes.mjs` et l'application. Seules `fermee` et `lueur` sont demandées d'abord ; `ouvre` et `monde` après, et l'on s'en passe s'ils manquent.
+- Essais : `VOYAGES_ATTENTE.porte` = `{ id, etat, avancement(), charge() }`. Attention, `requestAnimationFrame` est retenu pendant l'attente : dans Playwright, `waitForFunction(…, { polling: 50 })`.
+- À savoir : la porte ne se sert pas de `F.image` (le rideau de secours de `paillasse` ne se dessine plus) ; l'essai `attente` du journal attend encore un écran qui reste (`attend: false` désormais).
+
+## L'image et le coureur (ancien mode)
 Une image foisonnante par module, un coureur qui avance sur la piste selon l'avancement VRAI, « Touche pour entrer » quand c'est prêt. L'image ne part jamais seule. Règles d'usage : `../../EN-COURS.md`, section 9.
 
 ## Fichiers

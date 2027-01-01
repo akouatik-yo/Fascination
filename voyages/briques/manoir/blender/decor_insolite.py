@@ -170,7 +170,7 @@ def _pierre_usee(nom='gres_use'):
         e.position, e.color = p, (*c, 1)
     L(bruit(9, 10, 0.72), rp.inputs['Fac'])
     col = rp.outputs['Color']
-    fissure = entre(voro(7.0, 'DISTANCE_TO_EDGE', 0.09), 0.004, 0.022, 1.0, 0.0)
+    fissure = entre(voro(6.0, 'DISTANCE_TO_EDGE', 0.09), 0.003, 0.012, 1.0, 0.0)
     fissure = fois(fissure, entre(bruit(5, 3, 0.5), 0.42, 0.56))
     col = mele(fissure, col, (0.012, 0.010, 0.008))
     geo = N('ShaderNodeNewGeometry')
@@ -302,7 +302,7 @@ def _bulle_irisee():
 def _gargouille(nom, graine):
     R = O._racine(nom)
     p = _pierre_usee()
-    sombre = _m('gueule', (0.09, 0.012, 0.012), 0.6)
+    sombre = _m('gueule', (0.012, 0.002, 0.002), 0.9)
     corne = _pierre('corne', (0.05, 0.043, 0.035), (0.16, 0.13, 0.09))
     g = random.Random(graine)
     # socle mouluré, avec sa frise sculptée et un éclat manquant
@@ -319,8 +319,7 @@ def _gargouille(nom, graine):
     for i in range(6):                                                           # les côtes et l'échine
         corps.append(('b', (0, 0.19 - 0.006 * (i - 3) ** 2, 0.27 + i * 0.060), 0.026))
     for s in (-1, 1):
-        for i in range(3):
-            corps.append(('m', [(s * 0.035, -0.085, 0.43 - i * 0.045), (s * 0.12, -0.045, 0.42 - i * 0.045)], [0.015, 0.010]))
+        corps.append(('m', [(s * 0.035, -0.088, 0.41), (s * 0.11, -0.055, 0.40)], [0.012, 0.007]))
         corps += [('m', [(s * 0.012, -0.07, 0.52), (s * 0.09, -0.085, 0.51), (s * 0.15, -0.02, 0.52)], [0.038, 0.050, 0.03]),
                   ('m', [(s * 0.10, 0.08, 0.30), (s * 0.20, -0.14, 0.42)], [0.095, 0.060]),
                   ('b', (s * 0.20, -0.14, 0.42), 0.064),
@@ -414,9 +413,9 @@ def _gargouille(nom, graine):
         O._tube(T, ivoire, [(s * 0.028, -0.138, 0.044), (s * 0.028, -0.144, 0.014)], [0.010, 0.001], 4, 8)
         for k in (1, 2):
             O._tube(J, ivoire, [(s * 0.012 * k, -0.138, 0.0), (s * 0.012 * k, -0.140, 0.012)], [0.005, 0.001], 3, 6)
-    O._sphere(J, sombre, 0.045, (0, -0.082, 0.014), 16, 10, (1.25, 1.1, 0.25))
-    O._sphere(J, _m('langue_g', (0.35, 0.05, 0.06), 0.4), 0.028, (0, -0.09, 0.010), 14, 8, (1.0, 1.4, 0.28))
-    O._sphere(T, sombre, 0.046, (0, -0.062, 0.002), 18, 12, (1.15, 1.0, 0.8))
+    O._sphere(J, sombre, 0.042, (0, -0.080, 0.008), 16, 10, (1.3, 1.1, 0.2))
+    O._sphere(J, _m('langue_g', (0.22, 0.055, 0.055), 0.5), 0.022, (0, -0.095, 0.012), 14, 8, (0.9, 1.5, 0.2))
+    O._sphere(T, sombre, 0.036, (0, -0.052, 0.004), 18, 12, (1.25, 1.0, 0.65))
     d = dict(T=T, J=J, paup=paup, pup=pup, brasG=brasG, brasD=brasD, ailes=ailes)
     _D[R.name] = d
     return R, d
@@ -438,7 +437,7 @@ def gargouille_baille_action(R, n):
     _anim(d['J'], n, lambda u: Euler((1.25 * b(u) + 0.14 * abs(math.sin(u * 60)) * _cloche(u, 0.88, 0.99), 0, 0)), 'rotation_euler')
     for L in d['paup']:
         _anim(L, n, lambda u: Euler((-0.55 + 0.35 * _phase(u, 0.03, 0.14) * (1 - _phase(u, 0.9, 1.0)) + 1.15 * _phase(u, 0.14, 0.30) * (1 - _phase(u, 0.78, 0.90)), 0, 0)), 'rotation_euler')
-    _bras_vers(d['brasD'], n, lambda u: max(0.0, m(u) - tape(u)), (0.27, -0.10, 0.50), (0.17, -0.19, 0.64))
+    _bras_vers(d['brasD'], n, lambda u: max(0.0, m(u) - tape(u)), (0.29, -0.09, 0.50), (0.205, -0.17, 0.665))
     for s, A in zip((-1, 1), d['ailes']):
         _anim(A, n, lambda u, s=s: Euler((0, -s * 0.70 * b(u), s * (0.55 - 0.75 * b(u)))), 'rotation_euler')
         _anim(A, n, lambda u: Vector((1, 1, 1)) * (1 + 0.24 * b(u)), 'scale')
@@ -978,7 +977,7 @@ def campanule():
                          d * 0.27 + Vector((0, 0, 0.03)), d * 0.30 + Vector((0, 0, 0.09)), d * 0.25 + Vector((0, 0, 0.10))],
                 [0.036, 0.030, 0.028, 0.022, 0.015, 0.009], 50, 12)
     # un tapis rond de marbre sombre qui reçoit la lumière
-    O._tour(R, _m('dalle', (0.16, 0.11, 0.07), 0.6), [(0.50, -0.03), (0.52, -0.015), (0.50, 0.0), (0.001, 0.002)], 72, (-0.12, -0.05, 0))
+    O._tour(R, _m('dalle', (0.055, 0.035, 0.028), 0.45), [(0.50, -0.03), (0.52, -0.015), (0.50, 0.0), (0.001, 0.002)], 72, (-0.12, -0.05, 0))
     for r in (0.47, 0.38):
         O._anneau(R, fer, r, 0.006, 0.012, (-0.12, -0.05, 0.003), seg=96)
     tige = [(0, 0, 0.25), (0.07, 0, 0.62), (-0.02, 0, 0.98), (0.08, 0, 1.33), (0.02, 0, 1.56)]
@@ -1088,9 +1087,9 @@ def _m_(ident, faire, action, etiquette, son, effet, lieu, **k):
 
 
 _m_('gargouille-baille', gargouille_baille, gargouille_baille_action, 'La gargouille bâille.', 'long bâillement caverneux',
-    'buée froide', 'palier de la deuxième galerie', az=24, el=3, pose=0.55, marge=1.05)
+    'buée froide', 'palier de la deuxième galerie', az=24, el=3, pose=0.55, marge=1.05, cle=1.5, env=1.2)
 _m_('gargouille-innocente', gargouille_innocente, gargouille_innocente_action, "Elle n'a rien fait. Rien du tout.",
-    'petit air sifflé', "croches d'or", 'en haut du grand escalier', az=-8, el=8, pose=0.62)
+    'petit air sifflé', "croches d'or", 'en haut du grand escalier', az=-8, el=8, pose=0.62, cle=1.2)
 _m_('armure-dort', armure, armure_action, "L'armure dort debout.", 'ronflement de ferraille, puis clac', 'bulle de sommeil',
     'vestibule', az=-26, el=8, pose=0.58)
 _m_('porte-manteau', porte_manteau, porte_manteau_action, 'Le porte-manteau salue.', 'craquement de bois poli', '',

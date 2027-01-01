@@ -1,7 +1,11 @@
-/* Voyages · attente : l'écran de chargement. Une image foisonnante, un coureur qui avance sur la piste selon l'avancement VRAI,
-   et l'image ne part jamais seule : on touche pour entrer. Posé en tête de page par inserer.mjs, avant tout autre script ; les scripts
-   du module sont mis de côté (type="voyages/apres") et ne partent qu'après la première image.
-   Attend window.AT_FICHE = { module, petit, image, co:{src,w,h}, h, mode, piste, fin, arrivee, sol, anim, vie, poids, scenes, css }.
+/* Voyages · attente : l'écran de chargement. Deux présentations, la même logique d'avancement :
+     - la porte (F.porte) : fermée sur fond noir, la lumière filtre dessous puis autour selon l'avancement VRAI ; prête, elle s'ouvre seule
+       et l'on traverse la lumière jusqu'au module ;
+     - l'image (ancien mode) : une image foisonnante, un coureur qui avance sur la piste, et l'on touche pour entrer.
+   Posé en tête de page par inserer.mjs, avant tout autre script ; les scripts du module sont mis de côté (type="voyages/apres") et ne
+   partent qu'après la première image.
+   Attend window.AT_FICHE = { module, scenes, css } et soit porte:{id,fermee,lueur,ouvre,monde,couleur,sol,contour,images,colonnes,l,h,lo,ho},
+   soit petit, image, co:{src,w,h}, h, mode, piste, fin, arrivee, sol, anim, vie, poids.
    Ce qu'il expose : window.VOYAGES_ATTENTE = { couvre, pret, entrer(), passer(), temps:{debut,image,scripts,pret,entree} }.
    Couper (essais) : « sans-attente » dans l'adresse, ou localStorage 'voyages-attente' = 'non' : les scripts partent comme d'habitude. */
 (function () {
@@ -109,6 +113,7 @@
     hote.setAttribute('style', 'position:fixed;left:0;top:0;width:100%;height:100%;z-index:2147483647;display:block;margin:0;padding:0;background:#140d12;transform:none;filter:none;opacity:1;visibility:visible;pointer-events:auto;touch-action:none');
     ombre = hote.attachShadow({ mode: 'open' });
     el('style', '', ombre, F.css);
+    if (F.porte) return monterPorte();
     fond = el('div', 'at', ombre); fond.setAttribute('role', 'status'); fond.setAttribute('aria-label', 'Préparation en cours. Touche pour entrer dès que c’est prêt.');
     scene = el('div', 'at-scene', fond);
     plan = el('div', 'at-plan', scene);
@@ -139,6 +144,7 @@
   }
   function cadrer() {
     W = window.innerWidth || 1280; Hh = window.innerHeight || 800;
+    if (F.porte) return cadrerPorte();
     s = Math.max(W / L, Hh / H);
     const lw = L * s, lh = H * s, mil = yPiste(L / 2).y;
     ox = (W - lw) / 2; if (F.arrivee[0] * s + ox > W - 40) ox = Math.max(W - lw, W - 40 - F.arrivee[0] * s);
@@ -166,12 +172,13 @@
   const CYCLE = { court: 560, bond: 800, vole: 620, nage: 900, glisse: 640, roule: 760, rampe: 1100, rail: 720 };
   /* le coureur va vers l'avancement u, à vitesse de course ; tout est confié au compositeur : il court même pendant qu'un script lourd bloque */
   function viser(u) {
-    u = Math.min(1, u); if (!coureur || u <= vise + 0.001) return;
+    u = Math.min(1, u); if (!(coureur || boite) || u <= vise + 0.001) return;
     vise = u; const d = ici(), dist = u - d;
     de = d; vers = u; t0 = perf(); duree = Math.max(u >= 1 ? 320 : 420, dist * (u >= 1 ? 900 : 1700));
     animer();
   }
   function animer() {
+    if (F.porte) return animerPorte();
     for (const a of anims.splice(0)) a.cancel();
     const n = 14, cles = []; for (let i = 0; i <= n; i++) cles.push({ transform: tr(etat(de + (vers - de) * i / n)) });
     coureur.style.transform = tr(etat(vers));
@@ -211,6 +218,7 @@
     sable: { c: '#f0c470', t: [3, 6], dy: 1, v: [1, 2] }, astres: { c: '#fff4d8', t: [3, 5], dy: 0, v: [5, 10], h: 1 },
   };
   function decorVivant() {
+    if (F.porte) return;
     const pos = (e, x, y) => { e.style.left = x + 'px'; e.style.top = y + 'px'; };
     if (F.anim) pisteVivante();
     for (const v of F.vie || []) {
@@ -291,6 +299,179 @@
     }
   }
 
+  /* ------------------------------------------------------------ la porte (F.porte)
+     Pendant le chargement, tout est confié au compositeur (comme le coureur) : la lumière est découpée d'avance en tranches, chacune montée
+     en fondu quand l'avancement l'atteint. L'ouverture et la traversée (le module est alors en pause) sont peintes sur une toile. */
+  const P = F.porte, TRANCHES = 8, MINI = 1200, COURT = 300, OUVRE = 900, TRAVERSE = 600, ABREGE = 420;
+  const calme = !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
+  let boite = null, lumiere = null, souffle = null, halo = null, aura = null, poudre = null, rai = null, tranches = [], img = {}, ouvrant = false, minuterie = 0, court = false, fondu = 240, animsP = [];
+  const doux = (u) => { u = Math.max(0, Math.min(1, u)); return u * u * (3 - 2 * u); };
+  const toile = (w, h, classe, parent) => { const c = el('canvas', classe, parent); c.width = w; c.height = h; return c; };
+  const pale = (k, a) => `rgba(${P.couleur.map((v) => Math.round(v + (236 - v) * k)).join(',')},${a})`;
+  const prete = (i) => !!(i && i.__ok && i.naturalWidth);
+  function charger(cle) {
+    const i = new Image(); i.alt = ''; i.draggable = false; if (!P[cle]) return i;
+    poser(i, P[cle]); i.decode().then(() => { i.__ok = true; }).catch(() => { i.__ok = i.complete; }); return i;
+  }
+  function monterPorte() {
+    hote.style.background = '#000'; ouvrant = false; court = false; tranches = []; animsP = [];
+    fond = el('div', 'at pt', ombre); fond.setAttribute('role', 'status'); fond.setAttribute('aria-label', 'Chargement. La porte s’ouvrira toute seule.');
+    aura = halo = null; boite = el('div', 'pt-boite', fond);
+    const fermee = el('img', 'pt-fermee', boite); fermee.alt = ''; fermee.draggable = false; fermee.fetchPriority = 'high'; poser(fermee, P.fermee);
+    lumiere = el('div', 'pt-lueur', boite); souffle = el('div', 'pt-souffle', lumiere);
+    rai = el('i', 'pt-rai', boite); rai.style.left = P.sol[0] * 100 + '%'; rai.style.top = P.sol[1] * 100 + '%'; rai.style.background = `radial-gradient(closest-side, ${pale(.6, .95)}, ${pale(0, .35)} 55%, transparent)`;
+    poudre = el('div', 'pt-poudre', boite);
+    img = { fermee, lueur: charger('lueur'), ouvre: new Image(), monde: new Image() };
+    doc.documentElement.appendChild(hote);
+    cadrer();
+    return fermee;
+  }
+  /* le reste de la porte, après la première image (rien ne la retarde) : la lumière, la vie, puis l'ouverture ; ce qui n'est pas là à temps, on s'en passe */
+  function suitePorte() {
+    if (!P || !boite) return;
+    const moi = boite, voir = () => { if (moi === boite && moi.isConnected) trancher(); };
+    if (img.lueur.complete) voir(); else img.lueur.addEventListener('load', voir, { once: true });
+    if (calme) return;
+    img.ouvre = charger('ouvre'); img.monde = charger('monde');
+    souffle.animate([{ opacity: .88 }, { opacity: 1 }, { opacity: .88 }], { duration: 2600, iterations: Infinity, easing: 'ease-in-out' });
+    for (let i = 0; i < 22; i++) {
+      const g = el('i', 'pt-grain', poudre), t = 2 + alea() * 3, d = 3500 + alea() * 4000, dx = (alea() - .5) * 40;
+      g.style.left = 18 + alea() * 64 + '%'; g.style.top = 62 + alea() * 30 + '%'; g.style.width = g.style.height = t + 'px'; g.style.background = pale(.6, 1); g.style.boxShadow = `0 0 ${t * 3}px ${pale(0, 1)}`;
+      g.animate([{ opacity: 0, transform: 'translate(0,0)' }, { opacity: .9, transform: `translate(${dx}px,-40px)`, offset: .4 }, { opacity: 0, transform: `translate(${-dx * .4}px,-110px)` }], { duration: d, delay: -alea() * d, iterations: Infinity });
+    }
+    animerPorte();
+  }
+  /* jusqu'où va la lumière à l'avancement p : du milieu du seuil vers les coins, puis le long du contour ; flaque au sol ; tout à la fin */
+  function masque(p, moities) {
+    const m = doc.createElement('canvas'), w = (m.width = 30), h = (m.height = 40), x = m.getContext('2d');
+    x.lineCap = x.lineJoin = 'round';
+    for (const { r, L: long } of moities) {
+      const fin = long[long.length - 1] * doux(p * .92 + .04);
+      for (const [ep, al] of [[.16, .28], [.09, .45], [.045, 1]]) {
+        x.strokeStyle = `rgba(255,255,255,${al})`; x.lineWidth = w * ep; x.beginPath(); x.moveTo(r[0][0] * w, r[0][1] * h);
+        for (let i = 1; i < r.length; i++) { const u = Math.min(1, (fin - long[i - 1]) / (long[i] - long[i - 1] || 1)); if (u <= 0) break; x.lineTo((r[i - 1][0] + (r[i][0] - r[i - 1][0]) * u) * w, (r[i - 1][1] + (r[i][1] - r[i - 1][1]) * u) * h); if (u < 1) break; }
+        x.stroke();
+      }
+    }
+    const g = x.createRadialGradient(0, 0, 0, 0, 0, 1); g.addColorStop(0, '#fff'); g.addColorStop(.75, 'rgba(255,255,255,.9)'); g.addColorStop(1, 'rgba(255,255,255,0)');
+    x.save(); x.translate(P.sol[0] * w, P.sol[1] * h + h * .06); x.scale(w * (.1 + .42 * doux(p * 1.6)), h * .11); x.fillStyle = g; x.beginPath(); x.arc(0, 0, 1, 0, 7); x.fill(); x.restore();
+    x.fillStyle = `rgba(255,255,255,${doux((p - .72) / .28)})`; x.fillRect(0, 0, w, h);
+    return m;
+  }
+  function trancher() {
+    if (tranches.length || !img.lueur.naturalWidth) return;
+    const c = P.contour; let k = 0; c.forEach((p, i) => { if (p[1] < c[k][1]) k = i; });
+    const moitie = (pts) => { const r = [P.sol, ...pts], long = [0]; for (let i = 1; i < r.length; i++) long.push(long[i - 1] + Math.hypot((r[i][0] - r[i - 1][0]) * P.l, (r[i][1] - r[i - 1][1]) * P.h)); return { r, L: long }; };
+    const moities = [moitie(c.slice(0, k + 1)), moitie(c.slice(k).reverse())];
+    let avant = null;
+    for (let i = 0; i < TRANCHES; i++) {
+      const m = masque((i + 1) / TRANCHES, moities), t = toile(img.lueur.naturalWidth, img.lueur.naturalHeight, 'pt-tranche', souffle), x = t.getContext('2d');
+      x.drawImage(img.lueur, 0, 0); x.globalCompositeOperation = 'lighter'; x.globalAlpha = .6; x.drawImage(img.lueur, 0, 0); x.globalAlpha = 1; x.globalCompositeOperation = 'destination-in'; x.drawImage(m, 0, 0, t.width, t.height);
+      if (avant) { x.globalCompositeOperation = 'destination-out'; x.drawImage(avant, 0, 0, t.width, t.height); }
+      avant = m; tranches.push(t);
+    }
+    /* le halo : la lumière en tout petit, réagrandie (floue), par-dessus */
+    halo = toile(P.l >> 3, P.h >> 3, 'pt-halo', souffle); halo.getContext('2d').drawImage(img.lueur, 0, 0, halo.width, halo.height);
+    /* l'aura : une clarté de la couleur de la porte, au sol et tout autour */
+    aura = el('i', 'pt-aura', souffle); aura.style.background = `radial-gradient(ellipse 42% 14% at ${P.sol[0] * 100}% ${P.sol[1] * 100 + 1}%, ${pale(.5, .75)}, ${pale(0, .25)} 55%, transparent), radial-gradient(ellipse 50% 48% at 50% 58%, ${pale(0, .22)}, ${pale(0, .1)} 60%, transparent)`;
+    animerPorte();
+  }
+  function cadrerPorte() {
+    if (!boite) return;
+    const e = Math.min(W / P.l, Hh / P.h), w = P.l * e, h = P.h * e;
+    boite.style.cssText = `left:${(W - w) / 2}px;top:${(Hh - h) / 2}px;width:${w}px;height:${h}px`;
+  }
+  /* de l'avancement affiché à l'avancement visé, sur la même durée que le coureur */
+  function animerPorte() {
+    if (!boite) return;
+    for (const a of animsP.splice(0)) a.cancel();
+    const d = ici(), reste = Math.max(1, t0 + duree - perf()), v = vers;
+    const mener = (e, f) => {
+      if (!e) return;
+      e.style.opacity = f(v);
+      if (v - d < .001) return;
+      animsP.push(e.animate(Array.from({ length: 25 }, (_, i) => ({ opacity: f(d + (v - d) * i / 24) })), { duration: reste }));
+    };
+    tranches.forEach((t, i) => mener(t, (u) => Math.max(0, Math.min(1, u * TRANCHES - i))));
+    mener(lumiere, (u) => .45 + .55 * doux(u));
+    mener(halo, (u) => .8 * u * u);
+    mener(aura, (u) => u * u);
+    mener(poudre, (u) => .15 + .85 * u);
+  }
+  /* un toucher pendant le chargement : la porte tremble, un coup frappé, un rai de lumière ; rien n'est bloqué */
+  function frapper(e) {
+    if (calme || !boite) return;
+    boite.animate([{ translate: '0 0', rotate: '0deg' }, { translate: '-4px 0', rotate: '-.35deg' }, { translate: '4px 0', rotate: '.35deg' }, { translate: '-2px 0', rotate: '-.15deg' }, { translate: '0 0', rotate: '0deg' }], { duration: 380 });
+    rai.animate([{ opacity: 0, transform: 'translate(-50%,-50%) scaleX(.4)' }, { opacity: .8, transform: 'translate(-50%,-50%) scaleX(1)', offset: .45 }, { opacity: 0, transform: 'translate(-50%,-50%) scaleX(1.15)' }], { duration: 900, easing: 'ease-in-out' });
+    if (e && (e.clientX || e.clientY)) {
+      const o = el('i', 'pt-coup', fond); o.style.left = e.clientX + 'px'; o.style.top = e.clientY + 'px'; o.style.borderColor = pale(.4, .9);
+      o.animate([{ opacity: .8, transform: 'scale(.25)' }, { opacity: 0, transform: 'scale(1.5)' }], { duration: 600, easing: 'ease-out' }).onfinish = () => o.remove();
+    }
+  }
+  function pretPorte() {
+    court = !scenesEnCours && T.pret - (T.image || T.pret) < COURT;   // tout était déjà là : on ne fait pas attendre
+    const delai = court ? 0 : Math.max(360, MINI - (perf() - T.image));  // le temps de voir la porte, et sa lumière au complet
+    minuterie = setTimeout(ouvrir, delai);
+  }
+  /* l'ouverture, puis la traversée ; le module repart (entrer) au milieu de celle-ci et l'écran fond sur lui */
+  function ouvrir() {
+    clearTimeout(minuterie);
+    if (ouvrant || !A.couvre || !boite) return;
+    ouvrant = true;
+    if (calme) { fondu = 500; entrer(); return; }
+    const dpr = Math.min(1.5, window.devicePixelRatio || 1), C = toile(Math.round(W * dpr), Math.round(Hh * dpr), 'pt-film', fond), X = C.getContext('2d');
+    const e = Math.min(C.width / P.l, C.height / P.h), w = P.l * e, h = P.h * e, a = (C.width - w) / 2, b = (C.height - h) / 2;
+    const cx = a + w * P.sol[0], cy = b + h * .54, D = court ? ABREGE : OUVRE, planche = prete(img.ouvre) ? img.ouvre : null;
+    /* le monde entrevu, aux bords fondus : jamais un rectangle posé sur le noir */
+    let monde = null;
+    if (!court && prete(img.monde)) {
+      monde = doc.createElement('canvas'); monde.width = img.monde.naturalWidth; monde.height = img.monde.naturalHeight; const m = monde.getContext('2d');
+      m.drawImage(img.monde, 0, 0); m.globalCompositeOperation = 'destination-in'; m.translate(monde.width / 2, monde.height / 2); m.scale(monde.width / 2, monde.height / 2);
+      const g = m.createRadialGradient(0, 0, 0, 0, 0, 1); g.addColorStop(0, '#000'); g.addColorStop(.45, '#000'); g.addColorStop(1, 'transparent'); m.fillStyle = g; m.fillRect(-1, -1, 2, 2);
+    }
+    const voirMonde = (k, al) => { const s = Math.max(C.width / monde.width, C.height / monde.height) * k, lw = monde.width * s, lh = monde.height * s; X.globalAlpha = al; X.drawImage(monde, (C.width - lw) / 2, (C.height - lh) / 2, lw, lh); X.globalAlpha = 1; };
+    /* la lumière qui gagne tout : teintée, jamais blanche */
+    const inonder = (u) => { const R = Math.hypot(C.width, C.height) * (.15 + u), g = X.createRadialGradient(cx, cy, 0, cx, cy, R); g.addColorStop(0, pale(.85, u)); g.addColorStop(.5, pale(.45, u * .85)); g.addColorStop(1, pale(0, u * .2)); X.fillStyle = g; X.fillRect(0, 0, C.width, C.height); };
+    const porteEn = (k) => {
+      const z = 1 + (court ? .5 : 1.5) * k * k * k;
+      X.save(); X.translate(cx, cy); X.scale(z, z); X.translate(-cx, -cy);
+      if (planche) {
+        const u = k * (P.images - 1), i = Math.floor(u), j = Math.min(P.images - 1, i + 1);
+        const vue = (n, al) => { X.globalAlpha = al; X.drawImage(planche, (n % P.colonnes) * P.lo, Math.floor(n / P.colonnes) * P.ho, P.lo, P.ho, a, b, w, h); };
+        vue(i, 1); vue(j, u - i);
+      } else {   /* sans les images d'ouverture : un jour de lumière s'élargit dans l'embrasure jusqu'à la remplir */
+        X.drawImage(img.fermee, a, b, w, h);
+        X.save(); X.beginPath(); P.contour.forEach(([x, y], i) => X[i ? 'lineTo' : 'moveTo'](a + x * w, b + y * h)); X.closePath(); X.clip();
+        const xs = P.contour.map((p) => p[0]), large = (Math.max(...xs) - Math.min(...xs)) * w * doux(k * 1.15), g = X.createLinearGradient(cx - large / 2, 0, cx + large / 2, 0);
+        g.addColorStop(0, pale(0, 0)); g.addColorStop(.2, pale(.4, .95)); g.addColorStop(.5, pale(.8, 1)); g.addColorStop(.8, pale(.4, .95)); g.addColorStop(1, pale(0, 0));
+        X.globalAlpha = doux(k * 2); X.fillStyle = g; X.fillRect(cx - large / 2, b, large, h); X.restore();
+      }
+      if (prete(img.lueur)) { X.globalCompositeOperation = 'screen'; X.globalAlpha = 1 - doux(k / .45); X.drawImage(img.lueur, a, b, w, h); }
+      X.restore();
+    };
+    let debut = 0, parti = false;
+    const partir = () => { if (parti || boite !== moi) return; parti = true; clearTimeout(filet); fondu = court ? 260 : 450; entrer(); };
+    const moi = boite, filet = setTimeout(partir, D + 900);   // un onglet caché ne donne pas d'images
+    const image = (t) => {
+      if (!C.isConnected) return;
+      debut = debut || t;
+      const dt = t - debut, k = Math.min(1, dt / D), v = court ? 0 : Math.max(0, Math.min(1, (dt - D) / TRAVERSE)), m = doux(v);
+      X.globalCompositeOperation = 'source-over'; X.globalAlpha = 1; X.fillStyle = '#000'; X.fillRect(0, 0, C.width, C.height);
+      if (v < 1) porteEn(k);
+      X.globalCompositeOperation = 'source-over'; X.globalAlpha = 1;
+      if (monde && k > .55) voirMonde(.8 + .85 * m, doux((k - .55) / .45));
+      if (!court) inonder((monde ? .45 : .7) * doux((dt - D * .65) / (D * .35 + TRAVERSE)));
+      /* plafond : rien à l'écran n'atteint le blanc pur */
+      X.globalCompositeOperation = 'multiply'; X.fillStyle = '#eeebe4'; X.fillRect(0, 0, C.width, C.height);
+      A.porte.etat = dt < D ? 'ouvre' : 'traverse';
+      if (dt >= (court ? D : D + TRAVERSE * .5)) partir();
+      if (dt < D + TRAVERSE + 500) vraiRAF(image);
+    };
+    vraiRAF(image);
+    boite.style.visibility = 'hidden';
+  }
+  if (P) A.porte = { id: P.id, etat: 'fermee', avancement: () => ici(), charge: () => ({ ouvre: !!img.ouvre && prete(img.ouvre), monde: !!img.monde && prete(img.monde) }) };
+
   /* ------------------------------------------------------------ toucher */
   let voeu = false, fini = false, sorti = null, fois = 0; const attendusSortie = [];
   const DITS = ['J’y vais dès que c’est prêt !', 'Promis, je me dépêche !', 'Oui, oui, j’arrive !'];
@@ -299,7 +480,8 @@
     bulle.className = 'at-bulle vue' + (x > W * 0.6 ? ' droite' : x < W * 0.25 ? ' gauche' : '');
     bulle.style.transform = `scale(${1 / s})`;
   }
-  function toucher() {
+  function toucher(e) {
+    if (F.porte) { if (ouvrant) return; if (A.pret) ouvrir(); else frapper(e); return; }
     if (A.pret) { entrer(); return; }
     voeu = true; dire(DITS[fois++ % DITS.length]);
   }
@@ -312,7 +494,7 @@
     e.stopImmediatePropagation();
     if (e.type === 'wheel' || e.type === 'contextmenu') e.preventDefault();
     if (!A.couvre) return;
-    if (e.type === 'click' || (e.type === 'keydown' && (e.key === 'Enter' || e.key === ' '))) toucher();
+    if (e.type === 'click' || (e.type === 'keydown' && (e.key === 'Enter' || e.key === ' '))) toucher(e);
   }
   const barrieres = (oui) => { for (const t of TYPES) window[oui ? 'addEventListener' : 'removeEventListener'](t, barrer, { capture: true, passive: false }); };
 
@@ -320,7 +502,9 @@
   function pret() {
     if (A.pret) return; A.pret = true; T.pret = perf();
     if (!voeu && ebauche) affiner(ebauche);
-    figer(); viser(1); rendreImages(); bulle.className = 'at-bulle';
+    figer(); viser(1); rendreImages();
+    if (F.porte) { if (voeu) entrer(); else pretPorte(); return; }
+    bulle.className = 'at-bulle';
     fete();
     if (voeu) { entrer(); return; }
     invite.textContent = scenesEnCours ? 'Touche pour continuer' : 'Touche pour entrer'; invite.classList.add('vue');
@@ -336,17 +520,18 @@
   }
   function entrer() {
     if (!A.couvre) return;
-    A.couvre = false; T.entree = perf(); viser(1);
+    A.couvre = false; T.entree = perf(); viser(1); clearTimeout(minuterie);
+    const duree_ = F.porte ? fondu : 240; fondu = 240;
     reprendre(); rendreImages();
     for (const c of contextes) { try { if (c.state !== 'closed') c.resume().catch(() => {}); } catch (e) { /* */ } }
     contextes.clear();
     const h = hote; sorti = h; h.style.pointerEvents = 'none';
-    h.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 240, fill: 'forwards' });
+    h.animate([{ opacity: 1 }, { opacity: 0 }], { duration: duree_, fill: 'forwards' });
     setTimeout(() => {
       h.remove(); if (sorti !== h) return;
       /* tout est rendu : les animations, et l'image fine (25 Mo décodés) */
-      sorti = null; for (const a of anims.splice(0)) a.cancel(); vie = hote = ombre = fond = scene = plan = coureur = corps = bande = bulle = baille = invite = grande = null;
-    }, 260);
+      sorti = null; for (const a of anims.splice(0).concat(animsP.splice(0))) a.cancel(); boite = lumiere = souffle = halo = aura = poudre = rai = null; tranches = []; img = {}; vie = hote = ombre = fond = scene = plan = coureur = corps = bande = bulle = baille = invite = grande = null;
+    }, duree_ + 20);
     setTimeout(() => { if (!A.couvre) barrieres(false); }, 0);
     window.removeEventListener('resize', cadrer);
     clearTimeout(garde);
@@ -354,7 +539,7 @@
     if (F.scenes && !veille) veiller();
   }
   A.entrer = entrer;
-  A.passer = () => new Promise((ok) => { if (!A.couvre) return ok(); attendusSortie.push(ok); voeu = true; if (A.pret) entrer(); });
+  A.passer = () => new Promise((ok) => { if (!A.couvre) return ok(); attendusSortie.push(ok); voeu = true; if (A.pret) { if (F.porte) fondu = 240; entrer(); } });
 
   /* ------------------------------------------------------------ quand est-ce prêt ? */
   const annonce = () => { const P = window.VOYAGES_PREPARE; return P && P.total > 0 && P.fait < P.total ? P : null; };
@@ -406,16 +591,16 @@
   function recouvrir() {
     scenesEnCours = true; A.couvre = true; A.pret = false; voeu = false; fois = 0; T.debut = perf();
     if (sorti) { sorti.remove(); sorti = null; }
-    vise = 0; de = 0; vers = 0; duree = 1; anims.length = 0;
+    vise = 0; de = 0; vers = 0; duree = 1; anims.length = 0; boite = null;
     barrieres(true); window.addEventListener('resize', cadrer);
     const petit = monter(); hote.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 260 });
-    animer(); decorVivant(); affiner(petit);
-    const P = annonce(); if (P) viser(0.9 * P.fait / P.total);
+    T.image = perf(); animer(); decorVivant(); affiner(petit); suitePorte();
+    const N = annonce(); if (N) viser(0.9 * N.fait / N.total);
     guetter(perf(), 0, 0.93);
   }
   /* l'image fine remplace l'ébauche dès qu'elle est décodée */
   function affiner(petit) {
-    if (!A.couvre || !petit || petit.__fin) return; petit.__fin = true;
+    if (F.porte || !A.couvre || !petit || petit.__fin) return; petit.__fin = true;
     const g = new Image(); g.className = 'at-image'; g.alt = ''; g.draggable = false; poser(g, F.image); grande = g;
     g.decode().then(() => { if (petit.parentNode) petit.parentNode.insertBefore(g, petit.nextSibling); }).catch(() => {});
   }
@@ -436,7 +621,7 @@
     petit.decode().catch(() => {}).then(() => vraiRAF(() => { poseeVue(); vraiRAF(peinte); }));
     setTimeout(() => { poseeVue(); f(); }, dansUnCadre ? 2500 : 1200);
   });
-  vue.then(() => { T.image = perf(); viser(0.05); });
+  vue.then(() => { T.image = perf(); viser(0.05); if (A.couvre) suitePorte(); });
   apresLecture(() => {
     vue.then(async () => {
       cadrer();

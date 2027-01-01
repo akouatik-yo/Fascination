@@ -13,14 +13,19 @@
     [-8, 3, [[11, 53], [40, 53], [40, 76], [11, 76]]],
     [-13, 3, [[23, 82], [68, 82], [68, 130], [23, 130]]],
     [-20, 2, [[40, 134], [76, 134], [76, 156], [40, 156]]],
+    /* l'épaisseur de l'arc : des replats bas, hors de la vue du salon (au sud-ouest) et de la bibliothèque (au nord) */
+    [-24.5, 1.4, [[16, 34], [60, 30], [80, 50], [82, 90], [100, 118], [106, 150], [82, 176], [46, 180], [30, 154], [15, 100], [15, 60]]],
+    [-21, 1.2, [[-66, -40], [-66, 14], [-94, 12], [-122, -26], [-132, -84], [-116, -124], [-76, -66]]],
+    [-26.2, 1.2, [[-70, -46], [-10, -50], [52, -48], [80, -42], [94, -64], [52, -74], [-18, -72], [-70, -72]]],
+    [-27.6, .8, [[60, -34], [82, -74], [112, -82], [146, -72], [112, -50], [96, -20], [68, 0]]],
     /* plage de l'est, grève au pied de la falaise nord (cachée des fenêtres) */
-    [-28.8, 1, [[84, -44], [104, -30], [100, 60], [88, 124], [72, 140], [68, 40], [66, -30]]],
-    [-28.6, 1.5, [[-52, -47], [-10, -49], [60, -47], [86, -42], [90, -58], [50, -59], [-20, -61], [-52, -57]]],
+    [-28.8, 1, [[84, -44], [106, -30], [104, 60], [100, 130], [78, 166], [68, 40], [66, -30]]],
+    [-28.6, 1.5, [[-52, -47], [-10, -49], [60, -47], [86, -42], [96, -60], [54, -67], [-20, -66], [-52, -62]]],
     /* bois tordu, au nord-ouest */
     [-14, 1.6, [[-112, -78], [-70, -68], [-50, -84], [-48, -128], [-72, -148], [-108, -140], [-122, -108]]],
     /* dunes et marais, au nord-est (à plus de 47 degrés vus de la bibliothèque) */
-    [-26, .6, [[114, -116], [148, -124], [164, -100], [144, -78], [106, -68], [88, -78], [96, -96]]],
-    [-29.4, .8, [[158, -98], [205, -110], [238, -84], [232, -56], [196, -48], [162, -70]]],
+    [-26, .6, [[114, -118], [152, -128], [176, -102], [156, -68], [108, -56], [88, -74], [96, -96]]],
+    [-29.4, .8, [[152, -100], [205, -114], [242, -86], [236, -50], [196, -34], [160, -56]]],
     /* rochers du phare et du hangar, bras du sud */
     [-28.4, 1.2, DM.cercle(255, 154, 9, 12)],
     [-28.4, 1.2, [[190, 168], [216, 168], [216, 184], [190, 184]]],
@@ -31,12 +36,14 @@
     [3, 6, [3, 31, -.4], [19, 56, -8]],            /* grand escalier */
     [3, 4, [28, 72, -8], [34, 85, -13]],
     [2.5, 4, [50, 127, -13], [54, 137, -20]],
-    [1.5, 4.5, [68, 148, -20], [100, 162, -28.4]],
+    [1.5, 5, [68, 148, -20], [100, 162, -28.4]],
+    [.8, 14, [80, 150, -28.5], [118, 160, -28.5]],
+    [.8, 11, [118, 160, -28.5], [158, 167, -28.5]],
     [1, 4.5, [100, 162, -28.4], [172, 168, -28.4]],
     [3, 4, [-61, -30, -.4], [-72, -76, -14]],      /* corniche de l'ouest vers le bois */
     [2, 3, [-54, -82, -14], [-48, -53, -28.6]],    /* du bois à la grève */
-    [1, 5, [70, -53, -28.6], [96, -80, -26]],      /* de la grève aux dunes */
-    [1, 5, [96, -80, -26], [90, -36, -28.8]],      /* des dunes à la plage */
+    [1, 11, [70, -55, -28.6], [96, -80, -26]],     /* de la grève aux dunes */
+    [1, 12, [96, -80, -26], [90, -36, -28.8]],      /* des dunes à la plage */
     [1, 6, [140, -90, -26], [172, -78, -29.4]],
   ];
   /* bosses des dunes : [x, y, rayon, hauteur] */
@@ -107,58 +114,72 @@
       /* fenêtre sur une façade : face 's' ou 'n' (le long de x), 'e' ou 'o' (le long de y) ; ogive */
       const fen = (face, x, y, h, l = 1.3, e = 2.4) => { const ns = face === 's' || face === 'n'; V.boite(x, y, h, ns ? l : .15, ns ? .15 : l, e, or); V.rond(x, y, h + e, l / 2, l * .7, { r2: 0, cotes: 4, mat: 'or' }); };
       const corps = (x, y, l, p, h, e, faite, ns) => { V.boite(x + l / 2, y + p / 2, h, l, p, e, mur); if (faite) V.toit(x + l / 2, y + p / 2, h + e, l + .8, p + .8, faite, { ns }); };
+      /* un volume d'après un contour */
+      const bloc = (pts, h0, h1, mat = 'carton') => V.dalle(pts, h0, h1 - h0, { mat });
+      /* toit à la Mansart au-dessus des combles : presque droit, puis le faîte */
+      const mansarde = (x0, x1) => V.pose(new T.ExtrudeGeometry(new T.Shape([[-7.6, 0], [7.6, 0], [7.15, 4.3], [0, 7], [-7.15, 4.3]].map((q) => new T.Vector2(...q))), { depth: x1 - x0, bevelEnabled: false }).translate(0, 0, (x0 - x1) / 2).rotateY(Math.PI / 2), (x0 + x1) / 2, 2, 23.2, { mat: 'toit' });
       /* aile ouest (salon, salle de jeu, combles) */
-      corps(-27, -5, 18, 14, 0, 21, 7);
+      corps(-27, -5, 20, 14, 0, 23.2); mansarde(-27.4, -5.6);
+      bloc([[-12, -4.9], [-7.2, -11.9], [7.2, -11.9], [12, -4.9]], 20.8, 27.4, 'toit');     /* les combles passent au nord du tambour */
       for (const x of [-24, -20, -16, -12]) { fen('s', x, 9.08, 2); fen('s', x, 9.08, 14); }
-      /* corps central et pignons */
-      V.rond(0, 0, 0, 9.8, 24, { cotes: 8, mat: 'carton' }); V.rond(0, 0, 24, 10.4, 9, { r2: 0, cotes: 8, mat: 'toit' });
+      /* corps central : le tambour du hall dépasse des combles ; lanterne au faîte ; deux pignons */
+      bloc(DM.octogone(0, 0, 10.8), 0, 26.8);
+      V.rond(0, 0, 26.8, 11.2, 8, { r2: 1.4, cotes: 8, mat: 'toit', tour: 22.5 });
+      V.rond(0, 0, 34.8, 1.5, 2.4, { cotes: 8, mat: 'or' }); V.rond(0, 0, 37.2, 2, 2.4, { r2: 0, cotes: 8, mat: 'toit' });
       for (const x of [-7.6, 7.6]) { corps(x - 2.6, 5, 5.2, 7, 0, 19, 6, true); fen('s', x, 12.1, 3, 2, 4); fen('s', x, 12.1, 12, 2, 3); }
-      /* aile est (salle à manger, cuisine, couloir, chambres) */
-      corps(9, -5, 18, 14, 0, 21, 7); corps(9, -21, 18, 16, 0, 21, 6, true);
-      for (const x of [12, 16]) { fen('s', x, 9.08, 2); fen('s', x, 9.08, 14); }
+      /* aile est (salle à manger, cuisine, couloir, chambres, combles) */
+      corps(7, -5, 33.2, 14.2, 12.6, 10.6); mansarde(5.6, 40.4); V.boite(17, 2, 0, 20, 14, 12.6, mur);
+      corps(9, -21, 18, 16, 0, 21, 6, true);
+      for (const x of [12, 16]) { fen('s', x, 9.28, 2); fen('s', x, 9.28, 14); }
       for (const x of [12, 16.5, 21, 25]) { fen('n', x, -21.08, 2); fen('n', x, -21.08, 14); }
-      corps(27, -7, 13, 16, 12.6, 8.4, 6);          /* chambres, au-dessus de la verrière */
-      corps(29, -18, 11, 11, 12.6, 8.4, 4, true);   /* la chambre qui ment, en porte-à-faux */
+      bloc([[27, -21.1], [29.2, -21.1], [29.2, -5], [27, -5]], 12.6, 21);
+      bloc([[29, -21.2], [40.2, -18.1], [40.2, -5], [29, -5]], 12.6, 21);      /* la chambre qui ment, en porte-à-faux */
+      V.toit(34.6, -12, 21, 11.4, 14, 3.6, { ns: true });
       V.rond(38, -16, -.4, .6, 13, { mat: 'sombre', cotes: 8 });
-      for (const x of [31, 35, 38]) { fen('s', x, 9.08, 15, 1.2, 2.2); }
-      fen('e', 40.08, -14, 15); fen('e', 40.08, 2, 15);
+      for (const x of [31, 35, 38]) fen('s', x, 9.28, 15, 1.2, 2.2);
+      fen('e', 40.28, -14, 15); fen('e', 40.28, 2, 15);
+      /* les petits couloirs entre les pièces */
+      bloc([[6, -6.2], [7.4, -4.9], [9.2, -7], [9.2, -9.1]], 0, 3.4);
+      bloc([[-12.4, -8.4], [-10.4, -10.4], [-3.9, -8.2], [-5.8, -6.2]], 0, 3.8);
+      bloc(DM.rect(-31.2, -4.5, 4.4, 3.2), 0, 4);
       /* ta chambre, en encorbellement au sud */
-      V.rond(30, 12.3, 9.8, 2, 2.8, { r2: 6, cotes: 16, mat: 'sombre' }); V.rond(30, 12.3, 12.6, 6, 6.6, { cotes: 16, mat: 'carton' }); V.rond(30, 12.3, 19.2, 6.6, 5.4, { r2: 0, cotes: 16, mat: 'toit' });
-      for (const [x, y] of [[26, 16.8], [30, 18.3], [34, 16.8]]) fen('s', x, y, 14.4);
+      V.rond(30, 12.3, 9.8, 2, 2.8, { r2: 6.2, cotes: 16, mat: 'sombre' }); V.rond(30, 12.3, 12.4, 6.2, 6.8, { cotes: 16, mat: 'carton' }); V.rond(30, 12.3, 19.2, 6.8, 5.4, { r2: 0, cotes: 16, mat: 'toit' });
+      for (const [x, y] of [[26, 17], [30, 18.5], [34, 17]]) fen('s', x, y, 14.4);
       /* galerie des portraits sur arcades, terrasse de l'orage au-dessus */
       corps(-8, -21, 17, 12, 12.6, 8.4);
       for (const x of [-7, 0, 8]) V.boite(x, -20, -.4, 1.2, 1.2, 13, mur);
-      V.boite(-1, -15.5, 21, 12, 11, .5, { mat: 'sol' }); V.boite(-1, -20.8, 21.5, 12, .4, 1.2, mur);
+      V.boite(-1, -16.8, 21, 12, 8.4, .3, { mat: 'sol' }); V.boite(-1, -20.8, 21.5, 12, .4, 1.2, mur);
       for (const x of [-5, -1, 3]) fen('n', x, -21.08, 15);
       /* tour de l'horloge au-dessus du porche */
-      for (const x of [-5, 5]) V.boite(x, 13.5, 0, 1.2, 9, 8, mur);
-      V.boite(0, 14.9, 8, 11.2, 11, 25, mur); V.rond(0, 14.9, 33, 8.6, 14, { r2: 0, cotes: 4, mat: 'toit', tour: 45 }); V.rond(0, 14.9, 47, .12, 4, { mat: 'or' });
-      for (const [r, y, m] of [[4, 20.5, 'or'], [3.4, 20.6, 'carton']]) V.pose(new T.CylinderGeometry(r, r, .2, 28).rotateX(Math.PI / 2), 0, y, 26, { mat: m });
-      V.boite(0, 20.75, 26, .25, .1, 2.6, { mat: 'sombre' }); V.boite(.9, 20.75, 25.88, 2, .1, .25, { mat: 'sombre' });
-      V.toit(0, 20, 8, 7, 1.4, 3, { ns: true }); fen('s', -2.5, 20.45, 13, 1.2, 3); fen('s', 2.5, 20.45, 13, 1.2, 3);
+      for (const x of [-5.5, 5.5]) V.boite(x, 14, 0, 1.2, 10, 9.4, mur);
+      V.boite(0, 14.95, 8.8, 12.3, 11.4, 24.2, mur); V.rond(0, 14.95, 33, 9.2, 14, { r2: 0, cotes: 4, mat: 'toit', tour: 45 }); V.rond(0, 14.9, 47, .12, 4, { mat: 'or' });
+      for (const [r, y, m] of [[4, 20.5, 'or'], [3.4, 20.6, 'carton']]) V.pose(new T.CylinderGeometry(r, r, .2, 28).rotateX(Math.PI / 2), 0, y + .25, 26, { mat: m });
+      V.boite(0, 21, 26, .25, .1, 2.6, { mat: 'sombre' }); V.boite(.9, 21, 25.88, 2, .1, .25, { mat: 'sombre' });
+      V.toit(0, 20.4, 8.8, 7, 1.4, 3, { ns: true }); fen('s', -2.5, 20.7, 13, 1.2, 3); fen('s', 2.5, 20.7, 13, 1.2, 3);
       /* tour de la bibliothèque et coupole de cuivre */
-      V.rond(-18, -16, 0, 10.6, 21, { cotes: 24, mat: 'carton' }); V.rond(-18, -16, 21, 11.2, .6, { cotes: 24, mat: 'sombre' });
-      V.rond(-18, -16, 21.6, 8.4, 6.4, { cotes: 24 }); V.dome(-18, -16, 28, 8.6, { mat: 'vert' });
-      V.pose(new T.CylinderGeometry(.9, 1.2, 9, 12).rotateX(-1), -18, -11, 34.4, { mat: 'or' });
-      for (let a = 22.5; a < 360; a += 45) { const r = a * Math.PI / 180, x = -18 + 10.62 * Math.sin(r), y = -16 - 10.62 * Math.cos(r); for (const h of [2, 9]) V.boite(x, y, h, 1.3, .15, 5, { mat: 'or', tour: a }); }
+      V.rond(-18, -16, 0, 10.9, 21, { cotes: 24, mat: 'carton' }); V.rond(-18, -16, 21, 10.9, 4.4, { cotes: 24 }); V.rond(-18, -16, 25.4, 11.3, .5, { cotes: 24, mat: 'sombre' });
+      V.pose(new T.SphereGeometry(10.8, 24, 8, 0, 2 * Math.PI, 0, Math.PI / 2).scale(1, .68, 1), -18, -16, 25.6, { mat: 'vert' });
+      V.pose(new T.CylinderGeometry(.9, 1.2, 9, 12).rotateX(-1), -18, -9, 33, { mat: 'or' });
+      for (let a = 22.5; a < 360; a += 45) { const r = a * Math.PI / 180, x = -18 + 10.92 * Math.sin(r), y = -16 - 10.92 * Math.cos(r); for (const h of [2, 9]) V.boite(x, y, h, 1.3, .15, 5, { mat: 'or', tour: a }); }
       /* cathédrale : nef, toit aigu, rosace au sud, chevet au nord */
-      corps(-48, -20, 17, 34, 0, 16, 11, true);
-      V.rond(-39.5, -20, 0, 8.5, 16, { cotes: 16 }); V.rond(-39.5, -20, 16, 9, 9, { r2: 0, cotes: 16, mat: 'toit' });
-      for (const [r, y, m] of [[4.6, 14.5, 'or'], [1.3, 14.6, 'violet']]) V.pose(new T.CylinderGeometry(r, r, .2, 24).rotateX(Math.PI / 2), -39.5, y, 12.5, { mat: m });
-      V.boite(-39.5, 14.5, 0, 3.4, .2, 5, { mat: 'bois' });
-      for (const y of [-16, -10, -4, 2, 8]) { fen('o', -48.08, y, 4, 1.8, 7); fen('e', -30.92, y, 12.8, 1.2, 1.6); }
-      for (const x of [-48, -31]) { V.boite(x, 14, 0, 2, 2, 21, mur); V.rond(x, 14, 21, 1.6, 6, { r2: 0, cotes: 8, mat: 'toit' }); }
+      bloc([[-48.2, 14.2], [-48.2, -20], [-46.2, -26.2], [-39.5, -30.3], [-32.8, -26.2], [-30.8, -20], [-30.8, 14.2]], 0, 13.2);
+      V.toit(-39.5, -3, 13.2, 17.8, 34.6, 7.5, { ns: true });
+      V.rond(-39.5, -20.3, 13.2, 8.6, 7.4, { r2: 0, cotes: 12, mat: 'toit' });
+      for (const [r, y, m] of [[3.6, 14.4, 'or'], [1.1, 14.5, 'violet']]) V.pose(new T.CylinderGeometry(r, r, .2, 24).rotateX(Math.PI / 2), -39.5, y, 12, { mat: m });
+      V.boite(-39.5, 14.3, 0, 3.4, .2, 5, { mat: 'bois' });
+      for (const y of [-16, -10, -4, 2, 8]) { fen('o', -48.28, y, 3, 1.8, 7); fen('e', -30.72, y, 4.5, 1.6, 5); }
+      V.boite(-31, 14, 0, 2, 2, 19, mur); V.rond(-31, 14, 19, 1.6, 6, { r2: 0, cotes: 8, mat: 'toit' });
       /* tour de la foudre et sa passerelle */
-      V.rond(-51, 17, -.4, 5, 30.4, { cotes: 16 }); V.rond(-51, 17, 30, 5.8, 1.2, { cotes: 16, mat: 'sombre' }); V.rond(-51, 17, 31.2, .3, 4, { mat: 'sombre' }); V.boule(-51, 17, 36.2, 1.4, { mat: 'violet' });
-      for (const h of [6, 16, 24]) fen('s', -51, 22.05, h, 1.1, 2.4);
-      V.boite(-36.5, 9.2, 21, 21.5, 2, .4, { mat: 'bois', tour: -28 });
+      V.rond(-52, 18, -.4, 5.8, 31.6, { cotes: 16 }); V.rond(-52, 18, 31.2, 6.4, 1.2, { cotes: 16, mat: 'sombre' }); V.rond(-52, 18, 32.4, .3, 4, { mat: 'sombre' }); V.boule(-52, 18, 37.4, 1.4, { mat: 'violet' });
+      for (const h of [6, 16, 24]) fen('s', -52, 23.8, h, 1.1, 2.4);
+      bloc([[-27, 4], [-27, 7], [-45.9, 16.8], [-47.2, 14.4]], 20.7, 21, 'bois');
       /* grande verrière à l'est : verre */
       const verre = { mat: 'verre' };
-      V.boite(42, -1.5, 0, 30, 21, 9, verre); V.rond(46.5, -1.5, 0, 10.5, 9, { cotes: 24, mat: 'verre' });
-      V.toit(48.5, -1.5, 9, 17, 21, 3.4, { mat: 'verre' }); V.dome(48.5, -1.5, 9, 8.5, verre);
-      for (const x of [30, 34, 38, 42, 46]) { V.boite(x, 9.05, 0, .25, .25, 9, { mat: 'sombre' }); V.boite(x, -12.05, 0, .25, .25, 9, { mat: 'sombre' }); }
+      V.boite(36.5, -1.5, 0, 19.2, 21.2, 10.4, verre); V.rond(46, -1.5, 0, 10.8, 10.4, { cotes: 24, mat: 'verre' });
+      V.dome(48, -1.5, 10.4, 9, verre);
+      for (const x of [30, 34, 38, 42, 46]) { V.boite(x, 9.15, 0, .25, .25, 10.4, { mat: 'sombre' }); V.boite(x, -12.15, 0, .25, .25, 10.4, { mat: 'sombre' }); }
       /* cheminées et tourelles */
-      for (const [x, y] of [[-23, 2], [20, -13]]) V.boite(x, y, 24, 1.6, 1.6, 7, { mat: 'pierre' });
+      for (const [x, y] of [[-23, 2], [20, -13]]) V.boite(x, y, 24, 1.6, 1.6, 8, { mat: 'pierre' });
       for (const [x, y] of [[-9, 9], [9, 9], [27, -21]]) { V.rond(x, y, 0, 1.5, 24, { cotes: 8 }); V.rond(x, y, 24, 2.1, 7, { r2: 0, cotes: 8, mat: 'toit' }); }
       /* le porche : la porte au fond */
       V.boite(0, 9.6, 0, 3.4, .2, 5, { mat: 'or' });

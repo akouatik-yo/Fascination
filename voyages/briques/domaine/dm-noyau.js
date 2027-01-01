@@ -165,9 +165,9 @@
   function poseModule(c) {
     const n = new T.Vector3(Math.sin(c.az * RAD), 0, -Math.cos(c.az * RAD)), depuis = pos3(E.vue.pos);
     if (depuis.clone().sub(c.centre).dot(n) < 0) n.negate();
-    const a = E.cam.aspect, tv = Math.tan(E.cam.fov * RAD / 2), d = Math.max(c.taille / 2 / (tv * a), c.ht / 2 / tv) * 1.75;
-    const p = c.centre.clone().addScaledVector(n, d); p.y -= d * tv * .14;
-    return pose(p, Math.atan2(-n.x, n.z) / RAD, Math.atan2(c.centre.y - p.y - d * tv * .14, d) / RAD);
+    const a = E.cam.aspect, tv = Math.tan(E.cam.fov * RAD / 2), d = Math.max(c.taille / 2 / (tv * a), c.ht / 2 / tv) * 1.9;
+    const p = c.centre.clone().addScaledVector(n, d); p.y -= d * tv * .02;
+    return pose(p, Math.atan2(-n.x, n.z) / RAD, Math.atan2(c.centre.y - p.y - d * tv * .08, d) / RAD);
   }
   function placerCamera() {
     let P = poseVue();
@@ -228,6 +228,8 @@
       if (p.de && ![].concat(p.de).includes(v.id)) continue;
       marque('dm-passage' + (p.secret ? ' dm-secret' : ''), p.nom, pos3(p.pos), () => DM.aller(p.vers), { vers: p.vers, passage: true, secret: !!p.secret });
     }
+    /* un module du lieu hors champ se signale au bord, lui aussi */
+    for (const c of E.cartes) marque('dm-module', DM.nomModule(c.id), c.centre, () => choisir(c.id), { vers: 'module:' + c.id, module: true, passage: true });
     for (const c of E.cartes) {
       const b = bouton('dm-carte', E.reperes, null, () => choisir(c.id)); b.setAttribute('aria-label', DM.nomModule(c.id)); b.dataset.module = c.id;
       E.marques.push({ b, carte: c });
@@ -263,7 +265,7 @@
         x = w / 2 + dx * k; y = borne(h / 2 + dy * k, haut, bas);
       }
       /* pas de signal au bord pour un secret ni pour une simple vue hors champ derrière soi */
-      m.b.hidden = dehors && m.secret;
+      m.b.hidden = (dehors && m.secret) || (!dehors && m.module);
       if (m.b.hidden) continue;
       const d = E.cam.position.distanceTo(m.point), r = dehors ? 11 : borne(.5 / d / tv * h / 2, 15, 46), pente = dehors ? 1 : borne((E.cam.position.y - m.point.y) / d * 1.6, .32, .85);
       /* deux repères jamais l'un sur l'autre */
@@ -277,6 +279,7 @@
     }
     /* les étiquettes : lisibles, sans chevauchement */
     const prises = cartes.slice();
+    for (const m of E.marques) if (!m.carte && !m.b.hidden && !E.approche) { const ry = Math.max(7, m.r * m.pente), rx = Math.max(11, m.r); prises.push([m.x - rx, m.y - ry, 2 * rx, 2 * ry]); }
     for (const m of E.marques) {
       if (m.carte || m.b.hidden || E.approche) continue;
       const vu = !(m.dehors && !m.passage);
@@ -336,7 +339,7 @@
     libererMoteur();
     const d = DM.lieux[id], hote = el('div', 'dm-scene'); E.hote.insertBefore(hote, E.hote.firstChild);
     /* les passages et les modules deviennent les sorties de la scène ; notre repère (x, y, h) → celui de l'appareil (x, h, y) */
-    const dans = (de) => { if (!de) return undefined; const l = [].concat(de).map((x) => (S.f.vues && S.f.vues[x]) || x).filter((x) => S.vues.includes(x)); return l.length ? l : undefined; };
+    const dans = (de) => { if (!de) return undefined; const l = [].concat(de).map((x) => (S.f.vues && S.f.vues[x]) || x).filter((x) => S.vues.includes(x)); return l.length ? l : [S.vues[0]]; };   // (vues pas encore rendues : la sortie reste à l'arrivée)
     const sorties = d.passages.map((p) => ({ vers: p.vers, nom: p.nom, pos: [p.pos[0], p.pos[2], p.pos[1]], de: dans(p.de), classe: p.secret ? 'dm-secret' : 'dm-passage' }));
     for (const m of DM.modulesDe(id)) {
       const v = d.vues[0], pos = m.libre ? [v.pos[0] + Math.sin(v.az * RAD) * 4, v.pos[1] - Math.cos(v.az * RAD) * 4, d.sol] : m.pos;
@@ -344,7 +347,7 @@
     }
     E.sceneHote = hote;
     try {
-      await window.MANOIR.ouvrir(hote, { scene: DM.cheminScenes + S.f.scene, reve: DM.cheminScenes + S.f.scene + '-reve', vue: versScene(S, vid), sorties,
+      await window.MANOIR.ouvrir(hote, { scene: DM.cheminScenes + S.f.scene, reve: window.DM_SCENES && !window.DM_SCENES.includes(S.f.scene + '-reve') ? undefined : DM.cheminScenes + S.f.scene + '-reve', vue: versScene(S, vid), sorties,
         surSortie: (vers) => (vers.startsWith('module:') ? choisir(vers.slice(7)) : DM.aller(vers)) });
     } catch (e) { console.warn('scène finie ' + id + ' : ' + e.message); fermerScene(); presentes.set(id, Promise.resolve(null)); return false; }
     E.suivi = setInterval(memoriser, 900);

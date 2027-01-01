@@ -26,7 +26,7 @@ VUES = dict(
     lave=dict(pos=(4.75, 2.15, 1.22), az=214, el=3, champ=45, nom='Près de la lampe à lave'),
     fenetre=dict(pos=(1.05, -5.15, 1.45), az=238, el=8, champ=47, nom='Le banc de la fenêtre'),
     piano=dict(pos=(2.35, -2.75, 1.50), az=141, el=9, champ=47, nom='Le coin du piano'),
-    trophee=dict(pos=(6.62, 5.15, 1.68), az=77, el=4, champ=45, nom='Nez à nez'),
+    trophee=dict(pos=(7.12, 5.05, 1.74), az=71, el=6, champ=45, nom='Nez à nez'),
     cabinet=dict(pos=(5.15, -.9, 1.45), az=88, el=5, champ=47, nom='Sous la tribune'),
     tribune=dict(pos=(7.02, 2.35, 5.55), az=252, el=-13, champ=48, nom='Monter à la tribune'))
 VUES['foyer-feu'] = dict(pos=(.27, 0., 2.16), az=270, el=0, champ=26.3, nom='')   # réservée au module Feu : 3:2, de face, sans flammes ni bûches
@@ -94,6 +94,7 @@ class Salon(Hall):
             for z, l, h, m in ((ZC + .02, .16, .10, 'bois_clair'), (ZC + .20, .12, .28, 'bois'), (ZC + .38, .30, .09, 'bois_clair'), (ZC + .46, .42, .08, 'bois')): f.poutre(m, R(-L, z, -l / 2), R(L, z, -l / 2), l, h, ch=.02, n=6)
             if not s.lod:
                 for i in range(int(2 * L / .34)): u = -L + .17 + i * .34; f.dalle('ocre' if i % 2 else 'vert', R, A((u - .11, ZC + .10), (u + .11, ZC + .10), (u + .11, ZC + .25), (u, ZC + .31), (u - .11, ZC + .25)), -.145, -.10, .012)
+        for R in (N, S): f.dalle('planche', R, A((-LX - .1, ZC + .1), (LX + .1, ZC + .1), (LX + .1, ZC + .95), (-LX - .1, ZC + .95)), .0, .08, .004)      # sablière : rien ne passe sous le toit
         # pignons de planches
         for R, L in ((E, LY), (W, LY)):
             toit = A((-L - .1, ZC + .1), (L + .1, ZC + .1), (L + .1, ZC + .5), (0, ZF), (-L - .1, ZC + .5)); m = int(2 * L / .30)
@@ -269,8 +270,8 @@ def matieres_salon(argile=False, reve=False):
         e = n.math('MULTIPLY', n.math('LESS_THAN', v, n.math('MULTIPLY', al, .15)), use); c = n.mele(use, (.050, .024, .014), n.mele(.6, (.012, .030, .070), n.rampe(fil, (.2, .5), (.8, 1.4)), 'MULTIPLY'))
         n.p(Base_Color=n.mele(e, c, (.85, .52, .14)), Metallic=n.math('MULTIPLY', e, .8), Roughness=n.math('SUBTRACT', .62, n.math('MULTIPLY', e, .32)), Emission_Color=(1., .66, .26), Emission_Strength=n.math('MULTIPLY', e, 2.2 if reve else .10), Normal=n.relief(fil, .35, .006)); return n.m
     gris = MA.simple('gris_s', (.34, .33, .31), .75) if argile else None
-    M['tenture'] = gris or tenture(); M['nuit_peinte'] = gris or nuit_peinte(); M['dalle_sol'] = gris or MA.carreau('dalle_sol', (.060, .047, .042), (.150, .112, .088), (.030, .022, .018), .24); M['fonte'] = gris or MA.simple('fonte_plaque', (.050, .042, .038), .42, Metallic=.75)
-    M['sable_or'] = MA.simple('sable_or', (.75, .48, .14), .55) if argile else MA.lueur('sable_or', (1., .52, .10), 1.6); M['verre_f'] = SO._mat('verre_f', SO.m_vitre); return M
+    M['tenture'] = gris or tenture(); M['nuit_peinte'] = gris or nuit_peinte(); M['dalle_sol'] = gris or MA.carreau('dalle_sol', (.060, .047, .042), (.150, .112, .088), (.030, .022, .018), .24); M['fonte'] = gris or MA.simple('fonte_plaque', (.022, .018, .017), .46, Metallic=.6)
+    M['sable_or'] = MA.simple('sable_or', (.75, .48, .14), .55) if argile else MA.lueur('sable_or', (1., .50, .09), .75); M['verre_f'] = SO._mat('verre_f', SO.m_vitre); return M
 
 def m_monde(s, chemin, maree=0.):
     """Le dehors : la peinture de mer tendue sur l'horizon sud (130° de large), étoiles nettes ajoutées. N'éclaire pas : les lampes de la baie le font."""
@@ -283,6 +284,10 @@ def m_monde(s, chemin, maree=0.):
 def trophee(place, ident, largeur, hauteur, avance, entier, graine=1, reve=False):
     """Le trophée de l'atelier des trophées (trophees*.py : CONSTRUCTEURS, Montage) s'il existe, sinon un volume simple."""
     import bpy, salon_outils as SO, importlib
+    la = lambda i: any(i in getattr(importlib.import_module(os.path.basename(f)[:-3]), 'CONSTRUCTEURS', {}) for f in glob.glob(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'trophees*.py')))
+    if ident == 'phacochere' and not la(ident): ident = 'truite'          # en attendant le second lot
+    elif ident == 'truite' and not la('phacochere'): return None
+    elif ident == 'ecusson' and not la(ident): return SO.ecusson_vide()
     for f in sorted(glob.glob(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'trophees*.py'))):
         try:
             X = importlib.import_module(os.path.basename(f)[:-3]); C = getattr(X, 'CONSTRUCTEURS', {})
@@ -441,7 +446,7 @@ def principal():
             if vue == 'foyer-feu':
                 r = o
                 while r.parent: r = r.parent
-                if 'buches' in o or o.name.startswith(('feu_apercu', 'ap-')) or (r is not o and -6.9 < r.location.x < .5): o.hide_render = True
+                if 'buches' in o or o.name.startswith(('feu_apercu', 'ap-', 'salon-laine')) or ('fente_braise' in ' '.join(m.name for m in getattr(o.data, 'materials', ()) if m)) or (r is not o and -6.9 < r.location.x < .5): o.hide_render = True
     def temoins(s):
         """Flammes de juge, pour les aperçus."""
         import matieres, salon_outils as SO, bpy
@@ -459,13 +464,14 @@ def principal():
             choisir(s, v); c = camera(v, 'pano' in opt, float(opt['fov']) if 'fov' in opt else None, [float(x) for x in opt['pos'].split(',')] if 'pos' in opt else None, float(opt['az']) if 'az' in opt else None, float(opt['el']) if 'el' in opt else None); passes(s, opt.get('sortie', f'{T}/ap-%s.exr').replace('%s', v)); bpy.ops.render.render(write_still=True); dit('écrit', v)
     if 'foyer' in opt:      # module Feu : l'image (toutes lampes, séparées), puis le masque de ce qui laisse voir la flamme
         s = scene(); l = int(opt.get('l', 1536)); h = l * 2 // 3; cycles(s, l, h, int(opt.get('e', 32))); choisir(s, 'foyer-feu'); camera('foyer-feu', False); d = opt['foyer']; os.makedirs(d, exist_ok=True); passes(s, f'{d}/foyer-feu.exr'); bpy.ops.render.render(write_still=True); dit('écrit foyer-feu'); masque_foyer(s, f'{d}/foyer-masque.png'); dit('masque')
-    if 'vue' in opt:
-        s = scene(); v = opt['vue']; l = int(opt.get('l', 4096)); n, e = int(opt.get('n', 5)), int(opt.get('e', 8)); cycles(s, l, round(l * 2294 / 4096), e); choisir(s, v); camera(v, True); d = f'{T}/exr'; os.makedirs(d, exist_ok=True); sc = 'salon-reve' if reve else 'salon'
+    for v in [x for x in opt.get('vue', '').split(',') if x]:      # plusieurs vues : toutes leurs passes, dans un seul lancement
+        s = scene() if v == opt['vue'].split(',')[0] else bpy.context.scene; l = int(opt.get('l', 4096)); n, e = int(opt.get('n', 5)), int(opt.get('e', 8)); cycles(s, l, round(l * 2294 / 4096), e); choisir(s, v); camera(v, True); d = f'{T}/exr'; os.makedirs(d, exist_ok=True); sc = 'salon-reve' if reve else 'salon'
         for g in range(n):
             f = f'{d}/{sc}-{v}-{l}-{g:02d}.exr'
             if os.path.exists(f): continue
-            s.cycles.seed = g * 7919 + 1; q = f'{d}/encours-{os.getpid()}.exr'; passes(s, q); c0 = time.process_time(); bpy.ops.render.render(write_still=True); os.replace(q, f); dit('écrit', f, 'processeur', round(time.process_time() - c0), 's'); break
-        else: dit('complet')
+            s.cycles.seed = g * 7919 + 1; q = f'{d}/encours-{os.getpid()}.exr'; passes(s, q); c0 = time.process_time(); bpy.ops.render.render(write_still=True); os.replace(q, f); dit('écrit', f, 'processeur', round(time.process_time() - c0), 's')
+            if ',' not in opt['vue']: break
+        else: dit('complet', v)
     if 'geometrie' in opt: geometrie(opt['geometrie'], int(opt.get('tri', 900000)), dit, reve)
 
 def masque_foyer(s, f):
@@ -476,7 +482,7 @@ def masque_foyer(s, f):
         if o.type == 'LIGHT': o.hide_render = True
         elif o.type == 'MESH':
             for i in range(len(o.data.materials)): o.data.materials[i] = k.m
-    x = -LX + HD + .33 * ECH; me = bpy.data.meshes.new('ecran'); me.from_pydata([(x, -3, -.1), (x, 3, -.1), (x, 3, 4), (x, -3, 4)], [], [(0, 1, 2, 3)]); me.materials.append(b); o = bpy.data.objects.new('ecran', me); s.collection.objects.link(o)
+    x = -LX + HD + .33 * ECH; me = bpy.data.meshes.new('ecran'); me.from_pydata([(x, -1.55, -.1), (x, 1.55, -.1), (x, 1.55, 3.4), (x, -1.55, 3.4)], [], [(0, 1, 2, 3)]); me.materials.append(b); o = bpy.data.objects.new('ecran', me); s.collection.objects.link(o)
     s.cycles.max_bounces = 0; s.cycles.samples = 32; s.view_settings.view_transform = 'Raw'; v = s.view_layers[0]; v.use_pass_mist = False; i = s.render.image_settings; i.media_type = 'IMAGE'; i.file_format = 'PNG'; i.color_mode = 'BW'; i.color_depth = '8'; s.render.filepath = f; bpy.ops.render.render(write_still=True)
 def finir_foyer(exr, d, dose):
     """Hors de Blender : foyer-ambiance (tout sauf le feu), foyer-lumiere (le feu seul), foyer-matiere (couleur propre), foyer-apercu (somme). Lumière linéaire, encodée en racine (gamma 2), échelles dans foyer.json."""

@@ -24,7 +24,7 @@
     return DM.ouvrir(hote, { lieu: 'jetee', surModule: ouvrirModule, surMenu: accueil }).then(accueil);
   };
   D.quitter = async () => {
-    D.actif = false; DM.accueil.cacher(); DM.fermer(); hote.hidden = true; document.body.classList.remove('dm-actif', 'dm-liste');
+    D.actif = false; DM.fermer(); DM.accueil.cacher(); hote.hidden = true; document.body.classList.remove('dm-actif', 'dm-liste');
     await pret(); await reveiller(); BT.surNav && BT.surNav();
   };
 

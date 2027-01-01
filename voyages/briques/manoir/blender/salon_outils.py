@@ -249,6 +249,13 @@ def trophee_attente(graine=1, largeur=1., hauteur=1.5, avance=1., entier=False):
     for s in (-1, 1): O._tube(R, p, [(s * l * .2, -avance * .55, h * .45), (s * l * .55, -avance * .5, h * .58)], [l * .09, l * .02], 8, 8, aplati=.4); _ramure(T, F, B, (s * l * .12, -avance * .58, h * .55), (s, .15, .25), (0, 0, 1), min(largeur * .46, hauteur * .5), g, 3, False)
     MB2._lot(R, c, T, 8, 'bois'); return R
 
+def ecusson_vide(graine=1):
+    """Un écusson dont le locataire est sorti : le bois plus clair là où était la tête, deux clous, une plaque sans nom."""
+    R = O._racine('ecusson_vide'); b, c, la = M.bois('noyer', 'z'), M.bois('miel', 'z'), M.metal('vieilor'); k = 1.5; P = [(-.30, .28), (-.34, .05), (-.22, -.28), (0, -.46), (.22, -.28), (.34, .05), (.30, .28), (.12, .34), (0, .42), (-.12, .34)]
+    MB._prisme(R, b, [(x * k, z * k) for x, z in P], -.07, 0, .03); MB._prisme(R, b, [(x * k * .84, z * k * .84) for x, z in P], -.105, -.06, .025); O._tour(R, c, [(.001, 0), (.20, 0), (.205, .004), (.001, .006)], 40, (0, -.104, .06), rot=(PI / 2, 0, 0), nom='trace')
+    for s in (-1, 1): O._tube(R, la, [(s * .05, -.10, .12), (s * .05, -.16, .12), (s * .05, -.165, .16)], .008, 6, 8)
+    O._boite(R, la, (.26, .016, .07), (0, -.115, -.34), .008); return R
+
 # ------------------------------------------------------------ gestes
 def empreinte(R, force=1.):
     """Quelqu'un vient de se lever : l'assise et le dossier gardent sa forme (deux cuisses, un dos, une épaule plus lourde que l'autre)."""

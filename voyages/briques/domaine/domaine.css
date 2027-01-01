@@ -13,6 +13,8 @@
 .dm-secret i { border-color: rgba(108, 84, 148, .8); background: rgba(178, 158, 212, .45); box-shadow: none; }
 .dm-secret span { background: rgba(108, 84, 148, .6); color: #fff; font-weight: 500; font-size: 12px; font-style: italic; }
 .dm-dehors i { opacity: .8; }
+.dm-module i { border-color: #8a6a26; background: #d9a441; border-radius: 4px; }
+.dm-module span { background: #d9a441; color: #2b2013; font-weight: 700; }
 .dm-passage.dm-dehors i { border-radius: 4px; transform: translate(-50%, -50%) rotate(45deg); min-width: 16px; min-height: 16px; max-width: 18px; max-height: 18px; }
 .dm-cercle:focus-visible i, .dm-cercle:focus-visible span { outline: 3px solid #fff; }
 .dm-carte { position: absolute; left: 0; top: 0; padding: 0; border: 0; border-radius: 6px; background: transparent; pointer-events: auto; }
@@ -38,11 +40,12 @@
 /* dans une scène finie : les sorties de la brique manoir, étiquette toujours lisible quand le cercle est à l'image */
 .mr-sortie span { opacity: 1; transform: translate(-50%, 0); font-size: 13px; }
 .mr-sortie.gauche span, .mr-sortie.droite span { transform: none; }
-.mr-sortie.dehors:not(:hover):not(:focus-visible) span { opacity: 0; }
 .mr-sortie.dm-passage span { background: rgba(30, 88, 108, .88); color: #fff; }
 .mr-sortie.dm-secret span { background: rgba(108, 84, 148, .55); font-style: italic; font-size: 12px; }
 .mr-sortie.dm-module span { background: #d9a441; color: #2b2013; font-weight: 700; }
 [data-mode=scene] .mr-mesurer { display: none; }
+/* dans une scène, les boutons descendent en bas à droite : les cercles de la brique manoir évitent ce coin, pas le haut */
+[data-mode=scene] .dm-haut { top: auto; bottom: calc(8px + env(safe-area-inset-bottom)); }
 
 /* les panneaux : plan, carnet */
 .dm-panneau { position: absolute; z-index: 8; inset: calc(8px + env(safe-area-inset-top)) calc(8px + env(safe-area-inset-right)) calc(8px + env(safe-area-inset-bottom)) calc(8px + env(safe-area-inset-left)); margin: auto; max-width: 1000px; display: flex; flex-direction: column; gap: 8px; padding: 10px 12px; box-sizing: border-box; border-radius: 18px; background: #f6efe1; color: #2f2a25; box-shadow: 0 8px 40px rgba(20, 14, 24, .45); touch-action: auto; }

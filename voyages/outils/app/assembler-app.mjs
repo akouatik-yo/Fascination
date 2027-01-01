@@ -173,7 +173,12 @@ for (const [src, rel] of retenus) {
   if (h.includes(balise)) {
     for (const nom of ['hall', 'salon', 'bibliotheque'].flatMap((n) => [n, n + '-reve'])) {
       const d = path.join(de, nom); if (!fs.existsSync(path.join(d, 'lieux.json'))) continue;
-      for (const f of liste(d)) { if (/\.glb$/i.test(f)) continue; const vers = path.join(OUT, 'modules', 'manoir', 'scenes', nom, f); fs.mkdirSync(path.dirname(vers), { recursive: true }); fs.copyFileSync(path.join(d, f), vers); poids += fs.statSync(vers).size; }   // (.glb : sert à construire, pas à montrer)
+      /* une vue dont les images manquent (rendu en cours) n'est pas annoncée : sinon toute la scène retomberait sur les volumes */
+      const L = JSON.parse(fs.readFileSync(path.join(d, 'lieux.json'), 'utf8')), entiere = (v) => ['', '-parts', '-loin', '-devant'].every((x) => fs.existsSync(path.join(d, v.id + x + '.webp')));
+      const vues = L.vues.filter(entiere), manque = L.vues.filter((v) => !entiere(v)).map((v) => v.id);
+      if (manque.length) console.warn(`  ! scène ${nom} : vues incomplètes, écartées : ${manque.join(', ')}`);
+      if (!vues.length) continue;
+      for (const f of liste(d)) { if (/\.glb$/i.test(f)) continue; const vers = path.join(OUT, 'modules', 'manoir', 'scenes', nom, f); fs.mkdirSync(path.dirname(vers), { recursive: true }); if (f === 'lieux.json') fs.writeFileSync(vers, JSON.stringify({ ...L, vues })); else fs.copyFileSync(path.join(d, f), vers); poids += fs.statSync(vers).size; }   // (.glb : sert à construire, pas à montrer)
       emportees.push(nom);
     }
     fs.writeFileSync(accueil, h.replace(balise, `<script>window.DM_SCENES=${JSON.stringify(emportees)}</script>` + balise));

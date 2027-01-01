@@ -33,17 +33,18 @@
     g.addEventListener('click', () => { DM.fermerPanneau(); DM.aller(id); });
   }
   function dessinIle(boite) {
-    const x0 = -150, y0 = -175, l = 440, p = 380;
+    const x0 = -140, y0 = -170, l = 420, p = 370;
     const s = svg('svg', { viewBox: `${x0} ${y0} ${l} ${p}`, class: 'dm-pl-svg' }, boite);
+    const r = s.getBoundingClientRect(), t = Math.max(13, Math.min(26, 11 / (Math.min(r.width / l, r.height / p) || 1)));   // des noms d'au moins 11 px
     svg('image', { x: x0, y: y0, width: l, height: p, href: imageIle(x0, y0, l, p), preserveAspectRatio: 'none' }, s);
     const m = svg('g', {}, s); svg('path', { d: 'M-52 -30H58V12H6V24H-6V12H-52Z', class: 'dm-pl-sol' }, m);
-    ecrire(m, 0, -2, 'Le manoir', 13, 14);
+    ecrire(m, 0, -2, 'Le manoir', t, 14);
     toucher(m, 'hall');
     for (const id in ILE) {
       if (id === 'manoir') continue;
       const [x, y] = ILE[id], g = svg('g', {}, s);
       svg('circle', { cx: x, cy: y, r: 17, class: 'dm-pl-sol' }, g);
-      ecrire(g, x, y + 31, DM.nomLieu(id).replace(' et le labyrinthe', '').replace(' et le phare', ''), 13, 16);
+      ecrire(g, x, y + 17 + t, DM.nomLieu(id).replace(' et le labyrinthe', '').replace(' et le phare', ''), t, 16);
       if (finis[id]) ecrire(g, x, y + 5, '★', 16, 2);
       toucher(g, id);
       if (etatDe(id) === 'ici') svg('circle', { cx: x, cy: y, r: 6, class: 'dm-pl-point' }, g);

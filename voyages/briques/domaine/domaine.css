@@ -96,3 +96,7 @@
 .dm-accueil-carte .dm-b { min-height: 48px; flex: none; }
 .dm-accueil-carte .dm-petit { min-height: 44px; align-self: center; font-size: 13px; background: none; }
 @media (orientation: portrait) { .dm-accueil { align-items: flex-end; justify-content: center; background: linear-gradient(0deg, rgba(30, 24, 38, .5), rgba(30, 24, 38, 0) 60%); } .dm-accueil-carte { margin: auto auto 0; } }
+.dm-tete { flex-wrap: nowrap; }
+.dm-tete h2 { flex: 1; min-width: 0; }
+.dm-tete .dm-b { flex: none; }
+@media (orientation: portrait) { .dm-message { bottom: auto; top: calc(116px + env(safe-area-inset-top)); } .dm-tete h2 { font-size: 16px; } }

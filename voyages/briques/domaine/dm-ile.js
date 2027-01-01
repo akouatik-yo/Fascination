@@ -4,8 +4,17 @@
   'use strict';
   const DM = window.DM, T = window.THREE, MER = -30, FOND = -34;
 
-  /* ---------- le relief : une seule fonction, faite de plates-formes et de rampes ---------- */
+  /* ---------- le relief : un arc entre deux cercles, bas tout autour, et ce qui s'y élève ---------- */
+  /* l'arc : dans le grand cercle, hors du petit (le lagon) ; côte un peu irrégulière ; arc(x, y) = distance à la côte, positive à terre */
+  const GRAND = [150, 10, 235], CREUX = [250, 15, 180];
+  const cote = (x, y) => 3.2 * Math.sin(x * .071 + y * .043) + 1.8 * Math.sin(x * .023 - y * .117);
+  const arc = DM.arc = (x, y) => [GRAND[2] - Math.hypot(x - GRAND[0], y - GRAND[1]) + cote(x, y), Math.hypot(x - CREUX[0], y - CREUX[1]) - CREUX[2] + cote(x, y)];
+  const socle = (x, y) => { const [g, c] = arc(x, y), d = Math.min(g, c);
+    if (d >= 0) return MER + Math.min(d * .3, 3);                       /* plage puis terre basse, à -27 */
+    if (g < 0) return Math.max(FOND, MER + g * .5);                     /* la mer */
+    return c > -30 ? Math.max(-31.6, MER + c * .5) : FOND; };           /* le lagon : un fond clair le long de la côte */
   /* plate-forme : [hauteur, pente des bords, contour] ; rampe : [pente, demi-largeur, [x, y, h], [x, y, h]] */
+  const BOIS = [[-48, -68], [-10, -60], [36, -64], [52, -90], [44, -142], [0, -156], [-40, -136], [-56, -100]];
   const ZONES = [
     /* plateau du manoir : falaises à l'ouest, au nord et au sud-ouest */
     [-.4, 4, [[-65, -33], [-46, -38], [40, -38], [58, -24], [63, -6], [62, 12], [56, 22], [44, 30], [-2, 30], [-8, 24], [-60, 24], [-65, 10]]],
@@ -13,45 +22,26 @@
     [-8, 3, [[11, 53], [40, 53], [40, 76], [11, 76]]],
     [-13, 3, [[23, 82], [68, 82], [68, 130], [23, 130]]],
     [-20, 2, [[40, 134], [76, 134], [76, 156], [40, 156]]],
-    /* l'épaisseur de l'arc : des replats bas, hors de la vue du salon (au sud-ouest) et de la bibliothèque (au nord) */
-    [-24.5, 1.4, [[16, 34], [60, 30], [80, 50], [82, 90], [100, 118], [106, 150], [82, 176], [46, 180], [30, 154], [15, 100], [15, 60]]],
-    [-21, 1.2, [[-66, -40], [-66, 14], [-94, 12], [-122, -26], [-132, -84], [-116, -124], [-76, -66]]],
-    [-26.2, 1.2, [[-70, -46], [-10, -50], [52, -48], [80, -42], [94, -64], [52, -74], [-18, -72], [-70, -72]]],
-    [-27.6, .8, [[60, -34], [82, -74], [112, -82], [146, -72], [112, -50], [96, -20], [68, 0]]],
-    /* plage de l'est, grève au pied de la falaise nord (cachée des fenêtres) */
-    [-28.8, 1, [[84, -44], [106, -30], [104, 60], [100, 130], [78, 166], [68, 40], [66, -30]]],
-    [-28.6, 1.5, [[-52, -47], [-10, -49], [60, -47], [86, -42], [96, -60], [54, -67], [-20, -66], [-52, -62]]],
-    /* bois tordu, au nord-ouest */
-    [-14, 1.6, [[-112, -78], [-70, -68], [-50, -84], [-48, -128], [-72, -148], [-108, -140], [-122, -108]]],
-    /* dunes et marais, au nord-est (à plus de 47 degrés vus de la bibliothèque) */
-    [-26, .6, [[114, -118], [152, -128], [176, -102], [156, -68], [108, -56], [88, -74], [96, -96]]],
-    [-29.4, .8, [[152, -100], [205, -114], [242, -86], [236, -50], [196, -34], [160, -56]]],
-    /* rochers du phare et du hangar, bras du sud */
-    [-28.4, 1.2, DM.cercle(255, 154, 9, 12)],
-    [-28.4, 1.2, [[190, 168], [216, 168], [216, 184], [190, 184]]],
-    /* fond clair du lagon */
-    [-31.6, .25, [[104, -30], [190, -45], [220, 0], [224, 100], [196, 140], [112, 130]]],
+    /* le creux du bois, au pied de la falaise nord ; les dunes au bras nord ; le marais à sa pointe */
+    [-26, .8, BOIS],
+    [-26, .6, [[140, -182], [190, -186], [202, -162], [172, -146], [138, -150]]],
+    [-29.4, .8, [[226, -192], [258, -194], [282, -178], [272, -168], [240, -170], [224, -178]]],
   ];
   const RAMPES = [
     [3, 6, [3, 31, -.4], [19, 56, -8]],            /* grand escalier */
     [3, 4, [28, 72, -8], [34, 85, -13]],
     [2.5, 4, [50, 127, -13], [54, 137, -20]],
-    [1.5, 5, [68, 148, -20], [100, 162, -28.4]],
-    [.8, 14, [80, 150, -28.5], [118, 160, -28.5]],
-    [.8, 11, [118, 160, -28.5], [158, 167, -28.5]],
-    [1, 4.5, [100, 162, -28.4], [172, 168, -28.4]],
-    [3, 4, [-61, -30, -.4], [-72, -76, -14]],      /* corniche de l'ouest vers le bois */
-    [2, 3, [-54, -82, -14], [-48, -53, -28.6]],    /* du bois à la grève */
-    [1, 11, [70, -55, -28.6], [96, -80, -26]],     /* de la grève aux dunes */
-    [1, 12, [96, -80, -26], [90, -36, -28.8]],      /* des dunes à la plage */
-    [1, 6, [140, -90, -26], [172, -78, -29.4]],
+    [1.5, 5, [68, 148, -20], [100, 166, -27.4]],
+    [4, 2, [60, -26, -.4], [45, -43, -9]],         /* le sentier en lacets vers le bois */
+    [4, 2, [45, -43, -9], [61, -48, -18]],
+    [4, 2, [61, -48, -18], [42, -60, -26]],
   ];
   /* bosses des dunes : [x, y, rayon, hauteur] */
-  const BOSSES = [[112, -104, 13, 4], [142, -110, 16, 5], [148, -90, 10, 3], [108, -82, 9, 2.5]];
+  const BOSSES = [[152, -172, 15, 5], [180, -174, 17, 5], [189, -157, 9, 2.5], [143, -155, 11, 3]];
   const dedans = (p, x, y) => { let d = false; for (let i = 0, j = p.length - 1; i < p.length; j = i++) if ((p[i][1] > y) !== (p[j][1] > y) && x < (p[j][0] - p[i][0]) * (y - p[i][1]) / (p[j][1] - p[i][1]) + p[i][0]) d = !d; return d; };
   const segment = (a, b, x, y) => { const u = b[0] - a[0], v = b[1] - a[1], k = Math.max(0, Math.min(1, ((x - a[0]) * u + (y - a[1]) * v) / (u * u + v * v))); return [Math.hypot(x - a[0] - u * k, y - a[1] - v * k), k]; };
   DM.hauteur = (x, y) => {
-    let h = FOND;
+    let h = socle(x, y);
     for (const [z, pente, p] of ZONES) {
       if (z <= h) continue;
       let d = 0; if (!dedans(p, x, y)) { d = 1e9; for (let i = 0; i < p.length; i++) d = Math.min(d, segment(p[i], p[(i + 1) % p.length], x, y)[0]); }
@@ -63,9 +53,10 @@
   };
   /* les planchers posés sur le terrain ou sur l'eau : [dessus, contour] */
   const PARVIS = [[-4, 18], [44, 18], [44, 31], [-4, 31]];
-  const QUAI = [[170, 165], [247, 153], [248, 159], [171, 171]];
-  const PONTON = DM.octogone(172, 52, 9), PLANCHE = DM.rect(96, 50.5, 34, 3), AFFUT = DM.rect(195, -81, 9, 7);
-  const PLANCHERS = [[0, PARVIS], [-28, QUAI], [-28, DM.cercle(255, 154, 9, 12)], [-28, DM.rect(190, 168, 26, 16)], [-29, PONTON], [-28.8, PLANCHE], [-28, AFFUT]];
+  const QUAI = [[270, 198.5], [346, 193], [347, 199], [271, 205]];
+  const PONTON = DM.octogone(190, 30, 9), PLANCHE = DM.rect(70, 28.5, 34, 3), AFFUT = DM.rect(247, -182, 9, 7);
+  const PHARE = DM.cercle(354, 195, 9, 12), HANGAR = DM.rect(287, 205, 26, 16);
+  const PLANCHERS = [[0, PARVIS], [-28, QUAI], [-28, PHARE], [-28, HANGAR], [-29, PONTON], [-28, PLANCHE], [-28, AFFUT]];
   const sol = DM.sol = (x, y) => { let h = DM.hauteur(x, y); for (const [z, p] of PLANCHERS) if (z > h && dedans(p, x, y)) h = z; return h; };
 
   /* ---------- outils ---------- */
@@ -74,6 +65,7 @@
   const vue = (id, nom, [x, y], c, champ = 42, haut = 1.7) => { const h = sol(x, y) + haut; return { id, nom, pos: [x, y, h], az: Math.round(az([x, y], c)), el: Math.round(Math.atan2(c[2] - h, Math.hypot(c[0] - x, c[1] - y)) * 180 / Math.PI), champ }; };
   const pas = (vers, nom, x, y, de, secret = false) => ({ vers, nom, pos: [x, y, sol(x, y)], de, secret });
   const mod = (id, x, y, vers, taille = 1.6, h) => ({ id, pos: [x, y, h === undefined ? sol(x, y) : h], taille, az: Math.round(az([x, y], vers)) });
+  DM.MATIERES.ombre = 0x5f7058;
   const ILE = ['jetee', 'lagon', 'dunes', 'marais', 'bois', 'jardins'];
   const dehors = (id, d) => DM.lieu(id, Object.assign({ ciel: true, voir: ['ile', 'dehors', ...ILE.filter((i) => i !== id)] }, d));
   const plancher = (V, h, pts, e, o) => V.dalle(pts, h - e, e, o);
@@ -86,21 +78,24 @@
   DM.lieu('ile', {
     ciel: true,
     batir(V) {
-      const PAS = 4, tri = {}, H = new Map();
+      const PAS = 4.5, tri = {}, H = new Map();
       const h = (x, y) => { const k = x + ',' + y; if (!H.has(k)) H.set(k, DM.hauteur(x, y)); return H.get(k); };
       const face = (a, b, c) => {
         if (Math.max(a[2], b[2], c[2]) <= FOND + .01) return;
         const u = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], v = [c[0] - a[0], c[1] - a[1], c[2] - a[2]];
         const n = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]], plat = Math.abs(n[2]) / Math.hypot(...n);
         const x = (a[0] + b[0] + c[0]) / 3, y = (a[1] + b[1] + c[1]) / 3, z = (a[2] + b[2] + c[2]) / 3;
-        const mat = plat < .66 ? 'pierre' : z < -26.5 || (x > 80 && y < -60) ? 'sable' : 'herbe';
+        const mat = plat < .66 ? 'pierre' : z < -28.2 || (x > 110 && y < -120) ? 'sable' : z < -25 && dedans(BOIS, x, y) ? 'ombre' : 'herbe';
         (tri[mat] = tri[mat] || []).push(a[0], a[2], a[1], b[0], b[2], b[1], c[0], c[2], c[1]);
       };
-      for (let x = -140; x < 280; x += PAS) for (let y = -168; y < 200; y += PAS) {
+      for (let x = -96; x < 332; x += PAS) for (let y = -232; y < 252; y += PAS) {
         const p = [[x, y], [x, y + PAS], [x + PAS, y + PAS], [x + PAS, y]].map(([a, b]) => [a, b, h(a, b)]);
         face(p[0], p[1], p[2]); face(p[0], p[2], p[3]);
       }
       for (const mat in tri) { const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(tri[mat], 3)); V.pose(g, 0, 0, 0, { mat, aretes: false }); }
+      /* les parapets au bord des falaises : depuis les fenêtres du bas, ils cachent la terre basse, on ne voit que la mer */
+      V.mur([-56, -34], [-44, -35.8], -1.8, 2.9, [], { mat: 'pierre', ep: .6 }); V.mur([-44, -35.8], [40, -35.8], -1.8, 2.9, [], { mat: 'pierre', ep: .6 });
+      V.mur([-45, 23], [-9, 23], -1.8, 2.9, [], { mat: 'pierre', ep: .6 });
       V.boite(0, 0, FOND - 1.2, 2400, 2400, .2, { mat: 'bleu', aretes: false });
       V.boite(0, 0, MER - .02, 2400, 2400, .02, { mat: 'eau', aretes: false });
     },
@@ -117,15 +112,15 @@
       /* un volume d'après un contour */
       const bloc = (pts, h0, h1, mat = 'carton') => V.dalle(pts, h0, h1 - h0, { mat });
       /* toit à la Mansart au-dessus des combles : presque droit, puis le faîte */
-      const mansarde = (x0, x1) => V.pose(new T.ExtrudeGeometry(new T.Shape([[-7.6, 0], [7.6, 0], [7.15, 4.3], [0, 7], [-7.15, 4.3]].map((q) => new T.Vector2(...q))), { depth: x1 - x0, bevelEnabled: false }).translate(0, 0, (x0 - x1) / 2).rotateY(Math.PI / 2), (x0 + x1) / 2, 2, 23.2, { mat: 'toit' });
+      const mansarde = (x0, x1) => V.pose(new T.ExtrudeGeometry(new T.Shape([[-7.6, 0], [7.6, 0], [7.15, 4.3], [0, 5.2], [-7.15, 4.3]].map((q) => new T.Vector2(...q))), { depth: x1 - x0, bevelEnabled: false }).translate(0, 0, (x0 - x1) / 2).rotateY(Math.PI / 2), (x0 + x1) / 2, 2, 23.2, { mat: 'toit' });
       /* aile ouest (salon, salle de jeu, combles) */
       corps(-27, -5, 20, 14, 0, 23.2); mansarde(-27.4, -5.6);
       bloc([[-12, -4.9], [-7.2, -11.9], [7.2, -11.9], [12, -4.9]], 20.8, 27.4, 'toit');     /* les combles passent au nord du tambour */
       for (const x of [-24, -20, -16, -12]) { fen('s', x, 9.08, 2); fen('s', x, 9.08, 14); }
       /* corps central : le tambour du hall dépasse des combles ; lanterne au faîte ; deux pignons */
       bloc(DM.octogone(0, 0, 10.8), 0, 26.8);
-      V.rond(0, 0, 26.8, 11.2, 8, { r2: 1.4, cotes: 8, mat: 'toit', tour: 22.5 });
-      V.rond(0, 0, 34.8, 1.5, 2.4, { cotes: 8, mat: 'or' }); V.rond(0, 0, 37.2, 2, 2.4, { r2: 0, cotes: 8, mat: 'toit' });
+      V.rond(0, 0, 26.8, 11.2, 5, { r2: 1.4, cotes: 8, mat: 'toit', tour: 22.5 });
+      V.rond(0, 0, 31.8, 1.4, 1.8, { cotes: 8, mat: 'or' }); V.rond(0, 0, 33.6, 1.9, 2,  { r2: 0, cotes: 8, mat: 'toit' });
       for (const x of [-7.6, 7.6]) { corps(x - 2.6, 5, 5.2, 7, 0, 19, 6, true); fen('s', x, 12.1, 3, 2, 4); fen('s', x, 12.1, 12, 2, 3); }
       /* aile est (salle à manger, cuisine, couloir, chambres, combles) */
       corps(7, -5, 33.2, 14.2, 12.6, 10.6); mansarde(5.6, 40.4); V.boite(17, 2, 0, 20, 14, 12.6, mur);
@@ -157,9 +152,11 @@
       V.boite(0, 21, 26, .25, .1, 2.6, { mat: 'sombre' }); V.boite(.9, 21, 25.88, 2, .1, .25, { mat: 'sombre' });
       V.toit(0, 20.4, 8.8, 7, 1.4, 3, { ns: true }); fen('s', -2.5, 20.7, 13, 1.2, 3); fen('s', 2.5, 20.7, 13, 1.2, 3);
       /* tour de la bibliothèque et coupole de cuivre */
-      V.rond(-18, -16, 0, 10.9, 21, { cotes: 24, mat: 'carton' }); V.rond(-18, -16, 21, 10.9, 4.4, { cotes: 24 }); V.rond(-18, -16, 25.4, 11.3, .5, { cotes: 24, mat: 'sombre' });
-      V.pose(new T.SphereGeometry(10.8, 24, 8, 0, 2 * Math.PI, 0, Math.PI / 2).scale(1, .68, 1), -18, -16, 25.6, { mat: 'vert' });
-      V.pose(new T.CylinderGeometry(.9, 1.2, 9, 12).rotateX(-1), -18, -9, 33, { mat: 'or' });
+      V.rond(-18, -16, 0, 10.9, 21, { cotes: 24, mat: 'carton' }); V.rond(-18, -16, 21, 10.9, 13.5, { cotes: 24 }); V.rond(-18, -16, 34.5, 11.4, .6, { cotes: 24, mat: 'sombre' });
+      V.pose(new T.SphereGeometry(10.8, 24, 8, 0, 2 * Math.PI, 0, Math.PI / 2).scale(1, .82, 1), -18, -16, 34.9, { mat: 'vert' });
+      V.rond(-18, -16, 43.5, 1, 2.2, { r2: 0, cotes: 8, mat: 'or' });
+      V.pose(new T.CylinderGeometry(.9, 1.2, 9, 12).rotateX(-1), -18, -8, 41.5, { mat: 'or' });
+      for (let i = 0; i < 12; i++) { const a = i * 30, q = a * Math.PI / 180; V.boite(-18 + 10.92 * Math.sin(q), -16 - 10.92 * Math.cos(q), 28, 1.3, .15, 3.4, { mat: 'or', tour: a }); }
       for (let a = 22.5; a < 360; a += 45) { const r = a * Math.PI / 180, x = -18 + 10.92 * Math.sin(r), y = -16 - 10.92 * Math.cos(r); for (const h of [2, 9]) V.boite(x, y, h, 1.3, .15, 5, { mat: 'or', tour: a }); }
       /* cathédrale : nef, toit aigu, rosace au sud, chevet au nord */
       bloc([[-48.2, 14.2], [-48.2, -20], [-46.2, -26.2], [-39.5, -30.3], [-32.8, -26.2], [-30.8, -20], [-30.8, 14.2]], 0, 13.2);
@@ -186,144 +183,145 @@
     },
   });
 
-  /* ---------- la jetée et le phare : l'arrivée ---------- */
+  /* ---------- la jetée et le phare : l'arrivée, à la pointe du bras sud ---------- */
   dehors('jetee', {
     sol: -28,
     batir(V) {
       plancher(V, -28, QUAI, .8, { mat: 'pierre' });
-      for (let i = 0; i < 8; i++) V.boite(176 + i * 9.5, 167.2 - i * 1.48, -34, 2.4, 5, 5.2, { mat: 'pierre', tour: -9 });
-      for (let i = 0; i < 5; i++) { const x = 180 + i * 12, y = 169.4 - i * 1.87; V.rond(x, y, -28, .08, 2.4, { mat: 'sombre', cotes: 6 }); V.boule(x, y, -25.4, .3, { mat: 'feu' }); }
-      plancher(V, -28, DM.cercle(255, 154, 9, 12), 1, { mat: 'pierre' });
-      V.rond(256, 153, -28, 3.2, 17, { r2: 2.2, mat: 'carton', cotes: 14 }); V.rond(256, 153, -11, 3, .5, { mat: 'sombre' }); V.rond(256, 153, -10.5, 1.8, 2.6, { mat: 'or', cotes: 10 }); V.rond(256, 153, -7.9, 2.6, 2.6, { r2: 0, mat: 'rouge' });
-      /* hangar à bateaux et son bassin d'essai */
-      plancher(V, -28, DM.rect(190, 168, 26, 16), 1, { mat: 'sol' });
-      V.boite(199, 178.5, -28, 15, 8, 4, { mat: 'bois' }); V.toit(199, 178.5, -24, 16, 9, 3);
-      V.boite(203, 172, -28, 18, 2.6, .8, { mat: 'sombre' }); V.boite(203, 172, -27.3, 17, 1.8, .15, { mat: 'eau', aretes: false });
+      for (let i = 0; i < 7; i++) V.boite(284 + i * 9.5, 201.2 - i * .69, -34, 2.4, 5, 5.2, { mat: 'pierre', tour: -4 });
+      for (let i = 0; i < 5; i++) { const x = 280 + i * 12, y = 203.5 - (x - 271) * .074; V.rond(x, y, -28, .08, 2.4, { mat: 'sombre', cotes: 6 }); V.boule(x, y, -25.4, .3, { mat: 'feu' }); }
+      plancher(V, -28, PHARE, 1, { mat: 'pierre' }); V.rond(354, 195, -34, 7, 5.2, { mat: 'pierre', cotes: 12 });
+      V.rond(355, 194, -28, 3.4, 20, { r2: 2.4, mat: 'carton', cotes: 14 }); V.rond(355, 194, -8, 3.2, .5, { mat: 'sombre' }); V.rond(355, 194, -7.5, 1.9, 2.8, { mat: 'or', cotes: 10 }); V.rond(355, 194, -4.7, 2.8, 2.8, { r2: 0, mat: 'rouge' });
+      /* hangar à bateaux et son bassin d'essai, sur pilotis */
+      plancher(V, -28, HANGAR, 1, { mat: 'sol' }); for (const x of [289, 300, 311]) for (const y of [207, 219]) V.boite(x, y, -34, .6, .6, 5, { mat: 'sombre' });
+      V.boite(296, 215.5, -28, 15, 8, 4, { mat: 'bois' }); V.toit(296, 215.5, -24, 16, 9, 3);
+      V.boite(300, 209, -28, 18, 2.6, .8, { mat: 'sombre' }); V.boite(300, 209, -27.3, 17, 1.8, .15, { mat: 'eau', aretes: false });
       /* cale et sous-marin rond */
-      V.boule(227, 166, -29.4, 2, { mat: 'or' }); V.rond(227, 166, -28, .8, 1.1, { mat: 'sombre' });
-      barque(V, 241, 164, -9); barque(V, 206, 163, -9);
-      V.personne(234, 155.5, -28);
+      V.boule(326, 205, -29.4, 2, { mat: 'or' }); V.rond(326, 205, -28, .8, 1.1, { mat: 'sombre' });
+      barque(V, 338, 203, -4); barque(V, 318, 190.5, -4);
+      V.personne(331, 196, -28);
     },
     vues: [
-      vue('arrivee', 'Au bout de la jetée', [247, 156], [30, 70, -22], 31, 3),
-      vue('quai', 'Le quai', [223, 157.5], [176, 168, -27], 45),
-      vue('hangar', 'Le hangar à bateaux', [210, 164.5], [197, 176, -26.5], 45, 3),
-      vue('cale', 'La cale du sous-marin', [220, 159.5], [229, 165.5, -28.6], 45, 2.2),
-      vue('phare', 'Au pied du phare', [238, 157], [256, 153, -21], 45),
+      vue('arrivee', 'Au bout de la jetée', [343, 196.2], [30, 60, -20], 28, 3),
+      vue('quai', 'Le quai', [320, 198.5], [272, 202, -27], 45),
+      vue('hangar', 'Le hangar à bateaux', [309, 200], [295, 214, -26.5], 45, 3),
+      vue('cale', 'La cale du sous-marin', [318, 197.5], [327, 205, -28.6], 45, 2.2),
+      vue('phare', 'Au pied du phare', [336, 196.5], [355, 194, -20], 45),
     ],
     passages: [
-      pas('jardins/bas', 'Vers les jardins', 178, 167.5, ['arrivee', 'quai']),
-      pas('caves', 'Le tunnel de verre', 221, 159, ['cale', 'quai'], true),
+      pas('jardins/bas', 'Vers les jardins', 281, 201, ['arrivee', 'quai', 'hangar']),
+      pas('caves', 'Le tunnel de verre', 312, 199, ['cale', 'quai', 'phare'], true),
     ],
-    modules: [mod('phare', 251, 155, [238, 157], 2), mod('eau', 203, 169.5, [210, 164.5], 1.6), mod('abysses', 226, 160.5, [220, 159.5], 1.6)],
+    modules: [mod('phare', 349, 196, [336, 196.5], 2), mod('eau', 301, 206.5, [309, 200], 1.6), mod('abysses', 324, 199.5, [318, 197.5], 1.6)],
   });
 
   /* ---------- le lagon ---------- */
   dehors('lagon', {
     sol: -29,
     batir(V) {
-      plancher(V, -29, PONTON, .6, { mat: 'bois' }); V.rond(172, 52, -33, .8, 3.4, { mat: 'sombre' });
-      plancher(V, -28.8, PLANCHE, .25, { mat: 'bois' });
-      for (const x of [100, 112, 124]) V.boite(x, 52, -33, .4, 3, 4, { mat: 'sombre' });
-      for (const [x, y] of [[176, 47], [178, 50], [177, 55]]) V.rond(x, y, -29, .5, 1.6, { mat: 'rouge', cotes: 10 });
-      V.boite(167, 56, -29, 2, 1.4, 1, { mat: 'sombre' });
-      barque(V, 133, 55, 20); barque(V, 161.5, 52, 90);
-      V.rond(140, 20, -31.3, 2.2, .2, { mat: 'verre' }); /* la trappe de verre, au fond */
-      V.personne(99, 51, -28.8); V.personne(169, 48, -29);
+      plancher(V, -29, PONTON, .6, { mat: 'bois' }); V.rond(190, 30, -33, .8, 3.4, { mat: 'sombre' });
+      plancher(V, -28, PLANCHE, .25, { mat: 'bois' });
+      for (const x of [80, 91, 102]) V.boite(x, 30, -33, .4, 3, 5, { mat: 'sombre' });
+      for (const [x, y] of [[194, 25], [196, 28], [195, 33]]) V.rond(x, y, -29, .5, 1.6, { mat: 'rouge', cotes: 10 });
+      V.boite(185, 34, -29, 2, 1.4, 1, { mat: 'sombre' });
+      barque(V, 107, 33, 20); barque(V, 179.5, 30, 90);
+      V.rond(112, 6, -31.3, 2.2, .2, { mat: 'verre' }); /* la trappe de verre, au fond */
+      V.personne(73, 29, -28); V.personne(187, 26, -29);
     },
     vues: [
-      vue('rive', 'La rive', [94, 49], [172, 52, -28], 45, 2.2),
-      vue('ponton', 'Le ponton de l’artificier', [166, 49], [180, 53, -28.4], 48, 2),
-      vue('barque', 'En barque', [133, 55], [20, 0, -6], 42, -28.4 - sol(133, 55)),
+      vue('rive', 'La rive', [66, 27], [190, 30, -28], 45, 2.2),
+      vue('ponton', 'Le ponton de l’artificier', [184, 27], [198, 31, -28.4], 48, 2),
+      vue('barque', 'En barque', [107, 33], [20, 0, -6], 42, -28.4 - sol(107, 33)),
     ],
     passages: [
-      pas('jardins/rucher', 'Vers les jardins', 91, 55, ['rive']),
-      pas('dunes/plage', 'Vers les dunes', 95, 38, ['rive']),
-      pas('salle-de-bains', 'Le siphon', 128, 51.5, ['barque'], true),
+      pas('jardins/rucher', 'Vers les jardins', 70, 40, ['rive']),
+      pas('dunes/plage', 'Vers les dunes', 65, 15, ['rive', 'ponton']),
+      pas('salle-de-bains', 'Le siphon', 101, 30, ['barque'], true),
     ],
-    modules: [mod('artifice', 174, 51, [166, 49], 1.6)],
+    modules: [mod('artifice', 192, 29, [184, 27], 1.6)],
   });
 
   /* ---------- les dunes ---------- */
   dehors('dunes', {
     sol: -25,
     batir(V) {
-      for (const [x, y] of [[124, -94], [129, -92], [134, -95]]) { const h = DM.hauteur(x, y) - .25; V.boite(x, y, h, 1.6, 1.4, .7, { mat: 'rouge' }); V.boite(x, y - .6, h, 1.6, .4, 1.7, { mat: 'rouge' }); }
-      V.boite(122, -104, DM.hauteur(122, -104) - .3, 2.4, 1, 2.6, { mat: 'bois', tour: 25 }); /* l'armoire */
-      for (let i = 0; i < 24; i++) { const x = 100 + hasard() * 55, y = -118 + hasard() * 42; V.rond(x, y, DM.hauteur(x, y), .5, .9, { r2: 0, cotes: 5, mat: 'feuille', aretes: false }); }
-      V.personne(119, -90, sol(119, -90));
+      for (const [x, y] of [[162, -163], [167, -161], [172, -164]]) { const h = DM.hauteur(x, y) - .25; V.boite(x, y, h, 1.6, 1.4, .7, { mat: 'rouge' }); V.boite(x, y - .6, h, 1.6, .4, 1.7, { mat: 'rouge' }); }
+      V.boite(158, -174, DM.hauteur(158, -174) - .3, 2.4, 1, 2.6, { mat: 'bois', tour: 25 }); /* l'armoire */
+      for (let i = 0; i < 24; i++) { const x = 140 + hasard() * 58, y = -184 + hasard() * 36; V.rond(x, y, DM.hauteur(x, y), .5, .9, { r2: 0, cotes: 5, mat: 'feuille', aretes: false }); }
+      V.personne(156, -157, sol(156, -157));
     },
     vues: [
-      vue('plage', 'Le bord des dunes', [100, -74], [135, -104, -23], 45, 2),
-      vue('fauteuils', 'Les fauteuils enfouis', [133, -84], [127, -97, -24], 45, 2),
-      vue('crete', 'La crête', [140, -108], [60, -30, -6], 45, 2),
+      vue('plage', 'Le bord des dunes', [136, -146], [172, -172, -24], 45, 2),
+      vue('fauteuils', 'Les fauteuils enfouis', [173, -149], [166, -168, -24], 45, 2),
+      vue('crete', 'La crête', [180, -176], [40, -40, -10], 45, 2),
     ],
     passages: [
-      pas('bois/greve', 'La grève, vers le bois', 92, -75, ['plage']),
-      pas('marais/affut', 'Vers le marais', 150, -88, ['fauteuils', 'crete']),
-      pas('lagon/rive', 'La plage, vers le lagon', 104, -71, ['plage']),
-      pas('chambre-hiver', 'L’armoire', 122, -102, ['fauteuils', 'crete'], true),
+      pas('bois/greve', 'Le sentier du bois', 128, -150, ['plage']),
+      pas('marais/affut', 'Vers le marais', 190, -163, ['fauteuils', 'crete']),
+      pas('lagon/rive', 'La côte, vers le lagon', 143, -143, ['plage']),
+      pas('chambre-hiver', 'L’armoire', 159, -172, ['fauteuils', 'crete'], true),
     ],
-    modules: [mod('sable', 120, -96, [133, -84], 1.6)],
+    modules: [mod('sable', 157, -164, [173, -149], 1.6)],
   });
 
   /* ---------- le marais ---------- */
   dehors('marais', {
     sol: -29,
     batir(V) {
-      for (const [x, y, r] of [[186, -92, 8], [215, -90, 10], [222, -66, 7], [180, -62, 6]]) V.rond(x, y, -29.38, r, .1, { mat: 'eau', cotes: 14, aretes: false });
-      for (let i = 0; i < 90; i++) { const x = 170 + hasard() * 60, y = -102 + hasard() * 48; if (dedans(AFFUT, x, y)) continue; V.rond(x, y, DM.hauteur(x, y), .18, 1.2 + hasard(), { r2: .02, cotes: 4, mat: 'bois', aretes: false }); }
+      for (const [x, y, rr] of [[236, -186, 7], [266, -182, 6], [244, -172, 4]]) V.rond(x, y, -29.38, rr, .1, { mat: 'eau', cotes: 14, aretes: false });
+      for (let i = 0; i < 90; i++) { const x = 224 + hasard() * 56, y = -196 + hasard() * 28; if (dedans(AFFUT, x, y) || DM.hauteur(x, y) < MER) continue; V.rond(x, y, DM.hauteur(x, y), .18, 1.2 + hasard(), { r2: .02, cotes: 4, mat: 'bois', aretes: false }); }
       plancher(V, -28, AFFUT, .25, { mat: 'bois' });
-      for (const [x, y] of [[195.3, -80.7], [203.7, -80.7], [195.3, -74.3], [203.7, -74.3]]) V.boite(x, y, -30.5, .3, .3, 6.7, { mat: 'sombre' });
-      V.toit(199.5, -77.5, -23.8, 10, 8, 2);
-      for (let i = 0; i < 160; i++) V.boite(205 + (hasard() - .5) * 34 * hasard(), -95 + (hasard() - .5) * 22, -12 + (hasard() - .5) * 9 * hasard(), .5, .2, .15, { mat: 'nuit', aretes: false });
-      V.personne(202.8, -74.8, -28);
+      for (const [x, y] of [[247.3, -181.7], [255.7, -181.7], [247.3, -175.3], [255.7, -175.3]]) V.boite(x, y, -30.5, .3, .3, 6.7, { mat: 'sombre' });
+      V.toit(251.5, -178.5, -23.8, 10, 8, 2);
+      for (let i = 0; i < 160; i++) V.boite(262 + (hasard() - .5) * 34 * hasard(), -194 + (hasard() - .5) * 22, -12 + (hasard() - .5) * 9 * hasard(), .5, .2, .15, { mat: 'nuit', aretes: false });
+      V.personne(254.8, -175.8, -28);
     },
     vues: [
-      vue('affut', 'L’affût', [197, -78], [209, -97, -23], 50),
-      vue('roseaux', 'Dans les roseaux', [172, -66], [202, -80, -25], 45),
+      vue('affut', 'L’affût', [249, -179], [268, -190, -25], 50),
+      vue('roseaux', 'Dans les roseaux', [227, -179], [254, -179, -25.5], 45),
     ],
     passages: [
-      pas('dunes/fauteuils', 'Vers les dunes', 168, -74, ['roseaux']),
-      pas('bois/greve', 'La grève, vers le bois', 182, -64, ['roseaux']),
-      pas('dunes/crete', 'La passée vers les dunes', 196, -80.2, ['affut']),
+      pas('dunes/fauteuils', 'Vers les dunes', 216, -178, ['roseaux']),
+      pas('bois/greve', 'Le sentier du bois', 222, -185, ['roseaux']),
+      pas('dunes/crete', 'La passée vers les dunes', 248, -180.5, ['affut']),
     ],
-    modules: [mod('murmuration', 202.8, -79.5, [197, -78], 1.4)],
+    modules: [mod('murmuration', 254.5, -180.5, [249, -179], 1.4)],
   });
 
-  /* ---------- le bois tordu ---------- */
+  /* ---------- le bois tordu : au pied de la falaise nord, à son ombre ---------- */
   dehors('bois', {
-    sol: -14,
+    sol: -26,
     batir(V) {
-      const s = -14;
+      const s = -26;
+      V.marches([45, -43, -8.9], [60, -26, 0], 2.4, { mat: 'pierre' }); V.marches([61, -48, -17.9], [45, -43, -9], 2.4, { mat: 'pierre' }); V.marches([42, -60, -25.9], [61, -48, -18], 2.4, { mat: 'pierre' });
       /* le chêne sur sa fourmilière */
-      V.rond(-80, -108, s, 5, 2.4, { r2: 2.4, mat: 'sable', cotes: 12 }); V.rond(-80, -108, s + 2, 1.9, 7, { r2: 1.2, mat: 'bois', cotes: 9 });
-      for (const [dx, dy, h, r] of [[0, 0, 11, 5], [-4, 1, 9, 3.4], [4, -1, 9.5, 3.6], [1, 3, 10, 3]]) boule(V, -80 + dx, -108 + dy, s + h, r, 'feuille');
-      for (const [x, y] of [[-99, -116], [-95, -121], [-102, -122]]) { V.dome(x, y, s, 2, { mat: 'sombre' }); boule(V, x + 2, y + 1, s + .6, .6, 'rose'); }
-      for (let i = 0; i < 40; i++) V.boite(-68 + (hasard() - .5) * 16, -131 + (hasard() - .5) * 14, s + .5 + hasard() * 3, .2, .2, .2, { mat: 'or', aretes: false });
-      V.rond(-63, -100, s, 1.4, 1.1, { mat: 'bois', cotes: 9 }); /* la souche */
+      V.rond(0, -115, s, 5, 2, { r2: 2.4, mat: 'sable', cotes: 12 }); V.rond(0, -115, s + 1.6, 1.9, 5, { r2: 1.2, mat: 'sombre', cotes: 9 });
+      for (const [dx, dy, h, rr] of [[0, 0, 7.5, 4.5], [-4, 1, 6, 3], [4, -1, 6.4, 3.2], [1, 3, 6.8, 2.8]]) boule(V, dx, -115 + dy, s + h, rr, 'ombre');
+      for (const [x, y] of [[-24, -121], [-21, -128], [-29, -127]]) { V.dome(x, y, s, 2, { mat: 'sombre' }); boule(V, x + 2, y + 1, s + .6, .6, 'rose'); }
+      for (let i = 0; i < 40; i++) V.boite(23 + (hasard() - .5) * 15, -132 + (hasard() - .5) * 13, s + .5 + hasard() * 3, .2, .2, .2, { mat: 'or', aretes: false });
+      V.rond(23, -50, s, 1.5, 1.2, { mat: 'bois', cotes: 9 }); /* la souche, sous la champignonnière */
       /* les arbres : loin du chêne, des clairières et des vues */
-      const libre = [[-80, -108, 10], [-97, -118, 9], [-68, -131, 10], [-63, -100, 5], [-70, -82, 7], [-92, -108, 5], [-85, -125, 6], [-61, -112, 7], [-56, -88, 6], [-92, -90, 7]];
-      let n = 0; for (let i = 0; i < 300 && n < 55; i++) {
-        const x = -118 + hasard() * 70, y = -146 + hasard() * 76; if (DM.hauteur(x, y) < s - .1 || libre.some(([a, b, r]) => Math.hypot(x - a, y - b) < r)) continue;
-        n++; const e = 5 + hasard() * 4; V.rond(x, y, s, e * .04 + .08, e * .45, { mat: 'bois', cotes: 7, aretes: false }); boule(V, x, y, s + e * .66, e * .34, 'feuille');
+      const libre = [[0, -115, 10], [-25, -125, 9], [23, -132, 10], [23, -50, 6], [36, -76, 7], [12, -100, 6], [-10, -111, 6], [10, -119, 5], [31, -62, 8], [31, -86, 6]];
+      let n = 0; for (let i = 0; i < 500 && n < 70; i++) {
+        const x = -54 + hasard() * 104, y = -152 + hasard() * 96; if (!dedans(BOIS, x, y) || libre.some(([a, b, rr]) => Math.hypot(x - a, y - b) < rr)) continue;
+        n++; const e = 4 + hasard() * 3.5, h = DM.hauteur(x, y); V.rond(x, y, h, e * .04 + .08, e * .45, { mat: 'sombre', cotes: 7, aretes: false }); boule(V, x, y, h + e * .66, e * .34, 'ombre');
       }
-      V.personne(-73, -99, s);
+      V.personne(9, -105, s);
     },
     vues: [
-      vue('lisiere', 'La lisière', [-70, -80], [-80, -108, -9], 45),
-      vue('chene', 'Le grand chêne', [-70, -96], [-81, -110, -9], 45, 2.4),
-      vue('terriers', 'Les terriers', [-89, -108], [-100, -120, -13], 45, 2.2),
-      vue('clairiere', 'La clairière', [-61, -116], [-70, -133, -12], 45),
-      vue('greve', 'Vers la grève', [-53, -84], [-8, -56, -28], 48, 2.5),
+      vue('lisiere', 'La lisière', [37, -74], [0, -115, -21], 45),
+      vue('chene', 'Le grand chêne', [13, -100], [-1, -116, -21], 45, 2.4),
+      vue('terriers', 'Les terriers', [-11, -112], [-26, -126, -25], 45, 2.2),
+      vue('clairiere', 'La clairière', [10, -119], [24, -133, -24], 45),
+      vue('greve', 'Au pied de la falaise', [33, -64], [20, -46, -24], 48, 2.5),
     ],
     passages: [
-      pas('jardins/bas', 'La corniche, vers les jardins', -68, -76, ['lisiere']),
-      pas('dunes/plage', 'La grève, vers les dunes', -53, -80, ['greve']),
-      pas('marais/roseaux', 'La grève, vers le marais', -55, -77, ['greve']),
-      pas('caves', 'La souche creuse', -63, -98, ['chene', 'lisiere'], true),
+      pas('jardins/parvis', 'Le sentier en lacets', 42, -60, ['lisiere', 'greve']),
+      pas('dunes/plage', 'Vers les dunes', 40, -88, ['lisiere', 'terriers']),
+      pas('marais/roseaux', 'Vers le marais', 38, -94, ['lisiere', 'clairiere']),
+      pas('caves', 'La souche creuse', 23, -52.5, ['greve', 'chene'], true),
     ],
-    modules: [mod('fourmiliere', -76.5, -103, [-70, -96], 1.6), mod('refuge', -96, -115, [-89, -108], 1.6), mod('lucioles', -68, -128, [-61, -116], 1.6)],
+    modules: [mod('fourmiliere', 3.5, -110, [13, -100], 1.6), mod('refuge', -22, -120, [-11, -112], 1.6), mod('lucioles', 22, -130, [10, -119], 1.6)],
   });
 
   /* ---------- les jardins et le labyrinthe ---------- */
@@ -354,14 +352,14 @@
       vue('parvis', 'Le parvis', [22, 30], [-6, 13, 9], 52),
       vue('labyrinthe', 'Au bord du labyrinthe', [25, 83], [45, 108, -13], 50, 7),
       vue('rucher', 'Le rucher', [52, 140], [63, 150, -19.5], 48, 2.5),
-      vue('bas', 'Les terrasses du bas', [68, 150], [20, 20, 2], 45, 2.5),
+      vue('bas', 'Les terrasses du bas', [44, 153], [6, 20, 6], 45, 2.5),
       vue('puits', 'Le puits', [33, 28], [41, 23, .8], 45),
     ],
     passages: [
       pas('hall/seuil', 'Entrer dans le manoir', 0, 19, ['parvis', 'grille']),
       pas('jetee/quai', 'Vers la jetée', 70, 149, ['bas', 'rucher']),
-      pas('lagon/rive', 'Vers le lagon', 47, 139, ['rucher', 'bas']),
-      pas('bois/lisiere', 'La corniche, vers le bois', 0, 27, ['parvis', 'puits']),
+      pas('lagon/rive', 'Vers le lagon', 47, 139, ['rucher', 'bas', 'labyrinthe']),
+      pas('bois/lisiere', 'Le sentier en lacets, vers le bois', 14, 28, ['parvis', 'puits', 'grille']),
       pas('caves', 'Le puits', 38, 25.5, ['puits', 'parvis'], true),
     ],
     modules: [mod('arachnofolies', 24, 69, [21, 74], 1.6), mod('ruche', 60, 147, [52, 140], 1.4)],

@@ -648,6 +648,7 @@ def poser(h, lod=0):
             else: r = merveille(**k) if nom == 'merveille' else getattr(next(m for m in (O, MB, MB2) if hasattr(m, nom)), nom)(**k); cache[cle] = r; r.location = q; r.rotation_euler = (0, 0, rz); r.scale = (grand,) * 3
         except Exception as e: print('objet', nom, k, repr(e)); continue
         r['bibelot'] = k.get('ident', nom)
+        if nom == 'globe' and grand > 2. and not lod: globe_fin(r)
         for o in r.children_recursive if vues else (): o['vues'] = vues
         if souple:      # un tapis suit le plancher gauchi
             r.location = p; bpy.context.view_layer.update()
@@ -657,6 +658,25 @@ def poser(h, lod=0):
     for o in bpy.context.scene.objects:
         if o.type == 'EMPTY' and o.name.startswith('flamme'): h.flammes.append(dict(p=np.array(o.matrix_world.translation), t=float(o.get('taille', .05)) * o.matrix_world.to_scale()[2], g=o.get('groupe', 'bougies')))
         elif o.type == 'MESH' and not o.lightgroup and not lod and o not in h.obs and any(m and brille(m) for m in o.data.materials): o.lightgroup = 'bougies'
+
+def globe_fin(r, rayon=.20, graine=15, nu=900, nv=520):
+    """Le grand globe se regarde de tout près (vue `globe`) : la même terre que objets.globe, maille par maille dix fois plus fine, côtes et méridiens nets."""
+    import random, objets as O, objets_matieres as OM
+    from mathutils import Vector, Euler, noise
+    vieux = next(o for o in r.children_recursive if o.name.startswith('sphere') and len(o.data.vertices) > 2000); g = random.Random(graine); dec = Vector((g.uniform(0, 20), g.uniform(0, 20), 3)); c = Vector((0, 0, .17 + rayon * 1.14)); inc = Euler((0, math.radians(23), 0)).to_matrix(); v, col = [], []; V = Vector
+    or_, cote, mer, fond = V((.62, .40, .13)), V((.80, .64, .33)), V((.045, .11, .11)), V((.022, .060, .068))
+    for j in range(nv + 1):
+        ph = -PI / 2 + PI * j / nv
+        for i in range(nu):
+            th = 2 * PI * i / nu; d = V((math.cos(ph) * math.cos(th), math.cos(ph) * math.sin(th), math.sin(ph))); n = noise.fractal(d * 1.9 + dec, .9, 2., 8); q = noise.fractal(d * 9. + dec, .8, 2., 4)
+            if n > .08: k = V((.50, .30, .09)).lerp(V((.17, .16, .05)), min(1, (n - .08) * 2.2)) * (1 + .35 * q)
+            elif n > .055: k = cote * (1 + .2 * q)
+            elif n > .045: k = V((.10, .05, .02))
+            else: k = mer.lerp(fond, min(1, max(0, (.03 - n) * 2.5))) * (1 + .3 * q) if (n * 26) % 1 > .10 or n < -.20 else mer * 1.7     # lignes d'eau le long des côtes
+            e = min(abs(math.remainder(ph, PI / 8)), abs(math.remainder(th, PI / 6)) * math.cos(ph)); k = k.lerp(or_, .75 * max(0, 1 - e / .0065)) if e < .0065 else k
+            v.append(c + inc @ (d * rayon * (1 + min(.10, max(0, n - .05)) * .03 + .0006 * q))); col.append(k)
+    f = [(j * nu + i, j * nu + (i + 1) % nu, (j + 1) * nu + (i + 1) % nu, (j + 1) * nu + i) for j in range(nv) for i in range(nu)]
+    o = O._maille('sphere', v, f, OM.peint('globe', .3, .1, 40, .7), r, angle=80, col=col); o.matrix_basis = vieux.matrix_basis.copy(); import bpy; bpy.data.objects.remove(vieux)
 
 # lettres et enveloppes : (x, y, z, azimut, taille, morceau de la peinture) ; morceaux : (u0, v0, u1, v1), v vers le haut
 MORCEAUX = dict(feuille=(.27, .34, .60, .72), pli=(.035, .03, .225, .30), cachet=(.72, .36, .90, .60), timbre=(.745, .70, .99, .97))

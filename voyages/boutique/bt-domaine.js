@@ -10,7 +10,9 @@
   const pret = () => new Promise((ok) => { const voir = () => (document.body.classList.contains('pret') ? ok() : setTimeout(voir, 60)); voir(); });
 
   /* ---------- la boutique dort dessous ---------- */
-  const endormir = () => { if (!D.actif || !BT.vue.lieu) return; BT.pause('domaine'); BT.son.suspendre(true); BT.vue.suspendre(); };
+  /* tant que le domaine couvre la boutique, le menu de celle-ci n'est pas « courant » : la manette va de bouton en bouton dans le domaine */
+  const menuBoutique = (oui) => { if (window.MENU && BT.interface && BT.interface.menu) window.MENU.courant = oui ? BT.interface.menu : null; };
+  const endormir = () => { if (!D.actif || !BT.vue.lieu) return; menuBoutique(false); BT.pause('domaine'); BT.son.suspendre(true); BT.vue.suspendre(); };
   const reveiller = async () => { BT.vue.mesurer(); await BT.vue.reprendre(); BT.reprise('domaine'); BT.son.suspendre(false); };
 
   const accueil = () => DM.accueil.montrer({ surListe: liste, surBoutique: () => D.quitter() });
@@ -24,7 +26,7 @@
     return DM.ouvrir(hote, { lieu: 'jetee', surModule: ouvrirModule, surMenu: accueil }).then(accueil);
   };
   D.quitter = async () => {
-    D.actif = false; DM.fermer(); DM.accueil.cacher(); hote.hidden = true; document.body.classList.remove('dm-actif', 'dm-liste');
+    D.actif = false; menuBoutique(true); DM.fermer(); DM.accueil.cacher(); hote.hidden = true; document.body.classList.remove('dm-actif', 'dm-liste');
     await pret(); await reveiller(); BT.surNav && BT.surNav();
   };
 
@@ -32,8 +34,8 @@
   function liste() {
     const N = BT.interface && BT.interface.menu;
     if (!N || !window.MENU || !window.MENU.ouvrirPlan) return;
-    document.body.classList.add('dm-liste'); window.MENU.courant = N; window.MENU.ouvrirPlan(N);
-    const veille = setInterval(() => { if (N.racine.querySelector('.mn-feuille')) return; clearInterval(veille); document.body.classList.remove('dm-liste'); }, 200);
+    document.body.classList.add('dm-liste'); menuBoutique(true); window.MENU.ouvrirPlan(N);
+    const veille = setInterval(() => { if (N.racine.querySelector('.mn-feuille')) return; clearInterval(veille); document.body.classList.remove('dm-liste'); if (D.actif && !M.courant) menuBoutique(false); }, 200);
   }
 
   /* ---------- les modules : la boutique les ouvre ; le domaine rend son moteur et reprend à la même vue ---------- */
@@ -58,7 +60,7 @@
   D.ouvrirModule = ouvrirModule;
   /* la boutique se croit de retour quand un module se ferme : elle se rendort */
   const suivant = BT.surModule;
-  BT.surModule = (m, oui) => { if (suivant) suivant(m, oui); if (!oui && D.actif) { window.MENU && (window.MENU.courant = BT.interface.menu); endormir(); } };
+  BT.surModule = (m, oui) => { if (suivant) suivant(m, oui); if (!oui && D.actif) endormir(); };
 
   /* ---------- le retour d'Android : le module, puis le panneau, puis l'accueil ---------- */
   const retour = window.voyagesRetour;

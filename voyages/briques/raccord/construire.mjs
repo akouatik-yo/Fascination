@@ -8,9 +8,6 @@ const lire = (...p) => readFileSync(join(briques, ...p));
 const uri = (mime, b) => `data:${mime};base64,${b.toString('base64')}`;
 const donnees = {}, lieux = JSON.parse(lire('manoir', 'scenes/salon/lieux.json'));
 const mettre = (f, b) => { donnees['scenes/salon/' + f] = uri(f.endsWith('json') ? 'application/json' : 'image/webp', b); };
-/* de près du feu, le cadre est plus serré que celui de la pièce : les trois cercles de sol de la vue « foyer » se posent de part et d'autre de la chouette */
-const COTES = { chouette: [-7.2, 0.35, 3.9], tapis: [-7.2, 0.35, -4.1], ras: [-7.2, 0.35, 4.9] };
-for (const c of lieux.cercles) if ([].concat(c.de).includes('foyer') && COTES[c.vers]) c.pos = COTES[c.vers];
 mettre('lieux.json', Buffer.from(JSON.stringify(lieux)));
 mettre('env.webp', lire('manoir', 'scenes/salon/env.webp'));
 for (const v of lieux.vues) for (const s of ['', '-parts', '-loin', '-devant']) mettre(v.id + s + '.webp', lire('manoir', 'scenes/salon', v.id + s + '.webp'));

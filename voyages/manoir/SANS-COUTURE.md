@@ -28,7 +28,7 @@ L'écran de chargement (les portes) est un dernier recours : seulement si rien n
 - Une image calculée fixe l'angle : au poste de travail, le regard bouge peu. Les expériences où l'on tourne librement autour de l'objet tournent l'OBJET, pas la pièce.
 
 ## Ordre
-Première preuve : **le feu du salon** (calques déjà prêts). On jette une lettre dans l'âtre sans jamais quitter la pièce. Puis la paillasse de la verrière et son microscope, qui couvrent les deux autres façons. Le mécanisme commun en sortira, pour toutes les pièces.
+Première preuve FAITE (02/01) : **le feu du salon**, brique `briques/raccord`. Puis la paillasse de la verrière et son microscope, qui couvrent les deux autres façons. Le mécanisme commun en sort, pour toutes les pièces.
 
 ## Dans chaque pièce : à rendre
 Une table « expériences » : objet, façon d'entrer (sur place, on s'approche, on traverse), vue d'usage, ce que l'expérience dessine elle-même, calques fournis, ce qui reste après son passage.

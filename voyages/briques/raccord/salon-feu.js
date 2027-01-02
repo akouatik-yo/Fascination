@@ -18,6 +18,9 @@
     else g.ellipse(cx, n, rx, ry, 0, Math.PI, 2 * Math.PI);
     g.lineTo(cx + rx, sole); g.closePath();
   }
+  /* de près du feu le cadre est plus serré que celui de la pièce : les trois cercles de sol de la vue « foyer » se placent selon la forme de l'écran,
+     de part et d'autre de la chouette en paysage, sur le tapis en portrait */
+  const CERCLES = { paysage: { chouette: [-7.2, 0.35, 3.9], tapis: [-7.2, 0.35, -4.1], ras: [-7.2, 0.35, 4.9] }, portrait: { chouette: [-5.3, 0.03, 0.98], tapis: [-3.9, 0.03, 0], ras: [-5.3, 0.03, -0.98] } };
   const PRES = { foyer: 0.95, ras: 0.75, tapis: 0.6 };   // vues où l'on touche ; et le volume qu'on y entend
   const NOMINAL = { lum: 0.1, teinte: [2.25, 0.58, 0.08] };   // ce qu'émet le feu ordinaire (mesuré) : la pièce est peinte pour lui
 
@@ -60,8 +63,10 @@
       const e = MANOIR.interne(), C = e.C; if (!C) return; S.C = C; S.vue = e.vue.id;
       S.large = S.plan.voit(C, e.w, e.hh) || (e.trans && S.large) || 0;
       const pres = S.vue in PRES;
+      if (S.vue === 'foyer') for (const c of e.cercles) { const p = CERCLES[e.w < e.hh ? 'portrait' : 'paysage'][c.vers]; if (p) c.pos = p; }
       if (vie.suivre(S.large > 0)) {
         S.du += dt; S.n++;
+        const loin = !pres && S.large < 260; if (loin !== S.loin) S.m.leger(S.loin = loin);
         /* de loin, le même feu, moins souvent ; en dernier recours, une image sur deux de près aussi */
         const pas = pres ? (S.palier > 1 ? 2 : 1) : S.large > 150 ? 2 : 3;
         if (S.n % pas === 0 || S.du > 0.2) { S.m.tracer(Math.min(0.035, S.du)); S.du = 0; }
@@ -108,6 +113,8 @@
     hote.append(tete);
     const barre = document.createElement('div'); barre.className = 'rc-barre';
     await ouverture;
+    /* contexte graphique perdu (appli mise de côté) : le manoir se rouvre seul, pas le moteur du feu ; on recharge la page */
+    MANOIR.interne().toile.addEventListener('webglcontextrestored', () => location.reload());
     hote.append(tete, barre);
     S.plan.preparer();
 

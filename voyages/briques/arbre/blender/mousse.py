@@ -7,8 +7,8 @@ from mousse_fleurs import fleur
 from corps import *                                                       # noqa: F401,F403
 
 T0 = B.T0
-B.OE = T0 + A(.056, -.128, -.004)
-B.RO = .0185
+B.OE = T0 + A(.060, -.124, .004)
+B.RO = .0265
 B.OR0 = A(.085, .010, .125)
 B.NEZ, B.TNEZ = A(0, -.150, -.022), (.010, .006, .007)
 B.LANGUE = A(0, -.02, -.02)
@@ -67,7 +67,7 @@ def teinte_tete(P):
     Q = P - T0
     c = verts(P)
     vis = lis(-.085, -.125, Q[:, 1]) * lis(.105, .070, np.abs(Q[:, 0])) * lis(.045, .015, Q[:, 2])
-    c = c + (A(.215, .235, .045) - c) * (vis * .55)[:, None]
+    c = c + (A(.330, .350, .085) - c) * (vis * .82)[:, None]
     o = np.linalg.norm(np.stack([np.abs(Q[:, 0]), Q[:, 1], Q[:, 2]], -1) - (B.OE - T0), axis=1)
     return c * (1 - .55 * np.exp(-((o - B.RO) / .008) ** 2))[:, None]
 
@@ -137,11 +137,11 @@ def plus(mar):
     mar.peau('echarpe', a, q, col, poids(len(a), SQ, cou=(1 - pan) * .5, torse=.5 + .5 * pan * 0 + pan * .5), 'laine', .004, uv=np.stack([np.arctan2(a[:, 0], -a[:, 1]) * .18, a[:, 2]], -1), groupe='echarpe')
     # le sourire : un pli sombre, large et doux
     L = []
-    for x in np.linspace(-.056, .056, 15):
-        z = -.060 + 5.2 * x * x
+    for x in np.linspace(-.062, .062, 15):
+        z = -.066 + 5.6 * x * x
         q, n = sur(tete, T0 + A(x * .6, -.02, z * .8), (x * .55, -.13, z * .25))
         L.append(q + n * .0045)
-    a, q = tube(L, [.0015, .0036, .0040, .0036, .0015], 30, 6)
+    a, q = tube(L, [.0018, .0046, .0052, .0046, .0018], 30, 6)
     mar.peau('sourire', a, q, (.035, .045, .010), un(a, 'museau'), 'luisant', rug=.9)
 
 
@@ -151,8 +151,8 @@ def faire(s):
 
 B.tete, B.machoire, B.tronc, B.jambes, B.teinte_tete, B.oreille = tete, machoire, tronc, jambes, teinte_tete, lambda Q: np.full(len(Q), 1., F)
 B.ST.update(nom='mousse', oreilles=False, gilet=False, tricot=False, chaine=False, noeud=False, sourcil=(.30, .32, .05), moustaches=0, main=(.13, .165, .022), paume=(.24, .24, .070), griffe=(.17, .20, .03), paupiere=(.20, .22, .045),
-            col_bas=lambda P, x, y, z, que: verts(P), couche=.22, lon_bras=.015, oeil=.32, peau=dict(cell=.9, ecart=.010, herbe=1),
-            lon_tete=lambda x, y, z: .0065 + .0105 * np.maximum(lis(.02, .09, z), lis(-.10, -.03, y)),
+            col_bas=lambda P, x, y, z, que: verts(P), couche=.22, lon_bras=.015, oeil=.70, peau=dict(cell=.9, ecart=.010, herbe=1),
+            lon_tete=lambda x, y, z: .0048 + .0122 * np.maximum(lis(.02, .09, z), lis(-.10, -.03, y)),
             peigne_tete=lambda q: unit(q) * .1 + A(0, 0, -.16) + .30 * np.stack([np.sin(q[:, 1] * 60), np.sin(q[:, 2] * 55), np.sin(q[:, 0] * 58)], -1),
             lon_bas=lambda P, x, y, z, que: .011 + .008 * bruit(P, 8., 9), plus=plus)
 B.preparer()

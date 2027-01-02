@@ -1334,8 +1334,8 @@
         for (let i = 0; i < l.d.length; i += 4) for (let k = 0; k < 3; k++) { const v = l.d[i + k]; if (v > 0 && v < 100) m[k] += v / n; }
         l.rgb = m;
       }
-      if (!l.d) l.d = new Float32Array(t.w * t.h * 4);
-      gl.bindFramebuffer(gl.FRAMEBUFFER, t.fb); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, l.pbo); gl.bufferData(gl.PIXEL_PACK_BUFFER, l.d.byteLength, gl.STREAM_READ); gl.readPixels(0, 0, t.w, t.h, gl.RGBA, gl.FLOAT, 0); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null);
+      const neuf = !l.d; if (neuf) l.d = new Float32Array(t.w * t.h * 4);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, t.fb); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, l.pbo); if (neuf) gl.bufferData(gl.PIXEL_PACK_BUFFER, l.d.byteLength, gl.STREAM_READ); gl.readPixels(0, 0, t.w, t.h, gl.RGBA, gl.FLOAT, 0); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null);
       l.sync = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0); gl.flush();
     }
 
@@ -1471,6 +1471,7 @@
       get sortie() { return R && R.sortie; },
       get lueur() { return R && R.lueur ? R.lueur.rgb : [0, 0, 0]; },
       get hud() { return hud; },
+      leger(oui) { if (R) R.Q = oui ? Object.assign({}, QUAL[cfg.q], { jac: 10 }) : QUAL[cfg.q]; cfg.sparks = !oui; },   // vu de loin : pression moins affinée, sans étincelles
       vieillir(s) {   // le temps passé sans qu'on regarde : le bois se consume, les sels s'usent (aucun calcul d'image)
         muet = true; for (let t = 0, n = Math.min(3600, Math.round(s * 2)); t < n; t++) { VT += 0.5; bruler(0.5); } muet = false;
         bursts = []; imps = []; proj = []; effets = []; bouffees.length = eclairs.length = 0;

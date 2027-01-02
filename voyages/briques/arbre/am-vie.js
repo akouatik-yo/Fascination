@@ -4,6 +4,12 @@
 (function () {
   'use strict';
   const AM = window.AM, { V, R, borne, lis, mele } = AM;
+  // La journée commune à tout l'arbre : dix minutes, quatre moments. Chaque logis la suit à sa façon (vie.moment(k, heure)).
+  // Pendant un moment, le temps va doucement ; d'un moment à l'autre, toutes les aiguilles filent. Absente (essais) : chacun vit à son heure.
+  AM.Journee = () => { const H = [8 * 60 + 5, 16 * 60 + 49, 18 * 60 + 2, 21 * 60 + 40], D = [150, 175, 175, 60], J = { k: 1, t: 0, H, vies: [], jour: 1, lum: 1.2 }; J.nuit = () => J.k === 3; J.heure = () => H[J.k];
+    J.suivant = () => { J.k = (J.k + 1) % 4; J.t = 0; if (J.k === 0) J.jour++; for (const v of J.vies) v.moment(J.k, H[J.k]); if (J.sur) J.sur(J.k); }; J.pas = (dt) => { J.t += dt; J.lum = mele(J.lum, [1.75, 1.2, 1, .62][J.k], 1 - Math.exp(-dt * .5)); if (J.t > D[J.k]) J.suivant(); }; J.ajoute = (v) => { J.vies.push(v); v.moment(J.k, H[J.k], 1); }; return J; };
+  // l'écart d'aiguilles à rattraper quand l'heure change d'un coup (au plus court, sur douze heures, vers l'avant)
+  AM.file = (de, a) => -((((a - de) % 720) + 720) % 720);
   AM.Acteur = (scene, corps, son, o = {}) => {
     const P = AM.Pantin(corps, { graine: o.graine || 21 }), S = P.S, al = AM.hasard((Date.now() & 0xffff) + (o.graine || 0)), h = (a, b) => a + (b - a) * al(), voix = o.voix || {};
     const A = { P, S, al, h, corps, saut: 0, oeil: () => scene.o || scene.F.oeil.p };

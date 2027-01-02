@@ -9,26 +9,12 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import bpy
 import boite
 from boite import *                                                       # noqa: F401,F403
+import decor_logis as D                                                    # noqa: E402
 import logis_blaireau as LB                                                # noqa: E402
 
 IMAGES = os.environ.get('MANOIR_IMAGES', '')
 CX = .02                                                                   # la cloison, vue par la tranche
 EP = .075
-
-
-def papier():
-    """Papier peint d'ambre, usé, à feuillages."""
-    import matieres as H
-    n = H.N('papier_ambre')
-    L = n.loc('objet')
-    v = n('TexVoronoi', 'Distance', Vector=n.fois(L, (7.5, 1, 5.5)), Scale=1.)
-    o = n('TexWave', Vector=n.fois(L, (3.7, 1, 3.)), _bands_direction='DIAGONAL', Scale=2.1, Distortion=7., Detail=2.)
-    feu = n.rampe(n.math('ADD', n.math('MULTIPLY', v, 1.2), n.math('MULTIPLY', o, .45)), (.40, 1), (.52, 0))
-    c = n.mele(n.bruit(L, 3., 4.), (.42, .20, .045), (.60, .33, .09))
-    c = n.mele(n.math('MULTIPLY', feu, .62), c, (.20, .075, .020))
-    c = n.mele(n.rampe(n.bruit(L, 1.7, 5.), (.52, 0), (.75, .5)), c, (.16, .07, .02))
-    n.p(Base_Color=c, Roughness=.85, Specular_IOR_Level=.2)
-    return n.m
 
 
 def mur(R, mat, x0, x1, y, z0=0., z1=1.72, n=40):
@@ -38,7 +24,7 @@ def mur(R, mat, x0, x1, y, z0=0., z1=1.72, n=40):
             u, v = i / (n - 1), j / (n - 1)
             x, z = x0 + (x1 - x0) * u, z0 + (z1 - z0) * v
             P.append((x, y + .004 * math.sin(x * 19 + z * 3) + .003 * math.sin(z * 23), z))
-            uv.append((x, z))
+            uv.append((x / 1.05, z / 1.05))
     return maillage('mur', P, [(j * n + i, j * n + i + 1, (j + 1) * n + i + 1, (j + 1) * n + i) for j in range(n - 1) for i in range(n - 1)], mat, uv=uv)
 
 
@@ -127,6 +113,95 @@ def abat_jour(R, x, y, z, r, plafond, energie, nom, couleur=(1., .34, .045), clo
     point(nom, (x, y, z), energie, (1., .55, .20) if nom == 'lampe' else (1., .74, .32), 'lampe', .06)
 
 
+def chez_la_loutre(R, W, g, tmp):
+    """La mer à la maison : filet, bocaux, bateaux, photos de famille, tricots partout."""
+    lai = D.m_laine()
+    BLEU, CREME, BRIQUE, VERT, OCRE = (.045, .105, .190), (.56, .46, .32), (.34, .060, .040), (.050, .150, .130), (.46, .25, .050)
+    # le mur de gauche, au-dessus de la porte : le filet et ses flotteurs
+    D.filet(R, ((-1.36, 1.44), (-.60, 1.50), .30), .060, (22, 9), g, W - .01)
+    # les étagères et leurs trésors
+    LB.etagere(R, -.60, -.045, 1.20, W, .19)
+    LB.etagere(R, -.60, -.045, .965, W, .17)
+    D.merveille(R, 'bateau-bouteille', -.44, W - .10, 1.20, large=.27)
+    D.bocal(R, -.245, W - .09, 1.20, .040, .130, g, 'coquillages')
+    D.bocal(R, -.150, W - .11, 1.20, .034, .100, g, 'sable', 'tissu')
+    D.bocal(R, -.080, W - .08, 1.20, .030, .145, g, 'perles')
+    D.merveille(R, 'nautile', -.535, W - .09, .965, haut=.155)
+    D.merveille(R, 'corail-orange', -.405, W - .085, .965, haut=.165)
+    D.bocal(R, -.305, W - .09, .965, .036, .105, g, 'coquillages', 'tissu')
+    D.merveille(R, 'boussole', -.205, W - .09, .965, haut=.115, rz=.3)
+    lv = D.objet(R, 'livres', -.105, W - .085, .965, haut=.085, graine=41, n=5, rz=.2)
+    # le mur près de la cloison : photos, coquillages encadrés
+    for k, (x, z, w, h) in enumerate(((-.50, .775, .105, .135), (-.365, .760, .120, .155), (-.225, .785, .095, .120))):
+        D.photo_cadre(R, x, W - .004, z, w, h, D.photo(os.path.join(tmp, 'photo%d.png' % k), k), (.05, -.03, .06)[k])
+    for x, z, r in ((-.105, .775, .052), (-.115, .630, .040)):
+        O._tour(R, M.bois('acajou', 'z'), [(r * .9, 0), (r, .016), (r * 1.18, .012), (r * 1.2, 0)], 40, (x, W - .004, z), rot=(PI / 2, 0, 0), fond=False)
+        O._tour(R, M.uni('carton', (.46, .36, .22), .8), [(.001, .003), (r * .95, .003)], 32, (x, W - .004, z), rot=(PI / 2, 0, 0))
+        for k in range(9):
+            a = PI * (k + .5) / 9
+            O._tube(R, M.uni('coquille', (.70, .42, .30), .3, 0, .2, 60, Coat_Weight=.5), [(x, W - .012, z - r * .45), (x + math.cos(a) * r * .55, W - .020, z - r * .45 + math.sin(a) * r * .95)], [r * .03, r * .12], 8, 7, 'cote')
+    # la petite commode, et ce qui s'y pose
+    D.objet(R, 'commode', -.330, W - .135, .0, haut=.475, taille='petite', graine=4, ton='miel')
+    D.merveille(R, 'lampe', -.475, W - .13, .475, haut=.175)
+    D.merveille(R, 'lettres', -.335, W - .14, .475, haut=.125, rz=.2)
+    D.bocal(R, -.195, W - .12, .475, .040, .110, g, 'coquillages')
+    D.plaid(R, -.50, -.28, W - .02, .470, .0, g, [CREME, BLEU, BRIQUE], lai, (4, 4), .26)
+    # contre la cloison : la pagaie, le ciré
+    x0 = CX - EP / 2 - .045
+    O._tube(R, M.bois('miel', 'z'), [(x0, .62, .0), (x0 - .01, .66, .55), (x0 - .005, .70, 1.10)], .011, 12, 10, 'pagaie')
+    O._tour(R, M.bois('miel', 'z'), [(.001, 0), (.030, .01), (.046, .08), (.045, .17), (.028, .24), (.012, .27)], 26, (x0 - .004, .695, 1.06), (1, .30, 1))
+    # ce qui sèche à la poutre
+    for k, x in enumerate((-.33, -.245, -.155)):
+        D.chaussette(R, x, .36, 1.515 + .012 * k, 1.0, ([BRIQUE, CREME], [BLEU, CREME, OCRE], [VERT, CREME])[k], g)
+    # à gauche, le rideau de la fenêtre et la corbeille à laine
+    D.pan(R, -1.44, -1.24, -.72, .06, 1.44, 4, [BLEU, CREME, BLEU, BLEU, OCRE], g, lai, 30, .022, .30)
+    D.merveille(R, 'p-pelote', -1.20, -.64, .012, haut=.235, rz=.35)
+    D.plaid(R, -1.37, -1.02, -.26, .255, .22, g, [BRIQUE, CREME, BLEU, VERT, OCRE], lai, (6, 6), .24)
+    D.bocal(R, -1.085, .235, .438, .038, .100, g, 'coquillages', 'tissu')
+    D.objet(R, 'livres', -1.20, .20, .215, haut=.10, graine=12, n=4)
+    O._boite(R, M.bois('noyer', 'x'), (.40, .30, .018), (-1.20, .20, .205), .006)
+    D.objet(R, 'bateau', -1.20, W - .085, 1.155, large=.30, graine=12)
+    LB.etagere(R, -1.40, -1.02, 1.155, W, .17)
+
+
+def chez_la_mousse(R, W, g, feu, feu2):
+    """Un sous-bois sous abat-jour : racines, pots, pluie en bocal, et la collection."""
+    rac = M.uni('racine_fine', (.115, .068, .036), .85, 0, .9, 60)
+    D.racines_pendantes(R, [(.13, .58, 1.60, .24), (.30, .42, 1.60, .16), (.50, .55, 1.61, .30), (.72, .40, 1.61, .18), (.90, .62, 1.58, .22), (1.18, .50, 1.55, .26), (1.32, .30, 1.50, .34), (1.36, .62, 1.48, .5)], g, rac)
+    LB.etagere(R, .11, .53, 1.215, W, .18)
+    LB.etagere(R, .11, .53, .945, W, .18)
+    D.merveille(R, 'f-bocal-orage', .215, W - .095, 1.215, haut=.205)
+    D.merveille(R, 'plante-spirale', .375, W - .095, 1.215, haut=.190)
+    D.bocal(R, .480, W - .09, 1.215, .032, .100, g, 'graines', 'tissu')
+    D.merveille(R, 'p-champignons', .215, W - .095, .945, haut=.205)
+    D.merveille(R, 'pots', .360, W - .095, .945, haut=.180)
+    D.bocal(R, .470, W - .09, .945, .038, .110, g, 'mousse')
+    # la collection : chaque caillou a sa feuille
+    D.casier(R, .320, W - .002, .640, .400, .300, 4, 3, g, feu2)
+    D.merveille(R, 'escargot-maison', 1.10, W - .050, .855, haut=.150, rz=-.15)
+    D.merveille(R, 'p-nenuphars', 1.335, .30, .0, haut=.150)
+    # des plantes qui pendent, des pots au sol
+    D.objet(R, 'plante', .585, .40, 1.300, large=.24, graine=21, retombee=.55, brins=12)
+    D.objet(R, 'plante', 1.325, -.02, 1.230, large=.22, graine=24, retombee=.70, brins=12)
+    for x, y, z, l in ((.585, .40, 1.44, .17), (1.325, -.02, 1.40, .18)):
+        for s in (-1, 0, 1):
+            O._tube(R, M.uni('ficelle', (.42, .30, .15), .9), [(x, y, z + l), (x + s * .042, y - .010, z - .02)], .0030, 2, 5, 'ficelle')
+    # les champignons du mur et du pied de la cloison
+    champignons(R, .135, .60, .005, g, 5, .85)
+    champignons(R, 1.28, .56, .005, g, 4, 1.05)
+    champignons(R, .46, .66, .005, g, 3, .7)
+    bra, pied = M.uni('amadou', (.36, .20, .095), .7, 0, .4, 26), M.uni('amadou_b', (.56, .42, .26), .7, 0, .2, 30)
+    for k, (x, z, r) in enumerate(((1.385, .98, .060), (1.36, 1.07, .045), (1.395, .86, .040), (.585, .575, .034), (.560, .625, .025))):
+        y = W - .002 if x < 1 else .46
+        O._tour(R, bra, [(.001, .018), (r * .6, .016), (r, .003), (r * .97, -.006)], 30, (x, y, z), (1, .85, 1), fond=False)
+        O._tour(R, pied, [(r * .97, -.006), (r * .5, -.014), (.001, -.016)], 30, (x, y, z), (1, .85, 1), fond=False)
+    # la mousse gagne : au pied des murs, autour des étagères, sur les plinthes
+    n_ = (0, -1, .25)
+    D.coussin_mousse([(.10 + .012 * k, W - .01, .02 + .01 * (k % 3), .050 + .018 * ((k * 7) % 4) / 4, .8, (0, -.6, .8)) for k in range(4)] + [(.60, W - .01, .03, .065, .7, (0, -.6, .8)), (.70, W, .02, .05, .7, (0, -.6, .8)), (1.44, .55, .05, .11, .6, (-.7, -.5, .6)), (1.40, .30, .02, .08, .6, (-.6, -.3, .8)),
+                      (.585, W - .01, 1.02, .040, .5, n_), (.560, W - .01, .90, .050, .45, n_), (.60, W - .01, 1.33, .055, .4, n_), (.085, W - .01, 1.08, .045, .5, n_), (.10, W - .01, 1.40, .060, .4, n_), (.80, W - .01, 1.22, .050, .35, n_), (1.30, W - .01, 1.02, .060, .4, n_), (1.24, W - .01, 1.14, .040, .4, n_)], 26000, 6)
+    lierre(R, g, [(.085, .30, 1.56), (.095, .22, 1.30), (.085, .30, 1.02), (.095, .20, .78)], 30, feu, feu2, .040)
+
+
 def construire(o):
     g = random.Random(5)
     bpy.ops.wm.read_factory_settings(use_empty=True)
@@ -148,7 +223,11 @@ def construire(o):
     FOND = .78
     W = FOND - .006
     # ---- les deux murs, et la cloison
-    mur(R, papier(), -1.62, CX, FOND)
+    tmp = o['sortie']
+    os.makedirs(tmp, exist_ok=True)
+    pap = mur(R, m_image('papier_ecailles', D.papier_ecailles(os.path.join(tmp, 'papier.png')), .85, (1.02, .98, .92), .62, tissu=False), -1.62, CX, FOND)
+    O._boite(R, M.bois('noyer', 'x'), (1.60, .030, .110), (-.82, W - .012, .055), .006)
+    O._boite(R, M.bois('noyer', 'x'), (1.60, .030, .030), (-.82, W - .010, 1.475), .006)
     pv = M.uni('planche_verte', (.020, .050, .034), .7, 0, .5, 30)
     x = CX + EP / 2
     while x < 1.62:
@@ -170,12 +249,8 @@ def construire(o):
     # ======== chez la loutre
     porte_logis(R, -.98, FOND, .36, M.bois('miel', 'z'), 1)
     tapis_tresse(R, -.66, -.42, .56, .36, [(.36, .035, .030), (.56, .36, .20), (.20, .030, .035), (.50, .14, .06)], g)
-    abat_jour(R, -.80, -.30, 1.34, .200, 1.62, 40., 'lampe')
-    LB.etagere(R, -.60, -.10, 1.18, W, .18)
-    lv = O.livres(41, 3)
-    lv.parent, lv.location, lv.scale = R, (-.50, W - .10, 1.18), (.46,) * 3
-    pot = M.uni('gres', (.50, .37, .22), .35, 0, .2, 50, Coat_Weight=.3)
-    O._tour(R, pot, [(.030, 0), (.048, .02), (.055, .06), (.040, .10), (.030, .115), (.036, .13)], 30, (-.24, W - .09, 1.18), fond=False)
+    LB.suspension(R, -.80, -.30, 1.30, 1.62, 40.)
+    chez_la_loutre(R, W, g, tmp)
     # une table basse : cruche, fleurs de coton, ouvrage
     tb = M.bois('noyer', 'x')
     O._boite(R, tb, (.44, .34, .035), (-1.20, .20, .42), .01)
@@ -196,24 +271,19 @@ def construire(o):
     # coussins, panier de galets, gravures de vagues
     coussin(R, -1.18, -.44, .085, .42, .16, (.0, .0, .5), M.uni('coussin_r', (.34, .050, .040), .95, 0, .6, 120, Sheen_Weight=.5), g)
     coussin(R, -1.24, -.36, .20, .36, .13, (.5, .2, .9), M.uni('coussin_o', (.55, .30, .07), .95, 0, .6, 120, Sheen_Weight=.5), g)
-    M2._cailloux(R, M.uni('galet', (.22, .24, .25), .35, 0, .2, 30), [(-.20 + g.uniform(-.06, .06), .52 + g.uniform(-.05, .05), .03 + .02 * k, g.uniform(.018, .030)) for k in range(4) for _ in range(5)], 2)
-    O._tour(R, M.uni('osier', (.38, .22, .08), .8, 0, .9, 160), [(.07, 0), (.10, .02), (.115, .07), (.11, .085)], 30, (-.20, .52, .0), fond=False, module=lambda t, i: 1 + .03 * math.sin(t * 24))
-    for x, z, r in ((-.42, .90, .085), (-.17, .86, .060)):                 # deux coquillages encadrés
-        O._tour(R, M.bois('acajou', 'z'), [(r * .9, 0), (r, .016), (r * 1.18, .012), (r * 1.2, 0)], 40, (x, W - .004, z), rot=(PI / 2, 0, 0), fond=False)
-        O._tour(R, M.uni('carton', (.46, .36, .22), .8), [(.001, .003), (r * .95, .003)], 32, (x, W - .004, z), rot=(PI / 2, 0, 0))
-        for k in range(9):
-            a = PI * (k + .5) / 9
-            O._tube(R, M.uni('coquille', (.70, .42, .30), .3, 0, .2, 60, Coat_Weight=.5), [(x, W - .012, z - r * .45), (x + math.cos(a) * r * .55, W - .020, z - r * .45 + math.sin(a) * r * .95)], [r * .03, r * .12], 8, 7, 'cote')
+    M2._cailloux(R, M.uni('galet', (.22, .24, .25), .35, 0, .2, 30), [(-.655 + g.uniform(-.05, .05), .60 + g.uniform(-.05, .05), .03 + .02 * k, g.uniform(.018, .030)) for k in range(4) for _ in range(5)], 2)
+    O._tour(R, M.uni('osier', (.38, .22, .08), .8, 0, .9, 160), [(.07, 0), (.10, .02), (.115, .07), (.11, .085)], 30, (-.655, .60, .0), fond=False, module=lambda t, i: 1 + .03 * math.sin(t * 24))
 
     # ======== chez l'être de mousse
     porte_logis(R, 1.06, FOND, .36, M.bois('noyer', 'z'), -1)
     tapis_tresse(R, .66, -.42, .54, .36, [(.20, .17, .055), (.40, .30, .16), (.10, .13, .035), (.34, .20, .09)], g)
     vf, vf2 = M.uni('lierre', (.085, .205, .028), .45, 0, 0, 20, Sheen_Weight=.1), M.uni('lierre2', (.16, .29, .045), .45, 0, 0, 20, Sheen_Weight=.1)
-    lierre(R, g, [(.10, W - .03, 1.56), (.35, W - .05, 1.47), (.52, W - .05, 1.24), (.44, W - .05, .98), (.50, W - .04, .72)], 46, vf, vf2)
+    lierre(R, g, [(.10, W - .03, 1.58), (.35, W - .05, 1.52), (.56, W - .05, 1.40), (.58, W - .05, 1.15), (.56, W - .04, .84)], 40, vf, vf2)
     lierre(R, g, [(.55, W - .04, 1.58), (.78, W - .05, 1.42), (1.02, W - .05, 1.36), (1.25, W - .06, 1.12), (1.30, W - .06, .8)], 48, vf, vf2)
     lierre(R, g, [(.15, .2, 1.56), (.30, .1, 1.40), (.26, .05, 1.18)], 20, vf, vf2, .05)
     lierre(R, g, [(1.28, -.2, 1.40), (1.33, -.3, 1.10), (1.27, -.3, .75), (1.32, -.25, .45)], 34, vf, vf2)
-    LB.etagere(R, .58, 1.02, 1.02, W, .18)
+    LB.etagere(R, .60, 1.02, 1.02, W, .18)
+    chez_la_mousse(R, W, g, vf, vf2)
     # la cloche à mousse (son jardin) et les trois cailloux
     O._tour(R, M.bois('noyer', 'x'), [(.001, 0), (.095, 0), (.10, .012), (.09, .022), (.001, .024)], 34, (.72, W - .095, 1.02))
     rg = np.random.default_rng(3)
@@ -244,10 +314,10 @@ def construire(o):
     baies(R, 1.58, -1.72, .05, g, 14, -1)
     aire('foyer', (-1.35, -1.0, .7), (-.4, .3, .6), .5, 3.5, (1., .42, .14), 'lampe')
     aire('poteau', (CX - .10, -1.62, .92), (CX, -.95, 1.22), .22, 1.7, (1., .62, .26), 'lampe')     # la pendule commune et le poteau
-    aire('sousbois', (1.35, -1.0, .8), (.4, .3, .6), .5, 3.0, (.85, .95, .40), 'lampe')
+    aire('sousbois', (1.35, -1.0, .8), (.4, .3, .6), .6, 7.0, (.95, .93, .55), 'lampe')
 
     return dict(pendules=F, flammes=[], lampe=[-.80, -.30, 1.34], lampe2=[1.00, -.34, 1.36], coupe=CX, cloison=[CX, EP, -.965], rondin=[.28, .50, .238], tablebasse=[-1.20, .20, .438],
-                portes=[[-.98, FOND, .41, .36], [1.06, FOND, .41, .36]], cailloux=[[.88, .026], [.93, .019], [.965, .014]], arrosoir=[1.20, .30], bornes=[[-1.4, -1.25, 0.], [1.4, .75, 1.55]], fond=FOND)
+                portes=[[-.98, FOND, .41, .36], [1.06, FOND, .41, .36]], cailloux=[[.88, .026], [.93, .019], [.965, .014]], arrosoir=[1.17, .02], bornes=[[-1.4, -1.25, 0.], [1.4, .75, 1.55]], fond=FOND)
 
 
 if __name__ == '__main__':

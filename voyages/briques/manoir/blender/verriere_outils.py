@@ -781,14 +781,14 @@ def labo(dossier, garder=lambda p: True, deplacer=lambda p: None, chanfrein=True
     def maille(cle):
         m = Mo[cle]; n = m['n']; P = np.frombuffer(b, 'f4', n * 3, m['p']).reshape(-1, 3).astype(float); K = np.frombuffer(b, 'u1', n * 4, m['c']).reshape(-1, 4); Q = np.frombuffer(b, 'u1', n * 4, m['m']).reshape(-1, 4); I = np.frombuffer(b, 'u4', m['t'] * 3, m['i']).reshape(-1, 3).astype(int)
         if cle == 'enveloppe': q = P[I]; lo, hi = q.min(1), q.max(1); I = I[(hi[:, 0] < 301) & ~((hi[:, 2] < -259)) & ~(hi[:, 1] < .5) & ~(lo[:, 0] > 299)]; P[:, 0] = elargir(P[:, 0])      # sans le sol, ni les deux murs : refaits avec leurs portes
-        u, inv = np.unique(np.round(P * 50).astype(int), axis=0, return_inverse=True); inv = inv.ravel(); W = np.zeros((len(u), 3)); W[inv] = P; T = inv[I]; ok = (T[:, 0] != T[:, 1]) & (T[:, 1] != T[:, 2]) & (T[:, 0] != T[:, 2]); T, I = T[ok], I[ok]; V = W[:, [2, 0, 1]] * ECH
+        plat = cle.startswith(('tapis', 'feuilles', 'trace')); u, inv = np.unique(np.round(P * (2000 if plat else 50)).astype(int), axis=0, return_inverse=True); inv = inv.ravel(); W = np.zeros((len(u), 3)); W[inv] = P; T = inv[I]; ok = (T[:, 0] != T[:, 1]) & (T[:, 1] != T[:, 2]) & (T[:, 0] != T[:, 2]); T, I = T[ok], I[ok]; V = W[:, [2, 0, 1]] * ECH
         me = bpy.data.meshes.new('labo-' + cle); me.from_pydata(V, [], T); c = K[I[:, 0], :3] / 255.; c = np.where(c <= .04045, c / 12.92, ((c + .055) / 1.055) ** 2.4); q = Q[I[:, 0]]; br, lu, so, mo = (q[:, i] for i in range(4))
         g = np.full(len(T), 7); g[mo == 2] = 1 - 0; ax = {1: 2, 2: 1, 3: 0, 4: 0, 5: 2}      # motif : boisy (le long de la hauteur) -> z d'ici, boisx -> y, boisz et plancher -> x
         for k, a in ax.items(): g[mo == k] = a
         g[(mo == 0) & (br > 175)] = 3; g[(mo == 0) & (br > 70) & (br <= 175)] = 4; g[so > 0] = 6; g[lu > 140] = 5; vrai = sorted(set(g.tolist())); [me.materials.append(MAT['labo_faience' if cle.startswith('faience') and GEN[k] in ('mat', 'email') else 'labo_' + GEN[k]]) for k in vrai]; idx = np.searchsorted(vrai, g)
         if len(me.polygons) != len(T): print('polygones perdus', cle, len(T) - len(me.polygons))
         me.polygons.foreach_set('material_index', idx.astype('i4')); at = me.attributes.new('col', 'FLOAT_COLOR', 'FACE'); at.data.foreach_set('color', np.c_[c, np.ones(len(c))].astype('f4').ravel()); me.polygons.foreach_set('use_smooth', [True] * len(T)); me.update()
-        if chanfrein and 5 not in vrai or chanfrein and len(vrai) > 1:
+        if not plat and (chanfrein and 5 not in vrai or chanfrein and len(vrai) > 1):
             o = bpy.data.objects.new('t', me); bpy.context.scene.collection.objects.link(o); d = o.modifiers.new('w', 'WELD'); d.merge_threshold = .0004; d = o.modifiers.new('b', 'BEVEL'); d.width = min(.0045, .02 * float(np.ptp(V, axis=0).max())); d.segments = 1 if len(T) > 3000 else 2; d.limit_method = 'ANGLE'; d.angle_limit = math.radians(38); d.harden_normals = False; d.use_clamp_overlap = True; bpy.context.view_layer.update(); dg = bpy.context.evaluated_depsgraph_get(); n_ = bpy.data.meshes.new_from_object(o.evaluated_get(dg), preserve_all_data_layers=True, depsgraph=dg); bpy.data.objects.remove(o); n_.name = 'labo-' + cle; me = n_
         me.set_sharp_from_angle(angle=.75); return me
     for p in J['poses']:

@@ -99,7 +99,7 @@ class Verriere(Hall):
         br = lambda Q, l=.055, m='fer': f.balaye(m, R(np.asarray(Q, float)[:, 0], np.asarray(Q, float)[:, 1], .02), *rect(l, .075, .014), haut=R.n, ch=0)
         if k == BUEE: br([(-w, 4.15), (w, 4.15)], .10); br([(-w, 1.02), (w, 1.02)], .10); [br([(x, 4.15), (x, EA - .1)], .06) for x in (-w * .5, 0, w * .5)]; return
         y = 3.55; br([(0, .94), (0, y)], .085)
-        for d in (-1, 1): o = ogive(w, 1.55, 9, .9) + (d * w / 2, y - .35); br(o[1:-1], .06); br([(d * w / 2, .94), (d * w / 2, y + .55)], .042)
+        for d in (-1, 1): o = ogive(w, 1.55, 9, .9) + (d * w / 2, y - .35); br(o[1:-1], .06); br([(d * w / 2, .94), (d * w / 2, y + 1.17)], .042)
         r = w * .30; c = (0, EA - .25 - r); o = rond(r, 24) + (0, c[1] - r); br(np.vstack([o, o[:1]]), .055); g = ogive(2 * w, 2.35, 12, .8) + (0, y - .35); br(g[1:-1], .05)
         if not s.lod:
             for i in range(6): q = i * PI / 3 + .3; x = np.linspace(0, 1, 7); br(np.c_[c[0] + r * x * np.cos(q + .8 * np.sin(x * PI) * .5), c[1] + r * x * np.sin(q + .8 * np.sin(x * PI) * .5)], .030)
@@ -154,7 +154,10 @@ class Verriere(Hall):
                 while u < x1 - .02: v = min(x1, u + s.al(.4, .95)); v = x1 if x1 - v < .25 else v; f.pierre('pierre', G, *sorted((u * d, v * d)), z, min(z + hh, 1.80), relief=.035); u = v
                 z += hh
             f.poutre('taille', A(x0, y + d * (w / 2 - .03), 1.84), A(x1, y + d * (w / 2 - .03), 1.84), .16, .12, ch=.02)
-        G = Repere(A(x1 - .02, 0, 0), A(0, -1, 0), A(0, 0, 1), A(1, 0, 0)); q = plein(1.55, 2.38) + (3.5, 0); s.voussoirs(G, q, .30, .34, -.10, .06); f.plan('enduit_v', G, [(3.5 - 1.2, 0), (3.5 + 1.2, 0), (3.5 + 1.2, 3.), (3.5 - 1.2, 3.)], [large(q, .05)], .02)
+        H = Repere(A(0, 0, 0), A(1, 0, 0), A(0, 1, 0), A(0, 0, 1)); f.plan('mortier', H, [(x0, y - w / 2 - .1), (-8.5, y - w / 2 - .1), (-8.5, y + w / 2 + .1), (x0, y + w / 2 + .1)], (), -.03); u = x0
+        while u < -8.5 and not s.lod:      # le dallage du passage
+            v = min(u + s.al(.5, .8), -8.48); m = y + s.al(-.3, .3); [f.dalle('dalle_v', H, A((u + .008, a + .008), (v - .008, a + .008), (v - .008, b - .008), (u + .008, b - .008)), -.002, -.03, .012) for a, b in ((y - w / 2, m), (m, y + w / 2))]; u = v
+        G = Repere(A(x1 - .02, 0, 0), A(0, -1, 0), A(0, 0, 1), A(1, 0, 0)); q = plein(1.55, 2.38) + (3.5, 0); s.voussoirs(G, q, .30, .34, -.10, .06); f.bande('mortier', G, large(q, .014), -.085, .30); f.plan('mortier', G, [(3.5 - 1.25, -.02), (3.5 + 1.25, -.02), (3.5 + 1.25, 3.), (3.5 - 1.25, 3.)], [large(q, .014)], -.080); f.plan('enduit_v', G, [(3.5 - 1.2, 0), (3.5 + 1.2, 0), (3.5 + 1.2, 3.), (3.5 - 1.2, 3.)], [large(q, .05)], .02)
         for x in (-14.2, -12.2, -10.6): f.balaye('taille', np.c_[np.full(len(S), x), y + S[:, 0] * .98, S[:, 1] - .02], *rect(.16, .28, .03), haut=(1, 0, 0), ch=0)
         R = Repere(A(x0, y, 0), A(0, 1, 0), A(0, 0, 1), A(-1, 0, 0)); c = plein(1.5, 2.45); s.voussoirs(R, c, .2, .3, -.06, .1); s.planches('pourpre', R, c, .04, .19); [s.penture(R, -.72, z, .9, 1, .02, .10) for z in (.5, 1.7)]; s.anneau(R, .5, 1.1, .08, .02); f.dalle('fond_dore', R, A((-.7, 0), (.7, 0), (.7, .018), (-.7, .018)), .02, .03, .001)
     # ------------------------------------------------ le mur du fond du laboratoire, le mur droit et le repaire
@@ -317,8 +320,14 @@ def surfaces(h):
         r_ = (.0013 + .0045 * rg.random() ** 3) * (1.5 if es > .3 else 1); ph = np.linspace(0, PI / 2 * .98, 5); f.tourne('goutte', P(x, z) - nn * .002, np.c_[r_ * np.cos(ph), r_ * .62 * np.sin(ph)], 8, -nn); n += 1
     VO.FAB['goutte'] = VO.m_verre((1, 1, 1), 1.33); VO.fini(f, 'gouttes')
 def comptoir(longueur=2.7):
-    import mobilier as MB
-    return MB.paillasse(longueur=longueur, verrerie=False)
+    import mobilier as MB, verriere_outils as VO
+    R = MB.paillasse(longueur=longueur, verrerie=False); f = Forge(0, 4); n = max(2, round(longueur / .68)); y = .335      # le dos : des panneaux, car on en fait le tour
+    for i in range(n):
+        a, b = -longueur / 2 + .04 + (longueur - .08) * i / n, -longueur / 2 + .04 + (longueur - .08) * (i + 1) / n; T = Repere(A(0, y, 0), A(1, 0, 0), A(0, 0, 1), A(0, -1, 0)); f.dalle('bois', T, A((a + .07, .20), (b - .07, .20), (b - .07, .74), (a + .07, .74)), -.016, .01, .014)
+        for p, q in (((a + .035, .12), (a + .035, .84)), ((a + .035, .145), (b - .035, .145)), ((a + .035, .80), (b - .035, .80)), ((b - .035, .12), (b - .035, .84))): f.poutre('bois_clair', T(*p, -.012), T(*q, -.012), .07, .030, T.n, .008)
+        f.boule('laiton', T((a + b) / 2, .47, -.022), .016, 10)
+    for z, e in ((.075, .05), (.855, .035)): f.poutre('bois_clair', A(-longueur / 2, y + .012, z), A(longueur / 2, y + .012, z), .035, e, ch=.008)
+    q = VO.fini(f, 'comptoir-dos', R); return R
 def carnivore_en_pot(h=.6, graine=1, eveil=0.):
     import verriere_outils as VO, objets as O
     R = O._racine('pot'); f = Forge(0, graine); z = VO.pot(f, (0, 0, 0), h * .36); VO.fini(f, 'pot-m', R); c = VO.carnivore(graine, h, eveil); c.parent = R; c.location = (0, 0, z); return R
@@ -477,7 +486,7 @@ def principal():
 def usage(s, D, cycles, passes, choisir, dit):
     """Pour l'expérience de la paillasse : env.exr (tour complet pris au-dessus du ballon, sans les verres joués), masque.png (blanc : où un objet posé sur l'îlot se voit), mesures.json."""
     import bpy, verriere_outils as VO
-    os.makedirs(D, exist_ok=True); v = 'usage-paillasse'; camera(v, True); choisir(s, v); cycles(s, 1024, 512, 96); c = s.camera; c.location = tuple(VO.vers_monde(-8, 112, 14)); c.rotation_euler = (PI / 2, 0, 0); k = c.data; k.longitude_min, k.longitude_max, k.latitude_min, k.latitude_max = -PI, PI, -PI / 2, PI / 2; passes(s, f'{D}/env.exr'); bpy.ops.render.render(write_still=True); dit('env')
+    os.makedirs(D, exist_ok=True); v = 'usage-paillasse'; camera(v, True); choisir(s, v); cycles(s, 1024, 512, 96); c = s.camera; c.location = tuple(VO.vers_monde(-8, 112, 14)); c.rotation_euler = (PI / 2, 0, 0); k = c.data; k.longitude_min, k.longitude_max, k.latitude_min, k.latitude_max = -PI, PI, -PI / 2, PI / 2; passes(s, f'{D}/env.exr'); bpy.ops.render.render(write_still=True); dit('env'); choisir(s, 'arche'); c.location = (3.2, .6, 2.6); passes(s, f'{D}/env-serre.exr'); bpy.ops.render.render(write_still=True); dit('env-serre')
     camera(v, True); ci, si = math.cos(-.35), math.sin(-.35); I = lambda x, y, z: VO.vers_monde(x * ci + z * si, y, -x * si + z * ci); pj = lambda p: [round(float(x), 5) for x in HL.projeter(p, v)]; VUES_ = VUES[v]
     J = dict(vue=v, pos=VUES_['pos'], az=VUES_['az'], el=VUES_['el'], demi_champ=VUES_['champ'], panorama=[150, 84], centimetre=VO.ECH, origine_labo=dict(x0=float(VO.ORI[0] + 260 * VO.ECH), y0=float(VO.ORI[1])), plan_de_travail=round(float(I(0, 92, 0)[2]), 4),
              ilot=dict(coins_monde=[[round(float(x), 4) for x in I(a, 92, b)] for a, b in ((-108, 39), (108, 39), (108, -39), (-108, -39))], coins_image=[pj(I(a, 92, b)) for a, b in ((-108, 39), (108, 39), (108, -39), (-108, -39))]), ballon=dict(pied_image=pj(VO.vers_monde(-8, 92, 14)), dix_cm_plus_haut=pj(VO.vers_monde(-8, 102, 14))), libre=dict(coins_image=[pj(I(a, 92, b)) for a, b in ((-55, 39), (55, 39), (55, -22), (-55, -22))]),

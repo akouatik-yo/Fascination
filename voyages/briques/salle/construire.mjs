@@ -28,7 +28,10 @@ const tete = `<!doctype html>
 <title>La salle de jeu</title>
 <style>html,body{margin:0;height:100%;overflow:hidden;background:#140f24}#manoir{position:fixed;inset:0}</style>
 `;
-const depart = `SALLE.ouvrir(document.getElementById('manoir'), { vue: new URLSearchParams(location.search).get('vue') || 'seuil' })
+/* #scene=<vue> : le plan des menus nous y mène (brique menu, § 7) */
+const depart = `const sjAncre = () => (/[#&]scene=([a-z-]+)/.exec(location.hash) || [])[1];
+addEventListener('hashchange', () => { const v = sjAncre(); if (v) SALLE.aller(v); });
+SALLE.ouvrir(document.getElementById('manoir'), { vue: sjAncre() || new URLSearchParams(location.search).get('vue') || 'seuil' })
   .then(() => { window.SALLE_PRETE = true; })
   .catch((e) => { console.error(e); const s = document.querySelector('.mr-voile span'); if (s) s.textContent = 'La salle de jeu n’a pas pu s’ouvrir : ' + e.message; });`;
 writeFileSync(join(ici, 'index.html'), tete + CSS.map((f) => `<link rel="stylesheet" href="../${f}">`).join('\n') + `\n</head>\n<body>\n<div id="manoir"></div>\n` +

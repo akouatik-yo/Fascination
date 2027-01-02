@@ -17,10 +17,14 @@
 .sj-retour{position:absolute;left:max(8px,env(safe-area-inset-left));top:42%;width:46px;height:46px;border-radius:50%;border:1.5px solid #e0b45a;background:rgba(20,14,34,.82);color:#ffe9b8;display:flex;align-items:center;justify-content:center;cursor:pointer;z-index:30;padding:0}
 .sj-retour[hidden]{display:none}
 .sj-retour svg{width:24px;height:24px}
-/* le flipper a ses lampes à gauche et son cordon à droite */
-.sj-retour[data-vue=flipper]{left:max(124px,17%);top:8px}
-@media (max-height:480px){.sj-retour{width:42px;height:42px}.sj-retour[data-vue=flipper]{left:104px}}
+/* le flipper a ses lampes à gauche et son cordon à droite : le bouton va sous les lampes */
+.sj-retour[data-vue=flipper]{top:auto;bottom:max(10px,env(safe-area-inset-bottom))}
+@media (max-height:480px){.sj-retour{width:42px;height:42px}}
 .sj-retour.sj-bas,.sj-retour.sj-bas[data-vue]{top:auto;bottom:max(10px,env(safe-area-inset-bottom));left:max(10px,env(safe-area-inset-left))}
 .dm-xp>.sj-dessus{pointer-events:none}
 .sj-joue .dm-haut,.sj-joue .dm-vues,.sj-joue .dm-titre{display:none!important}
 .sj-joue .dm-repere-porte{display:none!important}
+/* pendant qu'on joue, les noms des cercles s'effacent avec eux */
+.sj-joue .mr-cercles{display:none}
+/* la bulle des remarques (application) tient le coin du haut à gauche : la rangée du billard lui laisse la place */
+.rm-present .sj-jeu .bi-modes{left:78px}

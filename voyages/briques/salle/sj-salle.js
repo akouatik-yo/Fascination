@@ -64,13 +64,25 @@
   }
   const attendre = (cond, ms = 15000) => new Promise((ok) => { const t0 = performance.now(), f = () => (cond() || performance.now() - t0 > ms ? ok() : requestAnimationFrame(f)); f(); });
 
+  /* ---------- les images d'un jeu : décodées d'abord, dès la téléportation ; on ne montre qu'une image juste ---------- */
+  const decoder = async (url) => { if (!url) return null; const i = new Image(); i.src = url; try { await i.decode(); } catch (e) { return null; } return i; };
+  const decodees = {};
+  const preparerImages = (P) => {
+    if (!P || P.jeu !== 'peche') return null;
+    return decodees.peche || (decodees.peche = Promise.all(['tapis', 'carpes', 'prises'].map(async (n) => decoder(await essai('peche/images/' + n + '.webp')))).then((im) => { if (!im[0]) delete decodees.peche; return im; }));
+  };
+  const deuxImages = () => new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(ok)));
+  async function juste(j) {   // les textures du jeu arrivées, puis une image refaite avec elles
+    await attendre(() => j.images > 0); if (j.pret) await j.pret; const n = j.images; j.demander(); await attendre(() => j.images > n, 1500); await deuxImages();
+  }
+
   /* ---------- un jeu posé dans sa vue ---------- */
   async function ouvrirPoste(vid, P, lui) {
     const o = P.objet && S.objets[P.objet], vue = o && o.camera;
     const couche = S.couche = poserCouche();
     if (P.jeu === 'peche') {
-      const [tapis, carpes, prises] = await Promise.all([essai('peche/images/tapis.webp'), essai('peche/images/carpes.webp'), essai('peche/images/prises.webp')]);
-      P.options = { image: tapis, planche: carpes, prises };
+      const [tapis, carpes, prises] = await preparerImages(P);
+      if (carpes) r.PE.planche = carpes; if (prises) r.PE.planche2 = prises; P.options = { image: tapis };
     }
     let d;
     if (P.propre) d = await decor(null, { fond: await flou() });
@@ -80,14 +92,14 @@
     if (!P.propre) opts.vue = { pos: vue.pos, az: vue.az, el: vue.el - (P.baisse || 0), champ: vue.champ };
     if (P.jeu === 'pince') opts.assise = () => { S.gagnes = null; };
     const j = await (P.jeu === 'peche' ? r.PE.ouvrir(couche, opts) : r.JX.ouvrir(P.jeu, couche, opts));
-    S.jeu = j; await attendre(() => j.images > 0); if (lui !== S.lui) return;
+    S.jeu = j; await juste(j); if (lui !== S.lui) return;
     couche.classList.add('sj-pret'); S.pret = performance.now();
   }
   /* la pièce floue derrière un jeu dont la caméra bouge : ce qu'on avait sous les yeux */
   async function flou() {
     const e = E(), c = document.createElement('canvas'), l = c.width = 480, h = c.height = Math.round(480 * e.hh / e.w);
     await attendre(() => !E().trans, 4000); r.MANOIR.pas(0); const g = c.getContext('2d'); g.filter = 'blur(7px) brightness(.72)'; g.drawImage(E().toile, -14, -14, l + 28, h + 28);
-    return c.toDataURL('image/jpeg', .8);
+    const url = c.toDataURL('image/jpeg', .8); await decoder(url); return url;
   }
 
   /* ---------- le vieil ordinateur : Lucarnes dans son écran ---------- */
@@ -187,7 +199,7 @@
     poupee = poupee || (await imagesPoupee());
     const PO = r.PO; Object.assign(PO.hote, { images: poupee.images, vues: poupee.vues, surSortie: () => reculer(), surEffet: (n, v, d) => S && S.grande.recevoir(n, v, d) });
     const hote = el('sj-poupee', t.boite), j = await r.JX.ouvrir('poupee', hote);
-    await attendre(() => j.images > 0);
+    if (PO.essai.g() && PO.essai.g().pret) await PO.essai.g().pret; await juste(j);
   }
 
   /* ---------- dans les vues d'ensemble : les escargots sur leur moulure, la peluche cachée, les gagnées assises ---------- */
@@ -240,7 +252,7 @@
     r.ES.images = r.ES.images || (await imagesEscargots());
     const hote = el('sj-poupee', t.boite), env = await scene('env.webp');
     const j = await r.ES.ouvrir(hote, { seul: true, decor: { env, flammes: S.lieux.flammes } });
-    await attendre(() => j.images > 1); if (lui === S.lui) t.boite.classList.add('sj-pret');
+    await attendre(() => r.ES.courant() && r.ES.courant().pret); await juste(j); if (lui === S.lui) t.boite.classList.add('sj-pret');
   }
   SALLE.listeEscargots = SALLE.listeEscargots || [];
   async function imagesEscargots() {
@@ -251,7 +263,7 @@
   function changer(vid) {
     const lui = ++S.lui, P = POSTES[vid], d = S.vue;
     if (d && d !== vid && !S.retourne) { if (S.pile[S.pile.length - 1] === vid) S.pile.pop(); else S.pile.push(d); if (S.pile.length > 8) S.pile.shift(); }
-    S.retourne = false;
+    S.retourne = false; preparerImages(P);
     S.mode = P ? (P.bornes ? 'bornes' : P.ecran ? 'ecran' : 'jeu') : 'piece'; S.vue = vid; S.calme = 0; S.retour.dataset.vue = vid;
     if (S.couche) S.couche.classList.remove('sj-pret');
     /* une chose après l'autre : on ne charge jamais deux jeux à la fois */

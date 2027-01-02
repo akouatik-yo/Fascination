@@ -4375,7 +4375,7 @@ void main(){
       S.mailles = {};
       const inst = (geo, n, mat) => { const m = new T.InstancedMesh(geo, mat || M.matiere, n); m.frustumCulled = false; m.count = 0; S.dessus.add(m); return m; };
       for (const k in CAP) { const d = M.modele(k); S.mailles[k] = { c: inst(d.corps, CAP[k], d.mat), p: d.part ? inst(d.part, CAP[k], d.mat) : null }; }
-      M.pret().then(() => j.demander());
+      j.pret = M.pret(); j.pret.then(() => j.demander());   // (la pièce attend ses matières avant de montrer le jeu)
       { const m0 = M.modele('q').mat, m = m0.clone(); m.onBeforeCompile = (sh) => { m0.onBeforeCompile(sh); sh.uniforms.uEclat = S.eclat; sh.fragmentShader = 'uniform float uEclat;\n' + sh.fragmentShader.replace('totalEmissiveRadiance+=diffuseColor.rgb*(k-.55)*.95;', 'totalEmissiveRadiance+=diffuseColor.rgb*(k-.55)*.95*uEclat;diffuseColor.rgb*=.35+.65*uEclat;'); }; m.customProgramCacheKey = () => 'lampe'; m.userData.jx = 1; S.mailles.q.c.material = S.mailles.q.p.material = m; }
       { const g = new T.BufferGeometry(), P = [], C = []; const pt = (u, w) => [(u - .5) * .034, Math.sin(u * PI) * .004 + Math.abs(w) * .3, w];
         for (let i = 0; i < 10; i++) { const a = i / 10, b = (i + 1) / 10, wa = Math.sin(PI * (a * .85 + .1)) * .006, wb = Math.sin(PI * (b * .85 + .1)) * .006; for (const s2 of [-1, 1]) { const q = [pt(a, 0), pt(a, s2 * wa), pt(b, s2 * wb), pt(a, 0), pt(b, s2 * wb), pt(b, 0)]; q.forEach((x, k) => { P.push(...x); const c = k === 0 || k === 3 || k === 5 ? 1 : .82; C.push(c, c * .96, c * .9); }); } }

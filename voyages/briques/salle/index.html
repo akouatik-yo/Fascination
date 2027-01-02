@@ -81,7 +81,9 @@
 <script src="../salle/sj-images.js"></script>
 <script>
 { const src = MR.src; MR.src = (c) => (c.startsWith('scenes/') ? '../manoir/' + c : src(c)); }
-SALLE.ouvrir(document.getElementById('manoir'), { vue: new URLSearchParams(location.search).get('vue') || 'seuil' })
+const sjAncre = () => (/[#&]scene=([a-z-]+)/.exec(location.hash) || [])[1];
+addEventListener('hashchange', () => { const v = sjAncre(); if (v) SALLE.aller(v); });
+SALLE.ouvrir(document.getElementById('manoir'), { vue: sjAncre() || new URLSearchParams(location.search).get('vue') || 'seuil' })
   .then(() => { window.SALLE_PRETE = true; })
   .catch((e) => { console.error(e); const s = document.querySelector('.mr-voile span'); if (s) s.textContent = 'La salle de jeu n’a pas pu s’ouvrir : ' + e.message; });
 </script>

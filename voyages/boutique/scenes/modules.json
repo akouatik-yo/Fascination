@@ -277,6 +277,12 @@
   "entree": "zoom"
  },
  {
+  "id": "salle",
+  "nom": "La salle de jeu",
+  "chemin": "salle",
+  "entree": "zoom"
+ },
+ {
   "id": "grenier",
   "nom": "La Compagnie du Grenier",
   "chemin": "grenier",

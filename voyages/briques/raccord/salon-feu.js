@@ -35,7 +35,7 @@
   }
 
   SALONFEU.ouvrir = async (hote, opts = {}) => {
-    const S = { m: null, tiroir: null, plan: null, masque: null, lueur: { lum: 0, t: NOMINAL.teinte.slice() }, force: 0.14, teinte: [1, 1, 1], C: null, vue: '', large: 0, n: 0, du: 0, palier: 0, lent: 0, vif: 0, braise: 1, t: 0, cadence: [] };
+    const S = { m: null, tiroir: null, plan: null, masque: null, lueur: { lum: 0, t: NOMINAL.teinte.slice() }, force: 0.14, teinte: [1, 1, 1], C: null, vue: '', large: 0, n: 0, du: 0, palier: 0, lent: 0, vif: 0, braise: 1, depuis: 0, monte: 0, t: 0, cadence: [] };
     let imN = 0, imT = 0;
     const son = racine.FEU_SON ? racine.FEU_SON.creer() : null;
     const tete = document.createElement('div'); tete.className = 'rc-hud';
@@ -72,7 +72,9 @@
       /* la cadence réellement montrée, par tranches de deux secondes (elle part avec chaque remarque) */
       const h = performance.now(); if (!imT || h - imT > 5000) { imT = h; imN = 0; } imN++; if (h - imT >= 2000) { S.cadence.push(Math.round(imN * 1000 / (h - imT))); if (S.cadence.length > 30) S.cadence.shift(); imT = h; imN = 0; }
       /* la braise d'attente s'efface quand le vrai feu prend */
-      if (S.braise > 0 && S.lueur.lum > NOMINAL.lum * 0.12) S.braise = Math.max(0, S.braise - dt / 2.5);
+      /* le passage ne doit pas se voir : le vrai feu (bûches et flammes) monte en fondu sur le tas, qui ne s'efface qu'ensuite */
+      if (S.depuis > 0 || S.lueur.lum > NOMINAL.lum * 0.04) S.depuis += Math.min(dt, 0.1);
+      S.monte = borne(S.depuis / 3.5, 0, 1); S.braise = 1 - borne((S.depuis - 2.5) / 3.5, 0, 1);
       if (S.vue === 'foyer') for (const c of e.cercles) { const p = CERCLES[e.w < e.hh ? 'portrait' : 'paysage'][c.vers]; if (p) c.pos = p; }
       if (vie.suivre(S.large > 0)) {
         S.du += dt; S.n++;
@@ -121,10 +123,10 @@
       avant, lumiere: () => ({ force: S.force, teinte: S.teinte }),
       dessiner: (C, v) => {
         const masque = v.id === 'foyer' ? S.masque : null;
-        /* la suie est posée par l'un ou l'autre, jamais deux fois : la braise seule, puis le feu (elle s'ajoute alors sans suie) */
+        /* le feu d'abord, la braise par-dessus ; la suie n'est posée qu'une fois : par la braise tant qu'elle est là, par le feu ensuite */
         const feu = S.m && S.m.sortie && S.lueur.lum > 0 && (vie.etat === 'eveillee' || vie.etat === 'endormie');
-        if (feu) S.plan.dessiner(C, v, S.m.sortie.tex, { masque, force: 0.76 });
-        if (S.braise > 0.001) S.plan.dessiner(C, v, null, { masque, braise: S.braise, t: S.t, sansSuie: feu });
+        if (feu && S.monte > 0) S.plan.dessiner(C, v, S.m.sortie.tex, { masque, force: 0.76, voile: S.monte * S.monte * (3 - 2 * S.monte), sansSuie: S.braise > 0.001 });
+        if (S.braise > 0.001) S.plan.dessiner(C, v, null, { masque, braise: S.braise, t: S.t });   // la suie vient d'elle tant qu'elle est là
       },
     });
     hote.append(tete);

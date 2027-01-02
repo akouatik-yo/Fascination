@@ -813,9 +813,14 @@ def _m_lentille(nom):
 LUIT.update({k: 'lampe' for k in ('pupille_claire', 'coupe_or', 'coupe_rose', 'coupe_verte', 'jour_dessous')})
 FAB.update(lentille=_m_lentille, fond_oculaire=m_simple((.010, .012, .016), .3), pupille_claire=m_lueur((1., .86, .58), 9.), verre_lame=FAB['verre_fin'], lame_depolie=m_simple((.72, .74, .72), .7), coupe_or=m_lueur((1., .62, .14), 3.2), coupe_rose=m_lueur((.95, .07, .24), 2.8), coupe_verte=m_lueur((.07, .60, .28), 2.4), jour_dessous=m_lueur((1., .90, .72), 1.5))
 # --- le labo rêve : la baleine nage, les verres versent vers le haut, les croquis ont quitté l'ardoise
-for _k, _c in LIQ.items(): FAB['liq_r_' + _k] = m_liquide(_c, 1.3)
-FAB.update(os_reve=lambda nom: MA.simple(nom, (.62, .80, .86), .45, Emission_Color=(.22, .70, 1.), Emission_Strength=.55), ame_reve=m_lueur((.16, .72, 1.), 3.), craie_or=m_lueur((1., .80, .42), 5.), craie_bleue=m_lueur((.40, .85, 1.), 5.), craie_rose=m_lueur((1., .42, .62), 5.), filet_pluie=m_lueur((.34, .74, 1.), 1.5), filet_couronne=m_lueur((.55, .92, 1.), 2.4))
+for _k, _c in LIQ.items(): FAB['liq_r_' + _k] = m_liquide(_c, .42); FAB['liq_f_' + _k] = m_liquide(_c, .75)
+FAB.update(os_reve=lambda nom: MA.simple(nom, (.62, .80, .86), .45, Emission_Color=(.16, .62, 1.), Emission_Strength=.16), ame_reve=m_lueur((.16, .72, 1.), 3.), craie_or=m_lueur((1., .56, .13), 2.6), craie_bleue=m_lueur((.10, .58, 1.), 2.6), craie_rose=m_lueur((1., .16, .38), 2.4))
 LUIT.update(os_reve='lampe', ame_reve='lampe', craie_or='lampe', craie_bleue='lampe', craie_rose='lampe')
+def _m_goutte(c, force, part):
+    """Goutte de lumière : surtout transparente, un peu lumineuse, plus vive au bord."""
+    def f(nom): n = N(nom); b = n.math('ADD', part, n.math('MULTIPLY', n('LayerWeight', 1, Blend=.5), .9 * part)); n.t.links.new(n('MixShader', i0=b, i1=n('BsdfTransparent'), i2=n('Emission', Color=c, Strength=force)), n.sortie.inputs[0]); return n.m
+    return f
+FAB.update(filet_pluie=_m_goutte((.40, .78, 1.), 1.5, .34), filet_couronne=_m_goutte((.50, .90, 1.), 1.5, .42), filet_doigt=m_liquide((.25, .80, .85), .10))
 def baleine_qui_nage(chemin, long=5.2):
     """Le squelette du labo, décroché de ses fils : il ondule le long du chemin (de la queue à la tête), une ligne de lumière dans les vertèbres, une queue de lumière au bout."""
     J = json.load(open(os.path.join(os.environ['VERRIERE_LABO'], 'labo.json'))); m = next(x for x in J['modeles'] if x['cle'].startswith('squelette-baleine')); b = open(os.path.join(os.environ['VERRIERE_LABO'], 'labo.bin'), 'rb').read()
@@ -835,10 +840,10 @@ def verres_en_l_air(fleuve, verres, graine=7):
     g = np.random.default_rng(graine); R = O._racine('verres-en-l-air'); F = courbe(fleuve, 260); T = unit(np.gradient(F, axis=0)); S = unit(np.cross(T, (0, 0, 1))); H = np.cross(S, T); d = np.linspace(0, 1, 260); f = Forge(0, graine); C = [v[7] for v in verres]
     K = list(dict.fromkeys(C)); amp = .055 + .085 * np.sin(np.clip(d * 1.05, 0, 1) * PI) + .10 * d
     brins = {c: F + S * (amp * np.cos(d * 21 + i * TAU / len(K)))[:, None] + H * (amp * np.sin(d * 21 + i * TAU / len(K)))[:, None] for i, c in enumerate(K)}
-    for c, B in brins.items(): f.tube('liq_r_' + c, B, .030, 10, ech=np.interp(d, (0, .06, .7, 1), (.25, 1, 1, .2)))
+    for c, B in brins.items(): f.tube('liq_f_' + c, B, .026, 10, ech=np.interp(d, (0, .06, .7, 1), (.25, 1, 1, .2)))
     for x, y, z, az, pe, r, fo, c in verres:
         pr = BALLON(r, 1.) if fo == 'ballon' else ERLEN(r, r * 2.9) if fo == 'erlen' else [(.001, 0), (r * .6, .01), (r * .62, .03), (r * .62, r * 3.6), (r * .72, r * 3.75)]; h = pr[-1][1]; v = Forge(0, 2); q = verrerie(v, (0, 0, -h / 2), pr, .003, 48); liquide(v, (0, 0, -h / 2), q, h * (.62 if fo == 'ballon' else .74), 'liq_r_' + c, 48); o = fini(v, 'verre-en-l-air', R); o.location = (x, y, z); o.rotation_euler = (math.radians(pe), 0, -math.radians(az))
-        a = math.radians(az); n = A(-math.sin(a) * math.sin(math.radians(pe)) * 1., -math.cos(a) * math.sin(math.radians(pe)), math.cos(math.radians(pe))); bo = A(x, y, z) + n * h / 2; B = brins[c]; i = min(200, int(np.argmin(np.linalg.norm(B[:, :2] - bo[:2], axis=1) + np.abs(B[:, 2] - bo[2] - .7) * .4)) + 14); P = courbe([bo - n * h * .30, bo + n * .02, bo + n * .10 + A(0, 0, .12), (bo + B[i]) / 2 + A(0, 0, .10) + n * .06, B[i], B[i + 8]], 44); f.tube('liq_r_' + c, P, r * .17, 9, ech=np.interp(np.linspace(0, 1, 44), (0, .2, .6, 1), (.8, 1., .55, .9)))
+        a = math.radians(az); n = A(-math.sin(a) * math.sin(math.radians(pe)) * 1., -math.cos(a) * math.sin(math.radians(pe)), math.cos(math.radians(pe))); bo = A(x, y, z) + n * h / 2; B = brins[c]; i = min(200, int(np.argmin(np.linalg.norm(B[:, :2] - bo[:2], axis=1) + np.abs(B[:, 2] - bo[2] - .7) * .4)) + 14); P = courbe([bo - n * h * .30, bo + n * .02, bo + n * .10 + A(0, 0, .12), (bo + B[i]) / 2 + A(0, 0, .10) + n * .06, B[i], B[i + 8]], 44); f.tube('liq_f_' + c, P, r * .15, 9, ech=np.interp(np.linspace(0, 1, 44), (0, .2, .6, 1), (.8, 1., .55, .9)))
         for k in range(7): p = P[int(g.uniform(14, 40))] + g.normal(size=3) * .05 + A(0, 0, .10 * k * .5); f.boule('liq_r_' + c, p, g.uniform(.010, .026), 10)
     for i in range(70): j = int(g.uniform(8, 250)); f.boule('liq_r_' + K[i % len(K)], F[j] + g.normal(size=3) * (.10 + .10 * d[j]), g.uniform(.008, .028), 10)
     fini(f, 'fleuve', R); [lampe(R, tuple(F[int(k)] + A(0, 0, -.25)), 16., c, 'lampe', .2) for k, c in ((50, (.9, .25, .6)), (110, (.3, .8, .9)), (170, (1., .65, .25)))]; return R
@@ -846,7 +851,7 @@ def croquis_de_lumiere(L):
     """Les dessins de l'ardoise, sortis en traits de lumière. L : (centre, taille, genre, azimut vers lequel il regarde, couleur)."""
     f = Forge(0, 9)
     for c, t, genre, az, m in L:
-        a = math.radians(az); n = A(math.sin(a), math.cos(a), .0); x = unit(np.cross((0, 0, 1), n)); y = np.cross(n, x); e = .0055 + .007 * t; Pt = lambda Q: A(*c) + np.outer(np.asarray(Q, float)[:, 0] * t, x) + np.outer(np.asarray(Q, float)[:, 1] * t, y); tr = lambda Q, k=1.: f.tube('craie_' + m, Pt(Q), e * k, 7); w = np.linspace(0, TAU, 49); rond = lambda X, Y, r: np.c_[X + r * np.cos(w), Y + r * np.sin(w)]
+        a = math.radians(az); n = A(math.sin(a), math.cos(a), .0); x = unit(np.cross((0, 0, 1), n)); y = np.cross(n, x); e = .0035 + .0055 * t; Pt = lambda Q: A(*c) + np.outer(np.asarray(Q, float)[:, 0] * t, x) + np.outer(np.asarray(Q, float)[:, 1] * t, y); tr = lambda Q, k=1.: f.tube('craie_' + m, Pt(Q), e * k, 7); w = np.linspace(0, TAU, 49); rond = lambda X, Y, r: np.c_[X + r * np.cos(w), Y + r * np.sin(w)]
         if genre == 'atome':
             for k in range(3): b = k * PI / 3 + .2; ex, ey = .5 * np.cos(w), .17 * np.sin(w); tr(np.c_[ex * math.cos(b) - ey * math.sin(b), ex * math.sin(b) + ey * math.cos(b)]); f.boule('craie_' + m, Pt([(.5 * math.cos(1.1 + k) * math.cos(b) - .17 * math.sin(1.1 + k) * math.sin(b), .5 * math.cos(1.1 + k) * math.sin(b) + .17 * math.sin(1.1 + k) * math.cos(b))])[0], e * 3, 12)
             f.boule('craie_' + m, A(*c), .055 * t, 16)

@@ -35,7 +35,7 @@ ${css.map((f) => lire(f).toString()).join('\n')}
 </style>
 </head>
 <body>
-<div id="manoir"></div>
+<div id="manoir"><div class="rc-attente"></div></div>
 ${script('window.MR_DONNEES=' + JSON.stringify(donnees) + ';')}${js.map((f) => script(lire(f).toString())).join('')}${script(depart)}</body>
 </html>
 `);

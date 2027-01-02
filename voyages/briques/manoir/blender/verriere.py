@@ -286,20 +286,21 @@ class Verriere(Hall):
         while n < 4200:
             x, y = rg.uniform(-1.8, 14.2), rg.uniform(-10.2, 10.2); r_ = np.hypot(x - XC, y) if x > XC else abs(y)
             if r_ > 10.1 or (x < -.4 and y < -2): continue
+            if min(np.hypot(x - v['pos'][0], y - v['pos'][1]) for v in VUES.values()) < 1.5: continue      # pas de trait épais sous l'œil
             z = rg.uniform(.1, haut(math.acos(min(1., (r_ + CA) / RC))) - .2); l = (.085 + .022 * z) * rg.uniform(.7, 1.3); f.tourne('filet_pluie', A(x, y, z), A((.0004, -l * 1.9), (.0035, -l * .8), (.0075, 0), (.0062, .009), (.0005, .014)) * rg.uniform(.8, 1.25), 6); n += 1
         for i in range(90):       # les doigts d'eau du bassin, et la goutte qui s'en détache
-            a, e = rg.uniform(0, TAU), -rg.uniform(.25, 2.3); p = A(*rive(np.array([a]), e)[0], -.10); h = rg.uniform(.07, .34); f.tourne('filet_eau', p, A((.085, 0), (.040, .018), (.014, h * .45), (.008, h * .8), (.011, h * .93), (.0005, h)), 10); f.tourne('filet_pluie', p + A(0, 0, h + .05), A((.0004, -.03), (.011, .012), (.009, .028), (.0005, .034)), 9)
+            a, e = rg.uniform(0, TAU), -rg.uniform(.25, 2.3); p = A(*rive(np.array([a]), e)[0], -.10); h = rg.uniform(.07, .34); f.tourne('filet_doigt', p, A((.085, 0), (.040, .018), (.014, h * .45), (.008, h * .8), (.011, h * .93), (.0005, h)), 10); f.tourne('filet_pluie', p + A(0, 0, h + .05), A((.0004, -.03), (.011, .012), (.009, .028), (.0005, .034)), 9)
         for i in range(260):
             k, t = rg.uniform(0, NB - 1), math.acos(rg.uniform(.30, 1.)) * .98 + .04; c = coque(k, t); u, v = coque(min(k + .02, NB - 1), t) - coque(max(k - .02, 0), t), coque(k, t + .01) - coque(k, t - .01); u, v = HL.unit(u), HL.unit(v); m = np.cross(u, v); m = m if m @ (A(XC, 0, 4) - c) > 0 else -m; c = c + m * .22; q = np.linspace(0, TAU, 29); g = rg.uniform(.13, .30)
-            for rr, ep in ((g, .010), (g * 1.75, .0055), (g * 2.7, .003))[:1 + i % 3]: f.tube('filet_couronne', c + np.outer(rr * np.cos(q), u) + np.outer(rr * np.sin(q), v), ep, 5)
-            for a in np.arange(9) * TAU / 9 + i: e = u * math.cos(a) + v * math.sin(a); l = g * rg.uniform(.5, 1.); f.tube('filet_couronne', np.array([c + e * g, c + e * g * 1.18 + m * l * .55, c + e * g * 1.42 + m * l]), .010, 5, ech=(1.2, .7, .25)); f.boule('filet_couronne', c + e * g * 1.5 + m * (l + .035), .013, 6)
+            for rr, ep in ((g * .45, .006), (g, .009), (g * 1.8, .005), (g * 2.8, .003))[:2 + i % 3]: f.tube('filet_couronne', c + np.outer(rr * np.cos(q), u) + np.outer(rr * np.sin(q), v), ep, 5)
+            for a in np.arange(11) * TAU / 11 + i: e = u * math.cos(a) + v * math.sin(a); l = g * rg.uniform(.25, .9); f.boule('filet_couronne', c + e * g * rg.uniform(1.0, 1.35) + m * l, rg.uniform(.006, .016), 6)
     def labo_reve(s):
         """Le laboratoire rêve : la baleine-squelette nage sous la charpente, les verres flottent et versent vers le haut un fleuve de couleurs qui part vers la serre, les croquis de l'ardoise sont sortis en lumière."""
         L = lambda nom, **k: s.libres.append((nom, np.array(None), 0, 1., k))
         L('baleine_qui_nage', chemin=[(-2.5, -2.3, 2.75), (-3.0, -3.5, 3.10), (-3.6, -4.7, 3.30), (-4.2, -5.8, 3.10), (-4.75, -6.9, 2.85)], long=5.2)
         L('verres_en_l_air', fleuve=[(-6.1, -7.5, 1.95), (-5.7, -6.5, 2.20), (-5.0, -5.5, 2.45), (-4.3, -4.6, 2.35), (-3.3, -4.05, 2.45), (-1.9, -4.05, 3.05), (.2, -3.5, 4.1), (2.6, -2.3, 5.4), (4.8, -.6, 7.2), (5.6, 2.2, 9.6)],
-          verres=[(-6.35, -7.95, 1.95, 200, 48, .14, 'ballon', 'violet'), (-5.25, -7.35, 1.85, 120, 55, .15, 'erlen', 'rose'), (-6.25, -6.55, 1.80, 290, 42, .12, 'tube', 'ambre'), (-4.45, -6.25, 1.95, 80, 50, .15, 'ballon', 'cyan'), (-5.45, -5.05, 1.80, 310, 52, .13, 'erlen', 'vert'), (-3.75, -5.25, 1.75, 100, 46, .12, 'tube', 'bleu'), (-4.55, -3.85, 1.80, 330, 55, .14, 'ballon', 'or_'), (-2.9, -4.65, 1.90, 120, 50, .13, 'erlen', 'rouge'), (-2.45, -3.05, 1.70, 20, 44, .12, 'ballon', 'violet')])
-        L('croquis_de_lumiere', L=[((-8.0, -7.5, 2.15), .55, 'fiole', 90, 'or'), ((-7.5, -8.35, 2.75), .60, 'molecule', 92, 'bleue'), ((-6.7, -8.75, 2.10), .85, 'atome', 82, 'or'), ((-5.9, -9.0, 3.15), .95, 'fiole', 78, 'rose'), ((-7.3, -6.2, 2.80), .70, 'courbe', 100, 'bleue'), ((-4.9, -8.75, 2.45), .80, 'molecule', 75, 'or'), ((-2.2, -2.5, 1.95), .75, 'atome', 268, 'bleue'), ((-3.4, -4.15, 1.45), .50, 'fiole', 272, 'or'), ((-1.6, -4.3, 2.05), .70, 'molecule', 272, 'rose')])
+          verres=[(-6.45, -8.25, 2.05, 200, 48, .14, 'ballon', 'violet'), (-6.85, -7.05, 2.10, 250, 50, .13, 'erlen', 'rose'), (-6.15, -6.15, 2.00, 290, 42, .12, 'tube', 'ambre'), (-4.45, -6.25, 1.95, 80, 50, .15, 'ballon', 'cyan'), (-5.45, -5.05, 1.80, 310, 52, .13, 'erlen', 'vert'), (-3.75, -5.25, 1.75, 100, 46, .12, 'tube', 'bleu'), (-4.55, -3.85, 1.80, 330, 55, .14, 'ballon', 'or_'), (-2.9, -4.65, 1.90, 120, 50, .13, 'erlen', 'rouge'), (-2.45, -3.05, 1.70, 20, 44, .12, 'ballon', 'violet')])
+        L('croquis_de_lumiere', L=[((-8.05, -7.55, 2.05), .50, 'fiole', 90, 'or'), ((-7.7, -8.9, 2.55), .55, 'courbe', 92, 'bleue'), ((-6.9, -9.35, 1.95), .80, 'atome', 80, 'or'), ((-5.6, -9.45, 3.25), .95, 'fiole', 70, 'rose'), ((-7.2, -6.7, 3.15), .75, 'molecule', 98, 'bleue'), ((-3.9, -9.1, 2.35), .70, 'molecule', 68, 'or'), ((-2.2, -2.5, 1.95), .75, 'atome', 268, 'bleue'), ((-3.4, -4.15, 1.40), .46, 'fiole', 272, 'or'), ((-1.6, -4.5, 2.05), .70, 'molecule', 272, 'rose')])
 def HL_grille(m, k): i, j = np.meshgrid(np.arange(m - 1), np.arange(k - 1), indexing='ij'); return np.stack([i * k + j, (i + 1) * k + j, (i + 1) * k + j + 1, i * k + j + 1], -1).reshape(-1, 4)
 
 # ------------------------------------------------------------ montage
@@ -511,6 +512,8 @@ def principal():
             if os.path.exists(f): continue
             cycles(s, l, round(l * 2294 / 4096), e, v=v); choisir(s, v); camera(v, True); s.cycles.seed = g * 7919 + 1; q = f'{d}/encours-{os.getpid()}.exr'; passes(s, q); c0, c1 = time.process_time(), time.time(); bpy.ops.render.render(write_still=True); os.replace(q, f); dit('écrit', f, 'processeur', round(time.process_time() - c0), 's, durée', round(time.time() - c1), 's')
         dit('complet', v)
+    if 'env' in opt:       # tour complet au milieu de la serre, pour les reflets : <fichier.exr>
+        s = scene(); cycles(s, 1024, 512, 64); choisir(s, 'arche'); camera('arche', True); c = s.camera; c.location = (3.2, .6, 2.6); c.rotation_euler = (PI / 2, 0, 0); k = c.data; k.longitude_min, k.longitude_max, k.latitude_min, k.latitude_max = -PI, PI, -PI / 2, PI / 2; passes(s, opt['env']); bpy.ops.render.render(write_still=True); dit('env')
     if 'usage' in opt: usage(scene(), opt['usage'], cycles, passes, choisir, dit)
     if 'geometrie' in opt: geometrie(opt['geometrie'], int(opt.get('tri', 1100000)), dit, reve, [x for x in opt.get('sans', '').split(',') if x], opt.get('fichier', 'decor.glb'))
 def usage(s, D, cycles, passes, choisir, dit):

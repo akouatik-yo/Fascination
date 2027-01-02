@@ -112,24 +112,34 @@ def fenetre(R, x, z, w, h, sorte, g, y=None, deborde=.12, cabane=False):
         for k in range(7):
             O._sphere(K, M.uni('fleurs%d' % (k % 3), [(.30, .10, .28), (.42, .24, .06), (.05, .11, .02)][k % 3], .8), g.uniform(.04, .07), (-w * .5 + w * k / 6, -.20, -h / 2 + .02 + g.uniform(0, .07)), 8, 6)
     if cabane:
-        toit(K, w, h, g)
+        for s in (-1, 1):
+            O._tube(K, M.bois('noyer', 'y'), [(s * w * .5, .25, -h / 2 - .75), (s * w * .5, -.28, -h / 2 - .12)], .06, 2, 8, 'jambe')
+        if cabane != 'caisse':
+            toit(K, w, h / 2 + .10, g)
     return K
 
 
-def toit(K, w, h, g):
-    """Un petit toit d'ardoises moussues, et sa cheminée."""
-    ard = [M.uni('ardoise%d' % i, c, .8, 0, .5, 20) for i, c in enumerate([(.045, .065, .075), (.060, .080, .070), (.035, .050, .065)])]
+def toit(K, w, h, g, prof=.75, y0=-.10):
+    """Un toit à deux pans d'ardoises moussues, et sa cheminée."""
+    ard = [M.uni('ardoise%d' % i, c, .8, 0, .5, 20) for i, c in enumerate([(.045, .065, .075), (.060, .085, .070), (.035, .050, .065), (.075, .090, .050)])]
+    W, H = w * .5 + .34, .30 + w * .34
+    a = math.atan2(H, W)
+    L = math.hypot(W, H)
+    nl, nr = max(4, int(prof / .17)), 6
     for s in (-1, 1):
-        for j in range(5):
-            for i in range(5):
-                u = (i + .5 + .5 * (j % 2)) / 5
-                a = Vector((s * (w * .82) * (j + .5) / 5, -.42 + .80 * u, h / 2 + .62 - .58 * (j + .5) / 5 - .0))
-                O._boite(K, ard[(i * 3 + j) % 3], (w * .24, .20, .03), a, .008, 1, (g.uniform(-.05, .05), s * .62, 0))
-    O._tour(K, M.uni('brique', (.22, .075, .045), .9, 0, .6, 30), [(.11, 0), (.11, .55), (.14, .58), (.13, .66), (.09, .66)], 14, (w * .45, .15, h / 2 + .30), fond=False)
+        for j in range(nr):
+            for i in range(nl + j % 2):
+                u = (j + .5) / nr
+                o = O._boite(K, ard[g.randrange(4)], (L / nr * 1.35, prof / nl * .95, .030), (0, 0, 0), .008, 1)
+                o.location = (s * W * u, y0 + prof * ((i + .5 * (1 - j % 2)) / nl - .0) - .10, h + H * (1 - u) + .012 * (j % 2))
+                o.rotation_euler = (g.uniform(-.04, .04), s * (a + .05), g.uniform(-.03, .03))
+    O._tube(K, M.bois('noyer', 'y'), [(0, y0 - .22, h + H + .05), (0, y0 + prof + .1, h + H + .05)], .05, 2, 8, 'faite')
+    for s in (-1, 1):
+        O._tube(K, M.bois('noyer', 'x'), [(0, y0 - .20, h + H), (s * (W + .06), y0 - .20, h - .03)], .045, 2, 8, 'rive')
+    O._maille('pignon', [(-W * .86, y0 - .10, h), (W * .86, y0 - .10, h), (0, y0 - .10, h + H * .94)], [(0, 1, 2)], M.bois('miel', 'x'), K, lisse=False, recalc=False)
+    O._tour(K, M.uni('brique', (.22, .075, .045), .9, 0, .6, 30), [(.11, 0), (.11, .75), (.14, .78), (.13, .86), (.09, .86)], 14, (w * .34, y0 + prof * .6, h + H * .25), fond=False)
     e_ = O._racine('fumee_')
-    e_.parent, e_.location = K, (w * .45, .10, h / 2 + 1.0)
-    for s in (-1, 1):
-        O._tube(K, M.bois('noyer', 'y'), [(s * w * .5, .25, -h / 2 - .75), (s * w * .5, -.28, -h / 2 - .12)], .06, 2, 8, 'jambe')
+    e_.parent, e_.location = K, (w * .34, y0 + prof * .6, h + H * .25 + 1.0)
 
 
 def pont(R, a, b, g, creux=.9):
@@ -140,7 +150,8 @@ def pont(R, a, b, g, creux=.9):
     d = (b - a).cross(Vector((0, 0, 1))).normalized() * .38
     co, bo = M.uni('corde', (.30, .19, .08), .9), M.bois('miel', 'x')
     for i in range(n):
-        o = O._boite(R, bo, (.20, .80, .035), c((i + .5) / n), .006, 1)
+        o = O._boite(R, bo, (.20, .80, .035), (0, 0, 0), .006, 1)
+        o.location = c((i + .5) / n)
         o.rotation_euler = (0, 0, math.atan2((b - a).y, (b - a).x))
     for s in (-1, 1):
         for h, r in ((0., .025), (.62, .022)):
@@ -219,6 +230,7 @@ def m_roche():
 def guirlandes(R, g, pres):
     """Ce qui se tend d'un bout à l'autre : lampions, lessives, échelles, paniers."""
     import decor_logis as D
+    import logis_cloison as LC
     co = M.uni('corde', (.30, .19, .08), .9)
     L = [((-7.6, 19.6), (-1.2, 19.3), .9), ((2.0, 13.9), (7.6, 14.4), .5), ((-6.8, 12.6), (-1.3, 11.9), .6), ((1.2, 22.6), (7.4, 23.6), 1.0), ((-7.2, 7.2), (-.6, 6.6), .8)]
     for k, ((xa, za), (xb, zb), c) in enumerate(L):
@@ -243,8 +255,7 @@ def guirlandes(R, g, pres):
         for x, z in ((-6.9, 12.9), (3.6, 17.6), (7.3, 11.0), (-2.5, 13.4), (-1.6, 18.9), (3.4, 10.7)):
             y = sol_tronc(x, z) - .75
             champignons(R, x, y, z, g, 4, 3.2)
-            for s in (-1, 1):
-                fougere(R, M.uni('fougere', (.045, .105, .014), .75, 0, 0, 20, Specular_IOR_Level=.15), (x + .35 * s, y, z - .15), (s * .6, -.5, .75), .85, g)
+            LC.lierre(R, g, [(x - .5, y + .1, z + 1.5), (x - .15, y, z + .6), (x + .2, y - .05, z - .5), (x - .1, y, z - 1.6)], 46, M.uni('lierre', (.085, .205, .028), .45, 0, 0, 20), M.uni('lierre2', (.16, .29, .045), .45, 0, 0, 20), .15)
 
 
 def sapin(v, f, x, y, z, h, g):
@@ -342,8 +353,10 @@ def escalier(R, x, y, z0, z1, r, g):
     for i in range(n):
         a = i * TAU / 15
         c, s, z = math.cos(a), math.sin(a), z0 + i * .17
-        o = O._boite(R, b, (r, .26, .045), (x + c * r / 2, y + s * r / 2, z), .008, 1)
-        o.rotation_euler = (0, 0, a)
+        o = O._boite(R, b, (r, .26, .045), (0, 0, 0), .008, 1)
+        o.location, o.rotation_euler = (x + c * r / 2, y + s * r / 2, z), (0, 0, a)
+        if i % 13 == 6:
+            point('palier', (x, y - 1.0, z + .6), 13., (1., .54, .20), 'lampe', .10)
         O._tube(R, M.metal('vieilor'), [(x + c * r * .96, y + s * r * .96, z), (x + c * r * .96, y + s * r * .96, z + .52)], .012, 2, 5, 'barreau')
         main.append((x + c * r * .96, y + s * r * .96, z + .53))
     O._tube(R, M.bois('acajou', 'x'), main, .024, n * 4, 7, 'rampe')
@@ -369,12 +382,12 @@ def coupe(R, g, o):
             O._tube(R, M.bois('miel', 'x'), [(x0 + (x1 - x0) * u - .13, DEVANT - .35, z0 + (z1 - z0) * u), (x0 + (x1 - x0) * u + .13, DEVANT - .35, z0 + (z1 - z0) * u)], .018, 2, 6, 'echelon')
     fil = [(-1.95 + .9 * math.sin(z * .55) * (.4 + .6 * math.sin(z * .21) ** 2), DEVANT - .30 + .1 * math.cos(z), z) for z in np.linspace(19.5, 8.3, 40)]
     fil = [(x * .5 - 2.6 if z < 13.4 else x * .35 - 3.05, y, z) for x, y, z in fil]
-    f = O._tube(R, m_lueur('sable_dore', (1., .50, .09), 2.0), fil, [.030, .045, .030, .050], 300, 8, 'fil_de_sable')
+    f = O._tube(R, m_lueur('sable_dore', (1., .46, .07), 1.5), fil, [.014, .022, .013, .024], 300, 8, 'fil_de_sable')
     f.visible_shadow = False
     gr = m_lueur('grain_dore', (1., .55, .12), 2.6)
-    for _ in range(420):
+    for _ in range(1100):
         a = fil[rg.randrange(len(fil))]
-        O._sphere(R, gr, rg.uniform(.008, .020), (a[0] + rg.gauss(0, .11), a[1] + rg.gauss(0, .06), a[2] + rg.uniform(-.2, .2)), 6, 4)
+        O._sphere(R, gr, rg.uniform(.005, .014), (a[0] + rg.gauss(0, .11), a[1] + rg.gauss(0, .06), a[2] + rg.uniform(-.2, .2)), 6, 4)
     for z in (9.4, 11.6, 14.0, 16.4, 18.2):
         point('sable', (fil[0][0], DEVANT - .7, z), 5., (1., .62, .20), 'lampe', .15)
 
@@ -445,6 +458,14 @@ def construire(o):
             nuages.append(brin_geant(q, [.10, .26, .34, .30, .24, .08], 400 + i * 10 + k, ec, 90 if pres else 50, 420 if pres else 160, 1.6))
     roc = m_roche()
     rocher(R, 7, -34, 19, -26, 20, 46, roc)
+    if not pres:
+        for k in range(13):
+            th = -.10 + 1.75 * (k + g.uniform(.2, .8)) / 13
+            ex, ey = -7.5 + 26.5 * math.cos(th), -3 - 23 * math.sin(th)
+            l_ = math.hypot(ex, ey)
+            bx, by = ex / l_ * 9., ey / l_ * 9.
+            v_ = g.uniform(7, 20)
+            nuages.append(brin_geant([(bx * .7, by * .7, 3.2), (bx * 1.15, by * 1.15, 1.0), ((bx + ex) * .55 + g.uniform(-1.5, 1.5), (by + ey) * .55 + g.uniform(-1.5, 1.5), .75), (ex * .97, ey * .97, .55), (ex * 1.035, ey * 1.035, -1.8), (ex * 1.03 + g.uniform(-1, 1), ey * 1.03, -v_ * .6), (ex * 1.05 + g.uniform(-2, 2), ey * 1.05, -v_)], [1.25, 1.05, .80, .68, .60, .40, .10], 500 + k, ec, 90, 360))
     # la mousse, là où ça regarde le ciel
     P, Nn = np.concatenate([a for a, _ in nuages]), np.concatenate([b for _, b in nuages])
     rg = np.random.default_rng(4)
@@ -477,7 +498,8 @@ def construire(o):
             break
     guirlandes(R, g, pres)
     for x, y, z in ((15.5, -6.4, 27.0), (24., -6.6, 26.6), (-15, -6.6, 31.6), (17, -3.6, 40.4), (9.4, -5.6, 25.0)):
-        K = fenetre(R, x, z, 1.5, 1.5, 'arc', g, y=y, cabane=True)
+        K = fenetre(R, x, z, 1.5, 1.5, 'arc', g, y=y, cabane='caisse')
+        toit(K, 2.0, .92, g, 1.75, .05)
         O._boite(K, M.bois('miel', 'z'), (2.0, 1.5, 1.9), (0, .88, -.05), .03)
         O._boite(K, M.bois('noyer', 'x'), (2.9, 2.5, .12), (0, .35, -1.05), .03)
         point('cab', (x, y - 1.2, z), 30., (1., .52, .18), 'bougies', .4)
@@ -487,17 +509,17 @@ def construire(o):
         pont(R, (-3.2, -8.2, 10.1), (-9.5, -7.4, 11.4), g, .5)
     # le pied : la porte, des marches, la loge du concierge, des lanternes
     y = sol_tronc(0, 1.5) - 1.1
-    KP = O._racine('grande_porte')
-    KP.parent, KP.location = R, (-.6, y, 1.9)
-    O._tour(KP, M.bois('noyer', 'z'), [(1.55, -.3), (1.62, .1), (1.9, .25), (2.15, .05), (2.2, -.4)], 60, (0, 0, 0), rot=(PI / 2, 0, 0), fond=False)
-    O._tour(KP, M.bois('miel', 'z'), [(.001, 0.), (1.6, 0.)], 50, (0, 0, 0), rot=(PI / 2, 0, 0))
-    O._tour(KP, m_lueur('hublot', (1., .55, .18), 3.), [(.001, .05), (.42, .05)], 30, (0, 0, .5), rot=(PI / 2, 0, 0))
-    O._tube(KP, m_or(), [Vector((.44 * math.cos(TAU * i / 30), -.06, .5 + .44 * math.sin(TAU * i / 30))) for i in range(31)], .05, 60, 8, 'cercle')
+    import logis_cloison as LC
+    LC.porte_logis(R, -.6, y - .1, 1.65, M.bois('miel', 'z'), 1)
+    O._tour(R, m_lueur('hublot', (1., .42, .09), 1.3), [(.001, .0), (.46, .0)], 30, (-.6, y - .32, 2.35), rot=(PI / 2, 0, 0)).visible_shadow = False
+    O._tube(R, m_or(), [Vector((-.6 + .47 * math.cos(TAU * i / 30), y - .36, 2.35 + .47 * math.sin(TAU * i / 30))) for i in range(31)], .055, 60, 8, 'cercle')
+    point('porte', (-.6, y - 2.4, 3.2), 90., (1., .52, .19), 'bougies', .4)
     for i in range(11):
         O._boite(R, roc, (3.2 + i * .12, .75, .30), (-.6 + .22 * i + .03 * i * i, y - .8 - i * .72, .18 - i * .27), .05)
     for p in ((-3.2, y - .5, 2.6), (2.0, y - .5, 2.6), (-3.0, y - 5, .9), (3.4, y - 5.6, .4)):
         lanterne(R, p, g, 4.)
-    KL = fenetre(R, -6.4, 1.9, 1.7, 1.3, 'arc', g, y=y - 3.4, cabane=True)
+    KL = fenetre(R, -6.4, 1.9, 1.7, 1.3, 'arc', g, y=y - 3.4, cabane='caisse')
+    toit(KL, 2.4, .92, g, 1.95, .05)
     O._boite(KL, M.bois('miel', 'z'), (2.3, 1.7, 2.7), (0, 1.0, -.45), .03)
     point('loge', (-6.4, y - 5., 2.), 40., (1., .52, .18), 'bougies', .4)
     # feuillages : en nuages au bout des branches, très loin au-dessus
@@ -515,19 +537,25 @@ def construire(o):
         L.append((d * math.cos(a) * 1.05, d * .7 * math.sin(a) + 2, 43 + 11 * (1 - (d / 30) ** 2) + g.uniform(-4, 4), g.uniform(1.8, 3.8)))
     if not pres:
         feuillage(R, L, 8, int(o.get('feuilles', 420000)), .42)
+        feuillage(R, [(g.uniform(-30, 17), g.uniform(-22, -6), .25, g.uniform(.5, 1.3)) for _ in range(70)], 9, 60000, .22)
+        fl = [M.uni('campanule%d' % i, c, .6, 0, .2, 10) for i, c in enumerate([(.30, .16, .55), (.60, .20, .36), (.62, .44, .12)])]
+        for _ in range(420):
+            a_, d_ = g.uniform(.1, 3.0), g.uniform(11, 21)
+            O._sphere(R, fl[g.randrange(3)], g.uniform(.10, .20), (-5 + d_ * math.cos(a_), -2 - d_ * .9 * math.sin(a_), g.uniform(.25, .7)), 7, 5)
+        aire('foret', (52, -60, 26), (44, -6, -24), 30, 24000, (.16, .42, .95), 'nuit')
         # la mer, la forêt en bas
         import matieres as H
         m = H.N('mer')
         LL = m.loc('objet')
         m.p(Base_Color=(.004, .012, .035), Roughness=.16, Specular_IOR_Level=.5, Normal=m.relief(m.bruit(m.fois(LL, (1., 2.4, 1.)), .35, 6., .6), .30, .8))
-        maillage('mer', np.array([(-400, -60, -44.), (700, -60, -44.), (700, 900, -44.), (-400, 900, -44.)]), np.array([[0, 1, 2, 3]]), m.m, lisse=False)
+        maillage('mer', np.array([(-4000, -60, -44.), (4000, -60, -44.), (4000, 6000, -44.), (-4000, 6000, -44.)]), np.array([[0, 1, 2, 3]]), m.m, lisse=False)
         v, f = [], []
-        for _ in range(620):
-            x, yy = g.uniform(-26, 78), g.uniform(-34, 26)
+        for _ in range(1100):
+            x, yy = g.uniform(-30, 92), g.uniform(-44, 40)
             if x < 20 and yy > -27:
                 continue
-            sapin(v, f, x, yy, -38 - .16 * max(0, x - 20) + g.uniform(-1, 1), g.uniform(5, 11), g)
-        O._maille('sapins', v, f, M.uni('sapin', (.008, .030, .026), .9, 0, 0, 3), R, lisse=False, recalc=False)
+            sapin(v, f, x, yy, -26 - .10 * max(0, x - 20) - .18 * max(0, -yy - 24) + 4 * math.sin(x * .13 + yy * .09), g.uniform(6, 13), g)
+        O._maille('sapins', v, f, M.uni('sapin', (.018, .070, .060), .9, 0, 0, 3), R, lisse=False, recalc=False)
     fiche = dict(vue=vue, demi=DEMI, vivants={k: [x, DEVANT - .9, z] for k, (x, z) in VIVANTS.items()})
     return fiche
 

@@ -9,9 +9,9 @@
 
   const VS = `uniform mat4 uVP;uniform vec3 uCoins[4];uniform vec4 uCadre;out vec2 vS,vI;out vec3 vP;
 void main(){int i=gl_VertexID;vec2 c=vec2(float(i&1),float(i>>1));vS=vec2(c.x,1.-c.y);vI=mix(uCadre.xy,uCadre.zw,c);vP=uCoins[i];gl_Position=uVP*vec4(vP,1.);}`;
-  const fs = () => MR.PANO + MR.BRUIT + `in vec2 vS,vI;in vec3 vP;uniform sampler2D uTex,uMasque,uLoin;uniform mat3 uBase;uniform vec3 uC,uD,uH;uniform vec4 uArche;uniform float uSole,uAspect,uAvecMasque,uForce,uSuie,uBraise,uT;uniform vec4 uPlaque;out vec4 o;
+  const fs = () => MR.PANO + MR.BRUIT + `in vec2 vS,vI;in vec3 vP;uniform sampler2D uTex,uMasque,uLoin;uniform mat3 uBase;uniform vec3 uC,uD,uH;uniform vec4 uArche;uniform float uSole,uAspect,uAvecMasque,uForce,uSuie,uBraise,uT,uVoile;uniform vec4 uPlaque;out vec4 o;
 float cache(vec3 p){vec3 r=p-uC;return step((1./length(r))*1.012,textureLod(uLoin,pano(r,uBase),0.).r);}
-void main(){vec4 t=uBraise<0.?texture(uTex,vS):vec4(0.);if(uSuie<=0.&&uBraise<0.&&t.a+dot(t.rgb,vec3(1.))<.002)discard;
+void main(){vec4 t=uBraise<0.?texture(uTex,vS)*vec4(vec3(uVoile*uVoile)*mix(vec3(1.,.5,.2),vec3(1.),uVoile*uVoile),uVoile*uVoile*uVoile):vec4(0.);if(uSuie<=0.&&uBraise<0.&&t.a+dot(t.rgb,vec3(1.))<.002)discard;
 /* l'ouverture : jambages droits puis demi-ellipse ; rien n'en sort */
 float dx=(vI.x-uArche.x)/uArche.y,dy=max(uArche.z-vI.y,0.)/(uArche.z-uArche.w),d=length(vec2(dx,dy)),e=fwidth(d);float a=(1.-smoothstep(1.-2.*e,1.,d))*(1.-smoothstep(uSole-.003,uSole+.003,vI.y));
 /* ce qui passe devant : le masque calculé de la vue de référence, ou la carte des distances de cette vue-ci */
@@ -25,10 +25,26 @@ float s=uSuie*(1.-.45*smoothstep(uSole-.14,uSole-.02,vI.y))*(1.-.4*smoothstep(.7
 vec2 q=vec2((vI.x-uPlaque.x)/uPlaque.y,max(uPlaque.z-vI.y,0.)/(uPlaque.z-uPlaque.w));float pl=(1.-smoothstep(.85,1.15,length(q)))*(1.-smoothstep(uSole-.05,uSole-.02,vI.y));
 s=1.-(1.-s)*(1.-pl*min(uSuie,.7)*(.55+.5*br(vI*vec2(55.,40.))));
 o=vec4(t.rgb*a*uForce,(t.a+(1.-t.a)*s)*a);
-/* avant le feu : un lit de braises qui respire, dessiné sans le moteur */
-if(uBraise>0.){vec2 g=(vI-vec2(uArche.x,uSole-.04))/vec2(uArche.y*.62,.028);float lit=exp(-dot(g,g)*1.6);float n=br(vI*vec2(230.,300.))*.65+br(vI*vec2(90.,120.)+7.)*.35;
-float souffle=.75+.18*sin(uT*1.7)+.12*br(vec2(uT*2.3,vI.x*40.));vec3 c=mix(vec3(.55,.03,.004),vec3(1.,.34,.04),smoothstep(.5,.8,n))*smoothstep(.34,.72,n)*lit*1.5;
-vec2 h=(vI-vec2(uArche.x,uSole-.09))/vec2(uArche.y*.9,.12);c+=vec3(.16,.028,.006)*exp(-dot(h,h)*1.4);o.rgb+=c*souffle*uBraise*a;}}`;
+/* avant le feu : un tas de braises, dessiné sans le moteur. Des charbons irréguliers : cœur clair, croûte sombre, cendre posée dessus, chacun respirant à son pas */
+if(uBraise>0.){vec2 q=vI*vec2(1534.,1022.7)/21.;q+=(vec2(br(q*1.3),br(q*1.3+31.))-.5)*.55+(vec2(br(q*4.),br(q*4.+17.))-.5)*.16;
+vec2 base=vec2(uArche.x,uSole-.022)*vec2(1534.,1022.7)/21.;float demi=uArche.y*.70*1534./21.;
+vec2 g=floor(q);float meilleur=1e3,ch=0.,h2=0.;vec2 rel=vec2(0.);
+for(int j=-1;j<=1;j++)for(int i=-1;i<=1;i++){vec2 k=g+vec2(float(i),float(j));vec2 c=k+vec2(ha(k+3.1),ha(k+7.7));vec2 m=(c-base)/vec2(demi,1.);
+/* le tas : bombé au milieu, quelques charbons roulés sur les bords */
+float haut=1.75*(1.-m.x*m.x)+.9*(ha(k+19.)-.5);if(abs(m.x)>1.||m.y<-haut||m.y>.55)continue;
+vec2 d=(q-c)*vec2(.86,1.22);float r=.62+.34*ha(k+11.);float n=length(d)/r-.06*ha(k+c);n+=.35*clamp((c.y-q.y)*.25,0.,.3)-.1*ha(k+5.)*step(.0,base.y-c.y);if(n<meilleur){meilleur=n;ch=ha(k+23.);h2=ha(k+41.);rel=d/r;}}
+float fin=br(q*5.5)*.6+br(q*11.+9.)*.4;float couvre=1.-smoothstep(.72,1.22,meilleur+(fin-.5)*.34);
+float souffle=.5+.5*sin(uT*(.55+.6*h2)+ch*6.28);float general=.86+.14*sin(uT*.9);
+/* chaud au cœur, éteint sur les bords ; des veines claires courent dans les fentes de la croûte */
+float veine=1.-smoothstep(.02,.16,abs(br(q*3.1+ch*9.)-.5));
+float chaud=clamp((.20+.46*ch+.34*souffle)*general*(1.08-.98*meilleur*meilleur)+(fin-.5)*.5+veine*.20*(1.-meilleur),0.,1.);
+vec3 c=vec3(.016,.007,.005);c=mix(c,vec3(.20,.014,.003),smoothstep(.14,.40,chaud));c=mix(c,vec3(.62,.085,.005),smoothstep(.38,.66,chaud));c=mix(c,vec3(.95,.27,.022),smoothstep(.64,.86,chaud));c=mix(c,vec3(1.15,.58,.14),smoothstep(.85,1.,chaud));
+float cendre=smoothstep(.36,.66,br(q*2.4+ch*40.)*.65+br(q*6.+3.)*.35)*smoothstep(.55,-.6,rel.y)*(1.-.4*souffle*ch);
+c=mix(c,vec3(.105,.082,.072)*(.4+1.2*br(q*8.)*br(q*3.+5.)*1.6),cendre*.88);
+float ca=couvre*uBraise*a;o=vec4(o.rgb*(1.-ca)+c*ca,o.a+(1.-o.a)*ca);
+/* ce que le tas rayonne : une lueur sur la sole et un peu plus haut sur la plaque */
+vec2 l=(vI-vec2(uArche.x,uSole-.04))/vec2(uArche.y*.85,.05),h=(vI-vec2(uArche.x,uSole-.09))/vec2(uArche.y*.95,.13);
+o.rgb+=(vec3(.13,.022,.003)*exp(-dot(l,l)*1.5)*(1.-.6*couvre)+vec3(.075,.012,.002)*exp(-dot(h,h)*1.4))*(.75+.25*sin(uT*.9+br(vec2(uT*.7,2.))*3.))*uBraise*a;}}`;
 
   RACCORD.plan = (d) => {
     const { pos, az, demi, aspect } = d.camera, B = MR.base(az * MR.RAD, 0), D = d.profondeur, tx = Math.tan(demi * MR.RAD), ty = tx / aspect;
@@ -61,7 +77,7 @@ vec2 h=(vI-vec2(uArche.x,uSole-.09))/vec2(uArche.y*.9,.12);c+=vec3(.16,.028,.006
       dessiner(C, v, tex, o = {}) {
         if (dot(moins(C.o, p0), B.f) > -0.3) return;
         const braise = tex ? -1 : o.braise || 0, pl = d.plaque || { cx: 0, demi: 1e-3, naissance: -1, sommet: -2 }; tex = tex || o.masque || v.loin;
-        plan.preparer(); P.utiliser(); const a = d.arche; P.f('uSuie', o.sansSuie ? 0 : d.suie || 0).f('uBraise', braise).f('uT', (o.t || 0) % 600).f('uPlaque', pl.cx, pl.demi, pl.naissance, pl.sommet);
+        plan.preparer(); P.utiliser(); const a = d.arche; P.f('uVoile', o.voile == null ? 1 : o.voile).f('uSuie', o.sansSuie ? 0 : d.suie || 0).f('uBraise', braise).f('uT', (o.t || 0) % 600).f('uPlaque', pl.cx, pl.demi, pl.naissance, pl.sommet);
         P.m4('uVP', C.VP).v('uCadre', d.cadre).m3('uBase', v.b3).v('uC', v.pos).f('uArche', a.cx, a.demi, a.naissance, a.sommet).f('uSole', a.sole).f('uAvecMasque', o.masque ? 1 : 0).f('uForce', o.force == null ? 1 : o.force)
           .tex('uTex', 0, tex).tex('uMasque', 1, o.masque || tex).tex('uLoin', 2, v.loin);
         const l = P.u('uCoins[0]'); if (l !== null) gl.uniform3fv(l, coins);

@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>La vitrine : banc d’essai</title>
+<!-- Banc d'essai seul : index.html[?objet=id][&fond=une/image.webp] -->
+<link rel="stylesheet" href="../../app/www/modules/socle/polices.css">
+<link rel="stylesheet" href="vitrine.css">
+<style>html,body{margin:0;height:100%;overflow:hidden;background:#241a12}#banc{position:fixed;left:16px;bottom:16px;display:flex;gap:10px}#banc button{font:600 14px system-ui;padding:14px 18px;border-radius:8px;border:1px solid #8a6a30;background:#33261a;color:#f3dfa9}</style>
+</head>
+<body>
+<div id="banc"><button data-o="chasse">Un tableau</button><button data-o="carte-kraken">Une carte</button><button data-o="essai">Un objet</button></div>
+<script src="../refuge/vendor/three.min.js"></script>
+<script src="vitrine.js"></script>
+<script>
+(function () {
+  const p = new URLSearchParams(location.search), f = p.get('fond'), fond = f ? new Image() : null; if (fond) fond.src = f;
+  const ouvrir = (id, d) => VT.ouvrir(id, { depuis: d, fond: fond && fond.complete ? fond : null });
+  document.querySelectorAll('button[data-o]').forEach((b) => { b.onclick = (e) => ouvrir(b.dataset.o, { x: e.clientX, y: e.clientY }); });
+  if (p.get('objet')) (fond ? fond.decode().catch(() => {}) : Promise.resolve()).then(() => ouvrir(p.get('objet'), { x: innerWidth * .3, y: innerHeight * .4 }));
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,5 @@
+{
+  "chasse": { "genre": "tableau", "titre": "La chasse à courre", "texte": "Les renards ont emprunté les chevaux. Le veneur, lui, a pris de l’avance. Les chiens ne prennent pas parti.", "matiere": "Huile sur toile, vernis ambré, essoufflement", "fichier": "images/chasse.webp", "anim": null, "face": 0, "son": null },
+  "carte-kraken": { "genre": "carte", "titre": "La mer du kraken", "texte": "Tout y est indiqué : les récifs, les cascades, les bons mouillages. Le locataire principal aussi.", "matiere": "Parchemin, encres, une odeur de marée", "fichier": "images/carte-kraken.webp", "anim": null, "face": 0, "son": null },
+  "essai": { "genre": "volume", "titre": "Objet d’essai", "texte": "Il tient la place d’une merveille, et il le fait très bien.", "matiere": "Laiton, velours, patience", "fichier": "essai", "anim": { "nom": "action", "duree": 2.4, "boucle": "une fois" }, "face": 0, "son": null }
+}

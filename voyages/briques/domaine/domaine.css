@@ -10,6 +10,8 @@
 .dm-xp > * { pointer-events: auto; }
 .dm-xp > .rc-hud { pointer-events: none; }
 .dm-xp > .rc-barre { bottom: calc(64px + env(safe-area-inset-bottom)); }
+.dm-xp > .mi-son { bottom: calc(66px + env(safe-area-inset-bottom)); }
+.dm-xp > .mi-dedans.la ~ .mi-son, .mi-entre .dm-xp > .mi-son { bottom: max(12px, env(safe-area-inset-bottom)); }
 /* dans une pièce finie, un passage secret se touche mais ne s'annonce pas */
 .dm-scene .mr-sortie.dm-secret span, .dm-scene .mr-sortie.dm-secret.dehors { display: none; }
 .dm-scene.mi-entre ~ .dm-vues, .dm-scene.mi-entre ~ .dm-haut { visibility: hidden; }

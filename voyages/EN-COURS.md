@@ -2,11 +2,12 @@
 
 À relire à chaque reprise ; tenir sous 12 Ko : ce qui est fini se retire (git le garde), les décisions vont dans `decisions.md`.
 
-maj : 02/01/2027 00:18 (Paris)
+maj : 02/01/2027 08:36 (Paris)
 
 **Consigne en cours (01/01 23:56)** : aucun chantier nouveau ; finir les sept du manoir et les parcours d'essai, puis l'application à son go.
 
-## 00. GRAND CHANTIER : LE MANOIR (point du 01/01/2027 23:50)
+## 00. GRAND CHANTIER : LE MANOIR (point du 02/01/2027 08:36)
+**Nuit du 02/01** : salon, bibliothèque, verrière et cathédrale finis en vrai (55 vues) ; le feu, le microscope et la rosace se jouent sans quitter la pièce (`briques/raccord`) ; Arbre-Monde, deux logis ; maquette corrigée ; parcours d'essai refaits. Rêves en calcul. Réunion des pièces dans le domaine en cours. La paillasse jouée dans la verrière : après la prochaine version.
 **Lire d'abord** : scratchpad `REPRISE.md` (agents en marche, chaîne de rendus, outils, suite). Demande qui fait foi : `manoir/DEMANDE.md` ; plan : `manoir/PLAN.md` ; lieux : `manoir/lieux.json`, `plans.js` ; contrat de la brique : `briques/manoir/CONTRAT.md`. Dossier montré : https://claude.ai/artifact/6h1oGymcWzjap9DBRaXE2W
 **ARCHITECTURE SANS COUTURE (02/01 00:16, prime)** : `manoir/SANS-COUTURE.md`. On est dans un lieu où l'on touche à tout, pas dans des modules : l'expérience se joue dans le décor, chargement seulement si indispensable. Première preuve : le feu joué dans le salon.
 **Principe** : décor modélisé par programmes Blender, rendu par Cycles depuis chaque point de vue, affiché en une passe plein écran ; sablier, sable, flammes et poussières vivants par-dessus.

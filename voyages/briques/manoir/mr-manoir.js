@@ -188,7 +188,11 @@ vec3 x=mix(texture(uS,clamp(q,.001,.999)).rgb,texture(uB,vUv).rgb,k);float s=(1.
   MANOIR.oublier = (gardees = []) => {
     const e = E; if (!e) return; const gl = MR.gl, garder = new Set([e.scene && e.scene.chemin, ...gardees]); if (e.sceneReve) garder.add(e.sceneReve.chemin); if (e.sceneReelle) garder.add(e.sceneReelle.chemin);
     for (const [chemin, S] of [...e.decor.scenes]) {
-      if (garder.has(chemin) || !S.vues || (e.passage && e.passage.de === S)) continue;
+      if (!S.vues || (e.passage && e.passage.de === S)) continue;
+      if (garder.has(chemin)) {   // l'autre pièce gardée : sa dernière vue suffit (on y revient par là)
+        if (S !== e.scene && S !== e.sceneReve && S !== e.sceneReelle) for (const v of [...S.vues.values()].filter((v) => v.prete).sort((a, b) => b.vu - a.vu).slice(1)) { if (v.origine) { if (v.teint) gl.deleteTexture(v.teint); v.pano = v.origine; v.origine = v.teint = null; v.cle = ''; } e.decor.oublier(v); }
+        continue;
+      }
       for (const v of S.vues.values()) { if (v.origine) { if (v.teint) gl.deleteTexture(v.teint); v.pano = v.origine; v.origine = v.teint = null; v.cle = ''; } e.decor.oublier(v); }   // (une expérience a pu teinter la vue)
       gl.deleteTexture(S.env); if (S.zones) gl.deleteTexture(S.zones); e.decor.scenes.delete(chemin);
     }

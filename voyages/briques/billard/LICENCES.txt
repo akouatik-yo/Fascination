@@ -1,0 +1,5 @@
+Le billard qui se retourne : licences
+
+three.js 0.187 (../refuge/vendor/three.min.js), © three.js authors, licence MIT (../refuge/vendor/LICENCE-three-MIT.txt).
+Physique, textures, modèles et sons : code du projet, aucun fichier emprunté.
+Décor provisoire de la page seule : rendu du salon du manoir (projet).

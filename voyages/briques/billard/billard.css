@@ -1,0 +1,14 @@
+.bi-hud{position:absolute;inset:0;pointer-events:none;font:600 clamp(11px,2.9vh,15px) Georgia,'Times New Roman',serif;color:#f6e7c1;user-select:none;-webkit-user-select:none;overflow:hidden}
+.bi-hud button{pointer-events:auto;font:inherit;color:inherit;background:linear-gradient(#2a2558,#141232);border:1.5px solid #b98e3e;border-radius:999px;padding:.35em .9em;cursor:pointer;box-shadow:0 2px 8px #0008}
+.bi-hud button[aria-pressed=true]{background:linear-gradient(#f3d488,#c89238);color:#231a08}
+.bi-hud button:disabled{opacity:.28}
+.bi-modes,.bi-jeux{position:absolute;top:6px;left:8px;display:flex;gap:6px}
+.bi-face{position:absolute;top:6px;right:8px}
+.bi-plateau{position:absolute;bottom:5px;left:50%;transform:translateX(-50%);display:flex;gap:5px}
+.bi-plateau button{width:clamp(30px,9.5vh,46px);height:clamp(30px,9.5vh,46px);padding:0;font-size:1.35em;line-height:1}
+.bi-effet{position:absolute;left:10px;bottom:8px;width:clamp(46px,14vh,70px);aspect-ratio:1;border-radius:50%;pointer-events:auto;touch-action:none;background:radial-gradient(circle at 38% 32%,#fffaf0,#d9caa8);box-shadow:0 0 0 2px #b98e3e,0 3px 10px #0009}
+.bi-effet i{position:absolute;width:24%;aspect-ratio:1;border-radius:50%;background:#b3202a;left:38%;top:38%;pointer-events:none}
+.bi-dit{position:absolute;top:calc(6px + 2.6em);left:50%;transform:translateX(-50%);background:#131030e0;border:1.5px solid #b98e3e;border-radius:14px;padding:.35em 1em;white-space:nowrap;transition:opacity .4s;max-width:96%}
+.bi-dit.parti{opacity:0}
+.bi-score{position:absolute;right:10px;bottom:8px;text-align:right;line-height:1.35;text-shadow:0 1px 4px #000;white-space:pre-line}
+.bi-hud [hidden]{display:none}

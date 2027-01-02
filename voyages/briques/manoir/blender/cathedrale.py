@@ -26,7 +26,7 @@ VUES = dict(
     verre=dict(pos=(0., 17.9, 10.6), az=0, el=0, champ=44, nom='Face à la rosace'),
     onde=dict(pos=(-3.35, 8.45, 2.24), az=90, el=3, champ=45, nom='Dans l’onde'),
     prisme=dict(pos=(-7.75, 6.05, 2.62), az=42, el=6, champ=46, nom='Le rayon et le prisme'),
-    sillage=dict(pos=(3.45, -1.55, 7.0), az=333, el=12, champ=47, nom='Le vaisseau-violon'),
+    sillage=dict(pos=(3.45, -1.55, 7.0), az=333, el=12, champ=47, arrivee=(-3, 7), nom='Le vaisseau-violon'),
     pupitre=dict(pos=(.9, 16.15, 1.95), az=318, el=5, champ=47, nom='Parmi les instruments'),
     loge=dict(pos=(-8.0, 12.55, 4.74), az=57, el=5, champ=47, nom='La loge d’avant-scène'))
 # matières de la maquette sans Blender (couleurs d'étude)
@@ -646,7 +646,7 @@ def cercles(app):
 def lieux(D, flammes):
     """lieux.json, en repère appareil ; ne demande pas Blender (flammes : [dict(p, t, g)] en repère Blender)."""
     app = lambda p: [round(float(p[0]), 3), round(float(p[2]), 3), round(-float(p[1]), 3)]; T = lambda i, c, r, e, **q: dict(id=i, centre=app(c), rayon=r, etiquette=e, **q); P, N = CO.PROJ, CO.NAVIRE
-    J = dict(origine=[-39.5, 0, 0], vues=[dict(id=i, nom=v['nom'], pos=app(v['pos']), az=v['az'], el=v['el'], champ=v['champ']) for i, v in VUES.items()], flammes=[dict(p=app(f['p']), t=round(f['t'], 3), g=f['g']) for f in flammes],
+    J = dict(origine=[-39.5, 0, 0], vues=[dict(id=i, nom=v['nom'], pos=app(v['pos']), az=v['az'], el=v['el'], champ=v['champ'], **(dict(arrivee=list(v['arrivee'])) if 'arrivee' in v else {})) for i, v in VUES.items()], flammes=[dict(p=app(f['p']), t=round(f['t'], 3), g=f['g']) for f in flammes],
              experiences=[T('kaleidoscope', RC, 4.7, 'La rosace'), T('resonance', (4.5, 8.6, 2.55), 1.35, 'L’onde arrêtée'), T('lumiere', P, .6, 'Le projecteur et son prisme'), T('sillage', N, 1.8, 'Le vaisseau-violon'), T('lutherie', (-2.6, 20.6, 2.), 2.6, 'L’orchestre impossible')],
              touches=[T('oiseau-lyre', (6.9, 16.7, 4.5), 1.3, 'Il a entendu une fausse note'), T('tuyau', (7.5, 19.6, 2.2), .75, 'Un tuyau… avec des livres dedans'), T('manivelle', (-4.3, 24.1, 5.9), .6, 'La manivelle de la rosace'), T('nacelle', (3.35, 24.35, 7.7), .9, 'Le laveur de vitraux est parti goûter'), T('souris', (-.1, 8.5, .1), .9, 'Premier rang, réservé'), T('girafe', (-3.7, -5.9, 2.5), .7, 'Réservé (ne pas s’asseoir devant)'), T('elephant', (3.06, 1.25, .6), 1.1, 'Réservé, et on voit par qui'), T('poisson', (-2.38, 5.5, .65), .4, 'Réservé, avec sa loge'), T('dormeur', (1.7, 5.5, .7), .45, 'Il vient pour dormir'), T('chauve-souris', (-2.3, -3.2, 15.2), .8, 'La meilleure place'), T('pantoufles', (.62, 9.3, .08), .3, 'Encore tièdes'), T('chocolats', (-7.2, 13.4, 4.45), .22, 'Il en manque six', de=['loge']), T('exposition', (-7.1, -8., 1.), 1.5, 'Ouverture prochaine'),
                       T('porte-salon', (LX, 2.9, 1.6), 1.2, 'Le salon du feu'), T('porte-tour', (-LX, -12.7, 1.3), 1., 'L’escalier de la tour'), T('grande-porte', (0, YS, 2.4), 2., 'Le public attend dehors')], cercles=cercles(app))

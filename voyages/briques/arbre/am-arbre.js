@@ -45,7 +45,7 @@
       a.mix = a.niveau === 'loin' ? lis(seuil() * 1.9, seuil() * 1.05, a.cam[2]) : 0; a.coupe = mele(a.coupe, a.coupeC, 1 - Math.exp(-dt * (a.coupeC ? 1.5 : 3))); a.T = (a.T || 0) + dt;
       // les fenêtres vivent déjà : une scène par image, chacune son tour
       const L = pretes.filter(Boolean); for (const p of L) p.du = (p.du || 0) + dt; if (L.length) { a.tour = ((a.tour || 0) + 1) % L.length; const p = L[a.tour]; let r = Math.min(.4, p.du); p.du = 0; while (r > 1e-3) { const s = Math.min(.05, r); p.vie.pas(s); r -= s; } p.sc.nuit *= J.lum; p.peindre = 1; }
-      son.vitre(0, .1); };
+      son.vitre(a.niveau === 'loin' ? -.62 : -.38, .4); son.dehors(1, dt); };
     const peindreDehors = () => { for (const p of pretes) if (p && p.peindre) { p.peindre = 0; const v = p.vie; p.sc.vignette(D.cible(D.ordre.indexOf(p.n)), { corps: v.nuit > .995 ? [] : v.corps, centres: v.centres(), objets: v.objets, get ombres() { return v.ombres; }, lueurs: v.lueurs, occ: v.occ() }); } D.dessiner(a.niveau, a.cam, { w: cv.width, h: cv.height, t: a.T || 0, autre: 'pres', lien: D.V.loin.pres, mix: a.mix, coupe: a.coupe, doigt: a.doigtD, lum: J.lum }); };
 
     // ---- l'œil
@@ -66,9 +66,12 @@
 
     // ---- la boucle
     const peindre = (p) => { const v = p.vie; p.sc.image({ corps: v.nuit > .995 ? [] : v.corps, centres: v.centres(), objets: v.objets, get ombres() { return v.ombres; }, lueurs: v.lueurs, occ: v.occ() }); };
+    // en hauteur (téléphone debout), ce qui dépasse du logis, c'est l'arbre lui-même
+    const sous = (c) => { const F = D.V.pres.fenetres[FE[a.i].n]; if (F) D.dessiner('pres', [F[0] + c.x * F[2], F[1] - c.y * F[2], c.kx * F[2]], { w: cv.width, h: cv.height, t: a.T || 0, autre: 'pres', lien: D.V.loin.pres, lum: J.lum }); };
     a.dessiner = () => {
+      for (const p of pretes) if (p) p.sc.sousFond = D ? sous : null;
       if (a.niveau !== 'fenetre') { peindreDehors(); return; }
-      const p = pretes[a.i], D = a.ecart || 0; p.sc.decale = D; p.sc.coupeEcran = null; const s = Math.sign(D), v = s && a.voisine(s); if (!v) { peindre(p); return; }
+      const p = pretes[a.i], ec_ = a.ecart || 0; p.sc.decale = ec_; p.sc.coupeEcran = null; const s = Math.sign(ec_), v = s && a.voisine(s); if (!v) { peindre(p); return; }
       // les deux logis côte à côte, chacun d'un côté de la couture de l'écorce
       p.sc.matrice(); const c = p.sc.cadre; v.sc.vue = { x: a.xV || 0, y: 0, zoom: a.zoom }; v.sc.decale = 0; v.sc.matrice(); v.sc.decale = c.x - s * ECART - v.sc.vue.x; v.sc.bouge = [0, 0]; const e = Math.round(((s - c.x) / c.kx * .5 + .5) * p.sc.w); const G = s > 0 ? p : v, H = s > 0 ? v : p;
       if (s > 0 ? e < p.sc.w : e > 0) { G.sc.coupeEcran = [0, borne(e, 0, p.sc.w)]; H.sc.coupeEcran = [borne(e, 0, p.sc.w), p.sc.w]; if (e > 0) peindre(G); if (e < p.sc.w) peindre(H); G.sc.coupeEcran = H.sc.coupeEcran = null; } else peindre(p);
@@ -76,13 +79,13 @@
     a.pas = (dt) => {
       J.pas(dt);
       if (a.niveau !== 'fenetre') { pasDehors(dt); if (a.surImage) a.surImage(dt); return; }
-      const vie = a.vie, sc = a.sc; vie.pas(dt); sc.nuit *= J.lum; a.repos = (a.repos || 0) + dt; if (a.repos > 12 && !a.suivi) a.suivi = a.zoomC > 1.3 ? .6 : 1;
+      const vie = a.vie, sc = a.sc; vie.pas(dt); a.T = (a.T || 0) + dt; sc.nuit *= J.lum; a.repos = (a.repos || 0) + dt; if (a.repos > 12 && !a.suivi) a.suivi = a.zoomC > 1.3 ? .6 : 1;
       // le glissement : au bout, la voisine devient la fenêtre qu'on regarde
       if (a.glisse) { const s = a.glisse, v = a.voisine(s); a.va = Math.min(1, (a.va || 0) + dt / 1.5); if (a.de === undefined) a.de = a.ecart || 0; const lim = Math.max(0, .97 - v.sc.cadre.kx); a.xV = -s * Math.min(lim, .97) * .5; const but = s * ECART + a.xV - sc.vue.x, k = lis(0, 1, a.va); a.ecart = mele(a.de, but, k); v.vie.pas(dt); v.sc.nuit *= J.lum; if (a.va >= 1) { a.i += s; a.sc = v.sc; a.vie = v.vie; a.x = a.xC = a.xV; a.y = a.yC = 0; a.sc.vue = { x: a.x, y: 0, zoom: a.zoom }; a.glisse = a.va = a.tire = a.ecart = 0; a.de = undefined; a.suivi = 1; a.sc.decale = 0; if (a.surArrivee) a.surArrivee(); return; } }
       else { const but = a.tire && doigts.size ? a.tire * .75 : 0; if (!doigts.size) a.tire = 0; a.ecart = Math.abs((a.ecart || 0) - but) < 1e-3 ? but : mele(a.ecart || 0, but, 1 - Math.exp(-dt * 12)); }
       if (a.suivi && !a.glisse) { const c = sc.cadre, pr = (t) => { const e = AM.M4.pt(sc.VP, [t[0], t[1], t[2] + .09]); return [c.x + e[0] * c.kx, c.y + e[1] * c.ky]; }, T = vie.centres().map(pr), colle = a.zoomC > 1.3; let t = T[0], k = colle || c.kx < .5 ? 1 : .38; if (T.length > 1) { if (colle) t = T.reduce((m, q) => (Math.abs(q[0] - a.xC) < Math.abs(m[0] - a.xC) - .08 ? q : m)); else { t = [(T[0][0] + T[1][0]) / 2, 0]; k = .8; } } a.xC = mele(a.xC, t[0] * k, 1 - Math.exp(-dt * .9)); a.yC = mele(a.yC, colle ? t[1] + .05 : 0, 1 - Math.exp(-dt * .9)); }
       const w = 1 - Math.exp(-dt * 6); a.zoom = mele(a.zoom, a.zoomC, w); a.x = mele(a.x, a.xC, w); a.y = mele(a.y, a.yC, w); sc.vue = { x: a.x, y: a.y, zoom: a.zoom }; const q = sc.vue; if (sc.w) { sc.matrice(); a.xC = borne(a.xC, -1, 1); a.yC = borne(a.yC, -1, 1); if (Math.abs(q.x - a.x) > 1e-4) { a.x = q.x; a.xC = mele(a.xC, q.x, .3); } if (Math.abs(q.y - a.y) > 1e-4) { a.y = q.y; a.yC = mele(a.yC, q.y, .3); } }
-      const re = 1 - Math.min(1, Math.abs(a.ecart || 0) * 2); sc.bouge = [(a.x * .16 + Math.sin(vie.T * .23) * .012) * re, (a.y * .08 + Math.sin(vie.T * .31) * .006) * re]; son.vitre(lis(1, 1.9, a.zoom)); if (a.surImage) a.surImage(dt);
+      const re = 1 - Math.min(1, Math.abs(a.ecart || 0) * 2); sc.bouge = [(a.x * .16 + Math.sin(vie.T * .23) * .012) * re, (a.y * .08 + Math.sin(vie.T * .31) * .006) * re]; son.vitre(lis(1, 1.9, a.zoom)); son.dehors(.28 * (1 - lis(1, 1.7, a.zoom)), dt); if (a.surImage) a.surImage(dt);
     };
     let av = 0, cum = 0, im = 0; a.cadence = []; const tour = (t) => { if (a.arret) return; requestAnimationFrame(tour); if (a.enPause || document.hidden || gl.isContextLost()) { av = 0; return; } const dt = av ? Math.min(.1, (t - av) / 1000) : 1 / 60; if (av && dt < .0285 && a.limite !== 0) return; av = t; a.pas(dt); a.dessiner(); a.n++; if (a.n > 30 && !a.ecart) { cum += dt; im++; if (cum > 2.5) { a.ips = im / cum; a.cadence.push(Math.round(a.ips)); cum = im = 0; if (!a.fige) { if (a.ips < 22.5 && a.palier < PAL.length - 1) { a.palier++; taille(); } else if (a.ips > 32 && a.palier > 0 && a.limite === 0) { a.palier--; taille(); } } } } };
     // 30 images par seconde visées : régulier sur tablette, et les pantins y gagnent un air d'image par image

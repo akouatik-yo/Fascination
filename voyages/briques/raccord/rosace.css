@@ -1,0 +1,7 @@
+/* Voyages — briques/raccord · la rosace : la manivelle de laiton au poste, et le mot d'un objet qu'on touche */
+.rz-manivelle{position:absolute;right:calc(14px + env(safe-area-inset-right,0px));bottom:calc(70px + env(safe-area-inset-bottom,0px));width:clamp(84px,19vmin,132px);aspect-ratio:1;border:0;border-radius:50%;padding:0;background:radial-gradient(circle,#1c1209cc 55%,#1c120900 72%);cursor:grab;touch-action:none;filter:drop-shadow(0 4px 10px #000a);z-index:5}
+.rz-manivelle:active{cursor:grabbing}
+.rz-manivelle[hidden]{display:none}
+.rz-manivelle svg{display:block;width:100%;height:100%;pointer-events:none}
+.rz-dit{position:absolute;left:50%;top:calc(16px + env(safe-area-inset-top,0px));transform:translateX(-50%);max-width:80%;padding:7px 16px;border-radius:999px;background:#140d07cc;color:#f3e4c4;font:italic 15px/1.35 Georgia,serif;text-align:center;opacity:0;transition:opacity .5s;pointer-events:none;z-index:5}
+.rz-dit.la{opacity:1}

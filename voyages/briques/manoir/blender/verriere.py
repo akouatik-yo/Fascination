@@ -276,7 +276,7 @@ class Verriere(Hall):
         if s.reve:
             s.pluie(); s.labo_reve()
             for i, (x, y, h, a) in enumerate(((.9, 9.3, 4.6, 200), (2.9, 9.4, 3.2, 170), (7.5, 8.6, 5.4, 215), (10.6, 6.9, 3.6, 235), (11.9, -5.4, 4.8, 300), (9.4, -7.9, 3.4, 330), (6.1, -8.9, 5.2, 340), (2.6, -9.9, 3.0, 20), (-1.2, -9.7, 4.0, 40), (-1.3, 5.4, 3.4, 95), (-1.3, 1.7, 2.6, 80), (13.2, -2.9, 2.9, 285), (5.3, 3.0, 2.3, 190), (4.6, -6.9, 3.8, 350))): L('fleur_cadran', (x, y, .05), a, graine=1 + i % 7, h=h, r=.26 + .05 * (i % 4))
-            L('rideau_d_aurore', None, pts=[(1.2, 3.4, 9.5), (4.5, 6.4, 7.6), (8.6, 5.0, 5.6), (10.6, .6, 4.2), (8.4, -4.2, 4.0), (3.8, -5.6, 5.2), (-.6, -2.2, 6.6)], h=3.0); L('rideau_d_aurore', None, pts=[(13.5, 7.5, 15.), (9.5, 3.5, 12.5), (4.5, 1.2, 11.5), (1.5, -3.2, 12.8), (5.5, -6.8, 15.5)], h=3.6)
+            [L('rideau_d_aurore', None, pts=q, h=h) for q, h in AURORES]
             for i, (nom, q, az, g, k) in enumerate(s.libres):      # les fleurs du bassin sont montées respirer
                 if nom in ('nenuphar', 'lotus'): s.libres[i] = (nom, q + A(0, 0, .5 + 1.9 * ((i * .37) % 1)), az, g, k)
     def pluie(s):
@@ -287,13 +287,14 @@ class Verriere(Hall):
             x, y = rg.uniform(-1.8, 14.2), rg.uniform(-10.2, 10.2); r_ = np.hypot(x - XC, y) if x > XC else abs(y)
             if r_ > 10.1 or (x < -.4 and y < -2): continue
             if min(np.hypot(x - v['pos'][0], y - v['pos'][1]) for v in VUES.values()) < 1.5: continue      # pas de trait épais sous l'œil
-            z = rg.uniform(.1, haut(math.acos(min(1., (r_ + CA) / RC))) - .2); l = (.085 + .022 * z) * rg.uniform(.7, 1.3); f.tourne('filet_pluie', A(x, y, z), A((.0004, -l * 1.9), (.0035, -l * .8), (.0075, 0), (.0062, .009), (.0005, .014)) * rg.uniform(.8, 1.25), 6); n += 1
+            z = rg.uniform(.1, haut(math.acos(min(1., (r_ + CA) / RC))) - .2); l = (.07 + .020 * z) * rg.lognormal(0, .50); e = .72 * rg.lognormal(0, .42); f.tourne('filet_pluie', A(x, y, z), A((.0004, -l * 1.9), (.0035 * e, -l * .8), (.0075 * e, 0), (.0062 * e, .009 * e), (.0005, .014 * e)), 6, teinte=teinte_de_goutte(A(x, y, z), .05 + .50 * rg.random() ** 2.2)); n += 1
         for i in range(90):       # les doigts d'eau du bassin, et la goutte qui s'en détache
-            a, e = rg.uniform(0, TAU), -rg.uniform(.25, 2.3); p = A(*rive(np.array([a]), e)[0], -.10); h = rg.uniform(.07, .34); f.tourne('filet_doigt', p, A((.085, 0), (.040, .018), (.014, h * .45), (.008, h * .8), (.011, h * .93), (.0005, h)), 10); f.tourne('filet_pluie', p + A(0, 0, h + .05), A((.0004, -.03), (.011, .012), (.009, .028), (.0005, .034)), 9)
+            a, e = rg.uniform(0, TAU), -rg.uniform(.25, 2.3); p = A(*rive(np.array([a]), e)[0], -.10); h = rg.uniform(.07, .34); f.tourne('filet_doigt', p, A((.085, 0), (.040, .018), (.014, h * .45), (.008, h * .8), (.011, h * .93), (.0005, h)), 10); f.tourne('filet_pluie', p + A(0, 0, h + .05), A((.0004, -.03), (.011, .012), (.009, .028), (.0005, .034)), 9, teinte=teinte_de_goutte(p, .45))
         for i in range(260):
             k, t = rg.uniform(0, NB - 1), math.acos(rg.uniform(.30, 1.)) * .98 + .04; c = coque(k, t); u, v = coque(min(k + .02, NB - 1), t) - coque(max(k - .02, 0), t), coque(k, t + .01) - coque(k, t - .01); u, v = HL.unit(u), HL.unit(v); m = np.cross(u, v); m = m if m @ (A(XC, 0, 4) - c) > 0 else -m; c = c + m * .22; q = np.linspace(0, TAU, 29); g = rg.uniform(.13, .30)
-            for rr, ep in ((g * .45, .006), (g, .009), (g * 1.8, .005), (g * 2.8, .003))[:2 + i % 3]: f.tube('filet_couronne', c + np.outer(rr * np.cos(q), u) + np.outer(rr * np.sin(q), v), ep, 5)
-            for a in np.arange(11) * TAU / 11 + i: e = u * math.cos(a) + v * math.sin(a); l = g * rg.uniform(.25, .9); f.boule('filet_couronne', c + e * g * rg.uniform(1.0, 1.35) + m * l, rg.uniform(.006, .016), 6)
+            w = .05 + .40 * rg.random() ** 1.8; te = lambda k_: teinte_de_goutte(c, w * k_)
+            for rr, ep, k_ in ((g * .45, .006, 1.), (g, .008, .9), (g * 1.8, .005, .55), (g * 2.8, .004, .28))[:2 + i % 3]: o = q * rg.uniform(.55, 1.) + rg.uniform(0, TAU); ep *= rg.lognormal(-.2, .35); h = ep * np.c_[np.cos(np.arange(5) * TAU / 5), np.sin(np.arange(5) * TAU / 5)]; f.balaye('filet_couronne', c + np.outer(rr * np.cos(o), u) + np.outer(rr * np.sin(o), v), h, teinte=te(k_), ch=0, ech=.15 + np.sin(np.linspace(0, PI, 29)) ** .5)
+            for a in np.arange(7) * TAU / 7 + i + rg.uniform(-.3, .3, 7): e = u * math.cos(a) + v * math.sin(a); l = g * rg.uniform(.25, .9); d = rg.uniform(.004, .012); f.tourne('filet_couronne', c + e * g * rg.uniform(1.0, 1.35) + m * l, A((.0004, -d), (d, 0), (.0004, d)), 6, teinte=te(1.1))
     def labo_reve(s):
         """Le laboratoire rêve : la baleine-squelette nage sous la charpente, les verres flottent et versent vers le haut un fleuve de couleurs qui part vers la serre, les croquis de l'ardoise sont sortis en lumière."""
         L = lambda nom, **k: s.libres.append((nom, np.array(None), 0, 1., k))
@@ -301,6 +302,12 @@ class Verriere(Hall):
         L('verres_en_l_air', fleuve=[(-6.1, -7.5, 1.95), (-5.7, -6.5, 2.20), (-5.0, -5.5, 2.45), (-4.3, -4.6, 2.35), (-3.3, -4.05, 2.45), (-1.9, -4.05, 3.05), (.2, -3.5, 4.1), (2.6, -2.3, 5.4), (4.8, -.6, 7.2), (5.6, 2.2, 9.6)],
           verres=[(-6.45, -8.25, 2.05, 200, 48, .14, 'ballon', 'violet'), (-6.85, -7.05, 2.10, 250, 50, .13, 'erlen', 'rose'), (-6.15, -6.15, 2.00, 290, 42, .12, 'tube', 'ambre'), (-4.45, -6.25, 1.95, 80, 50, .15, 'ballon', 'cyan'), (-5.45, -5.05, 1.80, 310, 52, .13, 'erlen', 'vert'), (-3.75, -5.25, 1.75, 100, 46, .12, 'tube', 'bleu'), (-4.55, -3.85, 1.80, 330, 55, .14, 'ballon', 'or_'), (-2.9, -4.65, 1.90, 120, 50, .13, 'erlen', 'rouge'), (-2.45, -3.05, 1.70, 20, 44, .12, 'ballon', 'violet')])
         L('croquis_de_lumiere', L=[((-8.05, -7.55, 2.05), .50, 'fiole', 90, 'or'), ((-7.7, -8.9, 2.55), .55, 'courbe', 92, 'bleue'), ((-6.9, -9.35, 1.95), .80, 'atome', 80, 'or'), ((-5.6, -9.45, 3.25), .95, 'fiole', 70, 'rose'), ((-7.2, -6.7, 3.15), .75, 'molecule', 98, 'bleue'), ((-3.9, -9.1, 2.35), .70, 'molecule', 68, 'or'), ((-2.2, -2.5, 1.95), .75, 'atome', 268, 'bleue'), ((-3.4, -4.15, 1.40), .46, 'fiole', 272, 'or'), ((-1.6, -4.5, 2.05), .70, 'molecule', 272, 'rose')])
+AURORES = (([(1.2, 3.4, 9.5), (4.5, 6.4, 7.6), (8.6, 5.0, 5.6), (10.6, .6, 4.2), (8.4, -4.2, 4.0), (3.8, -5.6, 5.2), (-.6, -2.2, 6.6)], 3.0), ([(13.5, 7.5, 15.), (9.5, 3.5, 12.5), (4.5, 1.2, 11.5), (1.5, -3.2, 12.8), (5.5, -6.8, 15.5)], 3.6))
+FEUX = A((1.35, -4.85, 3.0), (6.1, 2.75, 3.1), (10.45, 2.55, 2.9), (10.9, -7.0, 2.8), (-1.15, 4.45, 2.9), (-1.58, -.75, 2.9), (-1.58, 6.6, 2.9), (.4, 8.2, 2.5))
+def teinte_de_goutte(p, part, C=[]):
+    """Ce qui éclaire une goutte en p (lampe proche, rideau d'aurore ou nuit) et sa part visible, en un seul nombre (voir _m_goutte)."""
+    if not C: import verriere_outils as VO; C.append(np.vstack([VO.courbe(q, 60) + A(0, 0, h * v) for q, h in AURORES for v in (.1, .45, .8)]))
+    a = np.exp(-(np.linalg.norm(C[0] - p, axis=1).min() / 1.9) ** 2); l = np.exp(-(np.linalg.norm(FEUX - p, axis=1).min() / 1.25) ** 2); return max(1, round(40 * min(.9, part))) + float(np.clip(.5 + .47 * a - .5 * l * (1 - a), .01, .98))
 def HL_grille(m, k): i, j = np.meshgrid(np.arange(m - 1), np.arange(k - 1), indexing='ij'); return np.stack([i * k + j, (i + 1) * k + j, (i + 1) * k + j + 1, i * k + j + 1], -1).reshape(-1, 4)
 
 # ------------------------------------------------------------ montage

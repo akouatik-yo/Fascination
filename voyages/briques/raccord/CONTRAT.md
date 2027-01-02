@@ -35,6 +35,13 @@ Page autonome : `node construire.mjs <sortie.html> [--remarques]` (`--remarques`
 - `microscope-vue.json` : les mesures de la vue (lentille, œilleton, lame sur la platine, coupe, faces des deux molettes ; points Blender en « monde », fractions du panorama en « image »). Les molettes peintes tournent en relisant leur propre face dans le panorama.
 - Page : `node construire-micro.mjs <sortie.html> [--mesures mesures.json] [--remarques]` (la verrière entière, `../manoir/scenes/verriere`).
 
+## (d) Changer la lumière d'une pièce (`rosace.js`) — preuve : la rosace de la cathédrale
+`ROSACE.ouvrir(hote, { images: { verre, masque }, vue })` ; page : `node construire-rosace.mjs <sortie.html> [--remarques]` (scène `../manoir/scenes/cathedrale`, aucune option nouvelle du manoir).
+- **Au repos** (`ROSACE.etat.m = 0`) rien n'est touché : les vues sont celles du rendu.
+- **La lumière** : la mise au ton est défaite (courbe de `finir.py`, dosage de la cathédrale : exposition 0,98, saturation 1,13, puissance 2,05), la part « sable » des `-parts` change de verre le long de la droite lampe → point, le ton est refait. Carte de correction (rapport neuf / ancien) 512 × 287 pendant qu'on tourne, 1024 × 573 à l'arrêt, puis `v.pano` remplacé (l'original gardé). Énergie du dessin de départ conservée, vifs tassés ; vitraux des côtés épargnés.
+- **Le verre** : la part « sable » sépare le verre de la pierre dans toutes les vues ; au poste, `rosace-masque.png` (aussi en miroir, là où une lanterne se reflète).
+- Ce qui dépend du rendu : lampe (6,5 ; 72 ; 41), plan du vitrail y = 26,24, centre (0 ; 10,6), rayon 4,7, gauchissement de `forge.gauchir`, pignons en (613, 961) et (681, 953) du panorama 2048 × 1147 de la vue `verre`.
+
 ## Attendre sans vide
 `.dessiner(C, v, null, { braise, t })` : une braise qui respire, sans le moteur. Les nuanceurs du moteur se compilent un par un (`FEU.preparer(toile)`) avant sa création.
 

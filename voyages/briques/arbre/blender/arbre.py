@@ -258,6 +258,29 @@ def guirlandes(R, g, pres):
             LC.lierre(R, g, [(x - .5, y + .1, z + 1.5), (x - .15, y, z + .6), (x + .2, y - .05, z - .5), (x - .1, y, z - 1.6)], 46, M.uni('lierre', (.085, .205, .028), .45, 0, 0, 20), M.uni('lierre2', (.16, .29, .045), .45, 0, 0, 20), .15)
 
 
+def potence(R, g):
+    """Le monte-charge du port : une potence au bord du vide, son panier, ses poulies ; et l'escalier de corde."""
+    b, co, fe = M.bois('noyer', 'x'), M.uni('corde', (.30, .19, .08), .9), M.metal('vieilor')
+    x, y = 16.5, -9.5
+    O._tube(R, M.bois('noyer', 'z'), [(x, y, 0), (x + .2, y, 6), (x + .1, y, 12.6)], [.42, .34, .26], 20, 14, 'mat')
+    O._tube(R, b, [(x - 2.2, y, 11.3), (x + 3.5, y, 12.3), (x + 8.6, y, 12.8)], [.20, .24, .15], 20, 12, 'bras')
+    O._tube(R, b, [(x + .1, y, 8.6), (x + 3.9, y, 12.1)], .13, 2, 10, 'jambe')
+    for dx in (4.4, 8.1):
+        O._anneau(R, fe, .36, .12, .07, (x + dx, y, 12.2), rot=(PI / 2, 0, 0))
+    for dx, dz in ((7.9, 0), (8.3, 0)):
+        O._tube(R, co, [(x + dx, y, 12.1), (x + dx, y, 5.1)], .035, 2, 6, 'corde')
+    for a, c in ((-1.1, -.6), (1.1, -.6), (-1.1, .6), (1.1, .6)):
+        O._tube(R, co, [(x + 8.1, y, 5.1), (x + 8.1 + a, y + c, 3.3)], .030, 2, 6, 'elingue')
+    for i in range(5):
+        for s in (-1, 1):
+            O._boite(R, M.bois('miel', 'x'), (2.3, .07, .24), (x + 8.1, y + s * .62, 2.1 + i * .27), .02)
+            O._boite(R, M.bois('miel', 'y'), (.07, 1.3, .24), (x + 8.1 + s * 1.15, y, 2.1 + i * .27), .02)
+    for k in range(7):
+        O._sphere(R, M.uni('ballot%d' % (k % 3), [(.42, .28, .14), (.30, .07, .05), (.10, .20, .20)][k % 3], .9, 0, .4, 20), g.uniform(.32, .5), (x + 7.3 + .28 * k, y + g.uniform(-.3, .3), 3.4), 14, 9, (1, 1, .8))
+    lanterne(R, (x + 9.5, y - .7, 3.3), g, 5.)
+    lanterne(R, (x + .1, y - .6, 7.4), g, 5.)
+
+
 def sapin(v, f, x, y, z, h, g):
     for k in range(7):
         t = k / 7
@@ -282,6 +305,9 @@ def ciel():
     r = N('ShaderNodeValToRGB')
     r.color_ramp.elements[0].position, r.color_ramp.elements[0].color = .0, (.018, .046, .125, 1)
     r.color_ramp.elements[1].position, r.color_ramp.elements[1].color = .45, (.0016, .0042, .017, 1)
+    m_ = r.color_ramp.elements.new(.085)                                    # une lueur de fin de crépuscule, au ras de la mer
+    m_.color = (.010, .030, .092, 1)
+    r.color_ramp.elements[0].color = (.040, .095, .165, 1)
     t.links.new(sep.outputs[2], r.inputs[0])
     vo = N('ShaderNodeTexVoronoi')
     vo.inputs['Scale'].default_value = 95.
@@ -497,6 +523,14 @@ def construire(o):
         if len(pris) > 74:
             break
     guirlandes(R, g, pres)
+    if not pres:
+        potence(R, g)
+        for k in range(16):                                                # des lanternes le long des racines et des branches
+            th = -.2 + 1.8 * k / 16
+            lanterne(R, (-7 + 19.5 * math.cos(th), -3 - 17 * math.sin(th), 1.7), g, 2.2)
+        for p in ((11, -4.6, 26.0), (19.5, -5.6, 26.3), (29, -5.4, 25.4), (33.5, -5.8, 27.6), (-11, -4.6, 29.6), (-20, -5.6, 32.0), (12.5, -2.6, 36.6), (22, -3.2, 41.0)):
+            O._tube(R, M.uni('corde', (.30, .19, .08), .9), [(p[0], p[1], p[2] + 1.6), (p[0], p[1], p[2] + .2)], .018, 2, 5, 'corde')
+            lanterne(R, p, g, 2.6)
     for x, y, z in ((15.5, -6.4, 27.0), (24., -6.6, 26.6), (-15, -6.6, 31.6), (17, -3.6, 40.4), (9.4, -5.6, 25.0)):
         K = fenetre(R, x, z, 1.5, 1.5, 'arc', g, y=y, cabane='caisse')
         toit(K, 2.0, .92, g, 1.75, .05)
@@ -550,17 +584,17 @@ def construire(o):
         m.p(Base_Color=(.004, .012, .035), Roughness=.16, Specular_IOR_Level=.5, Normal=m.relief(m.bruit(m.fois(LL, (1., 2.4, 1.)), .35, 6., .6), .30, .8))
         maillage('mer', np.array([(-4000, -60, -44.), (4000, -60, -44.), (4000, 6000, -44.), (-4000, 6000, -44.)]), np.array([[0, 1, 2, 3]]), m.m, lisse=False)
         v, f = [], []
-        for _ in range(1100):
-            x, yy = g.uniform(-30, 92), g.uniform(-44, 40)
-            if x < 20 and yy > -27:
+        for _ in range(1500):
+            x, yy = g.uniform(-30, 96), g.uniform(-46, 44)
+            if x < 21 and yy > -28:
                 continue
-            sapin(v, f, x, yy, -26 - .10 * max(0, x - 20) - .18 * max(0, -yy - 24) + 4 * math.sin(x * .13 + yy * .09), g.uniform(6, 13), g)
+            sapin(v, f, x, yy, -18.5 - .07 * max(0, x - 20) - .20 * max(0, -yy - 20) + 3 * math.sin(x * .13 + yy * .09), g.uniform(7, 14), g)
         O._maille('sapins', v, f, M.uni('sapin', (.018, .070, .060), .9, 0, 0, 3), R, lisse=False, recalc=False)
     fiche = dict(vue=vue, demi=DEMI, vivants={k: [x, DEVANT - .9, z] for k, (x, z) in VIVANTS.items()})
     return fiche
 
 
-CAMERAS = dict(loin=((24., -88., 15.), (11., 0., 15.5), 46.), pres=((.3, -27.5, 13.9), (.3, 0., 13.9), 39.5))
+CAMERAS = dict(loin=((24., -86., 14.5), (9.2, 0., 14.6), 46.), pres=((.3, -27.5, 13.9), (.3, 0., 13.9), 39.5))
 CAMERAS['coupe'] = CAMERAS['pres']
 
 

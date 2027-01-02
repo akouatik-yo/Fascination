@@ -816,11 +816,13 @@ FAB.update(lentille=_m_lentille, fond_oculaire=m_simple((.010, .012, .016), .3),
 for _k, _c in LIQ.items(): FAB['liq_r_' + _k] = m_liquide(_c, .42); FAB['liq_f_' + _k] = m_liquide(_c, .75)
 FAB.update(os_reve=lambda nom: MA.simple(nom, (.62, .80, .86), .45, Emission_Color=(.16, .62, 1.), Emission_Strength=.16), ame_reve=m_lueur((.16, .72, 1.), 3.), craie_or=m_lueur((1., .56, .13), 2.6), craie_bleue=m_lueur((.10, .58, 1.), 2.6), craie_rose=m_lueur((1., .16, .38), 2.4))
 LUIT.update(os_reve='lampe', ame_reve='lampe', craie_or='lampe', craie_bleue='lampe', craie_rose='lampe')
-def _m_goutte(c, force, part):
-    """Goutte de lumière : surtout transparente, un peu lumineuse, plus vive au bord."""
-    def f(nom): n = N(nom); b = n.math('ADD', part, n.math('MULTIPLY', n('LayerWeight', 1, Blend=.5), .9 * part)); n.t.links.new(n('MixShader', i0=b, i1=n('BsdfTransparent'), i2=n('Emission', Color=c, Strength=force)), n.sortie.inputs[0]); return n.m
+def _m_goutte(force):
+    """Goutte du rêve. Sa teinte (attribut) porte deux choses : partie entière / 40 = sa part visible ; partie décimale = ce qui l'éclaire (0 l'or d'une lampe, 0,5 la nuit, 1 l'aurore). Elle s'efface avec la distance, et tout près de l'œil."""
+    def f(nom):
+        n = N(nom); t = n.attr('teinte'); q = n.math('FLOOR', n.math('ADD', t, .0005)); c = n.rampe(n.math('SUBTRACT', t, q), (.0, (1., .50, .12)), (.30, (.50, .36, .26)), (.5, (.10, .26, .52)), (.75, (.08, .50, .60)), (.98, (.06, .88, .46))); d = n.rampe(n.math('MULTIPLY', n('CameraData', 2), .05), (.06, .35), (.16, 1.), (.38, .80), (.85, .32))
+        b = n.math('MULTIPLY', n.math('MULTIPLY', n.math('DIVIDE', q, 40.), d), n.math('ADD', .6, n.math('MULTIPLY', n('LayerWeight', 1, Blend=.5), .9))); n.t.links.new(n('MixShader', i0=b, i1=n('BsdfTransparent'), i2=n('Emission', Color=c, Strength=force)), n.sortie.inputs[0]); return n.m
     return f
-FAB.update(filet_pluie=_m_goutte((.40, .78, 1.), 1.5, .34), filet_couronne=_m_goutte((.50, .90, 1.), 1.5, .42), filet_doigt=m_liquide((.25, .80, .85), .10))
+FAB.update(filet_pluie=_m_goutte(1.15), filet_couronne=_m_goutte(1.05), filet_doigt=m_liquide((.25, .80, .85), .10))
 def baleine_qui_nage(chemin, long=5.2):
     """Le squelette du labo, décroché de ses fils : il ondule le long du chemin (de la queue à la tête), une ligne de lumière dans les vertèbres, une queue de lumière au bout."""
     J = json.load(open(os.path.join(os.environ['VERRIERE_LABO'], 'labo.json'))); m = next(x for x in J['modeles'] if x['cle'].startswith('squelette-baleine')); b = open(os.path.join(os.environ['VERRIERE_LABO'], 'labo.bin'), 'rb').read()

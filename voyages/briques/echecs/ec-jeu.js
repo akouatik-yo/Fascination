@@ -30,18 +30,18 @@
   /* ───────── les animations ───────── */
   /* « petit » : un clignement, un frisson — rien qui empêche de faire autre chose */
   const anim = (d, f, delai = 0, petit = false) => new Promise((ok) => { S.anims.push({ t: -delai, d, f, ok, petit }); J.demander(); });
-  const finirTout = () => { let g = 0; while (S.anims.length && g++ < 20) { const L = S.anims.splice(0); for (const a of L) { a.f(1); a.ok(); } } S.bulles.length = 0; S.ondes.length = 0; };
+  const finirTout = () => { let g = 0; while (S.anims.length && g++ < 20) { const L = S.anims.splice(0); for (const a of L) { a.f(1); a.ok(); } } S.bulles.length = 0; S.ondes.length = 0; if (S.matin) ambiance(); };
 
   /* ───────── les pièces visibles ───────── */
-  const piece = (m, camp, x, z, y = 0) => { const yaw = EC.modele(m).regard && camp < 0 ? PI : 0; const e = { temp: (S.nes++ * 5 + (camp > 0 ? 0 : 2)) % 4, cligne: 0, perdu: false, fier: false, peur: false, m, camp, x, y, z, yaw, yaw0: yaw, rx: 0, rz: 0, sy: 1, k: 1, py: 0, prz: 0, pry: 0, pk: 1, case: -1, pris: false }; S.pieces.push(e); return e; };
+  const piece = (m, camp, x, z, y = 0) => { const yaw = EC.modele(m).regard && camp < 0 ? PI : 0; const e = { temp: (S.nes++ * 5 + (camp > 0 ? 0 : 2)) % 4, boude: false, eb: 0, frisson: 0, elan: 0, ex: 0, ez: 0, perdu: false, fier: false, peur: false, m, camp, x, y, z, yaw, yaw0: yaw, rx: 0, rz: 0, sy: 1, k: 1, py: 0, prz: 0, pry: 0, pk: 1, case: -1, pris: false }; S.pieces.push(e); return e; };
   const oter = (e) => { const i = S.pieces.indexOf(e); if (i >= 0) S.pieces.splice(i, 1); };
-  const droite = (e) => { e.fier = false; e.rx = e.rz = e.py = e.prz = e.pry = 0; e.sy = e.k = e.pk = 1; e.yaw = e.yaw0; };
+  const droite = (e) => { e.fier = false; e.boude = false; e.eb = 0; e.frisson = 0; e.elan = 0; e.rx = e.rz = e.py = e.prz = e.pry = 0; e.sy = e.k = e.pk = 1; e.yaw = e.yaw0; };
   /* la place d'un pris, au bord : le Réveil à gauche, le Sommeil à droite, par huit */
   const assise = (th) => Math.abs(Math.sin(th === undefined ? S.th : th)) > .7;
-  const auBord = (camp, n, th) => { const bord = .392 + (n >> 3) * .072, long = -.29 + (n % 8) * .083 + (n >> 3) * .02; return assise(th) ? { x: -camp * long, z: camp * bord, y: -EC.EP } : { x: -camp * bord, z: long, y: -EC.EP }; };
+  const auBord = (camp, n, th, m) => { const nk = m === 'W' || m === 'S', bord = nk ? .388 + (n & 1) * .056 : .392 + (n >> 3) * .072, long = nk ? -.29 + (n >> 1) * .062 + (n & 1) * .031 : -.29 + (n % 8) * .083 + (n >> 3) * .02; return assise(th) ? { x: -camp * long, z: camp * bord, y: -EC.EP } : { x: -camp * bord, z: long, y: -EC.EP }; };
   /* le repère qui tourne : d'un point de la table (objet) à un point du dessus */
   const versDessus = (x, y, z) => new T.Vector3(x, y, z).applyAxisAngle(new T.Vector3(0, 1, 0), -S.th);
-  const endormie = (e, n) => { droite(e); if (e.m === 'W' || e.m === 'S') { e.yaw = e.yaw0; e.sy = .9; return; } if (e.camp > 0) { e.rz = (n % 2 ? .2 : -.2); e.rx = .1; e.sy = .94; e.yaw = e.yaw0 + ((n * 7) % 5 - 2) * .2; } else { e.yaw = e.yaw0 + PI; e.rz = -.16; e.sy = .9; } };
+  const endormie = (e, n) => { droite(e); if (e.m === 'W' || e.m === 'S') { e.sy = 1; return; } if (e.camp > 0) { e.rz = (n % 2 ? .2 : -.2); e.rx = .1; e.sy = .94; e.yaw = e.yaw0 + ((n * 7) % 5 - 2) * .2; } else { e.yaw = e.yaw0 + PI; e.rz = -.16; e.sy = .9; } };
 
   /* ───────── la partie ───────── */
   const E = () => S.mode === 'echecs';
@@ -92,13 +92,13 @@
   function ranger() {
     for (const e of S.pieces) {
       droite(e); e.monte = null; e.enGeste = false; e.perdu = false;
-      if (e.pris) { const b = auBord(e.camp, e.nPris); Object.assign(e, b); endormie(e, e.nPris); }
+      if (e.pris) { const b = auBord(e.camp, e.nPris, S.th, e.m); Object.assign(e, b); endormie(e, e.nPris); }
       else { e.x = cx(e.case); e.z = cz(e.case); e.y = 0; }
     }
     J.demander();
   }
   function rebatir() {
-    debut(); const L = histo().slice();
+    ambiance(); debut(); const L = histo().slice();
     for (let n = 0; n < L.length; n++) {
       try { if (E()) transformer(appliquerE(L[n])); else { const c = coupD(L[n]); if (!c) throw 0; appliquerD(c); } }
       catch (err) { histo().length = n; break; }
@@ -122,7 +122,8 @@
       const s = Math.sin(k * PI), o = Math.sin(k * PI * 6) * (1 - k);
       e.y = base.y; e.py = 0; e.prz = 0; e.sy = base.sy; e.rz = base.rz; e.yaw = base.yaw; e.pk = 1; e.rx = base.rx;
       if (t === 'N') { e.py = s * .05; e.pry = k * TAU; e.sy = base.sy * (1 - .1 * Math.sin(Math.min(1, k * 4) * PI)); }
-      else if (t === 'n' || t === 'W' || t === 'S') { e.y = base.y + Math.max(0, Math.sin(k * PI * 2)) * .022; e.sy = base.sy * (1 + .14 * Math.sin(k * PI * 4) * (1 - k)); }
+      else if (t === 'W' || t === 'S') { e.sy = base.sy * (1 + .22 * Math.sin(k * PI * 5) * (1 - k)); e.eb = s; e.y = base.y + (t === 'W' ? Math.max(0, Math.sin(k * PI * 2)) * .016 : 0); }
+      else if (t === 'n') { e.y = base.y + Math.max(0, Math.sin(k * PI * 2)) * .022; e.sy = base.sy * (1 + .14 * Math.sin(k * PI * 4) * (1 - k)); }
       else if (t === 'B') { e.rz = base.rz + s * .35 * e.camp; e.sy = base.sy * (1 + .12 * s); }
       else if (t === 'K') { e.prz = o * .16; e.rz = base.rz + o * .08; }
       else if (t === 'Q') { e.py = Math.abs(o) * .012; e.rz = base.rz + o * .05; }
@@ -133,7 +134,7 @@
       else if (t === 'R') { e.rz = base.rz + o * .08; e.prz = -o * .2; }
       else if (t === 'r') { e.pry = s * .6; e.py = s * .012; }
       else { e.sy = base.sy * (1 - .12 * s); e.rz = base.rz + o * .1; }
-      if (k >= 1) { e.pry = 0; e.py = 0; e.enGeste = false; }
+      if (k >= 1) { e.pry = 0; e.py = 0; e.eb = 0; e.enGeste = false; }
     });
   }
   /* le trajet d'une pièce, selon sa nature */
@@ -148,7 +149,13 @@
       if (saut) {
         const v = borne((k - .18) / .72, 0, 1); u = doux(v); h = arc(v) * (t === 'N' ? .13 : .12); e.sy = k < .18 ? 1 - .2 * Math.sin(k / .18 * PI) : k > .9 ? 1 - .14 * Math.sin((k - .9) / .1 * PI) : 1.06;
         e.rz = (t === 'n' ? Math.sin(v * TAU) * .28 : 0) * e.camp; if (t === 'N') { e.py = arc(borne(k * 1.05, 0, 1)) * .09; e.pry = doux(k) * TAU * 2; }
-      } else if (nouk) { h = arc(u) * (o.h || .045 + d * .12); e.sy = k < .15 ? .78 : k > .85 ? 1 - .25 * Math.sin((k - .85) / .15 * PI) : 1.14; }
+      } else if (nouk) {
+        const haut = e.camp > 0, v = borne((k - .16) / (haut ? .66 : .7), 0, 1); u = doux(v);
+        h = arc(v) * (o.h || (haut ? .055 + d * .14 : .038 + d * .09));
+        if (k < .16) { e.sy = 1 - (haut ? .36 : .32) * Math.sin(k / .16 * PI / 2); e.elan = 0; }
+        else if (v < 1) { e.sy = 1 + (haut ? .42 : .24) * Math.abs(Math.cos(v * PI)) * (v < .12 ? v / .12 : 1); e.elan = Math.sin(v * PI); }
+        else { const w = (k - (haut ? .82 : .86)) / (haut ? .18 : .14); e.sy = 1 - (haut ? .34 : .4) * Math.sin(w * PI) * (1 - w); h = (haut ? .012 : .004) * Math.sin(borne((w - .4) / .6, 0, 1) * PI); e.elan = 0; }
+        e.ex = Math.cos(dir); e.ez = -Math.sin(dir); }
       else if (t === 'B') { const v = borne((k - .25) / .75, 0, 1); u = doux(v); h = Math.abs(Math.sin(u * n * PI)) * .022; e.rz = Math.sin(borne(k / .35, 0, 1) * PI) * .4 * e.camp; e.sy = 1 + .12 * Math.sin(borne(k / .35, 0, 1) * PI); }
       else if (t === 'P') { h = hop * .024; e.py = Math.abs(Math.sin(u * n * PI + .7)) * .014; e.rz = o6 * .08; }
       else if (t === 'p') { h = Math.abs(Math.sin(k * PI * (n * 2 + 1))) * .01; e.yaw = e.yaw0 + Math.sin(k * PI * (n * 2 + 1)) * .35 * (1 - k * k); if ((k * (n * 2 + 1) | 0) > petits) { petits++; son.pas(.07); } }
@@ -168,16 +175,16 @@
   const gene = (e, x, z) => S.pieces.some((p) => { if (p === e || p.pris) return false; const ax = x - e.x, az = z - e.z, k = borne(((p.x - e.x) * ax + (p.z - e.z) * az) / (ax * ax + az * az || 1), 0, 1); return k > .15 && k < .85 && Math.hypot(e.x + ax * k - p.x, e.z + az * k - p.z) < .045; });
   /* une prise : le Réveil s'endort au bord, le Sommeil se réveille en sursaut puis boude ; les nouks vont s'asseoir */
   function emporter(v, delai = 0) {
-    const b = auBord(v.camp, v.nPris), x0 = v.x, y0 = v.y, z0 = v.z, nouk = v.m === 'W' || v.m === 'S';
+    const b = auBord(v.camp, v.nPris, S.th, v.m), x0 = v.x, y0 = v.y, z0 = v.z, nouk = v.m === 'W' || v.m === 'S';
     const partir = () => {
-      if (nouk) return trajet(v, b.x, b.z, { y: b.y, d: .7, h: .12, muet: true }).then(() => { endormie(v, v.nPris); son.nouk(v.camp, 'hein'); });
+      if (nouk) return trajet(v, b.x, b.z, { y: b.y, d: .7, h: .12, muet: true }).then(() => { endormie(v, v.nPris); son.nouk(v.camp, 'hein'); v.boude = true; anim(3.5, (k) => { if (k >= 1) v.boude = false; }, 0, true); reagir(); });
       if (v.camp > 0) { son.baille(1.3); return anim(1.15, (k) => { const u = doux(k); v.x = mele(x0, b.x, u); v.z = mele(z0, b.z, u); v.y = mele(y0, b.y, u) + arc(u) * .09; v.rz = u * .2 * (v.nPris % 2 ? 1 : -1); v.rx = u * .1; v.sy = 1 + Math.sin(k * PI) * .08 - u * .06; if (k >= 1) { endormie(v, v.nPris); dodo(v); } }); }
       son.sursaut();
       return anim(.45, (k) => { v.y = y0 + arc(k) * .09; v.sy = 1 + .3 * Math.sin(k * PI); v.yaw = v.yaw0 + Math.sin(k * PI * 8) * .3 * (1 - k); }).then(() => anim(.8, (k) => { const u = doux(k); v.x = mele(x0, b.x, u); v.z = mele(z0, b.z, u); v.y = mele(y0, b.y, u) + arc(u) * .07; v.yaw = v.yaw0 + PI * doux(borne((k - .5) * 2, 0, 1)); v.sy = 1; if (k >= 1) { endormie(v, v.nPris); particule(v.x, v.y + .09, v.z, { r: .006, c: 0x6070c0, vy: .02 }); son.note(180, .25, .07, 140, 'triangle'); } }));
     };
     return anim(.001, () => {}, delai).then(partir);
   }
-  function reagir() { for (const p of S.pieces) if (p.pris && (p.m === 'W' || p.m === 'S')) anim(.5, (k) => { p.rz = -Math.sin(k * PI) * .25; }, Math.random() * .4); }
+  function reagir() { for (const p of S.pieces) if (p.pris && (p.m === 'W' || p.m === 'S')) anim(.7, (k) => { p.frisson = k < 1 ? k * .7 : 0; p.eb = Math.sin(k * PI) * .6; }, Math.random() * .4, true); }
 
   async function montrer(q, dejaLa) {
     const g = S.gen, e = q.e;
@@ -200,30 +207,44 @@
       for (const v of q.prises) { if (!v.parti) emporter(v); delete v.parti; }
       if (q.grimpe) { const h = q.grimpe.h, x0 = q.grimpe.x, y0 = q.grimpe.y, z0 = q.grimpe.z; e.monte = { x: x0, y: y0, z: z0 }; son.nouk(e.camp, 'hein'); await anim(.8, (k) => { const u = doux(k); e.monte = k >= 1 ? null : { x: mele(x0, e.x, u), y: mele(y0, e.y + .056, u) + arc(u) * .12, z: mele(z0, e.z, u) }; void h; }); if (g !== S.gen) return; etincelles(e.x, .09, e.z); son.doux(); }
     }
-    if ((e.m === 'W' || e.m === 'S') && q.prises.length) { e.fier = true; son.nouk(e.camp, 'hein'); anim(.5, (k) => { e.y = arc(k) * .02; e.sy = 1 + .14 * Math.sin(k * PI); }); }
+    if ((e.m === 'W' || e.m === 'S') && q.prises.length) { e.fier = true; son.nouk(e.camp, 'hein'); anim(.6, (k) => { e.y = arc(k) * .024; e.sy = 1 + .2 * Math.sin(k * PI * 2) * (1 - k); e.eb = Math.sin(k * PI); }); }
     reagir();
   }
-  const CONFETTI = [0xffb428, 0xff4d6a, 0x35d6c4, 0xfff4da, 0x6f8cff];
+  /* les plumes d'oreiller : elles descendent en se balançant, et restent où elles tombent */
   const onde = (x, z, y = .09) => { if (S.ondes.length < 24) S.ondes.push({ x, y, z, t: 0 }); J.demander(); };
-  const confetti = (x, z, n = 42) => { for (let i = 0; i < n; i++) particule(x, .16, z, { t: -Math.random() * .3, vx: (Math.random() - .5) * .36, vz: (Math.random() - .5) * .36, vy: .12 + Math.random() * .24, g: .3, vie: 1.7, r: .008, c: CONFETTI[i % 5] }); };
+  const plumes = (n = 70) => { for (let i = 0; i < n; i++) S.plumes.push({ x: (Math.random() - .5) * .8, y: .22 + Math.random() * .2, z: (Math.random() - .5) * .7, t: -Math.random() * 2.2, f: Math.random() * TAU, k: .6 + Math.random() * .8, pose: false }); J.demander(); };
+  const ambiance = () => { J.rendu.toneMappingExposure = 1.05; S.matin.visible = false; S.eclat.value = 1; S.plumes.length = 0; for (const camp of [1, -1]) S.flammes[camp].forEach((m) => m.scale.setScalar(1)); };
   async function final(f) {
     const g = S.gen, dames = !E(), perd = (p) => !p.pris && (f.v === 0 || p.camp !== f.v);
     marques();
     /* le camp perdant (ou tout le monde) bâille puis s'affaisse */
-    const bailler = () => S.pieces.filter(perd).map((p, n) => { if (n < 8) son.baille(.8 + (n % 5) * .12); return anim(1.6, (k) => { const a = Math.sin(borne(k * 2, 0, 1) * PI), b = doux(borne((k - .45) * 1.8, 0, 1)); p.sy = 1 + .22 * a - .24 * b; p.rz = b * .2 * (n % 2 ? 1 : -1); p.rx = b * .09; p.perdu = k > .25; if (k >= 1) dodo(p); }, n * .06); });
+    const bailler = (lent = 1) => S.pieces.filter(perd).map((p, n) => { if (n < 8) son.baille(.8 + (n % 5) * .12); return anim(1.6 * lent, (k) => { const a = Math.sin(borne(k * 2, 0, 1) * PI), b = doux(borne((k - .45) * 1.8, 0, 1)); p.sy = 1 + .22 * a - .24 * b; if (!estNouk(p.m)) { p.rz = b * .2 * (n % 2 ? 1 : -1); p.rx = b * .09; } p.perdu = k > .4; if (k >= 1) dodo(p); }, n * .09 * lent); });
     if (!f.v) { await Promise.all(bailler()); return; }
-    /* les gagnants (et, quand le Réveil gagne, toute la table) sonnent et sautent */
-    const sonne = !dames && f.v > 0, qui = () => S.pieces.filter((p) => (sonne ? true : !p.pris && p.camp === f.v));
+    if (f.v < 0) {
+      /* le Sommeil gagne : les bougies baissent l'une après l'autre, il neige des plumes, tout le monde s'affaisse ; la lampe s'éteint en dernier */
+      plumes();
+      [...S.flammes[1], ...S.flammes[-1]].forEach((m, i) => anim(1.2, (k) => m.scale.setScalar(Math.max(.001, 1 - doux(k))), .6 + i * .55));
+      anim(4, (k) => { J.rendu.toneMappingExposure = mele(1.05, .68, doux(k)); }, .4);
+      [0, -3, -7, -12].forEach((d, i) => son.note(523 * Math.pow(2, d / 12), .9, .06, null, 'triangle', .3 + i * .55));
+      await Promise.all(bailler(1.35)); if (g !== S.gen) return;
+      await anim(1.8, (k) => { S.eclat.value = k < .6 ? 1 - .25 * Math.abs(Math.sin(k * 22)) : Math.max(0, 1 - doux((k - .6) / .4)); }, .6);
+      if (g === S.gen) son.note(140, 1.2, .05, 90);
+      return;
+    }
+    /* le Réveil gagne : tout sonne, les tartines sautent, la cafetière fume, la lumière du matin traverse la table */
+    S.matin.visible = true;
+    anim(4.6, (k) => { S.matin.position.x = mele(-.75, .75, doux(k)); S.matin.material.opacity = .5 * Math.sin(PI * k); J.rendu.toneMappingExposure = 1.05 + .42 * Math.sin(PI * Math.min(1, k * .75)); if (k >= 1) S.matin.visible = false; });
+    const qui = () => S.pieces.filter((p) => (!dames ? true : !p.pris && p.camp === f.v));
     const sauts = async () => {
-      for (let i = 0; i < 4; i++) {
-        if (sonne) son.reveil(); else { [0, 2, 4, 7].forEach((d, j) => son.note((f.v > 0 ? 523 : 392) * Math.pow(2, d / 12), .18, .06, null, 'triangle', j * .09)); }
-        confetti((Math.random() - .5) * .45, (Math.random() - .5) * .45); confetti((Math.random() - .5) * .45, (Math.random() - .5) * .45);
-        qui().filter((p) => !p.pris).forEach((p, n) => { if ((n + i) % 2 === 0) onde(p.x, p.z, EC.modele(p.m).h + .02); });
-        await Promise.all(qui().map((p, n) => { const y0 = p.y, yw = p.yaw; if (dames && !p.pris) p.fier = true; return anim(.55, (k) => { p.y = y0 + Math.abs(Math.sin(k * PI * 2)) * (dames ? .07 : p.camp < 0 ? .075 : .045); p.sy = 1 + .12 * Math.sin(k * PI * 4) * (1 - k); p.yaw = yw + Math.sin(k * PI * 8) * .2 * (1 - k); p.prz = Math.sin(k * PI * 12) * .22 * (1 - k); }, (n % 7) * .025); }));
+      for (let i = 0; i < 5; i++) {
+        if (!dames) son.reveil(); else [0, 2, 4, 7].forEach((d, j) => son.note(523 * Math.pow(2, d / 12), .18, .06, null, 'triangle', j * .09));
+        qui().filter((p) => !p.pris).forEach((p, n) => { if ((n + i) % 3 === 0) onde(p.x, p.z, EC.modele(p.m).h + .02); if (p.m === 'Q') fumee(p, 10); });
+        if (i % 2 === 0) { son.ressort(); }
+        await Promise.all(qui().map((p, n) => { const y0 = p.y, yw = p.yaw, tartine = p.m === 'N'; if (dames) p.fier = true; return anim(.62, (k) => { p.y = y0 + Math.abs(Math.sin(k * PI * 2)) * (dames ? .06 : p.camp < 0 ? .06 : .03); p.sy = 1 + .12 * Math.sin(k * PI * 4) * (1 - k); if (!estNouk(p.m)) { p.yaw = yw + Math.sin(k * PI * 8) * .18 * (1 - k); p.prz = Math.sin(k * PI * 12) * .22 * (1 - k); } if (tartine) { p.py = arc(k) * (.09 + .03 * (i % 2)); p.pry = k * TAU * (1 + i % 2); p.prz = 0; } }, (n % 7) * .025); }));
         if (g !== S.gen) return;
       }
     };
-    await Promise.all([sauts(), ...(sonne ? [] : bailler())]);
+    await Promise.all([sauts(), ...(dames ? bailler() : [])]);
   }
 
   /* ───────── le tour de jeu ───────── */
@@ -278,7 +299,7 @@
   }
   function tourner(th) {
     const t0 = S.th, t1 = t0 + Math.atan2(Math.sin(th - t0), Math.cos(th - t0));
-    const pris = S.pieces.filter((p) => p.pris).map((p) => ({ p, x: p.x, z: p.z, b: auBord(p.camp, p.nPris, t1) }));
+    const pris = S.pieces.filter((p) => p.pris).map((p) => ({ p, x: p.x, z: p.z, b: auBord(p.camp, p.nPris, t1, p.m) }));
     S.th = t1; if (Math.abs(t1 - t0) < .002) { regarder(t1); return Promise.resolve(); }
     son.bruit(420, .5, .07, .7, 'bandpass', 600);
     return anim(.9, (k) => { const u = doux(k), a = mele(t0, t1, u); regarder(a); S.dessus.position.y = Math.sin(k * PI) * .012; for (const q of pris) { q.p.x = mele(q.x, q.b.x, u); q.p.z = mele(q.z, q.b.z, u); q.p.y = -EC.EP + arc(u) * .06; } });
@@ -465,13 +486,20 @@
     }, 6000 + Math.random() * 8000);
   }
 
-  /* les nouks clignent des yeux : bref, et seulement tant qu'on joue */
+  /* les nouks vivent : un frisson, un petit rire, un étirement, une sieste ; bref, et seulement tant qu'on joue */
   function cligner() {
     clearTimeout(S.clins); S.clins = setTimeout(() => {
       if (!S || !J.eveil) return;
-      if (!E() && !S.spectacle) { for (const p of S.pieces) if (p.peur && !p.pris && !S.anims.some((a) => !a.petit)) { const x = p.x; anim(.4, (k) => { p.x = x + Math.sin(k * PI * 10) * .0018 * (1 - k); }, 0, true); } const L = S.pieces.filter((p) => !p.perdu); for (let i = 0; i < 2 && L.length; i++) { const p = L[Math.random() * L.length | 0]; anim(.24, (k) => { p.cligne = Math.sin(k * PI); }, i * .3, true); } }
+      if (!E() && !S.spectacle && !S.anims.some((a) => !a.petit)) {
+        for (const p of S.pieces) if (p.peur && !p.pris) anim(.6, (k) => { p.frisson = k < 1 ? k : 0; }, 0, true);
+        const L = S.pieces.filter((p) => !p.perdu && !p.boude && !p.peur && (!S.sel || p !== S.sel.e));
+        if (L.length) { const p = L[Math.random() * L.length | 0], quoi = Math.random() * 3 | 0, y0 = p.sy, z = p.rz;
+          if (quoi === 0) anim(.7, (k) => { p.sy = y0 * (1 + .12 * Math.sin(k * PI * 7) * (1 - k)); }, 0, true);                      /* il rit par secousses */
+          else if (quoi === 1) anim(1.1, (k) => { p.sy = y0 * (1 + .2 * Math.sin(k * PI)); p.rz = z + .14 * Math.sin(k * PI * 2); }, 0, true);   /* il s'étire */
+          else anim(1.6, (k) => { p.sy = y0 * (1 - .3 * Math.sin(k * PI)); }, 0, true); }                                              /* il s'assoupit en galette */
+      }
       cligner();
-    }, 1200 + Math.random() * 1600);
+    }, 1400 + Math.random() * 1800);
   }
 
   /* ───────── le contrat ───────── */
@@ -483,15 +511,24 @@
     preparer(j) {
       J = j; T = r.THREE; M = EC.modeles(T, JX); EC.modele = M.modele;
       const o = j.options || {}, t = j.lire() || {};
-      S = { mode: t.mode || o.mode || 'echecs', advE: t.advE === undefined ? 2 : t.advE, advD: t.advD === undefined ? 2 : t.advD, camp: t.camp || 1, e: t.e || [], d: t.d || [], anims: [], bulles: [], ondes: [], pieces: [], gen: 0, demande: 0, pense: false, occupe: false, spectacle: false };
+      S = { mode: t.mode || o.mode || 'echecs', advE: t.advE === undefined ? 2 : t.advE, advD: t.advD === undefined ? 2 : t.advD, camp: t.camp || 1, e: t.e || [], d: t.d || [], anims: [], bulles: [], ondes: [], plumes: [], eclat: { value: 1 }, pieces: [], gen: 0, demande: 0, pense: false, occupe: false, spectacle: false };
       const p = M.plateau(!!o.table); EC.EP = p.EP; j.objet.add(p.groupe); S.tiroir = p.tiroir; S.plateau = p.groupe; S.dessus = p.dessus; S.feux = p.feux;
       S.th = t.th === undefined ? maPlace() : t.th;
       if (o.table) { const a = new T.DirectionalLight(0xffd9a8, .55); a.position.set(.4, 1.3, 1.1); j.scene.add(a); }
       S.mailles = {};
       const inst = (geo, n, mat) => { const m = new T.InstancedMesh(geo, mat || M.matiere, n); m.frustumCulled = false; m.count = 0; S.dessus.add(m); return m; };
-      const nk = M.nouks(); S.nk = nk; S.nouks = { blanc: inst(nk.blanc, 28), bouches: nk.bouches.map((g) => inst(g, 28)) };
-      for (const k of ['W', 'S']) { const g = nk[k], q = S.nouks[k] = {}; for (const part of ['corps', 'oreilles', 'pieds', 'iris', 'paupiere', 'coiffe']) q[part] = inst(g[part], 14); q.duvet = inst(g.duvet, 14, M.matDuvet(k)); }
-      for (const k in CAP) { const d = M.modele(k); S.mailles[k] = { c: inst(d.corps, CAP[k]), p: d.part ? inst(d.part, CAP[k]) : null }; }
+      for (const k in CAP) { const d = M.modele(k); S.mailles[k] = { c: inst(d.corps, CAP[k], d.mat), p: d.part ? inst(d.part, CAP[k], d.mat) : null }; }
+      M.pret().then(() => j.demander());
+      { const m0 = M.modele('q').mat, m = m0.clone(); m.onBeforeCompile = (sh) => { m0.onBeforeCompile(sh); sh.uniforms.uEclat = S.eclat; sh.fragmentShader = 'uniform float uEclat;\n' + sh.fragmentShader.replace('totalEmissiveRadiance+=diffuseColor.rgb*(k-.55)*.95;', 'totalEmissiveRadiance+=diffuseColor.rgb*(k-.55)*.95*uEclat;diffuseColor.rgb*=.35+.65*uEclat;'); }; m.customProgramCacheKey = () => 'lampe'; m.userData.jx = 1; S.mailles.q.c.material = S.mailles.q.p.material = m; }
+      { const g = new T.BufferGeometry(), P = [], C = []; const pt = (u, w) => [(u - .5) * .034, Math.sin(u * PI) * .004 + Math.abs(w) * .3, w];
+        for (let i = 0; i < 10; i++) { const a = i / 10, b = (i + 1) / 10, wa = Math.sin(PI * (a * .85 + .1)) * .006, wb = Math.sin(PI * (b * .85 + .1)) * .006; for (const s2 of [-1, 1]) { const q = [pt(a, 0), pt(a, s2 * wa), pt(b, s2 * wb), pt(a, 0), pt(b, s2 * wb), pt(b, 0)]; q.forEach((x, k) => { P.push(...x); const c = k === 0 || k === 3 || k === 5 ? 1 : .82; C.push(c, c * .96, c * .9); }); } }
+        g.setAttribute('position', new T.Float32BufferAttribute(P, 3)); g.setAttribute('color', new T.Float32BufferAttribute(C, 3)); g.computeVertexNormals();
+        const m = new T.MeshStandardMaterial({ vertexColors: true, side: T.DoubleSide, roughness: .8, emissive: 0x554a40 }); m.userData.jx = 1; S.duvets = inst(g, 70, JX.cachable(m)); }
+      { const cv = document.createElement('canvas'); cv.width = 128; cv.height = 8; const c = cv.getContext('2d'), gr = c.createLinearGradient(0, 0, 128, 0); gr.addColorStop(0, 'rgba(255,190,90,0)'); gr.addColorStop(.35, 'rgba(255,214,130,.55)'); gr.addColorStop(.55, 'rgba(255,244,205,1)'); gr.addColorStop(.75, 'rgba(255,200,120,.45)'); gr.addColorStop(1, 'rgba(255,170,80,0)'); c.fillStyle = gr; c.fillRect(0, 0, 128, 8);
+        const m = new T.MeshBasicMaterial({ map: new T.CanvasTexture(cv), transparent: true, depthWrite: false, depthTest: false, blending: T.AdditiveBlending, opacity: 0 }); m.userData.jx = 1; S.matin = new T.Mesh(new T.PlaneGeometry(.42, .95), m); S.matin.rotation.set(-PI / 2, 0, -.35, 'YXZ'); S.matin.position.y = .06; S.matin.renderOrder = 6; S.matin.visible = false; S.dessus.add(S.matin); }
+      S.flammes = p.flammes;
+      S.nk = EC.nouks(T, JX, S.dessus);
+      const pr = M.parures(); S.couronnes = inst(pr.couronne, 16); S.fleurs = inst(pr.fleur, 16);
       S.ombres = j.ombres(72, S.dessus);
       const marque = (geo, n, op) => { geo.rotateX(-PI / 2); const mt = new T.MeshBasicMaterial({ transparent: true, opacity: op, depthWrite: false }); mt.userData.jx = 1; const m = new T.InstancedMesh(geo, JX.cachable(mt), n); m.frustumCulled = false; m.renderOrder = 2; S.dessus.add(m); m.setColorAt(0, new T.Color(1, 1, 1)); m.count = 0;
         m.userData.pose = new Set(); const poser = m.setMatrixAt.bind(m); m.setMatrixAt = (i, X) => { m.userData.pose.add(i); poser(i, X); }; return m; };
@@ -507,45 +544,42 @@
     pas(dt) {
       for (let i = 0; i < S.anims.length; i++) { const a = S.anims[i]; a.t += dt; if (a.t < 0) continue; const k = Math.min(1, a.t / a.d); a.f(k); if (k >= 1) { S.anims.splice(i--, 1); a.ok(); } }
       for (let i = 0; i < S.bulles.length; i++) { const b = S.bulles[i]; b.t += dt; if (b.t < 0) continue; b.x += b.vx * dt; b.y += b.vy * dt; b.z += b.vz * dt; if (b.g) b.vy -= b.g * dt; if (b.t > b.vie) S.bulles.splice(i--, 1); }
+      for (const p of S.plumes) { p.t += dt; if (p.t < 0 || p.pose) continue; p.y -= dt * .055 * p.k; p.x += Math.sin(p.t * 2.2 + p.f) * dt * .045; p.z += Math.cos(p.t * 1.7 + p.f) * dt * .025; if (p.y <= .002) { p.y = .002; p.pose = true; } }
+      const neige = S.plumes.some((p) => !p.pose);
       for (let i = 0; i < S.ondes.length; i++) if ((S.ondes[i].t += dt) > .7) S.ondes.splice(i--, 1);
-      const vif = S.anims.length > 0 || S.bulles.length > 0 || S.ondes.length > 0; if (!vif && S.avaitVif) { S.avaitVif = false; J.demander(); } else if (vif) S.avaitVif = true;
+      const vif = S.anims.length > 0 || S.bulles.length > 0 || S.ondes.length > 0 || neige; if (!vif && S.avaitVif) { S.avaitVif = false; J.demander(); } else if (vif) S.avaitVif = true;
       return vif;
     },
     dessiner() {
       const X = new T.Matrix4(), Y = new T.Matrix4(), qt = new T.Quaternion(), eu = new T.Euler(0, 0, 0, 'YXZ'), v = new T.Vector3(), s = new T.Vector3();
       const n = {}; for (const k in CAP) n[k] = 0; let no = 0;
-      const nn = { W: 0, S: 0 }, nc = { W: 0, S: 0 }, nb = [0, 0, 0, 0]; let ny = 0;
-      const Z = new T.Matrix4(), R = new T.Matrix4(), vue = new T.Vector3(-Math.sin(S.th), 0, Math.cos(S.th)), lacetVue = Math.atan2(-vue.z, vue.x), ecart = (a) => Math.atan2(Math.sin(a), Math.cos(a));
+      const Z = new T.Matrix4(), R = new T.Matrix4(), N = S.nk; let nc = 0, nf = 0; N.vider();
       const cible = S.sel ? S.sel.e : S.dernier ? { x: cx(S.dernier[1]), z: cz(S.dernier[1]) } : null;
       const ombre = (e, x, y, z, ray) => S.ombres.poser(no++, x, e.pris ? -EC.EP + .001 : .0008, z, ray * e.k, borne(1 - (y - (e.pris ? -EC.EP : 0)) * 3.5, .4, 1));
-      /* un nouk : le corps, puis tout ce qui fait son visage et son humeur */
+      /* un nouk : pas de visage. Tout est dans la forme, le poil et la façon de se tenir. */
+      const NOUK = { W: { R: .0268, H: .056, fuse: .08, houppe: .35, teintes: [['#c23a26', '#ffc691'], ['#c27a08', '#ffe493']] }, S: { R: .0305, H: .043, fuse: 0, houppe: .12, teintes: [['#1d3580', '#93b6ff'], ['#0b5f6c', '#93ead9']] } };
       const nouk = (e, x, y, z, cavalier, porte) => {
-        const m = e.m, q = S.nouks[m], c = S.nk.NK[m], i = nn[m]; if (i >= 14) return; nn[m]++;
-        /* il regarde surtout qui le regarde, un peu du côté où il va */
-        const face = lacetVue + borne(ecart(e.yaw0 - lacetVue), -.7, .7) * .35, a = face + (e.yaw - e.yaw0), saut = !e.pris && y > .008 && !cavalier, peur = e.peur && !e.perdu;
-        eu.set(e.rx, a, e.rz + (peur ? .14 : 0), 'YXZ'); qt.setFromEuler(eu); const G = 1.12, w = e.k * G / Math.sqrt(e.sy);
-        X.compose(v.set(x, y, z), qt, s.set(w, e.k * e.sy * G, w));
-        if (!saut) q.pieds.setMatrixAt(i, X);
-        /* la frimousse se lève vers qui la regarde */
-        X.multiply(R.makeTranslation(0, .021, 0)).multiply(Z.makeRotationZ(.36)).multiply(R.makeTranslation(0, -.021, 0));
-        q.corps.setMatrixAt(i, X); q.duvet.setMatrixAt(i, X);
-        const t = e.temp, ox = m === 'S' ? .0028 : 0;
-        if (saut) q.pieds.setMatrixAt(i, Z.makeTranslation(-.004, -.003, 0).premultiply(X));
-        const pivot = .045, incl = peur ? .75 : e.perdu ? .5 : e.fier ? -.18 : [0, .3, -.08, .16][t], haut = e.fier ? 1.14 : e.perdu ? .8 : 1;
-        Z.makeTranslation(0, pivot, 0).multiply(R.makeScale(1, haut, 1)).multiply(R.makeRotationZ(m === 'S' ? incl * .4 : incl)).multiply(R.makeTranslation(0, -pivot, 0)); q.oreilles.setMatrixAt(i, Z.premultiply(X));
-        const oe = S.nk.OEIL, grand = peur ? 1.14 : 1;
-        Z.makeTranslation(oe[0] + ox, oe[1], 0).multiply(R.makeScale(grand, grand, grand)).multiply(R.makeTranslation(-oe[0], -oe[1], 0)); S.nouks.blanc.setMatrixAt(ny, Z.premultiply(X));
-        /* les yeux suivent la partie */
-        let dy = 0, dz = 0;
-        if (cible && cible !== e && !peur) { const ax = cible.x - x, az = cible.z - z, d = Math.hypot(ax, az) + .02; dz = borne((ax * Math.sin(a) + az * Math.cos(a)) / d, -1, 1) * .0031; dy = -.0012; }
-        else if (peur) dy = .001;
-        q.iris.setMatrixAt(i, Z.makeTranslation(ox + (peur ? .0019 : 0), dy, dz).premultiply(X));
-        const ouvert = e.perdu ? -1.5 : peur ? 1.75 : e.fier ? .8 : [1.5, 1.22, .98, .82][t], angle = mele(ouvert, -1.25, e.cligne);
-        Z.makeTranslation(oe[0] + ox, oe[1], 0).multiply(R.makeScale(grand, grand, grand)).multiply(R.makeRotationZ(angle)); q.paupiere.setMatrixAt(i, Z.premultiply(X)); ny++;
-        const bi = e.perdu ? 3 : peur ? 1 : e.fier ? 0 : t, gb = peur ? 1.35 : e.perdu ? 1.15 : 1;
-        Z.makeTranslation(c.R * (e.perdu || peur ? 1.02 : 1.005), .0185, 0).multiply(R.makeScale(1, gb, gb)); S.nouks.bouches[bi].setMatrixAt(nb[bi]++, Z.premultiply(X));
-        if (cavalier) q.coiffe.setMatrixAt(nc[m]++, X);
-        if (!porte) ombre(e, x, y, z, .041);
+        const F = NOUK[e.m], t = e.temp, peur = e.peur && !e.perdu;
+        let sy = e.sy, lx = 0, lz = 0, houppe = F.houppe, herisse = 0, rabattu = 0, longueur = 1, vx = 0, vz = 0;
+        if (t === 0) houppe += .3;                                                     /* joyeux : la houppe droite */
+        else if (t === 1) { sy *= .9; rabattu = .22; }                                   /* timide : tassé, le poil sage */
+        else if (t === 2) { sy *= 1.08; herisse = .2; houppe += .55; }                   /* fier : grandi */
+        else { sy *= .93; longueur = 1.25; vx = Math.cos(e.nPris || e.case) * .8; vz = .5; houppe += .25; }  /* rêveur : la mèche de travers */
+        if (cible && cible !== e && !peur && !e.perdu && !e.boude) { const ax = cible.x - x, az = cible.z - z, d = Math.hypot(ax, az) + .03, k = (e.pris ? .05 : .09) * (t === 1 ? -.6 : 1); lx = ax / d * k; lz = az / d * k; vx = ax / d * k * 4; vz = az / d * k * 4; sy *= 1.04; }
+        if (e.pris) { sy *= .88; rabattu = Math.max(rabattu, .18); const ac = assise(), u = ac ? x : z, long = ac ? z : x; if (ac) { lz += -Math.sign(long) * .05; lx += -Math.sign(u) * .04; } else { lx += -Math.sign(long) * .05; lz += -Math.sign(u) * .04; } }
+        if (e.boude) { sy *= .6; rabattu = 1; vx = 0; vz = 0; houppe = 0; lx = lz = 0; }
+        if (peur) { sy *= .74; herisse = 1; longueur = 1.3; houppe = 0; }
+        if (e.fier) { sy *= 1.06; herisse = .45; longueur = 1.3; houppe = .6; }
+        if (e.perdu) { sy *= .6; rabattu = 1; houppe = 0; lx = lz = 0; vx = vz = 0; }
+        if (e.elan) { lx = e.ex * e.elan * .22; lz = e.ez * e.elan * .22; vx = -e.ex * e.elan; vz = -e.ez * e.elan; }
+        if (e.eb) { herisse = Math.max(herisse, e.eb); longueur *= 1 + .25 * e.eb; }
+        const w = e.k / Math.sqrt(Math.max(.25, sy));
+        eu.set(e.rx, 0, e.rz * .6, 'YXZ'); qt.setFromEuler(eu); X.compose(v.set(x, y, z), qt, s.set(w, e.k * sy, w));
+        Z.set(1, lx, 0, 0, 0, 1, 0, 0, 0, lz, 1, 0, 0, 0, 0, 1); const M4 = X.clone().multiply(Z);
+        const te = F.teintes[cavalier ? 1 : 0];
+        N.poser({ M: M4, R: F.R, H: F.H, fuse: F.fuse, houppe, herisse, rabattu, longueur, frisson: e.frisson || 0, vx, vz, fond: te[0], pointe: te[1], x, y, z });
+        if (cavalier) { Z.makeTranslation(x + lx * F.H * e.k * sy, y + F.H * e.k * sy * (e.m === 'W' ? 1.05 : 1.1), z + lz * F.H * e.k * sy).multiply(R.makeScale(e.k * 1.15, e.k * 1.15, e.k * 1.15)); if (e.m === 'W') S.couronnes.setMatrixAt(nc++, Z); else S.fleurs.setMatrixAt(nf++, Z); }
+        if (!porte) ombre(e, x, y, z, e.m === 'S' ? .047 : .04);
       };
       const mettre = (e, x, y, z) => {
         const m = S.mailles[e.m], i = n[e.m]; if (i >= CAP[e.m]) return; n[e.m]++;
@@ -560,16 +594,19 @@
       for (const e of S.pieces) {
         if (!estNouk(e.m)) { mettre(e, e.x, e.y, e.z); continue; }
         nouk(e, e.x, e.y, e.z, false, false);
-        if (e.dessus) { const d = e.dessus, haut = (e.m === 'W' ? .058 : .051) * e.sy * e.k, mt = e.monte || { x: e.x - .004 * Math.cos(lacetVue), y: e.y + haut, z: e.z + .004 * Math.sin(lacetVue) }; Object.assign(d, { yaw: e.yaw, yaw0: e.yaw0, rx: e.rx, rz: e.rz, sy: e.sy * .96, k: e.k * .78, fier: e.fier, peur: e.peur, perdu: e.perdu, cligne: d.cligne || 0 }); nouk(d, mt.x, mt.y, mt.z, !e.monte, true); }
+        /* la dame : le petit est blotti dans le duvet du grand */
+        if (e.dessus) { const d = e.dessus, F = NOUK[e.m], haut = F.H * e.sy * e.k * .8, mt = e.monte || { x: e.x, y: e.y + haut, z: e.z }; Object.assign(d, { rx: e.rx, rz: e.rz, sy: e.sy, k: e.k * .8, fier: e.fier, peur: e.peur, perdu: e.perdu, boude: e.boude, pris: e.pris, frisson: e.frisson, eb: e.eb }); nouk(d, mt.x, mt.y, mt.z, !e.monte, true); }
       }
-      for (const k of ['W', 'S']) { const q = S.nouks[k]; for (const part in q) { q[part].count = part === 'coiffe' ? nc[k] : nn[k]; q[part].instanceMatrix.needsUpdate = true; } }
-      S.nouks.blanc.count = ny; S.nouks.blanc.instanceMatrix.needsUpdate = true; S.nouks.bouches.forEach((m, i) => { m.count = nb[i]; m.instanceMatrix.needsUpdate = true; });
+      { const ey = S.cam || J.cam, inv = new T.Vector3().setFromMatrixPosition(ey.matrixWorld); S.dessus.updateWorldMatrix(true, false); S.dessus.worldToLocal(inv); N.envoyer((o) => (o.x - inv.x) ** 2 + (o.y - inv.y) ** 2 + (o.z - inv.z) ** 2, (J.L || 844) * J.rendu.getPixelRatio(), (J.H || 390) * J.rendu.getPixelRatio()); }
+      S.couronnes.count = nc; S.fleurs.count = nf; S.couronnes.instanceMatrix.needsUpdate = S.fleurs.instanceMatrix.needsUpdate = true;
       for (const k in CAP) for (const m of [S.mailles[k].c, S.mailles[k].p]) if (m) { m.count = n[k]; m.instanceMatrix.needsUpdate = true; }
       for (let i = no; i < 72; i++) S.ombres.oter(i);
       const c = new T.Color(); let nbb = 0;
       for (const b of S.bulles) { if (b.t < 0 || nbb >= 160) continue; const a = Math.min(1, b.t * 6, (b.vie - b.t) * 3), ray = b.r * Math.max(.01, a); X.makeScale(ray, ray, ray).setPosition(b.x, b.y, b.z); S.boules.setMatrixAt(nbb, X); S.boules.setColorAt(nbb++, c.set(b.c)); }
       S.boules.count = nbb;
-      S.ondes.forEach((o, i) => { const k = o.t / .7, w = .012 + .05 * k, ep = 1 - k; S.anneaux.setMatrixAt(i, X.makeScale(w, w * ep, w).setPosition(o.x, o.y + .02 * k, o.z)); }); S.anneaux.count = S.ondes.length; S.anneaux.instanceMatrix.needsUpdate = true; S.boules.instanceMatrix.needsUpdate = true; if (S.boules.instanceColor) S.boules.instanceColor.needsUpdate = true;
+      S.ondes.forEach((o, i) => { const k = o.t / .7, w = .012 + .05 * k, ep = 1 - k; S.anneaux.setMatrixAt(i, X.makeScale(w, w * ep, w).setPosition(o.x, o.y + .02 * k, o.z)); }); S.anneaux.count = S.ondes.length; S.anneaux.instanceMatrix.needsUpdate = true;
+      let np = 0; for (const p of S.plumes) { if (p.t < 0 || np >= 70) continue; eu.set(p.pose ? 0 : Math.sin(p.t * 2.2 + p.f) * .7, p.f + (p.pose ? 0 : p.t * .6), p.pose ? 0 : Math.cos(p.t * 2.2 + p.f) * .5, 'YXZ'); qt.setFromEuler(eu); S.duvets.setMatrixAt(np++, X.compose(v.set(p.x, p.y, p.z), qt, s.setScalar(p.k))); }
+      S.duvets.count = np; S.duvets.instanceMatrix.needsUpdate = true; S.boules.instanceMatrix.needsUpdate = true; if (S.boules.instanceColor) S.boules.instanceColor.needsUpdate = true;
     },
     bas, bouge, haut
   });

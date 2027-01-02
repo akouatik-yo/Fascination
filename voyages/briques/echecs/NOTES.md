@@ -11,9 +11,14 @@
   la pièce peut donc garder sa vue peinte, prise depuis le grand côté +Z, assez haute (élévation −50 à −55).
   La caméra ne bouge que pour la page seule (`table: true`).
 - **Tour** : les petites bougies des coins du camp qui joue sont allumées ; les mots n'apparaissent qu'aux événements.
-- **Nouks** : ceux du refuge et de l'arbre n'ont ni yeux, ni bouche, ni membres. Ceux du damier ont reçu un visage,
-  des pieds et des oreilles, sur demande de la relecture : à confirmer.
-- Ils clignent des yeux tant qu'on joue (quelques images toutes les deux secondes) ; endormie, la brique ne calcule rien.
+- **Nouks** (`ec-nouks.js`) : de vrais nouks, sans yeux, sans bouche, sans membres. Une peau duveteuse et 1500 longs poils
+  instanciés (deux appels en tout). Tout se dit par la forme, le poil et le mouvement. La dame : le petit, d'une seconde
+  teinte, blotti sur le grand, avec une couronne de fil d'or (Réveil) ou une fleur (Sommeil).
+- **Pièces d'échecs** : sculptées en haute définition par `blender/pieces.py` (Blender), cartes cuites sur des maillages légers
+  (environ 91 000 triangles pour les trente-deux). Refaire : `python3 blender/motifs.py DOSSIER`, `pieces.py DOSSIER` dans
+  Blender, puis `python3 blender/assembler.py DOSSIER ec-cartes.js`.
+- **La fin** : si le Réveil gagne, sonneries, tartines qui sautent, vapeur, lumière du matin ; si le Sommeil gagne, les bougies
+  baissent, des plumes tombent, tout le monde s'affaisse et la lampe s'éteint en dernier.
 - `table: true` (page seule) ajoute le guéridon, la bougie, le bouquet.
 - **Règles** : échecs complets (chess.js) ; dames « internationales » sur 8 × 8 (brésiliennes) : même plateau,
   prise en arrière, dame volante, prise majoritaire obligatoire ; nulle après vingt coups de dames seules ou trois fois la même position.

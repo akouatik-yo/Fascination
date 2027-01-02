@@ -6,7 +6,7 @@ const dames = f('ec-dames.js');
 const ouvrier = f('vendor/garbochess.js') + '\n;\n' + dames + '\n;\n' + f('ec-ia.js');
 const avis = '/* chess.js (BSD-2, © 2025 Jeff Hlywa) ; Garbochess-JS (BSD-3, © 2011 Gary Linscott) : voir LICENCES.txt et vendor/. */\n';
 const garbo = '/* ' + f('vendor/LICENCE-garbochess.txt') + '\n\n' + f('vendor/LICENCE-chess-js.txt') + ' */\n';
-const paquet = avis + garbo + [chess, dames, `self.EC.sourceWorker=${JSON.stringify(ouvrier)};`, f('ec-modeles.js'), f('ec-jeu.js')].join('\n;\n');
+const paquet = avis + garbo + [chess, dames, `self.EC.sourceWorker=${JSON.stringify(ouvrier)};`, f('ec-cartes.js'), f('ec-modeles.js'), f('ec-nouks.js'), f('ec-jeu.js')].join('\n;\n');
 ecrire(new URL('echecs.js', ici), paquet);
 const sur = (s) => s.replace(/<\/script/gi, '<\\/script');
 // la guirlande de la nuit : de petites lueurs en feston, dans les coins

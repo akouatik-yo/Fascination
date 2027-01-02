@@ -419,7 +419,7 @@ def lumieres(h, reg=None):
     for nom, (k, u, z, l, b) in TABLEAUX.items():
         R = MURS[k]; e = l / 1.5; L('bougies_tableau', 'AREA', gauchir(R(u, z + e * .5 + b + .30, -.85)), r['tableau'] * l, (1., .80, .58), 'bougies', R.n * .55 - A(0, 0, .80), shape='RECTANGLE', size=l * .8, size_y=.14)
     for q, n, e, place in h.sombres:      # bougies de trophée : une lueur par-devant et de côté, sinon le poil se perd dans l'ombre
-        d = np.cross(n, (0, 0, 1)); o = L('bougies_trophee', 'AREA', q - n * (.75 + .55 * e) + d * .55 * e + A(0, 0, .35 * e), r['trophee'] * e ** 1.6, (1., .70, .42), 'bougies', n * 1. - d * .45 - A(0, 0, .25), shape='DISK', size=.35 * e); o.visible_glossy = place not in ('cloche', 'vide')      # pas de rond blanc dans le verre ni dans le vernis
+        d = np.cross(n, (0, 0, 1)); o = L('bougies_trophee', 'AREA', q - n * (.75 + .55 * e) + d * .55 * e + A(0, 0, .35 * e), r['trophee'] * e ** 1.6, (1., .70, .42), 'bougies', n * 1. - d * .45 - A(0, 0, .25), shape='DISK', size=.35 * e); o.visible_glossy = False      # pas de rond blanc dans le verre ni dans le vernis
     L('bougies_tribune', 'POINT', (7.9, 1.0, 3.2), r['tribune'], (1., .52, .18), 'bougies', shadow_soft_size=.25); L('bougies_tribune2', 'POINT', (7.9, -1.9, 3.2), r['tribune'] * .8, (1., .52, .18), 'bougies', shadow_soft_size=.25)
     if h.reve: L('nuit_mer', 'AREA', (-3., -12.5, 9.5), 2600., (.16, .55, 1.), 'nuit', (0, -.25, -1), shape='RECTANGLE', size=12., size_y=4.); L('nuit_mer2', 'AREA', (4., -9.2, 2.), 500., (.25, .75, 1.), 'nuit', (-.75, -.6, .15), shape='DISK', size=3.)
     f = img('mer-salon.png')
@@ -457,6 +457,8 @@ def principal():
         for o in s.objects:
             if 'vues' in o: o.hide_render = vue not in o['vues'].split(',')
             if 'buches' in o or 'fente_braise' in ' '.join(m.name for m in getattr(o.data, 'materials', ()) if m): o.hide_render = True      # ni bûche ni braise peinte : le feu de la pièce les apporte
+            if vue == 'ras' and o.name.startswith('salon-sable_pas'): o.hide_render = True      # l'œil est au milieu des pas : les grains y seraient des cailloux
+            if opt.get('place') == 'vide' and o.type == 'LIGHT' and o.name.startswith('bougies'): o.visible_glossy = False      # pas de tache blanche sur le vernis de l'écusson vide
             if 'sans-cire' in opt and o.type == 'MESH' and o.parent and o.parent.name.startswith('lampe_lave') and o.name.startswith('cire'): o.hide_render = True
             if vue == 'foyer-feu' and o.name.startswith(('feu_apercu', 'ap-')): o.hide_render = True
     def temoins(s):
@@ -479,7 +481,7 @@ def principal():
     for v in [x for x in opt.get('vue', '').split(',') if x]:      # plusieurs vues : toutes leurs passes, dans un seul lancement
         s = scene() if v == opt['vue'].split(',')[0] else bpy.context.scene; l = int(opt.get('l', 4096)); n, e = int(opt.get('n', 5)), int(opt.get('e', 8)); cycles(s, l, round(l * 2294 / 4096), e); choisir(s, v); camera(v, True); bord = [float(x) for x in opt['bord'].split(',')] if 'bord' in opt else (fenetre_place(v, opt['place']) if 'place' in opt else fenetre_atre(v) if 'atre' in opt else fenetre_lave(v) if 'sans-cire' in opt else None); s.render.use_border = bool(bord); s.render.use_crop_to_border = False
         if bord: s.render.border_min_x, s.render.border_max_x, s.render.border_min_y, s.render.border_max_y = bord[0], bord[2], 1 - bord[3], 1 - bord[1]; dit('fenêtre', v, np.round(bord, 4).tolist())
-        d = f'{T}/exr'; os.makedirs(d, exist_ok=True); sc = ('salon-reve' if reve else 'salon') + ('-place-' + opt['place'] if 'place' in opt else '-atre' if 'atre' in opt else '-sanscire' if 'sans-cire' in opt else '')
+        d = f'{T}/exr'; os.makedirs(d, exist_ok=True); sc = ('salon-reve' if reve else 'salon') + ('-bord' if 'bord' in opt else '-place-' + opt['place'] if 'place' in opt else '-atre' if 'atre' in opt else '-sanscire' if 'sans-cire' in opt else '')
         for g in range(n):
             f = f'{d}/{sc}-{v}-{l}-{g:02d}.exr'
             if os.path.exists(f): continue

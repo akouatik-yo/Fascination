@@ -8,6 +8,11 @@
 #arbre .coins button { width: 46px; height: 46px; border-radius: 50%; border: 1px solid rgba(243, 226, 192, .28); background: rgba(14, 10, 14, .55); padding: 10px; color: inherit; opacity: .72; }
 #arbre .coins button:active { opacity: 1; transform: scale(.94); }
 #arbre .coins svg { width: 100%; height: 100%; display: block; }
+#arbre .bord { position: absolute; top: 18%; bottom: 18%; width: 54px; opacity: 0; pointer-events: none; transition: opacity 2s; animation: bord 5s ease-in-out infinite; }
+#arbre .bord.la { opacity: 1; pointer-events: auto; }
+#arbre .bord.d { right: 0; background: radial-gradient(ellipse 100% 50% at 100% 50%, rgba(255, 178, 84, .42), rgba(255, 150, 60, 0)); }
+#arbre .bord.g { left: 0; background: radial-gradient(ellipse 100% 50% at 0 50%, rgba(255, 178, 84, .42), rgba(255, 150, 60, 0)); }
+@keyframes bord { 50% { filter: brightness(.6); } }
 #arbre .ouvre { position: absolute; inset: 0; display: grid; place-items: center; background: #05060b; transition: opacity 1.1s; }
 #arbre .ouvre i { display: block; width: 92px; height: 92px; border-radius: 50%; background: radial-gradient(circle, rgba(255, 190, 96, .95) 0 12%, rgba(255, 150, 50, .30) 34%, rgba(255, 140, 40, 0) 66%); transform: scale(var(--k, .2)); transition: transform .4s; }
 @media (max-width: 520px) { #arbre .aide { white-space: normal; width: 78%; } }

@@ -224,8 +224,8 @@ def construire(o):
     O._sphere(R, M.verre('cloche'), .012, (.72, W - .095, 1.255), 12, 8)
     # l'arrosoir, un rondin pour s'asseoir, un pot de trèfle
     # (l'arrosoir et les trois cailloux sont joués en direct)
-    O._tour(R, M.uni('ecorce_rondin', (.075, .045, .026), .9, 0, .9, 40), [(.150, 0), (.158, .05), (.150, .18), (.145, .235)], 40, (.34, .36, 0), module=lambda t, i: 1 + .03 * math.sin(t * 17) + .02 * math.sin(t * 31))
-    O._tour(R, M.bois('miel', 'x'), [(.001, .238), (.140, .236), (.146, .230)], 40, (.34, .36, 0))
+    O._tour(R, M.uni('ecorce_rondin', (.075, .045, .026), .9, 0, .9, 40), [(.150, 0), (.158, .05), (.150, .18), (.145, .235)], 40, (.28, .50, 0), module=lambda t, i: 1 + .03 * math.sin(t * 17) + .02 * math.sin(t * 31))
+    O._tour(R, M.bois('miel', 'x'), [(.001, .238), (.140, .236), (.146, .230)], 40, (.28, .50, 0))
     O._tour(R, M.uni('terrecuite', (.36, .13, .06), .75, 0, .3, 50), [(.045, 0), (.062, .085), (.070, .088), (.068, .105), (.058, .105)], 28, (.60, .56, 0), fond=False)
     v, f = [], []
     for i in range(16):
@@ -245,7 +245,7 @@ def construire(o):
     aire('foyer', (-1.35, -1.0, .7), (-.4, .3, .6), .5, 3.5, (1., .42, .14), 'lampe')
     aire('sousbois', (1.35, -1.0, .8), (.4, .3, .6), .5, 3.0, (.85, .95, .40), 'lampe')
 
-    return dict(pendules=F, flammes=[], lampe=[-.80, -.30, 1.34], lampe2=[1.00, -.34, 1.36], coupe=CX, cloison=[CX, EP, -.965], rondin=[.34, .36, .238], tablebasse=[-1.20, .20, .438],
+    return dict(pendules=F, flammes=[], lampe=[-.80, -.30, 1.34], lampe2=[1.00, -.34, 1.36], coupe=CX, cloison=[CX, EP, -.965], rondin=[.28, .50, .238], tablebasse=[-1.20, .20, .438],
                 portes=[[-.98, FOND, .41, .36], [1.06, FOND, .41, .36]], cailloux=[[.88, .026], [.93, .019], [.965, .014]], arrosoir=[1.20, .30], bornes=[[-1.4, -1.25, 0.], [1.4, .75, 1.55]], fond=FOND)
 
 

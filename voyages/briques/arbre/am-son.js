@@ -30,6 +30,7 @@
       plumeau: (o, t, p) => souffle(o, t, .16, .05 * p.v, 3200, .9, 'bandpass', 2200, .03),
       toc: (o, t, p) => { ton(o, t, 310, .05, .22 * p.v, 'sine', 210); souffle(o, t, .02, .2 * p.v, 1900, 2); },
       hop: (o, t, p) => { ton(o, t, 130, .14, .25 * p.v, 'sine', 60); souffle(o, t, .09, .1 * p.v, 500, .8, 'lowpass'); },
+      ecorce: (o, t, p) => { for (let i = 0; i < 9; i++) souffle(o, t + i * .13 + al() * .05, .16, .035 * p.v, 700 + al() * 900, .8, 'bandpass', 500, .03); },
       papier: (o, t, p) => { for (let i = 0; i < 4; i++) souffle(o, t + i * .07 + al() * .03, .05, .07 * p.v, 3200 + al() * 2200, 1.3, 'bandpass', 2400, .01); },
       porte: (o, t, p) => { ton(o, t, 230, .28, .03 * p.v, 'sawtooth', 150); if (p.claque) { ton(o, t + .02, 95, .18, .35 * p.v, 'sine', 48); souffle(o, t + .02, .06, .25 * p.v, 700, .8, 'lowpass'); } else { ton(o, t + .3, 130, .08, .12 * p.v, 'sine', 80); } },
       eau: (o, t, p) => { const d = p.d || 1.4; souffle(o, t, d, .05 * p.v, 2600, .8, 'bandpass', 3000, .15); for (let i = 0; i < d * 22; i++) ton(o, t + al() * d, 900 + al() * 1500, .03, .018 * p.v, 'sine', 1400 + al() * 1500); },

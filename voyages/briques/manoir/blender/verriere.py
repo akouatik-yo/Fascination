@@ -473,7 +473,7 @@ def principal():
             cycles(s, l, round(l * 2294 / 4096), e, v=v); choisir(s, v); camera(v, True); s.cycles.seed = g * 7919 + 1; q = f'{d}/encours-{os.getpid()}.exr'; passes(s, q); c0, c1 = time.process_time(), time.time(); bpy.ops.render.render(write_still=True); os.replace(q, f); dit('écrit', f, 'processeur', round(time.process_time() - c0), 's, durée', round(time.time() - c1), 's')
         dit('complet', v)
     if 'usage' in opt: usage(scene(), opt['usage'], cycles, passes, choisir, dit)
-    if 'geometrie' in opt: geometrie(opt['geometrie'], int(opt.get('tri', 1100000)), dit, reve)
+    if 'geometrie' in opt: geometrie(opt['geometrie'], int(opt.get('tri', 1100000)), dit, reve, [x for x in opt.get('sans', '').split(',') if x], opt.get('fichier', 'decor.glb'))
 def usage(s, D, cycles, passes, choisir, dit):
     """Pour l'expérience de la paillasse : env.exr (tour complet pris au-dessus du ballon, sans les verres joués), masque.png (blanc : où un objet posé sur l'îlot se voit), mesures.json."""
     import bpy, verriere_outils as VO
@@ -493,8 +493,8 @@ def usage(s, D, cycles, passes, choisir, dit):
     for q in s.objects:
         if q is not o: q.hide_render = True
     s.render.filepath = f'{D}/volume-plein.png'; bpy.ops.render.render(write_still=True); dit('masque')
-def geometrie(D, total, dit, reve=False):
-    """decor.glb (un maillage, positions seules, sans flammes) et lieux.json, en repère appareil."""
+def geometrie(D, total, dit, reve=False, sans=(), fichier='decor.glb'):
+    """decor.glb (un maillage, positions seules, sans flammes) et lieux.json, en repère appareil. sans, fichier : la même géométrie sans ce qu'une expérience dessine (postes d'usage)."""
     import bpy
     from mathutils import Vector
     os.makedirs(D, exist_ok=True); h = construire(reve, 1, False, False); s = bpy.context.scene; app = lambda p: [round(float(p[0]), 3), round(float(p[2]), 3), round(-float(p[1]), 3)]; VV, TT, n0 = [], [], [0]; tri = lambda me: (me.calc_loop_triangles(), len(me.loop_triangles))[1]
@@ -507,16 +507,17 @@ def geometrie(D, total, dit, reve=False):
             n = tri(me); v = np.empty(len(me.vertices) * 3, 'f4'); me.vertices.foreach_get('co', v); t = np.empty(n * 3, 'i4'); me.loop_triangles.foreach_get('vertices', t); fait[cle] = (v.reshape(-1, 3), t.reshape(-1, 3))
         v, t = fait[cle]; M = np.array(o.matrix_world); VV.append(v @ M[:3, :3].T + M[:3, 3]); TT.append(t + n0[0]); n0[0] += len(v)
     hors = ('fumee', 'vitrage', 'filet_eau', 'dome_oeil', 'eau_teinte'); dehors = ('vitre', 'gouttes', 'fumees')
-    arch = [o for o in h.obs if o['mat'] not in hors]; obj = [o for o in s.objects if o.type == 'MESH' and o not in h.obs and not o.hide_render and o.get('mat') not in hors and not o.name.startswith(dehors)]; V = [np.array(v['pos']) for v in VUES.values()]; taille = {}
+    arch = [o for o in h.obs if o['mat'] not in hors]; obj = [o for o in s.objects if o.type == 'MESH' and o not in h.obs and not o.hide_render and o.get('mat') not in hors and not o.name.startswith(dehors) and o.get('vivant') not in sans]; V = [np.array(v['pos']) for v in VUES.values()]; taille = {}
     for o in obj: c = np.array([o.matrix_world @ Vector(b) for b in o.bound_box]); m = c.mean(0); taille[o] = np.linalg.norm(np.ptp(c, axis=0)) / max(.35, min(np.linalg.norm(m - v) for v in V))
     gros = [o for o in obj if taille[o] > .008]; na = sum(tri(o.data) for o in arch); reste = max(2e5, total - na); k = 2e4; nb = np.array([tri(o.data) for o in gros]); ta = np.array([taille[o] for o in gros]); dit('architecture', na, 'objets', len(gros), 'sur', len(obj), 'triangles', nb.sum())
     for _ in range(40): k *= min(1.5, max(.5, reste / np.minimum(nb, np.maximum(12, k * ta)).sum()))
     for o in arch: prendre(o, 1)
     for o, n in zip(gros, nb): prendre(o, min(1, max(12, k * taille[o]) / max(n, 1)))
     me = bpy.data.meshes.new('decor'); me.from_pydata(np.vstack(VV), [], np.vstack(TT)); o = bpy.data.objects.new('decor', me); s.collection.objects.link(o); bpy.ops.object.select_all(action='DESELECT'); o.select_set(True); bpy.context.view_layer.objects.active = o
-    bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.select_all(action='SELECT'); bpy.ops.mesh.remove_doubles(threshold=.002); bpy.ops.object.mode_set(mode='OBJECT'); bpy.ops.export_scene.gltf(filepath=f'{D}/decor.glb', use_selection=True, export_normals=False, export_texcoords=False, export_materials='NONE', export_yup=True); dit('decor.glb', tri(o.data), 'triangles', os.path.getsize(f'{D}/decor.glb') // 1024, 'Kio')
+    bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.select_all(action='SELECT'); bpy.ops.mesh.remove_doubles(threshold=.002); bpy.ops.object.mode_set(mode='OBJECT'); bpy.ops.export_scene.gltf(filepath=f'{D}/{fichier}', use_selection=True, export_normals=False, export_texcoords=False, export_materials='NONE', export_yup=True); dit(fichier, tri(o.data), 'triangles', os.path.getsize(f'{D}/{fichier}') // 1024, 'Kio')
+    if sans: return
     T = lambda i, c, r, e, **q: dict(id=i, centre=app(c), rayon=r, etiquette=e, **q)
-    J = dict(origine=[42, 0, -1.5], vues=[dict(id=i, nom=v['nom'], pos=app(v['pos']), az=v['az'], el=v['el'], champ=v['champ']) for i, v in VUES.items()], flammes=[dict(p=app(f['p']), t=round(f['t'], 3), g=f['g']) for f in h.flammes],
+    J = dict(origine=[42, 0, -1.5], vues=[dict(id=i, nom=v['nom'], pos=app(v['pos']), az=v['az'], el=v['el'], champ=v['champ'], **(dict(usage=v.get('retire', 'microscope')) if 'usage' in i else {})) for i, v in VUES.items()], flammes=[dict(p=app(f['p']), t=round(f['t'], 3), g=f['g']) for f in h.flammes],
              touches=[T('paillasse', (-5.57, -7.05, 1.35), .9, 'Paillasse & Compagnie', module='paillasse'), T('blob', (.05, .26, 1.15), .40, 'Le blob s’évade', module='blob'), T('ferrofluide', (-.02, 1.66, 1.15), .40, 'L’aimant', module='ferrofluide'), T('lois', (3.55, 5.55, 2.2), 1.2, 'L’aquarium des lois', module='lois'), T('pendules', (2.55, 8.15, 2.9), 1.3, 'Quinze pendules', module='lois'), T('maladroits', (1.55, -8.12, .95), 1.3, 'Les maladroits', module='maladroits'), T('aquareve', (8.35, -4.35, 1.4), 1.3, 'Aquarêve', module='aquareve'),
                       T('horloge', (-1.8, 4., 9.1), 1.7, 'L’horloge de Flore'), T('etagere', (-6.3, -1.6, 1.2), .8, 'L’étagère a bougé ?'), T('periscope', (6.0, -4.5, .35), .3, 'On vous regarde'), T('porte-salle-a-manger', (-14.9, -3.5, 1.2), .95, 'La salle à manger'), T('buee', (12.95, 5.95, 1.7), .6, 'Quelqu’un a dessiné ici'), T('theier', (-1.15, 3.35, 1.1), .5, 'Le théier est en fruits'), T('carnivores', (4.7, -.75, .4), .6, 'À table'), T('parapluie', (3.1, 2.55, 2.6), .6, 'Il y a une fuite')], cercles=[dict(vers=i, de=voisins(i), pos=app(q)) for i, q in PIEDS.items()])
     json.dump(J, open(f'{D}/lieux.json', 'w'), ensure_ascii=False, separators=(',', ':')); dit('lieux.json', len(J['flammes']), 'flammes')

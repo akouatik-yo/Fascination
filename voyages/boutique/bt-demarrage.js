@@ -21,6 +21,7 @@
     await BT.vue.chargerLieu(depart, { zoom: 1.0 });
     BT.vue.dernierGeste = performance.now();
     document.body.classList.add('pret');
+    try { window.VoyagesMaj && VoyagesMaj.pret(); } catch (e) { /* hors de l'application */ } // une mise à jour légère s'est bien ouverte
     await BT.vue.voile(0, 700);
     BT.vue.legende(BT.vue.lieu.nom);
     document.addEventListener('pointerdown', () => BT.son.eveiller(), { once: true, passive: true });

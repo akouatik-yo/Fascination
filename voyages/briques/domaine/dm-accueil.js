@@ -23,6 +23,8 @@
     if (reprise) el('small', '', c, 'Tu reprends ici : ' + DM.nomLieu(g.lieu));
     DM.bouton('dm-b', c, 'Tous les modules et expériences', () => (o.surListe ? o.surListe() : DM.annoncer('La liste s’ouvre dans l’application.'))).dataset.dm = 'liste';
     if (o.surBoutique) DM.bouton('dm-b dm-petit', c, 'L’ancienne boutique', () => o.surBoutique()).dataset.dm = 'boutique';
+    const maj = window.VoyagesMaj; // application Android : mises à jour légères
+    if (maj && maj.choisir) { DM.bouton('dm-b dm-petit', c, 'Mettre à jour (version ' + maj.version() + ')', () => maj.choisir()).dataset.dm = 'maj'; try { maj.pret(); } catch (e) { /* rien */ } }
     const ou = DM.ou(); if (!ou || ou.lieu !== 'jetee') await DM.aller('jetee');
     entrer.focus({ preventScroll: true });
   };

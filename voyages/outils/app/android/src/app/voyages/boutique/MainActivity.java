@@ -20,15 +20,18 @@ import android.webkit.PermissionRequest;
 import android.webkit.RenderProcessGoneDetail;
 
 /* Voyages : la boutique, telle quelle, dans une WebView plein écran.
-   Tout est dans les ressources de l'APK (file:///android_asset/) : aucune connexion n'est demandée ni permise.
+   Tout est dans les ressources de l'APK (file:///android_asset/), ou dans la copie privée une fois une mise à jour légère posée : aucune connexion n'est demandée ni permise.
    Compilé contre l'android.jar de l'API 16 (celui que l'outil de construction sait récupérer) : les appels plus
    récents passent par la réflexion, et les deux classes de WebKit plus récentes sont copiées en « stubs » de compilation. */
 public class MainActivity extends Activity {
-    private static final int DEMANDE_CAPTEURS = 7, DEMANDE_FICHIER = 8;
+    private static final int DEMANDE_CAPTEURS = 7, DEMANDE_FICHIER = 8, DEMANDE_MAJ = 9;
     private ValueCallback<Uri[]> choixFichier;   // la page attend le fichier choisi
     private WebView web;
     private PermissionRequest enAttente;
     private PontExport pont;
+    private MiseAJour maj;                       // mises à jour légères (MiseAJour.java) : la page vient de l'APK ou de la copie privée
+    private java.io.File copie;
+    private boolean pose;
     //ESSAIS private PontEssais essais;
 
     @Override
@@ -38,9 +41,85 @@ public class MainActivity extends Activity {
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN | WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         // le son d'ambiance suit le volume « média » dès que la page est visible
         setVolumeControlStream(android.media.AudioManager.STREAM_MUSIC);
+        preparerContenu();
         creerWeb();
         immersif();
-        web.loadUrl("file:///android_asset/www/index.html");
+        web.loadUrl(page());
+        recevoir(getIntent());
+    }
+
+    private void preparerContenu() {
+        int v = 0;
+        try { v = Integer.parseInt(new String(MiseAJour.tout(getAssets().open("www/version.txt"), 100), "UTF-8").trim()); } catch (Exception e) { /* APK sans numéro : pas de mise à jour légère */ }
+        maj = new MiseAJour(new java.io.File(getFilesDir(), "maj"), new MiseAJour.Source() {
+            public java.io.InputStream ouvrir(String c) throws java.io.IOException { return getAssets().open("www/" + c); }
+        }, v);
+        copie = maj.preparer();
+        if (copie != null) { // quatre lancements de suite sans que la page se dise prête : retour à la version de l'APK
+            int n = getSharedPreferences("maj", 0).getInt("lancements", 0) + 1;
+            if (n > 4) { maj.renoncer(); copie = null; n = 0; dire("La mise à jour ne s’ouvrait pas : Voyages est revenu à sa version d’origine."); }
+            getSharedPreferences("maj", 0).edit().putInt("lancements", n).commit();
+        }
+    }
+
+    private String page() { return copie == null ? "file:///android_asset/www/index.html" : Uri.fromFile(new java.io.File(copie, "index.html")).toString(); }
+
+    private void dire(final String texte) {
+        runOnUiThread(new Runnable() { public void run() { if (!isFinishing()) try { new android.app.AlertDialog.Builder(MainActivity.this).setMessage(texte).setPositiveButton("D’accord", null).show(); } catch (Exception e) { /* fenêtre fermée */ } } });
+    }
+
+    /* un fichier de mise à jour ouvert ou partagé avec Voyages, ou choisi depuis la page */
+    private void recevoir(Intent i) {
+        if (i == null) return;
+        Uri u = Intent.ACTION_VIEW.equals(i.getAction()) ? i.getData() : Intent.ACTION_SEND.equals(i.getAction()) ? (Uri) i.getParcelableExtra(Intent.EXTRA_STREAM) : null;
+        if (u == null) return;
+        setIntent(new Intent(this, MainActivity.class));   // une seule fois
+        mettreAJour(u);
+    }
+
+    @Override
+    protected void onNewIntent(Intent i) { super.onNewIntent(i); recevoir(i); }
+
+    private void mettreAJour(final Uri u) {
+        if (pose) return; pose = true;
+        if (web != null) web.loadUrl("about:blank");       // plus personne ne lit les fichiers qu'on remplace
+        final android.app.ProgressDialog d = new android.app.ProgressDialog(this);
+        d.setProgressStyle(android.app.ProgressDialog.STYLE_HORIZONTAL); d.setMax(100); d.setCancelable(false);
+        d.setMessage("Mise à jour de Voyages… Ne ferme pas l’application."); d.show();
+        new Thread(new Runnable() { public void run() {
+            String mot; java.io.File z = new java.io.File(getCacheDir(), "maj.zip");
+            try {
+                java.io.InputStream in = getContentResolver().openInputStream(u); java.io.FileOutputStream o = new java.io.FileOutputStream(z);
+                try { byte[] b = new byte[65536]; int k; while ((k = in.read(b)) > 0) o.write(b, 0, k); } finally { o.close(); in.close(); }
+                byte[] c = getPackageManager().getPackageInfo(getPackageName(), PackageManager.GET_SIGNATURES).signatures[0].toByteArray();
+                java.security.PublicKey cle = java.security.cert.CertificateFactory.getInstance("X.509").generateCertificate(new java.io.ByteArrayInputStream(c)).getPublicKey();
+                int v = maj.installer(z, cle, getFilesDir().getUsableSpace(), new MiseAJour.Suivi() {
+                    private int dernier = -1;
+                    public void avance(long fait, long total) { final int q = (int) (fait * 100 / Math.max(1, total)); if (q != dernier) { dernier = q; runOnUiThread(new Runnable() { public void run() { d.setProgress(q); } }); } }
+                });
+                mot = "Voyages est à jour : version " + v + ".";
+                getSharedPreferences("maj", 0).edit().putInt("lancements", 0).commit();
+            } catch (MiseAJour.Refus e) { mot = e.getMessage(); }
+            catch (Exception e) { mot = "La mise à jour n’a pas pu se faire. Ta version actuelle est intacte."; }
+            z.delete(); final String fin = mot;
+            runOnUiThread(new Runnable() { public void run() {
+                pose = false; try { d.dismiss(); } catch (Exception e) { /* fenêtre fermée */ }
+                copie = maj.preparer(); if (web != null) { web.clearCache(true); web.loadUrl(page()); }
+                dire(fin);
+            } });
+        } }, "mise-a-jour").start();
+    }
+
+    /* ce que la page peut demander : son numéro de version, choisir un fichier de mise à jour, dire qu'elle s'est bien ouverte */
+    private class PontMaj {
+        @android.webkit.JavascriptInterface public int version() { return maj.version(); }
+        @android.webkit.JavascriptInterface public void pret() { getSharedPreferences("maj", 0).edit().putInt("lancements", 0).apply(); }
+        @android.webkit.JavascriptInterface public void choisir() {
+            runOnUiThread(new Runnable() { public void run() {
+                Intent i = new Intent("android.intent.action.OPEN_DOCUMENT"); i.addCategory(Intent.CATEGORY_OPENABLE); i.setType("*/*");
+                try { startActivityForResult(i, DEMANDE_MAJ); } catch (Exception e) { dire("Aucun gestionnaire de fichiers n’a répondu."); }
+            } });
+        }
     }
 
     private void creerWeb() {
@@ -68,6 +147,7 @@ public class MainActivity extends Activity {
         web.addJavascriptInterface(pont, "VoyagesAndroid");
         // briques/autorisations : l'état des permissions et l'écran des réglages de l'application
         web.addJavascriptInterface(new PontAutorisations(), "VoyagesAutorisations");
+        web.addJavascriptInterface(new PontMaj(), "VoyagesMaj");
         // les lignes « ESSAIS » ne comptent que dans une version d'essai (VOYAGES_JOURNAL=1, voir construire-apk.mjs)
         //ESSAIS if (essais != null) essais.arreter(); essais = new PontEssais(this, web); web.addJavascriptInterface(essais, "VoyagesEssais");
         // filet de secours : un <a download> qui échappe au pont (data: décodé ici ; blob: relu par la page puis envoyé au pont)
@@ -131,6 +211,7 @@ public class MainActivity extends Activity {
 
     @Override
     protected void onActivityResult(int code, int resultat, Intent donnees) {
+        if (code == DEMANDE_MAJ) { if (resultat == RESULT_OK && donnees != null && donnees.getData() != null) mettreAJour(donnees.getData()); return; }
         if (code != DEMANDE_FICHIER) { super.onActivityResult(code, resultat, donnees); return; }
         Uri[] adresses = null;                                // abandon : la page reçoit « rien » et peut redemander
         if (resultat == RESULT_OK && donnees != null) {
@@ -168,7 +249,7 @@ public class MainActivity extends Activity {
         if (web != null) { web.destroy(); web = null; }
         creerWeb();
         immersif();
-        web.loadUrl("file:///android_asset/www/index.html");
+        web.loadUrl(page());
     }
 
     // ce que la page demande parmi le micro et la caméra, et les permissions Android correspondantes

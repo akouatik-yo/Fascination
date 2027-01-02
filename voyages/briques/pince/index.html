@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="fr"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no"><title>La pince trop tendre</title>
+<style>
+html,body{margin:0;height:100%;overflow:hidden;background:#0b0c22;touch-action:none;-webkit-user-select:none;user-select:none}
+#scene{position:fixed;inset:0;background:radial-gradient(ellipse 60% 70% at 50% 46%,#4a2a3a 0%,#1a1436 48%,#080a1c 100%)}
+#assises{position:fixed;right:1vw;top:2vh;bottom:2vh;width:19vw;display:grid;grid-template-columns:1fr 1fr;align-content:end;gap:0;pointer-events:none}
+#assises img{width:100%;aspect-ratio:1;object-fit:contain;pointer-events:auto;filter:drop-shadow(0 6px 5px #0009);transition:transform .35s}
+</style>
+<body><div id="scene"></div><div id="assises"></div>
+<script src="../refuge/vendor/three.min.js"></script><script src="../jouer/jx-jouer.js"></script><script src="../jouer/jx-son.js"></script>
+<script src="pi-peluches.js"></script><script src="pi-monde.js"></script><script src="pi-rendu.js"></script><script src="pi-jeu.js"></script><script src="pi-images.js"></script>
+<script>
+(function () {
+  const A = document.getElementById('assises'), I = (window.PI.IMAGES || {});
+  const asseoir = (id) => {
+    if (!I[id]) return; const i = new Image(); i.src = I[id].face; A.appendChild(i);
+    const tourner = () => { i.src = I[id][i.dataset.t ? 'face' : 'tourne']; i.dataset.t = i.dataset.t ? '' : '1'; };
+    i.onpointerdown = tourner; const plus = () => setTimeout(() => { if (!document.hidden) tourner(); plus(); }, 9000 + Math.random() * 20000); plus();
+  };
+  PI.gagnes().forEach(asseoir);
+  JX.ouvrir('pince', document.getElementById('scene'), { pose: { pos: [0, 1.35, 0], cap: 0 }, assise: asseoir }).then((J) => { window.J = J; });
+})();
+</script>

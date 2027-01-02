@@ -1,0 +1,10 @@
+<!doctype html>
+<html lang="fr"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no"><title>Le diable trop timide</title>
+<style>
+html,body{margin:0;height:100%;overflow:hidden;background:#0b0c22;touch-action:none;-webkit-user-select:none;user-select:none}
+#scene{position:fixed;inset:0;background:radial-gradient(ellipse 55% 65% at 50% 55%,#5a2e32 0%,#1c1538 50%,#080a1c 100%)}
+</style>
+<body><div id="scene"></div>
+<script src="../refuge/vendor/three.min.js"></script><script src="../jouer/jx-jouer.js"></script><script src="../jouer/jx-son.js"></script>
+<script src="ti-monde.js"></script><script src="ti-jeu.js"></script>
+<script>JX.ouvrir('timide', document.getElementById('scene'), { pose: { pos: [0, .8, 0], cap: 0 } }).then((J) => { window.J = J; });</script>

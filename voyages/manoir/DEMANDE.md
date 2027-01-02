@@ -111,3 +111,5 @@ Escargots : iris coloré, validé (« superbes, je fonds aussi »).
 02/01/2027 12:51 : « Il est merveilleux ! C’est juste surprenant qu’il ait toujours la tête en l’air. » (escargots : tête au sol en marchant, levée seulement comme jeu de scène)
 
 02/01/2027 13:23 : « Les escargots sont vraiment géniaux en gros plan, je les adore ! Il faudrait quand même qu’il y ait un plan large où on peut voir tous ceux qui sont en course. »
+
+02/01/2027 13:27, cabine et petit monde, essayés : « C’est splendide et très fluide, bravo. Les herbes et buissons ne me dérangent pas dans cette version. Tu peux laisser comme ça. » VALIDÉ.

@@ -98,3 +98,5 @@ Il y aura sans aucun doute ici des briques open source à aller chercher pour le
 Tu comprends j'imagine pourquoi je ne te confie qu'une seule pièce : il y a énormément à y faire pour qu'elle soit parfaite. »
 Avant, le même jour : préférer les lieux qui n'existent pas encore aux versions de rêve ; quota presque épuisé ; PAYSAGE seulement.
 Puis, à 10:24 : « Les fléchettes ne sont vraiment pas indispensable, il y a probablement mieux à trouver. » (remplacées par la pêche dans le tapis)
+
+02/01/2027 11:37 : « On peut essayer avec le bouton porte. J'adore ton idée de course aux escargots en temps réel, on pourra même en mettre une version au jardin. Par contre, je voudrais qu'ils soient vraiment photorealistes et leur trace de bave aussi. »

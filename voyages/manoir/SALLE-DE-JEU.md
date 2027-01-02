@@ -26,7 +26,7 @@ Nuit bleue, bougies et guirlandes dorées, bois ciré, cuivre, velours rouge et 
 **Cinq jeux de plus, choisis**
 1. **La pince trop tendre** : les peluches s'accrochent entre elles, l'une fait la morte, une autre aide. Ce qu'on gagne reste assis dans la pièce.
 2. **Insomnie, le flipper** : le plateau est le manoir en coupe, la nuit ; on empêche une bille de s'endormir. Multibille quand la maison se réveille.
-3. **La course d'escargots** : sur une moulure, tout autour de la pièce. Elle dure trois vrais jours. On parie un bouton.
+3. **La course d'escargots** : sur une moulure, tout autour de la pièce. Elle dure trois vrais jours. On parie un bouton. **Escargots et trace de bave PHOTORÉALISTES** (demande du commanditaire) ; une version au jardin viendra avec les jardins.
 4. **Le diable trop timide** : on tourne la manivelle, la chanson ralentit, il ne sort que si on l'encourage doucement.
 5. **Cache-cache** : à chaque visite, une peluche se cache ailleurs dans la pièce. On l'entend pouffer.
 

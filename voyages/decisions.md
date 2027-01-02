@@ -78,3 +78,4 @@ Heures de Paris. Décisions du 07 au 24/12/2026 : `archives/decisions-07-au-24-1
 | 02/01/2027 10:31 CET | Salle de jeu : lancer tout le reste maintenant, sauf le voyage en train. | commanditaire |
 | 02/01/2027 10:47 CET | Il surveille lui-même le quota (marge suffisante) : ne pas réduire la qualité, faire les corrections tout de suite. Pas de rappel programmé. | commanditaire |
 | 02/01/2027 11:32 CET | Essais de la v14 : enthousiaste. 61 images/s partout, aucune image noire, rêve aussi fluide que le réel ; mais on se perd sans le plan, et la coupe de l'arbre ne s'ouvre pas depuis un logis. | commanditaire |
+| 02/01/2027 11:37 CET | Bouton « Portes » : à essayer. Course d'escargots : vraiment photoréalistes, trace de bave comprise ; une version au jardin plus tard. | commanditaire |

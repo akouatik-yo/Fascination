@@ -378,7 +378,7 @@
       { vers: 'observatoire/terrasse', nom: 'La branche de la terrasse', pos: [-45, -82.5, 5], de: ['branche', 'sommet'], secret: true, perche: true },
     ],
     modules: [mod('fourmiliere', -50, -77, [-36, -72], 1.6), mod('refuge:foret', 3.5, -97.5, [22, -84], 1.6), mod('lucioles:chemin', 17.5, -108, [22, -84], 1.6), mod('mycelium:prairie', 14, -96, [22, -84], 1.4),
-      mod('arbre-monde', -52.5, -102, [-45, -106], 1.8, undefined, { sans: true, page: 'arbre', etat: 'a-creer', nom: 'L’Arbre-Monde' })],
+      mod('arbre-monde', -52.5, -102, [-45, -106], 1.8, undefined, { sans: true, page: 'arbre', nom: 'L’Arbre-Monde' })],
   });
 
   /* ---------- les jardins et le labyrinthe ---------- */

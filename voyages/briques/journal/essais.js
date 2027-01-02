@@ -434,7 +434,7 @@
       const sonner = () => { mettre(Object.assign({}, base0, { mesures: mes.son, op: 'son', nom: 'le son', cle: 'son', cible: M.son === true ? null : M.son, gestes: M.sonGestes || [], repos: 5, est: 9 })); poser('son'); };
       if (M.son && !M.sonApres) sonner();
       for (const s of M.scenes || []) {
-        if (s.op === 'fiche') { mettre(Object.assign({}, base0, s)); continue; }
+        if (s.op === 'fiche' || s.op === 'manoir') { mettre(Object.assign({}, base0, s)); continue; }
         if (s.spectacle) {
           mettre(Object.assign({}, base0, { op: 'scene', nom: s.nom || 'spectacle', cle: s.cle || 'spectacle', cible: s.spectacle, avant: s.avant, repos: 10, gestes: [], est: 14, bonus: !!s.bonus }));
           for (let k = 2; k <= (s.n || 5); k++) mettre(Object.assign({}, base0, { op: 'scene', nom: (s.nom || 'spectacle') + ' · tableau ' + k, cible: s.suivant || { s: '.voy-suivant' }, vite: true, repos: 10, gestes: [], est: 13, bonus: k > 3 || !!s.bonus }));
@@ -549,6 +549,29 @@ button.fort{background:#eb963c;color:#1a1207;border-color:#eb963c;font-weight:70
       ui.placer(c, options && options.zones, q.haut);
       if (options && options.surPret) options.surPret(rendre);
     });
+  }
+
+  /* ---------- le manoir : la boutique ouvre le domaine ; on s'y déplace par DM.aller */
+  async function manoirOuvrir() {
+    const D = window.BT.domaine; if (!D || !window.DM) throw new Error('erreur : pas de manoir dans cette version');
+    if (!D.actif) { await fermerModule(); await Promise.race([Promise.resolve(D.ouvrir()).catch(() => {}), attendre(30000)]); await attendreQue(() => window.DM.ou(), 30000); await attendre(1000); }
+    try { window.DM.accueil.cacher(); } catch (e) { /* déjà caché */ }
+  }
+  const manoirPret = () => { const i = window.MANOIR && window.MANOIR.interne && window.MANOIR.interne(); return !(i && (i.trans || i.charge || i.passage || i.sablier.occupe)); };
+  async function manoirAller(adresse) {
+    const [lieu, vue] = adresse.split('/'), fin = perf() + 30000, la = () => { const o = window.DM.ou(); return !!o && o.lieu === lieu && (!vue || o.vue === vue); };
+    while (!la() && perf() < fin && !arret) { await Promise.race([window.DM.aller(adresse), attendre(25000)]); if (!la()) await attendre(300); else break; }
+    await attendreQue(manoirPret, 20000); return la();
+  }
+  /* l'image est-elle noire ? (capture de l'écran dans l'application, image recomposée sinon) null : pas pu regarder */
+  async function noire(e) {
+    try {
+      let blob = null;
+      if (NATIF) { let b = ''; ui.cacher(true); NATIF.photo('noir', 160, 50); for (let k = 0; k < 40 && !b; k++) { await attendre(40); b = NATIF.photoPrete('noir'); } ui.cacher(false); if (b && b !== 'echec') blob = await (await fetch('data:image/jpeg;base64,' + b)).blob(); }
+      if (!blob) { const x = await ordonner(e, 'photo', { larg: 160 }, 6000); if (x && x.octets) blob = new Blob([x.octets], { type: 'image/jpeg' }); }
+      if (!blob) return null; const bm = await createImageBitmap(blob), c = document.createElement('canvas'); c.width = 32; c.height = 18; const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(bm, 0, 0, 32, 18); const p = g.getImageData(0, 0, 32, 18).data;
+      let clairs = 0; for (let i = 0; i < p.length; i += 4) if (p[i] + p[i + 1] + p[i + 2] > 42) clairs++; return clairs < 3;
+    } catch (x) { return null; }
   }
 
   /* ---------- la consigne d'une étape à toi : sans délai, le temps du parcours arrêté, repliable pour laisser la place */
@@ -742,9 +765,36 @@ button.fort{background:#eb963c;color:#1a1207;border-color:#eb963c;font-weight:70
         return;
       }
       if (e.fiche && /voix|capteur|caméra|menu/.test(e.fiche[2])) await ordonner(e, 'micro', {}, 10000).catch(() => {});
+      if (e.ou !== undefined) { await manoirOuvrir(); if (e.ou) await manoirAller(e.ou).catch(() => {}); }
       const v = await consigne(e); r.reponse = v; const c = v.choix || '';
       r.issue = v.passe ? 'passee' : /marche pas|Rien|Gênant|revoir/.test(c) ? 'echoue' : /Ça marche|Bon|Tous bons/.test(c) ? 'passe' : 'verifier'; r.texte = e.consigne + ' → ' + (v.passe ? 'passée' : c);
       if (!v.passe) r.photo = await photographier(e);
+    },
+    /* le manoir : on va, on attend que la vue soit prête, on relève arrivée, cadence, pire image, noir */
+    async manoir(e, r) {
+      await manoirOuvrir();
+      const M = (r.manoir = { quoi: e.quoi, ou: e.quoi === 'passage' || e.quoi === 'en marche' ? e.nom : e.adresse }), notes = [];
+      if (e.quoi === 'passage') await manoirAller(e.de);
+      let t = perf();
+      if (e.quoi === 'passage') {
+        let fini = false, vues = 0, noires = 0; const p = manoirAller(e.adresse).finally(() => { fini = true; });
+        for (let apres = 0; apres < 2;) { const c = await noire(e); if (c !== null) { vues++; if (c) noires++; } if (fini) apres++; await attendre(80); }
+        const ok = await p; M.arrivee = Math.round(perf() - t); M.noir = noires ? noires + ' image(s) noire(s) sur ' + vues : vues ? 'aucune noire (' + vues + ' regardées)' : 'non regardé'; if (noires) r.constats.push({ type: 'noir', texte: M.noir }); if (!ok) notes.push('pas arrivé');
+      } else if (e.quoi === 'rêve') {
+        if (!await manoirAller(e.adresse)) notes.push('vue non atteinte');
+        t = perf(); const ok = await window.MANOIR.retourner(); const la = ok && await attendreQue(() => window.MANOIR.etat().reve && manoirPret(), 25000); M.arrivee = Math.round(perf() - t); if (!la) notes.push('le rêve ne vient pas');
+      } else {
+        if (!await manoirAller(e.adresse)) notes.push('vue non atteinte'); M.arrivee = Math.round(perf() - t);
+        if (e.quoi === 'en marche') await attendre(T(3000));
+      }
+      if (e.quoi !== 'passage') {
+        const s = api.sonde(), f = perf() + T(e.quoi === 'vue' ? 3000 : 6000); /* les vues : 3 s, pour tenir toutes en dix minutes */ while (perf() < f && !arret) await attendre(100); const x = s.fin(); r.phases.push({ nom: 'repos', m: x }); M.ips = x && x.ips; M.pire = x && x.pire;
+        if (await noire(e)) { notes.push('image noire'); r.constats.push({ type: 'noir', texte: 'image noire' }); }
+      } else r.phases.push({ nom: 'retour', m: { images: 1, pire: 0 } });
+      if (e.quoi !== 'vue' || r.constats.length) r.photo = await photographier(e); // les vues sans souci : pas de photo, le temps compte
+      if (e.quoi === 'rêve' && window.MANOIR.etat() && window.MANOIR.etat().reve) { await window.MANOIR.retourner(); await attendreQue(() => !window.MANOIR.etat().reve && manoirPret(), 20000); }
+      M.note = notes.join(', '); if (notes.length) r.constats.push({ type: 'erreur', texte: M.note });
+      r.texte = 'arrivée ' + (M.arrivee / 1000).toFixed(1) + ' s' + (M.ips ? ' · ' + Math.round(M.ips) + ' i/s' : '') + (M.noir ? ' · ' + M.noir : '') + (M.note ? ' · ' + M.note : '');
     },
     async quitter(e, r) { const x = await ordonner(e, 'toucher', { c: Object.assign({ max: 800 }, e.cible), min: T(800), max: T(2500), permis: true }, 20000); if (x.absent) await ordonner(e, 'ranger', {}, 20000); r.muette = true; },
     async reglage(e, r) {
@@ -898,6 +948,7 @@ button.fort{background:#eb963c;color:#1a1207;border-color:#eb963c;font-weight:70
         if (vise && vise !== 'bilan' && vise !== 'fin' && (S.ratees || {})[e.m + '#' + e.hash + '|' + vise]) { r.etat = 'sauté'; r.texte = 'scène non ouverte'; if (question) r.muette = true; await suite(); continue; }
         /* le temps : une étape doit tenir avant la fin douce ; une étape secondaire cède la place si les suivantes en ont besoin */
         const reste = limite(P) - 0.75 * MIN - actif(), a = T(e.est * 1000), apres = T(1000 * E.slice(S.i + 1).filter((x) => !x.bonus && present(x) && !(/carte|comparer/.test(x.op) && !S.options.questions)).reduce((s, x) => s + x.est, 0));
+        if (e.op === 'manoir' && reste < a) { arret = true; S.coupe = true; break; } // le manoir : rien n'est sauté, « Reprendre » continue à cette vue
         if (e.op !== 'fermer' && !e.humain && (reste < (question ? T(QUESTION) + 3000 : a) || (e.bonus && reste < a + apres))) { r.etat = 'temps'; r.texte = 'pas faite, faute de temps'; if (question || /liberer|quitter/.test(e.op)) r.muette = true; await suite(); continue; }
         S.enCours = { i: S.i, depuis: Date.now(), quoi: e.nom, ops: r }; await sauver();
         robot.dire(P.n + ' · ' + e.titre + ' › ' + (question ? 'ton avis' : e.nom));
@@ -958,7 +1009,7 @@ button.fort{background:#eb963c;color:#1a1207;border-color:#eb963c;font-weight:70
     location.reload();
   }
   async function terminer() {
-    ui.bandeau(false); if (window.BT && window.BT.modules.courant) await fermerModule(); api.essai(false); try { if (verrou) verrou.release(); } catch (e) { /* */ }
+    ui.bandeau(false); if (window.BT && window.BT.modules.courant) await fermerModule(); if (window.BT && window.BT.domaine && window.BT.domaine.actif) await Promise.race([window.BT.domaine.quitter().catch(() => {}), attendre(8000)]); api.essai(false); try { if (verrou) verrou.release(); } catch (e) { /* */ }
     S.fin = Date.now(); S.fini = S.fin; S.duree = Math.round(S.actif); S.conditionsFin = etatAppareil(); await sauver(); const reste = arret && S.i < E.length ? E.length - S.i : 0;
     await base.ecrire('fait:' + S.n, { fin: S.fin, duree: S.duree, version: S.version, serie: S, reste }); localStorage.removeItem(DRAPEAU);
     if (reste) await base.ecrire('pos:' + S.n, S.i); else await base.oublier('pos:' + S.n);
@@ -978,8 +1029,8 @@ button.fort{background:#eb963c;color:#1a1207;border-color:#eb963c;font-weight:70
   let choixMots = new Set(), motLibre = '', avecQuestions = (() => { try { return localStorage.getItem(CLE_QUESTIONS) !== 'non'; } catch (e) { return true; } })();
   const sainPhrase = (a) => (a && a.memoireLibreMo ? 'Démarrée depuis ' + dureeTexte(a.depuisDemarrageS * 1000) + ' · mémoire libre ' + a.memoireLibreMo + ' Mo · chaleur : ' + a.thermiqueNom + ' · batterie ' + a.batterie + ' %' + (a.enCharge ? ' en charge' : '') + ', ' + a.batterieTemp + ' °C' + (a.economie ? ' · économie d’énergie active' : '') : '');
   /* les parcours proposés : un parcours `siModule` attend son module, et passe alors juste après le premier */
-  const GROUPES = [['theme', 'Les douze parcours'], ['sens', 'Ensuite : tes yeux et tes oreilles'], ['plus', 'En plus, si tu veux : les gestes'], ['atelier', 'Jouées d’abord à l’atelier : les preuves']];
-  const deplies = new Set(['theme', 'sens']);
+  const GROUPES = [['manoir', 'Le manoir et l’île'], ['theme', 'Les douze parcours'], ['sens', 'Ensuite : tes yeux et tes oreilles'], ['plus', 'En plus, si tu veux : les gestes'], ['atelier', 'Jouées d’abord à l’atelier : les preuves']];
+  const deplies = new Set(['manoir', 'theme', 'sens']);
   const proposes = () => PARCOURS.filter((p) => deplies.has(p.groupe || 'theme'));
   async function liste() {
     if (enMarche) return; ui.monter(); const c = ui.volet(), el = ui.el, bas = el('div', 'r', c); el('h2', '', bas, 'Essais automatiques · ' + APPAREIL_NOM).style.flex = '1'; const nb = el('button', '', bas, 'Mes notes (bouton orange)'); nb.addEventListener('click', () => { ui.fermer(); remarques(true); }); const f = el('button', '', bas, 'Fermer'); f.addEventListener('click', () => ui.fermer());
@@ -1037,6 +1088,8 @@ button.fort{background:#eb963c;color:#1a1207;border-color:#eb963c;font-weight:70
     h += '<p><b>' + heure(s.debut) + '</b> · durée ' + dureeTexte(s.duree || s.actif) + (s.coupe ? ' (coupé à la limite)' : '') + ' · version ' + ech(s.version) + (s.reprises ? ' · ' + s.reprises + ' reprise' + (s.reprises > 1 ? 's' : '') + ' après un arrêt de la page' : '') + ' · ' + (s.natif ? 'vrais touchers et captures de l’écran' : 'touchers de synthèse, captures recomposées (hors application)') + (s.options.questions ? '' : ' · sans questions') + (s.options.allure !== 1 ? ' · joué en accéléré ×' + nb(+(1 / s.options.allure).toFixed(1)) : '') + '</p>';
     h += '<p><b>Conditions</b> : ' + ech([...(s.conditions.mots || []), s.conditions.mot].filter(Boolean).join(' · ') || 'rien de précisé') + '<br>Au départ : ' + ech(app(s.conditions.appareil)) + (s.conditionsFin ? '<br>À la fin : ' + ech(app(s.conditionsFin)) : '') + (s.contexte ? '<br><small>' + ech([s.contexte.gpu, s.contexte.fenetre + ' × ' + s.contexte.dpr, s.contexte.coeurs + ' cœurs', s.contexte.webgl ? 'textures ' + s.contexte.webgl.textureMax : '', s.contexte.webgl ? 'compilation parallèle ' + (s.contexte.webgl.compilationParallele ? 'offerte' : 'absente') : ''].filter(Boolean).join(' · ')) + '</small>' : '') + '</p>';
     if (s.panne) h += '<p class="d">Le robot s’est arrêté sur une erreur : ' + ech(s.panne) + '</p>';
+    const man = L.filter((r) => r.manoir);
+    if (man.length) { const s1 = (v) => (v == null ? '' : (v / 1000).toFixed(1).replace('.', ',')); h += '<h2>Le manoir</h2><table><tr><th>quoi<th>où<th>arrivée (s)<th>images/s<th>pire image (ms)<th>à voir</tr>' + man.map((r) => { const M = r.manoir; return '<tr><td>' + ech(M.quoi) + '<td>' + ech(M.ou) + '<td>' + s1(M.arrivee) + '<td>' + (M.ips ? Math.round(M.ips) : '') + '<td>' + (M.pire ? Math.round(M.pire) : '') + '<td>' + ech([M.noir, M.note, r.etat !== 'ok' ? r.etat : ''].filter(Boolean).join(' · ')) + '</tr>'; }).join('') + '</table>'; }
     h += '<h2>Synthèse</h2><p><small>Images par seconde au repos, puis pire image à l’arrivée. <span class="v">Vert</span> : fluide. <span class="o">Orange</span> : passable, ou à vérifier (18 à 24 images par seconde, arrêt de plus de 0,5 s, son). <span class="r">Rouge</span> : ce que l’œil remarque, c’est-à-dire moins de 18 images par seconde, du noir ou une panne. Gris : pas mesuré.</small></p><table><tr><th>module<th>première image<th>étapes</tr>';
     for (const x of mods) { const o = x.l.find((r) => r.op === 'ouvrir'); h += '<tr><td><b>' + ech(x.titre) + '</b><td>' + (o && o.premiere ? nb((o.premiere / 1000).toFixed(1)) + ' s' : '–') + '<td><div class="cases">' + x.l.filter((r) => !r.question && r.op !== 'reglage').map((r) => { const m = phase(r, 'repos'), a = phase(r, 'arrivée') || phase(r, 'retour'), av = phase(r, 'avec'), sa = phase(r, 'sans'); return '<span class="' + C[r.verdict] + '">' + ech(r.nom) + (r.etat !== 'ok' ? ' : ' + ech(r.etat) : ' ' + [r.attente ? 'attente ' + secondes(r.attente) : '',av && sa ? nb(av.ips) + ' i/s avec, ' + nb(sa.ips) + ' sans' : '', m && m.ips != null ? m.ips + ' i/s' : '', a && a.pire ? a.pire + ' ms' : ''].filter(Boolean).join(' · ')) + '</span>'; }).join('') + '</div></tr>'; } h += '</table>';
     const att = L.filter((r) => r.attente); if (att.length) h += '<h2>Les attentes avant une scène</h2><p><small>Temps entre le toucher et la scène prête, quand le module annonce une préparation. Ce n’est pas un gel : l’écran reste vivant, et seuls les vrais arrêts d’image comptent dans les couleurs.</small></p><table><tr><th>module<th>étape<th>attente</tr>' + att.map((r) => '<tr><td>' + ech(r.titre) + '<td>' + ech(r.nom) + '<td>' + secondes(r.attente) + '</tr>').join('') + '</table>';

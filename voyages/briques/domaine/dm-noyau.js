@@ -152,7 +152,7 @@
   }
   /* la page autonome porte ses vignettes en données (DM.vignettes, « module/scène ») ; sinon on lit le fichier de la brique des menus */
   function vignette(m) {
-    const f = m.id + '/' + DM.sceneDe(m);
+    const f = m.page ? m.page + '/' + m.page : m.id + '/' + DM.sceneDe(m);
     if (DM.vignettes) { const im = new Image(); if (!DM.vignettes[f]) return Promise.reject(new Error('sans vignette')); im.src = DM.vignettes[f]; return im.decode().then(() => im); }
     return lireBlob(new URL('../menu/vignettes/' + f + '.webp', ICI).href).then(createImageBitmap);
   }
@@ -180,7 +180,7 @@
       for (const k of [0, 180]) { const p = new T.Mesh(new T.PlaneGeometry(taille, ht), mat); const a = (180 - az + k) * RAD; p.rotation.y = a; p.position.copy(centre).add(new T.Vector3(Math.sin(a) * .006, 0, Math.cos(a) * .006)); g.add(p); }
     }
     E.modules.add(g);
-    if (DM.MODULES[m.id]) vignette(m).then((im) => { if (!E || !g.parent) return; peindre(im); tex.needsUpdate = true; salir(); }).catch(() => {});
+    if (DM.MODULES[m.id] || m.page) vignette(m).then((im) => { if (!E || !g.parent) return; peindre(im); tex.needsUpdate = true; salir(); }).catch(() => {});
     return { id: m.cle, m, centre, taille, ht, az, g };
   }
   /* une place libre pour un module arrivé d'ailleurs : devant la première vue, sur le sol, sans mur entre, loin des autres */

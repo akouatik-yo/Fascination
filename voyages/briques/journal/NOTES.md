@@ -75,6 +75,10 @@ L’export est un HTML autonome : signalements, tableau par module, pires moment
 `body[data-scene]` (`menu.js`, `mn-plan.js`) ; évènement `voyages-export` (`socle/exporter.js`, qui n'écrit rien en profil d'essai) ; preuve par variable et
 `VOYAGES_JEU` dans le pilote de fiche.
 
+### Le manoir (branché)
+Avec `VOYAGES_JOURNAL=1`, l'assembleur pose `window.VOYAGES_LIEUX` (lieux et vues des pièces emportées). Deux parcours : 101 « mesures » (robot : passages,
+rêves, expériences, quatre lieux en volumes, puis chaque vue ; dix minutes, reprend à la même étape ; table « Le manoir » dans l'export) et 102 « à toi ».
+
 ### À brancher à la construction
 0. **Manoir sans couture** (`../../manoir/SANS-COUTURE.md`) : pour CHAQUE expérience, jouer le passage lieu → expérience → lieu et relever : temps avant la
    première image juste, aucune image noire, écran de chargement vu ou non (il ne doit paraître qu'après 1,5 s), vue retrouvée au retour. Dans tout ce que lit

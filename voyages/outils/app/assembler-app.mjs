@@ -92,7 +92,7 @@ for (const d of PAGES) { const don = path.join(BRIQ, d, 'logis'); if (fs.existsS
 // les images des profils (pièces du portrait, cadres) sont demandées par script
 { const d = path.join(BRIQ, 'profils', 'images'); if (fs.existsSync(d)) for (const f of liste(d)) if (/\.(webp|png|jpe?g|svg|json)$/i.test(f)) GARDER.push(path.join('profils', 'images', f)); }
 // les vignettes du plan des menus communs sont demandées par script (briques/menu/mn-plan.js) : celles de tous les modules vivants
-for (const m of vivants) { const d = path.join(BRIQ, 'menu', 'vignettes', m); if (fs.existsSync(d)) for (const f of liste(d)) if (/\.webp$/i.test(f)) GARDER.push(path.join('menu', 'vignettes', m, f)); }
+for (const m of [...vivants, ...PAGES]) { const d = path.join(BRIQ, 'menu', 'vignettes', m); if (fs.existsSync(d)) for (const f of liste(d)) if (/\.webp$/i.test(f)) GARDER.push(path.join('menu', 'vignettes', m, f)); }
 // Astéria charge ses données lourdes (reliefs, cartes fines) après l'ouverture, depuis un script (chargerDonnees)
 if (vivants.includes('asteria')) for (const f of fs.readdirSync(path.join(BRIQ, 'asteria'))) if (/^asteria-(globe|roches|geantes|fabrique|confins|missions)-donnees.*\.js$/.test(f)) GARDER.push(path.join('asteria', f));
 
@@ -174,6 +174,7 @@ for (const [src, rel] of retenus) {
   fs.writeFileSync(f, h);
 }
 
+let lieuxEssais = ''; // posé en tête de l'accueil avec le journal (le script d'accueil, lui, peut partir tard)
 /* ---- les scènes finies du manoir (montrées par le domaine à la place des volumes) : lues par script, jamais mises en commun ---- */
 {
   const de = process.env.VOYAGES_SCENES_MANOIR ? path.resolve(process.env.VOYAGES_SCENES_MANOIR) : path.join(BRIQ, 'manoir', 'scenes'), emportees = [];
@@ -189,6 +190,12 @@ for (const [src, rel] of retenus) {
       if (!vues.length) continue;
       for (const f of liste(d)) { if (/\.glb$/i.test(f)) continue; const vers = path.join(OUT, 'modules', 'manoir', 'scenes', nom, f); fs.mkdirSync(path.dirname(vers), { recursive: true }); if (f === 'lieux.json') fs.writeFileSync(vers, JSON.stringify({ ...L, vues })); else fs.copyFileSync(path.join(d, f), vers); poids += fs.statSync(vers).size; }   // (.glb : sert à construire, pas à montrer)
       emportees.push(nom);
+    }
+    /* essais : les lieux du manoir et les vues des scènes emportées, pour les deux parcours du manoir */
+    if (process.env.VOYAGES_JOURNAL === '1') {
+      const L = JSON.parse(fs.readFileSync(path.join(BRIQ, '..', 'manoir', 'lieux.json'), 'utf8')), vues = {};
+      for (const nom of emportees) vues[nom] = JSON.parse(fs.readFileSync(path.join(OUT, 'modules', 'manoir', 'scenes', nom, 'lieux.json'), 'utf8')).vues.map((v) => v.id);
+      lieuxEssais = `window.VOYAGES_LIEUX=${JSON.stringify({ lieux: L.lieux.map((l) => ({ id: l.id, nom: l.nom, niveau: l.niveau })), vues })};`;
     }
     fs.writeFileSync(accueil, h.replace(balise, `<script>window.DM_SCENES=${JSON.stringify(emportees)}</script>` + balise));
     console.log(`· domaine : ${emportees.length ? 'scènes finies ' + emportees.join(', ') + ' (' + octets(poids) + ')' : 'aucune scène finie (volumes simples partout)'}`);
@@ -327,7 +334,7 @@ if (process.env.VOYAGES_JOURNAL === '1') {
     const f = path.join(OUT, rel), h = fs.readFileSync(f, 'utf8'), m = /<head[^>]*>/i.exec(h) || /<html[^>]*>/i.exec(h) || /<!doctype[^>]*>/i.exec(h);
     const i = m ? m.index + m[0].length : 0;
     const profil = src.replace(/journal\.js$/, 'essai-profil.js');
-    fs.writeFileSync(f, h.slice(0, i) + `<script src="${profil}"></script><script src="${src}" data-module="${module}" data-version="${version}"></script>` + h.slice(i));
+    fs.writeFileSync(f, h.slice(0, i) + (module === 'boutique' && lieuxEssais ? `<script>${lieuxEssais}</script>` : '') + `<script src="${profil}"></script><script src="${src}" data-module="${module}" data-version="${version}"></script>` + h.slice(i));
   };
   poser('index.html', 'modules/journal/journal.js', 'boutique');
   for (const m of vivants) poser(path.join('modules', m, 'index.html'), path.relative(path.join('modules', m), path.join('modules', 'journal', 'journal.js')).split(path.sep).join('/'), m);

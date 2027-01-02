@@ -69,10 +69,6 @@
   theme('Durée et chaleur', 'robot (laisse tourner)', Array.from({ length: 10 }, (_, k) => bloc('fracas', [], { mesures: k ? {} : { ouvrir: ['duree:fracas-dix-fois'] }, repos: 3 }))
     .concat(chaud.slice(1).map((m, i) => bloc(m, [], { repos: 10, mesures: i ? {} : { ouvrir: ['duree:huit-lourds'] } })), F.mycelium ? [bloc('mycelium', [], { repos: 180, mesures: { ouvrir: ['duree:reverie'] } })] : []));
 
-  /* le manoir : un emplacement. Les lieux seront lus dans manoir/lieux.json et DM à la construction (NOTES.md, « À brancher à la construction ») */
-  const manoir = g.VOYAGES_LIEUX;
-  if (manoir && g.DM && g.DM.aller) theme('Le manoir et l’île', 'toi', [bloc('application', manoir.lieux.map((l) => dire('lieu:' + l.id, 'Va voir « ' + l.nom + ' ».', 'manoir:' + l.id)))]);
-
   /* ce que les parcours n'ont pas pris : d'abord ce que seul l'œil ou l'oreille juge, puis les gestes propres, en plus */
   const pris = new Set(); for (const p of P) for (const b of p.modules) for (const s of b.scenes) if (s.fiche) pris.add((b.m === 'boutique' ? 'application' : b.m) + '/' + s.cle);
   const blocs = (pq, humain, mesure) => pq.map((b) => bloc(b.m, b.l.map((x) => fiche(x, humain, mesure + ':' + x.id))));
@@ -84,6 +80,37 @@
   suite('plus', 'Gestes en plus', paquets(plus, () => 35), true, 'geste');
   /* l'exhaustif : chaque expérience exactement une fois */
   suite('atelier', 'Preuves', paquets(toutes.filter((x) => !manoirX(x)), () => 12), false, 'preuve');
+
+  /* ---------- le manoir et l'île : deux parcours, dès que l'assembleur a posé les lieux et les vues des pièces finies (VOYAGES_LIEUX) */
+  const MAN = g.VOYAGES_LIEUX;
+  if (MAN && MAN.vues) {
+    const PIECES = ['hall', 'salon', 'bibliotheque', 'verriere', 'cathedrale'].filter((p) => MAN.vues[p]);
+    const NOMS = { hall: 'le hall', salon: 'le salon', bibliotheque: 'la bibliothèque', verriere: 'la verrière', cathedrale: 'la cathédrale' };
+    const m = (quoi, adresse, est, plus) => Object.assign({ op: 'manoir', quoi, adresse, nom: quoi + ' ' + adresse, cle: quoi + ':' + adresse, est, mesures: ['manoir:' + quoi + ':' + adresse] }, plus);
+    const DEPART = { hall: 'hall/entree', salon: 'salon/tapis', bibliotheque: 'bibliotheque/entree', verriere: 'verriere/seuil', cathedrale: 'cathedrale/seuil' };
+    const passages = [['hall', 'salon'], ['salon', 'hall'], ['hall', 'bibliotheque'], ['bibliotheque', 'verriere'], ['verriere', 'cathedrale'], ['cathedrale', 'salon']]
+      .filter(([a, b]) => MAN.vues[a] && MAN.vues[b]).map(([a, b]) => m('passage', DEPART[b], 8, { de: DEPART[a], nom: ('de ' + NOMS[a] + ' à ' + NOMS[b]).replace(/\bde le\b/, 'du').replace(/à le\b/, 'au'), mesures: ['manoir:passage:' + a + '>' + b] }));
+    const reves = PIECES.flatMap((p) => (MAN.vues[p + '-reve'] || []).filter((v) => MAN.vues[p].includes(v)).map((v) => m('rêve', p + '/' + v, 9)));
+    const marche = [['salon/foyer', 'le feu'], ['cathedrale/rosace', 'la rosace'], ['verriere/usage-microscope', 'le microscope']].filter(([a]) => { const [p, v] = a.split('/'); return (MAN.vues[p] || []).includes(v); }).map(([a, nom]) => m('en marche', a, 11, { nom }));
+    const volumes = ['jetee', 'jardins', 'cuisine', 'observatoire'].map((l) => m('volumes', l, 7));
+    const vues = PIECES.flatMap((p) => MAN.vues[p].map((v) => m('vue', p + '/' + v, 5)));
+    const bloc2 = (scenes) => [{ m: 'boutique', titre: 'Le manoir', sansBilan: true, sansQuestions: true, scenes }];
+    /* les passages, les rêves et les expériences d'abord ; les vues une à une ensuite : si le temps manque, la séance reprend où elle s'est arrêtée */
+    P.unshift({ n: 101, groupe: 'manoir', titre: 'Le manoir : mesures', qui: 'robot (laisse tourner)', minutes: 10, modules: bloc2(passages.concat(reves, marche, volumes, vues)) });
+    const toi = (k, adresse, texte) => Object.assign(dire('manoir-' + k, texte, 'manoir-toi:' + k, null, 40), { ou: adresse });
+    P.splice(1, 0, { n: 102, groupe: 'manoir', titre: 'Le manoir : à toi', qui: 'toi', minutes: 10, modules: bloc2([
+      toi('reperes', 'hall/entree', 'Sans ouvrir le plan : va du hall au salon, puis à la bibliothèque. Tu trouves ton chemin ?'),
+      toi('reperes2', 'hall/entree', 'Toujours sans le plan : rejoins la verrière, puis la cathédrale. Tu trouves ?')]
+      .concat(reves.map((r) => Object.assign(toi('reve-' + r.adresse, r.adresse, 'Regarde cette vue, puis retourne-la en rêve. Le rêve est-il beau ?'), { choix: ['Bon', 'Moyen', 'Gênant', 'Je ne sais pas'] })), [
+        Object.assign(toi('sons', 'salon/foyer', 'Écoute le salon, puis la cathédrale. Les sons sont-ils justes ?'), { choix: ['Bon', 'Rien du tout', 'Gênant'] }),
+        toi('etiquettes', 'bibliotheque/entree', 'Les étiquettes se lisent-elles sans forcer ?'),
+        toi('rosace', 'cathedrale/rosace', 'Fais ton geste sur la rosace. Répond-elle comme tu l’attends ?'),
+        toi('feu', 'salon/foyer', 'Joue avec le feu. Est-il agréable et vivant ?'),
+        toi('microscope', 'verriere/usage-microscope', 'Sers-toi du microscope. Vois-tu bien ce qu’il montre ?'),
+        toi('arbre', 'jetee', 'Sur l’île, va à l’Arbre-Monde (le plan peut t’aider). Regarde ses trois logis. Les trouves-tu ?'),
+        toi('coupe', null, 'Dans un logis, garde le doigt appuyé longtemps. La coupe s’ouvre-t-elle bien ?'),
+      ])) });
+  }
 
   g.VOYAGES_PARCOURS = P;
   g.VOYAGES_ABSENTES = absentes;

@@ -31,7 +31,9 @@ Page autonome : `node construire.mjs <sortie.html> [--remarques]` (`--remarques`
 - **L'expérience** : `preparer()` (promesse, appelée en cachette dès que la pièce est là), `ouvrir()`, `pas(dt)`, `dessiner({ x, y, r, a })` en points de la toile, `fermer()`, `couleur()`. Tant qu'elle n'est pas prête, l'œil attend devant l'objet : jamais de noir. Dedans, le décor ne se recalcule plus (`couvert`).
 - Ses commandes sont à elle (molettes, plateau) : elles ne servent qu'entre `surEtat('dedans')` et la sortie.
 - Un moteur qui compile lui-même son gros nuanceur : `RACCORD.compiler(gl, vs, fs)` d'avance, puis `RACCORD.avecProgramme(gl, p, f)`.
-- Options ajoutées au manoir : `apres(C)`, `couvert()`, `calme`. Page : `node construire-micro.mjs <sortie> <dossier des vues> [--mesures f] [--remarques]`.
+- Options ajoutées au manoir : `apres(C)`, `couvert()`, `calme`, `tete(vue)` (la part du mouvement de tête ; 0 aux postes, de si près il découvre des bords). Son d'un poste : `RACCORD.son()` (`rc-son.js`).
+- `microscope-vue.json` : les mesures de la vue (lentille, œilleton, lame sur la platine, coupe, faces des deux molettes ; points Blender en « monde », fractions du panorama en « image »). Les molettes peintes tournent en relisant leur propre face dans le panorama.
+- Page : `node construire-micro.mjs <sortie.html> [--mesures mesures.json] [--remarques]` (la verrière entière, `../manoir/scenes/verriere`).
 
 ## Attendre sans vide
 `.dessiner(C, v, null, { braise, t })` : une braise qui respire, sans le moteur. Les nuanceurs du moteur se compilent un par un (`FEU.preparer(toile)`) avant sa création.

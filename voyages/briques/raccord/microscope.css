@@ -21,3 +21,6 @@
 .mi-envol canvas { width: 100%; height: 100%; }
 @media (max-height: 480px) { .mi-roue { width: 108px; height: 108px; margin-top: -54px; } .mi-lame { width: 30px; height: 44px; } .mi-plateau.champ { padding: 4px 7px; } }
 @media (orientation: portrait) { .mi-roue { top: auto; bottom: 118px; margin-top: 0; } .mi-roue.gauche { left: 24px; } .mi-roue.droite { right: 24px; } }
+.mi-son { position: absolute; right: max(12px, env(safe-area-inset-right)); bottom: max(12px, env(safe-area-inset-bottom)); z-index: 7; width: 44px; height: 44px; border-radius: 50%; border: 1px solid rgba(244, 222, 170, .3); background: rgba(40, 26, 10, .6); color: #f4e6c4; display: grid; place-items: center; cursor: pointer; }
+.mi-son svg { width: 22px; height: 22px; }
+.mi-son:not([aria-pressed="true"]) .ondes { display: none; }

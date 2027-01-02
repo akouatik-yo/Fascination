@@ -1,6 +1,6 @@
 /* Voyages — briques/raccord (c) : « on traverse » (CONTRAT.md). Un objet d'une vue donne sur une autre image : l'oculaire, une carte, la longue-vue, l'écran d'une borne.
    Le geste : on touche l'objet, l'œil s'approche, un disque sombre part de l'objet et l'image de l'expérience y grandit ; au retour il se referme sur l'objet.
-   RACCORD.travers({ hote, vue, objet: { contour: [[u, v]…], lumiere: { centre, rayons, angle } }, champ: [de la vue, au plus près],
+   RACCORD.travers({ hote, vue, objet: { contour: [[u, v]…] (ce qu'on touche), lumiere: [[u, v]…] (le bord de la lentille) }, champ: [de la vue, au plus près],
        experience: { preparer() → promesse, ouvrir(), fermer(), pas(dt), dessiner({ x, y, r }), couleur() → [r, v, b] | null }, surEtat(etat) })
      → { avant(dt), apres(C), couvert(), toucher(x, y) → true, entrer(), sortir(), etat, t }
    L'hôte passe avant, apres, couvert à MANOIR.ouvrir. Tout se compile et se charge en cachette dès que la vue est affichée. */
@@ -30,14 +30,17 @@ vec3 x=(uCouleur*(coeur*1.05+halo)+vec3(1.,.97,.9)*eclat*.8)*uF*souffle;o=vec4(x
       const x = (Math.min(...xs) + Math.max(...xs)) / 2, y = (Math.min(...ys) + Math.max(...ys)) / 2, l = Math.max(...xs) - Math.min(...xs), h = Math.max(...ys) - Math.min(...ys);
       return { x, y, l, h, vu: P.every((p) => p[2] > 0) };
     };
+    /* l'ellipse de la lentille à l'écran : centre et axes du contour projeté */
     const lentille = () => {
-      const E = e(), L = d.objet.lumiere, [x, y] = ecran(...L.centre), a = L.angle * MR.RAD;
-      const bout = (du, dv) => { const p = ecran(L.centre[0] + du, L.centre[1] + dv); return Math.hypot(p[0] - x, p[1] - y); };
-      return { x, y, rx: bout(L.rayons[0], 0), ry: bout(0, L.rayons[1]), a: -a, k: E.k };
+      const P = d.objet.lumiere.map(([u, w]) => ecran(u, w)), n = P.length; let x = 0, y = 0, a = 0, b = 0, c = 0; for (const p of P) { x += p[0] / n; y += p[1] / n; }
+      for (const p of P) { const dx = p[0] - x, dy = y - p[1]; a += dx * dx / n; b += dy * dy / n; c += dx * dy / n; }
+      const m = (a + b) / 2, q = Math.hypot((a - b) / 2, c);
+      return { x, y, rx: Math.sqrt(2 * (m + q)), ry: Math.sqrt(2 * Math.max(0, m - q)), a: 0.5 * Math.atan2(2 * c, a - b) };
     };
+    const milieu = () => d.objet.lumiere.reduce((s, [u, w]) => [s[0] + u / d.objet.lumiere.length, s[1] + w / d.objet.lumiere.length], [0, 0]);
     const ici = () => { const E = e(); return E && E.vue && E.vue.id === d.vue && !E.trans; };
     /* où viser : l'azimut et la hauteur de la lentille, comptés depuis le regard de la vue */
-    const visee = () => { const v = e().vue, q = direction(v, ...d.objet.lumiere.centre), az = Math.atan2(q[0], -q[2]) - v.az, el = Math.asin(q[1]) - v.el; return [Math.atan2(Math.sin(az), Math.cos(az)) / MR.RAD, el / MR.RAD]; };
+    const visee = () => { const v = e().vue, q = direction(v, ...milieu()), az = Math.atan2(q[0], -q[2]) - v.az, el = Math.asin(q[1]) - v.el; return [Math.atan2(Math.sin(az), Math.cos(az)) / MR.RAD, el / MR.RAD]; };
     const camera = (k) => {
       if (!depart) return;
       const [az, el] = visee(), R = MANOIR.reglages;
@@ -63,9 +66,10 @@ vec3 x=(uCouleur*(coeur*1.05+halo)+vec3(1.,.97,.9)*eclat*.8)*uF*souffle;o=vec4(x
       avant(dt) {
         const E = e(); if (!E || !E.C) return; C = E.C; dt_ = dt; temps += dt;
         if (ici() || etat !== 'dehors') vie.suivre(true); else vie.suivre(false);
+        if (etat === 'approche' && vie.etat === 'ratee') sortir();
         if (etat === 'approche') {
           /* tant que l'image n'est pas prête, l'œil attend devant la lentille : la pièce reste là, jamais de noir */
-          const vise = t + dt / 1.5; t = mis ? Math.min(1, vise) : Math.min(0.42, vise);
+          const vise = t + dt / 1.5; t = mis ? Math.min(1, vise) : Math.min(0.33, vise);
           camera(doux(0, 0.72, t));
           if (t >= 0.5 && !pris) { pris = true; X.ouvrir(); }
           if (t >= 1) { etat = 'dedans'; dire(); }
@@ -84,7 +88,7 @@ vec3 x=(uCouleur*(coeur*1.05+halo)+vec3(1.,.97,.9)*eclat*.8)*uF*souffle;o=vec4(x
         if (etat !== 'dedans') {
           const coul = X.couleur() || [1, 0.83, 0.55], L = lentille();
           gl.blendFunc(gl.ONE, gl.ONE);
-          pL.utiliser().f('uC', L.x * k, E.H - L.y * k).f('uR', Math.max(2.5, L.rx * 0.75) * k, Math.max(2, L.ry * 0.8) * k).f('uAngle', L.a).f('uF', 1 - doux(0.35, 0.6, t)).f('uT', temps).v('uCouleur', coul); MR.plein();
+          pL.utiliser().f('uC', L.x * k, E.H - L.y * k).f('uR', Math.max(2.5, L.rx * 0.5) * k, Math.max(2, L.ry * 0.5) * k).f('uAngle', L.a).f('uF', 1 - doux(0.35, 0.6, t)).f('uT', temps).v('uCouleur', coul); MR.plein();
         }
         if (etat !== 'dehors') {
           const L = lentille(), grand = Math.hypot(w, h), R = RACCORD.champ(w, h);

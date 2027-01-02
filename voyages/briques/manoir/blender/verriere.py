@@ -274,18 +274,32 @@ class Verriere(Hall):
         for x, y, z, c, r in ((-5.95, -7.75, 4.55, 1.95, .30), (-5.15, -6.35, 4.55, 1.9, .30), (-4.1, -9.35, 3.9, 1.55, .24), (-3.4, -3.5, 4.6, 1.5, .26), (.55, -8.2, 5.5, 3.3, .28), (2.55, -8.2, 5.5, 3.25, .28)): L('suspension', (x, y, z), 0, chaine=c, r=r)
         for y, d in ((-2.80, 1), (-4.20, -1)): L('reverbere', (-10.9, y, 1.62), 0, h=.42); s.f.poutre('fer', A(-10.9, y + d * .24, 1.60), A(-10.9, y - d * .03, 1.60), .04, .04)
         if s.reve:
-            s.pluie()
+            s.pluie(); s.labo_reve()
             for i, (x, y, h, a) in enumerate(((.9, 9.3, 4.6, 200), (2.9, 9.4, 3.2, 170), (7.5, 8.6, 5.4, 215), (10.6, 6.9, 3.6, 235), (11.9, -5.4, 4.8, 300), (9.4, -7.9, 3.4, 330), (6.1, -8.9, 5.2, 340), (2.6, -9.9, 3.0, 20), (-1.2, -9.7, 4.0, 40), (-1.3, 5.4, 3.4, 95), (-1.3, 1.7, 2.6, 80), (13.2, -2.9, 2.9, 285), (5.3, 3.0, 2.3, 190), (4.6, -6.9, 3.8, 350))): L('fleur_cadran', (x, y, .05), a, graine=1 + i % 7, h=h, r=.26 + .05 * (i % 4))
             L('rideau_d_aurore', None, pts=[(1.2, 3.4, 9.5), (4.5, 6.4, 7.6), (8.6, 5.0, 5.6), (10.6, .6, 4.2), (8.4, -4.2, 4.0), (3.8, -5.6, 5.2), (-.6, -2.2, 6.6)], h=3.0); L('rideau_d_aurore', None, pts=[(13.5, 7.5, 15.), (9.5, 3.5, 12.5), (4.5, 1.2, 11.5), (1.5, -3.2, 12.8), (5.5, -6.8, 15.5)], h=3.6)
             for i, (nom, q, az, g, k) in enumerate(s.libres):      # les fleurs du bassin sont montées respirer
                 if nom in ('nenuphar', 'lotus'): s.libres[i] = (nom, q + A(0, 0, .5 + 1.9 * ((i * .37) % 1)), az, g, k)
     def pluie(s):
-        """En rêve : il pleut vers le haut. Gouttes étirées, tête en haut, et des couronnes là où elles touchent la voûte."""
-        rg = np.random.default_rng(3); f = s.f
-        for i in range(1500):
-            x, y = rg.uniform(-1.8, 14), rg.uniform(-10, 10)
-            if x > XC and np.hypot(x - XC, y) > 10: continue
-            z = rg.uniform(.2, 14); l = .05 + .016 * z; f.tourne('filet_eau', A(x, y, z), A((.0005, -l * 1.6), (.0035, -l * .5), (.007, 0), (.0055, .008), (.001, .012)) * (1 + .5 * rg.random()), 7)
+        """En rêve : il pleut vers le haut. L'eau du bassin s'étire en doigts, les gouttes montent, tête en haut, de plus en plus longues ; là où la voûte était, chacune fait une couronne, comme si le ciel était la surface."""
+        if s.lod: return
+        rg = np.random.default_rng(3); f = s.f; n = 0
+        while n < 4200:
+            x, y = rg.uniform(-1.8, 14.2), rg.uniform(-10.2, 10.2); r_ = np.hypot(x - XC, y) if x > XC else abs(y)
+            if r_ > 10.1 or (x < -.4 and y < -2): continue
+            z = rg.uniform(.1, haut(math.acos(min(1., (r_ + CA) / RC))) - .2); l = (.085 + .022 * z) * rg.uniform(.7, 1.3); f.tourne('filet_pluie', A(x, y, z), A((.0004, -l * 1.9), (.0035, -l * .8), (.0075, 0), (.0062, .009), (.0005, .014)) * rg.uniform(.8, 1.25), 6); n += 1
+        for i in range(90):       # les doigts d'eau du bassin, et la goutte qui s'en détache
+            a, e = rg.uniform(0, TAU), -rg.uniform(.25, 2.3); p = A(*rive(np.array([a]), e)[0], -.10); h = rg.uniform(.07, .34); f.tourne('filet_eau', p, A((.085, 0), (.040, .018), (.014, h * .45), (.008, h * .8), (.011, h * .93), (.0005, h)), 10); f.tourne('filet_pluie', p + A(0, 0, h + .05), A((.0004, -.03), (.011, .012), (.009, .028), (.0005, .034)), 9)
+        for i in range(260):
+            k, t = rg.uniform(0, NB - 1), math.acos(rg.uniform(.30, 1.)) * .98 + .04; c = coque(k, t); u, v = coque(min(k + .02, NB - 1), t) - coque(max(k - .02, 0), t), coque(k, t + .01) - coque(k, t - .01); u, v = HL.unit(u), HL.unit(v); m = np.cross(u, v); m = m if m @ (A(XC, 0, 4) - c) > 0 else -m; c = c + m * .22; q = np.linspace(0, TAU, 29); g = rg.uniform(.13, .30)
+            for rr, ep in ((g, .010), (g * 1.75, .0055), (g * 2.7, .003))[:1 + i % 3]: f.tube('filet_couronne', c + np.outer(rr * np.cos(q), u) + np.outer(rr * np.sin(q), v), ep, 5)
+            for a in np.arange(9) * TAU / 9 + i: e = u * math.cos(a) + v * math.sin(a); l = g * rg.uniform(.5, 1.); f.tube('filet_couronne', np.array([c + e * g, c + e * g * 1.18 + m * l * .55, c + e * g * 1.42 + m * l]), .010, 5, ech=(1.2, .7, .25)); f.boule('filet_couronne', c + e * g * 1.5 + m * (l + .035), .013, 6)
+    def labo_reve(s):
+        """Le laboratoire rêve : la baleine-squelette nage sous la charpente, les verres flottent et versent vers le haut un fleuve de couleurs qui part vers la serre, les croquis de l'ardoise sont sortis en lumière."""
+        L = lambda nom, **k: s.libres.append((nom, np.array(None), 0, 1., k))
+        L('baleine_qui_nage', chemin=[(-2.5, -2.3, 2.75), (-3.0, -3.5, 3.10), (-3.6, -4.7, 3.30), (-4.2, -5.8, 3.10), (-4.75, -6.9, 2.85)], long=5.2)
+        L('verres_en_l_air', fleuve=[(-6.1, -7.5, 1.95), (-5.7, -6.5, 2.20), (-5.0, -5.5, 2.45), (-4.3, -4.6, 2.35), (-3.3, -4.05, 2.45), (-1.9, -4.05, 3.05), (.2, -3.5, 4.1), (2.6, -2.3, 5.4), (4.8, -.6, 7.2), (5.6, 2.2, 9.6)],
+          verres=[(-6.35, -7.95, 1.95, 200, 48, .14, 'ballon', 'violet'), (-5.25, -7.35, 1.85, 120, 55, .15, 'erlen', 'rose'), (-6.25, -6.55, 1.80, 290, 42, .12, 'tube', 'ambre'), (-4.45, -6.25, 1.95, 80, 50, .15, 'ballon', 'cyan'), (-5.45, -5.05, 1.80, 310, 52, .13, 'erlen', 'vert'), (-3.75, -5.25, 1.75, 100, 46, .12, 'tube', 'bleu'), (-4.55, -3.85, 1.80, 330, 55, .14, 'ballon', 'or_'), (-2.9, -4.65, 1.90, 120, 50, .13, 'erlen', 'rouge'), (-2.45, -3.05, 1.70, 20, 44, .12, 'ballon', 'violet')])
+        L('croquis_de_lumiere', L=[((-8.0, -7.5, 2.15), .55, 'fiole', 90, 'or'), ((-7.5, -8.35, 2.75), .60, 'molecule', 92, 'bleue'), ((-6.7, -8.75, 2.10), .85, 'atome', 82, 'or'), ((-5.9, -9.0, 3.15), .95, 'fiole', 78, 'rose'), ((-7.3, -6.2, 2.80), .70, 'courbe', 100, 'bleue'), ((-4.9, -8.75, 2.45), .80, 'molecule', 75, 'or'), ((-2.2, -2.5, 1.95), .75, 'atome', 268, 'bleue'), ((-3.4, -4.15, 1.45), .50, 'fiole', 272, 'or'), ((-1.6, -4.3, 2.05), .70, 'molecule', 272, 'rose')])
 def HL_grille(m, k): i, j = np.meshgrid(np.arange(m - 1), np.arange(k - 1), indexing='ij'); return np.stack([i * k + j, (i + 1) * k + j, (i + 1) * k + j + 1, i * k + j + 1], -1).reshape(-1, 4)
 
 # ------------------------------------------------------------ montage
@@ -343,12 +357,12 @@ LOURDS = ('vitrage',)
 def garder_labo(p):
     """Du laboratoire d'origine, ce qui part : la cuisine, le couloir, la porte vers la cuisine, et quelques objets qui barreraient la travée de la porte."""
     return p['lot'] != 'cuisine' and not (p['lot'] == 'ilot' and p['modele'] not in ('faience-ilot', 'tiroirs-ilot', 'barre-torchon')) and p['modele'] not in ('porte-battant', 'patere-blouse', 'seau', 'balai', 'corde-panier', 'affiche-roulee', 'marchepied', 'fauteuil', 'lierre', 'fougere-pendue', 'fougere-pot') and not (p['modele'] in ('coffre-ouvert', 'feuilles-eparses') and p['lot'] == 'sol') and not (p['lot'] == 'droite' and 235 < p['M'][3] < 262 and p['M'][7] == 90)
-def deplacer_labo(p):
+def deplacer_labo(p, reve=False):
     from mathutils import Matrix
     AJ = 200.
     M = p['M']; x, z = M[3], M[11]; m = p['modele']; T = lambda a, b=0, c=0: Matrix.Translation((a, b, c))
     if m == 'bibliotheque-pivot' or (p['lot'] == 'droite' and -119 < z < -7 and x > 262 and m != 'extincteur'):      # l'étagère a pivoté : entrouverte sur le repaire (charnière en z = -8)
-        a = math.radians(46); H = T(300 + 200, 0, -8); return H @ Matrix.Rotation(a, 4, 'Y') @ T(-300, 0, 8)
+        a = math.radians(78 if reve else 46); H = T(300 + 200, 0, -8); return H @ Matrix.Rotation(a, 4, 'Y') @ T(-300, 0, 8)
     if m == 'squelette-baleine': return T(95, -8, -10)
     if m == 'planetaire': return T(70, 0, 20)
     if m in ('marchepied', 'rouleau-cable', 'cables', 'coffre-ouvert') and p['lot'] == 'sol': return T(-22 if x > 160 else 0)
@@ -376,7 +390,7 @@ def poser(h):
         if p is not None and p.ndim: r.location = tuple(p); r.rotation_mode = 'XYZ'; r.rotation_euler = (0, 0, -math.radians(az)); r.scale = (grand,) * 3
     d = os.environ.get('VERRIERE_LABO', '')
     if d:
-        R, R2, L = VO.labo(d, garder_labo, deplacer_labo, chanfrein=not h.lod); R['bibelot'] = 'labo'; R2['bibelot'] = 'manip'; V = VO.verres_du_labo([v for v in L if not (v['lot'] == 'ilot')]); V['bibelot'] = 'verres-labo'
+        R, R2, L = VO.labo(d, (lambda p: garder_labo(p) and p['modele'] != 'squelette-baleine') if h.reve else garder_labo, lambda p: deplacer_labo(p, h.reve), chanfrein=not h.lod); R['bibelot'] = 'labo'; R2['bibelot'] = 'manip'; V = VO.verres_du_labo([v for v in L if not (v['lot'] == 'ilot')]); V['bibelot'] = 'verres-labo'
         r = [o for o in R.children if o.get('modele') == 'rambarde'][0]; bpy.context.view_layer.update()
         for i in (5, 6): q = r.copy(); bpy.context.scene.collection.objects.link(q); q.parent = R; q.matrix_basis = VO.Matrix.Translation((0, VO.ECH * 100 * i, 0)) @ r.matrix_basis
         for o in R.children:
@@ -418,6 +432,10 @@ def lumieres(h, reg=None):
         if f['type'] == 'repaire': L('lampe_repaire', 'AREA', f['p'], r['repaire'] * .6, (.62, .95, .30), 'lampe', f['n'] + A(0, 0, -.2), shape='DISK', size=.8); L('lampe_repaire2', 'POINT', f['p'] + A(.2, .3, .5), r['repaire'] * .6, (1., .55, .2), 'lampe', shadow_soft_size=.15)
     L('bougies_hotte', 'POINT', (-7.6, -2.2, 2.2), 22., (1., .56, .22), 'bougies', shadow_soft_size=.2); L('bougies_passage', 'POINT', (-10.3, -3.5, 2.2), 30., (1., .54, .20), 'bougies', shadow_soft_size=.2)
     L('sable_eau', 'AREA', (7.2, -3.6, -.9), r['eau'], (.08, .80, .78), 'sable', (0, 0, 1), shape='DISK', size=4.4)
+    if h.reve:      # l'étagère est grande ouverte : la lueur du repaire coule sur le parquet
+        for f in h.feux:
+            if f['type'] == 'repaire': L('lampe_repaire_r', 'AREA', f['p'] + f['n'] * .5 + A(0, 0, .5), 190., (.95, .86, .22), 'lampe', f['n'] + A(.25, 0, -.45), shape='RECTANGLE', size=1.1, size_y=1.6); L('lampe_repaire_r2', 'POINT', f['p'] + f['n'] * 1.0 + A(0, 0, .6), 26., (.62, 1., .30), 'lampe', shadow_soft_size=.25)
+        L('nuit_baleine', 'AREA', (-3.9, -5.0, 3.9), 34., (.25, .70, 1.), 'nuit', (0, 0, -1), shape='DISK', size=1.8)
     E = VO.vers_monde(99, 110, -224); L('lampe_etuve', 'AREA', E + A(.30, 0, .1), r['etuve'], (1., .56, .18), 'lampe', (1, 0, -.1), shape='RECTANGLE', size=1.1, size_y=1.5); L('lampe_etuve_d', 'POINT', E + A(.05, 0, .25), r['etuve'] * .35, (1., .60, .22), 'lampe', shadow_soft_size=.2); L('lampe_ecran', 'POINT', VO.vers_monde(-196, 128, -170), r['ecran'], (.15, 1., .30), 'lampe', shadow_soft_size=.1)
     L('bougies_labo', 'POINT', (-5.4, -6.8, 4.3), r['labo'], (1., .56, .22), 'bougies', shadow_soft_size=.5); L('bougies_labo2', 'POINT', (-3.6, -3.3, 2.1), r['labo'] * .35, (1., .54, .20), 'bougies', shadow_soft_size=.3)
     L('bougies_horloge', 'AREA', (1.3, 2.6, 7.2), r['horloge'], (1., .62, .28), 'bougies', (-2.6, 1.3, 1.9), shape='DISK', size=.6); L('bougies_pignon', 'AREA', (.6, .6, 3.6), r['horloge'] * .8, (1., .55, .2), 'bougies', (-1.9, .6, 2.6), shape='DISK', size=.5)
@@ -527,7 +545,7 @@ def geometrie(D, total, dit, reve=False, sans=(), fichier='decor.glb'):
             if ratio < .99: etau.data = me; mod.ratio = ratio; banc.view_layers[0].update(); me = etau.evaluated_get(banc.view_layers[0].depsgraph).data
             n = tri(me); v = np.empty(len(me.vertices) * 3, 'f4'); me.vertices.foreach_get('co', v); t = np.empty(n * 3, 'i4'); me.loop_triangles.foreach_get('vertices', t); fait[cle] = (v.reshape(-1, 3), t.reshape(-1, 3))
         v, t = fait[cle]; M = np.array(o.matrix_world); VV.append(v @ M[:3, :3].T + M[:3, 3]); TT.append(t + n0[0]); n0[0] += len(v)
-    hors = ('fumee', 'vitrage', 'filet_eau', 'dome_oeil', 'eau_teinte'); dehors = ('vitre', 'gouttes', 'fumees')
+    hors = ('fumee', 'vitrage', 'filet_eau', 'filet_pluie', 'filet_couronne', 'dome_oeil', 'eau_teinte'); dehors = ('vitre', 'gouttes', 'fumees')
     arch = [o for o in h.obs if o['mat'] not in hors]; obj = [o for o in s.objects if o.type == 'MESH' and o not in h.obs and not o.hide_render and o.get('mat') not in hors and not o.name.startswith(dehors) and o.get('vivant') not in sans]; V = [np.array(v['pos']) for v in VUES.values()]; taille = {}
     for o in obj: c = np.array([o.matrix_world @ Vector(b) for b in o.bound_box]); m = c.mean(0); taille[o] = np.linalg.norm(np.ptp(c, axis=0)) / max(.35, min(np.linalg.norm(m - v) for v in V))
     gros = [o for o in obj if taille[o] > .008]; na = sum(tri(o.data) for o in arch); reste = max(2e5, total - na); k = 2e4; nb = np.array([tri(o.data) for o in gros]); ta = np.array([taille[o] for o in gros]); dit('architecture', na, 'objets', len(gros), 'sur', len(obj), 'triangles', nb.sum())

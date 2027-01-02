@@ -581,7 +581,7 @@ def blob_sous_cloche(reve=False):
     # avalés : cuillère, dé, bouton, clé
     f.balaye('acier', courbe([(.02, .03, .10), (.05, .06, .22), (.08, .10, .36)], 14), *rect(.014, .005, .002), haut=(1, 0, 0), ch=0, ech=[2.6, 2.9, 2.2, 1.2, .8, .8, .8, .8, .8, .8, .9, 1.1, 1.3, 1.2]); f.poutre('ivoire', A(-.06, -.05, .14), A(-.045, -.035, .165), .030, .030, (0, 1, .3), .005); f.tourne('bleu_email', A(.07, -.07, .20), A((.001, 0), (.022, 0), (.024, .006), (.018, .008), (.001, .005)), 18, A(.3, -1, .3)); f.tourne('laiton_f', A(-.02, -.09, .25), A((.010, 0), (.018, .004), (.010, .008)), 16, A(0, -1, .2))
     if not reve: c = Forge(0, 2); cloche_verre(c, (0, 0, 0), .315, .50); r = fini(c, 'cloche', R); r.location = (.012, .020, .075); r.rotation_euler = (math.radians(-7.5), math.radians(5.5), 0)
-    else: c = Forge(0, 2); cloche_verre(c, (0, 0, 0), .315, .50); r = fini(c, 'cloche', R); r.location = (.62, .30, .30); r.rotation_euler = (1.5, .3, .4)
+    else: c = Forge(0, 2); cloche_verre(c, (0, 0, 0), .315, .50); r = fini(c, 'cloche', R); r.location = (-1.90, -.58, 2.14); r.rotation_euler = (.30, -.24, .4)      # envolée : au-dessus et à gauche de la vue, le bouton en l'air
     f.tourne('porcelaine', A(-.37, -.66, .0), A((.001, .006), (.07, .004), (.12, .018), (.125, .020), (.075, .010), (.001, .012)), 36); pignon(f, 'biscuit', A(-.37, -.665, .022), .060, 22, (.05, 0, 1), .16); [f.boule('cuir', A(-.37 + .03 * math.cos(a), -.665 + .03 * math.sin(a), .030), .007, 8) for a in np.arange(5) * TAU / 5]
     f.boule('biscuit', A(-.24, -.66, .006), .007, 6); f.boule('biscuit', A(-.27, -.72, .005), .005, 6); fini(f, 'plateau', R); lampe(R, (0, 0, .17), 3.2, (1., .10, .30), 'lampe', .07); return R
 def ferrofluide(reve=False):
@@ -812,6 +812,52 @@ def _m_lentille(nom):
     n = N(nom); n.p(Base_Color=(.012, .030, .045), Roughness=.02, Coat_Weight=1., Coat_Roughness=.01, Transmission_Weight=.75, IOR=1.3, Specular_Tint=(.55, .75, 1., 1.)); return n.m
 LUIT.update({k: 'lampe' for k in ('pupille_claire', 'coupe_or', 'coupe_rose', 'coupe_verte', 'jour_dessous')})
 FAB.update(lentille=_m_lentille, fond_oculaire=m_simple((.010, .012, .016), .3), pupille_claire=m_lueur((1., .86, .58), 9.), verre_lame=FAB['verre_fin'], lame_depolie=m_simple((.72, .74, .72), .7), coupe_or=m_lueur((1., .62, .14), 3.2), coupe_rose=m_lueur((.95, .07, .24), 2.8), coupe_verte=m_lueur((.07, .60, .28), 2.4), jour_dessous=m_lueur((1., .90, .72), 1.5))
+# --- le labo rêve : la baleine nage, les verres versent vers le haut, les croquis ont quitté l'ardoise
+for _k, _c in LIQ.items(): FAB['liq_r_' + _k] = m_liquide(_c, 1.3)
+FAB.update(os_reve=lambda nom: MA.simple(nom, (.62, .80, .86), .45, Emission_Color=(.22, .70, 1.), Emission_Strength=.55), ame_reve=m_lueur((.16, .72, 1.), 3.), craie_or=m_lueur((1., .80, .42), 5.), craie_bleue=m_lueur((.40, .85, 1.), 5.), craie_rose=m_lueur((1., .42, .62), 5.), filet_pluie=m_lueur((.34, .74, 1.), 1.5), filet_couronne=m_lueur((.55, .92, 1.), 2.4))
+LUIT.update(os_reve='lampe', ame_reve='lampe', craie_or='lampe', craie_bleue='lampe', craie_rose='lampe')
+def baleine_qui_nage(chemin, long=5.2):
+    """Le squelette du labo, décroché de ses fils : il ondule le long du chemin (de la queue à la tête), une ligne de lumière dans les vertèbres, une queue de lumière au bout."""
+    J = json.load(open(os.path.join(os.environ['VERRIERE_LABO'], 'labo.json'))); m = next(x for x in J['modeles'] if x['cle'].startswith('squelette-baleine')); b = open(os.path.join(os.environ['VERRIERE_LABO'], 'labo.bin'), 'rb').read()
+    V = np.frombuffer(b, 'f4', m['n'] * 3, m['p']).reshape(-1, 3).astype(float); I = np.frombuffer(b, 'u4', m['t'] * 3, m['i']).reshape(-1, 3).astype(int); I = I[V[I][:, :, 1].max(1) < 62]
+    P = courbe(chemin, 200); d = np.r_[0, np.cumsum(np.linalg.norm(np.diff(P, axis=0), axis=1))]; L = d[-1]; e = long / 220.; T = unit(np.gradient(P, axis=0))
+    def pose(x, y, z):
+        u0 = (104. - np.asarray(x, float)) * e; u = np.clip(u0, 0, L); j = lambda Q: np.stack([np.interp(u, d, Q[:, k]) for k in range(3)], -1); t = unit(j(T)); c = unit(np.cross(t, (0, 0, 1))); h = np.cross(c, t); o = .17 * np.sin(u / L * 7.5 + .6) * (1 - .55 * u / L); return j(P) + t * (u0 - u)[..., None] + h * ((np.asarray(y, float) - 24) * e + o)[..., None] + c * (np.asarray(z, float) * e)[..., None]
+    f = Forge(0, 4); u, inv = np.unique(np.round(V, 2), axis=0, return_inverse=True); f.ajoute('os_reve', pose(u[:, 0], u[:, 1], u[:, 2]), None, inv.ravel()[I])
+    x = np.linspace(-66, 100, 60); y = np.interp(x, (-66, -20, 40, 100), (25, 29, 34, 30)); f.tube('ame_reve', pose(x, y, 0 * x), .016, 8, ech=np.linspace(1.5, .5, 60))
+    for g in (-1, 1):       # la nageoire de la queue : des filets de lumière
+        for k in range(6): t = np.linspace(0, 1, 16); f.tube('ame_reve', pose(99 + (10 + 2.2 * k) * t ** 1.6, 30 + 0 * t, g * (34 - 4.5 * k) * np.sin(t * PI / 2)), .011, 6, ech=np.linspace(1.2, .25, 16))
+    rg = np.random.default_rng(6)
+    for i in range(90): a = pose(np.array([rg.uniform(-60, 104)]), np.array([rg.uniform(-14, 60)]), np.array([rg.uniform(-40, 40)]))[0]; f.boule('ame_reve', a, rg.uniform(.006, .017), 6)
+    return fini(f, 'baleine-reve')
+def verres_en_l_air(fleuve, verres, graine=7):
+    """Les verres flottent et versent vers le haut ; les couleurs se rejoignent en un fleuve torsadé. fleuve : points de sa ligne ; verres : (x, y, z, azimut, penché en degrés, rayon, forme, couleur)."""
+    g = np.random.default_rng(graine); R = O._racine('verres-en-l-air'); F = courbe(fleuve, 260); T = unit(np.gradient(F, axis=0)); S = unit(np.cross(T, (0, 0, 1))); H = np.cross(S, T); d = np.linspace(0, 1, 260); f = Forge(0, graine); C = [v[7] for v in verres]
+    K = list(dict.fromkeys(C)); amp = .055 + .085 * np.sin(np.clip(d * 1.05, 0, 1) * PI) + .10 * d
+    brins = {c: F + S * (amp * np.cos(d * 21 + i * TAU / len(K)))[:, None] + H * (amp * np.sin(d * 21 + i * TAU / len(K)))[:, None] for i, c in enumerate(K)}
+    for c, B in brins.items(): f.tube('liq_r_' + c, B, .030, 10, ech=np.interp(d, (0, .06, .7, 1), (.25, 1, 1, .2)))
+    for x, y, z, az, pe, r, fo, c in verres:
+        pr = BALLON(r, 1.) if fo == 'ballon' else ERLEN(r, r * 2.9) if fo == 'erlen' else [(.001, 0), (r * .6, .01), (r * .62, .03), (r * .62, r * 3.6), (r * .72, r * 3.75)]; h = pr[-1][1]; v = Forge(0, 2); q = verrerie(v, (0, 0, -h / 2), pr, .003, 48); liquide(v, (0, 0, -h / 2), q, h * (.62 if fo == 'ballon' else .74), 'liq_r_' + c, 48); o = fini(v, 'verre-en-l-air', R); o.location = (x, y, z); o.rotation_euler = (math.radians(pe), 0, -math.radians(az))
+        a = math.radians(az); n = A(-math.sin(a) * math.sin(math.radians(pe)) * 1., -math.cos(a) * math.sin(math.radians(pe)), math.cos(math.radians(pe))); bo = A(x, y, z) + n * h / 2; B = brins[c]; i = min(200, int(np.argmin(np.linalg.norm(B[:, :2] - bo[:2], axis=1) + np.abs(B[:, 2] - bo[2] - .7) * .4)) + 14); P = courbe([bo - n * h * .30, bo + n * .02, bo + n * .10 + A(0, 0, .12), (bo + B[i]) / 2 + A(0, 0, .10) + n * .06, B[i], B[i + 8]], 44); f.tube('liq_r_' + c, P, r * .17, 9, ech=np.interp(np.linspace(0, 1, 44), (0, .2, .6, 1), (.8, 1., .55, .9)))
+        for k in range(7): p = P[int(g.uniform(14, 40))] + g.normal(size=3) * .05 + A(0, 0, .10 * k * .5); f.boule('liq_r_' + c, p, g.uniform(.010, .026), 10)
+    for i in range(70): j = int(g.uniform(8, 250)); f.boule('liq_r_' + K[i % len(K)], F[j] + g.normal(size=3) * (.10 + .10 * d[j]), g.uniform(.008, .028), 10)
+    fini(f, 'fleuve', R); [lampe(R, tuple(F[int(k)] + A(0, 0, -.25)), 16., c, 'lampe', .2) for k, c in ((50, (.9, .25, .6)), (110, (.3, .8, .9)), (170, (1., .65, .25)))]; return R
+def croquis_de_lumiere(L):
+    """Les dessins de l'ardoise, sortis en traits de lumière. L : (centre, taille, genre, azimut vers lequel il regarde, couleur)."""
+    f = Forge(0, 9)
+    for c, t, genre, az, m in L:
+        a = math.radians(az); n = A(math.sin(a), math.cos(a), .0); x = unit(np.cross((0, 0, 1), n)); y = np.cross(n, x); e = .0055 + .007 * t; Pt = lambda Q: A(*c) + np.outer(np.asarray(Q, float)[:, 0] * t, x) + np.outer(np.asarray(Q, float)[:, 1] * t, y); tr = lambda Q, k=1.: f.tube('craie_' + m, Pt(Q), e * k, 7); w = np.linspace(0, TAU, 49); rond = lambda X, Y, r: np.c_[X + r * np.cos(w), Y + r * np.sin(w)]
+        if genre == 'atome':
+            for k in range(3): b = k * PI / 3 + .2; ex, ey = .5 * np.cos(w), .17 * np.sin(w); tr(np.c_[ex * math.cos(b) - ey * math.sin(b), ex * math.sin(b) + ey * math.cos(b)]); f.boule('craie_' + m, Pt([(.5 * math.cos(1.1 + k) * math.cos(b) - .17 * math.sin(1.1 + k) * math.sin(b), .5 * math.cos(1.1 + k) * math.sin(b) + .17 * math.sin(1.1 + k) * math.cos(b))])[0], e * 3, 12)
+            f.boule('craie_' + m, A(*c), .055 * t, 16)
+        elif genre == 'molecule':
+            h = np.arange(7) * PI / 3 + PI / 6; X = lambda u, v, r=.25: np.c_[u + r * np.cos(h), v + r * np.sin(h)]
+            for u, v in ((-.2165, 0), (.2165, 0), (0, -.375)): tr(X(u, v)); tr(X(u, v, .185)[[0, 1]], .8); tr(X(u, v, .185)[[2, 3]], .8)
+            for p, q in (((.433, .125), (.60, .22)), ((-.433, .125), (-.60, .22)), ((0, -.625), (0, -.80))): tr([p, q]); f.boule('craie_' + m, Pt([q])[0], e * 3.4, 12)
+        elif genre == 'fiole':
+            tr([(-.10, .5), (.10, .5)], 1.2); tr([(-.065, .5), (-.065, .18), (-.32, -.36), (-.30, -.43), (.30, -.43), (.32, -.36), (.065, .18), (.065, .5)]); u = np.linspace(-.235, .235, 24); tr(np.c_[u, -.13 + .022 * np.sin(u * 26)]); [tr(rond(X_, Y_, r_), .8) for X_, Y_, r_ in ((-.09, -.28, .035), (.08, -.22, .025), (.03, .05, .022), (-.02, .68, .035), (.06, .84, .05))]
+        else: u = np.linspace(-.7, .7, 60); tr(np.c_[u, .33 * np.exp(-(u / .22) ** 2) - .15]); tr([(-.75, -.17), (.75, -.17)]); tr([(-.72, -.2), (-.72, .32)])
+    return fini(f, 'croquis')
 def labo(dossier, garder=lambda p: True, deplacer=lambda p: None, chanfrein=True):
     """Monte la pièce du module Paillasse & Compagnie (labo.json, labo.bin faits par verriere_labo.mjs) : mêmes objets, mêmes places, matières du manoir. Rend la racine et la liste des verres."""
     J = json.load(open(os.path.join(dossier, 'labo.json'))); b = open(os.path.join(dossier, 'labo.bin'), 'rb').read(); Mo = {m['cle']: m for m in J['modeles']}; C = Matrix(((0, 0, ECH, 0), (ECH, 0, 0, 0), (0, ECH, 0, 0), (0, 0, 0, 1))); Ci = C.inverted(); R = O._racine('labo'); R2 = O._racine('manip'); fait = {}

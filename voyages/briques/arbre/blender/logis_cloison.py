@@ -59,7 +59,7 @@ def tapis_tresse(R, x, y, rx, ry, couleurs, g, z=.012):
         for i in range(61):
             a = TAU * i / 60
             pts.append((x + rx * (1 - t * .96) * math.cos(a), y + ry * (1 - t * .96) * math.sin(a), z + .004 * math.sin(a * 9 + k)))
-        O._tube(R, M.uni('chiffon%d' % (k % len(couleurs)), couleurs[k % len(couleurs)], .95, 0, .8, 130, Sheen_Weight=.5), pts, rx * .046, 200, 8, 'tresse')
+        O._tube(R, M.uni('chiffon%d_%d' % (k % len(couleurs), int(couleurs[0][0] * 1000)), tuple(c * .72 for c in couleurs[k % len(couleurs)]), .95, 0, .8, 130, Sheen_Weight=.5), pts, rx * .046, 200, 8, 'tresse')
 
 
 def coussin(R, x, y, z, l, h, rot, mat, g):

@@ -42,6 +42,14 @@ J = dict(camera=dict(pos=CAM.tolist(), dist=D), k=float(K), image=dict(c=IC.toli
     guirlande=[plan(P(-2.1 + 4.2 * k / 39, -.085, Z[3] + .03)) for k in range(40)], sablier=plan(P(0, .55, 2.1)), rosace=plan(P(1.475, .03, Z[3] + .45)), cadran=plan(P(-2.55, .12, Z[0] + 3.32)))
 
 bpy.ops.wm.open_mainfile(filepath=opt['blend']); s = bpy.context.scene; dit('rouvert')
+# une copie du .blend ailleurs : ses images relatives se cherchent à côté de l'original (--base=<dossier>) ; sans elles tout devient rose
+absentes = []
+for im in bpy.data.images:
+    if im.source == 'FILE' and not im.packed_file and im.filepath:
+        if im.filepath.startswith('//') and 'base' in opt: im.filepath = os.path.normpath(os.path.join(opt['base'], im.filepath[2:])); im.reload()
+        if not os.path.exists(bpy.path.abspath(im.filepath)): absentes.append(bpy.path.abspath(im.filepath))
+dit(len(absentes), 'images absentes', absentes[:6])
+if absentes and 'quandmeme' not in opt: sys.exit('images absentes : rien n’est rendu')
 J['flammes'] = [dict(p=plan(np.array(f['p'])), t=f['t'], g=f['g']) for f in json.loads(s['flammes']) if f['p'][0] < -3.]
 json.dump(J, open(f'{S}/plan.json', 'w'), separators=(',', ':')); dit('plan.json', len(J['flammes']), 'flammes', len(J['voie']), 'points de voie')
 for o in s.objects:

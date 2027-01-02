@@ -79,6 +79,30 @@ void main(){float k=1.+.12*sin(uT*11.+place.x*31.)+.08*sin(uT*23.+place.y*17.);v
   const FS_L = `uniform sampler2D uMasque;uniform vec4 uParent,uBoiteM;uniform float uDansParent,uForce;varying vec2 vQ,vPl;varying vec4 vC;
 void main(){if(uDansParent>.5){vec2 q=vPl*uParent.z+uParent.xy;vec2 m=(q-uBoiteM.xy)/uBoiteM.zw;if(m.x<0.||m.x>1.||m.y<0.||m.y>1.||texture2D(uMasque,vec2(m.x,1.-m.y)).r<.5)discard;}
  float a=max(0.,1.-length(vQ));a=a*a*(1.6-.6*a);gl_FragColor=vec4(vC.rgb*a*uForce,1.);}`;
+  /* le grand sablier du hall, au milieu de la maison : verre, sable qui coule et qui luit, monture de laiton (dessiné : il vit) */
+  const FS_S = `uniform sampler2D uMasque;uniform vec4 uParent,uBoiteM,uPose;uniform float uDansParent,uT,uVif,uFlux;varying vec2 vP;
+float h(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
+void main(){if(uDansParent>.5){vec2 q=vP*uParent.z+uParent.xy;vec2 m=(q-uBoiteM.xy)/uBoiteM.zw;if(m.x<0.||m.x>1.||m.y<0.||m.y>1.||texture2D(uMasque,vec2(m.x,1.-m.y)).r<.5)discard;}
+ vec2 p=(vP-uPose.xy)/uPose.zw;float x=p.x,y=p.y,ax=abs(x);          /* x : -1 à 1 ; y : 0 (pied) à 1 (tête) */
+ float t=(y-.5)/.405,r=.035+.66*pow(max(0.,sin(min(abs(t),1.)*2.45)),.8)*step(abs(t),1.);
+ vec4 c=vec4(0.);
+ if(abs(t)<1.&&ax<r){float b=ax/r;
+  /* le verre : presque rien au milieu, clair sur les bords, deux reflets */
+  c=vec4(vec3(.55,.70,.90),.07+.5*pow(b,5.));c.rgb+=vec3(.5,.42,.3)*smoothstep(.09,0.,abs(x/r+.55))*.8+vec3(.3)*smoothstep(.04,0.,abs(x/r-.72));c.a+=.25*smoothstep(.09,0.,abs(x/r+.55));
+  /* le sable : un creux en haut, un cône en bas, le filet entre les deux */
+  float haut=.5+.22-.06*(1.-b*b),bas=.095+.20+.12*(1.-b)+.008*h(vec2(floor(x*90.),1.));float sable=max(step(.5,y)*step(y,haut),step(y,bas))*step(b,.93);
+  float filet=step(ax,.018)*step(y,.5)*uFlux*step(.35,h(vec2(floor(x*200.),floor(y*120.+uT*22.))));sable=max(sable,filet);
+  if(sable>.5){float g=h(floor(vec2(x*110.,y*210.)));vec3 s=mix(vec3(.80,.47,.12),vec3(1.,.80,.36),g)*(.85+.45*(1.-b*b));s+=vec3(1.,.8,.4)*step(.965,h(floor(vec2(x*70.,y*140.))+floor(uT*5.)))*.9;c=vec4(s*(1.+.5*uVif),1.);}}
+ /* la monture : deux plateaux, quatre colonnes tournées, des boules */
+ float laiton=0.;
+ if(ax<.86&&(abs(y-.062)<.03||abs(y-.938)<.03))laiton=1.;
+ if(ax<.74&&(abs(y-.022)<.022||abs(y-.978)<.022))laiton=1.;
+ float col=abs(ax-.76),ep=.038+.022*pow(abs(sin(y*31.)),6.)+.02*exp(-pow((y-.5)*14.,2.));if(col<ep&&y>.06&&y<.94)laiton=1.;
+ if(length(vec2((ax-.76)*.45,y-.985))<.026||length(vec2(x*.5,y-1.012))<.03)laiton=1.;
+ if(laiton>.5){float q=ax<.74&&(y<.1||y>.9)?x/.86:(ax-.76)/max(ep,.04);float l=.45+.55*max(0.,1.-pow(q+.35,2.))+.35*pow(max(0.,1.-abs(q+.45)*3.),2.);c=vec4(vec3(.72,.48,.16)*l+vec3(.4,.32,.18)*pow(max(0.,1.-abs(q+.45)*4.),3.),1.);}
+ /* sa lueur tout autour */
+ float lu=exp(-dot(vec2(x*.9,(y-.34)*2.2),vec2(x*.9,(y-.34)*2.2))*1.3)*(.16+.3*uVif);
+ gl_FragColor=vec4(c.rgb*c.a+vec3(1.,.66,.24)*lu,c.a);}`;
   /* se retourner : le mur de la petite salle, et dans sa fenêtre, l'œil */
   const VS_D = `uniform vec4 uCouvre;uniform float uGlisse;varying vec2 vU;void main(){vU=position.xy*uCouvre.xy+vec2(.5,.5)+uCouvre.zw;vU.y=1.-vU.y;gl_Position=vec4(position.x+uGlisse,position.y,0.,1.);}`;
   const FS_D = `uniform sampler2D uImg,uLoin,uSalle;uniform float uT,uCligne,uForme;uniform vec2 uVise,uDec;uniform vec3 uIris,uEcl;varying vec2 vU;
@@ -100,13 +124,20 @@ vec3 oeil(vec2 p){float L=2.3,x=p.x/L,q=max(0.,1.-x*x),o=1.-uCligne;float haut=m
   s=mix(s,vec3(.80,.42,.40),smoothstep(.55,1.,abs(x))*.4+smoothstep(.72,.9,br(p*vec2(9.,22.)))*smoothstep(.4,1.,abs(x))*.35);
   s*=1.-.55*exp(-(haut-p.y)*2.6);
   vec2 d=p-uVise-vec2(0.,.06);float rr=length(d),an=atan(d.y,d.x);
-  if(rr<1.04){float fib=br(vec2(an*26.,rr*3.))*.55+br(vec2(an*60.,rr*10.))*.45;vec3 i=mix(uIris*1.75,uIris*.5,smoothstep(.3,.95,rr))*(.55+.9*fib);i=mix(i,vec3(.92,.62,.18),smoothstep(.66,.36,rr)*(.4+.5*br(vec2(an*11.,2.))));
-   i*=1.-.72*smoothstep(.82,1.01,rr);i*=1.+.5*smoothstep(-.2,-.9,d.y)*(1.-smoothstep(.85,1.,rr));
-   float pup=.43+.012*sin(uT*.8);i=mix(i,vec3(.015,.01,.02),smoothstep(pup+.03,pup-.02,rr));
-   /* la petite salle se reflète dans l'iris, avec le personnage devant */
-   vec2 m=d/1.04;vec2 ur=vec2(.5,.52)+m*vec2(.46,-.34)*(1.+.55*dot(m,m));vec3 sal=texture2D(uSalle,ur,2.2).rgb;
-   i+=sal*sal*1.2*smoothstep(1.02,.2,rr)*.6;
-   vec2 k=d-vec2(-.34,-.36);float perso=max(smoothstep(.17,.14,length(k-vec2(0.,.17))),smoothstep(.25,.21,length(k*vec2(1.,1.35)+vec2(0.,.07))));i=mix(i,vec3(.03,.02,.03),perso*.55);i+=vec3(.9,.55,.2)*smoothstep(.03,0.,abs(length(k-vec2(0.,.17))-.155))*step(.17,k.y+k.x*.5)*.6;
+  if(rr<1.04){
+   /* l'iris : des fibres fines, une collerette d'or autour de la pupille, un anneau sombre au bord, plus clair en bas (la lumière le traverse) */
+   float fib=br(vec2(an*22.,rr*2.4))*.5+br(vec2(an*55.,rr*7.))*.5;
+   vec3 i=mix(uIris*1.9,uIris*.62,smoothstep(.45,.95,rr));i*=.62+.76*fib;
+   float coll=.60+.07*br(vec2(an*9.,1.));i=mix(i,vec3(.98,.66,.20)*(.7+.6*fib),smoothstep(coll+.08,coll-.14,rr)*.85);
+   i+=uIris*.55*smoothstep(.05,0.,abs(rr-coll-.03))*(.5+fib);
+   i*=1.-.75*smoothstep(.84,1.01,rr);i*=1.+.65*smoothstep(-.1,-.85,d.y)*(1.-smoothstep(.82,1.,rr))*smoothstep(.45,.7,rr);
+   float pup=.40+.012*sin(uT*.8);i=mix(i,vec3(.012,.008,.016),smoothstep(pup+.025,pup-.015,rr));
+   /* dans l'iris, net : la petite salle qu'il regarde, dans une baie en arc, et le dos du petit personnage devant sa maison */
+   vec2 k=(d-vec2(.30,-.30))/vec2(.40,.34);float baie=max(abs(k.x),-k.y);baie=k.y>0.?length(k):baie;
+   if(baie<1.06){vec2 ur=vec2(.5,.50)+k*vec2(.27,-.23)*(1.+.12*dot(k,k));vec3 sal=texture2D(uSalle,ur).rgb;sal=pow(sal,vec3(.85))*1.25;
+    vec2 t=k-vec2(-.52,-.40);float perso=max(smoothstep(.22,.18,length(t)),max(smoothstep(.31,.27,length((t+vec2(0.,.42))*vec2(1.,.9))),smoothstep(.09,.06,length(t-vec2(0.,.25)))));
+    sal=mix(sal,vec3(.035,.02,.03),perso);sal+=vec3(1.,.62,.25)*smoothstep(.04,0.,abs(length(t)-.2))*step(0.,t.x+t.y)*.7;
+    i=mix(i,sal*.92+i*.12,smoothstep(1.,.9,baie));i+=vec3(1.,.82,.52)*smoothstep(.06,0.,abs(baie-1.))*.22;}
    s=mix(s,i,smoothstep(1.04,.98,rr));}
   vec2 g=d-vec2(-.36,.38);float f=smoothstep(.2,.17,max(abs(g.x)*1.35+g.y*g.y,abs(g.y)))*step(.018,abs(g.x))*step(.018,abs(g.y));s=mix(s,vec3(1.,.97,.9),f*.85);
   vec2 g2=d-vec2(.42,.22);s+=vec3(1.,.66,.28)*exp(-dot(g2,g2)*160.)*(1.+.2*sin(uT*9.));
@@ -121,7 +152,7 @@ vec3 oeil(vec2 p){float L=2.3,x=p.x/L,q=max(0.,1.-x*x),o=1.-uCligne;float haut=m
  return c;}
 void main(){vec2 cc=floor(texture2D(uLoin,vU).rg*255.+.5);float d=1./max(2.*(cc.r*256.+cc.g)/65535.,.001);
  vec3 c=texture2D(uImg,vU).rgb;
- if(d>20.&&abs(vU.x-.5)>.37)c=vec3(.006,.012,.028);else if(d>20.){vec2 p=(vU-vec2(.5,.44))*vec2(1.,-1./uForme)*12.4;c=oeil(p);
+ if(d>20.&&abs(vU.x-.5)>.37)c=vec3(.006,.012,.028);else if(d>20.){vec2 p=(vU-vec2(.5,.44))*vec2(1.,-1./uForme)*10.6;c=oeil(p);
   /* l'ombre du cadre sur la peau, et le reflet de la vitre */
   float om=0.;for(int i=0;i<4;i++){vec2 o=vec2(i<2?-1.:1.,(i==0||i==2)?-1.:1.)*.012;vec2 t=floor(texture2D(uLoin,vU+o).rg*255.+.5);om+=step(1./max(2.*(t.r*256.+t.g)/65535.,.001),20.);}c*=1.-om*.13;c+=vec3(.05,.07,.13)*smoothstep(.09,0.,abs(vU.x+vU.y*.5-.72))+vec3(.03,.04,.08)*smoothstep(.03,0.,abs(vU.x+vU.y*.5-.85));}
  gl_FragColor=vec4(c*uEcl,1.);}`;
@@ -172,6 +203,9 @@ void main(){vec2 cc=floor(texture2D(uLoin,vU).rg*255.+.5);float d=1./max(2.*(cc.
     const av = g.avatar, groupe = (f, fin) => { PO.finesse = fin; const S = new PO.Lot(); f(S); PO.finesse = 1; return volumes(T, S, g.matV); };
     const deux = (f) => { const s = new T.Scene(), a = groupe(f, 1), b = groupe(f, .36); s.add(a, b); s.fin = a; s.loin = b; return s; };
     g.corps = deux((S) => { PO.corps(S, av); PO.pile(S); }); g.bougeoir = deux(PO.bougeoir); g.tete = deux((S) => PO.tete(S, av)); g.chat = deux(PO.chat); g.train = deux(PO.train);
+    /* le sablier */
+    g.sabU = { uRect: { value: V4() }, uPose: { value: V4() }, uVif: { value: 0 }, uFlux: { value: 1 } };
+    g.scS = new T.Scene(); const sab = new T.Mesh(new T.PlaneGeometry(2, 2), g.matS = matiere(VS_Q, FS_S, g.sabU, { transparent: true, blending: T.CustomBlending, blendSrc: T.OneFactor, blendDst: T.OneMinusSrcAlphaFactor })); sab.frustumCulled = false; g.scS.add(sab);
     /* les lueurs */
     g.matL = matiere(VS_L, FS_L, { uForce: { value: 1 } }, { transparent: true, blending: T.AdditiveBlending });
     g.scL = new T.Scene(); g.lue = lueurs(T, g.matL, 96); g.scL.add(g.lue);
@@ -179,7 +213,7 @@ void main(){vec2 cc=floor(texture2D(uLoin,vU).rg*255.+.5);float d=1./max(2.*(cc.
     const c = P.camera.pos; g.flammes = P.flammes.map((f) => ({ ...f, t: Math.min(f.t, .06) }));
     g.bougies = PO.CHANDELLES.map((w) => { const e = P.camera.dist / (c[0] - w[0]); return { w, p: [c[1] + (w[1] - c[1]) * e, c[2] + (w[2] + .29 - c[2]) * e, c[0] - w[0]] }; });
     /* l'œil */
-    g.dosU = { uCouvre: { value: V4() }, uImg: { value: g.vide }, uSalle: { value: g.vide }, uCligne: { value: 0 }, uForme: { value: 1.75 }, uVise: { value: V2() }, uDec: { value: V2() }, uIris: { value: V3(.34, .45, .28) }, uLoin: { value: g.vide } };
+    g.dosU = { uCouvre: { value: V4() }, uImg: { value: g.vide }, uSalle: { value: g.vide }, uCligne: { value: 0 }, uForme: { value: 1.75 }, uVise: { value: V2() }, uDec: { value: V2() }, uIris: { value: V3(.20, .50, .42) }, uLoin: { value: g.vide } };
     g.scD = new T.Scene(); const d = new T.Mesh(new T.PlaneGeometry(2, 2), matiere(VS_D, FS_D, g.dosU)); d.frustumCulled = false; g.scD.add(d);
     /* les images : calques de la salle, petites pièces, vraies pièces ; chacune arrive quand elle est prête */
     g.calques = {}; g.contenus = {}; g.masques = {};
@@ -259,6 +293,7 @@ void main(){vec2 cc=floor(texture2D(uLoin,vU).rg*255.+.5);float d=1./max(2.*(cc.
           const al = lisse((part - .3) / .4); g.couvert[c.id] = al; if (al > .004) { q.uChamp.value = t.champ; q.uSerre.value = c.id === 'verriere' ? 1 : 0; feuille(g, t, { mode: 2, cadre: [c.x, c.y, c.w, c.h], rect, niche, alpha: al }); }
         }
       }
+      sablierDe(g, i, d);
       /* 3. en vrai : le train, le personnage */
       volumesDe(g, i, N, d, va, large);
       /* 4. les flammes, les ampoules, les poussières */
@@ -267,6 +302,12 @@ void main(){vec2 cc=floor(texture2D(uLoin,vU).rg*255.+.5);float d=1./max(2.*(cc.
     U.uEcl.value.set(1, 1, 1);
     if (k > 0) retourne(g, k);
     g.vuNiveaux = vus;
+  }
+  /* son pied sur le parquet du hall ; il bouge avec la tête comme ce qui est un peu derrière la façade */
+  function sablierDe(g, i, d) {
+    const c = PO.case('hall'), w = c.w * .25, h = c.h * .62, D = g.U.uD.value, par = Math.min(.7, 1 - D / (D + .55)), x = c.x + g.U.uDelta.value.x * par, y = c.y0 + c.h * .07 + g.U.uDelta.value.y * par;
+    const u = g.sabU; u.uPose.value.set(x, y, w, h); u.uRect.value.set(x - w * 1.6, y - h * .08, x + w * 1.6, y + h * 1.08); const vif = g.etat.lire('sablier', d); u.uVif.value = vif; u.uFlux.value = 1;
+    g.matS.uniformsNeedUpdate = true; g.J.rendu.render(g.scS, g.cam);
   }
   const M4 = () => new r.THREE.Matrix4();
   /* du repère du modèle (droite, haut, vers nous) à celui de la caméra (droite, haut, profondeur) */
@@ -472,7 +513,7 @@ void main(){vec2 cc=floor(texture2D(uLoin,vU).rg*255.+.5);float d=1./max(2.*(cc.
     },
     fermer() {
       const g = G; if (!g) return; r.removeEventListener('devicemotion', g.secoue); if (g.inc) g.inc.detruire(); g.bRec.remove(); g.bDos.remove(); g.voile.remove();
-      for (const s of [g.scQ, g.scL, g.scD, g.corps, g.tete, g.chat, g.train, g.bougeoir]) s.traverse((m) => m.geometry && m.geometry.dispose()); g.matieres.forEach((m) => m.dispose()); g.textures.forEach((t) => t.dispose()); G = null;
+      for (const s of [g.scQ, g.scS, g.scL, g.scD, g.corps, g.tete, g.chat, g.train, g.bougeoir]) s.traverse((m) => m.geometry && m.geometry.dispose()); g.matieres.forEach((m) => m.dispose()); g.textures.forEach((t) => t.dispose()); G = null;
     },
   });
   function profil() { try { const P = r.PF; if (!P || !P.liste) return null; const id = P.courant(), p = P.liste().find((x) => x.id === (id && id.id || id)); return p && p.avatar; } catch (e) { return null; } }

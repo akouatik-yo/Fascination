@@ -29,4 +29,16 @@ E.effet('bougie', { i: 0, on: true }, 0, true); ok(recu.length === 1 && E.v.b0 =
 E.effet('train', 1); ok(!E.effet('train', 1), 'un seul train'); for (let i = 0; i < 240; i++) E.pas(1 / 30); ok(E.effet('train', 1), 'il repart');
 const R = new PO.Retard(.5); let x; for (let i = 0; i < 60; i++) x = R.pas(1 / 30, i < 30 ? 0 : 1, 0, 0); ok(x[0] === 1, 'suit'); for (let i = 0; i < 10; i++) x = R.pas(1 / 30, -1, 0, 0); ok(x[0] === 1, 'avec retard');
 ok(PO.variante(0) === '' && PO.variante(2) === '' && PO.variante(3) !== '', 'rien avant trois niveaux');
+/* vers la grande pièce : ce qu'on touche en petit y arrive, et l'inverse sans écho */
+const G = createRequire(import.meta.url)('./po-grande.js'), petit = new PO.Etat(), faits = [], grande = new G.Grande({ effet: (n, v) => petit.effet(n, v, 0, true), son: (n) => faits.push(n) });
+petit.ecoutes.push((n, v, d) => grande.recevoir(n, v, d)); const tourner = (s) => { for (let i = 0; i < s * 30; i++) { petit.pas(1 / 30); grande.pas(1 / 30); } };
+ok(grande.lumiere().bougies === 1 && grande.lumiere().maison === 1, 'au repos, la pièce est celle du rendu');
+petit.effet('bougie', { i: 2 }, 2); tourner(1); ok(grande.lumiere().bougies < .9 && faits.includes('souffle'), 'la bougie soufflée assombrit la grande pièce');
+for (const i of [0, 1, 3]) petit.effet('bougie', { i }, 1); tourner(1); ok(grande.lumiere().bougies > .25 && grande.lumiere().bougies < .45, 'jamais le noir : ' + grande.lumiere().bougies);
+const recus = faits.length; grande.toucher('bougie', { i: 2, on: true }); ok(petit.v.b2 === 1 && faits.length === recus, 'rallumée en grand : la petite suit, sans écho');
+petit.effet('sablier', 1, 1); tourner(.2); ok(grande.lumiere().maison > 1.4, 'le sablier éclaire la maison'); tourner(12); ok(grande.lumiere().maison < 1.02, 'puis se calme');
+petit.effet('guirlande', 0, 1); tourner(1); ok(grande.lumiere().guirlande < .05, 'guirlande éteinte');
+petit.effet('secousse', 1, 1); tourner(.1); ok(grande.tremble() > .5, 'tout tremble'); tourner(3); ok(grande.tremble() < .01, 'et se pose');
+petit.effet('train', 1, 1); tourner(1); ok(grande.train > 0 && faits.includes('train'), 'le train part'); tourner(8); ok(grande.train === 0, 'et revient');
+grande.recevoir('inconnu', 1); ok(true, 'un mot inconnu ne casse rien');
 console.log(`${bon} bons, ${mal} ratés`); process.exit(mal ? 1 : 0);

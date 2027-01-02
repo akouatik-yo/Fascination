@@ -68,11 +68,12 @@
 
     /* le tabouret : une tour en devenir */
     const tab = new T.Group(); tab.position.set(.24, 0, -.2); scene.add(tab);
-    const pied = [[0, 0], [.036, 0], [.038, .012], [.022, .03], [.018, .09], [.03, .11], [.017, .13], [.014, .3], [.026, .33], [.016, .36], [.024, .46], [0, .46]].map(([a, b]) => new T.Vector2(a, b));
+    /* un pied tourné fin : des perles et des gorges, le profil passé à la courbe */
+    const pied = new T.SplineCurve([[.001, 0], [.017, .001], [.02, .012], [.012, .024], [.009, .05], [.0085, .09], [.015, .106], [.017, .113], [.015, .12], [.009, .134], [.0078, .2], [.007, .29], [.009, .315], [.014, .33], [.009, .346], [.0085, .37], [.012, .44], [.013, .455], [.001, .46]].map(([a, b]) => new T.Vector2(a, b))).getPoints(110); pied.forEach((q) => { q.x = Math.max(.0005, q.x); });
     const boisTab = mat(0xffffff, .38, 0, { map: tex(bois('#9a5730', '#43190a', 3)) });
-    for (let i = 0; i < 4; i++) { const a = i * PI / 2 + PI / 4; const m = mettre(new T.LatheGeometry(pied, 20), boisTab, Math.sin(a) * .12, 0, Math.cos(a) * .12, tab); m.rotation.set(-Math.cos(a) * .06, 0, Math.sin(a) * .06); cyl(.021, .021, .012, laiton, Math.sin(a) * .118, .075, Math.cos(a) * .118, 16, tab); }
-    const anneau = mettre(new T.TorusGeometry(.115, .008, 8, 40), laiton, 0, .17, 0, tab); anneau.rotation.x = PI / 2;
-    cyl(.17, .16, .04, boisTab, 0, .47, 0, 36, tab); const coussin = mettre(new T.SphereGeometry(.158, 32, 12, 0, PI * 2, 0, PI / 2), velours2, 0, .488, 0, tab); coussin.scale.y = .42;
+    for (let i = 0; i < 4; i++) { const a = i * PI / 2 + PI / 4; const m = mettre(new T.LatheGeometry(pied, 36), boisTab, Math.sin(a) * .12, 0, Math.cos(a) * .12, tab); m.rotation.set(-Math.cos(a) * .06, 0, Math.sin(a) * .06); cyl(.0125, .0125, .008, laiton, Math.sin(a) * .118, .062, Math.cos(a) * .118, 32, tab); }
+    const anneau = mettre(new T.TorusGeometry(.115, .0045, 10, 90), laiton, 0, .17, 0, tab); anneau.rotation.x = PI / 2;
+    cyl(.17, .16, .04, boisTab, 0, .47, 0, 72, tab); const coussin = mettre(new T.SphereGeometry(.158, 64, 20, 0, PI * 2, 0, PI / 2), velours2, 0, .488, 0, tab); coussin.scale.y = .42;
     mettre(new T.SphereGeometry(.018, 12, 8), laiton, 0, .557, 0, tab);
 
     /* le côté placard à balais et le côté photomaton */
@@ -97,7 +98,16 @@
     const NU = 120, NV = 30, geoR = new T.PlaneGeometry(1, 1, NU, NV), rideau = new T.Mesh(geoR, velours); rideau.frustumCulled = false; rideau.castShadow = rideau.receiveShadow = true; scene.add(rideau);
     geoR.setAttribute('color', new T.BufferAttribute(new Float32Array(geoR.attributes.position.count * 3), 3)); velours.vertexColors = true;
     /* un gland : le cordon, le nœud, la jupe ; vu d'en bas, un sapin */
-    const gf = new T.LatheGeometry([[0, -.034], [.0095, -.034], [.0075, -.02], [.0035, .004], [.0058, .012], [.0038, .019], [.0012, .024], [.0012, .052], [0, .052]].map(([x, y]) => new T.Vector2(x, y)), 10); const NF = 64, franges = new T.InstancedMesh(gf, mat(0xffffff, .7), NF * 2), M4 = new T.Matrix4(), Q = new T.Quaternion(), V3 = new T.Vector3(), E1 = new T.Vector3(1, 1, 1), axe = new T.Vector3();
+    const gf = (() => { /* cordon de deux brins torsadés, tête nouée d'un tour de fil, quatorze brins tors qui s'évasent */
+      const parts = [], helice = (r0, r1, y0, y1, tours, ph, ep, n) => { const pts = Array.from({ length: n + 1 }, (_, i) => { const u = i / n, a = ph + u * tours * PI * 2, r = mel(r0, r1, u); return new T.Vector3(Math.cos(a) * r, mel(y0, y1, u), Math.sin(a) * r); }); parts.push(new T.TubeGeometry(new T.CatmullRomCurve3(pts), n, ep, 4, false)); };
+      for (const ph of [0, PI]) helice(.0011, .0011, .052, .016, 2.5, ph, .0009, 24);
+      const tete = new T.SphereGeometry(.0048, 14, 10); tete.scale(1, 1.15, 1); tete.translate(0, .013, 0); parts.push(tete);
+      for (const y of [.0085, .007]) { const t = new T.TorusGeometry(.0034, .0007, 5, 18); t.rotateX(PI / 2); t.translate(0, y, 0); parts.push(t); }
+      for (let i = 0; i < 14; i++) helice(.0026, .0062 + (i % 3) * .0012, .007, -.032 - (i % 4) * .0015, .35, i / 14 * PI * 2, .00075, 8);
+      const g = new T.BufferGeometry(), P = [], N = [], I = [];
+      for (const q of parts) { const base = P.length / 3; P.push(...q.attributes.position.array); N.push(...q.attributes.normal.array); for (const i of q.index.array) I.push(base + i); q.dispose(); }
+      g.setAttribute('position', new T.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new T.Float32BufferAttribute(N, 3)); g.setIndex(I); return g;
+    })(); const NF = 56, franges = new T.InstancedMesh(gf, mat(0xffffff, .7), NF * 2), M4 = new T.Matrix4(), Q = new T.Quaternion(), V3 = new T.Vector3(), E1 = new T.Vector3(1, 1, 1), axe = new T.Vector3();
     franges.castShadow = true; franges.frustumCulled = false; scene.add(franges); for (let i = 0; i < NF * 2; i++) franges.setColorAt(i, new T.Color([0xd9a94a, 0xa3213f, 0xe8bd62, 0x7d1a33][i % 4]));
     const tringle = cyl(.014, .014, .72, laiton, .46, 2.01, -.5, 12); tringle.rotation.z = PI / 2; mettre(new T.SphereGeometry(.028, 14, 10), laiton, .1, 2.01, -.5);
     const anneaux = []; for (let i = 0; i < 9; i++) { const m = mettre(new T.TorusGeometry(.024, .004, 8, 20), laiton, 0, 2.01, -.5); m.rotation.y = PI / 2; anneaux.push(m); }

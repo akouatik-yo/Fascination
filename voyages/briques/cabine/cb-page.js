@@ -69,12 +69,12 @@ body.cb-immersion .mn,body.cb-immersion #brosses,body.cb-immersion #caisse,body.
   }
 
   /* ── la table vue de la salle ── */
-  const MAQUETTE = { x: 36, y: 104, z: 0, dist: 286, az: .15, el: .31, champ: 40 };
+  const MAQUETTE = { x: 34, y: 98, z: 8, dist: 352, az: .15, el: .34, champ: 40 };
   CB.maquette = MAQUETTE;
   /* vue du manoir { pos, az, el, champ } + pose de la table { pos (centre du plateau), cap } (mètres) → caméra du grenier, pour poser la table vivante sur l'image de la pièce */
   CB.vueManoir = (vue, pose, largeur = innerWidth, hauteur = innerHeight) => {
     const r = PI / 180, cap = pose.cap * r, dx = (vue.pos[0] - pose.pos[0]) * 100, dy = (vue.pos[1] - pose.pos[1]) * 100, dz = (vue.pos[2] - pose.pos[2]) * 100;
-    const o = [dx * Math.cos(cap) + dz * Math.sin(cap), 76 + dy, -dx * Math.sin(cap) + dz * Math.cos(cap)];
+    const e = 1 / ((CB.table && CB.table.echelle) || 1), o = [(dx * Math.cos(cap) + dz * Math.sin(cap)) * e, 76 + dy * e, (-dx * Math.sin(cap) + dz * Math.cos(cap)) * e];
     const az = (vue.az - pose.cap) * r, el = vue.el * r, f = [Math.sin(az) * Math.cos(el), -Math.sin(el), -Math.cos(az) * Math.cos(el)], a = largeur / hauteur;
     return { o, r: [o[0] + f[0] * 150, o[1] + f[1] * 150, o[2] + f[2] * 150], champ: 2 * Math.atan(Math.min(Math.tan(vue.champ * r) / a, .6)) / r, near: 5 };
   };
@@ -84,7 +84,7 @@ body.cb-immersion .mn,body.cb-immersion #brosses,body.cb-immersion #caisse,body.
   function versMaquette() {
     mode = 'maquette'; ici = null; rail = null; CB.monde.petit = 0;
     V.camera.fixe = fixePiece; V.camera.suivi = null; V.camera.viser(MAQUETTE, 0); CB.monde.saluer(V, null, 0);
-    CB.convoi.arreter(Rm); sombre(false); CB.main.courante = null; CB.main.poupees(V, CB.monde.voisins, false); for (const k of ['a', 'b', 'c', 'd']) V.lot('cb:main' + k).oter('s'); CB.monde.eclairer(); sale = true; dire();
+    CB.convoi.arreter(Rm); sombre(false); CB.main.courante = null; CB.main.poupees(V, CB.monde.voisins, false); CB.main.affiner(V, null, null); CB.main.vider(V); CB.fumee.montrer(false); CB.monde.eclairer(); sale = true; dire();
   }
   function replacer() { if (!sale) return; sale = false; CB.monde.placer(V, CB.monde.donnees(M, V)); }
 
@@ -111,6 +111,8 @@ body.cb-immersion .mn,body.cb-immersion #brosses,body.cb-immersion #caisse,body.
   function preparerPetit() {
     mode = 'petit'; CB.monde.petit = 1; sale = true; replacer();
     const D = CB.monde.donnees(M, V); D.porte = CB.monde.porte; D.tunnel = CB.monde.tunnel;
+    /* la bretelle compte comme une voie : on ne se tient pas dessus */
+    const br = CB.convoi.bretelle; if (br) D.voies.push({ pts: br.pts });
     vues = CB.vues(D); CB.D = D; CB.liste = vues;
     CB.main.semer(V, D, vues, CB.monde.libre);
     for (const v of vues) if (v.id.startsWith('fenetre')) CB.main.fenetre(V, v, innerWidth / innerHeight);
@@ -119,11 +121,11 @@ body.cb-immersion .mn,body.cb-immersion #brosses,body.cb-immersion #caisse,body.
   const direction = (v) => { const dx = v.regard[0] - v.oeil[0], dy = v.regard[1] - v.oeil[1], dz = v.regard[2] - v.oeil[2]; return { a: Math.atan2(dx, dz), e: Math.atan2(dy, Math.hypot(dx, dz)) }; };
   function poserOeil() {
     const b = direction(ici), a = b.a + regardA.lacet, e = borne(b.e + regardA.tangage, -.6, .95), o = ici.oeil;
-    V.camera.fixe = { o, r: [o[0] + Math.sin(a) * Math.cos(e) * 30, o[1] + Math.sin(e) * 30, o[2] + Math.cos(a) * Math.cos(e) * 30], champ: ici.champ, near: ici.id === 'rails' ? .12 : .25 };
+    V.camera.fixe = { o, r: [o[0] + Math.sin(a) * Math.cos(e) * 30, o[1] + Math.sin(e) * 30, o[2] + Math.cos(a) * Math.cos(e) * 30], champ: ici.champ, near: ici.id === 'rails' ? .08 : .25 };
   }
   function aller(v, tout) {
     if (!v) return;
-    const faire = () => { CB.convoi.arreter(Rm); ici = v; CB.main.courante = v.id; regardA = { lacet: 0, tangage: 0 }; poserOeil(); V.perdreTout(); scene(v); caches = occlusions(); $('cb-noir').style.opacity = '0'; dire(); };
+    const faire = () => { CB.convoi.arreter(Rm); ici = v; CB.main.courante = v.id; regardA = { lacet: 0, tangage: 0 }; poserOeil(); CB.main.train = premier(); CB.main.affiner(V, CB.D, v, false); CB.monde.lampes(v); V.ombresSales = true; V.perdreTout(); scene(v); caches = occlusions(); $('cb-noir').style.opacity = '0'; dire(); };
     if (tout) faire(); else { $('cb-noir').style.opacity = '.85'; S().bruit({ f: 900, f2: 2400, q: 1, d: .3, v: .05 }); setTimeout(faire, 230); }
   }
   /* ce que le train fait pour certaines vues */
@@ -138,11 +140,12 @@ body.cb-immersion .mn,body.cb-immersion #brosses,body.cb-immersion #caisse,body.
       const p = m.q.pts, dx = v.regard[0] - v.oeil[0], dz = v.regard[2] - v.oeil[2], s = (p[Math.min(p.length - 1, m.i + 1)][0] - p[Math.max(0, m.i - 1)][0]) * dx + (p[Math.min(p.length - 1, m.i + 1)][2] - p[Math.max(0, m.i - 1)][2]) * dz > 0 ? -1 : 1;
       const prendre = (sens) => { const L = []; let l = 0, i = m.i; while (l < 110 && i + sens >= 0 && i + sens < p.length) { const a = p[i], b = p[i += sens]; l += Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]); L.push(b); } return L; };
       const avant = prendre(-s).reverse(), ch = CB.convoi.chemin([...avant, p[m.i], ...prendre(s)]), ici_ = CB.convoi.chemin([...avant, p[m.i]]).L;
-      CB.convoi.lancer(Rm, { id, chemin: ch, ech: 15.5, boucle: true, phases: [{ de: Math.max(4, ici_ - 48), a: ici_ + n * 15.5 + 30, v: 21 }, { attendre: 1.5 }], cache: (u) => u < -2 || u > ch.L });
+      /* il approche, s'arrête une seconde à nous toiser, puis nous passe dessus lentement */
+      CB.convoi.lancer(Rm, { id, oeil: v.oeil, garde: 45, chemin: ch, ech: 15.5, boucle: true, phases: [{ de: Math.max(4, ici_ - 48), a: Math.max(5, ici_ - 20), v: 17, apres: () => S().bruit({ f: 3000, f2: 900, q: 1, d: 1.2, v: .06 }) }, { attendre: 1.8 }, { de: Math.max(5, ici_ - 20), a: ici_ + n * 15.5 + 30, v: 11 }, { attendre: 1.5 }], cache: (u) => u < -2 || u > ch.L });
     } else if (v.id === 'tunnel') {
       /* il sort de la malle, siffle, et rentre */
       const b = CB.convoi.bretelle, ch = CB.convoi.chemin(b.chemin.pts.slice().reverse()), bouche = ch.L - b.bouche, x = CB.monde.tunnel.x - 3;
-      CB.convoi.lancer(Rm, { id, chemin: ch, ech: 15.5, boucle: true, cache: (u, p) => p[0] < x, phases: [{ de: bouche - 6, a: bouche + 58, v: 15, apres: () => echo() }, { attendre: 3 }, { de: bouche + 58, a: bouche - 6, v: 12 }, { attendre: 3.5 }] });
+      CB.convoi.lancer(Rm, { id, oeil: v.oeil, garde: 34, chemin: ch, ech: 15.5, boucle: true, cache: (u, p) => p[0] < x, phases: [{ de: bouche - 6, a: bouche + 15, v: 13, apres: () => echo() }, { attendre: 3 }, { de: bouche + 15, a: bouche - 6, v: 10 }, { attendre: 3.5 }] });
     }
   }
   const echo = () => { for (const [r, v] of [[0, .06], [.55, .03], [1.05, .015]]) for (const f of [622, 784]) S().note({ f, f2: f * .98, d: .6, v, retard: r, forme: 'triangle', attaque: .05 }); };
@@ -206,7 +209,7 @@ body.cb-immersion .mn,body.cb-immersion #brosses,body.cb-immersion #caisse,body.
     if (!id) { let dm = 1e9; for (const k in Rm.trains) { const v = Rm.trains[k].vehicules[0]; const q = Math.hypot(v.x - ici.oeil[0], v.z - ici.oeil[2]) + (Rm.trains[k].pleine ? 1e4 : 0); if (q < dm) { dm = q; id = k; } } }
     if (!id) return;
     $('cb-noir').style.opacity = '.85';
-    setTimeout(() => { CB.convoi.arreter(Rm); CB.main.courante = null; rail = { id, mode: 'voiture', revenir: ici }; mode = 'train'; regardA = { lacet: 0, tangage: 0 }; voir('voiture'); $('cb-noir').style.opacity = '0'; dire(); siffler(); }, 230);
+    setTimeout(() => { CB.convoi.arreter(Rm); CB.main.courante = null; CB.main.affiner(V, CB.D, null, true); CB.monde.lampes(null); rail = { id, mode: 'voiture', revenir: ici }; mode = 'train'; regardA = { lacet: 0, tangage: 0 }; voir('voiture'); $('cb-noir').style.opacity = '0'; dire(); siffler(); }, 230);
   }
   CB.monter = monter;
   /* trois places : sur le toit de la première voiture (la nôtre), à la fenêtre, auprès du mécanicien */
@@ -234,9 +237,10 @@ body.cb-immersion .mn,body.cb-immersion #brosses,body.cb-immersion #caisse,body.
   function image(dt) {
     temps += dt; sifflet = Math.max(0, sifflet - dt);
     CB.main.image(V, CB.D, CB.monde.voisins, mode === 'petit' ? ici : null, temps, V.camera.oeil);
+    CB.fumee.image(V, Rm, dt, mode !== 'maquette');
     if (mode === 'maquette') {
       if (sale && temps - (image.t || 0) > 1.5) { image.t = temps; replacer(); }
-      const b = V.camera.but; b.x = borne(b.x, -110, 150); b.z = borne(b.z, -60, 60); b.y = borne(b.y, 66, 125); b.dist = borne(b.dist, 45, 380); b.el = borne(b.el, .1, 1.35); b.az = borne(b.az, -1.5, 1.5); return;
+      const b = V.camera.but; b.x = borne(b.x, -160, 200); b.z = borne(b.z, -95, 95); b.y = borne(b.y, 66, 125); b.dist = borne(b.dist, 45, 440); b.el = borne(b.el, .1, 1.35); b.az = borne(b.az, -1.5, 1.5); return;
     }
     if (mode === 'petit' && ici) dessinerRonds();
     if (mode === 'train' && rail && rail.mode === 'voiture') surLeToit(dt);
@@ -277,8 +281,10 @@ body.cb-immersion .mn,body.cb-immersion #brosses,body.cb-immersion #caisse,body.
     attendre();
   };
   function brancher() {
-    ({ M, R: Rm, V } = GR.page); CB.M = M; CB.V = V; CB.R = Rm;
+    ({ M, R: Rm, V } = GR.page); CB.main.M = M; CB.M = M; CB.V = V; CB.R = Rm;
     CB.monde.effacer();
+    /* les anciennes bouffées du grenier, invisibles depuis gr-effets, coûtaient encore leurs triangles */
+    for (const k of [...V.mobile.ex.keys()]) if (/^bouffee\d/.test(k)) V.mobile.oter(k);
     /* dans la salle il n'y a que la table : les autres lieux du grenier ramènent à elle */
     V.camera.vue = (n, s) => V.camera.viser(MAQUETTE, s == null ? 1.2 : s);
     V.chaqueImage.push(image);
@@ -287,7 +293,7 @@ body.cb-immersion .mn,body.cb-immersion #brosses,body.cb-immersion #caisse,body.
     M.ecouter(() => { sale = true; });
     const toile = $('gr-toile'); let p = null;
     const surCabine = (e) => {
-      const po = CB.monde.porte; if (!po) return false; const r = V.rayon(e.clientX, e.clientY), x1 = M.supports.table.x + M.supports.table.l / 2;
+      const po = CB.monde.porte; if (!po) return false; const r = V.rayon(e.clientX, e.clientY), x1 = M.supports.table.x + Math.max(M.supports.table.l, CB.table.l) / 2;
       return CB.juger_boite(r.o.toArray(), r.d.toArray(), { min: [x1 + 1, 0, po.z - 33], max: [x1 + 62, 222, po.z + 33] }, 0) < 1e8;
     };
     toile.addEventListener('pointerdown', (e) => { p = e.isPrimary ? { x: e.clientX, y: e.clientY } : null; }, true);

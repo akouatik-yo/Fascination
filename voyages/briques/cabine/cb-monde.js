@@ -58,12 +58,12 @@ void main(){ vec3 d = normalize(vD); vec2 u = vec2(fract(atan(d.x, -d.z) / (2. *
     /* les ombres de la table et de la cabine, et quelques jouets géants */
     const o = document.createElement('canvas'); o.width = o.height = 128; const xo = o.getContext('2d'); xo.filter = 'blur(12px)'; xo.fillStyle = 'rgba(0,0,0,.65)'; xo.fillRect(22, 22, 84, 84);
     const to = new T.CanvasTexture(o), ombre = (w, d, px, pz) => { const q = new T.Mesh(new T.PlaneGeometry(w * 1.5, d * 1.5), new T.MeshBasicMaterial({ map: to, transparent: true, depthWrite: false })); q.rotation.x = -PI / 2; q.position.set(px, .4, pz); q.renderOrder = 17; V.scene.add(q); M3.salle.push(q); };
-    M3.salle = [sol]; V.scene.add(sol); ombre(240, 130, 0, 0); ombre(64, 64, 151, 0);
+    M3.salle = [sol]; V.scene.add(sol); ombre(CB.table.l, CB.table.p, 0, 0); ombre(64, 64, CB.table.l / 2 + 31, 0);
     V.lot('cb:jouets', { ombre: false }).mettre('j', { solide: solide((f) => {
       /* un ballon de cirque, des cubes, une pile de livres, une toupie */
       const ballon = (px, pz, r) => { f.sphere(r, { x: px, y: r, z: pz, cotes: 20, etages: 14, couleur: '#f0e2c4', brille: .7 }); for (let i = 0; i < 5; i++) f.sphere(r * 1.005, { x: px, y: r, z: pz, ex: .34, ry: i * PI / 5, cotes: 18, etages: 12, couleur: i % 2 ? '#b8303c' : '#2a4a86', brille: .7 }); };
       ballon(-40, 128, 19); ballon(196, -96, 11);
-      [[-170, 0, 60, 34, '#2f7f70'], [-178, 34, 66, 28, '#c98a2e'], [-172, 62, 58, 22, '#b23a48'], [-130, 0, 104, 26, '#3d5a9a']].forEach(([px, y, pz, c, k], i) => { f.boite(c, c, c, { x: px, y, z: pz, ry: i * .4, couleur: k, biseau: 3 }); f.boite(c * .62, c * .62, c + .6, { x: px, y: y + c * .19, z: pz, ry: i * .4, couleur: '#f0e2c4' }); });
+      [[-238, 0, 60, 34, '#2f7f70'], [-246, 34, 66, 28, '#c98a2e'], [-240, 62, 58, 22, '#b23a48'], [-205, 0, 118, 26, '#3d5a9a']].forEach(([px, y, pz, c, k], i) => { f.boite(c, c, c, { x: px, y, z: pz, ry: i * .4, couleur: k, biseau: 3 }); f.boite(c * .62, c * .62, c + .6, { x: px, y: y + c * .19, z: pz, ry: i * .4, couleur: '#f0e2c4' }); });
       let y = 0; for (let i = 0; i < 5; i++) { const ht = 9 + (i * 5 % 7); f.boite(54 - i * 4, ht, 38 - i * 2, { x: 30, y, z: -150, ry: (i % 2 ? .18 : -.12) * (i + 1) * .5, couleur: ['#7a2f3a', '#2f5a6a', '#8a6a2e', '#3f5a3a', '#5a3a6a'][i], biseau: 1.5 }); f.boite(52 - i * 4, ht - 3, 36 - i * 2 + .8, { x: 30.8, y: y + 1.5, z: -150, ry: (i % 2 ? .18 : -.12) * (i + 1) * .5, couleur: '#f0e2c4' }); y += ht; }
       f.tour([[0, 0], [9, 11], [13, 15], [9, 18], [2, 20], [2, 28], [0, 28]], { x: 70, z: 132, cotes: 18, couleur: '#d04a3a', brille: .8 }); f.tore(12.8, 1, { x: 70, y: 15, z: 132, couleur: '#e8c46a', cotes: 20 });
     }) });
@@ -74,9 +74,9 @@ void main(){ vec3 d = normalize(vD); vec2 u = vec2(fract(atan(d.x, -d.z) / (2. *
   const guirlande = (() => { const L = [], cables = [[[-215, 158, -120], [-40, 174, -215], 26], [[-40, 174, -215], [250, 144, -130], 30], [[-262, 128, 95], [-215, 158, -120], 24]]; for (const [a, b, fl] of cables) for (let i = 1; i < 14; i++) { const u = i / 14; L.push([a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u - Math.sin(u * PI) * fl, a[2] + (b[2] - a[2]) * u, i]); } return { L, cables }; })();
   function lueurs(V) {
     V.lot('cb:bougies', { ombre: false }).mettre('b', { solide: solide((f) => {
-      for (const [x, z, h] of BOUGIES) { f.tour([[17, 0], [14, 4], [5, 8], [3.4, h - 52], [9, h - 46], [11, h - 42], [0, h - 42]], { x, z, cotes: 14, couleur: '#c99a44', brille: .9 }); f.cylindre(7, 7.4, 36, { x, y: h - 42, z, cotes: 16, couleur: '#f3e2bc', lueur: .32 }); for (let i = 0; i < 5; i++) f.sphere(1.7, { x: x + Math.cos(i * 1.9) * 7, y: h - 9 - (i * 7 % 11), z: z + Math.sin(i * 1.9) * 7, ey: 2.4, couleur: '#f8ead0', lueur: .35 }); f.barre([x, h - 6, z], [x, h - 2, z], .5, { couleur: '#2a1a14' }); f.sphere(3, { x, y: h + 2.4, z, ey: 2, couleur: '#ffd27a', lueur: 1 }); }
-      for (const [a, b, fl] of guirlande.cables) { const pts = []; for (let i = 0; i <= 14; i++) { const u = i / 14; pts.push([a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u - Math.sin(u * PI) * fl, a[2] + (b[2] - a[2]) * u]); } f.tube(pts, .5, { cotes: 4, couleur: '#3a2a22' }); }
-      for (const [x, y, z, i] of guirlande.L) { f.cylindre(.9, .9, 1.4, { x, y: y - 2, z, couleur: '#6a5a3a' }); f.sphere(2.1, { x, y: y - 3.6, z, couleur: ['#ffd27a', '#ffb060', '#ffe6a8'][i % 3], lueur: 1 }); }
+      for (const [x, z, h] of BOUGIES) { f.tour([[17, 0], [14, 4], [5, 8], [3.4, h - 52], [9, h - 46], [11, h - 42], [0, h - 42]], { x, z, cotes: 14, couleur: '#c99a44', brille: .9 }); f.cylindre(7, 7.4, 36, { x, y: h - 42, z, cotes: 16, couleur: '#f3e2bc', lueur: .32 }); for (let i = 0; i < 5; i++) f.sphere(1.7, { cotes: 6, etages: 4, x: x + Math.cos(i * 1.9) * 7, y: h - 9 - (i * 7 % 11), z: z + Math.sin(i * 1.9) * 7, ey: 2.4, couleur: '#f8ead0', lueur: .35 }); f.barre([x, h - 6, z], [x, h - 2, z], .5, { couleur: '#2a1a14' }); f.sphere(3, { cotes: 9, etages: 6, x, y: h + 2.4, z, ey: 2, couleur: '#ffd27a', lueur: 1 }); }
+      for (const [a, b, fl] of guirlande.cables) { const pts = []; for (let i = 0; i <= 14; i++) { const u = i / 14; pts.push([a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u - Math.sin(u * PI) * fl, a[2] + (b[2] - a[2]) * u]); } f.tube(pts, .5, { cotes: 3, couleur: '#3a2a22' }); }
+      for (const [x, y, z, i] of guirlande.L) { f.cylindre(.9, .9, 1.4, { cotes: 6, x, y: y - 2, z, couleur: '#6a5a3a' }); f.sphere(2.1, { cotes: 7, etages: 4, x, y: y - 3.6, z, couleur: ['#ffd27a', '#ffb060', '#ffe6a8'][i % 3], lueur: 1 }); }
     }) });
     const pts = [], tailles = [], cols = [];
     const p = (x, y, z, t, c) => { pts.push(x, y, z); tailles.push(t); cols.push(...c); };
@@ -98,10 +98,14 @@ void main(){ vec3 d = normalize(vD); vec2 u = vec2(fract(atan(d.x, -d.z) / (2. *
     const L = [[-70, 132, 55, 150, [1, .62, .28], .6], [80, 124, -35, 140, [1, .52, .22], .6], [10, 196, 25, 270, [.86, .8, .92], .22], [138, 112, 30, 90, [1, .6, .3], .7], [-108, 94, -10, 70, [1, .66, .34], .6]];
     const appliquer = () => {
       const p = M3.petit;
-      ton(U.uTonJour, p ? [.52, .45, .5] : [.7, .53, .4]); ton(U.uTonOmbre, p ? [.22, .22, .43] : [.31, .24, .36]); ton(U.uTonSoleil, [.5, .33, .2]); ton(U.uFond, [.1, .07, .1]); U.uNuit.value = .8;
+      ton(U.uTonJour, p ? [.52, .45, .5] : [.7, .53, .4]); ton(U.uTonOmbre, p ? [.29, .26, .41] : [.31, .24, .36]); ton(U.uTonSoleil, [.5, .33, .2]); ton(U.uFond, [.1, .07, .1]); U.uNuit.value = .8;
       if (U.uMain) U.uMain.value = p ? 1 : .35;
     };
     V.regler = (o) => { regler({ heure: HEURE, saison: o && o.saison }); appliquer(); };
+    /* entre les rails : deux lampes rasantes de part et d'autre de la voie, entre les roues */
+    M3.lampes = (v) => { const rail = v && v.id === 'rails'; L.forEach(([x, y, z, r, c, f], i) => Object.assign(V.lampes[i], { x, y, z, r, c, f }));
+      if (rail) { const o = v.oeil, dx = v.regard[0] - o[0], dz = v.regard[2] - o[2], l = Math.hypot(dx, dz) || 1; [[-1, 9, [1, .62, .26]], [1, 16, [.55, .7, 1]]].forEach(([s, d, c], k) => Object.assign(V.lampes[k], { x: o[0] + dx / l * d - dz / l * s * 7, y: o[1] + .3, z: o[2] + dz / l * d + dx / l * s * 7, r: 17, c, f: 1.5 })); }
+      V.regler({}); };
     M3.eclairer = () => { appliquer(); V.perdreTout(); };
     V.lampes.forEach((l, i) => { const [x, y, z, r, c, f] = L[i]; Object.assign(l, { x, y, z, r, c, f, toujours: 1 }); });
     V.regler({});
@@ -109,7 +113,8 @@ void main(){ vec3 d = normalize(vD); vec2 u = vec2(fract(atan(d.x, -d.z) / (2. *
 
   /* ── ce qui n'est pas la table s'efface ── */
   const nettoyes = new WeakSet();
-  const garde = (n) => n === 'piece:table' || /:table/.test(n) || /^cb/.test(n);
+  /* la cascade qui tombait du bord du grenier n'a plus de bord : la table élargie la cache, avec son seau */
+  const garde = (n) => !(CB.table.l > 240 && n === 'seaux:table') && (n === 'piece:table' || /:table/.test(n) || /^cb/.test(n));
   function trier(V) {
     for (const [n, l] of V.lots) { if (nettoyes.has(l) || garde(n)) continue; nettoyes.add(l); l.o = Object.assign({}, l.o, { visible: () => false }); V.sceneOmbre.remove(l.ombre, l.soupleOmbre); V.ombresSales = true; }
   }
@@ -119,13 +124,13 @@ void main(){ vec3 d = normalize(vD); vec2 u = vec2(fract(atan(d.x, -d.z) / (2. *
       const f = m.material && m.material.fragmentShader || '';
       if (m.isPoints || f.includes('mix(.075, .035')) { m.layers.set(5); continue; }
       const g = m.geometry; if (!g || !g.attributes.position || !m.isMesh || g.attributes.os) continue;
-      g.computeBoundingBox(); const b = g.boundingBox; if (b.min.z > 90 && b.max.y < 40) m.layers.set(5);
+      g.computeBoundingBox(); const b = g.boundingBox; if (b.min.z > 90 && b.max.y < 40 || CB.table.l > 240 && b.max.z > 80 && b.max.z < 110 && b.min.y < 5 && b.max.y > 60 && b.max.x - b.min.x < 60) m.layers.set(5);
     }
   }
 
   /* ── les modèles ── */
   const LAITON = '#d9a94a', BOIS = '#7a4327', SOMBRE = '#3c2018', VELOURS = '#93203a', VELOURS2 = '#6d1330';
-  const solide = (fn) => { const f = GR.forme(); fn(f); return f.fin(); };
+  const solide = (fn) => CB.solide(fn);
   /* la cabine : 60 × 60 × 205, le rideau vers +z ; la petite porte sur la face -x, à la hauteur de la table */
   const cabine = (yp) => solide((f) => {
     f.boite(64, 4, 64, { couleur: SOMBRE });
@@ -167,10 +172,29 @@ void main(){ vec3 d = normalize(vD); vec2 u = vec2(fract(atan(d.x, -d.z) / (2. *
     f.boite(.4, 12, 11, { x: -2.6, couleur: '#0d0a18', trait: false }); f.sphere(.8, { x: 1.9, y: 15, couleur: '#ffcf70', lueur: 1 }); f.cylindre(1, 1, .4, { x: 1.9, y: 15.6, couleur: SOMBRE });
   });
 
+  /* la table de la pièce (cm) ; le réseau du grenier (240 × 130) reste tel quel au milieu, une bordure décorée fait le reste.
+     echelle : centimètres de la pièce pour un du grenier (1 : la même maquette). */
+  CB.table = Object.assign({ l: 350, p: 206, echelle: 1 }, CB.table);
+  const bordure = (L, P) => solide((f) => {
+    const h = GR.hasard(131), X = L / 2, Z = P / 2, x0 = 120, z0 = 65, BOIS = '#7a4327', MOUSSE = ['#7f9a55', '#8ea862', '#6f8a4c'];
+    /* quatre plateaux, un peu plus bas que le réseau */
+    for (const s of [-1, 1]) { f.boite(L, 5, Z - z0, { x: 0, y: 70.6, z: s * (z0 + Z) / 2, couleur: '#ddd2c2' }); f.boite(X - x0, 5, z0 * 2, { x: s * (x0 + X) / 2, y: 70.6, z: 0, couleur: '#ddd2c2' }); }
+    /* la margelle de bois, son jonc de laiton, les coins et quatre pieds */
+    for (const s of [-1, 1]) { f.boite(L + 7, 8, 5, { x: 0, y: 69, z: s * (Z + 1), couleur: BOIS, motif: 'boisx', biseau: 1 }); f.boite(5, 8, P + 7, { x: s * (X + 1), y: 69, z: 0, couleur: BOIS, motif: 'boisz', biseau: 1 }); f.barre([-X, 77, s * (Z + 1)], [X, 77, s * (Z + 1)], .6, { cotes: 8, couleur: '#d9a94a', brille: .9 }); f.barre([s * (X + 1), 77, -Z], [s * (X + 1), 77, Z], .6, { cotes: 8, couleur: '#d9a94a', brille: .9 }); }
+    for (const sx of [-1, 1]) for (const sz of [-1, 1]) { f.sphere(3.2, { x: sx * (X + 1), y: 77.6, z: sz * (Z + 1), couleur: '#d9a94a', brille: 1, cotes: 14 }); f.cylindre(3.2, 5, 69, { x: sx * (X - 7), z: sz * (Z - 7), cotes: 12, couleur: BOIS, motif: 'boisy' }); }
+    /* un chemin de gravier qui fait le tour, des bancs de mousse, des fleurs, une barrière blanche */
+    const gx = (x0 + X) / 2, gz = (z0 + Z) / 2;
+    for (let i = 0; i < 220; i++) { const u = h() * 4 | 0, v = h() * 2 - 1, x = u < 2 ? v * gx : (u === 2 ? -gx : gx) + (h() - .5) * 7, z = u < 2 ? (u ? gz : -gz) + (h() - .5) * 7 : v * gz; f.sphere(.7 + h() * .8, { x, y: 75.5, z, ey: .45, cotes: 5, etages: 3, couleur: ['#c9b79a', '#b5a58e', '#e2d4bc'][i % 3], trait: false }); }
+    for (let i = 0; i < 80; i++) { const u = h() * 4 | 0, v = h() * 2 - 1, r = h() < .5 ? .15 : .85, x = u < 2 ? v * (X - 6) : (u === 2 ? -1 : 1) * (x0 + 5 + r * (X - x0 - 11)), z = u < 2 ? (u ? 1 : -1) * (z0 + 5 + r * (Z - z0 - 11)) : v * (Z - 6); if (x > X - 26 && Math.abs(z) < 60) continue;
+      f.sphere(2 + h() * 3, { x, y: 75.4, z, ey: .38, bosses: .8, cotes: 8, etages: 4, couleur: MOUSSE[i % 3], trait: false });
+      if (i % 3 === 0) for (let k = 0; k < 3; k++) { const fx = x + (h() - .5) * 5, fz = z + (h() - .5) * 5; f.barre([fx, 75.6, fz], [fx, 78.4, fz], .18, { cotes: 3, couleur: '#4f8f4a', trait: false, brille: .02 }); f.sphere(.75, { x: fx, y: 78.6, z: fz, cotes: 6, etages: 4, couleur: ['#f4c04a', '#fff0da', '#d8506a'][k], trait: false }); } }
+    for (const s of [-1, 1]) for (let x = -X + 9; x < X - 10; x += 7) { if (Math.abs(x % 70) < 12) continue; f.boite(1, 4.5, 1, { x, y: 75.5, z: s * (Z - 4), couleur: '#f0e2c4' }); f.boite(7, .8, .5, { x: x + 3.5, y: 78, z: s * (Z - 4), couleur: '#f0e2c4' }); }
+  });
   /* où poser : une place libre près d'un bord (ni voie, ni objet) */
   M3.donnees = (M, V) => {
-    const S = M.supports.table, x0 = S.x - S.l / 2, x1 = S.x + S.l / 2, z0 = S.z - S.p / 2, z1 = S.z + S.p / 2, Y = S.y, rel = M._relief;
-    const sol = (x, z) => rel ? rel.hauteur('table', x, z) : Y, eau = (x, z) => rel && rel.eau('table', x, z);
+    const S = M.supports.table, sx = Math.max(S.l, CB.table.l) / 2, sz = Math.max(S.p, CB.table.p) / 2, x0 = S.x - sx, x1 = S.x + sx, z0 = S.z - sz, z1 = S.z + sz, Y = S.y, rel = M._relief;
+    const dessus = (x, z) => Math.abs(x - S.x) <= S.l / 2 && Math.abs(z - S.z) <= S.p / 2;
+    const sol = (x, z) => (!dessus(x, z) ? Y - .4 : rel ? rel.hauteur('table', x, z) : Y), eau = (x, z) => (rel && dessus(x, z) ? rel.eau('table', x, z) : null);
     const objets = Object.values(M.objets).filter((o) => o.support === 'table').map((o) => {
       const s = GR.solide(o.modele, null, o.options); if (!s) return null; const m = GR.matrice({ x: o.x, y: o.y, z: o.z, rx: o.rx, ry: o.ry, rz: o.rz, ech: o.ech || 1 }), min = [1e9, 1e9, 1e9], max = [-1e9, -1e9, -1e9];
       for (let i = 0; i < 8; i++) { const p = [i & 1 ? s.boite.max[0] : s.boite.min[0], i & 2 ? s.boite.max[1] : s.boite.min[1], i & 4 ? s.boite.max[2] : s.boite.min[2]]; for (let k = 0; k < 3; k++) { const v = m[k * 4] * p[0] + m[k * 4 + 1] * p[1] + m[k * 4 + 2] * p[2] + m[k * 4 + 3]; if (v < min[k]) min[k] = v; if (v > max[k]) max[k] = v; } }
@@ -187,7 +211,8 @@ void main(){ vec3 d = normalize(vD); vec2 u = vec2(fract(atan(d.x, -d.z) / (2. *
   const chercher = (D, x, zs, rx, rz) => { for (const z of zs) if (libre(D, x, z, rx, rz)) return { x, y: D.sol(x, z), z }; return { x, y: D.sol(x, zs[0]), z: zs[0] }; };
   /* (re)pose la porte, le tunnel et la flèche d'après le réseau du moment */
   M3.placer = (V, D) => {
-    const t = D.table, ZS = [12, 2, 22, -8, 32, -18, 40, -28, 46, -38];
+    const t = D.table; V.lot('cb:bordure').mettre('b', { solide: bordure(t.x1 - t.x0, t.z1 - t.z0) });
+    const ZS = [12, 2, 22, -8, 32, -18, 40, -28, 46, -38];
     const porte = chercher(D, t.x1 - 3.5, ZS, 4, 6), zt = [-10, 5, -24, 20, -38, 35, -48, 48, -2, 12, -17, 28];
     /* la malle veut du plat devant elle : la bretelle ne traverse pas la montagne */
     const bosse = (z) => { let m = 0; for (let x = t.x0 + 2; x < t.x0 + 48; x += 4) for (const dz of [-9, -4, 0, 4, 9]) m = Math.max(m, D.sol(x, z + dz) - t.y); return m; };

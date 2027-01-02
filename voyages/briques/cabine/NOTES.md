@@ -17,6 +17,13 @@ La table du petit train dans la salle de jeu, la cabine qui rapetisse, la vie à
 - **Le train** : sur le toit de la première voiture, à la fenêtre, auprès du mécanicien ; sifflet ; les habitants sautillent.
 - **Retour** : la flèche peinte près de la gare mène à la petite porte, au bas de la cabine.
 
+## De près
+Vues fixes, donc un jeu d'objets fins par vue (`CB.main.affiner` : côtés nombreux, petit biseau, normales lissées par
+`GR.finesse`), le reste en version simple ; le chasse-neige d'hiver est ôté entre les rails. Mesuré, image entière avec
+les ombres mobiles : 245 000 triangles au plus. La peinture ne s'écaille qu'aux arêtes.
+La table fait 3,50 × 2,06 (`CB.table = { l, p, echelle }`, à poser avant le chargement) : le réseau 2,40 × 1,30 au milieu,
+une bordure décorée autour.
+
 ## Pour la pièce
 `CB.entrer()` · `CB.sortir()` · `CB.etat` → `{ mode: 'maquette'|'petit'|'train', ici, vues, train }` · `CB.surChange(fn)` ·
 `?arrivee=cabine` (droit au rideau) · `?fond=image` puis `CB.surImage(vue, pose)` : table et cabine sur fond transparent,
@@ -28,8 +35,4 @@ La malle à voûte de pierre au bout gauche de la table : `CB.monde.tunnel` = `{
 raccordée au réseau par `CB.convoi.bretelle` ; le grand voyage partira de là, vers -x.
 
 ## Dans le grenier
-`gr-rendu.js` seul, en options sans effet par défaut : `GR.optRendu`, `opt.alpha`, `opt.peau`, `V.camera.fixe`.
-
-## Écart avec la pièce
-`objets-de-jeu` de la pièce prévoit une table de 3,50 × 2,06 et la cabine à 2,65 m de son centre ; ici la table du grenier fait
-2,40 × 1,30 et la cabine est à 1,51 m. Posée sur l'image de la pièce, la table vivante ne la recouvrira pas exactement.
+`gr-rendu.js` et `gr-forme.js`, en options sans effet par défaut : `GR.finesse`, ombres des exemplaires fins, `GR.optRendu`, `opt.alpha`, `opt.peau`, `V.camera.fixe`.

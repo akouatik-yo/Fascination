@@ -19,7 +19,7 @@
     const m = [porte.x + 3, porte.y + .8, porte.z], fond = [porte.x - 110, porte.y + .8, porte.z], cand = [];
     for (const v of D.voies) for (let i = 2; i < v.pts.length - 2; i++) {
       const j = v.pts[i], t = unite(sub(v.pts[i + 2], v.pts[i - 2])), s = t[0] > 0 ? -1 : 1, but = [t[0] * s, t[1] * s, t[2] * s], d = long(sub(j, m));
-      if (j[0] < m[0] + 10 || d > 130 || Math.abs(j[1] - m[1]) > 6) continue;
+      if (j[0] < m[0] + 10 || d > 200 || Math.abs(j[1] - m[1]) > 6) continue;
       cand.push({ v, i, j, sens: s, but, note: d + (1 + but[0]) * 30 + Math.abs(j[2] - m[2]) * .3 });
     }
     cand.sort((a, b) => a.note - b.note);
@@ -61,6 +61,8 @@
   /* à appeler après la marche du grenier et avant que le rendu ne pose les trains */
   C.image = (Rm, dt) => {
     const a = C.actif; if (!a) return;
+    /* un autre train ne vient pas se mettre sous notre nez pendant la manœuvre */
+    if (a.oeil) for (const id in Rm.trains) if (id !== a.id) for (const v of Rm.trains[id].vehicules) if (Math.hypot(v.x - a.oeil[0], v.z - a.oeil[2]) < a.garde) v.etat = 'range';
     const t = Rm.trains[a.id]; if (!t) { C.actif = null; return; }
     const ph = a.phases[a.i]; let du = 0;
     if (ph.attendre != null) { a.t += dt; if (a.t >= ph.attendre) { a.t = 0; a.i++; if (ph.apres) ph.apres(); } }

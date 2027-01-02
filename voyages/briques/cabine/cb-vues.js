@@ -65,7 +65,14 @@
       let vie = 0; const af = Math.atan2(f[0], f[2]);
       for (const q of solides) { const dx = (q.boite.min[0] + q.boite.max[0]) / 2 - oeil[0], dz = (q.boite.min[2] + q.boite.max[2]) / 2 - oeil[2], l = Math.hypot(dx, dz), da = Math.atan2(Math.sin(Math.atan2(dx, dz) - af), Math.cos(Math.atan2(dx, dz) - af)); if (l > 9 && l < 70 && Math.abs(da) < Math.atan(tx) * .85) vie += RE.maison.test(q.modele) || RE.gare.test(q.modele) || /clocher/.test(q.modele) ? 2 : 1; }
       if (o.vie && vie < o.vie) return -1;
-      return vus / tous * 2 + libre / n + Math.min(vie, 12) / 12 * 1.1;
+      /* pas plus d'un cinquième de l'image pris par un volume proche (sauf le sujet) */
+      let masse = 0;
+      for (const u of [-.92, -.62, -.31, 0, .31, .62, .92]) for (const v of [-.62, 0, .45]) {
+        const d = unite(add(add(f, dr, u * tx), h, v * ty));
+        if (S.objets.some((q) => q !== o.sauf && q !== o.cible && q.boite && q.boite.max[1] - q.boite.min[1] > .7 && boite(oeil, d, q.boite, 0) < 11)) masse++;
+      }
+      if (masse > (o.masseMax || 4)) return -1;
+      return vus / tous * 2 - masse / 8 + libre / n + Math.min(vie, 12) / 12 * 1.1;
     }
     const sortie = [], ajouter = (id, nom, c, champ) => {
       if (!c) return false;
@@ -150,7 +157,7 @@
     /* 10. entre les rails, la voie file devant (et le train arrive) */
     {
       const L = []; const pas = Math.max(1, voie.length / 50 | 0);
-      for (let i = 0; i < voie.length; i += pas) { const q = voie[i], a = voie[i + 8]; if (!a || Math.abs(q.t[1]) > .15 || long(sub(a.p, q.p)) > 40) continue; L.push({ oeil: add(q.p, [0, 1.5, 0]), voie: q.p, regard: add(a.p, [0, 2, 0]), sujet: [add(a.p, [0, 1.6, 0]), add(voie[i + 4].p, [0, 1.4, 0])], pres: 4, champ: 60 }); }
+      for (let i = 0; i < voie.length; i += pas) { const q = voie[i], a = voie[i + 8]; if (!a || Math.abs(q.t[1]) > .15 || long(sub(a.p, q.p)) > 40) continue; L.push({ oeil: add(q.p, [0, .6, 0]), voie: q.p, regard: add(a.p, [0, 2.1, 0]), sujet: [add(a.p, [0, 1.6, 0]), add(voie[i + 4].p, [0, 1.4, 0])], pres: 4, champ: 60 }); }
       ajouter('rails', 'Entre les rails', choisir(L, 60), 60);
     }
     /* 11. le plus haut sommet du relief */
@@ -161,9 +168,9 @@
     /* 12. la place, au milieu des maisons */
     ajouter('place', 'Sur la place', choisir(autour(village, [10, 15, 21, 28, 36], H, (p, a) => ({ oeil: p, regard: [village[0], p[1] + 2, village[2]], sujet: bati.length ? bati.slice(0, 4).map((o) => [(o.boite.min[0] + o.boite.max[0]) / 2, o.boite.max[1] + 1, (o.boite.min[2] + o.boite.max[2]) / 2]) : null }), .2)));
     /* 13. la petite porte : le bas de la cabine */
-    if (S.porte) { const P = S.porte, L = []; for (const d of [20, 24, 17, 28]) for (const dz of [4, -4, 8, -8, 0]) L.push({ oeil: auSol(P.x - d, P.z + dz, H), regard: [P.x, P.y + 7.5, P.z], sujet: [[P.x - 1, P.y + 4, P.z]], champ: 56 }); const c = choisir(L, 56) || { oeil: [P.x - 14, P.y + 9, P.z], regard: [P.x, P.y + 4, P.z], champ: 56 }; ajouter('porte', 'La petite porte', c, 56) || sortie.push({ id: 'porte', nom: 'La petite porte', oeil: c.oeil, regard: c.regard, champ: 56, pied: auSol(c.oeil[0], c.oeil[2], 0) }); }
+    if (S.porte) { const P = S.porte, L = []; for (const d of [20, 24, 17, 28, 14]) for (const dz of [4, -4, 8, -8, 0, 13, -13]) L.push({ sauf: null, masseMax: 2, oeil: auSol(P.x - d, P.z + dz, H), regard: [P.x, P.y + 7.5, P.z], sujet: [[P.x - 1, P.y + 4, P.z]], champ: 56 }); const c = choisir(L, 56) || { oeil: [P.x - 14, P.y + 9, P.z], regard: [P.x, P.y + 4, P.z], champ: 56 }; ajouter('porte', 'La petite porte', c, 56) || sortie.push({ id: 'porte', nom: 'La petite porte', oeil: c.oeil, regard: c.regard, champ: 56, pied: auSol(c.oeil[0], c.oeil[2], 0) }); }
     /* 14. le tunnel par où le train quittera la table */
-    if (S.tunnel) { const P = S.tunnel, L = []; for (const d of [16, 22, 28]) for (const dz of [0, 7, -7, 13, -13]) L.push({ oeil: auSol(P.x + d, P.z + dz, H), regard: [P.x + 5, P.y + 3, P.z], sujet: [[P.x + 2, P.y + 4, P.z], [P.x + 9, P.y + 1.2, P.z]] }); ajouter('tunnel', 'Devant le grand tunnel', choisir(L)); }
+    if (S.tunnel) { const P = S.tunnel, L = []; for (const d of [16, 22, 28]) for (const dz of [0, 7, -7, 13, -13, 19, -19]) if (!presVoie(auSol(P.x + d, P.z + dz, H), 9)) L.push({ masseMax: 6, oeil: auSol(P.x + d, P.z + dz, H), regard: [P.x + 5, P.y + 3, P.z], sujet: [[P.x + 2, P.y + 4, P.z], [P.x + 9, P.y + 1.2, P.z]] }); ajouter('tunnel', 'Devant le grand tunnel', choisir(L) || { oeil: [P.x + 24, P.y + 40, P.z + 16], regard: [P.x + 3, P.y + 3, P.z] }); }
     /* 15 et suivants : le bord du monde, face au vide ; les coins ; et, si la table est nue, la plaine */
     {
       const bord = (x, z, dx, dz) => { const L = []; for (const g of [0, 8, -8, 16, -16, 26]) for (const r of [2.2, 5]) { const p = auSol(x - dx * r + dz * g, z - dz * r + dx * g, H), s = (village[0] - p[0]) * dz - (village[2] - p[2]) * dx >= 0 ? 1 : -1; L.push({ oeil: p, regard: [p[0] + dx * 10 + dz * s * 30, p[1] - 7, p[2] + dz * 10 - dx * s * 30], champ: 58 }); } return choisir(L, 58); };

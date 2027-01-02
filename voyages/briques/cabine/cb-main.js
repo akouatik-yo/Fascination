@@ -9,18 +9,27 @@
 
   /* ── le grain, ajouté à toutes les matières du moteur (GR.optRendu.peau) ── */
   CB.PEAU = `uniform sampler2D uGrain; uniform float uMain; uniform vec3 uDoigt;
-vec3 peau(vec3 c, vec3 p, inout vec3 n){
+vec3 peau(vec3 c, vec3 p, inout vec3 n, float brille){
   if (uMain < .01) return c;
   vec3 a = abs(n); vec2 u = a.y > .55 ? p.xz : (a.x > a.z ? p.zy : p.xy);
-  float fin = texture(uGrain, u * .21).r, trace = texture(uGrain, vec2(u.x * .052 + u.y * .013, u.y * .36)).g, nappe = texture(uGrain, u * .021 + .31).b;
-  c *= 1. + uMain * ((fin - .5) * .3 + (trace - .5) * .25 + (nappe - .5) * .22);
-  if (n.y > .5 && p.y < 150.) { float s = texture(uGrain, u * .47 + .13).a; c = mix(c, c * 1.28 + .07, smoothstep(.7, .8, s) * uMain * .75); c *= 1. - smoothstep(.31, .2, s) * uMain * .3; }
-  float e = texture(uGrain, u * .083 + .57).b + (fin - .5) * .16;
-  float ecaille = smoothstep(.795, .81, e), bord = smoothstep(.765, .795, e) * (1. - ecaille);
-  c = mix(c, vec3(.8, .66, .47) * (.82 + trace * .36), ecaille * uMain * .68); c *= 1. - bord * uMain * .3;
-  vec2 d = vec2(texture(uGrain, u * .075 + vec2(.006, 0.)).b - texture(uGrain, u * .075 - vec2(.006, 0.)).b, texture(uGrain, u * .075 + vec2(0., .006)).b - texture(uGrain, u * .075 - vec2(0., .006)).b);
-  n = normalize(n + (a.y > .55 ? vec3(d.x, 0., d.y) : a.x > a.z ? vec3(0., d.y, d.x) : vec3(d.x, d.y, 0.)) * uMain * 3.2);
-  if (n.y > .6) { vec2 q = p.xz - uDoigt.xy; q = vec2(q.x * .82 - q.y * .57, q.x * .57 + q.y * .82) * vec2(1., .7); float r = length(q); if (r < uDoigt.z) { float s = sin(r * 7.4 + 1.6 * sin(atan(q.y, q.x) * 2. + r) + fin * 2.4); float f = smoothstep(uDoigt.z, uDoigt.z * .6, r) * uMain; c *= 1. - .26 * smoothstep(.1, .75, s) * f; c += .06 * smoothstep(-.2, -.8, s) * f; } }
+  float fin = texture(uGrain, u * .19).r, trace = texture(uGrain, vec2(u.x * .03 + u.y * .008, u.y * .16)).g;
+  float courbe = length(fwidth(n)) / max(length(fwidth(p)), 1e-4);
+  c *= 1. + uMain * ((fin - .5) * .09 + (trace - .5) * .11);
+  bool sol = n.y > .5 && p.y < 150.;
+  if (sol) {
+    float s = texture(uGrain, u * .13 + .13).a, s2 = texture(uGrain, u * .29 + .71).a;
+    c = mix(c, c * 1.2 + .07, smoothstep(.66, .76, s) * uMain * .7); c *= 1. - smoothstep(.34, .24, s) * uMain * .24; c *= 1. + (s2 - .5) * uMain * .16;
+    float floc = smoothstep(.6, .7, texture(uGrain, u * .07 + .4).b) * smoothstep(.6, .68, texture(uGrain, u * .21 + .9).a);
+    c = mix(c, vec3(.56, .6, .38) * (.8 + fin * .4), floc * uMain * .65);
+  }
+  float e = texture(uGrain, u * .27 + .57).b + (fin - .5) * .28;
+  float souple = abs(brille - .0196) < .003 ? 1. : 0.; /* brins, tissus : la marque brille .02, rien ne s'écaille */
+  float arete = smoothstep(.55, 1.7, courbe) * (sol && n.y > .9 ? 0. : 1.);
+  float use = (smoothstep(.6, .64, e) * arete + smoothstep(.89, .905, e) * (sol ? 0. : .5)) * (1. - souple);
+  c = mix(c, vec3(.82, .69, .5) * (.86 + trace * .28), clamp(use, 0., 1.) * uMain * .72);
+  if (!sol) { vec2 d = vec2(texture(uGrain, u * .12 + vec2(.004, 0.)).r - texture(uGrain, u * .12 - vec2(.004, 0.)).r, texture(uGrain, u * .12 + vec2(0., .004)).r - texture(uGrain, u * .12 - vec2(0., .004)).r);
+    n = normalize(n + (a.y > .55 ? vec3(d.x, 0., d.y) : a.x > a.z ? vec3(0., d.y, d.x) : vec3(d.x, d.y, 0.)) * uMain * .22); }
+  if (n.y > .6) { vec2 q = p.xz - uDoigt.xy; q = vec2(q.x * .82 - q.y * .57, q.x * .57 + q.y * .82) * vec2(1., .7); float r = length(q); if (r < uDoigt.z) { float s = sin(r * 7.4 + 1.6 * sin(atan(q.y, q.x) * 2. + r) + fin * 2.4); float f = smoothstep(uDoigt.z, uDoigt.z * .6, r) * uMain; c *= 1. - .16 * smoothstep(.1, .75, s) * f; c += .04 * smoothstep(-.2, -.8, s) * f; } }
   return c;
 }
 `;
@@ -46,15 +55,20 @@ vec3 peau(vec3 c, vec3 p, inout vec3 n){
   (GR.etapesRendu = GR.etapesRendu || []).push({ nom: 'Le travail à la main', rang: 1, fn: (V) => { V.U.uGrain = { value: grain() }; V.U.uMain = { value: .4 }; V.U.uDoigt = { value: new T.Vector3(0, 0, 9) }; } });
 
   /* ═════════ les petites choses ═════════ */
-  const solide = (fn) => { const f = GR.forme(); fn(f); return f.fin(); };
+  const solide = CB.solide = (fn) => { const f = GR.forme(); fn(f); const s = f.fin(); s.fab = fn; return s; };
+  /* le même, vu de près : côtés nombreux, arêtes adoucies */
+  const enFin = (fn) => { GR.finesse = 2; try { return solide(fn); } finally { GR.finesse = 1; } };
+  const affine = (s) => { if (s.plus) return s.plus; const o = GR.origine.get(s); if (o) { GR.finesse = 2; try { s.plus = GR.solide(...o); } finally { GR.finesse = 1; } } else if (s.fab) s.plus = enFin(s.fab); return (s.plus = s.plus || s); };
   const FEUTRE = ['#4c8a46', '#68a04a', '#3d7444', '#86ad52', '#a3a24c'], MOUSSE = ['#6f8f3e', '#8aa04c', '#57793a'], LICHEN = ['#a9bd8a', '#c3c99a', '#8faa7c', '#d6c27a'];
 
   /* une touffe de feutrine : des brins plats, courbés, plantés dans un pâté de colle */
-  function touffe(f, h, x, y, z, ht, n, larg = .3) {
+  function touffe(f, h, x, y, z, ht, n, larg = .3, pres = false) {
+    if (pres) { for (let i = 0; i < n; i++) { const a = h() * PI * 2, r = h() * ht * .16, px = x + Math.cos(a) * r, pz = z + Math.sin(a) * r, l = ht * (.5 + h() * .6), p = a + (h() - .5), c = FEUTRE[Math.floor(h() * FEUTRE.length)], k = [[0, 0], [.07, .36], [.2, .68], [.46, .88 + h() * .12]];
+      f.tube(k.map(([u, v]) => [px + Math.cos(p) * l * u, y - .1 + l * v, pz + Math.sin(p) * l * u]), larg * (.45 + h() * .45), { r2: .015, cotes: 5, couleur: c, trait: false, brille: .02 }); } return; }
     for (let i = 0; i < n; i++) {
       const a = h() * PI * 2, r = h() * ht * .16, px = x + Math.cos(a) * r, pz = z + Math.sin(a) * r, l = ht * (.5 + h() * .6), p = a + (h() - .5), m = [px + Math.cos(p) * l * .14, y + l * .62, pz + Math.sin(p) * l * .14], c = FEUTRE[Math.floor(h() * FEUTRE.length)];
-      f.barre([px, y - .1, pz], m, larg * (.5 + h() * .5), { r2: larg * .38, cotes: 3, couleur: c, trait: false });
-      f.barre(m, [px + Math.cos(p) * l * .45, y + l * (.86 + h() * .14), pz + Math.sin(p) * l * .45], larg * .38, { r2: .01, cotes: 3, couleur: GR.ton(c, .18), trait: false });
+      f.barre([px, y - .1, pz], m, larg * (.5 + h() * .5), { r2: larg * .38, cotes: 3, couleur: c, trait: false, brille: .02 });
+      f.barre(m, [px + Math.cos(p) * l * .45, y + l * (.86 + h() * .14), pz + Math.sin(p) * l * .45], larg * .38, { r2: .01, cotes: 3, couleur: GR.ton(c, .18), trait: false, brille: .02 });
     }
   }
   const mousse = (f, h, x, y, z, r) => { for (let i = 0; i < 4; i++) { const a = h() * 6.3; f.sphere(r * (.4 + h() * .6), { x: x + Math.cos(a) * r * i * .3, y: y + r * .1, z: z + Math.sin(a) * r * i * .3, ey: .6, bosses: .9, cotes: 9, etages: 5, couleur: MOUSSE[i % 3], trait: false }); } };
@@ -74,7 +88,7 @@ vec3 peau(vec3 c, vec3 p, inout vec3 n){
     const b = q.boite, x0 = b.min[0] - .9, x1 = b.max[0] + .9, z0 = b.min[2] - .9, z1 = b.max[2] + .9, y = q.y, KR = '#b98d58', KR2 = '#d4ac74';
     f.boite(x1 - x0, .14, z1 - z0, { x: (x0 + x1) / 2, y: y + .02, z: (z0 + z1) / 2, couleur: KR, trait: false });
     f.boite(x1 - x0, .14, z1 - z0, { x: (x0 + x1) / 2, y: y + .62, z: (z0 + z1) / 2, couleur: KR2, trait: false });
-    const onde = (a, c) => { const l = Math.hypot(c[0] - a[0], c[1] - a[1]), n = Math.max(2, Math.round(l / .45)); let av = null; for (let i = 0; i <= n; i++) { const p = [a[0] + (c[0] - a[0]) * i / n, y + (i % 2 ? .6 : .18), a[1] + (c[1] - a[1]) * i / n]; if (av) f.barre(av, p, .075, { cotes: 3, couleur: '#9a6f42', trait: false }); av = p; } };
+    const onde = (a, c) => { const l = Math.hypot(c[0] - a[0], c[1] - a[1]), n = Math.max(2, Math.round(l / .75)); let av = null; for (let i = 0; i <= n; i++) { const p = [a[0] + (c[0] - a[0]) * i / n, y + (i % 2 ? .6 : .18), a[1] + (c[1] - a[1]) * i / n]; if (av) f.barre(av, p, .075, { cotes: 3, couleur: '#9a6f42', trait: false }); av = p; } };
     onde([x0, z1], [x1, z1]); onde([x0, z0], [x1, z0]); onde([x0, z0], [x0, z1]); onde([x1, z0], [x1, z1]);
   }
   const colle = (f, h, x, y, z, r) => { f.sphere(r, { x, y, z, ey: .3, ex: 1.3, bosses: .3, cotes: 10, etages: 5, couleur: '#e6d2a6', brille: .95, trait: false }); f.sphere(r * .4, { x: x + r, y, z: z + r * .3, ey: .35, couleur: '#eedcb4', brille: 1, trait: false }); };
@@ -91,66 +105,115 @@ vec3 peau(vec3 c, vec3 p, inout vec3 n){
   };
 
   /* ── tout ce qu'on sème autour des vues (un seul lot, fixe) ── */
+  H.lots = [];
   H.semer = (V, D, vues, libre) => {
     const t = D.table, h = GR.hasard(97), sol = D.sol;
-    /* un brin haut ne doit boucher la vue de personne : ni près d'un autre œil, ni dans l'axe de son regard */
-    const gene = (x, z, moi) => vues.some((v) => { if (v === moi) return false; const dx = x - v.oeil[0], dz = z - v.oeil[2], l = Math.hypot(dx, dz); if (l < 9) return true; const a = Math.atan2(v.regard[0] - v.oeil[0], v.regard[2] - v.oeil[2]), da = Math.atan2(Math.sin(Math.atan2(dx, dz) - a), Math.cos(Math.atan2(dx, dz) - a)); return l < 24 && Math.abs(da) < .6; });
     const ok = (x, z, r = .7) => x > t.x0 + 1 && x < t.x1 - 1 && z > t.z0 + 1 && z < t.z1 - 1 && libre(D, x, z, r, r);
-    const jungles = vues.filter((v) => v.id === 'herbe');
-    const lots = { a: solide((f) => {
-      /* partout, clairsemé : touffes, mousses, cailloux de papier mâché */
-      for (let i = 0; i < 210; i++) { const x = t.x0 + 2 + h() * (t.x1 - t.x0 - 4), z = t.z0 + 2 + h() * (t.z1 - t.z0 - 4); if (!ok(x, z, 1)) continue; const y = sol(x, z), k = h(); if (k < .55) touffe(f, h, x, y, z, 1 + h() * 1.6, 5, .24); else if (k < .75) mousse(f, h, x, y, z, .6 + h() * .9); else caillou(f, h, x, y, z, .35 + h() * .8); }
-      /* les maisons : socle de carton ondulé et pâté de colle */
-      for (const q of D.objets) { if (!/maison|boulangerie|chalet|gare|clocher|immeuble|ecole|auberge|mairie/.test(q.modele) || Math.abs(q.y - sol(q.x, q.z)) > 1.5) continue; socle(f, q); colle(f, h, q.boite.max[0] + .9, q.y + .1, q.boite.max[2] + .6, .8 + h() * .5); if (h() < .6) colle(f, h, q.boite.min[0] - .9, q.y + .1, q.boite.max[2] + .2, .5 + h() * .4); }
-      /* les arbres de brindilles */
-      for (let i = 0, n = 0; i < 300 && n < 16; i++) { const x = t.x0 + 5 + h() * (t.x1 - t.x0 - 10), z = t.z0 + 5 + h() * (t.z1 - t.z0 - 10); if (!ok(x, z, 3.5) || vues.some((v) => Math.hypot(v.oeil[0] - x, v.oeil[2] - z) < 14)) continue; brindille(f, h, x, sol(x, z), z, 8 + h() * 9); n++; }
-    }), b: solide((f) => {
-      /* autour de chaque vue : une herbe dense sur les côtés, jamais devant le nez, et un oubli de l'atelier */
-      const noms = ['aiguille', 'allumette', 'de', 'copeau', 'poil', 'poussiere', 'allumette', 'aiguille']; let n = 0;
-      for (const v of vues) {
-        if (v.id.startsWith('fenetre') || v.id === 'toit' || v.id === 'vide') continue;
-        const a = Math.atan2(v.regard[0] - v.oeil[0], v.regard[2] - v.oeil[2]), en = (da, r) => [v.oeil[0] + Math.sin(a + da) * r, v.oeil[2] + Math.cos(a + da) * r];
-        if (v.id !== 'herbe') for (let i = 0; i < 28; i++) {
-          const da = (h() < .5 ? -1 : 1) * (.52 + h() * 1.0), r = 5.5 + h() * 12, [x, z] = en(da, r); if (!ok(x, z) || gene(x, z, v)) continue; const y = sol(x, z);
-          if (i % 6 === 0) mousse(f, h, x, y, z, .5 + h() * .6); else if (i % 7 === 0) caillou(f, h, x, y, z, .3 + h() * .5); else touffe(f, h, x, y, z, .8 + h() * 2.2, 6, .22);
+    const poser = (nom, s, visible, ombre) => { const l = V.lot(nom, { ombre }); l.mettre('s', { solide: s }); l.o = Object.assign({}, l.o, { visible }); H.lots.push(l); };
+    /* partout, clairsemé, en six parcelles */
+    const parc = Array.from({ length: 6 }, () => []);
+    for (let i = 0; i < 150; i++) { const x = t.x0 + 2 + h() * (t.x1 - t.x0 - 4), z = t.z0 + 2 + h() * (t.z1 - t.z0 - 4); if (!ok(x, z, 1) || vues.some((v) => Math.hypot(v.oeil[0] - x, v.oeil[2] - z) < 11)) continue; parc[Math.min(2, Math.floor((x - t.x0) / (t.x1 - t.x0) * 3)) + (z > 0 ? 3 : 0)].push([x, z, h(), h(), h()]); }
+    const socles = D.objets.filter((q) => /maison|boulangerie|chalet|gare|clocher|immeuble|ecole|auberge|mairie/.test(q.modele) && Math.abs(q.y - sol(q.x, q.z)) <= 1.5);
+    parc.forEach((L, k) => poser('cb:loin' + k, solide((f) => { for (const [x, z, u, v, w] of L) { const y = sol(x, z); if (u < .55) touffe(f, h, x, y, z, 1 + v * 1.6, 4, .24); else if (u < .72) mousse(f, h, x, y, z, .6 + v * .9); else caillou(f, h, x, y, z, .35 + w * .8); } }), () => H.courante !== 'rails', false));
+    poser('cb:socles', solide((f) => { for (const q of socles) { socle(f, q); colle(f, h, q.boite.max[0] + .9, q.y + .1, q.boite.max[2] + .6, .8 + h() * .5); } }), () => H.courante !== 'rails', false);
+    poser('cb:arbres', solide((f) => { for (let i = 0, n = 0; i < 300 && n < 12; i++) { const x = t.x0 + 5 + h() * (t.x1 - t.x0 - 10), z = t.z0 + 5 + h() * (t.z1 - t.z0 - 10); if (!ok(x, z, 3.5) || vues.some((v) => Math.hypot(v.oeil[0] - x, v.oeil[2] - z) < 14)) continue; brindille(f, h, x, sol(x, z), z, 8 + h() * 9); n++; } }), () => true, true);
+    /* de près : pour chaque vue, son herbe ronde, son oubli d'atelier, ses allumettes */
+    const noms = ['aiguille', 'allumette', 'de', 'copeau', 'poil', 'poussiere', 'allumette', 'aiguille']; let n = 0;
+    for (const v of vues) {
+      if (v.id.startsWith('fenetre') || v.id === 'toit') continue;
+      const a = Math.atan2(v.regard[0] - v.oeil[0], v.regard[2] - v.oeil[2]), en = (da, r) => [v.oeil[0] + Math.sin(a + da) * r, v.oeil[2] + Math.cos(a + da) * r], jungle = v.id === 'herbe';
+      poser('cb:vue-' + v.id, enFin((f) => {
+        for (let i = 0; i < (jungle ? 70 : 16); i++) {
+          const milieu = jungle && i % 5 === 0, da = (h() < .5 ? -1 : 1) * (milieu ? h() * .42 : jungle ? .46 + h() * 1.2 : .52 + h() * .9), r = jungle ? 6 + h() * 13 : 5.5 + h() * 9, [x, z] = en(da, r); if (v.id === 'vide' || !ok(x, z)) continue; const y = sol(x, z);
+          if (jungle) touffe(f, h, x, y, z, milieu ? .8 + h() * .9 : Math.abs(da) < .68 ? 2 + h() * 2 : 3.5 + h() * 6, 5, milieu ? .25 : .36, true);
+          else if (i % 5 === 0) mousse(f, h, x, y, z, .5 + h() * .6); else if (i % 6 === 0) caillou(f, h, x, y, z, .3 + h() * .5); else touffe(f, h, x, y, z, .8 + h() * 2.2, 5, .2, true);
         }
-        for (const [da, r] of [[-.32, 9], [.34, 11], [.14, 14], [-.15, 17]]) { const [x, z] = en(da, r); if (ok(x, z, 2.4)) { OUBLIS[noms[n++ % noms.length]](f, x, sol(x, z), z, a + 1.9); break; } }
-      }
-      for (let i = 0, k = 0; i < 80 && k < 9; i++) { const x = t.x0 + 4 + h() * (t.x1 - t.x0 - 8), z = t.z1 - 3 - h() * 12; if (ok(x, z, 1.5)) { OUBLIS.epingle(f, x, sol(x, z), z, ['#c1372c', '#e8b030', '#2f7f70', '#3d5a9a'][k % 4]); k++; } }
-      /* au bord, une clôture d'épingles et de fil, pour qui a le vertige */
-      const vide = vues.find((v) => v.id === 'vide');
-      if (vide) { const pts = []; for (let i = -4; i <= 6; i++) { const x = vide.oeil[0] + i * 4.2 + 3, z = t.z1 - 1.2; if (x < t.x0 + 2 || x > t.x1 - 2) continue; const y = sol(x, z); OUBLIS.epingle(f, x, y, z, i % 2 ? '#c1372c' : '#e8d7b0'); pts.push([x + .15, y + 2.9, z]); pts.push([x + 2.2, y + 2.3, z]); } if (pts.length > 2) f.tube(pts, .09, { cotes: 4, couleur: '#c8364a' }); }
-    }), d: solide((f) => {
-      /* la jungle : elle n'existe que pour qui s'y tient (ailleurs, elle boucherait les autres vues) */
-      for (const v of jungles) {
-        const a = Math.atan2(v.regard[0] - v.oeil[0], v.regard[2] - v.oeil[2]);
-        for (let i = 0; i < 90; i++) {
-          const milieu = i % 5 === 0, da = (h() < .5 ? -1 : 1) * (milieu ? h() * .42 : .46 + h() * 1.2), r = 6 + h() * 13, x = v.oeil[0] + Math.sin(a + da) * r, z = v.oeil[2] + Math.cos(a + da) * r; if (!ok(x, z)) continue; const y = sol(x, z);
-          touffe(f, h, x, y, z, milieu ? .8 + h() * .9 : Math.abs(da) < .68 ? 2 + h() * 2 : 3.5 + h() * 6, 6, milieu ? .25 : .36); if (i % 11 === 0) mousse(f, h, x + 1, y, z, 1.2);
+        if (!jungle && v.id !== 'vide') for (const [da, r] of [[-.32, 10], [.34, 12], [.14, 15], [-.15, 17]]) { const [x, z] = en(da, r); if (ok(x, z, 2.4)) { OUBLIS[noms[n++ % noms.length]](f, x, sol(x, z), z, a + 1.9); break; } }
+        if (v.id === 'vide') { const pts = []; for (let i = -3; i <= 5; i++) { const x = v.oeil[0] + i * 4.2 + 3, z = t.z1 - 1.2; if (x < t.x0 + 2 || x > t.x1 - 2) continue; const y = sol(x, z); OUBLIS.epingle(f, x, y, z, i % 2 ? '#c1372c' : '#e8d7b0'); pts.push([x + .15, y + 2.9, z], [x + 2.2, y + 2.3, z]); } if (pts.length > 2) f.tube(pts, .09, { cotes: 5, couleur: '#c8364a' }); }
+        /* des allumettes sous les rails, à portée d'œil */
+        let m = 0;
+        for (const voie of D.voies) for (let i = 0; i < voie.pts.length - 1 && m < 60; i++) {
+          const p = voie.pts[i], q = voie.pts[i + 1]; if (Math.hypot(v.oeil[0] - p[0], v.oeil[2] - p[2]) > 22) continue;
+          const dx = q[0] - p[0], dz = q[2] - p[2], l = Math.hypot(dx, dz) || 1, nx = -dz / l, nz = dx / l, d = 2.9 + h() * .9, e = (h() - .5) * .7, y = p[1] - .72, u = (h() - .5) * .25;
+          const A = [p[0] - nx * (d - e) + dx * u, y, p[2] - nz * (d - e) + dz * u], B = [p[0] + nx * (d + e) - dx * u, y, p[2] + nz * (d + e) - dz * u];
+          f.barre(A, B, .27, { cotes: 4, couleur: m % 3 ? '#e2c08a' : '#d4ac76', trait: false }); if (m % 5 === 0) f.sphere(.42, { x: B[0], y: B[1] + .04, z: B[2], couleur: '#b8342a', trait: false }); m++;
         }
-      }
-      if (!jungles.length) touffe(f, h, t.x0 + 3, sol(t.x0 + 3, 0), 0, 1, 3);
-    }), c: solide((f) => {
-      /* des allumettes sous les rails, près des yeux ; quelques-unes ont gardé leur bout rouge */
-      let n = 0;
-      for (const voie of D.voies) for (let i = 0; i < voie.pts.length - 1 && n < 420; i++) {
-        const p = voie.pts[i], q = voie.pts[i + 1]; if (!vues.some((v) => Math.hypot(v.oeil[0] - p[0], v.oeil[2] - p[2]) < 30)) continue;
-        const dx = q[0] - p[0], dz = q[2] - p[2], l = Math.hypot(dx, dz) || 1, nx = -dz / l, nz = dx / l, d = 2.9 + h() * .9, e = (h() - .5) * .7, y = p[1] - .72, u = (h() - .5) * .25;
-        const a = [p[0] - nx * (d - e) + dx * u, y, p[2] - nz * (d - e) + dz * u], b = [p[0] + nx * (d + e) - dx * u, y, p[2] + nz * (d + e) - dz * u];
-        f.barre(a, b, .27, { cotes: 4, couleur: i % 3 ? '#e2c08a' : '#d4ac76', trait: false }); if (i % 5 === 0) f.sphere(.42, { x: b[0], y: b[1] + .04, z: b[2], couleur: '#b8342a', trait: false }); n++;
-      }
-    }) };
-    for (const k in lots) { const l = V.lot('cb:main' + k, { ombre: k === 'a' || k === 'b' }); l.mettre('s', { solide: lots[k] }); if (k === 'd') l.o = Object.assign({}, l.o, { visible: () => H.courante === 'herbe' }); }
-    /* l'empreinte du pouce : devant la gare, ou au milieu */
+        if (v.id === 'herbe') mousse(f, h, ...(() => { const [x, z] = en(.9, 10); return [x, sol(x, z), z]; })(), 1.2);
+        f.sphere(.02, { x: v.oeil[0], y: -2, z: v.oeil[2], couleur: '#000000', cotes: 4, trait: false }); /* jamais vide */
+      }), () => H.courante === v.id, false);
+    }
     const vg = vues.find((v) => v.id === 'gare') || vues[0];
     if (vg) V.U.uDoigt.value.set(vg.oeil[0] * .55 + vg.regard[0] * .45 + 3, vg.oeil[2] * .55 + vg.regard[2] * .45, 7.5);
     V.ombresSales = true;
+  };
+  H.vider = (V) => { for (const l of H.lots) { l.oter('s'); } H.lots.length = 0; };
+
+  /* ═════════ le jeu fin de la vue : ce qui est près se refait rond, le lointain minuscule s'efface ═════════ */
+  const ranges = [], chasse = [];
+  H.affiner = (V, D, vue, enTrain) => {
+    const Mo = V.mobile, sales = new Set();
+    for (const [l, k, e] of ranges.splice(0)) { l.mettre(k, e); sales.add(l); }
+    for (const [k, e] of chasse.splice(0)) Mo.mettre(k, e);
+    /* l'hiver, le chasse-neige du train de tête : rond comme le reste, et ôté là où l'on veut voir sous la machine */
+    for (const [k, e] of [...Mo.ex]) if (k.startsWith('temps:lame')) { if (vue && vue.id === 'rails') { chasse.push([k, e]); Mo.oter(k); } else if (vue || enTrain) { const s = e.gros || (e.gros = e.solide); e.solide = affine(s); Mo.sale = true; } }
+    for (const [n, l] of V.lots) if (/^obj:table|^cb:(cabine|tunnel|fleche)/.test(n)) for (const e of l.contenu.values()) if (e.gros && e.solide !== e.gros) { e.solide = e.gros; l.sale = true; }
+    for (const e of Mo.ex.values()) if (e.gros && e.solide !== e.gros) { e.solide = e.gros; Mo.sale = true; }
+    H.dessous(V, false);
+    if (!vue && !enTrain) { H.oeil = null; return; }
+    const o = vue ? vue.oeil : null; H.oeil = o;
+    let budget = 24000;
+    if (o) {
+      const az = Math.atan2(vue.regard[0] - o[0], vue.regard[2] - o[2]), cand = [];
+      for (const [n, l] of V.lots) if (/^obj:table|^cb:(cabine|tunnel|fleche)/.test(n)) for (const [k, e] of l.contenu) {
+        const b = e.solide.boite, m = e.m; if (!m) continue;
+        const cx = (b.min[0] + b.max[0]) / 2, cz = (b.min[2] + b.max[2]) / 2, x = m[0] * cx + m[2] * cz + m[3], z = m[8] * cx + m[10] * cz + m[11], r = Math.hypot(b.max[0] - b.min[0], b.max[2] - b.min[2], b.max[1] - b.min[1]) / 2, d = Math.hypot(x - o[0], z - o[2]);
+        const da = Math.abs(Math.atan2(Math.sin(Math.atan2(x - o[0], z - o[2]) - az), Math.cos(Math.atan2(x - o[0], z - o[2]) - az)));
+        if (n === 'cb:cabine' && vue.id !== 'porte') continue;
+        if (d - r < 24 && (da < 1.15 || d < r + 3)) cand.push([n === 'cb:cabine' ? (vue.id === 'porte' ? -1 : d) : d - r, l, e]);
+        else if (n.startsWith('obj:') && d > 60 && r / d < .028) { ranges.push([l, k, e]); l.oter(k); }
+      }
+      cand.sort((a, b) => a[0] - b[0]);
+      for (const [, l, e] of cand) { const s = e.gros || (e.gros = e.solide), f = affine(s), plus = f.triangles - s.triangles; if (plus > budget && !(vue.id === 'porte' && l.nom === 'cb:cabine')) continue; budget -= plus; e.solide = f; l.sale = true; }
+    }
+    /* les trains : ronds dès que la voie passe près de l'œil */
+    const pres = enTrain || (o && D.voies.some((v) => v.pts.some((p) => Math.hypot(p[0] - o[0], p[2] - o[2]) < 15)));
+    const proche = (id) => { const v = H.M.voies[(H.M.trains[id] || {}).voie]; return enTrain || !v || v.pts.some((p) => Math.hypot(p[0] - o[0], p[2] - o[2]) < 15) || id === H.train && vue && /rails|tunnel/.test(vue.id); };
+    if (pres) for (const [id, E] of V.trains) if (proche(id)) for (const W of E.vehicules) for (const k of [W.cle, ...W.parts.map((p) => p.cle)]) { const e = Mo.ex.get(k); if (!e) continue; const s = e.gros || (e.gros = e.solide); e.solide = affine(s); Mo.sale = true; }
+    if (vue && vue.id === 'rails') H.dessous(V, H.train);
+    for (const l of sales) l.sale = true;
+  };
+
+  /* sous la caisse, pour la vue entre les rails : essieux, ressorts, têtes de vis, tuyaux de cuivre, graisse qui brille */
+  const dessousDe = [];
+  H.dessous = (V, oui) => {
+    const Mo = V.mobile;
+    for (const k of dessousDe.splice(0)) Mo.oter(k);
+    if (!oui) return;
+    for (const [id, E] of V.trains) for (const W of E.vehicules.slice(0, 2)) {
+      if (id !== oui) continue;
+      const b = GR.solide(W.d.id).boite, x0 = b.min[0] + 1.2, x1 = b.max[0] - 1.2, cle = 'cbu' + W.cle;
+      Mo.mettre(cle, { os: W.os, sansOmbre: true, solide: solide((f) => {
+        const NOIR = '#1d1a24', ROUGE = '#8e2430', CUIVRE = '#c97a3e', LAITON = '#e0b354', ACIER = '#aeb7c6';
+        for (const s of [-1, 1]) { f.boite(x1 - x0, .42, .28, { x: (x0 + x1) / 2, y: 1.55, z: s * 1.28, couleur: ROUGE, brille: .7, biseau: .07 }); for (let x = x0 + .4; x < x1; x += 1.8) f.sphere(.11, { x, y: 1.77, z: s * 1.44, couleur: LAITON, brille: 1, cotes: 8, etages: 4 }); }
+        for (let x = x0 + 1.2; x < x1 - .6; x += 3.4) {
+          f.cylindre(.17, .17, 3.1, { axe: 'z', x, y: .95, cotes: 14, couleur: ACIER, brille: 1 }); for (const s of [-1, 1]) { f.cylindre(.46, .46, .22, { axe: 'z', x, y: .95, z: s * 1.5, cotes: 20, couleur: LAITON, brille: .9 }); f.sphere(.17, { x, y: .95, z: s * 1.66, cotes: 10, couleur: NOIR, brille: 1 });
+            for (let i = 0; i < 4; i++) f.sphere(.06, { x: x + Math.cos(i) * .3, y: .95 + Math.sin(i) * .3, z: s * 1.63, cotes: 6, etages: 4, couleur: ACIER, brille: 1 });
+            const res = []; for (let i = 0; i <= 22; i++) { const u = i / 22 * PI * 6; res.push([x + Math.cos(u) * .24, 1.05 + i / 22 * .62, s * .95 + Math.sin(u) * .24]); } f.tube(res, .055, { cotes: 4, couleur: ACIER, brille: 1 }); }
+          f.sphere(.2, { x: x + .2, y: .9, z: .6, ex: 1.6, ey: .8, couleur: NOIR, brille: 1 }); f.sphere(.07, { x: x + .25, y: .68, z: .62, ey: 1.5, couleur: '#3a2c20', brille: 1 });
+        }
+        for (const [z, y, c] of [[-.7, 1.5, CUIVRE], [.72, 1.46, CUIVRE], [.15, 1.64, NOIR]]) { f.tube([[x0, y + .12, z], [x0 + 1, y - .08, z], [x1 - 1, y - .08, z], [x1, y + .12, z]], .13, { cotes: 6, couleur: c, brille: .9 }); for (let x = x0 + 1.4; x < x1 - 1; x += 2.3) f.tore(.15, .05, { x, y: y - .08, z, axe: 'x', couleur: LAITON, brille: 1 }); }
+        f.boite(x1 - x0, .2, 2.3, { x: (x0 + x1) / 2, y: 1.8, couleur: '#8a4a34', motif: 'boisx', biseau: .05 }); for (let x = x0 + .8; x < x1; x += 1.7) { f.boite(.26, .16, 2.3, { x, y: 1.66, couleur: '#d39a52', brille: .6, lueur: .12 }); for (const z of [-.9, .9]) f.sphere(.09, { x, y: 1.66, z, couleur: ACIER, brille: 1 }); }
+        f.sphere(.16, { x: x1 - .3, y: 1.35, couleur: '#ffd27a', lueur: 1 }); f.sphere(.16, { x: x0 + .3, y: 1.35, couleur: '#ff9a48', lueur: 1 });
+      }) });
+      dessousDe.push(cle);
+    }
   };
 
   /* ═════════ les bonshommes de bois peint, à la place des cartons ═════════ */
   const ROBES = ['#b23a48', '#2f6f8f', '#3f7a4a', '#c98a2e', '#6a4a8a', '#8a5236', '#2f4060', '#b0566e'];
   const corps = {}, bras = {};
-  function modele(k) {
+  function modele(k, pres) {
+    if (pres) return affine(modele(k));
     if (corps[k]) return corps[k];
     const c = ROBES[k % 8], fantome = k === 8;
     return (corps[k] = solide((f) => {
@@ -169,7 +232,7 @@ vec3 peau(vec3 c, vec3 p, inout vec3 n){
       else { f.sphere(.73, { y: 2.96, z: -.1, cotes: 10, etages: 6, demi: true, couleur: '#6e4526', bosses: .5 }); f.sphere(.36, { y: 3.35, z: -.55, cotes: 8, etages: 5, couleur: '#6e4526', bosses: .5 }); }
     }));
   }
-  const bra = (k) => bras[k] || (bras[k] = solide((f) => { f.barre([0, 0, 0], [0, -1.05, 0], .17, { r2: .13, cotes: 5, couleur: k === 8 ? '#f4efe4' : ROBES[k % 8] }); f.sphere(.19, { y: -1.12, cotes: 6, etages: 4, couleur: k === 8 ? '#f4efe4' : '#f3cfa6' }); }));
+  const bra = (k) => bras[k] || (bras[k] = solide((f) => { f.barre([0, 0, 0], [0, -1.05, 0], .17, { r2: .13, cotes: 4, couleur: k === 8 ? '#f4efe4' : ROBES[k % 8] }); f.sphere(.19, { y: -1.12, cotes: 5, etages: 3, couleur: k === 8 ? '#f4efe4' : '#f3cfa6' }); }));
   const poupees = new Map(); let volume = false;
   const genre = (nom) => { if (/fantome/.test(nom || '')) return 8; let n = 0; for (const c of String(nom)) n = (n * 31 + c.charCodeAt(0)) % 997; return n % 8; };
   H.poupees = (V, voisins, oui) => {
@@ -180,12 +243,14 @@ vec3 peau(vec3 c, vec3 p, inout vec3 n){
     const Mo = V.mobile;
     for (const [k, q] of voisins) {
       let p = poupees.get(k);
-      if (!p) { if (poupees.size >= 60) continue; const g = genre(q.nom); p = { os: [Mo.os(), Mo.os(), Mo.os()], ph: Math.random() * 6 }; Mo.mettre('cbp' + k, { solide: modele(g), os: p.os[0] }); Mo.mettre('cbg' + k, { solide: bra(g), os: p.os[1] }); Mo.mettre('cbd' + k, { solide: bra(g), os: p.os[2] }); poupees.set(k, p); V.cartons.bouger(k, { h: .001 }); }
+      const dist = H.oeil ? Math.hypot(H.oeil[0] - q.x, H.oeil[2] - q.z) : 99;
+      if (p && p.pres !== dist < 24) { p.pres = dist < 24; const e = Mo.ex.get('cbp' + k); if (e) { e.solide = modele(p.g, p.pres); Mo.sale = true; } }
+      if (!p) { if (poupees.size >= 36) continue; const g = genre(q.nom); p = { g, pres: false, os: [Mo.os(), Mo.os(), Mo.os()], ph: Math.random() * 6 }; Mo.mettre('cbp' + k, { solide: modele(g), os: p.os[0], sansOmbre: true }); Mo.mettre('cbg' + k, { solide: bra(g), os: p.os[1], sansOmbre: true }); Mo.mettre('cbd' + k, { solide: bra(g), os: p.os[2], sansOmbre: true }); poupees.set(k, p); V.cartons.bouger(k, { h: .001 }); }
       const ech = (q.h || 4) / 4, saut = q.s ? Math.abs(Math.sin(t * 7 + p.ph)) * q.s * .9 : 0, proche = Math.hypot(oeil.x - q.x, oeil.z - q.z);
       const ry = proche < 45 ? Math.atan2(oeil.x - q.x, oeil.z - q.z) + Math.sin(t * .5 + p.ph) * .25 : p.ph + Math.sin(t * .31 + p.ph) * .6;
       const m = GR.matrice({ x: q.x, y: q.y + saut, z: q.z, ry, rz: Math.sin(t * 1.4 + p.ph) * .035, ech });
       /* quelqu'un juste sous le nez boucherait la vue */
-      if (proche < 7 && oeil.y - q.y < 12) { for (const o of p.os) Mo.cacher(o); continue; }
+      if (proche > 80 || proche < (H.courante === 'sommet' ? 17 : 9) && oeil.y - q.y < 14) { for (const o of p.os) Mo.cacher(o); continue; }
       Mo.poser(p.os[0], m);
       const salue = q.s > 0, fant = genre(q.nom) === 8;
       for (const s of [-1, 1]) Mo.poser(p.os[s < 0 ? 1 : 2], GR.composer(m, GR.matrice({ x: s * (fant ? .8 : .62), y: fant ? 2.3 : 2.15, z: 0, rz: s > 0 && salue ? 2.5 + Math.sin(t * 9 + p.ph) * .45 : s * (.28 + Math.sin(t * 1.4 + p.ph) * .06) })));
@@ -236,7 +301,7 @@ vec3 peau(vec3 c, vec3 p, inout vec3 n){
       f.barre([-ox - .7, oh + .32, Z + .35], [ox + .7, oh + .32, Z + .35], .07, { cotes: 8, couleur: '#d9a94a', brille: .9 }); for (const x of [-1, 1]) f.sphere(.14, { x: x * (ox + .7), y: oh + .32, z: Z + .35, couleur: '#d9a94a', brille: 1 });
       for (const c of [-1, 1]) for (let i = 0; i < 7; i++) {
         const u = i / 6, haut = [c * (ox - .05 - u * ox * .3), oh + .3, Z + .34 + (i % 2) * .14], nœud = [c * (ox + .02 - u * .22), -oh * .25, Z + .42 + (i % 2) * .1], bas = [c * (ox + .12 - u * ox * .16), -oh + .05, Z + .34 + (i % 2) * .14], col = i % 2 ? '#b03a50' : '#c9566a';
-        f.barre(haut, nœud, .17, { r2: .09, cotes: 7, couleur: col, trait: false }); f.barre(nœud, bas, .09, { r2: .18, cotes: 7, couleur: col, trait: false });
+        f.barre(haut, nœud, .17, { r2: .09, cotes: 12, couleur: col, trait: false, brille: .02 }); f.barre(nœud, bas, .09, { r2: .18, cotes: 12, couleur: col, trait: false, brille: .02 });
       }
       for (const c of [-1, 1]) f.tore(.2, .07, { x: c * (ox - .08), y: -oh * .25, z: Z + .46, axe: 'z', couleur: '#e8c46a', brille: .8 });
       /* sur l'appui : un pot de fleurs, une tasse qui fume */

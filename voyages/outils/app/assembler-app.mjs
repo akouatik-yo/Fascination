@@ -85,6 +85,10 @@ for (const m of new Set(vivants.flatMap((v) => IMAGES_ENTIERES[v] || []))) {
 for (const f of ['salon-atre.png', 'microscope-vue.json', 'rosace-verre.webp', 'rosace-masque.png']) GARDER.push(path.join('raccord', f));
 for (const f of ['lames/fond-eau', 'lames/la-oignon', 'lames/la-neurones', 'vivants/vi-paramecie', 'vivants/vi-volvox', 'vivants/vi-tardigrade', 'vivants/vi-rotifere']) GARDER.push(path.join('microcosmes', 'images', f + '.webp'));
 
+// les pages à part ouvertes depuis l'île (bt-domaine.js, ouvrirPage) : la page, ce qu'elle charge, et ses données (logis/) si elles sont là
+const PAGES = ['arbre'].filter((d) => fs.existsSync(path.join(BRIQ, d, 'index.html')) && fs.existsSync(path.join(BRIQ, d, 'logis')));   // (sans ses données, la page resterait vide : le domaine dit « bientôt »)
+for (const d of PAGES) { const don = path.join(BRIQ, d, 'logis'); if (fs.existsSync(don)) for (const f of liste(don)) if (!/\.(glb|blend|exr|png)$/i.test(f)) GARDER.push(path.join(d, 'logis', f)); }
+
 // les images des profils (pièces du portrait, cadres) sont demandées par script
 { const d = path.join(BRIQ, 'profils', 'images'); if (fs.existsSync(d)) for (const f of liste(d)) if (/\.(webp|png|jpe?g|svg|json)$/i.test(f)) GARDER.push(path.join('profils', 'images', f)); }
 // les vignettes du plan des menus communs sont demandées par script (briques/menu/mn-plan.js) : celles de tous les modules vivants
@@ -121,6 +125,7 @@ for (const m of vivants) {
   }
   for (const [f, refs] of pages) if (/\.html?$/i.test(f)) for (const r of refs) refsPages.push({ html: path.join('modules', path.relative(BRIQ, f)), valeur: r.valeur, cible: r.cible });
 }
+for (const d of PAGES) for (const f of fermer(path.join(BRIQ, d, 'index.html')).keys()) retenus.set(f, path.join('modules', path.relative(BRIQ, f)));
 for (const g of GARDER) { const f = path.join(BRIQ, g); if (fs.existsSync(f)) retenus.set(f, path.join('modules', g)); }
 /* images chargées à la demande par un script : nom cité en entier hors commentaire, ou nom sans extension quand le script compose
    lui-même un chemin « images/… ». Les images déjà incorporées (data:) ne citent que leur clé : elles ne sont pas reprises. */

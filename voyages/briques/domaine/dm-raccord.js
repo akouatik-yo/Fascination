@@ -78,10 +78,11 @@
     const suivre = (objet, nom) => { const o = objet && objet[nom]; if (!o || o.dm) return; objet[nom] = function (...a) { const s = o.apply(this, a); if (s && s.allumer) { const vrai = s.allumer.bind(s), n = { piece: ici, vrai, voulu: false }; s.allumer = (oui) => { n.voulu = !!oui; vrai(oui && ici === n.piece); }; sons.push(n); } return s; }; objet[nom].dm = true; };
     suivre(window.RACCORD, 'son'); suivre(window.FEU_SON, 'creer');
   }
+  const enReve = () => { const m = window.MANOIR && window.MANOIR.interne(); return !!(m && m.reve); };
   /* la page de l'expérience : ses boutons dans un calque à elle, ses écouteurs actifs seulement quand on est chez elle */
   function mandataire(reel, id, liens) {
     const boite = DM.el('div', 'dm-xp', reel); boite.dataset.piece = id;
-    const guet = (cible, n, f, o) => { const g = function (ev) { if (ici === id) return f.call(this, ev); }; cible.addEventListener(n, g, o); liens.push(() => cible.removeEventListener(n, g, o)); };
+    const guet = (cible, n, f, o) => { const g = function (ev) { if (ici === id && !enReve()) return f.call(this, ev); }; cible.addEventListener(n, g, o); liens.push(() => cible.removeEventListener(n, g, o)); };
     return {
       boite, guet,
       hote: {
@@ -114,6 +115,11 @@
       /* la rosace teint les vues de toutes les pièces en mémoire : on ne lui montre que la sienne */
       const avant = opts.avant; opts.avant = (dt) => { const D = M.interne().decor, toutes = D.scenes; D.scenes = new Map([...toutes].filter(([c]) => /cathedrale\/?$/.test(c))); try { avant(dt); } finally { D.scenes = toutes; } };
     }
+    /* en rêve, l'expérience dort (ses boutons et son son avec elle) : la pièce garde sa lumière peinte */
+    { const avant = opts.avant, dessiner = opts.dessiner, lumiere = opts.lumiere; let dort = false;
+      opts.avant = (dt) => { if (enReve() !== dort) { dort = !dort; m.boite.hidden = dort; for (const s of sons) s.vrai(!dort && s.voulu && s.piece === id); } if (!dort && avant) avant(dt); };
+      if (dessiner) opts.dessiner = (C, v) => { if (!enReve()) dessiner(C, v); };
+      if (lumiere) opts.lumiere = () => (enReve() ? null : lumiere()); }
     const rec = { opts, liens, boite: m.boite };
     installees.set(id, rec);
     return {

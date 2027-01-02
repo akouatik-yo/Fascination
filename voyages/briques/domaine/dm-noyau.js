@@ -391,7 +391,8 @@
     for (const [, i, j] of paires) if (libre(i, j) && !g[V[i].id].includes(V[j].id)) lier(i, j);
     liens.set(id, g); return g;
   };
-  const vuesIci = () => (E.mode === 'scene' ? E.vuesScene : DM.lieux[E.lieu].vues.map((v) => ({ id: v.id, nom: v.nom || v.id }))) || [];
+  const vuesIci = () => (E.mode === 'scene' ? (E.vuesScene || []).filter((v) => { const m = window.MANOIR.interne(); return !m || !m.reve || m.scene.vues.has(v.id); })   /* en rêve : les vues qui ont le leur */
+    : DM.lieux[E.lieu].vues.map((v) => ({ id: v.id, nom: v.nom || v.id }))) || [];
   const vueIci = () => { if (E.mode === 'scene') { const s = window.MANOIR.etat(); return s && s.vue; } return E.vue && E.vue.id; };
   function majChoix() {
     if (!E || !E.lieu) return;
@@ -434,7 +435,7 @@
     if (!m.sans) {
       const entrer = bouton('dm-b dm-principal', f, DM.entree(m).geste, () => { const s = E.surModule; if (s) s(m.id, m.scene, m); else DM.annoncer('« ' + DM.titre(m) + ' » se jouera ici.'); });
       entrer.dataset.dm = 'entrer';
-    }
+    } else if (m.page && E.surPage) bouton('dm-b dm-principal', f, DM.entree(m).geste, () => E.surPage(m.page)).dataset.dm = 'entrer';   // (une page à part, dans briques/)
     for (const a of DM.actionsModule) if (!a.si || a.si(m)) bouton('dm-b', f, a.nom, () => a.faire(cle)).dataset.dm = a.id;
     bouton('dm-b', f, 'Reculer', () => lacher()).dataset.dm = 'reculer';
     const premier = f.querySelector('button'); if (premier) premier.focus({ preventScroll: true });
@@ -523,7 +524,7 @@
     const q = DM.pieces[e.lieu] && DM.pieces[e.lieu].objets && DM.pieces[e.lieu].objets[t.id]; if (!q) return;
     await attendre(0); if (e !== E || DM.pieces.dedans()) return;
     const [cle, vue] = q;
-    if (window.MANOIR.etat().vue !== vue) await window.MANOIR.aller(vue);
+    if (window.MANOIR.etat().vue !== vue) await DM.aller(e.lieu + '/' + vue);
     majChoix();
     if (cle) { const p = DM.places().find((x) => x.m.id === cle && x.lieu === e.lieu); if (p) choisir(p.cle); }
   }
@@ -571,7 +572,12 @@
       lacher(); e.approche = null;
       const change = id !== e.lieu || opts.force;
       /* d'une vue à l'autre d'une scène finie : c'est elle qui voyage */
-      if (!change && e.mode === 'scene') { const S = await sceneFinie(id); await window.MANOIR.aller(versScene(S, vid)); memoriser(); majChoix(); return true; }
+      if (!change && e.mode === 'scene') {
+        const S = await sceneFinie(id), cible = versScene(S, vid), m = window.MANOIR.interne();
+        /* une vue sans rêve : on revient d'abord au réel (jamais d'impasse) */
+        if (m.reve && !m.scene.vues.has(cible)) { await window.MANOIR.retourner(); for (let i = 0; i < 200 && (m.passage || m.sablier.occupe); i++) await attendre(50); }
+        await window.MANOIR.aller(cible); memoriser(); majChoix(); return true;
+      }
       const S = await sceneFinie(id);
       if (e !== E) return false;
       const avant = e.mode;
@@ -642,7 +648,7 @@
   /* ---------- ouvrir, fermer ---------- */
   DM.ouvrir = (hote, o = {}) => {
     if (E) DM.fermer();
-    E = { hote, cache: new Map(), cartes: [], marques: [], fin: [], regard: { az: 0, el: 0, baz: 0, bel: 0 }, images: 0, surModule: o.surModule, surMenu: o.surMenu };
+    E = { hote, cache: new Map(), cartes: [], marques: [], fin: [], regard: { az: 0, el: 0, baz: 0, bel: 0 }, images: 0, surModule: o.surModule, surPage: o.surPage, surMenu: o.surMenu };
     hote.classList.add('dm-hote'); hote.textContent = '';
     E.reperes = el('div', 'dm-reperes', hote);
     E.titre = el('div', 'dm-titre', hote); E.titre.setAttribute('aria-live', 'polite');

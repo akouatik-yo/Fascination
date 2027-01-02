@@ -27,7 +27,7 @@
     if (BT.vue.lieu) { if (M.present) M.fermerNote(); endormir(); }
     DM.sansMemoire = true;
     remarques(true);
-    return DM.ouvrir(hote, { lieu: 'jetee', surModule: ouvrirModule, surMenu: accueil }).then(accueil);
+    return DM.ouvrir(hote, { lieu: 'jetee', surModule: ouvrirModule, surPage: ouvrirPage, surMenu: accueil }).then(accueil);
   };
   D.quitter = async () => {
     D.actif = false; remarques(false); menuBoutique(true); DM.fermer(); DM.accueil.cacher(); hote.hidden = true; document.body.classList.remove('dm-actif', 'dm-liste');
@@ -55,6 +55,24 @@
   };
   /* un module du domaine est un dossier de briques/ : on cherche sa fiche (plusieurs entrées pour la paillasse : on prend la sienne) */
   D.fiche = (chemin) => { const l = Array.from(M.catalogue.values()).filter((m) => m.chemin === chemin && !m.futur); return l.find((m) => !m.hash) || l.find((m) => m.hash === chemin) || l[0] || null; };
+  /* une page à part de briques/ (l'Arbre-Monde), par-dessus le domaine endormi ; absente de cette version : on le dit */
+  let page = null;
+  const fermerPage = () => { if (!page) return false; page.remove(); page = null; DM.reprendre(); remarques(true); return true; };
+  function ouvrirPage(nom) {
+    const url = M.racine + nom + '/index.html', x = new XMLHttpRequest();
+    const absent = () => DM.annoncer('Cette visite arrive bientôt.');
+    x.open('GET', url); x.onerror = absent;
+    x.onload = () => {
+      if (!((x.status === 200 || x.status === 0) && x.responseText) || page || !D.actif) return x.responseText ? undefined : absent();
+      DM.liberer(); remarques(false);
+      page = document.createElement('div'); page.className = 'dm-page';
+      const f = document.createElement('iframe'); f.setAttribute('allow', 'autoplay *; fullscreen *; microphone *'); f.src = url;
+      const b = document.createElement('button'); b.type = 'button'; b.textContent = '✕'; b.setAttribute('aria-label', 'Revenir sur l’île'); b.onclick = fermerPage;
+      page.append(f, b); document.body.appendChild(page);
+    };
+    x.send();
+  }
+  D.ouvrirPage = ouvrirPage;
   function ouvrirModule(chemin, scene) {
     const m = D.fiche(chemin), V = BT.vue;
     if (!m || !V.cam) { DM.annoncer('« ' + DM.nomModule(chemin) + ' » n’est pas dans cette version.'); return; }
@@ -71,6 +89,7 @@
   const retour = window.voyagesRetour;
   window.voyagesRetour = () => {
     if (M.courant) return retour();
+    if (page) { try { const w = page.querySelector('iframe').contentWindow; if (w.voyagesBack && w.voyagesBack() === true) return true; } catch (e) { /* */ } return fermerPage(); }
     const u = window.PF && window.PF.ui; if (u && u.pile && u.pile.length) return retour();
     if (D.actif && window.REMARQUES && window.REMARQUES.retour()) return true;
     if (!D.actif) { if (retour()) return true; if (/[?&]ancienne\b/.test(location.search)) return false; D.ouvrir(); return true; }

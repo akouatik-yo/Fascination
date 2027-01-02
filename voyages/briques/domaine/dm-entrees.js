@@ -1,6 +1,7 @@
 /* Le domaine — comment on entre dans chaque expérience (manoir/SANS-COUTURE.md). Proposition pour les 43 modules, à reporter dans manoir/lieux.json.
    module → [entree, geste] ; entree : 'sur-place' | 'approche' | 'traverse'. « module:scene » : quand le geste (ou la façon) change avec la scène. */
 (window.DM = window.DM || {}).ENTREES = {
+  'arbre-monde': ['approche', 'Observer les logis'],
   phare: ['approche', 'Monter à la lanterne'], eau: ['approche', 'Descendre sur la plage'], 'eau:cote-baie': ['approche', 'Descendre au port'], abysses: ['traverse', 'Plonger dans le puits'],
   artifice: ['approche', 'Allumer la mèche'], sable: ['sur-place', 'Toucher le sable'],
   murmuration: ['approche', 'Guetter les étourneaux'], 'murmuration:plage': ['approche', 'Guetter sur l’estran'], 'murmuration:verger': ['approche', 'Guetter sous les cerisiers'],

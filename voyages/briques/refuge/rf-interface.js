@@ -475,7 +475,7 @@
       if (RF.atelier && RF.atelier.estOuvert()) { RF.atelier.fermer(); return true; }
       if (RF.carnet && RF.carnet.estOuvert()) { RF.carnet.fermer(); return true; }
       if (!$('#rf-fiche').hidden) { fermerFiche(); return true; }
-      if (RF.monde && RF.monde.village !== 'refuge') { allerA('refuge'); return true; }
+      if (RF.monde && RF.monde.village !== 'refuge' && RF.monde.village !== RF.porte) { allerA('refuge'); return true; }   // (RF.porte : le village par où l'on est entré, le retour y sort du refuge)
       return false;   // dans le refuge : on quitte
     });
   }

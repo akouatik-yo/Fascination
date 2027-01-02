@@ -84,6 +84,8 @@
   setInterval(() => { if (document.hidden) return; if (village() !== ici) { ici = village(); secondes = 0; } else if (!S.pause) secondes++; S.menuOuvert = !!(N && (N.ouvert.bas || N.ouvert.haut)); }, 1000);
 
   let N = null;
+  /* ouvert tout droit sur un village (#scene=…, depuis le manoir) : un seul « retour » en sort */
+  { const x = /(?:^#|&)scene=(desert|foret)\b/.exec(location.hash); if (x) RF.porte = x[1]; }
   N = MENU.creer({
     module: 'refuge', nom: 'Le refuge vivant', icone: 'rf-maison',
     peau: { matiere: 'bois', accent: '#f2b6a0', fond: '#2c241c', trait: '#f8ecd8' },

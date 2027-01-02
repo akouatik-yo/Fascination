@@ -6,6 +6,9 @@
 <title>Le domaine : page d’essai</title>
 <!-- Page d'essai seule : index.html[?scenes=dossier/des/scenes/finies/]. Dans l'application, c'est la boutique qui porte le domaine (bt-domaine.js). -->
 <link rel="stylesheet" href="../manoir/manoir.css">
+<link rel="stylesheet" href="../raccord/salon-feu.css">
+<link rel="stylesheet" href="../raccord/microscope.css">
+<link rel="stylesheet" href="../raccord/rosace.css">
 <link rel="stylesheet" href="domaine.css">
 <link rel="stylesheet" href="../remarques/remarques.css">
 <link rel="stylesheet" href="../manette/manette.css">
@@ -19,6 +22,7 @@
 <script src="dm-entrees.js"></script>
 <script src="dm-ile.js"></script>
 <script src="dm-pieces.js"></script>
+<script src="../son/sortie.js"></script>
 <script src="../manoir/mr-base.js"></script>
 <script src="../manoir/mr-tas.js"></script>
 <script src="../manoir/mr-laiton.js"></script>
@@ -28,7 +32,31 @@
 <script src="../manoir/mr-vivant.js"></script>
 <script src="../manoir/mr-manoir.js"></script>
 <script src="../../manoir/plans.js"></script>
+<!-- les expériences des pièces finies : chargées à l’approche (dm-raccord.js) -->
+<script type="dm/differe" data-piece="salon" src="../feu/feu-spectre.js"></script>
+<script type="dm/differe" data-piece="salon" src="../feu/feu-glsl.js"></script>
+<script type="dm/differe" data-piece="salon" src="../feu/feu-son.js"></script>
+<script type="dm/differe" data-piece="salon" src="../feu/feu-images.js"></script>
+<script type="dm/differe" data-piece="salon" src="../feu/feu-images2.js"></script>
+<script type="dm/differe" data-piece="salon" src="../feu/feu-moteur.js"></script>
+<script type="dm/differe" data-piece="salon" src="../feu/feu-objets.js"></script>
+<script type="dm/differe" data-piece="salon verriere cathedrale" src="../raccord/rc-vie.js"></script>
+<script type="dm/differe" data-piece="salon" src="../raccord/rc-vue.js"></script>
+<script type="dm/differe" data-piece="verriere cathedrale" src="../raccord/rc-son.js"></script>
+<script type="dm/differe" data-piece="salon" src="../raccord/salon-feu.js"></script>
+<script type="dm/differe" data-piece="cathedrale" src="../raccord/rosace.js"></script>
+<script type="dm/differe" data-piece="verriere" src="../echantillon/echantillon.js"></script>
+<script type="dm/differe" data-piece="verriere" src="../echantillon/especes.js"></script>
+<script type="dm/differe" data-piece="verriere" src="../microcosmes/mc-images.js"></script>
+<script type="dm/differe" data-piece="verriere" src="../microcosmes/mc-vivant.js"></script>
+<script type="dm/differe" data-piece="verriere" src="../microcosmes/mc-scenes.js"></script>
+<script type="dm/differe" data-piece="verriere" src="../microcosmes/mc-glsl.js"></script>
+<script type="dm/differe" data-piece="verriere" src="../microcosmes/mc-optique.js"></script>
+<script type="dm/differe" data-piece="verriere" src="../paillasse/pc-sujets.js"></script>
+<script type="dm/differe" data-piece="verriere" src="../raccord/rc-travers.js"></script>
+<script type="dm/differe" data-piece="verriere" src="../raccord/microscope.js"></script>
 <script src="dm-noyau.js"></script>
+<script src="dm-raccord.js"></script>
 <script src="dm-plan.js"></script>
 <script src="dm-architecte.js"></script>
 <script src="dm-accueil.js"></script>

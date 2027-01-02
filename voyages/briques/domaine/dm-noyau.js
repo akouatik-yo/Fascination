@@ -6,7 +6,7 @@
   const DM = (window.DM = window.DM || {}), T = window.THREE;
   DM.lieux = DM.lieux || {}; DM.finies = DM.finies || {};
   /* les pièces dont la vraie scène peut exister (brique manoir) : montrée à la place des volumes si ses fichiers sont là */
-  for (const id of ['hall', 'salon', 'bibliotheque']) if (DM.finies[id] === undefined) DM.finies[id] = { scene: id };
+  for (const id of ['hall', 'salon', 'bibliotheque', 'verriere', 'cathedrale']) if (DM.finies[id] === undefined) DM.finies[id] = { scene: id };
   let ICI; try { ICI = new URL('.', (document.currentScript && document.currentScript.src) || location.href).href; } catch (e) { ICI = 'file:///'; }   // (page unique : rien à lire à côté)
   const q = new URLSearchParams(location.search);
   DM.cheminScenes = DM.cheminScenes || new URL(q.get('scenes') && /^[\w./-]+$/.test(q.get('scenes')) ? q.get('scenes').replace(/\/?$/, '/') : '../manoir/scenes/', ICI).href;
@@ -465,31 +465,89 @@
     return presentes.get(id);
   }
   DM.sceneFinie = sceneFinie;
-  const versScene = (S, vid) => { const v = (S.f.vues && S.f.vues[vid]) || vid; return S.vues.includes(v) ? v : S.vues[0]; };
-  async function ouvrirScene(id, vid, S) {
-    libererMoteur();
-    const d = DM.lieux[id], hote = el('div', 'dm-scene'); E.hote.insertBefore(hote, E.hote.firstChild);
-    /* les passages et les modules deviennent les sorties de la scène ; notre repère (x, y, h) → celui de l'appareil (x, h, y) */
-    const dans = (de) => { if (!de) return undefined; const l = [].concat(de).map((x) => (S.f.vues && S.f.vues[x]) || x).filter((x) => S.vues.includes(x)); return l; };   // (une sortie n'est montrée que des vues de sa liste ; les autres trajets passent par le plan)
-    const sorties = d.passages.map((p) => ({ vers: p.vers, nom: p.nom, pos: [p.pos[0], p.pos[2], p.pos[1]], de: dans(p.de), classe: p.secret ? 'dm-secret' : 'dm-passage' }));
-    for (const m of DM.modulesDe(id)) {
-      const v = d.vues[0], pos = m.libre ? [v.pos[0] + Math.sin(v.az * RAD) * 4, v.pos[1] - Math.cos(v.az * RAD) * 4, d.sol] : m.pos;
-      sorties.push({ vers: 'module:' + m.cle, nom: DM.titre(m), pos: [pos[0], pos[2] + .9, pos[1]], classe: 'dm-module' });
-    }
-    E.sceneHote = hote;
-    /* le sélecteur : les vues de la scène, dans l'ordre du lieu, avec nos noms */
-    const noms = new Map(d.vues.map((v) => [versScene(S, v.id) === ((S.f.vues && S.f.vues[v.id]) || v.id) ? versScene(S, v.id) : null, v.nom]));
-    E.vuesScene = [...noms.keys()].filter(Boolean).concat(S.vues.filter((x) => !noms.has(x))).map((x) => ({ id: x, nom: noms.get(x) || S.noms[x] || x }));
-    try {
-      await window.MANOIR.ouvrir(hote, { scene: DM.cheminScenes + S.f.scene, reve: window.DM_SCENES && !window.DM_SCENES.includes(S.f.scene + '-reve') ? undefined : DM.cheminScenes + S.f.scene + '-reve', vue: versScene(S, vid), sorties,
-        surSortie: (vers) => (vers.startsWith('module:') ? choisir(vers.slice(7)) : DM.aller(vers)), marges: { bas: 104 } });
-    } catch (e) { console.warn('scène finie ' + id + ' : ' + e.message); fermerScene(); presentes.set(id, Promise.resolve(null)); return false; }
-    E.suivi = setInterval(() => { memoriser(); etiqueter(); }, 350);
-    return true;
+  const versScene = (S, vid) => { const x = (DM.pieces && DM.pieces.vueDe(S.id, vid)) || vid, v = (S.f.vues && S.f.vues[x]) || x; return S.vues.includes(v) ? v : S.vues[0]; };
+  /* les pièces finies vivent dans UN manoir qui reste ouvert (même contexte, mêmes programmes) : la pièce suivante s'y prépare en cachette,
+     deux pièces au plus en mémoire, et l'on passe de l'une à l'autre en grains, sans écran ni noir */
+  const chemin = (S) => DM.cheminScenes + S.f.scene;
+  const reveDe = (S) => (window.DM_SCENES && !window.DM_SCENES.includes(S.f.scene + '-reve') ? undefined : chemin(S) + '-reve');
+  const enFile = (f) => { const p = (E.file || Promise.resolve()).then(f, f); E.file = p.catch(() => {}); return p; };
+  function hoteScene() {
+    if (!E.sceneHote) { E.sceneHote = el('div', 'dm-scene'); E.hote.insertBefore(E.sceneHote, E.reperes); E.sceneHote.addEventListener('manoir-touche', (ev) => objetTouche(ev.detail)); }
+    return E.sceneHote;
   }
+  /* le manoir ouvert sur cette pièce (caché, endormi, s'il vient de naître) */
+  async function assurerManoir(S, vid) {
+    const M = window.MANOIR, h = hoteScene();
+    if (M.interne() && M.interne().hote === h) return false;
+    await M.ouvrir(h, { scene: chemin(S), vue: versScene(S, vid), seul: true, marges: { bas: 104 } });
+    M.pause(true); E.piece = null; return true;
+  }
+  const preparer = (id, S, vid) => enFile(async () => {
+    const e = E; if (!e || e !== E) return;
+    await DM.pieces.preparer(id);
+    if (!(await assurerManoir(S, vid)) && e === E) { await window.MANOIR.charger(chemin(S), versScene(S, vid)); window.MANOIR.oublier([chemin(S)]); }
+  });
+  DM.preparer = async (id) => { const S = await sceneFinie(id); if (S && E) await preparer(id, S, DM.lieux[id].vues[0].id); return !!S; };
+  /* les sorties d'une pièce finie : ses portes (celles de la scène, du domaine, ou du lieu), et les cartes qu'on y a posées de sa main */
+  function sortiesDe(id, S, lieux) {
+    const d = DM.lieux[id], dans = (de) => (de ? [].concat(de).map((x) => (S.f.vues && S.f.vues[x]) || x).filter((x) => S.vues.includes(x)) : undefined);
+    let l = DM.pieces[id] || lieux.sorties ? DM.pieces.sorties(id, lieux) : d.passages.map((p) => ({ vers: p.vers, nom: p.nom, pos: [p.pos[0], p.pos[2], p.pos[1]], de: dans(p.de), classe: p.secret ? 'dm-secret' : 'dm-passage' }));
+    const o = lieux.origine || (DM.pieces[id] && DM.pieces[id].origine) || [0, 0, 0];
+    for (const m of DM.modulesDe(id)) if (m.libre) {
+      const v = d.vues[0], x = v.pos[0] + Math.sin(v.az * RAD) * 4, y = v.pos[1] - Math.cos(v.az * RAD) * 4;
+      l = l.concat({ vers: 'module:' + m.cle, nom: DM.titre(m), pos: [x - o[0], .9, y - o[2]], de: [versScene(S, v.id)], classe: 'dm-module' });
+    }
+    return l;
+  }
+  /* mettre le manoir sur cette pièce, avec son expérience ; grains : le fondu depuis la pièce d'avant */
+  const installer = (id, S, vid, grains) => enFile(async () => {
+    const e = E, M = window.MANOIR, h = hoteScene();
+    await assurerManoir(S, vid); if (e !== E) return false;
+    const x = await DM.pieces.options(id, h, versScene(S, vid)); if (e !== E) return false;
+    const o = Object.assign(x.opts, { scene: chemin(S), vue: versScene(S, vid), grains, marges: x.opts.marges || { bas: 104 },
+      surSortie: (vers) => (vers.startsWith('module:') ? choisir(vers.slice(7)) : DM.aller(vers)), titre: x.opts.titre || DM.nomLieu(id) });
+    o.reve = reveDe(S);
+    o.retoucher = (L) => {
+      if (o.retoucherXp) o.retoucherXp(L);
+      if (L.experiences && !L.retouche) { L.retouche = true; L.touches = (L.touches || []).concat(L.experiences); }   // les objets des expériences se touchent aussi
+      o.sorties = sortiesDe(id, S, L);
+    };
+    DM.pieces.revenir(id);
+    if (!(await M.changer(o)) || e !== E) return false;
+    e.piece = id; await x.entrer(); M.oublier([chemin(S)].concat(e.avantPiece ? [e.avantPiece] : [])); e.avantPiece = chemin(S);
+    return true;
+  });
+  /* toucher un objet dont l'expérience ne se joue pas là où l'on est : on s'en approche, puis son geste est proposé */
+  async function objetTouche(t) {
+    const e = E; if (!e || e.mode !== 'scene' || !t) return;
+    const q = DM.pieces[e.lieu] && DM.pieces[e.lieu].objets && DM.pieces[e.lieu].objets[t.id]; if (!q) return;
+    await attendre(0); if (e !== E || DM.pieces.dedans()) return;
+    const [cle, vue] = q;
+    if (window.MANOIR.etat().vue !== vue) await window.MANOIR.aller(vue);
+    majChoix();
+    if (cle) { const p = DM.places().find((x) => x.m.id === cle && x.lieu === e.lieu); if (p) choisir(p.cle); }
+  }
+  /* les vues de la pièce, pour le sélecteur : celles de la scène, avec ses noms */
+  const vuesDe = (id, S) => S.vues.map((x) => ({ id: x, nom: S.noms[x] || (DM.lieux[id].vues.find((v) => v.id === x) || {}).nom || x }));
+  /* la porte qu'on a devant soi mène à une pièce finie : on la prépare sans le dire */
+  async function devancer() {
+    const e = E; if (!e || !e.lieu || e.occupe) return;
+    const vid = vueIci();
+    const sorties = e.mode === 'scene' ? ((window.MANOIR.interne() || {}).o || {}).sorties || [] : DM.lieux[e.lieu].passages.map((p) => ({ vers: p.vers, de: p.de, classe: p.secret ? 'dm-secret' : '' }));
+    for (const s of sorties) {
+      if (s.classe === 'dm-secret' || s.vers.startsWith('module:') || (s.de && ![].concat(s.de).includes(vid))) continue;
+      const [id, v] = s.vers.split('/'); if (id === e.lieu) continue;
+      const S = await sceneFinie(id); if (!S) continue;
+      if (e !== E || e.occupe || vueIci() !== vid || e.prete === id) return;
+      e.prete = id; await preparer(id, S, v || DM.lieux[id].vues[0].id).catch((x) => console.warn(x)); return;
+    }
+  }
+  const dansUnCreux = () => { clearTimeout(E.tDevant); E.tDevant = setTimeout(() => devancer().catch((x) => console.warn(x)), 900); };
+  function suivreScene() { clearInterval(E.suivi); E.vueVue = null; E.suivi = setInterval(() => { memoriser(); etiqueter(); const v = vueIci(); if (v !== E.vueVue) { E.vueVue = v; dansUnCreux(); } }, 350); }
+  function endormirScene() { if (!E.sceneHote) return; clearInterval(E.suivi); E.sceneHote.classList.remove('dm-vu'); if (window.MANOIR.interne()) window.MANOIR.pause(true); DM.pieces.quitter(); }
   function fermerScene() {
     if (!E.sceneHote) return;
-    clearInterval(E.suivi); try { window.MANOIR.fermer(); } catch (e) { console.warn(e); } E.sceneHote.remove(); E.sceneHote = null;
+    clearInterval(E.suivi); clearTimeout(E.tDevant); DM.pieces.oublier(); try { window.MANOIR.fermer(); } catch (e) { console.warn(e); } E.sceneHote.remove(); E.sceneHote = null; E.piece = E.prete = E.avantPiece = null;
   }
 
   function memoriser() {
@@ -509,22 +567,45 @@
     if (!DM.visitable(id)) { DM.annoncer('« ' + DM.nomLieu(id) + ' » n’est pas encore bâti.'); return false; }
     e.occupe = true;
     try {
+      if (DM.pieces && DM.pieces.dedans()) { DM.pieces.reculer(); for (let i = 0; i < 100 && DM.pieces.dedans(); i++) await attendre(50); }
       lacher(); e.approche = null;
       const change = id !== e.lieu || opts.force;
       /* d'une vue à l'autre d'une scène finie : c'est elle qui voyage */
       if (!change && e.mode === 'scene') { const S = await sceneFinie(id); await window.MANOIR.aller(versScene(S, vid)); memoriser(); majChoix(); return true; }
-      if (e.vue && !opts.sansVoile) await voile(true);
-      if (e !== E) return false;
       const S = await sceneFinie(id);
-      if (change) { fermerScene(); e.lieu = id; e.mode = S ? 'scene' : 'volumes'; }
-      e.vue = vueDe(id, vid); Object.assign(e.regard, { az: 0, el: 0, baz: 0, bel: 0 });
-      e.reperes.textContent = ''; e.marques = [];
-      if (e.mode === 'scene') { const ok = await ouvrirScene(id, e.vue.id, S); if (e !== E) return false; if (!ok) e.mode = 'volumes'; }
-      if (e.mode === 'volumes') { monterMoteur(); montrerLieux(id); poserModules(id); majChoix(); tailler(); poserReperes(); dessiner(); e.images++; }
-      else majChoix();
-      e.hote.dataset.mode = e.mode;
+      if (e !== E) return false;
+      const avant = e.mode;
+      let fini = false;
+      if (S) {
+        /* une pièce finie : prête d'abord, pendant qu'on regarde encore où l'on est */
+        try {
+          await preparer(id, S, vid);
+          if (avant === 'scene') DM.pieces.quitter();
+          if (!(await installer(id, S, vid || DM.lieux[id].vues[0].id, avant === 'scene' && !opts.sansVoile))) throw new Error('pièce non installée');
+          fini = true;
+        } catch (x) { console.warn('scène finie ' + id + ' : ' + x.message); if (e !== E) return false; presentes.set(id, Promise.resolve(null)); }
+      }
+      if (e !== E) return false;
+      if (fini) {
+        e.lieu = id; e.mode = 'scene'; e.vue = vueDe(id, vid); e.vuesScene = vuesDe(id, S); e.prete = null;
+        e.reperes.textContent = ''; e.marques = []; e.cartes = [];
+        window.MANOIR.pause(false); await attendre(avant === 'scene' ? 60 : 140);
+        e.sceneHote.classList.add('dm-vu'); e.hote.dataset.mode = 'scene';
+        if (avant !== 'scene') { await attendre(460); libererMoteur(); }
+        majChoix(); suivreScene();
+      } else {
+        if (avant !== 'scene' && e.vue && !opts.sansVoile) await voile(true);
+        if (e !== E) return false;
+        e.lieu = id; e.mode = 'volumes'; e.vue = vueDe(id, vid); Object.assign(e.regard, { az: 0, el: 0, baz: 0, bel: 0 });
+        e.reperes.textContent = ''; e.marques = [];
+        monterMoteur(); montrerLieux(id); poserModules(id); majChoix(); tailler(); poserReperes(); dessiner(); e.images++;
+        e.hote.dataset.mode = 'volumes';
+        /* la maquette est là, dessous : la pièce finie s'efface sur elle */
+        if (avant === 'scene') { endormirScene(); await attendre(460); }
+        dansUnCreux();
+      }
       const vus = DM.garde.lire('vus', {}); if (!vus[id] && !DM.sansMemoire) { vus[id] = 1; DM.garde.ecrire('vus', vus); }
-      if (change) annoncerLieu(DM.nomLieu(id), (DM.NIVEAUX.find((n) => n[0] === DM.niveauLieu(id)) || [])[1]);
+      if (change && !opts.discret) annoncerLieu(DM.nomLieu(id), (DM.NIVEAUX.find((n) => n[0] === DM.niveauLieu(id)) || [])[1]);
       memoriser(); await voile(false);
       dire('arrivee', { lieu: id, vue: e.vue.id, mode: e.mode });
       return true;
@@ -583,23 +664,24 @@
   };
   DM.pause = () => {
     if (!E) return; E.enPause = true; memoriser(); if (E.raf) cancelAnimationFrame(E.raf); E.raf = 0;
-    if (E.mode === 'scene' && window.MANOIR.pause) window.MANOIR.pause(true);
+    if (E.mode === 'scene') { window.MANOIR.pause(true); DM.pieces.quitter(); }
     E.hote.classList.add('dm-pause');
   };
   /* rendre toute la mémoire graphique pendant qu'un module vit ; reprendre() rebâtit la même vue */
-  DM.liberer = () => { if (!E || E.libere || !E.lieu) return; E.libere = DM.ou(); DM.pause(); E.approche = null; E.choisi = null; E.fiche.hidden = true; fermerScene(); libererMoteur(); };
+  /* (le manoir des pièces finies reste ouvert, endormi, réduit à la pièce où l'on est : ses expériences y restent comme on les a laissées) */
+  DM.liberer = () => { if (!E || E.libere || !E.lieu) return; E.libere = DM.ou(); DM.pause(); E.approche = null; E.choisi = null; E.fiche.hidden = true; if (E.sceneHote && window.MANOIR.interne()) { window.MANOIR.oublier(); E.prete = E.avantPiece = null; } libererMoteur(); };
   DM.reprendre = async () => {
     if (!E) return; E.enPause = false; E.hote.classList.remove('dm-pause');
     const l = E.libere; E.libere = null;
-    if (l) await DM.aller(l.lieu + '/' + l.vue, { force: true, sansVoile: true });
-    else if (E.mode === 'scene') window.MANOIR.pause(false); else { tailler(); salir(); }
+    if (l && E.mode !== 'scene') await DM.aller(l.lieu + '/' + l.vue, { force: true, sansVoile: true });
+    else if (E.mode === 'scene') { DM.pieces.revenir(E.lieu); window.MANOIR.pause(false); majChoix(); } else { tailler(); salir(); }
   };
   DM.fermer = () => {
     if (!E) return; memoriser(); E.enPause = true; if (E.raf) cancelAnimationFrame(E.raf);
     fermerScene(); libererMoteur(); E.fin.forEach((f) => f()); E.hote.textContent = ''; E.hote.classList.remove('dm-hote', 'dm-pause'); E = null;
   };
   /* le retour : la fiche d'abord */
-  DM.retour = () => lacher() || !!(DM.fermerPanneau && DM.fermerPanneau());
+  DM.retour = () => (DM.pieces && DM.pieces.reculer()) || lacher() || !!(DM.fermerPanneau && DM.fermerPanneau());
   DM.hote = () => E && E.hote;
   DM.ou = () => (E && E.lieu ? { lieu: E.lieu, vue: E.mode === 'scene' && window.MANOIR.etat() ? window.MANOIR.etat().vue : E.vue.id } : null);
   DM.choisirModule = choisir;

@@ -819,10 +819,10 @@ LUIT.update(os_reve='lampe', ame_reve='lampe', craie_or='lampe', craie_bleue='la
 def _m_goutte(force):
     """Goutte du rêve. Sa teinte (attribut) porte deux choses : partie entière / 40 = sa part visible ; partie décimale = ce qui l'éclaire (0 l'or d'une lampe, 0,5 la nuit, 1 l'aurore). Elle s'efface avec la distance, et tout près de l'œil."""
     def f(nom):
-        n = N(nom); t = n.attr('teinte'); q = n.math('FLOOR', n.math('ADD', t, .0005)); c = n.rampe(n.math('SUBTRACT', t, q), (.0, (1., .50, .12)), (.30, (.50, .36, .26)), (.5, (.10, .26, .52)), (.75, (.08, .50, .60)), (.98, (.06, .88, .46))); d = n.rampe(n.math('MULTIPLY', n('CameraData', 2), .05), (.06, .35), (.16, 1.), (.38, .80), (.85, .32))
+        n = N(nom); t = n.attr('teinte'); q = n.math('FLOOR', n.math('ADD', t, .0005)); c = n.rampe(n.math('SUBTRACT', t, q), (.0, (1., .50, .12)), (.30, (.62, .48, .40)), (.5, (.22, .44, .78)), (.75, (.08, .50, .60)), (.98, (.06, .88, .46))); d = n.rampe(n.math('MULTIPLY', n('CameraData', 2), .05), (.06, .40), (.16, 1.), (.38, .92), (.85, .62))
         b = n.math('MULTIPLY', n.math('MULTIPLY', n.math('DIVIDE', q, 40.), d), n.math('ADD', .6, n.math('MULTIPLY', n('LayerWeight', 1, Blend=.5), .9))); n.t.links.new(n('MixShader', i0=b, i1=n('BsdfTransparent'), i2=n('Emission', Color=c, Strength=force)), n.sortie.inputs[0]); return n.m
     return f
-FAB.update(filet_pluie=_m_goutte(1.15), filet_couronne=_m_goutte(1.05), filet_doigt=m_liquide((.25, .80, .85), .10))
+FAB.update(filet_pluie=_m_goutte(2.1), filet_couronne=_m_goutte(2.1), filet_doigt=m_liquide((.25, .80, .85), .10))
 def baleine_qui_nage(chemin, long=5.2):
     """Le squelette du labo, décroché de ses fils : il ondule le long du chemin (de la queue à la tête), une ligne de lumière dans les vertèbres, une queue de lumière au bout."""
     J = json.load(open(os.path.join(os.environ['VERRIERE_LABO'], 'labo.json'))); m = next(x for x in J['modeles'] if x['cle'].startswith('squelette-baleine')); b = open(os.path.join(os.environ['VERRIERE_LABO'], 'labo.bin'), 'rb').read()

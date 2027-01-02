@@ -178,6 +178,31 @@ vec3 x=mix(texture(uS,clamp(q,.001,.999)).rgb,texture(uB,vUv).rgb,k);float s=(1.
     const gl = MR.gl; if (!e.anc) e.anc = MR.cible(e.L, e.H, [gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE], { prof: true }); const C = dessiner(e.vue, e.anc); e.couche.oublier(); const c = e.cercles.find((x) => !x.sortie && x.vers === id), f = c ? C.ecran(c.pos) : [.5, .5, 1]; e.trans = { p: 0, foyer: f[2] > 0 ? [borne(f[0], 0, 1), borne(f[1], 0, 1)] : [.5, .2] };
     e.vue = v; arriver(); poserCercles(); if (!e.o.seul) setTimeout(precharger, 1000); return true;
   };
+  /* d'une pièce à l'autre sans rouvrir (même contexte, mêmes programmes) : la nouvelle se charge pendant qu'on regarde encore l'ancienne, puis fond en grains.
+     charger(scene, vue) → prépare en cachette ; changer(o) → o : les options d'une pièce (comme ouvrir), plus retoucher(lieux) et grains (faux : sans fondu).
+     oublier(gardees) : rend la mémoire des pièces qui ne sont ni celle d'ici, ni dans la liste (deux pièces au plus). */
+  MANOIR.charger = async (chemin, vue) => {
+    const e = E; if (!e) return null; const S = await e.decor.scene(chemin); if (E !== e) return null;
+    const v = await e.decor.vue(S, S.vues.has(vue) ? vue : [...S.vues.keys()][0], true); return [S, v];
+  };
+  MANOIR.oublier = (gardees = []) => {
+    const e = E; if (!e) return; const gl = MR.gl, garder = new Set([e.scene && e.scene.chemin, ...gardees]); if (e.sceneReve) garder.add(e.sceneReve.chemin); if (e.sceneReelle) garder.add(e.sceneReelle.chemin);
+    for (const [chemin, S] of [...e.decor.scenes]) {
+      if (garder.has(chemin) || !S.vues || (e.passage && e.passage.de === S)) continue;
+      for (const v of S.vues.values()) { if (v.origine) { if (v.teint) gl.deleteTexture(v.teint); v.pano = v.origine; v.origine = v.teint = null; v.cle = ''; } e.decor.oublier(v); }   // (une expérience a pu teinter la vue)
+      gl.deleteTexture(S.env); if (S.zones) gl.deleteTexture(S.zones); e.decor.scenes.delete(chemin);
+    }
+  };
+  MANOIR.changer = async (o) => {
+    const e = E; if (!e || e.sablier.occupe) return false; for (let i = 0; i < 200 && (e.trans || e.charge); i++) await new Promise((ok) => setTimeout(ok, 30)); if (E !== e) return false;
+    e.charge = true; let r; try { r = await MANOIR.charger(e.sablier.reve && o.reve ? o.reve : o.scene, o.vue); } finally { e.charge = false; } if (E !== e || !r) return false;
+    const [S, v] = r, gl = MR.gl;
+    if (o.grains !== false && e.vue.prete) { if (!e.anc) e.anc = MR.cible(e.L, e.H, [gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE], { prof: true }); dessiner(e.vue, e.anc); e.trans = { p: 0, foyer: [.5, .45] }; } else e.trans = null;
+    if (o.retoucher) o.retoucher(S.lieux);
+    e.couche.oublier(); e.o = o; e.calme = o.calme || !!(racine.matchMedia && matchMedia('(prefers-reduced-motion:reduce)').matches); e.scene = S; e.sceneReve = e.sceneReelle = null; e.sansReve = false; e.sans = !S.lieux.sablier; e.reve = !e.sans && e.sablier.reve;
+    e.toile.setAttribute('aria-label', o.titre || (e.sans ? 'Une pièce du manoir' : 'Le hall du manoir')); e.hote.querySelector('.mr-tourner').hidden = e.sans && !o.reve;
+    e.vue = v; e.decor.cle = ''; arriver(); poserCercles(); if (!o.seul) setTimeout(precharger, 1000); return true;
+  };
   MANOIR.retourner = async () => {
     const e = E; if (e && e.trans) { e.ensuite = MANOIR.retourner; return true; } if (!e || e.sablier.occupe || e.charge) return false; let s = e.reve ? e.sceneReelle : e.sceneReve; if (!s && !e.reve && e.o.reve && !e.sansReve) { e.charge = true; try { s = e.sceneReve = await e.decor.scene(e.o.reve); } catch (x) { e.sansReve = true; } finally { e.charge = false; } }
     let v = null; if (s && s.vues.has(e.vue.id)) { e.charge = true; try { v = await e.decor.vue(s, e.vue.id, true); } catch (x) { v = null; } finally { e.charge = false; } } if (E !== e || !e.sablier.retourner()) return false;

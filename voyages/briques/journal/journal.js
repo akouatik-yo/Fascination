@@ -146,7 +146,7 @@
   function demarrer() {
     const BASE = (SCRIPT && SCRIPT.src) || location.href;
     const MODULE = (SCRIPT && SCRIPT.dataset.module) || (location.pathname.split('/').slice(-2)[0] || 'page');
-    const VERSION = (SCRIPT && SCRIPT.dataset.version) || 'non assemblé';
+    const VERSION = (SCRIPT && SCRIPT.dataset.version) || window.VOYAGES_VERSION_ESSAI || 'non assemblé';
     const HAUT = window.parent === window;
     const perf = () => performance.now();
     const lireArret = () => { try { return localStorage.getItem('voyages-journal:arret') === '1'; } catch (e) { return false; } };

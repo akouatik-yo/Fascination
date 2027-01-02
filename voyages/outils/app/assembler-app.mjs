@@ -336,11 +336,12 @@ if (process.env.VOYAGES_JOURNAL === '1') {
   (await import('../../briques/journal/essai-fiches.mjs')).ecrire(path.join(OUT, 'modules', 'journal', 'essai-fiches.js')); // la liste des expériences, compacte
   let rev = ''; try { rev = execFileSync('git', ['-C', ROOT, 'rev-parse', '--short', 'HEAD']).toString().trim(); } catch (e) { /* sans git */ }
   const version = new Date().toISOString().slice(0, 16) + 'Z' + (rev ? ' ' + rev : '');
+  fs.appendFileSync(path.join(OUT, 'modules', 'journal', 'essai-profil.js'), `\nwindow.VOYAGES_VERSION_ESSAI = ${JSON.stringify(version)};\n`); // à un seul endroit : une mise à jour légère n'emporte pas toutes les pages
   const poser = (rel, src, module) => {
     const f = path.join(OUT, rel), h = fs.readFileSync(f, 'utf8'), m = /<head[^>]*>/i.exec(h) || /<html[^>]*>/i.exec(h) || /<!doctype[^>]*>/i.exec(h);
     const i = m ? m.index + m[0].length : 0;
     const profil = src.replace(/journal\.js$/, 'essai-profil.js');
-    fs.writeFileSync(f, h.slice(0, i) + (module === 'boutique' && lieuxEssais ? `<script>${lieuxEssais}</script>` : '') + `<script src="${profil}"></script><script src="${src}" data-module="${module}" data-version="${version}"></script>` + h.slice(i));
+    fs.writeFileSync(f, h.slice(0, i) + (module === 'boutique' && lieuxEssais ? `<script>${lieuxEssais}</script>` : '') + `<script src="${profil}"></script><script src="${src}" data-module="${module}"></script>` + h.slice(i));
   };
   poser('index.html', 'modules/journal/journal.js', 'boutique');
   for (const m of vivants) poser(path.join('modules', m, 'index.html'), path.relative(path.join('modules', m), path.join('modules', 'journal', 'journal.js')).split(path.sep).join('/'), m);

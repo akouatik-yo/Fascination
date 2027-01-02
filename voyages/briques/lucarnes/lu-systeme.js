@@ -63,7 +63,7 @@
     const r2 = (x, y, l, h, f) => { c.fillStyle = f; c.fillRect(x | 0, y | 0, l, h); };
     ['#141a3d', '#1a2149', '#222a57', '#2c3265', '#3a3a70', '#4d4278'].forEach((f, i) => r2(0, i * 34, 320, 36, f));
     for (let i = 0; i < 130; i++) r2(r() * 320, r() * 150, r() > 0.93 ? 2 : 1, 1, r() > 0.8 ? '#ffe9a8' : '#cfd6ff');
-    for (let i = 0; i < 46; i++) { c.fillStyle = `rgba(${i % 2 ? '120,240,190' : '150,190,250'},${(.16 * (1 - i / 46)).toFixed(3)})`; c.fillRect(150 + i * 4, 30 + Math.round(9 * Math.sin(i * .22)), 3, 26 + Math.round(8 * Math.sin(i * .5))); } for (let i = 0; i < 22; i++) { c.fillStyle = `rgba(247,237,194,${(1 - i / 22).toFixed(2)})`; c.fillRect(246 + i * 2, 50 - i, i < 3 ? 3 : 2, i < 3 ? 3 : 1); }   // une aurore et une comète (jamais de lune : règle du récit)
+    for (let i = 0; i < 46; i++) { c.fillStyle = `rgba(${i % 2 ? '120,240,190' : '150,190,250'},${(.16 * (1 - i / 46)).toFixed(3)})`; c.fillRect(150 + i * 4, 30 + Math.round(9 * Math.sin(i * .22)), 4, 26 + Math.round(8 * Math.sin(i * .5))); } for (let i = 0; i < 22; i++) { c.fillStyle = `rgba(247,237,194,${(1 - i / 22).toFixed(2)})`; c.fillRect(246 + i * 2, 50 - i, i < 3 ? 3 : 2, i < 3 ? 3 : 1); }   // une aurore et une comète (jamais de lune : règle du récit)
     for (let y = 0; y < 72; y++) r2(70 - y * 1.6, 150 + y, 180 + y * 3.2, 1, y % 8 < 1 ? '#3a1f33' : '#57293f');
     r2(0, 222, 320, 18, '#1b1428');
     r2(210, 110, 26, 60, '#3b2a4c'); for (let i = 0; i < 20; i++) r2(223 - i * 0.8, 90 + i, 1 + i * 1.6, 1, '#57293f'); r2(218, 122, 9, 12, '#ffd873');
@@ -192,7 +192,7 @@
   }
   function traces() {
     const r = LU.traces.lire('records', {}), n = (k) => (r[k] == null ? '—' : r[k]);
-    S.dire('Mes traces', 'Solitaires finis : ' + n('solitaire-gagnes') + ' · meilleur score : ' + n('solitaire-score') + ' · démineur (secondes) : petit ' + n('mines-petite') + ', moyen ' + n('mines-moyenne') + ', grand ' + n('mines-grande') + ' · dame de pique gagnées : ' + n('coeurs-gagnes') + '.');
+    S.dire('Mes traces', ['Solitaires finis : ' + n('solitaire-gagnes'), 'Meilleur score : ' + n('solitaire-score'), 'Démineur, en secondes :', '  petit ' + n('mines-petite') + ', moyen ' + n('mines-moyenne') + ', grand ' + n('mines-grande'), 'Dames de pique gagnées : ' + n('coeurs-gagnes')].join('\n'));
   }
   function barreTitre(c) {
     const d = c.createLinearGradient(0, 0, 640, 0); d.addColorStop(0, '#4b2350'); d.addColorStop(1, '#1f4a55'); c.fillStyle = d; c.fillRect(0, 0, 640, 34);
@@ -209,13 +209,15 @@
     c.fillStyle = 'rgba(10,6,20,.45)'; c.fillRect(0, 0, 640, 480);
     c.font = P(17);
     const x = 90, l = 460;
-    let n = 1, s = '';
-    for (const m of b.texte.split(' ')) { if (s && c.measureText(s + ' ' + m).width > l - 40) { n++; s = m; } else s = s ? s + ' ' + m : m; }
+    const parts = b.texte.split('\n');
+    let n = 0;
+    for (const part of parts) { let s = ''; n++; for (const m of part.split(' ')) { if (s && c.measureText(s + ' ' + m).width > l - 40) { n++; s = m; } else s = s ? s + ' ' + m : m; } }
     const h = 34 + n * 22 + 92, y = 230 - h / 2;
     ui.relief(c, x, y, l, h, '#eadcc0');
     c.fillStyle = '#4b2350'; c.fillRect(x + 3, y + 3, l - 6, 28);
     ui.texte(c, b.titre, x + 14, y + 18, 16, '#ffeec2', { gras: true });
-    ui.lignes(c, b.texte, x + 20, y + 52, l - 40, 17, '#2a2030');
+    let yl = y + 52;
+    for (const part of parts) yl += 22 * ui.lignes(c, part, x + 20, yl, l - 40, 17, '#2a2030');
     const lb = (l - 20 - b.boutons.length * 10) / b.boutons.length;
     b.boutons.forEach(([nom, agir], i) => ui.bouton(c, x + 15 + i * (lb + 10), y + h - 58, lb, 46, nom, () => { S.boite = null; if (agir) agir(); }));
   }

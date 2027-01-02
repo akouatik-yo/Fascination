@@ -21,5 +21,14 @@ La liste de succès pour `briques/profils/modules/` reste à écrire.
 ## Le final
 Rosace en haut à gauche de la barre du solitaire : le rejoue sans gagner. Toucher après 3 s l'abrège.
 
+## Coût du final (relevé en rendu logiciel à 1333 × 657, densité 1,5)
+2 appels (final et tube). Au plus : 1 924 instances (7 696 sommets), remplissage 9 fois le calque de 1,3 Mpx ; cran 1 :
+904 instances, 5 fois 0,8 Mpx ; cran 2 : 520 instances, 4 fois 0,45 Mpx (`LU.final.etat()`). `LU.allege` monte d'un cran quand l'image reste
+sous 24 par seconde pendant 1,5 s et redescend après 6 s au-dessus de 28,5 (traînes, reflets, halos, définition).
+
+## Variantes
+`lucarnes:final-n` compte les victoires : 4 palettes, 3 pluies, figure du milieu (globe, hélice, galaxie), sablier,
+dernière figure (cœur, étoile, maison).
+
 ## Non vérifié
 Rien sur la tablette (cadence du final surtout), son jamais écouté, glisser du doigt essayé seulement en navigateur.

@@ -8,13 +8,21 @@
 (function (g) {
   'use strict';
   const LU = g.LU, S = LU.systeme;
-  let toile = null, ecran = null, racine = null, cadre = null, hote = null, calque = null, brume = null, options = {}, boucle = 0, dernier = 0, vuLe = 0, allume = 0, appui = null, demarre = false, poisson = null;
+  let toile = null, ecran = null, racine = null, cadre = null, hote = null, calque = null, brume = null, options = {}, boucle = 0, dernier = 0, vuLe = 0, allume = 0, appui = null, demarre = false, poisson = null, boucleVoulue = false, moyenne = 0.033, lent = 0, vite = 0, chauffe = 0;
+  LU.k = 1; LU.allege = 0; LU.ondes = [];
 
   function source() {
     if (!toile) { toile = document.createElement('canvas'); toile.width = 640; toile.height = 480; }
     return toile;
   }
-  const peindre = () => S.dessiner(source().getContext('2d'));
+  const peindre = () => {
+    const t = source(), h = ecran ? ecran.toile.clientHeight * (g.devicePixelRatio || 1) : 0;
+    LU.k = !LU.allege && boucleVoulue && h >= 700 ? 1.5 : 1;                          // l'écran seul, vu de loin, reste en 640 × 480
+    if (t.width !== 640 * LU.k) { t.width = 640 * LU.k; t.height = 480 * LU.k; }
+    const c = t.getContext('2d');
+    c.setTransform(LU.k, 0, 0, LU.k, 0, 0); c.imageSmoothingQuality = 'high';
+    S.dessiner(c);
+  };
 
   function placer() {
     if (!racine) return;
@@ -101,15 +109,27 @@
     for (let i = 1; i < 6; i++) { const t = P.t - i * 0.025; if (t > 0) { const [u, v] = pos(t); c.beginPath(); c.arc(u + Math.sin(i * 7 + P.t * 30) * 7, v - i * 4, 2.5 + (i % 3), 0, 7); c.fill(); } }
   }
 
+  /* sous 24 images par seconde pendant 1,5 s, on allège d'un cran ; au-dessus de 28 pendant 6 s, on remonte */
+  function juger(dt) {
+    if (chauffe < 1.5 || dt > 0.5) { chauffe += Math.min(dt, 0.5); return; }
+    moyenne += (dt - moyenne) * 0.1;
+    lent = moyenne > 1 / 24 ? lent + dt : 0;
+    vite = moyenne < 1 / 28.5 ? vite + dt : 0;
+    if (lent > 1.5 && LU.allege < 2) { LU.allege++; lent = 0; moyenne = 0.035; }
+    else if (vite > 6 && LU.allege > 0) { LU.allege--; vite = 0; }
+  }
   LU.pas = function (dt) {
-    dt = Math.min(dt, 0.1);
     if (!ecran) return;
+    if (dt > 0.005) juger(dt);
+    dt = Math.min(dt, 0.1);
+    for (const o of LU.ondes) o.age += dt;
+    LU.ondes = LU.ondes.filter((o) => o.age < 0.8).slice(-4);
     allume = Math.min(1, allume + dt * 2.2);
     S.pas(dt);
     if (LU.final.actif) { S.repos = 0; LU.final.pas(dt); LU.final.dessiner(); }
     nager(dt);
     peindre();
-    ecran.dessiner(S.t, allume);
+    ecran.dessiner(S.t, allume, LU.ondes, LU.allege);
     vuLe = performance.now();
   };
   function tour(t) {
@@ -155,6 +175,7 @@
       }
     }
     racine.hidden = false;
+    boucleVoulue = true; chauffe = 0;
     if (!calque) LU.sorties(el);
     placer();
     allume = 0;
@@ -168,6 +189,7 @@
   };
   LU.endormir = function () {
     arreter();
+    boucleVoulue = false; LU.ondes = [];
     appui = null; poisson = null;
     if (LU.final.actif) LU.final.arreter();
     if (brume) brume.remove();

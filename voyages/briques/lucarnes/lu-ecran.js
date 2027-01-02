@@ -7,15 +7,24 @@
   out vec2 v; void main(){ vec2 p = vec2((gl_VertexID<<1)&2, gl_VertexID&2); v = vec2(p.x, 1. - p.y); gl_Position = vec4(p * 2. - 1., 0, 1); }`;
   const FS = `#version 300 es
   precision highp float;
-  in vec2 v; uniform sampler2D t; uniform float temps, allume, lignes; out vec4 o;
+  in vec2 v; uniform sampler2D t; uniform float temps, allume, sobre; uniform vec4 ondes[4]; out vec4 o;
   vec2 bombe(vec2 u){ vec2 c = u * 2. - 1.; c *= 1. + ${K} * c.yx * c.yx; return c * .5 + .5; }
   void main(){
     vec2 u = bombe(v);
     vec2 c = v * 2. - 1.;
     float bord = smoothstep(0., .006, u.x) * smoothstep(1., .994, u.x) * smoothstep(0., .008, u.y) * smoothstep(1., .992, u.y);
+    float onde = 0., eclat = 0.;
+    for (int i = 0; i < 4; i++) {
+      vec4 w = ondes[i];
+      if (w.w <= 0.) continue;
+      vec2 d = (u - w.xy) * vec2(1.333, 1.);
+      float r = length(d) + 1e-4, a = exp(-pow((r - w.z * .95) / .035, 2.)) * max(0., 1. - w.z / .8);
+      u += d / r * a * .018; onde += a; eclat += exp(-r * r * 160.) * max(0., 1. - w.z * 4.);
+    }
     vec3 col = texture(t, u).rgb;
+    col += onde * vec3(1., .88, .62) * .32 + eclat * vec3(1., .96, .85) * .8;
     vec3 halo = vec3(0);
-    for (int i = 0; i < 8; i++) { float a = float(i) * .785; vec3 s = texture(t, u + vec2(cos(a) / 640., sin(a) / 480.) * (i % 2 == 0 ? 3. : 6.)).rgb; halo += max(s - .5, 0.); }
+    for (int i = 0; i < 8 && sobre < 1.5; i++) { float a = float(i) * .785; vec3 s = texture(t, u + vec2(cos(a) / 640., sin(a) / 480.) * (i % 2 == 0 ? 3. : 6.)).rgb; halo += max(s - .5, 0.); }
     col += halo * .075;
     float y = gl_FragCoord.y;
     col *= 1. - .085 * step(.66, fract(y / 3.));                                   // balayage
@@ -44,12 +53,13 @@
     const c = document.createElement('canvas');
     c.style.cssText = 'position:absolute;display:block;touch-action:none;border-radius:2.5%/3.5%;background:#05040c';
     let gl = null, prog, tex, u = {};
+    const v4 = new Float32Array(16);
     function preparer() {
       gl = c.getContext('webgl2', { antialias: false, alpha: false });
       if (!gl) return;
       const nu = (t, s) => { const o = gl.createShader(t); gl.shaderSource(o, s); gl.compileShader(o); if (!gl.getShaderParameter(o, gl.COMPILE_STATUS)) console.error(gl.getShaderInfoLog(o)); return o; };
       prog = gl.createProgram(); gl.attachShader(prog, nu(gl.VERTEX_SHADER, VS)); gl.attachShader(prog, nu(gl.FRAGMENT_SHADER, FS)); gl.linkProgram(prog);
-      for (const n of ['temps', 'allume', 'lignes']) u[n] = gl.getUniformLocation(prog, n);
+      for (const n of ['temps', 'allume', 'sobre', 'ondes']) u[n] = gl.getUniformLocation(prog, n);
       tex = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, tex);
       for (const [p, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, p, v);
     }
@@ -59,7 +69,7 @@
     const secours = gl ? null : c.getContext('2d');
     return {
       toile: c,
-      dessiner(temps, allume) {
+      dessiner(temps, allume, ondes, sobre) {
         const dpr = Math.min(g.devicePixelRatio || 1, 2);
         const w = Math.round(c.clientWidth * dpr), h = Math.round(c.clientHeight * dpr);
         if (w && (c.width !== w || c.height !== h)) { c.width = w; c.height = h; }
@@ -69,7 +79,10 @@
         gl.useProgram(prog);
         gl.bindTexture(gl.TEXTURE_2D, tex);
         gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, gl.RGB, gl.UNSIGNED_BYTE, toileSource);
-        gl.uniform1f(u.temps, temps % 1000); gl.uniform1f(u.allume, allume);
+        gl.uniform1f(u.temps, temps % 1000); gl.uniform1f(u.allume, allume); gl.uniform1f(u.sobre, sobre || 0);
+        v4.fill(0);
+        (ondes || []).slice(-4).forEach((w, i) => v4.set([w.x / 640, w.y / 480, w.age, 1], i * 4));
+        gl.uniform4fv(u.ondes, v4);
         gl.drawArrays(gl.TRIANGLES, 0, 3);
       },
       /* point de la page (relatif au verre) → point de la toile 640 × 480 */

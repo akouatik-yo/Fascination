@@ -61,7 +61,8 @@
   /* ════ le spectacle, premier temps : les cascades dans l'écran ════ */
   function spectacle() {
     if (LU.systeme.appId !== 'solitaire' || fin) return;
-    trace = trace || document.createElement('canvas'); trace.width = 640; trace.height = 480;
+    trace = trace || document.createElement('canvas'); trace.width = 640 * LU.k; trace.height = 480 * LU.k;
+    trace.getContext('2d').setTransform(LU.k, 0, 0, LU.k, 0, 0);
     const ordre = [];
     for (let r = 13; r >= 1; r--) for (let e = 0; e < 4; e++) ordre.push(e * 13 + r - 1);
     fin = { t: 0, n: 0, prochain: 0.3, ordre, vols: [], eclats: [], dehors: false, fini: false };
@@ -94,6 +95,7 @@
       if (v.age > v.vie) {                                          // elle traverse le verre
         LU.final.sortir(v.c, v.x + L / 2, v.y + H / 2, v.vx, v.vy);
         F.eclats.push({ x: v.x + L / 2, y: v.y + H / 2, t: 0 });
+        LU.ondes.push({ x: v.x + L / 2, y: v.y + H / 2, age: 0 });
         F.vols.splice(i, 1); F.dehors = true;
         LU.son.jouer('or');
       }
@@ -193,7 +195,7 @@
       }
 
       if (fin) {
-        c.drawImage(trace, 0, 0);
+        c.drawImage(trace, 0, 0, 640, 480);
         const noir = LU.final.formation;                           // quand les figures se forment, l'écran se fait discret
         if (noir) { c.fillStyle = 'rgba(6,8,22,' + 0.78 * noir + ')'; c.fillRect(0, 34, 640, 446); }
         for (const v of fin.vols) C.poser(c, v.c, v.x, v.y);
@@ -219,7 +221,7 @@
       ui.bouton(c, 486, 437, 148, 41, s.tirage === 1 ? '1 carte' : '3 cartes', () => { const t = s.tirage === 1 ? 3 : 1; LU.traces.ecrire('tirage', t); LU.systeme.dire('Tirage', 'Passer à ' + t + ' carte' + (t > 1 ? 's' : '') + ' commence une nouvelle partie.', [['Garder celle-ci', null], ['Nouvelle partie', () => neuve(t)]]); });
     },
     /* pour les essais */
-    essai: { etat: () => s, final: () => { toutRanger(); spectacle(); } },
+    essai: { etat: () => s, place: (id, k) => place(id, k), final: () => { toutRanger(); spectacle(); } },
   });
 
   function toucher(id, n) {

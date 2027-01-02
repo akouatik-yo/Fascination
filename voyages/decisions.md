@@ -71,3 +71,4 @@ Heures de Paris. Décisions du 07 au 24/12/2026 : `archives/decisions-07-au-24-1
 | 01/01/2027 23:59 CET | Seule exception : un agent construit dès maintenant les nouveaux parcours d'essai ; les derniers ajouts seront branchés à la construction. | commanditaire |
 | 02/01/2027 00:18 CET | ARCHITECTURE : le manoir est un seul lieu sans couture ; les expériences existent et se jouent dans le décor, l'écran de chargement n'est qu'un dernier recours (manoir/SANS-COUTURE.md). | commanditaire |
 | 02/01/2027 08:36 CET | La paillasse jouée directement dans la verrière se fera après la prochaine version de l'application. | commanditaire |
+| 02/01/2027 08:44 CET | Rêves ARRÊTÉS (quota à 84 %) : priorité aux lieux qui n'existent pas encore, pas aux versions de rêve. Assembler ce qui est fait et livrer l'APK v14 : go donné. | commanditaire |

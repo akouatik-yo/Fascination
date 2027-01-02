@@ -1,31 +1,29 @@
 # La maison de poupée (globale `PO`, préfixe `po-`)
 
-Notre manoir en coupe. On s'approche de la façade, puis d'une pièce ; dans la petite salle de jeu, quelqu'un regarde la maison de poupée, et la descente n'a pas de fin.
+Notre manoir en coupe. On s'approche de la façade, puis d'une pièce ; dans la petite salle de jeu, la même salle, la même maison, et ainsi de suite sans fin.
 
-- `po-noyau.js` : plan de la maison, cadrages, descente, état partagé. Sans écran : `node essais.mjs`.
-- `po-modele.js` : tous les volumes (salle, maison, petites pièces, personnage).
-- `po-jeu.js` : le rendu, le doigt, les sons ; jeu `poupee` de `../jouer` (JX). three ne sert que de contexte : nuanceurs propres.
-- `node construire.mjs <page.html> [--seuil image] [--hall dossier] [--avatar JSON]`. Le rendu du hall n'est pas au dépôt : sans `--hall` (ni `../manoir/scenes/hall`), sa case reste vide.
-
-## Gestes
-Toucher une pièce : on y va. Garder le doigt sur la petite salle (ou le personnage) : la descente, d'un seul mouvement. Glisser : pencher la tête (l'inclinaison de l'appareil fait de même). Va-et-vient ou secousse de l'appareil : tout tinte. Bouton de droite ou grand geste de côté : se retourner (l'œil). Bouton de gauche : un pas en arrière.
+- `po-noyau.js` : cadrages, descente, état partagé (sans écran : `node essais.mjs`).
+- `po-jeu.js` : le rendu et le doigt ; jeu `poupee` de `../jouer` (JX). Nuanceurs propres : images calculées, distances (relief), parts de lumière ; en volumes seulement le personnage, le train, les bougeoirs.
+- `po-modele.js` : ces volumes.
+- `images/` : rendus finis et `plan.json` (cadres en mètres dans le plan de la façade, contours des niches, flammes, voie).
+- `blender/po_droste.py` : la salle vue de face, lue dans `salle.blend` de l'atelier de la salle sans rien y changer. `blender/po_pieces.py` : les six petites pièces et le mur à la fenêtre (provisoires). `blender/po_finir.py` : mise au ton.
+- `node construire.mjs [page.html] [--images dossier] [--seuil image] [--avatar JSON]`.
 
 ## La descente sans couture
-Une pièce = boîte 8 × 4,5 × 5 ; la petite salle de jeu est la grande réduite 8 fois, par la même homothétie à chaque étage. La caméra suit la droite de cette homothétie et le niveau suivant prend la place du précédent : l'image est la même au point près (mesuré : écart moyen 0,05 sur 255). Tout ce qu'on ajoute à la salle doit garder cela : rien devant le plan de la façade dans l'ouverture d'une case, tout en coordonnées de la pièce, aucun effet qui dépende du niveau relatif (seulement de la profondeur absolue : `PO.variante`).
+L'image de la salle a la forme de l'ouverture de la petite salle ; on l'y repose réduite (k = 0,133), et encore. La caméra ne fait que recadrer le long de cette homothétie. Au rebouclage l'image est la même au point près (mesuré : 0,02 sur 255). À garder : rien qui dépende du rang relatif d'un niveau (taille à l'écran ou profondeur absolue seulement), et la bande d'écran tout entière dans l'ouverture.
 
-## L'hôte (la vraie salle de jeu)
-```js
-PO.hote.vues = { salon: { champ, pano, loin }, … };   // adresses data: ou même origine
-PO.hote.avatar = portraitDuProfil;                    // sinon PF, sinon une silhouette à bonnet
-PO.hote.surEffet = (nom, val, profondeur) => {};      // 'bougie' {i, on} · 'lustre' élan · 'rideau' 0|1 · 'train' · 'secousse'
-PO.hote.surSortie = () => JX.fermer();
-await JX.ouvrir('poupee', calque);                    // opaque, arrive en fondu
-PO.effet('bougie', { i: 0, on: false });              // ce qui arrive en grand se voit en petit
-```
-Bougies : 0 étagère gauche, 1 lustre-manège, 2 étagère droite, 3 lanterne au sol. Dans le panorama de la pièce, les bougies sont la part R des `-parts`.
-La pose de l'objet (`OBJETS-DE-JEU.md`) ne sert pas : la maison se dessine avec sa propre caméra (« on traverse »).
+## Refaire les images
+    M/blender/bl.sh blender/po_droste.py --blend=<salle.blend> --sortie=<exr> [--e=28] [--seul=a0,a1,a2,maison,n-hall]
+    M/blender/bl.sh blender/po_pieces.py --sortie=<exr> [--e=18]
+    po_finir.py <exr> images --bougies=6 --sable=7 --lampe=2.6 --nuit=1.5     # python des finitions (OpenEXR, oidn)
+Puis copier `plan.json` et les `<pièce>.json` dans `images/`.
 
-## Quand la pièce sera calculée
-- La façade d'arrivée (`PO.facade`) peut être accordée à la vue `poupee` (position et champ dans `OBJETS-DE-JEU.md`) pour que le fondu se voie à peine.
-- `PO.maison` / `PO.salleDeJeu` sont le décor provisoire. La petite salle doit rester faite en volumes (ou en images dont la case de la petite maison est mesurée exactement), sinon la descente ne reboucle plus.
-- La vue `petite` de la pièce (`OBJETS-DE-JEU.md`) laisse la place du petit personnage (0,17 m) devant la petite maison peinte : pas encore branchée, à faire avec le panorama.
+## Pour qui réunira la pièce (une ligne chacun)
+- Avant `JX.ouvrir('poupee', calque)` : `PO.hote.images` (comme dans `construire.mjs`) et `PO.hote.vues` (panoramas des pièces finies), en `data:` ou même origine.
+- `PO.hote.avatar = portrait` (sinon `PF`, sinon une silhouette au bonnet) ; `PO.hote.surSortie = () => JX.fermer()`.
+- `PO.hote.surEffet = (nom, val, profondeur) => …` : `bougie` {i, on} · `guirlande` 0|1 · `sablier` 1 · `train` 1 · `secousse` 1.
+- `PO.effet(nom, val)` : le même mot venu de la grande pièce (`PO.effet('bougie', { i: 0, on: false })`).
+- Bougies 0 à 3 : la rampe au bord de la commode, de gauche à droite (`PO.CHANDELLES`, repère de la pièce) ; la grande pièce n'en a pas encore.
+- La vue `poupee` de la pièce est la plus proche de l'arrivée (face à la maison) : la faire précéder l'ouverture, le fondu fait le reste.
+- La vue `petite` et le panorama de la salle : pas branchés (la petite salle est l'image de `po_droste.py`, vue de face ; une vue penchée ne reboucle pas).
+- Si la salle change (maison, murs, lumière) : refaire `po_droste.py` avec le nouveau `salle.blend`, et reprendre la mise au ton.

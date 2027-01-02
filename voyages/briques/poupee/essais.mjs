@@ -1,6 +1,8 @@
 // Le noyau sans écran : la descente sans fin est continue (aucun saut au rebouclage), les pas en arrière reviennent, l'état se propage. node essais.mjs
 import { createRequire } from 'node:module';
+import { readFileSync, existsSync } from 'node:fs';
 const PO = createRequire(import.meta.url)('./po-noyau.js');
+const pl = new URL('images/plan.json', import.meta.url); if (existsSync(pl)) PO.regler(JSON.parse(readFileSync(pl, 'utf8')));
 let bon = 0, mal = 0; const ok = (v, quoi) => { if (v) bon++; else { mal++; if (mal < 12) console.log('RATÉ', quoi); } };
 /* écart entre deux images successives, la seconde ramenée à la profondeur de la première */
 function ecart(a, pa, b, pb) { let f = b; for (let i = pa; i < pb; i++) f = PO.descendre(f); for (let i = pb; i < pa; i++) f = PO.remonter(f); return Math.max(Math.abs(Math.log(f.w / a.w)), Math.abs(f.cx - a.cx) / a.w, Math.abs(f.cy - a.cy) / a.w, Math.abs(f.z - a.z) / a.w); }
@@ -17,7 +19,7 @@ for (const asp of [1333 / 657, 844 / 390, 16 / 9]) {
   /* des milliers de gestes au hasard */
   const lieux = ['salle', 'facade', ...PO.CASES.map((c) => c.id)]; const W = new PO.Visite(asp); let p = 0;
   for (let i = 0; i < 40000; i++) { const q = h(); if (q < .008) W.aller(lieux[Math.floor(h() * lieux.length)]); else if (q < .012) W.plonger(true); else if (q < .022) W.plonger(false); else if (q < .025) W.reculer();
-    const a = { ...W.f }, pa = W.prof; W.pas(1 / 30); const e = ecart(a, pa, W.f, W.prof); p = Math.max(p, e); ok(Number.isFinite(W.f.w) && W.f.w > .1 && W.f.w < 4.01 && e < .45, `gestes : w ${W.f.w} saut ${e} ${W.ou}`); }
+    const a = { ...W.f }, pa = W.prof; W.pas(1 / 30); const e = ecart(a, pa, W.f, W.prof); p = Math.max(p, e); ok(Number.isFinite(W.f.w) && W.f.w > .03 && W.f.w < 5.01 && e < .45, `gestes : w ${W.f.w} saut ${e} ${W.ou}`); }
   console.log(`écran ${asp.toFixed(2)} : plongée ${V.profMax} niveaux, écart max par image ${pire.toFixed(3)} ; au hasard ${p.toFixed(3)}, profondeur ${W.profMax}`);
 }
 /* l'état : un souffle en petit arrive ici, avec un léger retard plus bas ; aller et retour */

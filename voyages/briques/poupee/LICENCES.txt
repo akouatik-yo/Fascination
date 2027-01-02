@@ -1,0 +1,5 @@
+La maison de poupée : licences
+
+three.js (../refuge/vendor/three.min.js), © three.js authors, licence MIT (../refuge/vendor/LICENCE-three-MIT.txt).
+Modèles, nuanceurs, mouvements et sons : code du projet, aucun fichier emprunté.
+Les pièces vues en petit sont les rendus du manoir (projet).

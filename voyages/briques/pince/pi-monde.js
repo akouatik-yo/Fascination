@@ -6,7 +6,8 @@
   'use strict';
   const PI = r.PI = r.PI || {};
   /* la fosse (repère de la machine : origine au centre de la vitre) */
-  const F = PI.FOSSE = { x: .53, z: .43, sol: -.575, haut: .575, trou: { x: .27, z: .14, mur: .13 } };   /* cotes de la machine de la pièce ; la trappe devant, à droite */
+  const F = PI.FOSSE = { x: .53, z: .43, sol: -.575, haut: .575, trou: { x: .17, z: .05, mur: .17 }, marches: [[-.08, .13], [-.25, .27]] };   /* cotes de la machine de la pièce ; la trappe devant, à droite */
+  F.hauteur = (z) => F.sol + (z < F.marches[1][0] ? F.marches[1][1] : z < F.marches[0][0] ? F.marches[0][1] : 0);
   const G = 5.2, borne = (v, a, b) => v < a ? a : v > b ? b : v;
 
   /* ── quaternions, juste ce qu'il faut ── */
@@ -46,9 +47,11 @@
   }
 
   function parois(p) {
-    const T = F.trou, sur = p.x > T.x && p.z > T.z;
+    const T = F.trou, sur = !F.ferme && p.x > T.x && p.z > T.z;
     if (p.x - p.r < -F.x) { p.x = -F.x + p.r; } if (p.x + p.r > F.x) { p.x = F.x - p.r; }
-    if (p.z - p.r < -F.z) { p.z = -F.z + p.r; } if (p.z + p.r > F.z) { p.z = F.z - p.r; }
+    if (p.z - p.r < -F.z) { p.z = -F.z + p.r; } if (p.z + p.r * .7 > F.z) { p.z = F.z - p.r * .7; }   /* le museau peut s'écraser sur la vitre */
+    /* les deux gradins du fond */
+    for (const [zm, hm] of F.marches) { const haut = F.sol + hm, dh = haut - (p.y - p.r), dz = zm - (p.z - p.r); if (dh > 0 && dz > 0 && p.y > F.sol - .05) { if (dh < dz || p.z < zm) { p.y = haut + p.r; p.px += (p.x - p.px) * .45; p.pz += (p.z - p.pz) * .45; } else p.z += dz; } }
     /* la margelle du trou */
     const bord = F.sol + T.mur;
     if (p.y < bord + p.r) {
@@ -61,26 +64,27 @@
     if (!sur && p.y - p.r < F.sol && p.y > F.sol - .09) { p.y = F.sol + p.r; p.px += (p.x - p.px) * .45; p.pz += (p.z - p.pz) * .45; }
   }
 
-  const PIED = .115;    // du bas du câble au creux des doigts
+  const PIED = .15;    // du bas du câble au creux des doigts
   PI.monde = function (o = {}) {
     let graine = o.graine || (Date.now() % 100000) + 7;
     const al = () => (graine = (graine * 16807) % 2147483647) / 2147483647, h = (a, b) => a + (b - a) * al();
     const M = { P: [], H: [], ev: [], t: 0, parties: 0, ignore: 0, calme: 0,
-      pince: { etat: 'libre', X: 0, Z: 0, vX: 0, vZ: 0, tx: 0, tz: 0, ox: 0, oz: 0, vx: 0, vz: 0, L: .17, ouvert: 1, t: 0, pris: [], x: 0, y: F.haut - .17, z: 0, immobile: 0 } };
+      pince: { etat: 'libre', X: 0, Z: 0, vX: 0, vZ: 0, tx: 0, tz: 0, ox: 0, oz: 0, vx: 0, vz: 0, L: .17, ouvert: 1, t: 9, pris: [], x: 0, y: F.haut - .17, z: 0, immobile: 0 } };
     const dit = (k, P, x) => M.ev.push({ k, P, x });
     const C = M.pince;
 
     M.remplir = (ids, places) => {
-      const defs = PI.PELUCHES.filter((d) => ids.includes(d.id)); const reste = [...defs].sort(() => al() - .5);
+      const defs = PI.PELUCHES.filter((d) => ids.includes(d.id)); const reste = [...defs].sort(() => al() - .5); reste.sort((a, b) => (a.id === 'nouk') - (b.id === 'nouk') || (a.id === 'machin') - (b.id === 'machin'));   /* le nouk et le Machin arrivent en dernier : sur le dessus */
       let n = 0, posees = 0;
       for (const d of reste) {
         const s = places && places[d.id];
         if (s) { const P = creer(d, s[0], s[1], s[2], 0); P.q = qn([s[3], s[4], s[5], s[6]]); for (const p of P.pts) { const w = qr(P.q, ...p.rest); p.x = p.px = s[0] + w[0]; p.y = p.py = s[1] + w[1]; p.z = p.pz = s[2] + w[2]; } M.P.push(P); posees++; continue; }
-        const col = n % 4, rang = Math.floor(n / 4) % 3; let x = -.36 + col * .25 + h(-.02, .02), z = -.24 + rang * .22 + h(-.02, .02);
-        if (x > F.trou.x - .08 && z > F.trou.z - .08) { x = .12 + h(-.02, .02); z = .02; }
-        M.P.push(creer(d, x, F.sol + .12 + Math.floor(n / 12) * .2 + h(0, .05), z, h(-.55, .55) - x * .4)); n++;
+        const col = n % 4, rang = Math.floor(n / 4) % 3, et = Math.floor(n / 12); let x = -.39 + col * .25 + h(-.03, .03) + et * .06, z = -.33 + rang * .27 + h(-.02, .02);
+        if (x > F.trou.x - .1 && z > F.trou.z - .1) { x = .02 + h(-.03, .03); z = .16; }
+        if (d.id === 'nouk') { x = -.06; z = .24; } if (d.id === 'machin') { x = -.36; z = .3; }
+        M.P.push(creer(d, x, F.hauteur(z) + .13 + et * .24 + h(0, .04), z, h(-.5, .5) - x * .4)); n++;
       }
-      for (let i = 0; i < (posees === M.P.length ? 20 : 110); i++) M.pas(1 / 30);
+      for (let i = 0; i < (posees === M.P.length ? 20 : 150); i++) M.pas(1 / 30);
       M.H = []; accrocher(); M.ev = [];
     };
 
@@ -91,7 +95,7 @@
         const A = M.P[a], B = M.P[b]; if (M.H.some((k) => (k.a === A && k.b === B) || (k.a === B && k.b === A))) continue;
         let best = null, d0 = .045;
         A.pts.forEach((p, i) => B.pts.forEach((q, j) => { if (!(p.acc || q.acc) || !i || !j || !libre(A, i) || !libre(B, j)) return; const d = Math.hypot(p.x - q.x, p.y - q.y, p.z - q.z) - p.r - q.r; if (d < d0) { d0 = d; best = [i, j, d + p.r + q.r]; } }));
-        if (best && al() < .34 && M.H.length < 5) M.H.push({ a: A, i: best[0], b: B, j: best[1], L: best[2] + .01, tient: h(.045, .12) });
+        if (best && al() < .34 && M.H.length < 8) M.H.push({ a: A, i: best[0], b: B, j: best[1], L: best[2] + .01, tient: h(.045, .12) });
       }
     }
 
@@ -110,7 +114,7 @@
     function pincer(dt) {
       C.t += dt;
       let tx = C.tx, tz = C.tz, vmax = .55;
-      if (C.etat === 'porte') { tx = .4; tz = .285; vmax = .3; } else if (C.etat !== 'libre') { tx = C.X; tz = C.Z; }
+      if (C.etat === 'porte') { tx = .35; tz = .245; vmax = .3; } else if (C.etat !== 'libre') { tx = C.X; tz = C.Z; }
       const av = [C.vX, C.vZ];
       const va = (x, but, v) => { const veut = borne((but - x) * 5, -vmax, vmax); return v + borne(veut - v, -1.7 * dt, 1.7 * dt); };
       C.vX = va(C.X, tx, C.vX); C.vZ = va(C.Z, tz, C.vZ); C.X += C.vX * dt; C.Z += C.vZ * dt;
@@ -123,7 +127,7 @@
       C.immobile = Math.hypot(C.vX, C.vZ) < .03 && C.etat === 'libre' ? C.immobile + dt : 0;
 
       if (C.etat === 'descend') {
-        C.L += .36 * dt; let stop = C.y - PIED < F.sol + .055;
+        C.L += .36 * dt; let stop = C.y - PIED < F.hauteur(C.z) + .065;
         for (const P of M.P) for (const p of P.pts) if (Math.hypot(p.x - C.x, p.z - C.z) < p.r * .8 + .012 && C.y - PIED < p.y + p.r * .15) stop = true;
         if (stop) { C.etat = 'serre'; C.t = 0; dit('serre'); }
       } else if (C.etat === 'serre') {
@@ -132,7 +136,7 @@
       } else if (C.etat === 'monte') {
         C.L = Math.max(.17, C.L - .27 * dt); if (C.L <= .17 && C.t > .3) { C.etat = 'porte'; C.t = 0; }
       } else if (C.etat === 'porte') {
-        if (Math.hypot(C.X - .4, C.Z - .285) < .015 && Math.hypot(C.ox, C.oz) < .03 && C.t > .3) { C.etat = 'baisse'; C.t = 0; }
+        if (Math.hypot(C.X - .35, C.Z - .245) < .015 && Math.hypot(C.ox, C.oz) < .03 && C.t > .3) { C.etat = 'baisse'; C.t = 0; }
       } else if (C.etat === 'baisse') {
         C.L = Math.min(.5, C.L + .3 * dt); if (C.L >= .5) { C.etat = 'lache'; C.t = 0; C.pris = []; dit('lache'); }
       } else if (C.etat === 'lache') {
@@ -144,10 +148,10 @@
 
     function saisir() {
       C.pris = []; const gx = C.x, gy = C.y - PIED, gz = C.z, pres = [];
-      for (const P of M.P) { let d0 = 9; for (const p of P.pts) d0 = Math.min(d0, Math.hypot(p.x - gx, (p.y - gy) * .6, p.z - gz) - p.r); if (d0 < .065) pres.push([d0, P]); }
+      for (const P of M.P) { let d0 = 9; for (const p of P.pts) d0 = Math.min(d0, Math.hypot(p.x - gx, (p.y - gy) * .6, p.z - gz) - p.r); if (d0 < .075) pres.push([d0, P]); }
       pres.sort((a, b) => a[0] - b[0]);
       pres.slice(0, 2).forEach(([d, P], n) => {
-        if (n && d > -.022) return;
+        if (n && d > -.03) return;
         const L = P.pts.map((p, i) => [Math.hypot(p.x - gx, p.y - gy, p.z - gz), i]).sort((a, b) => a[0] - b[0]).slice(0, n ? 1 : 2);
         for (const [, i] of L) { const p = P.pts[i]; C.pris.push({ P, i, off: [(p.x - gx) * .45, Math.min(0, p.y - gy) * .35 + (p.y - P.c[1]) * .15, (p.z - gz) * .45] }); }
         dit('pris', P);
@@ -185,10 +189,19 @@
           const t = P.pts[1]; cli = 1; but = [0, -.25];
           /* les pattes montent aux yeux sans faire avancer la bête : ce qu'on leur donne, on le reprend à tout le corps */
           const d3 = [0, 0, 0]; let mt = 0; for (const p of P.pts) mt += p.m;
-          [2, 3].forEach((i) => { const p = P.pts[i], g = qr(P.q, i === 2 ? -.028 : .028, .008, .058); [['x', 'px', 0], ['y', 'py', 1], ['z', 'pz', 2]].forEach(([x, px, j]) => { const e = (t[x] + g[j] - p[x]) * .13; p[x] += e; p[px] += e; d3[j] += e * p.m / mt; }); });
+          [2, 3].forEach((i) => { const p = P.pts[i], g = qr(P.q, i === 2 ? -.037 : .037, .01, .077); [['x', 'px', 0], ['y', 'py', 1], ['z', 'pz', 2]].forEach(([x, px, j]) => { const e = (t[x] + g[j] - p[x]) * .13; p[x] += e; p[px] += e; d3[j] += e * p.m / mt; }); });
           for (const p of P.pts) { p.x -= d3[0]; p.px -= d3[0]; p.y -= d3[1]; p.py -= d3[1]; p.z -= d3[2]; p.pz -= d3[2]; }
         }
-        if (P.id === 'mouton') cli = tenu ? 1 : 0;        /* elle ne dort jamais, sauf dans les bras */
+        if (P.id.startsWith('mouton')) cli = tenu ? 1 : 0;        /* elle ne dort jamais, sauf dans les bras */
+        /* le nouk n'a que son corps : il respire, se tasse, s'étire, penche */
+        if (role === 'pousse') {
+          let forme = 1 + .035 * Math.sin(M.t * 2.3 + P.def.voix), penche = .05 * Math.sin(M.t * .7 + P.def.voix);
+          if (actif && d < .36 && !tenu) forme = .62 + .02 * Math.sin(M.t * 26);                   /* tout plat sous la pince */
+          else if (tenu) { forme = 1.16; }
+          else if (C.etat === 'libre' && C.immobile > .3 && d < .34) { forme = 1.18; penche = Math.max(-.3, Math.min(.3, (C.x - P.c[0]) * 1.4)); }   /* il se dresse vers elle */
+          if (M.t - (P.pousse || -9) < .8) penche = P.sens * .34;
+          P.forme = (P.forme || 1) + (forme - (P.forme || 1)) * Math.min(1, dt * 9); P.penche = (P.penche || 0) + (penche - (P.penche || 0)) * Math.min(1, dt * 7);
+        }
         P.teteC = but; P.cliC = cli;
         for (let i = 0; i < 2; i++) P.tete[i] += (P.teteC[i] - P.tete[i]) * Math.min(1, dt * 6);
         P.cli += (P.cliC - P.cli) * Math.min(1, dt * 14);
@@ -199,13 +212,15 @@
       if (N && M.tPousse < 0 && C.immobile > 1) {
         let V = null, dv = .3; for (const P of M.P) { if (P === N) continue; const d = Math.hypot(P.c[0] - N.c[0], P.c[2] - N.c[2]); if (d < dv) { dv = d; V = P; } }
         const dx = V ? C.x - V.c[0] : 0, dz = V ? C.z - V.c[2] : 0, d = Math.hypot(dx, dz);
-        if (V && d > .06 && d < .35) { M.tPousse = 5; M.calme = 0; dit('pousse', N);
+        if (V && d > .06 && d < .35) { M.tPousse = 5; M.calme = 0; dit('pousse', N); N.pousse = M.t; N.sens = Math.sign(dx) || 1;
           for (const p of V.pts) { p.px -= dx / d * .007; p.pz -= dz / d * .007; p.py -= .004; } for (const p of N.pts) { p.px -= dx / d * .004; p.py -= .008; } }
       }
     }
 
     M.pas = (dt) => {
       M.t += dt; const n = 3, s = dt / n;
+      /* la trappe ne s'ouvre que lorsque la pince apporte quelque chose */
+      F.ferme = !(C.etat === 'porte' || C.etat === 'baisse' || C.etat === 'lache' || C.etat === 'remonte' || (C.etat === 'libre' && C.t < 3));
       for (let k = 0; k < n; k++) {
         pincer(s);
         for (const P of M.P) for (const p of P.pts) {
@@ -222,13 +237,13 @@
           for (const k of C.pris) { const p = k.P.pts[k.i], f = it ? .8 : .5; p.x += (C.x + k.off[0] - p.x) * f; p.y += (C.y - PIED + k.off[1] - p.y) * f; p.z += (C.z + k.off[2] - p.z) * f; }
           for (const P of M.P) { former(P, .5); for (const p of P.pts) {
             /* le corps de la pince écarte ce qu'il touche */
-            if (C.ouvert > .5 && C.etat !== 'lache') { const dx = p.x - C.x, dy = p.y - (C.y - .04), dz = p.z - C.z, d = Math.hypot(dx, dy, dz), m = p.r + .032; if (d < m && d > 1e-5) { const f = (m - d) / d * .5; p.x += dx * f; p.y += dy * f; p.z += dz * f; } }
+            if (C.ouvert > .5 && C.etat !== 'lache') { const dx = p.x - C.x, dy = p.y - (C.y - .055), dz = p.z - C.z, d = Math.hypot(dx, dy, dz), m = p.r + .044; if (d < m && d > 1e-5) { const f = (m - d) / d * .5; p.x += dx * f; p.y += dy * f; p.z += dz * f; } }
             parois(p); } }
         }
       }
       for (let i = M.P.length - 1; i >= 0; i--) {
         const P = M.P[i];
-        if (P.c[1] < F.sol - .07) { M.P.splice(i, 1); M.H = M.H.filter((H) => H.a !== P && H.b !== P); C.pris = C.pris.filter((k) => k.P !== P); dit('gagne', P); }
+        if (P.c[1] < F.sol - .09) { M.P.splice(i, 1); M.H = M.H.filter((H) => H.a !== P && H.b !== P); C.pris = C.pris.filter((k) => k.P !== P); dit('gagne', P); }
       }
       jouer(dt);
       let v = 0; for (const P of M.P) for (const p of P.pts) v = Math.max(v, Math.abs(p.x - p.px) + Math.abs(p.y - p.py) + Math.abs(p.z - p.pz));

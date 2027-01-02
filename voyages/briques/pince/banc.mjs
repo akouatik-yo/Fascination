@@ -17,8 +17,9 @@ await avance(3);
 await p.evaluate(() => { const M = window.J.monde, P = [...M.P].sort((a, b) => b.c[0] - a.c[0])[3]; M.viser(P.c[0], P.c[2]); }); await avance(4); await vue('2-vise');
 await p.mouse.click(L / 2, H / 2); const e = await p.evaluate(() => window.J.monde.pince.etat);
 await avance(12, 'monte'); await avance(.6); await vue('3-monte');
-await avance(12, 'lache'); await avance(1.9); await vue('4-sortie');
-await avance(10); await vue('5-apres');
+await avance(12, 'lache'); await avance(1.9);
+for (const [n, sec] of [['4a-ebroue', .9], ['4b-regarde', .9], ['4c-caractere', 1.2]]) { await avance(sec); await vue(n); }
+await avance(16); await vue('5-apres');
 const bilan = await p.evaluate(() => { const J = window.J; let tris = 0; J.rendu.info.autoReset = true; J.rendu.render(J.scene, J.cam); return { gagnes: J.gagnes, etat: J.monde.pince.etat, appels: J.rendu.info.render.calls, triangles: J.rendu.info.render.triangles }; });
 console.log(L + '×' + H, 'au toucher :', e, JSON.stringify(bilan), err.slice(0, 5).join('\n') || 'sans erreur');
 await nav.close();

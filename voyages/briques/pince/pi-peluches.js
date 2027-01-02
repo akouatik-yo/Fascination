@@ -36,10 +36,16 @@
       c([.012, .022, .115], [.022, -.018, .114], .006, .013, 0xd8343c, { tete: 1, poil: .004 }), yeux(.033, .064, .11, .0105), e([-.052, .092, .06], [.022, .014, .012], 0xd9907c, { tete: 1 }), e([.052, .092, .06], [.022, .014, .012], 0xd9907c, { tete: 1 }),
       e([-.06, -.06, .058], [.026, .017, .034], 0xf09a2c, { poil: .002 }), e([.06, -.06, .058], [.026, .017, .034], 0xf09a2c, { poil: .002 }), plumes] });
 
-  /* 2 · le nouk : ni yeux ni bouche ; tout se dit par la forme */
-  p('nouk', 'Nouk', 392, { role: 'pousse', cou: [0, -.02, 0],
-    pts: [[0, 0, 0, .08, .35], [0, .065, 0, .048, .3], [-.06, -.035, 0, .04, .35], [.06, -.035, 0, .04, .35], [0, .115, 0, .02, .25, 1]],
-    parts: [e([0, -.008, 0], [.096, .078, .09], 0xf2735f, { poil: .008 }), e([0, .045, 0], [.064, .064, .062], 0xf2735f, { tete: 1, poil: .008 }), c([0, .075, 0], [.008, .128, 0], .034, .008, 0xf2735f, { tete: 1, poil: .008 })] });
+  /* 2 · le nouk : une boule de duvet, sans yeux ni bouche ni membres. Tout se dit par la forme : il respire, penche,
+        se blottit, se fait tout plat. Un long duvet très doux aux pointes claires, une couture, une étiquette de tissu. */
+  const nouk = (id, nom, voix, bas, haut, pli) => p(id, nom, voix, { role: 'pousse', cou: [0, -.02, 0], couches: 5,
+    pts: [[0, 0, 0, .08, .32], [0, .055, 0, .052, .28], [-.055, -.035, 0, .04, .35], [.055, -.035, 0, .04, .35], [0, .115, 0, .02, .22, 1]],
+    parts: [e([0, -.012, 0], [.092, .072, .088], (x, y) => (y < -.04 ? pli : bas), { poil: .021, lueur: -.5, fin: 1 }), e([0, .035, 0], [.068, .062, .065], (x, y) => (y > .06 ? haut : bas), { poil: .022, lueur: -.65, fin: 1 }),
+      c([0, .07, 0], [pli > bas ? .022 : .008, .118, -.004], .036, .009, haut, { poil: .019, lueur: -.85 }),
+      /* l'étiquette de tissu, cousue au flanc */
+      e([.102, -.036, .03], [.006, .02, .017], 0xfff4dc, { ry: -.28, poil: 0 }), e([.108, -.03, .032], [.0025, .0035, .013], 0x2a9a8a, { ry: -.28, poil: 0 }), e([.108, -.043, .032], [.0025, .0035, .013], 0xe8a23a, { ry: -.28, poil: 0 })] });
+  nouk('nouk', 'Nouk', 392, 0xc4602a, 0xe89446, 0x8e3f1e);
+  nouk('nouk2', 'Nouk du soir', 330, 0x4a64b4, 0x8aa8e0, 0x34468a);
 
   /* 3 · la baleine en patchwork */
   const PAT = [0x2d4f8e, 0xc8503c, 0x3f8a72, 0xd9a441, 0x6d4a8c, 0x86b0c9];
@@ -99,11 +105,11 @@
     parts: [e([0, .03, 0], [.064, .07, .06], 0x9a4f9e, T), e([0, .08, -.008], [.046, .045, .044], 0x9a4f9e, T), yeux(.025, .028, .055, .0145), e([0, -.003, .058], [.009, .011, .006], 0x3a1438, { tete: 1, poil: 0 }), joue(.043, .002, .048, .011), tent] });
 
   /* 10 · le blaireau : il se cache les yeux */
-  const bl = (x) => { const a = Math.abs(x); return a < .012 ? 0xf6f0e4 : a < .038 ? 0x24202c : 0xf6f0e4; };
+  const bl = (x, y, z) => { const d = Math.abs(Math.abs(x) - (.027 + (y - .078) * .22)); return d < .0165 && y > .047 && z < .093 ? 0x1c1824 : 0xf8f3e8; };
   p('blaireau', 'Blaireau', 220, { role: 'cache',
     pts: [[0, -.015, -.005, .075, .5], [0, .07, .025, .052, .45], [-.065, -.03, .055, .027, .25, 1], [.065, -.03, .055, .027, .25, 1], [0, -.05, -.095, .026, .25, 1]],
-    parts: [e([0, -.018, -.005], [.076, .078, .07], 0x6c6874), e([0, -.028, .038], [.046, .052, .036], 0x2b2732), e([0, .07, .02], [.062, .054, .05], bl, T), c([0, .062, .048], [0, .048, .1], .03, .014, bl, T), e([0, .052, .112], [.014, .011, .009], 0x14101a, { tete: 1, poil: 0, brille: .8 }),
-      e([-.027, .08, .064], [.015, .015, .008], 0xfff6e4, { tete: 1, poil: 0 }), e([.027, .08, .064], [.015, .015, .008], 0xfff6e4, { tete: 1, poil: 0 }), yeux(.027, .08, .072, .0092), e([-.05, .115, .012], [.02, .022, .012], 0xf6f0e4, T), e([.05, .115, .012], [.02, .022, .012], 0xf6f0e4, T), e([-.05, .115, .021], [.011, .013, .006], 0x24202c, T), e([.05, .115, .021], [.011, .013, .006], 0x24202c, T),
+    parts: [e([0, -.018, -.005], [.076, .078, .07], 0x6c6874), e([0, -.028, .038], [.046, .052, .036], 0x2b2732), e([0, .07, .02], [.064, .056, .052], bl, { tete: 1, fin: 1 }), c([0, .062, .048], [0, .048, .1], .03, .015, 0xf8f3e8, T), [-1, 1].map((k) => t([[k * .017, .052, .092], [k * .024, .07, .074], [k * .03, .086, .06]], .009, .011, 0x1c1824, { tete: 1, poil: .004, nu: 0 })), e([0, .052, .112], [.014, .011, .009], 0x14101a, { tete: 1, poil: 0, brille: .8 }),
+      e([-.029, .08, .073], [.012, .012, .006], 0xfff6e4, { tete: 1, oeil: .08, poil: 0 }), e([.029, .08, .073], [.012, .012, .006], 0xfff6e4, { tete: 1, oeil: .08, poil: 0 }), yeux(.029, .08, .08, .0085), e([-.05, .115, .012], [.02, .022, .012], 0xf6f0e4, T), e([.05, .115, .012], [.02, .022, .012], 0xf6f0e4, T), e([-.05, .115, .021], [.011, .013, .006], 0x24202c, T), e([.05, .115, .021], [.011, .013, .006], 0x24202c, T),
       c([-.05, .005, .02], [-.07, -.04, .062], .022, .024, 0x2b2732), c([.05, .005, .02], [.07, -.04, .062], .022, .024, 0x2b2732), e([-.045, -.085, .04], [.027, .02, .035], 0x2b2732), e([.045, -.085, .04], [.027, .02, .035], 0x2b2732), c([0, -.05, -.06], [0, -.05, -.11], .022, .014, 0xa8a2ac)] });
 
   /* 11 · la méduse à franges */
@@ -125,7 +131,8 @@
   const CR = 0xfff0c8, SOMBRE = 0x4a2a30, OR = 0xffd878;
   const coud = (id, ...x) => L.find((d) => d.id === id).parts.push(...x.flat());
   coud('dinde', couture([0, 0, -.01], [.084, .075, .096], 'x', 0, .9, 2.9, SOMBRE), couture([0, .045, .065], [.062, .056, .052], 'x', 0, 1.1, 2.6, SOMBRE, T), couture([0, 0, -.01], [.084, .075, .096], 'z', .35, -.9, .7, CR));
-  coud('nouk', couture([0, -.008, 0], [.096, .078, .09], 'x', 0, -.35, 1.15, CR), couture([0, .045, 0], [.064, .064, .062], 'x', 0, .2, 2.4, CR, T), couture([0, -.008, 0], [.096, .078, .09], 'y', -.3, .2, 2.95, CR));
+  coud('nouk', couture([0, -.012, 0], [.096, .076, .092], 'x', -.25, .2, 2.4, 0xffe0b0));
+  coud('nouk2', couture([0, -.012, 0], [.096, .076, .092], 'x', -.25, .2, 2.4, 0xc8d8ff));
   coud('baleine', couture([0, 0, .02], [.094, .082, .12], 'z', .1, -.5, 3.65, CR), couture([0, 0, .02], [.094, .082, .12], 'x', 0, .5, 2.7, CR), couture([0, 0, .02], [.094, .082, .12], 'y', -.22, -.6, 3.75, SOMBRE), couture([0, 0, .02], [.094, .082, .12], 'z', .62, .15, 2.99, CR), couture([0, 0, .02], [.094, .082, .12], 'x', .6, -.2, 2.6, CR), couture([0, 0, .02], [.094, .082, .12], 'x', -.6, -.2, 2.6, CR));
   coud('chouette', couture([0, -.022, .036], [.052, .062, .04], 'z', .25, 0, 6.28, SOMBRE), couture([-.01, -.01, 0], [.076, .09, .068], 'z', .45, 2.4, 3.9, CR), couture([.01, -.01, 0], [.076, .09, .068], 'z', .45, -.76, .74, CR));
   coud('galet', couture([0, 0, 0], [.118, .07, .088], 'y', -.28, -.3, 3.45, CR), couture([0, 0, 0], [.118, .07, .088], 'x', .45, .2, 1.9, SOMBRE));
@@ -137,5 +144,23 @@
   coud('meduse', couture([0, .035, 0], [.082, .066, .078], 'x', .42, -.2, 2.5, CR, T), couture([0, .035, 0], [.082, .066, .078], 'x', -.42, -.2, 2.5, CR, T));
   coud('machin', couture([-.004, -.02, 0], [.068, .072, .06], 'x', .25, -.9, 1.3, SOMBRE), couture([.014, .064, .008], [.064, .052, .052], 'x', -.12, -.1, 2.4, SOMBRE, T), couture([-.004, -.02, 0], [.068, .072, .06], 'y', -.4, .1, 2.6, CR));
 
+  /* les cousines : même patron, autre étoffe */
+  const teindre = (hex, h, pale) => { let R = (hex >> 16) / 255, G = (hex >> 8 & 255) / 255, B = (hex & 255) / 255; const M = Math.max(R, G, B), m = Math.min(R, G, B), l = (M + m) / 2, d = M - m;
+    if (pale !== undefined && l > .8) { return (Math.round(255 * Math.min(1, R * 1.0)) << 16) | (Math.round(255 * G * .74) << 8) | Math.round(255 * B * .86); }
+    if (d < .12 || l < .16) return hex; const sat = d / (1 - Math.abs(2 * l - 1)); let t = M === R ? ((G - B) / d + 6) % 6 : M === G ? (B - R) / d + 2 : (R - G) / d + 4; t = (t / 6 + h) % 1;
+    const C = (1 - Math.abs(2 * l - 1)) * sat, X = C * (1 - Math.abs((t * 6) % 2 - 1)), o = l - C / 2, i = Math.floor(t * 6), v = [[C, X, 0], [X, C, 0], [0, C, X], [0, X, C], [X, 0, C], [C, 0, X]][i % 6];
+    return (Math.round((v[0] + o) * 255) << 16) | (Math.round((v[1] + o) * 255) << 8) | Math.round((v[2] + o) * 255); };
+  const cousine = (id, h, voix, pale) => { const d = L.find((x) => x.id === id), t = (c) => typeof c === 'function' ? (x, y, z) => teindre(c(x, y, z), h, pale) : teindre(c, h, pale);
+    L.push({ ...d, id: id + '2', nom: d.nom + ', la cousine', voix: d.voix * voix, parts: d.parts.map((a) => ({ ...a, c: t(a.c) })) }); };
+  cousine('baleine', .45, 1.2); cousine('kraken', .62, 1.15); cousine('meduse', .6, .85); cousine('mouton', .55, 1.18, 1); cousine('escargot', .62, 1.12); cousine('dinde', .87, .9); cousine('chouette', .68, 1.1);
+
+  /* tout le monde un tiers plus grand */
+  const K = PI.TAILLE = 1.32, fois = (v) => v.map((x) => x * K);
+  for (const d of L) {
+    d.cou = fois(d.cou); d.pts = d.pts.map((q) => [...fois(q.slice(0, 4)), q[4], q[5]]);
+    d.parts = d.parts.map((a) => { const b = { ...a, poil: (a.poil === undefined ? .0085 : a.poil) * 1.2 };
+      for (const k of ['p', 'a', 'b']) if (a[k]) b[k] = fois(a[k]); if (a.f === 'e') b.s = fois(a.s); for (const k of ['ra', 'rb', 'R', 'r', 'oeil']) if (a[k] !== undefined) b[k] = a[k] * K;
+      if (typeof a.c === 'function') { const f = a.c; b.c = (x, y, z) => f(x / K, y / K, z / K); } return b; });
+  }
   PI.PELUCHES = L;
 })(typeof window !== 'undefined' ? window : globalThis);

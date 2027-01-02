@@ -2,14 +2,14 @@
 (function (r) {
   'use strict';
   const PI = r.PI = r.PI || {};
-  const N = 8, COUCHES = 6;
+  const N = 8, COUCHES = 5;
 
   /* ── coudre les formes en une seule peau ── */
   function coudre(T, def, O, couches) {
     const pos = [], nor = [], col = [], att = [], cli = [], poi = [], idx = [], ras = [], base = [], C = new T.Color();
     const c1 = new T.Vector3(), c3 = new T.Vector3(), traits = [];
     for (const a of def.parts) if (a.tete && a.poil === 0) { if (a.f === 'e') traits.push([new T.Vector3(...a.p), Math.max(a.s[0], a.s[1])]); else if (a.f === 'c' && !a.nu) traits.push([new T.Vector3(...a.a).add(new T.Vector3(...a.b)).multiplyScalar(.5), Math.max(.008, a.ra * 2)]); else if (a.f === 'tor') traits.push([new T.Vector3(...a.p), a.R]); }
-    const seg = (r) => r > .04 ? [16, 12] : r > .016 ? [10, 7] : [7, 5];
+    const seg = (r) => r > .055 ? [11, 8] : r > .022 ? [7, 5] : [5, 4];
     function ajouter(g, M, part) {
       const uni = typeof part.c === 'function'; if (uni) { const h = g.toNonIndexed(); g.dispose(); g = h; h.setIndex([...Array(h.attributes.position.count).keys()]); }   /* des pièces de tissu aux bords nets */
       const p = g.attributes.position, n = g.attributes.normal, d = pos.length / 3, nm = new T.Matrix3().getNormalMatrix(M), v = new T.Vector3(), w = new T.Vector3();
@@ -34,158 +34,214 @@
     const M = new T.Matrix4(), Q = new T.Quaternion(), V = (a) => new T.Vector3(...a), Y = new T.Vector3(0, 1, 0), un = V([1, 1, 1]);
     for (const a of def.parts) {
       if (a.f === 'e') {
-        const gr = Math.max(...a.s), s = typeof a.c === 'function' ? [28, 20] : seg(gr);
+        const gr = Math.max(...a.s), s = a.fin ? [30, 22] : typeof a.c === 'function' ? [20, 14] : seg(gr);
         M.compose(V(a.p), Q.setFromEuler(new T.Euler(a.rx || 0, a.ry || 0, a.rz || 0)), V(a.s)); ajouter(new T.SphereGeometry(1, s[0], s[1]), M, a);
       } else if (a.f === 'c') {
         const A = V(a.a), B = V(a.b), D = B.clone().sub(A), l = D.length(), s = a.nu ? [4, 3] : seg(Math.max(a.ra, a.rb)), ns = typeof a.c === 'function' ? 6 : 1;
         Q.setFromUnitVectors(Y, D.normalize());
         M.compose(A.clone().add(B).multiplyScalar(.5), Q, un); ajouter(new T.CylinderGeometry(a.rb, a.ra, l, s[0], ns, true), M, a);
         if (!a.nu) for (const [P, ray] of [[A, a.ra], [B, a.rb]]) { M.compose(P, Q, V([ray, ray, ray])); ajouter(new T.SphereGeometry(1, s[0], s[1] - (s[1] % 2)), M, a); }
-      } else { M.compose(V(a.p), Q.setFromEuler(new T.Euler(a.rx || 0, a.ry || 0, 0)), un); ajouter(new T.TorusGeometry(a.R, a.r, 7, 20), M, a); }
+      } else { M.compose(V(a.p), Q.setFromEuler(new T.Euler(a.rx || 0, a.ry || 0, 0)), un); ajouter(new T.TorusGeometry(a.R, a.r, 4, 12), M, a); }
     }
     const g = new T.InstancedBufferGeometry(), f = (a, n) => new T.Float32BufferAttribute(a, n);
     g.setAttribute('position', f(pos, 3)); g.setAttribute('normal', f(nor, 3)); g.setAttribute('color', f(col, 3)); g.setAttribute('aAtt', f(att, 4)); g.setAttribute('aCli', f(cli, 2));
     g.setAttribute('aOs', f(base, 3)); g.setAttribute('aPoids', f(poi, 3)); g.setIndex(idx); g.instanceCount = couches;
     g.boundingSphere = new T.Sphere(new T.Vector3(), .35);
     const lisse = new T.BufferGeometry(); for (const [n, a] of Object.entries(g.attributes)) lisse.setAttribute(n, a); lisse.setIndex(ras); lisse.boundingSphere = g.boundingSphere;
-    g.userData.lisse = lisse; return g;
+    g.userData.lisse = lisse;
+    const tout = new T.InstancedBufferGeometry(); for (const [n, a] of Object.entries(g.attributes)) tout.setAttribute(n, a); tout.setIndex(idx.concat(ras)); tout.instanceCount = 2; tout.boundingSphere = g.boundingSphere; g.userData.tout = tout; return g;
   }
 
-  function velours(T, u, couches) {
+  function velours(T, u) {
     const m = new T.MeshStandardMaterial({ vertexColors: true, roughness: .95, metalness: 0 });
     m.onBeforeCompile = (s) => {
       Object.assign(s.uniforms, u);
       s.vertexShader = `attribute vec4 aAtt; attribute vec2 aCli; attribute vec3 aOs, aPoids;
-uniform vec3 uD[${N}], uCou; uniform mat3 uTete; uniform float uCli;
+uniform vec3 uD[${N}], uCou, uVn; uniform mat3 uTete; uniform float uCli, uV0, uNc;
 varying vec3 vRepos; varying vec3 vAtt; varying float vCouche;
 ` + s.vertexShader.replace('#include <beginnormal_vertex>', `#include <beginnormal_vertex>
 if(aAtt.w>.5) objectNormal=uTete*objectNormal;`).replace('#include <begin_vertex>', `vec3 transformed=position;
 vRepos=position; vAtt=aAtt.xyz;
-vCouche=float(gl_InstanceID)/${couches - 1}.;
+vCouche=float(gl_InstanceID)/uNc;
 if(aCli.y>.5) transformed.y=mix(transformed.y,aCli.x,uCli*.88);
 transformed+=normal*aAtt.x*vCouche;
 transformed.y-=aAtt.x*vCouche*vCouche*.45;
 if(aAtt.w>.5) transformed=uCou+uTete*(transformed-uCou);
-transformed+=uD[int(aOs.x)]*aPoids.x+uD[int(aOs.y)]*aPoids.y+uD[int(aOs.z)]*aPoids.z;`);
+transformed+=uD[int(aOs.x)]*aPoids.x+uD[int(aOs.y)]*aPoids.y+uD[int(aOs.z)]*aPoids.z;
+{ float d=dot(transformed,uVn)-uV0; if(d>0.){ transformed-=uVn*d; } }   /* écrasée contre la vitre */`);
       s.fragmentShader = `varying vec3 vRepos; varying vec3 vAtt; varying float vCouche;
 float piH(vec3 p){ p=fract(p*.3183+.1); p*=17.; return fract(p.x*p.y*p.z*(p.x+p.y+p.z)); }
 ` + s.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
-float grain=piH(floor(vRepos*${couches > 9 ? '460.' : '340.'}));
+float grain=piH(floor(vRepos*300.));
 if(vCouche>0.){ if(vAtt.x<.0005) discard; if(grain<vCouche*.84) discard; }
 if(vAtt.x>.0005) diffuseColor.rgb*=.72+.46*vCouche+(piH(floor(vRepos*110.))-.5)*.16+(grain-.5)*.1;`)
-        .replace('#include <roughnessmap_fragment>', `float roughnessFactor=mix(roughness,.1,vAtt.y);`)
+        .replace('#include <roughnessmap_fragment>', `float roughnessFactor=mix(roughness,.1,vAtt.y);
+diffuseColor.rgb=mix(diffuseColor.rgb,vec3(1.,.82,.62)*max(max(diffuseColor.r,diffuseColor.g),diffuseColor.b)*1.25,max(-vAtt.z,0.)*vCouche*vCouche*.52);   /* la pointe plus claire du duvet */`)
         .replace('#include <opaque_fragment>', `float bord=pow(1.-saturate(abs(dot(normal,normalize(vViewPosition)))),2.5);
 outgoingLight+=(diffuseColor.rgb*vec3(1.,.86,.7)*.75+vec3(.05,.04,.06))*bord*(1.-vAtt.y);
-outgoingLight+=diffuseColor.rgb*(vAtt.z+.07);
+outgoingLight+=diffuseColor.rgb*(max(vAtt.z,0.)+.07);
 #include <opaque_fragment>`);
     };
-    m.customProgramCacheKey = () => 'pi-velours' + couches;
+    m.customProgramCacheKey = () => 'pi-velours';
     return m;
   }
 
   /* ── une peluche cousue, prête à suivre sa physique ── */
   PI.peluche = function (T, def, couches = COUCHES) {
     let mt = 0; const O = [0, 0, 0]; for (const p of def.pts) { const m = p[3] ** 3; mt += m; for (let i = 0; i < 3; i++) O[i] += p[i] * m / mt - O[i] * m / mt; }
-    const u = { uD: { value: Array.from({ length: N }, () => new T.Vector3()) }, uTete: { value: new T.Matrix3() }, uCou: { value: new T.Vector3(def.cou[0] - O[0], def.cou[1] - O[1], def.cou[2] - O[2]) }, uCli: { value: 0 } };
-    const m = new T.Mesh(coudre(T, def, O, couches), velours(T, u, couches)); m.frustumCulled = false; m.userData.O = O;
-    const nu = new T.Mesh(m.geometry.userData.lisse, m.material); nu.frustumCulled = false; m.add(nu);      /* yeux, fils : dessinés une seule fois */
-    const E = new T.Euler(), M4 = new T.Matrix4();
-    m.userData.suivre = (P) => {
+    const u = { uD: { value: Array.from({ length: N }, () => new T.Vector3()) }, uTete: { value: new T.Matrix3() }, uCou: { value: new T.Vector3(def.cou[0] - O[0], def.cou[1] - O[1], def.cou[2] - O[2]) }, uCli: { value: 0 }, uNc: { value: couches - 1 }, uVn: { value: new T.Vector3(0, 0, 1) }, uV0: { value: 9 } };
+    const g = coudre(T, def, O, couches), m = new T.Mesh(g, velours(T, u)); m.frustumCulled = false; m.userData.O = O;
+    const nu = new T.Mesh(g.userData.lisse, m.material); nu.frustumCulled = false; m.add(nu);      /* yeux, fils : dessinés une seule fois */
+    /* les paliers : devant, des coques et un seul dessin des perles ; derrière, deux coques et un seul appel */
+    m.userData.niveau = (n) => { if (def.couches && n > 2) n += def.couches - 1; const loin = n <= 2; m.geometry = loin ? g.userData.tout : g; nu.visible = !loin; g.instanceCount = n; u.uNc.value = Math.max(1, n - 1); };
+    m.userData.liberer = () => { g.userData.tout.dispose(); g.userData.lisse.dispose(); g.dispose(); m.material.dispose(); };
+    const E = new T.Euler(), M4 = new T.Matrix4(), Qp = new T.Quaternion();
+    m.userData.suivre = (P, vitre) => {
       u.uCli.value = P.cli; u.uTete.value.setFromMatrix4(M4.makeRotationFromEuler(E.set(-P.tete[1], P.tete[0], 0, 'YXZ')));
       m.position.set(...P.c); m.quaternion.set(...P.q);
+      if (P.forme) { const a = -(P.penche || 0) / 2, w = 1 / Math.sqrt(P.forme); m.quaternion.premultiply(Qp.set(0, 0, Math.sin(a), Math.cos(a))); m.scale.set(w, P.forme, w); m.position.y += (P.forme - 1) * .085; m.position.x += (P.penche || 0) * .03; }
       const inv = [-P.q[0], -P.q[1], -P.q[2], P.q[3]];
+      u.uVn.value.set(...PI.qr(inv, 0, 0, 1)); u.uV0.value = (vitre === undefined ? 9 : vitre) - P.c[2];
       P.pts.forEach((p, i) => { const g = PI.qr(P.q, ...p.rest); u.uD.value[i].set(...PI.qr(inv, p.x - P.c[0] - g[0], p.y - P.c[1] - g[1], p.z - P.c[2] - g[2])); });
     };
-    m.userData.poser = (tx = 0, ty = 0, cli = 0) => { u.uCli.value = cli; u.uTete.value.setFromMatrix4(M4.makeRotationFromEuler(E.set(-ty, tx, 0, 'YXZ'))); for (const v of u.uD.value) v.set(0, 0, 0); };
+    m.userData.poser = (tx = 0, ty = 0, cli = 0, D) => { u.uV0.value = 9; u.uCli.value = cli; u.uTete.value.setFromMatrix4(M4.makeRotationFromEuler(E.set(-ty, tx, 0, 'YXZ'))); u.uD.value.forEach((v, i) => { const d = D && D[i]; if (d) v.set(...d); else v.set(0, 0, 0); }); };
     return m;
   };
 
   const toile = (l, h, f) => { const c = document.createElement('canvas'); c.width = l; c.height = h; f(c.getContext('2d'), l, h); return c; };
 
   /* ── la machine de fête foraine ── */
+  /* les pièces immobiles d'une même matière ne font qu'un seul dessin */
+  function fondre(T, groupe) {
+    const par = new Map(); groupe.updateMatrixWorld(true); const inv = groupe.matrixWorld.clone().invert();
+    const L = []; groupe.traverse((m) => { if (m.isMesh && !m.isInstancedMesh) L.push(m); });
+    for (const m of L) { let g = m.geometry.index ? m.geometry.toNonIndexed() : m.geometry.clone(); g.applyMatrix4(inv.clone().multiply(m.matrixWorld)); if (!par.has(m.material)) par.set(m.material, []); par.get(m.material).push(g); m.parent.remove(m); m.geometry.dispose(); }
+    for (const [mat, gs] of par) {
+      const G = new T.BufferGeometry();
+      for (const [nom, n] of [['position', 3], ['normal', 3], ['uv', 2]]) { const t = new Float32Array(gs.reduce((s, g) => s + g.attributes.position.count * n, 0)); let o = 0; for (const g of gs) { if (g.attributes[nom]) t.set(g.attributes[nom].array, o); o += g.attributes.position.count * n; } G.setAttribute(nom, new T.BufferAttribute(t, n)); }
+      gs.forEach((g) => g.dispose()); const m = new T.Mesh(G, mat); if (mat.transparent) m.renderOrder = 5; groupe.add(m);
+    }
+  }
   PI.machine = function (J, T, meuble = true) {
     const F = PI.FOSSE, G = J.objet, V = (a) => new T.Vector3(...a);
+    const fixe = new T.Group(); G.add(fixe);
     const cacher = (m) => { m.userData.jx = 1; return JX.cachable(m); };
     const std = (o) => cacher(new T.MeshStandardMaterial(o));
-    const rouge = std({ color: 0x9c1420, roughness: .22, metalness: .15, envMapIntensity: 1.3 }), or = std({ color: 0xe5b352, roughness: .28, metalness: .95, emissive: 0x3a2204 }), creme = std({ color: 0xf4e4c4, roughness: .4 });
-    const mettre = (geo, mat, p, parent = G) => { const m = new T.Mesh(geo, mat); m.position.set(...p); parent.add(m); return m; };
-    const boite = (l, h, d, mat, p, par) => mettre(new T.BoxGeometry(l, h, d), mat, p, par);
-    const tex = (c, rx = 1, ry = 1) => { const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; t.wrapS = t.wrapT = T.RepeatWrapping; t.repeat.set(rx, ry); t.anisotropy = 4; return t; };
-    const etoiles = (fond, n, k) => toile(512, 512, (x) => { x.fillStyle = fond; x.fillRect(0, 0, 512, 512); let s = 3; const h = () => (s = s * 16807 % 2147483647) / 2147483647;
-      for (let i = 0; i < 5000; i++) { x.fillStyle = `rgba(${h() < .5 ? '255,255,255' : '0,0,0'},.035)`; x.fillRect(h() * 512, h() * 512, 2, 2); }
-      x.fillStyle = '#e8bd62'; for (let i = 0; i < n; i++) { const a = h() * 512, b = h() * 512, R = 3 + h() * k; x.globalAlpha = .45 + h() * .55; x.beginPath(); for (let j = 0; j < 8; j++) { const q = j * Math.PI / 4, d = j % 2 ? R * .28 : R; x.lineTo(a + Math.cos(q) * d, b + Math.sin(q) * d); } x.fill(); } });
-    /* le fond de la fosse, avec son trou */
-    const sol = std({ map: tex(etoiles('#17265c', 34, 13)), roughness: .95, emissive: 0x060a1c });
-    const dalle = (x0, x1, z0, z1) => { const g = new T.PlaneGeometry(x1 - x0, z1 - z0); g.rotateX(-Math.PI / 2); const uv = g.attributes.uv, p = g.attributes.position; for (let i = 0; i < uv.count; i++) uv.setXY(i, p.getX(i) + (x0 + x1) / 2, p.getZ(i) + (z0 + z1) / 2); mettre(g, sol, [(x0 + x1) / 2, F.sol, (z0 + z1) / 2]); };
-    const t = F.trou; dalle(-F.x - .02, F.x + .02, -F.z - .02, t.z); dalle(-F.x - .02, t.x, t.z, F.z + .02);
-    const noir = std({ color: 0x07050c, roughness: 1 }); boite(F.x - t.x, .01, F.z - t.z, noir, [(t.x + F.x) / 2, F.sol - .18, (t.z + F.z) / 2]);
-    /* la margelle */
-    const verre = cacher(new T.MeshStandardMaterial({ color: 0xbfe0ff, transparent: true, opacity: .16, roughness: .05, depthWrite: false }));
+    const tex = (c) => { const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; t.wrapS = t.wrapT = T.RepeatWrapping; t.anisotropy = 4; return t; };
+    let graine = 3; const h = () => (graine = graine * 16807 % 2147483647) / 2147483647;
+    const etoile = (x, a, b, R, n = 8) => { x.beginPath(); for (let j = 0; j < n * 2; j++) { const q = j * Math.PI / n - Math.PI / 2, d = j % 2 ? R * .34 : R; x.lineTo(a + Math.cos(q) * d, b + Math.sin(q) * d); } x.fill(); };
+    const rosace = (x, a, b, R) => { x.save(); x.translate(a, b); x.fillStyle = '#f0c76a'; for (let i = 0; i < 10; i++) { x.rotate(Math.PI / 5); x.beginPath(); x.ellipse(0, -R * .62, R * .17, R * .4, 0, 0, 7); x.fill(); } x.fillStyle = '#8e1220'; x.beginPath(); x.arc(0, 0, R * .36, 0, 7); x.fill(); x.fillStyle = '#ffe6a8'; etoile(x, 0, 0, R * .3); x.restore(); };
+    /* laque rouge à filets d'or : rinceaux, rosaces, étoiles */
+    const laque = toile(1024, 512, (x, l, H) => {
+      const g = x.createLinearGradient(0, 0, 0, H); g.addColorStop(0, '#b3151f'); g.addColorStop(.5, '#8c0d1a'); g.addColorStop(1, '#5c0712'); x.fillStyle = g; x.fillRect(0, 0, l, H);
+      x.strokeStyle = '#f0c76a'; x.lineWidth = 9; x.strokeRect(18, 18, l - 36, H - 36); x.lineWidth = 3; x.strokeRect(36, 36, l - 72, H - 72);
+      x.lineWidth = 4; for (let i = 0; i < 9; i++) { const a = 80 + i * 108; x.beginPath(); x.moveTo(a - 54, 74); x.bezierCurveTo(a - 20, 40, a + 20, 108, a + 54, 74); x.stroke(); x.fillStyle = '#f0c76a'; etoile(x, a, 74, 9); }
+      for (const a of [86, l - 86]) for (const b of [150, H - 90]) rosace(x, a, b, 42);
+      x.fillStyle = '#f0c76a'; for (let i = 0; i < 40; i++) etoile(x, 60 + h() * (l - 120), 110 + h() * (H - 170), 3 + h() * 7, 4); });
+    const rouge = std({ map: tex(laque), roughness: .16, metalness: .12, envMapIntensity: 1.5, emissive: 0x16040a });
+    const or = std({ color: 0xf0bd58, roughness: .24, metalness: .95, emissive: 0x4a2c05 }), creme = std({ color: 0xf4e4c4, roughness: .35, emissive: 0x2a2010 }), email = std({ color: 0xc01828, roughness: .14, metalness: .2, emissive: 0x2a0408 });
+    const velours = std({ color: 0x8a1230, roughness: .95, emissive: 0x2a0610, side: T.DoubleSide }), noir = std({ color: 0x07050c, roughness: 1 });
+    const mettre = (geo, mat, p, parent = fixe, e) => { const m = new T.Mesh(geo, mat); m.position.set(...p); if (e) m.rotation.set(...e); parent.add(m); return m; };
+    const boite = (l, ha, d, mat, p, par) => mettre(new T.BoxGeometry(l, ha, d), mat, p, par);
+    const boule = (r, mat, p, par, a = 12, b = 9) => mettre(new T.SphereGeometry(r, a, b), mat, p, par);
+    const barre = (a, b, ray, mat, par = fixe, n = 8) => { const A = V(a), D = V(b).sub(A), m = new T.Mesh(new T.CylinderGeometry(ray, ray, D.length(), n), mat); m.position.copy(A).addScaledVector(D, .5); m.quaternion.setFromUnitVectors(V([0, 1, 0]), D.normalize()); par.add(m); return m; };
+    /* le tapis de velours étoilé, ses deux gradins, la trappe */
+    const nuit = toile(512, 512, (x) => { x.fillStyle = '#1d2c68'; x.fillRect(0, 0, 512, 512); for (let i = 0; i < 5000; i++) { x.fillStyle = `rgba(${h() < .5 ? '255,255,255' : '0,0,0'},.04)`; x.fillRect(h() * 512, h() * 512, 2, 2); } x.fillStyle = '#e8bd62'; for (let i = 0; i < 34; i++) { x.globalAlpha = .45 + h() * .55; etoile(x, h() * 512, h() * 512, 4 + h() * 12, 4); } });
+    const sol = std({ map: tex(nuit), roughness: .95, emissive: 0x080d24 });
+    const dalle = (x0, x1, z0, z1, y) => { const g = new T.PlaneGeometry(x1 - x0, z1 - z0); g.rotateX(-Math.PI / 2); const uv = g.attributes.uv, p = g.attributes.position; for (let i = 0; i < uv.count; i++) uv.setXY(i, p.getX(i) + (x0 + x1) / 2, p.getZ(i) + (z0 + z1) / 2); mettre(g, sol, [(x0 + x1) / 2, y, (z0 + z1) / 2]); };
+    const t = F.trou; dalle(-F.x - .02, F.x + .02, -F.z - .02, t.z, F.sol); dalle(-F.x - .02, t.x, t.z, F.z + .02, F.sol);
+    boite(F.x - t.x, .01, F.z - t.z, noir, [(t.x + F.x) / 2, F.sol - .2, (t.z + F.z) / 2]);
+    let avant = -F.z - .02; for (const [zm, hm] of [...F.marches].reverse()) { dalle(-F.x - .02, F.x + .02, avant, zm, F.sol + hm); avant = zm; }
+    for (const [i, [zm, hm]] of F.marches.entries()) { const bas = i ? F.marches[i - 1][1] : 0; mettre(new T.PlaneGeometry(2 * F.x, hm - bas), velours, [0, F.sol + (hm + bas) / 2, zm]); barre([-F.x, F.sol + hm, zm], [F.x, F.sol + hm, zm], .009, or); for (let k = 0; k <= 12; k++) mettre(new T.CircleGeometry(.026, 8, Math.PI, Math.PI), or, [-F.x + k * F.x / 6, F.sol + hm - .006, zm + .004]); }
+    const verre = cacher(new T.MeshStandardMaterial({ color: 0xbfe0ff, transparent: true, opacity: .18, roughness: .05, depthWrite: false }));
     const lw = F.x - t.x, ld = F.z - t.z;
     boite(.008, t.mur, ld, verre, [t.x, F.sol + t.mur / 2, t.z + ld / 2]); boite(lw, t.mur, .008, verre, [t.x + lw / 2, F.sol + t.mur / 2, t.z]);
-    const barre = (a, b, ray, mat, par = G) => { const A = V(a), D = V(b).sub(A), m = new T.Mesh(new T.CylinderGeometry(ray, ray, D.length(), 10), mat); m.position.copy(A).addScaledVector(D, .5); m.quaternion.setFromUnitVectors(V([0, 1, 0]), D.normalize()); par.add(m); return m; };
-    barre([t.x, F.sol + t.mur, t.z], [t.x, F.sol + t.mur, F.z], .012, or); barre([t.x, F.sol + t.mur, t.z], [F.x, F.sol + t.mur, t.z], .012, or);
+    barre([t.x, F.sol + t.mur, t.z], [t.x, F.sol + t.mur, F.z], .012, or); barre([t.x, F.sol + t.mur, t.z], [F.x, F.sol + t.mur, t.z], .012, or); boule(.022, or, [t.x, F.sol + t.mur, t.z]);
     const H = F.haut + .04, X = F.x + .035, Z = F.z + .035, R2 = {};
     const ampoules = [];
+    /* le petit théâtre : rideaux retroussés, lambrequin à franges, embrasses */
+    const pli = (cote) => { const g = new T.PlaneGeometry(1, 1, 18, 14), p = g.attributes.position, hh = H - F.sol; for (let i = 0; i < p.count; i++) { const u = p.getX(i) + .5, v = p.getY(i) + .5, serre = 1 - .7 * Math.exp(-Math.pow((v - .42) / .2, 2)); const large = .2 * serre + .06 * (1 - v); p.setXYZ(i, cote * (F.x - u * large), F.sol + v * hh, -F.z + .045 + Math.sin(u * 22) * .018 * (.4 + serre)); } g.computeVertexNormals(); return g; };
     if (meuble) {
-      /* le fond peint : velours de nuit et rosace de rayons */
-      const ciel = toile(512, 512, (x) => { x.drawImage(etoiles('#121a44', 60, 8), 0, 0); const g = x.createRadialGradient(256, 300, 10, 256, 300, 330); g.addColorStop(0, 'rgba(255,170,90,.55)'); g.addColorStop(1, 'rgba(255,170,90,0)'); x.fillStyle = g; x.fillRect(0, 0, 512, 512);
-        x.strokeStyle = 'rgba(232,189,98,.22)'; x.lineWidth = 9; for (let i = 0; i < 24; i++) { const a = i * Math.PI / 12; x.beginPath(); x.moveTo(256 + Math.cos(a) * 60, 330 + Math.sin(a) * 60); x.lineTo(256 + Math.cos(a) * 420, 330 + Math.sin(a) * 420); x.stroke(); } });
-      mettre(new T.PlaneGeometry(2 * X, H - F.sol), std({ map: tex(ciel), roughness: .8, emissive: 0x0c0a18 }), [0, (H + F.sol) / 2, -Z]);
+      for (const s of [-1, 1]) { mettre(pli(s), velours, [0, 0, 0]); mettre(new T.TorusGeometry(.04, .009, 6, 16), or, [s * (F.x - .035), F.sol + (H - F.sol) * .42, -F.z + .075]); boule(.018, or, [s * (F.x - .07), F.sol + (H - F.sol) * .4, -F.z + .09]); }
+      for (let i = 0; i < 7; i++) { const a = -F.x + (i + .5) * F.x * 2 / 7; const f = mettre(new T.CircleGeometry(.082, 16, Math.PI, Math.PI), velours, [a, H - .045, -F.z + .09]); f.scale.y = 1.15; mettre(new T.TorusGeometry(.082, .006, 5, 16, Math.PI), or, [a, H - .045, -F.z + .092], fixe, [0, 0, Math.PI]).scale.y = 1.15; boule(.012, or, [a, H - .145, -F.z + .095], fixe, 8, 6); }
+      /* le soleil peint */
+      const ciel = toile(512, 512, (x) => { x.fillStyle = '#141d4c'; x.fillRect(0, 0, 512, 512); x.fillStyle = '#e8bd62'; for (let i = 0; i < 70; i++) { x.globalAlpha = .35 + h() * .6; etoile(x, h() * 512, h() * 512, 2 + h() * 7, 4); } x.globalAlpha = 1;
+        const g = x.createRadialGradient(256, 250, 10, 256, 250, 300); g.addColorStop(0, 'rgba(255,190,100,.85)'); g.addColorStop(1, 'rgba(255,150,80,0)'); x.fillStyle = g; x.fillRect(0, 0, 512, 512);
+        x.strokeStyle = 'rgba(240,199,106,.4)'; x.lineWidth = 11; for (let i = 0; i < 24; i++) { const a = i * Math.PI / 12; x.beginPath(); x.moveTo(256 + Math.cos(a) * 70, 250 + Math.sin(a) * 70); x.lineTo(256 + Math.cos(a) * (i % 2 ? 300 : 210), 250 + Math.sin(a) * (i % 2 ? 300 : 210)); x.stroke(); }
+        rosace(x, 256, 250, 74);
+        x.fillStyle = '#0d1438'; x.beginPath(); x.moveTo(0, 430); for (let i = 0; i <= 8; i++) x.quadraticCurveTo(i * 64 - 32, 360 + (i % 2) * 40, i * 64, 420); x.lineTo(512, 512); x.lineTo(0, 512); x.fill(); });
+      mettre(new T.PlaneGeometry(2 * X, H - F.sol), std({ map: tex(ciel), roughness: .8, emissive: 0x2a1c18 }), [0, (H + F.sol) / 2, -Z]);
       /* le coffre laqué */
       const yb = F.sol - .8, hb = F.sol - yb;
       boite(2 * X + .05, hb, .04, rouge, [0, yb + hb / 2 - .005, Z + .01]); boite(.04, hb, 2 * Z, rouge, [-X, yb + hb / 2, 0]); boite(.04, hb, 2 * Z, rouge, [X, yb + hb / 2, 0]);
-      boite(2 * X + .09, .032, .06, or, [0, F.sol - .012, Z + .02]); boite(2 * X + .09, .05, 2 * Z + .09, or, [0, yb, 0]);
-      for (const sx of [-1, 1]) { boite(.06, .04, 2 * Z, or, [sx * X, F.sol - .012, 0]); barre([sx * X, F.sol - .02, Z], [sx * X, H, Z], .022, or); barre([sx * X, F.sol - .02, -Z], [sx * X, H, -Z], .022, or);
-        for (const y of [F.sol, H]) mettre(new T.SphereGeometry(.034, 14, 10), or, [sx * X, y, Z]); }
+      boite(2 * X + .11, .034, .075, or, [0, F.sol - .012, Z + .022]); boite(2 * X + .08, .012, .06, creme, [0, F.sol - .035, Z + .02]); boite(2 * X + .09, .05, 2 * Z + .09, or, [0, yb, 0]);
+      for (let i = 0; i <= 26; i++) boule(.012, or, [-X + i * X / 13, F.sol - .012, Z + .064], fixe, 7, 5);
+      for (const sx of [-1, 1]) { boite(.075, .04, 2 * Z, or, [sx * X, F.sol - .012, 0]);
+        /* colonnes torses, chapiteaux, boules */
+        for (const sz of [1, -1]) { barre([sx * X, F.sol - .02, sz * Z], [sx * X, H, sz * Z], .021, email); for (const dec of [0, Math.PI]) { const c = new T.CatmullRomCurve3(Array.from({ length: 33 }, (_, i) => V([sx * X + Math.cos(i * .8 + dec) * .022, F.sol + i / 32 * (H - F.sol), sz * Z + Math.sin(i * .8 + dec) * .022]))); mettre(new T.TubeGeometry(c, 48, .0065, 4), or, [0, 0, 0]); }
+          for (const y of [F.sol + .01, H - .02]) { boule(.036, or, [sx * X, y, sz * Z]); mettre(new T.TorusGeometry(.03, .008, 5, 14), or, [sx * X, y + (y > 0 ? -.035 : .035), sz * Z], fixe, [Math.PI / 2, 0, 0]); } } }
       /* la porte du bac, la fente à boutons */
       const porte = [.36, F.sol - .2];
-      boite(.28, .24, .012, noir, [porte[0], porte[1], Z + .032]); for (const [l, h, dx, dy] of [[.32, .022, 0, .13], [.32, .022, 0, -.13], [.022, .27, -.15, 0], [.022, .27, .15, 0]]) boite(l, h, .03, or, [porte[0] + dx, porte[1] + dy, Z + .04]);
-      mettre(new T.CylinderGeometry(.075, .075, .025, 28).rotateX(Math.PI / 2), or, [-.36, F.sol - .19, Z + .04]); boite(.012, .07, .01, noir, [-.36, F.sol - .19, Z + .056]);
-      for (const x of [-.08, .1]) { mettre(new T.TorusGeometry(.055, .006, 8, 30), or, [x, F.sol - .2, Z + .033]); mettre(new T.CircleGeometry(.05, 24), creme, [x, F.sol - .2, Z + .034]); for (let i = 0; i < 4; i++) mettre(new T.SphereGeometry(.008, 8, 6), noir, [x + (i % 2 ? .014 : -.014), F.sol - .2 + (i < 2 ? .014 : -.014), Z + .036]); }
-      /* le chapiteau rayé et ses festons */
-      boite(2 * X + .1, .1, 2 * Z + .1, rouge, [0, H + .05, 0]); boite(2 * X + .14, .025, 2 * Z + .14, or, [0, H + .005, 0]); boite(2 * X + .14, .025, 2 * Z + .14, or, [0, H + .11, 0]);
+      boite(.28, .24, .012, noir, [porte[0], porte[1], Z + .032]); for (const [l, ha, dx, dy] of [[.32, .022, 0, .13], [.32, .022, 0, -.13], [.022, .27, -.15, 0], [.022, .27, .15, 0]]) boite(l, ha, .03, or, [porte[0] + dx, porte[1] + dy, Z + .04]);
+      mettre(new T.CylinderGeometry(.075, .075, .025, 24), or, [-.36, F.sol - .19, Z + .04], fixe, [Math.PI / 2, 0, 0]); boite(.012, .07, .01, noir, [-.36, F.sol - .19, Z + .056]);
+      for (const x of [-.08, .1]) { mettre(new T.TorusGeometry(.055, .007, 6, 24), or, [x, F.sol - .2, Z + .033]); mettre(new T.CircleGeometry(.05, 20), creme, [x, F.sol - .2, Z + .034]); for (let i = 0; i < 4; i++) boule(.008, noir, [x + (i % 2 ? .014 : -.014), F.sol - .2 + (i < 2 ? .014 : -.014), Z + .036], fixe, 6, 4); }
+      /* le chapiteau rayé, ses festons, son fronton au soleil */
+      boite(2 * X + .1, .1, 2 * Z + .1, rouge, [0, H + .05, 0]); boite(2 * X + .15, .025, 2 * Z + .15, or, [0, H + .005, 0]); boite(2 * X + .15, .025, 2 * Z + .15, or, [0, H + .11, 0]);
       const raies = toile(256, 8, (x) => { for (let i = 0; i < 16; i++) { x.fillStyle = i % 2 ? '#f3dfb6' : '#a81824'; x.fillRect(i * 16, 0, 16, 8); } });
-      const dome = mettre(new T.CylinderGeometry(.16, 1, .2, 32, 1, true), std({ map: tex(raies), roughness: .35, side: T.DoubleSide }), [0, H + .22, 0]); dome.scale.set(X + .02, 1, Z + .02);
-      mettre(new T.SphereGeometry(.06, 16, 12), or, [0, H + .36, 0]); mettre(new T.ConeGeometry(.022, .09, 10), or, [0, H + .45, 0]);
-      for (let i = 0; i < 13; i++) { const f = mettre(new T.CircleGeometry(.05, 14, Math.PI, Math.PI), i % 2 ? creme : rouge, [-X + i * (2 * X / 12), H, Z + .072]); f.material.side = T.DoubleSide; }
-      for (let i = 0; i <= 14; i++) ampoules.push([-X + i * (2 * X / 14), H + .058, Z + .065]);
-      for (const sx of [-1, 1]) for (let i = 1; i < 10; i++) ampoules.push([sx * (X + .038), F.sol + i * (H - F.sol) / 10, Z + .005]);
+      const dome = mettre(new T.CylinderGeometry(.16, 1, .2, 32, 1, true), std({ map: tex(raies), roughness: .3, side: T.DoubleSide, emissive: 0x180806 }), [0, H + .22, 0]); dome.scale.set(X + .02, 1, Z + .02);
+      boule(.06, or, [0, H + .36, 0]); mettre(new T.ConeGeometry(.022, .09, 10), or, [0, H + .45, 0]);
+      for (let i = 0; i < 13; i++) { const a = -X + i * (2 * X / 12); mettre(new T.CircleGeometry(.05, 12, Math.PI, Math.PI), i % 2 ? creme : email, [a, H - .002, Z + .074]); boule(.011, or, [a, H - .058, Z + .074], fixe, 7, 5); }
+      for (let i = 0; i < 16; i++) { const a = i * Math.PI / 8; barre([0, H + .07, Z + .07], [Math.cos(a) * (i % 2 ? .075 : .115), H + .07 + Math.sin(a) * (i % 2 ? .075 : .115), Z + .07], .007, or, fixe, 5); } boule(.04, email, [0, H + .07, Z + .075]);
+      for (let i = 0; i <= 14; i++) if (i !== 7) ampoules.push([-X + i * (2 * X / 14), H + .058, Z + .068]);
+      for (const sx of [-1, 1]) for (let i = 1; i < 10; i++) ampoules.push([sx * (X + .045), F.sol + i * (H - F.sol) / 10, Z + .01]);
       R2.porte = [porte[0], porte[1] - .04, Z - .015];
     }
     if (!meuble) R2.porte = [.36, -.99, .53];      /* la trappe peinte */
+    /* le rail de laiton et ses consoles */
+    for (const z of [-F.z * .62, F.z * .62]) { barre([-X, H - .03, z], [X, H - .03, z], .016, or, fixe, 10); barre([-X, H - .008, z], [X, H - .008, z], .006, creme); for (const sx of [-1, 1]) { boite(.04, .06, .05, or, [sx * (X - .02), H - .025, z]); boule(.018, email, [sx * (X - .045), H - .055, z]); } for (let i = -4; i <= 4; i++) boule(.009, or, [i * X / 5, H - .047, z], fixe, 6, 4); }
+    fondre(T, fixe);
     /* ampoules qui se répondent */
-    const amp = new T.InstancedMesh(new T.SphereGeometry(.017, 10, 8), new T.MeshBasicMaterial({ toneMapped: false }), Math.max(1, ampoules.length));
+    const amp = new T.InstancedMesh(new T.SphereGeometry(.017, 6, 4), new T.MeshBasicMaterial({ toneMapped: false }), Math.max(1, ampoules.length));
     const halo = toile(64, 64, (x) => { const g = x.createRadialGradient(32, 32, 0, 32, 32, 32); g.addColorStop(0, 'rgba(255,220,150,.8)'); g.addColorStop(.25, 'rgba(255,170,70,.25)'); g.addColorStop(1, 'rgba(255,140,40,0)'); x.fillStyle = g; x.fillRect(0, 0, 64, 64); });
     const hg = new T.BufferGeometry(); hg.setAttribute('position', new T.Float32BufferAttribute(ampoules.flatMap((a) => [a[0], a[1], a[2] + .012]), 3));
-    const halos = new T.Points(hg, new T.PointsMaterial({ map: tex(halo), size: .14, transparent: true, depthWrite: false, blending: T.AdditiveBlending })); G.add(amp, halos);
+    const halos = new T.Points(hg, new T.PointsMaterial({ map: tex(halo), size: .14, transparent: true, depthWrite: false, blending: T.AdditiveBlending })); halos.visible = ampoules.length > 0; G.add(amp, halos);
     const M4 = new T.Matrix4(); ampoules.forEach((a, i) => amp.setMatrixAt(i, M4.makeTranslation(...a))); amp.count = ampoules.length;
     const chaud = new T.Color(0xfff2c0), doux = new T.Color(0xd8862a);
     R2.clignoter = (k, fete) => { ampoules.forEach((a, i) => amp.setColorAt(i, (fete ? (i + k) % 2 : (i + k) % 5) ? chaud : doux)); if (amp.instanceColor) amp.instanceColor.needsUpdate = true; };
     R2.clignoter(0);
-    /* la vitre : deux reflets en biais, à peine */
-    const refl = toile(256, 256, (x) => { for (const [a, l, o] of [[30, 34, .13], [82, 9, .1], [190, 20, .06]]) { x.fillStyle = `rgba(210,230,255,${o})`; x.beginPath(); x.moveTo(a, 0); x.lineTo(a + l, 0); x.lineTo(a + l - 90, 256); x.lineTo(a - 90, 256); x.fill(); } });
-    const vitre = mettre(new T.PlaneGeometry(2 * F.x, H - F.sol - .02), new T.MeshBasicMaterial({ map: tex(refl), transparent: true, depthWrite: false }), [0, (H + F.sol) / 2, Z + .004]); vitre.renderOrder = 5;
-    /* le rail, le chariot, le câble, les trois doigts */
-    for (const z of [-F.z * .6, F.z * .6]) barre([-X, H - .025, z], [X, H - .025, z], .01, or);
-    const chariot = new T.Group(); G.add(chariot); boite(.14, .045, .14, or, [0, 0, 0], chariot); barre([0, .02, -F.z * .6], [0, .02, F.z * .6], .008, or, chariot);
-    const cable = mettre(new T.CylinderGeometry(.0045, .0045, 1, 6), std({ color: 0xd8c8a0, roughness: .4, metalness: .6 }), [0, 0, 0]);
-    const pince = new T.Group(); G.add(pince);
-    mettre(new T.SphereGeometry(.036, 18, 12), or, [0, -.012, 0], pince); mettre(new T.CylinderGeometry(.018, .03, .05, 14), rouge, [0, .022, 0], pince); mettre(new T.TorusGeometry(.038, .007, 8, 22).rotateX(Math.PI / 2), creme, [0, -.012, 0], pince);
+    /* la vitre : la pièce s'y reflète (fenêtres en ogive, bougies), deux traits en biais */
+    const refl = toile(512, 512, (x) => {
+      for (const [a, l, o] of [[60, 60, .1], [150, 16, .08], [390, 40, .05]]) { x.fillStyle = `rgba(210,230,255,${o})`; x.beginPath(); x.moveTo(a, 0); x.lineTo(a + l, 0); x.lineTo(a + l - 180, 512); x.lineTo(a - 180, 512); x.fill(); }
+      for (const a of [22, 418]) { x.save(); x.beginPath(); x.moveTo(a, 300); x.lineTo(a, 130); x.quadraticCurveTo(a, 70, a + 36, 40); x.quadraticCurveTo(a + 72, 70, a + 72, 130); x.lineTo(a + 72, 300); x.closePath(); x.fillStyle = 'rgba(110,150,255,.09)'; x.fill(); x.strokeStyle = 'rgba(160,190,255,.14)'; x.lineWidth = 4; x.stroke(); x.beginPath(); x.moveTo(a + 36, 40); x.lineTo(a + 36, 300); x.moveTo(a, 170); x.lineTo(a + 72, 170); x.stroke(); x.restore(); }
+      for (const [a, b, R] of [[40, 360, 16], [70, 392, 9], [470, 350, 13], [440, 400, 20], [390, 26, 8], [120, 20, 7]]) { const g = x.createRadialGradient(a, b, 0, a, b, R); g.addColorStop(0, 'rgba(255,205,130,.4)'); g.addColorStop(1, 'rgba(255,170,90,0)'); x.fillStyle = g; x.fillRect(a - R, b - R, 2 * R, 2 * R); } });
+    const vitre = new T.Mesh(new T.PlaneGeometry(2 * F.x, H - F.sol - .02), new T.MeshBasicMaterial({ map: tex(refl), transparent: true, depthWrite: false })); vitre.position.set(0, (H + F.sol) / 2, Z + .002); vitre.renderOrder = 6; G.add(vitre);
+    /* le chariot : émail rouge, roues, et sa lanterne dont la lueur glisse sur les poils */
+    const chariot = new T.Group(); G.add(chariot);
+    const corps = new T.Group(); chariot.add(corps);
+    mettre(new T.CylinderGeometry(.05, .06, .06, 14), email, [0, 0, 0], corps); mettre(new T.SphereGeometry(.05, 14, 7, 0, Math.PI * 2, 0, Math.PI / 2), or, [0, .03, 0], corps); boule(.014, or, [0, .084, 0], corps);
+    boite(.17, .022, .07, or, [0, -.022, 0], corps); for (const sx of [-1, 1]) for (const sz of [-1, 1]) mettre(new T.CylinderGeometry(.022, .022, .014, 12), creme, [sx * .075, -.012, sz * .045], corps, [Math.PI / 2, 0, 0]);
+    barre([0, -.02, -F.z * .62], [0, -.02, F.z * .62], .011, or, corps);
+    fondre(T, corps);
+    const lanterne = new T.Mesh(new T.SphereGeometry(.022, 10, 8), new T.MeshBasicMaterial({ color: 0xffe2a8, toneMapped: false })); lanterne.position.set(0, -.045, .052); chariot.add(lanterne);
+    const cable = new T.Mesh(new T.CylinderGeometry(.006, .006, 1, 6), std({ color: 0xd8c8a0, roughness: .4, metalness: .6 })); G.add(cable);
+    const pince = new T.Group(); G.add(pince); const moyeu = new T.Group(); pince.add(moyeu); pince.scale.setScalar(1.3);
+    mettre(new T.SphereGeometry(.036, 16, 10), or, [0, -.012, 0], moyeu); mettre(new T.CylinderGeometry(.018, .03, .05, 12), email, [0, .022, 0], moyeu); mettre(new T.TorusGeometry(.038, .007, 6, 18), creme, [0, -.012, 0], moyeu, [Math.PI / 2, 0, 0]); fondre(T, moyeu);
     const doigts = [0, 1, 2].map((i) => { const d = new T.Group(), s = new T.Group(); d.rotation.y = i * Math.PI * 2 / 3 + .5; s.position.set(0, -.025, .026); d.add(s); pince.add(d);
-      const c = new T.CatmullRomCurve3([V([0, 0, 0]), V([0, -.035, .044]), V([0, -.095, .04]), V([0, -.13, -.004])]); mettre(new T.TubeGeometry(c, 16, .0085, 8), or, [0, 0, 0], s); mettre(new T.SphereGeometry(.014, 10, 8), creme, [0, -.13, -.004], s); return s; });
+      const c = new T.CatmullRomCurve3([V([0, 0, 0]), V([0, -.035, .044]), V([0, -.095, .04]), V([0, -.13, -.004])]); mettre(new T.TubeGeometry(c, 12, .0085, 6), or, [0, 0, 0], s); mettre(new T.SphereGeometry(.014, 8, 6), or, [0, -.13, -.004], s); fondre(T, s); return s; });
     /* l'anneau qui dit où l'on va tomber */
-    const vise = mettre(new T.RingGeometry(.048, .064, 28).rotateX(-Math.PI / 2), new T.MeshBasicMaterial({ color: 0xffd880, transparent: true, opacity: .75, depthWrite: false, depthTest: false }), [0, F.sol, 0]); vise.renderOrder = 4;
-    const piece = mettre(new T.CylinderGeometry(.035, .035, .01, 20).rotateX(Math.PI / 2), std({ color: 0xf6ecf4, roughness: .15, metalness: .5, emissive: 0x403848 }), [-.36, -.6, Z + .08]); piece.visible = false;
-    R2.suivre = (M) => {
-      const C = M.pince; chariot.position.set(C.X, H - .045, C.Z);
-      const a = V([C.X, H - .06, C.Z]), b = V([C.x, C.y + .04, C.z]), d = b.clone().sub(a); cable.position.copy(a).addScaledVector(d, .5); cable.scale.y = d.length(); cable.quaternion.setFromUnitVectors(V([0, 1, 0]), d.normalize().negate());
+    const vise = new T.Mesh(new T.RingGeometry(.062, .084, 28).rotateX(-Math.PI / 2), new T.MeshBasicMaterial({ color: 0xffd880, transparent: true, opacity: .8, depthWrite: false, depthTest: false })); vise.renderOrder = 4; G.add(vise);
+    const piece = new T.Mesh(new T.CylinderGeometry(.035, .035, .01, 16).rotateX(Math.PI / 2), std({ color: 0xf6ecf4, roughness: .15, metalness: .5, emissive: 0x403848 })); piece.position.set(-.36, -.6, Z + .08); piece.visible = false; G.add(piece);
+    const lampe = new T.PointLight(0xffc880, 1.5, 1.7, 2); G.add(lampe);
+    const rampe = new T.PointLight(0xff9a60, .9, 1.6, 2); rampe.position.set(-.4, F.sol + .25, Z + .12); G.add(rampe);
+    R2.suivre = (M, cache) => {
+      const C = M.pince; chariot.position.set(C.X, H - .03, C.Z); corps.children.forEach(() => {});
+      const a = V([C.X, H - .06, C.Z]), b = V([C.x, C.y + .055, C.z]), d = b.clone().sub(a); cable.position.copy(a).addScaledVector(d, .5); cable.scale.y = d.length(); cable.quaternion.setFromUnitVectors(V([0, 1, 0]), d.normalize().negate());
       pince.position.set(C.x, C.y, C.z); pince.rotation.set((C.z - C.Z) * -1.2, 0, (C.x - C.X) * 1.2);
       for (const s of doigts) s.rotation.x = -.1 - C.ouvert * .55 + (C.pris.length ? -.02 : .22 * (1 - C.ouvert));
-      vise.visible = C.etat === 'libre' || C.etat === 'descend';
-      if (vise.visible) { let y = F.sol; for (const P of M.P) for (const p of P.pts) if (Math.hypot(p.x - C.x, p.z - C.z) < p.r * .9) y = Math.max(y, p.y + p.r); vise.position.set(C.x, y + .012, C.z); }
+      lampe.position.set(C.x * .8, F.haut - .16, C.z * .5 + .2);
+      vise.visible = !cache && (C.etat === 'libre' || C.etat === 'descend');
+      if (vise.visible) { let y = F.hauteur(C.z); for (const P of M.P) for (const p of P.pts) if (Math.hypot(p.x - C.x, p.z - C.z) < p.r * .9) y = Math.max(y, p.y + p.r); vise.position.set(C.x, y + .014, C.z); }
     };
-    const lampe = new T.PointLight(0xffd8a0, 1.4, 2.2, 2); lampe.position.set(0, F.haut - .03, .22); G.add(lampe);
     R2.piece = piece;
     return R2;
   };

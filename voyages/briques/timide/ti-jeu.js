@@ -24,6 +24,16 @@ outgoingLight+=diffuseColor.rgb*(vec3(1.,.85,.7)*tiB*.9+.06);
   }
   const lisse = (o) => { const m = new T.MeshStandardMaterial(o); m.userData.jx = 1; return JX.cachable(m); };
 
+  /* les pièces immobiles d'une même matière ne font qu'un seul dessin */
+  function fondre(groupe) {
+    const par = new Map();
+    for (const m of [...groupe.children]) { if (!m.isMesh || m.isInstancedMesh || m.material.transparent) continue; m.updateMatrix(); const g = m.geometry.index ? m.geometry.toNonIndexed() : m.geometry.clone(); g.applyMatrix4(m.matrix); if (!par.has(m.material)) par.set(m.material, []); par.get(m.material).push(g); groupe.remove(m); m.geometry.dispose(); }
+    for (const [mat, gs] of par) {
+      const G = new T.BufferGeometry();
+      for (const [nom, n] of [['position', 3], ['normal', 3], ['uv', 2]]) { const t = new Float32Array(gs.reduce((a, g) => a + g.attributes.position.count * n, 0)); let o = 0; for (const g of gs) { t.set(g.attributes[nom].array, o); o += g.attributes.position.count * n; } G.setAttribute(nom, new T.BufferAttribute(t, n)); }
+      gs.forEach((g) => g.dispose()); groupe.add(new T.Mesh(G, mat));
+    }
+  }
   function construire(J) {
     /* dans la pièce (meuble: false) le guéridon est peint : l'origine est son dessus, la boîte fait 0,46 et se tourne de 12° */
     const G = new T.Group(); J.objet.add(G);
@@ -33,29 +43,64 @@ outgoingLight+=diffuseColor.rgb*(vec3(1.,.85,.7)*tiB*.9+.06);
     const groupe = (par = G, p = [0, 0, 0]) => { const g = new T.Group(); g.position.set(...p); par.add(g); return g; };
     const or = lisse({ color: 0xe8b552, roughness: .25, metalness: .95, emissive: 0x6e4a0c }), noir = lisse({ color: 0x0a0612, roughness: 1 });
     const rouge = feutre({ color: 0xc02836 }), creme = feutre({ color: 0xf6e6c6 }), bleu = feutre({ color: 0x22388a });
-    const peau = feutre({ color: 0xf0704e }), velours = feutre({ color: 0x7a1e54 }), jaune = feutre({ color: 0xf2bc48 });
+    const peau = feutre({ color: 0xe8603e }), velours = feutre({ color: 0x7a1e54 }), jaune = feutre({ color: 0xf2bc48 });
     const iris = lisse({ color: 0xa85a22, roughness: .12, emissive: 0x2a1002 }), blanc = lisse({ color: 0xfffaf0, roughness: .3, emissive: 0x504840 }), pupille = lisse({ color: 0x160d1c, roughness: .08 }), eclat = new T.MeshBasicMaterial({ color: 0xffffff });
     B = { J, G };
-    /* la boîte : laque de nuit, étoiles d'or, médaillon à rayons */
-    const peinte = (med) => toile(512, 440, (x) => {
-      x.fillStyle = '#1c2a6e'; x.fillRect(0, 0, 512, 440); let s = 11; const h = () => (s = s * 16807 % 2147483647) / 2147483647;
-      const etoile = (a, b, R) => { x.beginPath(); for (let i = 0; i < 8; i++) { const q = i * Math.PI / 4, d = i % 2 ? R * .3 : R; x.lineTo(a + Math.cos(q) * d, b + Math.sin(q) * d); } x.fill(); };
-      x.fillStyle = '#e9bd5e'; for (let i = 0; i < 38; i++) etoile(h() * 512, h() * 440, 4 + h() * 13);
-      x.strokeStyle = '#e9bd5e'; x.lineWidth = 9; x.strokeRect(22, 22, 468, 396); x.lineWidth = 3; x.strokeRect(40, 40, 432, 360);
-      if (med) { x.fillStyle = '#a81e34'; x.beginPath(); x.arc(220, 220, 118, 0, 7); x.fill(); x.lineWidth = 8; x.stroke(); for (let i = 0; i < 16; i++) { x.fillStyle = i % 2 ? '#f2dcae' : '#d89a3c'; x.beginPath(); x.moveTo(220, 220); x.arc(220, 220, 100, i * Math.PI / 8, (i + 1) * Math.PI / 8); x.fill(); } x.fillStyle = '#a81e34'; x.beginPath(); x.arc(220, 220, 40, 0, 7); x.fill(); x.fillStyle = '#f2dcae'; etoile(220, 220, 30); }
-    });
-    const face = (med) => { const t = peinte(med); return lisse({ map: t, emissiveMap: t, emissive: 0x5a5a5a, roughness: .25, metalness: .1, envMapIntensity: 1.2 }); };
-    const cote = face(false);
-    mettre(new T.PlaneGeometry(.28, .23), face(true), [0, -.005, .13]);
-    for (const [x, ry] of [[-.14, -Math.PI / 2], [.14, Math.PI / 2]]) mettre(new T.PlaneGeometry(.26, .23), cote, [x, -.005, 0]).rotation.y = ry;
+    /* la boîte : marqueterie de bois précieux, panneaux d'émail cloisonné, filets et laiton ciselé.
+       Trois cartes par face : la couleur, le relief (joints et cloisons), le poli (l'émail brille, le bois moins). */
+    let graine = 11; const alea = () => (graine = graine * 16807 % 2147483647) / 2147483647;
+    const peindre = (genre) => {
+      const W = 512, H = 440, coul = document.createElement('canvas'), rel = document.createElement('canvas'), poli = document.createElement('canvas');
+      for (const c of [coul, rel, poli]) { c.width = W; c.height = H; }
+      const C = coul.getContext('2d'), R = rel.getContext('2d'), P = poli.getContext('2d');
+      const gris = (v) => `rgb(${v},${v},${v})`;
+      const pose = (chemin, couleur, haut, rug) => { for (const [x, f] of [[C, couleur], [R, gris(haut)], [P, gris(rug)]]) { x.beginPath(); chemin(x); x.fillStyle = f; x.fill(); } };
+      const cerne = (chemin, ep, couleur = '#f1c56a') => { for (const [x, f] of [[C, couleur], [R, gris(230)], [P, gris(60)]]) { x.beginPath(); chemin(x); x.strokeStyle = f; x.lineWidth = ep; x.stroke(); } };
+      const rect = (a, b, l, h) => (x) => x.rect(a, b, l, h), poly = (L) => (x) => { L.forEach((q, i) => (i ? x.lineTo(...q) : x.moveTo(...q))); x.closePath(); };
+      const etoile = (a, b, g, n = 8, creux = .36) => poly(Array.from({ length: n * 2 }, (_, i) => { const q = i * Math.PI / n - Math.PI / 2, d = i % 2 ? g * creux : g; return [a + Math.cos(q) * d, b + Math.sin(q) * d]; }));
+      const rond = (a, b, g) => (x) => x.arc(a, b, g, 0, 7);
+      pose(rect(0, 0, W, H), '#6a3418', 120, 100);
+      for (let i = 0; i < 260; i++) { C.strokeStyle = alea() < .5 ? 'rgba(30,10,4,.35)' : 'rgba(200,120,60,.22)'; C.lineWidth = .6 + alea() * 2.4; C.beginPath(); const y = alea() * H; C.moveTo(0, y); C.bezierCurveTo(W * .3, y + alea() * 22 - 11, W * .7, y + alea() * 22 - 11, W, y + alea() * 10 - 5); C.stroke(); }
+      for (let i = 0; i < 16; i++) for (const y of [30, H - 30]) { const x = i * 32 + 16; pose(poly([[x - 15, y], [x, y - 13], [x + 15, y], [x, y + 13]]), i % 2 ? '#e8b46a' : '#2a130c', 165, 90); }
+      for (let i = 1; i < 12; i++) for (const x of [30, W - 30]) { const y = i * 32 + 28; pose(poly([[x - 13, y], [x, y - 15], [x + 13, y], [x, y + 15]]), i % 2 ? '#e8b46a' : '#2a130c', 165, 90); }
+      cerne(rect(10, 10, W - 20, H - 20), 5); cerne(rect(52, 52, W - 104, H - 104), 7);
+      pose(rect(64, 64, W - 128, H - 128), '#14267a', 140, 22);
+      const g = C.createRadialGradient(256, 190, 20, 256, 220, 230); g.addColorStop(0, 'rgba(70,130,230,.75)'); g.addColorStop(1, 'rgba(6,8,40,.55)'); C.fillStyle = g; C.fillRect(64, 64, W - 128, H - 128);
+      for (let i = 0; i < 26; i++) pose(etoile(78 + alea() * (W - 156), 78 + alea() * (H - 156), 4 + alea() * 8, 4, .3), '#f6d488', 200, 45);
+      for (const [a, b] of [[64, 64], [W - 64, 64], [64, H - 64], [W - 64, H - 64]]) { pose(rond(a, b, 30), '#a8182c', 180, 25); cerne(rond(a, b, 30), 5); pose(etoile(a, b, 22), '#f6d488', 225, 50); }
+      if (genre !== 'cote') {
+        const x0 = genre === 'face' ? 214 : 256, y0 = 220, G = genre === 'face' ? 128 : 134;
+        pose(rond(x0, y0, G), '#f4e2b4', 150, 30); cerne(rond(x0, y0, G), 8);
+        for (let i = 0; i < 16; i++) { const q = i * Math.PI / 8; const sect = (x) => { x.moveTo(x0, y0); x.arc(x0, y0, G - 8, q, q + Math.PI / 8); x.closePath(); }; pose(sect, i % 2 ? '#c41e34' : '#f4e2b4', i % 2 ? 165 : 140, 22); cerne(sect, 3); }
+        for (let i = 0; i < 8; i++) { const q = i * Math.PI / 4; const petale = (x) => x.ellipse(x0 + Math.cos(q) * G * .36, y0 + Math.sin(q) * G * .36, G * .26, G * .11, q, 0, 7); pose(petale, '#1f8f8a', 195, 20); cerne(petale, 3.5); }
+        pose(rond(x0, y0, G * .24), '#14267a', 175, 20); cerne(rond(x0, y0, G * .24), 5); pose(etoile(x0, y0, G * .2), '#ffe6a0', 235, 40);
+        for (let i = 0; i < 32; i++) { const q = i * Math.PI / 16; pose(rond(x0 + Math.cos(q) * (G + 13), y0 + Math.sin(q) * (G + 13), 4), '#f1c56a', 220, 55); }
+      }
+      const tx = (c, srgb) => { const t = new T.CanvasTexture(c); if (srgb) t.colorSpace = T.SRGBColorSpace; t.anisotropy = 4; return t; };
+      const map = tx(coul, true);
+      return lisse({ map, emissiveMap: map, emissive: 0x262020, bumpMap: tx(rel), bumpScale: 1.6, roughnessMap: tx(poli), roughness: 1, metalness: .06, envMapIntensity: 1.2 });
+    };
+    const cote = peindre('cote'), dessus = peindre('dessus');
+    mettre(new T.PlaneGeometry(.28, .23), peindre('face'), [0, -.005, .13]);
+    for (const [x, ry] of [[-.14, -Math.PI / 2], [.14, Math.PI / 2]]) mettre(new T.PlaneGeometry(.26, .23), dessus, [x, -.005, 0]).rotation.y = ry;
     mettre(new T.PlaneGeometry(.28, .23), cote, [0, -.005, -.13]).rotation.y = Math.PI;
     mettre(new T.PlaneGeometry(.27, .25), noir, [0, HAUT - .004, 0]).rotation.x = -Math.PI / 2;
-    for (const y of [-.12, HAUT]) { for (const z of [-.13, .13]) mettre(new T.BoxGeometry(.294, .016, .016), or, [0, y, z]); for (const x of [-.14, .14]) mettre(new T.BoxGeometry(.016, .016, .26), or, [x, y, 0]); }
-    for (const x of [-.14, .14]) for (const z of [-.13, .13]) { mettre(new T.CylinderGeometry(.009, .009, .23, 10), or, [x, -.005, z]); boule(.017, or, [x, -.126, z], G, 1, 12, 8); }
+    /* le laiton ciselé : baguettes, perles, colonnettes baguées, rosettes, pieds en boule */
+    for (const y of [-.12, HAUT]) { for (const z of [-.13, .13]) mettre(new T.BoxGeometry(.294, .015, .015), or, [0, y, z]); for (const x of [-.14, .14]) mettre(new T.BoxGeometry(.015, .015, .26), or, [x, y, 0]); }
+    const perles = []; for (const y of [-.12, HAUT]) { for (let i = 1; i < 30; i++) perles.push([-.14 + i * .28 / 30, y, .139]); for (let i = 1; i < 27; i++) for (const x of [-.149, .149]) perles.push([x, y, -.13 + i * .26 / 27]); }
+    const Pe = new T.InstancedMesh(new T.SphereGeometry(.0042, 8, 6), or, perles.length), M4 = new T.Matrix4(); perles.forEach((q, i) => Pe.setMatrixAt(i, M4.makeTranslation(...q))); G.add(Pe);
+    for (const x of [-.14, .14]) for (const z of [-.13, .13]) {
+      mettre(new T.CylinderGeometry(.0095, .0095, .23, 10), or, [x, -.005, z]); for (const y of [-.06, .05]) mettre(new T.TorusGeometry(.0105, .0035, 6, 14).rotateX(Math.PI / 2), or, [x, y, z]);
+      boule(.019, or, [x, -.127, z], G, 1, 14, 10); boule(.011, or, [x, -.108, z], G, 1, 10, 8);
+      if (z > 0) for (const y of [-.103, .092]) { mettre(new T.TorusGeometry(.0115, .003, 6, 16), or, [x * .88, y, .133]); boule(.0062, rouge, [x * .88, y, .133], G, [1, 1, .6], 10, 8); }
+    }
+
     /* le couvercle, sur sa charnière au fond */
     B.couv = groupe(G, [0, BORD - .012, -.132]);
-    mettre(new T.BoxGeometry(.296, .03, .272), cote, [0, .006, .134], B.couv);
-    mettre(new T.BoxGeometry(.3, .012, .276), or, [0, -.006, .134], B.couv);
+    mettre(new T.BoxGeometry(.292, .03, .268), lisse({ color: 0x5a2812, roughness: .3, emissive: 0x140804 }), [0, .006, .134], B.couv);
+    mettre(new T.PlaneGeometry(.28, .256), dessus, [0, .0212, .134], B.couv).rotation.x = -Math.PI / 2;
+    for (const z of [-.002, .27]) mettre(new T.BoxGeometry(.3, .012, .01), or, [0, -.004, z], B.couv); for (const x of [-.148, .148]) mettre(new T.BoxGeometry(.01, .012, .276), or, [x, -.004, .134], B.couv);
+    for (let i = 0; i <= 18; i++) boule(.0045, or, [-.144 + i * .016, .005, .272], B.couv, 1, 8, 6);
     boule(.015, or, [0, -.004, .276], B.couv, 1, 12, 8);
     mettre(new T.PlaneGeometry(.26, .24), velours, [0, -.013, .134], B.couv).rotation.x = Math.PI / 2;
     /* les yeux dans le noir, au premier coup d'œil */
@@ -63,15 +108,34 @@ outgoingLight+=diffuseColor.rgb*(vec3(1.,.85,.7)*tiB*.9+.06);
     /* la manivelle */
     B.pivot = [.082, -.048, .146];
     mettre(new T.CylinderGeometry(.018, .018, .02, 20).rotateX(Math.PI / 2), or, [B.pivot[0], B.pivot[1], .136]);
+    mettre(new T.CylinderGeometry(.032, .032, .005, 8).rotateX(Math.PI / 2), or, [B.pivot[0], B.pivot[1], .1325]); for (let i = 0; i < 8; i++) { const q = i * Math.PI / 4 + .39; boule(.0048, or, [B.pivot[0] + Math.cos(q) * .032, B.pivot[1] + Math.sin(q) * .032, .134], G, 1, 8, 6); }
     B.mani = groupe(G, B.pivot);
     mettre(new T.BoxGeometry(.056, .012, .008), or, [.028, 0, .002], B.mani);
     boule(.019, rouge, [.056, 0, .022], B.mani, [1, 1, 1.2]); mettre(new T.CylinderGeometry(.006, .006, .02, 10).rotateX(Math.PI / 2), or, [.056, 0, .008], B.mani);
-    /* le tabouret */
+    /* le guéridon marqueté, sa bougie qui modèle la boîte, les ombres (dans la pièce, le guéridon est peint) */
+    const flou = toile(128, 128, (x) => { const g = x.createRadialGradient(64, 64, 4, 64, 64, 62); g.addColorStop(0, 'rgba(0,0,0,.92)'); g.addColorStop(.55, 'rgba(0,0,0,.55)'); g.addColorStop(1, 'rgba(0,0,0,0)'); x.fillStyle = g; x.fillRect(0, 0, 128, 128); });
+    const ombre = (l, h, x, z, a, o) => { const m = mettre(new T.PlaneGeometry(l, h), new T.MeshBasicMaterial({ map: flou, transparent: true, depthWrite: false, opacity: o }), [x, -.1355, z]); m.rotation.set(-Math.PI / 2, 0, a); m.renderOrder = 1; return m; };
     if (J.options.meuble !== false) {
-      mettre(new T.CylinderGeometry(.27, .27, .03, 48), lisse({ color: 0x5a2c1a, roughness: .3 }), [0, -.152, 0]);
-      mettre(new T.TorusGeometry(.27, .008, 10, 64).rotateX(Math.PI / 2), or, [0, -.14, 0]);
-      mettre(new T.CylinderGeometry(.06, .09, .3, 24), lisse({ color: 0x4a2414, roughness: .35 }), [0, -.317, 0]);
+      const bois = toile(512, 512, (x) => { x.fillStyle = '#5c2c16'; x.fillRect(0, 0, 512, 512); x.translate(256, 256); for (let i = 0; i < 32; i++) { x.fillStyle = i % 2 ? '#6e3619' : '#4e2210'; x.beginPath(); x.moveTo(0, 0); x.arc(0, 0, 232, i * Math.PI / 16, (i + 1) * Math.PI / 16); x.fill(); }
+        x.strokeStyle = '#e8b868'; x.lineWidth = 5; for (const g of [238, 196]) { x.beginPath(); x.arc(0, 0, g, 0, 7); x.stroke(); } for (let i = 0; i < 40; i++) { const q = i * Math.PI / 20; x.fillStyle = i % 2 ? '#e8b868' : '#231008'; x.beginPath(); x.moveTo(Math.cos(q) * 232, Math.sin(q) * 232); x.lineTo(Math.cos(q + .08) * 217, Math.sin(q + .08) * 217); x.lineTo(Math.cos(q) * 202, Math.sin(q) * 202); x.lineTo(Math.cos(q - .08) * 217, Math.sin(q - .08) * 217); x.fill(); } });
+      mettre(new T.CylinderGeometry(.29, .29, .03, 48), lisse({ color: 0x4a2414, roughness: .3 }), [0, -.153, 0]);
+      mettre(new T.CircleGeometry(.288, 64).rotateX(-Math.PI / 2), lisse({ map: bois, roughness: .22, envMapIntensity: .8 }), [0, -.1372, 0]);
+      mettre(new T.TorusGeometry(.29, .008, 10, 72).rotateX(Math.PI / 2), or, [0, -.14, 0]);
+      mettre(new T.CylinderGeometry(.06, .09, .3, 24), lisse({ color: 0x4a2414, roughness: .35 }), [0, -.318, 0]);
+      const bx = -.222, bz = .06;
+      mettre(new T.CylinderGeometry(.036, .042, .012, 24), or, [bx, -.131, bz]); mettre(new T.TorusGeometry(.039, .005, 8, 24).rotateX(Math.PI / 2), or, [bx, -.126, bz]);
+      const cire = lisse({ color: 0xf6e4c0, roughness: .45, emissive: 0x7a4a20, emissiveIntensity: .55 });
+      mettre(new T.CylinderGeometry(.016, .017, .13, 18), cire, [bx, -.06, bz]); for (const [a, l] of [[.4, .045], [2.2, .028], [4.1, .06]]) { mettre(new T.CylinderGeometry(.0043, .0033, l, 8), cire, [bx + Math.cos(a) * .016, .004 - l / 2, bz + Math.sin(a) * .016]); boule(.0046, cire, [bx + Math.cos(a) * .016, .004 - l, bz + Math.sin(a) * .016], G, 1, 8, 6); }
+      mettre(new T.CylinderGeometry(.0012, .0012, .016, 5), noir, [bx, .012, bz]);
+      const lueur = toile(128, 128, (x) => { const g = x.createRadialGradient(64, 64, 0, 64, 64, 64); g.addColorStop(0, 'rgba(255,230,170,.9)'); g.addColorStop(.18, 'rgba(255,160,60,.35)'); g.addColorStop(1, 'rgba(255,120,30,0)'); x.fillStyle = g; x.fillRect(0, 0, 128, 128); });
+      const sprite = (t, l, h, y) => { const m = new T.Sprite(new T.SpriteMaterial({ map: t, transparent: true, depthWrite: false, blending: T.AdditiveBlending, toneMapped: false })); m.scale.set(l, h, 1); m.position.set(bx, y, bz); G.add(m); return m; };
+      B.halo = sprite(lueur, .16, .16, .035); B.flamme = sprite(toile(64, 128, (x) => { const g = x.createRadialGradient(32, 84, 2, 32, 74, 50); g.addColorStop(0, '#fffbe8'); g.addColorStop(.4, '#ffc550'); g.addColorStop(1, 'rgba(255,90,20,0)'); x.fillStyle = g; x.beginPath(); x.moveTo(32, 4); x.bezierCurveTo(62, 60, 56, 112, 32, 112); x.bezierCurveTo(8, 112, 2, 60, 32, 4); x.fill(); }), .03, .058, .038);
+      B.bougie = new T.PointLight(0xffb060, .36, 1.4, 2); B.bougie.position.set(bx + .02, .09, bz + .17); G.add(B.bougie);
+      const froid = new T.PointLight(0x5878ff, .45, 1.2, 2); froid.position.set(.36, .22, -.12); G.add(froid);
+      ombre(.5, .34, .11, -.04, .32, .8); ombre(.11, .11, bx, bz, 0, .7);
     }
+    ombre(.4, .38, 0, 0, 0, .85);
+    fondre(G); fondre(B.couv);
     /* le soufflet */
     B.plis = []; for (let i = 0; i < 9; i++) { const p = mettre(new T.TorusGeometry(.052 - (i % 2) * .012, .016, 10, 28).rotateX(Math.PI / 2), i % 2 ? jaune : bleu); B.plis.push(p); }
     /* le bonhomme */
@@ -111,7 +175,6 @@ outgoingLight+=diffuseColor.rgb*(vec3(1.,.85,.7)*tiB*.9+.06);
     const pm = new T.PointsMaterial({ size: .022, vertexColors: true, transparent: true, depthWrite: false, map: toile(32, 32, (x) => { x.fillStyle = '#fff'; x.beginPath(); for (let i = 0; i < 8; i++) { const q = i * Math.PI / 4, d = i % 2 ? 4 : 15; x.lineTo(16 + Math.cos(q) * d, 16 + Math.sin(q) * d); } x.fill(); }) });
     B.pluie = new T.Points(pg, pm); B.pluie.frustumCulled = false; B.pluie.visible = false; G.add(B.pluie); B.grains = Array.from({ length: n }, () => [0, 0, 0, 0, 0, 0]);
     B.lueur = new T.PointLight(0xffb070, 0, .8, 2); B.lueur.position.set(0, .3, .2); G.add(B.lueur);
-    J.ombre = J.ombres(1, G); J.ombre.poser(0, 0, -.136, 0, .25, .9);
     B.h = ressort(-.1, 90, 13); B.couvA = ressort(0, 260, 19); B.paup = ressort(.5, 220, 24); B.tx = ressort(0, 60, 11); B.ty = ressort(0, 60, 11); B.tz = ressort(0, 70, 9); B.ecr = ressort(1, 260, 12); B.rose = ressort(.2, 30, 11); B.corne = ressort(0, 90, 5);
   }
 
@@ -191,14 +254,15 @@ outgoingLight+=diffuseColor.rgb*(vec3(1.,.85,.7)*tiB*.9+.06);
       const vis = vu && mains !== 'bas'; m.g.visible = m.bras.visible = vis; m.g.position.set(X + fr, Y, Z); m.g.rotation.z = mains === 'haut' ? -m.k * .5 : mains === 'coucou' && m.k > 0 ? Math.sin(k * 11) * .45 : 0;
       const a = new T.Vector3(m.k * .035, Math.max(HAUT - .02, y - .072), .02), d = new T.Vector3(X, Y - .018, Z).sub(a); m.bras.position.copy(a).addScaledVector(d, .5); m.bras.scale.y = d.length(); m.bras.quaternion.setFromUnitVectors(new T.Vector3(0, 1, 0), d.normalize());
     }
-    B.lueur.intensity += (((E === 'bond' || E === 'fier' || E === 'attend') ? .18 : 0) - B.lueur.intensity) * Math.min(1, dt * 5);
+    B.lueur.intensity += (((E === 'bond' || E === 'fier' || E === 'attend') ? .06 : 0) - B.lueur.intensity) * Math.min(1, dt * 5);
+    if (B.bougie) { const f = Math.sin(k * 11.3) * .5 + Math.sin(k * 23.7) * .3 + Math.sin(k * 5.1) * .2; B.bougie.intensity = .36 + f * .05; B.flamme.scale.set(.03 * (1 - f * .1), .058 * (1 + f * .16), 1); B.halo.scale.setScalar(.16 * (1 + f * .07)); }
     B.mani.rotation.z = -M.angle * PI2 + (B.appel > 0 ? Math.sin(k * 14) * .22 * B.appel : 0); B.appel = Math.max(0, (B.appel || 0) - dt * 1.4);
     if (B.pluie.visible) { B.tp += dt; const p = B.pluie.geometry.attributes.position; B.grains.forEach((g, i) => { g[4] -= .8 * dt; g[3] *= .97; g[5] *= .97; g[4] *= .98; g[0] += g[3] * dt; g[1] += g[4] * dt; g[2] += g[5] * dt; p.setXYZ(i, g[0], Math.max(-.13, g[1]), g[2]); }); p.needsUpdate = true; B.pluie.material.opacity = borne(3 - B.tp, 0, 1); if (B.tp > 3) B.pluie.visible = false; }
     return R.some(([s]) => s.vif()) || Math.abs(A - B.haut) > .003 || B.pluie.visible || B.frisson > 0 || B.appel > 0;
   }
 
   JX.jeu({
-    nom: 'timide', objet: { dist: .98, el: -17, champ: 37, cible: [0, .14, 0] },
+    nom: 'timide', objet: { dist: .98, el: -17, champ: 36, cible: [0, .115, 0] },
     preparer(J) {
       T = r.THREE; S = JX.son; M = J.monde = TI.monde(J.lire() || {}); construire(J); doigt = null; J.vivre = 3;
       /* il se souvient : le couvercle est déjà un peu ouvert, ou il nous attend */

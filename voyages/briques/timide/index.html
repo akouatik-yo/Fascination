@@ -7,4 +7,4 @@ html,body{margin:0;height:100%;overflow:hidden;background:#0b0c22;touch-action:n
 <body><div id="scene"></div>
 <script src="../refuge/vendor/three.min.js"></script><script src="../jouer/jx-jouer.js"></script><script src="../jouer/jx-son.js"></script>
 <script src="ti-monde.js"></script><script src="ti-jeu.js"></script>
-<script>JX.ouvrir('timide', document.getElementById('scene'), { pose: { pos: [0, .8, 0], cap: 0 } }).then((J) => { window.J = J; });</script>
+<script>JX.ouvrir('timide', document.getElementById('scene'), { pose: { pos: [0, .8, 0], cap: 0 }, vue: JX.vueUsage({ pos: [0, .8, 0], cap: 15 }, JX.jeux.timide.objet) }).then((J) => { window.J = J; });</script>

@@ -24,6 +24,6 @@ await jusque('fier', 2.8, 0); await vue('5-coucou');
 await jusque('recule', 1, 0); await vue('6-recule');
 await p.evaluate(() => { const J = window.J; J.monde.courage = .8; J.monde.etat = 'tete'; for (let i = 0; i < 30; i++) J.def.pas(1 / 30, J); J.monde.toc(true); for (let i = 0; i < 8; i++) J.def.pas(1 / 30, J); }); await vue('7-claque');
 const b = await p.evaluate(() => { const J = window.J; J.garder(); J.rendu.render(J.scene, J.cam); return { memoire: J.lire(), appels: J.rendu.info.render.calls, triangles: J.rendu.info.render.triangles }; });
-await p.evaluate(async () => { JX.fermer(); localStorage.setItem('jx.timide', '{"bonds":6}'); window.J = await JX.ouvrir('timide', document.getElementById('scene'), { pose: { pos: [0, .8, 0], cap: 0 } }); const J = window.J; for (let i = 0; i < 40; i++) J.def.pas(1 / 30, J); }); await vue('8-attend');
+await p.evaluate(async () => { JX.fermer(); localStorage.setItem('jx.timide', '{"bonds":6}'); window.J = await JX.ouvrir('timide', document.getElementById('scene'), { pose: { pos: [0, .8, 0], cap: 0 }, vue: JX.vueUsage({ pos: [0, .8, 0], cap: 15 }, JX.jeux.timide.objet) }); const J = window.J; for (let i = 0; i < 40; i++) J.def.pas(1 / 30, J); }); await vue('8-attend');
 console.log(L + '×' + H, 'au doigt :', JSON.stringify(doigt), JSON.stringify(b), err.slice(0, 4).join('\n') || 'sans erreur');
 await nav.close();

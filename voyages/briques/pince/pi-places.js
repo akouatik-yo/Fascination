@@ -14,4 +14,12 @@
   blaireau: { vue: 'sud', pos: [-3.9, -5.1, 0.82], haut: .42, siege: 'coin de la table du petit monde' },
   meduse:   { vue: 'ouest', pos: [-8.4, -2.9, 1.15], haut: .38, siege: 'appui de la fenêtre ouest' },
   machin:   { vue: 'entree', pos: [0.25, 1.4, 0.93], haut: .38, siege: 'rebord du billard, côté maison' },
+  nouk2:     { vue: 'entree', pos: [-6.5, 0.9, 0.06], haut: .40, siege: 'au bord du tapis-étang' },
+  baleine2:  { vue: 'sud', pos: [-4.4, -5.6, 0.35], haut: .50, siege: 'coussins de la cabane' },
+  kraken2:   { vue: 'bornes', pos: [-2.3, 6.02, 2.05], haut: .46, siege: 'sur la borne de droite' },
+  meduse2:   { vue: 'bornes', pos: [-4.7, 6.02, 2.05], haut: .42, siege: 'sur la borne de gauche' },
+  mouton2:   { vue: 'sud', pos: [-1.8, -5.5, 0.35], haut: .46, siege: 'coussins de la cabane' },
+  escargot2: { vue: 'ouest', pos: [-8.4, 3.4, 1.15], haut: .40, siege: 'appui de la fenêtre ouest' },
+  dinde2:    { vue: 'entree', pos: [2.9, 2.6, 0.93], haut: .46, siege: 'rebord du billard, au fond' },
+  chouette2: { vue: 'ouest', pos: [-8.4, -3.4, 1.15], haut: .44, siege: 'appui de la fenêtre ouest' },
 };

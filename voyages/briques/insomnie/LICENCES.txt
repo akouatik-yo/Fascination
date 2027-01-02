@@ -1,0 +1,3 @@
+Insomnie : code et peintures écrits pour ce projet.
+Bibliothèque employée : three.js (licence MIT), voir ../refuge/vendor/LICENCE-three-MIT.txt.
+Physique : moteur à plat écrit ici (in-physique.js) ; aucune autre bibliothèque. Sons : synthèse (../jouer/jx-son.js).

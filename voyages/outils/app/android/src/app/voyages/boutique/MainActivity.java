@@ -70,7 +70,7 @@ public class MainActivity extends Activity {
 
     /* un fichier de mise à jour ouvert ou partagé avec Voyages, ou choisi depuis la page */
     private void recevoir(Intent i) {
-        if (i == null) return;
+        if (i == null || (i.getFlags() & Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) != 0) return;   // rouvert depuis les applications récentes : déjà traité
         Uri u = Intent.ACTION_VIEW.equals(i.getAction()) ? i.getData() : Intent.ACTION_SEND.equals(i.getAction()) ? (Uri) i.getParcelableExtra(Intent.EXTRA_STREAM) : null;
         if (u == null) return;
         setIntent(new Intent(this, MainActivity.class));   // une seule fois

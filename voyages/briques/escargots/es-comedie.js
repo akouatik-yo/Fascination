@@ -67,6 +67,7 @@
       const dort = M.dort && !e, B = { leve: o.lever_ ? o.lever_.h : 0, tend: 0, etire: .25, cou: c.tete, gonfle: 0, rentre: 0, allure: M.bouge ? 1 : 0, sourire: c.levre, moue: c.moue, mache: 0 };
       if (dort) Object.assign(B, { rentre: M.profond ? 1 : .0, leve: 0, etire: -.25, allure: 0, moue: 0, sourire: .3 });
       if (M.mange && !e) Object.assign(B, { leve: 0, etire: -.05, allure: 0, mache: 1, sourire: .5, tend: .3 });
+      if (M.course === 'arrive' && !e) Object.assign(B, { allure: 0, sourire: 1, leve: B.leve + .12, gonfle: .5 });
       if (M.cause && !e) Object.assign(B, { leve: Math.sin(t * .31 + graine * 2) > .1 ? .6 * c.leve + .2 : .0, allure: 0, mache: Math.sin(t * .9) > 0 ? .8 : 0, sourire: .6 });
       if (M.course === 'sprint' && !e) Object.assign(B, { leve: 0, tend: 1, etire: .9, allure: 2, moue: .3 });
       if (e) { for (const k of Object.keys(B)) if (e[k] != null) B[k] = e[k]; kV = e.vif || 1; }
@@ -81,7 +82,8 @@
       const cou = e && e.cou != null ? e.cou : vers != null ? E.cou + vers * .5 : B.cou + (dort || e ? 0 : o.teteBut || 0) + .10 * onde(t * .5, 1);
       const souffle = Math.sin(t * 1.5), trem = e && e.tremble ? e.tremble * .05 * Math.sin(t * 47) : 0;
       const avantL = R.leve.x; E.leve = Math.max(0, tirer(R.leve, B.leve * (1 + .10 * onde(t * .62, 2)), dt, kV * (B.leve < R.leve.x ? 1.25 : 1)) + trem * Math.min(1, B.leve * 4)); if (R.leve.x < 0) { if (R.leve.v < -.05) { const f = Math.min(1, -R.leve.v * 1.6); R.gonfle.v += f * 2.2; R.etire.v -= f * .9; R.tangage.v += f * .25; } R.leve.x = 0; R.leve.v = Math.max(0, R.leve.v); }
-      if (avantL > .10 && R.leve.x <= .10) son('ventouse', 1); E.cou = tirer(R.cou, cou + (e && e.balance ? .32 * Math.sin(t * 2.2) : 0), dt, kV) + trem * .6;
+      if (avantL > .10 && R.leve.x <= .10) son('ventouse', 1); const suit = !e && !dort && regards[0] && regards[0].pt === 'voisin' ? .42 * borne(R.rx0.x, -1.7, 1.7) : 0; /* il tourne le cou vers celui qui le suit */
+      E.cou = tirer(R.cou, cou + suit + (e && e.balance ? .32 * Math.sin(t * 2.2) : 0), dt, kV) + trem * .6;
       E.etire = tirer(R.etire, B.etire + .30 * Math.sin(E.phase * .62) * Math.min(1, R.allure.x), dt, kV); E.elan = 2.4 * Math.sin(E.phase * .62 - 1.3) * Math.min(1, R.allure.x); E.gonfle = tirer(R.gonfle, B.gonfle + .10 * souffle, dt, kV);
       E.rentre = borne(tirer(R.rentre, B.rentre, dt, kV * (B.rentre < R.rentre.x ? .55 : 1)), 0, 1); E.queue = tirer(R.queue, -.15 - E.cou * .35 + .12 * onde(t * .3, 5), dt);
       /* la coquille suit avec un temps de retard : elle roule et tangue */

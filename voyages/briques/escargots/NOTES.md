@@ -11,12 +11,14 @@ ni séquence ni image d'animal ; seules les matières sont calculées d'avance.
   Tête au sol par défaut ; se redresser est un événement (`co.lever(quoi)`, part du temps dans `debout`).
 - `es-jeu.js` : le jeu `JX` ; `es-loin.js` : silhouettes légères pour la pièce.
 
-**Gestes** : glisser de côté, longer la moulure ; de bas en haut, s'approcher (course, profil, face) ; toucher, parier puis taquiner ; doigt posé ou
-goutte du coin, une goutte d'eau ; pastille, aller voir (encore : changer de vue).
+**Plan large** (ouverture) : les cinq ensemble ; `ranger` garde l'ordre exact et réduit tous les écarts du même facteur, plus un peu d'air entre deux voisins ;
+la vraie distance se lit en touchant un coureur. Chaque trace suit son escargot (`uDec`). De loin : formes et robes légères ; la robe entière ne vient qu'au gros plan.
+**Gestes** : toucher un coureur de loin, aller le voir ; pincer, glisser de bas en haut ou bouton rond, s'approcher ou revenir à la course ;
+glisser de côté, longer la moulure (de loin, tourner un peu autour) ; de près, toucher : parier puis taquiner ; doigt posé ou goutte du coin : une goutte d'eau.
 **Dans la pièce** : `ES.surChemin(THREE, (s, i) => ({ pos, dir }), echelle)` puis `.maj()` de temps en temps ;
 `ES.ouvrir(hote, { pose, vue, decor })` ouvre la vue de près (elle peint tout l'écran : bois, mur et fond compris).
 **Images** : `python3 blender/atelier.py images` et `python3 blender/decor.py images <sources CC0>` ; hors du dépôt. `ES.dossier` (défaut `images/`) ou
-`ES.images` (nom → adresse) disent où les prendre. Une robe ne se charge que si son escargot est à moins de 62 cm.
+`ES.images` (nom → adresse) disent où les prendre.
 **Paliers** (`ES.PALIERS`, gardés dans les traces) : haute, moyenne (départ), légère ; on descend si l'image traîne. `palierFixe:true` les bloque.
 **Ailleurs (jardin)** : formes, chair, acteur et comédie ne connaissent pas la moulure. Il faut un sol (`K.bois` sert de modèle : `uOc`, `uPied`, ombre),
 un chemin, et y coller `D.bave(T, C).glsl`, dont les couloirs sont droits le long de X ; une feuille demandera un autre calcul de `coul`.

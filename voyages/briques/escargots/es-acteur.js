@@ -8,19 +8,19 @@
   ES.acteur = (T, L, C, def, qualite = 1) => {
     const e = F.ESPECES[def.espece], ech = e.long / 98, k = Math.sqrt(ech), G = new T.Group(), V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z), q = (n) => Math.max(8, Math.round(n * qualite));
     const geo = (g) => F.geometrie(T, g), loin = .3, maille = (g, m) => { const o = new T.Mesh(geo(g), m); o.frustumCulled = false; G.add(o); return o; };
-    const deux = (f) => [geo(f(q)), qualite > loin ? geo(f((n) => Math.max(8, Math.round(n * loin)))) : null];
+    const deux = (f) => { const c = [null, null], g = [() => geo(f(q)), () => geo(f((n) => Math.max(8, Math.round(n * loin))))]; return { c, de: (n) => c[n] || (c[n] = g[n]()) }; };
     const uA = Array.from({ length: NB }, () => new T.Vector4()), uB = Array.from({ length: NB }, () => new T.Vector4());
     const mCorps = K.chair(T, L, C, def.peau, 'CORPS', { uA: { value: uA }, uB: { value: uB }, uRelief: { value: .55 * ech } });
-    const Gc = deux((q) => F.corps(e, q(250), q(128))), corps = new T.Mesh(Gc[0], mCorps); corps.frustumCulled = false; G.add(corps);
-    const Gq = deux((q) => F.coquille(e, q(430), q(56))), D = F.coquilleDef(e), mCoq = K.coquille(T, L, C, C.robes[def.espece], def.levre, def.vernis), coq = new T.Group(); G.add(coq); const mc = new T.Mesh(Gq[0], mCoq); mc.frustumCulled = false; coq.add(mc);
-    const mMant = K.chair(T, L, C, def.peau, 'MANTEAU'); const mant = new T.Mesh(geo(F.manteau(e, q(96), 18)), mMant); mant.frustumCulled = false; coq.add(mant);
+    const Gc = deux((q) => F.corps(e, q(250), q(128))), corps = new T.Mesh(Gc.de(1), mCorps); corps.frustumCulled = false; G.add(corps);
+    const Gq = deux((q) => F.coquille(e, q(430), q(56))), D = F.coquilleDef(e), mCoq = K.coquille(T, L, C, C.robes[def.espece], def.levre, def.vernis), coq = new T.Group(); G.add(coq); const mc = new T.Mesh(Gq.de(1), mCoq); mc.frustumCulled = false; coq.add(mc);
+    const mMant = K.chair(T, L, C, def.peau, 'MANTEAU'); const mant = new T.Mesh(geo(F.manteau(e, 44, 10)), mMant); mant.frustumCulled = false; coq.add(mant);
     const por = ES.decor ? new T.Mesh(geo(F.epiphragme(e)), ES.decor.solide(T, L, C, { c: '#d9d0bd', ro: .5, grain: 1.6, nacre: .25 })) : null; if (por) { por.frustumCulled = false; por.visible = false; coq.add(por); }
     /* le dossard de toile, et le bouton du pari */
     const gd = F.dossard(e), dos = new T.Group(), Dd = ES.decor; coq.add(dos); if (Dd) { const a = new T.Mesh(geo(gd), Dd.toile(T, L, def.toile)); a.frustumCulled = false; const c = Dd.couture(T, L, C, gd.points, def.fil, .10 * k); c.frustumCulled = false; dos.add(a, c); }
     /* son bouton à lui (son numéro), et celui qu'on lui confie en pariant */
     const coudre = (c, gr, u, v) => { if (!Dd) return null; const b = Dd.bouton(T, L, C, { c, nacre: .35 }, 12), c0 = V(...gd.pt(u, v, .55 * k)), x = V(...gd.pt(u + .05, v, .55 * k)).sub(c0).normalize(), y = V(...gd.pt(u, v + .05, .55 * k)).sub(c0), n = V().crossVectors(x, y).normalize(); if (n.dot(V(c0.x, c0.y, 0)) < 0) n.negate(); b.matrixAutoUpdate = false; b.matrix.makeBasis(x, n, V().crossVectors(x, n)).scale(V(1, 1, 1).multiplyScalar(gr * k)).setPosition(c0); dos.add(b); b.traverse((m) => { m.frustumCulled = false; }); return b; };
     const medaille = coudre(def.bouton || '#2f4a78', .22, .44, .54), pari = coudre('#c2412a', .15, .80, .22); if (pari) pari.visible = false;
-    const Gt = deux((q) => F.tige(q(44), q(22))), Gp = deux((q) => F.paupiere(q(34), q(34))), Gg = deux((q) => F.globe(q(28))), gt = Gt[0], gp = Gp[0], gg = Gg[0]; let niv = 0;
+    const Gt = deux((q) => F.tige(q(44), q(22))), Gp = deux((q) => F.paupiere(q(34), q(34))), Gg = deux((q) => F.globe(q(28))), gt = Gt.de(1), gp = Gp.de(1), gg = Gg.de(1); let niv = 1;
     const mk = (i, petit) => {
       const u = { uQ: { value: [V(), V(), V(), V()] }, uNb: { value: V(0, 0, 1) }, uTi: { value: new T.Vector4() } }, m = new T.Mesh(gt, K.chair(T, L, C, def.peau, 'TIGE', u)); m.frustumCulled = false; G.add(m);
       const t = { u, m, petit, i };
@@ -49,7 +49,7 @@
         const R = new T.Matrix4().makeRotationY(-(.50 + E.cou * .05 - (def.pose ? def.pose[1] : 0))).multiply(Mq.makeRotationX(-(.74 + E.roulis + (def.pose ? def.pose[2] : 0)))).multiply(Mq.clone().makeRotationZ(.20 + E.tangage + (def.pose ? def.pose[0] : 0) - r0 * .12));
         if (r0 > .01) { /* pour dormir, l'ouverture se plaque au sol */ if (!o.nap) { const c = V(), pts = []; for (let n = 0; n < 24; n++) { const p = V(...F.surCoquille(e, D, 0, n / 24 * 2 * Math.PI)); pts.push(p); c.addScaledVector(p, 1 / 24); } o.nap = V(); for (let n = 0; n < 24; n++) o.nap.add(V().crossVectors(pts[n].clone().sub(c), pts[(n + 1) % 24].clone().sub(c))); o.nap.normalize(); if (o.nap.y > 0) o.nap.negate(); } const q = new T.Quaternion().setFromUnitVectors(o.nap.clone().transformDirection(R), V(0, -1, 0)); R.premultiply(Mq.clone().makeRotationFromQuaternion(new T.Quaternion().slerp(q, doux(.25, 1, r0) * .96))); }
         const ou = V(D.Rc, 0, -D.Zc).applyMatrix4(R), but = V(7 * ech + E.etire * 1.2 + (E.elan || 0) * ech, mix(13.2 * e.cou, D.a * .62, r0), .5 * k);
-        if (r0 > .01) { /* elle se pose : son point le plus bas touche le sol */ if (!o.bas) { o.bas = []; const g = Gq[1] || Gq[0], P = g.attributes.position; for (let n = 0; n < P.count; n += 5) o.bas.push(V().fromBufferAttribute(P, n)); } let m = 99; const q = V(); for (const p of o.bas) m = Math.min(m, q.copy(p).applyMatrix4(R).y); let li = 0; for (let n = 0; n < 12; n++) li += V(...F.surCoquille(e, D, 0, n / 12 * 2 * Math.PI)).applyMatrix4(R).y / 12; but.y = mix(but.y, mix(-m - .25, .5 * k - li, .85) + ou.y, doux(.2, 1, r0)); }
+        if (r0 > .01) { /* elle se pose : son point le plus bas touche le sol */ if (!o.bas) { o.bas = []; const g = Gq.de(1), P = g.attributes.position; for (let n = 0; n < P.count; n += 5) o.bas.push(V().fromBufferAttribute(P, n)); } let m = 99; const q = V(); for (const p of o.bas) m = Math.min(m, q.copy(p).applyMatrix4(R).y); let li = 0; for (let n = 0; n < 12; n++) li += V(...F.surCoquille(e, D, 0, n / 12 * 2 * Math.PI)).applyMatrix4(R).y / 12; but.y = mix(but.y, mix(-m - .25, .5 * k - li, .85) + ou.y, doux(.2, 1, r0)); }
         if (por) por.visible = r0 > .9;
         coq.matrixAutoUpdate = false; coq.matrix.copy(R).setPosition(but.sub(ou)); coq.matrixWorldNeedsUpdate = true; { const m = coq.matrix.elements; for (const u of [mMant, mCoq]) u.uniforms.uYl.value.set(m[1], m[5], m[9], m[13] + r0 * 40); }
         mMant.uniforms.uVie.value.set(0, .02 + .10 * E.souffle, .02, .30); mant.visible = r0 < .9;
@@ -71,7 +71,7 @@
           const B3 = base3(t.petit ? reg(c.rx + c.az, c.ry + c.el, 1) : reg(c.rx - borne(c.rx * .45, -.36, .36), c.ry - borne(c.ry * .45, -.25, .25), 1), t.oe.uOeil.value), pd = td.clone().negate(); t.p.material.uniforms.uPied.value.set(pd.dot(B3[0]), pd.dot(B3[1]), pd.dot(B3[2]));
           const fe = t.petit ? 0 : mix(0, 1, doux(.12, .4, c.l)) * (1 - doux(.05, .35, r0)); t.oe.uOc0.value.copy(centre); t.oe.uLid.value.set(t.petit ? -.02 : mix(-.24, c.haut, fe), t.petit ? .03 : mix(.12, c.bas, fe), Re, c.serre);
           if (t.g) { base3(reg(c.rx, c.ry, 1), t.gl.uGl.value); t.gl.uRg.value = Re * 1.0; t.g.material.uniforms.uPup.value = c.pup; t.centre = centre; t.g.visible = r0 < .9; }
-          t.m.visible = t.p.visible = r0 < .93;
+          t.m.visible = r0 < .93; t.p.visible = t.m.visible && !(t.petit && niv);
         });
         corps.visible = r0 < .985;
         for (const m of o.mats) m.uniforms.uTemps.value = E.phase; mCorps.uniforms.uOnde.value = E.onde; mCorps.uniforms.uBouche.value.set(E.sourire, E.moue, E.mache, e.cou * mix(ech, 1, .4));
@@ -87,12 +87,15 @@
       },
       /* l'empreinte du pied : (x, z, demi-largeur) le long de la sole, dans le monde */
       pied(n = 6) { const b = []; for (let i = 0; i < n; i++) { const u = .03 + .94 * i / (n - 1), q = lire(u), v = q.c.clone().applyMatrix4(G.matrixWorld), s = G.matrixWorld.getMaxScaleOnAxis(); b.push([v.x, v.z, F.section(e, u, .07)[2] * q.gz * s * doux(.9, .6, etat.rentre), v.y]); } return b; },
+      /* pour l'ombre, seulement ce qui se voit en ombre */
+      ombrer(on) { const l = [mant, ...tiges.map((t) => t.g), ...tiges.filter((t) => t.petit).map((t) => t.p)].filter(Boolean); if (on) { o.vus = l.map((m) => m.visible); l.forEach((m) => { m.visible = false; }); } else l.forEach((m, i) => { m.visible = o.vus[i]; }); dos.visible = !on; },
       /* de loin : le même, en dix fois plus léger, et sans ses coutures */
-      niveau(n) { if (n == null || n === niv || !Gc[1]) return niv; niv = n; corps.geometry = Gc[n]; mc.geometry = Gq[n]; for (const t of tiges) { t.m.geometry = Gt[n]; t.p.geometry = Gp[n]; if (t.g) t.g.geometry = Gg[n]; } if (dos.children[1]) dos.children[1].visible = !n; return n; },
-      oter() { for (const a of [Gc, Gq, Gt, Gp, Gg]) for (const g of a) if (g) g.dispose(); G.traverse((m) => { if (m.geometry) m.geometry.dispose(); if (m.material) m.material.dispose(); }); }
+      niveau(n) { if (n == null || n === niv) return niv; niv = n; corps.geometry = Gc.de(n); mc.geometry = Gq.de(n); for (const t of tiges) { t.m.geometry = Gt.de(n); t.p.geometry = Gp.de(n); if (t.g) t.g.geometry = Gg.de(n); } if (dos.children[1]) dos.children[1].visible = !n; return n; },
+      oter() { for (const a of [Gc, Gq, Gt, Gp, Gg]) for (const g of a.c) if (g) g.dispose(); G.traverse((m) => { if (m.geometry) m.geometry.dispose(); if (m.material) m.material.dispose(); }); }
     };
     void M4; void boules; void N;
     /* le regard a besoin de l'orientation du groupe */
+    if (dos.children[1]) dos.children[1].visible = false;
     for (const t of tiges) if (t.g) t.g.onBeforeRender = () => { t.g.material.uniforms.uMR.value.setFromMatrix4(G.matrixWorld); const s = 1 / G.matrixWorld.getMaxScaleOnAxis(); t.g.material.uniforms.uMR.value.multiplyScalar(s); t.g.material.uniformsNeedUpdate = true; };
     o.poser(0); return o;
   };

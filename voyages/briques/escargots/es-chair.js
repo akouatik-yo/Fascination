@@ -20,7 +20,7 @@ float ciel(vec3 p,vec3 n,int s0,int s1){float o=1.;for(int i=0;i<10;i++){if(i>=u
 /* ombre douce d'une boule sur une lampe */
 float omSph(vec3 p,vec3 l,float dl,vec4 s,float ray){vec3 d=s.xyz-p;float t=dot(d,l);if(t<=0.||t>dl)return 1.;float q=sqrt(max(0.,dot(d,d)-t*t));return mix(1.,smoothstep(s.w-ray*t/dl,s.w+ray*t/dl*1.2,q),smoothstep(.72,1.,length(d)/s.w));}
 float hash(vec2 p){vec3 q=fract(vec3(p.xyx)*.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}
-float ombre0(vec3 p,vec3 n,vec3 l){vec4 q=uOmbreM*vec4(p+n*.7,1.);vec3 s=q.xyz/q.w*.5+.5;if(s.x<0.||s.x>1.||s.y<0.||s.y>1.)return 1.;
+float ombre0(vec3 p,vec3 n,vec3 l){vec4 q=uOmbreM*vec4(p+n*.7,1.);vec3 s=q.xyz/q.w*.5+.5;if(s.x<0.||s.x>1.||s.y<0.||s.y>1.||s.z>.998)return 1.;
 float a=hash(gl_FragCoord.xy)*6.2832,o=0.;mat2 m=mat2(cos(a),sin(a),-sin(a),cos(a));for(int i=0;i<10;i++){float f=(float(i)+.5)/10.;vec2 d=m*vec2(cos(float(i)*2.4),sin(float(i)*2.4))*sqrt(f)*uOmbreK;o+=step(s.z-.0012,texture2D(tOmbre,s.xy+d).r);}return o/10.;}
 float ggx(float nh,float a){float a2=a*a,d=nh*nh*(a2-1.)+1.;return a2/(PI*d*d);}
 float fres(float c,float f0){return f0+(1.-f0)*pow(1.-c,5.);}
@@ -82,13 +82,13 @@ vec4 W=modelMatrix*vec4(p,1.);vP=W.xyz;mat3 M=mat3(modelMatrix);vN=normalize(M*n
 
   const LUMIERE = `
 /* la chair : diffusion par couche (le rouge va plus loin que le bleu), lumière qui traverse, film d'eau */
-uniform float uMiens;
+uniform float uMiens,uCorps;
 vec3 eclairerChair(vec3 P,vec3 N,vec3 Nd,vec3 Ns,vec3 alb,vec3 sous,float fin,float cav,float ao,float mouille){
 vec3 V=normalize(uCam-P);vec3 nr=normalize(mix(Nd,N,.62)),ng=normalize(mix(Nd,N,.34)),nb=normalize(mix(Nd,N,.14));
-vec3 dif=vec3(0.),tra=vec3(0.),spe=vec3(0.);float oc=ciel(P,N,int(uMiens)+1,int(uMiens)+4)*ao;vec3 tr=exp(-fin*vec3(.34,.60,.86));
+vec3 dif=vec3(0.),tra=vec3(0.),spe=vec3(0.);float oc=ciel(P,N,int(uMiens)+1,int(uMiens+uCorps))*ao;vec3 tr=exp(-fin*vec3(.34,.60,.86));
 float ro=mix(.52,.13,mouille),ro2=mix(.7,.42,mouille);
 for(int i=0;i<3;i++){vec3 d=uLP[i]-P;float dl=length(d);vec3 L=d/dl;vec3 E=uLC[i]*(1e4/(dl*dl));
-float om=i==0?ombre0(P,N,L):1.;for(int k=0;k<10;k++){if(k>=uNOc)break;if((i==0&&uOc[k].w>9.)||(k>int(uMiens)&&k<=int(uMiens)+4))continue;om*=mix(1.,omSph(P,L,dl,uOc[k],uLR[i]),.9);}
+float om=i==0?ombre0(P,N,L):1.;for(int k=0;k<10;k++){if(k>=uNOc)break;if((i==0&&uOc[k].w>9.)||(k>int(uMiens)&&k<=int(uMiens+uCorps)))continue;om*=mix(1.,omSph(P,L,dl,uOc[k],uLR[i]),.9);}
 vec3 nl=vec3(dot(nr,L),dot(ng,L),dot(nb,L));vec3 w=vec3(.34,.22,.14);vec3 f=sat3((nl+w)/(1.+w));f*=f*.35+.65;
 float oa=mix(om,1.,.0);vec3 doux=vec3(pow(oa,.6),pow(oa,.85),oa);dif+=E*f*doux*mix(vec3(ao),vec3(1.),.45);
 float dos=sat(.35-.65*dot(N,L));float vu=pow(sat(dot(V,-normalize(L+N*.3))),3.);tra+=E*tr*(dos*.55+vu*1.1)*mix(om,1.,.35);
@@ -204,9 +204,9 @@ vec3 c=alb*(dif/PI+sh(N)/PI*1.2)*ombreP+spe*(.35+.65*ombreP)*step(-.06,min(dh,db
 
   const BOIS_V = `varying vec3 vP,vN;varying vec2 vU;attribute vec3 aTan;void main(){vec4 W=modelMatrix*vec4(position,1.);vP=W.xyz;vN=normal;vU=uv;gl_Position=projectionMatrix*viewMatrix*W;}`;
   const BOIS_F = `
-varying vec3 vP,vN;varying vec2 vU;uniform sampler2D tB,tBN,tP;uniform float uGlisse;uniform vec3 uTeinte;uniform vec4 uPied[12];uniform int uNPied;
+varying vec3 vP,vN;varying vec2 vU;uniform sampler2D tB,tBN,tP;uniform float uGlisse;uniform vec3 uTeinte;uniform vec4 uPied[15];uniform int uNPied,uPas;
 /* distance au pied de l'escargot (négative dessous) */
-float pied(vec2 p){float d=99.;for(int i=0;i<11;i++){if(i+1>=uNPied)break;if(i==5)continue;vec4 a=uPied[i],b=uPied[i+1];vec2 e=b.xy-a.xy,w=p-a.xy;float t=clamp(dot(w,e)/dot(e,e),0.,1.);d=min(d,length(w-e*t)-mix(a.z,b.z,t)+mix(a.w,b.w,t)*2.);}return d;}
+float pied(vec2 p){float d=99.;for(int i=0;i<14;i++){if(i+1>=uNPied)break;if((i+1)%uPas==0)continue;vec4 a=uPied[i],b=uPied[i+1];vec2 e=b.xy-a.xy,w=p-a.xy;float t=clamp(dot(w,e)/dot(e,e),0.,1.);d=min(d,length(w-e*t)-mix(a.z,b.z,t)+mix(a.w,b.w,t)*2.);}return d;}
 BAVE
 void main(){vec3 V=normalize(uCam-vP),N=normalize(vN);vec2 q=vec2((vP.x+uGlisse)/180.,vU.y/90.);vec3 a=texture2D(tB,q).rgb;a*=a;vec3 n=texture2D(tBN,q).rgb;vec3 T=vec3(1.,0.,0.),B=cross(N,T);vec2 m=n.xy*2.-1.;
 vec3 sm=texture2D(tP,q*vec2(1.3,1.1)+.3).rgb;vec3 Nd=normalize(N+T*m.x*.5+B*m.y*.5),Nl=normalize(N+(T*m.x+B*m.y)*.16+vec3(sm.g-.5,0.,sm.b-.5)*.014);
@@ -221,7 +221,7 @@ for(int i=0;i<3;i++){vec3 d=uLP[i]-vP;float dl=length(d);vec3 L=d/dl;vec3 E=uLC[
 for(int k=0;k<10;k++){if(k>=uNOc)break;if(i==0&&uOc[k].w>9.)continue;om*=mix(1.,omSph(vP,L,dl,uOc[k],uLR[i]*1.3)*smoothstep(.9,1.02,length(uOc[k].xyz-vP)/uOc[k].w),.92);}
 dif+=E*sat(dot(Nd,L))*om;spe+=E*om*(speculaire(Nl,V,L,ro,.042,uLR[i]/dl)+bv.z*speculaire(Nb,V,L,bv.y*.6,.05,uLR[i]/dl));
 float cj=smoothstep(.1,.8,-dot(normalize(V.xz),normalize(L.xz)));contre+=E*om*cj*(speculaire(Nl,V,L,.42,.06,uLR[i]/dl));}
-float pd=pied(vP.xz);float ctc=smoothstep(-1.5,5.,pd);dif*=mix(.25,1.,smoothstep(-.5,7.,pd));spe*=mix(.02,1.,ctc);oc*=mix(.3,1.,smoothstep(-.5,9.,pd));
+float pd=pied(vP.xz)+max(0.,-vP.y)*1.5;float ctc=smoothstep(-1.5,5.,pd);dif*=mix(.25,1.,smoothstep(-.5,7.,pd));spe*=mix(.02,1.,ctc);oc*=mix(.3,1.,smoothstep(-.5,9.,pd));
 vec3 R=reflect(-V,Nl);float nv=sat(dot(Nl,V));float f=fres(nv,.042)*mix(.1,1.,ctc);
 float rc=1.;for(int k=0;k<10;k++){if(k>=uNOc)break;rc*=mix(1.,omSph(vP+N*.5,R,1e4,uOc[k],0.)*.0+smoothstep(uOc[k].w*.8,uOc[k].w*1.25,length(cross(uOc[k].xyz-vP,R))+step(dot(uOc[k].xyz-vP,R),0.)*99.),.85);}
 spe+=env(R,1.+ro*5.)*f*rc*mix(.9,1.5,bv.x);
@@ -255,10 +255,10 @@ vec3 c=a*(dif/PI+sh(Nd)*oc/PI)+spe;gl_FragColor=vec4(c,1.);}`;
   /* chaque matière a son double pour l'ombre : mêmes déformations, aucun calcul de couleur */
   const mat = (T, v, f, u, L, def = {}) => { const m = new T.ShaderMaterial({ vertexShader: 'precision highp float;\n#define PI 3.14159265\n' + v, fragmentShader: COMMUN + f, uniforms: Object.assign(u, L), defines: def, side: T.DoubleSide }); m.userData.ombre = new T.ShaderMaterial({ vertexShader: m.vertexShader, fragmentShader: 'void main(){gl_FragColor=vec4(1.);}', uniforms: m.uniforms, defines: def, side: T.DoubleSide, colorWrite: false }); m.addEventListener('dispose', () => m.userData.ombre.dispose()); return m; };
   K.matiere = mat;
-  K.chair = (T, L, C, peau, sorte, plus = {}) => mat(T, CHAIR_V, CHAIR_F, Object.assign({ tN: { value: C.peauN }, tP: { value: C.peauP }, uTemps: { value: 0 }, uOnde: { value: 1 }, uRelief: { value: .55 }, uForce: { value: peau.force || 1 }, uMouille: { value: peau.mouille || .85 }, uTransp: { value: peau.transp == null ? .7 : peau.transp }, uVie: { value: new T.Vector4(0, .03, .55, .2) }, uMiens: { value: 0 }, uYl: { value: new T.Vector4(0, 1, 0, 0) }, uBouche: { value: new T.Vector4(.25, 0, 0, 1) }, uTi: { value: new T.Vector4() } }, Object.fromEntries(['uPave', 'uSillon', 'uDos', 'uSous', 'uBout', 'uFrange'].map((k) => [k, { value: couleur(T, peau[k]) }])), plus), L, { [sorte]: 1 });
+  K.chair = (T, L, C, peau, sorte, plus = {}) => mat(T, CHAIR_V, CHAIR_F, Object.assign({ tN: { value: C.peauN }, tP: { value: C.peauP }, uTemps: { value: 0 }, uOnde: { value: 1 }, uRelief: { value: .55 }, uForce: { value: peau.force || 1 }, uMouille: { value: peau.mouille || .85 }, uTransp: { value: peau.transp == null ? .7 : peau.transp }, uVie: { value: new T.Vector4(0, .03, .55, .2) }, uMiens: { value: 0 }, uCorps: { value: 4 }, uYl: { value: new T.Vector4(0, 1, 0, 0) }, uBouche: { value: new T.Vector4(.25, 0, 0, 1) }, uTi: { value: new T.Vector4() } }, Object.fromEntries(['uPave', 'uSillon', 'uDos', 'uSous', 'uBout', 'uFrange'].map((k) => [k, { value: couleur(T, peau[k]) }])), plus), L, { [sorte]: 1 });
   K.coquille = (T, L, C, robe, levre, vernis) => mat(T, COQ_V, COQ_F, { tA: { value: robe }, tCN: { value: C.coqN }, uLevre: { value: couleur(T, levre) }, uVernis: { value: vernis }, uMoi: { value: new T.Vector4(0, 0, 0, -1) }, uYl: { value: new T.Vector4(0, 1, 0, 0) } }, L);
   K.oeil = (T, L, C, o, plus) => mat(T, OEIL_V, OEIL_F, Object.assign({ tP: { value: C.peauP }, tN: { value: C.peauN }, uPup: { value: .5 }, uNoir: { value: o.noir || 0 }, uIris: { value: couleur(T, o.iris) }, uIris2: { value: couleur(T, o.iris2) }, uBlanc: { value: couleur(T, o.blanc) }, uMR: { value: new T.Matrix3() } }, plus), L);
-  K.bois = (T, L, C, bave) => mat(T, BOIS_V, BOIS_F.replace('BAVE', bave ? bave.glsl : ''), Object.assign({ tB: { value: C.bois }, tBN: { value: C.boisN }, tP: { value: C.peauP }, uGlisse: { value: 0 }, uTeinte: { value: new T.Vector3(.62, .78, .86) }, uPied: { value: Array.from({ length: 12 }, () => new T.Vector4()) }, uNPied: { value: 0 } }, bave ? bave.uniforms : {}), L, bave ? { TRACE: 1 } : {});
+  K.bois = (T, L, C, bave) => mat(T, BOIS_V, BOIS_F.replace('BAVE', bave ? bave.glsl : ''), Object.assign({ tB: { value: C.bois }, tBN: { value: C.boisN }, tP: { value: C.peauP }, uGlisse: { value: 0 }, uTeinte: { value: new T.Vector3(.62, .78, .86) }, uPied: { value: Array.from({ length: 15 }, () => new T.Vector4()) }, uNPied: { value: 0 }, uPas: { value: 6 } }, bave ? bave.uniforms : {}), L, bave ? { TRACE: 1 } : {});
 
   /* ——— l'objectif : rendu en lumière réelle, flou de profondeur, halo, développement ——— */
   K.objectif = (T, rendu, L) => {

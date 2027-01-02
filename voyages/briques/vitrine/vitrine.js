@@ -238,7 +238,7 @@
   }
   /* un volume : le GLB de la brique, ou l'objet d'essai */
   async function volume(T, f, env) {
-    const pivot = new T.Group(); let objet, clips = [];
+    const pivot = new T.Group(); let objet, clips = [], mesure = null, habille = false;
     if (f.fichier === 'essai') {
       objet = new T.Group(); const laiton = new T.MeshStandardMaterial({ color: 0xd8ac58, roughness: .28, metalness: 1, envMap: env }), email = new T.MeshStandardMaterial({ color: 0x1d5a66, roughness: .2, metalness: .3, envMap: env });
       const n = new T.Mesh(new T.TorusKnotGeometry(.5, .16, 160, 24), email); n.name = 'noeud'; objet.add(n);
@@ -248,13 +248,16 @@
       if (!VT.GLTFLoader && !T.GLTFLoader) await ajouter('vt-gltf.js'); if (!VT.habiller) await ajouter('vt-matieres.js');
       const Charge = VT.GLTFLoader || T.GLTFLoader; if (!Charge) throw new Error('pas de lecteur GLB dans la page');
       const g = await new Promise(async (ok, non) => { try { new Charge().parse(await lire(f.fichier, 'arraybuffer'), '', ok, non); } catch (e) { non(e); } });
-      objet = g.scene; clips = g.animations; if (VT.habiller) VT.habiller(objet, env);
+      objet = g.scene; clips = g.animations; const u = objet.userData || {}; if (u.centre && u.rayon > 0) mesure = u; if (VT.habiller) { VT.habiller(objet, env); habille = true; }
     }
-    const b = new T.Box3().setFromObject(objet), t = b.getSize(new T.Vector3()), c = b.getCenter(new T.Vector3()), k = 2 / Math.max(t.x, t.y, t.z);
+    /* le centre et l'échelle de toute l'animation (écrits dans le GLB), à défaut la boîte au repos ; le socle, lui, touche le bas au repos */
+    objet.updateMatrixWorld(true); const b = new T.Box3(); objet.traverse((m) => { if (m.isMesh && (m.material || {}).name !== 'halo') b.expandByObject(m, true); }); if (b.isEmpty()) b.setFromObject(objet);
+    const t = b.getSize(new T.Vector3()), c = mesure ? new T.Vector3().fromArray(mesure.centre) : b.getCenter(new T.Vector3()), k = mesure ? 1.18 / mesure.rayon : 2 / Math.max(t.x, t.y, t.z);
+    const coins = []; for (let i = 0; i < 8; i++) coins.push(new T.Vector3((i & 1 ? b.max : b.min).x, (i & 2 ? b.max : b.min).y, (i & 4 ? b.max : b.min).z).sub(c).multiplyScalar(k).applyAxisAngle(new T.Vector3(0, 1, 0), -(f.face || 0) * RAD));
     const tenu = new T.Group(); tenu.add(objet); objet.position.sub(c); tenu.scale.setScalar(k); tenu.rotation.y = -(f.face || 0) * RAD; pivot.add(tenu);
     const mixeur = clips.length ? new T.AnimationMixer(objet) : null, clip = clips.find((a) => a.name === 'action') || clips[0];
     let action = null; if (mixeur) { action = mixeur.clipAction(clip); const b_ = f.anim && f.anim.boucle; action.setLoop(b_ === 'aller-retour' ? T.LoopPingPong : b_ === 'boucle' ? T.LoopRepeat : T.LoopOnce, b_ === 'aller-retour' ? 2 : 1); action.clampWhenFinished = false; }
-    pivot.userData = { l: 2.1, h: 2.75, dy: .22, mixeur, action, bas: -t.y * k / 2 };
+    pivot.userData = { l: 2.1, h: 2.75, dy: .22, mixeur, action, bas: (b.min.y - c.y) * k, coins, habille };
     return pivot;
   }
   function socle(T, y, env) {
@@ -308,14 +311,14 @@
       /* la plaque se mesure avec sa vraie police */
       if (document.fonts) await Promise.race([Promise.all(['700 31px "Voyages Serif"', 'italic 17px "Voyages Serif"', '12px "Voyages Serif"'].map((x) => document.fonts.load(x))).catch(() => {}), new Promise((ok) => setTimeout(ok, 500))]);
       if (S !== e) return false;
-      tailler(e); ecouter(e);
+      tailler(e); ecouter(e); if (cran) alleger(e);
       e.depuis = o.depuis || { x: e.cx, y: e.cy };
       peindreFond(q('.vt-fond'), o.fond, e.cx, e.cy);
       avancer(e, 0); rendu.compile(scene, cam); dessiner(e);
       e.pret = true; requestAnimationFrame(() => { if (S === e) hote.classList.add('vt-vu'); });
       q('.vt-scene').focus({ preventScroll: true }); son('glisse');
       let avant = 0;
-      const boucle = (h) => { if (S !== e) return; e.raf = requestAnimationFrame(boucle); if (VT.manuel || document.hidden) { avant = 0; return; } const dt = avant ? Math.min(.05, (h - avant) / 1000) : 1 / 60; avant = h; avancer(e, dt); dessiner(e); };
+      const boucle = (h) => { if (S !== e) return; e.raf = requestAnimationFrame(boucle); if (VT.manuel || document.hidden) { avant = 0; return; } const dt = avant ? Math.min(.05, (h - avant) / 1000) : 1 / 60; if (avant) cadence(e, h - avant); avant = h; avancer(e, dt); dessiner(e); };
       e.raf = requestAnimationFrame(boucle);
       return true;
     } catch (x) { console.warn('vitrine : ' + x.message); liberer(e); return false; }
@@ -324,7 +327,7 @@
   /* où l'objet se tient : à gauche de la plaque ; de près, il reprend le milieu de l'écran */
   function tailler(e) {
     const W = e.W = e.hote.clientWidth, H = e.H = e.hote.clientHeight, petit = H <= 520;
-    e.rendu.setPixelRatio(Math.min(devicePixelRatio || 1, W * H > 1500000 ? 1.25 : 1.75)); e.rendu.setSize(W, H, false);
+    e.dpr = Math.min(devicePixelRatio || 1, W * H > 1500000 ? 1.25 : 1.75); e.rendu.setPixelRatio(e.dpr); e.rendu.setSize(W, H, false);
     const p = e.plaque, pl = p.offsetWidth, ph = p.offsetHeight, dr = parseFloat(getComputedStyle(p).right) || 0;
     const libre = W - pl - dr; const br = document.querySelector('.rm-racine button'), rb = br && br.getBoundingClientRect(), coin = rb && rb.width && rb.left < 100 && rb.top < H / 2 ? (petit ? 34 : 56) : 0;   /* le bouton des remarques, s'il est là */
     e.cx = libre / 2 + coin / 2 + (petit ? 0 : 8); e.cy = H / 2 + (petit ? 2 : 0);
@@ -366,7 +369,8 @@
     else { e.porte.rotation.set(0, tour * 2.4, 0); e.objet.quaternion.copy(e.qv); const u = e.objet.userData; if (u.mixeur) u.mixeur.update(dt); if (!e.joue && a >= 1) { e.joue = true; jouer(e); } }
     e.rendu.domElement.style.opacity = e.part ? String(1 - doux((e.part - .55) / .45)) : String(borne(.25 + a * 2.2, 0, 1));
     if (e.plat) { e.ombre.position.set(e.porte.position.x + .06 - e.ry * .25, e.porte.position.y - .12 + e.rx * .2, -.45 * e.zv); e.ombre.scale.setScalar(e.porte.scale.x); e.ombre.material.opacity = g; }
-    else { e.ombre.position.x = e.porte.position.x; e.ombre.scale.setScalar(Math.max(.01, g * e.zv)); e.ombre.position.y = e.porte.position.y + (e.objet.userData.bas - .06) * g * e.zv; e.ombre.rotation.x = .16; }
+    else { const ub = e.objet.userData; let bas = 0; const v = e.vb || (e.vb = new T.Vector3()); for (const p of ub.coins || []) bas = Math.min(bas, v.copy(p).applyQuaternion(e.qv).y); bas = Math.max(ub.bas + Math.min(0, bas - ub.bas) * .55, -1.35); e.sol = e.sol === undefined ? bas : e.sol + (bas - e.sol) * (1 - Math.exp(-dt * 10));
+      e.ombre.position.x = e.porte.position.x; e.ombre.scale.setScalar(Math.max(.01, g * e.zv)); e.ombre.position.y = e.porte.position.y + (e.sol - .012) * g * e.zv; e.ombre.rotation.x = .16; }
     const u = e.objet.userData.u; if (u) { u.zoom.value = e.zv; u.passe.value = e.calme ? -1 : mix(-.5, 2, doux((e.t - .62) / 1.15)); if (e.t > 1.8) u.passe.value = -1; }
     e.poussiere.material.opacity = .42 * doux((e.t - .5) / 1.2) * (1 - e.part) * (1 - e.pres * .7);
     const pos = e.poussiere.geometry.attributes.position; for (let i = 0; i < pos.count; i++) { let y = pos.getY(i) + dt * (.018 + (i % 7) * .004); if (y > 1.6) y = -1.6; pos.setY(i, y); pos.setX(i, pos.getX(i) + Math.sin(e.t * .5 + i) * dt * .012); } pos.needsUpdate = true;
@@ -375,7 +379,21 @@
     const gl = (-.42 + lueur).toFixed(3); if (gl !== e.gl) { e.gl = gl; e.plaque.style.setProperty('--g', gl); }
     if (e.part >= 1) liberer(e);
   }
-  const dessiner = (e) => { if (S === e) e.rendu.render(e.scene, e.cam); };
+  const dessiner = (e) => { if (S !== e) return; e.rendu.render(e.scene, e.cam); if (e.objet.userData.habille && VT.rayonner && !e.part) VT.rayonner(e.rendu); };
+  /* trop lent (moins de 30 images par seconde) : la visionneuse s'allège, un cran à la fois, sans jamais remonter :
+     d'abord la définition, puis les couches du pelage (les mêmes longueurs, moins serrées) */
+  let cran = 0;
+  const CRANS = [{ def: 1, couches: 14 }, { def: .85, couches: 14 }, { def: .72, couches: 14 }, { def: .72, couches: 11 }, { def: .64, couches: 9 }, { def: .56, couches: 7 }];
+  function alleger(e) {
+    const c = CRANS[cran]; e.rendu.setPixelRatio(Math.max(.75, e.dpr * c.def)); e.rendu.setSize(e.W, e.H, false);
+    e.porte.traverse((m) => { const a = m.name === 'vt-poil' && m.geometry.attributes.couche; if (!a || c.couches > a.count) return; for (let i = 0; i < c.couches; i++) a.array[i] = (i + 1) / c.couches; a.needsUpdate = true; m.geometry.instanceCount = c.couches; });
+  }
+  function cadence(e, ms) {
+    if (e.t < 1.5 || ms > 250) return;          // l'arrivée et les à-coups isolés ne comptent pas
+    e.somme = (e.somme || 0) + ms; e.n = (e.n || 0) + 1; if (e.somme < 1200) return;
+    if (e.somme / e.n > 35 && cran < CRANS.length - 1) { cran++; alleger(e); }
+    e.somme = e.n = 0;
+  }
   function tournerQ(e, ax, ay) { if (!ax && !ay) return; const T = racine.THREE, q = e.qq || (e.qq = new T.Quaternion()), v = e.vv || (e.vv = new T.Vector3()); e.qv.premultiply(q.setFromAxisAngle(v.set(0, 1, 0), ax)); e.qv.premultiply(q.setFromAxisAngle(v.set(1, 0, 0), ay)); }
   function jouer(e) { const a = e.objet.userData.action; if (!a) return; a.reset().play(); if (e.f.son) son('ting'); }
 
@@ -418,7 +436,7 @@
     sur(c, 'pointerup', lacher); sur(c, 'pointercancel', lacher);
     sur(c, 'wheel', (ev) => { ev.preventDefault(); e.repos = 0; zoomer(e, e.zoom * Math.exp(-ev.deltaY * .0016), ev.clientX, ev.clientY); }, { passive: false });
     sur(racine, 'keydown', (ev) => { if (ev.key === 'Escape') { ev.stopPropagation(); VT.fermer(); } }, true);
-    sur(racine, 'resize', () => { tailler(e); peindreFond(e.hote.querySelector('.vt-fond'), e.o.fond, e.cx, e.cy); });
+    sur(racine, 'resize', () => { tailler(e); if (cran) alleger(e); peindreFond(e.hote.querySelector('.vt-fond'), e.o.fond, e.cx, e.cy); });
     sur(c, 'webglcontextlost', () => { VT.fermer(); liberer(e); });
   }
 
@@ -430,7 +448,7 @@
     if (S === e) S = null;
     cancelAnimationFrame(e.raf); (e.fin || []).forEach((f) => f());
     if (e.scene) e.scene.traverse((m) => { if (m.geometry) m.geometry.dispose(); for (const x of [].concat(m.material || [])) { for (const k of ['map', 'bumpMap']) if (x[k]) x[k].dispose(); if (x.uniforms && x.uniforms.carte) x.uniforms.carte.value.dispose(); x.dispose(); } });
-    if (e.env) e.env.dispose(); if (e.rendu) { e.rendu.dispose(); e.rendu.forceContextLoss(); }
+    if (VT.eteindre) VT.eteindre(); if (e.env) e.env.dispose(); if (e.rendu) { e.rendu.dispose(); e.rendu.forceContextLoss(); }
     if (e.hote) e.hote.remove();
     const f = e.o && e.o.surFermeture; if (f) { e.o.surFermeture = null; f(); }
   }
@@ -449,5 +467,5 @@
   /* ---------- essais ---------- */
   VT.pas = (dt, n = 1) => { for (let i = 0; i < n && S && S.pret; i++) avancer(S, dt); if (S && S.pret) dessiner(S); };
   VT.regler = (r) => { if (!S) return; S.repos = 0; for (const k of ['rx', 'ry']) if (r[k] !== undefined) S[k] = r[k]; if (r.zoom !== undefined) zoomer(S, r.zoom, r.px === undefined ? S.W / 2 : r.px, r.py === undefined ? S.cy : r.py); };
-  VT.etat = () => S && ({ id: S.id, t: S.t, zoom: S.zoom, zmax: S.zmax, rx: S.rx, ry: S.ry, x: S.x, y: S.y, pret: S.pret });
+  VT.etat = () => S && ({ cran, id: S.id, t: S.t, zoom: S.zoom, zmax: S.zmax, rx: S.rx, ry: S.ry, x: S.x, y: S.y, pret: S.pret });
 })(typeof window !== 'undefined' ? window : globalThis);

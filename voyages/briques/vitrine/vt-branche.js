@@ -33,17 +33,17 @@
     M.sonder((image) => { image(); try { const t = E.toile, c = document.createElement('canvas'); c.width = 640; c.height = Math.max(2, Math.round(640 * t.height / t.width)); c.getContext('2d').drawImage(t, 0, 0, c.width, c.height); rendre(c); } catch (e) { rendre(null); } });
     setTimeout(() => rendre(null), 300);
   });
-  let enCours = false;
+  let enCours = false, connus = null;
+  /* les noms du catalogue : lus au premier toucher seulement */
+  const noms = async () => connus || (connus = Object.assign({}, ...(await Promise.all([lire('catalogue.json'), lire('catalogue-volumes.json')]))));
   VTB.ouvrir = async (piece, d) => {
     let t = d && d.t; if (!t || enCours || (racine.VT && racine.VT.ouverte && racine.VT.ouverte())) return false;
     if (aSonGeste(piece, t.id)) return false;
     /* une touche de la pièce sans objet à montrer laisse la place à la zone qui est aussi sous le doigt */
-    if (!t.objet && !objetDe[piece + '/' + t.id] && d.zone && !(racine.VT && racine.VT.connait && racine.VT.connait(t.id))) t = d.zone;
-    const id = t.objet || objetDe[piece + '/' + t.id] || t.id;
-    /* une touche de la pièce sans objet connu d'avance ne charge rien */
-    if (!t.objet && !objetDe[piece + '/' + t.id] && !(racine.VT && racine.VT.connait && racine.VT.connait(id))) return false;
     enCours = true;
     try {
+      if (!t.objet && !objetDe[piece + '/' + t.id] && !(await noms())[t.id]) { if (!d.zone) return false; t = d.zone; }
+      const id = t.objet || objetDe[piece + '/' + t.id] || t.id;
       await charger(); const VT = racine.VT, C = await VT.charger(); if (!C[id]) return false;
       const M = racine.MANOIR, E = M.interne(), fond = await photo(), reve = !!(E && E.reve), pause = !!(E && !E.manuel);
       const h = E && E.hote.getBoundingClientRect(), depuis = h ? { x: h.left + d.x, y: h.top + d.y } : { x: innerWidth / 2, y: innerHeight / 2 };

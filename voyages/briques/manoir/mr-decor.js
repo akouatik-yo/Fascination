@@ -33,9 +33,9 @@ u=lire(uLoin,uPres,vA,vG,vK,w);vec2 b=smoothstep(vec2(0.),vec2(.004),u)*smoothst
 o0=vec4(textureLod(uPano,u,0.).rgb*(.25+.75*b.x*b.y),masque(textureLod(uDevant,u,0.).rg));o1=vec4(textureLod(uParts,u,0.).rgb,clamp(vN/max(w,.01)/40.,0.,1.));}`;
   /* la lumière vivante ; fond : pour le verre, avec la distance */
   const VS_ECLAIRER = PANO + GRILLE + `uniform mat3 uBase;out vec2 vA;void main(){vec2 p=grille();vA=pano(rayon(p),uBase);gl_Position=vec4(p*2.-1.,0.,1.);}`;
-  const FS_ECLAIRER = (fond) => MR.BRUIT + FRONT + `in vec2 vA;uniform sampler2D uA,uB,uZones;uniform vec4 uFlammes;uniform vec3 uMods;uniform float uModule,uGrain;uniform vec2 uDec,uPetit;out vec4 o;
+  const FS_ECLAIRER = (fond) => MR.BRUIT + FRONT + `in vec2 vA;uniform sampler2D uA,uB,uZones;uniform vec4 uFlammes;uniform vec3 uMods,uTeinte;uniform float uModule,uGrain;uniform vec2 uDec,uPetit;out vec4 o;
 void main(){${fond ? 'vec2 f=(gl_FragCoord.xy-uDec)/uPetit;vec4 a=texture(uA,f),p=texture(uB,f);f*=uRes;' : 'vec2 f=gl_FragCoord.xy;ivec2 i=ivec2(f);vec4 a=texelFetch(uA,i,0),p=texelFetch(uB,i,0);'}vec3 x=a.rgb;
-if(uModule>.5){float z=dot(texture(uZones,vA),uFlammes)+1.;/* les bougies font presque toute la lumière chaude : chacune sa zone */x*=p.r*uMods.r*z+p.g*uMods.g+p.b*uMods.b+max(1.-p.r-p.g-p.b,0.);}
+if(uModule>.5){float z=dot(texture(uZones,vA),uFlammes)+1.;/* les bougies font presque toute la lumière chaude : chacune sa zone */x*=p.r*uMods.r*z+p.g*uMods.g*uTeinte+p.b*uMods.b+max(1.-p.r-p.g-p.b,0.);}
 /* le front de grains, entre les deux scènes */if(uFo>=0.&&uFo<1.){vec2 gr=floor(f/2.);float e=front(f),k=uFo*1.36-.08,d=abs(k-e),n=ha(gr+floor(uT*14.)),c=smoothstep(.070,0.,d);x+=vec3(1.,.57,.17)*(c*c*.40+c*c*step(.72,n)*1.9)*smoothstep(0.,.06,uFo)*smoothstep(1.,.9,uFo);}
 ${fond ? '/* ce qui passe devant le sablier sera reposé à pleine définition par-dessus : ici, il ne doit ni trouer le verre ni s\'y refléter de près */o=vec4(x,a.a>.5?40.:p.a*40.);' : `
 /* toile mince (six et cinq chiffres binaires) : un grain d'un demi-pas évite les marches */x*=1.+(ha(gl_FragCoord.xy+.5)-.5)*uGrain*vec3(1./64.,1./64.,1./32.);o=vec4(x,1.);`}}`;
@@ -98,7 +98,7 @@ o=vec4(vec3(.95,.58,.17)*(.35+1.2*dot(x,vec3(.4))+.55*g*g)*f*.9+vec3(1.,.75,.35)
       this.T.viser(); gl.disable(gl.DEPTH_TEST); gl.disable(gl.BLEND); gl.invalidateFramebuffer(gl.FRAMEBUFFER, [gl.COLOR_ATTACHMENT0, gl.COLOR_ATTACHMENT1]); this.grille(); return true;
     }
     fondu(P, C, o) { return P.f('uFo', o.de ? o.p : -1).f('uT', C.t % 600).f('uMonte', o.monte || 0).f('uRes', this.T.l, this.T.h).f('uCs', C.cs[0] * this.T.l, C.cs[1] * this.T.h); }
-    lumiere(P, C, v, o) { return this.regard(P, C).m3('uBase', v.b3).v('uFlammes', o.flammes).v('uMods', o.mods).f('uModule', o.module ? 1 : 0).tex('uA', 0, this.T.ts[0]).tex('uB', 1, this.T.ts[1]).tex('uZones', 2, v.zones); }
+    lumiere(P, C, v, o) { return this.regard(P, C).m3('uBase', v.b3).v('uFlammes', o.flammes).v('uMods', o.mods).v('uTeinte', o.teinte || [1, 1, 1]).f('uModule', o.module ? 1 : 0).tex('uA', 0, this.T.ts[0]).tex('uB', 1, this.T.ts[1]).tex('uZones', 2, v.zones); }
     eclairer(C, v, o) { this.fondu(this.lumiere(this.pEclairer.utiliser(), C, v, o), C, o).f('uJit', 0, 0).f('uGrain', o.grain ? 1 : 0); this.grille(); }
     /* la même chose, en petit et décalée d'une fraction de point (C : contexte de la petite image) ; alpha = distance */
     fond(C, v, o) { this.fondu(this.lumiere(this.pFond.utiliser(), C, v, o), C, o).f('uJit', 2 * C.jx / C.l, 2 * C.jy / C.h).f('uDec', C.jx, C.jy).f('uPetit', C.l, C.h); this.grille(); }

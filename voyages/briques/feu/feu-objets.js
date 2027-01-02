@@ -543,6 +543,8 @@
 
   function creer(m, opt) {
     opt = opt || {};
+    /* choses ajoutées par l'hôte : { id: { …comme ci-dessus, dessin: canevas } } (le manoir y met une lettre) */
+    for (const id in opt.plus || {}) { O[id] = Object.assign({ id }, opt.plus[id]); if (O[id].dessin) m.image('d-' + id, O[id].dessin); }
     const son = opt.son || null;
     const sonner = (n, a) => { try { if (son && son.evenement) son.evenement(n, a); } catch (e) { /* rien */ } };
     let objs = [], deb = [], zones = [], uid = 0, choix = 'journal', prise = null, visee = null, temps = 0;
@@ -610,8 +612,8 @@
     function neuf(id, x, y) {
       const def = O[id], k = def.t * U() * echelle(), c = CASES[id];
       let w, h;
-      if (def.dessinee) { w = k; h = k * 0.46; } else { const g = Math.max(c[2], c[3]); w = k * c[2] / g; h = k * c[3] / g; }
-      return { uid: ++uid, id, def, image: def.dessinee ? 'd-couverture' : 'objets', uvc: null, x, y, vx: 0, vy: 0, va: 0, angle: 0, repos: rnd(-0.16, 0.16), w, h, w0: w, h0: h, hw: w / 2, hh: h / 2, S: Math.sqrt(w * h) / 2,
+      if (def.dessinee) { w = k; h = k * 0.46; } else if (def.dessin) { w = k; h = k * def.dessin.height / def.dessin.width; } else { const g = Math.max(c[2], c[3]); w = k * c[2] / g; h = k * c[3] / g; }
+      return { uid: ++uid, id, def, image: def.dessinee ? 'd-couverture' : def.dessin ? 'd-' + id : 'objets', uvc: def.dessin ? [0, 0, 1, 1] : null, x, y, vx: 0, vy: 0, va: 0, angle: 0, repos: rnd(-0.16, 0.16), w, h, w0: w, h0: h, hw: w / 2, hh: h / 2, S: Math.sqrt(w * h) / 2,
         ech: 1, etale: 1, fonte: 0, noirci: 0, consume: 0, braise: 0, gonfle: 0, opacite: 1, devant: def.devant || 0.68, teinte: null, plat: def.plat ? 2 : 0,
         t: 0, tf: 0, pris: false, chauffe: 0, noye: 0, vif: 1, env: 0, eteint: 0, vol: null, tenu: false, fini: false, reste: false, libre: 0, graine: Math.random(), o: {}, faits: {}, cad: {}, vus: false };
     }

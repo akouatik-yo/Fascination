@@ -12,7 +12,7 @@
   const AC = () => window.AudioContext || window.webkitAudioContext;
 
   function creer() {
-    let c = null, maitre = null, gr = null, grF = null, ti = null, tiF = null, bus = null, brun = null, blanc = null, on = false;
+    let niveau = 1, c = null, maitre = null, gr = null, grF = null, ti = null, tiF = null, bus = null, brun = null, blanc = null, on = false;
     function monter() {
       const A = AC(); if (!A) return false;
       c = new A({ latencyHint: 0.1 });
@@ -40,11 +40,11 @@
         if (!c) return false;
         on = !!v;
         if (on && c.state === 'suspended') c.resume().catch(() => {});
-        maitre.gain.setTargetAtTime(on && !document.hidden ? 0.5 : 0, c.currentTime, on ? 0.35 : 0.2);
+        maitre.gain.setTargetAtTime(on && !document.hidden ? 0.5 * niveau : 0, c.currentTime, on ? 0.35 : 0.2);
         return on;
       } catch (e) { return false; }
     }
-    document.addEventListener('visibilitychange', () => { if (c && maitre) maitre.gain.setTargetAtTime(on && !document.hidden ? 0.5 : 0, c.currentTime, 0.25); });
+    document.addEventListener('visibilitychange', () => { if (c && maitre) maitre.gain.setTargetAtTime(on && !document.hidden ? 0.5 * niveau : 0, c.currentTime, 0.25); });
     function salve(gain, f, dur, q, type, f2) {
       if (!on || !c) return;
       const t = c.currentTime + Math.random() * 0.02;
@@ -124,7 +124,9 @@
       }
     }
     function fermer() { try { if (c) c.close(); } catch (e) { /* rien */ } c = null; on = false; }
-    return { allumer, maj, evenement, fermer, get actif() { return on; } };
+    /* volume : 1 = celui du module ; plus bas pour un feu entendu de loin */
+    function volume(v) { if (Math.abs(v - niveau) < 0.01) return; niveau = v; if (c && maitre) maitre.gain.setTargetAtTime(on && !document.hidden ? 0.5 * niveau : 0, c.currentTime, 0.5); }
+    return { allumer, maj, evenement, fermer, volume, get actif() { return on; } };
   }
 
   /* le souffle au micro */

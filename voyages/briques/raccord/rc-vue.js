@@ -1,0 +1,72 @@
+/* Voyages — briques/raccord (a) : une expérience dessinée DANS une vue du manoir (CONTRAT.md).
+   L'expérience rend une image (couleur prémultipliée, valeurs linéaires d'affichage) dans le contexte du manoir ;
+   ici on la pose dans son plan, à sa place dans la pièce, pour toutes les vues, derrière ce qui passe devant elle.
+   RACCORD.plan({ camera: { pos, az, demi, aspect }, profondeur, cadre: [x0, y0, x1, y1], arche }) → plan
+     .monde(x, y) · .image(C, sx, sy) (point de l'écran → fraction de l'image de référence) · .ecran(C, x, y) · .voit(C) · .dessiner(C, v, tex, { masque, force }) */
+(function (racine) {
+  'use strict';
+  const MR = racine.MR, RACCORD = racine.RACCORD = racine.RACCORD || {};
+
+  const VS = `uniform mat4 uVP;uniform vec3 uCoins[4];uniform vec4 uCadre;out vec2 vS,vI;out vec3 vP;
+void main(){int i=gl_VertexID;vec2 c=vec2(float(i&1),float(i>>1));vS=vec2(c.x,1.-c.y);vI=mix(uCadre.xy,uCadre.zw,c);vP=uCoins[i];gl_Position=uVP*vec4(vP,1.);}`;
+  const fs = () => MR.PANO + `in vec2 vS,vI;in vec3 vP;uniform sampler2D uTex,uMasque,uLoin;uniform mat3 uBase;uniform vec3 uC,uD,uH;uniform vec4 uArche;uniform float uSole,uAspect,uAvecMasque,uForce,uSuie;out vec4 o;
+float cache(vec3 p){vec3 r=p-uC;return step((1./length(r))*1.012,textureLod(uLoin,pano(r,uBase),0.).r);}
+void main(){vec4 t=texture(uTex,vS);if(uSuie<=0.&&t.a+dot(t.rgb,vec3(1.))<.002)discard;
+/* l'ouverture : jambages droits puis demi-ellipse ; rien n'en sort */
+float dx=(vI.x-uArche.x)/uArche.y,dy=max(uArche.z-vI.y,0.)/(uArche.z-uArche.w),d=length(vec2(dx,dy)),e=fwidth(d);float a=(1.-smoothstep(1.-2.*e,1.,d))*(1.-smoothstep(uSole-.003,uSole+.003,vI.y));
+/* ce qui passe devant : le masque calculé de la vue de référence, ou la carte des distances de cette vue-ci */
+if(uAvecMasque>.5)a*=texture(uMasque,vec2(vS.x,1.-vS.y)).r;else{vec3 i=dFdx(vP)*.6,j=dFdy(vP)*.6;a*=1.-.25*(cache(vP+i)+cache(vP-i)+cache(vP+j)+cache(vP-j));}
+if(a<=0.)discard;
+/* l'inverse de l'épaule de la mise au ton du manoir (au-delà de 0,75), pour que la flamme garde l'éclat qu'elle a chez elle */
+float m=max(t.r,max(t.g,t.b));if(m>.75)t.rgb*=(.75-.45*log(1.-min((m-.75)/.25,.6)))/m;
+/* la suie du fond de l'âtre : derrière les flammes, le décor s'assombrit (sans quoi une pierre claire les noie) ; au ras du sol et sur les bords, la pierre reste éclairée */
+float s=uSuie*(1.-.45*smoothstep(uSole-.14,uSole-.02,vI.y))*(1.-.4*smoothstep(.72,1.,d));
+o=vec4(t.rgb*a*uForce,(t.a+(1.-t.a)*s)*a);}`;
+
+  RACCORD.plan = (d) => {
+    const { pos, az, demi, aspect } = d.camera, B = MR.base(az * MR.RAD, 0), D = d.profondeur, tx = Math.tan(demi * MR.RAD), ty = tx / aspect;
+    const monde = (x, y) => [0, 1, 2].map((k) => pos[k] + D * (B.f[k] + (2 * x - 1) * tx * B.d[k] + (1 - 2 * y) * ty * B.h[k]));
+    const [x0, y0, x1, y1] = d.cadre, coins = new Float32Array([...monde(x0, y0), ...monde(x1, y0), ...monde(x0, y1), ...monde(x1, y1)]);
+    const dot = MR.V3.dot, moins = MR.V3.moins, p0 = monde(0.5, 0.5);
+    let P = null, gl = null;
+    const plan = {
+      cadre: d.cadre, monde, arche: d.arche,
+      /* préparer : compiler sans dessiner */
+      preparer() { if (!P || gl !== MR.gl) { gl = MR.gl; P = MR.programme('raccord', VS, fs()); } return plan; },
+      /* rayon de l'écran (sx, sy en points de page dans la toile, w × h) coupé par le plan */
+      image(C, sx, sy, w, h) {
+        const nx = (sx / w) * 2 - 1, ny = 1 - (sy / h) * 2, r = [0, 1, 2].map((k) => C.f[k] + nx * C.tx * C.d[k] + ny * C.ty * C.h3[k]), den = dot(r, B.f);
+        if (den <= 0.01) return null;
+        const t = dot(moins(p0, C.o), B.f) / den; if (t <= 0) return null;
+        const q = moins([C.o[0] + r[0] * t, C.o[1] + r[1] * t, C.o[2] + r[2] * t], pos);
+        return [0.5 + dot(q, B.d) / (2 * tx * D), 0.5 - dot(q, B.h) / (2 * ty * D)];
+      },
+      ecran(C, x, y, w, h) { const s = C.ecran(monde(x, y)); return [s[0] * w, (1 - s[1]) * h, s[2]]; },
+      dans(x, y, marge = 0) { const a = d.arche, dx = (x - a.cx) / (a.demi + marge), dy = Math.max(a.naissance - y, 0) / (a.naissance - a.sommet + marge); return dx * dx + dy * dy <= 1 && y <= a.sole + marge; },
+      /* l'ouverture est-elle dans le champ, vue de devant ? rend sa largeur à l'écran en points (0 : non) */
+      voit(C, w, h) {
+        if (dot(moins(C.o, p0), B.f) > -0.3) return 0;
+        const a = d.arche, pts = [[a.cx, a.sommet], [a.cx - a.demi, a.sole], [a.cx + a.demi, a.sole], [a.cx - a.demi, a.naissance], [a.cx + a.demi, a.naissance]].map(([x, y]) => plan.ecran(C, x, y, w, h));
+        if (pts.some((p) => p[2] <= 0.05)) return 0;
+        const xs = pts.map((p) => p[0]), ys = pts.map((p) => p[1]), l = Math.min(...xs), r = Math.max(...xs), t = Math.min(...ys), b = Math.max(...ys);
+        return r < 0 || l > w || b < 0 || t > h ? 0 : r - l;
+      },
+      dessiner(C, v, tex, o = {}) {
+        if (dot(moins(C.o, p0), B.f) > -0.3) return;
+        plan.preparer(); P.utiliser(); const a = d.arche; P.f('uSuie', d.suie || 0);
+        P.m4('uVP', C.VP).v('uCadre', d.cadre).m3('uBase', v.b3).v('uC', v.pos).f('uArche', a.cx, a.demi, a.naissance, a.sommet).f('uSole', a.sole).f('uAvecMasque', o.masque ? 1 : 0).f('uForce', o.force == null ? 1 : o.force)
+          .tex('uTex', 0, tex).tex('uMasque', 1, o.masque || tex).tex('uLoin', 2, v.loin);
+        const l = P.u('uCoins[0]'); if (l !== null) gl.uniform3fv(l, coins);
+        gl.bindVertexArray(MR.vide); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+      },
+    };
+    return plan;
+  };
+
+  /* la matrice CSS qui étale un rectangle w × h (posé en 0, 0) sur quatre points de l'écran (haut gauche, haut droit, bas gauche, bas droit) */
+  RACCORD.matrice = (w, h, q) => {
+    const [[x0, y0], [x1, y1], [x2, y2], [x3, y3]] = q, dx1 = x1 - x3, dx2 = x2 - x3, dy1 = y1 - y3, dy2 = y2 - y3, sx = x0 - x1 + x3 - x2, sy = y0 - y1 + y3 - y2, den = dx1 * dy2 - dx2 * dy1 || 1;
+    const g = (sx * dy2 - dx2 * sy) / den, i = (dx1 * sy - sx * dy1) / den;
+    return `matrix3d(${(x1 - x0 + g * x1) / w},${(y1 - y0 + g * y1) / w},0,${g / w},${(x2 - x0 + i * x2) / h},${(y2 - y0 + i * y2) / h},0,${i / h},0,0,1,0,${x0},${y0},0,1)`;
+  };
+})(typeof window !== 'undefined' ? window : globalThis);

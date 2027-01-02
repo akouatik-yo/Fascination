@@ -8,7 +8,7 @@
   /* champ horizontal (demi-angle, degrés) et regard d'arrivée des quatre premières vues (les suivantes les portent dans lieux.json : champ, arrivee) ; l'entrée embrasse presque tout le sablier, comme l'image cible */
   const CHAMPS = { entree: [48, 0, 6], galerie: [43, 0, 0], pied: [47, 0, 0], seuil: [43, 0, 1] };
   const ETIQUETTES = { entree: 'Vers l’entrée', galerie: 'Monter à la galerie', pied: 'Au pied du sablier', seuil: 'Reculer sur le seuil' };
-  const lieu = (id, S = E && E.scene) => (S && S.lieux.vues.find((v) => v.id === id)) || {}, cadre = (id) => { const l = lieu(id); return (!(E && E.sans) && CHAMPS[id]) || [l.champ || T.champ, ...(l.arrivee || [0, 0])]; };
+  const lieu = (id, S = E && E.scene) => (S && S.lieux.vues.find((v) => v.id === id)) || {}, cadre = (id) => { const l = lieu(id); return (!(E && E.sans) && CHAMPS[id]) || [(E && E.o.champs && E.o.champs[id]) || l.champ || T.champ, ...(l.arrivee || [0, 0])]; };
   const ICONE = '<svg viewBox="0 0 32 32" aria-hidden="true"><path d="M8 3h16M8 29h16M10 4c0 7 5 8 5 12s-5 5-5 12M22 4c0 7-5 8-5 12s5 5 5 12" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/><path d="M12 9.5h8c-1 2.500-4 3.600-4 6.500 0-2.900-3-4-4-6.500zM11.500 27c.5-3 3-4.500 4.500-5.500 1.500 1 4 2.500 4.500 5.500z" fill="currentColor"/></svg>';
   /* ---- nuanceurs d'image ---- */
   const TON = MR.BRUIT + `vec3 ton(vec3 c){float m=max(c.r,max(c.g,c.b));if(m>.75){float k=.75+.25*(1.-exp(-(m-.75)/.45));c*=k/m;c=mix(c,vec3(k),.32*smoothstep(1.2,5.,m));}return c;}
@@ -89,7 +89,9 @@ vec3 x=mix(texture(uS,clamp(q,.001,.999)).rgb,texture(uB,vUv).rgb,k);float s=(1.
   const dessiner = (v, cible) => {
     if (MANOIR.options.ancien && MR.Ancien) return (E.C = MR.Ancien.dessiner(E, v, cible));
     const e = E, gl = MR.gl, O = e.sans ? { ...MANOIR.options, sablier: false } : MANOIR.options, C = contexte(v), S = e.sablier, K = e.couche, D = e.decor, autre = e.passage, m = e.reve ? 1 : -1, monte = e.reve ? 1 : -1; e.C = C; if (autre) { C.envA = autre.de.env; C.envB = e.scene.env; C.envM = autre.p; }
-    const op = { ...souffler(), de: autre ? autre.vue : null, p: autre ? autre.p : 0, monte: -m, balai: O.sablier ? S.balai : 0, module: O.module, grain: MR.sait.mince === MR.sait.hdr ? 0 : 1, forcer: !O.reserve }, vF = autre && autre.p < .5 ? autre.vue : v, fF = autre ? Math.abs(1 - 2 * lisse(.2, .8, autre.p)) : 1, ruisseau = !O.filet ? 0 : autre ? (e.reve ? 1 - autre.p : autre.p) : e.reve ? 0 : 1;
+    /* une expérience logée dans la pièce (brique raccord) : o.lumiere() module la part « sable » (le feu d'un âtre), o.dessiner(C, v) la peint dans la vue */
+    const vie = souffler(), L = e.o.lumiere && e.o.lumiere(); if (L) { vie.mods[1] = L.force; vie.teinte = L.teinte; }
+    const op = { ...vie, de: autre ? autre.vue : null, p: autre ? autre.p : 0, monte: -m, balai: O.sablier ? S.balai : 0, module: O.module, grain: MR.sait.mince === MR.sait.hdr ? 0 : 1, forcer: !O.reserve }, vF = autre && autre.p < .5 ? autre.vue : v, fF = autre ? Math.abs(1 - 2 * lisse(.2, .8, autre.p)) : 1, ruisseau = !O.filet ? 0 : autre ? (e.reve ? 1 - autre.p : autre.p) : e.reve ? 0 : 1;
     gl.disable(gl.CULL_FACE); gl.disable(gl.DEPTH_TEST); gl.disable(gl.BLEND); gl.depthMask(true);
     /* 1. le décor remis devant l'œil (seulement s'il a bougé) */
     D.garder(C, v, op); const T2 = D.T.ts;
@@ -97,7 +99,7 @@ vec3 x=mix(texture(uS,clamp(q,.001,.999)).rgb,texture(uB,vUv).rgb,k);float s=(1.
     const derriere = (c) => { gl.enable(gl.BLEND); gl.blendFuncSeparate(gl.ONE, gl.ONE, gl.ZERO, gl.ONE); if (O.flammes) e.vivants.flammes(c, vF, O.sablier ? 1 : 0, e.lampe, fF); if (O.poussiere) e.vivants.poussiere(c, v, O.sablier ? 1 : 0, monte); gl.disable(gl.BLEND); };
     if (O.sablier) K.avancer(C, S, (c) => { D.fond(c, v, op); derriere(c); }, { tranches: PALIERS[e.niv][1], verre: O.verre, sable: O.sable, monture: O.monture, grains: O.grains, recomposition: O.recomposition });
     /* 3. la lumière, en vraies valeurs : décor éclairé, flammes, sablier posé, grains, flammes de devant */
-    e.sc.viser(); gl.disable(gl.BLEND); gl.invalidateFramebuffer(gl.FRAMEBUFFER, [gl.COLOR_ATTACHMENT0]); D.eclairer(C, v, op); derriere(C); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); if (ruisseau > .01) D.ruisseau(C, ruisseau);
+    e.sc.viser(); gl.disable(gl.BLEND); gl.invalidateFramebuffer(gl.FRAMEBUFFER, [gl.COLOR_ATTACHMENT0]); D.eclairer(C, v, op); if (e.o.dessiner) { gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); e.o.dessiner(C, v); gl.disable(gl.BLEND); } derriere(C); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); if (ruisseau > .01) D.ruisseau(C, ruisseau);
     if (O.sablier) { K.poser(C, T2[0], op.grain); gl.blendFunc(gl.ONE, gl.ONE); if (O.grains && K.pose) S.pluie(C, { op: K.distances, devant: T2[0] }); if (O.flammes) e.vivants.flammes(C, vF, 2, e.lampe, fF * .9); if (O.poussiere) e.vivants.poussiere(C, v, 2, monte); } gl.disable(gl.BLEND);
     /* 4. le halo des choses claires, puis l'écran */
     halo(e.sc.t, e.hal, e.L, e.H); if (cible) cible.viser(); else { gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, e.L, e.H); }
@@ -145,11 +147,11 @@ vec3 x=mix(texture(uS,clamp(q,.001,.999)).rgb,texture(uB,vUv).rgb,k);float s=(1.
     const e = E; if (e.perdu || e.manuel || document.hidden) { e.avant = 0; return; } const gl = MR.gl;
     if (e.borne) { const s = gl.getSyncParameter(e.borne, gl.SYNC_STATUS) === gl.SIGNALED; if (s || h - e.avant > 24) { if (s && h - e.avant < 24 && e.juge) e.juge.libre++; gl.deleteSync(e.borne); e.borne = null; } }
     if (e.avant && T.cadence && h - e.avant < 1000 / T.cadence - 5) return; const dt = e.avant ? Math.min(.1, (h - e.avant) / 1000) : 1 / 30; if (e.avant) { e.cadence += ((h - e.avant) - e.cadence) * .06; juger(h, dt); } e.avant = h;
-    const c0 = performance.now(); avancer(dt); if (e.sonde) e.sonde(image, performance.now() - c0); else { image(); if (!e.borne) { e.borne = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0); gl.flush(); } } e.calcul += (performance.now() - c0 - e.calcul) * .1;
+    const c0 = performance.now(); avancer(dt); if (e.o.avant) e.o.avant(dt); if (e.sonde) e.sonde(image, performance.now() - c0); else { image(); if (!e.borne) { e.borne = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0); gl.flush(); } } e.calcul += (performance.now() - c0 - e.calcul) * .1;
   };
   MANOIR.interne = () => E;
   MANOIR.pause = (oui) => { if (E) E.manuel = oui; };
-  MANOIR.pas = (dt, n = 1) => { for (let i = 0; i < n; i++) avancer(dt); image(); };
+  MANOIR.pas = (dt, n = 1) => { for (let i = 0; i < n; i++) { avancer(dt); if (E.o.avant) E.o.avant(dt); } image(); };
   MANOIR.poser = (tete) => { E.tetePose = tete ? V3.plus(E.vue.pos, tete) : null; };
   MANOIR.sonder = (f) => { if (E) { E.sonde = f; E.avant = 0; } };
   MANOIR.viserTout = () => { const r = E.regard; r.az = r.baz; r.el = r.bel; r.vaz = r.vel = 0; };

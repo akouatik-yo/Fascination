@@ -779,7 +779,7 @@ void main(){
 
     comp: HEAD + EMIT_DOM + BOIS + `
 uniform sampler2D uBg, uHt, uFu, uE, uBl, uLt, uLo, uBark, uO0, uO1, uS; uniform float uTherm, uGain; uniform vec2 uRes, uHtx; uniform float uTime, uAmb, uBloom, uExpo, uDecor, uVig, uRelief, uBarkOn, uFond, uOOn, uTon, uNoir, uLint, uPiece, uSolY;
-uniform vec3 uAmbCol; uniform vec4 uL[12], uBed, uAtre; uniform int uNL, uSel; uniform float uInt;
+uniform vec3 uAmbCol; uniform vec4 uL[12], uBed, uAtre; uniform int uNL, uSel; uniform float uInt, uCalque;
 out vec4 o;
 // brins d'herbe sèche en silhouette devant le pied des flammes : q en hauteurs d'écran, y = 0 à la ligne de feu ; renvoie la couverture
 float brins(vec2 q, float pas, float haut, float gr){
@@ -822,6 +822,7 @@ void main(){
   vec2 p = vec2(vUv.x * uRes.x, (1. - vUv.y) * uRes.y);
   vec3 glow = texture(uLt, vUv).rgb, large = uDecor > .5 && uScene != 1 && uScene != 2 ? texture(uLo, vUv).rgb : vec3(0.);
   vec3 col = vec3(0.), illum = vec3(0.);
+  float couvre = 0.;   // calque : part du décor de l'hôte que bûches, braises, objets et fumée cachent
   vec4 ht = vec4(0.); vec3 N = vec3(0., 0., 1.);
   if (uDecor > .5 && (uScene == 0 || uScene == 3)){
     ht = texture(uHt, vUv);
@@ -857,7 +858,7 @@ void main(){
     // le lit de braises : charbons gris de cendre
     if (uBed.z > 0.){ vec2 q = (p - uBed.xy) / uBed.zw; float m = 1. - dot(q, q);
       if (m > 0.){ vec2 M = morceau(p / vec2(uBed.w * .62, uBed.w * .4) + 3.1); float cr = M.x, t = M.y;
-        col = mix(col, mix(vec3(.02), mix(vec3(.04, .035, .03), vec3(.17, .16, .15), t * t), smoothstep(0., .55, cr)) * ib * .6, smoothstep(0., .22, m)); } }
+        col = mix(col, mix(vec3(.02), mix(vec3(.04, .035, .03), vec3(.17, .16, .15), t * t), smoothstep(0., .55, cr)) * ib * .6, smoothstep(0., .22, m)); couvre = smoothstep(0., .22, m); } }
     // les bûches
     for (int i = 0; i < 12; i++){
       if (i >= uN) break;
@@ -880,7 +881,7 @@ void main(){
       vec3 c = alb * ib * (.16 + .5 * (.5 + .5 * qn) + .32 * cyl) * (D.w < 0. ? 1.15 : 1.);
       // liseré : l'arête du dessus attrape la lumière des flammes qui la lèchent
       c += alb * glow * 2.6 * smoothstep(.45, .95, qn) * (1. - cyl * .5);
-      col = mix(col, c, clamp(.5 - D.x, 0., 1.));
+      col = mix(col, c, clamp(.5 - D.x, 0., 1.)); couvre = mix(couvre, 1., clamp(.5 - D.x, 0., 1.));
       if (i == uSel) col += vec3(1., .78, .45) * .18 * smoothstep(2.5, 0., abs(D.x + 1.2));   // bûche saisie : un liseré clair
     }
     illum = ib;
@@ -926,7 +927,7 @@ void main(){
       vec4 n = texture(uO1, vUv); vec3 Np = normalize(vec3((n.xy / max(k.a, .01) - .5) * 2., .75)), alb = pow(k.rgb / k.a, vec3(2.2));
       vec3 li = uAmbCol * max(uAmb, .02) * (.8 + .4 * Np.y) + recu(Np, glow) * 1.5;
       if (uScene == 0) li += illum * .5 * (.6 + .6 * max(Np.y, 0.));
-      col = mix(col, alb * li, k.a);
+      col = mix(col, alb * li, k.a); couvre = mix(couvre, 1., k.a);
     }
   }
   vec3 em = texture(uE, vUv).rgb;
@@ -954,6 +955,7 @@ void main(){
     for (int i = 0; i < 3; i++){ float s = i == 0 ? .08 : i == 1 ? .24 : .48; c = mix(c, i == 0 ? vec3(.35, .8, 1.) : vec3(1.), .5 * (1. - smoothstep(.6, 1.5, abs(t - s) / w))); }
     c *= .94 + .06 * sin(p.y * 2.1); o = vec4(c + (alea(p * 1.37 + fract(uTime) * 91.) - .5) * .02, 1.); return;
   }
+  if (uCalque > .5){ o = vec4(ton((col + em) * uExpo) + (alea(p * 1.37 + fract(uTime) * 91.) - .5) / 512. * step(.004, dot(em, vec3(1.))), 1. - (1. - couvre) * (1. - fu.a)); return; }
   col = uTon > .5 ? ton((col + em) * uExpo) : aces((col + em) * uExpo);
   if (uVig > 0.){ vec2 d = vUv - .5; col *= clamp(1. - dot(d * vec2(.85, .72), d * vec2(.85, .72)) * uVig, .5, 1.); }
   col = pow(col, vec3(1. / 2.2)) + (alea(p * 1.37 + fract(uTime) * 91.) - .5) / 255.;

@@ -18,17 +18,17 @@ def img(nom):
 
 VUES = dict(
     seuil=dict(pos=(6.75, 3.55, 1.62), az=257, el=9, champ=48, nom='Passer la porte basse'),
-    tapis=dict(pos=(-.45, -.25, 1.50), az=271, el=13, champ=46, nom='Au milieu du tapis'),
+    tapis=dict(pos=(-.45, -.25, 1.50), az=271, el=13, champ=46, arrivee=(0, -5), nom='Au milieu du tapis'),
     ras=dict(pos=(-4.45, 1.42, .19), az=255, el=15, champ=47, nom='À hauteur de pantoufles'),
     foyer=dict(pos=(.27, 0., 2.16), az=270, el=0, champ=40, nom='Devant le feu'),
     chouette=dict(pos=(-4.75, -1.35, 3.60), az=292, el=4, champ=45, nom='Bec à nez avec la chouette'),
     manteau=dict(pos=(-8.10, .95, 6.06), az=99, el=-16, champ=48, nom='Sur la cheminée, entre les bougies'),
-    chasse=dict(pos=(-1.2, .5, 1.65), az=356, el=13, champ=48, nom='Devant les grands tableaux'),
+    chasse=dict(pos=(-1.2, .5, 1.65), az=356, el=13, champ=48, arrivee=(0, -7), nom='Devant les grands tableaux'),
     lave=dict(pos=(4.75, 2.15, 1.22), az=214, el=3, champ=45, nom='Près de la lampe à lave'),
-    fenetre=dict(pos=(1.05, -5.15, 1.45), az=238, el=8, champ=47, nom='Le banc de la fenêtre'),
-    piano=dict(pos=(2.35, -2.75, 1.50), az=141, el=9, champ=47, nom='Le coin du piano'),
-    trophee=dict(pos=(7.12, 5.05, 1.74), az=71, el=3, champ=45, nom='Nez à nez'),
-    cabinet=dict(pos=(5.15, -.9, 1.45), az=88, el=5, champ=47, nom='Sous la tribune'),
+    fenetre=dict(pos=(1.05, -5.15, 1.45), az=238, el=8, champ=47, arrivee=(5, -5), nom='Le banc de la fenêtre'),
+    piano=dict(pos=(2.35, -2.75, 1.50), az=141, el=9, champ=47, arrivee=(0, -7), nom='Le coin du piano'),
+    trophee=dict(pos=(7.12, 5.05, 1.74), az=71, el=3, champ=45, arrivee=(7, 1), nom='Nez à nez'),
+    cabinet=dict(pos=(5.15, -.9, 1.45), az=88, el=5, champ=47, arrivee=(-4, -7), nom='Sous la tribune'),
     tribune=dict(pos=(7.02, 2.35, 5.55), az=252, el=-13, champ=48, nom='Monter à la tribune'))
 VUES['foyer-feu'] = dict(pos=(.27, 0., 2.16), az=270, el=0, champ=26.3, nom='')   # réservée au module Feu : 3:2, de face, sans flammes ni bûches
 
@@ -88,7 +88,7 @@ class Salon(Hall):
         d = s.porte_hall(); f.plan('tenture', E, [(-LY - .1, -.02), (LY + .1, -.02), (LY + .1, ZC + .2), (-LY - .1, ZC + .2)], [d], 0.)
         for a, b in ((-LY + .05, -4.95), (-2.85, LY - .05)): s.lambris(E, a, b, 1.25)
         # ouest : la hotte et la chouette, la porte de la cathédrale
-        d = s.porte_cathedrale(); f.plan('tenture', W, [(-LY - .1, -.02), (LY + .1, -.02), (LY + .1, ZC + .2), (-LY - .1, ZC + .2)], [d], 0.)
+        d = s.porte_cathedrale(); bw, bh = s.TROU; f.plan('tenture', W, [(-LY - .1, -.02), (LY + .1, -.02), (LY + .1, ZC + .2), (-LY - .1, ZC + .2)], [d] + ([A((bw + .1, .1), (bw + .1, bh + .15), (-bw - .1, bh + .15), (-bw - .1, .1))] if s.reve else []), 0.)
         s.lambris(W, -LY + .1, -3.2); s.lambris(W, 3.2, 3.95); s.lambris(W, 5.85, LY - .1)
         for u in (-3.10, 3.10): s.pilastre_mur(W, u, l=.36)
         # corniche peinte, tout autour
@@ -140,25 +140,39 @@ class Salon(Hall):
             I, J = np.meshgrid(np.arange(nx - 1), np.arange(ny - 1), indexing='ij'); f.ajoute('velours_bleu', V, np.stack([I * ny + J, (I + 1) * ny + J, (I + 1) * ny + J + 1, I * ny + J + 1], -1).reshape(-1, 4))
         s.feux.append(dict(type='baie', R=R, c=C))
     # ------------------------------------------------ la cheminée : hotte de pierre, plaque qui pivote
+    TROU = .47 * ECH, 1.20 * ECH       # demi-largeur et sommet du passage, derrière la plaque
     def hotte(s):
-        f = s.f; W = MURS['O']; D = HD; F = Repere(W.o - W.n * D, W.ex, W.ey, W.n); l = 2.92; f.dalle('mortier', F, A((-l + .04, 0), (l - .04, 0), (l - .04, 8.4), (-l + .04, 8.4)), .05, D, .01)
+        f = s.f; W = MURS['O']; D = HD; bw, bh = s.TROU; F = Repere(W.o - W.n * D, W.ex, W.ey, W.n); l = 2.92; [f.dalle('mortier', F, A((u0, z0), (u1, z0), (u1, z1), (u0, z1)), .05, D, .01) for u0, u1, z0, z1 in (((-l + .04, -bw, 0, 8.4), (bw, l - .04, 0, 8.4), (-bw, bw, bh, 8.4), (-bw, bw, 0, .17 * ECH)) if s.reve else ((-l + .04, l - .04, 0, 8.4),))]
         z = 0.
         while z < 8.3 and not s.lod:
             h = s.f.al(.30, .46); u = -l
-            while u < l - .01: q = min(l, u + s.f.al(.42, .95)); q = l if l - q < .25 else q; f.pierre('pierre', F, u, q, z, min(z + h, 8.4), relief=.035); u = q
+            while u < l - .01:
+                q = min(l, u + s.f.al(.42, .95)); q = l if l - q < .25 else q
+                if not (s.reve and q > -bw - .05 and u < bw + .05 and z < bh + .1 and z + h > .15 * ECH): f.pierre('pierre', F, u, q, z, min(z + h, 8.4), relief=.035)
+                u = q
             for d in (-1, 1): G = Repere(F(d * l, 0, 0), W.n * d, A(0, 0, 1), -W.ex * d); f.pierre('pierre', G, -.02 if d > 0 else -D, D if d > 0 else .02, z, min(z + h, 8.4), relief=.02)
             z += h
         for zz, e, h in ((6.15, .22, .16), (6.02, .12, .12), (8.42, .2, .18)): f.poutre('taille', F(-l - .06, zz, -e / 2 + .05), F(l + .06, zz, -e / 2 + .05), e + .1, h, ch=.03)
         # la plaque de fonte : un oisillon-chouette roulé en boule dans un soleil ; elle pivote (secret). `ouvre` en degrés
-        ouvre = math.radians(46 if s.reve else 5); k = ECH; p0 = A(-LX + D + .135, -.46 * k, .20 * k); ex = A(math.sin(ouvre), math.cos(ouvre), 0); T = Repere(p0, ex, A(0, 0, 1), np.cross(A(0, 0, 1), ex)); w, hh = .92 * k, .98 * k; c = ogive(w, hh, 9, .75) + (w / 2, 0); f.dalle('fonte', T, c, -.022, .02, .014); f.balaye('fonte', T(c[:, 0], c[:, 1], -.03), *rect(.05, .035, .012), haut=T.n, ch=0)
+        ouvre = math.radians(-74 if s.reve else 5); k = ECH; p0 = A(-LX + D + (-.10 if s.reve else .135), -.455 * k, .20 * k); ex = A(math.sin(ouvre), math.cos(ouvre), 0); T = Repere(p0, ex, A(0, 0, 1), np.cross(A(0, 0, 1), ex)); w, hh = .92 * k, .98 * k; c = ogive(w, hh, 9, .75) + (w / 2, 0); f.dalle('fonte', T, c, -.022, .02, .014); f.balaye('fonte', T(c[:, 0], c[:, 1], -.03), *rect(.05, .035, .012), haut=T.n, ch=0)
         t = np.linspace(0, 2 * PI, 37)[:-1]; cx, cz = w / 2, hh * .46
         for r, e in ((.23 * k, .016), (.13 * k, .020)): f.tube('fonte', T(cx + r * np.cos(t), cz + r * np.sin(t), -.03), e, 8, T.n, ferme=True)
         for i in range(16): a = i * PI / 8; f.balaye('fonte', T(cx + np.array([.25, .30, .35]) * k * np.cos(a) , cz + np.array([.25, .30, .35]) * k * np.sin(a), -.03), *rect(.040, .022, .006), haut=T.n, ch=0, ech=[1., .8, .15])
         q = np.linspace(0, 1, 30); f.tube('fonte', T(cx + .11 * k * (1 - q * .9) * np.cos(q * 9), cz + .11 * k * (1 - q * .9) * np.sin(q * 9), -.035), .016, 8, T.n, ech=1 - .6 * q)
+        if s.reve: s.passage_caves()
         # le fil de sable doré : il sort de sous la sole, déborde, et va vers la porte en suivant les joints
         x = -LX + D + 1.13 * k; P = [(x - .25, .42, .20 * 1), (x + .005, .44, .192), (x + .022, .445, .09), (x + .03, .45, .012), (x + .18, .50, .008), (x + .45, .38, .008)]
         P = np.array(P); t = np.linspace(0, 1, 40); tt = np.linspace(0, 1, len(P)); P = np.stack([np.interp(t, tt, P[:, i]) for i in range(3)], 1); f.balaye('sable_or', P, *rect(.050, .006, .002), haut=(0, 1, 0) if False else (.3, 0, 1), ch=0, ech=.6 + .5 * np.abs(np.sin(t * 9)))
         r = np.linspace(.001, .17, 8); f.tourne('sable_or', A(x + .10, .455, .0), np.c_[r, .040 * (1 - r / .17) ** 1.3 + .002][::-1], 30)
+    def passage_caves(s):
+        """Derrière la plaque : un couloir de pierre qui descend, et au fond la lueur bleu-vert des champignons."""
+        f = s.f; up = A(0, 0, 1); bw, bh = s.TROU; x0, x1, z0 = -LX + HD - .03, -LX - 3.4, .17 * ECH
+        for d in (-1, 1): G = Repere(A(x0, d * bw, 0), A(-d, 0, 0), up, A(0, d, 0)); [f.pierre('pierre', G, *sorted((-d * 0 + d * u0, d * (u0 + .48))), z, z + .36, relief=.03) for u0 in np.arange(0, 3.9, .48) for z in np.arange(-1.6, bh + .1, .36)] if not s.lod else f.dalle('mortier', G, A((min(0, d * 3.9), -1.6), (max(0, d * 3.9), -1.6), (max(0, d * 3.9), bh), (min(0, d * 3.9), bh)), 0, .1)
+        f.dalle('pierre', Repere(A(0, 0, bh), A(1, 0, 0), A(0, 1, 0), up), A((x1, -bw), (x0, -bw), (x0, bw), (x1, bw)), 0, .12, .01)
+        for i in range(9): x = x0 - .12 - i * .34; z = z0 - .03 - i * .19; f.dalle('taille', Repere(A(0, 0, z), A(1, 0, 0), A(0, 1, 0), up), A((x - .36, -bw), (x, -bw), (x, bw), (x - .36, bw)), 0, -.24, .025)
+        f.dalle('fond_caves', Repere(A(x1, 0, 0), A(0, 1, 0), up, A(-1, 0, 0)), A((-bw, -1.7), (bw, -1.7), (bw, bh), (-bw, bh)), 0, .03, .002)
+        for y, z, r in ((-.52, -.9, .10), (-.36, -1.05, .07), (.44, -.75, .12), (.58, -1.0, .08), (.12, -1.2, .06)): f.tourne('champignon', A(x1 + .25, y, z), A((.02, -.4), (.022, -.02), (r, 0), (r * .85, r * .45), (r * .4, r * .75), (.001, r * .82)), 18)
+        for x, d, z, r in ((-9.6, 1, .62, .07), (-9.9, 1, 1.25, .05), (-10.5, 1, .9, .10), (-10.3, -1, 1.35, .06), (-11.2, -1, .55, .11), (-11.6, 1, 1.45, .08), (-11.9, -1, 1.05, .07)): f.tourne('champignon', A(x, d * (bw - .16), z), A((.012, -.14), (.014, -.01), (r, 0), (r * .85, r * .45), (r * .4, r * .75), (.001, r * .82)), 18, axe=(0, -d * .8, .6))      # et d'autres, accrochés aux murs
     # ------------------------------------------------ sol, charpente
     def dallage(s):
         f = s.f; up = A(0, 0, 1); R = Repere(A(0, 0, 0), A(1, 0, 0), A(0, 1, 0), up); f.plan('joint', R, [(-LX - .4, -LY - 1.2), (LX + .4, -LY - 1.2), (LX + .4, LY + .4), (-LX - .4, LY + .4)], (), -.022 if not s.lod else 0.)
@@ -284,6 +298,7 @@ def matieres_salon(argile=False, reve=False):
         n.p(Base_Color=n.mele(e, c, (.85, .52, .14)), Metallic=n.math('MULTIPLY', e, .8), Roughness=n.math('SUBTRACT', .62, n.math('MULTIPLY', e, .32)), Emission_Color=(1., .66, .26), Emission_Strength=n.math('MULTIPLY', e, 2.2 if reve else .10), Normal=n.relief(fil, .35, .006)); return n.m
     gris = MA.simple('gris_s', (.34, .33, .31), .75) if argile else None
     M['tenture'] = gris or tenture(); M['nuit_peinte'] = gris or nuit_peinte(); M['dalle_sol'] = gris or MA.carreau('dalle_sol', (.060, .047, .042), (.150, .112, .088), (.030, .022, .018), .24); M['fonte'] = gris or MA.simple('fonte_plaque', (.022, .018, .017), .46, Metallic=.6)
+    M['fond_caves'] = MA.lueur('fond_caves', (.02, .42, .36), .55); M['champignon'] = MA.lueur('champignon', (.10, .95, .72), 3.2)
     M['sable_or'] = MA.simple('sable_or', (.75, .48, .14), .55) if argile else MA.lueur('sable_or', (1., .50, .09), .75); M['sable_pas'] = MA.simple('sable_pas', (.95, .62, .20), .45, Metallic=.15); M['verre_f'] = SO._mat('verre_f', SO.m_vitre); return M
 
 def m_monde(s, chemin, maree=0.):
@@ -308,6 +323,7 @@ def trophee(place, ident, largeur, hauteur, avance, entier, graine=1, reve=False
         except Exception as e: print('trophée ignoré', f, ident, repr(e))
     return SO.trophee_attente(sum(map(ord, place)), largeur, hauteur, avance, entier) if os.environ.get('SALON_ATTENTE') else None
 INSTANT = dict(cerf=.14, licorne=.47, lievre=.45, mammouth=.55, truite=.45, dragon=.40, ecusson=.46, autruche=.46, morse=.57, phacochere=.45, grenouille=.45, globe=.45)      # instant du rêve montré par chaque trophée (fraction de sa boucle)
+# l'autruche monte à 0,69 m en rêve (M/T/LISTE.md) ; on garde sa cote réelle ici pour que le réel et le rêve aient la même échelle : à sa place, il reste 0,9 m au-dessus d'elle
 COTES = dict(cerf=(.77, .95), licorne=(.42, 1.05), lievre=(.37, .60), mammouth=(.52, .81), truite=(.64, .45), dragon=(.51, .51), ecusson=(.52, .57), autruche=(.55, .96), morse=(.53, .66), phacochere=(.49, .68), grenouille=(.45, .52), globe=(.62, .66))      # largeur, hauteur, mouvement compris (M/T/LISTE.md)
 PENCHE = dict(honneur=24, hautg=12, hautd=12, coin=12, cathedrale=14, pilastre1=7, pilastre2=7, pilastre3=7, fenetre=7, intime=0)      # accrochés haut, ils se penchent vers la pièce (degrés)
 def baleine_mer():
@@ -331,7 +347,12 @@ def chouette(reve=False):
             n = ' '.join(m.name for m in o.data.materials if m)
             if 'braise' in n: o.lightgroup = 'sable'
             if o.name.startswith(('buche', 'cerne', 'braise', 'tige')): o['buches'] = 1
-    if reve: import salon_outils as SO; e = SO.oeil_ouvert(R, 1); e.lightgroup = 'sable'
+    if reve:
+        import salon_outils as SO; e = SO.oeil_ouvert(R, 1); e.lightgroup = 'lampe'; bw, bh = Salon.TROU[0] / ECH, Salon.TROU[1] / ECH; cadre_ = HL.ogive(2 * bw, bh - .20, 9, .75) + (0, .20)
+        for o in list(R.children):           # le cœur de briques s'ouvre en ogive : le fond de boîte part, et les briques qui bouchaient le passage
+            if o.type != 'MESH' or not o.name.startswith(('brique', 'boite')): continue
+            P = np.array([tuple(o.matrix_local @ v.co) for v in o.data.vertices]); c, t = P.mean(0), np.ptp(P, axis=0)
+            if (t[0] > 1.8 and t[2] > 1.8 and abs(c[1]) < .05) or (o.name.startswith('brique') and dedans(cadre_, [c[0]], [c[2]])[0]): bpy.data.objects.remove(o)
     return R
 
 def construire(reve=False, lod=0, argile=False, lumiere=True):
@@ -340,10 +361,11 @@ def construire(reve=False, lod=0, argile=False, lumiere=True):
     h = Salon(reve, lod); h.sombres = []; h.murs(); h.fenetre_mer(); h.hotte(); h.dallage(); h.charpente(); h.tribune(); h.peupler(); h.desordre_feu()
     M = None if lod else matieres_salon(argile, reve); h.M = M; h.obs = h.f.objets(M, prefixe='salon')
     for o in h.obs:
-        o.lightgroup = dict(vitrail='bougies', cire='bougies', fond_dore='sable', sable_or='sable').get(o['mat'], '')
+        o.lightgroup = dict(fond_caves='lampe', champignon='lampe', vitrail='bougies', cire='bougies', fond_dore='sable', sable_or='sable').get(o['mat'], '')
         if o['mat'] == 'verre_f': o.visible_shadow = o.visible_diffuse = False
     poser(h)
     if lumiere and not lod: lumieres(h)
+    if reve and lumiere and not lod: HL.lampe('lampe_caves', 'POINT', (-LX - 2.2, 0, -.1), 34., (.10, .95, .75), 'lampe', shadow_soft_size=.2)
     return h
 
 def poser(h):
@@ -433,6 +455,8 @@ def camera(vue, pano=True, fov=None, pos=None, az=None, el=None):
 def principal():
     opt = dict((a[2:].split('=') + ['1'])[:2] for a in sys.argv[1:] if a.startswith('--'))
     if 'finir-foyer' in opt: import finir as F; return finir_foyer(opt['finir-foyer'], opt['sortie'], dict(F.DOSE, **{k: float(opt[k]) for k in F.DOSE if k in opt}))
+    if 'cercles' in opt: [print(v, *c, sep='\n   ') for v, c in cercles_au_sol(opt['cercles']).items()]; return
+    if 'env' in opt: print('env.webp, part devinée :', environnement(opt['env'])); return
     import bpy, tempfile, importlib
     T = os.environ.get('SALON_TRAVAIL', os.path.join(tempfile.gettempdir(), 'salon')); os.makedirs(T, exist_ok=True); t0 = time.time(); dit = lambda *a: print(f'[{time.time() - t0:6.1f}s]', *a, flush=True); reve = 'reve' in opt
     def scene():
@@ -516,15 +540,72 @@ def finir_foyer(exr, d, dose):
     amb = g['nuit'] + g['bougies'] + g['lampe']; ecrire('foyer-ambiance', amb, max(.05, np.percentile(amb, 99.8))); ecrire('foyer-lumiere', g['sable'], max(.05, np.percentile(g['sable'], 99.7))); ecrire('foyer-matiere', al, 1.)
     Image.fromarray((F.agx((amb + g['sable']) * 2 ** dose['expo'], dose['sat'], dose['puiss']) * 255).clip(0, 255).astype('u1')).save(f'{d}/foyer-apercu.png'); json.dump(J, open(f'{d}/foyer.json', 'w'))
 
-# cercles de sable : où l'on pose le pied ; d'où l'on va où (aller et retour, cinq au plus)
-PIEDS = dict(seuil=(6.75, 3.55, .02), tapis=(-2.05, -.2, .04), ras=(-4.9, 2.1, .04), foyer=(-2.2, -.9, .04), chouette=(-6.6, -.9, .22), manteau=(-7.9, .75, 4.72), chasse=(-1.2, 4.2, .02), lave=(4.6, 2.3, .02), fenetre=(-2.2, -4.8, .02), piano=(2.9, -3.6, .02), trophee=(7.9, 5.4, .02), cabinet=(6.2, -.9, .02), tribune=(7.3, 2.3, 3.97))
-LIENS = [('seuil', 'tapis'), ('seuil', 'lave'), ('seuil', 'trophee'), ('seuil', 'chasse'), ('seuil', 'cabinet'), ('tapis', 'ras'), ('tapis', 'foyer'), ('ras', 'foyer'), ('foyer', 'chouette'), ('tapis', 'chasse'), ('tapis', 'fenetre'), ('ras', 'chouette'), ('ras', 'chasse'), ('chouette', 'manteau'), ('manteau', 'tribune'), ('manteau', 'fenetre'), ('lave', 'fenetre'), ('lave', 'piano'), ('lave', 'cabinet'), ('fenetre', 'piano'), ('piano', 'cabinet'), ('piano', 'tribune'), ('cabinet', 'trophee'), ('tribune', 'chasse'), ('tribune', 'trophee')]
-AILLEURS = {('tapis', 'foyer'): (-1.6, -3.3, .03), ('chouette', 'foyer'): (-5.0, -2.9, .03), ('ras', 'foyer'): (-4.6, 3.6, .03), ('foyer', 'tapis'): (-3.0, -2.4, .04)}      # depuis certaines vues, le cercle se pose à côté : rien devant le feu
-def cercles(app): return [dict(vers=i, de=[v for v in voisins(i) if (i, v) not in AILLEURS], pos=app(q)) for i, q in PIEDS.items()] + [dict(vers=i, de=[v], pos=app(q)) for (i, v), q in AILLEURS.items()]
+# cercles de sable : où l'on arrive (PIEDS), d'où l'on va où (LIENS, aller et retour), et les portes (SORTIES) ; cinq au plus par vue, sorties comprises.
+# Leur place exacte dans chaque vue est cherchée par `cercles_au_sol` sur les dalles réellement visibles.
+PIEDS = dict(seuil=(6.75, 3.55, .02), tapis=(-1.9, -.2, .04), foyer=(-2.2, -1.6, .04), ras=(-4.9, 2.1, .04), chouette=(-6.3, -2.9, .02), manteau=(-6.3, 3.2, .02), chasse=(-1.2, 4.6, .02), lave=(4.9, 2.6, .02), fenetre=(-.6, -4.9, .02), piano=(3.4, -4.4, .02), trophee=(7.4, 5.4, .02), cabinet=(6.4, -.9, .02), tribune=(7.35, 1.6, 4.0))
+OBJETS = {('cathedrale', 'chouette'): (-8.85, 4.9, 2.25), ('hall', 'trophee'): (8.85, 4.5, 1.4), ('fenetre', 'tapis'): (-5.8, -5.6, 2.3), ('lave', 'piano'): (4.05, -5.15, .03), ('lave', 'fenetre'): (-3.0, -5.15, .03), ('tapis', 'ras'): (-5.35, 1.62, .03), ('hall', 'cabinet'): (8.85, 3.9, .7), ('manteau', 'chouette'): (-7.7, 1.45, 5.7), ('manteau', 'tribune'): (-7.7, 1.45, 5.7), ('manteau', 'fenetre'): (-7.7, 1.45, 5.7), ('tribune', 'manteau'): (7.1, 1.6, 4.9), ('tribune', 'chasse'): (7.1, 1.6, 4.9), ('tribune', 'piano'): (7.4, -4.6, 2.3)}      # pas de dalle en vue : le cercle se pose devant l'objet
+LIENS = [('seuil', 'tapis'), ('seuil', 'lave'), ('seuil', 'trophee'), ('seuil', 'cabinet'), ('tapis', 'ras'), ('tapis', 'foyer'), ('tapis', 'chasse'), ('tapis', 'fenetre'), ('foyer', 'ras'), ('foyer', 'chouette'), ('ras', 'chouette'), ('chouette', 'manteau'), ('manteau', 'tribune'), ('manteau', 'fenetre'), ('chasse', 'tribune'),
+         ('lave', 'fenetre'), ('lave', 'piano'), ('lave', 'cabinet'), ('piano', 'cabinet'), ('piano', 'tribune'), ('cabinet', 'trophee')]
+SORTIES = dict(hall=('hall/fauteuil', 'Le hall', (8.5, 3.9, .02), ('seuil', 'cabinet', 'trophee'), 'dm-passage'), cathedrale=('cathedrale/transept', 'La cathédrale', (-8.2, 4.9, .02), ('foyer', 'chasse', 'chouette'), 'dm-passage'),
+               caves=('caves/cheminee', 'Derrière la plaque', (-6.85, -1.5, .24), ('foyer', 'ras'), 'dm-secret'), jeu=('salle-de-jeu/seuil', 'La porte de souris', (8.3, 5.4, 3.98), ('tribune',), 'dm-secret'))
+def voisins(v): return [b if a == v else a for a, b in LIENS if v in (a, b)]
+def cercles_au_sol(D, l=1333, h=657):
+    """Hors de Blender, après loin.mjs : pour chaque vue, pose chaque cercle sur une dalle que l'on voit vraiment (carte des distances), au plus près de la vraie place, sans chevauchement ; écrit `cercles` et `sorties` dans lieux.json."""
+    from PIL import Image
+    app = lambda p: [round(float(p[0]), 3), round(float(p[2]), 3), round(-float(p[1]), 3)]; C, S, bilan = [], [], {}
+    for v, q in VUES.items():
+        if v == 'foyer-feu': continue
+        m = np.asarray(Image.open(f'{D}/{v}-loin.webp').convert('RGB')).astype(int); dist = .5 * (4095. / np.maximum(m[..., 0] * 16 + m[..., 1] // 16, 1)) ** 2; H_, L_ = dist.shape; o = A(*q['pos']); a, e = math.radians(q['az']), math.radians(q['el'])
+        av = A(math.sin(a) * math.cos(e), math.cos(a) * math.cos(e), math.sin(e)); dr = A(math.cos(a), -math.sin(a), 0); ht = np.cross(dr, av); tx = math.tan(math.radians(q['champ'])); ty = tx * h / l; ar = q.get('arrivee', (0, 0)); a2, e2 = math.radians(q['az'] + ar[0]), math.radians(q['el'] + ar[1]); av2 = A(math.sin(a2) * math.cos(e2), math.cos(a2) * math.cos(e2), math.sin(e2)); dr2 = A(math.cos(a2), -math.sin(a2), 0); ht2 = np.cross(dr2, av2)
+        def vu(P):           # distance lue dans la direction de P, et place à l'écran (0 à 1, y vers le haut)
+            d = np.asarray(P, float) - o; n = np.linalg.norm(d, axis=-1); z = d @ av; x, y = d @ dr, d @ ht; i = ((np.degrees(np.arctan2(x, z)) + 75) / 150 * L_).astype(int).clip(0, L_ - 1); j = ((42 - np.degrees(np.arcsin(np.clip(y / n, -1, 1)))) / 84 * H_).astype(int).clip(0, H_ - 1); k_ = dist[j, i]; z, x, y = d @ av2, d @ dr2, d @ ht2; return k_, n, np.where(z > .05, .5 + .5 * x / np.maximum(z, .05) / tx, 9.), np.where(z > .05, .5 + .5 * y / np.maximum(z, .05) / ty, 9.)
+        zs = [3.975] if v == 'tribune' else []; G = [np.stack(np.meshgrid(np.arange(-8.7, 8.8, .12), np.arange(-6.3, 6.8, .12), [.03, .24, *zs], indexing='ij'), -1).reshape(-1, 3)][0]; G = G[((G[:, 2] < .1) & ((G[:, 0] > -6.4) | (np.abs(G[:, 1]) > 2.8))) | ((G[:, 2] > 1) & (G[:, 0] > 7.15)) | ((np.abs(G[:, 2] - .24) < .01) & (G[:, 0] > -7.1) & (G[:, 0] < -6.55) & (np.abs(G[:, 1]) < 2.3))]      # dalles, sole de la cheminée, plancher de la tribune
+        k, n, x, y = vu(G); ok = (np.abs(k - n) < .05 + .03 * n) & (x > .06) & (x < .94) & (y > .068) & (y < .9) & ~((y < .155) & ((x < .105) | (x > .895)))
+        for dx, dy in ((.16, 0), (-.16, 0), (0, .16), (0, -.16)): kk, nn, _, _ = vu(G + A(dx, dy, 0)); ok &= np.abs(kk - nn) < .10 + .05 * nn      # rien ne mord sur le disque
+        G, x, y, n = G[ok], x[ok], y[ok], n[ok]; faits = []; buts = [(w, A(*PIEDS[w]), None) for w in voisins(v)] + [(s, A(*SORTIES[s][2]), s) for s in SORTIES if v in SORTIES[s][3]]
+        if v == 'tribune': buts = [(w, p if s != 'jeu' else A(8.3, 5.4, 3.98), s) for w, p, s in buts]
+        def gene(p):          # d'abord ce qui est devant nous, puis le reste
+            d = p - o; return abs((math.degrees(math.atan2(d[0], d[1])) - q['az'] + 180) % 360 - 180)
+        cadre = lambda p: (lambda z: (float(z[2]), float(z[3])))(vu(np.asarray(p, float)[None]) if False else [u[0] for u in vu(np.asarray(p, float)[None])])
+        for w, p, s in sorted(buts, key=lambda b: ((b[0], v) not in OBJETS, gene(b[1]))):
+            ou = ''
+            if (w, v) in OBJETS: c = A(*OBJETS[w, v]); X, Y = cadre(c); faits.append((X, Y)); ou = 'devant l’objet'
+            else:
+                d = p - o; az = (math.degrees(math.atan2(d[0], d[1])) - q['az'] - ar[0] + 180) % 360 - 180; X, Y = cadre(p); devant = .04 < X < .96 and .04 < Y < .95; bx = X if devant else (.5 + .5 * math.tan(math.radians(az)) / tx if abs(az) < q['champ'] else (.06 if az < 0 else .94)); loin_ = np.hypot(*(G[:, :2] - p[:2]).T) if len(G) else np.zeros(0)
+                cout = 3.2 * np.abs(x - bx) + (.10 * loin_ if abs(az) < q['champ'] + 4 else 2. * y + .05 * n); libre = (np.abs(x - bx) < .16) if abs(az) < q['champ'] else (np.abs(x - bx) < .24) & (n < 7.)
+                for X, Y in faits: libre &= ~((np.abs(x - X) * l < 165) & (np.abs(y - Y) * h < 74))
+                if abs(az) < 125 and libre.any(): i = np.where(libre, cout, 1e9).argmin(); c = G[i]; faits.append((x[i], y[i])); ou = 'au sol'
+                else: c = p; ou = 'au bord (hors du cadre, à %d°)' % az
+            bilan.setdefault(v, []).append((w, ou, *[round(t_, 2) for t_ in cadre(c)], [round(float(t_), 2) for t_ in c]))
+            if s: S.append(dict(vers=SORTIES[s][0], nom=SORTIES[s][1], pos=app(c), de=[v], classe=SORTIES[s][4]))
+            else: C.append(dict(vers=w, de=[v], pos=app(c)))
+    J = json.load(open(f'{D}/lieux.json')); J['cercles'], J['sorties'] = C, S
+    for w in J['vues']:
+        w.pop('arrivee', None)
+        if 'arrivee' in VUES[w['id']]: w['arrivee'] = list(VUES[w['id']]['arrivee'])
+    json.dump(J, open(f'{D}/lieux.json', 'w'), ensure_ascii=False, separators=(',', ':')); return bilan
+def environnement(D):
+    """Hors de Blender : env.webp, tour complet 1024 x 512 (nord au centre) vu du milieu du tapis, à hauteur d'œil. `tapis` d'abord, les autres vues pour ce qu'elle ne voit pas : chaque direction est portée sur la pièce, puis lue là où une vue voit ce point."""
+    from PIL import Image
+    L_, H_ = 1024, 512; lo, la = np.meshgrid((np.arange(L_) + .5) / L_ * 2 * PI - PI, PI / 2 - (np.arange(H_) + .5) / H_ * PI); d = np.stack([np.sin(lo) * np.cos(la), np.cos(lo) * np.cos(la), np.sin(la)], -1); o = A(-1.2, 0, 1.7); pente = (ZF - ZC - .5) / LY
+    T = np.full(d.shape[:2], 1e9)           # murs, sol, deux pans du toit
+    for n, c in ((A(1, 0, 0), LX), (A(-1, 0, 0), LX - HD), (A(0, 1, 0), LY), (A(0, -1, 0), LY), (A(0, 0, -1), 0.), (unit(A(0, pente, 1)), ZF / math.hypot(1, pente)), (unit(A(0, -pente, 1)), ZF / math.hypot(1, pente))):
+        k = d @ n; t = (c - o @ n) / np.where(k > 1e-4, k, 1e-9); T = np.where((k > 1e-4) & (t > 0), np.minimum(T, t), T)
+    P = o + d * T[..., None]; som = np.zeros((H_, L_, 3)); poids = np.zeros((H_, L_)); ordre = ['tapis', 'foyer', 'seuil', 'manteau', 'chasse', 'fenetre', 'piano', 'cabinet', 'lave', 'tribune', 'trophee']
+    for v in ordre:
+        q = VUES[v]; im = np.asarray(Image.open(f'{D}/{v}.webp').convert('RGB').resize((1024, 574), 1)).astype(float); m = np.asarray(Image.open(f'{D}/{v}-loin.webp').convert('RGB')).astype(int); dist = .5 * (4095. / np.maximum(m[..., 0] * 16 + m[..., 1] // 16, 1)) ** 2; a, e = math.radians(q['az']), math.radians(q['el']); av = A(math.sin(a) * math.cos(e), math.cos(a) * math.cos(e), math.sin(e)); dr = A(math.cos(a), -math.sin(a), 0); ht = np.cross(dr, av); w = P - A(*q['pos']); n = np.linalg.norm(w, axis=-1)
+        U = (np.degrees(np.arctan2(w @ dr, w @ av)) + 75) / 150; V = (42 - np.degrees(np.arcsin(np.clip((w @ ht) / n, -1, 1)))) / 84; dans = (U > .01) & (U < .99) & (V > .01) & (V < .99); k = dist[(V.clip(0, .999) * dist.shape[0]).astype(int), (U.clip(0, .999) * dist.shape[1]).astype(int)]; bord = np.minimum(np.minimum(U, 1 - U), np.minimum(V, 1 - V)).clip(0, .12) / .12
+        p = dans * bord * np.exp(-np.abs(np.log(np.maximum(k, .1) / n)) * 3.) * (4. if v == 'tapis' else 1.) ** 2; p = p ** 2 + 1e-12 * dans; c = im[(V.clip(0, .999) * 574).astype(int), (U.clip(0, .999) * 1024).astype(int)]; som += c * p[..., None]; poids += p
+    E = som / np.maximum(poids, 1e-30)[..., None]; vide = poids <= 0
+    if vide.any():           # ce qu'aucune vue ne voit : la couleur des environs
+        r_ = np.where(vide, 0, 1.); f = E * r_[..., None]
+        for _ in range(60): f = (f + np.roll(f, 2, 1) + np.roll(f, -2, 1) + np.vstack([f[2:], f[-2:]]) + np.vstack([f[:2], f[:-2]])) / 5; r_ = (r_ + np.roll(r_, 2, 1) + np.roll(r_, -2, 1) + np.vstack([r_[2:], r_[-2:]]) + np.vstack([r_[:2], r_[:-2]])) / 5
+        E = np.where(vide[..., None], f / np.maximum(r_, 1e-6)[..., None], E)
+    Image.fromarray(E.clip(0, 255).astype('u1')).save(f'{D}/env.webp', quality=88, method=6); return round(float(vide.mean()), 4)
+REVEES = dict(chouette='Elle vous a vu', feu='Il est froid', plaque='Des marches', lave='La cire est sortie', pantoufles='Parties sans prévenir', dejeuner='Le bal', chasse='Le veneur change d’avis', tonte='Plus léger que l’air', peche='La rivière a pris de la hauteur', bergere='La grande couverture', cartes='Revanche du gibier', canards='La migration', loup='Il dort enfin', corbeaux='L’épouvantail danse', escargot='La poursuite continue')
 def etiquettes():
     try: import merveilles_trophees as X; return {k: v[0] for k, v in X._T.items()}
     except Exception: return {}
-def voisins(v): return [b if a == v else a for a, b in LIENS if v in (a, b)]
 def geometrie(D, total, dit, reve=False):
     """decor.glb (un maillage, positions seules, sans flammes ni bûches qui bougent) et lieux.json, en repère appareil."""
     import bpy, bmesh
@@ -547,9 +628,12 @@ def geometrie(D, total, dit, reve=False):
     P, F = np.vstack(P).astype('f4'), np.vstack(F); dit('géométrie', len(obj), 'objets', len(F), 'triangles'); me = bpy.data.meshes.new('decor'); me.vertices.add(len(P)); me.vertices.foreach_set('co', P.ravel()); me.loops.add(len(F) * 3); me.loops.foreach_set('vertex_index', F.ravel().astype('i4')); me.polygons.add(len(F)); me.polygons.foreach_set('loop_start', np.arange(len(F), dtype='i4') * 3); me.update(calc_edges=True); me.validate(); o = bpy.data.objects.new('decor', me); bpy.context.scene.collection.objects.link(o)
     bpy.ops.object.select_all(action='DESELECT'); o.select_set(True); bpy.context.view_layer.objects.active = o; bpy.ops.export_scene.gltf(filepath=f'{D}/decor.glb', use_selection=True, export_normals=False, export_texcoords=False, export_materials='NONE', export_yup=True); dit('decor.glb', os.path.getsize(f'{D}/decor.glb') // 1024, 'Kio')
     vues = {i: v for i, v in VUES.items() if i != 'foyer-feu'}; T = lambda i, c, r, e, **q: dict(id=i, centre=app(c), rayon=r, etiquette=e, **q)
-    J = dict(origine=[-18, 0, 2], vues=[dict(id=i, nom=v['nom'], pos=app(v['pos']), az=v['az'], el=v['el'], champ=v['champ']) for i, v in vues.items()], flammes=[dict(p=app(f['p']), t=round(f['t'], 3), g='bougies') for f in h.flammes if not f['feu']],
+    J = dict(origine=[-18, 0, 2], vues=[dict(id=i, nom=v['nom'], pos=app(v['pos']), az=v['az'], el=v['el'], champ=v['champ'], **(dict(arrivee=list(v['arrivee'])) if 'arrivee' in v else {})) for i, v in vues.items()], flammes=[dict(p=app(f['p']), t=round(f['t'], 3), g='bougies') for f in h.flammes if not f['feu']],
              foyer=dict(centre=app((-LX + HD + .33 * ECH, 0, .31 * ECH)), largeur=round(1.5 * ECH, 2), hauteur=round(1.4 * ECH, 2), profondeur=round(.5 * ECH, 2), flammes=[dict(p=app(f['p']), t=round(f['t'], 3)) for f in h.flammes if f['feu']]),
              touches=[T('chouette', (-8.0, 0, 3.15), 1.5, 'La chouette dort'), T('feu', (-8.1, 0, 1.1), 1.2, 'Le feu'), T('plaque', (-8.5, 0, 1.0), .5, 'La plaque a bougé ?', de=['chouette', 'ras', 'foyer']), T('lave', (4.12, 1.12, 1.2), .45, 'La lampe à lave'), T('porte-hall', (LX, 3.9, .9), .95, 'La porte du hall'), T('porte-cathedrale', (-LX, 4.9, 1.6), 1.1, 'La cathédrale'), T('pantoufles', (-6.05, 1.05, .1), .25, 'Encore tièdes'), T('piano', (4.95, -6.5, .9), .8, 'Le piano')] + [T(n, MURS[k](u, z, -.1), round(l * .42, 2), e) for (n, (k, u, z, l, b)), e in zip(TABLEAUX.items(), ('Le déjeuner de chasse', 'La chasse à courre', 'La tonte', 'La pêche miraculeuse', 'La sieste', 'La belote du soir', 'L’affût', 'L’insomnie', 'Le thé de l’épouvantail', 'La poursuite'))] + [T('trophee-' + n, q, .6, etiquettes().get(_r[5], 'Il dort, je crois')) for n, (q, *_r) in TROPHEES.items() if _r[5]],
-             cercles=cercles(app))
+             cercles=[], sorties=[])
+    if reve:
+        for t_ in J['touches']: t_['etiquette'] = REVEES.get(t_['id'], t_['etiquette'])
+    #      # posés ensuite par --cercles, sur les cartes de distances
     json.dump(J, open(f'{D}/lieux.json', 'w'), ensure_ascii=False, separators=(',', ':')); dit('lieux.json', len(J['flammes']), 'flammes')
 if __name__ == '__main__': principal()

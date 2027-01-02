@@ -104,6 +104,7 @@
       let a = target(w, h, fmt, filter), b = target(w, h, fmt, filter);
       return { get r() { return a; }, get w() { return b; }, swap() { const t = a; a = b; b = t; }, W: w, H: h };
     }
+    let defaut = null;   // cible qui remplace l'écran (option « calque »)
     const mfb = gl.createFramebuffer(); all.fb.push(mfb);
     const ATT = [gl.COLOR_ATTACHMENT0, gl.COLOR_ATTACHMENT1, gl.COLOR_ATTACHMENT2];
     function run(P, out, out2, out3) {
@@ -112,8 +113,8 @@
         const o = [out, out2, out3].filter(Boolean);
         o.forEach((t, k) => gl.framebufferTexture2D(gl.FRAMEBUFFER, ATT[k], gl.TEXTURE_2D, t.tex, 0));
         gl.drawBuffers(ATT.slice(0, o.length));
-      } else gl.bindFramebuffer(gl.FRAMEBUFFER, out ? out.fb : null);
-      gl.viewport(0, 0, out ? out.w : canvas.width, out ? out.h : canvas.height);
+      } else gl.bindFramebuffer(gl.FRAMEBUFFER, out ? out.fb : defaut && defaut.fb);
+      gl.viewport(0, 0, out ? out.w : defaut ? defaut.w : canvas.width, out ? out.h : defaut ? defaut.h : canvas.height);
       gl.bindVertexArray(vao);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
       if (out2) {
@@ -134,7 +135,7 @@
       all.tex.length = all.fb.length = all.prog.length = 0;
     }
     function lose() { try { const e = gl.getExtension('WEBGL_lose_context'); if (e) e.loseContext(); } catch (err) { /* rien */ } }
-    return { gl, full, program, texture, target, double, run, clear, read, rend, vers, relache, free, lose, vao };
+    return { gl, full, program, texture, target, double, run, clear, read, rend, vers, relache, free, lose, vao, sortieSur: (t) => { defaut = t; } };
   }
 
   /* ───────── les matières du foyer : images générées (feu-images.js), ramenées à la teinte moyenne du décor peint ─────────
@@ -334,20 +335,26 @@
       q: QUAL[opt.qualite] ? opt.qualite : (juge ? juge.niveau : 'normale'), glow: opt.halo, smoke: opt.fumee, sparks: opt.etincelles, g: opt.gravite, o2: opt.oxygene, auto: opt.auto, pause: false, vitesse: opt.vitesse,
     };
     const son = opt.son || null;
-    const sonne = (n, a, b) => { try { if (son && son.evenement) son.evenement(n, a, b); } catch (e) { /* rien */ } };
+    let muet = false;
+    const sonne = (n, a, b) => { try { if (!muet && son && son.evenement) son.evenement(n, a, b); } catch (e) { /* rien */ } };
 
+    /* option « calque » (brique raccord) : le moteur sans sa page. Il partage le canevas (donc le contexte WebGL 2) de son hôte,
+       écrit flammes, bûches, braises, fumée et objets, sans décor, dans une texture (R.sortie, couleur prémultipliée, valeurs linéaires d'affichage),
+       et n’a pas de boucle : l’hôte appelle tracer(dt). calque = { canvas, W, H, U, echelle: {qualité: points par unité}, atre: { ox, oy, ow, oh, floor, yF, yB, cx, L },
+       forme(g, col) : trace l'ouverture de l'âtre, duree: lenteur de la combustion, braises: masse qui reste toujours, dureeSel } */
+    const CQ = opt.calque || null;
     if (getComputedStyle(hote).position === 'static') hote.style.position = 'relative';
-    const canvas = document.createElement('canvas');
-    canvas.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none';
-    canvas.setAttribute('aria-hidden', 'true');
+    const canvas = CQ ? CQ.canvas : document.createElement('canvas');
+    if (!CQ) canvas.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none';
+    if (!CQ) canvas.setAttribute('aria-hidden', 'true');
     const hud = document.createElement('canvas');
     hud.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;display:block;pointer-events:none';
     hud.setAttribute('aria-hidden', 'true');
-    hote.appendChild(canvas); hote.appendChild(hud);
+    if (!CQ) hote.appendChild(canvas); hote.appendChild(hud);
     const hctx = hud.getContext('2d');
     hud.width = Math.max(1, Math.round((hote.clientWidth || window.innerWidth) * Math.min(2, window.devicePixelRatio || 1))); hud.height = Math.max(1, Math.round((hote.clientHeight || window.innerHeight) * Math.min(2, window.devicePixelRatio || 1)));   // à sa taille dès le départ
 
-    let W = Math.max(2, hote.clientWidth || window.innerWidth), H = Math.max(2, hote.clientHeight || window.innerHeight);
+    let W = CQ ? CQ.W : Math.max(2, hote.clientWidth || window.innerWidth), H = CQ ? CQ.H : Math.max(2, hote.clientHeight || window.innerHeight);
     const dpr = () => Math.min(2, window.devicePixelRatio || 1);
     let U = Math.min(H, W * 1.4);
     let detruit = false, raf = 0, last = 0, lost = false, repli = null, R = null;
@@ -361,8 +368,9 @@
       const Q = QUAL[qk];
       let cs = Math.min(dpr(), Q.comp);
       if (!window.VoyagesAndroid && window.matchMedia && matchMedia('(hover: hover) and (pointer: fine)').matches) cs = Math.min(cs, Math.sqrt(2073600 / (W * H))); // ordinateur : 1920×1080 de rendu au plus
+      if (CQ) cs = CQ.echelle[qk] || 1;
       const cw = Math.max(2, Math.round(W * cs)), ch = Math.max(2, Math.round(H * cs));
-      canvas.width = cw; canvas.height = ch;
+      if (!CQ) { canvas.width = cw; canvas.height = ch; }
       const K = kit(canvas, G.VS), gl = K.gl;
       const EW = Math.max(8, Math.round(cw / 2)), EH = Math.max(8, Math.round(ch / 2));
       const r = {
@@ -378,6 +386,7 @@
       // pyramide du halo : 1/2 … 1/32 de l'image d'émission
       let w = EW, h = EH;
       for (let i = 0; i < 5; i++) { w = Math.max(2, w >> 1); h = Math.max(2, h >> 1); r.D.push(K.target(w, h)); if (i < 4) r.Up.push(K.target(w, h)); }
+      if (CQ) { r.sortie = K.target(cw, ch); K.sortieSur(r.sortie); r.lueur = { pbo: gl.createBuffer(), sync: null, d: null, rgb: [0, 0, 0] }; }
       for (const k in G.FS) r.pg[k] = K.program(G.FS[k]);
       r.pg.spark = K.program(G.FS_SPARK, G.VS_SPARK);
       r.pg.emet = K.program(G.FS_EMET, G.VS_EMET); r.pg.boite = K.program(G.FS_BOITE, G.VS_BOITE); r.pg.spr = K.program(G.FS_SPR, G.VS_SPR);
@@ -402,8 +411,7 @@
     }
     function onLost(e) { e.preventDefault(); lost = true; cancelAnimationFrame(raf); raf = 0; }
     function onRestored() { try { layout(); R = initGL(cfg.q); lost = false; peindre(); for (let i = 0; i < 30; i++) { monde(1 / 30); pack(); step(1 / 30); } planifier(); } catch (e) { basculerRepli(e); } }
-    canvas.addEventListener('webglcontextlost', onLost);
-    canvas.addEventListener('webglcontextrestored', onRestored);
+    if (!CQ) { canvas.addEventListener('webglcontextlost', onLost); canvas.addEventListener('webglcontextrestored', onRestored); }
 
     /* ───────── l'état de la scène ───────── */
     let E = [], uid = 0, VT = 0, lastAdd = 0, gen = 0;
@@ -442,9 +450,17 @@
     }
 
     function layout() {
-      U = Math.min(H, W * 1.4);
+      U = CQ ? CQ.U : Math.min(H, W * 1.4);
       const D = DEC[cfg.scene] || {};
       lay = { dom: { x: 0, y: 0, w: W, h: H }, sol: H };
+      if (CQ) {
+        const a = CQ.atre, L = a.L;
+        lay = Object.assign({ mw: a.ow, L, r: L * 0.115, bx: a.cx - a.ow * 0.4, bw: a.ow * 0.8, bh: H * 0.085, sol: a.floor }, a);
+        lay.bed = { x: a.cx, y: a.floor - lay.r * 0.1, w: L * 0.86, h: lay.r * 0.8 };
+        lay.dom = { x: 0, y: 0, w: W, h: H };
+        lay.tir = { x: a.cx, y: a.oy + H * 0.04, w: a.ow * 0.2, h: H * 0.17 };
+        return;
+      }
       if (cfg.scene === 'foyer') {
         const portrait = W < H, bas = H < 480;
         const floor = H * (portrait ? 0.76 : bas ? 0.78 : 0.8), cx = W / 2;
@@ -497,9 +513,9 @@
       if (repli) { repli.regler({ scene: cfg.scene }); dire('scene', cfg.scene); return; }
       fluide(R); viderChamps(); R.vT = -1; R.lit.vu = false; R.lit.jeter = !!R.lit.sync;   // la relecture en route appartient à l'ancienne scène
       peindre();
-      if (cfg.scene === 'foyer') { const h = lay.oh * 0.36; if (!IMG.has('chenet')) IMG.set('chenet', chenet()); listesIm.set('chenets', [-1, 1].map((k) => ({ image: 'chenet', x: lay.cx + k * lay.ow * 0.31, y: lay.yF - lay.oh * 0.02 - h / 2, w: h / 2, h, devant: 0.92, miroir: k > 0 }))); }
+      if (cfg.scene === 'foyer' && !CQ) { const h = lay.oh * 0.36; if (!IMG.has('chenet')) IMG.set('chenet', chenet()); listesIm.set('chenets', [-1, 1].map((k) => ({ image: 'chenet', x: lay.cx + k * lay.ow * 0.31, y: lay.yF - lay.oh * 0.02 - h / 2, w: h / 2, h, devant: 0.92, miroir: k > 0 }))); }
       dire('scene', cfg.scene);
-      if (!garderEtat) prechauffer();
+      if (!garderEtat && !CQ) prechauffer();   // en calque : une braise d'abord, puis le feu prend sous les yeux
     }
     function prechauffer() {
       // quelques secondes de simulation pour que le feu soit déjà pris à l'ouverture
@@ -539,6 +555,12 @@
         R.bkOn = 1;
       }
       const mkc = () => { const c = document.createElement('canvas'); c.width = R.cw; c.height = R.ch; const g = c.getContext('2d'); g.scale(R.cw / W, R.ch / H); return [c, g]; };
+      if (CQ) {
+        // pas de décor : seulement l'ouverture (vert), d'où la flamme se voit
+        const [cm, gm] = mkc(); gm.fillStyle = '#000'; gm.fillRect(0, 0, W, H); gm.fillStyle = 'rgb(128,255,0)'; CQ.forme(gm, 0); gm.fill();
+        gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true); gl.bindTexture(gl.TEXTURE_2D, R.ht); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, cm); gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
+        return;
+      }
       const [cc, gc] = mkc(), [ch, gh] = mkc(), [cm, gm] = mkc();
       if (SC().g === 3) peindrePlein(gc, gh, gm, W, H, lay.sol, DEC[cfg.scene] || {}, matieres); else peindreFoyer(gc, gh, gm, W, H, lay, matieres);
       try { const a = gh.getImageData(0, 0, R.cw, R.ch), b = gm.getImageData(0, 0, R.cw, R.ch).data, d = a.data; for (let i = 0; i < d.length; i += 4) { d[i + 1] = b[i + 1]; d[i + 2] = b[i + 2]; } gh.setTransform(1, 0, 0, 1, 0, 0); gh.putImageData(a, 0, 0); } catch (e) { /* image d'une autre origine : pas de masque */ }
@@ -553,7 +575,11 @@
       const gl = R.gl, D = lay.dom, c = document.createElement('canvas'); c.width = R.GVW * 2; c.height = R.GVH * 2;
       const g = c.getContext('2d'); g.fillStyle = '#000'; g.fillRect(0, 0, c.width, c.height); g.setTransform(c.width / D.w, 0, 0, c.height / D.h, -D.x * c.width / D.w, -D.y * c.height / D.h);
       const genre = SC().g;
-      if (genre === 0) {
+      if (genre === 0 && CQ) {
+        const col = lay.tir.w;
+        g.fillStyle = '#f00'; g.fillRect(D.x, D.y, D.w, D.h);
+        g.fillStyle = '#00f'; CQ.forme(g, col); g.fill();
+      } else if (genre === 0) {
         const { ox, oy, ow, floor, cx, tir: t } = lay, col = t.w, gorge = oy - H * 0.075;
         g.fillStyle = '#f00'; g.fillRect(D.x, D.y, D.w, D.h);
         g.fillStyle = '#000'; g.fillRect(ox, oy, ow, floor - oy);
@@ -750,7 +776,8 @@
         const tgt = e.lit ? clamp(0.25 + 0.75 * e.char, 0, 1) * (0.35 + 0.65 * Math.min(1.3, ox)) * (1 + e.boost * 0.5) : 0;
         e.glow += (tgt - e.glow) * (1 - Math.exp(-dt * (tgt > e.glow ? 0.5 : 0.08 * (1 + e.wet * 8))));
         const burn = e.lit ? e.flame * 0.8 + e.glow * 0.45 : e.glow * 0.05;
-        e.mass -= (dt * burn * (0.55 + 0.9 * sInt)) / S.life;
+        e.mass -= (dt * burn * (0.55 + 0.9 * sInt)) / (S.life * ((CQ && CQ.duree) || 1));
+        if (CQ && CQ.braises && e.mass < CQ.braises) e.mass = CQ.braises;
         e.char = Math.min(1, e.char + dt * burn * 0.045);
         // effondrements : la bûche s'affaisse dans une gerbe d'étincelles
         for (const th of [0.55, 0.3]) if (e.sag < (th === 0.55 ? 1 : 2) && e.mass < th) {
@@ -870,7 +897,7 @@
           if (n === 1) impulsion(x - dy * 0.045 * ru, y + dx * 0.045 * ru, 0.08 * ru, 5, dx, dy, 1.15, c);
           addBurst(ox, oy, n > 1 ? 30 : 70, 200, dx, dy, 0.6, [c[0] * 1.4, c[1] * 1.4, c[2] * 1.4, 0.9]);
         });
-        for (const e of E) if (Math.hypot(e.x - x, e.y - y) < 0.2 * ru) { e.salt = p.sel === 'tous' ? SP.ORDRE[(Math.random() * 6) | 0] : p.sel; e.saltT = 14; }
+        for (const e of E) if (Math.hypot(e.x - x, e.y - y) < ((CQ ? 0.34 : 0.2)) * ru) { e.salt = p.sel === 'tous' ? SP.ORDRE[(Math.random() * 6) | 0] : p.sel; e.saltT = (CQ && CQ.dureeSel) || 14; }
         sonne('sel');
       } else if (p.kind === 'lycopode') {
         addBurst(x, y, 40, 120, dx, dy, 0.8, [1.3, 0.85, 0.25, 0.65]);
@@ -1090,7 +1117,7 @@
       gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE);
       pg.spark.use().t('uP', R.P.r).t('uQ', R.Pq.r).t('uT', R.Pt.r).t('uBB', R.bb).f('uRes', W, H).i('uSide', R.Q.side)
         .f('uStreak', streak).f('uGain', gain).f('uW', w).f('uLdr', ldr ? 1 : 0).f('uLint', lint());
-      gl.bindFramebuffer(gl.FRAMEBUFFER, cible ? cible.fb : null);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, cible ? cible.fb : R.sortie ? R.sortie.fb : null);
       gl.viewport(0, 0, cible ? cible.w : R.cw, cible ? cible.h : R.ch);
       gl.bindVertexArray(K.vao);
       gl.drawArrays(gl.TRIANGLES, 0, R.Q.side * R.Q.side * 6);
@@ -1130,7 +1157,7 @@
       K.run(pg.fum, R.Fu);
       uSolDe(pg.comp.use()).t('uBg', R.bg).t('uHt', R.ht).t('uBark', R.bk).f('uBarkOn', R.bkOn).f('uFond', sc === 1 ? R.fond : 0).t('uFu', R.Fu).t('uS', R.S.r).f('uTherm', therm).f('uGain', Dc.clarte || 1).t('uLo', R.Up[3]).t('uO0', R.oOn ? R.O0 : R.bg).t('uO1', O1).f('uOOn', R.oOn)
         .f('uTon', fin).f('uNoir', noir).f('uLint', lint()).f('uPiece', W < H ? 9 : 6).f('uSolY', lay.sol).f('uAtre', lay.ox || 0, lay.oy || 0, (lay.ox || 0) + (lay.ow || 1), lay.yF || 1).f('uBed', lay.bed ? lay.bed.x : 0, lay.bed ? lay.bed.y : 0, lay.bed ? lay.bed.w : 0, lay.bed ? lay.bed.h : 1).t('uE', R.E).t('uBl', R.Up[0]).t('uLt', R.Up[2])
-        .f('uRes', W, H).f('uHtx', 1.5 / R.cw, 1.5 / R.ch).f('uTime', VF).f('uAmb', amb).f('uAmbCol', ac[0], ac[1], ac[2])
+        .f('uCalque', CQ ? 1 : 0).f('uRes', W, H).f('uHtx', 1.5 / R.cw, 1.5 / R.ch).f('uTime', VF).f('uAmb', amb).f('uAmbCol', ac[0], ac[1], ac[2])
         .f('uBloom', (sc === 0 ? 0.27 : 0.42) * cfg.glow).f('uExpo', sc === 0 ? 1.15 : sc === 1 ? 1.25 : sc === 3 ? 1.15 : 1.05).f('uDecor', dec).f('uVig', sc === 0 ? 0.5 : 0.25).f('uRelief', 5)
         .f('uInt', sInt).i('uScene', sc).f('uSph', sph.x, sph.y, sph.r).i('uNL', sc === 0 ? nL : 0).v4('uL', uL).i('uSel', selId)
         .i('uN', sc === 0 ? E.length : 0).v4('uEA', uEA).v4('uEB', uEB).v4('uEG', uEG).v4('uEC', uEC);
@@ -1213,7 +1240,7 @@
     }
     function boucle(now) {
       raf = 0;
-      if (detruit || lost || document.hidden || cfg.pause) return;
+      if (detruit || lost || (!CQ && document.hidden) || cfg.pause) return;
       const brut = last ? (now - last) / 1000 : 1 / 60;
       last = now;
       const dt = clamp(brut, 0, 0.3);
@@ -1239,7 +1266,7 @@
       dessinerHud();
       planifier();
     }
-    function planifier() { if (!raf && !detruit && !lost && !document.hidden && !cfg.pause) { raf = requestAnimationFrame(boucle); } }
+    function planifier() { if (!CQ && !raf && !detruit && !lost && !document.hidden && !cfg.pause) { raf = requestAnimationFrame(boucle); } }
     function onVis() {
       if (document.hidden) { cancelAnimationFrame(raf); raf = 0; blow = null; if (micro) { micro.arreter(); micro = null; if (opt.quandMicro) opt.quandMicro(false, 'onglet caché : micro coupé'); } }
       else { last = 0; planifier(); }
@@ -1247,6 +1274,7 @@
     document.addEventListener('visibilitychange', onVis);
 
     function redimensionner() {
+      if (CQ) return;
       const w = Math.max(2, hote.clientWidth || window.innerWidth), h = Math.max(2, hote.clientHeight || window.innerHeight);
       if (Math.abs(w - W) < 1 && Math.abs(h - H) < 1) return;
       const sx = w / W, sy = h / H, sU = Math.min(h, w * 1.4) / U;
@@ -1269,7 +1297,7 @@
     const onResize = () => { clearTimeout(rTimer); rTimer = setTimeout(redimensionner, 120); };
     window.addEventListener('resize', onResize);
     let ro = null;
-    try { ro = new ResizeObserver(onResize); ro.observe(hote); } catch (e) { /* ancien navigateur */ }
+    if (!CQ) try { ro = new ResizeObserver(onResize); ro.observe(hote); } catch (e) { /* ancien navigateur */ }
 
     function basculerRepli(err) {
       if (repli) return;
@@ -1289,10 +1317,27 @@
       R = initGL(cfg.q);
       setScene(cfg.scene);
     } catch (e) {
+      if (CQ) throw e;
       basculerRepli(e);
       layout();
     }
     planifier();
+
+    /* calque : la teinte et la puissance de ce que le feu émet (le plus petit palier du halo, relu sans bloquer) */
+    function mesurerLueur() {
+      const l = R.lueur, gl = R.gl, t = R.D[4];
+      if (l.sync) {
+        if (gl.clientWaitSync(l.sync, 0, 0) === gl.TIMEOUT_EXPIRED) return;
+        gl.deleteSync(l.sync); l.sync = null;
+        gl.bindBuffer(gl.PIXEL_PACK_BUFFER, l.pbo); gl.getBufferSubData(gl.PIXEL_PACK_BUFFER, 0, l.d); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null);
+        const m = [0, 0, 0], n = l.d.length / 4;
+        for (let i = 0; i < l.d.length; i += 4) for (let k = 0; k < 3; k++) { const v = l.d[i + k]; if (v > 0 && v < 100) m[k] += v / n; }
+        l.rgb = m;
+      }
+      if (!l.d) l.d = new Float32Array(t.w * t.h * 4);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, t.fb); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, l.pbo); gl.bufferData(gl.PIXEL_PACK_BUFFER, l.d.byteLength, gl.STREAM_READ); gl.readPixels(0, 0, t.w, t.h, gl.RGBA, gl.FLOAT, 0); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null);
+      l.sync = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0); gl.flush();
+    }
 
     /* ───────── API ───────── */
     function regler(o) {
@@ -1397,7 +1442,7 @@
       window.removeEventListener('resize', onResize);
       if (ro) ro.disconnect();
       if (micro) micro.arreter();
-      if (R) { R.K.free(); R.K.lose(); }
+      if (R) { R.K.free(); if (!CQ) R.K.lose(); }
       if (repli) repli.detruire();
       hote.innerHTML = '';
     }
@@ -1421,6 +1466,16 @@
         c.getContext('2d').drawImage(cv, 0, 0);
         return Promise.resolve(c);
       },
+      /* ── calque ── */
+      tracer(dt) { if (!CQ || !R || detruit) return; const t = performance.now(); last = t - dt * 1000; boucle(t); mesurerLueur(); },
+      get sortie() { return R && R.sortie; },
+      get lueur() { return R && R.lueur ? R.lueur.rgb : [0, 0, 0]; },
+      get hud() { return hud; },
+      vieillir(s) {   // le temps passé sans qu'on regarde : le bois se consume, les sels s'usent (aucun calcul d'image)
+        muet = true; for (let t = 0, n = Math.min(3600, Math.round(s * 2)); t < n; t++) { VT += 0.5; bruler(0.5); } muet = false;
+        bursts = []; imps = []; proj = []; effets = []; bouffees.length = eclairs.length = 0;
+      },
+      surBuche: (x, y) => !!nearest(x, y, Math.max(12, 0.03 * U)),
       /* ── l'atelier : émetteurs, murs, images, décor, lecture (voir l'en-tête et l'API) ── */
       emetteurs(cle, liste) { if (liste && liste.length) listesEm.set(cle, liste); else listesEm.delete(cle); },
       bouffee(e) { const b = Object.assign({ duree: 0.5 }, e, { _t: 0 }); if (bouffees.length >= 160) bouffees.shift(); bouffees.push(b); return b; },

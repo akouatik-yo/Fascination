@@ -803,13 +803,15 @@ def lame_et_lentille(R):
     f.tourne('fond_oculaire', D(oc(d)), A((.0001, .0), (1.26, .0)) * E, 40, n); f.tourne('pupille_claire', D(oc(d + .02)), A((.0001, .03), (.30, .02), (.36, 0.)) * E, 32, n); f.tourne('lentille', D(oc(d + .05)), A((.0001, .34), (.35, .315), (.7, .235), (1., .12), (1.25, 0.)) * E, 48, n); f.tourne('laiton', D(oc(d + .02)), A((1.24, .0), (1.24, .10), (1.33, .14), (1.36, .06)) * E, 48, n)
     P = lambda x, y, z: D((x, 13.9 + y, z)); B = lambda m, x0, x1, y0, y1, z0, z1: f.ajoute(m, A(*[P(x, y, z) for y in (y0, y1) for x, z in ((x0, z0), (x1, z0), (x1, z1), (x0, z1))]), [(3, 2, 1, 0), (4, 5, 6, 7), (0, 1, 5, 4), (1, 2, 6, 5), (2, 3, 7, 6), (3, 0, 4, 7)])
     B('verre_lame', -3.8, 3.8, .03, .15, -1.3, 1.3); B('lame_depolie', -3.79, -2.3, .151, .157, -1.28, 1.28); B('verre_lame', -1.1, 1.1, .165, .185, -1.1, 1.1)
+    f.ajoute('jour_dessous', A(*[P(1.22 * math.cos(a), .02, 1.22 * math.sin(a)) for a in np.arange(40) * TAU / 40], P(0, .02, 0)), None, [(i, (i + 1) % 40, 40) for i in range(40)])
     g = np.random.default_rng(11)      # la coupe : une tige en rosace, rose et verte
-    for r0, r1, m in ((.0, .22, 'coupe_or'), (.26, .55, 'coupe_rose'), (.60, .78, 'coupe_verte')):
+    for r0, r1, m in ((.0, .28, 'coupe_or'), (.33, .68, 'coupe_rose'), (.75, .98, 'coupe_verte')):
         k = 36; a = np.arange(k) * TAU / k; w = 1 + .05 * np.sin(5 * a) + .02 * g.normal(size=k); X = A(*[P(rr * ww * math.cos(t), .160, rr * ww * math.sin(t)) for rr in (max(r0, .001), r1) for t, ww in zip(a, w)]); f.ajoute(m, X, [(i, (i + 1) % k, k + (i + 1) % k, k + i) for i in range(k)])
     return fini(f, 'lame-et-lentille', R)
 def _m_lentille(nom):
     n = N(nom); n.p(Base_Color=(.012, .030, .045), Roughness=.02, Coat_Weight=1., Coat_Roughness=.01, Transmission_Weight=.75, IOR=1.3, Specular_Tint=(.55, .75, 1., 1.)); return n.m
-FAB.update(lentille=_m_lentille, fond_oculaire=m_simple((.010, .012, .016), .3), pupille_claire=m_lueur((1., .86, .58), 3.2), verre_lame=FAB['verre_fin'], lame_depolie=m_simple((.72, .74, .72), .7), coupe_or=m_lueur((1., .72, .25), .9), coupe_rose=m_lueur((.95, .16, .36), .8), coupe_verte=m_lueur((.16, .75, .42), .7))
+LUIT.update({k: 'lampe' for k in ('pupille_claire', 'coupe_or', 'coupe_rose', 'coupe_verte', 'jour_dessous')})
+FAB.update(lentille=_m_lentille, fond_oculaire=m_simple((.010, .012, .016), .3), pupille_claire=m_lueur((1., .86, .58), 9.), verre_lame=FAB['verre_fin'], lame_depolie=m_simple((.72, .74, .72), .7), coupe_or=m_lueur((1., .62, .14), 3.2), coupe_rose=m_lueur((.95, .07, .24), 2.8), coupe_verte=m_lueur((.07, .60, .28), 2.4), jour_dessous=m_lueur((1., .90, .72), 1.5))
 def labo(dossier, garder=lambda p: True, deplacer=lambda p: None, chanfrein=True):
     """Monte la pièce du module Paillasse & Compagnie (labo.json, labo.bin faits par verriere_labo.mjs) : mêmes objets, mêmes places, matières du manoir. Rend la racine et la liste des verres."""
     J = json.load(open(os.path.join(dossier, 'labo.json'))); b = open(os.path.join(dossier, 'labo.bin'), 'rb').read(); Mo = {m['cle']: m for m in J['modeles']}; C = Matrix(((0, 0, ECH, 0), (ECH, 0, 0, 0), (0, ECH, 0, 0), (0, 0, 0, 1))); Ci = C.inverted(); R = O._racine('labo'); R2 = O._racine('manip'); fait = {}

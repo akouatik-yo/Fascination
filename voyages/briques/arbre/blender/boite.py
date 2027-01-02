@@ -278,7 +278,7 @@ def coque(C, mat, fond=.92, recul=.06):
         u = (y - AVANT) / (fond - AVANT)
         k = 1.03 + recul * math.sin(u * PI * .9)
         q = c + (C - c) * k
-        h = .020 * (crete(t / TAU * 46 + 1.2 * np.sin(y * 2 + t * 3)) - .5) + .03 * (fbm(np.stack([q[:, 0] * 2, q[:, 1] * 2, 0 * t + y * 2], -1), 3, 8) - .5)
+        h = .007 * (crete(t / TAU * 46 + 1.2 * np.sin(y * 2 + t * 3)) - .5) + .03 * (fbm(np.stack([q[:, 0] * 2, q[:, 1] * 2, 0 * t + y * 2], -1), 3, 8) - .5)
         q = c + (q - c) * (1 + h[:, None])
         L.append(np.stack([q[:, 0], 0 * t + y, np.where(q[:, 1] < .02, np.minimum(q[:, 1], -.03), q[:, 1])], -1))
     P = np.array(L).reshape(-1, 3)

@@ -239,7 +239,7 @@ def construire(o):
     botte(R, -1.20, .22, .45, .92)
     for px, py, a in ((-.66, .52, .25), (-.47, .50, .05)):
         sabot(R, px, py, a, .50, M.bois('miel', 'y'), M.uni('creux_s', (.07, .035, .015), .8))
-    LC.tapis_tresse(R, 0., -.36, 1.12, .44, [(.36, .035, .030), (.54, .38, .20), (.085, .100, .130), (.50, .24, .045), (.20, .030, .035)], g)
+    LC.tapis_tresse(R, 0., -.34, 1.10, .38, [(.36, .035, .030), (.54, .38, .20), (.085, .100, .130), (.50, .24, .045), (.20, .030, .035)], g)
 
     # le banc, le plaid, les oreillers ; les livres et le vase de baies
     O._boite(R, M.bois('noyer', 'x'), (1.30, .42, .045), (.92, .55, .33), .010)
@@ -263,11 +263,11 @@ def construire(o):
             q = pts[9 + int(k * 1.7)] + Vector((g.uniform(-.018, .018), g.uniform(-.018, .012), g.uniform(-.016, .016)))
             O._sphere(R, ba, g.uniform(.0085, .012), q, 10, 7)
         grappes.append([round(float(c_), 4) for c_ in p2])
-    lanterne(R, 1.04, -.16, 1.27, .165, 1.62, 44.)
+    lanterne(R, 1.04, -.16, 1.27, .165, 1.62, 62.)
     champignons(R, 1.48, -1.66, -.16, g, 4, 1.35)
     champignons(R, -1.14, -1.64, -.24, g, 3, .8)
     baies(R, -1.60, -1.72, .05, g, 14, 1)
-    aire('foyer', (-1.25, -1.0, .8), (-.2, .2, .4), .6, 5.0, (1., .42, .14), 'lampe')
+    aire('foyer', (-1.25, -1.0, .8), (-.2, .2, .4), .7, 8.5, (1., .44, .15), 'lampe')
     return dict(pendules=[], flammes=[], lampe=[1.04, -.16, 1.27], pantoufles=[[a, b, c] for a, b, c in PANTOUFLES], porte=[-1.02, FOND, .43, .38], grappe=grappes[4], banc=[.28, 1.55, .34, .36],
                 botte=[-1.20, .22], bornes=[[-1.4, -1.25, 0.], [1.4, .75, 1.55]], fond=FOND)
 

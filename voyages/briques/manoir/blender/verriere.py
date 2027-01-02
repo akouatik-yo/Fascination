@@ -158,6 +158,7 @@ class Verriere(Hall):
         while u < -8.5 and not s.lod:      # le dallage du passage
             v = min(u + s.al(.5, .8), -8.48); m = y + s.al(-.3, .3); [f.dalle('dalle_v', H, A((u + .008, a + .008), (v - .008, a + .008), (v - .008, b - .008), (u + .008, b - .008)), -.002, -.03, .012) for a, b in ((y - w / 2, m), (m, y + w / 2))]; u = v
         G = Repere(A(x1 - .02, 0, 0), A(0, -1, 0), A(0, 0, 1), A(1, 0, 0)); q = plein(1.55, 2.38) + (3.5, 0); s.voussoirs(G, q, .30, .34, -.10, .06); f.bande('mortier', G, large(q, .014), -.085, .30); f.plan('mortier', G, [(3.5 - 1.25, -.02), (3.5 + 1.25, -.02), (3.5 + 1.25, 3.), (3.5 - 1.25, 3.)], [large(q, .014)], -.080); f.plan('enduit_v', G, [(3.5 - 1.2, 0), (3.5 + 1.2, 0), (3.5 + 1.2, 3.), (3.5 - 1.2, 3.)], [large(q, .05)], .02)
+        for d in (-1, 1): f.poutre('mortier', A(-8.615, y + d * 1.02, -.05), A(-8.615, y + d * 1.02, 1.75), .17, .46, (0, 1, 0), .004)      # plein de mortier derrière les jambages
         for x in (-14.2, -12.2, -10.6): f.balaye('taille', np.c_[np.full(len(S), x), y + S[:, 0] * .98, S[:, 1] - .02], *rect(.16, .28, .03), haut=(1, 0, 0), ch=0)
         R = Repere(A(x0, y, 0), A(0, 1, 0), A(0, 0, 1), A(-1, 0, 0)); c = plein(1.5, 2.45); s.voussoirs(R, c, .2, .3, -.06, .1); s.planches('pourpre', R, c, .04, .19); [s.penture(R, -.72, z, .9, 1, .02, .10) for z in (.5, 1.7)]; s.anneau(R, .5, 1.1, .08, .02); f.dalle('fond_dore', R, A((-.7, 0), (.7, 0), (.7, .018), (-.7, .018)), .02, .03, .001)
     # ------------------------------------------------ le mur du fond du laboratoire, le mur droit et le repaire
@@ -341,7 +342,7 @@ LOC = dict(comptoir=comptoir, carnivore_en_pot=carnivore_en_pot, theier_en_pot=t
 LOURDS = ('vitrage',)
 def garder_labo(p):
     """Du laboratoire d'origine, ce qui part : la cuisine, le couloir, la porte vers la cuisine, et quelques objets qui barreraient la travée de la porte."""
-    return p['lot'] != 'cuisine' and not (p['lot'] == 'ilot' and p['modele'] not in ('faience-ilot', 'tiroirs-ilot', 'barre-torchon')) and p['modele'] not in ('porte-battant', 'patere-blouse', 'seau', 'balai', 'corde-panier', 'affiche-roulee', 'marchepied', 'fauteuil', 'lierre', 'fougere-pendue', 'fougere-pot') and not (p['modele'] == 'coffre-ouvert' and p['lot'] == 'sol') and not (p['lot'] == 'droite' and 235 < p['M'][3] < 262 and p['M'][7] == 90)
+    return p['lot'] != 'cuisine' and not (p['lot'] == 'ilot' and p['modele'] not in ('faience-ilot', 'tiroirs-ilot', 'barre-torchon')) and p['modele'] not in ('porte-battant', 'patere-blouse', 'seau', 'balai', 'corde-panier', 'affiche-roulee', 'marchepied', 'fauteuil', 'lierre', 'fougere-pendue', 'fougere-pot') and not (p['modele'] in ('coffre-ouvert', 'feuilles-eparses') and p['lot'] == 'sol') and not (p['lot'] == 'droite' and 235 < p['M'][3] < 262 and p['M'][7] == 90)
 def deplacer_labo(p):
     from mathutils import Matrix
     AJ = 200.

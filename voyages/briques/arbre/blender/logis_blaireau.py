@@ -282,6 +282,9 @@ def construire(o):
     # lumière d'ambiance : le rebond d'un feu qu'on ne voit pas, très doux, depuis l'avant droit
     aire('foyer', (1.45, -.9, .7), (0, .3, .6), .5, 7., (1., .42, .14), 'lampe')
 
+    for p in F:                                                            # le bois du coucou avance sur son cadran, joué en direct
+        if p.get('id') == 'coucou':
+            p['c'][1] = round(p['c'][1] - .017, 4)
     fiche = dict(pendules=F, flammes=fl, table=dict(p=[TX, TY, round(zt, 4)], r=.31), tabourets=[[.18, -.43, round(s1, 4)], [1.17, -.45, round(s2, 4)]],
                  porte=[1.07, FOND, .50, .43], lampe=[-.84, -.52, 1.34], bougie=fl[0][:3], fauteuil=[-1.10, -.46, 40.],
                  bornes=[[-1.4, -1.25, 0.], [1.4, .75, 1.55]], fond=FOND)

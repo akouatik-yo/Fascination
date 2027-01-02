@@ -243,6 +243,7 @@ def construire(o):
     champignons(R, 1.10, -1.64, -.24, g, 3, .8)
     baies(R, 1.58, -1.72, .05, g, 14, -1)
     aire('foyer', (-1.35, -1.0, .7), (-.4, .3, .6), .5, 3.5, (1., .42, .14), 'lampe')
+    aire('poteau', (CX - .10, -1.62, .92), (CX, -.95, 1.22), .22, 1.7, (1., .62, .26), 'lampe')     # la pendule commune et le poteau
     aire('sousbois', (1.35, -1.0, .8), (.4, .3, .6), .5, 3.0, (.85, .95, .40), 'lampe')
 
     return dict(pendules=F, flammes=[], lampe=[-.80, -.30, 1.34], lampe2=[1.00, -.34, 1.36], coupe=CX, cloison=[CX, EP, -.965], rondin=[.28, .50, .238], tablebasse=[-1.20, .20, .438],

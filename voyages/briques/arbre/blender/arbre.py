@@ -1,0 +1,398 @@
+"""L'arbre entier, vu de loin, et son tronc vu de près (mêmes volumes, deux caméras).
+   M/blender/bl.sh arbre.py --sortie=DOSSIER --vue=loin|pres [--l=960 --e=24 --seuil=.06] [--logis=DOSSIER des logis cuits]
+Une unité = un mètre des logis. Les trois logis sont posés sur l'écorce comme des tableaux, au bord fondu : en s'approchant, l'image
+d'un logis remplit l'écran et la vraie fenêtre prend sa place sans couture. Ni lune, ni croissant, ni autre île."""
+import json
+import math
+import os
+import random
+import sys
+import time
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import bpy
+import boite
+from boite import *                                                       # noqa: F401,F403
+
+DEMI = math.tan(math.radians(boite.CHAMP) / 2) * 6.2                       # demi-largeur d'une image de logis, dans le plan y = 0 du logis
+# centre (x, z) de chaque fenêtre vivante, et son avancée
+VIVANTS = dict(blaireau=(-4.7, 15.0), cloison=(1.0, 12.1), nouks=(5.3, 16.2))
+DEVANT = -6.9
+
+
+def brin_geant(ctrl, rayons, g, mat, cotes=120, n=420, tours=1.1):
+    P, Q, h, fil = racine(ctrl, rayons, g, cotes, n, tours)
+    o = maillage('brin', P, Q, mat, h, fil=fil)
+    nn = np.empty(len(P) * 3, 'f4')
+    o.data.vertices.foreach_get('normal', nn)
+    return P, nn.reshape(-1, 3)
+
+
+def m_lueur(nom, c, f):
+    """Une vitre éclairée : plus claire au milieu, un peu de vie dedans."""
+    import matieres as H
+    n = H.N(nom)
+    L = n.loc('objet')
+    b = n.bruit(L, 2.2, 3.)
+    k = n.mele(n.rampe(b, (.3, 0), (.75, 1)), tuple(x * .45 for x in c), c)
+    n.p(Base_Color=(0, 0, 0), Emission_Color=k, Emission_Strength=f, Roughness=.3)
+    return n.m
+
+
+def tableau(nom, dossier, x, z, y):
+    """L'image cuite d'un logis, posée sur l'écorce, bord fondu dans la nuit."""
+    import matieres as H
+    n = H.N('logis_' + nom)
+    im = bpy.data.images.load(os.path.join(dossier, nom, 'image.webp'))
+    uv = n('TexCoord', 2)
+    t = n('TexImage', 0, Vector=uv)
+    n.t.nodes[-1].image = im
+    s = n('SeparateXYZ', 0, Vector=uv)
+    sz = n('SeparateXYZ', 1, Vector=uv)
+    d = lambda a: n.math('MULTIPLY', n.math('ABSOLUTE', n.math('SUBTRACT', a, .5)), 2.)     # noqa: E731
+    r = n.math('POWER', n.math('ADD', n.math('POWER', d(s), 4.), n.math('POWER', d(sz), 4.)), .25)
+    a = n.rampe(r, (.80, 1), (.99, 0))
+    e = n('Emission', Color=t, Strength=1.)
+    m = n('MixShader', i0=a, i1=n('BsdfTransparent'), i2=e)
+    n.t.links.new(m, n.sortie.inputs['Surface'])
+    w, h = DEMI, DEMI / boite.RAPPORT
+    o = maillage('tableau', np.array([(x - w, y, z - h), (x + w, y, z - h), (x + w, y, z + h), (x - w, y, z + h)]), np.array([[0, 1, 2, 3]]), n.m, uv=np.array([(0, 0), (1, 0), (1, 1), (0, 1)]), lisse=False)
+    o.visible_diffuse = o.visible_glossy = o.visible_shadow = False
+    point('halo_' + nom, (x, y - 1.2, z - .2), 60., (1., .50, .18), 'lampe', .8)
+
+
+def sol_tronc(x, z):
+    """Jusqu'où avance l'écorce en ce point du tronc (rayon qui s'évase au pied)."""
+    r = 6.2 + 5.5 * math.exp(-max(z, 0) / 5.)
+    return -math.sqrt(max(.2, r * r - x * x))
+
+
+def fenetre(R, x, z, w, h, sorte, g, y=None, deborde=.12, cabane=False):
+    """Une petite fenêtre éclairée : encadrement de bois, petits bois, quelqu'un derrière."""
+    y = sol_tronc(x, z) - .55 if y is None else y
+    K = O._racine('fenetre')
+    K.parent, K.location, K.rotation_euler = R, (x, y, z), (0, 0, math.atan2(x, -y) * .55)
+    n = 40
+    if sorte == 'ronde':
+        C = [(w / 2 * math.cos(TAU * i / n), h / 2 * math.sin(TAU * i / n)) for i in range(n)]
+    else:                                                                # en arc, ou en ogive
+        p = 1. if sorte == 'arc' else 1.5
+        C = [(-w / 2, -h / 2), (w / 2, -h / 2)] + [(w / 2 * math.cos(PI * i / (n - 3)) , h / 2 - w / 2 * p + w / 2 * p * math.sin(PI * i / (n - 3)) ** (1. if p == 1. else .8)) for i in range(n - 2)]
+    v = [(a, .10, b) for a, b in C]
+    O._maille('vitre', v, [tuple(range(len(v)))], m_lueur('vitre%d' % g.randrange(4), g.choice([(1., .46, .12), (1., .54, .18), (1., .40, .09), (1., .60, .26)]), g.uniform(1.7, 3.0)), K, lisse=False, recalc=False)
+    b = M.bois('noyer', 'x')
+    pts = [Vector((a, -.02, c)) for a, c in C] + [Vector((C[0][0], -.02, C[0][1]))]
+    O._tube(K, b, pts, [.085], 90, 8, 'dormant')
+    for k in range(1, 3 if w > .9 else 2):
+        u = -w / 2 + w * k / (3 if w > .9 else 2)
+        O._boite(K, b, (.035, .04, h * .96), (u, .05, -.01 * h), .006)
+    O._boite(K, b, (w * .98, .04, .035), (0, .05, h * .05), .006)
+    O._boite(K, b, (w * 1.28, .30, .07), (0, -.10, -h / 2 - .06), .015)
+    # une silhouette : une tête, deux oreilles, des épaules
+    if g.random() < .6:
+        s, u = M.uni('ombre', (.035, .016, .006), 1.), g.uniform(-.22, .22) * w
+        e = h * .17
+        O._sphere(K, s, e, (u, .085, -h * .12), 14, 9, (1, .2, 1))
+        O._sphere(K, s, e * 1.25, (u, .085, -h * .12 - e * 1.8), 14, 9, (1, .2, 1.2))
+        for q in (-1, 1):
+            O._sphere(K, s, e * .32, (u + q * e * .62, .085, -h * .12 + e * .95), 8, 6, (1, .3, g.choice([1, 2.4])))
+    if g.random() < .7:                                                   # un pot au bord
+        for k in range(7):
+            O._sphere(K, M.uni('fleurs%d' % (k % 3), [(.30, .10, .28), (.42, .24, .06), (.05, .11, .02)][k % 3], .8), g.uniform(.04, .07), (-w * .5 + w * k / 6, -.20, -h / 2 + .02 + g.uniform(0, .07)), 8, 6)
+    if cabane:
+        toit(K, w, h, g)
+    return K
+
+
+def toit(K, w, h, g):
+    """Un petit toit d'ardoises moussues, et sa cheminée."""
+    ard = [M.uni('ardoise%d' % i, c, .8, 0, .5, 20) for i, c in enumerate([(.045, .065, .075), (.060, .080, .070), (.035, .050, .065)])]
+    for s in (-1, 1):
+        for j in range(5):
+            for i in range(5):
+                u = (i + .5 + .5 * (j % 2)) / 5
+                a = Vector((s * (w * .82) * (j + .5) / 5, -.42 + .80 * u, h / 2 + .62 - .58 * (j + .5) / 5 - .0))
+                O._boite(K, ard[(i * 3 + j) % 3], (w * .24, .20, .03), a, .008, 1, (g.uniform(-.05, .05), s * .62, 0))
+    O._tour(K, M.uni('brique', (.22, .075, .045), .9, 0, .6, 30), [(.11, 0), (.11, .55), (.14, .58), (.13, .66), (.09, .66)], 14, (w * .45, .15, h / 2 + .30), fond=False)
+    for s in (-1, 1):
+        O._tube(K, M.bois('noyer', 'y'), [(s * w * .5, .25, -h / 2 - .75), (s * w * .5, -.28, -h / 2 - .12)], [.06], 2, 8, 'jambe')
+
+
+def pont(R, a, b, g, creux=.9):
+    """Une passerelle de corde et ses lanternes."""
+    a, b = Vector(a), Vector(b)
+    n = max(10, int((b - a).length / .28))
+    c = lambda t, h=0.: a.lerp(b, t) + Vector((0, 0, h - creux * 4 * t * (1 - t)))         # noqa: E731
+    d = (b - a).cross(Vector((0, 0, 1))).normalized() * .38
+    co, bo = M.uni('corde', (.30, .19, .08), .9), M.bois('miel', 'x')
+    for i in range(n):
+        o = O._boite(R, bo, (.20, .80, .035), c((i + .5) / n), .006, 1)
+        o.rotation_euler = (0, 0, math.atan2((b - a).y, (b - a).x))
+    for s in (-1, 1):
+        for h, r in ((0., .025), (.62, .022)):
+            O._tube(R, co, [c(t / 24, h) + d * s for t in range(25)], r, 40, 6, 'corde')
+        for i in range(0, n + 1, 2):
+            O._tube(R, co, [c(i / n) + d * s, c(i / n, .62) + d * s], .016, 2, 5, 'corde')
+    for t in (.25, .62):
+        lanterne(R, c(t, .50) - d * 1.1, g, 1.2)
+
+
+def lanterne(R, p, g, f=1.):
+    p = Vector(p)
+    o = O._tour(R, m_lueur('lanterne', (1., .50, .13), 9.), [(.05, -.13), (.085, -.06), (.085, .06), (.05, .12)], 10, p)
+    o.visible_shadow = False
+    O._tour(R, m_or(), [(.11, .11), (.02, .20), (.02, .28)], 10, p, fond=False)
+    O._tour(R, m_or(), [(.001, -.17), (.09, -.15), (.09, -.12)], 10, p)
+    point('lant', p - Vector((0, .25, 0)), 9. * f, (1., .52, .18), 'bougies', .12)
+
+
+def feuillage(R, centres, g, n, taille=.34):
+    """Des touffes de petites feuilles bleu-vert, comme des nuages bas."""
+    rg = np.random.default_rng(g)
+    C = np.array([c[:3] for c in centres])
+    r = np.array([c[3] for c in centres])
+    k = rg.choice(len(C), n, p=r ** 2.2 / (r ** 2.2).sum())
+    d = rg.normal(0, 1, (n, 3))
+    d /= np.linalg.norm(d, axis=1, keepdims=True)
+    P = C[k] + d * (r[k] * rg.uniform(.35, 1.06, n) ** .6)[:, None] * np.array([1, 1, .62])
+    a = d + rg.normal(0, .7, (n, 3)) + np.array([0, -.2, -.1])
+    a /= np.linalg.norm(a, axis=1, keepdims=True)
+    b = np.cross(a, rg.normal(0, 1, (n, 3)))
+    b /= np.linalg.norm(b, axis=1, keepdims=True)
+    L = taille * rg.uniform(.6, 1.35, n)[:, None]
+    nr = np.cross(a, b)
+    V = np.stack([P, P + a * L * .5 + b * L * .30 + nr * L * .06, P + a * L, P + a * L * .5 - b * L * .30 + nr * L * .06], 1).reshape(-1, 3)
+    import matieres as H
+    m = H.N('feuilles_arbre')
+    q = m.bruit(m.loc('objet'), .45, 4.)
+    fin = m.bruit(m.loc('objet'), 5., 3.)
+    c = m.mele(m.rampe(q, (.35, 0), (.68, 1)), (.010, .060, .060), (.040, .190, .165))
+    m.p(Base_Color=m.mele(m.math('MULTIPLY', fin, .6), c, (.085, .26, .20)), Roughness=.6, Specular_IOR_Level=.25, Subsurface_Weight=0.)
+    maillage('feuilles', V, np.arange(n * 4).reshape(-1, 4), m.m, lisse=False)
+
+
+def rocher(R, g, x0, x1, y0, y1, h, mat, n=220):
+    """La falaise : un dessus plat, des pans à pic, du lierre de mousse."""
+    u, v = np.meshgrid(np.linspace(0, 1, n), np.linspace(0, 1, n), indexing='ij')
+    t = u * PI * 1.25 - .35
+    rx, ry = (x1 - x0) / 2, (y1 - y0) / 2
+    k = np.clip(v * 2, 0, 1)
+    f = np.clip(v * 2 - 1, 0, 1)
+    b = fbm(np.stack([np.cos(t) * 3, np.sin(t) * 3, f * 5], -1), 5, g) - .5
+    pan = np.floor(t * 7 + b * 3) * 1.7
+    r = k * (1 + .16 * b + .05 * np.sin(pan)) - .10 * f * (.4 + b)
+    X = (x0 + x1) / 2 + rx * r * np.cos(t)
+    Y = (y0 + y1) / 2 - ry * r * np.sin(t)
+    Z = .35 * (fbm(np.stack([X * .5, Y * .5, 0 * X], -1), 4, g + 3) - .5) * (f == 0) - f * h + b * 1.4 * f
+    i, j = np.meshgrid(np.arange(n - 1), np.arange(n - 1), indexing='ij')
+    i, j = i.ravel(), j.ravel()
+    maillage('falaise', np.stack([X, Y, Z], -1).reshape(-1, 3), np.stack([i * n + j, i * n + j + 1, (i + 1) * n + j + 1, (i + 1) * n + j], -1), mat)
+
+
+def m_roche():
+    import matieres as H
+    n = H.N('roche')
+    L = n.loc('objet')
+    a, b = n.bruit(L, .5, 6., .6), n.bruit(L, 4., 6., .6)
+    c = n.mele(a, (.060, .062, .070), (.19, .18, .17))
+    nz = n('SeparateXYZ', 2, Vector=n('NewGeometry', 1))
+    w = n.math('ADD', n.math('MULTIPLY', nz, .8), n.math('MULTIPLY', a, .6))
+    c = n.mele(n.rampe(w, (.55, 0), (.80, .92)), c, n.mele(b, (.030, .055, .008), (.10, .13, .02)))
+    n.p(Base_Color=c, Roughness=.9, Normal=n.relief(n.math('ADD', a, n.math('MULTIPLY', b, .5)), .9, .25))
+    return n.m
+
+
+def sapin(v, f, x, y, z, h, g):
+    for k in range(7):
+        t = k / 7
+        r, z0 = h * .24 * (1 - t) ** .9, z + h * (.12 + .84 * t)
+        for i in range(11):
+            a = TAU * (i + g.random() * .7) / 11
+            c, s = math.cos(a), math.sin(a)
+            b = len(v)
+            w = r * .34
+            v += [(x, y, z0 + h * .10), (x + c * r - s * w, y + s * r + c * w, z0 - h * .045), (x + c * r * 1.2, y + s * r * 1.2, z0 - h * .075), (x + c * r + s * w, y + s * r - c * w, z0 - h * .045)]
+            f.append((b, b + 1, b + 2, b + 3))
+
+
+def ciel():
+    """Bleu profond, plus clair à l'horizon, des étoiles ; jamais de lune."""
+    import matieres as H                                                  # noqa: F401
+    w = bpy.context.scene.world
+    t = w.node_tree
+    N = t.nodes.new
+    co, sep = N('ShaderNodeTexCoord'), N('ShaderNodeSeparateXYZ')
+    t.links.new(co.outputs['Generated'], sep.inputs[0])
+    r = N('ShaderNodeValToRGB')
+    r.color_ramp.elements[0].position, r.color_ramp.elements[0].color = .0, (.060, .130, .30, 1)
+    r.color_ramp.elements[1].position, r.color_ramp.elements[1].color = .45, (.0055, .012, .045, 1)
+    t.links.new(sep.outputs[2], r.inputs[0])
+    vo = N('ShaderNodeTexVoronoi')
+    vo.inputs['Scale'].default_value = 95.
+    t.links.new(co.outputs['Generated'], vo.inputs['Vector'])
+    e = N('ShaderNodeValToRGB')
+    e.color_ramp.elements[0].position, e.color_ramp.elements[0].color = .0, (2.2, 2.3, 2.6, 1)
+    e.color_ramp.elements[1].position, e.color_ramp.elements[1].color = .045, (0, 0, 0, 1)
+    t.links.new(vo.outputs['Distance'], e.inputs[0])
+    no = N('ShaderNodeMix')
+    no.data_type, no.blend_type = 'RGBA', 'ADD'
+    no.inputs[0].default_value = 1.
+    t.links.new(r.outputs[0], no.inputs[6])
+    t.links.new(e.outputs[0], no.inputs[7])
+    t.links.new(no.outputs[2], t.nodes['Background'].inputs[0])
+    t.nodes['Background'].inputs[1].default_value = .75
+
+
+def construire(o):
+    g = random.Random(12)
+    vue = o.get('vue', 'loin')
+    pres = vue == 'pres'
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    nuit_dehors()
+    for n in ('soir', 'soir2'):
+        bpy.data.objects.remove(bpy.data.objects[n])
+    ciel()
+    aire('soir', (-38, -46, 52), (0, -4, 14), 26, 52000, (.20, .36, 1.), 'nuit')
+    aire('soir2', (40, -30, 22), (2, -4, 16), 16, 15000, (.34, .36, 1.), 'nuit')
+    aire('ventre', (4, -30, 2), (0, -5, 10), 12, 2600, (1., .50, .22), 'lampe')
+    R = O._racine('arbre')
+    ec = m_ecorce('ecorce_arbre', .55)
+    n, c = (900, 190) if pres else (520, 110)
+    nuages = []
+    # le cœur du tronc, puis vingt-deux cordes qui montent des racines aux branches
+    for k in range(5):
+        a = TAU * k / 5
+        nuages.append(brin_geant([(3.2 * math.cos(a), 1 + 3.2 * math.sin(a), -3), (2.9 * math.cos(a + .3), 1 + 2.9 * math.sin(a + .3), 12), (2.4 * math.cos(a + .7), 1 + 2.4 * math.sin(a + .7), 30), (2.6 * math.cos(a + 1.), 1 + 2.6 * math.sin(a + 1.), 44)], [4.0, 3.4, 2.8, 2.0], 60 + k, ec, 90, 200))
+    N = 22
+    for k in range(N):
+        a0 = TAU * (k + .5 * g.random()) / N
+        av = math.sin(a0) < .35                                           # côté regard : plus fin, plus détaillé
+        tw = g.uniform(.25, .6)
+        ray = [g.uniform(.45, .8), g.uniform(.9, 1.25), g.uniform(1.0, 1.35), g.uniform(.95, 1.25), g.uniform(.8, 1.1), g.uniform(.6, .9), g.uniform(.30, .5), .10]
+        lo = g.uniform(13, 24)
+        c0, s0 = math.cos(a0), math.sin(a0)
+        at = lambda r, da, z: (r * math.cos(a0 + da), 1 + r * .95 * math.sin(a0 + da), z)          # noqa: E731
+        ho = g.uniform(33, 46)
+        bo = g.uniform(13, 27) * (1 + .35 * max(0, c0))
+        pts = [(lo * c0, lo * .8 * s0, g.uniform(-7, -2.5)), at(10.5, -.06, .2), at(7.2, .0, 4.5), at(5.4, tw * .35, 13), at(4.9, tw * .7, 24), at(5.6, tw, ho - 6), (bo * .62 * c0, bo * .55 * s0, ho + g.uniform(-1, 3)), (bo * c0, bo * .8 * s0, ho + g.uniform(-4, 5))]
+        nuages.append(brin_geant(pts, ray, 80 + k, ec, c if av else 60, n if av else 260))
+    # de grosses branches qui partent vers la droite, au-dessus du vide
+    br = [([(3, -2, 24), (9, -4, 27), (17, -5, 28.5), (27, -5, 27), (35, -6, 30)], [1.9, 1.5, 1.1, .7, .2]), ([(3, -1, 32), (10, -2, 37), (18, -2, 42), (26, -3, 44)], [1.7, 1.2, .8, .2]),
+          ([(-3, -2, 27), (-9, -4, 31), (-17, -5, 33), (-25, -6, 37)], [1.7, 1.3, .8, .2]), ([(0, -3, 33), (-4, -6, 41), (-9, -7, 48)], [1.5, 1., .3]), ([(1, -3, 34), (5, -6, 43), (12, -7, 50)], [1.5, 1., .3])]
+    for i, (p, r) in enumerate(br):
+        nuages.append(brin_geant(p, r, 130 + i, ec, 110, 360))
+    # devant, des lianes de bois qui bordent les fenêtres vivantes
+    for i, (x, z, s) in enumerate(((-7.6, 15, 1), (-1.9, 13.6, -1), (3.6, 14.6, 1), (8.4, 14, -1), (-2.2, 9.2, 1), (4.2, 9.4, -1))):
+        y = sol_tronc(x, z)
+        nuages.append(brin_geant([(x * 1.35, y - 1.6, 1.), (x + .5 * s, y - .6, z - 6), (x, y - .55, z - 2), (x - .25 * s, y - .6, z + 2), (x + .5 * s, y - .2, z + 7), (x * .7, y + .8, z + 15)], [.8, .55, .46, .44, .5, .3], 150 + i, ec, 150 if pres else 90, 900 if pres else 360))
+    roc = m_roche()
+    rocher(R, 7, -34, 19, -26, 20, 46, roc)
+    # la mousse, là où ça regarde le ciel
+    P, Nn = np.concatenate([a for a, _ in nuages]), np.concatenate([b for _, b in nuages])
+    rg = np.random.default_rng(4)
+    w = np.clip(Nn[:, 2] * 1.2 + .25, 0, 1) * np.clip((fbm(P * .9, 3, 44) - .45) * 8, 0, 1) * (P[:, 1] < 2)
+    if pres:
+        w = w * (np.abs(P[:, 0]) < 11) * (P[:, 2] > 7) * (P[:, 2] < 23)
+    nb = int(o.get('mousse', 260000))
+    if nb:
+        i = rg.choice(len(P), nb, p=w / w.sum())
+        brins('mousse', P[i] + rg.normal(0, .02 if pres else .06, (nb, 3)), Nn[i], nb, .055 if pres else .16, m_mousse(), 3, .0035 if pres else .012, .7)
+    # les trois fenêtres vivantes
+    for nom, (x, z) in VIVANTS.items():
+        if os.path.exists(os.path.join(o.get('logis', ''), nom, 'image.webp')):
+            tableau(nom, o['logis'], x, z, DEVANT - .9)
+    # les autres : une quarantaine de vies
+    F = [(-8.3, 9.0, 1.1, 1.5, 'ogive'), (-5.6, 9.4, .8, .8, 'ronde'), (-2.9, 17.4, .9, 1.3, 'arc'), (1.4, 17.6, 1.1, 1.6, 'ogive'), (-.6, 20.8, 1.3, 1.5, 'arc'), (3.1, 20.9, .8, .8, 'ronde'), (-4.2, 20.6, .9, 1.2, 'arc'), (6.6, 12.1, .9, 1.3, 'ogive'),
+         (4.6, 8.9, .9, .9, 'ronde'), (-7.6, 19.0, .8, 1.1, 'arc'), (7.0, 20.0, .9, 1.2, 'arc'), (-1.9, 8.2, .8, 1.1, 'arc'), (1.6, 24.4, 1.0, 1.4, 'ogive'), (-2.8, 25.4, 1.1, 1.1, 'ronde'), (4.4, 26.3, 1., 1.4, 'arc'), (-5.4, 27.0, 1., 1.3, 'arc'), (.2, 29.6, 1.2, 1.6, 'arc'), (-3.2, 32.0, .9, .9, 'ronde'), (3.0, 32.4, .9, 1.2, 'arc'),
+         (-9.8, 5.2, 1., 1.2, 'arc'), (7.6, 6.2, 1.1, 1.3, 'arc'), (10.4, 3.4, .9, .9, 'ronde'), (-5.2, 4.9, .9, 1.3, 'ogive'), (4.0, 4.4, .8, 1.1, 'arc')]
+    for x, z, w_, h_, s in F:
+        fenetre(R, x, z, w_, h_, s, g, cabane=s == 'arc' and g.random() < .45)
+    for x, y, z in ((15.5, -6.4, 27.0), (24., -6.6, 26.6), (-15, -6.6, 31.6), (17, -3.6, 40.4), (9.4, -5.6, 25.0)):
+        K = fenetre(R, x, z, 1.5, 1.5, 'arc', g, y=y, cabane=True)
+        O._boite(K, M.bois('miel', 'z'), (2.0, 1.5, 1.9), (0, .88, -.05), .03)
+        O._boite(K, M.bois('noyer', 'x'), (2.9, 2.5, .12), (0, .35, -1.05), .03)
+        point('cab', (x, y - 1.2, z), 30., (1., .52, .18), 'bougies', .4)
+    pont(R, (6.2, -7.0, 23.2), (14.2, -7.2, 25.4), g, 1.1)
+    pont(R, (-6.0, -7.2, 24.2), (-13.6, -7.4, 30.2), g, 1.3)
+    if pres:
+        pont(R, (-3.2, -8.2, 10.1), (-9.5, -7.4, 11.4), g, .5)
+    # le pied : la porte, des marches, la loge du concierge, des lanternes
+    y = sol_tronc(0, 1.5) - 1.1
+    KP = O._racine('grande_porte')
+    KP.parent, KP.location = R, (-.6, y, 1.9)
+    O._tour(KP, M.bois('noyer', 'z'), [(1.55, -.3), (1.62, .1), (1.9, .25), (2.15, .05), (2.2, -.4)], 60, (0, 0, 0), rot=(PI / 2, 0, 0), fond=False)
+    O._tour(KP, M.bois('miel', 'z'), [(.001, 0.), (1.6, 0.)], 50, (0, 0, 0), rot=(PI / 2, 0, 0))
+    O._tour(KP, m_lueur('hublot', (1., .55, .18), 3.), [(.001, .05), (.42, .05)], 30, (0, 0, .5), rot=(PI / 2, 0, 0))
+    O._tube(KP, m_or(), [Vector((.44 * math.cos(TAU * i / 30), -.06, .5 + .44 * math.sin(TAU * i / 30))) for i in range(31)], .05, 60, 8, 'cercle')
+    for i in range(11):
+        O._boite(R, roc, (3.2 + i * .12, .75, .30), (-.6 + .22 * i + .03 * i * i, y - .8 - i * .72, .18 - i * .27), .05)
+    for p in ((-3.2, y - .5, 2.6), (2.0, y - .5, 2.6), (-3.0, y - 5, .9), (3.4, y - 5.6, .4)):
+        lanterne(R, p, g, 4.)
+    KL = fenetre(R, -6.4, 1.9, 1.7, 1.3, 'arc', g, y=y - 3.4, cabane=True)
+    O._boite(KL, M.bois('miel', 'z'), (2.3, 1.7, 2.7), (0, 1.0, -.45), .03)
+    point('loge', (-6.4, y - 5., 2.), 40., (1., .52, .18), 'bougies', .4)
+    # feuillages : en nuages au bout des branches, très loin au-dessus
+    L = []
+    for p, r in br:
+        q = O._catmull([Vector(a) for a in p], 14)
+        for i, a in enumerate(q[5:]):
+            for _ in range(3):
+                L.append((a.x + g.uniform(-3, 3), a.y + g.uniform(-2, 3.5), a.z + g.uniform(.4, 4), g.uniform(1.3, 2.7)))
+    for k in range(150):
+        a, d = g.uniform(0, TAU), g.uniform(5, 30)
+        L.append((d * math.cos(a) * 1.05, d * .7 * math.sin(a) + 2, 43 + 11 * (1 - (d / 30) ** 2) + g.uniform(-4, 4), g.uniform(1.8, 3.8)))
+    if not pres:
+        feuillage(R, L, 8, int(o.get('feuilles', 420000)), .42)
+        # la mer, la forêt en bas
+        import matieres as H
+        m = H.N('mer')
+        LL = m.loc('objet')
+        m.p(Base_Color=(.004, .012, .035), Roughness=.16, Specular_IOR_Level=.5, Normal=m.relief(m.bruit(m.fois(LL, (1., 2.4, 1.)), .35, 6., .6), .30, .8))
+        maillage('mer', np.array([(-400, -60, -44.), (700, -60, -44.), (700, 900, -44.), (-400, 900, -44.)]), np.array([[0, 1, 2, 3]]), m.m, lisse=False)
+        v, f = [], []
+        for _ in range(620):
+            x, yy = g.uniform(-26, 78), g.uniform(-34, 26)
+            if x < 20 and yy > -27:
+                continue
+            sapin(v, f, x, yy, -38 - .16 * max(0, x - 20) + g.uniform(-1, 1), g.uniform(5, 11), g)
+        O._maille('sapins', v, f, M.uni('sapin', (.008, .030, .026), .9, 0, 0, 3), R, lisse=False, recalc=False)
+    fiche = dict(vue=vue, demi=DEMI, vivants={k: [x, DEVANT - .9, z] for k, (x, z) in VIVANTS.items()})
+    return fiche
+
+
+CAMERAS = dict(loin=((17., -66., 13.), (7.5, 0., 19.5), 46.), pres=((.3, -27.5, 13.9), (.3, 0., 13.9), 39.5))
+
+
+def cuire_vue(f, sortie, o):
+    s = bpy.context.scene
+    os.makedirs(sortie, exist_ok=True)
+    p, v, ch = CAMERAS[f['vue']]
+    k = bpy.data.cameras.new('oeil')
+    k.sensor_fit, k.angle, k.clip_start, k.clip_end = 'HORIZONTAL', math.radians(ch), .5, 2000
+    c = O._lier(bpy.data.objects.new('oeil', k))
+    c.location, c.rotation_euler = p, (Vector(v) - Vector(p)).to_track_quat('-Z', 'Y').to_euler()
+    s.camera = c
+    l = int(o.get('l', 2560))
+    t0 = time.time()
+    regler(s, l, round(l / RAPPORT), int(o.get('e', 48)), float(o.get('seuil', .04)))
+    s.render.filepath = f'{sortie}/{f["vue"]}.png'
+    bpy.ops.render.render(write_still=True)
+    from PIL import Image
+    Image.open(s.render.filepath).convert('RGB').save(f'{sortie}/{f["vue"]}.webp', quality=88, method=6)
+    # où tombent les fenêtres vivantes dans l'image : centre et demi-largeur, en fractions
+    from bpy_extras.object_utils import world_to_camera_view as proj
+    f['fenetres'] = {}
+    for n, (x, y, z) in f['vivants'].items():
+        a, b = proj(s, c, Vector((x - DEMI, y, z))), proj(s, c, Vector((x + DEMI, y, z)))
+        m = proj(s, c, Vector((x, y, z)))
+        f['fenetres'][n] = [round(m.x, 5), round(1 - m.y, 5), round((b.x - a.x) / 2, 5)]
+    f['oeil'] = dict(p=p, v=v, champ=ch)
+    json.dump(f, open(f'{sortie}/{f["vue"]}.json', 'w'))
+    print('image', f['vue'], round(time.time() - t0), 's', flush=True)
+
+
+if __name__ == '__main__':
+    o = dict((a[2:].split('=') + ['1'])[:2] for a in sys.argv[1:] if a.startswith('--'))
+    f = construire(o)
+    print('objets', len(bpy.data.objects), 'faces', sum(len(m.polygons) for m in bpy.data.meshes), flush=True)
+    cuire_vue(f, o['sortie'], o)

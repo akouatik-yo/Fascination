@@ -8,6 +8,7 @@
   AM.FENETRES = [
     { n: 'blaireau', corps: ['blaireau'], vie: (sc, c, son) => { c[0].montrer('noeud', false); return AM.Blaireau(sc, c[0], son); } },
     { n: 'cloison', corps: ['loutre', 'mousse'], vie: (sc, c, son) => { c[0].montrer('fleur', false); c[1].montrer('echarpe', false); return AM.Cloison(sc, c, son); } },
+    { n: 'nouks', corps: ['corail', 'turquoise', 'miel', 'gros'], vie: (sc, c, son) => AM.Nouks(sc, c, son) },
   ];
   const ECART = 2;      // d'un centre de fenêtre au suivant, en demi-largeurs d'image
   AM.ouvrir = async (hote, o = {}) => {

@@ -61,6 +61,7 @@ def nouk(nom, f, n=40, r=R, lon=.050):
     sq.os('bas', None, (0, 0, 0))
     sq.os('mil', 'bas', (0, 0, r * .95))
     sq.os('haut', 'mil', (0, 0, r * 1.5))
+    sq.os('rien', 'bas', (0, 0, 0))                                       # le fichier range quatre os par point
     z = X[:, 2] / (2 * r)
     W = poids(len(X), sq, bas=lis(.48, .05, z), mil=np.exp(-((z - .52) / .27) ** 2), haut=lis(.50, 1.02, z))
     m = Marionnette(nom, sq)

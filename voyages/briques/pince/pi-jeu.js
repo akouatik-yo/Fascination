@@ -43,6 +43,16 @@
     const pluie = new T.Points(pg, new T.PointsMaterial({ size: .03, vertexColors: true, map: new T.CanvasTexture(e), transparent: true, depthWrite: false })); pluie.renderOrder = 9; pluie.frustumCulled = false; pluie.visible = false; J.scene.add(pluie);
     const lum = new T.PointLight(0xffdcb0, 0, 1.6, 2); J.scene.add(lum);
     F.fond = fond; F.pluie = pluie; F.lum = lum; F.cours = null;
+    /* pendant le gros plan la machine ne bouge plus pour nos yeux : une seule image d'elle, posée derrière */
+    const image = document.createElement('canvas'), vue = new T.CanvasTexture(image); vue.premultiplyAlpha = true; vue.generateMipmaps = false; vue.minFilter = T.LinearFilter;
+    const plan = new T.Mesh(new T.PlaneGeometry(2, 2), new T.ShaderMaterial({ uniforms: { t: { value: vue } }, depthTest: false, depthWrite: false, blending: T.NoBlending,
+      vertexShader: 'varying vec2 v;void main(){v=uv;gl_Position=vec4(position.xy,0.,1.);}', fragmentShader: 'varying vec2 v;uniform sampler2D t;void main(){gl_FragColor=texture2D(t,v);}' }));
+    plan.frustumCulled = false; plan.renderOrder = -20; plan.visible = false; J.scene.add(plan); F.caches = [];
+    F.figer = () => {
+      J.rendu.render(J.scene, J.cam); image.width = J.toile.width; image.height = J.toile.height; image.getContext('2d').drawImage(J.toile, 0, 0); vue.dispose(); vue.needsUpdate = true;
+      J.objet.traverse((o) => { if ((o.isMesh || o.isPoints) && o.visible) { o.visible = false; F.caches.push(o); } }); plan.visible = true;     /* les lampes, elles, restent */
+    };
+    F.rendre = () => { for (const o of F.caches) o.visible = true; F.caches = []; plan.visible = false; };
     return F;
   }
   const doux = (v) => v < 0 ? 0 : v > 1 ? 1 : v * v * (3 - 2 * v);
@@ -50,7 +60,8 @@
     const F = J.fete;
     if (!F.cours) {
       if (!file.length || M.pince.etat === 'lache') return false;
-      const s = file.shift(), m = PI.peluche(T, s.def, 11); m.material.userData.jx = 1; m.renderOrder = 8.5; m.userData.niveau(11); J.scene.add(m);
+      F.figer();
+      const s = file.shift(), m = PI.peluche(T, s.def, 22, true); m.material.userData.jx = 1; m.renderOrder = 8.5; J.scene.add(m);
       F.cours = { ...s, m, t: 0, k: J.gagnes.length }; F.fond.visible = F.pluie.visible = true; jingle(2);
     }
     const s = F.cours, m = s.m, t = s.t += dt, cam = J.cam, id = base(s.id);
@@ -92,7 +103,8 @@
       if (id === 'baleine' && t > 2.3 && t < 4.1 && i < 30) { const v = (t * 1.6 + i / 30) % 1; w.copy(pos).addScaledVector(haut, saut + .15 + v * .3 - v * v * .22).addScaledVector(droite, (i % 2 ? 1 : -1) * v * .1 * ((i % 5) / 5 + .4)); }
       p.setXYZ(i, w.x, w.y, w.z); }
     p.needsUpdate = true; F.pluie.material.opacity = F.fond.material.opacity;
-    if (t > 5.1) { J.scene.remove(m); m.userData.liberer(); F.cours = null; F.fond.visible = F.pluie.visible = false; F.lum.intensity = 0; if (J.options.assise) J.options.assise(s.id); }
+    if (t > 4.5 && F.caches.length) F.rendre();      /* le voile se lève sur la machine redevenue vivante */
+    if (t > 5.1) { F.rendre(); J.scene.remove(m); m.userData.liberer(); F.cours = null; F.fond.visible = F.pluie.visible = false; F.lum.intensity = 0; if (J.options.assise) J.options.assise(s.id); }
     return true;
   }
 

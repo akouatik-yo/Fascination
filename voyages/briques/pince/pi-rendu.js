@@ -5,11 +5,11 @@
   const N = 8, COUCHES = 5;
 
   /* ── coudre les formes en une seule peau ── */
-  function coudre(T, def, O, couches) {
+  function coudre(T, def, O, couches, fin) {
     const pos = [], nor = [], col = [], att = [], cli = [], poi = [], idx = [], ras = [], base = [], C = new T.Color();
     const c1 = new T.Vector3(), c3 = new T.Vector3(), traits = [];
     for (const a of def.parts) if (a.tete && a.poil === 0) { if (a.f === 'e') traits.push([new T.Vector3(...a.p), Math.max(a.s[0], a.s[1])]); else if (a.f === 'c' && !a.nu) traits.push([new T.Vector3(...a.a).add(new T.Vector3(...a.b)).multiplyScalar(.5), Math.max(.008, a.ra * 2)]); else if (a.f === 'tor') traits.push([new T.Vector3(...a.p), a.R]); }
-    const seg = (r) => r > .055 ? [11, 8] : r > .022 ? [7, 5] : [5, 4];
+    const seg = (r) => { const s = r > .055 ? [11, 8] : r > .022 ? [7, 5] : [5, 4]; return fin ? [Math.round(s[0] * 1.35), Math.round(s[1] * 1.35)] : s; };   /* de près, les rondeurs sont rondes */
     function ajouter(g, M, part) {
       const uni = typeof part.c === 'function'; if (uni) { const h = g.toNonIndexed(); g.dispose(); g = h; h.setIndex([...Array(h.attributes.position.count).keys()]); }   /* des pièces de tissu aux bords nets */
       const p = g.attributes.position, n = g.attributes.normal, d = pos.length / 3, nm = new T.Matrix3().getNormalMatrix(M), v = new T.Vector3(), w = new T.Vector3();
@@ -52,7 +52,18 @@
     const tout = new T.InstancedBufferGeometry(); for (const [n, a] of Object.entries(g.attributes)) tout.setAttribute(n, a); tout.setIndex(idx.concat(ras)); tout.instanceCount = 2; tout.boundingSphere = g.boundingSphere; g.userData.tout = tout; return g;
   }
 
-  function velours(T, u) {
+  /* de près (la gagnée seule) : des brins en bruit continu, aux bords fondus par la couverture du lissage, qui s'affinent
+     vers la pointe ; au loin, le grain au seuil, moins coûteux */
+  const DUR = `float grain=piH(floor(vRepos*300.));
+if(vCouche>0.){ if(vAtt.x<.0005) discard; if(grain<vCouche*.84) discard; }
+if(vAtt.x>.0005) diffuseColor.rgb*=.72+.46*vCouche+(piH(floor(vRepos*110.))-.5)*.16+(grain-.5)*.1;`;
+  const FONDU = `float grain=piV(vRepos*340.);
+if(vCouche>0.){ if(vAtt.x<.0005) discard;
+ float seuil=mix(.2,.74,vCouche), flou=max(fwidth(grain)*.75,.035);
+ float a=smoothstep(seuil-flou,seuil+flou,grain)*(1.-.55*vCouche*vCouche);
+ if(a<.04) discard; diffuseColor.a=a; }
+if(vAtt.x>.0005) diffuseColor.rgb*=.56+.62*vCouche+(piV(vRepos*110.)-.5)*.2+(grain-.5)*.12;`;
+  function velours(T, u, fin) {
     const m = new T.MeshStandardMaterial({ vertexColors: true, roughness: .95, metalness: 0 });
     m.onBeforeCompile = (s) => {
       Object.assign(s.uniforms, u);
@@ -71,10 +82,11 @@ transformed+=uD[int(aOs.x)]*aPoids.x+uD[int(aOs.y)]*aPoids.y+uD[int(aOs.z)]*aPoi
 { float d=dot(transformed,uVn)-uV0; if(d>0.){ transformed-=uVn*d; } }   /* écrasée contre la vitre */`);
       s.fragmentShader = `varying vec3 vRepos; varying vec3 vAtt; varying float vCouche;
 float piH(vec3 p){ p=fract(p*.3183+.1); p*=17.; return fract(p.x*p.y*p.z*(p.x+p.y+p.z)); }
+float piV(vec3 x){ vec3 i=floor(x), f=fract(x); f=f*f*(3.-2.*f);
+ return mix(mix(mix(piH(i),piH(i+vec3(1,0,0)),f.x),mix(piH(i+vec3(0,1,0)),piH(i+vec3(1,1,0)),f.x),f.y),
+            mix(mix(piH(i+vec3(0,0,1)),piH(i+vec3(1,0,1)),f.x),mix(piH(i+vec3(0,1,1)),piH(i+vec3(1,1,1)),f.x),f.y),f.z); }
 ` + s.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
-float grain=piH(floor(vRepos*300.));
-if(vCouche>0.){ if(vAtt.x<.0005) discard; if(grain<vCouche*.84) discard; }
-if(vAtt.x>.0005) diffuseColor.rgb*=.72+.46*vCouche+(piH(floor(vRepos*110.))-.5)*.16+(grain-.5)*.1;`)
+${fin ? FONDU : DUR}`)
         .replace('#include <roughnessmap_fragment>', `float roughnessFactor=mix(roughness,.1,vAtt.y);
 diffuseColor.rgb=mix(diffuseColor.rgb,vec3(1.,.82,.62)*max(max(diffuseColor.r,diffuseColor.g),diffuseColor.b)*1.25,max(-vAtt.z,0.)*vCouche*vCouche*.52);   /* la pointe plus claire du duvet */`)
         .replace('#include <opaque_fragment>', `float bord=pow(1.-saturate(abs(dot(normal,normalize(vViewPosition)))),2.5);
@@ -82,15 +94,17 @@ outgoingLight+=(diffuseColor.rgb*vec3(1.,.86,.7)*.75+vec3(.05,.04,.06))*bord*(1.
 outgoingLight+=diffuseColor.rgb*(max(vAtt.z,0.)+.07);
 #include <opaque_fragment>`);
     };
-    m.customProgramCacheKey = () => 'pi-velours';
+    m.customProgramCacheKey = () => 'pi-velours' + (fin ? '-fin' : '');
+    /* la couverture : la couleur se pose, la transparence de la toile reste pleine */
+    if (fin) Object.assign(m, { alphaToCoverage: true, blending: T.CustomBlending, blendSrc: T.OneFactor, blendDst: T.ZeroFactor, blendSrcAlpha: T.OneFactor, blendDstAlpha: T.OneFactor });
     return m;
   }
 
   /* ── une peluche cousue, prête à suivre sa physique ── */
-  PI.peluche = function (T, def, couches = COUCHES) {
+  PI.peluche = function (T, def, couches = COUCHES, fin = false) {
     let mt = 0; const O = [0, 0, 0]; for (const p of def.pts) { const m = p[3] ** 3; mt += m; for (let i = 0; i < 3; i++) O[i] += p[i] * m / mt - O[i] * m / mt; }
     const u = { uD: { value: Array.from({ length: N }, () => new T.Vector3()) }, uTete: { value: new T.Matrix3() }, uCou: { value: new T.Vector3(def.cou[0] - O[0], def.cou[1] - O[1], def.cou[2] - O[2]) }, uCli: { value: 0 }, uNc: { value: couches - 1 }, uVn: { value: new T.Vector3(0, 0, 1) }, uV0: { value: 9 } };
-    const g = coudre(T, def, O, couches), m = new T.Mesh(g, velours(T, u)); m.frustumCulled = false; m.userData.O = O;
+    const g = coudre(T, def, O, couches, fin), m = new T.Mesh(g, velours(T, u, fin)); m.frustumCulled = false; m.userData.O = O;
     const nu = new T.Mesh(g.userData.lisse, m.material); nu.frustumCulled = false; m.add(nu);      /* yeux, fils : dessinés une seule fois */
     /* les paliers : devant, des coques et un seul dessin des perles ; derrière, deux coques et un seul appel */
     m.userData.niveau = (n) => { if (def.couches && n > 2) n += def.couches - 1; const loin = n <= 2; m.geometry = loin ? g.userData.tout : g; nu.visible = !loin; g.instanceCount = n; u.uNc.value = Math.max(1, n - 1); };

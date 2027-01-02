@@ -115,3 +115,5 @@ Escargots : iris coloré, validé (« superbes, je fonds aussi »).
 02/01/2027 13:27, cabine et petit monde, essayés : « C’est splendide et très fluide, bravo. Les herbes et buissons ne me dérangent pas dans cette version. Tu peux laisser comme ça. » VALIDÉ.
 
 02/01/2027 13:31, échecs et dames, essayés : « C’est parfait et très fluide aussi, tu peux laisser comme ça. » VALIDÉ.
+
+02/01/2027 16:43 : « Pour qu’on puisse essayer le système de mise à jour, tu vas pouvoir en créer une première qui corrigera un problème que j’avais oublié de te signaler : vous avez fait un super travail de création et d’animation des merveilles, et on les voit à peine. Il faudrait que quand on clique sur une merveille, une carte ou un tableau, cet objet s’affiche à l’écran, sur fond noir ou très flou dans les couleurs du décor, et qu’il soit possible de le faire tourner et de zoomer dessus. Dans cette vue, il faudrait aussi que le titre ou la description de l’objet soit affiché dans une jolie plaque, comme si on le découvrait dans un musée »

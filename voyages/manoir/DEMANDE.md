@@ -113,3 +113,5 @@ Escargots : iris coloré, validé (« superbes, je fonds aussi »).
 02/01/2027 13:23 : « Les escargots sont vraiment géniaux en gros plan, je les adore ! Il faudrait quand même qu’il y ait un plan large où on peut voir tous ceux qui sont en course. »
 
 02/01/2027 13:27, cabine et petit monde, essayés : « C’est splendide et très fluide, bravo. Les herbes et buissons ne me dérangent pas dans cette version. Tu peux laisser comme ça. » VALIDÉ.
+
+02/01/2027 13:31, échecs et dames, essayés : « C’est parfait et très fluide aussi, tu peux laisser comme ça. » VALIDÉ.

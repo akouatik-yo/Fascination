@@ -46,7 +46,7 @@ def _rigide(p, q, w2, wq):
     return R.astype(F), (qm - np.einsum('tij,j->ti', R, pm)).astype(F)
 
 
-def ossature(X, ref, nb=36, tours=7, graine=2):
+def ossature(X, ref, nb=36, tours=10, graine=2):
     """X : images x sommets x 3. -> os R (b,t,3,3), T (b,t,3) ; joints (v,4) ; poids (v,4) ; erreurs."""
     nt, n = X.shape[:2]
     p = X[ref].astype(F)
@@ -203,7 +203,7 @@ def cartes(plumes, travail, px, en_emission):
             if n.type == 'MATH' and n.operation == 'ABSOLUTE' and n.inputs[0].is_linked and n.inputs[0].links[0].from_node.type == 'VECT_MATH':
                 liens.append((m, n.inputs[0].links[0].from_socket, n.inputs[0]))
                 m.node_tree.links.remove(n.inputs[0].links[0])
-                n.inputs[0].default_value = .66
+                n.inputs[0].default_value = .74
     remettre = en_emission(mats, 'couleur')
     cam = bpy.data.objects.new('cam', bpy.data.cameras.new('cam'))
     s.collection.objects.link(cam)

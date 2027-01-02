@@ -106,8 +106,8 @@
   float so = clamp(pow(nv + ao, exp2(-16. * rug - 1.)) - 1. + ao, 0., 1.);
   vec3 brille = vtReflet(R, rug) * (F0 * ab.x + ab.y);
   /* le métal se reflète en lui-même : dans les creux, sa couleur se multiplie au lieu de s'éteindre */
-  vec3 dore = teinte / max(max(teinte.r, teinte.g), max(teinte.b, .01)), creux = mix(vec3(1.), dore * sqrt(dore), (1. - so) * .8 + .08);
-  brille *= mix(vec3(so), (.35 + .65 * so) * creux * 1.34, metal);
+  vec3 dore = teinte / max(max(teinte.r, teinte.g), max(teinte.b, .01)), creux = mix(vec3(1.), dore, (1. - so) * .8 + .08);
+  brille *= mix(vec3(so), (.35 + .65 * so) * creux * 1.52, metal);
   float vernis = vtMat.x;
   if (vernis > 0.) { vec3 Nc = normalize(nonPerturbedNormal); float nc = clamp(dot(Nc, V), 0., 1.), f = vernis * (.04 + .96 * pow(1. - nc, 5.)); lum *= 1. - f; brille = brille * (1. - f) + vtReflet(reflect(-V, Nc), max(vtMat.y, .03)) * f * mix(1., so, .7); }
   if (vtMat2.x > 0.) lum += teinte * vtMat2.x * pow(1. - nv, 3.) * (E * .25 + vtDoux(Nm)) * ao;
@@ -117,10 +117,11 @@
   const VERRE = `
   vec3 N = normalize(normal), V = normalize(vViewPosition);
   float nv = clamp(abs(dot(N, V)), 0., 1.), rug = max(roughnessFactor, .03), ior = vtMat.x, f0 = pow((ior - 1.) / (ior + 1.), 2.), F = f0 + (1. - f0) * pow(1. - nv, 5.);
-  F *= vtMat.y;
+  F *= vtMat.y * mix(1., smoothstep(.12, .85, 1. - nv), vtMat2.x);
   vec3 dos = refract(-V, N, 1. / ior); if (dot(dos, dos) < .1) dos = reflect(-V, N);
   float bord = pow(1. - nv, 2.5);
-  vec3 c = vtReflet(reflect(-V, N), rug) * F + vtReflet(normalize(dos), rug + .04) * vtTeinte * vtMat.z * (.03 + 1.1 * bord) + vtLueur * (.12 + 1.1 * bord);
+  vec3 miroir = vtReflet(reflect(-V, N), rug) * F; miroir = mix(miroir, miroir / (1. + max(miroir.r, max(miroir.g, miroir.b)) * 3.2 * (1. - smoothstep(.35, .8, 1. - nv))), vtMat2.x);   /* une vitre ne doit pas cacher ce qu'elle protège */
+  vec3 c = miroir + vtReflet(normalize(dos), rug + .04) * vtTeinte * vtMat.z * (.03 + 1.1 * bord) + vtLueur * (.12 + 1.1 * bord);
   float a = clamp(F + vtMat.w * (1. - dot(vtTeinte, vec3(.333))) + vtMat2.y + bord * vtMat2.z, 0., 1.);
   gl_FragColor = vec4(vtTon(c + vtTeinte * vtDoux(transformNormalByInverseViewMatrix(N, viewMatrix)) * .32 * vtMat2.y), a);
   `;
@@ -135,16 +136,16 @@
   `;
   const PLUME = `
   vec3 N = normalize(normal), V = normalize(vViewPosition), Nm = transformNormalByInverseViewMatrix(N, viewMatrix);
-  float nv = clamp(abs(dot(N, V)), .02, 1.), ao = vColor.r, bronze = vColor.g;
-  vec3 teinte = diffuseColor.rgb, E = vec3(0.);
+  float nv = clamp(abs(dot(N, V)), .02, 1.), ao = vColor.r, bronze = vColor.g, metal = vColor.a;
+  vec3 teinte = mix(pow(diffuseColor.rgb, vec3(1.7, 2., 2.)) * vec3(.95, .85, .85), mix(diffuseColor.rgb, vec3(dot(diffuseColor.rgb, vec3(.3, .6, .1))), .5 * metal), clamp(bronze * 1.5, 0., 1.)), E = vec3(0.);
   teinte = mix(teinte, teinte * vec3(.62, 1.22, .80), bronze * vColor.b * smoothstep(.45, 1., nv) * .8);
   for (int i = 0; i < 4; i++) { float l = dot(Nm, vtVers[i]); E += vtLampe[i] * (clamp(l * .88 + .12, 0., 1.) * (.35 + .65 * ao) + .22 * clamp(-l, 0., 1.) * ao); }
-  vec3 lum = teinte * RECIPROCAL_PI * (E + vtDoux(Nm) * ao);
-  vec3 F0 = mix(vec3(.018), teinte * 1.5, .32 * bronze); vec2 ab = vtDFG(nv, .46);
+  vec3 lum = teinte * (1. - metal) * RECIPROCAL_PI * (E + vtDoux(Nm) * ao);
+  vec3 F0 = mix(vec3(.02), teinte, metal); vec2 ab = vtDFG(nv, .46);
   lum += vtReflet(normalize(reflect(-V, N)), .46) * (F0 * ab.x + .25 * ab.y) * ao;
   gl_FragColor = vec4(vtTon(lum), diffuseColor.a);
   `;
-  const COUCHES = 18;
+  const COUCHES = 14;
   const POIL = `
   vec3 N = normalize(normal), V = normalize(vViewPosition), Nm = transformNormalByInverseViewMatrix(N, viewMatrix);
   float nv = clamp(dot(N, V), 0., 1.), h = vtH, ao = texture2D(aoMap, vAoMapUv).r;
@@ -157,8 +158,8 @@
   float al = mix(fil, moyen, smoothstep(.45, 1.3, px)) * vColor.a * mix(1., .55, h);
   if (h < .001) al = 0.;
   if (al < .01) discard;
-  vec3 teinte = vColor.rgb * (.80 + .34 * mix(a1.y, meche, .6)), E = vec3(0.);
-  for (int i = 0; i < 4; i++) { float l = dot(Nm, vtVers[i]); E += vtLampe[i] * (clamp((l + .30) / 1.30, 0., 1.) + (i == 1 || i == 2 ? .9 : .2) * pow(1. - nv, 2.) * clamp(l + .55, 0., 1.) * h); }
+  vec3 teinte = mix(pow(vColor.rgb, vec3(1.3, 1.7, 1.6)) * 1.1, diffuseColor.rgb * vec3(1.62, 1.42, 1.50), .74 - .40 * h) * (.70 + .52 * mix(a1.y, meche, .65)), E = vec3(0.);
+  for (int i = 0; i < 4; i++) { float l = dot(Nm, vtVers[i]); E += vtLampe[i] * (clamp((l + .30) / 1.30, 0., 1.) + (i == 1 || i == 2 ? 3. : .3) * pow(1. - nv, 2.) * clamp(l + .55, 0., 1.) * h); }
   vec3 lum = teinte * RECIPROCAL_PI * (E + vtDoux(Nm)) * mix(ao, 1., .35 * h) * mix(.62, 1.18, h);
   gl_FragColor = vec4(vtTon(lum) * al, al);
   `;
@@ -196,7 +197,7 @@
     const t = d.teinte || [1, 1, 1], m = new t3.MeshStandardMaterial({ color: new t3.Color().setRGB(...t), roughness: d.rugosite === undefined ? .05 : d.rugosite, metalness: 0, transparent: true, depthWrite: false, side: t3.DoubleSide, vertexColors: !!d.sommets });
     m.name = genre; m.userData = d; m.blending = t3.CustomBlending; m.blendEquation = t3.AddEquation; m.blendSrc = t3.OneFactor; m.blendDst = t3.OneMinusSrcAlphaFactor;
     const u = { vtMat: { value: new V4() }, vtMat2: { value: new V4() }, vtTeinte: { value: new V3(...t) }, vtLueur: { value: new V3(...(d.lueur || [0, 0, 0])) } };
-    if (genre === 'verre') { const mince = d.mince ? 1 : 0; u.vtMat.value.set(d.ior || 1.45, mince ? .55 : 1, mince ? 0 : 1, mince ? .25 : .5); u.vtMat2.value.set(0, 0, mince ? .05 : .3, 0); }
+    if (genre === 'verre') { const mince = d.mince ? 1 : 0; u.vtMat.value.set(d.ior || 1.45, mince ? .55 : 1, mince ? 0 : 1, mince ? .25 : .5); u.vtMat2.value.set(mince, 0, mince ? .05 : .3, 0); }
     else if (genre === 'liquide') { u.vtMat.value.set(d.ior || 1.33, 1, 1, .8); u.vtMat2.value.set(0, .35, .4, 0); }
     else if (genre === 'halo') { u.vtMat.value.set(d.force || .3, d.puissance || 0, 0, 0); m.forceSinglePass = true; }
     else u.vtMat.value.set(d.alpha || .4, 0, 0, 0);

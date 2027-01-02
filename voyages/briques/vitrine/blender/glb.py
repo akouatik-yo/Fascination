@@ -68,7 +68,7 @@ class Glb:
         p = dict(attributes=a, material=mat, mode=4,
                  indices=self.acc(idx.astype('u4' if len(pos) > 65535 else 'u2').ravel(), 34963))
         if cibles:
-            p['targets'] = [dict(POSITION=self.acc(c.astype('f4'), 34962, True)) for c in cibles]
+            p['targets'] = [dict(POSITION=self.acc(c.astype('f4'), 34962, True), NORMAL=self.acc(n.astype('f4'), 34962)) for c, n in cibles]
         return p
 
     def maillage(self, prims, **k):

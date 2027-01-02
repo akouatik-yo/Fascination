@@ -347,6 +347,12 @@ def reunir(L, nom):
     if len(obs) > 1:
         with bpy.context.temp_override(active_object=obs[0], selected_editable_objects=obs, selected_objects=obs, object=obs[0]):
             bpy.ops.object.join()
+    import bmesh
+    bm = bmesh.new()                            # des triangles dès maintenant : cuisson et vitrine verront les mêmes
+    bm.from_mesh(obs[0].data)
+    bmesh.ops.triangulate(bm, faces=[f for f in bm.faces if len(f.verts) > 3])
+    bm.to_mesh(obs[0].data)
+    bm.free()
     return obs[0]
 
 
@@ -469,7 +475,11 @@ class Four:
     def lire(self, nom):
         a = np.empty(self.px * self.px * 4, F)
         self.im[nom].pixels.foreach_get(a)
-        return a.reshape(self.px, self.px, 4)[::-1]
+        a = a.reshape(self.px, self.px, 4)[::-1]
+        if nom + '+' in self.im:                # lu sur le maillage dense, sauf là où le rayon l'a manqué
+            b = self.lire(nom + '+')
+            a = np.where((b[..., 3:] > .5) & (np.abs(b[..., :3]).sum(-1, keepdims=True) > 1e-4), b, a)
+        return a
 
 
 def en_emission(mats, quoi):
@@ -570,10 +580,10 @@ def cuisson(o, gr, L, R, px, lampes, cartes=None):
         if p.haut:
             c = extraire(o, {i})
             o.hide_render = True
-            f.cuire(c, 'NORMAL', 'relief', 4, haut=p.haut, portee=.004 * R)
+            f.cuire(c, 'NORMAL', 'relief+', 4, haut=p.haut, portee=.006 * R)
             for quoi in ('couleur', 'matiere'):
                 r = en_emission(mats, quoi)
-                f.cuire(c, 'EMIT', quoi, 4, haut=p.haut, portee=.004 * R)
+                f.cuire(c, 'EMIT', quoi + '+', 4, haut=p.haut, portee=.006 * R)
                 r()
             bpy.data.objects.remove(c)
     o.hide_render = False
@@ -662,23 +672,32 @@ def tableaux(o, gr_de):
     me.corner_normals.foreach_get('vector', no)
     co = lire_co(me)
     a = co[vi[lt]]
+    tan = None
+    if 'atlas' in me.uv_layers:
+        me.calc_tangents(uvmap='atlas')
+        tan, sg = np.empty(nl * 3, F), np.empty(nl, F)
+        me.loops.foreach_get('tangent', tan)
+        me.loops.foreach_get('bitangent_sign', sg)
+        tan = np.concatenate([tan.reshape(-1, 3), sg[:, None]], 1)
     som = ligne(me, 'vt_som', len(me.vertices), typ=np.int32)
-    return dict(lt=lt, piece=piece, groupe=np.array(gr_de)[piece], mat=mat[pf], vi=vi, co=co, som=som, no=no.reshape(-1, 3),
+    return dict(lt=lt, piece=piece, groupe=np.array(gr_de)[piece], mat=mat[pf], vi=vi, co=co, som=som, tan=tan, no=no.reshape(-1, 3),
                 uv=lire_uv(me) if 'atlas' in me.uv_layers else None,
                 col=ligne(me, 'col', len(me.vertices), 'color', 4) if 'col' in me.attributes and me.attributes['col'].domain == 'POINT' else None,
                 aire=np.linalg.norm(np.cross(a[:, 1] - a[:, 0], a[:, 2] - a[:, 0]), axis=1))
 
 
-def fondre(t, tri):
+def fondre(t, tri, tangentes=False):
     """Coins -> sommets uniques."""
     l = t['lt'][tri].ravel()
     k = [t['vi'][l][:, None], np.round(t['no'][l] * 60).astype(np.int32)]
     if t['uv'] is not None:
         k.append(np.round(t['uv'][l] * 8192).astype(np.int32))
+    if tangentes:
+        k.append(np.round(t['tan'][l] * 12).astype(np.int32))
     _, pr, inv = np.unique(np.concatenate(k, 1), axis=0, return_index=True, return_inverse=True)
     l = l[pr]
     v = t['vi'][l]
-    return dict(idx=inv.reshape(-1, 3), co=t['co'][v], no=t['no'][l], uv=None if t['uv'] is None else t['uv'][l] * (1, -1) + (0, 1), v=t['som'][v], piece=np.repeat(t['piece'][tri], 3)[pr],
+    return dict(idx=inv.reshape(-1, 3), co=t['co'][v], no=t['no'][l], uv=None if t['uv'] is None else t['uv'][l] * (1, -1) + (0, 1), v=t['som'][v], piece=np.repeat(t['piece'][tri], 3)[pr], tan=t['tan'][l] if tangentes else None,
                 col=None if t['col'] is None else t['col'][v])
 
 
@@ -700,7 +719,8 @@ def budget(L, cible, R):
     tri = np.array([p.tri for p in L], float)
     if tri.sum() <= cible:
         return []
-    dens = np.array([p.tri / max(p.taille / R, .02) ** 1.2 for p in L])
+    tordu = np.array([1 + min(3, sum(f.area for f in p.me.polygons) / max(np.ptp(lire_co(p.me), 0).max(), 1e-6) ** 2) for p in L])   # replié sur lui-même : il en faut plus
+    dens = tri / np.maximum([p.taille / R for p in L], .02) ** 1.2 / tordu
     bas, hau = 1., dens.max()
     permis = lambda m: np.minimum(tri, np.maximum(tri * m / dens, 60))
     for _ in range(50):
@@ -740,7 +760,7 @@ def exporter(ident, e, px=1024, cible=45000, sortie=None, travail=None):
     gr = grouper(L, R)
     if sq:
         XW = np.concatenate([p.W for p in mous + plumes], 1)
-        sq['R'], sq['T'], sq['j'], sq['w'], err = O.ossature(XW, ip, min(40, 6 + XW.shape[1] // 300))
+        sq['R'], sq['T'], sq['j'], sq['w'], err = O.ossature(XW, ip, min(48, 6 + XW.shape[1] // 300))
         sq['deb'] = np.cumsum([0] + [p.W.shape[1] for p in mous + plumes])
         print('   squelette :', len(sq['R']), 'os,', XW.shape[1], 'sommets, écart médian', round(float(np.median(err)) * 1000, 2), 'mm, 99 % sous', round(float(np.percentile(err, 99)) * 1000, 1), 'mm', flush=True)
         gr.append(dict(rel=np.tile(np.eye(4), (len(temps), 1, 1)), vu=np.ones(len(temps), bool), ref=ip, P=mous, mou=False, fixe=False, sq=True))
@@ -813,15 +833,27 @@ def exporter(ident, e, px=1024, cible=45000, sortie=None, travail=None):
                 tri = np.nonzero((t['groupe'] == g) & (cle[t['mat']] == c) & (t['aire'] > 1e-14))[0]
                 if not len(tri):
                     continue
-                f = fondre(t, tri)
+                f = fondre(t, tri, opaque and bool(gr[g].get('sq')) and 'relief' in tex)
                 cib = None
                 if gr[g]['mou']:
                     p = gr[g]['P'][0]
                     X = np.einsum('tij,tvj->tvi', p.M[:, :3, :3], p.X) + p.M[:, None, :3, 3]
                     if len(gr[g]['P']) == 1:
                         C, gr[g]['W'] = formes(X, p.ref, gr[g]['vu'], R)
-                        cib = [G.repere(x[f['v'] - p.debut]) for x in C]
+                        # les normales suivent aussi : au mieux, avec les mêmes poids
+                        tr_, nv = np.array([t['vi'][q] for q in t['lt'][t['groupe'] == g]]), np.zeros_like(X)
+                        tr_ = t['som'][tr_] - p.debut
+                        fn = np.cross(X[:, tr_[:, 1]] - X[:, tr_[:, 0]], X[:, tr_[:, 2]] - X[:, tr_[:, 0]])
+                        for a in range(3):
+                            np.add.at(nv, (slice(None), tr_[:, a]), fn)
+                        nv /= np.maximum(np.linalg.norm(nv, axis=2, keepdims=True), 1e-12)
+                        vu = gr[g]['vu']
+                        Cn = np.linalg.lstsq(gr[g]['W'][vu], (nv - nv[p.ref])[vu].reshape(vu.sum(), -1), rcond=1e-3)[0].reshape(C.shape)
+                        k = f['v'] - p.debut
+                        cib = [(G.repere(x[k]), G.repere(y[k])) for x, y in zip(C, Cn)]
                 ex = {} if opaque or f['col'] is None else dict(COLOR_0=f['col'].astype('f4'))
+                if f['tan'] is not None:
+                    ex['TANGENT'] = np.concatenate([G.repere(f['tan'][:, :3]), f['tan'][:, 3:]], 1).astype('f4')
                 if gr[g].get('sq'):
                     k = np.array([sq['deb'][mous.index(p)] - p.debut if p in mous else 0 for p in lot])[f['piece']] + f['v']
                     ex.update(JOINTS_0=sq['j'][k], WEIGHTS_0=sq['w'][k])
@@ -845,7 +877,7 @@ def exporter(ident, e, px=1024, cible=45000, sortie=None, travail=None):
         i = i[u]
         m = faites.get('poil')
         if m is None:
-            m = faites['poil'] = B.matiere(name='poil', pbrMetallicRoughness=dict(metallicFactor=0, roughnessFactor=.5), occlusionTexture=dict(index=tex['matiere']), alphaMode='BLEND', extras={})
+            m = faites['poil'] = B.matiere(name='poil', pbrMetallicRoughness=dict(baseColorTexture=dict(index=tex['couleur']), metallicFactor=0, roughnessFactor=.5), occlusionTexture=dict(index=tex['matiere']), alphaMode='BLEND', extras={})
         long_ = float(np.linalg.norm(S_, axis=1).max())
         B.j['materials'][m]['extras'] = dict(long=round(long_, 5), pas=round(.0017 * atlas_ech(f, hote), 7))
         ex = dict(JOINTS_0=sq['j'][k[u]], WEIGHTS_0=sq['w'][k[u]], COLOR_0=np.concatenate([C[i], dens[u][:, None]], 1).astype('f4'), _PEIGNE=(G.repere(S_[i]) / long_).astype('f4'))
@@ -920,15 +952,16 @@ def exporter(ident, e, px=1024, cible=45000, sortie=None, travail=None):
             a = sq['image']
             b = np.concatenate([G.vers_srgb(remplir(a[..., :3], a[..., 3] > .3)), a[..., 3:]], -1)
             garder('plumes', b)
-            k, poids['plumes'] = B.image(G.en_image(b), 88)
+            k, poids['plumes'] = B.image(G.en_image(b), 80)
             m = B.matiere(name='plume', doubleSided=True, alphaMode='MASK', alphaCutoff=.4, pbrMetallicRoughness=dict(baseColorTexture=dict(index=k), metallicFactor=0, roughnessFactor=.5), extras={})
             no = np.empty(len(me.vertices) * 3, F)
             me.vertex_normals.foreach_get('vector', no)
             ao = ligne(me, 'vt_ao', len(me.vertices), 'color', 4)[:, 0]
             te = np.concatenate([np.tile((p.couleur[0], p.couleur[1]), (len(uv), 1)) for p, (_, uv, _) in zip(plumes, sq['cartes'])])
+            me_ = np.concatenate([np.full(len(uv), .05 if 'remige' in p.o.data.name else .1 if 'rectrice' in p.o.data.name or 'suscaudale' in p.o.data.name else .5 * p.couleur[0]) for p, (_, uv, _) in zip(plumes, sq['cartes'])])
             d = sq['deb'][len(mous)]
             t = np.array([x for q in F_ for x in ((q[0], q[1], q[2]), (q[0], q[2], q[3]))])
-            ex = dict(JOINTS_0=sq['j'][d:], WEIGHTS_0=sq['w'][d:], COLOR_0=np.stack([ao, te[:, 0], te[:, 1], np.ones(len(ao))], 1).astype('f4'))
+            ex = dict(JOINTS_0=sq['j'][d:], WEIGHTS_0=sq['w'][d:], COLOR_0=np.stack([ao, te[:, 0], te[:, 1], me_], 1).astype('f4'))
             prims.setdefault(len(gr) - 1, []).append(B.primitive(m, G.repere(np.concatenate(V)), G.repere(no.reshape(-1, 3)), t, np.concatenate(U_), ex))
             info['triangles'] += len(t)
     if tr:

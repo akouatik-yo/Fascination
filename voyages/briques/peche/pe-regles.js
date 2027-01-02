@@ -38,7 +38,8 @@
     function tirer() {
       const pris = new Set(P.motifs.map((m) => m.id));
       const liste = PE.PRISES.filter((p) => PE.possible(p, heure, carnet, jour) && (!pris.has(p.id) || p.id === 'vermillon'));
-      const poids = liste.map((p) => p.rarete * (carnet.vu[p.id] ? 1 : 1.7));
+      const vues = Object.values(carnet.vu).reduce((a, b) => a + b, 0);
+      const poids = liste.map((p) => p.rarete * (carnet.vu[p.id] ? 1 : 1.7) * (p.id === 'geant' && !carnet.vu.geant && vues >= 4 ? 3 : 1));   // on finit toujours par la sentir passer
       let v = hasard() * poids.reduce((a, b) => a + b, 0), i = 0;
       while (i < liste.length - 1 && (v -= poids[i]) > 0) i++;
       return liste[i].id;
@@ -142,7 +143,7 @@
           b.x += dx / d * pas * dt - dz / d * cote; b.z += dz / d * pas * dt + dx / d * cote;
           const q = Math.hypot(b.x, b.z); if (q > EAU && (b.z < 0 || Math.abs(b.x) > .8)) { b.x *= EAU / q; b.z *= EAU / q; }
           b.plonge = Math.max(b.plonge, P.tire * .8);
-          if (geant ? (relances >= 4 || P.tp > 22) : Math.hypot(BORD.x - b.x, BORD.z - b.z) < .35) {
+          if (geant ? ((relances >= 4 && P.tp > 11) || P.tp > 22) : Math.hypot(BORD.x - b.x, BORD.z - b.z) < .35) {
             if (geant) dit('echappe', { x: b.x, z: b.z });
             const i = P.motifs.indexOf(elu); if (i >= 0) P.motifs.splice(i, 1); elu = null;
             P.tension = 0; P.tire = 0; P.nouveau = !carnet.vu[p.id]; carnet.vu[p.id] = (carnet.vu[p.id] || 0) + 1; if (p.id === 'chaussette' && !carnet.jourChaussette) carnet.jourChaussette = jour;

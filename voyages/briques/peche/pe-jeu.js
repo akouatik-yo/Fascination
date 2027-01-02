@@ -25,6 +25,7 @@
 
   /* la page seule : un coin de salle de jeu pour poser le tapis (dans la pièce, le décor calculé le remplace) */
   function coin(T, parent) {
+    const bougies = [];
     const c = document.createElement('canvas'); c.width = c.height = 512; const x = c.getContext('2d');
     for (let j = 0; j < 8; j++) for (let i = 0; i < 8; i++) { x.save(); x.translate(i * 64 + 32, j * 64 + 32); x.rotate((i + j) & 1 ? 1.5708 : 0); for (let k = 0; k < 4; k++) { const v = 44 + Math.random() * 24; x.fillStyle = `rgb(${v + 22},${v * .68},${v * .5})`; x.fillRect(-32, -32 + k * 16, 64, 15); } x.restore(); }
     const t = new T.CanvasTexture(c); t.wrapS = t.wrapT = T.RepeatWrapping; t.repeat.set(6, 6); t.colorSpace = T.SRGBColorSpace;
@@ -39,7 +40,7 @@
     for (const [px, pz] of [[.05, -3.0], [-2.75, -.75]]) [0x6a2030, 0x243a5a, 0x2f5a3a, 0x7a4a20].forEach((c, i) => { const q = new T.Mesh(new T.BoxGeometry(.5 - i * .04, .085, .34), new T.MeshStandardMaterial({ color: c, roughness: .6 })); q.position.set(px + (i & 1) * .03, .045 + i * .088, pz); q.rotation.y = i * .23; const t = new T.Mesh(new T.BoxGeometry(.49 - i * .04, .055, .01), new T.MeshStandardMaterial({ color: 0xf0e0bc, roughness: .8 })); t.position.z = .172; q.add(t); parent.add(q); });
     const hc = document.createElement('canvas'); hc.width = hc.height = 64; const hx = hc.getContext('2d'), hg = hx.createRadialGradient(32, 32, 0, 32, 32, 32); hg.addColorStop(0, 'rgba(255,240,200,1)'); hg.addColorStop(.12, 'rgba(255,190,90,.75)'); hg.addColorStop(1, 'rgba(255,140,40,0)'); hx.fillStyle = hg; hx.fillRect(0, 0, 64, 64);
     const halo = new T.SpriteMaterial({ map: new T.CanvasTexture(hc), blending: T.AdditiveBlending, depthWrite: false, transparent: true });
-    for (const [px, pz, h] of [[-1.9, -2.75, .36], [-1.72, -2.95, .24], [.08, -3.0, .52], [1.15, -2.9, .3], [2.85, -1.2, .34], [-2.9, -1.15, .28]]) { const b = new T.Mesh(new T.CylinderGeometry(.035, .04, h, 12), new T.MeshStandardMaterial({ color: 0xf4e4c0, emissive: 0x8a5a20, roughness: .6 })); b.position.set(px, h / 2, pz); const f = new T.Sprite(halo); f.scale.setScalar(.34); f.position.set(px, h + .05, pz); const s = new T.Mesh(new T.CylinderGeometry(.075, .095, .025, 18), or); s.position.set(px, .012, pz); parent.add(b, f, s); }
+    for (const [px, pz, h] of [[-1.9, -2.75, .36], [-1.72, -2.95, .24], [.08, -3.0, .52], [1.15, -2.9, .3], [2.85, -1.2, .34], [-2.9, -1.15, .28]]) { const g = new T.Group(); g.position.set(px, 0, pz); const b = new T.Mesh(new T.CylinderGeometry(.035, .04, h, 12), new T.MeshStandardMaterial({ color: 0xf4e4c0, emissive: 0x8a5a20, roughness: .6 })); b.position.y = h / 2; const f = new T.Sprite(halo); f.scale.setScalar(.34); f.position.y = h + .05; const s = new T.Mesh(new T.CylinderGeometry(.075, .095, .025, 18), or); s.position.y = .012; g.add(b, f, s); parent.add(g); bougies.push(g); }
     /* le mur : hautes fenêtres de nuit, étagères de livres et de jouets, guirlandes */
     const m = document.createElement('canvas'); m.width = 1024; m.height = 512; const y = m.getContext('2d');
     const deg = (x0, y0, y1, liste) => { const g = y.createLinearGradient(x0, y0, x0, y1); liste.forEach(([k, c]) => g.addColorStop(k, c)); return g; };
@@ -61,6 +62,7 @@
     const flou = document.createElement('canvas'); flou.width = 1024; flou.height = 512; const z = flou.getContext('2d'); z.filter = 'blur(3.5px) brightness(.7) saturate(.85)'; z.drawImage(m, 0, 0);   // au loin, doux comme un fond de film
     const mt = new T.CanvasTexture(flou); mt.colorSpace = T.SRGBColorSpace; mt.wrapS = T.RepeatWrapping; mt.repeat.x = 2;
     const mur = new T.Mesh(new T.CylinderGeometry(7.5, 7.5, 5.8, 72, 1, true), new T.MeshBasicMaterial({ map: mt, side: T.BackSide })); mur.position.y = 2.9; parent.add(mur);
+    return bougies;
   }
 
   function preparer(J) {
@@ -68,7 +70,8 @@
     const lu = J.lire() || {};
     e.tapis = PE.tapis(T, O, J.options.image || PE.IMAGE_TAPIS);
     e.P = PE.partie({ carnet: lu.carnet, heure: J.options.heure });
-    if (J.options.seul) coin(T, O);
+    e.bougies = J.options.seul ? coin(T, O) : [];
+    if (J.options.geant) for (let i = 0; i < 4; i++) e.P.motifs[i].id = 'geant';
 
     /* la canne : bambou, viroles de laiton, petit moulinet */
     e.canne = tube(T, 24, 8, (u) => .028 - .019 * u + (u * 6 % 1 < .07 ? .005 : 0), new T.MeshStandardMaterial({ vertexColors: true, roughness: .35, metalness: .15 })); O.add(e.canne);
@@ -103,21 +106,28 @@
     e.grains = Array.from({ length: ng }, () => ({ p: new T.Vector3(), v: new T.Vector3(), a: 0 }));
 
     { const c = document.createElement('canvas'); c.width = c.height = 128; const x = c.getContext('2d'), g = x.createRadialGradient(64, 64, 0, 64, 64, 64); g.addColorStop(0, 'rgba(255,214,130,.85)'); g.addColorStop(.35, 'rgba(255,180,90,.38)'); g.addColorStop(1, 'rgba(255,150,60,0)'); x.fillStyle = g; x.fillRect(0, 0, 128, 128);
-      e.halo = new T.Sprite(new T.SpriteMaterial({ map: new T.CanvasTexture(c), transparent: true, depthWrite: false, blending: T.AdditiveBlending })); e.halo.scale.setScalar(1.55); e.halo.visible = false; O.add(e.halo); }
+      e.halo = new T.Sprite(new T.SpriteMaterial({ map: new T.CanvasTexture(c), transparent: true, depthWrite: false, blending: T.AdditiveBlending })); e.halo.scale.setScalar(1.3); e.halo.visible = false; O.add(e.halo); }
+    /* les fils qui pendent sous la prise, et les gouttes de laine qui en tombent */
+    { const nb = 14, ns = 6, g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(new Float32Array(nb * ns * 6), 3)); g.setAttribute('color', new T.BufferAttribute(new Float32Array(nb * ns * 6), 3));
+      e.pend = new T.LineSegments(g, new T.LineBasicMaterial({ vertexColors: true })); e.pend.frustumCulled = false; e.pend.visible = false; O.add(e.pend);
+      e.brins = Array.from({ length: nb }, () => ({ bout: 0, long: 0, p: Array.from({ length: ns + 1 }, () => new T.Vector3()), q: Array.from({ length: ns + 1 }, () => new T.Vector3()) }));
+      const gg2 = new T.SphereGeometry(.011, 10, 8), pp2 = gg2.attributes.position; for (let i = 0; i < pp2.count; i++) if (pp2.getY(i) > .005) pp2.setXYZ(i, pp2.getX(i) * .45, pp2.getY(i) * 1.9, pp2.getZ(i) * .45); gg2.computeVertexNormals();
+      e.gouttes = new T.InstancedMesh(gg2, new T.MeshStandardMaterial({ roughness: .8, emissive: 0x221108 }), 22); e.gouttes.frustumCulled = false; O.add(e.gouttes);
+      e.gts = Array.from({ length: 22 }, () => ({ a: 0, p: new T.Vector3(), v: 0 })); const M0 = new T.Matrix4().makeScale(0, 0, 0); for (let i = 0; i < 22; i++) { e.gouttes.setMatrixAt(i, M0); e.gouttes.setColorAt(i, new T.Color(0xe8a060)); } }
     /* le panier au bord */
     const osier = new T.MeshStandardMaterial({ color: 0x9a6a34, roughness: .7 }), panier = new T.Group();
     for (let i = 0; i < 6; i++) { const t = new T.Mesh(new T.TorusGeometry(.17 + i * .013, .016, 6, 40), osier); t.rotation.x = 1.5708; t.position.y = .02 + i * .025; panier.add(t); }
     const fond = new T.Mesh(new T.CircleGeometry(.18, 30), new T.MeshStandardMaterial({ color: 0x5a1a28, roughness: .9 })); fond.rotation.x = -1.5708; fond.position.y = .03; panier.add(fond);
     panier.position.set(1.38, 0, .5); O.add(panier); e.panier = panier; e.contenu = new T.Group(); panier.add(e.contenu); e.ombresP = J.ombres(1); e.ombresP.poser(0, 1.38, .018, .5, .34, 1);
-    for (const id of e.P.carnet.garde.slice(-6)) dansPanier(id);
+    for (const id of e.P.carnet.garde.slice(-4)) dansPanier(id);
     habillage(J);
     avancer(1 / 30, J);
   }
 
   function dansPanier(id) {
-    const T = r.THREE, e = E, o = PE.volume(T, id, e.tapis), i = e.contenu.children.length % 6;
+    const T = r.THREE, e = E, o = PE.volume(T, id, e.tapis, true), i = e.contenu.children.length % 6;
     o.scale.setScalar(.62); o.position.set(Math.cos(i * 2.3) * .08, .13 + i * .022, Math.sin(i * 2.3) * .08); o.rotation.set(-1.1 + (i % 3) * .2, 0, i * 1.9);
-    e.contenu.add(o); while (e.contenu.children.length > 6) e.contenu.remove(e.contenu.children[0]);
+    e.contenu.add(o); while (e.contenu.children.length > 4) { const v = e.contenu.children[0]; e.contenu.remove(v); v.userData.liberer(); }
   }
 
   /* ——— les boutons et le carnet, par-dessus ——— */
@@ -169,12 +179,48 @@
     const p = presentation(), cam = e.J.cam.position.clone().applyMatrix4(e.J.objet.matrixWorld.clone().invert());
     const face = new T.Quaternion().setFromRotationMatrix(new T.Matrix4().lookAt(cam, p, new T.Vector3(0, 1, 0)));
     o.position.set(x, e.tapis.hauteur(x, z) + .02, z); o.quaternion.copy(qPlat); o.userData.corps.scale.z = .001;
-    e.montre = { o, id, t: 0, de: o.position.clone(), a: p, qPlat, face, lacet: 0, vit: 0, etat: 'sort' };
+    pendre(o); e.montre = { o, id, tang: 0, libre: 0, t: 0, de: o.position.clone(), a: p, qPlat, face, lacet: 0, vit: 0, etat: 'sort' };
     e.tapis.ride(x, z, .026); eclat(x, .05, z, 90, .9);
     JX.son.bruit({ f: 500, f2: 2600, d: 1.3, v: .12, q: 3, attaque: .5 });
     [523, 659, 784, 1047, 1319].forEach((f, i) => JX.son.note({ f, d: 1.1, v: .09, retard: .35 + i * .13, forme: 'triangle' }));
   }
   function eclat(x, y, z, n, v) { let k = 0; for (const g of E.grains) { if (g.a > 0) continue; g.p.set(x + (Math.random() - .5) * .25, y, z + (Math.random() - .5) * .25); g.v.set((Math.random() - .5) * v, Math.random() * v, (Math.random() - .5) * v); g.a = .7 + Math.random() * 1.1; if (++k >= n) break; } }
+  function pendre(o) {
+    const e = E, T = r.THREE, bords = o.userData.bords, col = e.pend.geometry.attributes.color.array, c = new T.Color(); if (!bords.length) return;
+    const tri = bords.slice().sort((a, b) => a[0] - b[0]);
+    e.brins.forEach((br, i) => {
+      br.bout = tri[Math.floor((i + .5) / e.brins.length * tri.length)]; br.long = .018 + Math.random() * .03; br.neuf = true;
+      c.setHex(i % 4 === 0 ? 0xf2d488 : br.bout[2]);
+      for (let k = 0; k < 12; k++) col.set([c.r, c.g, c.b], (i * 6 * 2 + k) * 3);
+    });
+    e.pend.geometry.attributes.color.needsUpdate = true;
+  }
+  function pendiller(dt) {
+    const e = E, m = e.montre; e.pend.visible = !!(m && m.etat !== 'rend');
+    if (e.pend.visible) {
+      const o = m.o, T = r.THREE, corps = o.userData.corps, inv = e.J.objet.matrixWorld.clone().invert(), pos = e.pend.geometry.attributes.position.array, v = new T.Vector3();
+      o.updateMatrixWorld(true);
+      e.brins.forEach((br, i) => {
+        if (!br.bout) return;
+        const a = v.set(br.bout[0], br.bout[1], 0).applyMatrix4(corps.matrixWorld).applyMatrix4(inv), P = br.p, Q = br.q, n = P.length;
+        if (br.neuf) { br.neuf = false; for (let k = 0; k < n; k++) { P[k].copy(a); P[k].y -= k * br.long * .3; Q[k].copy(P[k]); } }
+        P[0].copy(a);
+        for (let k = 1; k < n; k++) { const x = P[k].x, y = P[k].y, z = P[k].z; P[k].x += (x - Q[k].x) * .92 + Math.sin(e.t * 2.3 + i) * .0003; P[k].y += (y - Q[k].y) * .92 - dt * dt * 3.2; P[k].z += (z - Q[k].z) * .92; Q[k].set(x, y, z); }
+        for (let t = 0; t < 2; t++) for (let k = 1; k < n; k++) { const d = v.subVectors(P[k], P[k - 1]), l = d.length() || 1e-6; P[k].copy(P[k - 1]).addScaledVector(d, br.long / l); }
+        for (let k = 0; k < n - 1; k++) pos.set([P[k].x, P[k].y, P[k].z, P[k + 1].x, P[k + 1].y, P[k + 1].z], (i * (n - 1) + k) * 6);
+        const goutte = m.etat === 'sort' ? .06 : .004;
+        if (Math.random() < goutte) { const j = e.gts.findIndex((g) => g.a <= 0); if (j >= 0) { const g = e.gts[j]; g.a = 2; g.v = 0; g.p.copy(P[n - 1]); e.gouttes.setColorAt(j, new T.Color(br.bout[2])); e.gouttes.instanceColor.needsUpdate = true; } }
+      });
+      e.pend.geometry.attributes.position.needsUpdate = true;
+    }
+    const M = new r.THREE.Matrix4(); let n = 0;
+    e.gts.forEach((g, j) => {
+      if (g.a <= 0) return; n++;
+      g.v += dt * 2.2; g.p.y -= g.v * dt; g.a -= dt;
+      if (g.p.y <= e.tapis.hauteur(g.p.x, g.p.z) + .008) { g.a = 0; e.tapis.ride(g.p.x, g.p.z, .006); if (Math.random() < .6) JX.son.note({ f: 900 + Math.random() * 700, f2: 1900, d: .07, v: .05 }); }
+      e.gouttes.setMatrixAt(j, g.a > 0 ? M.makeTranslation(g.p.x, g.p.y, g.p.z) : M.makeScale(0, 0, 0)); e.gouttes.instanceMatrix.needsUpdate = true;
+    });
+  }
   function garder() {
     const e = E, m = e.montre; if (!m || m.etat !== 'la') return;
     e.P.garder(); m.etat = 'panier'; m.t = 0; m.de.copy(m.o.position); boutons(false); JX.son.note({ f: 660, f2: 990, d: .25, v: .16 }); e.J.garder(); e.J.demander();
@@ -189,7 +235,7 @@
     const e = E, m = e.montre, o = m.o, T = r.THREE, corps = o.userData.corps, taille = PE.PRISE[m.id].taille; m.t += dt;
     const gr = m.etat === 'sort' ? 1 + (e.grand - 1) * lisse(m.t / 1.8) : m.etat === 'rend' ? 1 + (e.grand - 1) * (1 - lisse(m.t / .9)) : e.grand;
     if (m.etat !== 'panier') o.scale.setScalar(gr);
-    e.halo.visible = true; e.halo.material.opacity = (m.etat === 'sort' ? lisse((m.t - .6) / 1.4) : m.etat === 'la' ? 1 : 1 - lisse(m.t * 2)) * (.62 + .05 * Math.sin(e.t * 2));
+    e.halo.visible = true; e.halo.material.opacity = (m.etat === 'sort' ? lisse((m.t - .6) / 1.4) : m.etat === 'la' ? 1 : 1 - lisse(m.t * 2)) * (.4 + .04 * Math.sin(e.t * 2));
     e.halo.position.copy(m.a).addScaledVector(m.a.clone().sub(e.J.cam.position.clone().applyMatrix4(e.J.objet.matrixWorld.clone().invert())).normalize(), .35);
     PE.fretiller(o, e.t, m.etat === 'sort' ? 1.3 : .35 + .6 * Math.max(0, Math.sin(e.t * .8)) ** 6);
     const fp = e.fils.geometry.attributes.position.array; e.fils.visible = false;
@@ -206,8 +252,11 @@
       eclat(o.position.x + (Math.random() - .5) * taille, o.position.y - .03, o.position.z + (Math.random() - .5) * taille * .5, 2, .3);
       if (m.t >= 2.2) m.etat = 'la';
     } else if (m.etat === 'la') {
-      if (!e.gestes) { m.lacet += m.vit * dt; m.vit *= Math.exp(-dt * 2.5); m.lacet += (Math.sin(e.t * .6) * .34 - m.lacet) * dt * (Math.abs(m.vit) < .3 ? .8 : 0); }
-      o.position.copy(m.a); o.position.y += Math.sin(e.t * 1.6) * .012; o.quaternion.copy(m.face); o.rotateY(m.lacet); o.rotateZ(Math.sin(e.t * 1.1) * .05);
+      if (!e.gestes) {
+        m.lacet += m.vit * dt; m.vit *= Math.exp(-dt * 2.5); m.libre -= dt;
+        if (m.libre <= 0) { const vise = Math.round(m.lacet / 6.2832) * 6.2832 + Math.sin(e.t * .6) * .34; m.lacet += (vise - m.lacet) * dt * .8; m.tang *= 1 - dt; }
+      }
+      o.position.copy(m.a); o.position.y += Math.sin(e.t * 1.6) * .012; o.quaternion.copy(m.face); o.rotateX(m.tang); o.rotateY(m.lacet); o.rotateZ(Math.sin(e.t * 1.1) * .05);
       corps.scale.z = taille * (1 + Math.sin(e.t * 2.4) * .04);
       if (Math.random() < .07) eclat(o.position.x + (Math.random() - .5) * taille, o.position.y + (Math.random() - .5) * taille * .6, o.position.z, 1, .06);
     } else if (m.etat === 'panier') {
@@ -218,7 +267,7 @@
       if (m.t > 1.3) { fini(); e.P.relacher(); e.tapis.ride(m.cible.x, m.cible.z, .04); eclat(m.cible.x, .04, m.cible.z, 40, .5); JX.son.bruit({ f: 900, f2: 200, d: .6, v: .25, type: 'lowpass' }); e.J.garder(); }
     }
   }
-  function fini() { const e = E; e.J.objet.remove(e.montre.o); e.montre = null; e.fils.visible = false; e.halo.visible = false; }
+  function fini() { const e = E; e.J.objet.remove(e.montre.o); e.montre.o.userData.liberer(); e.montre = null; e.fils.visible = false; e.halo.visible = false; }
 
   /* ——— les sons de la partie ——— */
   function dire(ev) {
@@ -233,7 +282,7 @@
       case 'ferre': s.note({ f: 150, f2: 300, d: .2, v: .25, forme: 'triangle' }); break;
       case 'tire': e.tapis.ride(ev.x, ev.z, .03); s.bruit({ f: 300, d: .3, v: .2, type: 'lowpass' }); break;
       case 'lache': e.tapis.ride(ev.x, ev.z, .045); s.note({ f: 240, f2: 120, d: .5, v: .25, forme: 'triangle' }); break;
-      case 'echappe': e.tapis.ride(0, -.4, .09); s.note({ f: 70, f2: 38, d: 1.6, v: .4 }); break;
+      case 'echappe': e.vague = 3.4; e.tapis.ride(0, -.4, .09); s.note({ f: 70, f2: 38, d: 1.6, v: .4 }); break;
       case 'sortie': sortir(ev.id, Math.max(-1.2, Math.min(1.2, ev.x)), Math.min(.35, ev.z)); break;
       case 'montre': boutons(true); e.nom.textContent = PE.PRISE[ev.id].nom + (e.P.nouveau ? ' ✧' : ''); break;
     }
@@ -255,15 +304,31 @@
       tap.poser(tap.nappes[i++], { id: m.id, x: m.mode === 'ferre' ? m.x + Math.cos(m.cap) * -ta * .45 : m.x, z: m.mode === 'ferre' ? m.z + Math.sin(m.cap) * -ta * .45 : m.z, cap: m.cap, taille: ta, phase: m.mode === 'ferre' ? t * 16 : m.phase, fond: proche ? 0 : .02 + m.fond * .2, vif });
       if (bosses.length < 11) bosses.push([m.x, m.z, p.taille * .42, m.mode === 'ferre' ? .03 + .02 * P.tire : .007 + .008 * proche]);
     }
-    /* la chose trop grande : un bout de nageoire, jamais le tout */
-    e.gk = (e.gk || 0) + ((geant || (P.phase === 'touche' && elu && elu.id === 'geant') ? 1 : 0) - (e.gk || 0)) * Math.min(1, dt * 1.5);
+    /* la chose trop grande : tout le tapis se bombe et elle passe sous nous ; jamais on ne la voit en entier */
+    const ici = geant || (P.phase === 'touche' && elu && elu.id === 'geant');
+    e.gk = (e.gk || 0) + ((ici || e.vague > 0 ? 1 : 0) - (e.gk || 0)) * Math.min(1, dt * 1.4);
+    e.gt = ici || e.gk > .01 ? (e.gt || 0) + dt : 0; e.vague = Math.max(0, (e.vague || 0) - dt);
+    let bx = 0, bz = -9, bh = 0;
     if (e.gk > .01) {
-      const a = t * .55, gx = Math.cos(a) * .55, gz = Math.sin(a) * .5 - .45;
-      tap.geant(gx, gz, .6, e.gk * (.1 + .04 * Math.sin(t * 5) * P.tire));
-      tap.poser(tap.nappes[i++], { id: 'nageoire', x: -.35 + Math.sin(t * .4) * .35, z: -.75 + Math.sin(t * .9) * .15, cap: .5 + Math.sin(t * .3) * .5, taille: 2.1, phase: t * 2.5, fond: .22, vif: e.gk });
-      tap.poser(tap.nappes[i++], { id: 'ombre', x: gx * .7, z: gz + .1, cap: a + 1.75, taille: 2.5, phase: t * 3, fond: 0, vif: e.gk * .55 });
-      if ((e.ripa -= dt) <= 0) { e.ripa = .55; tap.ride(gx, gz, .035 * e.gk); JX.son.note({ f: 55, f2: 44, d: .5, v: .22 * e.gk }); }
-    } else tap.geant(0, 0, 1, 0);
+      const u = e.vague > 0 ? 1 - e.vague / 3.4 : ((e.gt + 1.2) % 6.4) / 6.4, cote = Math.floor((e.gt + 1.2) / 6.4) % 2 ? -1 : 1;
+      bz = -1.7 + u * 4.3; bx = cote * (.5 - u * .65) + Math.sin(e.gt * 1.3) * .12; bh = e.gk * (e.vague > 0 ? .42 : .31) * (.85 + .15 * Math.sin(e.gt * 5));
+      tap.geant(bx, bz, .78, bh);
+      tap.poser(tap.nappes[i++], { id: 'nageoire', x: bx * .6 - .15, z: Math.max(-1.25, bz - 1.25), cap: 1.57 + Math.sin(e.gt * 2.2) * .35, taille: 1.9, phase: e.gt * 3, fond: .2, vif: e.gk * Math.max(0, 1 - Math.max(0, bz - 1.6)) });
+      tap.poser(tap.nappes[i++], { id: 'ombre', x: bx, z: Math.min(1.25, bz), cap: 1.57, taille: 2.5, phase: e.gt * 3, fond: 0, vif: e.gk * .5 });
+      if ((e.ripa -= dt) <= 0) { e.ripa = .42; tap.ride(bx + (Math.random() - .5), Math.min(1.4, bz), .028 * e.gk); JX.son.note({ f: 52, f2: 40, d: .6, v: .26 * e.gk }); }
+      /* l'œil : une seule fois, une seconde, quand la bosse est devant nous */
+      if (geant && !e.vu && bz > -.5 && bz < .3) e.vu = .001;
+    } else { tap.geant(0, 0, 1, 0); if (!ici) e.vu = 0; }
+    if (e.vu > 0 && e.vu < 2.3) {
+      e.vu += dt; const o = lisse((e.vu - .25) / .35) * (1 - lisse((e.vu - 1.6) / .3));
+      e.oz = .2;
+      tap.ouvrirOeil(-.15, e.oz, 0, o, Math.min(1, e.vu * 4) * Math.min(1, (2.3 - e.vu) * 2.5));
+      if (e.vu > .3 && e.vu - dt <= .3) { JX.son.note({ f: 180, f2: 240, d: 1.1, v: .2, forme: 'triangle' }); JX.son.note({ f: 1320, f2: 1320, d: .9, v: .04, retard: .15 }); }
+    } else tap.ouvrirOeil(0, 0, 0, 0, 0);
+    /* les bougies s'inclinent loin de la bosse, et nous avec */
+    for (const g of e.bougies) { const dx = g.position.x - bx, dz = g.position.z - bz, d = Math.hypot(dx, dz) || 1, k = e.gk * bh * 1.9 / (1 + d * .35); g.rotation.z = -dx / d * k + Math.sin(t * 9 + d * 4) * k * .15; g.rotation.x = dz / d * k; g.position.y = Math.max(0, Math.sin(t * 11 + d * 3)) * k * .03; }
+    const roulis = e.gk * Math.max(0, 1 - Math.abs(bz - 1.7) / 1.6) * .035, mat = J.cam.matrix.elements;
+    if (roulis || e.roulis) { const nv = roulis * (1 + .25 * Math.sin(t * 13)); mat[13] += nv - (e.roulis || 0); J.cam.position.y += nv - (e.roulis || 0); e.roulis = nv; J.cam.matrixWorld.copy(J.cam.matrix); J.cam.matrixWorldInverse.copy(J.cam.matrix).invert(); }
     for (; i < tap.nappes.length; i++) tap.nappes[i].visible = false;
     if (P.phase === 'attente' || combat || P.phase === 'touche') bosses.push([b.x, b.z, .13, -.006 - .017 * b.plonge]);
     tap.bosses(bosses);
@@ -303,6 +368,7 @@
     if (e.viseur.visible) { e.viseur.position.set(G.x, 0, G.z); e.viseur.rotation.y = t; for (const m of e.viseur.children) m.position.y = tap.hauteur(G.x + m.position.x, G.z + m.position.z) + .02; }
 
     if (e.montre) montrer(dt);
+    pendiller(Math.min(dt, .05));
     const gp = e.paillettes.geometry.attributes.position.array; let vif = false, k = 0;
     for (const g of e.grains) { if (g.a > 0) { g.a -= dt; g.v.y -= dt * .35; g.v.multiplyScalar(Math.exp(-dt * 1.2)); g.p.addScaledVector(g.v, dt); vif = true; gp[k++] = g.p.x; gp[k++] = g.p.y; gp[k++] = g.p.z; } }
     e.paillettes.visible = vif; e.paillettes.geometry.setDrawRange(0, k / 3); e.paillettes.geometry.attributes.position.needsUpdate = true;
@@ -313,7 +379,7 @@
   function surTapis(p) { const q = p.plan(.012); return q && Math.hypot(q.x, q.z) < PE.RAYON ? q : null; }
   function bas(p, J) {
     const e = E, P = e.P; if (e.page) { feuilleter(); return; }
-    if (e.montre) { e.gestes = { genre: 'tourne', id: p.id, x0: p.x }; return; }
+    if (e.montre) { e.gestes = { genre: 'tourne', id: p.id, x0: p.x, y0: p.y }; return; }
     if (P.phase === 'touche') { P.ferrer(); e.gestes = { genre: 'ramene', id: p.id }; for (const ev of P.avancer(0, false) || []) dire(ev); return; }
     if (P.phase === 'combat') { e.gestes = { genre: 'ramene', id: p.id }; return; }
     const q = surTapis(p);
@@ -322,7 +388,7 @@
   }
   function bouge(p, J) {
     const e = E, G = e.gestes; if (!G || G.id !== p.id) return;
-    if (G.genre === 'tourne') { const d = (p.x - G.x0) / J.L * 7; G.x0 = p.x; if (e.montre) { e.montre.lacet += d; e.montre.vit = d * 12; } return; }
+    if (G.genre === 'tourne') { const d = (p.x - G.x0) / J.L * 7; G.x0 = p.x; if (e.montre) { const m = e.montre; m.lacet += d; m.vit = d * 12; m.libre = 6; m.tang = Math.max(-.7, Math.min(.7, m.tang + (p.y - G.y0) / J.H * 3)); } G.y0 = p.y; return; }
     if (G.genre === 'ramene') return;
     const dx = p.x - G.x0, dy = p.y - G.y0; G.loin = Math.max(G.loin, Math.hypot(dx, dy));
     if (G.genre === 'vise') {
@@ -355,7 +421,7 @@
     endormir: () => { if (E) { E.gestes = null; if (E.montre && E.P.phase === 'montre') { const id = E.P.garder(); fini(); boutons(false); if (id) dansPanier(id); } } },
     etat: () => (E ? { carnet: E.P.carnet } : {}),
     bas, bouge, haut,
-    fermer: () => { if (E && E.habit) E.habit.remove(); E = null; }
+    fermer: () => { if (E && E.habit) E.habit.remove(); PE.oublier(); E = null; }
   });
   PE.etat = () => E;
   /* dans la pièce : PE.ouvrir(hôte, { pose, vue, decor, image }) */

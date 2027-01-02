@@ -9,7 +9,7 @@
   function peinte(x, i, filtre) { const p = PE.planche, n = p.width / 3; x.filter = filtre || 'none'; x.drawImage(p, (i % 3) * n, (i / 3 | 0) * n, n, n, 0, 0, T, T); x.filter = 'none'; }
   /* seconde planche, facultative (images/prises.webp : 5 × 4, vues de dessus, tête ou haut vers la droite), dans cet ordre */
   const AUTRES = ['chaussette', 'bouton', 'lettre', 'cle', 'pantoufle', 'boite', 'geant', 'tortue', 'grenouille', 'oiseau', 'nenuphar', 'de', 'bobine', 'moufle', 'etoile', 'canard', 'cuillere', 'lunettes', 'pieuvre', 'tasse'];
-  function autre(x, id) { const p = PE.planche2, n = p.width / 5, i = AUTRES.indexOf(id === 'jumelle' ? 'chaussette' : id); if (id === 'jumelle') { x.translate(0, T); x.scale(1, -1); } x.drawImage(p, (i % 5) * n, (i / 5 | 0) * n, n, n, 0, 0, T, T); }
+  function autre(x, id) { const p = PE.planche2, n = p.width / 5, i = AUTRES.indexOf(id === 'jumelle' ? 'chaussette' : id); if (id === 'jumelle') { x.translate(T, 0); x.scale(-1, 1); } x.drawImage(p, (i % 5) * n, (i / 5 | 0) * n, n, n, 0, 0, T, T); }
   function rapiecee(x) {   // un morceau de chacune, recousu
     peinte(x, 0); x.save(); x.globalCompositeOperation = 'source-atop';   // la silhouette d'une seule, les étoffes des autres
     [[0, 4], [1, 2], [2, 3], [3, 1]].forEach(([k, i]) => { x.save(); x.beginPath(); x.moveTo(k * T / 6 - (k ? -14 : 20), 0); x.lineTo((k + 1) * T / 6 + 14, 0); x.lineTo((k + 1) * T / 6 - 14, T); x.lineTo(k * T / 6 - 14, T); x.clip(); peinte(x, i); x.restore(); });
@@ -117,6 +117,22 @@
   function coeur(x, a, b, s, c) { x.save(); x.translate(a, b); x.fillStyle = c; x.fill(chemin(`M0 ${s}C${-s * 1.6} ${-s * .1} ${-s * .7} ${-s * 1.3} 0 ${-s * .4}C${s * .7} ${-s * 1.3} ${s * 1.6} ${-s * .1} 0 ${s}Z`)); x.restore(); }
   function flocon(x, a, b, s) { for (let i = 0; i < 3; i++) { const t = i * 1.047; trait(x, `M${a - Math.cos(t) * s} ${b - Math.sin(t) * s}L${a + Math.cos(t) * s} ${b + Math.sin(t) * s}`, CREME, 3); } noeud(x, a, b, 6, CREME); }
 
+  /* l'œil brodé de la très grande chose : ouvert de 0 à 1 */
+  PE.oeil = (ouvert) => {
+    const c = document.createElement('canvas'); c.width = c.height = T; const x = c.getContext('2d'); g = 4242; x.translate(T / 2, T / 2); x.scale(T / 212, T / 212);
+    const amande = (h) => chemin(`M-96 0C-56 ${-h} 48 ${-h * 1.08} 96 -4C50 ${h} -54 ${h * .96} -96 0Z`);
+    satin(x, amande(74), '#1c2a62', .25, { lustre: true });
+    if (ouvert > .02) {
+      const a = amande(62 * ouvert); x.save(); x.clip(a);
+      satin(x, rond(0, 0, 100, 70), '#f2e2b8', 0);
+      for (const [ra, col, an] of [[50, '#b8601c', .6], [40, '#e8a82c', -.7], [29, '#f6d060', 1.2], [20, '#2c7a70', -.2]]) { satin(x, rond(4, 0, ra), col, an, { lustre: true }); cordon(x, rond(4, 0, ra), '#ffe09a', 2.4); }
+      for (let i = 0; i < 28; i++) trait(x, `M${4 + Math.cos(i * .2244) * 22} ${Math.sin(i * .2244) * 22}L${4 + Math.cos(i * .2244) * 46} ${Math.sin(i * .2244) * 46}`, '#7a2c10', 1.3);
+      noeud(x, 4, 0, 17, '#150a24'); noeud(x, 14, -9, 7, '#ffffff'); noeud(x, -5, 9, 3, '#ffe8b0'); x.restore(); cordon(x, a, OR, 6);
+    }
+    for (let i = 0; i < 11; i++) { const u = -74 + i * 15, h = 60 * Math.max(ouvert, .1) * (1 - (u / 96) ** 2); trait(x, `M${u} ${-h * .82}q${u * .06} ${-14} ${u * .16} ${-22}`, OR, 2.6); }
+    cordon(x, amande(74), '#c89a48', 4);
+    return c;
+  };
   PE.satin = satin; PE.cordon = cordon; PE.teinte = teinte;
   PE.motif = (id) => {
     if (cache[id]) return cache[id];

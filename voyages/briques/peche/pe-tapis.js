@@ -92,6 +92,14 @@ diffuseColor.rgb*=(.46+1.12*f0)*(.86+.3*gros)*(1.+clamp(vPente*2.4,-.4,.85))*(1.
       m.geometry.attributes.position.needsUpdate = true; m.userData.u.uFond.value = o.fond; m.userData.u.uVif.value = o.vif;
     }
 
+    /* un œil qui s'ouvre sous la laine */
+    let yeuxT = null; const oeil = nappe(); oeil.renderOrder = 3;
+    function ouvrirOeil(x, z, cap, ouvert, vif) {
+      if (vif <= 0) { oeil.visible = false; return; }
+      yeuxT = yeuxT || [0, .2, .45, .7, 1].map((o) => Object.assign(new T.CanvasTexture(PE.oeil(o)), { colorSpace: T.SRGBColorSpace }));
+      textures.__oeil = yeuxT[Math.round(ouvert * 4)]; poser(oeil, { id: '__oeil', x, z, cap, taille: 1.6, phase: 0, fond: 0, vif });
+    }
+
     /* la frange : des mèches nouées tout autour */
     const NF = 340, fp = new Float32Array(NF * 6 * 3), fc = new Float32Array(NF * 6 * 3), fi = [], graine = [];
     for (let i = 0; i < NF; i++) {
@@ -118,7 +126,7 @@ diffuseColor.rgb*=(.46+1.12*f0)*(.86+.3*gros)*(1.+clamp(vPente*2.4,-.4,.85))*(1.
 
     let brosseVive = 0, dernier = 0;
     return {
-      hauteur, poser, nappes, texture,
+      hauteur, poser, nappes, texture, ouvrirOeil,
       ride(x, z, amp = .016) { R[irid = (irid + 1) % NR].set(x, z, T0, amp); },
       brosser(x, z, dx, dz) {
         const k = NP / (RAYON * 2), cx = (x + RAYON) * k, cz = (z + RAYON) * k, v = Math.max(-1, Math.min(1, dz * 30 + dx * 14)) || .4;

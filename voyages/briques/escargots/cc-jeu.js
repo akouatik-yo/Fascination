@@ -1,8 +1,18 @@
-/* Cache-cache (jeu `JX` « cachecache ») : la peluche derrière un meuble de la vue ; on la trouve, elle sort, salue, reste. */
+/* Cache-cache (jeu `JX` « cachecache ») : une peluche de la pince derrière un meuble de la vue ; on la trouve, elle sort, salue, reste.
+   Le calque ne prend aucun doigt : seule la peluche cachée garde le sien, le reste va à la pièce. */
 (function (r) {
   'use strict';
   const CC = r.CC = r.CC || {}, JX = r.JX, RAD = Math.PI / 180;
   let E = null;
+  if (r.PI && r.PI.PELUCHES) CC.PELUCHES = r.PI.PELUCHES.map((d) => d.id);
+  /* la peluche cousue de la pince, assise sur y = 0, haute de `taille` */
+  CC.coudre = (T, espece, taille) => {
+    const PI = r.PI, def = PI.PELUCHES.find((d) => d.id === espece) || PI.PELUCHES[0], o = new T.Group(), corps = new T.Group(), m = PI.peluche(T, def, 6);
+    const b = new T.Box3().setFromBufferAttribute(m.geometry.attributes.position), h = b.max.y - b.min.y;
+    m.position.y = -b.min.y; corps.add(m); corps.scale.setScalar(taille / h); o.add(corps);
+    o.userData = { corps, m, cli: 0, tx: 0, ty: 0 };
+    return o;
+  };
   const lisse = (k) => { k = Math.max(0, Math.min(1, k)); return k * k * (3 - 2 * k); };
   const std = (T, o) => new T.MeshStandardMaterial(o);
 
@@ -46,7 +56,7 @@
     const poser = (a, assise) => {
       const k = (CC.cachettes[a.vue] || [])[a.i]; if (!k || a.vue !== id) return null;
       const p = J.vue.pos, d = [Math.sin(k.az * RAD) * Math.cos(k.el * RAD), Math.sin(k.el * RAD), -Math.cos(k.az * RAD) * Math.cos(k.el * RAD)];
-      const m = CC.peluche(T, a.espece); m.scale.setScalar(k.taille / .38); O.add(m);
+      const m = CC.coudre(T, a.espece, k.taille); O.add(m);
       const base = new T.Vector3(p[0] + d[0] * k.dist, p[1] + d[1] * k.dist - k.taille * .5, p[2] + d[2] * k.dist), face = Math.atan2(p[0] - base.x, p[2] - base.z);
       const dx = new T.Vector3(Math.cos(face), 0, -Math.sin(face)), vers = new T.Vector3(Math.sin(face), 0, Math.cos(face));
       const dehors = base.clone().addScaledVector(dx, k.sortie[0]).addScaledVector(vers, k.avance || .42); dehors.y = k.sol != null ? k.sol : dehors.y + k.sortie[1];
@@ -67,19 +77,19 @@
     const e = E; e.t += dt; let n = 0;
     const toutes = e.cachee ? e.assises.concat([e.cachee]) : e.assises;
     for (const q of toutes) {
-      const u = q.m.userData, t = e.t + q.ph, cligne = (t % 3.7) < .12 ? .15 : 1;
-      for (const y of u.yeux) y.scale.y = cligne;
-      u.corps.scale.y = 1 + Math.sin(t * 2.1) * .012;
+      const u = q.m.userData, t = e.t + q.ph, cligne = (t % 3.7) < .13 ? 1 : 0;
+      let tx = Math.sin(t * .6) * .16, ty = 0;
       if (q.etat === 'cachee') {
         const guette = lisse(Math.sin(t * .75) * 2.2);   // elle risque un œil, puis rentre
-        const gu = q.k.guette || [0, .06]; q.m.position.copy(q.base); q.m.position.x += gu[0] * guette; q.m.position.y += gu[1] * guette; q.m.rotation.z = q.k.penche * (.35 + guette * .65); u.tete.rotation.z = Math.sin(t * 1.9) * .08;
+        const gu = q.k.guette || [0, .06]; q.m.position.copy(q.base); q.m.position.x += gu[0] * guette; q.m.position.y += gu[1] * guette; q.m.rotation.z = q.k.penche * (.35 + guette * .65); tx = Math.sin(t * 1.4) * .28;
       } else if (q.etat === 'sort') {
         q.t += dt; const k = lisse(q.t / 1.1);
         q.m.position.lerpVectors(q.depart, q.dehors, k); q.m.position.y += Math.abs(Math.sin(k * Math.PI * 2)) * .16 * (1 - k * .4); q.m.rotation.z = q.k.penche * (1 - lisse(q.t / .5));
-        const salut = Math.sin(Math.PI * lisse((q.t - 1.25) / 1.1)); u.corps.rotation.x = salut * .5; u.tete.rotation.x = salut * .35;
+        const salut = Math.sin(Math.PI * lisse((q.t - 1.25) / 1.1)); u.corps.rotation.x = salut * .42; tx = 0; ty = -salut * .45;
         if (q.t > 1.25 && !q.salue) { q.salue = true; [523, 659, 784].forEach((f, i) => JX.son.note({ f, d: .5, v: .12, retard: i * .14, forme: 'triangle' })); }
         if (q.t > 2.5) { q.etat = 'assise'; e.assises.push(q); e.cachee = null; }
-      } else { u.tete.rotation.z = Math.sin(t * .6) * .12; u.tete.rotation.x *= .9; q.hop = Math.max(0, (q.hop || 0) - dt); q.m.position.y = q.dehors.y + Math.sin(Math.min(1, q.hop * 2) * Math.PI) * .09; }
+      } else { q.hop = Math.max(0, (q.hop || 0) - dt); q.m.position.y = q.dehors.y + Math.sin(Math.min(1, q.hop * 2) * Math.PI) * .09; }
+      u.m.userData.poser(tx, ty, q.salue && q.etat === 'sort' ? 1 : cligne);
       if (n < 6) e.ombres.poser(n++, q.m.position.x, q.dehors.y + .003, q.m.position.z, q.k.taille * .42, q.etat === 'cachee' ? 0 : .9);
     }
     e.ombres.fin && e.ombres.fin(n);
@@ -92,22 +102,37 @@
     if (e.tBulle && e.t > e.tBulle) { e.bulle.style.opacity = 0; e.tBulle = 0; }
     return true;
   }
+  /* le doigt sur la page : rend vrai seulement s'il a trouvé la peluche cachée (le geste est alors gardé) */
   function toucher(p, J) {
-    const e = E, pres = (q) => { const s = J.projeter(q.m.position.x, q.m.position.y + q.k.taille * .55, q.m.position.z); return Math.hypot(s.x - p.x, s.y - p.y) < Math.max(40, J.H * .11); };
+    const e = E, pres = (q) => { const s = J.projeter(q.m.position.x, q.m.position.y + q.k.taille * .55, q.m.position.z), h = J.projeter(q.m.position.x, q.m.position.y + q.k.taille, q.m.position.z); return Math.hypot(s.x - p.x, s.y - p.y) < Math.max(30, Math.abs(s.y - h.y) * 1.25); };
     const c = e.cachee;
-    if (c && c.etat === 'cachee' && pres(c)) { c.etat = 'sort'; c.t = 0; c.depart = c.m.position.clone(); CC.trouver(e.traces); e.bulle.style.opacity = 0; J.garder(); pouffer(1); return true; }
-    for (const q of e.assises) if (pres(q)) { q.hop = .5; pouffer(.6); return true; }
+    if (c && c.etat === 'cachee' && pres(c)) { c.etat = 'sort'; c.t = 0; c.depart = c.m.position.clone(); CC.trouver(e.traces); e.bulle.style.opacity = 0; J.garder(); pouffer(1); J.demander(); return true; }
+    for (const q of e.assises) if (pres(q)) { q.hop = .5; pouffer(.6); break; }   // elle sautille, sans prendre le geste
     return false;
+  }
+  function ecouter(J) {
+    const doc = r.document, point = (ev) => { const b = J.toile.getBoundingClientRect(); const x = ev.clientX - b.left, y = ev.clientY - b.top; return x >= 0 && y >= 0 && x <= b.width && y <= b.height ? { x, y } : null; };
+    let pris = null;
+    const L = [
+      ['pointerdown', (ev) => { if (!E || !J.eveil) return; const p = point(ev); if (!p) return; JX.son.eveiller(); E.regard = p; if (toucher(p, J)) { pris = ev.pointerId; ev.stopPropagation(); ev.preventDefault(); } else E.rire = Math.min(E.rire, .25); }],
+      ['pointerup', (ev) => { if (pris !== ev.pointerId) return; ev.stopPropagation(); r.setTimeout(() => (pris = null), 0); }],
+      ['click', (ev) => { if (pris != null) { ev.stopPropagation(); ev.preventDefault(); } }],
+      ['pointermove', (ev) => { const p = E && point(ev); if (p) E.regard = p; }]
+    ];
+    for (const [t, f] of L) { doc.addEventListener(t, f, true); J.ecoutes.push([{ removeEventListener: () => doc.removeEventListener(t, f, true) }, t, f]); }
   }
   JX.jeu({
     nom: 'cachecache', objet: { dist: 3.4, el: -9, champ: 30, cible: [0, .55, -3] },
     preparer, pas,
-    bas: (p, J) => { E.regard = { x: p.x, y: p.y }; if (!toucher(p, J)) E.rire = Math.min(E.rire, .25); },
-    bouge: (p) => { E.regard = { x: p.x, y: p.y }; },
     etat: () => (E ? E.traces : {}),
     fermer: () => { if (E) E.bulle.remove(); E = null; }
   });
   CC.courant = () => E;
   /* dans la pièce : CC.ouvrir(hote, { vue, vueId, decor }) — après CC.ajouter(vueId, cachettes) */
-  CC.ouvrir = (hote, o = {}) => JX.ouvrir('cachecache', hote, Object.assign({ pose: { pos: [0, 0, 0], cap: 0 } }, o));
+  CC.ouvrir = async (hote, o = {}) => {
+    if (!o.seul) hote.style.pointerEvents = 'none';   // posé sur la pièce : les doigts traversent
+    const J = await JX.ouvrir('cachecache', hote, Object.assign({ pose: { pos: [0, 0, 0], cap: 0 } }, o));
+    J.toile.style.pointerEvents = 'none'; ecouter(J);
+    return J;
+  };
 })(typeof window !== 'undefined' ? window : globalThis);

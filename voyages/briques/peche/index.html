@@ -14,4 +14,4 @@
 <script src="pe-tapis.js"></script>
 <script src="pe-prises.js"></script>
 <script src="pe-jeu.js"></script>
-<script>PE.IMAGE_TAPIS="images/tapis.webp";PE.IMAGE_CARPES="images/carpes.webp";PE.IMAGE_PRISES=null;const h=/heure=(\d+)/.exec(location.search);PE.ouvrir(document.getElementById("hote"),{seul:true,heure:h?+h[1]:undefined});</script>
+<script>PE.IMAGE_TAPIS="images/tapis.webp";PE.IMAGE_CARPES="images/carpes.webp";PE.IMAGE_PRISES="images/prises.webp";const h=/heure=(\d+)/.exec(location.search);PE.ouvrir(document.getElementById("hote"),{seul:true,heure:h?+h[1]:undefined,geant:/geant/.test(location.search)});</script>

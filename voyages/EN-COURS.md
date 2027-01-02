@@ -2,9 +2,9 @@
 
 À relire à chaque reprise ; tenir sous 12 Ko : ce qui est fini se retire (git le garde), les décisions vont dans `decisions.md`.
 
-maj : 02/01/2027 09:42 (Paris)
+maj : 02/01/2027 11:53 (Paris)
 
-**Consigne en cours (02/01/2027 10:25)** : LA SALLE DE JEU, seule pièce en chantier (`manoir/SALLE-DE-JEU.md`), pendant qu'il essaie la v14. Tout est lancé, sauf le voyage en train. IL surveille le quota : ne pas réduire la qualité, corriger tout de suite, aucun rappel programmé. Les rêves attendent. Paysage seulement.
+**Consigne en cours (02/01/2027 11:53)** : LA SALLE DE JEU, seule pièce en chantier (`manoir/SALLE-DE-JEU.md`), tout lancé sauf le voyage en train. Terminés : `lucarnes`, `billard` et `jouer`, `insomnie`, `peche`, cache-cache. En cours : la pièce, `echecs`, `cabine`, `poupee`, `pince` et `timide`, `escargots` (photoréalistes), corrections de la v14 et bouton « Portes ». IL surveille le quota : qualité d'abord, corrections immédiates, aucun rappel. Paysage seulement. Un nouk n'a pas de visage.
 
 ## 00. GRAND CHANTIER : LE MANOIR (point du 02/01/2027 08:36)
 **Nuit du 02/01** : salon, bibliothèque, verrière et cathédrale finis en vrai (55 vues) ; le feu, le microscope et la rosace se jouent sans quitter la pièce (`briques/raccord`) ; Arbre-Monde, deux logis ; maquette corrigée ; parcours d'essai refaits. Rêves en calcul. Réunion des pièces dans le domaine en cours. La paillasse jouée dans la verrière : après la prochaine version.

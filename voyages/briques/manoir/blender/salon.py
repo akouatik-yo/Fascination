@@ -480,7 +480,8 @@ def principal():
         s = scene(); l = int(opt.get('l', 1536)); h = l * 2 // 3; cycles(s, l, h, int(opt.get('e', 32))); choisir(s, 'foyer-feu'); camera('foyer-feu', False); d = opt['foyer']; os.makedirs(d, exist_ok=True); passes(s, f'{d}/foyer-feu.exr'); bpy.ops.render.render(write_still=True); dit('écrit foyer-feu'); masque_foyer(s, f'{d}/foyer-masque.png'); dit('masque')
     for v in [x for x in opt.get('vue', '').split(',') if x]:      # plusieurs vues : toutes leurs passes, dans un seul lancement
         s = scene() if v == opt['vue'].split(',')[0] else bpy.context.scene; l = int(opt.get('l', 4096)); n, e = int(opt.get('n', 5)), int(opt.get('e', 8)); cycles(s, l, round(l * 2294 / 4096), e); choisir(s, v); camera(v, True); bord = [float(x) for x in opt['bord'].split(',')] if 'bord' in opt else (fenetre_atre(v) if 'atre' in opt else fenetre_lave(v) if 'sans-cire' in opt else None); s.render.use_border = bool(bord); s.render.use_crop_to_border = False
-        if bord: s.render.border_min_x, s.render.border_max_x, s.render.border_min_y, s.render.border_max_y = bord[0], bord[2], 1 - bord[3], 1 - bord[1]; dit('fenêtre', v, np.round(bord, 4).tolist()); d = f'{T}/exr'; os.makedirs(d, exist_ok=True); sc = ('salon-reve' if reve else 'salon') + ('-atre' if 'atre' in opt else '-sanscire' if 'sans-cire' in opt else '')
+        if bord: s.render.border_min_x, s.render.border_max_x, s.render.border_min_y, s.render.border_max_y = bord[0], bord[2], 1 - bord[3], 1 - bord[1]; dit('fenêtre', v, np.round(bord, 4).tolist())
+        d = f'{T}/exr'; os.makedirs(d, exist_ok=True); sc = ('salon-reve' if reve else 'salon') + ('-atre' if 'atre' in opt else '-sanscire' if 'sans-cire' in opt else '')
         for g in range(n):
             f = f'{d}/{sc}-{v}-{l}-{g:02d}.exr'
             if os.path.exists(f): continue

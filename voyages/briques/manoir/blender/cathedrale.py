@@ -19,7 +19,7 @@ VUES = dict(
     seuil=dict(pos=(3.75, 1.35, 1.70), az=347, el=14, champ=47, nom='Pousser la porte du salon'),
     nef=dict(pos=(.20, -9.6, 1.78), az=359, el=13, champ=42, nom='Au dernier rang'),
     ras=dict(pos=(-.50, 7.86, .135), az=8, el=11, champ=47, nom='Au rang des souris'),
-    scene=dict(pos=(1.7, 18.9, 3.55), az=185, el=0, champ=49, nom='À la place du chef'),
+    scene=dict(pos=(1.75, 19.7, 3.1), az=185, el=-1, champ=49, nom='À la place du chef'),
     orgue=dict(pos=(1.35, 19.1, 3.3), az=108, el=17, champ=48, nom='Devant l’oiseau-lyre'),
     hauteurs=dict(pos=(3.0, -8.4, 13.1), az=338, el=-21, champ=48, nom='Dans les palmes de pierre'),
     rosace=dict(pos=(-2.9, 21.7, 8.7), az=24, el=10, champ=47, nom='La galerie du verrier'),

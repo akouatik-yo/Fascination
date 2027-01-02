@@ -1,0 +1,2 @@
+Aucune brique extérieure nouvelle. Repris du dépôt : three.js (MIT), rapier (Apache 2.0).
+Formes, images peintes, dessins et sons de la cabine : faits en code, ici.

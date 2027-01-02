@@ -257,16 +257,15 @@
     const tenu = new T.Group(); tenu.add(objet); objet.position.sub(c); tenu.scale.setScalar(k); tenu.rotation.y = -(f.face || 0) * RAD; pivot.add(tenu);
     const mixeur = clips.length ? new T.AnimationMixer(objet) : null, clip = clips.find((a) => a.name === 'action') || clips[0];
     let action = null; if (mixeur) { action = mixeur.clipAction(clip); const b_ = f.anim && f.anim.boucle; action.setLoop(b_ === 'aller-retour' ? T.LoopPingPong : b_ === 'boucle' ? T.LoopRepeat : T.LoopOnce, b_ === 'aller-retour' ? 2 : 1); action.clampWhenFinished = false; }
-    pivot.userData = { l: 2.1, h: 2.75, dy: .22, mixeur, action, bas: (b.min.y - c.y) * k, coins, habille };
+    /* l'objet au repos remplit l'écran ; son animation garde de la place autour */
+    const large = Math.hypot(t.x, t.z) * k, haute = t.y * k;
+    pivot.userData = { l: Math.max(large * 1.02, 1.5), h: Math.max(haute * 1.2, 1.62), dy: .22, mixeur, action, bas: (b.min.y - c.y) * k, coins, habille };
     return pivot;
   }
-  function socle(T, y, env) {
-    const G = new T.Group(), v = (x) => x.map(([a, b]) => new T.Vector2(a, b));
-    const pierre = new T.Mesh(new T.LatheGeometry(v([[0, -.3], [.92, -.3], [.94, -.27], [.86, -.22], [.80, -.10], [.86, -.07], [.86, -.05], [0, -.05]]), 72), new T.MeshStandardMaterial({ color: 0x1c1715, roughness: .45, metalness: .25, envMap: env, envMapIntensity: .6 }));
-    const velours = new T.Mesh(new T.LatheGeometry(v([[.82, -.05], [.80, -.015], [.72, 0], [0, 0]]), 72), new T.MeshStandardMaterial({ color: 0x4a0f18, roughness: 1 }));
-    const jonc = new T.Mesh(new T.TorusGeometry(.855, .013, 10, 90), new T.MeshStandardMaterial({ color: 0xd8ac58, roughness: .3, metalness: 1, envMap: env })); jonc.rotation.x = Math.PI / 2; jonc.position.y = -.055;
-    const ombre = new T.Mesh(new T.PlaneGeometry(1.4, 1.4), new T.MeshBasicMaterial({ map: rondDoux(T, 'rgba(0,0,0,', .8), transparent: true, depthWrite: false })); ombre.rotation.x = -Math.PI / 2; ombre.position.y = .006;
-    G.add(pierre, velours, jonc, ombre); G.position.y = y; return G;
+  /* sous l'objet : une nappe de lumière et son ombre, sans socle (beaucoup de merveilles ont déjà le leur) */
+  function socle(T, y) {
+    const G = new T.Group(), nappe = (l, c, a, h) => { const m = new T.Mesh(new T.PlaneGeometry(l, l), new T.MeshBasicMaterial({ map: rondDoux(T, c, a), transparent: true, depthWrite: false })); m.rotation.x = -Math.PI / 2; m.position.y = h; return m; };
+    G.add(nappe(3.6, 'rgba(255,196,120,', .2, 0), nappe(2, 'rgba(0,0,0,', .85, .004)); G.position.y = y; return G;
   }
 
   /* ---------- ouvrir ---------- */

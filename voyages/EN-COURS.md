@@ -23,7 +23,9 @@ maj : 02/01/2027 11:53 (Paris)
 
 **Aventure (02/01/2027 12:47)** : dossier PDF et prompts de trois manches de duels remis au commanditaire ; prompts : `manoir/AVENTURE-DUELS.md`. Il rapportera les gagnants ; ne rien écrire du récit avant.
 
-## 0. VERSION LIVRÉE : v14 (02/01/2027, code 849, commit eae72da ; 419 Mo ; scratchpad `apk14/`, construction `apk14/faire.sh <code> <sortie>`, scènes `apk14/scenes`). Le manoir et l'île au démarrage (cinq pièces finies, le reste en volumes), neuf vues de rêve (salon 3, bibliothèque 6), feu, rosace et microscope sur place, Arbre-Monde (3 logis), portes d'attente, bouton orange, parcours 101 (mesures du manoir) et 102 (à lui). Jamais essayé sur tablette. Précédente : v13 (code 772, commit f34f8b6).
+## 0. VERSION LIVRÉE : v15 (02/01/2027, code 898, 380 Mo ; scratchpad `apk15/`). Salle de jeu réunie avec tous ses jeux, bouton « Portes », feu froid en rêve, coupe de l'arbre corrigée, mises à jour légères. **L'ancienne boutique n'est plus dans l'application** (sa demande : « on y reviendra pas ») : la page hôte `boutique/` ne garde que le catalogue des modules et un lieu vide ; profils, registre et essais s'ouvrent depuis l'accueil de l'île. Images et scènes peintes gardées au dépôt. Jamais essayée sur tablette.
+**À PARTIR DE LA 16 : UNIQUEMENT DES MISES À JOUR LÉGÈRES** : `apk15/faire.sh 0 "" 16` (assemble et numérote), puis `node outils/app/faire-maj.mjs maj outils/app/versions/15.txt.gz <www> 16 <sortie.zip>` (clé par variables), garder `outils/app/versions/16.txt.gz`, essais `outils/app/essais-maj.mjs`. Il l'installe par « Mettre à jour » sur l'accueil. Envoi impossible au-delà de 400 Mio par fichier.
+Avant : v14 (code 849, commit eae72da). Précédente : v13 (code 772, commit f34f8b6).
 **À la reprise, lire seulement** : ce fichier, puis le scratchpad `REPRISE.md`.
 
 **ENSUITE, dans l'ordre**

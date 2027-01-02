@@ -75,14 +75,15 @@ def m_ecorce(nom='ecorce', mousse=.5):
     L = n.loc('objet')
     h = n.attr('creux')
     gros, fin = n.bruit(L, 3., 5.), n.bruit(L, 26., 5., .65)
-    c = n.rampe(n.math('ADD', n.math('MULTIPLY', h, .62), n.math('MULTIPLY', fin, .42)),
-                (.16, (.010, .007, .006)), (.46, (.060, .036, .024)), (.80, (.175, .112, .072)))
+    fib = n.bruit(n.fois(n.attr('fil', 1), (1., 46., 1.)), 1., 5., .65)
+    c = n.rampe(n.math('ADD', n.math('MULTIPLY', h, .60), n.math('ADD', n.math('MULTIPLY', fin, .20), n.math('MULTIPLY', fib, .30))),
+                (.18, (.006, .0045, .004)), (.42, (.040, .024, .016)), (.62, (.110, .068, .042)), (.88, (.23, .155, .100)))
     c = n.mele(n.rampe(gros, (.38, 0), (.66, .45)), c, (.050, .046, .050))
     vert = n.mele(fin, (.018, .032, .004), (.090, .120, .016))
     nz = n('SeparateXYZ', 2, Vector=n('NewGeometry', 1))
     m = n.math('ADD', n.math('MULTIPLY', nz, .55), n.math('MULTIPLY', gros, .75))
-    c = n.mele(n.rampe(m, (.62 - .2 * mousse, 0), (.80 - .2 * mousse, .9 * min(1, mousse * 2))), c, vert)
-    n.p(Base_Color=c, Roughness=.82, Specular_IOR_Level=.3, Normal=n.relief(n.math('ADD', fin, n.math('MULTIPLY', n.bruit(L, 70., 4.), .5)), .8, .012))
+    c = n.mele(n.math('MULTIPLY', n.attr('vert'), n.rampe(m, (.62 - .2 * mousse, 0), (.80 - .2 * mousse, .9 * min(1, mousse * 2)))), c, vert)
+    n.p(Base_Color=c, Roughness=.82, Specular_IOR_Level=.3, Normal=n.relief(n.math('ADD', n.math('MULTIPLY', fib, 1.2), n.math('ADD', fin, n.math('MULTIPLY', n.bruit(L, 70., 4.), .5))), 1., .014))
     return n.m
 
 
@@ -140,14 +141,14 @@ def cadre(C, graine=3, large=3.0):
     w1, w2 = fbm(q * 1.3, 3, graine), fbm(q * 1.3 + 9.3, 3, graine + 5)
     s = np.arange(m)[:, None] / 46.
     dist = np.concatenate([[0], np.cumsum(np.hypot(np.diff(prof[:, 0]), np.diff(prof[:, 1])))])[:, None]      # le long du profil : les cordons tournent aussi dans la gorge
-    a = dist * 4.6 + w1 * 3.4 + .35 * np.sin(np.linspace(0, TAU, n, endpoint=False) * 3 + graine)[None]
-    b = dist * 13. + w2 * 7. + w1 * 4
+    a = dist * 7.0 + w1 * 3.4 + .35 * np.sin(np.linspace(0, TAU, n, endpoint=False) * 3 + graine)[None]
+    b = dist * 21. + w2 * 7. + w1 * 4
     gros, fin = crete(a), crete(b)
     ecorce = fbm(np.stack([X * 2.2, Z * 2.2, Y * 2.2 + 4], -1) * 3.1, 4, 11)
     fente = np.clip(1 - np.abs(fbm(np.stack([a * 1.9, np.linspace(0, 26, n)[None] + w1 * 2, 0 * X], -1), 3, 21) - .5) * 9, 0, 1)
-    h = .58 * gros + .30 * fin + .34 * ecorce - .30 * fente
+    h = .56 * gros + .40 * fin + .24 * ecorce - .42 * fente
     bas_ = np.clip((.10 - Z) / .12, 0, 1) * (Y > AVANT - .05)                  # là où il marche, c'est plat
-    amp = np.clip(.045 + .11 * np.clip((s - .35) * 2.2, 0, 1), 0, 1) * np.clip(s * 14, 0, 1) * (1 - .8 * bas_)
+    amp = np.clip(.060 + .075 * np.clip((s - .35) * 2.2, 0, 1), 0, 1) * np.clip(s * 14, 0, 1) * (1 - .8 * bas_)
     nx, ny = np.gradient(P, axis=0), np.gradient(P, axis=1)
     nr = np.cross(nx, ny)
     nr /= np.linalg.norm(nr, axis=-1, keepdims=True) + 1e-9
@@ -159,10 +160,12 @@ def cadre(C, graine=3, large=3.0):
     i, j = i.ravel(), j.ravel()
     k = (j + 1) % n
     Q = np.stack([i * n + j, i * n + k, (i + 1) * n + k, (i + 1) * n + j], -1)
-    return P.reshape(-1, 3), Q, creux.ravel(), nr.reshape(-1, 3)
+    fil = np.stack([np.linspace(0, 9, n)[None] + 0 * X, a * .5 + w2, 0 * X + 3], -1).reshape(-1, 3)
+    vert = np.clip((AVANT - .02 - P[..., 1]) / .10, 0, 1)
+    return P.reshape(-1, 3), Q, creux.ravel(), nr.reshape(-1, 3), fil, vert.ravel()
 
 
-def racine(ctrl, rayons, g, cotes=40, n=200, tours=1.3):
+def racine(ctrl, rayons, g, cotes=150, n=420, tours=1.3):
     """Grosse racine torsadée, posée sur l'écorce."""
     pts = np.array([list(p) for p in O._catmull([Vector(p) for p in ctrl], n)])
     fr = O._reperes([Vector(p) for p in pts])
@@ -173,16 +176,18 @@ def racine(ctrl, rayons, g, cotes=40, n=200, tours=1.3):
     u = np.linspace(0, 1, n)[:, None]
     lon = np.linalg.norm(pts[-1] - pts[0])
     tw = fbm(np.stack([np.cos(a)[None] * .8 + 0 * u, np.sin(a)[None] * .8 + 0 * u, u * lon * 2.2 + 0 * a], -1), 3, g)
-    h = .6 * crete(a[None] / TAU * 5 + u * tours * 2 + tw * 1.6) + .3 * crete(a[None] / TAU * 11 + u * 3 + tw * 5) + .2 * tw
-    k = r[:, None] * (.80 + .30 * h)
+    t1 = a[None] / TAU * 7 + u * tours * 2 + tw * 1.8
+    h = .58 * crete(t1) + .36 * crete(a[None] / TAU * 19 + u * 4 * tours + tw * 6) + .22 * tw
+    k = r[:, None] * (.66 + .46 * h)
+    fil = np.stack([u * lon * 1.6 + 0 * a, a[None] / TAU * 3 + u * tours * .9 + tw, 0 * u + 0 * a + g], -1).reshape(-1, 3)
     P = pts[:, None] + U[:, None] * (np.cos(a)[None] * k)[..., None] + W[:, None] * (np.sin(a)[None] * k)[..., None]
     i, j = np.meshgrid(np.arange(n - 1), np.arange(cotes), indexing='ij')
     i, j = i.ravel(), j.ravel()
     q = (j + 1) % cotes
-    return P.reshape(-1, 3), np.stack([i * cotes + j, i * cotes + q, (i + 1) * cotes + q, (i + 1) * cotes + j], -1), np.clip(h, 0, 1.2).ravel()
+    return P.reshape(-1, 3), np.stack([i * cotes + j, i * cotes + q, (i + 1) * cotes + q, (i + 1) * cotes + j], -1), np.clip(h, 0, 1.2).ravel(), fil
 
 
-def maillage(nom, P, Q, mat, creux=None, uv=None, lisse=True):
+def maillage(nom, P, Q, mat, creux=None, uv=None, lisse=True, fil=None, vert=None):
     me = bpy.data.meshes.new(nom)
     me.vertices.add(len(P))
     me.vertices.foreach_set('co', np.asarray(P, 'f4').ravel())
@@ -196,6 +201,11 @@ def maillage(nom, P, Q, mat, creux=None, uv=None, lisse=True):
     if creux is not None:
         a = me.attributes.new('creux', 'FLOAT', 'POINT')
         a.data.foreach_set('value', np.asarray(creux, 'f4'))
+    if creux is not None:
+        a = me.attributes.new('vert', 'FLOAT', 'POINT')
+        a.data.foreach_set('value', np.ones(len(P), 'f4') if vert is None else np.asarray(vert, 'f4'))
+        a = me.attributes.new('fil', 'FLOAT_VECTOR', 'POINT')
+        a.data.foreach_set('vector', np.asarray(P if fil is None else fil, 'f4').ravel())
     if uv is not None:
         u = me.uv_layers.new(name='uv')
         u.data.foreach_set('uv', np.asarray(uv, 'f4')[np.asarray(Q).ravel()].ravel())
@@ -323,7 +333,7 @@ def nuit_dehors():
     w.lightgroup = 'nuit'
     for g in ('nuit', 'lampe', 'bougies'):
         s.view_layers[0].lightgroups.add(name=g)
-    aire('soir', (-4.5, -5.0, 5.0), (0, -1.3, .8), 2.2, 520, (.22, .40, 1.0), 'nuit')
+    aire('soir', (-4.5, -5.0, 5.0), (0, -1.3, .8), 2.2, 400, (.24, .40, .95), 'nuit')
     aire('soir2', (4.6, -3.6, 1.0), (0.8, -1.5, .6), 1.6, 110, (.35, .30, 1.0), 'nuit')
 
 
@@ -331,12 +341,12 @@ def boite_arbre(g=3, racines=(), mousse=12000, fougeres=(), fond=.92):
     """Tout le creux, vide. Rend le contour."""
     C = contour(g=g)
     ec = m_ecorce()
-    P, Q, creux, N = cadre(C, g)
-    maillage('cadre', P, Q, ec, creux)
+    P, Q, creux, N, fil, vert = cadre(C, g)
+    maillage('cadre', P, Q, ec, creux, fil=fil, vert=vert)
     nuages = [(P, N)]
     for i, (ctrl, r) in enumerate(racines):
-        p, q, h = racine(ctrl, r, g * 7 + i)
-        o = maillage('racine', p, q, ec, h)
+        p, q, h, fil = racine(ctrl, r, g * 7 + i)
+        o = maillage('racine', p, q, ec, h, fil=fil)
         nn = np.empty(len(p) * 3, 'f4')
         o.data.vertices.foreach_get('normal', nn)
         nuages.append((p, nn.reshape(-1, 3)))
@@ -344,12 +354,12 @@ def boite_arbre(g=3, racines=(), mousse=12000, fougeres=(), fond=.92):
     # la mousse pousse sur ce qui regarde le ciel, par plaques
     rg = np.random.default_rng(g)
     pl = fbm(P * 2.1, 3, 40 + g)
-    w = np.clip(N[:, 2] * 1.2 + .15, 0, 1) * np.clip((pl - .50) * 9, 0, 1) * (P[:, 1] < AVANT + .10) * (np.abs(P[:, 0]) < 3) * (P[:, 2] > -.7) * (P[:, 2] < 2.5)
+    w = np.clip(N[:, 2] * 1.2 + .15, 0, 1) * np.clip((pl - .50) * 9, 0, 1) * (P[:, 1] < AVANT + .10) * (np.abs(P[:, 0]) < 2.6) * (P[:, 2] > -.7) * (P[:, 2] < 2.5)
     if mousse and w.sum() > 0:
         i = rg.choice(len(P), mousse, p=w / w.sum())
-        brins('mousse', P[i] + rg.normal(0, .007, (mousse, 3)), N[i], mousse, .026, m_mousse(), g)
+        brins('mousse', P[i] + rg.normal(0, .006, (mousse, 3)), N[i], mousse, .030, m_mousse(), g, .0016, .7)
     R = O._racine('verdure')
-    vert = M.uni('fougere', (.075, .19, .022), .5, 0, 0, 20, Sheen_Weight=.2)
+    vert = M.uni('fougere', (.045, .105, .014), .75, 0, 0, 20, Specular_IOR_Level=.15)
     for base, sens, lon in fougeres:
         fougere(R, vert, base, sens, lon, g)
     return C
@@ -501,28 +511,45 @@ def parts(s, f, l=1280):
     Image.fromarray((np.clip(im, 0, 1) * 255 + .5).astype('u1')).save(f, quality=88, method=6)
 
 
-def distances(s, f, l=1600):
-    """Distance le long du regard (axe de la caméra), 16 bits en deux canaux, sans perte. 0..16 m, en 1/d."""
+def distances(s, f, l=2048):
+    """Distance le long du regard (axe de la caméra), 16 bits en deux canaux, sans perte. 2..16 m, en 1/d.
+    Cycles, un rayon par point, matière unique dont la lueur vaut la distance."""
     from PIL import Image
-    cam = s.camera
-    dg = bpy.context.evaluated_depsgraph_get()
     h = round(l / RAPPORT)
-    import mathutils
-    t = math.tan(math.radians(CHAMP) / 2)
-    M_ = cam.matrix_world.to_3x3()
-    o = cam.location
-    av = M_ @ Vector((0, 0, -1))
-    D = np.zeros((h, l))
-    sc = bpy.context.scene
-    for j in range(h):
-        for i in range(l):
-            d = M_ @ Vector(((2 * (i + .5) / l - 1) * t, -(2 * (j + .5) / h - 1) * t / RAPPORT, -1))
-            ok, p, *_ = sc.ray_cast(dg, o, d.normalized())
-            D[j, i] = (p - o).dot(av) if ok else 16.
+    regler(s, l, h, 1)
+    c = s.cycles
+    c.use_denoising = c.use_adaptive_sampling = False
+    c.pixel_filter_type, c.max_bounces = 'BOX', 0
+    s.render.filter_size = c.filter_width = .01
+    m = bpy.data.materials.new('distance')
+    m.use_nodes = True
+    nt = m.node_tree
+    nt.nodes.clear()
+    e, k, o = nt.nodes.new('ShaderNodeEmission'), nt.nodes.new('ShaderNodeCameraData'), nt.nodes.new('ShaderNodeOutputMaterial')
+    nt.links.new(k.outputs['View Z Depth'], e.inputs['Strength'])
+    nt.links.new(e.outputs[0], o.inputs['Surface'])
+    v = s.view_layers[0]
+    v.material_override = m
+    vis = [x for x in s.objects if x.type == 'LIGHT']
+    for x in vis:
+        x.hide_render = True
+    bg = s.world.node_tree.nodes['Background'].inputs[1]
+    b0, bg.default_value = bg.default_value, 0.
+    s.render.image_settings.file_format, s.render.image_settings.color_depth = 'OPEN_EXR', '32'
+    s.render.filepath = f + '.exr'
+    bpy.ops.render.render(write_still=True)
+    im = bpy.data.images.load(f + '.exr')
+    im.colorspace_settings.name = 'Non-Color'
+    D = np.array(im.pixels[:], 'f4').reshape(h, l, 4)[::-1, :, 0]
+    os.remove(f + '.exr')
+    v.material_override = None
+    bg.default_value = b0
+    for x in vis:
+        x.hide_render = False
+    D = np.where(D < .5, 16., D)
+    print('distances', D.min(), np.median(D), D.max(), flush=True)
     q = np.clip(65535 * (1 / D - 1 / 16) / (1 / 2. - 1 / 16), 0, 65535).astype(int)
-    a = np.stack([q >> 8, q & 255, 0 * q], -1).astype('u1')
-    Image.fromarray(a).save(f, lossless=True, method=6)
-    np.save(f + '.npy', D.astype('f4'))
+    Image.fromarray(np.stack([q >> 8, q & 255, 0 * q], -1).astype('u1')).save(f, lossless=True, method=6)
 
 
 def volume(s, f, lo, hi, n, groupe_sep=True):
@@ -590,6 +617,7 @@ def volume(s, f, lo, hi, n, groupe_sep=True):
     bpy.data.objects.remove(o)
     V = np.stack(out)                                           # (2, nz, ny, nx, 6, 3)
     mx = float(np.percentile(V, 99.7))
+    V = V * np.minimum(1, mx / np.maximum(V.max(-1, keepdims=True), 1e-6))      # trop vif : on garde la teinte
     q = (np.sqrt(np.clip(V / mx, 0, 1)) * 255 + .5).astype('u1')
     q.transpose(0, 1, 2, 4, 3, 5).tofile(f)                     # (bloc, z, y, face, x, rvb)
     return dict(n=[nx, ny, nz], lo=lo, hi=hi, max=mx)
@@ -616,7 +644,7 @@ def cuire(fiche, sortie, options):
         parts(s, sortie + '/parts.webp', int(options.get('lp', 1024)))
         print('parts', round(time.time() - t0), 's', flush=True)
     if 'distances' in quoi:
-        distances(s, sortie + '/loin.webp', int(options.get('ld', 1600)))
+        distances(s, sortie + '/loin.webp', int(options.get('ld', 2048)))
         print('distances', round(time.time() - t0), 's', flush=True)
     vf = sortie + '/volume.json'
     if 'volume' in quoi:

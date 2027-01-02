@@ -18,17 +18,17 @@ COIN = 20.                                                                    # 
 VUES = dict(
     seuil=dict(pos=(3.75, 1.35, 1.70), az=347, el=14, champ=47, nom='Pousser la porte du salon'),
     nef=dict(pos=(.20, -9.6, 1.78), az=359, el=13, champ=42, nom='Au dernier rang'),
-    ras=dict(pos=(-.42, 7.72, .115), az=7, el=12, champ=47, nom='Au rang des souris'),
-    scene=dict(pos=(1.75, 19.5, 2.95), az=185, el=3, champ=49, nom='À la place du chef'),
+    ras=dict(pos=(-.50, 7.86, .135), az=8, el=11, champ=47, nom='Au rang des souris'),
+    scene=dict(pos=(1.7, 18.9, 3.55), az=185, el=0, champ=49, nom='À la place du chef'),
     orgue=dict(pos=(1.35, 19.1, 3.3), az=108, el=17, champ=48, nom='Devant l’oiseau-lyre'),
-    hauteurs=dict(pos=(3.3, -8.6, 13.2), az=345, el=-22, champ=48, nom='Dans les palmes de pierre'),
+    hauteurs=dict(pos=(3.0, -8.4, 13.1), az=338, el=-21, champ=48, nom='Dans les palmes de pierre'),
     rosace=dict(pos=(-2.9, 21.7, 8.7), az=24, el=10, champ=47, nom='La galerie du verrier'),
     verre=dict(pos=(0., 17.9, 10.6), az=0, el=0, champ=44, nom='Face à la rosace'),
     onde=dict(pos=(-3.35, 8.45, 2.24), az=90, el=3, champ=45, nom='Dans l’onde'),
     prisme=dict(pos=(-7.75, 6.05, 2.62), az=42, el=6, champ=46, nom='Le rayon et le prisme'),
     sillage=dict(pos=(4.1, -1.3, 7.1), az=331, el=12, champ=47, nom='Le vaisseau-violon'),
     pupitre=dict(pos=(.9, 16.15, 1.95), az=318, el=5, champ=47, nom='Parmi les instruments'),
-    loge=dict(pos=(-8.0, 12.55, 4.74), az=57, el=1, champ=47, nom='La loge d’avant-scène'))
+    loge=dict(pos=(-8.0, 12.55, 4.74), az=57, el=5, champ=47, nom='La loge d’avant-scène'))
 # matières de la maquette sans Blender (couleurs d'étude)
 COULEURS = dict(pierre=(.55, .53, .48), taille=(.72, .69, .60), mortier=(.35, .34, .32), dalle_sol=(.62, .58, .50), voute=(.22, .28, .46), nervure=(.75, .72, .62), bois=(.36, .18, .09), bois_clair=(.50, .28, .14), planche=(.40, .22, .11), or_=(.95, .68, .22),
                 rosace=(.75, .25, .75), lancette=(.3, .55, .75), verre_f=(.15, .28, .55), velours=(.60, .05, .07), velours_loge=(.5, .05, .06), rideau=(.62, .04, .06), cire=(.95, .85, .6), bronze=(.55, .38, .16), etain=(.78, .76, .70), laiton=(.9, .62, .22), onde=(.4, .9, .9), fil_or=(1., .8, .3), joint=(.15, .13, .12), corde=(.5, .4, .25), vernis=(.62, .22, .06), vernis_clair=(.85, .45, .14), voile=(.85, .8, .65), cuivre=(.85, .42, .20), cor=(.95, .7, .25), bois_dore=(.85, .6, .22), statue=(.75, .72, .63), corde_or=(1., .8, .3), papier=(.9, .85, .7), papier_or=(1., .8, .35), galet=(.5, .5, .48), cristal=(.7, .85, .9), plancher=(.48, .29, .15), drap=(.8, .76, .68), etain_sombre=(.55, .5, .42), tapis_souris=(.5, .1, .1), prisme=(.8, .95, 1.), ivoire=(.9, .85, .7), toile=(.85, .80, .68), pourpre=(.35, .06, .10), noir=(.05, .05, .05), fond_dore=(1., .7, .3))
@@ -164,7 +164,7 @@ class Nef(Hall):
             s.console(p + A(-np.sign(x) * .50, 0, 2.55), p + A(-np.sign(x) * 1.02, 0, 3.18), .30, .2, mat='taille'); f.dalle('taille', Repere(p + A(-np.sign(x) * .86, 0, 3.32), A(1, 0, 0), A(0, 1, 0), UP), np.c_[.34 * np.cos(o), .34 * np.sin(o)], 0, -.12, .02)
     def voutes(s):
         f = s.f; pas = .125 if not s.lod else .30; xs = np.arange(-8.45, 8.46, pas); ys = np.arange(-14.25, 26.3, pas); X, Y = np.meshgrid(xs, ys, indexing='ij'); Z = voute(X, Y) + .05; a, b = X.shape; I, J = np.meshgrid(np.arange(a - 1), np.arange(b - 1), indexing='ij'); m = np.hypot(X[..., None] - NA[:, 0], Y[..., None] - NA[:, 1]); k = m.argmin(-1); d = m.min(-1); an = np.arctan2(Y - NA[k, 1], X - NA[k, 0])
-        f.ajoute('voute', np.stack([X, Y, Z], -1).reshape(-1, 3), np.stack([I * b + J, I * b + J + 1, (I + 1) * b + J + 1, (I + 1) * b + J], -1).reshape(-1, 4), None, np.stack([an, d, Z], -1).reshape(-1, 3))
+        f.ajoute('voute', np.stack([X, Y, Z], -1).reshape(-1, 3), np.stack([I * b + J, I * b + J + 1, (I + 1) * b + J + 1, (I + 1) * b + J], -1).reshape(-1, 4), None, np.stack([X, Y, Z], -1).reshape(-1, 3), teinte=(d / 8.).ravel())
         # nervures : seize par tronc, jusqu'à la rencontre de la palme voisine
         n = 16; clefs = []
         for i, (x, y) in enumerate(NAISS):
@@ -279,6 +279,7 @@ class Nef(Hall):
         if not s.lod:
             f.tube('or_', np.c_[x[:, 0], y[:, 0] - .01, zz[:, 0]], .022, 6)
             for k in range(1, 7): f.tourne('or_', A(-5.5 + k * 11 / 7, y0 + .1, z - 1.02), A((.045, 0), (.05, .06), (.03, .16), (.045, .2), (.03, .25), (.012, .3)), 12)
+        for x in (-5.6, -2.2, -.6, 1.2, 5.2): s.cierges(A(x, y0 + .55, z), 4, .11, int(x * 3) + 30, .34)
         s.feux.append(dict(type='coulisse', p=A(0, 25.4, 2.4)))
         # la mécanique : pignon, arbre, manivelle sur son pied
         a = math.radians(232); c = RC + A(5.40 * math.cos(a) + .50 * math.cos(a), -.16, 5.9 * math.sin(a)); s.roue('laiton', c, .55, 10, .12, trou=.45); f.poutre('bronze', c + A(0, .1, 0), c + A(0, -.55, 0), .07, .07, ch=.01); s.roue('bronze', c + A(0, -.50, 0), .30, 14, .07, rayons=3); g = A(c[0] - .55, c[1] - .46, z + .98); s.roue('laiton', g, .42, 20, .07, rayons=6)
@@ -328,25 +329,28 @@ def matieres_nef(argile=False, reve=False):
         tr = n.rampe(n('TexVoronoi', Vector=L, Scale=30.), (.05, 0), (.25, 1)); h = n.math('ADD', n.math('MULTIPLY', g, .8), n.math('ADD', n.math('MULTIPLY', fin, .3), n.math('MULTIPLY', tr, .18))); n.p(Base_Color=c, Roughness=rug, Specular_IOR_Level=.35, Normal=n.relief(h, .55 * grain, .016)); return n.m
     def ciel_voute():
         """Voûtains peints en bleu nuit, pierre nue au départ des palmes, rayons et semis d'or usés. loc = (angle, distance, hauteur)."""
-        n = MA.N('voute'); L = n.attr('loc', 1); an, d = (n('SeparateXYZ', i, Vector=L) for i in (0, 1)); o = n('TexCoord', 3); use = n.rampe(n.bruit(o, 1.3, 6., .7), (.36, 1), (.66, .35)); ass = n.math('ABSOLUTE', n.math('SUBTRACT', n.math('FRACT', n.math('MULTIPLY', d, 2.6)), .5)); jo = n.rampe(ass, (.44, 0), (.495, 1))
-        bleu = n.mele(.8, (.018, .046, .125), n.rampe(n.bruit(o, 2.6, 5., .65), (.25, .5), (.75, 1.6)), 'MULTIPLY'); pi_ = n.rampe(n.bruit(o, 3., 5.), (.3, (.20, .19, .17)), (.7, (.34, .32, .27))); k = n.math('MULTIPLY', n.rampe(d, (.16, 0), (.30, 1)) if False else n.math('SMOOTH_MIN', n.math('MAXIMUM', n.math('MULTIPLY', n.math('SUBTRACT', d, 1.1), 1.6), 0.), 1., .1), use, borne=True); c = n.mele(k, pi_, bleu)
-        v = n('TexVoronoi', Vector=o, Scale=2.3); al = n('TexWhiteNoise', 0, Vector=n('TexVoronoi', 2, Vector=o, Scale=2.3)); et = n.math('MULTIPLY', n.math('LESS_THAN', v, n.math('MULTIPLY', al, .13)), k); ra = n.math('ABSOLUTE', n.math('SUBTRACT', n.math('FRACT', n.math('ADD', n.math('MULTIPLY', an, 16 / TAU_), .5)), .5)); bo = n.math('MULTIPLY', n.math('LESS_THAN', n.math('ABSOLUTE', n.math('SUBTRACT', n.math('MULTIPLY', n.math('SUBTRACT', .5, ra), d), .13)), .018), k); dore = n.math('MAXIMUM', et, n.math('MULTIPLY', bo, .8))
-        c = n.mele(n.math('MULTIPLY', jo, .35), c, (.02, .02, .025)); n.p(Base_Color=n.mele(dore, c, (.85, .54, .16)), Metallic=n.math('MULTIPLY', dore, .85), Roughness=n.math('SUBTRACT', .78, n.math('MULTIPLY', dore, .42)), Normal=n.relief(n.math('SUBTRACT', n.bruit(o, 9., 5.), jo), .3, .012), Emission_Color=(1., .62, .22), Emission_Strength=n.math('MULTIPLY', dore, 1.2 if reve else .05)); return n.m
+        n = MA.N('voute'); d = n.math('MULTIPLY', n.attr('teinte'), 8.); o = n('TexCoord', 3); use = n.rampe(n.bruit(o, 1.1, 6., .68), (.36, .35), (.56, 1)); ass = n.math('ABSOLUTE', n.math('SUBTRACT', n.math('FRACT', n.math('MULTIPLY', d, 2.6)), .5)); jo = n.rampe(ass, (.44, 0), (.495, 1))
+        bleu = n.mele(.85, (.026, .066, .185), n.rampe(n.bruit(o, 2.2, 5., .65), (.25, .55), (.75, 1.5)), 'MULTIPLY'); pi_ = n.rampe(n.bruit(o, 3., 5.), (.3, (.24, .21, .165)), (.7, (.40, .35, .27))); bord = n.math('ADD', d, n.math('MULTIPLY', n.math('SUBTRACT', n.bruit(o, 1.6, 4.), .5), .5)); k = n.math('MULTIPLY', n.rampe(n.math('MULTIPLY', bord, .1), (.118, 0), (.126, 1)), use); c = n.mele(k, pi_, bleu)
+        v = n('TexVoronoi', Vector=o, Scale=2.0); al = n('TexWhiteNoise', 0, Vector=n('TexVoronoi', 2, Vector=o, Scale=2.0)); et = n.math('MULTIPLY', n.math('LESS_THAN', v, n.math('MULTIPLY', al, .15)), k); filet = n.math('MULTIPLY', n.math('MAXIMUM', n.math('LESS_THAN', n.math('ABSOLUTE', n.math('SUBTRACT', bord, 1.36)), .030), n.math('LESS_THAN', n.math('ABSOLUTE', n.math('SUBTRACT', bord, 1.50)), .012)), use); dore = n.math('MAXIMUM', et, filet)
+        c = n.mele(n.math('MULTIPLY', jo, .30), c, (.02, .02, .025)); n.p(Base_Color=n.mele(dore, c, (.90, .58, .18)), Metallic=n.math('MULTIPLY', dore, .7), Roughness=n.math('SUBTRACT', .74, n.math('MULTIPLY', dore, .38)), Normal=n.relief(n.math('SUBTRACT', n.bruit(o, 9., 5.), jo), .3, .012), Emission_Color=(1., .62, .22), Emission_Strength=n.math('MULTIPLY', dore, 1.2 if reve else .07)); return n.m
     def vitrail_(nom, f, force, reel=False, rep='EXTEND'):
         """Verre peint : il luit pour qui le regarde ; la lampe du dehors le traverse et prend ses couleurs."""
         n = MA.N(nom); im = bpy.data.images.load(f, check_existing=True); uv = n('TexCoord', 2); t = n('TexImage', _image=im, _extension=rep, Vector=uv); g = n.bruit(n('TexCoord', 3), 3., 4.); e = n('Emission', Color=t, Strength=n.math('MULTIPLY', n.rampe(g, (.3, .75), (.7, 1.2)), force)); b = n('BsdfGlossy', Color=(.9, .9, .9), Roughness=.12, Normal=n.relief(n.bruit(n('TexCoord', 3), 14., 3.), .25, .01)); m = n('MixShader', i0=.05, i1=e, i2=b)
-        if reel: lp = n('LightPath', 1); m = n('MixShader', i0=lp, i1=m, i2=n('BsdfTransparent', Color=t))
+        if reel: lp = n('LightPath', 1); m = n('MixShader', i0=lp, i1=m, i2=n('BsdfTransparent', Color=n('HueSaturation', Hue=.5, Saturation=1.35, Value=1., Fac=1., Color=t)))
         n.t.links.new(m, n.sortie.inputs[0]); return n.m
     def verre_teinte(nom, c, e=.0, ior=1.5, trans=True):
         n = MA.N(nom); fr = n.math('ADD', .04, n.math('MULTIPLY', n.math('POWER', n('LayerWeight', 1, Blend=.5), 2.5), .75)); g = n('BsdfGlossy', Color=(1, 1, 1), Roughness=.03); t = n('BsdfTransparent', Color=c); m = n('MixShader', i0=fr, i1=t, i2=g); n.t.links.new(n('AddShader', i0=m, i1=n('Emission', Color=c, Strength=e)) if e else m, n.sortie.inputs[0]); return n.m
     def raye(nom, a, b, k):
         n = MA.N(nom); x = n('SeparateXYZ', 0, Vector=n('TexCoord', 3)); n.p(Base_Color=n.mele(n.math('LESS_THAN', n.math('FRACT', n.math('MULTIPLY', x, k)), .5), a, b), Roughness=.8, Sheen_Weight=.5); return n.m
-    M.update(pierre=calcaire('calcaire', (.17, .16, .15), (.33, .30, .25)), taille=calcaire('taille_n', (.28, .26, .22), (.46, .42, .34), .7), statue=calcaire('statue', (.30, .28, .24), (.44, .41, .34), .5, .7), nervure=calcaire('nervure', (.30, .28, .24), (.46, .43, .35), .7), voute=ciel_voute(), enduit=calcaire('enduit_n', (.14, .11, .10), (.22, .17, .14)),
-             dalle_sol=MA.carreau('dalle_nef', (.20, .175, .145), (.40, .35, .285), (.07, .055, .045), .30), plancher=B_('plancher_n', (.060, .024, .010), (.190, .082, .034), (.36, .175, .080), .30, .35), or_=L_('or_n', (.88, .54, .17), (.26, .11, .032), rug=.27), bronze=L_('bronze_n', (.50, .29, .11), (.055, .062, .048), rug=.34), cuivre=L_('cuivre_n', (.86, .40, .20), (.20, .070, .040), rug=.17), cor=L_('cor_n', (.92, .60, .20), (.36, .17, .05), rug=.15),
-             etain=L_('etain_n', (.82, .79, .74), (.34, .31, .28), rug=.20), etain_sombre=L_('etain_s', (.50, .44, .36), (.14, .11, .09), rug=.30), bois_dore=L_('bois_dore', (.78, .46, .15), (.11, .040, .018), rug=.36), vernis=B_('vernis', (.085, .016, .005), (.30, .075, .018), (.56, .20, .050), .20, .9), vernis_clair=B_('vernis_clair', (.20, .060, .014), (.50, .21, .062), (.74, .40, .15), .20, .9),
+    def dorure(nom):
+        """Bois sculpté, doré à la feuille : l'or a sauté sur les arêtes, le rouge de l'assiette paraît dans les creux."""
+        n = MA.N(nom); L = n.attr('loc', 1); g = n.bruit(L, 7., 6., .66); cr = n('NewGeometry', 7); k = n.rampe(cr, (.44, 0), (.53, 1)); c = n.mele(n.math('MULTIPLY', k, n.rampe(g, (.34, .55), (.55, 1))), (.16, .040, .018), (.98, .66, .25)); n.p(Base_Color=c, Metallic=n.math('MULTIPLY', k, .55), Roughness=n.math('ADD', .34, n.math('MULTIPLY', g, .18)), Coat_Weight=.15, Normal=n.relief(g, .15, .006)); return n.m
+    M.update(pierre=calcaire('calcaire', (.170, .145, .115), (.345, .295, .220)), taille=calcaire('taille_n', (.28, .245, .190), (.48, .42, .315), .7), statue=calcaire('statue', (.30, .28, .24), (.44, .41, .34), .5, .7), nervure=calcaire('nervure', (.30, .265, .21), (.50, .44, .34), .7), voute=ciel_voute(), enduit=calcaire('enduit_n', (.14, .11, .10), (.22, .17, .14)),
+             dalle_sol=MA.carreau('dalle_nef', (.20, .175, .145), (.40, .35, .285), (.07, .055, .045), .30), plancher=B_('plancher_n', (.060, .024, .010), (.190, .082, .034), (.36, .175, .080), .30, .35), or_=L_('or_n', (.95, .62, .21), (.42, .19, .055), rug=.27), bronze=L_('bronze_n', (.78, .48, .18), (.22, .125, .055), rug=.30), cuivre=L_('cuivre_n', (.86, .40, .20), (.20, .070, .040), rug=.17), cor=L_('cor_n', (.92, .60, .20), (.36, .17, .05), rug=.15),
+             etain=L_('etain_n', (.90, .88, .84), (.60, .57, .52), rug=.16), etain_sombre=L_('etain_s', (.50, .44, .36), (.14, .11, .09), rug=.30), bois_dore=dorure('bois_dore'), vernis=B_('vernis', (.085, .016, .005), (.30, .075, .018), (.56, .20, .050), .20, .9), vernis_clair=B_('vernis_clair', (.20, .060, .014), (.50, .21, .062), (.74, .40, .15), .20, .9),
              velours_loge=S_('velours_loge', (.14, .006, .012), .85, Sheen_Weight=.3, Sheen_Tint=(.9, .2, .2)), rideau=S_('rideau_n', (.30, .010, .016), .72, Sheen_Weight=.8, Sheen_Tint=(1., .30, .25)), velours_vert=S_('velours_vert', (.025, .085, .040), .8, Sheen_Weight=.3, Sheen_Tint=(.5, .9, .5)), tapis_souris=S_('tapis_souris', (.20, .014, .022), .95, Sheen_Weight=.4), voile=S_('voile_n', (.72, .62, .44), .85, Sheen_Weight=.2), drap=S_('drap_n', (.52, .47, .38), .92, Sheen_Weight=.25), papier=S_('papier_n', (.80, .72, .54), .9), papier_or=L_('papier_or', (.95, .62, .22), (.55, .28, .08), rug=.30),
              ivoire=S_('ivoire', (.78, .70, .54), .28, Coat_Weight=.4), noir=S_('noir_n', (.012, .010, .010), .35), peau=S_('peau', (.72, .58, .40), .6), chocolat=S_('chocolat', (.060, .020, .008), .32, Coat_Weight=.3), fromage=S_('fromage', (.85, .52, .10), .55), galet=calcaire('galet_n', (.10, .105, .11), (.36, .34, .31), .6, .55), corde_or=MA.lueur('corde_or', (1., .62, .20), .9), nacre=S_('nacre_n', (.80, .74, .76), .16, Coat_Weight=1., Coat_Roughness=.05, Thin_Film_Thickness=420.),
-             cristal=verre_teinte('cristal_n', (.93, .96, .97)), lentille=verre_teinte('lentille_n', (.80, .95, 1.), .05), prisme=verre_teinte('prisme_n', (.86, .96, 1.), .22), verre_l=verre_teinte('verre_l', (1., .78, .45), .10), verre_f=SO.m_vitre('verre_nef'), onde=MA.lueur('onde', (.16, .85, 1.), 2.2 if not reve else 5.), fil_or=MA.lueur('fil_or', (1., .56, .16), 1.7 if not reve else 4.), rosace=vitrail_('rosace_n', os.path.join(MATD, 'rosace.png'), 2.3, True), lancette=vitrail_('lancette_n', os.path.join(MATD, 'lancette.png'), .95, rep='REPEAT'), lancette_=S_('toile_n', (.10, .12, .16), .6))
+             cristal=verre_teinte('cristal_n', (.93, .96, .97)), lentille=verre_teinte('lentille_n', (.80, .95, 1.), .05), prisme=verre_teinte('prisme_n', (.86, .96, 1.), .06), verre_l=verre_teinte('verre_l', (1., .78, .45), .10), verre_f=SO.m_vitre('verre_nef'), onde=verre_teinte('onde', (.45, .92, 1.), .55 if not reve else 2.), fil_or=MA.lueur('fil_or', (1., .56, .16), 1.7 if not reve else 4.), rosace=vitrail_('rosace_n', os.path.join(MATD, 'rosace.png'), 2.8, True), lancette=vitrail_('lancette_n', os.path.join(MATD, 'lancette.png'), .95, rep='REPEAT'), lancette_=S_('toile_n', (.10, .12, .16), .6))
     for i, c in enumerate(((.55, .85, 1.), (.75, .6, 1.), (.55, 1., .8))): M['eau%d' % i] = verre_teinte('eau%d' % i, c, .05)
     for i, c in enumerate(((1., .06, .04), (1., .45, .03), (1., .85, .10), (.08, .8, .2), (.05, .35, 1.), (.55, .08, .9))): M['gel%d' % i] = verre_teinte('gel%d' % i, c, .12)
     M['cire'] = MA.cire('cire', .5); M['miroir_r'] = S_('miroir_r', (.86, .88, .94), .012, Metallic=1.)
@@ -440,7 +444,7 @@ def fauteuil_dormeur():
 def fauteuil_parapluie():
     import objets as O
     R = O._racine('fauteuil_parapluie'); _sur(R, fauteuil_nef(0), (0, 0, 0))
-    try: _sur(R, HL.merveille('parapluie-neige'), (0., .10, .55), 20, .9)
+    try: _sur(R, HL.merveille('f-parapluie-neige'), (0., .10, .55), 20, .9)
     except Exception as e: print('parapluie', repr(e))
     return R
 def fauteuil_chauve_souris():
@@ -494,7 +498,7 @@ def fondre_lustre(R):
     fondre(R)
     for o, W in garde: o.parent = R; o.matrix_parent_inverse.identity(); o.matrix_basis = W
 
-REG = dict(rosace=1.5e6, halo=520., verriere=26., bougie=15., applique=17., lustre=20., cierge=9., baie=17., dehors=1.25, loge=16., arc=150., rayon=900., onde=60., secret=26., coulisse=90., monde=.006)
+REG = dict(rosace=5e5, rosace_ev=5.05, halo=230., verriere=26., bougie=15., applique=17., lustre=18., cierge=13., baie=17., dehors=1.25, loge=16., arc=3200., rayon=900., onde=45., secret=26., coulisse=90., lyre=420., navire=190., monde=.006)
 def lumieres(h, reg=None):
     import bpy
     from mathutils import Vector
@@ -507,7 +511,7 @@ def lumieres(h, reg=None):
             b = ra.get('bibelot', ''); k = r['lustre'] * ra.scale[0] ** 2 if 'lustre' in b else r['applique']; o.data.energy = k; o.data.shadow_soft_size = .04; o.data.color = (1., .47, .13); o.lightgroup = 'bougies'
     for f in h.flammes:       # bougies de la forge : une lampe par flamme, sauf les figurantes
         if f['w']: L('bougies_c', 'POINT', gauchir(f['p'] + A(0, 0, .02)), r['cierge'] * f['w'], (1., .47, .13), 'bougies', shadow_soft_size=.03)
-    d = RC - CO.SOLEIL; q = L('sable_rosace', 'SPOT', CO.SOLEIL, r['rosace'], (1., .93, .84), 'sable', d, spot_size=math.radians(11.2), spot_blend=.05, shadow_soft_size=.32); q.visible_glossy = False
+    d = RC - CO.SOLEIL; q = L('sable_rosace', 'SPOT', CO.SOLEIL, r['rosace'], (1., .93, .84), 'sable', d, spot_size=math.radians(11.2), spot_blend=.05, shadow_soft_size=.32, exposure=r['rosace_ev']); q.visible_glossy = False
     for k, (y, z, e, c) in enumerate(((25.2, 11.2, 1., (.72, .42, 1.)), (25.0, 8.4, .6, (1., .52, .40)))): o = L('sable_halo%d' % k, 'AREA', (0, y, z), r['halo'] * e, c, 'sable', (0, -1, -.16), shape='DISK', size=7.); o.visible_glossy = False
     for f in h.feux:
         t = f['type']
@@ -520,9 +524,9 @@ def lumieres(h, reg=None):
         elif t == 'projecteur':
             P, Q = CO.PROJ, CO.PRISME; u = unit(Q - P); L('lampe_rayon', 'SPOT', P + u * .16, r['rayon'], (1., .95, .85), 'lampe', u, spot_size=math.radians(4.2), spot_blend=.5, shadow_soft_size=.05); L('lampe_coeur', 'POINT', P - u * .25, 30., (1., .85, .6), 'lampe', shadow_soft_size=.1)
             for a, c in CO.EVENTAIL:
-                for e in (4, 13, 22): b = math.radians(a); c_ = CO.lin(c); L('lampe_arc', 'SPOT', Q + A(math.sin(b), math.cos(b), 0) * .30, r['arc'] * (1 if c != '#2a50ff' else 1.8), tuple(c_ / max(c_)), 'lampe', (math.sin(b) * math.cos(math.radians(e)), math.cos(b) * math.cos(math.radians(e)), math.sin(math.radians(e))), spot_size=math.radians(9.5), spot_blend=.45, shadow_soft_size=.05)
+                for e in (4, 13, 22): b = math.radians(a); c_ = CO.lin(c); ar = L('lampe_arc', 'SPOT', Q + A(math.sin(b), math.cos(b), 0) * .30, r['arc'] * (1 if c != '#2a50ff' else 1.8), tuple(c_ / max(c_)), 'lampe', (math.sin(b) * math.cos(math.radians(e)), math.cos(b) * math.cos(math.radians(e)), math.sin(math.radians(e))), spot_size=math.radians(7.5), spot_blend=.5, shadow_soft_size=.05); ar.visible_glossy = c in ('#ff2a1a', '#28d84a', '#2a50ff')
     for i in (20, 60, 105): L('lampe_sillage', 'POINT', h.sillage[i], 22., (1., .58, .18), 'lampe', shadow_soft_size=.6)
-    L('bougies_navire', 'POINT', CO.NAVIRE + A(-1.6, -2.6, -1.4), 70., (1., .58, .24), 'bougies', shadow_soft_size=.4); L('bougies_lyre', 'AREA', (4.6, 14.6, 5.2), 130., (1., .62, .30), 'bougies', (.9, .42, .12), shape='DISK', size=1.2)
+    L('bougies_navire', 'POINT', CO.NAVIRE + A(-1.9, -3.0, -2.2), r['navire'], (1., .58, .24), 'bougies', shadow_soft_size=.4); L('bougies_lyre', 'AREA', (3.6, 14.2, 4.6), r['lyre'], (1., .62, .30), 'bougies', (.88, .46, .14), shape='DISK', size=.9)
     dehors(h, r['dehors'])
 def dehors(h, force):
     """La mer vide et le ciel étoilé, tendus sur l'horizon d'ouest (peinture du salon) ; n'éclaire pas : les lampes des baies le font."""
@@ -588,7 +592,20 @@ def principal():
             if os.path.exists(f): continue
             s.cycles.seed = g * 7919 + 1; q = f'{d}/encours-{os.getpid()}.exr'; passes(s, q); c0 = time.process_time(); bpy.ops.render.render(write_still=True); os.replace(q, f); dit('écrit', f, 'processeur', round(time.process_time() - c0), 's')
         dit('complet', v)
+    if 'calques' in opt:      # poste d'une expérience : l'image sans ce qu'elle anime (3:2, de face), puis le masque de ce qui se voit d'elle
+        v, nom = opt['calques'].split(':'); opt['sans'] = nom; s = scene(); l = int(opt.get('l', 1536)); cycles(s, l, l * 2 // 3, int(opt.get('e', 24))); choisir(s); camera(v, False); d = opt['dossier']; os.makedirs(d, exist_ok=True); passes(s, f'{d}/{v}.exr'); bpy.ops.render.render(write_still=True); dit('écrit', v); masque(s, nom, f'{d}/{v}-masque.png'); dit('masque')
     if 'geometrie' in opt: geometrie(opt['geometrie'], int(opt.get('tri', 900000)), dit, reve)
+def masque(s, nom, f):
+    """Blanc là où se voit ce que l'expérience anime, noir partout où le décor passe devant."""
+    import bpy, matieres as MA
+    k = MA.N('noir_m'); k.t.links.new(k('Emission', Color=(0, 0, 0), Strength=0.), k.sortie.inputs[0]); b = MA.lueur('blanc_m', (1, 1, 1), 1.); s.world = None
+    for o in s.objects:
+        if o.type == 'LIGHT' or o.get('mat') in ('verre_f', 'verre_l', 'cristal'): o.hide_render = True
+        elif o.type == 'MESH':
+            x = o.get('vif') == nom
+            if x: o.hide_render = False; o.visible_camera = True
+            for i in range(len(o.data.materials)): o.data.materials[i] = b if x else k.m
+    s.cycles.max_bounces = 0; s.cycles.samples = 32; s.view_settings.view_transform = 'Raw'; v = s.view_layers[0]; v.use_pass_mist = False; i = s.render.image_settings; i.media_type = 'IMAGE'; i.file_format = 'PNG'; i.color_mode = 'BW'; i.color_depth = '8'; s.render.filepath = f; bpy.ops.render.render(write_still=True)
 def moules(d, racine):
     """Les meubles, une fois chacun, pour la maquette sans Blender (Q/outils/ap.py)."""
     import bpy
@@ -606,7 +623,7 @@ def moules(d, racine):
 PIEDS = dict(seuil=(5.0, 2.6, .02), nef=(.1, -8.6, .02), ras=(-.75, 9.6, .02), scene=(1.75, 18.9, 1.07), orgue=(4.6, 16.4, 1.07), hauteurs=(3.3, -7.2, 11.6), rosace=(-2.7, 24.9, 4.95), verre=(0., 24.9, 4.95), onde=(-3.1, 8.2, .02), prisme=(-7.3, 6.9, .02), sillage=(4.0, -.6, 5.6), pupitre=(1.5, 15.75, 1.07), loge=(-7.35, 13.05, 3.4))
 LIENS = [('seuil', 'nef'), ('seuil', 'onde'), ('seuil', 'ras'), ('seuil', 'sillage'), ('nef', 'ras'), ('nef', 'hauteurs'), ('nef', 'prisme'), ('ras', 'onde'), ('ras', 'pupitre'), ('ras', 'prisme'), ('pupitre', 'scene'), ('pupitre', 'orgue'), ('pupitre', 'loge'), ('scene', 'orgue'), ('scene', 'rosace'), ('scene', 'onde'), ('orgue', 'loge'), ('orgue', 'rosace'), ('verre', 'rosace'), ('verre', 'scene'), ('verre', 'nef'), ('loge', 'prisme'), ('loge', 'rosace'), ('hauteurs', 'sillage'), ('hauteurs', 'rosace'), ('sillage', 'onde')]
 # quand l'endroit ne se voit pas, le cercle se pose sur le chemin : (écart d'azimut, hauteur depuis le centre du cadre, distance)
-PASSAGES = {}
+PASSAGES = {('seuil', 'nef'): (-42, 2, 9.0), ('seuil', 'ras'): (-18, -24, 3.0), ('seuil', 'sillage'): (-42, 22, 9.0), ('nef', 'seuil'): (23, -20, 4.9), ('nef', 'ras'): (-1, -20, 9.0), ('nef', 'hauteurs'): (35, 18, 9.0), ('nef', 'prisme'): (-25, -18, 7.6), ('ras', 'seuil'): (42, 6, 9.0), ('ras', 'nef'): (42, 18, 6.3), ('ras', 'onde'): (-42, -2, 7.3), ('ras', 'pupitre'): (6, -8, 4.4), ('ras', 'prisme'): (-42, 10, 9.0), ('scene', 'pupitre'): (-2, -26, 5.5), ('scene', 'orgue'): (-44, -26, 5.6), ('scene', 'rosace'): (44, 10, 9.0), ('scene', 'verre'): (44, 22, 9.0), ('orgue', 'pupitre'): (43, -25, 9.0), ('orgue', 'scene'): (35, -17, 9.0), ('orgue', 'loge'): (41, 11, 8.6), ('orgue', 'rosace'): (-43, 23, 8.2), ('hauteurs', 'nef'): (-25, -25, 9.0), ('hauteurs', 'rosace'): (13, 7, 9.0), ('rosace', 'scene'): (42, -24, 9.0), ('rosace', 'orgue'): (34, -16, 7.5), ('rosace', 'verre'): (20, -24, 6.1), ('rosace', 'loge'): (-42, -18, 4.1), ('rosace', 'hauteurs'): (42, 14, 9.0), ('verre', 'rosace'): (-21, -21, 9.0), ('verre', 'scene'): (39, -21, 9.0), ('verre', 'nef'): (31, -13, 9.0), ('onde', 'seuil'): (36, -14, 7.3), ('onde', 'ras'): (-24, -22, 6.5), ('onde', 'scene'): (-40, -6, 9.0), ('onde', 'sillage'): (40, 14, 9.0), ('prisme', 'nef'): (41, -7, 9.0), ('prisme', 'loge'): (-39, 1, 5.6), ('sillage', 'seuil'): (42, -24, 6.7), ('sillage', 'hauteurs'): (-42, 22, 9.0), ('sillage', 'onde'): (-10, -24, 9.0), ('pupitre', 'ras'): (-42, -14, 5.0), ('pupitre', 'scene'): (42, -20, 3.0), ('pupitre', 'orgue'): (42, -8, 8.4), ('pupitre', 'loge'): (-42, 8, 9.0), ('loge', 'prisme'): (42, -24, 9.0)}
 def voisins(v): return [b if a == v else a for a, b in LIENS if v in (a, b)]
 def viser(vue, da, e, d): HL.VUES[vue] = VUES[vue]; return HL.viser(vue, da, e, d)
 def cercles(app):

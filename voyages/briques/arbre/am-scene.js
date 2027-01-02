@@ -8,20 +8,24 @@
   const FS_DECOR = `
 in vec2 q; out vec4 f; uniform sampler2D uImg, uLoin, uParts; uniform vec4 uCadre; uniform vec2 uTan; uniform vec3 uBouge, uOeil; uniform mat3 uAxes; uniform mat4 uVP; uniform vec3 uFeux, uOeilM; uniform vec4 uOcc[10]; uniform vec2 uTaille; uniform float uNuit;
 ` + AM.GL_OMBRE + `
-float loin(vec2 u){ vec2 h = texture(uLoin,u).rg*255.; return 1./((h.x*256.+h.y)/65535.*(.5-.0625)+.0625); }
+float dec(vec4 t){ vec2 h = t.rg*255.; return 1./((h.x*256.+h.y)/65535.*(.5-.0625)+.0625); }
+float loin(vec2 u){ return dec(texture(uLoin,u)); }
+// au bord d'un meuble, la carte est plus grossière que l'image : on choisit, parmi les quatre voisins, celui dont la couleur ressemble
+float bord(vec2 u){ vec2 n = vec2(textureSize(uLoin,0)), q = u*n-.5, b = floor(q), r = q-b; float d[4], lo = 1e9, hi = 0.; for (int i=0;i<4;i++){ d[i] = dec(texelFetch(uLoin, clamp(ivec2(b)+ivec2(i&1,i>>1), ivec2(0), ivec2(n)-1), 0)); lo = min(lo,d[i]); hi = max(hi,d[i]); }
+  if (hi-lo < .05) return mix(mix(d[0],d[1],r.x),mix(d[2],d[3],r.x),r.y); vec3 c = texture(uImg,u).rgb; float m = -1., o = d[0]; for (int i=0;i<4;i++){ vec2 e = vec2(i&1,i>>1), w = 1.-abs(e-r); vec3 k = textureLod(uImg,(b+e+.5)/n,0.).rgb-c; float v = (w.x*w.y+.05)*exp(-dot(k,k)*60.); if (v>m){ m = v; o = d[i]; } } return o; }
 void main(){ vec2 e = uCadre.xy + q*uCadre.zw;               // point du plan image (−1..1) vu par l'œil déplacé
   vec2 k = e; float d = 5.; for (int i=0;i<4;i++){ d = loin(vec2(k.x*.5+.5,.5-k.y*.5)); vec3 P = vec3(e*uTan, 1.)*d + uBouge*vec3(1.,1.,0.)*(1.-0.); k = (P.xy)/(d*uTan); }
-  vec2 u = vec2(k.x*.5+.5,.5-k.y*.5); vec3 c = texture(uImg,u).rgb; vec3 l = vec3(k*uTan,1.)*d, P = uOeil + uAxes*l;
+  vec2 u = vec2(k.x*.5+.5,.5-k.y*.5); d = bord(u); vec3 c = texture(uImg,u).rgb; vec3 l = vec3(k*uTan,1.)*d, P = uOeil + uAxes*l;
   vec3 pa = texture(uParts,u).rgb; float om = ombre(P, .012), cta = 1.;
   for (int i=0;i<10;i++){ vec3 w = uOcc[i].xyz-P; float r = uOcc[i].w, x = dot(w,w); if (r>0.) cta *= 1.-.55*clamp(r*r/max(x,r*r*.5),0.,2.)*.5*exp(-x/(r*r*5.)); }
   float kk = pa.r*uFeux.x*mix(.16,1.,om) + pa.g*uFeux.y + pa.b*uNuit; kk += max(0.,1.-pa.r-pa.g-pa.b); kk *= cta;
   c = pow(pow(c,vec3(2.2))*kk, vec3(1./2.2)); 
-  f = vec4(c,1.); vec4 h = uVP*vec4(P + uAxes*vec3(0.,0.,.004),1.); gl_FragDepth = clamp(h.z/h.w*.5+.5,0.,1.); }`;
+  c = mix(c, vec3(.012,.014,.034), smoothstep(.90,1.0,abs(e.y))*.96); f = vec4(c,1.); vec4 h = uVP*vec4(P + uAxes*vec3(0.,0.,.004),1.); gl_FragDepth = clamp(h.z/h.w*.5+.5,0.,1.); }`;
   // objets simples (aiguilles, tasses, biscuits…) : un seul lot par image
   const VS_OBJ = `in vec3 aP, aN; in vec4 aC; uniform mat4 uVP; uniform vec3 uOeilM, uLampe;` + AM.GL_VOLUME + `
 out vec3 vC, vL, vD, vN, vP; out float vS; void main(){ vec3 N = normalize(aN), A, B; volume(aP+N*.03, N, A, B); vL = A*uFeux.y; vD = B*uFeux.x; vC = aC.rgb*aC.rgb; vS = aC.a; vN = N; vP = aP; gl_Position = uVP*vec4(aP,1.); }`;
   const FS_OBJ = `in vec3 vC, vL, vD, vN, vP; in float vS; out vec4 f; uniform vec3 uOeilM, uLampe;` + AM.GL_TON + AM.GL_OMBRE + `
-void main(){ vec3 N = normalize(vN), D = vD*ombre(vP+N*.008, vS<.01 ? .004 : .006), E = vL + D, W = normalize(uOeilM-vP), L = normalize(uLampe-vP), H = normalize(L+W), R = reflect(-W,N); float metal = step(.75,vS), b = fract(vS*4.)/.96; vec3 e = vec3(.05,.022,.012)+vec3(.9,.42,.12)*(.3*pow(max(dot(R,L),0.),3.)+2.*pow(max(dot(R,L),0.),36.))+vec3(.05,.12,.34)*smoothstep(.2,1.,-R.y)*.7+vec3(.3,.12,.04)*smoothstep(0.,1.,R.z)*.35;
+void main(){ vec3 N = normalize(vN), D = vD*ombre(vP+N*.008, vS<.01 ? .004 : .006), E = vS<.01 ? vL*.42 + D*1.75 : vL + D, W = normalize(uOeilM-vP), L = normalize(uLampe-vP), H = normalize(L+W), R = reflect(-W,N); float metal = step(.75,vS), b = fract(vS*4.)/.96; vec3 e = vec3(.05,.022,.012)+vec3(.9,.42,.12)*(.3*pow(max(dot(R,L),0.),3.)+2.*pow(max(dot(R,L),0.),36.))+vec3(.10,.07,.07)*smoothstep(.2,1.,-R.y)*.7+vec3(.3,.12,.04)*smoothstep(0.,1.,R.z)*.35;
   float fr = .04+.96*pow(1.-max(dot(N,W),0.),5.); vec3 c = metal>.5 ? vC*(e*2.2+E*.35) : vC*E + D*pow(max(dot(N,H),0.),mix(8.,120.,b))*b*.9 + e*fr*b*.8; f = vec4(ton(c),1.); }`;
   // lueurs : flamme, vapeur, poussière (points orientés vers l'œil)
   const VS_LUE = `in vec4 aQ; in vec4 aT; in vec4 aK; uniform mat4 uVP; uniform vec2 uAsp; out vec2 q; out vec4 k; out float s; void main(){ vec4 h = uVP*vec4(aQ.xyz,1.); q = aT.xy; h.xy += aT.xy*vec2(aQ.w*aT.z,aQ.w)*uAsp; gl_Position = h; k = aK; s = aT.w; }`;
@@ -39,7 +43,7 @@ void main(){ vec3 N = normalize(vN), D = vD*ombre(vP+N*.008, vS<.01 ? .004 : .00
     const s = { F, gl, oeil, cadre: { x: 0, y: 0, k: 1 }, vue: { x: 0, y: 0, zoom: 1 }, bouge: [0, 0], feux: [1, 1, 1], expo: Math.pow(2, .55), lampe: F.lampe, lueurs, objs, axes: { av, dr, ha }, tx, ty, qualite: 16, nuit: 1 };
     // cadrage : la fenêtre visible du plan image. zoom 1 = l'ouverture entière tient dans l'écran ; x, y = centre (−1..1)
     s.cadrer = (w, h) => { s.w = w; s.h = h; }; const LO = .735, HO = .74;     // demi-largeur et demi-hauteur utiles (ouverture et son cadre)
-    const calc = () => { const a = s.w / s.h, r = F.oeil.rapport, z = s.vue.zoom; let ky = Math.min(HO, LO * r / a < HO ? HO : LO * r / a); if (a * ky / r < LO * .98 && a >= 1) ky = Math.min(1, LO * r / a); if (a < 1) ky = Math.min(1.6, .60 * r / a); ky /= z; const kx = ky * a / r; const cx = borne(s.vue.x, -Math.max(0, .97 - kx), Math.max(0, .97 - kx)), my = Math.max(0, .96 - ky), cy = borne(s.vue.y, -my, my); s.vue.x = cx; s.vue.y = cy; s.cadre = { x: cx, y: cy, kx, ky }; };
+    const calc = () => { const a = s.w / s.h, r = F.oeil.rapport, z = s.vue.zoom; let ky = Math.min(HO, LO * r / a < HO ? HO : LO * r / a); if (a * ky / r < LO * .98 && a >= 1) ky = Math.min(1, LO * r / a); if (a < 1) ky = Math.min(1.04, .60 * r / a); ky /= z; const kx = ky * a / r; const cx = borne(s.vue.x, -Math.max(0, .97 - kx), Math.max(0, .97 - kx)), my = Math.max(0, .96 - ky), cy = borne(s.vue.y, -my, my); s.vue.x = cx; s.vue.y = cy; s.cadre = { x: cx, y: cy, kx, ky }; };
     s.matrice = () => { calc(); const c = s.cadre, o = V.plus(oeil, V.plus(V.fois(dr, s.bouge[0]), V.fois(ha, s.bouge[1]))), vu = M4.regard(o, V.plus(o, av)), P = M4.persp(tx, ty, 1.5, 14), A = new Float32Array([1 / c.kx, 0, 0, 0, 0, 1 / c.ky, 0, 0, 0, 0, 1, 0, -c.x / c.kx, -c.y / c.ky, 0, 1]); s.o = o; s.VP = M4.fois(M4.fois(A, P), vu); return s.VP; };
     s.versEcran = (p) => { const h = M4.pt(s.VP, p); return [(h[0] * .5 + .5) * s.w, (.5 - h[1] * .5) * s.h, h[3]]; };
     // un point de l'écran (0..1) → rayon
@@ -58,7 +62,7 @@ void main(){ vec3 N = normalize(vN), D = vD*ombre(vP+N*.008, vS<.01 ? .004 : .00
       const u = pD.u; gl.useProgram(pD.p); commun(u); const T = (i, t, k) => { gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, t); gl.uniform1i(k, i); }; T(0, tImg, u.uImg); T(1, tLoin, u.uLoin); T(2, tParts, u.uParts); const c = s.cadre; gl.uniform4f(u.uCadre, c.x, c.y, c.kx, c.ky); gl.uniform2f(u.uTan, tx, ty); gl.uniform3f(u.uBouge, s.bouge[0], s.bouge[1], 0); gl.uniform3fv(u.uOeil, oeil); gl.uniformMatrix3fv(u.uAxes, false, [...dr, ...ha, ...av]); gl.uniform1f(u.uNuit, s.nuit); const oc = new Float32Array(40); (o.occ || []).slice(0, 10).forEach((q, i) => oc.set(q, i * 4)); gl.uniform4fv(u.uOcc, oc); gl.bindVertexArray(vide); gl.drawArrays(gl.TRIANGLES, 0, 3);
       gl.depthFunc(gl.LEQUAL); if (n) { gl.useProgram(pO.p); commun(pO.u); gl.bindVertexArray(objs.va); gl.drawArrays(gl.TRIANGLES, 0, n); }
       gl.enable(gl.CULL_FACE); gl.cullFace(gl.BACK); for (const q of C) q.dessiner(s, s.qualite); gl.disable(gl.CULL_FACE); if (o.apres) o.apres(s);
-      if (o.lueurs) { const m = o.lueurs(lueurs); if (m) { gl.useProgram(pL.p); gl.uniformMatrix4fv(pL.u.uVP, false, s.VP); gl.uniform2f(pL.u.uAsp, 1 / (tx * c.kx), 1 / (ty * c.ky)); gl.bindBuffer(gl.ARRAY_BUFFER, lueurs.vb); gl.bufferSubData(gl.ARRAY_BUFFER, 0, lueurs.d, 0, m * 12); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false); gl.bindVertexArray(lueurs.va); gl.drawArrays(gl.TRIANGLES, 0, m); gl.depthMask(true); gl.disable(gl.BLEND); } }
+      if (o.lueurs) { const m = o.lueurs(lueurs); if (m) { gl.useProgram(pL.p); gl.uniformMatrix4fv(pL.u.uVP, false, s.VP); gl.uniform2f(pL.u.uAsp, 1 / (tx * c.kx), 1 / (ty * c.ky)); gl.bindBuffer(gl.ARRAY_BUFFER, lueurs.vb); gl.bufferSubData(gl.ARRAY_BUFFER, 0, lueurs.d, 0, m * 12); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_COLOR); gl.depthMask(false); gl.bindVertexArray(lueurs.va); gl.drawArrays(gl.TRIANGLES, 0, m); gl.depthMask(true); gl.disable(gl.BLEND); } }
       gl.bindVertexArray(null);
     };
     return s;

@@ -153,7 +153,7 @@ def m_verre(teinte=(1, 1, 1), ior=1.46, rug=0., ombre=(.97, .99, .98)):
     return f
 def m_liquide(c, lum=.35, fort=1.):
     """Liquide coloré : on voit au travers ; un souffle de lumière propre, plus vif au fond."""
-    def f(nom): n = N(nom); k = tuple(min(1, x * .9 + .06) for x in c); n.p(Base_Color=k, Roughness=.0, Transmission_Weight=.92, IOR=1.33, Emission_Color=c, Emission_Strength=lum * fort); clair_ombre(n, n.bsdf.outputs[0], tuple(.35 + .65 * x for x in c)); return n.m
+    def f(nom): n = N(nom); k = tuple(min(1, x * .78 + .20) for x in c); n.p(Base_Color=k, Roughness=.0, Transmission_Weight=.92, IOR=1.33, Emission_Color=c, Emission_Strength=lum * fort); clair_ombre(n, n.bsdf.outputs[0], tuple(.35 + .65 * x for x in c)); return n.m
     return f
 def m_lueur(c, force): return lambda nom: MA.lueur(nom, c, force)
 def m_simple(c, rug=.6, **k): return lambda nom: MA.simple(nom, c, rug, **k)
@@ -171,8 +171,8 @@ def m_vitrage(nom):
 def m_vitre_buee(nom):
     """La vitre embuée : voile laiteux qui laisse passer une aurore floue ; là où le doigt est passé, verre nu. uv de l'image."""
     n = N(nom); uv = n('TexCoord', 2); im = bpy.data.images.load(image('buee.png'), check_existing=True); im.colorspace_settings.name = 'Non-Color'; m = n('TexImage', _image=im, _extension='CLIP', Vector=uv); g = n.bruit(uv, 7., 5., .6); fin = n.bruit(uv, 300., 3., .7)
-    v = n.math('MULTIPLY', n.math('SUBTRACT', 1., n.math('MULTIPLY', m, .97)), n.rampe(g, (.25, .78), (.7, 1))); h = n.math('ADD', n.math('MULTIPLY', fin, .35), n.math('MULTIPLY', m, -1.)); no = n.relief(h, .25, .002)
-    flou = n('BsdfRefraction', Color=(.72, .92, .95), Roughness=.42, IOR=1.16, Normal=no); voile = n('MixShader', i0=.5, i1=n('BsdfDiffuse', Color=(.72, .80, .82)), i2=n('BsdfTranslucent', Color=(.70, .86, .90))); e = n('MixShader', i0=.62, i1=flou, i2=voile)
+    zz = n('SeparateXYZ', 2, Vector=n('NewGeometry', 0)); v = n.math('MULTIPLY', n.math('MULTIPLY', n.math('SUBTRACT', 1., n.math('MULTIPLY', m, .98)), n.rampe(g, (.25, .78), (.7, 1))), n.rampe(n.math('MULTIPLY', n.math('ADD', zz, n.math('MULTIPLY', g, .8)), .25), (2.45 / 4, 1), (3.3 / 4, .06))); h = n.math('ADD', n.math('MULTIPLY', fin, .35), n.math('MULTIPLY', m, -1.)); no = n.relief(h, .25, .002)
+    flou = n('BsdfRefraction', Color=(.95, 1., 1.), Roughness=.36, IOR=1.16, Normal=no); voile = n('MixShader', i0=.5, i1=n('BsdfDiffuse', Color=(.72, .80, .82)), i2=n('BsdfTranslucent', Color=(.70, .86, .90))); e = n('MixShader', i0=.24, i1=flou, i2=voile)
     nu = n('MixShader', i0=n.math('MULTIPLY', n.math('POWER', n('LayerWeight', 1, Blend=.5), 3.), .5), i1=n('BsdfTransparent', Color=(.95, .99, .98)), i2=n('BsdfGlossy', Color=(.9, .97, 1.), Roughness=.02)); n.t.links.new(n('MixShader', i0=v, i1=nu, i2=e), n.sortie.inputs[0]); return n.m
 def m_eau(ronds):
     """Surface du bassin : ronds dans l'eau autour des points donnés (x, y, force), friselis ; le fond luit au travers."""
@@ -184,7 +184,7 @@ def m_eau(ronds):
 def m_fond_eau(nom):
     """Le fond du bassin : mosaïque bleu-vert et réseau de lumière qui danse (cellules de Voronoï)."""
     n = N(nom); P = n('NewGeometry', 0); q = n('VectorMath', _operation='ADD', i0=P, i1=n.fois(n('TexNoise', 1, Vector=P, Scale=1.3), (.5, .5, 0))); v = n('TexVoronoi', _feature='SMOOTH_F1', Vector=n.fois(q, (1, 1, .0)), Scale=2.6, Smoothness=.25); c = n.math('POWER', v, 3.2); t = n('TexVoronoi', 1, Vector=P, Scale=26.); z = n('SeparateXYZ', 2, Vector=P)
-    k = n.mele(.5, (.010, .085, .090), t, 'MULTIPLY'); k = n.mele(.35, k, (.02, .20, .19)); n.p(Base_Color=k, Roughness=.5, Emission_Color=(.05, .75, .68), Emission_Strength=n.math('ADD', .030, n.math('MULTIPLY', c, 1.5))); return n.m
+    k = n.mele(.5, (.010, .085, .090), t, 'MULTIPLY'); k = n.mele(.35, k, (.02, .20, .19)); n.p(Base_Color=k, Roughness=.5, Emission_Color=(.05, .75, .68), Emission_Strength=n.math('ADD', .018, n.math('MULTIPLY', c, .75))); return n.m
 def m_eau_filet(nom):
     n = N(nom); O_ = n('TexCoord', 3); g = n.bruit(n.fois(O_, (40, 40, 2.)), 1., 3., .6); n.p(Base_Color=(.85, .97, .97), Roughness=.05, Transmission_Weight=.95, IOR=1.25, Normal=n.relief(g, .7, .02), Emission_Color=(.5, .95, .95), Emission_Strength=.03); clair_ombre(n, n.bsdf.outputs[0]); return n.m
 def m_image(fich, rug=.5, lum=0., vernis=0., sat=1., val=1., patine=None):
@@ -195,8 +195,8 @@ def m_image(fich, rug=.5, lum=0., vernis=0., sat=1., val=1., patine=None):
     return f
 def m_aquareve(nom):
     """Une peinture d'eau tenue debout : reflets, coulures qui font loupe, lumière qui passe au travers."""
-    n = N(nom); uv = n('TexCoord', 2); cou = n.bruit(n.fois(uv, (55, 1.6, 1)), 1., 3., .5); y = n('SeparateXYZ', 1, Vector=uv); h = n.math('MULTIPLY', cou, n.rampe(y, (.0, 1), (.5, .25))); d = n('VectorMath', _operation='ADD', i0=uv, i1=n.fois(n('TexNoise', 1, Vector=n.fois(uv, (9, 3, 1)), Scale=1., Detail=3.), (.010, .018, 0))); im = bpy.data.images.load(image('aquareve.png'), check_existing=True); c = n('HueSaturation', Color=n('TexImage', _image=im, _extension='EXTEND', _interpolation='Cubic', Vector=d), Saturation=1.35, Value=.72)
-    n.p(Base_Color=c, Roughness=.06, Coat_Weight=1., Coat_Roughness=.02, Emission_Color=c, Emission_Strength=.15, Normal=n.relief(h, .45, .012)); return n.m
+    n = N(nom); uv = n('TexCoord', 2); cou = n.bruit(n.fois(uv, (55, 1.6, 1)), 1., 3., .5); y = n('SeparateXYZ', 1, Vector=uv); h = n.math('MULTIPLY', cou, n.rampe(y, (.0, 1), (.5, .25))); d = n('VectorMath', _operation='ADD', i0=uv, i1=n.fois(n('TexNoise', 1, Vector=n.fois(uv, (9, 3, 1)), Scale=1., Detail=3.), (.010, .018, 0))); im = bpy.data.images.load(image('aquareve.png'), check_existing=True); c = n('HueSaturation', Color=n('TexImage', _image=im, _extension='EXTEND', _interpolation='Cubic', Vector=d), Saturation=1.02, Value=.56)
+    n.p(Base_Color=c, Roughness=.06, Coat_Weight=1., Coat_Roughness=.02, Emission_Color=c, Emission_Strength=.07, Normal=n.relief(h, .45, .012)); return n.m
 def m_mosaique(nom):
     """Le chemin : l'image porte déjà ses tesselles ; on leur rend relief, joints creux, or qui luit, usure au milieu. uv : x le long, y en travers."""
     n = N(nom); uv = n('TexCoord', 2); im = bpy.data.images.load(image('mosaique.png'), check_existing=True); c = n('TexImage', _image=im, _extension='MIRROR', _interpolation='Cubic', Vector=uv); hu, sa, va = (n('SeparateColor', i, Color=c, _mode='HSV') for i in range(3)); o = n.math('MULTIPLY', n.math('MULTIPLY', n.math('COMPARE', hu, .115, .045), n.rampe(sa, (.55, 0), (.75, 1))), n.rampe(va, (.35, 0), (.5, 1)))
@@ -235,8 +235,8 @@ FAB = dict(palme=m_feuille((.045, .150, .026), (.120, .270, .042), .40, nerv=0.)
     rose=m_petale((.95, .62, .70), (.80, .10, .32)), lotus=m_petale((1., .88, .72), (.95, .22, .42), trans=.5, lum=.05), blanc=m_petale((.95, .95, .88), (.85, .80, .90), (.60, .03, .25), .9), turquoise=m_petale((.75, .95, .85), (.03, .45, .50), lum=.10), tigre=m_petale((1., .72, .16), (.90, .28, .03), (.16, .02, .01), 1.), lilas=m_petale((.90, .85, 1.), (.36, .12, .62)), hibiscus=m_petale((.55, .01, .05), (.95, .13, .06)),
     lampion=m_lueur((1., .62, .22), 5.), filament=m_lueur((1., .52, .14), 26.), ampoule=m_lueur((1., .70, .34), 9.), vitre_lit=m_lueur((1., .52, .16), 2.6), sable_or=m_lueur((1., .52, .10), 1.3), ecorce=m_ecorce, mousse=m_mousse, terre=m_terre, vitrage=m_vitrage, vitre_buee=m_vitre_buee, fond_eau=m_fond_eau, filet_eau=m_eau_filet, aquareve=m_aquareve, mosaique=m_mosaique,
     ardoise=m_image('ardoise.png', .85), repaire=m_image('repaire.png', .8, .95), planches=m_image('planches.png', .7, .0, patine=(.85, .74, .58)), porcelaine=m_porcelaine, vichy=m_damier((.80, .76, .68), (.48, .015, .020), 11.), gelee=m_gelee, carnivore=m_carnivore, levre=m_simple((.34, .010, .028), .22, Coat_Weight=.6), fer=m_fer, fumee=m_fumee, verre=m_verre(), verre_vert=m_verre((.55, .92, .68)), verre_ambre=m_verre((1., .66, .28)), verre_bleu=m_verre((.45, .68, 1.)), eau_teinte=lambda nom: OM.verre(nom, (.30, .70, .70)), cuivre=lambda nom: MA.laiton(nom, (.72, .28, .13), (.11, .045, .025), rug=.24), laiton_f=lambda nom: MA.laiton(nom, coord='objet'), fonte=m_simple((.020, .019, .020), .42, Metallic=.7),
-    ferro=lambda nom: MA.simple(nom, (.006, .006, .010), .045, Metallic=.55, Coat_Weight=1., Coat_Roughness=.01), aimant=m_simple((.50, .010, .008), .2, Coat_Weight=.9), acier=m_simple((.58, .59, .60), .22, Metallic=1.), faience=lambda nom: MA.carreau(nom, (.52, .50, .44), (.70, .68, .60), (.30, .24, .16), .09), liege=m_simple((.30, .16, .065), .9), cuir=m_simple((.13, .045, .018), .5, Coat_Weight=.15), toile_ecrue=m_simple((.46, .36, .23), .95, Sheen_Weight=.4), caoutchouc=m_simple((.62, .17, .17), .6), galet=lambda nom: MA.pierre(nom, (.27, .24, .20), (.36, .33, .28), (.22, .20, .17), coord='objet', rug=.7), oeil=m_simple((.86, .85, .80), .18, Coat_Weight=.8), pupille=m_simple((.008, .008, .008), .1, Coat_Weight=1.), dome_oeil=lambda nom: OM.verre(nom, (.98, .99, 1.)), ressort=m_simple((.50, .36, .20), .28, Metallic=1.), papier=m_simple((.58, .47, .30), .85), biscuit=m_simple((.50, .27, .095), .85), pot=m_simple((.30, .105, .050), .82), ruban_r=m_simple((.48, .020, .024), .5, Sheen_Weight=.4), bleu_email=m_simple((.02, .10, .20), .2, Coat_Weight=.6), ivoire=m_simple((.66, .58, .42), .4, Coat_Weight=.3), noir=m_simple((.010, .009, .009), .6),
-    enduit_v=lambda nom: MA.pierre(nom, (.145, .125, .088), (.185, .160, .112), (.085, .090, .072), (.17, .14, .095), coord='objet', rug=.9), plante_sombre=m_simple((.008, .020, .010), .8), **{'liq_' + k: m_liquide(c, .30) for k, c in LIQ.items()}, **{'labo_' + g: m_labo(g) for g in ('boisx', 'boisy', 'boisz', 'metal', 'email', 'vif', 'vert', 'mat')})
+    ferro=lambda nom: MA.simple(nom, (.13, .14, .17), .05, Metallic=1., Coat_Weight=1., Coat_Roughness=.01), aimant=m_simple((.50, .010, .008), .2, Coat_Weight=.9), acier=m_simple((.58, .59, .60), .22, Metallic=1.), faience=lambda nom: MA.carreau(nom, (.52, .50, .44), (.70, .68, .60), (.30, .24, .16), .09), liege=m_simple((.30, .16, .065), .9), cuir=m_simple((.13, .045, .018), .5, Coat_Weight=.15), toile_ecrue=m_simple((.46, .36, .23), .95, Sheen_Weight=.4), caoutchouc=m_simple((.62, .17, .17), .6), galet=lambda nom: MA.pierre(nom, (.27, .24, .20), (.36, .33, .28), (.22, .20, .17), coord='objet', rug=.7), oeil=m_simple((.86, .85, .80), .18, Coat_Weight=.8), pupille=m_simple((.008, .008, .008), .1, Coat_Weight=1.), dome_oeil=lambda nom: OM.verre(nom, (.98, .99, 1.)), ressort=m_simple((.50, .36, .20), .28, Metallic=1.), papier=m_simple((.58, .47, .30), .85), biscuit=m_simple((.50, .27, .095), .85), pot=m_simple((.30, .105, .050), .82), ruban_r=m_simple((.48, .020, .024), .5, Sheen_Weight=.4), bleu_email=m_simple((.02, .10, .20), .2, Coat_Weight=.6), ivoire=m_simple((.66, .58, .42), .4, Coat_Weight=.3), noir=m_simple((.010, .009, .009), .6),
+    enduit_v=lambda nom: MA.pierre(nom, (.145, .125, .088), (.185, .160, .112), (.085, .090, .072), (.17, .14, .095), coord='objet', rug=.9), plante_sombre=m_simple((.008, .020, .010), .8), **{'liq_' + k: m_liquide(c, .15) for k, c in LIQ.items()}, **{'labo_' + g: m_labo(g) for g in ('boisx', 'boisy', 'boisz', 'metal', 'email', 'vif', 'vert', 'mat')})
 MAT = Matieres()
 
 # ------------------------------------------------------------ petits outils de forme
@@ -340,6 +340,20 @@ def liane(graine=1, L=2.5, mat='lierre', l=.10, pas=.085, chemin=None):
     f = Forge(0, graine); g = random.Random(graine); m = max(8, int(L / .12)); z = np.linspace(0, 1, m); P = np.c_[.10 * np.sin(z * 4 + graine) * z, .10 * np.cos(z * 5 + 2 * graine) * z, -L * z] if chemin is None else courbe(chemin, m); f.tube('tige', P, .006, 5, ech=np.linspace(1.2, .5, m)); d = np.r_[0, np.cumsum(np.linalg.norm(np.diff(P, axis=0), axis=1))]; x = .05
     while x < d[-1]: p = np.array([np.interp(x, d, P[:, k]) for k in range(3)]); a = g.uniform(0, TAU); D = A(math.cos(a), math.sin(a), g.uniform(-.7, .1)); coeur(f, mat, p + D * .01, D, (0, 0, 1), l * g.uniform(.55, 1.15) * (1 - .35 * x / d[-1])); x += pas * g.uniform(.5, 1.3)
     return fini(f, 'liane')
+def lierre_mur(f, R, pieds, haut=6., feuilles=900, graine=1, l=.13, trous=()):
+    """Lierre qui grimpe un mur (repère R) : tiges qui se ramifient, feuilles serrées. pieds : départs (u, z)."""
+    from forge import dedans
+    g = random.Random(graine); T = [(u, z, PI / 2 + g.uniform(-.4, .4), haut) for u, z in pieds]; n = 0
+    while T and n < feuilles:
+        u, z, a, L = T.pop(0); P = [(u, z)]; d = 0.
+        while d < L:
+            a += g.gauss((PI / 2 - a) * .10, .30); u += .12 * math.cos(a); z += .12 * math.sin(a); d += .12
+            if any(dedans(t, np.array([u]), np.array([z]))[0] for t in trous): break
+            P.append((u, z))
+            if g.random() < .16 and L > 1.: T.append((u, z, a + g.choice((-1, 1)) * g.uniform(.5, 1.2), (L - d) * g.uniform(.35, .8)))
+            for _ in range(3):
+                b = g.uniform(0, TAU); D = R.ex * math.cos(b) + R.ey * (math.sin(b) * .7 - .45) - R.n * g.uniform(.15, .7); p = R(u + g.gauss(0, .07), z + g.gauss(0, .07), -.07); coeur(f, 'lierre', p, D, -R.n, l * g.uniform(.55, 1.25)); n += 1
+        if len(P) > 2: q = np.array(P); f.tube('ecorce', R(q[:, 0], q[:, 1], -.05), .014, 5, R.n, ech=np.linspace(1.3, .4, len(q)))
 def touffe(graine=1, L=.6, n=22, mat='sangle', larg=.035):
     f = Forge(0, graine); g = random.Random(graine)
     for i in range(n): u = i / n; lame(f, mat, arche(L * g.uniform(.7, 1.15), 84 - 28 * u, -20 - 50 * u, 12, i * 137.5), larg * L / .6, (0, 0, 1), lambda x: np.clip(np.minimum(x * 8 + .5, (1.01 - x) * 1.9), 0, 1), .45, te=g.random())
@@ -495,12 +509,12 @@ def bocaux(graine=1, L=2.2, rangs=4, h=.34, prof=.24, lum=1., livres=.25):
 FAB['verre_fin'] = lambda nom: OM.verre(nom, (.93, .98, .97))
 
 # ==================================================================== les six modules
-def corail_de_lois(n=40, pas=36, graine=130, w=11):
+def corail_de_lois(n=40, pas=36, graine=215, w=13):
     """Un vrai jeu de la vie (règle 3/23) sur un tore, graine symétrique ; chaque génération est posée sur la précédente : le temps monte."""
     r = np.random.default_rng(graine); q = r.random((n // 2, n // 2)) < .0; c = n // 2; G = np.zeros((n, n), bool); s = r.random((w, w)) < .48; s = s | s.T; G[c:c + w, c:c + w] = s; G[c - w:c, c:c + w] = s[::-1]; G[c:c + w, c - w:c] = s[:, ::-1]; G[c - w:c, c - w:c] = s[::-1, ::-1]; L = []
     for t in range(pas): L.append(G.copy()); v = sum(np.roll(np.roll(G, a, 0), b, 1) for a in (-1, 0, 1) for b in (-1, 0, 1) if a or b); G = (v == 3) | (G & (v == 2))
     return np.array(L)
-def sphere_des_lois(graine=130, r=1.18):
+def sphere_des_lois(graine=215, r=1.18):
     """L'aquarium des lois minuscules : une sphère de verre et de laiton ; dedans, un corail de lumière dont chaque étage est une génération de plus."""
     R = O._racine('sphere'); f = Forge(0, 4); C = A(0, 0, 1.02 + r); a = corail_de_lois(graine=graine); T, n, _ = a.shape; e = r * 1.62 / T; P = np.argwhere(a); xyz = np.c_[P[:, 1] - n / 2 + .5, P[:, 2] - n / 2 + .5, (P[:, 0] - T / 2) * 1.0] * e; ok = np.linalg.norm(xyz, axis=1) < r * .93; P, xyz = P[ok], xyz[ok]; t = P[:, 0] / T
     ne = np.array([(k[0] == 0) or not a[k[0] - 1, k[1], k[2]] for k in P]); d = e * .36; cu = np.array([(-1, -1, -1), (1, -1, -1), (1, 1, -1), (-1, 1, -1), (-1, -1, 1), (1, -1, 1), (1, 1, 1), (-1, 1, 1)]) * d; fa = np.array([(0, 3, 2, 1), (4, 5, 6, 7), (0, 1, 5, 4), (1, 2, 6, 5), (2, 3, 7, 6), (3, 0, 4, 7)]); m = len(P); V = (xyz[:, None] + cu[None]).reshape(-1, 3) + C; Q = (fa[None] + (np.arange(m) * 8)[:, None, None]).reshape(-1, 4); verser(f, 'corail', V, Q, np.repeat(np.c_[t, ne, 0 * t], 8, 0), np.repeat(t, 8))
@@ -657,9 +671,9 @@ def piste_des_maladroits(reve=False, L=4.4, W=1.42):
         else: f.boule(m, A(x, y, z + .014), .014, 12)
         if k != 1: _oeil(f, A(x - .004, y - .012, z + .024), (-.1, -1, .2), .0042, (g.uniform(-1, 1), 0)); _oeil(f, A(x + .005, y - .012, z + .024), (.1, -1, .2), .0048, (g.uniform(-1, 1), 0))
     fini(f, 'piste', R, dict(sable_or='sable'))
-    Q = [('galet', 'pas', 2.62, 0, 8), ('theiere', 'saut', 2.20, 3, -6), ('cadenas', 'dos', 2.72, 6, 40), ('bobine', 'pas', 1.28, 1, 4), ('bouchon', 'debout', 1.62, 4, 12), ('de', 'pas', 2.95, 4, -165), ('grelot', 'pas', .05, 2, 0), ('galet', 'dort', 3.50, 2, 25), ('bouchon', 'dort', 2.32, 5, 80), ('cadenas', 'pas', 1.15, 0, -4), ('theiere', 'pas', .62, 5, 10), ('bouchon', 'pas', 1.85, 7, 0), ('de', 'debout', 2.45, 7, -35), ('bobine', 'pas', 2.60, 2, 190)]
+    Q = [('galet', 'pas', 2.62, 0, 8), ('theiere', 'saut', 2.20, 3, -6), ('cadenas', 'dos', 2.72, 6, 40), ('bobine', 'pas', 1.28, 1, 4), ('bouchon', 'debout', 1.62, 4, 12), ('de', 'pas', 2.95, 4, -165), ('grelot', 'pas', .05, 2, 0), ('galet', 'dort', 3.33, 2, 25), ('bouchon', 'dort', 2.32, 5, 80), ('cadenas', 'pas', 1.15, 0, -4), ('theiere', 'pas', .62, 5, 10), ('bouchon', 'pas', 1.85, 7, 0), ('de', 'debout', 2.45, 7, -35), ('bobine', 'pas', 2.60, 2, 190)]
     for i, (k, p, x, l, a) in enumerate(Q):
-        m = maladroit(k, p, 3 + i); m.parent = R; z = H + (.060 if (k, l, p) == ('bouchon', 4, 'debout') else .125 if (k, l) == ('bobine', 1) else .034 if p == 'saut' else .006 if l == 5 and p == 'dort' else 0); m.location = (X0 + x, yc(l), z); m.rotation_euler = (0, -.12 if p == 'saut' else 0, math.radians(a)); m.scale = (1.12,) * 3
+        m = maladroit(k, p, 3 + i); m.parent = R; z = H + 1.34 * (0 if k == 'x' else 1) * (.060 if (k, l, p) == ('bouchon', 4, 'debout') else .125 if (k, l) == ('bobine', 1) else .034 if p == 'saut' else .006 if l == 5 and p == 'dort' else 0); m.location = (X0 + x, yc(l), z); m.rotation_euler = (0, -.12 if p == 'saut' else 0, math.radians(a)); m.scale = (1.5,) * 3
         if reve: m.location = (X0 + x, yc(l), 3.4 + .2 * math.sin(i * 2)); m.rotation_euler = (PI, 0, math.radians(a))
     m = maladroit('grelot', 'debout', 30); m.parent = R; m.location = (L / 2 - .05, -W / 2 + .06, H); m.rotation_euler = (0, .10, math.radians(-35)); m.scale = (1.1,) * 3      # au bord du vide, il regarde en bas
     return R
@@ -725,6 +739,17 @@ FAB['ampoule_ambre'] = m_lueur((1., .58, .20), 6.); LUIT['ampoule_ambre'] = 'bou
 def en_pot(quoi='fougere', r=.20, mat='pot', k=None, e=1.):
     """Une plante dans son pot ; quoi : nom d'une fonction de plante."""
     R = O._racine('pot'); f = Forge(0, 7); z = pot(f, (0, 0, 0), r, None, mat); fini(f, 'pot-m', R); c = globals()[quoi](**(k or {})); c.parent = R; c.location = (0, 0, z); c.scale = (e,) * 3; return R
+def pendue(graine=1, L=.44):
+    """Fougère dans un pot suspendu par trois cordes (origine au fond du pot)."""
+    R = O._racine('pendue'); f = Forge(0, 7); pot(f, (0, 0, 0), .115, .17); [f.tube('corde', np.array([A(.115 * math.cos(a), .115 * math.sin(a), .165), A(.03 * math.cos(a), .03 * math.sin(a), .62), A(0, 0, .72)]), .005, 5) for a in np.arange(3) * TAU / 3]; f.tube('corde', A((0, 0, .72), (0, 0, 1.15)), .006, 5); fini(f, 'pot-m', R); c = fougere(graine, L, 20); c.parent = R; c.location = (0, 0, .15); return R
+def affiche(q=0, l=.62):
+    """Planche botanique roulée, entre deux baguettes ; origine au mur, en haut, face vers -Y. q : quart de l'image planches.png."""
+    R = O._racine('affiche'); f = Forge(0, q); h = l * 1.02 * 2 / 3 * .97; u0, v0 = (q % 2) * .5, .5 - (q // 2) * .5; V, F, UV = BO.grille(lambda a, b: np.stack([(a - .5) * l, -.018 - .010 * np.sin(b * 7) * (1 - b) - .004 * np.sin(a * 9), -h * (1 - b)], -1), 12, 12); BO.uvmaille('planche-bota', V, F, np.c_[u0 + .008 + UV[:, 0] * .484, v0 + .010 + UV[:, 1] * .48], MAT['planches'], '', False, R)
+    for z in (0, -h): f.poutre('bois_clair', A(-l / 2 - .03, -.02, z), A(l / 2 + .03, -.02, z), .022, .026, ch=.006); [f.boule('laiton_f', A(d * (l / 2 + .035), -.02, z), .017, 10) for d in (-1, 1)]
+    f.tube('corde', A((-l * .3, -.02, .01), (0, -.01, .10), (l * .3, -.02, .01)), .003, 5); f.boule('laiton_f', A(0, -.012, .10), .012, 8); fini(f, 'affiche-m', R); return R
+def _m_faience_ilot(nom):
+    n = N(nom); c0 = n('Attribute', 0, _attribute_name='col'); O_ = n('TexCoord', 3); g = n.bruit(O_, 9., 5., .6); n.p(Base_Color=n.mele(1., c0, n.rampe(g, (.3, .62), (.7, .78)), 'MULTIPLY'), Roughness=n.math('ADD', .10, n.math('MULTIPLY', g, .14)), Coat_Weight=.6, Coat_Roughness=.05, Normal=n.relief(g, .05, .003)); return n.m
+FAB['labo_faience'] = _m_faience_ilot
 # ------------------------------------------------------------ seulement en rêve
 def fleur_cadran(graine=1, h=3., r=.34):
     """Les plantes poussent dans les heures : au bout de la tige, une corolle dont le cœur est un cadran."""
@@ -760,7 +785,7 @@ def labo(dossier, garder=lambda p: True, deplacer=lambda p: None, chanfrein=True
         me = bpy.data.meshes.new('labo-' + cle); me.from_pydata(V, [], T); c = K[I[:, 0], :3] / 255.; c = np.where(c <= .04045, c / 12.92, ((c + .055) / 1.055) ** 2.4); q = Q[I[:, 0]]; br, lu, so, mo = (q[:, i] for i in range(4))
         g = np.full(len(T), 7); g[mo == 2] = 1 - 0; ax = {1: 2, 2: 1, 3: 0, 4: 0, 5: 2}      # motif : boisy (le long de la hauteur) -> z d'ici, boisx -> y, boisz et plancher -> x
         for k, a in ax.items(): g[mo == k] = a
-        g[(mo == 0) & (br > 175)] = 3; g[(mo == 0) & (br > 70) & (br <= 175)] = 4; g[so > 0] = 6; g[lu > 140] = 5; vrai = sorted(set(g.tolist())); [me.materials.append(MAT['labo_' + GEN[k]]) for k in vrai]; idx = np.searchsorted(vrai, g)
+        g[(mo == 0) & (br > 175)] = 3; g[(mo == 0) & (br > 70) & (br <= 175)] = 4; g[so > 0] = 6; g[lu > 140] = 5; vrai = sorted(set(g.tolist())); [me.materials.append(MAT['labo_faience' if cle.startswith('faience') and GEN[k] in ('mat', 'email') else 'labo_' + GEN[k]]) for k in vrai]; idx = np.searchsorted(vrai, g)
         if len(me.polygons) != len(T): print('polygones perdus', cle, len(T) - len(me.polygons))
         me.polygons.foreach_set('material_index', idx.astype('i4')); at = me.attributes.new('col', 'FLOAT_COLOR', 'FACE'); at.data.foreach_set('color', np.c_[c, np.ones(len(c))].astype('f4').ravel()); me.polygons.foreach_set('use_smooth', [True] * len(T)); me.update()
         if chanfrein and 5 not in vrai or chanfrein and len(vrai) > 1:

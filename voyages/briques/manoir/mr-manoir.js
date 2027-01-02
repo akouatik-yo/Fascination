@@ -8,7 +8,7 @@
   /* champ horizontal (demi-angle, degrés) et regard d'arrivée des quatre premières vues (les suivantes les portent dans lieux.json : champ, arrivee) ; l'entrée embrasse presque tout le sablier, comme l'image cible */
   const CHAMPS = { entree: [48, 0, 6], galerie: [43, 0, 0], pied: [47, 0, 0], seuil: [43, 0, 1] };
   const ETIQUETTES = { entree: 'Vers l’entrée', galerie: 'Monter à la galerie', pied: 'Au pied du sablier', seuil: 'Reculer sur le seuil' };
-  const lieu = (id, S = E && E.scene) => (S && S.lieux.vues.find((v) => v.id === id)) || {}, cadre = (id) => { const l = lieu(id); return CHAMPS[id] || [l.champ || T.champ, ...(l.arrivee || [0, 0])]; };
+  const lieu = (id, S = E && E.scene) => (S && S.lieux.vues.find((v) => v.id === id)) || {}, cadre = (id) => { const l = lieu(id); return (!(E && E.sans) && CHAMPS[id]) || [l.champ || T.champ, ...(l.arrivee || [0, 0])]; };
   const ICONE = '<svg viewBox="0 0 32 32" aria-hidden="true"><path d="M8 3h16M8 29h16M10 4c0 7 5 8 5 12s-5 5-5 12M22 4c0 7-5 8-5 12s5 5 5 12" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/><path d="M12 9.5h8c-1 2.500-4 3.600-4 6.500 0-2.900-3-4-4-6.500zM11.500 27c.5-3 3-4.500 4.500-5.500 1.500 1 4 2.500 4.500 5.500z" fill="currentColor"/></svg>';
   /* ---- nuanceurs d'image ---- */
   const TON = MR.BRUIT + `vec3 ton(vec3 c){float m=max(c.r,max(c.g,c.b));if(m>.75){float k=.75+.25*(1.-exp(-(m-.75)/.45));c*=k/m;c=mix(c,vec3(k),.32*smoothstep(1.2,5.,m));}return c;}
@@ -38,7 +38,7 @@ vec3 x=mix(texture(uS,clamp(q,.001,.999)).rgb,texture(uB,vUv).rgb,k);float s=(1.
     toile.addEventListener('webglcontextrestored', () => { const v = e.vue && e.vue.id; MANOIR.ouvrir(hote, { ...o, vue: v }); });
     e.decor = new MR.Decor(); e.vivants = new MR.Vivant(); e.pCompose = MR.programme('composition', null, FS_COMPOSE); e.pBas = MR.programme('halo bas', null, FS_BAS); e.pHaut = MR.programme('halo haut', null, FS_HAUT); e.pFondu = MR.programme('fondu', null, FS_GRAINS);
     e.sablier = new MR.Sablier(); e.couche = new MR.Couche(); e.o = o; e.noir = MR.texture(1, 1, [gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE], gl.NEAREST, new Uint8Array([0, 0, 0, 255]));
-    const nom = o.vue || 'entree'; [e.scene] = await Promise.all([e.decor.scene(o.scene || 'scenes/hall'), MR.programmesPrets()]); if (E !== e) return;
+    const nom = o.vue || 'entree'; [e.scene] = await Promise.all([e.decor.scene(o.scene || 'scenes/hall'), MR.programmesPrets()]); if (E !== e) return; e.sans = !e.scene.lieux.sablier; if (e.sans) { toile.setAttribute('aria-label', o.titre || 'Une pièce du manoir'); hote.querySelector('.mr-tourner').hidden = !o.reve; }   // une pièce sans sablier : rien à poser au milieu
     e.vue = await e.decor.vue(e.scene, e.scene.vues.has(nom) ? nom : [...e.scene.vues.keys()][0]); if (E !== e) return; tailler(); arriver(); poserCercles(); ecouter(); voile.classList.add('parti');
     const ro = new ResizeObserver(tailler); ro.observe(hote); e.fenetres.push(() => ro.disconnect());
     e.avant = 0; lancer(e); if (!o.seul) precharger(); return MANOIR;
@@ -88,7 +88,7 @@ vec3 x=mix(texture(uS,clamp(q,.001,.999)).rgb,texture(uB,vUv).rgb,k);float s=(1.
   };
   const dessiner = (v, cible) => {
     if (MANOIR.options.ancien && MR.Ancien) return (E.C = MR.Ancien.dessiner(E, v, cible));
-    const e = E, gl = MR.gl, O = MANOIR.options, C = contexte(v), S = e.sablier, K = e.couche, D = e.decor, autre = e.passage, m = e.reve ? 1 : -1, monte = e.reve ? 1 : -1; e.C = C; if (autre) { C.envA = autre.de.env; C.envB = e.scene.env; C.envM = autre.p; }
+    const e = E, gl = MR.gl, O = e.sans ? { ...MANOIR.options, sablier: false } : MANOIR.options, C = contexte(v), S = e.sablier, K = e.couche, D = e.decor, autre = e.passage, m = e.reve ? 1 : -1, monte = e.reve ? 1 : -1; e.C = C; if (autre) { C.envA = autre.de.env; C.envB = e.scene.env; C.envM = autre.p; }
     const op = { ...souffler(), de: autre ? autre.vue : null, p: autre ? autre.p : 0, monte: -m, balai: O.sablier ? S.balai : 0, module: O.module, grain: MR.sait.mince === MR.sait.hdr ? 0 : 1, forcer: !O.reserve }, vF = autre && autre.p < .5 ? autre.vue : v, fF = autre ? Math.abs(1 - 2 * lisse(.2, .8, autre.p)) : 1, ruisseau = !O.filet ? 0 : autre ? (e.reve ? 1 - autre.p : autre.p) : e.reve ? 0 : 1;
     gl.disable(gl.CULL_FACE); gl.disable(gl.DEPTH_TEST); gl.disable(gl.BLEND); gl.depthMask(true);
     /* 1. le décor remis devant l'œil (seulement s'il a bougé) */
@@ -155,7 +155,7 @@ vec3 x=mix(texture(uS,clamp(q,.001,.999)).rgb,texture(uB,vUv).rgb,k);float s=(1.
   MANOIR.viserTout = () => { const r = E.regard; r.az = r.baz; r.el = r.bel; r.vaz = r.vel = 0; };
 
   /* ---- déplacements ---- */
-  const poserCercles = () => { const e = E; e.pts.textContent = ''; /* un cercle peut dire d'où il se voit (de : une vue ou plusieurs) ; sans rien, de partout */ const ici = (c) => !c.de || [].concat(c.de).includes(e.vue.id), sorties = (e.o.sorties || []).filter(ici).map((s) => ({ vers: s.vers, pos: s.pos, etiquette: s.nom, classe: s.classe, sortie: true })); e.cercles = (e.scene.lieux.cercles || []).filter((c) => c.vers !== e.vue.id && e.scene.vues.has(c.vers) && ici(c)).concat(sorties).map((c) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'mr-cercle' + (c.sortie ? ' mr-sortie ' + (c.classe || '') : ''); b.style.transform = 'translate(-300px,-300px)'; const s = document.createElement('span'); s.textContent = c.etiquette || ETIQUETTES[c.vers] || lieu(c.vers).nom || c.vers; b.append(s); b.onclick = (x) => { x.stopPropagation(); if (!c.sortie) MANOIR.aller(c.vers); else if (e.o.surSortie) e.o.surSortie(c.vers); }; e.pts.append(b); return { ...c, b, p: 0, sx: 0, sy: 0 }; }); };
+  const poserCercles = () => { const e = E; e.pts.textContent = ''; /* un cercle peut dire d'où il se voit (de : une vue ou plusieurs) ; sans rien, de partout */ const ici = (c) => !c.de || [].concat(c.de).includes(e.vue.id), sorties = (e.o.sorties || []).filter(ici).map((s) => ({ vers: s.vers, pos: s.pos, etiquette: s.nom, classe: s.classe, sortie: true })); e.cercles = (e.scene.lieux.cercles || []).filter((c) => c.vers !== e.vue.id && e.scene.vues.has(c.vers) && ici(c)).concat(sorties).map((c) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'mr-cercle' + (c.sortie ? ' mr-sortie ' + (c.classe || '') : ''); b.style.transform = 'translate(-300px,-300px)'; const s = document.createElement('span'); s.textContent = c.etiquette || (!e.sans && ETIQUETTES[c.vers]) || lieu(c.vers).nom || c.vers; b.append(s); b.onclick = (x) => { x.stopPropagation(); if (!c.sortie) MANOIR.aller(c.vers); else if (e.o.surSortie) e.o.surSortie(c.vers); }; e.pts.append(b); return { ...c, b, p: 0, sx: 0, sy: 0 }; }); };
   /* au plus quatre vues en mémoire (une fait environ 60 Mo) : celle d'ici, ses voisines, et la même en rêve */
   const precharger = async () => {
     const e = E; if (!e || e.prech) return; e.prech = true;

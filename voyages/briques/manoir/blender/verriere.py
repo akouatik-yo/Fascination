@@ -13,22 +13,22 @@ from hall import Hall, ogive, plein, rond, large
 from forge import Forge, Repere, A, unit, gauchir, rect, coupe, dedans
 PI, TAU = math.pi, math.tau
 VUES = dict(
-    seuil=dict(pos=(-9.35, -3.55, 1.62), az=90, el=5, champ=47, nom='Entrer par le laboratoire'),
+    seuil=dict(pos=(-9.62, -3.5, 1.62), az=91, el=5, champ=43, nom='Entrer par le laboratoire'),
     paillasse=dict(pos=(-.50, -7.75, 2.30), az=278, el=1, champ=48, nom='Le laboratoire'),
     verrerie=dict(pos=(-5.06, -4.99, 1.28), az=88, el=2, champ=46, nom='Entre les ballons'),
     arche=dict(pos=(-1.55, -2.9, 1.62), az=62, el=23, champ=48, nom='Là où le plafond s’arrête'),
     gelee=dict(pos=(-.92, .02, 1.24), az=78, el=-4, champ=44, nom='Le blob'),
-    aimant=dict(pos=(.64, 2.52, 1.33), az=217, el=-6, champ=44, nom='L’aimant'),
+    aimant=dict(pos=(.50, 2.36, 1.25), az=217, el=-5, champ=44, nom='L’aimant'),
     lois=dict(pos=(.55, 2.55, 1.35), az=44, el=13, champ=48, nom='L’aquarium des lois'),
-    maladroits=dict(pos=(-.66, -8.16, .985), az=86, el=4, champ=46, nom='La table des maladroits'),
-    nenuphar=dict(pos=(4.75, -2.5, .02), az=121, el=12, champ=48, nom='Au ras de l’eau'),
+    maladroits=dict(pos=(-.40, -8.17, .955), az=87, el=5, champ=46, nom='La table des maladroits'),
+    nenuphar=dict(pos=(4.78, -2.52, .05), az=121, el=11, champ=48, nom='Au ras de l’eau'),
     aquareve=dict(pos=(6.0, -.35, 1.45), az=146, el=2, champ=46, nom='Le chevalet d’eau'),
     canopee=dict(pos=(9.3, 4.5, 9.3), az=233, el=-24, champ=48, nom='Dans les palmes'),
     fond=dict(pos=(13.15, 4.15, 1.52), az=255, el=12, champ=48, nom='Le coin du hamac'),
     # postes d'usage : même œil, même direction, même champ que dans l'expérience (pc-ouverture.js VUE ; pc-microscope.js VUES.droit) ; `retire` : ce que l'expérience dessine elle-même
     **{'usage-paillasse': dict(pos=(-4.659, -7.217, 1.435), az=276.9, el=3.7, champ=57.1, nom='Se mettre à la paillasse', retire='paillasse'),
        'usage-microscope': dict(pos=(-3.715, -9.117, 1.298), az=275.7, el=-5.4, champ=43.4, nom='Se pencher sur le microscope')},
-    buee=dict(pos=(11.66, 5.05, 1.50), az=57, el=3, champ=45, nom='Le nez à la vitre'))
+    buee=dict(pos=(11.97, 5.26, 1.52), az=57, el=9, champ=45, nom='Le nez à la vitre'))
 PIEDS = dict(**{'usage-paillasse': (-4.45, -7.3, .03), 'usage-microscope': (-3.5, -9.2, .03)}, seuil=(-8.1, -3.5, .03), paillasse=(-2.3, -6.4, .03), verrerie=(-5.3, -4.6, .03), arche=(-1.5, -2.9, .03), gelee=(-.95, .05, .03), aimant=(.9, 2.85, .03), lois=(.9, 3.0, .03), maladroits=(-.9, -7.2, .03), nenuphar=(4.55, -2.0, .03), aquareve=(5.9, .0, .03), canopee=(8.9, 4.4, 5.75), fond=(12.5, 3.6, .03), buee=(11.5, 5.1, .03))
 LIENS = [('seuil', 'paillasse'), ('seuil', 'verrerie'), ('seuil', 'arche'), ('paillasse', 'verrerie'), ('paillasse', 'arche'), ('paillasse', 'maladroits'), ('arche', 'gelee'), ('arche', 'maladroits'), ('arche', 'lois'), ('gelee', 'aimant'), ('gelee', 'nenuphar'), ('aimant', 'lois'), ('paillasse', 'usage-paillasse'), ('verrerie', 'usage-paillasse'), ('usage-paillasse', 'usage-microscope'), ('verrerie', 'usage-microscope'), ('lois', 'aquareve'), ('lois', 'canopee'), ('maladroits', 'nenuphar'), ('nenuphar', 'aquareve'), ('aquareve', 'fond'), ('fond', 'buee'), ('fond', 'canopee'), ('buee', 'canopee'), ('fond', 'nenuphar')]
 def voisins(v): return [b if a == v else a for a, b in LIENS if v in (a, b)]
@@ -137,6 +137,7 @@ class Verriere(Hall):
         for z in (7.15, 11.75):      # bandeaux de pierre, modillons
             e = float(np.interp(z, haut(t), rho(t))); f.poutre('taille', R(-e if z > 8 else -3.9, z, -.06), R(e, z, -.06), .26, .20, ch=.03)
             if not s.lod: [f.poutre('taille', R(u, z - .26, -.04), R(u, z - .09, -.10), .14, .20, R.ex, .02) for u in np.arange((-e if z > 8 else -3.9) + .3, e, .62)]
+        if not s.lod: ho = np.c_[4. + 1.75 * np.cos(np.linspace(0, TAU, 25)), 9.1 + 1.75 * np.sin(np.linspace(0, TAU, 25))]; VO.lierre_mur(f, R, [(-.95, 0.), (-.6, 3.0), (6.2, .0), (9.6, .0), (8.9, 2.5)], 8.5, 2600, 3, .15, [large(q, .12) for q in T] + [ho]); VO.lierre_mur(f, R, [(-6.0, 6.9), (-4.2, 7.3), (-2.6, 7.3)], 6.0, 900, 5, .14, [large(q, .12) for q in T] + [ho])
         # encadrement de l'ouverture : poteaux et arbalétriers du laboratoire, côté serre
         for a, b in ((O_[0] + (.12, 0), O_[4] + (.12, 0)), (O_[1] - (.12, 0), O_[2] - (.12, 0)), (O_[4], O_[3]), (O_[3], O_[2])): f.poutre('bois', R(*a, -.02), R(*b, -.02), .34, .34, R.n, .04, n=4)
         if not s.lod:
@@ -146,12 +147,20 @@ class Verriere(Hall):
         """Le passage voûté qui vient de la salle à manger ; il débouche dans le mur du fond du laboratoire, entre l'étuve et la hotte."""
         f = s.f; x0, x1, y, w, h = -15., -8.62, -3.5, 1.85, 2.72; t = np.linspace(0, PI, 13); S = np.vstack([[(w / 2, 0)], np.c_[w / 2 * np.cos(t), h - w / 2 + w / 2 * np.sin(t)], [(-w / 2, 0)]])
         for i in range(len(S) - 1): f.ajoute('enduit_v', np.array([(x0, y + S[i, 0], S[i, 1]), (x1, y + S[i, 0], S[i, 1]), (x1, y + S[i + 1, 0], S[i + 1, 1]), (x0, y + S[i + 1, 0], S[i + 1, 1])]), [(0, 1, 2, 3)])
+        for d in (-1, 1):       # murs de pierre, voûte enduite ; l'arc vu du passage
+            G = Repere(A(0, y + d * w / 2, 0), A(d, 0, 0), A(0, 0, 1), A(0, d, 0)); z = 0.
+            while z < 1.72 and not s.lod:
+                hh = s.al(.26, .42); u = x0
+                while u < x1 - .02: v = min(x1, u + s.al(.4, .95)); v = x1 if x1 - v < .25 else v; f.pierre('pierre', G, *sorted((u * d, v * d)), z, min(z + hh, 1.80), relief=.035); u = v
+                z += hh
+            f.poutre('taille', A(x0, y + d * (w / 2 - .03), 1.84), A(x1, y + d * (w / 2 - .03), 1.84), .16, .12, ch=.02)
+        G = Repere(A(x1 - .02, 0, 0), A(0, -1, 0), A(0, 0, 1), A(1, 0, 0)); q = plein(1.55, 2.38) + (3.5, 0); s.voussoirs(G, q, .30, .34, -.10, .06); f.plan('enduit_v', G, [(3.5 - 1.2, 0), (3.5 + 1.2, 0), (3.5 + 1.2, 3.), (3.5 - 1.2, 3.)], [large(q, .05)], .02)
         for x in (-14.2, -12.2, -10.6): f.balaye('taille', np.c_[np.full(len(S), x), y + S[:, 0] * .98, S[:, 1] - .02], *rect(.16, .28, .03), haut=(1, 0, 0), ch=0)
         R = Repere(A(x0, y, 0), A(0, 1, 0), A(0, 0, 1), A(-1, 0, 0)); c = plein(1.5, 2.45); s.voussoirs(R, c, .2, .3, -.06, .1); s.planches('pourpre', R, c, .04, .19); [s.penture(R, -.72, z, .9, 1, .02, .10) for z in (.5, 1.7)]; s.anneau(R, .5, 1.1, .08, .02); f.dalle('fond_dore', R, A((-.7, 0), (.7, 0), (.7, .018), (-.7, .018)), .02, .03, .001)
     # ------------------------------------------------ le mur du fond du laboratoire, le mur droit et le repaire
     def murs_labo(s):
         import verriere_outils as VO
-        f = s.f; E = VO.ECH; y = lambda x: -7.05 + x * E; W = Repere(A(-8.56, 0, 0), A(0, 1, 0), A(0, 0, 1), A(-1, 0, 0)); p = plein(1.55, 2.38) + (-3.5, 0); c = A((y(-300), 0), (y(500), 0), (y(500), 449 * E), (y(148), 564 * E), (y(-300), 226 * E)); f.plan('enduit_v', W, c, [p], .0); s.voussoirs(W, p, .22, .32, -.07, .14); f.bande('taille', W, p, 0, .2)
+        f = s.f; E = VO.ECH; y = lambda x: -7.05 + x * E; W = Repere(A(-8.56, 0, 0), A(0, 1, 0), A(0, 0, 1), A(-1, 0, 0)); p = plein(1.55, 2.38) + (-3.5, 0); c = A((y(-300), 0), (y(500), 0), (y(500), 449 * E), (y(148), 564 * E), (y(-300), 226 * E)); f.plan('enduit_v', W, c, [p], .0); s.voussoirs(W, p, .22, .32, -.07, .05); f.bande('taille', W, p, 0, .2)
         D = Repere(A(0, y(500), 0), A(1, 0, 0), A(0, 0, 1), A(0, 1, 0)); x = lambda z: -8.56 + (z + 260) * E; q = plein(1.18, 2.22) + (x(-63), 0); f.plan('enduit_v', D, A((x(-260), 0), (x(312), 0), (x(312), 449 * E), (x(-260), 449 * E)), [q], .0); s.voussoirs(D, q, .18, .28, -.05, .12)
         # le repaire : une caisse de brique, son image au fond
         u = x(-63); f.bande('mortier', D, large(q, .02), 0, 1.35); s.repaire = (D, u); s.feux.append(dict(type='repaire', p=D(u, 1.5, .5), n=-D.n))
@@ -206,8 +215,11 @@ class Verriere(Hall):
         L('comptoir', (-3.78, -4.95, 0), 0, longueur=2.5); L('paillasse_vive', (-3.78, -4.95, .935), 0)
         L('bocaux', A(-8.52, -6.55, 2.68), 270, L=4.3, rangs=4, h=.36, lum=1.5); L('bocaux', A(-5.2, -1.34, 2.68), 0, L=4.6, rangs=4, h=.36, graine=3, lum=1.3); L('bocaux', A(-4.35, -1.34, 1.35), 0, L=1.5, rangs=2, h=.34, graine=8, lum=1.2, livres=.1)
         m('mandragore', (-2.62, -1.72, .93), 20, 1.0); m('livre-molecules', VO.vers_monde(-178, 82, 204), 250, .75)
+        for i, (x, y, z) in enumerate(((-240, 178, -178), (-196, 192, -178), (-96, 178, -178), (-232, 192, -60), (-226, 202, 60), (-238, 184, 190))): L('pendue', VO.vers_monde(x, y, z), i * 70, graine=1 + i % 3)
+        for i, (y, z, l) in enumerate(((214, -176, 1.1), (226, -120, .8), (222, -62, 1.5), (226, 0, .9), (224, 58, 1.3), (226, 118, 1.0), (222, 172, 1.4), (300, -170, 1.6), (330, 40, 1.2), (310, 200, 1.5))): L('liane', VO.vers_monde(-290 + max(0, y - 228) / .755, y, z), i * 50, graine=1 + i % 4, L=l, l=.075, pas=.07)
+        for q, x, y, z, a in ((0, -3.28, -1.33, 2.28, 0), (3, -2.56, -1.33, 2.20, 0), (1, -9.05, -2.60, 2.0, 0), (2, -9.05, -4.40, 2.0, 180)): L('affiche', (x, y, z), a, q=q)
         # blob, ferrofluide : le comptoir de faïence devant l'arche
-        L('comptoir', (.02, 1.05, 0), 262, longueur=2.7); L('blob_sous_cloche', (.05, .26, .935), 150, grand=.92, reve=s.reve); L('ferrofluide', (-.02, 1.66, .935), 200, grand=.82, reve=s.reve); m('f-boussole-muette', (-.10, 2.18, .935), 250, .8); m('serpentin', (.02, 1.02, .935), 262, .62)
+        L('comptoir', (.02, 1.05, 0), 262, longueur=2.7); L('blob_sous_cloche', (.05, .26, .935), 150, grand=.92, reve=s.reve); L('ferrofluide', (-.02, 1.66, .935), 200, grand=.82, reve=s.reve); m('f-boussole-muette', (-.10, 2.18, .935), 250, .8)
         L('piste_des_maladroits', (1.55, -8.12, 0), 180, reve=s.reve); m('pots', (4.15, -8.5, 0), 200, 1.25)
         # lois : la sphère, l'onde de pendules derrière
         L('sphere_des_lois', (3.55, 5.55, .0), 0); L('onde_de_pendules', (2.55, 8.15, 4.05), -12)
@@ -215,11 +227,11 @@ class Verriere(Hall):
         # le bassin
         L('chevalet_d_eau', (8.35, -4.35, eau), 149 - 180 + 180, reve=s.reve); L('periscope', (6.0, -4.5, eau), 148); L('roseau_pinceau', (9.95, -2.15, eau), 0); L('roseau_pinceau', (5.45, -5.75, eau), 90, graine=2, h=1.35)
         if s.reve: [L('periscope', A(*rive(np.array([.5 + i * .55]), -.8 - .5 * (i % 3))[0], eau), i * 47) for i in range(11)]
-        for x, y, r, g, b in ((5.75, -2.75, .55, 1, .07), (6.75, -3.55, .46, 2, .06), (5.35, -3.75, .30, 3, 0), (6.15, -2.05, .34, 4, 0), (7.15, -2.15, .42, 5, .055), (8.6, -1.85, .36, 6, 0), (9.25, -2.9, .50, 7, .07), (7.6, -5.6, .34, 8, 0), (6.35, -5.45, .44, 9, .06), (5.15, -2.35, .22, 10, 0), (8.05, -2.75, .25, 11, 0)): L('nenuphar', (x, y, eau + .004), g * 50, r=r, graine=g, bord=b)
+        for x, y, r, g, b in ((5.85, -2.15, .44, 1, .06), (6.75, -3.55, .46, 2, .06), (5.35, -3.75, .30, 3, 0), (6.45, -1.75, .34, 4, 0), (7.15, -2.15, .42, 5, .055), (8.6, -1.85, .36, 6, 0), (9.25, -2.9, .50, 7, .07), (7.6, -5.6, .34, 8, 0), (6.35, -5.45, .44, 9, .06), (5.15, -2.35, .22, 10, 0), (8.05, -2.75, .25, 11, 0)): L('nenuphar', (x, y, eau + .004), g * 50, r=r, graine=g, bord=b)
         for x, y, r, g, mt, o in ((5.62, -3.25, .17, 1, 'lotus', 1.), (7.05, -2.75, .20, 2, 'rose', 1.), (6.55, -4.25, .15, 3, 'blanc', .55), (8.9, -2.35, .18, 4, 'turquoise', 1.), (5.1, -2.9, .10, 5, 'lotus', .2)): L('lotus', (x, y, eau + .02), 0, r=r, graine=g, mats=(mt,), ouvert=o)
         # plantes vedettes
         for i, (x, y, h, a, g) in enumerate(((4.15, -1.25, .74, 335, 1), (4.75, -.72, .55, 350, 2), (5.25, -.35, .40, 10, 3))): L('carnivore_en_pot', (x, y, 0), a + 180, h=h, graine=g, eveil=1. if s.reve else 0.)
-        L('theier_en_pot', (-1.15, 3.35, 0), 0, grand=1.25); L('orchidee_lampion', (4.25, -4.95, .30), 0, graine=1, h=1.05, mats=('rose',)); L('orchidee_lampion', (10.55, -4.65, .62), 0, graine=2, h=1.1, mats=('lilas', 'rose')); L('orchidee_lampion', (9.35, -6.45, .60), 0, graine=3, h=.95, mats=('tigre',)); L('orchidee_lampion', (-.85, -1.05, 0), 0, graine=4, h=1.25, mats=('blanc', 'rose')); L('orchidee_lampion', (13.05, 4.62, .94), 0, graine=6, h=.80, mats=('rose',)); L('liane', (12.0, 7.0, 3.1), 40, graine=2, L=2.1); L('liane', (12.25, 6.75, 3.1), 190, graine=4, L=1.7); L('orchidee_lampion', (6.4, 8.8, .1), 0, graine=5, h=1.3, mats=('turquoise', 'lilas'))
+        L('theier_en_pot', (-1.15, 3.35, 0), 0, grand=1.25); L('orchidee_lampion', (4.25, -4.95, .30), 0, graine=1, h=1.05, mats=('rose',)); L('orchidee_lampion', (10.55, -4.65, .62), 0, graine=2, h=1.1, mats=('lilas', 'rose')); L('orchidee_lampion', (9.35, -6.45, .60), 0, graine=3, h=.95, mats=('tigre',)); L('orchidee_lampion', (-.85, -1.05, 0), 0, graine=4, h=1.25, mats=('blanc', 'rose')); L('orchidee_lampion', (12.83, 5.10, .945), 150, graine=6, h=.78, mats=('rose',)); L('tasse', (12.22, 6.05, .945), 0); L('liane', (12.0, 7.0, 3.1), 40, graine=2, L=2.1); L('liane', (12.25, 6.75, 3.1), 190, graine=4, L=1.7); L('orchidee_lampion', (6.4, 8.8, .1), 0, graine=5, h=1.3, mats=('turquoise', 'lilas'))
         L('fougere', (1.35, 6.75, .0), 0, graine=7, L=.85, ressorts=5); L('fougere', (5.6, 3.15, .0), 0, graine=8, L=.7, ressorts=4)
         # palmiers, grands feuillages
         for x, y, h, pe, l, g in ((5.0, -9.35, 7.3, (-.5, 1.5), 3.3, 1), (8.35, 8.35, 8.3, (-1.3, -1.7), 3.5, 2), (12.55, -4.6, 7.2, (-1.5, .9), 3.2, 3), (1.2, 9.65, 5.2, (.3, -.6), 2.7, 4), (13.55, -2.25, 4.6, (-.8, .5), 2.3, 5), (8.9, -8.7, 5.0, (-.3, .6), 2.6, 6)): L('palmier', (x, y, .05), g * 40, h=h * ((2.15, 2.0, 1.9, 1.5, 1.6, 2.2)[g - 1] if s.reve else 1), penche=pe, L=l * (1.25 if s.reve else 1), graine=g)
@@ -246,11 +258,11 @@ class Verriere(Hall):
         for y in (-.75, 6.6): L('reverbere', (XN + .42, y, 2.75), 0, h=.42); s.f.poutre('fer', A(XN, y, 2.72), A(XN + .46, y, 2.72), .05, .05, ch=.01)
         L('horloge_de_flore', (XN + .18, 4.0, 9.1), 270, reve=s.reve); p('colimacon', (-.35, 8.25, 0), 100, grand=1.60)
         # le coin du hamac
-        L('hamac', None, a=(10.45, 2.55, 1.95), b=(13.75, 1.75, 2.0)); p('fauteuil', (10.75, 5.15, .03), 48, grand=1.1); p('gueridon', (9.85, 4.45, .03), 20, rayon=.42); m('tasse-envers', (9.72, 4.36, .76), 30, .8, pose=0.); p('livres', (10.05, 4.50, .77), 30, n=3, graine=9); m('lampe-serre', (9.78, 4.66, .77), 250, 1.05); p('tapis', (10.5, 4.4, .022), 20, forme='rond', largeur=2.9, tordu=False); m('lotus', (12.0, .9, .03), 0, 1.1)
+        L('hamac', None, a=(10.45, 2.55, 1.95), b=(13.75, 1.75, 2.0)); p('fauteuil', (10.75, 5.15, .03), 352, grand=1.1); p('gueridon', (9.85, 4.45, .03), 20, rayon=.42); m('tasse-envers', (9.72, 4.36, .76), 30, .8, pose=0.); p('livres', (10.05, 4.50, .77), 30, n=3, graine=9); m('lampe-serre', (9.78, 4.66, .77), 250, 1.05); p('tapis', (10.5, 4.4, .022), 20, forme='rond', largeur=2.9, tordu=False); m('lotus', (12.0, .9, .03), 0, 1.1)
         L('parapluie', (3.05, 2.55, 3.55), 20); s.f.tube('corde', A((3.05, 2.55, 3.60), (3.07, 2.56, 9.), (3.05, 2.5, 15.9)), .008, 6); m('tasse-envers', (3.17, 2.55, .0), 0, .01) if False else L('tasse', (3.17, 2.55, .0), 0)
         # la guirlande de la passerelle, les pots, le désordre du jardinier
         L('guirlande', None, P=s.bord + A(0, 0, -.16))
-        for q, x, y, r, mt, k, e, a in (('monstera', -1.25, .35, .24, 'porcelaine', dict(graine=1), .85, 0), ('fougere', -1.3, 1.55, .20, 'pot', dict(graine=2), .9, 50), ('touffe', -.95, 2.25, .16, 'pot', dict(graine=1), .9, 0), ('bananier', -1.15, 5.75, .30, 'pot', dict(graine=2), .8, 30), ('fougere', 2.15, -3.9, .22, 'pot', dict(graine=1), .95, 20), ('touffe', 2.55, -4.35, .17, 'porcelaine', dict(graine=2), 1., 0), ('monstera', 3.35, -6.35, .25, 'pot', dict(graine=2), .9, 100), ('fougere', 1.9, 1.2, .21, 'porcelaine', dict(graine=3), .9, 70), ('touffe', 6.7, 3.35, .18, 'pot', dict(graine=3), .95, 0), ('bananier', 8.2, 4.3, .30, 'porcelaine', dict(graine=3), .85, 160), ('fougere', 8.75, 3.35, .20, 'pot', dict(graine=1), .8, 10), ('fougere', 12.15, -.55, .22, 'pot', dict(graine=2), .9, 0), ('touffe', -1.1, -1.75, .17, 'pot', dict(graine=2), .9, 0), ('monstera', 11.55, 7.0, .24, 'pot', dict(graine=1), .8, 200), ('orchidee_lampion', 1.15, 4.35, .17, 'porcelaine', dict(graine=7, h=.95, mats=('tigre', 'rose')), 1., 0), ('orchidee_lampion', 7.45, 3.25, .17, 'pot', dict(graine=8, h=1.05, mats=('blanc', 'rose')), 1., 0)): L('en_pot', (x, y, .0), a, quoi=q, r=r, mat=mt, k=k, e=e)
+        for q, x, y, r, mt, k, e, a in (('monstera', -1.25, .35, .24, 'porcelaine', dict(graine=1), .85, 0), ('fougere', -1.3, 1.55, .20, 'pot', dict(graine=2), .9, 50), ('touffe', -.95, 2.25, .16, 'pot', dict(graine=1), .9, 0), ('bananier', -1.15, 5.75, .30, 'pot', dict(graine=2), .8, 30), ('fougere', 2.15, -3.9, .22, 'pot', dict(graine=1), .95, 20), ('touffe', 2.55, -4.35, .17, 'porcelaine', dict(graine=2), 1., 0), ('monstera', 3.35, -6.35, .25, 'pot', dict(graine=2), .9, 100), ('fougere', 1.9, 1.2, .21, 'porcelaine', dict(graine=3), .9, 70), ('touffe', 6.7, 3.35, .18, 'pot', dict(graine=3), .95, 0), ('bananier', 9.0, 6.55, .30, 'porcelaine', dict(graine=3), .85, 160), ('fougere', 8.75, 3.35, .20, 'pot', dict(graine=1), .8, 10), ('fougere', 12.15, -.55, .22, 'pot', dict(graine=2), .9, 0), ('touffe', -1.1, -1.75, .17, 'pot', dict(graine=2), .9, 0), ('monstera', 11.55, 7.0, .24, 'pot', dict(graine=1), .8, 200), ('orchidee_lampion', 1.15, 4.35, .17, 'porcelaine', dict(graine=7, h=.95, mats=('tigre', 'rose')), 1., 0), ('orchidee_lampion', 7.45, 3.25, .17, 'pot', dict(graine=8, h=1.05, mats=('blanc', 'rose')), 1., 0)): L('en_pot', (x, y, .0), a, quoi=q, r=r, mat=mt, k=k, e=e)
         # lumières
         for x, y, h in ((1.35, -4.85, 3.3), (6.1, 2.75, 3.4), (10.45, 2.55, 3.2), (10.9, -7.0, 3.1), (-1.15, 4.45, 3.2)): L('reverbere', (x, y, 0), x * 40, h=h)
         for x, y, z, c, r in ((-5.95, -7.75, 4.55, 1.95, .30), (-5.15, -6.35, 4.55, 1.9, .30), (-4.1, -9.35, 3.9, 1.55, .24), (-3.4, -3.5, 4.6, 1.5, .26), (.55, -8.2, 5.5, 3.3, .28), (2.55, -8.2, 5.5, 3.25, .28)): L('suspension', (x, y, z), 0, chaine=c, r=r)
@@ -300,7 +312,7 @@ def surfaces(h):
     while n < 2600:
         x, z = rg.uniform(-.85, .85), rg.uniform(.10, 1.75); px, pz = (.5 + sg * x / cote), (z - .10) / cote; es = im[int((1 - pz) * im.shape[0]), int(px * im.shape[1])] if 0 <= px < 1 and 0 < pz < 1 else 0.
         if es > .3 and rg.random() > .12: continue
-        r_ = (.0012 + .0028 * rg.random() ** 3) * (1.5 if es > .3 else 1); ph = np.linspace(0, PI / 2 * .98, 5); f.tourne('goutte', P(x, z) - nn * .002, np.c_[r_ * np.cos(ph), r_ * .62 * np.sin(ph)], 8, -nn); n += 1
+        r_ = (.0013 + .0045 * rg.random() ** 3) * (1.5 if es > .3 else 1); ph = np.linspace(0, PI / 2 * .98, 5); f.tourne('goutte', P(x, z) - nn * .002, np.c_[r_ * np.cos(ph), r_ * .62 * np.sin(ph)], 8, -nn); n += 1
     VO.FAB['goutte'] = VO.m_verre((1, 1, 1), 1.33); VO.fini(f, 'gouttes')
 def comptoir(longueur=2.7):
     import mobilier as MB
@@ -318,7 +330,7 @@ LOC = dict(comptoir=comptoir, carnivore_en_pot=carnivore_en_pot, theier_en_pot=t
 LOURDS = ('vitrage',)
 def garder_labo(p):
     """Du laboratoire d'origine, ce qui part : la cuisine, le couloir, la porte vers la cuisine, et quelques objets qui barreraient la travée de la porte."""
-    return p['lot'] != 'cuisine' and not (p['lot'] == 'ilot' and p['modele'] not in ('faience-ilot', 'tiroirs-ilot', 'barre-torchon')) and p['modele'] not in ('porte-battant', 'patere-blouse', 'seau', 'balai', 'corde-panier', 'affiche-roulee', 'marchepied', 'fauteuil') and not (p['modele'] == 'coffre-ouvert' and p['lot'] == 'sol') and not (p['lot'] == 'droite' and 235 < p['M'][3] < 262 and p['M'][7] == 90)
+    return p['lot'] != 'cuisine' and not (p['lot'] == 'ilot' and p['modele'] not in ('faience-ilot', 'tiroirs-ilot', 'barre-torchon')) and p['modele'] not in ('porte-battant', 'patere-blouse', 'seau', 'balai', 'corde-panier', 'affiche-roulee', 'marchepied', 'fauteuil', 'lierre', 'fougere-pendue') and not (p['modele'] == 'coffre-ouvert' and p['lot'] == 'sol') and not (p['lot'] == 'droite' and 235 < p['M'][3] < 262 and p['M'][7] == 90)
 def deplacer_labo(p):
     from mathutils import Matrix
     AJ = 200.
@@ -373,7 +385,7 @@ def vivants(s):
 def remonter(o):
     while o: yield o; o = o.parent
 # réglages (watts Blender)
-REG = dict(ciel=1250., aurore=560., aurore_s=620., labo_ciel=170., reverbere=120., suspension=120., guirlande=34., bougie=18., lit=40., repaire=8., eau=150., etuve=60., ecran=4., labo=210., horloge=90., palme=70., dehors=1.)
+REG = dict(ciel=1250., aurore=560., aurore_s=620., labo_ciel=170., reverbere=120., suspension=120., guirlande=34., bougie=18., lit=40., repaire=8., eau=85., etuve=60., ecran=4., labo=210., horloge=90., palme=70., dehors=1.45)
 def lumieres(h, reg=None):
     import bpy, verriere_outils as VO
     r = dict(REG, **(reg or {})); s = bpy.context.scene; vl = s.view_layers[0]; L = HL.lampe
@@ -391,17 +403,18 @@ def lumieres(h, reg=None):
     L('nuit_labo', 'AREA', (-5.3, -9.85, 3.55), r['labo_ciel'], (.16, .48, .95), 'nuit', (.05, .72, -.55), shape='RECTANGLE', size=5.4, size_y=2.2); L('nuit_labo2', 'AREA', (-5.3, -10.35, 1.75), r['labo_ciel'] * .5, (.14, .50, .85), 'nuit', (0, 1, -.1), shape='RECTANGLE', size=5.4, size_y=1.4)
     for f in h.feux:
         if f['type'] == 'lit': L('bougies_lit', 'AREA', f['p'], r['lit'], (1., .55, .2), 'bougies', f['n'] + A(0, 0, -.4), shape='DISK', size=.7)
-        if f['type'] == 'repaire': L('lampe_repaire', 'AREA', f['p'], r['repaire'], (.35, 1., .30), 'lampe', f['n'] + A(0, 0, -.2), shape='DISK', size=.8); L('lampe_repaire2', 'POINT', f['p'] + A(.2, .3, .5), r['repaire'] * .6, (1., .55, .2), 'lampe', shadow_soft_size=.15)
+        if f['type'] == 'repaire': L('lampe_repaire', 'AREA', f['p'], r['repaire'] * .6, (.62, .95, .30), 'lampe', f['n'] + A(0, 0, -.2), shape='DISK', size=.8); L('lampe_repaire2', 'POINT', f['p'] + A(.2, .3, .5), r['repaire'] * .6, (1., .55, .2), 'lampe', shadow_soft_size=.15)
+    L('bougies_hotte', 'POINT', (-7.6, -2.2, 2.2), 22., (1., .56, .22), 'bougies', shadow_soft_size=.2); L('bougies_passage', 'POINT', (-10.3, -3.5, 2.2), 30., (1., .54, .20), 'bougies', shadow_soft_size=.2)
     L('sable_eau', 'AREA', (7.2, -3.6, -.9), r['eau'], (.08, .80, .78), 'sable', (0, 0, 1), shape='DISK', size=4.4)
     E = VO.vers_monde(99, 110, -224); L('lampe_etuve', 'AREA', E + A(.30, 0, .1), r['etuve'], (1., .56, .18), 'lampe', (1, 0, -.1), shape='RECTANGLE', size=1.1, size_y=1.5); L('lampe_etuve_d', 'POINT', E + A(.05, 0, .25), r['etuve'] * .35, (1., .60, .22), 'lampe', shadow_soft_size=.2); L('lampe_ecran', 'POINT', VO.vers_monde(-196, 128, -170), r['ecran'], (.15, 1., .30), 'lampe', shadow_soft_size=.1)
     L('bougies_labo', 'POINT', (-5.4, -6.8, 4.3), r['labo'], (1., .56, .22), 'bougies', shadow_soft_size=.5); L('bougies_labo2', 'POINT', (-3.6, -3.3, 2.1), r['labo'] * .35, (1., .54, .20), 'bougies', shadow_soft_size=.3)
     L('bougies_horloge', 'AREA', (1.3, 2.6, 7.2), r['horloge'], (1., .62, .28), 'bougies', (-2.6, 1.3, 1.9), shape='DISK', size=.6); L('bougies_pignon', 'AREA', (.6, .6, 3.6), r['horloge'] * .8, (1., .55, .2), 'bougies', (-1.9, .6, 2.6), shape='DISK', size=.5)
     for x, y in ((6.6, 7.6), (4.6, -8.0), (11.6, -3.9), (1.6, 8.9), (9.0, -7.6), (12.2, 6.3)): L('bougies_palme', 'AREA', (x, y, .5), r['palme'], (1., .66, .26), 'bougies', (0, 0, 1), shape='DISK', size=.5)
-    for p, d, sx, sy, e, c, g in (((-.9, 1.1, 2.15), (.75, .45, -1.), .9, .30, 7., (1., .62, .28), 'bougies'), ((1.05, 1.0, 1.75), (-1., .6, -.65), .7, .5, 3.2, (.25, .6, 1.), 'nuit'), ((.15, 2.75, 1.55), (-.1, -1., -.45), .45, .12, 1.2, (1., .75, .45), 'bougies')): L(g + '_aimant', 'AREA', p, e, c, g, d, shape='RECTANGLE', size=sx, size_y=sy)
+    for p, d, sx, sy, e, c, g in (((-.9, 1.1, 2.15), (.75, .45, -1.), .9, .30, 26., (1., .62, .28), 'bougies'), ((1.05, 1.0, 1.75), (-1., .6, -.65), .7, .5, 14., (.25, .6, 1.), 'nuit'), ((.15, 2.75, 1.55), (-.1, -1., -.45), .45, .12, 4., (1., .75, .45), 'bougies')): L(g + '_aimant', 'AREA', p, e, c, g, d, shape='RECTANGLE', size=sx, size_y=sy)
     monde(s, r['dehors'])
     for o in s.objects:
         if o.type == 'LIGHT': o.visible_transmission = False
-        if o.type == 'LIGHT' and o.name.startswith(('sable_eau', 'bougies_palme', 'bougies_horloge', 'bougies_pignon', 'nuit_sud', 'nuit_aurore')): o.visible_glossy = False
+        if o.type == 'LIGHT' and o.name.startswith(('sable_eau', 'lampe_repaire', 'bougies_hotte', 'bougies_passage', 'bougies_palme', 'bougies_horloge', 'bougies_pignon', 'nuit_sud', 'nuit_aurore')): o.visible_glossy = False
 def monde(s, force):
     """Le ciel peint (tour complet) : vu directement, dans les reflets et au travers des verres ; il n'éclaire pas, les lampes de nuit s'en chargent."""
     import bpy, matieres as MA, verriere_outils as VO

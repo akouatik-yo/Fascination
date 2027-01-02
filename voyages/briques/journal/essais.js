@@ -399,7 +399,6 @@
       dire({ vj: 'rendu', n: d.n, r }, r && r.octets ? [r.octets] : []);
     });
     pilote.surPersonne(() => dire({ vj: 'personne' }));
-    addEventListener('pagehide', () => dire({ vj: 'parti' })); // la page se recharge (certains modules le font pour changer de scène) : le robot n'attend pas
     VJ.essais = { pilote }; return;
   }
 
@@ -616,11 +615,17 @@ button.fort{background:#eb963c;color:#1a1207;border-color:#eb963c;font-weight:70
     if (d.vj === 'rendu') { const r = attentes.get(d.n); if (r) { attentes.delete(d.n); r(d.r); } }
     else if (d.vj === 'pilote-pret') { if (pret) pret(d.ok); }
     else if (d.vj === 'personne') personne();
-    else if (d.vj === 'parti') { parti = true; if (S) S.ouvert = null; for (const [n, r] of attentes) { attentes.delete(n); r({ recharge: true }); } } // l'étape en cours s'arrête là, la suivante rouvre le module
     else if (d.vj === 'geste') { const b = f.getBoundingClientRect(), pts = d.pts.map(([x, y]) => [x + b.left, y + b.top]), z = d.zones.map(([x, y, w, h]) => [x + b.left, y + b.top, w, h]); VJ.garde.ouvrir(pts, z).then((ok) => { if (f.contentWindow) f.contentWindow.postMessage({ vj: 'geste-ok', n: d.n, ok }, '*'); }); }
     else if (d.vj === 'geste-fin') VJ.garde.fermer();
   });
   const ici = (e) => e.m === 'boutique';
+  /* certains modules rechargent leur page pour changer de scène : le pilote disparaît avec l'ordre en cours. Une fois le module ouvert, tout nouveau
+     « load » de son cadre est un rechargement : l'étape s'arrête là, la suivante rouvre le module. (Le délai de garde de chaque ordre reste.) */
+  function surveiller(f) {
+    const poser = () => { if (cadre() !== f) return; f.addEventListener('load', () => { if (cadre() !== f) return; parti = true; if (S) S.ouvert = null; for (const [n, r] of attentes) { attentes.delete(n); r({ recharge: true }); } }); };
+    let d = null; try { d = f.contentDocument; } catch (e) { /* cadre isolé */ }
+    if (d && d.readyState !== 'complete') f.addEventListener('load', () => poser(), { once: true }); else poser();
+  }
   function ordonner(e, q, o, delai) {
     if (ici(e)) return new Promise((ok, ko) => { const fin = chien(delai || BLOQUE, () => ko(new Error('bloquée'))); pilote.ordres[q](o || {}).then((x) => { fin(); ok(x); }, (x) => { fin(); ok({ panne: String(x) }); }); });
     const f = cadre(); if (!f) return Promise.reject(new Error('module fermé'));
@@ -662,6 +667,7 @@ button.fort{background:#eb963c;color:#1a1207;border-color:#eb963c;font-weight:70
     M.ouvrir(m.id, { id: 'essais', cx: c.x, cy: c.y, rect: [c.x - r, c.y - r, 2 * r, 2 * r], def: {}, plan: 0 }, { crochet: window.BT.entrees.zoom }).catch(() => {});
     const appel = setInterval(() => { const f = cadre(); if (f && f.contentWindow) try { f.contentWindow.postMessage({ vj: 'pilote' }, '*'); } catch (x) { /* */ } }, 300);
     try { const ok = await Promise.race([recu, attendre(BLOQUE).then(() => null)]); if (!ok) throw new Error(ok === null ? 'bloquée' : 'pilote absent'); } finally { clearInterval(appel); }
+    surveiller(cadre());
     e.ecran = e.verifAttente ? await ordonner(e, 'attente', {}, 90000) : null;
     await ordonner(e, 'essai', { n: S.n }); S.ouvert = e.m + '#' + e.hash; return t;
   }

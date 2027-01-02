@@ -13,13 +13,13 @@ vec3 appli(vec4 a, vec4 b, vec4 c, vec4 v){ return vec3(dot(a,v),dot(b,v),dot(c,
   const VS_POSE = VS_COMMUN + AM.GL_VOLUME + AM.GL_OMBRE + `
 uniform vec3 uOeilM, uLampe; uniform int uPoilu;
 out vec3 oP, oN, oE, oLum, oL;
-void main(){ vec4 a,b,c; os(a,b,c); vec3 p0 = mix(uLo,uHi,aPos.xyz), n0 = normalize(aNor.xyz); float lon = uLon*aPos.w;
+void main(){ const float ECLAT = 1.4; vec4 a,b,c; os(a,b,c); vec3 p0 = mix(uLo,uHi,aPos.xyz), n0 = normalize(aNor.xyz); float lon = uLon*aPos.w;
   vec3 p = appli(a,b,c,vec4(p0,1.)), n = normalize(appli(a,b,c,vec4(n0,0.))), pe = appli(a,b,c,vec4(aPei.xyz,0.));
   vec3 V = normalize(uOeilM-p), T = normalize(n*.55+pe+vec3(0.,0.,-.1)), A, B; volume(p + n*.02, normalize(n+V*(uPoilu==1?.30:0.)), A, B);
   float ao = aNor.w, om = ombre(p + n*(.006+lon*.35), .006), gr = pow(1.-clamp(dot(n,V),0.,1.),3.); vec3 L = normalize(uLampe-p);
   if (uPoilu==1) { vec3 H = normalize(L+V); float th = dot(T,H), sp = pow(max(0.,1.-th*th), 22.); oLum = (A*mix(.25,1.,ao)*uFeux.y + B*om*(.90+.9*sp)*mix(.55,1.,ao)*uFeux.x)*(1.+.55*gr); }
   else oLum = (A*mix(.2,1.,ao)*uFeux.y + B*om*mix(.5,1.,ao)*uFeux.x)*(1.+.25*gr);
-  oP = p; oN = n; oE = pe; oL = B*om*uFeux.x; gl_Position = vec4(0.); }`;
+  oLum *= ECLAT; oP = p; oN = n; oE = pe; oL = B*om*uFeux.x; gl_Position = vec4(0.); }`;
   // 2. la peau, puis ses coquilles de poil : plus rien à calculer que l'écart
   const VS = `in vec4 aPos, aNor, aCol, aDiv; in vec3 iP, iN, iE, iLum, iL; uniform mat4 uVP; uniform vec3 uLo, uHi, uVent; uniform float uLon, uUv, uNb; uniform int uBase;
 out vec3 vRepos, vNr, vN, vCol, vLum, vP, vL; out vec2 vUv; out float vH, vCourt;
@@ -31,10 +31,10 @@ uniform vec3 uOeilM, uLampe; uniform sampler2D uPoil; uniform int uBase; uniform
   const FS_POIL = FS_TETE + `
 uniform float uCell;
 void main(){ vec3 a = abs(vNr); vec2 q = a.x>a.y&&a.x>a.z ? vRepos.yz : a.y>a.z ? vRepos.xz : vRepos.xy; q = q/uCell/64.; if (vCourt < .0135) q = q*1.75 + .31;
-  vec4 t = texture(uPoil, q); vec3 c = vCol; float al = 1.;
+  vec4 t = texture(uPoil, q); vec3 c = vCol; float al = 1., flo = clamp(length(fwidth(q))*58.-.30, 0., 1.);
   if (uBase==0) { float e = t.r - vH; al = clamp(e/max(fwidth(t.r)*.9,.03)+.5, 0., 1.); if (al < .06) discard; }
-  vec4 g = texture(uPoil, q*.19+.37); float m = mix(.80,1.16,t.g)*mix(.84,1.14,g.g);
-  c = mix(c*.62, c*1.10 + vec3(.012), vH)*m; float fond = mix(.34, 1.12, pow(vH,.8));
+  vec4 g = texture(uPoil, q*.19+.37); float m = mix(mix(.80,1.16,t.g), .98, flo)*mix(.84,1.14,g.g);
+  c = mix(c*.62, c*1.10 + vec3(.012), vH)*m; float fond = mix(mix(.34, 1.12, pow(vH,.8)), .86, flo*.72);
   f = vec4(ton(c*vLum*fond), al); }`;
   const FS_ETOFFE = FS_TETE + `
 uniform int uLaine;
@@ -43,20 +43,20 @@ float tweed(vec2 u){ vec2 p = u/vec2(.0165,.0054); float z = abs(fract(p.x)-.5)*
 void main(){ vec4 t = texture(uPoil, vUv*7.), g = texture(uPoil, vUv*1.3+.3); vec3 c = vCol; float al = 1., h;
   vec2 w = fwidth(vUv); float flo = uLaine==1 ? clamp(w.y/.0118*1.6-.35,0.,1.) : clamp(w.y/.0054*1.1-.15,0.,1.);
   if (uLaine==1) { h = mix(maille(vUv), .62, flo); c *= mix(.34,1.14,h)*mix(.90,1.10,t.g); }
-  else { h = mix(tweed(vUv), .5, flo); c = mix(c*.50, c*1.25+vec3(.02,.016,.008), h)*mix(.75,1.25,t.g); c = mix(c, vec3(.42,.27,.10), step(.965,g.g)*.6); c = mix(c, vec3(.05,.10,.11), step(.96,1.-g.g)*.5); }
+  else { h = mix(tweed(vUv), .5, flo); c = mix(c*.50, c*1.25+vec3(.02,.016,.008), h)*mix(.75,1.25,t.g); c = mix(c, vec3(.42,.27,.10), step(.985,g.g)*.5*(1.-flo)); }
   vec3 N = normalize(vN), dx = dFdx(vP), dy = dFdy(vP); float k = uLaine==1 ? .0036 : .0012, hx = dFdx(h)*k, hy = dFdy(h)*k; vec3 r1 = cross(dy,N), r2 = cross(N,dx); float d = dot(dx,r1); vec3 G = sign(d)*(hx*r1+hy*r2); N = normalize(abs(d)*N - G);
   vec3 L = normalize(uLampe-vP); float rel = clamp(1. + .9*(dot(N,L)-dot(normalize(vN),L)) + .35*(N.z-normalize(vN).z), .35, 1.7);
-  if (uBase==0) { vec4 s = texture(uPoil, vUv*9.); float e = s.r*.9 - vH; al = clamp(e*9.+.5, 0., 1.)*.75; if (al < .06) discard; c *= mix(.9,1.25,vH); }
+  if (uBase==0) { vec4 s = texture(uPoil, vUv*9.); float e = s.r*.9 - vH; al = clamp(e*9.+.5, 0., 1.)*.75; if (al < .06) discard; c *= mix(.9,1.25,vH*(1.-flo)+.5*flo); }
   f = vec4(ton(c*uTeinte*vLum*rel), al); }`;
   const FS_LISSE = FS_TETE + `
 uniform int uGenre; uniform vec3 uCentre; uniform mat3 uOeilR;
 vec3 env(vec3 r){ vec3 L = normalize(uLampe-vP); float k = max(dot(r,L),0.); vec3 c = vec3(.050,.022,.012) + vec3(.9,.42,.12)*(.25*pow(k,3.) + 2.2*pow(k,40.)); c += vec3(.05,.12,.34)*smoothstep(.2,1.,-r.y)*.8; c += vec3(.30,.12,.04)*smoothstep(.0,1.,r.z)*.35; return c; }
 void main(){ vec3 N = normalize(vN), V = normalize(uOeilM-vP), R = reflect(-V,N); float fr = .04+.96*pow(1.-max(dot(N,V),0.),5.);
   if (uGenre==2) { vec3 d = normalize(vRepos-uCentre); float a = acos(clamp(dot(d,uAxe.xyz),-1.,1.)); vec3 e1 = normalize(cross(uAxe.xyz,vec3(0.,0.,1.))), e2 = cross(e1,uAxe.xyz); float an = atan(dot(d,e2),dot(d,e1));
-    float fi = texture(uPoil, vec2(an*.9, a*.25)).g; vec3 iris = mix(vec3(.085,.026,.008), vec3(.44,.20,.045), clamp(.25+.75*fi,0.,1.)*smoothstep(.34,.62,a)); iris = mix(iris, vec3(.02,.008,.004), smoothstep(.72,.84,a));
+    float fi = texture(uPoil, vec2(an*.9, a*.25)).g; vec3 iris = mix(vec3(.055,.017,.006), vec3(.27,.105,.022), clamp(.25+.75*fi,0.,1.)*smoothstep(.34,.62,a)); iris = mix(iris, vec3(.02,.008,.004), smoothstep(.72,.84,a));
     vec3 c = mix(vec3(.004), iris, smoothstep(.36,.42,a)); c = mix(c, vec3(.60,.52,.43), smoothstep(.84,.92,a)); float haut = smoothstep(.0,.9,N.z); c *= mix(1.,.45,haut);
     vec3 L = normalize(uLampe-vP), D = normalize(vec3(-.35,-1.,.55)); float s1 = smoothstep(.945,.975,dot(R,normalize(V*.55+L*.6+vec3(0.,0.,.35)))), s2 = smoothstep(.90,.99,dot(R,normalize(D+vec3(.5,0.,-.2))));
-    f = vec4(ton(c*vLum*1.25 + env(R)*fr*.6 + vec3(1.,.78,.50)*s1*1.6 + vec3(.16,.26,.55)*s2*.35), 1.); return; }
+    f = vec4(ton(c*min(vLum*1.1, vec3(1.9)) + env(R)*fr*.6 + vec3(1.,.78,.50)*s1*1.6 + vec3(.16,.26,.55)*s2*.35), 1.); return; }
   if (uGenre==1) { f = vec4(ton(vCol*(env(R)*2.3+vLum*.35)), 1.); return; }
   vec3 L = normalize(uLampe-vP), H = normalize(L+V); float s = pow(max(dot(N,H),0.), mix(160.,12.,uRug)); f = vec4(ton(vCol*vLum + vL*s*mix(1.1,.12,uRug) + env(R)*fr*mix(.9,.05,uRug)), 1.); }`;
   const VS_OMBRE = VS_COMMUN + `void main(){ vec4 a,b,c; os(a,b,c); vec3 p0 = mix(uLo,uHi,aPos.xyz); vec3 p = appli(a,b,c,vec4(p0,1.)), n = appli(a,b,c,vec4(normalize(aNor.xyz),0.)); gl_Position = uVP*vec4(p + n*uLon*aPos.w*.45,1.); }`;

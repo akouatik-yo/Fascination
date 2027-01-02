@@ -207,9 +207,9 @@ def orgue(h):
     for u, zt, r in ((2.98, 7.4, .17),): tuyau(u, 2.25, zt, r, -.62)
     # la queue : deux grandes plumes en S, à bandes d'or et de brun, retournées en volute
     for d in (-1, 1):
-        P = courbe([(d * .30, 2.45, -1.0), (d * 1.25, 2.95, -1.02), (d * 2.45, 4.0, -1.0), (d * 3.10, 5.5, -.96), (d * 3.02, 7.0, -.92), (d * 2.62, 8.3, -.88), (d * 2.55, 9.3, -.86), (d * 2.95, 10.05, -.88), (d * 3.45, 9.95, -.94), (d * 3.50, 9.45, -.98), (d * 3.18, 9.30, -1.0), (d * 3.10, 9.55, -1.0)], 120); W = R(P[:, 0], P[:, 1], P[:, 2]); t = np.linspace(0, 1, 120); e = np.interp(t, (0, .1, .45, .75, .9, 1), (.35, .7, 1.25, 1., .6, .25)); f.balaye('or_', W, *sec_(.10, .11, .03), haut=-R.n, ch=0, ech=e); T = unit(np.gradient(W, axis=0)); S = np.cross(T, -R.n)
+        P = courbe([(d * .30, 2.45, -1.0), (d * 1.25, 2.95, -1.02), (d * 2.45, 4.0, -1.0), (d * 3.10, 5.5, -.96), (d * 3.02, 7.0, -.92), (d * 2.62, 8.3, -.88), (d * 2.55, 9.3, -.86), (d * 2.95, 10.05, -.88), (d * 3.45, 9.95, -.94), (d * 3.50, 9.45, -.98), (d * 3.18, 9.30, -1.0), (d * 3.10, 9.55, -1.0)], 120); W = R(P[:, 0], P[:, 1], P[:, 2]); t = np.linspace(0, 1, 120); e = np.interp(t, (0, .1, .45, .75, .9, 1), (.35, .7, 1.25, 1., .6, .25)); f.balaye('bois_dore', W, *sec_(.10, .11, .03), haut=-R.n, ch=0, ech=e); T = unit(np.gradient(W, axis=0)); S = np.cross(T, -R.n)
         for k in range(3, 116, 1 if not h.lod else 3):      # les barbes : lames couchées l'une sur l'autre
-            for s_ in (-1, 1): l = e[k] * (.34 if s_ * d * -1 > 0 else .27); b = W[k] + S[k] * s_ * .03; q = np.linspace(0, 1, 5)[:, None]; B = b + S[k] * s_ * l * q + T[k] * (.16 * q ** 1.5) + R.n * (-.05 * np.sin(q * PI) + .03 * q); f.balaye('bois_clair' if (k // 9) % 2 else 'or_', B, *sec_(.050 if not h.lod else .14, .014, .004), haut=-R.n, ch=0, ech=[1, 1.1, 1., .8, .3])
+            for s_ in (-1, 1): l = e[k] * (.40 if s_ * d * -1 > 0 else .33); b = W[k] + S[k] * s_ * .03; q = np.linspace(0, 1, 5)[:, None]; B = b + S[k] * s_ * l * q + T[k] * (.16 * q ** 1.5) + R.n * (-.05 * np.sin(q * PI) + .03 * q); f.balaye('bois_clair' if (k // 9) % 2 else 'bois_dore', B, *sec_(.105 if not h.lod else .16, .016, .004), haut=-R.n, ch=0, ech=[1, 1.1, 1., .8, .3])
         # les filets : seize fils fins qui débordent au-dessus des tuyaux
         for i in range(8 if not h.lod else 0):
             a = .05 + .11 * i; zt = 9.9 - .22 * i; Q = courbe([(d * .12, 2.6, -1.05), (d * (.2 + a * .9), 4.6, -1.12), (d * (.28 + a * 1.7), 7.0, -1.05), (d * (.55 + a * 2.1), zt - .5, -1.0), (d * (.95 + a * 2.2), zt + .1, -1.12), (d * (1.3 + a * 2.1), zt - .25, -1.25)], 46); W2 = R(Q[:, 0], Q[:, 1], Q[:, 2]); f.tube('or_', W2, .017, 6, ech=np.linspace(1.3, .5, 46)); T2 = unit(np.gradient(W2, axis=0)); S2 = np.cross(T2, -R.n)
@@ -266,7 +266,7 @@ def onde(h):
     f.poutre('laiton', A(5.75, 8.63, .0), A(5.75, 8.63, 2.26), .05, .05, (0, 1, 0), .01); f.tourne('laiton', A(5.75, 8.63, 0), A((.26, 0), (.26, .03), (.10, .07), (.05, .2), (.03, .24)), 20)
     h.onde = []; d = unit(A(-1, -.02, .0)); f = h.vif('resonance')
     for i in range(8):
-        s = .62 + .93 * i; c = M + d * s; R0 = 1.22 + .085 * i; n = 120 if not L else 48; a = np.arange(n) * TAU / n; rr = R0 * (1 + .030 * np.sin(9 * a + i * .9)); x = .075 * np.sin(9 * a + i * .9 + 1.2); y_, z_ = np.cross(UP, d), np.cross(d, np.cross(UP, d)); Q = c + rr[:, None] * (np.cos(a)[:, None] * unit(y_) + np.sin(a)[:, None] * unit(z_)) + x[:, None] * d; f.tube('onde' if i % 2 else 'or_', Q, .036 * (1 - .07 * i), 9, haut=d, ferme=True); h.onde.append((c, R0))
+        s = .62 + .93 * i; c = M + d * s; R0 = 1.22 + .085 * i; n = 120 if not L else 48; a = np.arange(n) * TAU / n; rr = R0 * (1 + .030 * np.sin(9 * a + i * .9)); x = .075 * np.sin(9 * a + i * .9 + 1.2); y_, z_ = np.cross(UP, d), np.cross(d, np.cross(UP, d)); Q = c + rr[:, None] * (np.cos(a)[:, None] * unit(y_) + np.sin(a)[:, None] * unit(z_)) + x[:, None] * d; f.tube('onde' if i % 2 else 'or_', Q, (.030 if i % 2 else .022) * (1 - .06 * i), 9, haut=d, ferme=True); h.onde.append((c, R0))
         if i % 2 == 0 and not L: Q2 = c + (rr * .93)[:, None] * (np.cos(a)[:, None] * unit(y_) + np.sin(a)[:, None] * unit(z_)) + x[:, None] * d * .8; f.tube('onde', Q2, .010, 6, haut=d, ferme=True)
     h.feux.append(dict(type='onde', p=M + d * .25, n=d))
 
@@ -406,7 +406,7 @@ def souris(h):
     h.pose('tapis', (R0[0], R0[1], .004), 0, False, forme='rect', largeur=1.95, longueur=.62, image='tapis-rouge.png')
     for i in range(9):
         a = (i - 4) * .19; c = A(R0[0] + a, R0[1] + .05 - .20 * (a / .8) ** 2, z + .008); chaisette(h, c, 180 + (i - 4) * -4.5 + (8 if i == 6 else 0), .155 * (1 + .12 * math.sin(i * 2.1)), i)
-    for d in (-1, 1): p = A(R0[0] + d * 1.02, R0[1] + .02, z); f.tourne('etain', p, A((.019, 0), (.0175, .018), (.0155, .030), (.008, .034), (.001, .034)), 20); h.cierge(p + UP * .034, .0065, .060, .25)
+    for d in (-1, 1): p = A(R0[0] + d * .90, R0[1] - .16, z + .008); f.tourne('etain', p, A((.019, 0), (.0175, .018), (.0155, .030), (.008, .034), (.001, .034)), 20); h.cierge(p + UP * .034, .0065, .060, .25)
     p = A(R0[0] + .42, R0[1] + .33, 0); t = np.linspace(-1, 1, 16); f.ajoute('fromage', np.array([p + A(0, 0, .0), p + A(.14, .03, 0), p + A(.10, .13, 0), p + A(0, 0, .062), p + A(.14, .03, .062), p + A(.10, .13, .062)]), np.array([(0, 1, 4, 3), (1, 2, 5, 4), (2, 0, 3, 5)]), np.array([(3, 4, 5), (0, 2, 1)]))
 def chaisette(h, c, az, k, i):
     """Chaise de souris : allumettes et bouton de velours."""
@@ -436,7 +436,7 @@ def loge_garnie(h):
             p = R(-.085 + .034 * i, .027, -.036 + .036 * j); f.tourne('papier_or', p, A((.008, 0), (.0135, .007), (.0125, .007), (.007, .001)), 12)
             if (i * 3 + j) not in (1, 4, 5, 9, 12, 13): f.tourne('chocolat', p, [A((.010, .002), (.011, .010), (.008, .015), (.001, .016)), A((.0105, .002), (.0105, .012), (.001, .012))][(i + j) % 2], 14 if (i + j) % 2 == 0 else 4)
     T = rep(bord(-.56) + A(-.06, 0, .0), 70); f.dalle('velours_bleu', T.penche(0, 0, .0), q4(-.11, 0, .11, .13), .03, .038, .003); f.tube('or_', T(np.array([-.10, .10]), np.array([.065, .065]), .028), .003, 5)
-    p = bord(-.80); f.tourne('laiton', p, A((.055, 0), (.058, .006), (.030, .010), (.020, .02), (.020, .035), (.001, .035)), 18); h.cierge(p + UP * .03, .017, .14, 1.)
+    p = bord(-.80); f.tourne('laiton', p, A((.055, 0), (.058, .006), (.030, .010), (.020, .02), (.020, .035), (.001, .035)), 18); h.cierge(p + UP * .03, .017, .14, 2.2)
 LOGE = (-8.2, 13.05, 3.35)
 
 def peupler(h):
@@ -464,8 +464,8 @@ def peupler(h):
     # ceux qui disent qui va venir
     p('fauteuil_girafe', (-3.7, -5.9, .01), 186, tordu=False); p('canape_elephant', (3.06, 1.25, .01), 174, grand=1.15, tordu=False); p('fauteuil_poisson', (-2.38, 5.5, .012), 184, grand=1.03, tordu=False); p('fauteuil_dormeur', (1.7, 5.5, .012), 176, grand=1.05, tordu=False); p('fauteuil_parapluie', (3.74, -6.8, .012), 172, grand=1.03, tordu=False)
     z = float(voute(-2.3, -3.2)); p('fauteuil_chauve_souris', (-2.3, -3.2, z - .10), 160, grand=1., tordu=False)
-    p('pantoufles', (.55, 7.55, .012), 28, grand=1.15, tordu=False)
-    m('escargot-metronome', (2.25, 15.2, 1.055), 215, 1.1); m('chat', (-1.15, 16.05, 1.06), 200, 1., pose=0.); m('gramophone-petales', (-7.25, -2.6, 0), 300, 1.1); m('parapluie-neige', (6.9, -11.9, 0), 250, 1.)
+    p('pantoufles', (.55, 7.55, .012), 28, grand=1.15, tordu=False); p('pantoufles', (-3.1, 24.78, 1.055), 4, graine=3, grand=1.35, tordu=False)
+    m('escargot-metronome', (2.25, 15.2, 1.055), 215, 1.1); m('chat', (-1.15, 16.05, 1.06), 200, 1., pose=0.); p('gueridon', (-1.35, 17.6, 1.055), 20, rayon=.36, hauteur=.62); m('f-boite-musique-cygne', (-1.35, 17.6, 1.675), 190, 1.5); m('gramophone-petales', (-7.25, -2.6, 0), 300, 1.1); m('porte-manteau', (6.9, -12.2, 0), 250, 1.)
     p('echelle', (-6.9, -4.1, 0), 262, hauteur=3.4); p('chaise', (-3.9, 21.4, 1.06), 325, modele=5); p('chaise', (1.6, 19.3, 1.06), 200, modele=2); p('chaise', (-5.9, 18.4, 1.06), 290, modele=0); p('chaise', (4.3, 21.2, 1.06), 220, modele=7); p('malle', (-6.6, 23.0, 1.06), 320)
 
 # ==================================================================== 4. finition (hors de Blender, avec finir.py : OpenEXR, oidn)
@@ -481,8 +481,8 @@ def _gobo():
     """La rosace telle que la lumière la porte : nette près du verre, fondue au loin."""
     from PIL import Image, ImageFilter
     im = Image.open(os.path.join(MAT, 'rosace.png')).convert('RGB').resize((512, 512), Image.BOX); out = []
-    for s in (2., 7., 16.): a = np.asarray(im.filter(ImageFilter.GaussianBlur(s)), 'f4') / 255; out.append(np.where(a <= .04045, a / 12.92, ((a + .055) / 1.055) ** 2.4).astype('f4'))
-    return out
+    for s in (2., 6., 11.): a = np.asarray(im.filter(ImageFilter.GaussianBlur(s)), 'f4') / 255; out.append(np.where(a <= .04045, a / 12.92, ((a + .055) / 1.055) ** 2.4).astype('f4'))
+    l = [a @ np.array([.2126, .7152, .0722], 'f4') for a in out]; return [np.maximum(0, b[..., None] + (a - b[..., None]) * 1.55) * (b[..., None] / max(1e-6, float(b.mean()))) ** .35 for a, b in zip(out, l)]
 def faisceaux(vue, L, pano, n=44):
     """La rosace dans la poussière : somme, le long du regard et jusqu'au décor, de la couleur que la lampe porte en chaque point. Sans bruit de tirage."""
     h, w = L.shape; O, D, axes = _directions(vue, h, w, pano); G = _gobo(); S = SOLEIL.astype('f4'); out = np.zeros((h, w, 3), 'f4'); rg = np.random.default_rng(3); k = (RC - SOLEIL) / np.linalg.norm(RC - SOLEIL)
@@ -531,8 +531,18 @@ def finir(f, sortie, vue, pano, parts, opt):
     if parts: l = {k: v @ np.array([.2126, .7152, .0722]) for k, v in g.items()}; q = sum(l.values()) + 1e-6; Image.fromarray((np.clip(np.stack([l[k] / q for k in ('bougies', 'sable', 'lampe')], -1), 0, 1) * 255 + .5).astype('u1')).resize((2048, 1147), Image.LANCZOS).save(parts, quality=90, method=6)
     print('fini', sortie, {k: round(float(v.mean()), 4) for k, v in g.items()})
 
+def calques(exr, d, vue, opt):
+    """Poste d'une expérience : ambiance (tout sauf la rosace), lumiere (la rosace seule), matiere, apercu ; lumière linéaire / échelle, codée en racine carrée (décodage : t * t * échelle)."""
+    import finir as F, json
+    from PIL import Image
+    r = dict(F.DOSE); r.update({k: v for k, v in opt.items() if k in r}); _, im = F.lire(exr); al, no = im('Denoising Albedo'), im('Denoising Normal'); g = {k: F.debruite(im('Combined_' + k), al, no) * r[k] for k in F.G}; g['nuit'] = g['nuit'] * np.array([.50, 1.08, .86], 'f4'); J = {}
+    def ecrire(nom, a, e): J[nom] = round(float(e), 4); Image.fromarray((np.sqrt(np.clip(a / e, 0, 1)) * 255 + .5).astype('u1')).save(f'{d}/{vue}-{nom}.webp', quality=92, method=6)
+    amb = g['nuit'] + g['bougies'] + g['lampe']; ecrire('ambiance', amb, max(.05, np.percentile(amb, 99.8))); ecrire('lumiere', g['sable'], max(.05, np.percentile(g['sable'], 99.7))); ecrire('matiere', al, 1.); Image.fromarray((F.agx((amb + g['sable']) * 2 ** r['expo'], r['sat'], r['puiss']) * 255).clip(0, 255).astype('u1')).save(f'{d}/{vue}-apercu.png')
+    m = np.asarray(Image.open(f'{d}/{vue}-masque.png').convert('L')); y, x = np.nonzero(m > 128); h, w = m.shape; from cathedrale import VUES; J['mesures'] = dict(centre=[round(float(x.min() + x.max() + 1) / 2 / w, 4), round(float(y.min() + y.max() + 1) / 2 / h, 4)], boite=[round(float(v), 4) for v in (x.min() / w, y.min() / h, (x.max() + 1) / w, (y.max() + 1) / h)], camera=VUES[vue], verre=dict(centre=RC.tolist(), rayon=RR), lampe=SOLEIL.tolist()); json.dump(J, open(f'{d}/{vue}.json', 'w'), default=float); print(J)
+
 if __name__ == '__main__':
     opt = dict((a[2:].split('=') + ['1'])[:2] for a in sys.argv[1:] if a.startswith('--'))
     if 'vitraux' in opt: vitraux(opt['vitraux'])
     if 'sculptures' in opt: sculpture('lyre')
+    if 'calques' in opt: P = [a for a in sys.argv[1:] if not a.startswith('--')]; calques(P[0], P[1], opt['vue'], {k: float(v) for k, v in opt.items() if k not in ('calques', 'vue')})
     if 'finir' in opt: P = [a for a in sys.argv[1:] if not a.startswith('--')]; finir(P[0], P[1], opt['vue'], 'pano' in opt, opt.get('parts'), {k: float(v) for k, v in opt.items() if k not in ('finir', 'vue', 'pano', 'parts')})

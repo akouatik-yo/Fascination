@@ -182,6 +182,8 @@
       /* cheminées et tourelles */
       for (const [x, y] of [[-23, 2], [20, -13]]) V.boite(x, y, 24, 1.6, 1.6, 8, { mat: 'pierre' });
       for (const [x, y] of [[-9, 9], [9, 9], [27, -21]]) { V.rond(x, y, 0, 1.5, 24, { cotes: 8 }); V.rond(x, y, 24, 2.1, 7, { r2: 0, cotes: 8, mat: 'toit' }); }
+      /* derrière la bibliothèque, la tourelle de l'escalier au fil de sable (il descend dans la falaise) */
+      V.rond(-26.4, -24.4, 0, 2.1, 9, { cotes: 10 }); V.rond(-26.4, -24.4, 9, 2.7, 5, { r2: 0, cotes: 10, mat: 'toit' });
       /* le porche : la porte au fond */
       V.boite(0, 9.6, 0, 3.4, .2, 5, { mat: 'or' });
     },

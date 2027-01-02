@@ -20,7 +20,7 @@
     a.dessiner = () => { sc.matrice(); sc.image({ corps: vie.nuit > .995 ? [] : [corps], centre: vie.centre(), objets: vie.objets, get ombres() { return vie.ombres; }, lueurs: vie.lueurs, occ: vie.occ() }); };
     a.pas = (dt) => {
       vie.pas(dt); a.repos = (a.repos || 0) + dt; if (a.repos > 12 && !a.suivi) a.suivi = a.zoomC > 1.3 ? .6 : 1;
-      if (a.suivi) { const t = vie.P.os('torse').p, e = sc.VP ? AM.M4.pt(sc.VP, [t[0], t[1], t[2] + .12]) : [0, 0, 0], c = sc.cadre, px = c.x + e[0] * c.kx, py = c.y + e[1] * c.ky, k = a.zoomC > 1.3 ? 1 : .38; a.xC = mele(a.xC, px * k, 1 - Math.exp(-dt * .9)); a.yC = mele(a.yC, a.zoomC > 1.3 ? py + .05 : 0, 1 - Math.exp(-dt * .9)); }
+      if (a.suivi) { const t = vie.P.os('torse').p, e = sc.VP ? AM.M4.pt(sc.VP, [t[0], t[1], t[2] + .12]) : [0, 0, 0], c = sc.cadre, px = c.x + e[0] * c.kx, py = c.y + e[1] * c.ky, k = a.zoomC > 1.3 || c.kx < .5 ? 1 : .38; a.xC = mele(a.xC, px * k, 1 - Math.exp(-dt * .9)); a.yC = mele(a.yC, a.zoomC > 1.3 ? py + .05 : 0, 1 - Math.exp(-dt * .9)); }
       const w = 1 - Math.exp(-dt * 6); a.zoom = mele(a.zoom, a.zoomC, w); a.x = mele(a.x, a.xC, w); a.y = mele(a.y, a.yC, w); sc.vue = { x: a.x, y: a.y, zoom: a.zoom }; const q = sc.vue; if (sc.w) { sc.matrice(); a.xC = borne(a.xC, -1, 1); a.yC = borne(a.yC, -1, 1); if (Math.abs(q.x - a.x) > 1e-4) { a.x = q.x; a.xC = mele(a.xC, q.x, .3); } if (Math.abs(q.y - a.y) > 1e-4) { a.y = q.y; a.yC = mele(a.yC, q.y, .3); } }
       sc.bouge = [a.x * .16 + Math.sin(vie.T * .23) * .012, a.y * .08 + Math.sin(vie.T * .31) * .006]; son.vitre(lis(1, 1.9, a.zoom)); if (a.surImage) a.surImage(dt);
     };

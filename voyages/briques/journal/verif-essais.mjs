@@ -5,7 +5,7 @@
      VOYAGES_WWW=/dossier node verif-essais.mjs captures          l'écran des essais en 1333×657 et 844×390 (SORTIE=/dossier)
      VOYAGES_WWW=/dossier node verif-essais.mjs pannes            gel, page morte, rechargement, pause, arrêt
      VOYAGES_WWW=/dossier node verif-essais.mjs purge             base remplie comme une version 11, puis ouverture : ce qui est effacé et ce qui reste, clé par clé ; second lancement
-     VOYAGES_WWW=/dossier node verif-essais.mjs natif 7 9         avec un faux pont Android (vrais touchers par CDP, au-dessus de l'iframe) : le robot ne touche
+     VOYAGES_WWW=/dossier node verif-essais.mjs natif 3           avec un faux pont Android (vrais touchers par CDP, au-dessus de l'iframe) : le robot ne touche
                                                                   jamais son bandeau, un vrai doigt l'atteint toujours (ECRAN=944x423, le téléphone)
    QUESTIONS=1 répond aussi aux consignes des étapes « à toi » (sans lui, une séance qui en a attend une réponse).
    MINUTES=14 : la limite des parcours est levée (rendu logiciel, chargements lents) · ECRAN=390x844 : autre écran ; DENSITE=1 : densité de pixels (0.5 par défaut, 0.3 à blanc) ; QUESTIONS=1 : les cartes sont posées et reçoivent une réponse. Rendu logiciel : les cadences ne valent rien ici. */
@@ -149,7 +149,7 @@ if (quoi === 'isole') {
   console.log(rate ? rate + ' RATÉ' : 'purge : tout est vu'); process.exitCode = rate ? 1 : 0;
 } else if (quoi === 'natif') {
   let rate = 0; const dit = (ok, t) => { if (!ok) rate++; console.log((ok ? 'VU    ' : 'RATÉ  ') + t); };
-  for (const n of (reste.length ? reste.map(Number) : [7, 9])) {
+  for (const n of (reste.length ? reste.map(Number) : [3]) /* une séance du robot seul : les consignes attendraient une réponse */) {
     const c = await b.newContext({ viewport: { width: L, height: H }, screen: { width: L, height: H }, hasTouch: true }), p = await c.newPage(), cdp = await c.newCDPSession(p);
     const gestes = []; let file = Promise.resolve(); p.unSeul = (f) => (file = file.then(f, f)); await pontAndroid(c, p, cdp, gestes);
     await p.goto(URL0); await p.waitForFunction(() => window.__VJ && window.BT && document.body.classList.contains('pret'), null, { timeout: 60000, polling: 500 });
@@ -186,20 +186,21 @@ if (quoi === 'isole') {
   }
   process.exitCode = rate ? 1 : 0;
 } else if (quoi === 'pannes') {
-  const p = await ouvrir(), n = Number(reste[0] || 7), dit = (ok, t) => console.log((ok ? 'VU    ' : 'RATÉ  ') + t), faits = {};
+  const p = await ouvrir(), n = Number(reste[0] || 3), dit = (ok, t) => console.log((ok ? 'VU    ' : 'RATÉ  ') + t), faits = {};
   await lancer(p, n, { questions: false, allure: 0.4 });
   const cadre = () => p.frames().find((f) => /modules\/(?!journal)[a-z]+\/index/.test(f.url()));
   await suivre(p, 600000, async (s) => {
     if (s.i >= 2 && !faits.gel && cadre()) { faits.gel = s.i; await cadre().evaluate(() => { setTimeout(() => { const f = performance.now() + 4000; while (performance.now() < f) { /* gel */ } }, 30); }).catch(() => {}); }
     else if (s.i >= 4 && !faits.pause && cadre()) { faits.pause = s.i; await p.touchscreen.tap(L * 0.5, H * 0.3); await attendre(700); const q = await etat(p); dit(q && q.pause === 'toucher', 'un toucher de la personne met en pause'); await repondre(p); await attendre(800); const z = await etat(p); dit(z && !z.pause, 'la reprise'); }
     else if (s.i >= 6 && !faits.recharge) { faits.recharge = s.i; await p.reload().catch(() => {}); await attendre(3000); }
-    else if (s.i >= 8 && !faits.morte && cadre()) { faits.morte = s.i; await cadre().evaluate(() => { window.stop && 0; window.addEventListener('message', (e) => e.stopImmediatePropagation(), true); Object.defineProperty(window, 'parent', { value: { postMessage() {} } }); }).catch(() => {}); await cadre().evaluate(() => { document.open(); document.write('page morte'); document.close(); }).catch(() => {}); }
-    else if (s.i >= 10 && !faits.arret) { faits.arret = s.i; await p.locator('#ve-hote .b button', { hasText: 'Arrêter' }).tap({ timeout: 5000 }).catch((e) => console.log(String(e).slice(0, 120))); }
+    else if (s.i >= 8 && !faits.morte && cadre() && !/ouverture|retour/.test(s.etape)) { /* pendant une scène : entre deux modules, la page morte ne gênerait personne */ faits.morte = s.i; await cadre().evaluate(() => { location.href = 'about:blank'; }).catch((e) => console.log('  ! page morte non posée', String(e).slice(0, 120))); }
+    else if (s.i >= 16 && faits.morte && !faits.arret) { faits.arret = s.i; await p.locator('#ve-hote .b button', { hasText: 'Arrêter' }).tap({ timeout: 5000 }).catch((e) => console.log(String(e).slice(0, 120))); }
   });
   const l = await p.evaluate((n) => window.__VJ.essais.resultats(n), n), s = await etat(p);
   dit(l.some((r) => (r.phases || []).some((q) => q.m && q.m.pire > 3500)), 'le gel de 4 s : ' + l.filter((r) => (r.phases || []).some((q) => q.m && q.m.pire > 3500)).map((r) => r.nom).join(', '));
   dit(l.some((r) => r.etat === 'plantage'), 'le rechargement : ' + l.filter((r) => r.etat === 'plantage').map((r) => r.nom + ', ' + r.texte).join(' ; '));
-  dit(l.some((r) => r.etat === 'bloquée'), 'la page morte : ' + l.filter((r) => r.etat === 'bloquée').map((r) => r.nom + ', ' + r.texte).join(' ; '));
+  console.log('  ', resume(l), 'morte à l’étape', faits.morte);
+  dit(l.some((r) => /bloquée|rechargée/.test(r.etat)), 'la page morte (ou réécrite) n’arrête pas le robot : ' + l.filter((r) => /bloquée|rechargée/.test(r.etat)).map((r) => r.nom + ', ' + r.etat + ', ' + r.texte).join(' ; '));
   dit(!!(s && s.fini), 'l’arrêt demandé, étape ' + (s && s.i)); await garder(p, n);
 }
 await b.close();

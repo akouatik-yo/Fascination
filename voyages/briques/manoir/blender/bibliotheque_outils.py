@@ -113,9 +113,9 @@ def eau(nom='eau', vive=False):
     ec = n.rampe(g, (.60, 0), (.72, 1)) if vive else n.rampe(g, (.70, 0), (.80, .5)); n.p(Base_Color=n.mele(ec, (.10, .46, .50) if not vive else (.25, .60, .62), (.85, .92, .90)), Roughness=n.math('ADD', .03, n.math('MULTIPLY', ec, .5)), Transmission_Weight=n.math('SUBTRACT', .92 if not vive else .88, n.math('MULTIPLY', ec, .8)), IOR=1.2, Normal=n.relief(g, .5, .03)); return n.m
 def ecailles(nom='ecailles'):
     n = N(nom); L = n('TexCoord', 3); v = n('TexVoronoi', Vector=L, Scale=26.); n.p(Base_Color=n.rampe(v, (.0, (.05, .16, .09)), (.6, (.015, .05, .035)), (.9, (.35, .24, .07))), Roughness=.28, Coat_Weight=.5, Normal=n.relief(n.math('SUBTRACT', 1., v), .8, .02)); return n.m
-def decoupe(nom, image):
+def decoupe(nom, image, mouille=False):
     """Un monstre sorti de sa carte : papier peint, découpé par sa transparence."""
-    m = carte(nom, image, rug=.55, lum=.10); t = m.node_tree; im = next(x for x in t.nodes if x.type == 'TEX_IMAGE'); t.links.new(im.outputs['Alpha'], t.nodes['Principled BSDF'].inputs['Alpha']); return m
+    m = carte(nom, image, rug=.55 if not mouille else .22, lum=.10 if not mouille else .03, vernis=0. if not mouille else .8); t = m.node_tree; im = next(x for x in t.nodes if x.type == 'TEX_IMAGE'); t.links.new(im.outputs['Alpha'], t.nodes['Principled BSDF'].inputs['Alpha']); return m
 
 # ---------------------------------------------------------------- maillages à image
 def uvmaille(nom, V, F, UV, mat, lg='', gauche=True, parent=None):
@@ -234,8 +234,12 @@ def principal():
         for g in range(n):
             for v in pos[0].split(','):
                 f = f'{d}/{sc}-{v}-{l}-{g:02d}.exr'
+                if 'bord' in opt:       # retouche : seulement la fenêtre autour d'un objet (B.TORCHERE) ; même graine, donc même grain ; recollée ensuite
+                    f = f'{d}/bord-{v}-{l}-{g:02d}.exr'; q = np.array([hall.projeter(B.TORCHERE + A(x, y, z), v) for x in (-.3, .3) for y in (-.3, .3) for z in (0, 1.15)]); r_ = s.render; r_.use_border = True; r_.use_crop_to_border = False; (x0, y0), (x1, y1) = q.min(0) - .004, q.max(0) + .004; r_.border_min_x, r_.border_max_x, r_.border_min_y, r_.border_max_y = max(0, x0), min(1, x1), max(0, 1 - y1), min(1, 1 - y0); dit('bord', v, np.round([x0, y0, x1, y1], 4).tolist())
                 if os.path.exists(f): continue
-                hall.camera(v if v != 'env' else 'entree', True); choisir(s, v)
+                hall.camera(v.removesuffix('-sans') if v != 'env' else 'entree', True); choisir(s, v.removesuffix('-sans'))
+                for o in s.objects:
+                    if 'mobile-' in o.name: o.hide_render = v.endswith('-sans')        # <vue>-sans : la même image, sans ce que l'expérience anime elle-même
                 if v == 'env': c = s.camera; c.location = (0, 0, 2.6); c.rotation_euler = (math.pi / 2, 0, 0); k = c.data; k.longitude_min, k.longitude_max, k.latitude_min, k.latitude_max = -math.pi, math.pi, -math.pi / 2, math.pi / 2; s.render.resolution_y = l // 2        # tour complet, centre au nord
                 e = f'{d}/encours-{os.getpid()}.exr'; s.cycles.seed = g * 7919 + 1; passes(s, e); c0 = time.process_time(); c1 = time.time(); bpy.ops.render.render(write_still=True); os.replace(e, f); dit('écrit', f, 'processeur', round(time.process_time() - c0), 's, durée', round(time.time() - c1), 's')
                 if time.time() - t0 > duree: return

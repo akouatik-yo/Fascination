@@ -1,4 +1,4 @@
-/* Arbre-Monde — am-lumiere.js : ce que les matières vivantes partagent (GLSL) : volume de lumière cuit, ombre de la lampe, mise au ton. */
+/* Arbre-Monde — am-lumiere.js : ce que les matières vivantes partagent (GLSL) : volume de lumière cuit, ombre de la lampe, mise au ton (les très vives gardent leur teinte). */
 (function () {
   'use strict';
   const AM = window.AM;
@@ -15,7 +15,7 @@ float ombre(vec3 P, float r){ if (uOmbOn < .5) return 1.; vec4 h = uOmbM*vec4(P,
   // AgX « contraste moyen », comme le décor
   AM.GL_TON = `
 uniform float uExpo;
-vec3 ton(vec3 c){ c *= uExpo; c = mat3(.842479,.0423282,.0423757, .0784336,.878468,.0784336, .0792237,.0791661,.879143)*c; c = clamp((log2(max(c,1e-10))+12.47393)/16.5,0.,1.); vec3 a = c*c, b = a*a;
+vec3 ton(vec3 c){ c *= uExpo; float fort = max(c.r,max(c.g,c.b)); c *= (1.-exp(-fort/2.3))*2.3/max(fort,1e-4); c = mat3(.842479,.0423282,.0423757, .0784336,.878468,.0784336, .0792237,.0791661,.879143)*c; c = clamp((log2(max(c,1e-10))+12.47393)/16.5,0.,1.); vec3 a = c*c, b = a*a;
   c = 15.5*b*a - 40.14*b*c + 31.96*b - 6.868*a*c + .4298*a + .1191*c - .00232; c = pow(max(c,0.), vec3(1.32)); float l = dot(c, vec3(.2126,.7152,.0722)); c = l + (c-l)*1.12;
   return clamp(mat3(1.19688,-.0528969,-.0529716, -.0980209,1.1519,-.0980434, -.0990297,-.0989612,1.15107)*c,0.,1.); }`;
 })();

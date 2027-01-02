@@ -145,7 +145,7 @@ def gilet(P):
     Q = P.copy()
     Q[:, 0] = np.abs(Q[:, 0])
     x, y, z = Q.T
-    d = np.abs(tronc(P) - .0165) - .0074
+    d = np.abs(tronc(P) - .0175) - .0105
     ourlet = .300 + .030 * np.clip(y / .15, -1, 1) - .030 * np.exp(-((x - .045) / .05) ** 2) * (y < 0)
     d = -uni(-d, -(ourlet - z), .004)
     cou = np.hypot(x, y * 1.05) - (.098 + .0 * z)
@@ -360,7 +360,7 @@ def faire(sortie, fin=1.):
     vt, ba = lis(.60, .46, z), lis(.40, .32, z)
     W = poids(len(P), SQ, torse=1 - vt, ventre=vt * (1 - ba), bassin=vt * ba)
     col = np.tile(A(.140, .085, .052), (len(P), 1))
-    dedans = lis(.017, .012, tronc(P))
+    dedans = lis(.016, .009, tronc(P))
     col = col * (1 - .6 * dedans)[:, None]
     uv = np.stack([np.arctan2(P[:, 0], -P[:, 1]) * .17, z], -1)
     mar.peau('gilet', P, Q, col, W, 'tissu', .0030, uv=uv, ao=np.clip(occlusion(gilet, P, N) + .1, 0, 1) * (1 - .5 * dedans), N=N)

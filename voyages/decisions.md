@@ -75,3 +75,4 @@ Heures de Paris. Décisions du 07 au 24/12/2026 : `archives/decisions-07-au-24-1
 | 02/01/2027 09:42 CET | Neuf vues de rêve déjà calculées mises dans la v14, pour les mesurer avant de poursuivre les rêves. | commanditaire |
 | 02/01/2027 09:42 CET | APK v14 livré (code 849, commit eae72da, 419 Mo). | atelier, à la demande du commanditaire |
 | 02/01/2027 10:24 CET | **La salle de jeu** : bornes, petit train avec cabine qui rapetisse et voyage façon grand huit, maison de poupée (notre manoir), échecs et dames, fléchettes, vieil ordinateur à quatre jeux, billard retournable en terrain de billes, un à cinq jeux de plus au choix. Une seule pièce, parfaite. Texte entier : manoir/DEMANDE.md ; conception : manoir/SALLE-DE-JEU.md. | commanditaire |
+| 02/01/2027 10:31 CET | Salle de jeu : lancer tout le reste maintenant, sauf le voyage en train. | commanditaire |

@@ -1,0 +1,9 @@
+Échecs et dames — éléments repris
+
+1. chess.js 1.4.0 (vendor/chess.cjs.js, non modifié) : les règles des échecs.
+   Licence BSD à 2 clauses. Copyright (c) 2025, Jeff Hlywa. Texte : vendor/LICENCE-chess-js.txt (lu dans le paquet publié).
+2. Garbochess-JS (vendor/garbochess.js, non modifié) : l'adversaire aux échecs, exécuté dans un worker.
+   Licence BSD à 3 clauses. Copyright (c) 2011 Gary Linscott. Texte : vendor/LICENCE-garbochess.txt (lu à la source).
+3. three.js (../refuge/vendor/three.min.js), licence MIT.
+
+Les dames (ec-dames.js), les modèles (ec-modeles.js) et le jeu (ec-jeu.js) sont du code maison.

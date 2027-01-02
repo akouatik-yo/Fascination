@@ -58,31 +58,38 @@ o=vec4(vec3(.95,.58,.17)*(.35+1.2*dot(x,vec3(.4))+.55*g*g)*f*.9+vec3(1.,.75,.35)
     async scene(chemin) {
       if (this.scenes.has(chemin)) return this.scenes.get(chemin);
       const pr = (async () => {
-        const [lieux, env] = await Promise.all([MR.json(chemin + '/lieux.json'), MR.image(chemin + '/env.webp')]), S = { chemin, lieux, vues: new Map() };
-        S.env = await MR.televerser(env, { mips: true, tour: true }); this.zones(S);
+        const [lieux, env] = await Promise.all([MR.json(chemin + '/lieux.json'), MR.bitmap(chemin + '/env.webp')]), S = { chemin, lieux, vues: new Map() };
+        S.env = await MR.televerser(env, { mips: true, tour: true, doux: true }); if (env.close) env.close(); await this.zones(S);
         for (const v of lieux.vues) S.vues.set(v.id, { id: v.id, scene: S, pos: v.pos, az: v.az * RAD, el: v.el * RAD, B: MR.base(v.az * RAD, v.el * RAD) });
         for (const v of S.vues.values()) v.b3 = new Float32Array([...v.B.d, ...v.B.h, ...v.B.f]); return S;
       })();
       this.scenes.set(chemin, pr); pr.then((s) => this.scenes.set(chemin, s), () => this.scenes.delete(chemin)); return pr;
     }
     /* quelle bougie éclaire quel endroit : volume de quatre familles de tremblement */
-    zones(S) {
+    async zones(S) {
       const gl = MR.gl, [X, Y, Z] = [28, 26, 28], m = [-11, -1, -11], t = [22, 27, 22], d = new Uint8Array(X * Y * Z * 4), F = S.lieux.flammes.filter((f) => f.g !== 'lampe').map((f, i) => [f.p[0], f.p[1], f.p[2], (i * 7 + (i >> 2)) % 4]); S.zm = m; S.zt = t.map((v) => 1 / v);
-      for (let k = 0, o = 0; k < Z; k++) for (let j = 0; j < Y; j++) for (let i = 0; i < X; i++, o += 4) { const p0 = m[0] + (i + .5) / X * t[0], p1 = m[1] + (j + .5) / Y * t[1], p2 = m[2] + (k + .5) / Z * t[2], w = [0, 0, 0, 0]; let s = 1e-6; for (const f of F) { const a = p0 - f[0], b = p1 - f[1], c = p2 - f[2], q = a * a + b * b + c * c + .35, v = 1 / (q * q); w[f[3]] += v; s += v; } for (let c = 0; c < 4; c++) d[o + c] = 255 * w[c] / s; }
+      for (let k = 0, o = 0; k < Z; k++) { if (!(k % 4)) await MR.creneau();   // (par tranches : des centaines de milliers de distances)
+      for (let j = 0; j < Y; j++) for (let i = 0; i < X; i++, o += 4) { const p0 = m[0] + (i + .5) / X * t[0], p1 = m[1] + (j + .5) / Y * t[1], p2 = m[2] + (k + .5) / Z * t[2], w = [0, 0, 0, 0]; let s = 1e-6; for (const f of F) { const a = p0 - f[0], b = p1 - f[1], c = p2 - f[2], q = a * a + b * b + c * c + .35, v = 1 / (q * q); w[f[3]] += v; s += v; } for (let c = 0; c < 4; c++) d[o + c] = 255 * w[c] / s; } }
       S.zones = gl.createTexture(); gl.bindTexture(gl.TEXTURE_3D, S.zones); gl.texImage3D(gl.TEXTURE_3D, 0, gl.RGBA8, X, Y, Z, 0, gl.RGBA, gl.UNSIGNED_BYTE, d); for (const k of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER]) gl.texParameteri(gl.TEXTURE_3D, k, gl.LINEAR); for (const k of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T, gl.TEXTURE_WRAP_R]) gl.texParameteri(gl.TEXTURE_3D, k, gl.CLAMP_TO_EDGE);
     }
     /* charge une vue ; doux = par petites bandes, sans gêner l'image en cours */
     vue(S, id, doux) {
       const v = S.vues.get(id); if (!v) return Promise.reject(new Error('vue inconnue : ' + id)); v.vu = performance.now();
       if (!v.charge) v.charge = (async () => {
-        const b = S.chemin + '/' + id, [a, p, l, d] = await Promise.all([MR.image(b + '.webp'), MR.image(b + '-parts.webp'), MR.image(b + '-loin.webp'), MR.image(b + '-devant.webp')]);
-        v.pano = await MR.televerser(a, { doux }); v.parts = await MR.televerser(p, { brut: true, doux }); v.devant = await MR.televerser(d, { deux: true, doux }); this.preparer(S, v, await MR.televerser(l, { brut: true, doux }), l.naturalWidth, l.naturalHeight); v.prete = true; return v;
+        const b = S.chemin + '/' + id, noms = ['.webp', '-parts.webp', '-devant.webp', '-loin.webp'], opts = [{}, { brut: true }, { deux: true }, { brut: true }], T = [];
+        /* une image à la fois : décodée hors du fil principal, envoyée par bandes, rendue aussitôt */
+        let lg = 0, ht = 0;
+        for (let i = 0; i < 4; i++) { if (doux) await MR.creneau(); const im = await MR.bitmap(b + noms[i]); T.push(await MR.televerser(im, { ...opts[i], doux })); lg = im.naturalWidth || im.width; ht = im.naturalHeight || im.height; if (im.close) im.close(); }
+        [v.pano, v.parts, v.devant] = T; await this.preparer(S, v, T[3], lg, ht, doux); v.prete = true; return v;
       })().catch((e) => { v.charge = null; throw e; });
       return v.charge;
     }
-    preparer(S, v, brut, l, h) {
+    async preparer(S, v, brut, l, h, doux) {
+      /* trois petits calculs sur la carte graphique, chacun à son image quand c'est en cachette ; l'état du contexte est reposé à chaque fois */
+      const suite = async () => { if (doux) { gl.bindFramebuffer(gl.FRAMEBUFFER, null); await MR.creneau(); gl.disable(gl.BLEND); gl.disable(gl.DEPTH_TEST); } };
+      if (doux) await MR.creneau();
       const gl = MR.gl, r = MR.sait.demi ? [gl.R16F, gl.RED, gl.HALF_FLOAT] : [gl.R8, gl.RED, gl.UNSIGNED_BYTE], K = 8, a = MR.cible(l, h, r), q = MR.cible(Math.ceil(l / K), Math.ceil(h / K), r, { filtre: gl.NEAREST }), b = MR.cible(q.l, q.h, r), z = MR.cible(512, 287, [gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE]); gl.disable(gl.BLEND); gl.disable(gl.DEPTH_TEST);
-      a.viser(); this.pDecode.utiliser().tex('uS', 0, brut); MR.plein(); q.viser(); this.pPres.utiliser().i('uK', K).i('uR', 0).tex('uS', 0, a.t); MR.plein(); b.viser(); this.pPres.i('uK', 1).i('uR', 3).tex('uS', 0, q.t); MR.plein();
+      a.viser(); this.pDecode.utiliser().tex('uS', 0, brut); MR.plein(); await suite(); q.viser(); this.pPres.utiliser().i('uK', K).i('uR', 0).tex('uS', 0, a.t); MR.plein(); b.viser(); this.pPres.i('uK', 1).i('uR', 3).tex('uS', 0, q.t); MR.plein(); await suite();
       z.viser(); this.pZones.utiliser().m3('uBase', v.b3).v('uC', v.pos).v('uZm', S.zm).v('uZt', S.zt).tex('uLoin', 0, a.t).tex('uVol', 1, S.zones, gl.TEXTURE_3D); MR.plein();
       v.loin = a.t; v.pres = b.t; v.zones = z.t; for (const c of [a, b, z]) gl.deleteFramebuffer(c.fb); q.jeter(); gl.deleteTexture(brut); gl.bindFramebuffer(gl.FRAMEBUFFER, null);
     }

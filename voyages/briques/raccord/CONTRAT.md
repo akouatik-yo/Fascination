@@ -47,3 +47,6 @@ Page autonome : `node construire.mjs <sortie.html> [--remarques]` (`--remarques`
 
 ## Ce qu'une expérience doit offrir
 Le même contexte WebGL 2 que la pièce (un seul contexte), une sortie en texture, pas de boucle à elle. Modèle : l'option `calque` de `../feu/feu-moteur.js` (`tracer(dt)`, `sortie`, `lueur`, `vieillir(s)`, `leger(oui)`).
+
+## (e) Le rêve du feu (`salon-feu.js`, `rc-vue.js`)
+Dans le domaine, l'âtre vit aussi en rêve (les autres expériences y dorment). `plan.dessiner(…, { reve: 0..1, teinte: [r, v, b, force] })` reteint la sortie du moteur en flammes froides (le passage monte du foyer aux pointes), le moteur tourne deux fois moins vite, et une couche sans état (langues qui se détachent, neige, gerbes de ce qu'on jette) est dessinée par `salon-feu.js`. La lumière turquoise passe par `lumiere()` (canal V des `-parts`).

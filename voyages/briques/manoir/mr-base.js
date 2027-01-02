@@ -99,21 +99,52 @@
   MR.octets = lire;
   MR.json = async (chemin) => JSON.parse(new TextDecoder().decode(await lire(chemin)));
   MR.image = async (chemin) => { const u = MR.src(chemin), blob = local(u) ? URL.createObjectURL(await charger(u, 'blob', chemin)) : null, i = new Image(); i.decoding = 'async'; i.src = blob || u; try { await i.decode(); } finally { if (blob) URL.revokeObjectURL(blob); } return i; };
-  const respirer = () => new Promise((ok) => setTimeout(ok, 0));
+  /* une image décodée hors du fil principal, prête pour la carte graphique (à défaut : l'image ordinaire) */
+  const SANS = { colorSpaceConversion: 'none', premultiplyAlpha: 'none' };
+  MR.bitmap = async (chemin) => {
+    if (!racine.createImageBitmap) return MR.image(chemin);
+    const u = MR.src(chemin), b = local(u) || u.startsWith('data:') ? await charger(u, 'blob', chemin) : await fetch(u).then((r) => { if (!r.ok) throw new Error('fichier absent : ' + chemin); return r.blob(); });
+    return createImageBitmap(b, SANS);
+  };
+  /* les créneaux : ce qui se prépare en cachette n'avance que d'un petit morceau par image affichée, ni pendant la première seconde
+     d'une arrivée (MR.laisser), ni pendant un geste. Quand le visiteur attend (MR.urgence > 0), on ne patiente plus. */
+  MR.urgence = 0;
+  let pasAvant = 0, doigts = 0, dernierGeste = 0, tourne = false;
+  const file = [];
+  MR.laisser = (ms = 1000) => { pasAvant = Math.max(pasAvant, performance.now() + ms); };
+  if (racine.addEventListener) {
+    racine.addEventListener('pointerdown', () => { doigts++; dernierGeste = performance.now(); }, true);
+    const leve = () => { doigts = Math.max(0, doigts - 1); dernierGeste = performance.now(); };
+    racine.addEventListener('pointerup', leve, true); racine.addEventListener('pointercancel', leve, true);
+    racine.addEventListener('wheel', () => { dernierGeste = performance.now(); }, { capture: true, passive: true });
+  }
+  const servir = () => {
+    const t = performance.now(), geste = (doigts > 0 && t - dernierGeste < 8000) || t - dernierGeste < 250;
+    if (file.length && (MR.urgence > 0 || (t >= pasAvant && !geste))) file.shift()();
+    if (file.length) requestAnimationFrame(servir); else tourne = false;
+  };
+  MR.creneau = () => (MR.urgence > 0 ? new Promise((ok) => setTimeout(ok, 0)) : new Promise((ok) => { file.push(ok); if (!tourne) { tourne = true; requestAnimationFrame(servir); } }));
+  /* le visiteur demande : ce qui attendait son tour passe tout de suite */
+  MR.presser = async (f) => { MR.urgence++; for (const ok of file.splice(0)) ok(); try { return await f(); } finally { MR.urgence--; } };
   /* téléversement par bandes : aucune image sautée pendant qu'on regarde la vue d'avant */
   MR.televerser = async (im, o = {}) => {
-    const gl = MR.gl, l = im.naturalWidth || im.width, h = im.naturalHeight || im.height, t = gl.createTexture(), fmt = o.deux ? gl.RG8 : o.brut ? gl.RGBA8 : gl.SRGB8_ALPHA8, lu = o.deux ? gl.RG : gl.RGBA;
-    const source = o.doux && racine.createImageBitmap ? await createImageBitmap(im, { colorSpaceConversion: 'none', premultiplyAlpha: 'none' }) : im;
-    gl.bindTexture(gl.TEXTURE_2D, t); gl.texStorage2D(gl.TEXTURE_2D, o.mips ? Math.floor(Math.log2(Math.max(l, h))) + 1 : 1, fmt, l, h);
-    const H = o.doux ? 256 : h;
+    const gl = MR.gl, l = im.naturalWidth || im.width, h = im.naturalHeight || im.height, fmt = o.deux ? gl.RG8 : o.brut ? gl.RGBA8 : gl.SRGB8_ALPHA8, lu = o.deux ? gl.RG : gl.RGBA;
+    const decoupe = !!(o.doux && racine.createImageBitmap), H = decoupe ? 96 : h, niveaux = o.mips ? Math.floor(Math.log2(Math.max(l, h))) + 1 : 1;
+    if (o.doux) await MR.creneau();
+    const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t); gl.texStorage2D(gl.TEXTURE_2D, niveaux, fmt, l, h);
     for (let y = 0; y < h; y += H) {
-      const hh = Math.min(H, h - y); gl.bindTexture(gl.TEXTURE_2D, t); gl.pixelStorei(gl.UNPACK_ROW_LENGTH, l); gl.pixelStorei(gl.UNPACK_SKIP_ROWS, y); gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, y, l, hh, lu, gl.UNSIGNED_BYTE, source);
-      gl.pixelStorei(gl.UNPACK_ROW_LENGTH, 0); gl.pixelStorei(gl.UNPACK_SKIP_ROWS, 0); if (o.doux) await respirer();
+      const hh = Math.min(H, h - y);
+      /* la bande est découpée hors du fil principal, puis envoyée à son image */
+      const bande = decoupe ? await createImageBitmap(im, 0, y, l, hh, SANS) : im;
+      if (o.doux) await MR.creneau();
+      gl.bindTexture(gl.TEXTURE_2D, t); gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, y, l, hh, lu, gl.UNSIGNED_BYTE, bande);
+      if (decoupe && bande.close) bande.close();
     }
-    gl.bindTexture(gl.TEXTURE_2D, t); if (o.mips) gl.generateMipmap(gl.TEXTURE_2D);
+    if (o.mips) { if (o.doux) await MR.creneau(); gl.bindTexture(gl.TEXTURE_2D, t); gl.generateMipmap(gl.TEXTURE_2D); }
+    gl.bindTexture(gl.TEXTURE_2D, t);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, o.mips ? gl.LINEAR_MIPMAP_LINEAR : gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, o.tour ? gl.REPEAT : gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
-    if (source.close) source.close(); return t;
+    return t;
   };
   /* décor .glb : positions et triangles de tous les maillages, réunis, nœuds appliqués */
   MR.glb = (tampon) => {

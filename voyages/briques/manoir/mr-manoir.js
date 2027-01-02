@@ -41,7 +41,7 @@ vec3 x=mix(texture(uS,clamp(q,.001,.999)).rgb,texture(uB,vUv).rgb,k);float s=(1.
     const nom = o.vue || 'entree'; [e.scene] = await Promise.all([e.decor.scene(o.scene || 'scenes/hall'), MR.programmesPrets()]); if (E !== e) return; e.sans = !e.scene.lieux.sablier; if (e.sans) { toile.setAttribute('aria-label', o.titre || 'Une pièce du manoir'); hote.querySelector('.mr-tourner').hidden = !o.reve; }   // une pièce sans sablier : rien à poser au milieu
     e.vue = await e.decor.vue(e.scene, e.scene.vues.has(nom) ? nom : [...e.scene.vues.keys()][0]); if (E !== e) return; tailler(); arriver(); poserCercles(); ecouter(); voile.classList.add('parti');
     const ro = new ResizeObserver(tailler); ro.observe(hote); e.fenetres.push(() => ro.disconnect());
-    e.avant = 0; lancer(e); if (!o.seul) precharger(); return MANOIR;
+    e.avant = 0; lancer(e); MR.laisser(1000); if (!o.seul) precharger(); return MANOIR;
   };
   MANOIR.fermer = () => { const e = E; if (!e) return; e.vivant = false; e.fenetres.forEach((f) => f()); E = null; const x = MR.gl && MR.gl.getExtension('WEBGL_lose_context'); if (x) x.loseContext(); e.hote.innerHTML = ''; };
   MANOIR.etat = () => E && ({ vue: E.vue && E.vue.id, reve: E.reve, az: E.regard.az / RAD, el: E.regard.el / RAD, occupe: !!(E.trans || E.sablier.occupe || E.charge), L: E.L, H: E.H, l: E.couche.l, h: E.couche.h, palier: E.niv, toutes: E.scene && [...E.scene.vues.keys()], cercles: E.cercles.map((c) => ({ vers: c.vers, x: c.sx, y: c.sy, dehors: c.dehors })), pretes: E.scene && [...E.scene.vues.values()].filter((v) => v.prete).map((v) => v.id), reveUtilisable: !!E.sceneReve, cadence: E.cadence, calcul: E.calcul, sable: { source: E.sablier.frac, cone: E.sablier.tasR ? E.sablier.tasR.centre() : null } });
@@ -165,15 +165,17 @@ vec3 x=mix(texture(uS,clamp(q,.001,.999)).rgb,texture(uB,vUv).rgb,k);float s=(1.
   const poserCercles = () => { const e = E; e.pts.textContent = ''; /* un cercle peut dire d'où il se voit (de : une vue ou plusieurs) ; sans rien, de partout */ const ici = (c) => !c.de || [].concat(c.de).includes(e.vue.id), sorties = (e.o.sorties || []).filter(ici).map((s) => ({ vers: s.vers, pos: s.pos, etiquette: s.nom, classe: s.classe, sortie: true })); e.cercles = (e.scene.lieux.cercles || []).filter((c) => c.vers !== e.vue.id && e.scene.vues.has(c.vers) && ici(c)).concat(sorties).map((c) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'mr-cercle' + (c.sortie ? ' mr-sortie ' + (c.classe || '') : ''); b.style.transform = 'translate(-300px,-300px)'; const s = document.createElement('span'); s.textContent = c.etiquette || (!e.sans && ETIQUETTES[c.vers]) || lieu(c.vers).nom || c.vers; b.append(s); b.onclick = (x) => { x.stopPropagation(); if (!c.sortie) MANOIR.aller(c.vers); else if (e.o.surSortie) e.o.surSortie(c.vers); }; e.pts.append(b); return { ...c, b, p: 0, sx: 0, sy: 0 }; }); };
   /* au plus quatre vues en mémoire (une fait environ 60 Mo) : celle d'ici, ses voisines, et la même en rêve */
   const precharger = async () => {
-    const e = E; if (!e || e.prech) return; e.prech = true;
+    const e = E; if (!e || e.prech) return; e.prech = true; const ici = e.vue;   // (chaque morceau attend son créneau : MR.creneau)
     try {
       if (e.o.reve && !e.sceneReve && !e.sansReve) { try { e.sceneReve = await e.decor.scene(e.o.reve); } catch (x) { e.sansReve = true; } }
       const autre = e.reve ? e.sceneReelle : e.sceneReve, file = []; if (autre && autre.vues.has(e.vue.id)) file.push([autre, e.vue.id]); for (const c of e.cercles) if (!c.sortie) file.push([e.scene, c.vers]);
       for (const [s, id] of file.slice(0, 3)) { if (E !== e) return; await e.decor.vue(s, id, true).catch(() => { if (s === e.sceneReve) s.vues.delete(id); }); }
       const garder = new Set([e.vue, ...file.slice(0, 3).map(([s, id]) => s.vues.get(id))]); for (const s of [e.scene, autre]) if (s) for (const v of s.vues.values()) if (v.prete && !garder.has(v) && !(e.passage && e.passage.vue === v)) e.decor.oublier(v);
-    } finally { e.prech = false; }
+    } finally { e.prech = false; if (E === e && e.vue !== ici) setTimeout(precharger, 1000); }   // on a bougé entre-temps : les voisines d'ici
   };
-  MANOIR.aller = async (id) => {
+  /* ce qu'on demande se charge au plus vite ; ce qui se préparait passe devant aussi */
+  MANOIR.aller = (id) => MR.presser(() => aller(id)).then((r) => { if (r) MR.laisser(1900); return r; });   // (le fondu, puis une seconde tranquille)
+  const aller = async (id) => {
     const e = E; if (!e || e.trans || e.sablier.occupe || e.charge || id === e.vue.id) return false; e.charge = true; let v; try { v = await e.decor.vue(e.scene, id, true); } catch (x) { return false; } finally { e.charge = false; } if (E !== e || e.sablier.occupe) return false;
     const gl = MR.gl; if (!e.anc) e.anc = MR.cible(e.L, e.H, [gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE], { prof: true }); const C = dessiner(e.vue, e.anc); e.couche.oublier(); const c = e.cercles.find((x) => !x.sortie && x.vers === id), f = c ? C.ecran(c.pos) : [.5, .5, 1]; e.trans = { p: 0, foyer: f[2] > 0 ? [borne(f[0], 0, 1), borne(f[1], 0, 1)] : [.5, .2] };
     e.vue = v; arriver(); poserCercles(); majBouton(); if (!e.o.seul) setTimeout(precharger, 1000); return true;
@@ -181,7 +183,7 @@ vec3 x=mix(texture(uS,clamp(q,.001,.999)).rgb,texture(uB,vUv).rgb,k);float s=(1.
   /* d'une pièce à l'autre sans rouvrir (même contexte, mêmes programmes) : la nouvelle se charge pendant qu'on regarde encore l'ancienne, puis fond en grains.
      charger(scene, vue) → prépare en cachette ; changer(o) → o : les options d'une pièce (comme ouvrir), plus retoucher(lieux) et grains (faux : sans fondu).
      oublier(gardees) : rend la mémoire des pièces qui ne sont ni celle d'ici, ni dans la liste (deux pièces au plus). */
-  MANOIR.charger = async (chemin, vue) => {
+  MANOIR.charger = async (chemin, vue) => {   // (en cachette, ou pressé par MR.presser quand on y va)
     const e = E; if (!e) return null; const S = await e.decor.scene(chemin); if (E !== e) return null;
     const v = await e.decor.vue(S, S.vues.has(vue) ? vue : [...S.vues.keys()][0], true); return [S, v];
   };
@@ -201,7 +203,8 @@ vec3 x=mix(texture(uS,clamp(q,.001,.999)).rgb,texture(uB,vUv).rgb,k);float s=(1.
   const majBouton = () => { const e = E; if (e && e.sans) e.hote.querySelector('.mr-tourner').hidden = !(e.reve || (e.o.reve && e.revesVues && e.revesVues.has(e.vue.id))); };
   /* sans sablier à retourner, une simple bascule : le même rythme de grains, et le sablier du hall reste comme il était */
   const bascule = () => ({ reve: false, balai: 0, flux: 1, part: 0, get occupe() { return this.part > 0 && this.part < 1; }, avancer(dt) { if (this.occupe) this.part = Math.min(1, this.part + dt / 2); }, retourner() { if (this.occupe) return false; this.reve = !this.reve; this.part = 1e-4; return true; } });
-  MANOIR.changer = async (o) => {
+  MANOIR.changer = (o) => MR.presser(() => changer(o)).then((r) => { MR.laisser(1900); return r; });
+  const changer = async (o) => {
     const e = E; if (!e || e.sablier.occupe) return false; for (let i = 0; i < 200 && (e.trans || e.charge); i++) await new Promise((ok) => setTimeout(ok, 30)); if (E !== e) return false;
     const H = e.sablierHall || (e.sablierHall = e.sablier); e.charge = true; let r; try { r = await MANOIR.charger(H.reve && o.reve && /hall$/.test(o.scene) ? o.reve : o.scene, o.vue); } finally { e.charge = false; } if (E !== e || !r) return false;
     const [S, v] = r, gl = MR.gl;
@@ -214,7 +217,8 @@ vec3 x=mix(texture(uS,clamp(q,.001,.999)).rgb,texture(uB,vUv).rgb,k);float s=(1.
     if (e.sans && o.reve) e.decor.scene(o.reve).then((R) => { if (E !== e || e.o !== o) return; e.sceneReve = R; e.revesVues = new Set(R.vues.keys()); majBouton(); }).catch(() => { e.sansReve = true; });
     return true;
   };
-  MANOIR.retourner = async () => {
+  MANOIR.retourner = () => MR.presser(() => retourner()).then((r) => { MR.laisser(3000); return r; });
+  const retourner = async () => {
     const e = E; if (e && e.trans) { e.ensuite = MANOIR.retourner; return true; } if (!e || e.sablier.occupe || e.charge) return false; let s = e.reve ? e.sceneReelle : e.sceneReve; if (!s && !e.reve && e.o.reve && !e.sansReve) { e.charge = true; try { s = e.sceneReve = await e.decor.scene(e.o.reve); } catch (x) { e.sansReve = true; } finally { e.charge = false; } }
     let v = null; if (s && s.vues.has(e.vue.id)) { e.charge = true; try { v = await e.decor.vue(s, e.vue.id, true); } catch (x) { v = null; } finally { e.charge = false; } } if (E !== e || !e.sablier.retourner()) return false;
     e.reve = e.sablier.reve; if (v) { e.passage = { de: e.scene, vue: e.vue, p: 0 }; if (e.reve) e.sceneReelle = e.scene; e.scene = s; e.vue = v; poserCercles(); } const b = e.hote.querySelector('.mr-tourner'); b.setAttribute('aria-pressed', e.reve); b.setAttribute('aria-label', e.reve ? 'Revenir au réel' : 'Retourner le sablier'); majBouton(); return true;

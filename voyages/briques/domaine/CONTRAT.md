@@ -56,3 +56,8 @@ Une pièce : moins de 20 000 triangles, un seul maillage par matière. Tablette 
 
 ## 7. Remplacer une pièce
 `DM.finies = { hall: { scene: 'hall', vues: {…} } }` : si la scène finie est présente, le noyau la montre à la place des volumes ; sinon, les volumes. Rien d'autre à changer.
+
+## 8. « Portes » (`dm-portes.js`, 02/01/2027)
+Bouton à côté de « Plan » et « Menu », partout (pièces finies et volumes) ; manette : Y. Il ouvre en bas la rangée des portes du lieu : l'image de chaque porte, découpée dans le panorama de la vue qui la montre (en maquette : un dessin), et où elle mène. Porte déjà prise : poignée qui luit et, dans un rond, l'autre côté. On en touche une : le regard se tourne vers elle (en passant par la vue qui la montre s'il le faut), une demi-seconde devant, puis on la franchit ; un second toucher abrège.
+- Les portes viennent des sorties de la pièce (`passages`, `sorties`) : rien à déclarer de plus. Un passage `secret` n'y figure qu'une fois pris, en dernier, sans nom.
+- Repère au bord : quand la porte la plus proche est hors champ et qu'aucun cercle de la vue ne l'annonce ; un seul, six secondes.

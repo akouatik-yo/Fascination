@@ -52,6 +52,7 @@ ${code(lire('../../manoir/plans.js'))}
 ${code('window.DM_SCENES = [];\nwindow.DM.vignettes = ' + JSON.stringify(vignettes) + ';')}
 ${code(lire('dm-noyau.js'))}
 ${code(lire('dm-plan.js'))}
+${code(lire('dm-portes.js'))}
 ${code(lire('dm-architecte.js'))}
 ${code(lire('dm-accueil.js'))}
 ${code(lire('../remarques/remarques.js'))}

@@ -78,8 +78,10 @@
   DM.el = el;
   const bouton = (cls, parent, texte, faire) => { const b = el('button', cls, parent, texte); b.type = 'button'; if (faire) b.addEventListener('click', (ev) => { ev.stopPropagation(); faire(ev); }); return b; };
   DM.bouton = bouton;
+  DM.interne = () => E;
   /* lire un fichier voisin : file:// (application Android) ne connaît pas fetch */
   const lireBlob = (url) => new Promise((ok, non) => { const x = new XMLHttpRequest(); x.open('GET', url); x.responseType = 'blob'; x.onload = () => ((x.status === 200 || x.status === 0) && x.response && x.response.size ? ok(x.response) : non(new Error('absent'))); x.onerror = () => non(new Error('absent')); x.send(); });
+  DM.lireBlob = lireBlob;
 
   DM.outils = DM.outils || [];          // boutons en haut à droite : { id, nom, faire }
   DM.actionsModule = DM.actionsModule || []; // boutons de la fiche d'un module : { id, nom, faire(moduleId) }
@@ -288,7 +290,7 @@
     }
     for (const p of d.passages) {
       if (p.de && ![].concat(p.de).includes(v.id)) continue;
-      marque('dm-passage' + (p.secret ? ' dm-secret' : ''), p.nom, pos3(p.pos), () => DM.aller(p.vers), { vers: p.vers, passage: true, secret: !!p.secret });
+      marque('dm-passage' + (p.secret ? ' dm-secret' : ''), p.nom, pos3(p.pos), () => { if (DM.portes) DM.portes.passer(E.lieu, p.vers); DM.aller(p.vers); }, { vers: p.vers, passage: true, secret: !!p.secret });
     }
     /* un module du lieu hors champ se signale au bord, lui aussi */
     for (const c of E.cartes) marque('dm-module', DM.titre(c.m), c.centre, () => choisir(c.id), { vers: 'module:' + c.id, module: true, passage: true });
@@ -309,7 +311,7 @@
   const croise = (a, b) => a[0] < b[0] + b[2] && a[0] + a[2] > b[0] && a[1] < b[1] + b[3] && a[1] + a[3] > b[1];
   function boutonsPoses() {
     const h = E.hote.getBoundingClientRect(), l = [];
-    for (const e of [E.haut, E.choix, E.fiche, ...E.hote.querySelectorAll('.mr-tourner')]) { if (!e || e.hidden) continue; const r = e.getBoundingClientRect(); if (r.width) l.push([r.left - h.left - 4, r.top - h.top - 4, r.width + 8, r.height + 8]); }
+    for (const e of [E.haut, E.choix, E.fiche, ...E.hote.querySelectorAll('.mr-tourner,.dm-portes,.dm-repere-porte')]) { if (!e || e.hidden) continue; const r = e.getBoundingClientRect(); if (r.width) l.push([r.left - h.left - 4, r.top - h.top - 4, r.width + 8, r.height + 8]); }
     const rm = document.querySelector('.rm-racine:not([hidden]) .rm-bouton');   // le bouton orange (briques/remarques), en haut à gauche
     if (rm) { const r = rm.getBoundingClientRect(); l.push([r.left - h.left - 10, r.top - h.top - 10, r.width + 20, r.height + 20]); }
     return l;
@@ -506,7 +508,7 @@
     await assurerManoir(S, vid); if (e !== E) return false;
     const x = await DM.pieces.options(id, h, versScene(S, vid)); if (e !== E) return false;
     const o = Object.assign(x.opts, { scene: chemin(S), vue: versScene(S, vid), grains, marges: x.opts.marges || { bas: 104 },
-      surSortie: (vers) => (vers.startsWith('module:') ? choisir(vers.slice(7)) : DM.aller(vers)), titre: x.opts.titre || DM.nomLieu(id) });
+      surSortie: (vers) => { if (vers.startsWith('module:')) return choisir(vers.slice(7)); if (DM.portes) DM.portes.passer(E.lieu, vers); return DM.aller(vers); }, titre: x.opts.titre || DM.nomLieu(id) });
     o.reve = reveDe(S);
     o.retoucher = (L) => {
       if (o.retoucherXp) o.retoucherXp(L);
@@ -566,7 +568,7 @@
     const e = E; if (!e || e.occupe) return false;
     let [id, vid] = String(adresse).split('/');
     if (!DM.visitable(id)) { DM.annoncer('« ' + DM.nomLieu(id) + ' » n’est pas encore bâti.'); return false; }
-    e.occupe = true;
+    e.occupe = true; if (window.MR) window.MR.urgence = (window.MR.urgence || 0) + 1;   // (le visiteur attend : plus de créneaux)
     try {
       if (DM.pieces && DM.pieces.dedans()) { DM.pieces.reculer(); for (let i = 0; i < 100 && DM.pieces.dedans(); i++) await attendre(50); }
       lacher(); e.approche = null;
@@ -615,7 +617,7 @@
       memoriser(); await voile(false);
       dire('arrivee', { lieu: id, vue: e.vue.id, mode: e.mode });
       return true;
-    } catch (x) { console.error(x); e.voile.classList.remove('dm-vu'); return false; } finally { e.occupe = false; }
+    } catch (x) { console.error(x); e.voile.classList.remove('dm-vu'); return false; } finally { e.occupe = false; if (window.MR) { window.MR.urgence--; if (window.MR.laisser) window.MR.laisser(1200); } }
   };
 
   /* redessiner le lieu après un changement (module déplacé) */
@@ -687,7 +689,7 @@
     fermerScene(); libererMoteur(); E.fin.forEach((f) => f()); E.hote.textContent = ''; E.hote.classList.remove('dm-hote', 'dm-pause'); E = null;
   };
   /* le retour : la fiche d'abord */
-  DM.retour = () => (DM.pieces && DM.pieces.reculer()) || lacher() || !!(DM.fermerPanneau && DM.fermerPanneau());
+  DM.retour = () => (DM.portes && DM.portes.fermer()) || (DM.pieces && DM.pieces.reculer()) || lacher() || !!(DM.fermerPanneau && DM.fermerPanneau());
   DM.hote = () => E && E.hote;
   DM.ou = () => (E && E.lieu ? { lieu: E.lieu, vue: E.mode === 'scene' && window.MANOIR.etat() ? window.MANOIR.etat().vue : E.vue.id } : null);
   DM.choisirModule = choisir;

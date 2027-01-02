@@ -132,3 +132,23 @@
 .rm-present .dm-accueil { padding-left: max(4vw, calc(82px + env(safe-area-inset-left))); }
 @media (orientation: portrait) { .rm-present .dm-accueil { padding-left: 12px; padding-top: calc(82px + env(safe-area-inset-top)); } }
 @media (max-width: 760px) { .rm-present .dm-titre { top: calc(76px + env(safe-area-inset-top)); } }
+
+/* « Portes » (dm-portes.js) : une rangée basse de petites portes, et le repère au bord */
+.dm-portes { position: absolute; left: 50%; bottom: calc(60px + env(safe-area-inset-bottom)); transform: translateX(-50%); z-index: 7; display: flex; gap: 6px; width: max-content; max-width: calc(100% - 16px); box-sizing: border-box; overflow-x: auto; touch-action: pan-x; padding: 6px; border-radius: 18px; background: rgba(40, 33, 44, .86); color: #fdf4e2; }
+.dm-porte { flex: none; width: 92px; padding: 0; border: 0; border-radius: 12px; background: none; color: inherit; display: flex; flex-direction: column; align-items: center; gap: 3px; outline: none; }
+.dm-porte-image { position: relative; width: 84px; height: 96px; margin-top: 2px; border-radius: 42px 42px 8px 8px; overflow: hidden; background: #2a2230; border: 2px solid rgba(255, 240, 210, .4); box-sizing: border-box; }
+.dm-porte-image canvas { display: block; width: 100%; height: 100%; object-fit: cover; }
+.dm-porte-image .dm-autre { position: absolute; left: 4px; bottom: 4px; width: 30px; height: 30px; border-radius: 50%; border: 1px solid rgba(255, 240, 210, .8); }
+.dm-passee .dm-porte-image { border-color: #f0cf8a; }
+.dm-poignee { position: absolute; right: 9px; top: 58%; width: 8px; height: 8px; border-radius: 50%; background: #ffe6a8; box-shadow: 0 0 8px 4px rgba(255, 196, 90, .85); }
+.dm-porte-nom { font: 600 11px/1.2 system-ui, sans-serif; text-align: center; max-height: 2.5em; overflow: hidden; }
+.dm-porte:focus-visible .dm-porte-image, .dm-porte:hover .dm-porte-image { border-color: #fff; }
+.dm-porte-rien { padding: 10px 14px; font-size: 13px; }
+.dm-portes-la .dm-xp, .dm-portes-la .dm-xp *, .dm-portes-la .dm-fiche { visibility: hidden !important; }
+.dm-repere-porte { position: absolute; top: 42%; z-index: 5; display: flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 12px; border-radius: 99px; border: 1px solid rgba(255, 240, 210, .4); background: rgba(30, 88, 108, .82); color: #fff; font: 600 13px/1.2 system-ui, sans-serif; animation: dm-repere 6s ease both; }
+.dm-hote button.dm-repere-porte { font: 600 13px/1.2 system-ui, sans-serif; }
+.dm-repere-porte i { font: 700 20px/1 system-ui, sans-serif; font-style: normal; }
+.dm-a-gauche { left: calc(8px + env(safe-area-inset-left)); }
+.dm-a-droite { right: calc(8px + env(safe-area-inset-right)); flex-direction: row-reverse; }
+@keyframes dm-repere { 0% { opacity: 0; } 8%, 80% { opacity: 1; } 100% { opacity: 0; } }
+.dm-accueillant .dm-portes, .dm-accueillant .dm-repere-porte, .dm-scene.mi-entre ~ .dm-portes, .dm-scene.mi-entre ~ .dm-repere-porte { display: none; }

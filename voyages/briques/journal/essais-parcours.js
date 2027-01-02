@@ -99,8 +99,8 @@
     P.unshift({ n: 101, groupe: 'manoir', titre: 'Le manoir : mesures', qui: 'robot (laisse tourner)', minutes: 10, modules: bloc2(passages.concat(reves, marche, volumes, vues)) });
     const toi = (k, adresse, texte) => Object.assign(dire('manoir-' + k, texte, 'manoir-toi:' + k, null, 40), { ou: adresse });
     P.splice(1, 0, { n: 102, groupe: 'manoir', titre: 'Le manoir : à toi', qui: 'toi', minutes: 10, modules: bloc2([
-      toi('reperes', 'hall/entree', 'Sans ouvrir le plan : va du hall au salon, puis à la bibliothèque. Tu trouves ton chemin ?'),
-      toi('reperes2', 'hall/entree', 'Toujours sans le plan : rejoins la verrière, puis la cathédrale. Tu trouves ?')]
+      toi('reperes', 'hall/entree', 'Sans ouvrir le plan (le bouton « Portes » est permis) : va du hall au salon, puis à la bibliothèque. Tu trouves ton chemin ?'),
+      toi('reperes2', 'hall/entree', 'Toujours sans le plan (le bouton « Portes » est permis) : rejoins la verrière, puis la cathédrale. Tu trouves ?')]
       .concat(reves.map((r) => Object.assign(toi('reve-' + r.adresse, r.adresse, 'Regarde cette vue, puis retourne-la en rêve. Le rêve est-il beau ?'), { choix: ['Bon', 'Moyen', 'Gênant', 'Je ne sais pas'] })), [
         Object.assign(toi('sons', 'salon/foyer', 'Écoute le salon, puis la cathédrale. Les sons sont-ils justes ?'), { choix: ['Bon', 'Rien du tout', 'Gênant'] }),
         toi('etiquettes', 'bibliotheque/entree', 'Les étiquettes se lisent-elles sans forcer ?'),
@@ -108,7 +108,7 @@
         toi('feu', 'salon/foyer', 'Joue avec le feu. Est-il agréable et vivant ?'),
         toi('microscope', 'verriere/usage-microscope', 'Sers-toi du microscope. Vois-tu bien ce qu’il montre ?'),
         toi('arbre', 'jetee', 'Sur l’île, va à l’Arbre-Monde (le plan peut t’aider). Regarde ses trois logis. Les trouves-tu ?'),
-        toi('coupe', null, 'Dans un logis, garde le doigt appuyé longtemps. La coupe s’ouvre-t-elle bien ?'),
+        toi('coupe', null, 'Dans un logis de l’Arbre-Monde, pose le doigt sur son bord ou loin des habitants, et garde-le posé : l’écorce frémit, l’œil recule et l’arbre s’ouvre. Lève le doigt pour revenir. Est-ce que cela marche bien ?'),
       ])) });
   }
 

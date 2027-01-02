@@ -62,7 +62,7 @@
   P.preparer = (id) => {
     const xp = P[id] && P[id].xp; if (!xp) return Promise.resolve();
     if (!pretes.has(id)) pretes.set(id, (async () => {
-      for (const b of document.querySelectorAll('script[type="dm/differe"][data-piece~="' + id + '"]')) { if (/pc-sujets\.js$/.test(b.src)) await socleMicroscope(); await script(b.src); }
+      for (const b of document.querySelectorAll('script[type="dm/differe"][data-piece~="' + id + '"]')) { if (window.MR && window.MR.creneau) await window.MR.creneau(); if (/pc-sujets\.js$/.test(b.src)) await socleMicroscope(); await script(b.src); }   // (un script par image)
       if (xp === 'feu' && !donnees.atre) { donnees.atre = await blob(RAC + 'salon-atre.png'); const MR = window.MR, src = MR.src; MR.src = (c) => (c === 'raccord/salon-atre.png' ? donnees.atre : src(c)); }
       if (xp === 'rosace') donnees.rosace = donnees.rosace || { verre: await blob(RAC + 'rosace-verre.webp'), masque: await blob(RAC + 'rosace-masque.png') };
       if (xp === 'microscope') donnees.mesures = donnees.mesures || JSON.parse(await (await lire(RAC + 'microscope-vue.json')).text());
@@ -78,11 +78,13 @@
     const suivre = (objet, nom) => { const o = objet && objet[nom]; if (!o || o.dm) return; objet[nom] = function (...a) { const s = o.apply(this, a); if (s && s.allumer) { const vrai = s.allumer.bind(s), n = { piece: ici, vrai, voulu: false }; s.allumer = (oui) => { n.voulu = !!oui; vrai(oui && ici === n.piece); }; sons.push(n); } return s; }; objet[nom].dm = true; };
     suivre(window.RACCORD, 'son'); suivre(window.FEU_SON, 'creer');
   }
+  /* l'âtre du salon vit aussi en rêve (flammes froides) */
+  const veille = (id) => P[id] && P[id].xp === 'feu';
   const enReve = () => { const m = window.MANOIR && window.MANOIR.interne(); return !!(m && m.reve); };
   /* la page de l'expérience : ses boutons dans un calque à elle, ses écouteurs actifs seulement quand on est chez elle */
   function mandataire(reel, id, liens) {
     const boite = DM.el('div', 'dm-xp', reel); boite.dataset.piece = id;
-    const guet = (cible, n, f, o) => { const g = function (ev) { if (ici === id && !enReve()) return f.call(this, ev); }; cible.addEventListener(n, g, o); liens.push(() => cible.removeEventListener(n, g, o)); };
+    const guet = (cible, n, f, o) => { const g = function (ev) { if (ici === id && (!enReve() || veille(id))) return f.call(this, ev); }; cible.addEventListener(n, g, o); liens.push(() => cible.removeEventListener(n, g, o)); };
     return {
       boite, guet,
       hote: {
@@ -115,8 +117,8 @@
       /* la rosace teint les vues de toutes les pièces en mémoire : on ne lui montre que la sienne */
       const avant = opts.avant; opts.avant = (dt) => { const D = M.interne().decor, toutes = D.scenes; D.scenes = new Map([...toutes].filter(([c]) => /cathedrale\/?$/.test(c))); try { avant(dt); } finally { D.scenes = toutes; } };
     }
-    /* en rêve, l'expérience dort (ses boutons et son son avec elle) : la pièce garde sa lumière peinte */
-    { const avant = opts.avant, dessiner = opts.dessiner, lumiere = opts.lumiere; let dort = false;
+    /* en rêve, l'expérience dort, sauf celle qui a son visage de rêve (ses boutons et son son avec elle) : la pièce garde sa lumière peinte */
+    if (!veille(id)) { const avant = opts.avant, dessiner = opts.dessiner, lumiere = opts.lumiere; let dort = false;
       opts.avant = (dt) => { if (enReve() !== dort) { dort = !dort; m.boite.hidden = dort; for (const s of sons) s.vrai(!dort && s.voulu && s.piece === id); } if (!dort && avant) avant(dt); };
       if (dessiner) opts.dessiner = (C, v) => { if (!enReve()) dessiner(C, v); };
       if (lumiere) opts.lumiere = () => (enReve() ? null : lumiere()); }

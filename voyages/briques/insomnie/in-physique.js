@@ -19,7 +19,7 @@
   /* les deux couloirs de retour et les frondes */
   for (const k of [-1, 1]) {
     const X = (dx) => CX + k * dx;
-    ligne([[X(0.205), -0.285], [X(0.205), -0.392], [X(0.109), -0.4475]], { e: 0.25 });
+    ligne([[X(0.214), -0.285], [X(0.214), -0.392], [X(0.109), -0.4475]], { e: 0.25 });
     const a = [X(0.162), -0.292], b = [X(0.162), -0.368], c = [X(0.104), -0.399];
     ligne([a, b, c], { e: 0.3 });
     mur(c[0], c[1], a[0], a[1], { e: 0.35, fronde: k < 0 ? 'g' : 'd', id: 'fronde' });
@@ -61,9 +61,9 @@
   /* les billes : acier, puis celles du billard */
   IN.BILLES = {
     acier: { nom: 'acier', seuil: 0, e: 1, frein: 0.1, g: 1, pop: 1 },
-    verre: { nom: 'verre', seuil: 20000, e: 1.25, frein: 0.06, g: 0.9, pop: 1 },
-    savon: { nom: 'savonnette', seuil: 50000, e: 0.75, frein: 0.02, g: 1, pop: 1.1 },
-    feu: { nom: 'explosive', seuil: 100000, e: 1, frein: 0.1, g: 1, pop: 1.45 }
+    verre: { nom: 'verre', seuil: 100000, e: 1.25, frein: 0.06, g: 0.9, pop: 1 },
+    savon: { nom: 'savonnette', seuil: 300000, e: 0.75, frein: 0.02, g: 1, pop: 1.1 },
+    feu: { nom: 'explosive', seuil: 600000, e: 1, frein: 0.1, g: 1, pop: 1.45 }
   };
   IN.ORDRE_BILLES = ['acier', 'verre', 'savon', 'feu'];
   /* les chambres à réveiller */
@@ -78,7 +78,7 @@
     const dire = (t, x) => { if (P.ev.length < 200) P.ev.push(Object.assign({ t }, x || {})); };
     const gagne = (n, x, y) => { n *= P.niveau * (P.multi ? 2 : 1); P.score += n; dire('points', { n, x, y }); };
     const bille = (o2) => Object.assign({ x: (T.couloir + 0.31) / 2, y: T.depart, vx: 0, vy: 0, mode: 'libre', genre: P.choix, t: 0, calme: 0, depuis: 0, chemin: null, trou: null, ignore: 0, roule: 0 }, o2 || {});
-    const servir = () => { const b = bille({ mode: 'lanceur' }); P.billes.push(b); dire('servie'); return b; };
+    const servir = () => { P.gratis = 0; P.depuisLance = null; const b = bille({ mode: 'lanceur' }); P.billes.push(b); dire('servie'); return b; };
     P.commencer = () => { Object.assign(P, { score: 0, reste: 3, etat: 'jeu', niveau: 1, heures: 0, multi: 0, inverse: 0, coups: 0, sablier: 0 }); P.billes.length = 0; for (const c of IN.CHAMBRES) P.chambres[c.id] = { n: 0, eveil: false }; P.livres.fill(0); P.couleurs.fill(0); choisir(); servir(); };
     const avance = (id, n) => {
       const c = P.chambres[id], def = IN.CHAMBRES.find((d) => d.id === id); if (c.eveil || P.multi) return;
@@ -101,7 +101,7 @@
     P.tirer = (k) => { P.cordon = Math.max(0, Math.min(1, k)); };
     P.lancer = (k) => {
       const b = P.billes.find((q) => q.mode === 'lanceur'); if (!b) return false;
-      k = k === undefined ? P.cordon : k; P.cordon = 0; b.mode = 'libre'; b.y = Math.max(b.y, T.depart); b.vy = 1.75 + 0.85 * Math.max(0, Math.min(1, k)); b.vx = 0; if (!P.sauve && !P.multi) P.sauve = 11; dire('lance', { k }); return true;
+      k = k === undefined ? P.cordon : k; P.cordon = 0; b.mode = 'libre'; b.y = Math.max(b.y, T.depart); b.vy = 1.75 + 0.85 * Math.max(0, Math.min(1, k)); b.vx = 0; if (P.depuisLance === null) P.depuisLance = P.t; if (!P.sauve && !P.multi) P.sauve = 11; dire('lance', { k }); return true;
     };
     P.secousse = (dx, dy) => {
       if (P.etat !== 'jeu' || P.grogne) return; P.secousses = P.secousses.filter((t) => P.t - t < 4); P.secousses.push(P.t);
@@ -134,7 +134,9 @@
     };
     const perdre = (i) => {
       const b = P.billes[i]; P.billes.splice(i, 1);
-      if (P.sauve > 0) { dire('sauve'); P.billes.push(bille({ mode: 'lanceur', genre: b.genre, auto: 0.9 })); return; }
+      /* une bille rendue gratuitement si elle file trop tôt (une fois par bille) */
+      const rendue = !P.sauve && !P.multi && !P.gratis && P.depuisLance !== null && P.t - P.depuisLance < 24; if (rendue) P.gratis = 1;
+      if (P.sauve > 0 || rendue) { dire('sauve'); P.billes.push(bille({ mode: 'lanceur', genre: b.genre, auto: 0.9 })); return; }
       dire('dodo', { x: b.x });
       if (P.billes.length) { if (P.billes.length === 1 && P.multi) recoucher(); return; }
       if (P.multi) recoucher();

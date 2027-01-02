@@ -22,6 +22,21 @@
     for (const ray of [120, 52, 20]) { x.beginPath(); x.arc(0, 0, ray, 0, 7); x.lineWidth = ray > 100 ? 12 : 5; x.stroke(); }
     return c;
   };
+  /* l'édredon : un patchwork de velours, piqué d'or */
+  D.edredon = () => {
+    const c = toile(1024, 128), x = c.getContext('2d'), C = ['#5a2a6a', '#7b3060', '#2f3f7a', '#8a4a3a', '#33605c']; g = 23;
+    for (let i = 0; i < 16; i++) for (let j = 0; j < 2; j++) { const a = i * 64, b = j * 64; x.fillStyle = C[(i * 2 + j * 3) % 5]; x.fillRect(a, b, 64, 64); x.strokeStyle = 'rgba(255,215,140,.75)'; x.lineWidth = 3; x.setLineDash([7, 6]); x.strokeRect(a + 6, b + 6, 52, 52); x.setLineDash([]);
+      x.fillStyle = '#f2c96a'; x.beginPath(); if ((i + j) % 2) { for (let k = 0; k < 10; k++) { const t = k * Math.PI / 5 - Math.PI / 2, q = k % 2 ? 6 : 14; x.lineTo(a + 32 + Math.cos(t) * q, b + 32 + Math.sin(t) * q); } } else x.arc(a + 32, b + 32, 7, 0, 7); x.fill(); }
+    return c;
+  };
+  /* la couverture qui borde : moutarde à petites étoiles, le revers de drap en haut */
+  D.couverture = () => {
+    const c = toile(256, 192), x = c.getContext('2d'); x.fillStyle = '#d9902f'; x.fillRect(0, 0, 256, 192);
+    x.strokeStyle = 'rgba(120,60,10,.35)'; x.lineWidth = 2; for (let i = -6; i < 10; i++) { x.beginPath(); x.moveTo(i * 40, 0); x.lineTo(i * 40 + 192, 192); x.moveTo(i * 40 + 192, 0); x.lineTo(i * 40, 192); x.stroke(); }
+    x.fillStyle = '#fff0c8'; for (let i = 0; i < 5; i++) for (let j = 0; j < 4; j++) { const a = 30 + i * 52 + (j % 2) * 26, b = 62 + j * 36; x.beginPath(); for (let k = 0; k < 10; k++) { const t = k * Math.PI / 5 - Math.PI / 2, q = k % 2 ? 3 : 8; x.lineTo(a + Math.cos(t) * q, b + Math.sin(t) * q); } x.fill(); }
+    x.fillStyle = '#fbf2dc'; x.fillRect(0, 0, 256, 34); x.strokeStyle = '#b05a7a'; x.lineWidth = 3; x.setLineDash([8, 6]); x.beginPath(); x.moveTo(0, 25); x.lineTo(256, 25); x.stroke();
+    return c;
+  };
   IN.COULEURS = ['#e8485c', '#f2b134', '#3fbf8f', '#4e8df0'];
   /* le plateau : 1650 points par mètre */
   D.plateau = () => {
@@ -116,6 +131,9 @@
     x.fillStyle = 'rgba(0,0,0,.42)'; x.filter = 'blur(9px)';
     for (const q of T.ronds) { x.beginPath(); x.arc(X(q.x) + 12, Y(q.y) + 16, q.r * K * 1.08, 0, 7); x.fill(); }
     x.strokeStyle = 'rgba(0,0,0,.45)'; x.lineCap = 'round'; for (const m of T.murs) { x.lineWidth = m.r * K * 2.4; x.beginPath(); x.moveTo(X(m.ax) + 9, Y(m.ay) + 12); x.lineTo(X(m.bx) + 9, Y(m.by) + 12); x.stroke(); }
+    /* l'ombre des rails et du tunnel, posée sur le plateau */
+    x.strokeStyle = 'rgba(0,0,0,.34)'; x.lineJoin = 'round';
+    for (const [c, l] of [[T.escalier, 14], [T.tunnel, 34]]) { x.lineWidth = l; x.beginPath(); c.pts.forEach((p, i) => { const u = X(p[0]) + 8 + p[2] * K * .25, v = Y(p[1]) + 8 + p[2] * K * .4; if (i) x.lineTo(u, v); else x.moveTo(u, v); }); x.stroke(); }
     x.filter = 'none';
     for (const t of T.trous) { const d = x.createRadialGradient(X(t.x), Y(t.y), 2, X(t.x), Y(t.y), t.r * K * 1.5); d.addColorStop(0, '#000'); d.addColorStop(.62, '#0a0416'); d.addColorStop(.72, '#d6a95a'); d.addColorStop(1, 'rgba(90,60,20,0)'); x.fillStyle = d; x.beginPath(); x.arc(X(t.x), Y(t.y), t.r * K * 1.5, 0, 7); x.fill(); }
     return c;

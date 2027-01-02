@@ -32,9 +32,46 @@
   const poser = (q, i, x, s, h, sx, sy, sz, ry) => { Q4.setFromEuler(E3.set(0, ry || 0, 0)); M4.compose(V3.set(x, h, -s), Q4, new (T3().Vector3)(sx, sy === undefined ? sx : sy, sz === undefined ? sx : sz)); q.setMatrixAt(i, M4); q.instanceMatrix.needsUpdate = true; };
   const teinter = (q, i, c, k) => { q.setColorAt(i, COL.set(c).multiplyScalar(k === undefined ? 1 : k)); if (q.instanceColor) q.instanceColor.needsUpdate = true; };
 
+  /* ——— la fonte : les pièces fixes d'un groupe, réunies par famille de matière (la couleur passe dans les sommets) ——— */
+  const familles = new Map();
+  function fondre(groupe, garder) {
+    const T = T3(), tas = new Map(); groupe.updateMatrixWorld(true);
+    const inv = groupe.matrixWorld.clone().invert(), M = new T.Matrix4();
+    const marche = (o) => {
+      for (const q of o.children.slice()) {
+        if (garder.has(q)) continue;
+        if (q.isMesh && !q.isInstancedMesh && q.material.isMeshStandardMaterial) {
+          const m = q.material, cle = [m.metalness > 0.5 ? 1 : 0, Math.round(m.roughness * 4), m.emissive.getHex(), m.emissiveIntensity, m.transparent ? m.opacity : 1, m.side, m.map ? m.map.uuid : '', m.envMapIntensity, q.renderOrder].join();
+          if (!tas.has(cle)) tas.set(cle, { m, ordre: q.renderOrder, l: [] });
+          tas.get(cle).l.push(q); o.remove(q);
+        }
+        marche(q);
+      }
+    };
+    marche(groupe);
+    for (const [cle, t] of tas) {
+      const P = [], Nn = [], U = [], C = [];
+      for (const q of t.l) {
+        let parent = q.parent; q.updateMatrix(); M.copy(q.matrix);
+        for (let a = q.userData.pere; a && a !== groupe; a = a.userData.pere) { a.updateMatrix(); M.premultiply(a.matrix); }
+        const g = q.geometry.index ? q.geometry.toNonIndexed() : q.geometry.clone(); g.applyMatrix4(M);
+        const p = g.attributes.position.array, n = g.attributes.normal.array, u = g.attributes.uv && g.attributes.uv.array, c = q.material.color, miroir = M.determinant() < 0, nb = p.length / 3;
+        for (let i = 0; i < nb; i++) { const k = miroir ? i - (i % 3) + [0, 2, 1][i % 3] : i; P.push(p[k * 3], p[k * 3 + 1], p[k * 3 + 2]); Nn.push(n[k * 3], n[k * 3 + 1], n[k * 3 + 2]); U.push(u ? u[k * 2] : 0, u ? u[k * 2 + 1] : 0); C.push(c.r, c.g, c.b); }
+        g.dispose();
+      }
+      const g = new T.BufferGeometry(); for (const [nom, d, n] of [['position', P, 3], ['normal', Nn, 3], ['uv', U, 2], ['color', C, 3]]) g.setAttribute(nom, new T.Float32BufferAttribute(d, n));
+      let m = familles.get(cle); if (!m) { m = t.m.clone(); m.color.set(0xffffff); m.vertexColors = true; familles.set(cle, m); }
+      const q = new T.Mesh(g, m); q.renderOrder = t.ordre; groupe.add(q);
+    }
+  }
+  /* avant de détacher, chacun se souvient de son père */
+  const filiation = (o) => o.children.forEach((q) => { q.userData.pere = o; filiation(q); });
+
   /* ——— la construction ——— */
   function preparer(J) {
     const T = T3(); M4 = new T.Matrix4(); V3 = new T.Vector3(); Q4 = new T.Quaternion(); E3 = new T.Euler(); COL = new T.Color();
+    const fond = J.options.decor && J.options.decor.fond;   // composition avec fond à part : la vraie pièce, très floue
+    if (fond && J.options.composition !== 'piece') { N.fond = J.hote; J.hote.style.backgroundImage = 'url(' + fond + ')'; J.hote.style.backgroundSize = 'auto 118%'; J.hote.style.backgroundPosition = '50% 60%'; } else N.fond = null;
     const G = N.table = new T.Group(); G.rotation.x = PENTE; J.objet.add(G);
     const t = IN.TABLE, CX = t.CX, R = t.R;
     const laiton = mat(0xd8a850, 0.28, 0.95), bois = mat(0xffffff, 0.42, 0.05, { map: texture(IN.decor.bois(), [2, 1]) }), velours = mat(0x6a1830, 0.95), nuit = mat(0x1a2050, 0.9);
@@ -83,8 +120,16 @@
     /* le grand lit, en relief sous la perte : la bille s'y enfonce */
     const drap = mat(0x7b3060, 0.95, 0, { emissive: 0x1a0812 }), coton = mat(0xf4ead6, 0.9, 0, { emissive: 0x2a2430 });
     const cx = (-0.31 + t.couloir) / 2;
-    mesh(new T.CapsuleGeometry(0.02, t.couloir + 0.27, 6, 14), drap, cx, -0.592, -0.004).rotation.z = Math.PI / 2;
-    for (const k of [-1, 1]) { const o = mesh(new T.SphereGeometry(0.03, 20, 14), coton, cx + k * 0.075, -0.573, -0.012); o.scale.set(1.9, 0.62, 0.8); }
+    mesh(new T.CapsuleGeometry(0.02, t.couloir + 0.27, 6, 14), drap, cx, -0.6, -0.012).rotation.z = Math.PI / 2;
+    N.oreillers = [-1, 1].map((k) => { const o = mesh(new T.SphereGeometry(0.03, 24, 16), mat(0xfaf0dc, 0.88, 0, { emissive: 0x332c3a }), cx + k * 0.07, -0.568, 0.008); o.scale.set(2.05, 0.6, 0.66); return o; });
+    /* l'édredon qui se creuse, la couverture qui borde, la bougie qui veille */
+    const maille = (nx, ns, couleur, emis) => { const g = new T.PlaneGeometry(1, 1, nx, ns); const q = new T.Mesh(g, mat(couleur, 0.92, 0, { emissive: emis, side: T.DoubleSide })); q.frustumCulled = false; G.add(q); return q; };
+    N.edredon = maille(36, 8, 0xffffff, 0x000000); { const pw = texture(IN.decor.edredon()); Object.assign(N.edredon.material, { map: pw, emissiveMap: pw }); N.edredon.material.emissive.set(0x30283a); } N.couverture = maille(16, 10, 0xffffff, 0x000000); { const cv = texture(IN.decor.couverture()); Object.assign(N.couverture.material, { map: cv, emissiveMap: cv }); N.couverture.material.emissive.set(0x2c2430); } N.couverture.visible = false;
+    mesh(new T.CylinderGeometry(0.008, 0.009, 0.04, 12), mat(0xfff0d0, 0.6, 0, { emissive: 0x221808 }), -0.286, -0.585, 0.028);
+    mesh(new T.CylinderGeometry(0.016, 0.018, 0.007, 16), laiton, -0.286, -0.585, 0.007);
+    N.flamme = mesh(new T.SphereGeometry(0.0065, 10, 8), new T.MeshBasicMaterial({ color: 0xffd070, toneMapped: false }), -0.286, -0.585, 0.057);
+    N.aureole = mesh(new T.PlaneGeometry(0.11, 0.11).rotateX(-Math.PI / 2), new T.MeshBasicMaterial({ map: texture(IN.decor.halo()), color: 0xffa040, transparent: true, opacity: 0.7, depthWrite: false, blending: T.AdditiveBlending, toneMapped: false }), -0.286, -0.585, 0.05);
+    draper(0, 0, 0);
     /* les bougeoirs des coins et les clous de laiton du meuble */
     const clous = nuee(48, new T.SphereGeometry(0.0045, 8, 6), laiton); for (let i = 0; i < 48; i++) { const k = i % 2 ? 1 : -1; poser(clous, i, k * 0.3455, -0.59 + (i >> 1) * 0.052, 0.022, 1); }
     /* les oreillers */
@@ -122,7 +167,7 @@
     const plumes = mat(0x9a6a48, 0.9), ventre = mat(0xe8d0a8, 0.9), jaune = mat(0xffd040, 0.25, 0.2, { emissive: 0xffa000, emissiveIntensity: 0.5 }), noir = mat(0x100808, 0.15);
     const boule = (r0, m, x, y, z, sx, sy, sz) => { const q = new T.Mesh(new T.SphereGeometry(r0, 18, 14), m); q.position.set(x, y, z); q.scale.set(sx || 1, sy || 1, sz || 1); chouette.add(q); return q; };
     boule(0.027, plumes, 0, 0.034, 0, 1, 1.15, 0.9); boule(0.019, ventre, 0, 0.027, 0.014, 1, 1.15, 0.75);
-    N.yeux = []; for (const k of [-1, 1]) { boule(0.0115, ventre, k * 0.012, 0.052, 0.019, 1, 1, 0.6); const y = boule(0.0085, jaune, k * 0.012, 0.052, 0.025, 1, 1, 0.6), p = boule(0.0042, noir, k * 0.012, 0.052, 0.03); N.yeux.push(y, p); const o = new T.Mesh(new T.ConeGeometry(0.007, 0.018, 8), plumes); o.position.set(k * 0.018, 0.072, 0); o.rotation.z = -k * 0.4; chouette.add(o); boule(0.013, plumes, k * 0.026, 0.03, 0, 0.5, 1.4, 0.9); }
+    const yeux = N.yeux = new T.Group(); yeux.position.y = 0.052; chouette.add(yeux); for (const k of [-1, 1]) { boule(0.0115, ventre, k * 0.012, 0.052, 0.019, 1, 1, 0.6); const y = boule(0.0085, jaune, k * 0.012, 0, 0.025, 1, 1, 0.6), p = boule(0.0042, noir, k * 0.012, 0, 0.03); yeux.add(y, p); const o = new T.Mesh(new T.ConeGeometry(0.007, 0.018, 8), plumes); o.position.set(k * 0.018, 0.072, 0); o.rotation.z = -k * 0.4; chouette.add(o); boule(0.013, plumes, k * 0.026, 0.03, 0, 0.5, 1.4, 0.9); }
     const bec = new T.Mesh(new T.ConeGeometry(0.0055, 0.012, 8), jaune); bec.position.set(0, 0.043, 0.029); bec.rotation.x = Math.PI * 0.85; chouette.add(bec);
     /* l'horloge */
     const hor = N.horloge = new T.Group(); hor.position.set(t.horloge.x, 0, -t.horloge.y); G.add(hor);
@@ -140,20 +185,28 @@
     const pot = mesh(new T.TorusGeometry(0.06, 0.0028, 8, 20, Math.PI), laiton, q1.x + 0.06, q1.y, 0.097); pot.scale.y = 0.35;
     mesh(new T.CylinderGeometry(0.003, 0.003, 0.1, 8), laiton, q1.x + 0.12, q1.y, 0.048);
     /* les livres, les cibles de couleur */
-    N.livres = t.livres.map((m, i) => { const grp = new T.Group(); grp.position.set(m.ax - 0.008, 0, -(m.ay + m.by) / 2); G.add(grp); const c = IN.COULEURS[i % 4]; mesh(new T.BoxGeometry(0.018, 0.042 - (i % 2) * 0.007, 0.022), mat(c, 0.55, 0.05, { emissive: c, emissiveIntensity: 0.08 }), 0.005, 0, 0.022, grp); mesh(new T.BoxGeometry(0.0186, 0.004, 0.0224), laiton, 0.005, 0, 0.032, grp); return { grp, a: 0 }; });
-    N.cibles = t.cibles.map((m, i) => { const c = IN.COULEURS[i], ma = mat(c, 0.2, 0.2, { emissive: c, emissiveIntensity: 0.1 }); const q = mesh(new T.BoxGeometry(0.009, 0.026, Math.abs(m.by - m.ay)), ma, m.ax, (m.ay + m.by) / 2, 0.014); return { q, m: ma, x: m.ax, flash: 0 }; });
+    N.livres = t.livres.map((m, i) => ({ x: m.ax - 0.008, s: (m.ay + m.by) / 2, a: 0, z: 0, h: 0.042 - (i % 2) * 0.007 }));
+    N.dos = nuee(5, new T.BoxGeometry(0.018, 1, 0.022), mat(0xffffff, 0.55, 0.05, { emissive: 0x181008 })); N.bandes = nuee(5, new T.BoxGeometry(0.0186, 0.004, 0.0224), laiton);
+    N.cibles = t.cibles.map((m) => ({ x: m.ax, s: (m.ay + m.by) / 2, l: Math.abs(m.by - m.ay), flash: 0 }));
+    N.plaques = nuee(4, new T.BoxGeometry(0.009, 0.026, 1), new T.MeshBasicMaterial({ toneMapped: false }));
+    N.livres.forEach((l, i) => teinter(N.dos, i, IN.COULEURS[i % 4])); N.cibles.forEach((c, i) => teinter(N.plaques, i, IN.COULEURS[i], 0.6));
     /* la rosace, à plat sous le verre */
     N.rosace = mesh(new T.CircleGeometry(t.rosace.r, 40), new T.MeshBasicMaterial({ map: texture(IN.decor.rosace()), transparent: true, opacity: 0.88 }), t.rosace.x, t.rosace.y, 0.0015); N.rosace.rotation.x = -Math.PI / 2;
     mesh(new T.TorusGeometry(t.rosace.r + 0.003, 0.003, 8, 40), laiton, t.rosace.x, t.rosace.y, 0.003).rotation.x = Math.PI / 2;
     mesh(new T.ConeGeometry(0.008, 0.016, 10), laiton, t.rosace.x, t.rosace.y - t.rosace.r - 0.006, 0.012).rotation.x = -Math.PI / 2;
     /* l'escalier en spirale et le tunnel de verre */
     const courbe = (c, dy, ecart) => new T.CatmullRomCurve3(c.pts.map((p, i) => { const a = c.pts[Math.max(0, i - 1)], b = c.pts[Math.min(c.pts.length - 1, i + 1)], n = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; return new T.Vector3(p[0] - (b[1] - a[1]) / n * ecart, p[2] + dy, -(p[1] + (b[0] - a[0]) / n * ecart)); }), false, 'catmullrom', 0.3);
-    for (const e of [-0.018, 0.018]) mesh(new T.TubeGeometry(courbe(t.escalier, 0.016, e), 130, 0.0022, 6), laiton);
-    const marches = nuee(34, new T.BoxGeometry(0.009, 0.003, 0.034), bois);
-    for (let i = 0; i < 34; i++) { const p = IN.surChemin(t.escalier, t.escalier.long * (i + 0.5) / 48); poser(marches, i, p.x, p.y, p.h + 0.001, 1, 1, 1, Math.atan2(p.dy, p.dx)); }
+    const E = t.escalier, morceau = (a, b) => ({ pts: E.pts.slice(a, b + 1) }), cristal = mat(0xbfe6ff, 0.05, 0.4, { transparent: true, opacity: 0.42, depthWrite: false, emissive: 0x2a4060 });
+    for (const e of [-0.017, 0.017]) {
+      mesh(new T.TubeGeometry(courbe(morceau(0, 22), 0.016, e), 100, 0.0016, 6), laiton);
+      mesh(new T.TubeGeometry(courbe(morceau(22, E.pts.length - 1), 0.016, e), 70, 0.0013, 6), cristal).renderOrder = 4;
+    }
+    for (let i = 1; i < 6; i++) { const p = IN.surChemin(E, E.L[22] + (E.long - E.L[22]) * i / 6), a = Math.atan2(p.dy, p.dx); const q = mesh(new T.BoxGeometry(0.002, 0.0016, 0.036), laiton, p.x, p.y, p.h + 0.015); q.rotation.y = a; }
+    const marches = nuee(30, new T.BoxGeometry(0.007, 0.0022, 0.031), bois);
+    for (let i = 0; i < 30; i++) { const p = IN.surChemin(E, E.L[2] + (E.L[22] - E.L[2]) * (i + 0.5) / 30); poser(marches, i, p.x, p.y, p.h + 0.001, 1, 1, 1, Math.atan2(p.dy, p.dx)); }
     const tube = new T.TubeGeometry(courbe(t.tunnel, 0.018, 0), 90, 0.018, 12);
     mesh(tube, mat(0x9fd8ff, 0.06, 0.25, { transparent: true, opacity: 0.24, depthWrite: false, side: T.DoubleSide, emissive: 0x123456 })).renderOrder = 4;
-    for (let i = 1; i < 8; i++) { const c = courbe(t.tunnel, 0.018, 0), p = c.getPointAt(i / 8), d = c.getTangentAt(i / 8), a = new T.Mesh(new T.TorusGeometry(0.019, 0.0014, 6, 20), laiton); a.position.copy(p); a.lookAt(p.clone().add(d)); G.add(a); }
+    for (let i = 1; i < 8; i++) { const c = courbe(t.tunnel, 0.018, 0), p = c.getPointAt(i / 8), d = c.getTangentAt(i / 8), a = new T.Mesh(new T.TorusGeometry(0.019, 0.001, 6, 20), laiton); a.position.copy(p); a.lookAt(p.clone().add(d)); G.add(a); }
     N.trappe = mesh(new T.CylinderGeometry(0.02, 0.02, 0.003, 20), bois, t.trous[2].x - 0.03, t.trous[2].y - 0.02, 0.002);
     /* les dormeurs : un par chambre, qui danse quand la maison s'éveille */
     const PLACES = [[-0.175, 0.205], [-0.14, 0.04], [0.105, 0.225], [CX + 0.085, 0.43], [0.235, 0.045], [-0.16, -0.19]];
@@ -204,8 +257,14 @@
     N.aura = nuee(4, new T.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), new T.MeshBasicMaterial({ map: texture(IN.decor.halo()), transparent: true, depthWrite: false, blending: T.AdditiveBlending, toneMapped: false })); N.aura.renderOrder = 2;
     N.fumees = nuee(40, new T.SphereGeometry(0.006, 8, 6), new T.MeshBasicMaterial({ toneMapped: false, transparent: true, opacity: 0.85, depthWrite: false })); N.part = [];
     for (let i = 0; i < 40; i++) { poser(N.fumees, i, 0, 0, -1, 0); teinter(N.fumees, i, 0xffffff); }
+    /* fondre : d'abord chaque pièce mobile en elle-même, puis tout le décor fixe */
+    filiation(G); familles.clear();
+    const lampe = N.chevets.map((c) => c.grp.children.find((q) => q.material === c.m));
+    N.chevets.forEach((c, i) => fondre(c.grp, new Set([lampe[i]])));
+    N.batteurs.forEach((g) => fondre(g, new Set())); fondre(N.sablier, new Set()); fondre(N.chouette, new Set([N.yeux])); fondre(N.yeux, new Set()); fondre(N.lustre, new Set()); N.aiguilles.forEach((g) => fondre(g, new Set())); fondre(N.horloge, new Set(N.aiguilles)); N.dormeurs.forEach((g) => fondre(g, new Set()));
+    fondre(G, new Set([...N.batteurs, ...N.chevets.map((c) => c.grp), N.sablier, N.chouette, N.lustre, N.horloge, ...N.dormeurs, N.frondes.g, N.frondes.d, N.plateau && pl, N.rosace, N.rosaceHaute, N.trappe, ...N.billes.map((b) => b.q), N.edredon, N.couverture, ...N.oreillers, N.flamme, N.aureole]));
     hud(J);
-    N.temps = 0; N.t0 = 0; N.cam = null; N.vueS = -0.2; N.large = undefined; N.haut = 0.65; N.notes = 0;
+    N.temps = 0; N.t0 = 0; N.cam = null; N.vueS = -0.636 + 0.36; N.long = 0.72; N.large = 0; N.haut = 0.36; N.intro = 0; N.dort = null; N.pres = 0; N.notes = 0;
     N.comp = (J.options.composition && IN.COMPOSITIONS[J.options.composition]) || IN.COMPOSITIONS.suit;
     N.P = IN.Partie({ graine: 1 + (Date.now() % 99991), bille: 'acier' });
     const m = J.lire(); N.record = (m && m.records) || {}; N.profil = profil_(); N.choix = (m && m.bille) || 'acier'; N.P.choix = N.choix;
@@ -214,9 +273,36 @@
   }
   const profil_ = () => { try { return r.localStorage.getItem('voyages.profils.courant') || 'p1'; } catch (e) { return 'p1'; } };
 
+  /* l'édredon (creusé sous la bille, en x) et la couverture (tirée de 0 à 1) */
+  function draper(x, creux, tire) {
+    const t = IN.TABLE, g = N.edredon.geometry, p = g.attributes.position, uv = g.attributes.uv, x0 = -0.31, larg = t.couloir + 0.31;
+    for (let i = 0; i < p.count; i++) { const u = uv.getX(i), v = uv.getY(i), px = x0 + u * larg, s = -0.628 + v * 0.05, d = Math.exp(-((px - x) ** 2) / 0.0009 - ((s + 0.585) ** 2) / 0.0005), pli = 0.0022 * Math.sin(u * 55) * Math.sin(v * 3.1416);
+      p.setXYZ(i, px, 0.004 + 0.022 * Math.pow(Math.max(0, Math.sin(v * Math.PI)), 0.6) * Math.pow(Math.sin(0.04 + u * 3.06), 0.25) + pli - creux * 0.018 * d, -s); }
+    p.needsUpdate = true; g.computeVertexNormals();
+    const c = N.couverture; c.visible = tire > 0; if (!tire) return;
+    const q = c.geometry.attributes.position, w = c.geometry.attributes.uv;
+    for (let i = 0; i < q.count; i++) { const u = w.getX(i) - 0.5, v = w.getY(i), haut = -0.628 + 0.056 * tire, s = -0.628 + v * (haut + 0.628), px = x + u * 0.075 * (1 + 0.12 * (1 - v));
+      const bosse = 0.022 * Math.exp(-u * u / 0.045) * Math.exp(-((s + 0.571) ** 2) / 0.00022); q.setXYZ(i, px, 0.027 + bosse + 0.004 * Math.sin(v * 3.14) + (v > 0.86 ? 0.004 : 0) - 0.006 * u * u * 4, -s); }
+    q.needsUpdate = true; c.geometry.computeVertexNormals();
+  }
+  const COUCHER = 2.3;
+  function coucher(dt) {
+    const d = N.dort, v = N.billes[3]; if (!d) return;
+    d.t += dt; const k = Math.min(1, d.t / 0.75), a = 1 - (1 - k) ** 3, x = d.x0 + (d.x - d.x0) * a, s = -0.548 - 0.02 * a, balance = Math.sin(d.t * 6) * 0.006 * Math.max(0, 1 - d.t / 1.4);
+    const creux = Math.min(1, Math.max(0, (d.t - 0.2) / 0.5)), tire = Math.max(0, Math.min(1, (d.t - 0.7) / 0.65)), souffle = d.t > 1.35;
+    v.q.visible = true; v.q.material = N.MATS.acier; v.anneau.visible = false; v.q.scale.setScalar(1); v.q.position.set(x + balance, IN.TABLE.R + 0.028 - creux * 0.008 + (d.t > 1.4 ? 0.0012 * Math.sin((d.t - 1.4) * 7) : 0), -s); v.q.rotation.x = -a * 4;
+    draper(x, creux, tire * tire * (3 - 2 * tire));
+    for (const o of N.oreillers) o.scale.y = 0.6 - 0.16 * creux * Math.exp(-((x - o.position.x) ** 2) / 0.006);
+    if (souffle && !d.soufflee) { d.soufflee = 1; br({ f: 900, f2: 300, d: 0.35, v: 0.12, attaque: 0.08 }); jaillir(-0.286, -0.585, 0.065, 7, [0x9098b8, 0x686c90], 0.012, 0.07); }
+    if (d.t > 1.5 && !d.ronfle) { d.ronfle = 1; for (const r0 of [0, 0.42]) { br({ f: 170, d: 0.34, v: 0.13, attaque: 0.16, type: 'lowpass', retard: r0 }); n(92, 0.3, 0.05, { retard: r0, attaque: 0.14, forme: 'triangle' }); } n(660, 0.3, 0.03, { f2: 990, retard: 0.72 }); }
+    if (d.t > 1.5 && Math.random() < dt * 5) jaillir(x + 0.02, -0.572, 0.055, 1, [0xcfe0ff], 0.008, 0.06);
+    if (d.t >= COUCHER) reveiller_lit();
+  }
+  function reveiller_lit() { if (!N.dort) return; N.dort = null; for (const o of N.oreillers) o.scale.y = 0.6; N.billes[3].q.visible = false; draper(0, 0, 0); }
+
   /* ——— le tableau de bord : un voile dessiné par-dessus ——— */
   function hud(J) {
-    const c = N.hud = document.createElement('canvas'); c.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;pointer-events:none'; J.hote.appendChild(c); N.hudCle = '';
+    const c = N.hud = document.createElement('canvas'); c.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;pointer-events:none;transition:opacity .35s'; J.hote.appendChild(c); N.hudCle = '';
   }
   const ICONES = [
     (x) => { for (let i = 0; i < 3; i++) { x.fillRect(-12 + i * 9, -12 + i * 2, 7, 24 - i * 2); } },                                                                        // livres
@@ -325,19 +411,22 @@
       else if (e.t === 'redresse') N.toursBut += Math.PI;
       else if (e.t === 'reveil') { const k = IN.CHAMBRES.findIndex((c) => c.id === e.id); jaillir(N.LUEURS[k][0], N.LUEURS[k][1], 0.03, 12, [0xffd060, 0xfff0c0], 0.15, 0.25); }
       else if (e.t === 'multi') { for (const p of N.LUEURS) jaillir(p[0], p[1], 0.03, 6, [0xffd060, 0xff80a0, 0x80d0ff], 0.2, 0.3); }
-      else if (e.t === 'dodo') { N.dort = { t: 0, x: Math.max(-0.2, Math.min(0.15, e.x === undefined ? CX : e.x)) }; }
+      else if (e.t === 'dodo') { if (!P.billes.some((b) => b.mode !== 'lanceur')) { const x0 = e.x === undefined ? CX : e.x; N.dort = { t: 0, x0, x: Math.max(-0.19, Math.min(0.14, x0)) }; } }
       else if (e.t === 'fin') { N.vus = Math.max(N.vus, e.score); if (e.score > (N.record[N.profil] || 0)) { N.record[N.profil] = e.score; jaillir(CX, -0.35, 0.05, 30, [0xffd060, 0xffffff], 0.3, 0.4); } J.garder(); }
     }
     P.ev.length = 0;
   }
+
+  const INTRO = 6.5;
 
   /* ——— un pas : la partie, puis ce qu'on voit ——— */
   function pas(dt, J) {
     const P = N.P; N.temps += dt; P.avancer(dt); evenements(J);
     if (P.multi && P.etat === 'jeu') { N.mus = (N.mus || 0) - dt; if (N.mus <= 0) { const k = N.notes++; n(GAMME[BOITE[k % 16]] * 2, 0.35, 0.07); if (k % 4 === 0) n(GAMME[BOITE[k % 16]] / 2, 0.5, 0.07, { forme: 'triangle' }); N.mus = Math.max(0.11, 0.24 - k * 0.002); } } else N.notes = 0;
     N.aide = Math.max(0, (N.aide || 0) - dt);
+    if (N.intro !== null) { N.intro += dt; if (N.intro >= INTRO) N.intro = null; }
     let vif = P.etat === 'jeu';
-    if (N.part.length || N.dort || N.eternue > 0) vif = true;
+    if (N.part.length || N.dort || N.eternue > 0 || N.intro !== null) vif = true;
     rafraichir(J, dt);
     return vif || Math.abs((N.affiche || 0) - P.score) > 0.5;   // au repos, un battement lent suffit (voir reveiller)
   }
@@ -362,6 +451,7 @@
       let k, c = 0xffc462;
       if (P.etat !== 'jeu') k = 0.16 + (i % 5 === 0 ? 0.5 * Math.pow(0.5 + 0.5 * Math.sin(tm * 0.9 + i), 2) : 0.04);
       else if (P.grogne > 0) k = 0.08;
+      else if (N.dort) k = 0.1 + 0.12 * Math.max(0, 1 - N.dort.t);
       else if (p[2] >= 0) { const q = P.chambres[IN.CHAMBRES[p[2]].id]; k = q.eveil || p[3] < q.n ? 1 : 0.14 + (p[3] === q.n ? 0.35 * (0.5 + 0.5 * Math.sin(tm * 5)) : 0); }
       else if (p[2] === -3) { k = P.sauve > 0 ? 1 : 0.12; c = 0x70e0ff; }
       else if (P.multi) { k = (Math.floor(tm * 10) + i) % 3 ? 0.35 : 1; c = IN.COULEURS[i % 4]; }
@@ -378,12 +468,16 @@
     P.batteurs.forEach((f, i) => { N.batteurs[i].rotation.y = i ? Math.PI - f.a : f.a; });
     for (const k of ['g', 'd']) { const q = N.frondes[k]; q.material.emissiveIntensity = P.frondes[k] * 0.9; q.scale.y = 1 + P.frondes[k] * 0.5; }
     for (const c of N.chevets) { c.flash = Math.max(0, c.flash - dt * 5); c.m.emissiveIntensity = 0.16 + 0.5 * o + c.flash * 1.6; const s = 1 + 0.18 * Math.sin(c.flash * Math.PI); c.grp.scale.set(s, 2 - s, s); }
-    for (const c of N.cibles) { c.flash = Math.max(0, c.flash - dt * 4); const i = N.cibles.indexOf(c); c.m.emissiveIntensity = (P.couleurs[i] ? 1.1 : P.teinte === i && P.etat === 'jeu' ? 0.45 + 0.3 * Math.sin(tm * 8) : 0.08) + c.flash; c.q.position.x = c.x + (c.x < 0 ? -1 : 1) * 0.004 * c.flash; }
-    N.livres.forEach((l, i) => { const but = P.livres[i] ? 0.55 : 0; l.a = Math.max(0, l.a - dt * 3); l.grp.rotation.z += (but + l.a * 0.35 - l.grp.rotation.z) * Math.min(1, dt * 12); });
+    N.cibles.forEach((c, i) => { c.flash = Math.max(0, c.flash - dt * 4); teinter(N.plaques, i, IN.COULEURS[i], (P.couleurs[i] ? 1.25 : P.teinte === i && P.etat === 'jeu' ? 0.8 + 0.35 * Math.sin(tm * 8) : 0.42) + c.flash); poser(N.plaques, i, c.x + (c.x < 0 ? -1 : 1) * 0.004 * c.flash, c.s, 0.014, 1, 1, c.l); });
+    N.livres.forEach((l, i) => {
+      l.a = Math.max(0, l.a - dt * 3); l.z += ((P.livres[i] ? 0.55 : 0) + l.a * 0.35 - l.z) * Math.min(1, dt * 12);
+      Q4.setFromEuler(E3.set(0, 0, l.z)); const pied = (q, y, dh) => { V3.set(0.005, y, 0).applyQuaternion(Q4); V3.x += l.x; V3.z -= l.s; M4.compose(V3, Q4, new (T3().Vector3)(1, dh, 1)); q.setMatrixAt(i, M4); q.instanceMatrix.needsUpdate = true; };
+      pied(N.dos, 0.022, l.h); pied(N.bandes, 0.032, 1);
+    });
     N.tour += ((N.toursBut || 0) - N.tour) * Math.min(1, dt * 5); N.sablier.rotation.z = N.tour; N.sablier.rotation.y += dt * 0.4;
     N.avale = Math.max(0, (N.avale || 0) - dt); N.eternue = Math.max(0, (N.eternue || 0) - dt);
     const ch = N.chouette, gonfle = N.avale ? 1 + 0.35 * (1 - N.avale / 1.35) : 1; ch.scale.set(gonfle, N.eternue ? 0.8 + 0.35 * Math.abs(Math.sin(N.eternue * 14)) : gonfle, gonfle);
-    const cligne = P.etat !== 'jeu' || (tm % 4 < 0.15) || N.avale > 0.3; for (const y of N.yeux) y.scale.y = cligne ? 0.12 : 1;
+    const cligne = P.etat !== 'jeu' || (tm % 4 < 0.15) || N.avale > 0.3; N.yeux.scale.y = cligne ? 0.12 : 1;
     N.aiguilles[1].rotation.y = -(P.heures % 12) * Math.PI / 6; N.aiguilles[0].rotation.y -= dt * (P.multi ? 9 : 0.5);
     const manege = P.billes.some((b) => b.mode === 'trou' && b.trou.id === 'lustre'); N.lustre.rotation.y += dt * (manege ? 7 : 0.25 + o);
     N.rosace.rotation.z = P.rosace - Math.PI / 2;
@@ -402,8 +496,9 @@
       if (b.genre === 'savon' && b.mode === 'libre' && Math.random() < dt * 7) jaillir(x, s, 0.03, 1, [0xffe0f4], 0.02, 0.06);
     });
     if (P.etat !== 'jeu') { const v = N.billes[0]; v.q.visible = true; v.q.position.set((t.couloir + 0.31) / 2, t.R, -t.depart); v.q.scale.setScalar(1); v.q.material = N.MATS[N.choix]; v.anneau.visible = N.choix !== 'acier'; N.ombres.poser(0, v.q.position.x, 0.0035, -t.depart + 0.006, t.R * 1.5, 1); }
-    /* la bille qui s'endort dans le grand lit */
-    if (N.dort) { const d = N.dort; d.t += dt; const v = N.billes[3]; if (d.t < 1.4) { v.q.visible = true; v.q.material = N.MATS.acier; v.anneau.visible = false; v.q.position.set(d.x, t.R * (1 - d.t), 0.556 + d.t * 0.02); v.q.scale.setScalar(1 - d.t * 0.5); if (Math.random() < dt * 8) jaillir(d.x, -0.54, 0.04, 1, [0xbcd0ff], 0.015, 0.09); } else N.dort = null; }
+    /* la bille qu'on borde dans le grand lit ; la bougie revient quand c'est fini */
+    coucher(dt);
+    const eteinte = N.dort && N.dort.soufflee; N.flamme.visible = N.aureole.visible = !eteinte; N.flamme.scale.set(1, 1.5 + 0.2 * Math.sin(tm * 11) + 0.15 * Math.sin(tm * 17), 1);
     for (let i = N.part.length - 1; i >= 0; i--) { const p = N.part[i]; p.t -= dt; p.x += p.vx * dt; p.s += p.vs * dt; p.h += p.vh * dt; p.vx *= 0.93; p.vs *= 0.93; p.vh -= 0.12 * dt; if (p.t <= 0) { poser(N.fumees, p.i, 0, 0, -1, 0); N.part.splice(i, 1); } else poser(N.fumees, p.i, p.x, p.s, p.h, Math.min(1, p.t * 1.8)); }
     N.ombres.maille.instanceMatrix.needsUpdate = true;
   }
@@ -411,31 +506,41 @@
   /* ——— la caméra suit doucement la bille ——— */
   function viser(J, dt) {
     if (J.options.composition === 'piece') return;   // la pièce garde sa caméra (décor figé derrière)
-    const P = N.P, comp = N.comp, aspect = J.L / J.H; let s0 = -0.62, s1 = 0.65;
+    const P = N.P, comp = N.comp, aspect = J.L / J.H; let s0 = -0.62, s1 = 0.65, el = comp.el;
     if (comp.long) {
-      const libre = P.billes.length === 1 ? P.billes[0] : null;
-      let but = -0.62 + comp.long / 2;                                        // au repos et à plusieurs : le bas, les oreillers
-      if (libre && libre.mode !== 'lanceur') but = Math.max(but, Math.min(0.65 - comp.long / 2, libre.y + 0.5 * Math.min(0, libre.vy * 0.25)));
-      if (libre && libre.mode === 'lanceur') but = -0.62 + comp.long / 2;
-      N.vueS = N.vueS === null || !dt ? but : N.vueS + (but - N.vueS) * Math.min(1, dt * (but < N.vueS ? 9 : 4));
-      const ouvert = P.etat !== 'jeu' || P.billes.length > 1 ? 1 : 0; if (N.large === undefined) N.large = 1; N.large += (ouvert - N.large) * Math.min(1, dt * 3);
-      if (P.etat !== 'jeu') N.haut = 0.65; else N.haut = (N.haut || 0.36) + (0.36 - (N.haut || 0.36)) * Math.min(1, dt * 3);
-      const q = N.large || 0; s0 = (N.vueS - comp.long / 2) * (1 - q) - 0.62 * q; s1 = (N.vueS + comp.long / 2) * (1 - q) + N.haut * q;
+      const libre = P.billes.length === 1 ? P.billes[0] : null, bas0 = -0.636 + comp.long / 2, fini = P.etat === 'fini';
+      let but = bas0, vite = 4;                                               // la place du joueur : le bas, les oreillers
+      if (libre && libre.mode !== 'lanceur') { but = Math.max(bas0, Math.min(0.65 - comp.long / 2, libre.y + 0.5 * Math.min(0, libre.vy * 0.25))); if (but < N.vueS) vite = 9; }
+      let long = comp.long;
+      if (N.dort) { but = -0.51; long = 0.24; vite = 5; }
+      N.pres += ((N.dort ? 1 : 0) - N.pres) * Math.min(1, dt * 4);
+      N.vueS += (but - N.vueS) * Math.min(1, dt * vite);
+      N.long += (long - N.long) * Math.min(1, dt * 4);
+      const ouvert = !N.dort && (fini || P.billes.length > 1) ? 1 : 0; N.large += (ouvert - N.large) * Math.min(1, dt * 3);
+      N.haut += ((fini ? 0.65 : 0.36) - N.haut) * Math.min(1, dt * 3);
+      const q = N.large; s0 = (N.vueS - N.long / 2) * (1 - q) - 0.62 * q; s1 = (N.vueS + N.long / 2) * (1 - q) + N.haut * q;
+      if (N.intro !== null) {                                                 // l'arrivée : du fronton aux oreillers, de près, puis on s'assoit
+        const u = Math.min(1, N.intro / INTRO), doux = (v) => v * v * (3 - 2 * v), a = doux(Math.min(1, u / 0.78)), b = doux(Math.max(0, (u - 0.78) / 0.22)), c = 0.42 - 0.76 * a, l = 0.5;
+        s0 = (c - l / 2) * (1 - b) + s0 * b; s1 = (c + l / 2) * (1 - b) + s1 * b; el = 31 + (comp.el - 31) * b;
+      }
+      if (N.fond) N.fond.style.backgroundPosition = '50% ' + (66 - 22 * Math.max(0, Math.min(1, ((s0 + s1) / 2 + 0.3) / 0.7))).toFixed(1) + '%';
     }
-    const cle = [aspect.toFixed(3), s0.toFixed(3), s1.toFixed(3), comp.el].join();
+    const cle = [aspect.toFixed(3), s0.toFixed(3), s1.toFixed(3), el.toFixed(2)].join();
     if (cle === N.camCle && J.cam.position.equals(N.camPos)) return; N.camCle = cle;
-    const C = IN.cadrer(aspect, comp.el, s0, s1, { large: 1 - 2 * Math.min(190 * J.H / 657 + 14, J.L * 0.17) / J.L });
+    const C = IN.cadrer(aspect, el, s0, s1, { large: (() => { const l = 1 - 2 * Math.min(190 * J.H / 657 + 14, J.L * 0.17) / J.L; return l + (1.12 - l) * (N.pres || 0); })() });
     const W = (v) => { const p = new (T3().Vector3)(...v).applyQuaternion(J.objet.quaternion); return p; };
     const o = W(C.o).add(J.objet.position); J.camera({ o: o.toArray(), f: W(C.f).toArray(), h3: W(C.h3).toArray(), tx: C.tx, ty: C.ty }); N.camPos = J.cam.position.clone();
   }
 
   /* ——— le doigt : moitié gauche, moitié droite ; on tire le cordon ; on secoue d'un geste ——— */
   const doigts = new Map();
-  function commencer(J) { const P = N.P; P.choix = N.choix; P.commencer(); N.affiche = 0; N.aide = 9; N.dort = null; N.ding = 0; J.demander(); }
+  function commencer(J) { const P = N.P; N.intro = null; P.choix = N.choix; P.commencer(); N.affiche = 0; N.aide = 9; N.dort = null; N.ding = 0; J.demander(); }
   function bas(p, J) {
     const P = N.P, H = J.H, L = J.L;
     const q = (N.choixPos || []).find((c) => Math.hypot(p.x - c.x, p.y - c.y) < c.r * 1.25);
     if (q) { if (N.vus >= IN.BILLES[q.g].seuil) { N.choix = P.choix = q.g; for (const b of P.billes) if (b.mode === 'lanceur') b.genre = q.g; n(1200, 0.15, 0.12, { f2: 1800 }); J.garder(); } else { n(300, 0.2, 0.1, { f2: 200 }); } return; }
+    if (N.intro !== null) { N.intro = null; J.demander(); }
+    if (N.dort) { reveiller_lit(); J.demander(); return; }
     const attend = P.etat !== 'jeu' || P.billes.some((b) => b.mode === 'lanceur' && b.auto === undefined);
     const d = { x0: p.x, y0: p.y, x: p.x, y: p.y, t0: performance.now(), cote: p.x < L / 2 ? 0 : 1 };
     if (attend && p.x > L / 2) { d.cordon = true; if (P.etat !== 'jeu') commencer(J); n(1318, 0.12, 0.05); }
@@ -457,17 +562,17 @@
 
   JX.jeu({
     nom: 'insomnie',
-    objet: { dist: 1.6, el: -40, champ: 36, cible: [0, 0, 0] },
+    objet: { dist: 1.452, el: -36.3, champ: 36, cible: [0, 0, 0] },
     preparer,
     reveiller: (J) => { N.camCle = ''; N.hudCle = ''; clearInterval(N.souffle); if (J.options.repos !== false) N.souffle = setInterval(() => { if (N.P.etat !== 'jeu') J.demander(); }, 150); },
     pas,
     dessiner: (J) => {
-      const dv = N.P.etat === 'jeu' ? Math.min(0.08, Math.max(0, N.temps - N.t0)) : 0.08; viser(J, dv); N.t0 = N.temps;
+      const dv = N.P.etat === 'jeu' || N.intro !== null || N.dort ? Math.min(0.08, Math.max(0, N.temps - N.t0)) : 0.08; viser(J, dv); N.t0 = N.temps;
       if (N.choc) { N.choc.t -= 0.09; N.table.position.x = N.choc.t > 0 ? 0.006 * N.choc.x * Math.sin(N.choc.t * 12) : 0; if (N.choc.t <= 0) N.choc = null; }
-      tableau(J);
+      tableau(J); N.hud.style.opacity = N.dort ? 0 : 1;
     },
-    endormir: () => { clearInterval(N.souffle); doigts.clear(); N.P.batteur(0, false); N.P.batteur(1, false); N.P.cordon = 0; },
-    fermer: () => { N.hud.remove(); N.camCle = ''; },
+    endormir: () => { clearInterval(N.souffle); N.intro = null; reveiller_lit(); doigts.clear(); N.P.batteur(0, false); N.P.batteur(1, false); N.P.cordon = 0; },
+    fermer: (J) => { N.hud.remove(); N.camCle = ''; if (N.fond) J.hote.style.backgroundImage = ''; },
     etat: () => ({ records: N.record, bille: N.choix, meilleur: N.vus }),
     bas, bouge, haut
   });

@@ -49,7 +49,7 @@ const entrees = (o, d) => {
   const q = [o[0], o[1] - E.col, o[2]], oa = V3.dot(q, E.axe), da = V3.dot(d, E.axe), p = V3.plus(q, E.axe, -oa), e = V3.plus(d, E.axe, -da); let [s0, s1] = rond(V3.dot(e, e), V3.dot(p, e), V3.dot(p, p) - E.passage * E.passage); if (s1 > s0) [s0, s1] = coupe(s0, s1, oa, da, -E.demi, E.demi); return [repos, Math.min(repos, s1 > s0 ? s0 : Infinity)];
 };
 export const fabriquer = (dossier, o = {}) => {
-  const glb = join(dossier, 'decor.glb'), lieux = JSON.parse(readFileSync(join(dossier, 'lieux.json'), 'utf8')), vieux = (f) => o.refaire || !existsSync(f) || statSync(f).mtimeMs < statSync(glb).mtimeMs; let G = null;
+  const glb = join(dossier, 'decor.glb'), lieux = JSON.parse(readFileSync(join(dossier, 'lieux.json'), 'utf8')), vieux = (f) => o.refaire || !existsSync(f) || (existsSync(glb) && statSync(f).mtimeMs < statSync(glb).mtimeMs); let G = null;
   for (const v of lieux.vues) {
     if (!existsSync(join(dossier, v.id + '.webp'))) continue; const fl = join(dossier, v.id + '-loin.webp'), fd = join(dossier, v.id + '-devant.webp'), t0 = Date.now(); if (!vieux(fl) && existsSync(fd) && !o.refaire) continue;
     if (!G) { const b = readFileSync(glb); G = MR.glb(b.buffer.slice(b.byteOffset, b.byteOffset + b.length)); }

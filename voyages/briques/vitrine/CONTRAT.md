@@ -9,3 +9,9 @@
 
 ## Règles
 Paysage seulement (1333×657 tablette, 844×390 téléphone). Lisible en `file://` et dans la WebView (XHR, pas fetch ; pas de module ES). Aucun texte lisible dans les objets ; rien de reconnaissable d'une œuvre existante ; pas d'émoji comme icône. Une merveille qui ouvre déjà une expérience (feu, rosace, microscope, module…) garde son geste.
+
+## La visionneuse et le branchement
+- Catalogue : `catalogue.json` (murs) et `catalogue-volumes.json` (volumes), réunis à la lecture. Champs en plus : `cadre` (`or`, `noyer`, `ebene`), `reve:{titre,texte,matiere,fichier}` (montré en rêve). Zones : `ovale:1` (cadre ovale).
+- `vt-branche.js`, chargé avec le domaine, ne lit à l'entrée d'une pièce que `touches/<piece>.json` et `touches/<piece>-murs.json` ; le reste (vitrine.js, css, catalogues, vt-gltf.js, vt-matieres.js, images, GLB) vient au premier toucher. Ce qui a déjà son geste est écarté (`GESTES`).
+- La visite (`mr-manoir.js`, `toucher`) prend la zone la plus proche du doigt ; `o.plus()` donne les zones ajoutées, l'événement `manoir-vitrine` les annonce.
+- Essais : `index.html` (banc : `?objet=…&fond=…&reve&ovale`).

@@ -10,13 +10,14 @@
 <style>html,body{margin:0;height:100%;overflow:hidden;background:#241a12}#banc{position:fixed;left:16px;bottom:16px;display:flex;gap:10px}#banc button{font:600 14px system-ui;padding:14px 18px;border-radius:8px;border:1px solid #8a6a30;background:#33261a;color:#f3dfa9}</style>
 </head>
 <body>
-<div id="banc"><button data-o="chasse">Un tableau</button><button data-o="carte-kraken">Une carte</button><button data-o="essai">Un objet</button></div>
+<div id="banc"><button data-o="toile-chasse">Un tableau</button><button data-o="carte-kraken">Une carte</button><button data-o="essai">Un objet</button></div>
 <script src="../refuge/vendor/three.min.js"></script>
 <script src="vitrine.js"></script>
 <script>
 (function () {
   const p = new URLSearchParams(location.search), f = p.get('fond'), fond = f ? new Image() : null; if (fond) fond.src = f;
-  const ouvrir = (id, d) => VT.ouvrir(id, { depuis: d, fond: fond && fond.complete ? fond : null });
+  const essai = () => VT.charger().then((C) => { C.essai = { genre: 'volume', titre: 'Objet d’essai', texte: 'Il tient la place d’une merveille, et il le fait très bien.', matiere: 'Laiton, velours, patience', fichier: 'essai', anim: { nom: 'action', duree: 2.4, boucle: 'une fois' } }; });
+  const ouvrir = async (id, d) => (await essai(), VT.ouvrir(id, { depuis: d, fond: fond && fond.complete ? fond : null, reve: p.has('reve'), ovale: p.has('ovale') }));
   document.querySelectorAll('button[data-o]').forEach((b) => { b.onclick = (e) => ouvrir(b.dataset.o, { x: e.clientX, y: e.clientY }); });
   if (p.get('objet')) (fond ? fond.decode().catch(() => {}) : Promise.resolve()).then(() => ouvrir(p.get('objet'), { x: innerWidth * .3, y: innerHeight * .4 }));
 })();

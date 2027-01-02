@@ -75,6 +75,10 @@ class Glb:
         self.j['meshes'].append(dict(primitives=prims, **k))
         return len(self.j['meshes']) - 1
 
+    def peau(self, os_, inverses):
+        self.j.setdefault('skins', []).append(dict(joints=os_, inverseBindMatrices=self.acc(np.asarray(inverses, 'f4').reshape(-1, 16))))
+        return len(self.j['skins']) - 1
+
     def noeud(self, parent=None, **k):
         self.j['nodes'].append(k)
         i = len(self.j['nodes']) - 1

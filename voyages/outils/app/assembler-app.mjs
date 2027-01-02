@@ -90,6 +90,9 @@ for (const f of ['lames/fond-eau', 'lames/la-oignon', 'lames/la-neurones', 'viva
 for (const d of ['escargots/images', 'peche/images', 'poupee/images']) { const s = path.join(BRIQ, d); if (!fs.existsSync(s)) console.warn('  ! salle de jeu : ' + d + ' absent (à refaire avant d’assembler)'); else for (const f of liste(s)) if (/\.(webp|png|json)$/i.test(f)) GARDER.push(path.join(d, f)); }
 const CABINE = fs.existsSync(path.join(BRIQ, 'cabine', 'index.html'));
 
+// la vitrine (briques/vitrine) : tout ce qu'elle lit au premier toucher (scripts, style, catalogues, zones, objets, images), pas son banc ni ses programmes
+{ const d = path.join(BRIQ, 'vitrine'); if (fs.existsSync(d)) for (const f of liste(d)) if (/\.(js|css|json|glb|webp|jpg|png)$/i.test(f) && !/^blender[\\/]/.test(f)) GARDER.push(path.join('vitrine', f)); }
+
 // les pages à part ouvertes depuis l'île (bt-domaine.js, ouvrirPage) : la page, ce qu'elle charge, et ses données (logis/) si elles sont là
 const PAGES = ['arbre'].filter((d) => fs.existsSync(path.join(BRIQ, d, 'index.html')) && fs.existsSync(path.join(BRIQ, d, 'logis')));   // (sans ses données, la page resterait vide : le domaine dit « bientôt »)
 for (const d of PAGES) { const don = path.join(BRIQ, d, 'logis'); if (fs.existsSync(don)) for (const f of liste(don)) if (!/\.(glb|blend|exr|png)$/i.test(f)) GARDER.push(path.join(d, 'logis', f)); }

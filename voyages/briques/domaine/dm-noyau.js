@@ -477,7 +477,7 @@
   const reveDe = (S) => (window.DM_SCENES && !window.DM_SCENES.includes(S.f.scene + '-reve') ? undefined : chemin(S) + '-reve');
   const enFile = (f) => { const p = (E.file || Promise.resolve()).then(f, f); E.file = p.catch(() => {}); return p; };
   function hoteScene() {
-    if (!E.sceneHote) { E.sceneHote = el('div', 'dm-scene'); E.hote.insertBefore(E.sceneHote, E.reperes); E.sceneHote.addEventListener('manoir-touche', (ev) => objetTouche(ev.detail)); }
+    if (!E.sceneHote) { E.sceneHote = el('div', 'dm-scene'); E.hote.insertBefore(E.sceneHote, E.reperes); E.sceneHote.addEventListener('manoir-touche', (ev) => objetTouche(ev.detail)); E.sceneHote.addEventListener('manoir-vitrine', (ev) => { if (window.VTB && E && E.lieu && !DM.pieces.dedans()) window.VTB.ouvrir(E.lieu, ev.detail); }); }
     return E.sceneHote;
   }
   /* le manoir ouvert sur cette pièce (caché, endormi, s'il vient de naître) */
@@ -517,6 +517,7 @@
       if (L.experiences && !L.retouche) { L.retouche = true; L.touches = (L.touches || []).concat(L.experiences); }   // les objets des expériences se touchent aussi
       o.sorties = sortiesDe(id, S, L);
     };
+    if (window.VTB) { await window.VTB.preparer(id); o.plus = () => window.VTB.zones(id); if (e !== E) return false; }
     DM.pieces.revenir(id);
     if (!(await M.changer(o)) || e !== E) return false;
     e.piece = id; await x.entrer(); M.oublier([chemin(S)].concat(e.avantPiece ? [e.avantPiece] : [])); e.avantPiece = chemin(S);
@@ -548,7 +549,7 @@
     }
   }
   const dansUnCreux = () => { clearTimeout(E.tDevant); E.tDevant = setTimeout(() => devancer().catch((x) => console.warn(x)), 900); };
-  function suivreScene() { clearInterval(E.suivi); E.vueVue = null; E.suivi = setInterval(() => { memoriser(); etiqueter(); const v = vueIci(); if (v !== E.vueVue) { E.vueVue = v; dansUnCreux(); } }, 350); }
+  function suivreScene() { clearInterval(E.suivi); E.vueVue = null; E.suivi = setInterval(() => { memoriser(); etiqueter(); const v = vueIci(); if (v !== E.vueVue) { E.vueVue = v; dansUnCreux(); } if (window.VTB && !E.enPause) window.VTB.regarder(E.lieu, v); }, 350); }
   function endormirScene() { if (!E.sceneHote) return; clearInterval(E.suivi); E.sceneHote.classList.remove('dm-vu'); if (window.MANOIR.interne()) window.MANOIR.pause(true); DM.pieces.quitter(); }
   function fermerScene() {
     if (!E.sceneHote) return;
@@ -679,7 +680,7 @@
   };
   /* rendre toute la mémoire graphique pendant qu'un module vit ; reprendre() rebâtit la même vue */
   /* (le manoir des pièces finies reste ouvert, endormi, réduit à la pièce où l'on est : ses expériences y restent comme on les a laissées) */
-  DM.liberer = () => { if (!E || E.libere || !E.lieu) return; E.libere = DM.ou(); DM.pause(); E.approche = null; E.choisi = null; E.fiche.hidden = true; if (E.sceneHote && window.MANOIR.interne()) { window.MANOIR.oublier(); E.prete = E.avantPiece = null; } libererMoteur(); };
+  DM.liberer = () => { if (!E || E.libere || !E.lieu) return; if (window.VTB) window.VTB.oublier(); E.libere = DM.ou(); DM.pause(); E.approche = null; E.choisi = null; E.fiche.hidden = true; if (E.sceneHote && window.MANOIR.interne()) { window.MANOIR.oublier(); E.prete = E.avantPiece = null; } libererMoteur(); };
   DM.reprendre = async () => {
     if (!E) return; E.enPause = false; E.hote.classList.remove('dm-pause');
     const l = E.libere; E.libere = null;
@@ -688,10 +689,10 @@
   };
   DM.fermer = () => {
     if (!E) return; memoriser(); E.enPause = true; if (E.raf) cancelAnimationFrame(E.raf);
-    fermerScene(); libererMoteur(); E.fin.forEach((f) => f()); E.hote.textContent = ''; E.hote.classList.remove('dm-hote', 'dm-pause'); E = null;
+    if (window.VTB) window.VTB.oublier(); fermerScene(); libererMoteur(); E.fin.forEach((f) => f()); E.hote.textContent = ''; E.hote.classList.remove('dm-hote', 'dm-pause'); E = null;
   };
   /* le retour : la fiche d'abord */
-  DM.retour = () => (DM.portes && DM.portes.fermer()) || (DM.pieces && DM.pieces.reculer()) || lacher() || !!(DM.fermerPanneau && DM.fermerPanneau());
+  DM.retour = () => (window.VT && window.VT.ouverte && window.VT.ouverte() && (window.VT.retour(), true)) || (DM.portes && DM.portes.fermer()) || (DM.pieces && DM.pieces.reculer()) || lacher() || !!(DM.fermerPanneau && DM.fermerPanneau());
   DM.hote = () => E && E.hote;
   DM.ou = () => (E && E.lieu ? { lieu: E.lieu, vue: E.mode === 'scene' && window.MANOIR.etat() ? window.MANOIR.etat().vue : E.vue.id } : null);
   DM.choisirModule = choisir;

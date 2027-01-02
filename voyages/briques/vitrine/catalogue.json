@@ -1,5 +1,521 @@
 {
-  "chasse": { "genre": "tableau", "titre": "La chasse à courre", "texte": "Les renards ont emprunté les chevaux. Le veneur, lui, a pris de l’avance. Les chiens ne prennent pas parti.", "matiere": "Huile sur toile, vernis ambré, essoufflement", "fichier": "images/chasse.webp", "anim": null, "face": 0, "son": null },
-  "carte-kraken": { "genre": "carte", "titre": "La mer du kraken", "texte": "Tout y est indiqué : les récifs, les cascades, les bons mouillages. Le locataire principal aussi.", "matiere": "Parchemin, encres, une odeur de marée", "fichier": "images/carte-kraken.webp", "anim": null, "face": 0, "son": null },
-  "essai": { "genre": "volume", "titre": "Objet d’essai", "texte": "Il tient la place d’une merveille, et il le fait très bien.", "matiere": "Laiton, velours, patience", "fichier": "essai", "anim": { "nom": "action", "duree": 2.4, "boucle": "une fois" }, "face": 0, "son": null }
+ "toile-dejeuner": {
+  "genre": "tableau",
+  "titre": "Le déjeuner de chasse",
+  "texte": "Les cerfs reçoivent. Le service est assuré par des chasseurs, qui font ça très bien et préfèrent ne pas en parler.",
+  "matiere": "Huile sur toile, porcelaine, petits fours",
+  "fichier": "images/toile-dejeuner.webp",
+  "anim": null,
+  "face": 0,
+  "son": null,
+  "cadre": "or",
+  "reve": {
+   "titre": "Le bal",
+   "texte": "Le service a été interrompu : tout le monde danse, sauf les chasseurs, qui gardent les gâteaux.",
+   "matiere": "Huile sur toile, dentelle, grands bois",
+   "fichier": "images/toile-dejeuner-reve.webp"
+  }
+ },
+ "toile-chasse": {
+  "genre": "tableau",
+  "titre": "La chasse à courre",
+  "texte": "Les renards ont emprunté les chevaux. Le veneur, lui, a pris de l’avance. Les chiens ne prennent pas parti.",
+  "matiere": "Huile sur toile, vernis ambré, essoufflement",
+  "fichier": "images/toile-chasse.webp",
+  "anim": null,
+  "face": 0,
+  "son": null,
+  "cadre": "or",
+  "reve": {
+   "titre": "Le veneur change d’avis",
+   "texte": "Finalement, il a trouvé une monture. Les chiens applaudissent, ils sont faciles à convaincre.",
+   "matiere": "Huile sur toile, rayures, réconciliation",
+   "fichier": "images/toile-chasse-reve.webp"
+  }
+ },
+ "toile-tonte": {
+  "genre": "tableau",
+  "titre": "La tonte",
+  "texte": "Une fois par an, les moutons rendent le service. Le berger se tient très droit et ne fait aucun commentaire.",
+  "matiere": "Huile sur toile, laine, ciseaux bien affûtés",
+  "fichier": "images/toile-tonte.webp",
+  "anim": null,
+  "face": 0,
+  "son": null,
+  "cadre": "or",
+  "reve": {
+   "titre": "Plus léger que l’air",
+   "texte": "Débarrassé de tout ce poids, il est monté. Les moutons le tiennent par un fil, par prudence.",
+   "matiere": "Huile sur toile, nuages, trois ficelles",
+   "fichier": "images/toile-tonte-reve.webp"
+  }
+ },
+ "toile-peche": {
+  "genre": "tableau",
+  "titre": "La pêche miraculeuse",
+  "texte": "Les poissons sortent le dimanche. Ils ont apporté leurs cannes, leurs chapeaux et l’appât qui marche à tous les coups : le sandwich.",
+  "matiere": "Huile sur toile, osier, jambon beurre",
+  "fichier": "images/toile-peche.webp",
+  "anim": null,
+  "face": 0,
+  "son": null,
+  "cadre": "or",
+  "reve": {
+   "titre": "La rivière a pris de la hauteur",
+   "texte": "La barque suit le courant, le pêcheur aussi. Les libellules assurent la traction.",
+   "matiere": "Huile sur toile, eau vive, libellules",
+   "fichier": "images/toile-peche-reve.webp"
+  }
+ },
+ "toile-bergere": {
+  "genre": "tableau",
+  "titre": "La sieste",
+  "texte": "La bergère dort, le troupeau tricote. À ce rythme, la couverture sera finie avant le réveil.",
+  "matiere": "Huile sur toile, laine rouge, patience",
+  "fichier": "images/toile-bergere.webp",
+  "anim": null,
+  "face": 0,
+  "son": null,
+  "cadre": "noyer",
+  "reve": {
+   "titre": "La grande couverture",
+   "texte": "Personne n’a pensé à leur dire d’arrêter.",
+   "matiere": "Huile sur toile, laine rouge, beaucoup de laine rouge",
+   "fichier": "images/toile-bergere-reve.webp"
+  }
+ },
+ "toile-cartes": {
+  "genre": "tableau",
+  "titre": "La belote du soir",
+  "texte": "Les chiens jouent, le gibier dort à côté. La journée a été longue pour tout le monde.",
+  "matiere": "Huile sur toile, feutrine, une seule lanterne",
+  "fichier": "images/toile-cartes.webp",
+  "anim": null,
+  "face": 0,
+  "son": null,
+  "cadre": "noyer",
+  "reve": {
+   "titre": "Revanche du gibier",
+   "texte": "Cette fois, c’est le sanglier qui distribue. Les chiens n’en sauront rien.",
+   "matiere": "Huile sur toile, cartes qui volent, bluff",
+   "fichier": "images/toile-cartes-reve.webp"
+  }
+ },
+ "toile-canards": {
+  "genre": "tableau",
+  "titre": "L’affût",
+  "texte": "Bien cachés, les canards observent. En face, on fait de son mieux pour ressembler à un canard.",
+  "matiere": "Huile sur toile, roseaux, longue-vue",
+  "fichier": "images/toile-canards.webp",
+  "anim": null,
+  "face": 0,
+  "son": null,
+  "cadre": "noyer",
+  "reve": {
+   "titre": "La migration",
+   "texte": "Les appelants sont partis les premiers. Restent les bouchons et les grandes questions.",
+   "matiere": "Huile sur toile, brume rose, liège",
+   "fichier": "images/toile-canards-reve.webp"
+  }
+ },
+ "toile-loup": {
+  "genre": "tableau",
+  "titre": "L’insomnie",
+  "texte": "Il compte les moutons. Les moutons comptent aussi, au boulier. Personne n’a sommeil.",
+  "matiere": "Huile sur toile, édredon, camomille froide",
+  "fichier": "images/toile-loup.webp",
+  "anim": null,
+  "face": 0,
+  "son": null,
+  "cadre": "noyer",
+  "reve": {
+   "titre": "Il dort enfin",
+   "texte": "Ne faites pas grincer le parquet. Nous en sommes à douze cent quarante-trois.",
+   "matiere": "Huile sur toile, plumes, silence",
+   "fichier": "images/toile-loup-reve.webp"
+  }
+ },
+ "toile-corbeaux": {
+  "genre": "tableau",
+  "titre": "Le thé de l’épouvantail",
+  "texte": "Il reçoit le jeudi. Les corbeaux viennent en gilet et se tiennent presque bien.",
+  "matiere": "Huile sur toile, paille, argenterie empruntée",
+  "fichier": "images/toile-corbeaux.webp",
+  "anim": null,
+  "face": 0,
+  "son": null,
+  "cadre": "noyer",
+  "reve": {
+   "titre": "L’épouvantail danse",
+   "texte": "La musique est des corbeaux. La nappe n’y survivra pas.",
+   "matiere": "Huile sur toile, coquelicots, violon",
+   "fichier": "images/toile-corbeaux-reve.webp"
+  }
+ },
+ "toile-escargot": {
+  "genre": "tableau",
+  "titre": "La poursuite",
+  "texte": "Toute la chasse est lancée à ses trousses. Elle a fait une pause pour le thé : il y a le temps.",
+  "matiere": "Huile sur toile, herbe tendre, bave d’or",
+  "fichier": "images/toile-escargot.webp",
+  "anim": null,
+  "face": 0,
+  "son": null,
+  "cadre": "or",
+  "reve": {
+   "titre": "La poursuite continue",
+   "texte": "La chasse a fini par le rattraper, puis par monter dessus. On avance.",
+   "matiere": "Huile sur toile, coquille habitable, fenêtres allumées",
+   "fichier": "images/toile-escargot-reve.webp"
+  }
+ },
+ "portrait-renard": {
+  "genre": "tableau",
+  "titre": "Monsieur Goupil, chez lui",
+  "texte": "Il a posé en pantoufles et refuse de recommencer.",
+  "matiere": "Huile, cuir capitonné, assurance",
+  "fichier": "images/portrait-renard.webp",
+  "anim": null,
+  "face": 0,
+  "son": null,
+  "cadre": "or"
+ },
+ "portrait-effraie": {
+  "genre": "tableau",
+  "titre": "La dame au col de dentelle",
+  "texte": "Elle veille la nuit. Le bonnet posé à côté appartient à quelqu’un d’autre.",
+  "matiere": "Huile, dentelle, regard fixe",
+  "fichier": "images/portrait-effraie.webp",
+  "anim": null,
+  "face": 0,
+  "son": null,
+  "cadre": "noyer"
+ },
+ "portrait-cerf": {
+  "genre": "tableau",
+  "titre": "Le lecteur de minuit",
+  "texte": "Il tient sa bougie et attend que vous ayez fini de regarder ses bois.",
+  "matiere": "Huile, tweed, cire chaude",
+  "fichier": "images/portrait-cerf.webp",
+  "anim": null,
+  "face": 0,
+  "son": null,
+  "cadre": "or"
+ },
+ "portrait-macareux": {
+  "genre": "tableau",
+  "titre": "Midi moins une",
+  "texte": "Ponctuel au point d’être en avance sur son propre portrait.",
+  "matiere": "Huile, gousset, plastron amidonné",
+  "fichier": "images/portrait-macareux.webp",
+  "anim": null,
+  "face": 0,
+  "son": null,
+  "cadre": "noyer"
+ },
+ "portrait-pieuvre": {
+  "genre": "tableau",
+  "titre": "La collectionneuse de cuillères",
+  "texte": "Huit cuillères, huit souvenirs. Ne proposez pas le sucrier.",
+  "matiere": "Huile, fraise plissée, argenterie",
+  "fichier": "images/portrait-pieuvre.webp",
+  "anim": null,
+  "face": 0,
+  "son": null,
+  "cadre": "or"
+ },
+ "portrait-heron": {
+  "genre": "tableau",
+  "titre": "Après le thé",
+  "texte": "Il a replié ses ailes pour tenir dans le fauteuil. Personne ne lui avait demandé.",
+  "matiere": "Huile, velours vert, porcelaine",
+  "fichier": "images/portrait-heron.webp",
+  "anim": null,
+  "face": 0,
+  "son": null,
+  "cadre": "noyer"
+ },
+ "portrait-ours": {
+  "genre": "tableau",
+  "titre": "La robe de chambre",
+  "texte": "Venu de loin, il a trouvé ici le seul vêtement à sa taille et ne le quitte plus.",
+  "matiere": "Huile, velours bleu nuit, douceur",
+  "fichier": "images/portrait-ours.webp",
+  "anim": null,
+  "face": 0,
+  "son": null,
+  "cadre": "or"
+ },
+ "portrait-chat": {
+  "genre": "tableau",
+  "titre": "Son Altesse",
+  "texte": "Un œil ouvert : la séance de pose est tolérée, pas approuvée.",
+  "matiere": "Huile, dentelle, condescendance",
+  "fichier": "images/portrait-chat.webp",
+  "anim": null,
+  "face": 0,
+  "son": null,
+  "cadre": "or"
+ },
+ "portrait-lievre": {
+  "genre": "tableau",
+  "titre": "L’amiral à l’oreiller",
+  "texte": "Aucune bataille, aucune défaite, d’excellentes nuits.",
+  "matiere": "Huile, épaulettes, plume d’oie",
+  "fichier": "images/portrait-lievre.webp",
+  "anim": null,
+  "face": 0,
+  "son": null,
+  "cadre": "noyer"
+ },
+ "portrait-blaireau": {
+  "genre": "tableau",
+  "titre": "Le plaid écossais",
+  "texte": "Il n’a pas d’avis avant le dîner, et très peu après.",
+  "matiere": "Huile, laine à carreaux, monocle",
+  "fichier": "images/portrait-blaireau.webp",
+  "anim": null,
+  "face": 0,
+  "son": null,
+  "cadre": "noyer"
+ },
+ "portrait-herisson": {
+  "genre": "tableau",
+  "titre": "La petite dernière",
+  "texte": "Le fauteuil est un peu grand. La boîte à musique est juste à sa taille.",
+  "matiere": "Huile, velours rouge, mécanique à ressort",
+  "fichier": "images/portrait-herisson.webp",
+  "anim": null,
+  "face": 0,
+  "son": null,
+  "cadre": "or"
+ },
+ "portrait-crapaud": {
+  "genre": "tableau",
+  "titre": "La bouillotte",
+  "texte": "Homme du monde, frileux, très attaché à son caoutchouc rouge.",
+  "matiere": "Huile, velours prune, eau chaude",
+  "fichier": "images/portrait-crapaud.webp",
+  "anim": null,
+  "face": 0,
+  "son": null,
+  "cadre": "noyer"
+ },
+ "portrait-taupe": {
+  "genre": "tableau",
+  "titre": "La grande jardinière",
+  "texte": "Deux paires de lunettes et une petite pelle : elle voit très bien où creuser.",
+  "matiere": "Huile, velours grenat, terre fine",
+  "fichier": "images/portrait-taupe.webp",
+  "anim": null,
+  "face": 0,
+  "son": null,
+  "cadre": "or"
+ },
+ "portrait-loutre": {
+  "genre": "tableau",
+  "titre": "Le capitaine",
+  "texte": "Sa boussole indique toujours le nord. Lui préfère la rivière.",
+  "matiere": "Huile, galons, laiton",
+  "fichier": "images/portrait-loutre.webp",
+  "anim": null,
+  "face": 0,
+  "son": null,
+  "cadre": "or"
+ },
+ "portrait-absent": {
+  "genre": "tableau",
+  "titre": "Absent pour le moment",
+  "texte": "Le thé fume encore. Il ne devrait pas tarder.",
+  "matiere": "Huile, velours orange, traces de pattes",
+  "fichier": "images/portrait-absent.webp",
+  "anim": null,
+  "face": 0,
+  "son": null,
+  "cadre": "noyer"
+ },
+ "carte-tortue": {
+  "genre": "carte",
+  "titre": "Le pays sur le dos",
+  "texte": "Sept contrées, une seule carapace. Les habitants demandent qu’on ne la réveille pas.",
+  "matiere": "Parchemin, outremer, grande lenteur",
+  "fichier": "images/carte-tortue.webp",
+  "anim": null,
+  "face": 0,
+  "son": null
+ },
+ "carte-encre": {
+  "genre": "carte",
+  "titre": "La tache et ses environs",
+  "texte": "Un encrier s’est renversé. La seiche assure qu’elle n’y est pour rien.",
+  "matiere": "Parchemin, encre noire, beaucoup trop",
+  "fichier": "images/carte-encre.webp",
+  "anim": null,
+  "face": 0,
+  "son": null
+ },
+ "carte-vents": {
+  "genre": "carte",
+  "titre": "La table des quatre vents",
+  "texte": "Quatre souffleurs aux quatre coins, un seul tourbillon au milieu, et personne pour céder la priorité.",
+  "matiere": "Gravure, ardoise, courants d’air",
+  "fichier": "images/carte-vents.webp",
+  "anim": null,
+  "face": 0,
+  "son": null
+ },
+ "carte-kraken": {
+  "genre": "carte",
+  "titre": "La mer du kraken",
+  "texte": "Tout y est indiqué : les récifs, les cascades, les bons mouillages. Le locataire principal aussi.",
+  "matiere": "Parchemin, encres, une odeur de marée",
+  "fichier": "images/carte-kraken.webp",
+  "anim": null,
+  "face": 0,
+  "son": null,
+  "reve": {
+   "titre": "La mer sans son kraken",
+   "texte": "Les récifs sont là, les navires aussi. Il manque quelqu’un, et cela se voit beaucoup.",
+   "matiere": "Parchemin, encres, un grand blanc",
+   "fichier": "images/carte-kraken-reve.webp"
+  }
+ },
+ "carte-blanche": {
+  "genre": "carte",
+  "titre": "La carte blanche",
+  "texte": "Cette carte attend la suite.",
+  "matiere": "Parchemin neuf, une petite nef, de la place",
+  "fichier": "images/carte-blanche.webp",
+  "anim": null,
+  "face": 0,
+  "son": null
+ },
+ "carte-serpent": {
+  "genre": "carte",
+  "titre": "La route qui ondule",
+  "texte": "Le chemin le plus court fait de grands détours, et il a des écailles.",
+  "matiere": "Parchemin enluminé, vert pré, moulins",
+  "fichier": "images/carte-serpent.webp",
+  "anim": null,
+  "face": 0,
+  "son": null
+ },
+ "carte-horloges": {
+  "genre": "carte",
+  "titre": "Le désert des heures",
+  "texte": "Ici, chaque cadran donne son avis. Les chameaux n’en écoutent aucun.",
+  "matiere": "Parchemin, sable doré, ressorts",
+  "fichier": "images/carte-horloges.webp",
+  "anim": null,
+  "face": 0,
+  "son": null
+ },
+ "carte-foret": {
+  "genre": "carte",
+  "titre": "La forêt qui marche",
+  "texte": "Relevé exact au moment de l’impression. Depuis, les arbres ont continué.",
+  "matiere": "Gravure, vert mousse, racines",
+  "fichier": "images/carte-foret.webp",
+  "anim": null,
+  "face": 0,
+  "son": null
+ },
+ "carte-labyrinthe": {
+  "genre": "carte",
+  "titre": "Le labyrinthe",
+  "texte": "Le centre est occupé. La sortie est laissée à l’appréciation du visiteur.",
+  "matiere": "Gravure, pierre, fil perdu",
+  "fichier": "images/carte-labyrinthe.webp",
+  "anim": null,
+  "face": 0,
+  "son": null,
+  "reve": {
+   "titre": "Le labyrinthe, centre libre",
+   "texte": "Le centre est libre. Ce n’est pas forcément une bonne nouvelle.",
+   "matiere": "Gravure, pierre, place vacante",
+   "fichier": "images/carte-labyrinthe-reve.webp"
+  }
+ },
+ "carte-abysses": {
+  "genre": "carte",
+  "titre": "Les grands fonds",
+  "texte": "Les navires passent dessus en sifflotant. C’est la meilleure conduite à tenir.",
+  "matiere": "Gravure, bleu d’abysse, fil à plomb",
+  "fichier": "images/carte-abysses.webp",
+  "anim": null,
+  "face": 0,
+  "son": null,
+  "reve": {
+   "titre": "Les grands fonds, sans personne",
+   "texte": "Les habitants sont sortis. Leurs places sont gardées.",
+   "matiere": "Gravure, bleu d’abysse, silhouettes",
+   "fichier": "images/carte-abysses-reve.webp"
+  }
+ },
+ "carte-iles": {
+  "genre": "carte",
+  "titre": "Les îles qui somnolent",
+  "texte": "Accostez doucement, et de préférence loin des narines.",
+  "matiere": "Gravure, écume, mousse à barbe",
+  "fichier": "images/carte-iles.webp",
+  "anim": null,
+  "face": 0,
+  "son": null,
+  "reve": {
+   "titre": "Les îles qui ronflent",
+   "texte": "Même archipel, sommeil plus profond. On navigue sur la pointe des pieds.",
+   "matiere": "Gravure, écume, ronflements",
+   "fichier": "images/carte-iles-reve.webp"
+  }
+ },
+ "carte-chat": {
+  "genre": "carte",
+  "titre": "L’île en rond",
+  "texte": "Une île entière tient dans sa sieste. Les bateaux font le tour sans klaxonner.",
+  "matiere": "Parchemin enluminé, turquoise, ronron",
+  "fichier": "images/carte-chat.webp",
+  "anim": null,
+  "face": 0,
+  "son": null
+ },
+ "carte-nuages": {
+  "genre": "carte",
+  "titre": "L’archipel d’en haut",
+  "texte": "Aucune route, quelques montgolfières, des baleines qui ne devraient pas être là.",
+  "matiere": "Parchemin enluminé, coton, altitude",
+  "fichier": "images/carte-nuages.webp",
+  "anim": null,
+  "face": 0,
+  "son": null
+ },
+ "carte-ville": {
+  "genre": "carte",
+  "titre": "La ville en colimaçon",
+  "texte": "Les adresses se suivent, se suivent, et finissent chez le propriétaire.",
+  "matiere": "Parchemin enluminé, tuiles, lenteur",
+  "fichier": "images/carte-ville.webp",
+  "anim": null,
+  "face": 0,
+  "son": null
+ },
+ "carte-dormeurs": {
+  "genre": "carte",
+  "titre": "Le pays qui dort",
+  "texte": "Les collines respirent. Les villageois ont appris à vivre avec.",
+  "matiere": "Parchemin enluminé, prairie, oreillers",
+  "fichier": "images/carte-dormeurs.webp",
+  "anim": null,
+  "face": 0,
+  "son": null
+ },
+ "carte-sirene": {
+  "genre": "carte",
+  "titre": "La côte au grand peigne",
+  "texte": "Elle démêle les courants depuis des années. Les marins évitent de la presser.",
+  "matiere": "Parchemin enluminé, écailles, écume",
+  "fichier": "images/carte-sirene.webp",
+  "anim": null,
+  "face": 0,
+  "son": null
+ }
 }

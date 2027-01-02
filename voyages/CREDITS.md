@@ -523,3 +523,7 @@ D'après l'algorithme FXAA (Timothy Lottes, NVIDIA, 2009), réécrit en version 
 
 ## Profils (29/12/2026)
 Images générées par l'outil en ligne de commande d'OpenAI (compte du commanditaire), consignes résumées : `briques/profils/images/av/` (seize têtes, huit coiffes, huit accessoires de visage, huit habits, peints sur fond uni puis détourés), `registre.webp` (registre des visiteurs sur son lutrin), `fond-atelier.webp` (atelier du portraitiste), `fonds/` (six fonds de portrait) et `medailles/` (neuf médailles).
+
+## La vitrine (`briques/vitrine`, regarder une merveille de près)
+- **three.js 0.187.0** (MIT), celui du Refuge ; `GLTFLoader` et `MeshoptDecoder` (meshoptimizer, MIT) de la même version, assemblés en script classique dans `vt-gltf.js`. Licence : `briques/refuge/vendor/LICENCE-three-MIT.txt`.
+- Tableaux et cartes : les images originales des pièces du manoir. Cadres, parchemin et plaque : dessinés par le code. Sons : synthétisés.

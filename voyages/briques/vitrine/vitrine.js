@@ -14,7 +14,16 @@
   /* ---------- fichiers (file:// : XHR, puis une adresse blob, que WebGL accepte) ---------- */
   const lire = (url, type) => new Promise((ok, non) => { const x = new XMLHttpRequest(); x.open('GET', BASE + url); x.responseType = type || 'text'; x.onload = () => ((x.status === 200 || x.status === 0) && x.response ? ok(x.response) : non(new Error(url))); x.onerror = () => non(new Error(url)); x.send(); });
   const image = async (url) => { const u = URL.createObjectURL(await lire(url, 'blob')), im = new Image(); try { await new Promise((ok, non) => { im.onload = ok; im.onerror = () => non(new Error(url)); im.src = u; }); await (im.decode ? im.decode().catch(() => {}) : 0); } finally { URL.revokeObjectURL(u); } return im; };
-  VT.charger = async () => catalogue || (catalogue = VT.catalogue = JSON.parse(await lire('catalogue.json')));
+  /* le catalogue des murs, et celui des volumes s'il est là */
+  VT.charger = async () => {
+    if (catalogue) return catalogue;
+    const a = JSON.parse(await lire('catalogue.json')); let b = {}; try { b = JSON.parse(await lire('catalogue-volumes.json')); } catch (e) { /* pas encore de volumes */ }
+    return (catalogue = VT.catalogue = Object.assign({}, b, a));
+  };
+  /* ce qui ne sert qu'à certains objets, chargé la première fois qu'on en a besoin */
+  const charges = {};
+  const ajouter = (nom, css) => charges[nom] || (charges[nom] = new Promise((ok) => { const b = document.createElement(css ? 'link' : 'script'); if (css) { b.rel = 'stylesheet'; b.href = BASE + nom; } else b.src = BASE + nom; b.onload = () => ok(true); b.onerror = () => { delete charges[nom]; b.remove(); ok(false); }; document.head.appendChild(b); }));
+  const style = () => (document.querySelector('link[href$="vitrine.css"]') ? Promise.resolve() : ajouter('vitrine.css', true));
   VT.connait = (id) => !!(catalogue && catalogue[id]);
 
   /* ---------- les sons : un glissement, un petit ting (par la sortie commune si la page l'a) ---------- */
@@ -42,7 +51,7 @@
         for (const w of [64, 40, 72, 48]) c = pas(c, w, Math.max(2, Math.round(w * r)));
         for (const w of [96, 192, 384, 768]) c = pas(c, w, Math.max(2, Math.round(w * r)));
         const k = Math.max(W / c.width, H / c.height) * 1.08; g.drawImage(c, (W - c.width * k) / 2, (H - c.height * k) / 2, c.width * k, c.height * k);
-        g.fillStyle = 'rgba(11,7,4,.46)'; g.fillRect(0, 0, W, H);
+        g.fillStyle = 'rgba(11,7,4,.38)'; g.fillRect(0, 0, W, H);
       } catch (e) { g.fillStyle = '#080604'; g.fillRect(0, 0, W, H); }
     }
     const x = cx * W / innerWidth, y = cy * H / innerHeight;
@@ -116,39 +125,55 @@
     for (const x of [64, 192]) { g.fillStyle = '#f4f4f4'; g.beginPath(); g.arc(x, x === 64 ? 30 : 98, 10, 0, 7); g.fill(); }
     const t = new T.CanvasTexture(c); t.wrapS = T.RepeatWrapping; t.anisotropy = 4; return t;
   }
-  function cadre(T, l, h, env) {
-    const G = new T.Group(), or = (o) => new T.MeshStandardMaterial(Object.assign({ color: 0xd8ac58, metalness: 1, roughness: .34, envMap: env, envMapIntensity: 1.25 }, o));
-    const bois = new T.MeshStandardMaterial({ color: 0x24130a, metalness: .1, roughness: .38, envMap: env, envMapIntensity: .7 });
+  /* la même moulure autour d'un ovale */
+  function moulureOvale(T, l, h, profil) {
+    const P = [], N = [], U = [], I = [], L = profil.length, M = 160; let s = 0, ax = l / 2, ay = 0;
+    for (let k = 0; k <= M; k++) {
+      const a = k / M * Math.PI * 2, x = Math.cos(a) * l / 2, y = Math.sin(a) * h / 2; let nx = Math.cos(a) * h, ny = Math.sin(a) * l; const n = Math.hypot(nx, ny); nx /= n; ny /= n; s += Math.hypot(x - ax, y - ay); ax = x; ay = y;
+      profil.forEach(([o, z], i) => { const p = profil[Math.max(0, i - 1)], q = profil[Math.min(L - 1, i + 1)], d = q[0] - p[0], dz = q[1] - p[1], m = Math.hypot(d, dz) || 1; P.push(x + nx * o, y + ny * o, z); N.push(-dz / m * nx, -dz / m * ny, d / m); U.push(s, i / (L - 1)); });
+    }
+    for (let k = 0; k < M; k++) for (let i = 0; i < L - 1; i++) { const a = k * L + i, b = a + L; I.push(a, a + 1, b, a + 1, b + 1, b); }
+    const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new T.Float32BufferAttribute(N, 3)); g.setAttribute('uv', new T.Float32BufferAttribute(U, 2)); g.setIndex(I); return g;
+  }
+  const TEINTES = {
+    or: { or: 0xd8ac58, creux: 0x8a6a34, coeur: 0xd2a450, bois: 0x24130a },
+    noyer: { or: 0xc89a4c, creux: 0x4a2a12, coeur: 0x6e3c1a, bois: 0x33190b, boiseux: true },
+    ebene: { or: 0xe0b660, creux: 0x1a110b, coeur: 0xcf9f4c, bois: 0x0f0a07 },
+  };
+  function cadre(T, l, h, env, modele, ovale) {
+    const K = TEINTES[modele] || TEINTES.or;
+    const G = new T.Group(), or = (o) => new T.MeshStandardMaterial(Object.assign({ color: K.or, metalness: 1, roughness: .34, envMap: env, envMapIntensity: 1.25 }, o));
+    const bois = new T.MeshStandardMaterial({ color: K.bois, metalness: .1, roughness: .38, envMap: env, envMapIntensity: .7 });
     const sc = sculpture(T); sc.repeat.set(1 / .34, 1);
-    const seg = (prof, mat) => { G.add(new T.Mesh(moulure(T, l, h, prof), mat)); };
+    const seg = (prof, mat) => { G.add(new T.Mesh((ovale ? moulureOvale : moulure)(T, l, h, prof), mat)); };
     seg([[-.012, -.01], [-.012, .030], [.006, .040]], or({ roughness: .22 }));                  // la feuillure
     seg(arc(.006, .040, .040, .052, .010, 8), or({ roughness: .26 }));
-    seg(arc(.040, .052, .074, .066, -.012, 8), or({ color: 0x8a6a34, roughness: .52 }));        // la gorge, patinée
-    seg(arc(.074, .066, .178, .084, .052, 16), or({ bumpMap: sc, bumpScale: 3.6, color: 0xd2a450, roughness: .36 }));
-    seg(arc(.178, .084, .196, .062, .006, 5), or({ color: 0x8a6a34, roughness: .5 }));
+    seg(arc(.040, .052, .074, .066, -.012, 8), or({ color: K.creux, roughness: .52 }));        // la gorge, patinée
+    seg(arc(.074, .066, .178, .084, .052, 16), or(Object.assign({ bumpMap: sc, bumpScale: 3.6, color: K.coeur, roughness: .36 }, K.boiseux ? { metalness: .35, roughness: .3 } : {})));
+    seg(arc(.178, .084, .196, .062, .006, 5), or({ color: K.creux, roughness: .5 }));
     seg(arc(.196, .062, .232, .060, .012, 8), bois);
     seg(arc(.232, .060, .262, .030, .020, 10), or({ roughness: .28 }));
     seg([[.262, .030], [.262, -.075]], bois);
     /* les perles */
-    const boule = new T.SphereGeometry(1, 10, 8), perles = (o, z, r, pas, mat) => { const pts = [], w = l + 2 * o, hh = h + 2 * o, nx = Math.max(2, Math.round(w / pas)), ny = Math.max(2, Math.round(hh / pas)); for (let i = 0; i < nx; i++) pts.push([-w / 2 + w * i / nx, hh / 2], [w / 2 - w * i / nx, -hh / 2]); for (let i = 0; i < ny; i++) pts.push([w / 2, hh / 2 - hh * i / ny], [-w / 2, -hh / 2 + hh * i / ny]); const m = new T.InstancedMesh(boule, mat, pts.length), q = new T.Matrix4(); pts.forEach(([x, y], i) => m.setMatrixAt(i, q.makeScale(r, r, r).setPosition(x, y, z))); G.add(m); };
+    const boule = new T.SphereGeometry(1, 10, 8), perles = (o, z, r, pas, mat) => { if (ovale) { const a_ = l / 2 + o, b_ = h / 2 + o, n = Math.round(Math.PI * (a_ + b_) / pas), m = new T.InstancedMesh(boule, mat, n), q = new T.Matrix4(); for (let i = 0; i < n; i++) { const a = i / n * Math.PI * 2; m.setMatrixAt(i, q.makeScale(r, r, r).setPosition(Math.cos(a) * a_, Math.sin(a) * b_, z)); } G.add(m); return; } const pts = [], w = l + 2 * o, hh = h + 2 * o, nx = Math.max(2, Math.round(w / pas)), ny = Math.max(2, Math.round(hh / pas)); for (let i = 0; i < nx; i++) pts.push([-w / 2 + w * i / nx, hh / 2], [w / 2 - w * i / nx, -hh / 2]); for (let i = 0; i < ny; i++) pts.push([w / 2, hh / 2 - hh * i / ny], [-w / 2, -hh / 2 + hh * i / ny]); const m = new T.InstancedMesh(boule, mat, pts.length), q = new T.Matrix4(); pts.forEach(([x, y], i) => m.setMatrixAt(i, q.makeScale(r, r, r).setPosition(x, y, z))); G.add(m); };
     perles(.026, .056, .0105, .027, or({ roughness: .2 }));
     perles(.214, .068, .0085, .021, or({ roughness: .25 }));
     /* les fleurons d'angle */
     const or2 = or({ color: 0xe0b660, roughness: .26 });
-    for (const sx of [-1, 1]) for (const sy of [-1, 1]) {
+    for (const [sx, sy] of ovale ? [[0, 1], [0, -1], [1, 0], [-1, 0]] : [[-1, -1], [-1, 1], [1, -1], [1, 1]]) {
       const f = new T.Group(); f.position.set(sx * (l / 2 + .128), sy * (h / 2 + .128), .128); f.rotation.z = Math.atan2(sy, sx);
       for (let i = 0; i < 8; i++) { const p = new T.Mesh(boule, or2), a = i * Math.PI / 4, grand = i % 2 === 0 ? 1 : .72; p.scale.set(.052 * grand, .022 * grand, .016); p.position.set(Math.cos(a) * .05 * grand, Math.sin(a) * .05 * grand, 0); p.rotation.z = a; f.add(p); }
       const coeur = new T.Mesh(boule, or2); coeur.scale.set(.031, .031, .03); coeur.position.z = .008; f.add(coeur);
       const anneau = new T.Mesh(new T.TorusGeometry(.04, .008, 8, 28), or2); anneau.position.z = .006; f.add(anneau); G.add(f);
     }
-    const dos = new T.Mesh(new T.PlaneGeometry(l + .524, h + .524), bois); dos.position.z = -.075; dos.rotation.y = Math.PI; G.add(dos);
+    const dos = new T.Mesh(ovale ? new T.CircleGeometry(.5, 96).scale(l + .524, h + .524, 1) : new T.PlaneGeometry(l + .524, h + .524), bois); dos.position.z = -.075; dos.rotation.y = Math.PI; G.add(dos);
     G.userData = { l: l + .524, h: h + .524 }; return G;
   }
 
   const SOMMET = 'varying vec2 vUv; varying vec3 vN, vP, vL; void main(){ vUv=uv; vL=position; vN=normalize(mat3(modelMatrix)*normal); vec4 w=modelMatrix*vec4(position,1.); vP=w.xyz; gl_Position=projectionMatrix*viewMatrix*w; }';
   const BRUIT = 'float h21(vec2 p){ p=fract(p*vec2(123.34,456.21)); p+=dot(p,p+45.32); return fract(p.x*p.y); } float br(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.-2.*f); return mix(mix(h21(i),h21(i+vec2(1,0)),f.x), mix(h21(i+vec2(0,1)),h21(i+1.),f.x), f.y); }';
   /* la toile peinte : la couleur de l'image telle quelle, l'épaisseur de la pâte, la trame de près, le vernis qui glisse */
-  const TOILE = 'uniform sampler2D carte; uniform vec2 taille, texel; uniform float zoom, passe; varying vec2 vUv; varying vec3 vN, vP;' + BRUIT +
+  const TOILE = 'uniform sampler2D carte; uniform vec2 taille, texel; uniform float zoom, passe, ovale; varying vec2 vUv; varying vec3 vN, vP;' + BRUIT +
     'float lum(vec2 u){ return dot(texture2D(carte,u).rgb, vec3(.3,.6,.1)); }' +
     'void main(){ vec3 c=texture2D(carte,vUv).rgb; float pres=smoothstep(1.4,3.2,zoom);' +
     ' vec2 pate=vec2(lum(vUv+vec2(texel.x,0.))-lum(vUv-vec2(texel.x,0.)), lum(vUv+vec2(0.,texel.y))-lum(vUv-vec2(0.,texel.y)));' +
@@ -157,7 +182,7 @@
     ' vec3 V=normalize(cameraPosition-vP), L=normalize(vec3(-.42,.62,.66)), R=reflect(-V,N);' +
     ' c*=1.+dot(N.xy,L.xy)*(.10+.20*pres)-.02; c*=1.+(br(q*.5)-.5)*.11*pres;' +
     ' c*=mix(.80,1.07,smoothstep(1.25,.0,distance(vUv*vec2(1.5,1.),vec2(.72,1.04))));' +       /* la lampe de tableau, en haut */
-    ' float bord=min(min(vUv.x,1.-vUv.x)*taille.x, (1.-vUv.y)*taille.y); c*=mix(.48,1.,smoothstep(0.,.05,bord));' +   /* l’ombre de la feuillure */
+    ' float bord=min(min(vUv.x,1.-vUv.x)*taille.x, (1.-vUv.y)*taille.y); if(ovale>.5) bord=(.5-length(vUv-.5))*min(taille.x,taille.y); c*=mix(.48,1.,smoothstep(0.,.05,bord));' +   /* l’ombre de la feuillure */
     ' float s=max(dot(R,L),0.); float v=pow(s,90.)*.42+pow(s,12.)*.085;' +
     ' float bande=(R.x*1.5+R.y*.8)+(vUv.x-.5)*.35+(vUv.y-.5)*.2; v+=exp(-pow((bande+.62)*5.,2.))*.085+exp(-pow((bande-.50)*11.,2.))*.05;' +
     ' v+=exp(-pow((vUv.x+vUv.y*.45-passe)*6.,2.))*.20;' +      /* l’éclat de l’arrivée */
@@ -174,11 +199,13 @@
     ' c*=mix(.86,1.05,smoothstep(1.35,0.,distance(vUv*vec2(1.5,1.),vec2(.6,1.05))));' +
     ' c+=vec3(1.,.9,.7)*(pow(max(dot(reflect(-V,N),L),0.),14.)*.07 + exp(-pow((vUv.x+vUv.y*.45-passe)*6.,2.))*.13);' +
     ' gl_FragColor=vec4(c,1.); }';
-  const uniformes = (T, tex, l, h) => ({ carte: { value: tex }, taille: { value: new T.Vector2(l, h) }, texel: { value: new T.Vector2(1.3 / tex.image.width, 1.3 / tex.image.height) }, zoom: { value: 1 }, passe: { value: -1 } });
+  const uniformes = (T, tex, l, h) => ({ carte: { value: tex }, taille: { value: new T.Vector2(l, h) }, texel: { value: new T.Vector2(1.3 / tex.image.width, 1.3 / tex.image.height) }, zoom: { value: 1 }, passe: { value: -1 }, ovale: { value: 0 } });
 
-  function tableau(T, tex, env) {
-    const im = tex.image, r = im.width / im.height, l = r >= 1 ? 2 : 2 * r, h = r >= 1 ? 2 / r : 2, G = cadre(T, l, h, env);
-    const u = uniformes(T, tex, l, h), m = new T.Mesh(new T.PlaneGeometry(l, h), new T.ShaderMaterial({ uniforms: u, vertexShader: SOMMET, fragmentShader: TOILE })); m.position.z = .012; G.add(m);
+  function tableau(T, tex, env, modele, ovale) {
+    const im = tex.image, r = im.width / im.height, l = r >= 1 ? 2 : 2 * r, h = r >= 1 ? 2 / r : 2, G = cadre(T, l, h, env, modele, ovale);
+    const u = uniformes(T, tex, l, h); u.ovale.value = ovale ? 1 : 0;
+    let gm; if (ovale) { gm = new T.CircleGeometry(.5, 160); gm.scale(l, h, 1); const p = gm.attributes.position, uv = gm.attributes.uv; for (let i = 0; i < p.count; i++) uv.setXY(i, p.getX(i) / l + .5, p.getY(i) / h + .5); } else gm = new T.PlaneGeometry(l, h);
+    const m = new T.Mesh(gm, new T.ShaderMaterial({ uniforms: u, vertexShader: SOMMET, fragmentShader: TOILE })); m.position.z = .012; G.add(m);
     G.userData.u = u; return G;
   }
   function parchemin(T, tex, env) {
@@ -218,6 +245,7 @@
       for (let i = 0; i < 3; i++) { const a = new T.Mesh(new T.TorusGeometry(.86, .028, 12, 80), laiton); a.rotation.set(i * 1.05, i * .6, 0); objet.add(a); }
       const q = new T.Quaternion(), pistes = [0, .25, .5, .75, 1].flatMap((t) => q.setFromAxisAngle(new T.Vector3(0, 0, 1), t * Math.PI * 2).toArray()); clips = [new T.AnimationClip('action', 2.4, [new T.QuaternionKeyframeTrack('noeud.quaternion', [0, .6, 1.2, 1.8, 2.4], pistes)])];
     } else {
+      if (!VT.GLTFLoader && !T.GLTFLoader) await ajouter('vt-gltf.js'); if (!VT.habiller) await ajouter('vt-matieres.js');
       const Charge = VT.GLTFLoader || T.GLTFLoader; if (!Charge) throw new Error('pas de lecteur GLB dans la page');
       const g = await new Promise(async (ok, non) => { try { new Charge().parse(await lire(f.fichier, 'arraybuffer'), '', ok, non); } catch (e) { non(e); } });
       objet = g.scene; clips = g.animations; if (VT.habiller) VT.habiller(objet, env);
@@ -245,7 +273,8 @@
     if (S) return false; const T = racine.THREE; if (!T) return false;
     const e = S = { id, o, t: 0, part: 0, pret: false };
     try {
-      const C = await VT.charger(); const f = e.f = C[id]; if (!f) throw new Error('inconnu : ' + id);
+      const [C] = await Promise.all([VT.charger(), style()]); let f = C[id]; if (!f) throw new Error('inconnu : ' + id);
+      if (o.reve && f.reve) f = Object.assign({}, f, f.reve); e.f = f;
       const plat = f.genre !== 'volume';
       const im = plat ? await image(f.fichier) : null; if (S !== e) return false;
       const hote = e.hote = document.createElement('div'); hote.className = 'vt'; hote.setAttribute('role', 'dialog'); hote.setAttribute('aria-modal', 'true'); hote.setAttribute('aria-label', f.titre);
@@ -264,7 +293,7 @@
       const cle = new T.DirectionalLight(0xffe2b8, 2.1); cle.position.set(-3, 4, 4); scene.add(cle);
       const contre = new T.DirectionalLight(0x9db8ff, .8); contre.position.set(4, 1, -1); scene.add(contre);
       let tex = null; if (plat) { tex = new T.Texture(im); tex.needsUpdate = true; tex.anisotropy = rendu.capabilities.getMaxAnisotropy(); tex.generateMipmaps = true; }
-      const objet = e.objet = f.genre === 'tableau' ? tableau(T, tex, env) : f.genre === 'carte' ? parchemin(T, tex, env) : await volume(T, f, env); if (S !== e) return false;
+      const objet = e.objet = f.genre === 'tableau' ? tableau(T, tex, env, o.cadre || f.cadre, o.ovale) : f.genre === 'carte' ? parchemin(T, tex, env) : await volume(T, f, env); if (S !== e) return false;
       const porte = e.porte = new T.Group(); porte.add(objet); scene.add(porte);
       if (plat) { e.ombre = new T.Mesh(new T.PlaneGeometry(objet.userData.l * 1.5, objet.userData.h * 1.55), new T.MeshBasicMaterial({ map: rondDoux(T, 'rgba(0,0,0,', .85), transparent: true, depthWrite: false })); e.ombre.position.z = -.4; }
       else { e.ombre = socle(T, objet.userData.bas - .06, env); }
@@ -297,8 +326,9 @@
     const W = e.W = e.hote.clientWidth, H = e.H = e.hote.clientHeight, petit = H <= 520;
     e.rendu.setPixelRatio(Math.min(devicePixelRatio || 1, W * H > 1500000 ? 1.25 : 1.75)); e.rendu.setSize(W, H, false);
     const p = e.plaque, pl = p.offsetWidth, ph = p.offsetHeight, dr = parseFloat(getComputedStyle(p).right) || 0;
-    const libre = W - pl - dr; e.cx = libre / 2 + (petit ? 0 : 8); e.cy = H / 2 + (petit ? 2 : 0);
-    const u = e.objet.userData, larg = libre - (petit ? 22 : 80), haut = H - (petit ? 26 : 74);
+    const libre = W - pl - dr; const br = document.querySelector('.rm-racine button'), rb = br && br.getBoundingClientRect(), coin = rb && rb.width && rb.left < 100 && rb.top < H / 2 ? (petit ? 34 : 56) : 0;   /* le bouton des remarques, s'il est là */
+    e.cx = libre / 2 + coin / 2 + (petit ? 0 : 8); e.cy = H / 2 + (petit ? 2 : 0);
+    const u = e.objet.userData, larg = libre - coin - (petit ? 22 : 80), haut = H - (petit ? 26 : 74);
     e.ppu = Math.min(larg / u.l, haut / u.h);          // points d'écran par unité, au repos
     e.cam.aspect = W / H; e.dist = H / (2 * Math.tan(e.cam.fov * RAD / 2) * e.ppu); e.cam.position.set(0, 0, e.dist); e.cam.lookAt(0, 0, 0);
     const im = e.objet.userData.u && e.objet.userData.u.carte.value.image; e.zmax = e.plat && im ? borne(im.width / (2 * e.ppu) * 2.6, 3.5, 7) : 3.5;
@@ -404,6 +434,17 @@
     if (e.hote) e.hote.remove();
     const f = e.o && e.o.surFermeture; if (f) { e.o.surFermeture = null; f(); }
   }
+
+  /* ---------- la manette : stick droit tourner, gâchettes zoomer, A jouer, B fermer ; stick gauche déplacer ---------- */
+  VT.tourner = (x, y, dt) => { const e = S; if (!e || e.part || (!x && !y)) return; e.repos = 0; if (e.plat) { const m = 35 * RAD; e.ry = borne(e.ry + x * 1.1 * dt, -m, m); e.rx = borne(e.rx + y * 1.1 * dt, -m, m); } else tournerQ(e, x * 2.4 * dt, y * 2.4 * dt); };
+  VT.deplacer = (x, y, dt) => { const e = S; if (!e || e.part || (!x && !y)) return; e.repos = 0; e.x -= x * 1.4 * dt; e.y += y * 1.4 * dt; caler(e); };
+  VT.approcher = (k) => { const e = S; if (!e || e.part || !k) return; e.repos = 0; zoomer(e, e.zoom * Math.exp(k), e.zoom > 1.3 ? e.W / 2 : e.cx, e.cy); };
+  VT.animer = () => { const e = S; if (e && e.pret && !e.plat) jouer(e); };
+  VT.manette = () => ({
+    stickD: { nom: 'Tourner', bouger: (x, y, dt) => VT.tourner(x, y, dt) }, stickG: { nom: 'Déplacer', bouger: (x, y, dt) => VT.deplacer(x, y, dt) },
+    LT: { nom: 'Éloigner', tenir: (v, dt) => VT.approcher(-1.4 * v * dt) }, RT: { nom: 'Approcher', tenir: (v, dt) => VT.approcher(1.4 * v * dt) },
+    A: { nom: 'Animer', faire: () => VT.animer() }, B: { nom: 'Fermer', faire: () => VT.fermer() },
+  });
 
   /* ---------- essais ---------- */
   VT.pas = (dt, n = 1) => { for (let i = 0; i < n && S && S.pret; i++) avancer(S, dt); if (S && S.pret) dessiner(S); };

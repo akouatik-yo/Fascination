@@ -224,8 +224,16 @@ vec3 x=mix(texture(uS,clamp(q,.001,.999)).rgb,texture(uB,vUv).rgb,k);float s=(1.
     e.reve = e.sablier.reve; if (v) { e.passage = { de: e.scene, vue: e.vue, p: 0 }; if (e.reve) e.sceneReelle = e.scene; e.scene = s; e.vue = v; poserCercles(); } const b = e.hote.querySelector('.mr-tourner'); b.setAttribute('aria-pressed', e.reve); b.setAttribute('aria-label', e.reve ? 'Revenir au réel' : 'Retourner le sablier'); majBouton(); return true;
   };
   MANOIR.lampe = (oui) => { if (E) E.blampe = (oui === undefined ? E.blampe < .5 : oui) ? 1 : 0; };
-  /* ce qu'on touche dans la pièce (lieux.json, touches) */
-  const toucher = (x, y) => { const e = E, C = e.C, nx = x / e.w * 2 - 1, ny = 1 - y / e.hh * 2, d = V3.unite(V3.plus(V3.plus(C.f, C.d, nx * e.tx), C.h3, ny * e.ty)); let m = null; for (const t of (e.scene.lieux.touches || []).filter((t) => !t.de || t.de.includes(e.vue.id))) { const q = V3.moins(t.centre, C.o), k = V3.dot(q, d), l = V3.long(V3.moins(q, d.map((v) => v * k))); if (k > 0 && l < t.rayon + k * .02 && (!m || k < m.k)) m = { t, k }; } if (!m) return null; if (/^lampe/.test(m.t.id)) MANOIR.lampe(); e.hote.dispatchEvent(new CustomEvent('manoir-touche', { detail: m.t })); return m.t; };
+  /* ce qu'on touche dans la pièce (lieux.json, touches, et les zones que l'hôte ajoute : o.plus) : le plus proche du doigt, pas de la caméra */
+  const toucher = (x, y) => {
+    const e = E, C = e.C, nx = x / e.w * 2 - 1, ny = 1 - y / e.hh * 2, d = V3.unite(V3.plus(V3.plus(C.f, C.d, nx * e.tx), C.h3, ny * e.ty)), plus = (e.o.plus && e.o.plus()) || []; let m = null, z = null;   // z : la meilleure zone ajoutée sous le doigt
+    const voir = (t, ajoutee) => { if (t.de && !t.de.includes(e.vue.id)) return; const q = V3.moins(t.centre, C.o), k = V3.dot(q, d); if (k <= 0) return; const s = V3.long(V3.moins(q, d.map((v) => v * k))) / (t.rayon + k * .02); if (s >= 1) return; if (!m || s < m.s) m = { t, s, ajoutee }; if (ajoutee && (!z || s < z.s)) z = { t, s }; };
+    for (const t of e.scene.lieux.touches || []) voir(t); for (const t of plus) voir(t, true);
+    if (!m) return null;
+    if (!m.ajoutee) { if (/^lampe/.test(m.t.id)) MANOIR.lampe(); e.hote.dispatchEvent(new CustomEvent('manoir-touche', { detail: m.t })); }
+    if (e.o.plus) e.hote.dispatchEvent(new CustomEvent('manoir-vitrine', { detail: { t: m.t, zone: z && z.t, x, y } }));
+    return m.t;
+  };
 
   const ecouter = () => {
     const e = E, c = e.toile, sur = (q, n, f, o) => { q.addEventListener(n, f, o); e.fenetres.push(() => q.removeEventListener(n, f, o)); }; e.calme = e.o.calme || (racine.matchMedia && matchMedia('(prefers-reduced-motion:reduce)').matches); let pris = null;

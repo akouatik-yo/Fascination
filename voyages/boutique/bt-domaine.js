@@ -96,6 +96,7 @@
   const retour = window.voyagesRetour;
   window.voyagesRetour = () => {
     if (M.courant) return retour();
+    if (window.VT && window.VT.ouverte && window.VT.ouverte()) { window.VT.retour(); return true; }   // la vitrine d'abord
     if (page) { try { const w = page.querySelector('iframe').contentWindow; if (w.voyagesBack && w.voyagesBack() === true) return true; } catch (e) { /* */ } return fermerPage(); }
     const u = window.PF && window.PF.ui; if (u && u.pile && u.pile.length) return retour();
     if (D.actif && window.REMARQUES && window.REMARQUES.retour()) return true;

@@ -1,2 +1,3 @@
 three.js (MIT) : voir ../refuge/vendor/LICENCE-three-MIT.txt.
-Modèles, matières, sons et règles : écrits pour ce projet.
+Poly Haven (CC0, domaine public) : « Warm Restaurant Night » (lumière de la pièce et fond flou), « Wood Table 001 » (bois de la moulure), retravaillées par blender/decor.py.
+Modèles, autres matières, sons et règles : écrits pour ce projet.

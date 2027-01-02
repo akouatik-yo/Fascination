@@ -4,12 +4,13 @@
   'use strict';
   const ES = r.ES = r.ES || {};
   const DUREE = ES.DUREE = 3 * 864e5, TOUR = ES.TOUR = 64, DEPART = Date.UTC(2024, 0, 1, 7), PAS = 6e5, NP = DUREE / PAS;
+  /* nom, espèce (es-formes, es-acteur), caractère (es-comedie), et les deux couleurs de la pastille */
   ES.COUREURS = [
-    { nom: 'Émeraude', coque: '#1f8a62', filet: '#f0d488', motif: 'raies' },
-    { nom: 'Nacre', coque: '#e8dcec', filet: '#c9a24e', motif: 'nacre' },
-    { nom: 'Rubis', coque: '#a8203c', filet: '#ffd98a', motif: 'perles' },
-    { nom: 'Lapis', coque: '#23388c', filet: '#f0d488', motif: 'etoiles' },
-    { nom: 'Ambre', coque: '#d8862a', filet: '#fff0c0', motif: 'cabochons' }
+    { nom: 'Sénateur', espece: 'bourgogne', caractere: 'senateur', coque: '#b27a3c', filet: '#cdbf9f' },
+    { nom: 'Frisson', espece: 'petitgris', caractere: 'frisson', coque: '#5a4024', filet: '#6f95a8' },
+    { nom: 'Zeste', espece: 'jaune', caractere: 'zeste', coque: '#e0bc3c', filet: '#a8402f' },
+    { nom: 'Mousseline', espece: 'rose', caractere: 'mousseline', coque: '#d98a78', filet: '#3e4f86' },
+    { nom: 'Marquis', espece: 'blanche', caractere: 'marquis', coque: '#efe4d0', filet: '#6b2f4e' }
   ];
   const alea = (g) => () => { g = (g + 0x6d2b79f5) | 0; let t = Math.imul(g ^ (g >>> 15), 1 | g); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
   const cache = new Map();
@@ -53,6 +54,12 @@
   ES.etat = (t) => {
     const n = ES.numero(t), C = ES.course(n), x = (t - DEPART - n * DUREE) / PAS, k = Math.min(NP - 1, Math.floor(x)), f = x - k;
     return { n, reste: (NP - x) * PAS, coureurs: C.coureurs.map((e, i) => ({ i, s: e.s[k] + (e.s[k + 1] - e.s[k]) * f, etat: e.etat[k + 1], fini: e.arrive != null && e.arrive <= x, rang: e.arrive != null && e.arrive <= x ? C.rang.indexOf(i) + 1 : 0 })) };
+  };
+  /* âge (ms) du passage du coureur i au point s (m) ; −1 s'il n'y est jamais passé */
+  ES.passage = (t, i) => {
+    const n = ES.numero(t), c = ES.course(n).coureurs[i], x = (t - DEPART - n * DUREE) / PAS;
+    if (!c.haut) { c.haut = new Float32Array(NP + 1); let m = 0; for (let k = 0; k <= NP; k++) c.haut[k] = m = Math.max(m, c.s[k]); }
+    return (s) => { if (s < 0) return -1; let a = 0, b = Math.min(NP, Math.ceil(x)); if (c.haut[b] < s) return -1; while (a < b) { const k = (a + b) >> 1; if (c.haut[k] >= s) b = k; else a = k + 1; } const q = a ? a - 1 + (s - c.haut[a - 1]) / Math.max(1e-6, c.haut[a] - c.haut[a - 1]) : 0; return Math.max(0, (x - q) * PAS); };
   };
   /* les traces : le pari, les boutons gagnés, ce qu'on avait vu la dernière fois */
   ES.visiter = (traces, t) => {

@@ -1,11 +1,25 @@
 # La course d'escargots (`ES`) et le cache-cache (`CC`)
 ## Escargots
-Cinq coquilles précieuses, une course de trois vrais jours autour de la pièce (64 m). Tout se déduit de l'heure (es-course.js) : rien ne
-tourne entre deux visites. Sieste, demi-tour, bavardage, gourmandise, pointe de vitesse. On glisse le long de la moulure, les pastilles du
-haut mènent à chacun ; un toucher parie un bouton (cinq rendus si l'on gagne, on n'est jamais à sec), les suivants encouragent (il rentre
-les cornes). La traînée d'argent montre le chemin fait depuis la dernière visite.
-Dans la pièce : `ES.surChemin(THREE, (s, i) => ({ pos, dir }))` pose les cinq sur la moulure peinte (`.maj()` de temps en temps) ;
-`ES.ouvrir(hote, { pose: { pos: point de la moulure, cap }, vue, decor })` pour la vue de près (sans `seul`, ni mur ni moulure).
+Cinq escargots photoréalistes et comédiens, une course de trois vrais jours autour de la pièce (64 m). Tout est dessiné EN DIRECT, en millimètres :
+ni séquence ni image d'animal ; seules les matières sont calculées d'avance.
+- `es-course.js` : la course, déduite de l'heure ; pari d'un bouton ; `ES.passage(t, i)` donne l'âge de la trace à chaque point.
+- `es-formes.js` : corps, tentacules, paupières, coquille (hélice logarithmique), manteau, épiphragme, dossard, et les cinq espèces (`ESPECES`, mm).
+- `es-chair.js` : chair translucide et mouillée, coquille, œil, bois ; lumière (env + trois bougies) ; `K.objectif` (flou de profondeur, halo, développement).
+- `es-decor.js` : la trace (`D.bave`), la moulure, la poussière, clous, boutons, fanions, goutte d'eau.
+- `es-acteur.js` : un escargot et son petit `etat` (étirement, cou, chaque œil, paupières, bouche, retrait) ; robes et iris dans `ES.NUANCES`.
+- `es-comedie.js` : cinq caractères (`ES.CARACTERES`), réactions au doigt, à la goutte, au voisin, au bouton cousu.
+  Tête au sol par défaut ; se redresser est un événement (`co.lever(quoi)`, part du temps dans `debout`).
+- `es-jeu.js` : le jeu `JX` ; `es-loin.js` : silhouettes légères pour la pièce.
+
+**Gestes** : glisser de côté, longer la moulure ; de bas en haut, s'approcher (course, profil, face) ; toucher, parier puis taquiner ; doigt posé ou
+goutte du coin, une goutte d'eau ; pastille, aller voir (encore : changer de vue).
+**Dans la pièce** : `ES.surChemin(THREE, (s, i) => ({ pos, dir }), echelle)` puis `.maj()` de temps en temps ;
+`ES.ouvrir(hote, { pose, vue, decor })` ouvre la vue de près (elle peint tout l'écran : bois, mur et fond compris).
+**Images** : `python3 blender/atelier.py images` et `python3 blender/decor.py images <sources CC0>` ; hors du dépôt. `ES.dossier` (défaut `images/`) ou
+`ES.images` (nom → adresse) disent où les prendre. Une robe ne se charge que si son escargot est à moins de 62 cm.
+**Paliers** (`ES.PALIERS`, gardés dans les traces) : haute, moyenne (départ), légère ; on descend si l'image traîne. `palierFixe:true` les bloque.
+**Ailleurs (jardin)** : formes, chair, acteur et comédie ne connaissent pas la moulure. Il faut un sol (`K.bois` sert de modèle : `uOc`, `uPied`, ombre),
+un chemin, et y coller `D.bave(T, C).glsl`, dont les couloirs sont droits le long de X ; une feuille demandera un autre calcul de `coul`.
 ## Cache-cache
 À chaque visite une peluche (sept sortes) se cache ; elle pouffe, d'autant plus fort qu'on approche ; trouvée, elle sort, salue, reste
 assise (cinq au plus, la plus ancienne retourne jouer).
@@ -18,4 +32,4 @@ Les escargots vont sur la cymaise du lambris (1,70 m, murs nord, est, sud ; coup
 à prendre en fraction du tour.
 La page seule a trois meubles d'essai. Traces : `jx.escargots`, `jx.cachecache`.
 ## Essais
-`node essais.mjs` ; `node construire.mjs` → escargots-autonome.html et cachecache-autonome.html.
+`node essais.mjs` ; `node construire.mjs` → escargots-autonome.html ; `node construire-cc.mjs` → cachecache-autonome.html.

@@ -5,7 +5,15 @@
 .bi-modes,.bi-jeux{position:absolute;top:6px;left:8px;display:flex;gap:6px}
 .bi-face{position:absolute;top:6px;right:8px}
 .bi-plateau{position:absolute;bottom:5px;left:50%;transform:translateX(-50%);display:flex;gap:5px}
-.bi-plateau button{width:clamp(30px,9.5vh,46px);height:clamp(30px,9.5vh,46px);padding:0;font-size:1.35em;line-height:1}
+.bi-plateau button{width:clamp(36px,11.5vh,58px);height:clamp(36px,11.5vh,58px);padding:2px;line-height:0;background:radial-gradient(circle at 50% 35%,#3a3470,#100e28 75%);-webkit-touch-callout:none}
+.bi-plateau img{width:100%;height:100%;pointer-events:none;display:block}
+.bi-plateau button[aria-pressed=true]{background:radial-gradient(circle at 50% 40%,#fff3c8,#c89238 80%)}
+.bi-hud svg{width:1.15em;height:1.15em;vertical-align:-.2em}
+.bi-face span{margin-left:.35em}
+.bi-fete{position:absolute;left:50%;top:22%;transform:translate(-50%,0);text-align:center;padding:.5em 2em .7em;border-radius:22px;border:2px solid #f0cd7a;background:linear-gradient(#2a2258ee,#120f30ee);box-shadow:0 0 0 5px #120f30aa,0 0 50px #f0b44a88;animation:bi-pop .7s cubic-bezier(.2,1.6,.4,1);white-space:nowrap;max-width:94%}
+.bi-fete b{display:block;font-size:2.6em;color:#ffdf8a;letter-spacing:.02em;text-shadow:0 2px 0 #7a4a10}
+.bi-fete span{display:block;font-size:1.05em}
+@keyframes bi-pop{from{transform:translate(-50%,30px) scale(.4);opacity:0}to{transform:translate(-50%,0) scale(1);opacity:1}}
 .bi-effet{position:absolute;left:10px;bottom:8px;width:clamp(46px,14vh,70px);aspect-ratio:1;border-radius:50%;pointer-events:auto;touch-action:none;background:radial-gradient(circle at 38% 32%,#fffaf0,#d9caa8);box-shadow:0 0 0 2px #b98e3e,0 3px 10px #0009}
 .bi-effet i{position:absolute;width:24%;aspect-ratio:1;border-radius:50%;background:#b3202a;left:38%;top:38%;pointer-events:none}
 .bi-dit{position:absolute;top:calc(6px + 2.6em);left:50%;transform:translateX(-50%);background:#131030e0;border:1.5px solid #b98e3e;border-radius:14px;padding:.35em 1em;white-space:nowrap;transition:opacity .4s;max-width:96%}

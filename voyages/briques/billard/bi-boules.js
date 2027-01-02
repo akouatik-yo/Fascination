@@ -40,6 +40,9 @@
       const o = or(); piece(new T.CylinderGeometry(.34, .4, .3, 16), o, 0, 1.03, 0);
       piece(new T.TorusGeometry(.32, .07, 8, 16, 2.2), uni(0xcaa878), .3, 1.18, 0);
       const e = piece(sphere(12, 8), new T.MeshBasicMaterial({ color: 0xffd060 }), .5, 1.48, 0); e.scale.setScalar(.14); debout.userData.meche = e;
+    } else if (type === 'caillou') {
+      const q = new T.IcosahedronGeometry(1, 2), a = q.attributes.position, v = new T.Vector3(); for (let i = 0; i < a.count; i++) { v.fromBufferAttribute(a, i); v.multiplyScalar(1 + .16 * Math.sin(v.x * 5.1 + v.y * 3.3) * Math.sin(v.z * 4.7 + v.x * 2.1)); a.setXYZ(i, v.x, v.y * .86, v.z); } q.computeVertexNormals();
+      roule.add(new T.Mesh(q, uni(0x9a7a6a, { roughness: .85, flatShading: true }))); const o = or(); for (const [x, y, z] of [[.2, .4, 0], [1.4, 0, .5]]) { const t = piece(new T.TorusGeometry(.93, .025, 5, 30), o, 0, 0, 0, roule); t.rotation.set(x, y, z); }
     } else if (type === 'aimant') {
       corps(emailMat(toile(128, 64, (x, w, h) => { x.fillStyle = '#b01c28'; x.fillRect(0, 0, w, h); x.fillStyle = '#e6e6ee'; x.fillRect(0, 0, w, h * .2); x.fillRect(0, h * .8, w, h * .2); x.fillStyle = '#ffd9dc'; x.font = '26px serif'; x.textAlign = 'center'; x.fillText('♥', w * .25, h * .62); x.fillText('♥', w * .75, h * .62); })));
       const a = piece(new T.TorusGeometry(1.12, .09, 8, 28), or(), 0, 0, 0, roule); a.rotation.x = Math.PI / 2;

@@ -13,8 +13,13 @@
   };
   /* ce que le décor cache : chaque matière compare sa distance à celle de la carte « loin » de la vue */
   const occ = { uLoin: { value: null }, uOccO: { value: null }, uOccB: { value: null }, uOcc: { value: 0 } };
+  const faites = new WeakSet();   // sans effet la seconde fois, même si l'on a remplacé userData
   JX.cachable = (m) => {
-    const avant = m.onBeforeCompile;
+    if (faites.has(m)) return m; faites.add(m); m.userData.jx = 1;
+    const avant = m.onBeforeCompile, cleAvant = m.customProgramCacheKey;
+    /* la clé d'origine : celle que le jeu a écrite, sinon le texte de SON nuanceur (ce que three aurait pris) */
+    const base = () => (cleAvant && cleAvant !== r.THREE.Material.prototype.customProgramCacheKey ? cleAvant.call(m) : String(avant));
+    m.customProgramCacheKey = () => 'jx|' + base();
     m.onBeforeCompile = (s, rd) => {
       if (avant) avant.call(m, s, rd); Object.assign(s.uniforms, occ);
       s.vertexShader = 'varying vec3 vOcc;\n' + s.vertexShader.replace('#include <project_vertex>', `#include <project_vertex>
@@ -27,7 +32,6 @@ vOcc=(modelMatrix*jxp).xyz;`);
 if(uOcc>.5){vec3 e=vOcc-uOccO;vec3 q=normalize(e)*uOccB;vec2 u=vec2(.5+atan(q.x,q.z)/2.617994,.5-asin(clamp(q.y,-1.,1.))/1.466077);
 if(u.x>0.&&u.x<1.&&u.y>0.&&u.y<1.){vec2 t=floor(texture2D(uLoin,u).rg*255.+.5);float k=(t.r*16.+floor(t.g/16.))/4095.;if(length(e)>1.04/(2.*max(k*k,1e-6)))discard;}}`);
     };
-    const cle = 'jx' + (avant ? avant.toString() : ''); m.customProgramCacheKey = () => cle;
     return m;
   };
   /* ombres de contact : un seul appel */
@@ -61,7 +65,8 @@ if(u.x>0.&&u.x<1.&&u.y>0.&&u.y<1.){vec2 t=floor(texture2D(uLoin,u).rg*255.+.5);f
     if (o.ombre) {
       J.rendu.shadowMap.enabled = true; J.rendu.shadowMap.type = T.PCFShadowMap; cle.castShadow = true; cle.shadow.mapSize.set(1024, 1024); cle.shadow.radius = 4;
       Object.assign(cle.shadow.camera, { left: -2, right: 2, top: 2, bottom: -2, near: .5, far: 6 });
-      const pl = new T.Mesh(new T.PlaneGeometry(6, 6), JX.cachable(new T.ShadowMaterial({ opacity: .45 }))); pl.rotation.x = -Math.PI / 2; pl.receiveShadow = true; J.objet.add(pl);
+      const k = o.ombreRayon || J.def.ombreRayon || 1.4; Object.assign(cle.shadow.camera, { left: -k, right: k, top: k, bottom: -k }); cle.shadow.camera.updateProjectionMatrix(); cle.shadow.bias = -.0004; cle.shadow.normalBias = .006;
+      const pl = new T.Mesh(new T.PlaneGeometry(k * 2.4, k * 2.4), JX.cachable(new T.ShadowMaterial({ opacity: .45, depthWrite: false }))); pl.rotation.x = -Math.PI / 2; pl.position.y = .0006; pl.receiveShadow = true; pl.userData.jxPlan = 1; J.objet.add(pl);
     }
   }
   /* le panorama derrière, pour la page seule */
@@ -98,7 +103,7 @@ if(u.x>0.&&u.x<1.&&u.y>0.&&u.y<1.){vec2 t=floor(texture2D(uLoin,u).rg*255.+.5);f
     const j = J; if (!j || !j.eveil) return; j.raf = 0;
     const ecart = j.avant ? t - j.avant : 33; if (ecart < 30) { j.raf = r.requestAnimationFrame(tour); return; }
     j.avant = t; const vif = j.def.pas ? j.def.pas(Math.min(ecart, 80) / 1000, j) : false;
-    if (vif || j.sale) { j.sale = false; if (j.def.dessiner) j.def.dessiner(j); j.rendu.render(j.scene, j.cam); j.images++; }
+    if (vif || j.sale) { j.sale = false; if (j.def.dessiner) j.def.dessiner(j); if (j.rendu.shadowMap.enabled) j.porteur(j.objet); j.rendu.render(j.scene, j.cam); j.images++; }
     if (vif || j.sale) j.raf = r.requestAnimationFrame(tour); else j.avant = 0;
   }
 
@@ -112,8 +117,21 @@ if(u.x>0.&&u.x<1.&&u.y>0.&&u.y<1.){vec2 t=floor(texture2D(uLoin,u).rg*255.+.5);f
     const j = J = { def, hote, toile, rendu, scene: new T.Scene(), cam: new T.PerspectiveCamera(), objet: new T.Group(), pose, vue: o.vue || JX.vueUsage(pose, def.objet), eveil: false, sale: true, images: 0, raf: 0, options: o, ecoutes: [] };
     j.objet.position.set(...pose.pos); j.objet.rotation.y = -pose.cap * RAD; j.scene.add(j.objet);
     j.demander = () => { j.sale = true; if (j.eveil && !j.raf) j.raf = r.requestAnimationFrame(tour); };
-    j.camera = (C) => { const f = new T.Vector3(...C.f), h = new T.Vector3(...C.h3); regler(C.o, f, new T.Vector3().crossVectors(f, h), h, C.tx, C.ty); j.demander(); };
+    j.camera = (C) => { const cle = [...C.o, ...C.f, C.tx, C.ty].map((x) => x.toFixed(5)).join(); if (cle === j.cleCam) return; j.cleCam = cle; const f = new T.Vector3(...C.f), h = new T.Vector3(...C.h3); regler(C.o, f, new T.Vector3().crossVectors(f, h), h, C.tx, C.ty); j.demander(); };
     j.ombres = ombres;
+    /* ce qui porte une ombre sur la table peinte (avec decor.ombre) : tout ce qui est opaque ; à rappeler pour ce qu'on ajoute après preparer */
+    j.porteur = (o3d) => { if (d.ombre) o3d.traverse((o) => { if (o.isMesh && !o.userData.jxPlan && o.material && !o.material.transparent && !o.userData.sansOmbre) o.castShadow = true; }); };
+    /* une petite image d'un objet, pour un bouton : { taille (px), rayon (cadre), cible:[x,y,z], vers:[x,y,z] } */
+    j.vignette = (o3d, v = {}) => {
+      const n = v.taille || 96, sc = new T.Scene(), ray = v.rayon || 1.4, cam = new T.OrthographicCamera(-ray, ray, ray, -ray, .01, 100), c = new T.Vector3(...(v.cible || [0, 0, 0]));
+      sc.environment = j.scene.environment; sc.environmentIntensity = 2.2; const l = new T.DirectionalLight(0xffe6c0, 3.6); l.position.set(-2, 3, 3); sc.add(l, new T.HemisphereLight(0xfff0dc, 0x302850, .8), o3d);
+      cam.position.copy(c).addScaledVector(new T.Vector3(...(v.vers || [0, .35, 1])).normalize(), 20); cam.lookAt(c);
+      const dpr = rendu.getPixelRatio(), taille = rendu.getSize(new T.Vector2());
+      rendu.setPixelRatio(1); rendu.setSize(Math.max(n, 1), Math.max(n, 1), false); rendu.setClearColor(0x000000, 0); rendu.clear(); rendu.render(sc, cam);
+      const im = document.createElement('canvas'); im.width = im.height = n; im.getContext('2d').drawImage(toile, 0, 0, n, n, 0, 0, n, n); const u = im.toDataURL('image/png');
+      rendu.setPixelRatio(dpr); rendu.setSize(taille.x, taille.y, false); sc.remove(o3d); o3d.traverse((o) => { if (o.material && o.material.map) o.material.map.dispose(); if (o.material) o.material.dispose(); }); j.demander();
+      return u;
+    };
     j.projeter = (x, y, z, parent) => { const p = new T.Vector3(x, y, z); (parent || j.objet).updateWorldMatrix(true, false); p.applyMatrix4((parent || j.objet).matrixWorld).project(j.cam); return { x: (p.x + 1) / 2 * j.L, y: (1 - p.y) / 2 * j.H }; };
     j.lire = () => { try { return JSON.parse(r.localStorage.getItem('jx.' + nom)); } catch (e) { return null; } };
     j.garder = () => { if (!def.etat) return; try { r.localStorage.setItem('jx.' + nom, JSON.stringify(def.etat(j))); } catch (e) { /* pas de réserve : tant pis */ } };
@@ -133,6 +151,7 @@ if(u.x>0.&&u.x<1.&&u.y>0.&&u.y<1.){vec2 t=floor(texture2D(uLoin,u).rg*255.+.5);f
     const ro = new ResizeObserver(tailler); ro.observe(hote); j.ro = ro;
     tailler();
     def.preparer(j);
+    if (d.ombre) j.porteur(j.objet);
     j.scene.traverse((m) => { if (m.material && !m.material.isShaderMaterial && !m.material.userData.jx) { m.material.userData.jx = 1; if (!m.isInstancedMesh) JX.cachable(m.material); } });
     JX.reveiller();
     return j;

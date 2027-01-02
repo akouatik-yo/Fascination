@@ -4,7 +4,7 @@ import path from 'node:path';
 import { Script } from 'node:vm';
 import { fileURLToPath } from 'node:url';
 const ICI = path.dirname(fileURLToPath(import.meta.url)), lire = (f) => fs.readFileSync(path.join(ICI, f), 'utf8');
-const scripts = ['../refuge/vendor/three.min.js', '../jouer/jx-son.js', '../jouer/jx-jouer.js', 'bi-physique.js', 'bi-pays.js', 'bi-boules.js', 'bi-table.js', 'bi-jeu.js'];
+const scripts = ['../refuge/vendor/three.min.js', '../jouer/jx-son.js', '../jouer/jx-jouer.js', 'bi-physique.js', 'bi-pays.js', 'bi-boules.js', 'bi-table.js', 'bi-monde.js', 'bi-jeu.js'];
 for (const f of scripts) new Script(lire(f), { filename: f });
 /* décor provisoire, en attendant la salle de jeu : une vue haute du salon */
 const SC = '../manoir/scenes/salon', vue = 'tribune', lieux = JSON.parse(lire(SC + '/lieux.json')), V = lieux.vues.find((v) => v.id === vue);

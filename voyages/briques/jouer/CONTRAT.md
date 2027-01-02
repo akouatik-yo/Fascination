@@ -19,11 +19,13 @@ Rien n'est calculé quand on ne joue pas ; quand rien ne bouge, aucune image n'e
 - `decor` : `{ env, loin, panoVue:{pos,az,el}, pano, flammes, ombre }` (adresses ou images).
   `env` : env.webp ; `flammes` : celles de lieux.json ; `loin` : carte des distances de la vue (cache ce qui passe derrière) ;
   `pano` : seulement hors du manoir (page seule), dessine le panorama derrière ; `ombre:true` : ombre portée sur le plan y = 0.
-- `J.camera(C)` : suivre la tête du manoir (`C` de `MANOIR.contexte(v)` : `o, f, h3, tx, ty`).
+- `J.camera(C)` : suivre la tête du manoir (`C` de `MANOIR.contexte(v)` : `o, f, h3, tx, ty`) ; une pose inchangée ne refait pas d'image.
+- `ombre:true` : tout ce qui est opaque dans `J.objet` après `preparer` porte une ombre sur le plan y = 0 ; ce qu'on ajoute ensuite aussi (repris à chaque image) ; exclure : `userData.sansOmbre`. Étendue : `decor.ombreRayon` ou `def.ombreRayon` (1,4 m par défaut ; 0,6 pour un échiquier).
 
 ## Ce que `J` offre
 `J.scene, J.objet, J.cam, J.rendu` ; `J.demander()` (refaire une image) ; `J.projeter(x,y,z)` → points de la page ;
 `J.ombres(n)` → ombres de contact en un seul appel (`.poser(i, x, y, z, rayon, force)`, `.fin(n)`) ;
+`J.vignette(objet3d, { taille, rayon, cible, vers })` → image (data URL) pour un bouton, au lieu d'un émoji (l'objet passé est libéré) ;
 `J.garder()`, `J.lire()` ; `JX.son` (synthèse, réverbération de la pièce) : `JX.son.note({f, f2, d, v, forme})`,
 `JX.son.bruit({f, q, d, v, type, f2, attaque})`, `JX.son.eveiller()` (au premier doigt).
 

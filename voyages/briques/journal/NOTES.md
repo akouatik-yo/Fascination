@@ -62,7 +62,8 @@ L’export est un HTML autonome : signalements, tableau par module, pires moment
 - **Profil d'essai jetable** (`essai-profil.js`, en tête de chaque page) : tant que l'essai court, `localStorage`, IndexedDB et caches portent le préfixe
   `essai~`, aucun fichier n'est écrit, sauf ceux des outils d'essai (`voyages-essais-…`, `voyages-journal-…`, `remarques-…`). Le profil de la personne n'est ni lu ni modifié ; à la fin seul le préfixe est jeté. Les Workers qui ouvriraient
   eux-mêmes une base échapperaient au préfixe (aucun module ne le fait aujourd'hui).
-- **Page rechargée** pendant une étape (Grenier : changer de réseau) : le pilote annonce son départ, l'étape est notée « rechargée », la suivante rouvre le module.
+- **Page rechargée** pendant une étape (Grenier : changer de réseau) : le robot voit le nouveau « load » du cadre, note « rechargée », rouvre à l'étape suivante.
+- **Fracas, Grenier** : le pilote attend la fin du démarrage du jeu (`FC.jeu.pret`, `GR.page.ouvert`) avant de demander un niveau.
 - **Bouton orange** (`../remarques`) à la place de la pastille pendant les essais : `ou` reçoit module, essai, étape, expérience.
 - **Seuils** : 24 i/s tenues = vert ; 18 à 24 = orange ; dessous = rouge ; arrêt de plus de 0,5 s = signalé (orange).
 - **Doigts de synthèse** : si l'élément touché est remplacé, la suite va à ce qui est sous le doigt.

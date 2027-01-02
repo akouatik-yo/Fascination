@@ -11,23 +11,32 @@ void os(out vec4 a, out vec4 b, out vec4 c){ ivec4 k = ivec4(aOs)*3; a = uOs[k.x
 vec3 appli(vec4 a, vec4 b, vec4 c, vec4 v){ return vec3(dot(a,v),dot(b,v),dot(c,v)); }`;
   // 1. une fois par point et par image : le point est mené par ses os et éclairé (résultat gardé dans un tampon)
   const VS_POSE = VS_COMMUN + AM.GL_VOLUME + AM.GL_OMBRE + `
-uniform vec3 uOeilM, uLampe; uniform int uPoilu;
+uniform vec3 uOeilM; ` + AM.GL_LAMPE.replace('vPOINT', 'p') + `uniform int uPoilu;
 out vec3 oP, oN, oE, oLum, oL;
-void main(){ const float ECLAT = 1.4; vec4 a,b,c; os(a,b,c); vec3 p0 = mix(uLo,uHi,aPos.xyz), n0 = normalize(aNor.xyz); float lon = uLon*aPos.w;
+void main(){ const float ECLAT = 1.38; vec4 a,b,c; os(a,b,c); vec3 p0 = mix(uLo,uHi,aPos.xyz), n0 = normalize(aNor.xyz); float lon = uLon*aPos.w;
   vec3 p = appli(a,b,c,vec4(p0,1.)), n = normalize(appli(a,b,c,vec4(n0,0.))), pe = appli(a,b,c,vec4(aPei.xyz,0.));
-  vec3 V = normalize(uOeilM-p), T = normalize(n*.55+pe+vec3(0.,0.,-.1)), A, B; volume(p + n*.02, normalize(n+V*(uPoilu==1?.30:0.)), A, B);
+  vec3 V = normalize(uOeilM-p), T = normalize(n*.55+pe+vec3(0.,0.,-.1)), A, B; volume(p + n*.02, normalize(n+V*(uPoilu==1?.12:0.)), A, B);
   float ao = aNor.w, om = ombre(p + n*(.006+lon*.35), .006), gr = pow(1.-clamp(dot(n,V),0.,1.),3.); vec3 L = normalize(uLampe-p);
-  if (uPoilu==1) { vec3 H = normalize(L+V); float th = dot(T,H), sp = pow(max(0.,1.-th*th), 22.); oLum = (A*mix(.25,1.,ao)*uFeux.y + B*om*(.90+.9*sp)*mix(.55,1.,ao)*uFeux.x)*(1.+.55*gr); }
-  else oLum = (A*mix(.2,1.,ao)*uFeux.y + B*om*mix(.5,1.,ao)*uFeux.x)*(1.+.25*gr);
+  if (uPoilu==1) { vec3 H = normalize(L+V); float th = dot(T,H), sp = pow(max(0.,1.-th*th), 22.); oLum = (A*mix(.10,.80,ao)*uFeux.y + B*om*(1.12+.8*sp)*mix(.45,1.,ao)*uFeux.x)*(1.+.22*gr); oLum = mix(oLum, dot(oLum,vec3(.30,.55,.15))*vec3(1.34,1.13,.93), .44); }
+  else oLum = (A*mix(.2,1.,ao)*uFeux.y + B*om*mix(.5,1.,ao)*uFeux.x)*(1.+.10*gr);
   oLum *= ECLAT; oP = p; oN = n; oE = pe; oL = B*om*uFeux.x; gl_Position = vec4(0.); }`;
   // 2. la peau, puis ses coquilles de poil : plus rien à calculer que l'écart
-  const VS = `in vec4 aPos, aNor, aCol, aDiv; in vec3 iP, iN, iE, iLum, iL; uniform mat4 uVP; uniform vec3 uLo, uHi, uVent; uniform float uLon, uUv, uNb; uniform int uBase;
+  const VS = `in vec4 aPos, aNor, aCol, aDiv; in vec3 iP, iN, iE, iLum, iL; uniform mat4 uVP; uniform vec3 uLo, uHi, uVent; uniform float uLon, uUv, uNb, uHaut; uniform int uBase;
 out vec3 vRepos, vNr, vN, vCol, vLum, vP, vL; out vec2 vUv; out float vH, vCourt;
-void main(){ float h = uBase==1 ? 0. : 1.-float(gl_InstanceID)/uNb, lon = uLon*aPos.w; vec3 p = iP + (iN*h*(1.-.45*length(iE)) + iE*h*h*.95 + (vec3(0.,0.,-.18)+uVent)*h*h)*lon;
+void main(){ float h = uBase==1 ? 0. : (1.-float(gl_InstanceID)/uNb)*uHaut, lon = uLon*aPos.w; vec3 p = iP + (iN*h*(1.-.45*length(iE)) + iE*h*h*.95 + (vec3(0.,0.,-.18)+uVent)*h*h)*lon;
   vRepos = mix(uLo,uHi,aPos.xyz); vNr = aNor.xyz; vN = iN; vCol = aCol.rgb*aCol.rgb; vLum = iLum; vL = iL; vUv = aDiv.xy*uUv; vH = h; vCourt = lon; vP = p; gl_Position = uVP*vec4(p,1.); }`;
+  // 3. les mèches : un vrai brin effilé par racine (chaque point de la peau en porte trois), couché dans le sens du peigne
+  const VS_MECHE = `in vec4 aPos, aCol; in vec3 iP, iN, iE, iLum, iL; uniform mat4 uVP; uniform float uLon, uPx, uEcart; uniform vec3 uVent, uOeilM; out vec3 vC; ` + AM.GL_LAMPE.replace('vPOINT', 'iP') + `
+float ha(float n){ return fract(sin(n*12.9898)*43758.5453); }
+void main(){ float id = float(gl_InstanceID), h1 = ha(id+.1), h2 = ha(id+7.3), h3 = ha(id+3.7), h4 = ha(id+5.9), lon = uLon*aPos.w; if (lon < .0052) { gl_Position = vec4(2.,2.,2.,1.); vC = vec3(0.); return; }
+  float t = float(gl_VertexID>>1)/3., s = float(gl_VertexID&1)*2.-1.; vec3 T0 = normalize(iE+iN*.02), B = normalize(cross(iN,T0)); float L = lon*(.75+.75*h1), couche = clamp(length(iE)*1.25,0.,1.);
+  vec3 r = iP + (T0*(h2-.5) + B*(h3-.5))*uEcart + iN*lon*.06, g = vec3(0.,0.,-.30)+uVent;
+  vec3 a = iN*mix(1.,.46,couche), b = T0*mix(.3,1.15,couche), c = B*(h4-.5)*.55 + g - iN*.30*couche; vec3 p = r + L*(a*t + b*t + c*t*t), d = normalize(a + b + 2.*c*t), V = uOeilM-p; float z = length(V); V /= z;
+  float w = max(.0010+.0012*h3, uPx*z*.62)*(1.-pow(t,1.7)*.96); p += normalize(cross(d,V))*s*w; vec3 H = normalize(normalize(uLampe-p)+V); float th = dot(d,H), sp = pow(max(0.,1.-th*th),40.);
+  vec3 k = aCol.rgb*aCol.rgb*mix(.60,1.20,h2); vC = k*iLum*mix(.48,1.16,t) + iL*(k*.5+.02)*sp*.55*t; gl_Position = uVP*vec4(p,1.); }`;
   const FS_TETE = `
 in vec3 vRepos, vNr, vN, vCol, vLum, vP, vL; in vec2 vUv; in float vH, vCourt; out vec4 f;
-uniform vec3 uOeilM, uLampe; uniform sampler2D uPoil; uniform int uBase; uniform vec4 uAxe; uniform float uRug, uNb; uniform vec3 uTeinte;` + AM.GL_TON;
+uniform vec3 uOeilM; ` + AM.GL_LAMPE.replace('vPOINT', 'vP') + `uniform sampler2D uPoil; uniform int uBase; uniform vec4 uAxe; uniform float uRug, uNb; uniform vec3 uTeinte;` + AM.GL_TON;
   const FS_POIL = FS_TETE + `
 uniform float uCell;
 void main(){ vec3 a = abs(vNr); vec2 q = a.x>a.y&&a.x>a.z ? vRepos.yz : a.y>a.z ? vRepos.xz : vRepos.xy; q = q/uCell/64.; if (vCourt < .0135) q = q*1.75 + .31;
@@ -53,12 +62,13 @@ uniform int uGenre; uniform vec3 uCentre; uniform mat3 uOeilR;
 vec3 env(vec3 r){ vec3 L = normalize(uLampe-vP); float k = max(dot(r,L),0.); vec3 c = vec3(.050,.022,.012) + vec3(.9,.42,.12)*(.25*pow(k,3.) + 2.2*pow(k,40.)); c += vec3(.05,.12,.34)*smoothstep(.2,1.,-r.y)*.8; c += vec3(.30,.12,.04)*smoothstep(.0,1.,r.z)*.35; return c; }
 void main(){ vec3 N = normalize(vN), V = normalize(uOeilM-vP), R = reflect(-V,N); float fr = .04+.96*pow(1.-max(dot(N,V),0.),5.);
   if (uGenre==2) { vec3 d = normalize(vRepos-uCentre); float a = acos(clamp(dot(d,uAxe.xyz),-1.,1.)); vec3 e1 = normalize(cross(uAxe.xyz,vec3(0.,0.,1.))), e2 = cross(e1,uAxe.xyz); float an = atan(dot(d,e2),dot(d,e1));
-    float fi = texture(uPoil, vec2(an*.9, a*.25)).g; vec3 iris = mix(vec3(.055,.017,.006), vec3(.27,.105,.022), clamp(.25+.75*fi,0.,1.)*smoothstep(.34,.62,a)); iris = mix(iris, vec3(.02,.008,.004), smoothstep(.72,.84,a));
+    float fi = texture(uPoil, vec2(an*.9, a*.25)).g; vec3 iris = mix(vec3(.030,.010,.004), vec3(.155,.052,.012), clamp(.25+.75*fi,0.,1.)*smoothstep(.34,.62,a)); iris = mix(iris, vec3(.02,.008,.004), smoothstep(.72,.84,a));
     vec3 c = mix(vec3(.004), iris, smoothstep(.36,.42,a)); c = mix(c, vec3(.60,.52,.43), smoothstep(.84,.92,a)); float haut = smoothstep(.0,.9,N.z); c *= mix(1.,.45,haut);
     vec3 L = normalize(uLampe-vP), D = normalize(vec3(-.35,-1.,.55)); float s1 = smoothstep(.945,.975,dot(R,normalize(V*.55+L*.6+vec3(0.,0.,.35)))), s2 = smoothstep(.90,.99,dot(R,normalize(D+vec3(.5,0.,-.2))));
-    f = vec4(ton(c*min(vLum*1.1, vec3(1.9)) + env(R)*fr*.6 + vec3(1.,.78,.50)*s1*1.6 + vec3(.16,.26,.55)*s2*.35), 1.); return; }
+    c *= uTeinte; f = vec4(ton(c*min(vLum*1.1, vec3(1.9)) + env(R)*fr*.6 + vec3(1.,.78,.50)*s1*1.6 + vec3(.16,.26,.55)*s2*.35), 1.); return; }
   if (uGenre==1) { f = vec4(ton(vCol*(env(R)*2.3+vLum*.35)), 1.); return; }
   vec3 L = normalize(uLampe-vP), H = normalize(L+V); float s = pow(max(dot(N,H),0.), mix(160.,12.,uRug)); f = vec4(ton(vCol*vLum + vL*s*mix(1.1,.12,uRug) + env(R)*fr*mix(.9,.05,uRug)), 1.); }`;
+  const FS_MECHE = `in vec3 vC; out vec4 f;` + AM.GL_TON + `void main(){ f = vec4(ton(vC),1.); }`;
   const VS_OMBRE = VS_COMMUN + `void main(){ vec4 a,b,c; os(a,b,c); vec3 p0 = mix(uLo,uHi,aPos.xyz); vec3 p = appli(a,b,c,vec4(p0,1.)), n = appli(a,b,c,vec4(normalize(aNor.xyz),0.)); gl_Position = uVP*vec4(p + n*uLon*aPos.w*.45,1.); }`;
 
   let progs = null, poilTex = null, glVu = null;
@@ -70,7 +80,7 @@ void main(){ vec3 N = normalize(vN), V = normalize(uOeilM-vP), R = reflect(-V,N)
   }
   function outils(gl) {
     if (glVu === gl && progs) return; glVu = gl; const P = (v, f) => AM.programme(gl, v, f, ATT), Q = (v, f) => AM.programme(gl, v, f, ['aPos', 'aNor', 'iP', 'aCol', 'aDiv', 'iN', 'iE', 'iLum', 'iL']);
-    progs = { pose: AM.programme(gl, VS_POSE, 'void main(){}', ATT, ['oP', 'oN', 'oE', 'oLum', 'oL']), poil: Q(VS, FS_POIL), etoffe: Q(VS, FS_ETOFFE), lisse: Q(VS, FS_LISSE), ombre: P(VS_OMBRE, 'void main(){}') }; poilTex = meches(gl);
+    progs = { pose: AM.programme(gl, VS_POSE, 'void main(){}', ATT, ['oP', 'oN', 'oE', 'oLum', 'oL']), poil: Q(VS, FS_POIL), etoffe: Q(VS, FS_ETOFFE), lisse: Q(VS, FS_LISSE), meche: Q(VS_MECHE, FS_MECHE), ombre: P(VS_OMBRE, 'void main(){}') }; poilTex = meches(gl);
   }
   function charger(gl, oct) {
     outils(gl); const n = new DataView(oct).getUint32(0, true), T = JSON.parse(new TextDecoder().decode(new Uint8Array(oct, 4, n))), base = 4 + n, vb = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, vb); gl.bufferData(gl.ARRAY_BUFFER, new Uint8Array(oct, base), gl.STATIC_DRAW);
@@ -81,6 +91,7 @@ void main(){ vec3 N = normalize(vN), V = normalize(uOeilM-vP), R = reflect(-V,N)
       const ib = gl.createBuffer(); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ib); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint8Array(oct, base + p.d.tri, p.t * (p.n < 65536 ? 2 : 4)), gl.STATIC_DRAW); p.ty = p.n < 65536 ? gl.UNSIGNED_SHORT : gl.UNSIGNED_INT; gl.bindVertexArray(null);
       // tampon des points posés, et l'assemblage qui le relit
       p.tf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, p.tf); gl.bufferData(gl.ARRAY_BUFFER, p.n * 60, gl.DYNAMIC_COPY); p.vue = gl.createVertexArray(); gl.bindVertexArray(p.vue); gl.bindBuffer(gl.ARRAY_BUFFER, vb); A(0, 'pos', 4, gl.UNSIGNED_SHORT); A(1, 'nor', 4, gl.BYTE); A(3, 'col', 4, gl.UNSIGNED_BYTE); A(4, 'div', 4, gl.SHORT); gl.bindBuffer(gl.ARRAY_BUFFER, p.tf); [2, 5, 6, 7, 8].forEach((l, i) => { gl.enableVertexAttribArray(l); gl.vertexAttribPointer(l, 3, gl.FLOAT, false, 60, i * 12); }); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ib); gl.bindVertexArray(null); gl.bindBuffer(gl.ARRAY_BUFFER, null);
+      if (p.sorte === 'poil') { p.brin = gl.createVertexArray(); gl.bindVertexArray(p.brin); gl.bindBuffer(gl.ARRAY_BUFFER, vb); A(0, 'pos', 4, gl.UNSIGNED_SHORT); A(3, 'col', 4, gl.UNSIGNED_BYTE); gl.bindBuffer(gl.ARRAY_BUFFER, p.tf); [2, 5, 6, 7, 8].forEach((l, i) => { gl.enableVertexAttribArray(l); gl.vertexAttribPointer(l, 3, gl.FLOAT, false, 60, i * 12); }); gl.bindVertexArray(null); gl.bindBuffer(gl.ARRAY_BUFFER, null); }
       p.visible = !p.groupe; if (p.sorte === 'oeil') p.centre = T.tetes[T.os.indexOf(p.nom)];
     }
     const c = { ...T, gl, points: T.peaux.reduce((a, p) => a + p.n, 0), u: new Float32Array(MAXOS * 12), vent: [0, 0, 0], cell: .0052 };
@@ -95,13 +106,14 @@ void main(){ vec3 N = normalize(vN), V = normalize(uOeilM-vP), R = reflect(-V,N)
         const P = progs[sorte], u = P.u; gl.useProgram(P.p); vue.commun(u); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, poilTex); gl.uniform1i(u.uPoil, 0); if (u.uVent) gl.uniform3fv(u.uVent, c.vent);
         for (const p of T.peaux) {
           const s = p.sorte === 'poil' ? 'poil' : p.sorte === 'laine' || p.sorte === 'tissu' ? 'etoffe' : 'lisse'; if (s !== sorte || !p.visible) continue;
-          geo(P, p, true); gl.uniform1i(u.uBase, 1); gl.uniform1f(u.uNb, 1); if (u.uCell) gl.uniform1f(u.uCell, c.cell * (p.cell || 1)); if (u.uLaine) gl.uniform1i(u.uLaine, p.sorte === 'laine' ? 1 : 0); if (u.uRug) gl.uniform1f(u.uRug, p.rug === undefined ? .4 : p.rug); if (u.uTeinte) gl.uniform3fv(u.uTeinte, c.teintes && c.teintes[p.nom] || [1, 1, 1]);
+          geo(P, p, true); gl.uniform1i(u.uBase, 1); gl.uniform1f(u.uNb, 1); if (u.uHaut) gl.uniform1f(u.uHaut, s === 'poil' && q > 9 && !p.ras ? .62 : 1); if (u.uCell) gl.uniform1f(u.uCell, c.cell * (p.cell || 1)); if (u.uLaine) gl.uniform1i(u.uLaine, p.sorte === 'laine' ? 1 : 0); if (u.uRug) gl.uniform1f(u.uRug, p.rug === undefined ? .4 : p.rug); if (u.uTeinte) gl.uniform3fv(u.uTeinte, c.teintes && c.teintes[p.nom] || (p.oeil ? [p.oeil, p.oeil, p.oeil] : [1, 1, 1]));
           if (u.uGenre) { gl.uniform1i(u.uGenre, p.sorte === 'oeil' ? 2 : p.sorte === 'laiton' ? 1 : 0); if (p.centre) { gl.uniform3fv(u.uCentre, p.centre); gl.uniform4f(u.uAxe, ...p.axe, 0); } }
           const fin = p.nom.startsWith('paup'); if (fin) gl.disable(gl.CULL_FACE); gl.drawElements(gl.TRIANGLES, p.t, p.ty, 0); if (fin) gl.enable(gl.CULL_FACE);
-          const nb = s === 'poil' ? (p.lon < .004 ? 3 : Math.max(4, Math.round(q * Math.min(1, .35 + p.lon / .05)))) : s === 'etoffe' && q > 6 ? 3 : 0;
+          const nb = s === 'poil' ? (p.lon < .004 ? 3 : Math.max(4, Math.round(q * .62 * Math.min(1, .35 + p.lon / .05)))) : s === 'etoffe' && q > 6 ? 3 : 0;
           if (nb) { gl.uniform1i(u.uBase, 0); gl.uniform1f(u.uNb, nb); gl.enable(gl.SAMPLE_ALPHA_TO_COVERAGE); gl.drawElementsInstanced(gl.TRIANGLES, p.t, p.ty, 0, nb); gl.disable(gl.SAMPLE_ALPHA_TO_COVERAGE); }
         }
       }
+      if (q > 9) { const P = progs.meche, u = P.u; gl.useProgram(P.p); vue.commun(u); gl.uniform3fv(u.uVent, c.vent); gl.uniform1f(u.uPx, vue.px); gl.disable(gl.CULL_FACE); const k = q > 14 ? 3 : 2; for (const p of T.peaux) if (p.visible && p.brin && p.lon > .0055 && !p.ras) { gl.bindVertexArray(p.brin); for (const l of [0, 2, 3, 5, 6, 7, 8]) gl.vertexAttribDivisor(l, k); gl.uniform1f(u.uLon, p.lon); gl.uniform1f(u.uEcart, p.ecart || .011); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 8, p.n * k); } gl.enable(gl.CULL_FACE); }
       gl.bindVertexArray(null);
     };
     return c;

@@ -98,7 +98,7 @@
         if (p.assis) { const ball = Math.sin(t * 1.9 * (p.balance || 1) + f.e * .9) * .5 * (p.balance === undefined ? 1 : p.balance); C = f.fixe ? f.fixe(f) : V.plus(H, R.v(Rz, [f.e * .012, -.135 - ball * .02, -.155 + Math.abs(ball) * .008])); Rp = R.fois(Rz, R.x(-.10 - ball * .22)); pole = R.v(Rz, [f.e * .25, -1, .9]); f.pos = [C[0], C[1], 0]; f.cap = cap; } else { C = [f.pos[0], f.pos[1], f.ch[2] + f.lev]; Rp = R.fois(R.z(f.cap), R.x(f.bas)); pole = R.v(R.z(f.cap), [f.e * .25, -1, 0]); }
         const K = deux(H, C, f.a, f.b, pole); W[i].r = R.fois(base(V.moins(K.j, H), K.q), R.t(base(f.du, [0, -1, 0]))); const ti = W[I['tibia' + c]]; ti.p = K.j; ti.r = R.fois(base(V.moins(K.bout, K.j), K.q), R.t(base(f.dv, [0, -1, 0]))); const pi = W[I['pied' + c]]; pi.p = K.bout; pi.r = Rp;
       }
-      pose('queue', R.de(R.z(S.queue.v * .6 + Math.sin(t * 1.1) * .04), R.x(-Math.abs(S.queue.v) * .15)));
+      pose('queue', R.de(R.z(S.queue.v * .6 + Math.sin(t * 1.1) * .04), R.x(-Math.abs(S.queue.v) * .15))); if (I.queue2 !== undefined) pose('queue2', R.de(R.z(S.queue.v * .9 + Math.sin(t * 1.1 - .9) * .07), R.x(Math.sin(t * .7) * .03)));
       const ax = (S.x.v - (p.px === undefined ? S.x.v : p.px)) / Math.max(dt, 1e-3); p.px = S.x.v; corps.vent = [borne(-ax * .5, -.4, .4), 0, 0];
       corps.poser(W);
     };

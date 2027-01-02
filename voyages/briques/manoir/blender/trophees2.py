@@ -899,7 +899,16 @@ def truite():
         cf = unie(Pf, (.34, .19, .065))
         cf = teinte(cf, np.abs(np.cos(u * math.pi * n_rayons)) ** 8, (.13, .065, .022))
         cf = teinte(cf, lis(.25, 0, v), (.28, .13, .040))
-        return Piece(nom, Pf, Qf, ('peau', .3, .25, .5), col=cf, w=1 - lis(-.16, .02, Pf[:, 0]), local=queue_)
+        uo, vo = u.astype(F), v.astype(F)
+
+        def ondule(V, c, uo=uo, vo=vo, ample=.020 if nom == 'caudale' else .013):
+            k = c.get('nage', 0.)
+            if k:                      # l'onde court de la racine au bord, et d'un rayon à l'autre
+                ph = TAU * 1.5 * c['t'] - 4.2 * vo - 5.5 * uo
+                V = (V + A(0, -1, 0) * (k * ample * vo ** 1.2 * np.sin(ph))[:, None]
+                     + A(0, 0, 1) * (k * ample * .35 * vo ** 2 * np.cos(ph))[:, None]).astype(F)
+            return queue_(V, c)
+        return Piece(nom, Pf, Qf, ('peau', .3, .25, .5), col=cf, w=1 - lis(-.16, .02, Pf[:, 0]), local=ondule)
     Tr.add(nageoire('caudale', (.207, -.095, .034), (.207, -.095, -.020), (.305, -.115, .105), (.305, -.115, -.082), 9))
     Tr.add(nageoire('dorsale', (-.085, -.097, .082), (.025, -.097, .070), (-.020, -.100, .152), (.075, -.100, .110), 8))
     Tr.add(nageoire('adipeuse', (.105, -.095, .045), (.135, -.095, .033), (.140, -.097, .072), (.168, -.097, .050), 4))
@@ -927,7 +936,7 @@ def truite():
         if not reve:
             return dict(base, paup_g=.36, regard_x=14, paup_bas=.2)
         L = lambda *p: courbe(t, p)
-        c = dict(base)
+        c = dict(base, nage=1.)
         toise = L((.2, 0), (.5, 1), (1.0, 1), (1.3, 0))
         c['regard_x'] += 22 * toise
         c['paup_g'] = c['paup_d'] = .46 - .1 * toise
@@ -935,7 +944,7 @@ def truite():
         c['roulis'] = 20 * snob
         c['lacet'] = 22 * snob
         c['paup_g'] = c['paup_d'] = min(1, c['paup_g'] + .6 * snob - .75 * L((2.1, 0), (2.25, 1), (2.45, 1), (2.6, 0)))
-        c['queue'] = L((1.6, 0), (1.85, 1), (1.98, -.1), (2.15, .85), (2.3, 0))
+        c['queue'] = .55 * L((1.6, 0), (1.85, 1), (1.98, -.1), (2.15, .85), (2.3, 0))
         c['bouche'] = L((.5, 0), (.65, .55), (.8, 0), (.9, .45), (1.05, 0), (3.1, 0), (3.4, .7), (3.6, 0))
         c['sourcil'] = -1.0 + .3 * L((3.0, 0), (3.4, 1), (3.8, 0))
         return c
@@ -1227,7 +1236,7 @@ def ecusson_vide():
         d = ell(Q, (0, .008, .004), (.064, .058, .056))
         d = uni(d, ell(Q, (.032, -.020, -.020), (.040, .036, .030)), .022)
         d = uni(d, cone(Q, (0, -.030, -.010), (0, -.068, -.020), .028, .013), .018)
-        d = ote(d, np.linalg.norm(Q - A(.028, -.045, .010), axis=1) - .0205, .006)
+        d = ote(d, np.linalg.norm(Q - A(.028, -.045, .010), axis=1) - .0188, .006)
         d = uni(d, cone(P, (0, -.085, -.020), (0, .05, -.035), .050, .062), .025)
         return d
     P, Q = sculpter(miroir(champ), (-.11, -.20, -.11), (.11, .08, .09), .0032)
@@ -1250,8 +1259,8 @@ def ecusson_vide():
     m.local = sorti
     Tr.add(m)
     for s in (1, -1):
-        Tr.add(Oeil(s, H + A(s * .028, -.046, .011), .0175, 24, 2, iris=.76, cils=.7, local=sorti, tete=(P, col), poil=260,
-                    mat=('peau', .6, .35), couleurs=((.03, .012, .004), (.30, .12, .02))).pieces())
+        Tr.add(Oeil(s, H + A(s * .028, -.043, .011), .0172, 26, 2, iris=.70, cils=.8, local=sorti, peau=(.50, .145, .024), poil=380,
+                    mat=('peau', .6, .35), couleurs=((.16, .052, .006), (.78, .36, .035))).pieces())
         for p in oreille(H + A(s * .040, .004, .040), (s * .58, .05, .82), (s * .1, -1, .12), .085, .062, (.50, .11, .014), (.75, .45, .34), s,
                          'oreille_g' if s < 0 else 'oreille_d', pointe=.9, lon=.012, n_poils=600, graine=51 + s):
             anc = p.local
@@ -1311,7 +1320,7 @@ def ecusson_vide():
         if not reve:
             return dict(coucou=0., queue=0., t=t)
         L = lambda *p: courbe(t, p)
-        c = dict(paup_g=.18, paup_d=.18, paup_bas=.1, sourcil=.2, regard_x=0, regard_z=0)
+        c = dict(paup_g=.30, paup_d=.30, paup_bas=.15, sourcil=.2, regard_x=0, regard_z=0)
         # le bout de la queue sort d'abord, puis le panache ; puis lui
         c['queue'] = L((.15, 0), (.8, 1), (3.9, 1), (4.45, 0))
         c['bat'] = math.sin(t * TAU * 1.1) * c['queue']
@@ -1320,7 +1329,7 @@ def ecusson_vide():
         c['regard_x'] = L((1.4, 0), (1.6, -28), (2.0, -28), (2.25, 28), (2.6, 28), (2.85, 0))
         c['lacet'] = L((1.4, 0), (1.7, -22), (2.05, -22), (2.35, 22), (2.65, 22), (2.9, 0))
         surpris = L((2.95, 0), (3.1, 1), (3.5, 1), (3.7, 0))                # on l'a vu
-        c['paup_g'] = c['paup_d'] = min(1, max(-.1, .18 - .28 * surpris + .85 * (clin(t, 1.55, .09) + clin(t, 2.95, .07))))
+        c['paup_g'] = c['paup_d'] = min(1, max(0, .30 - .26 * surpris + .85 * (clin(t, 1.55, .09) + clin(t, 2.95, .07))))
         c['sourcil'] = .2 + .8 * surpris
         c['oreille_g'] = c['oreille_d'] = L((1.0, 30), (1.5, 0), (2.9, 0), (3.1, -14), (3.6, -14), (3.8, 40))
         c['tangage'] = -6 * surpris
@@ -1423,29 +1432,38 @@ def autruche():
 
     def chemin(c):
         k = max(.001, c.get('coucou', 0.))
-        pts = [(.085, .040, .215), (.125, -.075, .250), (.150, -.135, .300), (.140, -.180, .340)]
+        pts = [(.085, .040, .215), (.130, -.080, .295), (.165, -.140, .400), (.150, -.185, .505)]
         return np.array([S0 + (A(*p) - S0) * k for p in pts], F)
 
     class _S(Serpent):
         pass
     plein = dict(T.REPOS, coucou=1.)
-    Se = Serpent(lambda c: chemin(c if c is not T.REPOS else plein), [.030, .021, .019, .020], 60, ('coucou',))
+    Se = Serpent(lambda c: chemin(c if c is not T.REPOS else plein), [.032, .025, .024, .027], 60, ('coucou',))
     Pn, Qn = Se.maille(18)
     cache_ = lambda V, c: V if c.get('coucou', 0.) > .02 else np.broadcast_to(S0 + A(0, .05, 0), V.shape).astype(F) * 1.
     cn = (noir + (blanc - noir) * lis(-.2, .2, np.sin(Se.anneaux_de(18) / 59 * TAU * 7))[:, None]).astype(F)
     Tr.add(Piece('cou', Pn, Qn, ('peau', .65, .3), col=cn, w=0, local=Se.local(Pn, apres=cache_, i=Se.anneaux_de(18))))
-    H = A(.140, -.200, .352)
+    H = A(.150, -.200, .522)
+    GROS = 2.1
 
     def tete_(V, c):
         k = c.get('coucou', 0.)
         if k <= .02:
             return np.broadcast_to(S0 + A(0, .05, 0), V.shape).astype(F) * 1.
         sh = (S0 - H) * (1 - min(1, k))
-        q = (V - H) * min(1., k * 1.4) * 1.45
+        q = (V - H) * min(1., k * 1.4) * GROS
         if c.get('penche', 0.):
             q = q @ R3((0, 1, 0), c['penche']).T
         return (H + q + sh).astype(F)
-    Pt, Qt = ellipsoide(H, (.040, .044, .038), nu=40, nv=28)
+    yeux_a = A(.022, -.031, .011)
+
+    def crane(V):
+        Z = V - H
+        Z[:, 0] = np.abs(Z[:, 0])
+        d = ell(Z, (0, 0, 0), (.040, .043, .038))
+        d = uni(d, cone(Z, (0, -.020, -.008), (0, -.040, -.012), .022, .017), .012)
+        return ote(d, np.linalg.norm(Z - yeux_a, axis=1) - .0158, .004)
+    Pt, Qt = sculpter(crane, tuple(H - .06), tuple(H + .06), .0026)
     ct = unie(Pt, (.46, .34, .26))
     Tr.add(Piece('tete', Pt, Qt, ('peau', .6, .45), col=ct, w=0, local=tete_))
     bec_h = bouchons(*tube([H + A(0, -.030, -.002), H + A(0, -.062, -.010), H + A(0, -.092, -.016)], [.021, .014, .006], 24, 16), 16)
@@ -1459,8 +1477,8 @@ def autruche():
         return tete_(V, c)
     Tr.add(Piece('bec_bas', *bec_b, ('corne', .3), col=(.50, .22, .045), w=0, local=bas))
     for s in (1, -1):
-        Tr.add(Oeil(s, H + A(s * .024, -.026, .014), .0200, 30, 4, iris=.70, cils=1.5, local=tete_, w=0, poil=0, mat=('peau', .6, .45),
-                    tete=(Pt, ct), couleurs=((.02, .008, .004), (.22, .09, .02))).pieces())
+        Tr.add(Oeil(s, H + yeux_a * A(s, 1, 1), .0146, 34, 4, iris=.70, cils=1.4, local=tete_, w=0, poil=260, mat=('peau', .6, .45),
+                    peau=(.44, .32, .24), couleurs=((.16, .052, .006), (.78, .36, .035))).pieces())
     n = 160
     t = np.linspace(0, 1, 6, dtype=F)[None, :, None]
     r0 = H + A(0, .004, .034) + g.normal(0, .008, (n, 3)).astype(F) * A(1, 1, .3)
@@ -1473,7 +1491,7 @@ def autruche():
         if not reve:
             return dict(t=t)
         L = lambda *p: courbe(t, p)
-        c = dict(paup_g=.25, paup_d=.25, regard_x=0, regard_z=0, sourcil=.3)
+        c = dict(paup_g=.30, paup_d=.30, regard_x=0, regard_z=0, sourcil=.3)
         ped = L((0, 0), (.25, 1), (1.3, 1), (1.6, 0))
         c['patte_d'] = ped * math.sin(t * TAU * 1.9)
         c['patte_g'] = -ped * math.sin(t * TAU * 1.9)
@@ -1483,7 +1501,7 @@ def autruche():
         c['panache'] = L((1.4, 0), (1.8, 1), (3.3, .8), (3.55, 1.2), (4.3, 0))
         c['penche'] = L((1.9, 0), (2.2, -24), (2.7, -24), (2.95, 18), (3.3, 18))
         c['regard_x'] = L((2.0, 0), (2.25, -20), (2.6, 14), (2.9, 0))
-        c['paup_g'] = c['paup_d'] = min(1, max(-.1, .25 + .8 * clin(t, 2.45, .1) + .8 * clin(t, 2.75, .08) - .34 * L((2.95, 0), (3.1, 1), (3.5, 1))))
+        c['paup_g'] = c['paup_d'] = min(1, max(-.1, .30 + .75 * clin(t, 2.45, .1) + .75 * clin(t, 2.75, .08) - .28 * L((2.95, 0), (3.1, 1), (3.5, 1))))
         c['bouche'] = L((3.0, 0), (3.15, 1), (3.4, .8), (3.55, 0))
         c['sourcil'] = .3 + .7 * L((3.0, 0), (3.15, 1))
         return c
@@ -2194,6 +2212,8 @@ def rendre(nom, ou, opt):
         opt['instants'].split(',') if 'instants' in opt else [d * k for k in INSTANTS.get(nom, (.03, .22, .34, .45, .62, .88))])]
     if 'craque' in opt:
         plans = [('c%d' % i, 0., False, x) for i, x in enumerate((0, .1, .2, .3, .4, .5))]
+    if opt.get('vues') == 'reve':
+        plans = plans[1:]
     if opt.get('vues') == 'empaille':
         plans = plans[:1]
     # cadrage : les sommets de tous les instants

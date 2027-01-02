@@ -4,7 +4,7 @@
   'use strict';
   const AM = window.AM, { borne, mele, lis } = AM;
   AM.ouvrir = async (hote, o = {}) => {
-    const cv = hote.querySelector('canvas') || hote.appendChild(document.createElement('canvas')), gl = cv.getContext('webgl2', { antialias: true, alpha: false, powerPreference: 'high-performance', preserveDrawingBuffer: false }); if (!gl) throw new Error('WebGL 2 absent');
+    const cv = hote.querySelector('canvas') || hote.appendChild(document.createElement('canvas')), gl = cv.getContext('webgl2', { antialias: false, alpha: false, powerPreference: 'high-performance', preserveDrawingBuffer: false }); if (!gl) throw new Error('WebGL 2 absent');
     const ec = o.ecran || ((t) => {}); ec(.1); const sc = await AM.Scene(gl, (o.dossier || 'logis/blaireau/')); ec(.6); const corps = AM.Corps.charger(gl, await AM.fichier((o.dossier || 'logis/blaireau/') + 'blaireau.bin')); ec(.9); const son = AM.Son(), vie = AM.Blaireau(sc, corps, son);
     const a = { sc, vie, son, corps, zoom: 1, zoomC: 1, x: 0, y: 0, xC: 0, yC: 0, suivi: 1, palier: 0, ips: 60, n: 0, arret: false }; const PAL = [[1.5, 18], [1.5, 13], [1.25, 12], [1, 10], [.8, 8]]; a.PAL = PAL;
     const taille = () => { const r = Math.min(window.devicePixelRatio || 1, PAL[a.palier][0]), w = Math.max(2, Math.round(hote.clientWidth * r)), h = Math.max(2, Math.round(hote.clientHeight * r)); if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; } sc.cadrer(w, h); sc.matrice(); sc.qualite = PAL[a.palier][1]; }; taille(); window.addEventListener('resize', taille); window.addEventListener('orientationchange', () => setTimeout(taille, 300));

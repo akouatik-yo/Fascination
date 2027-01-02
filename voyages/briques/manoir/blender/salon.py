@@ -38,7 +38,7 @@ TABLEAUX = dict(dejeuner=('N', -6.85, 3.30, 3.0, .24), chasse=('N', -2.25, 3.62,
 # places des trophées : (x, y, z), az, largeur, hauteur, avancée, entier ?, identifiant voulu
 TROPHEES = dict(honneur=((-8.42, 0., 7.55), 270, 3.0, 2.3, 1.5, 0, 'mammouth'), cathedrale=((-8.90, 4.9, 4.35), 270, 1.8, 1.5, 1., 0, 'morse'), coin=((-8.90, -5.05, 5.35), 270, 1.8, 1.3, .9, 0, 'autruche'),
                 pilastre1=((-4.95, 6.72, 3.30), 0, 1., 1.7, 1.1, 0, 'lievre'), pilastre2=((.45, 6.72, 3.30), 0, 1., 1.7, 1.1, 0, 'cerf'), pilastre3=((4.65, 6.72, 3.30), 0, 1., 1.7, 1.1, 0, 'phacochere'),
-                hautg=((-6.85, 6.85, 5.45), 0, 2.2, 1.3, 1., 0, 'ecusson'), hautd=((6.75, 6.85, 5.45), 0, 2.2, 1.3, 1., 0, 'truite'), fenetre=((2.70, -6.80, 3.35), 180, .9, 1.5, 1., 0, ''), intime=((8.90, 5.90, 2.02), 90, 1.2, 1.55, 1., 0, 'licorne'),
+                hautg=((-6.85, 6.85, 5.45), 0, 2.2, 1.3, 1., 0, 'truite'), vide=((8.93, 5.36, 2.06), 90, .74, .80, .3, 0, 'ecusson'), fenetre=((2.70, -6.80, 3.35), 180, .9, 1.5, 1., 0, ''), intime=((8.90, 6.26, 2.02), 90, 1.2, 1.55, 1., 0, 'licorne'),
                 tribune=((7.05, -.30, 4.0), 90, 3.4, 1.3, .9, 0, 'dragon'), entiere=((5.6, 5.7, 0.), 20, 1.5, 1.8, 0, 1, ''),
                 cloche=((8.56, -2.18, .875), 90, .62, .80, 0, 0, 'grenouille'), suspendu=((-2.2, -5.0, 3.95), 215, 1.05, 1.25, 0, 0, 'globe'))
 
@@ -244,7 +244,7 @@ class Salon(Hall):
         p('colimacon', (7.62, -5.45, 0), 200, grand=1.60)
         p('globe_sur_pied', (5.15, -3.3, 0), 30, grand=1.05); p('chaise', (6.35, 2.9, 0), 110, modele=5); m('escargot-maison', (2.2, 6.1, 0), 200, 1.1); p('malle', (1.5, 5.95, 0), 12, grand=1.0); p('commode', (-2.3, 6.5, 0), 0, taille='petite', graine=21, grand=1.05); p('commode', (-6.9, 6.5, 0), 0, taille='petite', graine=22); m('cristaux', (-6.9, 6.5, .88), 0, 1.); p('lampe', (-2.3, 6.5, .9), 10, grand=1.15); p('bateau', (-1.75, 6.5, .9), 10, grand=.9); p('commode', (6.9, 6.5, 0), 0, taille='petite', graine=23); p('ammonite', (6.9, 6.5, .88), 0, grand=1.3)
         # lumières de bougie
-        for k, L in dict(N=((-4.95, 2.05), (.45, 2.05), (4.65, 2.05), (-8.6, 2.3), (8.55, 2.3)), S=((-2.72, 2.15), (5.95, 2.15), (-6.55, 2.2)), O=((-3.12, 2.15), (3.12, 2.15)), E=((-5.02, 1.98), (-2.75, 1.95), (.0, 2.75) if False else (1.15, 2.95))).items():
+        for k, L in dict(N=((-4.95, 2.05), (.45, 2.05), (4.65, 2.05), (-8.6, 2.3), (8.55, 2.3)), S=((-2.72, 2.15), (5.95, 2.15), (-6.55, 2.2)), O=((-3.12, 2.15), (3.12, 2.15)), E=((-2.75, 1.95), (.0, 2.75) if False else (1.15, 2.95))).items():
             for u, z in L: p('applique', MURS[k](u, z, -.34 if k in 'NS' or abs(u) == 3.12 else -.06), AZ[k], branches=2 if k == 'N' else 1)
         for u in (-5.2, 2.4): p('applique', MURS['E'](u, 5.7, -.06), 90)
         p('lustre_bois', (-1.9, 0., 8.9), 15, rayon=1.15, chaine=2.35, tordu=False); p('lustre_bois', (4.65, .4, 8.25), 50, rayon=.72, chaine=2.6, bois=7, graine=4, tordu=False)
@@ -298,9 +298,7 @@ def trophee(place, ident, largeur, hauteur, avance, entier, graine=1, reve=False
     """Le trophée de l'atelier des trophées (trophees*.py : CONSTRUCTEURS, Montage) s'il existe, sinon un volume simple."""
     import bpy, salon_outils as SO, importlib
     la = lambda i: any(i in getattr(importlib.import_module(os.path.basename(f)[:-3]), 'CONSTRUCTEURS', {}) for f in glob.glob(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'trophees*.py')))
-    if ident == 'phacochere' and not la(ident): ident = 'truite'          # en attendant le second lot
-    elif ident == 'truite' and not la('phacochere'): return None
-    elif ident == 'ecusson' and not la(ident): return SO.ecusson_vide()
+    if ident == 'ecusson' and not la(ident): return SO.ecusson_vide()
     for f in sorted(glob.glob(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'trophees*.py'))):
         try:
             X = importlib.import_module(os.path.basename(f)[:-3]); C = getattr(X, 'CONSTRUCTEURS', {})
@@ -309,8 +307,8 @@ def trophee(place, ident, largeur, hauteur, avance, entier, graine=1, reve=False
             Tr = C[ident](); R = bpy.data.objects.new('trophee-' + ident, None); bpy.context.scene.collection.objects.link(R); m = TR.Montage(Tr, parent=R); m.appliquer(Tr.controles(Tr.duree * INSTANT.get(ident, .5), True) if reve else Tr.controles(0., False)); bpy.context.view_layer.update(); return R
         except Exception as e: print('trophée ignoré', f, ident, repr(e))
     return SO.trophee_attente(sum(map(ord, place)), largeur, hauteur, avance, entier) if os.environ.get('SALON_ATTENTE') else None
-INSTANT = dict(cerf=.14, licorne=.42, lievre=.45, mammouth=.55, truite=.45, dragon=.40)      # instant du rêve montré par chaque trophée (fraction de sa boucle)
-COTES = dict(cerf=(.77, .95), licorne=(.42, 1.05), lievre=(.37, .60), mammouth=(.52, .81), truite=(.64, .45), dragon=(.51, .51))      # largeur, hauteur, mouvement compris (M/T/LISTE.md)
+INSTANT = dict(cerf=.14, licorne=.47, lievre=.45, mammouth=.55, truite=.45, dragon=.40, ecusson=.46, autruche=.46, morse=.57, phacochere=.45, grenouille=.45, globe=.45)      # instant du rêve montré par chaque trophée (fraction de sa boucle)
+COTES = dict(cerf=(.77, .95), licorne=(.42, 1.05), lievre=(.37, .60), mammouth=(.52, .81), truite=(.64, .45), dragon=(.51, .51), ecusson=(.52, .57), autruche=(.55, .96), morse=(.53, .66), phacochere=(.49, .68), grenouille=(.45, .52), globe=(.62, .66))      # largeur, hauteur, mouvement compris (M/T/LISTE.md)
 PENCHE = dict(honneur=24, hautg=12, hautd=12, coin=12, cathedrale=14, pilastre1=7, pilastre2=7, pilastre3=7, fenetre=7, intime=0)      # accrochés haut, ils se penchent vers la pièce (degrés)
 def baleine_mer():
     """En rêve, la mer monte plus haut que la fenêtre et une baleine passe derrière les vitres : celle des merveilles, sans son village ni son socle."""
@@ -378,7 +376,7 @@ def poser(h):
         r['bibelot'] = k.get('ident', nom) or nom
         if nom == 'trophee' and r.name.startswith('trophee-') and not r.get('ajuste'):     # ramené à la taille de sa place
             bpy.context.view_layer.update(); I = r.matrix_world.inverted(); P = np.array([tuple(I @ o.matrix_world @ V_(c)) for o in r.children_recursive if o.type in ('MESH', 'CURVES') for c in o.bound_box]); d = np.ptp(P, axis=0); l_, h_ = COTES.get(r.name[8:].split('.')[0], (d[0], d[2])); e = min(k['largeur'] / l_, k['hauteur'] / h_, 3.2); r.scale = (e,) * 3; r['ajuste'] = 1; print('trophée', k['ident'], np.round(d, 2).tolist(), 'x', round(e, 2))
-            b = math.radians(PENCHE.get(k['place'], 0)); n_ = A(math.sin(math.radians(az)), math.cos(math.radians(az)), 0); r.rotation_euler = (b, 0, rz); r.location = V_(tuple(np.array(q) - n_ * math.sin(b) * .45 * h_ * e)); h.sombres.append((np.array(r.location), n_, e * h_))
+            b = math.radians(PENCHE.get(k['place'], 0)); n_ = A(math.sin(math.radians(az)), math.cos(math.radians(az)), 0); r.rotation_euler = (b, 0, rz); r.location = V_(tuple(np.array(q) - n_ * math.sin(b) * .45 * h_ * e)); h.sombres.append((np.array(r.location), n_, e * h_, k['place']))
         for o in r.children_recursive if vues else (): o['vues'] = vues
     bpy.context.view_layer.update()
     for o in bpy.context.scene.objects:
@@ -420,8 +418,8 @@ def lumieres(h, reg=None):
         elif f['type'] == 'vitrail': L('bougies_vitrail', 'AREA', f['p'], 9., (1., .5, .2), 'bougies', f['n'], shape='DISK', size=.7)
     for nom, (k, u, z, l, b) in TABLEAUX.items():
         R = MURS[k]; e = l / 1.5; L('bougies_tableau', 'AREA', gauchir(R(u, z + e * .5 + b + .30, -.85)), r['tableau'] * l, (1., .80, .58), 'bougies', R.n * .55 - A(0, 0, .80), shape='RECTANGLE', size=l * .8, size_y=.14)
-    for q, n, e in h.sombres:      # bougies de trophée : une lueur par-devant et de côté, sinon le poil se perd dans l'ombre
-        d = np.cross(n, (0, 0, 1)); L('bougies_trophee', 'AREA', q - n * (.75 + .55 * e) + d * .55 * e + A(0, 0, .35 * e), r['trophee'] * e ** 1.6, (1., .70, .42), 'bougies', n * 1. - d * .45 - A(0, 0, .25), shape='DISK', size=.35 * e)
+    for q, n, e, place in h.sombres:      # bougies de trophée : une lueur par-devant et de côté, sinon le poil se perd dans l'ombre
+        d = np.cross(n, (0, 0, 1)); o = L('bougies_trophee', 'AREA', q - n * (.75 + .55 * e) + d * .55 * e + A(0, 0, .35 * e), r['trophee'] * e ** 1.6, (1., .70, .42), 'bougies', n * 1. - d * .45 - A(0, 0, .25), shape='DISK', size=.35 * e); o.visible_glossy = place not in ('cloche', 'vide')      # pas de rond blanc dans le verre ni dans le vernis
     L('bougies_tribune', 'POINT', (7.9, 1.0, 3.2), r['tribune'], (1., .52, .18), 'bougies', shadow_soft_size=.25); L('bougies_tribune2', 'POINT', (7.9, -1.9, 3.2), r['tribune'] * .8, (1., .52, .18), 'bougies', shadow_soft_size=.25)
     if h.reve: L('nuit_mer', 'AREA', (-3., -12.5, 9.5), 2600., (.16, .55, 1.), 'nuit', (0, -.25, -1), shape='RECTANGLE', size=12., size_y=4.); L('nuit_mer2', 'AREA', (4., -9.2, 2.), 500., (.25, .75, 1.), 'nuit', (-.75, -.6, .15), shape='DISK', size=3.)
     f = img('mer-salon.png')
@@ -479,9 +477,9 @@ def principal():
     if 'foyer' in opt:      # module Feu : l'image (toutes lampes, séparées), puis le masque de ce qui laisse voir la flamme
         s = scene(); l = int(opt.get('l', 1536)); h = l * 2 // 3; cycles(s, l, h, int(opt.get('e', 32))); choisir(s, 'foyer-feu'); camera('foyer-feu', False); d = opt['foyer']; os.makedirs(d, exist_ok=True); passes(s, f'{d}/foyer-feu.exr'); bpy.ops.render.render(write_still=True); dit('écrit foyer-feu'); masque_foyer(s, f'{d}/foyer-masque.png'); dit('masque')
     for v in [x for x in opt.get('vue', '').split(',') if x]:      # plusieurs vues : toutes leurs passes, dans un seul lancement
-        s = scene() if v == opt['vue'].split(',')[0] else bpy.context.scene; l = int(opt.get('l', 4096)); n, e = int(opt.get('n', 5)), int(opt.get('e', 8)); cycles(s, l, round(l * 2294 / 4096), e); choisir(s, v); camera(v, True); bord = [float(x) for x in opt['bord'].split(',')] if 'bord' in opt else (fenetre_atre(v) if 'atre' in opt else fenetre_lave(v) if 'sans-cire' in opt else None); s.render.use_border = bool(bord); s.render.use_crop_to_border = False
+        s = scene() if v == opt['vue'].split(',')[0] else bpy.context.scene; l = int(opt.get('l', 4096)); n, e = int(opt.get('n', 5)), int(opt.get('e', 8)); cycles(s, l, round(l * 2294 / 4096), e); choisir(s, v); camera(v, True); bord = [float(x) for x in opt['bord'].split(',')] if 'bord' in opt else (fenetre_place(v, opt['place']) if 'place' in opt else fenetre_atre(v) if 'atre' in opt else fenetre_lave(v) if 'sans-cire' in opt else None); s.render.use_border = bool(bord); s.render.use_crop_to_border = False
         if bord: s.render.border_min_x, s.render.border_max_x, s.render.border_min_y, s.render.border_max_y = bord[0], bord[2], 1 - bord[3], 1 - bord[1]; dit('fenêtre', v, np.round(bord, 4).tolist())
-        d = f'{T}/exr'; os.makedirs(d, exist_ok=True); sc = ('salon-reve' if reve else 'salon') + ('-atre' if 'atre' in opt else '-sanscire' if 'sans-cire' in opt else '')
+        d = f'{T}/exr'; os.makedirs(d, exist_ok=True); sc = ('salon-reve' if reve else 'salon') + ('-place-' + opt['place'] if 'place' in opt else '-atre' if 'atre' in opt else '-sanscire' if 'sans-cire' in opt else '')
         for g in range(n):
             f = f'{d}/{sc}-{v}-{l}-{g:02d}.exr'
             if os.path.exists(f): continue
@@ -493,6 +491,9 @@ def principal():
 def fenetre_atre(v):
     """Rectangle du panorama (x0, y0, x1, y1, depuis le haut gauche) qui contient l'intérieur de l'âtre et le devant de la sole."""
     HL.VUES[v] = VUES[v]; P = np.array([HL.projeter((x, y, z), v) for x in (-LX + HD, -LX + HD + .45 * ECH, -LX + HD + .80 * ECH) for y in (-.92 * ECH, .92 * ECH) for z in (.14 * ECH, 1.84 * ECH if x < -LX + HD + .7 else .14 * ECH)]); return [*(P.min(0) - .006), *(P.max(0) + .006)]
+def fenetre_place(v, place):
+    """Rectangle du panorama autour d'un trophée et de son ombre : pour ne recalculer que lui."""
+    HL.VUES[v] = VUES[v]; p, az, l, h, av, *_r = TROPHEES[place]; a = math.radians(az); n = A(math.sin(a), math.cos(a), 0); d = A(math.cos(a), -math.sin(a), 0); P = np.array([HL.projeter(A(*p) + d * i * (l * .5 + .35) - n * j * (av + .1) + A(0, 0, k * (h * .6 + .35)), v) for i in (-1, 1) for j in (0, 1) for k in (-1, 1)]); return [*np.clip(P.min(0), 0, 1), *np.clip(P.max(0), 0, 1)]
 def fenetre_lave(v):
     HL.VUES[v] = VUES[v]; P = np.array([HL.projeter((4.12 + x, 1.12 + y, .76 + z), v) for x in (-.13, .13) for y in (-.13, .13) for z in (.22, .74)]); return [*(P.min(0) - .004), *(P.max(0) + .004)]
 def masque_foyer(s, f):
@@ -521,27 +522,23 @@ def geometrie(D, total, dit, reve=False):
     """decor.glb (un maillage, positions seules, sans flammes ni bûches qui bougent) et lieux.json, en repère appareil."""
     import bpy, bmesh
     from mathutils import Vector
-    os.makedirs(D, exist_ok=True); h = construire(reve, 1, False, False); arch, obj = h.obs, [o for o in bpy.context.scene.objects if o.type in ('MESH', 'CURVES') and o not in h.obs]; parts = []; app = lambda p: [round(float(p[0]), 3), round(float(p[2]), 3), round(-float(p[1]), 3)]
-    obj = [o for o in obj if o.type == 'MESH' and not o.hide_render and 'buches' not in o]; tri = lambda me: (me.calc_loop_triangles(), len(me.loop_triangles))[1]
-    def prendre(o, ratio):
-        bm = bmesh.new(); bm.from_mesh(o.data); bm.transform(o.matrix_world); me = bpy.data.meshes.new('p'); bm.to_mesh(me); bm.free()
-        for a in list(me.attributes):
-            if a.name in ('loc', 'teinte', 'arete', 'col', 'lueur'): me.attributes.remove(a)
-        me.materials.clear(); q = bpy.data.objects.new('p', me); bpy.context.scene.collection.objects.link(q)
-        if ratio < 1: m = q.modifiers.new('d', 'DECIMATE'); m.ratio = ratio
-        parts.append(q)
-    arch = [o for o in arch if o['mat'] not in ('fond_dore', 'verre_f', 'soie')]; na = sum(tri(o.data) for o in arch); V = [np.array(v['pos']) for k, v in VUES.items() if k != 'foyer-feu']; taille = {}
-    for o in obj: c = np.array([o.matrix_world @ Vector(b) for b in o.bound_box]); m = c.mean(0); taille[o] = np.linalg.norm(np.ptp(c, axis=0)) / max(.4, min(np.linalg.norm(m - v) for v in V))
-    gros = [o for o in obj if taille[o] > .008 and not o.name.startswith('meche')]; reste = total - na; k = 2e4; dit('architecture', na, 'objets', len(gros), 'sur', len(obj))
-    for _ in range(40): k *= min(1.5, max(.5, reste / sum(min(tri(o.data), max(12, k * taille[o])) for o in gros)))
-    for o in arch: prendre(o, 1)
-    for o in gros: prendre(o, min(1, max(12, k * taille[o]) / max(1, tri(o.data))))
-    bpy.ops.object.select_all(action='DESELECT')
-    for q in parts: q.select_set(True)
-    bpy.context.view_layer.objects.active = parts[0]; bpy.ops.object.convert(target='MESH'); bpy.ops.object.join(); o = bpy.context.object; o.name = o.data.name = 'decor'; o.parent = None
-    for uv in list(o.data.uv_layers): o.data.uv_layers.remove(uv)
-    bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.select_all(action='SELECT'); bpy.ops.mesh.remove_doubles(threshold=.002); bpy.ops.mesh.quads_convert_to_tris(); bpy.ops.object.mode_set(mode='OBJECT')
-    bpy.ops.object.select_all(action='DESELECT'); o.select_set(True); bpy.ops.export_scene.gltf(filepath=f'{D}/decor.glb', use_selection=True, export_normals=False, export_texcoords=False, export_materials='NONE', export_yup=True); dit('decor.glb', tri(o.data), 'triangles', os.path.getsize(f'{D}/decor.glb') // 1024, 'Kio')
+    os.makedirs(D, exist_ok=True); h = construire(reve, 1, False, False); arch, obj = h.obs, [o for o in bpy.context.scene.objects if o.type in ('MESH', 'CURVES') and o not in h.obs]; app = lambda p: [round(float(p[0]), 3), round(float(p[2]), 3), round(-float(p[1]), 3)]
+    obj = [o for o in obj if o.type == 'MESH' and not o.hide_render and 'buches' not in o]
+    poses = set(obj); V = [np.array(v['pos']) for k, v in VUES.items() if k != 'foyer-feu']; P, F = [], []; n0 = 0; lus = {}
+    def lire(me):
+        if me.name not in lus: me.calc_loop_triangles(); c = np.empty(len(me.vertices) * 3, 'f4'); me.vertices.foreach_get('co', c); f = np.empty(len(me.loop_triangles) * 3, 'i4'); me.loop_triangles.foreach_get('vertices', f); lus[me.name] = (c.reshape(-1, 3), f.reshape(-1, 3))
+        return lus[me.name]
+    for o in [o for o in arch if o['mat'] not in ('fond_dore', 'verre_f', 'soie', 'sable_pas')] + obj:      # sommets regroupés par cases d'un point d'image, vues de la caméra la plus proche
+        c, f = lire(o.data)
+        if not len(f): continue
+        W = np.array(o.matrix_world, 'f8'); c = c @ W[:3, :3].T + W[:3, 3]; b = np.array([c.min(0), c.max(0)])
+        if o in poses:
+            d = min(np.linalg.norm(np.maximum(np.maximum(b[0] - v, v - b[1]), 0)) for v in V); g = max(.0012, d * .0016)
+            if np.ptp(b, axis=0).max() < g * 2: continue
+            q = np.round(c / g).astype(np.int64); _, i, j = np.unique(q, axis=0, return_index=True, return_inverse=True); c = c[i]; f = j.reshape(-1)[f]; f = f[(f[:, 0] != f[:, 1]) & (f[:, 1] != f[:, 2]) & (f[:, 2] != f[:, 0])]; f = f[np.unique(np.sort(f, 1), axis=0, return_index=True)[1]] if len(f) else f
+        P.append(c); F.append(f + n0); n0 += len(c)
+    P, F = np.vstack(P).astype('f4'), np.vstack(F); dit('géométrie', len(obj), 'objets', len(F), 'triangles'); me = bpy.data.meshes.new('decor'); me.vertices.add(len(P)); me.vertices.foreach_set('co', P.ravel()); me.loops.add(len(F) * 3); me.loops.foreach_set('vertex_index', F.ravel().astype('i4')); me.polygons.add(len(F)); me.polygons.foreach_set('loop_start', np.arange(len(F), dtype='i4') * 3); me.update(calc_edges=True); me.validate(); o = bpy.data.objects.new('decor', me); bpy.context.scene.collection.objects.link(o)
+    bpy.ops.object.select_all(action='DESELECT'); o.select_set(True); bpy.context.view_layer.objects.active = o; bpy.ops.export_scene.gltf(filepath=f'{D}/decor.glb', use_selection=True, export_normals=False, export_texcoords=False, export_materials='NONE', export_yup=True); dit('decor.glb', os.path.getsize(f'{D}/decor.glb') // 1024, 'Kio')
     vues = {i: v for i, v in VUES.items() if i != 'foyer-feu'}; T = lambda i, c, r, e, **q: dict(id=i, centre=app(c), rayon=r, etiquette=e, **q)
     J = dict(origine=[-18, 0, 2], vues=[dict(id=i, nom=v['nom'], pos=app(v['pos']), az=v['az'], el=v['el'], champ=v['champ']) for i, v in vues.items()], flammes=[dict(p=app(f['p']), t=round(f['t'], 3), g='bougies') for f in h.flammes if not f['feu']],
              foyer=dict(centre=app((-LX + HD + .33 * ECH, 0, .31 * ECH)), largeur=round(1.5 * ECH, 2), hauteur=round(1.4 * ECH, 2), profondeur=round(.5 * ECH, 2), flammes=[dict(p=app(f['p']), t=round(f['t'], 3)) for f in h.flammes if f['feu']]),

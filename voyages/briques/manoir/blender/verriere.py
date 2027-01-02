@@ -216,8 +216,10 @@ class Verriere(Hall):
         L('bocaux', A(-8.52, -6.55, 2.68), 270, L=4.3, rangs=4, h=.36, lum=1.5); L('bocaux', A(-5.2, -1.34, 2.68), 0, L=4.6, rangs=4, h=.36, graine=3, lum=1.3); L('bocaux', A(-4.35, -1.34, 1.35), 0, L=1.5, rangs=2, h=.34, graine=8, lum=1.2, livres=.1)
         m('mandragore', (-2.62, -1.72, .93), 20, 1.0); m('livre-molecules', VO.vers_monde(-178, 82, 204), 250, .75)
         for i, (x, y, z) in enumerate(((-240, 178, -178), (-196, 192, -178), (-96, 178, -178), (-232, 192, -60), (-226, 202, 60), (-238, 184, 190))): L('pendue', VO.vers_monde(x, y, z), i * 70, graine=1 + i % 3)
+        J = json.load(open(os.path.join(os.environ['VERRIERE_LABO'], 'labo.json')))['poses'] if os.environ.get('VERRIERE_LABO') else []
+        for i, q in enumerate([q for q in J if q['modele'] == 'fougere-pot' and q['lot'] not in ('cuisine', 'reserve')]): M = q['M']; x = M[3]; L('en_pot', VO.vers_monde(VO.decale(x), M[7], M[11]), i * 80, grand=float(np.linalg.norm(M[:3])) * 1.1, quoi='fougere', r=.10, mat=('pot', 'porcelaine', 'bleu_email')[i % 3], k=dict(graine=1 + i % 3, L=.42, n=14))
         for i, (y, z, l) in enumerate(((214, -176, 1.1), (226, -120, .8), (222, -62, 1.5), (226, 0, .9), (224, 58, 1.3), (226, 118, 1.0), (222, 172, 1.4), (300, -170, 1.6), (330, 40, 1.2), (310, 200, 1.5))): L('liane', VO.vers_monde(-290 + max(0, y - 228) / .755, y, z), i * 50, graine=1 + i % 4, L=l, l=.075, pas=.07)
-        for q, x, y, z, a in ((0, -3.28, -1.33, 2.28, 0), (3, -2.56, -1.33, 2.20, 0), (1, -9.05, -2.60, 2.0, 0), (2, -9.05, -4.40, 2.0, 180)): L('affiche', (x, y, z), a, q=q)
+        for q, x, y, z, a in ((0, -3.28, -1.33, 2.28, 0), (3, -2.56, -1.33, 2.20, 0), (1, -9.08, -2.66, 1.70, 0), (2, -9.08, -4.34, 1.70, 180)): L('affiche', (x, y, z), a, q=q)
         # blob, ferrofluide : le comptoir de faïence devant l'arche
         L('comptoir', (.02, 1.05, 0), 262, longueur=2.7); L('blob_sous_cloche', (.05, .26, .935), 150, grand=.92, reve=s.reve); L('ferrofluide', (-.02, 1.66, .935), 200, grand=.82, reve=s.reve); m('f-boussole-muette', (-.10, 2.18, .935), 250, .8)
         L('piste_des_maladroits', (1.55, -8.12, 0), 180, reve=s.reve); m('pots', (4.15, -8.5, 0), 200, 1.25)
@@ -330,7 +332,7 @@ LOC = dict(comptoir=comptoir, carnivore_en_pot=carnivore_en_pot, theier_en_pot=t
 LOURDS = ('vitrage',)
 def garder_labo(p):
     """Du laboratoire d'origine, ce qui part : la cuisine, le couloir, la porte vers la cuisine, et quelques objets qui barreraient la travée de la porte."""
-    return p['lot'] != 'cuisine' and not (p['lot'] == 'ilot' and p['modele'] not in ('faience-ilot', 'tiroirs-ilot', 'barre-torchon')) and p['modele'] not in ('porte-battant', 'patere-blouse', 'seau', 'balai', 'corde-panier', 'affiche-roulee', 'marchepied', 'fauteuil', 'lierre', 'fougere-pendue') and not (p['modele'] == 'coffre-ouvert' and p['lot'] == 'sol') and not (p['lot'] == 'droite' and 235 < p['M'][3] < 262 and p['M'][7] == 90)
+    return p['lot'] != 'cuisine' and not (p['lot'] == 'ilot' and p['modele'] not in ('faience-ilot', 'tiroirs-ilot', 'barre-torchon')) and p['modele'] not in ('porte-battant', 'patere-blouse', 'seau', 'balai', 'corde-panier', 'affiche-roulee', 'marchepied', 'fauteuil', 'lierre', 'fougere-pendue', 'fougere-pot') and not (p['modele'] == 'coffre-ouvert' and p['lot'] == 'sol') and not (p['lot'] == 'droite' and 235 < p['M'][3] < 262 and p['M'][7] == 90)
 def deplacer_labo(p):
     from mathutils import Matrix
     AJ = 200.

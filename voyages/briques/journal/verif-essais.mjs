@@ -193,14 +193,14 @@ if (quoi === 'isole') {
     if (s.i >= 2 && !faits.gel && cadre()) { faits.gel = s.i; await cadre().evaluate(() => { setTimeout(() => { const f = performance.now() + 4000; while (performance.now() < f) { /* gel */ } }, 30); }).catch(() => {}); }
     else if (s.i >= 4 && !faits.pause && cadre()) { faits.pause = s.i; await p.touchscreen.tap(L * 0.5, H * 0.3); await attendre(700); const q = await etat(p); dit(q && q.pause === 'toucher', 'un toucher de la personne met en pause'); await repondre(p); await attendre(800); const z = await etat(p); dit(z && !z.pause, 'la reprise'); }
     else if (s.i >= 6 && !faits.recharge) { faits.recharge = s.i; await p.reload().catch(() => {}); await attendre(3000); }
-    else if (s.i >= 8 && !faits.morte && cadre() && !/ouverture|retour/.test(s.etape)) { /* pendant une scène : entre deux modules, la page morte ne gênerait personne */ faits.morte = s.i; console.log('   page visée', cadre().url().slice(-40), 'étape', s.etape); await cadre().evaluate(() => { location.href = 'about:blank'; }).catch((e) => console.log('  ! page morte non posée', String(e).slice(0, 120))); await attendre(1500); console.log('   cadres après :', p.frames().slice(1).map((f) => f.url().slice(-30)).join(' ')); }
+    else if (s.i >= 8 && !faits.morte && cadre() && !/ouverture|retour/.test(s.etape)) { /* pendant une scène : entre deux modules, la page morte ne gênerait personne */ faits.morte = s.i; await cadre().evaluate(() => { location.href = 'about:blank'; }).catch((e) => console.log('  ! page morte non posée', String(e).slice(0, 120))); }
     else if (s.i >= 16 && faits.morte && !faits.arret) { faits.arret = s.i; await p.locator('#ve-hote .b button', { hasText: 'Arrêter' }).tap({ timeout: 5000 }).catch((e) => console.log(String(e).slice(0, 120))); }
   });
   const l = await p.evaluate((n) => window.__VJ.essais.resultats(n), n), s = await etat(p);
   dit(l.some((r) => (r.phases || []).some((q) => q.m && q.m.pire > 3500)), 'le gel de 4 s : ' + l.filter((r) => (r.phases || []).some((q) => q.m && q.m.pire > 3500)).map((r) => r.nom).join(', '));
   dit(l.some((r) => r.etat === 'plantage'), 'le rechargement : ' + l.filter((r) => r.etat === 'plantage').map((r) => r.nom + ', ' + r.texte).join(' ; '));
-  console.log('  ', resume(l), 'morte à l’étape', faits.morte);
-  dit(l.some((r) => /bloquée|rechargée/.test(r.etat)), 'la page morte (ou réécrite) n’arrête pas le robot : ' + l.filter((r) => /bloquée|rechargée/.test(r.etat)).map((r) => r.nom + ', ' + r.etat + ', ' + r.texte).join(' ; '));
-  dit(!!(s && s.fini), 'l’arrêt demandé, étape ' + (s && s.i)); for (const r of l.slice(8, 13)) console.log('  ', r.i, r.op, r.nom, r.etat); await garder(p, n);
+  const apresMorte = l.filter((r) => /bloquée|rechargée/.test(r.etat) || (r.rouvert && r.i >= faits.morte));
+  dit(apresMorte.length > 0, 'la page partie n’arrête pas le robot, qui rouvre : ' + apresMorte.map((r) => r.i + ' ' + r.nom + ', ' + r.etat + (r.rouvert ? ', rouverte' : '')).join(' ; '));
+  dit(!!(s && s.fini), 'l’arrêt demandé, étape ' + (s && s.i)); await garder(p, n);
 }
 await b.close();

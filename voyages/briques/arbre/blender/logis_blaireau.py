@@ -165,7 +165,7 @@ def construire(o):
     foug = [((-1.24, -1.70, 1.80), (.5, -.35, -.10), .50), ((-1.28, -1.68, 1.84), (-.25, -.5, -.25), .46), ((-1.20, -1.70, 1.85), (.9, -.3, .25), .42),
             ((1.62, -1.80, -0.10), (.2, -.5, .7), .44), ((1.60, -1.80, -0.11), (-.6, -.45, .45), .40), ((1.66, -1.78, -0.08), (.8, -.3, .4), .46),
             ((-1.76, -1.85, -0.04), (-.6, -.4, .55), .42), ((-1.72, -1.85, -0.04), (.25, -.5, .8), .36)]
-    C = boite_arbre(3, racines, int(o.get('mousse', 130000)), foug)
+    C = boite_arbre(3, racines, int(o.get('mousse', 210000)), foug)
     R = O._racine('logis')
     coque(C, m_ecorce('coque', .0))
     plancher(R, C, g)
@@ -263,6 +263,17 @@ def construire(o):
         if e.type == 'LIGHT':
             e.data.energy, e.lightgroup, e.visible_camera = 11., 'bougies', False
 
+    champignons(R, -1.50, -1.66, -.16, g, 4, 1.25)
+    champignons(R, 1.34, -1.62, -.20, g, 3, .9)
+    baies(R, -1.62, -1.72, .02, g, 16, 1)
+    # ce qu'il n'a pas encore réparé : un grand rouage, un petit sablier
+    M2._rouage(R, m_or(), (-.40, -.74, .085), .085, 22, .016, (.28, 0, .1))
+    O._tour(R, m_or(), [(.001, 0), (.040, 0), (.044, .010), (.036, .016), (.001, .016)], 28, (.50, -.90, .0))
+    O._tour(R, m_or(), [(.001, 0), (.036, 0), (.044, .006), (.040, .016), (.001, .018)], 28, (.50, -.90, .124))
+    O._tour(R, M.verre('sablier'), [(.030, .016), (.033, .035), (.022, .058), (.005, .070), (.022, .082), (.033, .105), (.030, .124)], 28, (.50, -.90, 0), fond=False).visible_shadow = False
+    O._tour(R, M.emissif('sable_s', (1., .55, .10), .25, base=(.7, .42, .09)), [(.001, .018), (.030, .018), (.022, .034), (.001, .046)], 20, (.50, -.90, 0))
+    for k in range(3):
+        O._tube(R, m_or(), [(.50 + .038 * math.cos(k * 2.1), -.90 + .038 * math.sin(k * 2.1), .012), (.50 + .038 * math.cos(k * 2.1), -.90 + .038 * math.sin(k * 2.1), .128)], .0035, 2, 6, 'colonne')
     # ---- par terre : livres, rouages tombés, une pantoufle
     lv = O.livres(33, 4)
     lv.parent, lv.location, lv.rotation_euler, lv.scale = R, (-.60, -.78, .0), (0, 0, .35), (.52,) * 3

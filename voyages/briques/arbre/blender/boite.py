@@ -114,6 +114,9 @@ def contour(n=720, demi=1.42, bas=-.03, haut=1.66, p=3.1, g=3):
     return np.stack([c * r * demi, cz + s * r * rz], -1)
 
 
+NOEUDS = [(-1.95, 1.62, .20), (1.72, 1.90, .17), (-1.86, .32, .15), (1.98, .55, .21), (.35, 2.05, .14), (-.75, -.42, .15), (1.15, -.40, .13)]
+
+
 def cadre(C, graine=3, large=3.0):
     """Le bourrelet d'écorce autour de l'ouverture, puis l'écorce jusqu'au bord de l'image."""
     n = len(C)
@@ -143,6 +146,13 @@ def cadre(C, graine=3, large=3.0):
     dist = np.concatenate([[0], np.cumsum(np.hypot(np.diff(prof[:, 0]), np.diff(prof[:, 1])))])[:, None]      # le long du profil : les cordons tournent aussi dans la gorge
     a = dist * 7.0 + w1 * 3.4 + .35 * np.sin(np.linspace(0, TAU, n, endpoint=False) * 3 + graine)[None]
     b = dist * 21. + w2 * 7. + w1 * 4
+    bosse = 0 * X
+    for kx, kz, kr in NOEUDS:
+        q_ = np.hypot(X - kx, (Z - kz) * .8) / kr
+        w_ = np.exp(-(q_ / 1.5) ** 4)
+        a = a * (1 - w_) + (q_ * 2.4 + w1 * .5) * w_
+        b = b * (1 - w_) + (q_ * 7. + w2 * 1.5) * w_
+        bosse += .085 * np.exp(-(q_ / .95) ** 2) * (1 - 1.25 * np.exp(-(q_ / .34) ** 2)) * (kr / .2)
     gros, fin = crete(a), crete(b)
     ecorce = fbm(np.stack([X * 2.2, Z * 2.2, Y * 2.2 + 4], -1) * 3.1, 4, 11)
     fente = np.clip(1 - np.abs(fbm(np.stack([a * 1.9, np.linspace(0, 26, n)[None] + w1 * 2, 0 * X], -1), 3, 21) - .5) * 9, 0, 1)
@@ -154,7 +164,7 @@ def cadre(C, graine=3, large=3.0):
     nr /= np.linalg.norm(nr, axis=-1, keepdims=True) + 1e-9
     if nr[m // 2, 0, 1] > 0:
         nr = -nr
-    P = P + nr * (amp * (h - .55))[..., None]
+    P = P + nr * (amp * (h - .55) + bosse)[..., None]
     creux = np.clip(h, 0, 1.2)
     i, j = np.meshgrid(np.arange(m - 1), np.arange(n), indexing='ij')
     i, j = i.ravel(), j.ravel()
@@ -234,8 +244,8 @@ def m_mousse():
     n = H.N('mousse_brins')
     L = n.loc('objet')
     al = n('HairInfo', 'Random')
-    c = n.mele(n.bruit(L, 7., 3.), (.050, .075, .006), (.21, .22, .022))
-    c = n.mele(n.math('MULTIPLY', al, .5), c, (.30, .30, .05))
+    c = n.mele(n.bruit(L, 7., 3.), (.085, .115, .008), (.33, .33, .030))
+    c = n.mele(n.math('MULTIPLY', al, .5), c, (.48, .46, .07))
     n.p(Base_Color=c, Roughness=.75, Sheen_Weight=.3)
     return n.m
 
@@ -333,7 +343,7 @@ def nuit_dehors():
     w.lightgroup = 'nuit'
     for g in ('nuit', 'lampe', 'bougies'):
         s.view_layers[0].lightgroups.add(name=g)
-    aire('soir', (-4.5, -5.0, 5.0), (0, -1.3, .8), 2.2, 400, (.24, .40, .95), 'nuit')
+    aire('soir', (-4.5, -5.0, 5.0), (0, -1.3, .8), 2.2, 480, (.17, .33, 1.0), 'nuit')
     aire('soir2', (4.6, -3.6, 1.0), (0.8, -1.5, .6), 1.6, 110, (.35, .30, 1.0), 'nuit')
 
 
@@ -354,7 +364,7 @@ def boite_arbre(g=3, racines=(), mousse=12000, fougeres=(), fond=.92):
     # la mousse pousse sur ce qui regarde le ciel, par plaques
     rg = np.random.default_rng(g)
     pl = fbm(P * 2.1, 3, 40 + g)
-    w = np.clip(N[:, 2] * 1.2 + .15, 0, 1) * np.clip((pl - .50) * 9, 0, 1) * (P[:, 1] < AVANT + .10) * (np.abs(P[:, 0]) < 2.6) * (P[:, 2] > -.7) * (P[:, 2] < 2.5)
+    w = np.clip(N[:, 2] * 1.1 + .32, 0, 1) * np.clip((pl - .44) * 9, 0, 1) * (P[:, 1] < AVANT + .10) * (np.abs(P[:, 0]) < 2.6) * (P[:, 2] > -.7) * (P[:, 2] < 2.5)
     if mousse and w.sum() > 0:
         i = rg.choice(len(P), mousse, p=w / w.sum())
         brins('mousse', P[i] + rg.normal(0, .006, (mousse, 3)), N[i], mousse, .030, m_mousse(), g, .0016, .7)
@@ -365,7 +375,37 @@ def boite_arbre(g=3, racines=(), mousse=12000, fougeres=(), fond=.92):
     return C
 
 
+def champignons(R, x, y, z, g, n=3, ech=1.):
+    chap, pied = M.uni('chapeau_ch', (.40, .25, .26), .45, 0, .2, 30, Subsurface_Weight=.3), M.uni('pied_ch', (.55, .46, .38), .7, 0, .2)
+    for i in range(n):
+        dx, h, r = (i - n / 2 + .5) * .085 * ech + g.uniform(-.015, .015), ech * g.uniform(.06, .13), ech * g.uniform(.035, .060)
+        O._tube(R, pied, [(x + dx, y, z), (x + dx * 1.1, y - .01, z + h * .6), (x + dx * 1.15, y - .015, z + h)], [.012 * ech, .009 * ech, .010 * ech], 12, 10, 'pied')
+        O._tour(R, chap, [(.004, -r * .10), (r * .6, -r * .02), (r * .98, -r * .08), (r, .0), (r * .85, r * .32), (r * .45, r * .58), (.001, r * .66)], 28, (x + dx * 1.15, y - .015, z + h), rot=(.10, g.uniform(-.2, .2), 0), nom='chapeau')
+
+
+def baies(R, x, y, z, g, n=14, s=1):
+    """Une grappe de baies roses au bord."""
+    r_, t_ = M.uni('baie', (.50, .030, .075), .22, 0, 0, 20, Coat_Weight=.5), M.uni('tige_baie', (.10, .06, .02), .7)
+    for i in range(n):
+        d = Vector((s * g.uniform(.0, .16), -g.uniform(.0, .08), g.uniform(-.02, .24)))
+        b = Vector((x, y, z))
+        O._tube(R, t_, [b, b + d * .5 + Vector((0, -.02, .03)), b + d], .0028, 8, 5, 'tige')
+        O._sphere(R, r_, g.uniform(.013, .021), b + d, 12, 8)
+
+
 # ---------------------------------------------------------------- pendules
+
+def m_or(nom='or_vieux', clair=(.86, .53, .16), sombre=(.15, .065, .016)):
+    """Laiton ancien : chaud, creux noircis, arêtes usées."""
+    import matieres as H
+    if nom in bpy.data.materials:
+        return bpy.data.materials[nom]
+    n = H.N(nom)
+    L = n.loc('objet')
+    u = n.bruit(L, 22., 5., .6)
+    n.p(Base_Color=n.rampe(u, (.34, sombre), (.56, clair), (.78, tuple(min(1, x * 1.25) for x in clair))), Metallic=1., Roughness=n.rampe(u, (.3, .46), (.7, .20)), Normal=n.relief(n.bruit(L, 120., 3.), .18, .002))
+    return n.m
+
 
 def pendule(par, x, z, r, sorte, y, g, balancier=0., pench=0.):
     """Le corps d'une pendule au mur ; aiguilles et balancier sont joués en direct. Rend sa fiche."""
@@ -374,26 +414,29 @@ def pendule(par, x, z, r, sorte, y, g, balancier=0., pench=0.):
     R.location = (x, y, z)
     R.rotation_euler = (0, pench, 0)
     rx = (PI / 2, 0, 0)
-    or_, lai, bois, noir = M.metal('vieilor'), M.metal('laiton'), M.bois('acajou' if g.random() < .6 else 'noyer', 'z'), M.uni('tick', (.02, .012, .008), .5)
-    ep = .05 + r * .14
+    or_, lai, bois, noir = m_or(), m_or('or_rouge', (.70, .34, .10), (.16, .055, .018)), M.bois('acajou' if g.random() < .6 else 'noyer', 'z'), M.uni('tick', (.02, .012, .008), .5)
+    ep0 = .05 + r * .14
+    ep = ep0                                                        # le cadran est en retrait, la lunette avance et lui fait de l'ombre
+    cr = .012 + r * .10
     email = M.uni('cadran%d' % g.randrange(3), g.choice([(.56, .43, .25), (.62, .50, .32), (.50, .36, .19)]), .25, 0, 0, 9, Coat_Weight=.5)
-    O._tour(R, email, [(.001, .010), (r * .95, .002), (r, -.004)], 48, (0, -ep, 0), rot=rx, nom='cadran', fond=False)
+    O._tour(R, email, [(.001, .010), (r * .95, .002), (r, -.004)], 48, (0, -ep + cr, 0), rot=rx, nom='cadran', fond=False)
+    O._tour(R, or_, [(r * .93, -.002), (r * .955, .006), (r * .985, .004), (r * .99, -.004)], 56, (0, -ep + cr, 0), rot=rx, fond=False, nom='filet')
     for i in range(12):
         a = TAU * i / 12
         O._boite(R, noir, (r * (.050 if i % 3 == 0 else .026), .003, r * (.19 if i % 3 == 0 else .11)),
-                 (math.sin(a) * r * .80, -ep - .006, math.cos(a) * r * .80), .0006, 1, (0, a, 0))
-    O._tour(R, M.uni('anneau_cadran', (.10, .035, .012), .5), [(r * .50, .0), (r * .515, .0)], 40, (0, -ep - .0068, 0), rot=rx, fond=False)
-    jante = [(r * .97, -.004), (r * 1.0, .016), (r * 1.06, .022), (r * 1.13, .012), (r * 1.17, -.010), (r * 1.17, -ep)]
+                 (math.sin(a) * r * .80, -ep + cr - .007, math.cos(a) * r * .80), .0006, 1, (0, a, 0))
+    O._tour(R, M.uni('anneau_cadran', (.10, .035, .012), .5), [(r * .50, .0), (r * .515, .0)], 40, (0, -ep + cr - .0078, 0), rot=rx, fond=False)
+    jante = [(r * .985, -cr - .004), (r * 1.0, -.004), (r * 1.015, .020), (r * 1.06, .030), (r * 1.10, .024), (r * 1.115, .010), (r * 1.15, .016), (r * 1.20, .008), (r * 1.23, -.014), (r * 1.22, -ep)]
     if sorte == 'laiton':
         O._tour(R, or_, jante, 56, (0, -ep, 0), rot=rx, fond=False)
         O._tour(R, or_, [(.001, .035), (.016, .028), (.020, .012), (.010, 0)], 12, (0, -ep * .6, r * 1.22), nom='anse')
         O._anneau(R, or_, r * .20, .012, .010, (0, -ep * .6, r * 1.36), rx, 24)
     elif sorte == 'bois':
-        O._tour(R, bois, [(r * .99, -.004), (r * 1.02, .020), (r * 1.14, .034), (r * 1.25, .026), (r * 1.33, .004), (r * 1.34, -.02), (r * 1.30, -ep)], 56, (0, -ep, 0), rot=rx, fond=False)
+        O._tour(R, bois, [(r * .985, -cr - .004), (r * 1.02, .018), (r * 1.10, .036), (r * 1.20, .034), (r * 1.25, .018), (r * 1.33, .020), (r * 1.38, .002), (r * 1.39, -.02), (r * 1.34, -ep)], 56, (0, -ep, 0), rot=rx, fond=False)
         O._tour(R, or_, [(r * .965, -.002), (r * .98, .012), (r * 1.01, .012), (r * 1.02, .0)], 56, (0, -ep, 0), rot=rx, fond=False)
     elif sorte == 'baroque':
         O._tour(R, or_, jante, 56, (0, -ep, 0), rot=rx, fond=False)
-        O._tour(R, M.bois('acajou', 'z'), [(r * 1.1, 0), (r * 1.34, .012), (r * 1.42, -.01), (r * 1.42, -ep)], 56, (0, -ep, 0), rot=rx, fond=False)
+        O._tour(R, M.bois('acajou', 'z'), [(r * 1.1, .004), (r * 1.24, .022), (r * 1.34, .018), (r * 1.42, -.006), (r * 1.42, -ep)], 56, (0, -ep, 0), rot=rx, fond=False)
         for i in range(8):                                          # volutes tout autour
             a = TAU * i / 8 + TAU / 16
             for s in (-1, 1):
@@ -405,13 +448,13 @@ def pendule(par, x, z, r, sorte, y, g, balancier=0., pench=0.):
                     c = Vector((math.cos(b) * r * 1.42, 0, math.sin(b) * r * 1.42))
                     w = b * 1 + s * (PI * .2 + t * 5.0)
                     pts.append(c + Vector((math.cos(w) * ro, -ep * .7 - .010 * (1 - t), math.sin(w) * ro)))
-                O._tube(R, or_, pts, [r * .050, r * .045, r * .020], 26, 8, 'volute')
+                O._tube(R, or_, pts, [r * .075, r * .066, r * .030], 26, 9, 'volute')
             O._sphere(R, or_, r * .060, (math.cos(a) * r * 1.50, -ep * .7, math.sin(a) * r * 1.50), 10, 7)
         for s, h in ((1, .36), (-1, .24)):
             for k in (-1, 0, 1):
                 O._tube(R, or_, [(k * r * .05, -ep * .8, s * r * 1.36), (k * r * .20, -ep, s * r * (1.5 + .1 * (k == 0))), (k * r * .30, -ep * .8, s * r * (1.40 + h + .12 * (k == 0)))], [r * .07, r * .06, r * .012], 14, 8, 'palme')
     elif sorte == 'oeuf':
-        O._tour(R, bois, [(r * 1.0, .0), (r * 1.08, .030), (r * 1.30, .020), (r * 1.45, -.02), (r * 1.42, -ep)], 56, (0, -ep, 0), ech=(1, 1, 1), rot=rx, fond=False, module=lambda t, i: 1 + .12 * abs(math.sin(t)) ** 3)
+        O._tour(R, bois, [(r * .985, -cr - .004), (r * 1.02, .016), (r * 1.10, .036), (r * 1.30, .024), (r * 1.45, -.02), (r * 1.42, -ep)], 56, (0, -ep, 0), ech=(1, 1, 1), rot=rx, fond=False, module=lambda t, i: 1 + .12 * abs(math.sin(t)) ** 3)
         O._tour(R, lai, [(r * .965, -.002), (r * .98, .014), (r * 1.02, .014), (r * 1.03, .0)], 56, (0, -ep, 0), rot=rx, fond=False)
     elif sorte in ('portique', 'coucou'):
         l, hb, hh = r * 1.32, r * (1.35 if sorte == 'coucou' else 3.0), r * 1.45
@@ -442,7 +485,12 @@ def pendule(par, x, z, r, sorte, y, g, balancier=0., pench=0.):
             for s, l_ in ((-1, 2.1), (1, 2.9)):
                 O._tube(R, lai, [(s * r * .35, -ep * .5, -hb), (s * r * .35, -ep * .5, -hb - r * l_)], .0022, 2, 5, 'chainette')
                 O._tour(R, bois, [(.001, 0), (r * .09, r * .08), (r * .13, r * .3), (r * .08, r * .55), (.001, r * .62)], 12, (s * r * .35, -ep * .5, -hb - r * (l_ + .6)))
-    f = dict(c=[round(x, 4), round(y - ep - .008, 4), round(z, 4)], r=round(r, 4), p=round(pench, 4), s=sorte)
+    if sorte in ('laiton', 'bois', 'oeuf'):                          # une couronne en haut, une larme en bas : aucune n'est nue
+        k0 = 1.22 if sorte == 'laiton' else 1.37
+        for k in (-1, 0, 1):
+            O._tube(R, or_, [(k * r * .10, -ep * .8, r * (k0 - .04)), (k * r * .26, -ep * .95, r * (k0 + .10)), (k * r * .40, -ep * .8, r * (k0 + .16 + .16 * (k == 0)))], [r * .085, r * .070, r * .016], 14, 8, 'palme')
+        O._tour(R, or_, [(.001, r * .20), (r * .05, r * .14), (r * .09, r * .04), (r * .05, -r * .05), (.001, -r * .09)], 12, (0, -ep * .8, -r * (k0 + .10)), nom='larme')
+    f = dict(c=[round(x, 4), round(y - ep + cr - .009, 4), round(z, 4)], r=round(r, 4), p=round(pench, 4), s=sorte)
     if balancier:
         f['b'] = round(balancier, 4)
         f['by'] = round(y - (ep * 1.06 if sorte == 'portique' else .030), 4)
@@ -606,7 +654,7 @@ def volume(s, f, lo, hi, n, groupe_sep=True):
         a = a.reshape(H, K, W, K, 3).mean((1, 3)).reshape(nz, ny, nx, 6, 3)
         print('volume', quoi, a.mean(), a.max(), flush=True)
         return a
-    la = lambda L: L.name == 'lampe'
+    la = lambda L: L.name in ('lampe', 'lampe2')
     fond = s.world.node_tree.nodes['Background'].inputs[1]
     f0, fond.default_value = fond.default_value, 0.
     B = cuit({'DIRECT'}, la)                                    # bloc 0 : la lampe seule

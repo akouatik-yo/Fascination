@@ -8,10 +8,14 @@ uniform sampler3D uVol; uniform vec3 uVlo, uVhi, uVn; uniform float uVmax; unifo
 vec3 volFace(vec3 q, float f, float bloc){ float z = clamp(q.z*uVn.z, .5, uVn.z-.5); vec3 c = texture(uVol, vec3((f*uVn.x + clamp(q.x*uVn.x,.5,uVn.x-.5))/(6.*uVn.x), q.y, (bloc*uVn.z + z)/(2.*uVn.z))).rgb; return c*c*uVmax; }
 void volume(vec3 P, vec3 N, out vec3 A, out vec3 B){ vec3 q = clamp((P-uVlo)/(uVhi-uVlo), 0., 1.), w = N*N; vec3 f = vec3(N.x>0.?0.:1., N.y>0.?2.:3., N.z>0.?4.:5.);
   A = volFace(q,f.x,1.)*w.x + volFace(q,f.y,1.)*w.y + volFace(q,f.z,1.)*w.z; B = volFace(q,f.x,0.)*w.x + volFace(q,f.y,0.)*w.y + volFace(q,f.z,0.)*w.z; }`;
+  // une ou deux pièces : chacune sa lampe et sa carte d'ombre (moitié gauche, moitié droite de la texture), partagées au plan x = uCoupe
+  AM.GL_LAMPE = `uniform vec3 uLampes[2]; uniform float uCoupe;
+#define uLampe (vPOINT.x>uCoupe?uLampes[1]:uLampes[0])
+`;
   AM.GL_OMBRE = `
-uniform sampler2DShadow uOmb; uniform mat4 uOmbM; uniform float uOmbOn;
-float ombre(vec3 P, float r){ if (uOmbOn < .5) return 1.; vec4 h = uOmbM*vec4(P,1.); if (h.w <= 0.) return 1.; vec3 q = h.xyz/h.w*.5+.5; if (q.x<0.||q.y<0.||q.x>1.||q.y>1.) return 1.; float s = 0.;
-  for (int i=0;i<8;i++){ float a = float(i)*2.4, k = sqrt((float(i)+.5)/8.)*r; s += texture(uOmb, vec3(q.xy + vec2(cos(a),sin(a))*k, q.z)); } return s/8.; }`;
+uniform sampler2DShadow uOmb; uniform mat4 uOmbM[2]; uniform float uOmbOn, uCoupeO;
+float ombre(vec3 P, float r){ if (uOmbOn < .5) return 1.; float d = P.x>uCoupeO ? .5 : 0.; vec4 h = (d>0. ? uOmbM[1] : uOmbM[0])*vec4(P,1.); if (h.w <= 0.) return 1.; vec3 q = h.xyz/h.w*.5+.5; if (q.x<.01||q.y<.01||q.x>.99||q.y>.99) return 1.; float s = 0.;
+  for (int i=0;i<8;i++){ float a = float(i)*2.4, k = sqrt((float(i)+.5)/8.)*r; vec2 v = clamp(q.xy + vec2(cos(a),sin(a))*k, .004, .996); s += texture(uOmb, vec3(v.x*.5+d, v.y, q.z)); } return s/8.; }`;
   // AgX « contraste moyen », comme le décor
   AM.GL_TON = `
 uniform float uExpo;

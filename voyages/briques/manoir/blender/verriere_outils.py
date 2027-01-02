@@ -172,7 +172,7 @@ def m_vitre_buee(nom):
     """La vitre embuée : voile laiteux qui laisse passer une aurore floue ; là où le doigt est passé, verre nu. uv de l'image."""
     n = N(nom); uv = n('TexCoord', 2); im = bpy.data.images.load(image('buee.png'), check_existing=True); im.colorspace_settings.name = 'Non-Color'; m = n('TexImage', _image=im, _extension='CLIP', Vector=uv); g = n.bruit(uv, 7., 5., .6); fin = n.bruit(uv, 300., 3., .7)
     zz = n('SeparateXYZ', 2, Vector=n('NewGeometry', 0)); v = n.math('MULTIPLY', n.math('MULTIPLY', n.math('SUBTRACT', 1., n.math('MULTIPLY', m, .98)), n.rampe(g, (.25, .78), (.7, 1))), n.rampe(n.math('MULTIPLY', n.math('ADD', zz, n.math('MULTIPLY', g, .8)), .25), (2.45 / 4, 1), (3.3 / 4, .06))); h = n.math('ADD', n.math('MULTIPLY', fin, .35), n.math('MULTIPLY', m, -1.)); no = n.relief(h, .25, .002)
-    flou = n('BsdfRefraction', Color=(.95, 1., 1.), Roughness=.36, IOR=1.16, Normal=no); voile = n('MixShader', i0=.5, i1=n('BsdfDiffuse', Color=(.72, .80, .82)), i2=n('BsdfTranslucent', Color=(.70, .86, .90))); e = n('MixShader', i0=.24, i1=flou, i2=voile)
+    flou = n('BsdfRefraction', Color=(.95, 1., 1.), Roughness=.36, IOR=1.16, Normal=no); voile = n('MixShader', i0=.5, i1=n('BsdfDiffuse', Color=(.72, .80, .82)), i2=n('BsdfTranslucent', Color=(.70, .86, .90))); e = n('MixShader', i0=.32, i1=flou, i2=voile)
     nu = n('MixShader', i0=n.math('MULTIPLY', n.math('POWER', n('LayerWeight', 1, Blend=.5), 3.), .5), i1=n('BsdfTransparent', Color=(.95, .99, .98)), i2=n('BsdfGlossy', Color=(.9, .97, 1.), Roughness=.02)); n.t.links.new(n('MixShader', i0=v, i1=nu, i2=e), n.sortie.inputs[0]); return n.m
 def m_eau(ronds):
     """Surface du bassin : ronds dans l'eau autour des points donnés (x, y, force), friselis ; le fond luit au travers."""
@@ -748,7 +748,7 @@ def affiche(q=0, l=.62):
     for z in (0, -h): f.poutre('bois_clair', A(-l / 2 - .03, -.02, z), A(l / 2 + .03, -.02, z), .022, .026, ch=.006); [f.boule('laiton_f', A(d * (l / 2 + .035), -.02, z), .017, 10) for d in (-1, 1)]
     f.tube('corde', A((-l * .3, -.02, .01), (0, -.01, .10), (l * .3, -.02, .01)), .003, 5); f.boule('laiton_f', A(0, -.012, .10), .012, 8); fini(f, 'affiche-m', R); return R
 def _m_faience_ilot(nom):
-    n = N(nom); c0 = n('Attribute', 0, _attribute_name='col'); O_ = n('TexCoord', 3); g = n.bruit(O_, 9., 5., .6); n.p(Base_Color=n.mele(1., c0, n.rampe(g, (.3, .62), (.7, .78)), 'MULTIPLY'), Roughness=n.math('ADD', .10, n.math('MULTIPLY', g, .14)), Coat_Weight=.6, Coat_Roughness=.05, Normal=n.relief(g, .05, .003)); return n.m
+    n = N(nom); c0 = n('Attribute', 0, _attribute_name='col'); O_ = n('TexCoord', 3); g = n.bruit(O_, 9., 5., .6); n.p(Base_Color=n.mele(1., c0, n.rampe(g, (.3, .46), (.7, .58)), 'MULTIPLY'), Roughness=n.math('ADD', .10, n.math('MULTIPLY', g, .14)), Coat_Weight=.6, Coat_Roughness=.05, Normal=n.relief(g, .05, .003)); return n.m
 FAB['labo_faience'] = _m_faience_ilot
 # ------------------------------------------------------------ seulement en rêve
 def fleur_cadran(graine=1, h=3., r=.34):

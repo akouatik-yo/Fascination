@@ -30,19 +30,28 @@
       plumeau: (o, t, p) => souffle(o, t, .16, .05 * p.v, 3200, .9, 'bandpass', 2200, .03),
       toc: (o, t, p) => { ton(o, t, 310, .05, .22 * p.v, 'sine', 210); souffle(o, t, .02, .2 * p.v, 1900, 2); },
       hop: (o, t, p) => { ton(o, t, 130, .14, .25 * p.v, 'sine', 60); souffle(o, t, .09, .1 * p.v, 500, .8, 'lowpass'); },
+      papier: (o, t, p) => { for (let i = 0; i < 4; i++) souffle(o, t + i * .07 + al() * .03, .05, .07 * p.v, 3200 + al() * 2200, 1.3, 'bandpass', 2400, .01); },
+      porte: (o, t, p) => { ton(o, t, 230, .28, .03 * p.v, 'sawtooth', 150); if (p.claque) { ton(o, t + .02, 95, .18, .35 * p.v, 'sine', 48); souffle(o, t + .02, .06, .25 * p.v, 700, .8, 'lowpass'); } else { ton(o, t + .3, 130, .08, .12 * p.v, 'sine', 80); } },
+      eau: (o, t, p) => { const d = p.d || 1.4; souffle(o, t, d, .05 * p.v, 2600, .8, 'bandpass', 3000, .15); for (let i = 0; i < d * 22; i++) ton(o, t + al() * d, 900 + al() * 1500, .03, .018 * p.v, 'sine', 1400 + al() * 1500); },
+      atchoum: (o, t, p) => { souffle(o, t, .30, .06 * p.v, 900, 1, 'bandpass', 1900, .22); souffle(o, t + .36, .16, .30 * p.v, 2400, .7, 'bandpass', 1200); ton(o, t + .36, 420, .14, .10 * p.v, 'triangle', 210); },
+      galet: (o, t, p) => { ton(o, t, 1250, .03, .16 * p.v, 'sine', 980); souffle(o, t, .018, .22 * p.v, 2600, 2); },
+      roule: (o, t, p) => { for (let i = 0; i < 9; i++) { const u = .07 * i + .003 * i * i; ton(o, t + u, 1000 - i * 25, .022, .06 * p.v * (1 - i / 10), 'sine', 850); } },
+      crayon: (o, t, p) => { for (let i = 0; i < 6; i++) souffle(o, t + i * .11 + al() * .03, .07, .035 * p.v, 3800, 1.4, 'bandpass', 3000, .01); },
+      bouchon: (o, t, p) => { ton(o, t, 380, .07, .30 * p.v, 'sine', 760); souffle(o, t, .03, .2 * p.v, 1500, 1); },
+      lumiere: (o, t, p) => { [660, 880, 1175, 1568].forEach((f, i) => ton(o, t + i * .09, f, .9, .030 * p.v)); },
       bois: (o, t, p) => { ton(o, t, 190 + al() * 30, .4, .02 * p.v, 'sawtooth', 130); },
     };
     s.jouer = (n, p = {}) => { s.journal.push(n); if (s.journal.length > 60) s.journal.shift(); if (!s.pret || s.coupe || !B[n]) return; B[n](pan(p.x), c.currentTime + .005 + (p.dans || 0), { v: 1, ...p }); };
     // la voix du blaireau : une source grave et trois formants ; des humeurs, jamais des mots
     const F = { m: [[240, 1, 5], [900, .10, 7], [2100, .03, 8]], o: [[430, 1, 6], [780, .6, 7], [2300, .06, 8]], a: [[680, 1, 6], [1120, .7, 7], [2400, .14, 8]], e: [[460, 1, 6], [1700, .5, 8], [2450, .2, 8]] };
-    const syl = (o, t, f0, f1, d, v, k) => { const q = c.createOscillator(), g = c.createGain(), w = c.createOscillator(), wg = c.createGain(); q.type = 'sawtooth'; q.frequency.setValueAtTime(f0, t); q.frequency.exponentialRampToValueAtTime(f1, t + d); w.frequency.value = 6.2; wg.gain.value = f0 * .018; w.connect(wg); wg.connect(q.frequency); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(v, t + Math.min(.05, d * .3)); g.gain.setValueAtTime(v, t + d * .55); g.gain.linearRampToValueAtTime(0, t + d); for (const [f, a, Q] of F[k]) { const b = c.createBiquadFilter(), h = c.createGain(); b.type = 'bandpass'; b.frequency.value = f * 1.08; b.Q.value = Q; h.gain.value = a; q.connect(b); b.connect(h); h.connect(g); } g.connect(o); q.start(t); w.start(t); q.stop(t + d + .05); w.stop(t + d + .05); };
+    let haut = 1, doux = 1; const syl = (o, t, f0, f1, d, v, k) => { f0 *= haut; f1 *= haut; v *= doux; const q = c.createOscillator(), g = c.createGain(), w = c.createOscillator(), wg = c.createGain(); q.type = 'sawtooth'; q.frequency.setValueAtTime(f0, t); q.frequency.exponentialRampToValueAtTime(f1, t + d); w.frequency.value = 6.2; wg.gain.value = f0 * .018; w.connect(wg); wg.connect(q.frequency); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(v, t + Math.min(.05, d * .3)); g.gain.setValueAtTime(v, t + d * .55); g.gain.linearRampToValueAtTime(0, t + d); for (const [f, a, Q] of F[k]) { const b = c.createBiquadFilter(), h = c.createGain(); b.type = 'bandpass'; b.frequency.value = f * (1.08 * (1 + (haut - 1) * .35)); b.Q.value = Q; h.gain.value = a; q.connect(b); b.connect(h); h.connect(g); } g.connect(o); q.start(t); w.start(t); q.stop(t + d + .05); w.stop(t + d + .05); };
     const H = {
       hm: (o, t) => { syl(o, t, 118, 132, .22, .6, 'm'); }, hmhm: (o, t) => { syl(o, t, 124, 118, .16, .6, 'm'); syl(o, t + .22, 138, 112, .28, .7, 'm'); }, hein: (o, t) => syl(o, t, 120, 178, .30, .5, 'e'), oh: (o, t) => syl(o, t, 168, 128, .34, .6, 'o'), ah: (o, t) => syl(o, t, 190, 250, .16, .7, 'a'),
       ronchon: (o, t) => { let u = t; for (let i = 0; i < 5; i++) { const d = .09 + al() * .09; syl(o, u, 96 + al() * 26, 92 + al() * 20, d, .5, 'moea'[al() * 4 | 0]); u += d + .02 + al() * .03; } }, soupir: (o, t) => { souffle(o, t, .95, .11, 900, .7, 'bandpass', 380, .22); syl(o, t + .1, 128, 92, .6, .16, 'm'); }, miam: (o, t) => { syl(o, t, 130, 150, .16, .5, 'm'); syl(o, t + .2, 156, 122, .34, .5, 'm'); }, snif: (o, t) => { souffle(o, t, .09, .09, 2600, 1.2, 'bandpass', 1800, .02); souffle(o, t + .14, .10, .08, 2600, 1.2, 'bandpass', 1900, .02); },
       siffle: (o, t) => { let u = t; for (const [f, d] of [[1175, .22], [1319, .16], [1480, .30], [1319, .16], [1175, .18], [988, .36]]) { ton(o, u, f * (1 + (al() - .5) * .025), d * 1.1, .035, 'sine'); souffle(o, u, d, .012, f, 9); u += d; } }, rit: (o, t) => { for (let i = 0; i < 4; i++) syl(o, t + i * .13, 170 - i * 9, 140 - i * 8, .09, .45, 'e'); },
       chantonne: (o, t) => { let u = t; for (const [f, d] of [[131, .32], [147, .2], [165, .32], [147, .2], [131, .5]]) { syl(o, u, f, f * .99, d * .92, .42, 'm'); u += d; } },
     };
-    s.voix = (n, x = 0, dans = 0) => { s.journal.push('voix:' + n); if (!s.pret || s.coupe || !H[n]) return; const g = c.createGain(); g.gain.value = .5; g.connect(pan(x)); H[n](g, c.currentTime + .01 + dans); };
+    s.voix = (n, x = 0, dans = 0, q = {}) => { s.journal.push('voix:' + n); if (!s.pret || s.coupe || !H[n]) return; const g = c.createGain(); g.gain.value = .5; g.connect(pan(x)); haut = q.haut || 1; doux = q.doux || 1; H[n](g, c.currentTime + .01 + dans); };
     return s;
   };
 })();

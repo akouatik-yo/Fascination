@@ -39,10 +39,13 @@
     const b = Math.sin(LU.systeme.t * 3 + k) * t * 0.03;
     c.strokeStyle = '#6b4a32'; c.lineWidth = Math.max(2, t * 0.06); c.beginPath(); c.moveTo(x + t * 0.2, y + t * 0.3); c.lineTo(x + t * 0.2, y - t * 0.36); c.stroke();
     c.fillStyle = '#e0354f'; c.beginPath(); c.moveTo(x + t * 0.2, y - t * 0.37); c.lineTo(x - t * 0.18, y - t * 0.24 + b); c.lineTo(x + t * 0.2, y - t * 0.08); c.fill();
-    rond(c, x - t * 0.06, y + t * 0.16 + b, t * 0.23, col);
-    rond(c, x - t * 0.13, y + t * 0.1 + b, t * 0.07, '#fff'); rond(c, x + t * 0.02, y + t * 0.1 + b, t * 0.07, '#fff');
-    rond(c, x - t * 0.12, y + t * 0.11 + b, t * 0.035, '#1b1420'); rond(c, x + t * 0.03, y + t * 0.11 + b, t * 0.035, '#1b1420');
-    rond(c, x + t * 0.18, y + t * 0.1, t * 0.07, col);
+    /* une boule de poils : ni yeux, ni bouche, ni membres ; elle respire, penche et se blottit contre la hampe */
+    const cx = x - t * 0.04, cy = y + t * 0.17 + b, r = t * 0.2, l = 1 + 0.07 * Math.sin(LU.systeme.t * 2 + k * 1.7), N = 22;
+    for (const [e, teinte] of [[1.34, col], [1.0, '#ffffff66']]) {
+      c.fillStyle = teinte; c.beginPath();
+      for (let i = 0; i <= N * 2; i++) { const a = i * Math.PI / N + 0.05 * Math.sin(LU.systeme.t * 2.3 + i), f = (i % 2 ? e : e * 0.8) * r * (e > 1.1 ? 1 : 0.62); c.lineTo(cx + Math.cos(a) * f * l - (e > 1.1 ? 0 : r * 0.22), cy + Math.sin(a) * f / l - (e > 1.1 ? 0 : r * 0.26)); }
+      c.fill();
+    }
   }
 
   let p = null, chute = null, mode = false, loupe = false, vue = { x: 0, y: 0 }, chrono = 0, message = '';

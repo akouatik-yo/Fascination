@@ -108,8 +108,8 @@ const refsPages = []; // { html (chemin dans www), source, valeur, cible (source
 // boutique : ses pages
 const boutiquePages = fermer(path.join(BOUT, 'index.html'));
 for (const f of boutiquePages.keys()) if (f.startsWith(BOUT + path.sep)) retenus.set(f, path.relative(BOUT, f));
-// les deux images de la page hôte demandées par script (l'ancienne boutique et ses lieux peints ne sont plus emportés)
-for (const f of ['ui/ui-sceau.webp', 'ui/tx-papier.webp']) { const s = path.join(BOUT, 'images', f); if (fs.existsSync(s)) retenus.set(s, 'images/' + f); }
+// les images d'interface de la page hôte : registre, notes, sceau (l'ancienne boutique et ses lieux peints ne sont plus emportés)
+{ const d = path.join(BOUT, 'images', 'ui'); for (const f of ['tx-noyer', 'tx-papier', 'ui-cadre', 'ui-carnet', 'ui-sceau']) { const s = path.join(d, f + '.webp'); if (fs.existsSync(s)) retenus.set(s, 'images/ui/' + f + '.webp'); else { console.error('✗ image d’interface absente : ' + f); process.exit(1); } } }
 // modules
 for (const m of vivants) {
   const pages = fermer(path.join(BRIQ, m, 'index.html'));

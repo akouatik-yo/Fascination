@@ -164,6 +164,7 @@
 .pf-ronde{position:relative;display:block;width:78px;height:78px;flex:none;border-radius:50%;background:radial-gradient(circle,#4a2818,#1e0e08);box-shadow:0 3px 7px rgba(50,20,0,.5)}
 .pf-ronde img{position:absolute;left:9%;top:9%;width:82%;height:82%;object-fit:contain;border-radius:50%;filter:drop-shadow(0 2px 2px rgba(0,0,0,.6))}
 .pf-ronde img.plein{object-fit:cover}
+.pf-ronde img.inconnu{filter:grayscale(1) brightness(.62)}
 .pf-ronde>b{position:absolute;inset:0;display:grid;place-items:center;font-size:32px;font-style:italic;color:#f0d8a0}
 .pf-module.neuf .pf-ronde img,.pf-module.neuf .pf-ronde>b{filter:brightness(0) invert(.55) sepia(.6);opacity:.6}
 .pf-module-nom{font-size:13px;line-height:1.15;text-align:center;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}

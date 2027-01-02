@@ -20,12 +20,12 @@
     s.innerHTML = '<circle cx="50" cy="50" r="45" class="fond"/><circle cx="50" cy="50" r="45" class="arc" pathLength="100" transform="rotate(-90 50 50)" style="stroke-dasharray:' + pourcent(part) + ' 100' + (part > 0 ? '' : ';opacity:0') + '"/>';
     parent.appendChild(s); return s;
   }
-  /* la vignette d'un module : son objet dans la boutique ; sinon, une fois visité, son image d'attente ; sinon son initiale */
+  /* la vignette d'un module : son image d'attente, grisée tant qu'on ne l'a pas visité ; sans image, son initiale */
   function vignetteRonde(parent, info, part, visite) {
     const r = el('span', 'pf-ronde', parent);
     const initiale = () => el('b', '', r, info.nom.replace(/^(Le |La |Les |L’)/i, '').charAt(0));
-    const src = info.vignette || (visite || part > 0 ? PF.avatar.base + '../attente/images/petit/at-' + info.id + '.webp' : null);
-    if (src) { const i = el('img', info.vignette ? '' : 'plein', r); i.alt = ''; i.draggable = false; i.loading = 'lazy'; i.src = src; i.addEventListener('error', () => { i.remove(); initiale(); }); }
+    const src = info.vignette || PF.avatar.base + '../attente/images/petit/at-' + info.id + '.webp';
+    if (src) { const i = el('img', (info.vignette ? '' : 'plein') + (visite || part > 0 ? '' : ' inconnu'), r); i.alt = ''; i.draggable = false; i.loading = 'lazy'; i.src = src; i.addEventListener('error', () => { i.remove(); initiale(); }); }
     else initiale();
     anneau(r, part);
     return r;

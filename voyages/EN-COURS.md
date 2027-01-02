@@ -4,7 +4,7 @@
 
 maj : 02/01/2027 09:42 (Paris)
 
-**Consigne en cours (02/01/2027 10:25)** : LA SALLE DE JEU, seule pièce en chantier (`manoir/SALLE-DE-JEU.md`), pendant qu'il essaie la v14. Tout est lancé (accord du commanditaire), sauf le voyage en train. Réinitialisation du quota vers le 03/01, 14 h. Les rêves attendent. Paysage seulement.
+**Consigne en cours (02/01/2027 10:25)** : LA SALLE DE JEU, seule pièce en chantier (`manoir/SALLE-DE-JEU.md`), pendant qu'il essaie la v14. Tout est lancé, sauf le voyage en train. IL surveille le quota : ne pas réduire la qualité, corriger tout de suite, aucun rappel programmé. Les rêves attendent. Paysage seulement.
 
 ## 00. GRAND CHANTIER : LE MANOIR (point du 02/01/2027 08:36)
 **Nuit du 02/01** : salon, bibliothèque, verrière et cathédrale finis en vrai (55 vues) ; le feu, le microscope et la rosace se jouent sans quitter la pièce (`briques/raccord`) ; Arbre-Monde, deux logis ; maquette corrigée ; parcours d'essai refaits. Rêves en calcul. Réunion des pièces dans le domaine en cours. La paillasse jouée dans la verrière : après la prochaine version.

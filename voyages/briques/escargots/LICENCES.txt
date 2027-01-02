@@ -1,0 +1,2 @@
+three.js (MIT) : voir ../refuge/vendor/LICENCE-three-MIT.txt.
+Modèles, matières, sons et règles : écrits pour ce projet.

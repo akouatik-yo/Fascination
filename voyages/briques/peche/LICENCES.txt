@@ -1,0 +1,3 @@
+three.js (MIT) : voir ../refuge/vendor/LICENCE-three-MIT.txt.
+Broderies, laine, sons et règles : écrits pour ce projet.
+images/tapis.webp : image calculée pour ce projet.

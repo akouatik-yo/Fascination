@@ -1,0 +1,17 @@
+<!doctype html>
+<html lang="fr">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>La pêche dans le tapis</title>
+<style>html,body{margin:0;height:100%;overflow:hidden;background:#120e24;user-select:none;-webkit-user-select:none}#hote{position:fixed;inset:0}</style>
+<body>
+<div id="hote"></div>
+<script src="../refuge/vendor/three.min.js"></script>
+<script src="../jouer/jx-jouer.js"></script>
+<script src="../jouer/jx-son.js"></script>
+<script src="pe-regles.js"></script>
+<script src="pe-motifs.js"></script>
+<script src="pe-tapis.js"></script>
+<script src="pe-prises.js"></script>
+<script src="pe-jeu.js"></script>
+<script>PE.IMAGE_TAPIS="images/tapis.webp";PE.IMAGE_CARPES="images/carpes.webp";PE.IMAGE_PRISES=null;const h=/heure=(\d+)/.exec(location.search);PE.ouvrir(document.getElementById("hote"),{seul:true,heure:h?+h[1]:undefined});</script>

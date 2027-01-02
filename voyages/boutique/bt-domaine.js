@@ -1,5 +1,5 @@
-/* Voyages · boutique — le domaine (briques/domaine) : à l'ouverture de l'application, son accueil couvre l'écran et la boutique attend dessous,
-   en pause. La boutique reste la page hôte : profils, modules dans leur cadre, menus, retour d'Android. « ?ancienne » saute l'accueil. */
+/* Voyages · boutique — le domaine (briques/domaine) : à l'ouverture de l'application, son accueil couvre l'écran ; la page hôte attend dessous,
+   en pause, sur un lieu vide (l'ancienne boutique n'existe plus) : profils, modules dans leur cadre, menus, retour d'Android. « ?ancienne » saute l'accueil (bancs d'essai). */
 (function () {
   'use strict';
   const BT = window.BT, DM = window.DM;
@@ -18,7 +18,14 @@
   const endormir = () => { if (!D.actif || !BT.vue.lieu) return; menuBoutique(false); BT.pause('domaine'); BT.son.suspendre(true); BT.vue.suspendre(); };
   const reveiller = async () => { BT.vue.mesurer(); await BT.vue.reprendre(); BT.reprise('domaine'); BT.son.suspendre(false); };
 
-  const accueil = () => DM.accueil.montrer({ surListe: liste, surBoutique: () => D.quitter() });
+  const plus = () => {
+    const u = window.PF && window.PF.ui, l = [], j = (nom, repere, f) => l.push([nom, repere, () => { BT.son.eveiller(); f(); }]);
+    if (u && u.profil) j('Mon profil', 'profil', () => u.profil());
+    if (u && u.registre) j('Changer de visiteur', 'registre', () => u.registre());
+    if (window.__VJ) j('Essais', 'essais', () => window.postMessage({ vj: 'ouvrir-essais' }, '*'));
+    return l;
+  };
+  const accueil = () => DM.accueil.montrer({ surListe: liste, plus: plus() });
   D.ouvrir = () => {
     if (D.actif || M.courant) return;
     D.actif = true;
@@ -112,7 +119,7 @@
 
   const lancer = async () => {
     const saute = /[?&](ancienne|calage)\b/.test(location.search) || robot();
-    if (saute) return;
+    if (saute) { if (robot()) { const v = setInterval(() => { if (robot() || M.courant) return; clearInterval(v); D.ouvrir(); }, 1000); } return; }   // la série finie, on retrouve l'île
     const fait = D.ouvrir();
     await pret(); endormir();     // la boutique a fini de s'installer : elle peut dormir
     await fait;

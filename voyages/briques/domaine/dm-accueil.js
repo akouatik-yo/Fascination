@@ -1,5 +1,5 @@
 /* Le domaine · l'accueil : par-dessus la jetée, entrer dans le manoir, ou aller droit à un module.
-   DM.accueil.montrer({ surListe(), surBoutique(), surEntree() }) ; .cacher() ; .visible() */
+   DM.accueil.montrer({ surListe(), plus: [[nom, repère, faire]], surEntree() }) ; .cacher() ; .visible() */
 (function () {
   'use strict';
   const DM = window.DM, el = DM.el;
@@ -22,9 +22,10 @@
     entrer.dataset.dm = 'entrer-manoir';
     if (reprise) el('small', '', c, 'Tu reprends ici : ' + DM.nomLieu(g.lieu));
     DM.bouton('dm-b', c, 'Tous les modules et expériences', () => (o.surListe ? o.surListe() : DM.annoncer('La liste s’ouvre dans l’application.'))).dataset.dm = 'liste';
-    if (o.surBoutique) DM.bouton('dm-b dm-petit', c, 'L’ancienne boutique', () => o.surBoutique()).dataset.dm = 'boutique';
+    const r = el('div', 'dm-accueil-rang', c);
+    for (const [nom, repere, faire] of o.plus || []) DM.bouton('dm-b dm-petit', r, nom, faire).dataset.dm = repere;
     const maj = window.VoyagesMaj; // application Android : mises à jour légères
-    if (maj && maj.choisir) { DM.bouton('dm-b dm-petit', c, 'Mettre à jour (version ' + maj.version() + ')', () => maj.choisir()).dataset.dm = 'maj'; try { maj.pret(); } catch (e) { /* rien */ } }
+    if (maj && maj.choisir) { DM.bouton('dm-b dm-petit', r, 'Mettre à jour (version ' + maj.version() + ')', () => maj.choisir()).dataset.dm = 'maj'; try { maj.pret(); } catch (e) { /* rien */ } }
     const ou = DM.ou(); if (!ou || ou.lieu !== 'jetee') await DM.aller('jetee');
     entrer.focus({ preventScroll: true });
   };

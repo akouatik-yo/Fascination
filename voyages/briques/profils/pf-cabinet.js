@@ -185,7 +185,7 @@
         const g = genre(c), par = G.places[g].length, n = D.places[cleDe(c)];
         if (Math.floor(n / par) === travee) oeuvre(c, G.places[g][n % par]);
       }
-      if (!liste.length) el('div', 'pf-cab-vide', salle, visite ? 'Rien n’est encore accroché ici.' : 'Les tringles attendent. Ce que tu fabriques dans la boutique viendra s’accrocher ici.');
+      if (!liste.length) el('div', 'pf-cab-vide', salle, visite ? 'Rien n’est encore accroché ici.' : 'Les tringles attendent. Ce que tu fabriques dans le manoir viendra s’accrocher ici.');
       const t = nbTravees();
       if (travee > 0) bouton('pf-gris pf-travee g', salle, '‹', () => { travee--; son('froisse', 0.25); dessiner(); }, 'Travée précédente');
       if (travee < t - 1) bouton('pf-gris pf-travee d', salle, '›', () => { travee++; son('froisse', 0.25); dessiner(); }, 'Travée suivante');

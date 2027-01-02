@@ -33,7 +33,9 @@ if (fs.existsSync(fScenes)) {
   for (const l of S.lieux) { const rec = new Set((l.recoins || []).map((r) => r.id)); const tous = [...(l.points || []), ...(l.recoins || []).flatMap((r) => r.points || [])];
     for (const p of tous) { if ((p.type === 'lien' || p.type === 'secret') && !lids.has(p.cible)) err2.push(`${l.id}/${p.id} : lieu inconnu ${p.cible}`); if (p.type === 'recoin' && !rec.has(p.cible)) err2.push(`${l.id}/${p.id} : recoin inconnu ${p.cible}`); if (['module', 'porte', 'futur'].includes(p.type) && !cats.has(p.module)) err2.push(`${l.id}/${p.id} : module inconnu ${p.module}`); } }
   if (err2.length) { console.error(err2.join('\n')); process.exit(1); }
-  conception = 'window.BT_SCENES = ' + JSON.stringify(S) + ';\n';
+  // l'ancienne boutique est retirée de l'application : il n'en reste que le catalogue des modules et un lieu vide, sous le domaine (les scènes peintes restent ici, en archive)
+  const vide = { id: 'vide', nom: '', largeur: 1, calques: [], points: [], animations: [], recoins: [] };
+  conception = 'window.BT_SCENES = ' + JSON.stringify({ format: S.format, racineImages: S.racineImages, depart: 'vide', modules: S.modules, lieux: [vide] }) + ';\n';
   console.log(`SCENES.json : ${S.lieux.length} lieux, ${S.lieux.reduce((n, l) => n + (l.recoins || []).length, 0)} recoins, ${Object.keys(S.modules).length} modules`);
 }
 // l'inventaire des images (dimensions, alpha, cadrage) : le moteur en tire le mode de fusion, les proportions et la mémoire décodée
@@ -47,13 +49,6 @@ if (fs.existsSync(fNotes)) {
   for (const k of ids) if (!N[k] || !N[k].texte) console.warn('  ! pas de note pour ' + k);
   notes = 'window.BT_NOTES = ' + JSON.stringify(N) + ';\n';
 }
-let inventaire = '';
-const fInv = path.join(ici, 'images', 'INVENTAIRE.json');
-if (fs.existsSync(fInv)) {
-  const I = JSON.parse(fs.readFileSync(fInv, 'utf8')), compact = {};
-  for (const [k, v] of Object.entries(I)) compact[k] = [v.largeur, v.hauteur, v.alpha ? 1 : 0, v.cadrage];
-  inventaire = 'window.BT_INVENTAIRE = ' + JSON.stringify(compact) + ';\n';
-}
-const texte = '/* Produit par empaqueter.mjs depuis scenes/*.json — ne pas modifier à la main. */\n' + conception + notes + inventaire + 'window.BT_DONNEES = ' + JSON.stringify({ depart: monde.depart, lieux, modules }) + ';\n';
+const texte = '/* Produit par empaqueter.mjs depuis scenes/*.json — ne pas modifier à la main. */\n' + conception + notes;
 fs.writeFileSync(path.join(ici, 'donnees.js'), texte);
 console.log(`donnees.js : ${lieux.length} lieux, ${lieux.reduce((n, l) => n + (l.points || []).length, 0)} objets, ${modules.length} modules au catalogue (${modules.filter((m) => m.futur).length} endormis), ${(texte.length / 1024).toFixed(1)} Ko`);

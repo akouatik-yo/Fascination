@@ -36,8 +36,8 @@ const sha = (b) => crypto.createHash('sha256').update(b).digest('hex');
 const octets = (n) => (n >= 1048576 ? (n / 1048576).toFixed(1) + ' Mo' : (n / 1024).toFixed(0) + ' Ko');
 const dossierTaille = (d) => { let n = 0; for (const e of fs.readdirSync(d, { withFileTypes: true })) { const p = path.join(d, e.name); n += e.isDirectory() ? dossierTaille(p) : fs.statSync(p).size; } return n; };
 const liste = (d, rel = '') => fs.readdirSync(d, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? liste(path.join(d, e.name), path.join(rel, e.name)) : [path.join(rel, e.name)]));
-/* décors des écrans d'attente, relus à la demande par « Cherche et trouve » */
-{ const d = path.join(BRIQ, 'attente', 'images'); if (fs.existsSync(d)) for (const f of liste(d)) if (/^(petit[\/\\])?at-[\w-]+\.webp$/.test(f)) GARDER.push(path.join('attente', 'images', f)); }
+/* décors des écrans d'attente, relus à la demande par « Cherche et trouve » : en grand, seulement ceux de ses tableaux (les portes ont remplacé les autres) */
+{ const c = path.join(BRIQ, 'cherche'), citees = new Set(fs.existsSync(c) ? liste(c).filter((f) => f.endsWith('.js')).flatMap((f) => fs.readFileSync(path.join(c, f), 'utf8').match(/\bat-[\w-]+/g) || []) : []); const d = path.join(BRIQ, 'attente', 'images'); if (fs.existsSync(d)) for (const f of liste(d)) if (/^petit[\/\\]at-[\w-]+\.webp$/.test(f) || (/^at-[\w-]+\.webp$/.test(f) && citees.has(f.slice(0, -5)))) GARDER.push(path.join('attente', 'images', f)); }
 const ext = (url) => !/^(https?:|data:|blob:|about:|mailto:|#|javascript:)/i.test(url) && url.trim() !== '';
 const sansRequete = (u) => decodeURIComponent(u.split('#')[0].split('?')[0]);
 
@@ -108,19 +108,8 @@ const refsPages = []; // { html (chemin dans www), source, valeur, cible (source
 // boutique : ses pages
 const boutiquePages = fermer(path.join(BOUT, 'index.html'));
 for (const f of boutiquePages.keys()) if (f.startsWith(BOUT + path.sep)) retenus.set(f, path.relative(BOUT, f));
-// images citées par la conception (SCENES.json : toute chaîne en .webp, sous racineImages) et par les scènes provisoires (champ src)
-const imagesCitees = new Set(), manquantes = [];
-const fScenes = path.join(BOUT, 'scenes', 'SCENES.json');
-if (fs.existsSync(fScenes)) {
-  const S = JSON.parse(fs.readFileSync(fScenes, 'utf8')), racine = S.racineImages || 'images/';
-  (function parcourir(o) { if (typeof o === 'string') { if (/\.webp$/i.test(o)) imagesCitees.add(racine + o); } else if (o && typeof o === 'object') for (const v of Object.values(o)) parcourir(v); })(S);
-  for (const k of ['plan', 'carnet', 'reveler']) { /* déjà couvert par le parcours ci-dessus (interface.*) */ }
-}
-for (const s of imagesCitees) {
-  const f = path.join(BOUT, s);
-  if (fs.existsSync(f)) retenus.set(f, s); else manquantes.push(s);
-}
-if (manquantes.length) console.warn(`  ! ${manquantes.length} image(s) citée(s) par SCENES.json pas encore dans voyages/boutique/ (génération en cours ?) : ${manquantes.slice(0, 3).join(', ')}…`);
+// les deux images de la page hôte demandées par script (l'ancienne boutique et ses lieux peints ne sont plus emportés)
+for (const f of ['ui/ui-sceau.webp', 'ui/tx-papier.webp']) { const s = path.join(BOUT, 'images', f); if (fs.existsSync(s)) retenus.set(s, 'images/' + f); }
 // modules
 for (const m of vivants) {
   const pages = fermer(path.join(BRIQ, m, 'index.html'));
@@ -353,6 +342,22 @@ for (const rel of ['index.html', ...liste(path.join(OUT, 'modules')).filter((r) 
   const f = path.join(OUT, rel), h = fs.readFileSync(f, 'utf8'), m = /<head[^>]*>/i.exec(h) || /<html[^>]*>/i.exec(h) || /<!doctype[^>]*>/i.exec(h);
   const i = m ? m.index + m[0].length : 0, src = path.relative(path.dirname(f), path.join(PROF_OUT, 'pf-garde.js')).split(path.sep).join('/');
   fs.writeFileSync(f, h.slice(0, i) + `<script src="${src}"></script>` + h.slice(i));
+}
+
+/* ---- contrôle : chaque script, feuille ou image cité par une page doit exister (une page hors catalogue, comme le petit monde, retrouve ici
+   les fichiers mis en commun) ; sinon on s'arrête avant de construire une application trouée ---- */
+{
+  const manque = [];
+  for (const rel of liste(OUT).filter((f) => f.endsWith('.html'))) {
+    const f = path.join(OUT, rel), dir = path.dirname(f); let t = fs.readFileSync(f, 'utf8'), change = false;
+    for (const [, u] of t.replace(/<script\b(?![^>]*\bsrc=)[^>]*>[\s\S]*?<\/script>/gi, '').matchAll(/<(?:script|link|img)\b[^>]*?\b(?:src|href)="([^"]+)"/gi)) {
+      if (!ext(u) || fs.existsSync(path.join(dir, sansRequete(u)))) continue;
+      const vers = /menu\/plan\/[\w-]+\.js$/.test(u) ? path.join(OUT, 'modules', 'menu', 'plans.js') : path.join(OUT, 'modules', '_communs', path.basename(sansRequete(u)));
+      if (fs.existsSync(vers)) { t = t.split(`"${u}"`).join(`"${path.relative(dir, vers).split(path.sep).join('/')}"`); change = true; } else manque.push(rel + ' → ' + u);
+    }
+    if (change) { fs.writeFileSync(f, t); console.log('· ' + rel + ' : fichiers communs retrouvés'); }
+  }
+  if (manque.length) { console.error('✗ fichiers cités mais absents :\n  ' + manque.slice(0, 20).join('\n  ')); process.exit(1); }
 }
 
 /* ---- 6. rapport ---- */

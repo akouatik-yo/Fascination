@@ -8,7 +8,7 @@
   const ids = Object.keys(F), mods = ids.filter((m) => m !== 'application');
   const toutes = []; for (const m of ids) for (const f of F[m]) toutes.push({ m, f, id: m + '/' + f[0] });
   const par = new Map(toutes.map((x) => [x.id, x]));
-  const titre = (m) => { const p = g.MENU && g.MENU.plans && g.MENU.plans[m]; return p ? p.nom : m === 'application' ? 'La boutique' : m.charAt(0).toUpperCase() + m.slice(1); };
+  const titre = (m) => { const p = g.MENU && g.MENU.plans && g.MENU.plans[m]; return p ? p.nom : m === 'application' ? 'Le manoir' : m.charAt(0).toUpperCase() + m.slice(1); };
   const dit = (t) => t.replace(/\bmodule(s?)\b/g, 'expérience$1').replace(/\bun expérience\b/g, 'une expérience'); // à la personne : des lieux et des expériences
   const consigne = (x) => dit(texteDe(x));
   const texteDe = (x) => { if (!x.f[5]) return x.f[1]; const [ou, geste, preuve] = x.f[5].split('|'); return x.f[1] + '. Où : ' + ou + '. Fais : ' + geste + (preuve ? '. Tu dois voir : ' + preuve : '') + '.'; };
@@ -57,11 +57,11 @@
   theme('Sauvegardes et profils', 'robot, puis toi', ['fracas', 'grenier', 'rouages', 'maladroits'].map((m) => [m, par.get(m + '/commun/sauver')]).filter((x) => x[1]).map(([m, x]) => bloc(m, [fiche(x, false, 'sauvegarde:' + x.id, 25)]))
     .concat(mains(['application/x/profils', 'application/x/profil-fichier', 'application/x/coffre-creations'], 'sauvegarde', 60)));
   /* 9 · la brique des menus, une fois pour toutes */
-  theme('Menus, plan et réglages', 'robot et toi', mains(['application/x/general', 'application/x/plan-general', 'application/x/boutique-lieux', 'application/x/entrees-objets', 'application/x/carnet-boutique', 'application/x/modules-endormis', 'application/x/attente-portes', 'application/x/remarques', 'application/x/journal'], 'menus', 50));
+  theme('Menus, plan et réglages', 'robot et toi', mains(['application/x/general', 'application/x/plan-general', 'application/x/attente-portes', 'application/x/remarques', 'application/x/journal'], 'menus', 50));
   theme('La manette', 'toi, manette branchée', mains(toutes.filter((x) => x.f[2] === 'manette').map((x) => x.id), 'manette', 45));
   /* 11 · retour et coupures */
   theme('Retour d’Android et coupures', 'toi', [bloc('application', [
-    ['bulle', 'Entre dans une expérience, puis ouvre une petite bulle de réglage. Retour Android : seule la bulle se ferme ?'], ['feuille', 'Ouvre une grande feuille (le carnet, le plan). Retour : on revient à la scène ?'], ['module', 'Depuis la scène, retour Android : on revient dans la boutique, au même endroit ?'],
+    ['bulle', 'Entre dans une expérience, puis ouvre une petite bulle de réglage. Retour Android : seule la bulle se ferme ?'], ['feuille', 'Ouvre une grande feuille (le carnet, le plan). Retour : on revient à la scène ?'], ['module', 'Depuis la scène, retour Android : on revient dans le manoir, au même endroit ?'],
     ['accueil', 'Son en marche, va à l’accueil d’Android puis reviens : tout reprend, sans noir ni son fantôme ?'], ['ecran', 'Éteins l’écran vingt secondes puis rallume : tout reprend ?'], ['appel', 'Si tu peux, reçois un appel pendant une expérience : le son se tait puis revient ?'],
   ].map(([k, t]) => dire('retour:' + k, t, 'retour:' + k, null, 45)))]);
   /* 12 · une seule série de durée et de chaleur */

@@ -66,7 +66,7 @@
       const tot = el('div', 'pf-total', colonne);
       const cad = el('span', 'pf-cadran', tot); anneau(cad, B ? B.total : pp.resume && pp.resume.part, 'gros');
       el('b', '', cad, (pourcent(B ? B.total : pp.resume && pp.resume.part)) + ' %');
-      el('span', 'pf-total-mot', tot, 'de la boutique découverte');
+      el('span', 'pf-total-mot', tot, 'du manoir découvert');
       const actes = el('div', 'pf-col-actes', colonne);
       const porte = bouton('pf-porte', actes, '', async () => { son('grincement', 0.4); UI.cabinet(id); }, visite ? 'Entrer dans son cabinet' : 'Entrer dans mon cabinet');
       el('i', '', porte); el('span', '', porte, visite ? 'Son cabinet' : 'Mon cabinet');
@@ -158,7 +158,7 @@
 
     function phrase(j) {
       const x = j.module ? moduleInfo(j.module) : null, d = x && x.def;
-      if (j.quoi === 'arrivee') return ['✒', 'Arrivée à la boutique.'];
+      if (j.quoi === 'arrivee') return ['✒', 'Arrivée au manoir.'];
       if (!x) return null;
       if (j.quoi === 'module') return ['➤', 'Premier passage chez « ' + x.nom + ' ».'];
       if (j.quoi === 'complet') return ['★', 'A tout vu chez « ' + x.nom + ' » !'];

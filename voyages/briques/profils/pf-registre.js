@@ -113,7 +113,7 @@
     const c = el('div', 'pf-passage-corps', q.el);
     portrait(c, p.avatar, Math.min(innerHeight * 0.5, 260));
     el('div', 'pf-plume pf-passage-nom', c, p.nom);
-    el('div', 'pf-passage-mot', c, 'La boutique se range à ta façon…');
+    el('div', 'pf-passage-mot', c, 'Le manoir se range à ta façon…');
     son('sonnette', 0.3);
     try { sessionStorage.setItem('voyages.profils.entre', '1'); } catch (e) { /* */ }
     await new Promise((r) => setTimeout(r, 700));
@@ -176,7 +176,7 @@
         el('span', 'pf-vierge-t', v, aMoi ? 'Signe le registre' : 'Une page blanche');
         el('span', 'pf-vierge-s', v, aMoi ? 'Choisis un surnom et compose ton portrait.' : 'Pour un nouveau visiteur.');
         v.style.height = Math.min(hd - 16, ht + 60) + 'px'; v.style.width = Math.min(pl - 16, Math.max(200, ht * 1.1)) + 'px';
-      } else el('div', 'pf-sous pf-seul', zd, 'Sur cet appareil, la boutique ne garde qu’une seule page.');
+      } else el('div', 'pf-sous pf-seul', zd, 'Sur cet appareil, Voyages ne garde qu’une seule page.');
 
       if (!seul) {
         if (droite.length || !(moi && !moi.signe)) { if (droite.length) bouton('pf-btn pf-encre', bas, moi && !moi.signe ? 'Signer ma page' : 'Nouveau visiteur', () => signer(moi && !moi.signe ? moi : null)); }
@@ -224,7 +224,7 @@
         const h = el('div', 'pf-menu-tete', c); portrait(h, p.avatar, Math.min(120, innerHeight * 0.26));
         const t = el('div', '', h); el('div', 'pf-plume pf-menu-nom', t, p.nom);
         el('div', 'pf-menu-note', t, 'Inscrit le ' + date(p.cree));
-        el('div', 'pf-menu-note', t, pourcent(p.resume && p.resume.part) + ' % de la boutique découverte');
+        el('div', 'pf-menu-note', t, pourcent(p.resume && p.resume.part) + ' % du manoir découvert');
       }, []);
       const l = k.el.querySelector('.pf-actions'); l.classList.add('colonne');
       const ajoute = (t, classe, f) => bouton('pf-btn ' + classe, l, t, () => { k.fermer(); f(); });

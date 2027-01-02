@@ -191,7 +191,7 @@
       if (dansApp || cfg.coquille) l.push({ id: 'profil', nom: 'Profil', icone: 'profil', type: 'action', faire: cfg.coquille ? cfg.coquille.profil : profil });
       if (cfg.reglages) l.push({ id: 'reglages', nom: 'Réglages', icone: 'reglages', type: 'feuille', cote: 'droite', titre: 'Réglages · ' + (cfg.nom || ''), elements: cfg.reglages });
       l.push({ id: 'general', nom: 'Général', icone: 'general', type: 'action', faire: feuilleGenerale });
-      if (dansApp) l.push({ id: 'boutique', nom: 'Boutique', icone: 'boutique', type: 'action', faire: () => g.parent.postMessage({ voyages: 'retour' }, '*') });
+      if (dansApp) l.push({ id: 'boutique', nom: 'Le manoir', icone: 'boutique', type: 'action', faire: () => g.parent.postMessage({ voyages: 'retour' }, '*') });
       return l;
     }
     const enListe = (z) => (val(z === 'haut' ? itemsHaut : z === 'droite' ? itemsDroite : z === 'gauche' ? cfg.gauche : cfg.bas) || []).filter((it) => it && (!it.visible || it.visible())).map((it) => (z === 'gauche' && it.id === 'fiches' && it.nom !== 'Fiches' ? Object.assign(Object.create(it), { nom: 'Fiches', icone: 'fiches' }) : it)); // les fiches ont partout le même nom et le même dessin

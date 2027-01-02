@@ -39,15 +39,12 @@
       vus.add(x.vers);
       if (vus.size <= 6) a('vers-' + x.vers.replace(/[^\w-]/g, '-'), nomLieu(x.vers), 'porte', () => { if (libre()) { BT.son.eveiller(); V.activer(p); } });
     }
-    a('reveler', 'Révéler', 'lanterne', () => V.reveler());
     return l;
   }
   const gauche = () => {
     const PF = window.PF, l = [];
     const a = (id, nom, icone, faire, plus) => l.push(Object.assign({ id, nom, icone, type: 'action', faire: () => { I.menu.fermerFeuille(); BT.son.eveiller(); faire(); } }, plus));
     if (PF && PF.ui && PF.ui.registre) a('registre', 'Registre', 'registre', () => { if (libre()) PF.ui.registre(); });
-    a('carnet', 'Carnet', 'fiches', () => BT.carnet && BT.carnet.ouvrir(), { marque: () => (BT.carnet && BT.carnet.neuf() ? '•' : '') });
-    a('pieces', 'La boutique', 'maison', () => { if (!I.ouvrirPlanPeint || !I.ouvrirPlanPeint()) I.ouvrirPlan(); });
     if (BT.domaine) a('manoir', 'Le manoir', 'porte', () => { if (libre()) BT.domaine.ouvrir(); });
     if (window.__VJ) a('essais-auto', 'Essais', 'robot', () => window.postMessage({ vj: 'ouvrir-essais' }, '*')); // le journal d'essai, seulement s'il est installé
     return l;
@@ -61,7 +58,7 @@
     for (const k in DESSINS) MN.icone(k, DESSINS[k]);
     const V = BT.vue;
     I.menu = MN.creer({
-      module: 'boutique', nom: 'La boutique', icone: 'maison', peau: { matiere: 'bois' },
+      module: 'boutique', nom: 'Voyages', icone: 'maison', peau: { matiere: 'bois' },
       vue: {
         recentrer: { faire: () => { if (libre()) V.camVers(V.limites({ x: V.W / 2, y: V.H / 2, s: V.base }), 500, 'douce'); }, visible: () => !!(V.cam && !V.recoin && (V.W * V.base > V.vw + 2 || V.H * V.base > V.vh + 2)) },
       },

@@ -7,10 +7,12 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const ICI = path.dirname(fileURLToPath(import.meta.url));
+/* l'ancienne boutique n'existe plus (02/01/2027) */
+const RETIREES = new Set(['boutique-lieux', 'entrees-objets', 'modules-endormis', 'carnet-boutique'].map((x) => 'application/x/' + x));
 export function lire() {
   const l = JSON.parse(fs.readFileSync(path.join(ICI, 'plan', 'experiences.json'), 'utf8'));
   const plus = path.join(ICI, 'plan', 'ajouts.json'); if (fs.existsSync(plus)) l.push(...JSON.parse(fs.readFileSync(plus, 'utf8')));
-  return l;
+  return l.filter((e) => !RETIREES.has(e.id));
 }
 /* l'ordre d'un module : les scènes d'abord (elles disent où sont les boutons), les « jamais essayées » avant les autres */
 const RANG = { sc: 0, menu: 1, commun: 2, salle: 3, niv: 4, x: 5 };

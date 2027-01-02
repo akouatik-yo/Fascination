@@ -2,9 +2,9 @@
 
 À relire à chaque reprise ; tenir sous 12 Ko : ce qui est fini se retire (git le garde), les décisions vont dans `decisions.md`.
 
-maj : 02/01/2027 08:36 (Paris)
+maj : 02/01/2027 09:42 (Paris)
 
-**Consigne en cours (01/01 23:56)** : aucun chantier nouveau ; finir les sept du manoir et les parcours d'essai, puis l'application à son go.
+**Consigne en cours (02/01 08:43)** : rêves ARRÊTÉS, quota à 84 % ce matin-là. Après ses essais de la v14 : créer les lieux qui n'existent pas encore, AVANT tout nouveau rêve. Rien ne se lance sans sa demande. Paysage seulement.
 
 ## 00. GRAND CHANTIER : LE MANOIR (point du 02/01/2027 08:36)
 **Nuit du 02/01** : salon, bibliothèque, verrière et cathédrale finis en vrai (55 vues) ; le feu, le microscope et la rosace se jouent sans quitter la pièce (`briques/raccord`) ; Arbre-Monde, deux logis ; maquette corrigée ; parcours d'essai refaits. Rêves en calcul. Réunion des pièces dans le domaine en cours. La paillasse jouée dans la verrière : après la prochaine version.
@@ -16,11 +16,10 @@ maj : 02/01/2027 08:36 (Paris)
 **Il demande** : au moins dix points de vue dans le hall (quatorze, faits) et plus de quatre dans les grandes pièces ; **le salon du feu** (même cheminée que le module Feu, trophées extraordinaires qui s'animent en rêve, grandes scènes de chasse ou champêtres décalées) ; **la grande bibliothèque** (salle des cartes imaginaires ; futur lieu des fiches pédagogiques).
 **Fait** : `briques/manoir/` (brique), `briques/manoir/blender/` (hall, 38 meubles, environ 160 merveilles, cochon-dinde, vingt portes), portes devenues écrans de chargement dans `briques/attente/` (à appliquer aux modules à la prochaine version).
 **Maquette entière** (01/01/2027 21:19) : `briques/domaine/` (contrat : `CONTRAT.md`), l'île et les 28 lieux en volumes simples, menu de démarrage, plan, carnet de l'architecte ; chaque pièce finie remplacera ses volumes. Maquette montrée : https://claude.ai/artifact/EVVbeRhj67paZ42AiYdmRy.
-**Version suivante (v14) : ATTENDRE SON GO** (22 h 04 : « pas d'urgence, prenez le temps »). Avant : reconstruire ENTIÈREMENT les parcours de test (thématiques, sans mesures répétées, et un essai exhaustif de chaque expérience de chaque module), et y mettre la brique `briques/remarques/` (notes vocales et écrites par le bouton orange) à la place de la pastille du journal.
 **Règles du récit** : jamais de lune (ni croissant), jamais une autre île ni un château par une fenêtre, aucun texte lisible, rien de reconnaissable d'une œuvre existante.
 **Plan actuel de l'application réparé** (440 captures, trois états) : pour la prochaine APK. Vignettes faibles à refaire un jour : Sillage, egide/a1-0, fracas/atelier, mycelium/colonisation.
 
-## 0. VERSION LIVRÉE : v13 (29/12/2026, code 772, commit f34f8b6, 43 modules ; scratchpad `apk13/Voyages-v13.apk`). Essais faits par lui : modules « vraiment extraordinaires », aucun défaut signalé hors du plan (réparé).
+## 0. VERSION LIVRÉE : v14 (02/01/2027, code 849, commit eae72da ; 419 Mo ; scratchpad `apk14/`, construction `apk14/faire.sh <code> <sortie>`, scènes `apk14/scenes`). Le manoir et l'île au démarrage (cinq pièces finies, le reste en volumes), neuf vues de rêve (salon 3, bibliothèque 6), feu, rosace et microscope sur place, Arbre-Monde (3 logis), portes d'attente, bouton orange, parcours 101 (mesures du manoir) et 102 (à lui). Jamais essayé sur tablette. Précédente : v13 (code 772, commit f34f8b6).
 **À la reprise, lire seulement** : ce fichier, puis le scratchpad `REPRISE.md`.
 
 **ENSUITE, dans l'ordre**

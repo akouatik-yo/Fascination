@@ -6,7 +6,7 @@
   const DM = (window.DM = window.DM || {}), T = window.THREE;
   DM.lieux = DM.lieux || {}; DM.finies = DM.finies || {};
   /* les pièces dont la vraie scène peut exister (brique manoir) : montrée à la place des volumes si ses fichiers sont là */
-  for (const id of ['hall', 'salon', 'bibliotheque', 'verriere', 'cathedrale']) if (DM.finies[id] === undefined) DM.finies[id] = { scene: id };
+  for (const id of ['hall', 'salon', 'bibliotheque', 'verriere', 'cathedrale', 'salle-de-jeu']) if (DM.finies[id] === undefined) DM.finies[id] = { scene: id };
   let ICI; try { ICI = new URL('.', (document.currentScript && document.currentScript.src) || location.href).href; } catch (e) { ICI = 'file:///'; }   // (page unique : rien à lire à côté)
   const q = new URLSearchParams(location.search);
   DM.cheminScenes = DM.cheminScenes || new URL(q.get('scenes') && /^[\w./-]+$/.test(q.get('scenes')) ? q.get('scenes').replace(/\/?$/, '/') : '../manoir/scenes/', ICI).href;
@@ -424,6 +424,8 @@
   }
 
   /* ---------- la fiche d'un module ---------- */
+  /* un jeu de la pièce (une borne) : sa page s'ouvre comme depuis sa carte */
+  DM.jouer = (id) => { const p = E && DM.places().find((x) => x.m.id === id && x.lieu === E.lieu), m = p && Object.assign({}, p.m, { cle: p.cle }); if (m && E.surModule) E.surModule(m.id, m.scene, m); return !!(m && E.surModule); };
   function choisir(cle) {
     if (!E || E.occupe) return;
     const c = E.cartes.find((x) => x.id === cle), p = DM.place(cle), m = c ? c.m : p && Object.assign({}, p.m, { cle });

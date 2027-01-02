@@ -12,6 +12,7 @@
   /* ---------- les pièces : leurs portes (repère local de la scène), les vues à viser, les objets qu'on touche ---------- */
   const porte = (vers, nom, x, y, h = .05, secret = false) => ({ vers, nom, pos: app([x, y, h]), classe: secret ? 'dm-secret' : 'dm-passage' });
   const P = DM.pieces = {
+    'salle-de-jeu': { xp: 'salle' },     // tous ses jeux (briques/salle) ; ses sorties sont dans sa scène
     salon: { xp: 'feu', objets: { lave: ['lave', 'lave'] } },     // ses sorties sont dans sa scène
     bibliotheque: {
       origine: [-18, 0, -16],     // (sa scène ne la donne pas)
@@ -96,6 +97,12 @@
     };
   }
   const OUVRIR = {
+    salle: (hote, vue) => {
+      window.SALLE.BASE = new URL('../', ICI).href;
+      /* les bornes ouvrent la page du jeu par le chemin ordinaire ; à défaut, par-dessus la pièce */
+      window.SALLE.ouvrirModule = (id) => DM.jouer(id);
+      return window.SALLE.ouvrir(hote, { vue });
+    },
     feu: (hote, vue) => window.SALONFEU.ouvrir(hote, { vue }),
     rosace: (hote, vue) => window.ROSACE.ouvrir(hote, { images: donnees.rosace, vue }),
     microscope: (hote, vue) => window.MICROSCOPE.ouvrir(hote, { mesures: donnees.mesures, vue }),
@@ -141,10 +148,11 @@
     for (const [k, r] of installees) r.boite.hidden = k !== id;
     for (const s of sons) s.vrai(s.voulu && s.piece === id);
   };
-  P.quitter = () => { ici = null; for (const r of installees.values()) r.boite.hidden = true; for (const s of sons) s.vrai(false); };
+  P.quitter = () => { ici = null; if (window.SALLE) window.SALLE.quitter(); for (const r of installees.values()) r.boite.hidden = true; for (const s of sons) s.vrai(false); };
   /* vrai tant qu'on est entré dans un objet (l'oculaire) ; reculer() en sort */
-  P.dedans = () => ici === 'verriere' && !!(window.MICROSCOPE && window.MICROSCOPE.T && window.MICROSCOPE.T.etat !== 'dehors');
-  P.reculer = () => (P.dedans() ? (window.MICROSCOPE.T.sortir(), true) : false);
+  P.dedans = () => (ici === 'salle-de-jeu' && !!window.SALLE && window.SALLE.dedans()) || ici === 'verriere' && !!(window.MICROSCOPE && window.MICROSCOPE.T && window.MICROSCOPE.T.etat !== 'dehors');
+  /* « retour » : un pas en arrière dans la salle de jeu (se lever, revenir), ou sortir de l'oculaire */
+  P.reculer = () => (ici === 'salle-de-jeu' && window.SALLE ? window.SALLE.reculer() : P.dedans() ? (window.MICROSCOPE.T.sortir(), true) : false);
   /* le manoir se ferme : les expériences avec lui */
-  P.oublier = () => { P.quitter(); for (const r of installees.values()) { r.liens.forEach((f) => f()); r.boite.remove(); } installees.clear(); sons.length = 0; };
+  P.oublier = () => { P.quitter(); if (window.SALLE) window.SALLE.fermer(); for (const r of installees.values()) { r.liens.forEach((f) => f()); r.boite.remove(); } installees.clear(); sons.length = 0; };
 })();

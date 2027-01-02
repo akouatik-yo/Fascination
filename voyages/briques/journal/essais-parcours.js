@@ -84,14 +84,14 @@
   /* ---------- le manoir et l'île : deux parcours, dès que l'assembleur a posé les lieux et les vues des pièces finies (VOYAGES_LIEUX) */
   const MAN = g.VOYAGES_LIEUX;
   if (MAN && MAN.vues) {
-    const PIECES = ['hall', 'salon', 'bibliotheque', 'verriere', 'cathedrale'].filter((p) => MAN.vues[p]);
-    const NOMS = { hall: 'le hall', salon: 'le salon', bibliotheque: 'la bibliothèque', verriere: 'la verrière', cathedrale: 'la cathédrale' };
+    const PIECES = ['hall', 'salon', 'bibliotheque', 'verriere', 'cathedrale', 'salle-de-jeu'].filter((p) => MAN.vues[p]);
+    const NOMS = { hall: 'le hall', salon: 'le salon', bibliotheque: 'la bibliothèque', verriere: 'la verrière', cathedrale: 'la cathédrale', 'salle-de-jeu': 'la salle de jeu' };
     const m = (quoi, adresse, est, plus) => Object.assign({ op: 'manoir', quoi, adresse, nom: quoi + ' ' + adresse, cle: quoi + ':' + adresse, est, mesures: ['manoir:' + quoi + ':' + adresse] }, plus);
-    const DEPART = { hall: 'hall/entree', salon: 'salon/tapis', bibliotheque: 'bibliotheque/entree', verriere: 'verriere/seuil', cathedrale: 'cathedrale/seuil' };
-    const passages = [['hall', 'salon'], ['salon', 'hall'], ['hall', 'bibliotheque'], ['bibliotheque', 'verriere'], ['verriere', 'cathedrale'], ['cathedrale', 'salon']]
+    const DEPART = { hall: 'hall/entree', salon: 'salon/tapis', bibliotheque: 'bibliotheque/entree', verriere: 'verriere/seuil', cathedrale: 'cathedrale/seuil', 'salle-de-jeu': 'salle-de-jeu/seuil' };
+    const passages = [['hall', 'salon'], ['salon', 'hall'], ['hall', 'bibliotheque'], ['bibliotheque', 'verriere'], ['verriere', 'cathedrale'], ['cathedrale', 'salon'], ['salon', 'salle-de-jeu']]
       .filter(([a, b]) => MAN.vues[a] && MAN.vues[b]).map(([a, b]) => m('passage', DEPART[b], 8, { de: DEPART[a], nom: ('de ' + NOMS[a] + ' à ' + NOMS[b]).replace(/\bde le\b/, 'du').replace(/à le\b/, 'au'), mesures: ['manoir:passage:' + a + '>' + b] }));
     const reves = PIECES.flatMap((p) => (MAN.vues[p + '-reve'] || []).filter((v) => MAN.vues[p].includes(v)).map((v) => m('rêve', p + '/' + v, 9)));
-    const marche = [['salon/foyer', 'le feu'], ['cathedrale/rosace', 'la rosace'], ['verriere/usage-microscope', 'le microscope']].filter(([a]) => { const [p, v] = a.split('/'); return (MAN.vues[p] || []).includes(v); }).map(([a, nom]) => m('en marche', a, 11, { nom }));
+    const marche = [['salon/foyer', 'le feu'], ['cathedrale/rosace', 'la rosace'], ['verriere/usage-microscope', 'le microscope'], ['salle-de-jeu/billard', 'le billard'], ['salle-de-jeu/peche', 'la pêche'], ['salle-de-jeu/pince', 'la pince'], ['salle-de-jeu/flipper', 'le flipper']].filter(([a]) => { const [p, v] = a.split('/'); return (MAN.vues[p] || []).includes(v); }).map(([a, nom]) => m('en marche', a, 11, { nom }));
     const volumes = ['jetee', 'jardins', 'cuisine', 'observatoire'].map((l) => m('volumes', l, 7));
     const vues = PIECES.flatMap((p) => MAN.vues[p].map((v) => m('vue', p + '/' + v, 5)));
     const bloc2 = (scenes) => [{ m: 'boutique', titre: 'Le manoir', sansBilan: true, sansQuestions: true, scenes }];
@@ -108,6 +108,7 @@
         toi('feu', 'salon/foyer', 'Joue avec le feu. Est-il agréable et vivant ?'),
         toi('microscope', 'verriere/usage-microscope', 'Sers-toi du microscope. Vois-tu bien ce qu’il montre ?'),
         toi('arbre', 'jetee', 'Sur l’île, va à l’Arbre-Monde (le plan peut t’aider). Regarde ses trois logis. Les trouves-tu ?'),
+        toi('salle', 'salle-de-jeu/seuil', 'Dans la salle de jeu, touche un jeu, joue un peu, puis recule deux fois. As-tu l’impression d’un seul lieu ?'),
         toi('coupe', null, 'Dans un logis de l’Arbre-Monde, pose le doigt sur son bord ou loin des habitants, et garde-le posé : l’écorce frémit, l’œil recule et l’arbre s’ouvre. Lève le doigt pour revenir. Est-ce que cela marche bien ?'),
       ])) });
   }

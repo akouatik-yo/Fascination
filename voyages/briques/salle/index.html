@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>La salle de jeu</title>
+<style>html,body{margin:0;height:100%;overflow:hidden;background:#140f24}#manoir{position:fixed;inset:0}</style>
+<link rel="stylesheet" href="../manoir/manoir.css">
+<link rel="stylesheet" href="../billard/billard.css">
+<link rel="stylesheet" href="../salle/sj-salle.css">
+</head>
+<body>
+<div id="manoir"></div>
+<script src="../refuge/vendor/three.min.js"></script>
+<script src="../jouer/jx-son.js"></script>
+<script src="../jouer/jx-jouer.js"></script>
+<script src="../manoir/mr-base.js"></script>
+<script src="../manoir/mr-tas.js"></script>
+<script src="../manoir/mr-laiton.js"></script>
+<script src="../manoir/mr-sablier.js"></script>
+<script src="../manoir/mr-couche.js"></script>
+<script src="../manoir/mr-decor.js"></script>
+<script src="../manoir/mr-vivant.js"></script>
+<script src="../manoir/mr-manoir.js"></script>
+<script src="../raccord/rc-vue.js"></script>
+<script src="../billard/bi-physique.js"></script>
+<script src="../billard/bi-pays.js"></script>
+<script src="../billard/bi-boules.js"></script>
+<script src="../billard/bi-table.js"></script>
+<script src="../billard/bi-monde.js"></script>
+<script src="../billard/bi-jeu.js"></script>
+<script src="../echecs/echecs.js"></script>
+<script src="../peche/pe-regles.js"></script>
+<script src="../peche/pe-motifs.js"></script>
+<script src="../peche/pe-tapis.js"></script>
+<script src="../peche/pe-prises.js"></script>
+<script src="../peche/pe-jeu.js"></script>
+<script src="../pince/pi-peluches.js"></script>
+<script src="../pince/pi-monde.js"></script>
+<script src="../pince/pi-rendu.js"></script>
+<script src="../pince/pi-images.js"></script>
+<script src="../pince/pi-jeu.js"></script>
+<script src="../pince/pi-places.js"></script>
+<script src="../timide/ti-monde.js"></script>
+<script src="../timide/ti-jeu.js"></script>
+<script src="../insomnie/in-physique.js"></script>
+<script src="../insomnie/in-decor.js"></script>
+<script src="../insomnie/in-jeu.js"></script>
+<script src="../lois/lo-noyau.js"></script>
+<script src="../lois/lo-automate.js"></script>
+<script src="../lois/lo-rle.js"></script>
+<script src="../lois/lo-motifs.js"></script>
+<script src="../fracas/fc-munitions.js"></script>
+<script src="../lucarnes/lu-noyau.js"></script>
+<script src="../lucarnes/lu-regles.js"></script>
+<script src="../lucarnes/lu-cartes.js"></script>
+<script src="../lucarnes/lu-systeme.js"></script>
+<script src="../lucarnes/lu-solitaire.js"></script>
+<script src="../lucarnes/lu-demineur.js"></script>
+<script src="../lucarnes/lu-coeurs.js"></script>
+<script src="../lucarnes/lu-vie.js"></script>
+<script src="../lucarnes/lu-final.js"></script>
+<script src="../lucarnes/lu-ecran.js"></script>
+<script src="../lucarnes/lu-page.js"></script>
+<script src="../escargots/es-course.js"></script>
+<script src="../escargots/es-formes.js"></script>
+<script src="../escargots/es-chair.js"></script>
+<script src="../escargots/es-decor.js"></script>
+<script src="../escargots/es-acteur.js"></script>
+<script src="../escargots/es-comedie.js"></script>
+<script src="../escargots/es-loin.js"></script>
+<script src="../escargots/es-jeu.js"></script>
+<script src="../escargots/cc-cache.js"></script>
+<script src="../escargots/cc-jeu.js"></script>
+<script src="../inclinaison/inclinaison.js"></script>
+<script src="../poupee/po-noyau.js"></script>
+<script src="../poupee/po-modele.js"></script>
+<script src="../poupee/po-jeu.js"></script>
+<script src="../poupee/po-grande.js"></script>
+<script src="../salle/sj-salle.js"></script>
+<script src="../salle/sj-images.js"></script>
+<script>
+{ const src = MR.src; MR.src = (c) => (c.startsWith('scenes/') ? '../manoir/' + c : src(c)); }
+SALLE.ouvrir(document.getElementById('manoir'), { vue: new URLSearchParams(location.search).get('vue') || 'seuil' })
+  .then(() => { window.SALLE_PRETE = true; })
+  .catch((e) => { console.error(e); const s = document.querySelector('.mr-voile span'); if (s) s.textContent = 'La salle de jeu n’a pas pu s’ouvrir : ' + e.message; });
+</script>
+</body>
+</html>

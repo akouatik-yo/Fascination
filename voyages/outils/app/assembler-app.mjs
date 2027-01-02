@@ -85,6 +85,11 @@ for (const m of new Set(vivants.flatMap((v) => IMAGES_ENTIERES[v] || []))) {
 for (const f of ['salon-atre.png', 'microscope-vue.json', 'rosace-verre.webp', 'rosace-masque.png']) GARDER.push(path.join('raccord', f));
 for (const f of ['lames/fond-eau', 'lames/la-oignon', 'lames/la-neurones', 'vivants/vi-paramecie', 'vivants/vi-volvox', 'vivants/vi-tardigrade', 'vivants/vi-rotifere']) GARDER.push(path.join('microcosmes', 'images', f + '.webp'));
 
+// la salle de jeu (briques/salle) : les images que ses jeux lisent à la demande (celles de la course ne sont pas au dépôt : voir
+// escargots/NOTES.md pour les refaire), et la page du petit monde (cabine/index.html, écrite par cabine/construire.mjs)
+for (const d of ['escargots/images', 'peche/images', 'poupee/images']) { const s = path.join(BRIQ, d); if (!fs.existsSync(s)) console.warn('  ! salle de jeu : ' + d + ' absent (à refaire avant d’assembler)'); else for (const f of liste(s)) if (/\.(webp|png|json)$/i.test(f)) GARDER.push(path.join(d, f)); }
+const CABINE = fs.existsSync(path.join(BRIQ, 'cabine', 'index.html'));
+
 // les pages à part ouvertes depuis l'île (bt-domaine.js, ouvrirPage) : la page, ce qu'elle charge, et ses données (logis/) si elles sont là
 const PAGES = ['arbre'].filter((d) => fs.existsSync(path.join(BRIQ, d, 'index.html')) && fs.existsSync(path.join(BRIQ, d, 'logis')));   // (sans ses données, la page resterait vide : le domaine dit « bientôt »)
 for (const d of PAGES) { const don = path.join(BRIQ, d, 'logis'); if (fs.existsSync(don)) for (const f of liste(don)) if (!/\.(glb|blend|exr|png)$/i.test(f)) GARDER.push(path.join(d, 'logis', f)); }
@@ -126,6 +131,7 @@ for (const m of vivants) {
   for (const [f, refs] of pages) if (/\.html?$/i.test(f)) for (const r of refs) refsPages.push({ html: path.join('modules', path.relative(BRIQ, f)), valeur: r.valeur, cible: r.cible });
 }
 for (const d of PAGES) for (const f of fermer(path.join(BRIQ, d, 'index.html')).keys()) retenus.set(f, path.join('modules', path.relative(BRIQ, f)));
+if (CABINE) for (const f of fermer(path.join(BRIQ, 'cabine', 'index.html')).keys()) retenus.set(f, path.join('modules', path.relative(BRIQ, f)));
 for (const g of GARDER) { const f = path.join(BRIQ, g); if (fs.existsSync(f)) retenus.set(f, path.join('modules', g)); }
 /* images chargées à la demande par un script : nom cité en entier hors commentaire, ou nom sans extension quand le script compose
    lui-même un chemin « images/… ». Les images déjà incorporées (data:) ne citent que leur clé : elles ne sont pas reprises. */
@@ -181,7 +187,7 @@ let lieuxEssais = ''; // posé en tête de l'accueil avec le journal (le script 
   let poids = 0;
   const accueil = path.join(OUT, 'index.html'), h = fs.readFileSync(accueil, 'utf8'), balise = '<script src="modules/domaine/dm-noyau.js"></script>';
   if (h.includes(balise)) {
-    for (const nom of ['hall', 'salon', 'bibliotheque', 'verriere', 'cathedrale'].flatMap((n) => [n, n + '-reve'])) {
+    for (const nom of ['hall', 'salon', 'bibliotheque', 'verriere', 'cathedrale', 'salle-de-jeu'].flatMap((n) => [n, n + '-reve'])) {
       const d = path.join(de, nom); if (!fs.existsSync(path.join(d, 'lieux.json'))) continue;
       /* une vue dont les images manquent (rendu en cours) n'est pas annoncée : sinon toute la scène retomberait sur les volumes */
       const L = JSON.parse(fs.readFileSync(path.join(d, 'lieux.json'), 'utf8')), entiere = (v) => ['', '-parts', '-loin', '-devant'].every((x) => fs.existsSync(path.join(d, v.id + x + '.webp')));

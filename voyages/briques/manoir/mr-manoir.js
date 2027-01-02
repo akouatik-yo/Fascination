@@ -90,7 +90,7 @@ vec3 x=mix(texture(uS,clamp(q,.001,.999)).rgb,texture(uB,vUv).rgb,k);float s=(1.
     if (MANOIR.options.ancien && MR.Ancien) return (E.C = MR.Ancien.dessiner(E, v, cible));
     const e = E, gl = MR.gl, O = e.sans ? { ...MANOIR.options, sablier: false } : MANOIR.options, C = contexte(v), S = e.sablier, K = e.couche, D = e.decor, autre = e.passage, m = e.reve ? 1 : -1, monte = e.reve ? 1 : -1; e.C = C; if (autre) { C.envA = autre.de.env; C.envB = e.scene.env; C.envM = autre.p; }
     /* une expérience logée dans la pièce (brique raccord) : o.lumiere() module la part « sable » (le feu d'un âtre), o.dessiner(C, v) la peint dans la vue */
-    const vie = souffler(), L = e.o.lumiere && e.o.lumiere(); if (L) { vie.mods[1] = L.force; vie.teinte = L.teinte; }
+    const vie = souffler(), L = e.o.lumiere && e.o.lumiere(); if (L) { if (L.force !== undefined) { vie.mods[1] = L.force; vie.teinte = L.teinte; } if (L.mult) { vie.mods[0] *= L.mult[0]; vie.mods[1] *= L.mult[1]; } }   // (mult : [part bougies, part sable], options)
     const op = { ...vie, de: autre ? autre.vue : null, p: autre ? autre.p : 0, monte: -m, balai: O.sablier ? S.balai : 0, module: O.module, grain: MR.sait.mince === MR.sait.hdr ? 0 : 1, forcer: !O.reserve }, vF = autre && autre.p < .5 ? autre.vue : v, fF = autre ? Math.abs(1 - 2 * lisse(.2, .8, autre.p)) : 1, ruisseau = !O.filet ? 0 : autre ? (e.reve ? 1 - autre.p : autre.p) : e.reve ? 0 : 1;
     gl.disable(gl.CULL_FACE); gl.disable(gl.DEPTH_TEST); gl.disable(gl.BLEND); gl.depthMask(true);
     /* 1. le décor remis devant l'œil (seulement s'il a bougé) */
@@ -131,7 +131,7 @@ vec3 x=mix(texture(uS,clamp(q,.001,.999)).rgb,texture(uB,vUv).rgb,k);float s=(1.
       if (!e.neuf) e.neuf = MR.cible(e.L, e.H, [gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE], { prof: true }); C = dessiner(e.vue, e.neuf); gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, e.L, e.H); gl.disable(gl.DEPTH_TEST); gl.disable(gl.BLEND);
       e.pFondu.utiliser().tex('uS', 0, e.anc.t).tex('uB', 1, e.neuf.t).f('uR', e.L, e.H).f('uFoyer', tr.foyer[0], tr.foyer[1]).f('uP', tr.p).f('uT', e.t % 600).f('uH', e.k); MR.plein();
     } else C = dessiner(e.vue, null);
-    cercles(C, (tr ? lisse(.7, 1, tr.p) : 1) * (e.sablier.occupe ? .25 : 1));
+    if (!(e.o.sansCercles && e.o.sansCercles())) cercles(C, (tr ? lisse(.7, 1, tr.p) : 1) * (e.sablier.occupe ? .25 : 1));   // option : pendant qu'on joue, ni sable ni boutons
     if (e.o.apres) e.o.apres(C);   // option : par-dessus l'image finie (un objet dans lequel on entre)
   };
   const avancer = (dt) => {

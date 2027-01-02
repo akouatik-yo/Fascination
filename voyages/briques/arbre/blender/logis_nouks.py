@@ -9,6 +9,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import bpy
 import boite
 from boite import *                                                       # noqa: F401,F403
+import decor_logis as D                                                    # noqa: E402
 import logis_blaireau as LB                                                # noqa: E402
 import logis_cloison as LC                                                 # noqa: E402
 
@@ -201,6 +202,52 @@ def lanterne(R, x, y, z, r, plafond, energie):
     point('lampe', (x, y, z), energie, (1., .50, .17), 'lampe', .07)
 
 
+def foisonne(R, W, g, lai, tmp):
+    """Tout ce que laissent les pensionnaires : patères, jouets, tricots, valises, souliers sans leur frère."""
+    W -= .020
+    BLEU, CREME, BRIQUE, VERT, OCRE = (.045, .105, .190), (.56, .46, .32), (.34, .060, .040), (.050, .150, .130), (.46, .25, .050)
+    # les patères au-dessus de la porte : écharpe, sac, chapeau
+    O._boite(R, M.bois('noyer', 'x'), (.84, .022, .070), (-1.03, W - .012, 1.235), .008)
+    for k, x in enumerate((-1.38, -1.21, -1.03, -.85, -.68)):
+        O._tube(R, m_or(), [(x, W - .02, 1.235), (x, W - .065, 1.225), (x, W - .080, 1.255)], .0075, 10, 7, 'patere')
+    D.pan(R, -1.43, -1.31, W - .085, .90, 1.24, 2, [BRIQUE, CREME], g, lai, 12, .012)
+    D.pan(R, -.735, -.625, W - .085, .965, 1.24, 2, [VERT, CREME, OCRE], g, lai, 16, .012)
+    D.merveille(R, 'cape', -1.20, W - .10, .930, haut=.30)
+    fe = M.uni('feutre', (.10, .075, .050), .95, 0, .5, 90, Sheen_Weight=.5)
+    O._tour(R, fe, [(.001, .085), (.050, .082), (.064, .050), (.068, .006), (.120, -.004), (.122, -.010), (.066, -.004)], 40, (-1.03, W - .10, 1.235), (1, .8, 1), rot=(.25, 0, 0), fond=False)
+    O._tour(R, M.uni('ruban_ch', BRIQUE, .6), [(.0695, .004), (.0685, .022)], 40, (-1.03, W - .10, 1.235), (1, .8, 1), rot=(.25, 0, 0), fond=False)
+    # l'étagère du vase, puis deux autres, chargées
+    D.objet(R, 'livres', -.48, W - .10, 1.06, haut=.10, graine=23, n=5, rz=.1)
+    D.bocal(R, -.355, W - .09, 1.06, .040, .115, g, 'perles', 'tissu')
+    D.bocal(R, -.265, W - .11, 1.06, .030, .085, g, 'graines')
+    LB.etagere(R, .10, .80, 1.235, W, .18)
+    LB.etagere(R, .10, .80, .975, W, .18)
+    for ident, x, z, h in (('f-maison', .185, 1.235, .165), ('f-boite-musique-cygne', .365, 1.235, .165), ('f-toupie', .500, 1.235, .100), ('p-montgolfiere', .655, 1.235, .215), ('f-sablier', .165, .975, .165), ('f-train', .345, .975, .105), ('p-boite-hibou', .545, .975, .150), ('f-pantin', .715, .975, .185)):
+        D.merveille(R, ident, x, W - .09, z, haut=h)
+    D.bocal(R, .255, W - .08, .975, .028, .090, g, 'perles')
+    # les dessins épinglés
+    for k, x, z, w, h in ((3, .96, 1.06, .135, .165), (4, 1.135, 1.02, .130, .160), (3, -.42, .84, .105, .130), (4, -.24, .815, .110, .135)):
+        D.photo_cadre(R, x, W - .002, z, w, h, D.photo(os.path.join(tmp, 'dessin%d.png' % k), k), g.uniform(-.06, .06))
+    # la lessive de toute la pension, à la poutre
+    O._tube(R, M.uni('ficelle', (.42, .30, .15), .9), [(-1.30, .34, 1.46), (-.5, .33, 1.475), (.3, .33, 1.47), (.84, .34, 1.50)], .0035, 30, 5, 'fil')
+    tr = [[BRIQUE, CREME], [BLEU, CREME, OCRE], [VERT, CREME], [OCRE, BRIQUE], [CREME, (.20, .11, .17)], [BLEU, CREME]]
+    for k in range(13):
+        x = -1.20 + k * .158
+        if k in (4, 9):
+            D.pan(R, x - .055, x + .055, .335, 1.30, 1.466, 2, [g.choice([CREME, OCRE])], g, lai, 6, .010)
+        else:
+            D.chaussette(R, x, .335, 1.462, g.uniform(.72, .95), tr[k % 6], g)
+    # sous le banc : valises, panier ; au sol : des souliers, des coussins
+    D.objet(R, 'malle', .64, .56, .0, haut=.235, graine=3, ouverte=False)
+    D.merveille(R, 'p-pelote', 1.10, .50, .0, haut=.225)
+    for px, py, a, s, e in ((-.50, .58, .5, 'jaune', .42), (-.33, .60, .1, 'jaune', .42), (.17, .60, -.2, 'rouge', .46), (.33, .57, -.5, 'rouge', .46), (-.06, .62, .0, 'bleue', .38)):
+        pantoufle(R, px, py, a, s, g, e, lai)
+    LC.coussin(R, 1.30, -.28, .075, .40, .15, (.0, .05, .4), M.uni('coussin_v', VERT, .95, 0, .6, 120, Sheen_Weight=.5), g)
+    LC.coussin(R, 1.33, -.22, .190, .34, .13, (.25, .15, 1.0), M.uni('coussin_b', BRIQUE, .95, 0, .6, 120, Sheen_Weight=.5), g)
+    D.merveille(R, 'f-parapluie-neige', -1.38, .02, .0, haut=.52)
+    D.pan(R, 1.20, 1.42, -.72, .05, 1.42, 4, [(.20, .050, .060), (.20, .050, .060), OCRE, (.20, .050, .060), CREME], g, lai, 34, .022, .30)
+
+
 def construire(o):
     g = random.Random(9)
     bpy.ops.wm.read_factory_settings(use_empty=True)
@@ -230,14 +277,16 @@ def construire(o):
     O._boite(R, M.bois('noyer', 'x'), (3.2, .034, .045), (0, W - .012, .66), .008)
     for y in (.45, -.35):
         O._tube(R, M.bois('noyer', 'x'), [(-1.6, y, 1.50), (-.5, y, 1.605), (.55, y, 1.61), (1.6, y, 1.51)], [.062, .052, .062], 30, 12, 'poutre')
-    LC.porte_logis(R, -1.02, FOND, .38, M.bois('miel', 'z'), 1)
+    os.makedirs(o['sortie'], exist_ok=True)
+    LC.mur(R, m_image('papier_semis', D.papier_semis(os.path.join(o['sortie'], 'papier.png')), .85, (1.1, 1., 1.), 1.15, tissu=False), -1.62, 1.62, FOND - .022, .66, 1.72)
+    LC.porte_logis(R, -1.02, FOND - .02, .38, M.bois('miel', 'z'), 1)
 
     # les trois pantoufles, et ceux qui attendent leur pied
     lai = m_laine()
     for (px, py, a), s in zip(PANTOUFLES, ('rouge', 'bleue', 'jaune')):
         pantoufle(R, px, py, a, s, g, 1., lai)
     botte(R, -1.20, .22, .45, .92)
-    for px, py, a in ((-.66, .52, .25), (-.47, .50, .05)):
+    for px, py, a in ((1.22, .22, -.5), (1.38, .16, -.8)):
         sabot(R, px, py, a, .50, M.bois('miel', 'y'), M.uni('creux_s', (.07, .035, .015), .8))
     LC.tapis_tresse(R, 0., -.34, 1.10, .38, [(.36, .035, .030), (.54, .38, .20), (.085, .100, .130), (.50, .24, .045), (.20, .030, .035)], g)
 
@@ -248,15 +297,13 @@ def construire(o):
     edredon(R, .36, 1.16, W - .03, .345, g, lai)
     for (px, pz, l, h, rot, c) in ((.62, .50, .42, .17, (.9, .05, .1), (.20, .11, .17)), (.98, .48, .38, .16, (.8, -.1, -.1), (.36, .18, .05))):
         LC.coussin(R, px, W - .10, pz, l, h, rot, M.uni('oreiller%d' % (pz * 100), c, .95, 0, .6, 120, Sheen_Weight=.5), g)
-    LB.etagere(R, -.36, .24, 1.06, W, .19)
-    lv = O.livres(23, 4)
-    lv.parent, lv.location, lv.scale = R, (-.24, W - .10, 1.06), (.46,) * 3
-    O._tour(R, M.verre('vase'), [(.030, 0), (.046, .01), (.050, .07), (.036, .115), (.040, .135)], 30, (.10, W - .10, 1.06), fond=False).visible_shadow = False
+    LB.etagere(R, -.58, -.02, 1.06, W, .19)
+    O._tour(R, M.verre('vase'), [(.030, 0), (.046, .01), (.050, .07), (.036, .115), (.040, .135)], 30, (-.12, W - .10, 1.06), fond=False).visible_shadow = False
     ti, ba = M.uni('tige_v', (.12, .060, .025), .8), M.uni('baie_v', (.50, .022, .020), .25, 0, 0, 20, Coat_Weight=.5)
     grappes = []
-    for i, (dx, dz, c) in enumerate(((-.14, .22, .03), (-.05, .30, .0), (.06, .29, .0), (.13, .20, -.01), (-.16, -.02, .07))):
-        p0, p2 = Vector((.10, W - .10, 1.10)), Vector((.10 + dx, W - .13 - c, 1.17 + dz))
-        p1 = Vector((.10 + dx * .55, W - .11, 1.22 + dz * .55))
+    for i, (dx, dz, c) in enumerate(((-.14, .22, .03), (-.05, .30, .0), (.06, .29, .0), (.13, .20, -.01), (-.19, -.02, .07))):
+        p0, p2 = Vector((-.12, W - .10, 1.10)), Vector((-.12 + dx, W - .13 - c, 1.17 + dz))
+        p1 = Vector((-.12 + dx * .55, W - .11, 1.22 + dz * .55))
         pts = O._catmull([p0, p1, p2], 24)
         O._tube(R, ti, pts, [.0035, .0018], 24, 5, 'tige')
         for k in range(9):
@@ -264,6 +311,7 @@ def construire(o):
             O._sphere(R, ba, g.uniform(.0085, .012), q, 10, 7)
         grappes.append([round(float(c_), 4) for c_ in p2])
     lanterne(R, 1.04, -.16, 1.27, .165, 1.62, 62.)
+    foisonne(R, W, g, lai, o['sortie'])
     champignons(R, 1.48, -1.66, -.16, g, 4, 1.35)
     champignons(R, -1.14, -1.64, -.24, g, 3, .8)
     baies(R, -1.60, -1.72, .05, g, 14, 1)
@@ -272,7 +320,7 @@ def construire(o):
                 botte=[-1.20, .22], bornes=[[-1.4, -1.25, 0.], [1.4, .75, 1.55]], fond=FOND)
 
 
-PANTOUFLES = ((-.56, -.30, .16), (.0, -.34, .0), (.56, -.30, -.16))
+PANTOUFLES = ((-.77, -.30, .18), (.11, -.34, .0), (.66, -.30, -.16))
 
 if __name__ == '__main__':
     o = dict((a[2:].split('=') + ['1'])[:2] for a in sys.argv[1:] if a.startswith('--'))

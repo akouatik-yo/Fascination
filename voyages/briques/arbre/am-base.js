@@ -55,7 +55,10 @@
   async function fichier(nom) {
     const b = window.AM_FICHIERS && window.AM_FICHIERS[nom];
     if (b) { const s = atob(b), a = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) a[i] = s.charCodeAt(i); return a.buffer; }
-    const r = await fetch((AM.racine || '') + nom); if (!r.ok) throw new Error('introuvable : ' + nom); return r.arrayBuffer();
+    return new Promise((oui, non) => {   // (pas fetch : il refuse les fichiers de l'application, en file://)
+      const x = new XMLHttpRequest(); x.open('GET', (AM.racine || '') + nom); x.responseType = 'arraybuffer';
+      x.onload = () => (x.response && x.response.byteLength && (x.status === 0 || x.status === 200) ? oui(x.response) : non(new Error('introuvable : ' + nom))); x.onerror = () => non(new Error('introuvable : ' + nom)); x.send();
+    });
   }
   const image = async (nom) => createImageBitmap(new Blob([await fichier(nom)], { type: 'image/webp' }), { colorSpaceConversion: 'none', premultiplyAlpha: 'none' });
   Object.assign(AM, { borne, lis, mele, V, R, M4, programme, texture, hasard, fichier, image });

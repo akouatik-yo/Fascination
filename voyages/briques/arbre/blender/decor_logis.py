@@ -98,6 +98,42 @@ def papier_ecailles(f, t=2048):
     return f
 
 
+def papier_semis(f, t=2048):
+    """Semis du soir : feuilles, champignons et pois sur un fond de prune."""
+    from PIL import Image, ImageDraw, ImageFilter
+    im = Image.new('RGB', (t, t), (84, 56, 66))
+    d = ImageDraw.Draw(im)
+    g = random.Random(8)
+    n = 12
+    c = t // n
+    for j in range(n):
+        for i in range(-1, n + 1):
+            x, y = (i + (.5 if j % 2 else 0.) + .5) * c, (j + .5) * c
+            q = ((i % n) * 5 + j * 3) % 4
+            e = c * .26
+            if q in (0, 2):                                                  # un rameau de trois feuilles
+                col = (122, 108, 78) if q == 0 else (96, 104, 92)
+                d.line((x, y + e, x, y - e * .6), fill=col, width=5)
+                for s, h in ((-1, .35), (1, .05), (-1, -.35)):
+                    d.ellipse((x + (0 if s > 0 else -e * .8), y + h * e - e * .22, x + (e * .8 if s > 0 else 0), y + h * e + e * .22), fill=col)
+            elif q == 1:                                                     # un champignon
+                d.rounded_rectangle((x - e * .18, y - e * .1, x + e * .18, y + e * .8), 9, fill=(176, 142, 104))
+                d.pieslice((x - e * .8, y - e * .9, x + e * .8, y + e * .6), 180, 360, fill=(158, 74, 58))
+                for u, v in ((-.4, -.35), (.1, -.6), (.45, -.3)):
+                    d.ellipse((x + u * e - 7, y + v * e - 7, x + u * e + 7, y + v * e + 7), fill=(206, 176, 136))
+            else:
+                for k in range(5):
+                    b = TAU * k / 5
+                    d.ellipse((x + math.cos(b) * e * .5 - 9, y + math.sin(b) * e * .5 - 9, x + math.cos(b) * e * .5 + 9, y + math.sin(b) * e * .5 + 9), fill=(170, 124, 78))
+            d.ellipse((x + c * .5 - 6, y + c * .5 - 6, x + c * .5 + 6, y + c * .5 + 6), fill=(140, 96, 84))
+    a = np.asarray(im.filter(ImageFilter.GaussianBlur(1.1))).astype(float)
+    P = np.stack([*np.meshgrid(np.linspace(0, 9, t // 4), np.linspace(0, 9, t // 4), indexing='ij'), np.zeros((t // 4, t // 4))], -1)
+    u = np.repeat(np.repeat(fbm(P, 4, 5), 4, 0), 4, 1)
+    a *= (.78 + .36 * u + 0 * g.random())[..., None]
+    Image.fromarray(a.clip(0, 255).astype('u1')).save(f)
+    return f
+
+
 def photo(f, k):
     """Une petite photographie sépia : des silhouettes de loutres, une barque, une plage."""
     from PIL import Image, ImageDraw, ImageFilter
@@ -125,8 +161,16 @@ def photo(f, k):
         d.polygon([(70, 300), (290, 300), (250, 350), (110, 350)], fill=s)
         d.polygon([(180, 290), (180, 110), (270, 270)], fill=c)
         loutre(140, 250, 40)
-    else:
+    elif k == 2:
         loutre(180, 190, 110)
+    else:                                                                    # les dessins des nouks : trois ronds, puis un seul
+        d.rectangle((0, 0, w, h), fill=(222, 200, 160))
+        for x, y, r, c_ in (((90, 300, 62, (206, 92, 74)), (190, 290, 66, (70, 150, 140)), (284, 304, 58, (214, 158, 62))) if k == 3 else ((180, 250, 128, (206, 92, 74)), (150, 226, 74, (70, 150, 140)), (220, 290, 66, (214, 158, 62)))):
+            for a in range(70):
+                b = TAU * a / 70
+                d.line((x + math.cos(b) * r * .72, y + math.sin(b) * r * .72, x + math.cos(b + .1) * r * (1.05 + .08 * math.sin(a * 7)), y + math.sin(b + .1) * r * (1.05 + .08 * math.sin(a * 5))), fill=c_, width=5)
+            d.ellipse((x - r * .8, y - r * .8, x + r * .8, y + r * .8), fill=c_)
+        d.line((30, 372, 330, 366), fill=(120, 84, 56), width=6)
     im.filter(ImageFilter.GaussianBlur(2)).save(f)
     return f
 

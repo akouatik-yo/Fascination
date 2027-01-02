@@ -87,3 +87,14 @@ Pour résumer, je voudrais qu'on ait le moins possible l'impression de passer du
 
 ## Paillasse (02/01/2027 08:35), mot pour mot
 « Merci, on le fera après. » (manipuler la paillasse dans la verrière : après la prochaine version)
+
+## La salle de jeu (02/01/2027 10:22), mot pour mot
+« La salle de jeu, on y trouvera nos bornes d'arcade et le petit train, mais je voudrais que tu ajoutes quelques mini jeux supplémentaires : un jeu de fléchettes, un échiquier sur lequel on pourrait jouer aux échecs avec des pièces que je te laisse imaginer, ou aux dames avec des nouks ; un vieil ordinateur sur lequel on pourrait jouer aux quatres jeux classiques de Windows : le solitaire (où il faudrait que le spectacle final s'inspire de l'ancien, mais en beaucoup plus beau), la dame de pique, le démineur (où on pourrait retrouver nos boules explosives) et... le life game où on mettait bien-sûr le nôtre.
+J'aimerais qu'il y ait un billard dont on pourrait retourner le plateau et qui deviendrait alors un super terrain de billes, que ce soit en mode billard ou billes, il devrait être possible d'utiliser certaines de nos boules des autres jeux.
+Il faudrait qu'à côté du petit train, il y ait une sorte de cabine qui nous fait rapetisser quand on y entre, pour se retrouver dans le petit monde qu'on a créé (il faudrait qu'il y ait des points de vue auxquels on accède que dans ce mode) et pouvoir grimper dans le train qui roulera dans le petit monde, mais aussi autour de la pièce comme dans la boutique. Ça serait génial que ce voyage en train donne lieu à quelques séquences grand huit à sensation.
+Il faudra bien-sûr retrouver la maison de poupée, qui ici sera notre manoir, il faudra qu'en y regardant la salle de jeu, on voit un petit personnage en train de regarder la maison de poupée !
+Je te laisse aussi choisir entre un et cinq jeux supplémentaires, amusants à ajouter. Tous les jeux doivent être dans l'esprit du reste du manoir : surprenants, décalés et oniriques. Je voudrais vraiment quand j'entre dans cette pièce, avoir l'oeil qui pétille, comme celui de n'importe quel enfant qui entrerait dans la plus merveilleuse salle de jeu de l'univers.
+Il y aura sans aucun doute ici des briques open source à aller chercher pour les moteurs des différents jeux afin de ne pas devoir les réinventer.
+Tu comprends j'imagine pourquoi je ne te confie qu'une seule pièce : il y a énormément à y faire pour qu'elle soit parfaite. »
+Avant, le même jour : préférer les lieux qui n'existent pas encore aux versions de rêve ; quota presque épuisé ; PAYSAGE seulement.
+Puis, à 10:24 : « Les fléchettes ne sont vraiment pas indispensable, il y a probablement mieux à trouver. » (remplacées par la pêche dans le tapis)

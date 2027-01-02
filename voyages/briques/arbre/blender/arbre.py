@@ -82,7 +82,7 @@ def fenetre(R, x, z, w, h, sorte, g, y=None, deborde=.12, cabane=False):
     O._maille('vitre', v, [tuple(range(len(v)))], m_lueur('vitre%d' % g.randrange(4), g.choice([(1., .46, .12), (1., .54, .18), (1., .40, .09), (1., .60, .26)]), g.uniform(1.7, 3.0)), K, lisse=False, recalc=False)
     b = M.bois('noyer', 'x')
     pts = [Vector((a, -.02, c)) for a, c in C] + [Vector((C[0][0], -.02, C[0][1]))]
-    O._tube(K, b, pts, [.085], 90, 8, 'dormant')
+    O._tube(K, b, pts, .085, 90, 8, 'dormant')
     for k in range(1, 3 if w > .9 else 2):
         u = -w / 2 + w * k / (3 if w > .9 else 2)
         O._boite(K, b, (.035, .04, h * .96), (u, .05, -.01 * h), .006)
@@ -115,7 +115,7 @@ def toit(K, w, h, g):
                 O._boite(K, ard[(i * 3 + j) % 3], (w * .24, .20, .03), a, .008, 1, (g.uniform(-.05, .05), s * .62, 0))
     O._tour(K, M.uni('brique', (.22, .075, .045), .9, 0, .6, 30), [(.11, 0), (.11, .55), (.14, .58), (.13, .66), (.09, .66)], 14, (w * .45, .15, h / 2 + .30), fond=False)
     for s in (-1, 1):
-        O._tube(K, M.bois('noyer', 'y'), [(s * w * .5, .25, -h / 2 - .75), (s * w * .5, -.28, -h / 2 - .12)], [.06], 2, 8, 'jambe')
+        O._tube(K, M.bois('noyer', 'y'), [(s * w * .5, .25, -h / 2 - .75), (s * w * .5, -.28, -h / 2 - .12)], .06, 2, 8, 'jambe')
 
 
 def pont(R, a, b, g, creux=.9):
@@ -386,6 +386,12 @@ def cuire_vue(f, sortie, o):
         a, b = proj(s, c, Vector((x - DEMI, y, z))), proj(s, c, Vector((x + DEMI, y, z)))
         m = proj(s, c, Vector((x, y, z)))
         f['fenetres'][n] = [round(m.x, 5), round(1 - m.y, 5), round((b.x - a.x) / 2, 5)]
+    if f['vue'] == 'loin':                                                 # ce que montre la vue de près, reporté dans celle de loin
+        q, _, cq = CAMERAS['pres']
+        y = DEVANT - .9
+        w = math.tan(math.radians(cq) / 2) * (y - q[1])
+        a, b, m = (proj(s, c, Vector((q[0] + k * w, y, q[2]))) for k in (-1, 1, 0))
+        f['pres'] = [round(m.x, 5), round(1 - m.y, 5), round((b.x - a.x) / 2, 5)]
     f['oeil'] = dict(p=p, v=v, champ=ch)
     json.dump(f, open(f'{sortie}/{f["vue"]}.json', 'w'))
     print('image', f['vue'], round(time.time() - t0), 's', flush=True)

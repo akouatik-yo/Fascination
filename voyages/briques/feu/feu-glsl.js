@@ -955,7 +955,7 @@ void main(){
     for (int i = 0; i < 3; i++){ float s = i == 0 ? .08 : i == 1 ? .24 : .48; c = mix(c, i == 0 ? vec3(.35, .8, 1.) : vec3(1.), .5 * (1. - smoothstep(.6, 1.5, abs(t - s) / w))); }
     c *= .94 + .06 * sin(p.y * 2.1); o = vec4(c + (alea(p * 1.37 + fract(uTime) * 91.) - .5) * .02, 1.); return;
   }
-  if (uCalque > .5){ o = vec4(ton((col + em) * uExpo) + (alea(p * 1.37 + fract(uTime) * 91.) - .5) / 512. * step(.004, dot(em, vec3(1.))), 1. - (1. - couvre) * (1. - fu.a)); return; }
+  if (uCalque > .5){ o = vec4(ton((col * 2.2 + em) * uExpo) + (alea(p * 1.37 + fract(uTime) * 91.) - .5) / 512. * step(.004, dot(em, vec3(1.))), 1. - (1. - couvre) * (1. - fu.a)); return; }
   col = uTon > .5 ? ton((col + em) * uExpo) : aces((col + em) * uExpo);
   if (uVig > 0.){ vec2 d = vUv - .5; col *= clamp(1. - dot(d * vec2(.85, .72), d * vec2(.85, .72)) * uVig, .5, 1.); }
   col = pow(col, vec3(1. / 2.2)) + (alea(p * 1.37 + fract(uTime) * 91.) - .5) / 255.;

@@ -9,7 +9,7 @@
   const ARCHE = { cx: 0.5, demi: 0.1695, naissance: 0.609, sommet: 0.372, sole: 0.857 };
   const CADRE = [0.322, 0.362, 0.678, 0.878];
   const Wm = 1534, Hm = Wm / 1.5, ux = (x) => (x - CADRE[0]) * Wm, uy = (y) => (y - CADRE[1]) * Hm;   // unités du moteur
-  const ATRE = { ox: ux(ARCHE.cx - ARCHE.demi), ow: 2 * ARCHE.demi * Wm, oy: uy(ARCHE.sommet), floor: uy(0.845), yF: uy(0.868), yB: uy(0.83), cx: ux(0.5), L: 236 };
+  const ATRE = { ox: ux(ARCHE.cx - ARCHE.demi), ow: 2 * ARCHE.demi * Wm, oy: uy(ARCHE.sommet), floor: uy(0.826), yF: uy(0.85), yB: uy(0.81), cx: ux(0.5), L: 255 };
   ATRE.oh = ATRE.floor - ATRE.oy;
   function forme(g, col) {
     const cx = ux(ARCHE.cx), rx = ARCHE.demi * Wm, n = uy(ARCHE.naissance), ry = n - uy(ARCHE.sommet), sole = uy(ARCHE.sole);
@@ -42,7 +42,7 @@
         const im = await MR.image('raccord/salon-atre.png'); S.masque = await MR.televerser(im, { brut: true });
         /* le moteur du module, sur le même contexte ; une braise d'abord, puis le feu prend sous les yeux */
         S.m = racine.FEU.creer(tete, {
-          scene: 'foyer', son, qualite: 'normale', auto: false, qualiteAuto: false, intensite: 0.66,
+          scene: 'foyer', son, qualite: 'normale', auto: false, qualiteAuto: false, intensite: 0.72,
           calque: { canvas: e.toile, W: Math.round((CADRE[2] - CADRE[0]) * Wm), H: Math.round((CADRE[3] - CADRE[1]) * Hm), U: 600, atre: ATRE, forme, echelle: { legere: 0.66, normale: 0.92, haute: 1.1 }, duree: 3, braises: 0.13, dureeSel: 75 },
         });
         for (const b of S.m.buches) { b.glow = 0.75; b.char = Math.max(b.char, 0.3); }
@@ -52,7 +52,7 @@
           p(o, A) { if (o.tf > 0.6 && o.tf < 6 && A.cadence(o, 'floc', 0.16)) A.debris({ img: 'flocon', x: o.x + rnd(-0.5, 0.5) * o.hw, y: o.y - rnd(0, 0.5) * o.hh, vx: rnd(-40, 40), vy: -rnd(110, 260), w: rnd(0.016, 0.03) * A.U(), braise: 0.6, noirci: 0.5, vie: rnd(0.9, 2), vole: 1 }); if (A.a(o, 0.2)) A.son('wouf', 0.4); },
         } } });
       },
-      reveiller: (dormi) => { if (dormi > 1) S.m.vieillir(dormi); S.du = 0.035; },
+      reveiller: (dormi) => { if (dormi > 1) S.m.vieillir(dormi); if (dormi > 60) S.tiroir.vider(); S.du = 0.035; },   // après une minute, les choses lancées ont fini de brûler
     });
 
     /* ---- chaque image de la pièce : faire avancer le feu s'il se voit, puis suivre sa lumière ---- */
@@ -118,8 +118,8 @@
     const auFeu = () => [ATRE.cx + rnd(-0.16, 0.16) * ATRE.ow, ATRE.floor - rnd(0.14, 0.24) * ATRE.oh];
     const lancer = (id) => { if (!pret()) return; const [x, y] = auFeu(); S.tiroir.lancerVers(id, x, y); };
     const saler = (sel) => { if (!pret()) return; const [x, y] = auFeu(); S.m.regler({ outil: 'sels', sel }); S.m.pointeur('bas', x, y); S.m.pointeur('haut', x, y); S.m.regler({ outil: 'souffle' }); };
-    const tiroirs = document.createElement('div'); tiroirs.className = 'rc-tiroir'; barre.append(tiroirs);
-    const rang = document.createElement('div'); rang.className = 'rc-rang'; barre.append(rang);
+    const rang = document.createElement('div'); rang.className = 'rc-rang';
+    const tiroirs = document.createElement('div'); tiroirs.className = 'rc-tiroir'; barre.append(rang, tiroirs);
     const vignette = (id) => {
       const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d');
       if (id === 'lettre') { g.drawImage(lettre(), 2, 12, 60, 40); return c; }
@@ -128,7 +128,9 @@
     for (const [id, nom] of [['lettre', 'Une lettre'], ['pommedepin', 'Une pomme de pin'], ['guimauve', 'Une guimauve'], ['mais', 'Un épi de maïs'], ['boisflotte', 'Du bois flotté'], ['sapin', 'Une branche de sapin']]) bouton(tiroirs, nom, vignette(id), () => lancer(id)).dataset.id = id;
     const sp = racine.FEU_SPECTRE;
     for (const k of sp.ORDRE) { const i = document.createElement('i'); i.style.background = sp.SELS[k].css; bouton(tiroirs, 'Sel de ' + sp.SELS[k].nom, i, () => saler(k), 'rc-sel').dataset.sel = k; }
-    const ouvrirTiroir = bouton(rang, 'Lancer quelque chose dans le feu', 'Lancer', () => { const o = barre.classList.toggle('ouvert'); ouvrirTiroir.setAttribute('aria-expanded', o); });
+    const ouvrirTiroir = bouton(rang, 'Lancer quelque chose dans le feu', 'Lancer', () => ouvrir(!barre.classList.contains('ouvert')));
+    const ouvrir = (o) => { barre.classList.toggle('ouvert', o); ouvrirTiroir.setAttribute('aria-expanded', o); ouvrirTiroir.textContent = o ? '✕' : 'Lancer'; };
+    S.fermerTiroir = () => ouvrir(false);
     bouton(rang, 'Ajouter une bûche', 'Une bûche', () => { if (pret()) S.m.ajouterBuche(); });
     let sonner = false, voulu = true;
     const bSon = bouton(rang, 'Son', 'Son', () => { voulu = !sonner; allumerSon(voulu); });
@@ -142,7 +144,7 @@
       if (voulu && x.isTrusted) allumerSon(true);
       if (!surToile(x) || pris !== null) return;
       const p = ou(x); if (!p || !S.large || !S.plan.dans(p.x, p.y, 0.008)) return;
-      barre.classList.remove('ouvert');
+      S.fermerTiroir();
       if (!(S.vue in PRES) || !pret()) { toque = { id: x.pointerId, x: x.clientX, y: x.clientY }; return; }
       x.stopPropagation(); x.preventDefault(); pris = x.pointerId;
       try { MANOIR.interne().toile.setPointerCapture(x.pointerId); } catch (err) { /* rien */ }

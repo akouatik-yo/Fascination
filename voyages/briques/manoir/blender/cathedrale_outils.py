@@ -464,7 +464,7 @@ def peupler(h):
     # ceux qui disent qui va venir
     p('fauteuil_girafe', (-3.7, -5.9, .01), 186, tordu=False); p('canape_elephant', (3.06, 1.25, .01), 174, grand=1.15, tordu=False); p('fauteuil_poisson', (-2.38, 5.5, .012), 184, grand=1.03, tordu=False); p('fauteuil_dormeur', (1.7, 5.5, .012), 176, grand=1.05, tordu=False); p('fauteuil_parapluie', (3.74, -6.8, .012), 172, grand=1.03, tordu=False)
     z = float(voute(-2.3, -3.2)); p('fauteuil_chauve_souris', (-2.3, -3.2, z - .10), 160, grand=1., tordu=False)
-    p('pantoufles', (.55, 7.55, .012), 28, grand=1.15, tordu=False); p('pantoufles', (-3.1, 24.78, 1.055), 4, graine=3, grand=1.35, tordu=False)
+    p('pantoufles', (.62, 9.30, .012), 205, grand=1.15, tordu=False); [p('applique', (d * 2.75, -13.86, 2.5), 180, branches=2) for d in (-1, 1)]; p('pantoufles', (-3.1, 24.78, 1.055), 4, graine=3, grand=1.35, tordu=False)
     m('escargot-metronome', (2.25, 15.2, 1.055), 215, 1.1); m('chat', (-1.15, 16.05, 1.06), 200, 1., pose=0.); p('gueridon', (-1.35, 17.6, 1.055), 20, rayon=.36, hauteur=.62); m('f-boite-musique-cygne', (-1.35, 17.6, 1.675), 190, 1.5); m('gramophone-petales', (-7.25, -2.6, 0), 300, 1.1); m('porte-manteau', (6.9, -12.2, 0), 250, 1.)
     p('echelle', (-6.9, -4.1, 0), 262, hauteur=3.4); p('chaise', (-3.9, 21.4, 1.06), 325, modele=5); p('chaise', (1.6, 19.3, 1.06), 200, modele=2); p('chaise', (-5.9, 18.4, 1.06), 290, modele=0); p('chaise', (4.3, 21.2, 1.06), 220, modele=7); p('malle', (-6.6, 23.0, 1.06), 320)
 

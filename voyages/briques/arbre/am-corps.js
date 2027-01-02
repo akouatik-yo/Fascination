@@ -13,13 +13,14 @@ vec3 appli(vec4 a, vec4 b, vec4 c, vec4 v){ return vec3(dot(a,v),dot(b,v),dot(c,
   const VS_POSE = VS_COMMUN + AM.GL_VOLUME + AM.GL_OMBRE + `
 uniform vec3 uOeilM; ` + AM.GL_LAMPE.replace('vPOINT', 'p') + `uniform int uPoilu;
 out vec3 oP, oN, oE, oLum, oL;
-void main(){ const float ECLAT = 1.38; vec4 a,b,c; os(a,b,c); vec3 p0 = mix(uLo,uHi,aPos.xyz), n0 = normalize(aNor.xyz); float lon = uLon*aPos.w;
+uniform float uEclat;
+void main(){ vec4 a,b,c; os(a,b,c); vec3 p0 = mix(uLo,uHi,aPos.xyz), n0 = normalize(aNor.xyz); float lon = uLon*aPos.w;
   vec3 p = appli(a,b,c,vec4(p0,1.)), n = normalize(appli(a,b,c,vec4(n0,0.))), pe = appli(a,b,c,vec4(aPei.xyz,0.));
   vec3 V = normalize(uOeilM-p), T = normalize(n*.55+pe+vec3(0.,0.,-.1)), A, B; volume(p + n*.02, normalize(n+V*(uPoilu==1?.12:0.)), A, B);
   float ao = aNor.w, om = ombre(p + n*(.006+lon*.35), .006), gr = pow(1.-clamp(dot(n,V),0.,1.),3.); vec3 L = normalize(uLampe-p);
   if (uPoilu==1) { vec3 H = normalize(L+V); float th = dot(T,H), sp = pow(max(0.,1.-th*th), 22.); oLum = (A*mix(.10,.80,ao)*(mix(uFeux.x,uFeux.y,.4)+.05) + B*om*(1.12+.8*sp)*mix(.45,1.,ao)*uFeux.x)*(1.+.22*gr); oLum = mix(oLum, dot(oLum,vec3(.30,.55,.15))*vec3(1.34,1.13,.93), .44); }
   else oLum = (A*mix(.2,1.,ao)*(mix(uFeux.x,uFeux.y,.4)+.05) + B*om*mix(.5,1.,ao)*uFeux.x)*(1.+.10*gr);
-  oLum *= ECLAT; oP = p; oN = n; oE = pe; oL = B*om*uFeux.x; gl_Position = vec4(0.); }`;
+  oLum *= uEclat; oP = p; oN = n; oE = pe; oL = B*om*uFeux.x; gl_Position = vec4(0.); }`;
   // 2. la peau, puis ses coquilles de poil : plus rien à calculer que l'écart
   const VS = `in vec4 aPos, aNor, aCol, aDiv; in vec3 iP, iN, iE, iLum, iL; uniform mat4 uVP; uniform vec3 uLo, uHi, uVent; uniform float uLon, uUv, uNb, uHaut; uniform int uBase;
 out vec3 vRepos, vNr, vN, vCol, vLum, vP, vL; out vec2 vUv; out float vH, vCourt;
@@ -101,7 +102,7 @@ void main(){ vec3 N = normalize(vN), V = normalize(uOeilM-vP), R = reflect(-V,N)
     const tfo = gl.createTransformFeedback(), geo = (P, p, vue) => { const u = P.u; if (u.uOs) gl.uniform4fv(u.uOs, c.u); gl.uniform3fv(u.uLo, p.lo); gl.uniform3fv(u.uHi, p.hi); gl.uniform1f(u.uLon, p.lon); if (u.uUv) gl.uniform1f(u.uUv, p.uv); gl.bindVertexArray(vue ? p.vue : p.vao); };
     c.ombrer = (m) => { const P = progs.ombre; gl.useProgram(P.p); gl.uniformMatrix4fv(P.u.uVP, false, m); for (const p of T.peaux) if (p.visible && p.nom !== 'moustaches') { geo(P, p); gl.drawElements(gl.TRIANGLES, p.t, p.ty, 0); } gl.bindVertexArray(null); };
     c.dessiner = (vue, q = 16) => {
-      { const P = progs.pose, u = P.u; gl.useProgram(P.p); vue.commun(u); gl.enable(gl.RASTERIZER_DISCARD); gl.bindTransformFeedback(gl.TRANSFORM_FEEDBACK, tfo); for (const p of T.peaux) { if (!p.visible) continue; geo(P, p); gl.uniform1i(u.uPoilu, p.sorte === 'poil' ? 1 : 0); gl.bindBufferBase(gl.TRANSFORM_FEEDBACK_BUFFER, 0, p.tf); gl.beginTransformFeedback(gl.POINTS); gl.drawArrays(gl.POINTS, 0, p.n); gl.endTransformFeedback(); } gl.bindBufferBase(gl.TRANSFORM_FEEDBACK_BUFFER, 0, null); gl.bindTransformFeedback(gl.TRANSFORM_FEEDBACK, null); gl.disable(gl.RASTERIZER_DISCARD); }
+      { const P = progs.pose, u = P.u; gl.useProgram(P.p); vue.commun(u); gl.uniform1f(u.uEclat, 1.38 * (c.eclat || 1)); gl.enable(gl.RASTERIZER_DISCARD); gl.bindTransformFeedback(gl.TRANSFORM_FEEDBACK, tfo); for (const p of T.peaux) { if (!p.visible) continue; geo(P, p); gl.uniform1i(u.uPoilu, p.sorte === 'poil' ? 1 : 0); gl.bindBufferBase(gl.TRANSFORM_FEEDBACK_BUFFER, 0, p.tf); gl.beginTransformFeedback(gl.POINTS); gl.drawArrays(gl.POINTS, 0, p.n); gl.endTransformFeedback(); } gl.bindBufferBase(gl.TRANSFORM_FEEDBACK_BUFFER, 0, null); gl.bindTransformFeedback(gl.TRANSFORM_FEEDBACK, null); gl.disable(gl.RASTERIZER_DISCARD); }
       for (const sorte of ['lisse', 'etoffe', 'poil']) {
         const P = progs[sorte], u = P.u; gl.useProgram(P.p); vue.commun(u); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, poilTex); gl.uniform1i(u.uPoil, 0); if (u.uVent) gl.uniform3fv(u.uVent, c.vent);
         for (const p of T.peaux) {

@@ -159,7 +159,7 @@ class Nef(Hall):
             for zz, r, e in ((.90, .62, .05), (3.05, .625, .055), (3.16, .60, .035), (7.22, .625, .05)): a = np.arange(36) * TAU_ / 36; f.tube('taille', np.c_[x + r * np.cos(a), y + r * np.sin(a), np.full(36, zz)], e, 8, ferme=True)
             f.tourne('taille', p, A((.52, 7.25), (.56, 7.4), (.66, 7.62), (.80, 7.82), (.84, 7.90), (.84, 8.02), (.60, 8.06)), 32)
             for rg, (z0, n, e) in enumerate(((7.30, 10, .42), (7.50, 10, .46))):       # deux rangs de feuilles qui se retournent
-                for j in range(n): a = (j + .5 * rg) * TAU_ / n; d = A(math.cos(a), math.sin(a), 0); q = np.linspace(0, 1, 7); P = p + d * (.56 + .05 * rg + .30 * q ** 2.2)[:, None] + UP * (z0 + e * np.sin(q * 2.05) * 1.02)[:, None]; f.balaye('taille', P, *rect(.20, .035, .012), haut=d, ch=0, ech=[.75, 1., 1.15, 1.1, .9, .65, .25]); f.boule('taille', P[-1], .045, 8)
+                for j in range(n): a = (j + .5 * rg) * TAU_ / n; d = A(math.cos(a), math.sin(a), 0); q = np.linspace(0, 1, 7); P = p + d * (.57 + .07 * rg + .10 * q + .40 * q ** 2.6)[:, None] + UP * (z0 - .06 + (e + .10) * np.sin(q * 2.0))[:, None]; f.balaye('taille', P, *rect(.30, .045, .016), haut=d, ch=0, ech=[.8, 1.05, 1.2, 1.15, .95, .65, .30]); f.balaye('taille', P + d * .030, *rect(.05, .03, .010), haut=d, ch=0, ech=[1., 1., 1., .9, .8, .6, .4]); f.boule('taille', P[-1], .060, 10)
             # la console d'un musicien de pierre, tournée vers la nef
             s.console(p + A(-np.sign(x) * .50, 0, 2.55), p + A(-np.sign(x) * 1.02, 0, 3.18), .30, .2, mat='taille'); f.dalle('taille', Repere(p + A(-np.sign(x) * .86, 0, 3.32), A(1, 0, 0), A(0, 1, 0), UP), np.c_[.34 * np.cos(o), .34 * np.sin(o)], 0, -.12, .02)
     def voutes(s):
@@ -189,7 +189,7 @@ class Nef(Hall):
         def rangee(x0, x1, y0, y1, l0, l1, dec):
             x = x0 - dec
             while x < x1 - .05:
-                l = rg.uniform(l0, l1); a, b = max(x, x0), min(x + l, x1); x += l
+                l = rg.uniform(l0, l1); a, b = max(x, x0), min(x + l, x1); b = x1 if x1 - b < .36 else b; x = b if b == x1 else x + l
                 if b - a < .12: continue
                 g = .008; j = lambda: rg.uniform(-.010, .010); p = A((a + g + j(), y0 + g + j()), (b - g + j(), y0 + g + j()), (b - g + j(), y1 - g + j()), (a + g + j(), y1 - g + j())); o = p.mean(0); n = unit(A(*rg.normal(0, .0035, 2), 1)); dz = .005 * math.sin(.9 * o[0] + .5 * o[1]) + rg.normal(0, .0014); f.dalle('dalle_sol', Repere(A(0, 0, dz - .003 + n[:2] @ o), A(1, 0, -n[0]), A(0, 1, -n[1]), n), p, 0., -.03, .010)
         for a, b, l0, l1 in ((-LX - .1, -1.28, .75, 1.35), (-1.22, 1.22, .70, 1.2), (1.28, LX + .1, .75, 1.35)):
@@ -319,6 +319,10 @@ def maquette():
     h = Nef(bool(os.environ.get('REVE')), 0); h.batir(True); return h
 
 # ==================================================================== scène Blender
+def tube_de_verre(nom, force):
+    """Verre soufflé où la lumière court le long des bords : clair au milieu, vif sur les flancs."""
+    import matieres as MA
+    n = MA.N(nom); w = n('LayerWeight', 1, Blend=.5); b = n.math('POWER', w, 1.6); e = n('Emission', Color=n.mele(b, (.45, .95, 1.), (.06, .50, .95)), Strength=n.math('MULTIPLY', n.math('ADD', .10, b), force)); t = n('BsdfTransparent', Color=(.72, .93, .98)); g = n('BsdfGlossy', Color=(1, 1, 1), Roughness=.05); n.t.links.new(n('AddShader', i0=n('MixShader', i0=n.math('ADD', .07, n.math('MULTIPLY', b, .5)), i1=t, i2=g), i1=e), n.sortie.inputs[0]); return n.m
 def matieres_nef(argile=False, reve=False):
     import matieres as MA, salon_outils as SO, bpy
     M = MA.toutes(); S_ = MA.simple; L_ = MA.laiton; B_ = MA.bois; MATD = CO.MAT
@@ -353,7 +357,7 @@ def matieres_nef(argile=False, reve=False):
              etain=etame('etain_n'), etain_sombre=L_('etain_s', (.50, .44, .36), (.14, .11, .09), rug=.30), bois_dore=dorure('bois_dore'), vernis=B_('vernis', (.085, .016, .005), (.30, .075, .018), (.56, .20, .050), .20, .9), vernis_clair=B_('vernis_clair', (.20, .060, .014), (.50, .21, .062), (.74, .40, .15), .20, .9),
              velours_loge=S_('velours_loge', (.14, .006, .012), .85, Sheen_Weight=.3, Sheen_Tint=(.9, .2, .2)), rideau=S_('rideau_n', (.30, .010, .016), .72, Sheen_Weight=.8, Sheen_Tint=(1., .30, .25)), velours_vert=S_('velours_vert', (.025, .085, .040), .8, Sheen_Weight=.3, Sheen_Tint=(.5, .9, .5)), tapis_souris=S_('tapis_souris', (.20, .014, .022), .95, Sheen_Weight=.4), voile=S_('voile_n', (.72, .62, .44), .85, Sheen_Weight=.2), drap=S_('drap_n', (.52, .47, .38), .92, Sheen_Weight=.25), papier=S_('papier_n', (.80, .72, .54), .9), papier_or=L_('papier_or', (.95, .62, .22), (.55, .28, .08), rug=.30),
              ivoire=S_('ivoire', (.78, .70, .54), .28, Coat_Weight=.4), noir=S_('noir_n', (.012, .010, .010), .35), peau=S_('peau', (.72, .58, .40), .6), chocolat=S_('chocolat', (.060, .020, .008), .32, Coat_Weight=.3), fromage=S_('fromage', (.85, .52, .10), .55), galet=calcaire('galet_n', (.10, .105, .11), (.36, .34, .31), .6, .55), corde_or=MA.lueur('corde_or', (1., .62, .20), .9), nacre=S_('nacre_n', (.80, .74, .76), .16, Coat_Weight=1., Coat_Roughness=.05, Thin_Film_Thickness=420.),
-             cristal=verre_teinte('cristal_n', (.93, .96, .97)), lentille=verre_teinte('lentille_n', (.80, .95, 1.), .05), prisme=verre_teinte('prisme_n', (.86, .96, 1.), .06), verre_l=verre_teinte('verre_l', (1., .78, .45), .10), verre_f=SO.m_vitre('verre_nef'), onde=verre_teinte('onde', (.30, .88, 1.), .34 if not reve else 2.), fil_or=MA.lueur('fil_or', (1., .56, .16), 1.7 if not reve else 4.), rosace=vitrail_('rosace_n', os.path.join(MATD, 'rosace.png'), 2.8, True), lancette=vitrail_('lancette_n', os.path.join(MATD, 'lancette.png'), .95, rep='REPEAT'), lancette_=S_('toile_n', (.10, .12, .16), .6))
+             cristal=verre_teinte('cristal_n', (.93, .96, .97)), lentille=verre_teinte('lentille_n', (.80, .95, 1.), .05), prisme=verre_teinte('prisme_n', (.86, .96, 1.), .06), verre_l=verre_teinte('verre_l', (1., .78, .45), .10), verre_f=SO.m_vitre('verre_nef'), onde=tube_de_verre('onde', .9 if not reve else 2.4), fil_or=MA.lueur('fil_or', (1., .56, .16), 1.7 if not reve else 4.), rosace=vitrail_('rosace_n', os.path.join(MATD, 'rosace.png'), 2.8, True), lancette=vitrail_('lancette_n', os.path.join(MATD, 'lancette.png'), .95, rep='REPEAT'), lancette_=S_('toile_n', (.10, .12, .16), .6))
     for i, c in enumerate(((.55, .85, 1.), (.75, .6, 1.), (.55, 1., .8))): M['eau%d' % i] = verre_teinte('eau%d' % i, c, .05)
     for i, c in enumerate(((1., .06, .04), (1., .45, .03), (1., .85, .10), (.08, .8, .2), (.05, .35, 1.), (.55, .08, .9))): M['gel%d' % i] = verre_teinte('gel%d' % i, c, .12)
     M['cire'] = MA.cire('cire', .5); M['miroir_r'] = S_('miroir_r', (.86, .88, .94), .012, Metallic=1.)
@@ -559,7 +563,10 @@ def principal():
             dit('triangles uniques', sum(tr.values()), sorted(tr.items(), key=lambda x: -x[1])[:14]); s['flammes'] = json.dumps([dict(p=[round(float(x), 4) for x in gauchir(f['p']) if True] if f['w'] is not None else [round(float(x), 4) for x in f['p']], t=round(f['t'], 4), g=f['g']) for f in h.flammes])
             if 'moules' in opt: moules(opt['moules'], racine)
             bpy.ops.wm.save_as_mainfile(filepath=b, compress=False); dit('enregistré')
-        else: bpy.ops.wm.open_mainfile(filepath=b); dit('rouvert')
+        else:
+            bpy.ops.wm.open_mainfile(filepath=b); dit('rouvert')
+            for o in bpy.context.scene.objects:
+                if o.get('mat') == 'onde' and o.data.materials[0].name == 'onde': o.data.materials[0] = tube_de_verre('onde_2', 2.4 if reve else .9)      # scène bâtie avant ce verre
         return bpy.context.scene
     def cycles(s, l, h, e, t=0, seuil=.04):
         s.render.engine = 'CYCLES'; c = s.cycles; c.device = 'CPU'; c.samples = e; c.time_limit = t; c.use_adaptive_sampling = bool(t); c.adaptive_threshold = seuil; c.use_denoising = False; c.max_bounces = 9 if reve else 6; c.diffuse_bounces = 3; c.glossy_bounces = 7 if reve else 3; c.transmission_bounces = 6; c.transparent_max_bounces = 32; c.caustics_reflective = c.caustics_refractive = False
@@ -641,7 +648,7 @@ def lieux(D, flammes):
     app = lambda p: [round(float(p[0]), 3), round(float(p[2]), 3), round(-float(p[1]), 3)]; T = lambda i, c, r, e, **q: dict(id=i, centre=app(c), rayon=r, etiquette=e, **q); P, N = CO.PROJ, CO.NAVIRE
     J = dict(origine=[-39.5, 0, 0], vues=[dict(id=i, nom=v['nom'], pos=app(v['pos']), az=v['az'], el=v['el'], champ=v['champ']) for i, v in VUES.items()], flammes=[dict(p=app(f['p']), t=round(f['t'], 3), g=f['g']) for f in flammes],
              experiences=[T('kaleidoscope', RC, 4.7, 'La rosace'), T('resonance', (4.5, 8.6, 2.55), 1.35, 'L’onde arrêtée'), T('lumiere', P, .6, 'Le projecteur et son prisme'), T('sillage', N, 1.8, 'Le vaisseau-violon'), T('lutherie', (-2.6, 20.6, 2.), 2.6, 'L’orchestre impossible')],
-             touches=[T('oiseau-lyre', (6.9, 16.7, 4.5), 1.3, 'Il a entendu une fausse note'), T('tuyau', (7.5, 19.6, 2.2), .75, 'Un tuyau… avec des livres dedans'), T('manivelle', (-4.3, 24.1, 5.9), .6, 'La manivelle de la rosace'), T('nacelle', (3.35, 24.35, 7.7), .9, 'Le laveur de vitraux est parti goûter'), T('souris', (-.1, 8.5, .1), .9, 'Premier rang, réservé'), T('girafe', (-3.7, -5.9, 2.5), .7, 'Réservé (ne pas s’asseoir devant)'), T('elephant', (3.06, 1.25, .6), 1.1, 'Réservé, et on voit par qui'), T('poisson', (-2.38, 5.5, .65), .4, 'Réservé, avec sa loge'), T('dormeur', (1.7, 5.5, .7), .45, 'Il vient pour dormir'), T('chauve-souris', (-2.3, -3.2, 15.2), .8, 'La meilleure place'), T('pantoufles', (.55, 7.55, .08), .3, 'Encore tièdes'), T('chocolats', (-7.2, 13.4, 4.45), .22, 'Il en manque six', de=['loge']), T('exposition', (-7.1, -8., 1.), 1.5, 'Ouverture prochaine'),
+             touches=[T('oiseau-lyre', (6.9, 16.7, 4.5), 1.3, 'Il a entendu une fausse note'), T('tuyau', (7.5, 19.6, 2.2), .75, 'Un tuyau… avec des livres dedans'), T('manivelle', (-4.3, 24.1, 5.9), .6, 'La manivelle de la rosace'), T('nacelle', (3.35, 24.35, 7.7), .9, 'Le laveur de vitraux est parti goûter'), T('souris', (-.1, 8.5, .1), .9, 'Premier rang, réservé'), T('girafe', (-3.7, -5.9, 2.5), .7, 'Réservé (ne pas s’asseoir devant)'), T('elephant', (3.06, 1.25, .6), 1.1, 'Réservé, et on voit par qui'), T('poisson', (-2.38, 5.5, .65), .4, 'Réservé, avec sa loge'), T('dormeur', (1.7, 5.5, .7), .45, 'Il vient pour dormir'), T('chauve-souris', (-2.3, -3.2, 15.2), .8, 'La meilleure place'), T('pantoufles', (.62, 9.3, .08), .3, 'Encore tièdes'), T('chocolats', (-7.2, 13.4, 4.45), .22, 'Il en manque six', de=['loge']), T('exposition', (-7.1, -8., 1.), 1.5, 'Ouverture prochaine'),
                       T('porte-salon', (LX, 2.9, 1.6), 1.2, 'Le salon du feu'), T('porte-tour', (-LX, -12.7, 1.3), 1., 'L’escalier de la tour'), T('grande-porte', (0, YS, 2.4), 2., 'Le public attend dehors')], cercles=cercles(app))
     json.dump(J, open(f'{D}/lieux.json', 'w'), ensure_ascii=False, separators=(',', ':')); return J
 def geometrie(D, total, dit, reve=False):

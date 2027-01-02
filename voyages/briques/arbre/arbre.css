@@ -6,6 +6,9 @@
 #arbre .aide { position: absolute; left: 50%; bottom: max(22px, env(safe-area-inset-bottom)); transform: translateX(-50%); padding: 9px 18px; border-radius: 20px; background: rgba(10, 8, 12, .62); text-align: center; white-space: nowrap; transition: opacity .9s; pointer-events: none; }
 #arbre .coins { position: absolute; top: max(14px, env(safe-area-inset-top)); right: max(14px, env(safe-area-inset-right)); display: flex; gap: 10px; }
 #arbre .coins button { width: 46px; height: 46px; border-radius: 50%; border: 1px solid rgba(243, 226, 192, .28); background: rgba(14, 10, 14, .55); padding: 10px; color: inherit; opacity: .72; }
+#arbre .coins button { transition: opacity .6s; }
+#arbre .coins button.cache { opacity: 0; pointer-events: none; }
+#arbre .oeil { transition: opacity 1s; }
 #arbre .coins button:active { opacity: 1; transform: scale(.94); }
 #arbre .coins svg { width: 100%; height: 100%; display: block; }
 #arbre .bord { position: absolute; top: 18%; bottom: 18%; width: 54px; opacity: 0; pointer-events: none; transition: opacity 2s; animation: bord 5s ease-in-out infinite; }

@@ -1,0 +1,9 @@
+Lucarnes
+
+Système, dessins, cartes, sons, règles du solitaire, de la dame de pique et du démineur, adversaires : écrits pour cette
+brique. Aucune bibliothèque tierce. Les règles de ces jeux de cartes et de réflexion sont du domaine commun.
+Aucun nom, logo, icône ni son d'un système existant.
+
+Empruntés aux briques voisines (voir leurs propres LICENCES.txt) :
+- ../lois : lo-noyau.js, lo-automate.js, lo-rle.js, lo-motifs.js (moteur de référence et figures du jeu de la vie) ;
+- ../fracas : fc-munitions.js (les noms de nos boules, devenues les mines du démineur).

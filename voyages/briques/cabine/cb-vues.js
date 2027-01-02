@@ -132,10 +132,11 @@
         if (ajouter('fenetre' + n, 'À la fenêtre', choisir(L, 52), 52) && ++n === 2) break;
       }
     }
-    /* 8. dans l'herbe, le nez en l'air */
+    /* 8. dans l'herbe : un coin dégagé (la jungle et ses bêtes y pousseront), le village au loin par-dessus les brins */
     {
-      const o = hauts.find((q) => !gares.includes(q)) || gare || maisons[0];
-      if (o) { const c = centre(o), L = autour(c, [9, 13, 17], 1.4, (p) => ({ oeil: p, regard: [c[0], o.boite.min[1] + (o.boite.max[1] - o.boite.min[1]) * .45, c[2]], sujet: [[c[0], o.boite.max[1] - 1, c[2]], c], cible: o, sansVoie: true, pres: 4, champ: 58 }), 2.4); ajouter('herbe', 'Dans l’herbe', choisir(L, 58), 58); }
+      const L = [], degage = (p) => !solides.some((q) => Math.hypot(Math.max(q.boite.min[0] - p[0], 0, p[0] - q.boite.max[0]), Math.max(q.boite.min[2] - p[2], 0, p[2] - q.boite.max[2])) < 10);
+      for (const r of [34, 44, 26, 54, 66]) L.push(...autour(village, [r], 1.7, (p) => ({ oeil: p, regard: [village[0], p[1] + r * .2, village[2]], pres: 13, sansVoie: true, champ: 56, plus: degage(p) ? 1 : 0 }), .9));
+      ajouter('herbe', 'Dans l’herbe', choisir(L, 56), 56);
     }
     /* 9. au passage à niveau : la voie au ras du sol, le train passe énorme */
     {
@@ -149,7 +150,7 @@
     /* 10. entre les rails, la voie file devant (et le train arrive) */
     {
       const L = []; const pas = Math.max(1, voie.length / 50 | 0);
-      for (let i = 0; i < voie.length; i += pas) { const q = voie[i], a = voie[i + 8]; if (!a || Math.abs(q.t[1]) > .15 || long(sub(a.p, q.p)) > 40) continue; L.push({ oeil: add(q.p, [0, 2.2, 0]), regard: add(a.p, [0, 2, 0]), sujet: [add(a.p, [0, 1.6, 0]), add(voie[i + 4].p, [0, 1.4, 0])], pres: 4, champ: 60 }); }
+      for (let i = 0; i < voie.length; i += pas) { const q = voie[i], a = voie[i + 8]; if (!a || Math.abs(q.t[1]) > .15 || long(sub(a.p, q.p)) > 40) continue; L.push({ oeil: add(q.p, [0, 1.5, 0]), voie: q.p, regard: add(a.p, [0, 2, 0]), sujet: [add(a.p, [0, 1.6, 0]), add(voie[i + 4].p, [0, 1.4, 0])], pres: 4, champ: 60 }); }
       ajouter('rails', 'Entre les rails', choisir(L, 60), 60);
     }
     /* 11. le plus haut sommet du relief */
@@ -160,13 +161,14 @@
     /* 12. la place, au milieu des maisons */
     ajouter('place', 'Sur la place', choisir(autour(village, [10, 15, 21, 28, 36], H, (p, a) => ({ oeil: p, regard: [village[0], p[1] + 2, village[2]], sujet: bati.length ? bati.slice(0, 4).map((o) => [(o.boite.min[0] + o.boite.max[0]) / 2, o.boite.max[1] + 1, (o.boite.min[2] + o.boite.max[2]) / 2]) : null }), .2)));
     /* 13. la petite porte : le bas de la cabine */
-    if (S.porte) { const P = S.porte, L = []; for (const d of [17, 21, 13, 26]) for (const dz of [0, 5, -5, 10, -10]) L.push({ oeil: auSol(P.x - d, P.z + dz, H), regard: [P.x, P.y + 4.5, P.z], sujet: [[P.x - 1, P.y + 4, P.z]], champ: 56 }); const c = choisir(L, 56) || { oeil: [P.x - 14, P.y + 9, P.z], regard: [P.x, P.y + 4, P.z], champ: 56 }; ajouter('porte', 'La petite porte', c, 56) || sortie.push({ id: 'porte', nom: 'La petite porte', oeil: c.oeil, regard: c.regard, champ: 56, pied: auSol(c.oeil[0], c.oeil[2], 0) }); }
+    if (S.porte) { const P = S.porte, L = []; for (const d of [20, 24, 17, 28]) for (const dz of [4, -4, 8, -8, 0]) L.push({ oeil: auSol(P.x - d, P.z + dz, H), regard: [P.x, P.y + 7.5, P.z], sujet: [[P.x - 1, P.y + 4, P.z]], champ: 56 }); const c = choisir(L, 56) || { oeil: [P.x - 14, P.y + 9, P.z], regard: [P.x, P.y + 4, P.z], champ: 56 }; ajouter('porte', 'La petite porte', c, 56) || sortie.push({ id: 'porte', nom: 'La petite porte', oeil: c.oeil, regard: c.regard, champ: 56, pied: auSol(c.oeil[0], c.oeil[2], 0) }); }
     /* 14. le tunnel par où le train quittera la table */
-    if (S.tunnel) { const P = S.tunnel, L = []; for (const d of [16, 22, 28]) for (const dz of [0, 7, -7, 13, -13]) L.push({ oeil: auSol(P.x + d, P.z + dz, H), regard: [P.x, P.y + 4, P.z], sujet: [[P.x + 2, P.y + 4, P.z]] }); ajouter('tunnel', 'Devant le grand tunnel', choisir(L)); }
+    if (S.tunnel) { const P = S.tunnel, L = []; for (const d of [16, 22, 28]) for (const dz of [0, 7, -7, 13, -13]) L.push({ oeil: auSol(P.x + d, P.z + dz, H), regard: [P.x + 5, P.y + 3, P.z], sujet: [[P.x + 2, P.y + 4, P.z], [P.x + 9, P.y + 1.2, P.z]] }); ajouter('tunnel', 'Devant le grand tunnel', choisir(L)); }
     /* 15 et suivants : le bord du monde, face au vide ; les coins ; et, si la table est nue, la plaine */
     {
       const bord = (x, z, dx, dz) => { const L = []; for (const g of [0, 8, -8, 16, -16, 26]) for (const r of [2.2, 5]) { const p = auSol(x - dx * r + dz * g, z - dz * r + dx * g, H), s = (village[0] - p[0]) * dz - (village[2] - p[2]) * dx >= 0 ? 1 : -1; L.push({ oeil: p, regard: [p[0] + dx * 10 + dz * s * 30, p[1] - 7, p[2] + dz * 10 - dx * s * 30], champ: 58 }); } return choisir(L, 58); };
-      ajouter('vide', 'Au bord de la table', bord(0, T.z1, 0, 1), 58);
+      /* le vertige : les orteils au bord, la pièce immense en dessous */
+      { const s = village[0] > 20 ? -1 : 1, L = []; for (const x of [0, -30, 30, -55, 55, -80, 80]) for (const r of [3, 5.5]) { const p = auSol(x, T.z1 - r, 7.5); L.push({ oeil: p, regard: [p[0] + s * 17, p[1] - 17, p[2] + 24], champ: 66 }); } ajouter('vide', 'Au bord de la table', choisir(L, 66) || L[0], 66); }
       const retour = (x, z) => { const L = []; for (const k of [1, .93, .86, .78]) for (const j of [1, .85, .7]) { const p = auSol(x * k, z * j, H + 1.5); L.push({ oeil: p, regard: [village[0], Y + 4, village[2]] }); } return choisir(L); };
       const reste = [['coin0', 'Le coin du devant', () => retour(T.x0 + 5, T.z1 - 5)], ['coin1', 'L’autre coin', () => retour(T.x1 - 5, T.z1 - 5)], ['fond', 'Le bord du fond', () => bord(0, T.z0, 0, -1)], ['coin2', 'Le coin du fond', () => retour(T.x0 + 5, T.z0 + 5)], ['coin3', 'Le dernier coin', () => retour(T.x1 - 5, T.z0 + 5)], ['cote', 'Le côté', () => bord(T.x0, 12, -1, 0)],
         ['plaine', 'Dans la plaine', () => choisir(autour([0, Y, 0], [6, 20, 34], H, (p, a) => ({ oeil: p, regard: [p[0] - Math.sin(a) * 30, p[1] + 1, p[2] - Math.cos(a) * 30] })))],

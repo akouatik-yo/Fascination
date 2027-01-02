@@ -11,6 +11,7 @@
     train: '<path d="M9 36V14h14v8h12c4 2 5 6 5 14z" fill="#a3213f"/><path d="M12 18h8v8h-8z" fill="#ffe3a8"/><path d="M30 22v-8h6v8" fill="#233a63"/><circle cx="15" cy="38" r="5" fill="#d9a94a"/><circle cx="33" cy="38" r="5" fill="#d9a94a"/><path d="M33 8c0-3 5-3 5 0 4 0 4 5 0 5"/>',
     sifflet: '<path d="M6 24h22v-8h14v10a12 12 0 0 1-23 5H6z" fill="#d9a94a"/><path d="M28 10V4M36 11l4-6M20 11l-4-6"/>',
     fenetre: '<path d="M10 42V18c0-16 28-16 28 0v24z" fill="#8fb6e6"/><path d="M24 7v35M10 26h28"/><path d="M7 43h34"/>',
+    arche: '<path d="M6 42V24c0-24 36-24 36 0v18h-9V25c0-12-18-12-18 0v17z" fill="#c2b8ac"/><path d="M19 42l3-14M29 42l-3-14M19 38h10M21 32h6"/><circle cx="24" cy="6" r="2.5" fill="#ffd27a"/>',
     descendre: '<path d="M8 40h10v-8h10v-8h12" /><path d="M34 8v12M29 15l5 6 5-6"/><circle cx="16" cy="12" r="4" fill="#f6e3b4"/><path d="M16 16v10l-5 6M16 26l5 5"/>',
     suite: '<ellipse cx="14" cy="34" rx="5" ry="8" fill="#f6e3b4" transform="rotate(18 14 34)"/><ellipse cx="30" cy="16" rx="5" ry="8" fill="#f6e3b4" transform="rotate(30 30 16)"/><path d="M34 34h9M39 29l5 5-5 5"/>'
   };
@@ -29,10 +30,18 @@
 #cb-doigt{position:fixed;inset:0;z-index:10;display:none;touch-action:none}
 #cb-doigt svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
 #cb-noir{position:fixed;inset:0;z-index:11;pointer-events:none;background:#180d1c;opacity:0;transition:opacity .22s}
-.cb-flou{position:fixed;left:0;right:0;z-index:3;pointer-events:none;-webkit-backdrop-filter:blur(3px);backdrop-filter:blur(3px);display:none}
-.cb-flou.h{top:0;height:22%;-webkit-mask-image:linear-gradient(#000 30%,#0000);mask-image:linear-gradient(#000 30%,#0000)}
-.cb-flou.b{bottom:0;height:16%;-webkit-mask-image:linear-gradient(#0000,#000 75%);mask-image:linear-gradient(#0000,#000 75%)}
-body.cb-maquette .cb-flou{display:block}body.cb-maquette.gr-outils .cb-flou{display:none}
+.cb-flou{position:fixed;left:0;right:0;z-index:3;pointer-events:none;-webkit-backdrop-filter:blur(1.5px);backdrop-filter:blur(1.5px);display:none}
+.cb-flou.h{top:0;height:14%;-webkit-mask-image:linear-gradient(#000 30%,#0000);mask-image:linear-gradient(#000 30%,#0000)}
+.cb-flou.b{bottom:0;height:10%;-webkit-mask-image:linear-gradient(#0000,#000 75%);mask-image:linear-gradient(#0000,#000 75%)}
+body.cb-maquette .cb-flou{display:block}
+#cb-sombre{position:fixed;inset:0;z-index:9;pointer-events:none;background:#0a0610;opacity:0;transition:opacity .5s;overflow:hidden}\n#cb-sombre::before{content:"";position:absolute;inset:-20%;background-image:radial-gradient(#ffd27a88 1px,#0000 2px),radial-gradient(#8fb6e655 1px,#0000 2px),radial-gradient(ellipse at 50% 50%,#3a2230 0,#0000 55%);background-size:97px 71px,53px 89px,100% 100%;animation:cbvite .9s linear infinite}\n@keyframes cbvite{to{transform:scale(1.18)}}
+#cb-sombre i{position:absolute;top:18%;width:22vh;height:22vh;margin:-11vh;border-radius:50%;background:radial-gradient(circle,#fff0c0,#ffb050 22%,#ff8a3000 68%);animation:cblampe 1.5s linear infinite}
+#cb-sombre i+i{animation-delay:-.75s;top:26%}
+@keyframes cblampe{0%{left:50%;transform:scale(.15);opacity:0}25%{opacity:1}100%{left:118%;transform:scale(2.6);opacity:.2}}
+#cb-sombre i:nth-child(n+3){animation-name:cblampg}
+#cb-sombre i:nth-child(4){animation-delay:-.75s;top:26%}
+@keyframes cblampg{0%{left:50%;transform:scale(.15);opacity:0}25%{opacity:1}100%{left:-18%;transform:scale(2.6);opacity:.2}}
+#cb-arche{right:max(14px,env(safe-area-inset-right));bottom:180px}body.cb-maquette.gr-outils .cb-flou{display:none}
 body.cb-immersion .mn,body.cb-immersion #brosses,body.cb-immersion #caisse,body.cb-immersion #selection,body.cb-immersion #conduite,body.cb-immersion #toast,body.cb-immersion #bulle,body.cb-immersion #onos,body.cb-immersion #visee,body.cb-immersion #cadre{display:none!important}
 .cb-passage{position:fixed;inset:0;z-index:30;background:#120a14;transition:opacity .85s;touch-action:none}
 .cb-passage canvas{width:100%;height:100%;display:block;touch-action:none}
@@ -52,16 +61,15 @@ body.cb-immersion .mn,body.cb-immersion #brosses,body.cb-immersion #caisse,body.
   function bouton(id, dessin, nom, fn, clair) { const b = d.createElement('button'); b.id = id; b.className = 'cb-b' + (clair ? ' clair' : ''); b.setAttribute('aria-label', nom); b.innerHTML = '<svg viewBox="0 0 48 48" aria-hidden="true">' + DESSINS[dessin] + '</svg>'; b.addEventListener('click', () => { S().eveiller(); fn(); }); d.body.appendChild(b); return b; }
   const montrer = (id, oui) => $(id).classList.toggle('vu', !!oui);
   function boutons() {
-    $('cb-fenetre-cadre').style.display = mode === 'petit' && ici && ici.id.startsWith('fenetre') ? 'block' : 'none';
     const trains = Rm && Object.keys(Rm.trains).length;
     montrer('cb-cabine', mode === 'maquette'); montrer('cb-retour', mode === 'petit'); montrer('cb-suite', mode === 'petit'); montrer('cb-train', mode === 'petit' && trains);
-    for (const id of ['cb-sifflet', 'cb-fenetre', 'cb-descendre']) montrer(id, mode === 'train');
+    for (const id of ['cb-sifflet', 'cb-fenetre', 'cb-descendre', 'cb-arche']) montrer(id, mode === 'train');
     $('cb-doigt').style.display = mode === 'petit' || mode === 'train' ? 'block' : 'none';
     if (mode !== 'petit') $('cb-ronds').innerHTML = '';
   }
 
   /* ── la table vue de la salle ── */
-  const MAQUETTE = { x: 32, y: 101, z: 2, dist: 322, az: .2, el: .4, champ: 40 };
+  const MAQUETTE = { x: 36, y: 104, z: 0, dist: 286, az: .15, el: .31, champ: 40 };
   CB.maquette = MAQUETTE;
   /* vue du manoir { pos, az, el, champ } + pose de la table { pos (centre du plateau), cap } (mètres) → caméra du grenier, pour poser la table vivante sur l'image de la pièce */
   CB.vueManoir = (vue, pose, largeur = innerWidth, hauteur = innerHeight) => {
@@ -75,7 +83,8 @@ body.cb-immersion .mn,body.cb-immersion #brosses,body.cb-immersion #caisse,body.
   CB.surImage = (vue, pose) => { fixePiece = vue ? CB.vueManoir(vue, pose) : null; if (V && mode === 'maquette') V.camera.fixe = fixePiece; };
   function versMaquette() {
     mode = 'maquette'; ici = null; rail = null; CB.monde.petit = 0;
-    V.camera.fixe = fixePiece; V.camera.suivi = null; V.camera.viser(MAQUETTE, 0); CB.monde.saluer(V, null, 0); sale = true; dire();
+    V.camera.fixe = fixePiece; V.camera.suivi = null; V.camera.viser(MAQUETTE, 0); CB.monde.saluer(V, null, 0);
+    CB.convoi.arreter(Rm); sombre(false); CB.main.courante = null; CB.main.poupees(V, CB.monde.voisins, false); for (const k of ['a', 'b', 'c', 'd']) V.lot('cb:main' + k).oter('s'); CB.monde.eclairer(); sale = true; dire();
   }
   function replacer() { if (!sale) return; sale = false; CB.monde.placer(V, CB.monde.donnees(M, V)); }
 
@@ -83,7 +92,7 @@ body.cb-immersion .mn,body.cb-immersion #brosses,body.cb-immersion #caisse,body.
   function ouvrirPassage(sens, preparer, fini) {
     if (passage) return;
     for (let i = 0; i < 5 && GR.atelier; i++) if (!GR.atelier.retour()) break;
-    const env = new Image(); env.src = CB.ENV || '../manoir/scenes/salon/env.webp';
+    const env = new Image(); env.src = CB.ENV || 'ciel-salle.webp';
     const go = () => {
       passage = CB.passage(d.body, { sens, env: env.naturalWidth ? env : null,
         preparer: () => { V.vide = false; try { preparer(); } catch (e) { console.error(e); } setTimeout(() => { if (passage) V.vide = true; }, 250); },
@@ -102,18 +111,58 @@ body.cb-immersion .mn,body.cb-immersion #brosses,body.cb-immersion #caisse,body.
   function preparerPetit() {
     mode = 'petit'; CB.monde.petit = 1; sale = true; replacer();
     const D = CB.monde.donnees(M, V); D.porte = CB.monde.porte; D.tunnel = CB.monde.tunnel;
-    vues = CB.vues(D); CB.D = D; CB.liste = vues; CB.monde.herbes(V, D, vues); dire(); aller(vues[0], true);
+    vues = CB.vues(D); CB.D = D; CB.liste = vues;
+    CB.main.semer(V, D, vues, CB.monde.libre);
+    for (const v of vues) if (v.id.startsWith('fenetre')) CB.main.fenetre(V, v, innerWidth / innerHeight);
+    CB.main.poupees(V, CB.monde.voisins, true); CB.monde.eclairer(); dire(); aller(vues[0], true);
   }
   const direction = (v) => { const dx = v.regard[0] - v.oeil[0], dy = v.regard[1] - v.oeil[1], dz = v.regard[2] - v.oeil[2]; return { a: Math.atan2(dx, dz), e: Math.atan2(dy, Math.hypot(dx, dz)) }; };
   function poserOeil() {
     const b = direction(ici), a = b.a + regardA.lacet, e = borne(b.e + regardA.tangage, -.6, .95), o = ici.oeil;
-    V.camera.fixe = { o, r: [o[0] + Math.sin(a) * Math.cos(e) * 30, o[1] + Math.sin(e) * 30, o[2] + Math.cos(a) * Math.cos(e) * 30], champ: ici.champ, near: .25 };
+    V.camera.fixe = { o, r: [o[0] + Math.sin(a) * Math.cos(e) * 30, o[1] + Math.sin(e) * 30, o[2] + Math.cos(a) * Math.cos(e) * 30], champ: ici.champ, near: ici.id === 'rails' ? .12 : .25 };
   }
   function aller(v, tout) {
     if (!v) return;
-    const faire = () => { ici = v; regardA = { lacet: 0, tangage: 0 }; poserOeil(); caches = occlusions(); $('cb-noir').style.opacity = '0'; dire(); };
+    const faire = () => { CB.convoi.arreter(Rm); ici = v; CB.main.courante = v.id; regardA = { lacet: 0, tangage: 0 }; poserOeil(); V.perdreTout(); scene(v); caches = occlusions(); $('cb-noir').style.opacity = '0'; dire(); };
     if (tout) faire(); else { $('cb-noir').style.opacity = '.85'; S().bruit({ f: 900, f2: 2400, q: 1, d: .3, v: .05 }); setTimeout(faire, 230); }
   }
+  /* ce que le train fait pour certaines vues */
+  const premier = () => Object.keys(Rm.trains).find((k) => Rm.trains[k].vehicules.length && !Rm.trains[k].pleine);
+  function scene(v) {
+    const id = premier(); if (!id) return;
+    const n = Rm.trains[id].vehicules.length;
+    if (v.id === 'rails') {
+      /* le train arrive, passe au-dessus de nous, repart */
+      let m = null, dm = 1e9; for (const q of CB.D.voies) q.pts.forEach((p, i) => { const d = Math.hypot(p[0] - v.oeil[0], p[2] - v.oeil[2]); if (d < dm) { dm = d; m = { q, i }; } });
+      if (!m || dm > 3) return;
+      const p = m.q.pts, dx = v.regard[0] - v.oeil[0], dz = v.regard[2] - v.oeil[2], s = (p[Math.min(p.length - 1, m.i + 1)][0] - p[Math.max(0, m.i - 1)][0]) * dx + (p[Math.min(p.length - 1, m.i + 1)][2] - p[Math.max(0, m.i - 1)][2]) * dz > 0 ? -1 : 1;
+      const prendre = (sens) => { const L = []; let l = 0, i = m.i; while (l < 110 && i + sens >= 0 && i + sens < p.length) { const a = p[i], b = p[i += sens]; l += Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]); L.push(b); } return L; };
+      const avant = prendre(-s).reverse(), ch = CB.convoi.chemin([...avant, p[m.i], ...prendre(s)]), ici_ = CB.convoi.chemin([...avant, p[m.i]]).L;
+      CB.convoi.lancer(Rm, { id, chemin: ch, ech: 15.5, boucle: true, phases: [{ de: Math.max(4, ici_ - 48), a: ici_ + n * 15.5 + 30, v: 21 }, { attendre: 1.5 }], cache: (u) => u < -2 || u > ch.L });
+    } else if (v.id === 'tunnel') {
+      /* il sort de la malle, siffle, et rentre */
+      const b = CB.convoi.bretelle, ch = CB.convoi.chemin(b.chemin.pts.slice().reverse()), bouche = ch.L - b.bouche, x = CB.monde.tunnel.x - 3;
+      CB.convoi.lancer(Rm, { id, chemin: ch, ech: 15.5, boucle: true, cache: (u, p) => p[0] < x, phases: [{ de: bouche - 6, a: bouche + 58, v: 15, apres: () => echo() }, { attendre: 3 }, { de: bouche + 58, a: bouche - 6, v: 12 }, { attendre: 3.5 }] });
+    }
+  }
+  const echo = () => { for (const [r, v] of [[0, .06], [.55, .03], [1.05, .015]]) for (const f of [622, 784]) S().note({ f, f2: f * .98, d: .6, v, retard: r, forme: 'triangle', attaque: .05 }); };
+  const sombre = (oui) => { $('cb-sombre').style.opacity = oui ? '1' : '0'; };
+  /* monté à bord : la malle. On y entre pour de vrai, des lanternes défilent dans le noir, et l'on ressort à reculons. */
+  function arche() {
+    if (!rail || CB.convoi.actif) return;
+    const b = CB.convoi.bretelle, t = Rm.trains[rail.id], rang = Math.min(1, t.vehicules.length - 1), place = rail.mode;
+    const entree = b.bouche + rang * 15.5 - 3, depart = Math.max(rang * 15.5 + 2, b.jonction - 22);
+    $('cb-noir').style.opacity = '.9';
+    setTimeout(() => {
+      if (!rail) return;
+      if (place !== 'voiture') voir('voiture');
+      CB.convoi.lancer(Rm, { id: rail.id, chemin: b.chemin, ech: 15.5, cache: (u, p) => p[0] < CB.monde.tunnel.x - 3, fini: () => sombre(false), phases: [
+        { de: depart, a: entree, v: 20, apres: () => { sombre(true); echo(); for (let i = 0; i < 18; i++) S().bruit({ f: 380, f2: 200, q: 1.5, d: .14, v: .07, retard: i * .27 }); } },
+        { attendre: 4.6, apres: () => sombre(false) }, { de: entree, a: depart, v: 20 }] });
+      image.oeil = null; $('cb-noir').style.opacity = '0';
+    }, 230);
+  }
+  CB.arche = arche;
   CB.aller = (id) => aller(vues.find((v) => v.id === id), true);
   /* quels ronds sont cachés derrière une colline ou une maison */
   let caches = new Set();
@@ -142,6 +191,7 @@ body.cb-immersion .mn,body.cb-immersion #brosses,body.cb-immersion #caisse,body.
     if (mode === 'train') { siffler(); return; }
     const dans = (b, m) => b && x > b.x0 - m && x < b.x1 + m && y > b.y0 - m && y < b.y1 + m, pr = (p) => Math.hypot(p.x - ici.oeil[0], p.z - ici.oeil[2]);
     if (CB.monde.porte && pr(CB.monde.porte) < 45 && dans(porteEcran(), 24)) return CB.sortir();
+    const tu = CB.monde.tunnel; if (tu && ici.id !== 'tunnel' && pr(tu) < 60 && dans(boiteEcran([[tu.x, tu.y, tu.z - 9], [tu.x, tu.y, tu.z + 9], [tu.x, tu.y + 15, tu.z]]), 12)) return aller(vues.find((v) => v.id === 'tunnel'));
     /* un train sous le doigt : on monte */
     for (const id in Rm.trains) for (const v of Rm.trains[id].vehicules) { const q = V.projeter(v.x, v.y + 3, v.z); if (q && Math.hypot(q.x - x, q.y - y) < borne(700 / (Math.hypot(v.x - ici.oeil[0], v.z - ici.oeil[2]) + 4), 30, 130)) return monter(id); }
     let m = null, dm = 1e9; for (const c of ronds) { const k = Math.hypot(c.x - x, (c.y - y) * 1.5); if (k < c.r + 22 && k < dm) { dm = k; m = c; } }
@@ -156,7 +206,7 @@ body.cb-immersion .mn,body.cb-immersion #brosses,body.cb-immersion #caisse,body.
     if (!id) { let dm = 1e9; for (const k in Rm.trains) { const v = Rm.trains[k].vehicules[0]; const q = Math.hypot(v.x - ici.oeil[0], v.z - ici.oeil[2]) + (Rm.trains[k].pleine ? 1e4 : 0); if (q < dm) { dm = q; id = k; } } }
     if (!id) return;
     $('cb-noir').style.opacity = '.85';
-    setTimeout(() => { rail = { id, mode: 'voiture', revenir: ici }; mode = 'train'; regardA = { lacet: 0, tangage: 0 }; voir('voiture'); $('cb-noir').style.opacity = '0'; dire(); siffler(); }, 230);
+    setTimeout(() => { CB.convoi.arreter(Rm); CB.main.courante = null; rail = { id, mode: 'voiture', revenir: ici }; mode = 'train'; regardA = { lacet: 0, tangage: 0 }; voir('voiture'); $('cb-noir').style.opacity = '0'; dire(); siffler(); }, 230);
   }
   CB.monter = monter;
   /* trois places : sur le toit de la première voiture (la nôtre), à la fenêtre, auprès du mécanicien */
@@ -167,10 +217,11 @@ body.cb-immersion .mn,body.cb-immersion #brosses,body.cb-immersion #caisse,body.
     vq.set(q[0], q[1], q[2], q[3]); va.set(s, 0, 0).applyQuaternion(vq); vu.set(0, 1, 0).applyQuaternion(vq);
     vc.set(w.x, w.y, w.z).addScaledVector(vu, 11.5).addScaledVector(va, -5);
     const k = image.oeil ? 1 - Math.exp(-dt / .07) : 1; image.oeil = image.oeil || vc.clone(); image.oeil.lerp(vc, k);
+    if (CB.D) { const t_ = CB.D.table, o_ = image.oeil; if (o_.x > t_.x0 && o_.x < t_.x1 && o_.z > t_.z0 && o_.z < t_.z1) o_.y = Math.max(o_.y, CB.D.sol(o_.x, o_.z) + 3); }
     const a = Math.atan2(va.x, va.z) + regardA.lacet, e = borne(Math.asin(borne(va.y, -1, 1)) - .17 + regardA.tangage, -.8, .7), o = image.oeil.toArray();
     V.camera.fixe = { o, r: [o[0] + Math.sin(a) * Math.cos(e) * 40, o[1] + Math.sin(e) * 40, o[2] + Math.cos(a) * Math.cos(e) * 40], champ: 58, near: .25 };
   }
-  function descendre() { $('cb-noir').style.opacity = '.85'; setTimeout(() => { const v = rail && rail.revenir; rail = null; mode = 'petit'; V.camera.suivi = null; CB.monde.saluer(V, null, 0); aller(v || vues[0], true); }, 230); }
+  function descendre() { CB.convoi.arreter(Rm); sombre(false); $('cb-noir').style.opacity = '.85'; setTimeout(() => { const v = rail && rail.revenir; rail = null; mode = 'petit'; V.camera.suivi = null; CB.monde.saluer(V, null, 0); aller(v || vues[0], true); }, 230); }
   function siffler() {
     if (!rail || sifflet > 0) return; sifflet = 2.6; Rm.conduire(rail.id, { sifflet: true }); setTimeout(() => Rm.conduire(rail.id, { sifflet: false }), 900);
     for (const [f, r, du] of [[622, 0, .3], [784, 0, .3], [622, .36, .8], [784, .36, .8], [932, .36, .8]]) S().note({ f, f2: f * .985, d: du, v: .07, retard: r, forme: 'triangle', attaque: .04 });
@@ -182,6 +233,7 @@ body.cb-immersion .mn,body.cb-immersion #brosses,body.cb-immersion #caisse,body.
   let tSalut = 0, dist = 0, avantP = null;
   function image(dt) {
     temps += dt; sifflet = Math.max(0, sifflet - dt);
+    CB.main.image(V, CB.D, CB.monde.voisins, mode === 'petit' ? ici : null, temps, V.camera.oeil);
     if (mode === 'maquette') {
       if (sale && temps - (image.t || 0) > 1.5) { image.t = temps; replacer(); }
       const b = V.camera.but; b.x = borne(b.x, -110, 150); b.z = borne(b.z, -60, 60); b.y = borne(b.y, 66, 125); b.dist = borne(b.dist, 45, 380); b.el = borne(b.el, .1, 1.35); b.az = borne(b.az, -1.5, 1.5); return;
@@ -203,14 +255,7 @@ body.cb-immersion .mn,body.cb-immersion #brosses,body.cb-immersion #caisse,body.
     if (/fond=image/.test(location.search)) { GR.optRendu = { alpha: true, garde: false }; d.head.appendChild(Object.assign(d.createElement('style'), { textContent: 'html,body,#gr-toile{background:transparent!important}.cb-flou{display:none!important}' })); }
     d.head.appendChild(Object.assign(d.createElement('style'), { textContent: CSS }));
     for (const c of ['cb-flou h', 'cb-flou b']) d.body.appendChild(Object.assign(d.createElement('div'), { className: c }));
-    /* à la fenêtre : le cadre de bois, les rideaux à carreaux, le pot sur l'appui */
-    d.body.insertAdjacentHTML('beforeend', `<svg id="cb-fenetre-cadre" viewBox="0 0 1000 500" preserveAspectRatio="none" style="position:fixed;inset:0;width:100%;height:100%;z-index:9;pointer-events:none;display:none">
-<defs><pattern id="cb-vichy" width="26" height="26" patternUnits="userSpaceOnUse"><rect width="26" height="26" fill="#c9505a"/><path d="M0 0h13v26H0z" fill="#fff0da" opacity=".42"/><path d="M0 0h26v13H0z" fill="#fff0da" opacity=".42"/></pattern></defs>
-<path fill-rule="evenodd" fill="#5a2f1a" d="M0 0H1000V500H0zM46 34Q500 6 954 34V446H46z"/><path fill="none" stroke="#a8693c" stroke-width="12" d="M46 446V34Q500 6 954 34V446"/><path fill="none" stroke="#2c140a" stroke-width="3" d="M54 440V41Q500 14 946 41V440"/>
-<path d="M40 22H175Q150 180 96 262Q128 292 118 300Q74 300 70 268Q52 350 74 446H40z" fill="url(#cb-vichy)"/><path d="M960 22H825Q850 180 904 262Q872 292 882 300Q926 300 930 268Q948 350 926 446H960z" fill="url(#cb-vichy)"/>
-<path d="M66 260q24 6 30 2" stroke="#d9a94a" stroke-width="12" fill="none" stroke-linecap="round"/><path d="M934 260q-24 6-30 2" stroke="#d9a94a" stroke-width="12" fill="none" stroke-linecap="round"/>
-<path d="M20 438H980L992 466H8z" fill="#8a5230"/><path d="M8 466H992V476H8z" fill="#3a1c0e"/>
-<g transform="translate(862 440)"><path d="M-22-34H22L16 4H-16z" fill="#b8643c"/><path d="M-26-40H26v9H-26z" fill="#d07a4a"/><path d="M0-40Q-8-70-26-74M0-40Q4-78 16-88M0-40Q14-62 34-64" stroke="#4f8f4a" stroke-width="5" fill="none"/><circle cx="-27" cy="-76" r="10" fill="#f4c04a"/><circle cx="17" cy="-90" r="11" fill="#fff0da"/><circle cx="36" cy="-65" r="9" fill="#d8506a"/></g></svg>`);
+    d.body.insertAdjacentHTML('beforeend', '<div id="cb-sombre"><i></i><i></i><i></i><i></i></div>');
     const noir = d.createElement('div'); noir.id = 'cb-noir'; const doigt = d.createElement('div'); doigt.id = 'cb-doigt';
     doigt.innerHTML = '<svg><defs><radialGradient id="cb-sab"><stop offset="0" stop-color="#ffe2a0" stop-opacity=".5"/><stop offset=".75" stop-color="#d9a05a" stop-opacity=".35"/><stop offset="1" stop-color="#b9823a" stop-opacity=".1"/></radialGradient></defs><g id="cb-ronds"></g></svg>'; d.body.append(doigt, noir);
     bouton('cb-cabine', 'cabine', 'La cabine au rideau', () => CB.entrer());
@@ -219,6 +264,7 @@ body.cb-immersion .mn,body.cb-immersion #brosses,body.cb-immersion #caisse,body.
     bouton('cb-train', 'train', 'Monter dans le train', () => monter(null));
     bouton('cb-sifflet', 'sifflet', 'Siffler', siffler);
     bouton('cb-fenetre', 'fenetre', 'À la fenêtre', () => { if (!rail) return; voir({ voiture: 'fenetre', fenetre: 'cabine', cabine: 'voiture' }[rail.mode]); }, true);
+    bouton('cb-arche', 'arche', 'Par la malle', arche, true);
     bouton('cb-descendre', 'descendre', 'Descendre du train', descendre, true);
     let p = null;
     doigt.addEventListener('pointerdown', (e) => { S().eveiller(); try { doigt.setPointerCapture(e.pointerId); } catch (x) { /* */ } p = { x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY, bouge: 0 }; });
@@ -236,6 +282,8 @@ body.cb-immersion .mn,body.cb-immersion #brosses,body.cb-immersion #caisse,body.
     /* dans la salle il n'y a que la table : les autres lieux du grenier ramènent à elle */
     V.camera.vue = (n, s) => V.camera.viser(MAQUETTE, s == null ? 1.2 : s);
     V.chaqueImage.push(image);
+    /* le convoi passe avant que le rendu ne pose les trains */
+    let avant = performance.now(); V.chaqueImage.unshift(() => { const t = performance.now(), dt = Math.min(.1, (t - avant) / 1000); avant = t; CB.convoi.image(Rm, dt); });
     M.ecouter(() => { sale = true; });
     const toile = $('gr-toile'); let p = null;
     const surCabine = (e) => {

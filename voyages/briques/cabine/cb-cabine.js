@@ -64,7 +64,7 @@
     for (const x of [-.33]) { bloc(.98, .08, .03, sombre, x, .04, -.54); bloc(.98, .04, .035, laiton, x, 1.52, -.54); }
     /* la salle, dehors : floue, chaude */
     const dehors = new T.Mesh(new T.PlaneGeometry(2.4, 2.4), new T.MeshBasicMaterial({ color: 0xc9b0a0 })); dehors.position.set(.5, 1.0, -1.25); scene.add(dehors);
-    if (o.env) { const t = tex(toile(512, 512, (x) => { x.filter = 'blur(3px) brightness(1.35)'; x.drawImage(o.env, o.env.width * .06, o.env.height * .12, o.env.width * .3, o.env.height * .76, 0, 0, 512, 512); })); dehors.material.map = t; dehors.material.color.set(0xffffff); }
+    if (o.env) { const t = tex(toile(512, 512, (x) => { x.filter = 'blur(3px) brightness(1.35)'; x.drawImage(o.env, o.env.width * .39, o.env.height * .3, o.env.width * .22, o.env.height * .44, 0, 0, 512, 512); })); dehors.material.map = t; dehors.material.color.set(0xffffff); }
 
     /* le tabouret : une tour en devenir */
     const tab = new T.Group(); tab.position.set(.24, 0, -.2); scene.add(tab);

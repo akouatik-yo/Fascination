@@ -7,10 +7,10 @@ import { fileURLToPath } from 'node:url';
 const ICI = path.dirname(fileURLToPath(import.meta.url)), lire = (f) => fs.readFileSync(path.join(ICI, f), 'utf8');
 const page = lire('../grenier/index.html');
 const liste = [...page.matchAll(/<script src="([^"]+)"><\/script>/g)].map((m) => path.join('../grenier', m[1]));
-/* le panorama de la salle : le salon, en attendant la salle de jeu */
-const ENV = '../manoir/scenes/salon/env.webp';
+/* le panorama de la salle : celui de la pièce quand il existe, sinon le provisoire tiré de l'image cible */
+const ENV = ['../manoir/scenes/salle-de-jeu/env.webp', 'ciel-salle.webp'].find((f) => fs.existsSync(path.join(ICI, f)));
 const env = 'data:image/webp;base64,' + fs.readFileSync(path.join(ICI, ENV)).toString('base64');
-const miens = ['../jouer/jx-son.js', 'cb-vues.js', 'cb-monde.js', 'cb-cabine.js', 'cb-page.js'];
+const miens = ['../jouer/jx-son.js', 'cb-vues.js', 'cb-convoi.js', 'cb-main.js', 'cb-monde.js', 'cb-cabine.js', 'cb-page.js'];
 const scripts = [...liste, ...miens];
 for (const f of miens) new Script(lire(f), { filename: f });
 const balise = (code) => '<script>\n' + code.replace(/<\/script/gi, '<\\/script') + '\n</script>';

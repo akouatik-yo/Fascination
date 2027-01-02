@@ -19,6 +19,8 @@ maj : 02/01/2027 11:53 (Paris)
 **Règles du récit** : jamais de lune (ni croissant), jamais une autre île ni un château par une fenêtre, aucun texte lisible, rien de reconnaissable d'une œuvre existante.
 **Plan actuel de l'application réparé** (440 captures, trois états) : pour la prochaine APK. Vignettes faibles à refaire un jour : Sillage, egide/a1-0, fracas/atelier, mycelium/colonisation.
 
+**Aventure (02/01/2027 12:47)** : dossier PDF et prompts de trois manches de duels remis au commanditaire ; prompts : `manoir/AVENTURE-DUELS.md`. Il rapportera les gagnants ; ne rien écrire du récit avant.
+
 ## 0. VERSION LIVRÉE : v14 (02/01/2027, code 849, commit eae72da ; 419 Mo ; scratchpad `apk14/`, construction `apk14/faire.sh <code> <sortie>`, scènes `apk14/scenes`). Le manoir et l'île au démarrage (cinq pièces finies, le reste en volumes), neuf vues de rêve (salon 3, bibliothèque 6), feu, rosace et microscope sur place, Arbre-Monde (3 logis), portes d'attente, bouton orange, parcours 101 (mesures du manoir) et 102 (à lui). Jamais essayé sur tablette. Précédente : v13 (code 772, commit f34f8b6).
 **À la reprise, lire seulement** : ce fichier, puis le scratchpad `REPRISE.md`.
 

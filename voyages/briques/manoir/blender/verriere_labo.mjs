@@ -6,6 +6,7 @@ import fs from 'node:fs'; import path from 'node:path'; import vm from 'node:vm'
 const P = path.join(path.dirname(fileURLToPath(import.meta.url)), '../../paillasse/'), D = process.argv[2] || '.', g = globalThis; g.window = g; g.self = g;
 const L = ['../refuge/vendor/three.min.js', '../grenier/gr-forme.js', 'pc-base.js', 'pc-plan.js', 'pc-piece.js', 'pc-decor-bois.js', 'pc-murs.js', 'pc-decor-objets.js', 'pc-mac-paillasse.js', 'pc-mac-etuve.js', 'pc-verres.js', 'pc-table-optique.js', 'pc-decor-cuisine.js', 'pc-mac-optique.js', 'pc-mac-electron.js', 'pc-mac-optique2.js', 'pc-fou-matieres.js', 'pc-fou-decor.js', 'pc-fou-machines.js'];
 for (const f of L) vm.runInThisContext(fs.readFileSync(path.join(P, f), 'utf8'), { filename: f });
+{ const f0 = GR.forme; GR.forme = (...a) => { const f = f0(...a); f.texte = () => f; return f; }; }      // le manoir ne porte aucun mot lisible : les étiquettes restent vierges
 const PL = PC.PLAN, B = [], modeles = [], poses = [], cache = new Map(); let o = 0;
 const verser = (a) => { const b = Buffer.from(a.buffer, a.byteOffset, a.byteLength), q = o; B.push(b); o += b.length; if (o % 4) { const r = 4 - o % 4; B.push(Buffer.alloc(r)); o += r; } return q; };
 const garder = (cle, s, couleurs) => { if (cache.has(cle)) return; cache.set(cle, 1); const G = s.geometrie, c = new Uint8Array(G.couleur); const n = G.position.length / 3;

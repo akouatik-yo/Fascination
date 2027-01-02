@@ -21,7 +21,7 @@ const script = (t) => `<script>\n${t.replace(/<\/script/gi, '<\\/script')}\n</sc
 const depart = `SALONFEU.ouvrir(document.getElementById('manoir'), { vue: (new URLSearchParams(location.search)).get('vue') || 'foyer' })
   .then(() => { window.MANOIR_PRET = true; })
   .catch((e) => { console.error(e); const s = document.querySelector('.mr-voile span'); if (s) s.textContent = 'Le salon n’a pas pu s’ouvrir : ' + e.message; });` + (remarques ? `
-REMARQUES.installer({ version: 'salon et feu, preuve 1', ou: () => { const s = MANOIR.etat() || {}, f = (window.SALONFEU || {}).etat || {}; return { lieu: 'Le salon', vue: s.vue, module: 'salon-feu', feu: f.force && +f.force.toFixed(2), cadence: s.cadence && +s.cadence.toFixed(0), palier: f.palier }; },
+REMARQUES.installer({ version: 'salon et feu, preuve 1', ou: () => { const s = MANOIR.etat() || {}, f = (window.SALONFEU || {}).etat || {}; return { lieu: 'Le salon', vue: s.vue, module: 'salon-feu', feu: f.force && +f.force.toFixed(2), cadence: (f.cadence || []).slice(-4), palier: { feu: f.palier, qualite: f.m && f.m.etat.qualite, manoir: s.palier }, msParImage: s.cadence && Math.round(s.cadence), ecranFeu: Math.round(f.large || 0) }; },
   capturer: () => { MANOIR.pas(0); return MANOIR.interne().toile; }, pause: (oui) => MANOIR.pause(oui) });` : '');
 writeFileSync(sortie, `<!doctype html>
 <html lang="fr">

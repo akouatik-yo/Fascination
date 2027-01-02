@@ -9,7 +9,7 @@
   const ARCHE = { cx: 0.5, demi: 0.1695, naissance: 0.609, sommet: 0.372, sole: 0.857 };
   const CADRE = [0.322, 0.362, 0.678, 0.878];
   const Wm = 1534, Hm = Wm / 1.5, ux = (x) => (x - CADRE[0]) * Wm, uy = (y) => (y - CADRE[1]) * Hm;   // unités du moteur
-  const ATRE = { ox: ux(ARCHE.cx - ARCHE.demi), ow: 2 * ARCHE.demi * Wm, oy: uy(ARCHE.sommet), floor: uy(0.826), yF: uy(0.85), yB: uy(0.81), cx: ux(0.5), L: 255 };
+  const ATRE = { ox: ux(ARCHE.cx - ARCHE.demi), ow: 2 * ARCHE.demi * Wm, oy: uy(ARCHE.sommet), floor: uy(0.808), yF: uy(0.835), yB: uy(0.79), cx: ux(0.5), L: 278 };
   ATRE.oh = ATRE.floor - ATRE.oy;
   function forme(g, col) {
     const cx = ux(ARCHE.cx), rx = ARCHE.demi * Wm, n = uy(ARCHE.naissance), ry = n - uy(ARCHE.sommet), sole = uy(ARCHE.sole);
@@ -22,7 +22,7 @@
      de part et d'autre de la chouette en paysage, sur le tapis en portrait */
   const CERCLES = { paysage: { chouette: [-7.2, 0.35, 3.9], tapis: [-7.2, 0.35, -4.1], ras: [-7.2, 0.35, 4.9] }, portrait: { chouette: [-5.3, 0.03, 0.98], tapis: [-3.9, 0.03, 0], ras: [-5.3, 0.03, -0.98] } };
   const PRES = { foyer: 0.95, ras: 0.75, tapis: 0.6 };   // vues où l'on touche ; et le volume qu'on y entend
-  const NOMINAL = { lum: 0.1, teinte: [2.25, 0.58, 0.08] };   // ce qu'émet le feu ordinaire (mesuré) : la pièce est peinte pour lui
+  const NOMINAL = { lum: 0.15, teinte: [2.25, 0.58, 0.08] };   // ce qu'émet le feu ordinaire (mesuré) : la pièce est peinte pour lui
 
   /* une lettre cachetée, que le tiroir du module brûle comme du papier */
   function lettre() {
@@ -35,18 +35,23 @@
   }
 
   SALONFEU.ouvrir = async (hote, opts = {}) => {
-    const S = { m: null, tiroir: null, plan: null, masque: null, lueur: { lum: 0, t: NOMINAL.teinte.slice() }, force: 0.14, teinte: [1, 1, 1], C: null, vue: '', large: 0, n: 0, du: 0, palier: 0, lent: 0, vif: 0 };
+    const S = { m: null, tiroir: null, plan: null, masque: null, lueur: { lum: 0, t: NOMINAL.teinte.slice() }, force: 0.14, teinte: [1, 1, 1], C: null, vue: '', large: 0, n: 0, du: 0, palier: 0, lent: 0, vif: 0, braise: 1, t: 0, cadence: [] };
+    let imN = 0, imT = 0;
     const son = racine.FEU_SON ? racine.FEU_SON.creer() : null;
     const tete = document.createElement('div'); tete.className = 'rc-hud';
 
     const vie = RACCORD.vie({
       preparer: async () => {
-        const e = MANOIR.interne(), gl = MR.gl;
-        const im = await MR.image('raccord/salon-atre.png'); S.masque = await MR.televerser(im, { brut: true });
+        const e = MANOIR.interne();
+        await racine.FEU.preparer(e.toile);   // les nuanceurs d'abord, un par un : la pièce continue de vivre
         /* le moteur du module, sur le même contexte ; une braise d'abord, puis le feu prend sous les yeux */
         S.m = racine.FEU.creer(tete, {
-          scene: 'foyer', son, qualite: 'normale', auto: false, qualiteAuto: false, intensite: 0.72,
-          calque: { canvas: e.toile, W: Math.round((CADRE[2] - CADRE[0]) * Wm), H: Math.round((CADRE[3] - CADRE[1]) * Hm), U: 600, atre: ATRE, forme, echelle: { legere: 0.66, normale: 0.92, haute: 1.1 }, duree: 3, braises: 0.13, dureeSel: 75 },
+          scene: 'foyer', son, qualite: 'normale', auto: false, qualiteAuto: false, intensite: 0.75,
+          calque: { canvas: e.toile, W: Math.round((CADRE[2] - CADRE[0]) * Wm), H: Math.round((CADRE[3] - CADRE[1]) * Hm), U: 600, atre: ATRE, forme, echelle: { legere: 0.66, normale: 0.92, haute: 1.1 }, duree: 3, braises: 0.13, dureeSel: 75,
+            ampleur: 1.25, braisier: 1.9,
+            /* deux bûches en croix et une par-dessus ; le lit de braises plus bas qu'elles, là où la grille le laisse voir */
+            buches: [['chene', -0.29, -0.9, 1.05, 0.25], ['chene', 0.31, -0.95, 1.0, -0.27], ['bouleau', 0.02, -2.25, 0.92, -0.07]],
+            lit: { y: uy(0.818), w: 310, h: 40 } },
         });
         for (const b of S.m.buches) { b.glow = 0.75; b.char = Math.max(b.char, 0.3); }
         S.tiroir = racine.FEU_OBJETS.creer(S.m, { son, plus: { lettre: {
@@ -63,6 +68,11 @@
       const e = MANOIR.interne(), C = e.C; if (!C) return; S.C = C; S.vue = e.vue.id;
       S.large = S.plan.voit(C, e.w, e.hh) || (e.trans && S.large) || 0;
       const pres = S.vue in PRES;
+      S.t += dt;
+      /* la cadence réellement montrée, par tranches de deux secondes (elle part avec chaque remarque) */
+      const h = performance.now(); if (!imT || h - imT > 5000) { imT = h; imN = 0; } imN++; if (h - imT >= 2000) { S.cadence.push(Math.round(imN * 1000 / (h - imT))); if (S.cadence.length > 30) S.cadence.shift(); imT = h; imN = 0; }
+      /* la braise d'attente s'efface quand le vrai feu prend */
+      if (S.braise > 0 && S.lueur.lum > NOMINAL.lum * 0.12) S.braise = Math.max(0, S.braise - dt / 2.5);
       if (S.vue === 'foyer') for (const c of e.cercles) { const p = CERCLES[e.w < e.hh ? 'portrait' : 'paysage'][c.vers]; if (p) c.pos = p; }
       if (vie.suivre(S.large > 0)) {
         S.du += dt; S.n++;
@@ -82,6 +92,7 @@
         for (let i = 0; i < 3; i++) { const t = borne(1 + (S.lueur.t[i] / NOMINAL.teinte[i] - 1) * 0.55 * Math.min(1, r * 2), 0.45, 2.1); S.teinte[i] += (t - S.teinte[i]) * k; }
         const n = 0.3 * S.teinte[0] + 0.55 * S.teinte[1] + 0.15 * S.teinte[2]; for (let i = 0; i < 3; i++) S.teinte[i] /= Math.max(0.6, n);
       }
+      if (S.braise > 0.001) { const b = S.braise, f = 0.3 + 0.05 * Math.sin(S.t * 1.7), rouge = [1.45, 0.74, 0.5]; S.force = Math.max(S.force * (1 - b), f * b); for (let i = 0; i < 3; i++) S.teinte[i] += (rouge[i] - S.teinte[i]) * b * 0.25; }
       if (son) son.volume(PRES[S.vue] || (S.large > 0 ? borne(S.large / 500, 0.22, 0.5) : 0.14));
       hud(e); barre.classList.toggle('la', pres);
       e.o.marges = { bas: pres ? 100 : 0 };
@@ -103,16 +114,23 @@
     };
 
     tete.style.width = Math.round((CADRE[2] - CADRE[0]) * Wm) + 'px'; tete.style.height = Math.round((CADRE[3] - CADRE[1]) * Hm) + 'px';
-    S.plan = RACCORD.plan({ camera: { pos: [0.27, 2.16, 0], az: 270, demi: 26.3, aspect: 1.5 }, profondeur: 8.1, cadre: CADRE, arche: ARCHE, suie: 0.68 });
+    S.plan = RACCORD.plan({ camera: { pos: [0.27, 2.16, 0], az: 270, demi: 26.3, aspect: 1.5 }, profondeur: 8.1, cadre: CADRE, arche: ARCHE, suie: 0.68, plaque: { cx: 0.5, demi: 0.094, naissance: 0.665, sommet: 0.546 } });
 
     const ouverture = MANOIR.ouvrir(hote, {
-      scene: 'scenes/salon', vue: opts.vue || 'foyer', titre: 'Le salon', champs: { foyer: 32 },
+      scene: 'scenes/salon', vue: opts.vue || 'foyer', titre: 'Le salon', champs: { foyer: 32 }, espaceCercles: 240,
       avant, lumiere: () => ({ force: S.force, teinte: S.teinte }),
-      dessiner: (C, v) => { if (S.m && S.m.sortie && (vie.etat === 'eveillee' || vie.etat === 'endormie')) S.plan.dessiner(C, v, S.m.sortie.tex, { masque: v.id === 'foyer' ? S.masque : null, force: 0.82 }); },
+      dessiner: (C, v) => {
+        const masque = v.id === 'foyer' ? S.masque : null;
+        /* la suie est posée par l'un ou l'autre, jamais deux fois : la braise seule, puis le feu (elle s'ajoute alors sans suie) */
+        const feu = S.m && S.m.sortie && S.lueur.lum > 0 && (vie.etat === 'eveillee' || vie.etat === 'endormie');
+        if (feu) S.plan.dessiner(C, v, S.m.sortie.tex, { masque, force: 0.76 });
+        if (S.braise > 0.001) S.plan.dessiner(C, v, null, { masque, braise: S.braise, t: S.t, sansSuie: feu });
+      },
     });
     hote.append(tete);
     const barre = document.createElement('div'); barre.className = 'rc-barre';
     await ouverture;
+    MR.image('raccord/salon-atre.png').then((im) => MR.televerser(im, { brut: true })).then((t) => { S.masque = t; });
     /* contexte graphique perdu (appli mise de côté) : le manoir se rouvre seul, pas le moteur du feu ; on recharge la page */
     MANOIR.interne().toile.addEventListener('webglcontextrestored', () => location.reload());
     hote.append(tete, barre);

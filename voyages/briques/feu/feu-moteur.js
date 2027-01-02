@@ -60,12 +60,16 @@
       return s;
     }
     function program(fs, vs) {
-      const p = gl.createProgram();
-      const a = shader(gl.VERTEX_SHADER, vs || VS), b = shader(gl.FRAGMENT_SHADER, fs);
-      gl.attachShader(p, a); gl.attachShader(p, b); gl.linkProgram(p);
-      gl.deleteShader(a); gl.deleteShader(b);
-      if (!gl.getProgramParameter(p, gl.LINK_STATUS) && !gl.isContextLost()) throw new Error('liaison : ' + gl.getProgramInfoLog(p));
-      all.prog.push(p);
+      const pret = PRETS.get(gl), prete = pret && pret.get((vs || VS) + fs);
+      let p = prete && gl.getProgramParameter(prete, gl.LINK_STATUS) ? prete : null;
+      if (!p) {
+        p = gl.createProgram();
+        const a = shader(gl.VERTEX_SHADER, vs || VS), b = shader(gl.FRAGMENT_SHADER, fs);
+        gl.attachShader(p, a); gl.attachShader(p, b); gl.linkProgram(p);
+        gl.deleteShader(a); gl.deleteShader(b);
+        if (!gl.getProgramParameter(p, gl.LINK_STATUS) && !gl.isContextLost()) throw new Error('liaison : ' + gl.getProgramInfoLog(p));
+        all.prog.push(p);
+      }
       const loc = {}; let unit = 0;
       const L = (n) => (n in loc ? loc[n] : (loc[n] = gl.getUniformLocation(p, n)));
       const P = {
@@ -136,6 +140,34 @@
     }
     function lose() { try { const e = gl.getExtension('WEBGL_lose_context'); if (e) e.loseContext(); } catch (err) { /* rien */ } }
     return { gl, full, program, texture, target, double, run, clear, read, rend, vers, relache, free, lose, vao, sortieSur: (t) => { defaut = t; } };
+  }
+
+  /* option « calque » : les programmes compilés d'avance, un par un, sans figer la page de l'hôte (FEU.preparer) ; ils restent, le moteur les reprend */
+  const PRETS = new WeakMap();
+  async function preparer(canvas) {
+    const gl = canvas.getContext('webgl2'), G = window.FEU_GLSL;
+    if (!gl || PRETS.has(gl)) return;
+    const m = new Map(), par = gl.getExtension('KHR_parallel_shader_compile'), souffle = () => new Promise((ok) => setTimeout(ok, 40));
+    const liste = Object.keys(G.FS).map((k) => [G.VS, G.FS[k]]).concat([[G.VS_SPARK, G.FS_SPARK], [G.VS_EMET, G.FS_EMET], [G.VS_BOITE, G.FS_BOITE], [G.VS_SPR, G.FS_SPR]]);
+    for (const [vs, fs] of liste) {
+      const p = gl.createProgram();
+      for (const [type, src] of [[gl.VERTEX_SHADER, vs], [gl.FRAGMENT_SHADER, fs]]) { const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s); gl.attachShader(p, s); gl.deleteShader(s); }
+      gl.linkProgram(p); m.set(vs + fs, p);
+      if (!par) gl.getProgramParameter(p, gl.LINK_STATUS);   // sans compilation en parallèle : on en force un seul par tour
+      await souffle();
+    }
+    if (par) while (![...m.values()].every((p) => gl.getProgramParameter(p, par.COMPLETION_STATUS_KHR))) await souffle();
+    /* certains pilotes finissent de compiler au premier dessin : un point caché par programme, un par tour */
+    const t = gl.createTexture(), fb = gl.createFramebuffer(), vide = gl.createVertexArray();
+    gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, t); gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA16F, 1, 1);   // le format des champs du fluide
+    gl.bindFramebuffer(gl.FRAMEBUFFER, fb); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, t, 0);
+    for (const p of m.values()) {
+      gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, null);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, fb); gl.viewport(0, 0, 1, 1); gl.useProgram(p); gl.bindVertexArray(vide); gl.drawArrays(gl.TRIANGLES, 0, 3); gl.bindVertexArray(null);
+      await souffle();
+    }
+    gl.deleteFramebuffer(fb); gl.deleteTexture(t); gl.deleteVertexArray(vide);
+    PRETS.set(gl, m);
   }
 
   /* ───────── les matières du foyer : images générées (feu-images.js), ramenées à la teinte moyenne du décor peint ─────────
@@ -456,7 +488,7 @@
       if (CQ) {
         const a = CQ.atre, L = a.L;
         lay = Object.assign({ mw: a.ow, L, r: L * 0.115, bx: a.cx - a.ow * 0.4, bw: a.ow * 0.8, bh: H * 0.085, sol: a.floor }, a);
-        lay.bed = { x: a.cx, y: a.floor - lay.r * 0.1, w: L * 0.86, h: lay.r * 0.8 };
+        lay.bed = Object.assign({ x: a.cx, y: a.floor - lay.r * 0.1, w: L * 0.86, h: lay.r * 0.8 }, CQ.lit);
         lay.dom = { x: 0, y: 0, w: W, h: H };
         lay.tir = { x: a.cx, y: a.oy + H * 0.04, w: a.ow * 0.2, h: H * 0.17 };
         return;
@@ -491,6 +523,7 @@
     }
     function logsDeDepart() {
       const { cx, floor, L, r } = lay;
+      if (CQ && CQ.buches) { for (const [sp, dx, dy, k, ang] of CQ.buches) addLog(sp, cx + L * dx, floor + r * dy, L * k, ang, { char: 0.3, glow: 0.6, seed: Math.random() }); return; }
       addLog('chene', cx - L * 0.33, floor - r * 1.0, L, 0.05, { char: 0.35, glow: 0.4, seed: 0.62 + rnd(0.3) });
       addLog('chene', cx + L * 0.36, floor - r * 1.0, L * 0.92, -0.06, { char: 0.35, glow: 0.4, seed: 0.1 + rnd(0.3) });
       addLog('bouleau', cx + L * 0.03, floor - r * 2.75, L * 1.02, -0.13, { char: 0.15, seed: 0.55 + rnd(0.4) });
@@ -1063,7 +1096,7 @@
       domDe(uSolDe(pg.force.use())).t('uVel', R.vel.r).t('uCurl', R.curl).t('uS', R.S.r).t('uF', R.F.r).t('uObs', R.obs).t('uEmV', R.emV).f('uDebord', debord).f('uLint', lint())
         .f('uTir', lay.tir ? lay.tir.x : 0, lay.tir ? lay.tir.y : 0, lay.tir ? lay.tir.w : 1, lay.tir ? lay.tir.h : 1).f('uTirK', sc0() ? tir0() * (1 - 0.8 * encombre) * (0.6 + 1.5 * ((sDraft + 1) / 2)) * GVH : 0)
         .f('uVt', vt[0], vt[1]).f('uRes', W, H).f('uCell', GVW / D.w, GVH / D.h)
-        .f('uDt', dt).f('uBuoy', gB * Z.buoy * GVH * (sc === 3 ? 1.05 : 0.75 + 0.45 * sInt)).f('uWeight', g * 0.05 * GVH).f('uVort', 3 + 14 * turb).f('uTurb', turb * 0.14 * GVH).f('uTime', VF)
+        .f('uDt', dt).f('uBuoy', gB * Z.buoy * GVH * (sc === 3 ? 1.05 : 0.75 + 0.45 * sInt) * ((CQ && CQ.ampleur) || 1)).f('uWeight', g * 0.05 * GVH).f('uVort', 3 + 14 * turb).f('uTurb', turb * 0.14 * GVH).f('uTime', VF)
         .f('uDrag', Math.exp(-dt * Z.trainee)).f('uWind', sc === 0 ? 0 : (sc === 3 && Math.abs(sDraft) < 0.09 ? 0 : sDraft) * 0.5 * GVW, 0).f('uJet', 1.1 * GVH * (0.4 + 0.8 * sInt)).f('uVmax', 3 * GVH)
         .i('uScene', sc).f('uSph', sph.x, sph.y, sph.r)
         .i('uN', sc === 0 ? E.length : 0).v4('uEA', uEA).v4('uEB', uEB)
@@ -1081,7 +1114,7 @@
       pg.advect.use().t('uVel', R.vel.r).t('uSrc', R.vel.r).f('uVt', vt[0], vt[1]).f('uDt', dt).f('uKeep', kv, kv, 1, 1);
       K.run(pg.advect, R.vel.w); R.vel.swap();
       // combustible, chaleur, suie, vapeur, sels
-      domDe(uSolDe(pg.inject.use())).t('uS', R.S.r).t('uC', R.C.r).t('uEm', R.em).t('uEmC', R.emC).t('uEmV', R.emV).t('uObs', R.obs).f('uDebord', debord).f('uLint', lint()).f('uRes', W, H).f('uDt', dt).f('uTime', VF).f('uFuelK', sc === 0 ? 0.2 + 0.75 * sInt + 1.05 * sInt * sInt : (0.35 + 1.0 * sInt) * life).f('uInt', sInt).f('uDraft', sDraft)
+      domDe(uSolDe(pg.inject.use())).t('uS', R.S.r).t('uC', R.C.r).t('uEm', R.em).t('uEmC', R.emC).t('uEmV', R.emV).t('uObs', R.obs).f('uDebord', debord).f('uLint', lint()).f('uRes', W, H).f('uDt', dt).f('uTime', VF).f('uFuelK', sc === 0 ? 0.2 + 0.75 * sInt + 1.05 * sInt * sInt : (0.35 + 1.0 * sInt) * life).f('uFuelK', (sc === 0 ? 0.2 + 0.75 * sInt + 1.05 * sInt * sInt : (0.35 + 1.0 * sInt) * life) * ((CQ && CQ.ampleur) || 1)).f('uInt', sInt).f('uDraft', sDraft)
         .i('uScene', sc).f('uSph', sph.x, sph.y, sph.r)
         .i('uN', sc === 0 ? E.length : 0).v4('uEA', uEA).v4('uEB', uEB).v4('uEG', uEG).v4('uEI', uEI).v4('uEC', uEC)
         .f('uBed', sc === 0 && lay ? lay.bed.x : 0, sc === 0 && lay ? lay.bed.y : 0, sc === 0 && lay ? lay.bed.w : 0, sc === 0 && lay ? lay.bed.h : 1)
@@ -1140,7 +1173,7 @@
         .i('uScene', sc).f('uSph', sph.x, sph.y, sph.r)
         .i('uN', sc === 0 ? E.length : 0).v4('uEA', uEA).v4('uEB', uEB).v4('uEG', uEG)
         .f('uBed', sc === 0 && lay ? lay.bed.x : 0, sc === 0 && lay ? lay.bed.y : 0, sc === 0 && lay ? lay.bed.w : 0, sc === 0 && lay ? lay.bed.h : 1)
-        .f('uBedK', 0, 0, bedHeat, 0).v4('uRev', uRev);
+        .f('uBedK', 0, 0, bedHeat * ((CQ && CQ.braisier) || 1), 0).v4('uRev', uRev);
       K.run(pg.emit, R.E);
       if (cfg.sparks) etincelles(R.E, 1.5, 1.6, 0.03, false);
       // halo : pyramide de réductions (moyenne de Karis au premier palier), puis remontée en tente
@@ -1508,5 +1541,5 @@
     };
   }
 
-  window.FEU = { creer, SCENES, OUTILS, QUAL, GENRES };
+  window.FEU = { creer, preparer, SCENES, OUTILS, QUAL, GENRES };
 })();

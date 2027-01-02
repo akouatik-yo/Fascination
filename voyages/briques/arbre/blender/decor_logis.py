@@ -90,7 +90,7 @@ def papier_ecailles(f, t=2048):
                 d.polygon(p, fill=(178, 88, 56))
     im = im.filter(ImageFilter.GaussianBlur(1.2))
     a = np.asarray(im).astype(float)
-    P = np.stack(np.meshgrid(np.linspace(0, 9, t), np.linspace(0, 9, t), indexing='ij') + [np.zeros((t, t))], -1)[::4, ::4]
+    P = np.stack([*np.meshgrid(np.linspace(0, 9, t), np.linspace(0, 9, t), indexing='ij'), np.zeros((t, t))], -1)[::4, ::4]
     u = fbm(P, 4, 3)
     u = np.repeat(np.repeat(u, 4, 0), 4, 1)[:t, :t]
     a *= (.80 + .34 * u)[..., None]                                          # l'usure

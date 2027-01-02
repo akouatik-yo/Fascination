@@ -22,6 +22,10 @@ Page autonome : `node construire.mjs <sortie.html> [--remarques]` (`--remarques`
 | `lumiere()` → `{ force, teinte: [r, v, b] }` | module la part V des `-parts` (le feu d'un âtre) |
 | `dessiner(C, v)` | peindre dans la vue, après le décor éclairé |
 | `champs: { vue: demi-champ }` | cadrer une vue de plus près |
+| `espaceCercles` | étage les noms des cercles trop proches |
+
+## Attendre sans vide
+`.dessiner(C, v, null, { braise, t })` : une braise qui respire, sans le moteur. Les nuanceurs du moteur se compilent un par un (`FEU.preparer(toile)`) avant sa création.
 
 ## Ce qu'une expérience doit offrir
 Le même contexte WebGL 2 que la pièce (un seul contexte), une sortie en texture, pas de boucle à elle. Modèle : l'option `calque` de `../feu/feu-moteur.js` (`tracer(dt)`, `sortie`, `lueur`, `vieillir(s)`, `leger(oui)`).

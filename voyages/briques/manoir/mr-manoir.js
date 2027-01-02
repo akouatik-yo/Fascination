@@ -114,6 +114,8 @@ vec3 x=mix(texture(uS,clamp(q,.001,.999)).rgb,texture(uB,vUv).rgb,k);float s=(1.
     }
     /* hors du cadre, deux cercles ne se posent jamais au même endroit du bord : le second remonte */
     e.cercles.forEach((c, i) => { if (c.dehors) for (let n = 0; n < 5 && e.cercles.some((d, j) => d !== c && (!d.dehors || j < i) && Math.hypot((c.X - d.X) * e.w, (c.Y - d.Y) * e.hh) < 76); n++) c.Y = Math.min(1 - 40 / e.hh, c.Y + 78 / e.hh); });
+    /* option espaceCercles (points) : quand la page hôte prend le bas de l'écran, les noms posés côte à côte s'étagent */
+    const esp = e.o.espaceCercles; if (esp) e.cercles.forEach((c, i) => { for (let n = 0; n < 6 && e.cercles.some((d, j) => j < i && Math.abs(c.X - d.X) * e.w < esp && Math.abs(c.Y - d.Y) * e.hh < 56); n++) c.Y = Math.min(1 - 40 / e.hh, c.Y + 58 / e.hh); });
     for (const c of e.cercles) {
       const { X, Y } = c, D = V3.long(V3.moins(c.pos, C.o)), r0 = c.dehors ? 17 : borne(.42 / D / e.ty / 2 * e.hh, 15, 64); c.sx = X * e.w; c.sy = (1 - Y) * e.hh; const q = e.pointeur, d = q ? Math.hypot(q.x - c.sx, q.y - c.sy) : 1e9, but = c.b === document.activeElement ? 1 : 1 - lisse(r0 * 1.1, r0 * 1.1 + 110, d); c.p += (but - c.p) * .14;
       const r = r0 * (1 + .45 * c.p), pente = c.dehors ? .8 : borne(Math.abs(c.pos[1] - C.o[1]) / D * 1.1, .34, .9); c.b.style.transform = `translate(${c.sx.toFixed(1)}px,${c.sy.toFixed(1)}px)`; c.b.style.setProperty('--r', Math.max(24, r).toFixed(0) + 'px'); c.b.classList.toggle('gauche', X > .8); c.b.classList.toggle('dehors', c.dehors); c.b.classList.toggle('droite', X < .2); c.b.firstChild.style.opacity = c.dehors ? .66 : ''; /* au bord de l'image, l'étiquette reste lisible : on ne voit pas où l'on ira */

@@ -1,5 +1,5 @@
 """L'arbre entier, vu de loin, et son tronc vu de près (mêmes volumes, deux caméras).
-   M/blender/bl.sh arbre.py --sortie=DOSSIER --vue=loin|pres [--l=960 --e=24 --seuil=.06] [--logis=DOSSIER des logis cuits]
+   M/blender/bl.sh arbre.py --sortie=DOSSIER --vue=loin|pres|coupe [--l=960 --e=24 --seuil=.06] [--logis=DOSSIER des logis cuits]
 Une unité = un mètre des logis. Les trois logis sont posés sur l'écorce comme des tableaux, au bord fondu : en s'approchant, l'image
 d'un logis remplit l'écran et la vraie fenêtre prend sa place sans couture. Ni lune, ni croissant, ni autre île."""
 import json
@@ -243,9 +243,111 @@ def ciel():
     t.nodes['Background'].inputs[1].default_value = .75
 
 
+# ---------------------------------------------------------------- la coupe : le même cadre que « près », l'écorce en moins
+
+CHAMBRES = (                                                                # x, z, largeur, hauteur, couleur des murs, ce qu'on y trouve (objet, x relatif, taille, décalage de fond)
+    (-5.9, 11.0, 2.7, 1.75, (.20, .050, .030), (('fourneau', -.55, 1.15, .1), ('batterie_cuivre', .35, .62, 0), ('vaisselier', .85, 1.35, .1))),
+    (-2.55, 10.55, 2.1, 1.55, (.045, .075, .120), (('lit_baldaquin', -.15, 1.30, .1), ('lampe', .80, .55, 0))),
+    (4.35, 10.6, 2.3, 1.60, (.095, .080, .030), (('piano', -.45, 1.05, .1), ('fauteuil', .65, .85, -.2), ('cadre', .55, .45, 'mur'))),
+    (6.9, 12.2, 1.7, 1.70, (.050, .090, .060), (('commode', -.35, 1.35, .1), ('commode', .45, 1.25, .1))),
+    (4.35, 13.35, 2.3, 1.45, (.16, .060, .030), (('canape', -.30, .85, .1), ('gueridon', .75, .55, -.1), ('plante', .75, .45, 'pose'))),
+    (-.90, 14.65, 2.5, 1.65, (.070, .050, .110), (('telescope', -.25, 1.25, -.1), ('globe_sur_pied', .80, .90, 0), ('cabinet_curiosites', -.95, 1.35, .2))),
+    (-2.05, 17.15, 2.0, 1.60, (.120, .095, .040), (('baignoire', .10, .95, 0), ('paravent', -.75, 1.20, .2))),
+    (1.55, 17.05, 2.3, 1.75, (.13, .035, .050), (('bureau', -.25, .95, 0), ('horloge_parquet', .85, 1.50, .2), ('livres', .55, .30, -.1))),
+    (-5.6, 18.1, 2.0, 1.20, (.070, .045, .025), (('malle', -.45, .60, 0), ('cage_oiseaux', .45, .90, .1))),
+)
+
+
+def chambre(R, x, z, w, h, teinte, objets, g):
+    """Une pièce de maison de poupée, ouverte vers nous : sol, murs, plafond cintré, une lampe, trois meubles."""
+    import decor_logis as D
+    K = O._racine('chambre')
+    K.parent, K.location = R, (x, DEVANT + .2, z - h / 2)
+    p = 1.15
+    murs = M.uni('mur%d' % int(x * 100), teinte, .9, 0, .4, 9)
+    n = 26
+    arc = [(-w / 2, 0)] + [(w / 2 * math.cos(PI - PI * i / n) * (1.0), h * .62 + h * .38 * max(0., math.sin(PI * i / n)) ** .7) for i in range(n + 1)] + [(w / 2, 0)]
+    v = [(a, -p / 2, b) for a, b in arc] + [(a, p / 2, b) for a, b in arc]
+    m = len(arc)
+    O._maille('voute', v, [(i, i + 1, m + i + 1, m + i) for i in range(m - 1)], murs, K, recalc=False)
+    O._maille('fond', [(a, p / 2, b) for a, b in arc], [tuple(range(m))], murs, K, lisse=False, recalc=False)
+    O._boite(K, M.bois('miel', 'x'), (w, p, .06), (0, 0, -.03), .006)
+    O._tube(K, M.bois('noyer', 'x'), [Vector((a, -p / 2, b)) for a, b in arc], .060, 90, 9, 'bord')
+    O._boite(K, M.bois('noyer', 'x'), (w + .10, .10, .11), (0, -p / 2, -.05), .012)
+    for nom, dx, taille, fond in objets:
+        y = .28 if not isinstance(fond, float) else min(.34, .18 + fond)
+        zz = 0. if fond != 'mur' else h * .48
+        if fond == 'mur':
+            y = p / 2 - .08
+        if fond == 'pose':
+            zz = .55
+        try:
+            D.objet(K, nom, dx * w / 2, y, zz, haut=taille)
+        except Exception as e:
+            print('meuble absent', nom, repr(e))
+    point('chambre', (x + .1 * w, DEVANT - .05, z + h * .28), 17., (1., .56, .22), 'lampe', .10)
+    lanterne(K, (.12 * w, -.18, h * .80), g, .2)
+
+
+def escalier(R, x, y, z0, z1, r, g):
+    """Un colimaçon étroit qui relie tout le monde."""
+    b, n = M.bois('miel', 'x'), int((z1 - z0) / .17)
+    O._tube(R, M.bois('noyer', 'z'), [(x, y, z0), (x, y, z1)], .085, 3, 14, 'noyau')
+    main = []
+    for i in range(n):
+        a = i * TAU / 15
+        c, s, z = math.cos(a), math.sin(a), z0 + i * .17
+        o = O._boite(R, b, (r, .26, .045), (x + c * r / 2, y + s * r / 2, z), .008, 1)
+        o.rotation_euler = (0, 0, a)
+        O._tube(R, M.metal('vieilor'), [(x + c * r * .96, y + s * r * .96, z), (x + c * r * .96, y + s * r * .96, z + .52)], .012, 2, 5, 'barreau')
+        main.append((x + c * r * .96, y + s * r * .96, z + .53))
+    O._tube(R, M.bois('acajou', 'x'), main, .024, n * 4, 7, 'rampe')
+
+
+def coupe(R, g, o):
+    """Dedans : le bois en long, les pièces des autres, l'escalier, et le fil de sable qui descend sans qu'on sache pourquoi."""
+    bois = m_ecorce('coeur_du_bois', .0)
+    rg = random.Random(3)
+    for k in range(46):                                                   # les fibres du cœur, derrière les pièces
+        x = -9.5 + 19. * (k + .5) / 46
+        brin_geant([(x + rg.uniform(-.3, .3), -5.9 + rg.uniform(0, .5), 5.), (x + rg.uniform(-.5, .5), -6.1, 11.), (x + rg.uniform(-.5, .5), -6.1, 17.), (x + rg.uniform(-.3, .3), -5.9, 23.)], [rg.uniform(.26, .42), rg.uniform(.24, .40), rg.uniform(.26, .42)], 300 + k, bois, 70, 260, .5)
+    for c in CHAMBRES:
+        chambre(R, *c, g)
+    escalier(R, 2.95, DEVANT + .35, 8.6, 15.2, .62, g)
+    escalier(R, -7.9, DEVANT + .35, 8.6, 19.5, .58, g)
+    for (x0, z0, x1, z1) in ((-3.75, 11.9, -3.45, 16.3), (3.25, 15.5, 3.05, 18.9)):      # des échelles
+        for s in (-.13, .13):
+            O._tube(R, M.bois('miel', 'z'), [(x0 + s, DEVANT - .35, z0), (x1 + s, DEVANT - .35, z1)], .026, 2, 7, 'montant')
+        for i in range(int((z1 - z0) / .24)):
+            u = (i + .5) * .24 / (z1 - z0)
+            O._tube(R, M.bois('miel', 'x'), [(x0 + (x1 - x0) * u - .13, DEVANT - .35, z0 + (z1 - z0) * u), (x0 + (x1 - x0) * u + .13, DEVANT - .35, z0 + (z1 - z0) * u)], .018, 2, 6, 'echelon')
+    fil = [(-1.95 + .9 * math.sin(z * .55) * (.4 + .6 * math.sin(z * .21) ** 2), DEVANT - .30 + .1 * math.cos(z), z) for z in np.linspace(19.5, 8.3, 40)]
+    fil = [(x * .5 - 2.6 if z < 13.4 else x * .35 - 3.05, y, z) for x, y, z in fil]
+    f = O._tube(R, m_lueur('sable_dore', (1., .62, .16), 5.5), fil, [.030, .045, .030, .050], 300, 8, 'fil_de_sable')
+    f.visible_shadow = False
+    gr = m_lueur('grain_dore', (1., .70, .24), 7.)
+    for _ in range(420):
+        a = fil[rg.randrange(len(fil))]
+        O._sphere(R, gr, rg.uniform(.008, .020), (a[0] + rg.gauss(0, .11), a[1] + rg.gauss(0, .06), a[2] + rg.uniform(-.2, .2)), 6, 4)
+    for z in (9.4, 11.6, 14.0, 16.4, 18.2):
+        point('sable', (fil[0][0], DEVANT - .7, z), 5., (1., .62, .20), 'lampe', .15)
+
+
 def construire(o):
     g = random.Random(12)
     vue = o.get('vue', 'loin')
+    if vue == 'coupe':
+        bpy.ops.wm.read_factory_settings(use_empty=True)
+        nuit_dehors()
+        for n in ('soir', 'soir2'):
+            bpy.data.objects.remove(bpy.data.objects[n])
+        aire('bleu', (-9, -24, 20), (0, -6, 13), 9, 1500, (.18, .34, 1.), 'nuit')
+        R = O._racine('coupe')
+        coupe(R, g, o)
+        for nom, (x, z) in VIVANTS.items():
+            if os.path.exists(os.path.join(o.get('logis', ''), nom, 'image.webp')):
+                tableau(nom, o['logis'], x, z, DEVANT - .9)
+        return dict(vue=vue, demi=DEMI, vivants={k: [x, DEVANT - .9, z] for k, (x, z) in VIVANTS.items()})
     pres = vue == 'pres'
     bpy.ops.wm.read_factory_settings(use_empty=True)
     nuit_dehors()
@@ -361,6 +463,7 @@ def construire(o):
 
 
 CAMERAS = dict(loin=((17., -66., 13.), (7.5, 0., 19.5), 46.), pres=((.3, -27.5, 13.9), (.3, 0., 13.9), 39.5))
+CAMERAS['coupe'] = CAMERAS['pres']
 
 
 def cuire_vue(f, sortie, o):

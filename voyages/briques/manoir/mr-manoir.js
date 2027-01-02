@@ -125,11 +125,14 @@ vec3 x=mix(texture(uS,clamp(q,.001,.999)).rgb,texture(uB,vUv).rgb,k);float s=(1.
   };
   const image = () => {
     const e = E, gl = MR.gl, tr = e.trans; let C;
+    /* option couvert : quand la page hôte recouvre tout l'écran (on est entré dans un objet), le décor ne se recalcule plus */
+    if (e.o.couvert && e.C && !tr && e.o.couvert()) { gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, e.L, e.H); if (e.o.apres) e.o.apres(e.C); return; }
     if (tr) {
       if (!e.neuf) e.neuf = MR.cible(e.L, e.H, [gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE], { prof: true }); C = dessiner(e.vue, e.neuf); gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, e.L, e.H); gl.disable(gl.DEPTH_TEST); gl.disable(gl.BLEND);
       e.pFondu.utiliser().tex('uS', 0, e.anc.t).tex('uB', 1, e.neuf.t).f('uR', e.L, e.H).f('uFoyer', tr.foyer[0], tr.foyer[1]).f('uP', tr.p).f('uT', e.t % 600).f('uH', e.k); MR.plein();
     } else C = dessiner(e.vue, null);
     cercles(C, (tr ? lisse(.7, 1, tr.p) : 1) * (e.sablier.occupe ? .25 : 1));
+    if (e.o.apres) e.o.apres(C);   // option : par-dessus l'image finie (un objet dans lequel on entre)
   };
   const avancer = (dt) => {
     const e = E; e.t += dt; avancerRegard(dt); e.lampe += (e.blampe - e.lampe) * (1 - Math.exp(-dt / (e.blampe ? .12 : .28))); if (MANOIR.options.sablier) e.sablier.avancer(dt);
@@ -185,7 +188,7 @@ vec3 x=mix(texture(uS,clamp(q,.001,.999)).rgb,texture(uB,vUv).rgb,k);float s=(1.
   const toucher = (x, y) => { const e = E, C = e.C, nx = x / e.w * 2 - 1, ny = 1 - y / e.hh * 2, d = V3.unite(V3.plus(V3.plus(C.f, C.d, nx * e.tx), C.h3, ny * e.ty)); let m = null; for (const t of (e.scene.lieux.touches || []).filter((t) => !t.de || t.de.includes(e.vue.id))) { const q = V3.moins(t.centre, C.o), k = V3.dot(q, d), l = V3.long(V3.moins(q, d.map((v) => v * k))); if (k > 0 && l < t.rayon + k * .02 && (!m || k < m.k)) m = { t, k }; } if (!m) return null; if (/^lampe/.test(m.t.id)) MANOIR.lampe(); e.hote.dispatchEvent(new CustomEvent('manoir-touche', { detail: m.t })); return m.t; };
 
   const ecouter = () => {
-    const e = E, c = e.toile, sur = (q, n, f, o) => { q.addEventListener(n, f, o); e.fenetres.push(() => q.removeEventListener(n, f, o)); }; e.calme = racine.matchMedia && matchMedia('(prefers-reduced-motion:reduce)').matches; let pris = null;
+    const e = E, c = e.toile, sur = (q, n, f, o) => { q.addEventListener(n, f, o); e.fenetres.push(() => q.removeEventListener(n, f, o)); }; e.calme = e.o.calme || (racine.matchMedia && matchMedia('(prefers-reduced-motion:reduce)').matches); let pris = null;
     const ou = (x) => { const b = e.hote.getBoundingClientRect(); return { x: x.clientX - b.left, y: x.clientY - b.top }; };
     sur(c, 'pointerdown', (x) => { const p = ou(x); pris = { id: x.pointerId, x: p.x, y: p.y, x0: p.x, y0: p.y, t: performance.now() }; c.setPointerCapture(x.pointerId); });
     sur(e.hote, 'pointermove', (x) => { const p = ou(x); e.pointeur = { x: p.x, y: p.y, nx: p.x / e.w * 2 - 1, ny: 1 - p.y / e.hh * 2, souris: x.pointerType === 'mouse' }; if (!pris || pris.id !== x.pointerId) return; const k = 2 * Math.atan(e.tx) / e.w; e.regard.baz -= (p.x - pris.x) * k * 1.15; e.regard.bel += (p.y - pris.y) * k * 1.15; pris.x = p.x; pris.y = p.y; borner(); });

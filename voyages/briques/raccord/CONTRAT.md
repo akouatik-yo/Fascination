@@ -24,6 +24,15 @@ Page autonome : `node construire.mjs <sortie.html> [--remarques]` (`--remarques`
 | `champs: { vue: demi-champ }` | cadrer une vue de plus près |
 | `espaceCercles` | étage les noms des cercles trop proches |
 
+## (c) « On traverse » (`rc-travers.js`) — preuve : le microscope de la verrière (`microscope.js`)
+`RACCORD.travers({ hote, vue, objet: { contour, lumiere }, champ: [de la vue, au plus près], experience, surEtat })`, puis `avant`, `apres`, `couvert` donnés à `MANOIR.ouvrir`.
+- **L'objet** : des contours en fractions du panorama de la vue (`microscope-vue.json` ; la vue peut fournir les siens, mêmes clés : `--mesures`). `toucher(x, y)` répond sur le contour, élargi.
+- **Le geste** : l'œil s'approche (champ et regard de la visite), un disque sombre part de l'objet, l'image de l'expérience y grandit à la place `RACCORD.champ(l, h)` ; au retour il se referme sur l'objet, où reste un point de lumière de la couleur `experience.couleur()`.
+- **L'expérience** : `preparer()` (promesse, appelée en cachette dès que la pièce est là), `ouvrir()`, `pas(dt)`, `dessiner({ x, y, r, a })` en points de la toile, `fermer()`, `couleur()`. Tant qu'elle n'est pas prête, l'œil attend devant l'objet : jamais de noir. Dedans, le décor ne se recalcule plus (`couvert`).
+- Ses commandes sont à elle (molettes, plateau) : elles ne servent qu'entre `surEtat('dedans')` et la sortie.
+- Un moteur qui compile lui-même son gros nuanceur : `RACCORD.compiler(gl, vs, fs)` d'avance, puis `RACCORD.avecProgramme(gl, p, f)`.
+- Options ajoutées au manoir : `apres(C)`, `couvert()`, `calme`. Page : `node construire-micro.mjs <sortie> <dossier des vues> [--mesures f] [--remarques]`.
+
 ## Attendre sans vide
 `.dessiner(C, v, null, { braise, t })` : une braise qui respire, sans le moteur. Les nuanceurs du moteur se compilent un par un (`FEU.preparer(toile)`) avant sa création.
 

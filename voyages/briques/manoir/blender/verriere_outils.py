@@ -774,13 +774,50 @@ AJOUT = 200.                # le laboratoire est élargi de 2 m à droite : la t
 decale = lambda x: x + AJOUT if x > 205 else x
 def elargir(x): x = np.asarray(x, float); return np.where(x < 160, x, np.where(x < 200, 160 + (x - 160) * (40 + AJOUT) / 40, x + AJOUT))
 def vers_monde(x, y, z): return A(ORI[0] + (z + 260) * ECH, ORI[1] + x * ECH, y * ECH)
+# --- le microscope de laiton, tourné vers le poste d'usage et couché sur sa charnière (ces microscopes-là se penchent d'un bloc, pied excepté). Repère de l'appareil : centimètres du labo, posé en y = 0, +y en haut, l'œil du côté des z négatifs.
+DROIT = dict(p=A(-196., 82., 96.), phi=math.radians(-26), tau=math.radians(42), pivot=A(0, 9.9, -7.4)); _TH = math.radians(17); _OC = -6.4 * math.cos(_TH) + 15.1
+def _ry(a): return np.array([[math.cos(a), 0, math.sin(a)], [0, 1, 0], [-math.sin(a), 0, math.cos(a)]])
+def _pen(t): return np.array([[1, 0, 0], [0, math.cos(t), math.sin(t)], [0, -math.sin(t), math.cos(t)]])
+def droit_monde(q, fixe=False):
+    """Un point du microscope (son repère) -> la pièce."""
+    q = np.asarray(q, float); q = q if fixe else _pen(DROIT['tau']) @ (q - DROIT['pivot']) + DROIT['pivot']; return vers_monde(*(_ry(DROIT['phi']) @ q + DROIT['p']))
+def _droit_matrice(R0, fixe):
+    """Déplacement (repère du labo) des parties du microscope, de leur pose d'origine à la nouvelle. R0 : orientation d'origine."""
+    t = np.eye(4); t[:3, 3] = -DROIT['p']; a = np.eye(4); a[:3, :3] = R0.T; k = np.eye(4)
+    if not fixe: k[:3, :3] = _pen(DROIT['tau']); k[:3, 3] = DROIT['pivot'] - k[:3, :3] @ DROIT['pivot']
+    b = np.eye(4); b[:3, :3] = _ry(DROIT['phi']); b[:3, 3] = DROIT['p']; return Matrix((b @ k @ a @ t).tolist())
+def _droit_bas(V, I):
+    """Faces du corps qui restent debout quand on le couche : pied, colonne, tourillon (les solides d'un seul tenant dont la boîte tombe de ce côté)."""
+    u, inv = np.unique(np.round(V, 3), axis=0, return_inverse=True); inv = inv.ravel(); T = inv[I]; l = np.arange(len(u))
+    while True:
+        m = l[T].min(1); q = l.copy(); [np.minimum.at(q, T[:, k], m) for k in range(3)]; q = q[q]
+        if (q == l).all(): break
+        l = q
+    c = l[inv]; f = np.zeros(len(V), bool)
+    for k in np.unique(c):
+        w = c == k; lo, hi = V[w].min(0), V[w].max(0); f[w] = hi[1] < 10.8 and lo[1] < 6.2 and not (hi[2] > -.5 and lo[1] > 3.5) or (lo[1] > 7 and hi[1] < 12.8 and hi[2] < -4.5 and abs((lo[2] + hi[2]) / 2 + 7.4) < .4)
+    return f[I[:, 0]]
+def lame_et_lentille(R):
+    """Ce qu'il manquait au microscope vu de près : la lentille de l'oculaire (bombée, avec au fond sa petite lumière) et, sous les valets, une lame de verre et sa coupe colorée, éclairée par en dessous."""
+    f = Forge(0, 7); D = droit_monde; d = _OC + 5.34; oc = lambda h: (0, 24.6 + h * math.cos(_TH), -h * math.sin(_TH)); n = unit(D(oc(d + 1)) - D(oc(d))); E = ECH
+    f.tourne('fond_oculaire', D(oc(d)), A((.0001, .0), (1.26, .0)) * E, 40, n); f.tourne('pupille_claire', D(oc(d + .02)), A((.0001, .03), (.30, .02), (.36, 0.)) * E, 32, n); f.tourne('lentille', D(oc(d + .05)), A((.0001, .34), (.35, .315), (.7, .235), (1., .12), (1.25, 0.)) * E, 48, n); f.tourne('laiton', D(oc(d + .02)), A((1.24, .0), (1.24, .10), (1.33, .14), (1.36, .06)) * E, 48, n)
+    P = lambda x, y, z: D((x, 13.9 + y, z)); B = lambda m, x0, x1, y0, y1, z0, z1: f.ajoute(m, A(*[P(x, y, z) for y in (y0, y1) for x, z in ((x0, z0), (x1, z0), (x1, z1), (x0, z1))]), [(3, 2, 1, 0), (4, 5, 6, 7), (0, 1, 5, 4), (1, 2, 6, 5), (2, 3, 7, 6), (3, 0, 4, 7)])
+    B('verre_lame', -3.8, 3.8, .03, .15, -1.3, 1.3); B('lame_depolie', -3.79, -2.3, .151, .157, -1.28, 1.28); B('verre_lame', -1.1, 1.1, .165, .185, -1.1, 1.1)
+    g = np.random.default_rng(11)      # la coupe : une tige en rosace, rose et verte
+    for r0, r1, m in ((.0, .22, 'coupe_or'), (.26, .55, 'coupe_rose'), (.60, .78, 'coupe_verte')):
+        k = 36; a = np.arange(k) * TAU / k; w = 1 + .05 * np.sin(5 * a) + .02 * g.normal(size=k); X = A(*[P(rr * ww * math.cos(t), .160, rr * ww * math.sin(t)) for rr in (max(r0, .001), r1) for t, ww in zip(a, w)]); f.ajoute(m, X, [(i, (i + 1) % k, k + (i + 1) % k, k + i) for i in range(k)])
+    return fini(f, 'lame-et-lentille', R)
+def _m_lentille(nom):
+    n = N(nom); n.p(Base_Color=(.012, .030, .045), Roughness=.02, Coat_Weight=1., Coat_Roughness=.01, Transmission_Weight=.75, IOR=1.3, Specular_Tint=(.55, .75, 1., 1.)); return n.m
+FAB.update(lentille=_m_lentille, fond_oculaire=m_simple((.010, .012, .016), .3), pupille_claire=m_lueur((1., .86, .58), 3.2), verre_lame=FAB['verre_fin'], lame_depolie=m_simple((.72, .74, .72), .7), coupe_or=m_lueur((1., .72, .25), .9), coupe_rose=m_lueur((.95, .16, .36), .8), coupe_verte=m_lueur((.16, .75, .42), .7))
 def labo(dossier, garder=lambda p: True, deplacer=lambda p: None, chanfrein=True):
     """Monte la pièce du module Paillasse & Compagnie (labo.json, labo.bin faits par verriere_labo.mjs) : mêmes objets, mêmes places, matières du manoir. Rend la racine et la liste des verres."""
     J = json.load(open(os.path.join(dossier, 'labo.json'))); b = open(os.path.join(dossier, 'labo.bin'), 'rb').read(); Mo = {m['cle']: m for m in J['modeles']}; C = Matrix(((0, 0, ECH, 0), (ECH, 0, 0, 0), (0, ECH, 0, 0), (0, 0, 0, 1))); Ci = C.inverted(); R = O._racine('labo'); R2 = O._racine('manip'); fait = {}
     GEN = ('boisx', 'boisy', 'boisz', 'metal', 'email', 'vif', 'vert', 'mat')
     def maille(cle):
-        m = Mo[cle]; n = m['n']; P = np.frombuffer(b, 'f4', n * 3, m['p']).reshape(-1, 3).astype(float); K = np.frombuffer(b, 'u1', n * 4, m['c']).reshape(-1, 4); Q = np.frombuffer(b, 'u1', n * 4, m['m']).reshape(-1, 4); I = np.frombuffer(b, 'u4', m['t'] * 3, m['i']).reshape(-1, 3).astype(int)
+        m = Mo[cle.split('#')[0]]; n = m['n']; P = np.frombuffer(b, 'f4', n * 3, m['p']).reshape(-1, 3).astype(float); K = np.frombuffer(b, 'u1', n * 4, m['c']).reshape(-1, 4); Q = np.frombuffer(b, 'u1', n * 4, m['m']).reshape(-1, 4); I = np.frombuffer(b, 'u4', m['t'] * 3, m['i']).reshape(-1, 3).astype(int)
         if cle == 'enveloppe': q = P[I]; lo, hi = q.min(1), q.max(1); I = I[(hi[:, 0] < 301) & ~((hi[:, 2] < -259)) & ~(hi[:, 1] < .5) & ~(lo[:, 0] > 299)]; P[:, 0] = elargir(P[:, 0])      # sans le sol, ni les deux murs : refaits avec leurs portes
+        if '#' in cle: w = _droit_bas(P, I); I = I[w if cle.endswith('bas') else ~w]
         if cle.startswith('faience'):      # le plateau : sans les reflets peints (des voiles posés à 92,03 et plus, qui cachaient les joints), et des carreaux en relief, aux bords adoucis
             q = P[I]; I = I[q[:, :, 1].min(1) < 92.01]; q = P[I]; h = np.where((np.abs(q[:, :, 1] - 92.) < .005).all(1))[0]; de = {}
             for t in h:
@@ -796,10 +833,11 @@ def labo(dossier, garder=lambda p: True, deplacer=lambda p: None, chanfrein=True
         if not plat and (chanfrein and 5 not in vrai or chanfrein and len(vrai) > 1):
             o = bpy.data.objects.new('t', me); bpy.context.scene.collection.objects.link(o); d = o.modifiers.new('w', 'WELD'); d.merge_threshold = .0004; d = o.modifiers.new('b', 'BEVEL'); d.width = .0011 if cle.startswith('faience') else min(.0045, .02 * float(np.ptp(V, axis=0).max())); d.segments = 1 if len(T) > 3000 else 2; d.limit_method = 'ANGLE'; d.angle_limit = math.radians(38); d.harden_normals = False; d.use_clamp_overlap = True; bpy.context.view_layer.update(); dg = bpy.context.evaluated_depsgraph_get(); n_ = bpy.data.meshes.new_from_object(o.evaluated_get(dg), preserve_all_data_layers=True, depsgraph=dg); bpy.data.objects.remove(o); n_.name = 'labo-' + cle; me = n_
         me.set_sharp_from_angle(angle=.75); return me
+    T0 = next(np.array(p['M'], float).reshape(3, 4)[:, :3] for p in J['poses'] if p['cle'] == 'pc-droit/platine'); J['poses'] = [q for p in J['poses'] for q in ([dict(p, cle=p['cle'] + '#bas'), dict(p, cle=p['cle'] + '#haut')] if p['cle'] == 'pc-droit/corps' else [p])]; lame_et_lentille(R)
     for p in J['poses']:
         if p['lot'] == 'reserve' or not garder(p): continue
         if p['cle'] not in fait: fait[p['cle']] = maille(p['cle'])
-        M4 = Matrix((p['M'][:4], p['M'][4:8], p['M'][8:], (0, 0, 0, 1))); d = deplacer(p)
+        M4 = Matrix((p['M'][:4], p['M'][4:8], p['M'][8:], (0, 0, 0, 1))); d = deplacer(p) if p['modele'] != 'm-droit' else _droit_matrice(T0, p['cle'].split('/')[-1] in ('corps#bas', 'pc-droit', 'pied', 'tete', 'verre', 'champ', 'filtreJour', 'lampe'))
         if p['modele'] != 'enveloppe': M4 = (d if d is not None else Matrix.Identity(4)) @ M4
         o = bpy.data.objects.new('labo-' + p['modele'], fait[p['cle']]); bpy.context.scene.collection.objects.link(o); o.parent = R2 if p['lot'] == 'manip' else R; o.matrix_basis = Matrix.Translation((ORI[0] + 260 * ECH, ORI[1], 0)) @ C @ M4 @ Ci; o['modele'] = p['modele']; o['bibelot'] = 'labo-' + p['modele']
     _verres_manip(J['manip'], R2, Matrix.Translation((ORI[0] + 260 * ECH, ORI[1], 0)) @ C); return R, R2, J['verres']

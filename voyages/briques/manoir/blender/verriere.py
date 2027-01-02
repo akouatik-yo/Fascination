@@ -27,9 +27,9 @@ VUES = dict(
     fond=dict(pos=(13.15, 4.15, 1.52), az=255, el=12, champ=48, nom='Le coin du hamac'),
     # postes d'usage : même œil, même direction, même champ que dans l'expérience (pc-ouverture.js VUE ; pc-microscope.js VUES.droit) ; `retire` : ce que l'expérience dessine elle-même
     **{'usage-paillasse': dict(pos=(-4.659, -7.217, 1.435), az=276.9, el=3.7, champ=57.1, nom='Se mettre à la paillasse', retire='paillasse'),
-       'usage-microscope': dict(pos=(-3.715, -9.117, 1.298), az=275.7, el=-5.4, champ=43.4, nom='Se pencher sur le microscope')},
+       'usage-microscope': dict(pos=(-4.981, -9.301, 1.425), az=70, el=-25, champ=32, nom='Se pencher sur le microscope', net=(.38, .0045))},      # l'œil dans l'axe de l'oculaire, à 30 cm ; net : distance de netteté, ouverture (m)
     buee=dict(pos=(11.97, 5.26, 1.52), az=57, el=9, champ=45, nom='Le nez à la vitre'))
-PIEDS = dict(**{'usage-paillasse': (-4.45, -7.3, .03), 'usage-microscope': (-3.5, -9.2, .03)}, seuil=(-8.1, -3.5, .03), paillasse=(-2.3, -6.4, .03), verrerie=(-5.3, -4.6, .03), arche=(-1.5, -2.9, .03), gelee=(-.95, .05, .03), aimant=(.9, 2.85, .03), lois=(.9, 3.0, .03), maladroits=(-.9, -7.2, .03), nenuphar=(4.55, -2.0, .03), aquareve=(5.9, .0, .03), canopee=(8.9, 4.4, 5.75), fond=(12.5, 3.6, .03), buee=(11.5, 5.1, .03))
+PIEDS = dict(**{'usage-paillasse': (-4.45, -7.3, .03), 'usage-microscope': (-5.1, -8.35, .03)}, seuil=(-8.1, -3.5, .03), paillasse=(-2.3, -6.4, .03), verrerie=(-5.3, -4.6, .03), arche=(-1.5, -2.9, .03), gelee=(-.95, .05, .03), aimant=(.9, 2.85, .03), lois=(.9, 3.0, .03), maladroits=(-.9, -7.2, .03), nenuphar=(4.55, -2.0, .03), aquareve=(5.9, .0, .03), canopee=(8.9, 4.4, 5.75), fond=(12.5, 3.6, .03), buee=(11.5, 5.1, .03))
 LIENS = [('seuil', 'paillasse'), ('seuil', 'verrerie'), ('seuil', 'arche'), ('paillasse', 'verrerie'), ('paillasse', 'arche'), ('paillasse', 'maladroits'), ('arche', 'gelee'), ('arche', 'maladroits'), ('arche', 'lois'), ('gelee', 'aimant'), ('gelee', 'nenuphar'), ('aimant', 'lois'), ('paillasse', 'usage-paillasse'), ('verrerie', 'usage-paillasse'), ('usage-paillasse', 'usage-microscope'), ('verrerie', 'usage-microscope'), ('lois', 'aquareve'), ('lois', 'canopee'), ('maladroits', 'nenuphar'), ('nenuphar', 'aquareve'), ('aquareve', 'fond'), ('fond', 'buee'), ('fond', 'canopee'), ('buee', 'canopee'), ('fond', 'nenuphar')]
 def voisins(v): return [b if a == v else a for a, b in LIENS if v in (a, b)]
 
@@ -158,7 +158,7 @@ class Verriere(Hall):
         while u < -8.5 and not s.lod:      # le dallage du passage
             v = min(u + s.al(.5, .8), -8.48); m = y + s.al(-.3, .3); [f.dalle('dalle_v', H, A((u + .008, a + .008), (v - .008, a + .008), (v - .008, b - .008), (u + .008, b - .008)), -.002, -.03, .012) for a, b in ((y - w / 2, m), (m, y + w / 2))]; u = v
         G = Repere(A(x1 - .02, 0, 0), A(0, -1, 0), A(0, 0, 1), A(1, 0, 0)); q = plein(1.55, 2.38) + (3.5, 0); s.voussoirs(G, q, .30, .34, -.10, .06); f.bande('mortier', G, large(q, .014), -.085, .30); f.plan('mortier', G, [(3.5 - 1.25, -.02), (3.5 + 1.25, -.02), (3.5 + 1.25, 3.), (3.5 - 1.25, 3.)], [large(q, .014)], -.080); f.plan('enduit_v', G, [(3.5 - 1.2, 0), (3.5 + 1.2, 0), (3.5 + 1.2, 3.), (3.5 - 1.2, 3.)], [large(q, .05)], .02)
-        for d in (-1, 1): f.poutre('mortier', A(-8.615, y + d * 1.02, -.05), A(-8.615, y + d * 1.02, 1.75), .17, .46, (0, 1, 0), .004)      # plein de mortier derrière les jambages
+        for d in (-1, 1): f.poutre('mortier', A(-8.615, y + d * 1.02, -.05), A(-8.615, y + d * 1.02, 1.75), .17, .46, (0, 1, 0), .004); f.poutre('mortier', A(-8.49, y + d * .87, -.05), A(-8.49, y + d * .87, 1.75), .14, .08, (0, 1, 0), .004)      # plein de mortier derrière les jambages
         for x in (-14.2, -12.2, -10.6): f.balaye('taille', np.c_[np.full(len(S), x), y + S[:, 0] * .98, S[:, 1] - .02], *rect(.16, .28, .03), haut=(1, 0, 0), ch=0)
         R = Repere(A(x0, y, 0), A(0, 1, 0), A(0, 0, 1), A(-1, 0, 0)); c = plein(1.5, 2.45); s.voussoirs(R, c, .2, .3, -.06, .1); s.planches('pourpre', R, c, .04, .19); [s.penture(R, -.72, z, .9, 1, .02, .10) for z in (.5, 1.7)]; s.anneau(R, .5, 1.1, .08, .02); f.dalle('fond_dore', R, A((-.7, 0), (.7, 0), (.7, .018), (-.7, .018)), .02, .03, .001)
     # ------------------------------------------------ le mur du fond du laboratoire, le mur droit et le repaire
@@ -380,7 +380,7 @@ def poser(h):
         r = [o for o in R.children if o.get('modele') == 'rambarde'][0]; bpy.context.view_layer.update()
         for i in (5, 6): q = r.copy(); bpy.context.scene.collection.objects.link(q); q.parent = R; q.matrix_basis = VO.Matrix.Translation((0, VO.ECH * 100 * i, 0)) @ r.matrix_basis
         for o in R.children:
-            if any(m and m.name == 'v-labo_vif' for m in o.data.materials): o.lightgroup = 'lampe'
+            if o.type == 'MESH' and any(m and m.name == 'v-labo_vif' for m in o.data.materials): o.lightgroup = 'lampe'
     vivants(bpy.context.scene); bpy.context.view_layer.update()
     for o in bpy.context.scene.objects:
         if o.type == 'EMPTY' and o.name.startswith('flamme'): h.flammes.append(dict(p=np.array(o.matrix_world.translation), t=float(o.get('taille', .05)) * o.matrix_world.to_scale()[2], g=o.get('groupe', 'bougies')))
@@ -434,7 +434,18 @@ def monde(s, force):
     f = n.math('MAXIMUM', n.math('MAXIMUM', n('LightPath', 0), n.math('MULTIPLY', n('LightPath', 3), .8)), n('LightPath', 6)); f = n.math('ADD', n.math('MULTIPLY', f, force), .0); t.links.new(n('Background', Color=c, Strength=f), t.nodes['World Output'].inputs[0]); w.lightgroup = 'nuit'; w.cycles.sampling_method = 'NONE'
 
 def camera(vue, pano=True, fov=None, pos=None, az=None, el=None):
-    HL.VUES[vue] = VUES[vue]; return HL.camera(vue, pano, fov or 2 * VUES[vue]['champ'], pos, az, el)
+    import bpy
+    HL.VUES[vue] = VUES[vue]; r = HL.camera(vue, pano, fov or 2 * VUES[vue]['champ'], pos, az, el); d = bpy.context.scene.camera.data.dof; n = VUES[vue].get('net'); d.use_dof = bool(n)
+    if n: d.focus_distance = n[0]; d.aperture_fstop = bpy.context.scene.camera.data.lens * 1e-3 / n[1]
+    return r
+def mesures_microscope(v='usage-microscope'):
+    """Contours utiles à l'expérience, dans la pièce (mètres) et dans le panorama (fractions 0..1, depuis le coin haut gauche) : lentille, platine, lame, coupe, molettes. Sans Blender."""
+    import verriere_outils as VO
+    HL.VUES[v] = VUES[v]; D = VO.droit_monde; c, s = math.cos(VO._TH), math.sin(VO._TH); d = VO._OC + 5.4; oc = lambda r, a, h=d: (r * math.cos(a), 24.6 + h * c + r * math.sin(a) * s, -h * s + r * math.sin(a) * c)
+    def lot(Q): W = [D(q) for q in Q]; return dict(monde=[[round(float(x), 4) for x in w] for w in W], image=[[round(float(x), 5) for x in HL.projeter(w, v)] for w in W])
+    rond = lambda f, n=32: [f(i * TAU / n) for i in range(n)]; mol = lambda x, y, z, r: lot(rond(lambda a: (x, y + r * math.cos(a), z + r * math.sin(a)))); ax = VO.unit(D(oc(0, 0, d + 1)) - D(oc(0, 0, d)))
+    return dict(vue=v, pos=VUES[v]['pos'], az=VUES[v]['az'], el=VUES[v]['el'], demi_champ=VUES[v]['champ'], panorama=[150, 84], centimetre=VO.ECH, lentille=dict(centre=lot([oc(0, 0)]), axe=[round(float(x), 4) for x in ax], rayon_m=round(1.27 * VO.ECH, 4), contour=lot(rond(lambda a: oc(1.27, a)))), oeilleton=lot(rond(lambda a: oc(1.98, a, d + .35))), platine=lot([(x, 13.9, z) for x, z in ((-6.6, -5.3), (6.6, -5.3), (6.6, 6.3), (-6.6, 6.3))]), lame=lot([(x, 14.05, z) for x, z in ((-3.8, -1.3), (3.8, -1.3), (3.8, 1.3), (-3.8, 1.3))]), coupe=lot(rond(lambda a: (.78 * math.cos(a), 14.06, .78 * math.sin(a)), 16)),
+                macro=dict(rayon_m=round(3 * VO.ECH, 4), proche=mol(-3.95, 26.6, -8.4, 3.), loin=mol(3.95, 26.6, -8.4, 3.)), micro=dict(rayon_m=round(1.75 * VO.ECH, 4), proche=mol(-3.95, 20.4, -11.2, 1.75), loin=mol(3.95, 20.4, -11.2, 1.75)))
 
 # ==================================================================== lancement (par bl.sh)
 def principal():
@@ -491,7 +502,7 @@ def usage(s, D, cycles, passes, choisir, dit):
     camera(v, True); ci, si = math.cos(-.35), math.sin(-.35); I = lambda x, y, z: VO.vers_monde(x * ci + z * si, y, -x * si + z * ci); pj = lambda p: [round(float(x), 5) for x in HL.projeter(p, v)]; VUES_ = VUES[v]
     J = dict(vue=v, pos=VUES_['pos'], az=VUES_['az'], el=VUES_['el'], demi_champ=VUES_['champ'], panorama=[150, 84], centimetre=VO.ECH, origine_labo=dict(x0=float(VO.ORI[0] + 260 * VO.ECH), y0=float(VO.ORI[1])), plan_de_travail=round(float(I(0, 92, 0)[2]), 4),
              ilot=dict(coins_monde=[[round(float(x), 4) for x in I(a, 92, b)] for a, b in ((-108, 39), (108, 39), (108, -39), (-108, -39))], coins_image=[pj(I(a, 92, b)) for a, b in ((-108, 39), (108, 39), (108, -39), (-108, -39))]), ballon=dict(pied_image=pj(VO.vers_monde(-8, 92, 14)), dix_cm_plus_haut=pj(VO.vers_monde(-8, 102, 14))), libre=dict(coins_image=[pj(I(a, 92, b)) for a, b in ((-55, 39), (55, 39), (55, -22), (-55, -22))]),
-             lampes=[dict(p=[round(float(x), 3) for x in o.matrix_world.translation], w=round(o.data.energy, 1), c=[round(float(x), 3) for x in o.data.color], g=o.lightgroup) for o in s.objects if o.type == 'LIGHT' and (o.matrix_world.translation - c.location).length < 6.5 and o.data.energy > 8]); json.dump(J, open(f'{D}/mesures.json', 'w'), ensure_ascii=False, indent=1)
+             lampes=[dict(p=[round(float(x), 3) for x in o.matrix_world.translation], w=round(o.data.energy, 1), c=[round(float(x), 3) for x in o.data.color], g=o.lightgroup) for o in s.objects if o.type == 'LIGHT' and (o.matrix_world.translation - c.location).length < 6.5 and o.data.energy > 8]); J['microscope'] = mesures_microscope(); json.dump(J, open(f'{D}/mesures.json', 'w'), ensure_ascii=False, indent=1)
     import matieres as MA
     n = MA.N('noir'); n.t.links.new(n('Emission', Color=(0, 0, 0), Strength=0.), n.sortie.inputs[0]); t = MA.N('clair_'); t.t.links.new(t('BsdfTransparent'), t.sortie.inputs[0]); b = MA.lueur('blanc', (1, 1, 1), 1.); s.world = None
     for o in s.objects:

@@ -25,3 +25,21 @@
     return V;
   };
 })(typeof window !== 'undefined' ? window : globalThis);
+/* compiler sans figer : RACCORD.compiler(gl, vs, fs) → promesse d'un programme ; RACCORD.avecProgramme(gl, p, f) : pendant f, un moteur qui crée un programme reçoit celui-ci, tout fait */
+(function (racine) {
+  'use strict';
+  const RACCORD = racine.RACCORD;
+  RACCORD.compiler = async (gl, vs, fs) => {
+    const p = gl.createProgram(), par = gl.getExtension('KHR_parallel_shader_compile'), souffle = () => new Promise((ok) => setTimeout(ok, 30));
+    for (const [type, src] of [[gl.VERTEX_SHADER, vs], [gl.FRAGMENT_SHADER, fs]]) { const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s); gl.attachShader(p, s); gl.deleteShader(s); }
+    gl.linkProgram(p); await souffle();
+    if (par) while (!gl.getProgramParameter(p, par.COMPLETION_STATUS_KHR)) await souffle();
+    if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error('nuanceur : ' + gl.getProgramInfoLog(p));
+    return p;
+  };
+  RACCORD.avecProgramme = (gl, p, f) => {
+    const noms = ['createProgram', 'shaderSource', 'compileShader', 'attachShader', 'linkProgram', 'getShaderParameter'];
+    gl.createProgram = () => p; for (const n of noms.slice(1, 5)) gl[n] = () => {}; gl.getShaderParameter = () => true;
+    try { return f(); } finally { for (const n of noms) delete gl[n]; }
+  };
+})(typeof window !== 'undefined' ? window : globalThis);
